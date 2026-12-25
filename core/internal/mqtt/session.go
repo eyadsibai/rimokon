@@ -141,6 +141,19 @@ func (c *cycle) publishReady() error {
 	return nil
 }
 
+// The three-second age limit is for starting. A reviewed scene has
+// the same budget as a timer, including its own wait-tv steps.
+func (f entity) limit(payload string) time.Duration {
+	switch {
+	case f.Component == "scene":
+		return 5 * time.Minute
+	case f.Key == "power" && payload == "ON":
+		return time.Minute
+	default:
+		return 8 * time.Second
+	}
+}
+
 func (c *cycle) receive(m Message) error {
 	if !c.online || c.ctx.Err() != nil {
 		return ErrRefused
@@ -189,7 +202,7 @@ func (c *cycle) receive(m Message) error {
 		err = ErrRefused
 		return err
 	}
-	run, cancel := context.WithTimeout(c.ctx, 8*time.Second)
+	run, cancel := context.WithTimeout(c.ctx, f.limit(m.Payload))
 	defer cancel()
 	err = c.targets[f.target].Device.Set(run, f.Key, m.Payload)
 	// A timeout can mean a lost reply. Check what the device says, even then.

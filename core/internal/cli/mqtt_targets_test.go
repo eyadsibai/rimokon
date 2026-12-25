@@ -319,3 +319,21 @@ func TestMQTTReviewOfLoopbackStaysOnThisComputer(t *testing.T) {
 		}
 	}
 }
+
+// An explicit wait for the TV is part of a reviewed scene.
+func TestMQTTSceneMayWaitForItsTV(t *testing.T) {
+	sandbox(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n")
+	if err := os.MkdirAll(scenesDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(scenesDir(), "cinema"), []byte("on\nwait-tv 40\napp Plex\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rooms, err := mqttTargets(mqtt.Profile{Export: []mqtt.Export{
+		{Kind: "tv", Name: "den"},
+		{Kind: "scene", Name: "cinema", TV: "den"},
+	}})
+	if err != nil || len(rooms) != 2 {
+		t.Fatalf("on, wait-tv and app: %v", err)
+	}
+}

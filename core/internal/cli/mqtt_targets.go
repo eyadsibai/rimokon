@@ -82,7 +82,7 @@ func (d *mqttTarget) capabilities(s, rec *config.Dict) ([]mqtt.Field, error) {
 				return nil, errors.New("the scene uses a device outside the export list")
 			}
 			switch a.Command {
-			case "on", "off", "vol", "mute", "unmute", "play", "pause", "stop", "app":
+			case "on", "off", "wait-tv", "vol", "mute", "unmute", "play", "pause", "stop", "app":
 			default:
 				return nil, errors.New("review the scene: unsupported MQTT action")
 			}
