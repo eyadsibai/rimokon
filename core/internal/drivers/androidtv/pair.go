@@ -130,7 +130,7 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 		return "paired; not saved, since ANDROIDTV_HOST names a TV other than the one set up " +
 			"(rimokon setup <ip> sets it up)", nil
 	}
-	opened := config.OpenedTV{Kind: "androidtv", Host: h}
+	opened := config.OpenedTV{Kind: "androidtv", Host: h, Ports: &config.TVPorts{}}
 	if h == d.host { // a pair by another address uses the standard ports
 		opened = d.opened(h)
 		opened.MAC = "" // explicit pairing can correct the saved MAC

@@ -202,8 +202,13 @@ func newTV(old *Dict, kind, host string) *Dict {
 // whichever is the current one; and not once the line is gone, or is another TV's.
 type OpenedTV struct {
 	Kind, Name, Host, MAC, At string
-	APIPort, PairPort         string // two TVs behind the same host can have different ports
+	Ports                     *TVPorts
 }
+
+// TVPorts identifies a TV by the ports the driver used at its host.
+// Only a driver with configurable ports sets it, even when neither was
+// written out: switching away from the defaults is a change too.
+type TVPorts struct{ API, Pair string }
 
 // in is the TV's line in s, nil when it isn't there any more.
 func (o OpenedTV) in(s *Dict) *Dict {
@@ -225,7 +230,7 @@ func (o OpenedTV) Still() (bool, error) {
 }
 
 func (o OpenedTV) at(tv *Dict) bool {
-	if tv.Value("api_port") != o.APIPort || tv.Value("pair_port") != o.PairPort {
+	if p := o.Ports; p != nil && (tv.Value("api_port") != p.API || tv.Value("pair_port") != p.Pair) {
 		return false
 	}
 	host := tv.Value("host")

@@ -313,7 +313,7 @@ func sleep(ctx context.Context, d time.Duration) {
 // opened is this TV for what's saved of it, which now answers at h.
 func (d *Driver) opened(h string) config.OpenedTV {
 	return config.OpenedTV{Kind: "androidtv", Name: d.info.Name, Host: d.host, MAC: d.fields["mac"], At: h,
-		APIPort: d.fields["api_port"], PairPort: d.fields["pair_port"]}
+		Ports: &config.TVPorts{API: d.fields["api_port"], Pair: d.fields["pair_port"]}}
 }
 
 // remember saves the TV's address, as status did, unless ANDROIDTV_HOST is in use: that
