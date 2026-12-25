@@ -15,6 +15,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/connect"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
@@ -403,10 +404,18 @@ func (tv *TV) awaitRegistration(quiet bool, keyfile string, wait time.Duration) 
 		}
 		if msg.Get("type") == "registered" {
 			key, _ := py.AsObject(msg.Get("payload")).Get("client-key").(string)
-			if err := pair.Save(keyfile, key); err != nil {
-				return fmt.Errorf("can't save the pairing key: %v", err)
+			kept := config.HasPrivate(keyfile, []byte(key)) // each connection gives it: the settings aren't locked for that
+			if !kept {
+				var err error
+				if kept, err = tv.conf.keep(keyfile, tv.host, func() error { return pair.Save(keyfile, key) }); err != nil {
+					return fmt.Errorf("can't save the pairing key: %v", err)
+				}
 			}
-			pair.Taken(keyfile)
+			if kept {
+				pair.Taken(keyfile)
+			} else if tv.forcePair {
+				return errGone
+			}
 			return nil
 		}
 		prompts := py.AsObject(msg.Get("payload")).Get("pairingType") == "PROMPT"

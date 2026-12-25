@@ -14,7 +14,11 @@ Rectangle {
   property alias primed: pad.primed         // the pad has the cursor's place
   property alias travelled: pad.travelled   // how far a press has moved
 
-  visible: !youtube.ytShown && !remote.keysOnly
+  // What its list needs, while that's shown (0 for no list)
+  readonly property bool listShown: remote.svc.inputs.length > 0 && !remote.padOn
+  readonly property real listNeeds: listShown ? list.contentHeight + 2 * Style.space(6) : 0
+
+  visible: !youtube.ytShown && !remote.keysOnly && height > 0
   color: pad.pressed || remote.padOn ? Qt.rgba(remote.foreground.r, remote.foreground.g, remote.foreground.b, 0.08)
                      : Qt.rgba(remote.foreground.r, remote.foreground.g, remote.foreground.b, 0.04)
   border.width: remote.padOn ? 2 : 1
@@ -35,7 +39,7 @@ Rectangle {
     font.pixelSize: Style.space(56)
   }
   Text {
-    visible: remote.svc.inputs.length === 0
+    visible: remote.svc.inputs.length === 0 && touchpad.height >= speedNote.implicitHeight + implicitHeight + Style.space(18)
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
     anchors.bottomMargin: Style.space(12)
@@ -51,6 +55,8 @@ Rectangle {
   }
   // The pointer speed; [ and ] change it
   Text {
+    id: speedNote
+    visible: touchpad.height >= implicitHeight + Style.space(20)
     anchors.right: parent.right
     anchors.top: parent.top
     anchors.margins: Style.space(10)
@@ -139,20 +145,24 @@ Rectangle {
     }
   }
 
-  // ---- the inputs, from the strip's key: at the pad's top, beside its speed, so that no key moves ----
-  Item {
-    visible: remote.svc.inputs.length > 0 && !remote.padOn
+  // ---- the inputs, from the strip's key: at the pad's top, beside its speed, so that no key moves. In a
+  // pad too small for them all they scroll ----
+  Flickable {
+    id: list
+    visible: touchpad.listShown
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.top: parent.top
     anchors.margins: Style.space(6)
     anchors.rightMargin: Style.space(48)
-    height: inputsRow.implicitHeight
-    MouseArea { anchors.fill: parent }   // a press between two of them isn't the pad's
+    height: Math.min(contentHeight, touchpad.height - 2 * Style.space(6))
+    contentHeight: inputsRow.implicitHeight
+    boundsBehavior: Flickable.StopAtBounds
+    clip: true
+    MouseArea { width: list.width; height: list.contentHeight }   // a press between two of them isn't the pad's
     Flow {
       id: inputsRow
-      anchors.left: parent.left
-      anchors.right: parent.right
+      width: list.width
       spacing: Style.space(4)
       LayoutMirroring.enabled: I18n.rightToLeft
       LayoutMirroring.childrenInherit: true

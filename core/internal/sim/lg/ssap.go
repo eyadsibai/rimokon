@@ -70,6 +70,9 @@ func (s *Sim) launchPoints() []app {
 	if s.opts.HomeDashboard {
 		points = append(slices.Clip(points), app{"com.webos.app.homeconnect", "Home Dashboard"})
 	}
+	if extra := s.opts.ExtraApp; extra[0] != "" {
+		points = append(slices.Clip(points), app{extra[0], extra[1]})
+	}
 	if s.opts.DottedAppName {
 		points = append(slices.Clip(points), app{"com.example.watcha.tv.extra", "Another app"}, app{"com.example.watcha", "Watcha.TV Films"})
 	}
@@ -444,6 +447,9 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 			return refuse(-101, `"`+py.Str(asked)+`" was not found OR Unsupported Application Type`)
 		}
 		s.launch(app, p.Get("params"))
+		if id, _ := p.Get("contentId").(string); id != "" {
+			s.st.Launches[len(s.st.Launches)-1].ContentID = id
+		}
 		return ok("id", app, "sessionId", sessionID())
 	case "ssap://system.launcher/close":
 		if unhashable(p.Get("id")) {

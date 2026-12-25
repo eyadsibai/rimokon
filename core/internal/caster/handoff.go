@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -46,6 +45,39 @@ func MovePlayback(ctx context.Context, from, to string) (string, error) {
 		return "", errors.New("the move was interrupted; check both TVs before trying again")
 	}
 	return text(r.Get("note")), nil
+}
+
+// On says whether a cast from this computer is on the TV called name, and whether it's in that TV's
+// own YouTube app, where the video plays without this computer.
+func On(name string) (casting, inApp bool) {
+	dir, err := runtime.Dir("cast")
+	if err != nil {
+		return false, false
+	}
+	c, err := connect(dir, time.Second)
+	if err != nil || c == nil {
+		return false, false
+	}
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	r, err := ask(c, request("status", nil, nil))
+	if err != nil {
+		return false, false
+	}
+	st := py.AsObject(r.Get("state"))
+	if !slices.Contains([]string{"preparing", "starting", "playing", "paused"}, text(st.Get("state"))) {
+		return false, false
+	}
+	if group, ok := st.Get("group").([]any); ok {
+		return slices.ContainsFunc(group, func(tv any) bool { return text(py.AsObject(tv).Get("name")) == name }), false
+	}
+	if c, err = connect(dir, time.Second); err != nil || c == nil {
+		return false, false
+	}
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	if r, err = ask(c, request("hello", nil, nil)); err != nil || text(r.Get("tv")) != name {
+		return false, false
+	}
+	return true, st.Get("mode") == "app"
 }
 
 // A move runs as one player action. The socket goroutines can still answer
@@ -125,8 +157,7 @@ func (p *queuePlayer) targets(from, to string) (moveTargets, error) {
 	if remoteReceiver(to, pair.to.host) {
 		return pair, route.ErrMedia
 	}
-	mac := tvs[from].Value("mac")
-	if from == to || strings.EqualFold(pair.from.host, pair.to.host) || mac != "" && strings.EqualFold(mac, tvs[to].Value("mac")) {
+	if from == to || config.SameTV(tvs[from], tvs[to]) {
 		return pair, errors.New("choose two different TVs for a move")
 	}
 	if from != p.tv.name || pair.from.host != p.tv.host || pair.from.via != p.tv.via {
@@ -199,6 +230,9 @@ func (p *queuePlayer) sameVideo() bool {
 		same, _, err := p.library.SameServer(it.Src, it.Server)
 		return err == nil && same
 	}
+	if it.Kind == "url" { // the relay for the first TV goes on with the addresses it has
+		return true
+	}
 	was := p.attempt.fileAtLoad
 	now, err := os.Stat(it.Src)
 	return err == nil && was != nil && now.Mode().IsRegular() && os.SameFile(was, now) && was.Size() == now.Size() && was.ModTime().Equal(now.ModTime())
@@ -210,8 +244,11 @@ func (p *queuePlayer) movePlayback(ctx context.Context, from, to string) error {
 		return errors.New("check both TVs and use rimokon cast stop before another move")
 	}
 	if p.group != nil || p.state != "playing" || !p.on.played || it == nil ||
-		p.attempt == nil || p.attempt.uri == "" || it.Kind != "file" && it.Kind != "library" {
-		return errors.New("move needs one playing file or library video cast by Rimokon")
+		p.attempt == nil || p.attempt.uri == "" || !slices.Contains([]string{"file", "library", "url", computerSound}, it.Kind) {
+		return errors.New("move needs one playing video or song cast by Rimokon")
+	}
+	if p.attempt.video.live() {
+		return errors.New("a live stream can't be moved: stop it, and cast it to the other TV")
 	}
 	if !p.sameVideo() {
 		return errors.New("the file or library changed since this video started")
@@ -249,7 +286,14 @@ func (p *queuePlayer) movePlayback(ctx context.Context, from, to string) error {
 	if it.Kind == "library" {
 		q.items[0].Transcode = true
 	}
-	v, err := p.prep.prepare(ctx, q.items[0], nil, &q.tv, 0, func(string) {})
+	var link *found
+	if it.Kind == "url" {
+		q.items[0].noApp = true // its place there couldn't be checked
+		if link, err = p.prep.lookUpItem(ctx, *it); err != nil {
+			return errors.New("can't look the link up again for the second TV")
+		}
+	}
+	v, err := p.prep.prepare(ctx, q.items[0], link, &q.tv, 0, func(string) {})
 	if err != nil {
 		return errors.New("can't prepare this video for the second TV")
 	}

@@ -2,6 +2,7 @@ package web
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -151,5 +152,42 @@ func TestPhoneStripAnotherPhoneCanReadWhilePolling(t *testing.T) {
 	first := <-late
 	if word(first["tv"].(object), "app") != "com.webos.app.hdmi1" || first["contextual"] != nil || first["keep_source"] != nil || b.strip.Source == source || b.last["tv"].(object)["app"] != second["tv"].(object)["app"] || first["superseded"] != true {
 		t.Fatalf("earlier overlapping poll rebound the controls or hid its reading: %v", first)
+	}
+}
+
+// A page left open overnight: the phone slept with a poll on its way, or the computer went away, and no
+// answer ever comes. The page gives that one up, and asks again.
+func TestThePhonePageAsksAgainAfterAPollWithNoAnswer(t *testing.T) {
+	html := pageText(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs Node for the phone page")
+	}
+	const setup = `
+const assert=require("assert").strict;
+const demo=false, demoEnded=false, document={hidden:false}, timers=[];
+let state=null, busy=false, switching=false, view=0, asked=0, shown=0;
+const setTimeout=(f,ms)=>timers.push({f,ms}), clearTimeout=()=>{};
+const heardAt=()=>{}, toast=()=>{}, render=()=>{shown++};
+const fetch=(url,{signal})=>++asked>1 ? Promise.resolve({headers:{get:()=>null},json:async()=>({ok:true,data:{}})})
+  : new Promise((_,no)=>signal.addEventListener("abort",()=>no(new Error("aborted"))));
+`
+	const exercise = `
+(async()=>{
+  const settle=()=>new Promise(resolve=>setImmediate(resolve));
+  poll(); await settle();
+  assert.equal(asked,1);
+  assert(timers.length===1 && timers[0].ms>=75000,"a slow TV's status is given up, or none ever is: "+JSON.stringify(timers));
+  timers[0].f(); await settle();
+  poll(); await settle();
+  assert.deepEqual([asked,shown],[2,1],"the page never asks again");
+})().catch(e=>{console.error(e);process.exitCode=1});
+`
+	code := setup + pageSection(t, html, "async function api(", "// An error in this page") + pageSection(t, html, "async function poll()", "// Coalesce source changes") + "\nlet pollAgain=false;" + exercise
+	cmd := exec.CommandContext(t.Context(), node, "-e", code)
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"HOME=" + cmd.Dir, "PATH=" + filepath.Dir(node)}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("%v %s", err, out)
 	}
 }

@@ -33,6 +33,8 @@ Use stop --keep to leave the room as it is. If a step got no reply, check
 activity status. Use forget ID to clear that record without changing anything.
 `
 
+var errActivityRuns = errors.New("an activity is using this TV or speaker")
+
 func (b *beam) activity(ctx context.Context, r *request) int {
 	b.logAs = "-"
 	if err := b.runActivity(ctx, r); err != nil {
@@ -153,7 +155,7 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 	defer cancel()
 	release, err := lockActivity(wait, append(slices.Clone(keys), "name/"+name))
 	if err != nil {
-		return errors.New("an activity is using this TV or speaker")
+		return errActivityRuns
 	}
 	defer release()
 	current, err := store.load()
@@ -219,7 +221,8 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 		if ops.generation() != current.Generation {
 			return errors.New("the device or settings changed during preflight")
 		}
-		if err := store.reserve(current); err != nil {
+		_, tvs := config.TVs(r.snapshot.Values)
+		if err := store.reserve(current, func(tv string) bool { return tvs[tv] != nil }); err != nil {
 			return err
 		}
 	}
@@ -260,7 +263,7 @@ func (b *beam) localActivity(ctx context.Context, name string, store journalFile
 		defer cancel()
 		release, err := lockActivity(wait, []string{"name/" + name})
 		if err != nil {
-			return err
+			return errActivityRuns
 		}
 		defer release()
 		j, err := store.load()

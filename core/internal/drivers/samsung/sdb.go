@@ -79,7 +79,7 @@ func parseSDBApps(raw string) ([]device.App, error) {
 				if title == "" {
 					title = id
 				}
-				list = append(list, device.App{ID: id, Name: title})
+				list = append(list, device.App{ID: id, Name: textfmt.Printable(title)})
 			}
 		}
 		id, tizenID, title = "", "", ""

@@ -110,6 +110,10 @@ func (g *guestBook) check(ownerKey func() string) string {
 		g.owner = now
 	}
 	for digest, p := range g.passes {
+		// ctx's own timer stands still while the computer sleeps, and the clock doesn't
+		if !time.Now().Before(p.expires) {
+			p.end()
+		}
 		if p.ctx.Err() != nil {
 			delete(g.passes, digest)
 		}
@@ -142,7 +146,7 @@ func (g *guestBook) add(p *guestPass, lasts time.Duration, madeUnder string, own
 	if g.closed || !same(g.check(ownerKey), madeUnder) {
 		return "", errPassesOver
 	}
-	p.expires = time.Now().Add(lasts)
+	p.expires = time.Now().Round(0).Add(lasts) // by the clock: see check
 	p.ctx, p.end = context.WithDeadline(context.Background(), p.expires)
 	g.passes[sha256.Sum256([]byte(key))] = p
 	return key, nil

@@ -49,7 +49,18 @@ func TestHDRIsKeptWhereTheEncoderCan(t *testing.T) {
 
 // Without the filters a film still plays, as it did before: its colours are dull, and it says why.
 func TestHDRPlaysWithoutTheFilters(t *testing.T) {
-	for name, filters := range map[string]string{"neither": ` .S zscale_extra V->V\n .S tonemap_opencl V->V\n`, "no zscale": ` .S tonemap V->V\n`, "no tonemap": ` .S zscale V->V\n`, "both": ` .S tonemap V->V\n .S zscale V->V\n`} {
+	const core = " .S zscale V->V\\n .S tonemap V->V\\n"
+	const tags = " .S setparams V->V\\n .S sidedata V->V\\n"
+	const formatFilter = " .S format V->V\\n"
+	for name, filters := range map[string]string{
+		"neither":      tags + formatFilter + " .S zscale_extra V->V\\n .S tonemap_opencl V->V\\n",
+		"no zscale":    tags + formatFilter + " .S tonemap V->V\\n",
+		"no tonemap":   tags + formatFilter + " .S zscale V->V\\n",
+		"no setparams": core + formatFilter + " .S sidedata V->V\\n",
+		"no sidedata":  core + formatFilter + " .S setparams V->V\\n",
+		"no format":    core + tags,
+		"all":          core + tags + formatFilter,
+	} {
 		t.Run(name, func(t *testing.T) {
 			tools(t, map[string]string{"ffmpeg": "printf '" + filters + "'",
 				"ffprobe": `printf '%s\n' '{"format":{"format_name":"matroska"},"streams":[{"codec_type":"video","codec_name":"hevc","color_transfer":"smpte2084"}]}'`})
@@ -64,10 +75,44 @@ func TestHDRPlaysWithoutTheFilters(t *testing.T) {
 				t.Fatal(err)
 			}
 			args, notes := v.convert.Args(0, false), strings.Join(said, "\n")
-			if mapped := name == "both"; mapped != strings.Contains(value(args, "-vf"), "tonemap") || mapped != (value(args, "-color_trc") == "bt709") ||
+			if mapped := name == "all"; mapped != strings.Contains(value(args, "-vf"), "tonemap") || mapped != (value(args, "-color_trc") == "bt709") ||
 				!mapped != strings.Contains(notes, "zscale and tonemap") || strings.Contains(value(args, "-vf"), "zscale") != mapped {
 				t.Errorf("%q\nsaid %q", args, notes)
 			}
 		})
+	}
+}
+
+// Only the fallback needs mapping if the graphics card keeps the film in
+// ten bits. Don't warn until that encoder actually fails.
+func TestHDRWarnsWhenOnlyTheFallbackNeedsTheMissingFilters(t *testing.T) {
+	t.Setenv("CAST_HWENC", "auto")
+	tools(t, map[string]string{
+		"ffprobe": `echo '{"format":{"format_name":"matroska"},"streams":[{"codec_type":"video","codec_name":"av1","color_transfer":"smpte2084"}]}'`,
+		"ffmpeg": `case "$*" in
+  *-filters*) exit 0;;
+  *hevc_nvenc*) exit 1;;
+  *tonemap*) exit 2;;
+  *libx264*) printf frame;;
+  *) exit 3;;
+esac`,
+	})
+	file := filepath.Join(t.TempDir(), "movie.mkv")
+	if err := os.WriteFile(file, []byte("movie"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	p := &preparer{runtime: t.TempDir(), encoders: &Encoders{looked: true, found: &Encoder{Kind: "nvenc", Name: "hevc_nvenc"}}}
+	var notes []string
+	v, err := p.prepareFor(t.Context(), item{Kind: "file", Src: file}, nil, Target{}, 0, true, func(s string) { notes = append(notes, s) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(notes, noToneMap) {
+		t.Fatal("warned even though the first choice keeps HDR")
+	}
+	var body strings.Builder
+	_, err = v.convert.run(t.Context(), os.Environ(), &body, 0, func(_, msg string) { notes = append(notes, msg) })
+	if err != nil || body.String() != "frame" || !slices.Contains(notes, noToneMap) {
+		t.Fatalf("CPU fallback: %v, output %q, log %v", err, body.String(), notes)
 	}
 }
