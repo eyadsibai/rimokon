@@ -53,6 +53,7 @@ What you can add:
 | `RIMOKON_E2E_HOST=<address>` | The TV to test, by its IP address as saved in your config. Without it, the first LG in your config. |
 | `RIMOKON_E2E_WOL=1` | Lets it turn the TV off and wake it again (Wake-on-LAN), and set a real sleep timer. Needs the TV's MAC saved and an IPv4 address. |
 | `RIMOKON_E2E_SCREENSHOT=1` | Lets it take screenshots of the TV, and run `rimokon peek`. They stay in its scratch folder, which it removes at the end. |
+| `RIMOKON_E2E_SHOTS=<folder>` | Keeps the screenshots that a person has to look at, in that folder (a full path). Needs `RIMOKON_E2E_SCREENSHOT=1`. |
 | `RIMOKON_E2E_NETFLIX_MOVIE` | Only with `RIMOKON_E2E_GENERIC=1` and `RIMOKON_E2E_RUN='^netflix_movie$'`. Give the public numeric ID from the chosen film's title page. It opens Netflix, may start playback and affect viewing history. Check the title **by eye** as described [below](#saved-shows-on-lg). |
 | `RIMOKON_E2E_PUBLIC_YOUTUBE=1` | Lets it play a public YouTube video on the TV, and cast one. These reach YouTube over the internet, and play with sound. |
 | `RIMOKON_E2E_4K=1` | Also casts a 4K60 YouTube video, which Rimokon converts. It is heavy on this computer. Needs `RIMOKON_E2E_PUBLIC_YOUTUBE=1`. |
@@ -72,6 +73,27 @@ RIMOKON_E2E_BEAM="$RIMOKON" \
 Its checks: volume, mute, the sleep timer (set for 2 minutes and cancelled, only with `RIMOKON_E2E_WOL=1` and the TV's MAC saved: if the run stalled, it would turn the TV off), apps, inputs (by number and by id, such as `hdmi_2`), keys, the terminal remote, notices in English and Arabic, `-t` and `rimokon use`, `rimokon web`'s token, YouTube search on the TV, that a search given on stdin stays out of the log, casting a file (with seeking) and a link, a queue of two files (`cast next`, `jump 1` and `prev`, with `cast status` following the TV's clock), a broadcast to this one TV (`--to`, with a jump, `resync`, pause and resume), power off (with `rimokon status` and `rimokon tv vol` failing fast, and `rimokon pipe` saying off) and Wake-on-LAN, volume and mute right after a wake, a cast right after a wake, a public video (`rimokon youtube` and `rimokon tv youtube`, with pause and play), a public link cast to its end, the 4K60 conversion, screenshots, `rimokon peek` with Ctrl-C, and Developer Mode (with its token saved; without it, that check skips). [The runner's guide](../core/cmd/rimokon-e2e-real/README.md) has the details.
 
 To check `cast status` against the TV's own clock, through starts, pauses and seeks, add `RIMOKON_E2E_RUN=timing`. It casts a silent test video for about 12 minutes, and runs only when you ask for it like this. Name one part to run just that: `timing_of_starts`, `timing_of_pauses`, `timing_of_quick_pauses`, `timing_of_seeks`, `timing_of_seeks_then_pauses` or `timing_of_jumps_while_paused` (which presses PAUSE on the TV twice). (`timing_of_seeks` alone runs that last one too.) To check casts sent just after the TV was turned on, use `RIMOKON_E2E_RUN=starts_after_on` with `RIMOKON_E2E_WOL=1`. It turns the TV off and on five times, in about 10 minutes.
+
+For what v0.14.0 still needs from a real LG, seven more run only when you name them. All of them, in about five minutes, with the TV on:
+
+```sh
+RIMOKON_E2E_REAL=1 RIMOKON_E2E_GENERIC=1 RIMOKON_E2E_SCREENSHOT=1 RIMOKON_E2E_SHOTS="$HOME/rimokon-shots" \
+RIMOKON_E2E_RUN='^(message_full_screen|message_over_a_film|present_pages|cast_sound_only|whose_video|status_after_resume|activity_plan_and_start)$' \
+RIMOKON_E2E_BEAM="$RIMOKON" \
+"$HOME/rimokon-e2e-real" 2>&1 | tee "$HOME/rimokon-e2e.log"
+```
+
+| Check | Seconds | What it does |
+|---|---|---|
+| `message_full_screen` | 30 | Shows a message in English and one in Arabic, about 6 seconds each, and closes each with `rimokon message --clear`. The app or input from before has to come back |
+| `message_over_a_film` | 35 | Asks for a message while a silent test film plays. Without `--over` it has to be refused; with it, the film has to go on within 2 seconds of the same place, by the TV's own clock |
+| `present_pages` | 80 | Presents three photos and a PDF of two pages, all drawn by the check, with `next`, `prev` and `stop`, and prints the seconds for each page |
+| `cast_sound_only` | 30 | Casts a silent MP3 and a silent FLAC with `--audio`. The position has to count up in both |
+| `whose_video` | 70 | Prints which address the TV names for our own video as it is, converted, stopped as it starts and in a queue (#824) |
+| `status_after_resume` | 20 | Pauses a cast for 10 seconds. After `cast resume`, `cast status` has to say playing, at the TV's place, within 2 seconds |
+| `activity_plan_and_start` | 10 | Mutes the TV and opens its Web Browser with an activity, then stops it. It never turns the TV off |
+
+The seconds were measured on the simulator, which loads a video as slowly as a real LG did. None of them plays a sound, raises the volume or wakes a TV that's off. Afterwards, look at the eight pictures in `rimokon-shots`: the messages whole and readable, the Arabic one joined and from right to left, and each page upright, with a red band at the top, a green one at the foot, an arrow up and as many white squares as its number.
 
 To see how soon the TV answers before a key, add `RIMOKON_E2E_RUN=key_answers`. It presses right and left in turn for about half a minute, and also runs only when you ask for it.
 
@@ -112,13 +134,12 @@ Not tried yet. Record the model and webOS version with the result:
 
 ### Full-screen messages
 
-With the owner's permission, start on a known input and show a short
-English and Arabic message. Check the size, colours, joining and direction
-against the local `--save` preview. Check expiry, Ctrl-C and `message --clear`
-from another terminal. Verify the previous input returns where supported.
+`message_full_screen` and `message_over_a_film` above show the messages, close them,
+and check that the film goes on. In their pictures, check the size, colours, joining and
+direction against the local `--save` preview. By hand, with the owner's permission, check
+expiry and Ctrl-C.
 Switch apps during a message and check that the new app stays in front.
-During a single Rimokon film, check that the default command refuses and
-`--over` pauses and resumes at the same place. Repeat with the film paused.
+Show one with `--over` while a film is paused, and check that it stays paused.
 With the TV in standby, check that it stays asleep. Restore the initial state.
 
 ### Picture and sound
@@ -128,7 +149,7 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 | `rimokon cast <a video of yours>` | It plays smoothly, the whole picture fits, and the sound matches the lips | `rimokon cast stop`: the app from before comes back |
 | `rimokon cast <an album of MP3, M4A and FLAC files>` | Each track plays as sound only, with its title and cover where the TV shows them. Pause, resume, seek, next and prev work, also on the converted FLAC. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
 | `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ'` (4K60) | Smooth motion, no stutter, colours as on YouTube; `rimokon cast status` counts up | `rimokon cast stop` |
-| `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
+| `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
 | During it, cast something to the TV from a phone, then `rimokon present next` | The phone's video stays, and the presentation says that it was replaced | Stop the phone's cast |
 | `rimokon cast --audio <a radio station's address>`, and on Linux `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |

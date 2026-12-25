@@ -41,7 +41,8 @@ type genericOptions struct {
 	screenshot    bool
 	publicYouTube bool
 	devmode       bool
-	fourK         bool // RIMOKON_E2E_4K: the heavy converted 4K60 cast, of a public video
+	fourK         bool   // RIMOKON_E2E_4K: the heavy converted 4K60 cast, of a public video
+	shots         string // RIMOKON_E2E_SHOTS: the folder that keeps the screenshots a person has to look at
 }
 
 var speakerName = regexp.MustCompile(`^[a-z0-9_]+$`)
@@ -106,6 +107,9 @@ func ParseIntent(get Lookup) (Intent, error) {
 	}
 	if get("RIMOKON_E2E_SKIP_DEVMODE") == "1" {
 		optional.devmode = false
+	}
+	if optional.shots = get("RIMOKON_E2E_SHOTS"); optional.shots != "" && (!optional.screenshot || !filepath.IsAbs(optional.shots)) {
+		return Intent{}, errors.New("RIMOKON_E2E_SHOTS is an absolute folder to keep screenshots in, and requires RIMOKON_E2E_SCREENSHOT=1")
 	}
 	if optional.fourK && !optional.publicYouTube {
 		return Intent{}, errors.New("RIMOKON_E2E_4K requires RIMOKON_E2E_PUBLIC_YOUTUBE=1: it casts a public YouTube video")

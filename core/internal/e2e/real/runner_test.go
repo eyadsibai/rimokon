@@ -35,6 +35,9 @@ const signalChildName = "rimokon-e2e-real-signal-child"
 // TestMain shortens them.
 var realWaits [2]time.Duration
 
+// askedWaits are messageHolds, resumeHolds, lateAnswer and lateHolds as a real run has them.
+var askedWaits [4]time.Duration
+
 func TestMain(m *testing.M) {
 	if isMPVStandIn(os.Args) {
 		os.Exit(mpvStandIn(os.Args, os.Getenv))
@@ -58,6 +61,8 @@ func TestMain(m *testing.M) {
 	// tests keep their own clock. TestRealRunWaits checks the real ones.
 	realWaits = [2]time.Duration{standbyWait, followFor}
 	standbyWait, followFor = time.Second, 5*time.Second
+	askedWaits = [4]time.Duration{messageHolds, resumeHolds, lateAnswer, lateHolds}
+	messageHolds, resumeHolds, lateAnswer, lateHolds = 2*time.Second, 2*time.Second, 15*time.Second, 3*time.Second
 	if os.Getenv(syntheticOptIn) == "1" {
 		os.Setenv("RIMOKON_E2E_SIM", "1")
 		contract.Main(m, nil)
@@ -1259,4 +1264,5 @@ func casterRuns(r *runner) bool {
 // real run must keep them.
 func TestRealRunWaits(t *testing.T) {
 	same(t, realWaits, [2]time.Duration{60 * time.Second, 12 * time.Second})
+	same(t, askedWaits, [4]time.Duration{6 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
 }
