@@ -319,7 +319,7 @@ When it has to be:
 
 If a video plays but looks dim or grey, your TV may not show HDR: try `rimokon cast --transcode movie.mkv`. The file stays as it is.
 
-Mapping needs an [FFmpeg](install.md) with the `zscale` and `tonemap` filters. Without them the video still plays, with dull colours, and `rimokon logs` says why. The processor does this work, even with a hardware encoder, so a slow computer may not keep up.
+Mapping needs an [FFmpeg](install.md) with `zscale`, `tonemap`, `setparams`, `format` and `sidedata`. Without them the video still plays, with dull colours, and `rimokon logs` says why. The processor does this work, even with a hardware encoder, so a slow computer may not keep up.
 
 Rimokon goes by what the video says of itself: PQ (HDR10, HDR10+) or HLG. A Dolby Vision link that names neither is left alone.
 

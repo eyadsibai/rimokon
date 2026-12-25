@@ -411,7 +411,7 @@ func TestMediaConvertsHDRBeforeServingTheVideo(t *testing.T) {
 	info := mediaInfo(mediaMKV, "hevc", "aac", mediaPixmap("yuv420p10le"), func(v object) { v["color_transfer"] = "smpte2084" })
 	mediaPlay(f, object{"mode": "direct"}, f.video("direct.mkv", nil, info))
 	mediaEqual(t, len(f.conversions()), 0)
-	f.setPlan(object{"filters": []string{"zscale", "tonemap"}})
+	f.setPlan(object{"filters": []string{"zscale", "tonemap", "setparams", "format", "sidedata"}})
 	mediaPlay(f, object{"mode": "stream"}, f.video("converted.mkv", nil, info), "--transcode")
 	args := f.conversion(0)
 	graph := afterArg(t, args, "-vf")[0]

@@ -49,7 +49,18 @@ func TestHDRIsKeptWhereTheEncoderCan(t *testing.T) {
 
 // Without the filters a film still plays, as it did before: its colours are dull, and it says why.
 func TestHDRPlaysWithoutTheFilters(t *testing.T) {
-	for name, filters := range map[string]string{"neither": ` .S zscale_extra V->V\n .S tonemap_opencl V->V\n`, "no zscale": ` .S tonemap V->V\n`, "no tonemap": ` .S zscale V->V\n`, "both": ` .S tonemap V->V\n .S zscale V->V\n`} {
+	const core = " .S zscale V->V\\n .S tonemap V->V\\n"
+	const tags = " .S setparams V->V\\n .S sidedata V->V\\n"
+	const formatFilter = " .S format V->V\\n"
+	for name, filters := range map[string]string{
+		"neither":      tags + formatFilter + " .S zscale_extra V->V\\n .S tonemap_opencl V->V\\n",
+		"no zscale":    tags + formatFilter + " .S tonemap V->V\\n",
+		"no tonemap":   tags + formatFilter + " .S zscale V->V\\n",
+		"no setparams": core + formatFilter + " .S sidedata V->V\\n",
+		"no sidedata":  core + formatFilter + " .S setparams V->V\\n",
+		"no format":    core + tags,
+		"all":          core + tags + formatFilter,
+	} {
 		t.Run(name, func(t *testing.T) {
 			tools(t, map[string]string{"ffmpeg": "printf '" + filters + "'",
 				"ffprobe": `printf '%s\n' '{"format":{"format_name":"matroska"},"streams":[{"codec_type":"video","codec_name":"hevc","color_transfer":"smpte2084"}]}'`})
@@ -64,7 +75,7 @@ func TestHDRPlaysWithoutTheFilters(t *testing.T) {
 				t.Fatal(err)
 			}
 			args, notes := v.convert.Args(0, false), strings.Join(said, "\n")
-			if mapped := name == "both"; mapped != strings.Contains(value(args, "-vf"), "tonemap") || mapped != (value(args, "-color_trc") == "bt709") ||
+			if mapped := name == "all"; mapped != strings.Contains(value(args, "-vf"), "tonemap") || mapped != (value(args, "-color_trc") == "bt709") ||
 				!mapped != strings.Contains(notes, "zscale and tonemap") || strings.Contains(value(args, "-vf"), "zscale") != mapped {
 				t.Errorf("%q\nsaid %q", args, notes)
 			}
