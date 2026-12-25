@@ -58,6 +58,9 @@ host='127.0.0.1'
 			t.Fatal("linked speaker exported twice")
 		}
 	}
+	if len(devices[2].Uses) != 1 || devices[2].Uses[0] != "speaker/bar" {
+		t.Fatalf("reserve the scene's actual output: %v", devices[2].Uses)
+	}
 	speaker, sceneTarget := devices[1].Device, devices[2].Device
 	if err := speaker.Set(ctx, "volume", "24"); err != nil {
 		t.Fatal(err)

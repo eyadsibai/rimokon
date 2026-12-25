@@ -133,7 +133,6 @@ func (b *bridgeBus) press(t *testing.T, end string) {
 	topic := b.topics[i]
 	b.Unlock()
 	b.messages <- mqtt.Message{Topic: topic, Payload: "PRESS", At: time.Now()}
-	b.messages <- mqtt.Message{} // taken when the first one is done
 }
 
 func eventually(t *testing.T, what string, is func() bool) {
@@ -191,6 +190,7 @@ func TestMQTTStopIsForTheFilmThatWasShown(t *testing.T) {
 	bus.messages <- mqtt.Message{Topic: "homeassistant/status", Payload: "online", At: time.Now()}
 	<-caster.asked
 	bus.press(t, "/stop_cast/set")
+	eventually(t, "the command sent to the player", func() bool { return len(caster.all()) != 0 })
 	if got := caster.all(); !slices.Equal(got, []string{"stop film-a"}) {
 		t.Errorf("told the caster %q, not to stop the film shown", got)
 	}

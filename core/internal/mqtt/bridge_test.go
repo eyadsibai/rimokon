@@ -60,6 +60,7 @@ func TestBrokerNeedsPrivateFileAndVerifiedTLS(t *testing.T) {
 }
 
 type fixture struct {
+	afterSet           func()
 	version            string
 	values             map[string]string
 	observed, executed int
@@ -69,6 +70,9 @@ type fixture struct {
 func (d *fixture) Revision() string { return d.version }
 func (d *fixture) Observe(ctx context.Context) map[string]string {
 	d.observed++
+	if d.afterSet != nil {
+		d.afterSet()
+	}
 	return maps.Clone(d.values)
 }
 func (d *fixture) Set(ctx context.Context, k, v string) error {
@@ -331,6 +335,10 @@ func TestChangedDeviceNeedsFreshTopicsAfterRemoval(t *testing.T) {
 
 // Single-step helpers for packet tests. Use the same dispatcher as Serve,
 // draining observations before inspecting the retained topics.
+func (x *Bridge) cycle(ctx context.Context, b Bus) *cycle {
+	return x.session(ctx, b, newWrites(len(x.targets)))
+}
+
 func (x *Bridge) Start(ctx context.Context, b Bus) error {
 	if err := x.start(ctx, b); err != nil {
 		return err
@@ -351,6 +359,34 @@ func (x *Bridge) Receive(ctx context.Context, b Bus, m Message) error {
 		return e
 	}
 	return err
+}
+
+// Packet-level tests ask for the completed action and its observed state.
+func (c *cycle) receive(m Message) error {
+	if err := c.enqueue(m); err != nil {
+		return err
+	}
+	for len(c.waiting) > 0 || c.running > 0 {
+		select {
+		case <-c.ctx.Done():
+			return c.ctx.Err()
+		case <-c.wake:
+			if err := c.publishReady(); err != nil {
+				return err
+			}
+			if len(c.waiting) == 0 && c.running == 0 {
+				return ErrRefused
+			}
+		case r := <-c.done:
+			if err := c.complete(r); err != nil {
+				return err
+			}
+			if r.err != nil {
+				return ErrRefused
+			}
+		}
+	}
+	return nil
 }
 
 func (c *cycle) drain() error {

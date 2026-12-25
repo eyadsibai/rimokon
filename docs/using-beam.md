@@ -909,6 +909,15 @@ shell or a way to send a link. Use QoS 0 with retain off and the current
 command topic from discovery. Command topics change after reconnect. A
 lost reply does not mean it is safe to repeat a scene.
 
+Each TV or speaker handles one command at a time. A long scene reserves
+the devices it uses. Other rooms still respond. Up to eight presses can
+wait per target, in order. A new volume replaces an older waiting level.
+If the queue fills, Rimokon drops the oldest waiting press and reports
+the overflow without logging the value. A press expires after three
+seconds or when the broker disconnects. An action already underway can
+finish through a reconnect. Rimokon checks the device before showing its
+state again. Stopping the service also stops running actions.
+
 **Access.** Grant the bridge write access to its own discovery records
 (`homeassistant/COMPONENT/INSTALLATION_…/config`), availability and state
 under `rimokon/INSTALLATION/`. Give it read access to `homeassistant/status`

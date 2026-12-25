@@ -30,6 +30,7 @@ type Target struct {
 	Export
 	Device Device
 	Fields []Field
+	Uses   []string // other exported endpoints this action touches, as kind/name
 }
 
 type Field struct {

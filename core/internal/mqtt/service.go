@@ -85,6 +85,8 @@ func Run(ctx context.Context, conn Connector, dir string, p Profile, targets []T
 	default:
 		return errors.New("choose review, serve or withdraw")
 	}
+	writes := newWrites(len(targets))
+	defer writes.join()
 	delay := time.Second
 	for ctx.Err() == nil {
 		bridge, err := Open(p, path, targets)
@@ -113,7 +115,7 @@ func Run(ctx context.Context, conn Connector, dir string, p Profile, targets []T
 		session, err := conn.Connect(dial, p, bridge.Will())
 		end()
 		if err == nil {
-			err = bridge.Serve(ctx, session, 30*time.Second)
+			err = bridge.serve(ctx, session, 30*time.Second, writes)
 		}
 		if errors.Is(err, ErrReview) {
 			return ErrReview

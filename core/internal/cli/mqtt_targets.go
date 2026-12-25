@@ -62,7 +62,13 @@ func mqttTargets(p mqtt.Profile) ([]mqtt.Target, error) {
 		if d.generation == "" {
 			return nil, mqtt.ErrReview
 		}
-		targets = append(targets, mqtt.Target{Export: e, Device: d, Fields: d.fields})
+		var uses []string
+		if e.Kind == "scene" {
+			for _, a := range d.plan.Actions {
+				uses = append(uses, a.Target.Type+"/"+a.Target.Name)
+			}
+		}
+		targets = append(targets, mqtt.Target{Export: e, Device: d, Fields: d.fields, Uses: uses})
 	}
 	return targets, nil
 }

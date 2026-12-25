@@ -60,7 +60,15 @@ func (b *changingSession) Subscribe(ctx context.Context, n []string) error {
 		b.messages <- Message{Topic: b.owner.prior, Payload: "ON", At: time.Now()}
 		b.messages <- Message{Topic: key, Payload: "OFF", At: time.Now()}
 	}
-	close(b.messages)
+	// Drop the simulated connection after the first new action and its
+	// verification read. Before it runs the service must discard it on loss.
+	first := b.owner.d.executed
+	b.owner.d.afterSet = func() {
+		if b.owner.d.executed > first {
+			b.owner.d.afterSet = nil
+			close(b.messages)
+		}
+	}
 	return nil
 }
 func TestSessionHasWillAndReconnectDoesNotReplay(t *testing.T) {
@@ -201,7 +209,7 @@ func TestPressThatExpiresDuringCancellationIsNotSent(t *testing.T) {
 	read := &observation{stop: func() {}, ready: make(chan struct{})}
 	c.active[0] = read
 	msg := Message{Topic: topic(t, b, "/power/set"), Payload: "ON", At: time.Now().Add(-2 * time.Second)}
-	release := time.AfterFunc(1100*time.Millisecond, func() { close(read.ready) })
+	release := time.AfterFunc(1100*time.Millisecond, func() { close(read.ready); c.wake <- struct{}{} })
 	defer release.Stop()
 	if err := c.receive(msg); !errors.Is(err, ErrRefused) || d.executed != 0 {
 		t.Fatalf("expired press reached device: writes=%d error=%v", d.executed, err)
