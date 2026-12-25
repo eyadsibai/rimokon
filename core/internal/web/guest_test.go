@@ -518,3 +518,38 @@ func TestAGuestOnATVWithoutALevel(t *testing.T) {
 		t.Errorf("%+v", a)
 	}
 }
+
+// A press that never gets an answer (the phone slept meanwhile, or the computer went away) is given up:
+// the presses after it go one at a time, and waited for it for ever.
+func TestTheGuestPageGivesUpAPressWithNoAnswer(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node to run the page")
+	}
+	_, script, _ := strings.Cut(string(guestPage), "<script>")
+	script, _, _ = strings.Cut(script, "</script>")
+	const before = `
+const made = {}, listeners = {}, asked = [], timers = [];
+const el = () => ({ hidden: true, textContent: "", classList: { toggle() {} } });
+const document = { hidden: true, getElementById: (id) => made[id] ||= el(), addEventListener: (what, f) => listeners[what] = f };
+const setInterval = () => {}, setTimeout = (f, ms) => timers.push({ f, ms }), clearTimeout = () => {};
+const fetch = (path, { signal, body }) => asked.push(body) > 1 ? Promise.resolve({ status: 200, json: async () => ({ ok: true }) })
+  : new Promise((_, no) => signal?.addEventListener("abort", () => no(new Error("aborted"))));
+`
+	const after = `
+;(async () => {
+  const settle = async () => { for (let i = 0; i < 40; i++) await null; };
+  const press = (key) => listeners.click({ target: { closest: () => ({ dataset: { key } }) } });
+  press("up"); await settle();
+  if (timers.length !== 1 || timers[0].ms < 15000) throw Error("it's given " + JSON.stringify(timers));
+  timers[0].f(); await settle();
+  press("ok"); await settle();
+  console.log(asked.join());
+})();`
+	cmd := exec.CommandContext(t.Context(), node, "-e", before+strings.Replace(script, `"use strict";`, "", 1)+after)
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"HOME=" + cmd.Dir, "PATH=" + filepath.Dir(node), "TZ=UTC"}
+	if out, err := cmd.CombinedOutput(); err != nil || string(out) != `{"key":"up"},{"key":"ok"}`+"\n" {
+		t.Errorf("%v: %s", err, out)
+	}
+}
