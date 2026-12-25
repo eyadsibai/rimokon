@@ -233,6 +233,7 @@ type room struct {
 }
 
 type roomState struct {
+	offAt   string // the address that got the power command
 	log     []string
 	app     string           // on its screen
 	name    string           // and what it calls that
@@ -246,7 +247,7 @@ type roomState struct {
 
 func (r room) Info() device.Info { return device.Info{Kind: r.Kind, Name: r.Name, Host: r.Host} }
 func (r room) Connect(context.Context, device.PairMode) (device.Session, error) {
-	return roomSession{Session: nil, roomState: r.roomState}, nil
+	return roomSession{Session: nil, roomState: r.roomState, host: r.Host}, nil
 }
 func (r room) PlayYouTube(_ context.Context, link string, _ func(string)) error {
 	r.log = append(r.log, "youtube "+link)
@@ -282,6 +283,7 @@ func (a roomApp) Pause(context.Context) error {
 }
 
 type roomSession struct {
+	host string
 	device.Session
 	*roomState
 }
@@ -298,6 +300,7 @@ func (s roomSession) Media(_ context.Context, action string) error {
 	return s.pause
 }
 func (s roomSession) Power(context.Context, bool) error {
+	s.offAt = s.host
 	s.log = append(s.log, "off")
 	return nil
 }
@@ -357,10 +360,70 @@ func TestMoveDoesNotRaceAnotherAppMove(t *testing.T) {
 	}
 }
 
-// The last reply can come after somebody has reassigned the first name.
-func TestMoveOffDoesNotTurnOffAReplacement(t *testing.T) {
-	a, b := roomState{}, roomState{}
-	rooms(t, device.Kind{Remote: true}, device.Kind{Remote: true}, &a, &b, true)
+func TestMoveOffFollowsOnlyTheOriginalTV(t *testing.T) {
+	const old, next = "127.0.0.8", "127.0.0.10"
+	mac := strings.Repeat("02:", 5) + "01"
+	for _, tc := range []struct {
+		name  string
+		known bool
+		offAt string // empty when the command must be refused
+	}{
+		{"swapped names", false, ""},
+		{"learned MAC", false, old},
+		{"learned address", true, next},
+		{"new address without proof", false, ""},
+		{"changed kind", false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := roomState{}, roomState{}
+			rooms(t, device.Kind{Remote: true}, device.Kind{Remote: true}, &a, &b, true)
+			cfg, err := config.Settings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, tvs := config.TVs(cfg)
+			from := config.OpenedTV{Name: "living", Kind: tvs["living"].Value("kind"), Host: old}
+			if tc.known {
+				if err := config.LearnTV(from, old, mac); err != nil {
+					t.Fatal(err)
+				}
+				from.MAC = mac
+			}
+			code, why := moveAfterEdit(t, func() error {
+				switch tc.name {
+				case "learned MAC":
+					return config.LearnTV(from, old, mac)
+				case "learned address":
+					return config.LearnTV(from, next, mac)
+				case "new address without proof":
+					return config.LearnTV(from, next, "")
+				case "swapped names":
+					tvs["living"], tvs["bed"] = tvs["bed"], tvs["living"]
+				case "changed kind":
+					tvs["living"].Set("kind", tvs["bed"].Value("kind"))
+				}
+				var text strings.Builder
+				for _, name := range []string{"living", "bed"} {
+					tv := tvs[name]
+					fmt.Fprintf(&text, "[tv.%s]\nkind = '%s'\nhost = '%s'\n", name, tv.Value("kind"), tv.Value("host"))
+				}
+				return os.WriteFile(config.ConfigFile(), []byte(text.String()), 0600)
+			})
+			if tc.offAt != "" {
+				if code != 0 || a.offAt != tc.offAt || !slices.Equal(a.log, []string{"off"}) || len(b.log) != 0 {
+					t.Fatalf("exit %d, %q, living %v at %q, bed %v", code, why, a.log, a.offAt, b.log)
+				}
+			} else if code != 1 || !strings.Contains(why, "Moved.") || !strings.Contains(why, "changed") || len(a.log)+len(b.log) != 0 {
+				t.Fatalf("exit %d, %q, living %v, bed %v", code, why, a.log, b.log)
+			}
+		})
+	}
+}
+
+// The last reply can come after someone has reassigned the first name,
+// or after the driver has learned a new address.
+func moveAfterEdit(t *testing.T, edit func() error) (int, string) {
+	t.Helper()
 	t.Chdir(t.TempDir())
 	t.Setenv("XDG_RUNTIME_DIR", ".")
 	dir, err := rundir.Dir("cast")
@@ -375,11 +438,6 @@ func TestMoveOffDoesNotTurnOffAReplacement(t *testing.T) {
 	if err := l.(*net.UnixListener).SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(config.ConfigFile())
-	if err != nil {
-		t.Fatal(err)
-	}
-	changed := strings.NewReplacer("[tv.bed]", "[tv.living]", "[tv.living]", "[tv.bed]").Replace(string(data))
 	var errs bytes.Buffer
 	cmd := &beam{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
 	result := make(chan int, 1)
@@ -399,7 +457,7 @@ func TestMoveOffDoesNotTurnOffAReplacement(t *testing.T) {
 			t.Fatal(err)
 		}
 		if strings.Contains(line, "handoff") {
-			if err := os.WriteFile(config.ConfigFile(), []byte(changed), 0600); err != nil {
+			if err := edit(); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -407,9 +465,7 @@ func TestMoveOffDoesNotTurnOffAReplacement(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if code := <-result; code != 1 || !strings.Contains(errs.String(), "Moved.") || !strings.Contains(errs.String(), "changed") || len(a.log)+len(b.log) != 0 {
-		t.Fatalf("exit %d, %q, living %v, bed %v", code, errs.String(), a.log, b.log)
-	}
+	return <-result, errs.String()
 }
 
 // A second address on the same TV is not somewhere to move a film to.

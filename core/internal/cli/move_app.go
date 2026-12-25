@@ -526,19 +526,25 @@ func (m *movePair) done(ctx context.Context, said string, paused error, off bool
 	return fmt.Sprintf("%s. %s is paused.", said, from), nil
 }
 
-// movedCast uses the TV opened before the move. By the time the player
-// confirms the stop, the old name might even point at the destination.
+// The player can learn the source's new address during a move. Follow it
+// for --off only if the saved name still identifies the same TV.
 func (m *movePair) movedCast(ctx context.Context, said string) (string, error) {
 	from := m.from.tv
 	cfg, err := config.Settings()
 	if err != nil {
 		return "", fmt.Errorf("%s But %s didn't turn off: %w", said, from, err)
 	}
-	key := config.TVPrefix + from
-	if cfg.Value(key) != m.from.settings.Value(key) {
+	_, before := config.TVs(m.from.settings)
+	_, now := config.TVs(cfg)
+	tv := now[from]
+	if tv == nil || tv.Value("kind") != m.from.kind || !config.SameTV(before[from], tv) {
 		return "", fmt.Errorf("%s The settings for %s changed during the move, so it was left on", said, from)
 	}
-	if m.from.off(ctx) != 0 {
+	source, err := m.command(m.from.beam, cfg, from, tv)
+	if err != nil {
+		return "", fmt.Errorf("%s But %s didn't turn off: %w", said, from, err)
+	}
+	if source.off(ctx) != 0 {
 		return "", fmt.Errorf("%s But %s didn't turn off: %s", said, from, m.why())
 	}
 	return fmt.Sprintf("%s %s is off.", said, from), nil
