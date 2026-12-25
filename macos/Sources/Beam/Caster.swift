@@ -287,9 +287,11 @@ final class Caster: ObservableObject {
         }
     }
 
-    /// The Remote's buttons for the cast: they name the TV that has it, not the Remote's.
+    /// The Remote's buttons for the cast: they name the TV that has it, not the Remote's. One that's out
+    /// of the settings can't be named, and what it has goes on: the caster knows where.
     func control(_ args: [String]) {
-        if status.tv.isEmpty { command(args) } else { command(pinned(["cast"] + args, to: status.tv), with: "beam") }
+        guard store.tvs.contains(where: { $0.id == status.tv }) else { command(args); return }
+        command(pinned(["cast"] + args, to: status.tv), with: "beam")
     }
 
     /// `cast play|add` with files, folders or links: they go on its stdin, one a

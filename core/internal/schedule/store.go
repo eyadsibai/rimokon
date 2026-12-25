@@ -367,6 +367,7 @@ func (s Store) runDue(ctx context.Context, now func() time.Time, run func(contex
 	// Remember occurrences this worker saw while another action was waiting.
 	// If their grace expires in the queue, durably consume them as missed.
 	pending := map[string]string{}
+	var looked time.Time // the last time: what has come due since then, an action ran through
 	for ctx.Err() == nil {
 		var claimed Record
 		err := s.locked(ctx, func(rows []Record) error {
@@ -377,6 +378,11 @@ func (s Store) runDue(ctx context.Context, now func() time.Time, run func(contex
 				if !r.Enabled {
 					delete(pending, r.ID)
 					continue
+				}
+				if !looked.IsZero() && pending[r.ID] == "" && !r.Created.After(looked) {
+					if came := r.Rule.Next(looked, r.LastClaim); !came.IsZero() && !came.After(at) {
+						pending[r.ID] = came.Format(time.DateOnly)
+					}
 				}
 				if date := pending[r.ID]; date != "" && r.Rule.expired(date, at) {
 					if r.LastClaim != date {
@@ -399,6 +405,7 @@ func (s Store) runDue(ctx context.Context, now func() time.Time, run func(contex
 					}
 				}
 			}
+			looked = at
 			if !changed {
 				return nil
 			}

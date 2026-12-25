@@ -155,7 +155,9 @@ func lockActivity(ctx context.Context, outputs []string) (func(), error) {
 
 // The caller holds every output reservation. A competing room with a
 // shared speaker cannot pass this scan before our first durable write.
-func (s journalFile) reserve(j *activityLog) error {
+// A record whose TV has left the settings (renamed, say) can't be asked for
+// by anyone: it gives way.
+func (s journalFile) reserve(j *activityLog, there func(tv string) bool) error {
 	entries, err := os.ReadDir(filepath.Dir(s.path))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -164,17 +166,22 @@ func (s journalFile) reserve(j *activityLog) error {
 		if !strings.HasSuffix(file.Name(), ".json") {
 			continue
 		}
-		other, err := (journalFile{filepath.Join(filepath.Dir(s.path), file.Name())}).load()
+		path := filepath.Join(filepath.Dir(s.path), file.Name())
+		other, err := (journalFile{path}).load()
 		if err != nil {
 			return err
 		}
 		if other == nil {
 			continue
 		}
-		for _, key := range other.Outputs {
-			if slices.Contains(j.Outputs, key) {
-				return fmt.Errorf("another activity uses that output; check -t =%s activity status", other.TV)
-			}
+		if !slices.ContainsFunc(other.Outputs, func(key string) bool { return slices.Contains(j.Outputs, key) }) {
+			continue
+		}
+		if there(other.TV) {
+			return fmt.Errorf("another activity uses that output; check -t =%s activity status", other.TV)
+		}
+		if err := os.Remove(path); err != nil {
+			return err
 		}
 	}
 	return s.save(j)
