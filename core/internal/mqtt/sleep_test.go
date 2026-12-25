@@ -1,6 +1,7 @@
 package mqtt
 
 import (
+	"context"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -80,5 +81,24 @@ func TestSleepIsNoticedOnceAndForAll(t *testing.T) {
 		if got := c.slept(); got != step.slept {
 			t.Errorf("%v ahead: slept %t", step.ahead, got)
 		}
+	}
+}
+
+// Discovery can span a suspend too. The packet is stamped on delivery,
+// so only the connection's clock can tell it was sent before the sleep.
+func TestSleepDuringDiscoveryAlsoRequiresFreshTopics(t *testing.T) {
+	x, bus, d, _, _ := setup(t)
+	session := &loopSession{localBus: bus, messages: make(chan Message, 1)}
+	var elapsed atomic.Int64
+	now = func() time.Time { return asleep(time.Now(), -time.Duration(elapsed.Load())) }
+	t.Cleanup(func() { now = time.Now })
+	x.connected = func() {
+		elapsed.Store(int64(time.Hour))
+		session.messages <- Message{Topic: topic(t, bus, "/power/set"), Payload: "ON", At: now()}
+	}
+	ctx, stop := context.WithTimeout(t.Context(), time.Second)
+	defer stop()
+	if err := x.Serve(ctx, session, time.Minute); !errors.Is(err, ErrLink) || d.executed != 0 {
+		t.Fatalf("connection spanned sleep: %v; sent %d commands", err, d.executed)
 	}
 }

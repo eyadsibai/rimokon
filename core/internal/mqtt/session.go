@@ -198,6 +198,9 @@ func (x *Bridge) serve(ctx context.Context, s Session, interval time.Duration, w
 		defer cancel()
 		_ = x.Shutdown(short, s)
 	}()
+	// The broker can deliver a press as soon as we subscribe, while
+	// discovery is still being published. Count a sleep in that gap too.
+	clock := clocks{start: now()}
 	if err := x.start(ctx, s); err != nil {
 		return err
 	}
@@ -212,7 +215,6 @@ func (x *Bridge) serve(ctx context.Context, s Session, interval time.Duration, w
 	}
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
-	clock := clocks{start: now()}
 	for {
 		if clock.slept() {
 			return ErrLink
