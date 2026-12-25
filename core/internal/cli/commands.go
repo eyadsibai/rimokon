@@ -22,6 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
 )
 
@@ -64,7 +65,7 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 	}
 	var te *device.ToolError
 	if errors.As(err, &te) { // another tool's failure, said in its voice (samsungtv's dlna)
-		fmt.Fprintln(w, te)
+		fmt.Fprintln(w, textfmt.PrintableLines(te.Error()))
 		return 1
 	}
 	if asFailed {
@@ -158,16 +159,16 @@ func statusLines(st device.Status, v voice) string {
 	var b strings.Builder
 	a := answersOf(st)
 	if a.name != "" {
-		fmt.Fprintln(&b, "tv:     ", a.name)
+		fmt.Fprintln(&b, "tv:     ", textfmt.Printable(a.name))
 	}
 	if a.power != "" {
-		fmt.Fprintln(&b, "power:  ", a.power)
+		fmt.Fprintln(&b, "power:  ", textfmt.Printable(a.power))
 	}
 	if a.app != "" {
-		fmt.Fprintln(&b, "app:    ", a.app)
+		fmt.Fprintln(&b, "app:    ", textfmt.Printable(a.app))
 	}
 	if a.input != "" {
-		fmt.Fprintln(&b, "input:  ", a.input)
+		fmt.Fprintln(&b, "input:  ", textfmt.Printable(a.input))
 	}
 	if a.volume != nil {
 		fmt.Fprintln(&b, v.volumeLine(*a.volume))
@@ -175,11 +176,11 @@ func statusLines(st device.Status, v voice) string {
 		fmt.Fprintln(&b, "volume:  ")
 	}
 	if p := a.playing; p != nil {
-		fmt.Fprintln(&b, "title:  ", p.Title)
+		fmt.Fprintln(&b, "title:  ", textfmt.Printable(p.Title))
 		if p.Channel != "" {
-			fmt.Fprintln(&b, "channel:", p.Channel)
+			fmt.Fprintln(&b, "channel:", textfmt.Printable(p.Channel))
 		}
-		fmt.Fprintln(&b, "state:  ", p.State)
+		fmt.Fprintln(&b, "state:  ", textfmt.Printable(p.State))
 		fmt.Fprintln(&b, "position:", device.Clock(p.Position))
 	}
 	return b.String()

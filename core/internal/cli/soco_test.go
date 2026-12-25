@@ -169,6 +169,14 @@ func TestWithoutControls(t *testing.T) {
 	}
 }
 
+// U+0080 to U+009F are controls too, two bytes each: U+009B is what ESC [ is.
+func TestWithoutControlsOfTwoBytes(t *testing.T) {
+	var b bytes.Buffer
+	if n, err := (withoutControls{&b}).Write([]byte("caf\u00e9\u009b2J\u0085 \u00a0ok\xc2")); n != 17 || err != nil || b.String() != "caf\u00e92J \u00a0ok\xc2" {
+		t.Errorf("%d %v %q", n, err, b.String())
+	}
+}
+
 func TestSpeakerLine(t *testing.T) {
 	all := device.SpeakerAnswered{Volume: true, Mute: true, Playback: true}
 	for _, c := range []struct {

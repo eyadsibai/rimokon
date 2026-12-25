@@ -12,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // beam's own pipe, for a TV whose driver has no Piper of its own (every kind but LG; Samsung
@@ -141,7 +142,7 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 			return // dropped, and said
 		}
 		if err != nil && ctx.Err() == nil { // stopped (Ctrl-C): nothing to say, the pipe ends
-			fmt.Fprintf(c.stderr, "%s pipe: %s: %v\n", c.voice().tool, cmd, err)
+			fmt.Fprintf(c.stderr, "%s pipe: %s: %s\n", c.voice().tool, cmd, textfmt.PrintableLines(fmt.Sprint(err)))
 		}
 	}
 	for {

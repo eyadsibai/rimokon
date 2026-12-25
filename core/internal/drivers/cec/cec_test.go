@@ -57,6 +57,9 @@ func TestParse(t *testing.T) {
 	if got := parseName([]string{"x", "OSD name of device 0 is ' Bravia '"}); got != "Bravia" {
 		t.Errorf("parseName: %q", got)
 	}
+	if got := parseName([]string{"OSD name of device 0 is 'A\x1b[2J\u009bB'"}); got != "A[2JB" {
+		t.Errorf("parseName, with controls: %q", got)
+	}
 	if got := parseName([]string{"OSD name of device 0 is"}); got != "" {
 		t.Errorf("parseName, none: %q", got)
 	}

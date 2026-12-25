@@ -115,12 +115,16 @@ func endBySignal(sig syscall.Signal) {
 }
 
 // withoutControls writes to w without the control characters but tab and newline, as the
-// bash beam's tr -d '\000-\010\013-\037\177' did, each write as it comes.
+// bash beam's tr -d '\000-\010\013-\037\177' did, and without U+0080 to U+009F, each write as it
+// comes.
 type withoutControls struct{ w io.Writer }
 
 func (f withoutControls) Write(p []byte) (int, error) {
 	kept := make([]byte, 0, len(p))
-	for _, c := range p {
+	for i, c := range p {
+		if c == 0xc2 && i+1 < len(p) && p[i+1] >= 0x80 && p[i+1] < 0xa0 || i > 0 && p[i-1] == 0xc2 && c >= 0x80 && c < 0xa0 {
+			continue
+		}
 		if c == '\t' || c == '\n' || c >= ' ' && c != 0x7f {
 			kept = append(kept, c)
 		}
