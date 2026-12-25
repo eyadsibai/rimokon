@@ -340,3 +340,54 @@ func TestMQTTSceneMayWaitForItsTV(t *testing.T) {
 		t.Fatalf("on, wait-tv and app: %v", err)
 	}
 }
+
+func TestMQTTReviewSaysTheLineAndKeepsTheSavedTitle(t *testing.T) {
+	room := "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n[show.movie]\nservice='Netflix'\nid='movie:5039'\n"
+	home := sandbox(t, room)
+	sim, err := simlg.Start(simlg.Options{Host: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Close()
+	d, err := device.Open(device.Config{Kind: "lg", Name: "den", Host: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link, err := d.Connect(t.Context(), device.PairIfNeeded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link.Close()
+	if err := os.MkdirAll(scenesDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p := mqtt.Profile{Export: []mqtt.Export{{Kind: "tv", Name: "den"}, {Kind: "scene", Name: "film", TV: "den"}}}
+	write := func(line string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(scenesDir(), "film"), []byte("# chosen by the owner\nwait-tv 12\n"+line+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bad := range []string{"message private-text", "cast private-text", "shows remove movie", "show missing", "show movie private-text", "app Plex --arg private-text"} {
+		write(bad)
+		if _, e := mqttTargets(p); e == nil || !strings.Contains(e.Error(), "line 3") || strings.Contains(e.Error(), "private-text") {
+			t.Errorf("line 3: expected a refusal without the text, got %v", e)
+		}
+	}
+	write("show movie")
+	targets, err := mqttTargets(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene := targets[1].Device
+	if err := scene.Set(t.Context(), "activate", "PRESS"); err != nil {
+		t.Fatal(err)
+	}
+	if sent := sim.State().Launches; len(sent) != 1 || sent[0].ID != "netflix" || !strings.Contains(sent[0].ContentID, "5039") {
+		t.Fatalf("saved title didn't reach paired LG: %v", sent)
+	}
+	rewrite(t, home, strings.Replace(room, "5039", "5040", 1))
+	if scene.Set(t.Context(), "activate", "PRESS") == nil || len(sim.State().Launches) != 1 {
+		t.Fatal("a different show with the same name inherited approval")
+	}
+}

@@ -902,10 +902,22 @@ Apps are an exact list. Omit `apps` for read-only app status. When a
 different app is open, the selector shows an unknown current app and still
 lets you choose an approved one.
 
-A scene runs on the TV you name. Export every TV or speaker its actions
-use. Review the scene file first. Its actions can include power, audio, transport and app
-changes. A scene can stop partway. Commands are single actions, never a
-shell or a way to send a link. Use QoS 0 with retain off and the current
+An exported scene starts on the TV you name. Share each TV and speaker
+it addresses, including those in nested scenes. Review the local files
+before enabling a scene. For example, `on`, `wait-tv 40` and `show movie`
+wake the set, wait up to 40 seconds, then open the saved title or its app.
+If you change the title behind that name, review the scene again.
+
+The complete list is `on`, `off`, `wait-tv` (up to 60 seconds), absolute
+`vol` or `volume` (0–100), `mute`, `unmute`, `play`, `pause`, `stop`,
+`app` with a known app name, `show` with a saved name, and other reviewed
+scene steps. Buttons and playback depend on the selected driver.
+The broker can only start the scene. It cannot supply words for a step.
+Other commands are refused, including messages, typing, raw keys, links,
+casting files, relative volume and changes to settings or saved shows.
+Review points to the line that needs work. A scene can stop partway.
+
+Use QoS 0 with retain off and the current
 command topic from discovery. Command topics change after reconnect. A
 lost reply does not mean it is safe to repeat a scene.
 
