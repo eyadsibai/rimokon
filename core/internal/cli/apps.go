@@ -13,6 +13,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The TV's apps, inputs and keys: beam app, close, input and key. Each
@@ -74,7 +75,7 @@ func (c *command) listApps(ctx context.Context, s device.Session, name string, g
 		return c.gone(name, err)
 	}
 	for _, a := range apps {
-		fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 28), a.ID)
+		fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 28), textfmt.Printable(a.ID))
 	}
 	return 0
 }

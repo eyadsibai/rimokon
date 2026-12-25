@@ -518,7 +518,7 @@ func (s *session) installedApps(ctx context.Context) (apps []device.App, listed 
 				}
 				name := ""
 				if jsonv.Truthy(o.Get("name")) {
-					name = jsonv.Str(o.Get("name"))
+					name = textfmt.Printable(jsonv.Str(o.Get("name")))
 				}
 				apps = append(apps, device.App{ID: jsonv.Str(o.Get("appId")), Name: name})
 			}

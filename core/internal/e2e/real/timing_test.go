@@ -404,6 +404,11 @@ func TestTimingOnFakeDevices(t *testing.T) {
 	if err != nil {
 		t.Fatalf("timing: %v\n%s\n%s", err, out.String(), diag.String())
 	}
+	for line := range strings.Lines(diag.String()) { // what was measured: how much is left of the limits in timing_verdict.go
+		if strings.HasPrefix(line, "e2e: ") && strings.Contains(line, ": ok: ") {
+			t.Log(strings.TrimSpace(line))
+		}
+	}
 	includes(t, out.String(), "PASS timing_of_each\n")
 	for _, name := range []string{"pause 1", "seek to 90", "prev to 0", "seek to 120, then a pause"} {
 		includes(t, diag.String(), "e2e: "+name+": ok: ")

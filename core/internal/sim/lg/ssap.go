@@ -70,6 +70,9 @@ func (s *Sim) launchPoints() []app {
 	if s.opts.HomeDashboard {
 		points = append(slices.Clip(points), app{"com.webos.app.homeconnect", "Home Dashboard"})
 	}
+	if extra := s.opts.ExtraApp; extra[0] != "" {
+		points = append(slices.Clip(points), app{extra[0], extra[1]})
+	}
 	if s.opts.DottedAppName {
 		points = append(slices.Clip(points), app{"com.example.watcha.tv.extra", "Another app"}, app{"com.example.watcha", "Watcha.TV Films"})
 	}

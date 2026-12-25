@@ -19,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
@@ -614,7 +615,7 @@ func (s *session) Inputs(ctx context.Context) ([]device.Input, error) {
 	if list, ok := p.Get("devices").([]any); ok {
 		for _, d := range list {
 			if o := py.AsObject(d); o != nil {
-				out = append(out, device.Input{ID: py.Str(o.Get("id")), Label: strOr(o, "label", ""), Connected: inputConnected(o)})
+				out = append(out, device.Input{ID: py.Str(o.Get("id")), Label: textfmt.Printable(strOr(o, "label", "")), Connected: inputConnected(o)})
 			}
 		}
 	}

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const homeApp = "com.webos.app.home"
@@ -62,7 +63,7 @@ func listApps(ctx context.Context, tv *TV) ([]app, error) {
 	if list, ok := p.Get("launchPoints").([]any); ok {
 		for _, lp := range list {
 			o := py.AsObject(lp)
-			apps = append(apps, app{py.Str(o.Get("id")), strOr(o, "title", "")})
+			apps = append(apps, app{py.Str(o.Get("id")), textfmt.Printable(strOr(o, "title", ""))})
 		}
 	}
 	sort.SliceStable(apps, func(i, j int) bool { return py.Lower(apps[i].title) < py.Lower(apps[j].title) })
