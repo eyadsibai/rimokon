@@ -61,6 +61,9 @@ func (c *cycle) enqueue(m Message) error {
 	if !c.online || c.ctx.Err() != nil {
 		return ErrRefused
 	}
+	if old, ok := c.commands[m.dropped]; ok {
+		c.refuse(old, "dropped oldest waiting command")
+	}
 	if m.Topic == birth && m.Payload == "online" {
 		if m.Retained {
 			return nil

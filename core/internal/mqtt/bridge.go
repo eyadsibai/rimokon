@@ -22,6 +22,7 @@ type Message struct {
 	At                  time.Time
 	QoS                 byte
 	Retained, Duplicate bool
+	dropped             string // topic displaced at the broker handoff, never a payload
 }
 
 type Bridge struct {
