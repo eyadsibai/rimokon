@@ -43,12 +43,13 @@ case "$*" in
   'speakers --json') cat "$HOME/speakers.json" ;;
   'tvs --json') cat "$HOME/tvs.json" ;;
   *' move ='*) cat "$HOME/move-says"; exit "$(cat "$HOME/move-code")" ;;
-  *'apps --json') if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
+  *'apps --json') held apps
+                   if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                    echo '{"checked": true, "apps": []}' ;;
   *'tv pipe'*)
     echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'
     echo '{"ready": true}'
-    echo '{"volume": 32, "muted": true}'
+    if [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     echo $$ > "$HOME/pipe.pid"
     exec cat > /dev/null
     ;;

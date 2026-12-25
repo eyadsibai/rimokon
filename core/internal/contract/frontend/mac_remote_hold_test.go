@@ -19,12 +19,12 @@ func TestMacRemoteHoldEvents(t *testing.T) {
 		"onChange(of: typing)", "session.cancelHold()", "override func mouseDragged(",
 		"override func mouseUp(", "override func mouseDown(",
 	} {
-		if !strings.Contains(view, want) {
+		if !wired(view, want) {
 			t.Errorf("Mac remote is missing %s", want)
 		}
 	}
 	for _, want := range []string{`m["hold_keys"]`, "func stop() {\n        cancelHold()", "private func ended(_ code: Int32, _ reason: String) {\n        cancelHold()", "pipe ===", "cancelHold()"} {
-		if !strings.Contains(session, want) {
+		if !wired(session, want) {
 			t.Errorf("Mac remote session lacks %s", want)
 		}
 	}

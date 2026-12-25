@@ -46,6 +46,9 @@ struct AppTests {
         ("a speaker's mute, volume and playback", speakerControls),
         ("choosing a speaker and going back", choosing),
         ("a speaker that's gone", speakerGone),
+        ("a speaker and no TV", speakerAlone),
+        ("a TV's apps and a speaker", appsOfATVOnly),
+        ("choosing a speaker while the TV answers", choosingMeanwhile),
         ("another speaker's answer", anotherSpeakersAnswer),
         ("another TV's answer", anotherTVsAnswer),
         ("what a schedule does next", comingUp),
@@ -59,6 +62,8 @@ struct AppTests {
         ("the panel for a TV and for a speaker", panel),
         ("the remote window for a speaker", remoteForASpeaker),
         ("the remote window for a TV", remoteForATV),
+        ("a TV that's at another address", anotherAddress),
+        ("a TV that isn't on, and its remote", wakes),
         ("saved shows take room from the pad", fullAppRows),
         ("what plays moves no key", whatPlaysMovesNoKey),
     ]
@@ -151,6 +156,49 @@ struct AppTests {
         try await until("the speaker to be gone") { settled(store) && store.lastError.contains("no longer configured") }
         try nothingToControl(store)
         try check(store.speakers.map(\.id) == ["den"], "the speakers there are aren't offered")
+        try check(!Fake.calls().contains { $0.hasPrefix("status") }, "it asked about another output")
+    }
+
+    /// Without a TV, the speaker is what there is to control.
+    @MainActor
+    static func speakerAlone() async throws {
+        Fake.answer(volume: 0, speaker: Fake.kitchen(volume: 20), withTV: false)
+        let store = try await opened()
+        try check(store.selectedSpeakerID == "kitchen" && store.volume == 20, "the speaker isn't chosen")
+    }
+
+    @MainActor
+    static func appsOfATVOnly() async throws {
+        Fake.buttonList([])
+        let store = try await opened()
+        try await until("the TV's apps") { !store.apps.isEmpty }
+        Fake.hold("apps")
+        store.refreshApps(force: true)
+        try await until("the apps to be asked for") { Fake.held("apps") }
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20))
+        store.selectDevice("speaker:kitchen")
+        try await until("the speaker") { settled(store) && store.volume == 20 }
+        Fake.letGo("apps")
+        try await Task.sleep(nanoseconds: 500_000_000)
+        try check(store.apps.isEmpty, "a late answer put the TV's apps beside a speaker")
+        Fake.clear()
+        store.refreshApps(force: true)
+        try await Task.sleep(nanoseconds: 500_000_000)
+        try check(Fake.calls().isEmpty, "it asked for apps for a speaker: \(Fake.calls())")
+    }
+
+    /// The TV's late answer doesn't count, and the speaker is asked next.
+    @MainActor
+    static func choosingMeanwhile() async throws {
+        let store = try await opened()
+        Fake.hold("status")
+        store.refresh()
+        try await until("the TV to be asked") { Fake.held("status") }
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20))
+        store.selectDevice("speaker:kitchen")
+        Fake.letGo("status")
+        try await until("the speaker's answer") { settled(store) && store.volume == 20 }
+        try check(store.speakerMode && store.volumeReachable && store.lastError.isEmpty, "it says \(store.lastError)")
     }
 
     @MainActor
@@ -418,8 +466,68 @@ struct AppTests {
         // The pipe says 32 and muted; rimokon status still says 12
         try await until("the panel to follow the pipe") { menu.volume == 32 && menu.muted }
         let pid = Fake.pipe()!
+        // Held past the end, or the pipe would end just because nothing has its session any more
+        guard let session = shown.all(PadView.self).first?.session else { throw failure("no touchpad with a session") }
         shown.close()
         try await until("the pipe to end with the window") { kill(pid, 0) != 0 }
+        withExtendedLifetime(session) {}
+    }
+
+    /// The pipe is opened again when rimokon status reaches the TV at another address.
+    @MainActor
+    static func anotherAddress() async throws {
+        let menu = try await opened()
+        let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
+        defer { shown.close() }
+        try await until("the pipe") { menu.volume == 32 }
+        let before = Fake.pipes()
+        Fake.answer(volume: 12, endpoint: "receiver-b:3001")
+        try await until("another pipe") { Fake.pipes().count > before.count }
+        try check(Fake.pipes().allSatisfy { $0.hasPrefix("-t =living ") }, "it ran \(Fake.pipes())")
+    }
+
+    /// Opening a remote wakes its TV, but not for one that went back to a TV from a speaker.
+    @MainActor
+    static func wakes() async throws {
+        Fake.pipeSays(["power": "Standby"])
+        for (kind, wake, open, tied) in [
+            ("androidtv", "", "tv pipe", "-t =living tv pipe"),
+            ("lg", "token", "-t =living tv pipe --target --wake-on-open --wake-target=token", "-t =living tv pipe --target"),
+        ] {
+            Fake.clear()
+            Fake.answer(kind: kind, volume: 12, wake: wake)
+            let store = try await opened(polls: false)
+            let first = RemoteSession()
+            first.store = store
+            first.start()
+            defer { first.stop() }
+            try await until("the pipe") { first.connected }
+            if kind == "lg" { // its pipe does it
+                try await Task.sleep(nanoseconds: 500_000_000)
+                try check(Fake.actions().isEmpty, "it ran \(Fake.actions())")
+            } else {
+                try await until("the TV to be turned on") { Fake.actions() == ["tv on"] }
+            }
+            try check(Fake.pipes() == [open], "\(kind): the pipe is \(Fake.pipes())")
+            first.stop()
+
+            Fake.answer(kind: kind, volume: 12, speaker: Fake.kitchen(volume: 20), wake: wake)
+            store.selectDevice("speaker:kitchen")
+            try await until("the speaker") { settled(store) && store.volume == 20 }
+            Fake.answer(kind: kind, volume: 12, wake: wake)
+            store.selectDevice("tv:living")
+            try await until("the TV") { settled(store) && store.loaded }
+            Fake.clear()
+            let second = RemoteSession()
+            second.store = store
+            second.start()
+            defer { second.stop() }
+            try await until("the pipe of a remote that went back") { second.connected }
+            try await Task.sleep(nanoseconds: 500_000_000)
+            try check(Fake.pipes() == [tied] && Fake.actions().isEmpty, "\(kind), back from a speaker: it ran \(Fake.calls())")
+            second.playYouTube("dQw4w9WgXcQ")
+            try await until("the video on its TV") { Fake.actions() == ["-t =living tv youtube --stdin"] }
+        }
     }
 
     /// Even at the smallest size the fifth and ninth buttons get their own rows.
@@ -632,7 +740,8 @@ enum Fake {
         clear()
         try? FileManager.default.removeItem(atPath: home + "/apps.json")
         try? FileManager.default.removeItem(atPath: home + "/pipe.pid")
-        for what in ["status", "inputs", "app", "youtube", "show"] { letGo(what) }
+        try? FileManager.default.removeItem(atPath: home + "/pipe-says")
+        for what in ["status", "inputs", "app", "apps", "youtube", "show"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
         let rows: [[String: Any]] = [["id": "HDMI_1", "label": "Console", "connected": true], ["id": "HDMI_2", "connected": false]]
@@ -673,6 +782,14 @@ enum Fake {
     /// The commands that do something, without the questions.
     static func actions() -> [String] { calls().filter { !$0.contains(" --json") && !$0.contains("tv pipe") } }
 
+    /// The pipes that were opened.
+    static func pipes() -> [String] { calls().filter { $0.contains("tv pipe") } }
+
+    /// What the pipe says once it's ready, in place of a volume.
+    static func pipeSays(_ line: [String: Any]) {
+        write("pipe-says", ((try? JSONSerialization.data(withJSONObject: line)).map { String(decoding: $0, as: UTF8.self) } ?? "") + "\n")
+    }
+
     /// The running pipe's process.
     static func pipe() -> pid_t? { pid_t(read("pipe.pid").trimmingCharacters(in: .whitespacesAndNewlines)) }
 
@@ -687,20 +804,20 @@ enum Fake {
     /// if any, isn't linked to it.
     static func answer(tv: String = "living", kind: String = "lg", volume: Int, muted: Bool = false,
                        speaker: [String: Any] = [:], schedule: [String: Any] = [:], app: String = "", strip: [String: Any] = [:],
-                       others: [String] = []) {
+                       others: [String] = [], endpoint: String = "receiver-a:3001", wake: String = "", withTV: Bool = true) {
         var set: [String: Any] = ["id": tv, "backend": kind, "reachable": true, "on": true, "power": "Active",
                                   "volume": volume, "muted": muted]
         if kind == "lg" {
-            set["endpoint"] = "receiver-a:3001"
-            set["wake_target"] = ""
+            set["endpoint"] = endpoint
+            set["wake_target"] = wake
         }
         if !schedule.isEmpty { set["schedule"] = schedule }
         if !app.isEmpty { set["app"] = app }
         let tvs: [[String: Any]] = [["id": "living", "kind": kind, "host": "tv", "current": true]]
             + others.map { id -> [String: Any] in ["id": id, "kind": kind, "host": id, "current": false] }
         let speakers: [[String: Any]] = [["id": "kitchen", "kind": "sonos"]]
-        var status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": set, "speaker": speaker,
-                                     "tvs": tvs, "speakers": speakers, "scenes": [String]()]
+        var status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": withTV ? set : [:], "speaker": speaker,
+                                     "tvs": withTV ? tvs : [], "speakers": speakers, "scenes": [String]()]
         if !strip.isEmpty { status["contextual"] = strip }
         write("status.json", status)
         write("status-code", "0")

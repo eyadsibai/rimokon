@@ -3,24 +3,27 @@
 package frontend
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
 
-// Both Mac surfaces must expose speaker controls without starting a TV pipe.
+// What the Mac app does is tested in macos/Tests. These look at its source, for wiring that no test
+// there was seen to catch a fault in yet, and go one by one as one is (#864, #792).
+
 func TestMacSpeakerOnlyViews(t *testing.T) {
 	for _, test := range []struct {
 		file string
 		want []string
 	}{
-		{"PanelView.swift", []string{"if store.speakerMode", "SpeakerControls()", "DevicePicker()"}},
-		{"RemoteView.swift", []string{"if store.speakerMode", "SpeakerControls()", "else if store.loaded", "TVRemoteView(menuStore: menuStore)", "DevicePicker(confirmSwitch: true)"}},
+		{"PanelView.swift", []string{"DevicePicker()"}},
+		{"RemoteView.swift", []string{"SpeakerControls()", "else if store.loaded", "TVRemoteView(menuStore: menuStore)", "DevicePicker(confirmSwitch: true)"}},
 		{"BeamApp.swift", []string{`Window("Rimokon remote", id: "remote")`, "store.speakerMode && store.tvs.isEmpty"}},
-		{"Store.swift", []string{"SpeakerOutput.statusArgs", "SpeakerOutput.initialSelection", "speakerOutput?.transportArgs", "guard !speakerMode", "guard revision == selectionRevision", "pinned(words, to: tvID)"}},
+		{"Store.swift", []string{"SpeakerOutput.statusArgs", "SpeakerOutput.initialSelection", "speakerOutput?.transportArgs", "guard !speakerMode", "guard revision == selectionRevision"}},
 	} {
 		source := read(t, "macos", "Sources", "Beam", test.file)
 		for _, want := range test.want {
-			if !strings.Contains(source, want) {
+			if !wired(source, want) {
 				t.Errorf("%s does not wire %s", test.file, want)
 			}
 		}
@@ -30,18 +33,8 @@ func TestMacSpeakerOnlyViews(t *testing.T) {
 	}
 }
 
-// Speaker selection is local. It must not create a second path to change the CLI
-// default television while the wider TV-window targeting redesign is still underway.
-func TestMacSpeakerPickerLeavesTVDefaultAlone(t *testing.T) {
-	source := read(t, "macos", "Sources", "Beam", "Store.swift")
-	_, selectDevice, ok := strings.Cut(source, "func selectDevice(")
-	if !ok {
-		t.Fatal("missing device selection")
-	}
-	selectDevice, _, _ = strings.Cut(selectDevice, "private func clearSelection(")
-	if strings.Contains(selectDevice, `["use",`) {
-		t.Error("selecting an independent output changes the default TV")
-	}
+// The outputs offered are the current TV and the speakers: which TV is the current one has its own picker.
+func TestMacSpeakerPickerOffersOneTV(t *testing.T) {
 	picker := read(t, "macos", "Sources", "Beam", "SpeakerControls.swift")
 	if strings.Contains(picker, "ForEach(store.tvs)") {
 		t.Error("speaker picker must only offer the current TV, not act as a TV default picker")
@@ -52,11 +45,11 @@ func TestMacSpeakerPickerLeavesTVDefaultAlone(t *testing.T) {
 // not change the output of a running window.
 func TestMacSpeakerRemoteOwnsItsSelection(t *testing.T) {
 	app := read(t, "macos", "Sources", "Beam", "BeamApp.swift")
-	if !strings.Contains(app, "RemoteWindow(initialSpeakerID: store.selectedSpeakerID, menuStore: store)") {
+	if !wired(app, "RemoteWindow(initialSpeakerID: store.selectedSpeakerID, menuStore: store)") {
 		t.Error("the remote uses the shared panel selection")
 	}
 	remote := read(t, "macos", "Sources", "Beam", "RemoteView.swift")
-	if !strings.Contains(remote, "StateObject(wrappedValue: Store(initialSpeakerID: initialSpeakerID, pollWhenIdle: false))") {
+	if !wired(remote, "StateObject(wrappedValue: Store(initialSpeakerID: initialSpeakerID, pollWhenIdle: false))") {
 		t.Error("the remote must own its speaker choice and stop polling when it closes")
 	}
 	picker := read(t, "macos", "Sources", "Beam", "SpeakerControls.swift")
@@ -83,10 +76,8 @@ func TestMacSpeakerSelectionReleasesTVSession(t *testing.T) {
 // A removed output must stay unavailable until the user explicitly chooses another.
 func TestMacMissingSpeakerKeepsChoice(t *testing.T) {
 	source := read(t, "macos", "Sources", "Beam", "Store.swift")
-	if !strings.Contains(source, "unavailableSpeaker(") ||
-		!strings.Contains(source, "reported.entry.id != selected") ||
-		strings.Contains(source, `Shell.run("beam", SpeakerOutput.statusArgs(nil)`) {
-		t.Error("missing or mismatched speaker replies must invalidate audio without applying another output")
+	if strings.Contains(source, `Shell.run("beam", SpeakerOutput.statusArgs(nil)`) {
+		t.Error("another output is asked for in place of a missing speaker")
 	}
 	model := read(t, "macos", "Sources", "Beam", "SpeakerOutput.swift")
 	if !strings.Contains(model, `["-s", "=" + entry.id]`) ||
@@ -98,7 +89,7 @@ func TestMacMissingSpeakerKeepsChoice(t *testing.T) {
 // The Cast window should keep its browse state while the panel changes output.
 func TestMacCastKeepsSearchDuringSpeakerSwitch(t *testing.T) {
 	source := read(t, "macos", "Sources", "Beam", "BeamApp.swift")
-	if !strings.Contains(source, "if !store.loaded && store.tvs.isEmpty") {
+	if !wired(source, "if !store.loaded && store.tvs.isEmpty") {
 		t.Error("returning to TV controls can unmount Cast and discard its search")
 	}
 }
@@ -107,19 +98,60 @@ func TestMacCastKeepsSearchDuringSpeakerSwitch(t *testing.T) {
 // CLI default changes before the pipe or action is dispatched.
 func TestMacSpeakerToTVHandoffPinsTV(t *testing.T) {
 	store := read(t, "macos", "Sources", "Beam", "Store.swift")
-	for _, want := range []string{"boundTVID = tv.id", "func tvArgs(", `tvArgs(SpeakerOutput.statusArgs(selected) + ["--target"])`, `s.obj("tv").str("id") != boundTVID`} {
-		if !strings.Contains(store, want) {
+	for _, want := range []string{"func tvArgs(", `tvArgs(SpeakerOutput.statusArgs(selected) + ["--target"])`} {
+		if !wired(store, want) {
 			t.Errorf("Store.swift lacks %s", want)
 		}
 	}
 	remote := read(t, "macos", "Sources", "Beam", "RemoteSession.swift")
 	for _, want := range []string{`pipeArgs(args)`, `pipeArgs(["tv", "on"])`, `tvArgs(["tv", "youtube", "--stdin"])`, "mayWakeOnPipeOpen", `targetTVID = store?.boundTVID ?? ""`, `pinned(words, to: pipeTVID)`, `pipeTVID = targetProtocol ? (store?.tvID ?? targetTVID) : targetTVID`} {
-		if !strings.Contains(remote, want) {
+		if !wired(remote, want) {
 			t.Errorf("RemoteSession.swift lacks %s", want)
 		}
 	}
 	pin := read(t, "macos", "Sources", "Beam", "Pin.swift")
 	if !strings.Contains(pin, `["-t", "=" + tv]`) {
 		t.Error("TV selection must use exact names")
+	}
+}
+
+var (
+	selfDot = regexp.MustCompile(`\bself\.`)
+	// The two sides of a comparison, or of an "and" or "or"
+	sides = regexp.MustCompile(`([\w.?!()"]+) (==|!=|&&|\|\|) ([\w.?!()"]+)`)
+)
+
+// wired says whether the source has the code wanted, also when "self." is written or left out, or two
+// operands have swapped places.
+func wired(source, want string) bool {
+	source, want = selfDot.ReplaceAllString(source, ""), selfDot.ReplaceAllString(want, "")
+	if strings.Contains(source, want) {
+		return true
+	}
+	for _, at := range sides.FindAllStringSubmatchIndex(want, -1) {
+		if strings.Contains(source, want[:at[2]]+want[at[6]:at[7]]+" "+want[at[4]:at[5]]+" "+want[at[2]:at[3]]+want[at[7]:]) {
+			return true
+		}
+	}
+	return false
+}
+
+func TestWiredAllowsHarmlessRewrites(t *testing.T) {
+	const want = `guard tvAudioTarget == target, !hasSonos else`
+	for source, ok := range map[string]bool{
+		`guard tvAudioTarget == target, !hasSonos else { return }`:      true,
+		`guard self.tvAudioTarget == target, !self.hasSonos else {`:     true,
+		`guard target == tvAudioTarget, !hasSonos else { return }`:      true,
+		`guard target == self.tvAudioTarget, !hasSonos else { return }`: true,
+		`guard tvAudioTarget != target, !hasSonos else { return }`:      false,
+		`guard tvAudioTarget == target, hasSonos else { return }`:       false,
+		`guard !hasSonos else { return }`:                               false,
+	} {
+		if wired(source, want) != ok {
+			t.Errorf("%q: %v", source, !ok)
+		}
+	}
+	if !wired("if store.tvs.isEmpty && self.store.speakerMode {", "store.speakerMode && store.tvs.isEmpty") {
+		t.Error("swapped sides of an and")
 	}
 }
