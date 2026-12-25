@@ -185,6 +185,12 @@ func (c *cycle) execute(p press) {
 		return
 	default:
 	}
+	// The final identity check can itself wait on the settings lock.
+	// Age the press right up to the write, including a suspend in that gap.
+	if !p.msg.fresh() || c.ctx.Err() != nil {
+		c.done <- reply{p, ErrRefused}
+		return
+	}
 	ctx, stop := context.WithTimeout(c.ctx, f.limit(v))
 	defer stop()
 	err := c.targets[f.target].Device.Set(ctx, f.Key, v)

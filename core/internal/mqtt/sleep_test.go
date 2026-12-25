@@ -102,3 +102,32 @@ func TestSleepDuringDiscoveryAlsoRequiresFreshTopics(t *testing.T) {
 		t.Fatalf("connection spanned sleep: %v; sent %d commands", err, d.executed)
 	}
 }
+
+// Rechecking a pairing can wait on settings. A command can expire
+// between leaving its queue and reaching the device.
+type sleepOnReview struct {
+	fixture
+	checks int
+}
+
+func (d *sleepOnReview) Revision() string {
+	d.checks++
+	if d.checks == 2 {
+		now = func() time.Time { return asleep(time.Now(), -time.Hour) }
+	}
+	return d.version
+}
+
+func TestPressThatExpiresDuringTheLastIdentityCheckIsNotSent(t *testing.T) {
+	x, b, target, _, _ := setup(t)
+	if err := x.Start(t.Context(), b); err != nil {
+		t.Fatal(err)
+	}
+	d := &sleepOnReview{fixture: *target}
+	x.targets[0].Device = d
+	t.Cleanup(func() { now = time.Now })
+	m := Message{Topic: topic(t, b, "/power/set"), At: now(), Payload: "ON"}
+	if err := x.Receive(t.Context(), b, m); !errors.Is(err, ErrRefused) || d.executed != 0 {
+		t.Fatalf("write after expiry: %d, error: %v", d.executed, err)
+	}
+}
