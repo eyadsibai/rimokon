@@ -579,6 +579,9 @@ TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
   rimokon tv key <KEY>...      press remote keys (UP DOWN LEFT RIGHT ENTER RETURN HOME ...)
 = remote: interactive remote in this terminal
   rimokon tv remote            interactive remote in this terminal
+= pipe: drive one connection from stdin
+  rimokon tv pipe              one connection driven from stdin, for the bar widget:
+                               key NAME · enter · wake
 = cast: play videos on the TV
   rimokon tv cast <file|url>...  play videos on the TV (rimokon cast)
 = pair: pair with a TV
@@ -589,9 +592,8 @@ TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
 = host: the TV's address
   rimokon tv host              print the TV's address
 
-Not available on Samsung: notify, alert, screen, close, type, gridtype, shot, peek, pipe. Other
-kinds of TV have their own set: see rimokon --help. SAMSUNGTV_HOST overrides a Samsung TV's
-address.
+Not available on Samsung: notify, alert, screen, close, type, gridtype, shot, peek. Other kinds
+of TV have their own set: see rimokon --help. SAMSUNGTV_HOST overrides a Samsung TV's address.
 `
 
 // lgHelp is an LG TV's, as it's printed.
