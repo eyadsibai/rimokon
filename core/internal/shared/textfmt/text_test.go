@@ -77,6 +77,12 @@ func TestPrintableLinesKeepsLinesAndSpaces(t *testing.T) {
 	if got, want := PrintableLines(in), "  a[2Jb\n\tc d  "; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}
+	const cut = "a\xc2\x1b\x9b2J" // without its ESC, what's left mustn't be U+009B
+	for _, got := range []string{PrintableLines(cut), OneLine(cut), Printable(cut)} {
+		if got != "a\ufffd\ufffd2J" {
+			t.Errorf("%+q", got)
+		}
+	}
 	if got, want := OneLine(in), "  a[2Jb  c d  "; got != want {
 		t.Errorf("%q, want %q", got, want)
 	}
