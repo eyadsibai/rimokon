@@ -159,16 +159,16 @@ func statusLines(st device.Status, v voice) string {
 	var b strings.Builder
 	a := answersOf(st)
 	if a.name != "" {
-		fmt.Fprintln(&b, "tv:     ", textfmt.Printable(a.name))
+		fmt.Fprintln(&b, "tv:     ", textfmt.OneLine(a.name))
 	}
 	if a.power != "" {
-		fmt.Fprintln(&b, "power:  ", textfmt.Printable(a.power))
+		fmt.Fprintln(&b, "power:  ", textfmt.OneLine(a.power))
 	}
 	if a.app != "" {
-		fmt.Fprintln(&b, "app:    ", textfmt.Printable(a.app))
+		fmt.Fprintln(&b, "app:    ", textfmt.OneLine(a.app))
 	}
 	if a.input != "" {
-		fmt.Fprintln(&b, "input:  ", textfmt.Printable(a.input))
+		fmt.Fprintln(&b, "input:  ", textfmt.OneLine(a.input))
 	}
 	if a.volume != nil {
 		fmt.Fprintln(&b, v.volumeLine(*a.volume))
@@ -176,11 +176,11 @@ func statusLines(st device.Status, v voice) string {
 		fmt.Fprintln(&b, "volume:  ")
 	}
 	if p := a.playing; p != nil {
-		fmt.Fprintln(&b, "title:  ", textfmt.Printable(p.Title))
+		fmt.Fprintln(&b, "title:  ", textfmt.OneLine(p.Title))
 		if p.Channel != "" {
-			fmt.Fprintln(&b, "channel:", textfmt.Printable(p.Channel))
+			fmt.Fprintln(&b, "channel:", textfmt.OneLine(p.Channel))
 		}
-		fmt.Fprintln(&b, "state:  ", textfmt.Printable(p.State))
+		fmt.Fprintln(&b, "state:  ", textfmt.OneLine(p.State))
 		fmt.Fprintln(&b, "position:", device.Clock(p.Position))
 	}
 	return b.String()

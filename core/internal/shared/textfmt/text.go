@@ -355,6 +355,11 @@ func PrintableLines(s string) string {
 	}, s)
 }
 
+// OneLine is PrintableLines on one line: a device's words with their spaces as they are.
+func OneLine(s string) string {
+	return strings.NewReplacer("\n", " ", "\t", " ").Replace(PrintableLines(s))
+}
+
 // Printable is text on one line, without control characters (a terminal's escapes among them): for
 // what a device sent, or an error quoting it, on its way to the terminal.
 func Printable(s string) string {

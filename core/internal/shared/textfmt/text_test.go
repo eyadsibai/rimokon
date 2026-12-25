@@ -71,3 +71,13 @@ func TestPrintable(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintableLinesKeepsLinesAndSpaces(t *testing.T) {
+	const in = "  a\x1b[2J\u009bb\r\n\tc\u00a0\u202ed  "
+	if got, want := PrintableLines(in), "  a[2Jb\n\tc d  "; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	if got, want := OneLine(in), "  a[2Jb  c d  "; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}
