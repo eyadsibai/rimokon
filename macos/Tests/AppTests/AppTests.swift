@@ -580,7 +580,8 @@ final class Shown {
         window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled],
                           backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
-        window.contentView = NSHostingView(rootView: Frame(open: open, content: AnyView(content)))
+        // The size is the content's too: a window goes down to the least that a hosting view needs
+        window.contentView = NSHostingView(rootView: Frame(open: open, content: AnyView(content.frame(width: size.width, height: size.height))))
         window.orderFrontRegardless()
     }
 
