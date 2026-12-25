@@ -61,6 +61,7 @@ struct AppTests {
         ("the remote window for a TV", remoteForATV),
         ("saved shows take room from the pad", fullAppRows),
         ("what plays moves no key", whatPlaysMovesNoKey),
+        ("everything in the smallest remote", smallestRemote),
     ]
 
     // MARK: the Store
@@ -493,6 +494,59 @@ struct AppTests {
         }
     }
 
+    /// Nine app buttons, a cast and the TV's inputs in the smallest window: they share the touchpad's
+    /// room and never leave it. A list of inputs that needs it all scrolls, and the cast waits for it.
+    @MainActor
+    static func smallestRemote() async throws {
+        Fake.buttonList([], apps: (1...9).map { ["id": "app\($0)", "label": "App \($0)", "available": true] })
+        Fake.answer(volume: 12, app: "hdmi2", strip: Fake.hdmi)
+        let menu = try await opened()
+        let store = try await opened(polls: false)
+        let shown = Shown(RemoteView(menuStore: menu).environmentObject(store).environmentObject(Caster(store: menu)),
+                          size: NSSize(width: 380, height: 640))
+        defer { shown.close() }
+        try await until("nine apps and the keys") {
+            store.apps.count == 9 && store.offers("inputs") && shown.keys().count == 9 && shown.pad() > 0 && Fake.pipe() != nil
+        }
+        try await Task.sleep(nanoseconds: 500_000_000)
+        let keys = shown.keys(), room = shown.frames(PadView.self)[0]
+        guard let volume = shown.frames(NSSlider.self).first else { throw failure("no TV volume slider") }
+
+        func fits(_ what: String) throws {
+            try check(shown.keys() == keys && shown.frames(NSSlider.self).contains(volume), "\(what) moves the keys or the volume")
+            let parts = shown.frames(NSSlider.self).filter { $0 != volume } + shown.frames(NSScrollView.self)
+                + shown.frames(PadView.self).filter { $0.height > 0 }
+            for (i, part) in parts.enumerated() {
+                try check(room.insetBy(dx: -1, dy: -1).contains(part), "\(what): \(part) is outside the room of \(room)")
+                try check(!parts[..<i].contains { $0.insetBy(dx: 1, dy: 1).intersects(part) }, "\(what): two of \(parts) overlap")
+            }
+        }
+        func settle(_ what: String, _ done: () -> Bool) async throws {
+            try await until(what) { done() }
+            try await Task.sleep(nanoseconds: 300_000_000)
+            try fits(what)
+        }
+        Fake.cast(["state": "playing", "title": "a", "tv": "living", "position": 60, "duration": 600])
+        try await settle("a cast") { shown.all(NSSlider.self).count == 2 }
+        // Its title and its line are between the two
+        let bar = shown.frames(NSSlider.self).first { $0 != volume } ?? .zero, pad = shown.frames(PadView.self)[0]
+        try check(pad.minY - bar.maxY > 30, "the touchpad \(pad) covers the title of the cast with its bar at \(bar)")
+
+        store.toggleInputs()
+        try await settle("two inputs and a cast") { !store.inputs.isEmpty && shown.pad() < pad.height }
+        try check(shown.all(NSSlider.self).count == 2, "a short list of inputs hides the cast in \(room)")
+        store.toggleInputs()
+        try await settle("the list's end") { shown.pad() == pad.height }
+
+        Fake.inputs(30)
+        store.toggleInputs()
+        try await settle("thirty inputs in place of the cast") {
+            shown.all(NSSlider.self).count == 1 && shown.all(NSScrollView.self).count == 1
+        }
+        store.toggleInputs()
+        try await settle("the cast after the list") { shown.all(NSSlider.self).count == 2 && shown.pad() == pad.height }
+    }
+
     /// The other TVs are offered, and all that the move said is shown.
     @MainActor
     static func move() async throws {
@@ -612,6 +666,9 @@ final class Shown {
         return found
     }
 
+    /// Where the controls of one kind are in the window.
+    func frames<Control: NSView>(_ kind: Control.Type) -> [NSRect] { all(kind).map { $0.convert($0.bounds, to: nil) } }
+
     /// How tall the touchpad is.
     func pad() -> CGFloat { all(PadView.self).first?.bounds.height ?? 0 }
 
@@ -651,6 +708,10 @@ enum Fake {
     static func held(_ what: String) -> Bool { FileManager.default.fileExists(atPath: home + "/held-" + what) }
     static func letGo(_ what: String) {
         for name in ["held-", "hold-"] { try? FileManager.default.removeItem(atPath: home + "/" + name + what) }
+    }
+
+    static func inputs(_ count: Int) {
+        write("inputs.json", (1...count).map { ["id": "HDMI_\($0)", "label": "Input \($0)", "connected": true] as [String: Any] })
     }
 
     /// What `cast watch` says from now on.

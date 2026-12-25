@@ -553,3 +553,39 @@ const fetch = (path, { signal, body }) => asked.push(body) > 1 ? Promise.resolve
 		t.Errorf("%v: %s", err, out)
 	}
 }
+
+// The settings are being saved as the guest opens the link, or the page: it opens once they're there. When
+// that takes too long it says to try again, and not that the link has ended: nobody tries that one again.
+func TestAGuestLinkOpenedWhileTheSettingsAreSaved(t *testing.T) {
+	s := fixedServer(t)
+	_, key := pass(t, s, time.Hour, 40)
+	conf, err := os.ReadFile(config.ConfigFile())
+	must(t, err)
+	open := func(path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if path == "/guest" {
+			r.AddCookie(&http.Cookie{Name: guestCookie, Value: key})
+		}
+		w := httptest.NewRecorder()
+		s.handle(w, r)
+		return w
+	}
+	for path, want := range map[string]int{"/guest?t=" + key: 303, "/guest": 200} {
+		must(t, config.WritePrivate(config.ConfigFile(), nil)) // as some editors leave it for a moment
+		saved := make(chan error, 1)
+		time.AfterFunc(300*time.Millisecond, func() { saved <- config.WritePrivate(config.ConfigFile(), conf) })
+		w := open(path)
+		must(t, <-saved)
+		if w.Code != want {
+			t.Errorf("%s answers %d: %s", path[:6], w.Code, w.Body)
+		}
+		must(t, config.WritePrivate(config.ConfigFile(), nil))
+		if w = open(path); w.Code != 503 || strings.Contains(w.Body.String(), "ended") || !strings.Contains(w.Body.String(), "again") {
+			t.Errorf("%s answers %d without settings: %s", path[:6], w.Code, w.Body)
+		}
+		must(t, config.WritePrivate(config.ConfigFile(), conf))
+		if w = open(path); w.Code != want {
+			t.Errorf("%s answers %d with its settings back: %s", path[:6], w.Code, w.Body)
+		}
+	}
+}

@@ -61,6 +61,7 @@ private struct TVRemoteView: View {
     /// A TV controlled over HDMI-CEC, through the cable: power, volume and its keys, but no
     /// pointer, typing, apps or screen to watch, so those are hidden.
     private var cec: Bool { store.tvKind == "cec" }
+    private var searching: Bool { !session.ytResults.isEmpty || !session.ytStatus.isEmpty }
 
     var body: some View {
         ZStack {
@@ -72,17 +73,22 @@ private struct TVRemoteView: View {
                 if !cec { typeBox }
                 // The inputs and what plays take their room from the touchpad alone: the keys below
                 // stay where they are
-                VStack(spacing: 12) {
+                SharedRoom(least: searching ? 72 : 0) {
                     if cec {
                         cecPanel
-                    } else if !session.ytResults.isEmpty || !session.ytStatus.isEmpty {
+                    } else if searching {
                         youtube
                     } else {
-                        if !store.inputs.isEmpty { inputs }
+                        if !store.inputs.isEmpty {
+                            ViewThatFits(in: .vertical) {
+                                inputs
+                                ScrollView { inputs }
+                            }
+                        }
                         Touchpad(session: session, padOn: $padOn) { typing = false }
                             .help(padOn ? "" : "Touchpad (c), pointer speed ([ / ])")
                     }
-                    RemotePlays(session: session)
+                    VStack(spacing: 0) { RemotePlays(session: session) }   // one part, also with nothing on
                 }
                 .frame(minHeight: cec ? 140 : 48)
                 if !cec && !store.apps.isEmpty { appsRow }
@@ -465,19 +471,56 @@ private struct TVRemoteView: View {
 
 // MARK: pieces
 
+/// The room between the text box and the apps, which nothing in it may leave: the TV's inputs if
+/// they're listed, then the touchpad (or what's there instead of it), then what plays. The list
+/// comes first, what plays gets what's left but for `least`, and the touchpad gets the rest.
+private struct SharedRoom: Layout {
+    let least: CGFloat
+    private let gap: CGFloat = 12
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        proposal.replacingUnspecifiedDimensions(by: CGSize(width: 344, height: 140))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count > 1 else { return }
+        let main = subviews[subviews.count - 2], plays = subviews[subviews.count - 1]
+        var top = bounds.minY, bottom = bounds.maxY
+        if subviews.count == 3 {
+            let height = subviews[0].sizeThatFits(ProposedViewSize(width: bounds.width, height: bounds.height)).height
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: top), proposal: ProposedViewSize(width: bounds.width, height: height))
+            top += height + gap
+        }
+        let left = max(0, bottom - top - (least > 0 ? least + gap : 0))
+        let height = plays.sizeThatFits(ProposedViewSize(width: bounds.width, height: left)).height
+        plays.place(at: CGPoint(x: bounds.minX, y: bottom - height), proposal: ProposedViewSize(width: bounds.width, height: height))
+        if height > 0 { bottom -= height + gap }
+        main.place(at: CGPoint(x: bounds.minX, y: min(top, bounds.maxY)),
+                   proposal: ProposedViewSize(width: bounds.width, height: max(0, bottom - top)))
+    }
+}
+
 /// Under the touchpad: what's cast, and what plays on the TV by its own word. That one is hidden
-/// while an input shows, and while it's the cast itself.
+/// while an input shows, while it's the cast itself, and where there's only room for the cast.
+/// Without room for the cast either there's nothing.
 private struct RemotePlays: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var caster: Caster
     @ObservedObject var session: RemoteSession
 
     private var elsewhere: Bool { !caster.status.elsewhere(store.tvID).isEmpty }
+    private var casting: Bool { caster.active || caster.status.failed }
 
     var body: some View {
-        if caster.active || caster.status.failed { cast }
-        if !session.playingTitle.isEmpty && store.strip.mode != "hdmi" && (!caster.active || elsewhere || caster.status.waiting) {
-            Text(session.playingTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: 12) {
+                if casting { cast }
+                if !session.playingTitle.isEmpty && store.strip.mode != "hdmi" && (!caster.active || elsewhere || caster.status.waiting) {
+                    Text(session.playingTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            if casting { cast }
+            Color.clear.frame(height: 0)
         }
     }
 

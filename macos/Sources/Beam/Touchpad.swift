@@ -38,20 +38,22 @@ struct Touchpad: View {
                         .opacity(padOn ? 0.55 : 0.14)
                         .position(x: room.size.width / 2, y: room.size.height / 2)
                 }
-            }
-            VStack {
-                HStack {
-                    Spacer()
-                    Text("\(session.speed.formatted())×")
-                        .font(.caption)
-                        .foregroundStyle(session.speed != 1 ? Color.accentColor : .secondary)
+                if room.size.height >= 48 {   // the two lines of text, one under the other
+                    VStack(spacing: 0) {
+                        HStack {
+                            Spacer()
+                            Text("\(session.speed.formatted())×")
+                                .font(.caption)
+                                .foregroundStyle(session.speed != 1 ? Color.accentColor : .secondary)
+                        }
+                        Spacer(minLength: 0)
+                        Text(hint)
+                            .font(.caption)
+                            .foregroundStyle(padOn ? Color.accentColor : .secondary)
+                    }
+                    .padding(10)
                 }
-                Spacer()
-                Text(hint)
-                    .font(.caption)
-                    .foregroundStyle(padOn ? Color.accentColor : .secondary)
             }
-            .padding(10)
             PadSurface(session: session, padOn: padOn, onUse: onUse, hovering: $hovering)
         }
     }
