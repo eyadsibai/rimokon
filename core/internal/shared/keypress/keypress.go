@@ -240,6 +240,10 @@ func IsPress(ctx context.Context) bool {
 	return k != nil
 }
 
+// IsRemote says whether ctx is a remote's: a press's, or that of something else it does (Enter after
+// what was typed, say).
+func IsRemote(ctx context.Context) bool { return ctx.Value(pressesKey{}) != nil }
+
 // Until is ctx, done also once its press is too late (its cause is ErrLate then): for a wait before Go.
 func Until(ctx context.Context) (context.Context, context.CancelFunc) {
 	ctx, cancel := context.WithCancelCause(ctx)

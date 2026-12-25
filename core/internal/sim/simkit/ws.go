@@ -49,6 +49,8 @@ var ErrEnded = errors.New("the WebSocket has ended")
 // Drop; Send and Close may be called from any, and never wait: a client that has stopped
 // reading holds up nobody else.
 type WS struct {
+	NoPong bool // it doesn't answer a Ping
+
 	conn net.Conn
 	br   io.Reader
 	end  func()
@@ -243,7 +245,7 @@ func (ws *WS) Recv() (string, error) {
 		}
 		ws.mu.Lock()
 		closing := ws.closing
-		if op == opPing && !closing {
+		if op == opPing && !closing && !ws.NoPong {
 			ws.frame(opPong, payload)
 		}
 		ws.mu.Unlock()

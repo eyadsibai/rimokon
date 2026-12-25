@@ -75,17 +75,19 @@ type channel struct {
 	msgs chan string
 	done chan struct{}
 	err  error // why reading stopped, once done is closed
+	awake
 }
 
 func (c *channel) read() {
 	defer close(c.done)
 	defer c.link.End()
 	for {
-		m, err := c.conn.Recv()
+		m, err := c.conn.RecvPongs(c.awake.pong)
 		if err != nil {
 			c.err = err
 			return
 		}
+		c.awake.hear()
 		select {
 		case c.msgs <- m:
 		default: // nobody reads them: drop the oldest
@@ -146,12 +148,15 @@ func obj(kv ...any) *jsonv.Object {
 	return o
 }
 
+// errClosed is a request that didn't go: the TV had said goodbye.
+var errClosed = &remoteErr{device.ErrUnreachable, "socket is already closed."}
+
 // send sends one request, as samsungtvws's json.dumps wrote it: its separators, and only
 // ASCII (\uXXXX past it), with & < > as they are.
 func (c *channel) send(v *jsonv.Object) error {
 	if err := c.conn.Send(jsonv.Dumps(v, true)); err != nil {
 		if errors.Is(err, ws.ErrClosed) {
-			return &remoteErr{device.ErrUnreachable, "socket is already closed."}
+			return errClosed
 		}
 		return &remoteErr{device.ErrUnreachable, osText(err)}
 	}
@@ -171,7 +176,7 @@ func (c *channel) close() {
 // open is the session's remote WebSocket, opened (and paired, when it must be) at first
 // use. A failure isn't kept: the next request tries again, as samsungtv connected anew.
 func (s *session) open(ctx context.Context) (*channel, error) {
-	if s.ch != nil {
+	if s.dropEnded(); s.ch != nil {
 		return s.ch, nil
 	}
 	defer keypress.Opening(ctx)()
@@ -232,6 +237,9 @@ func (s *session) open(ctx context.Context) (*channel, error) {
 		}
 	}
 	s.ch = c
+	if keypress.IsRemote(ctx) { // it'll be open for a while: does this TV answer a Ping?
+		c.ask() // if it fails, the connection's end is noticed at the next key
+	}
 	return c, nil
 }
 
@@ -260,7 +268,8 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 	if err != nil {
 		return nil, "", dialErr(err)
 	}
-	c := &channel{conn: conn, link: keypress.NewLink(conn.NetConn()), msgs: make(chan string, 256), done: make(chan struct{})}
+	c := &channel{conn: conn, link: keypress.NewLink(conn.NetConn()), msgs: make(chan string, 256), done: make(chan struct{}),
+		awake: awake{news: make(chan struct{}, 1)}}
 	go c.read()
 	began := time.Now()
 	issued, err := s.handshake(ctx, c, wait, tokenFile)
@@ -426,6 +435,10 @@ func (s *session) PacesKeys() {}
 func (s *session) press(ctx context.Context, code string) error {
 	return s.policyKey(ctx, code, false, func() error {
 		_, err := s.sendKey(ctx, "Click", code)
+		if errors.Is(err, errClosed) { // the TV hung up just now, and has nothing of this key
+			s.drop()
+			_, err = s.sendKey(ctx, "Click", code)
+		}
 		return s.keyErr(err)
 	})
 }
@@ -443,6 +456,9 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 		}
 	}
 	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if err := c.answers(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.checkAudioKey(ctx, cmd, code); err != nil {

@@ -14,8 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
-// beam's own pipe, for a TV whose driver has no Piper of its own (every kind but LG; Samsung
-// has none, and says so):
+// beam's own pipe, for a TV whose driver has no Piper of its own (HDMI-CEC, Roku and Samsung):
 // the bar's live connection, one JSON-lines protocol whatever the TV. cectv pipe's, so far:
 //
 //	in, a command a line:  key NAME · enter · wake
@@ -23,8 +22,8 @@ import (
 //	at once, then every PollEvery), and {"ready": true, "keyboard": false} once, after the
 //	first answer, with "info": false for a TV that doesn't act on INFO (device.InfoKeyer)
 //
-// What this protocol can't drive yet (text, del, move, click, scroll, seek) is skipped, as
-// is any line it doesn't know. A key that can't go out in time is dropped (keypress). A command
+// What this protocol can't drive yet (move, click, scroll, seek, and text and del on a TV that
+// can't be typed on, which a numbered line is told) is skipped, as is any line it doesn't know. A key that can't go out in time is dropped (keypress). A command
 // that fails is said on stderr ("<tool> pipe: <command>: <why>") and the pipe goes on; the
 // session makes the next command reach the TV afresh. It ends when its input does
 // (nil), when ctx is done, or when the TV can't say whether it's on (the first time: why;
@@ -103,9 +102,15 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 		case cmd == "text" && rest != "":
 			if t, ok := s.(device.Typer); ok {
 				err = t.Type(ctx, rest, false)
+			} else {
+				line.Answer(ctx, device.Unsupported("type"))
+				return
 			}
 		case cmd == "del":
-			if _, ok := s.(device.Typer); ok {
+			if _, ok := s.(device.Typer); !ok {
+				line.Answer(ctx, device.Unsupported("type"))
+				return
+			} else {
 				n := 1
 				if rest != "" {
 					var parseErr error

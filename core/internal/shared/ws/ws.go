@@ -258,6 +258,12 @@ func (e CloseError) Error() string {
 // connection just went.
 func (c *Conn) Recv() (string, error) { return c.recv(nil) }
 
+// RecvPongs is Recv, telling pong the payload of each Pong that comes meanwhile (Ping).
+func (c *Conn) RecvPongs(pong func(payload []byte)) (string, error) { return c.recv(pong) }
+
+// Ping asks the other end for a Pong with this payload, 125 bytes at most.
+func (c *Conn) Ping(payload []byte) error { return c.writeFrame(opPing, payload) }
+
 // recv is Recv with an optional notification of Pong payloads for a keepalive reader.
 func (c *Conn) recv(pong func([]byte)) (string, error) {
 	var msg []byte

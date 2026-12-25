@@ -40,7 +40,7 @@ import (
 func init() {
 	device.Register("samsung", device.Kind{New: New, PairWords: pairWords, WakeOnLAN: true, Ports: []int{8002, 8001}, InfoPort: 8001,
 		Name: "Samsung", SetupWords: "Samsung: full control", Key: tokenKey,
-		Remote: true, MediaKeys: true, OpensApps: true, AppID: appID, ListsApps: true, YouTube: true})
+		Remote: true, MediaKeys: true, OpensApps: true, AppID: appID, ListsApps: true, QuickPipe: true, YouTube: true})
 }
 
 // appID is an app's ID on Tizen: a number, or the package's and the app's names.
@@ -229,7 +229,8 @@ func poweredOn(dev *jsonv.Object) bool {
 }
 
 // session is a lazy connection to the TV: the remote WebSocket opens at the first
-// request that needs it, and stays open for the rest of the command.
+// request that needs it, and stays open for the rest of the command. The TV may end it
+// meanwhile (in a pipe): the next request then opens another.
 type session struct {
 	d       *Driver
 	mode    device.PairMode
@@ -240,6 +241,8 @@ type session struct {
 	pairInto string
 	// audioSettings keeps the volume limits while config.toml is being saved
 	audioSettings *device.AudioPolicySettings
+	// What PowerOn last heard: whether the TV was on, and whether it has been asked
+	polled, on bool
 }
 
 // notReachable is a TV none of whose ports answered.
@@ -361,13 +364,14 @@ func (s *session) Mute(ctx context.Context, on bool) error {
 
 // Key presses a remote key: the shared names, or a Samsung KEY_ code.
 func (s *session) Key(ctx context.Context, k device.Key) error {
+	s.dropEnded() // or what's known of the volume would be taken for the TV being gone (policyVolume)
 	return s.arrived(ctx, s.press(ctx, keyCode(string(k))))
 }
 
-// arrived is err, how sending a key went, or that the TV never had it, when it's a press's. (A single
+// arrived is err, how sending a key went, or that the TV never had it, when it's a remote's. (A single
 // command's isn't waited for.)
 func (s *session) arrived(ctx context.Context, err error) error {
-	if err != nil || s.ch == nil || !keypress.IsPress(ctx) {
+	if err != nil || s.ch == nil || !keypress.IsRemote(ctx) {
 		return err
 	}
 	if err := s.ch.link.Arrived(ctx); err != nil {

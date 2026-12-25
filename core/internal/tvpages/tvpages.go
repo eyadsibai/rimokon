@@ -148,8 +148,9 @@ var pages = []page{
 		Pair:   []string{sameNetwork, runSetup, "The TV asks whether to allow “Beam”, Rimokon's old name. Allow it within 45 seconds.", tryIt},
 		Paired: "Rimokon keeps the TV's token on your computer, so the TV asks only once.",
 		says: map[string]say{
-			"apps": {"rimokon app netflix", "Open an app by its name. Many TVs from 2020 or newer don't list their apps; there it's the apps Rimokon knows."},
-			"cast": {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."}},
+			"apps":   {"rimokon app netflix", "Open an app by its name. Many TVs from 2020 or newer don't list their apps; there it's the apps Rimokon knows."},
+			"window": {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Use its keys: the touchpad does nothing on a Samsung TV."},
+			"cast":   {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."}},
 		also: []say{{"rimokon key --hold 1s right", "Hold a key down, for up to 30 seconds."}},
 		Problems: []say{
 			{"The TV doesn't ask", "Open Settings > General > External Device Manager > Device Connect Manager > Device List on the TV and remove Beam. Then run `rimokon pair`."},
