@@ -249,7 +249,9 @@ struct AppTests {
         Fake.hold("show")
         defer { Fake.letGo("show") }
         store.openApp(cards[1])
+        store.openApp(cards[1])   // two quick clicks
         try await until("saved show to be asked for") { Fake.held("show") }
+        try await Task.sleep(nanoseconds: 300_000_000)   // a second one would have been noted by then
         try check(Fake.actions() == ["-t =living show family_night"], "the wrong TV or something besides the name was passed")
         try check(!store.offers("search_youtube"), "an old strip key survived a show launch")
         store.refresh()

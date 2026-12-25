@@ -715,10 +715,12 @@ final class Store: ObservableObject {
         if let name = app.show {
             guard !speakerMode, !tvID.isEmpty, app.room == appsFor, appsFor == tvID + "/" + tvKind,
                   apps.contains(app) else { return }
+            let saying = "Opening \(app.label)…"
+            guard busy != saying else { return }   // two quick clicks: it's being opened
             let notice = app.appOnly ? (Locale.current.language.languageCode?.identifier == "ar"
                 ? "يفتح تطبيق \(app.service) فقط. اختر العرض من داخله."
                 : "Opening only \(app.service). Choose the show there.") : ""
-            beam(pinned(["show", name], to: tvID), saying: "Opening \(app.label)…", changesTV: true, notice: notice)
+            beam(pinned(["show", name], to: tvID), saying: saying, changesTV: true, notice: notice)
             return
         }
         beam(pinned(["tv", "app", app.id], to: tvID), saying: "Opening \(app.label)…", changesTV: true)
