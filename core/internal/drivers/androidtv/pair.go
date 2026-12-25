@@ -148,7 +148,7 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 	if err := replaceFingerprint(ctx, opened, p.Peer().Key); err != nil {
 		return "", device.Wrap(device.ErrCantDo, "paired, but the TV's fingerprint couldn't be saved: "+osText(err), err)
 	}
-	if err := config.SaveTVMAC(saved, "androidtv", h, mac); err != nil {
+	if err := opened.SaveMAC(mac); err != nil {
 		return "", device.Wrap(device.ErrCantDo, "paired, but the TV's MAC address couldn't be saved: "+err.Error(), err)
 	}
 	return "paired.", nil

@@ -1248,7 +1248,8 @@ func TestTheMACGoesToTheTVPaired(t *testing.T) {
 	line := "api_port = " + d.fields["api_port"] + "\npair_port = " + d.fields["pair_port"] + "\n"
 	conf := "default = 'other'\n[tv.other]\nkind = 'androidtv'\nhost = '127.0.0.9'\nmac = '02:00:00:00:00:09'\n" +
 		"[tv.first]\nkind = 'androidtv'\nhost = '" + h + "'\n" + line +
-		"[tv.living]\nkind = 'androidtv'\nhost = '" + h + "'\n" + line + "mac = '02:00:00:00:00:99'\n"
+		"[tv.living]\nkind = 'androidtv'\nhost = '" + h + "'\n" + line + "mac = '02:00:00:00:00:99'\n" +
+		"[tv.otherport]\nkind = 'androidtv'\nhost = '" + h + "'\n" + strings.Replace(line, d.fields["api_port"], "1", 1)
 	for _, address := range []string{h, ""} {
 		os.MkdirAll(config.ConfigDir(), 0o700)
 		os.WriteFile(config.ConfigFile(), []byte(conf), 0o600)
@@ -1263,7 +1264,7 @@ func TestTheMACGoesToTheTVPaired(t *testing.T) {
 		}
 		_, all := config.TVs(s)
 		if all["other"].Value("mac") != "02:00:00:00:00:09" || all["first"].Value("mac") != sim.MAC() || all["living"].Value("mac") != sim.MAC() ||
-			s.Value("BEAM_TV") != "living" { // (the one it was for, not the first there)
+			all["otherport"].Value("mac") != "" || s.Value("BEAM_TV") != "living" { // (the one it was for, not the first there)
 			b, _ := os.ReadFile(config.ConfigFile())
 			t.Errorf("pair %q: %s", address, b)
 		}

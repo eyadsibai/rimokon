@@ -396,43 +396,58 @@ func (c *change) keepsHost(what string, keys ...string) error {
 	return nil
 }
 
-// SaveTVMAC saves the MAC address of the TV of this kind at host on the line named, and on
-// each other line there that may be it, whichever TV is current. A line there that has another MAC address saved is another TV, which had the
-// address before this one: it's left alone (#252). A read-only config's own mac= wins over
-// the one saved, which goes to the learned file: then it's an error saying what to put
-// there, as tvcommon.set_tv_fields words it.
+// SaveTVMAC is for a TV at the standard ports.
 func SaveTVMAC(named, kind, host, mac string) error {
+	return OpenedTV{Kind: kind, Name: named, Host: host}.SaveMAC(mac)
+}
+
+// SaveMAC records the address learned when pairing. An alias without a MAC
+// may be this TV too, but only at the same endpoint. Make the checks and
+// saves together so another command can't replace a line in between.
+func (o OpenedTV) SaveMAC(mac string) error {
+	if mac == "" {
+		return nil
+	}
+	var its []string
+	if err := changeSettings(func(c *change) error {
+		s, err := c.settings()
+		if err != nil {
+			return err
+		}
+		if o.Name != "" && o.in(s) == nil {
+			return nil
+		}
+		names, all := TVs(s)
+		for _, name := range names {
+			tv := all[name]
+			if tv.Value("kind") != o.Kind || !o.at(tv) || name != o.Name && NormMAC(tv.Value("mac")) != "" {
+				continue
+			}
+			its = append(its, name)
+			if tv.Value("mac") == mac {
+				continue
+			}
+			nt := tv.Copy()
+			nt.Set("mac", mac)
+			if err := c.saveTV(name, nt); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return err
+	}
+
+	// A MAC in a read-only config wins over the learned value (#252).
 	s, err := Settings()
 	if err != nil {
 		return err
 	}
-	names, all := TVs(s)
-	var its []string // the lines that are this TV, or may be
-	for _, name := range names {
-		tv := all[name]
-		if tv.Value("kind") == kind && tv.Value("host") == host && (name == named || NormMAC(tv.Value("mac")) == "") {
-			its = append(its, name)
-		}
-	}
-	for _, name := range its {
-		tv := all[name]
-		if mac == "" || tv.Value("mac") == mac {
-			continue
-		}
-		nt := tv.Copy()
-		nt.Set("mac", mac)
-		if err := saveTV(name, nt); err != nil {
-			return err
-		}
-	}
-	if s, err = Settings(); err != nil || mac == "" {
-		return err
-	}
-	_, all = TVs(s)
+	_, all := TVs(s)
 	var fixed []string
 	for _, name := range its {
 		tv := all[name]
-		if tv != nil && tv.Value("kind") == kind && tv.Value("host") == host &&
+		if tv != nil && tv.Value("kind") == o.Kind && o.at(tv) &&
 			NormMAC(tv.Value("mac")) != "" && NormMAC(tv.Value("mac")) != NormMAC(mac) {
 			fixed = append(fixed, tomlFieldDescription("mac", tv.Value("mac"))+" on [tv."+name+"]")
 		}
