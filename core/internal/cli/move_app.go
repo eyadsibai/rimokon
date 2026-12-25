@@ -48,10 +48,8 @@ func (b *beam) movePair(from, to string) (*movePair, error) {
 	if m.to, err = m.command(b, cfg, to, tvs[to]); err != nil {
 		return nil, err
 	}
-	for _, key := range []string{"host", "mac"} {
-		if a := tvs[from].Value(key); from != to && a != "" && strings.EqualFold(a, tvs[to].Value(key)) {
-			return nil, errors.New("both names are the same TV")
-		}
+	if from != to && config.SameTV(tvs[from], tvs[to]) {
+		return nil, errors.New("both names are the same TV")
 	}
 	return m, nil
 }

@@ -20,6 +20,7 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
@@ -325,6 +326,25 @@ func rooms(t *testing.T, a, b device.Kind, from, to *roomState, mute bool) {
 		return kind
 	}
 	sandbox(t, fmt.Sprintf("[tv.living]\nkind = '%s'\nhost = '127.0.0.8'\n[tv.bed]\nkind = '%s'\nhost = '127.0.0.9'\n", name(a, from, false), name(b, to, mute)))
+}
+
+// A second address on the same TV is not somewhere to move a film to.
+func TestMoveRejectsTheSameTVWithAnotherMACSpelling(t *testing.T) {
+	a, b := roomState{app: "netflix"}, roomState{}
+	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	rooms(t, k, k, &a, &b, true)
+	data, err := os.ReadFile(config.ConfigFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Replace(string(data), "[tv.bed]", "mac = '"+strings.Repeat("02:", 5)+"01'\n[tv.bed]", 1)
+	lines += "mac = '" + strings.Repeat("02-", 5) + "01'\n"
+	if err := os.WriteFile(config.ConfigFile(), []byte(lines), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if said, err := moveIt(t, "living", "bed", true); err == nil || !strings.Contains(err.Error(), "same TV") || len(a.log)+len(b.log) != 0 {
+		t.Fatalf("move: %q, %v; commands %v / %v", said, err, a.log, b.log)
+	}
 }
 
 // The first TV is left alone unless the second says that it plays the same video, from about there.

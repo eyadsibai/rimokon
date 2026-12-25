@@ -68,7 +68,7 @@ func TestMovePlaybackKeepsQueueAndTime(t *testing.T) {
 }
 
 func TestMovePlaybackRefusesUnprovenDestinations(t *testing.T) {
-	for _, mode := range []string{"duplicate", "exact", "remote only", "not playing", "busy", "refused", "wrong video", "stopped", "cancelled", "killed", "settings", "new source"} {
+	for _, mode := range []string{"duplicate", "same receiver", "exact", "remote only", "not playing", "busy", "refused", "wrong video", "stopped", "cancelled", "killed", "settings", "new source"} {
 		t.Run(mode, func(t *testing.T) {
 			f := newFixture(t, "living", "bed")
 			dst := f.tvs["bed"]
@@ -80,6 +80,11 @@ func TestMovePlaybackRefusesUnprovenDestinations(t *testing.T) {
 			switch mode {
 			case "duplicate":
 				arg = "=also"
+			case "same receiver":
+				lines := f.read("config/beam/config.toml")
+				lines = strings.Replace(lines, "[tv.bed]", "mac = '"+strings.Repeat("02:", 5)+"01'\n[tv.bed]", 1)
+				lines = strings.Replace(lines, "[tv.also]", "mac = '"+strings.Repeat("02-", 5)+"01'\n[tv.also]", 1)
+				f.ConfigTOML(lines)
 			case "exact":
 				arg = "=be"
 			case "remote only":
@@ -159,7 +164,7 @@ func TestMovePlaybackRefusesUnprovenDestinations(t *testing.T) {
 			if mode == "busy" && !strings.Contains(r.Err, "already") {
 				t.Fatalf("did not recognise another sender: %s", r.Err)
 			}
-			if mode == "busy" || mode == "duplicate" || mode == "exact" {
+			if mode == "busy" || mode == "duplicate" || mode == "same receiver" || mode == "exact" {
 				if slices.Contains(dst.State().Actions, "Stop") || slices.Contains(dst.State().Actions[dstBefore:], "SetAVTransportURI") {
 					t.Fatal("interrupted another sender")
 				}

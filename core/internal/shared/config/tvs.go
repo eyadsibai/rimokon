@@ -91,6 +91,21 @@ func TVs(s *Dict) (names []string, tvs map[string]*Dict) {
 	return names, tvs
 }
 
+// SameTV catches aliases before a move can pause or power off its own
+// destination. Two names can have different addresses, and a saved
+// MAC can use either separator.
+func SameTV(a, b *Dict) bool {
+	if host := a.Value("host"); host != "" && strings.EqualFold(host, b.Value("host")) {
+		return true
+	}
+	x, y := a.Value("mac"), b.Value("mac")
+	if x != "" && strings.EqualFold(x, y) {
+		return true
+	}
+	mac := NormMAC(x)
+	return mac != "" && mac == NormMAC(y)
+}
+
 // ParseSpeaker reads "heos 192.168.1.41 pid=5" into kind, host and fields; a bare
 // address is a Sonos.
 func ParseSpeaker(value string) *Dict {
