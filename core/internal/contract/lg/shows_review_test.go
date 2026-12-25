@@ -80,3 +80,25 @@ func TestShowTakesTheNameOfAScene(t *testing.T) {
 		t.Errorf("a schedule took a show: exit %d, %q %q", r.Code, r.Out, r.Err)
 	}
 }
+
+// A YouTube show's startup volume is confirmed before it opens, so an LG that answers nothing isn't woken
+// for one. The answer says why, and what to do. One in Quick Start+ standby is woken, and that's said.
+func TestShowSaysThatTheTVIsOff(t *testing.T) {
+	h := newTV(t)
+	h.withMAC()
+	h.appendConfig(twoFilms, "[show.clip]\nservice='YouTube'\nid='dQw4w9WgXcQ'", tvCaps, `app_startup={"youtube.leanback.v4"=20}`)
+	h.sim.Set(to{"quick_start": true, "power": "Active Standby", "standby_dial": false, "volume": 10})
+	p := h.with(noWOL).start("show", "clip")
+	h.Until("word of the TV", func() bool { return p.Out() != "" || p.Ended() })
+	if p.Out() != waking {
+		t.Errorf("in standby: %q %q", p.Out(), p.Err())
+	}
+	p.CtrlC()
+	p.Wait()
+	h.sim.Set(to{"quick_start": false, "power": "off"})
+	for _, name := range []string{"clip", "first"} {
+		if r := h.with(noWOL).Beam("show", name); r.Code != 1 || !strings.Contains(r.Err, "not reachable") || !strings.Contains(r.Err, "Is it on? Try: rimokon on") {
+			t.Errorf("%s: exit %d, %q %q", name, r.Code, r.Out, r.Err)
+		}
+	}
+}
