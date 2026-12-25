@@ -241,3 +241,22 @@ func TestServiceItselfNamesSurvivingAndPendingFields(t *testing.T) {
 		t.Errorf("missing approval hint from upgraded service: %v %v", out, err)
 	}
 }
+
+// An owner may change their mind between review and the first connection.
+func TestWithdrawBeforeTheFirstConnectionAlsoRevokesApproval(t *testing.T) {
+	x, b, _, exports, _ := setup(t)
+	dir := t.TempDir()
+	p := Profile{Broker: x.manifest.Broker, Export: exports}
+	conn := &loopDialer{b: &loopBroker{localBus: b}}
+	for _, mode := range []string{"review", "withdraw"} {
+		if err := Run(t.Context(), conn, dir, p, x.targets, mode, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if conn.dialed != 0 {
+		t.Fatal("nothing had been published; no broker needed")
+	}
+	if _, err := Open(p, filepath.Join(dir, "discovery.json"), x.targets); err == nil {
+		t.Fatal("the stopped service can still share devices after withdraw")
+	}
+}
