@@ -36,7 +36,15 @@ func TestCommandThatArrivesAfterASleepIsNotRun(t *testing.T) {
 	defer stop()
 	topic := b.command(t)
 	b.messages <- Message{Topic: topic, Payload: "ON", At: now()}
-	b.messages <- Message{}
+	// Reading another message no longer means the worker finished. Wait
+	// for the verification read before advancing the simulated clock.
+	for limit := time.Now().Add(3 * time.Second); d.reads.Load() < 2; time.Sleep(time.Millisecond) {
+		if time.Now().After(limit) {
+			stop()
+			<-done
+			t.Fatal("no reading after the first press")
+		}
+	}
 	if got := d.writes.Load(); got != 1 {
 		t.Fatal("a command before the sleep ran", got, "times")
 	}
