@@ -264,6 +264,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	}
 	at := int(video.Position / time.Second)
 	link := "https://www.youtube.com/watch?" + url.Values{"v": {video.ID}, "t": {fmt.Sprint(at)}}.Encode()
+	start, sent := *video, time.Now()
 	if err := player.PlayYouTube(ctx, link, func(string) {}); err != nil {
 		return "", fmt.Errorf("%s didn't take the video, and %s goes on: %w", to, from, err)
 	}
@@ -279,10 +280,23 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	if video, err = sameVideo(ctx, app, video.ID); err != nil {
 		return "", fmt.Errorf("the video plays on %s; %s was left alone, as it %w", to, from, err)
 	}
+	// A seek on the first TV needn't change the video ID. An ad has its own clock.
+	want := start.Position
+	if start.State == "playing" {
+		want += time.Since(sent)
+	}
+	if video.State != "ad" && !nearMoveTime(video.Position, want) {
+		return "", fmt.Errorf("the video plays on %s; %s was left alone, as someone moved to another place in the video meanwhile", to, from)
+	}
 	if video.State != "paused" {
 		err = app.Pause(ctx)
 	}
 	return m.done(ctx, fmt.Sprintf("The YouTube video goes on at %s on %s", clock, to), err, off)
+}
+
+func nearMoveTime(at, want time.Duration) bool {
+	const slack = 10 * time.Second
+	return at >= want-slack && at <= want+slack
 }
 
 // sameVideo is where the app is now, in the video that it was in.

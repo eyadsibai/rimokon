@@ -345,6 +345,10 @@ func TestMoveYouTubeNeedsProof(t *testing.T) {
 		{"nothing plays", roomState{}, roomState{plays: is(here)}, false, false, "no YouTube video plays on living", nil, false},
 		{"an ad here", roomState{videos: []device.Playing{playing(video, "ad", 3)}}, roomState{plays: is(here)}, false, false, "an ad plays on living", nil, false},
 		{"living goes on to another", roomState{videos: []device.Playing{here, here, playing("another-one", "playing", 0)}}, roomState{plays: is(here)}, false, true, "living was left alone, as it went on to something else", nil, true},
+		{"someone seeks on living", roomState{videos: []device.Playing{here, here, playing(video, "playing", 420)}}, roomState{plays: is(here)}, false, true, "living was left alone", nil, true},
+		{"someone rewinds on living", roomState{videos: []device.Playing{here, here, playing(video, "playing", 2)}}, roomState{plays: is(here)}, false, false, "living was left alone", nil, true},
+		{"a pause here while opening", roomState{videos: []device.Playing{here, here, playing(video, "paused", 91)}}, roomState{plays: is(here)}, false, false, "The YouTube video goes on at 1:30 on bed. living is paused.", nil, true},
+		{"an ad comes on living", roomState{videos: []device.Playing{here, here, playing(video, "ad", 2)}}, roomState{plays: is(here)}, false, false, "The YouTube video goes on at 1:30 on bed. living is paused.", []string{"pause"}, true},
 		{"it won't pause", roomState{videos: []device.Playing{here}, pause: errors.New("refused")}, roomState{plays: is(here)}, false, false, "But living may go on, as it didn't pause: refused", []string{"pause"}, true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
