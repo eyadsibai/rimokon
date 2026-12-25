@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 )
@@ -34,6 +35,17 @@ func TVSecret(kind, name string) (string, error) {
 		return "", err
 	}
 	return filepath.Join(KeysDir(), cur+"."+kind+"-"+name), nil
+}
+
+// HasPrivate is whether path is just as WritePrivate(path, data) would leave it.
+func HasPrivate(path string, data []byte) bool {
+	for p, mode := range map[string]os.FileMode{filepath.Dir(path): os.ModeDir | 0o700, path: 0o600} {
+		if st, err := os.Lstat(p); err != nil || st.Mode() != mode {
+			return false
+		}
+	}
+	saved, err := os.ReadFile(path)
+	return err == nil && bytes.Equal(saved, data)
 }
 
 // WritePrivate writes a secret only this user can read: the folder 0700, the file 0600,

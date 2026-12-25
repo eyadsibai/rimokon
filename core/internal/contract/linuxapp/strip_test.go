@@ -360,6 +360,7 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 			}
 			s.write("hold-actions", "", 0600)
 			s.one("testPress", "remote", "family night")
+			s.one("testPress", "remote", "family night") // two quick taps
 			requireCalls(t, s.smoke, "beam -t =living_room show family_night")
 			s.there("action-started")
 			s.now(youTubeOn(t, 15))
@@ -369,6 +370,9 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 			want := appWords(t, lang)["service.action.appOnly"].(string)
 			notice := strings.Replace(want, "%1", "Netflix", 1)
 			s.remote("one notice about the app", func(l looked) bool { return slices.Contains(l.Texts, notice) })
+			if n := strings.Count(s.calls(), "show family_night"); n != 1 {
+				t.Errorf("two quick taps started it %d times", n)
+			}
 			s.one("testPress", "remote", "news")
 			requireCalls(t, s.smoke, "beam -t =living_room show news")
 			s.put("apps.json", apps+"}")
