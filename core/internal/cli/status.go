@@ -19,12 +19,14 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/mpris"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
@@ -51,8 +53,17 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
+			var lines strings.Builder
+			asked := time.Now()
 			var err error
-			tvStatus, err = c.tvStatusResult(ctx, io.Discard, io.Discard)
+			tvStatus, err = c.tvStatusResult(ctx, &lines, io.Discard)
+			if ctx.Err() == nil && c.isPlainTV() {
+				look := mpris.Look{Config: config.ConfigFile(), Started: asked, Text: lines.String()}
+				if err != nil {
+					look.Code = 1
+				}
+				mpris.Tell(look)
+			}
 			reachable, notPaired = err == nil, tvStatus.NotPaired || errors.Is(err, device.ErrNotPaired)
 		}()
 		go func() {
@@ -166,16 +177,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	names, all := config.TVs(c.settings)
 	// The saved default, apart from the TV this reports on (-t or BEAM_TV can pick another):
 	// the bar's picker controls one TV and offers to make it the default.
-	// With none saved it is the first, as for plain beam; one saved that names no TV, or the
-	// start of several, makes none the default, as plain beam refuses it.
-	saved := c.settings.Value("BEAM_TV")
-	if saved == "" && len(names) > 0 {
-		saved = names[0]
-	} else if name, err := config.Pick(saved, names, "TV"); err == nil {
-		saved = name
-	} else {
-		saved = ""
-	}
+	saved := c.savedTV()
 	for _, n := range names {
 		d := all[n]
 		link := ""
@@ -234,6 +236,28 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	}
 	io.WriteString(c.stdout, jqDump(out))
 	return 0
+}
+
+// savedTV is the default TV's name. With none saved it is the first, as for plain beam; one
+// saved that names no TV, or the start of several, makes none the default, as plain beam
+// refuses it.
+func (c *command) savedTV() string {
+	names, _ := config.TVs(c.settings)
+	saved := c.settings.Value("BEAM_TV")
+	if saved == "" && len(names) > 0 {
+		return names[0]
+	}
+	name, err := config.Pick(saved, names, "TV")
+	if err != nil {
+		return ""
+	}
+	return name
+}
+
+// isPlainTV says whether this is about the TV that a command with nothing else said is for:
+// the default one, at its own address, and not the demo's.
+func (c *command) isPlainTV() bool {
+	return c.tv != "" && c.tv == c.savedTV() && config.OtherAddress(or(c.kind, config.DefaultKind)) == "" && demomode.Active() == nil
 }
 
 // controlsHost is the address the TV is expected at. A TV saved by a name is wherever that name led the
