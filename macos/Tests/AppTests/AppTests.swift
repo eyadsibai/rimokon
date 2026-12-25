@@ -154,7 +154,7 @@ struct AppTests {
         Fake.fail(2, speakers: [["id": "den", "kind": "heos"]])
         store.refresh()
         try await until("the speaker to be gone") { settled(store) && store.lastError.contains("no longer configured") }
-        try nothingToControl(store)
+        try await nothingToControl(store)
         try check(store.speakers.map(\.id) == ["den"], "the speakers there are aren't offered")
         try check(!Fake.calls().contains { $0.hasPrefix("status") }, "it asked about another output")
     }
@@ -206,18 +206,20 @@ struct AppTests {
         Fake.answer(volume: 12, speaker: Fake.speaker("den", volume: 77))
         let store = try await opened(speaker: "kitchen")
         try check(store.lastError.contains("Couldn't verify"), "it says \(store.lastError)")
-        try nothingToControl(store)
+        try await nothingToControl(store)
     }
 
     @MainActor
-    static func nothingToControl(_ store: Store) throws {
+    static func nothingToControl(_ store: Store) async throws {
         try check(store.speakerMode && store.selectedSpeakerID == "kitchen", "another output was chosen")
         try check(!store.volumeReachable && store.speakerOutput == nil, "the speaker's controls work")
         Fake.clear()
         store.toggleMute()
         store.setVolume(50)
         store.playSpeaker("play")
-        try check(!store.volumeChangePending && store.busy.isEmpty && Fake.actions().isEmpty, "a command was sent")
+        try check(!store.volumeChangePending && store.busy.isEmpty, "a command is on its way")
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try check(Fake.actions().isEmpty, "a command was sent: \(Fake.actions())")
     }
 
     @MainActor
