@@ -25,8 +25,9 @@ rimokon [-t =TV] activity forget ID
 
 Use a saved scene on one named LG TV and its linked audio output.
 Supported lines: on first (wakes the TV), wait-tv, app NAME, input ID,
-vol N, mute, unmute, wait SECONDS and off last. Use tv vol or tv mute
-to choose the TV instead of its linked speaker. Give each property once.
+vol N, mute, unmute, speaker mode NAME, wait SECONDS and off last. Use
+tv vol or tv mute to choose the TV instead of its linked speaker. Give
+each property once.
 Use --plan to see the steps without changing anything.
 activity stop puts back settings that still match. Power stays as it is.
 Use stop --keep to leave the room as it is. If a step got no reply, check
@@ -114,6 +115,10 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 	}
 	if ok && !device.AboutSpeaker(sp.Kind).ActivityAudio {
 		return errors.New("this speaker cannot confirm activity levels and mute")
+	}
+	if slices.ContainsFunc(plan, func(st activityStep) bool { return st.Field == "mode" }) &&
+		(!ok || !canMode(sp.Kind, "") || !canMode(sp.Kind, "any")) {
+		return errNoActivityMode
 	}
 	tv, err := device.Open(tvConfig(name, r.tv))
 	if err != nil {

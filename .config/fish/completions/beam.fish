@@ -186,7 +186,7 @@ complete -c beam -n __beam_needs_command -a present -d 'Show photos, a PDF or sl
 complete -c beam -n __beam_needs_command -a test-screen -d 'Show patterns for a visual screen check'
 complete -c beam -n __beam_needs_command -a pair -d 'Pair with the TV again'
 complete -c beam -n __beam_needs_command -a sonos -d 'Control the Sonos speaker'
-complete -c beam -n __beam_needs_command -a speaker -d 'Denon/Marantz IP Control receiver'
+complete -c beam -n __beam_needs_command -a speaker -d 'A speaker\'s sound mode, and a Denon/Marantz receiver\'s power and input'
 complete -c beam -n __beam_needs_command -a vol -d 'Volume: the TV, or its speaker'
 complete -c beam -n __beam_needs_command -a mute -d 'Mute'
 complete -c beam -n __beam_needs_command -a unmute -d 'Unmute'

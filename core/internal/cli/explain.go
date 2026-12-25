@@ -395,7 +395,13 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 		}
 	}
 	if o == opReceiver {
-		if !device.AboutSpeaker(cfg.Kind).NativeDB || !validReceiverAction(cfg.Kind, args) {
+		valid := device.AboutSpeaker(cfg.Kind).NativeDB && validReceiverAction(cfg.Kind, args)
+		if len(args) > 0 && args[0] == "mode" {
+			name, _, ok := modeWords(args[1:])
+			known := device.AboutSpeaker(cfg.Kind).ValidMode
+			valid = ok && canMode(cfg.Kind, name) && (name == "" || known == nil || known(name))
+		}
+		if !valid {
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse("the selected receiver or command is invalid")

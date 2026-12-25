@@ -88,7 +88,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'test-screen:show patterns for a visual screen check'
       'pair:pair with the TV again'
       'sonos:control the Sonos speaker'
-      'speaker:control a receiver'
+      'speaker:sound mode, or control a receiver'
       'vol:volume: the TV, or its speaker'
       'mute'
       'unmute'

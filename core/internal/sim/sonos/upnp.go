@@ -71,6 +71,26 @@ var actions = map[string][]action{
 			"IPAddress", "MACAddress", "CopyrightInfo", "ExtraInfo", "HTAudioIn", "Flags"}}},
 }
 
+// eqActions are the RenderingControl's too, on a player that has any of eqTypes (Set's "eq").
+var eqActions = []action{
+	{"GetEQ", []string{"InstanceID", "EQType"}, []string{"CurrentValue"}},
+	{"SetEQ", []string{"InstanceID", "EQType", "DesiredValue"}, nil}}
+
+// eqTypes are the EQTypes it can have, and the most each can be.
+var eqTypes = map[string]int{"NightMode": 1, "DialogLevel": 4, "SpeechEnhanceEnabled": 1}
+
+// has is the service's action, if this player has it (s.mu held).
+func (s *Sim) has(svc, name string) (action, bool) {
+	if svc == "RenderingControl" && len(s.eq) > 0 {
+		for _, a := range eqActions {
+			if a.name == name {
+				return a, true
+			}
+		}
+	}
+	return findAction(svc, name)
+}
+
 func findAction(svc, name string) (action, bool) {
 	for _, a := range actions[svc] {
 		if a.name == name {
@@ -261,7 +281,7 @@ func (s *Sim) act(svc, name string, args Args, agent string) (Args, error) {
 	if code, ok := s.errors.Get(name).(py.Number); ok {
 		return nil, upnpError{string(code)}
 	}
-	a, ok := findAction(svc, name)
+	a, ok := s.has(svc, name)
 	if !ok {
 		s.unknown = append(s.unknown, svc+"#"+name)
 		return nil, fault(401)
@@ -280,7 +300,7 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 		}
 		return nil
 	}
-	if strings.HasPrefix(which, "RenderingControl#") {
+	if strings.HasPrefix(which, "RenderingControl#") && !strings.HasSuffix(which, "EQ") { // an EQ is the whole player's
 		if err := master(); err != nil {
 			return nil, err
 		}
@@ -322,6 +342,23 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 			return nil, fault(402)
 		}
 		s.muted = mute == "1"
+		return nil, nil
+	case "RenderingControl#GetEQ":
+		now, ok := s.eq[args.Get("EQType")]
+		if !ok {
+			return nil, fault(402)
+		}
+		return Args{{"CurrentValue", strconv.Itoa(now)}}, nil
+	case "RenderingControl#SetEQ":
+		eq := args.Get("EQType")
+		_, ok := s.eq[eq]
+		n, err := strconv.Atoi(args.Get("DesiredValue"))
+		if !ok || err != nil || n < 0 || n > eqTypes[eq] || slices.Contains(s.eqRefused, eq) {
+			return nil, fault(402)
+		}
+		if !s.eqStuck {
+			s.eq[eq] = n
+		}
 		return nil, nil
 	case "AVTransport#Play":
 		s.playback = "PLAYING"

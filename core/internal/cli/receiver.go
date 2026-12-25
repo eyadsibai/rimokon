@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode DIRECT|STEREO|..."
+const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode [NAME] [--json]"
 const dbUsage = "receiver volume takes min, up, down or an explicit dB level (-79.5dB to +18dB in half steps, with an explicit + above 0 dB)"
 
 var dbPattern = regexp.MustCompile(`^[+-]?[0-9]{1,2}(?:\.[05])?dB$`)
@@ -81,13 +81,14 @@ func validReceiverAction(kind string, args []string) bool {
 		return len(args) == 2 && (v == "ON" || v == "OFF")
 	case "input":
 		return len(args) == 2 && k.ValidInput != nil && k.ValidInput(v)
-	case "mode":
-		return k.ValidMode != nil && k.ValidMode(v)
 	}
 	return false
 }
 
-func (b *beam) receiverCommand(ctx context.Context, args []string, spk *config.Dict) int {
+func (b *beam) receiverCommand(ctx context.Context, args []string, tvKind string, spk *config.Dict) int {
+	if len(args) > 0 && args[0] == "mode" {
+		return b.speakerMode(ctx, args[1:], tvKind, spk)
+	}
 	if len(args) < 2 {
 		fmt.Fprintln(b.stderr, receiverUsage)
 		return 2
@@ -97,7 +98,7 @@ func (b *beam) receiverCommand(ctx context.Context, args []string, spk *config.D
 	}
 	cfg, ok := speakerOf(spk)
 	if !ok || !device.AboutSpeaker(cfg.Kind).NativeDB {
-		return b.die("speaker power, input and mode need a configured denon-avr receiver")
+		return b.die("speaker power and input need a configured denon-avr receiver")
 	}
 	if !validReceiverAction(cfg.Kind, args) {
 		fmt.Fprintln(b.stderr, receiverUsage)
@@ -124,8 +125,6 @@ func (b *beam) receiverCommand(ctx context.Context, args []string, spk *config.D
 		err = sp.Power(ctx, value == "ON")
 	case "input":
 		err = sp.Input(ctx, value)
-	case "mode":
-		err = sp.SoundMode(ctx, value)
 	}
 	if err != nil {
 		return c.fail(err)
