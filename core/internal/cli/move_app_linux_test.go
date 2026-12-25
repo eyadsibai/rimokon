@@ -1,15 +1,18 @@
 package cli
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -21,6 +24,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	rundir "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
@@ -326,6 +330,61 @@ func rooms(t *testing.T, a, b device.Kind, from, to *roomState, mute bool) {
 		return kind
 	}
 	sandbox(t, fmt.Sprintf("[tv.living]\nkind = '%s'\nhost = '127.0.0.8'\n[tv.bed]\nkind = '%s'\nhost = '127.0.0.9'\n", name(a, from, false), name(b, to, mute)))
+}
+
+// The last reply can come after somebody has reassigned the first name.
+func TestMoveOffDoesNotTurnOffAReplacement(t *testing.T) {
+	a, b := roomState{}, roomState{}
+	rooms(t, device.Kind{Remote: true}, device.Kind{Remote: true}, &a, &b, true)
+	t.Chdir(t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", ".")
+	dir, err := rundir.Dir("cast")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("unix", filepath.Join(dir, "control.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if err := l.(*net.UnixListener).SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(config.ConfigFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	changed := strings.NewReplacer("[tv.bed]", "[tv.living]", "[tv.living]", "[tv.bed]").Replace(string(data))
+	var errs bytes.Buffer
+	cmd := &beam{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
+	result := make(chan int, 1)
+	go func() { result <- cmd.movePlayback(t.Context(), []string{"=bed", "--off"}) }()
+	// Simulate the player acknowledging the handover just after the edit.
+	for _, answer := range []string{
+		`{"ok":true,"state":{"state":"playing","group":[{"name":"living"}]}}`,
+		`{"ok":true,"note":"Moved."}`,
+	} {
+		c, err := l.Accept()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		line, err := bufio.NewReader(c).ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(line, "handoff") {
+			if err := os.WriteFile(config.ConfigFile(), []byte(changed), 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := fmt.Fprintln(c, answer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if code := <-result; code != 1 || !strings.Contains(errs.String(), "Moved.") || !strings.Contains(errs.String(), "changed") || len(a.log)+len(b.log) != 0 {
+		t.Fatalf("exit %d, %q, living %v, bed %v", code, errs.String(), a.log, b.log)
+	}
 }
 
 // A second address on the same TV is not somewhere to move a film to.

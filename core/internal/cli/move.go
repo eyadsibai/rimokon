@@ -35,8 +35,10 @@ func (b *beam) movePlayback(ctx context.Context, args []string) int {
 	if !config.IsName(from) || !config.IsName(to) || from == to {
 		return b.die("move needs two different TVs by their exact saved names")
 	}
+	var source *movePair
 	if off {
-		if err := b.turnsOff(from); err != nil {
+		var err error
+		if source, err = b.offSource(from); err != nil {
 			return b.failed(err)
 		}
 	}
@@ -50,8 +52,8 @@ func (b *beam) movePlayback(ctx context.Context, args []string) int {
 		var note string
 		var err error
 		if on, inApp := caster.On(from); on && !inApp {
-			if note, err = caster.MovePlayback(ctx, from, to); err == nil {
-				note, err = b.movedCast(ctx, from, note, off)
+			if note, err = caster.MovePlayback(ctx, from, to); err == nil && off {
+				note, err = source.movedCast(ctx, note)
 			}
 		} else {
 			note, err = b.moveApp(ctx, from, to, off)

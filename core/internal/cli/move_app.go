@@ -526,14 +526,17 @@ func (m *movePair) done(ctx context.Context, said string, paused error, off bool
 	return fmt.Sprintf("%s. %s is paused.", said, from), nil
 }
 
-// movedCast is what's said once a cast has moved (said), with the first TV off when that was asked for.
-func (b *beam) movedCast(ctx context.Context, from, said string, off bool) (string, error) {
-	if !off {
-		return said, nil
-	}
-	m, err := b.movePair(from, from)
+// movedCast uses the TV opened before the move. By the time the player
+// confirms the stop, the old name might even point at the destination.
+func (m *movePair) movedCast(ctx context.Context, said string) (string, error) {
+	from := m.from.tv
+	cfg, err := config.Settings()
 	if err != nil {
 		return "", fmt.Errorf("%s But %s didn't turn off: %w", said, from, err)
+	}
+	key := config.TVPrefix + from
+	if cfg.Value(key) != m.from.settings.Value(key) {
+		return "", fmt.Errorf("%s The settings for %s changed during the move, so it was left on", said, from)
 	}
 	if m.from.off(ctx) != 0 {
 		return "", fmt.Errorf("%s But %s didn't turn off: %s", said, from, m.why())
@@ -541,11 +544,11 @@ func (b *beam) movedCast(ctx context.Context, from, said string, off bool) (stri
 	return fmt.Sprintf("%s %s is off.", said, from), nil
 }
 
-// turnsOff is an error for a TV that Rimokon can't turn off: said before anything is moved.
-func (b *beam) turnsOff(tv string) error {
+// offSource checks before moving whether Rimokon can turn the first TV off.
+func (b *beam) offSource(tv string) (*movePair, error) {
 	m, err := b.movePair(tv, tv)
 	if err == nil && !device.About(m.from.kind).Remote {
 		err = fmt.Errorf("Rimokon can't turn %s off; move without --off", tv)
 	}
-	return err
+	return m, err
 }
