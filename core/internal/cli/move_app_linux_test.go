@@ -332,6 +332,31 @@ func rooms(t *testing.T, a, b device.Kind, from, to *roomState, mute bool) {
 	sandbox(t, fmt.Sprintf("[tv.living]\nkind = '%s'\nhost = '127.0.0.8'\n[tv.bed]\nkind = '%s'\nhost = '127.0.0.9'\n", name(a, from, false), name(b, to, mute)))
 }
 
+// Two CLI callers can start a move in the same instant, before either
+// has seen the app open on the destination. Only the first may act.
+func TestMoveDoesNotRaceAnotherAppMove(t *testing.T) {
+	a, b := roomState{app: "netflix"}, roomState{}
+	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	rooms(t, k, k, &a, &b, true)
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	run := func() (int, string) {
+		var errs bytes.Buffer
+		cmd := &beam{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
+		return cmd.movePlayback(t.Context(), []string{"=bed"}), errs.String()
+	}
+	b.opens = func(s *roomState, id string) error {
+		s.opens = nil
+		if code, why := run(); code == 0 || !strings.Contains(why, "another move") {
+			t.Errorf("second move: %d, %q", code, why)
+		}
+		s.app = id
+		return nil
+	}
+	if code, why := run(); code != 0 || !slices.Equal(a.log, []string{"pause"}) || !slices.Equal(b.log, []string{"open netflix"}) {
+		t.Fatalf("first move: %d, %q; commands %v / %v", code, why, a.log, b.log)
+	}
+}
+
 // The last reply can come after somebody has reassigned the first name.
 func TestMoveOffDoesNotTurnOffAReplacement(t *testing.T) {
 	a, b := roomState{}, roomState{}
