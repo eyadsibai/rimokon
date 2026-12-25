@@ -72,7 +72,7 @@ func (f *followed) heard(_ *youtubeLink, name string, data any) {
 
 // Now waits for the app's first word on it, which comes with the link.
 func (f *followed) Now(ctx context.Context) (*device.Playing, error) {
-	return f.until(ctx, func(p device.Playing) bool { return p.ID != "" && p.State != "" })
+	return f.until(ctx, func(p device.Playing) bool { return p.State == "ad" || p.ID != "" && p.State != "" })
 }
 
 // until is what it plays once it's as asked, nil when it isn't in time.

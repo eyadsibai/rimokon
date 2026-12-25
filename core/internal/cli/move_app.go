@@ -23,6 +23,7 @@ import (
 // Waits of a move (vars for the tests).
 var (
 	moveOpens = 25 * time.Second // for the app, or the video, to be on the second TV
+	moveAd    = 90 * time.Second // in all when the second TV first plays an ad
 	moveLook  = time.Second      // between two looks at it
 )
 
@@ -30,6 +31,8 @@ var (
 type movePair struct {
 	from, to *command
 	words    bytes.Buffer
+	notice   io.Writer
+	sawAd    bool
 }
 
 func (b *beam) movePair(from, to string) (*movePair, error) {
@@ -38,7 +41,7 @@ func (b *beam) movePair(from, to string) (*movePair, error) {
 		return nil, err
 	}
 	_, tvs := config.TVs(cfg)
-	m := &movePair{}
+	m := &movePair{notice: b.stderr}
 	if m.from, err = m.command(b, cfg, from, tvs[from]); err != nil {
 		return nil, err
 	}
@@ -354,42 +357,52 @@ func (m *movePair) playing(ctx context.Context) *device.Playing {
 	return p
 }
 
-// playsYouTube waits until the second TV says that it plays the video, from about at. A TV that can't
-// say never does.
+// An ad says nothing about where the video will start, even when
+// the TV gives the video's ID while the ad is on.
 func (m *movePair) playsYouTube(ctx context.Context, id string, at int) (bool, error) {
-	return m.until(ctx, func() bool {
-		p := m.playing(ctx)
-		if p == nil || p.State != "playing" && p.State != "ad" {
+	return m.until(ctx, func(look context.Context) bool {
+		p := m.playing(look)
+		if p == nil {
 			return false
 		}
-		if p.ID != "" && p.ID != id || p.ID == "" && !appOf(m.to.kind, p.Package, "").youtube() {
-			return false
+		if p.State == "ad" && !m.sawAd && look.Err() == nil {
+			m.sawAd = true
+			fmt.Fprintf(m.notice, "An ad plays on %s first; %s goes on until the video starts.\n", m.to.tv, m.from.tv)
 		}
-		where := int(p.Position / time.Second)
-		return p.State == "ad" || where >= at-10 && where <= at+int(2*moveOpens/time.Second)
+		return p.State == "playing" && p.ID == id && nearMoveTime(p.Position, time.Duration(at)*time.Second)
 	})
 }
 
-// until looks again and again, for moveOpens at most.
-func (m *movePair) until(ctx context.Context, is func() bool) (bool, error) {
+// An ad extends the original deadline just once. Bound each look too:
+// the second TV can stop answering while the app opens.
+func (m *movePair) until(ctx context.Context, is func(context.Context) bool) (bool, error) {
 	if _, can := m.to.drv.(device.Seeker); !can {
 		if _, can = m.to.drv.(device.YouTubeFollower); !can && !device.About(m.to.kind).SaysApp {
 			return false, nil
 		}
 	}
-	for end := time.Now().Add(moveOpens); ; {
-		if is() {
-			return true, nil
+	start := time.Now()
+	end := start.Add(moveOpens)
+	for ctx.Err() == nil && time.Now().Before(end) {
+		look, cancel := context.WithDeadline(ctx, end)
+		ok := is(look)
+		cancel()
+		if m.sawAd {
+			end = start.Add(moveAd)
 		}
-		if time.Now().After(end) {
-			return false, nil
+		if ctx.Err() != nil {
+			return false, ctx.Err()
+		}
+		if ok && time.Now().Before(end) {
+			return true, nil
 		}
 		select {
 		case <-ctx.Done():
 			return false, ctx.Err()
-		case <-time.After(moveLook):
+		case <-time.After(min(moveLook, time.Until(end))):
 		}
 	}
+	return false, ctx.Err()
 }
 
 // app opens the first TV's app on the second one. Which show it's at is known only to the app.
@@ -420,8 +433,8 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 			return "", err
 		}
 		defer there.Close()
-		opened, err = m.until(ctx, func() bool {
-			fg, err := there.Foreground(ctx)
+		opened, err = m.until(ctx, func(look context.Context) bool {
+			fg, err := there.Foreground(look)
 			return err == nil && (id != "" && fg.ID == id || app.is(fg.ID, m.to.kind))
 		})
 		if err != nil {

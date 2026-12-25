@@ -141,11 +141,20 @@ func (y *tube) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // moveIt is rimokon -t =from move =to, as moveApp does it.
 func moveIt(t *testing.T, from, to string, off bool) (string, error) {
 	t.Helper()
+	return moveWithNotice(t, from, to, off, false)
+}
+
+func moveWithNotice(t *testing.T, from, to string, off, ad bool) (string, error) {
+	t.Helper()
 	var out, errs bytes.Buffer
 	b := &beam{stdout: &out, stderr: &errs}
 	said, err := b.moveApp(t.Context(), from, to, off)
-	if out.Len()+errs.Len() != 0 {
-		t.Errorf("said too much: %q, %q", out.String(), errs.String())
+	want := ""
+	if ad {
+		want = "An ad plays on bed first; living goes on until the video starts.\n"
+	}
+	if out.Len() != 0 || errs.String() != want {
+		t.Errorf("stdout %q, stderr %q; want an empty stdout and stderr %q", out.String(), errs.String(), want)
 	}
 	return said, err
 }
@@ -223,6 +232,7 @@ type roomState struct {
 	app     string           // on its screen
 	name    string           // and what it calls that
 	videos  []device.Playing // what its YouTube app says, a look at a time; the last goes on
+	first   []device.Playing // before the requested video, after opening it
 	plays   *device.Playing  // what it says once it was given a video
 	playErr error
 	pause   error
@@ -236,7 +246,7 @@ func (r room) Connect(context.Context, device.PairMode) (device.Session, error) 
 func (r room) PlayYouTube(_ context.Context, link string, _ func(string)) error {
 	r.log = append(r.log, "youtube "+link)
 	if r.playErr == nil && r.plays != nil {
-		r.videos = []device.Playing{*r.plays}
+		r.videos = append(r.first, *r.plays)
 	}
 	return r.playErr
 }
@@ -301,8 +311,8 @@ func (s roomSession) Launch(_ context.Context, a device.App, _ device.Params) er
 // rooms are two TVs of invented kinds, with what's known of each kind.
 func rooms(t *testing.T, a, b device.Kind, from, to *roomState, mute bool) {
 	t.Helper()
-	moveOpens, moveLook = 50*time.Millisecond, time.Millisecond
-	t.Cleanup(func() { moveOpens, moveLook = 25*time.Second, time.Second })
+	moveOpens, moveAd, moveLook = 50*time.Millisecond, 110*time.Millisecond, time.Millisecond
+	t.Cleanup(func() { moveOpens, moveAd, moveLook = 25*time.Second, 90*time.Second, time.Second })
 	name := func(k device.Kind, s *roomState, silent bool) string {
 		kind := fmt.Sprintf("room-%d", screenDriverNumber.Add(1))
 		k.New = func(c device.Config) device.Driver {
@@ -335,7 +345,10 @@ func TestMoveYouTubeNeedsProof(t *testing.T) {
 		opened   bool
 	}{
 		{"moved", roomState{videos: []device.Playing{here}}, roomState{plays: is(here)}, false, false, "The YouTube video goes on at 1:30 on bed. living is paused.", []string{"pause"}, true},
-		{"after an ad there", roomState{videos: []device.Playing{here}}, roomState{plays: is(playing(video, "ad", 3))}, false, true, "The YouTube video goes on at 1:30 on bed. living is off.", []string{"pause", "off"}, true},
+		{"only an ad there", roomState{videos: []device.Playing{here}}, roomState{plays: is(playing(video, "ad", 3))}, false, true, "couldn't confirm that it plays there from 1:30", nil, true},
+		{"an anonymous ad there", roomState{videos: []device.Playing{here}}, roomState{plays: is(playing("", "ad", 3))}, false, true, "couldn't confirm that it plays there from 1:30", nil, true},
+		{"another ID in an ad there", roomState{videos: []device.Playing{here}}, roomState{plays: is(playing("the-ad", "ad", 3))}, false, true, "couldn't confirm that it plays there from 1:30", nil, true},
+		{"after an ad there", roomState{videos: []device.Playing{here}}, roomState{first: []device.Playing{playing("", "ad", 1), playing(video, "ad", 2)}, plays: is(here)}, false, false, "The YouTube video goes on at 1:30 on bed. living is paused.", []string{"pause"}, true},
 		{"paused before", roomState{videos: []device.Playing{playing(video, "paused", 90)}}, roomState{plays: is(here)}, false, false, "The YouTube video goes on at 1:30 on bed. living is paused.", nil, true},
 		{"from its start there", roomState{videos: []device.Playing{here}}, roomState{plays: is(playing(video, "playing", 2))}, false, true, "couldn't confirm that it plays there from 1:30", nil, true},
 		{"another video there", roomState{videos: []device.Playing{here}}, roomState{plays: is(playing("another-one", "playing", 90))}, false, false, "couldn't confirm", nil, true},
@@ -353,7 +366,7 @@ func TestMoveYouTubeNeedsProof(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			rooms(t, device.Kind{Remote: true, YouTube: true}, device.Kind{YouTube: true}, &c.from, &c.to, c.mute)
-			said, err := moveIt(t, "living", "bed", c.off)
+			said, err := moveWithNotice(t, "living", "bed", c.off, c.to.plays != nil && (c.to.plays.State == "ad" || len(c.to.first) != 0))
 			if err != nil {
 				said = err.Error()
 			}
@@ -368,6 +381,43 @@ func TestMoveYouTubeNeedsProof(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An ad can outlast normal startup. It gives no permission to pause the
+// first TV. Only the right video at the right time can do that.
+func TestMoveYouTubeAdWait(t *testing.T) {
+	here := device.Playing{ID: "the-video", State: "playing", Position: 45 * time.Second}
+	ad := device.Playing{State: "ad"}
+	for _, interrupt := range []bool{false, true} {
+		t.Run(fmt.Sprintf("interrupt=%v", interrupt), func(t *testing.T) {
+			living := &roomState{videos: []device.Playing{here}}
+			bed := &roomState{first: []device.Playing{ad, ad}, plays: &here}
+			rooms(t, device.Kind{Remote: true, YouTube: true}, device.Kind{YouTube: true}, living, bed, false)
+			moveOpens, moveLook, moveAd = 20*time.Millisecond, 15*time.Millisecond, time.Second
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			var lines bytes.Buffer
+			b := &beam{stdout: io.Discard, stderr: &lines}
+			if interrupt {
+				b.stderr = onMoveNotice{cancel}
+			}
+			_, err := b.moveApp(ctx, "living", "bed", true)
+			if interrupt {
+				if !errors.Is(err, context.Canceled) || len(living.log) != 0 || len(bed.log) != 1 {
+					t.Fatalf("cancel during ad: %v, actions %v and %v", err, living.log, bed.log)
+				}
+			} else if err != nil || !slices.Equal(living.log, []string{"pause", "off"}) || strings.Count(lines.String(), "An ad plays on bed") != 1 {
+				t.Fatalf("after two ad reports: %v, actions %v, notice %q", err, living.log, lines.String())
+			}
+		})
+	}
+}
+
+type onMoveNotice struct{ cancel context.CancelFunc }
+
+func (w onMoveNotice) Write(p []byte) (int, error) {
+	w.cancel()
+	return len(p), nil
 }
 
 // Nor for an app that the second TV doesn't say is on its screen.
