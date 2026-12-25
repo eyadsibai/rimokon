@@ -236,7 +236,7 @@ func (s *session) open(ctx context.Context) (*channel, error) {
 			return nil, err
 		}
 	}
-	s.ch = c
+	s.ch, s.opened = c, time.Now()
 	if keypress.IsRemote(ctx) { // it'll be open for a while: does this TV answer a Ping?
 		c.ask() // if it fails, the connection's end is noticed at the next key
 	}
@@ -448,6 +448,12 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 	if err != nil {
 		return nil, err
 	}
+	if s.tooMany(ctx, code) {
+		return nil, keypress.ErrLate
+	}
+	if err := c.answers(ctx); err != nil {
+		return nil, err
+	}
 	if wait := keyGap - time.Since(s.lastKey); !s.lastKey.IsZero() && wait > 0 {
 		select {
 		case <-time.After(wait):
@@ -456,9 +462,6 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 		}
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if err := c.answers(ctx); err != nil {
 		return nil, err
 	}
 	if err := s.checkAudioKey(ctx, cmd, code); err != nil {
@@ -471,10 +474,19 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 	err = c.link.Send(ctx, func() error {
 		sent = c
 		err := c.send(remoteKey(cmd, code))
-		s.lastKey = time.Now()
+		s.lastKey, s.lastCode = time.Now(), code
+		s.lastMade, _ = keypress.Made(ctx)
 		return err
 	})
 	return sent, err
+}
+
+// tooMany says whether to leave this press out. A key that's held down in a remote comes more often than
+// the TV takes keys (keyGap), and those that wait would go on for a second after it's let go. So once
+// they lag by two keys, only as many go as the TV takes. One that waited for the connection isn't meant.
+func (s *session) tooMany(ctx context.Context, code string) bool {
+	made, ok := keypress.Made(ctx)
+	return ok && code == s.lastCode && made.Sub(s.lastMade) < keyGap && made.After(s.opened) && time.Since(made) > 2*keyGap
 }
 
 func remoteKey(cmd, code string) *jsonv.Object {

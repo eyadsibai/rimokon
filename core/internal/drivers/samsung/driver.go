@@ -235,8 +235,12 @@ type session struct {
 	d       *Driver
 	mode    device.PairMode
 	ch      *channel
+	opened  time.Time // when ch was
 	lastKey time.Time // when the last key went, for the gap the TV needs between keys
-	asked   string    // what the user called the app Resolve found, for Launch's failure
+	// The last key, and when it was pressed in a remote (tooMany)
+	lastCode string
+	lastMade time.Time
+	asked    string // what the user called the app Resolve found, for Launch's failure
 	// pairInto is where a pairing saves the token the TV issues ("": the TV's token file)
 	pairInto string
 	// audioSettings keeps the volume limits while config.toml is being saved
