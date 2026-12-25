@@ -154,9 +154,9 @@ struct AppTests {
         Fake.fail(2, speakers: [["id": "den", "kind": "heos"]])
         store.refresh()
         try await until("the speaker to be gone") { settled(store) && store.lastError.contains("no longer configured") }
+        try check(!Fake.calls().contains { $0.hasPrefix("status") }, "it asked about another output")
         try await nothingToControl(store)
         try check(store.speakers.map(\.id) == ["den"], "the speakers there are aren't offered")
-        try check(!Fake.calls().contains { $0.hasPrefix("status") }, "it asked about another output")
     }
 
     /// Without a TV, the speaker is what there is to control.
