@@ -272,7 +272,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 		return "", fmt.Errorf("%s didn't take the video, and %s goes on: %w", to, from, err)
 	}
 	clock := device.Clock(time.Duration(at) * time.Second)
-	plays, err := m.playsYouTube(ctx, video.ID, at)
+	plays, err := m.playsYouTube(ctx, video.ID, at, sent)
 	if err != nil {
 		return "", err
 	}
@@ -288,7 +288,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	if start.State == "playing" {
 		want += time.Since(sent)
 	}
-	if video.State != "ad" && !nearMoveTime(video.Position, want) {
+	if video.State != "ad" && !nearMoveTime(video.Position, want, 0) {
 		return "", fmt.Errorf("the video plays on %s; %s was left alone, as someone moved to another place in the video meanwhile", to, from)
 	}
 	if video.State != "paused" {
@@ -297,9 +297,9 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	return m.done(ctx, fmt.Sprintf("The YouTube video goes on at %s on %s", clock, to), err, off)
 }
 
-func nearMoveTime(at, want time.Duration) bool {
+func nearMoveTime(at, want, elapsed time.Duration) bool {
 	const slack = 10 * time.Second
-	return at >= want-slack && at <= want+slack
+	return at >= want-slack && at <= want+slack+elapsed
 }
 
 // sameVideo is where the app is now, in the video that it was in.
@@ -359,7 +359,7 @@ func (m *movePair) playing(ctx context.Context) *device.Playing {
 
 // An ad says nothing about where the video will start, even when
 // the TV gives the video's ID while the ad is on.
-func (m *movePair) playsYouTube(ctx context.Context, id string, at int) (bool, error) {
+func (m *movePair) playsYouTube(ctx context.Context, id string, at int, sent time.Time) (bool, error) {
 	return m.until(ctx, func(look context.Context) bool {
 		p := m.playing(look)
 		if p == nil {
@@ -369,7 +369,10 @@ func (m *movePair) playsYouTube(ctx context.Context, id string, at int) (bool, e
 			m.sawAd = true
 			fmt.Fprintf(m.notice, "An ad plays on %s first; %s goes on until the video starts.\n", m.to.tv, m.from.tv)
 		}
-		return p.State == "playing" && p.ID == id && nearMoveTime(p.Position, time.Duration(at)*time.Second)
+		// It may have played all along while the first few looks failed,
+		// or only just started from the requested time after an ad.
+		return p.State == "playing" && p.ID == id &&
+			nearMoveTime(p.Position, time.Duration(at)*time.Second, time.Since(sent))
 	})
 }
 

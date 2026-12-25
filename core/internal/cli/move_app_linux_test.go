@@ -383,6 +383,34 @@ func TestMoveYouTubeNeedsProof(t *testing.T) {
 	}
 }
 
+// The clock may have run since the link went out. It can't run faster
+// than the elapsed time plus the rounding and start-up allowance.
+func TestMoveYouTubeLateClock(t *testing.T) {
+	for _, c := range []struct {
+		name            string
+		since, position int
+		want            bool
+	}{
+		{"no answer twice then a running clock", 18, 108, true},
+		{"already a minute ahead", 0, 150, false},
+		{"still a minute behind", 18, 30, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			bed := &roomState{videos: []device.Playing{{}, {}, {State: "playing", ID: "requested", Position: time.Duration(c.position) * time.Second}}}
+			rooms(t, device.Kind{Remote: true}, device.Kind{YouTube: true}, &roomState{}, bed, false)
+			m, err := (&beam{stdout: io.Discard, stderr: io.Discard}).movePair("living", "bed")
+			if err != nil {
+				t.Fatal(err)
+			}
+			sent := time.Now().Add(-time.Duration(c.since) * time.Second)
+			got, err := m.playsYouTube(t.Context(), "requested", 90, sent)
+			if err != nil || got != c.want {
+				t.Fatalf("sent %v ago: at %d, confirmed %v, %v; want %v", time.Since(sent), c.position, got, err, c.want)
+			}
+		})
+	}
+}
+
 // An ad can outlast normal startup. It gives no permission to pause the
 // first TV. Only the right video at the right time can do that.
 func TestMoveYouTubeAdWait(t *testing.T) {
