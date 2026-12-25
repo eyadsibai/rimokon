@@ -222,13 +222,13 @@ func (d *Driver) learn(ctx context.Context, h, key string) {
 }
 
 // replaceFingerprint saves the fingerprint of the TV that was paired as name.
-func replaceFingerprint(ctx context.Context, name, h, key string) error {
+func replaceFingerprint(ctx context.Context, opened config.OpenedTV, key string) error {
 	unlock, err := config.LockState(ctx, identityLock)
 	if err != nil {
 		return err
 	}
 	defer unlock()
-	kept, err := config.KeepKey(config.OpenedTV{Kind: "androidtv", Name: name, Host: h}, func() error { return pair.Save(fingerprintFile(name), key) })
+	kept, err := config.KeepKey(opened, func() error { return pair.Save(fingerprintFile(opened.Name), key) })
 	if err == nil && !kept {
 		return errGone
 	}

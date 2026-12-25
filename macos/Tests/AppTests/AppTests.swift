@@ -358,9 +358,10 @@ struct AppTests {
         try await until("the input") { Fake.actions() == ["-t =living tv input --exact HDMI_1"] && settled(store) }
     }
 
-    /// Its buttons in the remote name the TV that has it.
+    /// Its buttons in the remote name the TV that has it, while that's in the settings.
     @MainActor
     static func castElsewhere() async throws {
+        Fake.answer(volume: 12, others: ["den"])
         let menu = try await opened()
         let caster = Caster(store: menu)
         Fake.cast(["state": "playing", "title": "a", "tv": "den"])
@@ -369,10 +370,14 @@ struct AppTests {
         try await until("the cast") { caster.active }
         caster.control(["next"])
         try await until("next") { Fake.actions() == ["-t =den cast next"] }
+        Fake.answer(volume: 12) // the den's TV is taken out: rimokon refuses its name now
+        try await asked(menu)
+        caster.control(["stop"])
+        try await until("stop") { Fake.actions() == ["-t =den cast next", "cast stop"] }
         Fake.cast(["state": "paused", "title": "a"]) // an older service doesn't say which TV
         try await until("the older line") { caster.state == "paused" }
         caster.control(["toggle"])
-        try await until("play") { Fake.actions() == ["-t =den cast next", "cast toggle"] }
+        try await until("play") { Fake.actions() == ["-t =den cast next", "cast stop", "cast toggle"] }
     }
 
     // MARK: the panel and the window

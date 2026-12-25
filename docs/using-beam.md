@@ -319,7 +319,7 @@ When it has to be:
 
 If a video plays but looks dim or grey, your TV may not show HDR: try `rimokon cast --transcode movie.mkv`. The file stays as it is.
 
-Mapping needs an [FFmpeg](install.md) with the `zscale` and `tonemap` filters. Without them the video still plays, with dull colours, and `rimokon logs` says why. The processor does this work, even with a hardware encoder, so a slow computer may not keep up.
+Mapping needs an [FFmpeg](install.md) with `zscale`, `tonemap`, `setparams`, `format` and `sidedata`. Without them the video still plays, with dull colours, and `rimokon logs` says why. The processor does this work, even with a hardware encoder, so a slow computer may not keep up.
 
 Rimokon goes by what the video says of itself: PQ (HDR10, HDR10+) or HLG. A Dolby Vision link that names neither is left alone.
 
@@ -603,6 +603,8 @@ If a command lost its reply Rimokon leaves that step alone, even after a
 restart. `activity status` tells you what to check. For a replaced TV or
 speaker, use `activity forget ID` with the ID shown there to remove the
 [private record](configuration.md#activities). The new device gets no command.
+The record of a TV you have renamed or removed goes when another activity uses
+the same TV or speaker.
 Plain scenes still work as before.
 
 ### Recurring schedules

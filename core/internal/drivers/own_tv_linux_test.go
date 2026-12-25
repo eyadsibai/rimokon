@@ -34,6 +34,7 @@ func TestADriverSavesForItsOwnTV(t *testing.T) {
 			keeps     bool
 		}{
 			"another one is current": {den + its, true},
+			"unused port fields":     {den + its + "api_port = 7001\npair_port = 7002\n", true},
 			"removed":                {den, false},
 			"renamed":                {den + strings.Replace(its, "tv."+kind, "tv.bed", 1), false},
 			"its name is another's":  {den + strings.Replace(its, "HOST", "127.0.0.8", 1), false},
@@ -67,6 +68,9 @@ func TestADriverSavesForItsOwnTV(t *testing.T) {
 					p.PromptTo(io.Discard)
 				}
 				write(meanwhile)
+				if _, err := config.Settings(); err != nil {
+					t.Fatal(err)
+				}
 				if !c.keeps {
 					t.Setenv("BEAM_TV", kind) // as rimokon has it while it runs a command for the TV
 				}
