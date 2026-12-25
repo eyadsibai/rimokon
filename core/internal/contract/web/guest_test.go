@@ -325,6 +325,12 @@ func TestWhenAGuestLinkEnds(t *testing.T) {
 	w.ConfigTOML(conf)
 	long.over("another address, and back")
 
+	renamed := w.guest("3h", 40)
+	w.ConfigTOML(strings.Replace(conf, "[tv.living]", "[tv.lounge]", 1))
+	renamed.over("another name")
+	w.ConfigTOML(conf)
+	renamed.over("another name, and back")
+
 	repaired := w.guest("3h", 40)
 	key := w.Path("config/beam/keys/living.lg-client-key")
 	was := read(t, key)

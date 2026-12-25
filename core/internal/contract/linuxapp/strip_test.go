@@ -496,13 +496,17 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 			s.says("cast", `{"state":"playing","tv":"living_room","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
 			clear("a cast with a lot to say", func(l looked) bool { return slices.Contains(l.Bars, 601) })
 
+			const long = "رحلة طويلة عبر البحر الأحمر في الشتاء Documentary والعودة منها قبل حلول الربيع بأسبوعين كاملين"
+			s.says("cast", `{"state":"playing","tv":"living_room",`+strings.ReplaceAll(boats, "Boats", long)+`}`)
+			clear("a long title in two scripts", func(l looked) bool { at, there := l.Places[long]; return there && at.Width < 300 })
+
 			s.now(inputOn(t, "hdmi1", 14))
 			inputs := words["remote.inputsTip"].(string)
 			s.remote("the inputs' key", func(l looked) bool { return l.key(inputs) })
 			s.one("testPress", "remote", inputs)
 			clear("the inputs", func(l looked) bool { return slices.Contains(l.Buttons, "Game Console") })
 			s.one("testPress", "remote", inputs)
-			clear("the cast again", func(l looked) bool { return l.text("Boats") && !slices.Contains(l.Buttons, "Game Console") })
+			clear("the cast again", func(l looked) bool { return l.text(long) && !slices.Contains(l.Buttons, "Game Console") })
 
 			s.put("inputs.json", `[{"id":"HDMI_1","label":"PlayStation in the corner","connected":true},{"id":"HDMI_2","label":"The box under the TV","connected":true},
 				{"id":"HDMI_3","label":"Nintendo Switch with its dock","connected":true},{"id":"HDMI_4","label":"Computer on the desk","connected":true}]`)
