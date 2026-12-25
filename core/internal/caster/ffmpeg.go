@@ -30,6 +30,9 @@ func (c *Conversion) run(ctx context.Context, env []string, w io.Writer, at floa
 	var failed *exec.ExitError
 	if wrote == 0 && c.Fallback != nil && errors.As(err, &failed) { // before anything came out of it
 		log("WARN", "hardware encode produced no output; falling back to libx264")
+		if c.warnOnFallback {
+			log("WARN", noToneMap)
+		}
 		wrote, err = c.stream(ctx, env, w, at, true, log)
 	}
 	return wrote, err
