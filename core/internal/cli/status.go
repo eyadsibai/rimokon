@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -23,8 +22,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
+	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -34,17 +35,17 @@ import (
 // reported, not fatal.
 func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, withControls bool) int {
 	var (
-		wg          sync.WaitGroup
-		reachable   bool
-		tvStatus    device.Status
-		notPaired   bool
-		screen, slp any
+		wg            sync.WaitGroup
+		reachable     bool
+		tvStatus      device.Status
+		notPaired     bool
+		onScreen, slp any
 	)
 	snames, sall := config.Speakers(c.settings)
 	speakerOnly := tv == nil && len(snames) > 0
 	said, canPlayPause, speakerDevice := c.askSpeaker(ctx)
 	wg.Add(1)
-	screen = py.NewObject()
+	onScreen = py.NewObject()
 	// LGTV_HOST can explicitly select an unconfigured TV. Keep honoring it.
 	if !speakerOnly || config.OtherAddress(config.DefaultKind) != "" {
 		wg.Add(2)
@@ -56,7 +57,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}()
 		go func() {
 			defer wg.Done()
-			screen = c.screenStatus()
+			onScreen = c.screenStatus(ctx)
 		}()
 	}
 	go func() {
@@ -194,7 +195,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		speakers = append(speakers, py.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
 			Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
 	}
-	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", screen).
+	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
 		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
 	// The bar polls this too. Do not ask the TV for its app list on
@@ -261,7 +262,7 @@ func noSpaces(s string) string {
 }
 
 // offWords is jq's test("standby|suspend|off$"): a TV that answers in standby isn't on.
-var offWords = regexp.MustCompile(`standby|suspend|off$`)
+var offWords = lazy.Pattern(`standby|suspend|off$`)
 
 // powerOn is whether a power state the TV answers counts as on: not standby, but an LG
 // TV in Screen Off is on, playing sound with the panel dark (#131). off$ is for "Power
@@ -291,11 +292,16 @@ func valueOrNull(d *config.Dict, k string) any {
 	return nil
 }
 
-// screenStatus is `tv-screen status --json`, or {} when it can't say.
-func (c *command) screenStatus() any {
+// screenStatus is `tv-screen status --json`, or {} when it can't say. This program says it
+// itself: only a tv-screen that's another one, somebody's script or another release's, is
+// started.
+func (c *command) screenStatus(ctx context.Context) any {
 	path, err := exec.LookPath("tv-screen")
 	if err != nil {
 		return py.NewObject()
+	}
+	if c.isThisProgram(path) {
+		return c.screenNow(ctx)
 	}
 	out, err := exec.Command(path, "status", "--json").Output()
 	if err != nil || strings.TrimSpace(string(out)) == "" {
@@ -307,6 +313,57 @@ func (c *command) screenStatus() any {
 	}
 	return v
 }
+
+// lookAtScreen is what the screen's own package says of it (a var for tests).
+var lookAtScreen = func(ctx context.Context, s *screen.Screen) screen.Status { return s.Now(ctx) }
+
+// screenNow is what tv-screen status --json says of the screen, from inside. Something wrong
+// there costs its part of the answer, as it did as a program of its own, not the rest.
+func (c *command) screenNow(ctx context.Context) (says any) {
+	defer func() {
+		if recover() != nil {
+			says = py.NewObject()
+		}
+	}()
+	if !screenHere() {
+		return py.NewObject()
+	}
+	dir, err := screen.RuntimeDir()
+	if err != nil {
+		return py.NewObject()
+	}
+	setting := func(name string) string { return or(os.Getenv(name), c.settings.Value(name)) }
+	now, err := json.Marshal(lookAtScreen(screen.OnlyLooking(ctx), newScreen(dir, setting)))
+	if err != nil {
+		return py.NewObject()
+	}
+	if says, err = py.Load(now); err != nil {
+		return py.NewObject()
+	}
+	return says
+}
+
+// isThisProgram says whether the program at path is this one, by any of its names. In a Nix
+// package each name is a script of its own around it, in the one folder.
+func (c *command) isThisProgram(path string) bool {
+	real := func(path string) string {
+		at, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return ""
+		}
+		return at
+	}
+	at := real(path)
+	if at == "" {
+		return false
+	}
+	if at == real(c.beamPath()) {
+		return true
+	}
+	return strings.HasPrefix(at, nixStore) && filepath.Dir(at) == filepath.Dir(real(c.startedAs))
+}
+
+var nixStore = "/nix/store/" // (a var for tests)
 
 // screenName is what to call the app on screen, the same in every remote (shared/apps).
 func (c *command) screenName(app string) (name, builtin string) {
