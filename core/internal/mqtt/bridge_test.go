@@ -460,3 +460,43 @@ func TestSceneUpdatesItsOtherDeviceBeforeTheNextTick(t *testing.T) {
 		t.Fatal("scene left the speaker stale")
 	}
 }
+
+func TestTwoReviewedRoomsCannotEndUpOnTheSameTopic(t *testing.T) {
+	sandbox(t)
+	p := Profile{Broker: "mqtts://broker.example:8883", Username: "user", Password: "hidden", Export: []Export{{Kind: "tv", Name: "صالة"}, {Kind: "tv", Name: "صاله"}, {Kind: "speaker", Name: "صالة"}}}
+	var targets []Target
+	for _, item := range p.Export {
+		targets = append(targets, Target{Export: item, Device: &counted{}, Fields: []Field{{Key: "power", Component: "switch", Writable: true}}})
+	}
+	path := filepath.Join(t.TempDir(), "record")
+	x, err := Review(p, path, targets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &localBus{retained: map[string]string{}}
+	if err := x.Start(t.Context(), b); err != nil {
+		t.Fatal(err)
+	}
+	links := map[string]bool{}
+	for _, e := range x.fields {
+		if k := e.command; k == "" || links[k] || strings.ContainsAny(k, "+#ص") || !strings.Contains(e.discovery, x.targets[e.target].Name) {
+			t.Fatal("device names merged, in the subscription, or missing from discovery")
+		} else {
+			links[k] = true
+		}
+	}
+	if len(links) != 3 {
+		t.Fatal("lost a room")
+	}
+	den, other := "tv/"+p.Export[0].Name, "speaker/"+p.Export[2].Name
+	m := x.manifest
+	damaged := m.Approved[other]
+	damaged.ID = m.Approved[den].ID
+	m.Approved[other] = damaged
+	if err := put(path, m); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Open(p, path, targets); err == nil {
+		t.Fatal("two reviewed targets can share the very same command and discovery topic")
+	}
+}
