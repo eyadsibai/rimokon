@@ -58,6 +58,8 @@ type runner struct {
 	starting sync.Mutex
 	// ran, for the tests, is told of each command that finished.
 	ran func(args []string)
+	// began names the screenshots kept in RIMOKON_E2E_SHOTS: when the first was.
+	began time.Time
 }
 
 func prepare(ctx context.Context, intent Intent, sources Sources, parent string) (r *runner, err error) {
@@ -245,7 +247,7 @@ func installBeam(source *os.File, dest string) error {
 
 var toolNames = []string{"bash", "sh", "env", "jq", "sed", "head", "tail", "mktemp", "cat", "rm", "readlink", "dirname", "basename",
 	"tr", "grep", "ls", "sleep", "mkdir", "sort", "column", "awk", "cut", "wc", "date", "id", "stat", "touch", "mv", "cp", "chmod",
-	"uname", "timeout", "kill", "ps", "ffmpeg", "ffprobe", "yt-dlp", "realpath"}
+	"uname", "timeout", "kill", "ps", "ffmpeg", "ffprobe", "yt-dlp", "realpath", "pdfinfo", "pdftoppm"}
 
 func installTools(dir string) error {
 	if err := os.Mkdir(dir, 0o700); err != nil {
@@ -527,7 +529,7 @@ func commandLabel(args []string) string {
 		return "(empty)"
 	}
 	switch args[0] {
-	case "tv", "youtube", "cast", "web", "vol", "volume", "mute", "unmute", "status", "wait-tv", "on", "off", "apps", "tvs", "use", "-t", "sonos", "-s", "devmode":
+	case "tv", "youtube", "cast", "message", "present", "activity", "web", "vol", "volume", "mute", "unmute", "status", "wait-tv", "on", "off", "apps", "tvs", "use", "-t", "sonos", "-s", "devmode":
 		return args[0]
 	default:
 		return "selected TV command"

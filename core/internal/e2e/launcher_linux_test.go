@@ -29,6 +29,8 @@ func TestNativeE2ERunnerRequiresItsSealedSuites(t *testing.T) {
 		{"timing marker missing", "true", "0", "0", "timing", "", "", []string{"-v"}, 1, true, ""},
 		{"timing failure", "true", "0", "0", "timing fails", "", "", []string{"-v"}, 9, true, ""},
 		{"directed and timing fail", "true", "0", "8", "timing fails", "", "", []string{"-v"}, 8, true, ""},
+		{"asked marker missing", "true", "0", "0", "asked", "", "", []string{"-v"}, 1, true, ""},
+		{"asked failure", "true", "0", "0", "asked fails", "", "", []string{"-v"}, 9, true, ""},
 		{"both fail", "true", "7", "8", "", "", "", []string{"-v"}, 7, true, ""},
 		{"local full", "", "0", "0", "", "", "/chosen-soco", []string{"-v"}, 0, true, ""},
 		{"local k filter", "", "0", "0", "both", "", "", []string{"-k", "vol_ume"}, 0, true, "(?i)(volume)"},
@@ -92,31 +94,41 @@ fi
 [[ "$1" = test ]]
 [[ "$RIMOKON_E2E_SIM" = 1 && "$RIMOKON_CONTRACT_STRICT" = 1 && "$RIMOKON_TEST_OWN_NETWORK" = 1 && "$BEAM_NO_DISCOVERY" = 1 ]]
 [[ -z "${RIMOKON_E2E_REAL:-}${RIMOKON_E2E_HOST:-}${RIMOKON_E2E_SPEAKER:-}${RIMOKON_E2E_WOL:-}${RIMOKON_E2E_NETNS:-}${RIMOKON_TEST_ONE_LOOPBACK:-}" ]]
-[[ -z "${RIMOKON_E2E_GENERIC:-}${RIMOKON_E2E_SCREENSHOT:-}${RIMOKON_E2E_PUBLIC_YOUTUBE:-}${RIMOKON_E2E_DEVMODE:-}${RIMOKON_E2E_SKIP_DEVMODE:-}${RIMOKON_E2E_LATE_BOOT:-}${RIMOKON_E2E_RUN:-}${RIMOKON_E2E_4K:-}" ]]
+[[ -z "${RIMOKON_E2E_GENERIC:-}${RIMOKON_E2E_SCREENSHOT:-}${RIMOKON_E2E_PUBLIC_YOUTUBE:-}${RIMOKON_E2E_DEVMODE:-}${RIMOKON_E2E_SKIP_DEVMODE:-}${RIMOKON_E2E_LATE_BOOT:-}${RIMOKON_E2E_RUN:-}${RIMOKON_E2E_4K:-}${RIMOKON_E2E_SHOTS:-}" ]]
 [[ "$RIMOKON_BIN" = /*/beam && "$(<"$RIMOKON_BIN")" = "release artifact" ]]
 if [[ "$*" == *"./internal/e2e/real"* ]]; then
   [[ "$RIMOKON_E2E_REAL_TEST_SIM" = 1 && -z "${RIMOKON_E2E_SOCO_CLI:-}" ]]
-  # Each of the two that run together waits for the other to start.
+  # Each of the three that run together waits for the others to start.
   beside() {
-    printf started > "$WITNESS.$1"
+    local name=$1
+    printf started > "$WITNESS.$name"
     for ((i=0; i<100; i++)); do
-      if [[ -e "$WITNESS.$2" ]]; then return; fi
+      if [[ -e "$WITNESS.timing" && -e "$WITNESS.asked" && -e "$WITNESS.directed" ]]; then return; fi
       sleep 0.05
     done
-    printf 'unexpected wait: %s ran without %s\n' "$1" "$2" >> "$WITNESS"
+    printf 'unexpected wait: %s ran without the others\n' "$name" >> "$WITNESS"
   }
   if [[ "$*" == *" -run ^TestTiming ./internal/e2e/real" ]]; then
     printf 'timing verified\n' >> "$WITNESS"
-    beside timing directed
+    beside timing
     if [[ "$MISSING" = "timing fails" ]]; then exit 9; fi
     if [[ "$MISSING" != timing ]]; then
       printf '%s\n' '--- PASS: TestTimingOnFakeDevices (1.00s)' '--- PASS: TestTimingEndsWithAFailedCommand (1.00s)'
     fi
     exit 0
   fi
+  if [[ "$*" == *" -run ^TestAsked ./internal/e2e/real" ]]; then
+    printf 'asked verified\n' >> "$WITNESS"
+    beside asked
+    if [[ "$MISSING" = "asked fails" ]]; then exit 9; fi
+    if [[ "$MISSING" != asked ]]; then
+      printf '%s\n' '--- PASS: TestAskedOnFakeDevices (1.00s)' '--- PASS: TestAskedFindsAFault (1.00s)' '--- PASS: TestAskedInterrupted (1.00s)'
+    fi
+    exit 0
+  fi
   printf 'directed verified\n' >> "$WITNESS"
-  if [[ "$*" == *" -skip ^TestTiming ./internal/e2e/real" ]]; then
-    beside directed timing
+  if [[ "$*" == *" -skip ^TestTiming|^TestAsked ./internal/e2e/real" ]]; then
+    beside directed
   elif [[ "$*" != *" -run "* ]]; then
     printf 'unexpected timing tests in the directed suite\n' >> "$WITNESS"
   fi
@@ -164,7 +176,7 @@ exec "$@"`)
 				"RIMOKON_TEST_ONE_LOOPBACK=1", "WITNESS=" + witness,
 				"RIMOKON_E2E_REAL_TEST_SIM=1", "RIMOKON_E2E_GENERIC=1", "RIMOKON_E2E_SCREENSHOT=1",
 				"RIMOKON_E2E_PUBLIC_YOUTUBE=1", "RIMOKON_E2E_DEVMODE=1", "RIMOKON_E2E_SKIP_DEVMODE=1",
-				"RIMOKON_E2E_LATE_BOOT=1", "RIMOKON_E2E_RUN=fixture", "RIMOKON_E2E_4K=1", "RIMOKON_E2E_SOCO_CLI=" + tc.soco,
+				"RIMOKON_E2E_LATE_BOOT=1", "RIMOKON_E2E_RUN=fixture", "RIMOKON_E2E_4K=1", "RIMOKON_E2E_SHOTS=/fixture", "RIMOKON_E2E_SOCO_CLI=" + tc.soco,
 				"EXPECTED_SOCO=" + expectedSoco, "NATIVE_EXIT=" + tc.nativeExit,
 				"DIRECTED_EXIT=" + tc.directedExit, "MISSING=" + tc.missing, "SUPERVISOR_FAIL=" + supervisorFail,
 			}
@@ -191,6 +203,9 @@ exec "$@"`)
 			}
 			if strings.Contains(got, "timing verified") != (tc.wantRun && tc.filter == "") {
 				t.Errorf("unexpected timing suite execution: %s", got)
+			}
+			if strings.Contains(got, "asked verified") != (tc.wantRun && tc.filter == "") {
+				t.Errorf("unexpected run of the checks asked for by name: %s", got)
 			}
 			if tc.filter != "" && strings.Count(got, "-run "+tc.filter) != 2 {
 				t.Errorf("filter missing from independent native suites: %s", got)

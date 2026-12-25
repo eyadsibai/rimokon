@@ -210,6 +210,9 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 			status, reply = s.player.Do(action, body)
 		}
 		s.transition(action, body, from, status, &reply)
+		if s.names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
+			reply = simkit.NameOther(reply, s.names)
+		}
 		if starts && s.opts.PlayFault == PlayStops {
 			time.AfterFunc(time.Second, func() { s.player.Ends(0) })
 		}

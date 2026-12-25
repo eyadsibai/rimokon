@@ -76,7 +76,7 @@ func allowedArgs(r *runner, args []string) bool {
 		if optionalPublicDomain(r, args) != "" {
 			return true
 		}
-		if allowedTiming(r, args) {
+		if allowedTiming(r, args) || allowedAsked(r, args) {
 			return true
 		}
 		// The public video's pause and play, while YouTube plays it.
