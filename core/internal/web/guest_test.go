@@ -291,6 +291,41 @@ func TestAWaitingPressEndsWithItsPass(t *testing.T) {
 	}
 }
 
+// A computer that slept: the link's time is over by the clock, which its timer doesn't know, as that
+// stands still in a sleep.
+func TestAGuestLinkEndsWhileTheComputerSleeps(t *testing.T) {
+	slept := func(p *guestPass) { p.expires = time.Now().Round(0).Add(-time.Minute) }
+	s := fixedServer(t)
+	tv := &slowTV{}
+	s.connect = func(context.Context, device.Config) (device.Session, error) { return tv, nil }
+	p, key := pass(t, s, time.Hour, 40)
+	slept(p)
+	if code, _ := pressed(s, key, "key", `{"key":"up"}`); code != 403 || tv.keys.Load() != 0 {
+		t.Errorf("a press answers %d, after %d keys", code, tv.keys.Load())
+	}
+	if left := s.guests.list(s.ownerKey); len(left) != 0 {
+		t.Errorf("the owner still has %d links", len(left))
+	}
+
+	// and a press that was waiting for the TV as it went to sleep
+	p, key = pass(t, s, time.Hour, 40)
+	waiting := make(chan struct{})
+	s.connect = func(ctx context.Context, _ device.Config) (device.Session, error) {
+		close(waiting)
+		<-ctx.Done()
+		return tv, nil
+	}
+	done := make(chan int, 1)
+	go func() { code, _ := pressed(s, key, "key", `{"key":"up"}`); done <- code }()
+	<-waiting
+	s.guests.mu.Lock()
+	slept(p)
+	s.guests.mu.Unlock()
+	if code := <-done; code != 403 || tv.keys.Load() != 0 {
+		t.Errorf("the waiting press answers %d, after %d keys", code, tv.keys.Load())
+	}
+}
+
 // Presses go one at a time, and one that has waited too long isn't sent: the pass goes on.
 func TestAGuestsLatePress(t *testing.T) {
 	s := fixedServer(t)

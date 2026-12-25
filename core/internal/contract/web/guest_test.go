@@ -77,6 +77,9 @@ func (g guest) over(why string) {
 		"a key":      g.press("key", object{"key": "up"}).code,
 		"playback":   g.press("media", object{"cmd": "pause"}).code,
 		"the volume": g.press("volume", object{"step": "down"}).code,
+		"a show":     g.press("show", object{"tv": "living", "name": "movie"}).code,
+		"a move":     g.press("move", object{"from": "living", "to": "other"}).code,
+		"their own":  g.req("POST", "/api/move", object{"from": "living", "to": "other"}, g.head).code,
 	} {
 		if code != 403 {
 			g.t.Errorf("%s: %s answers %d", why, what, code)
@@ -172,6 +175,7 @@ func TestWhatAGuestMayNot(t *testing.T) {
 		"a speaker":              {{"POST", "/guest/api/volume", object{"step": "up", "speaker": "sound"}}, {"POST", "/guest/api/volume", object{"step": "up", "source": "speaker"}}, {"POST", "/guest/api/media", object{"cmd": "pause", "source": "speaker"}}},
 		"a scene":                {{"POST", "/api/scene", object{"name": "loud"}}, {"POST", "/guest/api/scene", object{"name": "loud"}}},
 		"a saved show":           {{"POST", "/api/show", object{"name": "movie", "tv": "living"}}, {"POST", "/guest/api/show", object{"name": "movie", "tv": "living"}}},
+		"moving what plays":      {{"POST", "/api/move", object{"from": "living", "to": "other"}}, {"POST", "/guest/api/move", object{"from": "living", "to": "other"}}},
 		"an app":                 {{"POST", "/api/app", object{"app": "netflix"}}, {"POST", "/guest/api/app", object{"app": "netflix"}}},
 		"an input":               {{"POST", "/api/inputs", object{}}, {"POST", "/guest/api/inputs", object{}}, {"POST", "/guest/api/input", object{"input": "HDMI_1"}}},
 		"a video or a link":      {{"POST", "/api/link", web}, {"POST", "/guest/api/link", web}, {"POST", "/api/youtube", object{"id": "dQw4w9WgXcQ"}}, {"POST", "/guest/api/youtube", object{"id": "dQw4w9WgXcQ"}}},
