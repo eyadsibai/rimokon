@@ -39,6 +39,7 @@ if [ -n "$BEAM_SPEAKER" ]; then printf '%s\n' "$BEAM_SPEAKER $*" >> "$HOME/told-
 case "$*" in
   "status --json"|"status --json --remote-controls")
     if [ -e "$HOME/refuse-status" ]; then echo "fixture status refused" >&2; exit 1; fi
+    if [ -e "$HOME/gone-tv-$tv" ]; then echo "beam: no TV called '$tv' (known: den)" >&2; exit 2; fi
     if [ -e "$HOME/hold-status-$tv" ]; then
       rm -f "$HOME/hold-status-$tv"; : > "$HOME/status-started-$tv"
       while [ ! -e "$HOME/release-status-$tv" ]; do sleep 0.05; done

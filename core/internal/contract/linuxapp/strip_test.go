@@ -520,3 +520,30 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 		})
 	}
 }
+
+// The TV that has the cast is taken out of the settings: the cast goes on, and its buttons with it. They
+// can't name that TV any more, as Rimokon refuses a name it doesn't have.
+func TestACastWhoseTVIsGone(t *testing.T) {
+	s := strip(t)
+	s.says("cast", `{"state":"playing","tv":"bedroom",`+boats+`}`) // living_room and den are the ones there are
+	s.remote("the cast", func(l looked) bool { return l.text("Casting on bedroom · 2 of 3 · subtitles") })
+	s.one("testPress", "remote", "Pause")
+	s.one("testPress", "remote", "Next in the queue")
+	s.one("testPress", "remote", "Stop casting")
+	requireCalls(t, s.smoke, "beam -t =living_room cast toggle", "beam -t =living_room cast next", "beam -t =living_room cast stop")
+	s.quit()
+}
+
+// And so with the remote's own TV: there's no TV for it to name then, and the caster still has the cast.
+func TestACastOnTheRemotesTVWhenThatsGone(t *testing.T) {
+	s := strip(t)
+	s.says("cast", `{"state":"playing","tv":"living_room",`+boats+`}`)
+	s.remote("the cast", func(l looked) bool { return l.text("Boats") })
+	s.write("gone-tv-living_room", "", 0600)
+	s.call("testAsk")
+	s.waitFor("the TV gone", func(state appState) bool { return !state.CanControlTV })
+	s.one("testPress", "remote", "Pause")
+	s.one("testPress", "remote", "Stop casting")
+	requireCalls(t, s.smoke, "cast toggle", "cast stop")
+	s.quit()
+}
