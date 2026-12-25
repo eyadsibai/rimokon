@@ -57,6 +57,7 @@ case "$*" in
   "tv input --json")
     while [ -e "$HOME/hold-inputs" ]; do sleep 0.05; done
     if [ -e "$HOME/refuse-inputs" ]; then echo "beam: the TV is busy" >&2; exit 1; fi
+    if [ -e "$HOME/inputs.json" ]; then cat "$HOME/inputs.json"; exit 0; fi
     echo '[{"id":"HDMI_1","label":"Game Console","connected":true},{"id":"HDMI_2","label":"PC","connected":false}]' ;;
   "move ="*)
     while [ -e "$HOME/hold-move" ]; do sleep 0.05; done

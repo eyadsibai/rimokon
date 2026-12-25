@@ -4,12 +4,14 @@ package linuxapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The remote's strip follows what's on the TV, as `status --remote-controls` says it (#264).
@@ -441,6 +443,78 @@ func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
 						}
 					}
 				}
+			}
+			s.quit()
+		})
+	}
+}
+
+const nineApps = `{"checked":true,"apps":[
+	{"id":"netflix","label":"Netflix","available":true},{"id":"amazon","label":"Prime","available":true},
+	{"id":"plex","label":"Plex","available":true},{"id":"youtube","label":"YouTube","available":true},
+	{"id":"a","label":"Five","available":true},{"id":"b","label":"Six","available":true},{"id":"c","label":"Seven","available":true},
+	{"id":"d","label":"Eight","available":true},{"id":"e","label":"Nine","available":true}]}`
+
+// covered are the texts that stand on one another.
+func (l looked) covered() (all []string) {
+	for a, at := range l.Places {
+		for b, other := range l.Places {
+			if a < b && at.X < other.X+other.Width && other.X < at.X+at.Width && at.Y < other.Y+other.Height && other.Y < at.Y+at.Height {
+				all = append(all, fmt.Sprintf("%q %+v and %q %+v", a, at, b, other))
+			}
+		}
+	}
+	return all
+}
+
+// The smallest remote there is, with the most there is to show: what's cast and what YouTube plays, or
+// the TV's inputs, over nine apps. Nothing covers anything else, whatever has to give way.
+func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			words := appWords(t, lang)
+			s := strip(t, "LANGUAGE="+lang)
+			s.put("apps.json", nineApps)
+			s.call("testRefreshApps")
+			s.call("testSmallRemote")
+			s.now(youTubeOn(t, 14))
+			s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","state":"playing","position":61,"duration":300}}`)
+			clear := func(what string, want func(looked) bool) {
+				t.Helper()
+				var last []string
+				for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+					l := s.remote(what, func(l looked) bool { return want(l) && len(l.Launchers) == 9 && l.Pad.Width < 400 })
+					if last = l.covered(); len(last) == 0 {
+						return
+					}
+				}
+				t.Errorf("%s: %s", what, strings.Join(last, "\n"))
+			}
+			clear("this TV's video", func(l looked) bool { return slices.Contains(l.Bars, 300) })
+			s.says("cast", `{"state":"playing","tv":"den",`+boats+`}`)
+			clear("this TV's video and the other's cast", func(l looked) bool { return l.text("Boats") })
+			s.says("cast", `{"state":"playing","tv":"living_room","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
+			clear("a cast with a lot to say", func(l looked) bool { return slices.Contains(l.Bars, 601) })
+
+			s.now(inputOn(t, "hdmi1", 14))
+			inputs := words["remote.inputsTip"].(string)
+			s.remote("the inputs' key", func(l looked) bool { return l.key(inputs) })
+			s.one("testPress", "remote", inputs)
+			clear("the inputs", func(l looked) bool { return slices.Contains(l.Buttons, "Game Console") })
+			s.one("testPress", "remote", inputs)
+			clear("the cast again", func(l looked) bool { return l.text("Boats") && !slices.Contains(l.Buttons, "Game Console") })
+
+			s.put("inputs.json", `[{"id":"HDMI_1","label":"PlayStation in the corner","connected":true},{"id":"HDMI_2","label":"The box under the TV","connected":true},
+				{"id":"HDMI_3","label":"Nintendo Switch with its dock","connected":true},{"id":"HDMI_4","label":"Computer on the desk","connected":true}]`)
+			s.one("testPress", "remote", inputs)
+			l := s.remote("four inputs with long names", func(l looked) bool { return slices.Contains(l.Buttons, "Computer on the desk") })
+			for _, app := range l.Launchers {
+				if at := l.Places["Computer on the desk"]; at.Y+at.Height > app.Y && l.List.Height == 0 {
+					t.Fatalf("the last input is at %+v, under the apps at %+v", at, app)
+				}
+			}
+			if l.List.Height > 0 && (l.List.Y < l.Pad.Y || l.List.Y+l.List.Height > l.Pad.Y+l.Pad.Height || l.List.Height < 30) {
+				t.Errorf("the list at %+v isn't in the pad at %+v", l.List, l.Pad)
 			}
 			s.quit()
 		})
