@@ -56,9 +56,9 @@ func TestIsThisProgram(t *testing.T) {
 		}
 		return at(name)
 	}
-	was := nixStore
-	t.Cleanup(func() { nixStore = was })
-	nixStore = at("store") + "/"
+	wasStore, wasRunning := nixStore, running
+	t.Cleanup(func() { nixStore, running = wasStore, wasRunning })
+	nixStore, running = at("store")+"/", at("running")
 
 	program := file("lib/rimokon")
 	wrapped := file("store/1-core/bin/beam")
@@ -77,8 +77,22 @@ func TestIsThisProgram(t *testing.T) {
 		{"a Nix package's script", link(file("store/2-rimokon/bin/tv-screen"), "profile/tv-screen"), wrapped, started, true},
 		{"another Nix package's", file("store/3-old/bin/tv-screen"), wrapped, started, false},
 	} {
-		if got := (&command{beam: &beam{executable: c.program, startedAs: c.startedAs}}).isThisProgram(c.path); got != c.want {
+		if err := os.Symlink(c.program, running); err != nil {
+			t.Fatal(err)
+		}
+		if got := (&beam{executable: c.program, startedAs: c.startedAs}).isThisProgram(c.path); got != c.want {
 			t.Errorf("%s: %v, want %v", c.what, got, c.want)
 		}
+		if err := os.Remove(running); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// One that an update put in its place isn't what runs here
+	if err := os.Rename(program, running); err != nil {
+		t.Fatal(err)
+	}
+	file("lib/rimokon")
+	if (&beam{executable: program}).isThisProgram(at("bin/tv-screen")) {
+		t.Error("the program that replaced this one is taken for it")
 	}
 }
