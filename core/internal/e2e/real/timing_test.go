@@ -413,7 +413,9 @@ func TestTimingOnFakeDevices(t *testing.T) {
 	for _, name := range []string{"pause 1", "seek to 90", "prev to 0", "seek to 120, then a pause"} {
 		includes(t, diag.String(), "e2e: "+name+": ok: ")
 	}
-	if n := strings.Count(diag.String(), " beam playing "); n < 30 {
+	n := strings.Count(diag.String(), " beam playing ")
+	t.Logf("%d samples of Beam playing (30 at least)", n)
+	if n < 30 {
 		t.Errorf("only %d samples of Beam playing", n)
 	}
 	includes(t, diag.String(), " tv PAUSED_PLAYBACK ")
@@ -541,7 +543,9 @@ func TestTimingOfAStartThatHangs(t *testing.T) {
 		`(?m)^e2e: sample \d+\.\d\d beam starting 0 \d\.\d\d$`, `(?m)^e2e: sample \d+\.\d\d tv TRANSITIONING 0 \d\.\d\d\+\d\.\d\d$`,
 		`(?m)^e2e: sample \d+\.\d\d app com\.webos\.app\.livetv "Active" \d\.\d\d$`,
 	} {
-		if n := len(regexp.MustCompile(want).FindAllString(diag.String(), -1)); n < 6 { // two starts, 5 s each
+		n := len(regexp.MustCompile(want).FindAllString(diag.String(), -1))
+		t.Logf("%d lines (6 at least) of %s", n, want)
+		if n < 6 { // two starts, 5 s each
 			t.Errorf("%d lines of %s\n%s", n, want, diag.String())
 		}
 	}
