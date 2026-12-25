@@ -71,6 +71,12 @@ func (c *cycle) enqueue(m Message) error {
 		return c.welcome()
 	}
 	f, err := c.command(m)
+	if errors.Is(err, ErrReview) {
+		if err := c.retire(c.ctx, c.bus, f.target); err != nil {
+			return err
+		}
+		return ErrRefused
+	}
 	if err != nil {
 		if seen, ok := c.commands[m.Topic]; ok {
 			c.refuse(seen, "refused command")
@@ -131,6 +137,9 @@ func (c *cycle) dispatch() error {
 	blocked := slices.Clone(c.busy)
 	waiting := c.waiting[:0]
 	for _, p := range c.waiting {
+		if c.retired[p.field.target] {
+			continue
+		}
 		if !p.msg.fresh() {
 			c.refuse(p.field, "refused command")
 			for _, i := range p.owners {
@@ -163,7 +172,10 @@ func (c *cycle) dispatch() error {
 		default:
 		}
 		if !c.authorized(p.field.target) {
-			return ErrReview
+			if err := c.retire(c.ctx, c.bus, p.field.target); err != nil {
+				return err
+			}
+			continue
 		}
 		for _, i := range p.owners {
 			c.busy[i] = true
@@ -203,7 +215,9 @@ func (c *cycle) complete(r reply) error {
 		c.refuse(r.field, "refused command")
 	}
 	if errors.Is(r.err, ErrReview) {
-		return ErrReview
+		if err := c.retire(c.ctx, c.bus, r.field.target); err != nil {
+			return err
+		}
 	}
 	if err := c.dispatch(); err != nil {
 		return err

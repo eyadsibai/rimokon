@@ -910,8 +910,9 @@ If you change the title behind that name, review the scene again.
 
 The complete list is `on`, `off`, `wait-tv` (up to 60 seconds), absolute
 `vol` or `volume` (0–100), `mute`, `unmute`, `play`, `pause`, `stop`,
-`app` with a known app name, `show` with a saved name, and other reviewed
-scene steps. Buttons and playback depend on the selected driver.
+`app` with a known app name, `show` with a saved name, and `scene` with
+another reviewed scene's name. Select a TV with `-t` or a speaker with
+`-s`, using the exact exported name. Playback depends on the driver.
 The broker can only start the scene. It cannot supply words for a step.
 Other commands are refused, including messages, typing, raw keys, links,
 casting files, relative volume and changes to settings or saved shows.
@@ -939,8 +940,11 @@ state directory after review. Limit command writers to the trusted
 controller. A broker forwards a live publication to current subscribers
 even when its sender also requests retention. Never retain a command.
 
-**Change or remove.** Stop the bridge before editing. After an export,
-pairing or scene changes, run `rimokon mqtt review` again and restart.
+**Change or remove.** Stop the bridge before editing. If a device is
+removed, renamed or paired again while the bridge runs, Rimokon withdraws
+its controls and state when it detects the change. The other rooms keep
+working on that connection. Before reconnecting, correct the export list,
+run `rimokon mqtt review` again and restart. Review changed scenes too.
 An upgrade keeps sharing the fields you approved that still match.
 A new control or a change to a range or list of options stays out until
 you run `rimokon mqtt review` again and restart. The bridge lists those

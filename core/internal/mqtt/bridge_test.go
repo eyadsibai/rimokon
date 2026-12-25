@@ -500,3 +500,52 @@ func TestTwoReviewedRoomsCannotEndUpOnTheSameTopic(t *testing.T) {
 		t.Fatal("two reviewed targets can share the very same command and discovery topic")
 	}
 }
+
+// Removing one TV while the service is up must not transfer its old
+// buttons to a replacement, or take down an unrelated room.
+func TestForgottenTVLosesDiscoveryAndDoesNotTakeTheOtherRoomDown(t *testing.T) {
+	_, b, den, list, path := setup(t)
+	bed := &fixture{version: "two", values: map[string]string{"power": "OFF"}}
+	list = append(list, Export{Kind: "tv", Name: "bed"})
+	fields := []Field{{Key: "power", Component: "switch", Writable: true}}
+	p := Profile{Broker: "mqtts://broker.example:8883", Export: list}
+	x, err := Review(p, path, []Target{
+		{Export: list[0], Device: den, Fields: fields}, {Export: list[1], Device: bed, Fields: fields},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := x.Start(ctx, b); err != nil {
+		t.Fatal(err)
+	}
+	left, right := x.fields[0], x.fields[1]
+	den.version = ""
+	on := func(f entity) error {
+		return x.Receive(ctx, b, Message{Topic: f.command, Payload: "ON", At: time.Now()})
+	}
+	if err := on(left); err == nil || den.executed != 0 {
+		t.Fatal("sent to a removed device")
+	}
+	if _, err := Open(p, path, x.targets); err == nil {
+		t.Fatal("a fresh service may not ignore a missing TV during review")
+	}
+	if err := on(right); err != nil || bed.executed != 1 {
+		t.Errorf("a removed TV disabled the other room: %v", err)
+	}
+	if err := x.Receive(ctx, b, Message{Topic: birth, Payload: "online", At: time.Now()}); err != nil {
+		t.Errorf("Home Assistant restart: %v", err)
+	}
+	for _, k := range []string{left.config, left.base + "available", left.base + "state"} {
+		if _, present := b.retained[k]; present {
+			t.Error("retained a removed room's discovery or state")
+		}
+	}
+	if b.retained[right.config] == "" || b.retained[right.base+"state"] != "ON" || b.retained[x.Availability] != "online" {
+		t.Fatal("the remaining room is missing or stale")
+	}
+	den.version = "one"
+	if on(left) == nil || den.executed != 0 {
+		t.Fatal("an old command topic became live again")
+	}
+}

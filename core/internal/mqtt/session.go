@@ -91,7 +91,7 @@ func (x *Bridge) session(ctx context.Context, b Bus, w *writes) *cycle {
 }
 
 func (c *cycle) refresh(i int) {
-	if c.busy[i] || c.active[i] != nil {
+	if c.busy[i] || c.active[i] != nil || c.retired[i] {
 		return
 	}
 	probe, stop := context.WithTimeout(c.ctx, 3*time.Second)
