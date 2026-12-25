@@ -130,8 +130,13 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 		return "paired; not saved, since ANDROIDTV_HOST names a TV other than the one set up " +
 			"(rimokon setup <ip> sets it up)", nil
 	}
-	if address == "" && d.info.Name != "" { // the TV set up, which isn't added again if it was removed since
-		if still, err := (config.OpenedTV{Kind: "androidtv", Name: d.info.Name, Host: d.host, At: h}).Still(); err == nil && !still {
+	opened := config.OpenedTV{Kind: "androidtv", Host: h}
+	if h == d.host { // a pair by another address uses the standard ports
+		opened = d.opened(h)
+		opened.MAC = "" // explicit pairing can correct the saved MAC
+	}
+	if address == "" && d.info.Name != "" { // don't add back a TV removed during pairing
+		if still, err := opened.Still(); err == nil && !still {
 			return "", errGone
 		}
 	}
@@ -139,7 +144,8 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 	if err != nil {
 		return "", device.Wrap(device.ErrCantDo, "paired, but the TV couldn't be saved: "+err.Error(), err)
 	}
-	if err := replaceFingerprint(ctx, saved, h, p.Peer().Key); err != nil {
+	opened.Name = saved
+	if err := replaceFingerprint(ctx, opened, p.Peer().Key); err != nil {
 		return "", device.Wrap(device.ErrCantDo, "paired, but the TV's fingerprint couldn't be saved: "+osText(err), err)
 	}
 	if err := config.SaveTVMAC(saved, "androidtv", h, mac); err != nil {

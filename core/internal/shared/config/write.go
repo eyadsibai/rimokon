@@ -200,7 +200,10 @@ func newTV(old *Dict, kind, host string) *Dict {
 // OpenedTV is a TV as its driver was given it: its line in the settings then, and At, where it answered
 // since when that's another address. What a driver learns is saved for this TV only (LearnTV, KeepKey),
 // whichever is the current one; and not once the line is gone, or is another TV's.
-type OpenedTV struct{ Kind, Name, Host, MAC, At string }
+type OpenedTV struct {
+	Kind, Name, Host, MAC, At string
+	APIPort, PairPort         string // two TVs behind the same host can have different ports
+}
 
 // in is the TV's line in s, nil when it isn't there any more.
 func (o OpenedTV) in(s *Dict) *Dict {
@@ -222,6 +225,9 @@ func (o OpenedTV) Still() (bool, error) {
 }
 
 func (o OpenedTV) at(tv *Dict) bool {
+	if tv.Value("api_port") != o.APIPort || tv.Value("pair_port") != o.PairPort {
+		return false
+	}
 	host := tv.Value("host")
 	return host == o.Host || o.At != "" && host == o.At
 }

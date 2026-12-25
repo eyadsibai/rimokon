@@ -264,6 +264,56 @@ func TestTheFingerprintIsSaved(t *testing.T) {
 	}
 }
 
+// Two forwarded TVs can have the same host, even when neither offers a
+// hardware address. A connection to the old one can't identify the new one.
+func TestFingerprintAfterChangingTheTVsPort(t *testing.T) {
+	for _, key := range []string{"api_port", "pair_port"} {
+		t.Run(key, func(t *testing.T) {
+			sim, d := aTV(t, map[string]string{"mac": ""})
+			t.Setenv("ANDROIDTV_HOST", "")
+			other, err := atvremote.Start(atvremote.Options{Host: sim.Host()})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer other.Close()
+			line := savedAt(d, sim.Host())
+			port := other.APIPort()
+			if key == "pair_port" {
+				port = other.PairPort()
+			}
+			line = strings.Replace(line, key+" = "+d.fields[key], key+" = "+strconv.Itoa(port), 1)
+			if err := config.WritePrivate(config.ConfigFile(), []byte(line)); err != nil {
+				t.Fatal(err)
+			}
+			open(t, d).Close()
+			if savedPrint(t) != "" {
+				t.Error("the previous TV's fingerprint was written for the replacement")
+			}
+		})
+	}
+}
+
+// A room can be reassigned while someone is typing the code. Don't let
+// the old pairing bind a different remote at the same forwarded address.
+func TestPairAfterChangingTheTVsPort(t *testing.T) {
+	sim, d := unpaired(t, nil)
+	t.Setenv("ANDROIDTV_HOST", "")
+	line := savedAt(d, sim.Host())
+	if err := config.WritePrivate(config.ConfigFile(), []byte(line)); err != nil {
+		t.Fatal(err)
+	}
+	in, out := typing(sim, func(code string) string {
+		line = strings.Replace(line, "api_port = "+d.fields["api_port"], "api_port = 1", 1)
+		if err := config.WritePrivate(config.ConfigFile(), []byte(line)); err != nil {
+			t.Error(err)
+		}
+		return right(code)
+	})
+	if _, err := d.PairWithCode(bg, "", in, out); !errors.Is(err, errGone) || savedPrint(t) != "" || confText(t) != line {
+		t.Errorf("pairing with the old TV: %v, key saved %t, settings changed %t", err, savedPrint(t) != "", confText(t) != line)
+	}
+}
+
 // Only the connection to the TV set up, and one that it takes, says which it is.
 func TestTheFingerprintIsntSaved(t *testing.T) {
 	for name, change := range map[string]func(d *Driver, sim *atvremote.Sim){

@@ -75,10 +75,11 @@ func unpairedWith(t *testing.T, fields map[string]string, options atvremote.Opti
 	return s, New(device.Config{Name: "living", Kind: "androidtv", Host: s.Host(), Fields: f}).(*Driver)
 }
 
-// line sets up the TV unpaired gives, at host, without its MAC address: the settings' text.
-func line(t *testing.T, host string) string {
+// line sets up the simulator on the ports the driver uses, without its MAC.
+func line(t *testing.T, d *Driver) string {
 	t.Helper()
-	conf := "default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '" + host + "'\n"
+	conf := "default = 'living'\n[tv.living]\napi_port = " + d.fields["api_port"] + "\npair_port = " + d.fields["pair_port"] +
+		"\nkind = 'androidtv'\nhost = '" + d.host + "'\n"
 	if err := config.WritePrivate(config.ConfigFile(), []byte(conf)); err != nil {
 		t.Fatal(err)
 	}
@@ -783,7 +784,7 @@ func TestPairWithCode(t *testing.T) {
 			if c.set != nil {
 				set(t, sim, c.set)
 			}
-			was := line(t, sim.Host())
+			was := line(t, d)
 			in, out := typing(sim, c.answers...)
 			line, err := d.PairWithCode(bg, "", in, out)
 			if out.String() != c.out {
@@ -796,7 +797,7 @@ func TestPairWithCode(t *testing.T) {
 				}
 				return
 			}
-			if line != "paired." || err != nil || !strings.Contains(string(conf), "[tv.living]\nkind = 'androidtv'\nhost = '"+sim.Host()+"'\nmac = '"+sim.MAC()+"'") {
+			if line != "paired." || err != nil || string(conf) != was+"mac = '"+sim.MAC()+"'\n" {
 				t.Errorf("%q, %v, config %q", line, err, conf)
 			}
 			s := open(t, d) // and the TV takes it
@@ -831,7 +832,7 @@ func TestPairingWontReach(t *testing.T) {
 func TestPairingElsewhereIsntSaved(t *testing.T) {
 	sim, d := unpaired(t, nil)
 	t.Setenv("ANDROIDTV_HOST", sim.Host())
-	line(t, sim.Host())
+	line(t, d)
 	in, out := typing(sim, right)
 	if line, err := d.PairWithCode(bg, "", in, out); line != "paired." || err != nil {
 		t.Errorf("the TV set up: %q %v", line, err)
@@ -1370,7 +1371,8 @@ func TestWrongCodesOnClosedPairingsEnd(t *testing.T) {
 // A MAC that can't be saved isn't "paired.": the TV would be refused again.
 func TestAMACAReadOnlyConfigSets(t *testing.T) {
 	sim, d := unpaired(t, nil)
-	conf := "default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '" + sim.Host() + "'\nmac = '02:00:00:00:00:99'\n"
+	conf := savedAt(d, sim.Host())
+	conf = strings.Replace(conf, d.fields["mac"], "02:00:00:00:00:99", 1)
 	os.MkdirAll(config.ConfigDir(), 0o700)
 	store := t.TempDir() // as home-manager's: the config links into a folder that's read-only
 	os.WriteFile(filepath.Join(store, "config"), []byte(conf), 0o400)
@@ -1550,7 +1552,7 @@ func TestNothingsSavedForATVThatsGone(t *testing.T) {
 	for name, now := range map[string]string{"removed": den, "another has its name": another} {
 		t.Run(name, func(t *testing.T) {
 			sim, d := unpaired(t, nil)
-			line(t, sim.Host())
+			line(t, d)
 			gone := func(code string) string {
 				if err := config.WritePrivate(config.ConfigFile(), []byte(now)); err != nil {
 					t.Error(err)
