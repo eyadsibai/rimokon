@@ -656,12 +656,14 @@ function showDemo(s) {
   $("demo-state").textContent = `TV ${d.tv_volume ?? "–"} · Speaker ${d.speaker_volume ?? "–"} · ${d.app || ""} · ${d.cast_state || "Idle"} ${clock(d.cast_position || 0)}`;
 }
 
+// A phone that slept, or a computer that went away, leaves a poll with no answer: given up, so that the
+// next one goes. The server's own limits, for a TV that doesn't answer, add up to less
 async function poll() {
   if (busy || demoEnded || switching || document.hidden) return;
   busy = true;
   const stamp = view;
   try {
-    const j = await api("status");
+    const j = await api("status", {}, 90000);
     if (j && stamp === view) render(j.data);
   } finally {
     busy = false;

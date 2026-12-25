@@ -507,3 +507,35 @@ func TestWorkerNeverRecreatesMovedDirectory(t *testing.T) {
 		t.Fatalf("%d runs after move", calls)
 	}
 }
+
+// One that comes due while another's command runs, and is too late once that ends, was never seen due.
+// It's missed all the same, and the list says so.
+func TestAnOccurrenceDuringALongActionIsMissed(t *testing.T) {
+	ctx := t.Context()
+	store := Store{Dir: t.TempDir()}
+	created := instant("2026-03-01T22:00:00Z")
+	for _, clock := range []string{"23:00", "23:01", "23:03"} {
+		rule, _ := ParseRule("daily", clock, "UTC")
+		if _, err := store.Add(ctx, rule, examplePlan(), created, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := instant("2026-03-01T23:00:20Z")
+	calls := 0
+	run := func(context.Context, Plan) error {
+		calls++
+		at = at.Add(119 * time.Second)
+		return nil
+	}
+	if err := store.RunDue(ctx, func() time.Time { return at }, run); err != nil {
+		t.Fatal(err)
+	}
+	rows, err := store.List(ctx)
+	if err != nil || calls != 1 || rows[1].LastResult != "missed" || rows[1].LastClaim != "2026-03-01" || !rows[1].Enabled || rows[2].LastResult != "" {
+		t.Fatalf("%v, %d calls, %+v", err, calls, rows)
+	}
+	at = instant("2026-03-02T23:01:01Z")
+	if err := store.RunDue(ctx, func() time.Time { return at }, run); err != nil || calls != 3 { // 23:01, and 23:03 as that ends
+		t.Fatalf("the day after: %v, %d calls", err, calls)
+	}
+}

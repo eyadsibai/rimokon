@@ -27,6 +27,8 @@ type looked struct {
 	Keys, Groups    []lookedKey
 	Power, Pad      lookedKey
 	Launchers       map[string]lookedKey
+	Places          map[string]lookedKey // where the texts are
+	List            lookedKey            // the pad's list, when it scrolls
 }
 
 // lookedKey is a key or a group of them: what it says of itself, and where it is in the window.
@@ -116,10 +118,11 @@ func (s *smoke) withLook() {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, typing: false }
+      let found = { texts: [], rights: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
         if (item.primed !== undefined && item.travelled !== undefined) found.pad = shape(item, item)
+        if (item.flickableDirection !== undefined && item.parent.travelled !== undefined) found.list = shape(item, item)
         if (item.mainAction === true && item.toggled !== undefined) found.power = shape(item, item)
         if (item.iconText !== undefined && item.modelData && (item.modelData.available || item.modelData.show))
           found.launchers[item.text] = shape(item, item)
@@ -131,6 +134,7 @@ func (s *smoke) withLook() {
         else if (item.radius !== undefined && children.some(row => Array.from(row.children).some(isKey))) found.groups.push(shape(item, item))
         else if (typeof item.text === "string" && item.font !== undefined) {
           found.texts.push(item.text)
+          found.places[item.text] = shape(item, item)
           if (item.effectiveHorizontalAlignment === Text.AlignRight) found.rights.push(item.text)
         }
       })

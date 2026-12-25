@@ -589,9 +589,11 @@ Item {
 
   // The process inherited the TV named when the app first opened. A later
   // accepted switch must retarget every cast command, including queue control.
+  // A TV that's out of the settings can't be named, and what it has goes on: the caster knows where.
   function castCmd(args, on) {
-    if (!canControlTV) return
-    let command = on ? ["beam", "-t", "=" + on, "cast"].concat(args) : beam(["cast"].concat(args))
+    if (!canControlTV && !casting) return
+    let there = on && tvs.some(function(t) { return t.id === on })
+    let command = there ? ["beam", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["cast"].concat(args)
     // The TV may refuse a jump, and then the window says so
     if (args[0] !== "seek" && args[0] !== "prev") { Quickshell.execDetached(command); return }
     lastError = ""   // the next action clears an earlier one's failure
