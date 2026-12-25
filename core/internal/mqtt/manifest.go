@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
@@ -109,17 +110,24 @@ func safeSegment(s string) bool {
 	return s != "" && strings.Trim(s, "abcdefghijklmnopqrstuvwxyz0123456789_") == ""
 }
 
+// fingerprint is a digest of what t offers, and which devices it's for (a schedule.Identity).
 func fingerprint(t Target) string {
 	version := t.Device.Revision()
 	d, err := json.Marshal(struct {
-		Export     Export
-		Fields     []Field
-		Generation string
-	}{t.Export, t.Fields, version})
+		Export Export
+		Fields []Field
+	}{t.Export, t.Fields})
 	if err != nil || version == "" {
 		return ""
 	}
-	return fmt.Sprintf("%x", sha256.Sum256(d))
+	return fmt.Sprintf("%x %s", sha256.Sum256(d), version)
+}
+
+// approves says whether t is what was reviewed: the same offer, for the same devices.
+func (a authorization) approves(t Target) bool {
+	offered, was, _ := strings.Cut(a.Revision, " ")
+	offers, now, _ := strings.Cut(fingerprint(t), " ")
+	return offered == offers && schedule.SameIdentity(was, now)
 }
 
 // Review is the only operation allowed to authorize a new endpoint. A
@@ -167,12 +175,12 @@ func prepare(p Profile, path string, targets []Target, review bool) (*Bridge, er
 		// An upgrade can add, remove or change field definitions. Identify
 		// the device with the original list, then intersect the two lists.
 		// Never silently grant a wider range, added option or changed type.
-		if entry.Fields == nil && entry.Revision == digest {
+		if entry.Fields == nil && entry.approves(t) {
 			entry.Fields = t.Fields // exact match with an older manifest
 		}
 		was := t
 		was.Fields = entry.Fields
-		if len(entry.Fields) == 0 || entry.Revision != fingerprint(was) {
+		if len(entry.Fields) == 0 || !entry.approves(was) {
 			if !review {
 				return nil, errors.New("target changed; review the MQTT exports before reconnecting")
 			}

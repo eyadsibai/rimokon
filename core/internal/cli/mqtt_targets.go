@@ -186,7 +186,13 @@ func (d *mqttTarget) digest(s *config.Dict) string {
 		if validateSchedule(s, d.plan) != nil {
 			return ""
 		}
-		data, err := json.Marshal(d.plan)
+		plan := d.plan // which devices it's for is in the records
+		plan.Actions = slices.Clone(plan.Actions)
+		for i := range plan.Actions {
+			target := &plan.Actions[i].Target
+			target.Revision, target.MACRevision = "", ""
+		}
+		data, err := json.Marshal(plan)
 		if err != nil {
 			return ""
 		}
@@ -195,6 +201,7 @@ func (d *mqttTarget) digest(s *config.Dict) string {
 			records = append(records, schedule.Selection{Type: a.Target.Type, Name: a.Target.Name})
 		}
 	}
+	var devices []schedule.Target
 	seen := map[schedule.Selection]bool{}
 	for i := 0; i < len(records); i++ {
 		sel := records[i]
@@ -206,7 +213,9 @@ func (d *mqttTarget) digest(s *config.Dict) string {
 		if rec == nil || rec.Value("host") == "" || rec.Value("name") != sel.Name {
 			return ""
 		}
-		fmt.Fprintln(h, configuredInventoryKey(sel.Type, rec))
+		fmt.Fprintln(h, sel.Type)
+		writeSettings(h, sel.Type, rec)
+		devices = append(devices, targetOf(rec, sel))
 		if sel.Type != "tv" {
 			continue
 		}
@@ -229,12 +238,12 @@ func (d *mqttTarget) digest(s *config.Dict) string {
 			fmt.Fprintf(h, "%x", sha256.Sum256(data))
 		}
 	}
-	return fmt.Sprintf("%x", h.Sum(nil))
+	return schedule.Identity{Settings: fmt.Sprintf("%x", h.Sum(nil)), Devices: devices}.String()
 }
 
 func (d *mqttTarget) selected() (*config.Dict, *config.Dict, error) {
 	s, err := config.Settings()
-	if d.generation == "" || err != nil || d.digest(s) != d.generation {
+	if err != nil || !schedule.SameIdentity(d.generation, d.digest(s)) {
 		return nil, nil, mqtt.ErrReview
 	}
 	return s, scheduleDevice(s, d.selection), nil
