@@ -8,13 +8,13 @@ import (
 	"net"
 	"os"
 	"os/exec"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
@@ -107,9 +107,9 @@ func Knock(host, port string, wait time.Duration) bool {
 }
 
 var (
-	ipNeigh  = regexp.MustCompile(`lladdr ([0-9a-f]{2}(?::[0-9a-f]{2}){5})(?:\s|$)`)
-	arpN     = regexp.MustCompile(` at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})(?:\s|$)`)
-	notDigit = regexp.MustCompile(`[^0-9a-f]`)
+	ipNeigh  = lazy.Pattern(`lladdr ([0-9a-f]{2}(?::[0-9a-f]{2}){5})(?:\s|$)`)
+	arpN     = lazy.Pattern(` at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})(?:\s|$)`)
+	notDigit = lazy.Pattern(`[^0-9a-f]`)
 )
 
 // MAC is the MAC address of a host just talked to, from the neighbour table.
@@ -140,7 +140,7 @@ func neighbour(host string, deadline time.Time) string {
 	}
 	for _, c := range []struct {
 		cmd []string
-		pat *regexp.Regexp
+		pat *lazy.Regexp
 	}{{[]string{"ip", "neigh", "show", host}, ipNeigh}, {[]string{"arp", "-n", host}, arpN}} {
 		timeout := 5 * time.Second
 		if !deadline.IsZero() {

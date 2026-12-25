@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -19,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -369,16 +369,16 @@ func call(ctx context.Context, host, st, action string, args []arg, port int) (s
 }
 
 var (
-	stateRE    = regexp.MustCompile(`<CurrentTransportState>([^<]*)</CurrentTransportState>`)
-	volumeRE   = regexp.MustCompile(`<CurrentVolume>([^<]*)</CurrentVolume>`)
-	muteRE     = regexp.MustCompile(`<CurrentMute>\s*([^<\s]*)\s*</CurrentMute>`)
-	relTimeRE  = regexp.MustCompile(`<RelTime>([^<]*)</RelTime>`)
-	durationRE = regexp.MustCompile(`<TrackDuration>([^<]*)</TrackDuration>`)
+	stateRE    = lazy.Pattern(`<CurrentTransportState>([^<]*)</CurrentTransportState>`)
+	volumeRE   = lazy.Pattern(`<CurrentVolume>([^<]*)</CurrentVolume>`)
+	muteRE     = lazy.Pattern(`<CurrentMute>\s*([^<\s]*)\s*</CurrentMute>`)
+	relTimeRE  = lazy.Pattern(`<RelTime>([^<]*)</RelTime>`)
+	durationRE = lazy.Pattern(`<TrackDuration>([^<]*)</TrackDuration>`)
 )
 
 // firstMatch is re.search(open + "(" + class + "+)" + close): the first open...close whose
 // inside is one or more characters that pass ok.
-func firstMatch(re *regexp.Regexp, s string, ok func(rune) bool) (string, bool) {
+func firstMatch(re *lazy.Regexp, s string, ok func(rune) bool) (string, bool) {
 	for _, m := range re.FindAllStringSubmatch(s, -1) {
 		if m[1] == "" {
 			continue
@@ -446,7 +446,7 @@ func twoDigits(s string) bool {
 // position is (elapsed, total) in seconds; ok false where unknown.
 func position(ctx context.Context, ctrl string) (pos int64, posOK bool, total int64, totalOK bool) {
 	xml, _ := soap(ctx, ctrl, AVT, "GetPositionInfo", []arg{{"InstanceID", "0"}}, 5*time.Second)
-	get := func(re *regexp.Regexp) string {
+	get := func(re *lazy.Regexp) string {
 		if m := re.FindStringSubmatch(xml); m != nil {
 			return m[1]
 		}

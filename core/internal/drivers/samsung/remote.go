@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"regexp"
 	"syscall"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -381,7 +381,7 @@ func tokenText(v any) string {
 // knownEvent is an event's name Beam may repeat: the remote channel's own shape
 // (ms.channel.unauthorized, ms.error), letters only, so a token, which is digits, never is
 // one or part of one.
-var knownEvent = regexp.MustCompile(`^ms(?:\.[A-Za-z]{1,24}){1,4}$`)
+var knownEvent = lazy.Pattern(`^ms(?:\.[A-Za-z]{1,24}){1,4}$`)
 
 // said is what the TV said instead of letting the connection in, as samsungtvws's error
 // printed it (the message's repr: {'event': 'ms.channel.unauthorized', 'from': 'host'}),

@@ -17,13 +17,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -61,7 +61,7 @@ func (e HandshakeError) Status() string {
 }
 
 // statusRe is an HTTP status code.
-var statusRe = regexp.MustCompile(`^[1-5][0-9][0-9]$`)
+var statusRe = lazy.Pattern(`^[1-5][0-9][0-9]$`)
 
 // maxMessage is the most a message (or a frame) may be: far more than a TV sends.
 const maxMessage = 256 << 20

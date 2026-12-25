@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
 )
 
@@ -35,13 +35,13 @@ func (t *traced) WriteHeader(code int) {
 
 func (t *traced) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 
-var tokenRe = regexp.MustCompile(`^(/+[^/?]+/+)[^/?]+`)
+var tokenRe = lazy.Pattern(`^(/+[^/?]+/+)[^/?]+`)
 
 // withoutToken is an address to log: anyone who read the token could fetch the file while it
 // plays.
 func withoutToken(address string) string { return tokenRe.ReplaceAllString(address, "${1}-") }
 
-var subsAtRe = regexp.MustCompile(`^t([0-9]{1,9})$`)
+var subsAtRe = lazy.Pattern(`^t([0-9]{1,9})$`)
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	from, _, _ := net.SplitHostPort(r.RemoteAddr)

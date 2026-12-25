@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"html"
 	"html/template"
-	"regexp"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -21,6 +20,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/roku"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // Answer is whether a kind of TV can do something. The website's table marks it with these letters too.
@@ -328,8 +328,8 @@ func (p page) Others() (others []page) {
 }
 
 var (
-	codeRE = regexp.MustCompile("`([^`]+)`")
-	linkRE = regexp.MustCompile(`\[([^\]]+)\]\((page|docs):([^)]+)\)`)
+	codeRE = lazy.Pattern("`([^`]+)`")
+	linkRE = lazy.Pattern(`\[([^\]]+)\]\((page|docs):([^)]+)\)`)
 )
 
 // words is text as HTML: `code`, links to another kind's page and to the docs, and real apostrophes.
@@ -353,8 +353,8 @@ var pageHTML string
 var layout = template.Must(template.New("page").Funcs(template.FuncMap{"words": words}).Parse(pageHTML))
 
 var (
-	letterRE = regexp.MustCompile(`(?s)<symbol id="ri".*?</symbol>`)
-	logoRE   = regexp.MustCompile(`(?s)<a class="brand"[^>]*>(<svg.*?</svg>)`)
+	letterRE = lazy.Pattern(`(?s)<symbol id="ri".*?</symbol>`)
+	logoRE   = lazy.Pattern(`(?s)<a class="brand"[^>]*>(<svg.*?</svg>)`)
 )
 
 // Pages are the files of site/tv by name, for a website whose home page is home: the logo is taken

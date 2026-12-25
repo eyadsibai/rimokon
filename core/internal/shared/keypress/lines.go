@@ -5,13 +5,13 @@ import (
 	"context"
 	"errors"
 	"io"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
@@ -30,7 +30,7 @@ type Line struct {
 }
 
 // numbered is a numbered line's front.
-var numbered = regexp.MustCompile(`^@([0-9]{1,9}):([0-9]{1,9})(:open)? `)
+var numbered = lazy.Pattern(`^@([0-9]{1,9}):([0-9]{1,9})(:open)? `)
 
 // AnswerTo has the numbered lines answered on out, each answer in one write.
 func (p *Presses) AnswerTo(out io.Writer) { p.answers = out }

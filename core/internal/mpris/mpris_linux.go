@@ -15,13 +15,13 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
@@ -543,7 +543,7 @@ func (b *bridge) command(wait time.Duration, stdin string, stdout, stderr io.Wri
 	return 0, nil
 }
 
-var commandWord = regexp.MustCompile(`^-{0,2}[a-z][a-z0-9-]{0,23}$`)
+var commandWord = lazy.Pattern(`^-{0,2}[a-z][a-z0-9-]{0,23}$`)
 
 // what is a command for the log: its program's name and its first word, if that's a
 // command word (as tvcommon.log_args has it).

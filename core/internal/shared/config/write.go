@@ -11,6 +11,7 @@ import (
 	"syscall"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // What the tools save as they learn: tvcommon.py's save_tv_conf and what it writes
@@ -464,7 +465,7 @@ func (o OpenedTV) SaveMAC(mac string) error {
 	return nil
 }
 
-var macRe = regexp.MustCompile(`^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$`)
+var macRe = lazy.Pattern(`^[0-9A-Fa-f]{2}([:-][0-9A-Fa-f]{2}){5}$`)
 
 // NormMAC is a MAC address's 12 hex digits in lower case, "" for what isn't one.
 func NormMAC(s string) string {
@@ -540,7 +541,7 @@ func saveCurrentTV(name string, tv *Dict) error {
 // Field is a field of a TV's line to set ("" takes it away).
 type Field struct{ Key, Value string }
 
-var fieldValueRe = regexp.MustCompile(`^[\w.:-]*$`)
+var fieldValueRe = lazy.Pattern(`^[\w.:-]*$`)
 
 // SetTVFields sets fields on the line of the TV called name, if it's one of this kind, as
 // tvcommon.set_tv_fields. A read-only config that sets one of them otherwise is an error

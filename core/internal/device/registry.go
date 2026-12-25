@@ -3,13 +3,13 @@ package device
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"slices"
 	"sort"
 	"sync"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
@@ -133,7 +133,7 @@ type Kind struct {
 	MediaKeys        bool                   // MediaKeys
 	TitleLink        func(shows.Title) bool // A saved title this TV can ask the app to open, besides YouTube.
 	OpensApps        bool                   // Session.Launch
-	AppID            *regexp.Regexp         // what the ID of an app there looks like, for OpensApps: anything else isn't one
+	AppID            *lazy.Regexp           // what the ID of an app there looks like, for OpensApps: anything else isn't one
 	ListsApps        bool                   // Session.Apps: it's asked which apps it has, not taken to have those Rimokon knows
 	SaysApp          bool                   // Session.Foreground
 	TypesText        bool                   // TextTyper or Typer

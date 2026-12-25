@@ -17,6 +17,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/version"
 )
 
@@ -29,28 +30,28 @@ const word = `\p{L}\p{N}_`
 // between matches re where no character of class is next to it, but for the full stop of a
 // sentence. RE2 has no look-around: the character on each side is in the match, and replaceWhole
 // puts it back.
-func between(class, re string) *regexp.Regexp {
-	return regexp.MustCompile(`[^` + class + `](` + re + `)\.*(?:\z|[^` + class + `])`)
+func between(class, re string) string {
+	return `[^` + class + `](` + re + `)\.*(?:\z|[^` + class + `])`
 }
 
 var (
-	bundleIPv4 = between(word+`.`, `(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}`)
+	bundleIPv4 = lazy.Pattern(between(word+`.`, `(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}`))
 	// IPv6: 2+ groups of hex with colons and a "::" or 8 groups; never a MAC (that's six pairs)
-	bundleIPv6 = between(word+`:.`, `(?i)(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:%[`+word+`.-]+)?`)
-	bundleHost = between(word+`.-`, `(?i)[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?(?:\.[a-z0-9_-]+)*\.(?:`+
+	bundleIPv6 = lazy.Pattern(between(word+`:.`, `(?i)(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?:%[`+word+`.-]+)?`))
+	bundleHost = lazy.Pattern(between(word+`.-`, `(?i)[a-z0-9_](?:[a-z0-9_-]*[a-z0-9_])?(?:\.[a-z0-9_-]+)*\.(?:`+
 		`local|lan|home|arpa|internal|localdomain|intranet|corp|box|router|domain|com|net|org|io|tv|`+
-		`me|co|info|app|dev|cloud|eu|us|uk|de|fr|nl|it|es|se|no|dk|fi|ch|at|be|pl|ca|au|jp|br|in)`)
+		`me|co|info|app|dev|cloud|eu|us|uk|de|fr|nl|it|es|se|no|dk|fi|ch|at|be|pl|ca|au|jp|br|in)`))
 	// a MAC with spaces (Redact has the others), and the TV or speaker a setting is named after
-	spacedMAC     = between(word, `[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2}){5}`)
-	setting       = regexp.MustCompile(`BEAM_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`)
-	nativeComment = regexp.MustCompile(`(?m)^[ \t]*#[ \t]*\[?(tv|speaker)\.["']?([a-z0-9_]+)["']?[.\]]`)
-	wholeIPv4     = regexp.MustCompile(`^(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}$`)
+	spacedMAC     = lazy.Pattern(between(word, `[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2}){5}`))
+	setting       = lazy.Pattern(`BEAM_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`)
+	nativeComment = lazy.Pattern(`(?m)^[ \t]*#[ \t]*\[?(tv|speaker)\.["']?([a-z0-9_]+)["']?[.\]]`)
+	wholeIPv4     = lazy.Pattern(`^(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}$`)
 	// a time (12:30:45) isn't an address
-	clockRe   = regexp.MustCompile(`^\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?$`)
-	hexCharRe = regexp.MustCompile(`[0-9a-fA-F]`)
-	entryRe   = regexp.MustCompile(`^(\S+) (\S+) (\S+) (\[\p{Nd}+\]) ?(.*)$`)
+	clockRe   = lazy.Pattern(`^\p{Nd}{1,2}:\p{Nd}{2}(?::\p{Nd}{2})?$`)
+	hexCharRe = lazy.Pattern(`[0-9a-fA-F]`)
+	entryRe   = lazy.Pattern(`^(\S+) (\S+) (\S+) (\[\p{Nd}+\]) ?(.*)$`)
 	// What beam web answers: the paths its log lines may name (internal/web's routes)
-	webLineRe = regexp.MustCompile(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|inputs|key|link|log|` +
+	webLineRe = lazy.Pattern(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|inputs|key|link|log|` +
 		`media|move|power|present|scene|search|show|sleep|status|tvsearch|type|use|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
 		`/guest(?:/owner|/api/(?:key|media|status|volume))?|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
 )
@@ -127,7 +128,7 @@ type stand struct{ name, as string }
 
 // Name scans are best effort. Accept regular files (including linked files),
 // but do not wait for a writer when a settings path is a FIFO.
-func settingNames(path string, pattern *regexp.Regexp) [][]string {
+func settingNames(path string, pattern *lazy.Regexp) [][]string {
 	f, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return nil
@@ -231,11 +232,11 @@ func BundleLines(text string, keepIPs bool) ([]string, error) {
 	var swaps []swap
 	names, hosts, known, err := standIns()
 	for _, h := range hosts { // in any case, and before the names: one may have a name in it
-		swaps = append(swaps, swap{between(word+`-`, `(?i)`+regexp.QuoteMeta(h.name)), h.as})
+		swaps = append(swaps, swap{regexp.MustCompile(between(word+`-`, `(?i)`+regexp.QuoteMeta(h.name))), h.as})
 	}
 	called := map[string]string{}
 	for _, n := range names {
-		swaps = append(swaps, swap{between(word+`-`, regexp.QuoteMeta(n.name)), n.as})
+		swaps = append(swaps, swap{regexp.MustCompile(between(word+`-`, regexp.QuoteMeta(n.name))), n.as})
 		called[n.name] = n.as
 	}
 	inSetting := func(s string) string {
@@ -254,7 +255,7 @@ func BundleLines(text string, keepIPs bool) ([]string, error) {
 	var me *regexp.Regexp
 	you := "user"
 	if u := userName(); utf8.RuneCountInString(u) > 1 {
-		me = between(word+`-`, regexp.QuoteMeta(u))
+		me = regexp.MustCompile(between(word+`-`, regexp.QuoteMeta(u)))
 		if known.taken[you] {
 			you = known.next(you)
 		}
@@ -277,12 +278,12 @@ func BundleLines(text string, keepIPs bool) ([]string, error) {
 		if me != nil {
 			line = replaceWhole(me, line, func(string) string { return you })
 		}
-		line = replaceWhole(spacedMAC, line, func(string) string { return "the MAC" })
-		line = replaceWhole(bundleIPv6, line, known.ipv6)
+		line = replaceWhole(spacedMAC.Get(), line, func(string) string { return "the MAC" })
+		line = replaceWhole(bundleIPv6.Get(), line, known.ipv6)
 		if !keepIPs {
-			line = replaceWhole(bundleIPv4, line, known.sub("ip"))
+			line = replaceWhole(bundleIPv4.Get(), line, known.sub("ip"))
 		}
-		line = replaceWhole(bundleHost, line, known.sub("host"))
+		line = replaceWhole(bundleHost.Get(), line, known.sub("host"))
 		for _, s := range swaps {
 			line = replaceWhole(s.re, line, func(string) string { return s.as })
 		}

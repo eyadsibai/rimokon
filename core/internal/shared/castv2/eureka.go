@@ -9,11 +9,11 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -42,7 +42,7 @@ type Info struct {
 	ID          string // the device's own, a UUID that its mDNS id is too; "" when it gives none
 }
 
-var deviceID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+var deviceID = lazy.Pattern(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 // DeviceInfo is the device's name and model from its eureka_info page: over HTTPS on
 // 8443, then plain HTTP on 8008 when that doesn't answer or refuses. A 403 is asked again

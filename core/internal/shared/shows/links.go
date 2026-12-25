@@ -5,10 +5,11 @@ package shows
 import (
 	"errors"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 type Title struct {
@@ -17,13 +18,13 @@ type Title struct {
 }
 
 var (
-	number  = regexp.MustCompile(`^[0-9]{1,18}$`)
-	video   = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
-	uuid    = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	shahid  = regexp.MustCompile(`^(series|show|episode|movie|clip)-[0-9]{1,18}$`)
-	prime   = regexp.MustCompile(`^([A-Z0-9]{10}|[A-Z0-9]{26})$`)
-	plex    = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,127}$`)
-	region  = regexp.MustCompile(`^[a-z]{2}(-[a-z]{2})?$`)
+	number  = lazy.Pattern(`^[0-9]{1,18}$`)
+	video   = lazy.Pattern(`^[A-Za-z0-9_-]{11}$`)
+	uuid    = lazy.Pattern(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
+	shahid  = lazy.Pattern(`^(series|show|episode|movie|clip)-[0-9]{1,18}$`)
+	prime   = lazy.Pattern(`^([A-Z0-9]{10}|[A-Z0-9]{26})$`)
+	plex    = lazy.Pattern(`^[a-z0-9][a-z0-9_-]{0,127}$`)
+	region  = lazy.Pattern(`^[a-z]{2}(-[a-z]{2})?$`)
 	invalid = errors.New("paste a public title link from Netflix, YouTube, Shahid, Prime Video, Plex or Disney+")
 )
 

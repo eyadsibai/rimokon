@@ -42,7 +42,6 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,6 +49,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -936,7 +936,7 @@ func (s *Sim) listApps(ws *simkit.WS) {
 	ws.SendJSON(simkit.Dict("data", simkit.Dict("data", list), "event", "ed.installedApp.get", "from", "host"))
 }
 
-var hdmiKey = regexp.MustCompile(`^KEY_HDMI([0-9]?)$`)
+var hdmiKey = lazy.Pattern(`^KEY_HDMI([0-9]?)$`)
 
 func (s *Sim) key(key string) {
 	s.st.Keys = append(s.st.Keys, key)
@@ -993,7 +993,7 @@ func (s *Sim) description(w http.ResponseWriter, _ *http.Request) {
 %s</serviceList></device></root>`, simkit.EscapeXML(s.opts.Name), simkit.EscapeXML(s.opts.Model), s.udn, services))
 }
 
-var digits = regexp.MustCompile(`^[0-9]+$`)
+var digits = lazy.Pattern(`^[0-9]+$`)
 
 func (s *Sim) renderingControl(w http.ResponseWriter, r *http.Request) {
 	action := simkit.SOAPAction(r)
