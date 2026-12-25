@@ -1,15 +1,18 @@
 package cli
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -20,6 +23,8 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	rundir "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
@@ -228,6 +233,7 @@ type room struct {
 }
 
 type roomState struct {
+	offAt   string // the address that got the power command
 	log     []string
 	app     string           // on its screen
 	name    string           // and what it calls that
@@ -241,7 +247,7 @@ type roomState struct {
 
 func (r room) Info() device.Info { return device.Info{Kind: r.Kind, Name: r.Name, Host: r.Host} }
 func (r room) Connect(context.Context, device.PairMode) (device.Session, error) {
-	return roomSession{Session: nil, roomState: r.roomState}, nil
+	return roomSession{Session: nil, roomState: r.roomState, host: r.Host}, nil
 }
 func (r room) PlayYouTube(_ context.Context, link string, _ func(string)) error {
 	r.log = append(r.log, "youtube "+link)
@@ -277,6 +283,7 @@ func (a roomApp) Pause(context.Context) error {
 }
 
 type roomSession struct {
+	host string
 	device.Session
 	*roomState
 }
@@ -293,6 +300,7 @@ func (s roomSession) Media(_ context.Context, action string) error {
 	return s.pause
 }
 func (s roomSession) Power(context.Context, bool) error {
+	s.offAt = s.host
 	s.log = append(s.log, "off")
 	return nil
 }
@@ -325,6 +333,158 @@ func rooms(t *testing.T, a, b device.Kind, from, to *roomState, mute bool) {
 		return kind
 	}
 	sandbox(t, fmt.Sprintf("[tv.living]\nkind = '%s'\nhost = '127.0.0.8'\n[tv.bed]\nkind = '%s'\nhost = '127.0.0.9'\n", name(a, from, false), name(b, to, mute)))
+}
+
+// Two CLI callers can start a move in the same instant, before either
+// has seen the app open on the destination. Only the first may act.
+func TestMoveDoesNotRaceAnotherAppMove(t *testing.T) {
+	a, b := roomState{app: "netflix"}, roomState{}
+	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	rooms(t, k, k, &a, &b, true)
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
+	run := func() (int, string) {
+		var errs bytes.Buffer
+		cmd := &beam{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
+		return cmd.movePlayback(t.Context(), []string{"=bed"}), errs.String()
+	}
+	b.opens = func(s *roomState, id string) error {
+		s.opens = nil
+		if code, why := run(); code == 0 || !strings.Contains(why, "another move") {
+			t.Errorf("second move: %d, %q", code, why)
+		}
+		s.app = id
+		return nil
+	}
+	if code, why := run(); code != 0 || !slices.Equal(a.log, []string{"pause"}) || !slices.Equal(b.log, []string{"open netflix"}) {
+		t.Fatalf("first move: %d, %q; commands %v / %v", code, why, a.log, b.log)
+	}
+}
+
+func TestMoveOffFollowsOnlyTheOriginalTV(t *testing.T) {
+	const old, next = "127.0.0.8", "127.0.0.10"
+	mac := strings.Repeat("02:", 5) + "01"
+	for _, tc := range []struct {
+		name  string
+		known bool
+		offAt string // empty when the command must be refused
+	}{
+		{"swapped names", false, ""},
+		{"learned MAC", false, old},
+		{"learned address", true, next},
+		{"new address without proof", false, ""},
+		{"changed kind", false, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, b := roomState{}, roomState{}
+			rooms(t, device.Kind{Remote: true}, device.Kind{Remote: true}, &a, &b, true)
+			cfg, err := config.Settings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, tvs := config.TVs(cfg)
+			from := config.OpenedTV{Name: "living", Kind: tvs["living"].Value("kind"), Host: old}
+			if tc.known {
+				if err := config.LearnTV(from, old, mac); err != nil {
+					t.Fatal(err)
+				}
+				from.MAC = mac
+			}
+			code, why := moveAfterEdit(t, func() error {
+				switch tc.name {
+				case "learned MAC":
+					return config.LearnTV(from, old, mac)
+				case "learned address":
+					return config.LearnTV(from, next, mac)
+				case "new address without proof":
+					return config.LearnTV(from, next, "")
+				case "swapped names":
+					tvs["living"], tvs["bed"] = tvs["bed"], tvs["living"]
+				case "changed kind":
+					tvs["living"].Set("kind", tvs["bed"].Value("kind"))
+				}
+				var text strings.Builder
+				for _, name := range []string{"living", "bed"} {
+					tv := tvs[name]
+					fmt.Fprintf(&text, "[tv.%s]\nkind = '%s'\nhost = '%s'\n", name, tv.Value("kind"), tv.Value("host"))
+				}
+				return os.WriteFile(config.ConfigFile(), []byte(text.String()), 0600)
+			})
+			if tc.offAt != "" {
+				if code != 0 || a.offAt != tc.offAt || !slices.Equal(a.log, []string{"off"}) || len(b.log) != 0 {
+					t.Fatalf("exit %d, %q, living %v at %q, bed %v", code, why, a.log, a.offAt, b.log)
+				}
+			} else if code != 1 || !strings.Contains(why, "Moved.") || !strings.Contains(why, "changed") || len(a.log)+len(b.log) != 0 {
+				t.Fatalf("exit %d, %q, living %v, bed %v", code, why, a.log, b.log)
+			}
+		})
+	}
+}
+
+// The last reply can come after someone has reassigned the first name,
+// or after the driver has learned a new address.
+func moveAfterEdit(t *testing.T, edit func() error) (int, string) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+	t.Setenv("XDG_RUNTIME_DIR", ".")
+	dir, err := rundir.Dir("cast")
+	if err != nil {
+		t.Fatal(err)
+	}
+	l, err := net.Listen("unix", filepath.Join(dir, "control.sock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	if err := l.(*net.UnixListener).SetDeadline(time.Now().Add(5 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	var errs bytes.Buffer
+	cmd := &beam{explicitTV: "=living", explicitTVSet: true, stdout: io.Discard, stderr: &errs}
+	result := make(chan int, 1)
+	go func() { result <- cmd.movePlayback(t.Context(), []string{"=bed", "--off"}) }()
+	// Simulate the player acknowledging the handover just after the edit.
+	for _, answer := range []string{
+		`{"ok":true,"state":{"state":"playing","group":[{"name":"living"}]}}`,
+		`{"ok":true,"note":"Moved."}`,
+	} {
+		c, err := l.Accept()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		line, err := bufio.NewReader(c).ReadString('\n')
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(line, "handoff") {
+			if err := edit(); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := fmt.Fprintln(c, answer); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return <-result, errs.String()
+}
+
+// A second address on the same TV is not somewhere to move a film to.
+func TestMoveRejectsTheSameTVWithAnotherMACSpelling(t *testing.T) {
+	a, b := roomState{app: "netflix"}, roomState{}
+	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	rooms(t, k, k, &a, &b, true)
+	data, err := os.ReadFile(config.ConfigFile())
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Replace(string(data), "[tv.bed]", "mac = '"+strings.Repeat("02:", 5)+"01'\n[tv.bed]", 1)
+	lines += "mac = '" + strings.Repeat("02-", 5) + "01'\n"
+	if err := os.WriteFile(config.ConfigFile(), []byte(lines), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if said, err := moveIt(t, "living", "bed", true); err == nil || !strings.Contains(err.Error(), "same TV") || len(a.log)+len(b.log) != 0 {
+		t.Fatalf("move: %q, %v; commands %v / %v", said, err, a.log, b.log)
+	}
 }
 
 // The first TV is left alone unless the second says that it plays the same video, from about there.

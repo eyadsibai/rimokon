@@ -48,10 +48,8 @@ func (b *beam) movePair(from, to string) (*movePair, error) {
 	if m.to, err = m.command(b, cfg, to, tvs[to]); err != nil {
 		return nil, err
 	}
-	for _, key := range []string{"host", "mac"} {
-		if a := tvs[from].Value(key); from != to && a != "" && strings.EqualFold(a, tvs[to].Value(key)) {
-			return nil, errors.New("both names are the same TV")
-		}
+	if from != to && config.SameTV(tvs[from], tvs[to]) {
+		return nil, errors.New("both names are the same TV")
 	}
 	return m, nil
 }
@@ -528,26 +526,35 @@ func (m *movePair) done(ctx context.Context, said string, paused error, off bool
 	return fmt.Sprintf("%s. %s is paused.", said, from), nil
 }
 
-// movedCast is what's said once a cast has moved (said), with the first TV off when that was asked for.
-func (b *beam) movedCast(ctx context.Context, from, said string, off bool) (string, error) {
-	if !off {
-		return said, nil
-	}
-	m, err := b.movePair(from, from)
+// The player can learn the source's new address during a move. Follow it
+// for --off only if the saved name still identifies the same TV.
+func (m *movePair) movedCast(ctx context.Context, said string) (string, error) {
+	from := m.from.tv
+	cfg, err := config.Settings()
 	if err != nil {
 		return "", fmt.Errorf("%s But %s didn't turn off: %w", said, from, err)
 	}
-	if m.from.off(ctx) != 0 {
+	_, before := config.TVs(m.from.settings)
+	_, now := config.TVs(cfg)
+	tv := now[from]
+	if tv == nil || tv.Value("kind") != m.from.kind || !config.SameTV(before[from], tv) {
+		return "", fmt.Errorf("%s The settings for %s changed during the move, so it was left on", said, from)
+	}
+	source, err := m.command(m.from.beam, cfg, from, tv)
+	if err != nil {
+		return "", fmt.Errorf("%s But %s didn't turn off: %w", said, from, err)
+	}
+	if source.off(ctx) != 0 {
 		return "", fmt.Errorf("%s But %s didn't turn off: %s", said, from, m.why())
 	}
 	return fmt.Sprintf("%s %s is off.", said, from), nil
 }
 
-// turnsOff is an error for a TV that Rimokon can't turn off: said before anything is moved.
-func (b *beam) turnsOff(tv string) error {
+// offSource checks before moving whether Rimokon can turn the first TV off.
+func (b *beam) offSource(tv string) (*movePair, error) {
 	m, err := b.movePair(tv, tv)
 	if err == nil && !device.About(m.from.kind).Remote {
 		err = fmt.Errorf("Rimokon can't turn %s off; move without --off", tv)
 	}
-	return err
+	return m, err
 }

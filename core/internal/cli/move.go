@@ -2,12 +2,15 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	rundir "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
 const moveUsage = `usage: rimokon -t =FROM move =TO [--off]
@@ -35,8 +38,26 @@ func (b *beam) movePlayback(ctx context.Context, args []string) int {
 	if !config.IsName(from) || !config.IsName(to) || from == to {
 		return b.die("move needs two different TVs by their exact saved names")
 	}
+	// A second move can also see an idle destination while the first
+	// waits for an app or an ad. Claim both names without waiting: a
+	// delayed command could move something else after the first finishes.
+	dir, err := rundir.Dir("cast")
+	if err != nil {
+		return b.failed(err)
+	}
+	for _, tv := range []string{from, to} {
+		release, err := rundir.LockContext(ctx, filepath.Join(dir, "move-"+tv+".lock"), 0)
+		if errors.Is(err, rundir.ErrBusy) {
+			return b.die("another move is in progress on " + tv)
+		}
+		if err != nil {
+			return b.failed(err)
+		}
+		defer release()
+	}
+	var source *movePair
 	if off {
-		if err := b.turnsOff(from); err != nil {
+		if source, err = b.offSource(from); err != nil {
 			return b.failed(err)
 		}
 	}
@@ -50,8 +71,8 @@ func (b *beam) movePlayback(ctx context.Context, args []string) int {
 		var note string
 		var err error
 		if on, inApp := caster.On(from); on && !inApp {
-			if note, err = caster.MovePlayback(ctx, from, to); err == nil {
-				note, err = b.movedCast(ctx, from, note, off)
+			if note, err = caster.MovePlayback(ctx, from, to); err == nil && off {
+				note, err = source.movedCast(ctx, note)
 			}
 		} else {
 			note, err = b.moveApp(ctx, from, to, off)

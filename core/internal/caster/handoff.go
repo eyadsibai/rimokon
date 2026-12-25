@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -158,8 +157,7 @@ func (p *queuePlayer) targets(from, to string) (moveTargets, error) {
 	if remoteReceiver(to, pair.to.host) {
 		return pair, route.ErrMedia
 	}
-	mac := tvs[from].Value("mac")
-	if from == to || strings.EqualFold(pair.from.host, pair.to.host) || mac != "" && strings.EqualFold(mac, tvs[to].Value("mac")) {
+	if from == to || config.SameTV(tvs[from], tvs[to]) {
 		return pair, errors.New("choose two different TVs for a move")
 	}
 	if from != p.tv.name || pair.from.host != p.tv.host || pair.from.via != p.tv.via {
