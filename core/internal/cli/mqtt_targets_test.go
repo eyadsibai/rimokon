@@ -391,3 +391,35 @@ func TestMQTTReviewSaysTheLineAndKeepsTheSavedTitle(t *testing.T) {
 		t.Fatal("a different show with the same name inherited approval")
 	}
 }
+
+func TestMQTTLoginStaysOutOfDoctorAndTheLog(t *testing.T) {
+	sandbox(t, "")
+	file := filepath.Join(config.ConfigDir(), "mqtt.json")
+	const secret = "mqtt-private-canary"
+	body := `{"broker":"mqtts://broker.example:8883","username":"owner","password":"` + secret + `","export":[]}`
+	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"mqtt", "review"}, {"doctor"}, {"doctor", "--json"}} {
+		_, out, errs, _ := runBeam(t, args...)
+		if args[0] == "doctor" && !strings.Contains(out, "config") {
+			t.Fatalf("no report for %v", args)
+		}
+		if strings.Contains(out+errs, secret) {
+			t.Fatalf("MQTT login in output of %v", args)
+		}
+	}
+	err := filepath.WalkDir(config.StateDir(), func(path string, entry os.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(data), secret) {
+			t.Error("MQTT login in", filepath.Base(path))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
