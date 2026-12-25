@@ -279,7 +279,7 @@ Item {
       runVolume(["vol", String(_volume)], _volumeFor, _volumeSpeakerFor)
     }
     // Nothing known of the old TV may show under the new one's name
-    if (id !== target) tv = ({ id: id })
+    if (id !== target) { tv = ({ id: id }); shows = [] }
     selected = id
     pickedSpeaker = ""
     speakerChosen = false
