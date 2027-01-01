@@ -885,12 +885,14 @@ struct AppTests {
         Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20), others: ["den"])
         try await choose("Kitchen · Sonos", "Cancel")
         try await choose("Kitchen · Sonos", "Switch")
-        try await until("the speaker") { store.speakerMode && settled(store) }
+        try await until("the speaker") { store.speakerMode && settled(store) && shown.pad() == 0 }
         try await offers(shown, "a speaker's remote")
         Fake.hold("status")
         defer { Fake.letGo("status") }
         try await choose("Living", "Switch")
         try check(!store.speakerMode && !store.loaded, "the TV's controls are there before it answers")
+        // The speaker's picker is there for a moment more, and its question would go with it
+        try await until("the speaker's controls to go") { shown.all(NSSlider.self).isEmpty }
         try await offers(shown, "a remote whose TV hasn't answered")
         try await choose("Kitchen · Sonos", "Cancel")
         Fake.letGo("status")
