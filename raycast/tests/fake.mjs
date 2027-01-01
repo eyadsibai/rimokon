@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export const TVs = [
+  { name: "living", kind: "lg", current: true },
+  { name: "bedroom", kind: "samsung", current: false },
+];
+
+// The program of fakeRimokon. Its files are beside it, so it needs nothing from
+// its environment, which it writes down with its arguments and its input.
+const program = `#!${process.execPath}
+const fs = require("node:fs"), net = require("node:net"), path = require("node:path");
+const dir = path.dirname(process.argv[1]), args = process.argv.slice(2);
+const input = fs.readFileSync(0, "utf8");
+fs.appendFileSync(path.join(dir, "calls.jsonl"), JSON.stringify({ args, input, env: process.env }) + "\\n");
+const answer = JSON.parse(fs.readFileSync(path.join(dir, "answers.json")))[args.join(" ")] || {};
+function say(then) {
+  process.exitCode = answer.code || 0;
+  process.stdout.write(answer.out || "", () => process.stderr.write(answer.err || "", then));
+}
+const hold = path.join(dir, "hold");
+if (answer.hold === "child") {
+  const wait = 'require("node:net").connect(process.argv[1])';
+  require("node:child_process").spawn(process.execPath, ["-e", wait, hold], { stdio: "ignore" });
+} else if (answer.hold) {
+  const test = net.connect(hold);
+  test.once("data", () => say(() => test.end("done")));
+} else say();
+`;
+
+// A program that only answers what answers.json says, by its arguments. No
+// Rimokon, Raycast account, TV or network is used.
+// An answer has out, err and code. With hold it comes when the test says so (see
+// held), and with hold "child" never: a program that it started waits instead.
+export async function fakeRimokon(t, answers = {}) {
+  const dir = await mkdtemp(join(tmpdir(), "raycast-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const path = join(dir, "rimokon with spaces");
+  const say = (more) =>
+    writeFile(
+      join(dir, "answers.json"),
+      JSON.stringify({
+        "tvs --json": { out: JSON.stringify(TVs) },
+        "--complete help": {
+          out: "help\non\noff\nvol\ncast\nsettings\nconfig\nall\n",
+        },
+        scenes: { out: "movie\nnight\n" },
+        ...more,
+      }),
+    );
+  await say(answers);
+  await writeFile(path, program, { mode: 0o700 });
+  const waiting = new Set();
+  const holds = createServer((run) => {
+    waiting.add(run);
+    run.on("error", () => {}); // it was stopped
+  });
+  holds.listen(join(dir, "hold"));
+  await once(holds, "listening");
+  t.after(() => {
+    for (const run of waiting) run.destroy();
+    holds.close();
+  });
+  return {
+    dir,
+    path,
+    say,
+    // held comes when a run of the program waits. letGo has it answer, and comes
+    // when it has; gone comes when it was stopped instead.
+    held: async () => {
+      const [run] = await once(holds, "connection");
+      const soon = { signal: AbortSignal.timeout(10_000) };
+      return {
+        letGo: async () => {
+          const answered = once(run, "data", soon);
+          run.write("go");
+          assert.equal(String((await answered)[0]), "done");
+        },
+        gone: () => run.destroyed || once(run.resume(), "close", soon),
+      };
+    },
+    calls: async () => {
+      const raw = await readFile(join(dir, "calls.jsonl"), "utf8").catch(
+        (e) => {
+          if (e.code === "ENOENT") return "";
+          throw e;
+        },
+      );
+      return raw
+        .trim()
+        .split("\n")
+        .filter(Boolean)
+        .map((s) => JSON.parse(s));
+    },
+  };
+}
