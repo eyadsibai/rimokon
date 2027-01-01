@@ -227,6 +227,7 @@ type words struct {
 	recordKeys         bool
 	countOpen          bool
 	noPong             bool
+	holdsOn            bool
 	nextToken          string     // the token the next pairing gets ("": a random one)
 	refusal            *py.Object // what it says instead of letting a client in (nil: as usual)
 	reason             string     // the remote channel's handshake is refused with 403 and this reason
@@ -427,7 +428,7 @@ func (s *Sim) set(changes *py.Object) error {
 	defer s.mu.Unlock()
 	st, says, apps := s.st, s.says, s.apps
 	power, refuse := "", s.player.State().Refuse
-	var forget, clearLog, hangUp bool
+	var forget, clearLog, hangUp, cut bool
 	for _, k := range changes.Keys {
 		var err error
 		v := changes.Get(k)
@@ -508,6 +509,10 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetBool(k, v, &says.countOpen)
 		case "hang_up": // its remote control's connections, and it stays on
 			err = simkit.SetBool(k, v, &hangUp)
+		case "cut": // as hang_up, without a goodbye
+			err = simkit.SetBool(k, v, &cut)
+		case "holds_on": // in standby it keeps the remote control's connections
+			err = simkit.SetBool(k, v, &says.holdsOn)
 		case "forget":
 			err = simkit.SetBool(k, v, &forget)
 		case "clear":
@@ -526,6 +531,11 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	if hangUp {
 		s.hangUp()
+	}
+	if cut {
+		for ws := range s.sockets {
+			ws.Drop()
+		}
 	}
 	if forget {
 		clear(s.tokens)
@@ -589,7 +599,7 @@ func (s *Sim) setPower(power string) {
 	}
 	s.st.Power = power
 	s.ssdp.Enable(power == "on")
-	if power != "on" {
+	if power != "on" && !s.says.holdsOn {
 		s.hangUp()
 	}
 }

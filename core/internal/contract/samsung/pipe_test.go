@@ -83,18 +83,34 @@ func TestPipe_AnswersItsLines(t *testing.T) {
 }
 
 func TestPipe_ConnectsAgainForTheNextKey(t *testing.T) {
+	for _, how := range []string{"hang_up", "cut"} {
+		t.Run(how, func(t *testing.T) {
+			h := newTV(t)
+			const sent = `{"id": 1, "sent": true}` + "\n"
+			p := h.piping(active + ready)
+			p.Write("@1:0 key UP\n")
+			h.says(p, active+ready+sent)
+			h.sim.Set(to{"count_open": true, how: true})
+			h.Until("the connection to be gone", func() bool { return *h.state().Open == 0 })
+			p.Write("key DOWN\nkey VOLUMEDOWN\n")
+			h.pressed("KEY_UP", "KEY_DOWN", "KEY_VOLDOWN") // each of them once
+			h.connections(2)
+			p.CloseInput()
+			p.Wait().Want(0, active+ready+sent, "")
+		})
+	}
+}
+
+// A TV in standby takes no keys, so its connection isn't kept, even by a TV that would.
+func TestPipe_HangsUpInStandby(t *testing.T) {
 	h := newTV(t)
-	const sent = `{"id": 1, "sent": true}` + "\n"
+	h.sim.Set(to{"holds_on": true, "count_open": true})
 	p := h.piping(active + ready)
-	p.Write("@1:0 key UP\n")
-	h.says(p, active+ready+sent)
-	h.sim.Set(to{"count_open": true, "hang_up": true})
+	h.sim.Set(to{"power": "standby"})
+	h.says(p, active+ready+inStandby)
 	h.Until("the connection to be gone", func() bool { return *h.state().Open == 0 })
-	p.Write("key DOWN\nkey VOLUMEDOWN\n")
-	h.pressed("KEY_UP", "KEY_DOWN", "KEY_VOLDOWN") // each of them once
-	h.connections(2)
 	p.CloseInput()
-	p.Wait().Want(0, active+ready+sent, "")
+	p.Wait().Want(0, active+ready+inStandby, "")
 }
 
 // A TV that has been quiet is asked whether it answers before a key goes (#760; the page's test has one
