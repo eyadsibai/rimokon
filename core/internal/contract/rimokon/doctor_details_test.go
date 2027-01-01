@@ -294,7 +294,7 @@ func TestDoctor_SceneClashes(t *testing.T) {
 	checkDoctor(t, rows, "config", "commands go to", doctor.OK, "living", "")
 }
 
-func TestDoctor_UnitsRunningToolsThatAreGone(t *testing.T) {
+func TestDoctor_UnitsRunningBeam(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("systemd")
 	}
@@ -302,11 +302,11 @@ func TestDoctor_UnitsRunningToolsThatAreGone(t *testing.T) {
 	h := doctorHome(t, doctorTV)
 	root := h.Path("config/systemd/user")
 	for path, body := range map[string]string{
-		"fine.service":                "[Service]\nExecStart=rimokon -t androidtv tv off\nExecStop=rimokon notify 'lgtv is gone'\n",
-		"both.service":                "[Service]\nExecStart=sh -c 'sleep 1; %h/bin/androidtv off'\nExecStop=-lgtv off\n",
-		"bed.service.d/override.conf": "[Service]\nExecStart=\nExecStart=/usr/bin/env A=1 samsungtv off\n",
-		"service.d/tv.conf":           "[Service]\nExecStartPre=@cectv on\n",
-		"bed.service.d/notes.txt":     "ExecStart=lgtv off\n",
+		"fine.service":                "[Service]\nExecStart=rimokon tv off\nExecStop=rimokon notify 'beam is gone'\n",
+		"both.service":                "[Service]\nExecStart=sh -c 'sleep 1; %h/bin/beam off'\nExecStop=-beam off\n",
+		"bed.service.d/override.conf": "[Service]\nExecStart=\nExecStart=/usr/bin/env A=1 beam off\n",
+		"service.d/tv.conf":           "[Service]\nExecStartPre=@beam on\n",
+		"bed.service.d/notes.txt":     "ExecStart=beam off\n",
 	} {
 		full := filepath.Join(root, path)
 		must(t, os.MkdirAll(filepath.Dir(full), 0o700))
@@ -318,24 +318,12 @@ func TestDoctor_UnitsRunningToolsThatAreGone(t *testing.T) {
 			got = append(got, c)
 		}
 	}
-	if len(got) != 4 || got[0].Title != "bed.service.d/override.conf runs samsungtv" {
+	if len(got) != 3 {
 		t.Fatalf("checks about units: %+v", got)
 	}
-	for _, c := range []struct{ file, tool, kind, extra string }{
-		{"bed.service.d/override.conf", "samsungtv", "a Samsung TV's", ""},
-		{"both.service", "androidtv", "an Android TV's", ""},
-		{"both.service", "lgtv", "an LG TV's", " (and lgtv devmode is rimokon devmode)"},
-		{"service.d/tv.conf", "cectv", "an HDMI-CEC TV's", " (and cectv find is rimokon adapters)"},
-	} {
-		var group string
-		for _, row := range got {
-			if row.Title == c.file+" runs "+c.tool {
-				group = row.Group
-				break
-			}
-		}
-		checkDoctor(t, got, group, c.file+" runs "+c.tool, doctor.Warn, c.tool+" is gone: "+c.kind+" commands are rimokon -t <name> tv <command>"+c.extra,
-			"edit "+filepath.Join(root, c.file)+" to run rimokon instead, then: systemctl --user daemon-reload")
+	for _, file := range []string{"bed.service.d/override.conf", "both.service", "service.d/tv.conf"} {
+		checkDoctor(t, got, "tools", file+" runs beam", doctor.Warn, "beam is now rimokon",
+			"edit "+filepath.Join(root, file)+" to run rimokon, then: systemctl --user daemon-reload")
 	}
 }
 

@@ -303,8 +303,4 @@ When you like, run `rimokon settings move` once to give your settings folder the
 
 A few old names stay on purpose, so that nothing has to be set up again. On a Samsung TV, for example, the list of allowed devices still says "Beam".
 
-## Coming from `omarchy-tv-remote`
-
-That was the name before Beam. Its `media` command is now `rimokon`, and its plugin is `eyad.rimokon`. Rimokon doesn't read that program's settings, pairing keys or scenes: set up your TVs again with `rimokon setup`.
-
 If you have a settings file called `config` from Beam v0.10 or older, it isn't read any more. [What to do](configuration.md#coming-from-v010-or-older).

@@ -89,9 +89,6 @@ var kindNames = []struct {
 	{"the demo profile names its two fixed simulators, as a saved configuration would", []string{
 		"demo/profile.go profile.writeSettings: lg sonos",
 	}},
-	{"the name of a command that's gone", []string{
-		"doctor/units.go removedTools: androidtv",
-	}},
 	{"the dlna command drives a TV by its address alone, whatever its kind", []string{
 		"dlna/main.go toolAudioTarget: dlna",
 	}},

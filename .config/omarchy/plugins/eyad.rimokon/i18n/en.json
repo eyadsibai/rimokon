@@ -4,7 +4,7 @@
   "panel.move": "Move to…",
   "panel.moveDetail": "Go on watching on another TV",
   "panel.install": "Install Rimokon (Enter)",
-  "panel.installDetail": "This widget needs the rimokon command (beam on older versions) · installs it in a terminal",
+  "panel.installDetail": "This widget needs the rimokon command · installs it in a terminal",
   "panel.mute": "Mute (m)",
   "panel.noTv": "No TV set up yet",
   "panel.notInstalled": "Rimokon isn't installed yet",

@@ -63,7 +63,6 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/release-notes/v0.13.0.md", `still says "Beam"`, "Samsung TVs know this computer by that name"},
 	{"docs/install.md", `still says "Beam"`, "Samsung TVs know this computer by that name"},
 	{"docs/design.md", `extension/icons/beam-`, "the icon files keep their names"},
-	{"docs/install.md", `the name before Beam`, "for people from omarchy-tv-remote, two names ago"},
 	{"docs/install.md", `Beam v0\.10 or older`, "the versions with the plain settings file"},
 	{"docs/install.md", "`beam tv off --cancel`|`command -v beam`|disable --now beam-mpris\\.service|\\{beam-mpris,rimokon-mpris\\}\\.service", "what a source install from before the new name has"},
 	{"docs/configuration.md", `Beam is now called Rimokon`, "says what happened to the name"},

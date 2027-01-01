@@ -29,10 +29,8 @@ func ownCommand(words []string) string {
 // extensions file (or takes them out), between two markers, before the file's last line
 // that ends with a closing brace; print says them.
 const (
-	menuBegin    = "  // >>> beam-tv — managed by `beam menu`, do not edit between the markers"
-	menuEnd      = "  // <<< beam-tv"
-	oldMenuBegin = "// >>> omarchy-tv-remote" // before the rename
-	oldMenuEnd   = "// <<< omarchy-tv-remote"
+	menuBegin = "  // >>> beam-tv — managed by `beam menu`, do not edit between the markers"
+	menuEnd   = "  // <<< beam-tv"
 )
 
 // menuRow is one of the menu's entries; the fields left "" aren't in its JSON.
@@ -121,7 +119,7 @@ func (b *beam) menu(args []string) int {
 	file := menuFile()
 	if action == "remove" {
 		text, err := os.ReadFile(file)
-		if err != nil || !strings.Contains(string(text), menuBegin[1:]) && !strings.Contains(string(text), oldMenuBegin) {
+		if err != nil || !strings.Contains(string(text), menuBegin[1:]) {
 			fmt.Fprintln(b.stdout, "the Omarchy menu has no TV entries")
 			return 0
 		}
@@ -211,16 +209,15 @@ func writeMenu(file string, install bool) error {
 	return os.Rename(tmp.Name(), target)
 }
 
-// strippedMenu is the file's lines without the TV's rows (between the markers, the old
-// ones' too) and without the empty lines at its end.
+// strippedMenu is the file's lines without the TV's rows (between the markers) and without the empty lines at its end.
 func strippedMenu(text string) []string {
 	var kept []string
 	skip := false
 	for _, l := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
 		switch {
-		case strings.Contains(l, menuBegin[1:]) || strings.Contains(l, oldMenuBegin):
+		case strings.Contains(l, menuBegin[1:]):
 			skip = true
-		case skip && (strings.Contains(l, menuEnd[1:]) || strings.Contains(l, oldMenuEnd)):
+		case skip && strings.Contains(l, menuEnd[1:]):
 			skip = false
 		case !skip:
 			kept = append(kept, l)

@@ -77,7 +77,6 @@ case "$*" in
   *"status --json") on=${2#=}; if [ "$1" = -s ]; then cat "$HOME/status-$on"
     elif [ "$1" = -t ] && [ -e "$HOME/status-tv-$on" ]; then sleep 1; cat "$HOME/status-tv-$on"; else cat "$HOME/status"; fi ;;
   *" show "*) sleep 0.5 ;;
-  "help all") echo "rimokon remote --window --check" ;;
   *vol*|*mute*)
     if [ -e "$HOME/status-refused" ]; then cat "$HOME/status-refused" >&2; exit 1; fi
     if [ -e "$HOME/status-after" ]; then sleep 0.3; for f in "$HOME"/status "$HOME"/status-kitchen; do cat "$HOME/status-after" > "$f"; done; fi ;;

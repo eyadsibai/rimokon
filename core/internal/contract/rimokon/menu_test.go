@@ -81,15 +81,13 @@ func TestMenu_InstallIntoNothing(t *testing.T) {
 	}
 }
 
-// Someone's own rows stay as they were, before the last closing brace; the TV's from before
-// (and from before the rename, omarchy-tv-remote's) go
+// Someone's own rows stay as they were, before the last closing brace; the TV's from before go
 func TestMenu_InstallBesideOthers(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	mine := "{\n  // my own\n  \"music\": {\"label\": \"Music\"},\n"
 	tail := "  \"x\": {\"a\": {}}\n}  \n\n\n"
-	withMenu(t, h, mine+begin+"  \"tv\": {\"old\": 1},\n"+end+"// >>> omarchy-tv-remote\n  \"tv.old\": {},\n"+
-		"// <<< omarchy-tv-remote\n"+tail)
+	withMenu(t, h, mine+begin+"  \"tv\": {\"old\": 1},\n"+end+tail)
 	h.Beam("menu").Want(0, added, "")
 	want := mine + "  \"x\": {\"a\": {}}\n" + begin + rows(t) + end + "}  \n"
 	if got := menu(t, h); got != want {
@@ -227,16 +225,6 @@ func TestMenu_InstallRemoveRoundtrip(t *testing.T) {
 			}
 			h.Beam("menu", "remove").Want(0, noRows, "")
 		})
-	}
-}
-
-func TestMenu_OnlyTheOldBlock(t *testing.T) {
-	t.Parallel()
-	h := contract.New(t)
-	withMenu(t, h, "{\n  // >>> omarchy-tv-remote\n  \"tv\": {},\n  // <<< omarchy-tv-remote\n  \"x\": {},\n}\n")
-	h.Beam("menu", "install").Want(0, added, "")
-	if got, want := menu(t, h), "{\n  \"x\": {},\n"+begin+rows(t)+end+"}\n"; got != want {
-		t.Errorf("menu = %q, want %q", got, want)
 	}
 }
 

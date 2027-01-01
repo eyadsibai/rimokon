@@ -826,11 +826,6 @@ func TestTheQueueIsKept(t *testing.T) {
 			t.Errorf("%s: %+v at %d", text, k.items, k.index)
 		}
 	}
-	os.WriteFile(k.queueFile, []byte(`{"items": [{"src": "library:home:1", "kind": "file"}]}`), 0o600)
-	k.begin()
-	if k.items[0].Kind != "library" || !k.items[0].Subs {
-		t.Error(k.items)
-	}
 }
 
 func TestAFileItCantRead(t *testing.T) {

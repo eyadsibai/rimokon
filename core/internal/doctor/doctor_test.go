@@ -877,89 +877,78 @@ func TestDevMode(t *testing.T) {
 	}
 }
 
-func TestUnitsThatRunACommandThatsGone(t *testing.T) {
+// A unit that runs beam works for now, and is said to have the old name; one that runs rimokon,
+// or only names beam, isn't.
+func TestUnitsThatRunBeam(t *testing.T) {
 	for line, runs := range map[string]bool{
-		"ExecStart=lgtv off":                                     true,
-		"ExecStart=/usr/bin/lgtv off":                            true,
-		`ExecStart="/home/a b/lgtv" off`:                         true,
-		"ExecStop=-+/usr/bin/lgtv off":                           true,
-		"ExecStart=/usr/bin/env LGTV_HOST=tv lgtv off":           true,
-		"ExecStart=timeout -k 1 5s lgtv off":                     true,
-		"ExecStart=/bin/true ; /usr/bin/lgtv off":                true,
-		"ExecStart=/bin/sh -c 'sleep 1; lgtv off'":               true,
-		"ExecStart=bash -lc 'ping -c1 tv && exec lgtv off'":      true,
-		"ExecStart=sh -c 'if true; then X=1 lgtv off; fi'":       true,
-		"ExecStart=sh -c 'sleep 1; \\\n  lgtv off'":              true, // a line that goes on
-		"ExecStart=sh -c 'echo a#1; lgtv off'":                   true,
-		"ExecStart=lgtv off 'tv":                                 true, // quotes that don't close
-		"ExecStart=sh -c 'lgtv \"off'":                           false,
+		"ExecStart=beam off":                                     true,
+		"ExecStart=/usr/bin/beam off":                            true,
+		`ExecStart="/home/a b/beam" off`:                         true,
+		"ExecStop=-+/usr/bin/beam off":                           true,
+		"ExecStart=/usr/bin/env LGTV_HOST=tv beam off":           true,
+		"ExecStart=timeout -k 1 5s beam off":                     true,
+		"ExecStart=/bin/true ; /usr/bin/beam off":                true,
+		"ExecStart=/bin/sh -c 'sleep 1; beam off'":               true,
+		"ExecStart=bash -lc 'ping -c1 tv && exec beam off'":      true,
+		"ExecStart=sh -c 'if true; then X=1 beam off; fi'":       true,
+		"ExecStart=sh -c 'sleep 1; \\\n  beam off'":              true, // a line that goes on
+		"ExecStart=sh -c 'echo a#1; beam off'":                   true,
+		"ExecStart=beam off 'tv":                                 true, // quotes that don't close
+		"ExecStart=sh -c 'beam \"off'":                           false,
 		"ExecStart=sh -c":                                        false,
 		"ExecStart=":                                             false,
-		`ExecStart=/usr/bin/beam notify "lgtv is gone"`:          false,
-		"ExecStart=/usr/bin/beam notify lgtv":                    false,
-		"ExecStart=/usr/bin/cat /usr/share/doc/lgtv":             false,
-		"ExecStart=/opt/bin/run-lgtv on":                         false,
-		"ExecStart=sh -c 'rimokon notify \"bye; lgtv is gone\"'": false,
-		"ExecStart=sh -c 'echo lgtv off'":                        false,
-		"ExecStart=sh /home/u/lgtv":                              false, // a script's name: no -c
-		"ExecStart=sh /home/u/run 'lgtv off'":                    false,
-		"ExecStart=sh -c 'sleep 1; %h/.local/bin/lgtv off'":      true,
-		"ExecStart=\nExecStart=/usr/bin/lgtv off":                true, // an empty one doesn't take the next line with it
-		"ExecStartPre=\nExecStart=%h/.local/bin/lgtv off":        true,
-		"ExecStart =\t-lgtv off":                                 true,
-		"ExecStart=sh -c 'command -v lgtv || beam tv off'":       false, // asking whether there's one
-		"ExecStart=sh -c 'command -V lgtv'":                      false,
-		"ExecStart=sh -c 'command -v lgtv && lgtv off'":          true,
-		"ExecStart=sh -c 'command lgtv off'":                     true,
-		"ExecStart=sh -c 'command -p lgtv off'":                  true,
-		"ExecStart=sh -c 'if lgtv status; then true; fi'":        true,
-		"ExecStart=sh -c 'if a; then b; elif lgtv on; fi'":       true,
-		"ExecStart=sh -c 'if a; then b; else lgtv off; fi'":      true,
-		"ExecStart=sh -c 'while lgtv status; do sleep 1;done'":   true,
-		"ExecStart=sh -c 'until lgtv status; do sleep 1;done'":   true,
-		"ExecStart=sh -c 'for i in 1 2; do lgtv off; done'":      true,
-		"ExecStart=sh -c '! lgtv status'":                        true,
-		"ExecStart=sh -c '{ lgtv off; }'":                        true,
-		"ExecStart=sh -c '(lgtv off)'":                           true,
-		"ExecStart=nohup lgtv off":                               true,
-		"ExecStart=setsid lgtv off":                              true,
-		"ExecStart=time -v lgtv off":                             true,
-		"ExecStart=nice -n 5 lgtv off":                           true,
-		"ExecStart=/usr/bin/sudo lgtv off":                       true,
-		"ExecCondition=lgtv off":                                 true,
-		"ExecStartPre=lgtv off":                                  true,
-		"ExecStartPost=lgtv off":                                 true,
-		"ExecReload=lgtv off":                                    true,
-		"ExecStopPost=lgtv off":                                  true,
-		"ExecStart=@lgtv off":                                    true,
-		"ExecStart=!lgtv off":                                    true,
-		"ExecStart=:lgtv off":                                    true,
-		"ExecStart=|lgtv off":                                    true,
-		"ExecStart=sh -ce 'lgtv off'":                            true, // only a -c (or -lc, -ce) has a script after it
-		"ExecStart=bash -x 'lgtv off'":                           false,
-		"ExecStart=bash --norc 'lgtv off'":                       false,
-		"ExecSearchPath=/opt/lgtv":                               false,
-		"# ExecStart=lgtv off":                                   false,
-		"Description=lgtv off":                                   false,
+		`ExecStart=/usr/bin/rimokon notify "beam is gone"`:       false,
+		"ExecStart=/usr/bin/rimokon notify beam":                 false,
+		"ExecStart=/usr/bin/cat /usr/share/doc/beam":             false,
+		"ExecStart=/opt/bin/run-beam on":                         false,
+		"ExecStart=sh -c 'rimokon notify \"bye; beam is gone\"'": false,
+		"ExecStart=sh -c 'echo beam off'":                        false,
+		"ExecStart=sh /home/u/beam":                              false, // a script's name: no -c
+		"ExecStart=sh /home/u/run 'beam off'":                    false,
+		"ExecStart=sh -c 'sleep 1; %h/.local/bin/beam off'":      true,
+		"ExecStart=\nExecStart=/usr/bin/beam off":                true, // an empty one doesn't take the next line with it
+		"ExecStartPre=\nExecStart=%h/.local/bin/beam off":        true,
+		"ExecStart =\t-beam off":                                 true,
+		"ExecStart=sh -c 'command -v beam || rimokon tv off'":    false, // asking whether there's one
+		"ExecStart=sh -c 'command -V beam'":                      false,
+		"ExecStart=sh -c 'command -v beam && beam off'":          true,
+		"ExecStart=sh -c 'command beam off'":                     true,
+		"ExecStart=sh -c 'command -p beam off'":                  true,
+		"ExecStart=sh -c 'if beam status; then true; fi'":        true,
+		"ExecStart=sh -c 'if a; then b; elif beam on; fi'":       true,
+		"ExecStart=sh -c 'if a; then b; else beam off; fi'":      true,
+		"ExecStart=sh -c 'while beam status; do sleep 1;done'":   true,
+		"ExecStart=sh -c 'until beam status; do sleep 1;done'":   true,
+		"ExecStart=sh -c 'for i in 1 2; do beam off; done'":      true,
+		"ExecStart=sh -c '! beam status'":                        true,
+		"ExecStart=sh -c '{ beam off; }'":                        true,
+		"ExecStart=sh -c '(beam off)'":                           true,
+		"ExecStart=nohup beam off":                               true,
+		"ExecStart=setsid beam off":                              true,
+		"ExecStart=time -v beam off":                             true,
+		"ExecStart=nice -n 5 beam off":                           true,
+		"ExecStart=/usr/bin/sudo beam off":                       true,
+		"ExecCondition=beam off":                                 true,
+		"ExecStartPre=beam off":                                  true,
+		"ExecStartPost=beam off":                                 true,
+		"ExecReload=beam off":                                    true,
+		"ExecStopPost=beam off":                                  true,
+		"ExecStart=@beam off":                                    true,
+		"ExecStart=!beam off":                                    true,
+		"ExecStart=:beam off":                                    true,
+		"ExecStart=|beam off":                                    true,
+		"ExecStart=sh -ce 'beam off'":                            true, // only a -c (or -lc, -ce) has a script after it
+		"ExecStart=bash -x 'beam off'":                           false,
+		"ExecStart=bash --norc 'beam off'":                       false,
+		"ExecSearchPath=/opt/beam":                               false,
+		"# ExecStart=beam off":                                   false,
+		"Description=beam off":                                   false,
+		"ExecStart=/usr/lib/beam/helper":                         false,
+		"ExecStart=/usr/bin/env BEAM_TV=living beam tv off":      true,
+		"ExecStart=/usr/bin/rimokon devmode renew":               false,
 	} {
-		want := []string{"lgtv"}
-		if !runs {
-			want = nil
-		}
-		got := slices.DeleteFunc(unitRuns("[Service]\n"+line+"\n"), func(name string) bool { return name == "beam" }) // (below)
-		if !slices.Equal(got, want) {
-			t.Errorf("%q: %v, not %v", line, got, want)
-		}
-	}
-	for _, text := range []string{"ExecStart=sh -c 'lgtv off; cectv off; lgtv off'", "ExecStart=lgtv off ; cectv off",
-		"ExecStart=lgtv off\r\nExecStop=cectv off\r"} {
-		if got := unitRuns(text + "\n"); !slices.Equal(got, []string{"lgtv", "cectv"}) {
-			t.Errorf("%q: %v", text, got)
-		}
-	}
-	for tool := range removedTools {
-		if got := unitRuns("ExecStart=/usr/bin/" + tool + " off"); !slices.Equal(got, []string{tool}) {
-			t.Errorf("%s: %v", tool, got)
+		if got := unitRunsBeam("[Service]\n" + line + "\n"); got != runs {
+			t.Errorf("%q: %t, want %t", line, got, runs)
 		}
 	}
 }
@@ -1004,28 +993,5 @@ quiet_hours=[{from="00:00",to="12:00",max=30}]
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("warnings: %+v, want %+v", got, want)
-	}
-}
-
-// A unit that runs beam works for now, and is said to have the old name; one that runs rimokon,
-// or only names beam, isn't.
-func TestUnitsThatRunBeam(t *testing.T) {
-	for line, runs := range map[string]bool{
-		"ExecStart=/usr/bin/beam devmode renew":                  true,
-		"ExecStart=sh -c 'command -v lgtv || beam tv off'":       true,
-		"ExecStart=/usr/bin/env BEAM_TV=living beam tv off":      true,
-		"ExecStart=/usr/bin/rimokon devmode renew":               false,
-		"ExecStart=/usr/bin/rimokon notify rimokon":              false,
-		"ExecStart=/usr/lib/beam/helper":                         false,
-		"Description=rimokon devmode renew":                      false,
-		"ExecStart=/usr/bin/notify-send 'rimokon devmode renew'": false,
-	} {
-		var want []string
-		if runs {
-			want = []string{"beam"}
-		}
-		if got := unitRuns("[Service]\n" + line + "\n"); !slices.Equal(got, want) {
-			t.Errorf("%q: %v, not %v", line, got, want)
-		}
 	}
 }

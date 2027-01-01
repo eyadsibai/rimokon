@@ -47,9 +47,6 @@ func (p *queuePlayer) loadQueue() {
 		if it.Kind != "url" && it.Kind != "library" && it.Kind != computerSound {
 			it.Kind = "file"
 		}
-		if isLibrary(src) { // queued by a cast from before libraries, which took them for files
-			it.Kind = "library"
-		}
 		p.items = append(p.items, it)
 	}
 	if o.Has("index") {

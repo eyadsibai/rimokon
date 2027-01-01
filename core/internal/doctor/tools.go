@@ -16,7 +16,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 func (d *Doctor) checkTools(r *Report) {
@@ -31,8 +30,8 @@ func (d *Doctor) checkTools(r *Report) {
 	tool("yt-dlp", "optional for casting web links and listing YouTube search results", Warn, installhint.YTDLP)
 }
 
-// checkOldUnits is about systemd units of the user's own that still run a command Beam no
-// longer has: each fails every time it runs. Said only when there's one.
+// checkOldUnits is about systemd units of the user's own that still run beam, Rimokon's old name.
+// Said only when there's one.
 func checkOldUnits(r *Report) {
 	base := filepath.Join(filepath.Dir(config.ConfigDir()), "systemd", "user")
 	var units []string
@@ -47,14 +46,9 @@ func checkOldUnits(r *Report) {
 		if err != nil {
 			continue
 		}
-		for _, tool := range unitRuns(string(text)) {
-			if tool == naming.Old {
-				r.add("tools", Warn, strings.TrimPrefix(unit, base+"/")+" runs beam", "beam is now rimokon",
-					"edit "+unit+" to run rimokon, then: systemctl --user daemon-reload")
-				continue
-			}
-			r.add("tools", Warn, strings.TrimPrefix(unit, base+"/")+" runs "+tool, tool+" is gone: "+removedTools[tool],
-				"edit "+unit+" to run rimokon instead, then: systemctl --user daemon-reload")
+		if unitRunsBeam(string(text)) {
+			r.add("tools", Warn, strings.TrimPrefix(unit, base+"/")+" runs beam", "beam is now rimokon",
+				"edit "+unit+" to run rimokon, then: systemctl --user daemon-reload")
 		}
 	}
 }

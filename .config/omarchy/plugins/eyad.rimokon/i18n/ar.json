@@ -4,7 +4,7 @@
   "panel.move": "انقل إلى…",
   "panel.moveDetail": "أكمل المشاهدة على تلفاز آخر",
   "panel.install": "ثبّت ريموكون (Enter)",
-  "panel.installDetail": "تحتاج هذه الأداة إلى أمر rimokon (أو beam في الإصدارات القديمة) · يثبّته في نافذة طرفية",
+  "panel.installDetail": "تحتاج هذه الأداة إلى أمر rimokon · يثبّته في نافذة طرفية",
   "panel.mute": "كتم الصوت (m)",
   "panel.noTv": "لم يُضبط أي تلفاز بعد",
   "panel.notInstalled": "لم يُثبَّت ريموكون بعد",

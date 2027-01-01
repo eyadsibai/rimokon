@@ -105,28 +105,23 @@ Panel {
   }
 
   // The remote and the caster: Beam's app, which beam opens (or shows, when it's running).
-  // The plugin and beam update apart, so first a check that this beam has the app and that
+  // The plugin and beam update apart, so first a check that the app is there and that
   // Quickshell is there; without them, a line in the panel says what to do.
   property bool choosingMove: false     // the TVs to move to are shown
   property string windowProblem: ""     // "", or what stops the windows opening
   // Which beam said yes last: its real path and mtime (a Nix store path changes with each
   // update, where every mtime is 1). Only a yes is kept, so a no is asked again each time.
   property string beamStamp: ""
-  // Remember a request made while a capability check is pending. Do not let an
-  // older Beam see --window before that check has succeeded.
+  // Remember a request made while a capability check is pending.
   property string requestedWindow: ""
   property bool requestedToggle: false
   property bool checkingWindows: false
   property bool openingWindow: false
-  // Fixed text; $1 is the last stamp. Exit 10: the same beam, the yes stands. Exit 3: a beam
-  // from before the app (its full help, beam help all, doesn't know --window --check), which
-  // mustn't be asked.
+  // Fixed text; $1 is the last stamp. Exit 10: the same beam, the yes stands.
   readonly property string windowCheckScript: "b=$(command -v beam) || exit 0;"
     + " t=$(stat -Lc %Y \"$b\" 2>/dev/null || stat -Lf %m \"$b\" 2>/dev/null) || t=;"
     + " t=\"$(readlink -f \"$b\" 2>/dev/null || echo \"$b\") $t\";"
     + " echo \"stamp $t\"; [ \"$t\" = \"$1\" ] && exit 10;"
-    + " h=$(beam help all 2>&1) || { printf '%s\\n' \"$h\" | tail -n 1 >&2; exit 1; };"
-    + " case $h in *'--window --check'*) ;; *) exit 3 ;; esac;"
     + " exec beam remote --window --check"
   function checkWindows() {
     if (media.missingCli || checkingWindows || windowCheck.running) return
@@ -136,7 +131,7 @@ Panel {
   }
   function problemFor(code, err) {
     if (code === 0) return ""
-    if (code === 3 || code === 5) return strings.t("panel.updateBeam")
+    if (code === 5) return strings.t("panel.updateBeam")
     if (code === 4) return strings.t("panel.needsQuickshell")
     var lines = String(err || "").trim().split("\n")
     return lines[lines.length - 1].replace(/^(?:beam|rimokon): /, "") || strings.t("panel.windowFailed")

@@ -137,9 +137,6 @@ func Skills(targets []Target, action string, report func(string, string, string,
 		if action != "status" {
 			msg, err = change(path, state, action)
 		}
-		if oldBeam(path) {
-			msg += " (previous skill left at " + filepath.Join(filepath.Dir(path), "beam") + ")"
-		}
 		report(resolved[path], path, msg, err)
 	}
 }

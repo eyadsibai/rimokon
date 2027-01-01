@@ -2,8 +2,6 @@ package agents
 
 import (
 	"bytes"
-	"crypto/sha256"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -176,20 +174,6 @@ func TestAgentsSharedDiscovery(t *testing.T) {
 		if err := os.RemoveAll(place); err != nil {
 			t.Fatal(err)
 		}
-	}
-}
-
-func TestAgentsLocalWarningAndLegacyCopy(t *testing.T) {
-	path := home(t)
-	put(t, filepath.Join(filepath.Dir(path), "beam", "SKILL.md"), []byte("manual"))
-	if oldBeam(path) {
-		t.Fatal("user skill misidentified as ours")
-	}
-	n := fmt.Sprintf("%x", sha256.Sum256([]byte("manual")))
-	oldSkill[n] = true
-	t.Cleanup(func() { delete(oldSkill, n) })
-	if !oldBeam(path) {
-		t.Fatal("missed an old Beam skill")
 	}
 }
 

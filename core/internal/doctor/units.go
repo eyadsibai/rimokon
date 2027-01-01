@@ -9,14 +9,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
-// removedTools are the commands Beam no longer has, and what does their work now.
-var removedTools = map[string]string{
-	"lgtv":      "an LG TV's commands are rimokon -t <name> tv <command> (and lgtv devmode is rimokon devmode)",
-	"samsungtv": "a Samsung TV's commands are rimokon -t <name> tv <command>",
-	"androidtv": "an Android TV's commands are rimokon -t <name> tv <command>",
-	"cectv":     "an HDMI-CEC TV's commands are rimokon -t <name> tv <command> (and cectv find is rimokon adapters)",
-}
-
 var (
 	lineGoesOn = regexp.MustCompile(`\\\r?\n`)
 	// A unit's command lines: what follows systemd's -@+!:| prefixes. An empty one (ExecStart=,
@@ -32,37 +24,33 @@ var (
 	dashC      = regexp.MustCompile(`^-\w*c\w*$`)
 )
 
-// unitRuns are the commands Beam no longer has, and beam (its old name), that a unit's own run, each once, in order.
-func unitRuns(text string) (found []string) {
+// unitRunsBeam is whether a unit's own commands run beam, Rimokon's old name.
+func unitRunsBeam(text string) bool {
 	for _, m := range unitExec.FindAllStringSubmatch(lineGoesOn.ReplaceAllString(text, " "), -1) {
 		words, closed := shellWords(m[1], "")
 		if !closed {
 			words = strings.Fields(m[1])
 		}
 		for _, command := range split(words, ";") { // systemd's own ; between commands
-			found = append(found, removedIn(command)...)
+			if runsBeam(command) {
+				return true
+			}
 		}
 	}
-	var once []string
-	for _, f := range found {
-		if !slices.Contains(once, f) {
-			once = append(once, f)
-		}
-	}
-	return once
+	return false
 }
 
-// removedIn are the commands Beam no longer has that this one (its words) runs, in order: as
-// the program, after env and the like, or in a shell's -c script. Not as an argument.
-func removedIn(words []string) (found []string) {
+// runsBeam is whether this command (its words) runs beam: as the program, after env and the
+// like, or in a shell's -c script. Not as an argument.
+func runsBeam(words []string) bool {
 	for len(words) > 0 && (slices.Contains(beforeCommand, filepath.Base(words[0])) || notCommand.MatchString(words[0])) {
 		if words[0] == "command" && len(words) > 1 && asksFor.MatchString(words[1]) {
-			return nil // command -v lgtv only asks whether there's one
+			return false // command -v beam only asks whether there's one
 		}
 		words = words[1:]
 	}
 	if len(words) == 0 {
-		return nil
+		return false
 	}
 	name := filepath.Base(words[0])
 	if slices.Contains(shells, name) {
@@ -72,19 +60,13 @@ func removedIn(words []string) (found []string) {
 			}
 			script, closed := shellWords(words[i+1], ";&|()")
 			if !closed {
-				return nil // the shell would refuse it too
+				return false // the shell would refuse it too
 			}
-			for _, command := range split(script, ";&|()") {
-				found = append(found, removedIn(command)...)
-			}
-			return found
+			return slices.ContainsFunc(split(script, ";&|()"), runsBeam)
 		}
-		return nil
+		return false
 	}
-	if removedTools[name] != "" || name == naming.Old {
-		return []string{name}
-	}
-	return nil
+	return name == naming.Old
 }
 
 // split is words in runs, split at each word made of the characters in ends.

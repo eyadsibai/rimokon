@@ -26,12 +26,9 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"core/internal/doctor/tools.go", ` runs beam`, "doctor says which unit still runs the old command"},
 	{"core/internal/cli/help-all.txt", `If you had Beam, these folders|are called beam until you run`, "the old folders are still read"},
 	{"core/internal/shared/config/move.go", `a Beam that was running`, "an older version, from before the new name"},
-	{"core/internal/installer/mpris_unit.go", `The keys run beam tv, beam vol and cast`, "the unit v0.12 came with, byte for byte: only that one is replaced"},
 	{"core/internal/cli/firewall.go", `beam: beam cast`, "the comment an older version gave its rule in ufw"},
 	{"extension/options.html", `<code>beam web --new-token</code>`, "beam is still a name of the command"},
-	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `or beam on older versions|^\s*"beam",$`, "the widget also works with an older version; people search for it by the old name"},
-	{".config/omarchy/plugins/eyad.rimokon/i18n/en.json", `beam on older versions`, "the widget also works with an older version"},
-	{".config/omarchy/plugins/eyad.rimokon/i18n/ar.json", `أو beam في الإصدارات القديمة`, "the widget also works with an older version"},
+	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `^\s*"beam",$`, "people search for it by the old name"},
 	{"macos/Sources/Beam/PanelView.swift", `the older beam command`, "the Mac app also works with an older version"},
 
 	// What TVs and servers know this computer by: with another name they might ask again
