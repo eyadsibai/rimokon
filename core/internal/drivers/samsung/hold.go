@@ -62,13 +62,17 @@ func (s *session) holdKey(ctx context.Context, code string, duration time.Durati
 	return err
 }
 
+func canHold(code string) bool {
+	return slices.ContainsFunc(longPressKeys, func(k device.Key) bool { return keyCode(string(k)) == code })
+}
+
 // LongPressKeys are the keys for KeyDown (device.LongPresser).
 func (s *session) LongPressKeys() []device.Key { return longPressKeys }
 
 // KeyDown presses a key that a remote holds down (device.LongPresser).
 func (s *session) KeyDown(ctx context.Context, k device.Key) (device.Held, error) {
 	code := keyCode(string(k))
-	if !slices.ContainsFunc(longPressKeys, func(l device.Key) bool { return keyCode(string(l)) == code }) {
+	if !canHold(code) {
 		return device.Held{}, device.Unsupported("hold that remote key")
 	}
 	held, err := s.keyDown(ctx, code)
