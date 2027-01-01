@@ -500,13 +500,27 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 			s.says("cast", `{"state":"playing","tv":"living_room",`+strings.ReplaceAll(boats, "Boats", long)+`}`)
 			clear("a long title in two scripts", func(l looked) bool { at, there := l.Places[long]; return there && at.Width < 300 })
 
+			// What a search found has all the room: the cast is there again after it
+			const found = `{"found":[{"id":"a","title":"The last crossing of the winter","channel":"Ferries","duration":61,"live":false}]}`
+			s.call("testFound", found)
+			result := func(l looked) bool { // its list clips what doesn't fit
+				at, there := l.Places["The last crossing of the winter"]
+				return there && at.Y < l.Results.Y+l.Results.Height && l.Results.Height > 20
+			}
+			for _, tv := range []string{"living_room", "den"} {
+				s.says("cast", `{"state":"playing","tv":"`+tv+`","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
+				s.remote("a result and a cast on "+tv, result)
+			}
+			s.call("testFound", "")
+			clear("the cast after the search", func(l looked) bool { return l.text("Boats") })
+
 			s.now(inputOn(t, "hdmi1", 14))
 			inputs := words["remote.inputsTip"].(string)
 			s.remote("the inputs' key", func(l looked) bool { return l.key(inputs) })
 			s.one("testPress", "remote", inputs)
 			clear("the inputs", func(l looked) bool { return slices.Contains(l.Buttons, "Game Console") })
 			s.one("testPress", "remote", inputs)
-			clear("the cast again", func(l looked) bool { return l.text(long) && !slices.Contains(l.Buttons, "Game Console") })
+			clear("the cast again", func(l looked) bool { return l.text("Boats") && !slices.Contains(l.Buttons, "Game Console") })
 
 			s.put("inputs.json", `[{"id":"HDMI_1","label":"PlayStation in the corner","connected":true},{"id":"HDMI_2","label":"The box under the TV","connected":true},
 				{"id":"HDMI_3","label":"Nintendo Switch with its dock","connected":true},{"id":"HDMI_4","label":"Computer on the desk","connected":true}]`)
@@ -520,7 +534,8 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 			if l.List.Height > 0 && (l.List.Y < l.Pad.Y || l.List.Y+l.List.Height > l.Pad.Y+l.Pad.Height || l.List.Height < 30) {
 				t.Errorf("the list at %+v isn't in the pad at %+v", l.List, l.Pad)
 			}
-			s.quit()
+			s.call("close")
+			s.waitExit("i.ytimg.com") // the result's picture, which no test fetches
 		})
 	}
 }
