@@ -83,7 +83,6 @@ func Main(args []string) int { return MainContext(context.Background(), args) }
 // MainContext runs the command with an explicitly owned lifetime (the demo).
 func MainContext(ctx context.Context, args []string) int {
 	start := time.Now()
-	args = sleepFiring(args)
 	errs := &rimokonlog.LastLine{W: os.Stderr}
 	b := &beam{env: os.Environ(), executable: executablePath(), startedAs: invocationPath(), stdout: os.Stdout, stderr: errs}
 	// A scene's line has both (sceneLine); BEAM_SCENE_TV alone is ignored.
@@ -111,18 +110,6 @@ func MainContext(ctx context.Context, args []string) int {
 		endBySignal(b.endBy)
 	}
 	return code
-}
-
-// sleepFiring is the command as a sleep timer of Beam 0.8.0 or older gives it, while its
-// process still waits (macOS): with BEAM_SLEEP_FIRING set, beam -t <tv> tv off is to turn off
-// the TV of exactly that name, or none, which beam --sleep-timer off <tv> does. The variable
-// goes, so that nothing beam runs takes it on.
-func sleepFiring(args []string) []string {
-	if os.Getenv("BEAM_SLEEP_FIRING") != "" && len(args) == 4 && args[0]+" "+args[2]+" "+args[3] == "-t tv off" {
-		args = []string{sleeptimer.Hidden, "off", args[1]}
-	}
-	os.Unsetenv("BEAM_SLEEP_FIRING")
-	return args
 }
 
 // executablePath resolves the binary at startup, before its versioned directory can

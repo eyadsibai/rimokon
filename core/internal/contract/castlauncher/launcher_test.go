@@ -36,8 +36,6 @@ func TestCastCompatibilityName(t *testing.T) {
 	must(t, os.Remove(h.Path("bin/cast")))
 	must(t, os.Symlink("../install/bin/cast", h.Path("bin/cast")))
 	h.With("CDPATH="+h.Dir).Run("cast", "--help").Want(want.Code, want.Out, want.Err)
-	// The old dispatcher-selecting variable cannot choose Python now.
-	h.With("BEAM_CAST_IMPL=python").Run("cast", "--help").Want(want.Code, want.Out, want.Err)
 }
 
 func must(t *testing.T, err error) {

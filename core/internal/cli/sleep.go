@@ -100,10 +100,8 @@ func (b *beam) sleepHidden(ctx context.Context, args []string) int {
 		return sleeptimer.Fire(ctx, args[1], args[2], os.Stderr)
 	case len(args) == 3 && args[0] == "wait":
 		return sleeptimer.Wait(ctx, args[1], args[2], os.Stderr)
-	case len(args) == 3 && args[0] == "off" && args[2] != "":
+	case len(args) == 3 && args[0] == "off":
 		return b.sleepOff(ctx, args[1], args[2])
-	case len(args) == 2 && args[0] == "off":
-		return b.sleepOff(ctx, args[1], "")
 	case len(args) == 2 && args[0] == "cancel":
 		if _, err := sleeptimer.Cancel(ctx, args[1]); err != nil {
 			return b.die(err.Error())
@@ -125,8 +123,8 @@ func (b *beam) sleepHidden(ctx context.Context, args []string) int {
 // now: that one will turn nothing off.
 func (b *beam) timers(ctx context.Context) []sleeptimer.Left {
 	var list []sleeptimer.Left
-	for _, t := range sleeptimer.List(ctx, b.launcher(), named) {
-		if is := named(t.TV); is != nil && (t.Is == nil || t.Is.Same(*is)) {
+	for _, t := range sleeptimer.List(ctx) {
+		if is := named(t.TV); is != nil && t.Is.Same(*is) {
 			list = append(list, t)
 		}
 	}
@@ -167,8 +165,7 @@ func named(name string) *sleeptimer.TV {
 
 // sleepOff turns off the TV that the timer with this token was set for, when the one called name
 // is still that TV; otherwise no TV gets anything (exit 2). It goes by the settings as it reads
-// them now, once. With no token the timer is the Python sleep.py's (Beam 0.8.0 and older), which
-// only knew the name.
+// them now, once.
 func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 	b.words, b.logAs = []string{"tv", "off"}, ""
 	// The worker's stderr goes to the service manager's journal, where setting values
@@ -191,7 +188,7 @@ func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 	why := ""
 	if tv == nil {
 		why = "its TV isn't set up any more"
-	} else if token != "" {
+	} else {
 		was, ok := sleeptimer.Current(name, token)
 		if !ok { // cancelled just now
 			b.logAs = "-"

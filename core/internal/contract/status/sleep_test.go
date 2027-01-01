@@ -494,54 +494,6 @@ func TestSleep_SettingsThatArentPlain(t *testing.T) {
 	}
 }
 
-// old is living's timer as the Python sleep.py of Beam 0.8.0 left it.
-func (h sleepHome) old(via string, more map[string]any) {
-	h.t.Helper()
-	h.mkdir(sleeps)
-	rec := map[string]any{"tv": "living", "token": "abc123abc123", "at": float64(time.Now().UnixNano())/1e9 + 1800,
-		"seconds": 1800, "via": via}
-	for k, v := range more {
-		rec[k] = v
-	}
-	b, err := json.Marshal(rec)
-	must(h.t, err)
-	h.File(filepath.Join(sleeps, "living.json"), string(b), 0o600)
-}
-
-func TestSleep_OneSetBeforeTheUpdate(t *testing.T) {
-	h := newSleep(t)
-	const unit = "beam-sleep-living-abc123abc123"
-	h.old("systemd", map[string]any{"unit": unit})
-	h.Beam("tv", "off", "--cancel").Want(0, "cancelled living's sleep timer\n", "")
-	h.wantStopped(unit)
-	// beam status shows it, and sets it again for this Beam: sleep.py is gone
-	h.old("systemd", map[string]any{"unit": unit})
-	h.wantLeft("living", 1700)
-	h.wantLeft("living", 1700)
-	h.wantFired(0)
-	h.untilOff()
-}
-
-func TestSleep_OneSetBeforeTheUpdateThatStillWaits(t *testing.T) {
-	// Without systemd the old sleep.py waits on, and runs this beam: for exactly that name
-	h := newSleep(t)
-	h.config("tv.bed_2.kind = 'lg'\ntv.bed_2.host = '127.0.0.77'\n"+others, "")
-	firing := h.with("BEAM_SLEEP_FIRING=1")
-	for _, gone := range []string{"liv", "bed", "lg"} {
-		if r := firing.Beam("-t", gone, "tv", "off"); r.Code != 2 {
-			t.Errorf("beam -t %s tv off, firing: exit %d, want 2: %q", gone, r.Code, r.Err)
-		}
-	}
-	if h.off() {
-		t.Error("the TV is off")
-	}
-	r := firing.Beam("-t", "living", "tv", "off")
-	if r.Code != 0 {
-		t.Errorf("beam -t living tv off, firing: exit %d: %q", r.Code, r.Err)
-	}
-	h.untilOff()
-}
-
 func TestSleep_WithoutSystemdItWaitsByItself(t *testing.T) {
 	h := newSleep(t)
 	h.Stub("systemd-run", "exit 1")
@@ -558,10 +510,9 @@ func TestSleep_WithoutSystemdItWaitsByItself(t *testing.T) {
 func TestSleep_LegacyConfigSettingDoesNotDisableTimer(t *testing.T) {
 	h := newSleep(t)
 	h.Stub("systemd-run", "exit 1")
-	// The retired launcher switch is reserved in TOML. Reject it before
-	// scheduling a timer, and preserve the old process-environment behavior.
-	h.config(others+"environment.BEAM_NO_CORE = '1'\n", "")
-	h.Beam("tv", "off", "--in", "2s").WantMatch(2, "", `beam: .*: invalid or unknown TOML setting 'environment.BEAM_NO_CORE'
+	// A process's own variable isn't a setting: it's refused before a timer is set.
+	h.config(others+"environment.BEAM_SCENES = '1'\n", "")
+	h.Beam("tv", "off", "--in", "2s").WantMatch(2, "", `beam: .*: invalid or unknown TOML setting 'environment.BEAM_SCENES'
 `)
 	if h.exists(filepath.Join(sleeps, "living.json")) {
 		t.Fatal("the invalid config scheduled a timer")
@@ -571,7 +522,7 @@ func TestSleep_LegacyConfigSettingDoesNotDisableTimer(t *testing.T) {
 	}
 
 	h.config(others, "")
-	h.with("BEAM_NO_CORE=1").Beam("tv", "off", "--in", "2s").DidMatch("living turns off in 2 s,(?s:.*)", "")
+	h.Beam("tv", "off", "--in", "2s").DidMatch("living turns off in 2 s,(?s:.*)", "")
 	waiter := h.waiter()
 	h.Within(30*time.Second, "the TV to turn off", h.off)
 	h.untilEnded(waiter)

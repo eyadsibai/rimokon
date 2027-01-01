@@ -93,7 +93,7 @@ func maySet() error {
 // systemd's user manager has its own, without ~/.local/bin on PATH or the XDG folders a user
 // may have moved.
 var passed = []string{"PATH", "HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME",
-	"XDG_RUNTIME_DIR", "BEAM_PYTHON", "UV_PYTHON", "UV_PYTHON_DOWNLOADS", "UV_CACHE_DIR"}
+	"XDG_RUNTIME_DIR"}
 
 // record is a TV's timer, as <tv>.json in the folder has it.
 type record struct {
@@ -104,8 +104,7 @@ type record struct {
 	Via     string  `json:"via"` // "systemd" or "process"
 	Unit    string  `json:"unit,omitempty"`
 	PID     int     `json:"pid,omitempty"`
-	// Beam is the beam that turns the TV off, and Is the TV. A timer set by the Python sleep.py
-	// (Beam 0.8.0 and older) has neither.
+	// Beam is the beam that turns the TV off, and Is the TV.
 	Beam string `json:"beam,omitempty"`
 	Is   *TV    `json:"is,omitempty"`
 	// Profile distinguishes settings profiles sharing one runtime directory.
@@ -118,7 +117,7 @@ type record struct {
 // Left is a timer that's running.
 type Left struct {
 	TV string
-	Is *TV    // which TV that was; nil for a timer of the Python sleep.py's
+	Is *TV    // which TV that was
 	At string // ISO 8601, to the second, in local time
 	In int    // seconds
 }
@@ -251,7 +250,7 @@ func readChecked(dir, tv string) (*record, error) {
 		return nil, err
 	}
 	var r record
-	if json.Unmarshal(data, &r) != nil || r.TV != tv || !isToken(r.Token) {
+	if json.Unmarshal(data, &r) != nil || r.TV != tv || !isToken(r.Token) || r.Beam == "" || r.Is == nil {
 		return nil, errors.New("invalid sleep timer record")
 	}
 	return &r, nil
@@ -372,8 +371,7 @@ func (h held) startProcess(r *record) error {
 	cmd := exec.Command(Self[0], append(Self[1:len(Self):len(Self)], Hidden, "wait", r.TV, r.Token)...)
 	cmd.Dir = "/"
 	for _, kv := range os.Environ() { // but what may not be so by then (the TVs, what beam offers), or is this command's own
-		if !strings.HasPrefix(kv, "BEAM_TV") && !strings.HasPrefix(kv, "BEAM_CORE_API_SEEN=") &&
-			!strings.HasPrefix(kv, "BEAM_ERRFILE=") && !strings.HasPrefix(kv, "BEAM_NO_CORE=") {
+		if !strings.HasPrefix(kv, "BEAM_TV") && !strings.HasPrefix(kv, "BEAM_ERRFILE=") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
@@ -454,9 +452,6 @@ func CaptureCancellation(tv string, is TV) (Cancellation, error) {
 	if err != nil || r == nil {
 		return Cancellation{}, err
 	}
-	if r.Is == nil {
-		return Cancellation{}, errors.New("sleep timer has no receiver identity")
-	}
 	if !r.Is.Same(is) {
 		return Cancellation{}, nil
 	}
@@ -483,7 +478,7 @@ func (c Cancellation) Cancel(ctx context.Context) error {
 		if err != nil || r == nil {
 			return err
 		}
-		if r.Token != c.record.Token || r.Profile != c.record.Profile || r.Is == nil || !r.Is.Same(*c.record.Is) {
+		if r.Token != c.record.Token || r.Profile != c.record.Profile || !r.Is.Same(*c.record.Is) {
 			return nil
 		}
 		return h.revoke(r)
@@ -532,11 +527,7 @@ func Cancel(ctx context.Context, tv string) (there bool, err error) {
 
 // List is the timers that are running, by the TVs' names. It clears the record of one that has
 // gone (its process died, or systemd lost it).
-//
-// One that the Python sleep.py set is set again, for the same time: what that would run is gone
-// with it. beam is what's to turn the TV off, and named the TV that has exactly that name now,
-// nil when none has (or it can't be told); such a timer is left as it is when either is missing.
-func List(ctx context.Context, beam string, named func(tv string) *TV) []Left {
+func List(ctx context.Context) []Left {
 	dir, err := folder(false)
 	if err != nil || dir == "" {
 		return nil
@@ -559,24 +550,6 @@ func List(ctx context.Context, beam string, named func(tv string) *TV) []Left {
 			continue
 		case r.Fired != 0:
 			continue
-		case r.Beam == "" && beam != "" && maySet() == nil && r.At > clock()+2: // not one that's just going off
-			is := named(r.TV)
-			if is == nil {
-				break
-			}
-			locked(ctx, lookFor, func(h held) error {
-				if !same(h, r) { // another command has just done it
-					return nil
-				}
-				again := *r
-				again.Beam, again.Is = beam, is
-				if err := h.start(&again); err != nil {
-					return err
-				}
-				h.stop(r)
-				h.unlinkPID(r)
-				return nil
-			})
 		}
 		list = append(list, Left{TV: r.TV, Is: r.Is, At: at(r.At).Format("2006-01-02T15:04:05-07:00"),
 			In: int(max(0, math.RoundToEven(r.At-clock())))})
@@ -608,7 +581,7 @@ func Current(tv, token string) (TV, bool) {
 		return TV{}, false
 	}
 	r := read(dir, tv)
-	if !r.goesBy(token) || r.Is == nil {
+	if !r.goesBy(token) {
 		return TV{}, false
 	}
 	return *r.Is, true
@@ -619,7 +592,7 @@ func Current(tv, token string) (TV, bool) {
 func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 	var r *record
 	err := locked(ctx, changeFor, func(h held) error {
-		if r = read(h.dir, tv); !r.goesBy(token) || r.Fired != 0 || r.Beam == "" {
+		if r = read(h.dir, tv); !r.goesBy(token) || r.Fired != 0 {
 			r = nil
 			return nil
 		}

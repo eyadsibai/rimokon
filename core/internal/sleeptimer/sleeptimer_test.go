@@ -3,7 +3,6 @@ package sleeptimer
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -153,8 +152,7 @@ func TestHuman(t *testing.T) {
 
 func TestWithSystemd(t *testing.T) {
 	h := setUp(t, true)
-	t.Setenv("BEAM_PYTHON", "/opt/python3")
-	os.Unsetenv("UV_PYTHON")
+	os.Unsetenv("XDG_DATA_HOME")
 	r := h.set("living", 2700)
 	want := []string{"--user", "--quiet", "--collect", "--unit=" + r.Unit, "--description=rimokon: turn living off",
 		"--on-calendar=" + time.UnixMicro(int64(r.At*1e6)).UTC().Format("2006-01-02 15:04:05") + " UTC",
@@ -164,12 +162,12 @@ func TestWithSystemd(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 	all := strings.Join(got, "\n") + "\n"
-	for _, kv := range []string{"PATH=" + os.Getenv("PATH"), "HOME=" + h.root, "XDG_RUNTIME_DIR=" + h.root + "/run", "BEAM_PYTHON=/opt/python3"} {
+	for _, kv := range []string{"PATH=" + os.Getenv("PATH"), "HOME=" + h.root, "XDG_RUNTIME_DIR=" + h.root + "/run"} {
 		if !strings.Contains(all, "\n--setenv="+kv+"\n") {
 			t.Error("not passed on:", kv)
 		}
 	}
-	if strings.Contains(all, "UV_PYTHON=") {
+	if strings.Contains(all, "XDG_DATA_HOME=") {
 		t.Error("passed on, though it isn't set")
 	}
 	if end := fmt.Sprintf("\n--\n%s\n--sleep-timer\nfire\nliving\n%s\n", h.beam, r.Token); !strings.HasSuffix(all, end) {
@@ -254,7 +252,7 @@ func TestWhileItTries(t *testing.T) {
 		done := make(chan int)
 		go func() { done <- h.fire("living", r.Token) }()
 		until(t, "a first try", func() bool { return len(h.runs("beam")) == 1 })
-		if got := List(context.Background(), h.beam, named); len(got) != 0 {
+		if got := List(context.Background()); len(got) != 0 {
 			t.Error(c.name, "shown as if it still waited:", got)
 		}
 		c.do(h)
@@ -304,7 +302,7 @@ func TestTheLauncherIsGone(t *testing.T) {
 
 func TestList(t *testing.T) {
 	h := setUp(t, true)
-	if got := List(context.Background(), h.beam, named); got != nil {
+	if got := List(context.Background()); got != nil {
 		t.Error(got)
 	}
 	if _, err := os.Stat(h.dir()); !errors.Is(err, os.ErrNotExist) {
@@ -314,7 +312,7 @@ func TestList(t *testing.T) {
 	h.set("bedroom", 3600)
 	os.WriteFile(filepath.Join(h.dir(), "Not-A-TV.json"), []byte("{}"), 0o600)
 	os.WriteFile(filepath.Join(h.dir(), "broken.json"), []byte("{"), 0o600)
-	got := List(context.Background(), h.beam, named)
+	got := List(context.Background())
 	if len(got) != 2 || got[0].TV != "bedroom" || got[1].TV != "living" || got[1].In < 2690 || got[1].In > 2700 {
 		t.Error(got)
 	}
@@ -323,15 +321,15 @@ func TestList(t *testing.T) {
 	}
 	// Past its time it's left a while to go off, and then systemd is asked
 	clockAt(t, 2700*time.Second+time.Minute)
-	if got := List(context.Background(), h.beam, named); len(got) != 2 || got[1].In != 0 {
+	if got := List(context.Background()); len(got) != 2 || got[1].In != 0 {
 		t.Error(got)
 	}
 	clockAt(t, 2700*time.Second+3*time.Minute)
-	if got := List(context.Background(), h.beam, named); len(got) != 2 {
+	if got := List(context.Background()); len(got) != 2 {
 		t.Error("systemd still has it:", got)
 	}
 	h.stub("systemctl", "exit 3")
-	if got := List(context.Background(), h.beam, named); len(got) != 1 || h.record("living") != nil {
+	if got := List(context.Background()); len(got) != 1 || h.record("living") != nil {
 		t.Error(got, h.record("living"))
 	}
 }
@@ -344,94 +342,31 @@ func TestOneThatNeverFinished(t *testing.T) {
 	if err := (held{h.dir()}).write(r); err != nil {
 		t.Fatal(err)
 	}
-	if List(context.Background(), h.beam, named); h.record("living") == nil {
+	if List(context.Background()); h.record("living") == nil {
 		t.Error("cleared while it may be turning the TV off")
 	}
 	clockAt(t, 20*time.Minute)
-	if List(context.Background(), h.beam, named); h.record("living") != nil {
+	if List(context.Background()); h.record("living") != nil {
 		t.Error("still there")
 	}
 }
 
-// old writes a timer as the Python sleep.py left it.
-func (h *home) old(tv string, secs float64, more map[string]any) *record {
-	h.t.Helper()
-	r := map[string]any{"tv": tv, "token": "abc123abc123", "at": clock() + secs, "seconds": int(secs)}
-	for k, v := range more {
-		r[k] = v
-	}
-	data, _ := json.Marshal(r)
-	os.MkdirAll(h.dir(), 0o700)
-	if err := os.WriteFile(recordFile(h.dir(), tv), data, 0o600); err != nil {
-		h.t.Fatal(err)
-	}
-	return h.record(tv)
-}
-
-func TestOneSetBeforeTheUpgrade(t *testing.T) {
+// A record that doesn't say which TV it's for, or what turns it off, is no timer.
+func TestARecordWithoutItsTV(t *testing.T) {
 	h := setUp(t, true)
-	unit := map[string]any{"via": "systemd", "unit": "beam-sleep-living-abc123abc123"}
-	r := h.old("living", 1800, unit)
-	// Two at once, or ten: one timer, for the same time
-	var wg sync.WaitGroup
-	for range 10 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			if got := List(context.Background(), h.beam, named); len(got) != 1 || got[0].In < 1780 {
-				t.Error(got)
-			}
-		}()
+	r := h.set("living", 1800)
+	r.Is = nil
+	if err := (held{h.dir()}).write(r); err != nil {
+		t.Fatal(err)
 	}
-	wg.Wait()
-	is := h.record("living")
-	if is == nil || is.At != r.At || is.Seconds != 1800 || is.Beam != h.beam || is.Is == nil || *is.Is != lgTV || is.Token == r.Token || is.Via != "systemd" {
-		t.Fatal(is)
-	}
-	if n := strings.Count(strings.Join(h.runs("systemd"), "\n"), "--on-calendar="); n != 1 {
-		t.Error(n, "timers")
-	}
-	if got := h.runs("systemctl"); fmt.Sprint(got) != "[--user stop beam-sleep-living-abc123abc123.timer]" {
+	if got := List(context.Background()); len(got) != 0 {
 		t.Error(got)
 	}
-	if h.fire("living", r.Token); len(h.runs("beam")) != 0 {
-		t.Error("the old one went off")
+	if code := h.fire("living", r.Token); code != 0 || len(h.runs("beam")) != 0 {
+		t.Error("it went off:", code, h.runs("beam"))
 	}
-	if h.fire("living", is.Token); len(h.runs("beam")) != 1 {
-		t.Error("the new one didn't")
-	}
-
-	// Without a beam to run it's left as it is, and an old one can be cancelled
-	r = h.old("living", 1800, unit)
-	if got := List(context.Background(), "", named); len(got) != 1 || !same(held{h.dir()}, r) {
-		t.Error(got, h.record("living"))
-	}
-	if was, _ := Cancel(context.Background(), "living"); !was {
-		t.Error(was)
-	}
-
-	// No TV has exactly that name now: it isn't set again
-	if List(context.Background(), h.beam, func(string) *TV { return nil }); h.record("living") != nil && !same(held{h.dir()}, r) {
-		t.Error(h.record("living"))
-	}
-
-	// Its time came before anybody looked: nothing goes off late, and then it's gone
-	h.stub("systemctl", "exit 3")
-	r = h.old("living", -30, unit)
-	if List(context.Background(), h.beam, named); !same(held{h.dir()}, r) {
-		t.Error(h.record("living"))
-	}
-	h.old("living", -300, unit)
-	if got := List(context.Background(), h.beam, named); len(got) != 0 || h.record("living") != nil {
-		t.Error(got, h.record("living"))
-	}
-
-	// One that can't be set again stays as it was
-	h.stub("systemd-run", "exit 1")
-	Self = []string{filepath.Join(h.root, "gone")}
-	r = h.old("living", 1800, unit)
-	if got := List(context.Background(), h.beam, named); len(got) != 1 || !same(held{h.dir()}, r) {
-		t.Error(got, h.record("living"))
+	if r = h.set("living", 1800); r == nil || len(List(context.Background())) != 1 {
+		t.Error("another can't be set in its place:", r)
 	}
 }
 
@@ -461,7 +396,7 @@ func TestWithoutSystemd(t *testing.T) {
 	if sid, _ := syscall.Getpgid(r.PID); sid != r.PID {
 		t.Error("it would end with the terminal:", sid)
 	}
-	if got := List(context.Background(), h.beam, named); len(got) != 1 || got[0].In < 3590 {
+	if got := List(context.Background()); len(got) != 1 || got[0].In < 3590 {
 		t.Error(got)
 	}
 	second := h.set("living", 7200)
@@ -489,7 +424,7 @@ func TestWithoutSystemd(t *testing.T) {
 	r.PID = os.Getpid()
 	(held{h.dir()}).write(r)
 	(held{h.dir()}).stop(r)
-	if got := List(context.Background(), h.beam, named); len(got) != 0 || h.record("living") != nil {
+	if got := List(context.Background()); len(got) != 0 || h.record("living") != nil {
 		t.Error(got)
 	}
 }
@@ -509,7 +444,7 @@ func TestTheClock(t *testing.T) {
 	var mu sync.Mutex
 	later := -time.Hour // and set back, it waits for the time it was given
 	now = func() time.Time { mu.Lock(); defer mu.Unlock(); return time.Now().Add(later) }
-	if got := List(context.Background(), h.beam, named); len(got) != 1 || got[0].In < 3590 {
+	if got := List(context.Background()); len(got) != 1 || got[0].In < 3590 {
 		t.Error(got)
 	}
 }
@@ -605,17 +540,13 @@ func TestCurrent(t *testing.T) {
 	if _, ok := Current("living", r.Token); ok {
 		t.Error("cancelled")
 	}
-	old := h.old("living", 60, map[string]any{"via": "systemd", "unit": "beam-sleep-living-abc123abc123"})
-	if _, ok := Current("living", old.Token); ok {
-		t.Error("one of sleep.py's, which knew no more than the name")
-	}
 }
 
 // What the timer's beam gets of this one's environment isn't what the TVs were then.
 func TestTheWaitingProcesssEnvironment(t *testing.T) {
 	h := setUp(t, false)
-	h.stub("beam", `echo "$BEAM_TV$BEAM_TV_HOST$BEAM_TV_living$BEAM_CORE_API_SEEN$BEAM_NO_CORE|$KEPT" >> "$HOME/beam-runs"`)
-	for _, k := range []string{"BEAM_TV", "BEAM_TV_HOST", "BEAM_TV_living", "BEAM_CORE_API_SEEN", "BEAM_NO_CORE"} {
+	h.stub("beam", `echo "$BEAM_TV$BEAM_TV_HOST$BEAM_TV_living|$KEPT" >> "$HOME/beam-runs"`)
+	for _, k := range []string{"BEAM_TV", "BEAM_TV_HOST", "BEAM_TV_living"} {
 		t.Setenv(k, "old")
 	}
 	t.Setenv("KEPT", "kept")
@@ -671,10 +602,6 @@ func TestWhoMayStartOne(t *testing.T) {
 			}
 			if !same(held{h.dir()}, r) {
 				t.Error("the one it had is gone:", why)
-			}
-			h.old("bedroom", 1800, map[string]any{"via": "systemd", "unit": "beam-sleep-bedroom-abc123abc123"})
-			if List(context.Background(), h.beam, named); h.record("bedroom").Beam != "" {
-				t.Error("sleep.py's was set again:", why)
 			}
 			if len(h.runs("systemd")) != before {
 				t.Error("systemd was asked:", why)

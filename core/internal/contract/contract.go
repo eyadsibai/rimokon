@@ -125,9 +125,6 @@ func shortTemp() string {
 }
 
 func setUp(programs Programs) (err error) {
-	if impl := os.Getenv("BEAM_IMPL"); impl != "" && impl != "go" {
-		return fmt.Errorf("the contract suite now tests Go beam only: BEAM_IMPL=%q", impl)
-	}
 	run.programs, run.hostEnv = programs, os.Environ()
 	if run.self, err = os.Executable(); err != nil {
 		return err

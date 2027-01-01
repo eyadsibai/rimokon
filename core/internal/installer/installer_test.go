@@ -254,7 +254,6 @@ func TestOptionsAndBuildOnly(t *testing.T) {
 		t.Fatalf("unknown option: %d, %q, %q", got, out.String(), diagnostic.String())
 	}
 	f := newFixture(t)
-	t.Setenv("BEAM_NO_CORE", "1")
 	f.env.Home = "" // build-only needs no home at all
 	f.commands.tools["omarchy-restart-shell"] = true
 	f.commands.restartErr = fakeExit(9)

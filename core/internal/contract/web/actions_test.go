@@ -315,14 +315,12 @@ func TestTheEnvironmentACommandRunsIn(t *testing.T) {
 	env := w.env()
 	for _, k := range []string{
 		"BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS", "BEAM_SPEAKER", "BEAM_SPEAKER_KIND",
-		"BEAM_SCRIPT", "BEAM_ERRFILE", "BEAM_LOG_CMD", "BEAM_WEB_NO_CORE",
+		"BEAM_SCRIPT", "BEAM_ERRFILE", "BEAM_LOG_CMD",
 	} {
 		_, ok := env[k]
 		if ok {
 			t.Errorf("unexpected %s in command environment", k)
 		}
 	}
-	_, legacy := env["BEAM_NO_CORE"]
-	equals(t, legacy, false)
 	equals(t, slices.Contains(strings.Split(env["PATH"], ":"), w.Path("bin")), true)
 }

@@ -271,11 +271,6 @@ func TestMediaIsForTheCurrentTVOrTheOneItIsTold(t *testing.T) {
 			equals(t, w.status()["pinned"], len(options) != 0)
 			w.api("media", object{"cmd": "play"})
 			w.lastCommand(slices.Concat([]string{"beam"}, options, []string{"tv", "play"}), "")
-			env := w.env()
-			_, noCore := env["BEAM_NO_CORE"]
-			equals(t, noCore, false)
-			_, ok := env["BEAM_WEB_NO_CORE"]
-			equals(t, ok, false)
 		})
 	}
 }

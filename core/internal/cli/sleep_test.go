@@ -136,17 +136,11 @@ func TestSleepOffDoesntSuggestSettingsValuesInTheJournal(t *testing.T) {
 	rewrite(t, home, "TOKEN="+private+"\nCAST_DIR=$TOKEN\nBEAM_TV_living=\"lg 127.0.0.8\"\n")
 	conf := filepath.Join(home, "config", "beam", "config.toml")
 	want := "rimokon: " + conf + ":1: invalid TOML settings\n"
-	for _, legacy := range []bool{false, true} {
-		args := []string{sleeptimer.Hidden, "off", "living"}
-		if !legacy {
-			args = append(args, token(t, home))
-		}
-		if code, out, errs := run(args...); code != 1 || out != "" || errs != want {
-			t.Errorf("legacy=%v: exit %d, stdout %q, stderr %q", legacy, code, strings.ReplaceAll(out, private, "<fixture>"), strings.ReplaceAll(errs, private, "<fixture>"))
-		}
-		if os.Getenv(config.RedactSettingValuesEnv) != "" {
-			t.Error("the timer left the journal's setting-value filter in its caller's environment")
-		}
+	if code, out, errs := run(sleeptimer.Hidden, "off", "living", token(t, home)); code != 1 || out != "" || errs != want {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, strings.ReplaceAll(out, private, "<fixture>"), strings.ReplaceAll(errs, private, "<fixture>"))
+	}
+	if os.Getenv(config.RedactSettingValuesEnv) != "" {
+		t.Error("the timer left the journal's setting-value filter in its caller's environment")
 	}
 }
 
@@ -196,8 +190,7 @@ func TestSleepOffOnlyTheTVItWasSetFor(t *testing.T) {
 	}
 }
 
-// Off after a cancel, or with another timer's token, does nothing; with none it's one that the
-// Python sleep.py set, which knew the name alone: exactly that name.
+// Off after a cancel, or with another timer's token, does nothing, and with none it isn't a command.
 func TestSleepOffTokens(t *testing.T) {
 	refuseLocalPorts(t, "127.0.0.1", 3001)
 	home, run := sleepHome(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.1'\n")
@@ -210,13 +203,8 @@ func TestSleepOffTokens(t *testing.T) {
 	if code, _, errs := run(sleeptimer.Hidden, "off", "living", tok); code != 0 || errs != "" {
 		t.Error(code, errs)
 	}
-	if code, _, errs := run(sleeptimer.Hidden, "off", "living"); code != 1 {
-		t.Error("not asked:", code, errs)
-	}
-	for _, name := range []string{"liv", "lg", "Living"} {
-		if code, _, errs := run(sleeptimer.Hidden, "off", name); code != 2 {
-			t.Error(name, code, errs)
-		}
+	if code, _, errs := run(sleeptimer.Hidden, "off", "living"); code != 2 {
+		t.Error(code, errs)
 	}
 }
 

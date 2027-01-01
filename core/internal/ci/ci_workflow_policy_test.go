@@ -233,7 +233,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		ciWorkflowContains(t, "overlapping fixed-port check", step,
 			"if: needs.plan.outputs.twice != 'false' && matrix.shard == 'other'", "working-directory: core", "RIMOKON_BIN: ${{ github.workspace }}/.local/bin/beam",
 			`RIMOKON_CONTRACT_STRICT: "1"`, `RIMOKON_TEST_OWN_NETWORK: "1"`, "selected='"+selected+"'", "& one=$!", "& two=$!", "wait \"$one\" || status=1", "wait \"$two\" || status=1", "exit \"$status\"")
-		ciWorkflowExcludes(t, "overlapping fixed-port check", step, "BEAM_IMPL", "test-shards.py")
+		ciWorkflowExcludes(t, "overlapping fixed-port check", step, "test-shards.py")
 		if strings.Count(step, fixedPortsRun) != 2 {
 			t.Error("both overlapping contract runs must use the exact scoped tests")
 		}
