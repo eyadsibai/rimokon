@@ -2,49 +2,18 @@
 
 package frontend
 
-import (
-	"strings"
-	"testing"
-)
+import "testing"
 
-// Linux checks the app's event wiring, and the native Mac suite exercises it
-// against the LG simulator with the actual Swift Store and RemoteSession.
+// The native Mac suite runs the app's Store and RemoteSession against the LG simulator. These look at
+// the source, for what no test there was seen to catch a fault in yet (#864).
 func TestMacPipeVolumeWiring(t *testing.T) {
 	session := read(t, "macos", "Sources", "Beam", "RemoteSession.swift")
-	for _, want := range []string{
-		`m["volume"]`, `m["muted"]`, "TVPipeVolume(m)", "wanted && pipeReady",
-		"store?.applyTVVolume", "menuStore?.applyTVVolume", `m["target"]`, `target.str("endpoint")`, "audioTarget = nil", "func rebindAudio(", `"--wake-on-open"`, `"--wake-target="`, "!targetProtocol", `pipeReady &&`, `store?.tvAudioTarget == audioTarget`, `if targetProtocol && store?.pipeTargetSupported != true`,
-		`func send(_ line: String) {` + "\n" + `        guard canSend`,
-		`private func flushPointer() {` + "\n" + `        guard canSend`,
-		`func move(dx: Double, dy: Double, pxPerMs: Double) {` + "\n" + `        guard canSend`,
-		`guard !typingNeedsFreshStart else { return }` + "\n" + `        guard canSend`,
-		"CFGetTypeID(volume) != CFBooleanGetTypeID()", "CFGetTypeID(mute) == CFBooleanGetTypeID()",
-	} {
+	for _, want := range []string{"wanted && pipeReady", "pipeReady &&", "audioTarget = nil"} {
 		if !wired(session, want) {
 			t.Errorf("the Mac pipe lacks %s", want)
 		}
 	}
-	store := read(t, "macos", "Sources", "Beam", "Store.swift")
-	_, apply, ok := strings.Cut(store, "func applyTVVolume(")
-	if !ok {
-		t.Fatal("missing TV volume event handler")
-	}
-	apply, _, _ = strings.Cut(apply, "// MARK: app buttons")
-	for _, want := range []string{"guard tvAudioTarget == target, !hasSonos", "if !tvMuteInFlight", "if !volumeChangePending || pendingVolumeTarget != target"} {
-		if !wired(apply, want) {
-			t.Errorf("the Mac volume event lacks %s", want)
-		}
-	}
-	for _, want := range []string{`tv.keys.contains("endpoint")`, `tv.str("endpoint")`, `latestTVMuteToken == token`, `pendingTVMutes.removeAll()`, `refresh(reconcile: true)`, `if reconcile { refreshQueued = true }`, `if refreshQueued {`, `refreshQueued = false` + "\n" + `                    refresh()`, `audioTarget != previousAudioTarget`} {
-		if !wired(store, want) {
-			t.Errorf("the Mac audio reconciliation lacks %s", want)
-		}
-	}
-	if !wired(store, "audioRevision == tvAudioRevision") {
-		t.Error("a stale status snapshot can overwrite a newer pipe volume")
-	}
-	view := read(t, "macos", "Sources", "Beam", "RemoteView.swift")
-	if !wired(view, "session.rebindAudio(to: store.tvAudioTarget)") {
-		t.Error("the remote's pipe doesn't follow the TV to another address")
+	if !wired(read(t, "macos", "Sources", "Beam", "Store.swift"), "audioTarget != previousAudioTarget") {
+		t.Error("a status from another address doesn't end what waited for the one before")
 	}
 }

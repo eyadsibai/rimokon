@@ -76,6 +76,7 @@ struct AppTests {
         ("a remote that leaves its TV", leavingATV),
         ("what ends a held key", lettingGo),
         ("a key held on the keyboard", heldOnTheKeyboard),
+        ("a click in the text box ends a held key", typingEndsAHold),
     ]
 
     // MARK: the Store
@@ -824,6 +825,19 @@ struct AppTests {
         withExtendedLifetime(session) {}
     }
 
+    @MainActor
+    static func typingEndsAHold() async throws {
+        Fake.answer(kind: "androidtv", volume: 12)
+        Fake.pipeSays(holds)
+        let menu = try await opened()
+        let (shown, session) = try await remoteWithHolds(menu)
+        defer { shown.close() }
+        try check(session.press("UP") != nil, "the key was refused")
+        try await until("the hold") { Fake.sent() == ["hold UP"] }
+        try check(shown.clickInTheTextBox(), "no text box to type in")
+        try await until("its end") { Fake.sent() == ["hold UP", "release UP"] }
+    }
+
     // MARK: choosing an output
 
     /// The current TV and the speakers: another TV is the TV picker's.
@@ -1024,6 +1038,9 @@ final class Shown {
                 && Mirror(reflecting: view).children.contains { $0.label == "key" && $0.value as? String == name }
         }
     }
+
+    /// The text box gets the keyboard, as with a click in it.
+    func clickInTheTextBox() -> Bool { all(NSTextField.self).first(where: \.isEditable).map { window.makeFirstResponder($0) } ?? false }
 
     /// What each menu in the window offers.
     func menus() -> [[String]] { all(NSPopUpButton.self).map(\.itemTitles) }
