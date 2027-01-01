@@ -46,6 +46,7 @@ struct AppTests {
         ("a speaker's mute, volume and playback", speakerControls),
         ("a receiver's own level", receiver),
         ("a level that nobody said", levelUnsaid),
+        ("a TV that isn't paired", notPaired),
         ("choosing a speaker and going back", choosing),
         ("a speaker that's gone", speakerGone),
         ("another speaker's answer", anotherSpeakersAnswer),
@@ -150,6 +151,26 @@ struct AppTests {
             try check(store.volumeText == "30", "the level being set is \(store.volumeText)")
             try await until("the level") { settled(store) && store.volumeText == "—" }
         }
+    }
+
+    /// It's said to be that (#884) in the panel, and in the remote's window, whose pipe's own error says less.
+    @MainActor
+    static func notPaired() async throws {
+        Fake.says(tv: Fake.den(volume: nil, paired: false))
+        Fake.pipeFails("lgtv: pairing refused: 403 User denied access")
+        defer { Fake.pipeFails("") }
+        let store = try await opened(polls: false)
+        try check(store.statusLine == "Not paired: run rimokon pair", "the panel says \(store.statusLine)")
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the pipe to fail") { !session.error.isEmpty }
+        try check(session.line(store) == store.statusLine, "the remote says \(session.line(store))")
+        Fake.says(tv: Fake.den(volume: 12))
+        store.refresh()
+        try await until("a TV that's paired") { settled(store) && !store.notPaired }
+        try check(session.line(store) == session.error, "the remote still says \(session.line(store))")
     }
 
     @MainActor
@@ -826,6 +847,9 @@ enum Fake {
         write("status.json", status)
         write("status-code", "0")
     }
+
+    /// The pipe ends at once from now on, saying this; "": it's the TV's again.
+    static func pipeFails(_ says: String) { write("pipe-says", says) }
 
     /// How the next moves go: the exit code, and what's said.
     static func move(_ code: Int, _ says: String) {
