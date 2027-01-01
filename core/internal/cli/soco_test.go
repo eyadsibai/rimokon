@@ -157,15 +157,48 @@ func TestSocoThatCannotRun(t *testing.T) {
 	}
 }
 
+// What soco-cli writes comes in pieces, cut anywhere. No removal and no cut may leave a control
+// character, of one byte or of two (U+009B is what ESC [ is), and no letter may be lost to a cut.
 func TestWithoutControls(t *testing.T) {
-	var all []byte
-	for i := range 256 {
-		all = append(all, byte(i))
+	var ascii string
+	for r := range rune(0x80) {
+		ascii += string(r)
 	}
-	var b bytes.Buffer
-	n, err := withoutControls{&b}.Write(all)
-	if want := "\t\n" + string(all[0x20:0x7f]) + string(all[0x80:]); n != 256 || err != nil || b.String() != want {
-		t.Errorf("%d %v %q", n, err, b.String())
+	for _, c := range []struct {
+		what   string
+		writes []string
+		want   string
+	}{
+		{"every ASCII character", []string{ascii}, "\t\n" + ascii[0x20:0x7f]},
+		{"two-byte controls", []string{"caf\u00e9\u009b2J\u0085 \u00a0ok"}, "caf\u00e92J \u00a0ok"},
+		{"an escape inside another's bytes", []string{"a\xc2\x1b\x9b2J"}, "a\ufffd\ufffd2J"},
+		{"a control cut in two", []string{"a\xc2", "\x9b2J"}, "a2J"},
+		{"a cut, then an escape", []string{"a\xc2", "\x1b", "\x9b2J"}, "a\ufffd\ufffd2J"},
+		{"an Arabic title cut inside a letter", []string{"فير\xd9", "\x88ز\n"}, "فيروز\n"},
+		{"an emoji a byte at a time", []string{"\xf0", "\x9f", "\x8e", "\xb5"}, "\U0001f3b5"},
+		{"cut at the end", []string{"a\xe2\x82"}, "a\ufffd\ufffd"},
+		{"nothing at all", []string{"", "\x1b", ""}, ""},
+	} {
+		var b strings.Builder
+		f := withoutControls{w: &b}
+		for _, p := range c.writes {
+			if n, err := f.Write([]byte(p)); n != len(p) || err != nil {
+				t.Errorf("%s: Write(%q) = %d, %v", c.what, p, n, err)
+			}
+		}
+		if err := f.flush(); err != nil || b.String() != c.want {
+			t.Errorf("%s: %q, %v, want %q", c.what, b.String(), err, c.want)
+		}
+	}
+}
+
+// A question has no newline at its end: it's there before the answer, not once the program ends.
+func TestWithoutControlsHoldsNoPrompt(t *testing.T) {
+	var b strings.Builder
+	f := withoutControls{w: &b}
+	f.Write([]byte("Which one, é? "))
+	if b.String() != "Which one, é? " {
+		t.Errorf("%q", b.String())
 	}
 }
 

@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -81,22 +80,23 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 }
 
 // Configuration alone does not detect a replacement at the same address.
-func (d *activityTarget) identity(ctx context.Context, s *config.Dict, keys []string) string {
+func (d *activityTarget) identity(ctx context.Context, s *config.Dict) string {
+	var uid string
 	if d.audio != nil {
 		endpoint, ok := d.audio.(device.ActivityEndpoint)
 		if !ok {
 			return ""
 		}
-		uid, err := endpoint.ActivityIdentity(ctx)
+		var err error
+		uid, err = endpoint.ActivityIdentity(ctx)
 		if err != nil || uid == "" {
 			return ""
 		}
-		keys = append(slices.Clone(keys), uid)
 	}
-	return outputGeneration(d.name, s, keys)
+	return outputGeneration(d.name, s, uid)
 }
 
-func (d *activityTarget) ops(keys []string) activityIO {
+func (d *activityTarget) ops() activityIO {
 	ops := activityIO{
 		outputs: d.outputs,
 		read:    d.read, write: d.write, check: d.check,
@@ -107,7 +107,7 @@ func (d *activityTarget) ops(keys []string) activityIO {
 			}
 			check, stop := context.WithTimeout(context.Background(), 2*time.Second)
 			defer stop()
-			return d.identity(check, s, keys)
+			return d.identity(check, s)
 		},
 	}
 	// A TV revision cannot protect a separate speaker. A linked room

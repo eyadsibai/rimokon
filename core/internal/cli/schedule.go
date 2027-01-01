@@ -414,13 +414,21 @@ func sceneChoice(words []string) string {
 }
 
 func compileSchedule(s *config.Dict, root schedule.Selection, words []string) (schedule.Plan, error) {
+	return compileActions(s, root, words, bindScheduleAction)
+}
+
+type actionBinder func(*config.Dict, schedule.Selection, []string) (schedule.Action, error)
+
+// Timers and MQTT share the scene reader, selector binding, expansion
+// limits and file digests. Each decides which actions it's safe to expose.
+func compileActions(s *config.Dict, root schedule.Selection, words []string, bind actionBinder) (schedule.Plan, error) {
 	root, words, err := scheduleSelector(root, words)
 	if err != nil {
 		return schedule.Plan{}, err
 	}
 	plan := schedule.Plan{Root: root, Scene: sceneChoice(words)}
 	if plan.Scene == "" {
-		a, err := bindScheduleAction(s, root, words)
+		a, err := bind(s, root, words)
 		if err != nil {
 			return schedule.Plan{}, err
 		}
@@ -462,7 +470,7 @@ func compileSchedule(s *config.Dict, root schedule.Selection, words []string) (s
 						err = expand(inner, target, stack)
 					} else {
 						var a schedule.Action
-						a, err = bindScheduleAction(s, target, words)
+						a, err = bind(s, target, words)
 						if err == nil {
 							plan.Actions = append(plan.Actions, a)
 							if len(plan.Actions) > 64 {
@@ -473,7 +481,7 @@ func compileSchedule(s *config.Dict, root schedule.Selection, words []string) (s
 				}
 			}
 			if err != nil {
-				return fmt.Errorf("scheduled scene line %d: %w", i+1, err)
+				return fmt.Errorf("scheduled scene %q line %d: %w", name, i+1, err)
 			}
 		}
 		return nil
@@ -633,6 +641,12 @@ func runSchedulePlanWithClock(ctx context.Context, plan schedule.Plan, now func(
 	if err := validateSchedule(s, plan); err != nil {
 		return err
 	}
+	return applyReviewed(ctx, s, plan, deadline, now, run)
+}
+
+// applyReviewed runs only a plan already matched against its approval.
+// Its caller supplies the pinned settings and the allowed device actions.
+func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, deadline time.Time, now func() time.Time, run func(context.Context, *config.Dict, schedule.Action) error) error {
 	for _, a := range plan.Actions {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -670,8 +684,21 @@ func runScheduleAction(ctx context.Context, d *config.Dict, a schedule.Action) e
 	return runBoundAction(ctx, d, a)
 }
 
-// runBoundAction leaves the environment as it is, for a program that does other things
-// meanwhile. Nothing is looked for: discovery has to be off, and the TV stays at its address.
+// boundTV pins the saved endpoint and never prompts an unattended worker.
+func boundTV(cfg device.Config) (device.Driver, error) {
+	cfg.Pinned = true
+	drv, err := device.Open(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if p, ok := drv.(device.Prompter); ok {
+		p.PromptTo(io.Discard)
+	}
+	return drv, nil
+}
+
+// runBoundAction leaves the environment as it is when more than
+// one device can be working. Never resolve a default here.
 func runBoundAction(ctx context.Context, d *config.Dict, a schedule.Action) error {
 	if a.Target.Type == "speaker" {
 		cfg, _ := speakerOf(d)
@@ -692,16 +719,10 @@ func runBoundAction(ctx context.Context, d *config.Dict, a schedule.Action) erro
 			return errors.New("unsupported scheduled speaker action")
 		}
 	}
-	cfg := device.Config{Name: d.Value("name"), Kind: d.Value("kind"), Host: d.Value("host"), Fields: map[string]string{}, Pinned: true}
-	for _, k := range d.Keys() {
-		cfg.Fields[k] = d.Value(k)
-	}
-	drv, err := device.Open(cfg)
+	cfg := tvConfig(d.Value("name"), d)
+	drv, err := boundTV(cfg)
 	if err != nil {
 		return err
-	}
-	if p, ok := drv.(device.Prompter); ok {
-		p.PromptTo(io.Discard)
 	}
 	if a.Command == "on" {
 		if w, ok := drv.(device.Waker); ok {

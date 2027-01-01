@@ -109,6 +109,7 @@ type Options struct {
 	Moonlight       bool          // Moonlight is sideloaded on it (com.limelight.webos), as the wireless screen needs
 	DottedAppName   bool          // a launcher title containing a dot, distinct from its ID
 	ExtraApp        [2]string     // one more app in the launcher, by its ID and title
+	ExtraInput      [2]string     // one more input, by its ID and label
 	HomeDashboard   bool          // the launcher lists Home Dashboard, but not the Home screen
 	WOL             bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
 	// LoadTransition is what the renderer says while it loads a video it's told to play from its
@@ -381,6 +382,7 @@ type Sim struct {
 	noSeeks      int             // it refuses so many more (RefuseSeeks)
 	noLoads      int             // and doesn't take so many videos (FailLoads)
 	loadFault    string
+	names        func(uri string) string // how its renderer names what's on (Names)
 	goOff        func()
 	running      map[string]bool
 	searched     bool // YouTubeSearch is one, though it may be ""
@@ -667,6 +669,10 @@ func (s *Sim) State() State {
 // ClockStands has the DLNA renderer report a frozen position while playback continues.
 func (s *Sim) ClockStands(on bool) { s.player.ClockStands(on) }
 
+// VideosEnd has its renderer read each video whole, and stop by itself at the end that's in it (an MP4's). Without
+// it, it stands there, still PLAYING. Call it before anything plays.
+func (s *Sim) VideosEnd() { s.player.Get = nil }
+
 // Loading is where its renderer is in the load Options.LoadTransition has it go through:
 // "stale", "stopped", "unknown" or "running" (as Load has them); for a video it has played
 // before, "stopped" or "still" (PLAYING, its clock said to be at 0:00); or "" when it isn't
@@ -701,6 +707,14 @@ func (s *Sim) FailLoads(n int, fault string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.noLoads, s.loadFault = n, fault
+}
+
+// Names has its renderer name what's on another way than it was told: uri is that, "" for nothing (#824).
+// as mustn't ask the simulator anything.
+func (s *Sim) Names(as func(uri string) string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.names = as
 }
 
 // seekRefused is whether it refuses this one. The lock is held.

@@ -404,7 +404,7 @@ jobs:
           go-version: '1.27.5'
           cache: false
 
-      # ffmpeg makes the clip that's cast, yt-dlp reads the link; unprivileged namespaces for tests/e2e/run
+      # ffmpeg makes the clip that's cast, yt-dlp reads the link, poppler draws the PDF; unprivileged namespaces for tests/e2e/run
       - uses: ./.github/actions/apt-media-cache
         id: media-archives
       - name: ffmpeg, yt-dlp and user namespaces
@@ -412,10 +412,11 @@ jobs:
         env:
           APT_ARCHIVE_CACHE: ${{ steps.media-archives.outputs.path }}
         run: |
-          .github/apt-install.sh --no-install-recommends ffmpeg yt-dlp
+          .github/apt-install.sh --no-install-recommends ffmpeg yt-dlp poppler-utils
           command -v ffmpeg >/dev/null
           command -v ffprobe >/dev/null
           command -v yt-dlp >/dev/null
+          command -v pdftoppm >/dev/null
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
 
       - name: End-to-end tests against the simulator

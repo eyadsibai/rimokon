@@ -490,11 +490,18 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		for n := range inputs {
 			list = append(list, s.inputDevice(n))
 		}
+		if extra := s.opts.ExtraInput; extra[0] != "" {
+			list = append(list, simkit.Dict("id", extra[0], "label", extra[1], "port", len(inputs)+1, "connected", true, "appId", inputApp(extra[0])))
+		}
 		return ok("devices", list)
 	case "ssap://tv/switchInput":
 		asked := p.Get("inputId")
 		if unhashable(asked) {
 			return false
+		}
+		if extra := s.opts.ExtraInput[0]; extra != "" && asked == extra {
+			s.foreground(inputApp(extra))
+			return ok()
 		}
 		for _, in := range inputs {
 			if asked == in.id {

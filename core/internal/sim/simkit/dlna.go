@@ -440,3 +440,14 @@ func (c stallConn) Read(b []byte) (int, error) {
 	c.SetReadDeadline(time.Now().Add(fetchStall))
 	return c.Conn.Read(b)
 }
+
+var namedURI = regexp.MustCompile(`<(CurrentURI|TrackURI)>([^<]*)</`)
+
+// NameOther has a reply to GetMediaInfo or GetPositionInfo name what's on the TV another way: as gives
+// that for the address it would name. Some TVs may give an address back in another form, or none.
+func NameOther(reply string, as func(uri string) string) string {
+	return namedURI.ReplaceAllStringFunc(reply, func(was string) string {
+		m := namedURI.FindStringSubmatch(was)
+		return "<" + m[1] + ">" + EscapeXML(as(html.UnescapeString(m[2]))) + "</"
+	})
+}

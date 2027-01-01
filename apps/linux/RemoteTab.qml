@@ -15,8 +15,10 @@ ColumnLayout {
   property alias box: typeBox
   property alias pad: touchpad
   // In a short window something gives way: this TV's video to a cast, and both to the list of inputs
+  // and to what a search found
   readonly property bool playsShown: (castOn.shown || playbar.shown)
-    && !(touchpad.listNeeds > 0 && middle.height < touchpad.listNeeds + spacing + plays.implicitHeight)
+    && !(needed > 0 && middle.height < needed + spacing + plays.implicitHeight)
+  readonly property real needed: youtube.ytShown ? Style.space(72) : touchpad.listNeeds
 
   visible: remote.tab === "remote" && !remote.speakerMode
   Layout.fillWidth: true

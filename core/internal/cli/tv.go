@@ -265,13 +265,13 @@ func (c *command) driverApps(ctx context.Context, l device.AppLister, asJSON boo
 		print(apps)
 	case note != "":
 		for _, a := range apps {
-			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 14), a.ID)
+			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 14), textfmt.Printable(a.ID))
 		}
 		fmt.Fprintln(c.stderr, note)
 	default:
 		slices.SortStableFunc(apps, func(a, b device.App) int { return strings.Compare(py.Lower(a.Name), py.Lower(b.Name)) })
 		for _, a := range apps {
-			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 24), a.ID)
+			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 24), textfmt.Printable(a.ID))
 		}
 	}
 	return 0

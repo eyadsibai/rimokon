@@ -214,6 +214,9 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 		fmt.Fprintf(out, "would run all %d %s journeys: %s\n", len(journeys), mode, strings.Join(names, ", "))
 	} else {
 		fmt.Fprintf(out, "would run %d of the %d %s journeys (RIMOKON_E2E_RUN=%s): %s\n", len(chosen), len(journeys), mode, pattern, strings.Join(names, ", "))
+		if text := expected(chosen); text != "" {
+			fmt.Fprintln(out, "expected: "+text)
+		}
 	}
 	return nil
 }

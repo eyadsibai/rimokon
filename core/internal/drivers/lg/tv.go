@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
@@ -434,7 +435,7 @@ func (tv *TV) awaitRegistration(quiet bool, keyfile string, wait time.Duration) 
 			if strings.HasPrefix(said, "403 ") { // "403 User denied access"
 				why = device.ErrPairDenied
 			}
-			return device.Wrap(device.ErrRefused, "pairing refused: "+said, why)
+			return device.Wrap(device.ErrRefused, "pairing refused: "+textfmt.Printable(said), why)
 		}
 		if prompts {
 			prompted = device.ErrPairPromptTimeout
@@ -522,7 +523,7 @@ func refusal(resp message) error {
 		}
 		for _, v := range []any{resp.Get("error"), payload.Get("errorText")} {
 			if py.Truthy(v) {
-				return tvError{text: py.Str(v), code: code}
+				return tvError{text: textfmt.Printable(py.Str(v)), code: code}
 			}
 		}
 		return tvError{text: py.ValueRepr(resp), code: code}

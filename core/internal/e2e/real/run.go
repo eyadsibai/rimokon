@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
 )
@@ -173,6 +174,9 @@ func runJourneys(ctx context.Context, intent Intent, sources Sources, parent str
 	if beforeJourneys != nil {
 		beforeJourneys(r)
 	}
+	if text := expected(journeys); text != "" {
+		fmt.Fprintln(diagnostic, "e2e: expected: "+text)
+	}
 	previous := "saving the TV's state"
 	for _, j := range journeys {
 		if ctx.Err() != nil {
@@ -192,6 +196,7 @@ func runJourneys(ctx context.Context, intent Intent, sources Sources, parent str
 			return errors.Join(append(results.failures, err)...)
 		}
 		fmt.Fprintf(out, "RUN %s\n", j.name)
+		started := time.Now()
 		journeyErr := j.run(ctx, r, diagnostic)
 		if ctx.Err() != nil {
 			return interrupted(j.name, journeyErr)
@@ -238,6 +243,9 @@ func runJourneys(ctx context.Context, intent Intent, sources Sources, parent str
 			results.stoppedAfter = j.name
 			results.print(out)
 			return errors.Join(results.failures...)
+		}
+		if aboutSeconds[j.name] > 0 && intent.run != nil {
+			fmt.Fprintf(diagnostic, "e2e: %s took %.0f s, putting the TV back included\n", j.name, time.Since(started).Seconds())
 		}
 		var skip skipped
 		switch {

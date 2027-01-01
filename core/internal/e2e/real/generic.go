@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 )
@@ -22,34 +23,34 @@ func simulatorOnly(reason string) func(context.Context, *runner, io.Writer) erro
 	return func(context.Context, *runner, io.Writer) error { return skipped{reason} }
 }
 
-// The generic real-TV suite is the directed journeys and nineteen more. Its
+// The generic real-TV suite is the directed journeys and twenty-six more. Its
 // power journeys require the same wake opt-in. The screenshot, public
 // YouTube, 4K, peek and Developer Mode cases are individually authorized;
-// the four simulator-only cases skip, and the last eight run only when
+// the four simulator-only cases skip, and the last fifteen run only when
 // RIMOKON_E2E_RUN names them.
-var genericJourneys = append(append([]journey{}, directedJourneys...),
-	journey{"power_off_with_quick_start_is_standby", simulatorOnly("whether a real TV has Quick Start+ on is its own setting")},
-	journey{"sleep_timer_turns_the_tv_off", simulatorOnly("this one lets the timer fire")},
-	journey{"type_into_a_text_field", simulatorOnly("typing needs a text field open on the TV, which these tests won't go looking for")},
-	journey{"close_youtube_a_phone_cast_to", simulatorOnly("the phone's cast is the test sending DIAL's launch to the simulator")},
-	journey{"screenshot", screenshotJourney},
-	journey{"youtube", publicYouTubeJourney},
-	journey{"netflix_movie", netflixMovieJourney},
-	journey{"cast_a_public_link_to_the_end", castPublicLinkToTheEnd},
-	journey{"cast_a_converted_4k60_link", castConverted4K},
-	journey{"peek_then_ctrl_c", peekThenInterrupt},
-	journey{"devmode_status_is_read_only", developerModeJourney},
+var genericJourneys = slices.Concat(directedJourneys, []journey{
+	{"power_off_with_quick_start_is_standby", simulatorOnly("whether a real TV has Quick Start+ on is its own setting")},
+	{"sleep_timer_turns_the_tv_off", simulatorOnly("this one lets the timer fire")},
+	{"type_into_a_text_field", simulatorOnly("typing needs a text field open on the TV, which these tests won't go looking for")},
+	{"close_youtube_a_phone_cast_to", simulatorOnly("the phone's cast is the test sending DIAL's launch to the simulator")},
+	{"screenshot", screenshotJourney},
+	{"youtube", publicYouTubeJourney},
+	{"netflix_movie", netflixMovieJourney},
+	{"cast_a_public_link_to_the_end", castPublicLinkToTheEnd},
+	{"cast_a_converted_4k60_link", castConverted4K},
+	{"peek_then_ctrl_c", peekThenInterrupt},
+	{"devmode_status_is_read_only", developerModeJourney},
 	// Without "cast" in their names, RIMOKON_E2E_RUN=cast doesn't add their 12 minutes.
-	journey{"timing_of_starts", castStarts(5)},
-	journey{"timing_of_pauses", castTiming(timePauses(10))},
-	journey{"timing_of_quick_pauses", castTiming(timeQuickPauses(3))},
-	journey{"timing_of_seeks", castTiming(timeSeeks(90, 40, 120, 60, 150, 80, 130, 35, 117, 70))},
-	journey{"timing_of_seeks_then_pauses", castTiming(timeSeeksThenPauses(90, 40, 120, 60))},
-	journey{"timing_of_jumps_while_paused", castTiming(timePausedJumps(jumpsWhilePaused...))},
+	{"timing_of_starts", castStarts(5)},
+	{"timing_of_pauses", castTiming(timePauses(10))},
+	{"timing_of_quick_pauses", castTiming(timeQuickPauses(3))},
+	{"timing_of_seeks", castTiming(timeSeeks(90, 40, 120, 60, 150, 80, 130, 35, 117, 70))},
+	{"timing_of_seeks_then_pauses", castTiming(timeSeeksThenPauses(90, 40, 120, 60))},
+	{"timing_of_jumps_while_paused", castTiming(timePausedJumps(jumpsWhilePaused...))},
 	// Nor "timing" or "power": it turns the TV off and on five times.
-	journey{"starts_after_on", castAfterOn(0, 2*time.Second, 4*time.Second, 6*time.Second, 9*time.Second)},
-	journey{"key_answers", keyAnswers(20)},
-)
+	{"starts_after_on", castAfterOn(0, 2*time.Second, 4*time.Second, 6*time.Second, 9*time.Second)},
+	{"key_answers", keyAnswers(20)},
+}, askedJourneys)
 
 func pngFile(path string) error {
 	file, err := os.Open(path)

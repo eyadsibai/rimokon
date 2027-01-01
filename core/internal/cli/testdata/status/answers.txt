@@ -696,29 +696,23 @@ colons inside, --json
         "playing": null,
 a second line
   lg roku unknown:
-    tv:      Den
-    TV
+    tv:      Den TV
     power:   Active
-    app:     netflix
-    more
+    app:     netflix more
     input:   HDMI 1
     volume:  20 |
     exit 0
   samsung:
-    tv:      Den
-    TV
+    tv:      Den TV
     power:   Active
-    app:     netflix
-    more
+    app:     netflix more
     input:   HDMI 1
     volume: 20
     exit 0
   androidtv chromecast dlna cec:
-    tv:      Den
-    TV
+    tv:      Den TV
     power:   Active
-    app:     netflix
-    more
+    app:     netflix more
     input:   HDMI 1
     volume:  20
     exit 0
