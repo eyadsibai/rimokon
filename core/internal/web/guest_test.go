@@ -589,3 +589,74 @@ func TestAGuestLinkOpenedWhileTheSettingsAreSaved(t *testing.T) {
 		}
 	}
 }
+
+// A link keeps to its TV. What Rimokon learns by itself about that one is no change; what would be
+// another TV ends it, also when it's only learned after the link was made.
+func TestAGuestLinkKeepsToItsTV(t *testing.T) {
+	const mac, another = "02:00:00:00:00:42", "02:00:00:00:00:99"
+	conf := func(host, mac, more string) string {
+		if mac != "" {
+			mac = "mac = '" + mac + "'\n"
+		}
+		return "kind = 'lg'\nhost = '" + host + "'\n" + mac + more
+	}
+	const old, moved = "127.0.0.2", "127.0.0.3"
+	for name, c := range map[string]struct {
+		made string
+		then []string
+		ends bool // with the last of them
+	}{
+		"a new address":                     {conf(old, mac, ""), []string{conf(moved, mac, "")}, false},
+		"another spelling":                  {conf(old, mac, ""), []string{conf(moved, "02-00-00-00-00-42", "")}, false},
+		"a port found again":                {conf(old, mac, ""), []string{conf(old, mac, "adbport = 5556\n")}, false},
+		"another TV at the address":         {conf(old, mac, ""), []string{conf(old, another, "")}, true},
+		"another TV elsewhere":              {conf(old, mac, ""), []string{conf(moved, another, "")}, true},
+		"elsewhere, without a MAC":          {conf(old, mac, ""), []string{conf(moved, "", "")}, true},
+		"another setting":                   {conf(old, mac, ""), []string{conf(moved, mac, "speaker = 'sound'\n")}, true},
+		"elsewhere, never with a MAC":       {conf(old, "", ""), []string{conf(moved, "", "")}, true},
+		"a MAC learned":                     {conf(old, "", ""), []string{conf(old, mac, "")}, false},
+		"a MAC learned with a new address":  {conf(old, "", ""), []string{conf(moved, mac, "")}, true},
+		"a MAC learned, then a new address": {conf(old, "", ""), []string{conf(old, mac, ""), conf(moved, mac, "")}, true},
+		"a MAC learned, then another TV's":  {conf(old, "", ""), []string{conf(old, mac, ""), conf(old, another, "")}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := guestServer(t, c.made)
+			must(t, pair.Save(pair.Path("lg", "living", "client-key"), "key"))
+			_, key := pass(t, s, time.Hour, 40)
+			tv, host := &slowTV{}, ""
+			s.connect = func(_ context.Context, c device.Config) (device.Session, error) {
+				host = c.Host + " " + c.Field("host")
+				return tv, nil
+			}
+			for i, now := range c.then {
+				must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+now)))
+				want := 200
+				if c.ends && i == len(c.then)-1 {
+					want = 403
+				}
+				if code, a := pressed(s, key, "key", `{"key":"up"}`); code != want {
+					t.Fatalf("after %q it answers %d: %s", now, code, a.Error)
+				}
+			}
+			if at := strings.Contains(c.then[len(c.then)-1], moved); !c.ends && at && host != moved+" "+moved {
+				t.Errorf("the press went to %q", host)
+			}
+			if c.ends {
+				must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+c.made)))
+				if code, _ := pressed(s, key, "key", `{"key":"up"}`); code != 403 {
+					t.Error("it's back with the first settings")
+				}
+			}
+		})
+	}
+	t.Run("a new address and another pairing", func(t *testing.T) {
+		s := guestServer(t, conf(old, mac, ""))
+		must(t, pair.Save(pair.Path("lg", "living", "client-key"), "key"))
+		p, _ := pass(t, s, time.Hour, 40)
+		must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+conf(moved, mac, ""))))
+		must(t, pair.Save(pair.Path("lg", "living", "client-key"), "another"))
+		if s.good(p) != errOver {
+			t.Error("it goes on")
+		}
+	})
+}

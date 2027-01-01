@@ -502,6 +502,29 @@ func TestAGuestStaysWithTheTV(t *testing.T) {
 	})
 }
 
+// The router gives the TV another address: the link goes on there, as its MAC address says it's the same.
+func TestAGuestLinkGoesWithItsTV(t *testing.T) {
+	w := newRemote(t)
+	sim := contract.NewSim(t, func() (contract.Simulator, error) {
+		return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
+	})
+	var s samsung.State
+	sim.State(&s)
+	conf := func(host string) {
+		w.ConfigTOML(fmt.Sprintf("[tv.living]\nkind = 'samsung'\nhost = %q\nmac = %q\n", host, s.MAC))
+	}
+	conf(sim.Host())
+	equals(t, w.Beam("-t", "living", "tv", "pair").Code, 0)
+	conf("127.0.0.9")
+	w.start(startWeb{})
+	g := w.guest("3h", 40)
+	conf(sim.Host())
+	equals(t, w.req("GET", "/guest", nil, g.head).code, 200)
+	equals(t, g.does("key", object{"key": "up"})["ok"], true)
+	sim.State(&s)
+	equals(t, len(s.Keys), 1)
+}
+
 // What's learned while a guest uses a TV is saved for that TV, not for the default one.
 func TestAGuestsTVKeepsItsOwnAddress(t *testing.T) {
 	if contract.OneLoopback() {
