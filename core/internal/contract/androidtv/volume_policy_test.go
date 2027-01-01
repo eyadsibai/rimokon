@@ -199,7 +199,7 @@ func TestVolumePolicyAndroidTurnsUpWithinTheLimit(t *testing.T) {
 		{"key", nil, []string{"key", "VOLUMEUP"}, 6, ""},
 		{"a level, steps of 1", nil, []string{"vol", "10"}, 10, "10\n"},
 		{"the limit, steps of 2", to{"volume_step": 2}, []string{"vol", "50"}, 47, "47\n"},
-		{"the limit, steps of 7", to{"volume_step": 7}, []string{"vol", "50"}, 40, "40\n"},
+		{"the limit, steps of 7", to{"volume": 12, "volume_step": 7}, []string{"vol", "50"}, 40, "40\n"},
 		{"each level on the way", to{"volume_step": 4, "volume_glide": true}, []string{"vol", "50"}, 45, "45\n"},
 		// The limit is a number on the TV's own scale, as status shows it, not a share of its loudest
 		{"a TV that goes to 60", to{"max": 60, "volume_step": 2}, []string{"vol", "50"}, 47, "47\n"},
@@ -224,11 +224,12 @@ func TestVolumePolicyAndroidStopsTurningUp(t *testing.T) {
 		level int
 		err   string
 	}{
-		{"too near the limit", to{"volume": 41}, 41, "volume limit is 50 right now, and the volume is 41"},
-		{"a press goes too far", to{"volume": 5, "volume_step": 12}, 17, "from 5 to 17, further than the 10 allowed for"},
-		{"a late report", to{"volume": 5, "volume_delay": 1.5}, 6, "no louder level was reported in time"},
-		{"no report", to{"volume": 5, "volume_delay": 600}, 6, "no louder level was reported in time"},
-		{"no key taken", to{"volume": 5, "refuse_keys": true}, 5, "no louder level was reported in time"},
+		{"too near the limit", to{"volume": 41, "volume_step": 10}, 41, "volume limit is 50 right now, and the volume is 41"},
+		{"a clipped press", to{"volume": 5, "volume_step": 12}, 0, "set a level once by hand"},
+		{"zero already", to{"volume": 0}, 0, "remove the limit for this device"},
+		{"a late report", to{"volume": 5, "volume_delay": 1.5}, 4, "no lower level was reported in time"},
+		{"no report", to{"volume": 5, "volume_delay": 600}, 4, "no lower level was reported in time"},
+		{"no key taken", to{"volume": 5, "refuse_keys": true}, 5, "no lower level was reported in time"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := androidLimit(t)
@@ -246,7 +247,7 @@ func TestVolumePolicyAndroidAsLoudAsItGoes(t *testing.T) {
 	h := androidLimit(t)
 	h.sim.Set(to{"max": 15, "volume": 12})
 	h.Beam("vol", "40").Want(0, "15\n", "")
-	h.wantKeys("VOLUME_UP", "VOLUME_UP", "VOLUME_UP")
+	h.wantKeys("VOLUME_DOWN", "VOLUME_UP", "VOLUME_UP", "VOLUME_UP", "VOLUME_UP")
 }
 
 // An app's startup volume must be reached exactly, so it isn't tried with keys.
@@ -260,12 +261,25 @@ func TestVolumePolicyAndroidAppStartupStaysStrict(t *testing.T) {
 
 func TestVolumePolicyAndroidPipeTurnsUp(t *testing.T) {
 	h := androidLimit(t)
-	h.sim.Set(to{"volume": 38})
+	h.sim.Set(to{"volume": 47})
 	p := h.started()
 	p.send("key VOLUMEUP", "key VOLUMEUP", "key VOLUMEUP", "key VOLUMEUP", "key LEFT")
-	h.Until("the key after them", func() bool { return len(h.keys()) >= 4 || p.Ended() })
-	h.wantKeys("VOLUME_UP", "VOLUME_UP", "VOLUME_UP", "DPAD_LEFT")
-	if got := p.finish(); strings.Count(got, "volume limit is 50 right now, and the volume is 41") != 1 {
+	h.Until("the key after them", func() bool { return len(h.keys()) >= 10 || p.Ended() })
+	h.wantKeys("VOLUME_DOWN", "VOLUME_UP", "VOLUME_UP",
+		"VOLUME_DOWN", "VOLUME_UP", "VOLUME_UP",
+		"VOLUME_DOWN", "VOLUME_UP", "VOLUME_UP", "DPAD_LEFT")
+	if got := p.finish(); strings.Count(got, "volume limit is 50 right now") != 1 {
 		t.Errorf("pipe refusal = %q", got)
 	}
+}
+
+func TestAndroidMeasuresBeforeTheFirstUp(t *testing.T) {
+	h := androidLimit(t)
+	h.sim.Set(to{"volume": 40, "volume_step": 12})
+	r := h.Beam("vol", "up")
+	h.wantKeys("VOLUME_DOWN", "VOLUME_UP")
+	if got := *h.state().Volume; got != 40 {
+		t.Errorf("one up exceeded the limit of 50: at %d", got)
+	}
+	r.WantMatch(1, "^$", "(?s).*volume limit is 50 right now.*")
 }

@@ -430,3 +430,108 @@ func TestMQTTLoginStaysOutOfDoctorAndTheLog(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// sleepingLG uses the real LG target and emulates only the receipt of
+// its wake packet. The sealed test doesn't open a UDP listener.
+type sleepingLG struct {
+	mqtt.Device
+	tv *simlg.Sim
+}
+
+func (d sleepingLG) Set(ctx context.Context, key, v string) error {
+	if err := d.Device.Set(ctx, key, v); err != nil {
+		return err
+	}
+	if key == "power" && v == "ON" {
+		// The sealed runner suppresses the datagram; use the driver's
+		// accepted-wake marker, so an ignored ON can't pass this trial.
+		marks, err := filepath.Glob(filepath.Join(config.StateDir(), "lg-wake-*"))
+		if err != nil || len(marks) != 1 {
+			return mqtt.ErrRefused
+		}
+		return d.tv.Set(map[string]any{"power": "on"})
+	}
+	return nil
+}
+
+// HA needs both the bridge and the power entity online before it can
+// publish ON. Run the real command handler even while SSAP is asleep.
+func TestMQTTPowerSwitchWakesASilentTV(t *testing.T) {
+	sandbox(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nmac='"+simlg.DefaultMAC+"'\n")
+	t.Setenv("RIMOKON_TEST_NO_WOL", "1")
+	tv, err := simlg.Start(simlg.Options{Host: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tv.Close()
+	pairLG(t, "den", "127.0.0.1")
+	if err := tv.Set(map[string]any{"power": "off"}); err != nil {
+		t.Fatal(err)
+	}
+	room := mqtt.Export{Kind: "tv", Name: "den"}
+	settings := mqtt.Profile{Broker: "mqtts://broker.example:8883", Export: []mqtt.Export{room}}
+	targets := exported(t, room)
+	targets[0].Device = sleepingLG{targets[0].Device, tv}
+	x, err := mqtt.Review(settings, filepath.Join(t.TempDir(), "discovery.json"), targets)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bus := &bridgeBus{values: map[string]string{}, messages: make(chan mqtt.Message), lost: make(chan struct{})}
+	ctx, stop := context.WithCancel(t.Context())
+	availability := x.Availability
+	served := make(chan error, 1)
+	go func() { served <- x.Serve(ctx, bus, time.Minute) }()
+	defer func() { stop(); <-served }()
+	eventually(t, "first poll", func() bool { return bus.has(availability, "online") })
+	if !bus.has("/power/available", "online") || !bus.has("/power/state", "OFF") {
+		t.Fatal("Home Assistant can't turn on a sleeping TV: the switch isn't available and off")
+	}
+	for _, field := range []string{"mute", "volume", "app", "playback"} {
+		if !bus.has("/"+field+"/available", "offline") || !bus.has("/"+field+"/state", "") {
+			t.Errorf("sleeping TV supplied %s", field)
+		}
+	}
+	// Polling must not wake it. Switch on by the discovered topic;
+	// only the actual TV reading after that should enable the level.
+	if tv.State().Power != "off" {
+		t.Fatal("a poll woke the TV")
+	}
+	bus.deliver(t, "/power/set", "ON")
+	eventually(t, "the simulated LG to wake", func() bool { return tv.State().Power == "Active" })
+	eventually(t, "an observed ON and volume", func() bool { return bus.has("/power/state", "ON") && bus.has("/volume/available", "online") })
+}
+
+func TestMQTTSilenceNeedsAWakeAddress(t *testing.T) {
+	for _, tc := range []struct{ name, extra string }{
+		{"no MAC", ""},
+		{"no receiver", "mac='" + strings.Repeat("00:", 5) + "00" + "'\n"},
+		{"group address", "mac='" + strings.Repeat("ff:", 5) + "ff'\n"},
+		{"remote route", "remote=true\nmac='" + simlg.DefaultMAC + "'\n"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			sandbox(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n"+tc.extra)
+			target := exported(t, mqtt.Export{Kind: "tv", Name: "den"})[0]
+			if power := target.Device.Observe(t.Context())["power"]; power != "" {
+				t.Errorf("offered %q for a TV we cannot wake", power)
+			}
+		})
+	}
+}
+
+func TestMQTTDoesNotGuessPowerWhenAnotherReadingCameThrough(t *testing.T) {
+	sandbox(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nmac='"+simlg.DefaultMAC+"'\n")
+	tv, err := simlg.Start(simlg.Options{Host: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tv.Close()
+	pairLG(t, "den", "127.0.0.1")
+	if err := tv.Set(map[string]any{"app": "netflix", "errors": map[string]any{"ssap://com.webos.service.tvpower/power/getPowerState": "401 refused"}}); err != nil {
+		t.Fatal(err)
+	}
+	target := exported(t, mqtt.Export{Kind: "tv", Name: "den"})[0]
+	got := target.Device.Observe(t.Context())
+	if got["power"] != "" || got["app"] != "netflix" {
+		t.Errorf("power was refused but the foreground answered: %v", got)
+	}
+}

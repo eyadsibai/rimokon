@@ -189,14 +189,19 @@ func TestScreenPairAgain(t *testing.T) {
 	h.Beam("pair").Want(0, "paired.\n", prompt)
 }
 
-func TestScreenTVOffBeforeUsage(t *testing.T) {
+func TestScreenUsageBeforeTheTVIsOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
 	for _, args := range [][]string{
-		{"open", "https://example.com"}, {"open"}, {"type", "hi"}, {"type"}, {"gridtype", "x"}, {"gridtype"},
-		{"shot"}, {"shot", "x.gif"}, {"peek", "soon"}, {"play"}, {"rew"},
+		{"open", "https://example.com"}, {"type", "hi"}, {"gridtype", "x"}, {"shot"}, {"play"}, {"rew"},
 	} {
 		h.Beam(args...).WantMatch(1, "", unreachable(h.host))
+	}
+	// A mistake in the command is said first, whether the TV is on or not
+	for _, args := range [][]string{{"open"}, {"type"}, {"gridtype"}, {"shot", "x.gif"}, {"peek", "soon"}} {
+		if r := h.Beam(args...); r.Code != 2 || r.Out != "" || strings.Contains(r.Err, "not reachable") {
+			t.Errorf("beam %q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
+		}
 	}
 	h.Beam("pair").WantMatch(1, "", strings.Replace(unreachable(h.host), ` Is it on\? Try: rimokon on`, "", 1)+regexp.QuoteMeta("The TV's address answers, but refuses the remote's port.\n"+
 		"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\nTry: turn the TV on, then check that setting under Network.\n"))
@@ -243,9 +248,7 @@ func TestScreenDispatch(t *testing.T) {
 			{"box", "shot"}, {"box", "peek"}, {"box", "play"}, {"box", "rew"}, {"box", "pair"}, {"box", "devmode", "status"},
 		} {
 			g := h.Beam(args...)
-			if args[1] == "devmode" {
-				g.Want(1, "", "beam: devmode is for LG webOS TVs only\n")
-			} else if g.Code != 1 || !strings.Contains(g.Err, "is set up for casting only") {
+			if g.Code != 2 || !strings.HasPrefix(g.Err, "beam: the box (dlna) can't ") {
 				t.Errorf("beam %v exited %d: %q", args, g.Code, g.Err)
 			}
 		}

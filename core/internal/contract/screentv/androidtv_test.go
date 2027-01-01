@@ -292,7 +292,7 @@ func TestAndroidTV_NothingToGoBackTo(t *testing.T) {
 func TestAndroidTV_MoonlightIsntInstalled(t *testing.T) {
 	h, tv := newATV(t, true)
 	tv.adb(map[string]string{"installed": ""})
-	h.ok(extended+"beam: Moonlight isn't installed on the TV; install it from Google Play (Moonlight Game "+
+	h.ok(extended+"rimokon: Moonlight isn't installed on the TV; install it from Google Play (Moonlight Game "+
 		"Streaming)\nInstall Moonlight on the TV from Google Play (Moonlight Game Streaming), then pair once: rimokon "+
 		"screen pair\n", "", "on")
 	if !h.SunshineRuns() {
@@ -553,7 +553,7 @@ func TestAndroidTV_ATVThatNeverAnswers(t *testing.T) {
 	h.Reset("default = 'living'", "tv.living.kind = 'androidtv'", "tv.living.host = '127.250.250.250'")
 	h.paired()
 	r := h.Screen("on")
-	if r.Code != 0 || r.Err != noAnswerYet || !strings.HasPrefix(r.Out, extended+waiting+"beam: TV at ") ||
+	if r.Code != 0 || r.Err != noAnswerYet || !strings.HasPrefix(r.Out, extended+waiting+"rimokon: TV at ") ||
 		contains(r.Out, "Install") {
 		t.Errorf("on: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}

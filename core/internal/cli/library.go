@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
@@ -91,7 +92,7 @@ func (b *beam) library(args []string) int {
 			fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), text)
 		}
 		b.logErr = cmp.Or(b.logErr, library.LogText(err))
-		return 1
+		return exitcode.Of(err.Error())
 	}
 	return 0
 }

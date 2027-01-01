@@ -127,6 +127,11 @@ func (c *command) findApp(ctx context.Context, s device.Session, name string, wo
 	if py.Strip(q) == "" {
 		return app, c.usage("no app named; see: " + tvCommand + " apps")
 	}
+	if screens, ok := s.(device.SystemScreens); ok {
+		if a, found := screens.SystemScreen(literal); found {
+			return a, 0
+		}
+	}
 	if apps == nil {
 		var err error
 		if apps, err = s.Apps(ctx); err != nil {
@@ -337,6 +342,16 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 		return code
 	}
 	defer s.Close()
+	if screens, ok := s.(device.SystemScreens); ok {
+		if a, found := screens.SystemScreen(strings.Join(words, " ")); found {
+			msg, err := screens.LeaveScreen(ctx, a, home)
+			if err != nil {
+				return c.gone("close", err)
+			}
+			fmt.Fprintln(c.stdout, msg)
+			return 0
+		}
+	}
 	apps, err := s.Apps(ctx)
 	if err != nil {
 		return c.gone("close", err)

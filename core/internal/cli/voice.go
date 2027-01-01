@@ -3,10 +3,10 @@ package cli
 import (
 	"fmt"
 	"io"
-	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -16,19 +16,16 @@ func say(w io.Writer, msg any) {
 	fmt.Fprintf(w, "%s: %s\n", naming.Command(), textfmt.PrintableLines(fmt.Sprint(msg)))
 }
 
-// die says msg, and is the exit code: 2 after a usage line, as for every mistake in a command, else 1.
+// die says msg, and is the exit code.
 func (b *beam) die(msg string) int {
 	say(b.stderr, msg)
-	if strings.HasPrefix(msg, "usage: ") {
-		return 2
-	}
-	return 1
+	return exitcode.Of(msg)
 }
 
 // usage says what a command takes, or what's wrong with what it was given: exit 2.
 func (b *beam) usage(msg string) int {
 	say(b.stderr, msg)
-	return 2
+	return exitcode.Mistake
 }
 
 // A voice is what differs between the kinds of TV in the words of their commands: what each takes, and

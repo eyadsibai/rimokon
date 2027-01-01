@@ -1,9 +1,9 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strings"
@@ -288,15 +288,12 @@ func (c *command) tvUnknown(args []string) int {
 }
 
 func (c *command) tvHelp() int {
-	io.WriteString(c.stdout, tvHelpForKind(c.kind))
+	fmt.Fprint(c.stdout, tvHelpForKind(c.kind))
 	return 0
 }
 
 func tvHelpForKind(kind string) string {
-	if h := voiceOf(kind).help; h != "" {
-		return h
-	}
-	return lgHelp()
+	return strings.TrimSuffix(cmp.Or(voiceOf(kind).help, lgHelp()), "\n") + "\n"
 }
 
 const dlnaHelp = `rimokon tv — a TV set up for DLNA casting.

@@ -126,21 +126,37 @@ func TestInstallBeam_ElsewhereNixThenHomebrewThenTheGuide(t *testing.T) {
 	contains(t, out, "https://github.com/eyadsibai/rimokon#install")
 }
 
-func TestInstallBeam_ThePanelInstallsInsteadOfLinking(t *testing.T) {
-	panel := qml(t, "Panel")
-	excludes(t, panel, "openUrlExternally")
-	contains(t, panel, `Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", root.installCommand])`, "if (media.missingCli) root.runInstall()")
-	contains(t, section(t, panel, `label: strings.t("panel.install")`, "}"), "onActivated: root.runInstall()")
+// The widget can be there before the program. Its panel installs Rimokon in a terminal, and goes on
+// by itself once it's there, however it came.
+func TestPanelInstallsRimokonAndGoesOn(t *testing.T) {
+	const install = "Install Rimokon (Enter)"
+	looks, calls := usePanel(t, map[string]string{"": panelDen, "-not-yet": ""}, []string{"hurry", "see " + install, "idle", "once " + install}, "TV ON")
+	for i, l := range looks[1:4] {
+		if !l.has(install, "RIMOKON ISN'T INSTALLED YET") || l.Switches != 0 {
+			t.Errorf("look %d, before the program is there: %+v", i+1, l)
+		}
+	}
+	if l := looks[4]; l.has(install) || !l.has("living room") && !l.has("den") {
+		t.Errorf("once it is there: %+v", l)
+	}
+	ran, asked, _ := strings.Cut(calls, "\n")
+	contains(t, ran, "terminal: ", "rimokon-bin")
+	contains(t, asked, "status --json\n")
+	excludes(t, calls, "remote --window\n")
 }
 
-func TestInstallBeam_ItKeepsLookingForBeamWithoutFlippingThePanel(t *testing.T) {
-	panel := qml(t, "Panel")
-	timer := section(t, panel, "id: installDone", "\n  }")
-	contains(t, timer, "running: media.missingCli", "interval: fastTries > 0 ? 20000 : 120000")
-	excludes(t, timer, "recheck")
-	contains(t, section(t, panel, "id: beamProbe", "\n  }"), `command: ["sh", "-c", "command -v beam >/dev/null"]`, "if (code === 0 && media.missingCli) media.recheck()")
-	rejects(t, panel, `missingCli\s*=[^=]`)
-	contains(t, qmlFunction(t, panel, "runInstall"), "if (media.missingCli) installDone.restart()")
+// What kept the remote from opening is said, and isn't remembered: the next press asks again. That
+// it can is remembered, so the press after that doesn't.
+func TestPanelAsksAgainWhetherTheRemoteOpens(t *testing.T) {
+	const remote, fine = "once Remote (Enter)", "see Touchpad, keys, typing, casting"
+	_, calls := usePanel(t, map[string]string{"": panelDen, "-window": "rimokon: the remote window needs Quickshell (qs)"},
+		[]string{"see The remote needs Quickshell (pacman -S quickshell)", "idle", remote, fine, "idle", remote, "idle"}, "den")
+	if n := strings.Count(calls, "remote --window --check\n"); n != 2 {
+		t.Errorf("asked whether the remote opens %d times, want 2:\n%s", n, calls)
+	}
+	if n := strings.Count(calls, "-t =den remote --window\n"); n != 2 {
+		t.Errorf("opened the remote %d times, want 2:\n%s", n, calls)
+	}
 }
 
 func TestTidy_CommonsIsImportedAndUsedOneWay(t *testing.T) {

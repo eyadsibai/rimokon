@@ -330,7 +330,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 	case name == "relative_volume" && len(args) == 1:
 		step, ok := signedNumber(args[0])
 		if !ok {
-			return c.usage("usage: relative_volume <+/-N>")
+			return c.usage("usage: " + sonosUsage[name])
 		}
 		do = func(cmd device.SonosCommander) error { return cmd.RelativeVolume(ctx, step) }
 	case name == "mute" && len(args) == 0:

@@ -232,7 +232,7 @@ func TestTheScenesTV(t *testing.T) {
 	h.File("config/beam/keys/lg1.lg-devmode-token", "abcdefgh1\n", 0o600)
 	scene(t, h, "renew", "devmode renew\n")
 	h.Beam("renew").WantMatch(1, `> beam devmode renew\n`, `(?s).*developer\.lge\.com.*`) // lg1's, not box's
-	h.Beam("-t", "box", "renew").Want(1, "> beam devmode renew\n", "beam: devmode is for LG webOS TVs only\n")
+	h.Beam("-t", "box", "renew").Want(2, "> beam devmode renew\n", "beam: the box (dlna) can't use LG's Developer Mode\n")
 
 }
 

@@ -125,7 +125,7 @@ func TestWhichTV_AWordThatNamesNoTVIsAnUnknownCommand(t *testing.T) {
 	h := newTwoTVs(t)
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("bedroom", "lg", h.host2), tvSettings("bed2", "lg", nowhere))
 	for _, word := range []string{"kitchen", "be", "lg"} {
-		h.Beam(word, "vol").Want(1, "", "beam: unknown command or scene '"+word+"' (rimokon --help, rimokon scenes)\n")
+		h.Beam(word, "vol").Want(2, "", "beam: unknown command or scene '"+word+"' (rimokon --help, rimokon scenes)\n")
 	}
 	h.wantVols(12, 12)
 }

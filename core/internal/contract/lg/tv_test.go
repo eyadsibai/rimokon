@@ -186,5 +186,5 @@ func TestCommands_HelpAndUnknown(t *testing.T) {
 	if r.Code != 0 || r.Out == "" || r.Err != "" {
 		t.Errorf("rimokon help: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
-	h.Beam("nope", "x").Want(1, "", "beam: unknown command or scene 'nope' (rimokon --help, rimokon scenes)\n")
+	h.Beam("nope", "x").Want(2, "", "beam: unknown command or scene 'nope' (rimokon --help, rimokon scenes)\n")
 }

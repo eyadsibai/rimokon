@@ -69,13 +69,13 @@ func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 
 // searchAnywhere is beam youtube search for any TV, or none, but --on-tv on an LG TV
 // (youtubeSearch's): the results listed here, or that another kind's screen can't show them.
-func (b *beam) searchAnywhere(ctx context.Context, args []string, kind string) int {
+func (b *beam) searchAnywhere(ctx context.Context, args []string, name, kind string) int {
 	q, onTV, ok := b.searchArgs(args)
 	if !ok {
 		return 2
 	}
 	if onTV {
-		return b.usage(fmt.Sprintf("a YouTube search can't be shown on the screen of a %s TV; without --on-tv it's listed here", kind))
+		return cannot(b.stderr, name, kind, "show a YouTube search on its screen; without --on-tv it's listed here")
 	}
 	return b.searchHere(ctx, strings.NewReader(q+"\n"))
 }
@@ -203,7 +203,7 @@ func (c *command) searchOn(ctx context.Context, catching *catching, s device.Ses
 	}
 	y, ok := s.(device.YouTubeSearcher)
 	if !ok {
-		return c.cantDo("show a YouTube search on its screen")
+		return c.cantDo("show a YouTube search on its screen; without --on-tv it's listed here")
 	}
 	// Ctrl-C ends it at once, whatever request it waits on (the session closes behind it)
 	type searched struct {

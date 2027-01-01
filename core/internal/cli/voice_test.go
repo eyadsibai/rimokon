@@ -748,7 +748,7 @@ func TestWhatAsksNothingOfTheTV(t *testing.T) {
 		code      int
 		out, errs string
 	}{
-		{[]string{"youtube", "search", "--on-tv", "x"}, 2, "", "rimokon: a YouTube search can't be shown on the screen of a cec TV; " +
+		{[]string{"youtube", "search", "--on-tv", "x"}, 2, "", "rimokon: the desk (cec) can't show a YouTube search on its screen; " +
 			"without --on-tv it's listed here\n"},
 		{[]string{"desk", "apps"}, 0, "favourites (apps) on desk (cec)\n" +
 			"  --  Netflix          HDMI-CEC can't open apps\n  --  YouTube          HDMI-CEC can't open apps\n" +

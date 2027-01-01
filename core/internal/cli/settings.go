@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
@@ -372,5 +373,5 @@ func (b *beam) failed(err error) int {
 		errors.As(err, &unsafe) {
 		return 2
 	}
-	return 1
+	return exitcode.Of(err.Error())
 }

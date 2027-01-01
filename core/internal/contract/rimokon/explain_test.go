@@ -226,7 +226,7 @@ func TestExplainIncompleteAndRefusal(t *testing.T) {
 		t.Errorf("a TV with an address and no kind isn't the LG at it: %+v", noKind)
 	}
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n")
-	refusal := readExplain(t, h.Beam("explain", "--json", "app", "netflix"), 1)
+	refusal := readExplain(t, h.Beam("explain", "--json", "app", "netflix"), 2)
 	if refusal.Complete || len(refusal.Targets) != 1 || refusal.Targets[0].Capability != "unsupported" {
 		t.Fatalf("unsupported app: %+v", refusal)
 	}
@@ -280,11 +280,7 @@ func TestExplainSelectorGrammar(t *testing.T) {
 	}
 	for _, args := range [][]string{{"explain", "--json", "-t", "removed", "menu"}, {"explain", "--json", "tv", "fixture-unknown-secret"}} {
 		r := h.Beam(args...)
-		code := 1
-		if args[2] == "-t" {
-			code = 2
-		}
-		plan := readExplain(t, r, code)
+		plan := readExplain(t, r, 2)
 		if plan.Complete || plan.Error == "" || strings.Contains(r.Out+r.Err, "fixture-unknown-secret") {
 			t.Errorf("invalid route output: %+v", plan)
 		}

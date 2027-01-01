@@ -307,7 +307,7 @@ func TestHoldReleasesTheKey(t *testing.T) {
 
 func TestPairNeedsNoKey(t *testing.T) {
 	h := newTV(t)
-	h.Run("rimokon", "pair").Want(0, "Roku needs no pairing\n", "")
+	h.Run("rimokon", "pair").Want(2, "", "rimokon: the living (roku) can't pair; it works without\n")
 	h.wantNoEffects()
 }
 

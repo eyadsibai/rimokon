@@ -319,8 +319,8 @@ func TestSleep_WhatsRefused(t *testing.T) {
 		{[]string{"--in=1h", "30m"}, "usage: rimokon tv off --in <time>"}, {[]string{"--cancel", "now"}, "usage: rimokon tv off --cancel"}} {
 		h.Beam(append([]string{"tv", "off"}, c.args...)...).Want(2, "", "beam: "+c.why+"\n")
 	}
-	h.Beam("-t", "box", "tv", "off", "--in", "1h").Want(1, "", "beam: box is set up for casting only, so rimokon can't turn it off\n")
-	h.Beam("-t", "kitchen", "tv", "off", "--in", "1h").Want(1, "", "beam: kitchen is a Google Cast device, which rimokon can't turn off\n")
+	h.Beam("-t", "box", "tv", "off", "--in", "1h").Want(2, "", "beam: the box (dlna) can't turn off\n")
+	h.Beam("-t", "kitchen", "tv", "off", "--in", "1h").Want(2, "", "beam: the kitchen (chromecast) can't turn off\n")
 	if units, _ := os.ReadDir(h.Path("units")); len(units) > 0 {
 		t.Errorf("systemd has timers: %v", units)
 	}

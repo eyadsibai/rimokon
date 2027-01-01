@@ -13,8 +13,8 @@ import (
 )
 
 // Run the actual widget's IPC handlers in Quickshell with just its actions
-// replaced by counters. The former target must work in the new widget alone.
-func TestRenamedWidgetIPCKeepsOldShortcut(t *testing.T) {
+// replaced by counters. There's one target, the widget's own.
+func TestWidgetAnswersItsShortcuts(t *testing.T) {
 	s := newSmoke(t)
 	source := readSource(t, ".config", "omarchy", "plugins", "eyad.rimokon", "Panel.qml")
 	var handlers strings.Builder
@@ -67,16 +67,17 @@ ShellRoot {
 	if state == nil {
 		t.Fatalf("new IPC target did not start: %s", s.log())
 	}
-	for i, id := range []string{"eyad.rimokon", "eyad.beam"} {
-		for _, args := range [][]string{{"remote"}, {"tvVolume", "den", "39", "true"}} {
-			if out, err := call(id, args...); err != nil || out != "" {
-				t.Fatalf("%s %v: %q (%v)", id, args, out, err)
-			}
+	for _, args := range [][]string{{"remote"}, {"tvVolume", "den", "39", "true"}} {
+		if out, err := call("eyad.rimokon", args...); err != nil || out != "" {
+			t.Fatalf("%v: %q (%v)", args, out, err)
 		}
-		out, err := call("eyad.rimokon", "status")
-		if err != nil || json.Unmarshal([]byte(out), &state) != nil || state["remote"] != i+1 || state["volume"] != i+1 {
-			t.Fatalf("%s did not reach handlers exactly once: %q (%v)", id, out, err)
-		}
+	}
+	out, err := call("eyad.rimokon", "status")
+	if err != nil || json.Unmarshal([]byte(out), &state) != nil || state["remote"] != 1 || state["volume"] != 1 {
+		t.Fatalf("the shortcuts didn't reach the widget once each: %q (%v)", out, err)
+	}
+	if out, _ := call("eyad.beam", "remote"); out != "Target not found." {
+		t.Errorf("the former widget's target still answers: %q", out)
 	}
 }
 

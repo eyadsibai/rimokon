@@ -80,15 +80,17 @@ func TestAKindThereIsnt(t *testing.T) {
 // every LG TV's token first, whatever the current TV.
 func TestDevmodeIsLGsAlone(t *testing.T) {
 	h := newHome(t)
-	const said, why = "beam: devmode is for LG webOS TVs only\n", "devmode is for LG webOS TVs only"
-	for _, tv := range []string{"sam", "shield", "kitchen", "hdmi"} {
+	const what = "can't use LG's Developer Mode"
+	for tv, kind := range map[string]string{"sam": "samsung", "shield": "androidtv", "kitchen": "chromecast", "hdmi": "cec"} {
+		why := "the " + tv + " (" + kind + ") " + what
+		said := "beam: " + why + "\n"
 		for _, args := range [][]string{{"devmode"}, {"devmode", "status"}, {"devmode", "renew"}} {
-			h.refused(1, said, strings.Join(args, " "), why, append([]string{"-t", tv}, args...)...)
-			h.With("BEAM_TV="+tv).Beam(args...).Want(1, "", said)
+			h.refused(2, said, strings.Join(args, " "), why, append([]string{"-t", tv}, args...)...)
+			h.With("BEAM_TV="+tv).Beam(args...).Want(2, "", said)
 		}
 	}
 	h.ConfigTOML("default = 'box'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
-	h.Beam("devmode", "renew").Want(1, "", said) // (the log has this line just before: not again)
+	h.Beam("devmode", "renew").Want(2, "", "beam: the box (dlna) "+what+"\n")
 	// an LG TV with a token: renew is its, from any TV
 	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
 	h.File("config/beam/keys/living.lg-devmode-token", "abcdefgh1\n", 0o600)

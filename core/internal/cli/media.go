@@ -164,7 +164,7 @@ func (c *command) devmode(ctx context.Context, args []string) int {
 		}
 	}
 	if c.kind != "" && !device.About(c.kind).DevMode {
-		return c.die("devmode is for LG webOS TVs only")
+		return cannot(c.stderr, c.tv, c.kind, abilities[opTVDevmode].what)
 	}
 	return c.devmodeOn(ctx, c.drv, args)
 }
@@ -172,7 +172,7 @@ func (c *command) devmode(ctx context.Context, args []string) int {
 func (c *command) devmodeOn(ctx context.Context, drv device.Driver, args []string) int {
 	d, ok := drv.(device.DevModer)
 	if !ok {
-		return c.cantDo("renew a developer mode")
+		return c.cantDo(abilities[opTVDevmode].what)
 	}
 	if err := d.DevMode(ctx, args, c.stdout); err != nil {
 		return c.say(err)

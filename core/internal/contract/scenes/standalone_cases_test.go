@@ -136,7 +136,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 		}
 	}
 
-	const refused = "beam: devmode is for LG webOS TVs only\n"
+	const refused = "beam: the den (cec) can't use LG's Developer Mode\n"
 	for _, tc := range []struct {
 		current, line string
 		args          []string
@@ -147,7 +147,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 	} {
 		configure(tc.current, "cec auto")
 		scene(t, h, "renew", tc.line+"\n")
-		h.Beam(tc.args...).Want(1, "> beam "+tc.line+"\n", refused)
+		h.Beam(tc.args...).Want(2, "> beam "+tc.line+"\n", refused)
 		if got := drain(); len(got) != 0 {
 			t.Errorf("non-LG scene %q %v: unexpectedly renewed %q", tc.line, tc.args, got)
 		}

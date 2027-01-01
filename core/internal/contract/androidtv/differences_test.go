@@ -47,7 +47,7 @@ func TestCant_Gridtype(t *testing.T) {
 }
 
 func TestCant_Unknown(t *testing.T) {
-	newTV(t).Beam("tv", "nonsense").Want(1, "", errf("unknown command 'nonsense'; see: rimokon tv --help"))
+	newTV(t).Beam("tv", "nonsense").Want(2, "", errf("unknown command 'nonsense'; see: rimokon tv --help"))
 }
 
 // ---------- what the TV reports as an error ----------

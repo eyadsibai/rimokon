@@ -426,11 +426,11 @@ alert hello
 youtube search --on-tv cats
   invented:
     exit 2
-    rimokon: a YouTube search can't be shown on the screen of a <kind> TV; without --on-tv it's listed here
+    rimokon: the box (<kind>) can't show a YouTube search on its screen; without --on-tv it's listed here
 devmode status
   invented:
-    exit 1
-    rimokon: devmode is for LG webOS TVs only
+    exit 2
+    rimokon: the box (<kind>) can't use LG's Developer Mode
 screen pair
   invented:
     exit 1
@@ -441,8 +441,8 @@ test-screen --panel-care
     rimokon: the box (<kind>) can't open panel care settings with rimokon
 tv off --in 1h
   invented:
-    exit 1
-    rimokon: box is set up for casting only, so rimokon can't turn it off
+    exit 2
+    rimokon: the box (<kind>) can't turn off
 tv find
   invented:
     exit 2

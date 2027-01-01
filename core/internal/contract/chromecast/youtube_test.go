@@ -9,7 +9,7 @@ import (
 
 // The lounge runs past the simulator and hits the dead HTTPS proxy. The error
 // text from the OS can vary, so check the device's words around it.
-const loungeDown = `(?s)chromecast: the YouTube app didn't take the video \(.+\)\n`
+const loungeDown = `(?s)beam: the YouTube app didn't take the video \(.+\)\n`
 
 func (h *home) wantYouTube(launches int) {
 	h.t.Helper()
@@ -54,14 +54,14 @@ func TestYouTube_AlreadyOpenOrNeverSendsScreenID(t *testing.T) {
 func TestYouTube_UsageAndInvalidInput(t *testing.T) {
 	h := newCast(t)
 	for _, text := range []string{"", "\n"} {
-		h.Input(text).Beam("youtube", "--stdin").Want(2, "", "beam: nothing came on stdin\n")
+		h.Input(text).Beam("youtube", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 	}
 	for _, arg := range []string{"notalink", "https://example.com/watch?v=x"} {
 		h.Beam("youtube", arg).Want(2, "", "beam: can't find a YouTube video id in the link\n")
 	}
 	h.wantNoMessages()
 	for _, args := range [][]string{{"tv", "youtube"}, {"tv", "youtube", video, "extra"}} {
-		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv youtube <url|id>\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv youtube <url|id> | --stdin\n")
 	}
 }
 

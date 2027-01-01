@@ -45,7 +45,7 @@ const (
 	tvStatus   = "power:   Active\napp:     " + liveTV + "\nvolume:  12\n"
 	prompt     = "Accept the pairing prompt on the TV...\n"
 	notSonos   = "beam: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"
-	badVolume  = "beam: the volume is a number from 0 to 100\n"
+	badVolume  = "beam: the volume is a number from 0 to 100, up or down\n"
 	sonosUsage = "beam: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"
 	deadProxy  = "http://127.0.0.1:9" // nothing answers there
 	pid        = "-1234"              // the HEOS simulator's player at its address

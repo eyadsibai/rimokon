@@ -58,7 +58,7 @@ func TestSound_StepsOfFiveAndClamping(t *testing.T) {
 	}{{"up", 30, 35}, {"down", 30, 25}, {"up", 98, 100}, {"down", 3, 0}} {
 		h.reset()
 		h.sim.Set(map[string]any{"volume": c.before})
-		h.Beam("vol", c.arg).Want(0, fmt.Sprintf("%d\n", c.want), "")
+		h.Beam("vol", c.arg).Want(0, "", "")
 		h.wantVolume(c.want, false)
 		h.wantTypeCount("receiver", "SET_VOLUME", 1)
 	}
@@ -67,13 +67,13 @@ func TestSound_StepsOfFiveAndClamping(t *testing.T) {
 func TestSound_BadLevelAndUsage(t *testing.T) {
 	h := newCast(t)
 	// A decimal like 5.5 is also an abbreviated non-loopback IPv4 address.
-	for _, arg := range []string{"loud", "-5", ".5", "127.5", "+"} {
+	for _, arg := range []string{"loud", "-5", ".5", "127.5", "130", "++"} {
 		h.Beam("vol", arg).Want(2, "", badVolume)
 	}
 	h.wantTypeCount("receiver", "SET_VOLUME", 0)
 	h.reset()
 	for _, args := range [][]string{{"vol", "5", "6"}, {"volume", "up", "5"}, {"tv", "vol", "5", "6"}} {
-		h.Beam(args...).Want(2, "", "beam: usage: rimokon vol [N|up|down]\n")
+		h.Beam(args...).Want(2, "", badVolume)
 	}
 	h.wantNoMessages()
 }
@@ -81,8 +81,8 @@ func TestSound_BadLevelAndUsage(t *testing.T) {
 func TestSound_Unreachable(t *testing.T) {
 	h := newCast(t)
 	h.sim.Set(map[string]any{"refuse": true})
-	// Connection failure comes before validating the level.
-	for _, args := range [][]string{{"vol", "loud"}, {"vol"}, {"vol", "20"}, {"mute"}, {"unmute"}} {
+	h.Beam("vol", "loud").Want(2, "", badVolume) // (a mistake in the command, whether the device answers or not)
+	for _, args := range [][]string{{"vol"}, {"vol", "20"}, {"mute"}, {"unmute"}} {
 		h.Beam(args...).Want(1, "", unreachable(h.sim.Host()))
 	}
 }

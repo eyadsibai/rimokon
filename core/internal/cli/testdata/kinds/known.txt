@@ -1128,7 +1128,7 @@ cast a.mp4
     exit 2
     rimokon: the box (<kind>) can't cast media
   cec:
-    exit 1
+    exit 2
     rimokon: box is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...
   unknown:
     exit 1
@@ -1430,14 +1430,14 @@ alert hello
 youtube search --on-tv cats
   samsung androidtv roku chromecast dlna cec:
     exit 2
-    rimokon: a YouTube search can't be shown on the screen of a <kind> TV; without --on-tv it's listed here
+    rimokon: the box (<kind>) can't show a YouTube search on its screen; without --on-tv it's listed here
   unknown:
     exit 1
     rimokon: TV 'box' has an unknown kind '<kind>' (lg, samsung, androidtv, roku, chromecast, dlna or cec)
 devmode status
   samsung androidtv roku chromecast dlna cec:
-    exit 1
-    rimokon: devmode is for LG webOS TVs only
+    exit 2
+    rimokon: the box (<kind>) can't use LG's Developer Mode
   unknown:
     exit 1
     rimokon: TV 'box' has an unknown kind '<kind>' (lg, samsung, androidtv, roku, chromecast, dlna or cec)
@@ -1497,12 +1497,9 @@ tv off --in 1h
   roku:
     exit 1
     rimokon: a sleep timer needs rimokon itself
-  chromecast:
-    exit 1
-    rimokon: box is a Google Cast device, which rimokon can't turn off
-  dlna:
-    exit 1
-    rimokon: box is set up for casting only, so rimokon can't turn it off
+  chromecast dlna:
+    exit 2
+    rimokon: the box (<kind>) can't turn off
   unknown:
     exit 1
     rimokon: TV 'box' has an unknown kind '<kind>' (lg, samsung, androidtv, roku, chromecast, dlna or cec)

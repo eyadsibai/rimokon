@@ -217,7 +217,4 @@ func unreachable(host string) string {
 	return fmt.Sprintf("beam: can't reach the Cast device at %s\n", host)
 }
 
-func cant(word string) string {
-	return "beam: kitchen is a Google Cast device (kind chromecast): rimokon cast, vol, mute, and rimokon tv play, pause, stop, youtube work; '" +
-		word + "' doesn't\n"
-}
+func cant(what string) string { return "beam: the kitchen (chromecast) can't " + what + "\n" }

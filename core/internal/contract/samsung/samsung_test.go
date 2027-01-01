@@ -30,7 +30,7 @@ func TestMain(m *testing.M) { contract.Main(m, nil) }
 const (
 	mac     = samsung.DefaultMAC
 	tv      = samsung.DefaultName + " " + samsung.DefaultModel
-	on      = "tv:      " + tv + "\npower:   on\nvolume: 15\n"
+	on      = "tv:      " + tv + "\npower:   on\nvolume:  15\n"
 	standby = "tv:      " + tv + "\npower:   standby\n"
 	woken   = "wake packet sent (needs TV setting: General > Network > Expert Settings > Power On with Mobile)\n"
 	prompt  = "Accept the prompt on the TV...\n"

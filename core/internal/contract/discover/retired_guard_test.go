@@ -31,7 +31,6 @@ func TestNoDiscovery_OutputAndAliases(t *testing.T) {
 	}{
 		{[]string{"discover", "--json"}, "[]\n"},
 		{[]string{"discover"}, "nothing found (see: rimokon setup --help)\n"},
-		{[]string{"tv", "find"}, "nothing found (see: rimokon setup --help)\n"},
 	} {
 		r := lab.Beam(h, nil, tc.args...)
 		r.Want(0, tc.out, notice)
@@ -74,7 +73,7 @@ func TestNoDiscovery_NoAddressAsksNoOne(t *testing.T) {
 				r = h.Beam(tc.args...)
 			}
 			if tc.kind == "samsung" {
-				r.Want(1, "", "beam: no TV set up yet. Run: rimokon setup\n")
+				r.Want(1, "", "beam: set the TV's host in "+h.Path("config/beam/config.toml")+" (or run: rimokon setup)\n")
 			} else if tc.args[0] == "vol" {
 				r.Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
 			} else if r.Code == 0 || !strings.Contains(r.Err, "can't find the TV (LGwebOSTV.local); set LGTV_HOST") {
@@ -119,9 +118,8 @@ func TestNoDiscovery_RefusesWakeOutsideLoopback(t *testing.T) {
 	h := contract.New(t)
 	for _, c := range []struct{ kind, host string }{{"lg", "192.0.2.20"}, {"samsung", "192.0.2.30"}} {
 		h.ConfigTOML("default = 'den'\n[tv.den]\nmac = 'aa:bb:cc:dd:ee:0f'\nkind = '" + (c.kind) + "'\nhost = '" + (c.host) + "'\n")
-		name := c.kind + "tv"
 		r := lab.Beam(h, nil, "tv", "on")
-		r.Want(1, "", name+": not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
+		r.Want(1, "", "beam: not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
 		if r.UDPSent != 0 {
 			t.Errorf("%s sent %d UDP packets with discovery off", c.kind, r.UDPSent)
 		}

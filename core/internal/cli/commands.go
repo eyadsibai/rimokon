@@ -17,8 +17,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
@@ -68,7 +70,7 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 	} else {
 		say(w, err)
 	}
-	return 1
+	return exitcode.Of(err.Error())
 }
 
 // noTV says that no TV is set up, and that so there's none by the name asked for.
@@ -160,6 +162,10 @@ func statusLines(st device.Status) string {
 	}
 	if a.app != "" {
 		fmt.Fprintln(&b, "app:    ", textfmt.OneLine(a.app))
+		if a.app == apps.SoundShare {
+			name, _ := apps.ScreenName(a.app)
+			fmt.Fprintln(&b, "screen: ", name)
+		}
 	}
 	if a.input != "" {
 		fmt.Fprintln(&b, "input:  ", textfmt.OneLine(a.input))
@@ -268,8 +274,12 @@ func (c *command) status(ctx context.Context) int {
 func (c *command) on(ctx context.Context) int {
 	w, ok := c.drv.(device.Waker)
 	if !ok {
-		code := c.isOn(ctx)
-		if code != 0 && ctx.Err() == nil {
+		err := c.isOn(ctx)
+		if err == nil {
+			return 0
+		}
+		code := c.say(err)
+		if errors.Is(err, device.ErrUnreachable) || errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrOff) {
 			say(c.stderr, "this kind of TV can't be turned on over the network; use its own remote")
 		}
 		return code
@@ -285,17 +295,14 @@ func (c *command) on(ctx context.Context) int {
 	return 0
 }
 
-// isOn checks that the TV is on, and says it when it isn't.
-func (c *command) isOn(ctx context.Context) int {
-	s, code := c.connect(ctx, c.stderr)
-	if code != 0 {
-		return code
+// isOn asks the TV whether it's on; the error says that it isn't.
+func (c *command) isOn(ctx context.Context) error {
+	s, err := c.openBy(ctx, c.stderr, func(ctx context.Context) (device.Session, error) { return c.drv.Connect(ctx, device.PairIfNeeded) })
+	if err != nil {
+		return err
 	}
 	defer s.Close()
-	if err := s.Power(ctx, true); err != nil {
-		return c.failed("on", err)
-	}
-	return 0
+	return s.Power(ctx, true)
 }
 
 // off turns the TV off, and with it its sleep timer: it has done its job, and mustn't
@@ -720,6 +727,11 @@ func (c *command) cantDo(what string) int { return c.cantDoTo(c.stderr, what) }
 
 func (c *command) cantDoTo(w io.Writer, what string) int {
 	info := c.drv.Info()
-	fmt.Fprintf(w, "%s: the %s (%s) can't %s\n", naming.Command(), or(info.Name, "TV"), info.Kind, what)
-	return 2
+	return cannot(w, info.Name, info.Kind, what)
+}
+
+// cannot is cantDo for the TV called name, of this kind: the one form of what a kind of TV can't do at all.
+func cannot(w io.Writer, name, kind, what string) int {
+	fmt.Fprintf(w, "%s: the %s (%s) can't %s\n", naming.Command(), or(name, "TV"), kind, what)
+	return exitcode.Mistake
 }

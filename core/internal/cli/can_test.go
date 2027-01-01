@@ -109,7 +109,7 @@ func TestWhatAKindCantDo(t *testing.T) {
 			"shot":                   {about.Screenshots, "take a screenshot"},
 			"peek":                   {about.Screenshots, "take a screenshot"},
 			"tv screen off":          {about.Blanks, "turn its screen off or on"},
-			"tv devmode status":      {about.DevMode, "renew a developer mode"},
+			"tv devmode status":      {about.DevMode, "use LG's Developer Mode"},
 			"play":                   {about.MediaKeys, "play or pause what's on it"},
 			"stop":                   {about.Stops, "stop what's on it"},
 			"rew":                    {about.Winds, "wind what's on it"},

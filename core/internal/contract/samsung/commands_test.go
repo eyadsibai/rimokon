@@ -50,7 +50,7 @@ func TestStatus_AReplyWithNoDeviceIsOn(t *testing.T) {
 	// No device description, so no name ("?") and no PowerState ("on")
 	h := newTV(t)
 	h.sim.Set(to{"garbled": "no_device"})
-	h.Beam("status").Want(0, "tv:      ? \npower:   on\nvolume: 15\n", "")
+	h.Beam("status").Want(0, "tv:      ? \npower:   on\nvolume:  15\n", "")
 }
 
 func TestStatus_ItSavesTheMAC(t *testing.T) {
@@ -368,7 +368,7 @@ func TestUnsupported_WhatSamsungCant(t *testing.T) {
 func TestUnsupported_WhatOnlyLGHas(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "foreground").Want(2, "", cant("say which app is on screen"))
-	h.Beam("tv", "devmode").Want(2, "", cant("renew a developer mode"))
+	h.Beam("tv", "devmode").Want(2, "", cant("use LG's Developer Mode"))
 	for _, args := range [][]string{{"frob"}, {"find"}, {"tv", "on"}} {
 		h.Beam(append([]string{"tv"}, args...)...).Want(2, "", "beam: unknown command '"+args[0]+"'; see: rimokon tv --help\n")
 	}

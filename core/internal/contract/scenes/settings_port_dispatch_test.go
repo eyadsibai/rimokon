@@ -138,9 +138,9 @@ func TestDispatchRefusals(t *testing.T) {
 		{[]string{"cast"}, "usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)"},
 		{[]string{"seek"}, "usage: rimokon seek <secs|M:SS|H:MM:SS>"},
 		{[]string{"menu", "add"}, "usage: rimokon menu [install|remove]"},
-		{[]string{"key", "up"}, "box is set up for casting only (kind dlna): rimokon cast, vol, mute work; 'key' doesn't"},
-		{[]string{"devmode", "status"}, "devmode is for LG webOS TVs only"},
-		{[]string{"-t", "kitchen", "key", "up"}, "kitchen is a Google Cast device (kind chromecast): rimokon cast, vol, mute, and rimokon tv play, pause, stop, youtube work; 'key' doesn't"},
+		{[]string{"key", "up"}, "the box (dlna) can't press keys"},
+		{[]string{"devmode", "status"}, "the box (dlna) can't use LG's Developer Mode"},
+		{[]string{"-t", "kitchen", "key", "up"}, "the kitchen (chromecast) can't press keys"},
 	} {
 		h.Beam(c.args...).Want(2, "", "beam: "+c.why+"\n")
 	}

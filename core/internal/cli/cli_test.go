@@ -288,7 +288,7 @@ func TestTVCommandByKind(t *testing.T) {
 		{"kit", []string{"--help"}, 0, commandlist.Text(chromecastHelp), ""},
 		{"kit", []string{"off"}, 2, "", "rimokon: the kit (chromecast) can't turn off\n"},
 		{"kit", []string{"apps", "--json"}, 2, "", "rimokon: the kit (chromecast) can't list its apps\n"},
-		{"kit", []string{"devmode"}, 2, "", "rimokon: the kit (chromecast) can't renew a developer mode\n"},
+		{"kit", []string{"devmode"}, 2, "", "rimokon: the kit (chromecast) can't use LG's Developer Mode\n"},
 		{"kit", []string{"frob"}, 2, "", "rimokon: unknown command 'frob'; see: rimokon tv --help\n"},
 		{"kit", []string{"youtube"}, 2, "", "rimokon: usage: rimokon tv youtube <url|id> | --stdin\n"},
 		{"nowhere", []string{"host"}, 1, "", "rimokon: set the TV's host in " + config.ConfigFile() + " (or run: rimokon setup)\n"},

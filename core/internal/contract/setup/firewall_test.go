@@ -198,7 +198,7 @@ func TestFirewall_AUFWThatFailsIsSaid(t *testing.T) {
 
 func TestFirewall_Usage(t *testing.T) {
 	h := newFirewall(t)
-	h.firewall([]string{"firewall", "open"}, 1, "", "beam: usage: rimokon firewall [remove]\n")
+	h.firewall([]string{"firewall", "open"}, 2, "", "beam: usage: rimokon firewall [remove]\n")
 }
 
 // The first command somebody runs, without the lab, so on macOS too: the simulated LG TV is

@@ -533,11 +533,10 @@ func TestAdapters_Find(t *testing.T) {
 	h.Beam("tv", "find", "--json").Want(0, usbJSON, "")
 	h.With(noAdapters).Beam("tv", "find").Want(0, noneFound, "")
 	h.With(noAdapters).Beam("tv", "find", "--json").Want(0, "[]\n", "")
-	h.Beam("tv", "find", "x").Want(1, "", "beam: usage: rimokon tv find [--json]\n")
+	h.Beam("tv", "find", "x").Want(2, "", "beam: usage: rimokon tv find [--json]\n")
 }
 
-// What HDMI-CEC can't do is beam's "can't", exit 2, as for every kind of TV; what beam doesn't
-// know is "unknown command", exit 1.
+// What HDMI-CEC can't do is beam's "can't", exit 2, as for every kind of TV, and so is what beam doesn't know.
 
 func wantCant(t *testing.T, what string, args ...string) {
 	t.Helper()
@@ -553,12 +552,11 @@ func TestUnsupported_WhatHDMICECCant(t *testing.T) {
 	wantCant(t, "open apps", "app", "netflix")
 	wantCant(t, "open a link", "open", "https://example.com")
 	wantCant(t, "play a YouTube video", "youtube", "dQw4w9WgXcQ")
-	wantCant(t, "show a YouTube search on its screen", "tv", "ytsearch", "x")
+	wantCant(t, "show a YouTube search on its screen; without --on-tv it's listed here", "youtube", "search", "--on-tv", "x")
 	wantCant(t, "play a YouTube video", "tv", "yt", "x")
 	wantCant(t, "open apps", "tv", "launch", "x")
 	wantCant(t, "list its apps", "tv", "apps")
 	wantCant(t, "type", "type", "hi")
-	wantCant(t, "cast", "tv", "cast", "x")
 	wantCant(t, "show a message", "notify", "hi")
 	wantCant(t, "turn its screen off or on", "tv", "screen", "off")
 	wantCant(t, "take a screenshot", "shot")
@@ -569,14 +567,14 @@ func TestUnsupported_WhatHDMICECCant(t *testing.T) {
 
 func TestUnsupported_PairAndClose(t *testing.T) {
 	t.Parallel()
-	wantCant(t, "pair", "pair")
+	wantCant(t, "pair; it works without", "pair")
 	wantCant(t, "close apps", "close", "x")
-	wantCant(t, "pair", "tv", "pair")
+	wantCant(t, "pair; it works without", "tv", "pair")
 }
 
 func TestUnsupported_Unknown(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("tv", "dance").Want(1, "", "beam: unknown command 'dance'; see: rimokon tv --help\n")
+	h.Beam("tv", "dance").Want(2, "", "beam: unknown command 'dance'; see: rimokon tv --help\n")
 	h.wantUntouched()
 }
 
@@ -593,15 +591,17 @@ func TestUnsupported_AppsAll(t *testing.T) {
 }
 
 func TestUnsupported_Cast(t *testing.T) {
-	newTV(t, "auto").Beam("cast", "movie.mkv").Want(1, "", "beam: desk is controlled over HDMI-CEC, which can't cast; "+
-		"cast to another TV: rimokon -t <tv> cast ...\n")
+	for _, args := range [][]string{{"cast", "movie.mkv"}, {"tv", "cast", "movie.mkv"}} {
+		newTV(t, "auto").Beam(args...).Want(2, "", "beam: desk is controlled over HDMI-CEC, which can't cast; "+
+			"cast to another TV: rimokon -t <tv> cast ...\n")
+	}
 }
 
 func TestUnsupported_Devmode(t *testing.T) {
 	// (renew with no TV named renews every LG TV's token: here there's none)
 	h := newTV(t, "auto")
 	for _, args := range [][]string{{"devmode", "status"}, {"devmode", "renew"}, {"desk", "devmode", "renew"}} {
-		h.Beam(args...).Want(1, "", "beam: devmode is for LG webOS TVs only\n")
+		h.Beam(args...).Want(2, "", "beam: the desk (cec) can't use LG's Developer Mode\n")
 	}
 	h.wantUntouched()
 }

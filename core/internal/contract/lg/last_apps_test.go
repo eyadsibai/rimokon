@@ -19,6 +19,7 @@ import (
 const (
 	lastInputs      = "HDMI_1       Game Console\nHDMI_2       PC\nHDMI_3       HDMI 3   (nothing connected)\nHDMI_4       HDMI 4   (nothing connected)\n"
 	lastKeyUsage    = "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n"
+	lastCloseUsage  = "beam: usage: rimokon tv close [--home] <name|id>\n"
 	lastAppsAllJSON = `[
   {
     "id": "netflix",
@@ -330,9 +331,12 @@ func TestLGPublicApps_ScreenOffAndTVOff(t *testing.T) {
 		t.Errorf("app %q, keys %q, power %q", s.App, s.Keys, s.Power)
 	}
 	h.sim.Set(to{"power": "off"})
-	for _, args := range [][]string{{"app"}, {"app", "netflix"}, {"close", "netflix"}, {"close"}, {"input"}, {"input", "2"}, {"key", "up"}, {"key"}} {
+	for _, args := range [][]string{{"app"}, {"app", "netflix"}, {"close", "netflix"}, {"input"}, {"input", "2"}, {"key", "up"}} {
 		h.Home.Beam(args...).WantMatch(1, "", unreachable(h.host))
 	}
+	// A mistake in the command is said whether the TV is on or not
+	h.Home.Beam("close").Want(2, "", lastCloseUsage)
+	h.Home.Beam("key").Want(2, "", lastKeyUsage)
 	h.Home.Beam("notify", "hi").Want(3, "", notifyGone)
 	h.Home.Beam("notify").Want(2, "", notifyUsage)
 	h.wantPower("off")

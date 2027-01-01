@@ -198,7 +198,7 @@ func TestSpeakerJourneyBeamSonosOwnCommands(t *testing.T) {
 	}{
 		{[]string{"sonos"}, "usage: rimokon sonos volume [N]"},
 		{[]string{"sonos", "volume", "-5"}, "the volume is a number from 0 to 100"},
-		{[]string{"sonos", "relative_volume", "x"}, "usage: relative_volume <+/-N>"},
+		{[]string{"sonos", "relative_volume", "x"}, "usage: rimokon sonos relative_volume N"},
 		{[]string{"sonos", "mute", "maybe"}, "usage: rimokon sonos mute [on|off]"},
 	} {
 		before := len(h.den.State().Actions)
@@ -446,7 +446,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 	before := tvSound(h)
 	plugin := filepath.Join("..", "..", "..", "..", ".config/omarchy/plugins/eyad.rimokon")
 	app := filepath.Join("..", "..", "..", "..", "apps", "linux")
-	for _, path := range []string{plugin, app} {
+	for path, command := range map[string]string{plugin: "rimokon", app: "beam"} {
 		service, err := os.ReadFile(filepath.Join(path, "Service.qml"))
 		must(t, err)
 		for _, line := range []string{
@@ -461,7 +461,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			"_volumeSpeakerFor = standaloneSpeaker",
 			`onTriggered: root.runVolume(["vol", String(root._volume)], root._volumeFor, root._volumeSpeakerFor)`,
 			`root.runVolume(next.args, next.target, next.speaker)`,
-			`volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
+			`volumeProcess.command = ["` + command + `"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
 			`function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }`,
 			// Both surfaces show an immediate mute change, but a refusal
 			// restores the reported value unless a newer mute was accepted.
@@ -476,7 +476,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 				t.Errorf("%s/Service.qml does not contain %q", path, line)
 			}
 		}
-		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["beam", "status", "--json"]`)
+		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
 	}
 	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))
 	must(t, err)

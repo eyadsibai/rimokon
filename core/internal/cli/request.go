@@ -145,7 +145,7 @@ func (b *beam) settle(ctx context.Context, words []string) (*request, int) {
 		r.kind = r.tv.Value("kind")
 	}
 	if tvHelpRequested(words) {
-		fmt.Fprintln(b.stdout, strings.TrimSuffix(tvHelpForKind(r.kind), "\n"))
+		fmt.Fprint(b.stdout, tvHelpForKind(r.kind))
 		return nil, 0
 	}
 	if casterHelpRequested(words) {

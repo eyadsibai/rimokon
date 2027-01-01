@@ -21,9 +21,9 @@ type receiverKind struct {
 }
 
 var receiverKinds = []receiverKind{
-	{knownKind{kind: "roku", table: "tv", id: knownMAC, other: knownOther, search: "roku:ecp", port: 8060, what: "Roku", prefix: "beam"},
+	{knownKind{kind: "roku", table: "tv", id: knownMAC, other: knownOther, search: "roku:ecp", port: 8060, what: "Roku"},
 		[]string{"key", "home"}, []string{"Living Room Roku TV", `"reachable": true`}},
-	{knownKind{kind: "denon-avr", table: "speaker", search: "urn:schemas-upnp-org:device:MediaRenderer:1", port: 2323, what: "speaker", prefix: "beam"},
+	{knownKind{kind: "denon-avr", table: "speaker", search: "urn:schemas-upnp-org:device:MediaRenderer:1", port: 2323, what: "speaker"},
 		[]string{"vol", "-30.5dB"}, []string{"-34.5", `"reachable": true`}},
 }
 

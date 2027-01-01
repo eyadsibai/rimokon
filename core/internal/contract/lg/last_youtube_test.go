@@ -108,13 +108,13 @@ func TestLGPublicYouTubeSearch_UsagePrivacyAndOff(t *testing.T) {
 		args  []string
 		stdin string
 	}{{[]string{"--on-tv"}, ""}, {[]string{"--on-tv", "--stdin"}, "  \n"}, {[]string{"--on-tv", "--stdin"}, ""}, {[]string{"--on-tv", "--stdin", "x"}, "y\n"}, {[]string{"--on-tv", " \t "}, ""}} {
-		h.input(c.stdin).Home.Beam(append([]string{"youtube", "search"}, c.args...)...).Want(1, "", lastSearchUsage)
+		h.input(c.stdin).Home.Beam(append([]string{"youtube", "search"}, c.args...)...).Want(2, "", lastSearchUsage)
 	}
 	for _, c := range []struct{ stdin, err string }{{"\xff\n", "beam: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 16385) + "\n", "beam: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "beam: the line on stdin is longer than 16 KB\n"}} {
 		h.input(c.stdin).Home.Beam("youtube", "search", "--on-tv", "--stdin").Want(1, "", c.err)
 	}
 	h.with("LC_ALL=C").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(1, "", "beam: nothing came on stdin\n")
-	h.with("LC_ALL=C.UTF-8").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(1, "", lastSearchUsage)
+	h.with("LC_ALL=C.UTF-8").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(2, "", lastSearchUsage)
 	for _, stdin := range []string{"https://youtu.be/dQw4w9WgXcQ?t=s3cret\n", "  HTTP://example.com/x?k=s3cret  \n"} {
 		h.input(stdin).Home.Beam("youtube", "search", "--on-tv", "--stdin").Want(1, "", lastLinkNotSearch)
 	}
@@ -222,8 +222,8 @@ exit 1`)
 	if _, err := os.Stat(h.Path(seen)); !os.IsNotExist(err) {
 		t.Errorf("link invoked yt-dlp: %v", err)
 	}
-	h.Home.Beam("youtube", "search").Want(1, "", lastSearchUsage)
-	h.input("\n").Home.Beam("youtube", "search", "--stdin").Want(1, "", lastSearchUsage)
+	h.Home.Beam("youtube", "search").Want(2, "", lastSearchUsage)
+	h.input("\n").Home.Beam("youtube", "search", "--stdin").Want(2, "", lastSearchUsage)
 	for _, c := range []struct{ input, msg string }{{"\xff\n", "beam: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 20000), "beam: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "beam: the line on stdin is longer than 16 KB\n"}} {
 		h.input(c.input).Home.Beam("youtube", "search", "--stdin").Want(2, "", c.msg)
 	}
@@ -338,9 +338,10 @@ func TestLGPublicYouTubePlay_Usage(t *testing.T) {
 	for _, c := range []struct {
 		args       []string
 		stdin, err string
-	}{{[]string{"a", "b"}, "", lastPlayUsage}, {nil, "", lastPlayUsage}, {[]string{"--stdin", "x"}, "y\n", lastPlayUsage}, {[]string{"--stdin"}, "\n", "beam: nothing came on stdin\n"}, {[]string{"--stdin"}, "https://example.com/x?token=s3cret\n", "beam: can't find a YouTube video id in the link\n"}, {[]string{"https://www.youtube.com/playlist?list=PL0123456789"}, "", "beam: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"}} {
+	}{{[]string{"a", "b"}, "", lastPlayUsage}, {nil, "", lastPlayUsage}, {[]string{"--stdin", "x"}, "y\n", lastPlayUsage}, {[]string{"--stdin"}, "https://example.com/x?token=s3cret\n", "beam: can't find a YouTube video id in the link\n"}, {[]string{"https://www.youtube.com/playlist?list=PL0123456789"}, "", "beam: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"}} {
 		h.input(c.stdin).Home.Beam(append([]string{"youtube"}, c.args...)...).Want(2, "", c.err)
 	}
+	h.input("\n").Home.Beam("youtube", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 	h.baseWantDIALLog()
 }
 

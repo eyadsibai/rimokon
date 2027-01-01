@@ -116,7 +116,7 @@ var abilities = map[op]ability{
 	opShot:         {"take a screenshot", func(k device.Kind) bool { return k.Screenshots }},
 	opPeek:         {"take a screenshot", func(k device.Kind) bool { return k.Screenshots }},
 	opTVScreen:     {"turn its screen off or on", func(k device.Kind) bool { return k.Blanks }},
-	opTVDevmode:    {"renew a developer mode", func(k device.Kind) bool { return k.DevMode }},
+	opTVDevmode:    {"use LG's Developer Mode", func(k device.Kind) bool { return k.DevMode }},
 }
 
 // mediaAbility is what the media key called action asks for.

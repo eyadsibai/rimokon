@@ -82,7 +82,7 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	}
 	if r.searchesHere(kind) {
 		b.exportFor(r)
-		return b.searchAnywhere(ctx, r.rest, kind)
+		return b.searchAnywhere(ctx, r.rest, r.tv.Value("name"), kind)
 	}
 	if r.screen { // whatever the TV: the desktop's half is the same for them all
 		b.exportFor(r)

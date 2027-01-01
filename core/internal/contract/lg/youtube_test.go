@@ -204,7 +204,7 @@ func TestYouTubeSearch_Usage(t *testing.T) {
 		args  []string
 		stdin string
 	}{{[]string{"--on-tv"}, ""}, {[]string{"--on-tv", "--stdin"}, "  \n"}, {[]string{"--stdin", "x"}, "y\n"}, {nil, ""}} {
-		h.yt().input(c.stdin).Beam(append([]string{"youtube", "search"}, c.args...)...).Want(1, "", usage)
+		h.yt().input(c.stdin).Beam(append([]string{"youtube", "search"}, c.args...)...).Want(2, "", usage)
 	}
 	if got := h.state().Launches; len(got) != 0 {
 		t.Errorf("launched %v", got)
@@ -333,8 +333,8 @@ func TestYouTubeSearch_OtherKindsOfTVSayOnTheTVIsntSupported(t *testing.T) {
 	h := newTV(t)
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("sam", "samsung", "127.0.0.9"), tvSettings("cc", "chromecast", "127.0.0.9"), tvSettings("box", "dlna", "127.0.0.9"))
 	for _, c := range [][2]string{{"sam", "samsung"}, {"cc", "chromecast"}, {"box", "dlna"}} {
-		h.yt().Beam(c[0], "youtube", "search", "--on-tv", "rain").Want(2, "", "beam: YouTube search on the TV isn't supported for "+
-			c[1]+" TVs (LG only); without --on-tv it lists the results here\n")
+		h.yt().Beam(c[0], "youtube", "search", "--on-tv", "rain").Want(2, "", "beam: the "+c[0]+" ("+c[1]+
+			") can't show a YouTube search on its screen; without --on-tv it's listed here\n")
 	}
 }
 
