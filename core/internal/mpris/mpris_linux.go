@@ -358,7 +358,7 @@ func (b *bridge) handle(m *dbus.Message) {
 	switch m.Member {
 	case "Raise":
 		if canRaise() {
-			b.spawnCommand("", func() []string { return []string{"omarchy-shell", omarchy.PreferredID(b.ctx), "remote"} })
+			b.spawnCommand("", func() []string { return []string{"omarchy-shell", omarchy.ID, "remote"} })
 		}
 	case "Quit":
 	case "Seek":

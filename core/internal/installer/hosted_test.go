@@ -330,8 +330,8 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 			code   int
 			hint   bool
 		}{
-			{`[{"id":"eyad.beam","enabled":true}]`, 0, false}, {`[{"id":"eyad.beam","state":"enabled"}]`, 0, false},
-			{`[{"id":"eyad.beam","enabled":false}]`, 0, true}, {`[]`, 0, true}, {"not JSON", 0, false}, {`[]`, 1, false},
+			{`[{"id":"eyad.rimokon","enabled":true}]`, 0, false}, {`[{"id":"eyad.rimokon","state":"enabled"}]`, 0, false},
+			{`[{"id":"eyad.rimokon","enabled":false}]`, 0, true}, {`[]`, 0, true}, {"not JSON", 0, false}, {`[]`, 1, false},
 		} {
 			t.Run(fmt.Sprintf("%s/status-%d", tc.answer, tc.code), func(t *testing.T) {
 				f.stub("omarchy", `[ "$*" = "plugin list --json" ] || exit 64`+"\n"+"printf '%s\\n' "+shellWord(tc.answer)+fmt.Sprintf("\nexit %d\n", tc.code))

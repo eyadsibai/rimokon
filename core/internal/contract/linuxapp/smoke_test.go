@@ -891,11 +891,10 @@ func TestSmokeLiveVolumeCrossesTheSplit(t *testing.T) {
 	s.write("bin/omarchy-shell", "#!/bin/sh\nprintf '%s\\n' \"omarchy-shell $*\" >> \"$HOME/calls.log\"\nexit 1\n", 0755)
 	s.start("remote")
 	s.waitFor("pipe volume", func(state appState) bool { return state.Connected && state.Volume == 39 && state.Muted })
-	const notice = "omarchy-shell eyad.rimokon tvVolume living_room 39 true"
-	requireCalls(t, s, notice)
+	requireCalls(t, s, "omarchy-shell -q eyad.rimokon tvVolume living_room 39 true")
 	s.quit()
-	if got := strings.Count(s.calls(), notice); got != 1 {
-		t.Fatalf("a missing bar retried stale volume: %d calls", got)
+	if got := strings.Count(s.calls(), "tvVolume"); got != 1 {
+		t.Fatalf("a missing bar was told the volume %d times", got)
 	}
 }
 

@@ -38,8 +38,8 @@ type menuRow struct{ key, icon, label, description, when, checked, action string
 
 func menuRows() []menuRow {
 	const (
-		plugin       = "[[ -f $HOME/.config/omarchy/plugins/eyad.rimokon/manifest.json || -f $HOME/.config/omarchy/plugins/eyad.beam/manifest.json ]]"
-		pluginAction = `id=$(beam --widget-status id 2>/dev/null) || id=eyad.beam; omarchy-shell "$id" `
+		plugin       = "[[ -f $HOME/.config/omarchy/plugins/eyad.rimokon/manifest.json ]]"
+		pluginAction = "omarchy-shell eyad.rimokon "
 		term         = "omarchy-launch-floating-terminal-with-presentation"
 	)
 	quiet := func(cmd string) string { // a command that says only how it failed, in a notification

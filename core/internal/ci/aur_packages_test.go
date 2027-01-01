@@ -238,37 +238,6 @@ func TestAURUpgradeMessageExplainsPersistedMenuRows(t *testing.T) {
 	}
 }
 
-func TestAURWidgetMessageOnlyNamesShippedPlugin(t *testing.T) {
-	for _, tc := range []struct{ manifest, want, absent string }{
-		{`{"id":"eyad.beam"}`, "omarchy plugin enable eyad.beam", "eyad.rimokon"},
-		{`{"id":"eyad.rimokon"}`, "omarchy plugin enable eyad.rimokon", "omarchy plugin enable eyad.beam"},
-		{"", "rimokon setup", "omarchy plugin enable"},
-	} {
-		t.Run(tc.manifest, func(t *testing.T) {
-			dir, tools := t.TempDir(), packagingTools(t, "bash", "grep", "cat")
-			manifest := filepath.Join(dir, "manifest.json")
-			if tc.manifest != "" {
-				testFile(t, manifest, tc.manifest, 0600)
-			}
-			r := runPackaging(t, dir, tools, nil, false, "-e", "-c", `source "$1"; package_widget_message "$2"`, "_", aurFile(t, "rimokon.install"), manifest)
-			if r.code != 0 || !strings.Contains(r.out, tc.want) || strings.Contains(r.out, tc.absent) {
-				t.Fatalf("widget message = %+v, want %q, absent %q", r, tc.want, tc.absent)
-			}
-			// Only a renamed widget has an old one to replace, and it's said first: enabling the
-			// new one and removing the old one loses the old one's place and settings.
-			before, _, _ := strings.Cut(r.out, "omarchy plugin enable")
-			if strings.Contains(before, "rimokon --widget-migrate") != strings.Contains(tc.manifest, "eyad.rimokon") {
-				t.Errorf("when to run rimokon --widget-migrate: %q", r.out)
-			}
-			for _, loses := range []string{"remove", "disable"} {
-				if strings.Contains(r.out, loses) {
-					t.Errorf("the message says to %s a widget: %q", loses, r.out)
-				}
-			}
-		})
-	}
-}
-
 func TestAURPackagesShareInstallMessage(t *testing.T) {
 	want := packagingRead(t, aurFile(t, "rimokon.install"))
 	for _, name := range aurPackages {
@@ -313,10 +282,8 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 	if err := json.Unmarshal([]byte(packagingRead(t, manifestPath)), &installedPlugin); err != nil {
 		t.Fatal(err)
 	}
-	widget := runPackaging(t, packagingRoot(t), tools, env, false, "-e", "-c", `source "$1"; package_widget_message "$2"`, "_", aurFile(t, "rimokon.install"), manifestPath)
-	if widget.code != 0 || !strings.Contains(widget.out, "omarchy plugin enable "+installedPlugin.ID) ||
-		strings.Contains(widget.out, "rimokon --widget-migrate") != (installedPlugin.ID == "eyad.rimokon") {
-		t.Errorf("installed widget %q got incorrect instructions: %+v", installedPlugin.ID, widget)
+	if !strings.Contains(hook.out, "omarchy plugin enable "+installedPlugin.ID) {
+		t.Errorf("the message doesn't name the widget %q: %+v", installedPlugin.ID, hook)
 	}
 	for _, dir := range []string{filepath.Join(home, ".config"), xdg} {
 		if _, err := os.Lstat(filepath.Join(dir, "rimokon")); !os.IsNotExist(err) {

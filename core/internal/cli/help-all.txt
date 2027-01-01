@@ -296,8 +296,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               write a line to Rimokon's log (for external components)
   rimokon --complete tvs|speakers|libraries|help
                               list candidates for shell completion
-  rimokon --widget-status [id]  status or selected plugin ID for the desktop widget
-  rimokon --widget-migrate    switch the former Omarchy widget to Rimokon
+  rimokon --widget-status [id]  status or plugin ID of the desktop widget
   rimokon --sleep-timer status [--json]
                               internal sleep-timer worker interface (use rimokon tv off --in
                               or --cancel to manage the timer)

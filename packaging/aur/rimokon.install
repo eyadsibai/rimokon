@@ -1,25 +1,3 @@
-# Name the widget that is actually present in this package. The old-layout
-# fallback is still useful while the app/plugin rename lands separately.
-package_widget_message() {
-  local manifest=$1 id
-  if [[ -f $manifest ]] && grep -Eq '"id"[[:space:]]*:[[:space:]]*"eyad\.rimokon"' "$manifest"; then
-    id=eyad.rimokon
-  elif [[ -f $manifest ]] && grep -Eq '"id"[[:space:]]*:[[:space:]]*"eyad\.beam"' "$manifest"; then
-    id=eyad.beam
-  else
-    printf '%s\n' '==> Omarchy bar remote:      Run rimokon setup and follow the widget prompt.'
-    return
-  fi
-  if [[ $id == eyad.rimokon ]]; then
-    # Enabling the new widget and removing the old one would lose the old one's place and settings
-    printf '%s\n' '==> Omarchy bar upgrade:     If the old eyad.beam widget is on your bar, run rimokon --widget-migrate instead of' \
-      '                             the next step. The new widget takes its place on the bar, with its settings.'
-  fi
-  printf '==> Omarchy bar remote:      To install the packaged widget yourself, create ~/.config/omarchy/plugins/%s,\n' "$id"
-  printf '%s\n' '                             copy /usr/share/rimokon/omarchy-plugin/. into it, and run'
-  printf '                             omarchy plugin enable %s.\n' "$id"
-}
-
 package_install_message() {
   cat <<'MSG'
 ==> Optional YouTube listing and web-link extraction: sudo pacman -S yt-dlp
@@ -33,8 +11,10 @@ package_install_message() {
 ==> LG Developer Mode timer: save the token first (rimokon devmode fetch, or rimokon devmode set <token>),
                              check rimokon devmode status, then:
                              systemctl --user enable --now lgtv-devmode-renew.timer
+==> Omarchy bar remote:      To install the packaged widget yourself, create ~/.config/omarchy/plugins/eyad.rimokon,
+                             copy /usr/share/rimokon/omarchy-plugin/. into it, and run
+                             omarchy plugin enable eyad.rimokon.
 MSG
-  package_widget_message /usr/share/rimokon/omarchy-plugin/manifest.json
 }
 
 post_install() {

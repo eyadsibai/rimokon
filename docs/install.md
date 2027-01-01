@@ -296,7 +296,7 @@ Beam is now called Rimokon. It's the same program: your TVs stay paired, and you
 
 - **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. In your own flake, change the input's address to that one.
 - **`install.sh`:** in your checkout, run `git remote set-url origin https://github.com/eyadsibai/rimokon.git`, then `git pull && ./install.sh`.
-- **The Omarchy bar widget:** it has a new home, so an update alone doesn't move you. Update Rimokon first, then run `omarchy plugin update eyad.beam`, open the widget's panel, and run the command it shows. Your widget keeps its place and settings.
+- **The Omarchy bar widget:** it has a new home, so an update alone doesn't move you. Run `omarchy plugin remove eyad.beam`, then `omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable`. To keep its place and settings on the bar, do it with Rimokon v0.13.0 instead, before you go on to a later version: its option `--widget-migrate` does that. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
 - **If the Mac app starts at login:** remove Beam in System Settings > General > Login Items, and add Rimokon. The Mac keeps the old entry, which no longer opens anything.
 
 When you like, run `rimokon settings move` once to give your settings folder the new name too. [What it does, and what else has a new name](configuration.md#the-new-name-rimokon).

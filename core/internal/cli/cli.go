@@ -285,9 +285,6 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 	if code, done := b.windowForm(ctx, words); done {
 		return code, true
 	}
-	if len(words) == 1 && words[0] == "--widget-migrate" {
-		return b.widgetMigrate(ctx), true
-	}
 	if len(words) > 0 && words[0] == "--widget-status" {
 		if len(words) == 1 {
 			return b.widgetStatus(ctx, false), true

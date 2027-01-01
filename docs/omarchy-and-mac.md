@@ -92,7 +92,7 @@ After `install.sh`, which copied the plugin in, put the widget on the bar once i
 omarchy plugin enable eyad.rimokon
 ```
 
-Upgrading the older widget? After updating Rimokon, run `rimokon --widget-migrate`. The migration preserves its place and settings, including when the new widget was already added in its default position. If both widgets have custom settings or positions, disable the one you do not want before running the migration. Its `omarchy-shell eyad.beam` shortcuts remain accepted by the new plugin.
+If the widget on your bar is still `eyad.beam`, from v0.12 or older, [replace it](install.md#coming-from-beam).
 
 The widget is a single icon, so it fits a vertical bar (at the left or right) as well as one at the top or bottom. Click it for the panel, right-click it to ask the TV again. Scroll over it to change the volume, 2 for each notch, and middle-click it to mute: on the speaker picked in the panel, else the linked speaker, else the TV, as the panel's slider does. Several notches at once are sent as one change, within your [volume limits](configuration.md#volume-limits). While the TV is off or the speaker doesn't answer, scrolling and middle-clicking do nothing.
 
@@ -110,7 +110,7 @@ Bind the remote to a key in `~/.config/hypr/bindings.lua` (it needs no widget on
 o.bind("SUPER + SHIFT + R", "TV remote", "rimokon remote --window --toggle")
 ```
 
-The shortcut above always toggles the Remote without switching a running app to another TV. The widget's `omarchy-shell eyad.rimokon remote` shortcut (including the old `eyad.beam` target) also closes an open Remote, even if the panel has selected another TV. Closing the Remote with either shortcut also dismisses a pending TV-switch question raised by that window. If the Remote is closed, the widget opens it for the selected TV, asking before switching a running app.
+The shortcut above always toggles the Remote without switching a running app to another TV. The widget's `omarchy-shell eyad.rimokon remote` shortcut also closes an open Remote, even if the panel has selected another TV. Closing the Remote with either shortcut also dismisses a pending TV-switch question raised by that window. If the Remote is closed, the widget opens it for the selected TV, asking before switching a running app.
 
 Anything the widget does can be bound the same way, with `omarchy-shell eyad.rimokon <command>`:
 

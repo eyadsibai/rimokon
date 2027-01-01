@@ -373,7 +373,7 @@ func TestSetup_ABarWidgetThatsThereButOff(t *testing.T) {
 	if !strings.Contains(r.Out, "rimokon: that didn't work; try: omarchy plugin enable eyad.rimokon\n") {
 		t.Errorf("the terminal shows %q", r.Out)
 	}
-	h.Stub("omarchy", `echo "$*" >> '`+runs+"'\n"+`echo '[{"id": "eyad.beam", "enabled": true}]'`)
+	h.Stub("omarchy", `echo "$*" >> '`+runs+"'\n"+`echo '[{"id": "eyad.rimokon", "enabled": true}]'`)
 	if r := h.setup([]contract.Device{bravia}, none); strings.Contains(r.Out, "widget") {
 		t.Errorf("with it on, the terminal shows %q", r.Out)
 	}
@@ -414,27 +414,5 @@ func TestSetup_HelpSearchesNothing(t *testing.T) {
 	want(t, h.setup([]contract.Device{bravia}, nil, "--help"), 0, regexp.MustCompile(`\Arimokon setup \[ip\] `), "")
 	if heard := h.heard["192.0.2.9"].SSDP; len(heard) > 0 {
 		t.Errorf("Bravia heard %v", heard)
-	}
-}
-
-// The old widget is archived: one that's switched off is never offered again, the new one is.
-func TestSetup_AnArchivedWidgetThatsOffIsNotOffered(t *testing.T) {
-	for _, tc := range []struct{ name, list, ask, run string }{
-		{"only the old one", `[{"id":"eyad.beam","enabled":false}]`,
-			"add Rimokon's widget to the Omarchy bar? (omarchy plugin add " + pluginRepo + " --enable) [Y/n] ",
-			"plugin add " + pluginRepo + " --enable"},
-		{"the new one is there too", `[{"id":"eyad.beam","enabled":false},{"id":"eyad.rimokon","enabled":false}]`,
-			"put Rimokon's widget on the Omarchy bar? (omarchy plugin enable eyad.rimokon) [Y/n] ",
-			"plugin enable eyad.rimokon"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			h := newHome(t)
-			h.Stub("omarchy", `echo "$*" >> '`+h.Path("omarchy-runs")+"'\n"+
-				`if [ "$1 $2" = "plugin list" ]; then echo '`+tc.list+`'; fi`)
-			ended(t, h.setup([]contract.Device{bravia}, []contract.Answer{asked("name for Bravia", ""), asked(tc.ask, "y")}))
-			if ran := h.lines("omarchy-runs"); !slices.Equal(ran, []string{"plugin list --json", tc.run}) {
-				t.Errorf("omarchy ran %q", ran)
-			}
-		})
 	}
 }

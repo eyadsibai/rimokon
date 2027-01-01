@@ -148,11 +148,11 @@ func exampleProblem(words []string) string {
 		return exampleProblem(words[1:])
 	}
 	for _, command := range strings.Split(words[0], "|") {
-		if !isCommand(command) && !slices.Contains([]string{"--complete", "--widget-status", "--widget-migrate", "--sleep-timer"}, command) {
+		if !isCommand(command) && !slices.Contains([]string{"--complete", "--widget-status", "--sleep-timer"}, command) {
 			return "there is no rimokon " + command
 		}
 		help, rest := helpOf(command), words[1:]
-		if command == "--widget-migrate" || command == "help" {
+		if command == "help" {
 			help += allHelpText
 		}
 		if len(rest) > 0 {
