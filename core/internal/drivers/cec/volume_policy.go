@@ -78,9 +78,9 @@ func (s *session) volumeKeys(ctx context.Context, use func(context.Context, devi
 
 type volumeKeys struct{ *session }
 
-// VolumeUp asks for the level until two answers in a row are the same: an audio system may answer
+// VolumeKey asks for the level until two answers in a row are the same: an audio system may answer
 // before it's done with the press.
-func (k volumeKeys) VolumeUp(ctx context.Context, from int) (device.Volume, error) {
+func (k volumeKeys) VolumeKey(ctx context.Context, from int, up bool) (device.Volume, error) {
 	b, err := k.bus(ctx)
 	if err != nil {
 		return device.Volume{}, err
@@ -89,7 +89,7 @@ func (k volumeKeys) VolumeUp(ctx context.Context, from int) (device.Volume, erro
 		return device.Volume{}, err
 	}
 	end := time.Now().Add(reportWait)
-	last, ok, err := b.volStep(ctx, true)
+	last, ok, err := b.volStep(ctx, up)
 	for err == nil && ok {
 		var now audio
 		if now, ok, err = b.audio(ctx); err != nil || !ok {
@@ -98,7 +98,7 @@ func (k volumeKeys) VolumeUp(ctx context.Context, from int) (device.Volume, erro
 		if time.Now().After(end) {
 			return device.Volume{}, nil
 		}
-		if now.level > from && now.level == last.level {
+		if now.level != from && now.level == last.level {
 			return device.Volume{Level: now.level, Known: true, Muted: now.muted}, nil
 		}
 		last = now
