@@ -2,6 +2,7 @@ package device
 
 import (
 	"context"
+	"errors"
 	"fmt"
 )
 
@@ -9,18 +10,13 @@ import (
 type VolumeKeys interface {
 	// Volume is the level now, as the output says it itself.
 	Volume(ctx context.Context) (Volume, error)
-	// VolumeUp presses volume up once and returns the level the output said after it. It isn't
-	// Known when the output didn't say one above from in time, and is from when it's as loud as it
-	// goes.
-	VolumeUp(ctx context.Context, from int) (Volume, error)
+	// VolumeKey presses one key and waits for the new level to settle.
+	// No report is unknown. An unchanged known level can mean the TV's maximum.
+	VolumeKey(ctx context.Context, from int, up bool) (Volume, error)
 }
 
 // volumeKeys gives use the output's keys, for as long as it runs.
 type volumeKeys func(ctx context.Context, use func(context.Context, VolumeKeys) error) error
-
-// firstPressRoom is how far below the limit the volume must be before the first press, as nobody
-// has said yet how far one press goes. It's an assumption: a press that goes further is the last.
-const firstPressRoom = 10
 
 type exactVolumeKey struct{}
 
@@ -47,63 +43,134 @@ func (target AudioTarget) ChangeVolumeByKeys(ctx context.Context, change VolumeC
 	return reached, err
 }
 
-// raise presses volume up, once for each step or until the level is to, and reads the level after
-// each press. Before each it needs room below the limit: firstPressRoom for the first, then two of
-// the largest step seen. It ends quietly at the last level that's safe, or below to if one more
-// press would pass it.
-func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys VolumeKeys) (level int, err error) {
+const fixedSteps = "the volume limit works only with equal, constant steps"
+
+// Learn with DOWN. A report of zero may be a clipped step, so even the
+// return would be a guess. Never remember a step across connections.
+func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start int) (int, error) {
+	const floor = "at zero the size of a volume step is unknown; set a level once by hand or remove the limit for this device"
+	if start == 0 {
+		return 0, volumePolicyError(floor + "; " + fixedSteps)
+	}
+	lower, err := keys.VolumeKey(ctx, start, false)
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	if err != nil {
+		return 0, err
+	}
+	if !lower.Known || lower.Level < 0 || lower.Level >= start {
+		return 0, volumePolicyError("volume down was pressed, but no lower level was reported in time, so no up key was sent; " + fixedSteps)
+	}
+	if lower.Level == 0 {
+		return 0, volumePolicyError(floor + "; " + fixedSteps)
+	}
+
+	// The return is one measured step to the old level. It needs its
+	// own cap check and confirmation, and never counts as a requested up.
+	cap, active, err := target.currentCap(ctx)
+	if err != nil {
+		return 0, err
+	}
+	if active && start > cap {
+		return 0, volumePolicyError(fmt.Sprintf("volume limit is %d right now; leaving the volume at %d instead of returning to %d", cap, lower.Level, start))
+	}
+	back, err := keys.VolumeKey(ctx, lower.Level, true)
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	if err != nil || !back.Known || back.Level == lower.Level {
+		return 0, Wrap(ErrCantDo, fmt.Sprintf("couldn't confirm the return to %d after turning down to %d; no more keys sent; %s", start, lower.Level, fixedSteps), errors.Join(ErrVolumePolicy, err))
+	}
+	step := start - lower.Level
+	if back.Level > start {
+		// The two directions differ. Undo only this confirmed overshoot;
+		// never use an extra UP to correct the result in either direction.
+		quieter, err := keys.VolumeKey(ctx, back.Level, false)
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
+		if err != nil || !quieter.Known || quieter.Level > start {
+			return 0, volumePolicyError(fmt.Sprintf("the return went above %d and a down key could not be confirmed; check the volume by hand; %s", start, fixedSteps))
+		}
+		return 0, volumePolicyError(fmt.Sprintf("the return went above %d; turned back down to %d and stopped because %s", start, quieter.Level, fixedSteps))
+	}
+	if back.Level != start {
+		return 0, stepChanged(lower.Level, back.Level, step)
+	}
+	return step, nil
+}
+
+func stepChanged(from, to, step int) error {
+	return volumePolicyError(fmt.Sprintf("one volume press went from %d to %d instead of up by %d; stopped because %s", from, to, step, fixedSteps))
+}
+
+// raise checks the receiver again inside the settings lock. Only an output
+// with the same step in both directions can be bounded by measuring down.
+func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys VolumeKeys) (int, error) {
 	cap, _, err := target.currentCap(ctx)
 	if err != nil {
 		return 0, err
 	}
-	level, err = knownLevel(ctx, keys.Volume, cap)
+	level, err := knownLevel(ctx, keys.Volume, cap)
 	if err != nil {
 		return 0, err
 	}
 	to := min(change.To, 100)
-	largest, room := 0, firstPressRoom
+	if change.Step == 0 && level >= to {
+		return level, nil
+	}
+	if level >= cap || change.Step == 0 && to > cap {
+		return level, capRefusal(cap)
+	}
+	step, err := target.measure(ctx, keys, level)
+	if err != nil {
+		return level, err
+	}
 	for pressed := 0; ; pressed++ {
-		if change.Step > 0 && pressed == change.Step || change.Step == 0 && (level >= to || pressed > 0 && level+largest > to) {
+		if change.Step > 0 && pressed == change.Step || change.Step == 0 && level >= to {
 			return level, nil
 		}
-		cap, active, err := target.currentCap(ctx) // it may have ended or changed meanwhile
+		cap, active, err := target.currentCap(ctx)
 		if err != nil {
 			return level, err
 		}
-		now := ""
 		if active {
-			now = fmt.Sprintf(" (volume limit is %d right now)", cap)
-			switch {
-			case level > cap || change.Step == 0 && to > cap:
+			if level > cap || change.Step == 0 && to > cap {
 				return level, capRefusal(cap)
-			case level+room > cap && pressed == 0:
-				return level, firstPressRefusal(cap, level)
-			case level+room > cap:
+			}
+			// The first requested press must fit. Keep the existing second
+			// step in reserve once we have started turning the TV up.
+			if pressed == 0 && level+step > cap {
+				return level, volumePolicyError(fmt.Sprintf("volume limit is %d right now, and the volume is %d; a step of %d won't fit; %s", cap, level, step, fixedSteps))
+			}
+			if pressed > 0 && level+2*step > cap {
 				return level, nil
 			}
 		}
-		vol, err := keys.VolumeUp(ctx, level)
+		if change.Step == 0 && level+step > to {
+			return level, nil
+		}
+		vol, err := keys.VolumeKey(ctx, level, true)
 		if ctx.Err() != nil {
 			return level, ctx.Err()
 		}
 		if err != nil {
 			return level, err
 		}
-		if vol.Known && vol.Level == level {
+		if !vol.Known {
+			why := "volume up was pressed, but no louder level was reported in time, so it isn't pressed again"
+			if active {
+				why += "; " + fixedSteps
+			}
+			return level, volumePolicyError(why)
+		}
+		if vol.Level == level {
 			return level, nil
 		}
-		if !vol.Known || vol.Level < level {
-			return level, volumePolicyError("volume up was pressed, but no louder level was reported in time, so it isn't pressed again" + now)
+		if vol.Level-level != step {
+			return vol.Level, stepChanged(level, vol.Level, step)
 		}
-		moved := vol.Level - level
-		if active && moved > room {
-			return vol.Level, volumePolicyError(fmt.Sprintf("one press of volume up went from %d to %d, further than the %d allowed for, so it isn't pressed again", level, vol.Level, room) + now)
-		}
-		level, largest = vol.Level, max(largest, moved)
-		room = 2 * largest
+		level = vol.Level
 	}
-}
-
-func firstPressRefusal(cap, level int) error {
-	return volumePolicyError(fmt.Sprintf("volume limit is %d right now, and the volume is %d; turning it up with a volume key needs at least %d below the limit", cap, level, firstPressRoom))
 }

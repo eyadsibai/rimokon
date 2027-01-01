@@ -150,6 +150,8 @@ These change more than the TV in front of the user, need a person, or can't be u
 
 ## Volume limits
 
+For Android TV and HDMI-CEC during quiet hours, explain the brief Down press before an increase. The bound holds only for equal, constant steps. On a missing report, a changed step or a clipped step at zero, stop. Ask the owner to check the level by hand. Never retry or bypass the limit.
+
 The user can set quiet hours (the loudest volume for a TV or speaker between two times) and the volume an app starts with: [volume limits](../../docs/configuration.md#volume-limits). When a command is refused because of one, tell the user the highest level allowed. Don't look for a way around it, with `soco-cli` or `curl` say, and don't change the limits unless the user asks. If it says that another command is busy with the device, try once more after a few seconds. On Android TV and over HDMI-CEC, turning up is also refused within 10 of the limit, and may stop a little below it. On a Samsung with quiet hours, don't hold volume up or mute.
 
 ## Don't run these
