@@ -729,5 +729,5 @@ final class Store: ObservableObject {
         newAction()
         Shell.fire("beam", tvArgs(["tv", action]))
     }
-    func setup() { Shell.inTerminal("\(Shell.which("rimokon") == nil ? "beam" : "rimokon") setup") }
+    func setup() { Shell.inTerminal("rimokon setup") }
 }

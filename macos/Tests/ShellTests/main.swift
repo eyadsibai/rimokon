@@ -146,7 +146,7 @@ for tool in ["beam", "rimokon"] {
     let executable = tools + "/" + tool
     try Data("#!/bin/sh\nexit 0\n".utf8).write(to: URL(fileURLWithPath: executable))
     try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable)
-    check(Shell.which("beam", searchPath: tools) == executable, "prefer available \(tool) CLI")
+    check(Shell.which("beam", searchPath: tools) == (tool == "rimokon" ? executable : nil), "the app runs rimokon, with \(tool) there")
 }
 
 // Shell.run

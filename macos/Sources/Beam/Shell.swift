@@ -20,7 +20,7 @@ enum Shell {
 
     /// The full path of a command on our PATH, or nil.
     static func which(_ name: String, searchPath: String = Shell.path) -> String? {
-        if name == "beam", let preferred = which("rimokon", searchPath: searchPath) { return preferred }
+        if name == "beam" { return which("rimokon", searchPath: searchPath) }  // what the app calls it
         for dir in searchPath.split(separator: ":") {
             let candidate = "\(dir)/\(name)"
             if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }

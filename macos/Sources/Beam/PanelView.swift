@@ -196,7 +196,7 @@ struct PanelView: View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Rimokon's commands aren't installed", systemImage: "exclamationmark.triangle")
                 .font(.headline)
-            Text("This app runs rimokon or the older beam command. Install Rimokon with Homebrew:")
+            Text("This app runs the rimokon command. Install it with Homebrew:")
                 .font(.callout).foregroundStyle(.secondary)
             Text("brew install eyadsibai/tap/rimokon")
                 .font(.system(.caption, design: .monospaced))

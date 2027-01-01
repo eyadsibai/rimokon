@@ -81,7 +81,7 @@ final class Child: @unchecked Sendable {
         posix_spawnattr_setsigmask(&attr, &none)
         posix_spawnattr_setsigdefault(&attr, &defaults)
 
-        let executable = tool == "beam" ? (Shell.which(tool) ?? tool) : tool
+        let executable = tool == "beam" ? (Shell.which(tool) ?? "rimokon") : tool
         let argv: [UnsafeMutablePointer<CChar>?] = (["/usr/bin/env", executable] + args).map { strdup($0) } + [nil]
         let envp: [UnsafeMutablePointer<CChar>?] = Shell.environment.map { strdup("\($0.key)=\($0.value)") } + [nil]
         defer { for p in argv + envp { free(p) } }

@@ -71,18 +71,11 @@ if [[ ${1:-} == --install ]]; then
       exit 1
     fi
   fi
-  # Copy completely before replacing either installed bundle.
+  # Copy completely before replacing the installed bundle.
   stage=$(mktemp -d "$HOME/Applications/.rimokon.XXXXXXXX")
   trap 'rm -rf "$stage"' EXIT
   cp -R "$app" "$stage/Rimokon.app"
   rm -rf "$installed"
   mv "$stage/Rimokon.app" "$installed"
-  # The former app has the same identity. Only remove our old bundle after
-  # the replacement is installed; leave an unrelated application untouched.
-  old=~/Applications/Beam.app
-  if [[ ! -L $old && -f "$old/Contents/Info.plist" ]] &&
-     [[ $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$old/Contents/Info.plist" 2>/dev/null || true) == tv.beam.Beam ]]; then
-    rm -rf "$old"
-  fi
   echo "installed ~/Applications/Rimokon.app"
 fi

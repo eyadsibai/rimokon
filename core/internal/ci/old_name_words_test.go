@@ -29,7 +29,6 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"core/internal/cli/firewall.go", `beam: beam cast`, "the comment an older version gave its rule in ufw"},
 	{"extension/options.html", `<code>beam web --new-token</code>`, "beam is still a name of the command"},
 	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `^\s*"beam",$`, "people search for it by the old name"},
-	{"macos/Sources/Beam/PanelView.swift", `the older beam command`, "the Mac app also works with an older version"},
 
 	// What TVs and servers know this computer by: with another name they might ask again
 	{"core/internal/drivers/androidtv/driver.go", `^Beam$`, "the name in an Android TV's pairing"},
