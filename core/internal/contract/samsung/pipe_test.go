@@ -3,8 +3,10 @@
 package samsung
 
 import (
+	"fmt"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -203,5 +205,70 @@ func TestPipe_WithASpeaker(t *testing.T) {
 	}
 	if got := h.state().Keys; !slices.Equal(got, []string{"KEY_VOLUP", "KEY_VOLUP"}) {
 		t.Errorf("the TV got %q", got)
+	}
+}
+
+// A TV that's turned on while a remote is open asks nobody by itself whether to pair: a key that's pressed
+// has it ask.
+func TestPipe_NotPairedAndTurnedOn(t *testing.T) {
+	h := newUnpaired(t)
+	h.sim.Set(to{"power": "standby"})
+	p := h.piping(inStandby + ready)
+	h.sim.Set(to{"power": "on"})
+	h.says(p, inStandby+ready+active)
+	h.wantPrompts(0)
+	p.Write("key UP\n")
+	h.pressed("KEY_UP")
+	h.wantPrompts(1)
+	p.CloseInput()
+	p.Wait().Want(0, inStandby+ready+active, "")
+}
+
+// One whose remote control isn't up yet as it starts is said to be on all the same, and soon.
+func TestPipe_TurnedOnButSilent(t *testing.T) {
+	h := newTV(t)
+	h.sim.Set(to{"power": "standby"})
+	p := h.piping(inStandby + ready)
+	h.sim.Set(to{"power": "on", "silent": []string{"ws"}})
+	began := time.Now()
+	h.says(p, inStandby+ready+active)
+	if took := time.Since(began); took > 8*time.Second { // it's asked every 2 s, and given 3 s
+		t.Errorf("it took %v", took)
+	}
+	p.CloseInput()
+	p.Wait().Want(0, inStandby+ready+active, "")
+}
+
+// Each numbered press is one somebody made, however quickly they tap: the page doesn't repeat a key.
+func TestPipe_QuickTaps(t *testing.T) {
+	h := newTV(t)
+	p := h.with("BEAM_TEST_KEY_WAIT=60").piping(active + ready)
+	want, keys := active+ready, []string{}
+	for i := range 12 {
+		p.Write(fmt.Sprintf("@%d:0 key RIGHT\n", i+1))
+		want += fmt.Sprintf(`{"id": %d, "sent": true}`+"\n", i+1)
+		keys = append(keys, "KEY_RIGHT")
+		time.Sleep(80 * time.Millisecond)
+	}
+	h.says(p, want)
+	h.wantKeys(keys...)
+	p.CloseInput()
+	p.Wait().Want(0, want, "")
+}
+
+// Stopped while a TV that hangs is waited for, it ends at once.
+func TestPipe_StoppedWhileTheTVHangs(t *testing.T) {
+	h := newTV(t)
+	p := h.with("BEAM_TEST_KEY_WAIT=60").piping(active + ready)
+	p.Write("key UP\n")
+	h.pressed("KEY_UP")
+	h.sim.Set(to{"no_pong": true, "hang_up": true})
+	p.Write("key DOWN\n")
+	h.pressed("KEY_UP", "KEY_DOWN")
+	began := time.Now()
+	p.Signal(syscall.SIGTERM)
+	p.Wait()
+	if took := time.Since(began); took > 3*time.Second {
+		t.Errorf("it took %v to end", took)
 	}
 }

@@ -483,10 +483,11 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 
 // tooMany says whether to leave this press out. A key that's held down in a remote comes more often than
 // the TV takes keys (keyGap), and those that wait would go on for a second after it's let go. So once
-// they lag by two keys, only as many go as the TV takes. One that waited for the connection isn't meant.
+// they lag by two keys, only as many go as the TV takes. One that waited for the connection isn't meant, nor
+// is a numbered one: the page sends one for each tap, and would say that the TV isn't answering.
 func (s *session) tooMany(ctx context.Context, code string) bool {
 	made, ok := keypress.Made(ctx)
-	return ok && code == s.lastCode && made.Sub(s.lastMade) < keyGap && made.After(s.opened) && time.Since(made) > 2*keyGap
+	return ok && !keypress.Numbered(ctx) && code == s.lastCode && made.Sub(s.lastMade) < keyGap && made.After(s.opened) && time.Since(made) > 2*keyGap
 }
 
 func remoteKey(cmd, code string) *jsonv.Object {

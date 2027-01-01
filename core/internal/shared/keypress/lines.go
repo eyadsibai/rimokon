@@ -78,7 +78,7 @@ func (p *Presses) line(text string) Line {
 		}
 	}
 	if cmd, _, _ := strings.Cut(strings.TrimSuffix(l.Text, "\n"), " "); presses[cmd] {
-		k := &Press{what: cmd, made: made, behind: behind}
+		k := &Press{what: cmd, made: made, behind: behind, numbered: l.answer != nil}
 		if l.answer != nil {
 			k.onLate = func() { l.answer(false, "") }
 		}

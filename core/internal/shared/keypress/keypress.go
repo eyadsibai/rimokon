@@ -92,6 +92,8 @@ type Press struct {
 
 	behind bool   // it waited for Rimokon to do something else first: as with a connection, OpenWait
 	onLate func() // called once it's late, if set
+
+	numbered bool // whoever made it is told what became of it (Line)
 }
 
 type state int
@@ -251,6 +253,12 @@ func Made(ctx context.Context) (when time.Time, ok bool) {
 		return time.Time{}, false
 	}
 	return k.made, true
+}
+
+// Numbered says whether ctx's press came on a numbered line (Line).
+func Numbered(ctx context.Context) bool {
+	k, _ := ctx.Value(pressKey{}).(*Press)
+	return k != nil && k.numbered
 }
 
 // Until is ctx, done also once its press is too late (its cause is ErrLate then): for a wait before Go.
