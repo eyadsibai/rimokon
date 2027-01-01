@@ -34,8 +34,7 @@ func TestTheCommandEachRuns(t *testing.T) {
 		{"power", object{"on": true}, "beam tv on", ""},
 		{"power", object{"on": false}, "beam tv off", ""},
 		{"sleep", object{"cancel": true}, "beam tv off --cancel", ""},
-		{"key", object{"key": "ok"}, "beam tv key ENTER", ""},
-		{"key", object{"key": "back"}, "beam tv key BACK", ""},
+
 		{"media", object{"cmd": "pause"}, "beam tv pause", ""},
 		{"volume", object{"step": "up"}, "beam vol up", ""},
 		{"volume", object{"mute": true}, "beam mute", ""},
@@ -45,8 +44,7 @@ func TestTheCommandEachRuns(t *testing.T) {
 		{"cast", object{"cmd": "next"}, "cast next", ""},
 		{"cast", object{"cmd": "resync"}, "cast resync", ""},
 		{"use", object{"tv": "bedroom"}, "beam use bedroom", ""},
-		{"type", object{"text": "s3cret ", "enter": true}, "beam tv type --enter --stdin", "s3cret \n"},
-		{"type", object{"text": "-x"}, "beam tv type --stdin", "-x\n"},
+
 		{"youtube", object{"id": "dQw4w9WgXcQ"}, "beam tv youtube --stdin", "dQw4w9WgXcQ\n"},
 		{"search", object{"q": "s3cret search"}, "beam tv ytsearch --stdin", "s3cret search\n"},
 		{"tvsearch", object{"q": "s3cret search"}, "beam youtube search --on-tv --stdin", "s3cret search\n"},
@@ -55,6 +53,26 @@ func TestTheCommandEachRuns(t *testing.T) {
 		{"move", object{"from": "living", "to": "bedroom"}, "beam -t =living move =bedroom", ""},
 	} {
 		t.Logf("case %d: %s", i+1, tc.action)
+		w.accepted(tc.action, tc.body)
+		w.lastCommand(strings.Fields(tc.argv), tc.in)
+	}
+}
+
+// Without a pipe, the keys and what's typed go to a command each.
+func TestTheCommandsWithoutAPipe(t *testing.T) {
+	w := running(t)
+	w.tv("living", "chromecast")
+	w.action("status", object{})
+	for _, tc := range []struct {
+		action   string
+		body     object
+		argv, in string
+	}{
+		{"key", object{"key": "ok"}, "beam tv key ENTER", ""},
+		{"key", object{"key": "back"}, "beam tv key BACK", ""},
+		{"type", object{"text": "s3cret ", "enter": true}, "beam tv type --enter --stdin", "s3cret \n"},
+		{"type", object{"text": "-x"}, "beam tv type --stdin", "-x\n"},
+	} {
 		w.accepted(tc.action, tc.body)
 		w.lastCommand(strings.Fields(tc.argv), tc.in)
 	}

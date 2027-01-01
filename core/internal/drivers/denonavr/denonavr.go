@@ -39,9 +39,9 @@ func MatchesMaker(lower string) bool {
 }
 
 func init() {
-	device.RegisterSpeaker("denon-avr", device.SpeakerKind{New: New, Port: DefaultPort, NativeDB: true, ControlOnly: true,
+	device.RegisterSpeaker("denon-avr", device.SpeakerKind{Label: "AV receiver", New: New, Port: DefaultPort, NativeDB: true, ControlOnly: true,
 		Probe: Probe, ProbeName: "Denon/Marantz AV receiver", ProbeMaker: MatchesMaker,
-		ValidInput: ValidInput, ValidMode: ValidMode,
+		ValidInput: ValidInput, ValidMode: ValidMode, ListsModes: true, SaysMode: true, SetsMode: true,
 		Knock: Knock, Search: "urn:schemas-upnp-org:device:MediaRenderer:1"})
 }
 
@@ -380,7 +380,7 @@ func validLabel(s string) bool {
 		return false
 	}
 	for _, r := range s {
-		if !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune(" .+/-()", r)) {
+		if !(r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune(" .+/-():", r)) {
 			return false
 		}
 	}
@@ -504,7 +504,6 @@ func (s *Speaker) Status(ctx context.Context) (st device.SpeakerStatus, err erro
 }
 
 var inputs = strings.Fields("TV CD GAME BD DVD SAT/CBL CBL/SAT SAT VCR V.AUX AUX1 AUX2 AUX3 AUX4 AUX5 AUX6 AUX7 TUNER NET USB IPOD PHONO MPLAY BT HEOS")
-var modes = []string{"DIRECT", "PURE DIRECT", "STEREO", "MCH STEREO", "STANDARD", "DOLBY DIGITAL", "DTS SURROUND", "VIRTUAL", "MONO MOVIE", "ROCK ARENA", "JAZZ CLUB", "MATRIX", "VIDEO GAME"}
 
 func validChoice(value string, choices []string) bool {
 	for _, choice := range choices {
@@ -516,7 +515,6 @@ func validChoice(value string, choices []string) bool {
 }
 
 func ValidInput(value string) bool { return validChoice(value, inputs) }
-func ValidMode(value string) bool  { return validChoice(value, modes) }
 
 // Probe recognizes an explicitly addressed AVR by its protocol, never merely
 // an open telnet port. It performs no power or audio mutation.

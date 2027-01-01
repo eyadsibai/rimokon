@@ -27,7 +27,6 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	goruntime "runtime"
 	"strconv"
 	"strings"
@@ -36,6 +35,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
@@ -122,7 +122,7 @@ type Left struct {
 	In int    // seconds
 }
 
-var duration = regexp.MustCompile(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$`)
+var duration = lazy.Pattern(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$`)
 
 // Parse is how many seconds "90s", "45m", "1h30m" or "45" (minutes) are.
 func Parse(text string) (int, error) {
@@ -286,7 +286,7 @@ func alive(dir string, r *record) bool {
 	return errors.Is(syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB), syscall.EWOULDBLOCK)
 }
 
-var unitName = regexp.MustCompile(`^beam-sleep-[a-z0-9_]+-[0-9a-f]+$`)
+var unitName = lazy.Pattern(`^beam-sleep-[a-z0-9_]+-[0-9a-f]+$`)
 
 func systemctl(args ...string) bool {
 	return quietly("systemctl", append([]string{"--user"}, args...)...) == nil

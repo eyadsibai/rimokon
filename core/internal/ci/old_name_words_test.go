@@ -43,11 +43,6 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"", `User-Agent: [Bb]eam`, "an identifier in HTTP"},
 	{"core/internal/caster/handlers.go", `Basic realm="beam"`, "an identifier in HTTP, which ffmpeg answers"},
 
-	// Commands that are run, not read: the old name works with every version
-	{"core/internal/cli/menu.go", `(^| )beam (tv (on|off)|screen (extend|mirror|off|status)|setup|devmode status|firewall)\b|\$\(beam (--widget-status|screen status)|command -v beam`, "the menu's rows run these"},
-	{"core/internal/cli/menu.go", "managed by `beam menu`", "the marker that finds the rows again"},
-	{".config/omarchy/plugins/eyad.rimokon/Panel.qml", `command -v beam|\$\(beam help all|exec beam remote|^beam setup$`, "the widget runs these"},
-	{".config/omarchy/plugins/eyad.rimokon/Panel.qml", `^no beam yet$`, "a comment"},
 	{"", `^beam status --json: an answer`, "the log calls the program beam"},
 }
 

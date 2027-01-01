@@ -14,6 +14,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 )
 
 const (
@@ -54,7 +55,7 @@ func Run(ctx context.Context, argv, env []string, input string) (Result, error) 
 		return Result{}, err
 	}
 	var out, errs bytes.Buffer
-	c := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	c := ownfile.Command(ctx, argv...)
 	c.Env, c.Stdout, c.Stderr = env, &out, &errs
 	// These results go to a web or MCP client. Retain the repair hint without its value.
 	c.Env = append(c.Environ(), config.RedactSettingValuesEnv+"=1")

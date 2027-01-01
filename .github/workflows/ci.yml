@@ -161,12 +161,12 @@ jobs:
           test -f "$plugin/manifest.json"
           test -f "$plugin/i18n/en.json"
           test -z "$(find "$plugin" -type l)"
-          grep -q '>>> beam-tv' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
+          grep -q '>>> rimokon' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
           HOME=$home ./install.sh
           HOME=$home ./install.sh --uninstall
           test -z "$(find "$home" -type l)"
           test ! -e "$plugin"
-          ! grep -q 'beam-tv' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
+          ! grep -q 'rimokon' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
 
       # Replay the independent frozen Android TV and Cast protocol corpus.
       - name: Independent protocol fixture corpus

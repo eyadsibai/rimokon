@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -27,9 +28,9 @@ const (
 )
 
 var (
-	logPartRe  = regexp.MustCompile(`^[a-z][a-z0-9-]{0,23}$`)
-	logsPartRe = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
-	numberRe   = regexp.MustCompile(`^[0-9]+$`)
+	logPartRe  = lazy.Pattern(`^[a-z][a-z0-9-]{0,23}$`)
+	logsPartRe = lazy.Pattern(`^[a-z][a-z0-9-]*$`)
+	numberRe   = lazy.Pattern(`^[0-9]+$`)
 )
 
 // log is beam log COMPONENT LEVEL --stdin | MESSAGE...: a line from a part of Beam that isn't

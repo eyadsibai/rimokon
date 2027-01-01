@@ -66,6 +66,7 @@ Preview a saved scene with `rimokon -t =NAME activity SCENE --plan`. Start it wi
 | Wait until it's ready, then do more | `rimokon wait-tv` (up to 40 s), then the next command |
 | Volume to 20 / up / down | `rimokon vol 20` / `rimokon vol up` / `rimokon vol down` (the TV's speaker, or its linked speaker: Sonos, HEOS or MusicCast) |
 | Sonos group playback and track | `rimokon -s NAME sonos state`, `rimokon -s NAME sonos play`, `pause`, `stop` or `track` (through the group's coordinator). Volume, relative volume, mute and local playback are also native; other Sonos commands need optional soco-cli. |
+| Night sound, clearer speech, a receiver's sound mode | `rimokon speaker mode` lists the linked speaker's modes and marks the current one (`--json` too; `-s NAME` for another speaker). `rimokon speaker mode NAME` sets one from that list. Only Sonos home theatre players, MusicCast and `denon-avr` have them; TVs' own sound and picture modes can't be changed |
 | Mute / unmute | `rimokon mute` / `rimokon unmute` |
 | Switch to HDMI 2 | `rimokon input 2`. On LG `rimokon input` alone lists the inputs; on Samsung and Android TV it opens the TV's input menu, and over HDMI-CEC `rimokon input` switches the TV to this computer, so don't use it to look |
 | Save a show | `rimokon shows add family`. Ask the owner to paste a public title link directly at the hidden prompt, never into a command or the chat. Only Netflix and Disney+ use `--kind`. See `rimokon help shows`. |

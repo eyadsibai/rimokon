@@ -2,12 +2,13 @@ package apps
 
 import (
 	"fmt"
-	"regexp"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // The favourites (apps in config.toml), which of them a TV can open, and what to call the app on its
@@ -45,8 +46,8 @@ type Listed struct{ ID, Name string }
 
 // Python's \w (a letter or number of any script, or _) and \d (a decimal digit of any script)
 var (
-	packageRE = regexp.MustCompile(`^[A-Za-z][\p{L}\p{N}_]*(\.[\p{L}\p{N}_-]+)+$`)
-	idRE      = regexp.MustCompile(`^\p{Nd}{9,}$`)
+	packageRE = lazy.Pattern(`^[A-Za-z][\p{L}\p{N}_]*(\.[\p{L}\p{N}_-]+)+$`)
+	idRE      = lazy.Pattern(`^\p{Nd}{9,}$`)
 )
 
 // LooksLikePackage says whether name is an Android package (or a dotted Tizen ID such as
@@ -226,7 +227,7 @@ var BuiltIn = map[string][2]string{
 }
 
 // screenNames are the IDs of the apps Beam knows, with their labels.
-var screenNames = func() map[string]string {
+var screenNames = sync.OnceValue(func() map[string]string {
 	names := map[string]string{"plex": "Plex", "shahid": "Shahid"}
 	for _, a := range Catalog {
 		for _, id := range append(append(append([]string{}, a.LG...), a.Samsung...), a.AndroidTV) {
@@ -236,12 +237,12 @@ var screenNames = func() map[string]string {
 		}
 	}
 	return names
-}()
+})
 
 var (
-	platformRE = regexp.MustCompile(`(?i)[-_](lg|webos|tv|app|lgapp|prod|andro[iİı]d(?:tv)?)$`)
-	hdmiRE     = regexp.MustCompile(`(?i)hdm[iİı](\p{Nd})`)
-	dashes     = regexp.MustCompile(`[-_]+`)
+	platformRE = lazy.Pattern(`(?i)[-_](lg|webos|tv|app|lgapp|prod|andro[iİı]d(?:tv)?)$`)
+	hdmiRE     = lazy.Pattern(`(?i)hdm[iİı](\p{Nd})`)
+	dashes     = lazy.Pattern(`[-_]+`)
 )
 
 // ScreenName is what to call the app a TV says is on its screen, the same in every remote;
@@ -251,7 +252,7 @@ func ScreenName(appID string) (name, builtin string) {
 	if s == "" || s == "?" {
 		return "", ""
 	}
-	if n, ok := screenNames[s]; ok {
+	if n, ok := screenNames()[s]; ok {
 		return n, ""
 	}
 	if b, ok := BuiltIn[s]; ok {

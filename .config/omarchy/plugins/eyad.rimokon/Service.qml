@@ -4,9 +4,9 @@ import Quickshell.Io
 import qs.Commons as Commons
 
 // State and actions for the living-room widget's panel. Everything goes through the
-// `beam` command (~/.local/bin/beam), so the widget follows the default TV and the
-// speaker in ~/.config/beam/config.toml like the terminal does. The remote and the caster
-// are Beam's own app (apps/linux in beam-tv), which beam remote --window opens.
+// `rimokon` command, so the widget follows the default TV and the speaker in the
+// settings (rimokon settings) like the terminal does. The remote and the caster are
+// Rimokon's own app (apps/linux), which rimokon remote --window opens.
 Item {
   id: root
 
@@ -16,7 +16,7 @@ Item {
 
   property bool loaded: false
   property var tv: ({})
-  // The speaker linked to the TV (Sonos, HEOS or MusicCast), from beam status's "speaker"
+  // The speaker linked to the TV (Sonos, HEOS or MusicCast), from rimokon status's "speaker"
   property var sonos: ({})
   property var screen: ({})
   property var scenes: []
@@ -24,12 +24,12 @@ Item {
   property string lastError: ""
   property string heldError: ""   // the failure holdError says, which its timer may clear
   property string actionStatus: ""
-  // The `beam` command isn't on PATH (the plugin was installed without the CLI tools).
+  // The `rimokon` command isn't on PATH (the plugin was installed without the program).
   property bool missingCli: false
-  // No device has been set up yet (`beam setup` never ran).
+  // No device has been set up yet (`rimokon setup` never ran).
   readonly property bool needsSetup: loaded && setup.configured === false
   property var setup: ({})
-  // Every TV set up (`beam tvs`), for switching between them when there's more than one
+  // Every TV set up (`rimokon tvs`), for switching between them when there's more than one
   property var tvs: []
 
   // Optimistic values so controls react immediately; -1 / "" means "follow
@@ -46,12 +46,12 @@ Item {
   readonly property bool tvOn: _tvPower === -1 ? tv.on === true : _tvPower === 1
   // An LG TV in Screen Off: on, the sound playing, the panel dark. The power switch shows
   // it on, and turns the TV off; the panel's screen row (and a button in the remote)
-  // turns the screen back on, as beam tv on does.
+  // turns the screen back on, as rimokon tv on does.
   readonly property bool tvScreenOff: tvOn && _tvPower === -1 && tv.screen_off === true
   readonly property bool sonosReachable: sonos.reachable === true
   readonly property bool sonosMuted: sonos.muted === true
   // Volume is the speaker's when one is linked, else the TV's own speakers,
-  // the same as `beam vol`.
+  // the same as `rimokon vol`.
   readonly property bool hasSonos: !!sonos.host
   // What to call it: the brand people see on the box
   function brandOf(kind) { return ({ heos: "HEOS", musiccast: "MusicCast" })[String(kind || "")] || "Sonos" }
@@ -79,7 +79,7 @@ Item {
       : screenMode === "headless" ? strings.t("service.screen.virtual")
       : screenLayout === "mirror" ? strings.t(screenStreaming ? "service.screen.mirroring" : "service.screen.mirroringConnecting")
       : strings.t(screenStreaming ? "service.screen.extended" : "service.screen.extendedConnecting")
-  // The sleep timer (`beam tv off --in 45m`): when the TV turns off, in ms since the epoch,
+  // The sleep timer (`rimokon tv off --in 45m`): when the TV turns off, in ms since the epoch,
   // or 0. A clock ticks while one runs, so the minutes left stay right between polls.
   property real sleepEnd: 0
   property real now: Date.now()
@@ -118,7 +118,7 @@ Item {
     onTriggered: root.now = Date.now()
   }
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
-  // What to call the app on screen: beam names it (`beam status --json`), the same as on
+  // What to call the app on screen: rimokon names it (`rimokon status --json`), the same as on
   // the Mac; a webOS screen that isn't an app (Live TV, Home, ...) comes translated.
   readonly property string appName: tv.app_builtin ? strings.t("service.app." + tv.app_builtin)
       : String(tv.app_name || (tv.app && tv.app !== "?" ? tv.app : ""))
@@ -138,7 +138,7 @@ Item {
   }
   property bool fastPolling: false
 
-  // `beam mpris`: TV playback and casting as a desktop media player, so the media keys
+  // `rimokon mpris`: TV playback and casting as a desktop media player, so the media keys
   // and Omarchy's player widget control them. It only shows up while something plays
   // on the TV. Off with the "Media keys" setting.
   readonly property bool mediaKeys: !(settings && settings.mediaKeys === false)
@@ -146,7 +146,7 @@ Item {
   property bool mprisWaiting: false
   Process {
     id: mprisProcess
-    command: ["beam", "mpris"]
+    command: ["rimokon", "mpris"]
     running: root.mediaKeys && !root.missingCli && !root.mprisWaiting && root.mprisFailures < 6
     stderr: SplitParser { onRead: function(line) { console.log("eyad.rimokon: " + line) } }
     onExited: function(code) {
@@ -190,8 +190,8 @@ Item {
   }
 
   // ---- which TV: the panel controls the TV picked in it, apart from the saved default ----
-  // It starts on the default (beam status names it) and follows it until a TV is picked.
-  // Picking one changes only what the panel controls; Make default (beam use) is its own
+  // It starts on the default (rimokon status names it) and follows it until a TV is picked.
+  // Picking one changes only what the panel controls; Make default (rimokon use) is its own
   // action. Every command names the TV it is for, so one the user started for a TV goes to
   // that TV even if another is picked before it runs.
   property string selected: ""
@@ -314,7 +314,7 @@ Item {
     }
     statusProcess.forSelected = selected
     statusProcess.forSpeaker = pickedSpeaker
-    statusProcess.command = ["beam"].concat(targetedFor(selected, askedSpeaker().concat(["status", "--json"])))
+    statusProcess.command = ["rimokon"].concat(targetedFor(selected, askedSpeaker().concat(["status", "--json"])))
     statusProcess.running = true
   }
   property bool _refreshAgain: false
@@ -329,7 +329,7 @@ Item {
     var parsed
     try { parsed = JSON.parse(text) } catch (e) {
       lastError = strings.t("service.statusUnreadable")
-      log("ERROR", "beam status --json: an answer that isn't JSON (" + e + ")")
+      log("ERROR", "rimokon status --json: an answer that isn't JSON (" + e + ")")
       return
     }
     tv = parsed.tv || {}
@@ -368,7 +368,7 @@ Item {
     actionStatus = strings.t("service.running").arg(runningLabel)
     lastError = ""
     errorHold.stop()
-    actionProcess.command = ["beam"].concat(untargeted ? args : targeted(args))
+    actionProcess.command = ["rimokon"].concat(untargeted ? args : targeted(args))
     actionProcess.running = true
     return true
   }
@@ -378,7 +378,7 @@ Item {
   function setTvPower(on) {
     if (!run(["tv", on ? "on" : "off"], strings.t(on ? "service.action.tvOn" : "service.action.tvOff"), "power")) return
     _tvPower = on ? 1 : 0
-    if (!on) sleepEnd = 0   // beam tv off cancels the sleep timer
+    if (!on) sleepEnd = 0   // rimokon tv off cancels the sleep timer
     powerSettle.restart()
   }
   function toggleTvPower() { setTvPower(!tvOn) }
@@ -401,7 +401,7 @@ Item {
     _screenActive = on ? 1 : 0
     screenSettle.restart()
   }
-  // ---- move what's on this TV to another one (beam move); this one goes on until the other plays ----
+  // ---- move what's on this TV to another one (rimokon move); this one goes on until the other plays ----
   readonly property var moveTargets: canControlTV && !speakerMode && target !== "" && (tvOn || tv.on !== false) ? tvs.filter(function(t) { return t.id !== target }) : []
   property string moveSaid: ""        // while one runs, and how it went for a while: too long for one line
   property bool moveFailed: false
@@ -425,7 +425,7 @@ Item {
       run(targetedFor(tv.id, ["show", name]), tvLabel(name), "show", true)
   }
   function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
-  // Screen Off: the picture back, the sound as it was (beam tv screen on, LG)
+  // Screen Off: the picture back, the sound as it was (rimokon tv screen on, LG)
   function screenOnTv() { run(["tv", "screen", "on"], strings.t("service.action.tvScreenOn"), "power") }
   function cancelSleep() {
     if (run(["tv", "off", "--cancel"], strings.t("service.action.cancelSleep"), "sleep")) sleepEnd = 0
@@ -498,17 +498,17 @@ Item {
     volumeProcess.forTarget = name
     volumeProcess.forSpeaker = speaker
     volumeProcess.args = args
-    volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
+    volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
     volumeProcess.running = true
   }
   property var _pendingVolume: null   // { args, target, speaker }
 
-  // ---- beam's log (beam logs) ----
+  // ---- Rimokon's log (rimokon logs) ----
   // A process the plugin ran failed: the words of its command that are plainly command words
   // (never a file, a link, a search or anything that went on its stdin), its exit code and
-  // the last line it said on stderr, as a plugin line in beam's log. beam's own commands log
-  // themselves too; this says the bar ran it, and catches what isn't beam.
-  // Words Beam recognizes as commands: only these are named; anything else (a title,
+  // the last line it said on stderr, as a plugin line in the log. rimokon's own commands log
+  // themselves too; this says the bar ran it, and catches what isn't rimokon.
+  // Words Rimokon recognizes as commands: only these are named; anything else (a title,
   // a word of a search) is "…"
   readonly property var knownWords: [
     "activity",
@@ -538,8 +538,8 @@ Item {
     var lines = String(stderr || "").trim().split("\n")
     log("WARN", commandWords(command) + ": exit " + code + (lines[lines.length - 1] ? ": " + lines[lines.length - 1] : ""))
   }
-  // A line in beam's log, through `beam log` (the message on its stdin, never its arguments;
-  // beam redacts it). The same line again within a minute isn't sent: it's counted, and the
+  // A line in the log, through `rimokon log` (the message on its stdin, never its arguments;
+  // rimokon redacts it). The same line again within a minute isn't sent: it's counted, and the
   // count goes in once a different line comes.
   property string lastLogged: ""
   property real lastLoggedAt: 0
@@ -555,7 +555,7 @@ Item {
     lastLoggedAt = now
     sendLog(level, text)
   }
-  // At most two `beam log`s run at once, and each gets 5 s: a log that blocks or fails over
+  // At most two `rimokon log`s run at once, and each gets 5 s: a log that blocks or fails over
   // and over can't pile up processes while the polling goes on. Lines that come while both are
   // busy are counted, and the count goes in with the next line that gets through.
   property int logJobs: 0
@@ -585,7 +585,7 @@ Item {
         root.logJobs = Math.max(0, root.logJobs - 1)
         destroy()
       }
-      command: ["beam", "log", "plugin", level, "--stdin"]
+      command: ["rimokon", "log", "plugin", level, "--stdin"]
       stdinEnabled: true
       onStarted: { began = true; write(input.replace(/[\r\n]+/g, " ") + "\n"); stdinEnabled = false }
       onExited: finish()   // never logged itself: a log that can't be written stays quiet
@@ -650,7 +650,7 @@ Item {
     property bool exited: false
     property string forSelected: ""   // the pick it asked about: a reply for an earlier one is dropped
     property string forSpeaker: ""
-    command: ["beam", "status", "--json"]
+    command: ["rimokon", "status", "--json"]
     stdout: StdioCollector { id: statusOut; waitForEnd: true }
     stderr: StdioCollector { id: statusErr; waitForEnd: true }
     onRunningChanged: {
@@ -670,9 +670,9 @@ Item {
         return
       }
       if (code === 0) root.applyStatus(statusOut.text)
-      else if (code === 2 && root.selected !== "" && /^(?:beam|rimokon): no TV called /m.test(String(statusErr.text || ""))) {
-        // The TV picked is no longer set up (beam forget): back to the default. Exit 2 is
-        // also settings beam can't read; the pick stays through that, and it is said.
+      else if (code === 2 && root.selected !== "" && /^rimokon: no TV called /m.test(String(statusErr.text || ""))) {
+        // The TV picked is no longer set up (rimokon forget): back to the default. Exit 2 is
+        // also settings rimokon can't read; the pick stays through that, and it is said.
         root.loaded = false
         root.tv = ({})
         root.sonos = ({})
@@ -681,7 +681,7 @@ Item {
         Qt.callLater(root.refresh)
         return
       }
-      else if (code === 2 && root.pickedSpeaker !== "" && !root.speakerGone && /^(?:beam|rimokon): no speaker called /m.test(String(statusErr.text || ""))) {
+      else if (code === 2 && root.pickedSpeaker !== "" && !root.speakerGone && /^rimokon: no speaker called /m.test(String(statusErr.text || ""))) {
         // The speaker picked is no longer set up: it stays picked, with nothing to press
         root.takeSpeaker({}, root.speakers.filter(function(s) { return s.id !== root.pickedSpeaker }))
         Qt.callLater(root.refresh)
@@ -692,7 +692,7 @@ Item {
     }
   }
 
-  // Check again for the CLI tools (e.g. after installing them) when asked to.
+  // Check again for the program (e.g. after installing it) when asked to.
   function recheck() {
     missingCli = false
     refresh()

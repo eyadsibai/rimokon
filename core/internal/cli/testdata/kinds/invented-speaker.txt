@@ -1,88 +1,78 @@
 alone: explain status --json
   invented:
-    exit 1, status status
-    speaker, box, unknown, first_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, status status, complete
+    speaker, box, <kind>, first_speaker, configured, supported
 alone: explain vol
   invented:
-    exit 1, vol vol
-    speaker, box, unknown, first_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, vol vol, complete
+    speaker, box, <kind>, first_speaker, configured, supported
 alone: explain vol 20
   invented:
-    exit 1, vol vol
-    speaker, box, unknown, first_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, vol vol, complete
+    speaker, box, <kind>, first_speaker, configured, supported
 alone: explain mute
   invented:
-    exit 1, mute mute
-    speaker, box, unknown, first_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, mute mute, complete
+    speaker, box, <kind>, first_speaker, configured, supported
 alone: explain unmute
   invented:
-    exit 1, unmute unmute
-    speaker, box, unknown, first_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, unmute unmute, complete
+    speaker, box, <kind>, first_speaker, configured, supported
 alone: explain sonos volume
   invented:
     exit 1, sonos volume
-    speaker, box, unknown, only_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    speaker, box, <kind>, only_speaker, configured, unsupported
+    the selected speaker or Sonos command is invalid
 alone: explain sonos play
   invented:
     exit 1, sonos play
-    speaker, box, unknown, only_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    speaker, box, <kind>, only_speaker, configured, unsupported
+    the selected speaker or Sonos command is invalid
 alone: explain sonos favourites
   invented:
     exit 1, sonos sonos
-    speaker, box, unknown, only_speaker, configured, unsupported
-    the selected speaker has an unknown kind
+    speaker, box, <kind>, only_speaker, configured, unsupported
+    the selected speaker or Sonos command is invalid
 linked to a TV: explain status --json
   invented:
-    exit 0, status status
+    exit 0, status status, complete
     tv, den, dlna, default, configured, supported
-    speaker, box, unknown, linked, configured, unknown
-    the speaker kind is unknown
+    speaker, box, <kind>, linked, configured, supported
 linked to a TV: explain vol
   invented:
-    exit 1, vol vol
-    speaker, box, unknown, linked, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, vol vol, complete
+    speaker, box, <kind>, linked, configured, supported
 linked to a TV: explain vol 20
   invented:
-    exit 1, vol vol
-    speaker, box, unknown, linked, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, vol vol, complete
+    speaker, box, <kind>, linked, configured, supported
 linked to a TV: explain mute
   invented:
-    exit 1, mute mute
-    speaker, box, unknown, linked, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, mute mute, complete
+    speaker, box, <kind>, linked, configured, supported
 linked to a TV: explain unmute
   invented:
-    exit 1, unmute unmute
-    speaker, box, unknown, linked, configured, unsupported
-    the selected speaker has an unknown kind
+    exit 0, unmute unmute, complete
+    speaker, box, <kind>, linked, configured, supported
 linked to a TV: explain sonos volume
   invented:
     exit 1, sonos volume
-    speaker, box, unknown, linked, configured, unsupported
-    the selected speaker has an unknown kind
+    speaker, box, <kind>, linked, configured, unsupported
+    the selected speaker or Sonos command is invalid
 linked to a TV: explain sonos play
   invented:
     exit 1, sonos play
-    speaker, box, unknown, linked, configured, unsupported
-    the selected speaker has an unknown kind
+    speaker, box, <kind>, linked, configured, unsupported
+    the selected speaker or Sonos command is invalid
 linked to a TV: explain sonos favourites
   invented:
     exit 1, sonos sonos
-    speaker, box, unknown, linked, configured, unsupported
-    the selected speaker has an unknown kind
+    speaker, box, <kind>, linked, configured, unsupported
+    the selected speaker or Sonos command is invalid
 with no address: explain status --json
   invented:
     exit 0, status status
-    speaker, box, unknown, first_speaker, unconfigured, unknown
+    speaker, box, <kind>, first_speaker, unconfigured, unknown
     the selected speaker has no address
 with no address: explain vol
   invented:
@@ -118,20 +108,16 @@ sonos volume
     rimokon: 127.0.0.9 is a <kind> speaker, not a Sonos; rimokon vol and rimokon mute work on it
 linked to a TV: vol 20
   invented:
-    exit 1
-    rimokon: speaker box has an unknown kind '<kind>' (sonos, heos, musiccast or denon-avr)
+    exit 0
 linked to a TV: vol up
   invented:
-    exit 1
-    rimokon: speaker box has an unknown kind '<kind>' (sonos, heos, musiccast or denon-avr)
+    exit 0
 linked to a TV: mute
   invented:
-    exit 1
-    rimokon: speaker box has an unknown kind '<kind>' (sonos, heos, musiccast or denon-avr)
+    exit 0
 linked to a TV: unmute
   invented:
-    exit 1
-    rimokon: speaker box has an unknown kind '<kind>' (sonos, heos, musiccast or denon-avr)
+    exit 0
 with a volume limit: soco-cli may be given a change
   invented:
     true

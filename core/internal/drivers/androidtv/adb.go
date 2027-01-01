@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -59,9 +59,9 @@ func adbComesWith() string {
 }
 
 var (
-	packageRe  = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$`)
-	adbHostRe  = regexp.MustCompile(`^(?:[A-Za-z0-9][A-Za-z0-9.-]*|\[?[0-9A-Fa-f:]+\]?)$`)
-	adbErrorRe = regexp.MustCompile(`(?m)^(?:adb: )?error:`)
+	packageRe  = lazy.Pattern(`^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+$`)
+	adbHostRe  = lazy.Pattern(`^(?:[A-Za-z0-9][A-Za-z0-9.-]*|\[?[0-9A-Fa-f:]+\]?)$`)
+	adbErrorRe = lazy.Pattern(`(?m)^(?:adb: )?error:`)
 )
 
 // adbErr is ADB that couldn't do it. Its device.Error kind says which way: errAdbMissing
@@ -225,7 +225,7 @@ func parsePair(text string) (ok bool, msg string) {
 	return strings.HasPrefix(textfmt.Lower(msg), "successfully paired"), msg
 }
 
-var mdnsRe = regexp.MustCompile(`_adb-tls-connect\._tcp\.?\s+(\S+):(\d+)\s*$`)
+var mdnsRe = lazy.Pattern(`_adb-tls-connect\._tcp\.?\s+(\S+):(\d+)\s*$`)
 
 // parseMDNS is the wireless-debugging port `adb mdns services` lists for host, 0 for none:
 // "<name>\t_adb-tls-connect._tcp[.]\t<ip>:<port>".
@@ -415,7 +415,7 @@ func adbMDNSPort(ctx context.Context, host string, timeout time.Duration) int {
 
 // ---------- installed apps ----------
 
-var componentRe = regexp.MustCompile(`^\s*([^/\s]+)/\S+\s*$`)
+var componentRe = lazy.Pattern(`^\s*([^/\s]+)/\S+\s*$`)
 
 // parseComponents is the packages in `cmd package query-activities --components`
 // ("pkg/.Activity" a line), in order, each once.
@@ -467,7 +467,7 @@ func (t *adbTV) launchable(ctx context.Context) ([]string, error) {
 	return parsePackages(out), nil
 }
 
-var wordGapRe = regexp.MustCompile(`[_-]+`)
+var wordGapRe = lazy.Pattern(`[_-]+`)
 
 // labelFor is a name to show for a package: the one Beam knows, else one made from the
 // package ("com.hbo.hbonow" is "Hbonow"): Android gives real labels only to code on the TV.
@@ -528,9 +528,9 @@ func (t *adbTV) launch(ctx context.Context, pkg string) error {
 }
 
 var (
-	hostUUIDRe = regexp.MustCompile(`^[0-9A-Fa-f-]{8,64}$`)
-	appIDRe    = regexp.MustCompile(`^[0-9]{1,10}$`)
-	amErrorRe  = regexp.MustCompile(`(?m)^(?:Error|Exception|java\.lang\.)`)
+	hostUUIDRe = lazy.Pattern(`^[0-9A-Fa-f-]{8,64}$`)
+	appIDRe    = lazy.Pattern(`^[0-9]{1,10}$`)
+	amErrorRe  = lazy.Pattern(`(?m)^(?:Error|Exception|java\.lang\.)`)
 )
 
 // openMoonlight opens Moonlight straight into a host's app, through its launcher-shortcut

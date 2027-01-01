@@ -148,10 +148,13 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               playback; with soco-cli installed, any of its commands too
                               state, play, pause, stop and track also work without it, on the
                               whole group through its coordinator
-= speaker: Denon/Marantz IP Control receiver | zsh: control a receiver
+= speaker: a speaker's sound mode, and a Denon/Marantz receiver's power and input | zsh: sound mode, or control a receiver
+  rimokon speaker mode [--json]  list the speaker's sound modes; * marks the one that's on
+                              (Sonos home theatre, Yamaha MusicCast, Denon/Marantz IP Control)
+  rimokon speaker mode <name>    set one: night_sound, movie, stereo, ...
   rimokon speaker power on|off   turn a Denon/Marantz IP Control receiver on or off
   rimokon speaker input <name>   select a receiver input (TV, CD, GAME, BD, DVD, ...)
-  rimokon speaker mode <name>    select sound mode (DIRECT, PURE DIRECT, STEREO, ...)
+
 = vol: volume: the TV, or its speaker
   rimokon vol [N|up|down]     volume: the TV's own, or the speaker linked to it
                               (Sonos, Denon/Marantz HEOS or Yamaha MusicCast)

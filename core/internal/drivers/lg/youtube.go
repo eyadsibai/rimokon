@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -18,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
@@ -41,8 +41,8 @@ type youtubeError struct{ msg string }
 func (e youtubeError) Error() string { return e.msg }
 
 var (
-	screenIDRe = regexp.MustCompile(`<screenId>([^<]+)</screenId>`)
-	dialState  = regexp.MustCompile(`<state>([^<]*)</state>`)
+	screenIDRe = lazy.Pattern(`<screenId>([^<]+)</screenId>`)
+	dialState  = lazy.Pattern(`<state>([^<]*)</state>`)
 )
 
 // dialApps are the webOS apps DIAL knows, by their DIAL name: what it launched, SSAP

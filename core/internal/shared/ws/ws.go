@@ -17,13 +17,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -61,7 +61,7 @@ func (e HandshakeError) Status() string {
 }
 
 // statusRe is an HTTP status code.
-var statusRe = regexp.MustCompile(`^[1-5][0-9][0-9]$`)
+var statusRe = lazy.Pattern(`^[1-5][0-9][0-9]$`)
 
 // maxMessage is the most a message (or a frame) may be: far more than a TV sends.
 const maxMessage = 256 << 20
@@ -257,6 +257,12 @@ func (e CloseError) Error() string {
 // for a proper close, a CloseError for another close code, and the read's error when the
 // connection just went.
 func (c *Conn) Recv() (string, error) { return c.recv(nil) }
+
+// RecvPongs is Recv, telling pong the payload of each Pong that comes meanwhile (Ping).
+func (c *Conn) RecvPongs(pong func(payload []byte)) (string, error) { return c.recv(pong) }
+
+// Ping asks the other end for a Pong with this payload, 125 bytes at most.
+func (c *Conn) Ping(payload []byte) error { return c.writeFrame(opPing, payload) }
 
 // recv is Recv with an optional notification of Pong payloads for a keepalive reader.
 func (c *Conn) recv(pong func([]byte)) (string, error) {

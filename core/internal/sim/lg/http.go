@@ -11,12 +11,12 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
@@ -387,11 +387,11 @@ func (s *Sim) transition(action, body, from string, status int, reply *string) {
 	}
 }
 
-var durationAttr = regexp.MustCompile(`duration="([^"]+)"`)
+var durationAttr = lazy.Pattern(`duration="([^"]+)"`)
 
 var (
-	digits      = regexp.MustCompile(`^[0-9]+$`)
-	adjustments = regexp.MustCompile(`^[+-]?[0-9]+$`)
+	digits      = lazy.Pattern(`^[0-9]+$`)
+	adjustments = lazy.Pattern(`^[+-]?[0-9]+$`)
 )
 
 func (s *Sim) renderingControl(action, body string) (int, string) {

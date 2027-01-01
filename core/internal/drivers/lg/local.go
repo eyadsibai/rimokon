@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
@@ -103,7 +103,7 @@ func (c tvConf) loadDevmodeToken() (string, error) {
 	return tok, nil
 }
 
-var tokenRe = regexp.MustCompile(`^[A-Za-z0-9_-]{8,}$`)
+var tokenRe = lazy.Pattern(`^[A-Za-z0-9_-]{8,}$`)
 
 func (c tvConf) saveDevmodeToken(tok string) error {
 	tok = py.Strip(tok)

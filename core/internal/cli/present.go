@@ -83,11 +83,23 @@ func presentWord(args []string) (word string, asJSON bool) {
 	return "", false
 }
 
-func (b *beam) presentTurn(ctx context.Context, word string, asJSON bool) int {
-	state, err := caster.ControlPresentation(ctx, word)
-	if errors.Is(err, caster.ErrNoPresentation) && word == "status" {
+// presentationNow is the presentation there is, with no pages when there's none.
+func presentationNow(ctx context.Context) (caster.PresentationState, error) {
+	state, err := caster.ControlPresentation(ctx, "status")
+	if errors.Is(err, caster.ErrNoPresentation) {
 		err = nil
 	}
+	return state, err
+}
+
+func (b *beam) presentTurn(ctx context.Context, word string, asJSON bool) int {
+	ask := func(ctx context.Context) (caster.PresentationState, error) {
+		return caster.ControlPresentation(ctx, word)
+	}
+	if word == "status" {
+		ask = presentationNow
+	}
+	state, err := ask(ctx)
 	if err != nil {
 		return b.die(err.Error())
 	}

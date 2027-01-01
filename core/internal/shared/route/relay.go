@@ -4,16 +4,16 @@ import (
 	"context"
 	"errors"
 	"os/exec"
-	"regexp"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // SSH joins command words before the remote shell sees them. Allow
 // neither options nor shell syntax in either owner-supplied field.
-var aliasRE = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
-var nameRE = regexp.MustCompile(`^[a-z0-9_]+$`)
+var aliasRE = lazy.Pattern(`^[a-zA-Z0-9][a-zA-Z0-9_.-]*$`)
+var nameRE = lazy.Pattern(`^[a-z0-9_]+$`)
 
 func wakeArgs(alias, name string) ([]string, error) {
 	if !aliasRE.MatchString(alias) || !nameRE.MatchString(name) {

@@ -680,8 +680,12 @@ a speaker that's on: config: a TV
   sonos heos musiccast:
     ✗ a TV: no TV set up in <home>/config/beam/config.toml  → rimokon setup
 a speaker that's on: speaker box: answers
-  sonos heos musiccast:
-    ✓ answers: 192.0.2.10 (<kind>)
+  sonos:
+    ✓ answers: 192.0.2.10 (Sonos)
+  heos:
+    ✓ answers: 192.0.2.10 (HEOS speaker)
+  musiccast:
+    ✓ answers: 192.0.2.10 (MusicCast speaker)
 a speaker that's silent: config: a TV
   sonos heos musiccast:
     ✗ a TV: no TV set up in <home>/config/beam/config.toml  → rimokon setup

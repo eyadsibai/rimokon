@@ -9,13 +9,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/message"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -60,9 +60,9 @@ type fileState struct {
 	Records []json.RawMessage `json:"records"`
 }
 
-var idPattern = regexp.MustCompile(`^[a-f0-9]{24}$`)
-var revisionPattern = regexp.MustCompile(`^[a-f0-9]{64}$`)
-var scenePattern = regexp.MustCompile(`^[a-zA-Z0-9_-]{1,128}$`)
+var idPattern = lazy.Pattern(`^[a-f0-9]{24}$`)
+var revisionPattern = lazy.Pattern(`^[a-f0-9]{64}$`)
+var scenePattern = lazy.Pattern(`^[a-zA-Z0-9_-]{1,128}$`)
 
 func SceneName(name string) bool { return scenePattern.MatchString(name) }
 func (p Plan) valid() bool {

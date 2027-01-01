@@ -13,8 +13,8 @@ import (
 )
 
 // Run the actual widget's IPC handlers in Quickshell with just its actions
-// replaced by counters.
-func TestWidgetIPC(t *testing.T) {
+// replaced by counters. There's one target, the widget's own.
+func TestWidgetAnswersItsShortcuts(t *testing.T) {
 	s := newSmoke(t)
 	source := readSource(t, ".config", "omarchy", "plugins", "eyad.rimokon", "Panel.qml")
 	var handlers strings.Builder
@@ -74,6 +74,9 @@ ShellRoot {
 	}
 	out, err := call("eyad.rimokon", "status")
 	if err != nil || json.Unmarshal([]byte(out), &state) != nil || state["remote"] != 1 || state["volume"] != 1 {
-		t.Fatalf("the handlers ran not exactly once: %q (%v)", out, err)
+		t.Fatalf("the shortcuts didn't reach the widget once each: %q (%v)", out, err)
+	}
+	if out, _ := call("eyad.beam", "remote"); out != "Target not found." {
+		t.Errorf("the former widget's target still answers: %q", out)
 	}
 }

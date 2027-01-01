@@ -111,15 +111,15 @@ want("nothing to make default", root.canMakeDefault, false);
 root.selectTv("bedroom");
 want("picked", root.target, "bedroom");
 want("no action for a pick", actionProcess.command, null);
-want("status for the pick", statusProcess.command, ["beam", "-t", "=bedroom", "status", "--json"]);
+want("status for the pick", statusProcess.command, ["rimokon", "-t", "=bedroom", "status", "--json"]);
 want("nothing known of den shows as bedroom", root.tv, { id: "bedroom" });
 want("Make default offered", root.canMakeDefault, true);
 statusProcess.running = false;
 root.setTvPower(false);
-want("power names the TV", actionProcess.command, ["beam", "-t", "=bedroom", "tv", "off"]);
+want("power names the TV", actionProcess.command, ["rimokon", "-t", "=bedroom", "tv", "off"]);
 actionProcess.running = false;
 root.makeDefault();
-want("Make default", actionProcess.command, ["beam", "use", "=bedroom"]);
+want("Make default", actionProcess.command, ["rimokon", "use", "=bedroom"]);
 `))
 }
 
@@ -134,7 +134,7 @@ root.tv = { id: "den", on: true };
 root.moveTo("den"); root.moveTo("attic");
 want("only to those", actionProcess.command, null);
 root.moveTo("bedroom");
-want("the move", actionProcess.command, ["beam", "-t", "=den", "move", "=bedroom"]);
+want("the move", actionProcess.command, ["rimokon", "-t", "=den", "move", "=bedroom"]);
 want("while it runs", [root.moveSaid, root.actionStatus], ["service.moving den", "service.running service.action.move bedroom"]);
 actionOut.text = "Moving playback from den to bedroom…\nIt plays on bedroom.\n";
 actionExited(0);
@@ -156,7 +156,7 @@ want("debounced", volumeDebounce.running, true);
 statusProcess.running = true; statusProcess.forSelected = "";
 root.selectTv("bedroom");
 want("asks again once the poll ends", root._refreshAgain, true);
-want("the level set for den went to den", volumeProcess.command, ["beam", "-t", "=den", "vol", "30"]);
+want("the level set for den went to den", volumeProcess.command, ["rimokon", "-t", "=den", "vol", "30"]);
 want("and isn't sent again", volumeDebounce.running, false);
 volumeProcess.running = true;
 root.toggleMute();
@@ -164,11 +164,11 @@ want("queued", root._pendingVolume, { args: ["mute"], target: "bedroom", speaker
 root.selectTv("den");
 volumeProcess.running = false;
 volumeExited(0);
-want("mute for bedroom", volumeProcess.command, ["beam", "-t", "=bedroom", "mute"]);
+want("mute for bedroom", volumeProcess.command, ["rimokon", "-t", "=bedroom", "mute"]);
 volumeProcess.running = false;
 root.setVolume(40);
 fireDebounce();
-want("a level for the TV picked now", volumeProcess.command, ["beam", "-t", "=den", "vol", "40"]);
+want("a level for the TV picked now", volumeProcess.command, ["rimokon", "-t", "=den", "vol", "40"]);
 `))
 }
 
@@ -183,13 +183,13 @@ statusExited(0);
 want("bedroom's answer isn't den's", applied, 0);
 want("asked again", later.length, 1);
 later.shift()();
-want("for den", statusProcess.command, ["beam", "-t", "=den", "status", "--json"]);
-statusErr.text = "beam: /home/x/.config/beam/config.toml:3: invalid TOML settings\n";
+want("for den", statusProcess.command, ["rimokon", "-t", "=den", "status", "--json"]);
+statusErr.text = "rimokon: /home/x/.config/rimokon/config.toml:3: invalid TOML settings\n";
 statusExited(2);
 want("settings rimokon can't read keep the pick", root.selected, "den");
 want("and say so", failed, [2]);
 later.length = 0;
-statusErr.text = "beam: no TV called 'den' (known: bedroom)\n";
+statusErr.text = "rimokon: no TV called 'den' (known: bedroom)\n";
 statusExited(2);
 want("a TV no longer set up: back to the default", root.selected, "");
 `))
@@ -238,16 +238,16 @@ root.tv = {}; root.tvs = []; root.selected = ""; root.sonos = {id:"audio",host:"
 root.setVolume(30);
 root.sonos = {id:"new_audio",host:"loopback",volume:20,muted:false};
 fireDebounce();
-want("delayed level goes to original speaker", volumeProcess.command, ["beam","-s","=audio","vol","30"]);
+want("delayed level goes to original speaker", volumeProcess.command, ["rimokon","-s","=audio","vol","30"]);
 root.toggleMute();
 want("mute waiting for new speaker", root._pendingVolume, {args:["mute"],target:"",speaker:"new_audio"});
 root.sonos = {};
 volumeProcess.running = false;
 volumeExited(0);
-want("accepted mute remains on exact speaker", volumeProcess.command, ["beam","-s","=new_audio","mute"]);
+want("accepted mute remains on exact speaker", volumeProcess.command, ["rimokon","-s","=new_audio","mute"]);
 volumeProcess.running = false;
 root.setVolume(45); root.toggleMute();
-want("no device cannot send a new volume action", volumeProcess.command, ["beam","-s","=new_audio","mute"]);
+want("no device cannot send a new volume action", volumeProcess.command, ["rimokon","-s","=new_audio","mute"]);
 want("no volume debounce without device", volumeDebounce.running, false);
 `))
 }
@@ -262,7 +262,7 @@ root.toggleMute();
 root.toggleMute();
 want("newer unmute waits",root.muted,false);
 volumeProcess.running = false; volumeExited(1);
-want("old failure preserved queued unmute",volumeProcess.command,["beam","-t","=den","unmute"]);
+want("old failure preserved queued unmute",volumeProcess.command,["rimokon","-t","=den","unmute"]);
 want("newer value remains displayed",root.muted,false);
 `))
 }
@@ -280,8 +280,8 @@ root.takeSpeaker({}, [kitchen, office]);
 want("on the TV", root.speakerMode, false);
 root.setVolume(30);
 root.selectSpeaker("kitchen");
-want("the level set for den went to den", volumeProcess.command, ["beam", "-t", "=den", "vol", "30"]);
-want("status for the speaker", statusProcess.command, ["beam", "-s", "=kitchen", "status", "--json"]);
+want("the level set for den went to den", volumeProcess.command, ["rimokon", "-t", "=den", "vol", "30"]);
+want("status for the speaker", statusProcess.command, ["rimokon", "-s", "=kitchen", "status", "--json"]);
 want("nothing to play yet", [root.canPlay, root.canPause], [false, false]);
 volumeProcess.running = statusProcess.running = false;
 for (const [playback, play, pause] of [["PLAYING", false, true], ["PAUSED_PLAYBACK", true, false], ["STOPPED", true, false], ["TRANSITIONING", true, true], ["", true, true]]) {
@@ -289,19 +289,19 @@ for (const [playback, play, pause] of [["PLAYING", false, true], ["PAUSED_PLAYBA
   want("buttons for " + playback, [root.canPlay, root.canPause], [play, pause]);
 }
 root.speakerPlay(false);
-want("pause names it", actionProcess.command, ["beam", "-s", "=kitchen", "sonos", "pause"]);
+want("pause names it", actionProcess.command, ["rimokon", "-s", "=kitchen", "sonos", "pause"]);
 actionProcess.running = false;
 root.setTvPower(false);
-want("the TV's shortcut names the TV", actionProcess.command, ["beam", "-t", "=den", "tv", "off"]);
+want("the TV's shortcut names the TV", actionProcess.command, ["rimokon", "-t", "=den", "tv", "off"]);
 actionProcess.running = false; actionProcess.command = null;
 root.setVolume(35);
 root.selectSpeaker("office");
-want("the level set for the kitchen went there", volumeProcess.command, ["beam", "-s", "=kitchen", "vol", "35"]);
+want("the level set for the kitchen went there", volumeProcess.command, ["rimokon", "-s", "=kitchen", "vol", "35"]);
 root.toggleMute();
 root.selectTv("den");
 want("back on the TV", [root.speakerMode, root.target, root.tv.id], [false, "den", "den"]);
 volumeProcess.running = false; volumeExited(0);
-want("a mute for the office stays its own", volumeProcess.command, ["beam", "-s", "=office", "mute"]);
+want("a mute for the office stays its own", volumeProcess.command, ["rimokon", "-s", "=office", "mute"]);
 root.takeSpeaker(says(office), [kitchen, office]);
 root.selectSpeaker("office");
 want("a HEOS has no playback here", [root.canPlay, root.canPause], [false, false]);
@@ -320,11 +320,11 @@ root.tv = {}; root.tvs = [];
 root.takeSpeaker(says(kitchen), [kitchen, office]);
 want("the first there is", [root.pickedSpeaker, root.speakerChosen, root.canControlAudio], ["kitchen", false, true]);
 root.refresh(); statusProcess.running = false;
-statusErr.text = "beam: no speaker called 'kitchen' (known: office)\n";
+statusErr.text = "rimokon: no speaker called 'kitchen' (known: office)\n";
 statusExited(2);
 want("gone", [root.pickedSpeaker, root.speakerGone, root.canControlAudio], ["kitchen", true, false]);
 later.shift()();
-want("no error is asked for", statusProcess.command, ["beam", "status", "--json"]);
+want("no error is asked for", statusProcess.command, ["rimokon", "status", "--json"]);
 root.takeSpeaker(says(office), [office]);
 want("still the kitchen, with nothing to press", [root.pickedSpeaker, root.sonosReachable, root.canControlAudio], ["kitchen", false, false]);
 root.setVolume(40); root.toggleMute(); root.speakerPlay(true);

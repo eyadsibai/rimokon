@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -21,11 +20,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func init() {
-	device.RegisterSpeaker("heos", device.SpeakerKind{New: New, Port: defaultPort, ID: ID, Search: Search})
+	device.RegisterSpeaker("heos", device.SpeakerKind{Label: "HEOS speaker", New: New, Port: defaultPort, ID: ID, Search: Search})
 }
 
 const defaultPort = 1255
@@ -34,7 +34,7 @@ const defaultPort = 1255
 var timeout = 4 * time.Second
 
 // pidPattern is a player's id: a signed integer.
-var pidPattern = regexp.MustCompile(`^-?\p{Nd}{1,12}$`)
+var pidPattern = lazy.Pattern(`^-?\p{Nd}{1,12}$`)
 
 // playback is the play state in soco-cli's words, which the bar and the Mac app read.
 var playback = map[string]string{"play": "PLAYING", "pause": "PAUSED_PLAYBACK", "stop": "STOPPED"}

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -191,12 +192,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		if cmd == "status" && held(dir) {
 			return errors.New("can't reach the background service that's running")
 		}
-		st := savedQueue(c.client.stateDir)
-		if st == nil {
-			st = py.NewObject().Set("state", "idle").Set("message", "").
-				Set("index", -1).Set("title", "").Set("queue", []any{}).Set("position", 0).Set("duration", 0)
-		}
-		answer = py.NewObject().Set("state", st)
+		answer = py.NewObject().Set("state", withoutService(c.client.stateDir))
 	}
 	if e := answer.Get("error"); py.Truthy(e) {
 		return errors.New(py.Str(e))
@@ -217,6 +213,48 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		c.printStatus(st)
 	}
 	return nil
+}
+
+// withoutService is the state while no service runs: the queue that waits in its file, or nothing.
+func withoutService(stateDir string) *py.Object {
+	if st := savedQueue(stateDir); st != nil {
+		return st
+	}
+	return py.NewObject().Set("state", "idle").Set("message", "").
+		Set("index", -1).Set("title", "").Set("queue", []any{}).Set("position", 0).Set("duration", 0)
+}
+
+// StatusNow is what cast status --json prints, for a program that asks all the time (the web
+// page's server): it asks the service there is, and never stops one, starts one or waits for one that isn't
+// ready. When it can't say, ok is false, and cast status is to be run. ctx has an end: a service that's
+// busy with a TV answers once it's done.
+func StatusNow(ctx context.Context) (out string, ok bool) {
+	if demomode.Active() != nil {
+		return "", false
+	}
+	dir, err := runtime.Find("cast")
+	if err != nil {
+		return "", false
+	}
+	var conn *net.UnixConn
+	if dir != "" { // ("": none has run)
+		if conn, err = connect(dir, time.Second); err != nil || conn == nil && held(dir) {
+			return "", false
+		}
+	}
+	if conn == nil {
+		return py.Dumps(withoutService(stateDir()), true), true
+	}
+	defer context.AfterFunc(ctx, func() { conn.Close() })()
+	answer, err := ask(conn, request("status", nil, nil))
+	if err != nil || py.Truthy(answer.Get("error")) {
+		return "", false
+	}
+	st := py.AsObject(answer.Get("state"))
+	if st == nil {
+		return "", false
+	}
+	return py.Dumps(st, true), true
 }
 
 // endQuietly makes Ctrl-C an end like any other (exit 0), for a command that only listens. A

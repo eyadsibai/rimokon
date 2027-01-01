@@ -2,13 +2,13 @@ package cec
 
 import (
 	"fmt"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -46,7 +46,7 @@ var audioKeys = map[string]string{"VOLUMEUP": "volup", "VOLUMEDOWN": "voldown", 
 var mediaKeys = map[string]string{"play": "PLAY", "pause": "PAUSE", "stop": "STOP", "ff": "FF", "rew": "REW",
 	"next": "NEXT", "prev": "PREV"}
 
-var rawCode = regexp.MustCompile(`^0X[0-9A-F]{1,2}$`)
+var rawCode = lazy.Pattern(`^0X[0-9A-F]{1,2}$`)
 
 // keyName is a key's name as cectv looks it up: name.strip().upper().replace("_", "").
 func keyName(name string) string {

@@ -2,12 +2,13 @@ package caster
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-var hasLink = regexp.MustCompile(`(?i)https?://`)
+var hasLink = lazy.Pattern(`(?i)https?://`)
 
 // LinksOnStdin is what cast play or add is run with by a program whose own words are private (a scene's line):
 // any program on the computer can read a command line, and a link may have a token in it. From the first link

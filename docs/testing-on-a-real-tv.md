@@ -256,6 +256,8 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 |---|---|---|
 | With the speaker linked (`rimokon link <speaker>`), `rimokon vol up`, then `rimokon vol down` | The speaker gets one step louder, then back; the TV's own volume doesn't change | `rimokon vol <what it was>` |
 | `rimokon mute`, then `rimokon unmute` | The speaker goes quiet, then plays again | `rimokon unmute` |
+| On a Sonos soundbar, `rimokon speaker mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
+| `rimokon speaker mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon speaker mode <what was marked>` |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
 
 ### A Denon or Marantz IP Control receiver

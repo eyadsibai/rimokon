@@ -80,7 +80,7 @@ Rimokon (the `rimokon` command) and the widget install separately, in either ord
 - **Rimokon first** (from the AUR, say: `yay -S rimokon-bin`): `rimokon setup` sets up your TV and then, on Omarchy, offers to put the widget on the bar. It asks first, and changes nothing on the bar without a yes; with no terminal to ask in, it doesn't ask or change anything.
 - **The widget first:** add it from its own repo (below). Until `rimokon` is on the `PATH`, its panel shows **Install Rimokon**, which opens a terminal running the install: `yay -S --needed rimokon-bin` (or `paru -S --needed rimokon-bin`) on Arch and Omarchy, else `nix profile install github:eyadsibai/rimokon` or `brew install eyadsibai/tap/rimokon` when you have Nix or Homebrew, else a pointer to the [install steps](../README.md#install). While `rimokon` is missing, the widget looks for it on the `PATH` (every 20 seconds for 10 minutes after **Install Rimokon**, else every 2 minutes); once it's there, the panel offers **Set up your TV**.
 
-The widget comes from its own repo, which is copied from each Rimokon release (not from every change), so it matches the `rimokon` that release ships; `omarchy plugin update eyad.rimokon` keeps it current. If the widget is ever newer than your `rimokon`, or Quickshell is missing, its panel says so under **Remote** ("Update Rimokon to open the remote and the caster", "The remote needs Quickshell") instead of opening nothing:
+The widget comes from its own repo, which is copied from each Rimokon release (not from every change), so it matches the `rimokon` that release ships; `omarchy plugin update eyad.rimokon` keeps it current. Update both: this widget runs the `rimokon` command, which Rimokon has had since v0.13. If the remote can't open, because the app or Quickshell is missing, the panel says why under **Remote** instead of opening nothing:
 
 ```sh
 omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable
@@ -126,7 +126,7 @@ Anything the widget does can be bound the same way, with `omarchy-shell eyad.rim
 | `install` | Install Rimokon in a terminal (for the widget added first) |
 | `status` / `refresh` | Print the summary / ask the TV again |
 
-The **TV** submenu in the Omarchy menu (Super+Space) has the remote, casting, power, the wireless screen, setup and, when they apply, LG Developer Mode and the firewall. `rimokon menu install` / `rimokon menu remove` add or take it away (it lives in `~/.config/omarchy/extensions/omarchy-menu.jsonc`, between marker comments).
+The **TV** submenu in the Omarchy menu (Super+Space) has the remote, casting, power, the wireless screen, setup and, when they apply, LG Developer Mode and the firewall. It works without the widget too. `rimokon menu install` / `rimokon menu remove` add or take it away (it lives in `~/.config/omarchy/extensions/omarchy-menu.jsonc`, between marker comments). If you added it with v0.13 or older, run `rimokon menu install` again after updating: the old rows run the command by a name it no longer has.
 
 The widget also puts the TV in your [media keys](using-beam.md#media-keys).
 

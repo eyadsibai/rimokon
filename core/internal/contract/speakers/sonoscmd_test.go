@@ -113,7 +113,7 @@ func TestSonosCommand_Volume(t *testing.T) {
 	h := newHome(t)
 	h.ok("25\n", "sonos", "volume")
 	h.ok("", "sonos", "volume", "40")
-	h.ok("", "sonos", "volume", "150")
+	h.ok("", "sonos", "volume", "100")
 	want(t, "actions", actions(h.sonos), []string{"GetVolume", "SetVolume DesiredVolume=40", "SetVolume DesiredVolume=100"})
 }
 
@@ -156,14 +156,15 @@ func TestSonosCommand_Usage(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		err  string
-	}{{[]string{"volume", "abc"}, "sonos: usage: volume [0-100]\n"},
-		{[]string{"volume", "-5"}, "sonos: usage: volume [0-100]\n"},
-		{[]string{"relative_volume", "x"}, "sonos: usage: relative_volume <+/-N>\n"},
-		{[]string{"relative_volume"}, "sonos: usage: rimokon sonos relative_volume N\n"},
-		{[]string{"mute", "maybe"}, "sonos: usage: rimokon sonos mute [on|off]\n"},
-		{[]string{"playback", "now"}, "sonos: usage: rimokon sonos playback\n"},
-		{[]string{"volume", "1", "2"}, "sonos: usage: rimokon sonos volume [N]\n"}} {
-		h.fails(c.err, append([]string{"sonos"}, c.args...)...)
+	}{{[]string{"volume", "abc"}, badVolume},
+		{[]string{"volume", "-5"}, badVolume},
+		{[]string{"volume", "150"}, badVolume},
+		{[]string{"relative_volume", "x"}, "beam: usage: relative_volume <+/-N>\n"},
+		{[]string{"relative_volume"}, "beam: usage: rimokon sonos relative_volume N\n"},
+		{[]string{"mute", "maybe"}, "beam: usage: rimokon sonos mute [on|off]\n"},
+		{[]string{"playback", "now"}, "beam: usage: rimokon sonos playback\n"},
+		{[]string{"volume", "1", "2"}, "beam: usage: rimokon sonos volume [N]\n"}} {
+		h.failsWith(2, c.err, append([]string{"sonos"}, c.args...)...)
 	}
 	want(t, "actions", actions(h.sonos), []string{})
 }
@@ -171,7 +172,7 @@ func TestSonosCommand_Usage(t *testing.T) {
 func TestSonosCommand_Refused(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"errors": to{"GetTransportInfo": 501}})
-	h.fails("sonos: the speaker refused GetTransportInfo (UPnP error 501)\n", "sonos", "playback")
+	h.fails("beam: the speaker refused GetTransportInfo (UPnP error 501)\n", "sonos", "playback")
 }
 
 func TestSonosCommand_WithoutSocoCLI(t *testing.T) {

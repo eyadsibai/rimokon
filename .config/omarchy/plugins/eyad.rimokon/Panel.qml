@@ -10,7 +10,7 @@ import qs.Ui
 // Bar icon + popup for the living room: TV power, speaker volume and the way into
 // the remote, which holds the rest. Click opens the panel, scroll changes the
 // speaker's volume, middle-click mutes it, right-click refreshes. The remote and the
-// caster are Beam's own app (beam remote --window, beam cast --window).
+// caster are Rimokon's own app (rimokon remote --window, rimokon cast --window).
 Panel {
   id: root
   moduleName: "eyad.rimokon"
@@ -53,7 +53,7 @@ Panel {
     settings: root.settings
   }
 
-  // The widget added before Beam itself: Install Beam runs this in a terminal. Omarchy is
+  // The widget added before Rimokon itself: Install Rimokon runs this in a terminal. Omarchy is
   // Arch, so the AUR package (rimokon-bin) with yay or paru; elsewhere Nix or Homebrew when
   // there, else the install guide. Fixed text: nothing from outside goes into it.
   readonly property string installCommand: "if command -v pacman >/dev/null; then"
@@ -67,12 +67,12 @@ Panel {
     root.close()
     Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", root.installCommand])
     installDone.fastTries = 30
-    // Only while beam is missing: restart() would start the timer even when it's there
+    // Only while rimokon is missing: restart() would start the timer even when it's there
     if (media.missingCli) installDone.restart()
   }
-  // While beam is missing, look for it on the PATH: every 20 s for 10 minutes after Install
-  // Beam, else every 2 minutes (installed some other way, or a slow install). A side process
-  // looks, so the panel stays on Install Beam until beam is there.
+  // While rimokon is missing, look for it on the PATH: every 20 s for 10 minutes after Install
+  // Rimokon, else every 2 minutes (installed some other way, or a slow install). A side process
+  // looks, so the panel stays on Install Rimokon until it's there.
   Timer {
     id: installDone
     property int fastTries: 0
@@ -81,18 +81,18 @@ Panel {
     running: media.missingCli
     onTriggered: {
       if (fastTries > 0) fastTries--
-      if (!beamProbe.running) beamProbe.running = true
+      if (!installProbe.running) installProbe.running = true
     }
   }
   Process {
-    id: beamProbe
-    command: ["sh", "-c", "command -v beam >/dev/null"]
-    onExited: function(code) { if (code === 0 && media.missingCli) media.recheck() }   // 1 is "no beam yet": an answer, not a failure
+    id: installProbe
+    command: ["sh", "-c", "command -v rimokon >/dev/null"]
+    onExited: function(code) { if (code === 0 && media.missingCli) media.recheck() }   // 1 is "not yet": an answer, not a failure
   }
-  // `beam setup` needs a terminal: it lists the TVs found and asks which one.
+  // `rimokon setup` needs a terminal: it lists the TVs found and asks which one.
   function runSetup() {
     root.close()
-    Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "beam setup"])
+    Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", "rimokon setup"])
     setupDone.tries = 0
     setupDone.restart()
   }
@@ -104,25 +104,25 @@ Panel {
     onTriggered: { media.refresh(); if (!media.needsSetup || ++tries >= 15) stop() }
   }
 
-  // The remote and the caster: Beam's app, which beam opens (or shows, when it's running).
-  // The plugin and beam update apart, so first a check that the app is there and that
-  // Quickshell is there; without them, a line in the panel says what to do.
+  // The remote and the caster: Rimokon's app, which rimokon opens (or shows, when it's running).
+  // First a check that the app and Quickshell are there; without them, a line in the panel says
+  // what to do.
   property bool choosingMove: false     // the TVs to move to are shown
   property string windowProblem: ""     // "", or what stops the windows opening
-  // Which beam said yes last: its real path and mtime (a Nix store path changes with each
+  // Which rimokon said yes last: its real path and mtime (a Nix store path changes with each
   // update, where every mtime is 1). Only a yes is kept, so a no is asked again each time.
-  property string beamStamp: ""
-  // Remember a request made while a capability check is pending.
+  property string windowStamp: ""
+  // A request made while the check is pending waits for its answer
   property string requestedWindow: ""
   property bool requestedToggle: false
   property bool checkingWindows: false
   property bool openingWindow: false
-  // Fixed text; $1 is the last stamp. Exit 10: the same beam, the yes stands.
-  readonly property string windowCheckScript: "b=$(command -v beam) || exit 0;"
-    + " t=$(stat -Lc %Y \"$b\" 2>/dev/null || stat -Lf %m \"$b\" 2>/dev/null) || t=;"
-    + " t=\"$(readlink -f \"$b\" 2>/dev/null || echo \"$b\") $t\";"
+  // Fixed text; $1 is the last stamp. Exit 10: the same rimokon, the yes stands.
+  readonly property string windowCheckScript: "r=$(command -v rimokon) || exit 0;"
+    + " t=$(stat -Lc %Y \"$r\" 2>/dev/null || stat -Lf %m \"$r\" 2>/dev/null) || t=;"
+    + " t=\"$(readlink -f \"$r\" 2>/dev/null || echo \"$r\") $t\";"
     + " echo \"stamp $t\"; [ \"$t\" = \"$1\" ] && exit 10;"
-    + " exec beam remote --window --check"
+    + " exec rimokon remote --window --check"
   function checkWindows() {
     if (media.missingCli || checkingWindows || windowCheck.running) return
     checkingWindows = true
@@ -131,10 +131,10 @@ Panel {
   }
   function problemFor(code, err) {
     if (code === 0) return ""
-    if (code === 5) return strings.t("panel.updateBeam")
+    if (code === 5) return strings.t("panel.reinstall")
     if (code === 4) return strings.t("panel.needsQuickshell")
     var lines = String(err || "").trim().split("\n")
-    return lines[lines.length - 1].replace(/^(?:beam|rimokon): /, "") || strings.t("panel.windowFailed")
+    return lines[lines.length - 1].replace(/^rimokon: /, "") || strings.t("panel.windowFailed")
   }
   Process {
     id: windowCheck
@@ -142,26 +142,26 @@ Panel {
     onStarted: began = true
     onRunningChanged: if (!running && !began && root.checkingWindows) {
       root.checkingWindows = false
-      root.beamStamp = ""
+      root.windowStamp = ""
       root.windowProblem = strings.t("panel.windowFailed")
       root.openCheckedWindow()
     }
-    // While something's wrong, no stamp: asked afresh (Quickshell installed, beam updated)
-    command: ["sh", "-c", root.windowCheckScript, "sh", root.windowProblem ? "" : root.beamStamp]
+    // While something's wrong, no stamp: asked afresh (Quickshell installed, Rimokon updated)
+    command: ["sh", "-c", root.windowCheckScript, "sh", root.windowProblem ? "" : root.windowStamp]
     stdout: StdioCollector { id: windowCheckOut; waitForEnd: true }
     stderr: StdioCollector { id: windowCheckErr; waitForEnd: true }
     onExited: function(code) {
       root.checkingWindows = false
       if (code !== 10) {
-        if (code !== 0) media.logFailure(["beam", "remote", "--window", "--check"], code, windowCheckErr.text)
+        if (code !== 0) media.logFailure(["rimokon", "remote", "--window", "--check"], code, windowCheckErr.text)
         let m = /^stamp (.*)$/m.exec(windowCheckOut.text)
-        root.beamStamp = code === 0 && m ? m[1] : ""
+        root.windowStamp = code === 0 && m ? m[1] : ""
         root.windowProblem = root.problemFor(code, windowCheckErr.text)
       }
       root.openCheckedWindow()
     }
   }
-  // Opening: when it fails (a beam or a Quickshell changed since the check), the panel comes
+  // Opening: when it fails (Rimokon or Quickshell changed since the check), the panel comes
   // back and says why, rather than nothing happening
   Process {
     id: windowOpen
@@ -169,7 +169,7 @@ Panel {
     onStarted: began = true
     onRunningChanged: if (!running && !began && root.openingWindow) {
       root.openingWindow = false
-      root.beamStamp = ""
+      root.windowStamp = ""
       root.windowProblem = strings.t("panel.windowFailed")
       root.open()
     }
@@ -179,7 +179,7 @@ Panel {
       if (code === 0) return
       media.logFailure(command, code, windowOpenErr.text)
       root.windowProblem = root.problemFor(code, windowOpenErr.text)
-      root.beamStamp = ""
+      root.windowStamp = ""
       root.open()
     }
   }
@@ -194,13 +194,13 @@ Panel {
     root.requestedWindow = ""
     if (!window) return
     let speaker = window === "remote" && media.speakerMode
-    if (root.windowProblem || !root.beamStamp || !(speaker ? media.canControlAudio : media.canControlTV)) { root.open(); return }
+    if (root.windowProblem || !root.windowStamp || !(speaker ? media.canControlAudio : media.canControlTV)) { root.open(); return }
     root.close()
     root.openingWindow = true
     windowOpen.began = false
     // The window opens on what this panel controls, and asks before moving one that runs
     let words = [window, "--window"].concat(toggle ? ["--toggle"] : [])
-    windowOpen.command = ["beam"].concat(speaker ? ["-s", "=" + media.pickedSpeaker].concat(words) : media.targeted(words))
+    windowOpen.command = ["rimokon"].concat(speaker ? ["-s", "=" + media.pickedSpeaker].concat(words) : media.targeted(words))
     windowOpen.running = true
   }
   function openCaster() { openWindow("cast", false) }

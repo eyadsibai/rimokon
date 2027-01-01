@@ -229,7 +229,7 @@ port = %d
 		"tools:\n  ✓ ffmpeg\n  ✓ yt-dlp\n"+
 		"tv bedroom:\n  ✓ paired: local pairing key file present; TV acceptance not checked; if the TV refuses it, confirm its address, then: rimokon -t bedroom pair\n  ✓ answers: "+h.here+" accepts a TCP connection; device identity not checked\n"+
 		"tv box:\n  - answers: "+h.here+": a casting-only TV is checked when you cast\n"+
-		"speaker den:\n  ✓ answers: "+h.here+" (heos)\n"+casting+screen+
+		"speaker den:\n  ✓ answers: "+h.here+" (HEOS speaker)\n"+casting+screen+
 		"log:\n  ✓ log: "+h.Path("state/rimokon/beam.log")+"  (rimokon logs; rimokon logs --bundle for a bug report)\nall good\n", "")
 
 }

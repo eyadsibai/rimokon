@@ -114,6 +114,16 @@ func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
 		if _, commands := sp.(device.SonosCommander); about.Transport != commands {
 			t.Errorf("%s: Transport %t, and its driver: %t", kind, about.Transport, commands)
 		}
+		_, lists := sp.(device.SoundModeLister)
+		_, says := sp.(device.SoundModeTeller)
+		_, sets := sp.(device.SoundModeSetter)
+		if about.ListsModes != lists || about.SaysMode != says || about.SetsMode != sets {
+			t.Errorf("%s: sound modes listed %t, said %t and set %t, and its driver: %t, %t, %t", kind,
+				about.ListsModes, about.SaysMode, about.SetsMode, lists, says, sets)
+		}
+		if about.ValidMode != nil && (about.ValidMode("") || about.ValidMode("no_such_mode")) {
+			t.Errorf("%s takes any sound mode's name", kind)
+		}
 	}
 }
 

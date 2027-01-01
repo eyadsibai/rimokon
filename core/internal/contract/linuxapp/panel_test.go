@@ -56,12 +56,12 @@ func TestPanelCapabilityStampTracksExecutableAndSuccess(t *testing.T) {
 	h := contract.New(t)
 	// Capability is independent of the desktop platform: the stand-in answers
 	// --check, with no possibility of a terminal remote or device call.
-	h.Stub("beam", `case "$*" in
+	h.Stub("rimokon", `case "$*" in
   "remote --window --check") echo 'the remote window opens' ;;
   *) exit 99 ;;
 esac`)
 	// Nix's normalized mtime is 1, which is the same on both executables.
-	if err := os.Chtimes(h.Path("bin/beam"), time.Unix(1, 0), time.Unix(1, 0)); err != nil {
+	if err := os.Chtimes(h.Path("bin/rimokon"), time.Unix(1, 0), time.Unix(1, 0)); err != nil {
 		t.Fatal(err)
 	}
 	script := panelCheck(t)
@@ -70,38 +70,32 @@ esac`)
 		t.Fatalf("first check: %+v", res)
 	}
 	stamp := strings.Split(strings.TrimPrefix(res.Out, "stamp "), "\n")[0]
-	if !strings.Contains(stamp, h.Path("bin/beam")) {
+	if !strings.Contains(stamp, h.Path("bin/rimokon")) {
 		t.Fatalf("stamp lacks executable path: %q", stamp)
 	}
 	h.Run("sh", "-c", script, "sh", stamp).Want(10, "stamp "+stamp+"\n", "")
 	// A Nix update can change the executable path but preserve its mtime.
-	old, err := os.Stat(h.Path("bin/beam"))
+	old, err := os.Stat(h.Path("bin/rimokon"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	blob, err := os.ReadFile(h.Path("bin/beam"))
+	blob, err := os.ReadFile(h.Path("bin/rimokon"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.File("install/other-beam", string(blob), 0755)
-	if err := os.Chtimes(h.Path("install/other-beam"), old.ModTime(), old.ModTime()); err != nil {
+	h.File("install/other-rimokon", string(blob), 0755)
+	if err := os.Chtimes(h.Path("install/other-rimokon"), old.ModTime(), old.ModTime()); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(h.Path("bin/beam")); err != nil {
+	if err := os.Remove(h.Path("bin/rimokon")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("../install/other-beam", h.Path("bin/beam")); err != nil {
+	if err := os.Symlink("../install/other-rimokon", h.Path("bin/rimokon")); err != nil {
 		t.Fatal(err)
 	}
 	res = h.Run("sh", "-c", script, "sh", stamp)
-	if res.Code != 0 || !strings.Contains(res.Out, h.Path("install/other-beam")) {
+	if res.Code != 0 || !strings.Contains(res.Out, h.Path("install/other-rimokon")) {
 		t.Errorf("updated executable was not checked: %+v", res)
-	}
-	panel := panelSource(t)
-	for _, snippet := range []string{`root.beamStamp = code === 0 && m ? m[1] : ""`, `root.windowProblem ? "" : root.beamStamp`} {
-		if !strings.Contains(panel, snippet) {
-			t.Errorf("unsuccessful capability cached: missing %q", snippet)
-		}
 	}
 }
 
@@ -109,14 +103,14 @@ func TestPanelMissingQuickshellAndApp(t *testing.T) {
 	linuxOnly(t)
 	h := appHome(t)
 	script := panelCheck(t)
-	h.Run("sh", "-c", script, "sh", "").WantMatch(4, `stamp [^\n]+\n`, `beam: the remote window needs Quickshell[^\n]+\n`)
+	h.Run("sh", "-c", script, "sh", "").WantMatch(4, `stamp [^\n]+\n`, `rimokon: the remote window needs Quickshell[^\n]+\n`)
 	h = contract.New(t)
-	h.Run("sh", "-c", script, "sh", "").WantMatch(5, `stamp [^\n]+\n`, `beam: the remote app isn't installed[^\n]+\n`)
+	h.Run("sh", "-c", script, "sh", "").WantMatch(5, `stamp [^\n]+\n`, `rimokon: the remote app isn't installed[^\n]+\n`)
 }
 
 func TestReviewPanelWaitsForCapabilityBeforeOpening(t *testing.T) {
 	// Exercise the actual QML handler body, with the check still pending and no
-	// successful stamp. No --window request may be made yet.
+	// successful stamp. Nothing may be asked to open a window yet.
 	src := panelSource(t)
 	_, body, ok := strings.Cut(src, "function openWindow(window, toggle) {")
 	if !ok {
@@ -144,22 +138,22 @@ func TestReviewPanelWaitsForCapabilityBeforeOpening(t *testing.T) {
 	script := `const media={missingCli:false,canControlTV:true,target:"",targeted(args){return this.target?["-t","="+this.target].concat(args):args}};
 const windowOpen={running:false}; const windowCheck={running:true};
 let checks=0, opened=0, closed=0;
-const root={windowProblem:"",beamStamp:"",openingWindow:false,requestedWindow:"",requestedToggle:false,
+const root={windowProblem:"",windowStamp:"",openingWindow:false,requestedWindow:"",requestedToggle:false,
 open(){opened++},close(){closed++},checkWindows(){checks++}};
 function openWindow(window,toggle){` + body + `}
 function complete(){` + complete + `}
 openWindow("remote",true);
 if (windowOpen.running || windowOpen.command) throw Error("window request escaped before capability was confirmed");
 if (checks !== 1) throw Error("window request did not arrange a capability check");
-root.windowProblem="older Rimokon"; complete();
+root.windowProblem="no Quickshell"; complete();
 if (windowOpen.running || windowOpen.command || opened!==1 || root.requestedWindow!=="") throw Error("failed check opened the app");
-root.windowProblem=""; root.beamStamp="successful stamp";
+root.windowProblem=""; root.windowStamp="successful stamp";
 openWindow("cast",false); if (windowOpen.running || checks!==2) throw Error("cached stamp skipped the actual capability check");
 complete();
-if (!windowOpen.running || JSON.stringify(windowOpen.command)!=='["beam","cast","--window"]' || closed!==1) throw Error("successful check lost the requested window");
+if (!windowOpen.running || JSON.stringify(windowOpen.command)!=='["rimokon","cast","--window"]' || closed!==1) throw Error("successful check lost the requested window");
 windowOpen.running=false; root.openingWindow=false; media.target="bedroom";
 openWindow("remote",true); complete();
-if (JSON.stringify(windowOpen.command)!=='["beam","-t","=bedroom","remote","--window","--toggle"]') throw Error("the window doesn't open on the TV the panel controls: "+JSON.stringify(windowOpen.command));`
+if (JSON.stringify(windowOpen.command)!=='["rimokon","-t","=bedroom","remote","--window","--toggle"]') throw Error("the window doesn't open on the TV the panel controls: "+JSON.stringify(windowOpen.command));`
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "-")

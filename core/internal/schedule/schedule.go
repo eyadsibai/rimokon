@@ -6,15 +6,16 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"time"
 	_ "time/tzdata" // named zones also work in minimal packages without system tzdata
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 const grace = 60 * time.Second
 
-var clockPattern = regexp.MustCompile(`^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$`)
+var clockPattern = lazy.Pattern(`^(0[0-9]|1[0-9]|2[0-3]):[0-5][0-9]$`)
 
 type Rule struct {
 	Days  string `json:"days"`
