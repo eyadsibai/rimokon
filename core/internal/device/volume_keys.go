@@ -15,6 +15,10 @@ type VolumeKeys interface {
 	VolumeKey(ctx context.Context, from int, up bool) (Volume, error)
 }
 
+// RoundedVolume is a VolumeKeys whose levels are rounded, as HDMI-CEC's are: an audio system's own steps come out on a scale
+// of 0 to 100, so steps of one size are reported up to one apart.
+type RoundedVolume interface{ RoundsVolume() }
+
 // volumeKeys gives use the output's keys, for as long as it runs.
 type volumeKeys func(ctx context.Context, use func(context.Context, VolumeKeys) error) error
 
@@ -127,6 +131,10 @@ func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys V
 	if err != nil {
 		return level, err
 	}
+	slack := 0
+	if _, rounded := keys.(RoundedVolume); rounded {
+		slack = 1
+	}
 	for pressed := 0; ; pressed++ {
 		if change.Step > 0 && pressed == change.Step || change.Step == 0 && level >= to {
 			return level, nil
@@ -139,12 +147,12 @@ func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys V
 			if level > cap || change.Step == 0 && to > cap {
 				return level, capRefusal(cap)
 			}
-			// The first requested press must fit. Keep the existing second
+			// The first requested press must fit, the largest that it can be. Keep the existing second
 			// step in reserve once we have started turning the TV up.
-			if pressed == 0 && level+step > cap {
-				return level, volumePolicyError(fmt.Sprintf("volume limit is %d right now, and the volume is %d; a step of %d won't fit; %s", cap, level, step, fixedSteps))
+			if pressed == 0 && level+step+slack > cap {
+				return level, volumePolicyError(fmt.Sprintf("volume limit is %d right now, and the volume is %d; one press can turn it up by %d, which won't fit; %s", cap, level, step+slack, fixedSteps))
 			}
-			if pressed > 0 && level+2*step > cap {
+			if pressed > 0 && level+2*step+slack > cap {
 				return level, nil
 			}
 		}
@@ -168,7 +176,7 @@ func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys V
 		if vol.Level == level {
 			return level, nil
 		}
-		if vol.Level-level != step {
+		if moved := vol.Level - level; moved < step-slack || moved > step+slack {
 			return vol.Level, stepChanged(level, vol.Level, step)
 		}
 		level = vol.Level

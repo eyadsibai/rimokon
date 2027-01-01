@@ -207,7 +207,7 @@ quiet_hours = [{ from = "23:00", to = "07:00", max = 20 }]
 
 - **You may hear a brief dip.** Before turning up, Rimokon presses Down once to measure a step. It checks the limit again, presses Up to return to the starting volume, and waits to hear that exact level. For example, at 40 with a limit of 50 and a step of 12, it goes to 28, returns to 40 and refuses the increase. It never tries 52.
 - **Zero can hide part of a step.** At zero, or if Down reaches zero, Rimokon sends no Up. Set a level once by hand, or remove the limit for this device. If a new level or the return can't be confirmed, it stops and says so. The sound may stay quieter. Check it on the receiver before trying again.
-- **The step must stay the same.** Rimokon checks each press and stops at the first different step. Each new request measures again. The first requested increase must fit below or exactly at the limit. After that Rimokon keeps two steps clear before each press. A numbered request can stop lower and prints the level reached. Without a reported level it refuses to turn up at all. Over HDMI-CEC only an audio system reports it.
+- **The step must stay the same.** Rimokon checks each press and stops at the first different step. Each new request measures again. The first requested increase must fit below or exactly at the limit. After that Rimokon keeps two steps clear before each press. A numbered request can stop lower and prints the level reached. Without a reported level it refuses to turn up at all. Over HDMI-CEC only an audio system reports it. It reports 0 to 100, whatever steps it has itself, so steps that come out one apart count as the same, and Rimokon keeps room for the larger one.
 
 This has only been tested with simulated TVs so far.
 

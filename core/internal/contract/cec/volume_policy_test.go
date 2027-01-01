@@ -128,7 +128,7 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 			p.Write("key VOLUMEUP\nkey VOLUMEUP\nkey up\n")
 			p.CloseInput()
 			p.Wait().Want(0, active+ready, "cectv pipe: config.toml could not be read; using last valid volume settings\n"+
-				strings.Repeat("cectv pipe: key: volume limit is 25 right now, and the volume is 20; a step of 6 won't fit; the volume limit works only with equal, constant steps\n", 2))
+				strings.Repeat("cectv pipe: key: volume limit is 25 right now, and the volume is 20; one press can turn it up by 7, which won't fit; the volume limit works only with equal, constant steps\n", 2))
 			var volumes []string
 			sent := h.sent()
 			for _, k := range sent {
@@ -155,8 +155,9 @@ func TestVolumePolicyCECTurnsUpWithinTheLimit(t *testing.T) {
 	}{
 		{"up", []string{"CEC_STUB_VOL_STEP=1"}, []string{"vol", "up"}, 0, "", 2},
 		{"a level, steps of 1", []string{"CEC_STUB_VOL_STEP=1"}, []string{"vol", "24"}, 0, "24\n", 5},
-		{"the limit, steps of 2", []string{"CEC_STUB_VOL_STEP=2"}, []string{"vol", "50"}, 0, "48\n", 15},
-		{"each level on the way", []string{"CEC_STUB_VOL_STEP=3", "CEC_STUB_VOL_GLIDE=1"}, []string{"vol", "50"}, 0, "47\n", 10},
+		{"the limit, steps of 2", []string{"CEC_STUB_VOL_STEP=2"}, []string{"vol", "50"}, 0, "46\n", 14},
+		{"equal steps that read 2, 1, 2", []string{"CEC_STUB_VOL_STEPS=60"}, []string{"vol", "50"}, 0, "47\n", 17},
+		{"each level on the way", []string{"CEC_STUB_VOL_STEP=3", "CEC_STUB_VOL_GLIDE=1"}, []string{"vol", "50"}, 0, "44\n", 9},
 		{"an eleven point step fits", []string{"CEC_STUB_VOL_STEP=11"}, []string{"vol", "50"}, 0, "31\n", 2},
 		{"a step clipped at zero", []string{"CEC_STUB_VOL_STEP=25"}, []string{"vol", "50"}, 1, "set a level once by hand", 0},
 		{"no change", []string{"CEC_STUB_VOL_STEP=0"}, []string{"vol", "50"}, 1, "no lower level was reported in time", 0},

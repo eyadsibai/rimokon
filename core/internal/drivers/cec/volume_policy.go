@@ -78,6 +78,9 @@ func (s *session) volumeKeys(ctx context.Context, use func(context.Context, devi
 
 type volumeKeys struct{ *session }
 
+// RoundsVolume: the audio system says its level as 0 to 100, whatever its own steps (device.RoundedVolume).
+func (volumeKeys) RoundsVolume() {}
+
 // VolumeKey asks for the level until two answers in a row are the same: an audio system may answer
 // before it's done with the press.
 func (k volumeKeys) VolumeKey(ctx context.Context, from int, up bool) (device.Volume, error) {

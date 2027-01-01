@@ -167,11 +167,15 @@ func raiseWith(t *testing.T, ctx context.Context, change VolumeChange, tv *keyed
 
 // raiseFrom is raiseWith where the level looked like seen before the TV was asked again.
 func raiseFrom(t *testing.T, ctx context.Context, seen int, change VolumeChange, tv *keyed) (int, error) {
+	return raiseKeys(t, ctx, seen, change, tv, tv)
+}
+
+func raiseKeys(t *testing.T, ctx context.Context, seen int, change VolumeChange, tv *keyed, keys VolumeKeys) (int, error) {
 	target := AudioTarget{Output: "tv", Info: Info{Kind: "androidtv", Name: "den", Host: "127.0.0.2"}}
 	return target.ChangeVolumeByKeys(ctx, change, func(context.Context) (Volume, error) {
 		return Volume{Level: seen, Known: !tv.unknown}, nil
 	}, func(ctx context.Context, use func(context.Context, VolumeKeys) error) error {
-		return use(ctx, tv)
+		return use(ctx, keys)
 	}, func(VolumeChange, int, bool) error {
 		t.Error("sent without looking at the level")
 		return nil
@@ -198,5 +202,34 @@ func TestNeverRaiseAnUnmeasuredStep(t *testing.T) {
 				t.Errorf("step %d, request %+v: levels %v, want down and back to 40, then refuse, got %v", step, change, tv.levels, err)
 			}
 		}
+	}
+}
+
+// rounded is an output whose own steps don't fit the scale that it says its level on: presses of one size come out one apart.
+type rounded struct{ *keyed }
+
+func (rounded) RoundsVolume() {}
+
+// HDMI-CEC says a level as 0 to 100, so the equal steps of an audio system with 60 of them read 2, 1, 2 (#738). That's no
+// reason to stop, and the limit still holds for the largest that the next one can be.
+func TestStepsThatAreRounded(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		change VolumeChange
+		tv     keyed
+		levels []int
+		err    string
+	}{
+		{"2, 1, 2", VolumeChange{To: 30}, keyed{level: 20, steps: []int{2, 2, 2, 1, 2, 2}}, []int{18, 20, 22, 23, 25, 27, 29}, ""},
+		{"up to the limit", VolumeChange{To: 50}, keyed{level: 42, steps: []int{1, 1, 2, 1, 2}}, []int{41, 42, 44, 45, 47, 49}, ""},
+		{"the next may be one more than the measured", VolumeChange{Step: 1}, keyed{level: 49, steps: []int{1}}, []int{48, 49}, "one press can turn it up by 2"},
+		{"two more isn't rounding", VolumeChange{To: 50}, keyed{level: 20, steps: []int{2, 2, 4}}, []int{18, 20, 24}, "equal, constant steps"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			volumePolicyHome(t, strings.ReplaceAll(keyCaps, "MAX", "50"))
+			tv := tc.tv
+			_, err := raiseKeys(t, t.Context(), tv.level, tc.change, &tv, rounded{&tv})
+			wantKeyed(t, &tv, tc.levels, err, tc.err)
+		})
 	}
 }
