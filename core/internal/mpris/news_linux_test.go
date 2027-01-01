@@ -2,6 +2,7 @@ package mpris
 
 import (
 	"context"
+	"net"
 	"os"
 	"path/filepath"
 
@@ -185,4 +186,47 @@ func TestTell_NobodyThere(t *testing.T) {
 		c.Close() // and the socket stays, as after a kill
 	}
 	Tell(Look{Config: "a"})
+}
+
+// A player that hangs, or whose folder is too long a path for a socket, costs a status next to nothing.
+func TestTell_APlayerThatDoesntRead(t *testing.T) {
+	dir, err := os.MkdirTemp("", "look")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	folder := filepath.Join(dir, "cast")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: newsSocket(folder), Net: "unixgram"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	look := Look{Config: "a", Text: strings.Repeat("x", 30<<10)}
+	slow := 0
+	for began := time.Now(); slow < 3; {
+		one := time.Now()
+		Tell(look)
+		if took := time.Since(one); took > 2*time.Second {
+			t.Fatalf("it waited %v for it", took)
+		} else if took > 40*time.Millisecond {
+			slow++ // it's full
+		}
+		if time.Since(began) > 20*time.Second {
+			t.Fatal("it never filled up: this tests nothing")
+		}
+	}
+	long := filepath.Join(dir, strings.Repeat("l", 120))
+	if err := os.MkdirAll(filepath.Join(long, "cast"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_RUNTIME_DIR", long)
+	if c, err := listen(filepath.Join(long, "cast"), "a", nil); err == nil {
+		c.Close()
+		t.Error("a path that long is taken: this tests nothing")
+	}
+	Tell(look)
 }

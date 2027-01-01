@@ -28,6 +28,12 @@ func TestStatus_TheScreenAskedInside(t *testing.T) {
 		{"mirrored, nobody connected", func(h *desktop.Home) { h.Screen("mirror") }, `"layout": "mirror"`},
 		{"the sound here", func(h *desktop.Home) { h.Screen("audio", "local") }, `"audio": "local"`},
 		{"the settings' sound", func(h *desktop.Home) { h.Reset(append(desktop.OtherTV, "screen.audio = 'local'")...) }, `"audio": "local"`},
+		{"its notes cut off as they're written", func(h *desktop.Home) {
+			h.Screen("mirror")
+			for name, left := range map[string]string{"layout": "", "stream-output": "HEADL\xc3", "sunshine.conf.running": "log_p"} {
+				h.File("run/tv-screen/"+name, left, 0o600)
+			}
+		}, `"output": "HEADL`},
 		{"no Hyprland", func(h *desktop.Home) { os.Remove(h.Path("bin/hyprctl")) }, `"output": ""`},
 	}
 	for _, s := range states {
