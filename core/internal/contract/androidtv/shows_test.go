@@ -45,3 +45,20 @@ func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
 	}
 	h.wantLaunches(app[0], app[0])
 }
+
+// The same show opens its own service, whichever that is, and nothing else. None of them gets a link.
+func TestShowOpensEachServicesOwnApp(t *testing.T) {
+	h := newTV(t)
+	var want []string
+	for _, c := range []struct{ name, link, service, app string }{
+		{"disney", "https://www.disneyplus.com/browse/entity-8e06a8b7-d667-4e31-939d-f40a6dd78a88", "Disney+", "com.disney.disneyplus"},
+		{"plex", "https://watch.plex.tv/show/a-show/season/2", "Plex", "com.plexapp.android"},
+		{"prime", "https://app.primevideo.com/detail?gti=amzn1.dv.gti.1f1322dd-9340-4847-81b9-cb81fb6b5cf0", "Prime Video", "com.amazon.amazonvideo.livingroom"},
+		{"shahid", "https://shahid.mbc.net/ar/player/movies/x/id-49924394247189", "Shahid", "net.mbc.shahidTV"},
+	} {
+		h.input(c.link+"\n").Beam("shows", "add", c.name).Want(0, "saved "+c.name+"\n", "")
+		h.Beam("show", c.name).Want(0, "Opening "+c.service+". Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+		want = append(want, "market://launch?id="+c.app)
+	}
+	h.wantLaunches(want...)
+}

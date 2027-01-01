@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -54,6 +55,11 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 	for _, a := range list {
 		if strings.ToLower(a.Name) == q {
 			return a, nil
+		}
+	}
+	if known := apps.Find(q); known != nil { // the channel can have another name: Disney+ is "Disney Plus"
+		if i := slices.IndexFunc(list, func(a device.App) bool { return a.ID == known.Roku }); i >= 0 {
+			return list[i], nil
 		}
 	}
 	var prefixes []device.App

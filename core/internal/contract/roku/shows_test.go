@@ -2,7 +2,11 @@
 
 package roku
 
-import "testing"
+import (
+	"regexp"
+	"strings"
+	"testing"
+)
 
 func TestShowUsesOnlyTheDeclaredRokuType(t *testing.T) {
 	h := newTV(t)
@@ -44,5 +48,43 @@ func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
 	h.Run("rimokon", "show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 	if sent := h.sim.State().Launches; len(sent) != 1 || sent[0].ID != "837" || len(sent[0].Params) != 0 {
 		t.Errorf("expected just YouTube, got %v", sent)
+	}
+}
+
+// Roku's own names for the channels differ from the services': "Disney Plus", "Plex - Free Movies & TV".
+func TestShowOpensEachServicesOwnChannel(t *testing.T) {
+	h := newTV(t)
+	for _, c := range []struct{ name, link, service, id string }{
+		{"disney", "https://www.disneyplus.com/browse/entity-8e06a8b7-d667-4e31-939d-f40a6dd78a88", "Disney+", "291097"},
+		{"plex", "https://watch.plex.tv/movie/a-film", "Plex", "13535"},
+		{"prime", "https://app.primevideo.com/detail?gti=amzn1.dv.gti.1f1322dd-9340-4847-81b9-cb81fb6b5cf0", "Prime Video", "13"},
+		{"netflix", "https://www.netflix.com/title/814111000001", "Netflix", "12"},
+		{"songs", "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf", "YouTube", "837"},
+	} {
+		h.Input(c.link+"\n").Run("rimokon", "shows", "add", c.name).Want(0, "saved "+c.name+"\n", "")
+		h.Run("rimokon", "show", c.name).WantMatch(0, "Opening "+regexp.QuoteMeta(c.service)+`\. Choose the title there\. .*\n`, "")
+		sent := h.sim.State().Launches
+		if len(sent) == 0 || sent[len(sent)-1].ID != c.id || len(sent[len(sent)-1].Params) != 0 {
+			t.Errorf("%s: %v", c.name, sent)
+		}
+	}
+}
+
+func TestAppFindsAServiceWhateverRokuCallsItsChannel(t *testing.T) {
+	h := newTV(t)
+	for _, words := range []string{"Disney+", "disney plus", "Prime", "291097"} {
+		h.Run("rimokon", "app", words).WantMatch(0, "launched (Disney Plus|Prime Video)\n", "")
+	}
+	var ids []string
+	for _, l := range h.sim.State().Launches {
+		ids = append(ids, l.ID)
+	}
+	if got := strings.Join(ids, " "); got != "291097 291097 13 291097" {
+		t.Errorf("channels %q", got)
+	}
+	// Without it on the Roku, nothing else opens
+	h.set(map[string]any{"apps": []map[string]string{{"id": "4242", "name": "Plus Disney"}}})
+	if r := h.Run("rimokon", "app", "Disney+"); r.Code == 0 || len(h.sim.State().Launches) != 4 {
+		t.Errorf("exit %d, %q; %v", r.Code, r.Out, h.sim.State().Launches)
 	}
 }
