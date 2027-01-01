@@ -26,6 +26,8 @@
 //     SSAP is "running" with an empty <additionalData> until a DIAL POST, which re-attaches it
 //     and names its screen; and what DIAL launched, SSAP's system.launcher/close is refused
 //     with "403 access denied", while DIAL's DELETE stops it;
+//   - YouTube's lounge on 1817 (lounge.go), which is how a remote tells that app what to play, and
+//     the app asking who's watching first;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
 //   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
 //     SSDP answers for it, and its description and SOAP control on 1817. Play fetches the
@@ -312,6 +314,7 @@ type State struct {
 	MuteDelay        MuteDelay              `json:"mute_delay"`
 	QuickStart       bool                   `json:"quick_start"`
 	MoonlightInstall *MoonlightInstallState `json:"moonlight_install,omitempty"`
+	Lounge           *LoungeState           `json:"lounge,omitempty"` // nil until it's used
 	DevMode          DevModeState           `json:"devmode"`
 	DLNA             *DLNAState             `json:"dlna"` // nil without Options.DLNA
 }
@@ -388,6 +391,7 @@ type Sim struct {
 	searched     bool // YouTubeSearch is one, though it may be ""
 	fresh        bool // YouTube's current run began with a DIAL launch
 	keys         map[string]bool
+	lounge       lounge
 	muting       int // counts what setMutes on their way are dropped by
 	// muteDue is when the last setMute to land was due: one due before it lands too late, as
 	// though in its place, and changes nothing (timers due close together fire in any order)
@@ -547,6 +551,7 @@ func (s *Sim) listen() error {
 			simkit.Route{Methods: "POST", Path: "/_sim/devmode-ssh", Handle: s.devmodeSSH},
 			simkit.Route{Methods: "GET", Path: "/secure/CheckDevModeSession.dev", Handle: s.devMode(false)},
 			simkit.Route{Methods: "GET", Path: "/secure/ResetDevModeSession.dev", Handle: s.devMode(true)})
+		routes = append(routes, s.loungeRoutes()...)
 		routes = append(routes, simkit.ControlRoutes(s.stateJSON, s.set)...)
 	}
 	s.control.Serve(control, nil, routes)
@@ -754,6 +759,7 @@ func (s *Sim) state() State {
 		copy := *st.MoonlightInstall
 		st.MoonlightInstall = &copy
 	}
+	st.Lounge = st.Lounge.clone()
 	st.Paired = len(s.keys)
 	st.Keys, st.Pointer, st.Toasts = slices.Clone(st.Keys), slices.Clone(st.Pointer), slices.Clone(st.Toasts)
 	st.Alerts = slices.Clone(st.Alerts)
@@ -806,6 +812,7 @@ func (s *Sim) clear() {
 	s.more.leaveOnceSeen = [2]string{}
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
+	s.st.Lounge, s.lounge.offline = nil, false
 	s.st.DevMode, s.more.devEcho = DevModeState{}, false
 	if st := s.st.MoonlightInstall; st != nil {
 		// The recording is cleared. The staged file and installed apps remain.
@@ -820,6 +827,7 @@ func (s *Sim) clear() {
 func (s *Sim) forgetYouTube() {
 	s.st.YouTubeSearch, s.searched = "", false
 	s.st.DIAL.Started, s.st.DIAL.Screen, s.fresh = false, "", false
+	s.leaveLounge()
 }
 
 func checkPairing(v string) error {
@@ -862,6 +870,13 @@ func checkPairing(v string) error {
 //   - "dial_errors": N: the next N DIAL requests answer 503; "dial_garbled": N: they get a reply
 //     that isn't HTTP; "standby_dial": false: in Quick Start+ standby DIAL's connections are
 //     dropped, while SSAP answers;
+//   - "youtube_picker": ["RIGHT", "ENTER"]: YouTube asks who's watching until these keys are pressed
+//     one after the other, and its lounge says nothing of what plays until then (lounge.go); []: an
+//     account was chosen some other way;
+//   - "youtube_online": false: the TV's YouTube app can't reach YouTube, so the lounge doesn't know it,
+//     and the links to it are gone;
+//   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
+//     a client do, and aren't among State's keys;
 //   - "devmode_token": "<token>": the Developer Mode session token LG's server accepts;
 //     "devmode_echo": true: its refusal says the token back, as sent and as the link spelled it;
 //   - "name" and "model": the ones in its descriptions;
@@ -881,6 +896,8 @@ func (s *Sim) set(changes *py.Object) error {
 	st, more := s.st, s.more
 	st.Inputs = maps.Clone(st.Inputs)
 	var power, app, dismissedAlert string
+	var picker, remote []string
+	online := true
 	var forget, clearLog bool
 	for _, k := range changes.Keys {
 		var err error
@@ -948,6 +965,12 @@ func (s *Sim) set(changes *py.Object) error {
 			err = count(k, v, &st.DIAL.Garbled)
 		case "standby_dial":
 			err = simkit.SetBool(k, v, &st.DIAL.Standby)
+		case "youtube_picker":
+			picker, err = keyNames(k, v)
+		case "youtube_online":
+			err = simkit.SetBool(k, v, &online)
+		case "remote":
+			remote, err = keyNames(k, v)
 		case "devmode_install_mode":
 			err = simkit.SetText(k, v, &more.devInstallMode)
 		case "devmode_token":
@@ -1010,6 +1033,18 @@ func (s *Sim) set(changes *py.Object) error {
 		if power != "on" && s.st.Power != off && s.st.Power != power {
 			s.setPower(power)
 		}
+	}
+	if changes.Has("youtube_online") {
+		s.lounge.offline = !online
+		if !online {
+			s.leaveLounge()
+		}
+	}
+	if changes.Has("youtube_picker") {
+		s.askWho(picker)
+	}
+	for _, key := range remote {
+		s.press(key)
 	}
 	if forget {
 		clear(s.keys)

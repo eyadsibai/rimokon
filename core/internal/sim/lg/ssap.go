@@ -804,17 +804,23 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 		}
 		name := field("name")
 		s.st.Keys = append(s.st.Keys, name)
-		switch name {
-		case "VOLUMEUP":
-			s.setVolume(s.st.Volume + 1)
-		case "VOLUMEDOWN":
-			s.setVolume(s.st.Volume - 1)
-		case "MUTE":
-			s.setMute(!s.st.Muted)
-		case "HOME":
-			s.foreground(homeApp)
-		}
+		s.press(name)
 		return true
+	}
+}
+
+// press does what a button does, whoever pressed it (s.mu held).
+func (s *Sim) press(name string) {
+	s.pressedInYouTube(name)
+	switch name {
+	case "VOLUMEUP":
+		s.setVolume(s.st.Volume + 1)
+	case "VOLUMEDOWN":
+		s.setVolume(s.st.Volume - 1)
+	case "MUTE":
+		s.setMute(!s.st.Muted)
+	case "HOME":
+		s.foreground(homeApp)
 	}
 }
 
