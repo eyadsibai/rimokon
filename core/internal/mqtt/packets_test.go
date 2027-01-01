@@ -4,6 +4,7 @@ import (
 	"context"
 	"net"
 	"runtime"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -201,4 +202,79 @@ func TestAnyPacketIsSurvived(t *testing.T) {
 		}
 	}
 	wg.Wait()
+}
+
+// While Home Assistant discovery waits for its publish acknowledgements
+// the session cannot read commands. The protocol loop must still take
+// acknowledgements, and a slider must not drown out the other room.
+func TestBrokerBurstDuringDiscoveryKeepsTheLastLevelAndOtherRoom(t *testing.T) {
+	volume := root + "/test/command/session/den/volume/set"
+	power := root + "/test/command/session/bed/power/set"
+	p, _ := hostile(t, func(c net.Conn, pkt packets.ControlPacket) {
+		polite(c, pkt)
+		if _, ok := pkt.(*packets.SubscribePacket); ok {
+			send := func(topic, payload string) {
+				m := packets.NewControlPacket(packets.Publish).(*packets.PublishPacket)
+				m.TopicName, m.Payload = topic, []byte(payload)
+				m.Write(c)
+			}
+			send(power, "ON")
+			for i := 1; i <= 40; i++ {
+				send(volume, strconv.Itoa(i))
+			}
+			// A malformed value after release isn't another slider position.
+			send(volume, "higher")
+		}
+	})
+	s := dialed(t, p)
+	ctx, stop := context.WithTimeout(t.Context(), 3*time.Second)
+	defer stop()
+	if err := s.Subscribe(ctx, []string{volume, power}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Publish(ctx, root+"/test/available", "online", true); err != nil {
+		t.Fatal("presses stalled the protocol loop:", err)
+	}
+	var bedroom bool
+	var last string
+	for !bedroom || last != "40" {
+		select {
+		case m := <-s.Messages():
+			switch m.Topic {
+			case power:
+				bedroom = m.Payload == "ON"
+			case volume:
+				last = m.Payload
+			}
+		case <-ctx.Done():
+			t.Fatalf("bedroom on: %v, last volume: %s, want true and 40", bedroom, last)
+		}
+	}
+}
+
+func TestTransportOverflowKeepsTheNewestPressAndReportsTheLoss(t *testing.T) {
+	x, bus, _, _, _ := setup(t)
+	if err := x.Start(t.Context(), bus); err != nil {
+		t.Fatal(err)
+	}
+	power := topic(t, bus, "/power/set")
+	q := []Message{{Topic: power, Payload: "ON", At: time.Now()}}
+	for range maxWaiting {
+		q = handoff(q, Message{Topic: power, Payload: "OFF", At: time.Now()})
+	}
+	if len(q) != maxWaiting || q[0].Payload != "OFF" {
+		t.Fatalf("overflow kept %v", q)
+	}
+	var notices []string
+	x.notify = func(s string) { notices = append(notices, s) }
+	c := x.cycle(t.Context(), bus)
+	defer c.join()
+	for _, msg := range q {
+		if err := c.enqueue(msg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(notices) != 1 || !strings.Contains(notices[0], "dropped") {
+		t.Fatalf("missing overflow notice: %v", notices)
+	}
 }

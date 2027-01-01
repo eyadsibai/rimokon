@@ -39,6 +39,7 @@ if [ -n "$BEAM_SPEAKER" ]; then printf '%s\n' "$BEAM_SPEAKER $*" >> "$HOME/told-
 case "$*" in
   "status --json"|"status --json --remote-controls")
     if [ -e "$HOME/refuse-status" ]; then echo "fixture status refused" >&2; exit 1; fi
+    if [ -e "$HOME/gone-tv-$tv" ]; then echo "beam: no TV called '$tv' (known: den)" >&2; exit 2; fi
     if [ -e "$HOME/hold-status-$tv" ]; then
       rm -f "$HOME/hold-status-$tv"; : > "$HOME/status-started-$tv"
       while [ ! -e "$HOME/release-status-$tv" ]; do sleep 0.05; done
@@ -46,7 +47,8 @@ case "$*" in
     if [ -n "$sp" ] && [ -e "$HOME/gone-$sp" ]; then echo "beam: no speaker called '$sp' (known: office)" >&2; exit 2; fi
     if [ -n "$sp" ] && [ -e "$HOME/speaker-$sp.json" ]; then cat "$HOME/speaker-$sp.json"
     elif [ -e "$HOME/status-$tv.json" ]; then cat "$HOME/status-$tv.json"; else cat "$HOME/status.json"; fi ;;
-  *"apps --json"*) echo '{"apps":[{"id":"netflix","label":"Netflix","available":true}],"checked":true}' ;;
+  *"apps --json"*) if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
+                  echo '{"apps":[{"id":"netflix","label":"Netflix","available":true}],"checked":true}' ;;
   "tv pipe")
     echo '{"ready":true,"pad":"pointer"}'
     if [ -e "$HOME/power-$tv" ]; then printf '{"power":"%s"}\n' "$(cat "$HOME/power-$tv")"; else echo '{"power":"Active"}'; fi
@@ -56,8 +58,13 @@ case "$*" in
   "tv input --json")
     while [ -e "$HOME/hold-inputs" ]; do sleep 0.05; done
     if [ -e "$HOME/refuse-inputs" ]; then echo "beam: the TV is busy" >&2; exit 1; fi
+    if [ -e "$HOME/inputs.json" ]; then cat "$HOME/inputs.json"; exit 0; fi
     echo '[{"id":"HDMI_1","label":"Game Console","connected":true},{"id":"HDMI_2","label":"PC","connected":false}]' ;;
-  "tv off"|"tv app netflix"|"mute"|"unmute"|"vol 34"|"vol 35")
+  "move ="*)
+    while [ -e "$HOME/hold-move" ]; do sleep 0.05; done
+    if [ -e "$HOME/refuse-move" ]; then echo "rimokon: $tv shows HDMI 1, which can't be moved" >&2; exit 1; fi
+    printf 'Moving playback…\nNetflix is open there. %s is paused.\n' "$tv" ;;
+  "tv off"|"tv app netflix"|"show family_night"|"show news"|"mute"|"unmute"|"vol 34"|"vol 35")
     if [ -e "$HOME/hold-actions" ]; then
       : > "$HOME/action-started"
       while [ ! -e "$HOME/release-action" ]; do sleep 0.05; done

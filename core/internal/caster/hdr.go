@@ -17,7 +17,7 @@ const (
 var sdrTags = []string{"-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv"}
 
 // noToneMap is said of a film that plays without its colours mapped.
-const noToneMap = "This HDR video's colours will look dull: mapping them to SDR needs an ffmpeg with zscale and tonemap"
+const noToneMap = "This HDR video's colours will look dull: mapping them to SDR needs an ffmpeg with zscale and tonemap, setparams, format and sidedata"
 
 // toneMapFilter maps an HDR picture to SDR's brightness and colours: in linear light, its bright
 // areas rolled off, and rounded once, to 8 bits. The transfer is one of the two above.
@@ -50,7 +50,7 @@ func (c *Conversion) dropToneMap() {
 	c.ToneMap = ""
 }
 
-// canToneMap says whether ffmpeg has both filters; tonemap_opencl and the like don't do.
+// canToneMap says whether ffmpeg has the whole filter chain; tonemap_opencl and the like don't do.
 func canToneMap(ctx context.Context) bool {
 	r, err := run(ctx, 5*time.Second, "", "ffmpeg", "-hide_banner", "-filters")
 	if err != nil || r.code != 0 {
@@ -62,5 +62,5 @@ func canToneMap(ctx context.Context) bool {
 			has[f[1]] = true
 		}
 	}
-	return has["zscale"] && has["tonemap"]
+	return has["zscale"] && has["tonemap"] && has["setparams"] && has["format"] && has["sidedata"]
 }

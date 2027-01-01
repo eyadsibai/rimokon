@@ -13,9 +13,11 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const activityHelp = `rimokon [-t =TV] activity NAME [--plan]
@@ -32,6 +34,8 @@ activity stop puts back settings that still match. Power stays as it is.
 Use stop --keep to leave the room as it is. If a step got no reply, check
 activity status. Use forget ID to clear that record without changing anything.
 `
+
+var errActivityRuns = errors.New("an activity is using this TV or speaker")
 
 func (b *beam) activity(ctx context.Context, r *request) int {
 	b.logAs = "-"
@@ -138,11 +142,14 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 		}
 		outputs = append(outputs, dest)
 	}
-	var keys []string
+	var keys, tvKeys []string
 	for _, output := range outputs {
 		ids := output.PolicyLockNames(ctx)
 		if len(ids) == 0 {
 			return errors.New("cannot identify this physical output")
+		}
+		if output.Output == "tv" {
+			tvKeys = ids
 		}
 		keys = append(keys, ids...)
 	}
@@ -153,7 +160,7 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 	defer cancel()
 	release, err := lockActivity(wait, append(slices.Clone(keys), "name/"+name))
 	if err != nil {
-		return errors.New("an activity is using this TV or speaker")
+		return errActivityRuns
 	}
 	defer release()
 	current, err := store.load()
@@ -180,11 +187,12 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 			return err
 		}
 	}
-	gen := target.identity(ctx, r.snapshot.Values, keys)
+	gen := target.identity(ctx, r.snapshot.Values)
 	if gen == "" {
 		return errors.New("cannot confirm the original TV or speaker; left both alone")
 	}
-	if stop && (current.Generation != gen || current.TV != name || !slices.Equal(current.Outputs, keys)) {
+	if stop && (current.TV != name || !schedule.SameIdentity(current.Generation, gen) ||
+		!slices.Equal(current.Outputs, keys) && !schedule.SameMACs(current.Generation, gen)) {
 		return errors.New("the TV or linked speaker changed; left both alone")
 	}
 	if !stop {
@@ -203,23 +211,37 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 	target.session = session
 	if known, ok := session.(interface{ AudioDestination() device.AudioTarget }); ok {
 		actual := known.AudioDestination()
-		for _, key := range actual.PolicyLockNames(work) {
-			if !slices.Contains(keys, key) {
+		moved := actual.PolicyLockNames(work)
+		moved = slices.DeleteFunc(moved, func(key string) bool { return slices.Contains(keys, key) })
+		if len(moved) > 0 {
+			if !actual.ConfirmedName { // the driver found the same TV at another address
 				return errors.New("the TV moved; check it before continuing")
+			}
+			wait, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			release, err := lockActivity(wait, moved)
+			if err != nil {
+				return errActivityRuns
+			}
+			defer release()
+			if !stop {
+				current.Outputs = append(slices.DeleteFunc(slices.Clone(keys), func(key string) bool { return slices.Contains(tvKeys, key) }), moved...)
+				slices.Sort(current.Outputs)
 			}
 		}
 		outputs[0] = actual
 	}
 	target.outputs = outputs
-	ops := target.ops(keys)
+	ops := target.ops()
 	if !stop {
 		if err := target.preflight(work, plan); err != nil {
 			return err
 		}
-		if ops.generation() != current.Generation {
+		if !schedule.SameIdentity(current.Generation, ops.generation()) {
 			return errors.New("the device or settings changed during preflight")
 		}
-		if err := store.reserve(current); err != nil {
+		_, tvs := config.TVs(r.snapshot.Values)
+		if err := store.reserve(current, func(tv string) bool { return tvs[tv] != nil }); err != nil {
 			return err
 		}
 	}
@@ -260,7 +282,7 @@ func (b *beam) localActivity(ctx context.Context, name string, store journalFile
 		defer cancel()
 		release, err := lockActivity(wait, []string{"name/" + name})
 		if err != nil {
-			return err
+			return errActivityRuns
 		}
 		defer release()
 		j, err := store.load()
@@ -319,7 +341,7 @@ func (b *beam) reviewActivity(name, speaker string, plan []activityStep, flag st
 		}
 		fmt.Fprintln(b.stdout)
 		for _, st := range plan {
-			fmt.Fprintf(b.stdout, "  line %d  %s %s\n", st.Line, st.Field, st.Wanted)
+			fmt.Fprintf(b.stdout, "  line %d  %s %s\n", st.Line, st.Field, textfmt.Printable(st.Wanted))
 		}
 		fmt.Fprintln(b.stdout, "Use activity stop to put back settings that still match. Power stays as it is.")
 	}
@@ -330,7 +352,7 @@ func (b *beam) reviewActivity(name, speaker string, plan []activityStep, flag st
 func (j activityLog) print(out io.Writer) {
 	fmt.Fprintf(out, "%s on %s (ID %s)\n", j.Scene, j.TV, j.ID)
 	for _, step := range j.Steps {
-		fmt.Fprintf(out, "  line %d  %s %s -> %s: %s\n", step.Line, step.Field, step.Before, step.Wanted, step.Outcome)
+		fmt.Fprintf(out, "  line %d  %s %s -> %s: %s\n", step.Line, step.Field, textfmt.Printable(step.Before), textfmt.Printable(step.Wanted), step.Outcome)
 	}
 	if j.pending() {
 		fmt.Fprintln(out, "A step got no clear answer. Check the TV and speaker. Rimokon leaves that step alone.")
@@ -341,7 +363,22 @@ func (j activityLog) print(out io.Writer) {
 	}
 }
 
-func outputGeneration(name string, settings *config.Dict, keys []string) string {
+// writeSettings writes what d's settings say but for what Rimokon learns by itself: its address and a
+// TV's MAC address, which its schedule.Target has, and the port its adb was found at again.
+func writeSettings(w io.Writer, kind string, d *config.Dict) {
+	fields := d.Keys()
+	slices.Sort(fields)
+	for _, key := range fields {
+		if key == "host" || kind == "tv" && (key == "mac" || key == "adbport") {
+			continue
+		}
+		fmt.Fprintf(w, "%q=%q\n", key, d.Value(key))
+	}
+}
+
+// outputGeneration is the schedule.Identity of the TV and its linked speaker, which is speakerID by its
+// own word.
+func outputGeneration(name string, settings *config.Dict, speakerID string) string {
 	_, tvs := config.TVs(settings)
 	tv := tvs[name]
 	if tv == nil {
@@ -352,18 +389,11 @@ func outputGeneration(name string, settings *config.Dict, keys []string) string 
 	linked := config.LinkedSpeaker(tv)
 	for index, d := range []*config.Dict{tv, sp[linked]} {
 		fmt.Fprintf(h, "output:%d\n", index)
-		if d == nil {
-			continue
-		}
-		fields := d.Keys()
-		slices.Sort(fields)
-		for _, key := range fields {
-			fmt.Fprintf(h, "%q=%q\n", key, d.Value(key))
+		if d != nil {
+			writeSettings(h, []string{"tv", "speaker"}[index], d)
 		}
 	}
-	for _, k := range keys {
-		fmt.Fprintf(h, "%q\n", k)
-	}
+	fmt.Fprintf(h, "%q\n", speakerID)
 	// A replacement at the same address can get a fresh pairing. Only
 	// its digest enters this fingerprint, never a credential in the record.
 	kind := tv.Value("kind")
@@ -373,5 +403,6 @@ func outputGeneration(name string, settings *config.Dict, keys []string) string 
 		return ""
 	}
 	h.Write(key)
-	return fmt.Sprintf("%x", h.Sum(nil))
+	return schedule.Identity{Settings: fmt.Sprintf("%x", h.Sum(nil)),
+		Devices: []schedule.Target{targetOf(tv, schedule.Selection{Type: "tv", Name: name})}}.String()
 }

@@ -62,3 +62,28 @@ func TestDecodeReplace(t *testing.T) {
 		}
 	}
 }
+
+func TestPrintable(t *testing.T) {
+	for in, want := range map[string]string{"plain": "plain", " a\n\t b\u2028c\u0085d\u00a0e\u200b ": "a b c d e",
+		"\x1b]0;x\x07": "]0;x", "": "", "a \x1b b": "a  b", "日本 é": "日本 é"} {
+		if got := Printable(in); got != want {
+			t.Errorf("Printable(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestPrintableLinesKeepsLinesAndSpaces(t *testing.T) {
+	const in = "  a\x1b[2J\u009bb\r\n\tc\u00a0\u202ed  "
+	if got, want := PrintableLines(in), "  a[2Jb\n\tc d  "; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+	const cut = "a\xc2\x1b\x9b2J" // without its ESC, what's left mustn't be U+009B
+	for _, got := range []string{PrintableLines(cut), OneLine(cut), Printable(cut)} {
+		if got != "a\ufffd\ufffd2J" {
+			t.Errorf("%+q", got)
+		}
+	}
+	if got, want := OneLine(in), "  a[2Jb  c d  "; got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}

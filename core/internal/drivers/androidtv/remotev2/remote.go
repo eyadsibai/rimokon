@@ -15,6 +15,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pbwire"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var (
@@ -362,7 +363,7 @@ func (r *Remote) handle(m pbwire.Message) (reply []byte, ev *Event) {
 		if !ok {
 			return nil, nil
 		}
-		r.st.Device = DeviceInfo{Vendor: info.String(2), Model: info.String(1), AppVersion: info.String(6)}
+		r.st.Device = DeviceInfo{Vendor: textfmt.Printable(info.String(2)), Model: textfmt.Printable(info.String(1)), AppVersion: info.String(6)}
 		has := int(cfg.Int32(1))
 		var lacks []string
 		if has&FeatureKey == 0 {

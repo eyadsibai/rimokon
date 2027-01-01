@@ -418,3 +418,35 @@ func TestActivityWakesTheTVForTheGuidesScene(t *testing.T) {
 		}
 	}
 }
+
+// The TV gets another name while an activity has it. Nobody can ask for the old name's record any more, so
+// it can't hold on to the TV.
+func TestActivityOnARenamedTV(t *testing.T) {
+	t.Parallel()
+	h := contract.New(t)
+	tv := contract.NewSim(t, func() (contract.Simulator, error) {
+		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
+	})
+	settings := func(name string) {
+		h.ConfigTOML("[tv." + name + "]\nkind = 'lg'\nhost = '" + tv.Host() + "'\n")
+	}
+	settings("den")
+	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	scene(t, h, "movie", "app netflix\n")
+	if r := h.Beam("-t", "=den", "activity", "movie"); r.Code != 0 {
+		t.Fatal(r.Out, r.Err)
+	}
+	settings("lounge")
+	h.Beam("tv", "vol") // pairs under the new name
+	h.Beam("-t", "=den", "activity", "status").Want(2, "", "beam: no TV called 'den' (known: lounge)\n")
+	scene(t, h, "loud", "vol 20\n")
+	r := h.Beam("-t", "=lounge", "activity", "loud")
+	var state lg.State
+	tv.State(&state)
+	if r.Code != 0 || state.Volume != 20 || state.App != "netflix" {
+		t.Fatalf("%d, volume %d, app %s: %s %s", r.Code, state.Volume, state.App, r.Out, r.Err)
+	}
+	if out := h.Beam("activity", "stop").Out; !strings.Contains(out, "restored") {
+		t.Fatal(out)
+	}
+}

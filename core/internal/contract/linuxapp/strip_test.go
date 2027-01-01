@@ -4,12 +4,14 @@ package linuxapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The remote's strip follows what's on the TV, as `status --remote-controls` says it (#264).
@@ -306,15 +308,261 @@ func TestATitleStandsWhereTheWindowBegins(t *testing.T) {
 			s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","channel":"Boats","state":"playing","position":61,"duration":300}}`)
 			video := "󰐊  A ferry crosses the sea · Boats"
 			if right {
-				video = "\u200f󰐊  \u2068A ferry crosses the sea\u2069 · \u2068Boats\u2069"
+				video = "\u200f\u2068󰐊\u2069  \u2068A ferry crosses the sea\u2069 · \u2068Boats\u2069"
 			}
 			at("remote", video)
+			// The mark counts as a Latin letter for Qt, and would turn a line that ends in a number around
+			s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","state":"paused","position":61,"duration":0}}`)
+			paused := "󰏤  A ferry crosses the sea · 1:01"
+			if right {
+				paused = "\u200f\u2068󰏤\u2069  \u2068A ferry crosses the sea\u2069 · 1:01"
+			}
+			at("remote", paused)
 			s.says("cast", `{"state":"playing",`+boats+`}`)
 			const cast = "Boats"
 			at("remote", cast)
 			at("cast", cast)
 			at("cast", "Harbour") // in the queue
+			file := "Videos · 1 MB"
+			if right {
+				file = "\u200f\u2068Videos\u2069 · \u20681 MB\u2069"
+			}
+			at("cast", file) // under a video's name
 			s.quit()
 		})
 	}
+}
+
+// Saved shows share the favourite row, but opening one is a change of
+// source. A status from while it opens can't restore the previous keys.
+func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) {
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			const apps = `{"checked":true,"apps":[{"id":"netflix","label":"Netflix","available":true}]`
+			const saved = `,"shows":[{"name":"family_night","service":"Netflix","app_only":true},{"name":"news","service":"Netflix","app_only":false},{"name":"سهرة_العائلة_في_نهاية_الأسبوع_بعد_العشاء","service":"Shahid","app_only":true}]}`
+			s := strip(t, "LANGUAGE="+lang)
+			s.remote("favourites before saving", func(l looked) bool { return l.text("12") })
+			// Wait for the GridLayout to have laid out its children after the model change.
+			s.now(netflixOn(t, 13))
+			before := s.remote("the favourites once laid out", func(l looked) bool { return l.text("13") })
+			s.put("apps.json", apps+saved)
+			s.call("testRefreshApps")
+			s.remote("the two shows from one service", func(l looked) bool {
+				return slices.Contains(l.Buttons, "family night") && slices.Contains(l.Buttons, "news") && slices.Contains(l.Buttons, "سهرة العائلة في نهاية الأسبوع بعد العشاء")
+			})
+			s.now(netflixOn(t, 14))
+			after := s.remote("the show buttons once laid out", func(l looked) bool { return l.text("14") && slices.Contains(l.Buttons, "news") })
+			after.stays(t, "adding three shows", before)
+			if strings.Contains(strings.Join(after.Buttons, " "), "app only") {
+				t.Fatal("a mark on every button")
+			}
+			s.now(youTubeOn(t, 12))
+			if lang == "en" {
+				s.remote("YouTube's strip", func(l looked) bool { return l.key(searchKey) })
+			}
+			s.write("hold-actions", "", 0600)
+			s.one("testPress", "remote", "family night")
+			s.one("testPress", "remote", "family night") // two quick taps
+			requireCalls(t, s.smoke, "beam -t =living_room show family_night")
+			s.there("action-started")
+			s.now(youTubeOn(t, 15))
+			s.remote("opening removes the stale strip", func(l looked) bool { return l.text("15") && !l.key(searchKey) })
+			s.write("release-action", "", 0600)
+			s.waitFor("the end of the command", func(st appState) bool { return !st.PendingActions })
+			want := appWords(t, lang)["service.action.appOnly"].(string)
+			notice := strings.Replace(want, "%1", "Netflix", 1)
+			s.remote("one notice about the app", func(l looked) bool { return slices.Contains(l.Texts, notice) })
+			if n := strings.Count(s.calls(), "show family_night"); n != 1 {
+				t.Errorf("two quick taps started it %d times", n)
+			}
+			s.one("testPress", "remote", "news")
+			requireCalls(t, s.smoke, "beam -t =living_room show news")
+			s.put("apps.json", apps+"}")
+			s.call("testRefreshApps")
+			s.remote("the last show is gone", func(l looked) bool {
+				return !slices.Contains(l.Buttons, "family night") && !slices.Contains(l.Buttons, "news")
+			}).stays(t, "removing the shows", before)
+			s.quit()
+		})
+	}
+}
+
+// A fifth or ninth button takes a new row from the touchpad. The fourth
+// favourite is still one tap away, even in the smallest remote.
+func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			s := strip(t, "LANGUAGE="+lang)
+			s.call("testSmallRemote")
+			const four = `{"checked":true,"apps":[
+				{"id":"netflix","label":"Netflix","available":true},
+				{"id":"amazon","label":"Prime","available":true},
+				{"id":"plex","label":"Plex","available":true},
+				{"id":"youtube","label":"YouTube","available":true}]`
+			s.put("apps.json", four+"}")
+			s.call("testRefreshApps")
+			before := s.remote("all four apps at minimum size", func(l looked) bool {
+				return len(l.Launchers) == 4 && l.Launchers["YouTube"].Y > 0 &&
+					l.Power.Width > 0 && l.Pad.Width > 0 && l.Pad.Width < 400
+			})
+			shows := []string{"news", "family night", "series", "sport", "سهرة العائلة في نهاية الأسبوع بعد العشاء"}
+			pad := before.Pad.Height
+			for _, count := range []int{1, 5} {
+				var entries []string
+				for _, name := range shows[:count] {
+					entries = append(entries, `{"name":"`+strings.ReplaceAll(name, " ", "_")+`","service":"Netflix","app_only":false}`)
+				}
+				s.put("apps.json", four+`,"shows":[`+strings.Join(entries, ",")+"]}")
+				s.call("testRefreshApps")
+				after := s.remote("all the app and show buttons", func(l looked) bool {
+					return l.Launchers[shows[count-1]].Y > 0
+				})
+				after.stays(t, "adding show rows", before)
+				if after.Power != before.Power {
+					t.Errorf("power moved from %v to %v", before.Power, after.Power)
+				}
+				if after.Pad.Height < 48 || after.Pad.Height >= pad {
+					t.Errorf("the pad went from %v to %v with %d shows", pad, after.Pad.Height, count)
+				}
+				pad = after.Pad.Height
+				for _, name := range append([]string{"Netflix", "Prime", "Plex", "YouTube"}, shows[:count]...) {
+					b := after.Launchers[name]
+					if b.Width <= 0 || b.Height != before.Launchers["Netflix"].Height ||
+						b.Y < after.Pad.Y+after.Pad.Height || b.X < after.Pad.X || b.X+b.Width > after.Pad.X+after.Pad.Width {
+						t.Errorf("%q not fully visible at minimum size: %+v (pad %+v)", name, b, after.Pad)
+					}
+					for _, key := range after.Keys {
+						if key.Y < b.Y+b.Height {
+							t.Errorf("%q at %+v overlaps the keys: %+v", name, b, key)
+						}
+					}
+					for other, slot := range after.Launchers {
+						if name != other && b.X < slot.X+slot.Width && slot.X < b.X+b.Width &&
+							b.Y < slot.Y+slot.Height && slot.Y < b.Y+b.Height {
+							t.Errorf("%q overlaps %q: %v, %v", name, other, b, slot)
+						}
+					}
+				}
+			}
+			s.quit()
+		})
+	}
+}
+
+const nineApps = `{"checked":true,"apps":[
+	{"id":"netflix","label":"Netflix","available":true},{"id":"amazon","label":"Prime","available":true},
+	{"id":"plex","label":"Plex","available":true},{"id":"youtube","label":"YouTube","available":true},
+	{"id":"a","label":"Five","available":true},{"id":"b","label":"Six","available":true},{"id":"c","label":"Seven","available":true},
+	{"id":"d","label":"Eight","available":true},{"id":"e","label":"Nine","available":true}]}`
+
+// covered are the texts that stand on one another.
+func (l looked) covered() (all []string) {
+	for a, at := range l.Places {
+		for b, other := range l.Places {
+			if a < b && at.X < other.X+other.Width && other.X < at.X+at.Width && at.Y < other.Y+other.Height && other.Y < at.Y+at.Height {
+				all = append(all, fmt.Sprintf("%q %+v and %q %+v", a, at, b, other))
+			}
+		}
+	}
+	return all
+}
+
+// The smallest remote there is, with the most there is to show: what's cast and what YouTube plays, or
+// the TV's inputs, over nine apps. Nothing covers anything else, whatever has to give way.
+func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			words := appWords(t, lang)
+			s := strip(t, "LANGUAGE="+lang)
+			s.put("apps.json", nineApps)
+			s.call("testRefreshApps")
+			s.call("testSmallRemote")
+			s.now(youTubeOn(t, 14))
+			s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","state":"playing","position":61,"duration":300}}`)
+			clear := func(what string, want func(looked) bool) {
+				t.Helper()
+				var last []string
+				for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
+					l := s.remote(what, func(l looked) bool { return want(l) && len(l.Launchers) == 9 && l.Pad.Width < 400 })
+					if last = l.covered(); len(last) == 0 {
+						return
+					}
+				}
+				t.Errorf("%s: %s", what, strings.Join(last, "\n"))
+			}
+			clear("this TV's video", func(l looked) bool { return slices.Contains(l.Bars, 300) })
+			s.says("cast", `{"state":"playing","tv":"den",`+boats+`}`)
+			clear("this TV's video and the other's cast", func(l looked) bool { return l.text("Boats") })
+			s.says("cast", `{"state":"playing","tv":"living_room","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
+			clear("a cast with a lot to say", func(l looked) bool { return slices.Contains(l.Bars, 601) })
+
+			const long = "رحلة طويلة عبر البحر الأحمر في الشتاء Documentary والعودة منها قبل حلول الربيع بأسبوعين كاملين"
+			s.says("cast", `{"state":"playing","tv":"living_room",`+strings.ReplaceAll(boats, "Boats", long)+`}`)
+			clear("a long title in two scripts", func(l looked) bool { at, there := l.Places[long]; return there && at.Width < 300 })
+
+			// What a search found has all the room: the cast is there again after it
+			const found = `{"found":[{"id":"a","title":"The last crossing of the winter","channel":"Ferries","duration":61,"live":false}]}`
+			s.call("testFound", found)
+			result := func(l looked) bool { // its list clips what doesn't fit
+				at, there := l.Places["The last crossing of the winter"]
+				return there && at.Y < l.Results.Y+l.Results.Height && l.Results.Height > 20
+			}
+			for _, tv := range []string{"living_room", "den"} {
+				s.says("cast", `{"state":"playing","tv":"`+tv+`","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
+				s.remote("a result and a cast on "+tv, result)
+			}
+			s.call("testFound", "")
+			clear("the cast after the search", func(l looked) bool { return l.text("Boats") })
+
+			s.now(inputOn(t, "hdmi1", 14))
+			inputs := words["remote.inputsTip"].(string)
+			s.remote("the inputs' key", func(l looked) bool { return l.key(inputs) })
+			s.one("testPress", "remote", inputs)
+			clear("the inputs", func(l looked) bool { return slices.Contains(l.Buttons, "Game Console") })
+			s.one("testPress", "remote", inputs)
+			clear("the cast again", func(l looked) bool { return l.text("Boats") && !slices.Contains(l.Buttons, "Game Console") })
+
+			s.put("inputs.json", `[{"id":"HDMI_1","label":"PlayStation in the corner","connected":true},{"id":"HDMI_2","label":"The box under the TV","connected":true},
+				{"id":"HDMI_3","label":"Nintendo Switch with its dock","connected":true},{"id":"HDMI_4","label":"Computer on the desk","connected":true}]`)
+			s.one("testPress", "remote", inputs)
+			l := s.remote("four inputs with long names", func(l looked) bool { return slices.Contains(l.Buttons, "Computer on the desk") })
+			for _, app := range l.Launchers {
+				if at := l.Places["Computer on the desk"]; at.Y+at.Height > app.Y && l.List.Height == 0 {
+					t.Fatalf("the last input is at %+v, under the apps at %+v", at, app)
+				}
+			}
+			if l.List.Height > 0 && (l.List.Y < l.Pad.Y || l.List.Y+l.List.Height > l.Pad.Y+l.Pad.Height || l.List.Height < 30) {
+				t.Errorf("the list at %+v isn't in the pad at %+v", l.List, l.Pad)
+			}
+			s.call("close")
+			s.waitExit("i.ytimg.com") // the result's picture, which no test fetches
+		})
+	}
+}
+
+// The TV that has the cast is taken out of the settings: the cast goes on, and its buttons with it. They
+// can't name that TV any more, as Rimokon refuses a name it doesn't have.
+func TestACastWhoseTVIsGone(t *testing.T) {
+	s := strip(t)
+	s.says("cast", `{"state":"playing","tv":"bedroom",`+boats+`}`) // living_room and den are the ones there are
+	s.remote("the cast", func(l looked) bool { return l.text("Casting on bedroom · 2 of 3 · subtitles") })
+	s.one("testPress", "remote", "Pause")
+	s.one("testPress", "remote", "Next in the queue")
+	s.one("testPress", "remote", "Stop casting")
+	requireCalls(t, s.smoke, "beam -t =living_room cast toggle", "beam -t =living_room cast next", "beam -t =living_room cast stop")
+	s.quit()
+}
+
+// And so with the remote's own TV: there's no TV for it to name then, and the caster still has the cast.
+func TestACastOnTheRemotesTVWhenThatsGone(t *testing.T) {
+	s := strip(t)
+	s.says("cast", `{"state":"playing","tv":"living_room",`+boats+`}`)
+	s.remote("the cast", func(l looked) bool { return l.text("Boats") })
+	s.write("gone-tv-living_room", "", 0600)
+	s.call("testAsk")
+	s.waitFor("the TV gone", func(state appState) bool { return !state.CanControlTV })
+	s.one("testPress", "remote", "Pause")
+	s.one("testPress", "remote", "Stop casting")
+	requireCalls(t, s.smoke, "cast toggle", "cast stop")
+	s.quit()
 }

@@ -17,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -264,13 +265,13 @@ func (c *command) driverApps(ctx context.Context, l device.AppLister, asJSON boo
 		print(apps)
 	case note != "":
 		for _, a := range apps {
-			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 14), a.ID)
+			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 14), textfmt.Printable(a.ID))
 		}
 		fmt.Fprintln(c.stderr, note)
 	default:
 		slices.SortStableFunc(apps, func(a, b device.App) int { return strings.Compare(py.Lower(a.Name), py.Lower(b.Name)) })
 		for _, a := range apps {
-			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 24), a.ID)
+			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 24), textfmt.Printable(a.ID))
 		}
 	}
 	return 0
@@ -338,7 +339,7 @@ func (c *command) foreground(ctx context.Context) int {
 	if err != nil {
 		return c.gone("foreground", err)
 	}
-	fmt.Fprintln(c.stdout, a.ID)
+	fmt.Fprintln(c.stdout, textfmt.Printable(a.ID))
 	return 0
 }
 

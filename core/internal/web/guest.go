@@ -110,6 +110,10 @@ func (g *guestBook) check(ownerKey func() string) string {
 		g.owner = now
 	}
 	for digest, p := range g.passes {
+		// ctx's own timer stands still while the computer sleeps, and the clock doesn't
+		if !time.Now().Before(p.expires) {
+			p.end()
+		}
 		if p.ctx.Err() != nil {
 			delete(g.passes, digest)
 		}
@@ -142,7 +146,7 @@ func (g *guestBook) add(p *guestPass, lasts time.Duration, madeUnder string, own
 	if g.closed || !same(g.check(ownerKey), madeUnder) {
 		return "", errPassesOver
 	}
-	p.expires = time.Now().Add(lasts)
+	p.expires = time.Now().Round(0).Add(lasts) // by the clock: see check
 	p.ctx, p.end = context.WithDeadline(context.Background(), p.expires)
 	g.passes[sha256.Sum256([]byte(key))] = p
 	return key, nil
@@ -309,6 +313,32 @@ func (q *request) refuseGuest(why error) {
 	q.refuse(code, why.Error())
 }
 
+// goodToOpen is good for a page that's being opened (p may be nil). It gives settings that are being
+// saved a moment to be there again.
+func (q *request) goodToOpen(p *guestPass) error {
+	if p == nil {
+		return errOver
+	}
+	why := q.s.good(p)
+	for tries := 0; why == errUnreadable && tries < 10; tries++ {
+		select {
+		case <-q.Context().Done():
+			return why
+		case <-time.After(100 * time.Millisecond):
+		}
+		why = q.s.good(p)
+	}
+	return why
+}
+
+func (q *request) refusePage(why error) {
+	if why == errUnreadable {
+		q.text(503, "This TV's settings can't be read right now. Open the guest link again in a moment.")
+		return
+	}
+	q.text(403, "This guest link has ended.")
+}
+
 // guest answers all there is under /guest.
 func (q *request) guest() {
 	if q.path == "/guest/owner" {
@@ -317,8 +347,8 @@ func (q *request) guest() {
 	}
 	if key := q.URL.Query().Get("t"); q.Method == http.MethodGet && q.path == "/guest" && key != "" {
 		p := q.s.guests.find(key, q.s.ownerKey)
-		if p == nil || q.s.good(p) != nil {
-			q.text(403, "This guest link has ended.")
+		if why := q.goodToOpen(p); why != nil {
+			q.refusePage(why)
 			return
 		}
 		// Lax, not Strict: the link is opened from a chat or a mail, and a browser wouldn't send a
@@ -331,20 +361,19 @@ func (q *request) guest() {
 	if c, err := q.Cookie(guestCookie); err == nil {
 		p = q.s.guests.find(c.Value, q.s.ownerKey)
 	}
-	why := errOver
-	if p != nil {
-		why = q.s.good(p)
-	}
 	if q.Method == http.MethodGet {
-		switch {
-		case q.path != "/guest":
+		if q.path != "/guest" {
 			q.text(404, "not found")
-		case why != nil:
-			q.text(403, "This guest link has ended.")
-		default:
+		} else if why := q.goodToOpen(p); why != nil {
+			q.refusePage(why)
+		} else {
 			q.send(200, guestPage, "text/html; charset=utf-8", "Content-Security-Policy", csp+"; font-src 'self'")
 		}
 		return
+	}
+	why := errOver
+	if p != nil {
+		why = q.s.good(p)
 	}
 	if why != nil {
 		q.refuseGuest(why)

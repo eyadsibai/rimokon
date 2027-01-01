@@ -291,6 +291,41 @@ func TestAWaitingPressEndsWithItsPass(t *testing.T) {
 	}
 }
 
+// A computer that slept: the link's time is over by the clock, which its timer doesn't know, as that
+// stands still in a sleep.
+func TestAGuestLinkEndsWhileTheComputerSleeps(t *testing.T) {
+	slept := func(p *guestPass) { p.expires = time.Now().Round(0).Add(-time.Minute) }
+	s := fixedServer(t)
+	tv := &slowTV{}
+	s.connect = func(context.Context, device.Config) (device.Session, error) { return tv, nil }
+	p, key := pass(t, s, time.Hour, 40)
+	slept(p)
+	if code, _ := pressed(s, key, "key", `{"key":"up"}`); code != 403 || tv.keys.Load() != 0 {
+		t.Errorf("a press answers %d, after %d keys", code, tv.keys.Load())
+	}
+	if left := s.guests.list(s.ownerKey); len(left) != 0 {
+		t.Errorf("the owner still has %d links", len(left))
+	}
+
+	// and a press that was waiting for the TV as it went to sleep
+	p, key = pass(t, s, time.Hour, 40)
+	waiting := make(chan struct{})
+	s.connect = func(ctx context.Context, _ device.Config) (device.Session, error) {
+		close(waiting)
+		<-ctx.Done()
+		return tv, nil
+	}
+	done := make(chan int, 1)
+	go func() { code, _ := pressed(s, key, "key", `{"key":"up"}`); done <- code }()
+	<-waiting
+	s.guests.mu.Lock()
+	slept(p)
+	s.guests.mu.Unlock()
+	if code := <-done; code != 403 || tv.keys.Load() != 0 {
+		t.Errorf("the waiting press answers %d, after %d keys", code, tv.keys.Load())
+	}
+}
+
 // Presses go one at a time, and one that has waited too long isn't sent: the pass goes on.
 func TestAGuestsLatePress(t *testing.T) {
 	s := fixedServer(t)
@@ -481,5 +516,76 @@ func TestAGuestOnATVWithoutALevel(t *testing.T) {
 	}
 	if _, a := pressed(s, key, "status", `{}`); a.Data["can_level"] != false || a.Data["volume"] != nil || a.Data["answers"] != true {
 		t.Errorf("%+v", a)
+	}
+}
+
+// A press that never gets an answer (the phone slept meanwhile, or the computer went away) is given up:
+// the presses after it go one at a time, and waited for it for ever.
+func TestTheGuestPageGivesUpAPressWithNoAnswer(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node to run the page")
+	}
+	_, script, _ := strings.Cut(string(guestPage), "<script>")
+	script, _, _ = strings.Cut(script, "</script>")
+	const before = `
+const made = {}, listeners = {}, asked = [], timers = [];
+const el = () => ({ hidden: true, textContent: "", classList: { toggle() {} } });
+const document = { hidden: true, getElementById: (id) => made[id] ||= el(), addEventListener: (what, f) => listeners[what] = f };
+const setInterval = () => {}, setTimeout = (f, ms) => timers.push({ f, ms }), clearTimeout = () => {};
+const fetch = (path, { signal, body }) => asked.push(body) > 1 ? Promise.resolve({ status: 200, json: async () => ({ ok: true }) })
+  : new Promise((_, no) => signal?.addEventListener("abort", () => no(new Error("aborted"))));
+`
+	const after = `
+;(async () => {
+  const settle = async () => { for (let i = 0; i < 40; i++) await null; };
+  const press = (key) => listeners.click({ target: { closest: () => ({ dataset: { key } }) } });
+  press("up"); await settle();
+  if (timers.length !== 1 || timers[0].ms < 15000) throw Error("it's given " + JSON.stringify(timers));
+  timers[0].f(); await settle();
+  press("ok"); await settle();
+  console.log(asked.join());
+})();`
+	cmd := exec.CommandContext(t.Context(), node, "-e", before+strings.Replace(script, `"use strict";`, "", 1)+after)
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"HOME=" + cmd.Dir, "PATH=" + filepath.Dir(node), "TZ=UTC"}
+	if out, err := cmd.CombinedOutput(); err != nil || string(out) != `{"key":"up"},{"key":"ok"}`+"\n" {
+		t.Errorf("%v: %s", err, out)
+	}
+}
+
+// The settings are being saved as the guest opens the link, or the page: it opens once they're there. When
+// that takes too long it says to try again, and not that the link has ended: nobody tries that one again.
+func TestAGuestLinkOpenedWhileTheSettingsAreSaved(t *testing.T) {
+	s := fixedServer(t)
+	_, key := pass(t, s, time.Hour, 40)
+	conf, err := os.ReadFile(config.ConfigFile())
+	must(t, err)
+	open := func(path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if path == "/guest" {
+			r.AddCookie(&http.Cookie{Name: guestCookie, Value: key})
+		}
+		w := httptest.NewRecorder()
+		s.handle(w, r)
+		return w
+	}
+	for path, want := range map[string]int{"/guest?t=" + key: 303, "/guest": 200} {
+		must(t, config.WritePrivate(config.ConfigFile(), nil)) // as some editors leave it for a moment
+		saved := make(chan error, 1)
+		time.AfterFunc(300*time.Millisecond, func() { saved <- config.WritePrivate(config.ConfigFile(), conf) })
+		w := open(path)
+		must(t, <-saved)
+		if w.Code != want {
+			t.Errorf("%s answers %d: %s", path[:6], w.Code, w.Body)
+		}
+		must(t, config.WritePrivate(config.ConfigFile(), nil))
+		if w = open(path); w.Code != 503 || strings.Contains(w.Body.String(), "ended") || !strings.Contains(w.Body.String(), "again") {
+			t.Errorf("%s answers %d without settings: %s", path[:6], w.Code, w.Body)
+		}
+		must(t, config.WritePrivate(config.ConfigFile(), conf))
+		if w = open(path); w.Code != want {
+			t.Errorf("%s answers %d with its settings back: %s", path[:6], w.Code, w.Body)
+		}
 	}
 }

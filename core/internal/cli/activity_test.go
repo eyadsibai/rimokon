@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -181,18 +182,20 @@ func TestActivityLock(t *testing.T) {
 
 }
 
+func everyTV(string) bool { return true }
+
 func TestActivitySharedOutputReservation(t *testing.T) {
 	sandbox(t, "")
 	j := activityStore("room")
 	logged := activityLog{TV: "room", ID: "first", Outputs: []string{"A", "B"}}
-	if err := j.reserve(&logged); err != nil {
+	if err := j.reserve(&logged, everyTV); err != nil {
 		t.Fatal(err)
 	}
 	other := activityStore("second")
-	if err := other.reserve(&activityLog{TV: "second", Outputs: []string{"C", "B"}}); err == nil {
+	if err := other.reserve(&activityLog{TV: "second", Outputs: []string{"C", "B"}}, everyTV); err == nil {
 		t.Fatal("shared output claimed twice")
 	}
-	if err := other.reserve(&activityLog{TV: "second", Outputs: []string{"C"}}); err != nil {
+	if err := other.reserve(&activityLog{TV: "second", Outputs: []string{"C"}}, everyTV); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -410,13 +413,13 @@ func TestActivitySharesRoomsOnlyAcrossIndependentDevices(t *testing.T) {
 	sandbox(t, "")
 	s := activityStore("den")
 	held := activityLog{TV: "den", ID: "one", Outputs: []string{"physical-tv", "shared-audio"}}
-	if err := s.reserve(&held); err != nil {
+	if err := s.reserve(&held, everyTV); err != nil {
 		t.Fatal(err)
 	}
-	if err := activityStore("kitchen").reserve(&activityLog{TV: "kitchen", ID: "two", Outputs: []string{"other-tv", "shared-audio"}}); err == nil {
+	if err := activityStore("kitchen").reserve(&activityLog{TV: "kitchen", ID: "two", Outputs: []string{"other-tv", "shared-audio"}}, everyTV); err == nil {
 		t.Fatal("claimed same speaker twice")
 	}
-	if err := activityStore("loft").reserve(&activityLog{TV: "loft", ID: "three", Outputs: []string{"theatre"}}); err != nil {
+	if err := activityStore("loft").reserve(&activityLog{TV: "loft", ID: "three", Outputs: []string{"theatre"}}, everyTV); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -495,7 +498,7 @@ func (s *conditionalActivityTV) RestoreIfUnchanged(_ context.Context, key, expec
 
 func TestActivityDriverCanRejectAHandheldChange(t *testing.T) {
 	tv := &conditionalActivityTV{level: "21"}
-	ops := (&activityTarget{session: tv}).ops(nil)
+	ops := (&activityTarget{session: tv}).ops()
 	if ops.compare == nil {
 		t.Fatal("driver's conditional restore was ignored")
 	}
@@ -537,5 +540,19 @@ func TestActivityRecoverOtherConfirmedChangesAfterARefusal(t *testing.T) {
 		}}
 	if err := s.undo(context.Background(), &j, a, false); err == nil || app != "live" || !j.Steps[1].owned() {
 		t.Fatalf("independent recovery: %v, %v", err, j.Steps)
+	}
+}
+
+// The record can't be cleared while its activity runs, and the reason isn't the lock's own.
+func TestActivityRecordOfOneThatRuns(t *testing.T) {
+	sandbox(t, "")
+	release, err := lockActivity(t.Context(), []string{"name/den"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer release()
+	b := &beam{stdout: io.Discard, stderr: io.Discard}
+	if err := b.localActivity(t.Context(), "den", activityStore("den"), "--keep", true); err == nil || err.Error() != "an activity is using this TV or speaker" {
+		t.Fatal(err)
 	}
 }

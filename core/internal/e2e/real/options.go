@@ -37,10 +37,12 @@ type Intent struct {
 }
 
 type genericOptions struct {
+	netflixMovie  string // public numeric movie ID for the owner-only check
 	screenshot    bool
 	publicYouTube bool
 	devmode       bool
-	fourK         bool // RIMOKON_E2E_4K: the heavy converted 4K60 cast, of a public video
+	fourK         bool   // RIMOKON_E2E_4K: the heavy converted 4K60 cast, of a public video
+	shots         string // RIMOKON_E2E_SHOTS: the folder that keeps the screenshots a person has to look at
 }
 
 var speakerName = regexp.MustCompile(`^[a-z0-9_]+$`)
@@ -97,8 +99,17 @@ func ParseIntent(get Lookup) (Intent, error) {
 			return Intent{}, errors.New(flag.name + " must be 1 to opt in, or left unset")
 		}
 	}
+	if id := get("RIMOKON_E2E_NETFLIX_MOVIE"); id != "" {
+		if generic != "1" || get("RIMOKON_E2E_RUN") != "^netflix_movie$" || !regexp.MustCompile(`^[0-9]{1,18}$`).MatchString(id) {
+			return Intent{}, errors.New("RIMOKON_E2E_NETFLIX_MOVIE needs just a numeric movie ID, generic mode and RIMOKON_E2E_RUN=^netflix_movie$")
+		}
+		optional.netflixMovie = id
+	}
 	if get("RIMOKON_E2E_SKIP_DEVMODE") == "1" {
 		optional.devmode = false
+	}
+	if optional.shots = get("RIMOKON_E2E_SHOTS"); optional.shots != "" && (!optional.screenshot || !filepath.IsAbs(optional.shots)) {
+		return Intent{}, errors.New("RIMOKON_E2E_SHOTS is an absolute folder to keep screenshots in, and requires RIMOKON_E2E_SCREENSHOT=1")
 	}
 	if optional.fourK && !optional.publicYouTube {
 		return Intent{}, errors.New("RIMOKON_E2E_4K requires RIMOKON_E2E_PUBLIC_YOUTUBE=1: it casts a public YouTube video")

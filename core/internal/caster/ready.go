@@ -234,6 +234,7 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 		case ctx.Err() != nil:
 			return nil, ctx.Err()
 		case !can:
+			c.warnOnFallback = !dull && c.Fallback != nil
 			c.dropToneMap()
 			if dull {
 				note(noToneMap)

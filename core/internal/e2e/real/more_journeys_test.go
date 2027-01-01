@@ -18,6 +18,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 func journeysNamed(t *testing.T, list []journey, names ...string) []journey {
@@ -101,7 +103,7 @@ func TestPrivateInputFindsTheSearchInTheLog(t *testing.T) {
 	var out, diag bytes.Buffer
 	const marker = "zqx000000001"
 	cases := []journey{{"private_input_stays_out_of_the_log", func(ctx context.Context, r *runner, _ io.Writer) error {
-		dir := filepath.Join(r.root, "state", "beam")
+		dir := naming.Path(filepath.Join(r.root, "state"))
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			return err
 		}

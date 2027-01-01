@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
@@ -155,7 +156,9 @@ func lockActivity(ctx context.Context, outputs []string) (func(), error) {
 
 // The caller holds every output reservation. A competing room with a
 // shared speaker cannot pass this scan before our first durable write.
-func (s journalFile) reserve(j *activityLog) error {
+// A record whose TV has left the settings (renamed, say) can't be asked for
+// by anyone: it gives way.
+func (s journalFile) reserve(j *activityLog, there func(tv string) bool) error {
 	entries, err := os.ReadDir(filepath.Dir(s.path))
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -164,17 +167,22 @@ func (s journalFile) reserve(j *activityLog) error {
 		if !strings.HasSuffix(file.Name(), ".json") {
 			continue
 		}
-		other, err := (journalFile{filepath.Join(filepath.Dir(s.path), file.Name())}).load()
+		path := filepath.Join(filepath.Dir(s.path), file.Name())
+		other, err := (journalFile{path}).load()
 		if err != nil {
 			return err
 		}
 		if other == nil {
 			continue
 		}
-		for _, key := range other.Outputs {
-			if slices.Contains(j.Outputs, key) {
-				return fmt.Errorf("another activity uses that output; check -t =%s activity status", other.TV)
-			}
+		if !slices.ContainsFunc(other.Outputs, func(key string) bool { return slices.Contains(j.Outputs, key) }) {
+			continue
+		}
+		if there(other.TV) {
+			return fmt.Errorf("another activity uses that output; check -t =%s activity status", other.TV)
+		}
+		if err := os.Remove(path); err != nil {
+			return err
 		}
 	}
 	return s.save(j)
@@ -251,7 +259,7 @@ func (s journalFile) start(ctx context.Context, j *activityLog, a activityIO) er
 }
 
 func (s journalFile) applyStep(ctx context.Context, j *activityLog, step *activityStep, a activityIO) error {
-	if j.Generation != a.generation() {
+	if !schedule.SameIdentity(j.Generation, a.generation()) {
 		return errors.New("activity target or settings changed")
 	}
 	if err := a.check(step.Field, step.Wanted); err != nil {
@@ -273,13 +281,13 @@ func (s journalFile) applyStep(ctx context.Context, j *activityLog, step *activi
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	if j.Generation != a.generation() {
+	if !schedule.SameIdentity(j.Generation, a.generation()) {
 		step.Outcome = "changed target"
 		return errors.Join(errors.New("activity settings or output changed; left it alone"), s.save(j))
 	}
 	err = a.write(ctx, step.Field, step.Wanted)
 	step.Outcome = "unknown"
-	if err == nil && j.Generation != a.generation() {
+	if err == nil && !schedule.SameIdentity(j.Generation, a.generation()) {
 		err = errors.New("the activity output changed while confirming the write")
 	}
 	if err == nil {
@@ -315,7 +323,7 @@ func (s journalFile) undo(ctx context.Context, j *activityLog, a activityIO, req
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if j.Generation != a.generation() {
+			if !schedule.SameIdentity(j.Generation, a.generation()) {
 				return errors.New("activity settings or output changed; left it alone")
 			}
 			observed, err := a.read(ctx, step.Field)
@@ -341,7 +349,7 @@ func (s journalFile) undo(ctx context.Context, j *activityLog, a activityIO, req
 				if err := ctx.Err(); err != nil {
 					return err
 				}
-				if j.Generation != a.generation() {
+				if !schedule.SameIdentity(j.Generation, a.generation()) {
 					step.Outcome = "changed target"
 					return errors.Join(errors.New("changed output; skipped restore"), s.save(j))
 				}
@@ -357,7 +365,7 @@ func (s journalFile) undo(ctx context.Context, j *activityLog, a activityIO, req
 					}
 					ok = current == step.Applied
 					if ok {
-						if j.Generation != a.generation() {
+						if !schedule.SameIdentity(j.Generation, a.generation()) {
 							step.Outcome = "changed target"
 							return errors.Join(errors.New("output changed; left it alone"), s.save(j))
 						}

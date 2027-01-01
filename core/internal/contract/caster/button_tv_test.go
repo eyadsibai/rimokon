@@ -68,3 +68,24 @@ func TestACastsButtonsDontNeedTheDefaultTV(t *testing.T) {
 	f.ok("stop")
 	f.beamCast("resume").Want(1, "", why)
 }
+
+// Its TV is taken out of the settings while it plays: its name is refused, and the buttons work without it.
+func TestACastsButtonsWhenItsTVIsGone(t *testing.T) {
+	f := newFixture(t, "bedroom", "living")
+	bedroom, living := f.tvs["bedroom"], f.tvs["living"]
+	f.Beam("-t", "living", "cast", f.video("a.mp4", nil, nil)).Did("", "")
+	f.until(object{"state": "playing", "tv": "living"})
+	f.configure(tvConfig{"bedroom", "dlna", bedroom.Host()})
+	if r := f.Beam("-t", "=living", "cast", "stop"); r.Code != 2 {
+		t.Fatalf("the TV that's gone: %d %q", r.Code, r.Err)
+	}
+	f.Beam("-t", "=bedroom", "cast", "toggle").Did("", "")
+	f.until(object{"state": "paused", "tv": "living"})
+	f.With("BEAM_TV==living").Run("cast", "toggle").Did("", "")
+	f.until(object{"state": "playing", "tv": "living"})
+	f.Beam("-t", "=bedroom", "cast", "stop").Did("", "")
+	f.until(object{"state": "stopped"})
+	if s := living.State().State; s != "STOPPED" || len(f.actions(bedroom)) != 0 {
+		t.Errorf("living is %s, and bedroom was told %q", s, f.actions(bedroom))
+	}
+}

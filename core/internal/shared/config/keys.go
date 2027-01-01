@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"os"
 	"path/filepath"
 )
@@ -36,9 +37,26 @@ func TVSecret(kind, name string) (string, error) {
 	return filepath.Join(KeysDir(), cur+"."+kind+"-"+name), nil
 }
 
+// HasPrivate is whether path is just as WritePrivate(path, data) would leave it.
+func HasPrivate(path string, data []byte) bool {
+	for p, mode := range map[string]os.FileMode{filepath.Dir(path): os.ModeDir | 0o700, path: 0o600} {
+		if st, err := os.Lstat(p); err != nil || st.Mode() != mode {
+			return false
+		}
+	}
+	saved, err := os.ReadFile(path)
+	return err == nil && bytes.Equal(saved, data)
+}
+
 // WritePrivate writes a secret only this user can read: the folder 0700, the file 0600,
 // moved into place so a reader never sees half of it.
-func WritePrivate(path string, data []byte) error {
+func WritePrivate(path string, data []byte) error { return writePrivate(path, data, false) }
+
+// WritePrivateSynced is WritePrivate for a file that can't be made again: it's on the disk before
+// it takes the old one's place, so that a power cut leaves either of them, and whole.
+func WritePrivateSynced(path string, data []byte) error { return writePrivate(path, data, true) }
+
+func writePrivate(path string, data []byte, sync bool) error {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
@@ -52,6 +70,9 @@ func WritePrivate(path string, data []byte) error {
 	}
 	tmp := f.Name()
 	_, err = f.Write(data)
+	if err == nil && sync {
+		err = f.Sync()
+	}
 	if cerr := f.Close(); err == nil {
 		err = cerr
 	}

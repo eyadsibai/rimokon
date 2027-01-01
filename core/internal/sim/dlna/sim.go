@@ -207,7 +207,6 @@ func (s *Sim) Names(as func(uri string) string) {
 var (
 	playingState = regexp.MustCompile(`<CurrentTransportState>PLAYING</CurrentTransportState>`)
 	relTime      = regexp.MustCompile(`<RelTime>[^<]*</RelTime>`)
-	namedURI     = regexp.MustCompile(`<(CurrentURI|TrackURI)>[^<]*</`)
 )
 
 // Do applies an AVTransport action as on the TV's own remote. It works like
@@ -238,10 +237,7 @@ func (s *Sim) Do(action, body string) (int, string) {
 	names := s.names
 	s.mu.Unlock()
 	if names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
-		uri := simkit.EscapeXML(names(s.player.State().URI))
-		response = namedURI.ReplaceAllStringFunc(response, func(was string) string {
-			return was[:strings.IndexByte(was, '>')+1] + uri + "</"
-		})
+		response = simkit.NameOther(response, names)
 	}
 	if loading != "" && status == 200 {
 		switch action {

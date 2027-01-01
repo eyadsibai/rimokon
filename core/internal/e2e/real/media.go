@@ -75,7 +75,7 @@ func (r *runner) longVideo(ctx context.Context) (string, error) { return r.clip(
 
 func (r *runner) clip(ctx context.Context, name string, seconds int) (string, error) {
 	if !r.castPortFree {
-		return "", skipped{"port 8765 (the one beam firewall opens for casting) is taken, probably by your own cast service: run beam cast quit, then these tests"}
+		return "", skipped{portTaken}
 	}
 	if err := r.need(r.tool("ffmpeg") && r.tool("ffprobe"), "casting needs ffmpeg and ffprobe"); err != nil {
 		return "", err
@@ -92,13 +92,14 @@ func (r *runner) clip(ctx context.Context, name string, seconds int) (string, er
 	// H.264/AAC, no downloaded media or real-home input.
 	length := strconv.Itoa(seconds)
 	sound := "sine=frequency=440:duration=" + length
-	if name == timingClipName { // it plays for minutes
+	keyframes := silentClips[name]
+	if keyframes > 0 { // it plays for minutes, or over what was on
 		sound = "anullsrc=duration=" + length
 	}
 	argv := []string{filepath.Join(r.root, "tools", "ffmpeg"), "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=duration=" + length + ":size=320x240:rate=25",
 		"-f", "lavfi", "-i", sound, "-c:v", "libx264", "-pix_fmt", "yuv420p"}
-	if name == timingClipName { // its keyframes are where the seeks' judge has them
-		apart := strconv.Itoa(25 * timingKeyframes)
+	if keyframes > 0 { // they are where the seeks' judge has them
+		apart := strconv.Itoa(25 * keyframes)
 		argv = append(argv, "-g", apart, "-keyint_min", apart, "-sc_threshold", "0")
 	}
 	argv = append(argv, "-c:a", "aac", "-shortest", "-movflags", "+faststart", path)
@@ -257,7 +258,7 @@ func (r *runner) publicCast(ctx context.Context, needs4K bool, run func() error)
 		return skipped{"set RIMOKON_E2E_4K=1 to authorize the heavy converted 4K60 cast"}
 	}
 	if !r.castPortFree {
-		return skipped{"port 8765 (the one beam firewall opens for casting) is taken, probably by your own cast service: run beam cast quit, then these tests"}
+		return skipped{portTaken}
 	}
 	if err = r.need(r.tool("yt-dlp") && r.tool("ffmpeg"), "casting a link needs yt-dlp and ffmpeg"); err != nil {
 		return err

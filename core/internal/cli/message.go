@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func messageHelp() string {
@@ -219,7 +220,7 @@ func (b *beam) messageError(ctx context.Context, err error) int {
 	if err == nil || err == ctx.Err() {
 		return 0
 	}
-	fmt.Fprintln(b.stderr, naming.Command()+":", err)
+	fmt.Fprintln(b.stderr, naming.Command()+":", textfmt.PrintableLines(fmt.Sprint(err)))
 	return 1
 }
 
