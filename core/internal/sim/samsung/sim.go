@@ -234,6 +234,7 @@ type words struct {
 	fault              string     // DLNA volume requests fail, saying this
 	rejectUnknownToken bool       // refuse an unknown token before accepting a new pairing
 	tlsDelayMS         int        // after coming on, its TLS port opens this much later
+	firstConnectMS     int        // a client it doesn't know waits this long for the answer to its handshake
 	noTokenAuth        bool       // TokenAuthSupport is false in its device info
 }
 
@@ -414,7 +415,10 @@ func checkPairing(v string) error {
 //   - "reject_unknown_token": true: reject an unknown token, but permit pairing without one.
 //   - "token_auth": false: its device info says that it gives no tokens (which issue_token decides);
 //   - "tls_delay_ms": n: when it comes on from standby, its TLS port (the remote, and the REST
-//     app API on it) takes connections only n ms later, as a TV that's still starting.
+//     app API on it) takes connections only n ms later, as a TV that's still starting;
+//   - "first_connect_ms": n: a client that it doesn't know gets the answer to its WebSocket
+//     handshake only n ms later, and the prompt comes up after that. The first connection to a
+//     2025 TV (Tizen 9) took about 8 s by itself (github.com/rdoupe/omarchy-tvremote, in #270).
 func (s *Sim) Set(changes map[string]any) error {
 	o, err := simkit.Changes(changes)
 	if err != nil {
@@ -490,6 +494,11 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetInt(k, v, &says.tlsDelayMS)
 			if err == nil && (says.tlsDelayMS < 0 || says.tlsDelayMS > 120000) {
 				err = errors.New("tls_delay_ms must be between 0 and 120000")
+			}
+		case "first_connect_ms":
+			err = simkit.SetInt(k, v, &says.firstConnectMS)
+			if err == nil && (says.firstConnectMS < 0 || says.firstConnectMS > 120000) {
+				err = errors.New("first_connect_ms must be between 0 and 120000")
 			}
 		case "refusal":
 			if says.refusal = py.AsObject(v); says.refusal == nil && v != "" {
@@ -726,11 +735,36 @@ func (s *Sim) channel(w http.ResponseWriter, r *http.Request, name string) {
 		simkit.Error(w, http.StatusServiceUnavailable) // in standby only REST answers
 	case reason != "":
 		s.refuseHandshake(w, reason)
+	case !s.answersFirst(r):
 	default:
 		if ws := s.server.Accept(w, r, 0); ws != nil {
 			s.remote(ws, r)
 		}
 	}
+}
+
+// answersFirst holds back a client that it doesn't know (first_connect_ms): false once that one has hung up.
+func (s *Sim) answersFirst(r *http.Request) bool {
+	name, _ := simkit.DecodeBase64(r.URL.Query().Get("name"))
+	s.mu.Lock()
+	wait := time.Duration(s.says.firstConnectMS) * time.Millisecond
+	known := s.knows(py.DecodeReplace(name), r.URL.Query().Get("token"))
+	s.mu.Unlock()
+	if known || wait == 0 {
+		return true
+	}
+	select {
+	case <-time.After(wait):
+		return true
+	case <-r.Context().Done():
+	case <-s.done:
+	}
+	return false
+}
+
+// knows says whether the TV lets this client in without asking (s.mu held).
+func (s *Sim) knows(name, token string) bool {
+	return token != "" && s.tokens[token] || !s.st.IssueToken && s.allowed[name]
 }
 
 // refuseHandshake answers 403 with a reason of the TV's own, which package http has no way to say.
@@ -820,7 +854,7 @@ func (s *Sim) letIn(ws *simkit.WS, name64, token string) bool {
 	if s.says.singlePrompt {
 		s.dismissPrompt()
 	}
-	known := token != "" && s.tokens[token] || !s.st.IssueToken && s.allowed[name]
+	known := s.knows(name, token)
 	if !known && token != "" && s.says.rejectUnknownToken {
 		s.mu.Unlock()
 		ws.SendJSON(simkit.Dict("event", "ms.channel.unauthorized", "from", "host"))

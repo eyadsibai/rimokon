@@ -127,6 +127,56 @@ func TestASecondRemoteConnectionDismissesThePairingPrompt(t *testing.T) {
 	}
 }
 
+// A client that it doesn't know waits for the answer to its handshake, and one that it knows doesn't.
+func TestASlowFirstConnection(t *testing.T) {
+	simtest.Turn(t)
+	s := tvOn(t)
+	const slow = 600 * time.Millisecond
+	if err := s.Set(map[string]any{"first_connect_ms": int(slow.Milliseconds()), "next_token": "52718394"}); err != nil {
+		t.Fatal(err)
+	}
+	took := func(query string) time.Duration {
+		t.Helper()
+		began := time.Now()
+		c := dial(t, s, query)
+		opened := time.Since(began)
+		hear(t, c, "ms.channel.connect")
+		return opened
+	}
+	for _, c := range []struct {
+		name, query string
+		known       bool
+	}{{"without a token", "", false}, {"with the token it gave", "&token=52718394", true}, {"with another", "&token=1", false}} {
+		if d := took(c.query); c.known == (d >= slow) {
+			t.Errorf("%s: the connection opened after %v", c.name, d)
+		}
+	}
+	if st := s.State(); st.Prompts != 2 || st.Paired != 2 {
+		t.Errorf("%d prompts and %d paired, want 2 of each", st.Prompts, st.Paired)
+	}
+
+	// Who hangs up meanwhile is never asked about
+	if err := s.Set(map[string]any{"first_connect_ms": 60000}); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	if c, err := ws.Dial(ctx, fmt.Sprintf("wss://%s:8002/api/v2/channels/samsung.remote.control?name=QmVhbQ==", s.Host())); err == nil {
+		c.Abort()
+		t.Error("the connection opened")
+	}
+	done := make(chan bool)
+	go func() { s.Close(); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("Close waits for a connection that's held back")
+	}
+	if st := s.State(); st.Prompts != 2 {
+		t.Errorf("the TV asked about a client that had gone: %d prompts", st.Prompts)
+	}
+}
+
 // What /_sim/set refuses, with nothing changed (where the Python simulator didn't refuse).
 func TestSet_Strict(t *testing.T) {
 	simtest.Turn(t)
@@ -134,7 +184,7 @@ func TestSet_Strict(t *testing.T) {
 	before := fmt.Sprintf("%+v", s.State())
 	for name, bad := range map[string]any{"power": "off", "volume": "3", "muted": 1, "app": nil, "pairing": nil, "list_apps": 1,
 		"issue_token": "yes", "garbled": false, "silent": nil, "eden_update": nil, "noise": 0, "next_token": 12345678, "refusal": "no", "reason": "a\r\nb",
-		"fault": nil, "refuse": 1, "forget": 1, "clear": "yes", "volumes": 3} {
+		"fault": nil, "refuse": 1, "forget": 1, "clear": "yes", "volumes": 3, "first_connect_ms": -1} {
 		if err := s.Set(map[string]any{"app": "x", name: bad, "zzz": true}); err == nil {
 			t.Errorf("%s: %v was taken", name, bad)
 		} else if !strings.Contains(err.Error(), name) && name != "app" {

@@ -71,6 +71,25 @@ func TestPairing_ASlowPromptThatClosesAfterTheToken(t *testing.T) {
 	h.wantPrompts(1)
 }
 
+// The first connection to a TV can take long by itself (about 8 s were measured on a 2025 one), and the prompt
+// comes only after it. So both are waited for, on one connection: another would take the prompt away.
+func TestPairing_ASlowFirstConnection(t *testing.T) {
+	for _, tc := range []struct {
+		args []string
+		out  string
+		keys []string
+	}{{[]string{"pair"}, prompt + "paired.\n", nil}, {[]string{"key", "up"}, "", []string{"KEY_UP"}}} {
+		t.Run(name(tc.args), func(t *testing.T) {
+			h := newUnpaired(t)
+			h.sim.Set(to{"first_connect_ms": 11000, "pairing_delay_ms": 1000, "single_pairing_prompt": true, "next_token": "71830264"})
+			h.Beam(tc.args...).Want(0, tc.out, "")
+			h.wantTokens(map[string]string{"living.samsung-token": "71830264"})
+			h.wantPrompts(1)
+			h.wantKeys(tc.keys...)
+		})
+	}
+}
+
 func TestPairing_TheFirstKeyUsesTheNewTokenAfterTheSocketCloses(t *testing.T) {
 	h := newUnpaired(t)
 	h.sim.Set(to{"single_pairing_prompt": true, "close_after_pair": true, "next_token": "60492183"})
