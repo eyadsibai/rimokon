@@ -172,6 +172,7 @@ func formatTrack(state string, position map[string]string, metadata trackMetadat
 	fmt.Fprintf(&out, "\n Playback is %s:\n", playing)
 	for _, key := range order {
 		if value, ok := elements[key]; ok {
+			value = strings.Join(strings.FieldsFunc(value, func(r rune) bool { return r == '\r' || r == '\n' }), " ")
 			fmt.Fprintf(&out, "   %s:%s%s\n", key, strings.Repeat(" ", 5+longest-len(key)), value)
 		}
 	}

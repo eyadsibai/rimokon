@@ -926,12 +926,34 @@ Apps are an exact list. Omit `apps` for read-only app status. When a
 different app is open, the selector shows an unknown current app and still
 lets you choose an approved one.
 
-A scene runs on the TV you name. Export every TV or speaker its actions
-use. Review the scene file first. Its actions can include power, audio, transport and app
-changes. A scene can stop partway. Commands are single actions, never a
-shell or a way to send a link. Use QoS 0 with retain off and the current
+An exported scene starts on the TV you name. Share each TV and speaker
+it addresses, including those in nested scenes. Review the local files
+before enabling a scene. For example, `on`, `wait-tv 40` and `show movie`
+wake the set, wait up to 40 seconds, then open the saved title or its app.
+If you change the title behind that name, review the scene again.
+
+The complete list is `on`, `off`, `wait-tv` (up to 60 seconds), absolute
+`vol` or `volume` (0–100), `mute`, `unmute`, `play`, `pause`, `stop`,
+`app` with a known app name, `show` with a saved name, and `scene` with
+another reviewed scene's name. Select a TV with `-t` or a speaker with
+`-s`, using the exact exported name. Playback depends on the driver.
+The broker can only start the scene. It cannot supply words for a step.
+Other commands are refused, including messages, typing, raw keys, links,
+casting files, relative volume and changes to settings or saved shows.
+Review points to the line that needs work. A scene can stop partway.
+
+Use QoS 0 with retain off and the current
 command topic from discovery. Command topics change after reconnect. A
 lost reply does not mean it is safe to repeat a scene.
+
+Each TV or speaker handles one command at a time. A long scene reserves
+the devices it uses. Other rooms still respond. Up to eight presses can
+wait per target, in order. A new volume replaces an older waiting level.
+If the queue fills, Rimokon drops the oldest waiting press and reports
+the overflow without logging the value. A press expires after three
+seconds or when the broker disconnects. An action already underway can
+finish through a reconnect. Rimokon checks the device before showing its
+state again. Stopping the service also stops running actions.
 
 **Access.** Grant the bridge write access to its own discovery records
 (`homeassistant/COMPONENT/INSTALLATION_…/config`), availability and state
@@ -942,8 +964,11 @@ state directory after review. Limit command writers to the trusted
 controller. A broker forwards a live publication to current subscribers
 even when its sender also requests retention. Never retain a command.
 
-**Change or remove.** Stop the bridge before editing. After an export,
-pairing or scene changes, run `rimokon mqtt review` again and restart.
+**Change or remove.** Stop the bridge before editing. If a device is
+removed, renamed or paired again while the bridge runs, Rimokon withdraws
+its controls and state when it detects the change. The other rooms keep
+working on that connection. Before reconnecting, correct the export list,
+run `rimokon mqtt review` again and restart. Review changed scenes too.
 An upgrade keeps sharing the fields you approved that still match.
 A new control or a change to a range or list of options stays out until
 you run `rimokon mqtt review` again and restart. The bridge lists those

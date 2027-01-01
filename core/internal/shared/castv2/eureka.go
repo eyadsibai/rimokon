@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The ports the device serves its eureka_info page on, HTTPS first, and how long each
@@ -68,7 +69,7 @@ func parseInfo(st map[string]any) Info {
 	info := Info{Name: "Unknown Chromecast", Model: "Unknown model name"}
 	text := func(v any) string { s, _ := v.(string); return s }
 	setName := func(v any) {
-		info.Name = text(v)
+		info.Name = textfmt.Printable(text(v))
 		info.NameKnown = info.Name != ""
 	}
 	if v, ok := st["name"]; ok {
@@ -79,7 +80,7 @@ func parseInfo(st map[string]any) Info {
 			setName(v)
 		}
 		if v, ok := di["model_name"]; ok {
-			info.Model = text(v)
+			info.Model = textfmt.Printable(text(v))
 			info.ModelKnown = info.Model != ""
 		}
 		if id := strings.ToLower(text(di["ssdp_udn"])); deviceID.MatchString(id) {

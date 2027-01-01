@@ -84,7 +84,7 @@ func parseAudio(lines []string) (a audio, ok bool) {
 func parseName(lines []string) string {
 	for _, line := range lines {
 		if m := nameRE.FindStringSubmatch(textfmt.Strip(line)); m != nil {
-			return textfmt.Strip(m[1])
+			return textfmt.Printable(m[1])
 		}
 	}
 	return ""

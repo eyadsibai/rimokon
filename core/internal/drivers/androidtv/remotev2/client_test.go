@@ -506,3 +506,20 @@ func codeFor(t *testing.T, _ *Client, p *Pairing) string {
 	t.Fatal("no code")
 	return ""
 }
+
+// The vendor and model go to the terminal and the bar as the TV's name.
+func TestTheTVsOwnNameIsPrintable(t *testing.T) {
+	s := startSim(t, atvremote.Options{})
+	set(t, s, map[string]any{"vendor": "So\x1b[2Jny", "model": "BRAVIA\u009b\nliving is paused."})
+	c := newClient(t)
+	pairWith(t, s, c)
+	r, err := c.Connect(ctx(t), addr(s, s.APIPort()), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	waitFor(t, "its name", func() bool { return r.State().Device.Model != "" })
+	if d := r.State().Device; d.Vendor != "So[2Jny" || d.Model != "BRAVIA living is paused." {
+		t.Errorf("%+q", []string{d.Vendor, d.Model})
+	}
+}

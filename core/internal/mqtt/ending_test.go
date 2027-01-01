@@ -150,3 +150,48 @@ func TestStopDuringACommandEndsItAndSaysOffline(t *testing.T) {
 		}
 	}
 }
+
+// Test the deadline passed to a driver: time spent waiting in the broker
+// is separate from how long an accepted command is given to finish.
+type timedPress struct {
+	counted
+	left time.Duration
+}
+
+func (d *timedPress) Set(ctx context.Context, _, _ string) error {
+	until, ok := ctx.Deadline()
+	if ok {
+		d.left = time.Until(until)
+	}
+	return nil
+}
+
+func TestSceneAndPowerOnHaveTimeToWakeTheTV(t *testing.T) {
+	for _, tc := range []struct {
+		field   Field
+		payload string
+		want    time.Duration
+	}{
+		{Field{Key: "power", Component: "switch", Writable: true}, "ON", time.Minute},
+		{Field{Key: "power", Component: "switch", Writable: true}, "OFF", 8 * time.Second},
+		{Field{Key: "activate", Component: "scene", Writable: true}, "PRESS", 5 * time.Minute},
+	} {
+		t.Run(tc.field.Key+" "+tc.payload, func(t *testing.T) {
+			_, b, _, list, path := setup(t)
+			d := &timedPress{}
+			x, err := Review(Profile{Broker: "mqtts://broker.example:8883", Export: list}, path, []Target{{Export: list[0], Device: d, Fields: []Field{tc.field}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := x.Start(t.Context(), b); err != nil {
+				t.Fatal(err)
+			}
+			if err := x.Receive(t.Context(), b, Message{Topic: topic(t, b, "/"+tc.field.Key+"/set"), Payload: tc.payload, At: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+			if d.left > tc.want || d.left < tc.want-time.Second {
+				t.Errorf("device has %s, want about %s", d.left, tc.want)
+			}
+		})
+	}
+}

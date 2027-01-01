@@ -498,7 +498,7 @@ func (s *conditionalActivityTV) RestoreIfUnchanged(_ context.Context, key, expec
 
 func TestActivityDriverCanRejectAHandheldChange(t *testing.T) {
 	tv := &conditionalActivityTV{level: "21"}
-	ops := (&activityTarget{session: tv}).ops(nil)
+	ops := (&activityTarget{session: tv}).ops()
 	if ops.compare == nil {
 		t.Fatal("driver's conditional restore was ignored")
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // beam screen, beam headless and the compatibility tv-screen command share the screen
@@ -98,7 +99,7 @@ func (b *beam) screenCommand(ctx context.Context, args []string) int {
 
 func (b *beam) screenDie(code int, who string, err error) int {
 	b.logErr = err.Error()
-	fmt.Fprintf(b.stderr, "%s: %v\n", who, err)
+	fmt.Fprintf(b.stderr, "%s: %v\n", who, textfmt.PrintableLines(fmt.Sprint(err)))
 	return code
 }
 
