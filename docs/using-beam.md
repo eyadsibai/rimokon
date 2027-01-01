@@ -149,7 +149,7 @@ rimokon -s avr vol up
 rimokon -s avr mute
 rimokon -s avr speaker power on
 rimokon -s avr speaker input TV
-rimokon -s avr speaker mode DIRECT
+rimokon -s avr speaker mode direct
 ```
 
 Volume reads show the receiver's real dB level. Absolute writes require the `dB` suffix and half-decibel steps from -79.5dB to +18dB, or `min`. Above 0 dB, type the plus sign explicitly. For example, `vol 5dB` is refused because a missing minus sign could cause a sudden jump in volume. Check whether you mean `vol -5dB` or `vol +5dB`. Both `0dB` and `-0dB` set the reference level.
@@ -174,6 +174,29 @@ host = "<receiver-ip>"
 After a successful TV on, Rimokon turns the receiver on if it was in standby and selects the configured input. TV off leaves the receiver's power unchanged. Use `rimokon -s avr speaker power off` to put it in standby explicitly. IP Control uses independent connections and asynchronous events, so Rimokon cannot establish that the same receiver and wake session remain in effect. Changing the TV's identity fields or linked speaker, including its receiver input, or replacing the receiver saved under that speaker name disables the previous wake opt-in. Rimokon clears older learned permissions too. Enable a new link explicitly in config.toml after the change. If a managed configuration would keep its old opt-in, Rimokon refuses the replacement until you update the managed settings. If input selection fails after a wake, Rimokon reports the error and leaves the receiver on.
 
 Some receivers accept only one IP Control client at a time. Close other control apps if Rimokon cannot connect. Rimokon closes its connection after every operation.
+
+### Sound modes
+
+`rimokon speaker mode` lists the sound modes of the speaker linked to the TV, or of the one picked with `-s NAME`, and marks the one that's on with `*`. With a name it sets one.
+
+```sh
+rimokon speaker mode
+rimokon speaker mode night_sound
+rimokon -s avr speaker mode movie
+rimokon speaker mode --json
+```
+
+| Speaker | Its modes |
+|---|---|
+| Sonos home theatre players | `normal`, `night_sound`, `speech_enhancement` and `night_sound_and_speech`. Night sound and speech enhancement are two switches: a mode sets both. Other Sonos players have neither, and Rimokon says so |
+| Yamaha MusicCast | The sound programs the zone lists itself, such as `straight` or `2ch_stereo` |
+| Denon and Marantz with IP Control (`denon-avr`) | The ones in Denon's protocol document, such as `movie`, `direct` or `stereo`. A receiver can't list its own, and yours may not have them all |
+
+Names are in lower case, with underscores. For `movie`, `music`, `game`, `auto`, `standard`, `dolby_digital` and `dts_surround` a receiver picks one of its own modes by what's playing, and Rimokon prints which. After setting a mode, Rimokon asks the speaker for it again, and says so if it isn't the one you asked for. An unknown name changes nothing.
+
+The same line works in a scene, and in an [activity](#activities) with a linked Sonos: stopping the activity puts the old mode back if it's still the one the activity set. Rimokon asks for the mode only when you run this command, or an activity that has it. The `sound_mode` in `rimokon status --json` is only for `denon-avr` receivers, in the receiver's own words.
+
+HEOS speakers have no sound modes in their published protocol, and there's no published way to read or set them on the TVs that Rimokon drives. Tested only with simulated speakers.
 
 ### Several TVs and speakers
 
@@ -577,7 +600,8 @@ rimokon -t =den activity stop
 
 Preview checks the words and named outputs. Startup also checks installed apps,
 available inputs, readable state, limits and startup rules before changing anything.
-Use `app NAME`, `input ID`, absolute `vol N`, `mute`, `unmute`, `wait SECONDS`
+Use `app NAME`, `input ID`, absolute `vol N`, `mute`, `unmute`,
+[`speaker mode NAME`](#sound-modes), `wait SECONDS`
 (up to one minute total) and `off` last. With `tv on` first, the TV is woken
 as the scene itself would wake it, and `wait-tv` right after says how long to wait.
 Audio goes to the named linked speaker by default. Use `tv vol N` or `tv mute`
@@ -1290,6 +1314,7 @@ rimokon sonos <command>        Sonos control: volume [N], relative_volume N, mut
                                playback; with soco-cli installed, any of its commands too
                                state, play, pause, stop and track also work without it, on the
                                whole group through its coordinator
+rimokon speaker mode [<name>]  list a speaker's sound modes, or set one (--json too)
 rimokon vol [N|up|down]        volume: the TV's own, or the speaker linked to it
                                (Sonos, Denon/Marantz HEOS or Yamaha MusicCast)
 rimokon mute | unmute          mute or unmute the TV or linked speaker

@@ -22,6 +22,10 @@
 //   - POST /DeviceProperties/Control: GetHouseholdID, GetZoneAttributes, GetZoneInfo;
 //   - GET /xml/<Service>1.xml: each service's SCPD, the actions above and their arguments.
 //
+// With Set's "eq" it's a home theatre player: GetEQ and SetEQ, for night sound and speech
+// enhancement. An EQType it hasn't is refused with 402. What a real one says to that isn't
+// written down anywhere, so a client may go by the refusal only, and not by its number.
+//
 // As a real one, it refuses (UPnP error 402, Invalid Args) an InstanceID that's missing or not
 // 0, a Channel other than Master, and a DesiredVolume out of 0-100, rather than clamp it;
 // SetRelativeVolume takes any whole Adjustment and holds the result to 0-100. Any other action
@@ -41,6 +45,7 @@ import (
 	"crypto/sha1"
 	"errors"
 	"fmt"
+	"maps"
 	"math/big"
 	"net"
 	"slices"
@@ -140,6 +145,7 @@ type State struct {
 	Garbled  map[string]string // the actions answered with something that isn't SOAP, and how
 	Actions  []Action          // every one asked for
 	Unknown  []string          // those it doesn't have: "AVTransport#Seek"
+	EQ       map[string]int    // each EQType it has, and what it's at (Set's "eq")
 }
 
 // Sim is a running simulated Sonos.
@@ -166,6 +172,9 @@ type Sim struct {
 	garbled                  *py.Object // action: how (a string), in the order given
 	actions                  []Action
 	unknown                  []string
+	eq                       map[string]int
+	eqRefused                []string
+	eqStuck                  bool
 }
 
 // Start starts the speaker; it's listening once Start returns.
@@ -261,7 +270,7 @@ func (s *Sim) State() State {
 	defer s.mu.Unlock()
 	st := State{Name: s.name, Host: s.host, UID: s.uid, Volume: s.volume, Muted: s.muted, Playback: s.playback,
 		Errors: map[string]string{}, Silent: slices.Clone(s.silent), Garbled: map[string]string{},
-		Actions: make([]Action, len(s.actions)), Unknown: slices.Clone(s.unknown)}
+		Actions: make([]Action, len(s.actions)), Unknown: slices.Clone(s.unknown), EQ: maps.Clone(s.eq)}
 	for _, k := range s.errors.Keys {
 		st.Errors[k] = string(s.errors.Get(k).(py.Number))
 	}
@@ -303,6 +312,10 @@ func (s *Sim) stateJSON() string {
 //     "http503", HTTP 503 with no UPnP fault in it; "badstatus", a status line that isn't
 //     HTTP, holding a terminal's escapes; "badversion", an HTTP status line whose status isn't
 //     a number; "hangup", no answer, the connection closed;
+//   - "eq": {"NightMode": 0 or 1, "DialogLevel": 0-4, "SpeechEnhanceEnabled": 0 or 1}: the EQTypes
+//     it has and their values, as a home theatre player ({}: none, as it starts);
+//   - "eq_refused": ["<EQType>", ...]: SetEQ of these is refused, and GetEQ isn't;
+//   - "eq_stuck": true: SetEQ is answered, and changes nothing;
 //   - "clear": true: the actions asked for, and the unknown ones, go.
 func (s *Sim) Set(changes map[string]any) error {
 	o, err := simkit.Changes(changes)
@@ -370,6 +383,29 @@ func (s *Sim) set(changes *py.Object) error {
 		if !ok {
 			return errors.New(`garbled: {"<action>": "junk", "huge", "http503", "badstatus", "badversion" or "hangup"}`)
 		}
+	}
+	eq := map[string]int{}
+	for _, k := range keys(py.AsObject(changes.Get("eq"))) {
+		n, ok := wholeNumber(py.AsObject(changes.Get("eq")).Get(k))
+		most, known := eqTypes[k]
+		if !ok || !known || n.Sign() < 0 || n.Cmp(big.NewInt(int64(most))) > 0 {
+			return errors.New(`eq: {"NightMode": 0-1, "DialogLevel": 0-4, "SpeechEnhanceEnabled": 0-1}`)
+		}
+		eq[k] = int(n.Int64())
+	}
+	if changes.Has("eq") {
+		s.eq = eq
+	}
+	if changes.Has("eq_refused") {
+		list, _ := changes.Get("eq_refused").([]any)
+		s.eqRefused = nil
+		for _, v := range list {
+			name, _ := v.(string)
+			s.eqRefused = append(s.eqRefused, name)
+		}
+	}
+	if changes.Has("eq_stuck") {
+		s.eqStuck = py.Truthy(changes.Get("eq_stuck"))
 	}
 	if changes.Has("volume") {
 		s.volume = int(volume)

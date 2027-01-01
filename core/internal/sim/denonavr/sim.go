@@ -3,6 +3,7 @@ package denonavr
 
 import (
 	"bufio"
+	"cmp"
 	"fmt"
 	"net"
 	"strconv"
@@ -12,6 +13,14 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
+
+// modes are what MS sets, and what the receiver then says it's at ("": the same), after Denon's
+// "AVR control protocol" for the AVR-X1100W to X7200W (Ver. 06), pages 9 to 13: for a movie, music,
+// a game, Dolby or DTS the receiver picks a mode by what's playing, and says that one. The document
+// doesn't say what comes of a mode that a model hasn't: here, nothing.
+var modes = map[string]string{"MOVIE": "DOLBY PL2 C", "MUSIC": "DOLBY PL2 M", "GAME": "DOLBY PL2 G", "AUTO": "STEREO",
+	"DIRECT": "", "PURE DIRECT": "", "STEREO": "", "DOLBY DIGITAL": "DOLBY SURROUND", "DTS SURROUND": "DTS NEO:X C", "MCH STEREO": "",
+	"ROCK ARENA": "", "JAZZ CLUB": "", "MONO MOVIE": "", "MATRIX": "", "VIDEO GAME": "", "VIRTUAL": ""}
 
 type State struct {
 	Power       bool
@@ -219,8 +228,13 @@ func (s *Sim) command(cmd string) string {
 			st.Input = cmd[2:]
 			return reply(cmd)
 		case strings.HasPrefix(cmd, "MS"):
-			st.Mode = cmd[2:]
-			return reply(cmd)
+			becomes, known := modes[cmd[2:]]
+			if !known {
+				return "Z2OFF\r"
+			}
+			was := st.Mode
+			st.Mode = cmp.Or(becomes, cmd[2:])
+			return reply("MS" + was + "\rMS" + st.Mode) // the present one comes first (page 2, F)
 		default:
 			return ""
 		}

@@ -106,10 +106,15 @@ type SpeakerKind struct {
 	ControlOnly bool
 	// Probe recognises a receiver by a read-only query. Only try an address
 	// named by the user or a sender whose description matches ProbeMaker.
-	ProbeMaker            func(lowercaseMaker string) bool
-	ProbeName             string // fallback label for explicit setup with no description
-	Probe                 func(context.Context, netip.Addr, int) bool
-	ValidInput, ValidMode func(string) bool
+	ProbeMaker func(lowercaseMaker string) bool
+	ProbeName  string // fallback label for explicit setup with no description
+	Probe      func(context.Context, netip.Addr, int) bool
+	ValidInput func(string) bool
+	// ListsModes, SaysMode and SetsMode: its driver is a SoundModeLister, SoundModeTeller and
+	// SoundModeSetter. ValidMode says whether a mode is one of the kind's, where that's known
+	// without asking the speaker.
+	ListsModes, SaysMode, SetsMode bool
+	ValidMode                      func(name string) bool
 	// NativeDB marks receivers whose master level is not a percentage.
 	NativeDB bool
 	New      SpeakerFactory

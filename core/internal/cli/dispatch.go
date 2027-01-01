@@ -107,7 +107,7 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	// and unmute with a speaker (one with an address: without, they're the TV's)
 	if r.op == opReceiver {
 		b.exportFor(r)
-		return b.receiverCommand(ctx, r.rest, r.speaker.picked)
+		return b.receiverCommand(ctx, r.rest, r.kind, r.speaker.picked)
 	}
 	if r.speaker.noAddress(r.line) {
 		name := r.speaker.picked.Value("name")
