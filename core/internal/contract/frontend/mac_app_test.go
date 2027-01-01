@@ -46,12 +46,15 @@ case "$*" in
   *'apps --json') held apps
                    if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                    echo '{"checked": true, "apps": []}' ;;
+  *' mute') held mute ;;
   *'tv pipe'*)
-    echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'
+    trap '' TERM # it takes what it was sent last, and ends with its stdin
+    if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
+    held pipe
     echo '{"ready": true}'
     if [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     echo $$ > "$HOME/pipe.pid"
-    exec cat > /dev/null
+    exec cat >> "$HOME/pipe-got"
     ;;
 esac`)
 	h.Stub("cast", `case "$1" in

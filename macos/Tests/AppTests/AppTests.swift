@@ -67,6 +67,15 @@ struct AppTests {
         ("saved shows take room from the pad", fullAppRows),
         ("what plays moves no key", whatPlaysMovesNoKey),
         ("everything in the smallest remote", smallestRemote),
+        ("a TV's status from another address", statusFromElsewhere),
+        ("a pipe that isn't ready yet", pipeNotReady),
+        ("a pipe that doesn't name its TV", pipeWithoutItsTV),
+        ("a key held as the remote stops", heldAtTheEnd),
+        ("the outputs in the panel", outputsInThePanel),
+        ("the outputs in a remote, which asks first", outputsInARemote),
+        ("a remote that leaves its TV", leavingATV),
+        ("what ends a held key", lettingGo),
+        ("a key held on the keyboard", heldOnTheKeyboard),
     ]
 
     // MARK: the Store
@@ -657,6 +666,245 @@ struct AppTests {
         try await settle("the cast after the list") { shown.all(NSSlider.self).count == 2 && shown.pad() == pad.height }
     }
 
+    // MARK: one TV's pipe and no other's
+
+    /// Its level counts, also when the pipe to the address before said one meanwhile; a mute that
+    /// waited there holds nothing back any more.
+    @MainActor
+    static func statusFromElsewhere() async throws {
+        let store = try await opened(polls: false)
+        guard let before = store.tvAudioTarget, let event = TVPipeVolume(["volume": 33, "muted": false]) else {
+            throw failure("no LG to hear from")
+        }
+        Fake.answer(volume: 40, endpoint: "receiver-b:3001")
+        Fake.hold("status")
+        store.refresh()
+        try await until("the status to be asked for") { Fake.held("status") }
+        store.applyTVVolume(event, from: before)
+        try check(store.volume == 33, "the pipe's level isn't shown")
+        Fake.letGo("status")
+        try await until("the TV's answer") { settled(store) }
+        try check(store.volume == 40, "the level of the address before stays: \(store.volume)")
+
+        Fake.hold("mute")
+        defer { Fake.letGo("mute") }
+        store.toggleMute()
+        try await until("the mute to be on its way") { Fake.held("mute") && store.tvMuteInFlight }
+        for endpoint in ["receiver-c:3001", "receiver-b:3001"] {
+            Fake.answer(volume: 40, endpoint: endpoint)
+            store.refresh()
+            try await until(endpoint) { !store.refreshing && store.tvAudioTarget?.endpoint == endpoint }
+        }
+        try check(!store.tvMuteInFlight, "a mute from before the TV was elsewhere still counts")
+    }
+
+    /// It has said which TV it has, and nothing goes out or counts before it's ready.
+    @MainActor
+    static func pipeNotReady() async throws {
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        Fake.pipeNames([["target": ["id": "living", "endpoint": "receiver-a:3001"]], ["volume": 40, "muted": true]])
+        Fake.hold("pipe")
+        defer { Fake.letGo("pipe") }
+        session.start()
+        defer { session.stop() }
+        try await until("the pipe") { Fake.held("pipe") }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        session.rebindAudio(to: store.tvAudioTarget) // as after each status
+        session.key("HOME")
+        try check(!session.connected && session.error.isEmpty, "it's connected, or says \(session.error)")
+        try check(store.volume == 12 && !store.muted, "a level from before it was ready was taken")
+        Fake.letGo("pipe")
+        try await until("the pipe to be ready") { session.connected }
+        session.key("BACK")
+        try await until("a key") { Fake.sent().contains("key BACK") }
+        try check(Fake.sent() == ["key BACK"], "it was sent \(Fake.sent())")
+    }
+
+    /// The TV that the pipe before had doesn't count for it.
+    @MainActor
+    static func pipeWithoutItsTV() async throws {
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the first pipe") { session.connected }
+        session.stop()
+        Fake.pipeNames([])
+        session.start()
+        try await until("the second pipe") { session.pipeReady }
+        try check(!session.connected && session.error.contains("Can't verify"), "a pipe to no TV in particular is used; it says \(session.error)")
+    }
+
+    // MARK: a key that the TV holds itself
+
+    /// What a pipe says for a TV with its own holds. Without Info, the test sees when it was taken.
+    static let holds: [String: Any] = ["ready": true, "hold_keys": ["UP"], "info": false]
+
+    @MainActor
+    static func heldAtTheEnd() async throws {
+        Fake.answer(kind: "androidtv", volume: 12)
+        Fake.pipeSays(holds)
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the pipe") { session.connected && !session.tvInfo }
+        try check(session.press("UP") != nil, "the key was refused")
+        try await until("the hold") { Fake.sent() == ["hold UP"] }
+        session.stop()
+        try await until("its end") { Fake.sent() == ["hold UP", "release UP"] }
+    }
+
+    @MainActor
+    static func remoteWithHolds(_ menu: Store) async throws -> (Shown, RemoteSession) {
+        let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
+        try await until("the remote's pipe") {
+            guard let session = shown.all(PadView.self).first?.session else { return false }
+            return session.connected && !session.tvInfo
+        }
+        guard let session = shown.all(PadView.self).first?.session else { throw failure("no touchpad with a session") }
+        return (shown, session)
+    }
+
+    @MainActor
+    static func lettingGo() async throws {
+        Fake.answer(kind: "androidtv", volume: 12)
+        Fake.pipeSays(holds)
+        let menu = try await opened()
+        let (shown, session) = try await remoteWithHolds(menu)
+        defer { shown.close() }
+        guard let up = shown.key("UP") else { throw failure("no UP key") }
+        let middle = up.convert(NSPoint(x: up.bounds.midX, y: up.bounds.midY), to: nil)
+        let mouse = { (kind: NSEvent.EventType, place: NSPoint) -> NSEvent in
+            NSEvent.mouseEvent(with: kind, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: shown.number, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+        }
+        let click = { up.mouseDown(with: mouse(.leftMouseDown, middle)) }
+        let press = { _ = session.press("UP") }
+        let ways: [(String, () -> Void, () -> Void)] = [
+            ("the mouse button", click, { up.mouseUp(with: mouse(.leftMouseUp, middle)) }),
+            ("the mouse off the key", click, { up.mouseDragged(with: mouse(.leftMouseDragged, NSPoint(x: -50, y: -50))) }),
+            ("another window", press, { NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: nil) }),
+            ("the app's end", press, { NotificationCenter.default.post(name: NSApplication.willTerminateNotification, object: nil) }),
+        ]
+        for (what, begin, end) in ways {
+            let before = Fake.sent().count
+            begin()
+            try await until("a hold, for " + what) { Fake.sent().dropFirst(before) == ["hold UP"] }
+            end()
+            try await until(what + " to end it") { Fake.sent().dropFirst(before) == ["hold UP", "release UP"] }
+        }
+    }
+
+    @MainActor
+    static func heldOnTheKeyboard() async throws {
+        Fake.answer(kind: "androidtv", volume: 12)
+        Fake.pipeSays(holds)
+        let menu = try await opened()
+        let (shown, session) = try await remoteWithHolds(menu)
+        defer { shown.close() }
+        let arrow = { (kind: NSEvent.EventType, again: Bool) in
+            NSApp.sendEvent(NSEvent.keyEvent(with: kind, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                             windowNumber: shown.number, context: nil, characters: "\u{F700}",
+                                             charactersIgnoringModifiers: "\u{F700}", isARepeat: again, keyCode: 126)!)
+        }
+        arrow(.keyDown, false)
+        try await until("the hold") { Fake.sent() == ["hold UP"] }
+        arrow(.keyDown, true)
+        try await Task.sleep(nanoseconds: 600_000_000)
+        try check(Fake.sent() == ["hold UP"], "a repeat sent \(Fake.sent())")
+        arrow(.keyUp, false)
+        try await until("its end") { Fake.sent() == ["hold UP", "release UP"] }
+        try await Task.sleep(nanoseconds: 600_000_000)
+        try check(Fake.sent() == ["hold UP", "release UP"], "the key's end sent \(Fake.sent())")
+        withExtendedLifetime(session) {}
+    }
+
+    // MARK: choosing an output
+
+    /// The current TV and the speakers: another TV is the TV picker's.
+    @MainActor
+    static func offers(_ shown: Shown, _ what: String) async throws {
+        do {
+            try await until(what) { shown.outputs() == ["Living", "Kitchen · Sonos"] }
+        } catch {
+            throw failure("\(what) offers \(shown.menus())")
+        }
+    }
+
+    @MainActor
+    static func outputsInThePanel() async throws {
+        Fake.answer(volume: 12, others: ["den"])
+        let store = try await opened()
+        let shown = Shown(PanelView().environmentObject(store).environmentObject(Caster(store: store)))
+        defer { shown.close() }
+        try await offers(shown, "the panel for a TV")
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20), others: ["den"])
+        shown.choose("Kitchen · Sonos")
+        try await until("the speaker, at once") { store.speakerMode && settled(store) }
+        try await offers(shown, "the panel for a speaker")
+        shown.choose("Living")
+        try await until("the TV") { !store.speakerMode && settled(store) && store.loaded }
+    }
+
+    @MainActor
+    static func outputsInARemote() async throws {
+        Fake.answer(volume: 12, others: ["den"])
+        let menu = try await opened()
+        let store = try await opened(polls: false)
+        let shown = Shown(RemoteView(menuStore: menu).environmentObject(store).environmentObject(Caster(store: menu)))
+        defer { shown.close() }
+        func choose(_ title: String, _ answer: String) async throws {
+            let now = store.deviceSelection
+            shown.choose(title)
+            try await until("the question before \(title)") { shown.button(answer) != nil }
+            try check(store.deviceSelection == now, "it went to \(title) without an answer")
+            shown.button(answer)?.performClick(nil)
+            try await until("the question to go") { shown.button(answer) == nil }
+            if answer == "Cancel" { try check(store.deviceSelection == now, "it went to \(title) after all") }
+        }
+        try await offers(shown, "a TV's remote")
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20), others: ["den"])
+        try await choose("Kitchen · Sonos", "Cancel")
+        try await choose("Kitchen · Sonos", "Switch")
+        try await until("the speaker") { store.speakerMode && settled(store) }
+        try await offers(shown, "a speaker's remote")
+        Fake.hold("status")
+        defer { Fake.letGo("status") }
+        try await choose("Living", "Switch")
+        try check(!store.speakerMode && !store.loaded, "the TV's controls are there before it answers")
+        try await offers(shown, "a remote whose TV hasn't answered")
+        try await choose("Kitchen · Sonos", "Cancel")
+        Fake.letGo("status")
+        try await until("the TV") { settled(store) && store.loaded }
+    }
+
+    /// Its pipe ends, and nothing of that time is there when it comes back.
+    @MainActor
+    static func leavingATV() async throws {
+        let menu = try await opened()
+        let store = try await opened(polls: false)
+        let shown = Shown(RemoteView(menuStore: menu).environmentObject(store).environmentObject(Caster(store: menu)))
+        defer { shown.close() }
+        try await until("the TV's pipe and touchpad") { Fake.pipe() != nil && shown.pad() > 0 }
+        let pid = Fake.pipe()!
+        guard let session = shown.all(PadView.self).first?.session else { throw failure("no touchpad with a session") }
+        session.ytStatus = "Nothing found"
+        try await until("a search in place of the touchpad") { shown.all(PadView.self).isEmpty }
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20))
+        store.selectDevice("speaker:kitchen")
+        try await until("the pipe to end with the TV's remote") { kill(pid, 0) != 0 }
+        try await until("the speaker") { settled(store) && store.volume == 20 }
+        Fake.answer(volume: 12)
+        store.selectDevice("tv:living")
+        try await until("the touchpad, without the search") { shown.pad() > 0 }
+        withExtendedLifetime(session) {}
+    }
+
     /// The other TVs are offered, and all that the move said is shown.
     @MainActor
     static func move() async throws {
@@ -754,16 +1002,50 @@ final class Shown {
         window.orderOut(nil)
     }
 
-    /// The controls of one kind. SwiftUI's sliders and switches are AppKit's on a Mac.
-    func all<Control: NSView>(_ kind: Control.Type) -> [Control] {
+    /// The controls of one kind. SwiftUI's sliders, switches and menus are AppKit's on a Mac.
+    func all<Control: NSView>(_ kind: Control.Type) -> [Control] { window.contentView.map { Shown.all(kind, in: $0) } ?? [] }
+
+    private static func all<Control: NSView>(_ kind: Control.Type, in view: NSView) -> [Control] {
         var found: [Control] = []
-        var left = window.contentView.map { [$0] } ?? []
+        var left = [view]
         while let view = left.popLast() {
             if let control = view as? Control { found.append(control) }
             left += view.subviews
         }
         return found
     }
+
+    var number: Int { window.windowNumber }
+
+    /// A key that can be held.
+    func key(_ name: String) -> NSView? {
+        all(NSView.self).first { view in
+            String(describing: type(of: view)) == "PadButton"
+                && Mirror(reflecting: view).children.contains { $0.label == "key" && $0.value as? String == name }
+        }
+    }
+
+    /// What each menu in the window offers.
+    func menus() -> [[String]] { all(NSPopUpButton.self).map(\.itemTitles) }
+
+    private var devices: NSPopUpButton? {
+        all(NSPopUpButton.self).first { $0.itemTitles.contains { $0.hasPrefix("Kitchen") } }
+    }
+
+    /// What can be controlled, in the picker that has the speaker.
+    func outputs() -> [String] { devices?.itemTitles ?? [] }
+
+    func choose(_ title: String) {
+        guard let devices, let at = devices.itemTitles.firstIndex(of: title) else { return }
+        devices.menu?.performActionForItem(at: at)
+    }
+
+    /// A button of a question about the window.
+    func button(_ title: String) -> NSButton? {
+        NSApp.windows.filter { $0 !== window && $0.isVisible }.compactMap(\.contentView)
+            .flatMap { Shown.all(NSButton.self, in: $0) }.first { $0.title == title }
+    }
+
 
     /// Where the keys that can be held are, by name.
     func keys() -> [String: NSRect] {
@@ -800,7 +1082,9 @@ enum Fake {
         try? FileManager.default.removeItem(atPath: home + "/apps.json")
         try? FileManager.default.removeItem(atPath: home + "/pipe.pid")
         try? FileManager.default.removeItem(atPath: home + "/pipe-says")
-        for what in ["status", "inputs", "app", "apps", "youtube", "show"] { letGo(what) }
+        try? FileManager.default.removeItem(atPath: home + "/pipe-names")
+        write("pipe-got", "")
+        for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "pipe"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
         let rows: [[String: Any]] = [["id": "HDMI_1", "label": "Console", "connected": true], ["id": "HDMI_2", "connected": false]]
@@ -849,9 +1133,21 @@ enum Fake {
     static func pipes() -> [String] { calls().filter { $0.contains("tv pipe") } }
 
     /// What the pipe says once it's ready, in place of a volume.
-    static func pipeSays(_ line: [String: Any]) {
-        write("pipe-says", ((try? JSONSerialization.data(withJSONObject: line)).map { String(decoding: $0, as: UTF8.self) } ?? "") + "\n")
+    static func pipeSays(_ says: [String: Any]) {
+        write("pipe-says", line(says))
     }
+
+    private static func line(_ value: [String: Any]) -> String {
+        ((try? JSONSerialization.data(withJSONObject: value)).map { String(decoding: $0, as: UTF8.self) } ?? "") + "\n"
+    }
+
+    /// What it says before it's ready, in place of its TV.
+    static func pipeNames(_ lines: [[String: Any]]) {
+        write("pipe-names", lines.map { line($0) }.joined())
+    }
+
+    /// The lines that the pipes were sent.
+    static func sent() -> [String] { read("pipe-got").split(separator: "\n").map(String.init) }
 
     /// The running pipe's process.
     static func pipe() -> pid_t? { pid_t(read("pipe.pid").trimmingCharacters(in: .whitespacesAndNewlines)) }
