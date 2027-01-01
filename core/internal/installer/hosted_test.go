@@ -208,15 +208,11 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 	artifact := hostedInstallerArtifact(t)
 	t.Run("install_and_uninstall_prune_our_folders", func(t *testing.T) {
 		f := hostedInstallerFixtureFor(t, artifact)
-		share := f.homePath(".local/share/beam")
 		writeFile(t, f.homePath(".config/beam/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
 		writeFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n", 0600)
-		symlink(t, f.srcPath(".local/share/beam/tvcommon.py"), filepath.Join(share, "tvcommon.py"))
 		f.ok()
 		wantCheckoutCapability(t, f.source)
 		wantAbsent(t, f.homePath(capabilityDir))
-		wantAbsent(t, share)
-		wantAbsent(t, f.homePath(".local/bin/beam-core"))
 		for _, name := range []string{"beam", "cast", "dlna", "tv-screen"} {
 			path := f.homePath(".local/bin/" + name)
 			wantLink(t, path, f.srcPath(".local/bin/"+name))
@@ -245,21 +241,11 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 		wantCheckoutCapability(t, f.source)
 		wantAbsent(t, f.homePath(plugin))
 		wantAbsent(t, f.homePath(beamRel))
-		f.compiler()
-		f.ok()
-		writeFile(t, filepath.Join(share, "mine.txt"), "keep", 0o600)
-		symlink(t, f.srcPath(".local/share/beam/tvcommon.py"), filepath.Join(share, "tvcommon.py"))
-		f.ok("--uninstall")
-		entries, err := os.ReadDir(share)
-		if err != nil || len(entries) != 1 || entries[0].Name() != "mine.txt" {
-			t.Errorf("preserved shared folder: %v (%v)", entries, err)
-		}
 	})
 	t.Run("install_removes_the_links_of_a_tool_that_is_gone", func(t *testing.T) {
 		f := hostedInstallerFixtureFor(t, artifact)
 		stale := []string{
 			".local/bin/lgtv", ".local/share/bash-completion/completions/lgtv", ".local/bin/androidtv", ".local/bin/androidtv.lock",
-			".local/share/beam/atvadb.py", ".local/share/beam/tvcommon.py", ".local/share/beam/tvapps.py",
 			".local/share/bash-completion/completions/androidtv", ".config/fish/completions/androidtv.fish",
 		}
 		for _, rel := range stale {

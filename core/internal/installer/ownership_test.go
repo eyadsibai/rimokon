@@ -132,20 +132,16 @@ func TestUninstallLeavesForeignPluginRootFile(t *testing.T) {
 }
 
 func TestUninstallLeavesUnresolvableDirectoryLinks(t *testing.T) {
-	for _, rel := range []string{".local/share/media", pluginsRoot} {
-		t.Run(rel, func(t *testing.T) {
-			f := newFixture(t)
-			f.wantCode(0)
-			path := f.homePath(rel)
-			if err := os.RemoveAll(path); err != nil {
-				t.Fatal(err)
-			}
-			symlink(t, filepath.Base(path), path)
-			f.wantCode(0, "--uninstall")
-			wantLink(t, path, filepath.Base(path))
-			wantAbsent(t, f.homePath(beamRel))
-		})
+	f := newFixture(t)
+	f.wantCode(0)
+	path := f.homePath(pluginsRoot)
+	if err := os.RemoveAll(path); err != nil {
+		t.Fatal(err)
 	}
+	symlink(t, filepath.Base(path), path)
+	f.wantCode(0, "--uninstall")
+	wantLink(t, path, filepath.Base(path))
+	wantAbsent(t, f.homePath(beamRel))
 }
 
 func TestHomeResolvesSymlinksBeforeDotDot(t *testing.T) {

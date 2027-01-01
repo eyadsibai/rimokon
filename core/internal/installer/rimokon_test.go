@@ -1,68 +1,62 @@
 package installer
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-const oldStockUnit = "[Unit]\nDescription=Show the living-room TV as a media player (MPRIS) for media keys and playerctl\n# Not needed with the Omarchy bar widget, which runs this itself.\nPartOf=graphical-session.target\nAfter=graphical-session.target\n\n[Service]\n# The keys run beam tv, beam vol and cast (and omarchy-shell, for Raise).\n# Add your folder here if one of them is elsewhere.\nEnvironment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin\nExecStart=%h/.local/bin/beam mpris\nRestart=on-failure\n# Exit 78 means the user must migrate the settings before the worker can start.\nRestartPreventExitStatus=78\nRestartSec=10\n\n[Install]\nWantedBy=graphical-session.target\n"
-const newStockUnit = "[Unit]\nDescription=Show the living-room TV as a media player (MPRIS) for media keys and playerctl\n# Not needed with the Omarchy bar widget, which runs this itself.\nPartOf=graphical-session.target\nAfter=graphical-session.target\n\n[Service]\n# The keys run rimokon tv, rimokon vol and cast (and omarchy-shell, for Raise).\n# Add your folder here if one of them is elsewhere.\nEnvironment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin\nExecStart=%h/.local/bin/rimokon mpris\nRestart=on-failure\n# Exit 78 means the user must migrate the settings before the worker can start.\nRestartPreventExitStatus=78\nRestartSec=10\n\n[Install]\nWantedBy=graphical-session.target\nAlias=beam-mpris.service\n"
+const stockUnit = "[Unit]\nDescription=Show the living-room TV as a media player\n\n[Service]\nExecStart=%h/.local/bin/rimokon mpris\n\n[Install]\nWantedBy=graphical-session.target\nAlias=beam-mpris.service\n"
 
-func TestRimokonCheckoutAliasAndOwnedUnitMigration(t *testing.T) {
-	f := newFixture(t)
-	writeFile(t, f.srcPath("examples/systemd/rimokon-mpris.service"), newStockUnit, 0o644)
-	writeFile(t, f.homePath(".config/systemd/user/beam-mpris.service"), oldStockUnit, 0o644)
-	// A user's existing enable link must still resolve the renamed unit.
-	symlink(t, "../beam-mpris.service", f.homePath(".config/systemd/user/graphical-session.target.wants/beam-mpris.service"))
-	symlink(t, "../rimokon-mpris.service", f.homePath(".config/systemd/user/graphical-session.target.wants/rimokon-mpris.service"))
-	f.wantCode(0)
-	a, err := os.Stat(f.homePath(".local/bin/beam"))
-	if err != nil {
-		t.Fatal(err)
+// What v0.13.0's installer left of a copied beam-mpris.service: links to our unit, under both names.
+// An uninstall takes those out, and nothing that isn't ours.
+func TestUninstallTakesOutTheUnitsLinks(t *testing.T) {
+	const units = ".config/systemd/user/"
+	for _, mine := range []string{"", "beam-mpris.service", "rimokon-mpris.service", "graphical-session.target.wants/beam-mpris.service"} {
+		t.Run("mine: "+mine, func(t *testing.T) {
+			f := newFixture(t)
+			ours := f.srcPath("examples/systemd/rimokon-mpris.service")
+			writeFile(t, ours, stockUnit, 0o644)
+			links := map[string]string{"beam-mpris.service": "rimokon-mpris.service", "rimokon-mpris.service": ours,
+				"graphical-session.target.wants/beam-mpris.service": "../beam-mpris.service", "graphical-session.target.wants/rimokon-mpris.service": "../rimokon-mpris.service"}
+			foreign := f.homePath("my.service")
+			writeFile(t, foreign, "mine\n", 0o600)
+			if mine != "" {
+				links[mine] = foreign
+			}
+			for name, target := range links {
+				symlink(t, target, f.homePath(units+name))
+			}
+			f.wantCode(0)
+			for name, target := range links {
+				wantLink(t, f.homePath(units+name), target)
+			}
+			f.wantCode(0, "--uninstall")
+			for name, target := range links {
+				switch {
+				case name == mine:
+					wantLink(t, f.homePath(units+name), foreign)
+				case mine == "rimokon-mpris.service", mine == "beam-mpris.service" && strings.HasSuffix(name, "/"+mine):
+					// what it leads to isn't ours
+					wantLink(t, f.homePath(units+name), target)
+				default:
+					wantAbsent(t, f.homePath(units+name))
+				}
+			}
+		})
 	}
-	b, err := os.Stat(f.homePath(".local/bin/rimokon"))
-	if err != nil || !os.SameFile(a, b) {
-		t.Fatal("both command aliases must resolve the same verified executable")
-	}
-	wantLink(t, f.homePath(".config/systemd/user/beam-mpris.service"), "rimokon-mpris.service")
-	wantLink(t, f.homePath(".config/systemd/user/rimokon-mpris.service"), f.srcPath("examples/systemd/rimokon-mpris.service"))
-	wantFile(t, f.homePath(".config/systemd/user/graphical-session.target.wants/beam-mpris.service"), newStockUnit)
-	f.wantCode(0, "--uninstall")
-	wantAbsent(t, f.homePath(".local/bin/rimokon"))
-	wantAbsent(t, f.homePath(".config/systemd/user/beam-mpris.service"))
-	wantAbsent(t, f.homePath(".config/systemd/user/rimokon-mpris.service"))
-	wantAbsent(t, f.homePath(".config/systemd/user/graphical-session.target.wants/beam-mpris.service"))
-	wantAbsent(t, f.homePath(".config/systemd/user/graphical-session.target.wants/rimokon-mpris.service"))
 }
 
-func TestRimokonUnitMigrationPreservesCustomUnitAndForeignLink(t *testing.T) {
-	for _, custom := range []bool{true, false} {
-		f := newFixture(t)
-		writeFile(t, f.srcPath("examples/systemd/rimokon-mpris.service"), newStockUnit, 0o644)
-		if custom {
-			writeFile(t, f.homePath(".config/systemd/user/beam-mpris.service"), oldStockUnit+"# my change\n", 0o644)
-			f.wantCode(0)
-			wantFile(t, f.homePath(".config/systemd/user/beam-mpris.service"), oldStockUnit+"# my change\n")
-			wantAbsent(t, f.homePath(".config/systemd/user/rimokon-mpris.service"))
-		} else {
-			writeFile(t, f.homePath(".config/systemd/user/beam-mpris.service"), oldStockUnit, 0o644)
-			foreign := f.homePath("my-unit")
-			writeFile(t, foreign, "foreign\n", 0o600)
-			symlink(t, foreign, f.homePath(".config/systemd/user/rimokon-mpris.service"))
-			f.wantCode(1)
-			wantFile(t, f.homePath(".config/systemd/user/beam-mpris.service"), oldStockUnit)
-			wantLink(t, f.homePath(".config/systemd/user/rimokon-mpris.service"), foreign)
-			if !strings.Contains(f.err.String(), "rimokon-mpris.service") {
-				t.Fatal("missing foreign-unit guidance")
-			}
-		}
-		f.wantCode(0, "--uninstall")
-		// A custom legacy unit or an unmanaged new unit is never removed.
-		if _, err := os.Lstat(f.homePath(".config/systemd/user/beam-mpris.service")); err != nil {
-			t.Fatal(err)
-		}
+// A unit of an old name that somebody has copied stays as it is.
+func TestInstallLeavesACopiedUnit(t *testing.T) {
+	f := newFixture(t)
+	writeFile(t, f.srcPath("examples/systemd/rimokon-mpris.service"), stockUnit, 0o644)
+	old := f.homePath(".config/systemd/user/beam-mpris.service")
+	writeFile(t, old, "[Service]\nExecStart=%h/.local/bin/beam mpris\n", 0o644)
+	for _, args := range [][]string{nil, {"--uninstall"}} {
+		f.wantCode(0, args...)
+		wantFile(t, old, "[Service]\nExecStart=%h/.local/bin/beam mpris\n")
+		wantAbsent(t, f.homePath(".config/systemd/user/rimokon-mpris.service"))
 	}
 }
 
@@ -95,17 +89,4 @@ func TestRimokonInstallerKeepsOldSettingsAndInstallsCompletions(t *testing.T) {
 		wantAbsent(t, f.homePath(".config/rimokon"))
 		wantFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n")
 	}
-}
-
-func TestRimokonUnitUninstallPreservesForeignEnableLink(t *testing.T) {
-	f := newFixture(t)
-	writeFile(t, f.srcPath("examples/systemd/rimokon-mpris.service"), newStockUnit, 0644)
-	writeFile(t, f.homePath(".config/systemd/user/beam-mpris.service"), oldStockUnit, 0644)
-	foreign := f.homePath("custom.service")
-	writeFile(t, foreign, "custom\n", 0600)
-	link := f.homePath(".config/systemd/user/graphical-session.target.wants/beam-mpris.service")
-	symlink(t, foreign, link)
-	f.wantCode(0)
-	f.wantCode(0, "--uninstall")
-	wantLink(t, link, foreign)
 }

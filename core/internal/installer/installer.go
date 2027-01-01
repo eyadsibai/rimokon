@@ -225,9 +225,6 @@ func (s *session) run(ctx context.Context) (int, error) {
 			return 1, err
 		}
 	}
-	if err := s.migrateMPRISUnit(); err != nil {
-		return 1, err
-	}
 	if !s.dev {
 		for _, rel := range files.plugins {
 			if err := ctx.Err(); err != nil {

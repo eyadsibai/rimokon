@@ -37,7 +37,6 @@ func (f fileInventory) links(dev bool) []string {
 	return paths
 }
 
-const retiredCoreRel = ".local/bin/beam-core"
 const rimokonRel = ".local/bin/rimokon"
 
 // inventory uses exactly the checkout's tracked paths, or its files and links
@@ -107,8 +106,7 @@ func (s *session) inventory(ctx context.Context) (fileInventory, error) {
 	paths = slices.DeleteFunc(paths, func(rel string) bool {
 		// A user can place TMPDIR inside a checkout. Its running bootstrap
 		// is a build artifact too, even in an archive's fallback inventory.
-		// An archive extracted over an old checkout may still contain the retired link.
-		return rel == retiredCoreRel || generatedInstallerOutput(rel) || (rel != beamRel && s.BuiltExecutable != "" && s.source(rel) == s.BuiltExecutable)
+		return generatedInstallerOutput(rel) || (rel != beamRel && s.BuiltExecutable != "" && s.source(rel) == s.BuiltExecutable)
 	})
 	slices.Sort(paths)
 	paths = slices.Compact(paths)
@@ -385,7 +383,7 @@ func (s *session) pluginDirs() ([]string, error) {
 }
 
 func (s *session) prune(files fileInventory, all bool) error {
-	dirs := []string{".local/share/media", ".local/share/beam"}
+	var dirs []string
 	// On uninstall include the nested plugin directories even if the old
 	// installation was --dev and today's command omitted that flag.
 	for _, rel := range files.links(s.dev || all) {
@@ -457,7 +455,7 @@ func (s *session) pruneDir(rel string, all bool) error {
 			}
 		}
 	}
-	if rel == ".local/share/beam" || rel == ".local/share/media" || strings.HasPrefix(rel, pluginsRoot+"/") {
+	if strings.HasPrefix(rel, pluginsRoot+"/") {
 		// Like rmdir, skip nonempty directories; never recursively remove them.
 		_ = syscall.Rmdir(dir)
 	}
@@ -468,8 +466,7 @@ func (s *session) pruneLink(path string, all bool) error {
 	if !ownsLink(s.Source, path) {
 		return nil
 	}
-	// Remove an owned retired alias even if its old source still exists.
-	if !all && path != s.home(retiredCoreRel) {
+	if !all {
 		if _, err := os.Stat(path); err == nil {
 			return nil
 		} else if !missing(err) {
