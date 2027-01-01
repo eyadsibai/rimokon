@@ -783,6 +783,14 @@ An Android TV pipe lists the keys it can hold in the ready line's `hold_keys` ar
 
 `rimokon close netflix` closes an app. If it was on screen and Rimokon opened it (`rimokon app`, `rimokon youtube`, or a link with `rimokon open`) over another app or an HDMI input, the TV goes back to that one, as long as that was in the last 12 hours. That is best effort: if the TV didn't say what was on when the app opened, or won't reopen it, it stays at Home. Otherwise the TV shows its Home screen, as it does when you close an app with the remote. `rimokon close --home netflix` doesn't go back, so the TV stays on Home. Closing an app that runs in the background leaves what's on screen as it is, with or without `--home`. Rimokon keeps what was on before in `~/.local/state/rimokon/lg-previous.json`, readable only by you.
 
+### Sound Share on LG
+
+`Sound Share (Bluetooth speaker)` tells you which screen the TV is showing. A TV waiting for a phone looks the same to Rimokon as one receiving audio. `rimokon tv foreground` and `tv.app` in `rimokon status --json` keep the TV's ID, `com.webos.app.btspeakerapp`. The label and translation key are in `tv.app_name` and `tv.app_builtin`.
+
+Use `rimokon app "Sound Share"` to open the screen on a supported LG, even if the launcher omits it. `rimokon close "Sound Share"` (also `rimokon tv close com.webos.app.btspeakerapp`) checks the screen and asks the TV to close it.
+
+Some LGs refuse with 403. In that case Rimokon can return to HDMI only if a remote still watching that TV saw the input change directly to Sound Share in the last two minutes and the TV still lists that input as connected. With `--home` it never switches inputs. If Rimokon asks you to choose, use `rimokon input` to list the inputs, then pick the one you want. Leaving Sound Share confirms a screen change only. A phone might still be connected or reconnect later.
+
 ### YouTube playback on LG
 
 Use `rimokon youtube <url-or-id>` to play a video. If Rimokon can't reconnect to a running YouTube app, it can stop and reopen the app. If YouTube quits on its own just before that stop, Rimokon goes ahead and opens it again within the original time limit.
