@@ -549,7 +549,7 @@ Copy a title's link: the address in your browser, or what the **Share** button o
 | Any other Disney+ link of a film or a series (`/browse/entity-…`, `/play/…`, `/movies/…`, `/series/…`) | Opens the app only. |
 | A Shahid title, a Prime Video title (also as its app shares it, or on Amazon's own site), or a Plex page on watch.plex.tv | Opens the app only, where available. Choose the title yourself there. Links to a Plex server of your own are refused. |
 
-“Asked Netflix to open it” means the TV accepted a request. The app can still show its home page, a profile choice or a different title. An **app only** button always opens just the service and tells you why. See [saved shows in the settings](configuration.md#saved-shows). The buttons use the accounts already on the TV.
+“Asked Netflix to open it” means the TV accepted a request. The app can still show its home page, a profile choice or a different title. An **app only** button opens just the service: Rimokon doesn't know a way yet to ask that TV for the title, and says so each time. Nobody has shown that the app can't. See [saved shows in the settings](configuration.md#saved-shows). The buttons use the accounts already on the TV.
 
 ### Volume limits and app startup levels
 

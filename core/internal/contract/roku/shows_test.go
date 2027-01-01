@@ -30,8 +30,19 @@ func TestShowWithoutAKindDoesNotGuessOnRoku(t *testing.T) {
 	h := newTV(t)
 	h.set(map[string]any{"apps": []map[string]string{{"id": "12", "name": "Netflix"}}})
 	h.Input("https://www.netflix.com/title/814111000001\n").Run("rimokon", "shows", "add", "film").Want(0, "saved film\n", "")
-	h.Run("rimokon", "show", "film").Want(0, "Opening Netflix. This TV can't open one show from outside.\n", "")
+	h.Run("rimokon", "show", "film").Want(0, "Opening Netflix. Choose the title there. If it's a movie, series or episode, save it again with --kind movie, series or episode, and Rimokon asks this TV for it.\n", "")
 	if sent := h.sim.State().Launches; len(sent) != 1 || sent[0].ID != "12" || len(sent[0].Params) != 0 {
 		t.Fatalf("guessing the title type: %v", sent)
+	}
+}
+
+// A playlist names no clip, and nobody has seen a TV open one. Only the app is asked for.
+func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
+	h := newTV(t)
+	h.set(map[string]any{"apps": []map[string]string{{"id": "837", "name": "YouTube"}}})
+	h.Input("https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&si=marker\n").Run("rimokon", "shows", "add", "songs").Want(0, "saved songs\n", "")
+	h.Run("rimokon", "show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+	if sent := h.sim.State().Launches; len(sent) != 1 || sent[0].ID != "837" || len(sent[0].Params) != 0 {
+		t.Errorf("expected just YouTube, got %v", sent)
 	}
 }

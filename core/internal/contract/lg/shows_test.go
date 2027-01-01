@@ -24,7 +24,7 @@ func TestShowMovieUsesTheLGLauncherAndOnlyTheMovieID(t *testing.T) {
 func TestShowAppOnlyMakesOneLaunchAndSaysWhy(t *testing.T) {
 	h := newTV(t)
 	h.input("https://watch.plex.tv/movie/example\n").Beam("shows", "add", "example").Want(0, "saved example\n", "")
-	h.Beam("show", "example").Want(0, "Opening Plex. It can't open a show from outside.\n", "")
+	h.Beam("show", "example").Want(0, "Opening Plex. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 	if l := h.state().Launches; len(l) != 1 || l[0].ID != "cdp-30" || len(l[0].Params) != 0 {
 		t.Fatalf("expected just Plex, got %+v", l)
 	}
@@ -39,7 +39,7 @@ func TestShowSceneChecksNamesBeforeRunningAnything(t *testing.T) {
 	}
 	h.input("https://watch.plex.tv/movie/example\n").Beam("shows", "add", "example").Want(0, "saved example\n", "")
 	h.scene("family", "show example\n")
-	h.Home.Beam("family").Want(0, "> beam show example\nOpening Plex. It can't open a show from outside.\n", "")
+	h.Home.Beam("family").Want(0, "> beam show example\nOpening Plex. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
 }
 
 func TestShowUsesTheAppsStartupVolume(t *testing.T) {
@@ -63,5 +63,15 @@ func TestShowButtonsContainOnlyTheSavedNameServiceAndAppFallback(t *testing.T) {
 		if r.Code != 0 || json.Unmarshal([]byte(r.Out), &page) != nil || !reflect.DeepEqual(page.Shows, []map[string]any{{"name": "family", "service": "Netflix", "app_only": false}, {"name": "news", "service": "Plex", "app_only": true}}) || strings.Contains(r.Out, "814111000001") || strings.Contains(r.Out, "never_export_this_slug") || strings.Contains(r.Out, "private") {
 			t.Errorf("wrong show buttons for %v: %+v", args, page.Shows)
 		}
+	}
+}
+
+// A playlist names no clip, and nobody has seen a TV open one. Only the app is asked for.
+func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
+	h := newTV(t)
+	h.input("https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&si=marker\n").Beam("shows", "add", "songs").Want(0, "saved songs\n", "")
+	h.Beam("show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+	if l := h.state().Launches; len(l) != 1 || l[0].ID != "youtube.leanback.v4" || l[0].ContentID != "" || len(l[0].Params) != 0 {
+		t.Errorf("expected just YouTube, got %+v", l)
 	}
 }

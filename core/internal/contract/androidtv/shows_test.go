@@ -30,3 +30,18 @@ func TestShowADBTargetsOnlyTheTVPackage(t *testing.T) {
 		t.Fatalf("wrong targeted request: %q", sent)
 	}
 }
+
+const songs = "https://www.youtube.com/playlist?list=PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&si=marker\n"
+
+// A playlist names no clip, and nobody has seen a TV open one. Only the app is asked for.
+func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
+	h := newTV(t)
+	h.Beam("app", "YouTube").Want(0, "", "")
+	app := h.state().Launches
+	h.input(songs).Beam("shows", "add", "songs").Want(0, "saved songs\n", "")
+	h.Beam("show", "songs").Want(0, "Opening YouTube. Choose the title there. Rimokon doesn't know a way yet to open it directly on this TV.\n", "")
+	if len(app) != 1 {
+		t.Fatalf("the app's own launch: %q", app)
+	}
+	h.wantLaunches(app[0], app[0])
+}

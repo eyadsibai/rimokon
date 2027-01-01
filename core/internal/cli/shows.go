@@ -129,19 +129,26 @@ func (b *beam) namedShow(args []string) (shows.Title, error) {
 	return t, nil
 }
 
-// whyOnlyApp describes a successful app-only request. Empty means this
-// TV has a route for a title, not that the TV will honour it.
+// whyOnlyApp says why a show's app opens and not the show itself. Nobody knows that an app can't: only
+// that Rimokon doesn't know how. Empty means that there's a way to ask this TV for the title, not that the
+// TV will honour it.
 func whyOnlyApp(s shows.Title, kind string) string {
-	k := device.About(kind)
-	if (s.Clip() && k.YouTube) || (k.TitleLink != nil && k.TitleLink(s)) {
+	about := device.About(kind)
+	asks := func(s shows.Title) bool { return about.TitleLink != nil && about.TitleLink(s) }
+	if s.Clip() && about.YouTube || asks(s) {
 		return ""
 	}
-	switch s.Service {
-	case "Shahid", "Prime Video", "Plex":
-		return "Opening " + s.Service + ". It can't open a show from outside."
-	default:
-		return "Opening " + s.Service + ". This TV can't open one show from outside."
+	var missing []string // what the owner may have been unsure of
+	for _, k := range s.Kinds() {
+		if asks(s.As(k)) {
+			missing = append(missing, k)
+		}
 	}
+	why := "Rimokon doesn't know a way yet to open it directly on this TV."
+	if kind := config.OneOf(missing); kind != "" {
+		why = "If it's a " + kind + ", save it again with --kind " + kind + ", and Rimokon asks this TV for it."
+	}
+	return "Opening " + s.Service + ". Choose the title there. " + why
 }
 
 func (c *command) show(ctx context.Context, args []string) int {
