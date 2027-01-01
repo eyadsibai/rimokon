@@ -48,6 +48,138 @@ func TestPhoneStripSelectsTheExactSpeakerAndRejectsOldButtons(t *testing.T) {
 	}
 }
 
+// The speakers that play along (#264): who they are, another one that joins or leaves, and this one leaving.
+func TestPhoneStripGroupsSpeakers(t *testing.T) {
+	f, b := newFake(t)
+	f.status = `{"speaker":{"id":"den"},"contextual":{"mode":"speaker","route":"speaker","target":"den","controls":[{"action":"group","enabled":true}]}}`
+	said, fails := `{"speaker":"den","kind":"sonos","speakers":[{"id":"kitchen","with":true,"can_join":true}],"others":["Bath"]}`, ""
+	var ran []string
+	b.run1 = func(a []string, d time.Duration, input string) (bool, string) {
+		line := strings.Join(a, " ")
+		if !strings.Contains(line, " speaker ") {
+			return f.run(a, d, input)
+		}
+		ran = append(ran, line)
+		if fails != "" && strings.Contains(line, fails) {
+			return false, "kitchen said no"
+		}
+		return true, said
+	}
+	source := b.status()["contextual"].(remotecontrol.Strip).Source
+	list := "beam -s =den speaker group --json"
+	for _, c := range []struct {
+		body object
+		ran  string
+	}{
+		{object{}, list},
+		{object{"id": "kitchen", "with": true}, "beam -s =kitchen speaker join =den;" + list},
+		{object{"id": "kitchen", "with": false}, "beam -s =kitchen speaker leave;" + list},
+		{object{"leave": true}, "beam -s =den speaker leave;" + list},
+	} {
+		ran = nil
+		c.body["source"] = source
+		a, err := b.group(c.body)
+		data, _ := a.data.(object)
+		if err != nil || !a.ok || data["others"].([]any)[0] != "Bath" || word(data["speakers"].([]any)[0].(object), "id") != "kitchen" {
+			t.Errorf("%v: %+v %v", c.body, a, err)
+		}
+		if got := strings.Join(ran, ";"); got != c.ran {
+			t.Errorf("%v ran %s, want %s", c.body, got, c.ran)
+		}
+	}
+	ran = nil
+	for _, body := range []object{{"id": "kitchen"}, {"id": "-h", "with": true}, {"id": "../den", "with": false}, {"id": "kitchen", "with": "yes"},
+		{"with": true}, {"leave": false}, {"leave": "yes"}, {"id": "kitchen", "with": true, "leave": true}, {"id": "=kitchen", "with": true}} {
+		body["source"] = source
+		if a, err := b.group(body); err == nil {
+			t.Errorf("took %v: %+v", body, a)
+		}
+	}
+	if _, err := b.group(object{"source": "old"}); err == nil || ran != nil {
+		t.Errorf("another speaker's button: %v, and it ran %v", err, ran)
+	}
+	fails = "join"
+	if a, err := b.group(object{"source": source, "id": "kitchen", "with": true}); err != nil || a.ok || a.msg != "kitchen said no" {
+		t.Errorf("a refusal: %+v %v", a, err)
+	}
+	fails, said = "", "odd"
+	if a, err := b.group(object{"source": source}); err != nil || a.ok || a.msg == "" {
+		t.Errorf("an odd answer: %+v %v", a, err)
+	}
+}
+
+func TestPhoneShowsWhoPlaysAlong(t *testing.T) {
+	html := pageText(t)
+	const setup = `
+const assert = require("assert").strict;
+class E { constructor() { this.children = []; this.hidden = false; this.className = ""; this.textContent = ""; }
+  setAttribute(k, v) { this[k] = v; } addEventListener(k, f) { this[k] = f; }
+  replaceChildren(...kids) { this.children = kids; } querySelectorAll() { return this.children; } }
+const all = {}, $ = (id) => all[id] ??= new E();
+const document = { createElement: () => new E() }, plain = (n) => n.replace(/_/g, " ");
+let state = { speaker: { id: "living_room" }, contextual: { source: "now" } }, switches = 0, calls = [], toasts = [], answer;
+const act = (...a) => { calls.push(a); return new Promise((done) => answer = (data) => done(data && { ok: true, data })); };
+const toast = (m) => toasts.push(m);
+`
+	const exercise = `
+const settle = () => new Promise((done) => setImmediate(done));
+const chips = () => $("mates").children.map((c) => c.textContent + (c["aria-pressed"] === undefined ? "" : c["aria-pressed"] === "true" ? "*" : "-") + (c.disabled ? "!" : ""));
+const row = (id, along, can) => ({ id, with: along, can_join: can });
+(async () => {
+  $("group").hidden = true;
+  askGroup("now");
+  assert.deepEqual(calls.pop(), ["group", { source: "now" }, false]);
+  answer({ speakers: [row("guest_room", false, true), row("office", true, true), row("attic", false, false)], others: ["Bath", "Hall"] });
+  await settle();
+  assert(!$("group").hidden);
+  assert.equal($("group-label").textContent, "Play along with living room");
+  assert.deepEqual(chips(), ["guest room-", "office*", "Take living room out of the group"]);
+  assert.equal($("others").textContent, "Also playing along: Bath, Hall");
+  // A change takes a few seconds: another tap meanwhile would undo it
+  $("mates").children[0].click();
+  assert.deepEqual(calls.pop(), ["group", { source: "now", id: "guest_room", with: true }, false]);
+  assert(chips().every((c) => c.endsWith("!")), "the chips can be tapped twice");
+  answer({ speakers: [row("guest_room", true, true), row("office", true, true)], others: [] });
+  await settle();
+  assert.deepEqual(chips(), ["guest room*", "office*", "Take living room out of the group"]);
+  assert($("others").hidden);
+  $("mates").children[1].click();
+  assert.deepEqual(calls.pop(), ["group", { source: "now", id: "office", with: false }, false]);
+  // One that fails may have changed something: the speakers are asked again
+  answer(null);
+  await settle();
+  assert.deepEqual(calls.pop(), ["group", { source: "now" }, false]);
+  answer({ speakers: [row("guest_room", true, true), row("office", true, true)], others: [] });
+  await settle();
+  $("mates").children[2].click();
+  assert.deepEqual(calls.pop(), ["group", { source: "now", leave: true }, false]);
+  answer({ speakers: [row("guest_room", false, true)], others: [] });
+  await settle();
+  assert.deepEqual(chips(), ["guest room-"], "nobody to leave");
+  // Nobody there
+  askGroup("now"); answer({ speakers: [row("attic", false, false)], others: [] });
+  await settle();
+  assert($("group").hidden);
+  assert.deepEqual(toasts, ["No other speaker is there to play along"]);
+  // An answer about the speaker before isn't shown
+  askGroup("now"); state.contextual.source = "next"; answer({ speakers: [row("office", false, true)], others: [] });
+  await settle();
+  assert($("group").hidden, "the group of the speaker before was shown");
+  console.log("done");
+})().catch((e) => { console.error(e); process.exitCode = 1; });
+`
+	out, err := exec.Command("node", "-e", setup+pageSection(t, html, "function el(", "function clock(")+
+		pageSection(t, html, "const built = {};", "// ---- the cast\n")+pageSection(t, html, "// ---- who plays along", "// ---- end of who plays along")+exercise).CombinedOutput()
+	if err != nil || string(out) != "done\n" {
+		t.Fatalf("%v: %s", err, out)
+	}
+	for _, line := range []string{`if (action === "group") askGroup(source);`, `$("inputs").hidden = $("group").hidden = true;`} {
+		if !strings.Contains(html, line) {
+			t.Errorf("the page has no %s", line)
+		}
+	}
+}
+
 func TestPhoneStripIgnoresTheEarlierPoll(t *testing.T) {
 	_, b := newFake(t)
 	asked, release := make(chan struct{}), make(chan struct{})
@@ -174,6 +306,7 @@ assert.equal($("now-title").textContent,"Movie");
 assert.equal(row.children.length,4,"Inputs survived the change of source");
 show("speaker",["volume_up","volume_down","mute","pause"],4);
 assert.deepEqual(row.children.map(k=>k.dataset.media),["pause"]);
+show("speaker",["volume_up","pause","group"],4);assert.deepEqual(row.children.map(k=>k.dataset.media||k.textContent),["pause","Group"]);
 assert.equal(calls.length,0);
 show("speaker",["volume_up"],5);assert(row.hidden);
 show("basic",[],6);assert(!row.hidden);assert.equal(row.children.length,4);

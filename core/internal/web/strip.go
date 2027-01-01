@@ -119,3 +119,46 @@ func (b *Beam) inputs(body object) (answer, error) {
 	}
 	return answer{ok: true, data: rows}, nil
 }
+
+// group says who plays along with the speaker that's shown, after another one joined it or left, or after it
+// left itself.
+func (b *Beam) group(body object) (answer, error) {
+	s, err := b.destination(body, remotecontrol.Group)
+	if err != nil || s.Route != "speaker" {
+		return answer{}, badRequest("the speaker changed; try again")
+	}
+	this, other := "="+s.Target, "="+word(body, "id")
+	_, named := body["id"]
+	with, given := body["with"]
+	_, leaves := body["leave"]
+	var change []string
+	switch {
+	case !named && !given && !leaves:
+	case !named && !given && body["leave"] == true:
+		change = []string{"-s", this, "speaker", "leave"}
+	case !leaves && nameRe.MatchString(word(body, "id")) && with == true:
+		change = []string{"-s", other, "speaker", "join", this}
+	case !leaves && nameRe.MatchString(word(body, "id")) && with == false:
+		change = []string{"-s", other, "speaker", "leave"}
+	default:
+		return answer{}, badRequest("group takes id and with, or leave: true")
+	}
+	if change != nil {
+		defer b.forgetStatus() // the speaker may play something else now
+		if ok, out := b.beam(usual, "", change...); !ok {
+			return answer{msg: out}, nil
+		}
+	}
+	ok, out := b.beam(usual, "", "-s", this, "speaker", "group", "--json")
+	if !ok {
+		return answer{msg: out}, nil
+	}
+	said, _ := parse([]byte(out))
+	group, _ := said.(object)
+	speakers, listed := group["speakers"].([]any)
+	others, told := group["others"].([]any)
+	if !listed || !told {
+		return answer{msg: "the speaker didn't say who plays along"}, nil
+	}
+	return answer{ok: true, data: object{"speakers": speakers, "others": others}}, nil
+}

@@ -94,6 +94,9 @@ header{display:flex;align-items:center;gap:12px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-6px -18px;padding:6px 18px}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mates{flex-wrap:wrap}
+#mates button{max-width:100%}
+#others{text-align:start}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .row button{display:grid;place-items:center;min-width:0;padding:0}
 .row button:last-child:nth-child(5){grid-column:1/-1;grid-row:2}
@@ -216,6 +219,11 @@ header{display:flex;align-items:center;gap:12px}
 
   <section class="row" id="playback" aria-label="Playback on the TV" hidden></section>
   <div id="inputs" class="chips" role="group" aria-label="TV inputs" hidden></div>
+  <section class="group" id="group" aria-labelledby="group-label" hidden>
+    <span class="label" id="group-label" dir="auto"></span>
+    <div class="chips" id="mates"></div>
+    <p class="muted" id="others" dir="auto" hidden></p>
+  </section>
 
   <section class="group" id="apps-card" aria-label="Apps">
     <span class="label">Apps</span>
@@ -506,7 +514,7 @@ let switches = 0;  // another TV picked: an answer about the one before is dropp
 // this exact source carry its stamp. A refresh of the same source keeps them.
 const transport = ["rew", "play", "pause", "ff"];
 const labels = { rew: "Rewind", play: "Play", pause: "Pause", ff: "Fast forward",
-  inputs: "Inputs", search_youtube: "Search YouTube" };
+  inputs: "Inputs", search_youtube: "Search YouTube", group: "Group" };
 
 async function listInputs(source) {
   const asked = switches;
@@ -522,15 +530,44 @@ async function listInputs(source) {
   if (!rows.length) toast("The TV listed no inputs");
 }
 
+// ---- who plays along with the speaker: by the speakers' own word, also after each change
+async function askGroup(source, change = {}) {
+  const chips = [...$("mates").querySelectorAll("button")];
+  for (const b of chips) b.disabled = true;  // a change takes some seconds, and a second tap would undo it
+  const j = await act("group", { source, ...change }, false);
+  for (const b of chips) b.disabled = false;
+  if (source !== state?.contextual?.source) return;
+  if (j) showGroup(source, j.data);
+  else if (Object.keys(change).length) askGroup(source);  // part of it may have been done
+}
+function showGroup(source, { speakers, others }) {
+  const here = plain(state.speaker.id), there = speakers.filter((s) => s.can_join);
+  const chips = there.map((s) => ({ text: plain(s.id), on: s.with, change: { id: s.id, with: !s.with } }));
+  if (others.length || there.some((s) => s.with)) chips.push({ text: `Take ${here} out of the group`, change: { leave: true } });
+  $("group-label").textContent = `Play along with ${here}`;
+  rebuild("mates", chips, (c) => [source, c], (c) => {
+    const b = el("button", { type: "button", dir: "auto", className: c.on ? "on" : "" }, c.text);
+    if (c.on !== undefined) b.setAttribute("aria-pressed", String(c.on));
+    b.addEventListener("click", () => askGroup(source, c.change));
+    return b;
+  });
+  $("others").textContent = `Also playing along: ${others.join(", ")}`;
+  $("others").hidden = !others.length;
+  $("group").hidden = !chips.length;
+  if (!chips.length) toast("No other speaker is there to play along");
+}
+// ---- end of who plays along
+
 function playbackButton(item) {
   const {action, source, enabled} = item, label = labels[action];
   const b = el("button", { type: "button", disabled: !enabled, title: label });
   b.setAttribute("aria-label", label);
-  if (action === "inputs" || action === "search_youtube") {
+  if (["inputs", "search_youtube", "group"].includes(action)) {
     b.textContent = label;
     b.addEventListener("click", () => {
       if (source !== state?.contextual?.source) return;
-      if (action === "inputs") listInputs(source);
+      if (action === "group") askGroup(source);
+      else if (action === "inputs") listInputs(source);
       else $("text").focus();
     });
   } else {
@@ -561,7 +598,7 @@ function render(s) {
   const strip = s.contextual || {}, old = state?.contextual;
   if (old && old.instance === strip.instance && strip.sequence && strip.sequence < old.sequence) return;
   if (old?.source !== strip.source) {
-    $("inputs").hidden = true;
+    $("inputs").hidden = $("group").hidden = true;
     delete built.inputs;
   }
   state = s;
@@ -643,7 +680,7 @@ function render(s) {
   // just the transport actions its driver and status actually provide.
   const items = speaker ? [] : transport.map(action => ({ action, enabled: true }));
   for (const c of controls) {
-    if (speaker ? ["play", "pause"].includes(c.action) : ["inputs", "search_youtube"].includes(c.action)) {
+    if (speaker ? ["play", "pause", "group"].includes(c.action) : ["inputs", "search_youtube"].includes(c.action)) {
       items.push({ ...c, source: strip.source });
     }
   }

@@ -223,6 +223,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 			if speakerDevice != nil {
 				report.Target = remotecontrol.SpeakerTarget(speakerDevice)
 				report.Speaker = remotecontrol.ObserveSpeaker(speakerDevice, st)
+				report.Mates = len(groupMates(spk, c.settings)) > 0
 			}
 		} else if c.drv != nil {
 			info := c.drv.Info()

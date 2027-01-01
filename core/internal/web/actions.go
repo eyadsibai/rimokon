@@ -36,7 +36,7 @@ type answer struct {
 }
 
 var actions = map[string]func(*Beam, object) (answer, error){
-	"inputs": (*Beam).inputs,
+	"inputs": (*Beam).inputs, "group": (*Beam).group,
 	"status": func(b *Beam, _ object) (answer, error) { return answer{ok: true, data: b.status()}, nil },
 	"power":  (*Beam).power, "sleep": (*Beam).sleep, "key": (*Beam).key, "media": (*Beam).media,
 	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
