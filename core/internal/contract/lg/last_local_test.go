@@ -28,7 +28,7 @@ func TestLGLocal_HelpAndHost(t *testing.T) {
 		}
 	}
 	for _, arg := range []string{"frob", "--json"} {
-		h.Home.Beam("tv", arg).Want(1, "", "beam: unknown command '"+arg+"'; see: rimokon tv --help\n")
+		h.Home.Beam("tv", arg).Want(2, "", "beam: unknown command '"+arg+"'; see: rimokon tv --help\n")
 	}
 	h.Home.Beam("tv", "host").Want(0, h.host+"\n", "")
 	h.with("LGTV_HOST=127.0.0.9").Home.Beam("tv", "host").Want(0, "127.0.0.9\n", "")
@@ -40,12 +40,12 @@ func TestLGLocal_YouTubeUsageAndOff(t *testing.T) {
 	h := newTV(t)
 	for _, cmd := range []string{"youtube", "yt"} {
 		for _, args := range [][]string{{"tv", cmd}, {"tv", cmd, lastVideo, lastVideo}, {"tv", cmd, "--stdin", lastVideo}} {
-			h.Home.Beam(args...).Want(1, "", lastPlayUsage)
+			h.Home.Beam(args...).Want(2, "", lastPlayUsage)
 		}
 	}
 	const badLink = "beam: can't find a YouTube video id in the link\n"
-	h.Home.Beam("tv", "youtube", "https://example.com/secret?token=abc").Want(1, "", badLink)
-	h.input("https://example.com/secret?token=abc\n").Home.Beam("tv", "youtube", "--stdin").Want(1, "", badLink)
+	h.Home.Beam("tv", "youtube", "https://example.com/secret?token=abc").Want(2, "", badLink)
+	h.input("https://example.com/secret?token=abc\n").Home.Beam("tv", "youtube", "--stdin").Want(2, "", badLink)
 	h.Home.Beam("tv", "youtube", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 	h.sim.Set(to{"power": "off"})
 	h.Home.Beam("tv", "youtube", "https://youtu.be/"+lastVideo).Want(1, "", notOn)
@@ -85,7 +85,7 @@ exit 1`)
 	for _, c := range []struct{ query, msg string }{{"cats https://example.test/?t=SeCrEt9", "the search at the link"}, {"cats", "the search the link at the link"}, {"https", "Cats the link at the link"}, {"a", "Cats the link at the link"}} {
 		h.Home.Beam("tv", "ytsearch", c.query).Want(1, "", "beam: ERROR: no results for "+c.msg+"\n")
 	}
-	h.Home.Beam("tv", "ytsearch").Want(1, "", "beam: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
+	h.Home.Beam("tv", "ytsearch").Want(2, "", "beam: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
 	h.input("\n").Home.Beam("tv", "ytsearch", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 }
 
@@ -93,7 +93,7 @@ func TestLGLocal_CastDispatch(t *testing.T) {
 	h := newTV(t)
 	h.Stub("cast", `printf "['%s', '%s', '%s']\n" "$@"; exit 3`)
 	h.Home.Beam("tv", "cast", "a.mp4", "https://example.com/b.mkv").Want(3, "['play', 'a.mp4', 'https://example.com/b.mkv']\n", "")
-	h.Home.Beam("tv", "cast").Want(1, "", "beam: usage: rimokon tv cast <file|dir|url>...   (see: cast --help)\n")
+	h.Home.Beam("tv", "cast").Want(2, "", "beam: usage: rimokon tv cast <file|dir|url>...   (see: cast --help)\n")
 	must(t, os.Remove(h.Path("bin", "cast")))
 	h.Home.Beam("tv", "cast", "a.mp4").Want(1, "", "beam: can't run cast, Rimokon's player (No such file or directory); is Rimokon installed? (see: rimokon doctor)\n")
 }

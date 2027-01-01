@@ -59,9 +59,9 @@ func TestLGPublicApps_ListAndLaunch(t *testing.T) {
 func TestLGPublicApps_ParamsAndUsage(t *testing.T) {
 	h := newTV(t)
 	const bad = "beam: --params needs a JSON object, e.g. --params '{\"key\": 1}'\n"
-	h.Home.Beam("app", "netflix", "--params", "{nope").Want(1, "", bad)
-	h.Home.Beam("app", "netflix", "--params").Want(1, "", bad)
-	h.Home.Beam("app", "--params", "{}").Want(1, "", "beam: usage: rimokon tv app <name|id> [--params JSON]\n")
+	h.Home.Beam("app", "netflix", "--params", "{nope").Want(2, "", bad)
+	h.Home.Beam("app", "netflix", "--params").Want(2, "", bad)
+	h.Home.Beam("app", "--params", "{}").Want(2, "", "beam: usage: rimokon tv app <name|id> [--params JSON]\n")
 	h.baseWantLaunches()
 	h.Home.Beam("app", "netflix", "--params", `{"contentTarget": "x", "n": 1.0}`).Want(0, "launched Netflix\n", "")
 	first := lgsim.Launch{ID: "netflix", Params: map[string]any{"contentTarget": "x", "n": float64(1)}}
@@ -74,7 +74,7 @@ func TestLGPublicApps_UnknownAndRefused(t *testing.T) {
 	h := newTV(t)
 	h.Home.Beam("app", "home").Want(1, "", "beam: no app matching 'home'; see: rimokon tv apps\n")
 	h.Home.Beam("app", "no", "such", "app").Want(1, "", "beam: no app matching 'no such app'; see: rimokon tv apps\n")
-	h.Home.Beam("app", " ").Want(1, "", "beam: no app named; see: rimokon tv apps\n")
+	h.Home.Beam("app", " ").Want(2, "", "beam: no app named; see: rimokon tv apps\n")
 	h.Home.Beam("close", "nothing").Want(1, "", "beam: no app matching 'nothing'; see: rimokon tv apps\n")
 	h.Home.Beam("app", "com.example.gone").Want(1, "", "beam: app failed: \"com.example.gone\" was not found OR Unsupported Application Type\n")
 	h.baseWantLaunches()
@@ -212,7 +212,7 @@ func TestLGPublicClose_ReopeningFails(t *testing.T) {
 func TestLGPublicClose_RefusedAndUsage(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"close"}, {"close", "--home"}} {
-		h.Home.Beam(args...).Want(1, "", "beam: usage: rimokon tv close [--home] <name|id>\n")
+		h.Home.Beam(args...).Want(2, "", "beam: usage: rimokon tv close [--home] <name|id>\n")
 	}
 	h.Home.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
 	h.sim.Set(to{"errors": to{"ssap://system.launcher/close": "401 insufficient permissions"}})
@@ -304,11 +304,11 @@ func TestLGPublicKeysAndNotify(t *testing.T) {
 	if s := h.state(); s.Volume != 13 || s.App != baseHomeApp {
 		t.Errorf("volume = %d, app = %q", s.Volume, s.App)
 	}
-	h.Home.Beam("key").Want(1, "", lastKeyUsage)
+	h.Home.Beam("key").Want(2, "", lastKeyUsage)
 	h.sim.Set(to{"errors": to{"ssap://com.webos.service.networkinput/getPointerInputSocket": "401 insufficient permissions"}})
 	h.Home.Beam("key", "up").Want(1, "", "beam: key failed: 401 insufficient permissions\n")
 	h.sim.Set(to{"errors": to{}})
-	h.Home.Beam("notify").Want(1, "", notifyUsage)
+	h.Home.Beam("notify").Want(2, "", notifyUsage)
 	if got := h.state().Toasts; len(got) != 0 {
 		t.Errorf("toasts = %q", got)
 	}
@@ -334,7 +334,7 @@ func TestLGPublicApps_ScreenOffAndTVOff(t *testing.T) {
 		h.Home.Beam(args...).WantMatch(1, "", unreachable(h.host))
 	}
 	h.Home.Beam("notify", "hi").Want(3, "", notifyGone)
-	h.Home.Beam("notify").Want(1, "", notifyUsage)
+	h.Home.Beam("notify").Want(2, "", notifyUsage)
 	h.wantPower("off")
 }
 

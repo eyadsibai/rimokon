@@ -106,7 +106,7 @@ func TestLGYouTubeSearch_ForegroundPermissionDenied(t *testing.T) {
 
 func TestLGYouTubeSearch_UsageAndTVOff(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "ytsearch", "--on-tv").Want(1, "", "beam: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
+	h.Beam("tv", "ytsearch", "--on-tv").Want(2, "", "beam: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
 	h.input("\n").Beam("tv", "ytsearch", "--on-tv", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 	h.sim.Set(to{"power": "off"})
 	h.Beam("tv", "ytsearch", "--on-tv", "rain").Want(1, "", notOn)

@@ -25,7 +25,7 @@ func (c *command) media(ctx context.Context, action string) int {
 	defer s.Close()
 	m, ok := s.(device.MediaKeys)
 	if !ok {
-		return c.cantDo(action)
+		return c.cantDo(mediaAbility(action).what)
 	}
 	if err := m.Media(ctx, action); err != nil {
 		return c.gone(action, err)

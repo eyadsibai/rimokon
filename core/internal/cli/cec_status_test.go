@@ -23,7 +23,7 @@ func TestAggregateStatusOnlyCECAdapterBusyFails(t *testing.T) {
 		{"lg", device.ErrNoAnswer, 0, "rimokon: status failed: fixture failure\n"},
 		{"samsung", device.ErrBusy, 0, "rimokon: fixture failure\n"},
 		{"chromecast", device.ErrNoAnswer, 0, "rimokon: fixture failure\n"},
-		{"dlna", device.ErrNoAnswer, 0, ""},
+		{"dlna", device.ErrNoAnswer, 0, "rimokon: fixture failure\n"},
 	} {
 		t.Run(tc.kind+"/"+tc.err.Error(), func(t *testing.T) {
 			var out, stderr bytes.Buffer

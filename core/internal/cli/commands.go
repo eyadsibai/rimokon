@@ -263,20 +263,16 @@ func (c *command) status(ctx context.Context) int {
 	return 0
 }
 
-// on is rimokon on: a driver that can wake its TV does; one that can't checks that it answers (a
-// Chromecast is on while its TV is).
+// on is rimokon on: a driver that can wake its TV does. Nothing turns on a TV of the other kinds over the
+// network; one that answers is on already (a Chromecast is while its TV is).
 func (c *command) on(ctx context.Context) int {
 	w, ok := c.drv.(device.Waker)
 	if !ok {
-		s, code := c.connect(ctx, c.stderr)
-		if code != 0 {
-			return code
+		code := c.isOn(ctx)
+		if code != 0 && ctx.Err() == nil {
+			say(c.stderr, "this kind of TV can't be turned on over the network; use its own remote")
 		}
-		defer s.Close()
-		if err := s.Power(ctx, true); err != nil {
-			return c.failed("on", err)
-		}
-		return 0
+		return code
 	}
 	if p, ok := c.drv.(device.Prompter); ok {
 		p.PromptTo(c.stderr)
@@ -286,6 +282,19 @@ func (c *command) on(ctx context.Context) int {
 		return c.say(err)
 	}
 	fmt.Fprintln(c.stdout, msg)
+	return 0
+}
+
+// isOn checks that the TV is on, and says it when it isn't.
+func (c *command) isOn(ctx context.Context) int {
+	s, code := c.connect(ctx, c.stderr)
+	if code != 0 {
+		return code
+	}
+	defer s.Close()
+	if err := s.Power(ctx, true); err != nil {
+		return c.failed("on", err)
+	}
 	return 0
 }
 
@@ -359,7 +368,10 @@ func (c *command) vol(ctx context.Context, args []string) int {
 }
 
 // volumeUsage is what vol takes, for a TV as for a speaker.
-const volumeUsage = "the volume is a number from 0 to 100, up or down"
+const volumeUsage = levelUsage + ", up or down"
+
+// levelUsage is what a command takes that only sets a level.
+const levelUsage = "the volume is a number from 0 to 100"
 
 // volumeArg is what vol was given: a step up (1) or down (-1), or a level. Nothing is fine too: vol
 // then says the volume.
@@ -369,13 +381,23 @@ func volumeArg(args []string) (step, level int, ok bool) {
 		return 0, 0, true
 	case len(args) > 1:
 		return 0, 0, false
-	case args[0] == "up" || args[0] == "+":
-		return 1, 0, true
-	case args[0] == "down" || args[0] == "-":
-		return -1, 0, true
+	}
+	if step = volumeStep(args[0]); step != 0 {
+		return step, 0, true
 	}
 	level, ok = volumeLevel(args[0])
 	return 0, level, ok
+}
+
+// volumeStep is 1 for louder, -1 for quieter, 0 for a word that's neither.
+func volumeStep(word string) int {
+	switch word {
+	case "up", "+":
+		return 1
+	case "down", "-":
+		return -1
+	}
+	return 0
 }
 
 // louderMost is how much louder presses that waited together make it at most: a finger that kept

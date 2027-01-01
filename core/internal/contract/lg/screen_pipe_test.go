@@ -247,7 +247,7 @@ func TestScreenPipeReconnectsAfterPointerLoss(t *testing.T) {
 	}
 	h.Within(5*time.Second, "the pipe to exit on pointer loss", p.Ended)
 	p.want(1, screenLost)
-	h.Home.Beam("tv", "vol").Want(0, "volume:  12 \n", "") // SSAP still works
+	h.Home.Beam("tv", "vol").Want(0, "12\n", "") // SSAP still works
 	p = h.pipe().opened()
 	p.send("key PAUSE", "key RIGHT")
 	h.Until("pause and right from the new pipe", func() bool { return slices.Equal(h.state().Keys, []string{"PLAY", "PAUSE", "RIGHT"}) })
@@ -355,7 +355,7 @@ func TestScreenPipeOfBeforeTheRename(t *testing.T) {
 	p.say("{\"volume\": 30, \"muted\": false}")
 	p.send("key VOLUMEDOWN")
 	p.say("{\"volume\": 29, \"muted\": false}")
-	h.Beam("tv", "vol").Want(0, "volume:  29 \n", "")
+	h.Beam("tv", "vol").Want(0, "29\n", "")
 	p.close()
 	again := before.pipe("tv").opened()
 

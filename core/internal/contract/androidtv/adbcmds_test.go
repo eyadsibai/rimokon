@@ -470,8 +470,8 @@ func TestPlaying_SeekNothingPlaying(t *testing.T) {
 
 func TestPlaying_SeekUsage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "seek").Want(1, "", errf("usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>"))
-	h.Beam("tv", "seek", "soon").Want(1, "", errf("not a time: 'soon' (seconds, M:SS or H:MM:SS)"))
+	h.Beam("tv", "seek").Want(2, "", errf("usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>"))
+	h.Beam("tv", "seek", "soon").Want(2, "", errf("not a time: 'soon' (seconds, M:SS or H:MM:SS)"))
 }
 
 func TestPlaying_Close(t *testing.T) {
@@ -491,7 +491,7 @@ func TestPlaying_Close(t *testing.T) {
 }
 
 func TestPlaying_CloseUsage(t *testing.T) {
-	newTV(t).Beam("tv", "close").Want(1, "", errf("usage: rimokon tv close <name|package>"))
+	newTV(t).Beam("tv", "close").Want(2, "", errf("usage: rimokon tv close <name|package>"))
 }
 
 func TestPlaying_Moonlight(t *testing.T) {

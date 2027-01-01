@@ -311,7 +311,7 @@ func TestWaitTV_OneThatDoesnt(t *testing.T) {
 func TestWaitTV_Usage(t *testing.T) {
 	h := newLGHome(t)
 	for _, word := range []string{"soon", "-1", ""} { // 1.5, which the seal reads as 1.0.0.5: cli's TestFirewallWithoutUfw
-		h.Beam("wait-tv", word).Want(1, "", "beam: usage: rimokon wait-tv [seconds]\n")
+		h.Beam("wait-tv", word).Want(2, "", "beam: usage: rimokon wait-tv [seconds]\n")
 	}
 }
 

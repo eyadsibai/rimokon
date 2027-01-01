@@ -268,7 +268,7 @@ func TestRemote_ATVSetUpWrongEndsIt(t *testing.T) {
 	tm := h.remote()
 	tm.Type(up)
 	tm.WantEnd(1)
-	if want := remoteHelp + "\r\ncectv: addr=20 isn't a CEC logical address (0-14; the TV is 0)\r\n"; tm.Screen() != want {
+	if want := remoteHelp + "\r\nrimokon: addr=20 isn't a CEC logical address (0-14; the TV is 0)\r\n"; tm.Screen() != want {
 		t.Errorf("the terminal shows %q, want %q", tm.Screen(), want)
 	}
 	h.wantRuns(held) // opened, then let go

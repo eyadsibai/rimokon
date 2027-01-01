@@ -135,7 +135,7 @@ func TestWhichTV_ACommandWinsOverATVNamedLikeIt(t *testing.T) {
 	h := newTwoTVs(t)
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("status", "lg", h.host2))
 	h.sim.Set(to{"volume": 30})
-	h.Beam("status").Want(0, "power:   Active\napp:     "+liveTV+"\nvolume:  30 \n", "")
+	h.Beam("status").Want(0, "power:   Active\napp:     "+liveTV+"\nvolume:  30\n", "")
 	for _, c := range []struct {
 		args, env []string
 		err       string

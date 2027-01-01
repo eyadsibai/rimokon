@@ -20,53 +20,43 @@ type notHere struct{ device.Driver }
 
 func (notHere) Supported() error { return errors.New("needs Linux") }
 
-// Off Linux, every command of an HDMI-CEC TV says it needs Linux before anything else
-// (cectv's order): not that the TV can't open apps, nor that a command isn't known, nor its
-// usage. Only its help is shown; beam status and the rest of beam's own go on.
+// Off Linux, every command of an HDMI-CEC TV says it needs Linux before anything else: not that the TV
+// can't open apps, nor that a command isn't known, nor its usage. Only its help is shown, and rimokon
+// status goes on.
 func TestWhereATVWorksComesFirst(t *testing.T) {
 	cec, err := device.Open(device.Config{Kind: "cec", Name: "desk", Host: "auto"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, c := range []struct {
-		o        op
-		rest     []string
-		verb     string
-		toolVerb bool
-		code     int
-		says     string
+		o    op
+		rest []string
+		code int
+		says string
 	}{
-		{opApp, []string{"x"}, "app", true, 1, "rimokon: needs Linux\n"},
-		{opNone, nil, "dance", true, 1, "rimokon: needs Linux\n"},
-		{opVol, []string{"loud"}, "vol", true, 1, "rimokon: needs Linux\n"},
-		{opKey, nil, "key", true, 1, "rimokon: needs Linux\n"},
-		{opToolStatus, nil, "status", true, 1, "rimokon: needs Linux\n"},
-		{opToolHelp, nil, "", true, 0, ""},
-		{opAppsAll, nil, "apps", false, 2, "rimokon: the desk (cec) can't list its apps\n"},
+		{opApp, []string{"x"}, 1, "rimokon: needs Linux\n"},
+		{opTVUnknown, []string{"dance"}, 1, "rimokon: needs Linux\n"},
+		{opVol, []string{"loud"}, 1, "rimokon: needs Linux\n"},
+		{opKey, nil, 1, "rimokon: needs Linux\n"},
+		{opTVStatus, nil, 1, "rimokon: needs Linux\n"},
+		{opAppsAll, nil, 1, "rimokon: needs Linux\n"},
+		{opTVHelp, nil, 0, ""},
 	} {
 		var out, errOut bytes.Buffer
 		cmd := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "cec", drv: notHere{cec}}
-		code := cmd.dispatch(context.Background(), c.o, c.rest, nil, c.verb, c.toolVerb)
+		code := cmd.dispatch(context.Background(), c.o, c.rest, nil)
 		if code != c.code || errOut.String() != c.says {
-			t.Errorf("%s: exit %d, %q", c.verb, code, errOut.String())
+			t.Errorf("op %d %q: exit %d, %q", c.o, c.rest, code, errOut.String())
 		}
-		if (c.o == opToolHelp) != strings.Contains(out.String(), "rimokon tv find") {
-			t.Errorf("%s: out %q", c.verb, out.String())
+		if (c.o == opTVHelp) != strings.Contains(out.String(), "rimokon tv find") {
+			t.Errorf("op %d %q: out %q", c.o, c.rest, out.String())
 		}
 	}
-	// beam status says it itself, with the rest of its lines, and exits 0
+	// rimokon status says it itself, with the rest of its lines, and exits 0
 	t.Setenv("PATH", t.TempDir())
 	cmd := &command{beam: &beam{stdout: &bytes.Buffer{}, stderr: &bytes.Buffer{}}, kind: "cec", drv: notHere{cec}}
-	if code := cmd.dispatch(context.Background(), opStatus, nil, nil, "status", true); code != 0 {
+	if code := cmd.dispatch(context.Background(), opStatus, nil, nil); code != 0 {
 		t.Errorf("rimokon status: exit %d", code)
-	}
-	// A TV that does work here: the refusals by name
-	for verb, want := range map[string]string{"app": "can't open apps\n", "dance": "unknown command 'dance'; see: rimokon tv --help\n"} {
-		var errOut bytes.Buffer
-		cmd := &command{beam: &beam{stdout: &bytes.Buffer{}, stderr: &errOut}, kind: "cec", drv: fakeDriver{s: offTV{}}}
-		if code := cmd.dispatch(context.Background(), opNone, nil, nil, verb, true); code == 0 || !strings.HasSuffix(errOut.String(), want) {
-			t.Errorf("%s: exit %d, %q", verb, code, errOut.String())
-		}
 	}
 }
 
@@ -102,7 +92,7 @@ func TestCECIsASupporter(t *testing.T) {
 	if _, ok := drv.(device.Supporter); !ok {
 		t.Error("cec: off Linux, dispatch wouldn't say it needs Linux")
 	}
-	if _, ok := drv.(device.ToolCommander); !ok {
+	if _, ok := drv.(device.OwnCommander); !ok {
 		t.Error("cec: rimokon adapters has no find")
 	}
 }
@@ -233,10 +223,10 @@ func TestExplainWhereATVWorks(t *testing.T) {
 		{"key up", 1, true},
 		{"tv dance", 1, true},
 		{"tv screen off", 1, true},
-		{"status", 0, false},     // says it itself, and exits 0
-		{"tv --help", 0, false},  // its help is shown everywhere
-		{"apps --all", 0, false}, // beam's own: the TV would be asked
-		{"notify hi", 2, false},  // an LG TV's alone, refused before any driver is asked
+		{"status", 0, false},    // says it itself, and exits 0
+		{"tv --help", 0, false}, // its help is shown everywhere
+		{"apps --all", 1, true}, // the TV would be asked
+		{"notify hi", 2, false}, // an LG TV's alone, refused before any driver is asked
 		{"-t den vol 5", 0, false},
 	} {
 		var out bytes.Buffer

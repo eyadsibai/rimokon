@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -71,7 +70,7 @@ func TestVoiceSamsung(t *testing.T) {
 	}
 }
 
-// HDMI-CEC: its keys in the usage line, and what it can't do, by name.
+// HDMI-CEC: its keys in the usage line, and its own help.
 func TestVoiceCEC(t *testing.T) {
 	v := voiceOf("cec")
 	for cmd, want := range map[string]string{
@@ -82,34 +81,9 @@ func TestVoiceCEC(t *testing.T) {
 			t.Errorf("usage(%s) = %q, want %q", cmd, got, want)
 		}
 	}
-	// What it can't do, or that there's no such command
-	for verb, want := range map[string][2]string{
-		"app":      {"open apps", ""},
-		"apps":     {"list its apps", ""},
-		"ytsearch": {"show a YouTube search on its screen", ""},
-		"gridtype": {"type on an app's letter grid", ""},
-		"pair":     {"pair", ""},
-		"close":    {"close apps", ""},
-		"dance":    {"", "unknown command 'dance'; see: rimokon tv --help"},
-		"it's":     {"", `unknown command "it's"; see: rimokon tv --help`},
-	} {
-		if what, msg, ok := v.refuses(verb); !ok || what != want[0] || msg != want[1] {
-			t.Errorf("refuses(%q) = %q %q %v, want %q", verb, what, msg, ok, want)
-		}
-	}
-	for _, verb := range []string{"status", "on", "off", "input", "hdmi", "vol", "volume", "mute", "unmute", "key",
-		"play", "next", "prev", "find", "host", "remote", "pipe", "", "--help"} {
-		if what, msg, ok := v.refuses(verb); ok {
-			t.Errorf("refuses(%q): %q %q", verb, what, msg)
-		}
-	}
 	if !strings.HasPrefix(v.help, "rimokon tv — the TV this computer is plugged into") ||
 		!strings.Contains(v.help, "`rimokon adapters`") || strings.Contains(v.help, "cectv") {
 		t.Errorf("help: %q", v.help)
-	}
-	// A kind with no list of its own refuses nothing by name
-	if what, msg, ok := voiceOf("lg").refuses("dance"); ok {
-		t.Errorf("lg refuses: %q %q", what, msg)
 	}
 	st := device.Status{Name: "TV (HDMI-CEC, auto)", Power: "on", Volume: device.Volume{Level: 30, Known: true},
 		Answered: device.Answered{Power: true, Volume: true}}
@@ -406,7 +380,7 @@ func TestOnWithoutWaker(t *testing.T) {
 	}
 	c.drv = unreachableDriver{}
 	if code := c.on(context.Background()); code != 1 || out.Len() != 0 || errOut.String() !=
-		"rimokon: can't reach the Cast device at 10.0.0.3\n" {
+		"rimokon: can't reach the Cast device at 10.0.0.3\nrimokon: this kind of TV can't be turned on over the network; use its own remote\n" {
 		t.Errorf("on, unreachable: exit %d, out %q, err %q", code, out.String(), errOut.String())
 	}
 }
@@ -429,81 +403,6 @@ func TestYoutubeArguments(t *testing.T) {
 		if code := c2.youtube(context.Background(), c.args); code != c.code || errOut.String() != c.err || out.Len() != 0 {
 			t.Errorf("youtube %q: exit %d, out %q, err %q", c.args, code, out.String(), errOut.String())
 		}
-	}
-}
-
-// beam tv <command> on a Google Cast device: beam's own words, but its status is the device's
-// alone, youtube takes any arguments, casting is the bash beam's, and the rest is what the
-// kind's voice says doesn't work.
-func TestParseToolChromecast(t *testing.T) {
-	for _, c := range []struct {
-		words []string
-		op    op
-		rest  []string
-	}{
-		{[]string{"vol", "20"}, opVol, []string{"20"}},
-		{[]string{"play", "x"}, opMedia, []string{"play", "x"}},
-		{[]string{"youtube", "search", "x"}, opYoutube, []string{"search", "x"}},
-		{[]string{"key", "up"}, opKey, []string{"up"}},
-		{[]string{"on"}, opOn, []string{}},
-		{[]string{"status"}, opTVStatus, []string{}}, // no sleep line
-		{[]string{"host"}, opTVHost, []string{}},
-		{[]string{"cast", "pause"}, opNone, nil},
-		{[]string{"apps", "--all"}, opTVUnknown, []string{"apps", "--all"}},
-		{[]string{"devmode"}, opTVUnknown, []string{"devmode"}},
-		{[]string{"tv", "vol"}, opTVUnknown, []string{"tv", "vol"}},
-		{[]string{"bogus"}, opTVUnknown, []string{"bogus"}},
-		{[]string{}, opTVUnknown, []string{""}}, // beam tv alone
-	} {
-		o, rest := parseTool("chromecast", c.words)
-		if o != c.op || o != opNone && !slices.Equal(rest, c.rest) {
-			t.Errorf("parseTool(chromecast, %q) = %v %q, want %v %q", c.words, o, rest, c.op, c.rest)
-		}
-	}
-
-}
-
-// apps --all on a kind that can't list its apps: the bash beam said so without connecting.
-func TestNoAppListDoesntConnect(t *testing.T) {
-	var out, errOut bytes.Buffer
-	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: unreachableDriver{}}
-	if code := c.appsAll(context.Background(), false); code != 2 || out.Len() != 0 ||
-		errOut.String() != "rimokon: the kitchen (chromecast) can't list its apps\n" {
-		t.Errorf("exit %d, out %q, err %q", code, out.String(), errOut.String())
-	}
-}
-
-// beam tv <command> on an HDMI-CEC TV is cectv's command: its status, hdmi, next, prev,
-// find, host and help too; what Go doesn't do for that kind goes to bash.
-func TestParseTool(t *testing.T) {
-	for _, c := range []struct {
-		words []string
-		want  op
-	}{
-		{[]string{"status"}, opToolStatus},
-		{[]string{"hdmi"}, opInput},
-		{[]string{"next"}, opMedia},
-		{[]string{"prev"}, opMedia},
-		{[]string{"vol", "up"}, opVol},
-		{[]string{"key", "up"}, opKey},
-		{[]string{"on"}, opOn},
-		{[]string{"apps", "--all"}, opNone},
-		{[]string{"youtube", "search", "x"}, opNone},
-		{[]string{"devmode"}, opNone},
-		{[]string{"find"}, opToolCommand},
-		{[]string{"host"}, opToolCommand},
-		{[]string{}, opToolHelp},
-		{[]string{"--help"}, opToolHelp},
-		{[]string{"help"}, opToolHelp},
-		{[]string{"remote"}, opRemote},
-		{[]string{"pipe"}, opPipe},
-	} {
-		if got, _ := parseTool("cec", c.words); got != c.want {
-			t.Errorf("parseTool(%q) = %v, want %v", c.words, got, c.want)
-		}
-	}
-	if reachesTool(opAppsAll) || reachesTool(opStatusJSON) || !reachesTool(opApp) || !reachesTool(opPair) {
-		t.Error("reachesTool")
 	}
 }
 
@@ -572,7 +471,7 @@ func TestInputUnlisted(t *testing.T) {
 	}{
 		{nil, 0, "", "menu"},
 		{[]string{"3"}, 0, "", "input HDMI_3"},
-		{[]string{"hdmi2"}, 1, "rimokon: usage: rimokon tv input [N]   (N = HDMI number)\n", ""},
+		{[]string{"hdmi2"}, 2, "rimokon: usage: rimokon tv input [N]   (N = HDMI number)\n", ""},
 	} {
 		did = nil
 		c2, out, errOut := samsungOn(samsungTV{did: &did})
@@ -618,7 +517,7 @@ func TestSamsungVolumeAndStatus(t *testing.T) {
 	on := device.Status{Name: "TV Q60", Power: "on", Volume: device.Volume{Level: 15, Known: true},
 		Answered: device.Answered{Power: true, Volume: true}}
 	c, out, errOut = samsungOn(samsungTV{did: &did, status: on})
-	if _, ok := c.tvStatus(ctx, out, errOut); !ok || out.String() != "tv:      TV Q60\npower:   on\nvolume: 15\n" {
+	if _, ok := c.tvStatus(ctx, out, errOut); !ok || out.String() != "tv:      TV Q60\npower:   on\nvolume:  15\n" {
 		t.Errorf("status: %q", out.String())
 	}
 	standby := device.Status{Name: "TV Q60", Power: "standby", Answered: device.Answered{Power: true}}
@@ -711,37 +610,6 @@ func (s keysTV) Key(ctx context.Context, k device.Key) error {
 	return nil
 }
 
-// cantTV is a Samsung-like session: no notify, typing, grid, screenshots or pipe, and no
-// closing apps (NoQuit).
-type cantTV struct{ bareTV }
-
-func (cantTV) NoQuit() {}
-
-// What the TV can't do is said first, whatever the command was given: no usage line, and
-// nothing asked of the TV.
-func TestCantDoComesFirst(t *testing.T) {
-	ctx := context.Background()
-	for _, c := range []struct {
-		name string
-		run  func(c *command) int
-		what string
-	}{
-		{"close", func(c *command) int { return c.closeApp(ctx, nil) }, "close an app"},
-		{"close x", func(c *command) int { return c.closeApp(ctx, []string{"x"}) }, "close an app"},
-		{"notify", func(c *command) int { return c.notify(ctx, nil) }, "show a message"},
-		{"type", func(c *command) int { return c.typeText(ctx, nil) }, "type"},
-		{"gridtype", func(c *command) int { return c.gridType(ctx, nil) }, "type on an app's letter grid"},
-		{"shot x.txt", func(c *command) int { return c.shot(ctx, []string{"x.txt"}) }, "take a screenshot"},
-		{"tv screen", func(c *command) int { return c.screen(ctx, nil) }, "turn its screen off or on"},
-		{"peek abc", func(c *command) int { return c.peek(ctx, []string{"abc"}) }, "take a screenshot"},
-	} {
-		cmd, out, errOut := samsungOn(cantTV{})
-		if code := c.run(cmd); code != 2 || out.Len() != 0 || errOut.String() != "rimokon: the den (fake) can't "+c.what+"\n" {
-			t.Errorf("%s: exit %d, %q %q", c.name, code, out.String(), errOut.String())
-		}
-	}
-}
-
 // pairingDriver pairs its own way (device.Pairer): until ctx ends, then failing as the
 // Samsung driver does when cut off (a pairing error, not ctx's), saying it was cleaned
 // up. With succeed, it pairs even so (the signal came once the TV had paired).
@@ -797,33 +665,6 @@ func TestPairInterrupted(t *testing.T) {
 		case <-d.cleaned:
 		default:
 			t.Error("the pairing wasn't ended")
-		}
-	}
-}
-
-// beam tv <command> on a Samsung TV: samsungtv's commands, and beam's own that it can't do
-// (which say so). An LG TV's alone, and any other word, samsungtv didn't know; find is bash's.
-func TestSamsungToolCommands(t *testing.T) {
-	for _, c := range []struct {
-		words string
-		want  op
-		rest  string
-	}{
-		{"", opTVHelp, ""}, {"-h", opTVHelp, ""}, {"--help", opTVHelp, ""}, {"help", opTVHelp, ""},
-		{"status", opTVStatus, ""}, {"vol 5", opVol, "5"}, {"volume up", opVol, "up"}, {"mute", opMute, ""},
-		{"unmute", opUnmute, ""}, {"input 2", opInput, "2"}, {"hdmi 2", opInput, "2"}, {"apps --json", opTVApps, "--json"},
-		{"app x", opApp, "x"}, {"open u", opOpen, "u"}, {"youtube search x", opYoutube, "search x"}, {"yt v", opYoutube, "v"},
-		{"key up", opKey, "up"}, {"remote", opRemote, ""}, {"cast f", opTVCast, "f"}, {"notify hi", opNotify, "hi"},
-		{"screen off", opTVScreen, "off"}, {"play", opMedia, "play"}, {"rew", opMedia, "rew"}, {"pair", opPair, ""},
-		{"pair 127.0.0.9", opPair, "127.0.0.9"}, {"host", opTVHost, ""}, {"pipe", opPipe, ""}, {"shot", opShot, ""},
-		{"close x", opClose, "x"}, {"type x", opType, "x"}, {"gridtype x", opGridType, "x"}, {"peek", opPeek, ""},
-		{"find", opNone, ""},
-		{"foreground", opTVUnknown, "foreground"}, {"ytsearch x", opTVUnknown, "ytsearch x"},
-		{"devmode renew", opTVUnknown, "devmode renew"}, {"tv on", opTVUnknown, "tv on"}, {"sonos", opTVUnknown, "sonos"},
-	} {
-		o, rest := parseTool("samsung", strings.Fields(c.words))
-		if o != c.want || strings.Join(rest, " ") != c.rest {
-			t.Errorf("tv %s: op %d %q, want %d %q", c.words, o, rest, c.want, c.rest)
 		}
 	}
 }
@@ -892,11 +733,9 @@ func TestPairWithAnAddress(t *testing.T) {
 	}
 }
 
-// What isn't the HDMI-CEC tool's own command isn't refused as one, though its first word is
-// one the TV can't do: beam youtube search (listed on the computer; on the TV's screen, an LG
-// TV's alone) and beam apps (the favourites) are beam's own. beam launch is no beam command,
-// whatever the TV: Go says so.
-func TestCECNotTheToolsCommands(t *testing.T) {
+// What asks nothing of the TV isn't refused as what it can't do: rimokon youtube search is listed on the
+// computer, and rimokon apps are the favourites. rimokon launch is no command, whatever the TV.
+func TestWhatAsksNothingOfTheTV(t *testing.T) {
 	sandbox(t, "default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n")
 	var launchOut, launchErr bytes.Buffer
 	b := &beam{stdout: &launchOut, stderr: &launchErr}
@@ -909,8 +748,8 @@ func TestCECNotTheToolsCommands(t *testing.T) {
 		code      int
 		out, errs string
 	}{
-		{[]string{"youtube", "search", "--on-tv", "x"}, 2, "", "rimokon: YouTube search on the TV isn't supported for cec TVs " +
-			"(LG only); without --on-tv it lists the results here\n"},
+		{[]string{"youtube", "search", "--on-tv", "x"}, 2, "", "rimokon: a YouTube search can't be shown on the screen of a cec TV; " +
+			"without --on-tv it's listed here\n"},
 		{[]string{"desk", "apps"}, 0, "favourites (apps) on desk (cec)\n" +
 			"  --  Netflix          HDMI-CEC can't open apps\n  --  YouTube          HDMI-CEC can't open apps\n" +
 			"  --  Prime Video      HDMI-CEC can't open apps\n  --  Plex             HDMI-CEC can't open apps\n", ""},
@@ -920,17 +759,6 @@ func TestCECNotTheToolsCommands(t *testing.T) {
 		if code := b.run(context.Background(), c.args); code != c.code || out.String() != c.out ||
 			errOut.String() != c.errs {
 			t.Errorf("%q: exit %d, said %q %q", c.args, code, out.String(), errOut.String())
-		}
-	}
-}
-
-// A driver without a tool interface refuses tool operations directly.
-func TestToolCommandsWithoutATool(t *testing.T) {
-	for o, rest := range map[op][]string{opToolHelp: nil, opToolCommand: {"find"}} {
-		var out, errs bytes.Buffer
-		c := &command{beam: &beam{stdout: &out, stderr: &errs}, kind: "lg", drv: fakeDriver{s: bareTV{}}}
-		if code := c.do(context.Background(), o, rest, nil); code != 2 || out.Len() != 0 || !strings.Contains(errs.String(), "can't") {
-			t.Errorf("op %d: exit %d, said %q %q", o, code, out.String(), errs.String())
 		}
 	}
 }

@@ -226,5 +226,5 @@ func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 	}
 	b.settings, b.byItself = s, true
 	c := &command{beam: b, drv: drv, tv: name, kind: cfg.Kind, timer: true}
-	return c.dispatch(pair.ByItself(ctx), opOff, nil, tv, "off", true)
+	return c.dispatch(pair.ByItself(ctx), opOff, nil, tv)
 }

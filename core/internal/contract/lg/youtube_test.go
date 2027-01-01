@@ -341,7 +341,7 @@ func TestYouTubeSearch_OtherKindsOfTVSayOnTheTVIsntSupported(t *testing.T) {
 func TestYouTubeSearch_AVideoGoesToLgtvYouTube(t *testing.T) {
 	// Playing goes over DIAL and YouTube's servers (not here): its errors show the route
 	h := newTV(t)
-	h.yt().input("https://example.com/x?token=s3cret\n").Beam("youtube", "--stdin").Want(1, "",
+	h.yt().input("https://example.com/x?token=s3cret\n").Beam("youtube", "--stdin").Want(2, "",
 		"beam: can't find a YouTube video id in the link\n")
 	h.sim.Set(to{"power": "off"})
 	h.yt().Beam("youtube", "https://youtu.be/dQw4w9WgXcQ").Want(1, "", notOn)

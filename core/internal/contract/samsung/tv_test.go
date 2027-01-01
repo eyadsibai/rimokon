@@ -75,7 +75,7 @@ func TestTVCommands_Help(t *testing.T) {
 	}
 	h.Home.Beam("tv").Want(0, help, "")
 	h.Beam("tv", "help").Want(0, help, "")
-	h.Beam("tv", "frob").Want(1, "", "beam: unknown command 'frob'; see: rimokon tv --help\n")
+	h.Beam("tv", "frob").Want(2, "", "beam: unknown command 'frob'; see: rimokon tv --help\n")
 }
 
 func TestTVCommands_Host(t *testing.T) {
@@ -85,7 +85,7 @@ func TestTVCommands_Host(t *testing.T) {
 }
 
 func TestTVCommands_Cast(t *testing.T) {
-	newTV(t).Beam("tv", "cast").Want(1, "", "beam: usage: rimokon tv cast <file|dir|url>...   (see: cast --help)\n")
+	newTV(t).Beam("tv", "cast").Want(2, "", "beam: usage: rimokon tv cast <file|dir|url>...   (see: cast --help)\n")
 }
 
 func TestTVCommands_FindIsBeamDiscover(t *testing.T) {

@@ -379,8 +379,8 @@ func TestLinks_YouTubeFromStdin(t *testing.T) {
 
 func TestLinks_YouTubeUsageAndBadLinks(t *testing.T) {
 	h := newTV(t)
-	h.Beam("youtube", "not a link").Want(1, "", "beam: can't find a YouTube video id in the link\n")
-	h.Beam("tv", "youtube").Want(1, "", "beam: usage: rimokon tv youtube <url|id> | --stdin\n")
+	h.Beam("youtube", "not a link").Want(2, "", "beam: can't find a YouTube video id in the link\n")
+	h.Beam("tv", "youtube").Want(2, "", "beam: usage: rimokon tv youtube <url|id> | --stdin\n")
 	h.wantLaunches()
 }
 
@@ -397,7 +397,7 @@ func TestLinks_Open(t *testing.T) {
 func TestLinks_OpenUsage(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"open"}, {"tv", "open"}, {"open", "a", "b"}, {"open", "--stdin", "x"}} {
-		h.Beam(args...).Want(1, "", "beam: usage: rimokon tv open <url> | --stdin\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv open <url> | --stdin\n")
 	}
 	h.wantLaunches()
 }

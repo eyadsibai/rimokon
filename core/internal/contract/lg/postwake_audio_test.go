@@ -42,8 +42,8 @@ func TestPostWakeAudioReadsBeforeWrites(t *testing.T) {
 			}})
 			h.wantPower("Active")
 			h.Beam("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
-			h.Beam("status").Want(0, "power:   Active\napp:     "+postWakeHDMI+"\nvolume:  12 \n", "")
-			h.Beam("vol").Want(0, "volume:  12 \n", "")
+			h.Beam("status").Want(0, "power:   Active\napp:     "+postWakeHDMI+"\nvolume:  12\n", "")
+			h.Beam("vol").Want(0, "12\n", "")
 			for _, args := range [][]string{{"vol", "20"}, {"vol", "up"}, {"vol", "down"}, {"mute"}} {
 				h.Beam(args...).Want(1, "", "beam: "+args[0]+" failed: "+postWakeRefusal+"\n")
 				h.wantVolume(12, false)

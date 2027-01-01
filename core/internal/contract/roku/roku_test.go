@@ -245,7 +245,7 @@ func TestYouTubeDeepLinksAndTypingEscapes(t *testing.T) {
 		t.Fatal("missing launch")
 	}
 	h.set(map[string]any{"clear": true})
-	h.Run("rimokon", "youtube", "https://example.com/not-a-video").WantMatch(1, "", `rimokon: .*YouTube.*\n`)
+	h.Run("rimokon", "youtube", "https://example.com/not-a-video").Want(2, "", "rimokon: can't find a YouTube video id in the link\n")
 	h.wantNoEffects()
 	const text = "hé llo&1/?#%+"
 	h.Run("rimokon", "type", text).Want(0, "", "")

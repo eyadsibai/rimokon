@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 const (
 	mac     = lg.DefaultMAC
 	liveTV  = "com.webos.app.livetv"
-	status  = "power:   Active\napp:     " + liveTV + "\nvolume:  12 \n"
+	status  = "power:   Active\napp:     " + liveTV + "\nvolume:  12\n"
 	muted   = "power:   Active\napp:     " + liveTV + "\nvolume:  12 (muted)\n"
 	woken   = "wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)\n"
 	prompt  = "Accept the pairing prompt on the TV...\n"
@@ -85,7 +85,7 @@ func (h *home) newSim() *contract.Sim {
 // pair pairs the TV called name, sim, as any first command does, and clears what that did.
 func (h *home) pair(name string, sim *contract.Sim) {
 	h.t.Helper()
-	h.Home.Beam("-t", name, "vol").Want(0, "volume:  12 \n", prompt)
+	h.Home.Beam("-t", name, "vol").Want(0, "12\n", prompt)
 	sim.Set(to{"clear": true})
 }
 

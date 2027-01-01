@@ -51,7 +51,7 @@ const searchUsage = "usage: rimokon youtube search [--on-tv] <query> | --stdin"
 func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 	q, onTV, ok := c.searchArgs(args)
 	if !ok {
-		return 1
+		return 2
 	}
 	if !onTV {
 		return c.searchHere(ctx, strings.NewReader(q+"\n"))
@@ -72,12 +72,10 @@ func (c *command) youtubeSearch(ctx context.Context, args []string) int {
 func (b *beam) searchAnywhere(ctx context.Context, args []string, kind string) int {
 	q, onTV, ok := b.searchArgs(args)
 	if !ok {
-		return 1
+		return 2
 	}
 	if onTV {
-		fmt.Fprintf(b.stderr, "%s: YouTube search on the TV isn't supported for %s TVs (LG only); "+
-			"without --on-tv it lists the results here\n", naming.Command(), kind)
-		return 2
+		return b.usage(fmt.Sprintf("a YouTube search can't be shown on the screen of a %s TV; without --on-tv it's listed here", kind))
 	}
 	return b.searchHere(ctx, strings.NewReader(q+"\n"))
 }

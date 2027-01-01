@@ -129,7 +129,7 @@ func TestWrite_WhatsRefused(t *testing.T) {
 	for _, args := range [][]string{{}, {"plugin"}, {"plugin", "WARN"}, {"Plugin", "WARN", "x"}, {"plugin", "LOUD", "x"},
 		{"plugin", "warn", "x"}, {strings.Repeat("p", 25), "WARN", "x"}, {"plugin", "WARN", "--stdin", "x"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			h.input("y\n").Beam(append([]string{"log"}, args...)...).Want(1, "", logUsage)
+			h.input("y\n").Beam(append([]string{"log"}, args...)...).Want(2, "", logUsage)
 		})
 	}
 	h.input("").Beam("log", "plugin", "WARN", "--stdin").Want(1, "", "beam: nothing came on stdin\n")

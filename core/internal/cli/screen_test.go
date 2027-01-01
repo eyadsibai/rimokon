@@ -97,7 +97,7 @@ func TestTypeWarnsWithoutTheKeyboardAndTypesAnyway(t *testing.T) {
 	}
 	usage := "rimokon: usage: rimokon tv type [--enter] <text> | --stdin   (with the TV's keyboard open)\n"
 	for _, args := range [][]string{nil, {"--stdin", "x"}} {
-		if code, _, errOut := runOn(t, tv, func(c *command) int { return c.typeText(context.Background(), args) }); code != 1 || errOut != usage {
+		if code, _, errOut := runOn(t, tv, func(c *command) int { return c.typeText(context.Background(), args) }); code != 2 || errOut != usage {
 			t.Errorf("%q: exit %d, %q", args, code, errOut)
 		}
 	}
@@ -122,16 +122,17 @@ func TestOpenGridtypeAndMedia(t *testing.T) {
 		t.Errorf("did %q", tv.did)
 	}
 	for _, c := range []struct {
-		f   func(c *command) int
-		err string
+		f    func(c *command) int
+		code int
+		err  string
 	}{
-		{func(c *command) int { return c.open(bg, nil) }, "rimokon: usage: rimokon tv open <url> | --stdin\n"},
-		{func(c *command) int { return c.open(bg, []string{"a", "b"}) }, "rimokon: usage: rimokon tv open <url> | --stdin\n"},
-		{func(c *command) int { return c.gridType(bg, nil) },
+		{func(c *command) int { return c.open(bg, nil) }, 2, "rimokon: usage: rimokon tv open <url> | --stdin\n"},
+		{func(c *command) int { return c.open(bg, []string{"a", "b"}) }, 2, "rimokon: usage: rimokon tv open <url> | --stdin\n"},
+		{func(c *command) int { return c.gridType(bg, nil) }, 2,
 			"rimokon: usage: rimokon tv gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)\n"},
-		{func(c *command) int { return c.media(bg, "ff") }, "rimokon: ff failed: 404 no such service\n"},
+		{func(c *command) int { return c.media(bg, "ff") }, 1, "rimokon: ff failed: 404 no such service\n"},
 	} {
-		if code, _, errOut := runOn(t, tv, c.f); code != 1 || errOut != c.err {
+		if code, _, errOut := runOn(t, tv, c.f); code != c.code || errOut != c.err {
 			t.Errorf("exit %d, %q, want %q", code, errOut, c.err)
 		}
 	}
@@ -149,7 +150,7 @@ func TestWhatATVCantDo(t *testing.T) {
 		{func(c *command) int { return c.gridType(bg, []string{"hi"}) }, "type on an app's letter grid"},
 		{func(c *command) int { return c.shot(bg, nil) }, "take a screenshot"},
 		{func(c *command) int { return c.peek(bg, nil) }, "take a screenshot"},
-		{func(c *command) int { return c.media(bg, "play") }, "play"},
+		{func(c *command) int { return c.media(bg, "play") }, "play, pause or stop what's on it"},
 		{func(c *command) int { return c.devmodeOn(bg, c.drv, nil) }, "renew a developer mode"},
 	} {
 		if code, _, errOut := runOn(t, bareTV{}, c.f); code != 2 || errOut != "rimokon: the den (fake) can't "+c.what+"\n" {
@@ -190,7 +191,7 @@ func TestShot(t *testing.T) {
 	if code, out, _ := runOn(t, tv, func(c *command) int { return c.shot(bg, []string{"-"}) }); code != 0 || !strings.HasPrefix(out, "\x89PNG") {
 		t.Errorf("to stdout: exit %d, %q", code, out[:min(8, len(out))])
 	}
-	if code, _, errOut := runOn(t, tv, func(c *command) int { return c.shot(bg, []string{"tv.gif"}) }); code != 1 || errOut != "rimokon: rimokon tv shot saves a .png or a .jpg\n" {
+	if code, _, errOut := runOn(t, tv, func(c *command) int { return c.shot(bg, []string{"tv.gif"}) }); code != 2 || errOut != "rimokon: rimokon tv shot saves a .png or a .jpg\n" {
 		t.Errorf("a .gif: exit %d, %q", code, errOut)
 	}
 	tv.shotErr = device.Wrap(device.ErrNoAnswer, "the TV didn't answer", nil)
@@ -220,7 +221,7 @@ func TestPeekUsage(t *testing.T) {
 	t.Setenv("PATH", t.TempDir()) // no mpv
 	bg := context.Background()
 	tv := &screenTV{}
-	if code, _, errOut := runOn(t, tv, func(c *command) int { return c.peek(bg, []string{"soon"}) }); code != 1 || errOut != "rimokon: usage: rimokon tv peek [seconds between frames]\n" {
+	if code, _, errOut := runOn(t, tv, func(c *command) int { return c.peek(bg, []string{"soon"}) }); code != 2 || errOut != "rimokon: usage: rimokon tv peek [seconds between frames]\n" {
 		t.Errorf("exit %d, %q", code, errOut)
 	}
 	if code, _, errOut := runOn(t, tv, func(c *command) int { return c.peek(bg, nil) }); code != 1 || errOut != "rimokon: peek needs mpv to show the TV's screen ("+installhint.MPV.Hint()+")\n" {

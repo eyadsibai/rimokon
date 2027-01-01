@@ -178,7 +178,7 @@ func TestKeyCodes(t *testing.T) {
 func TestAddressAndPorts(t *testing.T) {
 	d := New(device.Config{Kind: "androidtv"}).(*Driver)
 	_, err := d.address()
-	says(t, err, device.ErrCantDo, "no TV set up yet. Run: rimokon setup")
+	says(t, err, device.ErrCantDo, device.NoAddress().Error())
 	if _, err := d.Connect(bg, device.PairIfNeeded); err == nil || !errors.Is(err, device.ErrCantDo) {
 		t.Errorf("connecting with no TV: %v", err)
 	}

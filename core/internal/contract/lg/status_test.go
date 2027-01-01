@@ -276,12 +276,12 @@ func TestStatus_ALevelOutOfRangeIsUnknown(t *testing.T) {
 	h := newTV(t)
 	for _, level := range []int{150, 101, -1} {
 		h.sim.Set(to{"volume": level})
-		h.Beam("tv", "vol").Want(0, "volume:  ? \n", "")
-		h.Beam("status").Want(0, strings.Replace(status, "volume:  12 ", "volume:  ? ", 1), "")
+		h.Beam("tv", "vol").Want(0, "?\n", "")
+		h.Beam("status").Want(0, strings.Replace(status, "volume:  12", "volume:  ?", 1), "")
 		h.Beam("status", "--json").Want(0, h.statusJSON(`"volume": 12,`, `"volume": null,`), "")
 	}
 	for _, level := range []int{0, 100} {
 		h.sim.Set(to{"volume": level})
-		h.Beam("tv", "vol").Want(0, fmt.Sprintf("volume:  %d \n", level), "")
+		h.Beam("tv", "vol").Want(0, fmt.Sprintf("%d\n", level), "")
 	}
 }

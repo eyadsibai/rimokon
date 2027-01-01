@@ -91,9 +91,6 @@ func allApps(args []string) bool {
 // appsAll is beam apps --all: every app on the TV, as beam app with no name lists them,
 // or with --json as [{"id", "title"}], as jq prints it.
 func (c *command) appsAll(ctx context.Context, asJSON bool) int {
-	if !device.About(c.kind).OpensApps {
-		return c.cantDo("list its apps")
-	}
 	print := func(apps []device.App) {
 		list := []any{}
 		for _, a := range apps {
@@ -340,9 +337,6 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 		return code
 	}
 	defer s.Close()
-	if _, no := s.(device.NoQuit); no { // said before anything asks the TV
-		return c.say(device.Unsupported("close an app"))
-	}
 	apps, err := s.Apps(ctx)
 	if err != nil {
 		return c.gone("close", err)

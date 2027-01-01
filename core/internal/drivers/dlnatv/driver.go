@@ -32,14 +32,19 @@ func New(c device.Config) device.Driver {
 // Info says which TV it drives; Host is the address it reaches (CAST_HOST's, if set).
 func (d *Driver) Info() device.Info { return device.Info{Kind: "dlna", Name: d.name, Host: d.host} }
 
-// Host is that address too (device.Locator: beam tv host).
-func (d *Driver) Host(context.Context) (string, error) { return d.host, nil }
+// Host is that address too (device.Locator: rimokon tv host).
+func (d *Driver) Host(context.Context) (string, error) {
+	if d.host == "" {
+		return "", device.NoAddress()
+	}
+	return d.host, nil
+}
 
 // Connect connects to nothing: DLNA has no connection to hold, and each request finds the
 // TV's service again, as the dlna tool did.
 func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Session, error) {
 	if d.host == "" {
-		return nil, device.Errorf(device.ErrCantDo, "no address set up for the TV")
+		return nil, device.NoAddress()
 	}
 	return &session{host: d.host}, nil
 }
@@ -106,10 +111,16 @@ func (s *session) Mute(ctx context.Context, on bool) error {
 	})
 }
 
-// Power and Foreground (in its own words, not NoApps's) are the rest a TV set up for
-// casting only can't do (the stubs in session have the others): beam says so before
-// asking (the dlna voice's wrapper), so none of them is reached from beam's commands.
-func (s *session) Power(context.Context, bool) error { return device.Unsupported("turn on or off") }
+// Power: such a TV is on while its player answers, and nothing turns it off over DLNA.
+func (s *session) Power(ctx context.Context, on bool) error {
+	if !on {
+		return device.Unsupported("turn off")
+	}
+	_, err := dlna.State(ctx, s.host)
+	return err
+}
+
+// Foreground is in its own words, not NoApps's. What a kind doesn't register isn't asked of it.
 func (s *session) Foreground(context.Context) (device.App, error) {
 	return device.App{}, device.Unsupported("say what's on screen")
 }

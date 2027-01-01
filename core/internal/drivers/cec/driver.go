@@ -21,7 +21,7 @@ import (
 func init() {
 	device.Register("cec", device.Kind{New: New, NoNetwork: true, NoLevel: true, ExplicitTarget: ExplicitTarget,
 		Name: "HDMI-CEC", SetupWords: "the TV this computer is plugged into: power, input, volume, keys",
-		Remote: true, MediaKeys: true, QuickPipe: true})
+		Remote: true, MediaKeys: true, Winds: true, Skips: true, QuickPipe: true, Commands: []string{"find", "host"}})
 }
 
 // Driver is a TV over HDMI-CEC, as set up: BEAM_TV_<name>="cec <adapter> [addr=<0-14>]".

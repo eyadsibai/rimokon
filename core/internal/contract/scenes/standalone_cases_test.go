@@ -61,7 +61,7 @@ func TestSceneLaunchAndLinkedSpeakerSelection(t *testing.T) {
 	t.Cleanup(func() { spk.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + (tv.Host()) + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	for _, tc := range []struct{ line, why string }{

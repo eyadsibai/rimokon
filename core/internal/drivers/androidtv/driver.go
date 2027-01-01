@@ -41,7 +41,8 @@ func init() {
 	device.Register("androidtv", device.Kind{New: New, PairWords: pairWords, DirectedWake: true, WakeOnLAN: true,
 		Ports: []int{apiPort}, PortFields: []string{"api_port", "pair_port"}, Cast: device.ByCastField,
 		Name: "Android TV", SetupWords: "Android/Google TV: full control", SharedKeys: []string{certPEM, keyPEM}, Identity: identityFile,
-		Moonlight: moonlightPkg, Remote: true, MediaKeys: true, OpensApps: true, AppID: packageRe, SaysApp: true, TypesText: true, QuickPipe: true,
+		Moonlight: moonlightPkg, Remote: true, MediaKeys: true, Winds: true, Skips: true, OpensApps: true, AppID: packageRe, ClosesApps: true, SaysApp: true,
+		Seeks: true, OpensLinks: true, TypesText: true, Screenshots: true, QuickPipe: true, Commands: []string{"adb", "moonlight"},
 		YouTube: true, TitleLink: canLinkTitle, NetworkDebugging: true, Players: []string{"com.google.android.apps.mediashell"}})
 }
 
@@ -111,7 +112,7 @@ func (d *Driver) address() (string, error) {
 		return h, nil
 	}
 	if d.host == "" {
-		return "", device.Errorf(device.ErrCantDo, "no TV set up yet. Run: rimokon setup")
+		return "", device.NoAddress()
 	}
 	return d.host, nil
 }

@@ -18,10 +18,10 @@ import (
 
 func TestSound_Volume(t *testing.T) {
 	h := newTV(t)
-	h.Beam("vol").Want(0, "volume:  12 \n", "")
-	h.Beam("volume").Want(0, "volume:  12 \n", "")
+	h.Beam("vol").Want(0, "12\n", "")
+	h.Beam("volume").Want(0, "12\n", "")
 	h.sim.Set(to{"muted": true})
-	h.Beam("vol").Want(0, "volume:  12 (muted)\n", "")
+	h.Beam("vol").Want(0, "12\n", "")
 }
 
 func TestSound_SetVolume(t *testing.T) {

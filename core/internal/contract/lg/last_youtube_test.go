@@ -339,7 +339,7 @@ func TestLGPublicYouTubePlay_Usage(t *testing.T) {
 		args       []string
 		stdin, err string
 	}{{[]string{"a", "b"}, "", lastPlayUsage}, {nil, "", lastPlayUsage}, {[]string{"--stdin", "x"}, "y\n", lastPlayUsage}, {[]string{"--stdin"}, "\n", "beam: nothing came on stdin\n"}, {[]string{"--stdin"}, "https://example.com/x?token=s3cret\n", "beam: can't find a YouTube video id in the link\n"}, {[]string{"https://www.youtube.com/playlist?list=PL0123456789"}, "", "beam: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"}} {
-		h.input(c.stdin).Home.Beam(append([]string{"youtube"}, c.args...)...).Want(1, "", c.err)
+		h.input(c.stdin).Home.Beam(append([]string{"youtube"}, c.args...)...).Want(2, "", c.err)
 	}
 	h.baseWantDIALLog()
 }

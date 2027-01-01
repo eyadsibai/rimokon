@@ -16,7 +16,7 @@ import (
 func TestLGPairing_OpenWithSavedKey(t *testing.T) {
 	h := newTV(t)
 	before := h.state().Prompts
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "")
+	h.Beam("tv", "vol").Want(0, "12\n", "")
 	h.baseWantPrompts(before)
 }
 
@@ -26,15 +26,15 @@ func TestLGPairing_PairAgain(t *testing.T) {
 	h.Beam("tv", "pair").Want(0, "paired.\n", prompt)
 	h.baseWantPrompts(before + 1)
 	h.baseWantPrivateKey(key)
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "")
+	h.Beam("tv", "vol").Want(0, "12\n", "")
 }
 
 func TestLGPairing_ForgottenKey(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"forget": true})
 	before := h.state().Prompts
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", prompt)
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "")
+	h.Beam("tv", "vol").Want(0, "12\n", prompt)
+	h.Beam("tv", "vol").Want(0, "12\n", "")
 	h.baseWantPrompts(before + 1)
 	h.baseWantPrivateKey(key)
 }
@@ -53,14 +53,14 @@ func TestLGPairing_OverrideHasItsOwnKey(t *testing.T) {
 	before := h.read(config)
 	prompts := h.state().Prompts
 	override := h.with("LGTV_HOST=" + h.host)
-	override.Beam("tv", "vol").Want(0, "volume:  12 \n", prompt)
+	override.Beam("tv", "vol").Want(0, "12\n", prompt)
 	override.Beam("tv", "host").Want(0, h.host+"\n", "")
 	h.baseWantPrompts(prompts + 1)
 	h.baseWantPrivateKey(filepath.Join(filepath.Dir(key), "override-"+h.host+".lg-client-key"))
 	if got := h.read(config); got != before {
 		t.Errorf("override changed the configured TV: got %q, want %q", got, before)
 	}
-	override.Beam("tv", "vol").Want(0, "volume:  12 \n", "")
+	override.Beam("tv", "vol").Want(0, "12\n", "")
 }
 
 func TestLGPairing_StalledHandshake(t *testing.T) {
@@ -71,7 +71,7 @@ func TestLGPairing_StalledHandshake(t *testing.T) {
 	// The retry deadline starts once the simulator has accepted and stalled the handshake.
 	h.Until("the first stalled handshake", func() bool { return p.Ended() || h.state().Stalled > 0 })
 	h.Within(5*time.Second, "beam to finish after the stalled handshake", p.Ended)
-	p.Wait().Want(0, "volume:  12 \n", "")
+	p.Wait().Want(0, "12\n", "")
 	if got := h.state().Stalled; got != 1 {
 		t.Errorf("handshakes stalled %d, want one", got)
 	}
@@ -104,21 +104,21 @@ func TestLGTVStatus_Power(t *testing.T) {
 		if power == "Active Standby" {
 			app = "?" // no app on screen in standby, as a real LG (#628)
 		}
-		h.Beam("tv", "status").Want(0, "power:   "+power+"\napp:     "+app+"\nvolume:  12 \n", "")
+		h.Beam("tv", "status").Want(0, "power:   "+power+"\napp:     "+app+"\nvolume:  12\n", "")
 	}
 	h.sim.Set(to{"power": "Active", "errors": to{"ssap://com.webos.service.tvpower/power/getPowerState": "401 insufficient permissions"}})
-	h.Beam("tv", "status").Want(0, "app:     "+liveTV+"\nvolume:  12 \n", "")
+	h.Beam("tv", "status").Want(0, "app:     "+liveTV+"\nvolume:  12\n", "")
 }
 
 func TestLGTVPower_Screen(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "screen", "off").Want(0, "", "")
 	h.wantPower("Screen Off")
-	h.Beam("tv", "status").Want(0, "power:   Screen Off\napp:     "+liveTV+"\nvolume:  12 \n", "")
+	h.Beam("tv", "status").Want(0, "power:   Screen Off\napp:     "+liveTV+"\nvolume:  12\n", "")
 	h.Beam("tv", "screen", "on").Want(0, "", "")
 	h.wantPower("Active")
 	for _, args := range [][]string{{"tv", "screen"}, {"tv", "screen", "dim"}} {
-		h.Beam(args...).Want(1, "", "beam: usage: rimokon tv screen off|on\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv screen off|on\n")
 	}
 }
 
@@ -175,7 +175,7 @@ func TestLGTVPower_WontUseConfiguredMACForOverride(t *testing.T) {
 func TestLGTVSound_LevelsAndSteps(t *testing.T) {
 	h := newTV(t)
 	for _, cmd := range []string{"vol", "volume"} {
-		h.Beam("tv", cmd).Want(0, "volume:  12 \n", "")
+		h.Beam("tv", cmd).Want(0, "12\n", "")
 	}
 	for _, c := range []struct {
 		arg  string
@@ -184,7 +184,7 @@ func TestLGTVSound_LevelsAndSteps(t *testing.T) {
 		h.Beam("tv", "vol", c.arg).Want(0, "", "")
 		h.wantVolume(c.want, false)
 		if c.arg == "30" {
-			h.Beam("tv", "vol").Want(0, "volume:  30 \n", "")
+			h.Beam("tv", "vol").Want(0, "30\n", "")
 		}
 	}
 	// The seal interprets 1.5 as a numeric IP address outside loopback.
@@ -197,14 +197,14 @@ func TestLGTVSound_MuteAndSoundbar(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "mute").Want(0, "", "")
 	h.wantMuted(true)
-	h.Beam("tv", "vol").Want(0, "volume:  12 (muted)\n", "")
+	h.Beam("tv", "vol").Want(0, "12\n", "")
 	h.Beam("tv", "status").Want(0, muted, "")
 	h.Beam("tv", "unmute").Want(0, "", "")
 	h.wantMuted(false)
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "")
+	h.Beam("tv", "vol").Want(0, "12\n", "")
 	h.sim.Set(to{"sound_output": "external_arc"})
 	h.Beam("tv", "vol", "25").Want(0, "", "")
-	h.Beam("tv", "vol").Want(0, "volume:  25 \n", "")
+	h.Beam("tv", "vol").Want(0, "25\n", "")
 }
 
 func TestLGTVSound_MediaKeys(t *testing.T) {

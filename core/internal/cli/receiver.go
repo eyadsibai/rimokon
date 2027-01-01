@@ -39,7 +39,11 @@ func (c *speakerCommand) receiverVolume(ctx context.Context, args []string) int 
 		return c.usage(dbUsage)
 	}
 	var to device.DecibelVolume
-	if len(args) == 1 && args[0] != "up" && args[0] != "down" {
+	step := 0
+	if len(args) == 1 {
+		step = volumeStep(args[0])
+	}
+	if len(args) == 1 && step == 0 {
 		var problem error
 		if to, problem = parseDB(args[0]); problem != nil {
 			return c.usage(problem.Error())
@@ -58,10 +62,9 @@ func (c *speakerCommand) receiverVolume(ctx context.Context, args []string) int 
 		return 0
 	}
 	var err error
-	switch args[0] {
-	case "up", "down":
-		err = sp.StepVolumeDB(ctx, args[0] == "up")
-	default:
+	if step != 0 {
+		err = sp.StepVolumeDB(ctx, step > 0)
+	} else {
 		err = sp.SetVolumeDB(ctx, to)
 	}
 	if err != nil {

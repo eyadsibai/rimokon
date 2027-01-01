@@ -65,9 +65,9 @@ func TestLGApps_LaunchByNameOrID(t *testing.T) {
 func TestLGApps_LaunchParams(t *testing.T) {
 	h := newTV(t)
 	const bad = "beam: --params needs a JSON object, e.g. --params '{\"key\": 1}'\n"
-	h.Beam("tv", "app", "netflix", "--params", "{nope").Want(1, "", bad)
-	h.Beam("tv", "app", "netflix", "--params").Want(1, "", bad)
-	h.Beam("tv", "app", "--params", "{}").Want(1, "", "beam: usage: rimokon tv app <name|id> [--params JSON]\n")
+	h.Beam("tv", "app", "netflix", "--params", "{nope").Want(2, "", bad)
+	h.Beam("tv", "app", "netflix", "--params").Want(2, "", bad)
+	h.Beam("tv", "app", "--params", "{}").Want(2, "", "beam: usage: rimokon tv app <name|id> [--params JSON]\n")
 	h.baseWantLaunches()
 	h.Beam("tv", "app", "netflix", "--params", `{"contentTarget": "x"}`).Want(0, "launched Netflix\n", "")
 	h.baseWantLaunches(lgsim.Launch{ID: "netflix", Params: map[string]any{"contentTarget": "x"}})
@@ -182,6 +182,6 @@ func TestLGApps_ExpiredPreviousApp(t *testing.T) {
 func TestLGApps_CloseNeedsAnApp(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"tv", "close"}, {"tv", "close", "--home"}} {
-		h.Beam(args...).Want(1, "", "beam: usage: rimokon tv close [--home] <name|id>\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv close [--home] <name|id>\n")
 	}
 }

@@ -108,8 +108,7 @@ func (c *speakerCommand) usage(msg string) int {
 	return 2
 }
 
-// vol is beam vol through the speaker: the volume, a new one (N), or up or down 5.
-// Only the first argument counts.
+// vol is rimokon vol through the speaker, as a TV's (volumeArg): the volume, a new one (N), or up or down 5.
 func (c *speakerCommand) vol(ctx context.Context, args []string) int {
 	if c.nativeDB {
 		if c.setup != nil {
@@ -117,16 +116,9 @@ func (c *speakerCommand) vol(ctx context.Context, args []string) int {
 		}
 		return c.receiverVolume(ctx, args)
 	}
-	arg := ""
-	if len(args) > 0 {
-		arg = args[0]
-	}
-	level := 0
-	if arg != "" && arg != "up" && arg != "down" {
-		var ok bool
-		if level, ok = volumeLevel(arg); !ok {
-			return c.usage(c.badVolume())
-		}
+	step, level, ok := volumeArg(args)
+	if !ok {
+		return c.usage(volumeUsage)
 	}
 	if c.setup != nil {
 		return c.usage(c.setup.Error())
@@ -135,15 +127,15 @@ func (c *speakerCommand) vol(ctx context.Context, args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
-	switch arg {
-	case "":
+	switch {
+	case len(args) == 0:
 		var v device.Volume
 		if v, err = c.sp.Volume(ctx); err == nil {
 			fmt.Fprintln(c.stdout, v.Level)
 		}
-	case "up":
+	case step > 0:
 		err = c.sp.SetVolume(ctx, device.VolumeChange{Step: min(5*max(1, c.times), louderMost)})
-	case "down":
+	case step < 0:
 		err = c.sp.SetVolume(ctx, device.VolumeChange{Step: -5 * max(1, c.times)})
 	default:
 		err = c.sp.SetVolume(ctx, device.VolumeChange{To: level})
@@ -332,7 +324,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 	case name == "volume" && len(args) == 1:
 		level, ok := volumeLevel(args[0])
 		if !ok {
-			return c.usage(c.badVolume())
+			return c.usage(levelUsage)
 		}
 		do = func(device.SonosCommander) error { return c.sp.SetVolume(ctx, device.VolumeChange{To: level}) }
 	case name == "relative_volume" && len(args) == 1:
@@ -381,14 +373,6 @@ func onOff(on bool) string {
 
 // signedPattern is a step: digits of any script, with a sign before them or not.
 var signedPattern = lazy.Pattern(`^[+-]?\p{Nd}+$`)
-
-// badVolume says what vol takes.
-func (c *speakerCommand) badVolume() string {
-	if device.AboutSpeaker(c.cfg.Kind).NativeDB {
-		return dbUsage
-	}
-	return volumeUsage
-}
 
 // signedNumber is a step as sonos.py took it: digits, with + or - before them or not.
 // It's sent as it is, however large, and the speaker says whether it takes it, as with

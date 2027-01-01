@@ -283,7 +283,7 @@ func TestKeys_AGapBetweenKeys(t *testing.T) {
 }
 
 func TestKeys_NoKeys(t *testing.T) {
-	newTV(t).Beam("key").Want(1, "", "beam: usage: rimokon tv key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)\n")
+	newTV(t).Beam("key").Want(2, "", "beam: usage: rimokon tv key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)\n")
 }
 
 func TestKeys_TheTVOff(t *testing.T) {
@@ -339,7 +339,7 @@ func TestInputs_HDMIN(t *testing.T) {
 }
 
 func TestInputs_ABadInput(t *testing.T) {
-	newTV(t).Beam("input", "hdmi2").Want(1, "", "beam: usage: rimokon tv input [N]   (N = HDMI number)\n")
+	newTV(t).Beam("input", "hdmi2").Want(2, "", "beam: usage: rimokon tv input [N]   (N = HDMI number)\n")
 }
 
 func TestUnsupported_WhatSamsungCant(t *testing.T) {
@@ -367,7 +367,7 @@ func TestUnsupported_WhatSamsungCant(t *testing.T) {
 func TestUnsupported_WhatOnlyLGHas(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"foreground"}, {"ytsearch", "cats"}, {"devmode"}, {"frob"}, {"tv", "on"}} {
-		h.Beam(append([]string{"tv"}, args...)...).Want(1, "", "beam: unknown command '"+args[0]+"'; see: rimokon tv --help\n")
+		h.Beam(append([]string{"tv"}, args...)...).Want(2, "", "beam: unknown command '"+args[0]+"'; see: rimokon tv --help\n")
 	}
 }
 

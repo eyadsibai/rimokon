@@ -87,6 +87,9 @@ func (d *Driver) SameCard(host string) (same, told bool) {
 
 // where is the device's address now (follow.Known.Where).
 func (d *Driver) where(ctx context.Context, look bool) (string, error) {
+	if d.host == "" {
+		return "", device.NoAddress()
+	}
 	if d.known == nil {
 		return d.host, nil
 	}
@@ -98,7 +101,7 @@ func (d *Driver) Info() device.Info {
 	return device.Info{Kind: "chromecast", Name: d.name, Host: d.host}
 }
 
-// Host is where the device is now (device.Locator: beam tv host); without an address, beam has said so.
+// Host is where the device is now (device.Locator: rimokon tv host).
 func (d *Driver) Host(ctx context.Context) (string, error) { return d.where(ctx, true) }
 
 // Connect connects to the device and waits for its first status: there's no pairing.
@@ -124,9 +127,6 @@ func (d *Driver) open(ctx context.Context, look bool) (device.Session, error) {
 }
 
 func (d *Driver) dial(ctx context.Context, look bool) (c *castv2.Conn, host string, err error) {
-	if d.host == "" {
-		return nil, "", device.Errorf(device.ErrCantDo, "no address set up for the Cast device")
-	}
 	if host, err = d.where(ctx, look); err != nil {
 		return nil, "", err
 	}

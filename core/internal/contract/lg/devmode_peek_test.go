@@ -28,7 +28,7 @@ func TestPeek_ReadsTheIntervalAsPythonDoes(t *testing.T) {
 	// ASCII separators \x1c-\x1f are not float() whitespace.
 	t.Run("ControlSeparators", func(t *testing.T) {
 		for _, arg := range []string{"\x1c1", "\x1f1"} {
-			h.Beam("peek", arg).Want(1, "", "beam: usage: rimokon tv peek [seconds between frames]\n")
+			h.Beam("peek", arg).Want(2, "", "beam: usage: rimokon tv peek [seconds between frames]\n")
 		}
 	})
 }

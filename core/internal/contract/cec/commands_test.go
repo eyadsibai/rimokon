@@ -179,7 +179,7 @@ func TestVolume_NStepsUpAndDown(t *testing.T) {
 		{"up", []string{"vol", "30"}, []string{audio20}, "30\n", "volup", 5}, // the stand-in steps by 2
 		{"down, stopping once past it", []string{"vol", "15"}, []string{audio20}, "14\n", "voldown", 3},
 		{"there already", []string{"vol", "20"}, []string{audio20}, "20\n", "", 0},
-		{"250 is 100", []string{"volume", "250"}, []string{"CEC_STUB_AUDIO=62", "CEC_STUB_VOL_STEP=1"}, "100\n", "volup", 2},
+		{"as loud as it goes", []string{"volume", "100"}, []string{"CEC_STUB_AUDIO=62", "CEC_STUB_VOL_STEP=1"}, "100\n", "volup", 2},
 	} {
 		t.Run(c.what, func(t *testing.T) {
 			h := newTV(t, "auto")
@@ -242,7 +242,9 @@ func TestVolume_UpAndDownGoToTheTVWithoutOne(t *testing.T) {
 
 func TestVolume_ABadLevel(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("vol", "loud").Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
+	for _, level := range []string{"loud", "250", "-5"} {
+		h.Beam("vol", level).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
+	}
 	h.wantUntouched()
 }
 
@@ -315,7 +317,7 @@ func TestKeys_ABadNameSendsNothing(t *testing.T) {
 
 func TestKeys_NoKeys(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("key").Want(1, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)\n")
+	h.Beam("key").Want(2, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)\n")
 	h.wantUntouched()
 }
 

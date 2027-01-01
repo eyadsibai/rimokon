@@ -146,38 +146,6 @@ func TestPairWithCode(t *testing.T) {
 	}
 }
 
-// Every Android TV tool word maps to a supported operation or a named refusal.
-func TestAndroidTVToolCommands(t *testing.T) {
-	v := voiceOf("androidtv")
-	for _, verb := range v.verbs { // every command androidtv had is one Go does
-		words := []string{verb}
-		if verb == "on" || verb == "off" { // beam's own (parse)
-			continue
-		}
-		if verb == "" {
-			words = nil
-		}
-		o, _ := parseTool("androidtv", words)
-		if o == opNone || o == opTVUnknown {
-			t.Errorf("rimokon tv %s: op %d isn't Go's", verb, o)
-		}
-		if _, _, no := v.refuses(verb); no {
-			t.Errorf("rimokon tv %s is refused", verb)
-		}
-	}
-	for verb, want := range map[string]string{"notify": "show a message", "screen": "turn its screen off or on",
-		"gridtype": "type on an app's letter grid"} {
-		if what, _, _ := v.refuses(verb); what != want {
-			t.Errorf("%s: can't %q", verb, what)
-		}
-	}
-	for _, verb := range []string{"devmode", "find", "nonsense"} {
-		if _, msg, _ := v.refuses(verb); msg != "unknown command '"+verb+"'; see: rimokon tv --help" {
-			t.Errorf("%s: %q", verb, msg)
-		}
-	}
-}
-
 // promptTV is a driver that says something of its own on what PromptTo gave it.
 type promptTV struct {
 	atvDriver

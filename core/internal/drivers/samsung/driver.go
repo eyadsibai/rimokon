@@ -41,7 +41,7 @@ import (
 func init() {
 	device.Register("samsung", device.Kind{New: New, PairWords: pairWords, WakeOnLAN: true, Ports: []int{8002, 8001}, InfoPort: 8001,
 		Name: "Samsung", SetupWords: "Samsung: full control", Key: tokenKey,
-		Remote: true, MediaKeys: true, OpensApps: true, AppID: appID, ListsApps: true, QuickPipe: true, YouTube: true})
+		Remote: true, MediaKeys: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, OpensLinks: true, QuickPipe: true, YouTube: true})
 }
 
 // appID is an app's ID on Tizen: a number, or the package's and the app's names.
@@ -101,7 +101,7 @@ func (d *Driver) address() (string, error) {
 		return h, nil
 	}
 	if d.host == "" {
-		return "", device.Errorf(device.ErrCantDo, "no TV set up yet. Run: rimokon setup")
+		return "", device.NoAddress()
 	}
 	return d.host, nil
 }
@@ -443,9 +443,6 @@ func (s *session) Foreground(ctx context.Context) (device.App, error) {
 func (s *session) Quit(ctx context.Context, a device.App) error {
 	return device.Unsupported("close an app")
 }
-
-// NoQuit: beam close says Samsung can't before it asks the TV anything (device.NoQuit).
-func (s *session) NoQuit() {}
 
 // Close hangs up the remote WebSocket, if it was opened.
 func (s *session) Close() error {

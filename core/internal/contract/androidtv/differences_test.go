@@ -346,10 +346,11 @@ func TestDifferences_AppParams(t *testing.T) {
 }
 
 func TestDifferences_AVolumeAbove100(t *testing.T) {
-	// beam's volume is 0 to 100 on every TV; androidtv went to the TV's own most
+	// The volume is 0 to 100 on every TV, also on one that goes further
 	h := newTV(t)
 	h.sim.Set(to{"volume": 99, "max": 150})
-	h.Beam("vol", "102").Want(0, "100\n", "")
+	h.Beam("vol", "102").Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
+	h.Beam("vol", "100").Want(0, "100\n", "")
 	if v := h.state().Volume; v == nil || *v != 100 {
 		t.Errorf("the TV's volume is %v", v)
 	}

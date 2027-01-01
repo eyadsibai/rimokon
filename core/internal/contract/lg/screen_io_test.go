@@ -44,12 +44,12 @@ func TestScreenKeysAndNotify(t *testing.T) {
 	if s := h.state(); s.Volume != 13 || s.App != "com.webos.app.home" {
 		t.Errorf("key volumeup home: volume %d, app %q", s.Volume, s.App)
 	}
-	h.Beam("tv", "key").Want(1, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n")
+	h.Beam("tv", "key").Want(2, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n")
 	h.Beam("tv", "notify", "dinner", "is", "ready").Want(0, "", "")
 	if got := h.state().Toasts; !slices.Equal(got, []string{"dinner is ready"}) {
 		t.Errorf("toasts = %q", got)
 	}
-	h.Beam("tv", "notify").Want(1, "", notifyUsage)
+	h.Beam("tv", "notify").Want(2, "", notifyUsage)
 }
 
 func TestScreenTyping(t *testing.T) {
@@ -74,14 +74,14 @@ func TestScreenTyping(t *testing.T) {
 		if got := h.state().Text; got != "hi" {
 			h.t.Errorf("typed without keyboard: %q", got)
 		}
-		h.Beam(typing...).Want(1, "", screenTypeUsage)
+		h.Beam(typing...).Want(2, "", screenTypeUsage)
 		h.sim.Set(to{"clear": true, "text": "", "keyboard": true})
 		h.input("hello world\n").Beam(screenCommand(typing, "--enter", "--stdin")...).Want(0, "", "")
 		if s := h.state(); s.Text != "hello world" || !slices.Equal(s.Keys, []string{"ENTER"}) {
 			h.t.Errorf("typed from stdin: %q with keys %q", s.Text, s.Keys)
 		}
 		h.input("").Beam(screenCommand(typing, "--stdin")...).Want(1, "", screenEmptyInput)
-		h.input("x\n").Beam(screenCommand(typing, "--stdin", "more")...).Want(1, "", screenTypeUsage)
+		h.input("x\n").Beam(screenCommand(typing, "--stdin", "more")...).Want(2, "", screenTypeUsage)
 		h.sim.Set(to{"clear": true, "text": ""})
 		h.input("dune \n").Beam(screenCommand(typing, "--stdin")...).Want(0, "", "")
 		h.input("part two\r\n").Beam(screenCommand(typing, "--stdin")...).Want(0, "", "")
@@ -109,7 +109,7 @@ func TestScreenGridTyping(t *testing.T) {
 				h.t.Errorf("keys sent without the %s grid: %q", app.title, got)
 			}
 		}
-		h.Beam(grid...).Want(1, "", screenGridUsage)
+		h.Beam(grid...).Want(2, "", screenGridUsage)
 		h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": screenDenied}})
 		h.Beam(screenCommand(grid, "x")...).Want(1, "", "beam: gridtype failed: "+screenDenied+"\n")
 	})
@@ -132,9 +132,9 @@ func TestScreenOpen(t *testing.T) {
 			}
 		}
 		h.sim.Set(to{"clear": true})
-		h.Beam(open...).Want(1, "", screenOpenUsage)
-		h.Beam(screenCommand(open, "a", "b")...).Want(1, "", screenOpenUsage)
-		h.input("").Beam(screenCommand(open, "--stdin", "a")...).Want(1, "", screenOpenUsage)
+		h.Beam(open...).Want(2, "", screenOpenUsage)
+		h.Beam(screenCommand(open, "a", "b")...).Want(2, "", screenOpenUsage)
+		h.input("").Beam(screenCommand(open, "--stdin", "a")...).Want(2, "", screenOpenUsage)
 		h.input("").Beam(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
 		h.input("  \n").Beam(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
 		h.input("\xff\n").Beam(screenCommand(open, "--stdin")...).Want(1, "", "beam: what came on stdin isn't UTF-8 text\n")
@@ -174,7 +174,7 @@ func TestScreenPairAgain(t *testing.T) {
 	if info.Mode().Perm() != 0o600 || !regexp.MustCompile("^[0-9a-f]{32}\n?$").Match(data) {
 		t.Error("pair did not save a 32-character hexadecimal key with mode 0600")
 	}
-	h.Beam("vol").Want(0, "volume:  12 \n", "")
+	h.Beam("vol").Want(0, "12\n", "")
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
 	h.Beam("pair").Want(1, "", prompt+"beam: pairing refused: 403 User denied access\n"+
 		"The TV refused this computer.\nTry: run it again and choose Yes on the TV.\n")

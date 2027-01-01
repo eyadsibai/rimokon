@@ -142,7 +142,7 @@ func TestDispatchRefusals(t *testing.T) {
 		{[]string{"devmode", "status"}, "devmode is for LG webOS TVs only"},
 		{[]string{"-t", "kitchen", "key", "up"}, "kitchen is a Google Cast device (kind chromecast): rimokon cast, vol, mute, and rimokon tv play, pause, stop, youtube work; 'key' doesn't"},
 	} {
-		h.Beam(c.args...).Want(1, "", "beam: "+c.why+"\n")
+		h.Beam(c.args...).Want(2, "", "beam: "+c.why+"\n")
 	}
 	for _, args := range [][]string{{"-t", "garage", "cast", "pause"}, {"--tv=garage", "status"}} {
 		h.Beam(args...).Want(2, "", "beam: no TV called 'garage' (known: box, kitchen, desk, living)\n")
@@ -158,7 +158,7 @@ func TestSceneOnATV(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (sim.Host()) + "'\n")
-	h.Beam("vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	scene(t, h, "evening", "vol 9\nmute\ntv off\n")
 	h.Beam("evening").DidMatch(`> beam vol 9\n(.*\n)*?> beam mute\n(.*\n)*?> beam tv off\n`, `\A\z`)
 	var state lg.State

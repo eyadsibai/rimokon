@@ -163,8 +163,8 @@ func TestScreenRemoteConnectionLost(t *testing.T) {
 	screenRemoteLine(h, term.Out, 0, screenRemotePrompt)
 	h.sim.Set(to{"power": "off"})
 	term.WantEnd(1)
-	if got := term.Err(); got != screenLost {
-		t.Errorf("remote stderr = %q, want %q", got, screenLost)
+	if got, want := term.Err(), "rimokon: lost the connection to the TV\n"; got != want {
+		t.Errorf("remote stderr = %q, want %q", got, want)
 	}
 }
 

@@ -3,6 +3,8 @@ package device
 import (
 	"errors"
 	"fmt"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
 // The kinds of failure every driver reports. errors.Is(err, ErrOff) and so on work on an
@@ -89,4 +91,9 @@ func KindOf(err error) error {
 		}
 	}
 	return nil
+}
+
+// NoAddress is the failure of a TV that's set up without its address, of a kind that isn't looked for.
+func NoAddress() error {
+	return Errorf(ErrCantDo, "set the TV's host in "+config.ConfigFile()+" (or run: rimokon setup)")
 }

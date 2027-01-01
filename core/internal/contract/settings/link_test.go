@@ -148,7 +148,7 @@ func TestForget_WhatsRefusedChangesNothing(t *testing.T) {
 		h.Beam("forget", c.word).Want(2, "", "beam: no TV called '"+c.word+"' ("+c.why+")\n")
 	}
 	for _, args := range [][]string{{"forget"}, {"forget", "living", "bed2"}} {
-		h.Beam(args...).Want(1, "", "beam: usage: rimokon forget <tv>\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon forget <tv>\n")
 	}
 	h.wantConf(usual)
 	h.wantKeys(before...)

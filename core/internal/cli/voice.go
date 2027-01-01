@@ -3,11 +3,9 @@ package cli
 import (
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -39,36 +37,17 @@ type voice struct {
 	// failedAs says how a request the TV refused or didn't answer reads: true is "<command> failed:
 	// <why>", for a driver that passes on the TV's own words; false is the driver's sentence alone.
 	failedAs bool
-	// parse is what rimokon tv <words> does (parseTool), when that isn't what it does for any kind.
-	parse func(words []string) (op, []string)
 	// usages are the usage lines that differ from the shared ones (usages below), by command.
 	usages map[string]string
 
-	// wrapper is what a device that's only cast to says of a command that it doesn't take, without
-	// connecting: %[1]s is the TV's name and %[2]s the command's word. wraps are the words it takes.
-	wrapper string
-	wraps   map[string]bool
-
-	// verbs are the kind's own commands, when any other is refused as unknown before connecting; nil
-	// when it takes whatever it's passed.
-	verbs []string
-	// cant are the commands refused by name, and what the TV can't do for each ("the desk (cec) can't
-	// open apps", exit 2), whatever their arguments.
-	cant map[string]string
 	// help is rimokon tv --help (and rimokon tv alone) for the kind. "" is an LG TV's (tvHelpText).
 	help string
-
-	// discovers: rimokon tv find is rimokon discover.
-	discovers bool
-	// casts: rimokon tv cast is all of rimokon cast, its queue's commands too; another kind's plays what
-	// it's given. castsToHost: it says first when the TV has no address.
-	casts, castsToHost bool
 }
 
 // tvCommand is what hints and usage lines call a TV's own commands.
 const tvCommand = naming.New + " tv"
 
-// usages are what each command takes, as its usage line says after "usage: <tool> ".
+// usages are what each command takes, as its usage line says after "usage: rimokon tv ".
 var usages = map[string]string{
 	"vol":        "vol [N|up|down]",
 	"app":        "app <name|id> [--params JSON]",
@@ -81,62 +60,32 @@ var usages = map[string]string{
 	"gridtype":   "gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)",
 	"peek":       "peek [seconds between frames]",
 	"youtube":    "youtube <url|id> | --stdin",
+	"ytsearch":   "ytsearch [--on-tv] <query> | --stdin",
+	"apps":       "apps [--json]",
+	"screen":     "screen off|on",
+	"seek":       "seek <secs|M:SS|H:MM:SS|+N|-N>",
 }
 
 // voices are the voices by kind. A kind with none has the shared usages and "<command> failed: ...".
 var voices = map[string]voice{
-	"roku": {failedAs: true, help: commandlist.Text(rokuHelp), parse: parseRoku},
-
-	"lg": {failedAs: true, parse: parseTV},
-	"samsung": {parse: parseSamsung, discovers: true, help: commandlist.Text(samsungHelp), usages: map[string]string{
+	"lg":   {failedAs: true},
+	"roku": {failedAs: true, help: commandlist.Text(rokuHelp)},
+	"samsung": {help: commandlist.Text(samsungHelp), usages: map[string]string{
 		"key":   "key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)",
 		"input": "input [N]   (N = HDMI number)",
 	}},
-	"chromecast": {parse: parseChromecast, casts: true, help: commandlist.Text(chromecastHelp),
-		wrapper: "%[1]s is a Google Cast device (kind chromecast): rimokon cast, vol, mute, and rimokon tv play, pause, " +
-			"stop, youtube work; '%[2]s' doesn't",
-		wraps: map[string]bool{"status": true, "host": true, "on": true, "vol": true, "volume": true, "mute": true, "unmute": true,
-			"play": true, "pause": true, "stop": true, "youtube": true},
-	},
-	"dlna": {parse: parseDLNA, casts: true, castsToHost: true, help: commandlist.Text(dlnaHelp),
-		wrapper: "%[1]s is set up for casting only (kind dlna): rimokon cast, vol, mute work; '%[2]s' doesn't",
-		wraps: map[string]bool{"status": true, "host": true, "vol": true, "volume": true, "mute": true, "unmute": true,
-			"cast": true},
-	},
-	"cec": {
-		usages: map[string]string{"key": "key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)"},
-		verbs: []string{"", "-h", "--help", "help", "find", "status", "on", "off", "input", "hdmi", "vol", "volume",
-			"mute", "unmute", "key", "remote", "pipe", "host", "play", "pause", "stop", "ff", "rew", "next", "prev"},
-		// What it couldn't do, said as beam says what a TV can't: exit 2 (design #102, Q3)
-		cant: map[string]string{"apps": "list its apps", "app": "open apps", "launch": "open apps",
-			"open": "open a link", "youtube": "play a YouTube video", "yt": "play a YouTube video",
-			"ytsearch": "show a YouTube search on its screen", "type": "type", "cast": "cast",
-			"notify": "show a message", "screen": "turn its screen off or on", "shot": "take a screenshot",
-			"peek": "take a screenshot", "gridtype": "type on an app's letter grid", "pair": "pair",
-			"close": "close apps"},
-		help: commandlist.Text(cecHelp),
-	},
-	"androidtv": {parse: parseAndroidTV,
-		usages: map[string]string{
-			"key":      "key UP|DOWN|ENTER|BACK|HOME|... (several allowed)",
-			"input":    "input [1-4]",
-			"app":      "app <name|package|url>   (see: rimokon tv apps)",
-			"close":    "close <name|package>",
-			"type":     "type [--enter] [--adb] <text> | --stdin",
-			"ytsearch": "ytsearch <query> | --stdin",
-			"cast":     "cast <file|dir|url>...   (see: cast --help)",
-			"seek":     "seek <secs|M:SS|H:MM:SS|+N|-N>",
-			"apps":     "apps [--json]",
-		},
-		verbs: []string{"", "-h", "--help", "help", "pair", "status", "on", "off", "vol", "volume", "mute", "unmute",
-			"play", "pause", "stop", "ff", "rew", "next", "prev", "input", "hdmi", "apps", "app", "launch", "foreground",
-			"open", "youtube", "yt", "ytsearch", "key", "type", "remote", "pipe", "cast", "host", "adb", "shot", "peek",
-			"playing", "seek", "close", "moonlight"},
-		// What it couldn't do, said as beam says what a TV can't: exit 2 (design #100, Q11)
-		cant: map[string]string{"notify": "show a message", "screen": "turn its screen off or on",
-			"gridtype": "type on an app's letter grid"},
-		help: commandlist.Text(androidtvHelp),
-	},
+	"chromecast": {help: commandlist.Text(chromecastHelp)},
+	"dlna":       {help: commandlist.Text(dlnaHelp)},
+	"cec": {help: commandlist.Text(cecHelp), usages: map[string]string{
+		"key": "key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)",
+	}},
+	"androidtv": {help: commandlist.Text(androidtvHelp), usages: map[string]string{
+		"key":   "key UP|DOWN|ENTER|BACK|HOME|... (several allowed)",
+		"input": "input [1-4]",
+		"app":   "app <name|package|url>   (see: rimokon tv apps)",
+		"close": "close <name|package>",
+		"type":  "type [--enter] [--adb] <text> | --stdin",
+	}},
 }
 
 // androidtvHelp is androidtv --help, with beam tv's name for each command.
@@ -295,7 +244,7 @@ func voiceOf(kind string) voice {
 	return voice{failedAs: true}
 }
 
-// usage is cmd's usage line: "usage: <named> <what it takes>".
+// usage is cmd's usage line: "usage: rimokon tv <what it takes>".
 func (v voice) usage(cmd string) string {
 	u, ok := v.usages[cmd]
 	if !ok {
@@ -307,20 +256,7 @@ func (v voice) usage(cmd string) string {
 	return "usage: " + tvCommand + " " + u
 }
 
-// refuses says what the TV can't do (what, for cantDo), or what its tool said (msg, exit 1),
-// for a command the tool didn't do, by the command's name alone: one it couldn't (cant),
-// or one it didn't know (verbs). ok is false for one it took.
-func (v voice) refuses(verb string) (what, msg string, ok bool) {
-	if what, ok := v.cant[verb]; ok {
-		return what, "", true
-	}
-	if v.verbs != nil && !slices.Contains(v.verbs, verb) {
-		return "", "unknown command " + py.Repr(verb) + "; see: " + tvCommand + " --help", true
-	}
-	return "", "", false
-}
-
-// failed writes that cmd's request failed, as this kind's tool wrote it.
+// failed writes that cmd's request failed (failedAs).
 func (v voice) failed(w io.Writer, cmd string, err error) {
 	if v.failedAs {
 		say(w, fmt.Sprintf("%s failed: %v", cmd, err))

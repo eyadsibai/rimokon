@@ -64,7 +64,11 @@ func TestFindApp(t *testing.T) {
 	for words, err := range map[string]string{"": "rimokon: no app named; see: rimokon tv apps\n",
 		"no such": "rimokon: no app matching 'no such'; see: rimokon tv apps\n", "a.b c": "rimokon: no app matching 'a.b c'; see: rimokon tv apps\n"} {
 		stderr.Reset()
-		if _, code := c.findApp(context.Background(), tv, "app", []string{words}, nil); code != 1 || stderr.String() != err {
+		want := 1
+		if words == "" { // a mistake in the command
+			want = 2
+		}
+		if _, code := c.findApp(context.Background(), tv, "app", []string{words}, nil); code != want || stderr.String() != err {
 			t.Errorf("findApp(%q): exit %d, said %q", words, code, stderr.String())
 		}
 	}

@@ -258,7 +258,7 @@ func (b *beam) onHDMI(ctx context.Context) []discover.Device {
 		return nil
 	}
 	var out bytes.Buffer
-	if err := drv.(device.ToolCommander).ToolCommand(ctx, "find", []string{"--json"}, &out); err != nil {
+	if err := drv.(device.OwnCommander).OwnCommand(ctx, "find", []string{"--json"}, &out); err != nil {
 		return nil
 	}
 	var adapters []struct {

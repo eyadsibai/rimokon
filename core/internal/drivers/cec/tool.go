@@ -16,12 +16,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// cectv's own commands (device.ToolCommander): find [--json] lists the adapters on this
+// cectv's own commands (device.OwnCommander): find [--json] lists the adapters on this
 // computer, as beam adapters (which needs no TV set up) and beam tv find; beam tv host says
 // which one the TV's set to use.
 
-// ToolCommand runs find or host, as cectv ran them.
-func (d *Driver) ToolCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
+// OwnCommand runs find or host, as cectv ran them.
+func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	if err := d.Supported(); err != nil {
 		return err
 	}

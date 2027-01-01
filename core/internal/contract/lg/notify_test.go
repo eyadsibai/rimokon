@@ -74,9 +74,9 @@ func TestNotifyValidatesBeforeConnecting(t *testing.T) {
 		h.input(c.input).Beam("-t", "living", "notify", "--stdin").Want(1, "", c.want)
 	}
 	// Reject a mixed argv and stdin message and preserve old argv words.
-	h.input("message").Beam("-t", "living", "notify", "--stdin", "extra").Want(1, "", notifyUsage)
-	h.input("message").Beam("-t", "living", "notify", "extra", "--stdin").Want(1, "", notifyUsage)
-	h.Beam("notify").Want(1, "", notifyUsage)
+	h.input("message").Beam("-t", "living", "notify", "--stdin", "extra").Want(2, "", notifyUsage)
+	h.input("message").Beam("-t", "living", "notify", "extra", "--stdin").Want(2, "", notifyUsage)
+	h.Beam("notify").Want(2, "", notifyUsage)
 	if got := h.state(); got.Registrations != before.Registrations || len(got.Toasts) != 0 {
 		t.Error("invalid notification reached the TV")
 	}
@@ -249,7 +249,7 @@ func TestNotifyArgvExplicitHostUsesItsOwnPairing(t *testing.T) {
 	h := newTV(t)
 	h.tvs("living", tvSettings("living", "lg", nowhere))
 	override := h.with("LGTV_HOST=" + h.host)
-	override.Beam("tv", "vol").Want(0, "volume:  12 \n", prompt)
+	override.Beam("tv", "vol").Want(0, "12\n", prompt)
 	before := h.state()
 	override.Beam("notify", "hello").Want(0, "", "")
 	if got := h.state(); got.Prompts != before.Prompts || !slices.Equal(got.Toasts, []string{"hello"}) {
@@ -293,7 +293,7 @@ func TestAMessageToATVThatsOffExits3(t *testing.T) {
 	h.with("LGTV_HOST="+h.host).Beam("notify", "hello").Want(3, "", notifyGone)
 	h.sim.Set(to{"power": "Active"})
 	h.tvs("living", tvSettings("living", "lg", "127.0.0.9"))
-	h.with("LGTV_HOST="+h.host).Beam("vol").Want(0, "volume:  12 \n", prompt)
+	h.with("LGTV_HOST="+h.host).Beam("vol").Want(0, "12\n", prompt)
 	h.sim.Set(to{"power": "Active Standby"})
 	h.with("LGTV_HOST="+h.host).Beam("notify", "hello").
 		Want(3, "", "beam: the TV is off, so the message wasn't shown. To turn it on: rimokon on\n")
