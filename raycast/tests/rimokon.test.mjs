@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { chmod, mkdir, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
-import { RimokonClient, findRimokon, selectedTV } from "../src/rimokon.ts";
+import { Worker } from "node:worker_threads";
+import {
+  RimokonClient,
+  RimokonError,
+  binDirectories,
+  findRimokon,
+  selectedTV,
+} from "../src/rimokon.ts";
 import { TVs, fakeRimokon } from "./fake.mjs";
 
 // A client of the stand-in program, in an environment where a shell picked
@@ -21,25 +28,32 @@ async function fakeClient(t, answers) {
   return { ...fake, client: new RimokonClient(fake.path, env) };
 }
 
-test("locate only the executable requested or a known installation", async (t) => {
+test("find the program where its installers put it, or only at the path that is set", async (t) => {
+  assert.deepEqual(binDirectories("/Users/me"), [
+    "/Users/me/.local/bin",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+  ]);
   const fake = await fakeClient(t);
-  assert.equal(await findRimokon(fake.path, fake.dir), fake.path);
+  const folders = ["one", "two", "three"].map((name) => join(fake.dir, name));
+  for (const folder of folders) await mkdir(folder);
+  await assert.rejects(findRimokon("", folders), /install Rimokon/i);
+  // what can't be run is passed over: a folder, a dead link, a plain file
+  await mkdir(join(folders[0], "rimokon"));
+  await symlink(join(fake.dir, "gone"), join(folders[1], "rimokon"));
+  await assert.rejects(findRimokon("", folders), /install Rimokon/i);
+  const last = join(folders[2], "rimokon");
+  await writeFile(last, "");
+  await assert.rejects(findRimokon("", folders), /install Rimokon/i);
+  await chmod(last, 0o755);
+  assert.equal(await findRimokon("", folders), last);
+
+  assert.equal(await findRimokon(fake.path, folders), fake.path);
   await assert.rejects(
-    findRimokon("beam; echo unsafe", fake.dir),
-    /absolute path/i,
+    findRimokon(join(fake.dir, "missing"), folders),
+    /could not be opened/i,
   );
-  await assert.rejects(
-    findRimokon(join(fake.dir, "missing"), fake.dir),
-    /executable/i,
-  );
-  const local = join(fake.dir, ".local", "bin");
-  await mkdir(local, { recursive: true });
-  const beam = join(local, "beam");
-  await writeFile(beam, "#!/bin/sh\n", { mode: 0o700 });
-  const rimokon = join(local, "rimokon");
-  await writeFile(rimokon, "#!/bin/sh\n", { mode: 0o700 });
-  assert.equal(await findRimokon(undefined, fake.dir), rimokon);
-  assert.deepEqual(await fake.calls(), []);
+  await assert.rejects(findRimokon("rimokon; say x", folders), /absolute path/);
 });
 
 test("list configured TVs without asking their status and choose exact saved selection", async (t) => {
@@ -189,17 +203,65 @@ test("ambiguous scene listing and incompatible help topic output fail closed", a
   );
 });
 
-test("a refusal and a timeout are failures, without a second try or the program's private words", async (t) => {
+test("a failure says what to do, not what the program said, and nothing is tried again", async (t) => {
+  const secret = { out: "secret scene text", err: "secret 192.0.2.7 /a/file" };
   const fake = await fakeClient(t, {
-    "-t =bedroom on": { code: 2, err: "secret token/filename" },
-    "-t =living off": { code: 78, err: "secret old config" },
-    "-t =living vol 30": { hold: true },
+    "-t =bedroom mute": { code: 2, ...secret },
+    "-t =living off": { code: 1, ...secret },
+    "-t =living vol": { code: 1, ...secret },
+    "-t =living movie": { code: 2, ...secret },
+    "-t =living cast play --stdin": { code: 1, ...secret },
   });
-  await assert.rejects(
-    fake.client.power("bedroom", true),
-    (e) => /exit 2/.test(e.message) && !e.message.includes("secret"),
-  );
-  await assert.rejects(fake.client.power("living", false), /rimokon doctor/i);
+  const file = join(fake.dir, "film.mp4");
+  await writeFile(file, "a film");
+  for (const [act, sentence, exit] of [
+    [
+      () => fake.client.mute("bedroom", true),
+      "This TV can't do that, or it is no longer set up.",
+      2,
+    ],
+    [
+      () => fake.client.power("living", false),
+      "The TV or its speaker did not do it.",
+      1,
+    ],
+    [
+      () => fake.client.volume("living"),
+      "The TV or its speaker did not say its volume.",
+      1,
+    ],
+    [
+      () => fake.client.runScene("living", "movie"),
+      "The scene did not finish.",
+      2,
+    ],
+    [() => fake.client.cast("living", [file]), "The files were not cast.", 1],
+  ])
+    await assert.rejects(act, (error) => {
+      assert.ok(error instanceof RimokonError);
+      assert.equal(
+        error.message,
+        sentence + " Run rimokon logs in Terminal to see why.",
+      );
+      assert.equal(error.exit, exit);
+      return true;
+    });
+  const told = (await fake.calls()).filter((c) => c.args[0] === "-t");
+  assert.equal(told.length, 5);
+});
+
+test("a list that can't be read says which command shows why", async (t) => {
+  const broken = { code: 1, err: "secret line of the settings" };
+  const tvs = await fakeClient(t, { "tvs --json": broken });
+  await assert.rejects(tvs.client.tvs(), /Run rimokon tvs in Terminal/);
+  const scenes = await fakeClient(t, { scenes: broken });
+  await assert.rejects(scenes.client.scenes(), /Run rimokon scenes in Term/);
+  const old = await fakeClient(t, { "--complete help": broken });
+  await assert.rejects(old.client.scenes(), /Update Rimokon/);
+});
+
+test("a program that doesn't end is stopped after two minutes, and not run again", async (t) => {
+  const fake = await fakeClient(t, { "-t =living vol 30": { hold: true } });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const held = fake.held();
   const slow = fake.client.volume("living", "30");
@@ -207,14 +269,7 @@ test("a refusal and a timeout are failures, without a second try or the program'
   t.mock.timers.tick(120_000);
   await assert.rejects(slow, /time.*out/i);
   await program.gone();
-  assert.deepEqual(
-    (await fake.calls()).map((c) => c.args),
-    [
-      ["-t", "=bedroom", "on"],
-      ["-t", "=living", "off"],
-      ["-t", "=living", "vol", "30"],
-    ],
-  );
+  assert.equal((await fake.calls()).length, 1);
 });
 
 test("a timeout stops a scene and what it started, so neither acts later", async (t) => {
@@ -230,6 +285,30 @@ test("a timeout stops a scene and what it started, so neither acts later", async
     (await fake.calls()).filter((c) => c.args[0] === "-t").length,
     1,
   );
+});
+
+test("a scene goes on when Raycast unloads the command", async (t) => {
+  const fake = await fakeClient(t, {
+    "-t =living movie": { hold: true, out: "vol 27\n", err: "one moment\n" },
+  });
+  const held = fake.held();
+  // Raycast runs a command in a worker thread, and ends it some time after the
+  // person closes the window.
+  const command = new Worker(
+    `const { workerData } = require("node:worker_threads");
+    import(workerData.code).then(({ RimokonClient }) =>
+      new RimokonClient(workerData.path).runScene("living", "movie"));`,
+    {
+      eval: true,
+      workerData: {
+        code: new URL("../src/rimokon.ts", import.meta.url).href,
+        path: fake.path,
+      },
+    },
+  );
+  const scene = await held;
+  await command.terminate();
+  await scene.letGo();
 });
 
 test("LG and native volume readings, including muted, preserve the reported level", async (t) => {

@@ -161,7 +161,7 @@ test("an action that fails says so without the program's words, and can be tried
   await screen.pressReturn();
   const [style, title, message] = toast();
   assert.deepEqual([style, title], ["FAILURE", "Rimokon command failed"]);
-  assert.match(message, /exit 1.*rimokon doctor/);
+  assert.match(message, /did not do it.*rimokon logs/);
   assert.doesNotMatch(JSON.stringify(raycast.toasts), /secret/);
   await fake.say({});
   await screen.pressReturn();

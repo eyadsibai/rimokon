@@ -5,6 +5,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, isAbsolute, join } from "node:path";
 import test from "node:test";
+import { Worker } from "node:worker_threads";
 import { RimokonClient } from "../src/rimokon.ts";
 import { runtimeDirectory, withCleanup } from "./runtime.mjs";
 
@@ -44,6 +45,26 @@ async function startSimulator(t, binary, host) {
     assert.equal(response.status, 200);
     return response.json();
   };
+}
+
+// set has a simulated TV behave otherwise.
+async function set(host, changes) {
+  const response = await fetch("http://" + host + ":1817/_sim/set", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(changes),
+    signal: AbortSignal.timeout(2000),
+  });
+  assert.equal(response.status, 200);
+}
+
+// until waits for what a simulated TV is to show.
+async function until(seen, what) {
+  const end = Date.now() + 10_000;
+  while (!(await seen())) {
+    assert.ok(Date.now() < end, what);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 // Run only through run-simulator.sh in a sealed loopback namespace. The Go
@@ -92,9 +113,11 @@ test(
         await mkdir(value, { mode: 0o700 });
     const config = join(env.XDG_CONFIG_HOME, "rimokon");
     await mkdir(join(config, "scenes"), { recursive: true, mode: 0o700 });
-    await writeFile(join(config, "scenes", "movie"), "vol 27\n", {
-      mode: 0o600,
-    });
+    for (const [scene, lines] of [
+      ["movie", "vol 27\n"],
+      ["evening", "vol 21\nstatus\nvol 22\n"],
+    ])
+      await writeFile(join(config, "scenes", scene), lines, { mode: 0o600 });
     const living = await startSimulator(t, sim, "127.0.0.1");
     const bedroom = await startSimulator(t, sim, "127.0.0.2");
     // LG wake needs a saved MAC even when no physical wake packet is sent.
@@ -137,15 +160,43 @@ test(
     await client.volume("bedroom", "37");
     assert.equal((await bedroom()).volume, 37);
     assert.equal((await living()).volume, 12);
-    await assert.rejects(client.volume("bed", "80"), /exit 2/);
+    await assert.rejects(client.volume("bed", "80"), { exit: 2 });
     assert.equal((await bedroom()).volume, 37);
     await client.mute("bedroom", true);
     assert.equal((await bedroom()).muted, true);
     await client.mute("bedroom", false);
     assert.equal((await bedroom()).muted, false);
-    assert.deepEqual(await client.scenes(), ["movie"]);
+    assert.deepEqual(await client.scenes(), ["evening", "movie"]);
     await client.runScene("bedroom", "movie");
     assert.equal((await bedroom()).volume, 27);
+    assert.equal((await living()).volume, 12);
+
+    // Raycast ends a command's thread some time after its window closes, here
+    // while the TV is slow to answer the scene's second line.
+    await set("127.0.0.2", { foreground_delay: 1 });
+    const command = new Worker(
+      `const { workerData } = require("node:worker_threads");
+      import(workerData.code).then(({ RimokonClient }) =>
+        new RimokonClient(workerData.path, workerData.env)
+          .runScene("bedroom", "evening"));`,
+      {
+        eval: true,
+        workerData: {
+          code: new URL("../src/rimokon.ts", import.meta.url).href,
+          path: rimokon,
+          env,
+        },
+      },
+    );
+    await until(
+      async () => (await bedroom()).volume === 21,
+      "the scene should begin",
+    );
+    await command.terminate();
+    await until(
+      async () => (await bedroom()).volume === 22,
+      "the scene should go on to its last line",
+    );
     assert.equal((await living()).volume, 12);
     await client.power("bedroom", true);
     assert.equal((await bedroom()).power, "Active");
@@ -175,14 +226,8 @@ test(
     await withCleanup(
       async () => {
         await client.cast("bedroom", [file]);
-        const end = Date.now() + 10_000;
-        while (
-          !(await bedroom()).dlna.actions.includes("Play") &&
-          Date.now() < end
-        )
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        assert.ok(
-          (await bedroom()).dlna.actions.includes("Play"),
+        await until(
+          async () => (await bedroom()).dlna.actions.includes("Play"),
           "bedroom should receive the cast",
         );
         assert.ok(

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import { addAbortSignal } from "node:stream";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,16 +12,18 @@ export const TVs = [
 ];
 
 // The program of fakeRimokon. Its files are beside it, so it needs nothing from
-// its environment, which it writes down with its arguments and its input.
+// its environment, which it writes down with its arguments and its input. Like
+// the real one it ends when nobody reads its output any more: writeSync throws.
 const program = `#!${process.execPath}
 const fs = require("node:fs"), net = require("node:net"), path = require("node:path");
 const dir = path.dirname(process.argv[1]), args = process.argv.slice(2);
 const input = fs.readFileSync(0, "utf8");
 fs.appendFileSync(path.join(dir, "calls.jsonl"), JSON.stringify({ args, input, env: process.env }) + "\\n");
 const answer = JSON.parse(fs.readFileSync(path.join(dir, "answers.json")))[args.join(" ")] || {};
-function say(then) {
+function say() {
   process.exitCode = answer.code || 0;
-  process.stdout.write(answer.out || "", () => process.stderr.write(answer.err || "", then));
+  if (answer.out) fs.writeSync(1, answer.out);
+  if (answer.err) fs.writeSync(2, answer.err);
 }
 const hold = path.join(dir, "hold");
 if (answer.hold === "child") {
@@ -28,7 +31,10 @@ if (answer.hold === "child") {
   require("node:child_process").spawn(process.execPath, ["-e", wait, hold], { stdio: "ignore" });
 } else if (answer.hold) {
   const test = net.connect(hold);
-  test.once("data", () => say(() => test.end("done")));
+  test.once("data", () => {
+    say();
+    test.end("done");
+  });
 } else say();
 `;
 
@@ -76,9 +82,11 @@ export async function fakeRimokon(t, answers = {}) {
       const soon = { signal: AbortSignal.timeout(10_000) };
       return {
         letGo: async () => {
-          const answered = once(run, "data", soon);
           run.write("go");
-          assert.equal(String((await answered)[0]), "done");
+          let said = "";
+          for await (const part of addAbortSignal(soon.signal, run))
+            said += part;
+          assert.equal(said, "done", "the program stopped before its end");
         },
         gone: () => run.destroyed || once(run.resume(), "close", soon),
       };

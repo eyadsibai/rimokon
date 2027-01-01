@@ -12,12 +12,19 @@ export interface TV {
 
 // Only messages we construct ourselves are displayed. Child stdout and stderr
 // may contain private paths, scene text, or links; never attach them to errors.
-export class RimokonError extends Error {}
+// exit is the code that the program ended with, when that was the failure.
+export class RimokonError extends Error {
+  readonly exit?: number;
+  constructor(message: string, exit?: number) {
+    super(message);
+    this.exit = exit;
+  }
+}
 
 const tvName = /^[a-z0-9_]+$/;
 const sceneName = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 const level = /^(?:0|[1-9][0-9]?|100)$/;
-const binDirectories = (home: string) => [
+export const binDirectories = (home: string) => [
   join(home, ".local/bin"),
   "/opt/homebrew/bin",
   "/usr/local/bin",
@@ -34,7 +41,7 @@ async function executable(path: string): Promise<boolean> {
 
 export async function findRimokon(
   preference?: string,
-  home = homedir(),
+  folders = binDirectories(homedir()),
 ): Promise<string> {
   if (preference) {
     if (!isAbsolute(preference))
@@ -47,8 +54,8 @@ export async function findRimokon(
       );
     return preference;
   }
-  for (const dir of binDirectories(home)) {
-    const path = join(dir, "rimokon");
+  for (const folder of folders) {
+    const path = join(folder, "rimokon");
     if (await executable(path)) return path;
   }
   throw new RimokonError(
@@ -119,6 +126,19 @@ function environment(
   return result;
 }
 
+// The program's own words about a failure are in its log.
+const why = "Run rimokon logs in Terminal to see why.";
+const refusal = (exit: number) =>
+  exit === 2
+    ? `This TV can't do that, or it is no longer set up. ${why}`
+    : `The TV or its speaker did not do it. ${why}`;
+
+interface Request {
+  args: string[];
+  input?: string;
+  failed?: string; // the sentence for a failure, where the TV's doesn't fit
+}
+
 export class RimokonClient {
   private readonly path: string;
   private readonly env: NodeJS.ProcessEnv;
@@ -130,9 +150,21 @@ export class RimokonClient {
     this.timeout = timeout;
   }
 
+  // ask runs the program for what it prints.
+  private ask(args: string[], failed?: string) {
+    return this.run({ args, failed }, "pipe");
+  }
+
+  // act runs it for what it does. Nobody reads its output then: Raycast unloads a
+  // command some time after its window closes, and a program that prints to a
+  // reader who is gone stops, in the middle of a scene.
+  private async act(request: Request): Promise<void> {
+    await this.run(request, "ignore");
+  }
+
   private async run(
-    args: string[],
-    input = "",
+    { args, input, failed }: Request,
+    output: "pipe" | "ignore",
   ): Promise<{ out: string; err: string }> {
     if (!isAbsolute(this.path))
       throw new RimokonError(
@@ -146,7 +178,7 @@ export class RimokonClient {
         env: this.env,
         shell: false,
         detached: true,
-        stdio: "pipe",
+        stdio: [input === undefined ? "ignore" : "pipe", output, output],
       });
       const out: Buffer[] = [],
         err: Buffer[] = [];
@@ -191,9 +223,7 @@ export class RimokonClient {
         signalGroup("SIGTERM");
         force = setTimeout(() => {
           signalGroup("SIGKILL");
-          child.stdin.destroy();
-          child.stdout.destroy();
-          child.stderr.destroy();
+          for (const pipe of child.stdio) pipe?.destroy();
           finish(error);
         }, 500);
       }
@@ -213,8 +243,8 @@ export class RimokonClient {
         };
       }
 
-      child.stdout.on("data", collect(out));
-      child.stderr.on("data", collect(err));
+      child.stdout?.on("data", collect(out));
+      child.stderr?.on("data", collect(err));
       child.on("error", () =>
         finish(
           new RimokonError(
@@ -227,18 +257,8 @@ export class RimokonClient {
           signalGroup("SIGKILL");
           finish(failure);
         } else if (code === 0) finish();
-        else if (code === 78)
-          finish(
-            new RimokonError(
-              "Rimokon could not read its settings. Run rimokon doctor in Terminal.",
-            ),
-          );
         else if (code !== null)
-          finish(
-            new RimokonError(
-              `Rimokon failed (exit ${code}). Check the device or run rimokon doctor in Terminal.`,
-            ),
-          );
+          finish(new RimokonError(failed ?? refusal(code), code));
         else
           finish(
             new RimokonError(
@@ -246,20 +266,22 @@ export class RimokonClient {
             ),
           );
       });
-      child.stdin.on("error", () => {
-        if (input)
-          abort(
-            new RimokonError(
-              "Rimokon stopped reading the request. Check the TV before trying again.",
-            ),
-          );
-      });
-      child.stdin.end(input);
+      child.stdin?.on("error", () =>
+        abort(
+          new RimokonError(
+            "Rimokon stopped reading the request. Check the TV before trying again.",
+          ),
+        ),
+      );
+      child.stdin?.end(input);
     });
   }
 
   async tvs(): Promise<TV[]> {
-    const { out } = await this.run(["tvs", "--json"]);
+    const { out } = await this.ask(
+      ["tvs", "--json"],
+      "Rimokon could not list your TVs. Run rimokon tvs in Terminal to see why.",
+    );
     let parsed: unknown;
     try {
       parsed = JSON.parse(out);
@@ -290,7 +312,7 @@ export class RimokonClient {
   }
 
   async power(tv: string, on: boolean): Promise<void> {
-    await this.run([...target(tv), on ? "on" : "off"]);
+    await this.act({ args: [...target(tv), on ? "on" : "off"] });
   }
 
   async volume(tv: string, value?: string): Promise<string> {
@@ -298,10 +320,13 @@ export class RimokonClient {
     if (value !== undefined) {
       if (value !== "up" && value !== "down" && !level.test(value))
         throw new RimokonError("Volume must be a whole number from 0 to 100.");
-      await this.run([...args, value]);
+      await this.act({ args: [...args, value] });
       return "";
     }
-    const { out } = await this.run(args);
+    const { out } = await this.ask(
+      args,
+      `The TV or its speaker did not say its volume. ${why}`,
+    );
     const match =
       /^(?:volume:\s*)?((?:0|[1-9][0-9]?|100)|\?)(?:\s+\(muted\))?$/.exec(
         out.trim(),
@@ -312,7 +337,7 @@ export class RimokonClient {
   }
 
   async mute(tv: string, on: boolean): Promise<void> {
-    await this.run([...target(tv), on ? "mute" : "unmute"]);
+    await this.act({ args: [...target(tv), on ? "mute" : "unmute"] });
   }
 
   async cast(tv: string, files: string[]): Promise<void> {
@@ -329,24 +354,31 @@ export class RimokonClient {
           "A selected file is missing or is not a regular file.",
         );
     }
-    await this.run(args, files.join("\n") + "\n");
+    await this.act({
+      args,
+      input: files.join("\n") + "\n",
+      failed: `The files were not cast. ${why}`,
+    });
   }
 
   async scenes(): Promise<string[]> {
     // The completion API enumerates precisely the installed CLI's commands.
     // This avoids maintaining a stale list that might run a new command when
     // the user intended to run a scene of that same name.
-    const { out: topics } = await this.run(["--complete", "help"]);
+    const noCommands =
+      "Rimokon did not report its command list. Update Rimokon before running scenes.";
+    const { out: topics } = await this.ask(["--complete", "help"], noCommands);
     const commands = new Set(topics.trim().split(/\s+/));
     if (
       !["help", "on", "off", "vol", "cast", "all", "config"].every((name) =>
         commands.has(name),
       )
     )
-      throw new RimokonError(
-        "Rimokon did not report its command list. Update Rimokon before running scenes.",
-      );
-    const { out, err } = await this.run(["scenes"]);
+      throw new RimokonError(noCommands);
+    const { out, err } = await this.ask(
+      ["scenes"],
+      "Rimokon could not list your scenes. Run rimokon scenes in Terminal to see why.",
+    );
     if (err.trim())
       throw new RimokonError(
         "Rimokon reported a scene listing problem. Run rimokon scenes in Terminal and rename conflicting scenes.",
@@ -366,7 +398,10 @@ export class RimokonClient {
       throw new RimokonError(
         "Choose an available scene whose name does not conflict with a Rimokon command.",
       );
-    await this.run([...args, scene]);
+    await this.act({
+      args: [...args, scene],
+      failed: `The scene did not finish. ${why}`,
+    });
   }
 }
 
