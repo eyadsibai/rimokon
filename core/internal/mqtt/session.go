@@ -27,19 +27,22 @@ type Session interface {
 
 var ErrLink = errors.New("MQTT broker disconnected")
 
-// Readers can overlap, but only the service goroutine publishes or sets
-// anything. At most one observation per device. An interrupted read can
-// never replace the reading taken after a write.
+// At most one read or write per endpoint. A cancelled read must never
+// overwrite the result of a later write.
 type observation struct {
-	stop   context.CancelFunc
-	ready  chan struct{}
-	values map[string]string
+	discard bool
+	stop    context.CancelFunc
+	ready   chan struct{}
+	values  map[string]string
 }
 
 // A command that goes on being refused is reported this often.
 const refusalsApart = 10 * time.Minute
 
 type cycle struct {
+	*writes
+	waiting []press
+	lost    <-chan struct{}
 	*Bridge
 	ctx    context.Context
 	bus    Bus
@@ -66,16 +69,29 @@ func (c *cycle) welcome() error {
 		c.online = false
 		return err
 	}
-	c.refreshAll()
-	return nil
+	return c.initialRead()
 }
 
-func (x *Bridge) cycle(ctx context.Context, b Bus) *cycle {
-	return &cycle{Bridge: x, ctx: ctx, bus: b, active: map[int]*observation{}, wake: make(chan struct{}, 1)}
+// A scene from before a broker restart may still be waking one TV.
+// Don't make its old state available again when the other rooms are ready.
+func (c *cycle) initialRead() error {
+	for i, busy := range c.busy {
+		if busy {
+			if err := c.report(c.ctx, c.bus, i, nil); err != nil {
+				return err
+			}
+		}
+	}
+	c.refreshAll()
+	return c.publishReady()
+}
+
+func (x *Bridge) session(ctx context.Context, b Bus, w *writes) *cycle {
+	return &cycle{writes: w, Bridge: x, ctx: ctx, bus: b, active: map[int]*observation{}, wake: make(chan struct{}, 1)}
 }
 
 func (c *cycle) refresh(i int) {
-	if c.active[i] != nil {
+	if c.busy[i] || c.active[i] != nil || c.retired[i] {
 		return
 	}
 	probe, stop := context.WithTimeout(c.ctx, 3*time.Second)
@@ -125,6 +141,14 @@ func (c *cycle) publishReady() error {
 		select {
 		case <-r.ready:
 			c.interrupt(i)
+			if r.discard {
+				// If the press timed out during cancellation we still owe
+				// Home Assistant a reading.
+				if len(c.waiting) == 0 {
+					c.refresh(i)
+				}
+				continue
+			}
 			if err := c.report(c.ctx, c.bus, i, r.values); err != nil {
 				c.online = false
 				return err
@@ -135,76 +159,36 @@ func (c *cycle) publishReady() error {
 		default:
 		}
 	}
+	if err := c.dispatch(); err != nil {
+		return err
+	}
 	if len(c.active) == 0 {
 		return c.changed(c.ctx, c.bus, c.Availability, "online")
 	}
 	return nil
 }
 
-func (c *cycle) receive(m Message) error {
-	if !c.online || c.ctx.Err() != nil {
-		return ErrRefused
+// The three-second age limit is for starting. A reviewed scene has
+// the same budget as a timer, including its own wait-tv steps.
+func (f entity) limit(payload string) time.Duration {
+	switch {
+	case f.Component == "scene":
+		return 5 * time.Minute
+	case f.Key == "power" && payload == "ON":
+		return time.Minute
+	default:
+		return 8 * time.Second
 	}
-	if m.Topic == birth && m.Payload == "online" {
-		if m.Retained {
-			return nil
-		}
-		return c.welcome()
-	}
-	f, err := c.command(m)
-	// Only a reviewed topic, never the payload or a driver error.
-	defer func() {
-		// Nor again and again: whoever sends them could fill the journal.
-		if known, ok := c.commands[m.Topic]; ok && c.notify != nil && err != nil && time.Since(c.refused[m.Topic]) > refusalsApart {
-			c.refused[m.Topic] = time.Now()
-			c.notify("refused command: " + c.targets[known.target].Name + " " + known.Key)
-		}
-	}()
-	if err != nil {
-		return err
-	}
-	// Interrupt just this owner. Reads of the other TVs carry on. The
-	// publisher ignores any wakeup from the interrupted observation.
-	scene := f.Component == "scene"
-	if scene {
-		// A scene may touch several reviewed devices. An earlier status
-		// read must not overwrite the result on a linked speaker.
-		for i := range c.active {
-			c.interrupt(i)
-		}
-	} else {
-		c.interrupt(f.target)
-	}
-	if c.ctx.Err() != nil {
-		return c.ctx.Err()
-	}
-	if !c.authorized(f.target) {
-		err = ErrReview
-		return err
-	}
-	// Draining a cancelled read can itself take the rest of the
-	// command window. Never start such a late action.
-	if !m.fresh() {
-		c.refreshAll()
-		err = ErrRefused
-		return err
-	}
-	run, cancel := context.WithTimeout(c.ctx, 8*time.Second)
-	defer cancel()
-	err = c.targets[f.target].Device.Set(run, f.Key, m.Payload)
-	// A timeout can mean a lost reply. Check what the device says, even then.
-	if scene {
-		c.refreshAll()
-	} else {
-		c.refresh(f.target)
-	}
-	if err != nil {
-		return ErrRefused
-	}
-	return nil
 }
 
+// Serve runs a standalone session. Run reuses the slots across reconnects.
 func (x *Bridge) Serve(ctx context.Context, s Session, interval time.Duration) error {
+	w := newWrites(len(x.targets))
+	defer w.join()
+	return x.serve(ctx, s, interval, w)
+}
+
+func (x *Bridge) serve(ctx context.Context, s Session, interval time.Duration, w *writes) error {
 	defer s.Close()
 	if interval < 10*time.Second {
 		return errors.New("poll at most once per ten seconds")
@@ -214,18 +198,23 @@ func (x *Bridge) Serve(ctx context.Context, s Session, interval time.Duration) e
 		defer cancel()
 		_ = x.Shutdown(short, s)
 	}()
+	// The broker can deliver a press as soon as we subscribe, while
+	// discovery is still being published. Count a sleep in that gap too.
+	clock := clocks{start: now()}
 	if err := x.start(ctx, s); err != nil {
 		return err
 	}
-	c := x.cycle(ctx, s)
+	c := x.session(ctx, s, w)
+	c.lost = s.Lost()
 	defer c.finish()
 	if x.connected != nil {
 		x.connected()
 	}
-	c.refreshAll()
+	if err := c.initialRead(); err != nil {
+		return err
+	}
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
-	clock := clocks{start: now()}
 	for {
 		if clock.slept() {
 			return ErrLink
@@ -240,6 +229,10 @@ func (x *Bridge) Serve(ctx context.Context, s Session, interval time.Duration) e
 		case <-c.again:
 			c.again = nil
 			if err := c.welcome(); err != nil {
+				return err
+			}
+		case result := <-c.done:
+			if err := c.complete(result); err != nil {
 				return err
 			}
 		case <-c.wake:
@@ -260,7 +253,7 @@ func (x *Bridge) Serve(ctx context.Context, s Session, interval time.Duration) e
 			if clock.slept() {
 				return ErrLink
 			}
-			if err := c.receive(m); err != nil && !errors.Is(err, ErrRefused) {
+			if err := c.enqueue(m); err != nil && !errors.Is(err, ErrRefused) {
 				return err
 			}
 		}

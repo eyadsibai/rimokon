@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"syscall"
@@ -78,7 +79,7 @@ func (Paho) Connect(ctx context.Context, p Profile, will Will) (Session, error) 
 		return nil, errConnect
 	}
 	live, cancel := context.WithCancel(context.Background())
-	s := &connection{messages: make(chan Message, 8), ctx: live, cancel: cancel, will: will}
+	s := &connection{messages: make(chan Message), ctx: live, cancel: cancel, will: will}
 	// The MQTT 3.1.1 connection has a stable client ID, no persistent
 	// subscription, no queued actions and no library background reconnect.
 	id := fmt.Sprintf("rk%x", sha256.Sum256([]byte(will.Topic)))[:23]
@@ -108,17 +109,6 @@ func (Paho) Connect(ctx context.Context, p Profile, will Will) (Session, error) 
 			return in, nil
 		}).
 		SetConnectionLostHandler(func(paho.Client, error) { cancel() })
-	opts.SetDefaultPublishHandler(func(_ paho.Client, m paho.Message) {
-		if len(m.Payload()) > 256 || len(m.Topic()) > 384 {
-			return
-		}
-		msg := Message{Topic: m.Topic(), Payload: string(m.Payload()), At: time.Now(), Retained: m.Retained(), Duplicate: m.Duplicate(), QoS: m.Qos()}
-		select {
-		case s.messages <- msg:
-		case <-live.Done():
-		default:
-		} // Never block the protocol loop on a device.
-	})
 	s.client = paho.NewClient(opts)
 	token := s.client.Connect()
 	if wait(ctx, token) != nil {
@@ -202,7 +192,18 @@ func (c *connection) Subscribe(ctx context.Context, topics []string) error {
 	if in := c.in.Load(); in != nil {
 		in.topics.Store(int32(len(requested)))
 	}
-	token := c.client.SubscribeMultiple(requested, nil)
+	inbox := make(chan Message)
+	go c.forward(inbox)
+	token := c.client.SubscribeMultiple(requested, func(_ paho.Client, m paho.Message) {
+		if _, ok := requested[m.Topic()]; !ok || len(m.Payload()) > 256 || len(m.Topic()) > 384 {
+			return
+		}
+		msg := Message{Topic: m.Topic(), Payload: string(m.Payload()), At: time.Now(), Retained: m.Retained(), Duplicate: m.Duplicate(), QoS: m.Qos()}
+		select {
+		case inbox <- msg:
+		case <-c.ctx.Done():
+		}
+	})
 	if err := wait(ctx, token); err != nil {
 		return err
 	}
@@ -216,4 +217,60 @@ func (c *connection) Subscribe(ctx context.Context, topics []string) error {
 		}
 	}
 	return nil
+}
+
+// Discovery and state writes can be waiting for an acknowledgement. Never
+// block the MQTT reader on that same acknowledgement, or discard the final
+// command in a burst. Only literal subscriptions reach this handoff.
+func (c *connection) forward(inbox <-chan Message) {
+	var pending []Message
+	for {
+		var out chan Message
+		var first Message
+		if len(pending) > 0 {
+			out, first = c.messages, pending[0]
+		}
+		select {
+		case <-c.ctx.Done():
+			return
+		case out <- first:
+			pending = slices.Delete(pending, 0, 1)
+		case m := <-inbox:
+			pending = handoff(pending, m)
+		}
+	}
+}
+
+// Subscriptions are exact and commands end in /DEVICE/FIELD/set.
+// Limit each device separately, including while the bridge publishes.
+func handoff(pending []Message, m Message) []Message {
+	path := strings.TrimSuffix(m.Topic, "/set")
+	room := path[:strings.LastIndexByte(path, '/')+1]
+	slider := strings.HasSuffix(m.Topic, "/volume/set")
+	volume := Field{Component: "number", Max: 100}
+	if slider && !volume.Accepts(m.Payload) {
+		return pending
+	}
+	first, n := -1, 0
+	for i, prev := range pending {
+		if !strings.HasPrefix(prev.Topic, room) {
+			continue
+		}
+		if prev.Topic == m.Topic && (slider || m.Topic == birth) {
+			if m.Retained || m.Duplicate || m.QoS != 0 {
+				return pending
+			}
+			m.dropped = prev.dropped
+			return append(slices.Delete(pending, i, i+1), m)
+		}
+		if first < 0 {
+			first = i
+		}
+		n++
+	}
+	if n == maxWaiting {
+		m.dropped = pending[first].Topic
+		pending = slices.Delete(pending, first, first+1)
+	}
+	return append(pending, m)
 }

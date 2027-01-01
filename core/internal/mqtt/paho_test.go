@@ -2,7 +2,12 @@ package mqtt
 
 import (
 	"context"
+	"crypto/tls"
+	"encoding/pem"
+	"errors"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -93,5 +98,63 @@ func TestPahoSealedSession(t *testing.T) {
 				t.Fatal("no disconnect")
 			}
 		})
+	}
+}
+
+// The plaintext peer in the refusal table can't prove TLS verification.
+// A genuine TLS handshake must fail before the broker sees an MQTT login.
+func TestLoginWaitsForATrustedBrokerCertificate(t *testing.T) {
+	sandbox(t)
+	keys := httptest.NewTLSServer(nil)
+	defer keys.Close()
+	for _, trust := range []bool{false, true} {
+		b, err := sim.Start()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer b.Close()
+		b.Listener = tls.NewListener(b.Listener, keys.TLS)
+		go b.Serve()
+		opts := map[string]any{}
+		if trust {
+			path := filepath.Join(t.TempDir(), "private.pem")
+			if err := os.WriteFile(path, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: keys.Certificate().Raw}), 0600); err != nil {
+				t.Fatal(err)
+			}
+			opts["ca_file"] = path
+		}
+		p, err := testProfile(t, "mqtts://"+b.Addr().String(), opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), 7*time.Second)
+		defer cancel()
+		c, err := Paho{}.Connect(ctx, p, Will{Topic: root + "/test/available", Payload: "offline", Retained: true})
+		if !trust {
+			if err == nil {
+				c.Close()
+				t.Fatal("accepted the untrusted broker")
+			}
+			if !errors.Is(err, errTLS) || strings.Contains(err.Error(), p.Password) {
+				t.Fatalf("not a safe trust error: %v", err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer c.Close()
+		if err := c.Publish(ctx, root+"/test/available", "offline", true); err != nil {
+			t.Fatal(err)
+		}
+		c.Close()
+		select {
+		case err := <-b.Done:
+			if err != nil {
+				t.Fatal(err)
+			}
+		case <-ctx.Done():
+			t.Fatal("a trusted broker got no clean disconnect")
+		}
 	}
 }

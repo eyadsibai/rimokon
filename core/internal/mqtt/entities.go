@@ -30,6 +30,7 @@ type Target struct {
 	Export
 	Device Device
 	Fields []Field
+	Uses   []string // other exported endpoints this action touches, as kind/name
 }
 
 type Field struct {
@@ -89,6 +90,7 @@ type entity struct {
 }
 
 func (x *Bridge) build(session string) {
+	x.retired = make([]bool, len(x.targets))
 	x.fields = nil
 	x.commands = map[string]entity{}
 	x.observed = map[string]string{}

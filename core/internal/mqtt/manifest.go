@@ -67,10 +67,12 @@ func readManifest(path, broker string) (manifest, error) {
 	if !token(m.Installation) {
 		return manifest{}, errors.New("invalid MQTT installation ID")
 	}
+	seen := map[string]bool{}
 	for _, t := range m.Approved {
-		if !token(t.ID) {
-			return manifest{}, errors.New("invalid MQTT device ID")
+		if !token(t.ID) || seen[t.ID] {
+			return manifest{}, errors.New("invalid or repeated MQTT device ID")
 		}
+		seen[t.ID] = true
 	}
 	for _, name := range m.Topics {
 		if !ownedTopic(m.Installation, name) {
