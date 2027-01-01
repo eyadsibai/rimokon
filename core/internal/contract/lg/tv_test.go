@@ -55,7 +55,7 @@ func TestSpeakerLinked_ASpeakerTheConfigPicks(t *testing.T) {
 
 func (h *home) wantSpeakerCommands() {
 	h.t.Helper()
-	err := "speaker: (?:can't reach 127\\.0\\.0\\.9 \\(HEOS, port 1255\\): [^\\n]+|127\\.0\\.0\\.9 didn't answer \\(HEOS, port 1255\\))\\n"
+	err := "beam: (?:can't reach 127\\.0\\.0\\.9 \\(HEOS, port 1255\\): [^\\n]+|127\\.0\\.0\\.9 didn't answer \\(HEOS, port 1255\\))\\n"
 	for _, args := range [][]string{{"vol"}, {"mute"}} {
 		h.Beam(args...).WantMatch(1, "", err)
 		h.wantVolume(12, false)

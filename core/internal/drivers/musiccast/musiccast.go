@@ -23,7 +23,7 @@ import (
 )
 
 func init() {
-	device.RegisterSpeaker("musiccast", device.SpeakerKind{New: New, Port: defaultPort, ID: ID, Search: "urn:schemas-upnp-org:device:MediaRenderer:1",
+	device.RegisterSpeaker("musiccast", device.SpeakerKind{Label: "MusicCast speaker", New: New, Port: defaultPort, ID: ID, Search: "urn:schemas-upnp-org:device:MediaRenderer:1",
 		ListsModes: true, SaysMode: true, SetsMode: true})
 }
 

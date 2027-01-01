@@ -45,7 +45,6 @@ var kindNames = []struct {
 	}},
 	{"the kinds' and speakers' words in rimokon tv, vol and mute: this is their table", []string{
 		"cli/voice.go voices: roku lg samsung chromecast chromecast dlna dlna cec androidtv androidtv",
-		"cli/speaker.go speakerVoices: sonos sonos heos musiccast",
 	}},
 	{"the steps that setup takes the user through to pair each kind; DLNA says it's there by its state", []string{
 		"cli/setup_pair.go beam.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",

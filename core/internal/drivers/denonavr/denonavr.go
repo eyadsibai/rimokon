@@ -39,7 +39,7 @@ func MatchesMaker(lower string) bool {
 }
 
 func init() {
-	device.RegisterSpeaker("denon-avr", device.SpeakerKind{New: New, Port: DefaultPort, NativeDB: true, ControlOnly: true,
+	device.RegisterSpeaker("denon-avr", device.SpeakerKind{Label: "AV receiver", New: New, Port: DefaultPort, NativeDB: true, ControlOnly: true,
 		Probe: Probe, ProbeName: "Denon/Marantz AV receiver", ProbeMaker: MatchesMaker,
 		ValidInput: ValidInput, ValidMode: ValidMode, ListsModes: true, SaysMode: true, SetsMode: true,
 		Knock: Knock, Search: "urn:schemas-upnp-org:device:MediaRenderer:1"})

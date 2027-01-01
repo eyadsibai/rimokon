@@ -87,7 +87,7 @@ func TestSpeaker_LinkedButOff(t *testing.T) {
 
 	h.reset()
 	addr := regexp.QuoteMeta(nowhere)
-	err := `speaker: (?:can't reach ` + addr + ` \(HEOS, port 1255\): [^\n]+|` + addr + ` didn't answer \(HEOS, port 1255\))\n`
+	err := `beam: (?:can't reach ` + addr + ` \(HEOS, port 1255\): [^\n]+|` + addr + ` didn't answer \(HEOS, port 1255\))\n`
 	h.Beam("vol", "20").WantMatch(1, "", err)
 	h.wantNoMessages()
 	h.wantVolume(30, false)

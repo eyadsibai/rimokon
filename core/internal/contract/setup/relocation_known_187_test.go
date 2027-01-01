@@ -64,9 +64,9 @@ type knownKind struct {
 
 var knownKinds = []knownKind{
 	{"chromecast", "tv", "5bb2a2d0-7c3b-11ee-b962-0242ac120002", "5bb2a2d0-7c3b-11ee-b962-0242ac120003", "", 8009, "Cast device", "chromecast"},
-	{"sonos", "speaker", "RINCON_020000000051", "RINCON_020000000052", "urn:schemas-upnp-org:device:ZonePlayer:1", 1400, "speaker", "sonos"},
-	{"heos", "speaker", "-51", "52", heosST, 1255, "speaker", "speaker"},
-	{"musiccast", "speaker", "020000000051", "020000000052", "urn:schemas-upnp-org:device:MediaRenderer:1", 8080, "speaker", "speaker"},
+	{"sonos", "speaker", "RINCON_020000000051", "RINCON_020000000052", "urn:schemas-upnp-org:device:ZonePlayer:1", 1400, "speaker", "beam"},
+	{"heos", "speaker", "-51", "52", heosST, 1255, "speaker", "beam"},
+	{"musiccast", "speaker", "020000000051", "020000000052", "urn:schemas-upnp-org:device:MediaRenderer:1", 8080, "speaker", "beam"},
 }
 
 // device is one of the kind, with this id.
