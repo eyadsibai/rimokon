@@ -70,10 +70,10 @@ func TestPage_ShowsAPresentation(t *testing.T) {
 	text := pageText(t)
 	code := pageSection(t, text, "function el(tag", "let switching") + pageSection(t, text, "// ---- the cast", "// ---- end of the cast")
 	out, err := exec.Command(node, "-e", pageCard+code+`
-const say = () => [$("now").hidden, $("now-state").textContent, $("now-title").textContent, $("now-bar").style.width,
+const say = () => [$("now").hidden, $("now-state").textContent + $("now-more").textContent, $("now-title").textContent, $("now-bar").style.width,
   buttons.filter((b) => !b.hidden).map((b) => b.dataset.cast + (b.disabled ? "-" : "")).join(" "),
   $("now-group").hidden ? "" : $("now-group").textContent].join("|");
-showCast({ state: "error", title: "a.mp4", message: "no" });
+showCast({ state: "error", title: "a.mp4", message: "no", index: 1, queue: [{}, {}] });
 showPages({ page: 1, pages: 4, tvs: ["living"] }); console.log(say());
 showPages({ page: 4, pages: 4, tvs: ["living", "<b>"] }); console.log(say());
 showCast({ state: "playing", title: "a.mp4", duration: 60, position: 30 }); console.log(say());
