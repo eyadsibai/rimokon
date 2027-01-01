@@ -494,10 +494,12 @@ func (s *Sim) fetchVideo(ctx context.Context, link string) int {
 			return 0
 		}
 	} else {
-		count, err = io.CopyN(io.Discard, resp.Body, 65536)
-		if err != nil && err != io.EOF {
+		var head []byte
+		if head, err = io.ReadAll(io.LimitReader(resp.Body, 65536)); err != nil {
 			return 0
 		}
+		count = int64(len(head))
+		s.player.Starts(link, head)
 	}
 	if s.opts.Demo != nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		s.demoBytes.Add(count)

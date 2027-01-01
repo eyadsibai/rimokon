@@ -3,6 +3,7 @@
 package simkit
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"html"
@@ -80,6 +81,7 @@ type PlayerState struct {
 	ActionTimes [][2]any `json:"action_times"` // the action, and when (Monotonic)
 	Fetches     []Fetch  `json:"fetches"`
 	Refuse      bool     `json:"refuse"`
+	Soundless   bool     `json:"soundless,omitempty"` // the video it has is an MP4 without a sound track
 }
 
 // Fetch is a video the TV fetched: the HTTP status (0: no answer), the bytes read, when it
@@ -112,6 +114,7 @@ type Player struct {
 	clockStands              bool // test control: report the base instead of the clock
 	transport, uri, duration string
 	length                   time.Duration // the video's, from the video itself (0: not known)
+	soundless                bool          // it's an MP4 without a sound track
 	playedAt                 time.Time
 	base                     time.Duration // where playback was when its clock last started
 	asked                    time.Duration // where it says it is until its clock starts (LandsOn; 0: at base)
@@ -141,7 +144,7 @@ func (p *Player) Closed() bool { return p.ctx.Err() != nil }
 func (p *Player) Clear() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.transport, p.uri, p.duration, p.length, p.base = "NO_MEDIA_PRESENT", "", "", 0, 0
+	p.transport, p.uri, p.duration, p.length, p.base, p.soundless = "NO_MEDIA_PRESENT", "", "", 0, 0, false
 	p.actions, p.times, p.fetches = nil, nil, nil
 }
 
@@ -196,6 +199,16 @@ func (p *Player) Lasts(link string, d time.Duration) {
 	}
 }
 
+// Starts is for the start of what it fetched from link.
+func (p *Player) Starts(link string, head []byte) {
+	sound, known := MP4Sound(head)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.uri == link {
+		p.soundless = known && !sound
+	}
+}
+
 // GoesOnLate has the clock of the video that's playing go on from where it is d from now: as a
 // TV that has just been taken there does (LG, #645).
 func (p *Player) GoesOnLate(d time.Duration) {
@@ -232,7 +245,7 @@ func (p *Player) State() PlayerState {
 	defer p.mu.Unlock()
 	p.over()
 	st := PlayerState{State: p.transport, URI: p.uri, Position: p.position(), Actions: append([]string{}, p.actions...),
-		ActionTimes: [][2]any{}, Fetches: []Fetch{}, Refuse: p.refuse}
+		ActionTimes: [][2]any{}, Fetches: []Fetch{}, Refuse: p.refuse, Soundless: p.soundless}
 	for i, a := range p.actions {
 		st.ActionTimes = append(st.ActionTimes, [2]any{a, p.times[i]})
 	}
@@ -323,6 +336,7 @@ func (p *Player) Do(action, body string) (int, string) {
 			return 500, Fault(714, "Illegal MIME-type")
 		}
 		p.uri, p.transport, p.base, p.duration, p.length = arg("CurrentURI"), "STOPPED", 0, "", 0
+		p.soundless = false
 		if m := durationAttr.FindStringSubmatch(arg("CurrentURIMetaData")); m != nil {
 			p.duration = m[1]
 		}
@@ -429,7 +443,9 @@ func (p *Player) fetch(link string, f *Fetch) {
 		defer p.mu.Unlock()
 		f.Bytes += int64(n)
 	}}
-	p.Lasts(link, mp4Length(body))
+	head, _ := io.ReadAll(io.LimitReader(body, 64*1024))
+	p.Starts(link, head)
+	p.Lasts(link, mp4Length(io.MultiReader(bytes.NewReader(head), body)))
 	io.Copy(io.Discard, body)
 }
 

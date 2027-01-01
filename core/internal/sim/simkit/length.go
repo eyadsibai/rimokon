@@ -40,6 +40,38 @@ func mp4Length(r io.Reader) time.Duration {
 	}
 }
 
+// MP4Sound reads the start of an MP4: whether it has a sound track. known is false when its description isn't
+// whole in that, or it isn't one.
+func MP4Sound(head []byte) (sound, known bool) {
+	movie := boxes(head, "moov")
+	if len(movie) != 1 {
+		return false, false
+	}
+	for _, track := range boxes(movie[0], "trak") {
+		for _, media := range boxes(track, "mdia") {
+			for _, handler := range boxes(media, "hdlr") { // its version and flags, four bytes of nothing, and its kind
+				sound = sound || len(handler) >= 12 && string(handler[8:12]) == "soun"
+			}
+		}
+	}
+	return sound, true
+}
+
+// boxes are what's in the boxes of this name in b, without one that b has only the start of.
+func boxes(b []byte, name string) (found [][]byte) {
+	for len(b) >= 8 {
+		size := int64(binary.BigEndian.Uint32(b))
+		if size < 8 || size > int64(len(b)) {
+			return found
+		}
+		if string(b[4:8]) == name {
+			found = append(found, b[8:size])
+		}
+		b = b[size:]
+	}
+	return found
+}
+
 // WAVLength reads the start of a WAV file: how many bytes a second it has, and how long it is by its
 // header. ok is false for anything else.
 func WAVLength(head []byte) (rate int, lasts time.Duration, ok bool) {

@@ -68,6 +68,9 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	if err != nil || !strings.HasSuffix(u.Path, ".mp4") || len(u.Path) < 24 || st.State != "PAUSED_PLAYBACK" || len(st.Fetches) == 0 {
 		t.Fatalf("message film was not fetched and held: %s", st.State)
 	}
+	if st.Notice != "" {
+		t.Errorf("the TV writes %q over the message", st.Notice)
+	}
 	h.Beam("-t", "other", "message", "--clear").Want(0, "", "")
 	if p.Ended() || tv.State().DLNA.State != "PAUSED_PLAYBACK" {
 		t.Fatal("clear on a different TV ended this message")

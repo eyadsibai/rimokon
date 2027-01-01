@@ -356,8 +356,12 @@ type DLNAState struct {
 	State   string   `json:"state"`
 	URI     string   `json:"uri"`
 	Actions []string `json:"actions"`
-	Fetches []int    `json:"fetches"` // the HTTP status of each video fetched (0: no answer)
+	Fetches []int    `json:"fetches"`          // the HTTP status of each video fetched (0: no answer)
+	Notice  string   `json:"notice,omitempty"` // what it writes over the video it has
 }
+
+// NoSoundNotice is what an LG writes over a video without a sound track, for some seconds from its start.
+const NoSoundNotice = "This video does not support audio."
 
 // Sim is a running simulated TV.
 type Sim struct {
@@ -775,6 +779,9 @@ func (s *Sim) state() State {
 	if s.opts.DLNA {
 		p := s.player.State()
 		st.DLNA = &DLNAState{State: p.State, URI: p.URI, Actions: slices.Clone(s.actions), Fetches: []int{}}
+		if p.Soundless {
+			st.DLNA.Notice = NoSoundNotice
+		}
 		for _, f := range p.Fetches {
 			if f.Done {
 				st.DLNA.Fetches = append(st.DLNA.Fetches, f.Status)
