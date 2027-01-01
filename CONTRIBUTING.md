@@ -267,6 +267,7 @@ The protocol simulators are native Go packages ([#197](https://github.com/eyadsi
 - [Sonos](core/internal/sim/sonos): `sonos.Start`, `core/cmd/sonos-sim --port 0`, SOAP headers, descriptions, paths, arguments and simulator error modes.
 - [HEOS](core/internal/sim/heos): `heos.Start`, `core/cmd/heos-sim`, newline-delimited TCP commands and controllable HTTP state.
 - [MusicCast](core/internal/sim/musiccast): `musiccast.Start`, `core/cmd/musiccast-sim`, recorded HTTP actions, argument and error modes.
+- [Denon and Marantz receivers](core/internal/sim/denonavr): `denonavr.Start`, `core/cmd/denonavr-sim --port 0`, IP Control's commands over TCP, with one connection at a time and commands dropped when they come too fast.
 - [Google Cast](core/internal/sim/cast): `cast.Start`, `core/cmd/cast-sim --host 127.0.0.1`. CASTV2 TLS on 8009, Eureka HTTPS on 8443 and HTTP/control on 8008. `TestParity_Cast` compares the frozen former simulator's literal wire replies, Eureka JSON, media sessions, broadcasts, malformed/refused connections and playback clock. See [its archived provenance](core/internal/sim/cast/testdata/provenance.md).
 
 Run recorded parity through the native suite in a private network:
