@@ -9,17 +9,24 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
 // What beam's own pipe needs (cli/pipe.go), which holds a session open for as long as a remote is shown.
 
-const pollEvery = 2 * time.Second
+const (
+	pollEvery = 2 * time.Second
+	// comeOnWait is how long a TV that has just come on may take to open the remote control, while the pipe
+	// does nothing else. One that's still starting takes longer, and the next key tries again.
+	comeOnWait = 3 * time.Second
+)
 
 // PollEvery is how often the pipe asks whether the TV is on (device.PowerPoller).
 func (s *session) PollEvery() time.Duration { return pollEvery }
 
 // PowerOn says whether the TV is on, from REST. Once it is, the remote control's connection is opened, so
-// that the first key goes as quickly as those after it, and a TV that isn't paired asks at once.
+// that the first key goes as quickly as those after it, and a TV that isn't paired asks at once. One that
+// comes on later doesn't ask by itself, as nobody here did anything: a key has it ask.
 func (s *session) PowerOn(ctx context.Context) (bool, error) {
 	first := !s.polled
 	h := s.d.now()
@@ -47,10 +54,14 @@ func (s *session) PowerOn(ctx context.Context) (bool, error) {
 	switch {
 	case !s.on:
 		s.drop() // it takes no keys now, whether or not the TV has said goodbye
-	case !was:
-		if _, err := s.open(ctx); err != nil && first {
+	case first:
+		if _, err := s.open(ctx); err != nil {
 			return false, openErr(h, err)
-		} // a TV that's still starting: the next key tries again
+		}
+	case !was:
+		ctx, cancel := context.WithTimeout(pair.ByItself(ctx), comeOnWait)
+		defer cancel()
+		s.open(ctx)
 	}
 	return s.on, nil
 }
