@@ -36,13 +36,13 @@ func parseDB(arg string) (device.DecibelVolume, error) {
 
 func (c *speakerCommand) receiverVolume(ctx context.Context, args []string) int {
 	if len(args) > 1 {
-		return c.usage(dbUsage, 2)
+		return c.usage(dbUsage)
 	}
 	var to device.DecibelVolume
 	if len(args) == 1 && args[0] != "up" && args[0] != "down" {
 		var problem error
 		if to, problem = parseDB(args[0]); problem != nil {
-			return c.usage(problem.Error(), 2)
+			return c.usage(problem.Error())
 		}
 	}
 	if err := c.find(ctx, true); err != nil {
@@ -109,7 +109,7 @@ func (b *beam) receiverCommand(ctx context.Context, args []string, tvKind string
 		return b.speakerSetupError(cfg)
 	}
 	if c.setup != nil {
-		return c.usage(c.setup.Error(), 2)
+		return c.usage(c.setup.Error())
 	}
 	err := c.find(ctx, true)
 	if err != nil {

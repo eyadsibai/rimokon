@@ -74,7 +74,7 @@ func (b *beam) speakerMode(ctx context.Context, args []string, tvKind string, sp
 		return c.noSuchMode(name)
 	}
 	if c.setup != nil {
-		return c.usage(c.setup.Error(), c.voice.badCode)
+		return c.usage(c.setup.Error())
 	}
 	if err := c.find(ctx, true); err != nil {
 		return c.fail(err)
@@ -127,5 +127,5 @@ func (b *beam) speakerMode(ctx context.Context, args []string, tvKind string, sp
 }
 
 func (c *speakerCommand) noSuchMode(name string) int {
-	return c.usage(fmt.Sprintf("there's no sound mode called %q here; rimokon speaker mode lists them", name), 2)
+	return c.usage(fmt.Sprintf("there's no sound mode called %q here; rimokon speaker mode lists them", name))
 }
