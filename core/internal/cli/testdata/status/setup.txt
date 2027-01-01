@@ -159,7 +159,8 @@ another than the default, with a receiver, --json
         "input": "CD",
         "sound_mode": "STEREO",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -216,7 +217,8 @@ another than the default, with a receiver, --json
         "input": "CD",
         "sound_mode": "STEREO",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "contextual": {
         "mode": "basic",
@@ -277,7 +279,8 @@ another than the default, with a receiver that's gone, --json
         "input": "",
         "sound_mode": "",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -334,7 +337,8 @@ another than the default, with a receiver that's gone, --json
         "input": "",
         "sound_mode": "",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "contextual": {
         "mode": "basic",
@@ -683,7 +687,8 @@ a TV by its address, and only a receiver set up, --json
         "input": "CD",
         "sound_mode": "STEREO",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -715,7 +720,8 @@ a TV by its address, and only a receiver set up, --json
         "input": "CD",
         "sound_mode": "STEREO",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "contextual": {
         "mode": "basic",
@@ -772,7 +778,8 @@ only a receiver, --json
         "input": "CD",
         "sound_mode": "STEREO",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -804,7 +811,8 @@ only a receiver, --json
         "input": "CD",
         "sound_mode": "STEREO",
         "kind_name": "Denon/Marantz",
-        "can_level": false
+        "can_level": false,
+        "can_group": false
       },
       "contextual": {
         "mode": "speaker",

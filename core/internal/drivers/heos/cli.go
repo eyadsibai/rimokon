@@ -145,7 +145,8 @@ func (c *conn) command(name string, attrs ...string) (map[string]string, any, er
 		if head.Has("message") {
 			message = jsonv.Str(head.Get("message"))
 		}
-		if said != name || strings.HasPrefix(message, "command under process") {
+		// The answers to group/... are called player/... in the spec's own examples (4.3)
+		if said != name && said != strings.Replace(name, "group/", "player/", 1) || strings.HasPrefix(message, "command under process") {
 			continue // an event, or the real answer is still to come
 		}
 		fields := messageFields(message)

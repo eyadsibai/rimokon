@@ -79,18 +79,23 @@ func (s *Sim) respond(name string, q map[string]string, pad string) string {
 	if name == "player/get_players" {
 		players := []any{}
 		for _, p := range s.players {
-			if s.stringPIDs {
+			if at, _ := s.groupOf(pid(p)); s.stringPIDs || at >= 0 {
 				c := py.NewObject()
 				for _, k := range p.Keys {
 					c.Set(k, p.Get(k))
 				}
-				p = c.Set("pid", pid(p))
+				c.Set("pid", s.sent(p))
+				if at >= 0 {
+					c.Set("gid", s.sent(s.player(s.groups[at][0])))
+				}
+				p = c
 			}
 			players = append(players, p)
 		}
 		return reply("", players, "success", pad)
 	}
-	if !strings.HasPrefix(name, "player/") || !slices.Contains(commands, name) {
+	grouping := s.grouping && strings.HasPrefix(name, "group/")
+	if !grouping && !slices.Contains(commands, name) {
 		return reply("eid=1&text=Unrecognized Command", nil, "fail", pad)
 	}
 	if s.refuse != nil {
@@ -99,6 +104,9 @@ func (s *Sim) respond(name string, q map[string]string, pad string) string {
 			parts = append(parts, k+"="+quote(py.Str(s.refuse.Get(k))))
 		}
 		return reply(strings.Join(parts, "&"), nil, "fail", pad)
+	}
+	if grouping {
+		return s.grouped(name, q, pad)
 	}
 	id := q["pid"]
 	if !slices.ContainsFunc(s.players, func(p *py.Object) bool { return pid(p) == id }) {

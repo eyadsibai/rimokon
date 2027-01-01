@@ -22,6 +22,8 @@
 //   - POST /DeviceProperties/Control: GetHouseholdID, GetZoneAttributes, GetZoneInfo;
 //   - GET /xml/<Service>1.xml: each service's SCPD, the actions above and their arguments.
 //
+// In a House it also takes SetAVTransportURI (x-rincon: only) and BecomeCoordinatorOfStandaloneGroup.
+//
 // With Set's "eq" it's a home theatre player: GetEQ and SetEQ, for night sound and speech
 // enhancement. An EQType it hasn't is refused with 402. What a real one says to that isn't
 // written down anywhere, so a client may go by the refusal only, and not by its number.
@@ -167,6 +169,7 @@ type Sim struct {
 	muted                    bool
 	playback                 string
 	group                    []groupMember
+	house                    *Household
 	track                    *Track
 	subscribed, unsubscribed int
 	errors                   *py.Object // action: its code (py.Number), in the order given

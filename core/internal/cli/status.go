@@ -174,7 +174,8 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 			Set("power", power).Set("input", input).Set("sound_mode", mode)
 	}
 	if hasSpeaker {
-		speaker.Set("kind_name", speakerBrand(spk.Kind)).Set("can_level", !device.AboutSpeaker(spk.Kind).NativeDB)
+		speaker.Set("kind_name", speakerBrand(spk.Kind)).Set("can_level", !device.AboutSpeaker(spk.Kind).NativeDB).
+			Set("can_group", len(groupMates(spk, c.settings)) > 0)
 	}
 	setNext(speaker, "speaker", speakerID)
 	tvs := []any{}

@@ -198,6 +198,25 @@ The same line works in a scene, and in an [activity](#activities) with a linked 
 
 HEOS speakers have no sound modes in their published protocol, and there's no published way to read or set them on the TVs that Rimokon drives. Tested only with simulated speakers.
 
+### Speakers that play together
+
+Sonos speakers can play the same together, and so can HEOS ones. `rimokon speaker group` lists your other speakers of that kind, and marks the ones that play along with `*`. `join` has a speaker play what another one plays, and `leave` has it play on its own again:
+
+```sh
+rimokon -s den speaker group
+rimokon -s kitchen speaker join den
+rimokon -s kitchen speaker leave
+rimokon -s den speaker group --json
+```
+
+After the second line the kitchen plays what the den plays, along with every speaker that did so already. What the kitchen played before stops, and each speaker keeps its own volume. The command ends once the speakers say that it's so, which can take a few seconds.
+
+If you take out the speaker that leads the group, the one the others joined, Sonos speakers play on without it. A HEOS group ends then, as HEOS has no way to hand it to another speaker.
+
+The list also names speakers in the group that you haven't set up here. A speaker that's off or in another system can't join, and neither can half of a stereo pair: group its other half. In JSON, each of your speakers has `with`, whether it plays along, and `can_join`; `others` has the names of the rest.
+
+Yamaha MusicCast speakers and receivers on IP Control can't be grouped: the protocol documents that Rimokon follows for them have no groups. Tested only with simulated speakers.
+
 ### Several TVs and speakers
 
 Set up as many TVs and speakers as you have; `rimokon setup` offers to do all the TVs it finds at once. A speaker is set up the same way, even with the TV off (`rimokon setup <speaker ip>` works too): it's saved, and the current TV is offered the link. Commands go to one TV, the current one, and its linked speaker:
@@ -213,7 +232,7 @@ Set up as many TVs and speakers as you have; `rimokon setup` offers to do all th
 | `rimokon -s kitchen vol 20` | Sends one command to another speaker |
 | `rimokon forget bedroom` | Removes a TV, its pairing key and its sleep timer |
 
-A speaker on its own is a complete setup. Use `rimokon -s kitchen vol 20`, `rimokon -s kitchen mute` and `rimokon -s kitchen unmute` without a TV. In a speaker-only home, `rimokon status --json` reports `setup.configured: true`, all configured speakers in `speakers`, and the first configured speaker in `speaker` unless `-s` picks another. Ordinary `rimokon vol`, `rimokon mute` and `rimokon unmute` follow that same first speaker. An explicit `LGTV_HOST` still selects the TV. The `speaker.can_play_pause` flag reports whether native transport commands are available, `speaker.kind_name` is what to call its kind, such as `Sonos` or `Denon/Marantz`, and `speaker.can_level` says whether it takes a level from 0 to 100. The Mac app, the Omarchy panel and the Linux remote can each select any configured speaker independently of the TV. With no saved TV and no reachable explicit TV host, they start on the first speaker and hide the TV's controls.
+A speaker on its own is a complete setup. Use `rimokon -s kitchen vol 20`, `rimokon -s kitchen mute` and `rimokon -s kitchen unmute` without a TV. In a speaker-only home, `rimokon status --json` reports `setup.configured: true`, all configured speakers in `speakers`, and the first configured speaker in `speaker` unless `-s` picks another. Ordinary `rimokon vol`, `rimokon mute` and `rimokon unmute` follow that same first speaker. An explicit `LGTV_HOST` still selects the TV. The `speaker.can_play_pause` flag reports whether native transport commands are available, `speaker.kind_name` is what to call its kind, such as `Sonos` or `Denon/Marantz`, `speaker.can_level` says whether it takes a level from 0 to 100, and `speaker.can_group` whether another speaker is set up that it could [play along with](#speakers-that-play-together). The Mac app, the Omarchy panel and the Linux remote can each select any configured speaker independently of the TV. With no saved TV and no reachable explicit TV host, they start on the first speaker and hide the TV's controls.
 
 `rimokon status --all` shows every configured TV and speaker in one table. Linked speakers appear once, alongside stand-alone speakers. Omit the TV name, `-t` and `--speaker` when using `--all`. Rimokon uses the configured addresses regardless of the current selection or command-specific host overrides.
 
@@ -1315,6 +1334,8 @@ rimokon sonos <command>        Sonos control: volume [N], relative_volume N, mut
                                state, play, pause, stop and track also work without it, on the
                                whole group through its coordinator
 rimokon speaker mode [<name>]  list a speaker's sound modes, or set one (--json too)
+rimokon speaker group          list who plays along with a speaker (--json too)
+rimokon speaker join <speaker>  play along with another one; rimokon speaker leave ends that
 rimokon vol [N|up|down]        volume: the TV's own, or the speaker linked to it
                                (Sonos, Denon/Marantz HEOS or Yamaha MusicCast)
 rimokon mute | unmute          mute or unmute the TV or linked speaker

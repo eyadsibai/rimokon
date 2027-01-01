@@ -24,9 +24,9 @@ func ReadGroup(ctx context.Context, ip netip.Addr, uid string) DiscoveryGroup {
 	if err != nil {
 		return DiscoveryGroup{}
 	}
-	group := findGroup(groups, func(member topologyMember) bool {
+	group := findPlace(groups, func(member topologyMember) bool {
 		return member.UID == uid && discoveryAddress(member.Location) == ip
-	})
+	}).group
 	if group == nil || group.Coordinator == "" {
 		return DiscoveryGroup{}
 	}

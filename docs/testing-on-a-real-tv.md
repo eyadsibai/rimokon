@@ -258,6 +258,8 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 | `rimokon mute`, then `rimokon unmute` | The speaker goes quiet, then plays again | `rimokon unmute` |
 | On a Sonos soundbar, `rimokon speaker mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
 | `rimokon speaker mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon speaker mode <what was marked>` |
+| With two Sonos or two HEOS speakers set up, play music on one, then `rimokon -s <other> speaker join <one>` and `rimokon -s <one> speaker group` | Both play the same, in time, and `*` marks the other. The maker's app shows the group too | `rimokon -s <other> speaker leave` |
+| Group them again, then take out the one that the music was on: `rimokon -s <one> speaker leave` | Sonos: the other plays on. HEOS: both stop being a group | `rimokon -s <other> speaker leave`, then play the music again |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
 
 ### A Denon or Marantz IP Control receiver

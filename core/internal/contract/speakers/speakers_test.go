@@ -266,6 +266,7 @@ type speakerJSON struct {
 	CanPlayPause bool   `json:"can_play_pause"`
 	KindName     string `json:"kind_name"`
 	CanLevel     bool   `json:"can_level"`
+	CanGroup     bool   `json:"can_group"`
 }
 
 // kindNames is what people call the kinds here.

@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode [NAME] [--json]"
+const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode [NAME] [--json] | group [--json] | join SPEAKER | leave"
 const dbUsage = "receiver volume takes min, up, down or an explicit dB level (-79.5dB to +18dB in half steps, with an explicit + above 0 dB)"
 
 var dbPattern = lazy.Pattern(`^[+-]?[0-9]{1,2}(?:\.[05])?dB$`)
@@ -88,6 +88,9 @@ func validReceiverAction(kind string, args []string) bool {
 func (b *beam) receiverCommand(ctx context.Context, args []string, tvKind string, spk *config.Dict) int {
 	if len(args) > 0 && args[0] == "mode" {
 		return b.speakerMode(ctx, args[1:], tvKind, spk)
+	}
+	if asksGroup(args) {
+		return b.speakerGroup(ctx, args, spk)
 	}
 	if len(args) < 2 {
 		fmt.Fprintln(b.stderr, receiverUsage)

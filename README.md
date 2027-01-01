@@ -220,7 +220,7 @@ It runs on any Linux and on macOS. Find your TV here:
 | **Any other TV that takes DLNA** | Casting on most models, and volume on most while casting | Power, apps, typing |
 | **A TV plugged into your Linux computer** by HDMI, with [a CEC adapter](docs/install.md#a-tv-over-hdmi-cec) | Power, volume up and down, keys. It needs no network | Apps, YouTube, casting |
 
-It also sets the volume of **Sonos**, **Denon and Marantz (HEOS or IP Control)** and **Yamaha MusicCast** speakers, and [sound modes](docs/using-beam.md#sound-modes) such as night sound on those that have them. A second screen needs [Linux with Hyprland](docs/wireless-screen.md).
+It also sets the volume of **Sonos**, **Denon and Marantz (HEOS or IP Control)** and **Yamaha MusicCast** speakers, and [sound modes](docs/using-beam.md#sound-modes) such as night sound on those that have them. Sonos and HEOS speakers can also [play together](docs/using-beam.md#speakers-that-play-together). A second screen needs [Linux with Hyprland](docs/wireless-screen.md).
 
 We test on a real LG TV. The other kinds are tested with emulators and simulators, so a report from a real one helps a lot. [Tell us about yours](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml), working or not.
 
