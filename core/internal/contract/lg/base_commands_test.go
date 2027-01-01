@@ -180,7 +180,7 @@ func TestLGTVSound_LevelsAndSteps(t *testing.T) {
 	for _, c := range []struct {
 		arg  string
 		want int
-	}{{"up", 13}, {"+", 14}, {"down", 13}, {"-", 12}, {"30", 30}, {"150", 100}, {"0", 0}} {
+	}{{"up", 13}, {"+", 14}, {"down", 13}, {"-", 12}, {"30", 30}, {"100", 100}, {"0", 0}} {
 		h.Beam("tv", "vol", c.arg).Want(0, "", "")
 		h.wantVolume(c.want, false)
 		if c.arg == "30" {
@@ -189,7 +189,7 @@ func TestLGTVSound_LevelsAndSteps(t *testing.T) {
 	}
 	// The seal interprets 1.5 as a numeric IP address outside loopback.
 	for _, bad := range []string{"loud", "-5", "127.5"} {
-		h.Beam("tv", "vol", bad).Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
+		h.Beam("tv", "vol", bad).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
 	}
 }
 

@@ -29,7 +29,7 @@ func TestSound_SetVolume(t *testing.T) {
 	for _, c := range []struct {
 		arg  string
 		want int
-	}{{"30", 30}, {"150", 100}, {"0", 0}, {"007", 7}, {"٣", 3}} {
+	}{{"30", 30}, {"100", 100}, {"0", 0}, {"007", 7}, {"٣", 3}} {
 		h.Beam("vol", c.arg).Want(0, "", "")
 		h.wantVolume(c.want, false)
 	}
@@ -50,17 +50,18 @@ func TestSound_ABadLevel(t *testing.T) {
 	h := newTV(t)
 	// Decimals the seal lets through, above 100 and below: 1.5 reads as an address, 1.0.0.5,
 	// which it refuses (0.5 would be 0.0.0.5, which leads nowhere)
-	for _, arg := range []string{"loud", "-5", "127.5", "0.5", ""} {
-		h.Beam("vol", arg).Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
+	for _, arg := range []string{"loud", "-5", "127.5", "0.5", "150", ""} {
+		h.Beam("vol", arg).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
 	}
 	h.wantVolume(12, false)
 }
 
-func TestSound_TheTVOffSaysSoBeforeABadLevel(t *testing.T) {
+// A mistake in the command is said without asking the TV.
+func TestSound_ABadLevelWithTheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
 	h.Beam("vol").WantMatch(1, "", unreachable(h.host))
-	h.Beam("vol", "loud").WantMatch(1, "", unreachable(h.host))
+	h.Beam("vol", "loud").Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
 }
 
 func TestSound_Refused(t *testing.T) {

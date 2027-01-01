@@ -148,7 +148,7 @@ func TestPostWakeAudioSupersededMuteSaysSo(t *testing.T) {
 	})
 	unmute := h.startAsked("unmute")
 	r := mute.Wait()
-	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nlgtv: mute superseded by a later mute/unmute\n") || r.Out != "" {
+	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nbeam: mute superseded by a later mute/unmute\n") || r.Out != "" {
 		t.Errorf("superseded mute: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	unmute.Wait().Want(0, "", "")

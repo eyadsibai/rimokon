@@ -214,8 +214,9 @@ func TestSound_StepsAreKeys(t *testing.T) {
 
 func TestSound_ABadLevel(t *testing.T) {
 	h := newTV(t)
-	h.Beam("vol", "loud").Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
-	h.Beam("vol", "-5").Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
+	for _, arg := range []string{"loud", "-5", "150", ""} {
+		h.Beam("vol", arg).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
+	}
 }
 
 func TestSound_MuteAndUnmute(t *testing.T) {
@@ -351,7 +352,7 @@ func TestUnsupported_WhatSamsungCant(t *testing.T) {
 		args []string
 	}{
 		{"show a message", []string{"notify", "hi"}}, {"show a message", []string{"notify"}},
-		{"close an app", []string{"close", "netflix"}}, {"close an app", []string{"close"}}, {"type", []string{"type", "hello"}},
+		{"close apps", []string{"close", "netflix"}}, {"close apps", []string{"close"}}, {"type", []string{"type", "hello"}},
 		{"type", []string{"type"}}, {"type on an app's letter grid", []string{"gridtype", "hello"}},
 		{"take a screenshot", []string{"shot"}}, {"take a screenshot", []string{"shot", "x.txt"}}, {"take a screenshot", []string{"peek"}},
 		{"turn its screen off or on", []string{"tv", "screen", "off"}}, {"turn its screen off or on", []string{"tv", "screen"}},
@@ -366,7 +367,9 @@ func TestUnsupported_WhatSamsungCant(t *testing.T) {
 
 func TestUnsupported_WhatOnlyLGHas(t *testing.T) {
 	h := newTV(t)
-	for _, args := range [][]string{{"foreground"}, {"ytsearch", "cats"}, {"devmode"}, {"frob"}, {"tv", "on"}} {
+	h.Beam("tv", "foreground").Want(2, "", cant("say which app is on screen"))
+	h.Beam("tv", "devmode").Want(2, "", cant("renew a developer mode"))
+	for _, args := range [][]string{{"frob"}, {"find"}, {"tv", "on"}} {
 		h.Beam(append([]string{"tv"}, args...)...).Want(2, "", "beam: unknown command '"+args[0]+"'; see: rimokon tv --help\n")
 	}
 }
