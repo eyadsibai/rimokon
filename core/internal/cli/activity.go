@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const activityHelp = `rimokon [-t =TV] activity NAME [--plan]
@@ -322,7 +323,7 @@ func (b *beam) reviewActivity(name, speaker string, plan []activityStep, flag st
 		}
 		fmt.Fprintln(b.stdout)
 		for _, st := range plan {
-			fmt.Fprintf(b.stdout, "  line %d  %s %s\n", st.Line, st.Field, st.Wanted)
+			fmt.Fprintf(b.stdout, "  line %d  %s %s\n", st.Line, st.Field, textfmt.Printable(st.Wanted))
 		}
 		fmt.Fprintln(b.stdout, "Use activity stop to put back settings that still match. Power stays as it is.")
 	}
@@ -333,7 +334,7 @@ func (b *beam) reviewActivity(name, speaker string, plan []activityStep, flag st
 func (j activityLog) print(out io.Writer) {
 	fmt.Fprintf(out, "%s on %s (ID %s)\n", j.Scene, j.TV, j.ID)
 	for _, step := range j.Steps {
-		fmt.Fprintf(out, "  line %d  %s %s -> %s: %s\n", step.Line, step.Field, step.Before, step.Wanted, step.Outcome)
+		fmt.Fprintf(out, "  line %d  %s %s -> %s: %s\n", step.Line, step.Field, textfmt.Printable(step.Before), textfmt.Printable(step.Wanted), step.Outcome)
 	}
 	if j.pending() {
 		fmt.Fprintln(out, "A step got no clear answer. Check the TV and speaker. Rimokon leaves that step alone.")

@@ -1,13 +1,17 @@
 package cli
 
 import (
+	"bytes"
 	"fmt"
 	"io"
 	"os"
 	"os/exec"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
+	"unicode"
+	"unicode/utf8"
 	"unsafe"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
@@ -31,10 +35,13 @@ func (b *beam) soco(host string, args []string) int {
 	cmd.Args[0] = "sonos"
 	// Unbuffered, so a command that keeps printing (track_follow) shows each line as it comes
 	cmd.Env = append(os.Environ(), "PYTHONUNBUFFERED=1")
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, withoutControls{b.stdout}, withoutControls{b.stderr}
+	out, errs := &withoutControls{w: b.stdout}, &withoutControls{w: b.stderr}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, out, errs
 	// What it says is the speaker's: never in the log
 	b.logErr = "soco-cli's sonos failed (its message is on stderr)"
 	sig, started, err := runStoppable(cmd)
+	out.flush()
+	errs.flush()
 	if sig != 0 {
 		return b.stoppedBy(sig)
 	}
@@ -114,17 +121,25 @@ func endBySignal(sig syscall.Signal) {
 	time.Sleep(time.Second)
 }
 
-// withoutControls writes to w without the control characters but tab and newline, as the
-// bash beam's tr -d '\000-\010\013-\037\177' did, each write as it comes.
-type withoutControls struct{ w io.Writer }
+// withoutControls writes to w without the control characters but tab and newline. It goes by
+// characters, not bytes: one that a Write cuts waits for the next (or flush), and a byte that's
+// no part of one becomes U+FFFD, so nothing taken out can leave a control behind.
+type withoutControls struct {
+	w   io.Writer
+	cut []byte // the start of a character whose end hasn't been written yet
+}
 
-func (f withoutControls) Write(p []byte) (int, error) {
-	kept := make([]byte, 0, len(p))
-	for _, c := range p {
-		if c == '\t' || c == '\n' || c >= ' ' && c != 0x7f {
-			kept = append(kept, c)
+func (f *withoutControls) Write(p []byte) (int, error) {
+	in := append(f.cut, p...)
+	var kept []byte
+	for len(in) > 0 && utf8.FullRune(in) {
+		r, size := utf8.DecodeRune(in)
+		in = in[size:]
+		if r == '\t' || r == '\n' || !unicode.IsControl(r) {
+			kept = utf8.AppendRune(kept, r)
 		}
 	}
+	f.cut = bytes.Clone(in)
 	if len(kept) == 0 {
 		return len(p), nil
 	}
@@ -132,6 +147,16 @@ func (f withoutControls) Write(p []byte) (int, error) {
 		return 0, err
 	}
 	return len(p), nil
+}
+
+// flush is for the end: a character still cut is none.
+func (f *withoutControls) flush() error {
+	if len(f.cut) == 0 {
+		return nil
+	}
+	_, err := io.WriteString(f.w, strings.Repeat(string(utf8.RuneError), len(f.cut)))
+	f.cut = nil
+	return err
 }
 
 // foreground says whether this process is in the foreground of its terminal, so that a

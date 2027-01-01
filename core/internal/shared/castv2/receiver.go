@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // App ids Beam knows.
@@ -70,8 +72,8 @@ func parseReceiverStatus(p Payload) ReceiverStatus {
 	apps, _ := st["applications"].([]any)
 	if len(apps) > 0 {
 		app, _ := apps[0].(map[string]any)
-		s.AppID, s.DisplayName = str(app, "appId"), str(app, "displayName")
-		s.SessionID, s.TransportID, s.StatusText = str(app, "sessionId"), str(app, "transportId"), str(app, "statusText")
+		s.AppID, s.DisplayName = str(app, "appId"), textfmt.Printable(str(app, "displayName"))
+		s.SessionID, s.TransportID, s.StatusText = str(app, "sessionId"), str(app, "transportId"), textfmt.Printable(str(app, "statusText"))
 		nss, _ := app["namespaces"].([]any)
 		for _, n := range nss {
 			if name := str(asPayload(n), "name"); name != "" {

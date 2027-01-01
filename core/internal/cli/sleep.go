@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
 )
 
@@ -204,7 +205,7 @@ func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 		}
 	}
 	if why != "" {
-		fmt.Fprintf(b.stderr, "%s: the sleep timer turned nothing off: %s\n", naming.Command(), why)
+		fmt.Fprintf(b.stderr, "%s: the sleep timer turned nothing off: %s\n", naming.Command(), textfmt.PrintableLines(fmt.Sprint(why)))
 		b.logAs = "-"
 		rimokonlog.LogSafe("sleep", "WARN", "the sleep timer turned nothing off: "+why, "")
 		return 2

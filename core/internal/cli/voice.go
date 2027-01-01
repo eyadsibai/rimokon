@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A voice is how beam words a kind of TV's messages while that kind's Python tool is
@@ -382,7 +383,7 @@ func (v voice) first(cmd string) bool { return v.argsFirst || slices.Contains(v.
 
 // say writes "<tool>: <msg>" to w.
 func (v voice) say(w io.Writer, msg any) {
-	fmt.Fprintf(w, "%s: %v\n", v.tool, msg)
+	fmt.Fprintf(w, "%s: %s\n", v.tool, textfmt.PrintableLines(fmt.Sprint(msg)))
 }
 
 // refuses says what the TV can't do (what, for cantDo), or what its tool said (msg, exit 1),
@@ -414,7 +415,7 @@ func (v voice) volumeLine(vol device.Volume) string {
 // failed writes that cmd's request failed, as this kind's tool wrote it.
 func (v voice) failed(w io.Writer, cmd string, err error) {
 	if v.failedAs {
-		fmt.Fprintf(w, "%s: %s failed: %v\n", v.tool, cmd, err)
+		v.say(w, fmt.Sprintf("%s failed: %v", cmd, err))
 		return
 	}
 	v.say(w, err)
