@@ -1069,7 +1069,7 @@ It prints the guest's link, once. `rimokon web --guest-list` shows the links the
 
 The guest gets the arrows, OK and Back, play, pause, stop, rewind and fast-forward, and the volume and mute of that one TV, up to the limit you set. Nothing else: no power, other TVs or speakers, apps, inputs, scenes, typing, search, casting or settings.
 
-- **It ends** at its time, when you end it, when `rimokon web` stops or gets a `--new-token`, and when the TV's settings or pairing change. A page that's still open stops working too.
+- **It ends** at its time, when you end it, when `rimokon web` stops or gets a `--new-token`, and when the TV's settings or pairing change. A page that's still open stops working too. Only a new address for the TV doesn't end it, if its MAC address was in the settings when you made the link.
 - **The limit is for the guest's own presses.** A guest can't unmute a TV that's above it either. You can still turn the TV up yourself, and [quiet hours](configuration.md#volume-limits) count as well. A TV that doesn't say how loud it is can't be turned up by a guest; one that never does can only be turned down, and not muted. An Android TV stops short of the limit, [as it does in quiet hours](configuration.md#volume-limits): the first press up needs 10 to spare.
 - **It's the TV's own sound**, even when a speaker is linked to the TV.
 - **The TV needs an IP address in its settings,** and its pairing. A Google Cast or DLNA TV needs its MAC address there instead, and an Android TV both. `rimokon setup` saves them. A TV over HDMI-CEC can't have a guest.
