@@ -168,5 +168,5 @@ func (x *Bridge) authorized(i int) bool {
 	t := x.targets[i]
 	entry := x.manifest.Approved[t.Kind+"/"+t.Name]
 	t.Fields = entry.Fields
-	return entry.Revision == fingerprint(t)
+	return entry.approves(t)
 }
