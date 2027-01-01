@@ -386,8 +386,15 @@ func TestMQTTReviewSaysTheLineAndKeepsTheSavedTitle(t *testing.T) {
 	if sent := sim.State().Launches; len(sent) != 1 || sent[0].ID != "netflix" || !strings.Contains(sent[0].ContentID, "5039") {
 		t.Fatalf("saved title didn't reach paired LG: %v", sent)
 	}
+	// The first thing a scene does can teach Rimokon the TV's MAC address. The next step is for the same TV.
+	if err := config.LearnTV(config.OpenedTV{Kind: "lg", Name: "den", Host: "127.0.0.1"}, "127.0.0.1", "02:00:00:00:00:20"); err != nil {
+		t.Fatal(err)
+	}
+	if err := scene.Set(t.Context(), "activate", "PRESS"); err != nil || len(sim.State().Launches) != 2 {
+		t.Fatalf("with a MAC address learned the scene stopped: %v", err)
+	}
 	rewrite(t, home, strings.Replace(room, "5039", "5040", 1))
-	if scene.Set(t.Context(), "activate", "PRESS") == nil || len(sim.State().Launches) != 1 {
+	if scene.Set(t.Context(), "activate", "PRESS") == nil || len(sim.State().Launches) != 2 {
 		t.Fatal("a different show with the same name inherited approval")
 	}
 }

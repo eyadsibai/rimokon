@@ -462,7 +462,7 @@ func (d *mqttTarget) Set(ctx context.Context, key, v string) error {
 // for a file or a device to change before the next action.
 func (d *mqttTarget) runScene(ctx context.Context, settings *config.Dict) error {
 	step := func(ctx context.Context, tv *config.Dict, a schedule.Action) error {
-		if d.Revision() != d.generation {
+		if !schedule.SameIdentity(d.generation, d.Revision()) {
 			return mqtt.ErrReview
 		}
 		if a.Command == "show" {
