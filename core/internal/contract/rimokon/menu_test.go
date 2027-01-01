@@ -277,3 +277,28 @@ func TestMenuRemoteUsesInstalledPlugin(t *testing.T) {
 	process.CloseInput()
 	process.Wait().Want(0, "eyad.beam remote\n", "")
 }
+
+// A new install's keys are in rimokon, and one from before the new name may still have them in beam.
+func TestMenu_DeveloperModeIsOfferedWithASavedToken(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		folder string
+		code   int
+	}{{"", 1}, {"rimokon", 0}, {"beam", 0}} {
+		h := contract.New(t)
+		if tc.folder != "" {
+			keys := filepath.Join("config", tc.folder, "keys")
+			must(t, os.MkdirAll(h.Path(keys), 0o700))
+			h.File(filepath.Join(keys, "living.lg-devmode-token"), "token", 0o600)
+		}
+		r := h.Beam("menu", "print")
+		r.Want(0, rows(t), "")
+		var items map[string]struct{ When string }
+		must(t, json.Unmarshal([]byte("{"+strings.TrimSuffix(strings.TrimSpace(r.Out), ",")+"}"), &items))
+		process := h.Script(items["tv.devmode"].When)
+		process.CloseInput()
+		if got := process.Wait(); got.Code != tc.code || got.Out != "" || got.Err != "" {
+			t.Errorf("a token in %q: %+v, want exit %d", tc.folder, got, tc.code)
+		}
+	}
+}
