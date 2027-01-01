@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
-	"path/filepath"
 	goruntime "runtime"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -69,12 +68,8 @@ func (b *beam) mpris(args []string) int {
 	if st, err := os.Stat(beam); beam == "" || err != nil || st.IsDir() {
 		beam = lookPath("beam")
 	}
-	cast := filepath.Join(filepath.Dir(beam), "cast")
-	if st, err := os.Stat(cast); err != nil || st.IsDir() || st.Mode()&0o111 == 0 {
-		cast = lookPath("cast")
-	}
 	about := device.About(kind)
-	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: cast, Speaker: speaker,
+	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Speaker: speaker,
 		Remote: about.Remote, Asked: about.Remote && !about.NoNetwork})
 }
 

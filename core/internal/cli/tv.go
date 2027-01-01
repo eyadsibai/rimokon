@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
@@ -470,7 +471,7 @@ func (c *command) tvCast(args []string) int {
 	if len(args) == 0 {
 		return c.usage("usage: " + c.voice().named() + " cast <file|dir|url>...   (see: cast --help)")
 	}
-	path, err := exec.LookPath("cast")
+	path, err := exec.LookPath(ownfile.Path("cast"))
 	if err == nil {
 		err = syscall.Exec(path, append([]string{"cast", "play"}, args...), os.Environ())
 	}

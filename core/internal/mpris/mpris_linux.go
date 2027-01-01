@@ -24,6 +24,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
@@ -516,7 +517,7 @@ func (b *bridge) spawnCommand(input string, args func() []string) {
 func (b *bridge) command(wait time.Duration, stdin string, stdout, stderr io.Writer, argv ...string) (int, error) {
 	ctx, cancel := context.WithTimeout(b.ctx, wait)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd := ownfile.Command(ctx, argv...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
 	}

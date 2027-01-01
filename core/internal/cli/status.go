@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -25,6 +24,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -293,11 +293,7 @@ func valueOrNull(d *config.Dict, k string) any {
 
 // screenStatus is `tv-screen status --json`, or {} when it can't say.
 func (c *command) screenStatus() any {
-	path, err := exec.LookPath("tv-screen")
-	if err != nil {
-		return py.NewObject()
-	}
-	out, err := exec.Command(path, "status", "--json").Output()
+	out, err := ownfile.Command(context.Background(), "tv-screen", "status", "--json").Output()
 	if err != nil || strings.TrimSpace(string(out)) == "" {
 		return py.NewObject()
 	}

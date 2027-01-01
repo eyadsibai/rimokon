@@ -125,11 +125,6 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 	if b.run1 != nil {
 		return b.run1(argv, timeout, input)
 	}
-	if argv[0] == "cast" {
-		if _, err := exec.LookPath("cast"); err != nil { // then the one beside beam
-			argv = slices.Concat([]string{filepath.Join(filepath.Dir(b.Path()), "cast")}, argv[1:])
-		}
-	}
 	if input != "" {
 		input += "\n"
 	}
