@@ -363,6 +363,28 @@ Item {
     if (offersInputs && run(["tv", "input", "--exact", input.id], strings.t("service.action.input").arg(input.label || input.id), "app")) closeInputs()
   }
 
+  // Who plays along with the speaker picked, by the speakers' own word (rimokon speaker group). It's asked for
+  // by a press, and again after each change; the status only says whether there's another one that could
+  readonly property bool canGroup: speakerMode && canControlAudio && sonosReachable && sonos.can_group === true
+  onCanGroupChanged: closeGroup()
+  onPickedSpeakerChanged: closeGroup()
+  property var group: null   // { speakers: [{ id, with, can_join }], others: [name] }, while it's shown
+  readonly property bool groupWaits: groupProcess.running || actionKind === "group"
+  function closeGroup() { group = null; groupProcess.wanted = false }
+  function toggleGroup() { if (group || groupProcess.wanted) closeGroup(); else if (canGroup) askGroup() }
+  function askGroup() {
+    groupProcess.wanted = true
+    if (groupProcess.running) return   // the answer to an earlier press, let go since
+    groupProcess.speaker = pickedSpeaker
+    groupProcess.command = ["beam", "-s", "=" + pickedSpeaker, "speaker", "group", "--json"]
+    groupProcess.running = true
+  }
+  function playAlong(id, along) {
+    if (canGroup && !groupWaits)
+      run(["-s", "=" + id, "speaker"].concat(along ? ["join", "=" + pickedSpeaker] : ["leave"]),
+          strings.t(along ? "service.action.join" : "service.action.leave").arg(speakerLabel(id)), "group", true)
+  }
+
   // Migration requires user action; ordinary status errors retain the polling cadence.
   // Display localized messages without copying private stderr.
   function statusFailure(code) {
@@ -1013,6 +1035,26 @@ Item {
     }
   }
 
+  Process {
+    id: groupProcess
+    property string speaker: ""
+    property bool wanted: false   // false once the list is closed: a late answer isn't shown
+    stdout: StdioCollector { id: groupOut; waitForEnd: true }
+    stderr: StdioCollector { id: groupErr; waitForEnd: true }
+    onExited: function(code) {
+      if (code !== 0) root.logFailure(command, code, "")
+      if (!wanted) return
+      if (speaker !== root.pickedSpeaker) { Qt.callLater(root.askGroup); return }
+      let said = null
+      try { said = JSON.parse(groupOut.text) } catch (e) {}
+      let there = code === 0 && said && Array.isArray(said.speakers) ? said.speakers.filter(function(s) { return s && s.can_join === true }) : []
+      let others = said && Array.isArray(said.others) ? said.others : []
+      if (there.length || others.length) { root.group = { speakers: there, others: others }; return }
+      root.closeGroup()
+      root.holdError(code !== 0 && String(groupErr.text || "").trim().split("\n").pop() || strings.t("service.nobodyAlong"))
+    }
+  }
+
   // Check again for the CLI tools (e.g. after installing them) when asked to.
   function recheck() {
     missingCli = false
@@ -1039,6 +1081,7 @@ Item {
       }
       root.actionStatus = code === 0 && root.actionKind === "show" ? root.showNotice : ""
       if (root.actionStatus !== "") statusClear.restart()
+      if (root.actionKind === "group" && root.group) root.askGroup()   // part of it may be done, though it failed
       root.actionKind = ""
       root.actionAccepted = false
       delayedRefresh.restart()

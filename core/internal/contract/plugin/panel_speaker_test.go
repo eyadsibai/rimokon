@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,6 +23,7 @@ import (
 // only a picture), its switches, and where its sliders stand.
 type panelLook struct {
 	Texts, Buttons []string
+	Chosen         []string // the buttons that stand out as chosen
 	Switches       int
 	Sliders        []float64
 }
@@ -79,6 +81,9 @@ case "$*" in
   *"status --json") on=${2#=}; if [ "$1" = -s ]; then cat "$HOME/status-$on"
     elif [ "$1" = -t ] && [ -e "$HOME/status-tv-$on" ]; then sleep 1; cat "$HOME/status-tv-$on"; else cat "$HOME/status"; fi ;;
   *" show "*) sleep 0.5 ;;
+  *" speaker group --json") cat "$HOME/status-group$(cat "$HOME/changes" 2>/dev/null)" ;;
+  *" speaker join "*|*" speaker leave") sleep 0.3; printf x >> "$HOME/changes"
+    if [ -e "$HOME/status-says" ]; then cat "$HOME/status-says" >&2; exit 1; fi ;;
   "help all") echo "rimokon remote --window --check" ;;
   *vol*|*mute*)
     if [ -e "$HOME/status-refused" ]; then cat "$HOME/status-refused" >&2; exit 1; fi
@@ -117,9 +122,10 @@ ShellRoot {
       let all = shown(), named = item => item.text || item.tooltipText
       let buttons = all.filter(item => item.iconText !== undefined && item.clicked !== undefined && named(item))
       let look = { Texts: all.filter(item => typeof item.text === "string" && item.font !== undefined).map(item => item.text),
-                   Buttons: buttons.map(named), Sliders: all.filter(item => item.maximum !== undefined && item.step !== undefined).map(item => item.value),
+                   Buttons: buttons.map(named), Chosen: buttons.filter(item => item.selected).map(named),
+                   Sliders: all.filter(item => item.maximum !== undefined && item.step !== undefined).map(item => item.value),
                    Switches: all.filter(item => item.toggled !== undefined && item.checked !== undefined).length }
-      let next = wanted[0], button = buttons.find(item => named(item) === next)
+      let next = wanted[0], button = buttons.find(item => named(item) === next && item.enabled)
       let onIcon = wanted.length > 1 && /^(wheel|middle)/.test(next)
       if (onIcon) button = all.find(item => item.wheelMoved !== undefined && item.iconComponent !== undefined)
       let twice = wanted.length > 1 && /^twice /.test(next)
@@ -195,6 +201,69 @@ func TestPanelInAHomeWithOnlySpeakers(t *testing.T) {
 	}
 	contains(t, calls, "-s =kitchen sonos pause\n", "-s =office status --json\n")
 	excludes(t, calls, "-t ", " tv ", "screen")
+}
+
+// A speaker that others could play along with has a button for who does, and they join and leave there (#264).
+func TestPanelGroupsSpeakers(t *testing.T) {
+	group := func(others string, mates ...string) string {
+		var rows []string
+		for _, m := range mates {
+			name, is, _ := strings.Cut(m, " ")
+			rows = append(rows, fmt.Sprintf(`{"id":%q,"with":%t,"can_join":%t}`, name, is == "along", is != "off"))
+		}
+		return `{"speaker":"kitchen","kind":"sonos","speakers":[` + strings.Join(rows, ",") + `],"others":[` + others + `]}`
+	}
+	home := "{" + panelNoTV + strings.Replace(panelKitchen, `"can_level":true`, `"can_level":true,"can_group":true`, 1) + "," + panelRest + "}"
+	statuses := map[string]string{"": home, "-kitchen": home, "-group": group("", "den along", "guest_room apart", "attic off"),
+		"-groupx": group(`"Bath","Hall"`, "den along", "guest_room along"), "-groupxx": group("", "den off")}
+	const leave, others = "Take kitchen out of the group", "Also playing along: Bath, Hall"
+	looks, calls := usePanel(t, statuses, []string{"Group", "guest room", leave}, "No other speaker is there to play along")
+	if l := looks[0]; l.has("Play along with kitchen") || l.has("den") || slices.Contains(l.Chosen, "Group") {
+		t.Errorf("nobody asked, and it shows the group: %+v", l)
+	}
+	if l := looks[1]; !l.has("Play along with kitchen", "den", "guest room", leave) || l.has("attic") || l.has(others) ||
+		!slices.Equal(l.Chosen, []string{"kitchen", "Group", "den"}) {
+		t.Errorf("den plays along: %+v", l)
+	}
+	if l := looks[2]; !l.has(others) || !slices.Equal(l.Chosen, []string{"kitchen", "Group", "den", "guest room"}) {
+		t.Errorf("both play along: %+v", l)
+	}
+	if l := looks[3]; l.has("den") || slices.Contains(l.Chosen, "Group") {
+		t.Errorf("nobody's there, and it shows a group: %+v", l)
+	}
+	const ask = "-s =kitchen speaker group --json\n"
+	asked := func(calls, want string) {
+		t.Helper()
+		var got string
+		for _, call := range strings.SplitAfter(calls, "\n") {
+			if strings.Contains(call, " speaker ") {
+				got += call
+			}
+		}
+		if got != want {
+			t.Errorf("it asked %q, want %q", got, want)
+		}
+	}
+	asked(calls, ask+"-s =guest_room speaker join =kitchen\n"+ask+"-s =kitchen speaker leave\n"+ask)
+
+	// One that fails has its own words shown, with what the speakers say of it after that
+	const refusal = "rimokon: den said yes, and it's still in the group"
+	statuses["-says"] = refusal + "\n"
+	if looks, calls = usePanel(t, statuses, []string{"Group", "den"}, others); !looks[2].has(refusal, "den", "guest room", leave) {
+		t.Errorf("den didn't leave: %+v", looks[2])
+	}
+	asked(calls, ask+"-s =den speaker leave\n"+ask)
+
+	// A kind that takes no playback has the button too
+	quiet := strings.Replace(home, `"can_play_pause":true`, `"can_play_pause":false`, 1)
+	looks, _ = usePanel(t, map[string]string{"": quiet, "-kitchen": quiet, "-group": statuses["-group"]}, []string{"Group"}, leave)
+	if looks[0].has("Pause") || looks[0].has("Play") || !slices.Contains(looks[1].Chosen, "Group") {
+		t.Errorf("a speaker without playback, and its group: %+v", looks)
+	}
+	statuses[""], statuses["-kitchen"] = strings.Replace(home, `"can_group":true`, `"can_group":false`, 1), strings.Replace(home, `"can_group":true,`, "", 1)
+	if looks, _ = usePanel(t, statuses, []string{"kitchen"}, "SPEAKER"); looks[0].has("Group") || looks[1].has("Group") {
+		t.Errorf("there's no other speaker to play along, and a Group button: %+v", looks)
+	}
 }
 
 func TestPanelPicksASpeakerBesideATV(t *testing.T) {

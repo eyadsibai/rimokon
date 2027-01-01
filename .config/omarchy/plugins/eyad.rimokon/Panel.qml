@@ -611,14 +611,15 @@ Panel {
             }
           }
 
-          // A speaker's playback, where it takes that (a Sonos)
+          // A speaker's playback, where it takes that, and who plays along, where its kind has that
           RowLayout {
-            visible: media.canPlayPause
+            visible: media.canPlayPause || media.canGroup
             width: parent.width
             spacing: Style.space(10)
             Button {
               visible: media.canPlay
               Layout.fillWidth: true
+              Layout.preferredWidth: 1
               text: strings.t("service.play")
               iconText: "󰐊"
               bordered: true
@@ -629,12 +630,81 @@ Panel {
             Button {
               visible: media.canPause
               Layout.fillWidth: true
+              Layout.preferredWidth: 1
               text: strings.t("service.pause")
               iconText: "󰏤"
               bordered: true
               foreground: root.foreground
               fontFamily: root.fontFamily
               onClicked: media.speakerPlay(false)
+            }
+            Button {
+              visible: media.canGroup
+              Layout.fillWidth: true
+              Layout.preferredWidth: 1
+              text: strings.t("panel.group")
+              iconText: "󰴸"
+              selected: !!media.group
+              bordered: true
+              foreground: root.foreground
+              fontFamily: root.fontFamily
+              onClicked: media.toggleGroup()
+            }
+          }
+          Column {
+            id: group
+            readonly property var speakers: media.group ? media.group.speakers : []
+            readonly property var others: media.group ? media.group.others : []
+            readonly property string name: media.speakerLabel(media.pickedSpeaker)
+            visible: !!media.group
+            enabled: !media.groupWaits
+            opacity: enabled ? 1.0 : 0.5
+            width: parent.width
+            spacing: Style.space(6)
+            Text {
+              textFormat: Text.PlainText
+              width: parent.width
+              text: strings.t("panel.group.with").arg(group.name)
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.bodySmall
+              elide: Text.ElideRight
+            }
+            Flow {
+              width: parent.width
+              spacing: Style.spacing.md
+              Repeater {
+                model: group.speakers
+                Button {
+                  required property var modelData
+                  text: media.speakerLabel(modelData.id)
+                  iconText: modelData.with ? "󰄬" : "󰐕"
+                  selected: modelData.with === true
+                  bordered: true
+                  foreground: root.foreground
+                  fontFamily: root.fontFamily
+                  onClicked: media.playAlong(modelData.id, !modelData.with)
+                }
+              }
+              Button {
+                visible: group.others.length > 0 || group.speakers.some(function(s) { return s.with })
+                text: strings.t("panel.group.leave").arg(group.name)
+                iconText: "󰍴"
+                bordered: true
+                foreground: root.foreground
+                fontFamily: root.fontFamily
+                onClicked: media.playAlong(media.pickedSpeaker, false)
+              }
+            }
+            Text {
+              textFormat: Text.PlainText
+              visible: group.others.length > 0
+              width: parent.width
+              text: strings.t("panel.group.others").arg(group.others.join(Commons.I18n.rightToLeft ? "، " : ", "))
+              color: root.dim
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: Text.WordWrap
             }
           }
 

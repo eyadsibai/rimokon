@@ -44,12 +44,13 @@ FloatingWindow {
   readonly property int remoteGap: Style.space(!speakerMode && height < tvHeight ? 4 : 10)
   readonly property int noLimit: 16777215
   // What a speaker's controls need: the most of it since the remote went to one, so a speaker that
-  // stops answering, say, doesn't move the window. The question and the keys come and go
+  // stops answering, say, doesn't move the window. The question, who plays along and the keys come and go
   property int speakerNeeds: 0
   readonly property int promptNeeds: switchPrompt.visible ? Math.ceil(switchPrompt.implicitHeight + card.spacing) : 0
-  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins) - promptNeeds
+  readonly property int groupNeeds: group.visible ? Math.ceil(group.implicitHeight + card.spacing) : 0
+  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins) - promptNeeds - groupNeeds
   readonly property int keysNeed: helpShown ? Math.ceil(help.needs) : 0
-  readonly property int speakerHeight: Math.max(speakerNeeds + promptNeeds, cardNeeds + promptNeeds, keysNeed)
+  readonly property int speakerHeight: Math.max(Math.max(speakerNeeds, cardNeeds) + promptNeeds + groupNeeds, keysNeed)
   readonly property bool speakerSaid: svc.speakerSaid
   property var asked: []        // the heights that are ours
   property bool sizeDue: true   // to be done after the next frame, when the controls have their places
@@ -578,9 +579,9 @@ FloatingWindow {
           }
         }
 
-        // ---- a speaker's playback, where it takes that (a Sonos) ----
+        // ---- a speaker's playback, where it takes that, and who plays along, where its kind has that ----
         RowLayout {
-          visible: win.svc.canPlayPause
+          visible: win.svc.canPlayPause || win.svc.canGroup
           Layout.fillWidth: true
           Layout.maximumWidth: card.most
           Layout.alignment: Qt.AlignHCenter
@@ -588,6 +589,7 @@ FloatingWindow {
           Button {
             visible: win.svc.canPlay
             Layout.fillWidth: true
+            Layout.preferredWidth: 1
             text: strings.t("service.play")
             iconText: "󰐊"
             bordered: true
@@ -598,6 +600,7 @@ FloatingWindow {
           Button {
             visible: win.svc.canPause
             Layout.fillWidth: true
+            Layout.preferredWidth: 1
             text: strings.t("service.pause")
             iconText: "󰏤"
             bordered: true
@@ -605,6 +608,25 @@ FloatingWindow {
             fontFamily: win.fontFamily
             onClicked: win.svc.speakerPlay(false)
           }
+          Button {
+            visible: win.svc.canGroup
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            text: strings.t("remote.group")
+            iconText: "󰴸"
+            selected: group.visible
+            bordered: true
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            onClicked: win.svc.toggleGroup()
+          }
+        }
+        RemoteGroup {
+          id: group
+          remote: win
+          Layout.fillWidth: true
+          Layout.maximumWidth: card.most
+          Layout.alignment: Qt.AlignHCenter
         }
         Item { visible: win.speakerMode; Layout.fillHeight: true; Layout.verticalStretchFactor: 0 }
 
