@@ -51,11 +51,6 @@ func (b *beam) makeExplainPlan(args []string, positional string) (planning.Plan,
 	}
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {
-		var legacy config.LegacyConfig
-		if errors.As(err, &legacy) {
-			plan.Refuse("settings need migration; run rimokon settings migrate")
-			return plan, config.LegacyConfigExit
-		}
 		// A parse error can quote an entire secret-bearing value.
 		plan.Refuse("settings cannot be read or validated")
 		var plain config.NotPlain

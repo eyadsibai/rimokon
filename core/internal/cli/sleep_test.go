@@ -113,24 +113,6 @@ func TestSleepOffWithSettingsThatArentPlain(t *testing.T) {
 	}
 }
 
-func TestSleepOffRequiresExplicitMigration(t *testing.T) {
-	home, run := sleepHome(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n")
-	if code, out, errs := run("-t", "living", "tv", "off", "--in", "5"); code != 0 {
-		t.Fatal(code, out, errs)
-	}
-	tok := token(t, home)
-	if err := os.Remove(config.ConfigFile()); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "config", "beam", "config"), []byte("BEAM_TV_living='lg 127.0.0.8'\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	code, out, errs := run(sleeptimer.Hidden, "off", "living", tok)
-	if code != config.LegacyConfigExit || out != "" || !strings.Contains(errs, "rimokon settings migrate (or: rimokon settings migrate --print)") {
-		t.Errorf("exit %d, %q, %q", code, out, errs)
-	}
-}
-
 func TestSleepOffSettingsThatCantBeDecoded(t *testing.T) {
 	home, run := sleepHome(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n")
 	if code, out, errs := run("-t", "living", "tv", "off", "--in", "5"); code != 0 {

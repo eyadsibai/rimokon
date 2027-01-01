@@ -221,16 +221,6 @@ func TestOrder_ExplainGoesByTheSameOrder(t *testing.T) {
 	}
 }
 
-func TestOrder_ExplainSaysWhatOldSettingsNeed(t *testing.T) {
-	t.Parallel()
-	h := contract.New(t)
-	h.File("config/beam/config", "TVS=(\"bedroom=lg 127.250.250.250\")\n", 0o600)
-	plan := readExplain(t, h.Beam("explain", "--json", "vol", "30"), 78)
-	if plan.Error != "settings need migration; run rimokon settings migrate" {
-		t.Errorf("%+v", plan)
-	}
-}
-
 // After --, --on-tv is a word to look for: the results are listed here, and no TV is asked.
 func TestOrder_ExplainReadsTheWordsAfterTheDelimiter(t *testing.T) {
 	t.Parallel()
@@ -247,21 +237,6 @@ func TestOrder_ExplainReadsTheWordsAfterTheDelimiter(t *testing.T) {
 		plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, tc.args...)...), 0)
 		if len(plan.Targets) != tc.targets {
 			t.Errorf("%q: explain names %+v; the command asks %d TVs", tc.args, plan.Targets, tc.targets)
-		}
-	}
-}
-
-// A cast can be stopped with only the old settings there; the caster's other commands wait for
-// them to be moved over.
-func TestOrder_OldSettingsLetACastBeStopped(t *testing.T) {
-	t.Parallel()
-	h := contract.New(t)
-	h.File("config/beam/config", "TVS=(\"bedroom=lg 127.250.250.250\")\n", 0o600)
-	h.Stub("cast", `echo "cast $*"`)
-	h.Beam("cast", "quit").Want(0, "cast quit\n", "")
-	for _, args := range [][]string{{"cast", "pause"}, {"cast", "quit", "now"}} {
-		if r := h.Beam(args...); r.Code != 78 || r.Out != "" {
-			t.Errorf("%q: exit %d, stdout %q; want the settings moved over first", args, r.Code, r.Out)
 		}
 	}
 }

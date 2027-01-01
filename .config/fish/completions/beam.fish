@@ -216,7 +216,7 @@ complete -c beam -n __beam_needs_command -a mcp -d 'An MCP server, for AI apps t
 complete -c beam -n __beam_needs_command -a help -d 'Command help and settings'
 complete -c beam -n __beam_needs_command -a volume -d 'Alias for vol'
 complete -c beam -n __beam_needs_command -a log -d 'Write a log line'
-complete -c beam -n __beam_needs_command -a settings -d 'Move the folders to their new name, or convert the former config'
+complete -c beam -n __beam_needs_command -a settings -d 'Move the folders to their new name'
 complete -c beam -n '__beam_at library 0' -a add -d 'Set up a Jellyfin or Plex server'
 complete -c beam -n '__beam_at library 0' -a discover -d 'Look for DLNA media servers'
 complete -c beam -n '__beam_at library 0' -a browse -d 'Browse a DLNA folder'
@@ -491,9 +491,7 @@ complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -
 complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args)' -l library -d 'Items from a Jellyfin or Plex library'
 complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args)' -l to -x -a '(__beam_tvs)' -d 'On these TVs at once (commas between)'
 complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args)' -l all -d 'On every TV at once'
-complete -c beam -n '__beam_at settings 0' -a migrate -d 'Convert the former config'
 complete -c beam -n '__beam_at settings 0' -a move -d 'Give the folders their new name'
-complete -c beam -n '__beam_at settings; and contains -- (__beam_args)[2] migrate' -l print -d 'Print the conversion without writing'
 complete -c beam -n '__beam_at library 1; and contains -- (__beam_args)[2] discover' -a dlna
 complete -c beam -n '__beam_at library; and contains -- (__beam_args)[2] browse' -l container -x
 complete -c beam -n '__beam_at library; and contains -- (__beam_args)[2] browse' -l offset -x

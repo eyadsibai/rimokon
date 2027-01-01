@@ -296,9 +296,7 @@ _beam() {
       fi ;;
     settings)
       if ((n == 1)); then
-        _beam_reply "migrate move"
-      elif [[ ${COMP_WORDS[i+1]} == migrate && $_beam_cur == -* ]]; then
-        _beam_reply "--print"
+        _beam_reply "move"
       fi ;;
     shows)
       if ((n == 1)); then

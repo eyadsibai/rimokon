@@ -312,8 +312,7 @@ Settings: ~/.config/rimokon/config.toml (TOML; `rimokon setup` writes the TV and
   [speaker.arc]
   kind = "sonos"
   host = "<ip>"
-= settings: move the folders to their new name, or convert the former config
-  rimokon settings migrate [--print]  convert a plain config from before v0.11.0
+= settings: move the folders to their new name
   rimokon settings move       give the settings, state and cache folders their new name, rimokon
 Pairing keys are in ~/.config/rimokon/keys/, readable only by you.
 If you had Beam, these folders are called beam until you run rimokon settings move.
@@ -334,5 +333,4 @@ Other settings (see the documentation for all fields and defaults):
   [environment]               permitted environment overrides as strings
 Missing apps or video_dirs uses the defaults; an empty array selects none.
 
-See docs/configuration.md for every setting. For an old config, run rimokon settings migrate
-(or rimokon settings migrate --print for managed dotfiles).
+See docs/configuration.md for every setting.

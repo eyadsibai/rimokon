@@ -51,8 +51,7 @@ Item {
         textFormat: Text.PlainText
         Layout.fillWidth: true
         elide: Text.ElideRight
-        text: remote.svc.migrationPending ? strings.t("service.migrationRequired")
-            : remote.speakerMode ? remote.svc.lastError || remote.svc.actionStatus || remote.svc.speakerState
+        text: remote.speakerMode ? remote.svc.lastError || remote.svc.actionStatus || remote.svc.speakerState
             : pipe.waking && (pipe.tvOff || !pipe.connected) ? strings.t("remote.status.waking")
             : pipe.tvOff ? (pipe.power === "off" ? strings.t("remote.status.offUnreachable") : strings.t("remote.status.off").arg(pipe.power))
             : pipe.notPaired ? strings.t("remote.status.notPaired")
@@ -65,8 +64,7 @@ Item {
             : pipe.screenOff ? strings.t("remote.status.screenOff")
             : pipe.connected ? (remote.svc.appName ? strings.t("remote.status.onApp").arg(remote.svc.appName) : strings.t("remote.status.on"))
             : strings.t("remote.status.connecting")
-        color: remote.svc.migrationPending ? remote.urgent
-             : remote.speakerMode ? (remote.svc.lastError !== "" || remote.svc.speakerGone ? remote.urgent : remote.dim)
+        color: remote.speakerMode ? (remote.svc.lastError !== "" || remote.svc.speakerGone ? remote.urgent : remote.dim)
              : pipe.waking && (pipe.tvOff || !pipe.connected) ? remote.accent
              : pipe.error !== "" || pipe.keyError !== "" || pipe.notPaired || pipe.tvOff || remote.svc.lastError !== "" ? remote.urgent : remote.dim
         font.family: remote.fontFamily

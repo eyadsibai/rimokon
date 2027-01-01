@@ -144,16 +144,23 @@ func TestInvalidTOMLSettingsDiagnostic(t *testing.T) {
 	}
 }
 
-func TestLegacyUserConfigDiagnostic(t *testing.T) {
+func TestAnOldSettingsFileIsNamed(t *testing.T) {
 	l := newLab(t, "")
-	if err := os.Remove(config.ConfigFile()); err != nil {
+	conf, old := config.ConfigFile(), filepath.Join(config.ConfigDir(), "config")
+	l.write(old, "BEAM_TV_a='lg 192.0.2.1'\n")
+	if got := l.check("config", "old settings"); got != (Check{}) {
+		t.Errorf("a backup beside config.toml: %+v", got)
+	}
+	if err := os.Remove(conf); err != nil {
 		t.Fatal(err)
 	}
-	l.write(filepath.Join(config.ConfigDir(), "config"), "BEAM_TV_a='lg 192.0.2.1'\n")
-	want := Check{Group: "config", Title: "config", Status: Fail,
-		Detail: "the old settings format is no longer read; run: rimokon settings migrate (or: rimokon settings migrate --print)"}
+	want := Check{Group: "config", Title: "old settings", Status: Warn,
+		Detail: old + " is from v0.10 or older and isn't read any more", Fix: "rimokon setup"}
 	if got := l.check(want.Group, want.Title); got != want {
 		t.Errorf("got %+v, want %+v", got, want)
+	}
+	if got := l.check("config", "a TV"); got.Status != Fail {
+		t.Errorf("no TV: %+v", got)
 	}
 	if len(l.tried) != 0 {
 		t.Errorf("knocked on %v", l.tried)

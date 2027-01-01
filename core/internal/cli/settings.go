@@ -61,10 +61,7 @@ func (b *beam) own(words []string) (code int, done bool) {
 	switch cmd { // before the config, which may be what's wrong
 	case "settings":
 		b.logAs = "-"
-		if len(args) > 0 && args[0] == "move" {
-			return b.settingsMove(args[1:]), true
-		}
-		return b.settingsMigration(args), true
+		return b.settingsCommandLine(args), true
 	case "log":
 		b.logAs = "-"
 		return b.log(args), true
@@ -165,20 +162,17 @@ func (b *beam) settingsMove(args []string) int {
 	return 0
 }
 
-func (b *beam) settingsMigration(args []string) int {
-	const usage = settingsMoveUsage + "rimokon settings migrate [--print]\nConvert the former plain config to config.toml once. --print writes only the conversion to stdout. The converter will be removed in a later release.\n"
-	if len(args) == 0 || args[0] == "--help" || args[0] == "-h" || len(args) == 2 && args[0] == "migrate" && (args[1] == "--help" || args[1] == "-h") {
-		fmt.Fprint(b.stdout, usage)
+// settingsCommandLine is beam settings, which has one command.
+func (b *beam) settingsCommandLine(args []string) int {
+	switch {
+	case len(args) == 0 || args[0] == "--help" || args[0] == "-h":
+		fmt.Fprint(b.stdout, settingsMoveUsage)
 		return 0
-	}
-	if args[0] != "migrate" || len(args) > 2 || len(args) == 2 && args[1] != "--print" {
-		fmt.Fprint(b.stderr, usage)
+	case args[0] != "move":
+		fmt.Fprint(b.stderr, settingsMoveUsage)
 		return 2
 	}
-	if err := config.MigrateLegacy(len(args) == 2, b.stdout, b.stderr); err != nil {
-		return b.failed(err)
-	}
-	return 0
+	return b.settingsMove(args[1:])
 }
 
 // complete is beam --complete tvs|speakers, for the shells' completions: the same lists, from the
@@ -193,13 +187,9 @@ func (b *beam) complete(what string) int {
 		return 0
 	}
 	// A file it can't read: nothing to offer (a list from half of them
-	// would mislead). An old config gets the explicit migration instructions.
+	// would mislead).
 	s, err := config.Settings()
 	if err != nil {
-		var legacy config.LegacyConfig
-		if errors.As(err, &legacy) {
-			return b.failed(err)
-		}
 		return 1
 	}
 	os.Setenv("BEAM_TV", cmp.Or(b.wantTV, s.Value("BEAM_TV")))
@@ -334,18 +324,11 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 }
 
 // failed says why a change or a list couldn't be made. What's wrong with the word given or
-// the config is exit 2, as tvcommon's LookupError and ValueError. Migration-required
-// is a permanent configuration error, and other failures are 1.
+// the config is exit 2, as tvcommon's LookupError and ValueError, and other failures are 1.
 func (b *beam) failed(err error) int {
 	var code stopped
 	if errors.As(err, &code) {
 		return int(code)
-	}
-	var legacy config.LegacyConfig
-	if errors.As(err, &legacy) {
-		fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), err)
-		b.logErr = "settings migration required"
-		return config.LegacyConfigExit
 	}
 	var notPlain config.NotPlain
 	if errors.As(err, &notPlain) { // (what it says of the line, the log has none of)

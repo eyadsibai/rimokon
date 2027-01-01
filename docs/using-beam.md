@@ -27,8 +27,6 @@ Type `exit` or press Ctrl+C to stop. Closing the browser leaves the prompt runni
 
 ## First run
 
-If you are upgrading from a previous plain settings file, [convert it first](configuration.md#upgrading-to-v0110) using `rimokon settings migrate`.
-
 Turn the TV on, then:
 
 ```sh
@@ -1209,7 +1207,7 @@ claude mcp add rimokon -- rimokon mcp
 
 | Area | Commands |
 |---|---|
-| Setting up | `rimokon setup` finds, pairs and names your TVs and speakers; `rimokon tvs`, `rimokon use`, `rimokon link`, `rimokon forget`. `rimokon settings migrate [--print]` converts the settings of v0.10 and older ([conversion guide](configuration.md#upgrading-to-v0110)) |
+| Setting up | `rimokon setup` finds, pairs and names your TVs and speakers; `rimokon tvs`, `rimokon use`, `rimokon link`, `rimokon forget` |
 | Checking | `rimokon version` identifies the installed build. `rimokon doctor` checks the whole setup (tools, config, pairing, each TV and speaker, casting and the firewall, the wireless screen) and says what to fix; it changes nothing |
 | The remote | `rimokon on`, `off`, `vol`, `input`, `app`, `close`, `key`, `notify`, `alert`, `play`, `pause`, `stop`, `ff`, `rew`, `type` (and on LG `gridtype`, for Plex's, Prime Video's and Shahid's own letter grid), `open <url>` (the TV's browser), `pair`, `rimokon youtube`, and `rimokon remote`, a full remote in the terminal (with a mouse pointer on LG). `rimokon tv --help` lists what your TV can do. Over HDMI-CEC (Linux): power, volume, keys and `rimokon input`, which switches the TV to this computer |
 | App buttons | `rimokon apps` lists your favourite apps (`apps` in config.toml) and which of them the current TV can open ([more](#app-buttons-your-favourites)); `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging) |
@@ -1242,7 +1240,6 @@ rimokon version | --version   installed Rimokon version
 rimokon setup [ip]             find the TVs and speakers on the network, pair, name and save them
 rimokon setup --remote HOST --kind KIND [--name NAME]  pair a TV over a trusted private route
 rimokon setup --yes [ip]       accept the LG Developer Mode renewal timer offer
-rimokon settings migrate [--print]  convert a plain config from before v0.11.0
 rimokon settings move          give the settings, state and cache folders their new name, rimokon
 rimokon tvs | speakers         what's set up (* marks the TV commands go to)
 rimokon tvs [--json]           machine-readable list; rimokon speakers also accepts --json

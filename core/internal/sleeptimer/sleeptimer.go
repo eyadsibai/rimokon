@@ -649,7 +649,7 @@ func Fire(ctx context.Context, tv, token string, stderr io.Writer) int {
 			}
 		}
 		code = turnOff(ctx, r, stderr)
-		if code == 0 || code == 2 || code == config.LegacyConfigExit { // the TV is gone or migration needs the user
+		if code == 0 || code == 2 { // off, or the TV is gone
 			break
 		}
 	}

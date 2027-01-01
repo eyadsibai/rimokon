@@ -527,7 +527,7 @@ func TestSettingsMoveUsage(t *testing.T) {
 		t.Errorf("settings move now: %+v", r)
 	}
 	r := h.Run("rimokon", "settings", "--help")
-	mustSay(t, r.Out, "settings move", "settings migrate")
+	mustSay(t, r.Out, "settings move")
 	wantThere(t, h, false, "config/rimokon")
 }
 

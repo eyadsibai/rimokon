@@ -736,20 +736,3 @@ func TestBundleReportsBeamVersion(t *testing.T) {
 		t.Errorf("bundle missing Rimokon version: %s", data)
 	}
 }
-
-func TestDebugEnvironmentWorksBeforeLegacyConversion(t *testing.T) {
-	home := sandbox(t)
-	dir := filepath.Join(home, "config", "beam")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "config"), []byte("# legacy fixture\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
-	t.Setenv("BEAM_DEBUG", "")
-	t.Setenv("BEAM_LOG_DEBUG", "1")
-	if !Debugging() {
-		t.Fatal("explicit process debugging was lost during the migration boundary")
-	}
-}

@@ -25,9 +25,6 @@ Item {
   property string actionStatus: ""
   // The `beam` command didn't start (beam runs this app, so only a broken install).
   property bool missingCli: false
-  // The settings need converting (beam exits 78): the background work waits until a status
-  // succeeds again, and the pollers back off.
-  property bool migrationPending: false
   // No device has been set up yet (`beam setup` never ran).
   readonly property bool needsSetup: loaded && setup.configured === false
   property var setup: ({})
@@ -43,7 +40,7 @@ Item {
   readonly property bool tvReachable: tv.reachable === true
   // An unconfigured or speaker-only home has no TV target; wait for status before
   // starting a pipe or other TV command. Standby and explicit reachable hosts count.
-  readonly property bool canControlTV: loaded && !missingCli && !migrationPending && (target ? tvs.some(function(t) { return t.id === target }) : tvReachable)
+  readonly property bool canControlTV: loaded && !missingCli && (target ? tvs.some(function(t) { return t.id === target }) : tvReachable)
   readonly property bool tvOn: _tvPower === -1 ? tv.on === true : _tvPower === 1
   readonly property bool sonosReachable: sonos.reachable === true
   readonly property bool sonosMuted: sonos.muted === true
@@ -55,7 +52,7 @@ Item {
   readonly property string speakerBrand: brandOf(sonos.kind)
   // A speaker picked, or the only kind of device there is, is pinned just as a TV is.
   readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")
-  readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !migrationPending && !speakerGone : canControlTV
+  readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !speakerGone : canControlTV
   readonly property bool volumeReachable: hasSonos ? sonosReachable : tvOn
   readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)
   readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume
@@ -359,15 +356,10 @@ Item {
     if (offersInputs && run(["tv", "input", "--exact", input.id], strings.t("service.action.input").arg(input.label || input.id), "app")) closeInputs()
   }
 
-  // Migration requires user action; ordinary status errors retain the polling cadence.
   // Display localized messages without copying private stderr.
   function statusFailure(code) {
     if (code === 2) loaded = false
-    if (code === 78) {
-      migrationPending = true
-      missedPolls = Math.min(missedPolls + 1, 5)
-    }
-    lastError = code === 78 ? strings.t("service.migrationRequired") : strings.t("service.statusFailed")
+    lastError = strings.t("service.statusFailed")
   }
 
   function applyStatus(text) {
@@ -376,11 +368,6 @@ Item {
       lastError = strings.t("service.statusUnreadable")
       log("ERROR", "beam status --json: an answer that isn't JSON (" + e + ")")
       return
-    }
-    // A successful status means the active settings are usable again.
-    if (migrationPending) {
-      migrationPending = false
-      if (watchCast) castWatchRestart.restart()
     }
     if (target && String((parsed.tv || {}).id || "") !== target) {
       loaded = false
@@ -801,8 +788,8 @@ Item {
   property int missedPolls: 0
   // Every refreshIntervalSec while something answers; while nothing does (the TV is
   // unplugged, or this laptop is away from home), twice as long after each miss, up
-  // to 5 minutes. With fastPolling (always, in this app) every 5s, unless conversion is needed.
-  readonly property int pollIntervalSec: fastPolling && !migrationPending ? 5
+  // to 5 minutes. With fastPolling (always, in this app) every 5s.
+  readonly property int pollIntervalSec: fastPolling ? 5
       : Math.min(Math.max(refreshIntervalSec, 300), refreshIntervalSec * Math.pow(2, missedPolls))
 
   Timer {
@@ -844,7 +831,7 @@ Item {
   Process {
     id: castWatch
     command: ["cast", "watch"]
-    running: root.watchCast && !root.migrationPending
+    running: root.watchCast
     stdout: SplitParser {
       onRead: function(line) {
         try { root.cs = JSON.parse(line) } catch (e) {}
@@ -858,18 +845,12 @@ Item {
     onStarted: startedAt = Date.now()
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, "")
-      if (code === 78) {
-        root.migrationPending = true
-        castWatchRestart.stop()
-        return
-      }
-      if (root.migrationPending) return
       castWatchRestart.interval = code !== 0 && Date.now() - startedAt < 10000
         ? Math.min(castWatchRestart.interval * 2, 60000) : 2000
       if (root.watchCast) castWatchRestart.restart()
     }
   }
-  Timer { id: castWatchRestart; interval: 2000; onTriggered: castWatch.running = Qt.binding(function() { return root.watchCast && !root.migrationPending }) }
+  Timer { id: castWatchRestart; interval: 2000; onTriggered: castWatch.running = Qt.binding(function() { return root.watchCast }) }
 
   // One castInput command: it writes its input, closes stdin and goes once it has exited,
   // or once it has failed to start (cast missing), which never emits exited.

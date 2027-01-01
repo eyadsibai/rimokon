@@ -118,7 +118,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'help:command help and settings'
       'volume:alias for vol'
       'log:write a log line'
-      'settings:move the folders to their new name, or convert the former config'
+      'settings:move the folders to their new name'
     ) ;;
     library) cmds=(
       'add:set up a Jellyfin, Plex or DLNA server'
@@ -577,9 +577,7 @@ _beam_main() {
       fi ;;
     settings)
       if (( n == 1 )); then
-        compadd migrate move
-      elif [[ $words[i+1] == migrate && $PREFIX == -* ]]; then
-        compadd -- --print
+        compadd move
       fi ;;
     shows)
       if (( n == 1 )); then

@@ -140,31 +140,15 @@ func TestRemoteWithoutSetupShowsSetupHelp(t *testing.T) {
 	}
 }
 
-func (s *smoke) withMigrationStatusFixture() {
-	s.t.Helper()
-	t := s.t
-	// Return a real exit code 78 from the fake CLI after the initial
-	// successful unconfigured status. A recovery restores the setup hint.
-	needle := `if [ -e "$HOME/refuse-status" ]; then`
-	if strings.Count(fakeBeam, needle) != 1 {
-		t.Fatal("missing status refusal fixture")
-	}
-	s.write("bin/beam", strings.Replace(fakeBeam, needle,
-		`if [ -e "$HOME/review-migrate" ]; then echo migration >&2; exit 78; fi
-    `+needle, 1), 0755)
-}
-
 func TestRemoteSetupGuidanceYieldsToStatusErrors(t *testing.T) {
 	s := newSmoke(t)
 	s.withStatusLabelProbe()
-	s.withMigrationStatusFixture()
 	s.write("status.json", unconfiguredStatus, 0600)
 	s.start("remote", "BEAM_TV=")
 	if got := s.setupLabel(); got != "true|Run rimokon setup" {
 		t.Fatalf("initial unconfigured status: %q", got)
 	}
 	for _, tc := range []struct{ marker, message string }{
-		{"review-migrate", "rimokon settings migrate"},
 		{"refuse-status", "rimokon status failed"},
 	} {
 		s.write(tc.marker, "", 0600)
@@ -203,36 +187,5 @@ func TestRemoteSpeakerOnlyShowsTheSpeaker(t *testing.T) {
 		if strings.Contains(s.calls(), call) {
 			t.Errorf("speaker-only app attempted %s", call)
 		}
-	}
-}
-
-func TestRemoteMigrationTakesPriorityDuringWake(t *testing.T) {
-	s := newSmoke(t)
-	s.withStatusLabelProbe()
-	s.withMigrationStatusFixture()
-	s.write("power-living_room", "Suspend", 0600)
-	s.start("remote")
-	// The actual pipe reports standby, so waking or TV-off status has
-	// priority in the normal connection lifecycle.
-	s.waitFor("standby TV pipe", func(state appState) bool { return state.Connected })
-	deadline := time.Now().Add(10 * time.Second)
-	standby := false
-	for time.Now().Before(deadline) {
-		label, err := s.ipc("testSetupStatus")
-		if err == nil && (strings.Contains(label, "Turning the TV on") || strings.Contains(label, "The TV is off")) {
-			standby = true
-			break
-		}
-		time.Sleep(100 * time.Millisecond)
-	}
-	if !standby {
-		t.Fatal("standby fixture did not produce its usual power label")
-	}
-	s.write("review-migrate", "", 0600)
-	s.call("testRefresh")
-	s.waitFor("migration needed", func(state appState) bool { return strings.Contains(state.LastError, "rimokon settings migrate") })
-	label, err := s.ipc("testSetupStatus")
-	if err != nil || !strings.Contains(label, "rimokon settings migrate") {
-		t.Fatalf("previous power state masked migration: %q (%v)", label, err)
 	}
 }

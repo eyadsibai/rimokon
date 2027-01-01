@@ -48,7 +48,7 @@ func TestSpeakerOnlyPanelNeverStartsTVCommands(t *testing.T) {
 	source.WriteString("function pipeCommand() { return " + strings.TrimSpace(strings.SplitN(lineWith(t, pipe, "command:"), "command:", 2)[1]) + "; }\n")
 	source.WriteString("function pipeRuns() { return " + strings.TrimSpace(strings.SplitN(lineWith(t, pipe, "running:"), "running:", 2)[1]) + "; }\n")
 	const mock = `
-var loaded = true, missingCli = false, migrationPending = false;
+var loaded = true, missingCli = false;
 var status = {setup: {configured: true}, tv: {reachable: false, on: false}, tvs: [],
               speaker: {id: 'arc', kind: 'sonos', reachable: true, volume: 25}};
 var setup = status.setup, tv = status.tv, tvs = status.tvs;

@@ -78,7 +78,6 @@ var lines = []string{
 	"beam mpris --help >/dev/null",
 	"dlna >/dev/null",
 	"beam settings nosuch 2>/dev/null",
-	"beam settings migrate 2>/dev/null",
 	"beam off; beam status --json | jq .tv; beam on",
 }
 

@@ -66,7 +66,7 @@ func target() string {
 // is written through, so this asks about the file it points to and its folder.
 func ConfigWritable() bool {
 	f := resolve(ConfigFile())
-	if inNixStore(f) || f == resolve(legacyFile()) || f == resolve(LearnedFile()) {
+	if inNixStore(f) || f == resolve(LearnedFile()) {
 		return false
 	}
 	if _, err := os.Stat(f); err == nil {

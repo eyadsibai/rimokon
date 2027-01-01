@@ -26,8 +26,6 @@ Item {
   property string actionStatus: ""
   // The `beam` command isn't on PATH (the plugin was installed without the CLI tools).
   property bool missingCli: false
-  // Probe status at the normal backed-off interval to notice explicit conversion.
-  property bool migrationPending: false
   // No device has been set up yet (`beam setup` never ran).
   readonly property bool needsSetup: loaded && setup.configured === false
   property var setup: ({})
@@ -44,7 +42,7 @@ Item {
   readonly property bool tvReachable: tv.reachable === true
   // A speaker-only home is configured, but has no target for TV commands.
   // A saved standby TV or a reachable explicit host is still a valid target.
-  readonly property bool canControlTV: loaded && !missingCli && !migrationPending && (target ? tvs.some(function(t) { return t.id === target }) : tvReachable)
+  readonly property bool canControlTV: loaded && !missingCli && (target ? tvs.some(function(t) { return t.id === target }) : tvReachable)
   readonly property bool tvOn: _tvPower === -1 ? tv.on === true : _tvPower === 1
   // An LG TV in Screen Off: on, the sound playing, the panel dark. The power switch shows
   // it on, and turns the TV off; the panel's screen row (and a button in the remote)
@@ -60,7 +58,7 @@ Item {
   readonly property string speakerBrand: brandOf(sonos.kind)
   // A speaker picked, or the only kind of device there is, is pinned just as a TV is.
   readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")
-  readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !migrationPending && !speakerGone : canControlTV
+  readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !speakerGone : canControlTV
   readonly property bool volumeReachable: hasSonos ? sonosReachable : tvOn
   readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)
   readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume
@@ -149,17 +147,10 @@ Item {
   Process {
     id: mprisProcess
     command: ["beam", "mpris"]
-    running: root.mediaKeys && !root.missingCli && !root.migrationPending && !root.mprisWaiting && root.mprisFailures < 6
+    running: root.mediaKeys && !root.missingCli && !root.mprisWaiting && root.mprisFailures < 6
     stderr: SplitParser { onRead: function(line) { console.log("eyad.rimokon: " + line) } }
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, "")
-      if (code === 78) {
-        root.migrationPending = true
-        mprisRetry.stop()
-        root.mprisWaiting = false
-        return
-      }
-      if (root.migrationPending) return
       // 0: another copy already runs it, or it was told to stop. Otherwise try again,
       // waiting longer each time, and give up after 6 failures.
       if (code === 0) return
@@ -328,15 +319,10 @@ Item {
   }
   property bool _refreshAgain: false
 
-  // Migration requires user action; ordinary status errors retain the polling cadence.
   // Display localized messages without copying private stderr.
   function statusFailure(code) {
     if (code === 2) loaded = false
-    if (code === 78) {
-      migrationPending = true
-      missedPolls = Math.min(missedPolls + 1, 5)
-    }
-    lastError = code === 78 ? strings.t("service.migrationRequired") : strings.t("service.statusFailed")
+    lastError = strings.t("service.statusFailed")
   }
 
   function applyStatus(text) {
@@ -346,8 +332,6 @@ Item {
       log("ERROR", "beam status --json: an answer that isn't JSON (" + e + ")")
       return
     }
-    // A successful status means the active settings are usable again.
-    migrationPending = false
     tv = parsed.tv || {}
     setup = parsed.setup || {}
     tvs = parsed.tvs || []
@@ -618,9 +602,9 @@ Item {
   property int missedPolls: 0
   // Every refreshIntervalSec while something answers; while nothing does (the TV is
   // unplugged, or this laptop is away from home), twice as long after each miss, up
-  // to 5 minutes. Opening the panel polls every 5s unless conversion is needed (the remote
+  // to 5 minutes. Opening the panel polls every 5s (the remote
   // app polls on its own).
-  readonly property int pollIntervalSec: fastPolling && !migrationPending ? 5
+  readonly property int pollIntervalSec: fastPolling ? 5
       : Math.min(Math.max(refreshIntervalSec, 300), refreshIntervalSec * Math.pow(2, missedPolls))
 
   Timer {

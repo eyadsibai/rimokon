@@ -61,11 +61,6 @@ func (b *beam) makeCastPlan(ctx context.Context, args []string, positional strin
 	}
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {
-		var legacy config.LegacyConfig
-		if errors.As(err, &legacy) {
-			p.Refuse("settings need migration; run rimokon settings migrate")
-			return p, config.LegacyConfigExit
-		}
 		p.Refuse("settings cannot be read or validated")
 		var plain config.NotPlain
 		var utf config.NotUTF8

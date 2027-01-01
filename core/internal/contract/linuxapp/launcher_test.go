@@ -118,19 +118,6 @@ func TestWindowRejectsInvalidSettingsBeforeDispatch(t *testing.T) {
 	}
 }
 
-// With only the former settings file, a window waits for the conversion (exit 78),
-// as every other command does, before the app is asked for anything.
-func TestWindowWaitsForSettingsMigration(t *testing.T) {
-	h := choicesHome(t)
-	h.File("config/beam/config", "BEAM_TV=den\nBEAM_TV_den=\"lg 127.250.250.250\"\n", 0o600)
-	want := "beam: the old settings format is no longer read; run: rimokon settings migrate (or: rimokon settings migrate --print)\n"
-	for _, args := range [][]string{{"gui"}, {"remote", "--window"}, {"cast", "--window", "--toggle"}, {"-t", "den", "remote", "--window"}, {"den", "remote", "--window"}} {
-		h.Beam(args...).Want(78, "", want)
-	}
-	if _, err := os.Stat(h.Path("choices")); !os.IsNotExist(err) {
-		t.Errorf("a window opened before the settings were converted: %v", err)
-	}
-}
 func TestWindowUsage(t *testing.T) {
 	h := choicesHome(t)
 	h.Beam("remote", "--window", "--big").Want(2, "", "usage: rimokon remote --window [--toggle | --check]\n")

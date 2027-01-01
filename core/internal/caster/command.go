@@ -76,13 +76,8 @@ func MainContext(ctx context.Context, args []string, library Library, play func(
 	c := &command{ctx: ctx, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, library: library, stateDir: stateDir()}
 	if err := c.run(args, play); err != nil {
 		fmt.Fprintf(os.Stderr, "cast: %s\n", rimokonlog.HideSecrets(err.Error()))
-		code := 1
-		var legacy config.LegacyConfig
-		if errors.As(err, &legacy) {
-			code = config.LegacyConfigExit
-		}
-		tool.End(code, err.Error())
-		return code
+		tool.End(1, err.Error())
+		return 1
 	}
 	tool.End(0, "")
 	return 0
@@ -120,11 +115,6 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 	cmd, args := args[0], args[1:]
 	if cmd == "history" { // whatever state the settings are in
 		return history(c.stateDir, args, c.stdout)
-	}
-	if cmd != "quit" {
-		if err := config.LegacyPending(); err != nil {
-			return err
-		}
 	}
 	switch cmd {
 	case "recent":

@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -296,11 +295,6 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 	if code, done := b.commandHelp(words); done {
 		return code, true
 	}
-	if config.LegacyPending() != nil {
-		if code, done := b.beforeMigration(ctx, words); done {
-			return code, true
-		}
-	}
 	if code, done := b.windowForm(ctx, words); done {
 		return code, true
 	}
@@ -354,37 +348,4 @@ func (b *beam) alertCommand(ctx context.Context, args []string, wrong error) int
 		return b.failed(err)
 	}
 	return b.alert(ctx, args, snapshot)
-}
-
-// beforeMigration is what works with only the former settings there: help, for no kind of TV in
-// particular, and stopping a cast.
-func (b *beam) beforeMigration(ctx context.Context, words []string) (code int, done bool) {
-	if ownCommand(words) == "help" {
-		return b.help(), true
-	}
-	if len(words) == 1 && words[0] == "cast" {
-		return b.casterWords(ctx, words), true
-	}
-	if len(words) != 2 {
-		return 0, false
-	}
-	if slices.Contains([]string{"-h", "--help", "help"}, words[1]) {
-		switch words[0] {
-		case "tv":
-			fmt.Fprint(b.stdout, lgHelp())
-			return 0, true
-		case "cast":
-			return b.casterWords(ctx, words), true
-		case "wait-tv":
-			return b.waitTV(ctx, "", words[1:]), true
-		default:
-			if !strings.HasPrefix(words[0], "-") && !isCommand(words[0]) && !isScene(words[0]) {
-				return b.help(), true
-			}
-		}
-	}
-	if words[0] == "cast" && words[1] == "quit" {
-		return b.casterWords(ctx, words), true
-	}
-	return 0, false
 }

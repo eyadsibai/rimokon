@@ -148,18 +148,8 @@ func settingNames(path string, pattern *regexp.Regexp) [][]string {
 func standIns() (names, hosts []stand, known *aliases, err error) {
 	known = &aliases{map[string]string{}, map[string]int{}, map[string]bool{}}
 	s, err := config.Settings()
-	var historicalNames [][]string
 	if err != nil {
-		var legacy config.LegacyConfig
-		if !errors.As(err, &legacy) {
-			return nil, nil, known, err
-		}
-		// While migration is pending (#621), users may need a bundle even
-		// when conversion fails. Scan names only, without using any old values.
-		historicalNames = settingNames(config.LegacyFile(), setting)
-		s = config.NewDict()
-	} else {
-		historicalNames = settingNames(config.ConfigFile(), nativeComment)
+		return nil, nil, known, err
 	}
 	tvNames, tvs := config.TVs(s)
 	spkNames, spks := config.Speakers(s)
@@ -169,7 +159,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 	}
 	// Old log entries can still name a device now commented out. Collect
 	// only its name, never values from a commented setting.
-	for _, m := range append(settingNames(config.LearnedFile(), setting), historicalNames...) {
+	for _, m := range append(settingNames(config.LearnedFile(), setting), settingNames(config.ConfigFile(), nativeComment)...) {
 		if strings.EqualFold(m[1], "tv") && tvs[m[2]] == nil && !known.taken[m[2]] {
 			add(&names, m[2], "tv")
 		} else if !strings.EqualFold(m[1], "tv") && spks[m[2]] == nil && !known.taken[m[2]] {
@@ -202,7 +192,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 			return utf8.RuneCountInString(b.name) - utf8.RuneCountInString(a.name)
 		})
 	}
-	return names, hosts, known, err
+	return names, hosts, known, nil
 }
 
 // userName is whoever runs this, as Python's getpass.getuser finds it.
@@ -315,10 +305,7 @@ func Bundle(out string, keepIPs bool) (string, error) {
 	head := fmt.Sprintf("# Rimokon log bundle, %s\n# %s %s, Go %s\n# Rimokon version: %s\n# Messages redacted again; the home folder is ~; "+
 		"your user name, %s, host names and TV and speaker names are replaced%s.\n",
 		time.Now().Format("2006-01-02T15:04:05.000-0700"), system, osRelease(), goVersion, version.Current(), addresses, kept)
-	var legacy config.LegacyConfig
-	if errors.As(unread, &legacy) {
-		head += "# The old settings have not been converted: TV and speaker names found in the old settings or learned file are replaced; other names and host names of one word may remain\n"
-	} else if unread != nil {
+	if unread != nil {
 		head += "# The settings couldn't be read: the names of TVs and speakers, and host names of one word, are NOT replaced\n"
 	}
 	if out == "" {

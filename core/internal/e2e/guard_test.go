@@ -139,28 +139,6 @@ func TestRealConfigCopiesOnlyTheSelectedProfileAndNonemptyKey(t *testing.T) {
 	same(t, stat.Mode().Perm(), os.FileMode(0o600))
 }
 
-func TestProfileCopyRefusesLegacyOnlyConfig(t *testing.T) {
-	root := t.TempDir()
-	legacy := filepath.Join(root, "config")
-	original := []byte("BEAM_TV_living='lg 192.0.2.20'\n")
-	check(t, os.WriteFile(legacy, original, 0o600))
-	active := filepath.Join(root, "config.toml")
-	_, err := ReadProfileFiles(root, active, "", func(string) error { return nil },
-		func(string) (Profiles, error) {
-			t.Error("the profile reader was called for an old-only source")
-			return Profiles{}, nil
-		})
-	if err == nil || !strings.Contains(err.Error(), "rimokon settings migrate (or: rimokon settings migrate --print)") {
-		t.Fatalf("want the migration instructions: %v", err)
-	}
-	got, err := os.ReadFile(legacy)
-	check(t, err)
-	same(t, got, original)
-	if _, err := os.Stat(active); !os.IsNotExist(err) {
-		t.Errorf("converter was entered implicitly: %v", err)
-	}
-}
-
 func TestProfileCopyRefusesDanglingConfigLink(t *testing.T) {
 	root := t.TempDir()
 	active := filepath.Join(root, "config.toml")

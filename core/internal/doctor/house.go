@@ -97,7 +97,6 @@ func (d *Doctor) checkConfig(r *Report) house {
 	h, err := readHouse()
 	if err != nil {
 		var unreadable config.Unreadable
-		var legacy config.LegacyConfig
 		var notPlain config.NotPlain
 		var odd config.NotUTF8
 		switch {
@@ -107,8 +106,6 @@ func (d *Doctor) checkConfig(r *Report) house {
 				detail, fix = unreadable.Error(), "make "+unreadable.Path+" a file you can read"
 			}
 			r.add("config", Fail, "config", detail, fix)
-		case errors.As(err, &legacy):
-			r.add("config", Fail, "config", err.Error(), "")
 		case errors.As(err, &notPlain):
 			if notPlain.Path == conf {
 				r.add("config", Fail, "TOML settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, conf, notPlain.Why), "edit config.toml")
@@ -127,6 +124,10 @@ func (d *Doctor) checkConfig(r *Report) house {
 		return h
 	}
 
+	// The plain file of v0.10 and older. Beside a config.toml it is the backup that its conversion left.
+	if old := filepath.Join(filepath.Dir(conf), "config"); isFile(old) && !isFile(conf) {
+		r.add("config", Warn, "old settings", old+" is from v0.10 or older and isn't read any more", "rimokon setup")
+	}
 	if len(h.tvs) == 0 {
 		r.add("config", Fail, "a TV", "no TV set up in "+conf, "rimokon setup")
 	} else {
@@ -532,4 +533,8 @@ func checkSpeakers(r *Report, speakers []*config.Dict, answered map[address]port
 				"check it's on this network; rimokon setup finds a new address")
 		}
 	}
+}
+func isFile(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular()
 }

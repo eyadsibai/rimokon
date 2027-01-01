@@ -124,13 +124,6 @@ Process {
     tvInfo = true
     keyError = ""
     remote.playing = null
-    if (code === 78) {
-      // Settings migration needs the user. Do not attempt to wake or reconnect.
-      restarting = false
-      reconnect.stop()
-      error = strings.t("service.migrationRequired")
-      return
-    }
     if (!svc.canControlTV) {
       restarting = false
       reconnect.stop()

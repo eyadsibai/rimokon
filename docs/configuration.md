@@ -6,7 +6,7 @@ For a Roku TV or player, use `rimokon setup` or save a TV with `kind = "roku"` a
 
 ## Configuration
 
-Rimokon reads `~/.config/rimokon/config.toml` (or `$XDG_CONFIG_HOME/rimokon/config.toml`). `rimokon setup` writes TV and speaker tables, and you can edit the file by hand. Run `rimokon help config` for a quick reference to the file and the migration command. See [the example](../examples/config.toml).
+Rimokon reads `~/.config/rimokon/config.toml` (or `$XDG_CONFIG_HOME/rimokon/config.toml`). `rimokon setup` writes TV and speaker tables, and you can edit the file by hand. Run `rimokon help config` for a quick reference to the file. See [the example](../examples/config.toml).
 
 ```toml
 default = "living_room"
@@ -67,28 +67,17 @@ rimokon settings move
 
 It keeps their files and permissions, never overwrites anything, and leaves the old name as a link, so programs that are already running keep working. If it was interrupted, run it again. If something is casting, end it first with `rimokon cast quit`; an idle cast service is ended for you, and an open remote carries on by itself. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. `rimokon doctor` lists the old names you still use.
 
-### Upgrading to v0.11.0
+### Coming from v0.10 or older
 
-Convert the previous plain user settings file explicitly. The original `config` remains untouched as your backup.
+Rimokon reads only `config.toml`. The plain `config` file of v0.10 and older isn't read any more, and the command that converted it, `settings migrate` in v0.11.0 to v0.13.0, is gone. Your old file is left as it is.
 
-```sh
-rimokon settings migrate
-```
+Either run `rimokon setup` to set up your TVs and speakers again, or write a `config.toml` yourself with the values of the old file: the tables below have the old names beside the new ones. A TV that keeps its name there keeps its pairing too, because the keys are still in the `keys` folder.
 
-If your configuration is managed by home-manager or is read-only, generate the converted TOML in a separate private file.
-
-```sh
-umask 077
-rimokon settings migrate --print > "$HOME/config.toml.review"
-```
-
-Review the output, then save it as a new `config.toml` at `~/.config/rimokon/config.toml` (or link a new file from your managed source there). Keep the old `config` as your backup, with its original contents. With home-manager, if ordinary migration has already created a regular TOML file, copy that file into your dotfiles first, then remove the regular `~/.config/rimokon/config.toml` before running `home-manager switch` to install the managed link.
-
-The converter reads only the former user file. It ignores the process environment and the learned file. It keeps old comments in the untouched backup because they may contain secrets, so review and restore any comments you want in the new file. It refuses shell expressions, reserved process-only keys and saved secrets and reports the offending line without revealing the value. Put secrets in their existing private key storage or the process environment. The converter cannot overwrite existing TOML or write through a managed directory link. Ordinary commands use TOML exclusively. If only the former file exists, ordinary settings-dependent commands exit 78 with conversion instructions. `rimokon doctor` exits 78 with the same instructions before running its checks. Help, version, menu installation/removal/printing and the converter still work. Background workers can use this exit status to stop without a restart loop. If a service has stopped with exit 78, start it again after conversion. **The converter and old-file message will be removed in a later release.**
+If only the old file is there, `rimokon doctor` says so.
 
 ### Settings and precedence
 
-The following table maps the former setting names to TOML keys. In the environment, `RIMOKON_` takes the place of `BEAM_`, as in `RIMOKON_WEB_PORT`; the old names still work there too.
+The following table maps the setting names of v0.10 and older to TOML keys. In the environment, `RIMOKON_` takes the place of `BEAM_`, as in `RIMOKON_WEB_PORT`; the old names still work there too.
 
 | Old key | TOML key | Type | Default / behavior |
 |---|---|---|---|

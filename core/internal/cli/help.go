@@ -180,7 +180,7 @@ func (b *beam) helpWithUsage(topic string) int {
 		fmt.Fprintln(b.stdout, logUsage)
 	case "settings":
 		b.logAs = "-"
-		code = b.settingsMigration([]string{"--help"})
+		code = b.settingsCommandLine([]string{"--help"})
 	case "devmode":
 		fmt.Fprintln(b.stdout, devmodeUsage)
 	case "palette":

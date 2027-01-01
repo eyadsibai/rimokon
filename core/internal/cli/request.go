@@ -239,13 +239,6 @@ func (b *beam) unreadable(ctx context.Context, words []string, err error) int {
 	if ownCommand(words) == "help" {
 		return b.help()
 	}
-	// Upgrades and uninstalls update the menu even if migration is pending.
-	// With native settings, retain the usual TV and speaker validation.
-	var legacy config.LegacyConfig
-	if ownCommand(words) == "menu" && errors.As(err, &legacy) {
-		b.logAs = "beam"
-		return b.menu(words[1:])
-	}
 	return b.failed(err)
 }
 

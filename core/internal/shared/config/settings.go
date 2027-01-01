@@ -79,9 +79,6 @@ func isName(s string) bool {
 // Setting is a setting from the environment first, then the saved settings; def when
 // neither has a non-empty value.
 func Setting(name, def string) (string, error) {
-	if err := requireTOML(); err != nil {
-		return "", err
-	}
 	if v := os.Getenv(name); v != "" {
 		return v, nil
 	}
