@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"slices"
 	"strconv"
@@ -285,6 +286,14 @@ func (d *mqttTarget) selected() (*config.Dict, *config.Dict, error) {
 	return s, scheduleDevice(s, d.selection), nil
 }
 
+// mqttCanWake describes a possible local wake, not proof of sleep.
+// A TV that only accepts a key over a live session cannot use it here.
+func mqttCanWake(rec *config.Dict) bool {
+	mac, err := net.ParseMAC(rec.Value("mac"))
+	return err == nil && len(mac) == 6 && mac[0]&1 == 0 && !slices.Equal(mac, make([]byte, 6)) &&
+		device.About(rec.Value("kind")).WakeOnLAN && !remoteTV(rec)
+}
+
 func (d *mqttTarget) Observe(ctx context.Context) map[string]string {
 	_, rec, err := d.selected()
 	if err != nil || d.entry.Kind == "scene" {
@@ -298,6 +307,12 @@ func (d *mqttTarget) Observe(ctx context.Context) map[string]string {
 		quiet, cancel := context.WithTimeout(ctx, 1600*time.Millisecond)
 		row.askTV(quiet, rec)
 		cancel()
+		// A sleeping TV may close every port. Home Assistant won't
+		// send ON to an unavailable switch. Keep only power usable,
+		// and only when the saved address permits a local wake.
+		if !row.Reachable && ctx.Err() == nil && mqttCanWake(rec) {
+			values["power"] = "OFF"
+		}
 		if row.On != nil && *row.On && row.Speaker == "" && (row.Volume == nil || row.Muted == nil) && device.About(row.Kind).Remote {
 			d.readPairedLevel(ctx, rec, &row)
 		}

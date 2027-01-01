@@ -924,6 +924,14 @@ Rimokon casts expose playback and timing, with pause, resume and stop tied
 to the observed movie. Titles, file names, links and device addresses stay
 out of the published state.
 
+**Turning a sleeping TV on.** When a local TV stops answering, its power
+switch stays available as **Off** if the driver supports Wake-on-LAN and
+the TV has a saved wake address. A network fault can look the same as
+sleep. Switch it on to request a wake. Rimokon waits for an actual reading
+before showing **On**. Its other missing readings stay unavailable.
+Without a saved wake address, or on a remote route, silence leaves the
+power switch unavailable too. Polling never sends a wake packet.
+
 Apps are an exact list. Omit `apps` for read-only app status. When a
 different app is open, the selector shows an unknown current app and still
 lets you choose an approved one.
