@@ -44,14 +44,6 @@ func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Sess
 	return &session{host: d.host}, nil
 }
 
-// toolErr is the dlna library's failure, said as the dlna tool said it ("dlna: ...").
-func toolErr(err error) error {
-	if err == nil {
-		return nil
-	}
-	return &device.ToolError{Tool: "dlna", Err: err}
-}
-
 type session struct {
 	// What a TV set up for casting only can't do (Power and Foreground below too).
 	device.NoKeys
@@ -69,7 +61,7 @@ func (s *session) Close() error { return nil }
 func (s *session) Status(ctx context.Context) (device.Status, error) {
 	state, err := dlna.State(ctx, s.host)
 	if err != nil {
-		return device.Status{}, toolErr(err)
+		return device.Status{}, err
 	}
 	st := device.Status{Power: "Active", App: strings.ToLower(state), Answered: device.Answered{Power: true, App: true}}
 	if text, err := dlna.VolumeText(ctx, s.host); err == nil {
@@ -93,7 +85,7 @@ func level(text string) device.Volume {
 func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 	text, err := dlna.VolumeText(ctx, s.host)
 	if err != nil {
-		return device.Volume{}, toolErr(err)
+		return device.Volume{}, err
 	}
 	return level(text), nil
 }
@@ -104,13 +96,13 @@ func (s *session) SetVolume(ctx context.Context, ch device.VolumeChange) error {
 		return device.Unsupported("step its volume")
 	}
 	return s.audioTarget().ChangeVolume(ctx, ch, 1, s.policyVolume, func(change device.VolumeChange, _ int, _ bool) error {
-		return toolErr(dlna.SetVolume(ctx, s.host, change.To))
+		return dlna.SetVolume(ctx, s.host, change.To)
 	})
 }
 
 func (s *session) Mute(ctx context.Context, on bool) error {
 	return s.audioTarget().MuteVolume(ctx, on, s.policyVolume, func(_ int, _ bool) error {
-		return toolErr(dlna.SetMute(ctx, s.host, on))
+		return dlna.SetMute(ctx, s.host, on)
 	})
 }
 
@@ -127,5 +119,5 @@ func (s *session) audioTarget() device.AudioTarget {
 
 func (s *session) policyVolume(ctx context.Context) (device.Volume, error) {
 	vol, err := dlna.VolumeForPolicy(ctx, s.host)
-	return vol, toolErr(err)
+	return vol, err
 }

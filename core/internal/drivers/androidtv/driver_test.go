@@ -631,7 +631,7 @@ func TestClose(t *testing.T) {
 	if got := took(s); got < closeAfter {
 		t.Errorf("after a key, closing took %v", got)
 	}
-	if said.String() != "androidtv: the TV reported an error (it refused remote_key_inject)\n" {
+	if said.String() != "rimokon: the TV reported an error (it refused remote_key_inject)\n" {
 		t.Errorf("said %q", said.String())
 	}
 	d.PromptTo(nil)
@@ -1287,8 +1287,8 @@ func TestATVWithoutAFeature(t *testing.T) {
 	d.PromptTo(&said)
 	const storage = " Try clearing the storage of the Android TV Remote Service system app. On the Android TV device, go to " +
 		"Settings > Apps > See all apps > Show system apps. Then, select Android TV Remote Service > Storage > Clear data/storage.\n"
-	const keys = "androidtv: the TV reported an error: Device doesn't support sending keys." + storage
-	const links = "androidtv: the TV reported an error: Device doesn't support sending app links." + storage
+	const keys = "rimokon: the TV reported an error: Device doesn't support sending keys." + storage
+	const links = "rimokon: the TV reported an error: Device doesn't support sending app links." + storage
 	all := remotev2.ClientFeatures
 	for features, want := range map[int]string{all: "", all &^ remotev2.FeatureKey: keys, all &^ remotev2.FeatureAppLink: links,
 		all &^ remotev2.FeatureKey &^ remotev2.FeatureAppLink: keys + links} {

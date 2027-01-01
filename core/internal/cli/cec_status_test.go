@@ -16,13 +16,13 @@ func TestAggregateStatusOnlyCECAdapterBusyFails(t *testing.T) {
 		code int
 		want string
 	}{
-		{"cec", device.ErrBusy, 1, "cectv: fixture failure\n"},
-		{"cec", device.ErrNoAnswer, 0, "cectv: fixture failure\n"},
-		{"cec", device.ErrUnreachable, 0, "cectv: fixture failure\n"},
-		{"lg", device.ErrBusy, 0, "lgtv: status failed: fixture failure\n"},
-		{"lg", device.ErrNoAnswer, 0, "lgtv: status failed: fixture failure\n"},
-		{"samsung", device.ErrBusy, 0, "samsungtv: fixture failure\n"},
-		{"chromecast", device.ErrNoAnswer, 0, "chromecast: fixture failure\n"},
+		{"cec", device.ErrBusy, 1, "rimokon: fixture failure\n"},
+		{"cec", device.ErrNoAnswer, 0, "rimokon: fixture failure\n"},
+		{"cec", device.ErrUnreachable, 0, "rimokon: fixture failure\n"},
+		{"lg", device.ErrBusy, 0, "rimokon: status failed: fixture failure\n"},
+		{"lg", device.ErrNoAnswer, 0, "rimokon: status failed: fixture failure\n"},
+		{"samsung", device.ErrBusy, 0, "rimokon: fixture failure\n"},
+		{"chromecast", device.ErrNoAnswer, 0, "rimokon: fixture failure\n"},
 		{"dlna", device.ErrNoAnswer, 0, ""},
 	} {
 		t.Run(tc.kind+"/"+tc.err.Error(), func(t *testing.T) {

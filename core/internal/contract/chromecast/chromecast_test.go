@@ -214,7 +214,7 @@ func textStatus(name, app, volume string) string {
 }
 
 func unreachable(host string) string {
-	return fmt.Sprintf("chromecast: can't reach the Cast device at %s\n", host)
+	return fmt.Sprintf("beam: can't reach the Cast device at %s\n", host)
 }
 
 func cant(word string) string {

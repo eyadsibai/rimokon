@@ -107,42 +107,42 @@ func TestWhatADriverDoesWithoutASession(t *testing.T) {
 		did  string
 	}{
 		"close":            {run: func(c *command) int { return c.closeApp(ctx, []string{"my", "app"}) }, out: "closed com.x\n", did: "close my|app"},
-		"close alone":      {run: func(c *command) int { return c.closeApp(ctx, nil) }, code: 1, err: "androidtv: usage: rimokon tv close <name|package>\n"},
-		"close fails":      {run: func(c *command) int { return c.closeApp(ctx, []string{"x"}) }, d: adbDriver{err: no}, code: 1, err: "androidtv: no\n", did: "close x"},
+		"close alone":      {run: func(c *command) int { return c.closeApp(ctx, nil) }, code: 1, err: "rimokon: usage: rimokon tv close <name|package>\n"},
+		"close fails":      {run: func(c *command) int { return c.closeApp(ctx, []string{"x"}) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: "close x"},
 		"apps":             {run: func(c *command) int { return c.appsAll(ctx, false) }, d: adbDriver{apps: apps}, out: "Ay                       com.a\nzed                      com.z\néa                       com.é\n", did: "list false"},
 		"apps known":       {run: func(c *command) int { return c.tvApps(ctx, nil) }, d: adbDriver{apps: apps[:2], note: "(known)"}, out: "zed            com.z\nAy             com.a\n", err: "(known)\n", did: "list false"},
-		"apps fail":        {run: func(c *command) int { return c.tvApps(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "androidtv: no\n", did: "list false"},
+		"apps fail":        {run: func(c *command) int { return c.tvApps(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: "list false"},
 		"tv apps --json":   {run: func(c *command) int { return c.tvApps(ctx, []string{"--json"}) }, d: adbDriver{apps: apps[2:]}, out: `[{"id": "com.é", "name": "éa"}]` + "\n", did: "list true"},
 		"apps --all json":  {run: func(c *command) int { return c.appsAll(ctx, true) }, d: adbDriver{apps: apps[:1]}, out: "[\n  {\n    \"id\": \"com.z\",\n    \"title\": \"zed\"\n  }\n]\n", did: "list true"},
-		"tv apps x":        {run: func(c *command) int { return c.tvApps(ctx, []string{"--other"}) }, code: 1, err: "androidtv: usage: rimokon tv apps [--json]\n"},
+		"tv apps x":        {run: func(c *command) int { return c.tvApps(ctx, []string{"--other"}) }, code: 1, err: "rimokon: usage: rimokon tv apps [--json]\n"},
 		"type":             {run: func(c *command) int { return c.typeText(ctx, []string{"--enter", "a", "b"}) }, did: `type "a b" true false`},
 		"type --adb":       {run: func(c *command) int { return c.typeText(ctx, []string{"a", "--adb"}) }, did: `type "a" false true`},
-		"type nothing":     {run: func(c *command) int { return c.typeText(ctx, []string{"--enter"}) }, code: 1, err: "androidtv: usage: rimokon tv type [--enter] [--adb] <text> | --stdin\n"},
-		"type --stdin x":   {run: func(c *command) int { return c.typeText(ctx, []string{"--stdin", "x"}) }, code: 1, err: "androidtv: usage: rimokon tv type [--enter] [--adb] <text> | --stdin\n"},
-		"type fails":       {run: func(c *command) int { return c.typeText(ctx, []string{"x"}) }, d: adbDriver{err: no}, code: 1, err: "androidtv: no\n", did: `type "x" false false`},
+		"type nothing":     {run: func(c *command) int { return c.typeText(ctx, []string{"--enter"}) }, code: 1, err: "rimokon: usage: rimokon tv type [--enter] [--adb] <text> | --stdin\n"},
+		"type --stdin x":   {run: func(c *command) int { return c.typeText(ctx, []string{"--stdin", "x"}) }, code: 1, err: "rimokon: usage: rimokon tv type [--enter] [--adb] <text> | --stdin\n"},
+		"type fails":       {run: func(c *command) int { return c.typeText(ctx, []string{"x"}) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: `type "x" false false`},
 		"shot":             {run: func(c *command) int { return c.shot(ctx, []string{dir + "/a.jpg"}) }, d: adbDriver{shot: []byte("png")}, out: dir + "/a.jpg\n", did: "shot"},
 		"shot -":           {run: func(c *command) int { return c.shot(ctx, []string{"-"}) }, d: adbDriver{shot: []byte("png")}, out: "png", did: "shot"},
 		"shot black":       {run: func(c *command) int { return c.shot(ctx, []string{"-"}) }, d: adbDriver{shot: black}, out: string(black), err: "note: " + image.BlackNote + "\n", did: "shot"},
-		"shot nowhere":     {run: func(c *command) int { return c.shot(ctx, []string{dir + "/no/a.png"}) }, d: adbDriver{shot: []byte("x")}, code: 1, err: "androidtv: can't save the screenshot to " + dir + "/no/a.png: No such file or directory\n", did: "shot"},
-		"shot fails":       {run: func(c *command) int { return c.shot(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "androidtv: no\n", did: "shot"},
+		"shot nowhere":     {run: func(c *command) int { return c.shot(ctx, []string{dir + "/no/a.png"}) }, d: adbDriver{shot: []byte("x")}, code: 1, err: "rimokon: can't save the screenshot to " + dir + "/no/a.png: No such file or directory\n", did: "shot"},
+		"shot fails":       {run: func(c *command) int { return c.shot(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n", did: "shot"},
 		"playing":          {run: func(c *command) int { return c.playing(ctx, nil) }, d: adbDriver{play: film}, out: "app:      Film (a.film)\ntitle:    Amélie\nchannel:  One\nstate:    playing\nposition: 1:02:05\n"},
 		"playing untitled": {run: func(c *command) int { return c.playing(ctx, nil) }, d: adbDriver{play: &device.Playing{App: "F", Package: "a.f", State: "paused"}}, out: "app:      F (a.f)\ntitle:    ?\nstate:    paused\nposition: 0:00\n"},
 		"playing nothing":  {run: func(c *command) int { return c.playing(ctx, nil) }, code: 1, out: "nothing is playing (or the app doesn't say)\n"},
 		"playing null":     {run: func(c *command) int { return c.playing(ctx, []string{"--json"}) }, out: "null\n"},
 		"playing --json":   {run: func(c *command) int { return c.playing(ctx, []string{"--json"}) }, d: adbDriver{play: film}, out: `{"app": "Film", "package": "a.film", "id": "", "title": "Amélie", "channel": "One", "state": "playing", "position": 3725, "duration": 0}` + "\n"},
-		"playing fails":    {run: func(c *command) int { return c.playing(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "androidtv: no\n"},
+		"playing fails":    {run: func(c *command) int { return c.playing(ctx, nil) }, d: adbDriver{err: no}, code: 1, err: "rimokon: no\n"},
 		"seek":             {run: func(c *command) int { return c.seek(ctx, []string{"1:30"}) }, d: adbDriver{landed: 90 * time.Second}, out: "1:30\n", did: "seek 1m30s false"},
-		"seek short":       {run: func(c *command) int { return c.seek(ctx, []string{"-5"}) }, d: adbDriver{landed: 90 * time.Second, err: no}, code: 1, out: "1:30\n", err: "androidtv: no\n", did: "seek -5s true"},
-		"seek nowhere":     {run: func(c *command) int { return c.seek(ctx, []string{"5"}) }, d: adbDriver{landed: -1, err: no}, code: 1, err: "androidtv: no\n", did: "seek 5s false"},
-		"seek alone":       {run: func(c *command) int { return c.seek(ctx, nil) }, code: 1, err: "androidtv: usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>\n"},
-		"seek soon":        {run: func(c *command) int { return c.seek(ctx, []string{" soon "}) }, code: 1, err: "androidtv: not a time: 'soon' (seconds, M:SS or H:MM:SS)\n"},
+		"seek short":       {run: func(c *command) int { return c.seek(ctx, []string{"-5"}) }, d: adbDriver{landed: 90 * time.Second, err: no}, code: 1, out: "1:30\n", err: "rimokon: no\n", did: "seek -5s true"},
+		"seek nowhere":     {run: func(c *command) int { return c.seek(ctx, []string{"5"}) }, d: adbDriver{landed: -1, err: no}, code: 1, err: "rimokon: no\n", did: "seek 5s false"},
+		"seek alone":       {run: func(c *command) int { return c.seek(ctx, nil) }, code: 1, err: "rimokon: usage: rimokon tv seek <secs|M:SS|H:MM:SS|+N|-N>\n"},
+		"seek soon":        {run: func(c *command) int { return c.seek(ctx, []string{" soon "}) }, code: 1, err: "rimokon: not a time: 'soon' (seconds, M:SS or H:MM:SS)\n"},
 		"remote":           {run: func(c *command) int { return c.remote(ctx) }, out: "remote\n", did: "remote"},
-		"remote fails":     {run: func(c *command) int { return c.remote(ctx) }, d: adbDriver{err: no}, code: 1, out: "remote\n", err: "androidtv: no\n", did: "remote"},
+		"remote fails":     {run: func(c *command) int { return c.remote(ctx) }, d: adbDriver{err: no}, code: 1, out: "remote\n", err: "rimokon: no\n", did: "remote"},
 		"tool":             {run: func(c *command) int { return c.do(ctx, opToolCommand, []string{"adb", "status"}, nil) }, out: "did adb\n", did: "adb status"},
 		"tool said":        {run: func(c *command) int { return c.do(ctx, opToolCommand, []string{"adb"}, nil) }, d: adbDriver{err: device.ErrSaid}, code: 1, out: "did adb\n", did: "adb "},
 		"do seek":          {run: func(c *command) int { return c.do(ctx, opTVSeek, []string{"5"}, nil) }, out: "0:00\n", did: "seek 5s false"},
 		"do playing":       {run: func(c *command) int { return c.do(ctx, opTVPlaying, nil, nil) }, code: 1, out: "nothing is playing (or the app doesn't say)\n"},
-		"peek often":       {run: func(c *command) int { return c.peek(ctx, []string{"often"}) }, code: 1, err: "androidtv: usage: rimokon tv peek [seconds between frames]\n"},
+		"peek often":       {run: func(c *command) int { return c.peek(ctx, []string{"often"}) }, code: 1, err: "rimokon: usage: rimokon tv peek [seconds between frames]\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var did []string
@@ -178,12 +178,12 @@ func TestPeekOnADriver(t *testing.T) {
 		return code, errOut.String()
 	}
 	d := &adbDriver{}
-	if code, said := run(d); code != 1 || said != "androidtv: peek needs mpv to show the TV's screen ("+installhint.MPV.Hint()+")\n" || len(*d.did) != 0 {
+	if code, said := run(d); code != 1 || said != "rimokon: peek needs mpv to show the TV's screen ("+installhint.MPV.Hint()+")\n" || len(*d.did) != 0 {
 		t.Errorf("no mpv: %d %q %v", code, said, *d.did)
 	}
 	os.WriteFile(filepath.Join(os.Getenv("PATH"), "mpv"), []byte("#!/bin/sh\nexit 3\n"), 0o755)
 	d = &adbDriver{err: device.Errorf(device.ErrCantDo, "no adb")}
-	if code, said := run(d); code != 1 || said != "androidtv: no adb\n" || !reflect.DeepEqual(*d.did, []string{"check"}) {
+	if code, said := run(d); code != 1 || said != "rimokon: no adb\n" || !reflect.DeepEqual(*d.did, []string{"check"}) {
 		t.Errorf("no adb: %d %q %v", code, said, *d.did)
 	}
 	// A signal while adb is asked (which then fails, killed) ends beam: nothing is said
@@ -236,12 +236,12 @@ func TestParseClock(t *testing.T) {
 
 func TestStatusSaysWhatPlays(t *testing.T) {
 	st := device.Status{Power: "Active", App: "com.x", Playing: &device.Playing{App: "Film", State: "paused", Position: 65 * time.Second}}
-	got := statusLines(st, voiceOf("androidtv"))
+	got := statusLines(st)
 	if !strings.HasSuffix(got, "title:   Film\nstate:   paused\nposition: 1:05\n") {
 		t.Errorf("%q", got)
 	}
 	st.Playing.Title, st.Playing.Channel = "T", "C"
-	if got := statusLines(st, voiceOf("androidtv")); !strings.HasSuffix(got, "title:   T\nchannel: C\nstate:   paused\nposition: 1:05\n") {
+	if got := statusLines(st); !strings.HasSuffix(got, "title:   T\nchannel: C\nstate:   paused\nposition: 1:05\n") {
 		t.Errorf("%q", got)
 	}
 }
@@ -386,7 +386,7 @@ func TestPeekFrames(t *testing.T) {
 		"white":           {[]func() ([]byte, error){frame(white), frame(white)}, 2, 0, ""},
 		"black, once":     {[]func() ([]byte, error){frame(white), frame(black), frame(black)}, 3, 1, ""},
 		"a frame missed":  {[]func() ([]byte, error){fails(device.ErrNoAnswer), frame(white)}, 2, 0, ""},
-		"adb not allowed": {[]func() ([]byte, error){frame(white), fails(device.ErrRefused), frame(white)}, 2, 0, "androidtv: went wrong\n"},
+		"adb not allowed": {[]func() ([]byte, error){frame(white), fails(device.ErrRefused), frame(white)}, 2, 0, "rimokon: went wrong\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			mpv := newMPVStandIn(t, "read")

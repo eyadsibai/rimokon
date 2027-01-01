@@ -12,7 +12,7 @@ import (
 )
 
 const lastSearchUsage = "beam: usage: rimokon youtube search [--on-tv] <query> | --stdin\n"
-const lastLinkNotSearch = "lgtv: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n"
+const lastLinkNotSearch = "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n"
 
 func TestLGPublicYouTubeSearch_Launch(t *testing.T) {
 	h := newTV(t)
@@ -63,7 +63,7 @@ func TestLGPublicYouTubeSearch_SlowStart(t *testing.T) {
 	t.Run("late start", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"launch_delay": 3})
-		h.yt().with("LGTV_YT_START=1").Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "lgtv: the TV's YouTube app didn't come on screen; once it's up, search again\n")
+		h.yt().with("LGTV_YT_START=1").Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "beam: the TV's YouTube app didn't come on screen; once it's up, search again\n")
 		h.baseWantLaunches(baseSearchLaunch("rain"))
 		h.Until("YouTube on screen", func() bool { return h.state().App == baseYouTube })
 		h.Home.Beam("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
@@ -71,7 +71,7 @@ func TestLGPublicYouTubeSearch_SlowStart(t *testing.T) {
 	t.Run("lost reply", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"unanswered": []string{"ssap://system.launcher/launch"}})
-		h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "lgtv: ytsearch failed: the TV didn't answer\n")
+		h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "beam: ytsearch failed: the TV didn't answer\n")
 		h.sim.Set(to{"unanswered": []string{}, "app": baseYouTube})
 		h.Home.Beam("close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
 	})
@@ -98,7 +98,7 @@ func TestLGPublicYouTubeSearch_ViewerLeavesOrTVRefuses(t *testing.T) {
 	t.Run("launch refused", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"errors": to{"ssap://system.launcher/launch": "401 insufficient permissions"}})
-		h.Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "lgtv: ytsearch failed: 401 insufficient permissions\n")
+		h.Home.Beam("youtube", "search", "--on-tv", "rain").Want(1, "", "beam: ytsearch failed: 401 insufficient permissions\n")
 	})
 }
 
@@ -110,10 +110,10 @@ func TestLGPublicYouTubeSearch_UsagePrivacyAndOff(t *testing.T) {
 	}{{[]string{"--on-tv"}, ""}, {[]string{"--on-tv", "--stdin"}, "  \n"}, {[]string{"--on-tv", "--stdin"}, ""}, {[]string{"--on-tv", "--stdin", "x"}, "y\n"}, {[]string{"--on-tv", " \t "}, ""}} {
 		h.input(c.stdin).Home.Beam(append([]string{"youtube", "search"}, c.args...)...).Want(1, "", lastSearchUsage)
 	}
-	for _, c := range []struct{ stdin, err string }{{"\xff\n", "lgtv: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 16385) + "\n", "lgtv: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "lgtv: the line on stdin is longer than 16 KB\n"}} {
+	for _, c := range []struct{ stdin, err string }{{"\xff\n", "beam: what came on stdin isn't UTF-8 text\n"}, {strings.Repeat("a", 16385) + "\n", "beam: the line on stdin is longer than 16 KB\n"}, {strings.Repeat("a", 16384) + "\r\rb\n", "beam: the line on stdin is longer than 16 KB\n"}} {
 		h.input(c.stdin).Home.Beam("youtube", "search", "--on-tv", "--stdin").Want(1, "", c.err)
 	}
-	h.with("LC_ALL=C").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(1, "", "lgtv: nothing came on stdin\n")
+	h.with("LC_ALL=C").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(1, "", "beam: nothing came on stdin\n")
 	h.with("LC_ALL=C.UTF-8").Home.Beam("youtube", "search", "--on-tv", "\u2003").Want(1, "", lastSearchUsage)
 	for _, stdin := range []string{"https://youtu.be/dQw4w9WgXcQ?t=s3cret\n", "  HTTP://example.com/x?k=s3cret  \n"} {
 		h.input(stdin).Home.Beam("youtube", "search", "--on-tv", "--stdin").Want(1, "", lastLinkNotSearch)
@@ -290,7 +290,7 @@ func TestLGPublicYouTubePlay_NoScreenOrRefusedStop(t *testing.T) {
 		h.sim.Set(to{"dial_screens": false})
 		h.lastDIALPreviouslyOpenedOverSSAP()
 		began := time.Now()
-		h.with(noWOL, "LGTV_YT_DIAL=3").Home.Beam("youtube", baseYTVideo).Want(1, "", "lgtv: the TV's YouTube app didn't give a screen id\n")
+		h.with(noWOL, "LGTV_YT_DIAL=3").Home.Beam("youtube", baseYTVideo).Want(1, "", "beam: the TV's YouTube app didn't give a screen id\n")
 		if elapsed := time.Since(began); elapsed >= 20*time.Second {
 			t.Errorf("waited %s", elapsed)
 		}
@@ -300,7 +300,7 @@ func TestLGPublicYouTubePlay_NoScreenOrRefusedStop(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"dial_reattach": false, "dial_stop_refused": true})
 		h.lastDIALPreviouslyOpenedOverSSAP()
-		h.with(noWOL, "LGTV_YT_DIAL=15").Home.Beam("youtube", baseYTVideo).Want(1, "", "lgtv: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
+		h.with(noWOL, "LGTV_YT_DIAL=15").Home.Beam("youtube", baseYTVideo).Want(1, "", "beam: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
 	})
 }
 
@@ -338,7 +338,7 @@ func TestLGPublicYouTubePlay_Usage(t *testing.T) {
 	for _, c := range []struct {
 		args       []string
 		stdin, err string
-	}{{[]string{"a", "b"}, "", lastPlayUsage}, {nil, "", lastPlayUsage}, {[]string{"--stdin", "x"}, "y\n", lastPlayUsage}, {[]string{"--stdin"}, "\n", "lgtv: nothing came on stdin\n"}, {[]string{"--stdin"}, "https://example.com/x?token=s3cret\n", "lgtv: can't find a YouTube video id in the link\n"}, {[]string{"https://www.youtube.com/playlist?list=PL0123456789"}, "", "lgtv: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"}} {
+	}{{[]string{"a", "b"}, "", lastPlayUsage}, {nil, "", lastPlayUsage}, {[]string{"--stdin", "x"}, "y\n", lastPlayUsage}, {[]string{"--stdin"}, "\n", "beam: nothing came on stdin\n"}, {[]string{"--stdin"}, "https://example.com/x?token=s3cret\n", "beam: can't find a YouTube video id in the link\n"}, {[]string{"https://www.youtube.com/playlist?list=PL0123456789"}, "", "beam: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"}} {
 		h.input(c.stdin).Home.Beam(append([]string{"youtube"}, c.args...)...).Want(1, "", c.err)
 	}
 	h.baseWantDIALLog()

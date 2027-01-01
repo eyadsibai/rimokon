@@ -127,8 +127,8 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 			}
 			p.Write("key VOLUMEUP\nkey VOLUMEUP\nkey up\n")
 			p.CloseInput()
-			p.Wait().Want(0, active+ready, "cectv pipe: config.toml could not be read; using last valid volume settings\n"+
-				strings.Repeat("cectv pipe: key: volume limit is 25 right now, and the volume is 20; turning it up with a volume key needs at least 10 below the limit\n", 2))
+			p.Wait().Want(0, active+ready, "beam pipe: config.toml could not be read; using last valid volume settings\n"+
+				strings.Repeat("beam pipe: key: volume limit is 25 right now, and the volume is 20; turning it up with a volume key needs at least 10 below the limit\n", 2))
 			if sent := h.sent(); slices.Contains(sent, "volup") || !slices.Contains(sent, press("01")[0]) {
 				t.Errorf("cec-client was sent %q", sent)
 			}

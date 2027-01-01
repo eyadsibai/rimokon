@@ -157,7 +157,7 @@ func TestStatus_WithADBOnASlowTV(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"dump": fixture("adb/uptime.txt") + fixture("adb/dumpsys-media_session-13.txt"), "slow": "5"})
 	h.with("BEAM_LOG_DEBUG=1").Beam("status").Want(0, status, "")
-	if log := h.read("state/beam/beam.log"); !strings.Contains(log, "androidtv: status leaves out what plays: no answer over adb in time") {
+	if log := h.read("state/beam/beam.log"); !strings.Contains(log, "beam: status leaves out what plays: no answer over adb in time") {
 		t.Errorf("beam.log says %q", log)
 	}
 }

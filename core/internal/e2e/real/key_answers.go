@@ -18,7 +18,7 @@ import (
 // (drivers/lg/tv.go), or the TV isn't asked again.
 const keyAnswersGap = 500 * time.Millisecond
 
-var keyAnswered = regexp.MustCompile(`(?m)^lgtv debug: answered before a key in (\d+) ms$`)
+var keyAnswered = regexp.MustCompile(`(?m)^(?:beam|rimokon) debug: answered before a key in (\d+) ms$`)
 
 // keyAnswers presses RIGHT and LEFT in turn, pairs times, on one pipe, and says how long the TV took
 // to answer the ping before each: a key whose ping has no answer within a second is dropped (#760),

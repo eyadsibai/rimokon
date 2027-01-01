@@ -303,12 +303,11 @@ func TestStatus(t *testing.T) {
 	if !errors.Is(err, device.ErrUnreachable) || err.Error() != "TV at 127.0.0.1 not reachable. Is it on? Try: rimokon on" {
 		t.Errorf("not JSON: %v", err)
 	}
-	// the volume's failure is dlna's, in its voice
+	// the volume is asked for over DLNA: its failure is said as it is
 	tv.set(func() { tv.info = "" })
 	d = tv.driver()
 	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 0, false, errors.New("no answer") }
-	var te *device.ToolError
-	if _, err = connect(t, d).Status(ctx); !errors.As(err, &te) || err.Error() != "dlna: no answer" {
+	if _, err = connect(t, d).Status(ctx); err == nil || err.Error() != "no answer" {
 		t.Errorf("dlna failing: %v", err)
 	}
 }

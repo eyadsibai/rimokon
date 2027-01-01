@@ -71,13 +71,13 @@ func TestAndroidTVChecksFirst(t *testing.T) {
 		err  string
 		did  string
 	}{
-		"key alone":     {run: func(c *command) int { return c.key(ctx, nil) }, code: 1, err: "androidtv: usage: rimokon tv key UP|DOWN|ENTER|BACK|HOME|... (several allowed)\n"},
-		"app alone":     {run: func(c *command) int { return c.app(ctx, nil) }, code: 1, err: "androidtv: usage: rimokon tv app <name|package|url>   (see: rimokon tv apps)\n"},
-		"open alone":    {run: func(c *command) int { return c.open(ctx, nil) }, code: 1, err: "androidtv: usage: rimokon tv open <url> | --stdin\n"},
-		"bad params":    {run: func(c *command) int { return c.app(ctx, []string{"x", "--params", "1"}) }, code: 1, err: "androidtv: --params needs a JSON object, e.g. --params '{\"key\": 1}'\n"},
+		"key alone":     {run: func(c *command) int { return c.key(ctx, nil) }, code: 2, err: "rimokon: usage: rimokon tv key UP|DOWN|ENTER|BACK|HOME|... (several allowed)\n"},
+		"app alone":     {run: func(c *command) int { return c.app(ctx, nil) }, code: 2, err: "rimokon: usage: rimokon tv app <name|package|url>   (see: rimokon tv apps)\n"},
+		"open alone":    {run: func(c *command) int { return c.open(ctx, nil) }, code: 2, err: "rimokon: usage: rimokon tv open <url> | --stdin\n"},
+		"bad params":    {run: func(c *command) int { return c.app(ctx, []string{"x", "--params", "1"}) }, code: 2, err: "rimokon: --params needs a JSON object, e.g. --params '{\"key\": 1}'\n"},
 		"params":        {run: func(c *command) int { return c.app(ctx, []string{"none", "--params", `{"a": 1}`}) }, code: 2, err: "rimokon: the den (androidtv) can't open an app with --params\n"},
 		"app":           {run: func(c *command) int { return c.app(ctx, []string{"a", "b"}) }, did: "app a b"},
-		"a refused app": {run: func(c *command) int { return c.app(ctx, []string{"a"}) }, fail: device.Errorf(device.ErrCantDo, "no"), code: 1, err: "androidtv: no\n", did: "app a"},
+		"a refused app": {run: func(c *command) int { return c.app(ctx, []string{"a"}) }, fail: device.Errorf(device.ErrCantDo, "no"), code: 1, err: "rimokon: no\n", did: "app a"},
 		"open":          {run: func(c *command) int { return c.open(ctx, []string{"https://x"}) }, did: "connect,open https://x"},
 	} {
 		var did []string
@@ -88,7 +88,7 @@ func TestAndroidTVChecksFirst(t *testing.T) {
 	}
 }
 
-// The link comes from stdin once, before the TV is reached (Android TV) or after.
+// The link comes from stdin once, before the TV is reached.
 func TestOpenFromStdinOnce(t *testing.T) {
 	for _, kind := range []string{"androidtv", "samsung"} {
 		stdinFrom(t, "https://one\nhttps://two\n")
@@ -97,13 +97,6 @@ func TestOpenFromStdinOnce(t *testing.T) {
 		c.kind = kind
 		if code := c.open(context.Background(), []string{"--stdin"}); code != 0 || strings.Join(did, ",") != "connect,open https://one" {
 			t.Errorf("%s: exit %d, %q, did %v", kind, code, errOut.String(), did)
-		}
-	}
-	for cmd, kinds := range map[string][2]bool{"key": {true, true}, "input": {true, false}} {
-		for i, kind := range []string{"cec", "androidtv"} {
-			if got := voiceOf(kind).first(cmd); got != kinds[i] {
-				t.Errorf("%s %s first: %v", kind, cmd, got)
-			}
 		}
 	}
 }
@@ -135,7 +128,7 @@ func TestPairWithCode(t *testing.T) {
 	}
 	if code, out, errOut := run(nil, func(context.Context, string, io.Reader, io.Writer) (string, error) {
 		return "", errors.New("no code given")
-	}); code != 1 || out != "" || errOut != "androidtv: no code given\n" {
+	}); code != 1 || out != "" || errOut != "rimokon: no code given\n" {
 		t.Errorf("failing: %d %q %q", code, out, errOut)
 	}
 	// Ctrl-C ends it, then beam by the signal

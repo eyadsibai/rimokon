@@ -49,7 +49,7 @@ func TestStatus_ARefusedRequestAfterThePower(t *testing.T) {
 	// lgtv printed what it had before the refusal; beam status still exits 0
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 insufficient permissions"}})
-	h.Beam("status").Want(0, "power:   Active\n", "lgtv: status failed: 401 insufficient permissions\n")
+	h.Beam("status").Want(0, "power:   Active\n", "beam: status failed: 401 insufficient permissions\n")
 }
 
 func TestStatus_TheTVOff(t *testing.T) {

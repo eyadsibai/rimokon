@@ -313,15 +313,6 @@ func (s *session) Power(ctx context.Context, on bool) error {
 	return err
 }
 
-// dlnaErr is the dlna library's failure, said as the dlna tool said it ("dlna: ..."), as
-// samsungtv let dlna's own words through.
-func dlnaErr(err error) error {
-	if err == nil {
-		return nil
-	}
-	return &device.ToolError{Tool: "dlna", Err: err}
-}
-
 // Volume is the TV's level, over DLNA. Samsung's remote can't say whether it's muted.
 func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 	h, err := s.d.where(ctx)
@@ -334,7 +325,7 @@ func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 func (s *session) volumeAt(ctx context.Context, h string) (device.Volume, error) {
 	level, known, err := s.d.volume(ctx, h)
 	if err != nil {
-		return device.Volume{}, dlnaErr(err)
+		return device.Volume{}, err
 	}
 	return device.Volume{Level: level, Known: known}, nil
 }
@@ -352,7 +343,7 @@ func (s *session) SetVolume(ctx context.Context, c device.VolumeChange) error {
 		return err
 	}
 	return s.audioTarget(h).ChangeVolume(ctx, c, 1, s.policyVolume, func(ch device.VolumeChange, _ int, _ bool) error {
-		return dlnaErr(s.d.setVolume(ctx, h, ch.To))
+		return s.d.setVolume(ctx, h, ch.To)
 	})
 }
 
@@ -363,7 +354,7 @@ func (s *session) Mute(ctx context.Context, on bool) error {
 		return err
 	}
 	return s.audioTarget(h).MuteVolume(ctx, on, s.policyVolume, func(_ int, _ bool) error {
-		return dlnaErr(s.d.setMute(ctx, h, on))
+		return s.d.setMute(ctx, h, on)
 	})
 }
 

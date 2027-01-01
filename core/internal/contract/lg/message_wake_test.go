@@ -101,7 +101,7 @@ func (h *home) wantNoWake() {
 func TestAMessageWithWakeThatCantBeShown(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	const noMAC = "lgtv: the living TV is off or can't be reached, so the message wasn't shown. It can't be turned on: " +
+	const noMAC = "beam: the living TV is off or can't be reached, so the message wasn't shown. It can't be turned on: " +
 		"no MAC address saved yet; run any rimokon command once while the TV is on\n"
 	for _, cmd := range []string{"notify", "alert"} {
 		h.with(noWOL).Beam(cmd, "--wake", "hello").Want(3, "", noMAC)

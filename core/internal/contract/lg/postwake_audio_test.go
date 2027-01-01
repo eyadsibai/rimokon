@@ -45,11 +45,11 @@ func TestPostWakeAudioReadsBeforeWrites(t *testing.T) {
 			h.Beam("status").Want(0, "power:   Active\napp:     "+postWakeHDMI+"\nvolume:  12 \n", "")
 			h.Beam("vol").Want(0, "volume:  12 \n", "")
 			for _, args := range [][]string{{"vol", "20"}, {"vol", "up"}, {"vol", "down"}, {"mute"}} {
-				h.Beam(args...).Want(1, "", "lgtv: "+args[0]+" failed: "+postWakeRefusal+"\n")
+				h.Beam(args...).Want(1, "", "beam: "+args[0]+" failed: "+postWakeRefusal+"\n")
 				h.wantVolume(12, false)
 			}
 			h.sim.Set(to{"muted": true})
-			h.Beam("unmute").Want(1, "", "lgtv: unmute failed: "+postWakeRefusal+"\n")
+			h.Beam("unmute").Want(1, "", "beam: unmute failed: "+postWakeRefusal+"\n")
 			h.wantVolume(12, true)
 			// This is still the same HDMI input. A new command is only
 			// issued after the fixture explicitly makes audio writable.

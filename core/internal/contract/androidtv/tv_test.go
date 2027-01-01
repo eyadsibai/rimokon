@@ -121,7 +121,7 @@ func TestCommands_Help(t *testing.T) {
 	h := newTV(t)
 	want := h.Home.Beam("tv", "--help").Out
 	if !strings.Contains(want, "On an Android TV or Google TV") || strings.Contains(want, "androidtv ") {
-		t.Errorf("rimokon tv --help says %q", want) // (androidtv: a command that's gone)
+		t.Errorf("rimokon tv --help says %q", want) // (beam: a command that's gone)
 	}
 	if out := h.Home.Beam("tv").Out; out != want { // rimokon tv alone
 		t.Errorf("rimokon tv says %q", out)

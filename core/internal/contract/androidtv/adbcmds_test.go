@@ -173,7 +173,7 @@ func TestADB_Off(t *testing.T) {
 }
 
 func TestADB_Unknown(t *testing.T) {
-	newTV(t).Beam("tv", "adb", "nonsense").Want(1, "", "androidtv: unknown adb command 'nonsense'\n"+adbHelp)
+	newTV(t).Beam("tv", "adb", "nonsense").Want(1, "", "beam: unknown adb command 'nonsense'\n"+adbHelp)
 }
 
 func TestADB_AndroidTVHostElsewhere(t *testing.T) {
@@ -292,7 +292,7 @@ func (h *home) aFrame() {
 }
 
 func (h *home) peekFolders() []string {
-	found, _ := filepath.Glob(h.Path("tmp", "lgtv-peek-*"))
+	found, _ := filepath.Glob(h.Path("tmp", "rimokon-peek-*"))
 	return found
 }
 

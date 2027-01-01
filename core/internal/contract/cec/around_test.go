@@ -161,7 +161,7 @@ func (h *home) beamLog() string {
 func TestCommands_AnErrorIsTheLogLines(t *testing.T) {
 	h := newTV(t, "auto")
 	h.With(noAdapters).Beam("on").Want(1, "", noAdapter)
-	if log := h.beamLog(); !regexp.MustCompile(` ERROR \[\d+\] (tv )?on: exit 1 in \S+: (cectv: )?no HDMI-CEC adapter found`).MatchString(log) {
+	if log := h.beamLog(); !regexp.MustCompile(` ERROR \[\d+\] (tv )?on: exit 1 in \S+: (beam: )?no HDMI-CEC adapter found`).MatchString(log) {
 		t.Errorf("the log says %q", log)
 	}
 }

@@ -96,7 +96,7 @@ func TestYoutubePlays(t *testing.T) {
 	}
 	d.playErr = device.Errorf(device.ErrUnreachable, "the TV doesn't answer; is it on?")
 	if code, _, errOut := runYT(t, d, func(c *command) int { return c.youtube(context.Background(), []string{"x"}) }); code != 1 ||
-		errOut != "lgtv: the TV doesn't answer; is it on?\n" {
+		errOut != "rimokon: the TV doesn't answer; is it on?\n" {
 		t.Errorf("an error: %d %q", code, errOut)
 	}
 	stdinFrom(t, "  https://youtu.be/y  \nmore\n")
@@ -108,7 +108,7 @@ func TestYoutubePlays(t *testing.T) {
 	for _, args := range [][]string{nil, {"a", "b"}, {"--stdin", "a"}} {
 		did = nil
 		code, _, errOut := runYT(t, ytDriver{did: &did}, func(c *command) int { return c.youtube(context.Background(), args) })
-		if code != 1 || errOut != "lgtv: usage: rimokon tv youtube <url|id> | --stdin\n" || did != nil {
+		if code != 1 || errOut != "rimokon: usage: rimokon tv youtube <url|id> | --stdin\n" || did != nil {
 			t.Errorf("%q: %d %q %q", args, code, errOut, did)
 		}
 	}
@@ -131,7 +131,7 @@ func TestYoutubeSearchOnTV(t *testing.T) {
 	s.err = device.Wrap(device.ErrRefused, "401 insufficient permissions", nil)
 	d.fakeDriver.s = s
 	if code, _, errOut := runYT(t, d, func(c *command) int { return c.youtubeSearch(context.Background(), []string{"--on-tv", "x"}) }); code != 1 ||
-		errOut != "lgtv: ytsearch failed: 401 insufficient permissions\n" {
+		errOut != "rimokon: ytsearch failed: 401 insufficient permissions\n" {
 		t.Errorf("refused: %d %q", code, errOut)
 	}
 	// Ctrl-C ends a search that waits on the TV at once, whatever it waits on
@@ -151,7 +151,7 @@ func TestYoutubeSearchOnTV(t *testing.T) {
 	code, _, errOut = runYT(t, d, func(c *command) int {
 		return c.youtubeSearch(context.Background(), []string{"--on-tv", "https://youtu.be/dQw4w9WgXcQ?t=s3cret"})
 	})
-	if code != 1 || did != nil || !strings.HasPrefix(errOut, "lgtv: that's a link, not a search") || strings.Contains(errOut, "s3cret") {
+	if code != 1 || did != nil || !strings.HasPrefix(errOut, "rimokon: that's a link, not a search") || strings.Contains(errOut, "s3cret") {
 		t.Errorf("a link: %d %q %q", code, errOut, did)
 	}
 }
@@ -171,10 +171,10 @@ func TestYoutubeSearchArguments(t *testing.T) {
 		{[]string{"--stdin", "x"}, "y\n", 1, usage},
 		{[]string{"--on-tv", "--stdin"}, " \n", 1, usage},
 		{[]string{"--on-tv", "--stdin"}, "", 1, usage},
-		{[]string{"--on-tv", "--stdin"}, "\xff\n", 1, "lgtv: what came on stdin isn't UTF-8 text\n"},
+		{[]string{"--on-tv", "--stdin"}, "\xff\n", 1, "rimokon: what came on stdin isn't UTF-8 text\n"},
 		{[]string{"--stdin"}, "\xff\n", 2, "rimokon: what came on stdin isn't UTF-8 text\n"},
 		{[]string{"--stdin"}, strings.Repeat("a", 20000), 2, "rimokon: the line on stdin is longer than 16 KB\n"},
-		{[]string{"--on-tv", " "}, "", 1, "lgtv: nothing came on stdin\n"}, // not bash's white space in C
+		{[]string{"--on-tv", " "}, "", 1, "rimokon: nothing came on stdin\n"}, // not bash's white space in C
 	} {
 		stdinFrom(t, c.stdin)
 		var did []string

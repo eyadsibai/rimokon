@@ -301,7 +301,7 @@ func TestOrder_SearchOnTheTVWithNoneSetUp(t *testing.T) {
 		here bool
 	}{{[]string{"--on-tv", "cats"}, false}, {[]string{"cats"}, true}} {
 		r := h.Beam(append([]string{"youtube", "search"}, tc.args...)...)
-		if _, err := os.Stat(h.Path("searched")); (err == nil) != tc.here || !tc.here && !strings.Contains(r.Err, "lgtv: ") {
+		if _, err := os.Stat(h.Path("searched")); (err == nil) != tc.here || !tc.here && !strings.Contains(r.Err, "beam: ") {
 			t.Errorf("%q: searched here %v; exit %d, stderr %q", tc.args, err == nil, r.Code, r.Err)
 		}
 	}

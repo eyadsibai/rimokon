@@ -274,7 +274,7 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		}
 		return plan, 1
 	}
-	if o == opTVUnknown || o == opNone && tool || o == opAppsAll && voice.noAppList {
+	if o == opTVUnknown || o == opNone && tool || o == opAppsAll && !device.About(kind).OpensApps {
 		target.Capability = "unsupported"
 		plan.Targets = append(plan.Targets, target)
 		plan.Refuse("the selected TV kind does not support this command")

@@ -198,9 +198,6 @@ func parseDLNA(args []string) (op, []string) {
 // didn't answer them all, as lgtv status.
 func (c *command) tvStatusOnly(ctx context.Context) int {
 	if _, err := c.tvStatusResult(ctx, c.stdout, c.stderr); err != nil {
-		if c.voice().statusWhy {
-			c.report(c.stderr, "status", err, true)
-		}
 		return 1
 	}
 	return 0
@@ -303,7 +300,7 @@ func (c *command) tvYtsearch(ctx context.Context, args []string) int {
 		}
 		q, err := py.StdinLine(os.Stdin, false)
 		if err != nil {
-			return c.usage(err.Error())
+			return c.die(err.Error())
 		}
 		query = q
 	case len(words) == 0 && len(literal) == 0:
@@ -469,7 +466,7 @@ func (c *command) tvCast(args []string) int {
 		return c.say(route.ErrMedia)
 	}
 	if len(args) == 0 {
-		return c.usage("usage: " + c.voice().named() + " cast <file|dir|url>...   (see: cast --help)")
+		return c.usage("usage: " + tvCommand + " cast <file|dir|url>...   (see: cast --help)")
 	}
 	path, err := exec.LookPath(ownfile.Path("cast"))
 	if err == nil {
@@ -480,7 +477,7 @@ func (c *command) tvCast(args []string) int {
 	if errors.As(err, &errno) {
 		why = py.Strerror(errno)
 	}
-	return c.usage(fmt.Sprintf("can't run cast, Rimokon's player (%s); is Rimokon installed? (see: rimokon doctor)", why))
+	return c.die(fmt.Sprintf("can't run cast, Rimokon's player (%s); is Rimokon installed? (see: rimokon doctor)", why))
 }
 
 // tvUnknown is a beam tv <command> there's no such command for.

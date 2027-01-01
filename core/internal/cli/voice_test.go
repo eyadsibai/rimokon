@@ -17,8 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// LG's voice is lgtv's, word for word, but for hints and usage lines, which name beam tv:
-// the contract suite holds the rest to it.
+// An LG TV has the shared usage lines; what it refused reads "<command> failed: <why>".
 func TestVoiceLG(t *testing.T) {
 	for _, kind := range []string{"", "lg"} {
 		v := voiceOf(kind)
@@ -40,15 +39,14 @@ func TestVoiceLG(t *testing.T) {
 		}
 		var b bytes.Buffer
 		v.failed(&b, "off", errors.New("timed out"))
-		v.say(&b, "warning: x")
-		if want := "lgtv: off failed: timed out\nlgtv: warning: x\n"; b.String() != want {
+		say(&b, "warning: x")
+		if want := "rimokon: off failed: timed out\nrimokon: warning: x\n"; b.String() != want {
 			t.Errorf("%q said %q, want %q", kind, b.String(), want)
 		}
 	}
 }
 
-// Samsung's voice is samsungtv's, but for the command its usage lines name (beam tv), and a failure is the driver's
-// sentence alone.
+// A Samsung TV has its own keys and inputs in its usage lines, and a failure is the driver's sentence alone.
 func TestVoiceSamsung(t *testing.T) {
 	v := voiceOf("samsung")
 	for cmd, want := range map[string]string{
@@ -64,17 +62,16 @@ func TestVoiceSamsung(t *testing.T) {
 	}
 	var b bytes.Buffer
 	v.failed(&b, "key", errors.New("TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?"))
-	if want := "samsungtv: TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?\n"; b.String() != want {
+	if want := "rimokon: TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?\n"; b.String() != want {
 		t.Errorf("said %q, want %q", b.String(), want)
 	}
-	// a kind with no tool of its own speaks as beam
-	if got := voiceOf("invented").usage("vol"); got != "usage: rimokon vol [N|up|down]" {
+	// a kind with no words of its own has the shared ones
+	if got := voiceOf("invented").usage("vol"); got != "usage: rimokon tv vol [N|up|down]" {
 		t.Errorf("invented: %q", got)
 	}
 }
 
-// HDMI-CEC's voice is cectv's, naming beam tv: its usage lines, the verbs it refused by name, and its
-// volume line.
+// HDMI-CEC: its keys in the usage line, and what it can't do, by name.
 func TestVoiceCEC(t *testing.T) {
 	v := voiceOf("cec")
 	for cmd, want := range map[string]string{
@@ -85,11 +82,7 @@ func TestVoiceCEC(t *testing.T) {
 			t.Errorf("usage(%s) = %q, want %q", cmd, got, want)
 		}
 	}
-	if !v.argsFirst || !v.levelOnly || v.failedAs {
-		t.Errorf("cectv checked arguments first, printed vol's level alone and worded failures whole: %+v", v)
-	}
-	// What HDMI-CEC can't do is beam's "can't" (design #102, Q3); what cectv didn't know,
-	// its own words
+	// What it can't do, or that there's no such command
 	for verb, want := range map[string][2]string{
 		"app":      {"open apps", ""},
 		"apps":     {"list its apps", ""},
@@ -114,39 +107,24 @@ func TestVoiceCEC(t *testing.T) {
 		!strings.Contains(v.help, "`rimokon adapters`") || strings.Contains(v.help, "cectv") {
 		t.Errorf("help: %q", v.help)
 	}
-	// lgtv took whatever beam passed it
+	// A kind with no list of its own refuses nothing by name
 	if what, msg, ok := voiceOf("lg").refuses("dance"); ok {
 		t.Errorf("lg refuses: %q %q", what, msg)
 	}
-	for _, c := range []struct {
-		kind string
-		vol  device.Volume
-		want string
-	}{
-		{"cec", device.Volume{Level: 20, Known: true}, "volume:  20"},
-		{"cec", device.Volume{Level: 20, Known: true, Muted: true}, "volume:  20 (muted)"},
-		{"lg", device.Volume{Level: 20, Known: true}, "volume:  20 "},
-		{"lg", device.Volume{Level: 20, Known: true, Muted: true}, "volume:  20 (muted)"},
-		{"lg", device.Volume{}, "volume:  ? "},
-	} {
-		if got := voiceOf(c.kind).volumeLine(c.vol); got != c.want {
-			t.Errorf("%s volumeLine(%+v) = %q, want %q", c.kind, c.vol, got, c.want)
-		}
-	}
 	st := device.Status{Name: "TV (HDMI-CEC, auto)", Power: "on", Volume: device.Volume{Level: 30, Known: true},
 		Answered: device.Answered{Power: true, Volume: true}}
-	if got, want := statusLines(st, v), "tv:      TV (HDMI-CEC, auto)\npower:   on\nvolume:  30\n"; got != want {
+	if got, want := statusLines(st), "tv:      TV (HDMI-CEC, auto)\npower:   on\nvolume:  30\n"; got != want {
 		t.Errorf("statusLines = %q, want %q", got, want)
 	}
 }
 
 func TestStatusLinesName(t *testing.T) {
 	st := device.Status{Name: "Living Room QN55", Power: "on", Answered: device.Answered{Power: true}}
-	if got, want := statusLines(st, voiceOf("samsung")), "tv:      Living Room QN55\npower:   on\n"; got != want {
+	if got, want := statusLines(st), "tv:      Living Room QN55\npower:   on\n"; got != want {
 		t.Errorf("statusLines = %q, want %q", got, want)
 	}
 	st.Name = ""
-	if got, want := statusLines(st, voiceOf("samsung")), "power:   on\n"; got != want {
+	if got, want := statusLines(st), "power:   on\n"; got != want {
 		t.Errorf("no name: %q, want %q", got, want)
 	}
 }
@@ -171,7 +149,7 @@ func TestOffWithPowerOff(t *testing.T) {
 	c.drv = powerOffDriver{fakeDriver: fakeDriver{s: bareTV{}},
 		err: errors.New("the TV at h sent an answer that isn't a device description, so the power key wasn't sent")}
 	if code := c.off(context.Background()); code != 1 || out.Len() != 0 ||
-		errOut.String() != "samsungtv: the TV at h sent an answer that isn't a device description, so the power key wasn't sent\n" {
+		errOut.String() != "rimokon: the TV at h sent an answer that isn't a device description, so the power key wasn't sent\n" {
 		t.Errorf("off failing: exit %d, out %q, err %q", code, out.String(), errOut.String())
 	}
 }
@@ -211,7 +189,7 @@ func TestAppWithResolver(t *testing.T) {
 	out.Reset()
 	c.drv = fakeDriver{s: resolverTV{launched: &launched,
 		err: device.Errorf(device.ErrCantDo, "the TV doesn't have Nope")}}
-	if code := c.app(context.Background(), []string{"Nope"}); code != 1 || errOut.String() != "samsungtv: the TV doesn't have Nope\n" {
+	if code := c.app(context.Background(), []string{"Nope"}); code != 1 || errOut.String() != "rimokon: the TV doesn't have Nope\n" {
 		t.Errorf("app not found: exit %d, err %q", code, errOut.String())
 	}
 }
@@ -242,7 +220,7 @@ func TestUnsupportedAndCantDo(t *testing.T) {
 		}
 		errOut.Reset()
 		code := c.say(device.Errorf(device.ErrCantDo, "no MAC address saved yet"))
-		want := map[string]string{"lg": "lgtv: no MAC address saved yet\n", "samsung": "samsungtv: no MAC address saved yet\n"}[kind]
+		want := map[string]string{"lg": "rimokon: no MAC address saved yet\n", "samsung": "rimokon: no MAC address saved yet\n"}[kind]
 		if code != 1 || errOut.String() != want {
 			t.Errorf("%s say(cant do): exit %d, %q, want %q", kind, code, errOut.String(), want)
 		}
@@ -285,7 +263,7 @@ func TestAppBlankWithResolver(t *testing.T) {
 	var launched []device.App
 	c := &command{beam: &beam{stdout: io.Discard, stderr: &errOut}, kind: "samsung",
 		drv: fakeDriver{s: resolverTV{launched: &launched, err: errors.New("asked")}}}
-	if code := c.app(context.Background(), []string{" ", ""}); code != 1 || errOut.String() != "samsungtv: no app named; see: rimokon tv apps\n" {
+	if code := c.app(context.Background(), []string{" ", ""}); code != 2 || errOut.String() != "rimokon: no app named; see: rimokon tv apps\n" {
 		t.Errorf("blank app: exit %d, %q", code, errOut.String())
 	}
 }
@@ -329,45 +307,81 @@ func (v *volTV) SetVolume(ctx context.Context, ch device.VolumeChange) error {
 
 func (v *volTV) Power(ctx context.Context, on bool) error { return nil }
 
-// Google Cast's voice is chromecast.py's, behind the bash beam's function for it: the level
-// alone, after a change too; only N, up and down; its own bad-level line, exit 2.
-func TestVoiceChromecastVolume(t *testing.T) {
-	var changes []device.VolumeChange
-	tv := &volTV{level: 30, changes: &changes}
-	for _, c := range []struct {
-		args     []string
-		code     int
-		out, err string
-		level    int
-		nchanges int
-	}{
-		{nil, 0, "30\n", "", 30, 0},
-		{[]string{"45"}, 0, "45\n", "", 45, 1},
-		{[]string{"150"}, 0, "100\n", "", 100, 2},
-		{[]string{"up"}, 0, "105\n", "", 105, 3}, // the driver holds a step to 100
-		{[]string{"down"}, 0, "100\n", "", 100, 4},
-		{[]string{"+"}, 2, "", "chromecast: the volume is a number from 0 to 100, up or down\n", 100, 4},
-		{[]string{"-5"}, 2, "", "chromecast: the volume is a number from 0 to 100, up or down\n", 100, 4},
-		{[]string{"loud"}, 2, "", "chromecast: the volume is a number from 0 to 100, up or down\n", 100, 4},
-	} {
-		var out, errOut bytes.Buffer
-		c2 := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: fakeDriver{s: tv}}
-		code := c2.vol(context.Background(), c.args)
-		if code != c.code || out.String() != c.out || errOut.String() != c.err || tv.level != c.level || len(changes) != c.nchanges {
-			t.Errorf("vol %q: exit %d, out %q, err %q, level %d, %d changes", c.args, code, out.String(), errOut.String(),
-				tv.level, len(changes))
+// Volume is one thing for every kind: the level alone, nothing after a change, and a level that isn't from 0
+// to 100 refused before the TV is reached (never "as loud as it goes" for 150, nor silence for -5).
+func TestVolumeOfEveryKind(t *testing.T) {
+	const bad = "rimokon: the volume is a number from 0 to 100, up or down\n"
+	for _, kind := range append(device.Kinds(), "invented") {
+		var changes []device.VolumeChange
+		tv := &volTV{level: 30, changes: &changes}
+		for _, c := range []struct {
+			args     []string
+			code     int
+			out, err string
+			level    int
+			nchanges int
+		}{
+			{nil, 0, "30\n", "", 30, 0},
+			{[]string{"45"}, 0, "", "", 45, 1},
+			{[]string{"٤٥"}, 0, "", "", 45, 2}, // Arabic digits
+			{[]string{"100"}, 0, "", "", 100, 3},
+			{[]string{"0"}, 0, "", "", 0, 4},
+			{[]string{"up"}, 0, "", "", 5, 5},
+			{[]string{"down"}, 0, "", "", 0, 6},
+			{[]string{"+"}, 0, "", "", 5, 7},
+			{[]string{"-"}, 0, "", "", 0, 8},
+			{[]string{"101"}, 2, "", bad, 0, 8},
+			{[]string{"150"}, 2, "", bad, 0, 8},
+			{[]string{"1000000000000000000000000"}, 2, "", bad, 0, 8},
+			{[]string{"-5"}, 2, "", bad, 0, 8},
+			{[]string{"4.5"}, 2, "", bad, 0, 8},
+			{[]string{""}, 2, "", bad, 0, 8},
+			{[]string{"loud"}, 2, "", bad, 0, 8},
+			{[]string{"5", "6"}, 2, "", bad, 0, 8},
+		} {
+			var out, errOut bytes.Buffer
+			c2 := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: kind, drv: fakeDriver{s: tv}}
+			if c.code != 0 {
+				c2.drv = refusingDriver{} // refused before anything is asked of the TV
+			}
+			code := c2.vol(context.Background(), c.args)
+			if code != c.code || out.String() != c.out || errOut.String() != c.err || tv.level != c.level || len(changes) != c.nchanges {
+				t.Errorf("%s: vol %q: exit %d, out %q, err %q, level %d, %d changes", kind, c.args, code, out.String(), errOut.String(),
+					tv.level, len(changes))
+			}
 		}
 	}
-	st := device.Status{Volume: device.Volume{Level: 45, Known: true, Muted: true}, Answered: device.Answered{Volume: true}}
-	if got := statusLines(st, voiceOf("chromecast")); got != "volume:  45 (muted)\n" {
-		t.Errorf("status line %q", got)
+	for _, c := range []struct {
+		vol  device.Volume
+		want string
+	}{
+		{device.Volume{Level: 45, Known: true}, "volume:  45\n"},
+		{device.Volume{Level: 45, Known: true, Muted: true}, "volume:  45 (muted)\n"},
+		{device.Volume{}, "volume:  ?\n"},
+	} {
+		if got := statusLines(device.Status{Volume: c.vol, Answered: device.Answered{Volume: true}}); got != c.want {
+			t.Errorf("status of %+v: %q, want %q", c.vol, got, c.want)
+		}
 	}
-	st.Volume.Muted = false
-	if got := statusLines(st, voiceOf("chromecast")); got != "volume:  45\n" {
-		t.Errorf("status line %q", got)
-	}
-	if got := statusLines(st, voiceOf("lg")); got != "volume:  45 \n" {
-		t.Errorf("lg's status line %q", got)
+}
+
+// levelTV sets its volume a step at a time, and says where it got to.
+type levelTV struct {
+	volTV
+	got int
+}
+
+func (l *levelTV) SetLevel(ctx context.Context, to int) (int, error) { return l.got, nil }
+
+// A TV that can only step says the level it got to, which may not be the one asked for.
+func TestVolumeSaysTheLevelItGotTo(t *testing.T) {
+	for _, kind := range append(device.Kinds(), "invented") {
+		var out, errOut bytes.Buffer
+		c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: kind,
+			drv: fakeDriver{s: &levelTV{volTV: volTV{changes: new([]device.VolumeChange)}, got: 19}}}
+		if code := c.vol(context.Background(), []string{"20"}); code != 0 || out.String() != "19\n" || errOut.Len() != 0 {
+			t.Errorf("%s: exit %d, out %q, err %q", kind, code, out.String(), errOut.String())
+		}
 	}
 }
 
@@ -382,8 +396,7 @@ func (unreachableDriver) Connect(ctx context.Context, mode device.PairMode) (dev
 	return nil, device.Errorf(device.ErrUnreachable, "can't reach the Cast device at 10.0.0.3")
 }
 
-// beam on with no Waker: the TV answering is on; one that doesn't gets the bash beam's
-// line after the tool's.
+// rimokon on with no Waker: the TV answering is on; one that doesn't is an error.
 func TestOnWithoutWaker(t *testing.T) {
 	var out, errOut bytes.Buffer
 	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "chromecast",
@@ -393,24 +406,23 @@ func TestOnWithoutWaker(t *testing.T) {
 	}
 	c.drv = unreachableDriver{}
 	if code := c.on(context.Background()); code != 1 || out.Len() != 0 || errOut.String() !=
-		"chromecast: can't reach the Cast device at 10.0.0.3\nrimokon: the Chromecast at 10.0.0.3 doesn't answer; is its TV on?\n" {
+		"rimokon: can't reach the Cast device at 10.0.0.3\n" {
 		t.Errorf("on, unreachable: exit %d, out %q, err %q", code, out.String(), errOut.String())
 	}
 }
 
-// beam youtube in Google Cast's voice: one argument (the bash function's check), then the
-// link checked before connecting, its faults exit 2.
-func TestVoiceChromecastYoutubeArguments(t *testing.T) {
+// rimokon youtube checks its link before the TV is reached: a fault in it is exit 2.
+func TestYoutubeArguments(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		code int
 		err  string
 	}{
-		{nil, 1, "rimokon: usage: rimokon tv youtube <url|id>\n"},
-		{[]string{"a", "b"}, 1, "rimokon: usage: rimokon tv youtube <url|id>\n"},
-		{[]string{"notalink"}, 2, "chromecast: can't find a YouTube video id in the link\n"},
+		{nil, 2, "rimokon: usage: rimokon tv youtube <url|id> | --stdin\n"},
+		{[]string{"a", "b"}, 2, "rimokon: usage: rimokon tv youtube <url|id> | --stdin\n"},
+		{[]string{"notalink"}, 2, "rimokon: can't find a YouTube video id in the link\n"},
 		{[]string{"https://www.youtube.com/playlist?list=PLx"}, 2,
-			"chromecast: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"},
+			"rimokon: that YouTube link is a playlist with no video picked: open a video in it and copy that link\n"},
 	} {
 		var out, errOut bytes.Buffer
 		c2 := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "chromecast", drv: refusingDriver{}}
@@ -560,7 +572,7 @@ func TestInputUnlisted(t *testing.T) {
 	}{
 		{nil, 0, "", "menu"},
 		{[]string{"3"}, 0, "", "input HDMI_3"},
-		{[]string{"hdmi2"}, 1, "samsungtv: usage: rimokon tv input [N]   (N = HDMI number)\n", ""},
+		{[]string{"hdmi2"}, 1, "rimokon: usage: rimokon tv input [N]   (N = HDMI number)\n", ""},
 	} {
 		did = nil
 		c2, out, errOut := samsungOn(samsungTV{did: &did})
@@ -599,8 +611,8 @@ func TestSamsungVolumeAndStatus(t *testing.T) {
 	if code := c.vol(ctx, nil); code != 0 || out.String() != "15\n" {
 		t.Errorf("vol: exit %d, %q", code, out.String())
 	}
-	c, out, errOut = samsungOn(samsungTV{did: &did, err: &device.ToolError{Tool: "dlna", Err: errors.New("no answer")}})
-	if code := c.vol(ctx, nil); code != 1 || out.Len() != 0 || errOut.String() != "dlna: no answer\n" {
+	c, out, errOut = samsungOn(samsungTV{did: &did, err: errors.New("no answer")})
+	if code := c.vol(ctx, nil); code != 1 || out.Len() != 0 || errOut.String() != "rimokon: no answer\n" {
 		t.Errorf("vol failing: exit %d, %q %q", code, out.String(), errOut.String())
 	}
 	on := device.Status{Name: "TV Q60", Power: "on", Volume: device.Volume{Level: 15, Known: true},
@@ -629,9 +641,9 @@ func TestSamsungStatusWithoutDLNA(t *testing.T) {
 	var did []string
 	st := device.Status{Name: "TV Q60", Power: "on", Answered: device.Answered{Power: true}}
 	c, out, errOut := samsungOn(samsungTV{did: &did, status: st,
-		err: &device.ToolError{Tool: "dlna", Err: errors.New("no answer")}})
+		err: errors.New("no answer")})
 	if _, ok := c.tvStatus(context.Background(), out, errOut); ok || out.String() != "tv:      TV Q60\npower:   on\n" ||
-		errOut.String() != "dlna: no answer\n" {
+		errOut.String() != "rimokon: no answer\n" {
 		t.Errorf("status: %v %q %q", ok, out.String(), errOut.String())
 	}
 }

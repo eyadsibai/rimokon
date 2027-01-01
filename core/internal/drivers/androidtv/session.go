@@ -13,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -77,7 +78,7 @@ func (s *session) tell() {
 	}
 	if s.d.stderr != nil {
 		for _, e := range s.ev.errs {
-			fmt.Fprintf(s.d.stderr, "androidtv: the TV reported an error%s\n", e)
+			fmt.Fprintf(s.d.stderr, "%s: the TV reported an error%s\n", naming.Command(), e)
 		}
 	}
 	s.ev.refused, s.ev.errs = 0, nil

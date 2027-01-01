@@ -54,10 +54,10 @@ func TestYouTube_AlreadyOpenOrNeverSendsScreenID(t *testing.T) {
 func TestYouTube_UsageAndInvalidInput(t *testing.T) {
 	h := newCast(t)
 	for _, text := range []string{"", "\n"} {
-		h.Input(text).Beam("youtube", "--stdin").Want(2, "", "chromecast: nothing came on stdin\n")
+		h.Input(text).Beam("youtube", "--stdin").Want(2, "", "beam: nothing came on stdin\n")
 	}
 	for _, arg := range []string{"notalink", "https://example.com/watch?v=x"} {
-		h.Beam("youtube", arg).Want(2, "", "chromecast: can't find a YouTube video id in the link\n")
+		h.Beam("youtube", arg).Want(2, "", "beam: can't find a YouTube video id in the link\n")
 	}
 	h.wantNoMessages()
 	for _, args := range [][]string{{"tv", "youtube"}, {"tv", "youtube", video, "extra"}} {

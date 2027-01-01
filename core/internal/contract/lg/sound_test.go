@@ -51,7 +51,7 @@ func TestSound_ABadLevel(t *testing.T) {
 	// Decimals the seal lets through, above 100 and below: 1.5 reads as an address, 1.0.0.5,
 	// which it refuses (0.5 would be 0.0.0.5, which leads nowhere)
 	for _, arg := range []string{"loud", "-5", "127.5", "0.5", ""} {
-		h.Beam("vol", arg).Want(1, "", "lgtv: usage: rimokon tv vol [N|up|down]\n")
+		h.Beam("vol", arg).Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
 	}
 	h.wantVolume(12, false)
 }
@@ -66,8 +66,8 @@ func TestSound_TheTVOffSaysSoBeforeABadLevel(t *testing.T) {
 func TestSound_Refused(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://audio/setVolume": "401 insufficient permissions"}})
-	h.Beam("vol", "20").Want(1, "", "lgtv: vol failed: 401 insufficient permissions\n")
-	h.Beam("volume", "20").Want(1, "", "lgtv: vol failed: 401 insufficient permissions\n")
+	h.Beam("vol", "20").Want(1, "", "beam: vol failed: 401 insufficient permissions\n")
+	h.Beam("volume", "20").Want(1, "", "beam: vol failed: 401 insufficient permissions\n")
 }
 
 func TestSound_MuteAndUnmute(t *testing.T) {
@@ -81,8 +81,8 @@ func TestSound_MuteAndUnmute(t *testing.T) {
 func TestSound_MuteRefusedAndTheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://audio/setMute": "401 insufficient permissions"}})
-	h.Beam("mute").Want(1, "", "lgtv: mute failed: 401 insufficient permissions\n")
-	h.Beam("unmute").Want(1, "", "lgtv: unmute failed: 401 insufficient permissions\n")
+	h.Beam("mute").Want(1, "", "beam: mute failed: 401 insufficient permissions\n")
+	h.Beam("unmute").Want(1, "", "beam: unmute failed: 401 insufficient permissions\n")
 	h.sim.Set(to{"power": "off"})
 	h.Beam("mute").WantMatch(1, "", unreachable(h.host))
 }
@@ -293,7 +293,7 @@ func TestSound_MuteAndUnmuteAtOnce(t *testing.T) {
 		procs = append(procs, h.start(cmd))
 	}
 	for _, p := range procs { // on a slow computer, one may not hear in time that the TV did it
-		p.Wait().WantMatch(0, "", "(lgtv: (un)?mute sent; the TV hasn't confirmed it yet\n)?")
+		p.Wait().WantMatch(0, "", "(beam: (un)?mute sent; the TV hasn't confirmed it yet\n)?")
 	}
 	// Whichever asked last (the file says which) decided, and nothing is on its way
 	words := strings.Fields(h.read("state/beam/lg-" + h.host + ".want"))
@@ -318,7 +318,7 @@ func TestSound_ATVThatNeverSaysItTookIt(t *testing.T) {
 		return len(fields) == 3 && fields[1] == "0" && fields[2] == "mute"
 	})
 	h.Within(6*time.Second, "beam mute to finish after the TV accepted it", p.Ended)
-	p.Wait().Want(0, "", "lgtv: mute sent; the TV hasn't confirmed it yet\n")
+	p.Wait().Want(0, "", "beam: mute sent; the TV hasn't confirmed it yet\n")
 	h.wantMuted(false)
 }
 
@@ -326,13 +326,13 @@ func TestSound_ATVThatWontSayTheVolume(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"unanswered": []string{"ssap://audio/getVolume"}})
 	start := time.Now()
-	h.Beam("unmute").Want(0, "", "lgtv: unmute sent; the TV hasn't confirmed it yet\n")
-	h.Beam("mute").Want(0, "", "lgtv: mute sent; the TV hasn't confirmed it yet\n")
+	h.Beam("unmute").Want(0, "", "beam: unmute sent; the TV hasn't confirmed it yet\n")
+	h.Beam("mute").Want(0, "", "beam: mute sent; the TV hasn't confirmed it yet\n")
 	h.wantMuted(true)
 	if took := time.Since(start); took >= 9*time.Second {
 		t.Errorf("beam unmute and mute took %v, want under 9 s", took)
 	}
 	h.sim.Set(to{"unanswered": []string{}, "errors": to{"ssap://audio/getVolume": "401 insufficient permissions"}})
-	h.Beam("unmute").Want(0, "", "lgtv: unmute sent; the TV hasn't confirmed it yet\n")
+	h.Beam("unmute").Want(0, "", "beam: unmute sent; the TV hasn't confirmed it yet\n")
 	h.wantMuted(false)
 }

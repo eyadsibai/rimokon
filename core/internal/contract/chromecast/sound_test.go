@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const badVolume = "chromecast: the volume is a number from 0 to 100, up or down\n"
+const badVolume = "beam: the volume is a number from 0 to 100, up or down\n"
 
 func (h *home) wantTypeCount(namespace, kind string, want int) {
 	h.t.Helper()
@@ -111,7 +111,7 @@ func TestSound_Refused(t *testing.T) {
 		{[]string{"mute"}, "mute"},
 		{[]string{"unmute"}, "unmute"},
 	} {
-		h.Beam(c.args...).Want(1, "", fmt.Sprintf("chromecast: the Cast device didn't %s (the device refused it)\n", c.verb))
+		h.Beam(c.args...).Want(1, "", fmt.Sprintf("beam: the Cast device didn't %s (the device refused it)\n", c.verb))
 		h.wantVolume(30, false)
 	}
 	h.wantTypeCount("receiver", "SET_VOLUME", 4)

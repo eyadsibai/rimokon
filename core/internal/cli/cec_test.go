@@ -36,11 +36,11 @@ func TestWhereATVWorksComesFirst(t *testing.T) {
 		code     int
 		says     string
 	}{
-		{opApp, []string{"x"}, "app", true, 1, "cectv: needs Linux\n"},
-		{opNone, nil, "dance", true, 1, "cectv: needs Linux\n"},
-		{opVol, []string{"loud"}, "vol", true, 1, "cectv: needs Linux\n"},
-		{opKey, nil, "key", true, 1, "cectv: needs Linux\n"},
-		{opToolStatus, nil, "status", true, 1, "cectv: needs Linux\n"},
+		{opApp, []string{"x"}, "app", true, 1, "rimokon: needs Linux\n"},
+		{opNone, nil, "dance", true, 1, "rimokon: needs Linux\n"},
+		{opVol, []string{"loud"}, "vol", true, 1, "rimokon: needs Linux\n"},
+		{opKey, nil, "key", true, 1, "rimokon: needs Linux\n"},
+		{opToolStatus, nil, "status", true, 1, "rimokon: needs Linux\n"},
 		{opToolHelp, nil, "", true, 0, ""},
 		{opAppsAll, nil, "apps", false, 2, "rimokon: the desk (cec) can't list its apps\n"},
 	} {
@@ -86,7 +86,7 @@ func TestTVHelpKinds(t *testing.T) {
 	}
 	if code, out, err := run("[tv.den]\nkind = 'androidtv'\nhost = '192.0.2.1'\n", "--help"); code != 0 || err != "" ||
 		!strings.Contains(out, "adb = true") || !strings.Contains(out, "api_port and pair_port fields") {
-		t.Errorf("androidtv: exit %d, %q, %q", code, out, err)
+		t.Errorf("rimokon: exit %d, %q, %q", code, out, err)
 	}
 	if code, out, err := run("", "--help"); code != 0 || out == "" || strings.Contains(out, "over HDMI-CEC") {
 		t.Errorf("none set up: exit %d, %q, %q", code, out, err)

@@ -18,7 +18,7 @@ const screenRemotePrompt = "\r\x1b[K🎮 remote keys"
 func TestScreenRemoteRequiresTerminal(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		remote := screenCommand(prefix, "remote")
-		h.input("").Beam(remote...).Want(1, "", "lgtv: remote needs a terminal\n")
+		h.input("").Beam(remote...).Want(1, "", "beam: remote needs a terminal\n")
 		h.sim.Set(to{"power": "off"})
 		h.Beam(remote...).WantMatch(1, "", unreachable(h.host))
 	})

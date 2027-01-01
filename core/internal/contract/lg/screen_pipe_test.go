@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	screenLost       = "lgtv: lost the connection to the TV\n"
+	screenLost       = "beam: lost the connection to the TV\n"
 	screenPointerURL = "ssap://com.webos.service.networkinput/getPointerInputSocket"
 )
 

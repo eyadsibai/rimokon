@@ -28,7 +28,7 @@ func TestStatus_NoAnswer(t *testing.T) {
 	host := contract.Loopback(t, 1900)
 	h := newHome(t, host)
 	h.Beam("status").Want(0, "", "")
-	h.Beam("tv", "status").Want(1, "", "dlna: "+host+" didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n"+
+	h.Beam("tv", "status").Want(1, "", "beam: "+host+" didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n"+
 		"probably dropping the reply. Fix it once with:  rimokon firewall\n")
 }
 
@@ -69,7 +69,7 @@ func TestNoAnswer(t *testing.T) {
 	t.Parallel()
 	host := contract.Loopback(t, 1900)
 	h := newHome(t, host)
-	why := "dlna: " + host + " didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
+	why := "beam: " + host + " didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
 		"probably dropping the reply. Fix it once with:  rimokon firewall\n"
 	h.Beam("vol").Want(1, "", why)
 	h.Beam("mute").Want(1, "", why)
@@ -175,7 +175,7 @@ func TestStatus_NoVolume(t *testing.T) {
 	h.Beam("status", "--json").Want(0, statusJSON(t, "status-playing.json", tv.host), "")
 	tv.set("STOPPED", "21")
 	// What it says of the volume itself is the dlna tool's
-	h.Beam("vol").WantMatch(1, "", `dlna: TV rejected GetVolume: .*UPnPError.*\n`)
+	h.Beam("vol").WantMatch(1, "", `beam: TV rejected GetVolume: .*UPnPError.*\n`)
 	// And one whose player doesn't say its state is said to be in "?"
 	tv.refuses("GetTransportInfo")
 	h.Beam("status").Want(0, "power:   Active\napp:     ?\nvolume:  21\n", "")
@@ -187,10 +187,10 @@ func TestBadPort(t *testing.T) {
 	tv := newRenderer(t)
 	h := newHome(t, tv.host).With("DLNA_PORT=x")
 	for _, args := range [][]string{{"vol"}, {"vol", "7"}, {"vol", "up"}, {"mute"}, {"tv", "unmute"}} {
-		h.Beam(args...).Want(1, "", "dlna: DLNA_PORT isn't a number: 'x'\n")
+		h.Beam(args...).Want(1, "", "beam: DLNA_PORT isn't a number: 'x'\n")
 	}
 	h.Beam("status").Want(0, "", "")
-	h.Beam("tv", "status").Want(1, "", "dlna: DLNA_PORT isn't a number: 'x'\n")
+	h.Beam("tv", "status").Want(1, "", "beam: DLNA_PORT isn't a number: 'x'\n")
 	tv.took(t)
 }
 

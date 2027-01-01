@@ -144,7 +144,7 @@ func TestPower_OffWhenTheReplyIsntJSON(t *testing.T) {
 func TestPower_OffWhenTheReplyIsntADeviceDescription(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"garbled": "no_device"})
-	h.Beam("off").Want(1, "", "samsungtv: the TV at "+h.host+" sent an answer that isn't a device description, so the power key wasn't sent\n")
+	h.Beam("off").Want(1, "", "beam: the TV at "+h.host+" sent an answer that isn't a device description, so the power key wasn't sent\n")
 	h.wantKeys()
 }
 
@@ -169,12 +169,12 @@ func TestPower_OnWithoutASavedMAC(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "standby"})
 	h.noMAC()
-	h.with(noWOL).Beam("on").Want(1, "", "samsungtv: no MAC address saved yet; run rimokon status once while the TV is on\n")
+	h.with(noWOL).Beam("on").Want(1, "", "beam: no MAC address saved yet; run rimokon status once while the TV is on\n")
 }
 
 func TestPower_OnForATVGivenBySamsungtvHost(t *testing.T) {
 	h := newTV(t)
-	h.with(noWOL, "SAMSUNGTV_HOST="+nowhere).Beam("on").Want(1, "", "samsungtv: the TV at "+nowhere+" isn't on, and Wake-on-LAN needs "+
+	h.with(noWOL, "SAMSUNGTV_HOST="+nowhere).Beam("on").Want(1, "", "beam: the TV at "+nowhere+" isn't on, and Wake-on-LAN needs "+
 		"its MAC address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)\n")
 }
 
@@ -185,7 +185,7 @@ func TestPower_OnHeldBackByNoDiscovery(t *testing.T) {
 	// every run has) keeps a packet for a made-up MAC from going out
 	h := newTV(t)
 	h.tv("::1")
-	h.Beam("on").Want(1, "", "samsungtv: not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
+	h.Beam("on").Want(1, "", "beam: not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
 }
 
 func TestSound_Volume(t *testing.T) {
@@ -214,8 +214,8 @@ func TestSound_StepsAreKeys(t *testing.T) {
 
 func TestSound_ABadLevel(t *testing.T) {
 	h := newTV(t)
-	h.Beam("vol", "loud").Want(1, "", "samsungtv: usage: rimokon tv vol [N|up|down]\n")
-	h.Beam("vol", "-5").Want(1, "", "samsungtv: usage: rimokon tv vol [N|up|down]\n")
+	h.Beam("vol", "loud").Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
+	h.Beam("vol", "-5").Want(1, "", "beam: usage: rimokon tv vol [N|up|down]\n")
 }
 
 func TestSound_MuteAndUnmute(t *testing.T) {
@@ -238,7 +238,7 @@ func TestSound_InStandbyDLNASaysSo(t *testing.T) {
 		t.Run(name(args), func(t *testing.T) {
 			h := newTV(t)
 			h.sim.Set(to{"power": "standby"})
-			h.Beam(args...).Want(1, "", "dlna: "+h.host+" didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n"+
+			h.Beam(args...).Want(1, "", "beam: "+h.host+" didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n"+
 				"probably dropping the reply. Fix it once with:  rimokon firewall\n")
 		})
 	}
@@ -283,7 +283,7 @@ func TestKeys_AGapBetweenKeys(t *testing.T) {
 }
 
 func TestKeys_NoKeys(t *testing.T) {
-	newTV(t).Beam("key").Want(1, "", "samsungtv: usage: rimokon tv key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)\n")
+	newTV(t).Beam("key").Want(1, "", "beam: usage: rimokon tv key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)\n")
 }
 
 func TestKeys_TheTVOff(t *testing.T) {
@@ -339,7 +339,7 @@ func TestInputs_HDMIN(t *testing.T) {
 }
 
 func TestInputs_ABadInput(t *testing.T) {
-	newTV(t).Beam("input", "hdmi2").Want(1, "", "samsungtv: usage: rimokon tv input [N]   (N = HDMI number)\n")
+	newTV(t).Beam("input", "hdmi2").Want(1, "", "beam: usage: rimokon tv input [N]   (N = HDMI number)\n")
 }
 
 func TestUnsupported_WhatSamsungCant(t *testing.T) {
@@ -367,7 +367,7 @@ func TestUnsupported_WhatSamsungCant(t *testing.T) {
 func TestUnsupported_WhatOnlyLGHas(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"foreground"}, {"ytsearch", "cats"}, {"devmode"}, {"frob"}, {"tv", "on"}} {
-		h.Beam(append([]string{"tv"}, args...)...).Want(1, "", "samsungtv: unknown command '"+args[0]+"'; see: rimokon tv --help\n")
+		h.Beam(append([]string{"tv"}, args...)...).Want(1, "", "beam: unknown command '"+args[0]+"'; see: rimokon tv --help\n")
 	}
 }
 
@@ -382,7 +382,7 @@ func (h *home) types(tm *contract.Terminal, key string, n int) {
 }
 
 func TestRemote_NeedsATerminal(t *testing.T) {
-	newTV(t).Beam("remote").Want(1, "", "samsungtv: remote needs a terminal\n")
+	newTV(t).Beam("remote").Want(1, "", "beam: remote needs a terminal\n")
 }
 
 func TestRemote_KeysFromTheTerminal(t *testing.T) {

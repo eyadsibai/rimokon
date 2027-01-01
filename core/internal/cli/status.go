@@ -92,7 +92,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		if v.Known && v.Level >= 0 {
 			level = py.Number(strconv.Itoa(v.Level))
 		}
-		muted = v.Muted && !c.voice().plainVolume // (which has never said that it's muted)
+		muted = v.Muted
 	}
 	var playing any // what plays: only the TVs whose status says (an Android TV with ADB)
 	if p := answers.playing; p != nil && oneLine(p.State) != "" {

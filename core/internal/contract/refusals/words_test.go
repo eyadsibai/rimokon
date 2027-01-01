@@ -100,7 +100,7 @@ func TestDevmodeIsLGsAlone(t *testing.T) {
 	h.File("config/beam/keys/living.lg-devmode-token", "abc\n", 0o600)
 	for _, tv := range []string{"box", "sam", "kitchen"} {
 		h.ConfigTOML("default = '" + tv + "'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
-		h.Beam("devmode", "renew").WantMatch(1, "", `lgtv: \S+/living\.lg-devmode-token doesn't look like an LG Developer Mode token; [^\n]*\n`)
+		h.Beam("devmode", "renew").WantMatch(1, "", `beam: \S+/living\.lg-devmode-token doesn't look like an LG Developer Mode token; [^\n]*\n`)
 	}
 }
 

@@ -28,7 +28,7 @@ func TestPeek_ReadsTheIntervalAsPythonDoes(t *testing.T) {
 	// ASCII separators \x1c-\x1f are not float() whitespace.
 	t.Run("ControlSeparators", func(t *testing.T) {
 		for _, arg := range []string{"\x1c1", "\x1f1"} {
-			h.Beam("peek", arg).Want(1, "", "lgtv: usage: rimokon tv peek [seconds between frames]\n")
+			h.Beam("peek", arg).Want(1, "", "beam: usage: rimokon tv peek [seconds between frames]\n")
 		}
 	})
 }
@@ -39,7 +39,7 @@ func TestDevMode_ARefusalNeverSaysTheToken(t *testing.T) {
 	h.sim.Set(to{"devmode_token": token, "devmode_echo": true})
 	h.with("LGTV_DEVMODE_URL=http://"+h.host+":1817", "LGTV_DEVMODE_TOKEN=otherToken123").
 		Beam("devmode", "status").
-		Want(1, "", "lgtv: LG refused the Developer Mode token (Invalid session token ... (sessionToken=...))\n")
+		Want(1, "", "beam: LG refused the Developer Mode token (Invalid session token ... (sessionToken=...))\n")
 }
 
 func TestDevMode_BadTokensAndUsage(t *testing.T) {
@@ -49,10 +49,10 @@ func TestDevMode_BadTokensAndUsage(t *testing.T) {
 
 	t.Run("SetAndUsage", func(t *testing.T) {
 		for _, tok := range []string{"short", "has space in it", "semi;colon;s"} {
-			h.Beam("devmode", "set", tok).Want(1, "", "lgtv: that doesn't look like an LG Developer Mode sessionToken\n")
+			h.Beam("devmode", "set", tok).Want(1, "", "beam: that doesn't look like an LG Developer Mode sessionToken\n")
 		}
-		h.Beam("devmode", "set").Want(1, "", "lgtv: usage: rimokon tv devmode set <sessionToken>\n")
-		h.Beam("devmode", "frob").Want(1, "", "lgtv: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
+		h.Beam("devmode", "set").Want(1, "", "beam: usage: rimokon tv devmode set <sessionToken>\n")
+		h.Beam("devmode", "frob").Want(1, "", "beam: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
 		// devmode gui without webos-dev-manager: install_test.go, with its install hint
 		if _, err := os.Stat(tokenPath); !os.IsNotExist(err) {
 			t.Errorf("token file exists after bad set/usage: err=%v", err)
@@ -62,12 +62,12 @@ func TestDevMode_BadTokensAndUsage(t *testing.T) {
 	t.Run("EnvAndFileTokens", func(t *testing.T) {
 		for _, tok := range []string{"short", "other Tok+en/1&2", `bad\tok/123`, "toké123456"} {
 			h.with(url, "LGTV_DEVMODE_TOKEN="+tok).Beam("devmode", "status").
-				Want(1, "", "lgtv: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; "+
+				Want(1, "", "beam: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; "+
 					"unset LGTV_DEVMODE_TOKEN or set it to the token\n")
 		}
 		h.File("config/beam/keys/living.lg-devmode-token", "bad\\tok/123\n", 0o600)
 		h.with(url).Beam("devmode", "status").
-			Want(1, "", fmt.Sprintf("lgtv: %s doesn't look like an LG Developer Mode token; "+
+			Want(1, "", fmt.Sprintf("beam: %s doesn't look like an LG Developer Mode token; "+
 				"run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) "+
 				"or `rimokon tv devmode set <token>`\n", tokenPath))
 		must(t, os.Remove(tokenPath))

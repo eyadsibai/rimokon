@@ -15,13 +15,13 @@ import (
 
 const (
 	notifyTarget = "beam: notify --stdin needs an explicit, exact TV name (-t NAME)\n"
-	notifyUsage  = "lgtv: usage: rimokon tv notify [--wake] <message> | --stdin\n"
-	notifyText   = "lgtv: notification must be one non-blank line of printable UTF-8 text\n"
-	notifyLong   = "lgtv: notification must be at most 160 characters\n"
-	notifyOff    = "lgtv: the living TV is off, so the message wasn't shown. To turn it on: rimokon -t living on\n"
-	notifyDark   = "lgtv: the living TV has its picture off, so the message wasn't shown. To turn it on: rimokon -t living tv screen on\n"
-	notifyGone   = "lgtv: the living TV is off or can't be reached, so the message wasn't shown. To turn it on: rimokon -t living on\n"
-	notifyPair   = "lgtv: not paired with the TV; pair it first with rimokon pair\n"
+	notifyUsage  = "beam: usage: rimokon tv notify [--wake] <message> | --stdin\n"
+	notifyText   = "beam: notification must be one non-blank line of printable UTF-8 text\n"
+	notifyLong   = "beam: notification must be at most 160 characters\n"
+	notifyOff    = "beam: the living TV is off, so the message wasn't shown. To turn it on: rimokon -t living on\n"
+	notifyDark   = "beam: the living TV has its picture off, so the message wasn't shown. To turn it on: rimokon -t living tv screen on\n"
+	notifyGone   = "beam: the living TV is off or can't be reached, so the message wasn't shown. To turn it on: rimokon -t living on\n"
+	notifyPair   = "beam: not paired with the TV; pair it first with rimokon pair\n"
 )
 
 func TestNotifyStdinExactTarget(t *testing.T) {
@@ -44,7 +44,7 @@ func TestNotifyStdinExactTarget(t *testing.T) {
 		h.input(msg).with("BEAM_TV=bedroom").Beam(args...).Want(2, "", notifyTarget)
 	}
 	h.input(msg).with("LGTV_HOST="+h.host).Beam("-t", "bedroom", "notify", "--stdin").
-		Want(1, "", "lgtv: LGTV_HOST points at a different TV; no notification sent\n")
+		Want(1, "", "beam: LGTV_HOST points at a different TV; no notification sent\n")
 	if h.state().Registrations != before.Registrations || stateOf(t, h.sim2).Registrations != other.Registrations ||
 		len(h.state().Toasts) != 0 || !slices.Equal(stateOf(t, h.sim2).Toasts, []string{msg}) {
 		t.Error("an implicit, partial or conflicting target contacted a TV")
@@ -150,9 +150,9 @@ func TestNotifyNeverEchoesMessage(t *testing.T) {
 	h.input(msg+"\n").with("BEAM_DEBUG=1", "LGTV_DEBUG=1").Beam("-t", "living", "notify", "--stdin").Want(0, "", "")
 	h.sim.Set(to{"errors": to{"ssap://system.notifications/createToast": "rejected " + msg}})
 	r := h.input(msg+"\n").with("BEAM_DEBUG=1", "LGTV_DEBUG=1").Beam("-t", "living", "notify", "--stdin")
-	r.Want(1, "", "lgtv: notify failed: the TV refused the notification\n")
+	r.Want(1, "", "beam: notify failed: the TV refused the notification\n")
 	argv := h.with("BEAM_DEBUG=1").Beam("notify", msg)
-	argv.Want(1, "", "lgtv: notify failed: the TV refused the notification\n")
+	argv.Want(1, "", "beam: notify failed: the TV refused the notification\n")
 	if strings.Contains(r.Out+r.Err+argv.Out+argv.Err+h.read("state/beam/beam.log"), msg) {
 		t.Error("notification text escaped the private message")
 	}
@@ -296,7 +296,7 @@ func TestAMessageToATVThatsOffExits3(t *testing.T) {
 	h.with("LGTV_HOST="+h.host).Beam("vol").Want(0, "volume:  12 \n", prompt)
 	h.sim.Set(to{"power": "Active Standby"})
 	h.with("LGTV_HOST="+h.host).Beam("notify", "hello").
-		Want(3, "", "lgtv: the TV is off, so the message wasn't shown. To turn it on: rimokon on\n")
+		Want(3, "", "beam: the TV is off, so the message wasn't shown. To turn it on: rimokon on\n")
 	if s := h.state(); len(s.Toasts) != 0 || len(s.Alerts) != 0 {
 		t.Errorf("shown: %q, %v", s.Toasts, s.Alerts)
 	}

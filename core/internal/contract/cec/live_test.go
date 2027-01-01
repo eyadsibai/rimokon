@@ -147,7 +147,7 @@ func TestInterrupted_SignalsIgnoredSinceTheStart(t *testing.T) {
 	for _, s := range []syscall.Signal{syscall.SIGINT, syscall.SIGHUP} {
 		t.Run(s.String(), func(t *testing.T) {
 			h := newTV(t, "auto")
-			h.ignoring(s).Wait().Want(1, "", "cectv: cec-client didn't answer (tx) within 4s\n")
+			h.ignoring(s).Wait().Want(1, "", "beam: cec-client didn't answer (tx) within 4s\n")
 		})
 	}
 }
@@ -192,7 +192,7 @@ func TestClientGone_AHeldOneEndsOnceItsOpen(t *testing.T) {
 	h := newTV(t, "auto")
 	h.Stub("cec-client", "exec <&-\necho 'waiting for input'\nsleep 0.3\necho 'ERROR:   the adapter went away'\nexit 1")
 	for _, args := range [][]string{{"vol"}, {"vol", "up"}, {"mute"}, {"key", "up"}} {
-		h.Beam(args...).Want(1, "", "cectv: cec-client stopped (ERROR:   the adapter went away)\n")
+		h.Beam(args...).Want(1, "", "beam: cec-client stopped (ERROR:   the adapter went away)\n")
 	}
 }
 
@@ -234,7 +234,7 @@ func (h *home) types(tm *contract.Terminal, key string, n int) {
 
 func TestRemote_NeedsATerminal(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("remote").Want(1, "", "cectv: remote needs a terminal\n")
+	h.Beam("remote").Want(1, "", "beam: remote needs a terminal\n")
 	h.wantUntouched()
 }
 
@@ -335,7 +335,7 @@ func TestPipe_LinesInJSONOut(t *testing.T) {
 	// and lets the adapter go: the next line opens it again
 	h := newTV(t, "auto")
 	h.Input("key up\ntext hello\ndel 2\nmove 3 4\nenter\nkey nope\nwake\n").Beam("pipe").Want(0, active+ready,
-		"cectv pipe: key: "+strings.TrimPrefix(noKey("nope"), "cectv: "))
+		"beam pipe: key: "+strings.TrimPrefix(noKey("nope"), "beam: "))
 	h.wantSent(append(append(withSelf("pow 0"), press("01", "00")...), withSelf("on 0")...)...)
 	h.wantRuns(held, held)
 	h.wantStopped(2)
@@ -364,7 +364,7 @@ func TestPipe_AWakeTheBusNeverAnswers(t *testing.T) {
 	// command's: the key after it opens it again
 	h := newTV(t, "auto")
 	h.With(impatient, "CEC_STUB_HANG=on").Input("wake\nkey up\n").Beam("pipe").Want(0, active+ready,
-		"cectv pipe: wake: cec-client didn't answer (on) within 2s\n")
+		"beam pipe: wake: cec-client didn't answer (on) within 2s\n")
 	h.wantSent(append(withSelf("pow 0", "on 0"), press("01")...)...)
 	h.wantRuns(held, held)
 	h.wantStopped(2)
@@ -387,7 +387,7 @@ func TestPipe_Busy(t *testing.T) {
 func TestPipe_AKeyTheBusNeverAnswers(t *testing.T) {
 	h := newTV(t, "auto")
 	h.With(impatient, "CEC_STUB_HANG=tx").Input("key up\nwake\n").Beam("pipe").Want(0, active+ready,
-		"cectv pipe: key: cec-client didn't answer (tx) within 2s\n")
+		"beam pipe: key: cec-client didn't answer (tx) within 2s\n")
 	h.wantSent("pow 0", "self", "tx 40:44:01", "on 0", "self")
 	h.wantStopped(2)
 }

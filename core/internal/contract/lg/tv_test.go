@@ -105,7 +105,7 @@ func TestTVCommands_ScreenOffAndOn(t *testing.T) {
 	h.wantPower("Screen Off")
 	h.Beam("tv", "screen", "on").Want(0, "", "")
 	h.wantPower("Active")
-	h.Beam("tv", "screen").Want(1, "", "lgtv: usage: rimokon tv screen off|on\n")
+	h.Beam("tv", "screen").Want(1, "", "beam: usage: rimokon tv screen off|on\n")
 }
 
 func TestTVCommands_HostAndForeground(t *testing.T) {
@@ -143,7 +143,7 @@ func TestTVCommands_HelpAndAnUnknownCommand(t *testing.T) {
 	if r.Code != 0 || r.Err != "" || !strings.HasPrefix(r.Out, "rimokon tv ") {
 		t.Errorf("rimokon tv --help: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
-	h.Beam("tv", "frob").Want(1, "", "lgtv: unknown command 'frob'; see: rimokon tv --help\n")
+	h.Beam("tv", "frob").Want(1, "", "beam: unknown command 'frob'; see: rimokon tv --help\n")
 }
 
 func TestTVCommands_StatusWithLinkedSpeaker(t *testing.T) {

@@ -232,7 +232,7 @@ func TestPaired(t *testing.T) {
 		}
 	}
 	if is, known := device.Paired("chromecast", "den"); is || known {
-		t.Errorf("chromecast: %v %v", is, known)
+		t.Errorf("rimokon: %v %v", is, known)
 	}
 }
 

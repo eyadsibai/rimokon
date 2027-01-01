@@ -205,7 +205,7 @@ func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.
 		if cant, msg, refused := v.refuses(verb); refused && cant != "" {
 			return c.cantDo(cant)
 		} else if refused {
-			v.say(c.stderr, msg)
+			say(c.stderr, msg)
 			return 1
 		}
 	}

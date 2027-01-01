@@ -56,7 +56,7 @@ func TestCant_Unknown(t *testing.T) {
 // can carry a link, or what was typed. beam says "the TV reported an error" with the field
 // names only (#100, section 3).
 
-const refusedText = "androidtv: the TV reported an error (it refused remote_ime_batch_edit)\n"
+const refusedText = "beam: the TV reported an error (it refused remote_ime_batch_edit)\n"
 
 func TestLeaks_AKeyTheTVRefuses(t *testing.T) {
 	// (said once the command is done, as androidtv did; the key goes out all the same)
@@ -189,7 +189,7 @@ func TestDifferences_AMACSavedOnTheWrongTV(t *testing.T) {
 	}
 	h.ConfigTOML("default = 'androidtv'\n" + h.table("living", line{mac: "02:00:00:00:00:41"}) + h.table("androidtv", line{sim: other, noMAC: true, noPorts: true}))
 	r := h.Beam("living", "key", "up")
-	if r.Code != 1 || !strings.HasPrefix(r.Err, "androidtv: a different device answers at "+h.host+" than ") {
+	if r.Code != 1 || !strings.HasPrefix(r.Err, "beam: a different device answers at "+h.host+" than ") {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	h.wantKeys()
@@ -379,7 +379,7 @@ func TestDifferences_OffInAWhile(t *testing.T) {
 
 func TestDifferences_AMoveInThePipeWithOneValue(t *testing.T) {
 	newTV(t).input("move x\n").Beam("tv", "pipe").WantMatch(0, `(?s).*`,
-		regexp.QuoteMeta("androidtv pipe: move: not enough values to unpack (expected 2, got 1)\n"))
+		regexp.QuoteMeta("beam pipe: move: not enough values to unpack (expected 2, got 1)\n"))
 }
 
 func TestDifferences_CtrlC(t *testing.T) {

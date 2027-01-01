@@ -104,11 +104,11 @@ explain apps --all
     tv, box, <kind>, default, configured, unknown
     command capability depends on the selected TV and its runtime state
     no pairing key for box is saved on this computer; if it isn't paired yet, run: rimokon -t box pair
-  roku cec:
+  roku:
     exit 0, apps apps
     tv, box, <kind>, default, configured, unknown
     command capability depends on the selected TV and its runtime state
-  chromecast dlna:
+  chromecast dlna cec:
     exit 2, apps apps
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
@@ -1306,17 +1306,11 @@ firewall
     exit 0
     box is controlled over HDMI-CEC, with no network, so there's nothing to let through.
 tv dance
-  lg:
-    exit 1
-    lgtv: unknown command 'dance'; see: rimokon tv --help
-  samsung:
-    exit 1
-    samsungtv: unknown command 'dance'; see: rimokon tv --help
-  androidtv:
-    exit 1
-    <kind>: unknown command 'dance'; see: rimokon tv --help
-  roku:
+  lg samsung roku:
     exit 2
+    rimokon: unknown command 'dance'; see: rimokon tv --help
+  androidtv cec:
+    exit 1
     rimokon: unknown command 'dance'; see: rimokon tv --help
   chromecast:
     exit 1
@@ -1324,9 +1318,6 @@ tv dance
   dlna:
     exit 1
     rimokon: box is set up for casting only (kind <kind>): rimokon cast, vol, mute work; 'dance' doesn't
-  cec:
-    exit 1
-    cectv: unknown command 'dance'; see: rimokon tv --help
   unknown:
     exit 1
     rimokon: TV 'box' has an unknown kind '<kind>' (lg, samsung, androidtv, roku, chromecast, dlna or cec)
@@ -1641,13 +1632,9 @@ tv notify hello
     exit 1
     rimokon: TV 'box' has an unknown kind '<kind>' (lg, samsung, androidtv, roku, chromecast, dlna or cec)
 with no address: firewall
-  samsung:
+  samsung androidtv:
     exit 1
-    samsungtv: no TV set up yet. Run: rimokon setup
-    rimokon: can't tell the TV's address
-  androidtv:
-    exit 1
-    <kind>: no TV set up yet. Run: rimokon setup
+    rimokon: no TV set up yet. Run: rimokon setup
     rimokon: can't tell the TV's address
   roku:
     exit 0
