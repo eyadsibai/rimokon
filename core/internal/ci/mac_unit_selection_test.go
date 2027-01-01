@@ -25,7 +25,7 @@ func TestMacRetiredPythonUnitCoverage(t *testing.T) {
 	const header = `        if: strategy.job-index == 0
         working-directory: core
         env:
-          BEAM_NO_DISCOVERY: "1"
+          RIMOKON_NO_DISCOVERY: "1"
           RIMOKON_CONTRACT_STRICT: "1"
         run: |
 `
@@ -67,7 +67,7 @@ func TestMacRetiredPythonUnitCoverage(t *testing.T) {
 			{"./internal/ci", "^(TestCIPlanClassification|TestCIWorkflow(SchedulingPolicy|RequiredGateVerdicts|PlanStepOnMergeCommit)|TestCIExternalWorkflowsWaitForReady|TestFrozenProtocolFixtureCorpus|TestFrozenOracleCorpusRejectsMissingChangedExtraAndLinkedFiles|TestFrozenProtocolOracleScheduled|TestSwiftStdinScannerSeesArguments|TestQMLStdinScannerSeesArrayArguments|TestPluginKeepsPastedValuesOffArgv|TestMacAppKeepsPastedValuesOffArgv|TestPluginStdinJobRefusesLineBreaksAndCleansUp)$", 13},
 		}},
 		{"1", []nativeSelection{
-			{"./internal/ci", "^(TestAURPackagesNeedSamePrograms|TestAURDefaultInstallKeepsFFmpegAndOptionalExtractor|TestOtherPackagesDoNotWrapOptionalOrTestTools|TestAURPackagesReplaceEachOtherAndOldGitPackage|TestAURReleaseWorkflowLinesToFillIn|TestReleaseLayoutComesFromCheckedOutTag|TestAURUpgradeMessageExplainsPersistedMenuRows|TestAURPackagesShareInstallMessage)$", 8},
+			{"./internal/ci", "^(TestAURPackagesNeedSamePrograms|TestAURDefaultInstallKeepsFFmpegAndOptionalExtractor|TestOtherPackagesDoNotWrapOptionalOrTestTools|TestAURPackagesTakeThePlaceOfTheOldOnes|TestAURReleaseWorkflowLinesToFillIn|TestAURMessageSaysWhatToDoNext|TestAURPackagesShareInstallMessage)$", 7},
 			{"./internal/shared/youtube", "^TestLinkCases$", 1},
 		}},
 		{"1", []nativeSelection{
@@ -83,7 +83,7 @@ func TestMacRetiredPythonUnitCoverage(t *testing.T) {
 		want := "        if: strategy.job-index == " + selected.shard + "\n" +
 			"        working-directory: core\n" +
 			"        env:\n" +
-			"          BEAM_NO_DISCOVERY: \"1\"\n" +
+			"          RIMOKON_NO_DISCOVERY: \"1\"\n" +
 			"          RIMOKON_CONTRACT_STRICT: \"1\"\n" +
 			"        run: |\n          " + strings.Join(commands, "\n          ")
 		wantMacStep(t, string(workflow), job, commands[0], want)

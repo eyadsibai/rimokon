@@ -21,23 +21,19 @@ func TestLinuxPackageInputsTriggerVerification(t *testing.T) {
 
 func TestLinuxPackageReviewContents(t *testing.T) {
 	spec := ciPlanRead(t, "packaging/linux/nfpm.yaml")
-	legacy := ciPlanRead(t, "packaging/linux/upgrade-fixture.yaml")
 	check := ciPlanRead(t, "packaging/linux/check-installed.sh")
-	ciWorkflowContains(t, "legacy marker outside documentation", legacy, "dst: /usr/share/beam-tv/upgrade-fixture")
-	ciWorkflowContains(t, "legacy marker check", check, "marker=/usr/share/beam-tv/upgrade-fixture")
 	ciWorkflowContains(t, "distro zsh directories", spec,
-		"dst: /usr/share/zsh/vendor-completions/_beam\n    packager: deb", "dst: /usr/share/zsh/site-functions/_beam\n    packager: rpm",
-		"dst: /usr/share/zsh/vendor-completions/_rimokon", "dst: /usr/share/zsh/site-functions/_rimokon")
+		"dst: /usr/share/zsh/vendor-completions/_rimokon\n    packager: deb", "dst: /usr/share/zsh/site-functions/_rimokon\n    packager: rpm")
 	ciWorkflowContains(t, "installed zsh directories", check, "zsh_dir=/usr/share/zsh/vendor-completions", "zsh_dir=/usr/share/zsh/site-functions")
-	for _, unit := range []string{"rimokon-mpris.service", "beam-mpris.service", "lgtv-devmode-renew.service", "lgtv-devmode-renew.timer"} {
+	for _, unit := range []string{"rimokon-mpris.service", "lgtv-devmode-renew.service", "lgtv-devmode-renew.timer"} {
 		ciWorkflowContains(t, "user service", spec, "dst: /usr/lib/systemd/user/"+unit)
 	}
 	build := ciPlanRead(t, "packaging/linux/build-and-check.sh")
-	ciWorkflowContains(t, "stage user services", build, "SYSTEMD_UNITS", "%h/.local/bin/beam", "/usr/bin/rimokon", "examples/systemd/rimokon-mpris.service")
-	ciWorkflowContains(t, "verify installed user services", check, "ExecStart=/usr/bin/rimokon mpris", "ExecStart=/usr/bin/rimokon devmode renew --quiet", "Alias=beam-mpris.service")
+	ciWorkflowContains(t, "stage user services", build, "SYSTEMD_UNITS", "%h/.local/bin/rimokon", "/usr/bin/rimokon", `"examples/systemd/$unit.service"`)
+	ciWorkflowContains(t, "verify installed user services", check, "ExecStart=/usr/bin/rimokon mpris", "ExecStart=/usr/bin/rimokon devmode renew --quiet")
 	ciWorkflowExcludes(t, "package service lifecycle", build+check, "systemctl --user", "systemctl enable", "systemctl start")
 	for _, dir := range []string{
-		"/usr/share/beam-tv", "/usr/share/beam-tv/skills", "/usr/share/beam-tv/skills/beam", "/usr/share/doc/rimokon", "/usr/share/licenses/rimokon",
+		"/usr/share/doc/rimokon", "/usr/share/licenses/rimokon",
 		"/usr/share/rimokon", "/usr/share/rimokon/skills", "/usr/share/rimokon/skills/rimokon",
 	} {
 		ciWorkflowContains(t, "RPM owns the directories it creates", spec, "dst: "+dir+"\n    type: dir\n    packager: rpm")
@@ -46,7 +42,7 @@ func TestLinuxPackageReviewContents(t *testing.T) {
 
 func TestLinuxInstalledChecksVerifyFreshAndRetainedSettings(t *testing.T) {
 	check := ciPlanRead(t, "packaging/linux/check-installed.sh")
-	ciWorkflowContains(t, "nonempty shell completion", check, `test -s "/usr/share/bash-completion/completions/$tool"`)
+	ciWorkflowContains(t, "nonempty shell completion", check, "test -s /usr/share/bash-completion/completions/rimokon")
 	ciWorkflowContains(t, "fresh and retained settings lifecycle", check,
 		"assert_empty_settings", "assert_package_inventory", "settings_snapshot", "before_upgrade", "before_removal", "after_removal", "assert_same_snapshot \"$before_removal\" \"$after_removal\"")
 	for _, name := range []string{"config", "keys", "learned", "state"} {
@@ -66,8 +62,11 @@ func TestLinuxNativePackageUpgradeFromSourceIsDocumented(t *testing.T) {
 	_, section, _ := strings.Cut(doc, "## Ubuntu, Debian, Fedora")
 	section, _, _ = strings.Cut(section, "\n## ")
 	ciWorkflowContains(t, "source installation transition", section,
-		"install.sh --uninstall", "settings, keys and state", "~/.local/bin", "command -v rimokon", "rimokon-mpris.service", "lgtv-devmode-renew.timer", "disable --now beam-mpris.service", "disable --now lgtv-devmode-renew.timer",
-		"rm -f ~/.config/systemd/user/{beam-mpris,rimokon-mpris}.service ~/.config/systemd/user/lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload")
+		"install.sh --uninstall", "settings, keys and state", "~/.local/bin", "command -v rimokon", "rimokon-mpris.service", "lgtv-devmode-renew.timer", "disable --now rimokon-mpris.service", "disable --now lgtv-devmode-renew.timer",
+		"rm -f ~/.config/systemd/user/rimokon-mpris.service ~/.config/systemd/user/lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload",
+		"(#coming-from-013-or-older)")
+	_, old, _ := strings.Cut(doc, "\n## Coming from 0.13 or older\n")
+	ciWorkflowContains(t, "what v0.13 and older called it", old, "disable --now beam-mpris.service", "rm -f ~/.config/systemd/user/beam-mpris.service && systemctl --user daemon-reload")
 	if timer := strings.Index(section, "If a sleep timer is set"); timer < 0 || timer > strings.Index(section, "install.sh --uninstall") {
 		t.Error("a sleep timer runs the old program: say so before the removal command")
 	}
@@ -159,10 +158,12 @@ func TestLinuxPackageRemovalSnapshotDetectsChanges(t *testing.T) {
 	}
 }
 
-// Without a mode, nfpm takes a link's from its target on the computer that builds: with Rimokon
-// installed there, the .deb got an empty folder for skills/beam instead of the link.
+// The packages have files and no links. The fixture has some, as v0.13.0's package had: without a
+// mode, nfpm takes a link's from its target on the computer that builds, and with Rimokon installed
+// there, the .deb got an empty folder for skills/beam instead of the link.
 func TestLinuxPackageLinksDontDependOnTheBuilder(t *testing.T) {
-	for _, name := range []string{"nfpm.yaml", "upgrade-fixture.yaml"} {
+	ciWorkflowExcludes(t, "the package's files", ciPlanRead(t, "packaging/linux/nfpm.yaml"), "symlink")
+	for _, name := range []string{"upgrade-fixture.yaml"} {
 		links := 0
 		for _, entry := range regexp.MustCompile(`(?m)^  - `).Split(ciPlanRead(t, "packaging/linux/"+name), -1) {
 			entry = "\n    " + entry // its first key looks like the others

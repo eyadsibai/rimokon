@@ -184,7 +184,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		const unpack = `tar -xJf "$archive" -C "$RUNNER_TEMP" shellcheck-v0.11.0/shellcheck`
 		const binary = `"$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck"`
 		proofLines(t, shellcheck, `archive="$RUNNER_TEMP/shellcheck-v0.11.0.linux.x86_64.tar.xz"`, fetch, verify, unpack,
-			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/beam tests/own-network.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh`)
+			binary+` scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh`)
 		if strings.Index(shellcheck, fetch) >= strings.Index(shellcheck, verify) || strings.Index(shellcheck, verify) >= strings.Index(shellcheck, unpack) || strings.Index(shellcheck, unpack) >= strings.Index(shellcheck, binary) {
 			t.Error("native ShellCheck must verify the pinned archive before unpacking and running it")
 		}
@@ -192,7 +192,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 	})
 	t.Run("darwin_packaged_installer_acceptance", func(t *testing.T) {
 		macNix := proofStep(t, w.jobs["macos-unit"], "nix build --option sandbox relaxed")
-		const macArtifact = `RIMOKON_INSTALLER_HOSTED=1 RIMOKON_INSTALLER_TEST_BEAM="$PWD/result/lib/beam-tv/bin/beam" \`
+		const macArtifact = `RIMOKON_INSTALLER_HOSTED=1 RIMOKON_INSTALLER_TEST_BEAM="$PWD/result/lib/rimokon/bin/rimokon" \`
 		proofLines(t, macNix, `set -o pipefail`, `installer_log="$RUNNER_TEMP/installer-darwin-nix.log"`, macArtifact,
 			`go -C core test -count=1 -v ./internal/installer -run '^TestHostedCheckoutInstaller$' 2>&1 | tee "$installer_log"`,
 			`if grep -Eq '^[[:space:]]*--- SKIP: TestHostedCheckoutInstaller([ /]|$)' "$installer_log"; then`,
@@ -231,7 +231,7 @@ func TestCIWorkflowSchedulingPolicy(t *testing.T) {
 		step := proofStep(t, w.jobs["contract-go"], fixedPortsRun)
 		const selected = "^(TestStatus|TestStatus_JSONNamesTheAppOnScreen|TestStatusJSON|TestVolume)$"
 		ciWorkflowContains(t, "overlapping fixed-port check", step,
-			"if: needs.plan.outputs.twice != 'false' && matrix.shard == 'other'", "working-directory: core", "RIMOKON_BIN: ${{ github.workspace }}/.local/bin/beam",
+			"if: needs.plan.outputs.twice != 'false' && matrix.shard == 'other'", "working-directory: core", "RIMOKON_BIN: ${{ github.workspace }}/.local/bin/rimokon",
 			`RIMOKON_CONTRACT_STRICT: "1"`, `RIMOKON_TEST_OWN_NETWORK: "1"`, "selected='"+selected+"'", "& one=$!", "& two=$!", "wait \"$one\" || status=1", "wait \"$two\" || status=1", "exit \"$status\"")
 		ciWorkflowExcludes(t, "overlapping fixed-port check", step, "test-shards.py")
 		if strings.Count(step, fixedPortsRun) != 2 {

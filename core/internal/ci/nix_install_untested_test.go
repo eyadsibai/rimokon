@@ -22,12 +22,12 @@ func testedNixBuilds(t *testing.T, flake string) (inChecks, outside int) {
 func TestOnlyTheNixChecksRunTheTests(t *testing.T) {
 	flake := ciPlanRead(t, "flake.nix")
 	if inChecks, outside := testedNixBuilds(t, flake); inChecks != 2 || outside != 0 {
-		t.Errorf("tested = true: %d times in the checks, want 2 (beam-core, beam-tv); %d times outside, want 0", inChecks, outside)
+		t.Errorf("tested = true: %d times in the checks, want 2 (rimokon-core, rimokon); %d times outside, want 0", inChecks, outside)
 	}
 	for _, installed := range []string{
-		"beam-core = pkgs.callPackage beamCore { };",
-		"rimokon = pkgs.callPackage package { inherit beam-core; };",
-		"beam-core = final.callPackage beamCore { };\n        rimokon",
+		"rimokon-core = pkgs.callPackage rimokonCore { };",
+		"rimokon = pkgs.callPackage package { inherit rimokon-core; };",
+		"rimokon-core = final.callPackage rimokonCore { }; }",
 	} {
 		slow := strings.Replace(flake, installed, strings.Replace(installed, "{ ", "{ tested = true; ", 1), 1)
 		if _, outside := testedNixBuilds(t, slow); outside != 1 {

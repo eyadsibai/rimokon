@@ -1,6 +1,6 @@
 name: Emulated TVs
 
-# Beam end to end against things that speak the real protocols (scripts/tv-emulator):
+# Rimokon end to end against things that speak the real protocols (scripts/tv-emulator):
 # a real DLNA renderer (gmrender-resurrect), simulators of LG's, Samsung's and Roku's
 # control APIs, and a virtual HDMI-CEC bus (the kernel's vivid driver). They all run in a
 # private network namespace, so nothing here reaches a network.
@@ -22,11 +22,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Every test here runs with Beam's LAN discovery off (CONTRIBUTING.md, "Tests"): no mDNS,
+# Every test here runs with Rimokon's LAN discovery off (CONTRIBUTING.md, "Tests"): no mDNS,
 # SSDP or Cast search, and no Wake-on-LAN past loopback. The network-namespace suites
 # (tests/e2e/run, scripts/tv-emulator run) turn it back on only inside their sealed network.
 env:
-  BEAM_NO_DISCOVERY: "1"
+  RIMOKON_NO_DISCOVERY: "1"
 
 jobs:
   tvs:
@@ -42,9 +42,9 @@ jobs:
           go-version: '1.27.5'
           cache: false
 
-      # Build the checkout's beam, as install.sh does
-      - name: Build beam
-        run: cd core && go build -o ../.local/bin/beam ./cmd/rimokon
+      # Build the checkout's program, as install.sh does
+      - name: Build rimokon
+        run: cd core && go build -o ../.local/bin/rimokon ./cmd/rimokon
 
       # Ubuntu 24.04 confines unprivileged user namespaces with AppArmor; the emulator's
       # network is one
@@ -66,7 +66,7 @@ jobs:
 
       # All four must answer here, including the native external renderer contracts:
       # a device that died fails its tests instead of skipping them.
-      - name: Beam against the simulated TVs and renderer
+      - name: Rimokon against the simulated TVs and renderer
         env:
           RIMOKON_EMU_REQUIRE: "1"
           RIMOKON_CONTRACT_STRICT: "1"
@@ -74,7 +74,7 @@ jobs:
           set -euo pipefail
           proof="$(mktemp "$RUNNER_TEMP/beam-emulator-helpers.XXXXXX")"
           trap 'rm -f -- "$proof"' EXIT
-          RIMOKON_BIN="$PWD/.local/bin/beam" scripts/tv-emulator run bash -c 'cd core && go test -race -count=1 -v ./internal/contract/emulator' | tee "$proof"
+          RIMOKON_BIN="$PWD/.local/bin/rimokon" scripts/tv-emulator run bash -c 'cd core && go test -race -count=1 -v ./internal/contract/emulator' | tee "$proof"
           for test in \
             TestEmulatorClientHomeDropsAmbientTargets \
             TestEmulatorClientNeedMissingDeviceVerdict \
@@ -228,17 +228,17 @@ jobs:
           go-version: '1.27.5'
           cache: false
 
-      - name: Prepare Beam and libCEC
+      - name: Prepare Rimokon and libCEC
         id: cec_tools
         if: steps.vivid.outputs.loaded == '1'
         run: |
-          (cd core && go build -o ../.local/bin/beam ./cmd/rimokon)
+          (cd core && go build -o ../.local/bin/rimokon ./cmd/rimokon)
           # cec-client from nixpkgs: Ubuntu's libcec is built without the Linux CEC framework
           libcec=$(nix build --no-link --print-out-paths --inputs-from . "nixpkgs#libcec^bin")
           export PATH="$libcec/bin:$PATH"
           cec-client -l || true
           echo "$libcec/bin" >> "$GITHUB_PATH"
-          echo "RIMOKON_BIN=$GITHUB_WORKSPACE/.local/bin/beam" >> "$GITHUB_ENV"
+          echo "RIMOKON_BIN=$GITHUB_WORKSPACE/.local/bin/rimokon" >> "$GITHUB_ENV"
 
       - name: Native vivid CEC contracts
         if: ${{ !cancelled() && steps.cec_tools.outcome == 'success' }}

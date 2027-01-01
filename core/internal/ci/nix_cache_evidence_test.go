@@ -97,7 +97,7 @@ func TestNixCheckedArtifactRequiresOwnNetwork(t *testing.T) {
 		phase, "ownNetwork = lib.optionalString stdenvNoCC.hostPlatform.isLinux\n"+
 			"              \"RIMOKON_TEST_OWN_NETWORK=1 UNSHARE=${util-linux}/bin/unshare IP=${iproute2}/bin/ip sh tests/own-network.sh\";")
 	// The check runs the default package's own phases, from the same source with the real shell
-	// helper, against the same beam-core: only the installed one leaves the tests out.
+	// helper, against the same rimokon-core: only the installed one leaves the tests out.
 	_, wrapper, found := strings.Cut(flake, "\n      package = ")
 	if !found {
 		t.Fatal("Nix wrapper derivation is missing")
@@ -106,9 +106,9 @@ func TestNixCheckedArtifactRequiresOwnNetwork(t *testing.T) {
 	ciWorkflowContains(t, "Nix checked wrapper", wrapper, "src = lib.cleanSource ./.;", "doCheck = tested;")
 	ciWorkflowExcludes(t, "Nix checked wrapper", wrapper, "doCheck = false;", "doCheck = true;", "|| true")
 	ciWorkflowContains(t, "Nix output identity", flake,
-		"default = rimokon;", "beam-tv = rimokon;",
-		"beam-core = pkgs.callPackage beamCore { tested = true; };",
-		"beam-tv = pkgs.callPackage package {\n          beam-core = self.packages.${pkgs.stdenv.hostPlatform.system}.beam-core;\n          tested = true;\n        };")
+		"default = rimokon;",
+		"rimokon-core = pkgs.callPackage rimokonCore { tested = true; };",
+		"rimokon = pkgs.callPackage package {\n          rimokon-core = self.packages.${pkgs.stdenv.hostPlatform.system}.rimokon-core;\n          tested = true;\n        };")
 	// Built at the same time, the two suites would slow each other down, and many tests go by the clock
 	ciWorkflowContains(t, "Nix flake check", nixJob(t), "nix flake check --all-systems --max-jobs 1 ")
 
@@ -122,7 +122,7 @@ func TestNixCheckedArtifactRequiresOwnNetwork(t *testing.T) {
 		}
 		if strings.Contains(line, "./internal/contract/...") {
 			full++
-			ciWorkflowContains(t, "Nix full contracts", line, "RIMOKON_BIN=${beam-core}/bin/beam", "RIMOKON_TEST_OWN_NETWORK=1", "RIMOKON_CONTRACT_STRICT=1")
+			ciWorkflowContains(t, "Nix full contracts", line, "RIMOKON_BIN=${rimokon-core}/bin/rimokon", "RIMOKON_TEST_OWN_NETWORK=1", "RIMOKON_CONTRACT_STRICT=1")
 		} else {
 			unit++
 			if !strings.HasPrefix(line, "${ownNetwork} ") {
@@ -143,14 +143,14 @@ func TestNixCachedCheckedArtifactStillRuns(t *testing.T) {
 		t.Error("must propagate failing pipeline commands and build the package that people install before testing it")
 	}
 	ciWorkflowExcludes(t, "Nix packaged check", step, "nix log", "continue-on-error:", "        if:", " | grep -q", " | grep -Fq")
-	const oldCalls = "beam:help\ncast:--help\ndlna:--help\ntv-screen:--help\nbeam:--complete tvs\nbeam:--complete speakers\nbeam:tvs\nbeam:youtube search rain\nbeam:youtube search rain\n"
-	const calls = oldCalls + "beam:remote --window --check\nopen-window:remote --check\n"
+	const beforeTheApp = "help\ncast --help\nscreen --help\n--complete tvs\n--complete speakers\ntvs\nyoutube search rain\nyoutube search rain\n"
+	const calls = beforeTheApp + "remote --window --check\n"
 	for _, tc := range []struct {
 		name                     string
 		build, log               int
 		missing, broken, verbose bool
-		missingApp, wrongAlias   bool
-		retired                  string
+		missingApp               bool
+		second                   string // a second command, in this folder
 	}{
 		{name: "cached_without_log", log: 1},
 		{name: "uncached"},
@@ -159,15 +159,15 @@ func TestNixCachedCheckedArtifactStillRuns(t *testing.T) {
 		{name: "broken_artifact", broken: true},
 		{name: "verbose_help", verbose: true},
 		{name: "missing_app", missingApp: true},
-		{name: "wrong_app_alias", wrongAlias: true},
-		{name: "retired_wrapper", retired: "bin"},
-		{name: "retired_private_link", retired: "lib/beam-tv/bin"},
+		{name: "second_command", second: "bin"},
+		{name: "second_private_command", second: "lib/rimokon/bin"},
+		{name: "second_private_folder", second: "lib"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			receipt := filepath.Join(root, "calls")
 			testFile(t, receipt, "", 0o600)
-			tools := packagingTools(t, "bash", "grep", "readlink", "mktemp", "mkdir", "rm", "cat", "chmod")
+			tools := packagingTools(t, "bash", "grep", "ls", "mktemp", "mkdir", "rm", "cat", "chmod")
 			shell := "#!" + filepath.Join(tools, "bash") + "\nset -euo pipefail\n"
 			testFile(t, filepath.Join(tools, "nix"), shell+`printf 'nix:%s\n' "$*" >>"$RECEIPT"
 case "$1" in
@@ -177,54 +177,38 @@ case "$1" in
 esac
 `, 0o700)
 			if !tc.missing {
-				bin, lib := filepath.Join(root, "result", "bin"), filepath.Join(root, "result", "lib", "beam-tv", "bin")
+				bin, lib := filepath.Join(root, "result", "bin"), filepath.Join(root, "result", "lib", "rimokon", "bin")
 				packagingMkdir(t, bin)
 				packagingMkdir(t, lib)
-				toolScript := shell + `name=${0##*/}
-printf '%s:%s\n' "$name" "$*" >>"$RECEIPT"
-case "$name:$*" in
-  beam:help)
+				program := shell + `printf '%s\n' "$*" >>"$RECEIPT"
+case "$*" in
+  help)
     printf 'rimokon help <command>\n'
     [[ "$BROKEN" != 1 ]] || exit 47
     if [[ "$VERBOSE_HELP" == 1 ]]; then
       for ((i=0; i<10000; i++)); do printf 'help output after the matching line\n'; done
     fi ;;
-  cast:--help) printf 'cast play\n' ;;
-  dlna:--help) printf 'dlna seek\n' ;;
-  tv-screen:--help|'beam:--complete tvs'|'beam:--complete speakers'|beam:tvs) ;;
-  'beam:youtube search rain')
+  'cast --help') printf 'rimokon cast play\n' ;;
+  'screen --help'|'--complete tvs'|'--complete speakers'|tvs) ;;
+  'youtube search rain')
     if command -v yt-dlp >/dev/null; then printf '{"title": "Rain"}\n'
     else printf 'YouTube search needs yt-dlp\n' >&2; exit 1; fi ;;
-  'beam:remote --window --check'|'open-window:remote --check')
+  'remote --window --check')
     qs=$(command -v qs) || exit 1
     printf 'the remote window opens with %s\n' "$qs" ;;
   *) exit 92 ;;
 esac
 `
-				for _, tool := range []string{"beam", "cast", "dlna", "tv-screen"} {
-					testFile(t, filepath.Join(bin, tool), toolScript, 0o700)
-					if tool != "beam" {
-						if err := os.Symlink("beam", filepath.Join(lib, tool)); err != nil {
-							t.Fatal(err)
-						}
-					}
-				}
-				testFile(t, filepath.Join(lib, "beam"), toolScript, 0o700)
+				testFile(t, filepath.Join(bin, "rimokon"), program, 0o700)
+				testFile(t, filepath.Join(lib, "rimokon"), program, 0o700)
 				if !tc.missingApp {
-					app := filepath.Join(root, "result", "share", "beam-tv", "apps", "linux")
+					app := filepath.Join(root, "result", "share", "rimokon", "apps", "linux")
 					packagingMkdir(t, app)
 					testFile(t, filepath.Join(app, "shell.qml"), "// synthetic app source\n", 0o644)
-					target := "../../../../lib/beam-tv/bin/beam"
-					if tc.wrongAlias {
-						target = "../../../../bin/beam"
-					}
-					if err := os.Symlink(target, filepath.Join(app, "open-window")); err != nil {
-						t.Fatal(err)
-					}
 				}
 			}
-			if tc.retired != "" {
-				if err := os.Symlink("missing", filepath.Join(root, "result", tc.retired, "beam-core")); err != nil {
+			if tc.second != "" {
+				if err := os.Symlink("missing", filepath.Join(root, "result", tc.second, "beam")); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -253,16 +237,16 @@ esac
 					t.Errorf("missing artifact accepted: %+v; %q", result, got)
 				}
 			case tc.broken:
-				if result.code != 47 || got != buildReceipt+"beam:help\n" {
+				if result.code != 47 || got != buildReceipt+"help\n" {
 					t.Errorf("broken artifact accepted: %+v; %q", result, got)
 				}
-			case tc.missingApp || tc.wrongAlias:
-				if result.code == 0 || got != buildReceipt+oldCalls {
+			case tc.missingApp:
+				if result.code == 0 || got != buildReceipt+beforeTheApp {
 					t.Errorf("invalid Linux app package accepted or launched: %+v; %q", result, got)
 				}
-			case tc.retired != "":
+			case tc.second != "":
 				if result.code == 0 {
-					t.Errorf("retired alias accepted: %+v; %q", result, got)
+					t.Errorf("a second command was accepted: %+v; %q", result, got)
 				}
 			default:
 				if result.code != 0 || got != buildReceipt+calls {

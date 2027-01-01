@@ -22,7 +22,7 @@ func TestE2EStartsInProcessSimulatorsInVerifiedNetwork(t *testing.T) {
 		}
 	}
 	for _, required := range []string{
-		"./cmd/rimokon", `"RIMOKON_BIN=$tmp/native/beam"`, "RIMOKON_TEST_OWN_NETWORK=1", "BEAM_NO_DISCOVERY=1",
+		"./cmd/rimokon", `"RIMOKON_BIN=$tmp/native/rimokon"`, "RIMOKON_TEST_OWN_NETWORK=1", "RIMOKON_NO_DISCOVERY=1",
 		"RIMOKON_E2E_REAL_TEST_SIM=1", "RIMOKON_CONTRACT_STRICT=1",
 		"./internal/e2e ./internal/contract/e2e", "./internal/e2e/real",
 		"setpriv --pdeathsig KILL unshare --user --map-current-user --pid --fork --kill-child --mount-proc",

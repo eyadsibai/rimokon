@@ -92,7 +92,7 @@ After `install.sh`, which copied the plugin in, put the widget on the bar once i
 omarchy plugin enable eyad.rimokon
 ```
 
-If the widget on your bar is still `eyad.beam`, from v0.12 or older, [replace it](install.md#coming-from-beam).
+If the widget on your bar is still `eyad.beam`, from v0.12 or older, run `omarchy plugin remove eyad.beam`, then the first command above. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
 
 The widget is a single icon, so it fits a vertical bar (at the left or right) as well as one at the top or bottom. Click it for the panel, right-click it to ask the TV again. Scroll over it to change the volume, 2 for each notch, and middle-click it to mute: on the speaker picked in the panel, else the linked speaker, else the TV, as the panel's slider does. Several notches at once are sent as one change, within your [volume limits](configuration.md#volume-limits). While the TV is off or the speaker doesn't answer, scrolling and middle-clicking do nothing.
 

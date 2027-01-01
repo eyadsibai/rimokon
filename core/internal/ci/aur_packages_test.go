@@ -2,7 +2,6 @@ package ci
 
 import (
 	"encoding/json"
-	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -70,12 +69,12 @@ func packagingSortedSet(values []string) []string {
 }
 
 func TestAURPackagesNeedSamePrograms(t *testing.T) {
-	// The same Beam, so both packages have the same dependency arrays.
+	// The same program, so both packages have the same dependency arrays.
 	for _, name := range []string{"depends", "optdepends"} {
 		want := packageField(aurPKGBUILD(t, "rimokon"), name)
 		got := packageField(aurPKGBUILD(t, "rimokon-bin"), name)
 		if len(want) == 0 || !slices.Equal(got, want) {
-			t.Errorf("%s: beam-tv-bin %q, beam-tv %q", name, got, want)
+			t.Errorf("%s: rimokon-bin %q, rimokon %q", name, got, want)
 		}
 	}
 }
@@ -134,28 +133,40 @@ func TestOtherPackagesDoNotWrapOptionalOrTestTools(t *testing.T) {
 	}
 }
 
-// Arch's makepkg makes a -debug package beside each by default, and yay installs it. Any two of
-// those have the same file, so a move between the names would fail.
+// Arch's makepkg makes a -debug package beside each by default, and yay installs it. The two have
+// the same file, so a move from one package to the other would fail.
 func TestAURPackagesHaveNoDebugPackages(t *testing.T) {
-	for _, pkg := range allAURPackages {
+	for _, pkg := range aurPackages {
 		packagingRequireAll(t, unquoteFields(packageField(aurPKGBUILD(t, pkg), "options")), "!debug")
 	}
 }
 
-// Any two of them are the same program in the same places. The old names have no version there:
-// those packages go on getting every release.
-func TestAURPackagesReplaceEachOtherAndOldGitPackage(t *testing.T) {
-	for _, pkg := range allAURPackages {
-		var want []string
-		for _, other := range append(slices.Clone(allAURPackages), "beam-tv-git") {
-			if other != pkg {
-				want = append(want, other)
+// The packages from before the new name have some of the same files: pacman takes them away after
+// one yes. Nothing says that it provides them, as their commands are gone.
+func TestAURPackagesTakeThePlaceOfTheOldOnes(t *testing.T) {
+	old := []string{"beam-tv", "beam-tv-bin"}
+	for _, tc := range []struct {
+		pkg, other string
+		provides   []string
+	}{{"rimokon", "rimokon-bin", nil}, {"rimokon-bin", "rimokon", []string{"rimokon=$pkgver"}}} {
+		spec := aurPKGBUILD(t, tc.pkg)
+		for field, want := range map[string][]string{
+			"conflicts": append([]string{tc.other, "beam-tv-git"}, old...), "replaces": old, "provides": tc.provides,
+		} {
+			if got := packagingSortedSet(unquoteFields(packageField(spec, field))); !slices.Equal(got, packagingSortedSet(want)) {
+				t.Errorf("%s: %s %q, want %q", tc.pkg, field, got, want)
 			}
 		}
-		got := packagingSortedSet(unquoteFields(packageField(aurPKGBUILD(t, pkg), "conflicts")))
-		if !slices.Equal(got, packagingSortedSet(want)) {
-			t.Errorf("%s: conflicts %q, want %q", pkg, got, want)
-		}
+	}
+}
+
+func TestOnlyTheTwoAURPackagesAreThere(t *testing.T) {
+	recipes, err := filepath.Glob(aurFile(t, "*", "PKGBUILD"))
+	if err != nil || len(recipes) != len(aurPackages) {
+		t.Errorf("the recipes are %q (%v), want those of %q", recipes, err, aurPackages)
+	}
+	for _, workflow := range []string{"aur.yml", "release.yml"} {
+		ciWorkflowExcludes(t, workflow, ciPlanRead(t, ".github/workflows/"+workflow), "beam", "Beam", "BEAM")
 	}
 }
 
@@ -182,60 +193,21 @@ func TestAURReleaseWorkflowLinesToFillIn(t *testing.T) {
 	}
 }
 
-func TestReleaseLayoutComesFromCheckedOutTag(t *testing.T) {
-	workflow := packagingRead(t, filepath.Join(packagingRoot(t), ".github", "workflows", "release.yml"))
-	// Execute just the two local layout selection blocks, never a release step.
-	selections := regexp.MustCompile(`(?ms)^          if \[ -f packaging/aur/rimokon/PKGBUILD \]; then\n.*?^          fi$`).FindAllString(workflow, -1)
-	selections = slices.DeleteFunc(selections, func(block string) bool { return !strings.Contains(block, "program=rimokon") })
-	if len(selections) != 2 {
-		t.Fatalf("found %d layout selections, want 2", len(selections))
-	}
-	tools := packagingTools(t, "bash")
-	for i, selection := range selections {
-		// The regex matches the YAML block's ten-space indentation.
-		script := strings.TrimPrefix(strings.ReplaceAll(selection, "\n          ", "\n"), "          ") + `
-printf "%s\n" "$program"`
-		for _, program := range []string{"rimokon", "beam", "beam-core", ""} {
-			name := program
-			if name == "" {
-				name = "missing"
-			}
-			t.Run(fmt.Sprintf("selection%d/%s", i+1, name), func(t *testing.T) {
-				dir := t.TempDir()
-				if program == "rimokon" {
-					packagingMkdir(t, filepath.Join(dir, "packaging", "aur", "rimokon"))
-					testFile(t, filepath.Join(dir, "packaging", "aur", "rimokon", "PKGBUILD"), "fixture", 0600)
-					packagingMkdir(t, filepath.Join(dir, "core", "cmd", "rimokon"))
-				} else if program != "" {
-					packagingMkdir(t, filepath.Join(dir, "core", "cmd", program))
-				}
-				result := runPackaging(t, dir, tools, nil, false, "-e", "-c", script)
-				if program == "" {
-					if result.code == 0 || !strings.Contains(result.err, "no Beam command") {
-						t.Fatalf("missing program: %+v", result)
-					}
-				} else if result.code != 0 || result.out != program+"\n" {
-					t.Fatalf("want %q, got %+v", program, result)
-				}
-			})
+// Someone who had Beam installs this package, and someone who had v0.13 updates it: both are told
+// what to do with their settings, by a link that leads somewhere.
+func TestAURMessageSaysWhatToDoNext(t *testing.T) {
+	const moved = "docs/install.md#coming-from-013-or-older"
+	for _, hook := range []string{"post_install", "post_upgrade"} {
+		tools := packagingTools(t, "bash", "cat")
+		result := runPackaging(t, t.TempDir(), tools, nil, false, "-e", "-c", `source "$1"; `+hook, "_", aurFile(t, "rimokon.install"))
+		if result.code != 0 {
+			t.Fatal(result.err)
 		}
+		packagingRequireContains(t, result.out, "https://github.com/eyadsibai/rimokon/blob/main/"+moved, "rimokon setup",
+			"rimokon menu install", "rimokon remote --window, rimokon cast --window", "ttf-jetbrains-mono-nerd",
+			"/usr/share/rimokon/omarchy-plugin/", "omarchy plugin enable eyad.rimokon", "/usr/share/rimokon/skills/rimokon/SKILL.md")
 	}
-	packagingRequireContains(t, workflow, "beam-core-linux-amd64", "beam-core-linux-arm64", "beam-linux-amd64", "beam-linux-arm64", `elif [ "$RELEASE_PROGRAM" = beam ]; then`, "usr/lib/beam-tv/bin/beam-core")
-}
-
-func TestAURUpgradeMessageExplainsPersistedMenuRows(t *testing.T) {
-	tools := packagingTools(t, "bash", "cat", "grep")
-	result := runPackaging(t, t.TempDir(), tools, nil, false, "-c", `source "$1"; post_upgrade`, "_", aurFile(t, "rimokon.install"))
-	if result.code != 0 {
-		t.Fatal(result.err)
-	}
-	packagingRequireContains(t, result.out, "Keep jq installed until", "rimokon menu install as your normal user", "rolling back", "reinstall jq", "rimokon remote --window, rimokon cast --window", "ttf-jetbrains-mono-nerd", "/usr/share/rimokon/skills/rimokon/SKILL.md")
-	if strings.Contains(result.out, "cp -r /usr/share/rimokon/skills/rimokon") {
-		t.Error("copying the skill directory would copy a dangling relative symlink")
-	}
-	if strings.Contains(result.out, "omarchy-rimokon-plugin") {
-		t.Error("package hook names a mirror that may not have been published")
-	}
+	packagingRequireContains(t, packagingRead(t, filepath.Join(packagingRoot(t), "docs/install.md")), "\n## Coming from 0.13 or older\n")
 }
 
 func TestAURPackagesShareInstallMessage(t *testing.T) {
@@ -247,7 +219,7 @@ func TestAURPackagesShareInstallMessage(t *testing.T) {
 	}
 }
 
-func TestAURInstallFilesLaysOutBeam(t *testing.T) {
+func TestAURInstallFilesLaysOutRimokon(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("GNU install and find")
 	}
@@ -255,8 +227,8 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 		t.Skip("GNU install and find")
 	}
 	tmp := t.TempDir()
-	pkgdir, beam := filepath.Join(tmp, "pkg"), filepath.Join(tmp, "beam")
-	testFile(t, beam, "#!/bin/sh\n", 0o600)
+	pkgdir, program := filepath.Join(tmp, "pkg"), filepath.Join(tmp, "program")
+	testFile(t, program, "#!/bin/sh\n", 0o600)
 	// This is the package() layout helper, not install.sh. The only destination
 	// is a temporary package tree, and the input program is a dummy file.
 	tools := packagingTools(t, "bash", "install", "ln", "find", "sed", "mkdir", "cat", "grep")
@@ -267,7 +239,7 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 		testFile(t, filepath.Join(dir, "beam", "keys", "sentinel"), "paired", 0600)
 	}
 	env := []string{"HOME=" + home, "XDG_CONFIG_HOME=" + xdg}
-	result := runPackaging(t, packagingRoot(t), tools, env, false, aurFile(t, "install-files.sh"), pkgdir, beam, "rimokon-bin")
+	result := runPackaging(t, packagingRoot(t), tools, env, false, aurFile(t, "install-files.sh"), pkgdir, program, "rimokon-bin")
 	if result.code != 0 {
 		t.Fatalf("install-files.sh: %+v", result)
 	}
@@ -275,15 +247,14 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 	if hook.code != 0 {
 		t.Fatalf("package hook: %+v", hook)
 	}
-	manifestPath := filepath.Join(pkgdir, "usr/share/beam-tv/omarchy-plugin/manifest.json")
 	var installedPlugin struct {
 		ID string `json:"id"`
 	}
-	if err := json.Unmarshal([]byte(packagingRead(t, manifestPath)), &installedPlugin); err != nil {
+	if err := json.Unmarshal([]byte(packagingRead(t, filepath.Join(pkgdir, "usr/share/rimokon/omarchy-plugin/manifest.json"))), &installedPlugin); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(hook.out, "omarchy plugin enable "+installedPlugin.ID) {
-		t.Errorf("the message doesn't name the widget %q: %+v", installedPlugin.ID, hook)
+	if installedPlugin.ID != "eyad.rimokon" {
+		t.Errorf("the message says to enable eyad.rimokon, and the widget is %q", installedPlugin.ID)
 	}
 	for _, dir := range []string{filepath.Join(home, ".config"), xdg} {
 		if _, err := os.Lstat(filepath.Join(dir, "rimokon")); !os.IsNotExist(err) {
@@ -301,19 +272,16 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	lib := filepath.Join(pkgdir, "usr", "lib", "beam-tv", "bin")
+	lib := filepath.Join(pkgdir, "usr", "lib", "rimokon", "bin")
 	installed := filepath.Join(lib, "rimokon")
 	info, err := os.Lstat(installed)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !info.Mode().IsRegular() || info.Mode().Perm()&0o100 == 0 || packagingRead(t, installed) != packagingRead(t, beam) {
-		t.Fatalf("beam is not the executable input file: %v", info.Mode())
+	if !info.Mode().IsRegular() || info.Mode().Perm()&0o100 == 0 || packagingRead(t, installed) != packagingRead(t, program) {
+		t.Fatalf("rimokon is not the executable input file: %v", info.Mode())
 	}
-	if _, err := os.Stat(filepath.Join(filepath.Dir(lib), "share", "beam")); !os.IsNotExist(err) {
-		t.Fatalf("legacy share/beam exists: %v", err)
-	}
-	examples := filepath.Join(pkgdir, "usr", "share", "beam-tv", "examples")
+	examples := filepath.Join(pkgdir, "usr", "share", "rimokon", "examples")
 	configFile := filepath.Join(examples, "config.toml")
 	if info, err := os.Lstat(configFile); err != nil || !info.Mode().IsRegular() {
 		t.Fatalf("packaged TOML example is not a regular file: %v", err)
@@ -321,53 +289,15 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 	if got, err := os.ReadFile(configFile); err != nil || string(got) != packagingRead(t, filepath.Join(packagingRoot(t), "examples", "config.toml")) {
 		t.Errorf("packaged TOML example is missing or differs from the source: %v", err)
 	}
-	if _, err := os.Lstat(filepath.Join(examples, "config")); !os.IsNotExist(err) {
-		t.Errorf("legacy settings example exists: %v", err)
-	}
+
 	license, err := os.Stat(filepath.Join(pkgdir, "usr", "share", "licenses", "rimokon-bin", "LICENSE"))
 	if err != nil || !license.Mode().IsRegular() {
 		t.Fatalf("license missing: %v", err)
 	}
-	for _, path := range []string{filepath.Join(pkgdir, "usr/bin/beam-core"), filepath.Join(lib, "beam-core")} {
-		if _, err := os.Lstat(path); !os.IsNotExist(err) {
-			t.Errorf("retired packaged alias %s exists: %v", path, err)
-		}
+	if got, err := os.Readlink(filepath.Join(pkgdir, "usr/bin/rimokon")); err != nil || got != "/usr/lib/rimokon/bin/rimokon" {
+		t.Errorf("rimokon link = %q, %v", got, err)
 	}
-	for _, tool := range []string{"rimokon", "beam", "cast", "dlna", "tv-screen"} {
-		path := filepath.Join(pkgdir, "usr", "bin", tool)
-		if got, err := os.Readlink(path); err != nil || got != "/usr/lib/beam-tv/bin/"+tool {
-			t.Errorf("%s link = %q, %v", tool, got, err)
-		}
-		if tool != "rimokon" {
-			if got, err := os.Readlink(filepath.Join(lib, tool)); err != nil || got != "rimokon" {
-				t.Errorf("lib %s link = %q, %v", tool, got, err)
-			}
-		}
-	}
-	if err := filepath.WalkDir(pkgdir, func(path string, entry fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		for _, prefix := range []string{"lgtv", "samsungtv", "androidtv", "cectv", "atvadb"} {
-			if strings.HasPrefix(entry.Name(), prefix) && !strings.HasPrefix(entry.Name(), "lgtv-devmode") {
-				t.Errorf("legacy packaged file %s", path)
-			}
-		}
-		return nil
-	}); err != nil {
-		t.Fatal(err)
-	}
-	// The native compatibility entry point is a relative link to the
-	// packaged executable. It must resolve within the temporary package
-	// tree exactly as the installed Beam resolves its app directory.
-	app := filepath.Join(pkgdir, "usr", "share", "beam-tv", "apps", "linux")
-	openWindow := filepath.Join(app, "open-window")
-	if target, err := os.Readlink(openWindow); err != nil || target != "../../../../lib/beam-tv/bin/beam" {
-		t.Fatalf("open-window: link %q, %v", target, err)
-	}
-	if launcher, err := os.Stat(openWindow); err != nil || launcher.Mode().Perm()&0o100 == 0 || !os.SameFile(launcher, info) {
-		t.Fatalf("open-window does not resolve to the installed executable: %v", err)
-	}
+	app := filepath.Join(pkgdir, "usr", "share", "rimokon", "apps", "linux")
 	for _, name := range []string{"shell.qml", "RemoteWindow.qml", "CastWindow.qml", "Rimokon/Style.qml", "i18n/ar.json"} {
 		file := filepath.Join(app, name)
 		stat, err := os.Lstat(file)
@@ -387,24 +317,13 @@ func TestAURInstallFilesLaysOutBeam(t *testing.T) {
 	} else if !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
-	resolved, err := filepath.EvalSymlinks(filepath.Join(lib, "../../../share/beam-tv/apps/linux"))
+	resolved, err := filepath.EvalSymlinks(filepath.Join(lib, "../../../share/rimokon/apps/linux"))
 	resolvedApp, appErr := filepath.EvalSymlinks(app)
 	if err != nil || appErr != nil || resolved != resolvedApp {
 		t.Errorf("application directory relative to the installed binary: %q, %v; expected %q, %v", resolved, err, resolvedApp, appErr)
 	}
 
-	skills := filepath.Join(pkgdir, "usr/share/beam-tv/skills")
-	if legacy, err := os.Lstat(filepath.Join(skills, "beam")); err != nil || !legacy.IsDir() {
-		t.Fatalf("old packaged skill must remain a real directory: %v", err)
-	}
-	if link, err := os.Readlink(filepath.Join(skills, "rimokon")); err != nil || link != "beam" {
-		t.Fatalf("new skill should be a link to the preserved directory: %q, %v", link, err)
-	}
-	sourceSkill := filepath.Join(packagingRoot(t), "skills/rimokon/SKILL.md")
-	if _, err := os.Stat(sourceSkill); os.IsNotExist(err) {
-		sourceSkill = filepath.Join(packagingRoot(t), "skills/beam/SKILL.md")
-	}
-	if packagingRead(t, filepath.Join(skills, "rimokon/SKILL.md")) != packagingRead(t, sourceSkill) {
+	if packagingRead(t, filepath.Join(pkgdir, "usr/share/rimokon/skills/rimokon/SKILL.md")) != packagingRead(t, filepath.Join(packagingRoot(t), "skills/rimokon/SKILL.md")) {
 		t.Error("installed skill is not the current source skill")
 	}
 	unit := packagingRead(t, filepath.Join(pkgdir, "usr", "lib", "systemd", "user", "rimokon-mpris.service"))
@@ -417,14 +336,14 @@ func TestNativeContributorAndAURDocumentation(t *testing.T) {
 		t.Error("contributor checks should name Go checks")
 	}
 	aur := packagingRead(t, aurFile(t, "README.md"))
-	if !strings.Contains(aur, "rimokon-linux-") || strings.Contains(aur, "the `beam-core` the release attached") {
-		t.Error("AUR documentation still names the legacy artifact")
+	if !strings.Contains(aur, "rimokon-linux-") {
+		t.Error("AUR documentation doesn't name the release's executable")
 	}
 }
 
 func TestVersionIsDocumented(t *testing.T) {
 	for _, path := range []string{"README.md", "docs/using-beam.md", "skills/rimokon/SKILL.md", "site/index.html"} {
-		if text := packagingRead(t, filepath.Join(packagingRoot(t), path)); !strings.Contains(text, "rimokon version") && !strings.Contains(text, "beam version") {
+		if text := packagingRead(t, filepath.Join(packagingRoot(t), path)); !strings.Contains(text, "rimokon version") {
 			t.Errorf("%s omits the installed version command", path)
 		}
 	}
@@ -459,60 +378,11 @@ func TestHomebrewHintsSayRimokon(t *testing.T) {
 	}
 }
 
-func TestOtherPackagesRetireBeamCoreLink(t *testing.T) {
-	root := packagingRoot(t)
-	for _, tc := range []struct {
-		path    string
-		retired []string
-	}{
-		{"flake.nix", []string{"ln -s beam $out/bin/beam-core", "for t in beam-core $tools"}},
-		{"packaging/homebrew/Formula/rimokon.rb", []string{`tools + ["beam-core"]`}},
-	} {
-		text := packagingRead(t, filepath.Join(root, tc.path))
-		for _, old := range tc.retired {
-			if strings.Contains(text, old) {
-				t.Errorf("%s installs the retired alias: %q", tc.path, old)
-			}
-		}
-	}
-}
-
 // The Mac permission instructions must name the executable shipped by Brew
 // and the release. Keep this check runnable on Linux as well.
-func TestMacFirewallNamesInstalledBeam(t *testing.T) {
+func TestMacFirewallNamesTheInstalledProgram(t *testing.T) {
 	source := packagingRead(t, filepath.Join(packagingRoot(t), "core/internal/cli/firewall.go"))
-	if strings.Contains(source, "allow beam for casting") || !strings.Contains(source, "allow rimokon for casting") {
+	if !strings.Contains(source, "allow rimokon for casting") {
 		t.Error("the Mac firewall advice must name rimokon")
-	}
-}
-
-// These clients ship separately from the executable. A surviving reference
-// to the old command could pass Go tests and fail after a package upgrade.
-func TestShippedClientsDoNotReferenceBeamCore(t *testing.T) {
-	root := packagingRoot(t)
-	for _, dir := range []string{".config/omarchy/plugins/eyad.rimokon", ".config/fish/completions", "macos/Sources/Beam", "extension", "examples/systemd", "apps/linux"} {
-		path := filepath.Join(root, dir)
-		if dir == "apps/linux" {
-			if _, err := os.Stat(path); os.IsNotExist(err) {
-				continue // the Linux app is not present on every release branch
-			}
-		}
-		if err := filepath.WalkDir(path, func(path string, entry fs.DirEntry, err error) error {
-			if err != nil {
-				return err
-			}
-			if !entry.Type().IsRegular() {
-				return nil
-			}
-			switch filepath.Ext(path) {
-			case ".qml", ".swift", ".fish", ".sh", ".js", ".json", ".html", ".go", ".cpp", ".h", ".service", ".timer":
-				if strings.Contains(packagingRead(t, path), "beam-core") {
-					t.Errorf("retired beam-core reference in %s", path)
-				}
-			}
-			return nil
-		}); err != nil {
-			t.Fatal(err)
-		}
 	}
 }

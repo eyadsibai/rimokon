@@ -30,8 +30,8 @@ identity() {
 files() {
   case "$1" in
     amd64|arm64)
-      names=("rimokon-linux-$1" "beam-linux-$1" "rimokon-linux-$1.deb" "rimokon-linux-$1.rpm") ;;
-    macos) names=(Beam-macOS.zip Rimokon-macOS.zip) ;;
+      names=("rimokon-linux-$1" "rimokon-linux-$1.deb" "rimokon-linux-$1.rpm") ;;
+    macos) names=(Rimokon-macOS.zip) ;;
     *) die "Unknown builder" ;;
   esac
 }
@@ -58,8 +58,8 @@ inventory() {
   done
 }
 
-# Check the verified statement itself: another architecture, and the old
-# name for this very file, can both have valid claims for the same tag.
+# Check the verified statement itself: the other files have valid claims for
+# the same tag.
 verify_file() {
   local file=$1 sha
   sha=$(sha256sum "$file")
@@ -86,11 +86,9 @@ case "$1" in
 esac
 
 identity
-[[ $PACKAGE_RELEASE == yes && $RENAME_RELEASE == yes ]] || die "Missing package or rename approval"
-# Keep the established SHA256SUMS order, including the compatibility names.
-assets=(rimokon-linux-amd64 rimokon-linux-arm64 Beam-macOS.zip
+assets=(rimokon-linux-amd64 rimokon-linux-arm64
         rimokon-linux-amd64.deb rimokon-linux-arm64.deb rimokon-linux-amd64.rpm rimokon-linux-arm64.rpm
-        beam-linux-amd64 beam-linux-arm64 Rimokon-macOS.zip)
+        Rimokon-macOS.zip)
 dirs=(incoming/*)
 want=3
 if [[ $1 == verify ]]; then want=4; fi
@@ -109,8 +107,7 @@ for group in amd64 arm64 macos; do
     cp -- "$folder/$file" "$file"
   done
 done
-cmp rimokon-linux-amd64 beam-linux-amd64
-cmp rimokon-linux-arm64 beam-linux-arm64
+
 
 if [[ $1 == prepare ]]; then
   sha256sum "${assets[@]}" > SHA256SUMS

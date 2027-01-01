@@ -1,5 +1,5 @@
-# ~/.config/beam/config.toml — Beam's user settings. Uncomment and fill in
-# the examples you need, or let `beam setup` write your TV and speaker tables.
+# ~/.config/rimokon/config.toml — Rimokon's user settings. Uncomment and fill in
+# the examples you need, or let `rimokon setup` write your TV and speaker tables.
 # Keep keys/ out of dotfiles. Values are literal TOML; use the environment for
 # process-only overrides and secrets.
 

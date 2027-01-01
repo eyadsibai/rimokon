@@ -14,12 +14,12 @@ func TestDarwinNixDLNAArtifactCoverage(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := string(data)
-		_, core, found := strings.Cut(text, "      beamCore = ")
+		_, core, found := strings.Cut(text, "      rimokonCore = ")
 		core, _, end := strings.Cut(core, "\n      package = ")
 		_, inputs, hasInputs := strings.Cut(core, "nativeCheckInputs = ")
 		inputs, _, hasEnd := strings.Cut(inputs, ";")
 		if !found || !end || !hasInputs || !hasEnd || !strings.Contains(inputs, `++ lib.optionals stdenv.hostPlatform.isDarwin [ lsof procps dbus ]`) {
-			t.Error("Darwin beam-core checks require lsof and ps and a local dbus-daemon on the test PATH")
+			t.Error("Darwin rimokon-core checks require lsof and ps and a local dbus-daemon on the test PATH")
 		}
 		_, after, found := strings.Cut(text, "      darwinDlnaCheck = ")
 		check, _, end := strings.Cut(after, "\n    in\n")
@@ -49,8 +49,8 @@ func TestDarwinNixDLNAArtifactCoverage(t *testing.T) {
 		}
 		for _, want := range []string{
 			`__darwinAllowLocalNetworking = true;`,
-			`RIMOKON_BIN=${beam-core}/bin/beam RIMOKON_CONTRACT_STRICT=1 RIMOKON_NIX_DARWIN_WITNESS=${sandboxWitness}`,
-			`echo "Darwin DLNA artifact: ${beam-core}/bin/beam"`,
+			`RIMOKON_BIN=${rimokon-core}/bin/rimokon RIMOKON_CONTRACT_STRICT=1 RIMOKON_NIX_DARWIN_WITNESS=${sandboxWitness}`,
+			`echo "Darwin DLNA artifact: ${rimokon-core}/bin/rimokon"`,
 			`${go}/bin/go -C core test -count=1 -v ./internal/contract/dlna`,
 			`touch "$out/passed"`,
 		} {
@@ -91,12 +91,12 @@ func TestDarwinNixDLNAArtifactCoverage(t *testing.T) {
 		}
 		_, checks, found := strings.Cut(text, "      checks = forAllSystems (pkgs: {")
 		checks, _, end = strings.Cut(checks, "\n      formatter = ")
-		if !found || !end || !strings.Contains(checks, `beam-core = pkgs.callPackage beamCore { tested = true; };`) ||
+		if !found || !end || !strings.Contains(checks, `rimokon-core = pkgs.callPackage rimokonCore { tested = true; };`) ||
 			!strings.Contains(checks, `// pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {`) ||
-			!strings.Contains(checks, `beam-darwin-dlna = pkgs.callPackage darwinDlnaCheck {
-          beam-core = self.packages.${pkgs.stdenv.hostPlatform.system}.beam-core;
+			!strings.Contains(checks, `rimokon-darwin-dlna = pkgs.callPackage darwinDlnaCheck {
+          rimokon-core = self.packages.${pkgs.stdenv.hostPlatform.system}.rimokon-core;
         };`) {
-			t.Error("the dedicated Darwin Nix check must exercise the actual packaged beam-core")
+			t.Error("the dedicated Darwin Nix check must exercise the actual packaged rimokon-core")
 		}
 	})
 	t.Run("hosted", func(t *testing.T) {
@@ -113,9 +113,9 @@ func TestDarwinNixDLNAArtifactCoverage(t *testing.T) {
 				t.Error("the Darwin Nix witness must run and count on exactly one Mac shard for package changes")
 			}
 		}
-		const nativeCheck = `nix build --option sandbox relaxed -L ".#checks.$(nix eval --impure --raw --expr builtins.currentSystem).beam-darwin-dlna"`
-		const defaultBuild = `nix build --option sandbox false -L .#beam-tv`
-		const tests = `nix build --option sandbox false --max-jobs 1 --no-link -L ".#checks.$system.beam-core" ".#checks.$system.beam-tv"`
+		const nativeCheck = `nix build --option sandbox relaxed -L ".#checks.$(nix eval --impure --raw --expr builtins.currentSystem).rimokon-darwin-dlna"`
+		const defaultBuild = `nix build --option sandbox false -L .#rimokon`
+		const tests = `nix build --option sandbox false --max-jobs 1 --no-link -L ".#checks.$system.rimokon-core" ".#checks.$system.rimokon"`
 		proofAt, buildAt, testsAt := strings.Index(check, nativeCheck), strings.Index(check, defaultBuild), strings.Index(check, tests)
 		if testsAt < 0 || buildAt <= testsAt {
 			t.Error("the Mac must run the Nix checks' tests before it builds the package that people install")
@@ -130,9 +130,9 @@ func TestDarwinNixDLNAArtifactCoverage(t *testing.T) {
 			return
 		}
 		for _, want := range []string{
-			`./result/bin/beam help | grep -q 'rimokon help <command>'`,
-			`packaged=$(readlink ./result/lib/beam-tv/bin/beam)`,
-			`core="$(nix path-info .#beam-core)/bin/beam"`,
+			`./result/bin/rimokon help | grep -q 'rimokon help <command>'`,
+			`packaged=$(readlink ./result/lib/rimokon/bin/rimokon)`,
+			`core="$(nix path-info .#rimokon-core)/bin/rimokon"`,
 			`test "$packaged" = "$core"`,
 			`printf 'Darwin wrapper uses %s\n' "$packaged"`,
 		} {
@@ -151,10 +151,10 @@ func TestDarwinNixCoreChecksCollectAllPackages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, core, found := strings.Cut(string(data), "\n      beamCore = ")
+	_, core, found := strings.Cut(string(data), "\n      rimokonCore = ")
 	core, _, end := strings.Cut(core, "\n      package = ")
 	if !found || !end {
-		t.Fatal("Nix's beamCore derivation is missing")
+		t.Fatal("Nix's rimokonCore derivation is missing")
 	}
 	const darwinOnly = "\n          // lib.optionalAttrs stdenv.hostPlatform.isDarwin (darwinCoreChecks procps));"
 	if strings.Count(core, darwinOnly) != 1 || strings.Contains(core, "checkPhase = ") {

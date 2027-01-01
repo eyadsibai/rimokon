@@ -332,13 +332,13 @@ func TestReleasePublishesVerifiedArtifacts(t *testing.T) {
 	ciWorkflowContains(t, "CI triggers", ci.head, `tags: ["v*"]`)
 	ciWorkflowContains(t, "tag Linux gate", w.jobs["linux-ci"], ".github/linux-check.sh", `bash "$checker" "$target" "$TAG"`)
 	build := w.jobs["linux"]
-	ciWorkflowContains(t, "Linux builds", build, "ubuntu-24.04-arm", "actions/upload-artifact@", `RIMOKON_BIN="$testbin"`, `go -C core test -timeout 25m`, `./internal/contract/...`, "packaging/aur/check-files.sh", `cmp "$testbin" "dist/$program-linux-$ARCH"`)
+	ciWorkflowContains(t, "Linux builds", build, "ubuntu-24.04-arm", "actions/upload-artifact@", `RIMOKON_BIN="$testbin"`, `go -C core test -timeout 25m`, `./internal/contract/...`, "packaging/aur/check-files.sh", `cmp "$testbin" "$program"`)
 	if strings.Index(build, "./internal/contract/...") > strings.Index(build, "actions/upload-artifact@") || strings.Index(build, "packaging/aur/check-files.sh") > strings.Index(build, "actions/upload-artifact@") {
 		t.Error("contracts and smoke checks must precede upload")
 	}
 	ciWorkflowExcludes(t, "Linux builds", build, "gh release create", "gh release upload")
 	publish := w.jobs["release"]
-	ciWorkflowContains(t, "publish", publish, "needs: [linux-ci, linux, macos, prepare]", "actions/download-artifact@", "sha256sum", "Beam-macOS.zip", "SHA256SUMS", "gh release create", "--draft", "gh release upload", "gh release edit")
+	ciWorkflowContains(t, "publish", publish, "needs: [linux-ci, linux, macos, prepare]", "actions/download-artifact@", "sha256sum", "Rimokon-macOS.zip", "SHA256SUMS", "gh release create", "--draft", "gh release upload", "gh release edit")
 	if strings.Index(publish, "sha256sum") > strings.Index(publish, "gh release create") || strings.Index(publish, "gh release upload") > strings.Index(publish, "gh release edit") {
 		t.Error("publish before verified assets and checksums")
 	}
@@ -355,107 +355,21 @@ func TestAURTestsAreStrictAndThePackageCheckIsShort(t *testing.T) {
 	pkg := aurPKGBUILD(t, "rimokon")
 	_, body, _ := strings.Cut(pkg, "check() {")
 	check, _, _ := strings.Cut(body, "\n}")
-	ciWorkflowContains(t, "short source package check", check, "./rimokon version", `"v$pkgver"`, "go test ./internal/version ./internal/shared/apps ./internal/shared/config", "BEAM_NO_DISCOVERY=1")
+	ciWorkflowContains(t, "short source package check", check, "./rimokon version", `"v$pkgver"`, "go test ./internal/version ./internal/shared/apps ./internal/shared/config", "RIMOKON_NO_DISCOVERY=1")
 	ciWorkflowExcludes(t, "short source package check", check, "go test ./...")
 	job := ciWorkflowRead(t, ".github/workflows/aur.yml").jobs["aur"]
 	// They must not pass by skipping, nor stop at go test's ten minutes: ci.yml has every test
 	arch := proofStep(t, job, "go test -timeout 25m")
-	ciWorkflowContains(t, "Arch tests", arch, "BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 go test -timeout 25m", "rimokon-$VERSION/core",
+	ciWorkflowContains(t, "Arch tests", arch, "RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 go test -timeout 25m", "rimokon-$VERSION/core",
 		"./internal/caster ", "./internal/ci ", "./internal/installer ", "./internal/mpris ", "./internal/shared/dbus ", "./internal/contract/completions ", "./internal/contract/mpris'")
 	ciWorkflowExcludes(t, "Arch tests", arch, "continue-on-error:", "        if:", "|| true")
-	if n := strings.Count(job, "0.13.0"); n != 1 {
+	if n := strings.Count(job, "0.14.0"); n != 1 {
 		t.Errorf("the AUR job has its version %d times, want once, as VERSION", n)
 	}
 }
 
 // The checker comes from the workflow's commit. The files it inspects
 // must come from the target commit, even when repairing an older release.
-func fakeTagTree(t *testing.T, dir, sha, listing string) {
-	t.Helper()
-	testFile(t, filepath.Join(dir, "git"), `#!/bin/sh
-case "$*" in
-'show `+sha+`:.github/workflows/ci.yml') exec cat '`+dir+`/tag-ci.yml' ;;
-'ls-tree -d --name-only `+sha+` -- raycast') ;;
-*) exit 2 ;;
-esac
-`+listing+"\n", 0o755)
-	testFile(t, filepath.Join(dir, "tag-ci.yml"), ciPlanRead(t, ".github/workflows/ci.yml"), 0o600)
-}
-
-func TestLinuxReleaseGateRaycastByTarget(t *testing.T) {
-	const sha = "a123456789abcdef0123456789abcdef01234567"
-	const tag = "v0.13.0"
-	for _, tc := range []struct {
-		name, listing, omit string
-		pass                bool
-	}{
-		{"before Raycast", "exit 0", "raycast-tests", true},
-		{"still needs e2e", "exit 0", "raycast-tests e2e", false},
-		{"Raycast missing", "echo raycast", "raycast-tests", false},
-		{"Raycast passed", "echo raycast", "", true},
-		{"cannot read tag", "exit 1", "", false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := fakeGitHub(t)
-			fakeTagTree(t, dir, sha, tc.listing)
-			fixtureRows(t, filepath.Join(dir, "runs"), []fixtureObject{{"id": 12, "head_sha": sha, "head_branch": tag, "event": "push", "status": "completed", "run_attempt": 1}})
-			var jobs []fixtureObject
-			for _, name := range linuxTagJobs(t) {
-				if !slices.Contains(strings.Fields(tc.omit), name) {
-					jobs = append(jobs, fixtureObject{"name": name, "head_sha": sha, "status": "completed", "conclusion": "success"})
-				}
-			}
-			fixtureRows(t, filepath.Join(dir, "jobs-12"), jobs)
-			cmd := exec.Command("bash", filepath.Join(packagingRoot(t), ".github/linux-check.sh"), sha, tag)
-			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/rimokon", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=1")
-			out, err := cmd.CombinedOutput()
-			if (err == nil) != tc.pass {
-				t.Errorf("gate: %v, want success %v: %s", err, tc.pass, out)
-			}
-		})
-	}
-}
-
-// A repair may be of a tag whose Go jobs had their names from before the shards of #742.
-func TestLinuxReleaseGateKnowsAnOlderTagsGoJobs(t *testing.T) {
-	const sha = "b123456789abcdef0123456789abcdef01234567"
-	const tag = "v0.13.0"
-	const before = "        shard: [\"other\", \"caster-1\", \"caster-2\"]\n"
-	older := []string{"go", "contract-go (caster-1)", "contract-go (caster-2)", "contract-one-loopback (caster-1)", "contract-one-loopback (caster-2)"}
-	newer := []string{"go (contracts)", "go (rest)", "contract-go (caster)", "contract-one-loopback (caster)"}
-	for _, tc := range []struct {
-		name, workflow string
-		without, with  []string
-		pass           bool
-	}{
-		{"older tag, its own jobs", before, newer, older, true},
-		{"older tag, one of its jobs missing", before, newer, older[1:], false},
-		{"older tag, the newer jobs", before, nil, nil, false},
-		{"newer tag, the older jobs", "", newer, older, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := fakeGitHub(t)
-			fakeTagTree(t, dir, sha, "echo raycast")
-			if tc.workflow != "" {
-				testFile(t, filepath.Join(dir, "tag-ci.yml"), tc.workflow, 0o600)
-			}
-			fixtureRows(t, filepath.Join(dir, "runs"), []fixtureObject{{"id": 12, "head_sha": sha, "head_branch": tag, "event": "push", "status": "completed", "run_attempt": 1}})
-			names := slices.DeleteFunc(linuxTagJobs(t), func(name string) bool { return slices.Contains(tc.without, name) })
-			var jobs []fixtureObject
-			for _, name := range append(names, tc.with...) {
-				jobs = append(jobs, fixtureObject{"name": name, "head_sha": sha, "status": "completed", "conclusion": "success"})
-			}
-			fixtureRows(t, filepath.Join(dir, "jobs-12"), jobs)
-			cmd := exec.Command("bash", filepath.Join(packagingRoot(t), ".github/linux-check.sh"), sha, tag)
-			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "GITHUB_REPOSITORY=owner/rimokon", "FIXTURE="+dir, "RIMOKON_LINUX_CHECK_TRIES=1")
-			out, err := cmd.CombinedOutput()
-			if (err == nil) != tc.pass {
-				t.Errorf("gate: %v, want success %v: %s", err, tc.pass, out)
-			}
-		})
-	}
-}
-
 func TestLinuxReleaseGateRequiresAllExactTagJobs(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Fatal("jq is required to test the Linux release gate")
@@ -486,7 +400,6 @@ func TestLinuxReleaseGateRequiresAllExactTagJobs(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := fakeGitHub(t)
-			fakeTagTree(t, dir, sha, "echo raycast")
 			fixtureRows(t, filepath.Join(dir, "runs"), []fixtureObject{{"id": 12, "head_sha": tc.head, "head_branch": tc.runTag, "event": "push", "status": "completed", "run_attempt": 1}})
 			var results []fixtureObject
 			for _, job := range jobs {
@@ -533,7 +446,6 @@ func TestLinuxReleaseGateWaitsForARerunThatStartsDuringTheCheck(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := fakeGitHub(t)
-			fakeTagTree(t, dir, sha, "echo raycast")
 			fixtureRows(t, filepath.Join(dir, "runs"), []fixtureObject{{"id": 12, "head_sha": sha, "head_branch": tag, "event": "push", "status": "completed", "run_attempt": 1}})
 			var pending, passed []fixtureObject
 			for _, job := range linuxTagJobs(t) {
@@ -594,28 +506,19 @@ func TestReleasePublisherGuardsPublicAssets(t *testing.T) {
 	for _, tc := range []struct {
 		name, tagSHA, mode, want string
 		pass                     bool
-		rename, packages         string
+		missing                  string // of the files
 	}{
-		{"new tag", macCommit, "new", "create\nupload\nedit\n", true, "no", "no"},
-		{"moved tag", "another-commit", "new", "", false, "no", "no"},
-		{"public different asset", macCommit, "different", "", false, "no", "no"},
-		{"public matching assets", macCommit, "matching", "", true, "no", "no"},
-		{"public missing assets", macCommit, "missing", "upload\n", true, "no", "no"},
-		{"malformed release metadata", macCommit, "malformed", "", false, "no", "no"},
-		{"annotated tag", "annotated", "new", "create\nupload\nedit\n", true, "no", "no"},
-		{"upload failure", macCommit, "upload-failure", "create\nupload\n", false, "no", "no"},
-		{"renamed complete", macCommit, "new", "create\nupload\nedit\n", true, "yes", "no"},
-		{"renamed missing canonical", macCommit, "new", "", false, "missing-canonical", "no"},
-		{"renamed missing alias", macCommit, "new", "", false, "missing-alias", "no"},
-		{"renamed changed alias", macCommit, "new", "", false, "changed-alias", "no"},
-		{"renamed missing app", macCommit, "new", "", false, "missing-app", "no"},
-		{"unknown rename status", macCommit, "new", "", false, "invalid", "no"},
-		{"new packaged tag", macCommit, "new", "create\nupload\nedit\n", true, "no", "yes"},
-		{"package missing", macCommit, "new", "", false, "no", "yes-missing"},
-		{"unknown package eligibility", macCommit, "new", "", false, "no", ""},
-		{"renamed and packaged", macCommit, "new", "create\nupload\nedit\n", true, "yes", "yes"}, // as v0.13.0 is
-		{"renamed, package missing", macCommit, "new", "", false, "yes", "yes-missing"},
-		{"packaged, renamed missing canonical", macCommit, "new", "", false, "missing-canonical", "yes"},
+		{"new tag", macCommit, "new", "create\nupload\nedit\n", true, ""},
+		{"moved tag", "another-commit", "new", "", false, ""},
+		{"public different asset", macCommit, "different", "", false, ""},
+		{"public matching assets", macCommit, "matching", "", true, ""},
+		{"public missing assets", macCommit, "missing", "upload\n", true, ""},
+		{"malformed release metadata", macCommit, "malformed", "", false, ""},
+		{"annotated tag", "annotated", "new", "create\nupload\nedit\n", true, ""},
+		{"upload failure", macCommit, "upload-failure", "create\nupload\n", false, ""},
+		{"no program", macCommit, "new", "", false, "rimokon-linux-amd64"},
+		{"no package", macCommit, "new", "", false, "rimokon-linux-arm64.rpm"},
+		{"no app", macCommit, "new", "", false, "Rimokon-macOS.zip"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
@@ -623,60 +526,15 @@ func TestReleasePublisherGuardsPublicAssets(t *testing.T) {
 			if err := os.Mkdir(assets, 0700); err != nil {
 				t.Fatal(err)
 			}
-			for _, name := range []string{"beam-linux-amd64", "beam-linux-arm64", "Beam-macOS.zip"} {
-				testFile(t, filepath.Join(assets, name), name, 0600)
-			}
-			eligibility := tc.packages
-			if strings.HasPrefix(eligibility, "yes") {
-				for _, name := range []string{"rimokon-linux-amd64.deb", "rimokon-linux-arm64.deb", "rimokon-linux-amd64.rpm", "rimokon-linux-arm64.rpm"} {
-					if tc.packages == "yes-missing" && name == "rimokon-linux-arm64.rpm" {
-						continue
-					}
-					testFile(t, filepath.Join(assets, name), name, 0600)
-				}
-				eligibility = "yes"
-			}
-			rename := "no"
-			if tc.rename != "no" {
-				rename = "yes"
-				if tc.rename == "invalid" {
-					rename = "invalid"
-				}
-				for _, arch := range []string{"amd64", "arm64"} {
-					name := "rimokon-linux-" + arch
-					if tc.rename == "missing-canonical" && arch == "amd64" {
-						continue
-					}
-					testFile(t, filepath.Join(assets, name), "beam-linux-"+arch, 0600)
-				}
-				if tc.rename != "missing-app" {
-					testFile(t, filepath.Join(assets, "Rimokon-macOS.zip"), "new app", 0600)
-				}
-				if tc.rename == "missing-alias" {
-					if err := os.Remove(filepath.Join(assets, "beam-linux-amd64")); err != nil {
-						t.Fatal(err)
-					}
-				}
-				if tc.rename == "changed-alias" {
-					testFile(t, filepath.Join(assets, "beam-linux-amd64"), "changed", 0600)
-				}
-			}
 			// The publisher now consumes a signed file. Keep this guard independent
 			// of the signer, and give the publisher the exact verified input.
 			var manifest strings.Builder
-			files := releaseFiles
-			if rename == "no" {
-				files = append([]string{"beam-linux-amd64", "beam-linux-arm64", "Beam-macOS.zip"}, releaseFiles[3:7]...)
-			}
-			for _, name := range files {
-				data, err := os.ReadFile(filepath.Join(assets, name))
-				if os.IsNotExist(err) {
+			for _, name := range releaseFiles {
+				if name == tc.missing {
 					continue
 				}
-				if err != nil {
-					t.Fatal(err)
-				}
-				fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256(data), name)
+				testFile(t, filepath.Join(assets, name), name, 0600)
+				fmt.Fprintf(&manifest, "%x  %s\n", sha256.Sum256([]byte(name)), name)
 			}
 			testFile(t, filepath.Join(assets, "SHA256SUMS"), manifest.String(), 0600)
 			// The release job is Linux, but run the shell fixture on macOS too.
@@ -698,9 +556,9 @@ fi
 [[ $1 == release ]] || exit 1
 case $2 in
   view)
-    if [[ $MODE == different || $MODE == missing ]]; then echo '{"isDraft":false,"assets":[{"name":"beam-linux-amd64"}]}';
+    if [[ $MODE == different || $MODE == missing ]]; then echo '{"isDraft":false,"assets":[{"name":"rimokon-linux-amd64"}]}';
     elif [[ $MODE == malformed ]]; then echo '{"isDraft":false}';
-    elif [[ $MODE == matching ]]; then echo '{"isDraft":false,"assets":[{"name":"beam-linux-amd64"},{"name":"beam-linux-arm64"},{"name":"Beam-macOS.zip"},{"name":"SHA256SUMS"}]}';
+    elif [[ $MODE == matching ]]; then echo "$PUBLISHED";
     elif [[ -e $FIXTURE/created ]]; then
       if [[ $* == *--jq* ]]; then echo true; else echo '{"isDraft":true,"assets":[]}'; fi
     else exit 1; fi ;;
@@ -720,42 +578,30 @@ case $2 in
   *) exit 1 ;;
 esac
 `, 0700)
+			all := append(slices.Clone(releaseFiles), "SHA256SUMS")
+			var published []map[string]string
+			for _, name := range all {
+				published = append(published, map[string]string{"name": name})
+			}
+			matching, err := json.Marshal(map[string]any{"isDraft": false, "assets": published})
+			if err != nil {
+				t.Fatal(err)
+			}
 			cmd := exec.Command(bash, "-e", "-o", "pipefail", "-c", script)
 			cmd.Dir = dir
-			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "FIXTURE="+dir, "TAG=v0.10.1", "RENAME_RELEASE="+rename, "PACKAGE_RELEASE="+eligibility, "APPROVED_SHA="+macCommit, "TAG_SHA="+tc.tagSHA, "MODE="+tc.mode, "RUNNER_TEMP="+dir)
+			cmd.Env = append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "FIXTURE="+dir, "TAG=v0.10.1", "PUBLISHED="+string(matching), "APPROVED_SHA="+macCommit, "TAG_SHA="+tc.tagSHA, "MODE="+tc.mode, "RUNNER_TEMP="+dir)
 			out, err := cmd.CombinedOutput()
 			calls, _ := os.ReadFile(filepath.Join(dir, "calls"))
-			if tc.pass && eligibility == "yes" {
-				sums, err := os.ReadFile(filepath.Join(assets, "SHA256SUMS"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				args, err := os.ReadFile(filepath.Join(dir, "upload-args"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				for _, name := range []string{"rimokon-linux-amd64.deb", "rimokon-linux-arm64.deb", "rimokon-linux-amd64.rpm", "rimokon-linux-arm64.rpm"} {
-					if !strings.Contains(string(sums), "  "+name+"\n") || !strings.Contains(string(args), name+"\n") {
-						t.Errorf("package %s missing from checksums or upload", name)
-					}
-				}
-			}
 			if (err == nil) != tc.pass || string(calls) != tc.want {
 				t.Errorf("success=%v, calls=%q, want %v %q: %s", err == nil, calls, tc.pass, tc.want, out)
 			}
-			if tc.rename == "yes" && err == nil {
-				sums, err := os.ReadFile(filepath.Join(assets, "SHA256SUMS"))
-				if err != nil {
-					t.Fatal(err)
-				}
+			if tc.mode == "new" && err == nil {
 				args, err := os.ReadFile(filepath.Join(dir, "upload-args"))
 				if err != nil {
 					t.Fatal(err)
 				}
-				for _, asset := range []string{"rimokon-linux-amd64", "rimokon-linux-arm64", "beam-linux-amd64", "beam-linux-arm64", "Rimokon-macOS.zip", "Beam-macOS.zip"} {
-					if !strings.Contains(string(sums), "  "+asset+"\n") || !strings.Contains(string(args), asset+"\n") {
-						t.Errorf("approved compatibility asset %s missing from checksums or upload", asset)
-					}
+				if want := "release\nupload\nv0.10.1\n" + strings.Join(all, "\n") + "\n--clobber\n"; string(args) != want {
+					t.Errorf("uploaded with\n%s\nwant\n%s", args, want)
 				}
 			}
 		})

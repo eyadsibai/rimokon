@@ -49,9 +49,6 @@ func TestReleaseProvisionsSelectedPackageDependencies(t *testing.T) {
 	info := func(name, fields string) string {
 		return "pkgbase = " + name + "\n" + fields + "\npkgname = " + name + "\n"
 	}
-	// These are historical tag metadata fixtures; they prove generic selection
-	// without bringing their old dependencies into current package declarations.
-	legacy := "\tdepends = python\n\tdepends = uv\n\tdepends = jq\n\tdepends = bash\n\tdepends = ffmpeg\n\tdepends = yt-dlp\n\tdepends = iproute2"
 	native := "\tdepends = ffmpeg\n\tmakedepends = go\n\tcheckdepends = jq\n\tcheckdepends_x86_64 = nodejs\n\tcheckdepends_aarch64 = ignored\n\toptdepends = yt-dlp: optional"
 	cases := []struct {
 		name, source, binary, arch string
@@ -60,22 +57,20 @@ func TestReleaseProvisionsSelectedPackageDependencies(t *testing.T) {
 		code                       int
 		diagnostic                 string
 	}{
-		{name: "selected_current", source: info("beam-tv", native), binary: info("beam-tv-bin", "\tdepends = ffmpeg"), want: "ffmpeg go jq nodejs"},
-		{name: "selected_current_arm", source: info("beam-tv", native), binary: info("beam-tv-bin", "\tdepends = ffmpeg"), arch: "aarch64", want: "ffmpeg go jq ignored"},
-		{name: "selected_v0.8_runtime_deps", source: info("beam-tv", legacy+"\n\tmakedepends = go"), binary: info("beam-tv-bin", legacy), want: "python uv jq bash ffmpeg yt-dlp iproute2 go"},
-		{name: "selected_v0.9_check_deps", source: info("beam-tv", "\tdepends = ffmpeg\n\tmakedepends = go\n\tcheckdepends = python\n\tcheckdepends = jq\n\tcheckdepends = iproute2\n\tcheckdepends = openssl\n\tcheckdepends = dbus"), binary: info("beam-tv-bin", "\tdepends = ffmpeg"), want: "ffmpeg go python jq iproute2 openssl dbus"},
-		{name: "missing_source_metadata", source: "", binary: info("beam-tv-bin", "\tdepends = ffmpeg"), code: 1, diagnostic: "expected one beam-tv pkgname"},
-		{name: "wrong_binary_name", source: info("beam-tv", native), binary: info("another-package", "\tdepends = ffmpeg"), code: 1, diagnostic: "unexpected package name"},
-		{name: "duplicate_package_name", source: info("beam-tv", native) + "pkgname = beam-tv\n", binary: info("beam-tv-bin", ""), code: 1, diagnostic: "expected one beam-tv pkgname"},
-		{name: "no_deps", source: info("beam-tv", ""), binary: info("beam-tv-bin", ""), code: 1, diagnostic: "no mandatory package dependencies"},
-		{name: "version_constraint", source: info("beam-tv", "\tcheckdepends = go>=1.24"), binary: info("beam-tv-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
-		{name: "option", source: info("beam-tv", "\tcheckdepends = --config"), binary: info("beam-tv-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
-		{name: "path", source: info("beam-tv", "\tcheckdepends = /tmp/pkg"), binary: info("beam-tv-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
-		{name: "shell", source: info("beam-tv", "\tcheckdepends = $(echo unsafe)"), binary: info("beam-tv-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
-		{name: "wrong_arch", source: info("beam-tv", native), binary: info("beam-tv-bin", ""), arch: "riscv64", code: 1, diagnostic: "unsupported AUR build architecture"},
-		{name: "makepkg_fails", source: info("beam-tv", native), binary: info("beam-tv-bin", ""), suStatus: 41, code: 1, diagnostic: "could not read beam-tv-bin package metadata"},
-		{name: "install_fails", source: info("beam-tv", native), binary: info("beam-tv-bin", "\tdepends = ffmpeg"), want: "ffmpeg go jq nodejs", install: 37, code: 37},
-		{name: "verify_fails", source: info("beam-tv", native), binary: info("beam-tv-bin", "\tdepends = ffmpeg"), want: "ffmpeg go jq nodejs", verify: 38, code: 38},
+		{name: "current", source: info("rimokon", native), binary: info("rimokon-bin", "\tdepends = ffmpeg"), want: "ffmpeg go jq nodejs"},
+		{name: "current_arm", source: info("rimokon", native), binary: info("rimokon-bin", "\tdepends = ffmpeg"), arch: "aarch64", want: "ffmpeg go jq ignored"},
+		{name: "missing_source_metadata", source: "", binary: info("rimokon-bin", "\tdepends = ffmpeg"), code: 1, diagnostic: "expected one rimokon pkgname"},
+		{name: "wrong_binary_name", source: info("rimokon", native), binary: info("another-package", "\tdepends = ffmpeg"), code: 1, diagnostic: "unexpected package name"},
+		{name: "duplicate_package_name", source: info("rimokon", native) + "pkgname = rimokon\n", binary: info("rimokon-bin", ""), code: 1, diagnostic: "expected one rimokon pkgname"},
+		{name: "no_deps", source: info("rimokon", ""), binary: info("rimokon-bin", ""), code: 1, diagnostic: "no mandatory package dependencies"},
+		{name: "version_constraint", source: info("rimokon", "\tcheckdepends = go>=1.24"), binary: info("rimokon-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
+		{name: "option", source: info("rimokon", "\tcheckdepends = --config"), binary: info("rimokon-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
+		{name: "path", source: info("rimokon", "\tcheckdepends = /tmp/pkg"), binary: info("rimokon-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
+		{name: "shell", source: info("rimokon", "\tcheckdepends = $(echo unsafe)"), binary: info("rimokon-bin", ""), code: 1, diagnostic: "unsupported dependency declaration"},
+		{name: "wrong_arch", source: info("rimokon", native), binary: info("rimokon-bin", ""), arch: "riscv64", code: 1, diagnostic: "unsupported AUR build architecture"},
+		{name: "makepkg_fails", source: info("rimokon", native), binary: info("rimokon-bin", ""), suStatus: 41, code: 1, diagnostic: "could not read rimokon-bin package metadata"},
+		{name: "install_fails", source: info("rimokon", native), binary: info("rimokon-bin", "\tdepends = ffmpeg"), want: "ffmpeg go jq nodejs", install: 37, code: 37},
+		{name: "verify_fails", source: info("rimokon", native), binary: info("rimokon-bin", "\tdepends = ffmpeg"), want: "ffmpeg go jq nodejs", verify: 38, code: 38},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -91,11 +86,11 @@ printf '%s\n' "$ARCH"
 `, 0o700)
 			testFile(t, filepath.Join(tools, "su"), shell+`[[ "$#" == 3 && "$1" == builder && "$2" == -c ]] || exit 92
 case "$3" in
-  'cd /home/builder/beam-tv && makepkg --printsrcinfo')
-    printf '%s\n' 'read:beam-tv' >>"$RECEIPT"
+  'cd /home/builder/rimokon && makepkg --printsrcinfo')
+    printf '%s\n' 'read:rimokon' >>"$RECEIPT"
     cat "$SOURCE_INFO" ;;
-  'cd /home/builder/beam-tv-bin && makepkg --printsrcinfo')
-    printf '%s\n' 'read:beam-tv-bin' >>"$RECEIPT"
+  'cd /home/builder/rimokon-bin && makepkg --printsrcinfo')
+    printf '%s\n' 'read:rimokon-bin' >>"$RECEIPT"
     (( SU_STATUS == 0 )) || exit "$SU_STATUS"
     cat "$BIN_INFO" ;;
   *) exit 93 ;;
@@ -128,7 +123,7 @@ esac
 				}
 				return
 			}
-			want := "read:beam-tv\nread:beam-tv-bin\npacman:-S --needed --noconfirm -- " + tc.want + "\n"
+			want := "read:rimokon\nread:rimokon-bin\npacman:-S --needed --noconfirm -- " + tc.want + "\n"
 			if tc.install == 0 {
 				want += "pacman:-T -- " + tc.want + "\n"
 			}

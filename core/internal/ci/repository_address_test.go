@@ -77,7 +77,7 @@ func TestTheRepositorysOldAddressIsGone(t *testing.T) {
 // The release's own loop: sed says nothing when a line isn't there.
 func TestReleaseStopsOnAnAURPackageItCantFillIn(t *testing.T) {
 	workflow := packagingRead(t, filepath.Join(packagingRoot(t), ".github/workflows/release.yml"))
-	loop := regexp.MustCompile(`(?s)          for p in \$primary; do\n.*?\n          done\n`).FindString(workflow)
+	loop := regexp.MustCompile(`(?s)          for p in rimokon rimokon-bin; do\n            mkdir -p .*?\n          done\n`).FindString(workflow)
 	if loop == "" {
 		t.Fatal("release.yml doesn't fill in the AUR packages as it did")
 	}
@@ -92,29 +92,16 @@ func TestReleaseStopsOnAnAURPackageItCantFillIn(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir, home := t.TempDir(), t.TempDir()
-			for _, p := range allAURPackages {
+			for _, p := range aurPackages {
 				text := packagingRead(t, aurFile(t, p, "PKGBUILD"))
 				ciWorkflowWrite(t, dir, "packaging/aur/"+p+"/PKGBUILD", strings.Replace(text, tc.line, tc.instead, 1))
-				ciWorkflowWrite(t, dir, "packaging/aur/"+strings.TrimSuffix(p, "-bin")+".install", "")
 			}
-			env := []string{"PATH=" + os.Getenv("PATH"), "TAG=v0.13.0", "primary=" + strings.Join(allAURPackages, " "), "src=aa", "amd64=bb", "arm64=cc"}
+			ciWorkflowWrite(t, dir, "packaging/aur/rimokon.install", "")
+			env := []string{"PATH=" + os.Getenv("PATH"), "TAG=v0.14.0", "src=aa", "amd64=bb", "arm64=cc"}
 			code, out, errs := ciWorkflowRunScript(t, dir, strings.ReplaceAll(loop, "/home/builder", home), env)
 			if (code != 0) != tc.stops {
 				t.Errorf("exit %d, want it to stop: %t\n%s%s", code, tc.stops, out, errs)
 			}
 		})
-	}
-}
-
-// The release may only run once the repository has the name that its packages have.
-func TestReleaseWaitsForTheRepositorysNewName(t *testing.T) {
-	script := ciWorkflowScript(t, proofStep(t, ciWorkflowRead(t, ".github/workflows/release.yml").jobs["linux-ci"], "rename the repository first"))
-	for repository, goesOn := range map[string]bool{
-		"eyadsibai/rimokon": true, "eyadsibai/" + "beam-tv": false, "eyadsibai/rimo": false,
-	} {
-		code, out, errs := ciWorkflowRunScript(t, packagingRoot(t), script, []string{"PATH=" + os.Getenv("PATH"), "GITHUB_REPOSITORY=" + repository})
-		if (code == 0) != goesOn {
-			t.Errorf("in %s: exit %d, want it to go on: %t\n%s%s", repository, code, goesOn, out, errs)
-		}
 	}
 }

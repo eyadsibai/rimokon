@@ -49,7 +49,7 @@ With it you can:
 - **Use it your way:** from the terminal, from a window on your desktop, from [your phone's browser](docs/using-beam.md#from-your-phone) with controls that follow what's on screen, or by [asking an AI agent](docs/using-beam.md#from-an-ai-agent).
 - **Make a TV your second screen**, [without a cable](docs/wireless-screen.md) (on some Linux desktops).
 
-Did you have Beam? Rimokon is the same program with a new name. [How to update](docs/install.md#coming-from-beam).
+Coming from version 0.13 or older, or from Beam, as Rimokon was called before? [How to update](docs/install.md#coming-from-013-or-older).
 
 **Try it without a TV.** Run [`rimokon demo`](docs/using-beam.md#try-it-without-a-tv) for a simulated TV, a speaker and a browser remote. It stays on this computer and leaves your settings alone.
 
@@ -316,7 +316,7 @@ rimokon setup
 
 To try it without installing: `nix run github:eyadsibai/rimokon -- setup`. In your own flake, `overlays.default` adds `pkgs.rimokon`.
 
-The flake (x86_64 and aarch64, Linux and macOS) brings the Go executable, ffmpeg (the headless build), and tab completion for bash, zsh and fish. Examples and the agent skill are under `share/rimokon`. On Linux it also has the systemd user units under `share/systemd/user` and a copy of the bar plugin under `share/rimokon/omarchy-plugin`. The optional extras (yt-dlp for web extraction and listed YouTube search, avahi, Sunshine for `tv-screen`, libcec for HDMI-CEC, [and the rest](docs/install.md#what-each-program-is-for)) aren't included: install them alongside if you want them.
+The flake (x86_64 and aarch64, Linux and macOS) brings the Go executable, ffmpeg (the headless build), and tab completion for bash, zsh and fish. Examples and the agent skill are under `share/rimokon`. On Linux it also has the systemd user units under `share/systemd/user` and a copy of the bar plugin under `share/rimokon/omarchy-plugin`. The optional extras (yt-dlp for web extraction and listed YouTube search, avahi, Sunshine for `rimokon screen`, libcec for HDMI-CEC, [and the rest](docs/install.md#what-each-program-is-for)) aren't included: install them alongside if you want them.
 
 ### On Ubuntu, Debian or Fedora
 

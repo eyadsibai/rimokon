@@ -26,79 +26,15 @@ func linuxPackageMockShebang(t *testing.T) string {
 
 func TestLinuxReleasePackagesAreVerifiedBeforeUpload(t *testing.T) {
 	w := ciWorkflowRead(t, ".github/workflows/release.yml")
-	ciWorkflowContains(t, "package eligibility from approved tag", w.jobs["linux-ci"], "packages: ${{ steps.verify.outputs.packages }}", "nfpm.yaml upgrade-fixture.yaml build-and-check.sh check-installed.sh", "packaging/linux/$input")
 	build := w.jobs["linux"]
-	ciWorkflowContains(t, "native package build", build, "needs.linux-ci.outputs.packages == 'yes'", "packaging/linux/build-and-check.sh")
+	ciWorkflowContains(t, "native package build", build, "packaging/linux/build-and-check.sh")
+	ciWorkflowExcludes(t, "native package build", build, "\n        if:")
 	verify := strings.Index(build, "packaging/linux/build-and-check.sh")
 	if verify < 0 || verify > strings.Index(build, "actions/upload-artifact@") {
 		t.Error("native packages must be verified before upload")
 	}
 	publish := w.jobs["release"]
-	ciWorkflowContains(t, "required release packages", publish, "PACKAGE_RELEASE: ${{ needs.linux-ci.outputs.packages }}", "rimokon-linux-amd64.deb", "rimokon-linux-arm64.deb", "rimokon-linux-amd64.rpm", "rimokon-linux-arm64.rpm", `sha256sum "${assets[@]}" | cmp - SHA256SUMS`)
-}
-
-func TestNativePackageEligibilityFailsClosed(t *testing.T) {
-	shebang := linuxPackageMockShebang(t)
-	w := ciWorkflowRead(t, ".github/workflows/release.yml")
-	script := ciWorkflowScript(t, proofStep(t, w.jobs["linux-ci"], "linux-check.sh"))
-	paths := []string{"nfpm.yaml", "upgrade-fixture.yaml", "build-and-check.sh", "check-installed.sh"}
-	for _, tc := range []struct {
-		tag   string
-		files int
-		want  string
-	}{
-		{"v0.12.3", 0, "no"},
-		{"v0.12.3", 1, ""},
-		{"v0.12.3", 3, ""}, {"v0.12.3", 4, "yes"},
-		{"v0.13.0", 0, ""},
-		{"v0.13.0", 1, ""},
-		{"v0.13.0", 2, ""},
-		{"v0.13.0", 3, ""}, {"v0.13.0", 4, "yes"},
-		{"v0.13.0-rc.1", 0, ""},
-		{"v1.0.0", 0, ""},
-	} {
-		t.Run(fmt.Sprintf("%s/%d-inputs", tc.tag, tc.files), func(t *testing.T) {
-			dir := t.TempDir()
-			testFile(t, filepath.Join(dir, "git"), shebang+`case $1 in
-  rev-parse) echo approved-commit ;;
-  cat-file) exit 0 ;;
-  show) echo 'exit 0' ;;
-  *) exit 1 ;;
-esac`, 0700)
-			if err := os.MkdirAll(filepath.Join(dir, "packaging/linux"), 0700); err != nil {
-				t.Fatal(err)
-			}
-			for _, name := range paths[:tc.files] {
-				testFile(t, filepath.Join(dir, "packaging/linux", name), "fixture", 0600)
-			}
-			if tc.files == len(paths) { // the rename's inputs are TestRimokonReleaseRequiresCompleteRenameInputs's
-				for _, name := range []string{
-					"packaging/aur/rimokon/PKGBUILD", "packaging/aur/rimokon-bin/PKGBUILD", "packaging/aur/beam-tv/PKGBUILD", "packaging/aur/beam-tv-bin/PKGBUILD",
-					"packaging/aur/install-files.sh", "packaging/aur/check-files.sh", "packaging/aur/check-arm64.sh", "packaging/aur/rimokon.install", "packaging/aur/beam-tv.install",
-					"packaging/homebrew/Formula/rimokon.rb", "packaging/homebrew/Casks/rimokon.rb", "packaging/homebrew/tap.sh", "examples/systemd/rimokon-mpris.service",
-				} {
-					if err := os.MkdirAll(filepath.Join(dir, filepath.Dir(name)), 0700); err != nil {
-						t.Fatal(err)
-					}
-					testFile(t, filepath.Join(dir, name), "fixture", 0600)
-				}
-			}
-			output := filepath.Join(dir, "output")
-			env := append(os.Environ(), "PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"), "RUNNER_TEMP="+dir, "GITHUB_OUTPUT="+output, "GITHUB_WORKFLOW_SHA=workflow-commit", "TAG="+tc.tag)
-			code, _, errOut := ciWorkflowRunScript(t, dir, script, env)
-			data, err := os.ReadFile(output)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if tc.want == "" {
-				if code == 0 || strings.Contains(string(data), "packages=") {
-					t.Fatalf("incomplete package inputs approved: exit=%d, outputs=%q, stderr=%q", code, data, errOut)
-				}
-			} else if code != 0 || !strings.Contains(string(data), "packages="+tc.want+"\n") {
-				t.Fatalf("exit=%d, outputs=%q, want %q, stderr=%q", code, data, tc.want, errOut)
-			}
-		})
-	}
+	ciWorkflowContains(t, "required release packages", publish, "rimokon-linux-amd64.deb", "rimokon-linux-arm64.deb", "rimokon-linux-amd64.rpm", "rimokon-linux-arm64.rpm", `sha256sum "${assets[@]}" | cmp - SHA256SUMS`)
 }
 
 func TestLinuxPackageWorkflowCannotPublish(t *testing.T) {
@@ -112,17 +48,21 @@ func TestLinuxPackageWorkflowCannotPublish(t *testing.T) {
 
 func TestLinuxPackageContentsAndIsolatedChecks(t *testing.T) {
 	spec := ciPlanRead(t, "packaging/linux/nfpm.yaml")
-	ciWorkflowContains(t, "package spec", spec, "name: rimokon", "provides:\n  - beam-tv", "conflicts:\n  - beam-tv", "replaces:\n  - beam-tv", "arch: ${ARCH}", "version: ${VERSION}", "recommends:", "  - ffmpeg", "  - yt-dlp", "dst: /usr/bin/rimokon", "src: /usr/bin/rimokon\n    dst: /usr/bin/beam\n    type: symlink", "dst: /usr/bin/cast", "dst: /usr/bin/dlna", "dst: /usr/bin/tv-screen", "/usr/share/bash-completion/completions/beam", "/usr/share/fish/vendor_completions.d/", "/usr/share/zsh/site-functions/_beam")
-	ciWorkflowExcludes(t, "package spec", spec, "depends:", "python", "beam-core")
+	ciWorkflowContains(t, "package spec", spec, "name: rimokon", "arch: ${ARCH}", "version: ${VERSION}", "recommends:", "  - ffmpeg", "  - yt-dlp", "dst: /usr/bin/rimokon", "/usr/share/bash-completion/completions/rimokon", "/usr/share/fish/vendor_completions.d/rimokon.fish", "/usr/share/zsh/site-functions/_rimokon")
+	// (no .deb or .rpm was ever called beam-tv, so there's nothing to take the place of)
+	ciWorkflowExcludes(t, "package spec", spec, "depends:", "provides:", "conflicts:", "replaces:", "python", "beam")
+	if commands := strings.Count(spec, "dst: /usr/bin/"); commands != 1 {
+		t.Errorf("the packages have %d commands, want rimokon alone", commands)
+	}
 	build := ciPlanRead(t, "packaging/linux/build-and-check.sh")
 	ciWorkflowContains(t, "package build and checks", build, "github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.48.0", "SOURCE_DATE_EPOCH", "ubuntu:24.04", "debian:stable", "fedora:latest", "--network none", "dst=/packages,readonly", "dst=/verify,readonly", "lg-sim", `sha256sum "rimokon-linux-$arch.deb" "rimokon-linux-$arch.rpm"`)
 	check := ciPlanRead(t, "packaging/linux/check-installed.sh")
-	ciWorkflowContains(t, "installed package smoke", check, "dpkg -i", "rpm -U --nosignature", "BEAM_NO_DISCOVERY=1", "/usr/bin/rimokon", "rimokon --help", "rimokon version", "beam version", "rimokon tv vol 21", "beam tv status", `sha256sum < "/packages/$release_binary"`, "sha256sum < /usr/bin/rimokon", "dpkg -r rimokon", "rpm -e rimokon", "legacy.$format", "upgrade-fixture", `[[ $release_sum == "$installed_sum" ]]`)
+	ciWorkflowContains(t, "installed package smoke", check, "dpkg -i", "rpm -U --nosignature", "RIMOKON_NO_DISCOVERY=1", "/usr/bin/rimokon", "rimokon --help", "rimokon version", "rimokon tv vol 21", "rimokon tv status", `sha256sum < "/packages/rimokon-linux-$arch"`, "sha256sum < /usr/bin/rimokon", "dpkg -r rimokon", "rpm -e rimokon", "legacy.$format", "for path in /usr/bin/{beam,cast,dlna,tv-screen} /usr/share/beam-tv ", `[[ $release_sum == "$installed_sum" ]]`)
 	verify := strings.Index(check, "sha256sum -c /verify/SHA256SUMS")
 	if verify < 0 || verify > strings.Index(check, "rpm -U") || verify > strings.Index(check, "dpkg -i") {
 		t.Error("check both package digests before installing either package")
 	}
-	ciWorkflowContains(t, "the installed program's name", check, `[[ $canonical_version == "Rimokon $tag" ]]`)
+	ciWorkflowContains(t, "the installed program's name", check, `[[ $(rimokon version) == "Rimokon $tag" ]]`)
 	ciWorkflowExcludes(t, "package checks", check, "beam setup", "install.sh", "sudo", "--nodigest", "--nodeps", "--nogpgcheck")
 }
 
@@ -148,8 +88,8 @@ func TestLinuxPackageBuildRefusesFailedChecks(t *testing.T) {
 			write := func(name, body string) {
 				testFile(t, filepath.Join(dir, name), shebang+"set -eu\n"+body, 0700)
 			}
-			write("beam-linux-amd64", `[[ $1 == version && $BEAM_NO_DISCOVERY == 1 ]]
-[[ ${0##*/} == rimokon ]]
+			write("rimokon-linux-amd64", `[[ $1 == version && $RIMOKON_NO_DISCOVERY == 1 ]]
+
 echo "$VERSION_LINE"`)
 			write("uname", "echo x86_64")
 			write("git", "echo 1700000000")

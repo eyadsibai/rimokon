@@ -17,19 +17,19 @@ optdepends=(
   'libreoffice: present slides (rimokon present)'
   'iproute2: fallback neighbour MAC lookup for Wake-on-LAN and discovery'
   'avahi: find LG TVs automatically (LGwebOSTV.local)'
-  'sunshine: use the TV as a wireless Hyprland monitor (tv-screen)'
-  'hyprland: wireless monitor (tv-screen)'
-  'ufw: beam firewall'
+  'sunshine: use the TV as a wireless Hyprland monitor (rimokon screen)'
+  'hyprland: wireless monitor (rimokon screen)'
+  'ufw: rimokon firewall'
   'libcec: control the TV this computer is plugged into, over HDMI-CEC'
-  "mpv: watch the LG TV's screen (beam tv peek)"
-  "openssh: read LG Developer Mode's token (beam devmode fetch)"
-  'qrencode: a QR code for the phone remote (beam web)'
-  'soco-cli: extended beam sonos commands'
+  "mpv: watch the LG TV's screen (rimokon tv peek)"
+  "openssh: read LG Developer Mode's token (rimokon devmode fetch)"
+  'qrencode: a QR code for the phone remote (rimokon web)'
+  'soco-cli: extended rimokon sonos commands'
   'quickshell: the remote and caster windows (rimokon remote --window, rimokon cast --window)'
   'ttf-jetbrains-mono-nerd: icon glyphs in the standalone remote and caster windows'
 )
-# beam-tv and beam-tv-bin are this program under its old name, and get every release too.
-provides=("rimokon=$pkgver" "beam-tv=$pkgver" "beam-tv-bin=$pkgver")
+# beam-tv and beam-tv-bin are the packages from before the new name: this one takes their place.
+provides=("rimokon=$pkgver")
 conflicts=('rimokon' 'beam-tv-git' 'beam-tv' 'beam-tv-bin')
 replaces=('beam-tv' 'beam-tv-bin')
 options=('!debug' '!strip')   # keep the exact verified release bytes
@@ -41,17 +41,7 @@ sha256sums=('SKIP')
 sha256sums_x86_64=('SKIP')
 sha256sums_aarch64=('SKIP')
 
-# The archived repo name changes when the owner renames it. During the
-# bridge accept either exact archive root, never an unrelated directory.
-_source_root() {
-  if [[ -d "$srcdir/rimokon-$pkgver" ]]; then
-    cd "$srcdir/rimokon-$pkgver"
-  else
-    cd "$srcdir/beam-tv-$pkgver"
-  fi
-}
-
 package() {
-  _source_root
+  cd "$srcdir/rimokon-$pkgver"
   bash packaging/aur/install-files.sh "$pkgdir" "$srcdir/rimokon-$pkgver-$CARCH" "$pkgname"
 }

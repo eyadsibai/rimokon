@@ -17,5 +17,5 @@ bsdtar -xf "${archives[0]}" -C "$scratch/stage"
 grep -Fxq 'arch = aarch64' "$scratch/stage/.PKGINFO"
 input=(src/rimokon-*-aarch64)
 [[ ${#input[@]} == 1 && -f ${input[0]} ]]
-cmp "$scratch/stage/usr/lib/beam-tv/bin/rimokon" "${input[0]}"
+cmp "$scratch/stage/usr/lib/rimokon/bin/rimokon" "${input[0]}"
 echo 'arm64 finished package matches the verified source executable'

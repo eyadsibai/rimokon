@@ -45,7 +45,7 @@ func TestNixWrapperNativeChecksRunWithoutACompiler(t *testing.T) {
 		}
 	}
 	for _, want := range []string{"CGO_ENABLED=0", "GOPROXY=off", "GOTOOLCHAIN=local",
-		"BEAM_NO_DISCOVERY=1", "RIMOKON_CONTRACT_STRICT=1", "RIMOKON_BIN=${beam-core}/bin/beam", `GOCACHE="$TMPDIR/beam-go-cache"`} {
+		"RIMOKON_NO_DISCOVERY=1", "RIMOKON_CONTRACT_STRICT=1", "RIMOKON_BIN=${rimokon-core}/bin/rimokon", `GOCACHE="$TMPDIR/rimokon-go-cache"`} {
 		if !exported[want] {
 			t.Errorf("Nix must export %s before its native checks", want)
 		}

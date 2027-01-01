@@ -27,7 +27,7 @@ func TestDedicatedInstallerWorkflow(t *testing.T) {
 	if strings.Contains(workflow, "\n  pull_request_target:") || !strings.Contains(workflow, "\npermissions:\n  contents: read\n") {
 		t.Error("installer acceptance requires the PR event and read-only checkout permission")
 	}
-	if !strings.Contains(workflow, `  BEAM_NO_DISCOVERY: "1"`) {
+	if !strings.Contains(workflow, `  RIMOKON_NO_DISCOVERY: "1"`) {
 		t.Error("hosted installer acceptance must disable device discovery")
 	}
 	if strings.Contains(workflow, "GITHUB_ACTIONS:") || strings.Contains(workflow, "continue-on-error:") {
@@ -64,11 +64,11 @@ func TestDedicatedInstallerWorkflow(t *testing.T) {
 		job, artifact, build string
 		prerequisites        []string
 	}{
-		{"checkout", "/.local/bin/beam", "go build -trimpath -o ../.local/bin/beam ./cmd/rimokon", []string{
+		{"checkout", "/.local/bin/rimokon", "go build -trimpath -o ../.local/bin/rimokon ./cmd/rimokon", []string{
 			"runs-on: ${{ matrix.os }}", "os: [ubuntu-latest, macos-latest]", "fail-fast: false",
-			"uses: actions/setup-go@v5", "brew install bash", "bash --version", "CGO_ENABLED=0 go build -trimpath -o ../.local/bin/beam ./cmd/rimokon",
+			"uses: actions/setup-go@v5", "brew install bash", "bash --version", "CGO_ENABLED=0 go build -trimpath -o ../.local/bin/rimokon ./cmd/rimokon",
 		}},
-		{"nix", "/result/lib/beam-tv/bin/beam", "nix build .#default", []string{
+		{"nix", "/result/lib/rimokon/bin/rimokon", "nix build .#default", []string{
 			"runs-on: ubuntu-latest", "uses: cachix/install-nix-action@v31", "uses: DeterminateSystems/magic-nix-cache-action@v15",
 			"sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0", "nix build .#default", "uses: actions/setup-go@v5", "bash --version",
 		}},

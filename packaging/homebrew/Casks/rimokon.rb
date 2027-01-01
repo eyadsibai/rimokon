@@ -1,4 +1,4 @@
-# Homebrew cask for Beam's menu-bar app. The tap's copy (eyadsibai/homebrew-tap,
+# Homebrew cask for Rimokon's menu-bar app. The tap's copy (eyadsibai/homebrew-tap,
 # Casks/rimokon.rb) gets the release's version and sha256 from release.yml.
 cask "rimokon" do
   version "0.0.0"

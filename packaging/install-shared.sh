@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs a package's part of shared-files, run from the top of Beam's source:
+# Installs a package's part of shared-files, run from the top of Rimokon's source:
 #   install-shared.sh <prefix> <package>...
 # With tools that a Mac has too, whose own install has no -D.
 set -euo pipefail
@@ -35,10 +35,7 @@ while read -r packages kind from to; do
         [[ -n $files ]] || die "no files in $from"
         while IFS= read -r file; do put "$from/${file#./}" "$to/${file#./}"; done <<<"$files"
         ;;
-      link)
-        mkdir -p "$prefix/${to%/*}"
-        ln -s "$from" "$prefix/$to"
-        ;;
+
       *) die "shared-files has a kind that isn't one: $kind" ;;
     esac
   done

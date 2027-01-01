@@ -174,8 +174,8 @@ func TestTheProgramsOldNameCheckFindsAPlantedBeam(t *testing.T) {
 		{"the full help", "core/internal/cli/help-all.txt", "\n  beam off   turn the TV off\n"},
 		{"a window", "apps/linux/i18n/en.json", "\n  \"planted\": \"Run beam setup\"\n"},
 		{"the Mac app", "macos/Sources/Beam/Store.swift", "\nlet planted = \"Update Beam to do that\"\n"},
-		{"a completion", ".config/fish/completions/beam.fish", "\ncomplete -c beam -a planted -d 'What Beam did'\n"},
-		{"beside words that may say it", "extension/options.html", "\n<code>beam web --new-token</code> of Beam\n"},
+		{"a completion", ".config/fish/completions/rimokon.fish", "\ncomplete -c rimokon -a planted -d 'What Beam did'\n"},
+		{"beside words that may say it", ".config/omarchy/plugins/eyad.rimokon/manifest.json", "\n    \"beam\",\n    \"a Beam widget\"\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			text, ok := texts[tc.file]

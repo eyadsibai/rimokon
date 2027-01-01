@@ -1,5 +1,5 @@
 {
-  description = "Beam: control LG, Samsung, Android/Google and DLNA TVs, Sonos, HEOS and MusicCast speakers and casting from the command line";
+  description = "Rimokon: control LG, Samsung, Android/Google and DLNA TVs, Sonos, HEOS and MusicCast speakers and casting from the command line";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
@@ -17,12 +17,12 @@
         (builtins.sort (a: b: builtins.compareVersions a b > 0) (builtins.attrNames (builtins.readDir ./docs/release-notes)))));
       version = "${release}+${self.shortRev or (self.dirtyShortRev or "devel")}";
 
-      # The Go program (core/): one program, beam, with compatibility names. The pinned TOML dependency is
-      # vendored in core/vendor for an offline build.
-      beamCore = { lib, stdenv, buildGoModule, bashInteractive, jq, dbus, iproute2, util-linux, ffmpeg-headless, openssl, gitMinimal, lsof, procps, nodejs, fish, zsh, yt-dlp
+      # The Go program (core/). The pinned TOML dependency is vendored in core/vendor for an
+      # offline build.
+      rimokonCore = { lib, stdenv, buildGoModule, bashInteractive, jq, dbus, iproute2, util-linux, ffmpeg-headless, openssl, gitMinimal, lsof, procps, nodejs, fish, zsh, yt-dlp
                  , tested ? false }:
         buildGoModule ({
-          pname = "beam";
+          pname = "rimokon-core";
           inherit version;
           src = lib.cleanSource ./.;
           modRoot = "core";
@@ -39,8 +39,6 @@
           # The tests' simulated TVs (core/cmd/*-sim): built and tested, not shipped
           postInstall = ''
             rm $out/bin/*-sim $out/bin/contract-shards
-            # Go names the program after its folder, cmd/rimokon; the packages take it as beam
-            mv $out/bin/rimokon $out/bin/beam
           '';
           # The Go tests replay frozen compatibility fixtures and run the native contracts.
           # The D-Bus client's strict tests on Linux and Darwin
@@ -50,7 +48,7 @@
           # The release gate's historical-tag fixture creates local Git history.
           # The Darwin caster tests inspect their own socket holders and processes.
           # bashInteractive: the native completion checks need complete and compgen.
-          # yt-dlp: the caster's contracts try Beam's arguments and JSON reading on the real one.
+          # yt-dlp: the caster's contracts try Rimokon's arguments and JSON reading on the real one.
           nativeCheckInputs = [ bashInteractive jq ffmpeg-headless openssl gitMinimal nodejs fish zsh yt-dlp ]
             ++ lib.optionals stdenv.hostPlatform.isLinux [ dbus iproute2 ]
             ++ lib.optionals stdenv.hostPlatform.isDarwin [ lsof procps dbus ];
@@ -65,10 +63,10 @@
           env.RIMOKON_TEST_MOUNT = lib.optionalString stdenv.hostPlatform.isLinux "${util-linux}/bin/mount";
           __darwinAllowLocalNetworking = true;
           meta = {
-            description = "Beam's Go program";
+            description = "Rimokon's Go program";
             homepage = "https://github.com/eyadsibai/rimokon";
             license = lib.licenses.mit;
-            mainProgram = "beam";
+            mainProgram = "rimokon";
             platforms = systems;
           };
         } // lib.optionalAttrs stdenv.hostPlatform.isLinux linuxCoreChecks
@@ -77,7 +75,7 @@
       # ffmpeg-headless: every encoder and filter cast uses (VA-API, NVENC, x264, x265,
       # subtitles) without ffplay's GUI libraries. yt-dlp is optional and found on the user's PATH.
       package = { lib, stdenvNoCC, makeBinaryWrapper, bashInteractive, jq, ffmpeg-headless, gitMinimal, nodejs, fish, zsh, yt-dlp
-                , coreutils, iproute2, openssl, procps, util-linux, beam-core
+                , coreutils, iproute2, openssl, procps, util-linux, rimokon-core
                 , go, dbus, glibc ? null, tested ? false }:
         stdenvNoCC.mkDerivation {
           pname = "rimokon";
@@ -85,7 +83,7 @@
           src = lib.cleanSource ./.;
 
           nativeBuildInputs = [ makeBinaryWrapper ];
-          # As with beam-core: the checks' one is tested, against the same beam-core that's installed
+          # As with rimokon-core: the checks' one is tested, against the same rimokon-core that's installed
           doCheck = tested;
           # The tests start HTTP servers on 127.0.0.1, which the macOS sandbox blocks otherwise
           __darwinAllowLocalNetworking = true;
@@ -93,10 +91,10 @@
           # bashInteractive: the completion tests require Bash's complete and compgen builtins.
           # gitMinimal: the checkout installer and CI plan tests use local Git operations.
           # Node, Fish and Zsh run the actual frontend and shell completion fixtures.
-          # yt-dlp: the caster's contracts try Beam's arguments and JSON reading on the real one.
+          # yt-dlp: the caster's contracts try Rimokon's arguments and JSON reading on the real one.
           nativeCheckInputs = [ bashInteractive jq ffmpeg-headless gitMinimal openssl procps go nodejs fish zsh yt-dlp ];
           # On Linux the tests run in a network of their own, where no connection out is given
-          # one of the ports Sunshine needs (beam screen refuses to start while one is taken):
+          # one of the ports Sunshine needs (rimokon screen refuses to start while one is taken):
           # the sandbox's own network can't be told so. unshare and ip by path, so the tests'
           # PATH stays as it was.
           checkPhase = let
@@ -104,12 +102,11 @@
               "RIMOKON_TEST_OWN_NETWORK=1 UNSHARE=${util-linux}/bin/unshare IP=${iproute2}/bin/ip sh tests/own-network.sh";
           in ''
             runHook preCheck
-            ln -s ${beam-core}/bin/beam .local/bin/beam
-            export RIMOKON_BIN=${beam-core}/bin/beam
-            export GOCACHE="$TMPDIR/beam-go-cache"
+            export RIMOKON_BIN=${rimokon-core}/bin/rimokon
+            export GOCACHE="$TMPDIR/rimokon-go-cache"
             # The wrapper has no C compiler. Native checks are offline.
             export CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local
-            export BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1
+            export RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1
             command -v node >/dev/null
             command -v fish >/dev/null
             command -v zsh >/dev/null
@@ -129,10 +126,10 @@
             # full-disk test mounts a disk of its own with util-linux's unshare and mount, by path,
             # as the rest of util-linux stays off the tests' PATH.
             ${lib.optionalString stdenvNoCC.hostPlatform.isLinux ''
-              RIMOKON_BIN=${beam-core}/bin/beam RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
+              RIMOKON_BIN=${rimokon-core}/bin/rimokon RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
                 RIMOKON_TEST_UNSHARE=${util-linux}/bin/unshare RIMOKON_TEST_MOUNT=${util-linux}/bin/mount \
                 PATH="${lib.makeBinPath [ dbus iproute2 ]}:$PATH" \
-                CGO_ENABLED=0 GOCACHE="$TMPDIR/beam-go-cache" GOPROXY=off GOTOOLCHAIN=local \
+                CGO_ENABLED=0 GOCACHE="$TMPDIR/rimokon-go-cache" GOPROXY=off GOTOOLCHAIN=local \
                 ${go}/bin/go -C core test -timeout 30m -count=1 -v ./internal/contract/...
             ''}
             runHook postCheck
@@ -141,35 +138,27 @@
           installPhase = ''
             runHook preInstall
 
-            # The actual program and its compatibility paths. Each wrapper executes
-            # the corresponding name, so the Go program sees the right basename.
-            lib=$out/lib/beam-tv
-            mkdir -p $lib/bin
-            ln -s ${beam-core}/bin/beam $lib/bin/beam
-            ln -s ${beam-core}/bin/beam $lib/bin/rimokon
-            tools="rimokon beam cast dlna${lib.optionalString stdenvNoCC.hostPlatform.isLinux " tv-screen"}"
-            for t in $tools; do
-              [ "$t" = beam ] || [ "$t" = rimokon ] || ln -s beam $lib/bin/$t
-              makeWrapper "$lib/bin/$t" "$out/bin/$t" \
-                --prefix PATH : $out/bin:${lib.makeBinPath [ ffmpeg-headless ]} \
-                --suffix PATH : ${lib.makeBinPath ([ coreutils ] ++ lib.optionals stdenvNoCC.hostPlatform.isLinux [ glibc.getent ])} \
-                ${lib.optionalString stdenvNoCC.hostPlatform.isLinux ''--set-default BEAM_APP_DIR "$out/share/beam-tv/apps/linux"''}
-            done
+            mkdir -p $out/lib/rimokon/bin
+            ln -s ${rimokon-core}/bin/rimokon $out/lib/rimokon/bin/rimokon
+            makeWrapper $out/lib/rimokon/bin/rimokon $out/bin/rimokon \
+              --prefix PATH : $out/bin:${lib.makeBinPath [ ffmpeg-headless ]} \
+              --suffix PATH : ${lib.makeBinPath ([ coreutils ] ++ lib.optionals stdenvNoCC.hostPlatform.isLinux [ glibc.getent ])} \
+              ${lib.optionalString stdenvNoCC.hostPlatform.isLinux ''--set-default RIMOKON_APP_DIR "$out/share/rimokon/apps/linux"''}
 
             # Tab completion, the examples and the agent skill; on Linux also the Omarchy plugin and
-            # the remote app. beam remote --window runs Quickshell (qs) from the PATH. It's not a
+            # the remote app. rimokon remote --window runs Quickshell (qs) from the PATH. It's not a
             # dependency here: Quickshell is a whole Qt desktop toolkit, there already on Omarchy
             # and other Quickshell desktops.
             bash packaging/install-shared.sh $out nix${lib.optionalString stdenvNoCC.hostPlatform.isLinux " nix-linux"}
-            install -Dm644 -t $out/share/beam-tv/doc README.md LICENSE
+            install -Dm644 -t $out/share/rimokon/doc README.md LICENSE
 
             ${lib.optionalString stdenvNoCC.hostPlatform.isLinux ''
               # systemd user units
               install -Dm644 -t $out/share/systemd/user \
                 examples/systemd/lgtv-devmode-renew.{service,timer} examples/systemd/rimokon-mpris.service
-              substituteInPlace $out/share/systemd/user/lgtv-devmode-renew.service --replace-fail '%h/.local/bin/beam' "$out/bin/rimokon"
+              substituteInPlace $out/share/systemd/user/lgtv-devmode-renew.service --replace-fail '%h/.local/bin/rimokon' "$out/bin/rimokon"
               substituteInPlace $out/share/systemd/user/rimokon-mpris.service --replace-fail '%h/.local/bin/rimokon' "$out/bin/rimokon"
-              ln -s rimokon-mpris.service $out/share/systemd/user/beam-mpris.service
+
             ''}
 
             runHook postInstall
@@ -180,7 +169,7 @@
             runHook preInstallCheck
             test -x ${glibc.getent}/bin/getent || { echo "glibc getent executable is missing" >&2; exit 1; }
             # makeBinaryWrapper embeds the actual suffix in the executable.
-            grep -aFq ${glibc.getent}/bin "$out/bin/beam" || { echo "getent is missing from Beam wrapper PATH" >&2; exit 1; }
+            grep -aFq ${glibc.getent}/bin "$out/bin/rimokon" || { echo "getent is missing from Rimokon's wrapper PATH" >&2; exit 1; }
             # Check the packaged executable can run in the sandbox. AI_ADDRCONFIG
             # makes ahostsv4 fail on a network with only loopback.
             ${glibc.getent}/bin/getent --version >/dev/null
@@ -228,10 +217,10 @@
       # It is an explicit flake check (`nix flake check --option sandbox relaxed`)
       # and mandatory in the native Mac package CI. Ordinary wrapper builds can
       # use the default Nix settings, without requiring a custom sandbox profile.
-      darwinDlnaCheck = { stdenvNoCC, lib, go, bashInteractive, jq, procps, beam-core, writeText }:
-        let sandboxWitness = writeText "beam-darwin-dlna-sandbox-witness" "the sandbox must deny a new read";
+      darwinDlnaCheck = { stdenvNoCC, lib, go, bashInteractive, jq, procps, rimokon-core, writeText }:
+        let sandboxWitness = writeText "rimokon-darwin-dlna-sandbox-witness" "the sandbox must deny a new read";
         in stdenvNoCC.mkDerivation {
-          pname = "beam-darwin-dlna-check";
+          pname = "rimokon-darwin-dlna-check";
           inherit version;
           src = lib.cleanSource ./.;
           dontConfigure = true;
@@ -240,7 +229,7 @@
           nativeCheckInputs = [ go bashInteractive jq procps ];
           __darwinAllowLocalNetworking = true;
           # The contract runner checks the denied read and denied no-data UDP
-          # connect before executing Beam. With sandboxing disabled it fails
+          # connect before executing Rimokon. With sandboxing disabled it fails
           # closed: a Darwin builder must enable the custom profile with
           # sandbox = relaxed (Nix rejects custom profiles in strict mode).
           sandboxProfile = ''
@@ -259,10 +248,10 @@
           '';
           checkPhase = ''
             runHook preCheck
-            export BEAM_NO_DISCOVERY=1 CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local GOCACHE="$TMPDIR/beam-go-cache"
+            export RIMOKON_NO_DISCOVERY=1 CGO_ENABLED=0 GOPROXY=off GOTOOLCHAIN=local GOCACHE="$TMPDIR/rimokon-go-cache"
             export RIMOKON_TEST_PS="${procps}/bin/ps"
-            echo "Darwin DLNA artifact: ${beam-core}/bin/beam"
-            RIMOKON_BIN=${beam-core}/bin/beam RIMOKON_CONTRACT_STRICT=1 RIMOKON_NIX_DARWIN_WITNESS=${sandboxWitness} \
+            echo "Darwin DLNA artifact: ${rimokon-core}/bin/rimokon"
+            RIMOKON_BIN=${rimokon-core}/bin/rimokon RIMOKON_CONTRACT_STRICT=1 RIMOKON_NIX_DARWIN_WITNESS=${sandboxWitness} \
               ${go}/bin/go -C core test -count=1 -v ./internal/contract/dlna
             runHook postCheck
           '';
@@ -275,15 +264,12 @@
     in
     {
       overlays.default = final: _prev: {
-        beam-core = final.callPackage beamCore { };
-        rimokon = final.callPackage package { beam-core = final.callPackage beamCore { }; };
-        beam-tv = final.rimokon;
+        rimokon = final.callPackage package { rimokon-core = final.callPackage rimokonCore { }; };
       };
 
       packages = forAllSystems (pkgs: rec {
-        beam-core = pkgs.callPackage beamCore { };
-        rimokon = pkgs.callPackage package { inherit beam-core; };
-        beam-tv = rimokon;
+        rimokon-core = pkgs.callPackage rimokonCore { };
+        rimokon = pkgs.callPackage package { inherit rimokon-core; };
         default = rimokon;
       });
 
@@ -291,20 +277,20 @@
         default = {
           type = "app";
           program = "${self.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/rimokon";
-          meta.description = "Beam's command line";
+          meta.description = "Rimokon's command line";
         };
       });
 
       checks = forAllSystems (pkgs: {
         # The Go tests of the source, then the contracts against the very program that's installed
-        beam-core = pkgs.callPackage beamCore { tested = true; };
-        beam-tv = pkgs.callPackage package {
-          beam-core = self.packages.${pkgs.stdenv.hostPlatform.system}.beam-core;
+        rimokon-core = pkgs.callPackage rimokonCore { tested = true; };
+        rimokon = pkgs.callPackage package {
+          rimokon-core = self.packages.${pkgs.stdenv.hostPlatform.system}.rimokon-core;
           tested = true;
         };
       } // pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isDarwin {
-        beam-darwin-dlna = pkgs.callPackage darwinDlnaCheck {
-          beam-core = self.packages.${pkgs.stdenv.hostPlatform.system}.beam-core;
+        rimokon-darwin-dlna = pkgs.callPackage darwinDlnaCheck {
+          rimokon-core = self.packages.${pkgs.stdenv.hostPlatform.system}.rimokon-core;
         };
       });
 

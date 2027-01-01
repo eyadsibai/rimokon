@@ -4,7 +4,7 @@
 #   mac=false    the macOS jobs don't run
 #   draft=true   it's a draft pull request: `test` and `macos` pass under other names, not the
 #                required ones
-#   full=false   the contract suites against the built beam (contract-go) and with one loopback address
+#   full=false   the contract suites against the built program (contract-go) and with one loopback address
 #                (contract-one-loopback), and e2e, don't run
 #   pkg=false    the packages aren't built: nix and the distros don't run
 #   twice=false  the focused LG/DLNA fixed-port overlap check does not run
@@ -22,7 +22,7 @@
 # still count if it was then pointed at main, as GitHub doesn't run them again: so there it gets
 # everything.)
 # A draft gets the checks, the unit tests and the Go core's, which run the contracts too: runners are
-# few, and the rest (the built beam's contracts, those with one loopback address, e2e) is for what's
+# few, and the rest (the built program's contracts, those with one loopback address, e2e) is for what's
 # ready. Its `test` and `macos` go by other names (ci.yml) and pass, so it shows no red for
 # what didn't run; GitHub won't merge a draft. Marking it ready starts a new run, with all it
 # needs, and the required `test` and `macos` wait for that run's.
@@ -72,7 +72,7 @@ for_release() {
 
 # The change ($1, the line up to its tab) to the file ($2) has to do with how Beam is packaged or
 # installed: the Nix flake, the AUR and Homebrew packages, install.sh and the install guide the
-# distros job runs, the Go toolchain and modules they build beam-core with (go.sum is in Nix's
+# distros job runs, the Go toolchain and modules they build rimokon with (go.sum is in Nix's
 # vendor hash), what the Nix build runs its tests in, and the jobs themselves. Of what the
 # packages and install.sh copy (.local, .config, the Linux app,
 # examples, the skill), a file added or deleted, or one that's no longer a plain file or a program

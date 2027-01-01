@@ -3,7 +3,7 @@
 # connection out is given one of Sunshine's ports, or an LG TV's 36866, as the test jobs on CI
 # have it.
 #
-# beam screen won't start Sunshine while a port it needs (47984, 47989, 47990, 48010) is taken,
+# rimokon screen won't start Sunshine while a port it needs (47984, 47989, 47990, 48010) is taken,
 # and those lie in the range the system gives to connections out: a test's own connection on
 # 127.0.0.1 that happens to be given one fails the screen's tests. One that's given 36866 keeps the
 # LG simulator from starting on that address for a minute. CI's runners reserve them with

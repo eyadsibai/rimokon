@@ -1,8 +1,13 @@
 package_install_message() {
   cat <<'MSG'
+==> Coming from Beam, or from Rimokon 0.13 or older? Your settings need a move, and some commands have
+                             another name: https://github.com/eyadsibai/rimokon/blob/main/docs/install.md#coming-from-013-or-older
 ==> Optional YouTube listing and web-link extraction: sudo pacman -S yt-dlp
 ==> Set up your TV:          rimokon setup (on Omarchy it also offers to put the remote on the bar)
 ==> Omarchy menu TV entries: rimokon menu install
+==> Omarchy bar remote:      To install the packaged widget yourself, create ~/.config/omarchy/plugins/eyad.rimokon,
+                             copy /usr/share/rimokon/omarchy-plugin/. into it, and run
+                             omarchy plugin enable eyad.rimokon.
 ==> Remote and caster windows: rimokon remote --window, rimokon cast --window (needs quickshell; install ttf-jetbrains-mono-nerd for icons)
 ==> Media keys without Omarchy: systemctl --user enable --now rimokon-mpris.service
 ==> Example settings/scenes: /usr/share/rimokon/examples
@@ -23,9 +28,4 @@ post_install() {
 
 post_upgrade() {
   package_install_message
-  cat <<'MSG'
-==> Omarchy menu upgrade: Keep jq installed until all affected users have refreshed their menus.
-                           Run rimokon menu install as your normal user.
-==> If rolling back to an older Rimokon, reinstall jq and run rimokon menu install as your normal user.
-MSG
 }

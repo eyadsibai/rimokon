@@ -25,8 +25,6 @@ var oldNameDocuments = []struct{ file, why string }{
 	{"docs/design/rename-rimokon.md", "the plan for the rename itself: it's about both names"},
 	{"docs/release-notes/v0.11.0.md", "history: what a released version said"},
 	{"docs/release-notes/v0.12.0.md", "history: what a released version said"},
-	{"packaging/aur/README.md", "until the packages have the new name (#734)"},
-	{".github/pull_request_template.md", "until the repository has the new address (#737)"},
 	{"core/DRIVERS.md", "until the code has the new name (#737): it quotes the code"},
 	{"core/cmd/rimokon-e2e-real/README.md", "until the code has the new name (#737): it quotes the code"},
 	{"core/internal/dlna/testdata/mime-python314.md", "history: where a test's data came from"},
@@ -37,16 +35,31 @@ var oldNameDocuments = []struct{ file, why string }{
 // oldNamePhrases may say Beam in one document, or in any (file is ""). The words are a regular
 // expression, matched as written: capitals count.
 var oldNamePhrases = []struct{ file, words, why string }{
-	// What people see when they come from Beam
-	{"README.md", `Did you have Beam\?`, "points people who had Beam to the update steps"},
-	{"", `(docs/install\.md)?#coming-from-beam`, "the link to those steps"},
-	{"docs/install.md", `(?i)(moving|coming) from Beam`, "the update steps' heading, and the link to it"},
-	{"docs/install.md", `Beam is now called Rimokon`, "says what happened to the name"},
-	{"docs/install.md", "`beam` command still works", "the old command works for now"},
+	// What people see when they come from Beam, or from v0.13, which still knew its names
+	{"README.md", "or from Beam, as Rimokon was called before", "points people who had Beam to the update steps"},
+	{"docs/install.md", `Rimokon was called Beam until v0\.13\.0`, "says what happened to the name"},
+	{"docs/install.md", "these two are `beam tv off --cancel`|disable --now beam-mpris\\.service|user/beam-mpris\\.service", "what to stop before the update, and a copy to remove after it"},
+	{"docs/install.md", "The old ones run `beam`", "files for LG's Developer Mode that people copied"},
+	{"docs/install.md", "remove `beam-tv-bin` or `beam-tv`|with `beam-tv`:|package `beam-tv` to|<!-- brew-beam-tv -->", "the packages people take out"},
+	{"docs/install.md", "(?m)^.*`~/\\.config/beam`, `~/\\.local/state/beam` and `~/\\.cache/beam`.*$", "the folders that settings move renames"},
+	{"docs/install.md", "(?m)^\\| `[^|]*beam[^|]*\\||every other `BEAM_\\.\\.\\.`|`BEAM_TV`", "the table of old names and new ones"},
+	{"docs/install.md", `plugin uninstall beam@beam-tv`, "the plugin people take out"},
+	{"docs/install.md", "tv\\.beam\\.Beam", "the Mac app keeps its bundle id, or its settings and permissions would be lost"},
+	{"docs/configuration.md", "`beam version` starts|instead of `beam_tv`", "what a script can notice"},
+	{"docs/configuration.md", `Beam is now called Rimokon`, "says what happened to the name"},
+	{"docs/configuration.md", "`beam` runs the same program", "the old command works for now"},
+	{"docs/configuration.md", `beam is now rimokon`, "what the old command prints"},
+	{"docs/configuration.md", "only a `beam` one", "the old settings folder is still read"},
+	{"docs/configuration.md", "`BEAM_`|`BEAM_TV` and the rest", "the old variables still work"},
+	{"docs/configuration.md", `An older Beam knows only`, "what to do when going back to an older version"},
+	{"skills/rimokon/SKILL.md", "try `beam`: that was its name", "an agent may find an older version"},
+	{"docs/using-beam.md", `disable --now beam-mpris\.service|\{beam-mpris,rimokon-mpris\}\.service`, "an old service file to remove"},
+	{"docs/using-beam.md", "`~/\\.local/state/beam` if you had Beam", "the old state folder is still read"},
+	{"docs/using-beam.md", `/plugin install beam@beam-tv`, "the skill's name in Claude Code's plugin list, unchanged so far (#735)"},
+	{"extension/README.md", "`~/\\.local/state/beam` if you had Beam", "the old state folder is still read"},
+	{"extension/README.md", `\{rimokon,beam\}/web-token`, "the old state folder is still read"},
 	{"docs/install.md", `nix profile remove beam-tv`, "the package people take out"},
 	{"docs/install.md", `eyad\.beam`, "the old bar widget, and how to replace it"},
-	{"docs/install.md", "`beam-tv-bin` and `beam-tv` packages", "the old packages, which stay and get updates"},
-	{"docs/install.md", "`beam-tv` formula and the `beam` cask", "the old packages, which stay and get updates"},
 	{"docs/install.md", `brew uninstall (--cask beam|--formula --force beam-tv)`, "the packages people take out"},
 	{"docs/install.md", `remove Beam in System Settings`, "the login item the Mac keeps"},
 	{"docs/release-notes/v0.13.0.md", `Beam is now \*\*Rimokon\*\*`, "says what happened to the name"},
@@ -54,7 +67,6 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/release-notes/v0.13.0.md", "`beam-tv` formula and the `beam` cask", "the old packages, which stay and get updates"},
 	{"docs/release-notes/v0.13.0.md", "`beam-tv` and `beam-tv-bin` packages", "the old AUR packages, which stay and get updates"},
 	{"docs/release-notes/v0.13.0.md", "`beam version` now starts|instead of `beam_tv`", "what a script can notice"},
-	{"docs/configuration.md", "`beam version` starts|instead of `beam_tv`", "what a script can notice"},
 	{"docs/release-notes/v0.13.0.md", `brew uninstall (--cask beam|--formula --force beam-tv)`, "the packages people take out"},
 	{"docs/release-notes/v0.13.0.md", `nix profile remove beam-tv`, "the package people take out"},
 	{"docs/release-notes/v0.13.0.md", `omarchy plugin update eyad\.beam`, "the bar widget people have"},
@@ -62,28 +74,15 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/release-notes/v0.13.0.md", `still says "Beam"`, "Samsung TVs know this computer by that name"},
 	{"docs/install.md", `still says "Beam"`, "Samsung TVs know this computer by that name"},
 	{"docs/design.md", `extension/icons/beam-`, "the icon files keep their names"},
-	{"docs/install.md", `Beam v0\.10 or older`, "the versions with the plain settings file"},
-	{"docs/install.md", "`beam tv off --cancel`|`command -v beam`|disable --now beam-mpris\\.service|\\{beam-mpris,rimokon-mpris\\}\\.service", "what a source install from before the new name has"},
-	{"docs/configuration.md", `Beam is now called Rimokon`, "says what happened to the name"},
-	{"docs/configuration.md", "`beam` runs the same program", "the old command works for now"},
-	{"docs/configuration.md", `beam is now rimokon`, "what the old command prints"},
-	{"docs/configuration.md", "only a `beam` one", "the old settings folder is still read"},
-	{"docs/configuration.md", "`BEAM_`|`BEAM_TV` and the rest", "the old variables still work"},
-	{"docs/configuration.md", `An older Beam knows only`, "what to do when going back to an older version"},
 	{"docs/configuration.md", "(?m)^\\| `BEAM_[A-Z_]+(<name>)?` \\|", "the plain settings file from before v0.11 has these names"},
-	{"skills/rimokon/SKILL.md", "try `beam`: that was its name", "an agent may find an older version"},
 	{"docs/using-beam.md", `remove \*\*Beam\*\*|before Beam became Rimokon`, "Samsung TVs know this computer by that name"},
-	{"docs/using-beam.md", `disable --now beam-mpris\.service|\{beam-mpris,rimokon-mpris\}\.service`, "an old service file to remove"},
-	{"docs/using-beam.md", "`~/\\.local/state/beam` if you had Beam", "the old state folder is still read"},
-	{"docs/using-beam.md", `/plugin install beam@beam-tv`, "the skill's name in Claude Code's plugin list, unchanged so far (#735)"},
 	{"docs/omarchy-and-mac.md", `eyad\.beam`, "the old bar widget, to be replaced"},
 	{"docs/omarchy-and-mac.md", `beam://`, "the Mac app still opens the old links"},
 	{"docs/omarchy-and-mac.md", `tv\.beam\.Beam`, "the Mac app keeps its bundle id, or its settings and permissions would be lost"},
 	{"skills/rimokon/SKILL.md", "formerly `beam`", "so an agent finds the skill when someone says beam"},
-	{"extension/README.md", "`~/\\.local/state/beam` if you had Beam", "the old state folder is still read"},
-	{"extension/README.md", `\{rimokon,beam\}/web-token`, "the old state folder is still read"},
 
 	// Names of real files and settings, which the code changes later (#737)
+	{"packaging/aur/README.md", `beam-tv, beam-tv-bin and beam-tv-git|check-upgrade\.sh takes beam-tv-bin`, "the packages that these take the place of"},
 	{"", `using-beam\.md`, "this guide's file name: released versions link to it"},
 	{"", `tv\.beam\.devmode-renew`, "the Mac's weekly timer keeps its name, or it would run twice"},
 	{"CONTRIBUTING.md", `called Beam until v0\.13\.0|a document says Beam`, "says what happened to the name, and what this check does"},
@@ -93,13 +92,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/using-beam.md", `beam-sleep-\*`, "the sleep timer's units: a timer set before an update must still be found"},
 	{"extension/README.md", `'beam_send'`, "the bookmarklet's window, as people have it saved"},
 	{"CONTRIBUTING.md", `"beam-core"|BeamLog`, "names in the code"},
-	{"CONTRIBUTING.md", "`\\.local/bin/beam`", "the file install.sh builds"},
-	{"docs/install.md", "`\\.local/bin/beam`", "the file install.sh builds, which people have linked to"},
-	{"CONTRIBUTING.md", `bash-completion/completions/beam`, "the completions' file name"},
-	{"docs/install.md", `(bash-completion/completions|bash_completion\.d)/beam`, "the completions' file name"},
-	{"CONTRIBUTING.md", `checks\.x86_64-linux\.beam-tv|beam-darwin-dlna`, "Nix checks keep their names"},
 	{"CONTRIBUTING.md", `beam-tv-emulator|beam-atv-emulator`, "the emulators' folders"},
-	{"CONTRIBUTING.md", `BEAM_NO_DISCOVERY`, "settings of the tests, which read only these names"},
 	{"", `RIMOKON_E2E_BEAM\b`, "the real-TV checks' setting for the program to test"},
 }
 
@@ -173,7 +166,7 @@ func TestDocumentsOldNameCheckFindsAPlantedBeam(t *testing.T) {
 		{"the command", "docs/troubleshooting.md", "Run `beam doctor`.", "docs/troubleshooting.md:"},
 		{"a variable people set", "docs/install.md", "Set BEAM_TV=den.", "docs/install.md:"},
 		{"the old address", "SECURITY.md", "https://github.com/eyadsibai/beam-tv", "SECURITY.md:"},
-		{"beside words that may say it", "README.md", "Did you have Beam? Beam is here.", "README.md:"},
+		{"beside words that may say it", "README.md", ", or from Beam, as Rimokon was called before Beam is here.", "README.md:"},
 		{"words another document may say", "README.md", "Beam is now called Rimokon", "README.md:"},
 		{"a new document", "docs/new.md", "# Beam", "docs/new.md:"},
 	} {
@@ -204,9 +197,9 @@ func TestDocumentsOldNameCheckFindsAPlantedBeam(t *testing.T) {
 	})
 	t.Run("an entry nothing needs", func(t *testing.T) {
 		documents := oldNameDocs(t)
-		documents["README.md"] = strings.ReplaceAll(documents["README.md"], "Did you have Beam?", "")
+		documents["README.md"] = strings.ReplaceAll(documents["README.md"], ", or from Beam, as Rimokon was called before", "")
 		if !slices.ContainsFunc(oldNameProblems(documents), func(p string) bool {
-			return strings.Contains(p, "Did you have Beam") && strings.Contains(p, "take it off the list")
+			return strings.Contains(p, "or from Beam, as Rimokon was called before") && strings.Contains(p, "take it off the list")
 		}) {
 			t.Error("the check keeps an entry that allows nothing")
 		}

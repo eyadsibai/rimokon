@@ -50,9 +50,8 @@ func TestRimokonAppIdentityBridge(t *testing.T) {
 	if mirror := read(t, ".github", "workflows", "plugin-mirror.yml"); !strings.Contains(mirror, "eyadsibai/omarchy-rimokon-plugin.git") || !strings.Contains(mirror, "plugin=.config/omarchy/plugins/eyad.rimokon") {
 		t.Error("mirror does not use the renamed repository and plugin directory")
 	}
-	target, err := os.Readlink(contract.Repo("skills", "beam"))
-	if err != nil || target != "rimokon" {
-		t.Errorf("legacy skill link: %q (%v)", target, err)
+	if skills, err := os.ReadDir(contract.Repo("skills")); err != nil || len(skills) != 1 {
+		t.Errorf("one skill, under one name: %v (%v)", skills, err)
 	}
 	if text, err := os.ReadFile(contract.Repo("skills", "rimokon", "SKILL.md")); err != nil || !strings.Contains(string(text), "name: rimokon\n") {
 		t.Errorf("new skill missing identity: %v", err)

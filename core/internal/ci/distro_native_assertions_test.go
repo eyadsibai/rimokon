@@ -36,8 +36,8 @@ func TestDistroAssertionsRunNativelyAfterRuntimeSmoke(t *testing.T) {
 	tools := strings.Index(script, "\nprepare_assertion_tools \"$pm\"\n")
 	doctor := strings.Index(script, "\ncheck_doctor_json /tmp/doctor.json\n")
 	search := strings.Index(script, "\ncheck_simulator_search\n")
-	beamSearch := strings.Index(script, `"$tools/beam" youtube search --on-tv rain`)
-	if smoke < 0 || tools <= smoke || doctor <= tools || beamSearch <= doctor || search <= beamSearch {
+	onTV := strings.Index(script, `"$tools/rimokon" youtube search --on-tv rain`)
+	if smoke < 0 || tools <= smoke || doctor <= tools || onTV <= doctor || search <= onTV {
 		t.Error("assertion tools must be provisioned after the narrow-PATH smoke, then verify actual doctor and LG search output")
 	}
 	for _, old := range []string{"python3 - /tmp/doctor.json", "python3 - <<", "install -qq python3", "install -q python3"} {

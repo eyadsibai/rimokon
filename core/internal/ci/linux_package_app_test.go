@@ -61,7 +61,7 @@ func TestInstalledPackageCheckCoversTheWindows(t *testing.T) {
 		"test -s /usr/share/applications/rimokon.desktop",
 		"needs Quickshell", "the $window window opens with")
 	removed := check[strings.LastIndex(check, "dpkg -r rimokon"):]
-	ciWorkflowContains(t, "nothing is left", removed, "/usr/share/rimokon /usr/share/beam-tv /usr/share/applications/rimokon.desktop")
+	ciWorkflowContains(t, "nothing is left", removed, "/usr/share/rimokon /usr/share/applications/rimokon.desktop")
 	ciWorkflowExcludes(t, "the windows are there", check, "aren't in the .deb and .rpm packages")
 }
 
