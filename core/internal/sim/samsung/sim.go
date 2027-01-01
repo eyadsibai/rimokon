@@ -42,7 +42,6 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -50,6 +49,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -178,7 +178,9 @@ type State struct {
 	AppProbes   []string         `json:"app_probes"`    // each REST status request for an app
 	AppListAsks int              `json:"app_list_asks"` // each ed.installedApp.get
 	// Noise: before its app list, a frame that isn't JSON and an unrelated event
-	Noise      bool        `json:"noise"`
+	Noise bool `json:"noise"`
+	// Open: the remote control's connections there are now, until both ends are done (with count_open)
+	Open       *int        `json:"open,omitempty"`
 	KeyActions []KeyAction `json:"key_actions,omitempty"`
 }
 
@@ -207,6 +209,7 @@ type Sim struct {
 	allowed map[string]bool // the names a TV that issues no token has let in
 	apps    []App
 	sockets map[*simkit.WS]bool
+	open    int           // State.Open
 	prompt  chan struct{} // closed when another connection dismisses this pairing prompt
 	says    words
 	asked   int // GET /api/v2/s, for a test that the TV wasn't asked; not in State, which parity holds
@@ -222,6 +225,9 @@ type words struct {
 	singlePrompt       bool
 	closeAfterPair     bool
 	recordKeys         bool
+	countOpen          bool
+	noPong             bool
+	holdsOn            bool
 	nextToken          string     // the token the next pairing gets ("": a random one)
 	refusal            *py.Object // what it says instead of letting a client in (nil: as usual)
 	reason             string     // the remote channel's handshake is refused with 403 and this reason
@@ -362,6 +368,10 @@ func (s *Sim) State() State {
 	defer s.mu.Unlock()
 	st := s.st
 	st.Paired = len(s.tokens)
+	if s.says.countOpen {
+		open := s.open
+		st.Open = &open
+	}
 	st.DLNA = s.player.State()
 	st.Keys, st.Texts, st.Clients = slices.Clone(st.Keys), slices.Clone(st.Texts), slices.Clone(st.Clients)
 	st.Launches, st.AppProbes = slices.Clone(st.Launches), slices.Clone(st.AppProbes)
@@ -418,7 +428,7 @@ func (s *Sim) set(changes *py.Object) error {
 	defer s.mu.Unlock()
 	st, says, apps := s.st, s.says, s.apps
 	power, refuse := "", s.player.State().Refuse
-	var forget, clearLog bool
+	var forget, clearLog, hangUp, cut bool
 	for _, k := range changes.Keys {
 		var err error
 		v := changes.Get(k)
@@ -493,6 +503,16 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetText(k, v, &says.fault)
 		case "refuse":
 			err = simkit.SetBool(k, v, &refuse)
+		case "no_pong": // a remote control that doesn't answer a WebSocket Ping, from the next connection on
+			err = simkit.SetBool(k, v, &says.noPong)
+		case "count_open":
+			err = simkit.SetBool(k, v, &says.countOpen)
+		case "hang_up": // its remote control's connections, and it stays on
+			err = simkit.SetBool(k, v, &hangUp)
+		case "cut": // as hang_up, without a goodbye
+			err = simkit.SetBool(k, v, &cut)
+		case "holds_on": // in standby it keeps the remote control's connections
+			err = simkit.SetBool(k, v, &says.holdsOn)
 		case "forget":
 			err = simkit.SetBool(k, v, &forget)
 		case "clear":
@@ -508,6 +528,14 @@ func (s *Sim) set(changes *py.Object) error {
 	s.player.Refuse(refuse)
 	if power != "" {
 		s.setPower(power)
+	}
+	if hangUp {
+		s.hangUp()
+	}
+	if cut {
+		for ws := range s.sockets {
+			ws.Drop()
+		}
 	}
 	if forget {
 		clear(s.tokens)
@@ -571,12 +599,17 @@ func (s *Sim) setPower(power string) {
 	}
 	s.st.Power = power
 	s.ssdp.Enable(power == "on")
-	if power != "on" {
-		s.dismissPrompt()
-		for ws := range s.sockets {
-			ws.Close()
-			delete(s.sockets, ws)
-		}
+	if power != "on" && !s.says.holdsOn {
+		s.hangUp()
+	}
+}
+
+// hangUp ends the remote control's connections, with s.mu held.
+func (s *Sim) hangUp() {
+	s.dismissPrompt()
+	for ws := range s.sockets {
+		ws.Close()
+		delete(s.sockets, ws)
 	}
 }
 
@@ -713,13 +746,19 @@ func (s *Sim) refuseHandshake(w http.ResponseWriter, reason string) {
 
 // remote is one client of the remote control.
 func (s *Sim) remote(ws *simkit.WS, r *http.Request) {
-	defer ws.Finish()
+	defer func() {
+		ws.Finish()
+		s.mu.Lock()
+		s.open--
+		s.mu.Unlock()
+	}()
 	s.mu.Lock()
+	s.open++
 	if s.st.Power != "on" { // it went to standby meanwhile
 		s.mu.Unlock()
 		return
 	}
-	s.sockets[ws] = true
+	s.sockets[ws], ws.NoPong = true, s.says.noPong
 	refusal, silent := s.says.refusal, slices.Contains(s.st.Silent, "ws")
 	s.mu.Unlock()
 	defer func() {
@@ -936,7 +975,7 @@ func (s *Sim) listApps(ws *simkit.WS) {
 	ws.SendJSON(simkit.Dict("data", simkit.Dict("data", list), "event", "ed.installedApp.get", "from", "host"))
 }
 
-var hdmiKey = regexp.MustCompile(`^KEY_HDMI([0-9]?)$`)
+var hdmiKey = lazy.Pattern(`^KEY_HDMI([0-9]?)$`)
 
 func (s *Sim) key(key string) {
 	s.st.Keys = append(s.st.Keys, key)
@@ -993,7 +1032,7 @@ func (s *Sim) description(w http.ResponseWriter, _ *http.Request) {
 %s</serviceList></device></root>`, simkit.EscapeXML(s.opts.Name), simkit.EscapeXML(s.opts.Model), s.udn, services))
 }
 
-var digits = regexp.MustCompile(`^[0-9]+$`)
+var digits = lazy.Pattern(`^[0-9]+$`)
 
 func (s *Sim) renderingControl(w http.ResponseWriter, r *http.Request) {
 	action := simkit.SOAPAction(r)

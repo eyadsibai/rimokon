@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -59,7 +59,7 @@ func checkOldUnits(r *Report) {
 	}
 }
 
-var globSpecial = regexp.MustCompile(`[\\*?[]`)
+var globSpecial = lazy.Pattern(`[\\*?[]`)
 
 func escapeGlob(path string) string { return globSpecial.ReplaceAllString(path, `\$0`) }
 

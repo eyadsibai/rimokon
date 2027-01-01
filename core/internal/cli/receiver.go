@@ -4,18 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode [NAME] [--json]"
 const dbUsage = "receiver volume takes min, up, down or an explicit dB level (-79.5dB to +18dB in half steps, with an explicit + above 0 dB)"
 
-var dbPattern = regexp.MustCompile(`^[+-]?[0-9]{1,2}(?:\.[05])?dB$`)
+var dbPattern = lazy.Pattern(`^[+-]?[0-9]{1,2}(?:\.[05])?dB$`)
 
 func parseDB(arg string) (device.DecibelVolume, error) {
 	if arg == "min" {

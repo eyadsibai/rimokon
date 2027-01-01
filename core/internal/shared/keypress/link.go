@@ -72,6 +72,10 @@ func (l *Link) Release(write func() error) error {
 	return write()
 }
 
+// Ask does write, which asks the TV whether it's there before a key goes: with a key's limit, so that
+// a connection whose network is gone ends here too.
+func (l *Link) Ask(write func() error) error { return l.Release(write) }
+
 // track starts watching a write with mu held. A release can follow an
 // uncertain write while its caller is still inside Send.
 func (l *Link) track(what kind, limit time.Duration) {

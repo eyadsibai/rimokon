@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -19,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -387,7 +387,7 @@ func (b *beam) die(msg string) int {
 }
 
 // signedPattern is a step: digits of any script, with a sign before them or not.
-var signedPattern = regexp.MustCompile(`^[+-]?\p{Nd}+$`)
+var signedPattern = lazy.Pattern(`^[+-]?\p{Nd}+$`)
 
 // badVolume says what vol takes.
 func (c *speakerCommand) badVolume() string {

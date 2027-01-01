@@ -275,6 +275,7 @@ complete -c __beam_samsung -n __fish_use_subcommand -a open -d 'Open a URL in th
 complete -c __beam_samsung -n __fish_use_subcommand -a youtube -d 'Play a YouTube video'
 complete -c __beam_samsung -n __fish_use_subcommand -a key -d 'Press remote keys'
 complete -c __beam_samsung -n __fish_use_subcommand -a remote -d 'Interactive remote in this terminal'
+complete -c __beam_samsung -n __fish_use_subcommand -a pipe -d 'Drive one connection from stdin'
 complete -c __beam_samsung -n __fish_use_subcommand -a cast -d 'Play videos on the TV'
 complete -c __beam_samsung -n __fish_use_subcommand -a pair -d 'Pair with a TV'
 complete -c __beam_samsung -n __fish_use_subcommand -a find -d 'Look for TVs on the network'

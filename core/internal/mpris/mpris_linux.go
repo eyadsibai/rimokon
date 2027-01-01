@@ -15,13 +15,13 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
@@ -34,6 +34,7 @@ import (
 var (
 	tvOnEvery    = 10 * time.Second // between looks at the TV while it's on
 	tvOffBackoff = [2]float64{15, 120}
+	tvAfter      = time.After
 	castLook     = 2 * time.Second         // how often to look for the caster's service to appear
 	nameRetry    = [2]float64{30, 600}     // first and longest wait before asking again for a name someone else holds
 	settleWait   = 1500 * time.Millisecond // after a key or a cast's end, before asking the TV
@@ -95,6 +96,15 @@ func Run(args []string, o Options) int {
 	// A DLNA TV or a Chromecast has nothing to ask, and one over HDMI-CEC doesn't say what plays
 	// (and asking every 10 s would keep its adapter busy)
 	if o.Asked {
+		if o.Config != "" {
+			b.heard = make(chan Look, 8)
+			if news, err := listen(dir, o.Config, b.heard); err != nil {
+				b.log("it asks the TV by itself: " + err.Error())
+			} else {
+				defer os.Remove(newsSocket(dir))
+				defer news.Close()
+			}
+		}
 		b.work.Add(1)
 		go b.watchTV()
 	}
@@ -118,6 +128,7 @@ type bridge struct {
 	stop     context.CancelFunc
 	work     sync.WaitGroup
 	wake     chan struct{} // see what the TV is doing now
+	heard    chan Look     // what others learnt of the TV (listen)
 	errMu    sync.Mutex
 
 	mu      sync.Mutex
@@ -544,7 +555,7 @@ func (b *bridge) command(wait time.Duration, stdin string, stdout, stderr io.Wri
 	return 0, nil
 }
 
-var commandWord = regexp.MustCompile(`^-{0,2}[a-z][a-z0-9-]{0,23}$`)
+var commandWord = lazy.Pattern(`^-{0,2}[a-z][a-z0-9-]{0,23}$`)
 
 // what is a command for the log: its program's name and its first word, if that's a
 // command word (as tvcommon.log_args has it).
@@ -616,11 +627,13 @@ func (b *bridge) follow(c net.Conn) {
 }
 
 // watchTV asks the TV now and then: every 10 s while it's on, backing off to 2 min while
-// it isn't.
+// it isn't. What somebody else learns of it meanwhile (Tell) counts as asked: what the player
+// shows is as recent as ever, and the TV is asked less.
 func (b *bridge) watchTV() {
 	defer b.work.Done()
 	off := newBackoff(tvOffBackoff[0], tvOffBackoff[1])
 	for b.ctx.Err() == nil {
+		asked := time.Now()
 		var out strings.Builder
 		code, err := b.command(statusWait, "", &out, io.Discard, b.o.Beam, "tv", "status")
 		if b.ctx.Err() != nil {
@@ -635,10 +648,7 @@ func (b *bridge) watchTV() {
 			}
 		}
 		st := parseTVStatus(out.String(), code)
-		b.mu.Lock()
-		b.tv = st
-		b.update()
-		b.mu.Unlock()
+		b.learn(st)
 		wait := tvOnEvery
 		if st.on {
 			off.reset()
@@ -649,13 +659,40 @@ func (b *bridge) watchTV() {
 		case <-b.wake:
 		default:
 		}
-		select {
-		case <-b.wake:
-			b.sleep(settleWait) // let a key or a cast settle before asking
-		case <-time.After(wait):
-		case <-b.ctx.Done():
+		for next := tvAfter(wait); next != nil; {
+			select {
+			case <-b.wake:
+				b.sleep(settleWait) // let a key or a cast settle before asking
+				next = nil
+			case <-next:
+				next = nil
+			case l := <-b.heard:
+				if !l.Started.After(asked) { // what's known is newer
+					continue
+				}
+				was := st.on
+				asked, st = l.Started, parseTVStatus(l.Text, l.Code)
+				b.learn(st)
+				if st.on {
+					off.reset()
+					wait = tvOnEvery
+				} else if was {
+					wait = time.Duration(off.next() * float64(time.Second))
+				}
+				next = tvAfter(wait)
+			case <-b.ctx.Done():
+				return
+			}
 		}
 	}
+}
+
+// learn has the player go by what the TV said.
+func (b *bridge) learn(st tvStatus) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.tv = st
+	b.update()
 }
 
 func (b *bridge) sleep(d time.Duration) {

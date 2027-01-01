@@ -69,7 +69,12 @@ func (b *beam) mpris(args []string) int {
 		beam = lookPath("beam")
 	}
 	about := device.About(kind)
-	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Speaker: speaker,
+	// Told of a TV of its own (-t, an address), it doesn't go by what others see of the default one
+	settings := ""
+	if b.wantTV == "" && config.OtherAddress(kind) == "" {
+		settings = config.ConfigFile()
+	}
+	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Config: settings, Speaker: speaker,
 		Remote: about.Remote, Asked: about.Remote && !about.NoNetwork})
 }
 

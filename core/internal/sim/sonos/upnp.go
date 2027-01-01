@@ -252,10 +252,10 @@ func (s *Sim) misbehaves(name string) string {
 func (s *Sim) misbehave(w http.ResponseWriter, how string) {
 	switch how {
 	case "http503":
-		reply(w, 503, garbled[how], "text/plain")
+		reply(w, 503, garbled()[how], "text/plain")
 		return
 	case "junk", "huge":
-		reply(w, 200, garbled[how], soap)
+		reply(w, 200, garbled()[how], soap)
 		return
 	}
 	conn, _, end, err := s.server.Hijack(w)
@@ -270,7 +270,7 @@ func (s *Sim) misbehave(w http.ResponseWriter, how string) {
 		}
 		return
 	}
-	io.WriteString(conn, garbled[how])
+	io.WriteString(conn, garbled()[how])
 }
 
 // act carries out a SOAP action: its answer's arguments, or a UPnP error.

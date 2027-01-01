@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strings"
 	"time"
 
@@ -14,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -132,7 +132,7 @@ func (t *adbTV) installedApps(ctx context.Context) ([]device.App, error) {
 	return out, nil
 }
 
-var squashRe = regexp.MustCompile(`[^a-z0-9+]`)
+var squashRe = lazy.Pattern(`[^a-z0-9+]`)
 
 func squash(s string) string { return squashRe.ReplaceAllString(textfmt.Lower(s), "") }
 

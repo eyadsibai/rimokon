@@ -25,7 +25,6 @@ import (
 	"io"
 	"net"
 	"os"
-	"regexp"
 	"strconv"
 	"sync"
 	"time"
@@ -33,6 +32,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -116,7 +116,7 @@ func (d *Driver) address() (string, error) {
 	return d.host, nil
 }
 
-var portRe = regexp.MustCompile(`^[0-9]{1,5}$`)
+var portRe = lazy.Pattern(`^[0-9]{1,5}$`)
 
 // ports are the remote's and the pairing's ports for the TV at h: 6466 and 6467, unless
 // the TV set up at h, or found there, has api_port= and pair_port= on its line (an empty one is unset).

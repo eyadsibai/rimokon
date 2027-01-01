@@ -11,12 +11,12 @@ package lg
 import (
 	"context"
 	"errors"
-	"regexp"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -73,7 +73,7 @@ func listApps(ctx context.Context, tv *TV) ([]app, error) {
 // Apps the TV opens but leaves out of its launch points, by the name it shows
 var systemTitles = map[string]string{"com.webos.app.livetv": "Live TV", homeApp: "Home"}
 
-var hdmiApp = regexp.MustCompile(`^com\.webos\.app\.hdmi(\d+)$`)
+var hdmiApp = lazy.Pattern(`^com\.webos\.app\.hdmi(\d+)$`)
 
 // appLabel is how to name an app or input to the user: its title, or HDMI N.
 func appLabel(id string, apps []app) string {
