@@ -34,6 +34,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
 
@@ -278,7 +279,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		model = in.dev.Get("modelName")
 	}
 	st.NotPaired = s.d.notPaired(h, in.dev)
-	st.Name = jsonv.Str(name) + " " + jsonv.Str(model)
+	st.Name = textfmt.OneLine(jsonv.Str(name) + " " + jsonv.Str(model))
 	var power any = "on"
 	if in.dev.Has("PowerState") {
 		power = in.dev.Get("PowerState")

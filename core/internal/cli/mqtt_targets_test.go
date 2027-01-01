@@ -58,6 +58,9 @@ host='127.0.0.1'
 			t.Fatal("linked speaker exported twice")
 		}
 	}
+	if len(devices[2].Uses) != 1 || devices[2].Uses[0] != "speaker/bar" {
+		t.Fatalf("reserve the scene's actual output: %v", devices[2].Uses)
+	}
 	speaker, sceneTarget := devices[1].Device, devices[2].Device
 	if err := speaker.Set(ctx, "volume", "24"); err != nil {
 		t.Fatal(err)
@@ -317,5 +320,113 @@ func TestMQTTReviewOfLoopbackStaysOnThisComputer(t *testing.T) {
 				t.Errorf("loopback %s %s: %d %q %q", host, choice, code, out, errs)
 			}
 		}
+	}
+}
+
+// An explicit wait for the TV is part of a reviewed scene.
+func TestMQTTSceneMayWaitForItsTV(t *testing.T) {
+	sandbox(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n")
+	if err := os.MkdirAll(scenesDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(scenesDir(), "cinema"), []byte("on\nwait-tv 40\napp Plex\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	rooms, err := mqttTargets(mqtt.Profile{Export: []mqtt.Export{
+		{Kind: "tv", Name: "den"},
+		{Kind: "scene", Name: "cinema", TV: "den"},
+	}})
+	if err != nil || len(rooms) != 2 {
+		t.Fatalf("on, wait-tv and app: %v", err)
+	}
+}
+
+func TestMQTTReviewSaysTheLineAndKeepsTheSavedTitle(t *testing.T) {
+	room := "[tv.den]\nkind='lg'\nhost='127.0.0.1'\n[show.movie]\nservice='Netflix'\nid='movie:5039'\n"
+	home := sandbox(t, room)
+	sim, err := simlg.Start(simlg.Options{Host: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Close()
+	d, err := device.Open(device.Config{Kind: "lg", Name: "den", Host: "127.0.0.1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	link, err := d.Connect(t.Context(), device.PairIfNeeded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	link.Close()
+	if err := os.MkdirAll(scenesDir(), 0700); err != nil {
+		t.Fatal(err)
+	}
+	p := mqtt.Profile{Export: []mqtt.Export{{Kind: "tv", Name: "den"}, {Kind: "scene", Name: "film", TV: "den"}}}
+	write := func(line string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(scenesDir(), "film"), []byte("# chosen by the owner\nwait-tv 12\n"+line+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, bad := range []string{"message private-text", "cast private-text", "shows remove movie", "show missing", "show movie private-text", "app Plex --arg private-text"} {
+		write(bad)
+		if _, e := mqttTargets(p); e == nil || !strings.Contains(e.Error(), "line 3") || strings.Contains(e.Error(), "private-text") {
+			t.Errorf("line 3: expected a refusal without the text, got %v", e)
+		}
+	}
+	write("show movie")
+	targets, err := mqttTargets(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	scene := targets[1].Device
+	if err := scene.Set(t.Context(), "activate", "PRESS"); err != nil {
+		t.Fatal(err)
+	}
+	if sent := sim.State().Launches; len(sent) != 1 || sent[0].ID != "netflix" || !strings.Contains(sent[0].ContentID, "5039") {
+		t.Fatalf("saved title didn't reach paired LG: %v", sent)
+	}
+	// The first thing a scene does can teach Rimokon the TV's MAC address. The next step is for the same TV.
+	if err := config.LearnTV(config.OpenedTV{Kind: "lg", Name: "den", Host: "127.0.0.1"}, "127.0.0.1", "02:00:00:00:00:20"); err != nil {
+		t.Fatal(err)
+	}
+	if err := scene.Set(t.Context(), "activate", "PRESS"); err != nil || len(sim.State().Launches) != 2 {
+		t.Fatalf("with a MAC address learned the scene stopped: %v", err)
+	}
+	rewrite(t, home, strings.Replace(room, "5039", "5040", 1))
+	if scene.Set(t.Context(), "activate", "PRESS") == nil || len(sim.State().Launches) != 2 {
+		t.Fatal("a different show with the same name inherited approval")
+	}
+}
+
+func TestMQTTLoginStaysOutOfDoctorAndTheLog(t *testing.T) {
+	sandbox(t, "")
+	file := filepath.Join(config.ConfigDir(), "mqtt.json")
+	const secret = "mqtt-private-canary"
+	body := `{"broker":"mqtts://broker.example:8883","username":"owner","password":"` + secret + `","export":[]}`
+	if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"mqtt", "review"}, {"doctor"}, {"doctor", "--json"}} {
+		_, out, errs, _ := runBeam(t, args...)
+		if args[0] == "doctor" && !strings.Contains(out, "config") {
+			t.Fatalf("no report for %v", args)
+		}
+		if strings.Contains(out+errs, secret) {
+			t.Fatalf("MQTT login in output of %v", args)
+		}
+	}
+	err := filepath.WalkDir(config.StateDir(), func(path string, entry os.DirEntry, err error) error {
+		if err != nil || !entry.Type().IsRegular() {
+			return err
+		}
+		data, err := os.ReadFile(path)
+		if err == nil && strings.Contains(string(data), secret) {
+			t.Error("MQTT login in", filepath.Base(path))
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

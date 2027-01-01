@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var screenCheck = caster.ScreenCheck
@@ -74,7 +75,7 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 			return c.die(err.Error())
 		}
 		if err != nil && err != ctx.Err() {
-			fmt.Fprintf(c.stderr, "%s: %v\n", naming.Command(), err)
+			fmt.Fprintf(c.stderr, "%s: %v\n", naming.Command(), textfmt.PrintableLines(fmt.Sprint(err)))
 		}
 		return 0
 	})

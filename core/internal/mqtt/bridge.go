@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 )
@@ -22,6 +23,7 @@ type Message struct {
 	At                  time.Time
 	QoS                 byte
 	Retained, Duplicate bool
+	dropped             string // topic displaced at the broker handoff, never a payload
 }
 
 type Bridge struct {
@@ -32,6 +34,7 @@ type Bridge struct {
 	commands     map[string]entity
 	observed     map[string]string
 	online       bool
+	retired      []bool
 	connected    func()
 	notify       func(string)
 	pending      []string
@@ -69,8 +72,13 @@ func (x *Bridge) start(ctx context.Context, b Bus) error {
 
 func (x *Bridge) announce(ctx context.Context, b Bus) error {
 	for i := range x.targets {
-		if !x.authorized(i) {
-			return ErrReview
+		if !x.retired[i] && !x.authorized(i) {
+			if !x.online {
+				return ErrReview
+			}
+			if err := x.retire(ctx, b, i); err != nil {
+				return err
+			}
 		}
 	}
 	for _, f := range x.fields {
@@ -80,6 +88,26 @@ func (x *Bridge) announce(ctx context.Context, b Bus) error {
 	}
 	clear(x.observed)
 	return nil
+}
+
+// A room removed during a session must lose its discovery, controls and
+// pending work without taking other rooms offline. Keep the original
+// approval on disk: a restart must still check the full export list.
+func (x *Bridge) retire(ctx context.Context, b Bus, i int) error {
+	if x.retired[i] {
+		return nil
+	}
+	x.retired[i] = true
+	for _, f := range x.fields {
+		if f.target == i {
+			delete(x.commands, f.command)
+		}
+	}
+	x.fields = slices.DeleteFunc(x.fields, func(f entity) bool { return f.target == i })
+	if x.notify != nil {
+		x.notify("stopped sharing " + x.targets[i].Name + "; run rimokon mqtt review before restarting")
+	}
+	return x.track(ctx, b, x.inventory())
 }
 
 func (x *Bridge) Shutdown(ctx context.Context, b Bus) error {
@@ -99,8 +127,8 @@ func (x *Bridge) changed(ctx context.Context, b Bus, k, v string) error {
 }
 
 func (x *Bridge) report(ctx context.Context, b Bus, i int, values map[string]string) error {
-	if !x.authorized(i) {
-		return ErrReview
+	if x.retired[i] || !x.authorized(i) {
+		return x.retire(ctx, b, i)
 	}
 	for _, f := range x.fields {
 		if f.target != i || f.Component == "button" || f.Component == "scene" {
@@ -161,8 +189,7 @@ func (x *Bridge) command(m Message) (entity, error) {
 		return entity{}, ErrRefused
 	}
 	if !x.authorized(f.target) {
-		x.online = false
-		return entity{}, ErrReview
+		return f, ErrReview
 	}
 	return f, nil
 }

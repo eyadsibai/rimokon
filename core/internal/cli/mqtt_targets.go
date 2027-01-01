@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
 
 // A broker payload is never parsed as a CLI command. Compile exact names
@@ -62,9 +63,53 @@ func mqttTargets(p mqtt.Profile) ([]mqtt.Target, error) {
 		if d.generation == "" {
 			return nil, mqtt.ErrReview
 		}
-		targets = append(targets, mqtt.Target{Export: e, Device: d, Fields: d.fields})
+		var uses []string
+		if e.Kind == "scene" {
+			for _, a := range d.plan.Actions {
+				uses = append(uses, a.Target.Type+"/"+a.Target.Name)
+			}
+		}
+		targets = append(targets, mqtt.Target{Export: e, Device: d, Fields: d.fields, Uses: uses})
 	}
 	return targets, nil
+}
+
+// Keep only a reviewed name and its resolved ID in this in-memory plan.
+// A broker can press the scene, never supply a title, app parameter or link.
+func (d *mqttTarget) compile(s *config.Dict) (schedule.Plan, error) {
+	bind := func(s *config.Dict, to schedule.Selection, w []string) (schedule.Action, error) {
+		if !d.allowed[to.Type+"/"+to.Name] {
+			return schedule.Action{}, errors.New("the scene uses a device outside the export list")
+		}
+		if to.Type == "tv" && len(w) == 2 && w[0] == "show" {
+			title, ok := config.Show(s, w[1])
+			if !ok {
+				return schedule.Action{}, errors.New("choose an exact saved show name")
+			}
+			a, err := bindScheduleAction(s, to, []string{"app", title.Service})
+			if err != nil {
+				return schedule.Action{}, errors.New("the TV has no known app for the saved show")
+			}
+			a.Command, a.App, a.Text = "show", title.Service, title.ID
+			return a, nil
+		}
+		a, err := bindScheduleAction(s, to, w)
+		if err == nil {
+			switch a.Command {
+			case "on", "off", "wait-tv", "vol", "mute", "unmute", "play", "pause", "stop", "app":
+				return a, nil
+			}
+		}
+		return schedule.Action{}, errors.New("use only power, wait-tv, absolute volume, mute, media, app or show in a shared scene")
+	}
+	plan, err := compileActions(s, d.selection, []string{"scene", d.entry.Name}, bind)
+	if err != nil {
+		return schedule.Plan{}, err
+	}
+	if plan.Scene != d.entry.Name || len(plan.Actions) == 0 {
+		return schedule.Plan{}, errors.New("choose a named scene with supported actions")
+	}
+	return plan, nil
 }
 
 func (d *mqttTarget) capabilities(s, rec *config.Dict) ([]mqtt.Field, error) {
@@ -73,19 +118,9 @@ func (d *mqttTarget) capabilities(s, rec *config.Dict) ([]mqtt.Field, error) {
 		return nil, errors.New("MQTT needs a saved, directly addressed device")
 	}
 	if d.entry.Kind == "scene" {
-		plan, err := compileSchedule(s, d.selection, []string{"scene", d.entry.Name})
-		if err != nil || plan.Scene != d.entry.Name || len(plan.Actions) == 0 {
-			return nil, errors.New("only validated scenes with supported device actions may be shared")
-		}
-		for _, a := range plan.Actions {
-			if !d.allowed[a.Target.Type+"/"+a.Target.Name] {
-				return nil, errors.New("the scene uses a device outside the export list")
-			}
-			switch a.Command {
-			case "on", "off", "vol", "mute", "unmute", "play", "pause", "stop", "app":
-			default:
-				return nil, errors.New("review the scene: unsupported MQTT action")
-			}
+		plan, err := d.compile(s)
+		if err != nil {
+			return nil, err
 		}
 		d.plan = plan
 		return []mqtt.Field{{Key: "activate", Component: "scene", Writable: true}}, nil
@@ -183,18 +218,26 @@ func (d *mqttTarget) digest(s *config.Dict) string {
 	h := sha256.New()
 	records := []schedule.Selection{d.selection}
 	if d.entry.Kind == "scene" {
-		if validateSchedule(s, d.plan) != nil {
+		plan, err := d.compile(s)
+		if err != nil {
 			return ""
 		}
-		data, err := json.Marshal(d.plan)
+		// Which devices it's for is in the records
+		plan.Actions = slices.Clone(plan.Actions)
+		for i := range plan.Actions {
+			target := &plan.Actions[i].Target
+			target.Revision, target.MACRevision = "", ""
+		}
+		data, err := json.Marshal(plan)
 		if err != nil {
 			return ""
 		}
 		h.Write(data)
-		for _, a := range d.plan.Actions {
+		for _, a := range plan.Actions {
 			records = append(records, schedule.Selection{Type: a.Target.Type, Name: a.Target.Name})
 		}
 	}
+	var devices []schedule.Target
 	seen := map[schedule.Selection]bool{}
 	for i := 0; i < len(records); i++ {
 		sel := records[i]
@@ -206,7 +249,9 @@ func (d *mqttTarget) digest(s *config.Dict) string {
 		if rec == nil || rec.Value("host") == "" || rec.Value("name") != sel.Name {
 			return ""
 		}
-		fmt.Fprintln(h, configuredInventoryKey(sel.Type, rec))
+		fmt.Fprintln(h, sel.Type)
+		writeSettings(h, sel.Type, rec)
+		devices = append(devices, targetOf(rec, sel))
 		if sel.Type != "tv" {
 			continue
 		}
@@ -229,12 +274,12 @@ func (d *mqttTarget) digest(s *config.Dict) string {
 			fmt.Fprintf(h, "%x", sha256.Sum256(data))
 		}
 	}
-	return fmt.Sprintf("%x", h.Sum(nil))
+	return schedule.Identity{Settings: fmt.Sprintf("%x", h.Sum(nil)), Devices: devices}.String()
 }
 
 func (d *mqttTarget) selected() (*config.Dict, *config.Dict, error) {
 	s, err := config.Settings()
-	if d.generation == "" || err != nil || d.digest(s) != d.generation {
+	if err != nil || !schedule.SameIdentity(d.generation, d.digest(s)) {
 		return nil, nil, mqtt.ErrReview
 	}
 	return s, scheduleDevice(s, d.selection), nil
@@ -369,7 +414,7 @@ func (d *mqttTarget) Set(ctx context.Context, key, v string) error {
 		d.playback = caster.Playback{}
 		return p.Control(ctx, strings.TrimSuffix(key, "_cast"))
 	case "activate":
-		plan = d.plan
+		return d.runScene(ctx, settings)
 	case "play", "pause":
 		conf, _ := speakerOf(rec)
 		conf, err := follow.Speaker(ctx, conf, true) // another speaker may have its address now
@@ -410,4 +455,50 @@ func (d *mqttTarget) Set(ctx context.Context, key, v string) error {
 	}
 	// Other devices are read meanwhile, so the environment stays as it is
 	return runSchedulePlanWithClock(ctx, plan, time.Now, runBoundAction)
+}
+
+// selected compared the whole expanded plan, including every
+// saved title, with what was reviewed. A wait can be long enough
+// for a file or a device to change before the next action.
+func (d *mqttTarget) runScene(ctx context.Context, settings *config.Dict) error {
+	step := func(ctx context.Context, tv *config.Dict, a schedule.Action) error {
+		if !schedule.SameIdentity(d.generation, d.Revision()) {
+			return mqtt.ErrReview
+		}
+		if a.Command == "show" {
+			return mqttShow(ctx, tv, shows.Title{Service: a.App, ID: a.Text})
+		}
+		return runBoundAction(ctx, tv, a)
+	}
+	return applyReviewed(ctx, settings, d.plan, time.Now().Add(2*time.Minute), time.Now, step)
+}
+
+// Use only the saved service's own driver and a previously paired TV.
+// On an app-only route, use the same exact app IDs as a reviewed app step.
+func mqttShow(ctx context.Context, rec *config.Dict, title shows.Title) error {
+	drv, err := boundTV(tvConfig(rec.Value("name"), rec))
+	if err != nil {
+		return err
+	}
+	kind := drv.Info().Kind
+	direct := whyOnlyApp(title, kind) == ""
+	if direct {
+		if opener, ok := drv.(device.PreparedShowOpener); ok {
+			return opener.OpenShowPrepared(ctx, title, func(ctx context.Context, _ device.Session, _ device.App, launch func(context.Context) error) error {
+				return launch(ctx)
+			})
+		}
+	}
+	s, err := drv.Connect(ctx, device.PairNever)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	if !direct {
+		return scheduledApp(ctx, s, kind, title.Service)
+	}
+	if opener, ok := s.(device.ShowOpener); ok {
+		return opener.OpenShow(ctx, title)
+	}
+	return mqtt.ErrRefused
 }

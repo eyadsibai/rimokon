@@ -34,6 +34,8 @@ func TestNativeE2ERunnerRequiresItsSealedSuites(t *testing.T) {
 		{"timing marker missing", "true", "0", "0", "timing", "", "", []string{"-v"}, 1, true, ""},
 		{"timing failure", "true", "0", "0", "timing fails", "", "", []string{"-v"}, 9, true, ""},
 		{"directed and timing fail", "true", "0", "8", "timing fails", "", "", []string{"-v"}, 8, true, ""},
+		{"asked marker missing", "true", "0", "0", "asked", "", "", []string{"-v"}, 1, true, ""},
+		{"asked failure", "true", "0", "0", "asked fails", "", "", []string{"-v"}, 9, true, ""},
 		{"both fail", "true", "7", "8", "", "", "", []string{"-v"}, 7, true, ""},
 		{"rest marker missing", "true", "0", "0", "rest", "", "", []string{"-v"}, 1, true, ""},
 		{"rest failure", "true", "0", "0", "rest fails", "", "", []string{"-v"}, 6, true, ""},
@@ -99,15 +101,15 @@ fi
 [[ "$1" = test ]]
 [[ "$RIMOKON_E2E_SIM" = 1 && "$RIMOKON_CONTRACT_STRICT" = 1 && "$RIMOKON_TEST_OWN_NETWORK" = 1 && "$BEAM_NO_DISCOVERY" = 1 ]]
 [[ -z "${RIMOKON_E2E_REAL:-}${RIMOKON_E2E_HOST:-}${RIMOKON_E2E_SPEAKER:-}${RIMOKON_E2E_WOL:-}${RIMOKON_E2E_NETNS:-}${RIMOKON_TEST_ONE_LOOPBACK:-}" ]]
-[[ -z "${RIMOKON_E2E_GENERIC:-}${RIMOKON_E2E_SCREENSHOT:-}${RIMOKON_E2E_PUBLIC_YOUTUBE:-}${RIMOKON_E2E_DEVMODE:-}${RIMOKON_E2E_SKIP_DEVMODE:-}${RIMOKON_E2E_LATE_BOOT:-}${RIMOKON_E2E_RUN:-}${RIMOKON_E2E_4K:-}" ]]
+[[ -z "${RIMOKON_E2E_GENERIC:-}${RIMOKON_E2E_SCREENSHOT:-}${RIMOKON_E2E_PUBLIC_YOUTUBE:-}${RIMOKON_E2E_DEVMODE:-}${RIMOKON_E2E_SKIP_DEVMODE:-}${RIMOKON_E2E_LATE_BOOT:-}${RIMOKON_E2E_RUN:-}${RIMOKON_E2E_4K:-}${RIMOKON_E2E_SHOTS:-}" ]]
 [[ "$RIMOKON_BIN" = /*/beam && "$(<"$RIMOKON_BIN")" = "release artifact" ]]
 if [[ "$*" == *"./internal/e2e/real"* ]]; then
   [[ "$RIMOKON_E2E_REAL_TEST_SIM" = 1 && -z "${RIMOKON_E2E_SOCO_CLI:-}" ]]
-  # Each of the three that run together waits for the others to start.
+  # Each of the four that run together waits for the others to start.
   beside() {
     printf started > "$WITNESS.$1"
     for ((i=0; i<100; i++)); do
-      if [[ -e "$WITNESS.timing" && -e "$WITNESS.directed" && -e "$WITNESS.rest" ]]; then return; fi
+      if [[ -e "$WITNESS.timing" && -e "$WITNESS.asked" && -e "$WITNESS.directed" && -e "$WITNESS.rest" ]]; then return; fi
       sleep 0.05
     done
     printf 'unexpected wait: %s ran without the others\n' "$1" >> "$WITNESS"
@@ -121,7 +123,16 @@ if [[ "$*" == *"./internal/e2e/real"* ]]; then
     fi
     exit 0
   fi
-  if [[ "$*" == *" -skip ^TestTiming|^TestDirected ./internal/e2e/real" ]]; then
+  if [[ "$*" == *" -run ^TestAsked ./internal/e2e/real" ]]; then
+    printf 'asked verified\n' >> "$WITNESS"
+    beside asked
+    if [[ "$MISSING" = "asked fails" ]]; then exit 9; fi
+    if [[ "$MISSING" != asked ]]; then
+      printf '%s\n' '--- PASS: TestAskedOnFakeDevices (1.00s)' '--- PASS: TestAskedFindsAFault (1.00s)' '--- PASS: TestAskedInterrupted (1.00s)'
+    fi
+    exit 0
+  fi
+  if [[ "$*" == *" -skip ^TestTiming|^TestAsked|^TestDirected ./internal/e2e/real" ]]; then
     printf 'rest verified\n' >> "$WITNESS"
     beside rest
     if [[ "$MISSING" = "rest fails" ]]; then exit 6; fi
@@ -178,7 +189,7 @@ exec "$@"`)
 				"RIMOKON_TEST_ONE_LOOPBACK=1", "WITNESS=" + witness,
 				"RIMOKON_E2E_REAL_TEST_SIM=1", "RIMOKON_E2E_GENERIC=1", "RIMOKON_E2E_SCREENSHOT=1",
 				"RIMOKON_E2E_PUBLIC_YOUTUBE=1", "RIMOKON_E2E_DEVMODE=1", "RIMOKON_E2E_SKIP_DEVMODE=1",
-				"RIMOKON_E2E_LATE_BOOT=1", "RIMOKON_E2E_RUN=fixture", "RIMOKON_E2E_4K=1", "RIMOKON_E2E_SOCO_CLI=" + tc.soco,
+				"RIMOKON_E2E_LATE_BOOT=1", "RIMOKON_E2E_RUN=fixture", "RIMOKON_E2E_4K=1", "RIMOKON_E2E_SHOTS=/fixture", "RIMOKON_E2E_SOCO_CLI=" + tc.soco,
 				"EXPECTED_SOCO=" + expectedSoco, "NATIVE_EXIT=" + tc.nativeExit,
 				"DIRECTED_EXIT=" + tc.directedExit, "MISSING=" + tc.missing, "SUPERVISOR_FAIL=" + supervisorFail,
 			}
@@ -203,7 +214,7 @@ exec "$@"`)
 				strings.Contains(got, "directed verified") != tc.wantRun {
 				t.Errorf("unexpected native suite execution: %s", got)
 			}
-			for _, part := range []string{"timing verified", "rest verified"} {
+			for _, part := range []string{"timing verified", "asked verified", "rest verified"} {
 				if strings.Contains(got, part) != (tc.wantRun && tc.filter == "") {
 					t.Errorf("unexpected suite execution, %s: %s", part, got)
 				}

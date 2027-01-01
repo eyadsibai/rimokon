@@ -19,7 +19,7 @@ restoration after each journey and after signals.
 | --- | --- |
 | Directed LG, 22 journeys | `RIMOKON_E2E_WOL=1` (IPv4 and saved unicast MAC required) |
 | Directed Sonos, 8 journeys | `RIMOKON_E2E_SPEAKER=<saved Sonos name>` with an already-on LG |
-| Generic LG, 41 journeys | `RIMOKON_E2E_GENERIC=1`; LG must already be on if WOL is not authorized |
+| Generic LG, 48 journeys | `RIMOKON_E2E_GENERIC=1`; LG must already be on if WOL is not authorized |
 
 The generic mode retains the simulator-only skips and additionally supports
 separately authorized journeys. Each requires its own flag:
@@ -31,6 +31,9 @@ separately authorized journeys. Each requires its own flag:
   `beam peek 1` with a stand-in `mpv` from the scratch tools, which shows
   nothing and counts the frames Beam gives it, then sends Ctrl-C (SIGINT) to
   Beam's process group and requires Beam to end by that signal.
+- `RIMOKON_E2E_SHOTS=<absolute folder>`, with `RIMOKON_E2E_SCREENSHOT=1`, keeps a
+  copy of the screenshots that a person has to look at: of each message and each page
+  below. The names begin with the time of the run, and nothing is overwritten.
 - `RIMOKON_E2E_PUBLIC_YOUTUBE=1` authorizes the public video via DIAL and
   YouTube's servers: `beam youtube <id>`, then `tv pause` and `tv play` with
   YouTube still on screen (LG status has no playback state to check), then
@@ -95,6 +98,36 @@ One more runs only when `RIMOKON_E2E_RUN` names it: `key_answers`, half a minute
 remote asks an LG whether it's there before a key, and drops the key without an answer
 within a second (#760). It presses RIGHT and LEFT 20 times each, one every half second, and
 gives how soon the TV answered. It fails if an answer took over a second.
+
+Seven more run only when `RIMOKON_E2E_RUN` names them, and are what v0.14.0 still
+needs from a real LG. None plays a sound, raises the volume or wakes the TV. The run prints
+how long it expects them to take, and how long each took:
+
+- `message_full_screen` shows an English and an Arabic message for 6 s each, and ends
+  each with `message --clear`. The app from before has to be back after each.
+- `message_over_a_film` plays a silent film with a keyframe every second. A message
+  without `--over` has to be refused with the film going on. One with it has to end, and
+  the film to play on within 2 s of where it was, by the TV's own clock.
+- `present_pages` draws an upright photo that lies on its side with an EXIF note, a wide
+  one, a PNG and a PDF of two pages. It presents them, goes `next`, `next` and `prev`, and
+  ends with `stop`. It needs `pdfinfo` and `pdftoppm`.
+- `cast_sound_only` casts a silent MP3 and a silent FLAC with `--audio`. The TV's clock
+  and cast status both have to count up 3 s in each, `cast next` goes to the second, and
+  `cast stop` brings back the app from before.
+- `whose_video` answers questions 1 to 4 of #824. Twice a second it asks the TV what
+  `GetMediaInfo` and `GetPositionInfo` name, as it casts a file, a converted one, one
+  that's stopped a second later, and a queue whose first video ends by itself. Each change
+  gets a line, with `HOST` for an address and `<16 characters>` for the part that only our
+  own have; the `CASE:` lines say which of the cases it was. It fails if the TV names our
+  video by an address without those characters, if a stopped video plays on, or if the
+  queue doesn't go on. An empty address or no answer isn't a failure.
+- `status_after_resume` pauses a cast for 10 s and resumes it. From 2 s after that, cast
+  status has to say playing, within 2 s of the TV's own clock (#782).
+- `activity_plan_and_start` saves an activity in the scratch that mutes the TV and opens
+  its Web Browser. `--plan` mustn't change anything, and `activity stop` has to put both
+  back. While it runs, the scratch profile has the TV's saved MAC: without it Beam would save
+  the MAC as it connects, and an activity takes that for a change of the TV. `on` and `off`
+  stay refused. It skips if the Web Browser is on screen already, or no MAC is saved.
 
 A cast has 75 s to play, as Beam's own error comes at 60 s: without that error, the
 TV didn't answer in time. The casters run with `CAST_DEBUG=1`. If anything fails
@@ -254,9 +287,9 @@ in-flight signal restoration drill, directed LG, Sonos and generic PASS markers,
 and the timing checks'.
 
 These tests mostly wait, many on a video's own clock, so an unfiltered run
-has them in three parts side by side, each in a private network of its own:
-the timing checks (`TestTiming...`), the directed ones (`TestDirected...`) and
-all others. With `-k` or `-run`, they run in turn.
+has them in four parts side by side, each in a private network of its own: the
+timing checks (`TestTiming...`), the seven that run only by name
+(`TestAsked...`), the directed ones (`TestDirected...`) and all others. With `-k` or `-run`, they run in turn.
 
 Use Linux with working unprivileged user namespaces, including a Linux
 VM or container. The old simulator fallback without a private network
@@ -271,7 +304,8 @@ names, or `-run <Go regexp>` to select Go tests directly. Each `-k`
 pattern must remain nonempty after underscores are removed. The native
 simulators run in-process, so no external simulator binary resolver is
 required. The full strict simulator run requires installed FFmpeg and
-yt-dlp for the local file, link and web cast journeys. yt-dlp is optional
+yt-dlp for the local file, link and web cast journeys, and poppler (`pdfinfo` and
+`pdftoppm`) for `present_pages`. yt-dlp is optional
 for Beam itself and for filtered tests that do not exercise those journeys.
 The link fixture uses the installed tool and, if needed, its explicitly
 resolved interpreter. A PATH-resolved env python3 shebang receives an

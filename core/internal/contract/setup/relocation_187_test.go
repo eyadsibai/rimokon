@@ -135,3 +135,66 @@ echo "$3 dev lan0 lladdr $mac REACHABLE"`)
 		})
 	}
 }
+
+// An activity goes with its TV: to an address it's found at on the way, and to one that a command has
+// saved since it began.
+func TestRelocation187AnActivityFollowsTheLG(t *testing.T) {
+	const old = "192.0.2.11"
+	h := newHome(t)
+	at := func(host, mac string) string {
+		return "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '" + host + "'\nmac = '" + mac + "'\n"
+	}
+	h.write(at(lgIP, lg.DefaultMAC))
+	h.File("old.toml", at(old, lg.DefaultMAC), 0o600)
+	h.File("another.toml", at(old, "aa:bb:cc:dd:ee:ff"), 0o600)
+	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
+	h.File("config/beam/scenes/movie", "vol 28\n", 0o644)
+	h.Stub("ip", `[ "$3" != `+lgIP+` ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
+	h.Stub("avahi-resolve", `printf '%s\t`+lgIP+`\n' "$3"`)
+	h.Stub("evening", `conf="$HOME/`+config+`"
+"$1" -t den vol 12 || exit 10
+cp "$HOME/old.toml" "$conf"
+"$1" -t =den activity movie || exit 11
+"$1" -t =den activity stop || exit 12
+"$1" -t =den activity movie || exit 13
+"$1" -t den mute || exit 14
+grep -q "`+lgIP+`" "$conf" || exit 15
+"$1" -t =den activity stop || exit 16
+"$1" -t =den activity movie || exit 17
+cp "$HOME/another.toml" "$conf"
+"$1" -t =den activity stop && exit 18
+exit 0`)
+	r := h.lab.Run(h.With("BEAM_NO_DISCOVERY="), []contract.Device{tv("lg", lgIP)}, "evening", h.Path("install/bin/rimokon"))
+	if r.Code != 0 || strings.Count(r.Out, "volume 12 -> 28: restored") != 2 || !strings.Contains(r.Err, "the TV or linked speaker changed") {
+		t.Fatalf("exit %d\n%s\n%s", r.Code, r.Out, r.Err)
+	}
+}
+
+// A command saves the MAC address of a TV that's set up without one. That's no change of the TV for an
+// activity that began before. Another TV's MAC address is one.
+func TestAnActivityLearnsTheTVsMAC(t *testing.T) {
+	const conf = "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '" + lgIP + "'\n"
+	h := newHome(t)
+	h.write(conf)
+	h.File("another.toml", conf+"mac = 'aa:bb:cc:dd:ee:ff'\n", 0o600)
+	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
+	h.File("config/beam/scenes/movie", "vol 28\napp netflix\n", 0o644)
+	h.Stub("ip", `[ ! -f "$HOME/known" ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
+	h.Stub("arp", "exit 1")
+	h.Stub("evening", `conf="$HOME/`+config+`"
+"$1" -t den vol 12 || exit 10
+"$1" -t =den activity movie || exit 11
+grep -q mac "$conf" && exit 12
+: > "$HOME/known"
+"$1" -t den mute || exit 13
+grep -q "`+lg.DefaultMAC+`" "$conf" || exit 14
+"$1" -t =den activity stop || exit 15
+"$1" -t =den activity movie || exit 16
+cp "$HOME/another.toml" "$conf"
+"$1" -t =den activity stop && exit 17
+exit 0`)
+	r := h.lab.Run(h.Home, []contract.Device{tv("lg", lgIP)}, "evening", h.Path("install/bin/rimokon"))
+	if r.Code != 0 || !strings.Contains(r.Out, "volume 12 -> 28: restored") || !strings.Contains(r.Err, "the TV or linked speaker changed") {
+		t.Fatalf("exit %d\n%s\n%s", r.Code, r.Out, r.Err)
+	}
+}

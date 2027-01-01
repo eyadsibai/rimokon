@@ -48,7 +48,7 @@ func ljust(s string, n int) string {
 // TV lists it under (the last with that id), or its id.
 func label(s device.Session, id string, apps []device.App) string {
 	if l, ok := s.(device.AppLabeler); ok {
-		return l.AppLabel(id, apps)
+		return textfmt.Printable(l.AppLabel(id, apps))
 	}
 	for i := len(apps) - 1; i >= 0; i-- {
 		if apps[i].ID == id {
@@ -58,7 +58,7 @@ func label(s device.Session, id string, apps []device.App) string {
 			break
 		}
 	}
-	return id
+	return textfmt.Printable(id)
 }
 
 // listApps is beam app with no name: the TV's apps by name, as lgtv apps listed them.
@@ -460,7 +460,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 			if !in.Connected {
 				mark = "   (nothing connected)"
 			}
-			fmt.Fprintf(c.stdout, "%s %s%s\n", ljust(in.ID, 12), in.Label, mark)
+			fmt.Fprintf(c.stdout, "%s %s%s\n", ljust(textfmt.Printable(in.ID), 12), in.Label, mark)
 		}
 		return 0
 	}
@@ -489,7 +489,7 @@ func (c *command) input(ctx context.Context, args []string) int {
 	if err := s.SetInput(ctx, in); err != nil {
 		return c.gone("input", err)
 	}
-	fmt.Fprintf(c.stdout, "switched to %s (%s)\n", in.ID, in.Label)
+	fmt.Fprintf(c.stdout, "switched to %s (%s)\n", textfmt.Printable(in.ID), in.Label)
 	return 0
 }
 

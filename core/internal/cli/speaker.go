@@ -21,6 +21,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The speakers: beam vol, mute and unmute through the speaker linked to the TV (or picked
@@ -90,7 +91,7 @@ func (c *speakerCommand) find(ctx context.Context, look bool) error {
 
 // fail says err in the speaker's voice: exit 1.
 func (c *speakerCommand) fail(err error) int {
-	fmt.Fprintf(c.stderr, "%s: %v\n", c.voice.tool, err)
+	fmt.Fprintf(c.stderr, "%s: %s\n", c.voice.tool, textfmt.PrintableLines(err.Error()))
 	c.logErr = c.logged(err, " (its message is on stderr)")
 	return 1
 }
@@ -320,11 +321,14 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 			out, err = c.sp.(device.SonosCommander).TransportCommand(ctx, name)
 		}
 		if err != nil {
-			fmt.Fprintln(withoutControls{c.stderr}, "Error:", err)
+			f := &withoutControls{w: c.stderr}
+			fmt.Fprintln(f, "Error:", err)
+			f.flush()
 			c.logErr = c.logged(err, " (its message is on stderr)")
 			return 1
 		}
-		if _, err := fmt.Fprint(withoutControls{c.stdout}, out); err != nil {
+		f := &withoutControls{w: c.stdout}
+		if _, err := fmt.Fprint(f, out); err != nil || f.flush() != nil {
 			return 1
 		}
 		return 0
@@ -388,7 +392,7 @@ func onOff(on bool) string {
 
 // die says msg as the bash beam's die does: "beam: <msg>", exit 1.
 func (b *beam) die(msg string) int {
-	fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), msg)
+	fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(msg))
 	return 1
 }
 

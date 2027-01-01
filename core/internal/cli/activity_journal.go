@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
@@ -258,7 +259,7 @@ func (s journalFile) start(ctx context.Context, j *activityLog, a activityIO) er
 }
 
 func (s journalFile) applyStep(ctx context.Context, j *activityLog, step *activityStep, a activityIO) error {
-	if j.Generation != a.generation() {
+	if !schedule.SameIdentity(j.Generation, a.generation()) {
 		return errors.New("activity target or settings changed")
 	}
 	if err := a.check(step.Field, step.Wanted); err != nil {
@@ -280,13 +281,13 @@ func (s journalFile) applyStep(ctx context.Context, j *activityLog, step *activi
 	if err = ctx.Err(); err != nil {
 		return err
 	}
-	if j.Generation != a.generation() {
+	if !schedule.SameIdentity(j.Generation, a.generation()) {
 		step.Outcome = "changed target"
 		return errors.Join(errors.New("activity settings or output changed; left it alone"), s.save(j))
 	}
 	err = a.write(ctx, step.Field, step.Wanted)
 	step.Outcome = "unknown"
-	if err == nil && j.Generation != a.generation() {
+	if err == nil && !schedule.SameIdentity(j.Generation, a.generation()) {
 		err = errors.New("the activity output changed while confirming the write")
 	}
 	if err == nil {
@@ -322,7 +323,7 @@ func (s journalFile) undo(ctx context.Context, j *activityLog, a activityIO, req
 			if err := ctx.Err(); err != nil {
 				return err
 			}
-			if j.Generation != a.generation() {
+			if !schedule.SameIdentity(j.Generation, a.generation()) {
 				return errors.New("activity settings or output changed; left it alone")
 			}
 			observed, err := a.read(ctx, step.Field)
@@ -348,7 +349,7 @@ func (s journalFile) undo(ctx context.Context, j *activityLog, a activityIO, req
 				if err := ctx.Err(); err != nil {
 					return err
 				}
-				if j.Generation != a.generation() {
+				if !schedule.SameIdentity(j.Generation, a.generation()) {
 					step.Outcome = "changed target"
 					return errors.Join(errors.New("changed output; skipped restore"), s.save(j))
 				}
@@ -364,7 +365,7 @@ func (s journalFile) undo(ctx context.Context, j *activityLog, a activityIO, req
 					}
 					ok = current == step.Applied
 					if ok {
-						if j.Generation != a.generation() {
+						if !schedule.SameIdentity(j.Generation, a.generation()) {
 							step.Outcome = "changed target"
 							return errors.Join(errors.New("output changed; left it alone"), s.save(j))
 						}

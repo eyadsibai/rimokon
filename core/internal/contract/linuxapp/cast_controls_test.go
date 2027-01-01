@@ -29,6 +29,7 @@ type looked struct {
 	Launchers       map[string]lookedKey
 	Places          map[string]lookedKey // where the texts are
 	List            lookedKey            // the pad's list, when it scrolls
+	Results         lookedKey            // the list of what a YouTube search found
 }
 
 // lookedKey is a key or a group of them: what it says of itself, and where it is in the window.
@@ -123,6 +124,7 @@ func (s *smoke) withLook() {
         let children = Array.from(item.children)
         if (item.primed !== undefined && item.travelled !== undefined) found.pad = shape(item, item)
         if (item.flickableDirection !== undefined && item.parent.travelled !== undefined) found.list = shape(item, item)
+        if (item.flickableDirection !== undefined && item.parent.formatViews !== undefined) found.results = shape(item, item)
         if (item.mainAction === true && item.toggled !== undefined) found.power = shape(item, item)
         if (item.iconText !== undefined && item.modelData && (item.modelData.available || item.modelData.show))
           found.launchers[item.text] = shape(item, item)
@@ -154,6 +156,11 @@ func (s *smoke) withLook() {
     }
     function testRefreshApps(): void { media.refreshApps(true) }
     function testAsk(): void { media.refresh() }
+    function testFound(results: string): void {
+      let youtube = remoteLoader.item.youtube
+      youtube.ytQuery = results ? "boats" : ""
+      youtube.ytResults = results ? JSON.parse(results).found : []
+    }
     function testFill(surface: string, words: string): int {
       let boxes = testAll(surface).filter(item => item.placeholderText !== undefined)
       boxes.forEach(box => box.text = words)
