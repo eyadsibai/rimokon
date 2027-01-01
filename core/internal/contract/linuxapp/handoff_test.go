@@ -186,7 +186,7 @@ func panelShortcut(t *testing.T, tv string) []string {
 	}
 	script := `const media={canControlTV:true,targeted(args){return ["-t","="+` + string(selected) + `].concat(args)}};
 const windowOpen={running:false};
-const root={windowProblem:"",beamStamp:"checked",requestedWindow:"",requestedToggle:false,openingWindow:false,
+const root={windowProblem:"",windowStamp:"checked",requestedWindow:"",requestedToggle:false,openingWindow:false,
   open(){throw Error("panel reopened")},close(){},checkWindows(){},toggleRemote};
 function openWindow(window,toggle){` + body("function openWindow(window, toggle) {", "\n  }") + `}
 function complete(){` + body("function openCheckedWindow() {", "\n  }") + `}
@@ -205,7 +205,7 @@ console.log(JSON.stringify(windowOpen.command));`
 		t.Fatalf("shortcut handler: %v\n%s", err, out)
 	}
 	var argv []string
-	if err := json.Unmarshal(out, &argv); err != nil || len(argv) == 0 || argv[0] != "beam" {
+	if err := json.Unmarshal(out, &argv); err != nil || len(argv) == 0 || argv[0] != "rimokon" {
 		t.Fatalf("shortcut command %q: %v", out, err)
 	}
 	return argv[1:]

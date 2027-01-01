@@ -14,14 +14,16 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// beam menu [install|remove|print]: the TV's rows in the Omarchy menu, between two markers in
-// ~/.config/omarchy/extensions/omarchy-menu.jsonc. testdata/menu-rows.txt is what beam menu
-// print says (the rows, as the bash beam's jq wrote them).
+// rimokon menu [install|remove|print]: the TV's rows in the Omarchy menu, between two markers in
+// ~/.config/omarchy/extensions/omarchy-menu.jsonc. testdata/menu-rows.txt is what rimokon menu
+// print says.
 
 const (
 	menuFile = ".config/omarchy/extensions/omarchy-menu.jsonc"
-	begin    = "  // >>> beam-tv — managed by `beam menu`, do not edit between the markers\n"
-	end      = "  // <<< beam-tv\n"
+	begin    = "  // >>> rimokon — managed by `rimokon menu`, do not edit between the markers\n"
+	end      = "  // <<< rimokon\n"
+	oldBegin = "  // >>> beam-tv — managed by `beam menu`, do not edit between the markers\n" // v0.13's
+	oldEnd   = "  // <<< beam-tv\n"
 	added    = "added a TV submenu to the Omarchy menu\n"
 	removed  = "removed the TV entries from the Omarchy menu\n"
 	noRows   = "the Omarchy menu has no TV entries\n"
@@ -81,15 +83,14 @@ func TestMenu_InstallIntoNothing(t *testing.T) {
 	}
 }
 
-// Someone's own rows stay as they were, before the last closing brace; the TV's from before
-// (and from before the rename, omarchy-tv-remote's) go
+// Someone's own rows stay as they were, before the last closing brace; the TV's from before go,
+// and so do v0.13's, which ran the command by its old name
 func TestMenu_InstallBesideOthers(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	mine := "{\n  // my own\n  \"music\": {\"label\": \"Music\"},\n"
 	tail := "  \"x\": {\"a\": {}}\n}  \n\n\n"
-	withMenu(t, h, mine+begin+"  \"tv\": {\"old\": 1},\n"+end+"// >>> omarchy-tv-remote\n  \"tv.old\": {},\n"+
-		"// <<< omarchy-tv-remote\n"+tail)
+	withMenu(t, h, mine+begin+"  \"tv\": {\"old\": 1},\n"+end+oldBegin+"  \"tv.old\": {},\n"+oldEnd+tail)
 	h.Beam("menu").Want(0, added, "")
 	want := mine + "  \"x\": {\"a\": {}}\n" + begin + rows(t) + end + "}  \n"
 	if got := menu(t, h); got != want {
@@ -230,13 +231,20 @@ func TestMenu_InstallRemoveRoundtrip(t *testing.T) {
 	}
 }
 
+// The rows v0.13 wrote run a command that's gone: installing replaces them, removing takes them out
 func TestMenu_OnlyTheOldBlock(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	withMenu(t, h, "{\n  // >>> omarchy-tv-remote\n  \"tv\": {},\n  // <<< omarchy-tv-remote\n  \"x\": {},\n}\n")
+	old := "{\n" + oldBegin + "  \"tv\": {},\n" + oldEnd + "  \"x\": {},\n}\n"
+	withMenu(t, h, old)
 	h.Beam("menu", "install").Want(0, added, "")
 	if got, want := menu(t, h), "{\n  \"x\": {},\n"+begin+rows(t)+end+"}\n"; got != want {
 		t.Errorf("menu = %q, want %q", got, want)
+	}
+	withMenu(t, h, old)
+	h.Beam("menu", "remove").Want(0, removed, "")
+	if got, want := menu(t, h), "{\n  \"x\": {},\n}\n"; got != want {
+		t.Errorf("removed, menu = %q, want %q", got, want)
 	}
 }
 
@@ -249,31 +257,105 @@ func TestMenu_TheLog(t *testing.T) {
 	logLine(t, h, regexp.QuoteMeta("beam ERROR [")+`\d+\] menu add: exit 1 in \S+: usage: rimokon menu \[install\|remove\]`)
 }
 
-func TestMenuRemoteUsesInstalledPlugin(t *testing.T) {
+type menuItem struct{ When, Checked, Action string }
+
+func menuItems(t *testing.T, h *contract.Home) map[string]menuItem {
+	t.Helper()
+	r := h.Beam("menu", "print")
+	r.Want(0, rows(t), "")
+	var items map[string]menuItem
+	must(t, json.Unmarshal([]byte("{"+strings.TrimSuffix(strings.TrimSpace(r.Out), ",")+"}"), &items))
+	return items
+}
+
+// What each row runs, with no widget on the bar and no command under the old name: the remote and
+// the caster open by themselves. When a command fails, a notification has the last line it said.
+func TestMenu_EveryRowRunsRimokon(t *testing.T) {
+	t.Parallel()
 	h := contract.New(t)
-	result := h.Beam("menu", "print")
-	result.Want(0, rows(t), "")
-	var items map[string]struct{ Action string }
-	text := strings.TrimSpace(result.Out)
-	if err := json.Unmarshal([]byte("{"+strings.TrimSuffix(text, ",")+"}"), &items); err != nil {
-		t.Fatal(err)
+	items := menuItems(t, h)
+	h.ForbidTools("beam", "cast", "omarchy", "omarchy-shell")
+	h.Stub("rimokon", `printf 'rimokon %s\n' "$*" >> "$HOME/asked"; echo "what it did"; echo "rimokon: why not" >&2; [ ! -e "$HOME/fails" ]`)
+	h.Stub("omarchy-launch-floating-terminal-with-presentation", `printf 'in a terminal: %s\n' "$*" >> "$HOME/asked"`)
+	h.Stub("notify-send", `printf 'said: %s\n' "$*" >> "$HOME/asked"`)
+	quiet := map[string]string{"tv.remote": "remote --window", "tv.cast": "cast --window", "tv.on": "tv on", "tv.off": "tv off",
+		"tv.screen.extend": "screen extend", "tv.screen.mirror": "screen mirror", "tv.screen.off": "screen off"}
+	terminal := map[string]string{"tv.setup": "setup", "tv.devmode": "devmode status", "tv.firewall": "firewall"}
+	run := func(row string) string {
+		t.Helper()
+		_ = os.Remove(h.Path("asked"))
+		process := h.Script(items[row].Action)
+		process.CloseInput()
+		process.Wait().Want(0, "", "")
+		b, err := os.ReadFile(h.Path("asked"))
+		must(t, err)
+		return string(b)
 	}
-	h.Stub("omarchy-shell", `printf '%s\n' "$*"`)
-	for _, tc := range []struct{ list, plugin string }{
-		{`[{"id":"eyad.rimokon","enabled":true}]`, "eyad.rimokon"},
-		{`[{"id":"eyad.rimokon","enabled":false},{"id":"eyad.beam","enabled":true}]`, "eyad.beam"},
-	} {
-		h.Stub("omarchy", `echo '`+tc.list+`'`)
-		for _, action := range []struct{ row, verb string }{{"tv.remote", "remote"}, {"tv.cast", "caster"}} {
-			process := h.Script(items[action.row].Action)
-			process.CloseInput()
-			process.Wait().Want(0, tc.plugin+" "+action.verb+"\n", "")
+	for row, item := range items {
+		if item.Action == "" {
+			continue // a submenu
+		}
+		want := "rimokon " + quiet[row] + "\n"
+		if terminal[row] != "" {
+			want = "in a terminal: rimokon " + terminal[row] + "\n"
+		} else if quiet[row] == "" {
+			t.Errorf("nothing says what %s runs", row)
+			continue
+		}
+		if got := run(row); got != want {
+			t.Errorf("%s ran %q, want %q", row, got, want)
 		}
 	}
-	// A menu written by the new CLI also works when the user rolls back to a
-	// version of beam that doesn't offer --widget-status id.
-	h.Stub("beam", `echo "unknown argument"; exit 2`)
-	process := h.Script(items["tv.remote"].Action)
-	process.CloseInput()
-	process.Wait().Want(0, "eyad.beam remote\n", "")
+	h.File("fails", "", 0o600)
+	for row, command := range quiet {
+		if got, want := run(row), "rimokon "+command+"\nsaid: -u critical TV rimokon: why not\n"; got != want {
+			t.Errorf("%s failed: %q, want %q", row, got, want)
+		}
+	}
+}
+
+// A row that can't do anything here isn't shown: no Rimokon, no app or Quickshell for the windows.
+func TestMenu_RowsThatCantWorkAreLeftOut(t *testing.T) {
+	t.Parallel()
+	h := contract.New(t)
+	items := menuItems(t, h)
+	shown := func(row string, want bool) {
+		t.Helper()
+		process := h.Script(items[row].When)
+		process.CloseInput()
+		if got := process.Wait(); (got.Code == 0) != want {
+			t.Errorf("%s: shown %v, want %v (%+v)", row, got.Code == 0, want, got)
+		}
+	}
+	h.ForbidTools("beam")
+	h.Stub("rimokon", `case "$*" in "remote --window --check"|"cast --window --check") exit "$(cat "$HOME/windows")" ;; *) exit 99 ;; esac`)
+	for code, want := range map[string]bool{"0": true, "4": false, "5": false} {
+		h.File("windows", code, 0o600)
+		shown("tv.remote", want)
+		shown("tv.cast", want)
+	}
+	shown("tv", true)
+	must(t, os.Remove(h.Path("bin/rimokon")))
+	shown("tv", false)
+}
+
+// A new install's keys are in rimokon, and one from before the new name may still have them in beam.
+func TestMenu_DeveloperModeIsOfferedWithASavedToken(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		folder string
+		code   int
+	}{{"", 1}, {"rimokon", 0}, {"beam", 0}} {
+		h := contract.New(t)
+		if tc.folder != "" {
+			keys := filepath.Join("config", tc.folder, "keys")
+			must(t, os.MkdirAll(h.Path(keys), 0o700))
+			h.File(filepath.Join(keys, "living.lg-devmode-token"), "token", 0o600)
+		}
+		process := h.Script(menuItems(t, h)["tv.devmode"].When)
+		process.CloseInput()
+		if got := process.Wait(); got.Code != tc.code || got.Out != "" || got.Err != "" {
+			t.Errorf("a token in %q: %+v, want exit %d", tc.folder, got, tc.code)
+		}
+	}
 }

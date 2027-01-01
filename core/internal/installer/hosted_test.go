@@ -326,14 +326,14 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 		writeFile(t, f.homePath(".config/beam/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
 		f.ok()
 		wantAbsent(t, f.homePath(".config/rimokon"))
-		if data, err := os.ReadFile(menu); err != nil || !strings.Contains(string(data), "beam-tv") {
+		if data, err := os.ReadFile(menu); err != nil || !strings.Contains(string(data), ">>> rimokon") {
 			t.Errorf("menu was not installed: %q (%v)", data, err)
 		}
 		if _, err := os.Stat(restarted); err != nil {
 			t.Errorf("dummy restart was not called: %v", err)
 		}
 		f.ok("--uninstall")
-		if data, err := os.ReadFile(menu); err != nil || strings.Contains(string(data), "beam-tv") {
+		if data, err := os.ReadFile(menu); err != nil || strings.Contains(string(data), "rimokon") {
 			t.Errorf("menu was not removed: %q (%v)", data, err)
 		}
 	})
