@@ -133,7 +133,7 @@ func closeApp(tv *TV, id string) error {
 	if err == nil || !dial || !errors.As(err, &te) || !strings.HasPrefix(te.text, "403") {
 		return err
 	}
-	if dialStop(tv.host, name, 5*time.Second) != nil {
+	if dialStop(context.Background(), tv.host, name, 5*time.Second) != nil {
 		return err
 	}
 	return nil

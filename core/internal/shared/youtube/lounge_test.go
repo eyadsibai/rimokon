@@ -82,15 +82,60 @@ func fakeLounge(t *testing.T) func() []string {
 
 func TestPlayOn(t *testing.T) {
 	told := fakeLounge(t)
-	ok, err := PlayOn("screen-1", "Beam", "dQw4w9WgXcQ", 0, time.Now().Add(5*time.Second), func() { t.Error("told twice") })
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	q, opening, err := Bind(ctx, "screen-1", "Beam", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ok, err := PlayOn(ctx, q, opening, "dQw4w9WgXcQ", 0, func() error { t.Error("told twice"); return nil })
 	if got := told(); !ok || err != nil || !slices.Equal(got, []string{"dQw4w9WgXcQ"}) {
 		t.Errorf("PlayOn: %v %v, told %q", ok, err, got)
 	}
 	// a lounge that isn't there: urllib's words, never the link
 	Lounge = "http://127.0.0.1:9/api/lounge"
-	if _, err := PlayOn("screen-1", "Beam", "dQw4w9WgXcQ", 0, time.Now().Add(time.Second), func() {}); err == nil ||
+	_, _, err = Bind(ctx, "screen-1", "Beam", "", "")
+	if _, told := PlayOn(ctx, q, nil, "dQw4w9WgXcQ", 0, func() error { return nil }); told == nil || err == nil || told.Error() != err.Error() ||
 		!strings.HasPrefix(err.Error(), "<urlopen error ") || strings.Contains(err.Error(), "127.0.0.1:9") {
-		t.Errorf("no lounge: %v", err)
+		t.Errorf("no lounge: %v, and %v", err, told)
+	}
+}
+
+// Before it tells the app again, PlayOn asks, and what it's told then ends it: nothing is sent after that.
+// So does the end of ctx.
+func TestPlayOnStops(t *testing.T) {
+	old := Resend
+	Resend = 0
+	defer func() { Resend = old }()
+	stop := errors.New("nobody is there")
+	for _, c := range []struct {
+		name string
+		want error
+	}{{"asked", stop}, {"ctx", context.Canceled}} {
+		t.Run(c.name, func(t *testing.T) {
+			told := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Query().Get("RID") != "rpc" {
+					told++
+				}
+			}))
+			defer srv.Close()
+			was := Lounge
+			Lounge = srv.URL
+			defer func() { Lounge = was }()
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			ok, err := PlayOn(ctx, nil, nil, "dQw4w9WgXcQ", 0, func() error {
+				if c.want == stop {
+					return stop
+				}
+				cancel()
+				return nil
+			})
+			if ok || err == nil || c.want == stop && err != stop || told != 1 {
+				t.Errorf("PlayOn: %v, %v, told %d times", ok, err, told)
+			}
+		})
 	}
 }
 
