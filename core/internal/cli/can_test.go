@@ -110,8 +110,8 @@ func TestWhatAKindCantDo(t *testing.T) {
 			"peek":                   {about.Screenshots, "take a screenshot"},
 			"tv screen off":          {about.Blanks, "turn its screen off or on"},
 			"tv devmode status":      {about.DevMode, "renew a developer mode"},
-			"play":                   {about.MediaKeys, "play, pause or stop what's on it"},
-			"stop":                   {about.MediaKeys, "play, pause or stop what's on it"},
+			"play":                   {about.MediaKeys, "play or pause what's on it"},
+			"stop":                   {about.Stops, "stop what's on it"},
 			"rew":                    {about.Winds, "wind what's on it"},
 			"tv next":                {about.Skips, "skip to another track"},
 			// whatever the command was given: no usage line first

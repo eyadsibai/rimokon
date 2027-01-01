@@ -130,7 +130,8 @@ type Kind struct {
 
 	// What it can do. Its driver, or the session, has the interface named, or doesn't refuse the call.
 	Remote           bool                   // its keys (Session.Key): it's more than something to cast to
-	MediaKeys        bool                   // MediaKeys: play, pause and stop
+	MediaKeys        bool                   // MediaKeys: play and pause
+	Stops            bool                   // MediaKeys: stop too
 	Winds            bool                   // MediaKeys: ff and rew too
 	Skips            bool                   // MediaKeys: next and prev too
 	TitleLink        func(shows.Title) bool // A saved title this TV can ask the app to open, besides YouTube.

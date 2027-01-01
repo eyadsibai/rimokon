@@ -150,7 +150,7 @@ func TestWhatATVCantDo(t *testing.T) {
 		{func(c *command) int { return c.gridType(bg, []string{"hi"}) }, "type on an app's letter grid"},
 		{func(c *command) int { return c.shot(bg, nil) }, "take a screenshot"},
 		{func(c *command) int { return c.peek(bg, nil) }, "take a screenshot"},
-		{func(c *command) int { return c.media(bg, "play") }, "play, pause or stop what's on it"},
+		{func(c *command) int { return c.media(bg, "play") }, "play or pause what's on it"},
 		{func(c *command) int { return c.devmodeOn(bg, c.drv, nil) }, "renew a developer mode"},
 	} {
 		if code, _, errOut := runOn(t, bareTV{}, c.f); code != 2 || errOut != "rimokon: the den (fake) can't "+c.what+"\n" {

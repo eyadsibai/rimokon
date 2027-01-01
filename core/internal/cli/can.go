@@ -124,10 +124,12 @@ func mediaAbility(action string) ability {
 	switch action {
 	case "ff", "rew":
 		return ability{"wind what's on it", func(k device.Kind) bool { return k.Winds }}
+	case "stop":
+		return ability{"stop what's on it", func(k device.Kind) bool { return k.Stops }}
 	case "next", "prev":
 		return ability{"skip to another track", func(k device.Kind) bool { return k.Skips }}
 	}
-	return ability{"play, pause or stop what's on it", func(k device.Kind) bool { return k.MediaKeys }}
+	return ability{"play or pause what's on it", func(k device.Kind) bool { return k.MediaKeys }}
 }
 
 // cant is what a TV of this kind can't do of what o with these arguments asks for: "" when it can.

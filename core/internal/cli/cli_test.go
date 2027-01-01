@@ -433,6 +433,7 @@ func (l lateTV) SearchYouTube(context.Context, string, func(string)) (string, er
 // A Ctrl-C as a command ends is never caught and dropped: beam ends by it, so that a loop
 // running beam stops.
 func TestCtrlCAsACommandEnds(t *testing.T) {
+	takeSignals(t)
 	for name, run := range map[string]func(c *command) int{
 		"pipe":   func(c *command) int { return c.pipe(context.Background(), nil) },
 		"remote": func(c *command) int { return c.remote(context.Background()) },

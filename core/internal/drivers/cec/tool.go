@@ -36,7 +36,7 @@ func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out
 	case "find":
 		return d.find(ctx, args, out)
 	}
-	return device.Errorf(device.ErrCantDo, "unknown command "+textfmt.Repr(verb)+"; see: rimokon tv --help")
+	return device.Unsupported(verb)
 }
 
 // find lists the adapters cec-client finds (cec-client -l, with the adapter held, as no

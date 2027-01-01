@@ -383,8 +383,6 @@ TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
 = pair: pair with a TV
   rimokon tv pair [ip]         (re)pair; accept the prompt on the TV. With an address: the
                                TV there, which becomes the current one once it's paired
-= find: look for TVs on the network
-  rimokon tv find              look for TVs on the local network (rimokon discover)
 = host: the TV's address
   rimokon tv host              print the TV's address
 

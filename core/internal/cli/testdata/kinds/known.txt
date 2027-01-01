@@ -310,14 +310,14 @@ explain stop
     tv, box, <kind>, default, configured, unknown
     command capability depends on the selected TV and its runtime state
     no pairing key for box is saved on this computer; if it isn't paired yet, run: rimokon -t box pair
-  roku chromecast cec:
-    exit 0, stop stop
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
-  dlna:
+  roku dlna:
     exit 2, stop stop
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
+  chromecast cec:
+    exit 0, stop stop
+    tv, box, <kind>, default, configured, unknown
+    command capability depends on the selected TV and its runtime state
   unknown:
     exit 1, stop stop
     the selected TV has an unknown kind
@@ -868,14 +868,14 @@ explain tv stop
     tv, box, <kind>, default, configured, unknown
     command capability depends on the selected TV and its runtime state
     no pairing key for box is saved on this computer; if it isn't paired yet, run: rimokon -t box pair
-  roku chromecast cec:
-    exit 0, tv stop
-    tv, box, <kind>, default, configured, unknown
-    command capability depends on the selected TV and its runtime state
-  dlna:
+  roku dlna:
     exit 2, tv stop
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
+  chromecast cec:
+    exit 0, tv stop
+    tv, box, <kind>, default, configured, unknown
+    command capability depends on the selected TV and its runtime state
   unknown:
     exit 1, tv tv
     the selected TV has an unknown kind

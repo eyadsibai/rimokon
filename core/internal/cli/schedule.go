@@ -325,7 +325,7 @@ func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) 
 			return schedule.Action{}, invalid
 		}
 	case "play", "pause", "stop":
-		if sel.Type != "tv" || !device.About(kind).MediaKeys || len(arg) != 0 {
+		if sel.Type != "tv" || !mediaAbility(a.Command).has(device.About(kind)) || len(arg) != 0 {
 			return schedule.Action{}, invalid
 		}
 	case "vol", "volume":
