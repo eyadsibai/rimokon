@@ -217,8 +217,15 @@ struct AppTests {
         Fake.answer(volume: 12, app: "hdmi2", strip: Fake.hdmi)
         try await asked(remote)
         try check(remote.offers("inputs") && !remote.offers("search_youtube"), "an input has no inputs: \(remote.strip)")
+        Fake.answer(volume: 12, app: "com.webos.app.btspeakerapp", strip: Fake.basic,
+                    screenName: "Sound Share (Bluetooth speaker)", builtin: "soundShare")
+        try await asked(remote)
+        let share = Locale.current.language.languageCode?.identifier == "ar"
+            ? "مشاركة الصوت (مكبّر صوت بلوتوث)" : "Sound Share (Bluetooth speaker)"
+        try check(remote.statusLine.contains(share), "missing screen label")
         Fake.answer(volume: 12, app: "netflix", strip: Fake.basic)
         try await asked(remote)
+        try check(!remote.statusLine.contains(share), "the last screen stayed after an app change")
         try check(!remote.offers("inputs") && !remote.offers("search_youtube"), "the keys of what was on before are there")
         Fake.answer(volume: 12, app: "youtube.leanback.v4") // an older rimokon doesn't say
         try await asked(remote)
@@ -748,7 +755,7 @@ enum Fake {
     /// if any, isn't linked to it.
     static func answer(tv: String = "living", kind: String = "lg", volume: Int, muted: Bool = false,
                        speaker: [String: Any] = [:], schedule: [String: Any] = [:], app: String = "", strip: [String: Any] = [:],
-                       others: [String] = []) {
+                       screenName: String = "", builtin: String = "", others: [String] = []) {
         var set: [String: Any] = ["id": tv, "backend": kind, "reachable": true, "on": true, "power": "Active",
                                   "volume": volume, "muted": muted]
         if kind == "lg" {
@@ -757,6 +764,7 @@ enum Fake {
         }
         if !schedule.isEmpty { set["schedule"] = schedule }
         if !app.isEmpty { set["app"] = app }
+        if !screenName.isEmpty { set["app_name"] = screenName; set["app_builtin"] = builtin }
         let tvs: [[String: Any]] = [["id": "living", "kind": kind, "host": "tv", "current": true]]
             + others.map { id -> [String: Any] in ["id": id, "kind": kind, "host": id, "current": false] }
         let speakers: [[String: Any]] = [["id": "kitchen", "kind": "sonos"]]

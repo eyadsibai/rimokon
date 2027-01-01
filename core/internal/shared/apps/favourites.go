@@ -213,9 +213,13 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 	return py.NewObject().Set("tv", tvName).Set("kind", kind).Set("checked", checked).Set("apps", list)
 }
 
+// SoundShare is a screen, not evidence that another device is connected.
+const SoundShare = "com.webos.app.btspeakerapp"
+
 // BuiltIn are the webOS screens that aren't apps: id to {translation key, English name}.
 // The Omarchy bar shows the translation (service.app.<key>), the Mac app the English.
 var BuiltIn = map[string][2]string{
+	SoundShare:                     {"soundShare", "Sound Share (Bluetooth speaker)"},
 	"com.webos.app.miracast":       {"screenShare", "Screen Share"},
 	"com.palmdts.devmode":          {"devMode", "Developer Mode"},
 	"com.webos.app.livetv":         {"liveTv", "Live TV"},

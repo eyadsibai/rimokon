@@ -14,6 +14,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
@@ -255,6 +256,9 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	st.Answered.App = true
 	if py.Truthy(app.Get("appId")) {
 		st.App = py.Str(app.Get("appId"))
+		if st.App == apps.SoundShare && st.Answered.Power && !powerOn(st.Power) {
+			st.App = ""
+		}
 	}
 	if st.Volume, err = s.Volume(ctx); err != nil {
 		return st, err
@@ -576,7 +580,9 @@ func (s *session) launchWithContent(ctx context.Context, app device.App, params 
 	if py.Truthy(r.Get("id")) {
 		opened = py.Str(r.Get("id"))
 	}
-	noteLaunch(s.tv.conf, opened, before)
+	if opened != apps.SoundShare { // only a live remote can vouch for the previous input
+		noteLaunch(s.tv.conf, opened, before)
+	}
 	return nil
 }
 
