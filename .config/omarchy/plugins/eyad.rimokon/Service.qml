@@ -16,7 +16,7 @@ Item {
 
   property bool loaded: false
   property var tv: ({})
-  // The speaker linked to the TV (Sonos, HEOS or MusicCast), from beam status's "speaker"
+  // The speaker linked to the TV, from beam status's "speaker"
   property var sonos: ({})
   property var screen: ({})
   property var scenes: []
@@ -55,9 +55,8 @@ Item {
   // Volume is the speaker's when one is linked, else the TV's own speakers,
   // the same as `beam vol`.
   readonly property bool hasSonos: !!sonos.host
-  // What to call it: the brand people see on the box
-  function brandOf(kind) { return ({ heos: "HEOS", musiccast: "MusicCast" })[String(kind || "")] || "Sonos" }
-  readonly property string speakerBrand: brandOf(sonos.kind)
+  // What to call it: its kind's own name, which beam says
+  readonly property string speakerBrand: String(sonos.kind_name || "")
   // A speaker picked, or the only kind of device there is, is pinned just as a TV is.
   readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")
   readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !migrationPending && !speakerGone : canControlTV
@@ -65,12 +64,17 @@ Item {
   readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)
   readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume
   readonly property int volume: _volume >= 0 ? _volume : (_reportedVolume === undefined || _reportedVolume === null ? 0 : _reportedVolume)
+  readonly property bool volumeKnown: _volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null
+  // The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
+  readonly property string volumeText: !volumeReachable ? "—" : volumeKnown ? Commons.I18n.formatNumber(volume)
+      : sonos.volume_minimum === true ? strings.t("service.volumeMin")
+      : typeof sonos.volume_db === "number" ? strings.t("service.volumeDb").arg(Commons.I18n.formatNumber(sonos.volume_db, 1)) : "—"
   // What the TV can do, as Rimokon says it. An older Rimokon says only the TV's kind: older is what that meant.
   function tvCan(what, older) { return tv["can_" + what] === undefined ? older : tv["can_" + what] === true }
   readonly property bool tvCasts: tvCan("cast", tv.backend !== "cec")
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);
-  // without one, the volume can only step up and down.
-  readonly property bool volumeLevel: hasSonos || tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
+  // without one, the volume can only step up and down, as a receiver's does.
+  readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
   readonly property bool screenActive: _screenActive === -1 ? screen.active === true : _screenActive === 1
   readonly property string screenMode: String(screen.mode || "")
   readonly property string screenOutput: String(screen.output || "")
@@ -190,7 +194,7 @@ Item {
     if (speakerMode && !sonosReachable) parts.push(speakerState)
     // Only mention the speaker when one is set up.
     else if (hasSonos) {
-      if (sonosReachable) parts.push(sonosMuted ? strings.t("service.speakerMuted").arg(speakerBrand) : strings.t("service.speakerVolume").arg(speakerBrand).arg(Commons.I18n.formatNumber(volume)))
+      if (sonosReachable) parts.push(sonosMuted ? strings.t("service.speakerMuted").arg(speakerBrand) : volumeText === "—" ? speakerBrand : strings.t("service.speakerVolume").arg(speakerBrand).arg(volumeText))
       else parts.push(strings.t("service.speakerNotFound").arg(speakerBrand))
     }
     if (screenActive) parts.push(strings.t("service.screen").arg(screenSummary))
@@ -233,7 +237,7 @@ Item {
   // What to call a speaker: as a TV, with its brand when a TV has the same name
   function speakerLabel(id) {
     var here = speakers.filter(function(s) { return s.id === id })[0] || sonos
-    return tvLabel(id) + (tvs.some(function(t) { return t.id === id }) ? " · " + brandOf(here.kind) : "")
+    return tvLabel(id) + (here.kind_name && tvs.some(function(t) { return t.id === id }) ? " · " + here.kind_name : "")
   }
   // What there is to pick from: the TVs, then the speakers
   readonly property var devices: {
@@ -246,7 +250,7 @@ Item {
     return out.concat(list.map(function(s) {
       var here = s.id === pickedSpeaker, gone = here && speakerGone
       return { type: "speaker", id: s.id, label: gone ? strings.t("service.unavailable").arg(speakerLabel(s.id)) : speakerLabel(s.id),
-               about: s.host ? brandOf(s.kind) + " · " + s.host : "", current: here }
+               about: s.host ? s.kind_name + " · " + s.host : "", current: here }
     }))
   }
   // The speaker a status told of. While one is picked, only word of that one counts.
@@ -461,8 +465,8 @@ Item {
   function nudgeVolume(delta, going) {
     if (!canControlAudio) return
     // From a level nobody said, 0 would be the start: a step then
-    if (volumeLevel && (_volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null)) setVolume(volume + delta)
-    // No level to set (HDMI-CEC or Roku): a step for every press, one at a time. A wheel's don't wait for each
+    if (volumeLevel && volumeKnown) setVolume(volume + delta)
+    // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait for each
     // other: they'd go on after it stopped
     else if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
     else runVolume(["vol", delta > 0 ? "up" : "down"])

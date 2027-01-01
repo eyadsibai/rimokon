@@ -18,10 +18,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// panelLook is what the open panel shows: its texts, its buttons by their words and its switches.
+// panelLook is what the open panel shows: its texts, its buttons by their words (the tooltip of one with
+// only a picture), its switches, and where its sliders stand.
 type panelLook struct {
 	Texts, Buttons []string
 	Switches       int
+	Sliders        []float64
 }
 
 func (l panelLook) has(words ...string) bool {
@@ -112,10 +114,12 @@ ShellRoot {
   Timer {
     interval: 50; repeat: true; running: true
     onTriggered: {
-      let all = shown(), buttons = all.filter(item => item.iconText !== undefined && item.text !== undefined)
+      let all = shown(), named = item => item.text || item.tooltipText
+      let buttons = all.filter(item => item.iconText !== undefined && item.clicked !== undefined && named(item))
       let look = { Texts: all.filter(item => typeof item.text === "string" && item.font !== undefined).map(item => item.text),
-                   Buttons: buttons.map(item => item.text), Switches: all.filter(item => item.toggled !== undefined && item.checked !== undefined).length }
-      let next = wanted[0], button = buttons.find(item => item.text === next)
+                   Buttons: buttons.map(named), Sliders: all.filter(item => item.maximum !== undefined && item.step !== undefined).map(item => item.value),
+                   Switches: all.filter(item => item.toggled !== undefined && item.checked !== undefined).length }
+      let next = wanted[0], button = buttons.find(item => named(item) === next)
       let onIcon = wanted.length > 1 && /^(wheel|middle)/.test(next)
       if (onIcon) button = all.find(item => item.wheelMoved !== undefined && item.iconComponent !== undefined)
       let twice = wanted.length > 1 && /^twice /.test(next)
@@ -166,9 +170,9 @@ ShellRoot {
 }
 
 const (
-	panelKitchen = `"speaker":{"id":"kitchen","kind":"sonos","host":"k","reachable":true,"volume":25,"playback":"PLAYING","can_play_pause":true}`
-	panelOffice  = `"speaker":{"id":"office","kind":"heos","host":"o","reachable":false,"volume":null,"playback":"","can_play_pause":false}`
-	panelRest    = `"speakers":[{"id":"kitchen","kind":"sonos","host":"k"},{"id":"office","kind":"heos","host":"o"}],"setup":{"configured":true}`
+	panelKitchen = `"speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"k","reachable":true,"volume":25,"can_level":true,"playback":"PLAYING","can_play_pause":true}`
+	panelOffice  = `"speaker":{"id":"office","kind":"heos","kind_name":"HEOS","host":"o","reachable":false,"volume":null,"can_level":true,"playback":"","can_play_pause":false}`
+	panelRest    = `"speakers":[{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"k"},{"id":"office","kind":"heos","kind_name":"HEOS","host":"o"}],"setup":{"configured":true}`
 	panelNoTV    = `"tv":{"id":"","reachable":false},"tvs":[],`
 	panelTV      = `"tv":{"id":"den","backend":"lg","reachable":true,"on":true,"volume":12},"tvs":[{"id":"den","kind":"lg","host":"d","default":true}],`
 )
@@ -183,7 +187,7 @@ func TestPanelInAHomeWithOnlySpeakers(t *testing.T) {
 			t.Errorf("look %d: %+v", i, l)
 		}
 	}
-	if !looks[0].has("SPEAKER", "SONOS · PLAYING") || looks[0].has("Play") {
+	if !looks[0].has("SPEAKER", "SONOS · PLAYING") || !slices.Equal(looks[0].Sliders, []float64{25}) || looks[0].has("Play") {
 		t.Errorf("a Sonos that plays: %+v", looks[0])
 	}
 	if l := looks[2]; l.has("Play") || l.has("Pause") || !l.has("HEOS") {
@@ -203,6 +207,32 @@ func TestPanelPicksASpeakerBesideATV(t *testing.T) {
 	}
 	contains(t, calls, "-s =kitchen status --json\n", "-s =kitchen sonos pause\n")
 	excludes(t, calls, "vol ", "mute", " tv ")
+}
+
+// A receiver goes by its own name, with the level that it says: in dB, which no slider can set, so it has a
+// button for each way. What doesn't say its level shows none, and never 0.
+func TestPanelOfAReceiver(t *testing.T) {
+	receiver := func(db, minimum string) string {
+		return `"speaker":{"id":"hall","kind":"denon-avr","kind_name":"Denon/Marantz","host":"h","reachable":true,"volume":null,"can_level":false,` +
+			`"volume_db":` + db + `,"volume_minimum":` + minimum + `,"playback":"","can_play_pause":false},`
+	}
+	home := func(tv, speaker string) string { return "{" + tv + speaker + panelRest + "}" }
+	looks, calls := usePanel(t, map[string]string{"": home(panelTV, receiver("-34.5", "false")), "-after": home(panelTV, receiver("-34", "false"))},
+		[]string{"Volume up"}, "-34.0 dB")
+	if l := looks[0]; !l.has("DENON/MARANTZ", "-34.5 dB", "Volume down", "Mute (m)") || l.has("0") || len(l.Sliders) != 0 {
+		t.Errorf("a receiver at -34.5 dB: %+v", l)
+	}
+	contains(t, calls, "-t =den vol up\n")
+	for _, c := range []struct{ name, status, level string }{
+		{"at its lowest", home(panelTV, receiver("null", "true")), "Min"},
+		{"a receiver that doesn't say", home(panelTV, receiver("null", "false")), "—"},
+		{"a TV that doesn't say", home(strings.Replace(panelTV, `"volume":12`, `"volume":null,"can_level":true`, 1), ""), "—"},
+	} {
+		looks, _ := usePanel(t, map[string]string{"": c.status}, nil, "TV ON")
+		if l := looks[0]; !l.has(c.level) || l.has("0") {
+			t.Errorf("%s: %+v, want %s", c.name, l, c.level)
+		}
+	}
 }
 
 // omarchyShell is where Quickshell and Omarchy are, with what's in its shell's Ui folder. Without

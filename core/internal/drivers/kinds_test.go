@@ -104,8 +104,13 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 }
 
 func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
+	called := map[string]string{}
 	for _, kind := range config.OwnSpeakerKinds {
 		about := device.AboutSpeaker(kind)
+		if other := called[about.Brand]; about.Brand == "" || other != "" {
+			t.Errorf("people would know %s as %q, which is %q too", kind, about.Brand, other)
+		}
+		called[about.Brand] = kind
 		if about.Probe != nil && (about.ProbeMaker == nil || about.ProbeName == "" || about.Port <= 0) {
 			t.Errorf("%s registers an incomplete discovery probe", kind)
 		}

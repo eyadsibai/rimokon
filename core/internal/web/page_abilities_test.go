@@ -120,3 +120,19 @@ process.stdout.write(JSON.stringify(out));
 		t.Errorf("%s, want %s", got, want)
 	}
 }
+
+// A receiver says its level in dB, and the page shows that. One that nobody said isn't 0 (#192).
+func TestPage_ShowsTheLevelAsItsSaid(t *testing.T) {
+	text := pageText(t)
+	out, err := exec.Command("node", "-e", pageSection(t, text, "function levelText(", "function render(")+`
+const said = [{ volume: 25 }, { volume: 0 }, { volume: null }, {}, { volume: null, volume_db: -34.5, volume_minimum: false },
+  { volume: null, volume_db: 0, volume_minimum: false }, { volume: null, volume_db: null, volume_minimum: true }, { volume: null, volume_db: null, volume_minimum: false }];
+process.stdout.write(said.map(levelText).join(", "));
+`).CombinedOutput()
+	if want := "25, 0, –, –, -34.5 dB, 0.0 dB, Min, –"; err != nil || string(out) != want {
+		t.Errorf("%v: %s, want %s", err, out, want)
+	}
+	if !strings.Contains(text, `$("vol").textContent = level;`) {
+		t.Error("the page's level isn't that one")
+	}
+}

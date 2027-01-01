@@ -64,11 +64,18 @@ final class Store: ObservableObject {
     @Published var app = ""
     @Published var appName = ""     // what beam calls the app on screen
     @Published var apps: [AppButton] = []
-    @Published var hasSonos = false   // a speaker (Sonos, HEOS or MusicCast) plays the TV's sound
-    @Published var speakerBrand = "Sonos"
-    @Published var volume: Double = 0
+    @Published var hasSonos = false   // a speaker plays the TV's sound
+    @Published var speakerBrand = ""
+    @Published private var speakerLevels = true   // that one takes a level: a receiver's goes by steps
+    @Published private var level = VolumeLevel(0)
+    var volume: Double {
+        get { level.percent ?? 0 }
+        set { level = VolumeLevel(newValue) }
+    }
     @Published var muted = false
     @Published var volumeReachable = false
+    /// The level as it reads
+    var volumeText: String { volumeReachable ? level.text : "—" }
     @Published var scenes: [Scene] = []
     @Published var tvs: [TVEntry] = []
     @Published private(set) var speakers: [SpeakerEntry] = []
@@ -347,7 +354,7 @@ final class Store: ObservableObject {
             if previousAudioTarget != nil { clearTVAudioHolds() }
             speakerOutput = selectedSpeakerID == reported.entry.id ? reported : nil
             if volumeTask == nil {
-                volume = speakerOutput?.volume ?? 0
+                level = speakerOutput?.level ?? VolumeLevel(0)
                 muted = speakerOutput?.muted ?? false
                 volumeReachable = speakerOutput?.reachable ?? false
             }
@@ -356,7 +363,8 @@ final class Store: ObservableObject {
         }
         speakerOutput = nil
         hasSonos = !sonos.str("host").isEmpty
-        speakerBrand = ["heos": "HEOS", "musiccast": "MusicCast"][sonos.str("kind")] ?? "Sonos"
+        speakerBrand = reported.entry.brand
+        speakerLevels = reported.takesLevel
         // A status request can have sampled the volume before a newer pipe
         // notification. Its other fields remain useful, and another TV's
         // status should still populate its own level.
@@ -366,13 +374,13 @@ final class Store: ObservableObject {
         let holdingVolume = volumeChangePending && (hasSonos || audioTarget == nil || pendingVolumeTarget == audioTarget)
         if !holdingVolume {
             if hasSonos, sonos.bool("reachable") {
-                volume = sonos.num("volume"); muted = sonos.bool("muted"); volumeReachable = true
+                level = reported.level; muted = reported.muted; volumeReachable = true
             } else if audioIsCurrent {
                 if reachable && stepVolumeOnly {
                     volumeReachable = true
                     muted = false // ECP does not report the mute state.
                 } else if reachable, tv["volume"] != nil {
-                    volume = tv.num("volume")
+                    level = VolumeLevel(tv)
                     if !tvMuteInFlight { muted = tv.bool("muted") }
                     volumeReachable = true
                 } else {
@@ -581,13 +589,14 @@ final class Store: ObservableObject {
         }
     }
 
-    // ECP has volume keys but no level. A linked speaker keeps its own slider.
-    var stepVolumeOnly: Bool { !speakerMode && !hasSonos && volumeSteps }
+    // ECP has volume keys but no level, and a receiver's is in dB. Any other speaker keeps its own slider.
+    var stepVolumeOnly: Bool { speakerMode ? speakerOutput?.takesLevel == false : hasSonos ? !speakerLevels : volumeSteps }
 
     func nudgeVolume(_ delta: Double) {
         if stepVolumeOnly {
             guard volumeReachable, delta != 0 else { return }
-            beam(tvArgs(["vol", delta > 0 ? "up" : "down"]), saying: "Volume…")
+            let words = ["vol", delta > 0 ? "up" : "down"]
+            beam(speakerOutput?.args(words) ?? pinned(words, to: tvID), saying: "Volume…")
         } else {
             setVolume(min(100, max(0, volume + delta)))
         }
@@ -595,7 +604,7 @@ final class Store: ObservableObject {
 
     func toggleMute() {
         guard !speakerMode || (speakerOutput?.reachable == true && volumeReachable) else { return }
-        if stepVolumeOnly {
+        if stepVolumeOnly && !speakerMode && !hasSonos {   // ECP doesn't say whether it's muted
             if volumeReachable { beam(tvArgs(["mute"]), saying: "Toggling mute…") }
             return
         }

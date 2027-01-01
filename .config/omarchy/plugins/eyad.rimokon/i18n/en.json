@@ -42,8 +42,8 @@
   "panel.tvOn": "Turn the TV on (p)",
   "panel.tvVolume": "TV VOLUME",
   "panel.unmute": "Unmute (m)",
-  "remote.key.volumeDown": "TV volume down",
-  "remote.key.volumeUp": "TV volume up",
+  "remote.key.volumeDown": "Volume down",
+  "remote.key.volumeUp": "Volume up",
   "service.action.cancelSleep": "Cancelling the sleep timer",
   "service.action.extend": "Extending to the TV screen",
   "service.action.headlessOff": "Removing virtual screen",
@@ -125,5 +125,7 @@
   "service.tvOnApp": "TV on · %1",
   "service.tvScreenOff": "TV on · screen off",
   "service.tvStandby": "TV in standby",
-  "service.unavailable": "%1 · unavailable"
+  "service.unavailable": "%1 · unavailable",
+  "service.volumeDb": "%1 dB",
+  "service.volumeMin": "Min"
 }

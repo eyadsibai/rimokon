@@ -22,7 +22,7 @@ struct DevicePicker: View {
                     Text("\(store.speakerTitle) · unavailable").tag("speaker:" + id)
                 }
                 ForEach(store.speakers) { speaker in
-                    Label("\(speaker.title) · \(speaker.brand)", systemImage: "speaker.wave.2")
+                    Label(speaker.label, systemImage: "speaker.wave.2")
                         .tag("speaker:" + speaker.id)
                 }
             }
@@ -76,12 +76,20 @@ struct SpeakerControls: View {
                 }
                 .buttonStyle(.borderless)
                 .help(store.muted ? "Unmute \(store.speakerTitle)" : "Mute \(store.speakerTitle)")
-                Slider(value: Binding(get: { store.volume }, set: { store.setVolume($0) }), in: 0...100)
-                    .opacity(store.muted ? 0.5 : 1)
-                    .help("Volume of \(store.speakerTitle)")
-                Text(store.volumeReachable ? "\(Int(store.volume))" : "—")
-                    .font(.caption.monospacedDigit())
-                    .frame(width: 26, alignment: .trailing)
+                if store.stepVolumeOnly {
+                    Button { store.nudgeVolume(-1) } label: { Image(systemName: "speaker.minus") }
+                        .accessibilityLabel("Volume down")
+                    Button { store.nudgeVolume(1) } label: { Image(systemName: "speaker.plus") }
+                        .accessibilityLabel("Volume up")
+                    ReceiverLevel()
+                } else {
+                    Slider(value: Binding(get: { store.volume }, set: { store.setVolume($0) }), in: 0...100)
+                        .opacity(store.muted ? 0.5 : 1)
+                        .help("Volume of \(store.speakerTitle)")
+                    Text(store.volumeText)
+                        .font(.caption.monospacedDigit())
+                        .frame(width: 26, alignment: .trailing)
+                }
             }
             .disabled(!store.volumeReachable)
             if store.speakerOutput?.canPlayPause == true {
@@ -95,6 +103,19 @@ struct SpeakerControls: View {
                 }
                 .disabled(store.speakerOutput?.reachable != true || !store.busy.isEmpty)
             }
+        }
+    }
+}
+
+/// What a speaker without a level to set says of it, beside the buttons that step it: "-34.5 dB".
+struct ReceiverLevel: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        if store.speakerMode || store.hasSonos {
+            Text(store.volumeText)
+                .font(.caption.monospacedDigit())
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 }

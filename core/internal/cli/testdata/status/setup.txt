@@ -78,6 +78,7 @@ the default, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": false
         }
@@ -156,7 +157,9 @@ another than the default, with a receiver, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "screen": {},
       "setup": {
@@ -192,6 +195,7 @@ another than the default, with a receiver, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
@@ -210,7 +214,9 @@ another than the default, with a receiver, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "contextual": {
         "mode": "basic",
@@ -269,7 +275,9 @@ another than the default, with a receiver that's gone, --json
         "volume_minimum": false,
         "power": "",
         "input": "",
-        "sound_mode": ""
+        "sound_mode": "",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "screen": {},
       "setup": {
@@ -305,6 +313,7 @@ another than the default, with a receiver that's gone, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
@@ -323,7 +332,9 @@ another than the default, with a receiver that's gone, --json
         "volume_minimum": false,
         "power": "",
         "input": "",
-        "sound_mode": ""
+        "sound_mode": "",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "contextual": {
         "mode": "basic",
@@ -412,6 +423,7 @@ no default, the first, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": false
         }
@@ -520,6 +532,7 @@ a default that isn't there, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": false
         }
@@ -668,7 +681,9 @@ a TV by its address, and only a receiver set up, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "screen": {},
       "setup": {
@@ -679,6 +694,7 @@ a TV by its address, and only a receiver set up, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
@@ -697,7 +713,9 @@ a TV by its address, and only a receiver set up, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "contextual": {
         "mode": "basic",
@@ -752,7 +770,9 @@ only a receiver, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "screen": {},
       "setup": {
@@ -763,6 +783,7 @@ only a receiver, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
@@ -781,7 +802,9 @@ only a receiver, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false
       },
       "contextual": {
         "mode": "speaker",

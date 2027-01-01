@@ -30,7 +30,7 @@ Panel {
   readonly property string speakerGlyph: "󰓃"
   readonly property string deviceGlyph: media.speakerMode ? speakerGlyph : tvGlyph
   readonly property bool deviceOn: media.speakerMode ? media.sonosReachable : media.tvOn
-  readonly property string volumeGlyph: media.muted ? "󰝟" : (media.volume < 34 ? "󰕿" : (media.volume < 67 ? "󰖀" : "󰕾"))
+  readonly property string volumeGlyph: media.muted ? "󰝟" : !media.volumeKnown ? "󰕾" : (media.volume < 34 ? "󰕿" : (media.volume < 67 ? "󰖀" : "󰕾"))
 
   visible: !(hideWhenUnreachable && media.loaded && !media.anyReachable)
   implicitWidth: button.implicitWidth
@@ -539,7 +539,7 @@ Panel {
             onActivated: root.runSetup()
           }
 
-          // The speaker when one is set up (Sonos, HEOS or MusicCast), else the TV's own.
+          // The speaker when one is set up, else the TV's own.
           PanelSectionHeader {
             visible: !media.missingCli && !media.needsSetup
             text: !media.hasSonos ? strings.t("panel.tvVolume")
@@ -573,12 +573,12 @@ Panel {
               step: 2
               integer: true
               value: media.volume
-              opacity: media.muted ? 0.5 : 1.0
+              opacity: media.muted || !media.volumeKnown ? 0.5 : 1.0
               onReleased: function(v) { media.setVolume(v) }
               onRightClicked: media.toggleMute()
             }
 
-            // No level to show (HDMI-CEC without an audio system): step it instead
+            // No level to set (HDMI-CEC without an audio system, or a receiver): step it instead
             PanelActionButton {
               visible: !media.volumeLevel
               iconText: "󰝞"
@@ -601,12 +601,12 @@ Panel {
 
             Text {
               textFormat: Text.PlainText
-              text: media.volumeReachable && media.volumeLevel ? Commons.I18n.formatNumber(media.volume) : "—"
+              text: media.volumeText
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.bodySmall
               horizontalAlignment: Text.AlignRight
-              Layout.preferredWidth: Style.space(26)
+              Layout.preferredWidth: Math.max(Style.space(26), implicitWidth)
               Layout.alignment: Qt.AlignVCenter
             }
           }

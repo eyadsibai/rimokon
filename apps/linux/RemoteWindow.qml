@@ -243,7 +243,7 @@ FloatingWindow {
     return out
   }
 
-  readonly property string volumeGlyph: svc.muted ? "󰝟" : (svc.volume < 34 ? "󰕿" : (svc.volume < 67 ? "󰖀" : "󰕾"))
+  readonly property string volumeGlyph: svc.muted ? "󰝟" : !svc.volumeKnown ? "󰕾" : (svc.volume < 34 ? "󰕿" : (svc.volume < 67 ? "󰖀" : "󰕾"))
 
   function send(line) { endHold(); write(line) }
   function write(line) {
@@ -536,7 +536,7 @@ FloatingWindow {
             step: 2
             integer: true
             value: win.svc.volume
-            opacity: win.svc.muted ? 0.5 : 1.0
+            opacity: win.svc.muted || !win.svc.volumeKnown ? 0.5 : 1.0
             onReleased: function(v) { win.svc.setVolume(v) }
             onRightClicked: win.svc.toggleMute()
             HoverHandler { id: volumeHover }
@@ -546,16 +546,34 @@ FloatingWindow {
               fontFamily: win.fontFamily
             }
           }
-          // No level to show (HDMI-CEC without an audio system): the keys below step it
+          // No level to set: a receiver is stepped here, and a TV by the keys below
+          IconButton {
+            visible: !win.svc.volumeLevel && win.svc.hasSonos
+            iconText: "󰝞"
+            tooltipText: strings.t("remote.volumeDown")
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            Layout.alignment: Qt.AlignVCenter
+            onClicked: win.svc.nudgeVolume(-1)
+          }
+          IconButton {
+            visible: !win.svc.volumeLevel && win.svc.hasSonos
+            iconText: "󰝝"
+            tooltipText: strings.t("remote.volumeUp")
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            Layout.alignment: Qt.AlignVCenter
+            onClicked: win.svc.nudgeVolume(1)
+          }
           Item { visible: !win.svc.volumeLevel; Layout.fillWidth: true }
           Text {
             textFormat: Text.PlainText
-            text: win.svc.volumeReachable && win.svc.volumeLevel ? I18n.formatNumber(win.svc.volume) : "—"
+            text: win.svc.volumeText
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
             horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: Style.space(26)
+            Layout.preferredWidth: Math.max(Style.space(26), implicitWidth)
             Layout.alignment: Qt.AlignVCenter
           }
         }

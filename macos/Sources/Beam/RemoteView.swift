@@ -170,10 +170,11 @@ private struct TVRemoteView: View {
                     .accessibilityLabel("Volume down")
                 Button { store.nudgeVolume(1) } label: { Image(systemName: "speaker.plus") }
                     .accessibilityLabel("Volume up")
+                ReceiverLevel()
             } else {
                 Slider(value: Binding(get: { store.volume }, set: { store.setVolume($0) }), in: 0...100)
                     .help("Volume (+ / −)")
-                Text(store.volumeReachable ? "\(Int(store.volume))" : "—")
+                Text(store.volumeText)
                     .font(.caption.monospacedDigit()).frame(width: 26, alignment: .trailing)
             }
         }

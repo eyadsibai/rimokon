@@ -3,15 +3,33 @@ import Foundation
 struct SpeakerEntry: Identifiable, Hashable {
     let id: String
     let kind: String
+    /// What people call its kind, as beam says it
+    let brand: String
 
     var title: String { id.replacingOccurrences(of: "_", with: " ").capitalized }
-    var brand: String {
-        ["sonos": "Sonos", "heos": "HEOS", "musiccast": "MusicCast"][kind] ?? kind
-    }
+    var label: String { brand.isEmpty ? title : title + " · " + brand }
 
     init(_ row: [String: Any]) {
         id = row.str("id").isEmpty ? row.str("name") : row.str("id")
         kind = row.str("kind")
+        brand = row.str("kind_name")
+    }
+}
+
+/// A level, as a status has it: from 0 to 100, or a receiver's own, in dB. One that nobody said isn't 0.
+struct VolumeLevel {
+    let percent: Double?
+    let text: String
+
+    init(_ percent: Double) {
+        self.percent = percent
+        text = "\(Int(percent))"
+    }
+
+    init(_ row: [String: Any]) {
+        percent = (row["volume"] as? NSNumber)?.doubleValue
+        let own = (row["volume_db"] as? NSNumber).map { String(format: "%.1f dB", $0.doubleValue) }
+        text = percent.map { "\(Int($0))" } ?? (row.bool("volume_minimum") ? "Min" : own ?? "—")
     }
 }
 
@@ -19,7 +37,9 @@ struct SpeakerEntry: Identifiable, Hashable {
 struct SpeakerOutput {
     let entry: SpeakerEntry
     let reachable: Bool
-    let volume: Double
+    let level: VolumeLevel
+    /// A receiver's goes by steps only
+    let takesLevel: Bool
     let muted: Bool
     let playback: String
     let canPlayPause: Bool
@@ -27,10 +47,11 @@ struct SpeakerOutput {
     init(_ row: [String: Any]) {
         entry = SpeakerEntry(row)
         reachable = row.bool("reachable")
-        volume = row.num("volume")
+        level = VolumeLevel(row)
+        takesLevel = row.can("level")
         muted = row.bool("muted")
         playback = row.str("playback")
-        canPlayPause = row.bool("can_play_pause") && entry.kind == "sonos"
+        canPlayPause = row.bool("can_play_pause")
     }
 
     func args(_ words: [String]) -> [String] { ["-s", "=" + entry.id] + words }

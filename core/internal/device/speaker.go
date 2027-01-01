@@ -103,6 +103,8 @@ type SpeakerFactory func(SpeakerConfig) (Speaker, error)
 type SpeakerKind struct {
 	// Label is what to call one in a sentence: "HEOS speaker".
 	Label string
+	// Brand is its name on a button or in a list, the same in every language: "HEOS".
+	Brand string
 	// ControlOnly: a receiver's control socket does not make it a media
 	// destination even when another service advertises playback there.
 	ControlOnly bool

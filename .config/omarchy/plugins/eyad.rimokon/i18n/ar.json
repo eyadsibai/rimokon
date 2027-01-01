@@ -42,8 +42,8 @@
   "panel.tvOn": "شغّل التلفاز (p)",
   "panel.tvVolume": "صوت التلفاز",
   "panel.unmute": "إلغاء الكتم (m)",
-  "remote.key.volumeDown": "خفض صوت التلفاز",
-  "remote.key.volumeUp": "رفع صوت التلفاز",
+  "remote.key.volumeDown": "خفض الصوت",
+  "remote.key.volumeUp": "رفع الصوت",
   "service.action.cancelSleep": "جارٍ إلغاء مؤقت النوم",
   "service.action.extend": "جارٍ توسيع الشاشة إلى التلفاز",
   "service.action.headlessOff": "جارٍ إزالة الشاشة الافتراضية",
@@ -129,5 +129,7 @@
   "service.tvOnApp": "التلفاز يعمل · %1",
   "service.tvScreenOff": "التلفاز يعمل · الشاشة مطفأة",
   "service.tvStandby": "التلفاز في وضع الاستعداد",
-  "service.unavailable": "%1 · غير متاحة"
+  "service.unavailable": "%1 · غير متاحة",
+  "service.volumeDb": "\u2066%1 dB\u2069",
+  "service.volumeMin": "الأدنى"
 }

@@ -44,6 +44,8 @@ struct AppTests {
         ("a TV's mute and volume", muteAndVolumeOfATV),
         ("a TV without a pipe target", muteOfAnotherTV),
         ("a speaker's mute, volume and playback", speakerControls),
+        ("a receiver's own level", receiver),
+        ("a level that nobody said", levelUnsaid),
         ("choosing a speaker and going back", choosing),
         ("a speaker that's gone", speakerGone),
         ("another speaker's answer", anotherSpeakersAnswer),
@@ -116,6 +118,40 @@ struct AppTests {
     }
 
     /// Which TV is the current one is only changed by the TV picker (rimokon use).
+    /// A receiver's level is in dB: it's shown as said, and goes by steps, as there's none to set.
+    @MainActor
+    static func receiver() async throws {
+        let wanted: [(String?, String)] = [(nil, "-t =living"), ("hall", "-s =hall")]   // linked to the TV, or chosen
+        for (speaker, to) in wanted {
+            Fake.says(tv: Fake.den(volume: 12), speaker: Fake.receiver(db: -34.5))
+            let store = try await opened(speaker: speaker)
+            try check(store.volumeReachable && store.stepVolumeOnly && store.volumeText == "-34.5 dB", "its level is \(store.volumeText)")
+            let brand = store.speakerOutput?.entry.brand ?? store.speakerBrand
+            try check(brand == "Denon/Marantz", "it's called \(brand)")
+            Fake.clear()
+            store.nudgeVolume(5)
+            try await until("a step") { Fake.actions() == [to + " vol up"] && settled(store) }
+            store.toggleMute()
+            try await until("mute") { Fake.actions() == [to + " vol up", to + " mute"] && settled(store) }
+        }
+        Fake.says(tv: Fake.den(volume: 12), speaker: Fake.receiver(db: nil, lowest: true))
+        let store = try await opened()
+        try check(store.volumeText == "Min", "at its lowest it's at \(store.volumeText)")
+    }
+
+    /// Nobody said it, so it isn't 0.
+    @MainActor
+    static func levelUnsaid() async throws {
+        for (tv, speaker) in [(Fake.den(volume: nil), [:]), (Fake.den(volume: 12), Fake.receiver(db: nil))] {
+            Fake.says(tv: tv, speaker: speaker)
+            let store = try await opened()
+            try check(store.volumeReachable && store.volumeText == "—", "the level is \(store.volumeText)")
+            store.setVolume(30)
+            try check(store.volumeText == "30", "the level being set is \(store.volumeText)")
+            try await until("the level") { settled(store) && store.volumeText == "—" }
+        }
+    }
+
     @MainActor
     static func choosing() async throws {
         let menu = try await opened()
@@ -763,6 +799,30 @@ enum Fake {
         var status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": set, "speaker": speaker,
                                      "tvs": tvs, "speakers": speakers, "scenes": [String]()]
         if !strip.isEmpty { status["contextual"] = strip }
+        write("status.json", status)
+        write("status-code", "0")
+    }
+
+    /// The living room's LG, as rimokon status has it.
+    static func den(volume: Int?, paired: Bool = true) -> [String: Any] {
+        var tv: [String: Any] = ["id": "living", "backend": "lg", "reachable": paired, "on": paired, "volume": volume ?? NSNull(),
+                                 "can_level": true, "endpoint": "receiver-a:3001", "wake_target": ""]
+        if !paired { tv["paired"] = false }
+        return tv
+    }
+
+    /// A receiver has no volume from 0 to 100: what it says is in dB, or that it's at its lowest.
+    static func receiver(db: Double?, lowest: Bool = false) -> [String: Any] {
+        ["id": "hall", "kind": "denon-avr", "kind_name": "Denon/Marantz", "host": "receiver", "reachable": true, "volume": NSNull(),
+         "can_level": false, "volume_db": db ?? NSNull(), "volume_minimum": lowest, "muted": false, "playback": "", "can_play_pause": false]
+    }
+
+    /// What rimokon status says from now on, of a TV and its speaker or the chosen one.
+    static func says(tv: [String: Any], speaker: [String: Any] = [:]) {
+        let tvs: [[String: Any]] = [["id": "living", "kind": "lg", "host": "tv", "current": true]]
+        let speakers: [[String: Any]] = [["id": "hall", "kind": "denon-avr", "kind_name": "Denon/Marantz"]]
+        let status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": tv, "speaker": speaker,
+                                     "tvs": tvs, "speakers": speakers, "scenes": [String]()]
         write("status.json", status)
         write("status-code", "0")
     }

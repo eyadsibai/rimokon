@@ -540,6 +540,12 @@ function playbackButton(item) {
   return b;
 }
 
+// The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
+function levelText(said) {
+  return said.volume != null ? String(said.volume) : said.volume_minimum ? "Min" :
+    said.volume_db != null ? `${said.volume_db.toFixed(1)} dB` : "–";
+}
+
 function render(s) {
   if (s.superseded && state) return;
   // An overlapping read can update the level without replacing the buttons
@@ -582,9 +588,9 @@ function render(s) {
 
   // Volume: the speaker linked to the TV, else the TV's own
   const useSonos = speaker || sonos.host && sonos.reachable;
-  const v = useSonos ? sonos.volume : tv.volume, muted = useSonos ? sonos.muted : tv.muted;
+  const level = levelText(useSonos ? sonos : tv), muted = useSonos ? sonos.muted : tv.muted;
   $("vol-label").textContent = useSonos ? (sonos.id || "Speaker").replace(/_/g, " ") : "TV volume";
-  $("vol").textContent = v == null ? "–" : String(v);
+  $("vol").textContent = level;
   $("mute").setAttribute("aria-pressed", String(!!muted));
   $("mute").classList.toggle("on", !!muted);
 
@@ -593,7 +599,7 @@ function render(s) {
   $("mute").hidden = speaker && !has("mute") && !has("unmute");
   // A phone opened during a scene can read the level before the speaker
   // buttons have a destination. A press must never follow the default.
-  const readOnly = speaker && !strip.source && v != null;
+  const readOnly = speaker && !strip.source && level !== "–";
   $("volume-row").hidden = speaker && !readOnly && !has("volume_up") && !has("volume_down");
   for (const b of $("volume-row").querySelectorAll("[data-vol]")) b.disabled = readOnly;
   $("audio").hidden = $("volume-row").hidden && $("mute").hidden;
