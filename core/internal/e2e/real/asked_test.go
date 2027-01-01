@@ -20,6 +20,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
+// askedLoad is a real LG's load at a quarter of its time: these journeys load many videos, and at the real pace
+// a page takes about 13 s. At fakeLoad's half, this part of tests/e2e/run took 444 s.
+var askedLoad = lg.RealLoad().Scaled(0.25)
+
 func askedIntent(t *testing.T, f *fakeSetup, pattern string) Intent {
 	t.Helper()
 	intent := genericWithoutWake(t, f)
@@ -29,7 +33,7 @@ func askedIntent(t *testing.T, f *fakeSetup, pattern string) Intent {
 
 // Each of them passes on the simulated LG, and the TV is as it was after each.
 func TestAskedOnFakeDevices(t *testing.T) {
-	f := setupFake(t)
+	f := setupFakeLoading(t, "living", askedLoad)
 	before := f.tv.State()
 	f.tv.VideosEnd()
 	shots := filepath.Join(t.TempDir(), "shots")
@@ -74,7 +78,7 @@ func TestAskedOnFakeDevices(t *testing.T) {
 
 // With something wrong, each says what, and the TV is put back all the same.
 func TestAskedFindsAFault(t *testing.T) {
-	slowResume := fakeLoad
+	slowResume := askedLoad
 	slowResume.Resume = 20 * time.Second
 	elsewhere := func(tv *lg.Sim) {
 		tv.Names(func(uri string) string {
@@ -102,14 +106,14 @@ func TestAskedFindsAFault(t *testing.T) {
 		plant         func(*lg.Sim, *runner)
 		want          string
 	}{
-		{"the message's picture isn't taken", "message_full_screen", fakeLoad, atOnce(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }), "it ended before it said"},
-		{"the film starts over", "message_over_a_film", fakeLoad, after(func(tv *lg.Sim) { tv.RefuseSeeks(100) }, "message", messageEnglish), "before the message, and went on from"},
-		{"a page isn't taken", "present_pages", fakeLoad, after(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }, "present", "next"), "the photos: beam present exited 1: beam: no presentation is running; it had ended: "},
-		{"the sound's clock stands", "cast_sound_only", fakeLoad, atOnce(func(tv *lg.Sim) { tv.ClockStands(true) }), "the MP3: timed out after 25s waiting for both clocks to count up: the TV's own went from"},
-		{"another address", "whose_video", fakeLoad, atOnce(elsewhere), "question 1, a file as it is: the TV named our video by another address, without our 16 characters"},
+		{"the message's picture isn't taken", "message_full_screen", askedLoad, atOnce(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }), "it ended before it said"},
+		{"the film starts over", "message_over_a_film", askedLoad, after(func(tv *lg.Sim) { tv.RefuseSeeks(100) }, "message", messageEnglish), "before the message, and went on from"},
+		{"a page isn't taken", "present_pages", askedLoad, after(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }, "present", "next"), "the photos: beam present exited 1: beam: no presentation is running; it had ended: "},
+		{"the sound's clock stands", "cast_sound_only", askedLoad, atOnce(func(tv *lg.Sim) { tv.ClockStands(true) }), "the MP3: timed out after 25s waiting for both clocks to count up: the TV's own went from"},
+		{"another address", "whose_video", askedLoad, atOnce(elsewhere), "question 1, a file as it is: the TV named our video by another address, without our 16 characters"},
 		{"it's slow to resume", "status_after_resume", slowResume, atOnce(func(*lg.Sim) {}), "the TV didn't say it plays within 6 s after cast resume (\"TRANSITIONING\" at "},
-		{"its clock stands after it", "status_after_resume", fakeLoad, after(func(tv *lg.Sim) { tv.ClockStands(true) }, "cast", "resume"), "clock"},
-		{"somebody opens an app", "activity_plan_and_start", fakeLoad, after(func(tv *lg.Sim) { tv.Set(map[string]any{"app": "netflix"}) }, "activity", "status"), "activity stop: "},
+		{"its clock stands after it", "status_after_resume", askedLoad, after(func(tv *lg.Sim) { tv.ClockStands(true) }, "cast", "resume"), "clock"},
+		{"somebody opens an app", "activity_plan_and_start", askedLoad, after(func(tv *lg.Sim) { tv.Set(map[string]any{"app": "netflix"}) }, "activity", "status"), "activity stop: "},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := setupFakeLoading(t, "living", c.load)
@@ -133,7 +137,7 @@ func TestAskedFindsAFault(t *testing.T) {
 // A TV that names nothing isn't a fault: the journey says which case that is. This one also answers Play
 // late, so the stop of question 3 is one that asks first.
 func TestAskedWhoseVideoOfATVThatDoesntSay(t *testing.T) {
-	latePlay := fakeLoad
+	latePlay := askedLoad
 	latePlay.Held = 5 * time.Second
 	f := setupFakeLoading(t, "living", latePlay)
 	before := f.tv.State()
@@ -183,7 +187,7 @@ func TestAskedInterrupted(t *testing.T) {
 		{journey: "activity_plan_and_start", ran: []string{"activity", roomScene}},
 	} {
 		t.Run(c.journey, func(t *testing.T) {
-			f := setupFake(t)
+			f := setupFakeLoading(t, "living", askedLoad)
 			before := f.tv.State()
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
@@ -216,7 +220,7 @@ func TestAskedInterrupted(t *testing.T) {
 
 // A TV that's off is left off: naming a journey doesn't authorize waking it.
 func TestAskedRefusesATVThatIsOff(t *testing.T) {
-	f := setupFake(t)
+	f := setupFakeLoading(t, "living", askedLoad)
 	check(t, f.tv.Set(map[string]any{"power": "off"}))
 	before := f.tv.State()
 	var out, diag bytes.Buffer
