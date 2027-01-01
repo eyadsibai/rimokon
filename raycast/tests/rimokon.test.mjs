@@ -99,9 +99,9 @@ test("power, volume, mute and unmute use exact selectors, ignore ambient address
   await fake.client.power("bedroom", true);
   await fake.client.power("living", false);
   assert.equal(await fake.client.volume("living"), "42");
-  await fake.client.volume("living", "37");
-  await fake.client.volume("living", "up");
-  await fake.client.volume("living", "down");
+  await fake.client.setVolume("living", "37");
+  await fake.client.stepVolume("living", "up");
+  await fake.client.stepVolume("living", "down");
   await fake.client.mute("living", true);
   await fake.client.mute("living", false);
   const calls = await fake.calls();
@@ -126,7 +126,7 @@ test("power, volume, mute and unmute use exact selectors, ignore ambient address
   }
 });
 
-test("invalid TV names and volume values do not invoke the CLI", async (t) => {
+test("invalid TV names do not invoke the CLI", async (t) => {
   const fake = await fakeClient(t);
   for (const tv of [
     undefined,
@@ -139,8 +139,6 @@ test("invalid TV names and volume values do not invoke the CLI", async (t) => {
     "a\nb",
   ])
     await assert.rejects(fake.client.power(tv, true), /choose a TV/i);
-  for (const value of ["101", "-1", "NaN", "5.5", "--help", "5;off", " 20"])
-    await assert.rejects(fake.client.volume("living", value), /0.*100/i);
   assert.deepEqual(await fake.calls(), []);
 });
 
@@ -268,7 +266,7 @@ test("a program that doesn't end is stopped after two minutes, and not run again
   const fake = await fakeClient(t, { "-t =living vol 30": { hold: true } });
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const held = fake.held();
-  const slow = fake.client.volume("living", "30");
+  const slow = fake.client.setVolume("living", "30");
   const program = await held;
   t.mock.timers.tick(120_000);
   await assert.rejects(slow, /time.*out/i);
@@ -315,11 +313,103 @@ test("a scene goes on when Raycast unloads the command", async (t) => {
   await scene.letGo();
 });
 
-test("LG and native volume readings, including muted, preserve the reported level", async (t) => {
-  const fake = await fakeClient(t, {
-    "-t =living vol": { out: "volume:  12 (muted)\n" },
-    "-t =bedroom vol": { out: "?\n" },
-  });
-  assert.equal(await fake.client.volume("living"), "12 (muted)");
-  await assert.rejects(fake.client.volume("bedroom"), /did not report/);
+test("a level goes to the program as it takes it, and one that isn't a level doesn't go", async (t) => {
+  const fake = await fakeClient(t);
+  for (const [typed, level, shown] of [
+    ["0", "0", "0"],
+    ["100", "100", "100"],
+    [" 37 ", "37", "37"],
+    ["37 %", "37", "37"],
+    ["-35 dB", "-35dB", "-35 dB"],
+    ["-35.5dB", "-35.5dB", "-35.5 dB"],
+    ["−35,5 db", "-35.5dB", "-35.5 dB"],
+    ["0 dB", "0dB", "0 dB"],
+    ["+5 dB", "+5dB", "+5 dB"],
+    ["-79.5 dB", "-79.5dB", "-79.5 dB"],
+    ["+18 dB", "+18dB", "+18 dB"],
+    ["Minimum", "min", "minimum"],
+  ]) {
+    assert.equal(await fake.client.setVolume("living", typed), shown);
+    const sent = (await fake.calls()).at(-1).args;
+    assert.deepEqual(sent, ["-t", "=living", "vol", level], typed);
+  }
+  const before = (await fake.calls()).length;
+  for (const [typed, advice] of [
+    ...["", " ", "101", "-1", "-35", "5.5", "007", "NaN", "up", "dB"].map(
+      (typed) => [typed, /0 to 100.*decibels.*receiver/],
+    ),
+    ...["--help", "5;off", "1\n2", "-35.25 dB"].map((typed) => [
+      typed,
+      /0 to 100/,
+    ]),
+    // a minus that was forgotten would be very loud
+    ["35 dB", /sign.*-35 dB/],
+    ["5.5 dB", /sign.*-5\.5 dB.*\+5\.5 dB/],
+    ["-34.3 dB", /-79\.5 to \+18.*half/],
+    ["-80 dB", /-79\.5 to \+18/],
+    ["+18.5 dB", /-79\.5 to \+18/],
+  ])
+    await assert.rejects(fake.client.setVolume("living", typed), (error) => {
+      assert.ok(error instanceof RimokonError, typed);
+      assert.match(error.message, advice, typed);
+      return true;
+    });
+  assert.equal((await fake.calls()).length, before);
+});
+
+test("a volume is read as the TV or its speaker counts: to 100, or in decibels", async (t) => {
+  for (const [out, volume] of [
+    ["42", "42"],
+    ["0", "0"],
+    ["volume:  12 (muted)", "12 (muted)"],
+    ["-34.5 dB", "-34.5 dB"],
+    ["0 dB", "0 dB"],
+    ["3 dB", "3 dB"],
+    ["minimum", "minimum"],
+  ]) {
+    const fake = await fakeClient(t, { "-t =living vol": { out: out + "\n" } });
+    assert.equal(await fake.client.volume("living"), volume);
+  }
+  for (const out of ["?", "", "101", "secret", "-34.5", "42\n43"]) {
+    const fake = await fakeClient(t, { "-t =living vol": { out: out + "\n" } });
+    await assert.rejects(fake.client.volume("living"), (error) => {
+      assert.match(error.message, /did not say its volume/, out);
+      assert.doesNotMatch(error.message, /secret/);
+      return true;
+    });
+  }
+});
+
+test("a level that the TV's sound can't take says how it counts, and its level now", async (t) => {
+  const refused = { code: 2, err: "secret" };
+  for (const [typed, level, reading, advice] of [
+    ["30", "30", { out: "-34.5 dB\n" }, /receiver.*decibels.*at -34\.5 dB/],
+    ["30", "30", { out: "minimum\n" }, /receiver.*decibels.*lowest/],
+    ["-35 dB", "-35dB", { out: "12\n" }, /0 to 100.*at 12\./],
+    ["min", "min", { out: "volume:  12 (muted)\n" }, /0 to 100.*at 12/],
+    // refused for another reason, or nobody knows how it counts
+    ["30", "30", { out: "12\n" }, /can't do that/],
+    ["-35 dB", "-35dB", { out: "-34.5 dB\n" }, /can't do that/],
+    ["30", "30", { out: "?\n" }, /can't do that/],
+    ["30", "30", { code: 1, err: "secret" }, /can't do that/],
+  ]) {
+    const fake = await fakeClient(t, {
+      [`-t =living vol ${level}`]: refused,
+      "-t =living vol": reading,
+    });
+    await assert.rejects(fake.client.setVolume("living", typed), (error) => {
+      assert.ok(error instanceof RimokonError);
+      assert.match(error.message, advice);
+      assert.doesNotMatch(error.message, /secret/);
+      return true;
+    });
+    assert.deepEqual(
+      (await fake.calls()).map((c) => c.args.slice(3)),
+      [[level], []],
+    );
+  }
+  // a receiver that doesn't answer isn't asked again
+  const off = await fakeClient(t, { "-t =living vol -35dB": { code: 1 } });
+  await assert.rejects(off.client.setVolume("living", "-35 dB"), /did not do/);
+  assert.equal((await off.calls()).length, 1);
 });

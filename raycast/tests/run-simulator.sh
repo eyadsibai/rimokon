@@ -11,8 +11,9 @@ repo=$PWD
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 cd core
-go build -o "$build/rimokon" ./cmd/rimokon
+for command in rimokon lg-sim denonavr-sim; do
+  go build -o "$build/$command" "./cmd/$command"
+done
 "$build/rimokon" --version >/dev/null
-go build -o "$build/lg-sim" ./cmd/lg-sim
 cd "$repo/raycast"
-RIMOKON_RAYCAST_TEST_BIN="$build/rimokon" RIMOKON_RAYCAST_TEST_LG_SIM="$build/lg-sim" node --test tests/simulator.integration.mjs
+RIMOKON_RAYCAST_TEST_BIN=$build node --test tests/simulator.integration.mjs

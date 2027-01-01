@@ -72,7 +72,7 @@ export function useRimokon(loadScenes = false) {
 export function useRimokonAction() {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
-  async function run(title: string, perform: () => Promise<string | void>) {
+  async function run(title: string, perform: () => Promise<string>) {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
@@ -81,7 +81,7 @@ export function useRimokonAction() {
       toast = await showToast({ title, style: Toast.Style.Animated });
       const result = await perform();
       toast.style = Toast.Style.Success;
-      toast.title = result || "Rimokon command completed";
+      toast.title = result;
     } catch (error) {
       if (toast) {
         toast.style = Toast.Style.Failure;

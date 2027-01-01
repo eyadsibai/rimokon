@@ -197,28 +197,54 @@ test("without the program, or a TV, every command says what to do", async (t) =>
   }
 });
 
-test("TV Volume sets, steps, mutes and reads the volume", async (t) => {
+test("TV Volume sets, steps, mutes and reads the volume, and says what it did", async (t) => {
   const fake = await raycastWith(t, { "-t =bedroom vol": { out: "42\n" } });
   const screen = await (await launch("tv-volume")).loaded();
   await screen.pickTV("Bedroom");
   screen.fill("Volume", "37");
   await screen.pressReturn();
-  for (const action of ["Volume up", "Volume Down", "Mute", "Unmute"])
+  assert.deepEqual(toast(), ["SUCCESS", "Volume set to 37"]);
+  for (const [action, done] of [
+    ["Volume up", "Volume raised"],
+    ["Volume Down", "Volume lowered"],
+    ["Mute", "Muted"],
+    ["Unmute", "Unmuted"],
+    ["Read Current Volume", "Volume: 42"],
+  ]) {
     await screen.press(action);
-  await screen.press("Read Current Volume");
-  assert.deepEqual(toast(), ["SUCCESS", "Volume: 42"]);
-  assert.deepEqual(await fake.told(), [
+    assert.deepEqual(toast(), ["SUCCESS", done]);
+  }
+  const told = [
     ["=bedroom", "vol", "37"],
     ["=bedroom", "vol", "up"],
     ["=bedroom", "vol", "down"],
     ["=bedroom", "mute"],
     ["=bedroom", "unmute"],
     ["=bedroom", "vol"],
-  ]);
+  ];
+  assert.deepEqual(await fake.told(), told);
   screen.fill("Volume", "");
   await screen.pressReturn();
   assert.match(toast()[2], /0 to 100/);
-  assert.equal((await fake.told()).length, 6);
+  assert.deepEqual(await fake.told(), told);
+});
+
+test("TV Volume says a receiver's level in decibels, and takes one", async (t) => {
+  const fake = await raycastWith(t, {
+    "-t =living vol": { out: "-34.5 dB\n" },
+    "-t =living vol 30": { code: 2, err: "secret" },
+  });
+  const screen = await (await launch("tv-volume")).loaded();
+  await screen.press("Read Current Volume");
+  assert.deepEqual(toast(), ["SUCCESS", "Volume: -34.5 dB"]);
+  screen.fill("Volume", "30");
+  await screen.pressReturn();
+  assert.equal(toast()[0], "FAILURE");
+  assert.match(toast()[2], /decibels.*-34\.5 dB/);
+  screen.fill("Volume", "-36 dB");
+  await screen.pressReturn();
+  assert.deepEqual(toast(), ["SUCCESS", "Volume set to -36 dB"]);
+  assert.deepEqual((await fake.told()).at(-1), ["=living", "vol", "-36dB"]);
 });
 
 test("Cast File sends the chosen files to the chosen TV, and none that is gone", async (t) => {

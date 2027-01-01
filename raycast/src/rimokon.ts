@@ -23,7 +23,6 @@ export class RimokonError extends Error {
 
 const tvName = /^[a-z0-9_]+$/;
 const sceneName = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
-const level = /^(?:0|[1-9][0-9]?|100)$/;
 export const binDirectories = (home: string) => [
   join(home, ".local/bin"),
   "/opt/homebrew/bin",
@@ -71,6 +70,35 @@ export function selectedTV(tvs: TV[], saved?: string): string {
     tvs.find((tv) => tv.current)?.name ?? (tvs.length === 1 ? tvs[0].name : "")
   );
 }
+
+// volumeLevel is what the program takes for what a person typed: a level from 0
+// to 100, or decibels for a TV whose sound goes to a receiver. A number without
+// its unit never becomes decibels, and a sign that's missing is asked for: 35 dB
+// for -35 dB would be as loud as the receiver gets.
+function volumeLevel(typed: string): string {
+  const text = typed.trim().replace(/[−–]/g, "-").replace(",", ".");
+  const percentage = /^(0|[1-9][0-9]?|100)\s*%?$/.exec(text);
+  if (percentage) return percentage[1];
+  if (/^min(?:imum)?$/i.test(text)) return "min";
+  const decibels = /^([+-]?)([0-9]{1,2}(?:\.[0-9])?)\s*dB$/i.exec(text);
+  if (!decibels)
+    throw new RimokonError(
+      "Type a volume from 0 to 100, or decibels such as -40 dB for a receiver.",
+    );
+  const [, sign, size] = decibels;
+  if (!sign && Number(size) > 0)
+    throw new RimokonError(
+      `Type the sign too: -${size} dB, or +${size} dB for louder than 0 dB.`,
+    );
+  const level = Number(sign + size);
+  if (level < -79.5 || level > 18 || !Number.isInteger(level * 2))
+    throw new RimokonError(
+      "Decibels go from -79.5 to +18, in steps of a half.",
+    );
+  return `${sign}${size}dB`;
+}
+
+const inDecibels = (level: string) => /dB|min/.test(level);
 
 function target(tv: string): string[] {
   if (typeof tv !== "string" || !tvName.test(tv))
@@ -317,25 +345,49 @@ export class RimokonClient {
     await this.act({ args: [...target(tv), on ? "on" : "off"] });
   }
 
-  async volume(tv: string, value?: string): Promise<string> {
-    const args = [...target(tv), "vol"];
-    if (value !== undefined) {
-      if (value !== "up" && value !== "down" && !level.test(value))
-        throw new RimokonError("Volume must be a whole number from 0 to 100.");
-      await this.act({ args: [...args, value] });
-      return "";
-    }
-    const { out } = await this.ask(
-      args,
-      `The TV or its speaker did not say its volume. ${why}`,
-    );
-    const match =
-      /^(?:volume:\s*)?((?:0|[1-9][0-9]?|100)|\?)(?:\s+\(muted\))?$/.exec(
+  // volume is the level as the TV or its speaker counts it: "42", "42 (muted)",
+  // "-34.5 dB", or "minimum" for a receiver at its lowest.
+  async volume(tv: string): Promise<string> {
+    const failed = "The TV or its speaker did not say its volume.";
+    const { out } = await this.ask([...target(tv), "vol"], `${failed} ${why}`);
+    const said =
+      /^(?:volume:\s*)?((?:0|[1-9][0-9]?|100)(?: \(muted\))?|-?[0-9]{1,2}(?:\.5)? dB|minimum)$/.exec(
         out.trim(),
       );
-    if (!match || match[1] === "?")
-      throw new RimokonError("Rimokon did not report a percentage volume.");
-    return match[1] + (out.includes("(muted)") ? " (muted)" : "");
+    if (!said) throw new RimokonError(`${failed} It may be off.`);
+    return said[1];
+  }
+
+  // setVolume sets the level that a person typed, and gives it back as set.
+  async setVolume(tv: string, typed: string): Promise<string> {
+    const level = volumeLevel(typed);
+    try {
+      await this.act({ args: [...target(tv), "vol", level] });
+    } catch (error) {
+      if (error instanceof RimokonError && error.exit === 2)
+        await this.countsOtherwise(tv, level);
+      throw error;
+    }
+    return level === "min" ? "minimum" : level.replace("dB", " dB");
+  }
+
+  // countsOtherwise explains the refusal of a level from 0 to 100 by a receiver,
+  // which takes decibels alone, and of decibels by everything else.
+  private async countsOtherwise(tv: string, level: string): Promise<void> {
+    const now = await this.volume(tv).catch(() => "");
+    if (!now || inDecibels(now) === inDecibels(level)) return;
+    if (!inDecibels(now))
+      throw new RimokonError(`This TV counts from 0 to 100. It is at ${now}.`);
+    throw new RimokonError(
+      "This TV's sound goes to a receiver that counts in decibels. " +
+        (now === "minimum"
+          ? "It is at its lowest. Type a level such as -60 dB."
+          : `It is at ${now}. Type a level like that.`),
+    );
+  }
+
+  async stepVolume(tv: string, direction: "up" | "down"): Promise<void> {
+    await this.act({ args: [...target(tv), "vol", direction] });
   }
 
   async mute(tv: string, on: boolean): Promise<void> {
