@@ -240,6 +240,9 @@ func (s *session) open(ctx context.Context) (*channel, error) {
 	if keypress.IsRemote(ctx) { // it'll be open for a while: does this TV answer a Ping?
 		c.ask() // if it fails, the connection's end is noticed at the next key
 	}
+	if s.held != "" { // and the connection that it was pressed on is gone
+		s.letGo(c) // if it fails, the next connection tries again
+	}
 	return c, nil
 }
 

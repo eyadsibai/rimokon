@@ -1,0 +1,159 @@
+package samsung
+
+import (
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	simtv "github.com/eyadsibai/rimokon/core/internal/sim/samsung"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
+	"github.com/eyadsibai/rimokon/core/internal/testguard"
+)
+
+// A key held down over a network that goes: the driver against the simulated TV, for which the system drops
+// every packet.
+
+type holder struct {
+	t    *testing.T
+	tv   *simtv.Sim
+	gate *simkit.Gate
+	*session
+	p *keypress.Presses
+}
+
+func aHolder(t *testing.T) holder {
+	t.Helper()
+	fresh(t, "")
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	gate := simkit.NewGate()
+	tv, err := simtv.Start(simtv.Options{Gate: gate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tv.Close() })
+	if err := tv.Set(map[string]any{"record_key_actions": true}); err != nil {
+		t.Fatal(err)
+	}
+	h := holder{t, tv, gate, connect(t, New(device.Config{Kind: "samsung", Host: tv.Host()}).(*Driver)), keypress.New(func(string) {})}
+	if on, err := h.PowerOn(h.p.In(t.Context())); !on || err != nil { // and its connection is open
+		t.Fatal(on, err)
+	}
+	return h
+}
+
+func (h holder) hold() (device.Held, error) {
+	press := h.p.At("hold", time.Now())
+	defer press.Done()
+	return h.KeyDown(press.In(h.t.Context()), "RIGHT")
+}
+
+// got waits for the TV to have had these, and no more.
+func (h holder) got(want ...string) {
+	h.t.Helper()
+	var got []string
+	for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(10 * time.Millisecond) {
+		got = nil
+		for _, a := range h.tv.State().KeyActions {
+			got = append(got, a.Command+" "+a.Key)
+		}
+		if len(got) >= len(want) {
+			break
+		}
+	}
+	if !slices.Equal(got, want) {
+		h.t.Errorf("the TV got %q, want %q", got, want)
+	}
+	if device.SignalsHeld() {
+		h.t.Error("a signal still waits for the key")
+	}
+}
+
+// The TV never has the press, and hears that the key is up on the next connection: it might have had it.
+func TestAPressThatIsLostIsLetGo(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	h := aHolder(t)
+	if err := h.gate.Deafen(); err != nil {
+		t.Fatal(err)
+	}
+	if held, err := h.hold(); !errors.Is(err, device.ErrUnreachable) || held.Up != nil {
+		t.Errorf("held with %v", err)
+	}
+	h.got("Release KEY_RIGHT")
+	h.gate.Hear()
+	h.got("Release KEY_RIGHT")
+}
+
+// The network of the connection is gone when the key is let go, and another connection can be made.
+func TestALostReleaseGoesOnAnotherConnection(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	h := aHolder(t)
+	held, err := h.hold()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.gate.Deafen(); err != nil {
+		t.Fatal(err)
+	}
+	if err := held.Up(); err != nil {
+		t.Error(err)
+	}
+	h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
+	if err := held.Up(); err != nil { // once is enough
+		t.Error(err)
+	}
+	h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
+}
+
+// Nothing reaches the TV for a while: that's said soon, and the key is let go as soon as the TV answers again,
+// whatever asks it.
+func TestAKeyIsLetGoOnceTheTVIsBack(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	for name, next := range map[string]func(h holder) error{
+		"the poll":     func(h holder) error { _, err := h.PowerOn(h.p.In(t.Context())); return err },
+		"another key":  func(h holder) error { return h.Key(h.p.In(t.Context()), "LEFT") },
+		"another hold": func(h holder) error { held, err := h.hold(); return errors.Join(err, held.Up()) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := aHolder(t)
+			held, err := h.hold()
+			if err != nil {
+				t.Fatal(err)
+			}
+			h.gate.Hold(simkit.Both)
+			if err := h.gate.Deafen(); err != nil {
+				t.Fatal(err)
+			}
+			began := time.Now()
+			if err := held.Up(); err == nil || !strings.HasSuffix(err.Error(), "closed before Rimokon let go of the key") {
+				t.Errorf("it said %v", err)
+			}
+			if took := time.Since(began); took > 8*time.Second {
+				t.Errorf("that took %v", took)
+			}
+			h.got("Press KEY_RIGHT")
+			h.gate.Release()
+			h.gate.Hear()
+			if err := next(h); err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"Press KEY_RIGHT", "Release KEY_RIGHT"}
+			if name == "another hold" {
+				want = append(want, want...)
+			}
+			h.got(want...)
+			if keys := h.tv.State().Keys; name == "another key" && !slices.Equal(keys, []string{"KEY_RIGHT", "KEY_LEFT"}) {
+				t.Errorf("the TV got %q", keys)
+			}
+		})
+	}
+}

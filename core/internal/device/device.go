@@ -185,9 +185,25 @@ type Recogniser interface {
 }
 
 // KeyHolder is a Driver that can hold a key down until the duration elapses or
-// ctx ends, then release it on the same connection.
+// ctx ends, then release it.
 type KeyHolder interface {
 	HoldKey(ctx context.Context, key Key, duration time.Duration) error
+}
+
+// LongPresser is a Session that can keep a key down on its TV for as long as it's down in a remote (Samsung): the
+// TV then repeats it by itself, or does what it does at a long press. Rimokon's own pipe (cli/pipe.go) names
+// LongPressKeys in its first line (hold_keys), and takes hold and release for them. The volume's keys are never
+// among them: each of their steps has to be within the volume limits.
+type LongPresser interface {
+	LongPressKeys() []Key
+	// KeyDown presses one of them, unless it's too late for that (keypress).
+	KeyDown(ctx context.Context, k Key) (Held, error)
+}
+
+// Held is a key that's down on the TV. Whoever has it calls Up, however the remote ends, and soon after Lost.
+type Held struct {
+	Up   func() error    // lets it go, also once the ctx that it was pressed with is done
+	Lost <-chan struct{} // closes when the connection it was pressed on ends
 }
 
 // Leveler is a Session whose volume is set a step at a time (an HDMI-CEC audio system):

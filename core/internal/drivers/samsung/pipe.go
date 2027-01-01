@@ -54,11 +54,12 @@ func (s *session) PowerOn(ctx context.Context) (bool, error) {
 	switch {
 	case !s.on:
 		s.drop() // it takes no keys now, whether or not the TV has said goodbye
+		s.held = ""
 	case first:
 		if _, err := s.open(ctx); err != nil {
 			return false, openErr(h, err)
 		}
-	case !was:
+	case !was || s.held != "":
 		ctx, cancel := context.WithTimeout(pair.ByItself(ctx), comeOnWait)
 		defer cancel()
 		s.open(ctx)

@@ -19,7 +19,7 @@ import (
 const (
 	active     = `{"power": "Active"}` + "\n"
 	inStandby  = `{"power": "Standby"}` + "\n"
-	ready      = `{"ready": true, "keyboard": false}` + "\n"
+	ready      = `{"ready": true, "keyboard": false, "hold_keys": ["UP", "DOWN", "LEFT", "RIGHT", "ENTER", "HOME", "BACK"]}` + "\n"
 	remoteOnce = "the remote control connection to be open"
 )
 
