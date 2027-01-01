@@ -122,6 +122,9 @@ type Options struct {
 	// PlayFault is what goes wrong when the renderer is told to play a video from its beginning (#770).
 	// None was seen on a real TV: they're what the caster has to cope with.
 	PlayFault string
+	// Sound has the renderer list what it plays, and take sound, as a real LG does (RealSound). Without it
+	// it has no list, and plays any sound at once.
+	Sound *Sound
 	// Gate, when there is one, stands before the ports a client uses (all but the control port).
 	Gate *simkit.Gate
 }
@@ -383,6 +386,9 @@ type Sim struct {
 	noLoads      int             // and doesn't take so many videos (FailLoads)
 	loadFault    string
 	names        func(uri string) string // how its renderer names what's on (Names)
+	videosEnd    bool                    // its renderer reads them whole (VideosEnd)
+	isSound      bool                    // what its renderer was given last is (Options.Sound)
+	listening    *listening              // the sound it's reading, before it plays
 	goOff        func()
 	running      map[string]bool
 	searched     bool // YouTubeSearch is one, though it may be ""
@@ -671,7 +677,11 @@ func (s *Sim) ClockStands(on bool) { s.player.ClockStands(on) }
 
 // VideosEnd has its renderer read each video whole, and stop by itself at the end that's in it (an MP4's). Without
 // it, it stands there, still PLAYING. Call it before anything plays.
-func (s *Sim) VideosEnd() { s.player.Get = nil }
+func (s *Sim) VideosEnd() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.videosEnd = true
+}
 
 // Loading is where its renderer is in the load Options.LoadTransition has it go through:
 // "stale", "stopped", "unknown" or "running" (as Load has them); for a video it has played

@@ -297,6 +297,15 @@ func readService(ctx context.Context, host, st, loc string, addrs map[string]boo
 	if err != nil {
 		return "", nil, fmt.Errorf("couldn't read the TV's description at %s (%w)", py.Head(loc, 200), err)
 	}
+	ctrl, err := controlURL(data, host, st, loc, addrs)
+	if err != nil {
+		return "", nil, err
+	}
+	return ctrl, data, nil
+}
+
+// controlURL is where a service of the description at loc takes its commands.
+func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (string, error) {
 	xml := py.DecodeIgnore(data)
 	for _, svc := range between(xml, "<service>", "</service>", false, true) {
 		if !strings.Contains(svc, st) {
@@ -304,31 +313,31 @@ func readService(ctx context.Context, host, st, loc string, addrs map[string]boo
 		}
 		ctrls := between(svc, "<controlURL>", "</controlURL>", true, false)
 		if len(ctrls) == 0 {
-			return "", nil, errors.New("the TV's description has a service with no controlURL")
+			return "", errors.New("the TV's description has a service with no controlURL")
 		}
 		ctrl := py.Strip(ctrls[0])
 		joined, err := py.Join(loc, ctrl)
 		if err != nil {
-			return "", nil, fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
 		}
 		if d := demomode.Active(); d != nil {
 			u, e := url.Parse(joined)
 			if e != nil || u.Scheme != "http" || u.Host != d.Endpoints().LGControl.String() || !d.AllowsURL(u) {
-				return "", nil, demomode.ErrOutside
+				return "", demomode.ErrOutside
 			}
 		}
 		url := tvURL(joined, addrs)
 		if url == "" {
-			return "", nil, fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
 		}
-		return url, data, nil
+		return url, nil
 	}
 	parts := strings.Split(st, ":")
 	name := st
 	if len(parts) >= 2 {
 		name = parts[len(parts)-2]
 	}
-	return "", nil, errors.New("the TV doesn't offer " + name)
+	return "", errors.New("the TV doesn't offer " + name)
 }
 
 // ---------- SOAP ----------

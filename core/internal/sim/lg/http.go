@@ -162,7 +162,11 @@ func (s *Sim) dmr(w http.ResponseWriter, _ *http.Request, _ string) {
 		return
 	}
 	services := ""
-	for _, st := range []struct{ urn, name string }{{simkit.AVTransport, "AVTransport"}, {simkit.RenderingControl, "RenderingControl"}} {
+	offers := []struct{ urn, name string }{{simkit.AVTransport, "AVTransport"}, {simkit.RenderingControl, "RenderingControl"}}
+	if s.opts.Sound != nil {
+		offers = append(offers, struct{ urn, name string }{simkit.ConnectionManager, "ConnectionManager"})
+	}
+	for _, st := range offers {
 		services += fmt.Sprintf("<service><serviceType>%[1]s</serviceType><serviceId>urn:upnp-org:serviceId:%[2]s</serviceId>"+
 			"<SCPDURL>/dmr/%[2]s.xml</SCPDURL><controlURL>/dmr/control/%[2]s</controlURL>"+
 			"<eventSubURL>/dmr/event/%[2]s</eventSubURL></service>", st.urn, st.name)
@@ -179,7 +183,8 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 	b, _ := io.ReadAll(r.Body)
 	action, body := simkit.SOAPAction(r), string(b)
 	s.mu.Lock()
-	if !s.rendererReady() || service != "AVTransport" && service != "RenderingControl" {
+	lists := service == "ConnectionManager" && s.opts.Sound != nil
+	if !s.rendererReady() || service != "AVTransport" && service != "RenderingControl" && !lists {
 		s.mu.Unlock()
 		simkit.Error(w, http.StatusNotFound)
 		return
@@ -196,7 +201,13 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		return
 	}
 	status, reply, slow := 0, "", time.Duration(0)
-	if service == "AVTransport" {
+	var sound *listening
+	switch {
+	case lists && action == "GetProtocolInfo":
+		status, reply = 200, simkit.ProtocolInfo(Plays)
+	case lists:
+		status, reply = 500, simkit.Fault(401, "Invalid Action")
+	case service == "AVTransport":
 		slow = s.loading.slow(s.opts.LoadTransition, time.Now())
 		from := s.player.State().State
 		starts := action == "Play" && from != "PAUSED_PLAYBACK" && from != "PLAYING"
@@ -210,6 +221,7 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 			status, reply = s.player.Do(action, body)
 		}
 		s.transition(action, body, from, status, &reply)
+		sound = s.listens(action, body, from, status, &reply)
 		if s.names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
 			reply = simkit.NameOther(reply, s.names)
 		}
@@ -219,10 +231,13 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		if held := s.opts.LoadTransition.Held; held > 0 && starts && status == 200 {
 			slow, status, reply = held, 500, simkit.Fault(501, "Action Failed")
 		}
-	} else {
+	default:
 		status, reply = s.renderingControl(action, body)
 	}
 	s.mu.Unlock()
+	if sound != nil {
+		status, reply = s.answers(sound, status, reply)
+	}
 	select { // what it says as it's asked, though a TV busy loading takes a while to say it
 	case <-time.After(slow):
 	case <-s.done:
@@ -435,6 +450,15 @@ func (s *Sim) renderingControl(action, body string) (int, string) {
 
 // fetchVideo is what a TV does with a video it's told to play: fetch it (its first bytes here).
 func (s *Sim) fetchVideo(ctx context.Context, link string) int {
+	s.mu.Lock()
+	sound, whole := s.listening, s.videosEnd
+	s.mu.Unlock()
+	switch {
+	case sound != nil && sound.uri == link:
+		return s.fetchSound(ctx, sound)
+	case whole:
+		return -1
+	}
 	wait := 20 * time.Second
 	if s.opts.DLNAStreamReads {
 		wait = time.Minute

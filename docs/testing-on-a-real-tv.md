@@ -88,7 +88,7 @@ RIMOKON_E2E_BEAM="$RIMOKON" \
 | `message_full_screen` | 30 | Shows a message in English and one in Arabic, about 6 seconds each, and closes each with `rimokon message --clear`. The app or input from before has to come back |
 | `message_over_a_film` | 35 | Asks for a message while a silent test film plays. Without `--over` it has to be refused; with it, the film has to go on within 2 seconds of the same place, by the TV's own clock |
 | `present_pages` | 80 | Presents three photos and a PDF of two pages, all drawn by the check, with `next`, `prev` and `stop`, and prints the seconds for each page |
-| `cast_sound_only` | 30 | Casts a silent MP3 and a silent FLAC with `--audio`. The position has to count up in both |
+| `cast_sound_only` | 45 | Casts a silent AIFF, which is converted, an MP3 and a FLAC with `--audio`. The position has to count up in each, and the MP3 has to start by itself after the AIFF |
 | `whose_video` | 70 | Prints which address the TV names for our own video as it is, converted, stopped as it starts and in a queue (#824) |
 | `status_after_resume` | 20 | Pauses a cast for 10 seconds. After `cast resume`, `cast status` has to say playing, at the TV's place, within 2 seconds |
 | `activity_plan_and_start` | 10 | Mutes the TV and opens its Web Browser with an activity, then stops it. It never turns the TV off |
@@ -147,7 +147,7 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 | Do | You should see or hear | Put back |
 |---|---|---|
 | `rimokon cast <a video of yours>` | It plays smoothly, the whole picture fits, and the sound matches the lips | `rimokon cast stop`: the app from before comes back |
-| `rimokon cast <an album of MP3, M4A and FLAC files>` | Each track plays as sound only, with its title and cover where the TV shows them. Pause, resume, seek, next and prev work, also on the converted FLAC. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
+| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only, with its title and cover where the TV shows them. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
 | `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ'` (4K60) | Smooth motion, no stutter, colours as on YouTube; `rimokon cast status` counts up | `rimokon cast stop` |
 | `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
