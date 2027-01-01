@@ -100,14 +100,15 @@ func TestPage_DemoSearchesOnlyInYouTube(t *testing.T) {
 	const setup = `
 class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener() {} }
 const all = {}, $ = (id) => all[id] ??= new E();
-let state = null, speakerOnly = false, strip = {};
+let state = null, speakerOnly = false;
 const demo = true, clock = String;
 `
 	const exercise = `
 const out = {}, tv = { can_type: true, can_youtube_search: true };
 for (const mode of ["apps", "youtube"]) {
-  strip = { mode };
-  showAbilities({ tv }, false, [{ id: "netflix" }]); showDemo({ tv });
+  const s = { tv, contextual: { mode }, demo_state: { tv_volume: 12, app: mode } };
+  showAbilities(s, false, [{ id: "netflix" }]); showDemo(s);
+  if (!$("demo-state").textContent.startsWith("TV 12")) throw new Error("the demo's card says " + $("demo-state").textContent);
   out[mode] = ["do-search", "do-tvsearch", "do-type"].filter((id) => !$(id).hidden).join(" ");
 }
 process.stdout.write(JSON.stringify(out));

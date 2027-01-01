@@ -661,7 +661,7 @@ function render(s) {
 // The demo stays offline: no search, and its TV takes one only while YouTube is open on it
 function showDemo(s) {
   $("do-search").hidden = true;
-  canTvSearch = canTvSearch && strip.mode === "youtube";
+  canTvSearch = canTvSearch && s.contextual?.mode === "youtube";
   syncTextButtons();
   const d = s.demo_state || {};
   $("demo-state").textContent = `TV ${d.tv_volume ?? "–"} · Speaker ${d.speaker_volume ?? "–"} · ${d.app || ""} · ${d.cast_state || "Idle"} ${clock(d.cast_position || 0)}`;
