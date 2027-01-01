@@ -542,6 +542,9 @@ Panel {
           // The speaker when one is set up, else the TV's own.
           PanelSectionHeader {
             visible: !media.missingCli && !media.needsSetup
+            width: parent.width
+            horizontalAlignment: Text.AlignLeft   // on the right in Arabic, as the panel is mirrored then
+            elide: Text.ElideRight
             text: !media.hasSonos ? strings.t("panel.tvVolume")
                 : media.sonosReachable && media.sonos.playback ? media.speakerBrand.toUpperCase() + " · " + String(media.sonos.playback).replace("_", " ") : media.speakerBrand.toUpperCase()
             foreground: root.foreground
