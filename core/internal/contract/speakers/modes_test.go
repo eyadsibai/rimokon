@@ -205,6 +205,8 @@ func TestModes_AnUnknownNameChangesNothing(t *testing.T) {
 	h.Beam("speaker", "mode", "--jsn").Want(2, "", "usage: rimokon speaker mode [NAME] [--json]\n")
 	h.wantEQ("after", map[string]int{"NightMode": 1, "DialogLevel": 0})
 	want(t, "study's program", h.mc.State().Programs["main"], "straight")
+	h.sonos.Close() // one that's off isn't needed to know that
+	h.Beam("speaker", "mode", "cinema").Want(2, "", "sonos: there's no sound mode called \"cinema\" here; rimokon speaker mode lists them\n")
 	d, sim, _ := newDenon(t)
 	if r := d.Beam("speaker", "mode", "cinema"); r.Code != 2 || len(sim.State().Calls) != 0 {
 		t.Errorf("the receiver: exit %d %q, asked %v", r.Code, r.Err, sim.State().Calls)
