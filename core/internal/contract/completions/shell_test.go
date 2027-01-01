@@ -65,18 +65,18 @@ type shellHome struct {
 func newShellHome(t *testing.T) *shellHome {
 	t.Helper()
 	h := contract.New(t)
-	for _, dir := range []string{"config/beam/scenes", "state/beam", "videos", "cwd"} {
+	for _, dir := range []string{"config/rimokon/scenes", "state/rimokon", "videos", "cwd"} {
 		must(t, os.MkdirAll(h.Path(dir), 0o700))
 	}
-	h.File("config/beam/config.toml", plain, 0o600)
-	h.File("state/beam/learned", learned, 0o600)
-	h.File("config/beam/scenes/movie night", "tv on\n", 0o600)
-	h.File("config/beam/scenes/morning", "tv on\n", 0o600)
+	h.File("config/rimokon/config.toml", plain, 0o600)
+	h.File("state/rimokon/learned", learned, 0o600)
+	h.File("config/rimokon/scenes/movie night", "tv on\n", 0o600)
+	h.File("config/rimokon/scenes/morning", "tv on\n", 0o600)
 	h.File("videos/movie.mkv", "", 0o600)
 	h.File("videos/status", "", 0o600)
 	subs := helpSets(t, h)
-	h.File("config/beam/config.toml", plain+nonplain, 0o600)
-	log := h.Path("state/beam/beam.log")
+	h.File("config/rimokon/config.toml", plain+nonplain, 0o600)
+	log := h.Path("state/rimokon/beam.log")
 	before := ifPresent(t, log)
 	t.Cleanup(func() {
 		if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
@@ -169,56 +169,56 @@ func matches(t *testing.T, c complete, line, want string) {
 
 func checkShell(t *testing.T, h *shellHome, c complete) {
 	t.Helper()
-	for _, tool := range append(slices.Clone(tools), lg, samsung, android, cec) {
+	for _, tool := range []string{"rimokon", "rimokon screen", lg, samsung, android, cec} {
 		subset(t, tool, c(tool+" "), h.subs[tool])
 	}
-	matches(t, c, "beam --ver", "--version")
-	subset(t, "beam help topics", c("beam help "), union(h.subs["beam"], words("all config help")))
-	matches(t, c, "beam help conf", "config")
-	matches(t, c, "beam dem", "demo")
-	matches(t, c, "beam demo --h", "--help")
-	matches(t, c, "beam move", "move")
-	matches(t, c, "beam move --o", "--off")
-	matches(t, c, "beam -t office help confi", "config")
-	matches(t, c, "beam help test-sc", "test-screen")
-	matches(t, c, "beam pre", "present")
+	matches(t, c, "rimokon --ver", "--version")
+	subset(t, "rimokon help topics", c("rimokon help "), union(h.subs["rimokon"], words("all config help")))
+	matches(t, c, "rimokon help conf", "config")
+	matches(t, c, "rimokon dem", "demo")
+	matches(t, c, "rimokon demo --h", "--help")
+	matches(t, c, "rimokon move", "move")
+	matches(t, c, "rimokon move --o", "--off")
+	matches(t, c, "rimokon -t office help confi", "config")
+	matches(t, c, "rimokon help test-sc", "test-screen")
+	matches(t, c, "rimokon pre", "present")
 	matches(t, c, "rimokon present liv", "living_room")
-	matches(t, c, "beam test-screen --panel", "--panel-care")
-	matches(t, c, "beam mqt", "mqtt")
-	matches(t, c, "beam mqtt ", "review install remove withdraw")
-	exact(t, "beam mqtt re", c("beam mqtt re"), set{"review": true, "remove": true})
-	matches(t, c, "beam agen", "agents")
-	matches(t, c, "beam agents ", "install status remove")
-	matches(t, c, "beam agents install co", "codex")
-	matches(t, c, "beam agents remove ge", "gemini")
-	matches(t, c, "beam mess", "message")
-	matches(t, c, "beam message --sav", "--save")
-	matches(t, c, "beam message --fo", "--for --font")
-	matches(t, c, "beam message --ov", "--over")
-	matches(t, c, "beam message --cle", "--clear")
-	matches(t, c, "beam message --size me", "medium")
-	matches(t, c, "beam settings ", "move")
-	matches(t, c, "beam schedule ", "add list disable remove")
-	matches(t, c, "beam schedule add ", "daily weekdays weekends")
-	matches(t, c, "beam schedule list --", "--json")
-	exact(t, "beam -t", c("beam -t "), tvs)
-	exact(t, "beam --tv", c("beam --tv "), tvs)
-	matches(t, c, "beam link ", "arc den none")
-	matches(t, c, "beam --speaker ", "arc den")
+	matches(t, c, "rimokon test-screen --panel", "--panel-care")
+	matches(t, c, "rimokon mqt", "mqtt")
+	matches(t, c, "rimokon mqtt ", "review install remove withdraw")
+	exact(t, "rimokon mqtt re", c("rimokon mqtt re"), set{"review": true, "remove": true})
+	matches(t, c, "rimokon agen", "agents")
+	matches(t, c, "rimokon agents ", "install status remove")
+	matches(t, c, "rimokon agents install co", "codex")
+	matches(t, c, "rimokon agents remove ge", "gemini")
+	matches(t, c, "rimokon mess", "message")
+	matches(t, c, "rimokon message --sav", "--save")
+	matches(t, c, "rimokon message --fo", "--for --font")
+	matches(t, c, "rimokon message --ov", "--over")
+	matches(t, c, "rimokon message --cle", "--clear")
+	matches(t, c, "rimokon message --size me", "medium")
+	matches(t, c, "rimokon settings ", "move")
+	matches(t, c, "rimokon schedule ", "add list disable remove")
+	matches(t, c, "rimokon schedule add ", "daily weekdays weekends")
+	matches(t, c, "rimokon schedule list --", "--json")
+	exact(t, "rimokon -t", c("rimokon -t "), tvs)
+	exact(t, "rimokon --tv", c("rimokon --tv "), tvs)
+	matches(t, c, "rimokon link ", "arc den none")
+	matches(t, c, "rimokon --speaker ", "arc den")
 	// Fish offers the complete --tv=word; Bash and Zsh just the part after =.
 	office := set{}
-	for word := range c("beam --tv=of") {
+	for word := range c("rimokon --tv=of") {
 		office[word[strings.LastIndex(word, "=")+1:]] = true
 	}
-	exact(t, "beam --tv=of", office, words("office"))
-	noneOf(t, "beam tv type -t", c("beam tv type -t "), tvs)
-	subset(t, "beam mo", c("beam mo"), words("morning"))
-	matches(t, c, "beam speaker ", "power input mode")
+	exact(t, "rimokon --tv=of", office, words("office"))
+	noneOf(t, "rimokon tv type -t", c("rimokon tv type -t "), tvs)
+	subset(t, "rimokon mo", c("rimokon mo"), words("morning"))
+	matches(t, c, "rimokon speaker ", "power input mode")
 
 	for _, tc := range []struct{ line, kind string }{
-		{"beam tv ", "androidtv"}, {"beam -t living_room tv ", "lg"}, {"beam -t liv tv ", "lg"},
-		{"beam -t samsung tv ", "samsung"}, {"beam --tv office tv ", "samsung"}, {"beam --tv=office tv ", "samsung"},
-		{"beam -t box tv ", "dlna"}, {"beam -t office -t bed tv ", "androidtv"},
+		{"rimokon tv ", "androidtv"}, {"rimokon -t living_room tv ", "lg"}, {"rimokon -t liv tv ", "lg"},
+		{"rimokon -t samsung tv ", "samsung"}, {"rimokon --tv office tv ", "samsung"}, {"rimokon --tv=office tv ", "samsung"},
+		{"rimokon -t box tv ", "dlna"}, {"rimokon -t office -t bed tv ", "androidtv"},
 	} {
 		got := c(tc.line)
 		subset(t, tc.line, got, words(only[tc.kind]))
@@ -228,126 +228,113 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 			}
 		}
 	}
-	exact(t, "beam -t kitchen tv", c("beam -t kitchen tv "), chromecast)
-	matches(t, c, "beam -t kitchen tv vol ", "up down")
-	subset(t, "beam tv key VOL", c("beam tv key VOL"), words("VOLUMEUP VOLUMEDOWN"))
-	matches(t, c, "beam tv off --", "--in --cancel")
-	matches(t, c, "beam -t living_room tv off --", "--in --cancel")
-	subset(t, "beam tv off --in", c("beam tv off --in "), words("45m 1h30m"))
-	matches(t, c, "beam -t box tv off --", "")
-	matches(t, c, "beam -t kitchen tv off --", "")
-	noneOf(t, "beam -t desk tv", c("beam -t desk tv "), words("app notify youtube type"))
-	subset(t, "beam -t desk tv key", c("beam -t desk tv key "), words("PLAYPAUSE GUIDE"))
+	exact(t, "rimokon -t kitchen tv", c("rimokon -t kitchen tv "), chromecast)
+	matches(t, c, "rimokon -t kitchen tv vol ", "up down")
+	subset(t, "rimokon tv key VOL", c("rimokon tv key VOL"), words("VOLUMEUP VOLUMEDOWN"))
+	matches(t, c, "rimokon tv off --", "--in --cancel")
+	matches(t, c, "rimokon -t living_room tv off --", "--in --cancel")
+	subset(t, "rimokon tv off --in", c("rimokon tv off --in "), words("45m 1h30m"))
+	matches(t, c, "rimokon -t box tv off --", "")
+	matches(t, c, "rimokon -t kitchen tv off --", "")
+	noneOf(t, "rimokon -t desk tv", c("rimokon -t desk tv "), words("app notify youtube type"))
+	subset(t, "rimokon -t desk tv key", c("rimokon -t desk tv key "), words("PLAYPAUSE GUIDE"))
 	matches(t, c, cec+" find --", "--json")
-	matches(t, c, "beam adapters --", "--json")
-	matches(t, c, "beam status --", "--all --json")
-	matches(t, c, "beam -t office status --", "--all --json")
-	matches(t, c, "beam expl", "explain")
-	matches(t, c, "beam explain --", "--json")
+	matches(t, c, "rimokon adapters --", "--json")
+	matches(t, c, "rimokon status --", "--all --json")
+	matches(t, c, "rimokon -t office status --", "--all --json")
+	matches(t, c, "rimokon expl", "explain")
+	matches(t, c, "rimokon explain --", "--json")
 	matches(t, c, samsung+" find --", "")
 	subset(t, samsung+" key", c(samsung+" key "), words("SOURCE RETURN CHUP"))
 	matches(t, c, samsung+" vol ", "up down")
-	matches(t, c, "beam screen audio ", "tv local toggle")
+	matches(t, c, "rimokon screen audio ", "tv local toggle")
 	const castOptions = "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
-	matches(t, c, "cast play --", castOptions)
-	subset(t, "beam cast", c("beam cast "), h.subs["cast"].without(castInternal))
-	subset(t, "cast controls", c("beam cast "), words("recent history sub-offset"))
-	noneOf(t, "beam cast", c("beam cast "), castInternal)
-	line := "beam cast " + h.Path("videos/mo")
+	matches(t, c, "rimokon cast play --", castOptions)
+	subset(t, "rimokon cast", c("rimokon cast "), h.subs["rimokon cast"].without(castInternal))
+	subset(t, "rimokon cast controls", c("rimokon cast "), words("recent history sub-offset"))
+	noneOf(t, "rimokon cast", c("rimokon cast "), castInternal)
+	line := "rimokon cast " + h.Path("videos/mo")
 	subset(t, line, fileNames(c(line)), words("movie.mkv"))
-	matches(t, c, "beam cast --", castOptions+" --plan --window")
-	matches(t, c, "beam cast --plan --", castOptions+" --json")
+	matches(t, c, "rimokon cast --", castOptions+" --plan --window")
+	matches(t, c, "rimokon cast --plan --", castOptions+" --json")
 	// The standalone Linux windows get window-only options.
-	matches(t, c, "beam remote --", "--window")
-	matches(t, c, "beam remote --window --", "--toggle --check")
-	matches(t, c, "beam -t box cast --window --", "--toggle --check")
-	matches(t, c, "beam cast play --", castOptions)
-	matches(t, c, "beam -t box cast status --", "--json")
-	matches(t, c, "beam cast history --", "--clear")
-	matches(t, c, "cast history --", "--clear")
+	matches(t, c, "rimokon remote --", "--window")
+	matches(t, c, "rimokon remote --window --", "--toggle --check")
+	matches(t, c, "rimokon -t box cast --window --", "--toggle --check")
+	matches(t, c, "rimokon cast play --", castOptions)
+	matches(t, c, "rimokon -t box cast status --", "--json")
+	matches(t, c, "rimokon cast history --", "--clear")
+	matches(t, c, "rimokon cast history --", "--clear")
 
 	for _, tc := range []struct{ line, want string }{
-		{"beam library ", "add list remove search recent browse discover"},
-		{"beam library discover ", "dlna"},
-		{"beam library discover dlna --", "--json"},
-		{"beam library add dlna http://nas/description.xml --", "--name"},
-		{"beam library browse --", "--library --container --json --offset --limit"},
-		{"beam shows ", "add remove"},
-		{"beam shows add family --", "--kind"},
-		{"beam shows add family --kind ", "movie series episode"},
-		{"beam shows remove family --", ""},
-		{"beam library add ", "jellyfin plex dlna"},
-		{"beam library add jellyfin http://jf:8096 --", "--name --user --api-key"},
-		{"beam library add plex http://px:32400 --", "--name"},
-		{"beam library remove ", "home plex"},
-		{"beam library search news --library ", "home plex"},
-		{"beam library recent --", "--json --library --limit"},
-		{"beam library search --", "--json --library --limit --stdin"},
-		{"beam apps --", "--json --refresh --all"},
-		{"beam -t box apps --r", "--refresh"},
+		{"rimokon library ", "add list remove search recent browse discover"},
+		{"rimokon library discover ", "dlna"},
+		{"rimokon library discover dlna --", "--json"},
+		{"rimokon library add dlna http://nas/description.xml --", "--name"},
+		{"rimokon library browse --", "--library --container --json --offset --limit"},
+		{"rimokon shows ", "add remove"},
+		{"rimokon shows add family --", "--kind"},
+		{"rimokon shows add family --kind ", "movie series episode"},
+		{"rimokon shows remove family --", ""},
+		{"rimokon library add ", "jellyfin plex dlna"},
+		{"rimokon library add jellyfin http://jf:8096 --", "--name --user --api-key"},
+		{"rimokon library add plex http://px:32400 --", "--name"},
+		{"rimokon library remove ", "home plex"},
+		{"rimokon library search news --library ", "home plex"},
+		{"rimokon library recent --", "--json --library --limit"},
+		{"rimokon library search --", "--json --library --limit --stdin"},
+		{"rimokon apps --", "--json --refresh --all"},
+		{"rimokon -t box apps --r", "--refresh"},
 		{lg + " vol ", "up down"},
 	} {
 		matches(t, c, tc.line, tc.want)
 	}
 	// A similarly named file in the current directory cannot turn a cast command into a path.
-	exact(t, "cast status in videos", c("beam -t box cast status --", "COMPLETE_CWD="+h.Path("videos")), words("--json"))
-	for _, line := range []string{lg + " youtube --", android + " open --", android + " ytsearch --", samsung + " youtube --", "beam tv youtube --", "beam youtube --"} {
+	exact(t, "rimokon cast status in videos", c("rimokon -t box cast status --", "COMPLETE_CWD="+h.Path("videos")), words("--json"))
+	for _, line := range []string{lg + " youtube --", android + " open --", android + " ytsearch --", samsung + " youtube --", "rimokon tv youtube --", "rimokon youtube --"} {
 		matches(t, c, line, "--stdin")
 	}
-	matches(t, c, "beam -t living_room notify --", "--stdin")
-	matches(t, c, "beam -t living_room tv notify --", "--stdin")
-	matches(t, c, "beam -t samsung notify --", "")
-	matches(t, c, "beam -t living_room alert --", "--stdin --for")
-	matches(t, c, "beam -t living_room tv alert --", "--stdin --for")
-	matches(t, c, "beam -t samsung alert --", "")
+	matches(t, c, "rimokon -t living_room notify --", "--stdin")
+	matches(t, c, "rimokon -t living_room tv notify --", "--stdin")
+	matches(t, c, "rimokon -t samsung notify --", "")
+	matches(t, c, "rimokon -t living_room alert --", "--stdin --for")
+	matches(t, c, "rimokon -t living_room tv alert --", "--stdin --for")
+	matches(t, c, "rimokon -t samsung alert --", "")
 	matches(t, c, lg+" ytsearch --", "--stdin --on-tv")
-	matches(t, c, "beam youtube search --", "--stdin --on-tv")
-	matches(t, c, "beam youtube ", "search")
+	matches(t, c, "rimokon youtube search --", "--stdin --on-tv")
+	matches(t, c, "rimokon youtube ", "search")
 	matches(t, c, cec+" youtube --", "")
 	matches(t, c, lg+" gridtype --", "--replace")
-	matches(t, c, "beam devmode ", "renew status fetch set gui install")
-	matches(t, c, "beam devmode install ", "moonlight")
+	matches(t, c, "rimokon devmode ", "renew status fetch set gui install")
+	matches(t, c, "rimokon devmode install ", "moonlight")
 	matches(t, c, lg+" devmode install ", "moonlight")
-	matches(t, c, "beam setup --", "--yes")
+	matches(t, c, "rimokon setup --", "--yes")
 	matches(t, c, lg+" gridtype hello --", "")
-	matches(t, c, "dlna mute tv ", "on off")
-	subset(t, "tv-screen toggle --m", c("tv-screen toggle --m"), words("--mirror --mode"))
-	matches(t, c, "tv-screen headless --mode 1920x1080@60 ", "on off toggle")
-	matches(t, c, "tv-screen headless --mode ", "3840x2160@60 2560x1440@60 1920x1080@60")
-	matches(t, c, "beam headless --", "--mode --pos --scale")
-	matches(t, c, "beam headless on --mode 1920x1080@60 --s", "--scale")
-	matches(t, c, "beam headless ", "on off toggle")
+	subset(t, "rimokon screen toggle --m", c("rimokon screen toggle --m"), words("--mirror --mode"))
+	matches(t, c, "rimokon screen headless --mode 1920x1080@60 ", "on off toggle")
+	matches(t, c, "rimokon screen headless --mode ", "3840x2160@60 2560x1440@60 1920x1080@60")
+	matches(t, c, "rimokon headless --", "--mode --pos --scale")
+	matches(t, c, "rimokon headless on --mode 1920x1080@60 --s", "--scale")
+	matches(t, c, "rimokon headless ", "on off toggle")
 
-	stale := []string{"BEAM_TV=removed", "BEAM_SONOS=missing"}
-	exact(t, "stale TV", c("beam -t ", stale...), tvs)
-	for _, line := range []string{"beam -s arc -t living_room tv ", "beam --speaker den -t living_room tv "} {
+	stale := []string{"RIMOKON_TV=removed", "RIMOKON_SONOS=missing"}
+	exact(t, "stale TV", c("rimokon -t ", stale...), tvs)
+	for _, line := range []string{"rimokon -s arc -t living_room tv ", "rimokon --speaker den -t living_room tv "} {
 		got := c(line, stale...)
 		subset(t, line, got, words(only["lg"]))
 		noneOf(t, line, got, words(only["androidtv"]))
 	}
 	// Roku has its own native help and supported controls, independent of
 	// the existing kinds and without running a receiver command.
-	h.File("config/beam/config.toml", plain+nonplain+"\n[tv.roku_room]\nkind='roku'\nhost='127.0.0.1'\n", 0o600)
+	h.File("config/rimokon/config.toml", plain+nonplain+"\n[tv.roku_room]\nkind='roku'\nhost='127.0.0.1'\n", 0o600)
 	subset(t, roku, c(roku+" "), h.subs[roku])
-	noneOf(t, roku, c(roku+" "), words("cast shot peek adb notify gridtype"))
+	noneOf(t, roku, c(roku+" "), words("rimokon cast shot peek adb notify gridtype"))
 	matches(t, c, roku+" input ", "1 2 3 4 tuner av")
 	matches(t, c, roku+" find --", "--json")
 	matches(t, c, roku+" apps --", "--json")
 	subset(t, roku+" key", c(roku+" key "), words("UP OK BACKSPACE InstantReplay"))
 
-	h.File("config/beam/config.toml", plain+nonplain, 0o600)
-
-	// The scenes are the new folder's once it's there. The callers look again after this.
-	if len(c("beam mov")) == 0 {
-		t.Error("beam mov, with the old folder: no scene")
-	}
-	// An empty one isn't one: beam still uses the old
-	must(t, os.Mkdir(h.Path("config/rimokon"), 0o700))
-	if len(c("beam mov")) == 0 {
-		t.Error("beam mov, with an empty new folder: no scene")
-	}
-	must(t, os.Remove(h.Path("config/rimokon")))
-	must(t, os.Rename(h.Path("config/beam"), h.Path("config/rimokon")))
+	h.File("config/rimokon/config.toml", plain+nonplain, 0o600)
 }
 
 func fileNames(s set) set {
@@ -367,11 +354,11 @@ func TestBash(t *testing.T) {
 	}
 	h.Stub("capture-bash", `cd "${COMPLETE_CWD:-$HOME/cwd}" || exit 1
 exec bash -c '
-source "$BASH_COMPLETIONS/beam" || exit 1
-declare -F _beam >/dev/null || exit 1
+source "$BASH_COMPLETIONS/rimokon" || exit 1
+declare -F _rimokon >/dev/null || exit 1
 COMP_WORDS=("$@")
 COMP_CWORD=$((${#COMP_WORDS[@]} - 1))
-_beam
+_rimokon
 printf "%s\n" "${COMPREPLY[@]}"
 ' _ "$@"`)
 	t.Run("capture prerequisites", func(t *testing.T) {
@@ -381,14 +368,14 @@ printf "%s\n" "${COMPREPLY[@]}"
 			out          string
 		}{
 			{"invalid script", "(\n", 1, ""},
-			{"source fails despite function", "_beam() { :; }\nfalse\n", 1, ""},
+			{"source fails despite function", "_rimokon() { :; }\nfalse\n", 1, ""},
 			{"missing function", ":\n", 1, ""},
-			{"valid empty result", "_beam() { COMPREPLY=(); return 1; }\n", 0, "\n"},
+			{"valid empty result", "_rimokon() { COMPREPLY=(); return 1; }\n", 0, "\n"},
 		} {
 			t.Run(tc.name, func(t *testing.T) {
 				dir := t.TempDir()
-				must(t, os.WriteFile(filepath.Join(dir, "beam"), []byte(tc.source), 0o600))
-				r := h.With("BASH_COMPLETIONS="+dir).Run("capture-bash", "beam", "zzzz")
+				must(t, os.WriteFile(filepath.Join(dir, "rimokon"), []byte(tc.source), 0o600))
+				r := h.With("BASH_COMPLETIONS="+dir).Run("capture-bash", "rimokon", "zzzz")
 				if r.Code != tc.code || r.Out != tc.out {
 					t.Errorf("capture: exit %d, stdout %q, stderr %q; want exit %d, stdout %q", r.Code, r.Out, r.Err, tc.code, tc.out)
 				}
@@ -400,42 +387,27 @@ printf "%s\n" "${COMPREPLY[@]}"
 	}
 	checkShell(t, h, c)
 	exact(t, "rimokon -t", c("rimokon -t "), tvs)
-	exact(t, "rimokon help", c("rimokon help "), c("beam help "))
-	subset(t, "beam mov", c("beam mov"), set{`movie\ night`: true})
-	exact(t, "beam --tv=", c("beam --tv="), tvs)
-	matches(t, c, "beam --tv=of", "office")
+	subset(t, "rimokon mov", c("rimokon mov"), set{`movie\ night`: true})
+	exact(t, "rimokon --tv=", c("rimokon --tv="), tvs)
+	matches(t, c, "rimokon --tv=of", "office")
 }
 
-func TestBashEachCommandHasAFile(t *testing.T) {
-	h := newShellHome(t)
-	if r := h.Run("bash", "-c", `source "$1" && complete -p rimokon && complete -p beam`, "_", contract.Repo(bashDir, "rimokon")); r.Code != 0 {
-		t.Fatalf("both command names must register: %d, %q", r.Code, r.Err)
-	}
-	beam, err := filepath.EvalSymlinks(contract.Repo(bashDir, "beam"))
-	must(t, err)
-	for _, tool := range append(slices.Clone(tools), "rimokon") {
-		path, err := filepath.EvalSymlinks(contract.Repo(bashDir, tool))
+// rimokon is the only command, so nothing else is completed.
+func TestOnlyRimokonIsCompleted(t *testing.T) {
+	for dir, file := range map[string]string{bashDir: "rimokon", fishDir: "rimokon.fish", zshDir: "_rimokon"} {
+		entries, err := os.ReadDir(contract.Repo(dir))
 		must(t, err)
-		if path != beam {
-			t.Errorf("%s resolves to %s, want %s", tool, path, beam)
+		if len(entries) != 1 || entries[0].Name() != file || !entries[0].Type().IsRegular() {
+			t.Errorf("%s has %v, want only the file %s", dir, entries, file)
 		}
 	}
+	newShellHome(t).Run("bash", "-c", `source "$1" && complete -p | grep -- "-F _rimokon "`, "_", contract.Repo(bashDir, "rimokon")).
+		Want(0, "complete -o bashdefault -o default -F _rimokon rimokon\n", "")
 }
 
 func TestFish(t *testing.T) {
 	h := newShellHome(t)
 	h.installShell("fish")
-	for _, tool := range append(slices.Clone(tools), "rimokon") {
-		st, err := os.Stat(contract.Repo(fishDir, tool+".fish"))
-		must(t, err)
-		if !st.Mode().IsRegular() {
-			t.Errorf("fish completion for %s isn't a file", tool)
-		}
-	}
-	// Fish autoloads only the selected command's file. That file must work
-	// independently of beam's normal registration having been loaded before.
-	h.Stub("capture-fish", `exec fish --no-config -c 'source "$argv[1]"; complete -C "$argv[2]"' "$FISH_COMPLETION" "$1"`)
-	exact(t, "independent rimokon.fish", h.capture("fish", "rimokon -t ", "FISH_COMPLETION="+contract.Repo(fishDir, "rimokon.fish")), tvs)
 	h.Stub("capture-fish", `cd "${COMPLETE_CWD:-$HOME/cwd}" || exit 1
 exec fish --no-config -c 'for f in "$argv[1]"/*.fish; source $f; end; complete -C "$argv[2]"' "$FISH_COMPLETIONS" "$1"`)
 	c := func(line string, env ...string) set {
@@ -443,18 +415,16 @@ exec fish --no-config -c 'for f in "$argv[1]"/*.fish; source $f; end; complete -
 	}
 	checkShell(t, h, c)
 	exact(t, "rimokon -t", c("rimokon -t "), tvs)
-	exact(t, "rimokon help", c("rimokon help "), c("beam help "))
-	subset(t, "beam mov", c("beam mov"), set{"movie night": true})
-	noneOf(t, "tv-screen --audio", c("tv-screen --audio "), words("on extend"))
-	line := "beam shot " + h.Path("videos/mo")
+	subset(t, "rimokon mov", c("rimokon mov"), set{"movie night": true})
+	noneOf(t, "rimokon screen --audio", c("rimokon screen --audio "), words("on extend"))
+	line := "rimokon shot " + h.Path("videos/mo")
 	subset(t, line, fileNames(c(line)), words("movie.mkv"))
-	subset(t, "beam shot", c("beam shot "), words("-"))
+	subset(t, "rimokon shot", c("rimokon shot "), words("-"))
 }
 
 func TestZsh(t *testing.T) {
 	h := newShellHome(t)
 	h.installShell("zsh")
-	h.Run("zsh", "-n", contract.Repo(zshDir, "_beam")).Want(0, "", "")
 	h.Run("zsh", "-n", contract.Repo(zshDir, "_rimokon")).Want(0, "", "")
 	h.Stub("capture-zsh", `cd "${COMPLETE_CWD:-$HOME/cwd}" || exit 1
 exec zsh -f "$ZSH_CAPTURE" "$ZSH_COMPLETIONS" "$1"`)
@@ -463,8 +433,7 @@ exec zsh -f "$ZSH_CAPTURE" "$ZSH_COMPLETIONS" "$1"`)
 	}
 	checkShell(t, h, c)
 	exact(t, "rimokon -t", c("rimokon -t "), tvs)
-	exact(t, "rimokon help", c("rimokon help "), c("beam help "))
-	subset(t, "beam mov", c("beam mov"), set{`movie\ night`: true})
+	subset(t, "rimokon mov", c("rimokon mov"), set{`movie\ night`: true})
 }
 
 func TestInvalidTOMLDoesNotRunOrComplete(t *testing.T) {
@@ -477,7 +446,7 @@ func TestInvalidTOMLDoesNotRunOrComplete(t *testing.T) {
 	if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
 		t.Errorf("a completion ran the config: %v", err)
 	}
-	if _, err := os.Stat(h.Path("state/beam/beam.log")); !os.IsNotExist(err) {
+	if _, err := os.Stat(h.Path("state/rimokon/beam.log")); !os.IsNotExist(err) {
 		t.Errorf("a completion logged: %v", err)
 	}
 }

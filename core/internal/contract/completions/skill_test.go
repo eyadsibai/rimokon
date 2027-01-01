@@ -44,7 +44,7 @@ type skillCommand struct{ tool, sub, span string }
 // when a Rimokon command follows. RE2 consumes the following tool's prefix; retain it
 // in the next segment using the capture group's byte position.
 func skillParts(text string) []string {
-	sep := regexp.MustCompile(`\s*(?:,|/|\bthen\b)\s*(rimokon |rimokon |cast |tv-screen )`)
+	sep := regexp.MustCompile(`\s*(?:,|/|\bthen\b)\s*(rimokon )`)
 	var parts []string
 	at := 0
 	for _, m := range sep.FindAllStringSubmatchIndex(text, -1) {
@@ -68,21 +68,18 @@ func skillCommands(text string) []skillCommand {
 		text, _, _ := strings.Cut(span, "#")
 		for _, part := range skillParts(strings.TrimSpace(text)) {
 			w := strings.Fields(part)
-			if len(w) < 2 || w[0] != "rimokon" && w[0] != "beam" && w[0] != "cast" && w[0] != "tv-screen" {
+			if len(w) < 2 || w[0] != "rimokon" {
 				continue
 			}
 			tool, rest := w[0], w[1:]
-			if tool == "rimokon" {
-				tool = "beam" // the same program
-			}
-			for tool == "beam" && len(rest) >= 2 && (rest[0] == "-t" || rest[0] == "-s") {
+			for tool == "rimokon" && len(rest) >= 2 && (rest[0] == "-t" || rest[0] == "-s") {
 				rest = rest[2:]
 			}
-			if tool == "beam" && len(rest) > 1 && rest[0] == "tv" {
+			if tool == "rimokon" && len(rest) > 1 && rest[0] == "tv" {
 				tool, rest = "tv", rest[1:]
 			}
-			if tool == "beam" && len(rest) > 1 && rest[0] == "cast" && castWord.MatchString(rest[1]) {
-				tool, rest = "beam cast", rest[1:]
+			if tool == "rimokon" && len(rest) > 1 && rest[0] == "cast" && castWord.MatchString(rest[1]) {
+				tool, rest = "rimokon cast", rest[1:]
 			}
 			if len(rest) != 0 && !strings.HasPrefix(rest[0], "<") && !strings.HasPrefix(rest[0], "-") && !strings.HasPrefix(rest[0], "NAME") {
 				commands = append(commands, skillCommand{tool, rest[0], span})
@@ -95,8 +92,8 @@ func skillCommands(text string) []skillCommand {
 func TestSkillCommandsExist(t *testing.T) {
 	h := contract.New(t)
 	subs := helpSets(t, h)
-	subs["tv"] = union(subs[lg], subs[samsung], subs[android], subs[cec], subs["dlna"])
-	subs["beam cast"] = subs["cast"].without(castInternal)
+	subs["tv"] = union(subs[lg], subs[samsung], subs[android], subs[cec])
+	subs["rimokon cast"] = subs["rimokon cast"].without(castInternal)
 	commands := skillCommands(read(t, contract.Repo(skill)))
 	seen := set{}
 	for _, c := range commands {
@@ -107,7 +104,7 @@ func TestSkillCommandsExist(t *testing.T) {
 			}
 		}
 	}
-	if len(commands) <= 30 || !seen["beam cast"] {
+	if len(commands) <= 30 || !seen["rimokon cast"] {
 		t.Errorf("only %d commands parsed, tools %q", len(commands), seen.sorted())
 	}
 }
@@ -124,7 +121,7 @@ func TestSkillPluginManifests(t *testing.T) {
 		} `json:"plugins"`
 	}
 	must(t, json.Unmarshal([]byte(read(t, contract.Repo(".claude-plugin/marketplace.json"))), &market))
-	if plugin.Name != "beam" || len(market.Plugins) != 1 || market.Plugins[0].Name != "beam" {
+	if plugin.Name != "rimokon" || len(market.Plugins) != 1 || market.Plugins[0].Name != "rimokon" {
 		t.Fatalf("invalid skill plugins: %q, %+v", plugin.Name, market.Plugins)
 	}
 	path := filepath.Join(contract.Repo(), market.Plugins[0].Source, skill)
