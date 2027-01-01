@@ -47,6 +47,8 @@ struct AppTests {
         ("a receiver's own level", receiver),
         ("a level that nobody said", levelUnsaid),
         ("a TV that isn't paired", notPaired),
+        ("who plays along with a speaker", playingAlong),
+        ("a group that changes, and a speaker that goes", lateGroup),
         ("choosing a speaker and going back", choosing),
         ("a speaker that's gone", speakerGone),
         ("another speaker's answer", anotherSpeakersAnswer),
@@ -171,6 +173,93 @@ struct AppTests {
         store.refresh()
         try await until("a TV that's paired") { settled(store) && !store.notPaired }
         try check(session.line(store) == session.error, "the remote still says \(session.line(store))")
+    }
+
+    /// Asked for by a press, and again after each change, as the speakers have it (#264).
+    @MainActor
+    static func playingAlong() async throws {
+        Fake.says(tv: Fake.den(volume: 12), speaker: Fake.receiver(db: -34.5))
+        let hall = try await opened(speaker: "hall")
+        hall.toggleGroup()
+        try check(!hall.canGroup && !hall.groupWaits && !Fake.calls().contains { $0.contains("speaker group") }, "a speaker without groups is asked for one")
+
+        Fake.answer(volume: 12, speaker: Fake.grouping("kitchen"))
+        Fake.group([("den", true, true), ("guest_room", false, true), ("attic", false, false)], others: ["Bath", "Hall"])
+        let store = try await opened(speaker: "kitchen")
+        try check(store.canGroup && !Fake.calls().contains { $0.contains("speaker group") }, "the group is asked for before anyone pressed")
+        Fake.clear()
+        store.toggleGroup()
+        try await until("who plays along") { store.group != nil }
+        try check(Fake.calls() == ["-s =kitchen speaker group --json"], "it ran \(Fake.calls())")
+        try check(store.group?.mates.map { $0.title + ($0.with ? " along" : "") } == ["Den along", "Guest Room"] && store.group?.others == ["Bath", "Hall"],
+                  "the group is \(String(describing: store.group))")
+
+        // One joins: nothing more can be asked until the speakers say how it went
+        Fake.clear()
+        Fake.hold("change")
+        store.playAlong("guest_room", true)
+        try await until("the change") { Fake.held("change") }
+        try check(store.groupWaits && store.speakerStatusLine == "Adding Guest Room to the group…", "it says \(store.speakerStatusLine)")
+        store.playAlong("den", false)
+        Fake.group([("den", true, true), ("guest_room", true, true)])
+        Fake.letGo("change")
+        try await until("both along") { store.group?.mates.filter(\.with).count == 2 && !store.groupWaits && settled(store) }
+        try check(Fake.actions() == ["-s =guest_room speaker join =kitchen"], "it ran \(Fake.actions())")
+        try check(Fake.calls().contains("-s =kitchen speaker group --json") && store.group?.others == [], "the speakers weren't asked again")
+
+        // The speaker itself leaves, then one that fails: its own words, and what came of it
+        Fake.group([("den", false, true), ("guest_room", false, true)])
+        store.playAlong("kitchen", false)
+        try await until("nobody along") { store.group?.anyone == false && settled(store) }
+        try check(Fake.actions().last == "-s =kitchen speaker leave", "it ran \(Fake.actions())")
+        Fake.changeFails("den said yes, and it still isn't with kitchen")
+        defer { Fake.changeFails("") }
+        Fake.clear()
+        store.playAlong("den", true)
+        try await until("the refusal") { !store.groupWaits && !Fake.actions().isEmpty && settled(store) }
+        try check(store.speakerStatusLine == "den said yes, and it still isn't with kitchen", "it says \(store.speakerStatusLine)")
+        try check(Fake.calls().contains("-s =kitchen speaker group --json") && store.group != nil, "after a failure the speakers aren't asked")
+        store.toggleGroup()
+        try check(store.group == nil, "a second press doesn't close the list")
+
+        Fake.group([("attic", false, false)])
+        store.toggleGroup()
+        try await until("that nobody's there") { !store.groupWaits }
+        try check(store.group == nil && store.speakerStatusLine == "No other speaker is there to play along", "it says \(store.speakerStatusLine)")
+    }
+
+    /// A list that's closed, or another speaker's, isn't shown by a late answer.
+    @MainActor
+    static func lateGroup() async throws {
+        Fake.answer(volume: 12, speaker: Fake.grouping("kitchen"))
+        Fake.group([("den", true, true)])
+        let store = try await opened(speaker: "kitchen")
+        func late(_ what: String, _ goes: () async throws -> Void) async throws {
+            Fake.hold("group")
+            store.toggleGroup()
+            try await until("the speaker to be asked") { Fake.held("group") }
+            try await goes()
+            Fake.letGo("group")
+            try await Task.sleep(nanoseconds: 500_000_000)
+            try check(store.group == nil && !store.groupWaits, what)
+        }
+        try await late("a closed list is back") { store.toggleGroup() }
+        try await late("a speaker that stopped answering has a group") {
+            Fake.answer(volume: 12, speaker: Fake.grouping("kitchen", reachable: false))
+            try await asked(store)
+        }
+        Fake.answer(volume: 12, speaker: Fake.grouping("kitchen"))
+        try await asked(store)
+        Fake.hold("change")
+        store.toggleGroup()
+        try await until("who plays along") { store.group != nil }
+        store.playAlong("den", false)
+        try await until("the change") { Fake.held("change") }
+        store.toggleGroup()
+        Fake.letGo("change")
+        try await until("the change to end") { store.busy.isEmpty && settled(store) }
+        try check(store.group == nil && !store.groupWaits, "a change opened the closed list again")
+        try await late("another device has the speaker's group") { store.selectDevice("tv:living") }
     }
 
     @MainActor
@@ -746,7 +835,7 @@ enum Fake {
         clear()
         try? FileManager.default.removeItem(atPath: home + "/apps.json")
         try? FileManager.default.removeItem(atPath: home + "/pipe.pid")
-        for what in ["status", "inputs", "app", "youtube", "show"] { letGo(what) }
+        for what in ["status", "inputs", "app", "youtube", "show", "group", "change"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
         let rows: [[String: Any]] = [["id": "HDMI_1", "label": "Console", "connected": true], ["id": "HDMI_2", "connected": false]]
@@ -798,6 +887,20 @@ enum Fake {
         ["id": id, "kind": "sonos", "host": "speaker", "reachable": true, "volume": volume, "muted": muted,
          "playback": "PLAYING", "can_play_pause": true]
     }
+
+    /// A speaker that another one could play along with
+    static func grouping(_ id: String, reachable: Bool = true) -> [String: Any] {
+        speaker(id, volume: 20).merging(["can_group": true, "reachable": reachable]) { $1 }
+    }
+
+    /// Who rimokon speaker group says plays along: the name, whether it does, and whether it could.
+    static func group(_ mates: [(String, Bool, Bool)], others: [String] = []) {
+        let rows: [[String: Any]] = mates.map { ["id": $0.0, "with": $0.1, "can_join": $0.2] }
+        write("group.json", ["speaker": "kitchen", "kind": "sonos", "speakers": rows, "others": others] as [String: Any])
+    }
+
+    /// The next joins and leaves fail, saying this; "": they don't.
+    static func changeFails(_ says: String) { write("change-says", says) }
 
     static func kitchen(volume: Int, muted: Bool = false) -> [String: Any] { speaker("kitchen", volume: volume, muted: muted) }
 

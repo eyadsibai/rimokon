@@ -43,6 +43,8 @@ struct SpeakerOutput {
     let muted: Bool
     let playback: String
     let canPlayPause: Bool
+    /// Another speaker is set up that it could play along with
+    let canGroup: Bool
 
     init(_ row: [String: Any]) {
         entry = SpeakerEntry(row)
@@ -52,6 +54,7 @@ struct SpeakerOutput {
         muted = row.bool("muted")
         playback = row.str("playback")
         canPlayPause = row.bool("can_play_pause")
+        canGroup = row.bool("can_group")
     }
 
     func args(_ words: [String]) -> [String] { ["-s", "=" + entry.id] + words }
@@ -70,5 +73,27 @@ struct SpeakerOutput {
         if let selected { return selected }
         guard !hasTVs else { return nil }
         return speakers.first(where: { $0.id == reported.entry.id })?.id ?? speakers.first?.id
+    }
+}
+
+/// Who plays along with a speaker, from `rimokon speaker group --json`: the speakers set up here that could,
+/// and the names of the others that do.
+struct SpeakerGroup {
+    struct Mate: Identifiable {
+        let id: String
+        let title: String
+        let with: Bool
+    }
+
+    let mates: [Mate]
+    let others: [String]
+
+    var anyone: Bool { !others.isEmpty || mates.contains(where: \.with) }
+
+    init(_ said: [String: Any]) {
+        mates = said.list("speakers").filter { $0.bool("can_join") }.map {
+            Mate(id: $0.str("id"), title: SpeakerEntry($0).title, with: $0.bool("with"))
+        }
+        others = said["others"] as? [String] ?? []
     }
 }

@@ -122,6 +122,11 @@ final class Store: ObservableObject {
     /// The TV's inputs, once asked for (toggleInputs), until something else is on
     @Published private(set) var inputs: [TVInput] = []
     private var inputsAsked: UUID?
+    /// Who plays along with the speaker, once asked for (toggleGroup), by the speakers' own word
+    @Published private(set) var group: SpeakerGroup?
+    /// The speakers are being asked, or one joins or leaves
+    @Published private(set) var groupWaits = false
+    private var groupAsked: UUID?
     // While something here changes what's on, its keys are gone, and a status asked for before or
     // during that doesn't bring them back. The next one says what's on.
     private var changing = Set<UUID>()
@@ -287,6 +292,7 @@ final class Store: ObservableObject {
             }
             let before = source
             apply(s, audioRevision: audioRevision)
+            if !canGroup { closeGroup() }
             strip = asked == changes && changing.isEmpty && !speakerMode ? TVStrip(s.obj("contextual")) : TVStrip()
             if source != before { closeInputs() }
             audioSnapshotRevision += 1
@@ -518,8 +524,9 @@ final class Store: ObservableObject {
     // MARK: actions
 
     /// Runs `beam args...`, saying what it does meanwhile and why it failed after. changesTV: what's
-    /// on the TV is another once it's done.
-    func beam(_ args: [String], saying: String, changesTV: Bool = false, notice: String = "") {
+    /// on the TV is another once it's done. then: what comes after, also when it failed.
+    func beam(_ args: [String], saying: String, changesTV: Bool = false, notice: String = "",
+              then: @escaping () -> Void = {}) {
         busy = saying
         lastError = ""
         newAction()
@@ -538,6 +545,7 @@ final class Store: ObservableObject {
                     Task { @MainActor in self?.showNotice = "" }
                 }
             }
+            then()
             refresh()
         }
     }
@@ -683,6 +691,7 @@ final class Store: ObservableObject {
         volumeReachable = false
         speakerOutput = nil
         comingUp = nil
+        closeGroup()
         strip = TVStrip()
         closeInputs()
         changing.removeAll()   // a remote that's gone doesn't say when its video has started
@@ -718,6 +727,50 @@ final class Store: ObservableObject {
         guard let args = speakerOutput?.transportArgs(action), speakerMode else { return }
         beam(args, saying: action == "play" ? "Playing…" : "Pausing…")
     }
+
+    // MARK: who plays along with the speaker
+
+    var canGroup: Bool { speakerOutput.map { $0.reachable && $0.canGroup } ?? false }
+
+    func toggleGroup() {
+        if group != nil || groupAsked != nil { closeGroup(); return }
+        guard canGroup else { return }
+        newAction()
+        askGroup()
+    }
+
+    /// Has a speaker play along with this one, or on its own. Meanwhile nothing else joins or leaves.
+    func playAlong(_ id: String, _ along: Bool) {
+        guard let speaker = speakerOutput, group != nil, !groupWaits, busy.isEmpty else { return }
+        groupWaits = true
+        let title = SpeakerEntry(["id": id]).title
+        beam(["-s", "=" + id, "speaker"] + (along ? ["join", "=" + speaker.entry.id] : ["leave"]),
+             saying: along ? "Adding \(title) to the group…" : "Taking \(title) out of the group…",
+             then: { [self] in if group != nil { askGroup() } })   // part of it may be done, though it failed
+    }
+
+    private func askGroup() {
+        guard let speaker = speakerOutput else { return }
+        let id = UUID()
+        groupAsked = id
+        groupWaits = true
+        Task {
+            let r = await Shell.run("beam", speaker.args(["speaker", "group", "--json"]), timeout: 40)
+            guard groupAsked == id else { return }   // closed, or another device is on
+            groupAsked = nil
+            groupWaits = false
+            let said = SpeakerGroup(JSON.object(r.out) ?? [:])
+            group = r.ok && (said.anyone || !said.mates.isEmpty) ? said : nil
+            if group == nil { failed(r.ok ? "No other speaker is there to play along" : r.reason) }
+        }
+    }
+
+    private func closeGroup() {
+        group = nil
+        groupAsked = nil
+        groupWaits = false
+    }
+
     /// On the TV its button was listed for (refreshApps pins the list the same way), saying
     /// why when it can't
     func openApp(_ app: AppButton) {

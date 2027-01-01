@@ -92,18 +92,56 @@ struct SpeakerControls: View {
                 }
             }
             .disabled(!store.volumeReachable)
-            if store.speakerOutput?.canPlayPause == true {
+            if store.speakerOutput?.canPlayPause == true || store.canGroup {
                 HStack {
-                    Button { store.playSpeaker("play") } label: {
-                        Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                    if store.speakerOutput?.canPlayPause == true {
+                        Button { store.playSpeaker("play") } label: {
+                            Label("Play", systemImage: "play.fill").frame(maxWidth: .infinity)
+                        }
+                        Button { store.playSpeaker("pause") } label: {
+                            Label("Pause", systemImage: "pause.fill").frame(maxWidth: .infinity)
+                        }
                     }
-                    Button { store.playSpeaker("pause") } label: {
-                        Label("Pause", systemImage: "pause.fill").frame(maxWidth: .infinity)
+                    if store.canGroup {
+                        Toggle(isOn: Binding(get: { store.group != nil }, set: { _ in store.toggleGroup() })) {
+                            Label("Group", systemImage: "hifispeaker.2").frame(maxWidth: .infinity)
+                        }
+                        .toggleStyle(.button)
                     }
                 }
                 .disabled(store.speakerOutput?.reachable != true || !store.busy.isEmpty)
             }
+            if let group = store.group { SpeakerGroupList(group: group) }
         }
+    }
+}
+
+/// Who plays along with the speaker: a press has one join or leave.
+private struct SpeakerGroupList: View {
+    @EnvironmentObject var store: Store
+    let group: SpeakerGroup
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Play along with \(store.speakerTitle)").font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 6)], spacing: 6) {
+                ForEach(group.mates) { mate in
+                    Toggle(isOn: Binding(get: { mate.with }, set: { store.playAlong(mate.id, $0) })) {
+                        Label(mate.title, systemImage: mate.with ? "checkmark" : "plus").lineLimit(1).frame(maxWidth: .infinity)
+                    }
+                    .toggleStyle(.button)
+                }
+            }
+            if group.anyone, let id = store.selectedSpeakerID {
+                Button { store.playAlong(id, false) } label: {
+                    Label("Take \(store.speakerTitle) out of the group", systemImage: "minus").frame(maxWidth: .infinity)
+                }
+            }
+            if !group.others.isEmpty {
+                Text("Also playing along: " + group.others.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .disabled(store.groupWaits || !store.busy.isEmpty)
     }
 }
 
