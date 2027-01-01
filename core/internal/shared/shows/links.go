@@ -12,21 +12,45 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
+// Title is one film, series, episode, clip or playlist. Its ID has all that the link says about which one it
+// is, also where Rimokon knows no way to ask for it yet: a button saved today works once there is one.
 type Title struct {
 	Service string
-	ID      string // For Roku, an explicitly chosen kind can prefix the public ID.
+	ID      string // as the link has it, after the kind that the owner chose, if any: movie:81411100
 }
 
-var (
-	number  = lazy.Pattern(`^[0-9]{1,18}$`)
-	video   = lazy.Pattern(`^[A-Za-z0-9_-]{11}$`)
-	uuid    = lazy.Pattern(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
-	shahid  = lazy.Pattern(`^(series|show|episode|movie|clip)-[0-9]{1,18}$`)
-	prime   = lazy.Pattern(`^([A-Z0-9]{10}|[A-Z0-9]{26})$`)
-	plex    = lazy.Pattern(`^[a-z0-9][a-z0-9_-]{0,127}$`)
-	region  = lazy.Pattern(`^[a-z]{2}(-[a-z]{2})?$`)
-	invalid = errors.New("paste a public title link from Netflix, YouTube, Shahid, Prime Video, Plex or Disney+")
+const (
+	aUUID = `[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}`
+	aSlug = `[a-z0-9][a-z0-9_-]{0,127}`
 )
+
+var (
+	number   = lazy.Pattern(`^[0-9]{1,18}$`)
+	video    = lazy.Pattern(`^[A-Za-z0-9_-]{11}$`)
+	playlist = lazy.Pattern(`^playlist/[A-Za-z0-9_-]{13,64}$`) // (everybody's own "Watch later" is WL)
+	shahid   = lazy.Pattern(`^((series|show|episode|movie|clip)-[0-9]{1,18}|season-[0-9]{1,18}-[0-9]{1,18})$`)
+	prime    = lazy.Pattern(`^([A-Z0-9]{10}|[A-Z0-9]{26}|amzn1\.dv\.gti\.` + aUUID + `)$`)
+	plex     = lazy.Pattern(`^(movie/` + aSlug + `|show/` + aSlug + `(/season/[0-9]{1,4}(/episode/[0-9]{1,5})?)?)$`)
+	uuid     = lazy.Pattern(`^` + aUUID + `$`)
+	disney   = lazy.Pattern(`^(entity-` + aUUID + `|play/` + aUUID + `|(movies|series)/[A-Za-z0-9]{12})$`)
+	language = lazy.Pattern(`^[a-z]{2}(-[A-Za-z0-9]{2,3})?$`)
+	amazon   = lazy.Pattern(`^((www|watch)\.)?amazon\.(com|co\.uk|de|co\.jp)$`) // Prime Video has its own site elsewhere
+)
+
+// Only these exact addresses are a service's own.
+var hosts = map[string]string{
+	"netflix.com": "Netflix", "www.netflix.com": "Netflix",
+	"youtu.be": "YouTube", "youtube.com": "YouTube", "www.youtube.com": "YouTube", "m.youtube.com": "YouTube", "music.youtube.com": "YouTube",
+	"shahid.mbc.net": "Shahid",
+	"primevideo.com": "Prime Video", "www.primevideo.com": "Prime Video", "app.primevideo.com": "Prime Video",
+	"watch.plex.tv":  "Plex",
+	"disneyplus.com": "Disney+", "www.disneyplus.com": "Disney+",
+}
+
+// ErrNoLink is a paste with no link in it. What a Share button copies can have it on the next line.
+var ErrNoLink = errors.New("there's no link in that; copy the title's whole link, from https:// on")
+
+var invalid = errors.New("that link names no title on Netflix, YouTube, Shahid, Prime Video, Plex or Disney+; open the title's own page and copy its link")
 
 func (s Title) Parts() (kind, id string) {
 	k, v, ok := strings.Cut(s.ID, ":")
@@ -35,6 +59,23 @@ func (s Title) Parts() (kind, id string) {
 	}
 	return "", s.ID
 }
+
+// Kinds are what the owner can say that a title is, when its link doesn't say it and a TV may have to know.
+func (s Title) Kinds() []string {
+	switch {
+	case s.Service == "Netflix" && number.MatchString(s.ID):
+		return []string{"movie", "series", "episode"}
+	case s.Service == "Disney+" && uuid.MatchString(s.ID):
+		return []string{"movie"}
+	}
+	return nil
+}
+
+// As is the title with one of its Kinds.
+func (s Title) As(kind string) Title { return Title{s.Service, kind + ":" + s.ID} }
+
+// Clip says whether it's one YouTube video, which is all that a TV's YouTubePlayer takes.
+func (s Title) Clip() bool { return s.Service == "YouTube" && video.MatchString(s.ID) }
 
 // Valid is also checked on manual edits. Only these literal values can
 // reach a driver. An ID is never interpreted as an app name or a URL.
@@ -52,14 +93,16 @@ func (s Title) Mistake() string {
 }
 
 func (s Title) validID() bool {
-	k, id := s.Parts()
+	if kind, id := s.Parts(); kind != "" {
+		return slices.Contains(Title{s.Service, id}.Kinds(), kind)
+	}
 	switch s.Service {
 	case "Netflix":
-		return number.MatchString(id) && (s.ID == id || k == "movie" || k == "series" || k == "episode")
+		return number.MatchString(s.ID)
 	case "Disney+":
-		return uuid.MatchString(id) && (s.ID == id || k == "movie")
+		return uuid.MatchString(s.ID) || disney.MatchString(s.ID)
 	case "YouTube":
-		return video.MatchString(s.ID)
+		return video.MatchString(s.ID) || playlist.MatchString(s.ID)
 	case "Shahid":
 		return shahid.MatchString(s.ID)
 	case "Prime Video":
@@ -70,82 +113,189 @@ func (s Title) validID() bool {
 	return false
 }
 
-// Parse takes a paste, never looks it up, and returns only an ID. It
-// deliberately has no "find a URL inside this text" or redirect step.
-func Parse(line, kind string) (Title, error) {
-	line = strings.TrimSpace(line) // a paste often brings one along
-	if len(line) > 4096 || strings.IndexFunc(line, func(r rune) bool { return unicode.IsControl(r) || unicode.IsSpace(r) }) >= 0 {
+// Parse takes a paste, never looks it up, and returns only an ID. It follows no redirect. What a phone's
+// Share button copies has words before the link, which are dropped.
+func Parse(paste, kind string) (Title, error) {
+	link, err := onlyLink(paste)
+	if err != nil {
+		return Title{}, err
+	}
+	host, parts, query := page(link)
+	if len(parts) == 0 {
 		return Title{}, invalid
 	}
-	u, err := url.Parse(line)
-	if err != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.Host == "" || u.Host != u.Hostname() || strings.ContainsAny(u.Path, "\\?#") {
+	t := titleOn(host, parts, query)
+	if !t.Valid() {
 		return Title{}, invalid
+	}
+	if kind == "" {
+		return t, nil
+	}
+	if kinds := t.Kinds(); !slices.Contains(kinds, kind) {
+		use := "leave --kind out"
+		if len(kinds) > 0 {
+			use = "use --kind " + strings.Join(kinds, " or ")
+		}
+		return Title{}, errors.New("with this " + t.Service + " link, " + use)
+	}
+	return t.As(kind), nil
+}
+
+// onlyLink is the one link in a paste. Of two, nobody knows which was meant.
+func onlyLink(paste string) (string, error) {
+	paste = strings.TrimSpace(paste) // a paste often brings one along
+	if len(paste) > 4096 || strings.ContainsFunc(paste, unicode.IsControl) {
+		return "", invalid
+	}
+	links := slices.DeleteFunc(strings.Fields(paste), func(word string) bool { return !strings.Contains(word, "://") })
+	switch len(links) {
+	case 0:
+		return "", ErrNoLink
+	case 1:
+		return links[0], nil
+	}
+	return "", errors.New("paste one link, not several")
+}
+
+// page splits a link into its host, its path and its query. With no parts, it isn't a link to take.
+func page(link string) (host string, parts []string, query url.Values) {
+	u, err := url.Parse(link)
+	if err != nil || u.Scheme != "https" || u.Opaque != "" || u.User != nil || u.Host == "" || u.Host != u.Hostname() || strings.ContainsAny(u.Path, "\\?#") {
+		return "", nil, nil
 	}
 	// Some slugs are Arabic. Decode their bytes, but never an escaped path
 	// separator, a dot segment, or a control character.
 	path := strings.TrimSuffix(strings.TrimPrefix(u.Path, "/"), "/")
-	if len(path) == 0 || strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") || strings.IndexFunc(path, unicode.IsControl) >= 0 {
-		return Title{}, invalid
+	if strings.Contains(strings.ToLower(u.EscapedPath()), "%2f") || strings.ContainsFunc(path, unicode.IsControl) {
+		return "", nil, nil
 	}
-	parts := strings.Split(path, "/")
+	parts = strings.Split(path, "/")
 	for _, w := range parts {
 		if w == "" || w == "." || w == ".." {
-			return Title{}, invalid
+			return "", nil, nil
 		}
 	}
-	var t Title
-	switch strings.ToLower(u.Host) {
-	case "netflix.com", "www.netflix.com":
-		if len(parts) == 3 && region.MatchString(parts[0]) { // /sa-en/title/ID
-			parts = parts[1:]
-		}
-		if len(parts) == 2 && (parts[0] == "title" || parts[0] == "watch") {
-			t = Title{"Netflix", parts[1]}
-		}
-	case "youtu.be":
-		if len(parts) == 1 {
-			t = Title{"YouTube", parts[0]}
-		}
-	case "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com":
-		if path == "watch" {
-			query, err := url.ParseQuery(u.RawQuery)
-			if err == nil && len(query["v"]) == 1 {
-				t = Title{"YouTube", query.Get("v")}
-			}
-		} else if len(parts) == 2 && (parts[0] == "shorts" || parts[0] == "embed" || parts[0] == "live") {
-			t = Title{"YouTube", parts[1]}
-		}
-	case "shahid.mbc.net":
-		if len(parts) == 4 && (parts[0] == "ar" || parts[0] == "en" || parts[0] == "fr") && (parts[1] == "series" || parts[1] == "shows" || parts[1] == "movies") {
-			t = Title{"Shahid", parts[3]}
-		}
-	case "primevideo.com", "www.primevideo.com", "app.primevideo.com":
-		if len(parts) > 3 && (parts[0] == "region" || parts[0] == "-") { // /region/eu/detail/ID, /-/ar/detail/ID
-			parts = parts[2:]
-		}
-		if len(parts) > 2 && strings.HasPrefix(parts[len(parts)-1], "ref=") { // where on the site it was copied
-			parts = parts[:len(parts)-1]
-		}
-		if (len(parts) == 2 || len(parts) == 3) && parts[0] == "detail" {
-			t = Title{"Prime Video", parts[len(parts)-1]}
-		}
-	case "watch.plex.tv":
-		if len(parts) == 2 && (parts[0] == "movie" || parts[0] == "show") {
-			t = Title{"Plex", parts[1]}
-		}
-	case "disneyplus.com", "www.disneyplus.com":
-		if len(parts) == 2 && parts[0] == "video" {
-			t = Title{"Disney+", parts[1]}
+	if query, err = url.ParseQuery(u.RawQuery); err != nil {
+		query = nil
+	}
+	return strings.ToLower(u.Host), parts, query
+}
+
+// pastLanguage drops the language or the country that a site is read in: /sa-en/title/ID, /en-GB/show/NAME.
+func pastLanguage(parts []string) []string {
+	if len(parts) > 1 && language.MatchString(parts[0]) {
+		return parts[1:]
+	}
+	return parts
+}
+
+// titleOn is what a page of a service's site is about, which may not be a title.
+func titleOn(host string, parts []string, query url.Values) Title {
+	service := hosts[host]
+	if amazon.MatchString(host) {
+		service = "Prime Video"
+	}
+	id := ""
+	switch service {
+	case "Netflix":
+		id = netflixID(pastLanguage(parts), query)
+	case "YouTube":
+		id = youTubeID(host, parts, query)
+	case "Shahid":
+		id = shahidID(pastLanguage(parts))
+	case "Prime Video":
+		id = primeID(parts, query)
+	case "Plex": // its whole address is the ID: a film and a series can have the same name
+		id = strings.Join(pastLanguage(parts), "/")
+	case "Disney+":
+		id = disneyID(pastLanguage(parts))
+	}
+	return Title{service, id}
+}
+
+// one is the value that a query has once under this name, or "".
+func one(query url.Values, name string) string {
+	if v := query[name]; len(v) == 1 {
+		return v[0]
+	}
+	return ""
+}
+
+func netflixID(parts []string, query url.Values) string {
+	if len(parts) == 2 && (parts[0] == "title" || parts[0] == "watch") {
+		return parts[1]
+	}
+	if slices.Contains([]string{"browse", "search", "latest"}, parts[0]) { // a title opens over the page you were on
+		return one(query, "jbv")
+	}
+	return ""
+}
+
+func youTubeID(host string, parts []string, query url.Values) string {
+	if host == "youtu.be" && len(parts) == 1 {
+		return parts[0]
+	}
+	switch path := strings.Join(parts, "/"); {
+	case path == "watch":
+		return one(query, "v")
+	case path == "playlist", path == "embed/videoseries":
+		return "playlist/" + one(query, "list")
+	case path == "embed/live_stream": // whatever a channel sends just then
+		return ""
+	case len(parts) == 2 && (parts[0] == "shorts" || parts[0] == "embed" || parts[0] == "live"):
+		return parts[1]
+	}
+	return ""
+}
+
+func shahidID(parts []string) string {
+	if len(parts) == 3 && (parts[0] == "series" || parts[0] == "shows" || parts[0] == "movies") {
+		return parts[2]
+	}
+	if len(parts) == 4 && parts[0] == "player" { // player/episodes/NAME/id-874705
+		kind := map[string]string{"episodes": "episode", "movies": "movie", "clips": "clip"}[parts[1]]
+		if n, ok := strings.CutPrefix(parts[3], "id-"); ok {
+			return kind + "-" + n
 		}
 	}
-	if !t.Valid() {
-		return Title{}, invalid
+	return ""
+}
+
+func primeID(parts []string, query url.Values) string {
+	if len(parts) > 2 && (parts[0] == "-" || parts[0] == "region") { // its language: /-/ar/detail/ID, /region/eu/detail/ID
+		parts = parts[2:]
 	}
-	if kind != "" {
-		t.ID = kind + ":" + t.ID
-		if !t.Valid() {
-			return Title{}, errors.New("use --kind movie, series or episode with Netflix, or --kind movie with Disney+")
+	if len(parts) > 2 && parts[0] == "gp" && parts[1] == "video" { // on Amazon's own site
+		parts = parts[2:]
+	}
+	if len(parts) == 1 && (parts[0] == "detail" || parts[0] == "watch") { // what its app shares
+		if id := one(query, "gti"); id != "" {
+			return id
 		}
+		return one(query, "asin")
 	}
-	return t, nil
+	if len(parts) > 2 && strings.HasPrefix(parts[len(parts)-1], "ref=") { // where on the site it was copied
+		parts = parts[:len(parts)-1]
+	}
+	switch n := len(parts); {
+	case (n == 2 || n == 3) && parts[0] == "detail":
+		return parts[n-1]
+	case n == 2 && parts[0] == "dp", n == 3 && parts[1] == "dp": // what it has film makers hand out
+		return parts[n-1]
+	}
+	return ""
+}
+
+func disneyID(parts []string) string {
+	switch {
+	case len(parts) == 2 && parts[0] == "video":
+		return parts[1]
+	case len(parts) == 2 && parts[0] == "browse" && strings.HasPrefix(parts[1], "entity-"): // (page-… is a shelf of them)
+		return parts[1]
+	case len(parts) == 2 && parts[0] == "play":
+		return "play/" + parts[1]
+	case len(parts) == 3 && (parts[0] == "movies" || parts[0] == "series"):
+		return parts[0] + "/" + parts[2]
+	}
+	return ""
 }

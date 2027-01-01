@@ -20,7 +20,7 @@ const showUsage = "usage: rimokon show NAME  (see rimokon shows)"
 
 func (b *beam) shows(args []string) int {
 	if len(args) > 0 && args[0] == "add" && len(args) != 2 && !(len(args) == 4 && args[2] == "--kind") {
-		return b.die(showsUsage + "; paste the link when asked, never on the command line")
+		return b.showMistake(showsUsage + "; paste the link when asked, never on the command line")
 	}
 	if err := b.localSettings(); err != nil {
 		return b.failed(err)
@@ -32,44 +32,22 @@ func (b *beam) shows(args []string) int {
 			fmt.Fprintf(b.stdout, "%s  %s\n", name, s.Service)
 		}
 	case args[0] == "add":
-		name := args[1]
+		name, kind := args[1], ""
 		if !config.ShowName(name) {
-			return b.die("use up to 64 lowercase or Arabic letters, digits and underscores for the button name")
+			return b.showMistake("use up to 64 lowercase or Arabic letters, digits and underscores for the button name")
 		}
-		kind := ""
 		if len(args) == 4 {
 			kind = args[3]
 			if kind != "movie" && kind != "series" && kind != "episode" {
-				return b.die(showsUsage)
+				return b.showMistake(showsUsage)
 			}
 		}
-		if err := b.untilStopped(context.Background(), func(ctx context.Context) error {
-			link, err := b.answer(ctx, "Paste the show's link (hidden): ", true)
-			if err != nil {
-				return errCancelled
-			}
-			s, err := shows.Parse(link, kind)
-			if err != nil {
-				return err
-			}
-			if _, e := term.Get(os.Stdin.Fd()); e == nil && kind == "" && (s.Service == "Netflix" || s.Service == "Disney+") {
-				prompt := "Netflix kind (movie, series or episode; Enter if unsure): "
-				if s.Service == "Disney+" {
-					prompt = "Disney+ kind (movie; Enter if unsure): "
-				}
-				reply, err := b.answer(ctx, prompt, false)
-				if err != nil {
-					return errCancelled
-				}
-				if reply = strings.ToLower(strings.TrimSpace(reply)); reply != "" {
-					s, err = shows.Parse(link, reply)
-					if err != nil {
-						return err
-					}
-				}
-			}
-			return config.AddShow(name, s)
-		}); err != nil {
+		err := b.untilStopped(context.Background(), func(ctx context.Context) error { return b.addShow(ctx, name, kind) })
+		var code stopped
+		if errors.As(err, &code) {
+			return int(code)
+		}
+		if err != nil {
 			return b.die(err.Error())
 		}
 		fmt.Fprintf(b.stdout, "saved %s\n", name)
@@ -79,9 +57,65 @@ func (b *beam) shows(args []string) int {
 		}
 		fmt.Fprintf(b.stdout, "removed %s\n", args[1])
 	default:
-		return b.die(showsUsage)
+		return b.showMistake(showsUsage)
 	}
 	return 0
+}
+
+// showMistake says what's wrong with the command itself.
+func (b *beam) showMistake(msg string) int {
+	b.die(msg)
+	return 2
+}
+
+// addShow asks for a show's link, and saves what it names.
+func (b *beam) addShow(ctx context.Context, name, kind string) error {
+	if err := config.ShowAddable(b.settings, name); err != nil { // before asking for anything
+		return err
+	}
+	link, err := b.answerThat(ctx, "Paste the show's link (hidden): ", true, func(line string) string {
+		if _, err := shows.Parse(line, kind); errors.Is(err, shows.ErrNoLink) {
+			return "There's no link in that line. "
+		}
+		return ""
+	})
+	if err != nil {
+		return errCancelled
+	}
+	s, err := shows.Parse(link, kind)
+	if err != nil {
+		return err
+	}
+	if _, e := term.Get(os.Stdin.Fd()); e == nil { // there's somebody to ask
+		if s, err = b.askShowKind(ctx, s); err != nil {
+			return err
+		}
+	}
+	return config.AddShow(name, s)
+}
+
+// askShowKind asks what a title is, when its link doesn't say it and a TV may have to know.
+func (b *beam) askShowKind(ctx context.Context, s shows.Title) (shows.Title, error) {
+	kinds := s.Kinds()
+	if len(kinds) == 0 {
+		return s, nil
+	}
+	word := func(line string) string { return strings.ToLower(strings.TrimSpace(line)) }
+	line, err := b.answerThat(ctx, s.Service+" kind ("+config.OneOf(kinds)+"; Enter if unsure): ", false, func(line string) string {
+		if k := word(line); k != "" && !slices.Contains(kinds, k) {
+			return "There's no such kind. "
+		}
+		return ""
+	})
+	switch k := word(line); {
+	case err != nil:
+		return s, errCancelled
+	case k == "":
+		return s, nil
+	case slices.Contains(kinds, k):
+		return s.As(k), nil
+	}
+	return s, errors.New("there's no such kind; nothing is saved")
 }
 
 func (b *beam) namedShow(args []string) (shows.Title, error) {
@@ -99,7 +133,7 @@ func (b *beam) namedShow(args []string) (shows.Title, error) {
 // TV has a route for a title, not that the TV will honour it.
 func whyOnlyApp(s shows.Title, kind string) string {
 	k := device.About(kind)
-	if (s.Service == "YouTube" && k.YouTube) || (k.TitleLink != nil && k.TitleLink(s)) {
+	if (s.Clip() && k.YouTube) || (k.TitleLink != nil && k.TitleLink(s)) {
 		return ""
 	}
 	switch s.Service {

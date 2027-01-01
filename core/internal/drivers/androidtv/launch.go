@@ -236,15 +236,12 @@ func canLinkTitle(t shows.Title) bool { return t.Service == "Netflix" }
 // OpenShow takes no link or package from the caller. The source parameter
 // distinguishes a title request from resuming the last programme.
 func (d *Driver) OpenShowPrepared(ctx context.Context, t shows.Title, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
-	if !t.Valid() {
-		return device.Unsupported("open that title")
-	}
 	_, id := t.Parts()
 	var link string
-	switch t.Service {
-	case "Netflix":
+	switch {
+	case t.Valid() && canLinkTitle(t):
 		link = "https://www.netflix.com/title/" + id + "?source=30"
-	case "YouTube":
+	case t.Clip():
 		link = "https://www.youtube.com/watch?v=" + id
 	default:
 		return device.Unsupported("open that title")

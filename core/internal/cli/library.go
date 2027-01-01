@@ -132,11 +132,24 @@ var errCancelled = errors.New("cancelled")
 // answer reads an answer: typed, for a prompt, or a line of stdin when that isn't a terminal. A
 // secret one isn't shown as it's typed. Only the line's end is taken off it.
 func (b *beam) answer(ctx context.Context, prompt string, secret bool) (string, error) {
+	return b.answerThat(ctx, prompt, secret, func(string) string { return "" })
+}
+
+// answerLines is how many lines a question reads at most for its answer.
+const answerLines = 10
+
+// answerThat is answer for a question that reads on while wrong says why a line doesn't answer it. When
+// none does, it's the last line.
+func (b *beam) answerThat(ctx context.Context, prompt string, secret bool, wrong func(line string) string) (string, error) {
 	fd := os.Stdin.Fd()
 	before, err := term.Get(fd)
 	if err != nil {
-		line, _ := readLine(ctx, os.Stdin)
-		return line, ctx.Err()
+		for i := 1; ; i++ {
+			line, err := readLine(ctx, os.Stdin)
+			if err != nil || i == answerLines || wrong(line) == "" {
+				return line, ctx.Err()
+			}
+		}
 	}
 	to := b.stderr
 	if _, err := term.Get(os.Stderr.Fd()); err != nil { // the question must be seen: rimokon library add ... 2>log
@@ -173,16 +186,26 @@ func (b *beam) answer(ctx context.Context, prompt string, secret bool) (string, 
 			return "", fmt.Errorf("can't hide what's typed on this terminal (%w)", err)
 		}
 		defer func() {
+			_ = term.DropInput(fd) // the rest of a paste would answer the next question, or the shell would run it
 			term.Set(fd, before)
 			fmt.Fprintln(to) // the Enter that wasn't shown
 		}()
 	}
-	fmt.Fprint(to, prompt)
-	line, err := readLine(ctx, os.Stdin)
-	if ctx.Err() != nil || err != nil && line == "" {
-		return "", errCancelled
+	for i := 1; ; i++ {
+		fmt.Fprint(to, prompt)
+		line, err := readLine(ctx, os.Stdin)
+		if ctx.Err() != nil || err != nil && line == "" {
+			return "", errCancelled
+		}
+		why := wrong(line)
+		if i == answerLines || why == "" {
+			return line, nil
+		}
+		if secret {
+			fmt.Fprintln(to)
+		}
+		fmt.Fprint(to, why)
 	}
-	return line, nil
 }
 
 // readLine reads up to the end of a line and not a byte more, as the next question has the rest;

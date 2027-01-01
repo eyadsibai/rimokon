@@ -80,7 +80,8 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = shows: save, list or remove the shows on the remote
   rimokon shows               your saved shows and their apps
   rimokon shows add NAME [--kind movie|series|episode]
-                              paste a public title link at the prompt or on stdin
+                              paste a title's link, or what its Share button copied, at the
+                              prompt or on stdin
   rimokon shows remove NAME   forget the button
 = app: open an app (no name: list them)
   rimokon app [<name|id>] [--params JSON]

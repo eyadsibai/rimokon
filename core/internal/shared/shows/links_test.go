@@ -17,7 +17,7 @@ func TestShowLinksOnlyKeepPublicIdentifiers(t *testing.T) {
 		{"shahid.mbc.net/ar/series/%D9%82%D9%84%D8%A8/series-98765?session=SECRET", "", "Shahid", "series-98765"},
 		{"shahid.mbc.net/en/movies/name/movie-122", "", "Shahid", "movie-122"},
 		{"www.primevideo.com/detail/A-Title/B00123456X?tag=SECRET", "", "Prime Video", "B00123456X"},
-		{"watch.plex.tv/show/red-panda?target=SECRET", "", "Plex", "red-panda"},
+		{"watch.plex.tv/show/red-panda?target=SECRET", "", "Plex", "show/red-panda"},
 	} {
 		got, err := Parse("https://"+v.link, v.kind)
 		if err != nil || got != (Title{Service: v.service, ID: v.id}) || !got.Valid() {
@@ -31,7 +31,9 @@ func TestShowRejectsArbitraryTargetsAndNeverRepeatsThePaste(t *testing.T) {
 			t.Errorf("unsafe link #%d yielded %v,%v", len(bad), got, err)
 		}
 	}
-	for _, bad := range []Title{{"Netflix", "episode:1&next=evil"}, {"Shahid", "https://shahid.mbc.net/"}, {"Netflix", "1;id"}, {"Plex", "../movie"}, {"Plex", "invite:"}, {"YouTube", "anything@tv"}, {"Prime Video", "url --bad"}, {"Disney+", "movie:123"}, {"Rimokon", "123"}, {"Netflix", "http:foo"}, {"netflix", "series:1"}, {"Disney+", "episode:8e06a8b7-d667-4e31-939d-f40a6dd78a88"}} {
+	for _, bad := range []Title{{"Netflix", "episode:1&next=evil"}, {"Shahid", "https://shahid.mbc.net/"}, {"Netflix", "1;id"}, {"Plex", "../movie"}, {"Plex", "invite:"}, {"YouTube", "anything@tv"}, {"Prime Video", "url --bad"}, {"Disney+", "movie:123"}, {"Rimokon", "123"}, {"Netflix", "http:foo"}, {"netflix", "series:1"}, {"Disney+", "episode:8e06a8b7-d667-4e31-939d-f40a6dd78a88"},
+		{"Netflix", ":123"}, {"YouTube", "playlist/WL"}, {"YouTube", "playlist/PLrAXtmErZgOeiKm4sgNOknGvNjby9efdf&v=1"}, {"YouTube", "movie:dQw4w9WgXcQ"}, {"Disney+", "movie:entity-8e06a8b7-d667-4e31-939d-f40a6dd78a88"},
+		{"Disney+", "play/../8e06a8b7-d667-4e31-939d-f40a6dd78a88"}, {"Plex", "red-panda"}, {"Plex", "show/a/season/1/../2"}, {"Prime Video", "amzn1.dv.gti.x"}, {"Shahid", "season-1"}} {
 		if bad.Valid() {
 			t.Errorf("accepted edited record %v", bad)
 		}

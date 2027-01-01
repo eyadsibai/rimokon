@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const savedShows = "[show.night]\nservice='Shahid'\nid='movie-122'\n[show.film]\nservice='Plex'\nid='a_film'\n[show.clip]\nservice='YouTube'\nid='" + video + "'\n"
+const savedShows = "[show.night]\nservice='Shahid'\nid='movie-122'\n[show.film]\nservice='Plex'\nid='movie/a_film'\n[show.clip]\nservice='YouTube'\nid='" + video + "'\n"
 
 // The button of an app wakes a Samsung that's off. So does the button of a show, whichever app it's in.
 func TestShowOnASamsungThatIsOff(t *testing.T) {
