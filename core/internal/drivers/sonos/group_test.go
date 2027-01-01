@@ -4,7 +4,10 @@ package sonos
 
 import (
 	"context"
+	"fmt"
+	"html"
 	"net"
+	"net/http"
 	"reflect"
 	"strings"
 	"testing"
@@ -80,5 +83,27 @@ func TestGroupWithSpeakersSavedByName(t *testing.T) {
 	}
 	if got := house.Groups(); got != "Den+Kitchen" {
 		t.Errorf("a refusal changed the groups: %s", got)
+	}
+}
+
+// A speaker that its system doesn't list isn't told to leave: nothing would say that it did.
+func TestLeaveWhenTheSystemDoesntListIt(t *testing.T) {
+	f := newFake(t)
+	f.on("GetZoneGroupState", func(w http.ResponseWriter) {
+		fmt.Fprintf(w, `<Envelope><Body><GetZoneGroupStateResponse><ZoneGroupState>%s</ZoneGroupState></GetZoneGroupStateResponse></Body></Envelope>`,
+			html.EscapeString(`<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="RINCON_2"><ZoneGroupMember UUID="RINCON_2" Location="http://127.0.0.2:1400/xml/device_description.xml" ZoneName="Den"/></ZoneGroup></ZoneGroups></ZoneGroupState>`))
+	})
+	f.on("", func(w http.ResponseWriter) { fmt.Fprint(w, `<root><device><UDN>uuid:RINCON_1</UDN></device></root>`) })
+	s := called("kitchen", "127.0.0.1", f.srv.Listener.Addr().(*net.TCPAddr).Port)
+	_, err := s.Group(t.Context(), nil)
+	for _, err := range []error{err, s.Leave(t.Context())} {
+		if err == nil || err.Error() != "the Sonos group topology doesn't have this speaker" {
+			t.Error(err)
+		}
+	}
+	for _, r := range f.got {
+		if r.action == "BecomeCoordinatorOfStandaloneGroup" {
+			t.Error("it was told to leave")
+		}
 	}
 }

@@ -22,6 +22,8 @@ var (
 	whoWait    = 2 * time.Second // for another speaker to say who it is, when its address doesn't tell
 )
 
+var errNotListed = device.Errorf(device.ErrBadReply, "the Sonos group topology doesn't have this speaker")
+
 func visible(members []topologyMember) (rooms []topologyMember) {
 	for _, m := range members {
 		if m.Invisible != "1" {
@@ -41,7 +43,7 @@ func (s *Speaker) Group(ctx context.Context, others []device.Speaker) (device.Sp
 		return device.SpeakerGroup{}, transportError(err)
 	}
 	if me.group == nil {
-		return device.SpeakerGroup{}, device.Errorf(device.ErrBadReply, "the Sonos group topology doesn't have this speaker")
+		return device.SpeakerGroup{}, errNotListed
 	}
 	g := device.SpeakerGroup{Places: make([]device.GroupPlace, len(others))}
 	uids := make([]string, len(others))
@@ -131,9 +133,11 @@ func (s *Speaker) Leave(ctx context.Context) error {
 	switch {
 	case err != nil:
 		return transportError(err)
+	case me.group == nil:
+		return errNotListed
 	case me.part:
 		return device.IsPartOfRoom(s)
-	case me.group != nil && len(visible(me.group.Members)) == 1:
+	case len(visible(me.group.Members)) == 1:
 		return nil
 	}
 	return s.leave(ctx)
