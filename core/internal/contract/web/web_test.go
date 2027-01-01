@@ -539,7 +539,7 @@ func (w *remote) cookie() headers {
 }
 
 func (w *remote) extensionHeaders() headers {
-	return plus(jsonHeader, headers{"Origin": extension, "X-Beam-Token": w.token})
+	return plus(jsonHeader, headers{"Origin": extension, "X-Rimokon-Token": w.token})
 }
 
 func (w *remote) api(action string, body object) object {

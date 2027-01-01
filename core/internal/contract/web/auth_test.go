@@ -130,8 +130,9 @@ func TestAnActionNeedsTheKeyAndJSON(t *testing.T) {
 	body := object{"key": "ok"}
 	for _, h := range []headers{
 		jsonHeader, plus(jsonHeader, headers{"Cookie": "beam_web=nope"}),
-		plus(jsonHeader, headers{"Cookie": "beam_web="}), plus(jsonHeader, headers{"X-Beam-Token": "nope"}),
-		plus(w.cookie(), headers{"X-Beam-Token": "nope"}), plus(jsonHeader, headers{"Cookie": "other=" + w.token}),
+		plus(jsonHeader, headers{"Cookie": "beam_web="}), plus(jsonHeader, headers{"X-Rimokon-Token": "nope"}),
+		plus(w.cookie(), headers{"X-Rimokon-Token": "nope"}), plus(jsonHeader, headers{"Cookie": "other=" + w.token}),
+		plus(jsonHeader, headers{"X-Beam-Token": w.token}), // the header's name before v0.13.0
 	} {
 		w.req("POST", "/api/key", body, h).want(t, 403, failed("not signed in"))
 		equals(t, w.req("POST", "/api/key?t="+w.token, body, h).code, 403)
@@ -141,8 +142,8 @@ func TestAnActionNeedsTheKeyAndJSON(t *testing.T) {
 	}
 	equals(t, len(w.calls()), 0)
 	for _, h := range []headers{
-		w.cookie(), plus(jsonHeader, headers{"X-Beam-Token": w.token}),
-		{"Content-Type": "application/json; charset=utf-8", "X-Beam-Token": w.token},
+		w.cookie(), plus(jsonHeader, headers{"X-Rimokon-Token": w.token}),
+		{"Content-Type": "application/json; charset=utf-8", "X-Rimokon-Token": w.token},
 	} {
 		w.req("POST", "/api/key", body, h).want(t, 200, successful(nil))
 	}
@@ -186,7 +187,7 @@ func TestALongBodyThatDoesNotSaySo(t *testing.T) {
 
 func TestASilentOrShortRequestIsDropped(t *testing.T) {
 	w := running(t)
-	incomplete := "POST /api/key HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nX-Beam-Token: " +
+	incomplete := "POST /api/key HTTP/1.1\r\nHost: x\r\nContent-Type: application/json\r\nX-Rimokon-Token: " +
 		w.token + "\r\nContent-Length: 100\r\n\r\n{}"
 	var sockets []net.Conn
 	for _, text := range []string{"", "GET / HT", incomplete} {

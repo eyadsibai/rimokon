@@ -40,13 +40,13 @@ Clicking it opens a small window from `rimokon web` (`/send`) with the page, the
 ## What it can reach, and why it's safe
 
 - **Permissions:** `storage` (the address and key), `contextMenus` (the right-click items), `activeTab` (the address of the tab you clicked the button on, only then) and `scripting` (to read where a YouTube video is, in that same tab, only then). No host permissions, no access to your other tabs or history, no remote code, no analytics.
-- **It talks only to the `rimokon web` address you paired.** The key goes in a header (`X-Rimokon-Token`, or `X-Beam-Token` for a version from before the new name), never in an address, and the page's link goes in the request's body, never in an address or on a command line: `rimokon web` hands it to `cast` on stdin.
+- **It talks only to the `rimokon web` address you paired.** The key goes in a header (`X-Rimokon-Token`), never in an address, and the page's link goes in the request's body, never in an address or on a command line: `rimokon web` hands it to `cast` on stdin.
 - **No web page can use `rimokon web` through it.** `rimokon web` lets only browser extensions (`chrome-extension://`, `moz-extension://`) read its `/cast` and `/tvs` answers across origins, never with cookies, and refuses `/cast` and `/tvs` from any other site outright. Without the key, a request gets *pairing rejected*.
 - `rimokon web` is plain HTTP, like its phone remote: use it on a Wi-Fi you trust.
 
 ## The API it uses
 
-Both need the key (the `X-Rimokon-Token` or `X-Beam-Token` header, or the remote's cookie from a page `rimokon web` serves), and answer `{"ok": true|false, "error": "...", "data": ...}`.
+Both need the key (the `X-Rimokon-Token` header, or the remote's cookie from a page `rimokon web` serves), and answer `{"ok": true|false, "error": "...", "data": ...}`.
 
 - `GET /tvs`: the TVs set up, `{"tvs": [{"name", "kind", "current", "can_cast"}], "pinned": ""}` (`pinned` names the TV a `rimokon -t NAME web` is fixed to).
 - `POST /cast` with a JSON body `{"url": "https://...", "mode": "now"|"queue", "tv": "NAME", "start": 90}`. Only `url` is needed: an `http` or `https` link. `mode` defaults to `now` (`cast play`); `queue` is `cast add`. `tv` is a name from `rimokon tvs` (the current TV if left out). `"all": true` instead of `tv` plays it on every TV at once (`cast play --all`: each TV of any make, a YouTube link in each TV's YouTube app where it has one); it plays now, so it can't go with `"mode": "queue"`, and a `rimokon web` pinned with `-t` refuses it. `all` must be `true` or `false`, and never comes with `tv`. `start`, in seconds, is for YouTube links: it sets the link's `t=`, where `cast` starts it. A link in the query string (`/cast?url=...`) is refused.

@@ -28,9 +28,7 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"core/internal/shared/config/move.go", `a Beam that was running`, "an older version, from before the new name"},
 	{"core/internal/installer/mpris_unit.go", `The keys run beam tv, beam vol and cast`, "the unit v0.12 came with, byte for byte: only that one is replaced"},
 	{"core/internal/cli/firewall.go", `beam: beam cast`, "the comment an older version gave its rule in ufw"},
-	{"extension/common.js", "`beam web` on older versions", "the extension also works with an older version"},
-	{"extension/options.html", `<code>beam web( --new-token)?</code>`, "the extension also works with an older version"},
-	{"extension/popup.html", `<code>beam web</code> on older versions`, "the extension also works with an older version"},
+	{"extension/options.html", `<code>beam web --new-token</code>`, "beam is still a name of the command"},
 	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `or beam on older versions|^\s*"beam",$`, "the widget also works with an older version; people search for it by the old name"},
 	{".config/omarchy/plugins/eyad.rimokon/i18n/en.json", `beam on older versions`, "the widget also works with an older version"},
 	{".config/omarchy/plugins/eyad.rimokon/i18n/ar.json", `أو beam في الإصدارات القديمة`, "the widget also works with an older version"},
@@ -186,7 +184,7 @@ func TestTheProgramsOldNameCheckFindsAPlantedBeam(t *testing.T) {
 		{"a window", "apps/linux/i18n/en.json", "\n  \"planted\": \"Run beam setup\"\n"},
 		{"the Mac app", "macos/Sources/Beam/Store.swift", "\nlet planted = \"Update Beam to do that\"\n"},
 		{"a completion", ".config/fish/completions/beam.fish", "\ncomplete -c beam -a planted -d 'What Beam did'\n"},
-		{"beside words that may say it", "extension/popup.html", "\n<code>beam web</code> on older versions of Beam\n"},
+		{"beside words that may say it", "extension/options.html", "\n<code>beam web --new-token</code> of Beam\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			text, ok := texts[tc.file]

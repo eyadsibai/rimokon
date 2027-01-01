@@ -135,7 +135,7 @@ func (w *web) ready(p *contract.Process) (bool, error) {
 		return false, err
 	}
 	req.Header.Set("Origin", extension)
-	req.Header.Set("X-Beam-Token", token)
+	req.Header.Set("X-Rimokon-Token", token)
 	resp, err := w.client.Do(req)
 	if err != nil {
 		return false, nil
@@ -170,14 +170,14 @@ func (w *web) request(method, path, origin, token string, body object) response 
 		r.Header.Set("Origin", origin)
 	}
 	if token != "" {
-		r.Header.Set("X-Beam-Token", token)
+		r.Header.Set("X-Rimokon-Token", token)
 	}
 	if body != nil {
 		r.Header.Set("Content-Type", "application/json")
 	}
 	if method == http.MethodOptions {
 		r.Header.Set("Access-Control-Request-Method", "POST")
-		r.Header.Set("Access-Control-Request-Headers", "content-type,x-beam-token")
+		r.Header.Set("Access-Control-Request-Headers", "content-type,x-rimokon-token")
 	}
 	resp, err := w.client.Do(r)
 	must(w.t, err)
@@ -366,7 +366,7 @@ func TestTheTVsAndThePreflight(t *testing.T) {
 	r := w.request("OPTIONS", "/cast", extension, "", nil)
 	r.want(t, 204, "")
 	for header, want := range map[string]string{"Access-Control-Allow-Origin": extension,
-		"Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Rimokon-Token, X-Beam-Token"} {
+		"Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type, X-Rimokon-Token"} {
 		if got := r.head.Get(header); got != want {
 			t.Errorf("%s = %q, want %q", header, got, want)
 		}

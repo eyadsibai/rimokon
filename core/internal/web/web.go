@@ -7,7 +7,7 @@
 //
 // The browser extension (extension/ in the repo) and the bookmarklet send pages to the TV with
 // POST /cast, and list the TVs with GET /tvs. The extension posts from its own origin with the
-// key in the X-Rimokon-Token header (X-Beam-Token before): CORS lets only extensions read the
+// key in the X-Rimokon-Token header: CORS lets only extensions read the
 // answers, never with cookies, and any other site's request is refused. The bookmarklet opens /send, a page
 // served here, which uses the cookie as the remote does. A link to play travels only in a JSON
 // body, never in the address.
@@ -343,13 +343,8 @@ func (q *request) key() string {
 	return q.theKey
 }
 
-// sentKey is the key in the request's header: by its new name, else by the one before.
-func (q *request) sentKey() string {
-	if sent, ok := q.Header["X-Rimokon-Token"]; ok {
-		return sent[0]
-	}
-	return q.Header.Get("X-Beam-Token")
-}
+// sentKey is the key in the request's header.
+func (q *request) sentKey() string { return q.Header.Get("X-Rimokon-Token") }
 
 func (q *request) cookieName() string {
 	if q.s.demo != nil {
@@ -418,7 +413,7 @@ func (q *request) preflight() {
 		return
 	}
 	headers := []string{"Access-Control-Allow-Methods", "GET, POST",
-		"Access-Control-Allow-Headers", "Content-Type, X-Rimokon-Token, X-Beam-Token", "Access-Control-Max-Age", "600"}
+		"Access-Control-Allow-Headers", "Content-Type, X-Rimokon-Token", "Access-Control-Max-Age", "600"}
 	// Chromium asks before a request reaches a private address (Private Network Access)
 	if q.Header.Get("Access-Control-Request-Private-Network") == "true" {
 		headers = append(headers, "Access-Control-Allow-Private-Network", "true")

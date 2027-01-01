@@ -308,7 +308,7 @@ func TestALongCommandIsAnswered(t *testing.T) {
 	go func() { ended <- s.Serve(ctx, l) }()
 	r, _ := http.NewRequest("POST", "http://"+l.Addr().String()+"/api/media", strings.NewReader(`{"cmd": "play"}`))
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("X-Beam-Token", token.Get())
+	r.Header.Set("X-Rimokon-Token", token.Get())
 	a, err := (&http.Client{Transport: &http.Transport{}}).Do(r)
 	if err != nil {
 		t.Fatal(err)
@@ -343,7 +343,7 @@ func TestAStopEndsWhatRuns(t *testing.T) {
 	go func() {
 		r, _ := http.NewRequest("POST", "http://"+l.Addr().String()+"/api/power", strings.NewReader(`{"on": true}`))
 		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("X-Beam-Token", token.Get())
+		r.Header.Set("X-Rimokon-Token", token.Get())
 		if a, err := (&http.Client{Transport: &http.Transport{}}).Do(r); err == nil {
 			a.Body.Close()
 		}
@@ -381,7 +381,7 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 		token, _ := LoadToken(false)
 		r := httptest.NewRequest("POST", "http://127.0.0.1:8770/api/media?t="+token.Get(), strings.NewReader(`{"cmd": "play"}`))
 		r.Header.Set("Content-Type", "application/json")
-		r.Header.Set("X-Beam-Token", token.Get())
+		r.Header.Set("X-Rimokon-Token", token.Get())
 		said, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
 		if err != nil {
 			t.Fatal(err)
@@ -414,7 +414,7 @@ func TestAFaultInARequestIsLoggedWithoutIt(t *testing.T) {
 	go (&Server{Beam: b, Token: token}).Serve(ctx, l)
 	r, _ := http.NewRequest("POST", "http://"+l.Addr().String()+"/api/media?t="+token.Get(), strings.NewReader(`{"cmd": "play"}`))
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("X-Beam-Token", token.Get())
+	r.Header.Set("X-Rimokon-Token", token.Get())
 	if a, err := (&http.Client{Transport: &http.Transport{}}).Do(r); err == nil {
 		a.Body.Close()
 		t.Errorf("answered %d", a.StatusCode)
@@ -469,10 +469,10 @@ func TestARequestReadsTheKeyOnce(t *testing.T) {
 		case "cookie":
 			r.Header.Set("Cookie", cookie+"="+sent)
 		case "header":
-			r.Header.Set("X-Beam-Token", sent)
+			r.Header.Set("X-Rimokon-Token", sent)
 			r.Header.Set("Content-Type", "application/json")
 		case "extension":
-			r.Header.Set("X-Beam-Token", sent)
+			r.Header.Set("X-Rimokon-Token", sent)
 			r.Header.Set("Origin", "chrome-extension://abcdefghijklmnop")
 		}
 		w := httptest.NewRecorder()
@@ -516,7 +516,7 @@ func TestAQueryOnCastAndTVsIsRefused(t *testing.T) {
 				body = strings.NewReader(`{"url": "https://example.com/v"}`)
 			}
 			r := httptest.NewRequest(c.method, c.path+query, body)
-			r.Header.Set("X-Beam-Token", key)
+			r.Header.Set("X-Rimokon-Token", key)
 			r.Header.Set("Content-Type", "application/json")
 			if c.from == "extension" {
 				r.Header.Set("Origin", "chrome-extension://abcdefghijklmnop")
@@ -608,33 +608,6 @@ func TestParse(t *testing.T) {
 	for _, in := range []string{``, `{} {}`, `{}]`, `{`, "\"\xff\"", `{"a": 1,}`, strings.Repeat("[", 8000)} {
 		if got, ok := parse([]byte(in)); ok {
 			t.Errorf("parse(%.20q) = %v", in, got)
-		}
-	}
-}
-
-// The key is taken by the header's new name and by the one before; sent by both, the new one's
-// is what counts.
-func TestTheKeyByEitherHeader(t *testing.T) {
-	_, b := newFake(t)
-	token, err := LoadToken(false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s := &Server{Beam: b, Token: token}
-	for _, c := range []struct {
-		now, before string
-		want        bool
-	}{{token.Get(), "", true}, {"", token.Get(), true}, {token.Get(), "wrong", true}, {"wrong", token.Get(), false}, {"", "", false}} {
-		r := httptest.NewRequest("GET", "/tvs", nil)
-		if c.now != "" {
-			r.Header.Set("X-Rimokon-Token", c.now)
-		}
-		if c.before != "" {
-			r.Header.Set("X-Beam-Token", c.before)
-		}
-		q := &request{Request: r, s: s}
-		if got := q.authorized(); got != c.want {
-			t.Errorf("new %t, old %t: %t, want %t", c.now == token.Get(), c.before == token.Get(), got, c.want)
 		}
 	}
 }

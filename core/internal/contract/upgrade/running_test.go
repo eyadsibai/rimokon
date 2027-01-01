@@ -8,6 +8,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
 	"slices"
 	"strings"
 	"syscall"
@@ -121,6 +122,7 @@ func TestAddingToACastOfTheOldProgram(t *testing.T) {
 // ---------- the phone ----------
 
 type phone struct {
+	key     string // the header an extension of its version sends the key in
 	r       *room
 	address string
 	token   string
@@ -145,6 +147,10 @@ func (ph *phone) serve(name string) {
 
 func (ph *phone) start(name, port string) *contract.Process {
 	ph.r.t.Helper()
+	ph.key = "X-Rimokon-Token"
+	if _, err := os.Lstat(ph.r.Path("install/bin/rimokon")); err != nil {
+		ph.key = "X-Beam-Token" // v0.12.0's
+	}
 	return ph.r.Program(name, "web", "--host", "127.0.0.1", "--port", port)
 }
 
@@ -191,7 +197,7 @@ func (ph *phone) ask(method, path, body string, head ...string) (int, string) {
 }
 
 // works is that the phone's saved link and its cookie both open the remote, that a button on it
-// reaches the TV, and that the extension's key is taken.
+// reaches the TV, and that the key is taken from an extension of the server's own version.
 func (ph *phone) works(when string) {
 	t := ph.r.t
 	t.Helper()
@@ -211,7 +217,7 @@ func (ph *phone) works(when string) {
 	if got := ph.r.state().Volume; code != 200 || got <= was {
 		t.Errorf("%s: volume up (%d %s): %d, was %d", when, code, body, got, was)
 	}
-	if code, body := ph.ask("GET", "/tvs", "", "X-Beam-Token", ph.token, "Origin", "chrome-extension://abcdefghijklmnopabcdefghijklmnop"); code != 200 {
+	if code, body := ph.ask("GET", "/tvs", "", ph.key, ph.token, "Origin", "chrome-extension://abcdefghijklmnopabcdefghijklmnop"); code != 200 {
 		t.Errorf("%s: the extension: %d %s", when, code, body)
 	}
 }

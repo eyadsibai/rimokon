@@ -60,7 +60,7 @@ func TestItKeepsToItsTVAndSpeaker(t *testing.T) {
 	equals(t, w.refused("move", object{"from": "bedroom", "to": "living"}), "this rimokon web is pinned to bedroom (rimokon -t)")
 	const why = "this rimokon web is pinned to bedroom (rimokon -t)"
 	equals(t, w.refused("link", object{"url": "https://a/", "all": true}), why)
-	h := plus(jsonHeader, headers{"X-Beam-Token": w.token})
+	h := plus(jsonHeader, headers{"X-Rimokon-Token": w.token})
 	for _, extra := range []object{{"tv": "living"}, {"all": true}} {
 		r := w.req("POST", "/cast", plus(object{"url": "https://a/"}, extra), h)
 		equals(t, r.code, 400)
