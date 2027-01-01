@@ -8,8 +8,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // MoonlightInstallState records the staging and package-manager effects of the
@@ -25,7 +26,7 @@ type MoonlightInstallState struct {
 
 const simMoonlightID = "com.limelight.webos"
 
-var simMoonlightDir = regexp.MustCompile(`/media/developer/temp/rimokon-[0-9a-f]{32}`)
+var simMoonlightDir = lazy.Pattern(`/media/developer/temp/rimokon-[0-9a-f]{32}`)
 
 func (s *Sim) devmodeSSH(w http.ResponseWriter, r *http.Request, _ string) {
 	body, err := io.ReadAll(io.LimitReader(r.Body, 16*1024*1024+1))

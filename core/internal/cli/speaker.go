@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -19,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -423,8 +423,8 @@ var speakerVoices = map[string]speakerVoice{
 // unsignedPattern and signedPattern are sonos.py's number(): Python's \d is any script's
 // decimal digit (\p{Nd}), and whitespace around the number is allowed.
 var (
-	unsignedPattern = regexp.MustCompile(`^\p{Nd}+$`)
-	signedPattern   = regexp.MustCompile(`^[+-]?\p{Nd}+$`)
+	unsignedPattern = lazy.Pattern(`^\p{Nd}+$`)
+	signedPattern   = lazy.Pattern(`^[+-]?\p{Nd}+$`)
 )
 
 // level is a volume as the kind's Python tool took it: digits only (so -5 isn't 0); held to

@@ -6,13 +6,13 @@ import (
 	"fmt"
 	"math"
 	"net/http"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -277,7 +277,7 @@ func idOf(v any) string {
 	return ""
 }
 
-var serverID = regexp.MustCompile(`^[0-9A-Za-z._:-]{1,128}$`)
+var serverID = lazy.Pattern(`^[0-9A-Za-z._:-]{1,128}$`)
 
 // word is a short value, a text or a number, as text.
 func word(v any) string {

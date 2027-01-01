@@ -40,6 +40,9 @@ type Beam struct {
 	Env         []string               // its environment
 	Scenes      string                 // the folder of the scenes
 	IsCommand   func(string) bool      // whether beam has a command of this name, which it runs over a scene called so
+	// Inside is what `rimokon present status --json` or `cast status --json` prints, found without
+	// starting it; ok is false when only the command can say. The page asks both every few seconds.
+	Inside func(ctx context.Context, words ...string) (out string, ok bool)
 
 	run1    func(argv []string, timeout time.Duration, input string) (bool, string) // for the tests (run)
 	demoRun DemoExecutor
@@ -107,6 +110,25 @@ func (b *Beam) beam(timeout time.Duration, input string, args ...string) (ok boo
 // ended, with the tool it runs.
 func (b *Beam) run(argv []string, timeout time.Duration, input string) (ok bool, out string) {
 	return b.runWith(nil, argv, timeout, input)
+}
+
+// look is run for a command that only says how things are, without starting it when that can be.
+func (b *Beam) look(argv []string, timeout time.Duration) (ok bool, out string) {
+	if b.Inside != nil && b.demoRun == nil && b.run1 == nil {
+		ctx := b.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		ctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		if out, ok := b.Inside(ctx, argv...); ok {
+			return true, out
+		}
+	}
+	if argv[0] == "present" {
+		argv = append([]string{b.Path()}, argv...)
+	}
+	return b.run(argv, timeout, "")
 }
 
 // runWith is run with these in the command's environment too.
@@ -177,7 +199,7 @@ func (b *Beam) status() object {
 	// While a presentation has the TV there is no cast
 	if shown := b.presentation(state); len(shown) > 0 {
 		state["present"] = shown
-	} else if ok, out := b.run([]string{"cast", "status", "--json"}, 10*time.Second, ""); ok {
+	} else if ok, out := b.look([]string{"cast", "status", "--json"}, 10*time.Second); ok {
 		if v, ok := parse([]byte(out)); ok {
 			state["cast"] = v
 		}
@@ -533,7 +555,7 @@ func (b *Beam) Close() {
 // presentation is what's presented from this computer (rimokon present), if anything is. A page that's
 // pinned to a TV shows only one that's on that TV.
 func (b *Beam) presentation(state object) object {
-	ok, out := b.run([]string{b.Path(), "present", "status", "--json"}, 5*time.Second, "")
+	ok, out := b.look([]string{"present", "status", "--json"}, 5*time.Second)
 	if !ok {
 		return nil
 	}

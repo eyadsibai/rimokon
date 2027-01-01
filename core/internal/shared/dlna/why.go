@@ -3,10 +3,10 @@ package dlna
 import (
 	"errors"
 	"io"
-	"regexp"
 	"strconv"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // rejected is an answer to a command that isn't a 2xx.
@@ -24,7 +24,7 @@ func Answered(err error) bool {
 	return errors.As(err, &he)
 }
 
-var upnpErrorRE = regexp.MustCompile(`<errorCode>\s*(\d{1,5})\s*</errorCode>`)
+var upnpErrorRE = lazy.Pattern(`<errorCode>\s*(\d{1,5})\s*</errorCode>`)
 
 // Why is what went wrong with a command, for a log: no address, and none of the TV's own words.
 func Why(err error) string {

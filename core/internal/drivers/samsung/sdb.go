@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net"
 	"os/exec"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -61,7 +61,7 @@ func (b *sdbOutput) Write(p []byte) (int, error) {
 	return b.buf.Write(p)
 }
 
-var sdbAppID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
+var sdbAppID = lazy.Pattern(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$`)
 
 func parseSDBApps(raw string) ([]device.App, error) {
 	count, rows := -1, 0

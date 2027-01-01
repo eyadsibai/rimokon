@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -17,6 +16,7 @@ import (
 	"syscall"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 const ssdpGroup, ssdpPort = "239.255.255.250", 1900
@@ -159,7 +159,7 @@ func receive(c net.PacketConn, got func(data []byte, from net.Addr)) {
 	}
 }
 
-var searchTarget = regexp.MustCompile(`(?im)^st:\s*(\S+)`)
+var searchTarget = lazy.Pattern(`(?im)^st:\s*(\S+)`)
 
 func (s *SSDP) search(data []byte, from net.Addr) {
 	text := py.DecodeIgnore(data)

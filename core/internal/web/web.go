@@ -27,7 +27,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"regexp"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -38,6 +37,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -71,7 +71,7 @@ const (
 
 // extensionOrigin is what may post to /cast and read /tvs from another origin: a browser
 // extension (Chromium's and Firefox's), never a web page.
-var extensionOrigin = regexp.MustCompile(`^(chrome-extension|moz-extension)://[A-Za-z0-9-]{1,64}$`)
+var extensionOrigin = lazy.Pattern(`^(chrome-extension|moz-extension)://[A-Za-z0-9-]{1,64}$`)
 
 // Server answers the phones, the extension and anyone else who finds it.
 type Server struct {
@@ -166,7 +166,7 @@ type conn struct {
 	handled atomic.Bool // handle has the request
 }
 
-var statusLine = regexp.MustCompile(`^HTTP/1\.[01] ([45][0-9]{2}) `)
+var statusLine = lazy.Pattern(`^HTTP/1\.[01] ([45][0-9]{2}) `)
 
 func (c *conn) Write(p []byte) (int, error) {
 	if !c.handled.Load() {
@@ -227,7 +227,7 @@ type request struct {
 
 type object = map[string]any
 
-var methodRe = regexp.MustCompile(`^[A-Z]{1,10}$`)
+var methodRe = lazy.Pattern(`^[A-Z]{1,10}$`)
 
 func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 	if c, ok := r.Context().Value(connKey{}).(*conn); ok {

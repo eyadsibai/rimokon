@@ -13,7 +13,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +23,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	rundir "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
@@ -339,7 +339,7 @@ func rooms(t *testing.T, a, b device.Kind, from, to *roomState, mute bool) {
 // has seen the app open on the destination. Only the first may act.
 func TestMoveDoesNotRaceAnotherAppMove(t *testing.T) {
 	a, b := roomState{app: "netflix"}, roomState{}
-	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: lazy.Pattern(`^[a-z.]+$`)}
 	rooms(t, k, k, &a, &b, true)
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	run := func() (int, string) {
@@ -471,7 +471,7 @@ func moveAfterEdit(t *testing.T, edit func() error) (int, string) {
 // A second address on the same TV is not somewhere to move a film to.
 func TestMoveRejectsTheSameTVWithAnotherMACSpelling(t *testing.T) {
 	a, b := roomState{app: "netflix"}, roomState{}
-	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	k := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: lazy.Pattern(`^[a-z.]+$`)}
 	rooms(t, k, k, &a, &b, true)
 	data, err := os.ReadFile(config.ConfigFile())
 	if err != nil {
@@ -611,7 +611,7 @@ func (w onMoveNotice) Write(p []byte) (int, error) {
 // Nor for an app that the second TV doesn't say is on its screen.
 func TestMoveAppNeedsProof(t *testing.T) {
 	const pkg = "netflix"
-	says := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	says := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: lazy.Pattern(`^[a-z.]+$`)}
 	quiet := says
 	quiet.SaysApp = false
 	for _, c := range []struct {
@@ -720,7 +720,7 @@ func TestMoveDoesntTrustWhatATVSays(t *testing.T) {
 	// What the second TV says that it plays, and why it doesn't open one
 	esc := "\x1b[2J\nliving is paused."
 	from, to := roomState{app: "netflix"}, roomState{videos: []device.Playing{{App: "Player" + esc, State: "playing"}}}
-	says := device.Kind{Remote: true, OpensApps: true, SaysApp: false, AppID: regexp.MustCompile(`^[a-z.]+$`)}
+	says := device.Kind{Remote: true, OpensApps: true, SaysApp: false, AppID: lazy.Pattern(`^[a-z.]+$`)}
 	first := says
 	first.SaysApp = true
 	rooms(t, first, says, &from, &to, false)

@@ -5,9 +5,10 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // ownCommand is "help" or "menu" for beam's commands that need no TV of Go's, after the
@@ -152,7 +153,7 @@ type menuRefused string
 func (m menuRefused) Error() string { return string(m) }
 
 // endsWithBrace is a line that ends with a closing brace (and blanks after it).
-var endsWithBrace = regexp.MustCompile(`}[ \t\v\f\r]*$`)
+var endsWithBrace = lazy.Pattern(`}[ \t\v\f\r]*$`)
 
 // writeMenu writes the menu file without the TV's rows, and with them before its last line
 // that ends with a brace when install. A link stays one: what it points at is written, in one

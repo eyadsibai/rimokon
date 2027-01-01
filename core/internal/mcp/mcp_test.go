@@ -36,7 +36,7 @@ func call(t *testing.T, b Beam, name, args string) (outcome, error) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b.call(context.Background(), tools[name], py.AsObject(v))
+	return b.call(context.Background(), tools()[name], py.AsObject(v))
 }
 
 // Each schema is one that check understands, and each tool has a time limit.
@@ -67,14 +67,14 @@ func TestSchemas(t *testing.T) {
 			walk(where+"[]", items)
 		}
 	}
-	for name, tl := range tools {
+	for name, tl := range tools() {
 		walk(name, tl.schema)
 		if tl.limit == 0 {
 			t.Errorf("%s has no time limit", name)
 		}
 	}
-	if len(tools) != len(limits) {
-		t.Errorf("%d tools, %d limits", len(tools), len(limits))
+	if len(tools()) != len(limits) {
+		t.Errorf("%d tools, %d limits", len(tools()), len(limits))
 	}
 }
 
@@ -191,7 +191,7 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 		}
 		stderr := os.Stderr
 		os.Stderr = said
-		(&Server{Beam: b}).run(t.Context(), tools["run_scene"], py.NewObject().Set("name", "movie"))
+		(&Server{Beam: b}).run(t.Context(), tools()["run_scene"], py.NewObject().Set("name", "movie"))
 		os.Stderr = stderr
 		said.Close()
 		if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), name+" mcp: error in run_scene: ") {

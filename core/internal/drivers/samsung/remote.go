@@ -10,7 +10,6 @@ import (
 	"net"
 	"net/url"
 	"os"
-	"regexp"
 	"syscall"
 	"time"
 
@@ -18,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -75,17 +75,19 @@ type channel struct {
 	msgs chan string
 	done chan struct{}
 	err  error // why reading stopped, once done is closed
+	awake
 }
 
 func (c *channel) read() {
 	defer close(c.done)
 	defer c.link.End()
 	for {
-		m, err := c.conn.Recv()
+		m, err := c.conn.RecvPongs(c.awake.pong)
 		if err != nil {
 			c.err = err
 			return
 		}
+		c.awake.hear()
 		select {
 		case c.msgs <- m:
 		default: // nobody reads them: drop the oldest
@@ -146,12 +148,15 @@ func obj(kv ...any) *jsonv.Object {
 	return o
 }
 
+// errClosed is a request that didn't go: the TV had said goodbye.
+var errClosed = &remoteErr{device.ErrUnreachable, "socket is already closed."}
+
 // send sends one request, as samsungtvws's json.dumps wrote it: its separators, and only
 // ASCII (\uXXXX past it), with & < > as they are.
 func (c *channel) send(v *jsonv.Object) error {
 	if err := c.conn.Send(jsonv.Dumps(v, true)); err != nil {
 		if errors.Is(err, ws.ErrClosed) {
-			return &remoteErr{device.ErrUnreachable, "socket is already closed."}
+			return errClosed
 		}
 		return &remoteErr{device.ErrUnreachable, osText(err)}
 	}
@@ -171,7 +176,7 @@ func (c *channel) close() {
 // open is the session's remote WebSocket, opened (and paired, when it must be) at first
 // use. A failure isn't kept: the next request tries again, as samsungtv connected anew.
 func (s *session) open(ctx context.Context) (*channel, error) {
-	if s.ch != nil {
+	if s.dropEnded(); s.ch != nil {
 		return s.ch, nil
 	}
 	defer keypress.Opening(ctx)()
@@ -231,7 +236,10 @@ func (s *session) open(ctx context.Context) (*channel, error) {
 			return nil, err
 		}
 	}
-	s.ch = c
+	s.ch, s.opened = c, time.Now()
+	if keypress.IsRemote(ctx) { // it'll be open for a while: does this TV answer a Ping?
+		c.ask() // if it fails, the connection's end is noticed at the next key
+	}
 	return c, nil
 }
 
@@ -260,7 +268,8 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 	if err != nil {
 		return nil, "", dialErr(err)
 	}
-	c := &channel{conn: conn, link: keypress.NewLink(conn.NetConn()), msgs: make(chan string, 256), done: make(chan struct{})}
+	c := &channel{conn: conn, link: keypress.NewLink(conn.NetConn()), msgs: make(chan string, 256), done: make(chan struct{}),
+		awake: awake{news: make(chan struct{}, 1)}}
 	go c.read()
 	began := time.Now()
 	issued, err := s.handshake(ctx, c, wait, tokenFile)
@@ -381,7 +390,7 @@ func tokenText(v any) string {
 // knownEvent is an event's name Beam may repeat: the remote channel's own shape
 // (ms.channel.unauthorized, ms.error), letters only, so a token, which is digits, never is
 // one or part of one.
-var knownEvent = regexp.MustCompile(`^ms(?:\.[A-Za-z]{1,24}){1,4}$`)
+var knownEvent = lazy.Pattern(`^ms(?:\.[A-Za-z]{1,24}){1,4}$`)
 
 // said is what the TV said instead of letting the connection in, as samsungtvws's error
 // printed it (the message's repr: {'event': 'ms.channel.unauthorized', 'from': 'host'}),
@@ -426,6 +435,10 @@ func (s *session) PacesKeys() {}
 func (s *session) press(ctx context.Context, code string) error {
 	return s.policyKey(ctx, code, false, func() error {
 		_, err := s.sendKey(ctx, "Click", code)
+		if errors.Is(err, errClosed) { // the TV hung up just now, and has nothing of this key
+			s.drop()
+			_, err = s.sendKey(ctx, "Click", code)
+		}
 		return s.keyErr(err)
 	})
 }
@@ -433,6 +446,12 @@ func (s *session) press(ctx context.Context, code string) error {
 func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, error) {
 	c, err := s.open(ctx)
 	if err != nil {
+		return nil, err
+	}
+	if s.tooMany(ctx, code) {
+		return nil, keypress.ErrLate
+	}
+	if err := c.answers(ctx); err != nil {
 		return nil, err
 	}
 	if wait := keyGap - time.Since(s.lastKey); !s.lastKey.IsZero() && wait > 0 {
@@ -455,10 +474,19 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 	err = c.link.Send(ctx, func() error {
 		sent = c
 		err := c.send(remoteKey(cmd, code))
-		s.lastKey = time.Now()
+		s.lastKey, s.lastCode = time.Now(), code
+		s.lastMade, _ = keypress.Made(ctx)
 		return err
 	})
 	return sent, err
+}
+
+// tooMany says whether to leave this press out. A key that's held down in a remote comes more often than
+// the TV takes keys (keyGap), and those that wait would go on for a second after it's let go. So once
+// they lag by two keys, only as many go as the TV takes. One that waited for the connection isn't meant.
+func (s *session) tooMany(ctx context.Context, code string) bool {
+	made, ok := keypress.Made(ctx)
+	return ok && code == s.lastCode && made.Sub(s.lastMade) < keyGap && made.After(s.opened) && time.Since(made) > 2*keyGap
 }
 
 func remoteKey(cmd, code string) *jsonv.Object {

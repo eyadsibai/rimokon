@@ -72,15 +72,17 @@ var playbackStates = []string{"PLAYING", "PAUSED_PLAYBACK", "STOPPED", "TRANSITI
 
 // garbled are the answers that aren't SOAP: what the body is (or, for those that aren't
 // HTTP, all that's sent).
-var garbled = map[string]string{
-	"junk": "<html>\x1b[2J\x1b]0;owned\x07not a Sonos</html>",
-	// The answer past 128 KiB of padding: a client that reads at most 64 KiB never sees it
-	"huge":       "<Padding>" + strings.Repeat(" ", 128*1024) + "</Padding><CurrentVolume>25</CurrentVolume>",
-	"http503":    "Service Unavailable",
-	"badstatus":  "\x1b[2J\x1b]0;owned\x07 device nonsense\r\n\r\n",
-	"badversion": "HTTP/1.1 abc OK\r\n\r\n", // HTTP, but a status that isn't a number
-	"hangup":     "",                        // the request is read, and the connection closed with no answer
-}
+var garbled = sync.OnceValue(func() map[string]string {
+	return map[string]string{
+		"junk": "<html>\x1b[2J\x1b]0;owned\x07not a Sonos</html>",
+		// The answer past 128 KiB of padding: a client that reads at most 64 KiB never sees it
+		"huge":       "<Padding>" + strings.Repeat(" ", 128*1024) + "</Padding><CurrentVolume>25</CurrentVolume>",
+		"http503":    "Service Unavailable",
+		"badstatus":  "\x1b[2J\x1b]0;owned\x07 device nonsense\r\n\r\n",
+		"badversion": "HTTP/1.1 abc OK\r\n\r\n", // HTTP, but a status that isn't a number
+		"hangup":     "",                        // the request is read, and the connection closed with no answer
+	}
+})
 
 // Options: which speaker, and where. The zero value is Den, at volume 25, on 1400, on an
 // address of its own.
@@ -377,7 +379,7 @@ func (s *Sim) set(changes *py.Object) error {
 		ok := how != nil
 		for _, k := range keys(how) {
 			kind, isStr := how.Get(k).(string)
-			_, known := garbled[kind]
+			_, known := garbled()[kind]
 			ok = ok && isStr && known
 		}
 		if !ok {

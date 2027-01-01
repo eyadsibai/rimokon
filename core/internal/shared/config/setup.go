@@ -8,17 +8,18 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // What beam setup saves: tvcommon.py's add_tv, add_speaker and set_tv_field. And the way back:
 // a TV is saved before it's paired (its key goes by its name), so a pairing that fails, or that
 // the user stops, has to leave everything as it was (Before).
 
-var hostRe = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.:-]*$`)
+var hostRe = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9.:-]*$`)
 
 // TVSetup supplies the driver facts used when comparing a discovery result
 // to an existing record. Keep the comparison inside the settings write lock.
@@ -221,7 +222,7 @@ func sameReceiverEndpoint(a, b *Dict) bool {
 	return port(a) == port(b)
 }
 
-var castID = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+var castID = lazy.Pattern(`^[A-Za-z0-9-]{1,64}$`)
 
 // SetCast notes a TV's Google Cast ID (cast field).
 func SetCast(tvName, id string) error {
