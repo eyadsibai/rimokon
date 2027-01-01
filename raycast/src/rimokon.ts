@@ -90,6 +90,18 @@ export const addressVariables = [
   "CECTV_ADAPTER",
 ];
 
+// The variables that pick a TV, a speaker or a scene's own run for one command.
+const selectionVariables = [
+  "RIMOKON_TV",
+  "RIMOKON_TV_KIND",
+  "RIMOKON_TV_HOST",
+  "RIMOKON_SPEAKER",
+  "RIMOKON_SONOS",
+  "RIMOKON_SCENE_TV",
+  "RIMOKON_SCENES",
+  "RIMOKON_SELF",
+];
+
 function environment(
   env: NodeJS.ProcessEnv,
   rimokonPath: string,
@@ -98,22 +110,8 @@ function environment(
   // Raycast selection belongs to this extension. Do not inherit a one-off
   // shell command's selection or address override. Rimokon still reads the
   // user's own saved config and keeps its normal per-device policy.
-  // Both environment namespaces are supported during the rename bridge.
-  // Neither may silently override the room chosen in Raycast.
-  for (const suffix of [
-    "TV",
-    "TV_KIND",
-    "TV_HOST",
-    "SPEAKER",
-    "SONOS",
-    "SCENE_TV",
-    "SCENES",
-    "SELF",
-  ]) {
-    delete result[`RIMOKON_${suffix}`];
-    delete result[`BEAM_${suffix}`];
-  }
-  for (const name of addressVariables) delete result[name];
+  for (const name of [...selectionVariables, ...addressVariables])
+    delete result[name];
   result.PATH = [
     ...new Set(
       [

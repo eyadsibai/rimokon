@@ -1,6 +1,6 @@
 # Rimokon for Raycast
 
-Local development extension for macOS. It uses the `rimokon` CLI from v0.13.0 or later. **This extension is unpublished.**
+Local development extension for macOS. It uses the `rimokon` CLI from v0.14.0 or later. **This extension is unpublished.**
 
 ## Commands
 
@@ -31,4 +31,4 @@ The unit tests invoke only a fixture executable and check exactly what it receiv
 
 For the Go integration test, run `bash raycast/tests/run-simulator.sh` from the checkout in a sealed loopback-only namespace with a fresh scratch HOME, XDG directories and TMPDIR. Set `RIMOKON_NO_DISCOVERY=1` and `RIMOKON_TEST_OWN_NETWORK=1` inside the namespace. The script builds `rimokon` and `lg-sim` into a disposable directory, generates a small video with FFmpeg and exercises two simulated TVs. It needs `ffmpeg` and `ffprobe`. If the scratch path is long, point `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` at a short private directory for the Unix socket.
 
-Every device action uses Rimokon's exact named TV selector. Raycast strips one-off address and speaker overrides in both the old and new environment namespaces inherited from its launcher, while Rimokon itself reads the saved settings and applies its existing policies. Private file paths go on stdin with `--stdin`, and the extension does not copy CLI output or stderr into logs. A failure or timeout reports that the action may need checking before another attempt; it never retries a mutation on its own.
+Every device action uses Rimokon's exact named TV selector. Raycast strips one-off address and speaker overrides inherited from its launcher, while Rimokon itself reads the saved settings and applies its existing policies. Private file paths go on stdin with `--stdin`, and the extension does not copy CLI output or stderr into logs. A failure or timeout reports that the action may need checking before another attempt; it never retries a mutation on its own.

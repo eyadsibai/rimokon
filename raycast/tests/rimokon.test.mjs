@@ -24,7 +24,6 @@ const elsewhere = [
   "RIMOKON_SCENE_TV",
   "RIMOKON_SCENES",
   "RIMOKON_SELF",
-  "BEAM_SPEAKER",
 ];
 
 async function fakeClient(t, answers) {
@@ -33,7 +32,6 @@ async function fakeClient(t, answers) {
     ...process.env,
     ...Object.fromEntries(elsewhere.map((name) => [name, "elsewhere"])),
     RIMOKON_NO_DISCOVERY: "1",
-    BEAM_NO_DISCOVERY: "1",
   };
   return { ...fake, client: new RimokonClient(fake.path, env) };
 }
@@ -123,7 +121,6 @@ test("power, volume, mute and unmute use exact selectors, ignore ambient address
   for (const c of calls) {
     for (const name of elsewhere) assert.equal(c.env[name], undefined, name);
     assert.equal(c.env.RIMOKON_NO_DISCOVERY, "1");
-    assert.equal(c.env.BEAM_NO_DISCOVERY, "1");
     assert.equal(c.input, "");
     assert.equal(c.env.PATH.split(":")[0], fake.dir);
   }

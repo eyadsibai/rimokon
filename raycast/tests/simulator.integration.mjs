@@ -103,8 +103,6 @@ test(
       XDG_RUNTIME_DIR: runtime,
       RIMOKON_NO_DISCOVERY: "1",
       RIMOKON_TEST_NO_WOL: "1",
-      BEAM_NO_DISCOVERY: "1",
-      BEAM_TEST_NO_WOL: "1",
       DLNA_PORT: "0",
       CAST_HWENC: "off",
     };
