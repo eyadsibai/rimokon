@@ -1,6 +1,20 @@
 #!/bin/sh
 # A stand-in beam for CI screenshots of the app: a living-room LG TV and a Sonos. What's on the TV is
 # the word in /tmp/beamshots/on: youtube, input, or Netflix without one.
+# With /tmp/beamshots/speakers there it's a home with three Sonos and no TV.
+if [ -e /tmp/beamshots/speakers ]; then
+  case "$*" in
+    *"status --json"*) cat <<'JSON'
+{"tv":{"id":"","reachable":false},"tvs":[],"scenes":[],"setup":{"configured":true},
+ "speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.168.1.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true,"can_group":true},
+ "speakers":[{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.168.1.20"},{"id":"den","kind":"sonos","kind_name":"Sonos","host":"192.168.1.21"},{"id":"bathroom","kind":"sonos","kind_name":"Sonos","host":"192.168.1.22"}]}
+JSON
+      exit ;;
+    *"speaker group --json")
+      echo '{"speaker":"kitchen","kind":"sonos","speakers":[{"id":"den","with":true,"can_join":true},{"id":"bathroom","with":false,"can_join":true}],"others":["Hall"]}'
+      exit ;;
+  esac
+fi
 case "$*" in
   "status --json"*)
     app='"app":"netflix","app_name":"Netflix"' mode=basic controls=
@@ -11,7 +25,7 @@ case "$*" in
     sed "s/TODAY/$(date -u +%Y-%m-%d)/; s/\"APP\":\"\"/$app/; s/MODE/$mode/; s/\"CONTROLS\"/$controls/" <<'JSON'
 {"tv":{"id":"living_room","backend":"lg","reachable":true,"power":"Active","APP":"","app_builtin":"","on":true,"volume":18,"muted":false,"endpoint":"192.168.1.10:3001","wake_target":"",
        "schedule":{"id":"1","at":"TODAYT23:00:00Z","command":"off"}},
- "sonos":{"host":"192.168.1.20","reachable":true,"volume":34,"muted":false,"playback":"PLAYING"},
+ "speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.168.1.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true},
  "contextual":{"mode":"MODE","target":"living_room","route":"tv","controls":["CONTROLS"]},
  "setup":{"configured":true},
  "tvs":[{"id":"living_room","kind":"lg","host":"192.168.1.10","current":true},{"id":"bedroom","kind":"androidtv","host":"192.168.1.11","current":false}],
