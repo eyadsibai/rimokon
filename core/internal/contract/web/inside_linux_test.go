@@ -8,6 +8,7 @@ import (
 	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
 
 // service listens where the caster or a presentation does, gives each who asks the answer
@@ -16,6 +17,7 @@ type service struct {
 	mu     sync.Mutex
 	askers []int
 	lines  []string
+	after  time.Duration // how long it takes to answer
 }
 
 func (w *remote) service(name, answer string) *service {
@@ -43,7 +45,9 @@ func (w *remote) service(name, answer string) *service {
 			line, _ := bufio.NewReader(c).ReadString('\n')
 			s.mu.Lock()
 			s.askers, s.lines = append(s.askers, pid), append(s.lines, line)
+			after := s.after
 			s.mu.Unlock()
+			time.Sleep(after)
 			c.Write([]byte(answer + "\n"))
 			c.Close()
 		}
@@ -78,6 +82,19 @@ func TestStatus_AsksTheServicesItself(t *testing.T) {
 	by, lines := caster.asked()
 	equals(t, by, []int{w.proc.PID()})
 	equals(t, lines, []string{`{"cmd": "status", "args": [], "opts": {}}` + "\n"})
+}
+
+// A caster that's busy for a while, with a TV say, is waited for as long as cast status was.
+func TestStatus_ABusyCaster(t *testing.T) {
+	w := newRemote(t)
+	w.ownPrograms()
+	caster := w.service("control.sock", `{"ok": true, "state": {"state": "playing"}}`)
+	caster.after = 6 * time.Second
+	w.start(startWeb{})
+	jsonEqual(t, w.accepted("status", nil)["data"].(object)["cast"], object{"state": "playing"})
+	if by, _ := caster.asked(); !slices.Equal(by, []int{w.proc.PID()}) {
+		t.Errorf("the service was asked by %v", by)
+	}
 }
 
 func TestStatus_AsksThePresentationItself(t *testing.T) {

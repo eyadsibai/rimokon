@@ -112,7 +112,8 @@ func (b *Beam) run(argv []string, timeout time.Duration, input string) (ok bool,
 	return b.runWith(nil, argv, timeout, input)
 }
 
-// look is run for a command that only says how things are, without starting it when that can be.
+// look is run for a command that only says how things are, without starting it when that can be. The
+// time is for both.
 func (b *Beam) look(argv []string, timeout time.Duration) (ok bool, out string) {
 	if b.Inside != nil && b.demoRun == nil && b.run1 == nil {
 		ctx := b.ctx
@@ -121,8 +122,12 @@ func (b *Beam) look(argv []string, timeout time.Duration) (ok bool, out string) 
 		}
 		ctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
+		end := time.Now().Add(timeout)
 		if out, ok := b.Inside(ctx, argv...); ok {
 			return true, out
+		}
+		if timeout = time.Until(end); ctx.Err() != nil || timeout <= 0 {
+			return false, tookTooLong
 		}
 	}
 	if argv[0] == "present" {
@@ -130,6 +135,8 @@ func (b *Beam) look(argv []string, timeout time.Duration) (ok bool, out string) 
 	}
 	return b.run(argv, timeout, "")
 }
+
+const tookTooLong = "the TV took too long to answer"
 
 // runWith is run with these in the command's environment too.
 func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) (ok bool, out string) {
@@ -164,7 +171,7 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 	r, err := command.Run(ctx, argv, slices.Concat(b.Env, env), input)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return false, "the TV took too long to answer"
+		return false, tookTooLong
 	case errors.Is(err, context.Canceled):
 		return false, "rimokon web is stopping"
 	case err != nil:

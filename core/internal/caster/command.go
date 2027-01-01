@@ -236,7 +236,8 @@ func withoutService(stateDir string) *py.Object {
 
 // StatusNow is what cast status --json prints, for a program that asks all the time (the web
 // page's server): it asks the service there is, and never stops one, starts one or waits for one that isn't
-// ready. When it can't say, ok is false, and cast status is to be run.
+// ready. When it can't say, ok is false, and cast status is to be run. ctx has an end: a service that's
+// busy with a TV answers once it's done.
 func StatusNow(ctx context.Context) (out string, ok bool) {
 	if demomode.Active() != nil || config.LegacyPending() != nil {
 		return "", false
@@ -255,7 +256,6 @@ func StatusNow(ctx context.Context) (out string, ok bool) {
 		return py.Dumps(withoutService(stateDir()), true), true
 	}
 	defer context.AfterFunc(ctx, func() { conn.Close() })()
-	conn.SetDeadline(time.Now().Add(5 * time.Second))
 	answer, err := ask(conn, request("status", nil, nil))
 	if err != nil || py.Truthy(answer.Get("error")) {
 		return "", false
