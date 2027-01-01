@@ -78,6 +78,18 @@ function target(tv: string): string[] {
   return ["-t", `=${tv}`];
 }
 
+// The variables that give a TV another address for one command. The list is the
+// program's own: AddressVariables in core/internal/shared/config, and a test in
+// core/internal/ci compares them.
+export const addressVariables = [
+  "LGTV_HOST",
+  "SAMSUNGTV_HOST",
+  "ANDROIDTV_HOST",
+  "ROKUTV_HOST",
+  "CAST_HOST",
+  "CECTV_ADAPTER",
+];
+
 function environment(
   env: NodeJS.ProcessEnv,
   rimokonPath: string,
@@ -101,15 +113,7 @@ function environment(
     delete result[`RIMOKON_${suffix}`];
     delete result[`BEAM_${suffix}`];
   }
-  for (const name of [
-    "LGTV_HOST",
-    "SAMSUNGTV_HOST",
-    "ANDROIDTV_HOST",
-    "CECTV_ADAPTER",
-    "CAST_HOST",
-  ]) {
-    delete result[name];
-  }
+  for (const name of addressVariables) delete result[name];
   result.PATH = [
     ...new Set(
       [

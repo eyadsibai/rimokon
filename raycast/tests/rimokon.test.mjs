@@ -6,22 +6,32 @@ import { Worker } from "node:worker_threads";
 import {
   RimokonClient,
   RimokonError,
+  addressVariables,
   binDirectories,
   findRimokon,
   selectedTV,
 } from "../src/rimokon.ts";
 import { TVs, fakeRimokon } from "./fake.mjs";
 
-// A client of the stand-in program, in an environment where a shell picked
-// another device for its own commands.
+// What a shell may have picked for its own commands. Raycast can be started from one.
+const elsewhere = [
+  ...addressVariables,
+  "RIMOKON_TV",
+  "RIMOKON_TV_KIND",
+  "RIMOKON_TV_HOST",
+  "RIMOKON_SPEAKER",
+  "RIMOKON_SONOS",
+  "RIMOKON_SCENE_TV",
+  "RIMOKON_SCENES",
+  "RIMOKON_SELF",
+  "BEAM_SPEAKER",
+];
+
 async function fakeClient(t, answers) {
   const fake = await fakeRimokon(t, answers);
   const env = {
     ...process.env,
-    LGTV_HOST: "ambient",
-    BEAM_SPEAKER: "ambient",
-    RIMOKON_SPEAKER: "ambient",
-    RIMOKON_TV: "ambient",
+    ...Object.fromEntries(elsewhere.map((name) => [name, "elsewhere"])),
     RIMOKON_NO_DISCOVERY: "1",
     BEAM_NO_DISCOVERY: "1",
   };
@@ -111,10 +121,7 @@ test("power, volume, mute and unmute use exact selectors, ignore ambient address
     ],
   );
   for (const c of calls) {
-    assert.equal(c.env.LGTV_HOST, undefined);
-    assert.equal(c.env.BEAM_SPEAKER, undefined);
-    assert.equal(c.env.RIMOKON_SPEAKER, undefined);
-    assert.equal(c.env.RIMOKON_TV, undefined);
+    for (const name of elsewhere) assert.equal(c.env[name], undefined, name);
     assert.equal(c.env.RIMOKON_NO_DISCOVERY, "1");
     assert.equal(c.env.BEAM_NO_DISCOVERY, "1");
     assert.equal(c.input, "");
