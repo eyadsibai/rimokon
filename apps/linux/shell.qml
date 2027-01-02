@@ -18,7 +18,7 @@ ShellRoot {
 
   property bool remoteOpen: Quickshell.env("BEAM_WINDOW") !== "cast"
   property bool casterOpen: Quickshell.env("BEAM_WINDOW") === "cast"
-  onRemoteOpenChanged: { quitIfDone(); if (!remoteOpen) remoteReady = false; else remoteWhenKnown() }
+  onRemoteOpenChanged: { if (remoteOpen) remoteWhenKnown(); else closeRemote(); quitIfDone() }
   // The remote opens at the size its controls need, and for a speaker that's known once beam has
   // answered: it waits for that, a second at most
   property bool remoteReady: false
@@ -26,6 +26,23 @@ ShellRoot {
   onRemoteKnownChanged: remoteWhenKnown()
   function remoteWhenKnown() { Qt.callLater(function() { if (app.remoteOpen && app.remoteKnown) app.remoteReady = true }) }
   Timer { interval: 1000; running: app.remoteOpen && !app.remoteReady; onTriggered: app.remoteReady = true }
+  // Unloading the remote kills its pipe, which may still have to let go of a key that's held on the TV. So a
+  // closed remote is out of sight until the pipe, asked to end, has ended: 5 seconds at most
+  property bool remoteLeaving: false
+  function closeRemote() {
+    let remote = remoteLoader.item
+    remoteLeaving = remote !== null && remote.pipe.running
+    if (remoteLeaving) remote.visible = false
+    else remoteReady = false
+  }
+  function remoteLeft() {
+    if (!remoteLeaving) return
+    remoteLeaving = false
+    remoteReady = false
+    if (remoteOpen) remoteWhenKnown()   // asked for again meanwhile: a new one
+    quitIfDone()
+  }
+  Timer { interval: 5000; running: app.remoteLeaving; onTriggered: app.remoteLeft() }
   // The Remote was opened by a request for another TV, still unanswered: it starts nothing
   // for the TV the app is on (no pipe, no wake, no app list) until the answer
   property bool remoteHeld: false
@@ -37,11 +54,11 @@ ShellRoot {
   }
   onCasterOpenChanged: quitIfDone()
   function quitIfDone() {
-    if (remoteOpen || casterOpen || !media || media.pendingActions) return
+    if (remoteOpen || remoteLeaving || casterOpen || !media || media.pendingActions) return
     // A queued volume command can follow its predecessor, and a new IPC request
     // can reopen a window before this deferred callback. Recheck both.
     Qt.callLater(function() {
-      if (!app.remoteOpen && !app.casterOpen && !media.pendingActions) Qt.quit()
+      if (!app.remoteOpen && !app.remoteLeaving && !app.casterOpen && !media.pendingActions) Qt.quit()
     })
   }
 
@@ -83,7 +100,7 @@ ShellRoot {
 
   LazyLoader {
     id: remoteLoader
-    active: app.remoteOpen && app.remoteReady
+    active: app.remoteReady
     RemoteWindow {
       visible: true
       svc: media
@@ -92,6 +109,8 @@ ShellRoot {
       onSpeedChanged: if (speed !== (app.remoteSaved.speed || 1)) app.saveRemote({ speed: speed })
       onOpenCasterRequested: app.casterOpen = true
       onCloseRequested: app.remoteOpen = false
+      readonly property bool piping: pipe.running
+      onPipingChanged: if (!piping) app.remoteLeft()
     }
   }
 
@@ -184,7 +203,7 @@ ShellRoot {
     // What's showing, as JSON: the windows and their titles, the language and which way it
     // runs, the theme's background, and whether the remote reached the TV (tests read it)
     function state(): string {
-      var remote = remoteLoader.item, caster = casterLoader.item
+      var remote = app.remoteLeaving ? null : remoteLoader.item, caster = casterLoader.item
       return JSON.stringify({
         windows: [remote ? "remote" : "", caster ? "cast" : ""].filter(function(w) { return w }),
         titles: [remote ? remote.title : "", caster ? caster.title : ""].filter(function(t) { return t }),

@@ -32,7 +32,7 @@ If an LG TV drops the connection used for buttons and the touchpad, the remote r
 
 On an Android TV, which has no pointer, the remote's touchpad moves the focus instead: swipe for arrow keys, click for OK, scroll a row at a time ([more](using-beam.md#the-touchpad-on-an-android-tv)). With the TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) on, the screenshot and live-view buttons work too, the panel names what's playing, and the remote shows its title and position.
 
-Hold an arrow, with the mouse or on the keyboard, to move through a list: it goes once when you press it and repeats after 400 ms. The TV's volume buttons repeat too, in single steps, so each stays within your [volume limits](configuration.md#volume-limits). On Android TV, holding an arrow, OK, Home or Back is a real long press on the TV ([more](using-beam.md#holding-a-remote-key)). Let go of the key or drag off the button to stop. A hold also ends when the window loses focus or closes, when the connection drops, when the Remote changes to another TV, and when you go to the text box. A key held for 30 seconds is let go.
+Hold an arrow, with the mouse or on the keyboard, to move through a list: it goes once when you press it and repeats after 400 ms. The TV's volume buttons repeat too, in single steps, so each stays within your [volume limits](configuration.md#volume-limits). On Android TV and Samsung, holding an arrow, OK, Home or Back is a real long press on the TV ([more](using-beam.md#holding-a-remote-key)). Let go of the key or drag off the button to stop. A hold also ends when the window loses focus or closes, when the connection drops, when the Remote changes to another TV, and when you go to the text box. A key held for 30 seconds is let go.
 
 The bottom row of the Remote follows what's on the TV. While YouTube is open on an LG, an Android TV or a Roku, a key between the volume and the playback keys goes to the search box. While an LG or a Roku TV shows one of its HDMI inputs, that key lists the inputs at the top of the touchpad: pick one by the name the TV gives it. When the TV doesn't say what's on, the row has its usual keys. No other key ever moves.
 
@@ -138,7 +138,7 @@ The bar widget, remote and caster follow the language picked under *Setup > Regi
 
 ## On a Mac: the menu-bar app
 
-Hold an arrow in the Remote with the mouse or keyboard to move through a list. On a TV without native holds, pressing an arrow sends one step immediately and starts repeating after 400 ms. On Android TV you can also hold OK, Home and Back for the TV's long-press action. Release the key or drag off the button to stop. Leaving the window, switching outputs or typing in the text box cancels a hold. The TV volume buttons repeat in individual steps so each change respects your volume limits.
+Hold an arrow in the Remote with the mouse or keyboard to move through a list. On a TV without native holds, pressing an arrow sends one step immediately and starts repeating after 400 ms. On Android TV and Samsung the TV repeats the key by itself, and you can also hold OK, Home and Back for its long-press action. Release the key or drag off the button to stop. Leaving the window, switching outputs or typing in the text box cancels a hold. The TV volume buttons repeat in individual steps so each change respects your volume limits.
 
 **Rimokon for macOS** is a native menu-bar app over the same commands. The menu bar has the TV's power, volume, scenes, a TV picker and **Move to…** to [go on watching on another TV](using-beam.md#move-playback-to-another-tv), and while a [sleep timer](using-beam.md#a-sleep-timer) runs, *Off in 32 min — Cancel*. It also says what a [schedule](using-beam.md#recurring-schedules) does next to the TV or speaker it shows. From it open the same **Remote** (round D-pad, touchpad, typing, YouTube search, the same keys, the same [app buttons](using-beam.md#app-buttons-your-favourites)) and **Cast** (your videos with thumbnails, or a Jellyfin or Plex library's, now playing, the queue) windows. The Remote's bottom row follows what's on the TV, and a cast shows under the touchpad, as on Linux. If a cast fails, the Cast window says why, and in a broadcast on which TV.
 
@@ -154,6 +154,8 @@ The device picker lists all speakers, including those linked to a TV. Selecting 
 </p>
 
 `brew install --cask eyadsibai/tap/rimokon` installs it (with the commands). From a source checkout, `macos/build-app.sh --install` builds `~/Applications/Rimokon.app` instead (needs Xcode's command-line tools); it isn't notarized, so the first time, right-click it and choose Open. `open rimokon://remote` and `open rimokon://cast` open its windows from scripts and Shortcuts. The former `beam://` links still work. The bundle identifier stays `tv.beam.Beam`, preserving the app’s settings and permissions.
+
+From macOS 15 on, the Mac asks whether Rimokon may find devices on your local network. Allow it, or the app reaches no TV. You can change that later in **System Settings**, **Privacy & Security**, **Local Network**.
 
 ## Preview the v0.12 controls
 

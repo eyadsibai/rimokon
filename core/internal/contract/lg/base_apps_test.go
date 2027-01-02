@@ -64,10 +64,10 @@ func TestLGApps_LaunchByNameOrID(t *testing.T) {
 
 func TestLGApps_LaunchParams(t *testing.T) {
 	h := newTV(t)
-	const bad = "lgtv: --params needs a JSON object, e.g. --params '{\"key\": 1}'\n"
-	h.Beam("tv", "app", "netflix", "--params", "{nope").Want(1, "", bad)
-	h.Beam("tv", "app", "netflix", "--params").Want(1, "", bad)
-	h.Beam("tv", "app", "--params", "{}").Want(1, "", "lgtv: usage: rimokon tv app <name|id> [--params JSON]\n")
+	const bad = "beam: --params needs a JSON object, e.g. --params '{\"key\": 1}'\n"
+	h.Beam("tv", "app", "netflix", "--params", "{nope").Want(2, "", bad)
+	h.Beam("tv", "app", "netflix", "--params").Want(2, "", bad)
+	h.Beam("tv", "app", "--params", "{}").Want(2, "", "beam: usage: rimokon tv app <name|id> [--params JSON]\n")
 	h.baseWantLaunches()
 	h.Beam("tv", "app", "netflix", "--params", `{"contentTarget": "x"}`).Want(0, "launched Netflix\n", "")
 	h.baseWantLaunches(lgsim.Launch{ID: "netflix", Params: map[string]any{"contentTarget": "x"}})
@@ -75,10 +75,10 @@ func TestLGApps_LaunchParams(t *testing.T) {
 
 func TestLGApps_UnknownApps(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "app", "home").Want(1, "", "lgtv: no app matching 'home'; see: rimokon tv apps\n")
-	h.Beam("tv", "app", "no", "such", "app").Want(1, "", "lgtv: no app matching 'no such app'; see: rimokon tv apps\n")
-	h.Beam("tv", "close", "nothing").Want(1, "", "lgtv: no app matching 'nothing'; see: rimokon tv apps\n")
-	h.Beam("tv", "app", "com.example.gone").Want(1, "", "lgtv: app failed: \"com.example.gone\" was not found OR Unsupported Application Type\n")
+	h.Beam("tv", "app", "home").Want(1, "", "beam: no app matching 'home'; see: rimokon tv apps\n")
+	h.Beam("tv", "app", "no", "such", "app").Want(1, "", "beam: no app matching 'no such app'; see: rimokon tv apps\n")
+	h.Beam("tv", "close", "nothing").Want(1, "", "beam: no app matching 'nothing'; see: rimokon tv apps\n")
+	h.Beam("tv", "app", "com.example.gone").Want(1, "", "beam: app failed: \"com.example.gone\" was not found OR Unsupported Application Type\n")
 	h.baseWantLaunches()
 }
 
@@ -148,7 +148,7 @@ func TestLGApps_CloseWhenReopeningFails(t *testing.T) {
 	h.Beam("tv", "app", "netflix").Want(0, "launched Netflix\n", "")
 	h.sim.Set(to{"errors": to{"ssap://system.launcher/launch": "500 Application error"}})
 	h.Beam("tv", "close", "netflix").Want(0, "closed Netflix\n",
-		"lgtv: couldn't go back to Live TV (500 Application error); the TV stays where it went\n")
+		"beam: couldn't go back to Live TV (500 Application error); the TV stays where it went\n")
 	h.baseWantApp(baseHomeApp)
 }
 
@@ -182,6 +182,6 @@ func TestLGApps_ExpiredPreviousApp(t *testing.T) {
 func TestLGApps_CloseNeedsAnApp(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"tv", "close"}, {"tv", "close", "--home"}} {
-		h.Beam(args...).Want(1, "", "lgtv: usage: rimokon tv close [--home] <name|id>\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv close [--home] <name|id>\n")
 	}
 }

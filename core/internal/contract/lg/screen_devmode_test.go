@@ -14,11 +14,11 @@ import (
 
 const (
 	screenDevToken   = "abcdEFGH1234_-"
-	screenDevNoToken = "lgtv: no Developer Mode token saved; run `rimokon tv devmode fetch` (after adding the TV in " +
+	screenDevNoToken = "beam: no Developer Mode token saved; run `rimokon tv devmode fetch` (after adding the TV in " +
 		"`rimokon tv devmode gui`) or `rimokon tv devmode set <token>`\n"
 	screenDevStatus  = "Developer Mode session: 512:00:00 remaining\n"
 	screenDevRenewed = "Developer Mode session renewed (512:00:00 remaining)\n"
-	screenDevRefused = "lgtv: LG refused the Developer Mode token (Invalid session token)\n"
+	screenDevRefused = "beam: LG refused the Developer Mode token (Invalid session token)\n"
 )
 
 func screenDevTokenFile(name string) string {
@@ -77,7 +77,7 @@ func TestScreenDevModeSavesToken(t *testing.T) {
 func TestScreenDevModeUnreachable(t *testing.T) {
 	h := newTV(t)
 	// HOME's dead proxy keeps the default LG Developer Mode URL off the network.
-	h.Beam("devmode", "set", screenDevToken).WantMatch(1, "", "lgtv: couldn't reach developer\\.lge\\.com \\(.+\\)\n")
+	h.Beam("devmode", "set", screenDevToken).WantMatch(1, "", "beam: couldn't reach developer\\.lge\\.com \\(.+\\)\n")
 	if got := h.read(screenDevTokenFile("living")); got != screenDevToken+"\n" {
 		t.Error("devmode set did not save the token before contacting the server")
 	}
@@ -96,7 +96,7 @@ func TestScreenDevModeHangup(t *testing.T) {
 	t.Cleanup(srv.Close)
 	dev := h.with("LGTV_DEVMODE_URL="+srv.URL, "LGTV_DEVMODE_TOKEN="+screenDevToken)
 	for _, cmd := range []string{"status", "renew"} {
-		dev.Beam("devmode", cmd).Want(1, "", "lgtv: couldn't reach developer.lge.com (Remote end closed connection without response)\n")
+		dev.Beam("devmode", cmd).Want(1, "", "beam: couldn't reach developer.lge.com (Remote end closed connection without response)\n")
 	}
 }
 
@@ -104,15 +104,15 @@ func TestScreenDevModeFetch(t *testing.T) {
 	h := newTV(t)
 	const nova = ".webos/ose/novacom-devices.json"
 	path := h.Path(nova)
-	h.Beam("devmode", "fetch").Want(1, "", fmt.Sprintf("lgtv: no webOS Dev Manager devices in %s; "+
+	h.Beam("devmode", "fetch").Want(1, "", fmt.Sprintf("beam: no webOS Dev Manager devices in %s; "+
 		"add the TV in `rimokon tv devmode gui` first, or pass the token directly with `rimokon tv devmode set <token>`\n", path))
 	must(t, os.MkdirAll(h.Path(".webos", "ose"), 0o700))
 	h.File(nova, "[]", 0o600)
-	h.Beam("devmode", "fetch").Want(1, "", "lgtv: "+path+" has no devices\n")
+	h.Beam("devmode", "fetch").Want(1, "", "beam: "+path+" has no devices\n")
 	h.File(nova, fmt.Sprintf("[{\"name\":\"tv\",\"host\":%q,\"port\":9922}]", h.host), 0o600)
-	h.Beam("devmode", "fetch").Want(1, "", "lgtv: device 'tv' in "+path+" has no SSH privateKey\n")
+	h.Beam("devmode", "fetch").Want(1, "", "beam: device 'tv' in "+path+" has no SSH privateKey\n")
 	h.File(nova, fmt.Sprintf("[{\"name\":\"tv\",\"host\":%q,\"privateKey\":{\"openSsh\":\"tv_key\"}}]", h.host), 0o600)
-	h.Beam("devmode", "fetch").Want(1, "", "lgtv: SSH key "+h.Path(".ssh", "tv_key")+" not found\n")
+	h.Beam("devmode", "fetch").Want(1, "", "beam: SSH key "+h.Path(".ssh", "tv_key")+" not found\n")
 }
 
 func TestScreenDevModeRenewsAllLGTVs(t *testing.T) {

@@ -167,13 +167,12 @@ func TestSearch_OnTheTVIsLGsAlone(t *testing.T) {
 	h := searcher(t, "")
 	for tv, kind := range map[string]string{"sam": "samsung", "bed": "androidtv", "kitchen": "chromecast", "desk": "cec",
 		"box": "dlna"} {
-		cant := "beam: YouTube search on the TV isn't supported for " + kind +
-			" TVs (LG only); without --on-tv it lists the results here\n"
+		cant := "beam: the " + tv + " (" + kind + ") can't show a YouTube search on its screen; without --on-tv it's listed here\n"
 		h.Beam("-t", tv, "youtube", "search", "--on-tv", "rain").Want(2, "", cant)
 		h.Beam(tv, "youtube", "search", "rain", "--on-tv").Want(2, "", cant)
 		h.Input("rain\n").Beam("-t", tv, "youtube", "search", "--stdin", "--on-tv").Want(2, "", cant)
-		h.Beam("-t", tv, "youtube", "search", "--on-tv").Want(1, "", searchUsage)
-		h.Beam("-t", tv, "youtube", "search", "--on-tv", "--stdin", "x").Want(1, "", searchUsage)
+		h.Beam("-t", tv, "youtube", "search", "--on-tv").Want(2, "", searchUsage)
+		h.Beam("-t", tv, "youtube", "search", "--on-tv", "--stdin", "x").Want(2, "", searchUsage)
 	}
 	if a, _ := ytGot(t, h); a != "" {
 		t.Errorf("ran yt-dlp: %q", a)
@@ -183,11 +182,11 @@ func TestSearch_OnTheTVIsLGsAlone(t *testing.T) {
 func TestSearch_WhatsRefused(t *testing.T) {
 	t.Parallel()
 	h := searcher(t, "")
-	h.Beam("youtube", "search").Want(1, "", searchUsage)
-	h.Beam("-t", "box", "youtube", "search", " \t ").Want(1, "", searchUsage)
-	h.Beam("youtube", "search", "--stdin", "rain").Want(1, "", searchUsage)
-	h.Input("\n").Beam("youtube", "search", "--stdin").Want(1, "", searchUsage)
-	h.Input("").Beam("-t", "bed", "youtube", "search", "--stdin").Want(1, "", searchUsage)
+	h.Beam("youtube", "search").Want(2, "", searchUsage)
+	h.Beam("-t", "box", "youtube", "search", " \t ").Want(2, "", searchUsage)
+	h.Beam("youtube", "search", "--stdin", "rain").Want(2, "", searchUsage)
+	h.Input("\n").Beam("youtube", "search", "--stdin").Want(2, "", searchUsage)
+	h.Input("").Beam("-t", "bed", "youtube", "search", "--stdin").Want(2, "", searchUsage)
 	h.Input("\xff\n").Beam("youtube", "search", "--stdin").Want(2, "", "beam: what came on stdin isn't UTF-8 text\n")
 	h.Input(strings.Repeat("a", 20000)).Beam("-t", "desk", "youtube", "search", "--stdin").
 		Want(2, "", "beam: the line on stdin is longer than 16 KB\n")

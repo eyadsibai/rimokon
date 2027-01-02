@@ -84,6 +84,27 @@ func TestWebSocketRefusedHandshake(t *testing.T) {
 	}
 }
 
+// A device that takes the connection and says nothing on it is told from one that isn't there.
+func TestHandshakeThatIsntDoneInTime(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0") // the system takes its connections
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	for _, scheme := range []string{"ws", "wss"} {
+		ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+		_, err := Dial(ctx, scheme+"://"+l.Addr().String()+"/")
+		cancel()
+		if !errors.Is(err, ErrUnfinished) || !errors.Is(err, context.DeadlineExceeded) || err.Error() != context.DeadlineExceeded.Error() {
+			t.Errorf("%s: %v", scheme, err)
+		}
+	}
+	l.Close()
+	if _, err := Dial(t.Context(), "ws://"+l.Addr().String()+"/"); err == nil || errors.Is(err, ErrUnfinished) {
+		t.Errorf("nobody there: %v", err)
+	}
+}
+
 // A refused handshake is said by its code and Go's text for it: the server's own words may
 // repeat what the link carried (a token).
 func TestRefusedHandshakeNeverSaysTheServersWords(t *testing.T) {

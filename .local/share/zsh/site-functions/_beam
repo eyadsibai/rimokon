@@ -252,7 +252,6 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'pipe:drive one connection from stdin'
       'cast:play videos on the TV'
       'pair:pair with a TV'
-      'find:look for TVs on the network'
       'host:the TV'\''s address'
     ) ;;
     androidtv) cmds=(

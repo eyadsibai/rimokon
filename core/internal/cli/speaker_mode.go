@@ -43,12 +43,12 @@ func canMode(kind, name string) bool {
 func (b *beam) noModes(tvKind string, sp device.SpeakerConfig) int {
 	const cant = "Rimokon can't list or set sound modes on "
 	if sp.Kind != "" {
-		return b.die(cant + or(sp.Name, sp.Host) + ": " + strings.ToUpper(sp.Kind) + "'s published protocol has none")
+		return b.usage(cant + or(sp.Name, sp.Host) + ": " + strings.ToUpper(sp.Kind) + "'s published protocol has none")
 	}
 	if tvKind == "" {
-		return b.die("pick the speaker with -s <name>")
+		return b.usage("pick the speaker with -s <name>")
 	}
-	return b.die(cant + "this TV (" + or(device.About(tvKind).Name, tvKind) + "): there's no published way to. For a speaker's, pick it with -s NAME")
+	return b.usage(cant + "this TV (" + or(device.About(tvKind).Name, tvKind) + "): there's no published way to. For a speaker's, pick it with -s NAME")
 }
 
 // speakerMode is rimokon speaker mode: it lists the sound modes and marks the one that's on, or

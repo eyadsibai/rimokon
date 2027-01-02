@@ -19,9 +19,11 @@ import (
 
 // beam pair: pair with the TV again, as samsungtv pair did.
 
-// forgetBeam is how to undo a No, and to get a prompt back: in the TV's Device List.
-const forgetBeam = "remove Beam from the TV's Settings > General > External Device Manager > " +
-	"Device Connect Manager > Device List, then pair again. Deleting Rimokon's token doesn't clear that list."
+// offTheList is how to undo a No, and to get a prompt back. Samsung's help has External Device Manager under
+// General (2017 to 2021), General & Privacy (2022) and Connection (2023 and 2024).
+const offTheList = "remove Beam from the TV's Settings > General or Connection > External Device Manager > Device Connect Manager > Device List"
+
+const forgetBeam = offTheList + ", then pair again. Deleting Rimokon's token doesn't clear that list."
 
 // Pair pairs with the TV (device.Pairer): it checks the TV answers REST, says to accept
 // the prompt on out, and pairs into a file of this attempt's own, which replaces the

@@ -18,7 +18,7 @@ func TestShowWithoutSettings(t *testing.T) {
 	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
 	h.File("config/beam/scenes/evening", "show x\n", 0o600)
 	for _, args := range [][]string{{"shows"}, {"show", "x"}, {"shows", "remove", "x"}, {"evening"}} {
-		if r := h.Run("rimokon", args...); strings.Contains(r.Err, "panic") || r.Code > 1 || (r.Code == 0) != (args[0] == "shows" && len(args) == 1) {
+		if r := h.Run("rimokon", args...); strings.Contains(r.Err, "panic") || r.Code > 2 || (r.Code == 0) != (args[0] == "shows" && len(args) == 1) {
 			t.Errorf("%q: exit %d %s", args, r.Code, r.Err)
 		}
 	}
@@ -40,7 +40,7 @@ func TestShowsAddTakesWhatAShareButtonCopies(t *testing.T) {
 		t.Errorf("config: %v\n%s", err, raw)
 	}
 	for _, none := range []string{"", "\n", "no link here\n", strings.Repeat("no link here\n", 40)} {
-		if r := h.Input(none).Run("rimokon", "shows", "add", "none"); r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, "no link in that") {
+		if r := h.Input(none).Run("rimokon", "shows", "add", "none"); r.Code != 2 || r.Out != "" || !strings.Contains(r.Err, "no link in that") {
 			t.Errorf("%.20q: exit %d, %q %q", none, r.Code, r.Out, r.Err)
 		}
 	}
@@ -137,7 +137,7 @@ func TestShowsAddSaysThatTheNameIsTakenBeforeItAsks(t *testing.T) {
 	h := contract.New(t)
 	h.Input("https://youtu.be/dQw4w9WgXcQ\n").Run("rimokon", "shows", "add", "clip").Want(0, "saved clip\n", "")
 	tm := h.Terminal("shows", "add", "clip")
-	tm.WantEnd(1)
+	tm.WantEnd(2)
 	if said := tm.Screen(); strings.Contains(said, "(hidden)") || !strings.Contains(said, "already has that name") {
 		t.Errorf("the terminal shows %q", said)
 	}
@@ -161,7 +161,7 @@ func TestShowsSavedAtTheSameMoment(t *testing.T) {
 	for i, p := range adding {
 		switch r := p.Wait(); {
 		case r.Code == 0 && r.Out == "saved "+names[i]+"\n" && r.Err == "":
-		case names[i] == "both" && r.Code == 1 && r.Out == "" && r.Err == "rimokon: a show already has that name; choose another or remove it first\n":
+		case names[i] == "both" && r.Code == 2 && r.Out == "" && r.Err == "rimokon: a show already has that name; choose another or remove it first\n":
 			taken++
 		default:
 			t.Errorf("%s: exit %d, %q %q", names[i], r.Code, r.Out, r.Err)

@@ -13,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
@@ -23,7 +24,7 @@ const showUsage = "usage: rimokon show NAME  (see rimokon shows)"
 
 func (b *beam) shows(args []string) int {
 	if len(args) > 0 && args[0] == "add" && len(args) != 2 && !(len(args) == 4 && args[2] == "--kind") {
-		return b.showMistake(showsUsage + "; paste the link when asked, never on the command line")
+		return b.usage(showsUsage + "; paste the link when asked, never on the command line")
 	}
 	if err := b.localSettings(); err != nil {
 		return b.failed(err)
@@ -37,38 +38,27 @@ func (b *beam) shows(args []string) int {
 	case args[0] == "add":
 		name, kind := args[1], ""
 		if !config.ShowName(name) {
-			return b.showMistake("use up to 64 lowercase or Arabic letters, digits and underscores for the button name")
+			return b.usage("use up to 64 lowercase or Arabic letters, digits and underscores for the button name")
 		}
 		if len(args) == 4 {
 			kind = args[3]
 			if kind != "movie" && kind != "series" && kind != "episode" {
-				return b.showMistake(showsUsage)
+				return b.usage(showsUsage)
 			}
 		}
-		err := b.untilStopped(context.Background(), func(ctx context.Context) error { return b.addShow(ctx, name, kind) })
-		var code stopped
-		if errors.As(err, &code) {
-			return int(code)
-		}
-		if err != nil {
-			return b.die(err.Error())
+		if err := b.untilStopped(context.Background(), func(ctx context.Context) error { return b.addShow(ctx, name, kind) }); err != nil {
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "saved %s\n", name)
 	case len(args) == 2 && args[0] == "remove":
 		if err := config.RemoveShow(args[1]); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "removed %s\n", args[1])
 	default:
-		return b.showMistake(showsUsage)
+		return b.usage(showsUsage)
 	}
 	return 0
-}
-
-// showMistake says what's wrong with the command itself.
-func (b *beam) showMistake(msg string) int {
-	b.die(msg)
-	return 2
 }
 
 // addShow asks for a show's link, and saves what it names.
@@ -118,7 +108,7 @@ func (b *beam) askShowKind(ctx context.Context, s shows.Title) (shows.Title, err
 	case slices.Contains(kinds, k):
 		return s.As(k), nil
 	}
-	return s, errors.New("there's no such kind; nothing is saved")
+	return s, exitcode.Wrong("there's no such kind; nothing is saved")
 }
 
 func (b *beam) namedShow(args []string) (shows.Title, error) {
@@ -127,7 +117,7 @@ func (b *beam) namedShow(args []string) (shows.Title, error) {
 	}
 	t, ok := config.Show(b.settings, args[0])
 	if !ok {
-		return shows.Title{}, errors.New("no such saved show; see rimokon shows")
+		return shows.Title{}, exitcode.Wrong("no such saved show; see rimokon shows")
 	}
 	return t, nil
 }
@@ -157,7 +147,7 @@ func whyOnlyApp(s shows.Title, kind string) string {
 func (c *command) show(ctx context.Context, args []string) int {
 	s, err := c.namedShow(args)
 	if err != nil {
-		return c.die(err.Error())
+		return c.say(err)
 	}
 	return c.openShow(ctx, s)
 }
@@ -212,7 +202,7 @@ func opensService(kind string, a *apps.App) bool {
 func (c *command) openShow(ctx context.Context, s shows.Title) int {
 	a := apps.Find(s.Service)
 	if !opensService(c.kind, a) {
-		return c.die("this TV has no known app for " + s.Service)
+		return c.usage("this TV has no known app for " + s.Service)
 	}
 	if notice := whyOnlyApp(s, c.kind); notice != "" {
 		return c.openOnly(ctx, a, notice)

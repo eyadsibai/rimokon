@@ -219,7 +219,7 @@ func TestMessageDoesNotWakeLG(t *testing.T) {
 			h, tv := screenHome(t)
 			must(t, tv.Set(map[string]any{"power": power}))
 			h.ForbidTools("ffmpeg")
-			h.Beam("message", "Dinner").Want(3, "", "lgtv: the living TV "+why+"\n")
+			h.Beam("message", "Dinner").Want(3, "", "beam: the living TV "+why+"\n")
 			st := tv.State()
 			if st.Power != power || len(st.Launches) != 0 || slices.Contains(st.DLNA.Actions, "SetAVTransportURI") {
 				t.Fatalf("tried to show a message when power was %q", st.Power)
@@ -236,7 +236,7 @@ func TestMessageSamsungStandby(t *testing.T) {
 	h.ConfigTOML("default='den'\n[tv.den]\nkind='samsung'\nhost=" + contract.TOMLString(tv.Host()) + "\n")
 	tv.Set(map[string]any{"power": "standby"})
 	h.ForbidTools("ffmpeg")
-	h.Beam("message", "Dinner").Want(3, "", "samsungtv: the den TV is off, so the message wasn't shown. To turn it on: rimokon -t den on\n")
+	h.Beam("message", "Dinner").Want(3, "", "beam: the den TV is off, so the message wasn't shown. To turn it on: rimokon -t den on\n")
 }
 
 const nobody = "127.0.0.9" // a loopback address nothing answers on
@@ -246,7 +246,7 @@ func TestMessageCastHostWinsOverDriverAddress(t *testing.T) {
 	must(t, tv.Set(map[string]any{"power": "Screen Off"}))
 	h.ForbidTools("ffmpeg")
 	h.With("CAST_HOST="+tv.Host(), "LGTV_HOST="+nobody).Beam("message", "Dinner").
-		Want(3, "", "lgtv: the living TV has its picture off, so the message wasn't shown. To turn it on: rimokon -t living tv screen on\n")
+		Want(3, "", "beam: the living TV has its picture off, so the message wasn't shown. To turn it on: rimokon -t living tv screen on\n")
 }
 
 func TestMessageDoesNotRetryARejectedKey(t *testing.T) {
@@ -282,7 +282,7 @@ func TestMessageRefusesAnotherLGAtTheSavedAddress(t *testing.T) {
 			}
 			r := h.Beam("message", "Dinner")
 			st := tv.State()
-			if r.Code != 1 || r.Err != "lgtv: message failed: another device answers at the TV's address. Run rimokon setup to confirm the TV\n" ||
+			if r.Code != 1 || r.Err != "beam: message failed: another device answers at the TV's address. Run rimokon setup to confirm the TV\n" ||
 				st.Registrations != before.Registrations || len(st.Launches) != 0 || len(st.DLNA.Actions) != 0 {
 				t.Fatalf("wrong receiver: %d extra registrations, actions %v, %+v", st.Registrations-before.Registrations, st.DLNA.Actions, r)
 			}

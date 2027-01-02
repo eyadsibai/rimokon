@@ -3,12 +3,12 @@
 package shows
 
 import (
-	"errors"
 	"net/url"
 	"slices"
 	"strings"
 	"unicode"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
@@ -48,9 +48,9 @@ var hosts = map[string]string{
 }
 
 // ErrNoLink is a paste with no link in it. What a Share button copies can have it on the next line.
-var ErrNoLink = errors.New("there's no link in that; copy the title's whole link, from https:// on")
+var ErrNoLink = exitcode.Wrong("there's no link in that; copy the title's whole link, from https:// on")
 
-var invalid = errors.New("that link names no title on Netflix, YouTube, Shahid, Prime Video, Plex or Disney+; open the title's own page and copy its link")
+var invalid = exitcode.Wrong("that link names no title on Netflix, YouTube, Shahid, Prime Video, Plex or Disney+; open the title's own page and copy its link")
 
 func (s Title) Parts() (kind, id string) {
 	k, v, ok := strings.Cut(s.ID, ":")
@@ -136,7 +136,7 @@ func Parse(paste, kind string) (Title, error) {
 		if len(kinds) > 0 {
 			use = "use --kind " + strings.Join(kinds, " or ")
 		}
-		return Title{}, errors.New("with this " + t.Service + " link, " + use)
+		return Title{}, exitcode.Wrong("with this %s link, %s", t.Service, use)
 	}
 	return t.As(kind), nil
 }
@@ -154,7 +154,7 @@ func onlyLink(paste string) (string, error) {
 	case 1:
 		return links[0], nil
 	}
-	return "", errors.New("paste one link, not several")
+	return "", exitcode.Wrong("paste one link, not several")
 }
 
 // page splits a link into its host, its path and its query. With no parts, it isn't a link to take.

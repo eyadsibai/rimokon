@@ -72,7 +72,7 @@ func TestChecks_WhoIsPaired(t *testing.T) {
 	}
 }
 
-var cantAsk = regexp.MustCompile(`  ! moonlight on the TV: couldn't ask the TV \(lgtv: .+\)  → turn the TV on, then run rimokon ` +
+var cantAsk = regexp.MustCompile(`  ! moonlight on the TV: couldn't ask the TV \(beam: .+\)  → turn the TV on, then run rimokon ` +
 	`screen setup again\n`)
 
 func TestChecks_Moonlight(t *testing.T) {

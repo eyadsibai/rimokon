@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
+	"github.com/eyadsibai/rimokon/core/internal/device"
 )
 
 // The commands that the help names, which the completions offer, are the ones the program takes:
@@ -33,6 +34,25 @@ func TestTheHelpNamesEveryCommand(t *testing.T) {
 		}
 		if !slices.Contains(helpTopics(), command) {
 			t.Errorf("rimokon help has no topic %s", command)
+		}
+	}
+}
+
+// A kind of TV says in the help of its own commands that a key can be held, and that its pipe holds one.
+func TestHelpSaysThatAKeyCanBeHeld(t *testing.T) {
+	for _, h := range []struct {
+		kind, help string
+		pipe       bool // its pipe does too
+	}{
+		{"samsung", samsungHelp, true}, {"androidtv", androidtvHelp, true}, {"roku", rokuHelp, false},
+		{"lg", tvHelpText, false}, {"cec", cecHelp, false}, {"dlna", dlnaHelp, false}, {"chromecast", chromecastHelp, false},
+	} {
+		drv := device.About(h.kind).New(device.Config{Name: "box", Kind: h.kind, Host: "192.0.2.9"})
+		if _, holds := drv.(device.KeyHolder); strings.Contains(h.help, "--hold <duration> <KEY>") != holds {
+			t.Errorf("%s: it holds keys: %t, and its help doesn't say the same", h.kind, holds)
+		}
+		if strings.Contains(h.help, "hold NAME · release NAME") != h.pipe {
+			t.Errorf("%s: its pipe holds keys: %t, and its help doesn't say the same", h.kind, h.pipe)
 		}
 	}
 }

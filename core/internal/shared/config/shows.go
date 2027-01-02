@@ -6,6 +6,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
 
@@ -66,7 +67,7 @@ func AddShow(name string, s shows.Title) error {
 }
 
 var (
-	errShowTaken   = errors.New("a show already has that name; choose another or remove it first")
+	errShowTaken   = exitcode.Wrong("a show already has that name; choose another or remove it first")
 	errShowsManual = ReadOnlyConfig("edit the shows in config.toml where you manage it")
 )
 
@@ -103,7 +104,7 @@ func changeShow(name string, s *shows.Title) error {
 		}
 		if s == nil {
 			if !d.Has(key) {
-				return errors.New("no such saved show; see rimokon shows")
+				return exitcode.Wrong("no such saved show; see rimokon shows")
 			}
 			f.unset(key)
 		} else {
