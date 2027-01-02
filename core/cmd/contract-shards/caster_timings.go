@@ -220,7 +220,7 @@ var casterTimings = []casterTiming{
 	{"TestPlexMoveCastStopped", 2, 1},
 	{"TestPlexMoveCastStoppedWhileAsked", 2, 1},
 	{"TestPlexMoveCasts", 5, 1},
-	{"TestPlexMoveWhileCasting", 3, 1},
+	{"TestPlexMoveWhileCasting", 4, 1},
 	{"TestPlexPlaceTheLaterWins", 3, 3},
 	{"TestPlexPlay", 2, 2},
 	{"TestPlexPlayAtAPlace", 5, 5},
