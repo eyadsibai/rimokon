@@ -24,11 +24,11 @@ type control struct {
 	X, Y         float64
 }
 
-// worded is every control that has words, also one under the list of keys. What a key has just brought gets its place
-// with the next frame, so this was seen twice, as in sees.
+// worded is every control that has words, also one under the list of keys. As in sees, a control that has just come may
+// not be at its place yet, so two looks have to find the same.
 func (s *person) worded() []control {
 	s.t.Helper()
-	var last string
+	last := ""
 	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		out, err := s.ipc("testTips", s.at)
 		var all []control
