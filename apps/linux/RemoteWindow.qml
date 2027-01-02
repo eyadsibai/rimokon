@@ -276,7 +276,8 @@ FloatingWindow {
 
   // A TV without a level to set (HDMI-CEC, Roku) takes the volume as keys, from the keyboard as from the buttons below.
   // A command of its own would wait for an HDMI-CEC adapter, which this connection keeps for seconds after each key.
-  readonly property bool volumeKeys: !svc.volumeLevel && pipe.running && !pipe.rebinding
+  // With a speaker for its sound the volume is the speaker's, whether that has a level or not.
+  readonly property bool volumeKeys: !svc.hasSonos && !svc.volumeLevel && pipe.running && !pipe.rebinding
   function stepVolume(up, going) {
     if (!volumeKeys) svc.nudgeVolume(up ? 5 : -5, going)
     else if (!going) press(up ? "VOLUMEUP" : "VOLUMEDOWN", "volume")

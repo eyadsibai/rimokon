@@ -109,13 +109,33 @@ func TestWithoutALevelTheVolumeIsKeys(t *testing.T) {
 	s.holds("key VOLUMEUP", 3)
 	s.does("up EQUAL") // Shift was let go first
 	s.repeated("+ held", "key VOLUMEUP")
-	commands := func() []string { return regexp.MustCompile(`(?m) (vol .*|mute|unmute)$`).FindAllString(s.calls(), -1) }
-	if ran := commands(); ran != nil {
+	if ran := s.volumeCommands(); ran != nil {
 		t.Errorf("commands of their own: %q", ran)
 	}
 	s.write("no-pipe", "", 0600)
 	s.endPipe()
-	s.until("a step without a connection", func() bool { s.does("down MINUS;up MINUS"); return slices.Contains(commands(), " vol down") })
+	s.until("a step without a connection", func() bool { s.does("down MINUS;up MINUS"); return slices.Contains(s.volumeCommands(), " vol down") })
+	s.quit()
+}
+
+// volumeCommands are the commands that the remote ran for the volume.
+func (s *hand) volumeCommands() []string {
+	return regexp.MustCompile(`(?m) (vol .*|mute|unmute)$`).FindAllString(s.calls(), -1)
+}
+
+// With a speaker for the TV's sound the volume is the speaker's, whether that says its level or not. The TV's own keys
+// would change what nobody hears.
+func TestWithASpeakerTheVolumeIsTheSpeakers(t *testing.T) {
+	t.Parallel()
+	s := newHand(t, "")
+	s.write("status.json", strings.Replace(statusOf("cec", false), `"speaker":{}`,
+		`"speaker":{"id":"den","kind":"sonos","kind_name":"Receiver","host":"192.0.2.20","reachable":true,"can_level":false,"muted":false}`, 1), 0600)
+	s.open()
+	s.does("down UP;up UP;down PLUS;up PLUS;down M;up M;down DOWN;up DOWN")
+	s.until("the speaker's volume and mute", func() bool { return slices.Equal(s.volumeCommands(), []string{" vol up", " mute"}) })
+	s.does("icon")
+	s.until("the mute button's", func() bool { return len(s.volumeCommands()) == 3 })
+	s.wants("two keys, and no volume", "key UP", "key DOWN")
 	s.quit()
 }
 
