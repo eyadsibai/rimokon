@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"strings"
 	"testing"
@@ -74,7 +75,8 @@ func TestVolumeLimitsSurviveSettingsSnapshot(t *testing.T) {
 
 func TestVolumeLimitsInvalidSettings(t *testing.T) {
 	for _, test := range []struct{ name, text, field string }{
-		{"missing zone", "[volume_limits.tv.den]\nquiet_hours=[]", "volume_limits.timezone"},
+		{"empty zone", "[volume_limits]\ntimezone=''", "volume_limits.timezone"},
+		{"zone that isn't a name", "[volume_limits]\ntimezone=2", "volume_limits.timezone"},
 		{"invalid zone", "[volume_limits]\ntimezone='invalid/zone'", "volume_limits.timezone"},
 		{"local zone", "[volume_limits]\ntimezone='Local'", "volume_limits.timezone"},
 		{"unknown key", "[volume_limits]\ntimezone='UTC'\nextra=1", "volume_limits.extra"},
@@ -98,6 +100,64 @@ func TestVolumeLimitsInvalidSettings(t *testing.T) {
 			_, err := parseTOML("config.toml", test.text)
 			if err == nil || !strings.Contains(err.Error(), test.field) {
 				t.Fatalf("got %v; want invalid setting %s", err, test.field)
+			}
+		})
+	}
+}
+
+// The volume that an app starts with has no hours, so it needs no time zone.
+func TestAStartupVolumeNeedsNoTimezone(t *testing.T) {
+	for _, text := range []string{
+		"[volume_limits.tv.den]\napp_startup={netflix=20}",
+		"[volume_limits]\n[volume_limits.tv.den]\napp_startup={netflix=20}\nquiet_hours=[]\n[volume_limits.speaker.arc]",
+	} {
+		settings, err := parseTOML("config.toml", text)
+		if err != nil {
+			t.Errorf("%q: %v", text, err)
+			continue
+		}
+		encoded, err := EncodeSettings(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		again, err := parseTOML("config.toml", encoded)
+		if err != nil {
+			t.Fatalf("written anew it's %q: %v", encoded, err)
+		}
+		for _, limits := range []*VolumeLimits{settings.VolumeLimits(), again.VolumeLimits()} {
+			if level, ok := limits.Startup("den", "netflix"); !ok || level != 20 {
+				t.Errorf("%q: netflix starts at %d, %t", text, level, ok)
+			}
+			_, tv := limits.Cap("tv", "den", time.Now())
+			_, speaker := limits.Cap("speaker", "arc", time.Now())
+			if tv || speaker || limits.HasQuietHours("tv", "den") {
+				t.Errorf("%q: something is limited: %t, %t", text, tv, speaker)
+			}
+		}
+	}
+}
+
+// Quiet hours do need one. Without it, the first of them in the file is the place, and what's missing is said.
+func TestQuietHoursNeedATimezone(t *testing.T) {
+	const quiet = "quiet_hours=[{from='23:00',to='07:00',max=25}]\n"
+	for _, test := range []struct {
+		name, text string
+		line       int
+	}{
+		{"alone", "[volume_limits.tv.den]\n" + quiet, 2},
+		{"with a table for it", "default='den'\n\n[volume_limits]\n\n[volume_limits.tv.den]\napp_startup={netflix=20}\n" + quiet, 7},
+		{"the first of two", "[volume_limits.speaker.arc]\n" + quiet + "[volume_limits.tv.den]\n" + quiet, 2},
+		{"the one with hours", "[volume_limits.speaker.arc]\nquiet_hours=[]\n[volume_limits.tv.den]\n" + quiet, 4},
+		{"on a line", "default='den'\n[volume_limits]\ntv.den." + quiet, 3},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			_, err := parseTOML("config.toml", test.text)
+			want := NotPlain{"config.toml", test.line, `missing TOML setting 'volume_limits.timezone': quiet hours need a time zone, such as timezone = "Europe/London" in [volume_limits]`}
+			if err != want {
+				t.Fatalf("got  %v\nwant %v", err, want)
+			}
+			if got, want := want.ForLog(), fmt.Sprintf("line %d of config.toml needs a setting that isn't there", test.line); got != want {
+				t.Errorf("the log has %q, not %q", got, want)
 			}
 		})
 	}

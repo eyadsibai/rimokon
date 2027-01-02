@@ -194,6 +194,11 @@ func TestDoctor_InvalidTypedConfig(t *testing.T) {
 	h := doctorHome(t, "[tv.droid]\nkind = 'androidtv'\nhost = 'HERE'\napi_port = 70000\n")
 	checkDoctor(t, readDoctorReport(t, h.Home), "config", "TOML settings", doctor.Fail,
 		"line 4 of "+h.Path("config/rimokon/config.toml")+": invalid or unknown TOML setting 'tv.droid.api_port'", "edit config.toml")
+	h.config(doctorTV, "[volume_limits.tv.living]\napp_startup = {netflix = 20}")
+	checkDoctor(t, readDoctorReport(t, h.Home), "config", "config", doctor.OK, "1 TV, 0 speakers", "")
+	h.config(doctorTV, "[volume_limits.tv.living]\nquiet_hours = [{from = '23:00', to = '07:00', max = 25}]")
+	checkDoctor(t, readDoctorReport(t, h.Home), "config", "TOML settings", doctor.Fail,
+		"line 6 of "+h.Path("config/rimokon/config.toml")+`: missing TOML setting 'volume_limits.timezone': quiet hours need a time zone, such as timezone = "Europe/London" in [volume_limits]`, "edit config.toml")
 }
 
 func TestDoctor_UnreadableConfig(t *testing.T) {

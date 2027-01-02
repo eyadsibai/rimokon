@@ -200,7 +200,7 @@ quiet_hours = [{ from = "23:00", to = "07:00", max = 20 }]
 
 This has only been tested with simulated TVs so far.
 
-- **Time zone:** a name such as `Europe/London`, or `UTC`. Summer and winter time are followed.
+- **Time zone:** a name such as `Europe/London`, or `UTC`. Summer and winter time are followed. Only quiet hours need it.
 - **Quiet hours:** times are 24-hour `HH:MM`, and levels are whole numbers from 0 to 100. The limit starts at `from` and ends just before `to`, which may be the next morning. The two can't be the same. Where two overlap, the lower limit counts.
 - **App startup:** the volume that `rimokon app`, a saved show's button and the Linux palette set before they open the app, on the TV or on the speaker linked to it. The app IDs are in `rimokon apps --all`. If the app then doesn't open, Rimokon puts the old volume back, unless you've changed it meanwhile. It never goes above the limit for that: then the volume stays, and you're told what it was. When the TV doesn't answer, the app may have opened, so its volume stays too. Some devices can't be set to exactly the startup volume, or don't say how loud they are. Then the app opens, the volume stays as it is, and a line tells you why: in the terminal, in the Linux windows, on the Omarchy bar and on the phone page. If the startup volume is above the limit right now, the app doesn't open. A recurring schedule or Home Assistant opens an app without setting a volume. Listing apps and ordinary playback don't change the volume.
 - **The TV's own scale:** a level is the number that `rimokon status` shows. On an Android TV whose volume goes to 15, say, a limit of 10 is two thirds of its loudest, and one of 50 limits nothing.
