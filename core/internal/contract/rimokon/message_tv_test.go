@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"syscall"
@@ -65,14 +66,14 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	waitScreen(t, h, p, "Showing message")
 	st := tv.State().DLNA
 	u, err := url.Parse(st.URI)
-	if err != nil || !strings.HasSuffix(u.Path, ".mp4") || len(u.Path) < 24 || st.State != "PAUSED_PLAYBACK" || len(st.Fetches) == 0 {
-		t.Fatalf("message film was not fetched and held: %s", st.State)
+	if err != nil || !strings.HasSuffix(u.Path, ".mp4") || len(u.Path) < 24 || st.State != "PLAYING" || len(st.Fetches) == 0 {
+		t.Fatalf("message film was not fetched and playing: %s", st.State)
 	}
 	if st.Notice != "" {
 		t.Errorf("the TV writes %q over the message", st.Notice)
 	}
 	h.Beam("-t", "other", "message", "--clear").Want(0, "", "")
-	if p.Ended() || tv.State().DLNA.State != "PAUSED_PLAYBACK" {
+	if p.Ended() || tv.State().DLNA.State != "PLAYING" {
 		t.Fatal("clear on a different TV ended this message")
 	}
 	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || strings.Contains(r.Err, "--clear") || !strings.Contains(r.Err, "already") {
@@ -103,6 +104,124 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	h.Beam("message", "--clear").Want(0, "", "")
 	if len(tv.State().Launches) != 1 {
 		t.Fatal("second clear restored twice")
+	}
+}
+
+// A TV's screen saver covers a video that's been paused for a while: a real LG's after 2 to 2.5 minutes, the simulated
+// one's after 2 s here. A message and a pattern stay on the screen.
+func TestOurClipsStayOnTheScreen(t *testing.T) {
+	for what, args := range map[string][]string{"Showing message": {"message", "--for", "10m", "Dinner"}, "1/9: White": {"test-screen"}} {
+		t.Run(args[0], func(t *testing.T) {
+			h, tv := screenHome(t)
+			if args[0] == "message" {
+				messageRenderer(t, h)
+			}
+			p := h.Start(args...)
+			waitScreen(t, h, p, what)
+			time.Sleep(3 * time.Second)
+			if st := tv.State().DLNA.State; p.Ended() || st != "PLAYING" || tv.Covered() {
+				t.Errorf("3 s later the TV is %s, covered: %v", st, tv.Covered())
+			}
+			p.Signal(syscall.SIGINT)
+			p.Wait()
+		})
+	}
+}
+
+// A TV may refuse our clip just after it stopped another, and take it a moment later. What it answered is said
+// when it never does, and with CAST_DEBUG what it answered to Play is in the log.
+func TestOurClipsOnAnLGThatRefusesThem(t *testing.T) {
+	for _, c := range []struct {
+		name, shows, refused string
+		args                 []string
+	}{
+		{"a message", "Showing message", "the TV didn't accept the message (HTTP 500, UPnP error 701)", []string{"message", "--for", "5s", "Dinner"}},
+		{"a test pattern", "1/9: White", "the TV refused the screen pattern (HTTP 500, UPnP error 701)", []string{"test-screen"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h, tv := screenHome(t)
+			if c.args[0] == "message" {
+				messageRenderer(t, h)
+			}
+			h = h.With("CAST_DEBUG=1")
+			tv.FailLoads(2, lg.PlayRefused)
+			p := h.Start(c.args...)
+			waitScreen(t, h, p, c.shows)
+			if c.args[0] == "test-screen" { // and one after it, which the TV never takes
+				tv.FailLoads(99, lg.PlayRefused)
+				p.Write("next\n")
+				if r := p.Wait(); r.Code != 1 || !strings.Contains(r.Err, c.refused) || strings.Contains(r.Out, "nother") {
+					t.Errorf("the second pattern: %+v", r)
+				}
+			} else if r := p.Wait(); r.Code != 0 || r.Err != "" {
+				t.Fatalf("one that's taken in the end: %+v", r)
+			}
+			if st := tv.State(); st.DLNA.State != "STOPPED" || st.App != "com.webos.app.hdmi1" {
+				t.Errorf("after one that was shown the TV was left %s, with %s", st.DLNA.State, st.App)
+			}
+			log, _ := os.ReadFile(h.Path("state/cast/daemon.log"))
+			if !regexp.MustCompile(`(?m)^(\d\d:\d\d:\d\d Load: HTTP 500, UPnP error 701 after \d+\.\ds\n){2}\d\d:\d\d:\d\d Play: answered after \d+\.\ds$`).Match(log) ||
+				strings.Contains(string(log), "Dinner") {
+				t.Errorf("what the TV answered isn't in the log:\n%s", log)
+			}
+			tv.FailLoads(99, lg.PlayRefused)
+			r := h.Beam(c.args...)
+			if r.Code != 1 || !strings.Contains(r.Err, c.refused) || strings.Contains(r.Out, "nother") {
+				t.Errorf("one that's refused each time: %+v", r)
+			}
+			if st := tv.State(); st.DLNA.State != "STOPPED" || st.App != "com.webos.app.hdmi1" {
+				t.Errorf("it left the TV %s, with %s", st.DLNA.State, st.App)
+			}
+		})
+	}
+}
+
+// An LG may hold its answer to Play for half a minute, and show the clip meanwhile, or never: a message and a
+// pattern are seen to play before the answer comes, and one that hangs is loaded again.
+func TestOurClipsOnAnLGThatHoldsPlay(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		load  lg.Load
+		hangs int
+	}{
+		{"and shows the clip", lg.Load{Held: 30 * time.Second}, 0},
+		{"and hangs", lg.Load{}, 1},
+	} {
+		for what, args := range map[string][]string{"Showing message": {"message", "--for", "5s", "Dinner"}, "1/9: White": {"test-screen"}} {
+			t.Run(args[0]+" "+c.name, func(t *testing.T) {
+				h, tv := screenHome(t, c.load)
+				if args[0] == "message" {
+					messageRenderer(t, h)
+				}
+				tv.HangStarts(c.hangs)
+				p := h.Start(args...)
+				asked := time.Now()
+				waitScreen(t, h, p, what)
+				if took := time.Since(asked); took > 20*time.Second {
+					t.Errorf("it took %v", took)
+				}
+				if args[0] == "test-screen" {
+					p.Write("stop\n")
+				}
+				if r := p.Wait(); r.Code != 0 || r.Err != "" {
+					t.Errorf("%+v", r)
+				}
+				st := tv.State()
+				loads := 0
+				for _, action := range st.DLNA.Actions {
+					if action == "SetAVTransportURI" {
+						loads++
+					}
+				}
+				if loads != 1+c.hangs || st.DLNA.State != "STOPPED" || st.App != "com.webos.app.hdmi1" {
+					t.Errorf("%d loads; it left the TV %s, with %s", loads, st.DLNA.State, st.App)
+				}
+				log, _ := os.ReadFile(h.Path("state/beam/beam.log"))
+				if said := strings.Contains(string(log), " WARN ") && strings.Contains(string(log), "giving it once more"); said != (c.hangs > 0) {
+					t.Errorf("the log:\n%s", log)
+				}
+			})
+		}
 	}
 }
 
@@ -161,7 +280,7 @@ func TestMessageCastOwnership(t *testing.T) {
 					actions = append(actions, m.Type)
 				}
 			}
-			want := []string{"LOAD", "PAUSE"}
+			want := []string{"LOAD"}
 			if !takeover {
 				want = append(want, "STOP")
 			}
@@ -291,7 +410,7 @@ func TestMessageRefusesAnotherLGAtTheSavedAddress(t *testing.T) {
 }
 
 func TestMessageCastDeliveryBoundary(t *testing.T) {
-	for _, phase := range []string{"unreachable", "unreachable DLNA", "refused after load"} {
+	for _, phase := range []string{"unreachable", "unreachable DLNA", "refused load"} {
 		t.Run(phase, func(t *testing.T) {
 			h := contract.New(t)
 			kind, ports := "chromecast", []int{castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort}
@@ -301,7 +420,7 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 			host := contract.Loopback(t, ports...)
 			h.ConfigTOML("default='den'\n[cast]\ndlna_port=0\n[tv.den]\nkind='" + kind + "'\nhost=" + contract.TOMLString(host) + "\n")
 			messageRenderer(t, h)
-			if phase != "refused after load" {
+			if phase != "refused load" {
 				r := h.Beam("message", "Dinner")
 				if r.Code != 3 || !strings.HasSuffix(r.Err, "the den TV is off or can't be reached, so the message wasn't shown. Turn it on with its own remote.\n") {
 					t.Fatalf("before sending: %+v", r)
@@ -311,13 +430,11 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 			tv := contract.NewSim(t, func() (contract.Simulator, error) {
 				return castsim.Start(castsim.Options{Host: host})
 			})
-			// Only PAUSE loses the receiver, to somebody else's video. A failing
-			// cleanup STOP could otherwise mask a wrong exit code from PAUSE.
-			tv.Set(map[string]any{"foreign_control_reply": "PAUSE"})
+			tv.Set(map[string]any{"refuse_load": true})
 			r := h.Beam("message", "Dinner")
 			var st struct{ Messages []struct{ Type string } }
 			tv.State(&st)
-			if r.Code != 1 || !strings.HasSuffix(r.Err, "another video came on before the message appeared\n") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "PAUSE" }) {
+			if r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message\n") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
 				t.Fatalf("after sending: %+v, actions %v", r, st.Messages)
 			}
 		})

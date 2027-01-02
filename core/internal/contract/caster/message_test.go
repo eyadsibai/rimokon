@@ -13,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/message"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
 func (f *fixture) drawsMessages() {
@@ -83,6 +84,23 @@ func TestMessageOverFilm(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// A TV that refuses the message plays the film on: nobody else has put a video in its place.
+func TestMessageRefusedOverFilm(t *testing.T) {
+	f, sim, _ := lgJustOn(t, 0)
+	film := f.video("film.mp4", nil, nil)
+	f.play(film)
+	f.ok("seek", "200")
+	f.Until("film at 200", func() bool { return inRange(f.status()["position"], 200, 215) })
+	f.drawsMessages()
+	sim.FailLoads(3, lg.PlayRefused) // as often as it's offered the message
+	if r := f.Beam("message", "--over", "Dinner"); r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message (HTTP 500, UPnP error 701)") {
+		t.Errorf("message: %+v", r)
+	}
+	if st := f.until(object{"state": "playing", "src": film}); !inRange(st["position"], 200, 230) {
+		t.Errorf("the film goes on at %v", st["position"])
 	}
 }
 

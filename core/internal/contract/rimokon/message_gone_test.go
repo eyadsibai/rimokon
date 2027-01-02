@@ -56,16 +56,16 @@ func TestMessageWhoseTVGoesAway(t *testing.T) {
 	}
 }
 
-// A TV may give the message's address back in another form than it was told. It's the message all the same: it's
-// held, and it goes when it's cleared.
+// A TV may give the message's address back in another form than it was told. It's the message all the same, and it
+// goes when it's cleared.
 func TestMessageOnATVThatNamesItInOtherWords(t *testing.T) {
 	h, tv := dlnaMessageHome(t)
 	messageRenderer(t, h)
 	tv.Names(url.QueryEscape)
 	p := h.Start("message", "--for", "10m", "Dinner")
 	waitScreen(t, h, p, "Showing message")
-	if state := tv.State().State; state != "PAUSED_PLAYBACK" {
-		t.Errorf("it isn't held: %s", state)
+	if state := tv.State().State; state != "PLAYING" {
+		t.Errorf("it isn't on: %s", state)
 	}
 	h.Beam("message", "--clear").Want(0, "", "")
 	if r := p.Wait(); r.Code != 0 || r.Err != "" {
@@ -76,13 +76,13 @@ func TestMessageOnATVThatNamesItInOtherWords(t *testing.T) {
 	}
 }
 
-// One that names nothing may have somebody else's video on by then. So it's told nothing more, and the command
+// One that names nothing may have somebody else's video on by the end. So it's told nothing more, and the command
 // says what to do.
 func TestMessageOnATVThatNamesNothing(t *testing.T) {
 	h, tv := dlnaMessageHome(t)
 	messageRenderer(t, h)
 	tv.Names(func(string) string { return "" })
-	if r := h.Beam("message", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
+	if r := h.Beam("message", "--for", "5s", "Dinner"); r.Code != 1 || !strings.HasPrefix(r.Out, "Showing message") || !strings.HasSuffix(r.Err, unsure) {
 		t.Errorf("%+v", r)
 	}
 	if st := tv.State(); st.State != "PLAYING" || len(sincePlay(st.Actions)) != 0 {
@@ -106,7 +106,7 @@ func TestMessageWhileAnotherIsOn(t *testing.T) {
 			t.Errorf("%s: %+v, not %q", tv, r, says)
 		}
 	}
-	if st := tv.State(); st.State != "PAUSED_PLAYBACK" {
+	if st := tv.State(); st.State != "PLAYING" {
 		t.Errorf("the first is %s", st.State)
 	}
 	p.Signal(syscall.SIGINT)
@@ -147,7 +147,7 @@ func TestMessageOnATVThatOnlySaysItsOff(t *testing.T) {
 		}
 		return nil
 	}})
-	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PAUSED_PLAYBACK" })
+	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
 	off.Store(true)
 	must(t, tv.Set(map[string]any{"power": "off"}))
 	must(t, caster.ClearMessage("den"))

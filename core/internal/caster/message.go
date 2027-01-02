@@ -308,13 +308,13 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		if show.Err() != nil {
 			return show.Err()
 		}
-		return notOn(err, "the TV didn't accept the message")
+		return notOn(err, "the TV didn't accept the message"+refusedWith(err))
 	}
 	if err := waitPattern(show, r, t.LG); err != nil {
 		if show.Err() != nil {
 			return show.Err()
 		}
-		return errors.New("the TV didn't start showing the message")
+		return errors.New("the TV didn't start showing the message" + r.told())
 	}
 	if foreground.Current != nil {
 		app, err := foreground.Current(show)
@@ -332,11 +332,8 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		}
 		apps = patternApps{ids: []string{app}}
 	}
-	if err := r.pause(show); err != nil {
-		if show.Err() != nil {
-			return show.Err()
-		}
-		return notOn(err, "couldn't hold the message on the screen")
+	if own, err := r.owns(show); err == nil && !own {
+		return notOn(errScreenSuperseded, "")
 	}
 	fmt.Fprintf(out, "Showing message for %s. Press Ctrl-C to clear it.\n", duration)
 	wait := time.NewTimer(duration)

@@ -161,6 +161,7 @@ While the desktop remote is connected to an LG TV, its own remote's volume and m
 - **Recurring schedules**. `rimokon schedule add weekdays 23:00 --zone Europe/London -t '=living' off` turns a named TV off on weekdays, skipping missed occurrences and reporting queued misses. It can also show a message: `message "Bedtime in 10 minutes"`. [Schedules](docs/using-beam.md#recurring-schedules).
 - **Quiet hours**. Set the loudest volume for the night, for each TV or speaker. [How to set them](docs/configuration.md#volume-limits).
 - **Media keys** (Linux). While something plays on the TV, your keyboard's play/pause, next and previous control it.
+- **From Raycast** (Mac). [The extension](raycast/README.md) turns a TV on or off, sets the volume, plays video files and runs scenes. It isn't in the Raycast Store yet, so you [load it from the source](docs/omarchy-and-mac.md#from-raycast).
 
 Power, inputs, apps and keys work on LG, Samsung and Android TV, each with a remote in the terminal. On Linux and the Omarchy bar, the remote window works with LG and Android TV, touchpad included, and with Samsung and Roku by its keys. Over HDMI-CEC, power, volume and the keys the TV accepts work through the cable.
 

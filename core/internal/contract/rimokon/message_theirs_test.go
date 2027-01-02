@@ -138,7 +138,7 @@ func TestMessageCastInterrupt(t *testing.T) {
 					t.Errorf("sent %v", sent)
 				}
 			} else if phase == "theirs" {
-				if st.Media.State != "PLAYING" || fmt.Sprint(sent) != "[LAUNCH LOAD PAUSE]" {
+				if st.Media.State != "PLAYING" || fmt.Sprint(sent) != "[LAUNCH LOAD]" {
 					t.Errorf("theirs isn't left alone: %s, sent %v", st.Media.State, sent)
 				}
 			} else if st.Media.State != "" || sent[len(sent)-1] != "STOP" {

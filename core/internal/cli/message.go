@@ -190,7 +190,7 @@ func (c *command) messageTo(ctx context.Context, conf device.Config, overCast bo
 func (c *command) sendMessage(ctx context.Context, to messageTarget, over bool, lasts time.Duration, opts message.Options) error {
 	to.Check = func(ctx context.Context) error { return c.checkMessage(ctx, to.conf, to.Host) }
 	err := caster.ShowMessage(ctx, to.MessageTarget, over, lasts, c.stdout, func(ctx context.Context, dir string) (string, error) {
-		return message.Movie(ctx, dir, opts)
+		return message.Movie(ctx, dir, opts, lasts)
 	})
 	drv := c.drv
 	if to.other {
