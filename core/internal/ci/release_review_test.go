@@ -368,8 +368,7 @@ func TestAURTestsAreStrictAndThePackageCheckIsShort(t *testing.T) {
 	}
 }
 
-// The checker comes from the workflow's commit. The files it inspects
-// must come from the target commit, even when repairing an older release.
+// Every job has to have passed, in a run of this very tag and on its commit.
 func TestLinuxReleaseGateRequiresAllExactTagJobs(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
 		t.Fatal("jq is required to test the Linux release gate")

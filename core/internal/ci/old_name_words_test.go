@@ -14,8 +14,8 @@ import (
 )
 
 // What the program says to people has the new name too: its messages and help, the web page,
-// the windows, the Mac app, the extension and the shells' completions. These are the words in
-// them that still say Beam, each with its reason (the documents' are in old_name_docs_test.go).
+// the windows, the Mac app, the extension, the site and the shells' completions. These are the words
+// in them that still say Beam, each with its reason (the documents' are in old_name_docs_test.go).
 
 // oldNameWords is every text that may say Beam, by the file it's in ("" is any). The words are
 // a regular expression, matched as written. An entry that nothing needs any more fails the test.
@@ -26,12 +26,13 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"core/internal/shared/config/move.go", `a Beam that was running`, "an older version, from before the new name"},
 	{"core/internal/cli/firewall.go", `beam: beam cast`, "the comment an older version gave its rule in ufw"},
 	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `^\s*"beam",$`, "people search for it by the old name"},
+	{"site/index.html", `used to be called Beam\.`, "says what happened to the name"},
 
 	// What TVs and servers know this computer by: with another name they might ask again
 	{"core/internal/drivers/androidtv/driver.go", `^Beam$`, "the name in an Android TV's pairing"},
 	{"core/internal/drivers/samsung/remote.go", `^Beam$`, "the name in a Samsung TV's list of devices"},
 	{"core/internal/drivers/samsung/pair.go", `remove Beam from the TV's Settings`, "the name in a Samsung TV's list of devices"},
-	{"core/internal/tvpages/tvpages.go", `whether to allow “Beam”, Rimokon.s old name|on the TV and remove Beam\.`, "the name in a Samsung TV's question and list of devices"},
+	{"", `whether to allow “Beam”, Rimokon.s old name|on the TV and remove Beam\.`, "the name in a Samsung TV's question and list of devices"},
 	{"core/internal/drivers/cec/client.go", `^Beam$`, "the name this computer has over HDMI-CEC"},
 	{"core/internal/shared/youtube/lounge.go", `^Beam$`, "the name YouTube on the TV knows"},
 	{"core/internal/shared/library/fetch.go", `^Beam$`, "the name in a Jellyfin or Plex server's list of devices"},
@@ -134,7 +135,7 @@ func oldNameTexts(t *testing.T) map[string]string {
 	}
 	program := regexp.MustCompile(`^core/(cmd/rimokon|internal)/.*\.(go|txt|html|json)$`)
 	notSaid := regexp.MustCompile(`_test\.go$|/testdata/|^core/internal/(ci|contract|dlna/dlnatest|e2e|sim|testguard|shared/dbus/dbustest)/`)
-	apps := regexp.MustCompile(`^(apps/linux|\.config/omarchy/plugins/eyad\.rimokon|extension|macos/Sources)/.*\.(qml|js|json|html|swift)$`)
+	apps := regexp.MustCompile(`^(apps/linux|\.config/omarchy/plugins/eyad\.rimokon|extension|macos/Sources|site)/.*\.(qml|js|json|html|swift)$`)
 	completions := regexp.MustCompile(`^\.(config/fish/completions|local/share/(zsh/site-functions|bash-completion/completions))/`)
 	texts := map[string]string{}
 	for _, path := range paths {
@@ -148,7 +149,7 @@ func oldNameTexts(t *testing.T) map[string]string {
 func TestTheProgramSaysRimokon(t *testing.T) {
 	texts := oldNameTexts(t)
 	for _, file := range []string{"core/internal/cli/cli.go", "core/internal/cli/help-all.txt", "core/internal/web/web.html",
-		"core/internal/mcp/mcp.json", "apps/linux/i18n/ar.json", "extension/popup.html", "macos/Sources/Beam/Store.swift"} {
+		"core/internal/mcp/mcp.json", "apps/linux/i18n/ar.json", "extension/popup.html", "macos/Sources/Beam/Store.swift", "site/index.html"} {
 		if texts[file] == "" {
 			t.Errorf("%s isn't read", file)
 		}
@@ -169,6 +170,7 @@ func TestTheProgramsOldNameCheckFindsAPlantedBeam(t *testing.T) {
 		{"the full help", "core/internal/cli/help-all.txt", "\n  beam off   turn the TV off\n"},
 		{"a window", "apps/linux/i18n/en.json", "\n  \"planted\": \"Run beam setup\"\n"},
 		{"the Mac app", "macos/Sources/Beam/Store.swift", "\nlet planted = \"Update Beam to do that\"\n"},
+		{"the site", "site/index.html", "\n<p>The <code>beam</code> command still works.</p>\n"},
 		{"a completion", ".config/fish/completions/rimokon.fish", "\ncomplete -c rimokon -a planted -d 'What Beam did'\n"},
 		{"beside words that may say it", ".config/omarchy/plugins/eyad.rimokon/manifest.json", "\n    \"beam\",\n    \"a Beam widget\"\n"},
 	} {

@@ -47,6 +47,34 @@ func TestPackagesHaveOneName(t *testing.T) {
 	}
 }
 
+// From v0.14.0 on a variable with the old name does nothing: a job that set BEAM_NO_DISCOVERY would
+// look for TVs all the same. (Homebrew's upgrade check also runs v0.12.0, which knows no other.)
+func TestWorkflowsAndScriptsSetNoOldVariable(t *testing.T) {
+	root := packagingRoot(t)
+	paths, err := noPythonPaths(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours := regexp.MustCompile(`^(\.github|scripts|tests/e2e|packaging)/|^install\.sh$`)
+	old, read := regexp.MustCompile(`\bBEAM_[A-Z]`), map[string]bool{}
+	for _, path := range paths {
+		if !ours.MatchString(path) || path == "packaging/homebrew/check-upgrade.sh" {
+			continue
+		}
+		read[path] = true
+		for i, line := range strings.Split(packagingRead(t, filepath.Join(root, path)), "\n") {
+			if old.MatchString(line) {
+				t.Errorf("%s:%d has a variable with the old name: %s", path, i+1, strings.TrimSpace(line))
+			}
+		}
+	}
+	for _, path := range []string{".github/workflows/ci.yml", "scripts/distro-check", "tests/e2e/run", "packaging/linux/check-installed.sh"} {
+		if !read[path] {
+			t.Errorf("%s isn't read", path)
+		}
+	}
+}
+
 func TestRimokonBinaryPackageKeepsVerifiedBytes(t *testing.T) {
 	packagingRequireAll(t, unquoteFields(packageField(aurPKGBUILD(t, "rimokon-bin"), "options")), "!debug", "!strip")
 	for _, workflow := range []string{".github/workflows/aur.yml", ".github/workflows/release.yml"} {
@@ -68,6 +96,34 @@ func TestRimokonHostedPackageUpgrade(t *testing.T) {
 		"docs/install.md |", `bash -euxo pipefail "$scratch/commands" </dev/null`)
 	if strings.Contains(check, "brew migrate") || regexp.MustCompile(`brew trust [-a-z]`).MatchString(check) {
 		t.Error("the Homebrew check does what nobody who upgrades does")
+	}
+}
+
+// That check takes its commands from the guide, and runs only in the Mac jobs. So here its own
+// function reads the guide, for every change, with a stand-in for brew.
+func TestHomebrewsCheckFindsTheStepsInTheGuide(t *testing.T) {
+	_, guide, found := strings.Cut(packagingRead(t, homebrewFile(t, "check-upgrade.sh")), "\nguide() {\n")
+	guide, _, ended := strings.Cut(guide, "\n}\n")
+	if !found || !ended {
+		t.Fatal("check-upgrade.sh has no guide()")
+	}
+	script := "fail() { echo \"$*\" >&2; exit 1; }\nguide() {\n" + guide + "\n}\nguide \"$1\""
+	tools := packagingTools(t, "bash", "sed", "grep", "wc", "cp", "cat")
+	testFile(t, filepath.Join(tools, "brew"), "#!"+filepath.Join(tools, "bash")+"\necho \"$*\" >>\"$CALLS\"\n", 0700)
+	for _, tc := range []struct{ has, mac, want string }{
+		{"beam-tv", "1", "update\nuninstall --cask beam\nuninstall --formula --force beam-tv\ninstall --formula eyadsibai/tap/rimokon\ninstall --cask eyadsibai/tap/rimokon\n"},
+		{"beam-tv", "", "update\nuninstall --formula --force beam-tv\ninstall --formula eyadsibai/tap/rimokon\n"},
+		{"rimokon", "1", "update\ntrust eyadsibai/tap\nupgrade\n"},
+		{"rimokon", "", "update\ntrust eyadsibai/tap\nupgrade\n"},
+	} {
+		t.Run(tc.has+"/mac="+tc.mac, func(t *testing.T) {
+			calls := filepath.Join(t.TempDir(), "calls")
+			env := []string{"scratch=" + t.TempDir(), "mac=" + tc.mac, "CALLS=" + calls}
+			r := runPackaging(t, packagingRoot(t), tools, env, true, "-euo", "pipefail", "-c", script, "guide", tc.has)
+			if got, _ := os.ReadFile(calls); r.code != 0 || string(got) != tc.want {
+				t.Errorf("exit %d; brew was called with\n%swant\n%s%s", r.code, got, tc.want, r.out)
+			}
+		})
 	}
 }
 
