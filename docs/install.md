@@ -276,9 +276,11 @@ Every command completes its subcommands, remote keys, and your TV, speaker and s
 
 ## Coming from 0.13 or older
 
-Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. From v0.14.0 on there's one command, `rimokon`, and only the new names work. It's the same program, and no TV needs pairing again.
+Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. From v0.14.0 on there's one command, `rimokon`, and only the new names work. Your pairing keys come with you. For a [Samsung on a cable](using-beam.md#when-a-tv-changes-address), run `rimokon setup` once with the TV on and confirm that you recognise it.
 
-1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) A timer that's still waiting during the update won't turn the TV off any more: set it again afterwards. If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
+1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let any sleep timer finish or cancel it on the same TV with `rimokon tv off --cancel`. Finish casting and run `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) A timer that's still waiting during the update won't turn the TV off any more: set it again afterwards. If your Linux service for media keys still has the old name, stop it now with `systemctl --user disable --now beam-mpris.service`.
+   - If you still have `config` and no `config.toml`, convert it while the old command still works. On v0.13 run `rimokon settings migrate`. On v0.11 or v0.12 use `settings migrate` with the old command. With managed dotfiles, add `--print` and save the result in your dotfiles. Check `config.toml` before you put the original away.
+   - On Omarchy, if you still have the v0.12 widget and are on v0.13.0, run `rimokon --widget-migrate` now. It keeps the widget in its place with the same settings.
 2. **Install the new version in place of the old one,** the way you installed it:
    - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
    - **Homebrew, on a Mac with an Intel processor:** the menu-bar app needs an M1 or newer now, and v0.13.0's doesn't work with the new command. If you have it, take it out before the steps below: `brew uninstall --cask beam` (or `rimokon`, if it's called that).
@@ -297,8 +299,12 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
    - **The `.deb` or `.rpm`:** [install the new one](#ubuntu-debian-fedora) over it.
    - **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. If you have `rimokon` there already: `nix profile upgrade rimokon`. In your own flake, change the input's address to that one, and the package `beam-tv` to `rimokon`.
    - **`install.sh`:** in your checkout, run `./install.sh --uninstall` before anything else, so that no old link stays. Then `git remote set-url origin https://github.com/eyadsibai/rimokon.git`, `git pull` and `./install.sh`.
-3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, other commands stop and tell you to do this.
-4. **Run `rimokon doctor`.** It checks your setup. It also tells you if a systemd unit of your own, or Omarchy's menu, still runs an old command.
+3. **Move your settings.** If Home Manager or Stow manages your settings, give the folder its new name there first. If you keep the `keys` folder separately, move it too. If both folders already have `keys`, keep both copies until you've checked which keys you need.
+
+   Run `rimokon settings move`. The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. When a whole folder moves, the old name becomes a link. Rimokon keeps both copies if it finds the same file in both places. Follow the instructions for anything left and run the move again. You can also repeat it after an interruption.
+
+   While your settings are only in the old folders, most commands stop and tell you what to do. Help, `rimokon version` and `rimokon doctor` work before the move. Afterwards, `rimokon tvs` should list your saved TVs.
+4. **Run `rimokon doctor`.** It checks the setup, Omarchy's TV menu and your user services. Check your own scripts, shortcuts and timers too.
 
 **In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names. While a variable is set by its old name, commands stop and say the new one.
 
@@ -321,16 +327,17 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 
 **If you use them:**
 
-- **The media keys on Linux:** turn them on again with `systemctl --user enable --now rimokon-mpris.service`. If you copied the old service into your home folder yourself, remove the copy: `rm -f ~/.config/systemd/user/beam-mpris.service && systemctl --user daemon-reload`.
+- **The media keys on Linux:** if you have your own copy at `~/.config/systemd/user/beam-mpris.service`, save any changes you made and move the old file out of that folder. Run `systemctl --user daemon-reload`. On Omarchy the widget runs `rimokon mpris` for you unless you turn that off. If you use [the separate service](using-beam.md#media-keys) instead, run `systemctl --user enable --now rimokon-mpris.service`.
 - **The weekly renewal of LG's Developer Mode:** its files have new names, so the old one no longer runs and the TV would lose Developer Mode. Take it out with `rm -f ~/.config/systemd/user/{,timers.target.wants/}lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload`, or on a Mac with `launchctl unload ~/Library/LaunchAgents/tv.beam.devmode-renew.plist; rm ~/Library/LaunchAgents/tv.beam.devmode-renew.plist`. Then [turn on the new one](wireless-screen.md#keeping-lg-developer-mode-alive).
-- **On Omarchy:** run [`rimokon omarchy install`](omarchy-and-mac.md#rimokon-omarchy). The widget on your bar and the TV menu don't come with the update, and the old ones run `beam`, which is gone. Is your widget still `eyad.beam`, from v0.12 or older? Take it out first: `omarchy plugin remove eyad.beam`.
+- **On Omarchy:** update the bar widget and the TV menu too. Until then, the old ones run `beam`, which is gone. If the widget is still `eyad.beam`, remove it first with `omarchy plugin remove eyad.beam`. Run [`rimokon omarchy install`](omarchy-and-mac.md#rimokon-omarchy). Check `rimokon doctor` again. If it still names the menu, run `rimokon menu install`.
+- **The phone remote:** start `rimokon web` again. Your own link still works. Guest links end when the server stops. [Make fresh ones](using-beam.md#a-link-for-a-guest).
 - **The Mac app at login:** remove Beam in System Settings > General > Login Items, and add Rimokon. The Mac keeps the old entry, which no longer opens anything.
 - **The Claude Code plugin:** run `/plugin uninstall beam@beam-tv`, then [add it again](using-beam.md#from-an-ai-agent).
 - **Another AI agent:** a skill that you copied with v0.12 or older teaches it commands that are gone. Remove the folder `beam` from the agent's skills folder, then run `rimokon agents install`.
 - **An AI app that you connected through MCP:** if its settings start `beam`, [put `rimokon` there](using-beam.md#any-mcp-app-rimokon-mcp).
 - **The browser extension:** an extension that you loaded from a checkout of v0.12 or older has to be [loaded again](../extension/README.md#install-firefox-chrome-edge-brave) from the new one. It stays paired.
 
-A few old names stay on purpose, so that nothing has to be set up again. This computer is still called "Beam" in a Samsung TV's list of allowed devices, and on an Android TV's screen while you pair it. The Mac app keeps its identifier, `tv.beam.Beam`.
+A few old names stay so your TVs recognise this computer and your Mac keeps its settings. This computer is still called "Beam" in a Samsung TV's list of allowed devices, and on an Android TV's screen while you pair it. The Mac app keeps its identifier, `tv.beam.Beam`.
 
 **To go back to v0.13.0,** first delete the file `~/.local/state/rimokon/learned`, if there is one. v0.13.0 can't read the new names in it, and stops with an error. Rimokon saves your devices there only while it can't change `config.toml`: if one is missing afterwards, run `rimokon setup` again. If v0.13.0 then names a line of `config.toml`, take that line out: it's a setting that came with v0.14.0.
 
