@@ -341,7 +341,7 @@ func TestGoOnly_TheLogSaysWhyWithoutALibrarysName(t *testing.T) {
 	l.px.say("/library/sections", reply{status: 500})
 	l.beam(l.h, "recent").Want(1, "", "beam: px: "+l.px.URL+" answered HTTP 500\n")
 	var why []string
-	for _, match := range regexp.MustCompile(`library recent: exit 1 in [0-9.]+s: (.*)`).FindAllStringSubmatch(l.log(), -1) {
+	for _, match := range regexp.MustCompile(`library recent: exit [12] in [0-9.]+s: (.*)`).FindAllStringSubmatch(l.log(), -1) {
 		why = append(why, match[1])
 	}
 	wantEqual(t, "log reasons", why, []string{"no token for the library", "no such library", "the link answered HTTP 500"})

@@ -105,6 +105,17 @@ func (b *beam) sceneOrUnknown(ctx context.Context, name string, tv *config.Dict)
 	return 0
 }
 
+// sceneAlone says that a scene takes no words after its name. Who wrote them may mean a TV that's called so too.
+func (b *beam) sceneAlone(words []string) string {
+	msg := fmt.Sprintf("the scene '%s' takes no words after its name", words[0])
+	if b.settings != nil && isCommand(words[1]) {
+		if _, ok := config.TVNamed(words[0], b.settings); ok {
+			msg += fmt.Sprintf("; for the TV: rimokon -t %s %s", words[0], words[1])
+		}
+	}
+	return msg
+}
+
 // maxSceneDepth is how many scenes may run one inside the other. Each is a beam that waits for
 // its line, so a scene that ran itself would start them until the computer ran out.
 const maxSceneDepth = 10
@@ -271,12 +282,25 @@ func (b *beam) sceneMistake(words []string) error {
 			return errors.New("save shows outside the scene; use show NAME in it")
 		}
 	}
-	// An unsigned boost must stop the scene before even its first action.
-	if op, args := parse(words); op == opVol && len(args) == 1 && strings.HasSuffix(args[0], "dB") {
-		_, err := parseDB(args[0])
-		return err
+	if len(words) == 0 {
+		return nil
 	}
-	if len(words) == 0 || isCommand(words[0]) || isScene(words[0]) {
+	if isCommand(words[0]) {
+		op, args := parse(words)
+		// An unsigned boost must stop the scene before even its first action.
+		if op == opVol && len(args) == 1 && strings.HasSuffix(args[0], "dB") {
+			_, err := parseDB(args[0])
+			return err
+		}
+		if usage := spare(op, args); usage != "" {
+			return errors.New(usage)
+		}
+		return nil
+	}
+	if isScene(words[0]) {
+		if len(words) > 1 {
+			return errors.New(b.sceneAlone(words))
+		}
 		return nil
 	}
 	return fmt.Errorf("unknown command or scene '%s' (rimokon --help, rimokon scenes)", words[0])

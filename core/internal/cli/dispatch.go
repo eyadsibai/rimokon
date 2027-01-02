@@ -70,6 +70,9 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 		return b.activity(ctx, r)
 	}
 	if r.scene {
+		if len(words) > 1 && isScene(words[0]) {
+			return b.usage(b.sceneAlone(words))
+		}
 		return b.sceneOrUnknown(ctx, words[0], r.tv)
 	}
 	if r.tool && r.verb() == "cast" { // as rimokon cast
