@@ -34,6 +34,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		about := device.About(kind)
 		drv := about.New(device.Config{Name: "box", Kind: kind, Host: "127.0.0.9"})
 
+		if _, ok := drv.(device.InventoryReader); !ok {
+			t.Errorf("%s: status --all would say that it gives no answer", kind)
+		}
 		_, wakes := drv.(device.Waker) // the TV over HDMI-CEC is woken by the cable
 		if about.WakeOnLAN != (wakes && !about.NoNetwork) {
 			t.Errorf("%s: WakeOnLAN %t, and it wakes: %t", kind, about.WakeOnLAN, wakes)

@@ -350,7 +350,7 @@ func TestOnAndOff_WhatItNotesIsNotWhatIs(t *testing.T) {
 func TestOnAndOff_OffWhenItsOff(t *testing.T) {
 	h := newHome(t)
 	h.Screen("off").Want(0, off, "")
-	h.Screen("off", "now").Want(0, off, "")
+	h.Screen("off", "now").Want(2, "", "tv-screen: usage: tv-screen off\n")
 	acts(t, h)
 	h.Set(func(st *desktop.State) { st.Instances, st.Pactl = nil, false }) // with no Hyprland and no sound server either
 	h.Screen("off").Want(0, off, "")

@@ -48,7 +48,7 @@ func TestMenu_Print(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.Beam("menu", "print").Want(0, rows(t), "")
-	h.Beam("menu", "print", "more").Want(0, rows(t), "") // the rest is never looked at
+	h.Beam("menu", "print", "more").Want(2, "", "beam: usage: rimokon menu [install|remove]\n")
 
 	if _, err := os.Stat(h.Path(".config/omarchy")); !os.IsNotExist(err) {
 		t.Errorf("print made the menu's folder: %v", err)

@@ -269,7 +269,7 @@ func (b *beam) sceneMistake(words []string) error {
 			_, err = config.ResolveSpeaker(name, nil, b.settings, false)
 		}
 		if err != nil {
-			return errors.New(strings.Trim(err.Error(), "'"))
+			return err
 		}
 	}
 	words = b.sceneCommand(words)

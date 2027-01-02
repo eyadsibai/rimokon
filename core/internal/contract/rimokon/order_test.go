@@ -163,10 +163,13 @@ func TestOrder_ANameThatsAlsoACommandOrAScene(t *testing.T) {
 		muted  bool
 	}{
 		{[]string{"bedroom", "vol", "30"}, 30, false},
-		{[]string{"movie", "vol", "30"}, 5, false},
-		{[]string{"mute", "vol", "30"}, 12, true},
-		{[]string{"-t", "movie", "vol", "30"}, 30, false},
+		{[]string{"movie"}, 5, false},
+		{[]string{"mute"}, 12, true},
+		// The scene and the command take no more words, and then do nothing
+		{[]string{"movie", "vol", "30"}, 12, false},
+		{[]string{"mute", "vol", "30"}, 12, false},
 		{[]string{"unmute", "vol", "30"}, 12, false},
+		{[]string{"-t", "movie", "vol", "30"}, 30, false},
 		{[]string{"-t", "mute", "movie"}, 5, false},
 		// (the speaker linked to it has no address: the volume is the TV's)
 		{[]string{"-t", "mute", "vol", "30"}, 30, false},

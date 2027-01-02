@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -357,7 +356,7 @@ func (b *beam) failed(err error) int {
 		b.logErr = notPlain.ForLog()
 		return 2
 	}
-	fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), strings.Trim(config.Describe(err), "'"))
+	fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), config.Describe(err))
 	var lookup config.LookupError
 	var readOnly config.ReadOnlyConfig
 	var notText config.NotUTF8

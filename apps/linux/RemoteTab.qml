@@ -40,7 +40,7 @@ ColumnLayout {
       text: remote.shortcutTip(strings.t("remote.help.type"), "/  t")
       fontFamily: remote.fontFamily
     }
-    onAccepted: {
+    function entered() {
       if (remote.typedIsLink) { remote.playLink(false); return }
       // The desktop search (yt-dlp) never touches the TV's field, so it
       // runs even while live typing is paused.
@@ -63,6 +63,7 @@ ColumnLayout {
       typing.fieldCleared()
       text = ""
     }
+    onAccepted: entered()
     Keys.onPressed: function(event) {
       if (event.key === Qt.Key_Escape) {
         if (!typing.typingUncertain) {
@@ -71,10 +72,10 @@ ColumnLayout {
         }
         remote.leaveTextBox()
         event.accepted = true
-      } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                 && (event.modifiers & Qt.ShiftModifier) && youtube.canSearchOnTv) {
-        youtube.searchOnTv()
-        event.accepted = true
+      } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+        event.accepted = true  // or the window takes it as well, and presses OK on the TV
+        if ((event.modifiers & Qt.ShiftModifier) && youtube.canSearchOnTv) youtube.searchOnTv()
+        else entered()
       } else if (event.key === Qt.Key_Down || event.key === Qt.Key_Up) {
         // A one-line box has no use for them: they step out of it onto the
         // TV, toward the results, as they would on the TV's own keyboard.
