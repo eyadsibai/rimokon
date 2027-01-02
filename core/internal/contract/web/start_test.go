@@ -182,11 +182,11 @@ func TestATVThatIsNotThere(t *testing.T) {
 
 func TestTheHelpAndWrongOptions(t *testing.T) {
 	w := newRemote(t).With("COLUMNS=80")
-	const usage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token]\n"
+	const usage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token] [--simple]\n"
 	p := w.Beam("web", "--help")
 	equals(t, p.Code, 0)
 	equals(t, p.Err, "")
-	for _, words := range []string{usage, "--new-token", "extension/README.md"} {
+	for _, words := range []string{usage, "--new-token", "\n  --simple ", "extension/README.md"} {
 		contains(t, p.Out, words)
 	}
 	for _, tc := range []struct {

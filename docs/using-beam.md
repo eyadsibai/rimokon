@@ -1131,6 +1131,22 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
 - Typing and YouTube search need an LG or Android TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons.
 
+#### Large buttons
+
+The page has a second layout, for someone who doesn't see well, or for a dark room. It has power, the volume and mute, the arrows and OK, Back, Home, Play and Pause, and up to four of your apps. Every button says what it does, in large words with strong contrast, in English or Arabic.
+
+**Large buttons**, at the bottom of the page, changes to it, and **All buttons** goes back. The phone remembers the choice. To set it up on someone else's phone, run:
+
+```sh
+rimokon web --simple
+```
+
+The link it prints opens that layout, and so does a home-screen app made from it. It works for [a guest's link](#a-link-for-a-guest) too.
+
+- The words grow with the phone's text size. When they get too large for three buttons side by side, the buttons take more lines. If the phone asks for more contrast, the page is black and white.
+- It shows the buttons that the TV takes. A TV for casting only has no power button and no arrows, and a speaker on its own has just its volume and playback.
+- The Arabic layout has everything that the page says by itself in Arabic. What a TV or the computer reports, such as an error, stays in English.
+
 #### A link for a guest
 
 A guest can have a remote of their own that ends by itself. Leave `rimokon web` running, and in a second terminal on the same computer:
@@ -1139,7 +1155,7 @@ A guest can have a remote of their own that ends by itself. Leave `rimokon web` 
 rimokon web --guest --tv living --expires 3h --max-vol 40
 ```
 
-It prints the guest's link, once. `rimokon web --guest-list` shows the links there are, by ID, and `rimokon web --guest-revoke ID` ends one now.
+It prints the guest's link, once. With `--simple` too, the link opens [the large buttons](#large-buttons). `rimokon web --guest-list` shows the links there are, by ID, and `rimokon web --guest-revoke ID` ends one now.
 
 The guest gets the arrows, OK and Back, play, pause, stop, rewind and fast-forward, and the volume and mute of that one TV, up to the limit you set. Nothing else: no power, other TVs or speakers, apps, inputs, scenes, typing, search, casting or settings.
 
@@ -1420,8 +1436,10 @@ rimokon menu [install|remove]  add a TV submenu to the Omarchy menu (Super+Space
 rimokon web [--port N] [--host ADDR] [--new-token]
                                a remote for phones and tablets on your network: prints a
                                private link (and a QR code with qrencode); Ctrl+C stops it
+                               (--simple: the link to its layout with a few large buttons)
 rimokon web --guest --tv NAME --expires 3h --max-vol 40
                                a link for a guest: one TV, until then, no louder than that
+                               (--simple: to the layout with a few large buttons)
 rimokon web --guest-list | --guest-revoke ID
                                the guest links there are; end one now
 rimokon help <command>         details and options for one command

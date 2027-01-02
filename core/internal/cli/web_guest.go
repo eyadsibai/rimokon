@@ -111,7 +111,7 @@ func (l guestLink) String() string {
 	return fmt.Sprintf("%s, volume up to %d, until %s", l.TV, l.Most, l.Expires.Local().Format("Mon 2 Jan 15:04"))
 }
 
-func (b *beam) webGuest(ctx context.Context, host string, port int, o guestOptions) int {
+func (b *beam) webGuest(ctx context.Context, host string, port int, o guestOptions, simple bool) int {
 	at, own := ownAddress(host)
 	if !own {
 		return b.die("guest links are made on the computer that runs rimokon web")
@@ -145,10 +145,11 @@ func (b *beam) webGuest(ctx context.Context, host string, port int, o guestOptio
 		if err := askWeb(ctx, "POST", at, body, proof, &link); err != nil {
 			return b.die(err.Error())
 		}
-		if everyAddress(host) {
-			host = lanAddress()
+		page := "/guest"
+		if simple {
+			page = "/guest/simple"
 		}
-		address := "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/guest?t=" + link.Key
+		address := webLink(host, port, page, link.Key)
 		fmt.Fprintf(b.stdout, "\nA guest's remote for %s.\nOpen this on their phone (on the same Wi-Fi):\n\n  %s\n\n", link, address)
 		b.showQR(ctx, address)
 		fmt.Fprintf(b.stdout, "It's shown only now. Whoever has it can use it until it ends; it also ends when\n"+
