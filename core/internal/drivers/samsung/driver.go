@@ -197,7 +197,8 @@ func (d *Driver) sendWake(ctx context.Context, h string) error {
 
 // TurnOff sends the power key, which toggles: so only to a TV whose REST info says it's
 // on (one that doesn't answer, or says standby, is "already off"), and never on an answer
-// that isn't a device description, which can't say.
+// that isn't a device description, which can't say. Nor does silence on a remote route say
+// anything of the TV: the way there may be down.
 func (d *Driver) TurnOff(ctx context.Context) (string, error) {
 	return d.turnOff(ctx, device.PairIfNeeded)
 }
@@ -215,6 +216,9 @@ func (d *Driver) turnOff(ctx context.Context, mode device.PairMode) (string, err
 		return "", err
 	}
 	in, ok := d.deviceInfo(ctx, h, 2*time.Second)
+	if !ok && route.Remote(h) {
+		return "", notReachable(h)
+	}
 	if !ok {
 		return "already off", nil
 	}
