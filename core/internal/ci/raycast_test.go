@@ -18,7 +18,8 @@ func TestRaycastTakesOutEveryAddressVariable(t *testing.T) {
 		t.Fatalf("%s has no list addressVariables", file)
 	}
 	var names []string
-	for _, quoted := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(list[1], -1) {
+	// (one on each line, and none of a comment's)
+	for _, quoted := range regexp.MustCompile(`(?m)^\s*"([^"]+)",$`).FindAllStringSubmatch(list[1], -1) {
 		names = append(names, quoted[1])
 	}
 	slices.Sort(names)
