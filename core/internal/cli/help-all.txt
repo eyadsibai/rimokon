@@ -278,6 +278,18 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               recheck a choice and run it; confirm multiple targets
 = menu: the TV submenu in the Omarchy menu
   rimokon menu [install|remove]  add a TV submenu to the Omarchy menu (Super+Space)
+= omarchy: Rimokon on an Omarchy desktop: the bar, the menu, windows and keys
+  rimokon omarchy [status [widget] [menu] [windows] [keys]]
+                              what's there, and what's out of date (then it exits 1)
+  rimokon omarchy install [widget] [menu] [windows] [keys]
+                              add or renew all of it, or the parts you name; it shows what it
+                              changes and asks first (--yes: without asking)
+                              widget: Rimokon on the bar; menu: a TV submenu
+                              windows: the remote stays in the corner, on every workspace
+                              keys: for the remote, the volume, play; only those that are free
+                              --print shows what it would change, and changes nothing
+  rimokon omarchy remove [widget] [menu] [windows] [keys]
+                              take all of it away again, or the parts you name
 = web: a remote for phones on your network
   rimokon web [--port N] [--host ADDR] [--new-token]
                               a remote for phones and tablets on your network: prints a

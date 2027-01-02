@@ -115,6 +115,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'mpris:the TV as a media player for media keys'
       'palette:search saved rooms, apps, shows and scenes on Linux'
       'menu:the TV submenu in the Omarchy menu'
+      'omarchy:Rimokon on an Omarchy desktop: the bar, the menu, windows and keys'
       'web:a remote for phones on your network'
       'agents:install the Rimokon skill for AI agents'
       'mcp:an MCP server, for AI apps to control the TV'
@@ -554,6 +555,12 @@ _beam_main() {
       if (( n == 1 )); then compadd install status remove
       elif [[ $words[i+1] == install || $words[i+1] == remove ]]; then
         compadd claude codex gemini opencode shared claude-desktop cursor vscode
+      fi ;;
+    omarchy)
+      if (( n == 1 )); then compadd install status remove
+      elif [[ $words[i+1] == install ]]; then compadd -- widget menu windows keys --yes --print
+      elif [[ $words[i+1] == remove ]]; then compadd -- widget menu windows keys --yes
+      elif [[ $words[i+1] == status ]]; then compadd widget menu windows keys
       fi ;;
     mcp) compadd -- --help ;;
     youtube) # beam youtube <url|id> | --stdin, or beam youtube search [--on-tv] <query> | --stdin

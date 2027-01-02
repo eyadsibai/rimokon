@@ -12,6 +12,10 @@ const (
 	LegacyID = "eyad.beam"
 	ID       = "eyad.rimokon"
 	Repo     = "https://github.com/eyadsibai/omarchy-rimokon-plugin"
+
+	// WidgetVersion is the widget's that came out with this Rimokon (its manifest.json): an older
+	// one on the bar may run commands that aren't there any more.
+	WidgetVersion = "0.6.0"
 )
 
 type State uint8

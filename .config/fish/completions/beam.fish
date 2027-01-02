@@ -213,6 +213,7 @@ complete -c beam -n __beam_needs_command -a mqtt -d 'Share the TVs with Home Ass
 complete -c beam -n __beam_needs_command -a mpris -d 'The TV as a media player for media keys'
 complete -c beam -n __beam_needs_command -a palette -d 'Search saved rooms, apps, shows and scenes on Linux'
 complete -c beam -n __beam_needs_command -a menu -d 'The TV submenu in the Omarchy menu'
+complete -c beam -n __beam_needs_command -a omarchy -d 'Rimokon on an Omarchy desktop: the bar, the menu, windows and keys'
 complete -c beam -n __beam_needs_command -a web -d 'A remote for phones on your network'
 complete -c beam -n __beam_needs_command -a agents -d 'Install the Rimokon skill for AI agents'
 complete -c beam -n __beam_needs_command -a mcp -d 'An MCP server, for AI apps to control the TV'
@@ -446,6 +447,10 @@ complete -c beam -n '__beam_at shows; and test (__beam_args)[2] = add; and test 
 
 complete -c beam -n '__beam_at agents 0' -a 'install status remove'
 complete -c beam -n '__beam_at agents; and contains -- (__beam_args)[2] install remove' -a 'claude codex gemini opencode shared claude-desktop cursor vscode'
+complete -c beam -n '__beam_at omarchy 0' -a 'install status remove'
+complete -c beam -n '__beam_at omarchy; and contains -- (__beam_args)[2] status install remove' -a 'widget menu windows keys'
+complete -c beam -n '__beam_at omarchy; and contains -- (__beam_args)[2] install remove' -l yes -d 'Without asking'
+complete -c beam -n '__beam_at omarchy; and contains -- (__beam_args)[2] install' -l print -d 'Only show what would change'
 complete -c beam -n __beam_needs_command -a '(__beam_scenes)' -d Scene
 
 complete -c beam -n '__beam_at schedule 0' -a 'add list disable remove'

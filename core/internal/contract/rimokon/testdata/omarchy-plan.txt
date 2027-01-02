@@ -1,0 +1,13 @@
+  widget   Rimokon on the bar: power, volume, what plays, the remote
+           runs omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable
+  menu     a TV submenu in the Omarchy menu
+           writes its rows into ~/.config/omarchy/extensions/omarchy-menu.jsonc
+  windows  the remote stays in the corner, on every workspace; the caster and the palette open in the middle
+           writes ~/.config/hypr/rimokon.lua, and a line at the end of ~/.config/hypr/hyprland.lua that reads it
+  keys     Super+Shift+R      TV remote
+           Super+Alt+P        TV palette: rooms, apps and scenes
+           Super+Volume up    TV volume up
+           Super+Volume down  TV volume down
+           Super+Mute         TV mute
+           Super+Play         TV play or pause
+           writes them into the same file

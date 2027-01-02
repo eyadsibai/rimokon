@@ -196,6 +196,7 @@ func (s *session) run(ctx context.Context) (int, error) {
 			return 1, err
 		}
 		s.menu(ctx, "remove")
+		s.hyprland(ctx)
 		if err := ctx.Err(); err != nil {
 			return 1, err
 		}
@@ -484,5 +485,15 @@ func (s *session) menu(ctx context.Context, verb string) {
 	}
 	if err := s.exec(ctx, s.source(beamRel), "", []string{"menu", verb}, s.Out, s.Err); err != nil {
 		fmt.Fprintf(s.Err, "couldn't update the Omarchy menu (rimokon menu %s)\n", verb)
+	}
+}
+
+// hyprland takes out of Hyprland's settings what `rimokon omarchy install` put there.
+func (s *session) hyprland(ctx context.Context) {
+	if _, err := os.Stat(s.home(".config/hypr/rimokon.lua")); err != nil {
+		return
+	}
+	if err := s.exec(ctx, s.source(beamRel), "", []string{"omarchy", "remove", "windows", "keys", "--yes"}, s.Out, s.Err); err != nil {
+		fmt.Fprintln(s.Err, "couldn't take Rimokon out of Hyprland's settings (rimokon omarchy remove)")
 	}
 }

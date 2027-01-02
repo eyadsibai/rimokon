@@ -35,6 +35,7 @@ type panelLook struct {
 	Ragged     []string           // the words that don't begin on the side that's read first, or aren't read in their order
 	Starts     map[string]float64 // how far each word begins from the side that's read first
 	RTL        bool               // the shell is in a language that's read from the right
+	Awake      bool               // the computer is kept from going idle
 }
 
 func (l panelLook) has(words ...string) bool {
@@ -69,16 +70,29 @@ func (l panelLook) can(stops ...string) bool {
 //
 // It gives how everything looks before each (for one that waits for something: once that's there) and at the end, once
 // it shows last, and what the stand-in was asked.
-// The statuses are what rimokon says: "" first, "-kitchen" with -s =kitchen (or "" where that names it, and else it's
-// not set up), "-tv-bedroom" with -t =bedroom, "-after"
-// once a volume command has gone through, "-group" who plays along with a speaker, with an x more for each change, and
-// "-says" why none can be made. "-refused" is why no volume command goes through, "-slow" how many seconds each takes,
-// and with "-held" each waits for the step "free". "-late" is the command that the TV doesn't take in time. "-fails" is the exit code of every status, and after it why; "-not-yet"
-// makes rimokon appear only once the panel's terminal has run,
-// "-window" is why the remote's window can't open the first time that's asked, "-no-window" why it never can, and
-// "-unopened" why it doesn't come up although it could. With "-no-player" the media player ends at once with that code.
-// "-language" is the desktop's, and "-bars" two for two monitors. None of this computer's programs are in reach but a
-// few tools, so never its own rimokon.
+// The statuses are what rimokon says: "" first, and by name:
+//
+//	-kitchen         with -s =kitchen (or "" where that names it, and else it's not set up)
+//	-tv-bedroom      with -t =bedroom
+//	-after           once a volume command has gone through
+//	-group, -says    who plays along with a speaker, with an x more for each change; why none can be made
+//	-refused         why no volume command goes through
+//	-slow, -held     how many seconds each of those takes; each waits for the step "free"
+//	-long            a command that takes two seconds
+//	-late            the command that the TV doesn't take in time
+//	-fails           the exit code of every status, and after it why
+//	-not-yet         rimokon appears only once the panel's terminal has run
+//	-widget          what rimokon says of a widget that's older than itself
+//	-window          why the remote's window can't open the first time that's asked
+//	-no-window       why it never can
+//	-unopened        why it doesn't come up although it could
+//	-no-player       the media player ends at once with that code
+//	-language        the desktop's
+//	-bars            2 for two monitors
+//	-settings        the widget's, as Omarchy's settings have them
+//
+// None of this computer's programs are in reach but a few tools, so never its own rimokon. Omarchy's on-screen display
+// and its notifications are stand-ins too: what they were given is among the calls (told).
 func useDesk(t *testing.T, statuses map[string]string, steps []string, last string) (looks []panelLook, calls string) {
 	t.Helper()
 	qs, omarchy, entries := omarchyShell(t)
@@ -111,7 +125,7 @@ func useDesk(t *testing.T, statuses map[string]string, steps []string, last stri
 		}
 		link(path, filepath.Join(home, "tools", tool))
 	}
-	program, language, bars := "fake/rimokon", "en", "1"
+	program, language, bars, settings := "fake/rimokon", "en", "1", "{}"
 	for name, status := range statuses {
 		switch name {
 		case "-not-yet":
@@ -120,6 +134,8 @@ func useDesk(t *testing.T, statuses map[string]string, steps []string, last stri
 			language = status
 		case "-bars":
 			bars = status
+		case "-settings":
+			settings = status
 		default:
 			write(t, filepath.Join(home, "status"+name), status, 0o600)
 		}
@@ -129,9 +145,14 @@ func useDesk(t *testing.T, statuses map[string]string, steps []string, last stri
 printf '%s\n' "terminal: $*" >> "$HOME/calls"
 [ ! -e "$HOME/fake/not-yet" ] || mv "$HOME/fake/not-yet" "$HOME/fake/rimokon"
 `, 0o700)
+	for name, does := range map[string]string{"omarchy-osd": "shown", "omarchy-notification-send": "notified"} {
+		write(t, filepath.Join(home, "fake", name), "#!/bin/sh\nprintf '"+does+": %s\\n' \"$*\" >> \"$HOME/calls\"\n", 0o700)
+	}
 	write(t, filepath.Join(home, program), `#!/bin/sh
 printf '%s\n' "$*" ${RIMOKON_PRESS:+"pressed $RIMOKON_PRESS ms ago"} >> "$HOME/calls"
+case "$*" in *"$(cat "$HOME/status-long" 2>/dev/null || echo nothing)") sleep 2 ;; esac
 case "$*" in
+  "omarchy status widget") if [ -e "$HOME/status-widget" ]; then cat "$HOME/status-widget"; exit 1; fi ;;
   "$(cat "$HOME/status-late" 2>/dev/null || echo nothing)") echo "rimokon: not sent, the TV is taking too long" >&2; exit 1 ;;
   *" speaker group --json") cat "$HOME/status-group$(cat "$HOME/changes" 2>/dev/null)" ;;
   *" speaker join "*|*" speaker leave") sleep 0.3; printf x >> "$HOME/changes"
@@ -160,7 +181,7 @@ esac
 	if err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(home, "shell/shell.qml"), strings.NewReplacer("WANTED", string(want), "BARS", bars).Replace(deskQML), 0o600)
+	write(t, filepath.Join(home, "shell/shell.qml"), strings.NewReplacer("WANTED", string(want), "BARS", bars, "SETTINGS", settings).Replace(deskQML), 0o600)
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(40+4*len(steps))*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, qs, "-p", filepath.Join(home, "shell"))
@@ -274,7 +295,7 @@ ShellRoot {
     color: Commons.Color.background
     Row {
       id: bars
-      Repeater { model: BARS; Plugin.Panel { width: 40; height: 40; bar: theBar } }
+      Repeater { model: BARS; Plugin.Panel { width: 40; height: 40; bar: theBar; settings: (SETTINGS) } }
       TestEvent { id: hand }
       Item { id: pane; readonly property var window: Window.window }
       TextEdit { id: ruler; textFormat: TextEdit.PlainText; font.family: "monospace"; visible: false }
@@ -467,7 +488,8 @@ ShellRoot {
                  Texts: words.map(item => item.text), Cut: words.filter(item => item.truncated).map(item => item.text),
                  Stops: stops.filter(item => item.enabled).map(item => item.stop), Off: stops.filter(item => !item.enabled).map(item => item.stop),
                  At: panel ? panel.at : "", Walked: walked, Said: asking.answer, Faint: faint(inside), Ragged: ragged(words, icon ? icon.tooltipText : ""),
-                 Starts: starts(panel, words), RTL: Commons.I18n.rightToLeft }
+                 Starts: starts(panel, words), RTL: Commons.I18n.rightToLeft,
+                 Awake: shell.panels().some(it => Array.from(it.data).some(held => String(held).indexOf("IdleInhibitor") >= 0 && held.enabled && held.window !== null)) }
     let now = wanted[0]
     if (++waited === 200) console.log("still waiting to " + now + ", with " + JSON.stringify(look))
     if (wanted.length === 1) { if (now !== "" && look.Texts.indexOf(now) < 0 && look.Tip !== now) return }

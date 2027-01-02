@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 )
 
 func TestMain(m *testing.M) { contract.Main(m, nil) }
@@ -290,6 +291,8 @@ func TestManifest_RequiredFields(t *testing.T) {
 			t.Errorf("manifest lacks %s", key)
 		}
 	}
+	// An older one on the bar is offered this one (rimokon omarchy)
+	equal(t, "the version that Rimokon comes with", m["version"], any(omarchy.WidgetVersion))
 }
 
 func TestManifest_EntryPointsExistAndStayInside(t *testing.T) {

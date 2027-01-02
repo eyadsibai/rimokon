@@ -527,7 +527,7 @@ var commands = map[string]bool{"-h": true, "--help": true, "help": true, "versio
 	"tvs": true, "speakers": true, "scenes": true, "activity": true, "schedule": true, "use": true, "link": true, "forget": true, "status": true, "explain": true,
 	"tv": true, "on": true, "off": true, "apps": true, "show": true, "shows": true, "sonos": true, "speaker": true, "sound-mode": true, "picture-mode": true, "vol": true, "volume": true, "mute": true,
 	"unmute": true, "cast": true, "seek": true, "videos": true, "library": true, "gui": true, "screen": true,
-	"headless": true, "devmode": true, "wait-tv": true, "firewall": true, "mpris": true, "mqtt": true, "menu": true, "adapters": true,
+	"headless": true, "devmode": true, "wait-tv": true, "firewall": true, "mpris": true, "mqtt": true, "menu": true, "omarchy": true, "adapters": true,
 	"web": true, "doctor": true, "agents": true, "mcp": true, "logs": true, "log": true, "pipe": true, "remote": true,
 	"youtube": true, "app": true, "close": true, "input": true, "key": true, "notify": true, "alert": true, "open": true,
 	"type": true, "gridtype": true, "voice": true, "shot": true, "peek": true, "play": true, "pause": true, "stop": true, "ff": true,
@@ -563,7 +563,7 @@ func Name(words []string, isScene func(string) bool) (name string, isQuiet bool)
 	}
 	name = cmd
 	subs := map[string]map[string]bool{"cast": castSubs, "tv": tvSubs, "screen": screenSubs, "headless": screenSubs,
-		"youtube": youtubeSubs, "library": otherSubs, "sonos": otherSubs, "devmode": otherSubs, "menu": otherSubs,
+		"youtube": youtubeSubs, "library": otherSubs, "sonos": otherSubs, "devmode": otherSubs, "menu": otherSubs, "omarchy": otherSubs,
 		"firewall": otherSubs, "log": otherSubs}[cmd]
 	if subs[sub] {
 		name += " " + sub

@@ -94,6 +94,9 @@ func (f *fakeCommands) Run(ctx context.Context, c Command) error {
 			fmt.Fprint(c.Stderr, "widget detail must be hidden")
 			return f.widgetErr
 		}
+		if slices.Equal(c.Args, []string{"omarchy", "remove", "windows", "keys", "--yes"}) {
+			return nil
+		}
 		if len(c.Args) == 2 && c.Args[0] == "menu" {
 			if f.menuErr != nil {
 				return f.menuErr

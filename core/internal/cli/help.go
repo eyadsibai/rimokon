@@ -152,7 +152,7 @@ func (b *beam) commandHelp(words []string) (int, bool) {
 	case "message":
 		b.logAs = "-"
 		fmt.Fprint(b.stdout, messageHelp())
-	case "logs", "log", "settings", "devmode", "palette", "menu", "wait-tv":
+	case "logs", "log", "settings", "devmode", "palette", "menu", "omarchy", "wait-tv":
 		return b.helpWithUsage(topic), true
 	case "cast":
 		fmt.Fprint(b.stdout, caster.Help())
@@ -187,6 +187,8 @@ func (b *beam) helpWithUsage(topic string) int {
 		fmt.Fprintln(b.stdout, paletteUsage)
 	case "menu":
 		fmt.Fprintln(b.stdout, "usage: rimokon menu [install|remove|print]")
+	case "omarchy":
+		fmt.Fprintln(b.stdout, omarchyUsage)
 	case "wait-tv":
 		fmt.Fprintln(b.stdout, "usage: rimokon wait-tv [seconds] (default 40s)")
 	}
