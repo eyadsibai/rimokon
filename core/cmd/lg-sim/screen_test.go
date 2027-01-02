@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net"
 	"net/http"
@@ -132,13 +133,14 @@ func TestTheScreenHasTheVideoThatIsCast(t *testing.T) {
 		t.Errorf("a video before there's one: HTTP %d", code)
 	}
 	link := caster.URL + "/file/abc/crossing.mp4"
-	tell("SetAVTransportURI", "<CurrentURI>"+link+"</CurrentURI>")
+	titled := html.EscapeString(`<DIDL-Lite><item><dc:title>Ferries &amp; the Sea</dc:title></item></DIDL-Lite>`)
+	tell("SetAVTransportURI", "<CurrentURI>"+link+"</CurrentURI><CurrentURIMetaData>"+titled+"</CurrentURIMetaData>")
 	if now := state(); now.Film != "" {
 		t.Errorf("before it plays: %+v", now)
 	}
 	tell("Play", "")
 	tell("Seek", "<Unit>REL_TIME</Unit><Target>0:01:30</Target>")
-	if now := state(); now.Film != link || now.Paused || now.Place < 90 || now.Place > 95 {
+	if now := state(); now.Film != link || now.Title != "Ferries & the Sea" || now.Paused || now.Place < 90 || now.Place > 95 {
 		t.Errorf("as it plays: %+v", now)
 	}
 	tell("Pause", "")
@@ -151,6 +153,11 @@ func TestTheScreenHasTheVideoThatIsCast(t *testing.T) {
 	tell("Stop", "")
 	if now := state(); now.Film != "" {
 		t.Errorf("stopped: %+v", now)
+	}
+	tell("SetAVTransportURI", "<CurrentURI>"+caster.URL+"/file/abc/Night%20Train.mp4</CurrentURI>")
+	tell("Play", "")
+	if now := state(); now.Title != "Night Train" {
+		t.Errorf("one that came without a title: %+v", now)
 	}
 }
 
