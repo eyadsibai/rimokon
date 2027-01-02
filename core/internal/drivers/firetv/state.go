@@ -157,10 +157,11 @@ func soundFrom(text string) sound {
 			direct = number(v)
 		}
 	}
-	if devices == "" || strings.ContainsAny(devices, ", ") || passedOn[devices] {
+	output, _, _ := strings.Cut(devices, "(") // Android 14 says its code too: "hdmi(400)"
+	if output == "" || strings.ContainsAny(devices, ", ") || passedOn[output] {
 		return s
 	}
-	if level, ok := levels[devices]; ok {
+	if level, ok := levels[output]; ok {
 		s.level = level
 	} else {
 		s.level = direct

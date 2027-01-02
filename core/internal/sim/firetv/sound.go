@@ -53,7 +53,10 @@ func (s *Sim) sound() reply {
 			}
 		}
 		fmt.Fprintf(&out, "   Current: %s (%s): %d, %s (%s): 3, 40000000 (default): 5", code, device, level, otherCode, other)
-		if s.st.FireOS > 5 { // Android 5 doesn't say which device plays
+		switch { // Android 5 doesn't say which device plays, and 14 says its code too
+		case s.st.FireOS == 14:
+			fmt.Fprintf(&out, "\n   Devices: %s(%s)", device, code)
+		case s.st.FireOS > 5:
 			out.WriteString("\n   Devices: " + device)
 		}
 		out.WriteString("\n")
