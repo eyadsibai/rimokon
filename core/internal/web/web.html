@@ -382,7 +382,7 @@ const STAYS = 400, AGAIN = 150, STILL = 1000, LONGEST = 30000;
 let finger = null;  // the one on a key: { button, key, pointer, id, timer, stays, held }
 let stayed = false; // the click that comes as it leaves isn't a tap
 const later = (ms) => new Promise((done) => setTimeout(done, ms));
-async function hold(f) {
+async function stay(f) {
   f.stays = true;
   f.timer = setTimeout(leave, LONGEST);
   const j = demo ? { data: { held: false } } : await inTurn("keys", "hold", { key: f.key, id: f.id });
@@ -416,7 +416,7 @@ document.addEventListener("pointerdown", (e) => {
   if (!button) return;
   const f = finger = { button, key: button.dataset.key, pointer: e.pointerId,
     id: Date.now().toString(36) + Math.random().toString(36).slice(2) };
-  f.timer = setTimeout(() => hold(f), STAYS);
+  f.timer = setTimeout(() => stay(f), STAYS);
 });
 document.addEventListener("pointermove", (e) => {
   if (finger && !finger.button.contains(document.elementFromPoint(e.clientX, e.clientY))) leaves(e);
