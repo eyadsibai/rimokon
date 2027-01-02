@@ -3,6 +3,7 @@
 package caster
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"path"
@@ -212,6 +213,11 @@ func TestSpeakersSeveral(t *testing.T) {
 
 	r.beamCast("--speakers", "bath,kitchen", "--yes", song).Want(0, "", "")
 	mediaEqual(t, r.playing(nil)["speakers"], []any{"bath", "kitchen"})
+	var said object // and a panel, which asks only for this
+	must(t, json.Unmarshal([]byte(r.Beam("status", "--json").Out), &said))
+	if now := obj(said["cast"]); !jsonEqual(now["speakers"], []any{"bath", "kitchen"}) || now["tv"] != nil {
+		t.Errorf("rimokon status --json says %v", now)
+	}
 	r.groups("Bath+Kitchen, Office+Den")
 	r.tells("bath", "have song.mp3", "play")
 	r.tells("kitchen", "join bath")

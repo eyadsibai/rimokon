@@ -9,8 +9,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// castNow is what this computer casts, for a panel that shows what plays: which TV has it, where it is, and its
-// place among the videos that wait. Never the files or links themselves. Nil with nothing cast; the caster that
+// castNow is what this computer casts, for a panel that shows what plays: which TV or speakers have it, where it is,
+// and its place among the videos that wait. Never the files or links themselves. Nil with nothing cast; the caster that
 // runs is asked, and none is started.
 func castNow(ctx context.Context) *py.Object {
 	ctx, cancel := context.WithTimeout(ctx, time.Second) // it answers at once; a stuck one costs its part of the status
@@ -25,7 +25,11 @@ func castNow(ctx context.Context) *py.Object {
 		return nil
 	}
 	queue, _ := now.Get("queue").([]any)
-	return py.NewObject().Set("state", now.Get("state")).Set("title", now.Get("title")).Set("tv", now.Get("tv")).
+	cast := py.NewObject().Set("state", now.Get("state")).Set("title", now.Get("title")).Set("tv", now.Get("tv")).
 		Set("position", now.Get("position")).Set("duration", now.Get("duration")).
 		Set("index", now.Get("index")).Set("count", len(queue)).Set("live", now.Get("live") == true)
+	if on, _ := now.Get("speakers").([]any); len(on) > 0 { // then no TV has it
+		cast.Set("speakers", on)
+	}
+	return cast
 }
