@@ -225,7 +225,6 @@ menu pleh
 menu install now
 settings pleh
 settings move now
-settings migrate --banana
 help pleh
 help a b
 version now

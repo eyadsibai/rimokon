@@ -416,8 +416,9 @@ func TestTheNextOneClearsWhatFailed(t *testing.T) {
 			s.until("service.lastError", why)
 			s.is(deed.does+"; service.lastError", "")
 			s.waitFor(deed.runs, func() bool { return slices.Contains(s.ran(), deed.runs) })
-			// A status that couldn't be read is forgotten with the next one that can: nothing holds it
-			s.answer("*'status --json'*", "exit 1")
+			// A status that couldn't be read is forgotten with the next one that can: nothing holds it,
+			// no exit code either (v0.13 stopped its work in the background after a 78)
+			s.answer("*'status --json'*", "exit 78")
 			s.until("service.refresh(); service.lastError", s.word("service.statusFailed"))
 			s.answers = s.answers[1:]
 			s.statusComes(nil)

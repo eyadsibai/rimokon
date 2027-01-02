@@ -125,11 +125,12 @@ func TestWhatFailsInAWindowIsLogged(t *testing.T) {
 }
 
 // The caster's window follows what's cast with a command of its own. One that fails at once is started
-// again less and less often, up to once a minute, and one that ran for a while soon.
+// again less and less often, up to once a minute, and one that ran for a while soon. Exit code 78, which
+// v0.13 stopped at, is a failure like any other.
 func TestTheWindowFollowsTheCasterLessOftenWhileItCant(t *testing.T) {
 	t.Parallel()
 	s := newPerson(t, fakeStatus)
-	s.castIs("; else sleep 0.05; fi; done", `; elif [ -e "$HOME/no-caster" ]; then exit 1; else sleep 0.05; fi; done`)
+	s.castIs("; else sleep 0.05; fi; done", `; elif [ -e "$HOME/no-caster" ]; then exit 78; else sleep 0.05; fi; done`)
 	s.write("no-caster", "", 0600)
 	s.at = "cast"
 	s.opens()

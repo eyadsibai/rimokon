@@ -32,8 +32,8 @@ func TestTheWindowsSayWhatTheyreFor(t *testing.T) {
 // A TV that nothing can be cast to isn't among those to play on, also when others can.
 func TestOnlyTVsThatCanBeCastToAreOffered(t *testing.T) {
 	t.Parallel()
-	status := strings.Replace(fakeStatus, `"tvs":[{"id":"living_room","kind":"lg","can_cast":true,"host":"127.250.250.250"}]`, `"tvs":[{"id":"living_room","kind":"lg","host":"127.250.250.250","can_cast":true},
-		{"id":"den","kind":"lg","host":"127.250.250.251","can_cast":true},{"id":"attic","kind":"roku","host":"127.250.250.252","can_cast":false}]`, 1)
+	status := replaceOne(t, fakeStatus, `"host":"127.250.250.250"}]`, `"host":"127.250.250.250"},
+		{"id":"den","kind":"lg","host":"127.250.250.251","can_cast":true},{"id":"attic","kind":"roku","host":"127.250.250.252","can_cast":false}]`)
 	s := controlsOn(t, status)
 	l := s.sees("cast", "the TVs to play on", func(l looked) bool { return slices.Contains(l.Buttons, "den") })
 	if want := []string{"This TV", "living room", "den", "All TVs"}; !slices.Equal(l.Buttons, want) {

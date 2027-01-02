@@ -90,6 +90,7 @@ func TestALineThatComesAgainIsCounted(t *testing.T) {
 
 // What goes on by itself and fails at once is started again less and less often. The app follows
 // what's cast until nobody looks any more; the widget's media keys are given up after six tries.
+// That's so with every exit code: 78, after which v0.13 waited for somebody to convert the settings, is none of its own.
 func TestWhatFailsAtOnceIsTriedLessOften(t *testing.T) {
 	inBoth(t, func(t *testing.T, s *aService) {
 		name, starts, most := "watch", "service.watchCast = true", 60000
@@ -110,7 +111,7 @@ func TestWhatFailsAtOnceIsTriedLessOften(t *testing.T) {
 		}
 		s.until(runs, false)
 		before := times()
-		s.answer("*"+name, "exit 1")
+		s.answer("*"+name, "exit 78")
 		s.js(starts)
 		var waits []int
 		for range 8 {
@@ -139,7 +140,7 @@ func TestWhatFailsAtOnceIsTriedLessOften(t *testing.T) {
 			}
 			// One that ran for a while is started again soon
 			s.until("waits()", []int{most})
-			s.answer("*watch", "stays; exit 1")
+			s.answer("*watch", "stays; exit 78")
 			s.js(fmt.Sprintf("after(%d)", most))
 			s.waitFor("one that goes on", func() bool { return times() == before+10 })
 			s.js("processes().find(it => it.command.includes('watch')).startedAt -= 10000")

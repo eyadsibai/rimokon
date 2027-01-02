@@ -191,7 +191,7 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 			{on: "⏎", says: "remote.help.castFirst", unnamed: true}, // from the box
 		}, audio, []key{power}), nothing: "← ↑ ↓ → ⌫ h i c [ ]"},
 		{name: "a TV over its cable", ready: `{"ready":true,"info":false}`, title: "remote.help.title",
-			status: strings.Replace(fakeStatus, `"backend":"lg","reachable":true,"on":true,"volume":12,`, `"backend":"cec","reachable":true,"on":true,"can_cast":false,"can_type":false,"can_level":false,"can_youtube":false,`, 1),
+			status: replaceOne(t, onKind(t, "cec"), `,"volume":12`, ``), // which HDMI-CEC doesn't say
 			keys: slices.Concat(keys, []key{
 				{on: "+", says: "remote.help.volume", deed: deed{sends: "key VOLUMEUP"}, unnamed: true},
 				{on: "−", says: "remote.help.volume", deed: deed{sends: "key VOLUMEDOWN"}, unnamed: true},

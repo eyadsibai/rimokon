@@ -145,10 +145,11 @@ func (s *person) pipeSays(ready string) { s.t.Helper(); s.rimokonIs(pipeReady, r
 // pipeReads begins what the pipe does with each line that it's sent.
 const pipeReads = "while IFS= read -r line; do\n"
 
-// pipeFails has every pipe to the TV end at once, and say why.
+// pipeFails has every pipe to the TV end at once, and say why: with 78, which v0.13 stopped at, and which
+// is an exit code like any other.
 func (s *person) pipeFails(why string) {
 	s.t.Helper()
-	s.rimokonIs("echo '"+pipeReady+"'", `echo "`+why+`" >&2; exit 1`)
+	s.rimokonIs("echo '"+pipeReady+"'", `echo "`+why+`" >&2; exit 78`)
 }
 
 // opens starts the window, and waits until it can be used.

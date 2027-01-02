@@ -1,6 +1,6 @@
 # Beam settings in TOML
 
-> Rimokon was called Beam when this was written, and the old name is kept here.
+> Rimokon was called Beam when this was written, and the old name is kept here. The converter of sections 3 and 4, and the message that told people to run it, went with v0.14.0: [what to do with a file of v0.10 or older](../configuration.md#coming-from-v010-or-older).
 
 Approved for [#326](https://github.com/eyadsibai/beam-tv/issues/326), v0.11.0, with the maintainer’s [final conversion policy](https://github.com/eyadsibai/beam-tv/pull/620#issuecomment-7893704731). The user configuration is TOML only. The one-time converter and old-file stop message are temporary: added in v0.11.0, they will be removed in a later release (moved from v0.12.0 on 2026-12-22, since v0.11.0 and v0.12.0 shipped the same day; #621).
 
