@@ -28,6 +28,9 @@ import (
 
 const listening = "The TV is listening. Press Enter when you're done.\r\n"
 
+// atLast is when what somebody ended is over on a slow computer too. By itself it would be over after half a minute.
+const atLast = 15 * time.Second
+
 // spokenFile has what's said: the simulator's sound, made by a formula.
 func spokenFile() string {
 	return contract.Repo("core/internal/sim/atvremote/testdata/voice-synthetic.pcm")
@@ -183,19 +186,22 @@ func TestVoice_TheEnd(t *testing.T) {
 			tm := h.Terminal("voice")
 			tm.WaitFor(listening)
 			h.hears()
+			asked := time.Now()
 			c.end(tm)
 			tm.WantEnd(c.code)
 			h.over(0)
+			if took := time.Since(asked); took > atLast {
+				t.Errorf("it ended only after %v", took)
+			}
 		})
 	}
 }
 
 // Nothing else may leave the microphone on.
 func TestVoice_Killed(t *testing.T) {
-	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	h := newListener(t, "pw-record").with("MIC_STUB_SOUND=") // (no sound comes, and nothing would tell it that nobody takes it)
 	tm := h.Terminal("voice")
-	tm.WaitFor(listening)
-	h.hears()
+	h.Until("the recorder to begin", func() bool { return len(h.recorded()) == 1 })
 	// With Ctrl-Z the recorder stops too: it's in the same process group
 	if group, err := syscall.Getpgid(h.records()[0].PID); err != nil || group != tm.PID() {
 		t.Errorf("the recorder is in the process group %d (%v), not in Rimokon's, %d", group, err, tm.PID())
@@ -305,6 +311,49 @@ func TestVoice_TheTVGoesAway(t *testing.T) {
 		t.Errorf("the terminal shows %q", got)
 	}
 	h.wantQuiet()
+}
+
+// It's over before the TV listens, which a slow one does a while later. After Enter that still hears all that was said,
+// and nobody is told that it listens now. A Ctrl-C doesn't wait for it, nor for a TV that says nothing at all.
+func TestVoice_TheEndBeforeTheTVListens(t *testing.T) {
+	t.Parallel()
+	t.Run("Enter", func(t *testing.T) {
+		h := newListener(t, "pw-record")
+		h.sim.Set(to{"voice_delay": 1})
+		tm := h.Terminal("voice")
+		h.Until("the TV to be asked", func() bool { return slices.Contains(h.keys(), "SEARCH") })
+		tm.Type("\r")
+		tm.WantEnd(0)
+		h.wantHeard(0)
+		if got := tm.Screen(); got != "\r\n" {
+			t.Errorf("the terminal shows %q", got)
+		}
+	})
+	for name, c := range map[string]struct {
+		tv    to
+		there func(*home) bool
+	}{
+		"Ctrl-C, and the TV hasn't offered to": {to{"voice_mode": "silent"}, func(h *home) bool { return slices.Contains(h.keys(), "SEARCH") }},
+		"Ctrl-C, and the TV says nothing":      {to{"silent": []string{"api"}}, func(h *home) bool { return h.state().Admitted == 1 }},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+			h.sim.Set(c.tv)
+			tm := h.Terminal("voice")
+			h.Until("the TV to be asked", func() bool { return c.there(h) && len(h.recorded()) == 1 })
+			asked := time.Now()
+			tm.CtrlC()
+			tm.WantEnd(-int(syscall.SIGINT))
+			if took := time.Since(asked); took > 1500*time.Millisecond {
+				t.Errorf("it ended after %v", took)
+			}
+			h.wantQuiet()
+			h.Until("the end of the connections", func() bool { s := h.state(); return s.Open == 0 && s.Admitted == 0 })
+			if got := tm.Screen(); strings.Contains(got, "listening") || strings.Contains(got, "rimokon:") {
+				t.Errorf("the terminal shows %q", got)
+			}
+		})
+	}
 }
 
 // Two at once: the TV listens to the first, and the second is told.
@@ -514,11 +563,15 @@ func TestPipe_TheEndWhileTalking(t *testing.T) {
 			p.send("hold VOICE")
 			p.expect(talking)
 			h.hears()
+			asked := time.Now()
 			c.end(h, p)
 			if r := p.Wait(); r.Code != c.code {
 				t.Errorf("exit %d, want %d; stderr %q", r.Code, c.code, r.Err)
 			}
 			h.wantQuiet()
+			if took := time.Since(asked); took > atLast {
+				t.Errorf("it ended only after %v", took)
+			}
 			h.Until("the end of the connections", func() bool { return h.state().Open == 0 })
 			if v := h.state().Voice; c.code != 1 && v.Phase != "ended" {
 				t.Errorf("the TV wasn't told that it's over: %+v", v)
@@ -556,6 +609,64 @@ func (h *home) hearsItOut() {
 	if had := time.Since(told); had < 500*time.Millisecond {
 		h.t.Errorf("the TV had only %v to make it out", had)
 	}
+}
+
+// The key is up again before a slow TV listens: it hears all that was said all the same. The app, whose key is up, is
+// told nothing.
+func TestPipe_VoiceLetGoBeforeTheTVListens(t *testing.T) {
+	h := newListener(t, "pw-record")
+	h.sim.Set(to{"voice_delay": 1})
+	p := h.pipeThatTalks()
+	p.send("hold VOICE")
+	h.Until("the TV to be asked", func() bool { return slices.Contains(h.keys(), "SEARCH") })
+	p.send("release VOICE")
+	h.wantHeard(1)
+	if e := p.finish(); e != "" {
+		t.Errorf("stderr %q", e)
+	}
+}
+
+// Held again as soon as it's up, while the TV still makes out what was said before: it hears that too.
+func TestPipe_VoiceAgainAtOnce(t *testing.T) {
+	h := newListener(t, "pw-record")
+	p := h.pipeThatTalks()
+	for range 3 {
+		p.send("hold VOICE")
+		p.expect(talking)
+		p.send("release VOICE")
+	}
+	h.wantHeard(1)
+	if v := h.state().Voice; v.SessionID != 3 {
+		t.Errorf("the TV heard %d times what was said, want 3", v.SessionID)
+	}
+	if e := p.finish(); e != "" {
+		t.Errorf("stderr %q", e)
+	}
+	h.wantKeys("SEARCH", "SEARCH", "SEARCH")
+}
+
+// The TV takes the connection for what's said and then says nothing on it. The remote's other keys go on, and it closes
+// within the time that the app gives it.
+func TestPipe_VoiceOnATVThatHalfAnswers(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	h.sim.Set(to{"api_budget": 1})
+	p := h.pipeThatTalks()
+	p.send("hold VOICE")
+	h.Until("the other connection", func() bool { return h.state().Admitted == 2 && len(h.recorded()) == 1 })
+	p.send("key HOME")
+	h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
+	p.send("hold VOICE")
+	h.Until("the connection after that", func() bool { return h.state().Admitted == 3 && len(h.recorded()) == 2 })
+	closes := time.Now()
+	p.CloseInput()
+	if r := p.Wait(); r.Code != 0 || r.Err != "" {
+		t.Errorf("exit %d, stderr %q", r.Code, r.Err)
+	}
+	if took := time.Since(closes); took >= 5*time.Second {
+		t.Errorf("it closed after %v", took)
+	}
+	h.wantQuiet()
+	h.wantKeys("HOME")
 }
 
 // Where nothing is installed the key is there all the same on Linux, and says what to install.
@@ -726,15 +837,21 @@ func TestRemote_TheTVHasHeardEnough(t *testing.T) {
 	h.sim.Set(to{"voice_enough": 1})
 	tm := h.remoteThatTalks("Enter when you're done")
 	tm.Type("v")
-	for !strings.Contains(tm.Screen(), "\r\nThe TV has stopped listening.\r\n") && !tm.Ended() {
+	for still := 0; still < 20 && !tm.Ended(); { // it goes on to be held, for longer than a tap
 		tm.Type("v")
 		time.Sleep(30 * time.Millisecond) // as a key that's held repeats
+		if strings.Contains(tm.Screen(), "\r\nThe TV has stopped listening.\r\n") {
+			still++
+		}
 	}
-	tm.Type("vvh")
+	tm.Type("h")
 	h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
 	tm.Type("q")
 	tm.WantEnd(0)
 	h.wantKeys("SEARCH", "HOME")
+	if got := h.recorded(); len(got) != 1 {
+		t.Errorf("%q recorded", got)
+	}
 }
 
 // What goes wrong is said, and the remote goes on.
@@ -754,14 +871,16 @@ func TestRemote_VoiceTrouble(t *testing.T) {
 func TestRemote_ATVThatDoesntListen(t *testing.T) {
 	h := newTV(t)
 	h.Install("pw-record")
+	h = h.with("MIC_STUB_LOG=" + h.Path("recorders"))
 	tm := h.remote()
+	before := tm.Screen()
 	tm.Type("vh")
 	h.Until("the next key", func() bool { return len(h.keys()) > 0 })
 	tm.Type("q")
 	tm.WantEnd(0)
 	h.wantKeys("HOME")
-	if strings.Contains(tm.Screen(), "talk") {
-		t.Errorf("the terminal shows %q", tm.Screen())
+	if s, got := tm.Screen(), h.recorded(); strings.Contains(before, "talk") || s != before+"\r\n" || got != nil {
+		t.Errorf("the terminal shows %q, and %q recorded", s, got)
 	}
 }
 
