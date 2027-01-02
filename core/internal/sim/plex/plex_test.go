@@ -50,7 +50,7 @@ func (c *remote) ask(method, address string, headers map[string]string, body any
 	for k, v := range headers {
 		r.Header.Set(k, v)
 	}
-	got, err := http.DefaultClient.Do(r)
+	got, err := simtest.HTTP.Do(r)
 	if err != nil {
 		c.t.Fatal(err)
 	}

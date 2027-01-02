@@ -177,13 +177,24 @@ func TestPlexMoveCastStoppedWhileAsked(t *testing.T) {
 // Rimokon casts one thing at a time. What's on a third TV isn't taken away for a move, and nothing is paused for nothing.
 func TestPlexMoveWhileCasting(t *testing.T) {
 	f, _ := newPlexLeaves(t, "bedroom", "kitchen")
-	f.Beam("-t", "kitchen", "cast", "play", "library:home:31").Did("", "")
-	f.until(object{"state": "playing", "tv": "kitchen"})
-	f.Beam("-t", "=living", "move", "=bedroom").Want(1, "Moving playback from living to bedroom…\n", "beam: Rimokon can't open apps on bedroom. "+
-		"Rimokon would cast the film to bedroom, but it casts to kitchen now; stop that first\n")
-	f.told("playing")
-	mediaEqual(t, f.status()["tv"], "kitchen")
-	if got := f.tvs["kitchen"].State().State; got != "PLAYING" {
-		t.Errorf("the kitchen is left %s", got)
+	kitchen := f.tvs["kitchen"]
+	for _, c := range []struct {
+		to    []string
+		tv    any
+		casts string
+	}{
+		{[]string{"BEAM_TV=kitchen"}, "kitchen", "to kitchen"},
+		// A cast that began when no TV was set up knows its own by the address alone
+		{[]string{"XDG_CONFIG_HOME=" + f.Path("before"), "CAST_HOST=" + kitchen.Host()}, nil, "something else"},
+	} {
+		f.With(c.to...).Run("cast", "play", f.video("a.mp4", nil, nil)).Did("", "")
+		mediaEqual(t, f.until(object{"state": "playing"})["tv"], c.tv)
+		f.Beam("-t", "=living", "move", "=bedroom").Want(1, "Moving playback from living to bedroom…\n", "beam: Rimokon can't open apps on bedroom. "+
+			"Rimokon would cast the film to bedroom, but it casts "+c.casts+" now; stop that first\n")
+		f.told("playing")
+		mediaEqual(t, f.status()["tv"], c.tv)
+		if got := kitchen.State().State; got != "PLAYING" {
+			t.Errorf("the kitchen is left %s", got)
+		}
 	}
 }

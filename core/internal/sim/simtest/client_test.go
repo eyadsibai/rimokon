@@ -51,7 +51,7 @@ func TestNoSimulatorTestKeepsConnections(t *testing.T) {
 			t.Errorf("%s: %s\nuse simtest.HTTP: this one may keep a connection to a simulator that's gone (#802)", file, line)
 		}
 	}
-	for _, sim := range []string{"heos", "lg", "musiccast", "roku", "samsung", "sonos"} {
+	for _, sim := range []string{"heos", "lg", "musiccast", "plex", "roku", "samsung", "sonos"} {
 		if !seen[sim] {
 			t.Errorf("%s's tests weren't looked at", sim)
 		}
