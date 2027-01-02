@@ -1053,7 +1053,7 @@ If Rimokon isn't sure, it presses no more keys and waits for you to choose, as i
 - Rimokon can't see the question under the TV's own screen saver. On one LG that came about two minutes after the last key. Press a key on the TV's remote to end it before you send the video.
 - The number is a place in the row, not a name. Look at the row again after an account was added or removed.
 - This was tried on a simulated TV. No account has been chosen on a real TV with it yet.
-- Rimokon knows the question from screenshots of one LG (a C3), and another model may show it in another way. After `RIMOKON_DEBUG=1 rimokon youtube <a video>`, `rimokon logs` says if Rimokon didn't find the question.
+- Rimokon knows the question from screenshots of one LG (a C1), and another model may show it in another way. After `RIMOKON_DEBUG=1 rimokon youtube <a video>`, `rimokon logs` says if Rimokon didn't find the question.
 
 ### Searching from your computer or phone
 

@@ -23,7 +23,7 @@ import (
 // ----- YouTube asking who's watching, on the screen -----
 //
 // "youtube_picker" (lounge.go) is the question without a picture. This one is drawn, and the arrows
-// and OK work on it. It's drawn after eleven screenshots of a real LG, a C3 with webOS in English, of
+// and OK work on it. It's drawn after eleven screenshots of a real LG, a C1 with webOS in English, of
 // 2 January 2027 (#152): YouTube's sign on top, the accounts in a row with "Add account" at its end, a ring
 // around one of them, a gear under that, and a button "Watch as guest". On a child's account YouTube has
 // the colours and the sign of YouTube Kids, and the sign comes later than the ring (Fades).

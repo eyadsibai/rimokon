@@ -15,7 +15,7 @@ import (
 // isn't the question. No words are read, as they're in the TV's language: two names are only compared.
 
 // What the question looks like. Every number that depends on a picture of it is here. They were measured in eleven
-// screenshots of a real LG (a C3, in English, with a row of four) on 2 January 2027, with the ring on each place and
+// screenshots of a real LG (a C1, in English, with a row of four) on 2 January 2027, with the ring on each place and
 // after DOWN (#152). The simulated LG draws by the same ones (sim/lg/accounts.go): a new look of YouTube's changes
 // both.
 const (
