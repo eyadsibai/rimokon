@@ -6,6 +6,8 @@ Every number here comes from a run you can repeat with the commands below it. Th
 
 Measured on 25 December 2026, on an AMD Ryzen 9 8945HS with Linux 7.3.10-4-omarchy. The program was built with Go 1.27.4 from the source between v0.13.0 and v0.14.0, the way a release is built. It is 18,391,200 bytes (18.4 MB), in one statically linked file. Programs some commands use, such as FFmpeg for casting, are separate.
 
+**These times are from before the program's start got cheaper** ([#185](design/daemon-185-measurements.md)), so most of them are too high now. On a simulated Samsung, a key press by one command went from 10.4 to 5.8 ms with that. The check below also times `rimokon status --json`, and a key through an open remote from the press until the simulated TV has it. The table doesn't have those two yet.
+
 Each line is 200 runs, after five that don't count. A new process starts each time, 50 ms after the last one ended. The clock starts just before the process does. For the volume, it stops when the simulated TV has the new level, which is looked at every 0.2 ms. For the others, it stops when the command has ended. The run had eight processor threads at the lowest priority (nice 19), on a computer that was also doing other work.
 
 | What was timed | Median | 90th percentile |
@@ -24,16 +26,16 @@ An Android TV takes longer on purpose. It sets up an input device for each new c
 
 ### Repeat it
 
-You need Linux, Go and the repository. The check puts itself in a network with only loopback, so it can't reach a real TV. It takes about six minutes.
+You need Linux, Go and the repository. The check puts itself in a network with only loopback, so it can't reach a real TV. It takes about eight minutes.
 
 ```sh
 cd core
 CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /tmp/rimokon-speed/rimokon ./cmd/rimokon
 stat -c %s /tmp/rimokon-speed/rimokon
-RIMOKON_BIN=/tmp/rimokon-speed/rimokon RIMOKON_MEASURE_SPEED=200 nice -n 19 taskset -c 0-7 go test -count=1 -v ./internal/contract/speed
+RIMOKON_BIN=/tmp/rimokon-speed/rimokon RIMOKON_MEASURE_SPEED=200 nice -n 19 taskset -c 0-7 go test -count=1 -timeout 30m -v -run TestSpeed ./internal/contract/speed
 ```
 
-`RIMOKON_MEASURE_SPEED` is how many runs count, and `taskset` picks the processor threads. Without it, the same check runs each command once, to see that the TV really does what is timed: that's what CI does.
+`RIMOKON_MEASURE_SPEED` is how many runs count, and `taskset` picks the processor threads. Without it, the same check runs each command once, to see that the TV really does what is timed: that's what CI does. `RIMOKON_MEASURE_DELAY=5ms` makes the way to the TV and back 10 ms longer, about as a good Wi-Fi does. It needs `tc` from iproute2.
 
 ## v0.13.0: starting the CLI
 
@@ -117,12 +119,9 @@ func main() {
 nice -n19 taskset -c 0-2 go run startup.go "$PWD/rimokon"
 ```
 
-## Device commands and polling
+## While nobody presses anything
 
-[The service study](design/daemon-185-measurements.md) compares polling, a
-short-lived shared status file and a test-only process using the LG simulator.
-It measures time to a simulated device effect separately from CLI startup.
-It also reports connection churn, scheduler activity, memory and recovery.
+Nothing of Rimokon has to run all the time: the bar and the windows start it for each look at the TV. With only the bar open, that took less than a tenth of a percent of one processor core on our simulated TVs, and with a remote open about a quarter of a percent. [The study of a background service](design/daemon-185-measurements.md) has the numbers for each kind of TV, how long a key takes through an open remote, and the commands that measure it again.
 
 ## What remains unmeasured
 
