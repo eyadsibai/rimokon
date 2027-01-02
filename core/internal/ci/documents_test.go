@@ -390,24 +390,6 @@ func TestContributorsCommandsAreReal(t *testing.T) {
 	}
 }
 
-// The font for the windows' icons that a guide names for Arch is one that our packages there offer.
-func TestGuidesNameTheIconFontOfThePackages(t *testing.T) {
-	found := 0
-	for file, text := range installPages(t) {
-		for _, font := range regexp.MustCompile(`\bttf-[a-z0-9-]+`).FindAllString(text, -1) {
-			found++
-			for _, name := range aurPackages {
-				if !strings.Contains(aurPKGBUILD(t, name), "'"+font+":") {
-					t.Errorf("%s names %s, which %s doesn't offer", file, font, name)
-				}
-			}
-		}
-	}
-	if found == 0 {
-		t.Error("no guide names the font for the windows' icons")
-	}
-}
-
 // guideSteps are the commands of the numbered list in docs/install.md that has this one in it.
 func guideSteps(t *testing.T, has string) []string {
 	t.Helper()

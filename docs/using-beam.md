@@ -1862,7 +1862,7 @@ claude mcp add rimokon -- rimokon mcp
 | Browsers | The Send to TV extension and bookmarklet send the page you're on to the TV through `rimokon web` ([more](#from-the-browser)) |
 | Omarchy | `rimokon omarchy install` adds the bar's widget, a submenu, rules for Rimokon's windows and keys for the TV to an Omarchy desktop, all of it or the parts you name; `rimokon omarchy` says what's there, and `rimokon omarchy remove` takes it away again ([more](omarchy-and-mac.md#rimokon-omarchy)) |
 | AI agents | Ask Claude Code or another agent to do any of this; [the skill](#from-an-ai-agent) teaches it the commands, and `rimokon mcp` serves them to MCP apps such as Claude Desktop and Cursor |
-| Windows | The [remote and caster windows on Linux](omarchy-and-mac.md#the-remote-and-the-caster-on-linux) (`rimokon remote --window`, with Quickshell) and the [Omarchy bar widget](omarchy-and-mac.md#on-the-omarchy-bar) that opens them, in English and Arabic, and the [Mac menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app) |
+| Windows | The [remote and caster windows on Linux](omarchy-and-mac.md#the-remote-and-the-caster-on-linux) (`rimokon remote --window`, with Quickshell or Qt 6) and the [Omarchy bar widget](omarchy-and-mac.md#on-the-omarchy-bar) that opens them, in English and Arabic, and the [Mac menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app) |
 
 <details>
 <summary>Command reference (see <code>rimokon help all</code> for every command)</summary>
@@ -1938,7 +1938,7 @@ rimokon mute | unmute          mute or unmute the TV or linked speaker
 rimokon remote                 a remote in this terminal: arrows, OK, back, home, volume,
                                typing where the TV takes it, and on LG its pointer (q quits)
 rimokon remote --window [--toggle]
-                               the remote in a window of its own (Linux, with Quickshell);
+                               the remote in a window of its own (Linux, with Quickshell or Qt 6);
                                --toggle closes it when it's open, and --window --check says
                                whether it can open here; with -s NAME it's for a speaker
 rimokon pipe                   one connection driven from stdin, for the bar widget: keys,
@@ -1960,7 +1960,7 @@ rimokon seek <secs|M:SS|H:MM:SS>
                                jump to a point in what's being cast
 rimokon videos                 recent videos to cast, as JSON (for the bar widget)
 rimokon cast --window          the caster window: library, queue, links (Linux, with
-                               Quickshell)
+                               Quickshell or Qt 6)
 rimokon gui                    the caster window too
 rimokon library add <jellyfin|plex> <url>
                                set up a Jellyfin or Plex server to cast from (signs in once)
@@ -1991,7 +1991,7 @@ rimokon <scene>                run ~/.config/rimokon/scenes/<scene> (one rimokon
 rimokon scenes                 list scenes
 rimokon mpris                  on Linux, show TV playback and casting as a media player (MPRIS), so
                                media keys and the desktop's player widget control the TV
-rimokon palette               search rooms, apps, shows and scenes on Linux (Quickshell)
+rimokon palette               search rooms, apps, shows and scenes on Linux (Quickshell or Qt 6)
 rimokon palette --json        list local choices without connecting to a device
 rimokon palette --run ID [--confirm]
                               recheck a choice and run it; confirm multiple targets

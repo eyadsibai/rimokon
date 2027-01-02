@@ -184,7 +184,7 @@ debugging.
                               RIMOKON_REMOTE_KEY_EVENTS=1 rimokon remote
                               Other terminals keep single taps.
   rimokon remote --window [--toggle]
-                              the remote in a window of its own (Linux, with Quickshell);
+                              the remote in a window of its own (Linux, with Quickshell or Qt 6);
                               --toggle closes it when it's open, and --window --check says
                               whether it can open here; with -t NAME it's for that TV, with
                               -s NAME for a speaker on its own, and one already running on
@@ -236,7 +236,7 @@ debugging.
                               jump to a point in what's being cast
 = videos: recent videos, as JSON
   rimokon videos              recent videos to cast, as JSON (for the bar widget)
-  rimokon cast --window       the caster window: library, queue, links (Linux, with Quickshell)
+  rimokon cast --window       the caster window: library, queue, links (Linux, with Quickshell or Qt 6)
 = gui: open the caster window
   rimokon gui                 open the caster window (library, queue, links)
 = library: a Jellyfin or Plex library to cast from | zsh: a Jellyfin, Plex or DLNA library to cast from
@@ -294,7 +294,7 @@ debugging.
   rimokon mpris               show TV playback and casting as a media player (MPRIS), so
                               media keys and the desktop's player widget control the TV
 = palette: search saved rooms, apps, shows and scenes on Linux
-  rimokon palette             search rooms, apps, shows and scenes on Linux (Quickshell)
+  rimokon palette             search rooms, apps, shows and scenes on Linux (Quickshell or Qt 6)
   rimokon palette --json      list local choices without connecting to a device
   rimokon palette --run ID [--confirm]
                               recheck a choice and run it; confirm multiple targets

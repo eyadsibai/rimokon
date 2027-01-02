@@ -139,7 +139,7 @@ you’ve left alone. Add `--keep` to leave the room as it is.
 
 On Linux, [`rimokon palette`](docs/omarchy-and-mac.md#find-a-room-app-show-or-scene) searches your rooms, favourite apps, saved shows and scenes by keyboard.
 
-On Linux Rimokon has a remote app (`rimokon remote --window`, with [Quickshell](https://quickshell.org)), which the [Omarchy](https://omarchy.org) bar widget opens, and on a Mac a menu-bar app, each with a full remote (a touchpad, typing, YouTube search) and a caster window. A remote app for Linux that doesn't need Quickshell is planned ([#162](https://github.com/eyadsibai/rimokon/issues/162)):
+On Linux Rimokon has a remote app (`rimokon remote --window`), which runs on [Quickshell](https://quickshell.org) or on your system's own Qt 6. The [Omarchy](https://omarchy.org) bar widget opens it too. And on a Mac it has a menu-bar app. Each has a full remote (a touchpad, typing, YouTube search) and a caster window:
 
 <table align="center">
   <tr>
@@ -263,7 +263,7 @@ Each kind has a page with what to switch on first, how to pair it and the usual 
 | Turn on from the laptop | ✅ | ✅ | ✅ most models | ✅ from sleep | Roku TVs; a player is always on | Casting turns the TV on (HDMI-CEC) | No | ✅ | The TV's "Turn on via Wi-Fi / network standby" setting, or CEC on in its settings |
 | Typing into the TV's search boxes | ✅ | No | ✅ | ✅ unaccented letters, digits and signs | ✅ | No | No | No | Nothing extra |
 | Talk to it through this computer's microphone (`rimokon voice`) | No | No | Those that listen, tried on a simulator only | No | No | No | No | No | Linux, and `pw-record` or `arecord` ([more](docs/using-beam.md#talking-to-an-android-tv)) |
-| Remote window on Linux | ✅ (touchpad too) | ✅ (keys) | ✅ (touchpad moves the focus) | ✅ (touchpad moves the focus) | ✅ (keys) | No | No | ✅ (keys) | Quickshell |
+| Remote window on Linux | ✅ (touchpad too) | ✅ (keys) | ✅ (touchpad moves the focus) | ✅ (touchpad moves the focus) | ✅ (keys) | No | No | ✅ (keys) | Quickshell or Qt 6 |
 | YouTube playback | ✅ with live position and seeking | ✅ | ✅ | ✅ | ✅ with its YouTube channel | ✅ in its YouTube app, with position and seeking | No | No | Nothing extra |
 | What's playing and where, in any app, and seeking (`rimokon tv playing`, `seek`) | YouTube only | No | ✅ with ADB (no length, so no seek bar; seeks in the app's steps) | ✅ (no length, so no seek bar; seeks in the app's steps) | No | No | No | No | Android TV: network debugging (ADB) |
 | List the installed apps, open any by name | ✅ | Some models | ✅ with ADB (without it, the apps Rimokon knows) | ✅ | ✅ | No | No | No | Android TV: network debugging (ADB) |
@@ -361,7 +361,7 @@ The flake (for Linux on x86_64 and aarch64, and for a Mac with an M1 or newer) b
 
 ### On Ubuntu, Debian or Fedora
 
-Download the `.deb` (Ubuntu, Debian) or `.rpm` (Fedora) for your computer from the [release page](https://github.com/eyadsibai/rimokon/releases/latest), and follow [these steps](docs/install.md#ubuntu-debian-fedora). They also say how to change over from a source install. The remote and caster windows need Quickshell, and Ubuntu 24.04 has no package for that.
+Download the `.deb` (Ubuntu, Debian) or `.rpm` (Fedora) for your computer from the [release page](https://github.com/eyadsibai/rimokon/releases/latest), and follow [these steps](docs/install.md#ubuntu-debian-fedora). They also say how to change over from a source install. The remote and caster windows are in them, and what those need is installed along with them.
 
 Nix (above), [Homebrew on Linux](https://docs.brew.sh/Homebrew-on-Linux) (`brew install eyadsibai/tap/rimokon`) and the source work too.
 

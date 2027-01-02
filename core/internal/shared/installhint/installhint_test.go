@@ -54,7 +54,7 @@ func TestUnknownHostHint(t *testing.T) {
 }
 
 func TestMacHintsNeverSuggestPacman(t *testing.T) {
-	for _, commands := range []Commands{ADB, CEC, MPV, FFmpeg, YTDLP, sunshine, Hyprland, WebOSDevManager} {
+	for _, commands := range []Commands{ADB, CEC, MPV, FFmpeg, YTDLP, sunshine, Hyprland, WebOSDevManager, Qt} {
 		if got := commands.forSystem(macOS); got == "" || strings.Contains(got, "pacman") {
 			t.Errorf("macOS hint: %q", got)
 		}
@@ -103,7 +103,7 @@ func TestUnknownHostHyprlandKeepsTheGuide(t *testing.T) {
 }
 
 // The guide has the program's own commands for the windows, word for word, and on Debian and Ubuntu they bring
-// each part of Qt that the windows use: Quickshell's package has only the first of them.
+// each part of Qt that the windows use.
 func TestTheGuideGetsTheWindowsTheSameWay(t *testing.T) {
 	read := func(file string) string {
 		text, err := os.ReadFile(file)
@@ -127,9 +127,10 @@ func TestTheGuideGetsTheWindowsTheSameWay(t *testing.T) {
 		t.Error("the windows import nothing of Qt")
 	}
 	for name, release := range map[string]string{
-		"Fedora": "ID=fedora\nVERSION_ID=45\n", "Debian 13": "ID=debian\nVERSION_ID=\"13\"\n", "Ubuntu 26.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"26.04\"\n",
+		"Arch": "ID=arch\n", "Fedora": "ID=fedora\nVERSION_ID=45\n", "Debian 13": "ID=debian\nVERSION_ID=\"13\"\n",
+		"Ubuntu 24.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n", "Ubuntu 26.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"26.04\"\n",
 	} {
-		hint := quickshellHint(release)
+		hint := windowsHint(release)
 		commands := regexp.MustCompile(`sudo [^&(]+`).FindAllString(hint, -1)
 		if len(commands) == 0 {
 			t.Errorf("%s: no command in %q", name, hint)
@@ -147,40 +148,49 @@ func TestTheGuideGetsTheWindowsTheSameWay(t *testing.T) {
 	}
 }
 
-// Each command here opened the windows in a clean container of that system (#773).
-func TestQuickshellHintGoesByTheRelease(t *testing.T) {
-	const noPackage = "has no package for it"
-	// Quickshell's package there doesn't bring them, and without them no window opens
-	const modules = "qml6-module-qtquick-controls qml6-module-qtquick-layouts"
+// The commands for Fedora, Debian 12 and 13 and testing, and Ubuntu 22.04, 24.04 and 26.04 opened the windows in a
+// clean container of that release, with these packages alone (#773, #162).
+func TestWindowsHintGoesByTheRelease(t *testing.T) {
+	const (
+		quickshell = "install quickshell"
+		qt         = "sudo apt install qml-qt6 "
+		neither    = "this release has neither. Without the window, use: rimokon web "
+	)
 	for _, tc := range []struct{ name, release, want string }{
 		{"Arch", "ID=arch\n", "sudo pacman -S quickshell"},
-		{"Fedora", "ID=fedora\nVERSION_ID=45\n", "sudo dnf install quickshell cascadia-mono-nf-fonts"},
-		{"Debian stable", "ID=debian\nVERSION_ID=\"13\"\n", "sudo apt install -t trixie-backports quickshell " + modules},
-		{"Debian testing", "ID=debian\nVERSION_CODENAME=forky\n", "sudo apt install quickshell " + modules + " ("},
-		{"an older Debian", "ID=debian\nVERSION_ID=\"12\"\n", "Debian 12 " + noPackage},
-		{"a Debian of one digit", "ID=debian\nVERSION_ID=\"9\"\n", "Debian 9 " + noPackage},
-		{"the Debian after it", "ID=debian\nVERSION_ID=\"14\"\n", "sudo apt install quickshell " + modules + " ("},
-		{"Ubuntu 25.10", "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"25.10\"\n", "Ubuntu 25.10 " + noPackage},
-		{"Ubuntu 24.04", "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n", "Ubuntu 24.04 " + noPackage},
-		{"Ubuntu 26.04", "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"26.04\"\n", "ppa:avengemedia/danklinux && sudo apt install quickshell " + modules},
-		{"Mint", "ID=linuxmint\nID_LIKE=\"ubuntu debian\"\nVERSION_ID=\"22.3\"\n", "https://quickshell.org/"},
+		{"Fedora", "ID=fedora\nVERSION_ID=45\n", "sudo dnf " + quickshell},
+		{"Debian stable", "ID=debian\nVERSION_ID=\"13\"\n", qt},
+		{"Debian testing", "ID=debian\nVERSION_CODENAME=forky\n", qt},
+		{"the Debian before it", "ID=debian\nVERSION_ID=\"12\"\n", qt},
+		{"an older Debian", "ID=debian\nVERSION_ID=\"11\"\n", neither},
+		{"a Debian of one digit", "ID=debian\nVERSION_ID=\"9\"\n", neither},
+		{"Ubuntu 20.04", "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"20.04\"\n", neither},
+		{"Ubuntu 22.04", "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"22.04\"\n", " qt6-wayland qt6-qpa-plugins"},
+		{"Ubuntu 24.04", "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n", qt},
+		{"Ubuntu 26.04", "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"26.04\"\n", qt},
+		{"Mint", "ID=linuxmint\nID_LIKE=\"ubuntu debian\"\nVERSION_ID=\"22.3\"\n", qt},
 		{"NixOS", "ID=nixos\n", "nix profile install nixpkgs#quickshell"},
 		{"another system", "ID=other\n", "https://quickshell.org/"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got := quickshellHint(tc.release)
-			if !strings.Contains(got, tc.want) || strings.Contains(got, "\n") {
+			if got := windowsHint(tc.release); !strings.Contains(got, tc.want) || strings.Contains(got, "\n") {
 				t.Errorf("got %q, want %q in it", got, tc.want)
 			}
-			// No package there has every icon (fonts-nerd-symbols lacks Netflix, YouTube and Plex): the
-			// guide says where the font is
-			if strings.Contains(tc.want, modules) && !strings.Contains(got, "docs/install.md#ubuntu-debian-fedora") {
-				t.Errorf("%q doesn't point to the guide", got)
-			}
-			// Without a package, there's still a remote
-			if strings.Contains(tc.want, noPackage) && !strings.Contains(got, "rimokon web") {
-				t.Errorf("%q doesn't name another remote", got)
-			}
 		})
+	}
+}
+
+// Each list opened the windows in a clean container of that release, with these packages alone (#162).
+func TestQtHintGoesByTheRelease(t *testing.T) {
+	for release, want := range map[string]string{
+		"ID=arch\n":                         "sudo pacman -S qt6-declarative qt6-websockets",
+		"ID=fedora\nVERSION_ID=45\n":        "sudo dnf install qt6-qtdeclarative-devel qt6-qtwebsockets-devel",
+		"ID=debian\nVERSION_ID=\"13\"\n":    Qt.Debian,
+		"ID=ubuntu\nVERSION_ID=\"24.04\"\n": Qt.Debian,
+		"ID=ubuntu\nVERSION_ID=\"22.04\"\n": Qt.Debian + " qt6-qpa-plugins",
+	} {
+		if got := qtHint(release); got != want {
+			t.Errorf("%q: %q, not %q", release, got, want)
+		}
 	}
 }

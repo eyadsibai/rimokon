@@ -30,8 +30,9 @@ optdepends=(
   'qrencode: a QR code for the phone remote (rimokon web)'
   'libpulse: pause the TV during a call, and move the sound to Bluetooth or the wireless screen (pactl)'
   'soco-cli: extended rimokon sonos commands'
-  'quickshell: the remote and caster windows (rimokon remote --window, rimokon cast --window)'
-  'ttf-jetbrains-mono-nerd: icon glyphs in the standalone remote and caster windows'
+  'quickshell: the remote and caster windows and the palette (rimokon remote --window, rimokon cast --window, rimokon palette)'
+  'libnotify: the remote window says where a screenshot went (notify-send)'
+  'wl-clipboard: the remote window copies a screenshot (wl-copy)'
 )
 # beam-tv and beam-tv-bin are the packages from before the new name: this one takes their place.
 provides=("rimokon=$pkgver")

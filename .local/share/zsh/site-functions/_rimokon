@@ -580,7 +580,7 @@ _rimokon_main() {
       elif [[ $words[i+1] == search && $PREFIX == -* ]]; then
         compadd -- --on-tv --stdin
       fi ;;
-    remote) # rimokon remote, or rimokon remote --window [--toggle | --check] (Linux, with Quickshell)
+    remote) # rimokon remote, or rimokon remote --window [--toggle | --check] (Linux, with Quickshell or Qt 6)
       if (( n == 1 )); then compadd -- --window
       elif (( n == 2 )) && [[ $words[i+1] == --window ]]; then compadd -- --toggle --check; fi ;;
     cast) # rimokon cast <file|dir|url>... plays; rimokon cast pause, next, ... are cast's own

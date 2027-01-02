@@ -184,6 +184,9 @@ type smoke struct {
 
 func needQuickshell(t *testing.T) string {
 	t.Helper()
+	if underPlainQt() {
+		return plainQt(t)
+	}
 	qs, err := exec.LookPath("qs")
 	if err != nil {
 		qs, err = exec.LookPath("quickshell")
@@ -232,6 +235,7 @@ func newSmoke(t *testing.T) *smoke {
 	s.write("cast", fakeCast, 0755)
 	s.write("status.json", fakeStatus, 0600)
 	s.write("calls.log", "", 0600)
+	s.write("config/rimokon/scenes/movie", "off\n", 0600) // fakeStatus has it, and on plain Qt the windows may only run one that's there
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen:configfile=" + filepath.Join(home, "screen.json"), "LANG=C.UTF-8",
@@ -671,6 +675,9 @@ func TestReviewReopenDuringAcceptedAction(t *testing.T) {
 
 func (s *smoke) copies() ([]int, error) {
 	s.t.Helper()
+	if underPlainQt() {
+		return s.plainCopies()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, s.qs, "-p", s.app, "list", "-j")
@@ -757,6 +764,10 @@ func (s *smoke) killDetached(pid int) error {
 func (s *smoke) withFixtureCommands() {
 	s.t.Helper()
 	s.copyApp()
+	if underPlainQt() {
+		s.plainFixtures()
+		return
+	}
 	// The program that opens the window comes first on the app's PATH. In this scratch copy the app runs a
 	// stand-in by another name, so that nothing it does is real.
 	s.write("bin/rimokon-fixture", fakeRimokon, 0755)
@@ -804,9 +815,8 @@ func TestTwoOpensStartOne(t *testing.T) {
 			t.Fatalf("concurrent open: %v %s", err, outputs[i].String())
 		}
 	}
-	if got, err := s.copies(); err != nil || len(got) != 1 {
-		t.Fatalf("want one Quickshell copy, got %v (%v)", got, err)
-	}
+	// The one that came second may still be about to end
+	s.until("one copy of the app", func() bool { got, err := s.copies(); return err == nil && len(got) == 1 })
 	state, err := s.ipc("state")
 	if err != nil {
 		t.Fatal(err)
@@ -891,6 +901,7 @@ func TestReviewFailedMuteCancelsQueuedVolumeDebounce(t *testing.T) {
 }
 
 func TestReviewDetachedListFailureIsDiagnosed(t *testing.T) {
+	quickshellOnly(t, "its own list of the copies that run")
 	s := newSmoke(t)
 	s.write("bin/broken-qs", "#!/bin/sh\necho fixture-list-failure >&2\nexit 17\n", 0755)
 	s.qs = filepath.Join(s.home, "bin/broken-qs")
@@ -920,6 +931,7 @@ func TestReviewDetachedCleanupRefusesUnownedProcess(t *testing.T) {
 // only shell on PATH is the fixture that records calls even when the bar is
 // missing, and nothing reaches a device or the actual desktop.
 func TestSmokeLiveVolumeCrossesTheSplit(t *testing.T) {
+	quickshellOnly(t, "Omarchy's bar, which is Quickshell's")
 	s := newSmoke(t)
 	s.withProbes()
 	s.write(".local/state/omarchy/current/theme/colors.toml", "foreground = \"#c0caf5\"\nbackground = \"#1a1b26\"\n", 0600)

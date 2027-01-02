@@ -538,7 +538,7 @@ complete -c rimokon -n '__rimokon_at youtube 0' -l stdin -d 'The link from stdin
 complete -c rimokon -n '__rimokon_at youtube; and contains -- (__rimokon_args)[2] search' -l on-tv -d 'Show the results on the TV (LG)'
 complete -c rimokon -n '__rimokon_at youtube; and contains -- (__rimokon_args)[2] search' -l stdin -d 'The search from stdin'
 complete -c rimokon -n '__rimokon_at cast 0' -a "$__rimokon_cast_cmds" -d 'Queue command'
-complete -c rimokon -n '__rimokon_at remote 0; or __rimokon_at cast 0' -l window -d 'In a window of its own (Linux, with Quickshell)'
+complete -c rimokon -n '__rimokon_at remote 0; or __rimokon_at cast 0' -l window -d 'In a window of its own (Linux, with Quickshell or Qt 6)'
 complete -c rimokon -n '__rimokon_at remote 1; or __rimokon_at cast 1; and contains -- (__rimokon_args)[2] --window' -l toggle -d 'Close it when it is open'
 complete -c rimokon -n '__rimokon_at remote 1; or __rimokon_at cast 1; and contains -- (__rimokon_args)[2] --window' -l check -d 'Say whether it can open here'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -F

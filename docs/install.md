@@ -25,8 +25,7 @@ Only the bar widget needs Omarchy. Pick the parts that match your setup:
 | …plus `adb`, and network debugging on an Android TV | Screenshots, every app on the TV's home screen, what's playing and seeking ([network debugging](using-beam.md#android-tv-network-debugging-adb)) |
 | …plus any desktop with MPRIS (GNOME, KDE, Hyprland with playerctl) | Media keys and the desktop's player widget control the TV (`rimokon mpris`) |
 | Linux, and a TV plugged into this computer by HDMI, with a CEC adapter (below) and `libcec` | The TV's power, volume and keys, and switching it to this computer, with no network (HDMI-CEC). No apps, YouTube, typing or casting |
-| …plus [Quickshell](https://quickshell.org) ([how to get it](#ubuntu-debian-fedora) on Ubuntu, Debian and Fedora) | The remote and caster windows (`rimokon remote --window`, `rimokon cast --window`). A remote app that doesn't need Quickshell is planned ([#162](https://github.com/eyadsibai/rimokon/issues/162)) |
-| An optional Nerd Font on standalone Linux (for example `ttf-jetbrains-mono-nerd` on Arch) | Icon glyphs in the remote and caster windows; Omarchy already includes a suitable font |
+| …plus [Quickshell](https://quickshell.org), or Qt 6 from [your system's own packages](#ubuntu-debian-fedora) | The remote and caster windows (`rimokon remote --window`, `rimokon cast --window`) and the palette (`rimokon palette`) |
 | …plus Omarchy (4.6 or newer) | The `eyad.rimokon` bar widget, which opens those windows, and the TV submenu |
 | Instead of Linux: a Mac with an M1 or newer, and macOS 13 or newer | The remote, casting (with hardware encoding), scenes, and the [menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app). Not the wireless screen or media keys |
 
@@ -39,7 +38,7 @@ Packages:
 
 Rimokon and `rimokon doctor` suggest how to install a missing tool on your system. If Rimokon can't identify your distribution, it shows the commands it knows for that tool.
 
-The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg. The `.deb` and `.rpm` recommend FFmpeg and yt-dlp.
+The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg. The `.deb` and `.rpm` recommend FFmpeg, yt-dlp and [what the windows run on](#ubuntu-debian-fedora).
 
 ### What each program is for
 
@@ -63,6 +62,7 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `pactl` | optional: [pausing the TV during a call](using-beam.md#pause-the-tv-during-a-call), and moving this computer's sound to a Bluetooth device or the wireless screen (Linux). It's in `pulseaudio-utils` on Debian, Ubuntu and Fedora | `libpulse` | — | — |
 | `ufw` | optional: `rimokon firewall` | `ufw` | — | — |
 | `mpv` | optional: `rimokon peek`, watching the TV's screen | `mpv` | `mpv` | — |
+| `notify-send`, `wl-copy` | optional: the screenshot button of the Linux remote says where the picture is, and copies it | `libnotify`, `wl-clipboard` | — | — |
 | `ssh` | optional: `rimokon devmode fetch` reads LG Developer Mode's token, `rimokon devmode install moonlight` installs Moonlight | `openssh` | built in | — |
 | `qrencode` | optional: the QR code `rimokon web` shows | `qrencode` | `qrencode` | — |
 | `sonos` (soco-cli) | optional: `rimokon sonos` commands beyond volume, relative volume, mute, playback, state, play, pause, stop and track (with [volume limits](configuration.md#volume-limits) for a Sonos, only those that read) | `soco-cli` | — | — |
@@ -141,20 +141,22 @@ Was it v0.13.0 or older? Its commands and services may have the old names: [Comi
 
 **What's in them:** the program, tab completion, the agent skill and two user services, which are off until you turn them on: the media keys (`systemctl --user enable --now rimokon-mpris.service`) and the renewal of LG's Developer Mode (`systemctl --user enable --now rimokon-devmode-renew.timer`).
 
-**The remote and caster windows** (`rimokon remote --window` and `rimokon cast --window`) are in the packages since v0.14.0. They need [Quickshell](https://quickshell.org) and a font for their icons, which you install yourself:
+**The remote and caster windows** (`rimokon remote --window` and `rimokon cast --window`) and the palette (`rimokon palette`) are in the packages since v0.14.0. What they run on comes along as recommended packages: [Quickshell](https://quickshell.org) on Fedora, and Qt 6's own `qml` command with the modules that the windows use on Ubuntu and Debian, which have no package for Quickshell. The windows are the same on both. Your desktop then also shows Rimokon among its apps.
 
-| System | How to get them |
+If you installed without the recommended packages, or from source, this brings what the windows need:
+
+| System | Command |
 |---|---|
-| Fedora | `sudo dnf install quickshell cascadia-mono-nf-fonts` |
-| Debian 13 | Turn on [Debian's backports](https://backports.debian.org/Instructions/), then `sudo apt install -t trixie-backports quickshell qml6-module-qtquick-controls qml6-module-qtquick-layouts`, and the font below |
-| Ubuntu 26.04 | `sudo add-apt-repository ppa:avengemedia/danklinux`, then `sudo apt install quickshell qml6-module-qtquick-controls qml6-module-qtquick-layouts`, and the font below. The archive isn't Ubuntu's: it's the one [Quickshell's own guide](https://quickshell.org/docs/v0.3.2/guide/install-setup/) names. It stays on for later updates too; to take it off again: `sudo add-apt-repository --remove ppa:avengemedia/danklinux` |
-| Ubuntu 24.04 | There's no package of Quickshell for it |
+| Ubuntu 24.04 or newer, Debian 12 or newer | `sudo apt install qml-qt6 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtwebsockets qt6-wayland` |
+| Ubuntu 22.04 | The same, and `qt6-qpa-plugins` |
+| Fedora | `sudo dnf install quickshell` |
+| Arch | `sudo pacman -S quickshell` |
 
-The font, on Debian and Ubuntu: download [NerdFontsSymbolsOnly.tar.xz](https://github.com/ryanoasis/nerd-fonts/releases/latest/download/NerdFontsSymbolsOnly.tar.xz) and unpack it into `~/.local/share/fonts`. Without it, the windows show empty boxes in place of the icons. If no window opens although Quickshell is there, the two Qt modules (`qml6-module-…`) are missing.
+Beside a GNOME or KDE desktop on Ubuntu or Debian, Qt adds between 2 and 52 packages, 23 MB to download at most. If both Quickshell and Qt are there, the windows run on Quickshell. Without either you still have the remote in the terminal (`rimokon remote`), casting (`rimokon cast`) and `rimokon web`, a remote in the browser of your computer or phone.
 
-Once Quickshell is there, your desktop also shows Rimokon among its apps. Without it you still have the remote in the terminal (`rimokon remote`), casting (`rimokon cast`) and `rimokon web`, a remote in the browser of your computer or phone.
+**If a window doesn't open,** run `rimokon remote --window` in a terminal. It names the part that's missing and the command that brings it. `rimokon logs` has the rest.
 
-**FFmpeg and yt-dlp** come along as recommended packages. FFmpeg is needed for casting, and yt-dlp for web links and for listing YouTube search results. On a Fedora that hasn't been updated for a while, FFmpeg can stay out without a word: run `sudo dnf upgrade` before you install Rimokon, or `sudo dnf install ffmpeg-free` afterwards. To install without the two: `sudo apt install --no-install-recommends ./rimokon-linux-amd64.deb`, or `sudo dnf install --setopt=install_weak_deps=False ./rimokon-linux-amd64.rpm`. Ubuntu's and Debian's yt-dlp is often too old. If web links fail, put a [current one](https://github.com/yt-dlp/yt-dlp/releases/latest) (`yt-dlp_linux`, or `yt-dlp_linux_aarch64`) at `~/.local/bin/yt-dlp`, make it executable, and update it with `yt-dlp -U`.
+**FFmpeg and yt-dlp** come along as recommended packages too. FFmpeg is needed for casting, and yt-dlp for web links and for listing YouTube search results. On a Fedora that hasn't been updated for a while, FFmpeg can stay out without a word: run `sudo dnf upgrade` before you install Rimokon, or `sudo dnf install ffmpeg-free` afterwards. To install without any recommended package: `sudo apt install --no-install-recommends ./rimokon-linux-amd64.deb`, or `sudo dnf install --setopt=install_weak_deps=False ./rimokon-linux-amd64.rpm`. Ubuntu's and Debian's yt-dlp is often too old. If web links fail, put a [current one](https://github.com/yt-dlp/yt-dlp/releases/latest) (`yt-dlp_linux`, or `yt-dlp_linux_aarch64`) at `~/.local/bin/yt-dlp`, make it executable, and update it with `yt-dlp -U`.
 
 **To update,** install the file of the new release the same way. CI tries both packages in fresh Ubuntu 24.04, Debian stable and Fedora containers, on both kinds of computer.
 

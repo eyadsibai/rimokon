@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -243,6 +244,53 @@ func TestTheRemoteKeepsAHeightItWasGiven(t *testing.T) {
 	s.quit()
 }
 
+// A list on the window changes, and the desktop gives the window another size before it's drawn again. Qt before 6.5.3
+// still has the list's old buttons in its columns and rows then, though they're gone, and crashed: the remote opened on a
+// small screen and was gone at once (#162).
+func TestTheWindowsOutliveAListThatChangedAsTheyWereSized(t *testing.T) {
+	s := newSpeakerRemote(t)
+	s.write("status.json", strings.Replace(fakeStatus, `"tvs":[`, `"tvs":[{"id":"den","kind":"lg","host":"127.250.250.250"},`, 1), 0600)
+	s.write("apps.json", nineApps, 0600)
+	s.patch("shell.qml", "    function testHoldPad(): void {", `    function testShorter(surface: string): int {
+      let scope = surface === "cast" ? casterLoader.item : remoteLoader.item
+      let lists = [], add = function(item) {
+        if (item.itemAt !== undefined && item.contentItem === undefined && item.model.length > 0) lists.push(item)
+        for (let i = 0; i < item.children.length; i++) add(item.children[i])
+      }
+      add(scope.contentItem)
+      lists.forEach(list => list.model = Array.from(list.model).slice(1))
+      let wider = function() { scope.contentItem.Window.window.width += 10 }   // once what the lists had is gone
+      Qt.callLater(function() { Qt.callLater(wider) })
+      return lists.length
+    }
+    function testWidth(surface: string): real { return (surface === "cast" ? casterLoader.item : remoteLoader.item).contentItem.Window.window.width }
+    function testHoldPad(): void {`)
+	s.start("remote")
+	s.waitFor("connection", func(state appState) bool { return state.Connected })
+	s.call("open", "cast")
+	s.waitFor("caster", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
+	s.sees("remote", "the apps", func(l looked) bool { return slices.Contains(l.Buttons, "Nine") })
+	for surface, least := range map[string]int{"remote": 3, "cast": 3} { // apps, scenes and tabs; sources, TVs and subtitles
+		width := func() float64 {
+			out, err := s.ipc("testWidth", surface)
+			w, _ := strconv.ParseFloat(out, 64)
+			if err != nil {
+				t.Fatalf("the %s window after a list on it changed: %v, %q\n%s", surface, err, out, s.log())
+			}
+			return w
+		}
+		before := width()
+		for round := range 3 {
+			out, err := s.ipc("testShorter", surface)
+			if n, _ := strconv.Atoi(out); err != nil || round == 0 && n < least {
+				t.Fatalf("%s: %q lists (%v)\n%s", surface, out, err, s.log())
+			}
+			s.until("the new size", func() bool { return width() == before+float64(10*(round+1)) })
+		}
+	}
+	s.quit()
+}
+
 // Who plays along has its own room, for as long as it's shown. In a window with a given height it's below the
 // other controls, and they stay where they are.
 func TestTheRemoteMakesRoomForTheGroup(t *testing.T) {
@@ -413,6 +461,59 @@ func TestTheCasterFitsALowScreen(t *testing.T) {
 			if got, err := s.ipc("testCaster"); err != nil || got != want {
 				t.Errorf("on a screen %d high the caster is %q (%v), want %q", screen, got, err, want)
 			}
+			s.quit()
+		})
+	}
+}
+
+// A TV's line in a broadcast that takes two lines has the room for both, whatever came into the window together with it.
+// Qt 6.4 forgot that when a layout had looked at a new list before the window was drawn (plain/qs/Rimokon/Repeater.qml).
+func TestALineOfABroadcastHasItsRoom(t *testing.T) {
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			s := newControls(t, "LANGUAGE="+lang)
+			words := appWords(t, lang)
+			const wrong = "The TV doesn't answer. Check that it's on, and on the same network as this computer."
+			s.says("cast", `{"state":"starting","title":"a","index":0,"position":0,"duration":0,"queue":[{"title":"a"}],"group":[`+
+				`{"name":"living_room","kind":"lg","state":"error","message":"`+wrong+`"},{"name":"den","kind":"lg","state":"connecting"}]}`)
+			two, one := "living room · "+words["cast.tv.error"].(string)+" · "+wrong, "den · "+words["cast.tv.connecting"].(string)
+			s.sees("cast", "two lines for "+two, func(l looked) bool {
+				return l.Places[one].Height > 0 && l.Places[two].Height > 1.5*l.Places[one].Height
+			})
+			s.quit()
+		})
+	}
+}
+
+// What comes into the open caster has a place of its own: a library, more TVs to play on, a broadcast. Qt 6.4 laid such a
+// row on the next one, as it isn't done with all of a new window's layouts (plain/Quickshell/FloatingWindow.qml).
+func TestWhatComesIntoTheCasterHasItsPlace(t *testing.T) {
+	for _, library := range []bool{false, true} {
+		t.Run(fmt.Sprintf("with a library %t", library), func(t *testing.T) {
+			t.Parallel()
+			s := newPerson(t, fakeStatus)
+			s.edit("shell.qml", "    function testLeaveBox(", "    function testRefresh(): void { media.refresh() }\n    function testLeaveBox(")
+			if library {
+				s.rimokonIs(noLibraries, aLibrary)
+			}
+			s.at = "cast"
+			s.opens()
+			placed := func(what string, want func(looked) bool) {
+				t.Helper()
+				l := s.sees("cast", what, func(l looked) bool { return want(l) && slices.Contains(l.Buttons, "nas") == library })
+				if on := l.covered(); len(on) > 0 {
+					t.Errorf("with %s these lie on one another:\n%s", what, strings.Join(on, "\n"))
+				}
+			}
+			placed("its videos", func(l looked) bool { return l.text("Holiday") })
+			s.write("status.json", replaceOne(t, fakeStatus, `"host":"127.250.250.250"}]`, `"host":"127.250.250.250"},`+
+				`{"id":"den","kind":"lg","host":"127.250.250.251","can_cast":true}]`), 0600)
+			s.call("testRefresh")
+			placed("a second TV", func(l looked) bool { return slices.Contains(l.Buttons, "den") })
+			s.says("cast", `{"state":"playing","title":"Holiday","index":0,"position":5,"duration":60,"queue":[{"title":"Holiday"}],"group":[`+
+				`{"name":"living_room","kind":"lg","state":"playing"},{"name":"den","kind":"lg","state":"connecting"}]}`)
+			placed("a broadcast", func(l looked) bool { return l.text("den · connecting") })
 			s.quit()
 		})
 	}

@@ -89,6 +89,7 @@ var kindNames = []struct {
 		"cli/soco.go beam.soco: sonos sonos",
 		"web/actions.go Beam.media: sonos",
 		"demo/commands.go authorize: sonos",
+		"qthost/allowed.go commands: sonos",
 		"shared/rimokonlog/rimokonlog.go commands: sonos",
 		"shared/rimokonlog/rimokonlog.go Name: sonos",
 	}},

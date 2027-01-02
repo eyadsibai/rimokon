@@ -53,7 +53,7 @@ Item {
         elide: Text.ElideRight
         // What went wrong, and what to do about it, doesn't fit on one line
         wrapMode: Text.Wrap
-        maximumLineCount: pipe.why !== "" || pipe.error !== "" || pipe.keyError !== "" || remote.svc.lastError !== "" ? 8 : 1
+        maximumLineCount: pipe.why !== "" || pipe.error !== "" || pipe.keyError !== "" || remote.svc.lastError !== "" ? 10 : 1
         text: remote.speakerMode ? remote.svc.lastError || remote.svc.actionStatus || remote.svc.speakerState
             : pipe.waking && (pipe.tvOff || !pipe.connected) ? strings.t("remote.status.waking")
             : pipe.why !== "" && (pipe.why !== "other" || pipe.error === "") ? strings.t("remote.why." + pipe.why, strings.t("remote.why.other"))

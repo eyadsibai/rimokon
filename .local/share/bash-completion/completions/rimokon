@@ -262,7 +262,7 @@ _rimokon() {
       elif [[ ${COMP_WORDS[i+1]} == search && $_rimokon_cur == -* ]]; then
         _rimokon_reply "--on-tv --stdin"
       fi ;;
-    remote) # rimokon remote, or rimokon remote --window [--toggle | --check] (Linux, with Quickshell)
+    remote) # rimokon remote, or rimokon remote --window [--toggle | --check] (Linux, with Quickshell or Qt 6)
       if ((n == 1)); then _rimokon_reply "--window"; elif ((n == 2)) && [[ ${COMP_WORDS[i+1]} == --window ]]; then _rimokon_reply "--toggle --check"; fi ;;
     cast) # rimokon cast <file|dir|url>... plays; rimokon cast pause, next, ... are cast's own
       if ((n == 2)) && [[ ${COMP_WORDS[i+1]} == --window ]]; then

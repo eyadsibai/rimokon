@@ -25,7 +25,7 @@ var promises = []*regexp.Regexp{
 }
 
 // planned are things that pages mention before they exist. Each sentence with one of them has to call it planned.
-var planned = []string{"doesn't need Quickshell", "Windows tray"}
+var planned = []string{"Windows tray"}
 
 var calledPlanned = regexp.MustCompile(`\b(planned|future|is next|preview|isn't supported yet)\b`)
 
