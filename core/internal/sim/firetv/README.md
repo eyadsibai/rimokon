@@ -2,7 +2,7 @@
 
 A simulated Fire TV with "ADB Debugging" on, for testing Rimokon's Fire TV support ([#15](https://github.com/eyadsibai/rimokon/issues/15)) without one. It speaks the device's side of ADB over TCP, on a loopback address only. Nothing shipped uses it, and it never runs anything on this computer.
 
-`Start(Options{})` is a Fire TV Stick with Fire OS 7 on port 5555. `Set` changes what it is (`fire_os` 5, 6, 7, 8 or 14, `kind` "stick" or "set"), how it is (`power`, `app`, `volume`, `playing`) and how it behaves (`prompt`, `debugging`, `slow_ms`, `breaks`, `missing`, `hold`). `State` gives all that, and what was done to it. `sim.go` has every name. What the TV was asked and doesn't know is in `State().Unknown`: a test wants that to be empty.
+`Start(Options{})` is a Fire TV Stick with Fire OS 7 on port 5555. `Set` changes what it is (`fire_os` 5, 6, 7, 8 or 14, `kind` "stick" or "set"), how it is (`power`, `app`, `volume`, `playing`) and how it behaves (`prompt`, `debugging`, `slow_ms`, `breaks`, `missing`, `ignores`, `hold`). `State` gives all that, and what was done to it. `sim.go` has every name. What the TV was asked and doesn't know is in `State().Unknown`: a test wants that to be empty.
 
 ## Where its answers are from
 
@@ -13,6 +13,7 @@ It was written from the sources below, not from a real Fire TV. What only a real
 - **Which Android a Fire OS is**: Amazon's [Fire OS overview](https://developer.amazon.com/docs/fire-tv/fire-os-overview.html). The models are from its [table of devices](https://developer.amazon.com/docs/device-specs/device-specifications-comparison-table.html), and `amazon.hardware.fire_tv` from its page about [identifying a Fire TV](https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html).
 - **`dumpsys power`, `audio`, `activity activities` and `media_session`, `input`, `media volume`, `cmd media_session`, `cmd package query-activities`, `monkey`**: the code of AOSP 5.1, 7.1, 9, 11 and 14 that prints them. The apps, their activities and the numbers are made up, but for the packages' names.
 - **What HOME and the volume keys of a stick do to the TV it's plugged into** (HDMI-CEC): AOSP's `PhoneWindowManager` and `AudioService` of Android 9 and 11.
+- **What ends the mute**: a level other than 0, volume up, and on a TV set from Android 7 on volume down too: AOSP's `AudioService` of Android 5.1, 7.1, 9 and 11.
 - **That these commands work on real Fire TVs**: [python-androidtv](https://github.com/JeffLIrion/python-androidtv), which Home Assistant uses with them. `--pct-syskeys 0` is its too.
 - **How it shows itself on a network**: Amazon's page about [DIAL](https://developer.amazon.com/docs/fire-tv/dial-integration.html) for the search, and [a report with one Fire TV's description](https://github.com/GuruProduction/GURUbyUnusLumen/issues/243) for the description's fields.
 

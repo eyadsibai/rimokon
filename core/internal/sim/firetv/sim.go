@@ -115,6 +115,7 @@ type TV struct {
 	SlowMS      int      `json:"slow_ms"`      // what each command takes
 	Breaks      string   `json:"breaks"`       // the next command's output: "half" is cut, and the TV is silent; "gone" ends the connection there
 	Missing     []string `json:"missing"`      // commands that fail, by how they start ("dumpsys audio")
+	Ignores     []int    `json:"ignores"`      // keys that do nothing
 	NoPicture   bool     `json:"no_picture"`   // screencap says an error, not a picture
 }
 
@@ -150,7 +151,7 @@ var defaultApps = []App{
 	{"org.example.service", ".Hidden", nil, false}, // it has no entry in the launcher
 }
 
-// Amazon's table of devices has these, by Fire OS version.
+// Amazon's table of devices has these, by Fire OS version. None of its sticks has Fire OS 14 yet.
 var models = map[string]map[int]string{
 	"stick": {5: "AFTT", 6: "AFTMM", 7: "AFTSSS", 8: "AFTKM", 14: "AFTKM"},
 	"set":   {5: "AFTRS", 6: "AFTEAMR311", 7: "AFTTIFF43", 8: "AFTDEC012E", 14: "AFTFO8B359"},
@@ -158,6 +159,9 @@ var models = map[string]map[int]string{
 
 // android is the Android version that a Fire OS version is made of.
 var android = map[int]string{5: "5.1.1", 6: "7.1.2", 7: "9", 8: "11", 14: "14"}
+
+// api is its API level.
+var api = map[int]string{5: "22", 6: "25", 7: "28", 8: "30", 14: "34"}
 
 func (tv *TV) model() string {
 	if tv.Model != "" {
@@ -241,7 +245,7 @@ func start(opts Options) (*Sim, error) {
 		done: make(chan struct{}), st: State{Keys: []int{}, Launches: []string{}, Lines: []string{}, Unknown: []string{},
 			TV: TV{FireOS: 7, Kind: "stick", Name: "Simulated Fire TV", MAC: simulatedMAC, Serial: simulatedSerial, FireTV: true,
 				Apps: slices.Clone(defaultApps), Power: "Awake", App: launcher, Volume: 10, MaxLoud: 15, OtherOn: true, OtherLoud: 20,
-				Missing: []string{}, Debugging: true, Prompt: Ignored}}}
+				Missing: []string{}, Ignores: []int{}, Debugging: true, Prompt: Ignored}}}
 	l, err := simkit.Listen(opts.Host, 0)
 	if err != nil {
 		return nil, err

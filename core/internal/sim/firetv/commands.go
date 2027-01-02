@@ -33,6 +33,8 @@ func (s *Sim) android(words []string) (r reply, known bool) {
 		return s.property(words[1])
 	case is("cat", "/proc/uptime"):
 		return says(fmt.Sprintf("%.2f 1234.56\n", s.uptime().Seconds())), true
+	case is("ip", "addr", "show"):
+		return s.addresses(""), true
 	case begins("ip", "addr", "show") && len(words) == 4:
 		return s.addresses(words[3]), true
 	case is("dumpsys", "power"):
@@ -116,18 +118,33 @@ func (s *Sim) property(name string) (r reply, known bool) {
 	}
 	v, known := map[string]string{
 		"ro.product.manufacturer": maker, "ro.product.model": s.st.model(),
-		"ro.build.version.release": android[s.st.FireOS], "ro.serialno": s.st.Serial,
+		"ro.build.version.release": android[s.st.FireOS], "ro.build.version.sdk": api[s.st.FireOS], "ro.serialno": s.st.Serial,
 	}[name]
 	return says(v + "\n"), known
 }
 
-// addresses is one interface's, as iproute2 writes it. The simulated TV is on Wi-Fi.
+// addresses is one interface's ("": each one's), as iproute2 writes it. The simulated TV is on Wi-Fi, and has a
+// socket for a cable too.
 func (s *Sim) addresses(name string) reply {
-	if name != "wlan0" {
+	const forever = "       valid_lft forever preferred_lft forever\n"
+	all := []struct{ name, text string }{
+		{"lo", "1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000\n" +
+			"    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n    inet 127.0.0.1/8 scope host lo\n" + forever},
+		{"eth0", "2: eth0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN group default qlen 1000\n" +
+			"    link/ether 02:00:00:00:00:e0 brd ff:ff:ff:ff:ff:ff\n"},
+		{"wlan0", "3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000\n" +
+			"    link/ether " + s.st.MAC + " brd ff:ff:ff:ff:ff:ff\n    inet " + s.Host() + "/24 brd 192.0.2.255 scope global wlan0\n" + forever},
+	}
+	out := ""
+	for _, i := range all {
+		if name == "" || name == i.name {
+			out += i.text
+		}
+	}
+	if out == "" {
 		return fails(1, `Device "`+name+`" does not exist.`)
 	}
-	return says(fmt.Sprintf("3: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000\n"+
-		"    link/ether %s brd ff:ff:ff:ff:ff:ff\n    inet %s/24 brd 192.0.2.255 scope global wlan0\n", s.st.MAC, s.Host()))
+	return says(out)
 }
 
 func (s *Sim) features() reply {
@@ -283,7 +300,9 @@ func (s *Sim) input(args []string) (r reply, known bool) {
 	}
 	for _, code := range codes {
 		s.st.Keys = append(s.st.Keys, code)
-		s.press(code)
+		if !slices.Contains(s.st.Ignores, code) {
+			s.press(code)
+		}
 	}
 	return reply{}, len(codes) > 0
 }

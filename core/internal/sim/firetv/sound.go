@@ -16,7 +16,7 @@ func (s *Sim) ownSpeaker() bool { return s.st.Kind == "set" }
 func (s *Sim) louder(by int) {
 	if s.ownSpeaker() {
 		s.st.Volume = min(max(0, s.st.Volume+by), s.st.MaxLoud)
-		if by > 0 {
+		if by > 0 || s.st.FireOS > 5 { // from Android 7, a set's volume down turns the sound on as well
 			s.st.Muted = false
 		}
 		return
@@ -80,7 +80,7 @@ func (s *Sim) setSound(args []string) (r reply, known bool) {
 		return reply{out: said, err: fmt.Sprintf("Error: invalid volume index %d for stream 3 (should be in [0..%d])\n", n, s.st.MaxLoud), code: 1}, true
 	}
 	if s.ownSpeaker() {
-		s.st.Volume = n
+		s.st.Volume, s.st.Muted = n, n == 0
 	}
 	return says(said), true
 }
