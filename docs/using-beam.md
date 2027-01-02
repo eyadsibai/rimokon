@@ -489,7 +489,7 @@ Your router may give a TV or speaker another address. When nothing answers at th
 
 This computer sees a device's MAC address in its own neighbour table, the list of who has which address in your network. What a device says of itself isn't enough. Rimokon saves the new address, and volume limits, schedules and casting go with the device. Another device gets no command.
 
-**If Rimokon doesn't find it,** run `rimokon setup`, or `rimokon setup <ip>` with the address that the device itself shows. If setup asks whether it's the one you have, or whether to replace it, say yes only if you recognise it. You need this:
+**If Rimokon doesn't find it,** run `rimokon setup`, or `rimokon setup <ip>` with the address that the device itself shows. For an LG or an Android TV, setup asks for a name: give the one that the TV has already. If setup asks whether it's the one you have, or whether to replace it, say yes only if you recognise it. You need this:
 
 - when the device went from Wi-Fi to a cable, or back, as it has another MAC address then (an Android TV is known by its key all the same),
 - when this computer's firewall drops the answer to the search,
