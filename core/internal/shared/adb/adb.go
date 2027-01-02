@@ -60,18 +60,67 @@ type Options struct {
 // is still starting.
 const maxRounds = 20
 
-// Dial connects to the TV at addr ("host:port").
+// again is how long after a try the key is tried anew while the TV asks. It's a variable for the tests.
+var again = 3 * time.Second
+
+// Dial connects to the TV at addr ("host:port"). While the TV asks, the key is tried on other connections too:
+// Android before 11 tells only the first one that asked, which can be another command's, but it knows the key from
+// then on.
 func Dial(ctx context.Context, addr string, o Options) (*Conn, error) {
-	c, err := dial(ctx, addr, o)
-	if o.Ask != nil && errors.Is(err, ErrUnanswered) && ctx.Err() == nil {
-		// Android before 11 tells only the first connection that asked, which can be another one. The key is
-		// saved all the same
-		o.Ask = nil
-		if c, again := dial(ctx, addr, o); again == nil {
+	ask := o.Ask
+	if ask == nil {
+		return dial(ctx, addr, o)
+	}
+	waiting, stop := context.WithCancel(ctx)
+	defer stop()
+	asks := make(chan struct{})
+	o.Ask = func() error {
+		if err := ask(); err != nil {
+			return err
+		}
+		close(asks)
+		return nil
+	}
+	quiet := o
+	quiet.Ask = nil
+	first := make(chan dialled, 1)
+	go func() {
+		c, err := dial(waiting, addr, o)
+		first <- dialled{c, err}
+	}()
+	select {
+	case got := <-first:
+		return got.conn, got.err
+	case <-asks:
+	}
+	for {
+		var got dialled
+		select {
+		case got = <-first:
+			if !errors.Is(got.err, ErrUnanswered) {
+				return got.conn, got.err
+			}
+		case <-time.After(again):
+		}
+		if c, err := dial(ctx, addr, quiet); err == nil {
+			stop()
+			if got.err == nil {
+				if got = <-first; got.conn != nil { // it was told as well
+					c.Close()
+					return got.conn, nil
+				}
+			}
 			return c, nil
 		}
+		if got.err != nil {
+			return nil, got.err
+		}
 	}
-	return c, err
+}
+
+type dialled struct {
+	conn *Conn
+	err  error
 }
 
 func dial(ctx context.Context, addr string, o Options) (*Conn, error) {
@@ -290,6 +339,9 @@ type Conn struct {
 	done    chan struct{}
 }
 
+// RemoteAddr is the address that the TV was reached at.
+func (c *Conn) RemoteAddr() net.Addr { return c.conn.RemoteAddr() }
+
 // Done is closed once the connection has ended, and Err is why (nil until then).
 func (c *Conn) Done() <-chan struct{} { return c.done }
 
@@ -396,10 +448,16 @@ type stream struct {
 	over    chan struct{} // closed once nothing more comes
 }
 
+// handing is how a write goes out, by what it's for (keypress.Link).
+type handing func(ctx context.Context, write func() error) error
+
 // run runs a service to its end, and gives what it wrote.
-func (c *Conn) run(ctx context.Context, service string, limit int) ([]byte, error) {
+func (c *Conn) run(ctx context.Context, service string, limit int, hand handing) ([]byte, error) {
 	if len(service) >= c.size || strings.ContainsRune(service, 0) {
 		return nil, fmt.Errorf("%w: a command of %d bytes", ErrTooMuch, len(service))
+	}
+	if ctx.Err() != nil {
+		return nil, context.Cause(ctx)
 	}
 	s := &stream{limit: limit, over: make(chan struct{})}
 	c.mu.Lock()
@@ -411,7 +469,7 @@ func (c *Conn) run(ctx context.Context, service string, limit int) ([]byte, erro
 	id := c.last
 	c.streams[id] = s
 	c.mu.Unlock()
-	err := c.link.Send(ctx, func() error { return c.write(message{open, id, 0, []byte(service + "\x00")}) })
+	err := hand(ctx, func() error { return c.write(message{open, id, 0, []byte(service + "\x00")}) })
 	if err == nil {
 		select {
 		case <-s.over:

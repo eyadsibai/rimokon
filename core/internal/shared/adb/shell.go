@@ -6,6 +6,8 @@ import (
 	"encoding/binary"
 	"strconv"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
 // Reply is what a command in the TV's shell said. A TV with Android 6 or older writes its errors among the rest.
@@ -22,15 +24,38 @@ const mark = "~rimokon "
 
 // Shell runs a line in the TV's shell, and waits for its end. Whatever isn't the line's own has to be quoted in
 // it. An error is the connection's or ctx's: a command that fails says so in Reply.
+//
+// It's for a line that does what a remote's press or typed text is for: that is handed over with it, and limits the
+// connection (keypress.Link).
 func (c *Conn) Shell(ctx context.Context, line string) (Reply, error) {
+	return c.shell(ctx, line, c.link.Send)
+}
+
+// Ask is Shell for any other line: a question, say. A press that has to know the answer first is still waiting
+// meanwhile, and the question ends once that's too late (keypress.ErrLate).
+func (c *Conn) Ask(ctx context.Context, line string) (Reply, error) {
+	ctx, cancel := keypress.Until(ctx)
+	defer cancel()
+	return c.shell(ctx, line, c.asks)
+}
+
+// asks writes what no press and no text is handed over with.
+func (c *Conn) asks(ctx context.Context, write func() error) error {
+	if keypress.IsPress(ctx) {
+		return c.link.Ask(write)
+	}
+	return write()
+}
+
+func (c *Conn) shell(ctx context.Context, line string, hand handing) (Reply, error) {
 	if c.v2 {
-		b, err := c.run(ctx, "shell,v2,raw:"+line, maxReply)
+		b, err := c.run(ctx, "shell,v2,raw:"+line, maxReply, hand)
 		if err != nil {
 			return Reply{}, err
 		}
 		return readFrames(b)
 	}
-	b, err := c.run(ctx, "shell:"+line+"\necho \""+mark+"$?\"", maxReply)
+	b, err := c.run(ctx, "shell:"+line+"\necho \""+mark+"$?\"", maxReply, hand)
 	if err != nil {
 		return Reply{}, err
 	}
@@ -39,7 +64,7 @@ func (c *Conn) Shell(ctx context.Context, line string) (Reply, error) {
 
 // Exec runs a line and gives the bytes that it writes, as they are, at most limit of them.
 func (c *Conn) Exec(ctx context.Context, line string, limit int) ([]byte, error) {
-	return c.run(ctx, "exec:"+line, limit)
+	return c.run(ctx, "exec:"+line, limit, c.asks)
 }
 
 // readFrames reads the shell's own protocol: frames of output (1), errors (2) and the exit status (3), which comes

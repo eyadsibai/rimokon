@@ -16,7 +16,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 // Making a key takes a while, so that the tests share two.
@@ -176,6 +178,41 @@ func TestNoPromptUnasked(t *testing.T) {
 	}
 }
 
+// A TV with Android before 11 tells only one connection that its question was answered. The others get in all the
+// same, and soon.
+func TestTwoCommandsAskAtOnce(t *testing.T) {
+	was := again
+	again = 10 * time.Millisecond
+	t.Cleanup(func() { again = was })
+	tv := start(t, map[string]any{"prompt": firetv.Ignored})
+	o := asking(ours())
+	o.Wait = time.Minute
+	in := make(chan error, 2)
+	began := time.Now()
+	for range 2 {
+		go func() {
+			c, err := Dial(t.Context(), tv.Addr(), o)
+			if err == nil {
+				_, err = c.Shell(t.Context(), "echo in")
+				c.Close()
+			}
+			in <- err
+		}()
+	}
+	for tv.State().Prompts < 2 {
+		time.Sleep(5 * time.Millisecond)
+	}
+	change(t, tv, map[string]any{"prompt": firetv.AllowedMute}) // somebody says OK, and neither hears of it
+	for range 2 {
+		if err := <-in; err != nil {
+			t.Error(err)
+		}
+	}
+	if took := time.Since(began); took > 30*time.Second {
+		t.Errorf("that took %v", took)
+	}
+}
+
 // Somebody gives up while the TV asks: that's over at once.
 func TestGivingUpWhileTheTVAsks(t *testing.T) {
 	tv := start(t, nil)
@@ -293,6 +330,55 @@ func TestTheTVLeaves(t *testing.T) {
 	}
 	if err := c.Close(); err != nil {
 		t.Errorf("closing it: %v", err)
+	}
+}
+
+// A press goes with the line that Shell runs, and isn't late any more however long that takes. What Ask asks for it
+// isn't its key yet: once it's too late, the question is given up, and Shell doesn't run its line any more.
+func TestThePressOfAKey(t *testing.T) {
+	gate := simkit.NewGate()
+	tv, err := firetv.Start(firetv.Options{Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort, Gate: gate})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tv.Close() })
+	c := connected(t, tv)
+	said := make(chan string, 9)
+	presses := keypress.New(func(what string) { said <- what })
+	defer presses.End()
+
+	change(t, tv, map[string]any{"slow_ms": 1500})
+	press := presses.At("one that takes long", time.Now())
+	if _, err := c.Shell(press.In(t.Context()), "input keyevent 19"); err != nil && !press.Late() { // (a slow computer's is late)
+		t.Errorf("while the TV takes long: %v", err)
+	}
+	press.Done()
+
+	change(t, tv, map[string]any{"slow_ms": 0, "clear": true, "hold": "answers"})
+	press = presses.At("one that waits", time.Now())
+	defer press.Done()
+	if _, err := c.Ask(press.In(t.Context()), "echo how loud"); !errors.Is(err, keypress.ErrLate) || !press.Late() {
+		t.Errorf("a question that nobody answers: %v, late: %t", err, press.Late())
+	}
+	for what := ""; what != "one that waits"; {
+		select {
+		case what = <-said:
+		case <-time.After(10 * time.Second):
+			t.Fatal("nobody was told")
+		}
+	}
+	if _, err := c.Ask(press.In(t.Context()), "echo again"); !errors.Is(err, keypress.ErrLate) {
+		t.Errorf("a question for a late press: %v", err)
+	}
+	if _, err := c.Shell(press.In(t.Context()), "input keyevent 24"); !errors.Is(err, keypress.ErrLate) {
+		t.Errorf("its key: %v", err)
+	}
+	change(t, tv, map[string]any{"hold": ""})
+	if got, err := c.Ask(t.Context(), "echo next"); err != nil || string(got.Out) != "next\n" {
+		t.Errorf("afterwards: %q, %v", got.Out, err)
+	}
+	if s := tv.State(); len(s.Keys) != 0 || slices.Contains(s.Lines, "echo again") {
+		t.Errorf("the TV was asked %q and pressed %v", s.Lines, s.Keys)
 	}
 }
 
