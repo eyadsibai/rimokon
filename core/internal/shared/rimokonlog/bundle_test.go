@@ -198,6 +198,19 @@ func TestBundleNamesInUnreadableLearned(t *testing.T) {
 	}
 }
 
+// Of a TV or speaker that isn't in the config any more, the line with its new address may be all that has its name.
+func TestBundleNamesOfWhatMoved(t *testing.T) {
+	home := sandbox(t)
+	if err := os.MkdirAll(filepath.Join(home, "state", "beam"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(home, "state", "beam", "learned"),
+		"RIMOKON_MOVED_TV_den='lg 192.0.2.5 192.0.2.9'\nRIMOKON_MOVED_SPEAKER_attic='heos 192.0.2.5 192.0.2.9'\n")
+	if got, err := BundleLines("den to attic, denim", false); err != nil || len(got) != 1 || got[0] != "tv1 to speaker1, denim" {
+		t.Errorf("%q %v", got, err)
+	}
+}
+
 func TestBundleWithoutTheSettings(t *testing.T) {
 	home := sandbox(t)
 	if err := os.MkdirAll(filepath.Join(home, "config", "beam"), 0o755); err != nil {

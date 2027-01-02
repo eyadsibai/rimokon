@@ -155,6 +155,11 @@ func AddSpeaker(name, kind, host string) error {
 		if err := c.save(SpeakerSetting(s, name, kind, host)); err != nil {
 			return err
 		}
+		if file.toml { // the address remembered for one that was in the config before isn't this one's
+			if err := c.forgetMove(SpeakerPrefix + name); err != nil {
+				return err
+			}
+		}
 		// Compare the effective records after the staged edit. A managed
 		// table may still override a learned value. Keep a saved opt-in
 		// only when the same receiver endpoint is actually retained.
@@ -370,7 +375,7 @@ func (f fileBefore) restore(tv string, use bool) error {
 		label := TVPrefix + tv
 		return Unsafe{Path: f.path, Why: "something else changed it meanwhile; take " + label + " out yourself", Setting: label}
 	}
-	keys := []string{TVPrefix + tv}
+	keys := []string{TVPrefix + tv, movedKey(TVPrefix + tv)}
 	if use && ParseSettings(text).Value("BEAM_TV") == tv { // else another command has picked one since
 		keys = append(keys, "BEAM_TV")
 	}

@@ -263,6 +263,9 @@ func ForgetTV(want string) (string, error) {
 	if err := c.remove(TVPrefix+name, ""); err != nil {
 		return "", err
 	}
+	if err := c.forgetMove(TVPrefix + name); err != nil {
+		return "", err
+	}
 	s, err = c.settings()
 	if err != nil {
 		return "", err

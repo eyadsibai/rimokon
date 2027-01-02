@@ -96,6 +96,7 @@ type Options struct {
 	MAC     string       // the one Wake-on-LAN wakes
 	Name    string
 	Model   string
+	Key     string // one it has given out before, which it takes
 	Pairing string // what the person at the TV does with the prompt: "accept" (default), "deny", "timeout" (nothing)
 	// PromptTime is how long that person takes (0: 0.3 s)
 	PromptTime time.Duration
@@ -511,6 +512,9 @@ func newSim(opts Options) *Sim {
 			SoundOutput: "tv_speaker", DIAL: DIALState{Reattach: true, Screens: true, Standby: true}}}
 	if opts.Demo == nil {
 		s.endpoints = Endpoints{SSAP: wsPort, TLS: wssPort, DIAL: dialPort, Control: controlPort}
+	}
+	if opts.Key != "" {
+		s.keys[opts.Key] = true
 	}
 	s.player.Get = s.fetchVideo
 	for _, in := range inputs {

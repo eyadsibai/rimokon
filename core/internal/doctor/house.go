@@ -158,6 +158,7 @@ func (d *Doctor) checkConfig(r *Report) house {
 				"set kind, host and a port from 1 to 65535 in [speaker."+name+"] in "+conf)
 		}
 	}
+	checkMoved(r, conf)
 	unknown := h.settings.UnknownVolumeTargets()
 	for _, kind := range []struct{ key, label, command string }{
 		{"speaker", "speaker", "rimokon speakers"},
@@ -174,6 +175,22 @@ func (d *Doctor) checkConfig(r *Report) house {
 	d.checkScenes(r)
 	checkKeys(r)
 	return h
+}
+
+// checkMoved is about what Rimokon uses at another address than a config that it couldn't change has.
+func checkMoved(r *Report, conf string) {
+	moved, err := config.Moved()
+	if err != nil {
+		return // said already, or the files changed just now
+	}
+	for _, m := range moved {
+		title := m.Name
+		if strings.HasPrefix(m.Table, "speaker.") {
+			title = "speaker " + m.Name
+		}
+		r.add("config", Warn, title, "it has another address now, "+m.Saved+", which Rimokon uses; the config still says "+m.InConfig,
+			"set host = \""+m.Saved+"\" in ["+m.Table+"] in "+conf)
+	}
 }
 
 // checkTVLine is what's wrong with a TV's line in the config.

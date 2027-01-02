@@ -19,6 +19,9 @@ func (c *change) commit() error {
 	if err := c.validate(); err != nil {
 		return err
 	}
+	if err := c.dropOldMoves(); err != nil {
+		return err
+	}
 	var temps []string
 	defer func() {
 		for _, t := range temps {

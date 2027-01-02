@@ -201,12 +201,12 @@ func (b *beam) adviseManaged() error {
 	if !exists(config.ConfigFile()) || config.ConfigWritable() {
 		return nil
 	}
-	learned, err := os.ReadFile(config.LearnedFile())
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	learned, err := config.ToAdd()
+	if err != nil {
 		return err
 	}
 	fmt.Fprintf(b.stdout, "\n%s is managed by another tool, so this was saved in %s.\n", config.ConfigFile(), config.LearnedFile())
-	native, err := config.EncodeSettings(config.ParseSettings(string(learned)))
+	native, err := config.EncodeSettings(learned)
 	if err != nil {
 		fmt.Fprintln(b.stdout, "Review the learned devices with rimokon tvs and rimokon speakers before adding their tables to your config.")
 		return nil

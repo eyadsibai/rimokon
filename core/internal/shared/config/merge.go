@@ -2,7 +2,7 @@ package config
 
 // Merging what the tools learned with the config, which wins.
 
-// merged is the learned file's settings under the config's.
+// merged is the learned file's settings under the config's, with the devices where they are now (moved.go).
 func merged(learned, conf *Dict) *Dict {
 	out := learned.Copy()
 	out.Update(conf)
@@ -11,7 +11,7 @@ func merged(learned, conf *Dict) *Dict {
 			out.SetRecord(key, MergeTV(learned.Record(key), conf.Record(key)))
 		}
 	}
-	return out
+	return out.followMoves(learned, conf)
 }
 
 // linkFields are speaker= and sonos=: one setting, the TV's speaker, spelled for its kind.

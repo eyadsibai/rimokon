@@ -40,6 +40,7 @@ func ReadDispatchSettings() (DispatchSettings, error) {
 	learned, conf := said[0], said[1]
 	environment := learned.Copy()
 	environment.Update(conf)
+	environment.followMoves(learned, conf)
 	all := merged(learned, conf)
 	all.noConfig = noConfig
 	return DispatchSettings{Values: all, Environment: environment}, nil

@@ -121,20 +121,28 @@ func (c *change) validate() error {
 	return nil
 }
 
-// settings are the settings with this change made.
-func (c *change) settings() (*Dict, error) {
+// both are what the learned file and the config say with this change made.
+func (c *change) both() (learned, conf *Dict, err error) {
 	var d [2]*Dict
 	for i, path := range settingsFiles() {
 		f, err := c.file(path)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		d[i], err = f.dict()
-		if err != nil {
-			return nil, err
+		if d[i], err = f.dict(); err != nil {
+			return nil, nil, err
 		}
 	}
-	return merged(d[0], d[1]), nil
+	return d[0], d[1], nil
+}
+
+// settings are the settings with this change made.
+func (c *change) settings() (*Dict, error) {
+	learned, conf, err := c.both()
+	if err != nil {
+		return nil, err
+	}
+	return merged(learned, conf), nil
 }
 
 // save sets KEY=value in the target, unless it is already there.
