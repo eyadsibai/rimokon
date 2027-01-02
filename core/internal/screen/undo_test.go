@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // world is a desktop and a TV, all of it pretend: no program is run. Each call that may
@@ -805,8 +806,8 @@ func TestTheTVNeverAnswersOff(t *testing.T) {
 				t.Errorf("%s, off %d: exit %d, the TV shows %s: %s", c.name, i+1, code, w.app, out)
 			}
 			kept := c.before == "netflix" && want[0] == toldTV
-			if noted(s.appFile()) == "netflix" != kept || exists(s.closedFile()) != kept {
-				t.Errorf("%s, off %d: noted %q, closed %v", c.name, i+1, noted(s.appFile()), exists(s.closedFile()))
+			if noted(s.appFile()) == "netflix" != kept || textfmt.Exists(s.closedFile()) != kept {
+				t.Errorf("%s, off %d: noted %q, closed %v", c.name, i+1, noted(s.appFile()), textfmt.Exists(s.closedFile()))
 			}
 			w.upset, w.dead = false, nil
 		}
@@ -849,12 +850,12 @@ func TestTheTVIsSilentFromTheStart(t *testing.T) {
 			out.Reset()
 			code := again(s).Run(context.Background(), []string{"off"})
 			kept := streaming && before == "netflix"
-			if code != 0 || out.String() != says+toldIsOff || len(w.mons) != 1 || exists(s.closedFile()) != kept || exists(s.appFile()) != kept {
+			if code != 0 || out.String() != says+toldIsOff || len(w.mons) != 1 || textfmt.Exists(s.closedFile()) != kept || textfmt.Exists(s.appFile()) != kept {
 				t.Errorf("%s, streaming %v: exit %d, noted %q: %s", before, streaming, code, noted(s.appFile()), out)
 			}
 			out.Reset()
 			w.app = "home" // Moonlight ended with the stream
-			if again(s).Run(context.Background(), []string{"off"}); w.app != then || out.String() != toldIsOff || exists(s.closedFile()) {
+			if again(s).Run(context.Background(), []string{"off"}); w.app != then || out.String() != toldIsOff || textfmt.Exists(s.closedFile()) {
 				t.Errorf("%s, streaming %v, then off: the TV shows %s: %s", before, streaming, w.app, out)
 			}
 		}
@@ -874,14 +875,14 @@ func TestAnOnAfterATVThatDidntAnswer(t *testing.T) {
 			one.testTimeout = w.timeout
 			one.Run(context.Background(), []string{"off"})
 			w.upset, w.dead, w.app = false, nil, shows
-			if !exists(s.closedFile()) {
+			if !textfmt.Exists(s.closedFile()) {
 				t.Fatalf("no tv-closed: %s", out)
 			}
 			again(s).Run(context.Background(), []string{"on"})
-			if w.app != "moonlight" || noted(s.appFile()) != back || exists(s.closedFile()) {
-				t.Errorf("by hand %v, %q: noted %q, closed %v, the TV shows %s", byHand, shows, noted(s.appFile()), exists(s.closedFile()), w.app)
+			if w.app != "moonlight" || noted(s.appFile()) != back || textfmt.Exists(s.closedFile()) {
+				t.Errorf("by hand %v, %q: noted %q, closed %v, the TV shows %s", byHand, shows, noted(s.appFile()), textfmt.Exists(s.closedFile()), w.app)
 			}
-			if again(s).Run(context.Background(), []string{"off"}); w.app != back || exists(s.appFile()) {
+			if again(s).Run(context.Background(), []string{"off"}); w.app != back || textfmt.Exists(s.appFile()) {
 				t.Errorf("by hand %v, %q: in the end the TV shows %s", byHand, shows, w.app)
 			}
 		}
@@ -960,7 +961,7 @@ func TestTheTVNeverAnswersTheOthers(t *testing.T) {
 			if refuses != "" {
 				app = "home"
 			}
-			if w.app != app || strings.Contains(out.String(), toldTV) || exists(s.closedFile()) || exists(s.appFile()) {
+			if w.app != app || strings.Contains(out.String(), toldTV) || textfmt.Exists(s.closedFile()) || textfmt.Exists(s.appFile()) {
 				t.Errorf("%s, refuses %q, then off: the TV shows %s, noted %q: %s", how, refuses, w.app, noted(s.appFile()), out)
 			}
 		}
@@ -980,7 +981,7 @@ func TestTheTVStopsAnsweringWhileMoonlightOpens(t *testing.T) {
 		w.closing = func() { w.app = "" }
 	}
 	again(s).Run(context.Background(), []string{"on"})
-	if !strings.HasSuffix(out.String(), toldTV) || noted(s.appFile()) != "netflix" || !exists(s.closedFile()) {
+	if !strings.HasSuffix(out.String(), toldTV) || noted(s.appFile()) != "netflix" || !textfmt.Exists(s.closedFile()) {
 		t.Errorf("noted %q: %s", noted(s.appFile()), out)
 	}
 	w.closing, w.app = nil, "home"
@@ -1302,7 +1303,7 @@ func TestTheTVDoesntAnswerOff(t *testing.T) {
 		if code := again(s).Run(context.Background(), []string{"off"}); code != 0 || out.String() != c.says+"wireless screen off\n" || w.app != c.then {
 			t.Errorf("the TV says %q: exit %d, then it shows %q: %s", c.shows, code, w.app, out)
 		}
-		if kept := exists(s.closedFile()) && noted(s.appFile()) == "netflix"; kept != (c.says != "") || len(w.mons) != 1 {
+		if kept := textfmt.Exists(s.closedFile()) && noted(s.appFile()) == "netflix"; kept != (c.says != "") || len(w.mons) != 1 {
 			t.Errorf("the TV says %q: the notes are kept: %v; monitors %v", c.shows, kept, w.mons)
 		}
 	}
@@ -1333,7 +1334,7 @@ func TestTheStreamFromBeforeIsLostToo(t *testing.T) {
 		!strings.Contains(out.String(), "it's off now") {
 		t.Errorf("exit %d: %s", code, out)
 	}
-	if w.app != "netflix" || exists(s.appFile()) {
+	if w.app != "netflix" || textfmt.Exists(s.appFile()) {
 		t.Errorf("the TV shows %s, noted %q", w.app, noted(s.appFile()))
 	}
 }
@@ -1620,7 +1621,7 @@ func TestTheSoundServerIsGone(t *testing.T) {
 			t.Errorf("%s: noted %q", how, noted(s.sinkFile()))
 		}
 		w.deaf, w.stopOn, w.at, w.def = false, "", 0, "speakers"
-		if again(s).Run(context.Background(), []string{"off"}); w.def != "hdmi" || exists(s.sinkFile()) {
+		if again(s).Run(context.Background(), []string{"off"}); w.def != "hdmi" || textfmt.Exists(s.sinkFile()) {
 			t.Errorf("%s, then off: the sound is on %s", how, w.def)
 		}
 	}

@@ -253,12 +253,12 @@ func runLinux(args []string) error {
 		return fmt.Errorf("release-style contracts need RIMOKON_BIN set to the absolute path of the built rimokon")
 	}
 	flags := map[string][]string{
-		"normal":   {"test", "-count=1", "-v"},
+		"normal":   {"test", "-count=1", "-v", "-timeout", "15m"}, // a part of the caster's takes eight, and Go ends one of ten
 		"loopback": {"test", "-count=1", "-v", "-timeout", "40m"},
 		"race":     {"test", "-timeout", "25m", "-race", "-count=1"},
 	}[mode]
 	if mode == "normal" && shard == "contracts" {
-		flags = append(flags, "-timeout", "25m") // one runner has them all, and the release's arm64 one is slower
+		flags[len(flags)-1] = "25m" // one runner has them all, and the release's arm64 one is slower
 	}
 
 	var selected []string

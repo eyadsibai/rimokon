@@ -154,7 +154,8 @@ Item {
       stopped: playback === "STOPPED", position: null, duration: null, several: false } : null
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
-      from: "cast", title: titleOf(casting.title), paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
+      from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
+      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
@@ -254,11 +255,13 @@ Item {
     bits = bits.filter(Boolean)
     return Commons.I18n.rightToLeft ? "\u200f" + bits.map(function(bit) { return "\u2068" + bit + "\u2069" }).join(" · ") : bits.join(" · ")
   }
-  // How the TV is: On and YouTube, Off, Not paired, ...
+  // Why the TV can't be controlled, in words: `rimokon status` says which reason it is. While a speaker answers or the
+  // TV is this computer's screen, the network is there, so one that doesn't answer is off
+  readonly property string tvWhy: strings.t(tv.reason === "unreachable" && (sonosReachable || screenActive) ? "service.off" : "service.why." + tv.reason, strings.t("service.why.other"))
+  // How the TV is: On and YouTube, Off, Not paired, ... One just picked wasn't asked yet
   readonly property bool castsHere: !!track && track.from === "cast"
-  readonly property var tvState: !loaded ? [strings.t("service.checking")]
-      : tv.paired === false && _tvPower === -1 ? [strings.t("service.notPaired")]
-      : !tvReachable && _tvPower === -1 ? [strings.t(sonosReachable || screenActive ? "service.off" : "service.offOrAway")]
+  readonly property var tvState: !loaded || tv.reachable === undefined ? [strings.t("service.checking")]
+      : (tv.reason || !tvReachable) && _tvPower === -1 ? [tvWhy]
       : tvScreenOff ? [strings.t("service.screenOff")]
       : !tvOn ? [strings.t(_tvPower === 0 ? "service.off" : "service.standby")]
       : [strings.t("service.on"), castsHere ? strings.t("service.casting") : appName]

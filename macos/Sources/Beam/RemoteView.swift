@@ -33,6 +33,7 @@ struct RemoteView: View {
             } message: { picked in
                 Text("Control \(title(picked)) instead?")
             }
+            .onDisappear { store.askedToPair = nil }   // the window is closed: opening it is asking again
     }
 
     private func title(_ picked: String) -> String {
@@ -145,7 +146,8 @@ private struct TVRemoteView: View {
 
     /// The header's line is a failure: the remote's own, or an action's (an app that didn't open)
     private var failed: Bool {
-        !session.error.isEmpty || !session.keyError.isEmpty || (session.connected && store.busy.isEmpty && store.failing)
+        !session.turnsOn(store) && !session.error.isEmpty || !session.keyError.isEmpty
+            || (session.connected && store.busy.isEmpty && store.failing)
     }
 
     private var header: some View {
@@ -157,7 +159,8 @@ private struct TVRemoteView: View {
                 Text(session.line(store))
                     .font(.caption)
                     .foregroundStyle(failed ? Color.red : Color.secondary)
-                    .lineLimit(1)
+                    .lineLimit(session.connected ? 1 : 3)   // why there's no connection, and what to do about it
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if !cec && !store.controlOnly {
@@ -557,7 +560,7 @@ private struct RemotePlays: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(caster.title).lineLimit(1).truncationMode(.middle)
+                    Text(caster.status.name).lineLimit(1).truncationMode(.middle)
                     Text(caster.error.isEmpty ? caster.status.line(on: store.tvID) : caster.error)
                         .font(.caption).lineLimit(2)
                         .foregroundStyle(caster.status.failed || !caster.error.isEmpty ? Color.red : Color.secondary)

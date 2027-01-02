@@ -113,7 +113,7 @@ func (l *Link) begin(ctx context.Context) error {
 		what, limit = aKey, k.of.wait
 	}
 	return l.wait(ctx, what, func() error {
-		if l.ended { // its reader knows, and whoever sends this doesn't yet
+		if l.ended || netdial.HungUp(l.conn) { // whoever sends this doesn't know yet
 			l.lost = what
 			return ErrLost
 		}

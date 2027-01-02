@@ -38,7 +38,7 @@ var kindNames = []struct {
 		"caster/player.go newPlayer: dlna",
 		"caster/queue.go queuePlayer.loadQueue: chromecast chromecast",
 		"caster/queue.go savedQueue: dlna",
-		"caster/start.go queuePlayer.start: dlna dlna chromecast chromecast chromecast",
+		"caster/start.go queuePlayer.goTo: dlna dlna chromecast chromecast chromecast",
 		"caster/takeover.go client.takeoverAdd: dlna chromecast chromecast",
 		"caster/takeover.go Service.do: dlna chromecast chromecast",
 		"caster/tv.go tv.cast: chromecast",

@@ -1,6 +1,6 @@
 # AirPlay audio feasibility study (#38)
 
-**Proposed, not approved**
+**Not built: a study.** On 2 January 2027 it was decided to try AirPlay on a real LG TV first, and to decide after that whether to build it.
 
 The local try/report phase of [#38](https://github.com/eyadsibai/rimokon/issues/38) leaves product integration for a later design decision. Test date 2026-12-22. The receiver and senders ran on the same Linux computer, with a synthetic sound captured to a file inside sealed network namespaces. No real speaker, television, microphone, sound card, account, or home-network discovery was used.
 

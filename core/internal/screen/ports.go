@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Ports are ports of Sunshine that Moonlight on the TV connects to, of one protocol.
@@ -45,5 +47,5 @@ func SunshinePorts(confDir string) (ports []Ports, used bool) {
 	return []Ports{
 		{"tcp", []int{base - 5, base, base + 21}, fmt.Sprintf("%d,%d,%d", base-5, base, base+21)},
 		{"udp", []int{base + 9, base + 10, base + 11}, fmt.Sprintf("%d:%d", base+9, base+11)},
-	}, exists(s.confFile())
+	}, textfmt.Exists(s.confFile())
 }

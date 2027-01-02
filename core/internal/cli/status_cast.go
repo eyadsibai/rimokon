@@ -15,17 +15,21 @@ import (
 func castNow(ctx context.Context) *py.Object {
 	ctx, cancel := context.WithTimeout(ctx, time.Second) // it answers at once; a stuck one costs its part of the status
 	defer cancel()
-	said, ok := caster.StatusNow(ctx)
+	text, ok := caster.StatusNow(ctx)
 	if !ok {
 		return nil
 	}
-	v, err := py.LoadText([]byte(said))
+	v, err := py.LoadText([]byte(text))
 	now := py.AsObject(v)
 	if state, _ := now.Get("state").(string); err != nil || !slices.Contains([]string{"preparing", "starting", "playing", "paused"}, state) {
 		return nil
 	}
 	queue, _ := now.Get("queue").([]any)
-	return py.NewObject().Set("state", now.Get("state")).Set("title", now.Get("title")).Set("tv", now.Get("tv")).
+	said := py.NewObject().Set("state", now.Get("state")).Set("title", now.Get("title")).Set("tv", now.Get("tv")).
 		Set("position", now.Get("position")).Set("duration", now.Get("duration")).
 		Set("index", now.Get("index")).Set("count", len(queue)).Set("live", now.Get("live") == true)
+	if by := now.Get("artist"); by != nil { // only a song has one
+		said.Set("artist", by)
+	}
+	return said
 }

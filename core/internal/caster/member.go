@@ -290,7 +290,7 @@ func (m *member) begin() error {
 			return err
 		}
 	}
-	t, err := g.finder.find(g.ctx, m.tv, m.note)
+	t, err := g.finder.find(g.ctx, m.tv, false, m.note)
 	if err != nil {
 		return err
 	}
@@ -378,14 +378,14 @@ func (m *member) load(joining bool) error {
 			own = convert != nil
 		}
 		if own {
-			sent = &Sent{Convert: convert, Subs: v.subs, Cast: m.cast()}
+			sent = &Sent{Convert: convert, Subs: v.subs, Cover: v.cover, Cast: m.cast()}
 			g.server.Send(sent)
 			m.own = sent
 		}
 		m.part.handed = true // no load takes that back: only a YouTube app that refused has nothing to be stopped (begin)
 		m.pos.goesTo(at, g.now())
 		m.on, m.asked.pending = memberOn{mode: "direct", length: v.length}, at
-		h = handed{title: g.title, seekable: true, until: g.ctx, token: sent.token}
+		h = handed{title: g.title, credits: g.credits, seekable: true, until: g.ctx, token: sent.token}
 		if convert != nil {
 			m.on.mode, m.on.offset, m.asked.pending = "stream", at, 0
 			h.url, h.mime, h.seekable, h.live = m.base+sent.StreamPath(int(at), 0), convert.mime(), false, convert.Live
@@ -398,6 +398,9 @@ func (m *member) load(joining bool) error {
 				ext = "vtt"
 			}
 			h.subs = m.base + sent.SubsPath(ext, m.on.offset)
+		}
+		if v.cover != "" {
+			h.cover = m.base + sent.CoverPath()
 		}
 		if m.cast() { // it can start further in by itself
 			h.start, m.asked.pending = m.asked.pending, 0

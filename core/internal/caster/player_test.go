@@ -1221,7 +1221,7 @@ func TestAReplacedCommandWakesNothing(t *testing.T) {
 	k := newTable(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	k.finder.dlna = func(context.Context, string, int) (screen, error) { cancel(); return nil, errors.New("no answer") }
-	if _, err := k.finder.find(ctx, tv{host: "192.0.2.1", via: "dlna"}, func(string) {}); err != context.Canceled {
+	if _, err := k.finder.find(ctx, tv{host: "192.0.2.1", via: "dlna"}, false, func(string) {}); err != context.Canceled {
 		t.Error(err)
 	}
 	if len(k.posted) != 0 {

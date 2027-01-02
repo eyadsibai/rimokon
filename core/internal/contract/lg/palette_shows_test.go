@@ -147,13 +147,22 @@ func TestPaletteUsesTheAppsStartupVolume(t *testing.T) {
 			t.Errorf("%s: volume %d", c.kind, got)
 		}
 	}
-	// A level that can't be set means that nothing opens
+	// Where it can't be set, each opens with the volume as it was, and a line says so (#789)
 	h.sim.Set(to{"clear": true, "volume": 10, "errors": to{"ssap://audio/setVolume": "500 no"}})
-	for _, c := range []struct{ kind, name string }{{"show", "old_film"}, {"app", "Netflix"}} {
+	for i, c := range []struct{ kind, name string }{{"show", "old_film"}, {"app", "Netflix"}} {
 		row := pickRow(t, paletteRows(t, h.Home), c.kind, c.name, "living")
-		if r := h.Run("rimokon", "palette", "--run", row.ID); r.Code != 1 || len(h.state().Launches) != 0 {
-			t.Errorf("%s: exit %d, opened %+v", c.kind, r.Code, h.state().Launches)
+		h.Run("rimokon", "palette", "--run", row.ID).
+			WantMatch(0, "^$", `rimokon: warning: opened Netflix, but couldn't set its startup volume \(20\): .*500 no.*\n`)
+		if s := h.state(); len(s.Launches) != i+1 || s.Volume != 10 {
+			t.Errorf("%s: opened %+v, volume %d", c.kind, s.Launches, s.Volume)
 		}
+	}
+	// Above the limit of right now the app stays closed
+	h.paletteConfig(strings.ReplaceAll(tvCaps, "max=25", "max=15") + "\napp_startup={netflix=20}\n")
+	h.Run("rimokon", "palette", "--run", pickRow(t, paletteRows(t, h.Home), "app", "Netflix", "living").ID).
+		Want(1, "", "rimokon: couldn't run that action; check the selected devices and try again\n")
+	if s := h.state(); len(s.Launches) != 2 {
+		t.Errorf("opened %+v", s.Launches)
 	}
 }
 

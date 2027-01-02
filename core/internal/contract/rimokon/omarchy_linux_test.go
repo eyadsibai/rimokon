@@ -503,11 +503,53 @@ func TestOmarchy_TheWidget(t *testing.T) {
 	if r := h.Beam("doctor"); !strings.Contains(r.Out, "→ rimokon omarchy remove widget, then rimokon omarchy install widget\n") || says(h, "omarchy-did") != "" {
 		t.Errorf("a copy: %+v, and omarchy did %q", r, says(h, "omarchy-did"))
 	}
-	h.File("plugins", `[{"id":"eyad.rimokon","enabled":false}]`, 0o600)
-	h.File("omarchy-did", "", 0o600)
-	h.Beam("omarchy", "install", "widget", "--yes").WantMatch(0, anything, "")
-	if got := says(h, "omarchy-did"); got != "plugin enable eyad.rimokon\n" {
-		t.Errorf("one that's off: omarchy did %q", got)
+}
+
+// One that's installed but off the bar is renewed first if it's old: on the bar it would run commands that are gone.
+func TestOmarchy_TheWidgetThatsOff(t *testing.T) {
+	t.Parallel()
+	const manifest, git = ".config/omarchy/plugins/eyad.rimokon/manifest.json", ".config/omarchy/plugins/eyad.rimokon/.git"
+	const old = "installed, but not on the bar, and older than this Rimokon (0.5.0, and 0.6.0 is out)"
+	off := func(version string) *contract.Home {
+		h := newDesk(t)
+		must(t, os.MkdirAll(h.Path(git), 0o700))
+		h.File(manifest, `{"version":"`+version+`"}`, 0o600)
+		h.File("plugins", `[{"id":"eyad.rimokon","enabled":false}]`, 0o600)
+		return h
+	}
+	for name, tc := range map[string]struct{ version, says, does, plan string }{
+		"current": {"0.6.0", "installed, but not on the bar", "plugin enable eyad.rimokon\n", "           runs omarchy plugin enable eyad.rimokon\n"},
+		"old": {"0.5.0", old, "plugin update eyad.rimokon --yes\nplugin enable eyad.rimokon\nrestart shell\n", "           runs omarchy plugin update eyad.rimokon\n" +
+			"           runs omarchy plugin enable eyad.rimokon\n           and starts Omarchy's shell again, for the new version\n"},
+	} {
+		h := off(tc.version)
+		// Off it does no harm: nothing for a script or the doctor
+		h.Beam("omarchy", "status", "widget").Want(0, "  - widget   "+tc.says+"\n", "")
+		if r := h.Beam("omarchy", "install", "widget", "--print"); !strings.HasSuffix(r.Out, tc.plan) {
+			t.Errorf("%s: the plan is %q", name, r.Out)
+		}
+		h.Beam("omarchy", "install", "widget", "--yes").WantMatch(0, `(?s).*\n  ✓ widget   on the bar\n$`, "")
+		if got := says(h, "omarchy-did"); got != tc.does {
+			t.Errorf("%s: omarchy did %q, want %q", name, got, tc.does)
+		}
+	}
+
+	// Nothing newer is out yet: it stays off
+	h := off("0.5.0")
+	h.File("widget-version", "0.5.0", 0o600)
+	r := h.Beam("omarchy", "install", "widget", "--yes")
+	if r.Code != 1 || !strings.HasSuffix(r.Err, ": widget: it's still 0.5.0, as nothing newer is out yet or you left it; try again later\n") ||
+		says(h, "omarchy-did") != "plugin update eyad.rimokon --yes\n" {
+		t.Errorf("with nothing newer: %+v, and omarchy did %q", r, says(h, "omarchy-did"))
+	}
+
+	// A copy can't be updated, asked for it or for everything
+	h = off("0.5.0")
+	must(t, os.Remove(h.Path(git)))
+	const copied = "rimokon: widget: " + old + ". Omarchy can't update a copy, so first run rimokon omarchy remove widget, then this again\n"
+	failed(t, h.Beam("omarchy", "install", "widget", "--yes"), 1, copied)
+	if r := h.Beam("omarchy", "install", "--yes"); r.Code != 1 || ownName.ReplaceAllString(r.Err, "rimokon: ") != copied || says(h, "omarchy-did") != "" {
+		t.Errorf("a copy, with the rest: %+v, and omarchy did %q", r, says(h, "omarchy-did"))
 	}
 }
 

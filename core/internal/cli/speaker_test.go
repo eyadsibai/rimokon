@@ -199,7 +199,7 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 		code                   int
 	}{
 		{"speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\n", "25\n", "", 0},
-		{"", "", "rimokon: no speaker set up (rimokon setup finds them)\n", 1},
+		{"", "", "rimokon: no speaker set up (rimokon setup looks for them)\n", 1},
 		// the only one, not a Sonos: said by its address, as the bash beam's require_speaker has it
 		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 2},
 	} {

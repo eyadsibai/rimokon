@@ -34,6 +34,7 @@ var nothingSetUp = `{
     "kind_name": "LG webOS",
     "can_cast": true,
     "can_keys": true,
+    "can_media": true,
     "can_type": true,
     "can_youtube": true,
     "can_youtube_search": true,
@@ -87,7 +88,7 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 	delete(got, "tv")
 	wantTV := map[string]any{"id": "living", "backend": "lg", "reachable": true, "app_name": "Live TV", "app_builtin": "liveTv",
 		"on": true, "screen_off": false, "volume": 7.0, "muted": true, "sleep_at": nil, "sleep_in": nil, "playing": nil,
-		"kind_name": "LG webOS", "can_cast": true, "can_keys": true, "can_type": true, "can_youtube": true, "can_youtube_search": true, "can_level": true}
+		"kind_name": "LG webOS", "can_cast": true, "can_keys": true, "can_media": true, "can_type": true, "can_youtube": true, "can_youtube_search": true, "can_level": true}
 	for k, want := range wantTV {
 		if !reflect.DeepEqual(tv[k], want) {
 			t.Errorf("tv.%s is %#v, want %#v", k, tv[k], want)

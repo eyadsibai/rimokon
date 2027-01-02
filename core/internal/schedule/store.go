@@ -51,7 +51,7 @@ func UserStore() Store {
 }
 
 func (s Store) warnResult(id, result string) {
-	if s.warn != nil && (result == sleepCleanupResult || result == "failed" || result == "needs review" || result == "missed" || result == "unavailable") {
+	if s.warn != nil && (result == sleepCleanupResult || result == discoveryOffResult || result == "failed" || result == "needs review" || result == "missed" || result == "unavailable") {
 		s.warn(id, result)
 	}
 }
@@ -185,7 +185,7 @@ func (r Record) valid() bool {
 		}
 	}
 	switch r.LastResult {
-	case "", "claimed", "succeeded", "failed", sleepCleanupResult, "needs review", "missed", "unavailable", tvOffResult:
+	case "", "claimed", "succeeded", "failed", sleepCleanupResult, "needs review", "missed", "unavailable", tvOffResult, discoveryOffResult:
 		return true
 	default:
 		return false
@@ -436,6 +436,8 @@ func (s Store) runDue(ctx context.Context, now func() time.Time, run func(contex
 			result = sleepCleanupResult
 		} else if errors.Is(err, ErrTVOff) {
 			result = tvOffResult
+		} else if errors.Is(err, ErrDiscoveryOff) {
+			result = discoveryOffResult
 		} else if errors.Is(err, ErrUnavailable) {
 			result = "unavailable"
 		} else if err != nil {

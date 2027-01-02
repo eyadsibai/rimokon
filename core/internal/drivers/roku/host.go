@@ -3,10 +3,10 @@ package roku
 import (
 	"cmp"
 	"context"
-	"os"
 	"strconv"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rokuecp"
@@ -17,6 +17,14 @@ import (
 // computer's own neighbour table has that MAC address there too.
 
 var errAnother = follow.AnotherOf("Roku")
+
+// differentRoku is follow.ErrAnother by what the Roku there says of itself.
+var differentRoku error = otherRoku{device.Errorf(device.ErrCantDo, "the address belongs to a different Roku; run rimokon setup")}
+
+type otherRoku struct{ error }
+
+func (otherRoku) Is(target error) bool { return target == follow.ErrAnother }
+func (e otherRoku) Unwrap() error      { return e.error }
 
 // known is nil for a Roku that has no MAC address saved yet, or whose address or port can't be used.
 func known(c device.Config) *follow.Known {
@@ -38,14 +46,14 @@ func known(c device.Config) *follow.Known {
 
 // elsewhere says whether ROKUTV_HOST gives another address than the one saved.
 func (d *Driver) elsewhere() bool {
-	other := os.Getenv("ROKUTV_HOST")
+	other := config.OtherAddress("roku")
 	return other != "" && other != d.cfg.Host
 }
 
 // where is the Roku's address now (follow.Known.Where). One that ROKUTV_HOST gives, or a pinned one, is never left
 // for another.
 func (d *Driver) where(ctx context.Context, look bool) (string, error) {
-	host := cmp.Or(os.Getenv("ROKUTV_HOST"), d.cfg.Host)
+	host := cmp.Or(config.OtherAddress("roku"), d.cfg.Host)
 	if host == "" {
 		return "", device.NoAddress()
 	}
@@ -53,7 +61,7 @@ func (d *Driver) where(ctx context.Context, look bool) (string, error) {
 	if err != nil || d.known == nil || d.elsewhere() {
 		return host, err
 	}
-	return d.known.Where(ctx, look && !d.cfg.Pinned && os.Getenv("ROKUTV_HOST") == "")
+	return d.known.Where(ctx, look && !d.cfg.Pinned && config.OtherAddress("roku") == "")
 }
 
 // ConnectForStatus is Connect for what's asked every few seconds: the Roku isn't looked for.

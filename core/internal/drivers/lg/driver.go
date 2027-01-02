@@ -30,11 +30,12 @@ func init() {
 	device.Register("lg", device.Kind{New: New, PairWords: pairWords, Searched: true, WakeOnLAN: true, Activities: true,
 		Ports: []int{3001, 3000}, LatePlayer: true,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
+		Older:  "An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to.",
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
 		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true, PipePlays: true,
 		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
 		Players:  []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"},
-		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}})
+		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}, TellsPlay: "in every app from webOS 7 on (2022), and only in YouTube before that"})
 }
 
 // appID is what webOS takes for an app's ID, in the store's and in its own.
@@ -98,7 +99,7 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err // cancellation during the screen probe must not wake the TV
 	}
-	return d.conf.wake()
+	return d.conf.wake(ctx)
 }
 
 const screenLit = "the screen was off: turned it on"
@@ -289,7 +290,7 @@ func (s *session) Power(ctx context.Context, on bool) error {
 		return err
 	}
 	if on {
-		_, err := s.tv.conf.wake()
+		_, err := s.tv.conf.wake(ctx)
 		return err
 	}
 	_, err := s.call("ssap://system/turnOff", nil)

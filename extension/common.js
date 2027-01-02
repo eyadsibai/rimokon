@@ -10,7 +10,7 @@ export const YOUTUBE = /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i;
 const TIMEOUT_MS = 75000;
 
 export class BeamError extends Error {
-  // kind: "unpaired", "down", "pairing", "beam" (beam or cast said no), "timeout"
+  // kind: "unpaired", "down", "pairing", "beam" (rimokon or its caster said no), "timeout"
   constructor(message, kind) {
     super(message);
     this.kind = kind;

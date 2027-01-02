@@ -197,11 +197,11 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 		return "", err
 	}
 	h, _ := d.address() // (open had one)
-	return d.wakePacket(h)
+	return d.wakePacket(ctx, h)
 }
 
 // wakePacket sends the TV at h, which doesn't answer, a Wake-on-LAN packet.
-func (d *Driver) wakePacket(h string) (string, error) {
+func (d *Driver) wakePacket(ctx context.Context, h string) (string, error) {
 	if route.Remote(h) {
 		return "", route.ErrWake
 	}
@@ -217,7 +217,7 @@ func (d *Driver) wakePacket(h string) (string, error) {
 		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s doesn't answer; it's on this machine, "+
 			"so there's nothing to wake over the network", h))
 	}
-	if err := wol.Send(mac, d.host); err != nil {
+	if err := wol.Send(ctx, mac, d.host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, err.Error(), err)
 	}
 	return wakeNote, nil

@@ -236,7 +236,7 @@ _rimokon() {
       elif [[ ${COMP_WORDS[i+1]} == remove ]]; then _rimokon_reply "widget menu windows keys --yes"
       elif [[ ${COMP_WORDS[i+1]} == status ]]; then _rimokon_reply "widget menu windows keys"
       fi ;;
-    web) _rimokon_reply "--port --new-token --host --guest --tv --expires --max-vol --guest-list --guest-revoke" ;;
+    web) _rimokon_reply "--port --new-token --host --simple --guest --tv --expires --max-vol --guest-list --guest-revoke" ;;
     mqtt) ((n == 1)) && _rimokon_reply "review install remove withdraw" ;;
     agents)
       if ((n == 1)); then _rimokon_reply "install status remove"

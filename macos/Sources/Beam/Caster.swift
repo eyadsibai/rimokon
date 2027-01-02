@@ -352,10 +352,10 @@ final class Caster: ObservableObject {
 
     func openFiles() {
         let panel = NSOpenPanel()
-        // A broadcast plays one video: the panel picks one file, not a folder
+        // A broadcast plays one video or song: the panel picks one file, not a folder
         panel.allowsMultipleSelection = !broadcasting
         panel.canChooseDirectories = !broadcasting
-        panel.message = broadcasting ? "Choose a video to play on the TVs picked" : "Choose videos to play on the TV"
+        panel.message = broadcasting ? "Choose a video or a song to play on the TVs picked" : "Choose videos or songs to play on the TV"
         bringForward()
         if panel.runModal() == .OK {
             cast(["play"] + broadcastArgs, panel.urls.map(\.path))

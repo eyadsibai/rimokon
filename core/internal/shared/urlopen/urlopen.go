@@ -207,6 +207,15 @@ func StatusError(resp *http.Response) error {
 	return HTTPError{resp.StatusCode, strings.TrimSpace(strings.TrimPrefix(resp.Status, fmt.Sprint(resp.StatusCode)))}
 }
 
+// errSlowBody is an answer that stopped in its body: Python's bare TimeoutError from read().
+var errSlowBody = errors.New("timed out")
+
+// TimedOut says whether err is a request that got no answer in time, or not all of it.
+func TimedOut(err error) bool {
+	var ue URLError
+	return errors.Is(err, errSlowBody) || errors.As(err, &ue) && (ue.HeaderTimeout || ue.Reason == errSlowBody.Error())
+}
+
 // isTimeout says whether err is a network timeout.
 func isTimeout(err error) bool {
 	var ne net.Error
@@ -274,6 +283,9 @@ func TextContext(ctx context.Context, rawURL string, data []byte, headers map[st
 			return "", errors.New("IncompleteRead") // a body cut short
 		}
 		if s, ok := py.OSError(err); ok {
+			if s == errSlowBody.Error() {
+				return "", errSlowBody
+			}
 			return "", errors.New(Scrub(s, rawURL))
 		}
 		return "", errors.New(Scrub(err.Error(), rawURL))

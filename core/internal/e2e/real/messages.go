@@ -114,12 +114,12 @@ func messageOverAFilm(ctx context.Context, r *runner, diagnostic io.Writer) (err
 	if err != nil {
 		return err
 	}
-	place, back, ok := filmPlaces(samples)
+	place, back, unseen, ok := filmPlaces(samples)
 	if !ok {
 		return fmt.Errorf("the TV's own clock wasn't seen to leave the film and come back to it (%s)", clockSaid(samples))
 	}
-	if off := back - place; off < -2 || off > 2 {
-		return fmt.Errorf("the film was at %d s before the message, and went on from %d s by the TV's own clock", place, back)
+	if off := float64(back - place); off < -2 || off > 2+unseen {
+		return fmt.Errorf("the film was at %d s before the message, and went on from %d s by the TV's own clock (%s)", place, back, clockSaid(samples))
 	}
 	fmt.Fprintf(diagnostic, "e2e: the film was at %d s, and went on from %d s by the TV's own clock\n", place, back)
 	if err = stopCast(ctx, r); err != nil {
@@ -167,7 +167,7 @@ func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *
 					return samples, errors.New("message --over ended without showing its message")
 				}
 			}
-			if _, _, on := filmPlaces(samples); on && back.IsZero() {
+			if _, _, _, on := filmPlaces(samples); on && back.IsZero() {
 				back = time.Now()
 			}
 			if !back.IsZero() && time.Since(back) > 4*time.Second {
@@ -182,10 +182,11 @@ func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *
 }
 
 // filmPlaces are the film's last second before the message, and the least one it played at since: an LG
-// that lands elsewhere may say where it was sent to first.
-func filmPlaces(samples []timingSample) (place, back int, ok bool) {
+// that lands elsewhere may say where it was sent to first. It may have played for unseen seconds by then:
+// a TV that's busy with its film can take that long to say anything.
+func filmPlaces(samples []timingSample) (place, back int, unseen float64, ok bool) {
 	place, back = -1, -1
-	left := false
+	left, said := false, 0.0
 	for _, s := range samples {
 		switch {
 		case s.second < 0: // it didn't say
@@ -194,10 +195,13 @@ func filmPlaces(samples []timingSample) (place, back int, ok bool) {
 		case !left:
 			left = place >= 0
 		case s.state == "PLAYING" && s.second > 2 && (back < 0 || s.second < back):
-			back = s.second
+			back, unseen = s.second, s.at-said
+		}
+		if s.second >= 0 || strings.HasPrefix(s.state, "message ") {
+			said = s.at
 		}
 	}
-	return place, back, back >= 0
+	return place, back, unseen, back >= 0
 }
 
 // clockSaid is what the samples have, each change of it.

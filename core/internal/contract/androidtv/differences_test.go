@@ -402,6 +402,36 @@ func TestLog_NothingSecretIsLogged(t *testing.T) {
 	newTV(t).with("BEAM_LOG_DEBUG=1").nothingSecretIsLogged()
 }
 
+// Any program on this computer can read another's command line, so what Rimokon starts has neither the code for the remote
+// control nor the one for wireless debugging on its own.
+func TestPairingCodesAreOnNoCommandLine(t *testing.T) {
+	h := newTV(t)
+	h.Home = h.NotingStarts()
+	secrets := []string{"123456"}
+	note := func(code string) string { secrets = append(secrets, code); return code }
+	if r := h.pair(nil, []func(string) string{note}, "pair"); r.Code != 0 {
+		t.Fatalf("pair: exit %d, %q", r.Code, r.Err)
+	}
+	if r := h.Beam("tv", "adb", "pair", "37099", "123456"); !strings.HasPrefix(r.Out, "paired.\n") {
+		t.Errorf("adb pair: exit %d, %q %q", r.Code, r.Out, r.Err)
+	}
+	h.withADB(nil)
+	for _, args := range [][]string{{"tv", "adb", "connect"}, {"status"}, {"vol", "20"}, {"key", "up"}, {"app", "netflix"}, {"tv", "apps"}, {"doctor"}} {
+		h.Beam(args...)
+	}
+	starts := h.Starts()
+	if !slices.ContainsFunc(starts, func(l string) bool { return strings.HasPrefix(l, "adb pair "+h.host+":37099") }) {
+		t.Errorf("adb wasn't told to pair: %q", starts)
+	}
+	for _, secret := range secrets {
+		for _, line := range starts {
+			if strings.Contains(line, secret) {
+				t.Errorf("the code %s is on a command line: %s", secret, line)
+			}
+		}
+	}
+}
+
 func (h *home) nothingSecretIsLogged() {
 	t := h.t
 	const video = "dQw4w9WgXcQ"

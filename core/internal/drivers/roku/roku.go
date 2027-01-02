@@ -97,6 +97,7 @@ func init() {
 		Remote: true, MediaKeys: true, Winds: true, OpensApps: true, AppID: channelID, ListsApps: true, SaysApp: true, QuickPipe: true, Commands: []string{"find"},
 		YouTube: true, TitleLink: canLinkTitle, WakeOnLAN: true, ControlOnly: true, NoLevel: true, TypesText: true, ConfirmEndpoint: true,
 		MissingAppList: "the Roku didn't list its installed channels",
+		TellsPlay:      "in the channels that use the Roku's own player",
 		HDMIApps:       []string{"tvinput.hdmi1", "tvinput.hdmi2", "tvinput.hdmi3", "tvinput.hdmi4"},
 		ScreenLabels:   map[string]string{"home": "Home", "tvinput.dtv": "Live TV", "tvinput.cvbs": "AV"},
 	})
@@ -221,7 +222,7 @@ func (s *session) readReceiver(ctx context.Context) (rokuecp.Info, error) {
 		return r, device.Errorf(device.ErrBadReply, "the selected address did not identify a Roku receiver")
 	}
 	if saved := s.d.cfg.Field("mac"); saved != "" && !r.MatchesMAC(rokuecp.ValidMAC(saved)) {
-		return r, device.Errorf(device.ErrCantDo, "the address belongs to a different Roku; run rimokon setup")
+		return r, differentRoku
 	}
 	return r, nil
 }
@@ -406,7 +407,7 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if mac == "" {
 		return "", device.Errorf(device.ErrCantDo, "the Roku didn't answer and no MAC is saved; run rimokon setup while it is on")
 	}
-	if err := wol.Send(mac, s.host); err != nil {
+	if err := wol.Send(ctx, mac, s.host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, "couldn't send the Roku wake packet", err)
 	}
 	return "sent a wake packet to the Roku", nil

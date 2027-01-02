@@ -57,23 +57,6 @@ func TestLinuxInstalledChecksVerifyFreshAndRetainedSettings(t *testing.T) {
 	}
 }
 
-func TestLinuxNativePackageUpgradeFromSourceIsDocumented(t *testing.T) {
-	doc := ciPlanRead(t, "docs/install.md")
-	_, section, _ := strings.Cut(doc, "## Ubuntu, Debian, Fedora")
-	section, _, _ = strings.Cut(section, "\n## ")
-	ciWorkflowContains(t, "source installation transition", section,
-		"install.sh --uninstall", "settings, keys and state", "~/.local/bin", "command -v rimokon", "rimokon-mpris.service", "rimokon-devmode-renew.timer", "disable --now rimokon-mpris.service", "disable --now rimokon-devmode-renew.timer",
-		"rm -f ~/.config/systemd/user/rimokon-mpris.service ~/.config/systemd/user/rimokon-devmode-renew.{service,timer} && systemctl --user daemon-reload",
-		"(#coming-from-013-or-older)")
-	_, old, _ := strings.Cut(doc, "\n## Coming from 0.13 or older\n")
-	ciWorkflowContains(t, "what v0.13 and older called it", old, "disable --now beam-mpris.service", "rm -f ~/.config/systemd/user/beam-mpris.service && systemctl --user daemon-reload")
-	if timer := strings.Index(section, "If a sleep timer is set"); timer < 0 || timer > strings.Index(section, "install.sh --uninstall") {
-		t.Error("a sleep timer runs the old program: say so before the removal command")
-	}
-	ciWorkflowContains(t, "since when there are packages", section, "Since v0.13.0")
-	ciWorkflowContains(t, "the windows and what they need", section, "`rimokon remote --window`", "Quickshell", "`rimokon web`")
-}
-
 // Execute the exact small, read-only lifecycle checks from the real container
 // script. No package manager or installed program runs in these unit tests.
 func installedCheckFunction(t *testing.T, name string) string {

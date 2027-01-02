@@ -31,14 +31,16 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/contract/adb"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus/dbustest"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"cast-service": castStub})
+	contract.Main(m, contract.Programs{"cast-service": castStub, "pactl": pactl.Main, "adb": adb.Main})
 }
 
 const (
@@ -247,6 +249,12 @@ func (d *desk) waitShown(status string) {
 func (d *desk) waitGone() {
 	d.t.Helper()
 	d.Until("the player to leave the bus", func() bool { return !d.shown() })
+}
+
+// look has rimokon status ask the TV, as the bar and a remote do all the time. The player learns what it says.
+func (d *desk) look() {
+	d.t.Helper()
+	d.Run("rimokon", "status", "--json")
 }
 
 // call calls one of the player's methods.

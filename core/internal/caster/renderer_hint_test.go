@@ -59,7 +59,7 @@ func TestRendererFactoryResetDoesNotWakeTV(t *testing.T) {
 		t.Errorf("unexpected TV command %v", words)
 		return false
 	}
-	found, err := f.find(t.Context(), tv{host: s.Host()}, func(string) {})
+	found, err := f.find(t.Context(), tv{host: s.Host()}, false, func(string) {})
 	if err != nil {
 		t.Fatal(err)
 	}

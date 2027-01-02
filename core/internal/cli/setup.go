@@ -15,20 +15,21 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// beam setup: finds the TVs and speakers on the network, pairs them, names them and saves them;
+// beam setup: looks for TVs and speakers on the network, pairs them, names them and saves them;
 // and beam firewall and wait-tv (firewall.go).
 //
 // What a device calls itself comes from the network. It's printed only as discover.Clean leaves
 // it, saved only as config.Slug makes a name of it, and never in a command.
 
-const setupHelp = `rimokon setup [ip] [--yes]  find the TVs and speakers on this network, pair them, name them, save them
+const setupHelp = `rimokon setup [ip] [--yes]  look for TVs and speakers on this network, pair them, name them, save them
 
 rimokon setup --remote HOST --kind KIND [--name NAME]  contact only this TV, by address or DNS name.
 Someone at the TV may need to approve pairing or enter a code.
 
-Finds LG webOS, Samsung Tizen, Android/Google TVs and Roku receivers (control), Chromecasts and Nest
+It looks for LG webOS, Samsung Tizen, Android/Google TVs and Roku receivers (control), Chromecasts and Nest
 displays (Google Cast), any other DLNA TV (casting only), and speakers: Sonos, Denon/Marantz
 (HEOS or IP Control) and Yamaha (MusicCast). An Android TV with Chromecast built-in is cast to over Google
 Cast. On Linux with libcec's cec-client, it also offers the TV this computer is plugged into,
@@ -170,7 +171,7 @@ func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
 	return b.summary(names, asked)
 }
 
-// lookFor finds the TVs and speakers on the network and the TV on this computer's HDMI-CEC: only
+// lookFor searches for TVs and speakers on the network and for the TV on this computer's HDMI-CEC: only
 // what's at the address want, when there's one. quiet is search's.
 func (b *beam) lookFor(ctx context.Context, want string) (found []discover.Device, quiet bool, err error) {
 	fmt.Fprintln(b.stdout, "searching the network for TVs and speakers...")
@@ -202,15 +203,15 @@ func sortOut(found []discover.Device, setUpAs func(discover.Device) string) (tvs
 
 // adviseManaged says what to add to a config that another tool writes, which setup can't.
 func (b *beam) adviseManaged() error {
-	if !exists(config.ConfigFile()) || config.ConfigWritable() {
+	if !textfmt.Exists(config.ConfigFile()) || config.ConfigWritable() {
 		return nil
 	}
-	learned, err := os.ReadFile(config.LearnedFile())
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	learned, err := config.ToAdd()
+	if err != nil {
 		return err
 	}
 	fmt.Fprintf(b.stdout, "\n%s is managed by another tool, so this was saved in %s.\n", config.ConfigFile(), config.LearnedFile())
-	native, err := config.EncodeSettings(config.ParseSettings(string(learned)))
+	native, err := config.EncodeSettings(learned)
 	if err != nil {
 		fmt.Fprintln(b.stdout, "Review the learned devices with rimokon tvs and rimokon speakers before adding their tables to your config.")
 		return nil
@@ -317,9 +318,4 @@ func (b *beam) current(name string) {
 	os.Setenv("BEAM_TV", tv.Value("name"))
 	os.Setenv("BEAM_TV_KIND", tv.Value("kind"))
 	os.Setenv("BEAM_TV_HOST", tv.Value("host"))
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }

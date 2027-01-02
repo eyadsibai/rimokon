@@ -1,6 +1,6 @@
 # Renaming Beam to Rimokon
 
-Status: **approved** by the owner on 2026-12-22. It ships in v0.13.0.
+Status: **done**. Approved by the owner on 2026-12-22, and shipped in v0.13.0.
 
 ## Why
 

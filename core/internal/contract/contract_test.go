@@ -420,6 +420,7 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		"discovery no longer off":                {config("A=1; unset A RIMOKON_NO_DISCOVERY\n"), false},
 		"discovery not exported":                 {config("export -n RIMOKON_NO_DISCOVERY\n"), false},
 		"another PATH, learned":                  {file("state/rimokon/learned", "export PATH=/usr/bin\n"), false},
+		"an address after a video's bytes":       {file("state/rimokon/learned", "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41\nRIMOKON_SPEAKER_den=arc\n"), false},
 		"after a comment's \\":                   {config("#\\\nRIMOKON_SPEAKER_den=arc\n"), false},
 		"auto, which isn't a host":               {config("RIMOKON_TV_den=\"lg auto\"\n"), false},
 		"a device for an LG":                     {env("LGTV_HOST=/dev/cec0"), false},
@@ -742,6 +743,21 @@ func TestInstallAndStub(t *testing.T) {
 	h.Install("stand-in")
 	h.Stub("say", `echo "$@"; echo no >&2; exit 3`)
 	h.Script("stand-in; say a b").Wait().Want(3, "the stand-in\na b\n", "no\n")
+}
+
+func TestNotingStarts(t *testing.T) {
+	t.Parallel()
+	h := New(t)
+	h.Install("stand-in")
+	h.Stub("say", `stand-in of say; echo "$@"`)
+	h.Script("say 'before it'").Wait().Want(0, "the stand-in\nbefore it\n", "")
+	if got := h.Starts(); got != nil {
+		t.Errorf("noted without being asked to: %q", got)
+	}
+	h.NotingStarts().Script("say a 'b c'; cat '"+h.Path("bin/say")+"' >/dev/null").Wait().Want(0, "the stand-in\na b c\n", "")
+	if got, want := h.Starts(), []string{"say a b c", "stand-in of say", "cat ~/bin/say"}; !slices.Equal(got, want) {
+		t.Errorf("noted %q, want %q", got, want)
+	}
 }
 
 // A stand-in ends at once, even in a test binary built with -race, whose runs would each
@@ -1615,6 +1631,8 @@ func TestTOMLSealRejectsUnresolvedDeviceNames(t *testing.T) {
 		"[environment]\nLGTV_HOST='outside.invalid'":                           false,
 		"[environment]\nRIMOKON_LG_HOST='outside.invalid'":                     false,
 		"[environment]\nRIMOKON_LG_HOST='127.0.0.1'":                           true,
+		"[discovery]\ndisabled = true":                                         true,
+		"[discovery]\ndisabled = false":                                        false,
 	} {
 		if err := sourced(t, "config.toml", text); (err == nil) != safe {
 			t.Errorf("%s: %v", text, err)

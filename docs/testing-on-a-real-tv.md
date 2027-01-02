@@ -97,6 +97,8 @@ The seconds were measured on the simulator, which loads a video as slowly as a r
 
 To see how soon the TV answers before a key, add `RIMOKON_E2E_RUN=key_answers`. It presses right and left in turn for about half a minute, and also runs only when you ask for it.
 
+To measure how fast commands are on your LG, add `RIMOKON_E2E_RUN=speed`. It took less than a minute on a simulator, and runs only when you ask for it. It prints the median and the 90th percentile of 40 runs of `rimokon vol down` and `vol up`, from the start of the command until the TV says its new volume, and of `rimokon status` and `rimokon status --json`, from start to end. The volume goes one step down and up again, and ends where it was. The TV has to be on, not muted, and at a volume of 1 or more. These times include your Wi-Fi, which the ones in [Rimokon speed and size](performance.md) don't.
+
 The YouTube searches (`nature documentary`, and a made-up word such as `zqx123456789`) go into the TV's YouTube search history. The Arabic notice and the screenshot checks prove Rimokon sent them, not that they look right: see below.
 
 ## By hand
@@ -157,12 +159,12 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 | Do | You should see or hear | Put back |
 |---|---|---|
 | `rimokon cast <a video of yours>` | It plays smoothly, the whole picture fits, and the sound matches the lips | `rimokon cast stop`: the app from before comes back |
-| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only, with its title and cover where the TV shows them. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
+| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only. Note what the TV shows meanwhile (`rimokon shot` on an LG): it gets the title, artist, album and cover from each file, for the converted one too. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
 | `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ'` (4K60) | Smooth motion, no stutter, colours as on YouTube; `rimokon cast status` counts up | `rimokon cast stop` |
 | `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
 | During it, cast something to the TV from a phone, then `rimokon present next` | The phone's video stays, and the presentation says that it was replaced | Stop the phone's cast |
-| `rimokon cast --audio <a radio station's address>`, and on Linux `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
+| `rimokon cast --audio <a radio station's address>`, and `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
 | `rimokon vol up`, then `rimokon vol down` | The TV's volume bar, and the sound one step louder, then back | `rimokon vol <what it was>` |
 | `rimokon notify 'تجربة بيم ١٢٣'` | The notice reads right to left, with the digits ١٢٣, and no boxes | Nothing: it goes by itself |
 | `rimokon key right right`, on the Home screen | The focus moves two places right | `rimokon key left left` |
@@ -201,9 +203,29 @@ Watch the volume bar on the screen for the rest. It's the only thing that shows 
 | Hold Volume up in the remote that you use, for three seconds | It stops below the limit | Nothing |
 | Turn the volume to 0 with the device's own remote, then `rimokon vol up` | Refused: at 0 a step can't be measured | One step up with the device's own remote |
 | `rimokon mute`, then `rimokon unmute` | The sound goes, and comes back at the same level | `rimokon unmute` |
+| On an Android TV, with the volume below 20 and `app_startup = { "com.netflix.ninja" = 20 }` under `quiet_hours`: `rimokon app netflix` | Netflix opens and the volume bar doesn't come up. A line says that the startup volume couldn't be set | `rimokon key home`, and take that line out of `config.toml` |
 | `rimokon vol up`, and press Volume up on the device's own remote at the same moment | Rimokon stops, and says that a step wasn't what it measured, or that it couldn't confirm the level. It sends nothing more | The volume from before |
 
 Take the limit out of `config.toml` again.
+
+### A call on this computer
+
+[Pausing the TV during a call](using-beam.md#pause-the-tv-during-a-call) has only been tried with simulated TVs and a stand-in for `pactl`. This needs Linux, the real TV and a real call, for which a browser is enough: many call services have a page to test the microphone, and two tabs or a phone can join the same call. Write `pause = true` under `[calls]` in `config.toml`, and see that `rimokon doctor` says that `rimokon mpris` runs. Record the TV's model and webOS or Android version, and what `rimokon logs -n 20` says after each.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| Before it: `rimokon doctor`, once with nothing using the microphone and once during a call in the browser | `records now: nothing`, and then the browser's name with *(a call)* | Nothing |
+| `rimokon cast <a video of yours>`, then begin a call | The video pauses about two seconds after the browser takes the microphone. The player in the desktop shows it paused | Nothing |
+| End the call | About four seconds later the video plays on from the same place | Nothing |
+| Again, and during the call press Play on the TV's own remote, then end the call | The video plays during the call, and nothing happens at its end | Nothing |
+| Again, and during the call turn the TV off. End the call | The TV stays off. The log says that what played isn't as the call left it, or that the TV doesn't say whether it's still paused | `rimokon on` |
+| The same call over the TV's own Netflix or Prime Video, on an LG with webOS 7 or newer, an Android TV with network debugging or a Roku | As with the cast. Note each app that isn't paused: it may not say that it plays | Leave the app |
+| The same on an LG with webOS 6 or older | Nothing happens. The log has no line about the call, as that TV doesn't say what Netflix does | Leave the app |
+| There, `rimokon youtube <a link>`, then a call | The video pauses, and plays on afterwards. Note how long the TV shows that a device has linked | Leave the app |
+| There, open YouTube with the TV's own remote and play something, then a call | The same. If nothing happens, record that: an LG names its screen to Rimokon only sometimes | Leave the app |
+| The last two on a Samsung | The same. `rimokon doctor` says that only YouTube says whether it plays. If nothing happens, record the model and its year: where a Samsung names YouTube's screen is known from other people's notes only | Leave the app |
+| A call of three minutes, so that the TV's screen saver comes (an LG's came after 2 to 2.5 minutes), once over a cast and once over an app | The video is still paused afterwards, and plays on. Note it if the screen saver stays | Press a key |
+| Begin a call while only the computer's own sound is on the TV (`rimokon cast --audio desktop`) | The sound goes on | `rimokon cast stop` |
 
 ### Saved shows on LG
 
@@ -400,6 +422,11 @@ It prints the certificate's fingerprint, its two dates and a sum of its key. Rec
 | Power, then power again | The TV turns off, then on | Leave it as it was |
 | `open rimokon://remote` | The Remote window; the D-pad and touchpad move things on the TV | Close the window |
 | `open rimokon://cast`, play one of your videos | It plays on the TV; now playing and the queue show it | Stop it in the window, or `rimokon cast stop` |
+| With macOS 14.2 or later and music playing on the Mac, `rimokon cast --audio desktop` | macOS asks whether **Rimokon Sound** may record the Mac's sound, and the TV plays silence meanwhile. After **Allow**, the music comes by itself within half a minute. Note what macOS asks, how long it took, and how many seconds the TV is behind | Go on with the next row |
+| Then plug in headphones, or pick another output on the Mac | The music on the TV goes on, after a few seconds of silence at most | The output as it was |
+| Then `rimokon cast stop` | The Activity Monitor has no *Rimokon Sound* any more, and the menu bar no sign of a recording | Nothing |
+| Turn **Rimokon Sound** off in System Settings > Privacy & Security > Screen & System Audio Recording, and cast the sound again | The TV plays silence, and after 20 seconds `rimokon cast status` says where to allow it | Turn it on again, `rimokon cast stop` |
+| Put a newer build of the app in its place, and cast the sound again | Note whether macOS asks again, and whether the music comes | `rimokon cast stop` |
 
 ### The wireless screen
 
@@ -478,6 +505,7 @@ Each time you should see the same answer as before, after a few seconds, and the
 | Roku | `rimokon tv key HOME` | The Roku's home screen |
 | Sonos, HEOS or MusicCast | `rimokon -s <name> vol` | |
 | Denon or Marantz with IP Control | `rimokon -s <name> vol` | |
+| Any of them, with a `config.toml` that Rimokon can't change (home-manager's, say) | The same command, twice | The second answer comes as quickly as before the move. `rimokon doctor` names the new address, for your config. Once it's there, `rimokon doctor` doesn't say so any more |
 | Any of them, unplugged | The same command | An error after a few seconds. The address in the settings is as it was |
 | Any of them, unplugged, when another device of its kind has its old address | `rimokon vol 10`, or `rimokon -s <name> vol 10` | `another device answers at …`, or for an Android TV `a different device answers at …`. The other device's volume is as it was |
 
@@ -520,6 +548,8 @@ tailnet address. Check pairing and denial, the selected name after a disconnect,
 volume and app control, a route change, and a failed pairing with no key reuse.
 Check `via`, no discovery, no wake broadcasts, no media or display listener,
 a refused relay login and an explicit wake via the owner’s saved SSH alias.
+On a Mac, leave `remote` out: `via` is `tailscale` there too, for a tailnet address, for a
+name that ends in `.ts.net` and for a TV behind the subnet router.
 Verify that receiver-to-laptop access is independently restricted even when the
 control session works. Repeat the normal home flow with the VPN disconnected.
 

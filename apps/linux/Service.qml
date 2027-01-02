@@ -104,7 +104,7 @@ Item {
   // No jump in a video that only waits, paused, to start: the caster refuses it
   readonly property bool castCanSeek: casting && cs.waiting !== true && cs.live !== true
   readonly property string castPath: String(cs.src || "")
-  readonly property string castName: String(cs.title || "")
+  readonly property string castName: String(cs.title || "") + (cs.artist ? " · " + I18n.apart(String(cs.artist)) : "")   // (an artist only for a song)
   readonly property string castState: cs.state === "error" ? "failed" : (cs.state === "playing" || cs.state === "paused" ? cs.state : "starting")
   readonly property string castMessage: String(cs.message || "")
   readonly property int castPosition: cs.position || 0
@@ -750,12 +750,12 @@ Item {
     return youTubeVideoId(t) !== "" ? "youtube" : "youtubeNoVideo"
   }
   // The video id in a YouTube link, or "". Ids are ASCII, and keep their case (the key before
-  // one, as the host, is any case); /embed/videoseries is a playlist.
+  // one, as the host, is any case); /embed/videoseries is a playlist, /embed/live_stream a channel.
   function youTubeVideoId(text) {
     var re = /(?:[?&][vV]=|[yY][oO][uU][tT][uU]\.[bB][eE]\/|\/[sS][hH][oO][rR][tT][sS]\/|\/[eE][mM][bB][eE][dD]\/|\/[lL][iI][vV][eE]\/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])/g
     var t = String(text || ""), m
     while ((m = re.exec(t)) !== null)
-      if (m[1] !== "videoseries") return m[1]
+      if (m[1] !== "videoseries" && m[1] !== "live_stream") return m[1]
     return ""
   }
   // Why a YouTube link has no video: "playlist", "channel", "cut" (its id is cut short or garbled),
@@ -764,11 +764,11 @@ Item {
     var t = String(text || "")
     if (!/^\s*https?:\/\/([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)(:[0-9]+)?([\/?#]|\s*$)/i.test(t)) return "other"
     if (/[?&]list=/.test(t)) return "playlist"
-    if (/youtube\.com\/(@|channel\/|c\/|user\/)/i.test(t)) return "channel"
+    if (/youtube\.com\/(@|channel\/|c\/|user\/)|[?&]channel=/i.test(t)) return "channel"
     var re = /(?:[?&][vV]=|[yY][oO][uU][tT][uU]\.[bB][eE]\/|\/[sS][hH][oO][rR][tT][sS]\/|\/[eE][mM][bB][eE][dD]\/|\/[lL][iI][vV][eE]\/)([A-Za-z0-9_-]+)/g
     var m
     while ((m = re.exec(t)) !== null)
-      if (m[1] !== "videoseries") return "cut"
+      if (m[1] !== "videoseries" && m[1] !== "live_stream") return "cut"
     return "page"
   }
   // ---- pasted links: end ----

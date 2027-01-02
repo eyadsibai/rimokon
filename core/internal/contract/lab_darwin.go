@@ -16,6 +16,9 @@ func Lab(t testing.TB) *Network {
 // BareLab is Lab with one network, where nobody is.
 func BareLab(t testing.TB) *Network { return Lab(t) }
 
+// WakeLab needs them too.
+func WakeLab(t testing.TB) *Network { return Lab(t) }
+
 // LoopbackLab needs Linux network namespaces too.
 func LoopbackLab(t testing.TB) *Network { return Lab(t) }
 

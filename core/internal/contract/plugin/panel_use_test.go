@@ -17,7 +17,7 @@ const (
 	can          = `"kind_name":"LG webOS","can_cast":true,"can_keys":true,"can_level":true,`
 	noTV         = `"tv":{"id":"","reachable":false,` + can + `"on":false},"tvs":[],`
 	denOn        = `"tv":{"id":"den","backend":"lg","reachable":true,"on":true,` + can + `"volume":12,"app":"youtube","app_name":"YouTube","app_builtin":""},`
-	denOff       = `"tv":{"id":"den","backend":"lg","reachable":false,"on":false,` + can + `"volume":null},`
+	denOff       = `"tv":{"id":"den","backend":"lg","reachable":false,"reason":"unreachable","on":false,` + can + `"volume":null},`
 	denOnly      = `"tvs":[{"id":"den","kind":"lg","host":"d","default":true}],`
 	denBedroom   = `"tvs":[{"id":"den","kind":"lg","host":"d","default":true},{"id":"bedroom","kind":"lg","host":"b"}],`
 	kitchen      = `"speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"k","reachable":true,"volume":25,"can_level":true,"playback":"PLAYING","can_play_pause":true},`
@@ -75,6 +75,8 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 			"power title play volume display remote cast setup refresh", "", play, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-starts", home(denOn, denOnly, cast("preparing", 1, 1, 0), noSpeaker), []string{"Holiday"},
 			"power title volume display remote cast setup refresh", "play", play, true, "den · On · casting · Holiday · TV speakers 12"},
+		{"casting-a-song", home(denOn, denOnly, with(cast("paused", 1, 1, 4), "Holiday.mp4", `A <b>song</b>","artist":"Some <i>people</i>`), noSpeaker), []string{"󰝚", "A <b>song</b> · Some <i>people</i>"},
+			"power title play volume display remote cast setup refresh", "", tv, true, "den · On · casting · A ‹b›song‹/b› · Some ‹i›people‹/i› · TV speakers 12"},
 		{"casting-elsewhere", home(denOn, denOnly, with(cast("playing", 1, 3, 4), `"den"`, `"bedroom"`), noSpeaker), []string{"LG webOS · On · YouTube"},
 			"power volume display remote cast setup refresh", "", tv, true, "den · On · YouTube · TV speakers 12"},
 		{"its-app-plays", with(den, `"volume":12`, `"volume":12,"playing":{"app":"YouTube","title":"Sea <b>shells</b>","state":"paused","position":65}`),
@@ -87,7 +89,7 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 			"den · On · YouTube · office not found"},
 		{"off", home(denOff, denOnly, noSpeaker), []string{"LG webOS · Off or away"}, "power display remote cast setup refresh", "", off, false, "den · Off or away"},
 		{"off-at-home", home(denOff, denOnly, kitchen), []string{"LG webOS · Off", "kitchen", "25"}, "power volume display remote cast setup refresh", "", off, false, "den · Off · kitchen 25"},
-		{"standby", home(with(denOff, `"reachable":false`, `"reachable":true`), denOnly, noSpeaker), []string{"LG webOS · In standby"},
+		{"standby", home(with(denOff, `"reachable":false,"reason":"unreachable"`, `"reachable":true`), denOnly, noSpeaker), []string{"LG webOS · In standby"},
 			"power display remote cast setup refresh", "", off, false, "den · In standby"},
 		{"screen-off", with(den, `"volume":12`, `"volume":12,"screen_off":true`), []string{"LG webOS · On · screen off", "Screen off, sound on"},
 			"power volume screen display remote cast setup refresh", "", tv, true, "den · On · screen off · TV speakers 12"},
@@ -100,9 +102,9 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 			"den · On · YouTube · TV speakers 12 · TV screen mirroring · connecting"},
 		{"on-the-cable", with(den, `"can_cast":true`, `"can_cast":false`, `"can_level":true`, `"can_level":false`, `"volume":12`, `"volume":null`, "LG webOS", "HDMI-CEC"),
 			[]string{"HDMI-CEC · On · YouTube", "TV speakers"}, "power volume remote setup refresh", "", tv, true, "den · On · YouTube"},
-		{"not-paired", with(den, `"can_level"`, `"paired":false,"can_level"`), []string{"LG webOS · Not paired", "The TV asks whether Rimokon may control it. Accept that on the TV.", "Pair the TV"},
+		{"not-paired", with(den, `"can_level"`, `"paired":false,"reason":"not_paired","can_level"`), []string{"LG webOS · Not paired", "The TV asks whether Rimokon may control it. Accept that on the TV.", "Pair the TV"},
 			"power needs volume display remote cast setup refresh", "", tv, false, "den · Not paired · TV speakers 12"},
-		{"not-paired-and-off", home(with(denOff, `"can_level"`, `"paired":false,"can_level"`), denOnly, noSpeaker), []string{"LG webOS · Not paired", "Pair the TV"},
+		{"not-paired-and-off", home(with(denOff, `"reason":"unreachable"`, `"paired":false,"reason":"not_paired"`), denOnly, noSpeaker), []string{"LG webOS · Not paired", "Pair the TV"},
 			"power needs display remote cast setup refresh", "", off, false, "den · Not paired"},
 		{"speaker", home(noTV, kitchen), []string{"kitchen", "Sonos · Playing", "Volume", "25"}, "play volume remote setup refresh", "", speaker, true, "kitchen · 25"},
 		{"speaker-unsure", home(noTV, with(kitchen, "PLAYING", "")), []string{"kitchen", "Sonos"}, "play pause volume remote setup refresh", "", speaker, true, "kitchen · 25"},
@@ -114,7 +116,7 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 		{"grouping", home(noTV, with(kitchen, `"can_level"`, `"can_group":true,"can_level"`)), []string{"Group"}, "play volume group remote setup refresh", "", speaker, true, "kitchen · 25"},
 		{"many", home(denOn, denBedroom, kitchen, bothSpeakers), []string{"den"}, "device power volume display move remote cast setup refresh", "", tv, true, "den · On · YouTube · kitchen 25"},
 		{"nothing", `{` + noTV + noSpeaker + `"setup":{"configured":false}}`, []string{"Rimokon", "No TV or speaker set up yet", "Set up",
-			"Finds the TVs and speakers on your network and pairs the ones you pick."}, "needs refresh", "", off, false, "No TV or speaker set up yet · open the panel to set one up"},
+			"Looks for compatible TVs and speakers on your network and pairs the ones you pick."}, "needs refresh", "", off, false, "No TV or speaker set up yet · open the panel to set one up"},
 		{"old", with(den, can, ""), []string{"Rimokon", "Older than this widget", "Update Rimokon"}, "needs refresh", "", off, false, "Rimokon is older than this widget · open the panel to update it"},
 	}
 	for _, language := range []string{"en", "ar"} {
@@ -142,6 +144,9 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 				}
 				if got := strings.Join(l.Off, " "); got != h.not {
 					t.Errorf("%s: shows %q that can't be pressed, want %q", h.name, got, h.not)
+				}
+				if len(l.Over) > 0 {
+					t.Errorf("%s: %q lie over something else", h.name, l.Over)
 				}
 				if len(l.Cut) > 0 {
 					t.Errorf("%s: no room for %q", h.name, l.Cut)

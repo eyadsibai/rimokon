@@ -60,7 +60,7 @@ func TestTheVolumeIsPutBackWhenTheAppDoesntOpen(t *testing.T) {
 		"quieter before":   {12, false, refused, 12, 2, ""},
 		"louder before":    {35, false, refused, 35, 2, ""},
 		"the same before":  {20, false, refused, 20, 1, ""},
-		"not known before": {35, true, refused, 20, 1, ""},
+		"not known before": {35, true, refused, 35, 0, ""}, // it couldn't be put back, so it isn't touched
 		"changed by hand meanwhile": {35, false, func(s *failingTV) error { s.level = 8; return refused(s) },
 			8, 1, ""},
 		"a limit began meanwhile": {35, false, func(s *failingTV) error {

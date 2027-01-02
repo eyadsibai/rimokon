@@ -64,7 +64,8 @@ struct PanelView: View {
                 Text(store.statusLine)
                     .font(.caption)
                     .foregroundStyle(store.busy.isEmpty && store.failing ? Color.red : Color.secondary)
-                    .lineLimit(1)
+                    .lineLimit(store.why == nil ? 1 : 3)   // what to do about it needs more than one
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Toggle("", isOn: Binding(get: { store.tvOn }, set: { store.setPower($0) }))
@@ -173,7 +174,7 @@ struct PanelView: View {
     private var nowCasting: some View {
         HStack(spacing: 8) {
             Image(systemName: caster.playing ? "play.fill" : "pause.fill").foregroundStyle(.secondary)
-            Text(caster.title).lineLimit(1).font(.callout)
+            Text(caster.status.name).lineLimit(1).font(.callout)
             Spacer()
             Button { caster.command(["toggle"]) } label: {
                 Image(systemName: caster.playing ? "pause.circle" : "play.circle").font(.title3)
@@ -211,7 +212,7 @@ struct PanelView: View {
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("No devices set up yet", systemImage: "tv").font(.headline)
-            Text("Rimokon finds the TVs and speakers on your network and pairs with them.")
+            Text("Rimokon looks for compatible TVs and speakers on your network and pairs with them.")
                 .font(.callout).foregroundStyle(.secondary)
             Button("Set up your devices…") { store.setup() }
                 .buttonStyle(.borderedProminent)

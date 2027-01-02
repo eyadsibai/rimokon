@@ -119,7 +119,7 @@ func TestNoDiscovery_RefusesWakeOutsideLoopback(t *testing.T) {
 	for _, c := range []struct{ kind, host string }{{"lg", "192.0.2.20"}, {"samsung", "192.0.2.30"}} {
 		h.ConfigTOML("default = 'den'\n[tv.den]\nmac = 'aa:bb:cc:dd:ee:0f'\nkind = '" + (c.kind) + "'\nhost = '" + (c.host) + "'\n")
 		r := lab.Beam(h, nil, "tv", "on")
-		r.Want(1, "", "beam: not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine\n")
+		r.Want(1, "", "beam: not waking the TV: discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY), and that holds back wake packets too\n")
 		if r.UDPSent != 0 {
 			t.Errorf("%s sent %d UDP packets with discovery off", c.kind, r.UDPSent)
 		}

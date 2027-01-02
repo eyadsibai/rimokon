@@ -25,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -202,7 +203,7 @@ func asASCII(name string) string {
 	if ascii, ok := netdial.ASCII(name); ok {
 		name = ascii
 	}
-	return asciiLower(name)
+	return textfmt.ASCIILower(name)
 }
 
 // mayBe says whether an address may be the page's own server at home by another name, or by its

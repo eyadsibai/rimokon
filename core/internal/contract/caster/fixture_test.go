@@ -28,6 +28,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -43,7 +45,7 @@ var idle = object{"state": "idle", "message": "", "index": -1, "title": "", "que
 func TestMain(m *testing.M) {
 	contract.Main(m, contract.Programs{
 		"ffprobe": mediaTool("ffprobe"), "ffmpeg": mediaTool("ffmpeg"), "yt-dlp": mediaTool("yt-dlp"),
-		"old-caster": oldCaster,
+		"old-caster": oldCaster, "pactl": pactl.Main,
 	})
 }
 
@@ -59,6 +61,20 @@ type fixture struct {
 }
 
 type tvConfig struct{ name, kind, host string }
+
+// atOnce has a test, or a case of one, run beside the others that say so: what it waits for is a time of the
+// caster's or of a TV's, and it takes little of the computer meanwhile. With one address they would only wait
+// for each other's turn, so there they go one after another.
+func atOnce(t *testing.T) {
+	t.Helper()
+	if !contract.OneLoopback() {
+		t.Parallel()
+	}
+}
+
+// quickLoad is a real LG's load in a third of a second, all its phases in it: for a video that only has to
+// play before what a test is about.
+var quickLoad = lg.RealLoad().Scaled(0.05)
 
 func bareFixture(t *testing.T) *fixture {
 	t.Helper()

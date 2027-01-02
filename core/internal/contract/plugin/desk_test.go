@@ -35,6 +35,7 @@ type panelLook struct {
 	Ragged     []string           // the words that don't begin on the side that's read first, or aren't read in their order
 	Starts     map[string]float64 // how far each word begins from the side that's read first
 	RTL        bool               // the shell is in a language that's read from the right
+	Over       []string           // the words that lie over something else that can be pressed, or outside the panel
 	Awake      bool               // the computer is kept from going idle
 }
 
@@ -57,6 +58,7 @@ func (l panelLook) can(stops ...string) bool {
 //	walk             go through the whole panel with the arrow keys
 //	click, middle, right, over, wheel N...    the mouse on the bar's icon
 //	lock, unlock     the screen
+//	set JSON         the widget's settings, as Omarchy gives them to it on each bar
 //	call F           ask for F as other programs do: omarchy-shell eyad.rimokon F. What it answers is a look's Said
 //	home X           from now on rimokon says what the status "-X" is, and the widget has heard it
 //	breaks X         from now on every status fails, as "-X" says (see "-fails")
@@ -66,6 +68,7 @@ func (l panelLook) can(stops ...string) bool {
 //	see X, gone X    wait until X is there, or isn't any more
 //	idle             wait until no program that the widget started runs, and no command waits for the wheel to rest
 //	hurry            from now on every slow timer goes off at once
+//	asked X          wait until rimokon was asked X, or a terminal was opened for it
 //	rest             half a second in which nobody does anything
 //
 // It gives how everything looks before each (for one that waits for something: once that's there) and at the end, once
@@ -85,6 +88,7 @@ func (l panelLook) can(stops ...string) bool {
 //	-widget          what rimokon says of a widget that's older than itself
 //	-window          why the remote's window can't open the first time that's asked
 //	-no-window       why it never can
+//	-gone            why it can't the first time that it should open
 //	-unopened        why it doesn't come up although it could
 //	-no-player       the media player ends at once with that code
 //	-language        the desktop's
@@ -95,36 +99,7 @@ func (l panelLook) can(stops ...string) bool {
 // and its notifications are stand-ins too: what they were given is among the calls (told).
 func useDesk(t *testing.T, statuses map[string]string, steps []string, last string) (looks []panelLook, calls string) {
 	t.Helper()
-	qs, omarchy, entries := omarchyShell(t)
-	ui := filepath.Join(omarchy, "shell", "Ui")
-	home := contract.New(t).Dir
-	link := func(from, to string) {
-		t.Helper()
-		if err := os.Symlink(from, to); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, dir := range []string{"shell/Ui", "fake", "tools", "config/omarchy"} {
-		if err := os.MkdirAll(filepath.Join(home, dir), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	link(filepath.Join(omarchy, "themes"), filepath.Join(home, "themes"))
-	link(filepath.Join(omarchy, "shell", "Commons"), filepath.Join(home, "shell/Commons"))
-	link(pluginPath(), filepath.Join(home, "shell/Plugin"))
-	for _, entry := range entries {
-		if entry.Name() != "KeyboardPanel.qml" {
-			link(filepath.Join(ui, entry.Name()), filepath.Join(home, "shell/Ui", entry.Name()))
-		}
-	}
-	write(t, filepath.Join(home, "shell/Ui/KeyboardPanel.qml"), keyboardPanel, 0o600)
-	for _, tool := range []string{"sh", "cat", "sleep", "stat", "readlink", "mv", "qs"} {
-		path, err := exec.LookPath(tool)
-		if err != nil {
-			t.Fatal(err)
-		}
-		link(path, filepath.Join(home, "tools", tool))
-	}
+	qs, omarchy, home := widgetHome(t)
 	program, language, bars, settings := "fake/rimokon", "en", "1", "{}"
 	for name, status := range statuses {
 		switch name {
@@ -160,7 +135,9 @@ case "$*" in
   "remote --window --check")
     if [ -e "$HOME/status-no-window" ]; then cat "$HOME/status-no-window" >&2; exit 4; fi
     if [ -e "$HOME/status-window" ]; then mv "$HOME/status-window" "$HOME/said"; cat "$HOME/said" >&2; exit 4; fi ;;
-  *"remote --window"*) if [ -e "$HOME/status-unopened" ]; then cat "$HOME/status-unopened" >&2; exit 1; fi ;;
+  *"remote --window"*)
+    if [ -e "$HOME/status-gone" ]; then mv "$HOME/status-gone" "$HOME/status-window"; cat "$HOME/status-window" >&2; exit 4; fi
+    if [ -e "$HOME/status-unopened" ]; then cat "$HOME/status-unopened" >&2; exit 1; fi ;;
   *"status --json") on=${2#=}
     if [ -e "$HOME/status-fails" ]; then read -r code why < "$HOME/status-fails"; echo "${why:-rimokon: a private word}" >&2; exit "$code"; fi
     if [ "$1" = -s ] && [ -e "$HOME/status-$on" ]; then cat "$HOME/status-$on"
@@ -168,7 +145,7 @@ case "$*" in
       case "$(cat "$HOME/status")" in *"\"id\":\"$on\""*) cat "$HOME/status" ;; *) echo "rimokon: no speaker called '$on' (known: office)" >&2; exit 2 ;; esac
     elif [ "$1" = -t ] && [ -e "$HOME/status-tv-$on" ]; then sleep 1; cat "$HOME/status-tv-$on"; else cat "$HOME/status"; fi ;;
   mpris) if [ -e "$HOME/status-no-player" ]; then exit "$(cat "$HOME/status-no-player")"; fi; exec sleep 60 ;;
-  *" show "*) sleep 0.5 ;;
+  *" show "*) sleep 0.5; echo "Netflix opens. Choose family night there." ;;
   *vol*|*mute*)
     while [ -e "$HOME/status-held" ]; do sleep 0.1; done
     if [ -e "$HOME/status-slow" ]; then sleep "$(cat "$HOME/status-slow")"; fi
@@ -317,6 +294,7 @@ ShellRoot {
     stderr: StdioCollector { id: refused }
     onExited: answer = (answered.text + refused.text).trim()
   }
+  FileView { id: calls; path: Quickshell.env("HOME") + "/calls"; blockAllReads: true; printErrors: false }
   FileView { id: theme; property string name: ""; path: name ? Quickshell.env("HOME") + "/themes/" + name + "/colors.toml" : ""; onPathChanged: reload() }
   property int ticks: 0
   property var until: null      // what the last step takes its time for: says whether that's done
@@ -385,6 +363,17 @@ ShellRoot {
                                 && item.effectiveHorizontalAlignment !== (Commons.I18n.rightToLeft ? Text.AlignRight : Text.AlignLeft) || !inOrder(item.text))
                 .map(item => item.text).concat(inOrder(tip) ? [] : [tip])
   }
+  function overlaps(panel, words, stops) {
+    let box = (item, width) => item.mapToItem(panel, item.effectiveHorizontalAlignment === Text.AlignRight ? item.width - width : 0, 0, width, item.height)
+    return words.filter(word => {
+      let its = box(word, Math.min(word.width, word.paintedWidth)), around = []
+      for (let it = word; it; it = it.parent) around.push(it)
+      return its.x < -1 || its.x + its.width > panel.width + 1 || stops.some(stop => {
+        let other = box(stop, stop.width)
+        return around.indexOf(stop) < 0 && its.x + its.width > other.x + 1 && other.x + other.width > its.x + 1 && its.y + its.height > other.y + 1 && other.y + other.height > its.y + 1
+      })
+    }).map(word => word.text)
+  }
   function starts(panel, words) {
     let found = ({})
     for (let item of words) {
@@ -443,6 +432,7 @@ ShellRoot {
     case "wheel": rest.split(" ").forEach(delta => hand.mouseWheel(icon, 20, 20, Qt.NoButton, Qt.NoModifier, 0, Number(delta), 0)); return true
     case "lock": theBar.sessionLocked = true; return true
     case "unlock": theBar.sessionLocked = false; return true
+    case "set": shell.panels().forEach(panel => panel.settings = JSON.parse(rest)); return true
     case "call":
       asking.command = ["qs", "-p", Quickshell.shellDir, "ipc", "call", "eyad.rimokon"].concat(rest.split(" "))
       asking.running = true
@@ -468,6 +458,7 @@ ShellRoot {
       until = () => { if (theme.loaded) Commons.Color.loadColors(theme.text()); return theme.loaded }
       return true
     case "rest": return ++ticks % 10 === 0
+    case "asked": calls.reload(); return calls.text().split("\n").some(line => line === rest || line === "terminal: " + rest)
     case "see": return look.Texts.indexOf(rest) >= 0
     case "gone": return look.Texts.indexOf(rest) < 0
     case "idle": return !busy(service).some(it => it.command !== undefined ? it.command.indexOf("mpris") < 0 : it.interval < 200)
@@ -487,7 +478,7 @@ ShellRoot {
                  Texts: words.map(item => item.text), Cut: words.filter(item => item.truncated).map(item => item.text),
                  Stops: stops.filter(item => item.enabled).map(item => item.stop), Off: stops.filter(item => !item.enabled).map(item => item.stop),
                  At: panel ? panel.at : "", Walked: walked, Said: asking.answer, Faint: faint(inside), Ragged: ragged(words, icon ? icon.tooltipText : ""),
-                 Starts: starts(panel, words), RTL: Commons.I18n.rightToLeft,
+                 Starts: starts(panel, words), Over: panel ? overlaps(panel, words, stops) : [], RTL: Commons.I18n.rightToLeft,
                  Awake: shell.panels().some(it => Array.from(it.data).some(held => String(held).indexOf("IdleInhibitor") >= 0 && held.enabled && held.window !== null)) }
     let now = wanted[0]
     if (++waited === 200) console.log("still waiting to " + now + ", with " + JSON.stringify(look))
@@ -500,6 +491,44 @@ ShellRoot {
   }
 }
 `
+
+// widgetHome is a home whose folder shell has the widget as Plugin, with Omarchy's own controls and themes. What it
+// runs is looked for in fake, and there are a few tools. Only the panel's window is another: Omarchy's needs a desktop
+// to be a layer of.
+func widgetHome(t *testing.T) (qs, omarchy, home string) {
+	t.Helper()
+	qs, omarchy, entries := omarchyShell(t)
+	ui := filepath.Join(omarchy, "shell", "Ui")
+	home = contract.New(t).Dir
+	link := func(from, to string) {
+		t.Helper()
+		if err := os.Symlink(from, to); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, dir := range []string{"shell/Ui", "fake", "tools", "config/omarchy"} {
+		if err := os.MkdirAll(filepath.Join(home, dir), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link(filepath.Join(omarchy, "themes"), filepath.Join(home, "themes"))
+	link(filepath.Join(omarchy, "shell", "Commons"), filepath.Join(home, "shell/Commons"))
+	link(pluginPath(), filepath.Join(home, "shell/Plugin"))
+	for _, entry := range entries {
+		if entry.Name() != "KeyboardPanel.qml" {
+			link(filepath.Join(ui, entry.Name()), filepath.Join(home, "shell/Ui", entry.Name()))
+		}
+	}
+	write(t, filepath.Join(home, "shell/Ui/KeyboardPanel.qml"), keyboardPanel, 0o600)
+	for _, tool := range []string{"sh", "cat", "sleep", "stat", "readlink", "mv", "qs"} {
+		path, err := exec.LookPath(tool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		link(path, filepath.Join(home, "tools", tool))
+	}
+	return qs, omarchy, home
+}
 
 // omarchyShell is where Quickshell and Omarchy are, with what's in its shell's Ui folder. Without
 // them the test is skipped, so one that keeps a record asks before its first subtest.

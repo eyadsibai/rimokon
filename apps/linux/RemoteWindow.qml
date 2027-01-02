@@ -65,7 +65,7 @@ FloatingWindow {
   onTvHeightChanged: sizeLater()
   onHeightChanged: if (isOurs()) sizeLater()
   // The picker's lines are known once it's laid out: until the window shows, it takes that height too
-  onImplicitHeightChanged: if (!backingWindowVisible) asked = [tvHeight, implicitHeight]
+  onImplicitHeightChanged: if (!scope.Window.window || !scope.Window.window.visible) asked = [tvHeight, implicitHeight]
   // At a scale like 1.5 a desktop rounds: a point more or less is what was asked for
   function near(one, other) { return Math.abs(one - other) <= 1 }
   function isOurs() { return asked.some(function(one) { return near(one, height) }) }
