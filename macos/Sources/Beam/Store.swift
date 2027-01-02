@@ -237,7 +237,6 @@ final class Store: ObservableObject {
         let audioRevision = tvAudioRevision
         let selected = selectedSpeakerID
         let asked = changes
-        // An older rimokon ignores --remote-controls
         let args = tvArgs(SpeakerOutput.statusArgs(selected) + ["--target"]) + (pollWhenIdle || speakerMode ? [] : ["--remote-controls"])
         Task {
             defer {

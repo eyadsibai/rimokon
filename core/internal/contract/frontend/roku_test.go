@@ -3,6 +3,7 @@
 package frontend
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -11,13 +12,16 @@ import (
 func TestRokuRemoteControls(t *testing.T) {
 	for _, parts := range [][]string{{".config", "omarchy", "plugins", "eyad.rimokon", "Service.qml"}, {"apps", "linux", "Service.qml"}} {
 		source := read(t, parts...)
-		if strings.Contains(source, `"roku"`) {
-			t.Errorf("%v chooses controls by brand instead of driver capabilities", parts)
+		if kinds := regexp.MustCompile(`(tv|t)\.(backend|kind) [!=]== "\w+"|"roku"`).FindAllString(source, -1); kinds != nil {
+			t.Errorf("%v chooses controls by brand instead of driver capabilities: %q", parts, kinds)
 		}
-		for _, want := range []string{`tvCan("level"`, "hasSonos ? sonos.can_level", "tvs.map(function(t)", "function nudgeVolume"} {
+		for _, want := range []string{"hasSonos ? sonos.can_level", "tvs.map(function(t)", "function nudgeVolume"} {
 			if !strings.Contains(source, want) {
 				t.Errorf("%v needs %q", parts, want)
 			}
+		}
+		if !strings.Contains(source, `tvCan("level")`) && !strings.Contains(source, "tv.can_level") {
+			t.Errorf("%v doesn't go by whether the TV takes a level", parts)
 		}
 	}
 	for _, app := range []struct{ file, want string }{
