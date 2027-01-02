@@ -19,6 +19,7 @@ import (
 	"math"
 	"net"
 	"os"
+	"os/exec"
 	"slices"
 	"strconv"
 	"strings"
@@ -161,6 +162,30 @@ func TestSpeed(t *testing.T) {
 	if len(table) > 0 {
 		fmt.Printf("\nMedian and 90th percentile of %d runs\n\n| What was timed | Median | 90th percentile |\n| --- | ---: | ---: |\n%s\n\n",
 			runs, strings.Join(table, "\n"))
+	}
+}
+
+// TestMeasuring asks for it, as docs/performance.md says: one run that counts, of the command that needs
+// no TV. With a delay, that run itself checks that its network is as slow (asked).
+func TestMeasuring(t *testing.T) {
+	contract.Need(t, ownNetwork(t), "measuring needs a network of its own")
+	h := contract.New(t)
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, delay := range []string{"", "5ms"} {
+		t.Run("delay "+delay, func(t *testing.T) {
+			cmd := exec.Command(self, "-test.run=^TestSpeed$/^no_TV$")
+			cmd.Env = append(os.Environ(), "RIMOKON_BIN="+h.Path("install/bin/beam"), "RIMOKON_MEASURE_SPEED=1", "RIMOKON_MEASURE_DELAY="+delay)
+			out, err := cmd.CombinedOutput()
+			if strings.Contains(string(out), "a slower loopback") { // tc or the kernel's netem is missing
+				t.Skipf("no slower network on this system: %s", out)
+			}
+			if err != nil || !strings.Contains(string(out), "\n| `rimokon version`, no TV | ") {
+				t.Errorf("%v: %s", err, out)
+			}
+		})
 	}
 }
 
