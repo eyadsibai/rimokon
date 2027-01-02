@@ -318,15 +318,21 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	}
 	identity := tvIdentity(tv.Value("mac"), replies)
 	if is, known := device.Paired(kind, name); known {
-		// A saved key says nothing about whether the TV still accepts it.
+		// A saved key says nothing about whether the TV still accepts it, unless it was refused.
 		// Pairing to a possibly reassigned address could affect another TV.
-		if is {
+		switch {
+		case is && identity != otherMAC && device.Refused(kind, name, host):
+			advice, _ := device.PairAdviceFor(kind, device.PairUnanswered)
+			_, more, _ := strings.Cut(advice.Try, ". ") // where a TV keeps a list of whom it refuses
+			r.add(group, Fail, "paired", "the TV didn't accept this computer's key the last time",
+				strings.TrimSpace("with the TV on: rimokon -t "+name+" pair   (accept the prompt on the TV) "+more))
+		case is:
 			detail := "local pairing key file present; TV acceptance not checked"
 			if identity != otherMAC {
 				detail += "; if the TV refuses it, confirm its address, then: rimokon -t " + name + " pair"
 			}
 			r.add(group, OK, "paired", detail, "")
-		} else {
+		default:
 			fix := "with the TV on, confirm its address, then: rimokon -t " + name + " pair   (accept the prompt on the TV)"
 			if identity == otherMAC {
 				fix = "confirm the TV's address before pairing; rimokon setup finds its new address"
