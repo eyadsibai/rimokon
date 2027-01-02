@@ -313,6 +313,7 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 	switch kind {
 	case "GET_STATUS":
 		send(s.receiverLocked(rid))
+		s.askedLocked()
 		return true
 	case "LAUNCH":
 		appID, _ := p.Get("appId").(string)
@@ -321,6 +322,7 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 			return true
 		}
 		s.launchLocked(appID)
+		s.wakeLocked()
 	case "STOP":
 		s.app, s.media, s.lastIdle = nil, nil, nil
 	case "SET_VOLUME":
@@ -391,6 +393,7 @@ func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Obje
 		}
 		s.media = &media{id: s.nextLocked(), info: info, duration: timing.duration, state: state, at: timing.start, since: time.Now(), active: active}
 		s.lastIdle = nil
+		s.wakeLocked()
 		s.loadReplyLocked(c, s.mediaLocked(rid))
 		s.broadcastMediaLocked(c)
 		return true

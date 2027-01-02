@@ -94,7 +94,7 @@ func asInt(v any, clamp bool) (int, bool) {
 // listener state. The update is checked in application order, because reset,
 // app, playing and foreign can change whether a media session exists.
 type parsedControl struct {
-	volume, dropAfter                        int
+	volume, dropAfter, standbyAfter          int
 	duration, speed, slowPause, slowStop     float64
 	appID, playingURL, playingState, foreign string
 	refuseMedia, foreignControlReply         string
@@ -143,6 +143,13 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 			return update, errors.New("drop_after is an integer")
 		}
 		update.dropAfter = n
+	}
+	if p.Has("standby_after") {
+		n, ok := asInt(p.Get("standby_after"), false)
+		if !ok {
+			return update, errors.New("standby_after is an integer")
+		}
+		update.standbyAfter = n
 	}
 	if p.Has("refuse") {
 		update.refuse = py.Truthy(p.Get("refuse"))
@@ -266,7 +273,7 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	}{
 		{"standby", &s.standby}, {"inactive_input", &s.inactiveInput}, {"silent", &s.silent}, {"no_eureka", &s.noEureka}, {"no_https_eureka", &s.noHTTPS},
 		{"eureka_403", &s.eureka403}, {"refuse_load", &s.refuseLoad}, {"refuse_volume", &s.refuseVolume},
-		{"no_mdx", &s.noMDX}, {"no_pong", &s.noPong}, {"ignore_media_status", &s.ignoreMediaStatus},
+		{"no_mdx", &s.noMDX}, {"no_pong", &s.noPong}, {"no_cec", &s.noCEC}, {"ignore_media_status", &s.ignoreMediaStatus},
 	} {
 		if p.Has(field.key) {
 			*field.value = py.Truthy(p.Get(field.key))
@@ -280,6 +287,9 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	}
 	if p.Has("drop_after") {
 		s.dropAfter = update.dropAfter
+	}
+	if p.Has("standby_after") {
+		s.standbyAfter = update.standbyAfter
 	}
 	if p.Has("refuse_media") {
 		s.refuseMedia = update.refuseMedia

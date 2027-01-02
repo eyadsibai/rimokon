@@ -24,3 +24,30 @@ func TestInventoryInvalidReceiverVolume(t *testing.T) {
 		}
 	}
 }
+
+// Only a receiver that says so itself is known to be off. Another input isn't off, and one whose TV says
+// nothing over HDMI-CEC leaves the fields out.
+func TestStandbyIsOnlyWhatTheReceiverSays(t *testing.T) {
+	for _, tc := range []struct {
+		name              string
+		status            map[string]any
+		standby, inactive bool
+	}{
+		{"says nothing", map[string]any{}, false, false},
+		{"on", map[string]any{"isStandBy": false, "isActiveInput": true}, false, false},
+		{"on another input", map[string]any{"isStandBy": false, "isActiveInput": false}, false, true},
+		{"another input alone", map[string]any{"isActiveInput": false}, false, true},
+		{"off", map[string]any{"isStandBy": true, "isActiveInput": false}, true, true},
+		{"off alone", map[string]any{"isStandBy": true}, true, true},
+		{"null", map[string]any{"isStandBy": nil, "isActiveInput": nil}, false, false},
+		{"a word", map[string]any{"isStandBy": "true"}, false, false},
+		{"a number", map[string]any{"isStandBy": json.Number("1")}, false, false},
+	} {
+		if st := parseReceiverStatus(Payload{"status": tc.status}); st.Standby != tc.standby || st.Inactive != tc.inactive {
+			t.Errorf("%s: standby %v, inactive %v", tc.name, st.Standby, st.Inactive)
+		}
+	}
+	if st := parseReceiverStatus(Payload{}); st.Standby || st.Inactive {
+		t.Errorf("no status: %+v", st)
+	}
+}
