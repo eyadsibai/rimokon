@@ -1125,7 +1125,7 @@ Rimokon uses the same screen to play [this computer's sound on the TV](#this-com
 
 ### YouTube playback on LG
 
-`rimokon youtube <url-or-id>` plays a video. If YouTube is open on the TV and Rimokon can't connect to it, it closes the app and opens it again.
+`rimokon youtube <url-or-id>` plays a video. A TV that's off or in standby is turned on first, if its MAC address is saved. If YouTube is open on the TV and Rimokon can't connect to it, it closes the app and opens it again.
 
 While the video plays, the remote of the Linux app and of the Mac app shows its title and a bar: drag the bar to go to another place. An ad has no bar. [The phone page](#from-your-phone) goes ten seconds back and forward.
 
@@ -1965,7 +1965,23 @@ Each command ends with a number, its exit code, that says what became of it:
 | 4 or 5 | Only from a command with `--window`, and `rimokon palette`: there's no window to open, as neither Quickshell nor Qt 6's `qml` command is installed (4), or as this install has no windows (5) |
 | 130 | You stopped it with Ctrl+C. Another signal gives 128 plus its number, as in a shell |
 
-What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+What you asked for goes to the standard output. What went wrong goes to the standard error, always in the same form:
+
+```text
+rimokon: the volume is a number from 0 to 100, up or down
+rimokon: bedroom: the Roku didn't answer
+rimokon: living: pipe: key: unknown key 'OKAY'
+rimokon: web: can't listen on 127.0.0.1:8770 (Address already in use); try --port
+```
+
+- It starts with `rimokon:`.
+- Next comes the name of the TV that it's about, when more than one TV is set up. A message about a speaker has the speaker's name, when more than one speaker is set up.
+- Next comes the part of Rimokon that says it, for what goes on running: `web`, `mcp`, `mqtt`, `mpris` and `pipe`. A command that you typed doesn't repeat which one it was.
+- Then comes the reason, and what you can do about it. With `warning:` in front, the command did its work, and there's something to know about it.
+
+When a TV or speaker doesn't answer, the message doesn't say its address: `rimokon tvs` and `rimokon speakers` show the addresses. Commands that ask you something or take a while, such as `rimokon setup`, `rimokon pair`, `rimokon library add`, `rimokon discover` and `rimokon firewall`, also talk on the standard error, without `rimokon:` in front.
+
+`rimokon vol` prints the level and nothing else, so a script can put it back:
 
 ```sh
 before=$(rimokon vol)
@@ -2001,7 +2017,7 @@ Most lists take `--json`: `rimokon tvs --json`, `rimokon apps --all --json`, `ri
 | `cast` | What this computer casts, or `null`. Asking starts nothing |
 | `screen` | The [wireless screen](wireless-screen.md): `active`, `streaming`, its `layout`, and where the `audio` goes |
 
-`cast` has the `title`, for a song the `artist` too, and the `tv` that has it. That's `null` for a cast on speakers, which are in `speakers`. `state` is `preparing`, `starting`, `playing` or `paused`. `position` and `duration` are in seconds, and `index` (from 0) and `count` are the place in the queue. With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. With `"jump_waits": true`, a jump waits until a paused TV plays again, and `position` is where the video goes on then.
+`cast` has the `title`, for a song the `artist` too, and the `tv` that has it. That's `null` for a cast on speakers, which are in `speakers`. `state` is `preparing`, `starting`, `playing` or `paused`. `position` and `duration` are in seconds, and `index` (from 0) and `count` are the place in the queue. With `"kind": "desktop"` it's [this computer's sound](#cast-only-the-sound), and the `title` only says so in English. With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. With `"jump_waits": true`, a jump waits until a paused TV plays again, and `position` is where the video goes on then.
 
 **`rimokon cast status --json`** has the whole queue. `"waiting": true` says that the next video waits for `rimokon cast resume`. With several TVs, `group` has a row for each (`name`, `kind`, `state`, `message`, `position`, and `jump_waits` as above), and `leader` is the TV that the others follow. `waits_for` is there for a TV whose YouTube holds the video back: `waking` while the TV is turned on, `account` while it may be asking who's watching. `subtitle_offset_ms` and `subtitle_offset_pending` are [the timing of the subtitles](#subtitle-timing).
 

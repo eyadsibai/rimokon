@@ -178,8 +178,10 @@ function show(d) {
   told = d;
   $("tv").textContent = d.tv.replace(/_/g, " ");
   const ends = new Date(d.expires), today = ends.toDateString() === new Date().toDateString();
-  // (as the phone writes it, if that's the page's language. A year is no help, and "03/01/2027" is a wide word in large letters)
-  const until = ends.toLocaleString(language === phones() ? [] : language, { ...!today && { month: "short", day: "numeric" }, hour: "numeric", minute: "2-digit" });
+  // (as the phone writes it, if that's the page's language, but in the digits that the volume has. A year is no help, and "03/01/2027" is
+  // a wide word in large letters)
+  const until = ends.toLocaleString(language === phones() ? [] : language,
+    { ...!today && { month: "short", day: "numeric" }, hour: "numeric", minute: "2-digit", numberingSystem: "latn" });
   $("until").textContent = inWords("Guest remote, until %1", until);
   $("keys").hidden = !d.can_keys;
   $("media").hidden = !d.can_media;

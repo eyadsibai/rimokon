@@ -388,7 +388,7 @@ func TestMoveTheFilmStopped(t *testing.T) {
 	run.CtrlC()
 	r := run.Wait()
 	p.show(r.Out, r.Err)
-	r.Want(-int(syscall.SIGINT), moving, "Stopped; living goes on.\n")
+	r.Want(-int(syscall.SIGINT), moving, "rimokon: stopped; living goes on\n")
 	p.living.is("playing", "100")
 	p.bedroom.is("stopped", "")
 }
@@ -402,7 +402,7 @@ func TestMoveTheFilmThatPausesTooLate(t *testing.T) {
 		says  string
 	}{
 		"it never said that it's paused": {10 * time.Second, false, 1, program + "living didn't say that it's paused, so nothing was moved; living goes on\n"},
-		"Ctrl-C before it's paused":      {3 * time.Second, true, -int(syscall.SIGINT), "Stopped; living goes on.\n"},
+		"Ctrl-C before it's paused":      {3 * time.Second, true, -int(syscall.SIGINT), "rimokon: stopped; living goes on\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newPair(t)
@@ -499,7 +499,9 @@ func TestMoveTheFilmToARoku(t *testing.T) {
 // Plex opens on the second TV although its startup volume can't be set there (#789), and a line says so: also when the film goes on
 // in it, and only once when a move opens it twice, as it does for an app that can't be told to play.
 func TestMoveTheFilmWithoutTheStartupVolume(t *testing.T) {
-	const unset = program + `warning: opened Plex, but couldn't set its startup volume \(20\): `
+	unset := func(tv string) string {
+		return program + tv + `: warning: opened Plex, but couldn't set its startup volume \(20\): `
+	}
 	startup := func(p *home, tv, app string) {
 		p.ConfigTOML(p.read(p.file("config.toml")) + fmt.Sprintf("[volume_limits]\ntimezone = 'UTC'\n[volume_limits.tv.%s]\napp_startup = {%q = 20}\n", tv, app))
 	}
@@ -507,7 +509,7 @@ func TestMoveTheFilmWithoutTheStartupVolume(t *testing.T) {
 		p := newPair(t)
 		startup(p.home, "bedroom", plexOnLG)
 		p.bedroom.set(map[string]any{"errors": map[string]any{"ssap://audio/setVolume": "401 denied"}})
-		p.move().WantMatch(0, moving+`Dune \(2021\) goes on at 1:0\d:\d\d on bedroom\. living is paused\.\n`, unset+`.*401 denied.*\n`)
+		p.move().WantMatch(0, moving+`Dune \(2021\) goes on at 1:0\d:\d\d on bedroom\. living is paused\.\n`, unset("bedroom")+`.*401 denied.*\n`)
 		p.went()
 		if log := p.read(p.Path("state", folder, "rimokon.log")); !strings.Contains(log, " rimokon WARN [") {
 			t.Errorf("the log has no warning of it: %q", log)
@@ -518,7 +520,7 @@ func TestMoveTheFilmWithoutTheStartupVolume(t *testing.T) {
 		startup(p, "den", plexOnRoku)
 		p.inDen(den, "timeline")
 		p.run("-t", "=living", "move", "=den").WantMatch(0, toDen+`Only opened Plex on den: the Plex app on den can't be told to play something, `+
-			`and that TV takes no video from Rimokon\. .*\n`, unset+`the TV doesn't take a volume as a number\n`)
+			`and that TV takes no video from Rimokon\. .*\n`, unset("den")+`the TV doesn't take a volume as a number\n`)
 		if got := den.State().App; got != plexOnRoku {
 			t.Errorf("the TV shows %q", got)
 		}

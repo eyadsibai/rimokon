@@ -610,6 +610,8 @@ function showVideo(s, strip) {
 let onRooms = false;
 // A command for the cast. One on speakers may have to ask first
 const castAct = (body) => onRooms ? withSpeakers("cast", { ...body, speakers: true }) : act("cast", body);
+// What's in the queue, by its title. This computer's sound has none of its own
+const titleOf = (v) => v.kind === "desktop" ? inWords("This computer's sound") : v.title;
 function showCast(c, here) {
   const failed = c.state === "error", paused = c.state === "paused", casting = c.state === "playing" || paused;
   onRooms = !!c.speakers?.length;
@@ -623,7 +625,7 @@ function showCast(c, here) {
   // Which of the queue it is, and that there are subtitles, in the apps' words
   const queue = c.queue || [], more = [queue.length > 1 && inWords("%1 of %2", c.index + 1, queue.length), c.subtitles && inWords("subtitles")];
   $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
-  $("now-title").textContent = [c.title, c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
+  $("now-title").textContent = [titleOf(c), c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
   // What the caster says of a TV runs as its own words do, unless a sentence of the page's stands beside it
   const says = (t) => { const own = goesOn(t); return [[own && t.message ? apart(t.message) : t.message, own].filter(Boolean).join(" · "), own ? "" : "auto"]; };
   const group = c.group || [], [why, runs] = group.length ? [c.message, "auto"] : says(c);
@@ -671,9 +673,9 @@ function showQueue(now) {
   $("now-queue").setAttribute("aria-expanded", String(open));
   $("queue").hidden = rows.length < 2 || !open;
   if ($("queue").hidden) return;
-  rebuild("queue", rows, (v) => [v.title, v.src, v.duration], (v, i) => {
+  rebuild("queue", rows, (v) => [titleOf(v), v.src, v.duration], (v, i) => {
     const row = el("button", { type: "button" });
-    row.append(el("span", {}, String(i + 1)), el("b", { dir: "auto" }, v.title), el("span", {}, v.duration ? clock(v.duration) : ""));
+    row.append(el("span", {}, String(i + 1)), el("b", { dir: "auto" }, titleOf(v)), el("span", {}, v.duration ? clock(v.duration) : ""));
     row.addEventListener("click", () => { if (i !== queued.at || !queued.on) castAct({ cmd: "jump", n: i + 1, src: v.src }); });
     return row;
   });

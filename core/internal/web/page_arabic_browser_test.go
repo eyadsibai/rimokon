@@ -19,6 +19,7 @@ const readIt = (when) => {
   const says = (e, words, what) => {
     if (!words?.trim() || switches(e)) return;
     is(!other.test(words.replace(names, "")), "it says \"" + words.trim() + "\"" + what);
+    is(!/[\u0660-\u0669]/.test(words), "\"" + words.trim() + "\" has other digits than the rest of the page");
     // Arabic with anything else in it has to run from the right, or its words change places
     if (arab && /\p{Script=Arabic}/u.test(words) && /[^\p{Script=Arabic}\s]/u.test(words) && !what) is(runs(e) === "rtl", "\"" + words.trim() + "\" runs from the left");
   };
@@ -98,6 +99,7 @@ const ways = {
   "a TV that goes off": () => render({ ...rest, tv: { ...tv, sleep_in: 200, schedule: { at: at(1), command: "off" } } }),
   "a link": () => { $("text").value = "https://youtu.be/dQw4w9WgXcQ"; render({ ...rest, tv }); $("do-link-speakers").click(); },
   "a cast": () => { $("text").value = ""; syncTextButtons(); render({ ...rest, tv, cast }); if ($("queue").hidden) $("now-queue").click(); },
+  "this computer's sound": () => { const sound = { title: "This computer's sound", src: "desktop", kind: "desktop" }; render({ ...rest, tv, cast: { ...cast, ...sound, live: true, index: 0, queue: [sound, ...cast.queue] } }); },
   "a cast that waits": () => render({ ...rest, tv, cast: { ...cast, state: "paused", jump_waits: true, message: "Xyz" } }),
   "a cast that failed": () => render({ ...rest, tv, cast: { ...cast, state: "error", message: "xyz xyz xyz xyz xyz xyz xyz xyz xyz xyz xyz xyz" } }),
   "in rooms": () => render({ ...rest, tv, cast: { ...cast, tv: "", live: true, speakers: ["xyz", "xyz_2"] } }),

@@ -176,6 +176,10 @@ func TestSoundOfThisComputer(t *testing.T) {
 	if !strings.Contains(f.metadata(), "object.item.audioItem") {
 		t.Errorf("the TV was told %q", f.metadata())
 	}
+	// It has no title of its own: who shows it says what it is in its own language
+	var all struct{ Cast object }
+	must(t, json.Unmarshal([]byte(f.Run("rimokon", "status", "--json").Out), &all))
+	mediaEqual(t, []any{all.Cast["kind"], all.Cast["live"]}, []any{"desktop", true})
 	f.fails("a live stream can't be jumped in", "seek", "10")
 	f.ok("pause")
 	f.until(object{"state": "paused"})
