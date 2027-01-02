@@ -230,13 +230,15 @@ func TestAwayOnAsksTheRelay(t *testing.T) {
 	for _, way := range aways {
 		t.Run(way.name, func(t *testing.T) {
 			h.write(awayTV("lg", way.host, awayMAC, way.setting, "wake_relay = 'home-box'"))
-			r := h.lab.Beam(h.online(), nil, "on")
-			want(t, r, 0, "wake requested through the home relay\n", "")
-			if runs := relayed(); len(runs) != 1 || !strings.HasSuffix(runs[0], "-- home-box rimokon -t '=den' on") {
-				t.Errorf("ssh ran with %q", runs)
-			}
-			if r.UDPSent > 0 {
-				t.Errorf("%d packets went out", r.UDPSent)
+			for _, words := range [][]string{{"on"}, {"-t", "den", "tv", "on"}} { // the second is how the caster says it
+				r := h.lab.Beam(h.online(), nil, words...)
+				want(t, r, 0, "wake requested through the home relay\n", "")
+				if runs := relayed(); len(runs) != 1 || !strings.HasSuffix(runs[0], "-- home-box rimokon -t '=den' on") {
+					t.Errorf("%q: ssh ran with %q", words, runs)
+				}
+				if r.UDPSent > 0 {
+					t.Errorf("%q: %d packets went out", words, r.UDPSent)
+				}
 			}
 		})
 	}
