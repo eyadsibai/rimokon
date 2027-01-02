@@ -182,8 +182,8 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "name": "movie",
       "description": "Lights down, the TV on"
     }
-  ],`
-	h.Beam("status", "--json").Want(0, h.statusJSON("      \"sleep_in\": null\n    }\n  ],\n  \"speakers\": [],\n  \"scenes\": [],",
+  ]`
+	h.Beam("status", "--json").Want(0, h.statusJSON("      \"sleep_in\": null\n    }\n  ],\n  \"speakers\": [],\n  \"scenes\": []",
 		"      \"sleep_in\": null\n    },"+tvs), "")
 }
 
