@@ -244,7 +244,7 @@ These ask what only a real TV can tell:
 
 | Do | Write down | Put back |
 |---|---|---|
-| `for way in up up up down down down; do rimokon tv vol $way; rimokon tv vol; done` | The six numbers. Is every step as large as the others, and does it end where it began? Volume limits count on that (#738, #789) | `rimokon tv vol <what it was>` |
+| `for way in up up up down down down; do rimokon tv vol $way; rimokon tv vol; done` | The six numbers. Is every step as large as the others, and does it end where it began? Volume limits count on that (#738, #789). There are [more checks](#volume-limits-on-an-android-tv-or-an-audio-system-over-hdmi-cec-738) for them | `rimokon tv vol <what it was>` |
 | On a long list, such as the TV's settings: `rimokon tv key --hold 2s down` | Does the focus run down the list until the key is let go (#189)? | `rimokon tv key home` |
 | On the Home screen, with an app in focus: `rimokon tv key --hold 1s enter` | Does the app's menu open, as when you hold OK on the TV's own remote? | `rimokon tv key back` |
 | The same with `rimokon tv key info` | Is it the same menu? Rimokon holds OK for INFO, because Google's own remotes have no such key | `rimokon tv key back` |
