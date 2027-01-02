@@ -32,7 +32,9 @@ func TestAnAppsStartupVolume(t *testing.T) {
 		"Fire OS 6, within a limit":      {tv: map[string]any{"fire_os": 6, "kind": "set", "volume": 4, "max_volume": 60}, limit: until(50), unset: "volume limit is 50 right now; this output has no safely bounded volume increase", level: 4},
 		"Fire OS 6, down within a limit": {tv: map[string]any{"fire_os": 6, "kind": "set", "volume": 31, "max_volume": 60}, limit: until(50), level: 20},
 		"a set with Fire OS 7":           {tv: map[string]any{"fire_os": 7, "kind": "set", "volume": 4, "max_volume": 60}, level: 20},
-		"a set with Fire OS 14":          {tv: map[string]any{"fire_os": 14, "kind": "set", "volume": 4, "max_volume": 60}, limit: until(50), level: 20},
+		"a set with Fire OS 8":           {tv: map[string]any{"fire_os": 8, "kind": "set", "volume": 4, "max_volume": 60}, limit: until(50), level: 20},
+		"a set with Fire OS 14":          {tv: map[string]any{"fire_os": 14, "kind": "set", "volume": 4, "max_volume": 60}, level: 20},
+		"Fire OS 14, within a limit":     {tv: map[string]any{"fire_os": 14, "kind": "set", "volume": 4, "max_volume": 60}, limit: until(50), unset: "volume limit is 50 right now; this output has no safely bounded volume increase", level: 4},
 		"a set, above the limit":         {tv: map[string]any{"fire_os": 7, "kind": "set", "volume": 4, "max_volume": 60}, limit: until(15), closed: true, level: 4},
 		"its loudest is quieter":         {tv: map[string]any{"fire_os": 7, "kind": "set", "volume": 4, "max_volume": 15}, unset: "this Fire TV's volume goes from 0 to 15", level: 4},
 	} {

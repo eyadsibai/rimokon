@@ -458,7 +458,7 @@ Volume:
 | `rimokon vol up`, then `rimokon vol down` | The TV or the soundbar goes up by one step, then down. Record it if nothing happens, or if it's more than one step | Nothing |
 | `rimokon mute`, then `rimokon unmute` | Silence, then the sound again | Nothing |
 | On a stick or a box: `rimokon vol` | It says that the Fire TV doesn't know the volume | Nothing |
-| On a TV set: `rimokon vol`, then `rimokon vol 5` | The number that the TV's volume bar shows, then the bar at 5. Record the highest number on the bar, and what `rimokon status` says at the same time | Set the volume back |
+| On a TV set: `rimokon vol`, then `rimokon vol 5` | The number that the TV's volume bar shows, then the bar at 5. Record the highest number on the bar, and what `rimokon status` says at the same time. With Fire OS 14 Rimokon goes there by the volume keys, so record also how long it takes | Set the volume back |
 
 Apps:
 
