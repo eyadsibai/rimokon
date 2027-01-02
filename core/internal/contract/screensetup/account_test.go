@@ -4,7 +4,6 @@ package screensetup
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -22,8 +21,8 @@ func TestAsks_TheAccount(t *testing.T) {
 		Program("beam", "youtube", "dQw4w9WgXcQ")
 	const waits = "if it asks who's watching, pick an account"
 	h.Until("the question to be noted", func() bool {
-		notes, _ := filepath.Glob(h.Path("state/beam/lg-asked-who-*"))
-		return len(notes) == 1 && strings.Contains(video.Out(), waits) || video.Ended()
+		_, err := os.Stat(h.Path("config/beam/keys/living.lg-asked-who"))
+		return err == nil && strings.Contains(video.Out(), waits) || video.Ended()
 	})
 	h.sim.Set(to{"remote": []string{"ENTER"}})
 	if r := video.Wait(); r.Code != 0 || !strings.Contains(r.Out, waits) {
@@ -44,4 +43,11 @@ func TestAsks_TheAccount(t *testing.T) {
 		t.Errorf("the settings are (%v)\n%s", err, b)
 	}
 	h.setupSays(0, says(map[line]string{accounts: set})+allSet) // it isn't asked again
+
+	h.ConfigTOML(strings.Join(h.config, "\n") + "\n")
+	code, out = h.typed([]answer{a(ask, "y"), a(which, "+02"), a(try, "n")}, "setup")
+	if b, err := os.ReadFile(h.Path("config/beam/config.toml")); code != 0 || !strings.Contains(out, "Rimokon chooses account 2\n") ||
+		err != nil || !strings.Contains(string(b), "youtube_account = 2\n") {
+		t.Errorf("after +02: exit %d, the terminal shows\n%s\nand the settings are (%v)\n%s", code, out, err, b)
+	}
 }

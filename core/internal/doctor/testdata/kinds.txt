@@ -189,7 +189,7 @@ a TV with a cast field: config: commands go to
     ✓ commands go to: box
 a TV with a cast field: config: box
   lg samsung roku chromecast dlna cec:
-    ! box: the cast field is ignored on a <kind> TV (only androidtv takes it)  → remove cast from [tv.box] or set cast = "no" there
+    ! box: the cast field is ignored on this TV (kind = <kind>): only androidtv takes it  → remove cast from [tv.box] or set cast = "no" there
   toaster:
     ✗ box: unknown kind '<kind>'  → use lg, samsung, androidtv, roku, chromecast, dlna or cec
 a TV with a cast field: tv box: paired

@@ -346,12 +346,14 @@ func (l *Link) Listen(ctx context.Context) {
 // ErrSilent is an app that doesn't answer what it plays.
 var ErrSilent = errors.New("the TV's YouTube app doesn't say what it plays")
 
-// answerWait is how long it may take for that.
-const answerWait = 3 * time.Second
+// answerWait is how long it may take for that. On a new link a real LG's app once said nothing for 5 s, while it asked
+// who's watching, and then all at once.
+const answerWait = 10 * time.Second
 
 // Plays asks the app whether it has a video on, playing or paused, while Listen hears it. What it said before doesn't
-// count. A real LG's app answered each time within half a second: with the video while one played, and with
-// none on its home page and while it asked who's watching, when it was quiet (2 January 2027, #152).
+// count. On links that were seven seconds old and more a real LG's app answered within half a second: with the video
+// while one played, and with none on its home page and while it asked who's watching, when it was quiet (2 January
+// 2027, #152).
 func (l *Link) Plays(ctx context.Context) (bool, error) {
 	select {
 	case <-l.says:
