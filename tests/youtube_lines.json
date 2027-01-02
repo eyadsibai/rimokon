@@ -1,0 +1,6 @@
+{
+ "waking": "the TV is off: turning it on",
+ "shown": "the results are on the TV: pick one with the arrows",
+ "left": "you left YouTube on the TV, so the search wasn't sent again",
+ "unsure": "asked the TV's YouTube app to search; the TV didn't say what's on screen, so check it"
+}

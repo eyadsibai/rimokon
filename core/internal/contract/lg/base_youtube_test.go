@@ -88,7 +88,7 @@ func TestLGYouTubeSearch_ViewerSwitchesAppsDuringSettle(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"foreground_delay": 0.3, "leave_once_seen": to{baseYouTube: "netflix"}})
 	h.with("LGTV_YT_SETTLE=3").Beam("tv", "ytsearch", "--on-tv", "rain").
-		Want(0, "you left YouTube on the TV, so the search wasn't sent again\n", "")
+		Want(0, left, "")
 	h.baseWantApp("netflix")
 	h.baseWantLaunches(baseSearchLaunch("rain"))
 }
@@ -96,8 +96,7 @@ func TestLGYouTubeSearch_ViewerSwitchesAppsDuringSettle(t *testing.T) {
 func TestLGYouTubeSearch_ForegroundPermissionDenied(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 insufficient permissions"}})
-	h.yt().Beam("tv", "ytsearch", "--on-tv", "rain").Want(0,
-		"asked the TV's YouTube app to search; the TV didn't say what's on screen, so check it\n", "")
+	h.yt().Beam("tv", "ytsearch", "--on-tv", "rain").Want(0, unsure, "")
 	h.baseWantLaunches(baseSearchLaunch("rain"))
 	h.sim.Set(to{"errors": to{}})
 	h.Beam("tv", "close", "youtube").Want(0, "closed YouTube\n", "")

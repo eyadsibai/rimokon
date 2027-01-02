@@ -6,12 +6,16 @@ package lg
 // search in the LG TV's own YouTube app.
 
 import (
+	"encoding/json"
+	"maps"
 	"os"
 	"regexp"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
 const (
@@ -19,7 +23,27 @@ const (
 	searched = "the results are on the TV: pick one with the arrows\n"
 	notOn    = "lgtv: the TV doesn't answer; is it on?\n"
 	waking   = "the TV is off: turning it on\n"
+	left     = "you left YouTube on the TV, so the search wasn't sent again\n"
+	unsure   = "asked the TV's YouTube app to search; the TV didn't say what's on screen, so check it\n"
 )
+
+// The remotes know by these lines how it goes, and their tests have them from this list.
+func TestYouTubeSearch_SaysWhatTheRemotesKnowItBy(t *testing.T) {
+	b, err := os.ReadFile(contract.Repo("tests", "youtube_lines.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var known map[string]string
+	if err := json.Unmarshal(b, &known); err != nil {
+		t.Fatal(err)
+	}
+	for name, line := range known {
+		known[name] = line + "\n"
+	}
+	if says := (map[string]string{"waking": waking, "shown": searched, "left": left, "unsure": unsure}); !maps.Equal(known, says) {
+		t.Errorf("tests/youtube_lines.json has %q, and the program says %q", known, says)
+	}
+}
 
 // yt is the home with YouTube's settling time left out.
 func (h *home) yt() *home { return h.with(fast) }
@@ -52,7 +76,6 @@ func TestYouTubeSearch_ASIGTERMWhileTheTVWakes(t *testing.T) {
 	h.withMAC()
 	h.sim.Set(to{"power": "off"})
 	p := h.yt().Start("youtube", "search", "--on-tv", "rain")
-	const waking = "the TV is off: turning it on\n"
 	h.Until("the TV to be woken", func() bool { return p.Out() == waking })
 	p.Signal(syscall.SIGTERM)
 	p.Wait().Want(-int(syscall.SIGTERM), waking, "")

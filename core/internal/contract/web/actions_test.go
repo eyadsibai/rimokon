@@ -3,12 +3,15 @@
 package web
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
 func tvStatus(id, backend string) object {
@@ -310,13 +313,17 @@ func TestASearchKeepsOnlyVideos(t *testing.T) {
 
 func TestASearchOnTheTVSaysHowItWent(t *testing.T) {
 	w := running(t)
-	for _, tc := range []struct{ said, how string }{
-		{"looking\nthe results are on the TV: pick one with the arrows", "shown"},
-		{"you left YouTube on the TV, so the search wasn't sent again", "left"},
-		{"asked the TV's YouTube app to search; the TV didn't say what's on screen, so check it", "unsure"},
-	} {
-		w.answer(object{"beam youtube search --on-tv --stdin": tc.said})
-		jsonEqual(t, w.api("tvsearch", object{"q": "rain"}), successful(object{"outcome": tc.how}))
+	b, err := os.ReadFile(contract.Repo("tests", "youtube_lines.json")) // what the program says
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines map[string]string
+	if err := json.Unmarshal(b, &lines); err != nil {
+		t.Fatal(err)
+	}
+	for _, how := range []string{"shown", "left", "unsure"} {
+		w.answer(object{"beam youtube search --on-tv --stdin": lines["waking"] + "\n" + lines[how]})
+		jsonEqual(t, w.api("tvsearch", object{"q": "rain"}), successful(object{"outcome": how}))
 	}
 }
 
