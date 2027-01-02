@@ -441,13 +441,13 @@ On Linux, this computer can play through a TV or a speaker over Bluetooth instea
 - **An LG TV** needs no name. It's the TV that your other commands go to, or the one you name with `rimokon -t living`. Rimokon turns it on if it's off, opens its [Sound Share](#sound-share-on-lg) screen, pairs this computer with it and connects. If the TV asks, allow the computer there. At the end the TV goes back to the app or input that was on before. If Bluetooth calls your TV something else than Rimokon looks for, give that name too: `rimokon -t living cast --audio desktop --bluetooth "Our TV"`.
 - **A speaker, or another TV** has to be in pairing mode the first time. Its manual says how: often you hold its Bluetooth button. Give the name that Bluetooth shows for it, in quotes if it has spaces. Once it's paired with this computer, it only has to be on. If two devices have the same name, Rimokon lists their addresses, and you give one of those instead.
 
-Rimokon says what it's doing until the sound plays there. It starts no louder than this computer was, and no louder than the TV's [volume limit](configuration.md#volume-limits) at that time. For a device that isn't in your settings, the lowest limit of all your TVs and speakers counts. After that, this computer's volume keys turn it up and down.
+Rimokon says what it's doing until the sound plays there. It starts no louder than this computer was, and no louder than the [volume limit](configuration.md#volume-limits) that the TV, or the speaker linked to it, has at that time. For a device that isn't in your settings, the lowest limit of all your TVs and speakers counts. After that, this computer's volume keys turn it up and down.
 
 `rimokon cast stop` ends it, and so does Ctrl-C while it's still connecting. The sound goes where it went before, unless you have chosen another output meanwhile. A device that Rimokon connected is disconnected. One that you had connected yourself stays connected, and no other Bluetooth device is touched. To pause the sound, pause what plays on the computer. The queue waits meanwhile, and `rimokon cast resume` goes on with it afterwards.
 
 | What happens | What Rimokon does |
 |---|---|
-| The device goes out of reach | The sound comes from this computer. If the device is back within 20 seconds, it plays there again, as loud as before. If not, that was the end, and `rimokon cast status` says so |
+| The device goes out of reach | The sound comes from this computer. If the device is back within 20 seconds, it plays there again, as loud as before. If not, that was the end, and `rimokon cast status` says so. `rimokon cast resume` tries it again |
 | The computer goes to sleep | It ends first. After the sleep the sound comes from this computer |
 | Rimokon itself was killed | `rimokon cast status` says where the sound may still go, and `rimokon cast stop` puts it back |
 
@@ -1286,7 +1286,7 @@ claude mcp add rimokon -- rimokon mcp
 | Area | Commands |
 |---|---|
 | Setting up | `rimokon setup` finds, pairs and names your TVs and speakers; `rimokon tvs`, `rimokon use`, `rimokon link`, `rimokon forget`. `rimokon settings migrate [--print]` converts the settings of v0.10 and older ([conversion guide](configuration.md#upgrading-to-v0110)) |
-| Checking | `rimokon version` identifies the installed build. `rimokon doctor` checks the whole setup (tools, config, pairing, each TV and speaker, casting and the firewall, the wireless screen) and says what to fix; it changes nothing |
+| Checking | `rimokon version` identifies the installed build. `rimokon doctor` checks the whole setup (tools, config, pairing, each TV and speaker, casting and the firewall, the wireless screen, sound over Bluetooth) and says what to fix; it changes nothing |
 | The remote | `rimokon on`, `off`, `vol`, `input`, `app`, `close`, `key`, `notify`, `alert`, `play`, `pause`, `stop`, `ff`, `rew`, `type` (and on LG `gridtype`, for Plex's, Prime Video's and Shahid's own letter grid), `open <url>` (the TV's browser), `pair`, `rimokon youtube`, and `rimokon remote`, a full remote in the terminal (with a mouse pointer on LG). `rimokon tv --help` lists what your TV can do. Over HDMI-CEC (Linux): power, volume, keys and `rimokon input`, which switches the TV to this computer |
 | App buttons | `rimokon apps` lists your favourite apps (`apps` in config.toml) and which of them the current TV can open ([more](#app-buttons-your-favourites)); `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging) |
 | Casting | `rimokon cast` plays files, folders and links with subtitles, in a queue that resumes, over DLNA or Google Cast; `rimokon cast pause`, `resume`, `next`, `prev`, `seek`, `status`, `stop` and `quit` control it (to cast a file with one of those names, write `./next`). `--to living,bedroom` or `--all` plays one video on several TVs at once ([more](#one-video-on-several-tvs)) |
