@@ -23,7 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","host":"127.250.250.250"}]}`
+const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"can_keys":true,"can_type":true,"can_youtube":true,"can_youtube_search":true,"can_level":true,"reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","can_cast":true,"host":"127.250.250.250"}]}`
 
 // fakeRimokon stands in for rimokon, a simulated receiver for each TV: status for a TV named with
 // -t is status-<tv>.json when there is one, and what its pipe is sent goes to keys-<tv>. For a

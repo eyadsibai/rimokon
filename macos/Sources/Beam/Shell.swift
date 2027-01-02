@@ -176,7 +176,7 @@ enum JSON {
 extension Dictionary where Key == String, Value == Any {
     func str(_ key: String) -> String { (self[key] as? String) ?? "" }
     func bool(_ key: String) -> Bool { (self[key] as? Bool) ?? false }
-    // What the TV can do ("can_cast"). An older rimokon that does not say so can.
+    // What the TV can do ("can_cast"). `rimokon tvs --json` doesn't say, which is asked when a speaker is gone: it can
     func can(_ what: String) -> Bool { (self["can_" + what] as? Bool) ?? true }
     func num(_ key: String) -> Double {
         if let n = self[key] as? NSNumber { return n.doubleValue }
