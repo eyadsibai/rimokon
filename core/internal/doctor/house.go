@@ -124,10 +124,6 @@ func (d *Doctor) checkConfig(r *Report) house {
 		return h
 	}
 
-	// The plain file of v0.10 and older. Beside a config.toml it is the backup that its conversion left.
-	if old := filepath.Join(filepath.Dir(conf), "config"); isFile(old) && !isFile(conf) {
-		r.add("config", Warn, "old settings", old+" is from v0.10 or older and isn't read any more", "rimokon setup")
-	}
 	if len(h.tvs) == 0 {
 		r.add("config", Fail, "a TV", "no TV set up in "+conf, "rimokon setup")
 	} else {

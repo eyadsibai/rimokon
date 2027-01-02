@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -70,6 +71,7 @@ type beam struct {
 	logErr   string         // the error for the log's line, when stderr's names what mustn't be logged
 	endBy    syscall.Signal // the signal Main ends this process by, when one stopped the command
 	logAs    string         // the component of the log's line ("": beam-core; "-": no line)
+	left     *config.Left   // an older version's settings, with none that this one reads (run): nothing is logged then
 	undo     *undoable      // beam setup's, while a TV is half set up
 	byItself bool           // nobody typed it, so the TV doesn't ask whether to pair (nobodyTyped)
 	times    int            // how often a volume key was pressed, for beam web's vol up or down (0: once)
@@ -101,9 +103,11 @@ func MainContext(ctx context.Context, args []string) int {
 	if lastErr == "" {
 		lastErr = strings.TrimPrefix(errs.Last(), naming.Command()+": ") // redacted by rimokonlog
 	}
-	if b.serves && b.endBy != 0 {
+	switch {
+	case b.left != nil: // the log would be a file of a setup that isn't there yet
+	case b.serves && b.endBy != 0:
 		rimokonlog.Stopped(b.logAs, name, code, time.Since(start))
-	} else if b.logAs != "-" {
+	case b.logAs != "-":
 		rimokonlog.CommandBy(cmp.Or(b.logAs, "beam-core"), name, code, time.Since(start), lastErr, quiet)
 	}
 	if b.endBy != 0 {
@@ -209,6 +213,10 @@ func (b *beam) run(ctx context.Context, args []string) int {
 	if !ok {
 		return 2
 	}
+	if b.left = config.LeftBehind(); b.left != nil && !worksWithout(words) {
+		b.die(b.left.What + "; " + b.left.Do)
+		return 2
+	}
 	if code, done := b.withoutSettings(ctx, words); done {
 		return code
 	}
@@ -217,6 +225,16 @@ func (b *beam) run(ctx context.Context, args []string) int {
 		return code
 	}
 	return b.carryOut(ctx, r)
+}
+
+// worksWithout says whether the words are a command that an older version's settings (config.LeftBehind)
+// don't stop: help, the version, the check of everything, and the ways on.
+func worksWithout(words []string) bool {
+	if len(words) == 0 || helpFlag(words) != "" {
+		return true
+	}
+	return slices.Contains([]string{"", "help", "version", "--version", "doctor", "setup"}, words[0]) ||
+		words[0] == "settings" && len(words) > 1 && words[1] == "move"
 }
 
 // commandLine is the command's words, past the options; false when an option has no value, which

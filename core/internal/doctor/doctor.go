@@ -139,6 +139,10 @@ func New() *Doctor {
 func (d *Doctor) Run(ctx context.Context) *Report {
 	r := &Report{}
 	r.add("beam", OK, "version", version.Current(), "")
+	if left := config.LeftBehind(); left != nil { // the rest is about a setup, and there's none to read
+		r.add("config", Fail, "old settings", left.What, left.Do)
+		return r
+	}
 	d.checkHomebrew(ctx, r)
 	targets, _ := agents.Targets(nil)
 	agents.Skills(targets, "status", func(name, path, state string, err error) {

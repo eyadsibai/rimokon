@@ -154,13 +154,11 @@ func TestAnOldSettingsFileIsNamed(t *testing.T) {
 	if err := os.Remove(conf); err != nil {
 		t.Fatal(err)
 	}
-	want := Check{Group: "config", Title: "old settings", Status: Warn,
-		Detail: old + " is from v0.10 or older and isn't read any more", Fix: "rimokon setup"}
-	if got := l.check(want.Group, want.Title); got != want {
-		t.Errorf("got %+v, want %+v", got, want)
-	}
-	if got := l.check("config", "a TV"); got.Status != Fail {
-		t.Errorf("no TV: %+v", got)
+	want := Check{Group: "config", Title: "old settings", Status: Fail,
+		Detail: old + " is from v0.10 or older and isn't read any more", Fix: "set your TVs up again: rimokon setup"}
+	report := l.Run(context.Background())
+	if len(report.Checks) != 2 || report.Checks[1] != want { // the version, and nothing of a setup it can't know
+		t.Errorf("got %+v, want %+v", report.Checks, want)
 	}
 	if len(l.tried) != 0 {
 		t.Errorf("knocked on %v", l.tried)

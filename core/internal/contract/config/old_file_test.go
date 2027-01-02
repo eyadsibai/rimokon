@@ -10,32 +10,48 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// The plain settings file of v0.10 and older isn't read any more (#621): with it alone there, every
-// command answers as it does with no settings at all, and leaves it as it was. Only doctor says that
-// it's there.
-func TestAnOldSettingsFileIsIgnored(t *testing.T) {
+// The plain settings file of v0.10 and older isn't read any more (#621). With it alone there, a command
+// doesn't go on as with no settings at all: it would look for a TV by itself, and could turn off another
+// one than the file's. It stops, writes nothing, and says what to do. Help, the version and doctor still
+// answer.
+func TestAnOldSettingsFileStopsEveryCommand(t *testing.T) {
 	const old, text = "config/beam/config", "BEAM_TV=desk\nBEAM_TV_desk='cec auto'\n"
-	without, with := contract.New(t), contract.New(t)
-	with.File(old, text, 0o600)
-	same := func(said string) string { return strings.ReplaceAll(said, with.Path(""), without.Path("")) }
-	for _, args := range [][]string{{"--help"}, {"tvs"}, {"status"}, {"on"}, {"--complete", "tvs"}, {"logs", "--path"},
-		{"cast", "status"}, {"explain", "on"}, {"desk", "off"}, {"settings", "migrate"}, {"settings", "migrate", "--print"}} {
-		want, got := without.Beam(args...), with.Beam(args...)
-		if got.Code != want.Code || same(got.Out) != want.Out || same(got.Err) != want.Err {
-			t.Errorf("%v: exit %d, %q, %q; with no settings exit %d, %q, %q", args, got.Code, got.Out, got.Err, want.Code, want.Out, want.Err)
+	h := contract.New(t)
+	h.File(old, text, 0o600)
+	told := "beam: " + h.Path(old) + " is from v0.10 or older and isn't read any more; set your TVs up again: rimokon setup\n"
+	for _, args := range [][]string{{"tvs"}, {"status"}, {"status", "--json"}, {"on"}, {"off"}, {"vol"}, {"vol", "5"}, {"desk", "off"}, {"-t", "desk", "off"},
+		{"tv", "type", "--", "--help"}, {"cast", "status"}, {"cast", "watch"}, {"cast", "play", "a.mkv"}, {"seek", "5"}, {"explain", "on"}, {"settings"},
+		{"settings", "migrate"}, {"scenes"}, {"schedule", "list"}, {"logs"}, {"web"}, {"mpris"}, {"mcp"}, {"screen", "status"}, {"remote", "--window"},
+		{"--widget-status"}, {"--complete", "tvs"}, {"discover"}, {"library", "list"}, {"alert", "hi"}, {"move", "x"}, {"nosuch"}} {
+		h.Beam(args...).Want(2, "", told)
+	}
+	h.With("BEAM_TV=desk").Beam("off").Want(2, "", told)
+	for _, args := range [][]string{{"--help"}, {"help"}, {"help", "all"}, {"cast", "--help"}, {"tv", "--help"}, {"off", "--help"}, {"--version"}, {"version"}} {
+		if r := h.Beam(args...); r.Code != 0 || r.Out == "" || r.Err != "" {
+			t.Errorf("%v: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
 		}
 	}
-	with.Beam("settings", "migrate").WantMatch(2, "", `(?s)rimokon settings move\n.*`)
+	if state, err := os.ReadDir(h.Path("state/beam")); err != nil || len(state) != 0 {
+		t.Errorf("the state folder has %v (%v)", state, err)
+	}
 
-	said := with.Beam("doctor").Out
-	if n := strings.Count(said, with.Path(old)+" "); n != 1 || !strings.Contains(said, "v0.10") {
-		t.Errorf("doctor names the old file %d times:\n%s", n, said)
+	said := h.Beam("doctor")
+	if n := strings.Count(said.Out, h.Path(old)+" "); said.Code != 1 || n != 1 || !strings.Contains(said.Out, "v0.10") || !strings.Contains(said.Out, "rimokon setup") {
+		t.Errorf("doctor names the old file %d times, exit %d:\n%s", n, said.Code, said.Out)
 	}
-	with.ConfigTOML("default = 'tv'\n[tv.tv]\nkind = 'cec'\nhost = 'auto'\n")
-	if said := with.Beam("doctor").Out; strings.Contains(said, with.Path(old)+" ") {
-		t.Errorf("doctor names a backup beside the settings:\n%s", said)
-	}
-	if got, err := os.ReadFile(with.Path(old)); err != nil || string(got) != text {
+	if got, err := os.ReadFile(h.Path(old)); err != nil || string(got) != text {
 		t.Errorf("the old file is %q now (%v)", got, err)
+	}
+
+	// The way on, and after that the old file is no trouble
+	for _, args := range [][]string{{"settings", "move"}, {"setup", "127.0.0.1"}} {
+		if r := h.Beam(args...); strings.Contains(r.Err, "v0.10") {
+			t.Errorf("%v: %+v", args, r)
+		}
+	}
+	h.ConfigTOML("default = 'tv'\n[tv.tv]\nkind = 'cec'\nhost = 'auto'\n")
+	h.Beam("tvs").WantMatch(0, `(?s).*tv .*`, "")
+	if said := h.Beam("doctor").Out; strings.Contains(said, h.Path(old)+" ") {
+		t.Errorf("doctor names a backup beside the settings:\n%s", said)
 	}
 }

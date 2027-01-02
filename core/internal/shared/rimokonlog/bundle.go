@@ -309,6 +309,10 @@ func Bundle(out string, keepIPs bool) (string, error) {
 	if unread != nil {
 		head += "# The settings couldn't be read: the names of TVs and speakers, and host names of one word, are NOT replaced\n"
 	}
+	if old := config.OldFile(); old != "" {
+		head += "# " + strings.ReplaceAll(old, strings.TrimRight(py.PathStr(py.ExpandUser("~")), "/"), "~") +
+			" is from v0.10 or older and isn't read: names that only it has are NOT replaced\n"
+	}
 	if out == "" {
 		out = filepath.Join(py.ExpandUser("~"), "beam-log-"+time.Now().Format("20060102-150405")+".txt")
 	} else {

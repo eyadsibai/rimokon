@@ -73,7 +73,7 @@ Rimokon reads only `config.toml`. The plain `config` file of v0.10 and older isn
 
 Either run `rimokon setup` to set up your TVs and speakers again, or write a `config.toml` yourself with the values of the old file: the tables below have the old names beside the new ones. A TV that keeps its name there keeps its pairing too, because the keys are still in the `keys` folder.
 
-If only the old file is there, `rimokon doctor` says so.
+While only the old file is there, every command stops and says so, so that none goes to a TV you didn't mean.
 
 ### Settings and precedence
 
