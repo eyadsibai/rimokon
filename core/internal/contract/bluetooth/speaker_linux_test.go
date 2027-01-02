@@ -47,7 +47,7 @@ func TestASpeaker(t *testing.T) {
 		t.Error("the pairing is gone")
 	}
 	d.cast("status").Want(0, "nothing queued\n", "")
-	for _, log := range []string{"state/cast/daemon.log", "state/beam/beam.log"} { // who's near isn't anybody's business
+	for _, log := range []string{"state/cast/daemon.log", "state/rimokon/rimokon.log"} { // who's near isn't anybody's business
 		if b, _ := os.ReadFile(d.Path(log)); strings.Contains(string(b), "JBL") || strings.Contains(string(b), jbl) {
 			t.Errorf("%s names the speaker:\n%s", log, b)
 		}

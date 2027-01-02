@@ -36,7 +36,7 @@ const (
 	other  = "5C:FB:7C:44:55:66"
 	onJBL  = "bluez_output.5C_FB_7C_11_22_33.1"
 	record = "state/cast/bluetooth.json" // what has to be put back
-	prefix = "cast: "                    // how an error begins
+	prefix = "rimokon: "                 // how an error begins
 )
 
 // object is a JSON object, as a remote reads the cast's state.
@@ -144,7 +144,7 @@ func (d *desk) refuses(code int, words []string, args ...string) {
 // noNames is that the log, which goes into bug reports, names no Bluetooth device: some are a neighbour's.
 func (d *desk) noNames() {
 	d.t.Helper()
-	log, err := os.ReadFile(d.Path("state/beam/beam.log"))
+	log, err := os.ReadFile(d.Path("state/rimokon/rimokon.log"))
 	if err != nil || !strings.Contains(string(log), "cast: exit ") {
 		d.t.Errorf("no line in the log about the command: %v\n%s", err, log)
 	}

@@ -203,7 +203,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 			return errors.New("can't reach the background service that's running")
 		}
 		if name, left := soundLeft(c.client.stateDir); cmd == "status" && left {
-			fmt.Fprintln(c.stderr, "cast: this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
+			fmt.Fprintln(c.stderr, naming.Command()+": this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
 		}
 		answer = py.NewObject().Set("state", withoutService(c.client.stateDir))
 	}
