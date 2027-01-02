@@ -6,10 +6,8 @@ import (
 	"testing"
 )
 
-// The native E2E fixtures start the native Go simulators in the
-// already-proven private network. Keep the test runner free of the
-// retired external Python adapter, its simulator staging and uv warmup;
-// the actual wrapper invocation/failure cases are in launcher_linux_test.
+// The fixtures start their own simulators inside the verified network. The launcher tests cover what
+// happens when the wrapper fails.
 func TestE2EStartsInProcessSimulatorsInVerifiedNetwork(t *testing.T) {
 	runner, err := os.ReadFile("../../../tests/e2e/run")
 	if err != nil {

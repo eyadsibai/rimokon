@@ -13,28 +13,20 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// This simulator answers as the Python one did (formerly tests/sim/samsungtv_sim.py): testdata has what
-// that said to the same traffic. Beyond what simtest leaves out, the two differ in this:
+// Keep these rules in mind when adding an exchange to testdata:
 //
-//   - /_sim/set refuses a name it doesn't know, a power that's neither "on" nor "standby", and
-//     a value of the wrong type. The Python one passed over the first two, and kept the third.
-//   - A request that isn't HTTP gets package http's 400, not aiohttp's. aiohttp also offered
-//     WebSocket compression and refused a body over 1 MB; Beam uses neither.
-//   - An appId that isn't a string leaves no app on screen; the Python one put it there as it
-//     was. A key that isn't one ends the connection in both, but the Python one noted it first.
-//   - A WebSocket frame without a mask gets a close 1002, as the protocol has it; aiohttp took it.
-//     So does a message begun inside another; aiohttp joined the two until 3.14.5.
-//   - A client still at the prompt when standby begins isn't paired, and isn't counted as one.
-//   - JSON that only Python reads (NaN, half a surrogate pair) isn't read.
-//   - Standby ends every connection at once. The Python one waited for each client to answer,
-//     up to 10 s, before it went on to the next.
-//   - A WebSocket frame that says it's 2^63 bytes or more gets a close 1009, as any other that's
-//     too big. aiohttp's count overflowed, and it said 1000.
-//   - A video's link with no address in it is a fetch that failed. The Python one's thread died
-//     of it, so the fetch was never over.
-//   - An address past this machine is refused, but for tv-emulator's 192.0.2.0/24 with Join or WOL.
+//   - /_sim/set rejects unknown names, invalid power states and values of the wrong type.
+//   - Malformed HTTP gets 400. A frame without a mask or a second message begun
+//     inside another closes the WebSocket with 1002. Oversized frames get 1009.
+//   - An appId of the wrong type leaves no app on screen. A key of the wrong type
+//     ends the connection without recording the key.
+//   - Standby closes all connections at once. A client waiting at the pairing
+//     prompt stays unpaired and the count of paired clients stays the same.
+//   - JSON with NaN or a lone surrogate is invalid.
+//   - A video URL without a host counts as a failed fetch.
+//   - Only the TV emulator may listen outside loopback with Join or WOL.
 //
-// And what it does as the Python one did, though a real TV may not:
+// The simulator also makes these assumptions about the TV:
 //
 //   - ed.apps.launch answers 200 and shows the app, whether the TV has it or not.
 //   - A key it was never told of is noted, and nothing more.
@@ -52,8 +44,7 @@ var tv = simtest.TV{
 	},
 }
 
-// The traffic of the whole Python contract suite (tests/contract/test_beam_samsung.py, now
-// core/internal/contract/samsung), as the TV got it, less the tests whose traffic was the same as another's.
+// Replay each distinct exchange from the Samsung contract suite once.
 func TestParity_ContractSuite(t *testing.T) {
 	simtest.Turn(t)
 	tv.Check(t, "recorded", simtest.Load(t, "testdata/recorded.jsonl"))
@@ -173,7 +164,7 @@ func TestParity_Remote(t *testing.T) {
 	steps = append(steps, send(1, emit("ed.installedApp.get", ""))...)
 	steps = append(steps, set(`{"apps": []}`))
 	steps = append(steps, send(1, emit("ed.installedApp.get", ""))...)
-	// what broke the Python simulator's handler, a client each: the connection goes, the TV stays
+	// Each malformed command drops its own connection. The TV keeps serving other clients.
 	for i, bad := range []string{
 		`{"method": "ms.remote.control", "params": {"Cmd": "abc", "TypeOfRemote": "SendInputString"}}`,
 		`{"method": "ms.remote.control", "params": {"Cmd": 5, "TypeOfRemote": "SendInputString"}}`,
@@ -300,8 +291,7 @@ func TestParity_DLNA(t *testing.T) {
 	info()
 	av("Seek", "<Unit>REL_TIME</Unit><Target>0:10:00</Target>")
 	av("Play", "<Speed>1</Speed>")
-	// fetched waits for n fetches, all over. A fetch is listed some time after its Play (the
-	// Python one's thread does it), so "none is under way" may be too early.
+	// Play can return before the fetch starts. Wait until all n fetches have finished.
 	fetched := func(n int) {
 		steps = append(steps, simtest.Step{Op: "until", Text: fmt.Sprintf(`"fetches": \[(\{[^}]*"done": true\}(, )?){%d}\]`, n)})
 	}

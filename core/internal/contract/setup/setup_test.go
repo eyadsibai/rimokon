@@ -1,7 +1,6 @@
 //go:build linux || darwin
 
-// Package setup is beam's contract on `beam setup`, `beam firewall` and `beam wait-tv`. Part
-// A1 of Go core phase 8 (#103), for part A4.
+// Package setup checks setup, firewall and wait-tv (#103).
 //
 // setup runs on a lab's network (contract.Lab, Linux only), as beam discover does in
 // ../discover, with the simulated TVs there that have to be paired: the LG, Samsung and
@@ -17,8 +16,6 @@
 //
 // Pairing a Samsung or an Android TV is beam-core's (../samsung and ../androidtv, and the
 // emulator tests), and HDMI-CEC's offer is in ../cec.
-//
-// It was tests/contract/test_beam_setup.py.
 package setup
 
 import (
@@ -62,8 +59,7 @@ const (
 	firewallAsk = "your firewall (ufw) would block casting; allow the TV to reach this machine? (asks for sudo) [Y/n] "
 )
 
-// deviceTools are what a TV or a speaker is reached with: setup runs none (the harness's own
-// tripwires have the old TV tools). There's no cec-client at all: no HDMI-CEC here.
+// deviceTools must never run during setup. The test home has no cec-client either.
 var deviceTools = []string{"cast", "sonos", "uv", "adb", "avahi-resolve"}
 
 // sim is a simulated TV, as a lab's device: sim lg|samsung|androidtv <address> [deny|timeout|shut],

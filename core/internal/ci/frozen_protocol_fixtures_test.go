@@ -31,9 +31,8 @@ import (
 // regenerates the data in scratch. Run `uv run --script make_cast_frames.py`
 // in a separate scratch directory to regenerate the Cast JSON. Use cached or
 // independently installed generator dependencies; compare exact bytes before
-// deliberately updating this manifest. Do not generate the oracle from Beam's
-// own codec. The existing driver, simulator, keycode, secret and Cast frame Go
-// tests compare Beam's actual protocol behavior to these independent vectors.
+// updating this manifest. Generating the expected bytes with the codec under test would hide errors
+// in that codec.
 var frozenAndroidOracle = map[string]string{
 	"client-app-link-long.hex":    "6acd4b6b38d56a257ee785842a26cc5aa264e45158eaf0a58aad5ba49dc0ad3a",
 	"client-app-link-market.hex":  "efb688960668a4dfc394f04a371b58cf4a9a2483cb674eb91d1e5393d8bead6e",

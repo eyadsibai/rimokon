@@ -179,6 +179,9 @@ func (o oldFolder) toNew(out io.Writer) (left []error) {
 // bring moves what's in the old folder, and isn't in the new one, to that one. Nothing is written over, and a link
 // stays where it is: another tool made it.
 func (o oldFolder) bring(out io.Writer) (left []error) {
+	if isLink(o.now) {
+		return []error{fmt.Errorf("%s is a link. Move the settings by hand or replace the link with a folder", o.now)}
+	}
 	if isLink(o.before) {
 		return []error{o.managed()}
 	}
@@ -199,7 +202,10 @@ func (o oldFolder) bring(out io.Writer) (left []error) {
 			if err != nil {
 				return err
 			}
-			st, _ := os.Stat(to)
+			st, err := os.Lstat(to)
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
 			switch whole := link == "" && !inUse(to); {
 			case whole:
 				if err := syscall.Rmdir(to); err != nil && !errors.Is(err, fs.ErrNotExist) {

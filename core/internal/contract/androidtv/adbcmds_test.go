@@ -130,7 +130,7 @@ func TestADB_ConnectRefused(t *testing.T) {
 }
 
 func TestADB_ConnectRefusedWithEscapes(t *testing.T) {
-	// A deliberate difference: androidtv printed the control characters
+	// Strip control characters before the error reaches the terminal.
 	h := newTV(t)
 	h.adb(map[string]string{"connect": "failed: \x1b[2J\x1b]0;x\x07no"})
 	h.Beam("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb at %s: failed: [2J]0;xno. Is network "+
@@ -372,7 +372,7 @@ func TestPeek_SigtermAndSighup(t *testing.T) {
 }
 
 func TestPeek_ABlackScreen(t *testing.T) {
-	// said once, however many frames come black (no test in Python had it)
+	// Warn once even if every frame is black.
 	h := peeking(t)
 	h.adb(map[string]string{"screen.png": black})
 	p := h.Start("peek", "0.3")

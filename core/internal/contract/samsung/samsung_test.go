@@ -3,9 +3,6 @@
 // Package samsung is beam's contract on a Samsung TV: what every command prints, its exit
 // code, and what the TV got. Each test has a simulated TV of its own (internal/sim/samsung).
 //
-// Beam ran a Python tool, samsungtv, for these once. It's gone, and what it said is kept here
-// byte for byte, but for the differences docs/go-redesign.md lists.
-//
 // This file is what the tests share. The commands are in commands_test.go and apps_test.go;
 // beam tv <command> and beam's own commands in
 // tv_test.go; pairing, setup and keeping the token secret in pairing_test.go.

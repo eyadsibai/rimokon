@@ -57,7 +57,7 @@ func (s *Speaker) get(ctx context.Context, path string) (*jsonv.Object, error) {
 		}
 		body, err = io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
 		if errors.Is(err, io.ErrUnexpectedEOF) && resp.ContentLength >= 0 {
-			err = nil // shorter than it said: what came is judged as it is, as http.client let it
+			err = nil // Try to parse the bytes received even if the body ended early.
 		}
 	}
 	if ctx.Err() != nil { // cut off: what came may be only part of it
@@ -92,10 +92,8 @@ func (s *Speaker) get(ctx context.Context, path string) (*jsonv.Object, error) {
 	return reply, nil
 }
 
-// broken is why there was no reply, in Python's words: the system's ("Connection
-// refused"), or http.client's, which for a reply that isn't HTTP are the first line of it;
-// no more than 200 characters. False for a reply that began as HTTP and that Go can't read
-// (a malformed header, a chunk cut short).
+// broken reports a system error or the first line of a non-HTTP reply, up to 200 characters. It
+// returns false for a reply that starts as HTTP but has broken headers or a truncated chunk.
 func broken(err error, seen *speaker.FirstLine) (string, bool) {
 	for _, e := range []error{seen.Lost(), err} {
 		if why, ok := speaker.Why(e); ok {
@@ -117,8 +115,7 @@ func broken(err error, seen *speaker.FirstLine) (string, bool) {
 	return "BadStatusLine", true
 }
 
-// hostHeader is the Host header http.client sends: the address, in brackets and without
-// its %zone when it's IPv6, and the port unless it's HTTP's own.
+// hostHeader omits the default HTTP port. Enclose an IPv6 address in brackets and leave out the zone.
 func hostHeader(host string, port int) string {
 	if strings.Contains(host, ":") {
 		host, _, _ = strings.Cut(host, "%")
@@ -130,8 +127,7 @@ func hostHeader(host string, port int) string {
 	return host
 }
 
-// wholeNumber is a JSON value that's an int to Python, where true and false are 1 and 0
-// (isBool).
+// wholeNumber accepts JSON integers and also counts true as 1 and false as 0.
 func wholeNumber(v any) (n *big.Int, isBool, ok bool) {
 	switch v := v.(type) {
 	case bool:
@@ -146,7 +142,7 @@ func wholeNumber(v any) (n *big.Int, isBool, ok bool) {
 	return nil, false, false
 }
 
-// toInt is int(o.get(key, def)): a fraction is cut off, and a str is read as a number.
+// toInt uses def for a missing key, truncates fractions and parses numbers in strings.
 func toInt(o *jsonv.Object, key string, def int64) (*big.Int, bool) {
 	if !o.Has(key) {
 		return big.NewInt(def), true

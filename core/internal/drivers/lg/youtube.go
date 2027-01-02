@@ -24,9 +24,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// Driving the YouTube app the way a phone's cast button does (ytlounge.py): DIAL (the TV's
-// port 36866) starts the app and names its screen, and YouTube's lounge service tells that
-// screen what to play.
+// DIAL starts YouTube on the TV and identifies the screen. YouTube's lounge service tells that screen
+// what to play, just as it does for the cast button on a phone.
 
 // youtubeApp is webOS's YouTube app.
 const youtubeApp = "youtube.leanback.v4"
@@ -165,13 +164,11 @@ func (s *youtubeStart) timeout() time.Duration {
 	return max(500*time.Millisecond, min(dialAnswer, s.left()))
 }
 
-// screen is the app's screen id, "" when it named none in time.
+// screen returns the screen ID or an empty string if none arrives in time.
 //
-// A YouTube started on the TV (its launcher, lgtv app) and then left in the background
-// says "running" over DIAL without a screen id. Launched over DIAL again it re-attaches
-// and names one; if it still doesn't within the reattach window, it's stopped over DIAL and
-// started afresh (#148). Only one that was running before: never one this process
-// launched over DIAL moments ago, which may only be starting.
+// YouTube can stay in the background and report no screen ID. Launch it again over DIAL to reattach.
+// If that fails, restart only an app already running before this command (#148). A newly launched app
+// may still be starting.
 func (s *youtubeStart) screen() (string, error) {
 	st, screen, err := dialYoutubeContext(s.ctx, s.host, s.timeout())
 	if err != nil || st == "running" && screen != "" {
@@ -314,7 +311,7 @@ type youtubeLink struct {
 	onEvent func(l *youtubeLink, name string, data any)
 	device  string
 	mu      sync.Mutex   // for q, aid and sent; send holds it through a POST of up to 10 s
-	gone    atomic.Bool  // without mu, so stop never waits for a send (Python sets link.gone)
+	gone    atomic.Bool  // stop can mark the link closed without waiting for a send.
 	q       urlopen.Form // the link's request parameters, while there is one
 	aid     int          // the last event received
 	sent    int          // commands sent on this link
@@ -436,11 +433,9 @@ var (
 	}
 )
 
-// youtubeTVOn is whether the TV is on, for beam youtube (one that isn't is woken), and the
-// app on screen. DIAL answering says it's on. When only SSAP answers, it may be a DIAL that
-// stumbled on a TV that's on (#148), or a TV that's off with Quick Start+, which still
-// answers SSAP (and may not DIAL): its power state says which. When it won't say, DIAL is
-// asked again a couple of times first, and a TV whose DIAL still doesn't answer is woken.
+// youtubeTVOn checks whether the TV needs waking. Quick Start+ keeps SSAP listening even in standby.
+// If only SSAP answers, check the power state. When the state is unknown, retry DIAL before trying to
+// wake the TV (#148).
 func (d *Driver) youtubeTVOn(ctx context.Context, host string, foreground bool) (bool, string) {
 	if _, _, err := dialYoutubeContext(ctx, host, 5*time.Second); err == nil {
 		if foreground {
@@ -567,9 +562,8 @@ func peekForeground(ctx context.Context, c tvConf, host string, wait time.Durati
 	return app
 }
 
-// peekTV is the TV's power state (with power) and the app on screen, asked quietly as
-// peekForeground does: "" for each it doesn't say. A power state it said before the wait
-// ran out is kept, as the Python lgtv did.
+// peekTV asks for the power state and foreground app. Keep each answer that arrives before the
+// deadline.
 func peekTV(ctx context.Context, c tvConf, host, port string, wait time.Duration, power, app bool) (string, string) {
 	if ctx.Err() != nil {
 		return "", ""
@@ -591,8 +585,8 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 	var mu sync.Mutex
 	saidPower := ""
 	deadline := time.Now().Add(route.Wait(tv.host, wait))
-	// The goroutine owns the connection, and closes it itself: when it's done, or at its
-	// next step after the deadline (Python's asyncio.timeout cancels the whole of it)
+	// The goroutine owns the connection and closes it on completion or at its next step after the
+	// deadline.
 	go func() {
 		if err := tv.connect(wait); err != nil {
 			result <- answer{}
@@ -637,7 +631,7 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 	}
 }
 
-// ---------- beam youtube search --on-tv: the results on the TV's own screen ----------
+// Show YouTube search results on the TV.
 // The YouTube app draws its own letter grid, which typing can't reach. Launched with a
 // leanback search link as its contentTarget it opens its results page for that search
 // instead (seen on a real LG TV: the app already open took it at once). Whether an app
@@ -703,9 +697,8 @@ func (d *Driver) AwaitOn(ctx context.Context, say func(string)) error {
 	return err
 }
 
-// SearchYouTube launches the YouTube app with the search's link; once more after it has
-// started, if it's still on screen. A TV that won't say what's on screen ("" from
-// foregroundOrBlank) gets one launch, and nothing is noted for beam close.
+// SearchYouTube opens the search link, then retries after startup if YouTube is still in front. If the
+// foreground app is unknown, launch once and save nothing to restore.
 func (s *session) SearchYouTube(ctx context.Context, query string, say func(string)) (string, error) {
 	takeYoutubeTurn(s.tv.host) // a video that still waits would start over the results
 	if err := s.wakeFromStandby(ctx, say); err != nil {
@@ -716,10 +709,9 @@ func (s *session) SearchYouTube(ctx context.Context, query string, say func(stri
 		return "", typed(err)
 	}
 	if before != "" && before != youtubeApp {
-		// It will start (or come back from the background): note what was on, for beam
-		// close, before the launch, so a reply that's lost (or not waited for: Ctrl-C) or a
-		// slow start still goes back to it. A launch refused leaves it noted, which is
-		// harmless: it's still what was on, should YouTube come over it later.
+		// Save the previous app before launching so close can restore it even if the reply is
+		// lost or the user interrupts. A refused launch leaves the app already on screen in
+		// the record.
 		noteLaunch(s.tv.conf, youtubeApp, before)
 	}
 	launch := map[string]any{"id": youtubeApp, "params": map[string]any{"contentTarget": youtubeSearchTarget(query)}}

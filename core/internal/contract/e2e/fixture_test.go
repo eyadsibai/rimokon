@@ -54,9 +54,8 @@ type journey struct {
 	den, kitchen *sonos.Sim
 }
 
-// requireNetwork is also checked before adding external media programs to PATH
-// or starting the wildcard WOL listener. The native simulator E2E runner, like
-// its old runner, needs a verified private Linux network.
+// requireNetwork checks for a private Linux network before adding media tools
+// to PATH or starting the wildcard listener.
 func requireNetwork(t *testing.T) {
 	t.Helper()
 	if os.Getenv("RIMOKON_E2E_SIM") != "1" {
@@ -263,9 +262,8 @@ func (h *journey) mediaTool(name string) {
 	path, err = filepath.Abs(path)
 	must(h.t, err)
 	if name == "yt-dlp" {
-		// The explicitly installed optional media tool may need an env
-		// Python shebang. Only its resolved interpreter is available in
-		// this verified fixture, rather than ambient Python in every home.
+		// If the selected media tool uses an env shebang, expose only the
+		// interpreter it needs in this fixture.
 		interpreter, err := acceptance.YTDLPInterpreter(path, os.Getenv("PATH"))
 		if errors.Is(err, acceptance.ErrYTDLPInterpreterUnavailable) {
 			contract.Need(h.t, false, err.Error())
@@ -280,8 +278,7 @@ func (h *journey) mediaTool(name string) {
 	h.Stub(name, "exec "+py.ShellQuote(path)+` "$@"`)
 }
 
-// Only the explicitly selected Python-backed external test tools inherit
-// this setting. They must not write bytecode beside host-owned packages.
+// Keep external tools from writing bytecode beside installed packages.
 func pythonBackedToolCommand(path string) string {
 	return "export PYTHONDONTWRITEBYTECODE=1\nexec " + py.ShellQuote(path) + ` "$@"`
 }

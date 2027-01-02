@@ -115,8 +115,8 @@ func questionWaitIn(env map[string]string) time.Duration {
 	return 60 * time.Second
 }
 
-// onATerminal is the program: on_a_terminal.py's, in Go. A SIGTERM (the lab's, at a run's
-// limit) ends its command, and it says what the terminal had shown and what it waited for.
+// onATerminal runs a command on a terminal. At the time limit, SIGTERM stops
+// the command and the runner prints the transcript and the prompt it was waiting for.
 func onATerminal(args []string) int {
 	var answers []Answer
 	if len(args) < 2 || json.Unmarshal([]byte(args[0]), &answers) != nil {

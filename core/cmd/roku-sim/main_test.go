@@ -34,8 +34,7 @@ func command(args ...string) *exec.Cmd {
 	return cmd
 }
 
-// Its options and its first line preserve the retired Python simulator's startup contract.
-// With free ports, the line says which.
+// The first line names both ports, even when the system chose them.
 func TestAsThePythonOne(t *testing.T) {
 	cmd := command("--host", "127.0.0.1", "--port", "0", "--ssdp-port=0", "--kind", "stick", "--control", "limited")
 	out, err := cmd.StdoutPipe()

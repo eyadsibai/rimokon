@@ -5,8 +5,8 @@ import (
 	"unsafe"
 )
 
-// Monotonic is the machine's clock, in seconds, as Python's time.monotonic() reads it: a test
-// may compare one simulator's times with another's, or with its own.
+// Monotonic reads the system monotonic clock in seconds. Tests can compare
+// timestamps from different processes on this machine.
 func Monotonic() float64 {
 	var ts syscall.Timespec
 	syscall.Syscall(syscall.SYS_CLOCK_GETTIME, 1 /* CLOCK_MONOTONIC */, uintptr(unsafe.Pointer(&ts)), 0)

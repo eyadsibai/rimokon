@@ -6,14 +6,13 @@ import (
 	"unicode/utf8"
 )
 
-// Item is one key and value of a JSON object, in the order Python's dict kept it.
+// Item holds one key and value of a JSON object in input order.
 type Item struct {
 	Key string
 	Val any // string or bool
 }
 
-// DumpsObjects is json.dumps of a list of dicts, with its default separators and
-// ensure_ascii.
+// DumpsObjects writes objects in order as an ASCII-only JSON array.
 func DumpsObjects(rows [][]Item) string {
 	var b strings.Builder
 	b.WriteByte('[')
@@ -47,13 +46,13 @@ func DumpsObjects(rows [][]Item) string {
 	return b.String()
 }
 
-// DumpsString is json.dumps of a str (ensure_ascii=True).
+// DumpsString quotes s for JSON, escaping every non-ASCII character.
 func DumpsString(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')
 	for i, r := range s {
 		if r == utf8.RuneError {
-			if _, size := utf8.DecodeRuneInString(s[i:]); size == 1 { // not UTF-8: Python's surrogateescape
+			if _, size := utf8.DecodeRuneInString(s[i:]); size == 1 { // Keep an invalid byte so a filename can be written back unchanged.
 				fmt.Fprintf(&b, `\udc%02x`, s[i])
 				continue
 			}

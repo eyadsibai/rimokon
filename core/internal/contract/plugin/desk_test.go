@@ -37,6 +37,7 @@ type panelLook struct {
 	RTL        bool               // the shell is in a language that's read from the right
 	Over       []string           // the words that lie over something else that can be pressed, or outside the panel
 	Awake      bool               // the computer is kept from going idle
+	Alarming   []string           // the words in the colour of what went wrong
 }
 
 func (l panelLook) has(words ...string) bool {
@@ -80,6 +81,7 @@ func (l panelLook) can(stops ...string) bool {
 //	-after           once a volume command has gone through
 //	-group, -says    who plays along with a speaker, with an x more for each change; why none can be made
 //	-refused         why no volume command goes through
+//	-warns           what a scene or a show says on its stderr, though it works
 //	-slow, -held     how many seconds each of those takes; each waits for the step "free"
 //	-long            a command that takes two seconds
 //	-late            the command that the TV doesn't take in time
@@ -145,7 +147,10 @@ case "$*" in
       case "$(cat "$HOME/status")" in *"\"id\":\"$on\""*) cat "$HOME/status" ;; *) echo "rimokon: no speaker called '$on' (known: office)" >&2; exit 2 ;; esac
     elif [ "$1" = -t ] && [ -e "$HOME/status-tv-$on" ]; then sleep 1; cat "$HOME/status-tv-$on"; else cat "$HOME/status"; fi ;;
   mpris) if [ -e "$HOME/status-no-player" ]; then exit "$(cat "$HOME/status-no-player")"; fi; exec sleep 60 ;;
-  *" show "*) sleep 0.5; echo "Netflix opens. Choose family night there." ;;
+  *" show "*|*" movie")
+    sleep 0.5
+    if [ -e "$HOME/status-warns" ]; then cat "$HOME/status-warns" >&2; fi
+    case "$*" in *show*) echo "Netflix opens. Choose family night there." ;; esac ;;
   *vol*|*mute*)
     while [ -e "$HOME/status-held" ]; do sleep 0.1; done
     if [ -e "$HOME/status-slow" ]; then sleep "$(cat "$HOME/status-slow")"; fi
@@ -478,7 +483,8 @@ ShellRoot {
                  Texts: words.map(item => item.text), Cut: words.filter(item => item.truncated).map(item => item.text),
                  Stops: stops.filter(item => item.enabled).map(item => item.stop), Off: stops.filter(item => !item.enabled).map(item => item.stop),
                  At: panel ? panel.at : "", Walked: walked, Said: asking.answer, Faint: faint(inside), Ragged: ragged(words, icon ? icon.tooltipText : ""),
-                 Starts: starts(panel, words), Over: panel ? overlaps(panel, words, stops) : [], RTL: Commons.I18n.rightToLeft,
+                 Starts: starts(panel, words), Over: panel ? overlaps(panel, words, stops) : [],
+                 Alarming: words.filter(item => String(item.color) === String(panel.urgent)).map(item => item.text), RTL: Commons.I18n.rightToLeft,
                  Awake: shell.panels().some(it => Array.from(it.data).some(held => String(held).indexOf("IdleInhibitor") >= 0 && held.enabled && held.window !== null)) }
     let now = wanted[0]
     if (++waited === 200) console.log("still waiting to " + now + ", with " + JSON.stringify(look))

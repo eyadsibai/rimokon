@@ -1,8 +1,5 @@
-// Package dlnatv is the driver for a TV set up for casting only (kind dlna: any DLNA/UPnP
-// renderer), over shared/dlna. It's a port of the bash beam's function for it (dlna_tv),
-// which ran the dlna tool: status, vol, mute, unmute and host, said as it said them.
-// Everything else such a TV can't do, which beam words as that function did (the dlna voice
-// in cli); beam cast is the caster's.
+// Package dlnatv controls a DLNA or UPnP renderer through shared/dlna. The driver provides status,
+// volume, mute and host commands. The caster sends the video.
 package dlnatv
 
 import (
@@ -27,8 +24,7 @@ type Driver struct {
 	given      bool          // CAST_HOST gives the address saved, or it's pinned: it's never left for another
 }
 
-// New is the driver for a TV set up as BEAM_TV_<name>="dlna <host>". CAST_HOST, when set, is
-// its address instead (as the bash beam took it).
+// New uses the configured TV address unless CAST_HOST overrides it for this command.
 func New(c device.Config) device.Driver {
 	other := config.OtherAddress("dlna")
 	d := &Driver{name: c.Name, host: cmp.Or(other, c.Host), given: other != "" || c.Pinned}
@@ -49,8 +45,8 @@ func (d *Driver) Host(ctx context.Context) (string, error) {
 	return d.where(ctx, true)
 }
 
-// Connect connects to nothing: DLNA has no connection to hold, and each request finds the
-// TV's service again, as the dlna tool did. The TV itself is found first (host.go).
+// Connect resolves the TV first. Each request looks up the DLNA service afresh because there is no
+// persistent connection.
 func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Session, error) {
 	return d.open(ctx, true)
 }

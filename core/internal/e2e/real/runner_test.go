@@ -359,8 +359,7 @@ func setupFakePlaying(t *testing.T, name string, load lg.Load, fault string) *fa
 	check(t, err)
 	t.Cleanup(func() { check(t, speaker.Close()) })
 	h.ConfigTOML(testProfile(name, tv.Host(), lg.DefaultMAC, ""))
-	// This is the only fixture provisioning command, through the old
-	// contract seal, in the verified network.
+	// Pair inside the verified private network. No other command prepares the fixture.
 	result := h.Beam("tv", "pair")
 	if result.Code != 0 {
 		t.Fatalf("pairing the fake selected LG: %d %s", result.Code, result.Err)
@@ -497,8 +496,7 @@ func TestDirectedFailedCastPrintsTheLogs(t *testing.T) {
 	f.verify(t, before)
 }
 
-// A journey whose clean-up fails, here by running the removed lgtv
-// tool, stops the run: the TV may not be as it was.
+// A failed cleanup may leave the TV in a different state. Stop the remaining journeys.
 func TestDirectedFailedCleanupStops(t *testing.T) {
 	f := setupFake(t)
 	before := f.tv.State()
@@ -1016,8 +1014,8 @@ func TestLinkInterpreterSkipsInaccessibleExecutable(t *testing.T) {
 	includes(t, string(wrapper), "exec "+py.ShellQuote(want)+` -B "$@"`)
 }
 
-// Absolute Python shebangs that ignore the environment cannot receive
-// the scratch interpreter wrapper. Refuse those without an explicit -B.
+// An absolute shebang skips the wrapper. If its flags ignore the environment,
+// require -B so the tool cannot write bytecode.
 func TestLinkInterpreterRefusesAbsoluteEnvIgnoringPython(t *testing.T) {
 	for _, tc := range []struct{ name, prefix string }{
 		{"direct", "#!/usr/bin/python3 "},

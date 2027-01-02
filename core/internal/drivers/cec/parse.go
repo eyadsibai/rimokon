@@ -9,15 +9,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// What cec-client prints, from libcec's src/cec-client/cec-client.cpp
-// (https://github.com/Pulse-Eight/libcec/blob/master/src/cec-client/cec-client.cpp), as
-// cectv reads it. main() prints prompt once the adapter is open (when not in
-// single-command mode, -s). After a command it prints it again only when the command left
-// part of its line unread, which most don't, so the prompt can't mark where an answer
-// ends: a held session follows each command with `self`, which every version answers at
-// once, from libcec alone, with selfRE's line. openFailed matches a line saying it can't
-// open the adapter ("autodetect FAILED" with -s, "no serial port given. trying
-// autodetect: FAILED" without).
+// cec-client prints a prompt when it opens the adapter in interactive mode. Most commands consume
+// their whole input line and get no further prompt. Follow each command with `self` to mark the end of
+// its reply. libcec answers that locally with the line matched by selfRE even when the TV is silent.
+// openFailed accepts both forms of the startup error, with and without -s.
+//
+// See https://github.com/Pulse-Eight/libcec/blob/master/src/cec-client/cec-client.cpp.
 const prompt = "waiting for input"
 
 var (
@@ -39,8 +36,7 @@ var (
 
 const audioUnknown = 0x7F
 
-// powers are ProcessCommandPOW's "power status: %s" words (libcec's
-// ToString(cec_power_status)), as cectv says them.
+// powers maps libcec's power status strings to the values shown to the user.
 var powers = map[string]string{"on": "on", "standby": "standby", "in transition from standby to on": "turning on",
 	"in transition from on to standby": "turning off", "unknown": "unknown"}
 
@@ -100,8 +96,7 @@ func selfAddress(line string) (int, bool) {
 	return n, err == nil
 }
 
-// scanLines splits cec-client's output as Python's text mode reads it (universal
-// newlines): a line ends at \n, \r\n or a lone \r.
+// scanLines accepts LF, CRLF or a lone CR as a line ending.
 func scanLines(data []byte, atEOF bool) (advance int, token []byte, err error) {
 	i := bytes.IndexAny(data, "\r\n")
 	switch {

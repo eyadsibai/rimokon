@@ -4,9 +4,6 @@
 // code, what the TV got (a simulated one, internal/sim/atvremote, of each test's own) and
 // what adb was run with (a stand-in, contract/adb).
 //
-// Beam ran a Python tool, androidtv, for these once. It's gone (#100, part 5), and what it
-// said is kept here byte for byte, but for the commands its hints name, which are beam's now,
-// and the places the Go driver differs on purpose (differences_test.go).
 // Messages carrying a library's or the OS's words are pinned by their shape.
 //
 // This file is what the tests share. Nothing here reaches past loopback.
@@ -104,7 +101,7 @@ func newHome(t *testing.T, opts atvremote.Options) *home {
 	h := &home{Home: contract.New(t), t: t}
 	h.sim = h.newSim(opts)
 	h.host = h.sim.Host()
-	h.sim.Set(to{"features": features}) // as the Python tests' TV had it
+	h.sim.Set(to{"features": features})
 	must(t, os.MkdirAll(h.Path(keys), 0o700))
 	h.Install("adb")
 	h.Home = h.With("ADB_STUB=" + h.Path("adb"))
@@ -132,7 +129,7 @@ func (h *home) newSim(opts atvremote.Options) *contract.Sim {
 // setup find one, started with these options.
 func (h *home) usualPorts(opts atvremote.Options) *contract.Sim {
 	h.t.Helper()
-	if contract.OneLoopback() { // not a test's want: the system's (as Python's skipUnless was)
+	if contract.OneLoopback() { // This test needs two loopback addresses.
 		h.t.Skip(contract.TwoSimulators)
 	}
 	opts.APIPort, opts.PairPort = 6466, 6467
@@ -556,7 +553,7 @@ func jq(v any) string {
 	return out.String() + "\n"
 }
 
-// compact is v as json.dumps writes it on one line (", " and ": ").
+// compact puts JSON on one line with a space after each comma and colon.
 func compact(v any) string {
 	b, err := marshal(v)
 	if err != nil {
