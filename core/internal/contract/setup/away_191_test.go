@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -106,6 +107,27 @@ func TestAwayARokuSaysWhatItCantDo(t *testing.T) {
 				t.Errorf("%q, away by %s: exit %d, stderr %q; at home %d, %q", words, way.name, r.Code, r.Err, home.Code, home.Err)
 			}
 		}
+	}
+}
+
+// A broadcast leaves out a TV that's away, and its plan says so, also when only the TV's address shows it.
+func TestAwayABroadcastLeavesItOut(t *testing.T) {
+	h := newHome(t)
+	must(t, os.Remove(h.Path("bin", "cast"))) // the caster itself, which no device hears here
+	h.File("film.mp4", "x", 0o600)
+	plan := regexp.MustCompile(`\n  tv den \(lg\); [^\n]*; unsupported\n    skipped: it's reached over a remote route\n  tv hall \(dlna\); [^\n]*; supported\n`)
+	for _, way := range aways {
+		t.Run(way.name, func(t *testing.T) {
+			h.write(awayTV("lg", way.host, way.setting) + "[tv.hall]\nkind = 'dlna'\nhost = '192.0.2.9'\n")
+			if r := h.lab.Beam(h.online(), nil, "cast", "--to", "den", h.Path("film.mp4")); r.Code != 1 || !strings.Contains(r.Err, "skipping den: it's reached over a remote route\n") {
+				t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+			}
+			for _, to := range [][]string{{"--to", "den,hall"}, {"--all"}} {
+				if r := h.lab.Beam(h.online(), nil, append([]string{"cast", "--plan", h.Path("film.mp4")}, to...)...); !plan.MatchString(r.Out) {
+					t.Errorf("%q: exit %d, stdout %q, stderr %q", to, r.Code, r.Out, r.Err)
+				}
+			}
+		})
 	}
 }
 
