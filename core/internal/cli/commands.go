@@ -51,6 +51,9 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 	if errors.Is(err, device.ErrSaid) {
 		return 1
 	}
+	if errors.Is(err, keypress.ErrLate) { // the remote has said so, or carryOut says it last
+		return 1
+	}
 	if errors.Is(err, context.Canceled) { // stopped by a signal (untilSignal): nothing to say
 		return 130
 	}

@@ -231,7 +231,7 @@ func TestACommandsKeyThatHangs(t *testing.T) {
 	for _, args := range [][]string{{"tv", "key", "up"}, {"tv", "pause"}} {
 		t.Run(name(args), func(t *testing.T) {
 			h := hanging(t, "tx")
-			if r := h.With("RIMOKON_PRESS=0").Beam(args...); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+			if r := h.With("RIMOKON_PRESS=0").Beam(args...); r.Code != 1 || strings.Count(r.Err, "\n") != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
 				t.Errorf("exit %d, %q", r.Code, r.Err)
 			}
 			h.neverLate()
