@@ -119,10 +119,10 @@ body:has(#simple:not([hidden])) :is(#toast,#says.no){position:sticky;left:0;bott
 // ---- the simple layout: chosen with a button or by its own link, and kept on this phone ----
 const said = {
   en: { quieter: "Quieter", louder: "Louder", mute: "Mute", unmute: "Unmute", back: "Back", home: "Home", up: "Up", down: "Down", left: "Left", right: "Right",
-    ok: "OK", play: "Play", pause: "Pause", off: "Turn off", on: "Turn on", isOn: "On", isOff: "Off", away: "Not answering", wait: "Connecting…",
+    ok: "OK", play: "Play", pause: "Pause", tv: "TV", off: "Turn off", on: "Turn on", isOn: "On", isOff: "Off", away: "Not answering", wait: "Connecting…",
     level: "Volume", least: "Min", muted: "Muted", until: "Until", full: "All buttons", large: "Large buttons", other: "العربية" },
   ar: { quieter: "خفض", louder: "رفع", mute: "كتم", unmute: "إلغاء الكتم", back: "رجوع", home: "الرئيسية", up: "أعلى", down: "أسفل", left: "يسار", right: "يمين",
-    ok: "موافق", play: "تشغيل", pause: "إيقاف مؤقت", off: "إطفاء التلفاز", on: "تشغيل التلفاز", isOn: "يعمل", isOff: "مطفأ", away: "لا يجيب", wait: "جارٍ الاتصال…",
+    ok: "موافق", play: "تشغيل", pause: "إيقاف مؤقت", tv: "التلفاز", off: "إطفاء التلفاز", on: "تشغيل التلفاز", isOn: "يعمل", isOff: "مطفأ", away: "لا يجيب", wait: "جارٍ الاتصال…",
     level: "الصوت", least: "الأدنى", muted: "الصوت مكتوم", until: "حتى", full: "كل الأزرار", large: "أزرار كبيرة", other: "English" },
 };
 // What the pages themselves say. What the computer says of a TV comes in English
@@ -189,7 +189,7 @@ let drawn = null;  // what it shows: written again in the other language
 function renderSimple(now) {
   drawn = now;
   const { name, until, on, speaker, apps, level, muted, readOnly, away, error, plays, source, noKeys, noVolume, noSteps, noMute, downOnly } = now;
-  if (name) $("s-name").textContent = name;
+  if (name != null) $("s-name").textContent = name || word("tv");  // (a TV that isn't known has none)
   $("s-state").dataset.says = error ? "error" : "";
   $("s-state").textContent = error ? inWords(error) : until ? `${word("until")} \u2068${until}\u2069` : until === "" ? "" : word(away ? "away" : on || speaker ? "isOn" : "isOff");
   const power = $("s-power");  // (a guest has none)

@@ -846,7 +846,7 @@ function render(s) {
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
-  renderSimple({ name: $("tv-name").textContent, on, speaker, apps, level: level === "–" ? null : level, muted, readOnly, plays, source: strip.source,
+  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, speaker, apps, level: level === "–" ? null : level, muted, readOnly, plays, source: strip.source,
     away: speaker ? !sonos.reachable : !tv.reachable,
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
     noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });

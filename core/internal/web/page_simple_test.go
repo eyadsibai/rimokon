@@ -389,6 +389,9 @@ const gone = { error: "rimokon status took too long", cast: {}, pinned: false, a
 const unknown = [["TV", gone.error, "Turn on", "Mute"], [["power", { on: true }], ["volume", { mute: true }], ["volume", { step: "up" }]]];
 render(gone);
 assert.deepEqual([says(), does()], unknown, "the first answer is without the TV");
+$("s-language").click();
+assert.equal($("s-name").textContent, "التلفاز", "a TV that isn't known has an English name");
+$("s-language").click();
 
 const tv = (more) => ({ tv: { id: "den", reachable: true, ...more } });
 const speaker = { speaker: { id: "arc", reachable: true, volume: 20, muted: true }, tvs: [{ id: "den" }], contextual: { route: "speaker", source: "s1",
