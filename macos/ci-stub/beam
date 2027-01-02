@@ -2,7 +2,7 @@
 # A stand-in beam for CI screenshots of the app: a living-room LG TV and a Sonos. What's on the TV is
 # the word in /tmp/beamshots/on: youtube, input, or Netflix without one.
 # With /tmp/beamshots/speakers there it's a home with three Sonos and no TV.
-if [ -e /tmp/beamshots/speakers ]; then
+if [ -e "${SHOTS:-/tmp/beamshots}/speakers" ]; then
   case "$*" in
     *"status --json"*) cat <<'JSON'
 {"tv":{"id":"","reachable":false},"tvs":[],"scenes":[],"setup":{"configured":true},
