@@ -113,11 +113,33 @@ func TestDocumentsSayThePackagesHaveTheWindows(t *testing.T) {
 		}
 	}
 	guide := ciPlanRead(t, "docs/install.md")
-	ciWorkflowContains(t, "Quickshell for each system", guide,
-		"sudo dnf install quickshell cascadia-mono-nf-fonts",
-		"sudo apt install -t trixie-backports quickshell qml6-module-qtquick-controls qml6-module-qtquick-layouts",
-		"ppa:avengemedia/danklinux", "sudo apt install quickshell qml6-module-qtquick-controls qml6-module-qtquick-layouts",
-		"Ubuntu 24.04", "NerdFontsSymbolsOnly.tar.xz")
-	// The program sends people to that heading
-	ciWorkflowContains(t, "the heading in the program's hint", guide, "\n## Ubuntu, Debian, Fedora\n")
+	// The commands that the program says, and that CI installs (TestTheWindowsAreTestedOnUbuntusOwnQt)
+	ciWorkflowContains(t, "what the windows need on each system", guide, "| `"+installhint.Qt.Debian+"` |", "| Ubuntu 24.04 or newer, Debian 12 or newer |",
+		"`sudo dnf install quickshell`", "`sudo pacman -S quickshell`")
+	// The README and the other guides send people to that heading
+	ciWorkflowContains(t, "the heading that others link to", guide, "\n## Ubuntu, Debian, Fedora\n")
+}
+
+// #162 is done: nothing calls a window without Quickshell planned, or says that the windows need Quickshell alone.
+func TestNoPageCallsTheWindowsWithoutQuickshellPlanned(t *testing.T) {
+	pages, root := oldNameDocs(t), packagingRoot(t)
+	for _, pattern := range []string{"site/*.html", "site/tv/*.html"} {
+		files, err := filepath.Glob(filepath.Join(root, pattern))
+		if err != nil || len(files) == 0 {
+			t.Fatalf("no %s (%v)", pattern, err)
+		}
+		for _, file := range files {
+			pages[strings.TrimPrefix(file, root+"/")] = packagingRead(t, file)
+		}
+	}
+	for file, text := range pages {
+		if strings.HasPrefix(file, "docs/release-notes/") || strings.HasPrefix(file, "docs/design/") {
+			continue
+		}
+		for _, old := range []string{"issues/162", "need Quickshell", "needs Quickshell", "needs [Quickshell]", "need [Quickshell]", "(Quickshell)", "with Quickshell)", "with Quickshell."} {
+			if strings.Contains(text, old) {
+				t.Errorf("%s still says %q", file, old)
+			}
+		}
+	}
 }

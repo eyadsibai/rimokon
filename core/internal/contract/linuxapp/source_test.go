@@ -158,10 +158,11 @@ func TestReviewLintRejectsSilentFailure(t *testing.T) {
 	}
 }
 
-func TestSourceLinuxAppDocumentsIconFont(t *testing.T) {
+// The windows bring their icons (apps/linux/fonts), so nobody is asked for a font (#162).
+func TestNobodyIsAskedForAnIconFont(t *testing.T) {
 	for _, file := range []string{"install.md", "omarchy-and-mac.md"} {
-		if !strings.Contains(readSource(t, "docs", file), "Nerd Font") {
-			t.Errorf("%s does not explain optional standalone icon font", file)
+		if strings.Contains(readSource(t, "docs", file), "Nerd Font") {
+			t.Errorf("%s still asks for an icon font", file)
 		}
 	}
 	for _, pkg := range []string{"rimokon", "rimokon-bin"} {
