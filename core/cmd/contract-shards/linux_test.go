@@ -41,7 +41,7 @@ func TestLinuxOtherContractShard(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := os.ReadFile(log)
-	want := append([]string{"test", "-count=1", "-v"}, rootPackage, rootPackage+"/apps", rootPackage+"/castlauncher", rootPackage+"/new")
+	want := append([]string{"test", "-count=1", "-v", "-timeout", "15m"}, rootPackage, rootPackage+"/apps", rootPackage+"/castlauncher", rootPackage+"/new")
 	if err != nil || !slices.Equal(strings.Fields(string(got)), want) {
 		t.Fatalf("other runner Go invocation = %q (%v), want %v", got, err, want)
 	}
@@ -218,11 +218,11 @@ func TestLinuxCasterShardRunsEachDiscoveredTestExactlyOnce(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			t.Setenv("RIMOKON_BIN", filepath.Join(dir, "rimokon"))
 			t.Setenv("RIMOKON_TEST_ONE_LOOPBACK", "")
-			wantFlags := []string{"test", "-count=1", "-v"}
+			wantFlags := []string{"test", "-count=1", "-v", "-timeout", "15m"}
 			if mode == "loopback" {
 				t.Setenv("RIMOKON_BIN", "") // source-built mode remains available
 				t.Setenv("RIMOKON_TEST_ONE_LOOPBACK", "1")
-				wantFlags = append(wantFlags, "-timeout", "40m")
+				wantFlags[len(wantFlags)-1] = "40m"
 			}
 			seen := make(map[string]int, len(names))
 			for _, shard := range []string{"caster-1", "caster-2", "caster-3"} {

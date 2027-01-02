@@ -54,6 +54,8 @@ type Setup struct {
 	// Apps are the ids of the TV's apps, or what it said when it can't be asked
 	Apps    func(ctx context.Context, tv *config.Dict) (ids []string, said string, ok bool)
 	DevMode func(ctx context.Context, tv *config.Dict) (said string, ok bool) // doctor.Doctor's
+	// AskedWho says whether YouTube on the TV was seen asking who's watching (device.AccountChooser)
+	AskedWho func(tv *config.Dict) bool
 
 	conf map[string]string // sunshine.conf's settings
 	done []doctor.Check
@@ -145,6 +147,11 @@ func (s *Setup) steps(ctx context.Context) error {
 		return nil
 	}
 	s.add(doctor.OK, "tv", name+" ("+about.Name+")", "")
+	if about.YouTubeAccounts {
+		if err := s.checkAccount(ctx, name, kind); err != nil {
+			return err
+		}
+	}
 	// After a signal, no more lines: what's asked then fails, and would say what isn't so
 	if about.DevMode {
 		if c := doctor.DevMode(ctx, s.TV, s.DevMode); ctx.Err() == nil {

@@ -76,3 +76,19 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 	}
 	chosen("aqz-KE-bpKQ")
 }
+
+// With an account in the TV's settings the agent has nobody to ask, and is told which was chosen.
+func TestYouTubePlayChoosesTheAccount(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	sim := realLG(t, f, "living")
+	f.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + sim.Host() + "'\nyoutube_account = 'guest'\n")
+	sim.Set(object{"youtube_accounts": object{"accounts": 3}})
+	c := f.launch(f.With("RIMOKON_TEST_NO_WOL=1",
+		"RIMOKON_TEST_LOUNGE_URL="+lg.LoungeURL(sim.Host()), "RIMOKON_TEST_YOUTUBE_PACE=0.1"))
+	same(t, c.ok("youtube_play", object{"video": "dQw4w9WgXcQ"}), `chose "Watch as guest" in YouTube on the TV`)
+	var s lg.State
+	if sim.State(&s); s.Accounts.Chosen != "guest" || s.Lounge.Video != "dQw4w9WgXcQ" {
+		t.Errorf("%q is chosen, and YouTube is %+v", s.Accounts.Chosen, *s.Lounge)
+	}
+}

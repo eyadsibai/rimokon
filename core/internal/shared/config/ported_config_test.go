@@ -9,9 +9,8 @@ import (
 	"testing"
 )
 
-// Direct parser corpus from tests/contract/test_config.py. The strict command boundary
-// refuses shell constructs; this low-level parser retains its interpretation for diagnostics
-// and old settings migration, without executing any code.
+// What the parser makes of NAME=value lines with quotes, variables and comments, as in the file
+// of learned addresses. It only reads them: nothing in such a line is ever run.
 func TestPortedConfigParser(t *testing.T) {
 	sandbox(t)
 	t.Setenv("HOME_X", "/home/x y")
@@ -397,6 +396,7 @@ speaker = "amp"
 		{"", "heos:fe80::1", "", "heos", "fe80::1", "", "", ""},
 		{"", "Denon:192.0.2.7", "", "heos", "192.0.2.7", "", "", ""},
 		{"", "yamaha:receiver", "", "musiccast", "receiver", "", "", ""},
+		{"", "denon-avr:192.0.2.8", "", "denon-avr", "192.0.2.8", "", "", ""}, // a receiver, and no HEOS speaker
 	} {
 		tv, err := ResolveTV(c.tv, s)
 		if err != nil {

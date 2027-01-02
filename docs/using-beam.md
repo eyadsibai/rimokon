@@ -1052,11 +1052,34 @@ Use `rimokon youtube <url-or-id>` to play a video. If Rimokon can't reconnect to
 
 While the video plays, the remote of the Linux app and of the Mac app shows its title and a bar: drag the bar to go to another place. An ad has no bar. [The phone page](#from-your-phone) goes ten seconds back and forward.
 
-If the TV shows “Who's watching?”, choose an account on the TV. Sound can start behind the picker. Rimokon leaves the choice to you because remote keys could affect a video that's already playing. It says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half.
+If the TV shows “Who's watching?”, choose an account on the TV, or [have Rimokon choose it](#youtube-asks-whos-watching). Sound can start behind the picker. Rimokon says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half.
 
 While a video waits, every open [phone page](#from-your-phone) says what for, and the arrows and OK there can choose the account. An AI app that uses [`rimokon mcp`](#any-mcp-app-rimokon-mcp) is told after about ten seconds, so that it can ask you to choose one. The video goes on waiting then. When you run a scene from the phone page or an AI app, and a video in it waits for an account, they say so too. `rimokon move` says what it waits for on the second TV.
 
 It stops waiting sooner, and says why, when the TV is turned off, when YouTube is closed or another app is opened on the TV, when YouTube can't be reached, and when you send another video to that TV, or [search YouTube on it](#youtube-search-on-the-tv-lg), from the same computer. It doesn't open YouTube again over what you switched to.
+
+### YouTube asks who's watching
+
+On an LG, Rimokon can choose the account when YouTube asks “Who's watching?”. Add `youtube_account` to the TV in `~/.config/rimokon/config.toml`:
+
+```toml
+[tv.living]
+kind = "lg"
+host = "192.168.1.50"
+youtube_account = 2
+```
+
+1 is the first account from the left. With `youtube_account = "guest"` Rimokon chooses *Watch as guest*. The TV must be paired with this computer (`rimokon pair`). Once Rimokon has seen the question on the TV while a video waited, `rimokon screen setup` offers to save the setting. `rimokon doctor` says what is set.
+
+The setting works for every video that Rimokon sends to the TV's YouTube app, from the remotes, the phone page, a scene or an AI app. Before it sends the video, Rimokon takes a screenshot of the TV. Only if the question is there, and YouTube says that nothing plays, it goes to the account with the arrow keys and presses OK. An LG from 2022 or later is asked what plays as well. It looks at the screen again after each key. It keeps none of these screenshots.
+
+If Rimokon isn't sure, it presses no more keys and waits for you to choose, as it does without the setting. It says why when something plays already, when YouTube has fewer accounts, when the TV's screen saver is on, or when the TV gives no screenshot. `rimokon logs` has the reason too, for a video that you sent from a phone. A question that looks different from what Rimokon knows is left to you.
+
+- YouTube doesn't always ask. On one LG it didn't when Rimokon had to start it. It goes on with the account that was used last then, whatever the setting says.
+- Rimokon can't see the question under the TV's own screen saver. On one LG that came about two minutes after the last key. Press a key on the TV's remote to end it before you send the video.
+- The number is a place in the row, not a name. Look at the row again after an account was added or removed.
+- This was tried on a simulated TV. No account has been chosen on a real TV with it yet.
+- Rimokon knows the question from screenshots of one LG (a C3), and another model may show it in another way. After `RIMOKON_DEBUG=1 rimokon youtube <a video>`, `rimokon logs` says if Rimokon didn't find the question.
 
 ### Searching from your computer or phone
 

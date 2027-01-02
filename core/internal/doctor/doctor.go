@@ -125,6 +125,8 @@ type Doctor struct {
 	Command   func(word string) bool // whether a word is one of beam's commands
 	// Desk is what Rimokon added to the desktop (rimokon omarchy), and how each of it is
 	Desk func(ctx context.Context) []Check
+	// AskedWho says whether YouTube on a TV was seen asking who's watching (device.AccountChooser)
+	AskedWho func(tv *config.Dict) bool
 
 	linux  bool
 	root   string // where /etc, /dev and /sys are: "" but in tests

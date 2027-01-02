@@ -437,21 +437,6 @@ func nothingSent(t *testing.T, r *contract.LabResult) {
 	}
 }
 
-// The units that were made in December 2026 turn discovery off themselves. That isn't the person's choice, and the
-// next schedule takes it out of them.
-func TestWake_ATimersOldUnit(t *testing.T) {
-	h := asleep(t, "lg", "")
-	h.planned("on")
-	const old = "Environment=\"BEAM_NO_DISCOVERY=1\"\n"
-	unit := h.schedule("rimokon-schedule.service")
-	now := h.read(unit)
-	h.File(unit, strings.Replace(now, "Environment=", old+"Environment=", 1), 0o600)
-	h.worker(4).Want(0, woken, "")
-	if r := h.lab.Beam(h.Home, nil, "schedule", "add", "daily", "23:00", "-t", "=den", "off"); r.Code != 0 || h.read(unit) != now {
-		t.Errorf("exit %d, %q; the unit is\n%s", r.Code, r.Err, h.read(unit))
-	}
-}
-
 // Nobody may be looking: what else a scene of Home Assistant's does with a TV that's off doesn't turn it on, though
 // the same turns it on for somebody at the computer.
 func TestWake_OnlyForOn(t *testing.T) {

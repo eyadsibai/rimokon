@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 // macFake is the rimokon that the Mac app's tests run (macos/Tests/AppTests): it writes down each
@@ -62,7 +63,7 @@ case "$*" in
     ;;
   *'tv app '*) held app ;;
   *'show '*) held show ;;
-  *'tv youtube --stdin') held youtube ;;
+  *'tv youtube --stdin') cat "$HOME/youtube-says" 2>/dev/null; held youtube ;;
   'speakers --json') cat "$HOME/speakers.json" ;;
   'tvs --json') cat "$HOME/tvs.json" ;;
   *' move ='*) cat "$HOME/move-says"; exit "$(cat "$HOME/move-code")" ;;
@@ -228,4 +229,12 @@ func TestMacWaitsForAnAppToOpen(t *testing.T) {
 			t.Errorf("%s has no %s", file, run)
 		}
 	}
+}
+
+// It says what a video waits for, as macos/Tests/AppTests/AccountTests.swift has it do.
+func TestMacFakesVideo(t *testing.T) {
+	h := macFake(t)
+	h.Run("rimokon", "tv", "youtube", "--stdin").Want(0, "", "")
+	h.File("youtube-says", youtube.Waiting+"\n", 0o600)
+	h.Run("rimokon", "-t", "=living", "tv", "youtube", "--stdin").Want(0, youtube.Waiting+"\n", "")
 }

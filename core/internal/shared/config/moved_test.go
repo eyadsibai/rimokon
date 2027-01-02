@@ -18,8 +18,8 @@ const (
 	managedConf    = "default = 'other'\n" + managedOther + managedTV + managedSpeaker
 
 	// Lines of the learned file: den's MAC address, and one that has nothing to do with these two
-	managedMAC  = TVPrefix + "den='samsung 192.0.2.5 mac=02:00:00:00:00:0a'\n"
-	managedKept = TVPrefix + "hall='lg 192.0.2.30'\n"
+	managedMAC  = "RIMOKON_TV_den='samsung 192.0.2.5 mac=02:00:00:00:00:0a'\n"
+	managedKept = "RIMOKON_TV_hall='lg 192.0.2.30'\n"
 )
 
 // managedHome is a home with a config that nobody may write.
