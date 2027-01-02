@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// sonos-sim runs a simulated Sonos speaker (core/internal/sim/sonos) for Beam's tests.
-// Test-only: it isn't packaged. Its options and the line it prints once it listens are
-// those of the retired Python simulator.
+// sonos-sim runs a Sonos speaker for tests.
 //
 //	sonos-sim [--host 127.0.0.1] [--port 1400] [--name Den] [--volume 25]
 //

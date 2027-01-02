@@ -1,6 +1,5 @@
-// Package image reads TV screenshots: fetched over HTTP, decoded as Pillow decodes them
-// (so pixel checks agree with the Python tools'), checked for the black a TV shows in
-// place of protected video, and written back as PNG or JPEG.
+// Package image fetches screenshots over HTTP and saves them as PNG or JPEG.
+// It checks for a black screen where the TV might be hiding protected video.
 package image
 
 import (
@@ -38,7 +37,7 @@ type Shot struct {
 	RGB  []byte
 }
 
-// Decode reads the picture's pixels, as Pillow's convert("RGB") does.
+// Decode reads the pixels of a screenshot as RGB.
 func Decode(data []byte) (*Shot, error) {
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
@@ -112,7 +111,7 @@ func (s *Shot) At(x, y int) (int, int, int) {
 	return int(s.RGB[i]), int(s.RGB[i+1]), int(s.RGB[i+2])
 }
 
-// Gray is the brightness at x, y, weighted as Pillow's convert("L") (ITU-R 601-2).
+// Gray computes the brightness at x, y using ITU-R 601-2 weights.
 func (s *Shot) Gray(x, y int) int {
 	r, g, b := s.At(x, y)
 	return (r*19595 + g*38470 + b*7471 + 0x8000) >> 16

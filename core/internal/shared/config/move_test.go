@@ -435,3 +435,58 @@ func TestMoveFoldersRenamesWhatsLearned(t *testing.T) {
 		}
 	}
 }
+
+func TestMoveFoldersLeavesKeysBehindAtADestinationLink(t *testing.T) {
+	movable(t)
+	settings := folders()[0]
+	dir := filepath.Join(settings.before, "keys")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "pairing"), []byte("fixture"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(settings.now, 0700); err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	if err := os.Symlink(other, filepath.Join(settings.now, "keys")); err != nil {
+		t.Fatal(err)
+	}
+	left, err := MoveFolders(&bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) == 0 {
+		t.Error("did not report the managed folder")
+	}
+	if _, err := os.Stat(filepath.Join(other, "pairing")); !os.IsNotExist(err) {
+		t.Error("a file was moved outside the settings folder")
+	}
+	if _, err := os.Lstat(filepath.Join(dir, "pairing")); err != nil {
+		t.Error("the original file was moved", err)
+	}
+}
+
+func TestMoveFoldersLeavesSettingsBehindAtALinkedFolder(t *testing.T) {
+	movable(t)
+	settings := folders()[0]
+	name := "config.toml"
+	if err := os.WriteFile(filepath.Join(settings.before, name), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	other := t.TempDir()
+	if err := os.Symlink(other, settings.now); err != nil {
+		t.Fatal(err)
+	}
+	left, err := MoveFolders(&bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) == 0 {
+		t.Error("did not report the managed folder")
+	}
+	if _, err := os.Stat(filepath.Join(other, name)); !os.IsNotExist(err) {
+		t.Error("the move wrote into a different folder")
+	}
+}

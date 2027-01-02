@@ -199,8 +199,7 @@ func TestLibraryNoAnswer(t *testing.T) {
 	}
 }
 
-// A context's end is errors.Is through soap and fetch, whatever the phase; the words are
-// urllib's as before.
+// Callers can use errors.Is to detect cancellation at any stage of soap or fetch.
 func TestContextEndUnwraps(t *testing.T) {
 	hold := make(chan struct{})
 	tv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

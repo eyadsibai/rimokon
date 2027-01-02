@@ -19,15 +19,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// These are the original differential cases for the Go stand-in adb. The
-// golden snapshots were recorded from the independent Python stub, after its
-// 64 invocations matched the Go stub byte for byte, before Python was retired.
-// Exit status, stdout/stderr and the mode/bytes of every file remain checked
-// after each invocation, including the command and ADB_MDNS logs.
-//
-// Known differences, which no case writes: a position, step or slow file that
-// is not a number or a file that is not UTF-8 caused a Python traceback; the
-// Go stand-in reads zero or the original bytes.
+// Compare each adb command's output and exit code with the snapshot.
+// Check the contents and permissions of every file, including both logs.
 type adbCase struct {
 	files map[string]string
 	env   []string // besides ADB_STUB
@@ -184,8 +177,7 @@ func runADB(t *testing.T, argv []string, dir string, env, args []string) adbRun 
 	return adbRun{cmd.ProcessState.ExitCode(), out.String(), errs.String()}
 }
 
-// lastIfTraceback is stderr's last line when Python's stderr (py) is a traceback, whose
-// file names and line numbers the Go stand-in can't say: what's left is the exception.
+// lastIfTraceback keeps the exception. File names and line numbers depend on the machine.
 func lastIfTraceback(stderr string) string {
 	lines := strings.Split(strings.TrimSuffix(stderr, "\n"), "\n")
 	return lines[len(lines)-1]

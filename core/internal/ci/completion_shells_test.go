@@ -6,9 +6,8 @@ import (
 	"testing"
 )
 
-// Fish and Zsh are optional dependencies in the completion suite. Linux CI
-// must install them in the jobs that run the Go replacements, so those cases
-// keep executing when the Python version is retired.
+// Install Fish and Zsh in the Linux jobs that run completion tests. Otherwise the tests skip those
+// shells.
 func TestLinuxCompletionContractsProvisionShells(t *testing.T) {
 	workflow, err := os.ReadFile("../../../.github/workflows/ci.yml")
 	if err != nil {

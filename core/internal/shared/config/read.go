@@ -101,8 +101,7 @@ func ReadSettings(path string) (*Dict, error) {
 }
 
 // Unreadable is the error for a file or folder that's there and can't be read.
-// ReadSettings takes a config or learned file that can't be read for empty, as tvcommon does;
-// the bash beam stopped at it.
+// ReadSettings treats an unreadable config or learned file as empty.
 type Unreadable struct {
 	Path string
 	Err  error
@@ -125,9 +124,7 @@ func Readable() error {
 	return nil
 }
 
-// NotUTF8 is the error for a settings file Python couldn't decode (it stops there too).
-// Its text is Python's UnicodeDecodeError's, and like that error (a ValueError) it ends
-// tvcommon with status 2.
+// NotUTF8 marks a settings file with invalid UTF-8. The command exits with status 2.
 type NotUTF8 struct {
 	Path string
 	data []byte
@@ -141,8 +138,8 @@ func (e NotUTF8) Error() string {
 	return fmt.Sprintf("'utf-8' codec can't decode bytes in position %d-%d: %s", start, end-1, reason)
 }
 
-// utf8Error finds the first bytes of data that aren't UTF-8 the way CPython's decoder
-// does: the bad sequence is [start, end), its longest valid beginning (at least one byte).
+// utf8Error finds the first invalid UTF-8 sequence. Report its longest valid prefix as
+// [start, end), counting at least one byte.
 func utf8Error(data []byte) (start, end int, reason string) {
 	for i := 0; i < len(data); {
 		c := data[i]

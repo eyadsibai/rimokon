@@ -4,6 +4,7 @@ package caster
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -380,5 +381,25 @@ func TestABroadcastLeavesAnothersCastAlone(t *testing.T) {
 				r.theirs(how)
 			})
 		}
+	}
+}
+
+func TestCastScreenCheckBeforeLoad(t *testing.T) {
+	sim, err := castsim.Start(castsim.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sim.Close()
+	ctx := t.Context()
+	r, err := checkReceiver(ctx, sim.Host(), true, 0, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.close()
+	if ours, err := r.owns(ctx); ours || !errors.Is(err, errScreenUncertain) {
+		t.Errorf("before load: owns = %v, err = %v", ours, err)
+	}
+	if err := r.stop(ctx); !errors.Is(err, errScreenUncertain) {
+		t.Errorf("before load: stop = %v", err)
 	}
 }

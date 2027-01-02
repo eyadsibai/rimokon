@@ -52,7 +52,7 @@ func (s *Sim) answer(line string) ([]byte, how) {
 	if err == nil {
 		err = py.CheckNetloc(u.Netloc)
 	}
-	if err != nil { // the Python one failed there, and hung up
+	if err != nil { // Close the connection on an invalid command address.
 		return nil, hangUp
 	}
 	name := u.Netloc + u.Path
@@ -74,7 +74,7 @@ func (s *Sim) answer(line string) ([]byte, how) {
 	return []byte(pre + out), answered
 }
 
-// respond is the answer to a command, as the Python one gave it (s.mu held).
+// respond builds the reply to one command. The caller holds s.mu.
 func (s *Sim) respond(name string, q map[string]string, pad string) string {
 	if name == "player/get_players" {
 		players := []any{}
@@ -174,17 +174,16 @@ func quote(value string) string {
 	return strings.NewReplacer("%", "%25", "&", "%26", "=", "%3D").Replace(value)
 }
 
-// errNotJSON is /_sim/set's answer to a body JSON doesn't read, or that isn't an object. (The
-// Python one said what its parser said, for one it didn't read.)
+// errNotJSON is the reply when /_sim/set receives invalid JSON or a value other than an object.
 var errNotJSON = errors.New("send a JSON object")
 
-// ServeHTTP is the endpoints for tests, as the Python one's http.server answered them.
+// ServeHTTP handles the test controls over HTTP.
 func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" && r.Method != "POST" {
 		simkit.Unsupported(w, r.Method, "BaseHTTP/0.6 Python/3.14")
 		return
 	}
-	// http.server read the request line as Latin-1, and made one / of any at its start
+	// Read the request line as Latin-1 and collapse any leading slashes to one.
 	path := simkit.Latin1(r.RequestURI)
 	if strings.HasPrefix(path, "//") {
 		path = "/" + strings.TrimLeft(path, "/")
@@ -200,7 +199,7 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var data []byte
-	if r.ContentLength > 0 { // (http.server read no chunked body)
+	if r.ContentLength > 0 { // Only read a body with an explicit length.
 		data, _ = io.ReadAll(r.Body)
 	}
 	if path != "/_sim/set" {

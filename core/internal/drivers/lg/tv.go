@@ -61,7 +61,7 @@ func (e errLost) Error() string { return "lost the connection to the TV" }
 // errNoAnswer is a request the TV didn't answer in time.
 var errNoAnswer = errors.New("the TV didn't answer")
 
-// tvError is a request the TV refused (Python's RuntimeError with its text).
+// tvError holds the reason the TV gave for refusing a request.
 type tvError struct{ text, code string }
 
 func (e tvError) Error() string { return e.text }
@@ -166,15 +166,15 @@ func (tv *TV) read() {
 	}
 }
 
-// dial connects and pairs. A TV that doesn't answer is a device.ErrUnreachable saying
-// so as lgtv does; pairing failures are ErrNotPaired or ErrRefused.
+// dial connects and pairs. A TV that stays silent gives ErrUnreachable. Pairing can fail with
+// ErrNotPaired or ErrRefused.
 func (tv *TV) dial(ctx context.Context) error {
 	t0 := time.Now()
 	if err := tv.connectWithin(ctx, 14*time.Second); err != nil {
 		debug(fmt.Sprintf("connect failed after %.2fs: %v", time.Since(t0).Seconds(), err))
 		port, _ := strconv.Atoi(tv.port)
 		what := fmt.Sprintf("TV at %s not reachable (%s).", tv.host, connect.Describe(err, tv.host, port))
-		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // beam pair says what to try then (pairWords)
+		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // The pairing command explains what to try when this port is closed.
 			what += " Is it on? Try: rimokon on"
 		}
 		return device.Wrap(device.ErrUnreachable, route.Lost(tv.host, what), err)
@@ -515,8 +515,8 @@ func (tv *TV) requestWithin(ctx context.Context, id, uri string, payload any, wa
 	}
 }
 
-// refusal is the error in an answer, as lgtv's call raises it: the message's error, the
-// payload's errorText, or the whole answer. nil when the TV did it.
+// refusal checks the error field, then the payload's errorText, then the whole reply. It returns nil
+// on success.
 func refusal(resp message) error {
 	payload := py.AsObject(resp.Get("payload"))
 	if resp.Get("type") == "error" || payload.Has("returnValue") && payload.Get("returnValue") == false {
@@ -638,7 +638,7 @@ func (tv *TV) buttonsCtx(ctx context.Context) (*ws.Conn, error) {
 	}
 }
 
-// keyError is Python's KeyError: str() of it is the key's repr.
+// keyError quotes the missing key.
 type keyError struct{ key string }
 
 func (e keyError) Error() string { return py.Repr(e.key) }
@@ -657,8 +657,8 @@ func scroll(sock *ws.Conn, dy int) error {
 	return sock.Send(fmt.Sprintf("type:scroll\ndx:0\ndy:%d\n\n", dy))
 }
 
-// The long-lived pointer connections use the same 20-second ping and pong timeouts
-// as the original websocket client. Tests use shorter intervals.
+// Use 20 seconds for both ping and pong on a long-lived pointer connection. Tests use shorter
+// intervals.
 var pointerPingEvery, pointerPongWait = 20 * time.Second, 20 * time.Second
 
 // pointerWatch owns the reader of a long-lived pointer connection. Short commands

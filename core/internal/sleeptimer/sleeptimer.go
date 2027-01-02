@@ -131,7 +131,7 @@ var duration = lazy.Pattern(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$`)
 func Parse(text string) (int, error) {
 	notATime := fmt.Errorf("'%s' isn't a time: use 90s, 45m, 1h30m or a number of minutes", text)
 	s := py.Strip(py.Lower(text))
-	ascii := py.ASCIIDigits(s) // digits of any script, as Python's \d
+	ascii := py.ASCIIDigits(s) // Accept decimal digits from any script.
 	parts := duration.FindStringSubmatch(ascii)
 	if py.IsDigits(s) {
 		parts = []string{"", "", ascii, ""}

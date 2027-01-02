@@ -1,5 +1,4 @@
-// The CPython transcript holds textfmt, jsonv and weburl to the same recorded results, so
-// their checks against it are here together, outside the three packages.
+// The same recorded examples check textfmt, jsonv and weburl.
 package textfmt_test
 
 import (
@@ -14,9 +13,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
-// The frozen inputs and expected results are the independent CPython transcript from
-// the former live comparisons. The netloc section encodes every non-ASCII Unicode
-// scalar and its Boolean result compactly, with the rejected scalars listed explicitly.
+// The recorded answers are independent of the code under test. The netloc section
+// covers every non-ASCII Unicode scalar by listing the ones to reject.
 type cpythonOracle struct {
 	SourceCommit string `json:"source_commit"`
 	Oracle       struct {
@@ -65,8 +63,7 @@ func readCPythonOracle(t *testing.T) cpythonOracle {
 	return o
 }
 
-// compareCPython uses the same JSON-normalized comparison as the live tests did, keeping
-// each string result and the null/empty-list distinction exact.
+// Compare JSON values to keep strings exact and distinguish null from [].
 func compareCPython(t *testing.T, input, got any, want []any) {
 	t.Helper()
 	gotJSON, err := json.Marshal(got)
@@ -119,7 +116,7 @@ func TestURLHelpersMatchPython(t *testing.T) {
 	}
 }
 
-// Every non-ASCII Unicode scalar in a host, as CPython's urlsplit takes it.
+// Try every non-ASCII Unicode scalar in a host name.
 func TestCheckNetlocMatchesPython(t *testing.T) {
 	o := readCPythonOracle(t).Netloc
 	ranges := [][2]rune{{0x80, 0xd7ff}, {0xe000, 0x10ffff}}
@@ -147,8 +144,7 @@ func TestCheckNetlocMatchesPython(t *testing.T) {
 	}
 }
 
-// JSON read as Python's json.loads reads it, and printed back as str(), repr() and
-// json.dumps (with and without ensure_ascii) print it: held to the recorded CPython transcript.
+// Check how each JSON value appears in text, quoted output and JSON with and without ASCII escapes.
 func TestValuesMatchPython(t *testing.T) {
 	o := readCPythonOracle(t).Values
 	if len(o.Inputs) == 0 || len(o.Inputs) != len(o.Expected) {

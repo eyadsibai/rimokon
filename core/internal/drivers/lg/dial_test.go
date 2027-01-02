@@ -211,7 +211,7 @@ func TestCloseFallsBackToDIALOnA403(t *testing.T) {
 	if d.running {
 		t.Error("YouTube still running")
 	}
-	// beam close's way, the session's Quit, does the same
+	// Quitting the app through the session should do the same.
 	d.running, d.started, d.log = true, true, nil
 	if err := (&session{tv: tv}).Quit(context.Background(), device.App{ID: youtubeApp}); err != nil {
 		t.Fatal(err)
@@ -365,9 +365,9 @@ func TestYoutubeScreenDoesntStopAnAppItJustLaunched(t *testing.T) {
 	}
 }
 
-// lgtv youtube's "is the TV on?": DIAL answering says so. When DIAL answers 503 and SSAP's
-// port listens, the TV's power state decides: on (Active, Screen Off), or off with Quick
-// Start+ (Active Standby), or unknown, which is woken. Nothing on SSAP's port is off.
+// A DIAL reply usually means the TV is on. After a 503, check the power state over SSAP. Active
+// Standby means Quick Start+ is answering for an off TV. Wake the TV if its state is unknown or the
+// SSAP port is closed.
 func TestYoutubeTVOnWhenDIALDoesntAnswer(t *testing.T) {
 	var ssap net.Listener
 	for i := 0; i < 20 && ssap == nil; i++ { // a loopback address of its own, for SSAP's fixed port
@@ -436,8 +436,7 @@ func TestYoutubeTVOnWhenDIALDoesntAnswer(t *testing.T) {
 	}
 }
 
-// peekOn says the power state the TV gave, even when the wait runs out before the app on
-// screen comes (as the Python lgtv did); and both when both come.
+// Keep the power state even if the app name arrives too late.
 func TestPeekKeepsThePowerStateAtItsDeadline(t *testing.T) {
 	for _, answerApp := range []bool{false, true} {
 		ssap := wstest.NewTLS(t, func(c *wstest.Conn, text string) {

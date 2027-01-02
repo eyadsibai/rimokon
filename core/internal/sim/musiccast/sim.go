@@ -1,8 +1,7 @@
 //go:build linux || darwin
 
-// Package musiccast is a simulated Yamaha MusicCast speaker or receiver: the Yamaha Extended
-// Control (YXC) API over HTTP, for testing Beam's side of it (the Go musiccast driver) without
-// one. Test-only: nothing shipped uses it.
+// Package musiccast simulates the Yamaha Extended Control (YXC) HTTP API
+// of a MusicCast speaker or receiver for tests.
 //
 //	sim, err := musiccast.Start(musiccast.Options{})   // on an address of its own, a free port
 //	sim.Set(map[string]any{"mode": "drip"})             // as POST /_sim/set
@@ -23,9 +22,7 @@
 // For tests, on the same port: GET /_sim/state (State) and POST /_sim/set (Set), which can have
 // it answer in ways no client should take.
 //
-// It tests a client's side; it isn't Yamaha firmware. It was Python first
-// (tests/sim/musiccast_sim.py), and answers as that did: testdata has the Python one's replies,
-// and parity_test.go says where this one differs on purpose.
+// The recordings in testdata give the expected replies. See parity_test.go for exceptions.
 package musiccast
 
 import (
@@ -49,9 +46,8 @@ import (
 // any sane size); "bad-status" (a status line that isn't HTTP, holding a terminal's escapes);
 // "hangup" (reads the request and hangs up); "short" (a whole answer, then hangs up before the
 // length it said); "cut-chunk" (a whole answer in a chunk that's cut short); "bad-header" (a
-// header line that isn't one, holding "secret"); "many-headers" (more than the 100 header
-// lines Python's http.client takes); "nan" (a NaN in each answer: not JSON, though Python's
-// json.loads takes it).
+// header line that isn't one, holding "secret"); "many-headers" (more than 100 header
+// lines); "nan" (a NaN makes each reply invalid JSON).
 var Modes = []string{"ok", "drip", "silent", "redirect", "http500", "not-json", "huge", "bad-status", "hangup", "short",
 	"cut-chunk", "bad-header", "many-headers", "nan"}
 
@@ -196,7 +192,7 @@ func toInt(v any) int {
 	return math.MaxInt
 }
 
-// stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
+// stateJSON builds the reply to GET /_sim/state. The caller holds s.mu.
 func (s *Sim) stateJSON() string {
 	requests := []any{}
 	for _, r := range s.requests {
@@ -227,7 +223,7 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-// set is Set, in the order the Python one checked things (s.mu held).
+// set applies changes in order. The caller holds s.mu.
 func (s *Sim) set(changes *py.Object) error {
 	if changes == nil {
 		return errNotJSON
@@ -304,7 +300,7 @@ func keys(o *py.Object) []string {
 	return o.Keys
 }
 
-// wholeNumber is v when it's an int to Python, but for true and false.
+// wholeNumber accepts only JSON integers. A boolean or a number with a decimal point fails.
 func wholeNumber(v any) (*big.Int, bool) {
 	n, ok := v.(py.Number)
 	if !ok || n.IsFloat() {
