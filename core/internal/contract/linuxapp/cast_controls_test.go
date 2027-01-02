@@ -114,6 +114,11 @@ func (s *smoke) withLook() {
       win.width = win.minimumWidth
       win.height = win.minimumHeight
     }
+    function testLower(by: int): void {
+      let win = remoteLoader.item.contentItem.Window.window
+      win.minimumHeight = win.minimumHeight - by
+      win.height = win.minimumHeight
+    }
     function testLook(surface: string): string {
       let isKey = function(item) { return item.glyph !== undefined && item.keyName !== undefined && item.size !== undefined }
       let shape = function(item, round) {

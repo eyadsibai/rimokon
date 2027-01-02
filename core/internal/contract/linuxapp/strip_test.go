@@ -530,6 +530,16 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 			s.says("cast", `{"state":"playing","tv":"living_room",`+strings.ReplaceAll(boats, "Boats", long)+`}`)
 			clear("a long title in two scripts", func(l looked) bool { at, there := l.Places[long]; return there && at.Width < 300 })
 
+			// Higher letters leave less room, as a lower window does: a second line gives way, and then the bar
+			s.call("testLower", "25")
+			clear("a cast where there's less room", func(l looked) bool {
+				return l.text(long) && !slices.Contains(l.Bars, 601) && l.has(words["remote.cast.stop"].(string))
+			})
+			s.says("cast", `{"state":"playing","tv":"living_room","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
+			clear("a lot to say where there's less room", func(l looked) bool { return l.text("Boats") })
+			s.call("testLower", "-25")
+			clear("the bar again", func(l looked) bool { return slices.Contains(l.Bars, 601) })
+
 			// What a search found has all the room: the cast is there again after it
 			const found = `{"found":[{"id":"a","title":"The last crossing of the winter","channel":"Ferries","duration":61,"live":false}]}`
 			s.call("testFound", found)

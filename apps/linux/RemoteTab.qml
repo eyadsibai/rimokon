@@ -14,11 +14,11 @@ ColumnLayout {
   readonly property var youtube: remote.youtube
   property alias box: typeBox
   property alias pad: touchpad
-  // In a short window something gives way: this TV's video to a cast, and both to the list of inputs
-  // and to what a search found
-  readonly property bool playsShown: (castOn.shown || playbar.shown)
-    && !(needed > 0 && middle.height < needed + spacing + plays.implicitHeight)
+  // In a short window something gives way: this TV's video to a cast, then the cast's bar, and all of it
+  // to the list of inputs and to what a search found
+  readonly property bool playsShown: (castOn.shown || playbar.shown) && playsRoom >= plays.implicitHeight
   readonly property real needed: youtube.ytShown ? Style.space(72) : touchpad.listNeeds
+  readonly property real playsRoom: middle.height - (needed > 0 ? needed + spacing : 0)
 
   visible: remote.tab === "remote" && !remote.speakerMode
   Layout.fillWidth: true
@@ -246,7 +246,7 @@ ColumnLayout {
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       spacing: tab.spacing
-      RemoteCast { id: castOn; remote: tab.remote; brief: true; Layout.fillWidth: true }
+      RemoteCast { id: castOn; remote: tab.remote; brief: true; room: tab.playsRoom; Layout.fillWidth: true }
       RemotePlaybar {
         id: playbar
         remote: tab.remote

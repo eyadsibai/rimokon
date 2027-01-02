@@ -11,6 +11,9 @@ ColumnLayout {
 
   required property var remote   // the RemoteWindow it's in
   property bool brief: false     // in the Remote tab
+  property real room: Infinity   // how high it may be: where that's too little a second line gives way, and then the bar
+  function takes(lines, withBar) { return title.implicitHeight + Style.space(1) + lines * oneLine.implicitHeight + (withBar ? spacing + bar.implicitHeight : 0) }
+  readonly property bool tight: room < takes(1, place.wanted)
   readonly property var strings: remote.strings
   readonly property var svc: remote.svc
 
@@ -34,6 +37,7 @@ ColumnLayout {
       Layout.fillWidth: true
       spacing: Style.space(1)
       Text {
+        id: title
         textFormat: Text.PlainText
         Layout.fillWidth: true
         text: svc.castName
@@ -44,6 +48,7 @@ ColumnLayout {
         horizontalAlignment: Text.AlignLeft   // the window's side, whatever language the title is in
       }
       Text {
+        id: said
         textFormat: Text.PlainText
         Layout.fillWidth: true
         text: {
@@ -70,8 +75,9 @@ ColumnLayout {
         font.family: remote.fontFamily
         font.pixelSize: Style.font.caption
         wrapMode: Text.Wrap
-        maximumLineCount: 2
+        maximumLineCount: cast.room < cast.takes(2, place.wanted && !cast.tight) ? 1 : 2
         elide: Text.ElideRight
+        Text { id: oneLine; visible: false; textFormat: Text.PlainText; text: said.text; font: said.font }
       }
     }
     IconButton {
@@ -110,7 +116,8 @@ ColumnLayout {
   RowLayout {
     id: place
     readonly property int buttonSize: Style.space(22) - 1 | 1   // no taller than the bar: the smallest window has no room for more
-    visible: svc.castCanSeek && !(cast.brief && svc.castElsewhere !== "")
+    readonly property bool wanted: svc.castCanSeek && !(cast.brief && svc.castElsewhere !== "")
+    visible: wanted && !cast.tight
     Layout.alignment: Qt.AlignHCenter
     Layout.fillWidth: svc.castDuration > 0
     LayoutMirroring.enabled: false
@@ -132,6 +139,7 @@ ColumnLayout {
       font.pixelSize: Style.font.caption
     }
     LevelSlider {
+      id: bar
       visible: svc.castDuration > 0
       Layout.fillWidth: true
       minimum: 0
