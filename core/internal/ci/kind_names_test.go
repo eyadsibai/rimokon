@@ -61,6 +61,7 @@ var kindNames = []struct {
 	{"an HDMI-CEC TV's address has the adapter and the device on it", []string{
 		"planning/plan.go TVTarget: cec",
 		"sleeptimer/tv.go TVOf: cec",
+		"shared/config/moved.go movedTo: cec",
 		"shared/config/setup.go TVSetup.AddTV: cec",
 	}},
 	{"rimokon status says nothing was wrong while another command has the adapter, or it stalls", []string{
