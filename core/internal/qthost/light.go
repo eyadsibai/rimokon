@@ -8,8 +8,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 )
 
-// Whether the desktop is set to light is asked of its portal here, for a Qt before 6.5 (Ubuntu 24.04's), which
-// doesn't say. The windows read it as a variable of this name (apps/linux/Rimokon/Style.qml).
+// Whether the desktop is set to light is asked of its portal here, for a Qt that doesn't know: Ubuntu 24.04's never
+// does, and Debian 13's doesn't on GNOME. The windows read it as a variable of this name (apps/linux/Rimokon/Style.qml).
 const lightName = "RIMOKON_DESKTOP_LIGHT"
 
 const (
