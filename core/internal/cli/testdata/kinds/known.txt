@@ -245,7 +245,7 @@ explain gridtype hello
     exit 1, gridtype gridtype
     the selected TV has an unknown kind
 explain voice
-  lg samsung roku chromecast dlna cec:
+  lg samsung firetv roku chromecast dlna cec:
     exit 2, voice voice
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
@@ -803,7 +803,7 @@ explain tv gridtype hello
     exit 1, tv tv
     the selected TV has an unknown kind
 explain tv voice
-  lg samsung roku chromecast dlna cec:
+  lg samsung firetv roku chromecast dlna cec:
     exit 2, tv voice
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command

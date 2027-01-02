@@ -89,7 +89,7 @@ func TestWhatAKindCantDo(t *testing.T) {
 		}{
 			"off":                    {about.Remote, "turn off"},
 			"tv off":                 {about.Remote, "turn off"},
-			"input 1":                {about.Remote, "switch inputs"},
+			"input 1":                {about.Remote && !about.NoInputs, "switch inputs"},
 			"key UP":                 {about.Remote, "press keys"},
 			"remote":                 {about.Remote, "run a remote"},
 			"pipe":                   {about.QuickPipe, "run a pipe"},
