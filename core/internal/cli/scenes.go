@@ -262,6 +262,10 @@ func (b *beam) sceneMistake(words []string) error {
 		}
 	}
 	words = b.sceneCommand(words)
+	// The phone's page and AI apps can start a scene, and they mustn't turn the microphone on
+	if verb, _ := rimokonlog.Name(words, isScene); verb == "voice" || verb == "tv voice" {
+		return errors.New("a scene can't turn the microphone on (run rimokon voice yourself)")
+	}
 	if len(words) > 0 {
 		switch words[0] {
 		case "show":

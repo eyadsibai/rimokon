@@ -318,6 +318,25 @@ func TestVoice_TwoAtOnce(t *testing.T) {
 	h.wantHeard(0)
 }
 
+// The phone's page and AI apps can start a scene. So no scene turns the microphone on, and that's said before its first
+// line runs.
+func TestVoice_NotInAScene(t *testing.T) {
+	h := newListener(t, "pw-record")
+	must(t, os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
+	for _, line := range []string{"voice", "tv voice", "-t living voice", "--tv=living tv voice"} {
+		h.File("config/beam/scenes/talk", "key home\n"+line+"\n", 0o600)
+		h.File("config/beam/scenes/evening", "key home\ntalk\n", 0o600)
+		for _, scene := range []string{"talk", "evening"} {
+			h.Beam(scene).Want(1, "", "beam: "+h.Path("config/beam/scenes/talk")+
+				":2: a scene can't turn the microphone on (run rimokon voice yourself); nothing in the scene ran\n")
+		}
+	}
+	h.wantKeys()
+	if got := h.recorded(); got != nil {
+		t.Errorf("%q recorded", got)
+	}
+}
+
 // Nothing of what was said is anywhere but on its way to the TV: not in the log, and not in a file, whatever happens.
 func TestVoice_NothingIsKept(t *testing.T) {
 	h := newListener(t, "pw-record", "arecord").with("BEAM_LOG_DEBUG=1")
@@ -368,6 +387,7 @@ const (
 	readyToListen = `{"ready": true, "keyboard": true, "pad": "dpad", "hold_keys": ["UP", "DOWN", "LEFT", "RIGHT", "ENTER", "HOME", "BACK", "VOICE"]}`
 	talking       = `{"talk": "listening"}`
 	talkedOut     = `{"talk": "over"}`
+	tappedOut     = `{"talk": "tapped"}`
 )
 
 // pipeThatTalks is the app's pipe to a TV that listens, ready.
@@ -424,7 +444,7 @@ func TestPipe_VoiceTapped(t *testing.T) {
 	h := newListener(t, "pw-record")
 	p := h.pipeThatTalks()
 	p.send("hold VOICE", "release VOICE")
-	p.expect(`{"talk": "tapped"}`)
+	p.expect(tappedOut)
 	if e := p.finish(); e != "" {
 		t.Errorf("stderr %q", e)
 	}
