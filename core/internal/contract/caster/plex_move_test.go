@@ -122,7 +122,7 @@ func TestPlexMoveCastFails(t *testing.T) {
 				}
 				f.server.Close()
 			}()
-		}, `cast: Home doesn't answer, .+\nbeam: the film didn't start on bedroom; living goes on\n`, []string{"pause", "play"}},
+		}, `rimokon: Home doesn't answer, .+\nbeam: the film didn't start on bedroom; living goes on\n`, []string{"pause", "play"}},
 		"the TV is off": {func(f *plexLeaves) { must(f.t, f.tv.Close()) }, `beam: bedroom: .+\n`, nil},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -42,23 +42,26 @@ func (on *fixture) withPlex() *plexCast {
 	if r := f.Beam("plex", "login"); r.Code != 0 {
 		t.Fatalf("plex login: %d %s", r.Code, r.Err)
 	}
+	must(t, os.Symlink(f.Path("own/cast"), f.Path("bin/cast"))) // so that it's noted when Rimokon starts it
+	f.Home = f.NotingStarts()
 	t.Cleanup(f.keptPrivate)
 	return f
 }
 
-// keptPrivate looks for the keys that plex.tv and the server gave in everything that the cast leaves, and that the TV was told.
+// keptPrivate looks for the keys that plex.tv and the server gave in everything that the cast leaves, in the command lines of what
+// was started for it, and in what the TV was told. A film's name is in none of the logs and the command lines.
 func (f *plexCast) keptPrivate() {
-	everything, err := json.Marshal([]any{f.toolRuns(""), f.saved("queue.json"), f.saved("positions.json"), f.saved("history.json"), f.tv.State()})
+	everything, err := json.Marshal([]any{f.saved("queue.json"), f.saved("positions.json"), f.saved("history.json"), f.tv.State()})
 	must(f.t, err)
-	logs := f.daemonLog() + f.beamText()
+	open := strings.Join(f.Starts(), "\n") + f.daemonLog() + f.beamText()
 	for _, secret := range f.cloud.Secrets() {
-		if strings.Contains(string(everything)+logs, secret) {
-			f.t.Error("a key of Plex's is in a log, a tool's command line, a saved file or what the TV was sent")
+		if strings.Contains(string(everything)+open, secret) {
+			f.t.Error("a key of Plex's is in a log, on a command line, in a saved file or in what the TV was sent")
 		}
 	}
-	for _, title := range []string{"Dune", "Severance", "Half Loop"} {
-		if strings.Contains(logs, title) {
-			f.t.Errorf("%q is in a log", title)
+	for _, title := range []string{"Dune", "Good News", "Severance", "Half Loop"} {
+		if strings.Contains(open, title) {
+			f.t.Errorf("%q is in a log or on a command line", title)
 		}
 	}
 }
@@ -143,11 +146,13 @@ func TestPlexResume(t *testing.T) {
 	f := newPlexCast(t, "living", "bedroom")
 	f.server.Watched("31", 57*time.Minute-time.Second, time.Now().Add(-2*time.Hour))
 	f.server.Watched("100", 3723*time.Second, time.Now().Add(-time.Hour))
-	bedroom := func(want object) object { return f.until(want) }
 	f.Beam("plex", "resume", "bedroom", "1").Did("Going on with Dune (2021) on bedroom, at 1:02:03.\n", "")
-	bedroom(object{"state": "playing", "title": "Dune (2021)", "tv": "bedroom", "resumed_from": 3723})
+	f.until(object{"state": "playing", "title": "Dune (2021)", "tv": "bedroom", "resumed_from": 3723})
 	f.Beam("plex", "resume", "living", "home:31").Did("Going on with Severance · S1E1 · Good News About Hell on living, at 56:59.\n", "")
-	bedroom(object{"state": "playing", "title": "Severance · S1E1 · Good News About Hell", "tv": "living", "resumed_from": 3419})
+	f.until(object{"state": "playing", "title": "Severance · S1E1 · Good News About Hell", "tv": "living", "resumed_from": 3419})
+	if starts := f.Starts(); !slices.Contains(starts, "cast play --library home:100 --at 3723") {
+		t.Errorf("the cast wasn't started with the film's number and place: %q", starts)
+	}
 }
 
 // Without a number, somebody at a terminal is asked. Enter is the first, which is what was watched last.
