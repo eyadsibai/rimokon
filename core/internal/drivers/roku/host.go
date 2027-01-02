@@ -18,6 +18,14 @@ import (
 
 var errAnother = follow.AnotherOf("Roku")
 
+// differentRoku is follow.ErrAnother by what the Roku there says of itself.
+var differentRoku error = otherRoku{device.Errorf(device.ErrCantDo, "the address belongs to a different Roku; run rimokon setup")}
+
+type otherRoku struct{ error }
+
+func (otherRoku) Is(target error) bool { return target == follow.ErrAnother }
+func (e otherRoku) Unwrap() error      { return e.error }
+
 // known is nil for a Roku that has no MAC address saved yet, or whose address or port can't be used.
 func known(c device.Config) *follow.Known {
 	mac := rokuecp.ValidMAC(c.Field("mac"))

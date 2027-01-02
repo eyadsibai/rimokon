@@ -8,6 +8,7 @@ package dlnatv
 import (
 	"cmp"
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -65,6 +66,9 @@ func (s *session) Close() error { return nil }
 // says it. A volume it didn't answer is left unanswered: still a TV that answered.
 func (s *session) Status(ctx context.Context) (device.Status, error) {
 	state, err := dlna.State(ctx, s.host)
+	if errors.Is(err, dlna.ErrDiscoveryTimeout) {
+		return device.Status{}, device.Wrap(device.ErrUnreachable, "", err)
+	}
 	if err != nil {
 		return device.Status{}, err
 	}

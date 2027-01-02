@@ -177,7 +177,7 @@ func (s *session) readReceiver(ctx context.Context) (rokuecp.Info, error) {
 		return r, device.Errorf(device.ErrBadReply, "the selected address did not identify a Roku receiver")
 	}
 	if saved := s.d.cfg.Field("mac"); saved != "" && !r.MatchesMAC(rokuecp.ValidMAC(saved)) {
-		return r, device.Errorf(device.ErrCantDo, "the address belongs to a different Roku; run rimokon setup")
+		return r, differentRoku
 	}
 	return r, nil
 }

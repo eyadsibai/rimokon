@@ -149,7 +149,7 @@ func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 		case found == "":
 			return errNoTV
 		case c.anotherTV(found):
-			return device.Errorf(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't %s's; if it is %[2]s, set tv.%[2]s.host in %[3]s", found, c.name, config.ConfigFile()))
+			return device.Wrap(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't %s's; if it is %[2]s, set tv.%[2]s.host in %[3]s", found, c.name, config.ConfigFile()), device.ErrNoTV)
 		}
 		return use(found)
 	}

@@ -218,14 +218,14 @@ func TestStatus_JSONInStandby(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "standby"})
 	h.Beam("status", "--json").Want(0, h.statusJSON("", field{"reachable", false}, field{"power", "Standby"},
-		field{"app", "?"}, field{"app_name", ""}, field{"on", false}), "")
+		field{"app", "?"}, field{"app_name", ""}, field{"on", false}, field{"reason", "off"}), "")
 }
 
 func TestStatus_JSONUnreachable(t *testing.T) {
 	h := newTV(t)
 	h.tv(line{host: nowhere})
 	h.Beam("status", "--json").Want(0, h.statusJSON(nowhere, field{"reachable", false}, field{"power", ""},
-		field{"app", ""}, field{"name", ""}, field{"app_name", ""}, field{"on", false}, field{"volume", nil}), "")
+		field{"app", ""}, field{"name", ""}, field{"app_name", ""}, field{"on", false}, field{"volume", nil}, field{"reason", "unreachable"}), "")
 }
 
 func TestStatus_JSONWithADBPlaying(t *testing.T) {

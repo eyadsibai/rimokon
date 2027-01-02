@@ -98,14 +98,15 @@ func TestStatus_JSONInStandby(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "standby"})
 	h.Beam("status", "--json").Want(0, h.statusJSON(h.host, `"reachable": true`, `"reachable": false`, `"power": "on"`, `"power": "standby"`,
-		`"on": true`, `"on": false`, `"volume": 15`, `"volume": null`), "")
+		`"on": true`, `"on": false`, `"volume": 15`, `"volume": null`, `"can_level": true`, `"can_level": true,`+"\n    "+`"reason": "off"`), "")
 }
 
 func TestStatus_JSONWithTheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
 	h.Beam("status", "--json").Want(0, h.statusJSON(nowhere, `"reachable": true`, `"reachable": false`, `"power": "on"`, `"power": ""`,
-		`"on": true`, `"on": false`, `"volume": 15`, `"volume": null`, `"name": "`+tv+`"`, `"name": ""`), "")
+		`"on": true`, `"on": false`, `"volume": 15`, `"volume": null`, `"name": "`+tv+`"`, `"name": ""`,
+		`"can_level": true`, `"can_level": true,`+"\n    "+`"reason": "unreachable"`), "")
 }
 
 func TestPower_Off(t *testing.T) {

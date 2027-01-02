@@ -21,7 +21,8 @@
     "can_type": false,
     "can_youtube": false,
     "can_youtube_search": false,
-    "can_level": true
+    "can_level": true,
+    "reason": "unreachable"
   },
   "speaker": {
     "id": "",

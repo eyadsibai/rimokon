@@ -95,14 +95,16 @@ func TestStatus_JSONInStandby(t *testing.T) {
 	// The name and power, but not reachable (beam tv status exits 1), so not on
 	h := newTV(t, "auto")
 	h.With("CEC_STUB_POWER=standby").Beam("status", "--json").Want(0,
-		statusJSON(t, `"reachable": true`, `"reachable": false`, `"power": "on"`, `"power": "standby"`, `"on": true`, `"on": false`), "")
+		statusJSON(t, `"reachable": true`, `"reachable": false`, `"power": "on"`, `"power": "standby"`, `"on": true`, `"on": false`,
+			`"can_level": false`, `"can_level": false,`+"\n    "+`"reason": "off"`), "")
 }
 
 func TestStatus_JSONWhenTheTVDoesntAnswer(t *testing.T) {
 	h := newTV(t, "auto")
 	h.With("CEC_STUB_POWER=unknown").Beam("status", "--json").Want(0,
 		statusJSON(t, `"reachable": true`, `"reachable": false`, `"power": "on"`, `"power": ""`,
-			`"name": "TV (HDMI-CEC, auto)"`, `"name": ""`, `"on": true`, `"on": false`), "")
+			`"name": "TV (HDMI-CEC, auto)"`, `"name": ""`, `"on": true`, `"on": false`,
+			`"can_level": false`, `"can_level": false,`+"\n    "+`"reason": "unreachable"`), "")
 }
 
 func TestPower_OnAndOffAreSingleCommands(t *testing.T) {
@@ -521,7 +523,8 @@ func TestStatus_JSONWhenTheAdapterIsBusy(t *testing.T) {
 	defer release()
 	h.With(impatient).Beam("status", "--json").Want(0,
 		statusJSON(t, `"reachable": true`, `"reachable": false`, `"power": "on"`, `"power": ""`,
-			`"name": "TV (HDMI-CEC, auto)"`, `"name": ""`, `"on": true`, `"on": false`), "")
+			`"name": "TV (HDMI-CEC, auto)"`, `"name": ""`, `"on": true`, `"on": false`,
+			`"can_level": false`, `"can_level": false,`+"\n    "+`"reason": "other"`), "")
 	h.wantUntouched()
 }
 

@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net"
 	"net/netip"
@@ -42,6 +41,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		reachable     bool
 		tvStatus      device.Status
 		notPaired     bool
+		why           reason
 		onScreen, slp any
 	)
 	snames, sall := config.Speakers(c.settings)
@@ -65,7 +65,8 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 				}
 				mpris.Tell(look)
 			}
-			reachable, notPaired = err == nil, tvStatus.NotPaired || errors.Is(err, device.ErrNotPaired)
+			reachable, why = err == nil, c.whyNot(tvStatus, err)
+			notPaired = why.unpaired()
 		}()
 		go func() {
 			defer wg.Done()
@@ -123,6 +124,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	}
 	if notPaired {
 		t.Set("paired", false)
+	}
+	if why != "" {
+		t.Set("reason", string(why))
 	}
 	coming := c.comingUp(c.settings, time.Now())
 	setNext := func(o *py.Object, kind, name string) *py.Object { // only when there's one, as most have none
