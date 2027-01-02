@@ -51,6 +51,20 @@ func TestAway_ALongWay(t *testing.T) {
 	}
 }
 
+// So it is when every device is asked at once, where each has 3 s at home.
+func TestAway_EveryDevice(t *testing.T) {
+	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+		h := newSpeakers(t)
+		far := contract.Far(t, loopback, h.sonos.Port())
+		h.ConfigTOML(speakerTable("den", "sonos", far.Host, fmt.Sprintf("port = %d", h.sonos.Port())))
+		if away {
+			h.Away()
+		}
+		far.Late(4 * time.Second)
+		h.Beam("status", "--all", "--json").WantMatch(0, fmt.Sprintf(`(?s).*"reachable": ?%v.*`, away), "")
+	})
+}
+
 // What a speaker is told goes straight to it: its volume works as at home, on any way to it.
 func TestAway_Control(t *testing.T) {
 	h := newSpeakers(t)

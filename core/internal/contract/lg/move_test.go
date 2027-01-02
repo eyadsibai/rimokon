@@ -3,11 +3,13 @@
 package lg
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	firetvsim "github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	rokusim "github.com/eyadsibai/rimokon/core/internal/sim/roku"
 )
 
@@ -119,4 +121,65 @@ func TestMoveYouTubeThatSaysNothing(t *testing.T) {
 	if r.Code != 1 || !strings.Contains(r.Err, "living") || len(den.State().Launches) != 0 || len(h.state().Media) != 0 {
 		t.Errorf("exit %d, %q, den: %v", r.Code, r.Err, den.State().Launches)
 	}
+}
+
+// A Fire TV says which app is on its screen, and it can pause what plays. Which video its YouTube app plays it doesn't
+// say, so only YouTube itself opens on the other TV.
+func TestMoveToAndFromAFireTV(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	h := newTV(t)
+	den, err := firetvsim.Start(firetvsim.Options{Host: contract.Loopback(t), Port: firetvsim.FreePort, DIALPort: firetvsim.FreePort,
+		SSDPPort: firetvsim.FreePort, TV: map[string]any{"no_prompt": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { den.Close() })
+	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("den", "firetv", den.Host(), fmt.Sprintf("api_port = %d", den.Port())))
+	const netflix, launcher = "com.netflix.ninja", "com.amazon.tv.launcher"
+	shows := func(living, app string) {
+		t.Helper()
+		h.sim.Set(to{"app": living, "clear": true})
+		var playing any
+		if app != launcher {
+			playing = map[string]any{"package": app, "title": "Example film", "state": 3}
+		}
+		if err := den.Set(map[string]any{"app": app, "playing": playing, "clear": true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	shows("netflix", launcher)
+	h.move("living", "den").Want(0, "Moving playback from living to den…\n"+
+		"Netflix is open on den. Find the show in its own list of what to continue watching. living is paused.\n", "")
+	if st := den.State(); st.App != netflix || !slices.Equal(h.state().Media, []string{"pause"}) {
+		t.Errorf("den shows %q, living was told %q", st.App, h.state().Media)
+	}
+
+	shows(baseHomeApp, netflix)
+	h.move("den", "living").Want(0, "Moving playback from den to living…\n"+
+		"Netflix is open on living. Find the show in its own list of what to continue watching. den is paused.\n", "")
+	if st := den.State(); h.state().App != "netflix" || st.Playing.State != 2 {
+		t.Errorf("living shows %q, den has %+v, keys %v", h.state().App, *st.Playing, st.Keys)
+	}
+
+	shows(baseHomeApp, netflix)
+	h.move("den", "living", "--off").Want(0, "Moving playback from den to living…\n"+
+		"Netflix is open on living. Find the show in its own list of what to continue watching. den is off.\n", "")
+	if st := den.State(); st.Power != "Asleep" {
+		t.Errorf("den is %s", st.Power)
+	}
+	h.move("living", "den").Want(1, "Moving playback from living to den…\n", "beam: den is off; turn it on first\n")
+	if err := den.Set(map[string]any{"power": "Awake"}); err != nil {
+		t.Fatal(err)
+	}
+
+	shows(baseHomeApp, firetvsim.YouTube)
+	h.move("den", "living").Want(0, "Moving playback from den to living…\n"+
+		"YouTube is open on living, but den didn't say which video it's at. Find it in YouTube's history. den is paused.\n", "")
+	shows("netflix", launcher)
+	h.move("den", "living").Want(1, "Moving playback from den to living…\n", "beam: den shows no app, so there's nothing to move\n")
+	shows("cdp-30", launcher)
+	h.move("living", "den").Want(1, "Moving playback from living to den…\n", "beam: den hasn't got Plex\n")
 }

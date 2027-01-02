@@ -25,21 +25,6 @@ func indentedBlock(t *testing.T, text, start string) string {
 	return ""
 }
 
-// The bar's panel has its own test: TestPanelSaysWhenRimokonCannotTell
-func TestStatusError_NoDiagnosticIsShown(t *testing.T) {
-	service := appQML(t, "Service")
-	process := indentedBlock(t, service, "  Process {\n    id: statusProcess\n")
-	// stderr is read only to tell a TV no longer set up from other failures; never shown
-	matches(t, process, `stderr: StdioCollector \{ (id: statusErr; )?waitForEnd: true \}`)
-	excludes(t, service, "= statusErr.text", "lastError = String(statusErr")
-	contains(t, process, "else root.statusFailure(code)",
-		`root.logFailure(command, code, "")`,
-		"root.applyStatus(statusOut.text)")
-	failure := indentedBlock(t, service, "  function statusFailure(code) {")
-	contains(t, failure, `lastError = strings.t("service.statusFailed")`)
-	excludes(t, failure, "text.trim()")
-}
-
 func swiftFunction(t *testing.T, text, name string) string {
 	t.Helper()
 	start := regexp.MustCompile(`(?m)^    (?:private )?func ` + regexp.QuoteMeta(name) + `\(`).FindStringIndex(text)

@@ -140,14 +140,35 @@ func (f *Followed) heard(name string, data any) {
 	f.changed = make(chan struct{})
 }
 
-// Now waits for the app's first word on it, which comes with the link.
+// askAgain is how old the app's last word may be while it plays. It has nothing more to say until something changes, and
+// the link stays up without a word when the app is gone.
+const askAgain = time.Minute
+
+// Now waits for the app's first word on it, which comes with the link. An old one it asks for again: ErrSilent is an
+// app that doesn't answer then.
 func (f *Followed) Now(ctx context.Context) (*device.Playing, error) {
-	return f.until(ctx, func(p device.Playing) bool { return p.State == "ad" || p.ID != "" && p.State != "" })
+	f.mu.Lock()
+	said := f.at
+	old := f.video.State != "" && f.video.State != "paused" && time.Since(said) > askAgain
+	f.mu.Unlock()
+	if old {
+		if err := f.send("question", "getNowPlaying", nil); err != nil {
+			return nil, err
+		}
+	}
+	p, err := f.until(ctx, func(p device.Playing, at time.Time) bool {
+		old = old && at == said
+		return !old && (p.State == "ad" || p.ID != "" && p.State != "")
+	})
+	if p == nil && err == nil && old {
+		return nil, ErrSilent
+	}
+	return p, err
 }
 
 // until is what it plays once it's as asked, nil when it isn't in time. An app whose link has ended says nothing of a
 // pause or an end any more, so what it said last is no answer.
-func (f *Followed) until(ctx context.Context, is func(device.Playing) bool) (*device.Playing, error) {
+func (f *Followed) until(ctx context.Context, is func(p device.Playing, at time.Time) bool) (*device.Playing, error) {
 	late := time.NewTimer(followWait)
 	defer late.Stop()
 	for {
@@ -157,10 +178,10 @@ func (f *Followed) until(ctx context.Context, is func(device.Playing) bool) (*de
 		f.mu.Lock()
 		p, at, changed := f.video, f.at, f.changed
 		f.mu.Unlock()
-		if is(p) {
-			if p.State == "playing" {
-				p.Position += time.Since(at)
-			}
+		if p.State == "playing" { // on since it said so
+			p.Position += time.Since(at)
+		}
+		if is(p, at) {
 			return &p, nil
 		}
 		select {
@@ -213,7 +234,7 @@ func (f *Followed) Pause(ctx context.Context) error {
 	if err := f.Tell(false); err != nil {
 		return err
 	}
-	p, err := f.until(ctx, func(p device.Playing) bool { return p.State == "paused" })
+	p, err := f.until(ctx, func(p device.Playing, _ time.Time) bool { return p.State == "paused" })
 	if err == nil && p == nil {
 		err = errors.New("the TV's YouTube app didn't say that it paused")
 	}
@@ -231,7 +252,7 @@ func (f *Followed) Seek(ctx context.Context, to time.Duration) error {
 	if err := f.send("jump", "seekTo", urlopen.Form{"newTime", strconv.FormatInt(int64(to/time.Second), 10)}); err != nil {
 		return err
 	}
-	p, err := f.until(ctx, func(p device.Playing) bool {
+	p, err := f.until(ctx, func(p device.Playing, _ time.Time) bool {
 		return p.State != "ad" && p.Position > to-seekNear && p.Position < to+seekNear
 	})
 	if err == nil && p == nil {

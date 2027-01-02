@@ -11,12 +11,15 @@ import (
 // What each kind of TV can open of your favourites, when it hasn't listed its apps and when it has:
 // recorded in testdata/kinds.txt (RIMOKON_GOLDEN=write records it again).
 func TestCheckOfEachKind(t *testing.T) {
-	kinds := []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "toaster"}
+	kinds := []string{"lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "toaster"}
 	table := kindtable.New(kinds...)
 	favourites := []string{"Netflix", "YouTube", "com.example.app", "nosuchapp"}
 	for _, kind := range kinds {
 		tv := &TV{Name: "box", Kind: kind}
-		if kind == "roku" {
+		switch kind {
+		case "firetv":
+			tv.MissingList = "the Fire TV didn't list its installed apps"
+		case "roku":
 			tv.MissingList = "the Roku didn't list its installed channels"
 		}
 		table.Add(kind, kind, "no list", py.Dumps(Check(favourites, tv, nil, false), false))

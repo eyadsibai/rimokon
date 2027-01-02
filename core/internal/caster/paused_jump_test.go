@@ -262,7 +262,7 @@ func TestAJumpThatWaitedMayBeRefused(t *testing.T) {
 			}
 		}
 		if !slices.ContainsFunc(k.lines, func(s string) bool {
-			return strings.Contains(s, "didn't take the jump to 3:20: the video goes on from where it was")
+			return strings.Contains(s, "didn't take the jump to 3:20: it goes on from where it was")
 		}) {
 			t.Errorf("logged %q", k.lines)
 		}
@@ -411,5 +411,15 @@ func TestRimokonCastStatusSaysThatAJumpWaits(t *testing.T) {
 		if b.String() != tc.want {
 			t.Errorf("it prints\n%swant\n%s", &b, tc.want)
 		}
+	}
+}
+
+// Speakers take a jump while they're paused. One that they refuse wouldn't be taken later either, so none waits.
+func TestNoJumpWaitsForSpeakers(t *testing.T) {
+	k := newTable(t)
+	k.pausedAt(k.film("a.mp4"))
+	k.tv.speakers = &speakers{named: []speaker{{"den", "sonos", "192.0.2.9"}}}
+	if err := k.Do("seek", []any{"200"}, nil); err == nil || err.Error() != "the speakers didn't take the jump" || k.asked.jumps {
+		t.Errorf("the jump: %v, and it waits: %t", err, k.asked.jumps)
 	}
 }

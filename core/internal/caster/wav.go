@@ -17,7 +17,7 @@ var wavHolds = 3 * 3600.0
 
 const longerThanOne = "the sound is longer than one stream: it goes on in another"
 
-// errCut is a WAV stream's end, when it's full and there's more.
+// errCut is the end of a WAV stream, or of a part of a file (piece), that's full when there's more.
 var errCut = errors.New("the sound is longer than its stream")
 
 // holds is how many seconds of sound fit in its WAV stream from `at` on. That's 2 s more than are left, as a

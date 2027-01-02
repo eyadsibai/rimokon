@@ -87,35 +87,10 @@ func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
 	f.ok("seek", "100")
 	f.until(object{"state": "playing", "position": func(v any) bool { return inRange(v, 100, 115) }})
 
-	web, address := f.WebOnFreePort("127.0.0.1", func(port string) *contract.Process {
-		p := f.Start("web", "--host", "127.0.0.1", "--port", port)
-		p.CloseInput()
-		return p
-	})
-	t.Cleanup(func() { web.Signal(syscall.SIGTERM); web.Wait() })
-	jar, err := cookiejar.New(nil)
-	must(t, err)
-	phone := http.Client{Jar: jar, Timeout: 60 * time.Second}
-	opened, err := phone.Get(regexp.MustCompile(`http://` + regexp.QuoteMeta(address) + `/\?t=\S+`).FindString(web.Out()))
-	must(t, err)
-	opened.Body.Close()
-	ask := func(action string, body object) (answer struct {
-		OK    bool
-		Error string
-		Data  object
-	}) {
-		t.Helper()
-		sent, err := json.Marshal(body)
-		must(t, err)
-		r, err := phone.Post("http://"+address+"/api/"+action, "application/json", bytes.NewReader(sent))
-		must(t, err)
-		defer r.Body.Close()
-		must(t, json.NewDecoder(r.Body).Decode(&answer))
-		return answer
-	}
+	ask := f.phonePage()
 
 	sim.RefuseSeeks(1)
-	if a := ask("cast", object{"cmd": "prev"}); a.OK || !strings.HasSuffix(a.Error, "the TV didn't take the jump") {
+	if a := ask("cast", object{"cmd": "prev"}); a.OK || a.Error != "the TV didn't take the jump" { // (without the program's name in front)
 		t.Errorf("the page is told %+v", a)
 	}
 	shown, played := obj(ask("status", object{}).Data["cast"]), float64(sim.Played())
@@ -126,4 +101,38 @@ func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
 		t.Errorf("the page is told %+v", a)
 	}
 	f.Until("the film at its start", func() bool { return num(f.status()["position"]) < 20 })
+}
+
+// pageAnswer is what the phone page gets for what it asks.
+type pageAnswer struct {
+	OK    bool
+	Error string
+	Data  object
+}
+
+// phonePage starts rimokon web, and asks it as an opened phone page does.
+func (f *fixture) phonePage() func(action string, body object) pageAnswer {
+	f.t.Helper()
+	web, address := f.WebOnFreePort("127.0.0.1", func(port string) *contract.Process {
+		p := f.Start("web", "--host", "127.0.0.1", "--port", port)
+		p.CloseInput()
+		return p
+	})
+	f.t.Cleanup(func() { web.Signal(syscall.SIGTERM); web.Wait() })
+	jar, err := cookiejar.New(nil)
+	must(f.t, err)
+	phone := http.Client{Jar: jar, Timeout: 60 * time.Second}
+	opened, err := phone.Get(regexp.MustCompile(`http://` + regexp.QuoteMeta(address) + `/\?t=\S+`).FindString(web.Out()))
+	must(f.t, err)
+	opened.Body.Close()
+	return func(action string, body object) (answer pageAnswer) {
+		f.t.Helper()
+		sent, err := json.Marshal(body)
+		must(f.t, err)
+		r, err := phone.Post("http://"+address+"/api/"+action, "application/json", bytes.NewReader(sent))
+		must(f.t, err)
+		defer r.Body.Close()
+		must(f.t, json.NewDecoder(r.Body).Decode(&answer))
+		return answer
+	}
 }

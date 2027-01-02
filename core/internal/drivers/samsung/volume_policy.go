@@ -54,10 +54,20 @@ func (s *session) policyKey(ctx context.Context, code string, hold bool, send fu
 	}
 	target := s.audioTarget(host)
 	if code == "KEY_MUTE" {
-		return target.ToggleMute(ctx, func(ctx context.Context) (device.Volume, bool, error) {
+		said := false
+		err := target.ToggleMute(ctx, func(ctx context.Context) (device.Volume, bool, error) {
 			vol, err := s.policyVolume(ctx)
-			return vol, false, err // Samsung remote's mute state is unknown.
+			said = err == nil && vol.Known
+			return vol, false, err // the key only switches between on and off
 		}, func(_, _ bool) error { return send() })
+		if !said || hold || !errors.Is(err, device.ErrVolumePolicy) {
+			return err
+		}
+		// Muting works however loud the TV is, when that's what the key would do
+		if muted, silent := dlna.GetMute(ctx, host); muted || silent != nil {
+			return err
+		}
+		return s.Mute(ctx, true)
 	}
 	step, points := 1, 1
 	if hold {

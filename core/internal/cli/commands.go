@@ -51,6 +51,9 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 	if errors.Is(err, device.ErrSaid) {
 		return 1
 	}
+	if errors.Is(err, keypress.ErrLate) { // the remote has said so, or carryOut says it last
+		return 1
+	}
 	if errors.Is(err, context.Canceled) { // stopped by a signal (untilSignal): nothing to say
 		return 130
 	}
@@ -180,7 +183,11 @@ func statusLines(st device.Status) string {
 		}
 		fmt.Fprintln(&b, "state:  ", textfmt.OneLine(p.State))
 		if p.Position > device.NoPlace {
-			fmt.Fprintln(&b, "position:", device.Clock(p.Position))
+			at := device.Clock(p.Position)
+			if p.Duration > 0 {
+				at += " of " + device.Clock(p.Duration)
+			}
+			fmt.Fprintln(&b, "position:", at)
 		}
 	}
 	return b.String()
@@ -232,6 +239,9 @@ func (c *command) tvStatusResult(ctx context.Context, out, stderr io.Writer) (de
 	st, err := s.Status(ctx)
 	if endpoint, ok := s.(device.EndpointReporter); ok {
 		st.Endpoint = endpoint.ConnectedEndpoint()
+	}
+	if err == nil && st.Playing == nil {
+		st.Playing = c.plexShows(ctx, st.App)
 	}
 	io.WriteString(out, statusLines(st))
 	if err != nil {

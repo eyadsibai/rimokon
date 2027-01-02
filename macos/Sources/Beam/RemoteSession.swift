@@ -134,8 +134,9 @@ final class RemoteSession: ObservableObject {
         }
         pipeTVID = targetProtocol ? (store?.tvID ?? targetTVID) : targetTVID
         wakeOnOpen = store?.mayWakeOnPipeOpen ?? true
+        // The TV still hears what was said last when the remote closes: the pipe takes up to 4 seconds for that
         let p = LineProcess(onLine: { [weak self] line in self?.take(line) },
-                            onErrLine: { [weak self] line in self?.refused(line) },
+                            onErrLine: { [weak self] line in self?.refused(line) }, grace: 5,
                             onExit: { [weak self] code, reason in self?.ended(code, reason) })
         pipe = p
         var args = ["tv", "pipe"]
@@ -221,6 +222,7 @@ final class RemoteSession: ObservableObject {
     /// The next pipe doesn't know what was typed through the last one, or whether it's still there.
     private func discardInput() {
         cancelHold()
+        clearTalk()
         if tvKeyboard || !sentText.isEmpty { typingNeedsFreshStart = true }
         sentText = ""
         tvKeyboard = false
@@ -269,6 +271,7 @@ final class RemoteSession: ObservableObject {
             }
         }
         if let k = m["keyboard"] as? Bool { tvKeyboard = k }
+        if let how = Talk(m.str("talk")) { hear(how) }
         if wanted && pipeReady, let target = audioTarget, let event = TVPipeVolume(m) {
             store?.applyTVVolume(event, from: target)
             if menuStore !== store { menuStore?.applyTVVolume(event, from: target) }
@@ -291,8 +294,9 @@ final class RemoteSession: ObservableObject {
 
     /// A command the TV refused, said on stderr as the pipe goes on: "<tool> pipe: key: <why>"
     private func refused(_ line: String) {
+        if let why = pipeRefusal(line), line.hasSuffix(" pipe: voice: " + why) { hear(.failed(why)); return }
         guard let why = pipeRefusal(line) else { return }
-        keyError = why
+        keyError = pressFailed(why)
         keyErrorClear?.invalidate()
         keyErrorClear = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.keyError = "" }
@@ -320,6 +324,7 @@ final class RemoteSession: ObservableObject {
         guard wanted else { return }
         if code != 0 {
             error = reason.isEmpty ? "Lost the TV" : reason
+            if code == 127 { return }   // there's no rimokon to try with
             // Silent from the start: most likely off
             if first, !targetProtocol, wakeOnOpen, let store, mayComeOn(store) { turnOn() }
         }
@@ -333,6 +338,7 @@ final class RemoteSession: ObservableObject {
     func send(_ line: String) {
         guard canSend else { return }
         cancelHold()
+        clearTalk()
         store?.newAction()
         pipe?.write(line)
     }
@@ -353,7 +359,9 @@ final class RemoteSession: ObservableObject {
 
     func press(_ key: String) -> UUID? {
         cancelHold()
+        clearTalk()
         guard connected, canSend, let pipe, pipe.running else { return nil }
+        if key == "VOICE" { return startTalking(over: pipe) }
         let arrow = ["UP", "DOWN", "LEFT", "RIGHT"].contains(key)
         let native = nativeKeys.contains(key) && (arrow || ["HOME", "BACK", "ENTER"].contains(key))
         var press = Press(key: key, pipe: pipe, native: native)
@@ -416,6 +424,7 @@ final class RemoteSession: ObservableObject {
             press.pipe.write("release \(press.key)")
         }
         held = nil
+        if talk == .waiting || talk == .listening { talk = nil }   // it was the microphone key
     }
 
     func key(_ name: String) {
@@ -599,7 +608,7 @@ final class RemoteSession: ObservableObject {
             let run = linkRun
             ytStatus = "Casting the link…"
             Task {
-                let r = await Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), timeout: 120, input: link + "\n")
+                let r = await Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), timeout: Shell.longest, input: link + "\n")
                 guard run == linkRun else { return }   // a newer link or video since
                 ytStatus = r.ok ? "" : r.reason
             }
@@ -611,4 +620,94 @@ final class RemoteSession: ObservableObject {
         ytResults = []
         ytStatus = ""
     }
+
+    // MARK: talking
+
+    /// How talking to the TV goes (#188), in the Linux remote's words.
+    enum Talk: Equatable {
+        // While the microphone key is held
+        case waiting, listening
+        // And why it's over, if that isn't because the key was let go
+        case over, tapped, failed(String)
+
+        /// As the pipe says it
+        init?(_ said: String) {
+            switch said {
+            case "listening": self = .listening
+            case "over": self = .over
+            case "tapped": self = .tapped
+            default: return nil
+            }
+        }
+
+        var text: String {
+            switch self {
+            case .waiting: return localized("Waiting for the TV to listen…", "بانتظار أن يستمع التلفاز…")
+            case .listening: return localized("The TV is listening. Let go when you're done.", "التلفاز يستمع. اترك الزر عندما تنتهي.")
+            case .over: return localized("The TV has stopped listening.", "توقف التلفاز عن الاستماع.")
+            case .tapped: return localized("Hold it while you talk.", "واصل الضغط أثناء التحدث.")
+            case .failed(let why): return localized("Couldn't talk to the TV: \(why)", "تعذّر التحدث إلى التلفاز:\n\(why)")
+            }
+        }
+
+        /// What the microphone key is for
+        static var help: String { localized("Hold to talk to the TV", "اضغط مطولًا للتحدث إلى التلفاز") }
+    }
+
+    /// nil: there's nothing to say
+    @Published private(set) var talk: Talk?
+    private var talkClear: Timer?
+    static var longestTalk: TimeInterval = 30   // the tests don't wait that long
+    /// There's a microphone key only for a TV that listens. Its pipe says so
+    var listens: Bool { connected && nativeKeys.contains("VOICE") }
+
+    /// The TV is asked as the key goes down, and not first after the time of a tap: what's said at once counts too.
+    private func startTalking(over pipe: LineProcess) -> UUID? {
+        let press = Press(key: "VOICE", pipe: pipe, native: true, sent: true)
+        guard listens, current(press) else { return nil }
+        held = press
+        light(press.key)
+        store?.newAction()
+        show(.waiting)
+        pipe.write("hold VOICE")
+        let id = press.id, longest = Self.longestTalk
+        holdTask = Task { [weak self] in
+            do { try await Task.sleep(nanoseconds: UInt64(longest * 1_000_000_000)) } catch { return } // let go
+            guard let self, self.held?.id == id else { return }
+            let listened = self.talk == .listening
+            self.cancelHold()
+            if listened { self.show(.over) }
+        }
+        return id
+    }
+
+    /// For VoiceOver, which presses a button and can't hold it: the next press is the end.
+    func toggleTalk() {
+        if held?.key == "VOICE" { cancelHold() } else { _ = press("VOICE") }
+    }
+
+    /// What the pipe says of a press comes a moment later. By then the key may be up, or down again.
+    private func hear(_ how: Talk) {
+        let down = held?.key == "VOICE"
+        let ofThePressBefore = down ? how == .tapped : how == .listening || how == .over
+        if ofThePressBefore { return }
+        if how == .over, case .failed? = talk { return }   // it's been said why
+        show(how)
+    }
+
+    private func show(_ how: Talk) {
+        talkClear?.invalidate()
+        talk = how
+        let time: TimeInterval   // to read it
+        switch how {
+        case .waiting, .listening: return
+        case .over, .tapped: time = 5
+        case .failed: time = 8
+        }
+        talkClear = Timer.scheduledTimer(withTimeInterval: time, repeats: false) { [weak self] _ in
+            Task { @MainActor in if self?.talk == how { self?.talk = nil } }
+        }
+    }
+
+    private func clearTalk() { if talk != nil { talk = nil } }
 }

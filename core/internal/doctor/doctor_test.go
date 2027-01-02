@@ -67,6 +67,7 @@ func newLab(t *testing.T, conf string) *lab {
 		},
 		canUse: func(string) bool { return false },
 		path:   route.To,
+		apps:   []string{home + "/Applications"},
 	}
 	t.Cleanup(func() { route.Saved(nil) }) // the next test has other devices at these addresses
 	return l

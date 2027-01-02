@@ -102,6 +102,7 @@ type parsedControl struct {
 	refuseMedia, foreignControlReply         string
 	playing, playingInApp, refuse            bool
 	playingAt                                float64
+	slowStatus                               float64
 }
 
 func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
@@ -160,6 +161,13 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 			return update, errors.New("refuse_media is a reason string")
 		}
 		update.refuseMedia = reason
+	}
+	if p.Has("slow_status") {
+		n, ok := asFloat(p.Get("slow_status"))
+		if !ok {
+			return update, errors.New("slow_status is a number")
+		}
+		update.slowStatus = n
 	}
 	if p.Has("foreign_control_reply") {
 		command, ok := p.Get("foreign_control_reply").(string)
@@ -299,6 +307,9 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	}
 	if p.Has("refuse_media") {
 		s.refuseMedia = update.refuseMedia
+	}
+	if p.Has("slow_status") {
+		s.slowStatus = update.slowStatus
 	}
 	if p.Has("foreign_control_reply") {
 		s.foreignControlReply = update.foreignControlReply

@@ -36,11 +36,11 @@ func TestMacAppReadsWhatTheCasterWrites(t *testing.T) {
 		add(state)
 	}
 	source := read(t, "macos", "Sources", "Beam", "CastState.swift")
-	fields := regexp.MustCompile(`enum Fields: String, CodingKey \{\s*case ([a-z, ]+)\n`).FindStringSubmatch(source)
+	fields := regexp.MustCompile(`enum Fields: String, CodingKey \{((?:\s*case [a-z, ]+\n)+)`).FindStringSubmatch(source)
 	if fields == nil {
 		t.Fatal("no field names in CastState.swift")
 	}
-	asked := strings.Split(fields[1], ", ")
+	asked := regexp.MustCompile(`[a-z]+`).FindAllString(strings.ReplaceAll(fields[1], "case ", ""), -1)
 	for _, name := range asked {
 		if !names[name] {
 			t.Errorf("the Mac app reads %q, which the caster doesn't write", name)

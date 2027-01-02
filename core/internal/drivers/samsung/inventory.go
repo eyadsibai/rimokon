@@ -33,9 +33,7 @@ func (d *Driver) Inventory(ctx context.Context, conf device.Config) device.Inven
 	power, _ := in.dev.Get("PowerState").(string)
 	out := device.Inventory{Reachable: true, Power: power}
 	if power == "on" || power == "" {
-		if n, known, err := d.volume(ctx, conf.Host); err == nil && known {
-			out.Volume = &n
-		}
+		out.Volume, out.Muted, _ = d.volume(ctx, conf.Host)
 	}
 	return out
 }

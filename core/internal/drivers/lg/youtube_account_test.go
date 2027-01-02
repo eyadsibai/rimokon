@@ -3,6 +3,9 @@ package lg
 import (
 	"context"
 	"errors"
+	"net"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
 	"strings"
@@ -11,8 +14,10 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 	lgsim "github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 // Choosing an account on the simulated LG, whose question is drawn after a real one's, and whose app says over the
@@ -31,7 +36,13 @@ func setSim(t *testing.T, tv *lgsim.Sim, changes object) {
 // its driver, whose settings name an account. Waits for YouTube are a tenth.
 func askingTV(t *testing.T, account string, question object) (*lgsim.Sim, *Driver) {
 	t.Helper()
-	tv, err := lgsim.Start(lgsim.Options{PromptTime: time.Millisecond})
+	return askingBehind(t, nil, account, question)
+}
+
+// askingBehind is askingTV with the gate as its network.
+func askingBehind(t *testing.T, gate *simkit.Gate, account string, question object) (*lgsim.Sim, *Driver) {
+	t.Helper()
+	tv, err := lgsim.Start(lgsim.Options{PromptTime: time.Millisecond, Gate: gate})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,6 +216,8 @@ func TestAccountIsLeftToThem(t *testing.T) {
 		"and that it's about to":     {tvSays("loaded"), errAccountPlays, 1},
 		"and in a word not known":    {tvSays("streaming"), errAccountPlays, 1},
 		"or doesn't answer":          {object{"unanswered": []string{whatPlays}}, errAccountSilent, 1},
+		"or answers in another way":  {object{"answers": object{whatPlays: object{"foregroundAppInfo": object{"playState": "playing"}}}}, errAccountSilent, 1},
+		"or says nothing of it":      {object{"answers": object{whatPlays: object{}}}, errAccountSilent, 1},
 		"no screenshot":              {object{"errors": object{"ssap://tv/executeOneShot": "401 insufficient permissions"}}, errAccountUnseen, -1},
 		"no button for a guest":      {object{"youtube_accounts": object{"accounts": 3, "no_guest": true}}, errNotAsked, -1},
 		"a page of YouTube's":        {object{"youtube_accounts": nil, "screenshot": light}, errNotAsked, 1},
@@ -212,7 +225,7 @@ func TestAccountIsLeftToThem(t *testing.T) {
 		"the TV's screen saver":      {object{"youtube_accounts": object{"accounts": 3, "saver": true}}, errAccountSaver, 1},
 		"another app":                {object{"app": "netflix"}, errNotAsked, 0},
 		"no word of what's in front": {object{"errors": object{front: "500 Application error"}}, errAccountOdd, 0},
-		"no keys":                    {object{"errors": object{keys: "401 insufficient permissions"}}, errAccountKeys, 2},
+		"no keys":                    {object{"errors": object{keys: "401 insufficient permissions"}}, errAccountKeys, 1},
 	} {
 		t.Run(what, func(t *testing.T) {
 			tv, d := askingTV(t, "2", object{"accounts": 3})
@@ -311,6 +324,83 @@ func TestAccountStopsOnTheWay(t *testing.T) {
 			wantKeys(t, tv, tc.keys)
 		})
 	}
+}
+
+// A key that's only late isn't lost: pressed once more it goes two accounts on, and OK would choose the wrong one.
+func TestAccountOnATVThatIsLate(t *testing.T) {
+	for what, tc := range map[string]struct {
+		question      object
+		account, keys string
+	}{
+		"the second":             {object{"accounts": 3, "slow": 0.6}, "2", "RIGHT RIGHT"},
+		"from the middle":        {object{"accounts": 4, "at": 1, "slow": 0.6}, "3", ""},
+		"the last, from the end": {object{"accounts": 3, "at": 2, "slow": 0.6}, "3", ""},
+	} {
+		t.Run(what, func(t *testing.T) {
+			tv, d := askingTV(t, tc.account, tc.question)
+			err := chooses(t, tv, d, nil)
+			time.Sleep(time.Second) // what was pressed last has come
+			if st := tv.State(); err != errAccountOdd || st.Accounts.Chosen != "" || slices.Contains(st.Keys, "ENTER") {
+				t.Errorf("got %v, chose %q with %q", err, st.Accounts.Chosen, st.Keys)
+			} else if tc.keys != "" {
+				wantKeys(t, tv, tc.keys)
+			}
+		})
+	}
+}
+
+// Between the last look at the question and a key somebody may choose an account, and the key would land in what they
+// watch. So nothing that takes its time comes between the two.
+func TestAccountTheyChooseMeanwhile(t *testing.T) {
+	they := object{"remote": []string{"ENTER"}, "youtube_plays": object{"videoId": otherAsked, "state": "1"}}
+	t.Run("while the keys' connection opens", func(t *testing.T) {
+		tv, d := askingTV(t, "2", object{"accounts": 3})
+		chosen := make(chan struct{})
+		err := chooses(t, tv, d, func(int) bool {
+			if tv.State().StallHandshakes == 0 && tv.State().Stalled == 0 { // a real one ignores a connection now and then
+				setSim(t, tv, object{"stall_handshakes": 1})
+				go func() {
+					defer close(chosen)
+					for tv.State().Stalled == 0 && t.Context().Err() == nil {
+						time.Sleep(time.Millisecond)
+					}
+					tv.Set(they)
+				}()
+			}
+			return false
+		})
+		if <-chosen; err != errAccountPlays || tv.State().Accounts.Chosen != "1" {
+			t.Errorf("got %v, and %q is chosen", err, tv.State().Accounts.Chosen)
+		}
+		wantKeys(t, tv, "")
+	})
+	t.Run("while a screenshot comes", func(t *testing.T) {
+		tv, d := askingTV(t, "2", object{"accounts": 3})
+		old := lookFresh
+		lookFresh = 500 * time.Millisecond
+		defer func() { lookFresh = old }()
+		shots := 0
+		shotsBy(t, tv, func(w http.ResponseWriter, _ *http.Request) {
+			shot := tv.Screen()
+			if shots++; shots == 2 { // the last look at the question
+				tv.Set(they)
+				time.Sleep(lookFresh)
+			}
+			w.Write(shot)
+		})
+		if err := chooses(t, tv, d, nil); err != errAccountSlow || shots != 2 {
+			t.Errorf("got %v after %d screenshots", err, shots)
+		}
+		wantKeys(t, tv, "")
+	})
+}
+
+// shotsBy has the TV's screenshots fetched here instead: some take their time.
+func shotsBy(t *testing.T, tv *lgsim.Sim, serve http.HandlerFunc) {
+	t.Helper()
+	srv := httptest.NewServer(serve)
+	t.Cleanup(srv.Close)
+	setSim(t, tv, object{"answers": object{"ssap://tv/executeOneShot": object{"imageUri": srv.URL + "/capture.jpg"}}})
 }
 
 // OK is pressed once. A question that stays is left to the people there, and a TV that goes off after it isn't
@@ -547,6 +637,41 @@ func TestAccountTakesTooLong(t *testing.T) {
 	}
 }
 
+// A TV whose connection for it hangs, or whose screenshots do, while YouTube on it works: the video doesn't wait for
+// that for long.
+func TestAccountOnATVThatHangs(t *testing.T) {
+	opens, look := askOpens, lookMost
+	askOpens, lookMost = 500*time.Millisecond, 500*time.Millisecond
+	defer func() { askOpens, lookMost = opens, look }()
+	for what, hangs := range map[string]func(*testing.T, *lgsim.Sim, *Driver){
+		"its connection": func(t *testing.T, tv *lgsim.Sim, d *Driver) {
+			l, err := net.Listen("tcp", net.JoinHostPort(tv.Host(), "0"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, silent := wstest.Handler(t, nil, nil) // it takes the connection, and answers nothing on it
+			srv := &httptest.Server{Listener: l, Config: &http.Server{Handler: silent}}
+			srv.StartTLS()
+			t.Cleanup(srv.Close)
+			_, d.port, _ = net.SplitHostPort(l.Addr().String())
+		},
+		"a screenshot": func(t *testing.T, tv *lgsim.Sim, _ *Driver) {
+			setSim(t, tv, object{"unanswered": []string{"ssap://tv/executeOneShot"}})
+		},
+	} {
+		t.Run(what, func(t *testing.T) {
+			tv, d := askingTV(t, "2", object{"accounts": 3})
+			setSim(t, tv, object{"youtube_accounts": nil})
+			hangs(t, tv, d)
+			began := time.Now()
+			said, err := played(t, tv, d)
+			if took := time.Since(began); err != nil || said != nil || took > 3*time.Second {
+				t.Errorf("got %v after %v, said %q", err, took, said)
+			}
+		})
+	}
+}
+
 // A video that waits for an account leaves a note, by which rimokon screen setup offers the setting: one screenshot at
 // each look, until the question was seen. (contract/screensetup has the whole of it.)
 func TestAskedWho(t *testing.T) {
@@ -576,6 +701,12 @@ func TestAskedWho(t *testing.T) {
 				t.Errorf("seen asking: %v, with %d screenshots, want %v and %d", got, shots, tc.want, tc.shots)
 			}
 			wantKeys(t, tv, "")
+			if _, err := config.ForgetTV("den"); err != nil {
+				t.Fatal(err)
+			}
+			if d.AskedWho() {
+				t.Error("another TV that gets its name asked as well")
+			}
 		})
 	}
 }

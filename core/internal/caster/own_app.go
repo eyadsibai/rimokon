@@ -152,7 +152,7 @@ func (d *drivenTV) plays(ctx context.Context) (*device.Playing, error) {
 		return nil, err
 	}
 	p, err := app.Now(ctx)
-	if err != nil {
+	if err != nil && !errors.Is(err, youtube.ErrSilent) { // (that one's link still stands)
 		d.lose(app)
 	}
 	return p, err
@@ -213,7 +213,7 @@ func (d *drivenTV) seek(ctx context.Context, to float64) (float64, error) {
 	if !ok {
 		return -1, device.Unsupported("seek")
 	}
-	if _, err := app.Now(ctx); err != nil { // a link that has only just been made takes nothing yet
+	if _, err := app.Now(ctx); err != nil && !errors.Is(err, youtube.ErrSilent) { // a link that has only just been made takes nothing yet
 		return -1, err
 	}
 	if err := s.Seek(ctx, at); err != nil {
@@ -403,13 +403,14 @@ func (m *member) opensLink(tv appTV) bool {
 	link, late := "", ""
 	m.do(func() {
 		m.part.handed, m.order.jump = true, false
+		m.on = memberOn{mode: "tvapp"} // (how late it is goes by that: ahead)
 		at := math.Floor(g.from)
 		lead, its := g.ahead(m, at)
 		if lead != nil {
 			at = its
 		}
 		tells := tv != nil && tv.tells()
-		m.on = memberOn{mode: "tvapp", app: memberApp{jumps: tells, tells: tells, fromStart: at > 0 && !about.YouTubeStarts}}
+		m.on.app = memberApp{jumps: tells, tells: tells, fromStart: at > 0 && !about.YouTubeStarts}
 		if link = g.item.Src; about.YouTubeStarts {
 			if link = g.appLink(int(at)); lead != nil {
 				late = fmt.Sprintf("broadcast: %s joins late, at %s, where %s is", m.name, clock(at), lead.name)
@@ -489,6 +490,7 @@ func (m *member) hears(s appSaid) {
 		return
 	}
 	switch {
+	case s.told && ours && m.app.behind > 0: // from behind another app
 	case s.told && ours:
 		m.playsOurs(*s.plays, s.at)
 	case s.told:
@@ -522,8 +524,7 @@ func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
 	off := device.PoweredOff(st.Power)
 	youtubes := m.isYouTube(st.App)
 	a.front = a.front || youtubes
-	// (a screen saver may be in front of a video that's paused, and the TV's settings of one that plays)
-	behind := !off && a.front && !youtubes && !ours && st.App != "" && m.state == "playing"
+	behind := !off && a.front && (m.instead(st.App) || !youtubes && !ours && st.App != "" && m.state == "playing")
 	a.soon.Store(off || behind)
 	if !off {
 		a.off = 0
@@ -548,6 +549,15 @@ func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
 
 func (m *member) isYouTube(app string) bool {
 	return slices.Contains(apps.Find("YouTube").IDs(m.kind), app)
+}
+
+// instead is whether what's in front is there instead of YouTube, whatever that says of itself: an app that Rimokon
+// knows, an HDMI input or live TV. Something else may only cover the video: a screen saver one that's paused, the TV's
+// settings one that plays, and so may an older LG's Home, which is a bar.
+func (m *member) instead(app string) bool {
+	known := slices.ContainsFunc(apps.Known(m.kind), func(a *apps.App) bool { return slices.Contains(a.IDs(m.kind), app) })
+	screen := apps.BuiltIn[app][0]
+	return !m.isYouTube(app) && (known || screen != "" && screen != "home" || slices.Contains(device.About(m.kind).HDMIApps, app))
 }
 
 // oursInFront asks the TV once whether our video is what's in front on it. It isn't for one that doesn't say so in time.

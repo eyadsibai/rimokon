@@ -73,7 +73,7 @@ Plain commands like any other; a TV without the feature gives the usual "can't" 
 
 ### For the bar, the Mac app and the web remote
 
-For planned changes to device selection, audio routing and playback updates, see the [v0.12 remote design](design/remote-controls.md#a-small-shared-contract-before-a-daemon).
+How the clients select a device, route the sound and follow what plays was decided later, in the [v0.12 remote design](design/remote-controls.md#a-small-shared-contract-before-a-daemon).
 
 `beam pipe` is one JSON-lines protocol for every TV kind (it replaces `lgtv pipe`, `androidtv pipe` and `cectv pipe`):
 - **In:** keys, pointer, text, and `wake`.
@@ -89,7 +89,7 @@ core/
   internal/cli/        commands, flags, --json, the one error and exit-code style
   internal/device/     the Driver interface, capabilities, typed errors, the registry
   internal/drivers/
-    lg/  samsung/  android/  cec/  chromecast/  dlna/  roku/  firetv/
+    lg/  samsung/  androidtv/  cec/  chromecast/  dlnatv/  roku/  firetv/
   internal/shared/
     ws/          WebSocket client (from the LG work)
     connect/     staggered connect, retry, "refused" vs "no answer"
@@ -156,7 +156,7 @@ Removed at once, not kept as aliases (decided: Beam is early, few users depend o
 3. **Android TV, then Samsung, then CEC, Chromecast and DLNA,** each behind the same suite.
 4. **Cast and the screen:** `cast`, `dlna` and `tv-screen` move into `beam cast` and `beam screen`.
 5. **Setup, doctor, the web remote, MCP and mpris** move into Go. Python leaves.
-6. **Roku and Fire TV** arrive as new drivers. They're Go-first, so there's no Python to port.
+6. **Roku and Fire TV** arrive as new drivers. They're Go-first, so there's no Python to port. (Both are there, tried on their simulators only. Fire TV speaks ADB itself (`shared/adb`), and shares what it asks Android with Android TV's network debugging (`shared/androidshell`).)
 
 **Progress.**
 - Step 1 is done. `beam status [--json]`, `on`, `off`, `vol`, `mute` and `unmute` (and `beam tv on|off`) run in Go for an LG TV, as `beam-core beam`. A first word can name the device (`beam bedroom vol 20`, or a unique prefix), and a command word always wins over a device named like it.

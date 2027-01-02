@@ -230,7 +230,7 @@ function rebuild(id, items, key, make) {
   $(id).replaceChildren(...items.map(make));
 }
 renderSimple(nothing);
-startSimple();
+startSimple(() => { $("says").textContent = inWords($("says").dataset.says); });
 status();
 setInterval(status, EVERY);
 </script>

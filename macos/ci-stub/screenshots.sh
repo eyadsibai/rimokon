@@ -28,7 +28,10 @@ press() {
 on run {wanted}
   tell application "System Events" to tell (first process whose bundle identifier is "tv.beam.Beam")
     set seen to ""
-    repeat with part in (entire contents of window "Rimokon remote")
+    set trouble to ""
+    -- Fetched first: a loop over "entire contents" itself found nothing on any of CI's Macs
+    set everything to entire contents of window "Rimokon remote"
+    repeat with part in everything
       try
         set itsRole to role of part
         -- By its role too: a plain group is described as "group", and AppleScript ignores case
@@ -43,9 +46,11 @@ on run {wanted}
           end if
           set seen to seen & linefeed & itsRole & " " & itsWords
         end if
+      on error why
+        set trouble to ", last error: " & why
       end try
     end repeat
-    return "no " & wanted & " button among these:" & seen
+    return "no " & wanted & " button, of " & (count of everything) & " parts" & trouble & ". The buttons:" & seen
   end tell
 end run
 END
@@ -79,4 +84,16 @@ remote remote-speaker
 press Group; sleep 2; remote remote-speaker-group
 cmp -s "$out/remote-speaker.png" "$out/remote-speaker-group.png" && echo "remote-speaker-group.png shows no group"
 rm /tmp/beamshots/speakers
+
+# A TV that listens: the remote's microphone key, and what it says while v is held down
+osascript -e 'tell application id "tv.beam.Beam" to quit'; sleep 2
+touch /tmp/beamshots/listens
+open "$(dirname "$here")/build/Rimokon.app"; sleep 6
+open rimokon://remote; sleep 4
+remote remote-listens
+osascript -e 'tell application "System Events" to key down "v"'; sleep 2
+remote remote-talk
+osascript -e 'tell application "System Events" to key up "v"'
+cmp -s "$out/remote-listens.png" "$out/remote-talk.png" && echo "remote-talk.png shows no talking"
+rm /tmp/beamshots/listens
 ls -la "$out"

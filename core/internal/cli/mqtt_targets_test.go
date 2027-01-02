@@ -284,6 +284,20 @@ func TestMQTTDoesNotOfferCastOnAControlOnlyTV(t *testing.T) {
 	}
 }
 
+// A Fire TV offers no volume there, so it isn't asked for one by itself. A stick takes its time for each connection, and
+// a look that takes too long is thrown away.
+func TestMQTTLooksAtAFireTVOnce(t *testing.T) {
+	tv := pairedFireTV(t)
+	den := exported(t, mqtt.Export{Name: "den", Kind: "tv"})[0].Device
+	before := tv.State().Authenticated
+	if says := den.Observe(t.Context()); says["power"] != "ON" || says["app"] == "" {
+		t.Errorf("a Fire TV that's on says %v", says)
+	}
+	if n := tv.State().Authenticated - before; n != 1 {
+		t.Errorf("one look made %d connections", n)
+	}
+}
+
 func TestMQTTUnitIsInTheUserManagersTree(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("user service is Linux-only")

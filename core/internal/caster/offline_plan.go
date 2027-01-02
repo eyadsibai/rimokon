@@ -33,7 +33,15 @@ func HasPlanFlag(args []string) bool {
 // one bounded local probe. Receiver models, availability and hardware encoder
 // selection can only be determined during execution.
 func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *config.Dict, selection string, args []string) (planning.Plan, int) {
+	if OverBluetooth(args) {
+		return bluetoothPlan(snapshot, tv, selection, args)
+	}
 	plan := planning.New("cast")
+	args, speakers, err := forSpeakers(args)
+	if err == nil && (speakers.any() || speakers.yes != "") {
+		plan.Refuse("a plan is for TVs; rimokon cast speakers says what a cast to speakers changes")
+		return plan, 2
+	}
 	inputs, flags, to, all, err := playOptions(args)
 	if err != nil || len(inputs) != 1 && !flags["--stdin"] {
 		plan.Refuse("use rimokon cast --plan with one file or link and valid cast options")
@@ -61,7 +69,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 			if device.About(kind).ControlOnly && !sure { // it takes a YouTube link, and nothing else
 				t.Capability = "unknown"
 			}
-			if why := groupRefusal(kind, d.Value("host"), d.Value("remote") == "1", inApps); why != "" {
+			if why := groupRefusal(kind, d.Value("host"), route.To(d.Value("host"), d.Value("remote")).Remote(), inApps); why != "" {
 				t.Capability, t.Mode, t.Reason = "unsupported", "skipped", why
 				plan.Targets = append(plan.Targets, t)
 				targets = append(targets, Target{})

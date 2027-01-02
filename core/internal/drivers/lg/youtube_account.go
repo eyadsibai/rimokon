@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -15,6 +14,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -35,6 +36,12 @@ var (
 	askEvery   = 300 * time.Millisecond // between two looks
 	// A real LG had the ring on its new place within a second. Where the sign changes, to YouTube Kids', it's later
 	keyShows = 4 * time.Second
+	// A screenshot that took longer may show what's gone by now. A real LG took 0.6 s for one, and 9.6 s when it was busy
+	lookFresh = 3 * time.Second
+	// One that takes longer isn't waited for, as the video waits meanwhile
+	lookMost = 5 * time.Second
+	// For a connection to the TV, when it has YouTube on already: the video waits meanwhile
+	askOpens = 10 * time.Second
 	// All of it, another command's turn before it included: after that there's still time for the people there to choose
 	askMost = 45 * time.Second
 )
@@ -103,7 +110,10 @@ func (a *chooser) tvPlays(ctx context.Context) (bool, error) {
 	} else if err != nil {
 		return false, err
 	}
-	apps, _ := said.Get("foregroundAppInfo").([]any)
+	apps, listed := said.Get("foregroundAppInfo").([]any)
+	if !listed { // it answers in a way that isn't known
+		return false, errNoAnswer
+	}
 	return slices.ContainsFunc(apps, func(app any) bool {
 		state := jsonv.AsObject(app).Get("playState")
 		return state != "paused" && state != "unloaded" // any word that isn't known may be one for playing
@@ -179,7 +189,9 @@ func (w *youtubeWait) open(ctx context.Context) (*session, error) {
 			return nil, device.ErrNotPaired
 		}
 	}
-	s, err := w.d.connectAt(ctx, w.host, device.PairNever)
+	in, cancel := context.WithTimeout(ctx, askOpens)
+	defer cancel()
+	s, err := w.d.connectAt(in, w.host, device.PairNever)
 	if err != nil {
 		return nil, err
 	}
@@ -284,13 +296,16 @@ func fewerAccounts(has, want int) error {
 }
 
 // step presses LEFT or RIGHT, and returns the question as it is then, and whether the ring went there. It's pressed
-// once more if nothing moves: a TV loses a key now and then.
+// once more if nothing moves: a TV loses a key now and then. But the first may only be late. Then the second moves the
+// ring as well, as long after the first as it was pressed after it, and that's waited for.
 func (a *chooser) step(ctx context.Context, q question, key string) (question, bool, error) {
 	way := 1
 	if key == "LEFT" {
 		way = -1
 	}
-	for range 2 {
+	first := time.Now()
+	for again := false; ; again = true {
+		apart := time.Since(first)
 		if err := a.press(ctx, key); err != nil {
 			return q, false, err
 		}
@@ -299,13 +314,27 @@ func (a *chooser) step(ctx context.Context, q question, key string) (question, b
 			return q, false, err
 		}
 		switch went, sure := q.moved(next); {
+		case sure && went == way && again:
+			return next, true, a.rests(ctx, next, apart)
 		case sure && went == way:
 			return next, true, nil
 		case !sure || went != 0: // somebody has the TV's remote in hand, say
 			return q, false, errAccountOdd
+		case again:
+			return q, false, nil
 		}
 	}
-	return q, false, nil
+}
+
+// rests is nil if the question is still the same after this time.
+func (a *chooser) rests(ctx context.Context, q question, wait time.Duration) error {
+	if err := sleepCtx(ctx, wait); err != nil {
+		return err
+	}
+	if still, err := twice(ctx, a, q, readQuestion, question.same); still || err != nil {
+		return err
+	}
+	return errAccountOdd
 }
 
 // toGuest goes down to the button for a guest, over the gear if the ring is on an account. As in step, a key that does
@@ -361,8 +390,15 @@ func (a *chooser) enter(ctx context.Context, still func(*image.Shot) bool) error
 	return errAccountOdd
 }
 
+// press presses a key. One that the network can't deliver now never comes: later there may be something else on the
+// screen.
 func (a *chooser) press(ctx context.Context, key string) error {
-	err := a.tv.rawKey(ctx, key)
+	k := keypress.New(func(string) {}).At(key, time.Now())
+	defer k.Done()
+	return keysRefused(a.tv.rawKey(k.In(ctx), key))
+}
+
+func keysRefused(err error) error {
 	if errors.Is(err, device.ErrRefused) {
 		return errAccountKeys
 	}
@@ -373,10 +409,13 @@ func (a *chooser) press(ctx context.Context, key string) error {
 
 // twice looks once more for what a screenshot had. In between it sees that nothing else was asked for since, that
 // YouTube is in front, and that nothing plays. true is a question that stands still, and a key may be pressed on it
-// now.
+// now: what the keys go over is open by then, as that may take seconds, and the people at the TV may choose meanwhile.
 func twice[T any](ctx context.Context, a *chooser, first T, read func(*image.Shot) (T, bool), same func(a, b T) bool) (bool, error) {
 	if a.passed() {
 		return false, errNotAsked
+	}
+	if err := keysRefused(a.tv.openKeys(ctx)); err != nil {
+		return false, err
 	}
 	if err := a.inFront(ctx); err != nil {
 		return false, err
@@ -384,12 +423,18 @@ func twice[T any](ctx context.Context, a *chooser, first T, read func(*image.Sho
 	if err := a.nothingPlays(ctx); err != nil {
 		return false, err
 	}
+	asked := time.Now()
 	shot, err := a.shot(ctx)
 	if err != nil {
 		return false, err
 	}
-	now, asks := read(shot)
-	return asks && same(first, now), nil
+	if now, asks := read(shot); !asks || !same(first, now) {
+		return false, nil
+	}
+	if time.Since(asked) > lookFresh {
+		return false, errAccountSlow
+	}
+	return true, nil
 }
 
 // find waits until the question stands still on the screen. errNotAsked is one that isn't there: once the
@@ -476,11 +521,33 @@ func (a *chooser) covered(ctx context.Context) bool {
 	return err == nil && p.Get("state") == "Screen Saver"
 }
 
+// shot is the TV's screen. One that hangs isn't waited for for long, nor once ctx is done: the video may play by then.
 func (a *chooser) shot(ctx context.Context) (*image.Shot, error) {
-	shot, err := tvScreenshot(func(uri string) (*jsonv.Object, error) { return a.tv.tv.callWithin(ctx, uri, nil, 10*time.Second) })
+	type taken struct {
+		shot *image.Shot
+		err  error
+	}
+	ch := make(chan taken, 1)
+	look, cancel := context.WithTimeout(ctx, lookMost)
+	defer cancel()
+	go func() {
+		shot, err := tvScreenshot(func(uri string) (*jsonv.Object, error) { return a.tv.tv.callWithin(look, uri, nil, lookMost) })
+		ch <- taken{shot, err}
+	}()
+	var t taken
+	select {
+	case t = <-ch:
+	case <-look.Done():
+		t.err = look.Err()
+	}
 	var lost errLost
-	if err == nil || ctx.Err() != nil || errors.As(err, &lost) {
-		return shot, err
+	switch {
+	case t.err == nil || errors.As(t.err, &lost):
+		return t.shot, t.err
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case look.Err() != nil:
+		return nil, errAccountSlow
 	}
 	return nil, errAccountUnseen
 }
@@ -526,7 +593,8 @@ func (w *youtubeWait) notice(ctx context.Context) {
 }
 
 // askedFile is the note's, by the TV's name: its address may change, and its table in the settings is what it's about.
-func (c tvConf) askedFile() string { return filepath.Join(config.StateDir(), "lg-asked-who-"+c.name) }
+// It's beside the TV's key, and goes with that once the TV is forgotten.
+func (c tvConf) askedFile() string { return pair.Path("lg", c.name, "asked-who") }
 
 // AskedWho says whether YouTube on the TV was seen asking who's watching (device.AccountChooser).
 func (d *Driver) AskedWho() bool {

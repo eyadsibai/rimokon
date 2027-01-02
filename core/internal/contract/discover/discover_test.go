@@ -41,6 +41,7 @@ const (
 	webos     = "urn:lge-com:service:webos-second-screen:1"
 	samsung   = "urn:samsung.com:device:RemoteControlReceiver:1"
 	heos      = "urn:schemas-denon-com:device:ACT-Denon:1"
+	dial      = "urn:dial-multiscreen-org:service:dial:1"
 	searching = "searching the network...\n"
 	uid       = "0123456789abcdef0123456789abcdef"
 	castID    = "01234567-89ab-cdef-0123-456789abcdef"
@@ -320,6 +321,10 @@ var house = []contract.Device{
 	castDevice("192.0.2.22", cast{uid: "no-id", name: "Nest Hub", model: "Google Nest Hub"}),
 	upnp("192.0.2.23", renderer, page(description("Tom &amp; Jerry&#39;s\n   \x1b[2JTV\x07", "Panasonic", ""))),
 	upnp("192.0.2.24", samsung, page(description("The Frame", "Samsung Electronics", "QE43LS03"))),
+	// A Fire TV has the port of Cast devices open, and the newest sticks have no Android
+	upnp("192.0.2.25", dial, page(describe("Den's Fire TV", "Amazon", "AFTKM", "")), tcp(8009)),
+	upnp("192.0.2.26", dial, page(describe("Attic Fire TV", "Amazon", "AFTCA002", "")), tcp(8009)),
+	upnp("192.0.2.27", dial, page(describe("A box with DIAL", "Acme", "B1", ""))),
 }
 
 var houseFound = []found{
@@ -329,6 +334,8 @@ var houseFound = []found{
 	dev("192.0.2.13", "androidtv", "Attic TV", "", "BRAVIA 4K", control, castAs("ffffffff-ffff-ffff-ffff-ffffffffffff")),
 	dev("192.0.2.20", "lg", "LG webOS TV", "LG", "", control),
 	dev("192.0.2.24", "samsung", "The Frame", "Samsung Electronics", "QE43LS03", control),
+	dev("192.0.2.25", "firetv", "Den's Fire TV", "Amazon", "AFTKM", noCast, control),
+	dev("192.0.2.26", "firetv", "Attic Fire TV", "Amazon", "AFTCA002", noCast),
 	braviaFound,
 	castFound,
 	dev("192.0.2.22", "chromecast", "Nest Hub", "Google", "Google Nest Hub", castAs("yes")),
@@ -344,6 +351,8 @@ const houseText = `192.0.2.10  lg          LG webOS TV OLED83C1PVA  LG Electroni
 192.0.2.13  androidtv   Attic TV                  BRAVIA 4K
 192.0.2.20  lg          LG webOS TV              LG
 192.0.2.24  samsung     The Frame                Samsung Electronics QE43LS03
+192.0.2.25  firetv      Den's Fire TV            Amazon AFTKM
+192.0.2.26  firetv      Attic Fire TV            Amazon AFTCA002               (can't be controlled)
 192.0.2.9   dlna        Bravia                   Sony KD-55
 192.0.2.14  chromecast  Den TV                   Google Chromecast
 192.0.2.22  chromecast  Nest Hub                 Google Google Nest Hub

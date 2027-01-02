@@ -114,7 +114,7 @@ function draw(now) {
   const film = $("film"), starts = now.film && now.film !== film.dataset.of;
   if (starts) {
     film.src = "/film?" + encodeURIComponent(film.dataset.of = now.film);  // its address, so that another one is another
-    put($("title"), decodeURIComponent(now.film.split("/").pop()).replace(/\.\w+$/, ""));
+    put($("title"), now.title);
   } else if (!now.film && film.dataset.of) {
     film.removeAttribute("src");
     film.load();

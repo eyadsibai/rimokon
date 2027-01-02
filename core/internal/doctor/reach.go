@@ -72,14 +72,14 @@ func (d *Doctor) checkRoute(ctx context.Context, r *Report, tv *config.Dict, ans
 			through = "Tailscale"
 		}
 		add(OK, "through "+through+"; this computer isn't in the TV's network now, so "+d.notFromHere(), "")
-	case !d.linux && said == "":
-		add(Skip, "this Mac isn't in the TV's own network now, and can't tell how it gets there",
-			"if it's over a VPN such as Tailscale, set remote = true under "+table)
-	case !d.linux: // the TV reaches it, its owner says
-	case !d.which("ip"):
+	case !d.linux && said == "0": // the TV reaches it, its owner says
+	case d.linux && !d.which("ip"):
 		add(Skip, "not checked: ip isn't installed", "")
 	case !at.IsValid():
 		add(Skip, "not checked: the address behind its name isn't known", "")
+	case !d.linux:
+		add(Skip, "this Mac isn't in the TV's own network now, and can't tell how it gets there",
+			"if it's over a VPN such as Tailscale, set remote = true under "+table)
 	case !known:
 		add(Skip, "not checked: ip didn't say which way it goes", "")
 	case w.home == "":

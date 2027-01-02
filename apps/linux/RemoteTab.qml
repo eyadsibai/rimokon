@@ -162,7 +162,7 @@ ColumnLayout {
     textFormat: Text.PlainText
     Layout.fillWidth: true
     wrapMode: Text.Wrap
-    text: "󰗃  " + youtube.ytStatus
+    text: I18n.marked("󰗃", I18n.apart(youtube.ytStatus))
     color: youtube.ytFailed ? remote.urgent : remote.accent
     font.family: remote.fontFamily
     font.pixelSize: Style.font.caption
@@ -173,13 +173,13 @@ ColumnLayout {
     Layout.fillWidth: true
     wrapMode: Text.Wrap
     text: typing.tvKeyboard
-      ? "󰌌  " + strings.t("remote.hint.tvKeyboard")
-      : typing.typingToGrid && typing.gridError !== "" ? "󰀦  " + typing.gridError
+      ? I18n.marked("󰌌", strings.t("remote.hint.tvKeyboard"))
+      : typing.typingToGrid && typing.gridError !== "" ? I18n.marked("󰀦", I18n.apart(typing.gridError))
       : typing.typingToGrid && typing.gridLeft > 0
-        ? "󰔟  " + strings.t(typeBox.activeFocus ? "remote.hint.gridLeftFocused" : "remote.hint.gridLeft")
-            .arg(I18n.formatNumber(typing.gridLeft))
-      : typing.typingToGrid && typeBox.activeFocus ? "󰌌  " + strings.t("remote.hint.gridTyping").arg(typing.tvGrid)
-      : typing.typingToGrid ? "󰑔  " + strings.t(typing.backspaceDeletes ? "remote.hint.keysBackspace" : "remote.hint.keys")
+        ? I18n.marked("󰔟", strings.t(typeBox.activeFocus ? "remote.hint.gridLeftFocused" : "remote.hint.gridLeft")
+            .arg(I18n.formatNumber(typing.gridLeft)))
+      : typing.typingToGrid && typeBox.activeFocus ? I18n.marked("󰌌", strings.t("remote.hint.gridTyping").arg(typing.tvGrid))
+      : typing.typingToGrid ? I18n.marked("󰑔", strings.t(typing.backspaceDeletes ? "remote.hint.keysBackspace" : "remote.hint.keys"))
       : strings.t(remote.searchesOnTv ? "remote.hint.defaultLg" : "remote.hint.default")
     color: typing.typingToGrid && typing.gridError !== "" ? remote.urgent
          : typing.tvKeyboard || typing.typingToGrid ? remote.accent : remote.dim
@@ -323,7 +323,7 @@ ColumnLayout {
         Layout.minimumHeight: favouriteSize.implicitHeight
         Layout.maximumHeight: favouriteSize.implicitHeight
         text: modelData.label
-        iconText: modelData.show ? "" : modelData.icon || "󰻏"   // a TV with a play button when rimokon has no icon
+        iconText: modelData.show ? "" : Style.appSign(modelData.icon) || "󰻏"   // a TV with a play button when rimokon has no icon
         tooltipText: modelData.show ? strings.t("remote.app.show").arg(modelData.label).arg(modelData.service)
           : strings.t("remote.app.open").arg(modelData.label)
         bordered: true

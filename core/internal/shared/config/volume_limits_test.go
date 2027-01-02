@@ -155,3 +155,32 @@ func TestVolumeLimitsSettingsEditsPreserveRules(t *testing.T) {
 		t.Fatal("changing the selected room changed volume limit text")
 	}
 }
+
+// Something that isn't in the settings starts no louder than the strictest of the limits that hold now.
+func TestLowestVolumeLimit(t *testing.T) {
+	tomlHome(t)
+	write(t, ConfigFile(), volumeLimitsExample)
+	settings, err := Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for instant, want := range map[string]int{
+		"2026-01-01T12:00:00-05:00": -1,
+		"2026-01-01T23:30:00-05:00": 10, // the speaker's, below the TV's 25
+	} {
+		when, err := time.Parse(time.RFC3339, instant)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, limited := settings.VolumeLimits().Lowest(when)
+		if !limited {
+			got = -1
+		}
+		if got != want {
+			t.Errorf("at %s it's %d, want %d", instant, got, want)
+		}
+	}
+	if _, limited := (*VolumeLimits)(nil).Lowest(time.Now()); limited {
+		t.Error("there's a limit without any in the settings")
+	}
+}

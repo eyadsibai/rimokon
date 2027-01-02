@@ -26,7 +26,7 @@ const arabicNotice = "تجربة بيم ١٢٣"
 
 // shotNames are the screenshots journeys may save, in the scratch only.
 var shotNames = []string{"notify-arabic", "keys-before", "keys-after", "message-en", "message-ar", "message-over-a-film",
-	"photo-1", "photo-2", "photo-3", "pdf-1", "pdf-2"}
+	"photo-1", "photo-2", "photo-3", "pdf-1", "pdf-2", "whose-app", "whose-app-after"}
 
 func (r *runner) shotPath(name string) string {
 	return filepath.Join(r.root, "shots", name+".png")

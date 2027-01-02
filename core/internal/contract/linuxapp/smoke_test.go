@@ -29,6 +29,7 @@ const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"ca
 // -t is status-<tv>.json when there is one, and what its pipe is sent goes to keys-<tv>. For a
 // speaker named with -s it's speaker-<name>.json, and an error once there's a gone-<name>. A
 // speaker it's told by the environment goes to told-speaker. Cast commands for no TV are fakeCast's.
+// A cast to speakers asks ask-speakers until it's told yes, and ends as refuse-cast says if that's there.
 const fakeRimokon = `#!/bin/sh
 printf '%s\n' "rimokon $*" >> "$HOME/calls.log"
 if [ "$1" = cast ]; then shift; exec "$HOME/cast" "$@"; fi
@@ -100,6 +101,11 @@ case "$*" in
       while [ ! -e "$HOME/release-action" ]; do sleep 0.05; done
       : > "$HOME/action-done"
     fi ;;
+  "cast "*" --json"*)
+    cat >> "$HOME/cast-stdin"
+    if [ -e "$HOME/refuse-cast" ]; then cat "$HOME/refuse-cast" >&2; exit 1; fi
+    case "$*" in *" --yes="*) exit 0 ;; esac
+    if [ -e "$HOME/ask-speakers" ]; then cat "$HOME/ask-speakers"; exit 3; fi ;;
   log*) cat >/dev/null ;;
 esac
 exit 0
@@ -178,6 +184,9 @@ type smoke struct {
 
 func needQuickshell(t *testing.T) string {
 	t.Helper()
+	if underPlainQt() {
+		return plainQt(t)
+	}
 	qs, err := exec.LookPath("qs")
 	if err != nil {
 		qs, err = exec.LookPath("quickshell")
@@ -226,6 +235,7 @@ func newSmoke(t *testing.T) *smoke {
 	s.write("cast", fakeCast, 0755)
 	s.write("status.json", fakeStatus, 0600)
 	s.write("calls.log", "", 0600)
+	s.write("config/rimokon/scenes/movie", "off\n", 0600) // fakeStatus has it, and on plain Qt the windows may only run one that's there
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen:configfile=" + filepath.Join(home, "screen.json"), "LANG=C.UTF-8",
@@ -665,6 +675,9 @@ func TestReviewReopenDuringAcceptedAction(t *testing.T) {
 
 func (s *smoke) copies() ([]int, error) {
 	s.t.Helper()
+	if underPlainQt() {
+		return s.plainCopies()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, s.qs, "-p", s.app, "list", "-j")
@@ -751,6 +764,10 @@ func (s *smoke) killDetached(pid int) error {
 func (s *smoke) withFixtureCommands() {
 	s.t.Helper()
 	s.copyApp()
+	if underPlainQt() {
+		s.plainFixtures()
+		return
+	}
 	// The program that opens the window comes first on the app's PATH. In this scratch copy the app runs a
 	// stand-in by another name, so that nothing it does is real.
 	s.write("bin/rimokon-fixture", fakeRimokon, 0755)
@@ -798,9 +815,8 @@ func TestTwoOpensStartOne(t *testing.T) {
 			t.Fatalf("concurrent open: %v %s", err, outputs[i].String())
 		}
 	}
-	if got, err := s.copies(); err != nil || len(got) != 1 {
-		t.Fatalf("want one Quickshell copy, got %v (%v)", got, err)
-	}
+	// The one that came second may still be about to end
+	s.until("one copy of the app", func() bool { got, err := s.copies(); return err == nil && len(got) == 1 })
 	state, err := s.ipc("state")
 	if err != nil {
 		t.Fatal(err)
@@ -885,6 +901,7 @@ func TestReviewFailedMuteCancelsQueuedVolumeDebounce(t *testing.T) {
 }
 
 func TestReviewDetachedListFailureIsDiagnosed(t *testing.T) {
+	quickshellOnly(t, "its own list of the copies that run")
 	s := newSmoke(t)
 	s.write("bin/broken-qs", "#!/bin/sh\necho fixture-list-failure >&2\nexit 17\n", 0755)
 	s.qs = filepath.Join(s.home, "bin/broken-qs")
@@ -914,6 +931,7 @@ func TestReviewDetachedCleanupRefusesUnownedProcess(t *testing.T) {
 // only shell on PATH is the fixture that records calls even when the bar is
 // missing, and nothing reaches a device or the actual desktop.
 func TestSmokeLiveVolumeCrossesTheSplit(t *testing.T) {
+	quickshellOnly(t, "Omarchy's bar, which is Quickshell's")
 	s := newSmoke(t)
 	s.withProbes()
 	s.write(".local/state/omarchy/current/theme/colors.toml", "foreground = \"#c0caf5\"\nbackground = \"#1a1b26\"\n", 0600)

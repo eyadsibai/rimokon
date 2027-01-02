@@ -31,6 +31,26 @@ func TestAway_ALongWay(t *testing.T) {
 	})
 }
 
+// What plays on it is asked for before it is paused. That answer has 3 s at home, and more from one away.
+func TestAway_WhatPlaysIsSaidLate(t *testing.T) {
+	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+		h := newCast(t)
+		if away {
+			h.Away()
+		}
+		h.playing("PLAYING")
+		h.sim.Set(map[string]any{"slow_status": 4.5})
+		if !away {
+			h.Beam("pause").WantMatch(1, "", `\w+: the Cast device didn't pause .*\n`)
+			return
+		}
+		h.Beam("pause").Want(0, "", "")
+		if media := h.state().Media; media == nil || media.State != "PAUSED" {
+			t.Errorf("media = %+v; want it paused", media)
+		}
+	})
+}
+
 // Its volume, and what plays on it, are the device's own.
 func TestAway_Control(t *testing.T) {
 	h := newCast(t)

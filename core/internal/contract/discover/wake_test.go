@@ -36,6 +36,9 @@ const wakeMAC = "aa:bb:cc:dd:ee:0f"
 const woken = wakeMAC + " by 192.0.2.255:7\n" + wakeMAC + " by 192.0.2.255:9\n" +
 	wakeMAC + " by 255.255.255.255:7\n" + wakeMAC + " by 255.255.255.255:9\n"
 
+// silent is an address in a WakeLab where nothing answers at all.
+const silent = "192.0.2.21"
+
 const discoveryOff = "[discovery]\ndisabled = true\n"
 
 // ear hears the wake packets that are sent in a WakeLab.
@@ -212,7 +215,11 @@ func asleep(t *testing.T, kind, settings string) *home {
 	h := newHomeIn(t, contract.WakeLab(t))
 	h.Install("hears-wakes")
 	h.Install("home-assistant")
-	h.write("default = 'den'\n[tv.den]\nkind = '" + kind + "'\nhost = '" + contract.LabAsleep + "'\nmac = '" + wakeMAC + "'\n" + settings)
+	host := contract.LabAsleep
+	if kind == "firetv" { // one that refuses a connection is on, and its debugging is off
+		host = silent
+	}
+	h.write("default = 'den'\n[tv.den]\nkind = '" + kind + "'\nhost = '" + host + "'\nmac = '" + wakeMAC + "'\n" + settings)
 	if kind == "androidtv" { // nothing is asked of one that Rimokon isn't paired with
 		cert, key, err := remotev2.MakeIdentity("Rimokon")
 		if err != nil {
@@ -220,6 +227,7 @@ func asleep(t *testing.T, kind, settings string) *home {
 		}
 		h.settings("keys/androidtv-cert.pem", string(cert))
 		h.settings("keys/androidtv-key.pem", string(key))
+		h.settings("keys/den.androidtv-fingerprint", strings.Repeat("1f", 32)) // the TV's, which pairing saves
 	}
 	return h
 }
@@ -302,7 +310,7 @@ func (h *home) uses(key, payload string, wanted int) *contract.LabResult {
 
 // That the lab shows a wake packet: what a person types sends one.
 func TestWake_ByHand(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			if r := h.lab.Run(h.on(), nil, "hears-wakes", "4", h.Path("install/bin/beam"), "on"); r.Code != 0 || !strings.HasSuffix(r.Out, "\n"+woken) {
@@ -349,20 +357,27 @@ func TestWake_ASamsungOnACable(t *testing.T) {
 }
 
 func TestWake_ATimersOn(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			h.planned("on")
-			h.worker(4).Want(0, woken, "")
-			if got := h.lastResults(); !slices.Equal(got, []string{"succeeded"}) {
+			r := h.worker(4)
+			got := h.lastResults()
+			if !slices.Equal(slices.Compact(slices.Clone(got)), []string{"succeeded"}) {
 				t.Errorf("the last result: %q", got)
 			}
+			// A Fire TV takes 10 s to be given up, so the minute may end, and the next one's schedule runs as well
+			heard := ""
+			for packet := range strings.Lines(woken) {
+				heard += strings.Repeat(packet, max(1, len(got)))
+			}
+			r.Want(0, heard, "")
 		})
 	}
 }
 
 func TestWake_HomeAssistantsOn(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			h.shared(`{"kind":"tv","name":"den"}`)
@@ -386,7 +401,7 @@ func (h *home) inAScene(line string) {
 // Who has discovery off has no wake packet sent, whoever asks for the TV. Each says why.
 func TestWake_NoneWithDiscoveryOff(t *testing.T) {
 	const why, atOnce = "TV not woken: discovery is off", "discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY)"
-	for _, kind := range []string{"lg", "samsung", "androidtv"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv"} {
 		t.Run(kind+" by hand", func(t *testing.T) {
 			h := asleep(t, kind, discoveryOff)
 			r := h.lab.Beam(h.on(), nil, "on")
@@ -401,7 +416,7 @@ func TestWake_NoneWithDiscoveryOff(t *testing.T) {
 			r := h.worker(0)
 			nothingSent(t, r)
 			r.Want(0, "", "")
-			if got := h.lastResults(); !slices.Equal(got, []string{why}) {
+			if got := h.lastResults(); !slices.Equal(slices.Compact(slices.Clone(got)), []string{why}) {
 				t.Errorf("the last result: %q", got)
 			}
 			if r := h.lab.Beam(h.Home, nil, "schedule", "list"); !strings.Contains(r.Out, why) {

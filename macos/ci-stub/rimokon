@@ -3,7 +3,8 @@
 # the word in /tmp/beamshots/on: youtube, input, or Netflix without one. What's cast is the word in
 # /tmp/beamshots/cast: none, elsewhere (on another TV), or a film on this one without it. (The thumbnails are
 # shots.swift's.)
-# With /tmp/beamshots/speakers there it's a home with three Sonos and no TV.
+# With /tmp/beamshots/speakers there it's a home with three Sonos and no TV, and with /tmp/beamshots/listens the TV is an
+# Android TV that listens as soon as it's asked to.
 if [ "$1" = cast ]; then
 case "$2" in
   videos) cat <<'JSON'
@@ -42,18 +43,19 @@ JSON
 fi
 case "$*" in
   "status --json"*)
-    app='"app":"netflix","app_name":"Netflix"' mode=basic controls=
+    app='"app":"netflix","app_name":"Netflix"' mode=basic controls= kind=lg
+    [ ! -e "${SHOTS:-/tmp/beamshots}/listens" ] || kind=androidtv
     case $(cat /tmp/beamshots/on 2>/dev/null) in
       youtube) app='"app":"youtube.leanback.v4","app_name":"YouTube"' mode=youtube controls='{"action":"search_youtube","enabled":true}' ;;
       input) app='"app":"com.webos.app.hdmi2","app_name":"HDMI 2"' mode=hdmi controls='{"action":"inputs","enabled":true}' ;;
     esac
-    sed "s/TODAY/$(date -u +%Y-%m-%d)/; s/\"APP\":\"\"/$app/; s/MODE/$mode/; s/\"CONTROLS\"/$controls/" <<'JSON'
-{"tv":{"id":"living_room","backend":"lg","reachable":true,"power":"Active","APP":"","app_builtin":"","on":true,"volume":18,"muted":false,"endpoint":"192.168.1.10:3001","wake_target":"",
+    sed "s/TODAY/$(date -u +%Y-%m-%d)/; s/\"APP\":\"\"/$app/; s/MODE/$mode/; s/KIND/$kind/; s/\"CONTROLS\"/$controls/" <<'JSON'
+{"tv":{"id":"living_room","backend":"KIND","reachable":true,"power":"Active","APP":"","app_builtin":"","on":true,"volume":18,"muted":false,"endpoint":"192.168.1.10:3001","wake_target":"",
        "schedule":{"id":"1","at":"TODAYT23:00:00Z","command":"off"}},
  "speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.168.1.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true},
  "contextual":{"mode":"MODE","target":"living_room","route":"tv","controls":["CONTROLS"]},
  "setup":{"configured":true},
- "tvs":[{"id":"living_room","kind":"lg","host":"192.168.1.10","current":true},{"id":"bedroom","kind":"androidtv","host":"192.168.1.11","current":false}],
+ "tvs":[{"id":"living_room","kind":"KIND","host":"192.168.1.10","current":true},{"id":"bedroom","kind":"androidtv","host":"192.168.1.11","current":false}],
  "scenes":[{"name":"movie","description":"Movie night"},{"name":"night","description":"Late night"},{"name":"off","description":"Everything off"}]}
 JSON
   ;;
@@ -73,14 +75,16 @@ JSON
   ;;
   *"tv pipe"*)
     echo '{"target":{"id":"living_room","endpoint":"192.168.1.10:3001"}}'
-    echo '{"ready":true,"power":"Active"}'
+    holds=
+    [ ! -e "${SHOTS:-/tmp/beamshots}/listens" ] || holds=',"pad":"dpad","hold_keys":["UP","DOWN","LEFT","RIGHT","ENTER","HOME","BACK","VOICE"]'
+    echo '{"ready":true,"power":"Active"'"$holds"'}'
     while sleep 1; do   # what YouTube plays, as long as it's on the TV
       case $(cat /tmp/beamshots/on 2>/dev/null) in
         youtube) echo '{"playing":{"app":"YouTube","id":"a1","title":"Boats at night","channel":"Harbour Films","state":"playing","position":62,"duration":213}}' ;;
         *) echo '{"playing":null}' ;;
       esac
     done &
-    cat >/dev/null
+    while read -r line; do [ "$line" != "hold VOICE" ] || echo '{"talk":"listening"}'; done
     kill $! ;;
   *"cast seek "*) for to; do :; done; echo "$to" > /tmp/beamshots/sought ;;   # (screenshots.sh looks)
   *) exit 0 ;;

@@ -104,6 +104,58 @@ func TestFollowYouTubeWithoutALinkIsNotAnAppThatPlaysNothing(t *testing.T) {
 	}
 }
 
+// While a video plays the app may have nothing to say for an hour, and its link stays up without a word when the app is
+// gone. So it's asked again after a while, and what it said before isn't taken for the answer.
+func TestFollowYouTubeAsksAgainAfterAWhile(t *testing.T) {
+	prior := followWait
+	followWait = 200 * time.Millisecond
+	t.Cleanup(func() { followWait = prior })
+	link, says, told := anApp(t)
+	says <- plays("1", 40)
+	for range 2 {
+		if p, err := link.Now(t.Context()); err != nil || p == nil || len(told) > 0 {
+			t.Fatalf("a fresh word: %+v, %v, and it was told %d things", p, err, len(told))
+		}
+	}
+	for _, c := range []struct {
+		what, answer string
+		at           time.Duration // less than 0 when nothing plays
+		err          error
+	}{
+		{"it plays on", plays("1", 300), 300 * time.Second, nil},
+		{"nothing plays", `[[4,["nowPlaying",{"listId":"RQ"}]]]`, -1, nil},
+		{"no answer", "", -1, ErrSilent},
+	} {
+		link.mu.Lock()
+		next := link.changed
+		link.mu.Unlock()
+		says <- plays("1", 100)
+		<-next
+		link.mu.Lock()
+		link.at = link.at.Add(-2 * time.Minute)
+		link.mu.Unlock()
+		asked := make(chan string, 1)
+		go func() {
+			select {
+			case sent := <-told:
+				asked <- sent.Get("req0__sc")
+				if c.answer != "" {
+					says <- c.answer
+				}
+			case <-time.After(5 * time.Second):
+				asked <- "nothing"
+			}
+		}()
+		p, err := link.Now(t.Context())
+		if command := <-asked; command != "getNowPlaying" {
+			t.Errorf("%s: it was told %s", c.what, command)
+		}
+		if !errors.Is(err, c.err) || (p == nil) != (c.at < 0) || p != nil && (p.Position < c.at || p.Position > c.at+10*time.Second) {
+			t.Errorf("%s: %+v, %v", c.what, p, err)
+		}
+	}
+}
+
 // A jump goes to the app over its link, and is done once the app says that it's there.
 func TestFollowYouTubeJumps(t *testing.T) {
 	link, says, told := anApp(t)
@@ -126,28 +178,35 @@ func TestFollowYouTubeJumps(t *testing.T) {
 	}
 }
 
-// An ad has a clock of its own: there's no jump in it. One that the app never speaks of again isn't taken as done.
+// An ad has a clock of its own: there's no jump in it. One that the app never speaks of again isn't taken as done, not
+// even one back to near where the app said last that it was, a while ago.
 func TestFollowYouTubeDoesNotJumpBlindly(t *testing.T) {
 	prior := followWait
 	followWait = 200 * time.Millisecond
 	t.Cleanup(func() { followWait = prior })
 	for _, c := range []struct {
-		state, want string
-		sent        int
+		state   string
+		ago, to time.Duration
+		want    string
+		sent    int
 	}{
-		{"1081", "an ad plays on the TV; try again after it", 0},
-		{"1", "the TV's YouTube app didn't say that it jumped", 1},
+		{"1081", 0, 300 * time.Second, "an ad plays on the TV; try again after it", 0},
+		{"1", 0, 300 * time.Second, "the TV's YouTube app didn't say that it jumped", 1},
+		{"1", 100 * time.Second, 42 * time.Second, "the TV's YouTube app didn't say that it jumped", 1},
 	} {
 		link, says, told := anApp(t)
 		says <- plays(c.state, 40)
 		if p, err := link.Now(t.Context()); err != nil || p == nil {
 			t.Fatal(p, err)
 		}
-		if err := link.Seek(t.Context(), 300*time.Second); err == nil || err.Error() != c.want {
-			t.Errorf("state %s: %v", c.state, err)
+		link.mu.Lock()
+		link.at = link.at.Add(-c.ago)
+		link.mu.Unlock()
+		if err := link.Seek(t.Context(), c.to); err == nil || err.Error() != c.want {
+			t.Errorf("state %s, %s ago, to %s: %v", c.state, c.ago, c.to, err)
 		}
 		if sent := len(told); sent != c.sent {
-			t.Errorf("state %s: sent %d", c.state, sent)
+			t.Errorf("state %s, %s ago, to %s: sent %d", c.state, c.ago, c.to, sent)
 		}
 	}
 }
