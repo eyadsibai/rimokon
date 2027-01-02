@@ -169,7 +169,10 @@ func openBound(ctx context.Context, settings, tv *config.Dict, a schedule.Action
 	} else {
 		code = c.openOnly(ctx, apps.Find(a.App), "")
 	}
-	if code != 0 {
+	switch {
+	case c.endBy != 0: // as it waited for the TV to turn on
+		return gotSignal{c.endBy}
+	case code != 0:
 		return errors.New("the app didn't open")
 	}
 	return nil
