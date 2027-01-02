@@ -66,6 +66,19 @@ func TestShowButtonsContainOnlyTheSavedNameServiceAndAppFallback(t *testing.T) {
 	}
 }
 
+// A title is asked of its app without looking whether the TV has the app.
+func TestShowNamesTheAppThatTheTVDoesNotHave(t *testing.T) {
+	h := newTV(t)
+	h.appendConfig(twoFilms + "\n[show.news]\nservice='Plex'\nid='show/the-news'")
+	h.sim.Set(to{"removed": "netflix"})
+	h.Beam("show", "first").Want(1, "", `lgtv: show failed: the TV couldn't open Netflix ("netflix" was not found OR Unsupported Application Type); check that the app is installed`+"\n")
+	h.sim.Set(to{"removed": "cdp-30"})
+	h.Beam("show", "news").Want(1, "", "beam: this TV didn't list Plex\n")
+	if l := h.state().Launches; len(l) != 0 {
+		t.Errorf("something else opened: %+v", l)
+	}
+}
+
 // A playlist names no clip, and nobody has seen a TV open one. Only the app is asked for.
 func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
 	h := newTV(t)

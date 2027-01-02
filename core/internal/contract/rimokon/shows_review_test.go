@@ -4,6 +4,8 @@ package rimokon
 
 import (
 	"os"
+	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -138,5 +140,39 @@ func TestShowsAddSaysThatTheNameIsTakenBeforeItAsks(t *testing.T) {
 	tm.WantEnd(1)
 	if said := tm.Screen(); strings.Contains(said, "(hidden)") || !strings.Contains(said, "already has that name") {
 		t.Errorf("the terminal shows %q", said)
+	}
+}
+
+// Shows saved at the same moment, in two terminals say, are all there after it, and a name goes to one of them.
+func TestShowsSavedAtTheSameMoment(t *testing.T) {
+	h := contract.New(t)
+	h.File("config/beam/config.toml", "# mine\napps = [\"Netflix\"]\n", 0o600)
+	names := []string{"one", "two", "three", "both", "both", "four"}
+	var adding []*contract.Process
+	for i, name := range names {
+		p := h.Script("exec rimokon shows add " + name)
+		p.Write("https://www.netflix.com/title/" + strconv.Itoa(814111000001+i))
+		adding = append(adding, p)
+	}
+	for _, p := range adding { // they waited for the end of the line
+		p.CloseInput()
+	}
+	taken := 0
+	for i, p := range adding {
+		switch r := p.Wait(); {
+		case r.Code == 0 && r.Out == "saved "+names[i]+"\n" && r.Err == "":
+		case names[i] == "both" && r.Code == 1 && r.Out == "" && r.Err == "rimokon: a show already has that name; choose another or remove it first\n":
+			taken++
+		default:
+			t.Errorf("%s: exit %d, %q %q", names[i], r.Code, r.Out, r.Err)
+		}
+	}
+	listed := strings.Fields(h.Run("rimokon", "shows").Out)
+	slices.Sort(listed)
+	if taken != 1 || strings.Join(listed, " ") != "Netflix Netflix Netflix Netflix Netflix both four one three two" {
+		t.Errorf("%d were refused; saved %q", taken, listed)
+	}
+	if raw, err := os.ReadFile(h.Path("config/beam/config.toml")); err != nil || !strings.HasPrefix(string(raw), "# mine\napps = [\"Netflix\"]\n") {
+		t.Errorf("config: %v\n%s", err, raw)
 	}
 }

@@ -408,6 +408,7 @@ type Sim struct {
 type settings struct {
 	errors         *py.Object // State.Errors, in the order they were given
 	screen         string     // the image on screen
+	removed        string     // the launcher's app that the owner deleted
 	name, model    string
 	devToken       string
 	devInstallMode string
@@ -843,6 +844,8 @@ func checkPairing(v string) error {
 //     ["<uri>"]: they get no answer at all, as from a TV too busy to reply;
 //   - "stall_handshakes": N: the next N WebSocket handshakes (SSAP or the pointer socket) are
 //     taken but never answered, as a real TV now and then drops one;
+//   - "removed": "<app>": an app of the launcher that the owner deleted: no list has it, and a
+//     launch of it is refused as an unknown one's is ("": none is);
 //   - "launch_delay": secs: an app that isn't running comes on screen that long after its launch
 //     is answered, as a slow-starting app does;
 //   - "button_delay": secs: a button on the pointer socket is pressed that long after it comes,
@@ -920,6 +923,8 @@ func (s *Sim) set(changes *py.Object) error {
 			st.Unanswered, err = uris(v)
 		case "stall_handshakes":
 			err = count(k, v, &st.StallHandshakes)
+		case "removed":
+			err = simkit.SetText(k, v, &more.removed)
 		case "launch_delay":
 			err = seconds(v, &st.LaunchDelay, "launch_delay: seconds")
 		case "button_delay":

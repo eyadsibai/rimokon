@@ -20,7 +20,7 @@ func TestShowNoGuessedSamsungTags(t *testing.T) {
 func TestShowYouTubeButtonOnSamsung(t *testing.T) {
 	h := newTV(t)
 	h.input("https://youtu.be/"+video+"?si=marker\n").Beam("shows", "add", "music").Want(0, "saved music\n", "")
-	h.Beam("show", "music").Want(0, "", "")
+	h.Beam("show", "music").Want(0, "Asked YouTube to open it.\n", "")
 	h.wantLaunches(playsVideo)
 }
 

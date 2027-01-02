@@ -265,13 +265,16 @@ func (d *Driver) OpenShowPrepared(ctx context.Context, t shows.Title, prepare fu
 				return err
 			}
 			if amErrorRe.Match(reply.stdout) || amErrorRe.Match(reply.stderr) {
-				return errAdb("the TV refused the show link")
+				return errAdb("the TV couldn't open " + ifInstalled(t))
 			}
 			return nil
 		})
 	}
 	return d.openShowLink(ctx, t, link, prepare)
 }
+
+// ifInstalled names a show's app for a TV that couldn't open it. Nothing looked first whether the app is there.
+func ifInstalled(t shows.Title) string { return t.Service + "; check that the app is installed" }
 
 // openShowLink opens a show through the remote. Remote v2 has no package field: link is the canonical one.
 func (d *Driver) openShowLink(ctx context.Context, t shows.Title, link string, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
@@ -281,6 +284,6 @@ func (d *Driver) openShowLink(ctx context.Context, t shows.Title, link string, p
 	}
 	defer s.Close()
 	return prepare(ctx, s, device.App{ID: apps.Find(t.Service).AndroidTV, Name: t.Service}, func(ctx context.Context) error {
-		return s.launch(ctx, link, "the saved show", nil)
+		return s.launch(ctx, link, ifInstalled(t), nil)
 	})
 }

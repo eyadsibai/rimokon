@@ -228,12 +228,15 @@ func (c *command) openShow(ctx context.Context, s shows.Title) int {
 			return code
 		}
 		// Not through beam youtube, which has no startup volume, and takes an ID like -abc for an option
+		said := false
 		if err := c.appWithStartupVolume(ctx, nil, device.App{ID: a.IDs(c.kind)[0], Name: s.Service}, func(ctx context.Context) error {
-			return p.PlayYouTube(ctx, s.ID, func(line string) { fmt.Fprintln(c.stdout, line) })
+			return p.PlayYouTube(ctx, s.ID, func(line string) { said = true; fmt.Fprintln(c.stdout, line) })
 		}); err != nil {
 			return c.say(err)
 		}
-		return 0
+		if said {
+			return 0
+		}
 	} else {
 		tv, code := c.connect(ctx, c.stderr)
 		if code != 0 {

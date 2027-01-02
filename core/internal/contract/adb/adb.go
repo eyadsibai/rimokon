@@ -69,6 +69,7 @@ func Main(args []string) (code int) {
 	if len(args) == 4 && args[2] == "shell" && args[3] == "sh" {
 		script, _ := io.ReadAll(os.Stdin)
 		appendTo("script", pyJSON([]string{string(script)}))
+		args[3] = string(script) // the TV runs what its shell reads
 	}
 	read := func(name, def string) string {
 		b, err := os.ReadFile(filepath.Join(d, name))

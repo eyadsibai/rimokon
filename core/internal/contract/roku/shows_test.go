@@ -51,6 +51,38 @@ func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
 	}
 }
 
+// A title is asked of its channel without looking whether the Roku has it. It answers 404 then.
+func TestShowNamesTheChannelThatTheRokuDoesNotHave(t *testing.T) {
+	h := newTV(t)
+	h.set(map[string]any{"apps": []map[string]string{{"id": "4242", "name": "Netflix Extras"}}})
+	for _, c := range []struct{ name, link, kind, says string }{
+		{"film", "https://www.netflix.com/title/814111000001", "movie", "the TV doesn't have Netflix"},
+		{"family", "https://www.netflix.com/title/814111000001", "", "this TV didn't list Netflix"},
+		{"clip", "https://youtu.be/dQw4w9WgXcQ", "", "the TV doesn't have YouTube"},
+		{"news", "https://watch.plex.tv/show/the-news", "", "the TV doesn't have Plex"},
+	} {
+		args := []string{"shows", "add", c.name}
+		if c.kind != "" {
+			args = append(args, "--kind", c.kind)
+		}
+		h.Input(c.link+"\n").Run("rimokon", args...).Want(0, "saved "+c.name+"\n", "")
+		h.Run("rimokon", "show", c.name).Want(1, "", "rimokon: "+c.says+"\n")
+	}
+	if sent := h.sim.State().Launches; len(sent) != 0 {
+		t.Errorf("something else opened: %v", sent)
+	}
+}
+
+// Every show says what was asked for, a clip too: its sender has nothing to say by itself.
+func TestShowOfAClipSaysThatItWasAskedFor(t *testing.T) {
+	h := newTV(t)
+	h.Input("https://youtu.be/dQw4w9WgXcQ\n").Run("rimokon", "shows", "add", "clip").Want(0, "saved clip\n", "")
+	h.Run("rimokon", "show", "clip").Want(0, "Asked YouTube to open it.\n", "")
+	if sent := h.sim.State().Launches; len(sent) != 1 || sent[0].ID != "837" || sent[0].Params.Get("contentId") != "dQw4w9WgXcQ" {
+		t.Errorf("sent %v", sent)
+	}
+}
+
 // Roku's own names for the channels differ from the services': "Disney Plus", "Plex - Free Movies & TV".
 func TestShowOpensEachServicesOwnChannel(t *testing.T) {
 	h := newTV(t)

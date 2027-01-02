@@ -78,7 +78,7 @@ func (s *Sim) launchPoints() []app {
 	if s.opts.DottedAppName {
 		points = append(slices.Clip(points), app{"com.example.watcha.tv.extra", "Another app"}, app{"com.example.watcha", "Watcha.TV Films"})
 	}
-	return points
+	return slices.DeleteFunc(slices.Clone(points), func(a app) bool { return a.id == s.more.removed })
 }
 
 func randomHex(n int) string {

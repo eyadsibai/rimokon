@@ -43,7 +43,7 @@ func TestShowOfYouTubeOnASamsungHasTheStartupVolume(t *testing.T) {
 	h := newTV(t)
 	h.File(config, h.read(config)+savedShows+"[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.living]\napp_startup={\"111299001912\"=20}\n", 0o600)
 	h.sim.Set(to{"volume": 45})
-	h.Beam("show", "clip").Want(0, "", "")
+	h.Beam("show", "clip").Want(0, "Asked YouTube to open it.\n", "")
 	h.wantLaunches(playsVideo)
 	if v := h.state().Volume; v != 20 {
 		t.Errorf("volume %d, want 20", v)
