@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // What beam setup saves: tvcommon.py's add_tv, add_speaker and set_tv_field. And the way back:
@@ -360,7 +361,7 @@ func (b *Before) Restore() error {
 
 func (f fileBefore) restore(tv string, use bool) error {
 	text, mode, err := readText(f.path)
-	if err != nil || text == f.text && exists(f.path) == f.there {
+	if err != nil || text == f.text && textfmt.Exists(f.path) == f.there {
 		return err
 	}
 	if f.toml {

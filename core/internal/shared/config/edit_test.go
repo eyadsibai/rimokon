@@ -7,13 +7,15 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // TestForgetTVWithoutKeysDir: a keys folder that isn't there counts as empty.
 func TestForgetTVWithoutKeysDir(t *testing.T) {
 	sandbox(t)
 	write(t, ConfigFile(), "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n")
-	if exists(KeysDir()) {
+	if textfmt.Exists(KeysDir()) {
 		t.Fatal("keys dir already exists")
 	}
 	name, err := ForgetTV("den")
@@ -67,8 +69,8 @@ func TestForgetTVUnreadableKeysDir(t *testing.T) {
 		if got := read(t, ConfigFile()); got != "default = 'den_2'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n" {
 			t.Errorf("config after retry:\n%s", got)
 		}
-		if exists(denKey) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys after retry: den=%v den_2=%q", exists(denKey), read(t, otherKey))
+		if textfmt.Exists(denKey) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys after retry: den=%v den_2=%q", textfmt.Exists(denKey), read(t, otherKey))
 		}
 	})
 
@@ -152,8 +154,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if strings.Contains(read(t, LearnedFile()), "BEAM_TV_den") {
 			t.Errorf("learned after retry:\n%s", read(t, LearnedFile()))
 		}
-		if exists(denKey) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys after retry: den=%v den_2=%q", exists(denKey), read(t, otherKey))
+		if textfmt.Exists(denKey) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys after retry: den=%v den_2=%q", textfmt.Exists(denKey), read(t, otherKey))
 		}
 	})
 
@@ -173,8 +175,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if got := read(t, ConfigFile()); got != conf {
 			t.Errorf("config not restored:\n%s", got)
 		}
-		if !exists(stuck) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys changed: stuck=%v den_2=%q", exists(stuck), read(t, otherKey))
+		if !textfmt.Exists(stuck) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys changed: stuck=%v den_2=%q", textfmt.Exists(stuck), read(t, otherKey))
 		}
 
 		if err := os.Remove(stuck); err != nil {
@@ -186,8 +188,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if got := read(t, ConfigFile()); got != "default = 'den_2'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n" {
 			t.Errorf("config after retry:\n%s", got)
 		}
-		if exists(denKey) || read(t, otherKey) != "other-secret" {
-			t.Errorf("keys after retry: den=%v den_2=%q", exists(denKey), read(t, otherKey))
+		if textfmt.Exists(denKey) || read(t, otherKey) != "other-secret" {
+			t.Errorf("keys after retry: den=%v den_2=%q", textfmt.Exists(denKey), read(t, otherKey))
 		}
 	})
 
@@ -213,7 +215,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if err == nil || err.Error() != "can't remove "+k2+": busy; fix that and run rimokon forget again" {
 			t.Fatalf("err = %v", err)
 		}
-		if exists(ConfigFile()) {
+		if textfmt.Exists(ConfigFile()) {
 			t.Errorf("newly created config left behind:\n%s", read(t, ConfigFile()))
 		}
 		if got := read(t, LearnedFile()); got != onlyLearned {
@@ -230,8 +232,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if read(t, ConfigFile()) != "default = 'den_2'\n" || strings.Contains(read(t, LearnedFile()), "BEAM_TV_den=") {
 			t.Errorf("after retry: config=%q learned=%q", read(t, ConfigFile()), read(t, LearnedFile()))
 		}
-		if exists(k1) || exists(k2) || read(t, other) != "other" {
-			t.Errorf("keys after retry: k1=%v k2=%v other=%q", exists(k1), exists(k2), read(t, other))
+		if textfmt.Exists(k1) || textfmt.Exists(k2) || read(t, other) != "other" {
+			t.Errorf("keys after retry: k1=%v k2=%v other=%q", textfmt.Exists(k1), textfmt.Exists(k2), read(t, other))
 		}
 	})
 
@@ -255,8 +257,8 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if err := os.Chmod(KeysDir(), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if name, err := ForgetTV("d"); err != nil || name != "den" || exists(denKey) {
-			t.Fatalf("retry = %q, %v; key=%v", name, err, exists(denKey))
+		if name, err := ForgetTV("d"); err != nil || name != "den" || textfmt.Exists(denKey) {
+			t.Fatalf("retry = %q, %v; key=%v", name, err, textfmt.Exists(denKey))
 		}
 	})
 

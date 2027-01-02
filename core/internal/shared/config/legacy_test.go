@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func TestLegacyOrdinaryNamesAreNotSecrets(t *testing.T) {
@@ -188,7 +190,7 @@ func TestInterruptedLegacyMigration(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer cmd.Process.Kill()
-			for deadline := time.Now().Add(10 * time.Second); !exists(ready); {
+			for deadline := time.Now().Add(10 * time.Second); !textfmt.Exists(ready); {
 				if time.Now().After(deadline) {
 					t.Fatal("converter did not stage the document")
 				}
@@ -204,7 +206,7 @@ func TestInterruptedLegacyMigration(t *testing.T) {
 			if read(t, legacyFile()) != old {
 				t.Fatal("converter changed the backup")
 			}
-			if exists(ConfigFile()) != (phase == "after") {
+			if textfmt.Exists(ConfigFile()) != (phase == "after") {
 				t.Fatal("unexpected publication at interruption")
 			}
 			if err := MigrateLegacy(false, io.Discard, io.Discard); (err == nil) != (phase == "before") {
@@ -334,7 +336,7 @@ func TestTheMoveTakesTheLock(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if read(t, legacyFile()) != old || !exists(ConfigFile()) {
+	if read(t, legacyFile()) != old || !textfmt.Exists(ConfigFile()) {
 		t.Fatal("conversion modified its source or did not publish")
 	}
 }
@@ -434,7 +436,7 @@ func TestLegacyEmptyTVFieldsMustNotReactivateLearned(t *testing.T) {
 			if err := MigrateLegacy(true, &printed, io.Discard); err != nil {
 				t.Fatal(err)
 			}
-			if exists(ConfigFile()) {
+			if textfmt.Exists(ConfigFile()) {
 				t.Fatal("print created config.toml")
 			}
 			if err := MigrateLegacy(false, io.Discard, io.Discard); err != nil {
@@ -472,7 +474,7 @@ func TestLegacyEmptyPortsAreRefusedByName(t *testing.T) {
 				if err := MigrateLegacy(print, &out, io.Discard); err == nil || err.Error() != want || out.Len() != 0 {
 					t.Fatalf("want %q and no output, got %v, %q", want, err, out.String())
 				}
-				if exists(ConfigFile()) || read(t, legacyFile()) != old {
+				if textfmt.Exists(ConfigFile()) || read(t, legacyFile()) != old {
 					t.Fatal("failed conversion published or changed settings")
 				}
 			}
@@ -489,7 +491,7 @@ func TestLegacyTOMLInOldFileGivesPlacementHint(t *testing.T) {
 	if err := MigrateLegacy(true, &out, io.Discard); err == nil || err.Error() != want || out.Len() != 0 {
 		t.Fatalf("want %q and no output, got %v, %q", want, err, out.String())
 	}
-	if exists(ConfigFile()) || read(t, legacyFile()) != old {
+	if textfmt.Exists(ConfigFile()) || read(t, legacyFile()) != old {
 		t.Fatal("converter changed the source or created a destination")
 	}
 }

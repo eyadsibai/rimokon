@@ -19,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
 )
@@ -197,7 +198,7 @@ func (r *relay) home(to *url.URL) bool {
 }
 
 func sameHost(h, to *url.URL) bool {
-	if h.Hostname() == "" || asciiLower(h.Hostname()) != asciiLower(to.Hostname()) {
+	if h.Hostname() == "" || textfmt.ASCIILower(h.Hostname()) != textfmt.ASCIILower(to.Hostname()) {
 		return false
 	}
 	return samePort(h, to)
@@ -206,16 +207,6 @@ func sameHost(h, to *url.URL) bool {
 func samePort(h, to *url.URL) bool {
 	return h.Scheme == to.Scheme && portOf(h) == portOf(to) ||
 		h.Scheme == "http" && portOf(h) == "80" && to.Scheme == "https" && portOf(to) == "443"
-}
-
-func asciiLower(s string) string {
-	b := []byte(s)
-	for i, c := range b {
-		if c >= 'A' && c <= 'Z' {
-			b[i] = c + 'a' - 'A'
-		}
-	}
-	return string(b)
 }
 
 func portOf(u *url.URL) string {

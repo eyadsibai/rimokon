@@ -5,6 +5,8 @@ import (
 	"os"
 	"slices"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func TestOffRestoresTheAppAfterMoonlightCouldNotReopen(t *testing.T) {
@@ -24,7 +26,7 @@ func TestOffRestoresTheAppAfterMoonlightCouldNotReopen(t *testing.T) {
 	if code := again(s).Run(ctx, []string{"off"}); code != 0 || w.app != "netflix" {
 		t.Fatalf("off: exit %d, TV shows %q; want Netflix restored; output %q", code, w.app, out)
 	}
-	if exists(s.appFile()) || exists(s.closedFile()) {
+	if textfmt.Exists(s.appFile()) || textfmt.Exists(s.closedFile()) {
 		t.Error("off kept the TV restore notes")
 	}
 }
@@ -79,7 +81,7 @@ func TestOffRecordsTheCloseBeforeItCanBeInterrupted(t *testing.T) {
 	if code := again(s).Run(context.Background(), []string{"off"}); code != 0 || w.app != "netflix" {
 		t.Fatalf("next off: exit %d, TV shows %q; want Netflix restored; output %q", code, w.app, out)
 	}
-	if exists(s.appFile()) || exists(s.closedFile()) {
+	if textfmt.Exists(s.appFile()) || textfmt.Exists(s.closedFile()) {
 		t.Error("the next off kept the TV restore notes")
 	}
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var (
@@ -294,7 +295,7 @@ func (s *Screen) dropMonitor(ctx context.Context) {
 	}
 	if out == "" && ok { // else it may still be there: off can try again
 		os.Remove(s.outFile())
-	} else if own, _, _ := s.own(); ctx.Err() == nil && exists(s.outFile()) {
+	} else if own, _, _ := s.own(); ctx.Err() == nil && textfmt.Exists(s.outFile()) {
 		s.warn("couldn't remove the monitor %s (rimokon screen off tries again)", own)
 	}
 }
