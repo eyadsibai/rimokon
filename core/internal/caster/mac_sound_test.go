@@ -98,7 +98,7 @@ while IFS='"' read -r call name _ source _; do
 done <Package.swift`,
 	})
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+path)
-	for _, name := range []string{"build-app.sh", "Package.swift", "AppIcon.png"} {
+	for _, name := range []string{"build-app.sh", "Package.swift", "AppIcon.png", "Sound.entitlements"} {
 		b, err := os.ReadFile(filepath.Join(macos, name))
 		if err != nil {
 			t.Fatal(err)
@@ -129,20 +129,28 @@ done <Package.swift`,
 	if st, err := os.Stat(program); err == nil && st.Mode()&0o100 == 0 {
 		t.Errorf("%s can't be started: %s", program, st.Mode())
 	}
-	// It's for that macOS, shows nothing in the Dock, and macOS has words to ask with, or it would only hear silence
-	if says["LSMinimumSystemVersion"] != oldest || says["LSUIElement"] != "true" || says["NSAudioCaptureUsageDescription"] == "" {
+	// It's for the app's macOS, as `rimokon voice` needs no newer one. It shows nothing in the Dock, and macOS has words to
+	// ask with, or it would only hear silence
+	if says["LSMinimumSystemVersion"] != plist(t, filepath.Join(app, "../../Info.plist"))["LSMinimumSystemVersion"] || says["LSUIElement"] != "true" ||
+		says["NSAudioCaptureUsageDescription"] == "" || says["NSMicrophoneUsageDescription"] == "" {
 		t.Errorf("macOS is told %q", says)
 	}
 	// What's inside an app is signed before it, as the signature of the whole covers it
 	var signed []string
 	for _, line := range ran() {
 		if what, ok := strings.CutPrefix(line, "codesign "); ok {
-			_, what, _ = strings.Cut(what, " build/")
+			how, what, _ := strings.Cut(what, " build/")
 			signed = append(signed, what)
+			if microphone := strings.HasSuffix(how, " --entitlements Sound.entitlements"); microphone != (what == macsound.App) {
+				t.Errorf("%s is signed with %s", what, how)
+			}
 		}
 	}
 	if whole, _, _ := strings.Cut(macsound.App, "/"); !slices.Equal(signed, []string{macsound.App, whole}) {
 		t.Errorf("signed in this order: %q", signed)
+	}
+	if may := plist(t, filepath.Join(macos, "Sound.entitlements")); may["com.apple.security.device.audio-input"] != "true" {
+		t.Errorf("it's allowed %q", may)
 	}
 	// No Mac of the tests has a macOS that old, so the program's own limit is read
 	main, err := os.ReadFile(filepath.Join(macos, "Sources/Sound/main.swift"))
