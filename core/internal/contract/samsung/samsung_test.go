@@ -30,9 +30,9 @@ func TestMain(m *testing.M) { contract.Main(m, nil) }
 const (
 	mac     = samsung.DefaultMAC
 	tv      = samsung.DefaultName + " " + samsung.DefaultModel
-	on      = "tv:      " + tv + "\npower:   on\nvolume: 15\n"
+	on      = "tv:      " + tv + "\npower:   on\nvolume:  15\n"
 	standby = "tv:      " + tv + "\npower:   standby\n"
-	woken   = "wake packet sent (needs TV setting: General > Network > Expert Settings > Power On with Mobile)\n"
+	woken   = "wake packet sent (needs TV setting: General or Connection > Network > Expert Settings > Power On with Mobile)\n"
 	prompt  = "Accept the prompt on the TV...\n"
 	noWOL   = "BEAM_TEST_NO_WOL=1" // the wake packet is made, not sent
 	nowhere = "127.0.0.9"          // a loopback address nothing answers on
@@ -211,15 +211,26 @@ func name(args []string) string { return strings.Join(args, " ") }
 // Words beam says in more than one test.
 
 func notReachable(host string) string {
-	return "samsungtv: TV at " + host + " not reachable. Is it on? Try: rimokon on\n"
+	return "beam: TV at " + host + " not reachable. Is it on? Try: rimokon on\n"
 }
 
 // didntTake is a pattern: why is one for the reason.
 func didntTake(host, why string) string {
-	return `samsungtv: TV at ` + regexp.QuoteMeta(host) + ` didn't take the key press \(` + why + `\)\. Is it on and paired\?\n`
+	return `beam: TV at ` + regexp.QuoteMeta(host) + ` didn't take the key press \(` + why + `\)\. Is it on and paired\?\n`
 }
 
-func doesntHave(app string) string { return "samsungtv: the TV doesn't have " + app + "\n" }
+// deviceList is where the TV has the computers it was asked about: one that it was told No to stays refused there.
+const deviceList = "remove Beam from the TV's Settings > General or Connection > External Device Manager > Device Connect Manager > Device List"
+
+// refuses and unasked are what to do about a TV that was told No, and about a prompt that nobody answered.
+const (
+	refuses = " ({'event': 'ms.channel.unauthorized', 'from': 'host'}). It refuses this computer: " + deviceList +
+		", then run: rimokon -t living pair\n"
+	unasked = " ({'event': 'ms.channel.timeOut', 'from': 'host'}). Try again and accept the prompt on the TV. If it shows none, " + deviceList +
+		", then run: rimokon -t living pair\n"
+)
+
+func doesntHave(app string) string { return "beam: the TV doesn't have " + app + "\n" }
 
 func cant(what string) string { return "beam: the living (samsung) can't " + what + "\n" }
 

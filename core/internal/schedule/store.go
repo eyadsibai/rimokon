@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/message"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
@@ -291,12 +292,12 @@ func active(rows []Record) bool {
 }
 func (s Store) Change(ctx context.Context, id string, remove bool, stop func(removeUnits bool) error) error {
 	if !idPattern.MatchString(id) {
-		return errors.New("no schedule with that ID")
+		return exitcode.Wrong("no schedule with that ID")
 	}
 	return s.locked(ctx, func(rows []Record) error {
 		idx := slices.IndexFunc(rows, func(r Record) bool { return r.ID == id })
 		if idx < 0 {
-			return errors.New("no schedule with that ID")
+			return exitcode.Wrong("no schedule with that ID")
 		}
 		if remove {
 			rows = slices.Delete(rows, idx, idx+1)

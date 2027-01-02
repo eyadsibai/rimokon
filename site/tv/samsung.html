@@ -48,7 +48,7 @@
   <div class="which">
    <h1 id="name">Samsung</h1>
    <p>Samsung TVs with Tizen, from 2016 or newer. An older one gets no remote, but it may still take casts, like <a href="dlna.html">other TVs with DLNA</a>.</p>
-   <p>Tested with a simulator of Samsung’s remote control, not yet on a real TV.</p>
+   <p>Tested with a simulator of Samsung’s remote control, not yet on a real TV. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/testing-on-a-real-tv.md#a-samsung-tv">What to try on yours</a></p>
    <div class="actions"><a class="go" href="../#install">Install Rimokon</a></div>
   </div>
   <div class="answers">
@@ -75,7 +75,7 @@
   <div>
    <h2 id="switch">Switch on first</h2>
    <dl class="settings">
-    <div><dt>Power On with Mobile</dt><dd>In General &gt; Network &gt; Expert Settings. Rimokon needs it to turn the TV on.</dd></div>
+    <div><dt>Power On with Mobile</dt><dd>In General or Connection &gt; Network &gt; Expert Settings. Rimokon needs it to turn the TV on.</dd></div>
    </dl>
   </div>
   <div class="pairing">
@@ -118,7 +118,7 @@
   <div>
    <h2 id="wrong">If something’s wrong</h2>
    <h3>The TV doesn’t ask</h3>
-   <p>Open Settings &gt; General &gt; External Device Manager &gt; Device Connect Manager &gt; Device List on the TV and remove Beam. Then run <code>rimokon pair</code>.</p>
+   <p>Open Settings &gt; General or Connection &gt; External Device Manager &gt; Device Connect Manager &gt; Device List on the TV and remove Beam. Then run <code>rimokon pair</code>.</p>
    <h3>The TV doesn’t turn on</h3>
    <p>Check Power On with Mobile, above. Rimokon also needs the TV’s MAC address, which <code>rimokon setup</code> saves while the TV is on.</p>
    <h3>“another device answers at the TV’s address”</h3>

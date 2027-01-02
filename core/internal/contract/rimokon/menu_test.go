@@ -48,7 +48,7 @@ func TestMenu_Print(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.Beam("menu", "print").Want(0, rows(t), "")
-	h.Beam("menu", "print", "more").Want(0, rows(t), "") // the rest is never looked at
+	h.Beam("menu", "print", "more").Want(2, "", "beam: usage: rimokon menu [install|remove]\n")
 
 	if _, err := os.Stat(h.Path(".config/omarchy")); !os.IsNotExist(err) {
 		t.Errorf("print made the menu's folder: %v", err)
@@ -133,7 +133,7 @@ func TestMenu_RemoveWithNothingThere(t *testing.T) {
 func TestMenu_Refused(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	h.Beam("menu", "add").Want(1, "", "beam: usage: rimokon menu [install|remove]\n")
+	h.Beam("menu", "add").Want(2, "", "beam: usage: rimokon menu [install|remove]\n")
 	// No line ends with a brace: nothing is written. (Only that's looked at: a file whose last
 	// brace is inside isn't refused, and the rows go before that line.)
 	for _, text := range []string{"{\n  \"music\": 1\n", "{\n  \"x\": {},\n"} {
@@ -253,8 +253,8 @@ func TestMenu_TheLog(t *testing.T) {
 	h := contract.New(t)
 	h.Beam("menu", "install").Want(0, added, "")
 	logLine(t, h, regexp.QuoteMeta("beam INFO [")+`\d+\] menu install: exit 0 in \S+`)
-	h.Beam("menu", "add").Want(1, "", "beam: usage: rimokon menu [install|remove]\n")
-	logLine(t, h, regexp.QuoteMeta("beam ERROR [")+`\d+\] menu add: exit 1 in \S+: usage: rimokon menu \[install\|remove\]`)
+	h.Beam("menu", "add").Want(2, "", "beam: usage: rimokon menu [install|remove]\n")
+	logLine(t, h, regexp.QuoteMeta("beam ERROR [")+`\d+\] menu add: exit 2 in \S+: usage: rimokon menu \[install\|remove\]`)
 }
 
 type menuItem struct{ When, Checked, Action string }

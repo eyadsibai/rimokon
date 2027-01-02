@@ -74,7 +74,7 @@ func TestSpeaker_TVVolumeIsTheCast(t *testing.T) {
 		out  string
 	}{
 		{[]string{"tv", "vol"}, "30\n"},
-		{[]string{"tv", "vol", "20"}, "20\n"},
+		{[]string{"tv", "vol", "20"}, ""},
 		{[]string{"kitchen", "tv", "vol"}, "20\n"},
 		{[]string{"tv", "mute"}, ""},
 	} {

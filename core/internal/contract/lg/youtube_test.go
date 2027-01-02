@@ -17,7 +17,7 @@ import (
 const (
 	fast     = "LGTV_YT_SETTLE=0"
 	searched = "the results are on the TV: pick one with the arrows\n"
-	notOn    = "lgtv: the TV doesn't answer; is it on?\n"
+	notOn    = "beam: the TV doesn't answer; is it on?\n"
 	waking   = "the TV is off: turning it on\n"
 )
 
@@ -178,7 +178,7 @@ func TestYouTubeSearch_QuickStartStandbyGivenByLgtvHostIsntWoken(t *testing.T) {
 	h.tvs("living", tvSettings("living", "lg", nowhere, "mac = '"+mac+"'"))
 	h.sim.Set(to{"quick_start": true, "power": "Active Standby"})
 	h.yt().with(noWOL, "LGTV_HOST="+h.host).Beam("youtube", "search", "--on-tv", "rain").Want(1, "",
-		prompt+"lgtv: Wake-on-LAN needs the MAC address of the TV at "+h.host+
+		prompt+"beam: Wake-on-LAN needs the MAC address of the TV at "+h.host+
 			", which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
 	if got := h.state().Launches; len(got) != 0 {
 		t.Errorf("launched %v", got)
@@ -204,7 +204,7 @@ func TestYouTubeSearch_Usage(t *testing.T) {
 		args  []string
 		stdin string
 	}{{[]string{"--on-tv"}, ""}, {[]string{"--on-tv", "--stdin"}, "  \n"}, {[]string{"--stdin", "x"}, "y\n"}, {nil, ""}} {
-		h.yt().input(c.stdin).Beam(append([]string{"youtube", "search"}, c.args...)...).Want(1, "", usage)
+		h.yt().input(c.stdin).Beam(append([]string{"youtube", "search"}, c.args...)...).Want(2, "", usage)
 	}
 	if got := h.state().Launches; len(got) != 0 {
 		t.Errorf("launched %v", got)
@@ -333,16 +333,16 @@ func TestYouTubeSearch_OtherKindsOfTVSayOnTheTVIsntSupported(t *testing.T) {
 	h := newTV(t)
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("sam", "samsung", "127.0.0.9"), tvSettings("cc", "chromecast", "127.0.0.9"), tvSettings("box", "dlna", "127.0.0.9"))
 	for _, c := range [][2]string{{"sam", "samsung"}, {"cc", "chromecast"}, {"box", "dlna"}} {
-		h.yt().Beam(c[0], "youtube", "search", "--on-tv", "rain").Want(2, "", "beam: YouTube search on the TV isn't supported for "+
-			c[1]+" TVs (LG only); without --on-tv it lists the results here\n")
+		h.yt().Beam(c[0], "youtube", "search", "--on-tv", "rain").Want(2, "", "beam: the "+c[0]+" ("+c[1]+
+			") can't show a YouTube search on its screen; without --on-tv it's listed here\n")
 	}
 }
 
 func TestYouTubeSearch_AVideoGoesToLgtvYouTube(t *testing.T) {
 	// Playing goes over DIAL and YouTube's servers (not here): its errors show the route
 	h := newTV(t)
-	h.yt().input("https://example.com/x?token=s3cret\n").Beam("youtube", "--stdin").Want(1, "",
-		"lgtv: can't find a YouTube video id in the link\n")
+	h.yt().input("https://example.com/x?token=s3cret\n").Beam("youtube", "--stdin").Want(2, "",
+		"beam: can't find a YouTube video id in the link\n")
 	h.sim.Set(to{"power": "off"})
 	h.yt().Beam("youtube", "https://youtu.be/dQw4w9WgXcQ").Want(1, "", notOn)
 }

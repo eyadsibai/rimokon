@@ -15,12 +15,19 @@ import (
 // says of it, a shell's: "$n" is its number, "$l" the line, and "sent" says that it was sent.
 func answering(t *testing.T, b *Beam, does string) (lines func() []string) {
 	t.Helper()
+	return beginning(t, b, "", does)
+}
+
+// beginning is answering, with this shell line before it reads any.
+func beginning(t *testing.T, b *Beam, first, does string) (lines func() []string) {
+	t.Helper()
 	dir := t.TempDir()
 	beam, out := filepath.Join(dir, "beam"), filepath.Join(dir, "out")
 	b.Path = func() string { return beam }
 	script := `#!/bin/sh
 sent() { echo "{\"id\": $n, \"sent\": true}"; }
 not() { echo "{\"id\": $n, \"sent\": false$1}"; }
+` + first + `
 while read -r q l; do
   n="${q#@}"; age="${n#*:}"; n="${n%%:*}"
   case "$age" in *:open) l="$l (open)";; esac

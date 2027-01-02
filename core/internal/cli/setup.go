@@ -67,12 +67,12 @@ func (b *beam) setup(ctx context.Context, args []string) int {
 			renewYes = true
 			continue
 		}
-		if want != "" {
+		if want != "" || isOption(arg) {
 			return b.die("usage: rimokon setup [ip] [--yes]")
 		}
 		var err error
 		if want, err = wanted(arg); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 	}
 	return b.withSetupUndo(ctx, func(ctx context.Context) int {
@@ -258,7 +258,7 @@ func (b *beam) onHDMI(ctx context.Context) []discover.Device {
 		return nil
 	}
 	var out bytes.Buffer
-	if err := drv.(device.ToolCommander).ToolCommand(ctx, "find", []string{"--json"}, &out); err != nil {
+	if err := drv.(device.OwnCommander).OwnCommand(ctx, "find", []string{"--json"}, &out); err != nil {
 		return nil
 	}
 	var adapters []struct {

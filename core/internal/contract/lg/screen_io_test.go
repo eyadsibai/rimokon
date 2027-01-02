@@ -13,11 +13,11 @@ import (
 
 const (
 	screenURL        = "https://example.com/watch?v=1&t=2"
-	screenTypeUsage  = "lgtv: usage: rimokon tv type [--enter] <text> | --stdin   (with the TV's keyboard open)\n"
-	screenOpenUsage  = "lgtv: usage: rimokon tv open <url> | --stdin\n"
-	screenGridUsage  = "lgtv: usage: rimokon tv gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)\n"
-	screenEmptyInput = "lgtv: nothing came on stdin\n"
-	screenNoKeyboard = "lgtv: warning: the TV's system keyboard isn't open. Apps like Plex, YouTube, Prime Video and " +
+	screenTypeUsage  = "beam: usage: rimokon tv type [--enter] <text> | --stdin   (with the TV's keyboard open)\n"
+	screenOpenUsage  = "beam: usage: rimokon tv open <url> | --stdin\n"
+	screenGridUsage  = "beam: usage: rimokon tv gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)\n"
+	screenEmptyInput = "beam: nothing came on stdin\n"
+	screenNoKeyboard = "beam: warning: the TV's system keyboard isn't open. Apps like Plex, YouTube, Prime Video and " +
 		"Shahid draw their own letter grid, which only takes arrow keys; typing reaches the grey webOS " +
 		"keyboard (Web Browser, home search, some apps). For Plex, Prime Video and Shahid use: " +
 		"rimokon tv gridtype <text>; for YouTube: rimokon tv ytsearch / rimokon tv youtube.\n"
@@ -44,12 +44,12 @@ func TestScreenKeysAndNotify(t *testing.T) {
 	if s := h.state(); s.Volume != 13 || s.App != "com.webos.app.home" {
 		t.Errorf("key volumeup home: volume %d, app %q", s.Volume, s.App)
 	}
-	h.Beam("tv", "key").Want(1, "", "lgtv: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n")
+	h.Beam("tv", "key").Want(2, "", "beam: usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|EXIT|MENU|INFO|VOLUMEUP|... (several allowed)\n")
 	h.Beam("tv", "notify", "dinner", "is", "ready").Want(0, "", "")
 	if got := h.state().Toasts; !slices.Equal(got, []string{"dinner is ready"}) {
 		t.Errorf("toasts = %q", got)
 	}
-	h.Beam("tv", "notify").Want(1, "", notifyUsage)
+	h.Beam("tv", "notify").Want(2, "", notifyUsage)
 }
 
 func TestScreenTyping(t *testing.T) {
@@ -74,14 +74,14 @@ func TestScreenTyping(t *testing.T) {
 		if got := h.state().Text; got != "hi" {
 			h.t.Errorf("typed without keyboard: %q", got)
 		}
-		h.Beam(typing...).Want(1, "", screenTypeUsage)
+		h.Beam(typing...).Want(2, "", screenTypeUsage)
 		h.sim.Set(to{"clear": true, "text": "", "keyboard": true})
 		h.input("hello world\n").Beam(screenCommand(typing, "--enter", "--stdin")...).Want(0, "", "")
 		if s := h.state(); s.Text != "hello world" || !slices.Equal(s.Keys, []string{"ENTER"}) {
 			h.t.Errorf("typed from stdin: %q with keys %q", s.Text, s.Keys)
 		}
 		h.input("").Beam(screenCommand(typing, "--stdin")...).Want(1, "", screenEmptyInput)
-		h.input("x\n").Beam(screenCommand(typing, "--stdin", "more")...).Want(1, "", screenTypeUsage)
+		h.input("x\n").Beam(screenCommand(typing, "--stdin", "more")...).Want(2, "", screenTypeUsage)
 		h.sim.Set(to{"clear": true, "text": ""})
 		h.input("dune \n").Beam(screenCommand(typing, "--stdin")...).Want(0, "", "")
 		h.input("part two\r\n").Beam(screenCommand(typing, "--stdin")...).Want(0, "", "")
@@ -89,29 +89,29 @@ func TestScreenTyping(t *testing.T) {
 			h.t.Errorf("successive stdin inputs typed %q", got)
 		}
 		h.sim.Set(to{"errors": to{"ssap://com.webos.service.ime/insertText": screenDenied}})
-		h.Beam(screenCommand(typing, "hi")...).Want(1, "", "lgtv: type failed: "+screenDenied+"\n")
+		h.Beam(screenCommand(typing, "hi")...).Want(1, "", "beam: type failed: "+screenDenied+"\n")
 	})
 }
 
 func TestScreenGridTyping(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		grid := screenCommand(prefix, "gridtype")
-		h.Beam(screenCommand(grid, "hello")...).Want(1, "", "lgtv: the app on screen (com.webos.app.livetv) isn't one whose letter grid I know: Plex, Prime Video, Shahid\n")
+		h.Beam(screenCommand(grid, "hello")...).Want(1, "", "beam: the app on screen (com.webos.app.livetv) isn't one whose letter grid I know: Plex, Prime Video, Shahid\n")
 		if got := h.state().Keys; len(got) != 0 {
 			h.t.Errorf("keys sent for unknown app: %q", got)
 		}
 		for _, app := range []struct{ id, title string }{{"cdp-30", "Plex"}, {"amazon", "Prime Video"}} {
 			h.sim.Set(to{"app": app.id, "clear": true})
-			want := "lgtv: open " + app.title + "'s search first: its letter grid isn't on the screen\n"
+			want := "beam: open " + app.title + "'s search first: its letter grid isn't on the screen\n"
 			h.Beam(screenCommand(grid, "hello")...).Want(1, "", want)
 			h.Beam(screenCommand(grid, "--replace", "hello")...).Want(1, "", want)
 			if got := h.state().Keys; len(got) != 0 {
 				h.t.Errorf("keys sent without the %s grid: %q", app.title, got)
 			}
 		}
-		h.Beam(grid...).Want(1, "", screenGridUsage)
+		h.Beam(grid...).Want(2, "", screenGridUsage)
 		h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": screenDenied}})
-		h.Beam(screenCommand(grid, "x")...).Want(1, "", "lgtv: gridtype failed: "+screenDenied+"\n")
+		h.Beam(screenCommand(grid, "x")...).Want(1, "", "beam: gridtype failed: "+screenDenied+"\n")
 	})
 }
 
@@ -132,17 +132,17 @@ func TestScreenOpen(t *testing.T) {
 			}
 		}
 		h.sim.Set(to{"clear": true})
-		h.Beam(open...).Want(1, "", screenOpenUsage)
-		h.Beam(screenCommand(open, "a", "b")...).Want(1, "", screenOpenUsage)
-		h.input("").Beam(screenCommand(open, "--stdin", "a")...).Want(1, "", screenOpenUsage)
+		h.Beam(open...).Want(2, "", screenOpenUsage)
+		h.Beam(screenCommand(open, "a", "b")...).Want(2, "", screenOpenUsage)
+		h.input("").Beam(screenCommand(open, "--stdin", "a")...).Want(2, "", screenOpenUsage)
 		h.input("").Beam(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
 		h.input("  \n").Beam(screenCommand(open, "--stdin")...).Want(1, "", screenEmptyInput)
-		h.input("\xff\n").Beam(screenCommand(open, "--stdin")...).Want(1, "", "lgtv: what came on stdin isn't UTF-8 text\n")
+		h.input("\xff\n").Beam(screenCommand(open, "--stdin")...).Want(1, "", "beam: what came on stdin isn't UTF-8 text\n")
 		if got := h.state().Launches; len(got) != 0 {
 			h.t.Errorf("invalid open arguments launched %+v", got)
 		}
 		h.sim.Set(to{"errors": to{"ssap://system.launcher/open": screenDenied}})
-		h.Beam(screenCommand(open, screenURL)...).Want(1, "", "lgtv: open failed: "+screenDenied+"\n")
+		h.Beam(screenCommand(open, screenURL)...).Want(1, "", "beam: open failed: "+screenDenied+"\n")
 	})
 }
 
@@ -155,8 +155,8 @@ func TestScreenMediaKeys(t *testing.T) {
 		t.Errorf("media = %q", got)
 	}
 	h.sim.Set(to{"errors": to{"ssap://media.controls/fastForward": screenDenied}, "unanswered": []string{"ssap://media.controls/pause"}})
-	h.Beam("ff").Want(1, "", "lgtv: ff failed: "+screenDenied+"\n")
-	h.Beam("pause").Want(1, "", "lgtv: pause failed: the TV didn't answer\n")
+	h.Beam("ff").Want(1, "", "beam: ff failed: "+screenDenied+"\n")
+	h.Beam("pause").Want(1, "", "beam: pause failed: the TV didn't answer\n")
 }
 
 func TestScreenPairAgain(t *testing.T) {
@@ -174,9 +174,9 @@ func TestScreenPairAgain(t *testing.T) {
 	if info.Mode().Perm() != 0o600 || !regexp.MustCompile("^[0-9a-f]{32}\n?$").Match(data) {
 		t.Error("pair did not save a 32-character hexadecimal key with mode 0600")
 	}
-	h.Beam("vol").Want(0, "volume:  12 \n", "")
+	h.Beam("vol").Want(0, "12\n", "")
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("pair").Want(1, "", prompt+"lgtv: pairing refused: 403 User denied access\n"+
+	h.Beam("pair").Want(1, "", prompt+"beam: pairing refused: 403 User denied access\n"+
 		"The TV refused this computer.\nTry: run it again and choose Yes on the TV.\n")
 	before = h.state().Prompts
 	for _, args := range [][]string{{"pair", "127.0.0.9"}, {"tv", "pair", "127.0.0.9"}} {
@@ -189,14 +189,19 @@ func TestScreenPairAgain(t *testing.T) {
 	h.Beam("pair").Want(0, "paired.\n", prompt)
 }
 
-func TestScreenTVOffBeforeUsage(t *testing.T) {
+func TestScreenUsageBeforeTheTVIsOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
 	for _, args := range [][]string{
-		{"open", "https://example.com"}, {"open"}, {"type", "hi"}, {"type"}, {"gridtype", "x"}, {"gridtype"},
-		{"shot"}, {"shot", "x.gif"}, {"peek", "soon"}, {"play"}, {"rew"},
+		{"open", "https://example.com"}, {"type", "hi"}, {"gridtype", "x"}, {"shot"}, {"play"}, {"rew"},
 	} {
 		h.Beam(args...).WantMatch(1, "", unreachable(h.host))
+	}
+	// A mistake in the command is said first, whether the TV is on or not
+	for _, args := range [][]string{{"open"}, {"type"}, {"gridtype"}, {"shot", "x.gif"}, {"peek", "soon"}} {
+		if r := h.Beam(args...); r.Code != 2 || r.Out != "" || strings.Contains(r.Err, "not reachable") {
+			t.Errorf("beam %q: exit %d, %q, %q", args, r.Code, r.Out, r.Err)
+		}
 	}
 	h.Beam("pair").WantMatch(1, "", strings.Replace(unreachable(h.host), ` Is it on\? Try: rimokon on`, "", 1)+regexp.QuoteMeta("The TV's address answers, but refuses the remote's port.\n"+
 		"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\nTry: turn the TV on, then check that setting under Network.\n"))
@@ -243,9 +248,7 @@ func TestScreenDispatch(t *testing.T) {
 			{"box", "shot"}, {"box", "peek"}, {"box", "play"}, {"box", "rew"}, {"box", "pair"}, {"box", "devmode", "status"},
 		} {
 			g := h.Beam(args...)
-			if args[1] == "devmode" {
-				g.Want(1, "", "beam: devmode is for LG webOS TVs only\n")
-			} else if g.Code != 1 || !strings.Contains(g.Err, "is set up for casting only") {
+			if g.Code != 2 || !strings.HasPrefix(g.Err, "beam: the box (dlna) can't ") {
 				t.Errorf("beam %v exited %d: %q", args, g.Code, g.Err)
 			}
 		}

@@ -43,17 +43,3 @@ Enable Settings > System > Advanced system settings > Control by mobile apps on 
 Roku does not support Rimokon's DLNA casting. ROKUTV_HOST overrides the address and the
 TV table's api_port sets ECP's port (8060 by default).
 `
-
-func parseRoku(words []string) (op, []string) {
-	if len(words) > 0 {
-		switch words[0] {
-		case "find":
-			return opToolCommand, words
-		case "status":
-			return opToolStatus, words[1:]
-		case "host":
-			return opTVHost, words[1:]
-		}
-	}
-	return parseTV(words)
-}

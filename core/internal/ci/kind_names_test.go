@@ -43,8 +43,8 @@ var kindNames = []struct {
 		"caster/takeover.go Service.do: dlna chromecast chromecast",
 		"caster/tv.go tv.cast: chromecast",
 	}},
-	{"the kinds' and speakers' words in rimokon tv, vol and mute: this is their table", []string{
-		"cli/voice.go voices: roku lg samsung chromecast chromecast dlna dlna cec androidtv androidtv",
+	{"each kind's own help, and the names of its keys: this is their table", []string{
+		"cli/voice.go voices: lg roku samsung chromecast dlna cec androidtv",
 	}},
 	{"the steps that setup takes the user through to pair each kind; DLNA says it's there by its state", []string{
 		"cli/setup_pair.go beam.pairNew: lg samsung samsung samsung androidtv androidtv chromecast cec",

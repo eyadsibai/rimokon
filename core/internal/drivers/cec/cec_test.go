@@ -465,7 +465,7 @@ func TestDeafClient(t *testing.T) {
 			return s.(*session).Key(ctx, "up")
 		},
 		"on":   func(ctx context.Context, d *Driver) error { _, err := d.Wake(ctx); return err },
-		"list": func(ctx context.Context, d *Driver) error { return d.ToolCommand(ctx, "find", nil, &bytes.Buffer{}) },
+		"list": func(ctx context.Context, d *Driver) error { return d.OwnCommand(ctx, "find", nil, &bytes.Buffer{}) },
 	} {
 		log := newFakeLog(t, "FAKE_DEAF=1", "FAKE_HANG="+what, "BEAM_TEST_CEC_WAIT=30")
 		d := driver("auto")

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
 // The checks of what a contract test (core/internal/contract/rimokon) can't have: files of
@@ -477,6 +478,26 @@ mac = "aa:bb:cc:dd:ee:01"
 	}
 }
 
+// A Mac may keep a program from the local network, and then everything there looks like a device that's off.
+func TestDoctorNamesTheMacsLocalNetworkPermission(t *testing.T) {
+	l := newLab(t, "[tv.den]\nkind = \"lg\"\nhost = \"192.0.2.1\"\n[speaker.arc]\nkind = \"sonos\"\nhost = \"192.0.2.9\"\n")
+	for _, tc := range []struct {
+		linux bool
+		err   error
+		named bool
+	}{{false, syscall.EHOSTUNREACH, true}, {false, syscall.ETIMEDOUT, false}, {true, syscall.EHOSTUNREACH, false}} {
+		l.linux = tc.linux
+		for _, at := range []string{"192.0.2.1:3001", "192.0.2.1:3000", "192.0.2.9:1400"} {
+			l.fail[at] = tc.err
+		}
+		for _, who := range []string{"tv den", "speaker arc"} {
+			if c := l.check(who, "answers"); c.Status == OK || strings.Contains(c.Fix, "Privacy & Security, Local Network") != tc.named {
+				t.Errorf("linux %v, %v: %s: %+v", tc.linux, tc.err, who, c)
+			}
+		}
+	}
+}
+
 func TestDoctorLooksUpOnlyTheConnectedNumericPeer(t *testing.T) {
 	l := newLab(t, `[tv.den]
 kind = "lg"
@@ -831,16 +852,16 @@ func TestDevMode(t *testing.T) {
 		fix    string
 	}{
 		{"Developer Mode session: 31:12:00 remaining\n", true, OK, "Developer Mode session: 31:12:00 remaining", ""},
-		{"a warning\nlgtv: LG refused the Developer Mode token (expired)\n", false, Fail, "lgtv: LG refused the Developer Mode token (expired)",
+		{"a warning\nrimokon: LG refused the Developer Mode token (expired)\n", false, Fail, "rimokon: LG refused the Developer Mode token (expired)",
 			"turn Developer Mode on again on the TV, reinstall Moonlight, then: rimokon -t tv devmode fetch"},
-		{"lgtv: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token\n", false, Fail,
-			"lgtv: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token",
+		{"rimokon: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token\n", false, Fail,
+			"rimokon: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token",
 			"unset LGTV_DEVMODE_TOKEN, or set it to the token"},
-		{"lgtv: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`\n", false, Fail,
-			"lgtv: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`",
+		{"rimokon: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`\n", false, Fail,
+			"rimokon: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`",
 			"rimokon -t tv devmode fetch"},
-		{"lgtv: [Errno 13] Permission denied: '" + tokenFile + "'\n", false, Fail,
-			"lgtv: [Errno 13] Permission denied: '" + tokenFile + "'",
+		{"rimokon: [Errno 13] Permission denied: '" + tokenFile + "'\n", false, Fail,
+			"rimokon: [Errno 13] Permission denied: '" + tokenFile + "'",
 			"check permissions on " + tokenFile},
 		{"", false, Warn, "couldn't check the session with LG (no answer)", "try again later: rimokon doctor"}, // it took too long
 	} {
@@ -861,7 +882,7 @@ func TestDevMode(t *testing.T) {
 		}
 		t.Cleanup(func() { os.Chmod(keysDir, 0o700) })
 		l.DevMode = func(context.Context, *config.Dict) (string, bool) {
-			return "lgtv: [Errno 13] Permission denied: '" + tokenFile + "'\n", false
+			return "rimokon: [Errno 13] Permission denied: '" + tokenFile + "'\n", false
 		}
 		got := l.check("screen", title)
 		if got.Status != Fail || got.Fix != "check permissions on "+tokenFile {
@@ -1019,6 +1040,32 @@ func TestUnitsThatRunBeam(t *testing.T) {
 		}
 		if got := unitRuns("[Service]\n" + line + "\n"); !slices.Equal(got, want) {
 			t.Errorf("%q: %v, not %v", line, got, want)
+		}
+	}
+}
+
+// A TV that said no to the saved key the last time, or asked again: that was noted, so it's said with no
+// question to the TV. Another key, or the TV at another address, is a new story.
+func TestDoctorSaysThatTheTVRefusedTheKey(t *testing.T) {
+	l := newLab(t, "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.box]\nkind = 'samsung'\nhost = '192.0.2.2'\n")
+	den, box := pair.Path("lg", "den", "client-key"), pair.Path("samsung", "box", "token")
+	l.write(den, "saved")
+	l.write(box, "12345678")
+	pair.Refused(den, "saved", "192.0.2.1")
+	pair.Refused(box, "12345678", "192.0.2.2")
+	for group, fix := range map[string]string{
+		"tv den": "with the TV on: rimokon -t den pair   (accept the prompt on the TV)",
+		"tv box": "with the TV on: rimokon -t box pair   (accept the prompt on the TV) If none appears, remove Beam from the TV's Settings",
+	} {
+		if c := l.check(group, "paired"); c.Status != Fail || c.Detail != "the TV didn't accept this computer's key the last time" || !strings.HasPrefix(c.Fix, fix) {
+			t.Errorf("%s: %+v", group, c)
+		}
+	}
+	l.write(den, "another")
+	pair.Refused(box, "12345678", "192.0.2.9")
+	for _, group := range []string{"tv den", "tv box"} {
+		if c := l.check(group, "paired"); c.Status != OK || !strings.Contains(c.Detail, "acceptance not checked") {
+			t.Errorf("%s, with what was noted about another key or address: %+v", group, c)
 		}
 	}
 }
