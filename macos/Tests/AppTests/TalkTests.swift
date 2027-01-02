@@ -94,11 +94,16 @@ extension AppTests {
         try check(session.talk == .failed(why) && session.keyError.isEmpty, "\(shows(session)) and \(session.keyError)")
         session.click()
         try check(session.talk == nil, "after a click on the touchpad, \(shows(session))")
+        try pipe.refuses("voice", why)
+        try await until("the reason once more") { session.talk == .failed(why) }
+        session.move(dx: 40, dy: 0, pxPerMs: 0)
+        try await until("the swipe") { Fake.sent().last == "move 36 0" }
+        try check(session.talk == nil, "after a swipe on the touchpad, \(shows(session))")
 
         try pipe.refuses("key", "the TV refused that key")
         try await until("another key's trouble") { session.keyError == "the TV refused that key" }
         try check(session.talk == nil, "for another key's trouble, \(shows(session))")
-        let sent = ["hold VOICE", "release VOICE", "key UP", "hold VOICE", "release VOICE", "click"]
+        let sent = ["hold VOICE", "release VOICE", "key UP", "hold VOICE", "release VOICE", "click", "move 36 0"]
         try await until("all that was pressed") { Fake.sent().count >= sent.count }
         try check(Fake.sent() == sent, "it was sent \(Fake.sent())")
     }
