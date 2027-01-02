@@ -45,6 +45,29 @@ func TestSourceLinuxAppStandsAlone(t *testing.T) {
 	}
 }
 
+// Ubuntu 24.04's Qt crashes by a list that isn't the one in apps/linux/plain/qs/Rimokon (TestTheWindowsOutlive...). A
+// file has that one if it imports qs.Rimokon after QtQuick: of two types by one name QML takes the later import's.
+func TestSourceEveryListIsTheMendedOne(t *testing.T) {
+	app := contract.Repo("apps", "linux")
+	lists := 0
+	for _, path := range appQML(t, app, filepath.Join(app, "Rimokon")) {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !regexp.MustCompile(`\bRepeater \{`).Match(data) {
+			continue
+		}
+		lists++
+		if !regexp.MustCompile(`(?s)import QtQuick\n(.*\n)?import qs\.Rimokon\n`).Match(data) {
+			t.Errorf("%s has a list, and doesn't import qs.Rimokon after QtQuick", path)
+		}
+	}
+	if lists == 0 {
+		t.Error("no window has a list any more: this test and the app's Repeater can go")
+	}
+}
+
 func TestSourcePluginOpensAppThroughBeam(t *testing.T) {
 	panel := panelSource(t)
 	// Nothing else sees whether the panel says why the windows can't open
