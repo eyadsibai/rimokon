@@ -80,12 +80,28 @@ func TestTheShellsLanguage(t *testing.T) {
 		`echo a > /sdcard/file`:          {err: "/system/bin/sh: syntax error: " + errSyntax.Error() + "\n", code: 1},
 		`cat /proc/uptime | grep -q ' '`: {},
 	} {
-		if got := s.line(line); got != want {
+		got := s.line(line)
+		got.said = "" // see TestErrorsComeInTheirPlace
+		if got != want {
 			t.Errorf("%q: %+v, want %+v", line, got, want)
 		}
 	}
 	if u := s.State().Unknown; !slices.Contains(u, "nothing") || !slices.Contains(u, "echo `id`") || slices.Contains(u, "echo a") {
 		t.Errorf("unknown: %q", u)
+	}
+}
+
+// A service without frames has one stream, where a line's output and its errors come as they were written.
+func TestErrorsComeInTheirPlace(t *testing.T) {
+	s := newTV(t, nil)
+	for line, want := range map[string]string{
+		`echo a; nothing; echo b`:     "a\n/system/bin/sh: nothing: not found\nb\n",
+		`nothing && echo a || echo b`: "/system/bin/sh: nothing: not found\nb\n",
+		"echo `id`":                   "/system/bin/sh: syntax error: " + errSyntax.Error() + "\n",
+	} {
+		if got := s.line(line).said; got != want {
+			t.Errorf("%q: %q, want %q", line, got, want)
+		}
 	}
 }
 

@@ -20,7 +20,8 @@ import (
 type reply struct {
 	out, err string
 	code     int
-	exit     bool // the line ends here
+	exit     bool   // the line ends here
+	said     string // a whole line's out and err, in the order they came
 }
 
 func says(out string) reply { return reply{out: out} }
@@ -48,9 +49,9 @@ func (s *Sim) run(line string, how service) (out []byte, then string) {
 	case how.v2:
 		out = slices.Concat(frame(1, r.out), frame(2, r.err), frame(3, string([]byte{byte(r.code)})))
 	case how.raw || s.st.FireOS > 5:
-		out = []byte(r.out + r.err)
+		out = []byte(r.said)
 	default: // Android 5 gives each command a terminal
-		out = []byte(strings.ReplaceAll(r.out+r.err, "\n", "\r\n"))
+		out = []byte(strings.ReplaceAll(r.said, "\n", "\r\n"))
 	}
 	if then = s.st.Breaks; then != "" {
 		s.st.Breaks = ""
@@ -157,7 +158,9 @@ func (s *Sim) script(line string) reply {
 	toks, err := tokens(line)
 	if err != nil {
 		s.st.Unknown = append(s.st.Unknown, line)
-		return fails(1, "/system/bin/sh: syntax error: "+err.Error())
+		r := fails(1, "/system/bin/sh: syntax error: "+err.Error())
+		r.said = r.err
+		return r
 	}
 	var all reply
 	runs := true // the next command does, by what came before it
@@ -169,7 +172,7 @@ func (s *Sim) script(line string) reply {
 		}
 		if runs && end > 0 {
 			r := s.pipeline(toks[:end], all.code)
-			all = reply{all.out + r.out, all.err + r.err, r.code, r.exit}
+			all = reply{all.out + r.out, all.err + r.err, r.code, r.exit, all.said + r.err + r.out}
 			if r.exit {
 				break
 			}
