@@ -50,6 +50,19 @@ func typing(t *testing.T, tv *fakePlex, app, text string) (why string, left int)
 	return msg, len(units)
 }
 
+// watched is after how many keys at least so many pictures were taken, to see what the key did. There are at most
+// fifty in a second, and fewer on a busy computer: so it says how long a letter was waited for, and never too much.
+func (f *fakePlex) watched(pictures int) (keys int) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, n := range f.looks {
+		if n >= pictures {
+			keys++
+		}
+	}
+	return keys
+}
+
 // withRows is g with other letters on its keys.
 func withRows(g *grid, rows ...string) *grid {
 	other := *g
@@ -184,14 +197,13 @@ func TestGridStopsWhenLettersDontShow(t *testing.T) {
 	t.Parallel()
 	for _, app := range []struct{ id, title string }{{"cdp-30", "Plex"}, {"amazon", "Prime Video"}} {
 		tv := &fakePlex{g: layoutsOf(app.id)[0].g, memo: -1, blank: true}
-		from := time.Now()
 		why, left := typing(t, tv, app.id, "abcdefghij")
 		want := strings.ReplaceAll(plexNothing, "Plex", app.title)
 		if typed, _ := tv.got(); why != want || typed != "a" || left != 9 {
 			t.Errorf("%q, typed %q, %d left", why, typed, left)
 		}
-		if took := time.Since(from); took > 10*time.Second {
-			t.Errorf("it took %v", took)
+		if tv.watched(260) != 0 { // five seconds have 250
+			t.Error("it waited for longer than five seconds")
 		}
 	}
 }
@@ -212,13 +224,12 @@ func TestGridTypesPastTheEndOfTheBox(t *testing.T) {
 	t.Parallel()
 	g := layoutsOf("cdp-30")[0].g
 	tv := &fakePlex{g: g, memo: -1, typed: []rune(strings.Repeat("x", 16)), room: 18}
-	from := time.Now()
 	why, left := typing(t, tv, "cdp-30", strings.Repeat("ab", 8))
 	if typed, _ := tv.got(); why != "" || left != 0 || typed != strings.Repeat("x", 16)+strings.Repeat("ab", 8) {
 		t.Errorf("%q, typed %q, %d left", why, typed, left)
 	}
-	if took := time.Since(from); took > 15*time.Second {
-		t.Errorf("it took %v", took)
+	if n := tv.watched(20); n > 3 { // one is, to see that the box is full
+		t.Errorf("it waited for %d letters", n)
 	}
 }
 
