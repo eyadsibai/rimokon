@@ -64,7 +64,7 @@ func managedLG() managedKind {
 		},
 		den: func(ip string) contract.Device { return tv("lg", ip, "knows=saved-pairing") }, other: func(ip string) contract.Device { return tv("lg", ip, "deny") },
 		do:   []string{"-t", "den", "vol", "30"},
-		gone: func(string) string { return samsungGone }}
+		gone: func(string) string { return strings.Replace(samsungGone, "den: ", "", 1) }} // (it's the only TV)
 }
 
 func managedSamsung() managedKind {
@@ -100,7 +100,7 @@ func managedAndroid() managedKind {
 			return house.other(ip)
 		},
 		do:   []string{"-t", "den", "key", "HOME"},
-		gone: func(ip string) string { return strings.ReplaceAll(atvGone, atvOld, ip) },
+		gone: func(string) string { return atvGone },
 		sent: func(ip string, _ contract.Heard) string { return strings.Join(house.lines(ip)[before:], " ") }}
 }
 

@@ -37,13 +37,14 @@ type tvConf struct {
 	name, host, mac string
 	pinned          bool   // device.Config.Pinned
 	account         string // youtube_account: a number or "guest", "" for none
+	called          string // device.Config.Called
 }
 
 func confOf(c device.Config) tvConf {
 	if c.Kind != "lg" {
 		return tvConf{}
 	}
-	return tvConf{name: c.Name, host: c.Host, mac: c.Field("mac"), pinned: c.Pinned, account: c.Field("youtube_account")}
+	return tvConf{name: c.Name, host: c.Host, mac: c.Field("mac"), pinned: c.Pinned, account: c.Field("youtube_account"), called: c.Called}
 }
 
 // override is LGTV_HOST: an LG TV given by address, for this command.

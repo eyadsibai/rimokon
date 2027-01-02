@@ -41,12 +41,35 @@ type command struct {
 // voice is how its messages read: as the kind's Python tool said them (voice.go).
 func (c *command) voice() voice { return voiceOf(c.kind) }
 
+// called is the TV's name as its messages begin with it (calledTV).
+func (c *command) called() string { return c.calledTV(c.tv, c.kind) }
+
+// calledIn is called for what err says: "" too when its words have the name already.
+func (c *command) calledIn(err error) string {
+	if device.Named(err) {
+		return ""
+	}
+	return c.called()
+}
+
+// die says what's wrong with the TV, and is the exit code. (What's wrong with this computer is beam's to say: c.beam.die.)
+func (c *command) die(msg string) int {
+	say(c.stderr, msg, c.called())
+	return exitcode.OfText(msg)
+}
+
+// usage says what a command takes on this TV, or what's wrong with what it was given: exit 2.
+func (c *command) usage(msg string) int {
+	say(c.stderr, msg, c.called())
+	return exitcode.Mistake
+}
+
 // report is the one place an error becomes words and an exit code. A TV that can't do
 // the command at all (device.ErrUnsupported) gets beam's own line, the same for every
-// kind: "beam: the <tv> (<kind>) can't <thing>", exit 2. Anything else, a TV that can't do
+// kind: "rimokon: the <tv> (<kind>) can't <thing>", exit 2. Anything else, a TV that can't do
 // it now (ErrCantDo: no MAC saved yet, say) included, is said in the kind's voice, exit 1:
-// "<tool>: <cmd> failed: <why>" when asFailed and the voice words failures so, else
-// "<tool>: <why>".
+// "rimokon: <cmd> failed: <why>" when asFailed and the voice words failures so, else
+// "rimokon: <why>", with the TV's name in front of it when several are set up (called).
 func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int {
 	if errors.Is(err, device.ErrSaid) {
 		return 1
@@ -58,7 +81,7 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 		return 130
 	}
 	if errors.Is(err, device.ErrNotPaired) && c.byItself {
-		fmt.Fprintf(w, "%s: %v\n", naming.Command(), pair.ErrDidntAsk)
+		say(w, pair.ErrDidntAsk, c.called())
 		return 1
 	}
 	if what, ok := unsupported(err); ok {
@@ -69,9 +92,9 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 		return 1
 	}
 	if asFailed {
-		c.voice().failed(w, cmd, err)
+		c.voice().failed(w, cmd, err, c.calledIn(err))
 	} else {
-		say(w, err)
+		say(w, err, c.calledIn(err))
 	}
 	return exitcode.Of(err)
 }
@@ -292,7 +315,7 @@ func (c *command) on(ctx context.Context) int {
 		}
 		code := c.say(err)
 		if errors.Is(err, device.ErrUnreachable) || errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrOff) {
-			say(c.stderr, "this kind of TV can't be turned on over the network; use its own remote")
+			say(c.stderr, "this kind of TV can't be turned on over the network; use its own remote", c.called())
 		}
 		return code
 	}
@@ -460,11 +483,11 @@ func (c *command) mute(ctx context.Context, on bool) int {
 		name = "unmute"
 	}
 	if errors.Is(err, device.ErrUnconfirmed) { // sent: say so, as lgtv does, and exit 0
-		say(c.stderr, name+" "+err.Error())
+		say(c.stderr, name+" "+err.Error(), c.called())
 		return 0
 	}
 	if errors.Is(err, device.ErrSuperseded) { // refused, and not tried again: the later one decides
-		say(c.stderr, name+" "+err.Error())
+		say(c.stderr, name+" "+err.Error(), c.called())
 		return 1
 	}
 	if err != nil {
@@ -488,7 +511,9 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 		}
 	}
 	// Its commands are read from the start, so that it's known how old a key pressed while it connects is
-	presses := keypress.New(func(cmd string) { fmt.Fprintln(c.stderr, naming.Front("pipe", cmd)+keypress.ErrLate.Error()) })
+	presses := keypress.New(func(cmd string) {
+		fmt.Fprintln(c.stderr, naming.Front(c.called(), "pipe", cmd)+keypress.ErrLate.Error())
+	})
 	out := &lines{w: c.stdout}
 	presses.AnswerTo(out)
 	c.pressedIn(presses)

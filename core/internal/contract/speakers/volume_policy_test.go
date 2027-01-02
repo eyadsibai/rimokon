@@ -77,7 +77,7 @@ func TestVolumeLimitsMusicCastRounding(t *testing.T) {
 	h := newHome(t)
 	h.configured("study", h.speakerLines(), speakerCaps)
 	set(t, h.mc, to{"zones": to{"main": to{"min": 0, "max": 3, "step": 1, "volume": 0, "mute": false}}})
-	h.Beam("vol", "25").Want(1, "", "beam: volume limit is 25 right now; this output would round the requested level above it\n")
+	h.Beam("vol", "25").Want(1, "", "beam: study: volume limit is 25 right now; this output would round the requested level above it\n")
 	if got := h.zone("main").Volume; got != 0 {
 		t.Fatalf("rounded level changed to %d", got)
 	}

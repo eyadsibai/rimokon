@@ -55,6 +55,8 @@ type Error struct {
 	Kind error
 	Msg  string
 	Err  error
+	// Named says that Msg has the name of the TV or speaker it's about, so that nobody puts it in front as well.
+	Named bool
 }
 
 func (e *Error) Error() string {
@@ -71,6 +73,15 @@ func (e *Error) Error() string {
 func (e *Error) Is(target error) bool { return target == e.Kind }
 
 func (e *Error) Unwrap() error { return e.Err }
+
+// Named reports whether the words of err have the name of the TV or speaker they're about.
+func Named(err error) bool {
+	var e *Error
+	for errors.As(err, &e) && e.Msg == "" { // its words are those of the error underneath
+		err = e.Err
+	}
+	return e != nil && e.Named
+}
 
 // Errorf is an Error of this kind saying msg.
 func Errorf(kind error, msg string) *Error { return &Error{Kind: kind, Msg: msg} }

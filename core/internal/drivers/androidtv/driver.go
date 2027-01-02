@@ -82,6 +82,7 @@ type Driver struct {
 	info   device.Info
 	host   string            // its address as set up
 	pinned bool              // device.Config.Pinned
+	called string            // device.Config.Called
 	fields map[string]string // its line's k=v fields
 	stderr io.Writer         // where what the TV reported goes (Prompter); nil: nowhere
 	dbg    *adbTV            // the TV over adb, once it has answered (adbDevice)
@@ -94,7 +95,7 @@ func New(c device.Config) device.Driver {
 	for k, v := range c.Fields {
 		f[k] = v
 	}
-	return &Driver{info: device.Info{Kind: "androidtv", Name: c.Name, Host: c.Host}, host: c.Host, fields: f, pinned: c.Pinned}
+	return &Driver{info: device.Info{Kind: "androidtv", Name: c.Name, Host: c.Host}, host: c.Host, fields: f, pinned: c.Pinned, called: c.Called}
 }
 
 // Info says which TV this is.

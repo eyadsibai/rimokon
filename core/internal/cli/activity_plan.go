@@ -22,9 +22,9 @@ func (b *beam) selectedActivity(name string) ([]activityStep, error) {
 	if err != nil {
 		var bad sceneError
 		if errors.As(err, &bad) {
-			return nil, fmt.Errorf("activity: invalid command on line %d; nothing ran", bad.line)
+			return nil, fmt.Errorf("activity line %d: invalid command; nothing ran", bad.line)
 		}
-		return nil, errors.New("activity: cannot read that scene")
+		return nil, errors.New("can't read that scene")
 	}
 	if len(lines) == 0 || len(lines) > 128 {
 		return nil, errors.New("an activity needs 1 to 128 steps")

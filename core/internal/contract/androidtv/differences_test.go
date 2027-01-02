@@ -180,7 +180,7 @@ func TestDifferences_AMACSavedOnTheWrongTV(t *testing.T) {
 	}
 	h.ConfigTOML("default = 'androidtv'\n" + h.table("living", line{mac: "02:00:00:00:00:41"}) + h.table("androidtv", line{sim: other, noMAC: true, noPorts: true}))
 	r := h.Beam("living", "key", "up")
-	if r.Code != 1 || !strings.HasPrefix(r.Err, "beam: a different device answers at the TV's address than ") {
+	if r.Code != 1 || !strings.HasPrefix(r.Err, "beam: living: a different device answers at the TV's address than ") {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	h.wantKeys()

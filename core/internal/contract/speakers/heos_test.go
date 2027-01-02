@@ -44,7 +44,7 @@ func TestHEOS_AVolumeOutOfRangeIsRefusedBeforeAsking(t *testing.T) {
 	// (.5 and 1.5e0 for a decimal: the seal reads 1.5 as the address 1.0.0.5)
 	h := newHEOS(t)
 	for _, n := range []string{"150", "101", "-5", "abc", ".5", "1.5e0", "0100"} {
-		h.failsWith(2, badVolume, "vol", n)
+		h.failsWith(2, named("den", badVolume), "vol", n)
 	}
 	want(t, "calls", calls(h.heos), []string{})
 	h.tvUntouched()
@@ -94,7 +94,7 @@ func TestHEOS_SeveralPlayersAndNoneHere(t *testing.T) {
 	h := newHEOS(t)
 	set(t, h.heos, to{"players": []to{{"name": "A\x1b[2J room", "pid": -1234, "ip": "192.0.2.1"},
 		{"name": "Kitchen", "pid": 77, "ip": "192.0.2.2"}}})
-	err := "beam: several HEOS players and none at this address: A[2J room (pid=-1234), Kitchen (pid=77); " +
+	err := "beam: den: several HEOS players and none at this address: A[2J room (pid=-1234), Kitchen (pid=77); " +
 		"set pid = \"<id>\" in its [speaker.<name>] table\n"
 	h.fails(err, "vol")
 	h.fails(err, "mute")
@@ -137,12 +137,12 @@ func TestHEOS_EventsInBetween(t *testing.T) {
 func TestHEOS_TheSpeakerRefuses(t *testing.T) {
 	h := newHEOS(t)
 	set(t, h.heos, to{"refuse": to{"eid": 2, "text": "ID Not Valid"}})
-	h.fails("beam: the HEOS speaker refused player/get_volume: ID Not Valid\n", "vol")
-	h.fails("beam: the HEOS speaker refused player/set_volume: ID Not Valid\n", "vol", "20")
-	h.fails("beam: the HEOS speaker refused player/volume_up: ID Not Valid\n", "vol", "up")
-	h.fails("beam: the HEOS speaker refused player/set_mute: ID Not Valid\n", "mute")
+	h.fails("beam: den: the HEOS speaker refused player/get_volume: ID Not Valid\n", "vol")
+	h.fails("beam: den: the HEOS speaker refused player/set_volume: ID Not Valid\n", "vol", "20")
+	h.fails("beam: den: the HEOS speaker refused player/volume_up: ID Not Valid\n", "vol", "up")
+	h.fails("beam: den: the HEOS speaker refused player/set_mute: ID Not Valid\n", "mute")
 	set(t, h.heos, to{"refuse": to{"eid": 12}})
-	h.fails("beam: the HEOS speaker refused player/set_mute: error 12\n", "unmute")
+	h.fails("beam: den: the HEOS speaker refused player/set_mute: error 12\n", "unmute")
 	h.tvUntouched()
 }
 
@@ -150,28 +150,28 @@ func TestHEOS_ARefusalHoldingControlCharacters(t *testing.T) {
 	h := newHEOS(t)
 	set(t, h.heos, to{"refuse": to{"eid": 2, "text": "Bad\x1b]0;pwned\x07 ID\nNot\tValid\u009b" + strings.Repeat("x", 300)}})
 	said := "Bad]0;pwned ID Not Valid" // on one line, without the control characters, 200 at most
-	h.fails("beam: the HEOS speaker refused player/get_volume: "+said+strings.Repeat("x", 200-len(said))+"\n", "vol")
+	h.fails("beam: den: the HEOS speaker refused player/get_volume: "+said+strings.Repeat("x", 200-len(said))+"\n", "vol")
 }
 
 func TestHEOS_RepliesThatArentHEOS(t *testing.T) {
 	h := newHEOS(t)
 	for _, mode := range []string{"garbled", "not-an-object"} {
 		set(t, h.heos, to{"mode": mode})
-		h.fails("beam: the speaker answered something that isn't HEOS\n", "vol")
+		h.fails("beam: den: the speaker answered something that isn't HEOS\n", "vol")
 	}
 }
 
 func TestHEOS_AnOversizedReply(t *testing.T) {
 	h := newHEOS(t)
 	set(t, h.heos, to{"mode": "huge"})
-	h.fails("beam: the HEOS speaker sent an answer that's too long\n", "vol")
+	h.fails("beam: den: the HEOS speaker sent an answer that's too long\n", "vol")
 }
 
 func TestHEOS_Silence(t *testing.T) {
 	h := newHEOS(t)
 	set(t, h.heos, to{"mode": "silent"})
 	start := time.Now()
-	h.fails("beam: the HEOS speaker didn't answer in time\n", "vol")
+	h.fails("beam: den: the HEOS speaker didn't answer in time\n", "vol")
 	if took := time.Since(start); took >= 30*time.Second {
 		t.Errorf("it took %v", took)
 	}
@@ -189,8 +189,8 @@ func TestHEOS_NothingAtTheAddress(t *testing.T) {
 func TestHEOS_HangingUp(t *testing.T) {
 	h := newHEOS(t)
 	set(t, h.heos, to{"mode": "hangup"})
-	h.fails("beam: the HEOS speaker closed the connection\n", "vol")
-	h.fails("beam: the HEOS speaker closed the connection\n", "mute")
+	h.fails("beam: den: the HEOS speaker closed the connection\n", "vol")
+	h.fails("beam: den: the HEOS speaker closed the connection\n", "mute")
 }
 
 func TestHEOS_Volume0(t *testing.T) {
@@ -202,7 +202,7 @@ func TestHEOS_Volume0(t *testing.T) {
 func TestHEOS_AReplyOnlyPythonReadsAsJSON(t *testing.T) {
 	h := newHEOS(t)
 	set(t, h.heos, to{"mode": "nan"}) // NaN, which isn't JSON
-	h.fails("beam: the speaker answered something that isn't HEOS\n", "vol")
+	h.fails("beam: den: the speaker answered something that isn't HEOS\n", "vol")
 }
 
 func TestNativeSpeakerPortsAreValidatedBeforeRequests(t *testing.T) {
