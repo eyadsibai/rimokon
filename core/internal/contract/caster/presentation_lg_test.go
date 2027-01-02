@@ -4,11 +4,13 @@ package caster
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
@@ -84,6 +86,43 @@ func TestPresentOnAnLGThatHoldsPlay(t *testing.T) {
 			mediaEqual(t, sim.State().DLNA.State, "STOPPED")
 		})
 	}
+}
+
+// In standby an LG plays the pages unseen, and with its picture off they can't be seen either. So that's said before a
+// page is drawn or sent, and no other TV gets one.
+func TestPresentOnAnLGThatsOff(t *testing.T) {
+	f, sim := presentingLG(t, lg.Load{})
+	if r := f.Beam("vol"); r.Code != 0 {
+		t.Fatalf("pair LG simulator: %+v", r)
+	}
+	dir, names, bedroom := filepath.Dir(photoPages(t)[0].path), "living", (*dlnasim.Sim)(nil)
+	if !contract.OneLoopback() {
+		tv, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "bedroom TV"})
+		must(t, err)
+		t.Cleanup(func() { must(t, tv.Close()) })
+		f.configure(tvConfig{"living", "lg", sim.Host()}, tvConfig{"bedroom", "dlna", tv.Host()})
+		names, bedroom = "bedroom,living", tv
+	}
+	for power, why := range map[string]string{
+		"Active Standby": "is off, so nothing was shown. To turn it on: rimokon -t living on",
+		"Screen Off":     "has its picture off, so nothing was shown. To turn it on: rimokon -t living tv screen on",
+	} {
+		must(t, sim.Set(object{"quick_start": true, "power": power}))
+		f.Beam("present", names, dir).Want(1, "", "beam: the living TV "+why+"\n")
+		if n := loads(sim); n != 0 || bedroom != nil && slices.Contains(bedroom.State().Actions, "SetAVTransportURI") {
+			t.Errorf("%s: a page was sent", power)
+		}
+		if is := sim.State().Power; is != power {
+			t.Errorf("%s: the TV is now %s", power, is)
+		}
+		presentGone(t, f)
+	}
+	must(t, sim.Set(object{"power": "Active"}))
+	p := f.Start("present", "living", dir)
+	presentPage(t, f, p, "Page 1/2")
+	p.Write("stop\n")
+	r := p.Wait()
+	r.Want(0, r.Out, "")
 }
 
 // A page stays on the screen for as long as somebody talks about it: a TV's screen saver covers a video that's been

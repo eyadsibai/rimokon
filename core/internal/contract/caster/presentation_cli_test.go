@@ -21,6 +21,7 @@ import (
 	beamcaster "github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 )
 
 func presentPage(t *testing.T, f *fixture, p *contract.Process, text string) {
@@ -245,6 +246,26 @@ func TestPresentCLICastSessionAndCancellation(t *testing.T) {
 	}
 	mediaEqual(t, deviceState(sim)["media"], nil)
 	presentGone(t, f)
+}
+
+// A TV in standby that takes its videos over Google Cast isn't told off: what it gets turns it on.
+func TestPresentCLICastToATVInStandby(t *testing.T) {
+	f := bareFixture(t)
+	f.realMediaTools("ffmpeg", "ffprobe")
+	host := contract.Loopback(t, castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort)
+	contract.NewSim(t, func() (contract.Simulator, error) { return castsim.Start(castsim.Options{Host: host}) })
+	f.Home = f.With("NO_PROXY="+host, "no_proxy="+host)
+	tv := f.pairedAndroidTV(host, "cast = 'yes'\n")
+	t.Cleanup(f.end)
+	tv.Set(object{"power": "standby"})
+	if r := f.Beam("status"); !strings.Contains(r.Out, "Standby") {
+		t.Fatalf("the TV doesn't say that it's in standby: %q", r.Out)
+	}
+	p := f.Start("present", "den", filepath.Dir(photoPages(t)[0].path))
+	presentPage(t, f, p, "Page 1/2")
+	p.Write("stop\n")
+	r := p.Wait()
+	r.Want(0, r.Out, "")
 }
 
 func TestPresentCLICastRefusedNextCleansItsPage(t *testing.T) {
