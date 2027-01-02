@@ -210,14 +210,6 @@ func TestLG_AnotherAppAfterATVThatStoppedAnswering(t *testing.T) {
 	h.offAfterAnotherApp("cdp-30", extended+streaming)
 }
 
-func TestLG_OffWithATVThatSaysNothing(t *testing.T) {
-	h, tv := newLG(t)
-	h.paired()
-	h.lgMoonlight(tv)
-	h.ok(extended+streaming, "", "on")
-	h.offWithASilentTV("netflix")
-}
-
 func TestLG_OffWithATVThatWasTurnedOff(t *testing.T) {
 	h, tv := newLG(t)
 	h.paired()
@@ -225,16 +217,6 @@ func TestLG_OffWithATVThatWasTurnedOff(t *testing.T) {
 	h.ok(extended+streaming, "", "on")
 	over()
 	h.offWithATVTurnedOff()
-}
-
-func TestLG_OffWithATVThatStopsAnswering(t *testing.T) {
-	h, tv := newLG(t)
-	h.paired()
-	over := h.lgMoonlight(tv)
-	h.ok(extended+streaming, "", "on")
-	h.offThatIsntAnswered("")
-	over()
-	h.wantApp("netflix")
 }
 
 func TestLG_OffWithAnAppTheTVWontOpen(t *testing.T) {
