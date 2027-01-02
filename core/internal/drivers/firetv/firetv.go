@@ -125,14 +125,14 @@ func portOf(c device.Config) (int, error) {
 	return port, nil
 }
 
-// elsewhere says whether FIRETV_HOST gives another address than the one saved.
+// elsewhere says whether RIMOKON_FIRETV_HOST gives another address than the one saved.
 func (d *Driver) elsewhere() bool {
 	other := config.OtherAddress(kind)
 	return other != "" && other != d.cfg.Host
 }
 
-// where is the Fire TV's address now (follow.Known.Where). One that FIRETV_HOST gives, or a pinned one, is never left
-// for another.
+// where is the Fire TV's address now (follow.Known.Where). One that RIMOKON_FIRETV_HOST gives, or a pinned one, is
+// never left for another.
 func (d *Driver) where(ctx context.Context, look bool) (string, error) {
 	host := cmp.Or(config.OtherAddress(kind), d.cfg.Host)
 	if host == "" {

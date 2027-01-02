@@ -52,7 +52,7 @@ func TestADriverSavesForItsOwnTV(t *testing.T) {
 				its, meanwhile := strings.Replace(its, "HOST", sim.Host(), 1), strings.Replace(c.meanwhile, "HOST", sim.Host(), 1)
 				root := t.TempDir()
 				for k, v := range map[string]string{"HOME": root, "XDG_CONFIG_HOME": filepath.Join(root, "config"), "XDG_STATE_HOME": filepath.Join(root, "state"),
-					"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "FIRETV_HOST": ""} {
+					"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "BEAM_FIRETV_HOST": ""} {
 					t.Setenv(k, v)
 				}
 				if err := os.MkdirAll(config.ConfigDir(), 0o700); err != nil {

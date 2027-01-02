@@ -36,7 +36,7 @@ func sandbox(t *testing.T, config string) string {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
 		"XDG_DATA_HOME": filepath.Join(home, "share"), "XDG_CACHE_HOME": filepath.Join(home, "cache"),
-		"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "FIRETV_HOST": "", "CAST_HOST": "", "BEAM_SPEAKER": "",
+		"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "BEAM_FIRETV_HOST": "", "CAST_HOST": "", "BEAM_SPEAKER": "",
 		"BEAM_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}

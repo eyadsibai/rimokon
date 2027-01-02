@@ -288,12 +288,12 @@ func TestWakePacket(t *testing.T) {
 		"no MAC address saved":       {"192.0.2.1", "", "", false},
 		"not a MAC address":          {"192.0.2.1", "00:00:00:00:00:00", "", false},
 		"saved":                      {"192.0.2.1", "02:00:00:00:00:0f", "", true},
-		"FIRETV_HOST gives another":  {"192.0.2.1", "02:00:00:00:00:0f", "192.0.2.2", false},
+		"its variable gives another": {"192.0.2.1", "02:00:00:00:00:0f", "192.0.2.2", false},
 		"this computer, by number":   {"127.0.0.1", "02:00:00:00:00:0f", "", false},
 		"this computer, by its name": {"localhost", "02:00:00:00:00:0f", "", false},
 	} {
 		t.Run(name, func(t *testing.T) {
-			t.Setenv("FIRETV_HOST", c.elsewhere)
+			t.Setenv(config.AddressVariable(kind), c.elsewhere)
 			d := New(device.Config{Kind: kind, Name: "den", Host: c.host, Fields: map[string]string{"mac": c.mac}}).(*Driver)
 			said, err := d.wakePacket(t.Context(), silent)
 			if c.sent != (err == nil) || c.sent != strings.Contains(said, "sent it a wake packet") || !c.sent && !errors.Is(err, silent) {
