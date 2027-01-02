@@ -552,11 +552,12 @@ func (m *member) isYouTube(app string) bool {
 }
 
 // instead is whether what's in front is there instead of YouTube, whatever that says of itself: an app that Rimokon
-// knows, or an HDMI input. Something else may only cover the video: a screen saver one that's paused, and the TV's
-// settings one that plays.
+// knows, an HDMI input or live TV. Something else may only cover the video: a screen saver one that's paused, the TV's
+// settings one that plays, and so may an older LG's Home, which is a bar.
 func (m *member) instead(app string) bool {
 	known := slices.ContainsFunc(apps.Known(m.kind), func(a *apps.App) bool { return slices.Contains(a.IDs(m.kind), app) })
-	return !m.isYouTube(app) && (known || slices.Contains(device.About(m.kind).HDMIApps, app))
+	screen := apps.BuiltIn[app][0]
+	return !m.isYouTube(app) && (known || screen != "" && screen != "home" || slices.Contains(device.About(m.kind).HDMIApps, app))
 }
 
 // oursInFront asks the TV once whether our video is what's in front on it. It isn't for one that doesn't say so in time.
