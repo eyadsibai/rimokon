@@ -90,8 +90,8 @@ func TestLetterGridLettersWithoutAKey(t *testing.T) {
 	}
 	failed(t, h.Beam("gridtype", "bob سبونج"), "", plexLacks)
 	h.wantTyped("bob ")
-	h.Beam("gridtype", "--replace", "Spider-Man, Amélie ٢").Want(0, "", "")
-	h.wantTyped("spiderman amelie 2")
+	h.Beam("gridtype", "--replace", "A-b, é ٢").Want(0, "", "")
+	h.wantTyped("ab e 2")
 
 	h.sim.Set(to{"app": "com.webos.app.livetv"})
 	p := h.pipe("tv").opened()
