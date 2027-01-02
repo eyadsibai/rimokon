@@ -791,6 +791,9 @@ func (m *member) steersApp(jump bool, to float64, paused bool) {
 	if m.asked.owes = false; !owes || state == m.state {
 		return
 	}
+	if m.app != nil && (m.app.behind > 0 || m.app.odd > 0 || m.app.off > 0) {
+		return // even the first look matters: play or pause would reach something else
+	}
 	m.app.told()
 	took := ownApp{name: m.name, beam: m.g.finder.beam}.tell(word)
 	m.app.told()

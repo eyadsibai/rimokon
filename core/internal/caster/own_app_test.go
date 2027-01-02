@@ -334,6 +334,31 @@ func TestAnotherAppOverAPausedVideo(t *testing.T) {
 	}
 }
 
+// A TV may still report our paused video for a while after somebody opened another app.
+// A group command during that time is for the other TVs alone.
+func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
+	w, to := newWall(t, "den lg", "kitchen lg")
+	rooms := w.rooms("den", "kitchen")
+	r := rooms["den"]
+	r.app = "youtube.leanback.v4"
+	w.do("play", to, aYouTubeLink)
+	w.states("den playing", "kitchen playing")
+	w.says("den", inApp)
+	w.asked(r)
+	w.do("pause", nil)
+	w.states("den paused", "kitchen paused")
+	w.put(func() { r.app = "netflix" })
+	w.says("den", appBehind)
+	w.put(func() { w.ran = nil })
+	w.do("resume", nil)
+	w.states("kitchen playing")
+	w.put(func() {
+		if slices.Contains(w.ran, "den|tv play|") {
+			t.Error("play went to the app that replaced ours")
+		}
+	})
+}
+
 // An app that's open but never plays the video says so, and counts as done with after a while.
 func TestAnAppThatNeverPlaysTheVideo(t *testing.T) {
 	w, to := newWall(t, "den androidtv")
