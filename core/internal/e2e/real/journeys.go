@@ -149,8 +149,7 @@ func volumeUpDownSet(ctx context.Context, r *runner, _ io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fields := strings.Fields(result.Out)
-	if len(fields) < 2 || fields[0] != "volume:" || fields[1] != strconv.Itoa(base+2) {
+	if result.Out != strconv.Itoa(base+2)+"\n" {
 		return errors.New("beam vol did not report the set volume")
 	}
 	tv, err = r.status(ctx)
@@ -183,18 +182,18 @@ func muteAndUnmute(ctx context.Context, r *runner, diagnostic io.Writer) error {
 	if err = r.waitMute(ctx, true); err != nil {
 		return err
 	}
-	result, err := r.ok(ctx, "vol")
-	if err != nil {
-		return err
-	}
-	if err = expect(strings.Contains(result.Out, "(muted)"), "beam vol did not say muted"); err != nil {
-		return err
-	}
 	tv, err = r.status(ctx)
 	if err != nil {
 		return err
 	}
 	if err = expect(tv.Muted != nil && *tv.Muted, "status did not say muted"); err != nil {
+		return err
+	}
+	result, err := r.ok(ctx, "vol")
+	if err != nil {
+		return err
+	}
+	if err = expect(tv.Volume == nil || result.Out == strconv.Itoa(*tv.Volume)+"\n", "beam vol did not give the level alone while muted"); err != nil {
 		return err
 	}
 	started = time.Now()
@@ -203,13 +202,6 @@ func muteAndUnmute(ctx context.Context, r *runner, diagnostic io.Writer) error {
 	}
 	fmt.Fprintf(diagnostic, "e2e: beam unmute took %.3fs\n", time.Since(started).Seconds())
 	if err = r.waitMute(ctx, false); err != nil {
-		return err
-	}
-	result, err = r.ok(ctx, "vol")
-	if err != nil {
-		return err
-	}
-	if err = expect(!strings.Contains(result.Out, "muted"), "beam vol still says muted"); err != nil {
 		return err
 	}
 	if original {

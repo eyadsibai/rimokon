@@ -16,7 +16,11 @@ import (
 const messageShows = "Showing message for"
 
 // messageHolds is how long each message is on the screen; the tests shorten it.
-var messageHolds = 6 * time.Second
+var messageHolds = 9 * time.Second
+
+// barGoes is how long after a message or a page is shown its screenshot is taken: an LG's player has its
+// bar over the foot of it for the first 5 s or so. The tests shorten it.
+var barGoes = 7 * time.Second
 
 // messageFullScreen shows a message in English and one in Arabic, a screenshot of each, and ends each
 // with message --clear. What was on before has to be back.
@@ -48,10 +52,7 @@ func (r *runner) showMessage(ctx context.Context, diagnostic io.Writer, name, te
 	}
 	shown := time.Now()
 	fmt.Fprintf(diagnostic, "e2e: %s: on the screen after %.1f s\n", name, shown.Sub(from).Seconds())
-	if err = r.pause(ctx, messageHolds/3); err != nil {
-		return err
-	}
-	if err = r.keep(ctx, diagnostic, name); err != nil {
+	if err = r.keep(ctx, diagnostic, name, shown); err != nil {
 		return err
 	}
 	if err = r.pause(ctx, messageHolds-time.Since(shown)); err != nil {
@@ -64,7 +65,7 @@ func (r *runner) showMessage(ctx context.Context, diagnostic io.Writer, name, te
 }
 
 // filmFrom is before every second of the film that messageOverAFilm looks at, and after every one of a
-// message's own video, which starts at 0 and is paused at once.
+// message's own video, which starts at 0 and plays for a few.
 const filmFrom = 25
 
 // messageOverAFilm asks for a message while a silent film plays: without --over it's refused and the
@@ -134,18 +135,26 @@ func messageOverAFilm(ctx context.Context, r *runner, diagnostic io.Writer) (err
 // film is back.
 func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *dlna.Player) (samples []timingSample, err error) {
 	began := time.Now()
-	p, err := r.start(ctx, []string{"message", "--over", "--for", "6s", messageEnglish}, nil, childIO{})
+	p, err := r.start(ctx, []string{"message", "--over", "--for", "9s", messageEnglish}, nil, childIO{})
 	if err != nil {
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, p.letGo()) }()
-	photographed, back := false, time.Time{}
+	var shown, back time.Time
+	photographed := false
 	for time.Since(began) < 2*time.Minute {
+		link, _ := player.MediaURI(ctx)
 		state, second := tvClock(ctx, player)
+		if strings.HasSuffix(link, "/message.mp4") { // its clip has a clock too
+			state = "message " + state
+		}
 		samples = append(samples, timingSample{time.Since(began).Seconds(), state, second})
-		if !photographed && strings.Contains(p.output(), messageShows) {
+		if shown.IsZero() && strings.Contains(p.output(), messageShows) {
+			shown = time.Now()
+		}
+		if !photographed && !shown.IsZero() && time.Since(shown) >= barGoes {
 			photographed = true
-			if err = r.keep(ctx, diagnostic, "message-over-a-film"); err != nil {
+			if err = r.keep(ctx, diagnostic, "message-over-a-film", shown); err != nil {
 				return samples, err
 			}
 		}
@@ -154,7 +163,7 @@ func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *
 				if err = r.ends(ctx, p, time.Second, "message --over"); err != nil {
 					return samples, err
 				}
-				if !photographed {
+				if shown.IsZero() {
 					return samples, errors.New("message --over ended without showing its message")
 				}
 			}

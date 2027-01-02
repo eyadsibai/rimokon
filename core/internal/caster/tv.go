@@ -72,6 +72,17 @@ type toPlay struct {
 	why  string // the error it answered, "" for none
 }
 
+// told ends the words for a video that didn't start with what the TV answered.
+func (t toPlay) told() string {
+	switch {
+	case t.why != "":
+		return ": it answered Play with " + t.why
+	case t.none:
+		return ", and never answered Play"
+	}
+	return ""
+}
+
 // unplayed is why a video that a TV took isn't playing in time, as far as is known (#770). A TV that has
 // fetched some of it gets through the firewall, which plays no part in a video that isn't fetched from
 // this computer (ours); one that's silent answers no look either.
@@ -80,14 +91,10 @@ func unplayed(said toPlay, ours, fetched, silent bool) error {
 	if fetched {
 		why = "The TV fetched the start of the video but didn't play it"
 	}
-	switch {
-	case silent:
+	if silent {
 		return errors.New("The TV took the video, then stopped answering")
-	case said.why != "":
-		why += ": it answered Play with " + said.why
-	case said.none:
-		why += ", and never answered Play"
 	}
+	why += said.told()
 	if ours && !fetched {
 		why += ". If it never fetched the video, run: rimokon firewall"
 	}
@@ -384,7 +391,7 @@ func (c *clockWatch) note(l looked, log func(level, line string)) {
 type dlnaScreen struct {
 	p          *dlna.Player
 	unlessOver func(play, stop func())
-	answered   func(level, line string) // CAST_DEBUG: the TV's answers to Play (nil: not logged)
+	answered   func(level, line string) // CAST_DEBUG: the TV's answers to Play, and to a load it refuses (nil: not logged)
 	said       atomic.Pointer[toPlay]   // to the last one (nil: there was none)
 	gave       *given
 	log        func(level, line string) // (nil: a test's)
@@ -408,8 +415,11 @@ func (s *dlnaScreen) load(v handed) error {
 		}
 		load = s.p.LoadIdle
 	}
+	asked := time.Now()
 	if err := load(ctx, dlna.Video{Title: v.title, URL: v.url, MIME: v.mime, Subs: v.subs, Seekable: v.seekable}); err != nil {
-		return &notTaken{dlna.Why(err)}
+		why := dlna.Why(err)
+		logAnswer(s.answered, "Load", why, asked)
+		return &notTaken{why}
 	}
 	if v.moving {
 		// No late Play after cancellation or after another sender's load.
