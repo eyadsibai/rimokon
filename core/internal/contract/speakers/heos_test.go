@@ -322,6 +322,6 @@ func TestHEOSPicked_ItsStatus(t *testing.T) {
 
 func TestHEOSPicked_BeamSonosOnAHEOSSpeaker(t *testing.T) {
 	h := newLinked(t, "")
-	h.fails(notSonos, "-s", "den", "sonos", "volume")
+	h.failsWith(2, notSonos, "-s", "den", "sonos", "volume")
 	want(t, "calls", calls(h.heos), []string{})
 }

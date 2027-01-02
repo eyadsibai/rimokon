@@ -658,6 +658,8 @@ The schedules are kept privately in `$XDG_STATE_HOME/rimokon/schedule` (normally
 
 The worker evaluates the current occurrence and allows up to 60 seconds of start jitter. If the computer is asleep, off, logged out without a running user manager, or busy past that grace, the occurrence is skipped. A Mac needs you to be logged in at its screen (it may be locked); a login over SSH alone isn't enough. A second command delayed beyond that minute by a long first one is marked `missed`. Future occurrences still run. Rimokon records each claim before sending actions, prevents simultaneous schedule workers, and does not retry a failed or uncertain action. An interrupted claim appears as `claimed` in the last result and is not replayed. A claim dated more than one civil day in the future is ignored, so correcting a badly set clock does not block future occurrences. Failed occurrences and schedules requiring review write a warning with their ID and result to `rimokon logs`. A scene stops before its next action after two minutes of wall time, including time the computer spent asleep. Disabling or removing stops future occurrences. An already claimed action may finish.
 
+From macOS 15 on, a schedule also needs the Mac's leave to reach your local network. The leave that you gave the Mac app (**System Settings**, **Privacy & Security**, **Local Network**) counts for schedules too, so the sure way is to have the app and allow it there. Without the app, macOS has to ask for `rimokon` itself when a schedule first runs, and it may not ask: the run is over too soon. This follows [Apple's note on the subject](https://developer.apple.com/documentation/technotes/tn3179-understanding-local-network-privacy) and hasn't been tried on a Mac yet. `rimokon doctor` names this permission when nothing on the network can be reached.
+
 `rimokon status` says what a schedule does next to the TV (`next:    off, tomorrow 23:00`), and so do the Omarchy panel, the Mac menu-bar app and the phone remote (*Next: turn off · tomorrow 23:00*). `rimokon status --json` has it as `schedule` on the TV and on the speaker, when there's one: `id`, `at`, and either `scene` or `command` with its `level` or `app`.
 
 A successful scheduled off cancels a matching sleep timer that was present before the off action. It leaves other TVs, other settings profiles and any newly replaced timer alone. Older sleep timers without a profile are matched by their saved TV identity. If off was delivered but the matching timer could not be revoked, the schedule reports `off delivered; sleep timer cleanup failed` and logs the schedule ID. Check the listed target and cancel its sleep timer manually if needed. The off action is not replayed.
@@ -1451,6 +1453,8 @@ rimokon vol 8
 rimokon notify "Dinner is ready"
 rimokon vol "$before"
 ```
+
+An Android TV and a receiver over HDMI-CEC have only volume keys, which may go further than 1 each. There `rimokon vol 30` also prints the level that it got to. An Android TV ends at 30 or at the nearest level below it that its keys reach.
 
 `rimokon status --json`, `rimokon tvs --json` and the other lists with `--json` are for programs to read.
 

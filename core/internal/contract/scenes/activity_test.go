@@ -285,7 +285,7 @@ func TestActivityOnATVThatOpensAnAppLater(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Opens: lg.RealOpens})
 	})
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '" + tv.Host() + "'\n")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	var before, state lg.State
 	tv.State(&before)
 	for step, app := range map[string]string{"app netflix": "netflix", "input 1": "com.webos.app.hdmi1"} {

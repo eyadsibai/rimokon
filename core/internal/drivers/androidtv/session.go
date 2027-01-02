@@ -246,14 +246,17 @@ func (s *session) SetVolume(ctx context.Context, change device.VolumeChange) err
 	return err
 }
 
-// Volume steps, as androidtv vol N: 60 ms between keys, a 600 ms wait for the TV to say
-// where it got to, up to three rounds.
+// Volume steps, for vol N: 60 ms between keys, then 600 ms for the TV to say where it got to,
+// up to three times: a TV may drop some of them.
 var (
 	stepGap   = 60 * time.Millisecond
 	roundWait = 600 * time.Millisecond
 )
 
-const rounds = 3
+const (
+	rounds     = 3
+	firstTries = 2 // of the press that shows how far a key goes
+)
 
 // SetLevel steps the volume to a level (no more than the TV's most), then returns the
 // level it says it got to (device.Leveler).
@@ -267,30 +270,59 @@ func (s *session) SetLevel(ctx context.Context, to int) (int, error) {
 	return max(level, reached), err
 }
 
+// setLevel presses the volume keys until the TV is at the level, or as near below it as they go. One press goes first: a key
+// may go further than 1, and only the TV says how far.
 func (s *session) setLevel(ctx context.Context, to int, limited bool) (int, error) {
 	v := s.volume(ctx)
 	if v == nil {
 		return 0, device.Errorf(device.ErrCantDo, "the TV didn't say its volume, so it can't be set to a number; use vol up / down")
 	}
-	want := max(0, min(to, v.Max))
+	level, want := v.Level, max(0, min(to, v.Max))
 	hasQuietHours, err := s.AudioDestination().HasQuietHours(ctx)
 	if err != nil {
 		return 0, err
 	}
-	for range rounds {
-		level := s.r.State().Volume.Level
+	allowed := func() error { // for each press: a quiet time may begin meanwhile
+		if hasQuietHours && level < want {
+			return s.AudioDestination().CheckVolumeRetry(ctx, device.VolumeChange{Step: 1})
+		}
+		return nil
+	}
+
+	step, answer := 0, roundWait
+	for range firstTries {
 		if level == want || limited && level < want {
+			return level, nil
+		}
+		if err := allowed(); err != nil {
+			return 0, err
+		}
+		start := time.Now()
+		vol, err := volumeKeys{s}.VolumeKey(ctx, level, level < want)
+		if err != nil {
+			return 0, err
+		}
+		if vol.Known {
+			step, level = max(vol.Level-level, level-vol.Level), vol.Level
+			answer = max(answer, 2*time.Since(start))
 			break
 		}
-		k, n := remotev2.KeyVolumeUp, want-level
+	}
+	if step == 0 { // it says nothing, as a TV may whose sound comes from a receiver: no more blindly
+		return level, nil
+	}
+	for range rounds {
+		n := presses(level, want, step)
+		if n == 0 || limited && n > 0 {
+			break
+		}
+		k, goal := remotev2.KeyVolumeUp, min(level+n*step, v.Max)
 		if n < 0 {
-			k, n = remotev2.KeyVolumeDown, -n
+			k, n, goal = remotev2.KeyVolumeDown, -n, max(level+n*step, 0)
 		}
 		for range n {
-			if hasQuietHours && k == remotev2.KeyVolumeUp {
-				if err := s.AudioDestination().CheckVolumeRetry(ctx, device.VolumeChange{Step: 1}); err != nil {
-					return 0, err
-				}
+			if err := allowed(); err != nil {
+				return 0, err
 			}
 			if err := s.send(k); err != nil {
 				return 0, err
@@ -300,9 +332,32 @@ func (s *session) setLevel(ctx context.Context, to int, limited bool) (int, erro
 				return 0, ctx.Err()
 			}
 		}
-		sleep(ctx, roundWait)
+		level = s.landed(ctx, goal, answer)
 	}
-	return s.r.State().Volume.Level, nil
+	return level, nil
+}
+
+// presses is how many presses, each by step, take the volume from level to want or the nearest below it: less than 0 for down.
+func presses(level, want, step int) int {
+	if level > want {
+		return -((level - want + step - 1) / step)
+	}
+	return (want - level) / step
+}
+
+// landed is the level that the keys got the TV to: goal, or what it says once it has said nothing new for a while.
+func (s *session) landed(ctx context.Context, goal int, wait time.Duration) int {
+	seen, since := s.r.State().VolumeReports, time.Now()
+	for {
+		st := s.r.State()
+		if st.VolumeReports != seen {
+			seen, since = st.VolumeReports, time.Now()
+		}
+		if quiet := time.Since(since); quiet >= wait || quiet >= reportQuiet && st.Volume.Level == goal || ctx.Err() != nil {
+			return st.Volume.Level
+		}
+		sleep(ctx, pollEvery)
+	}
 }
 
 // Mute presses VOLUME_MUTE, which toggles: unless the TV said it's that way already.
