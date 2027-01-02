@@ -303,6 +303,8 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.typeText(ctx, rest)
 	case opGridType:
 		return c.gridType(ctx, rest)
+	case opTalk:
+		return c.talk(ctx, rest)
 	case opShot:
 		return c.shot(ctx, rest)
 	case opPeek:

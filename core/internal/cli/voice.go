@@ -117,6 +117,7 @@ var usages = map[string]string{
 	"open":       "open <url> | --stdin",
 	"type":       "type [--enter] <text> | --stdin   (with the TV's keyboard open)",
 	"gridtype":   "gridtype [--replace] <text>   (Plex, Prime Video or Shahid, search open)",
+	"voice":      "voice   (then talk. Enter ends it)",
 	"peek":       "peek [seconds between frames]",
 	"youtube":    "youtube <url|id> | --stdin",
 }
@@ -163,7 +164,7 @@ var voices = map[string]voice{
 			"open": "open a link", "youtube": "play a YouTube video", "yt": "play a YouTube video",
 			"ytsearch": "show a YouTube search on its screen", "type": "type", "cast": "cast",
 			"notify": "show a message", "screen": "turn its screen off or on", "shot": "take a screenshot",
-			"peek": "take a screenshot", "gridtype": "type on an app's letter grid", "pair": "pair",
+			"peek": "take a screenshot", "gridtype": "type on an app's letter grid", "voice": "listen to what you say", "pair": "pair",
 			"close": "close apps"},
 		help: commandlist.Text(cecHelp),
 	},
@@ -182,7 +183,7 @@ var voices = map[string]voice{
 		},
 		verbs: []string{"", "-h", "--help", "help", "pair", "status", "on", "off", "vol", "volume", "mute", "unmute",
 			"play", "pause", "stop", "ff", "rew", "next", "prev", "input", "hdmi", "apps", "app", "launch", "foreground",
-			"open", "youtube", "yt", "ytsearch", "key", "type", "remote", "pipe", "cast", "host", "adb", "shot", "peek",
+			"open", "youtube", "yt", "ytsearch", "key", "type", "voice", "remote", "pipe", "cast", "host", "adb", "shot", "peek",
 			"playing", "seek", "close", "moonlight"},
 		// What it couldn't do, said as beam says what a TV can't: exit 2 (design #100, Q11)
 		cant: map[string]string{"notify": "show a message", "screen": "turn its screen off or on",
@@ -245,6 +246,10 @@ uses: no developer mode, no ADB. Pair once; the TV shows a code to type here.
   rimokon tv type [--enter] [--adb] <text>
                                type into the text field on screen (a search box, say); with
                                ADB, a field the remote's keyboard can't reach gets key presses
+= voice: talk to the TV
+  rimokon tv voice             talk to a TV that listens, and press Enter when you're done.
+                               This computer (Linux) needs pw-record or arecord. Nothing of
+                               the sound is kept. It was only tried on a simulator
 = remote: interactive remote in this terminal
   rimokon tv remote            interactive remote in this terminal
 = pipe: drive one connection from stdin
@@ -330,8 +335,8 @@ const cecHelp = `rimokon tv — the TV this computer is plugged into, over HDMI-
   rimokon tv host              print the TV's adapter ("auto": the first one found)
 
 Linux only: it drives libcec's cec-client. HDMI-CEC has no apps, casting or typing, so
-apps, app, open, youtube, ytsearch, type, cast, notify, screen, shot, peek and gridtype aren't
-available. A TV takes the keys it chooses to: power, volume and input work on most, the
+apps, app, open, youtube, ytsearch, type, voice, cast, notify, screen, shot, peek and gridtype
+aren't available. A TV takes the keys it chooses to: power, volume and input work on most, the
 arrows and OK on many. CECTV_ADAPTER overrides the TV's adapter (a port from ` + "`" + `rimokon adapters` + "`" + `,
 or auto).`
 

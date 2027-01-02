@@ -28,6 +28,7 @@ const (
 	opOpen
 	opType
 	opGridType
+	opTalk
 	opShot
 	opPeek
 	opTestScreen
@@ -163,6 +164,8 @@ func parse(words []string) (op, []string) {
 		return opType, args
 	case "gridtype":
 		return opGridType, args
+	case "voice":
+		return opTalk, args
 	case "shot":
 		return opShot, args
 	case "peek":

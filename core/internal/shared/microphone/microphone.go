@@ -132,7 +132,7 @@ func (r *Recording) run(found []string) {
 		}
 	}
 	if len(found) == 1 && filepath.Base(found[0]) == "pw-record" {
-		r.err = fmt.Errorf("%w. Without PipeWire, arecord can do it: %s", r.err, installhint.Recorder.Hint())
+		r.err = fmt.Errorf("%w. arecord (ALSA) may do it: %s", r.err, installhint.Recorder.Hint())
 	}
 }
 
@@ -144,10 +144,8 @@ func (r *Recording) record(path string) (next bool, err error) {
 		return true, err
 	}
 	var says bytes.Buffer
-	cmd := exec.Command(path, args...)
-	// In a group of its own, so that the terminal's Ctrl-C reaches Rimokon alone
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	endWithParent(cmd.SysProcAttr)
+	cmd := exec.Command(path, args...) // (in Rimokon's process group: a Ctrl-Z stops it too)
+	cmd.SysProcAttr = endsWithParent
 	cmd.Stderr, cmd.WaitDelay = &says, endWait
 	out, err := cmd.StdoutPipe()
 	if err != nil {
@@ -156,7 +154,7 @@ func (r *Recording) record(path string) (next bool, err error) {
 	if err := cmd.Start(); err != nil {
 		return true, fmt.Errorf("%s: %w", name, err)
 	}
-	send := func(s syscall.Signal) { syscall.Kill(-cmd.Process.Pid, s) } // (it may be gone already)
+	send := func(s syscall.Signal) { cmd.Process.Signal(s) } // (it may be gone already)
 	var (
 		pieces  = pieces(out) // nil once it has ended
 		waiting []byte        // recorded, and not taken yet
@@ -255,7 +253,7 @@ func arguments(path string) ([]string, error) {
 	case err != nil:
 		return nil, failed("pw-record", help, err)
 	case !bytes.Contains(help, []byte("|-]")):
-		return nil, errors.New("this pw-record is too old, as it can only record to a file. Install arecord: " + installhint.Recorder.Hint())
+		return nil, errors.New("this pw-record is too old, as it can only record to a file")
 	case bytes.Contains(help, []byte("--raw")):
 		args = append(args, "--raw")
 	}

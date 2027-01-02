@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/sim/recorder"
 )
 
@@ -181,9 +182,9 @@ func TestRecord_Trouble(t *testing.T) {
 		{"neither works", []string{"pw-record", "arecord"}, []string{"MIC_STUB_FAILS=pw-record arecord"}, said, "", false, 0,
 			"arecord failed: main:852: audio open error: No such file or directory", nil},
 		{"PipeWire doesn't run", []string{"pw-record"}, []string{"MIC_STUB_FAILS=pw-record"}, said, "", false, 0,
-			"pw-record failed: error: pw_context_connect() failed: Host is down", nil},
+			"pw-record failed: error: pw_context_connect() failed: Host is down. arecord (ALSA) may do it: " + installhint.Recorder.Hint(), nil},
 		{"only a pw-record that writes files", []string{"pw-record"}, []string{"MIC_STUB_PIPEWIRE=0.3.48"}, said, "", false, 0,
-			"this pw-record is too old, as it can only record to a file. Install arecord: ", nil},
+			"this pw-record is too old, as it can only record to a file. arecord (ALSA) may do it: " + installhint.Recorder.Hint(), nil},
 		{"no microphone", []string{"pw-record"}, nil, nil, "", false, 0, "no sound came from the microphone. Is one connected?", []string{"pw-record"}},
 		{"muted", []string{"arecord"}, nil, make([]byte, 2*device.VoiceRate), "", true, 2 * device.VoiceRate,
 			"only silence came from the microphone. Is it muted?", []string{"arecord"}},
@@ -222,7 +223,7 @@ func TestRecord_Trouble(t *testing.T) {
 			if len(got)+len(rest) != c.comes {
 				t.Errorf("%d bytes came, want %d", len(got)+len(rest), c.comes)
 			}
-			if c.says == "" && err != nil || c.says != "" && (err == nil || !strings.HasPrefix(err.Error(), c.says)) {
+			if c.says == "" && err != nil || c.says != "" && (err == nil || err.Error() != c.says) {
 				t.Errorf("it says %v, want %q", err, c.says)
 			}
 			r.Stop()

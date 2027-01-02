@@ -1,0 +1,357 @@
+//go:build linux || darwin
+
+package androidtv
+
+// Talking to the TV: rimokon voice (#188). What records is a stand-in (sim/recorder), and no microphone is touched.
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+	"syscall"
+	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/recorder"
+)
+
+const listening = "The TV is listening. Press Enter when you're done.\r\n"
+
+// spokenFile has what's said: the simulator's sound, made by a formula.
+func spokenFile() string {
+	return contract.Repo("core/internal/sim/atvremote/testdata/voice-synthetic.pcm")
+}
+
+// newListener is a home whose TV listens to what's said to this computer, which has these recorders.
+func newListener(t *testing.T, recorders ...string) *home {
+	t.Helper()
+	h := newTV(t)
+	h.sim.Set(to{"features": features | 0x8, "voice_mode": "accept"})
+	for _, name := range recorders {
+		h.Install(name)
+	}
+	return h.with("MIC_STUB_SOUND="+spokenFile(), "MIC_STUB_LOG="+h.Path("recorders"))
+}
+
+// hears waits until the TV has some of the sound.
+func (h *home) hears() {
+	h.t.Helper()
+	h.Until("the TV to hear something", func() bool { v := h.state().Voice; return v != nil && v.Bytes > 0 })
+}
+
+// wantHeard is that the TV heard all that was said, and then nothing but the silence that fills up the last piece; that
+// it was told when it was over; and that no recorder goes on.
+func (h *home) wantHeard() {
+	h.t.Helper()
+	v := h.heardAll()
+	said, err := os.ReadFile(spokenFile())
+	must(h.t, err)
+	if v.Bytes < len(said) {
+		h.t.Errorf("the TV heard %d bytes of %d", v.Bytes, len(said))
+		return
+	}
+	if sum := sha256.Sum256(append(said, make([]byte, v.Bytes-len(said))...)); v.SHA256 != hex.EncodeToString(sum[:]) {
+		h.t.Errorf("the TV heard something else: %+v", v)
+	}
+}
+
+// heardAll is what the TV had heard when it was told that it's over. No recorder goes on then.
+func (h *home) heardAll() atvremote.VoiceState {
+	h.t.Helper()
+	h.Until("the end of what the TV hears", func() bool {
+		v := h.state().Voice
+		return v != nil && v.Phase != "offered" && v.Phase != "streaming" && h.state().Open == 0
+	})
+	h.wantQuiet()
+	v := *h.state().Voice
+	if v.Phase != "ended" {
+		h.t.Errorf("the TV wasn't told that it's over: %+v", v)
+	}
+	return v
+}
+
+// records are the recorders' log so far.
+func (h *home) records() []recorder.Entry {
+	h.t.Helper()
+	log, err := recorder.ReadLog(h.Path("recorders"))
+	must(h.t, err)
+	return log
+}
+
+// recorded are the recorders that recorded, in turn.
+func (h *home) recorded() (names []string) {
+	for _, e := range h.records() {
+		if e.Argv != nil {
+			names = append(names, e.Name)
+		}
+	}
+	return names
+}
+
+// wantQuiet is that no recorder goes on.
+func (h *home) wantQuiet() {
+	h.t.Helper()
+	for _, e := range h.records() {
+		h.Until(e.Name+" to end", func() bool { return !runs(e.PID) })
+	}
+}
+
+// runs says whether a process does: one that has ended is still there until its parent takes note.
+func runs(pid int) bool {
+	if syscall.Kill(pid, 0) != nil {
+		return false
+	}
+	stat, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid)) // (a Mac has none)
+	_, state, _ := strings.Cut(string(stat), ") ")
+	return err != nil && runtime.GOOS != "linux" || err == nil && !strings.HasPrefix(state, "Z")
+}
+
+// Each recorder records what's said, and the TV hears all of it, until Enter. One that doesn't work is no trouble as
+// long as the other does.
+func TestVoice(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		have []string
+		env  string
+		args []string
+		used string
+	}{
+		{"PipeWire", []string{"pw-record", "arecord"}, "", []string{"voice"}, "pw-record"},
+		{"PipeWire before 1.4", []string{"pw-record"}, "MIC_STUB_PIPEWIRE=1.2", []string{"living", "voice"}, "pw-record"},
+		{"ALSA", []string{"arecord"}, "", []string{"tv", "voice"}, "arecord"},
+		{"PipeWire that isn't running", []string{"pw-record", "arecord"}, "MIC_STUB_FAILS=pw-record", []string{"voice"}, "arecord"},
+		{"PipeWire that only records to files", []string{"pw-record", "arecord"}, "MIC_STUB_PIPEWIRE=0.3.48", []string{"voice"}, "arecord"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newListener(t, c.have...)
+			if c.env != "" {
+				h = h.with(c.env)
+			}
+			tm := h.Terminal(c.args...)
+			tm.WaitFor(listening)
+			tm.Type("\r")
+			tm.WantEnd(0)
+			h.wantHeard()
+			if got := h.recorded(); !slices.Equal(got, []string{c.used}) {
+				t.Errorf("%q recorded, want %s", got, c.used)
+			}
+			if got := tm.Screen(); got != listening+"\r\n" {
+				t.Errorf("the terminal shows %q", got)
+			}
+			h.wantKeys("SEARCH")
+		})
+	}
+}
+
+// Whatever ends it, the TV is told that it's over, and the microphone is let go.
+func TestVoice_TheEnd(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		end  func(*contract.Terminal)
+		code int
+	}{
+		{"Enter", func(tm *contract.Terminal) { tm.Type("\r") }, 0},
+		{"the end of the input", func(tm *contract.Terminal) { tm.Type("\x04") }, 0},
+		{"Ctrl-C", func(tm *contract.Terminal) { tm.CtrlC() }, -int(syscall.SIGINT)},
+		{"kill", func(tm *contract.Terminal) { tm.Signal(syscall.SIGTERM) }, -int(syscall.SIGTERM)},
+		{"the terminal closes", func(tm *contract.Terminal) { tm.SignalGroup(syscall.SIGHUP) }, -int(syscall.SIGHUP)},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise") // (it goes on for as long as it's let)
+			tm := h.Terminal("voice")
+			tm.WaitFor(listening)
+			h.hears()
+			c.end(tm)
+			tm.WantEnd(c.code)
+			h.heardAll()
+		})
+	}
+}
+
+// Nothing else may leave the microphone on.
+func TestVoice_Killed(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	tm := h.Terminal("voice")
+	tm.WaitFor(listening)
+	h.hears()
+	// With Ctrl-Z the recorder stops too: it's in the same process group
+	if group, err := syscall.Getpgid(h.records()[0].PID); err != nil || group != tm.PID() {
+		t.Errorf("the recorder is in the process group %d (%v), not in Rimokon's, %d", group, err, tm.PID())
+	}
+	if runtime.GOOS != "linux" {
+		return // (a Mac has no recorder but this stand-in)
+	}
+	tm.Signal(syscall.SIGKILL)
+	tm.WantEnd(-int(syscall.SIGKILL))
+	h.wantQuiet()
+}
+
+// From a key of the desktop, say, there's nobody to press Enter.
+func TestVoice_WithoutATerminal(t *testing.T) {
+	h := newListener(t, "pw-record")
+	p := h.Start("voice")
+	p.CloseInput()
+	h.hears()
+	p.Signal(syscall.SIGTERM)
+	p.Wait().Want(-int(syscall.SIGTERM), "The TV is listening, for half a minute at most.\n", "")
+	h.heardAll()
+}
+
+// A TV may hear by itself when a sentence is over.
+func TestVoice_TheTVHasHeardEnough(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	h.sim.Set(to{"voice_enough": 1})
+	tm := h.Terminal("voice")
+	tm.WantEnd(0)
+	if got, want := tm.Screen(), listening+"The TV has stopped listening.\r\n"; got != want {
+		t.Errorf("the terminal shows %q, want %q", got, want)
+	}
+	h.heardAll()
+}
+
+// What goes wrong is said, with what to do about it, and nothing is left behind.
+func TestVoice_Trouble(t *testing.T) {
+	t.Parallel()
+	arecord := installhint.Recorder.Hint()
+	install := "recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: " + arecord
+	if runtime.GOOS == "darwin" {
+		install = "recording what you say needs pw-record or arecord, which a Mac doesn't have. It works on Linux"
+	}
+	for _, c := range []struct {
+		name string
+		have []string
+		env  string
+		tv   to
+		want string
+	}{
+		{"no recorder", nil, "", nil, install},
+		{"a PipeWire that only records to files", []string{"pw-record"}, "MIC_STUB_PIPEWIRE=0.3.48", nil,
+			"this pw-record is too old, as it can only record to a file. arecord (ALSA) may do it: " + arecord},
+		{"a PipeWire that isn't running", []string{"pw-record"}, "MIC_STUB_FAILS=pw-record", nil,
+			"pw-record failed: error: pw_context_connect() failed: Host is down. arecord (ALSA) may do it: " + arecord},
+		{"a recorder that fails", []string{"arecord"}, "MIC_STUB_FAILS=arecord", nil,
+			"arecord failed: main:852: audio open error: No such file or directory"},
+		{"no microphone", []string{"pw-record"}, "MIC_STUB_SOUND=", nil, "no sound came from the microphone. Is one connected?"},
+		{"a microphone that's pulled out", []string{"pw-record"}, "MIC_STUB_THEN=gone", nil,
+			"the recording ended early: pw-record failed: stream node 57 error: no target node available"},
+		{"a TV in standby", []string{"pw-record"}, "", to{"power": "standby"}, "the TV is in standby. Turn it on first: rimokon -t living on"},
+		{"a TV that refuses", []string{"pw-record"}, "", to{"voice_mode": "refuse"}, "the TV refused to listen. Is another remote talking to it?"},
+		{"a TV that says nothing", []string{"pw-record"}, "", to{"voice_mode": "silent"},
+			"the TV didn't start to listen. Try again, or try the microphone of its own remote"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := newListener(t, c.have...)
+			if c.env != "" {
+				h = h.with(c.env)
+			}
+			if c.tv != nil {
+				h.sim.Set(c.tv)
+			}
+			r := h.Beam("voice")
+			if r.Code != 1 || r.Err != errf("%s", c.want) {
+				t.Errorf("exit %d, stderr %q, want exit 1 and %q", r.Code, r.Err, errf("%s", c.want))
+			}
+			h.wantQuiet()
+		})
+	}
+}
+
+// Not every Android TV listens, and that's known once it's asked, whether or not there's a recorder here.
+func TestVoice_ATVThatDoesntListen(t *testing.T) {
+	h := newListener(t, "pw-record")
+	h.sim.Set(to{"features": features})
+	const said = "beam: the living (androidtv) can't listen to what you say\n"
+	h.Beam("voice").Want(2, "", said)
+	h.wantQuiet()
+	must(t, os.Remove(h.Path("bin/pw-record")))
+	h.Beam("tv", "voice").Want(2, "", said)
+	h.wantKeys()
+}
+
+func TestVoice_TakesNoWords(t *testing.T) {
+	h := newListener(t, "pw-record")
+	h.Beam("voice", "play", "music").Want(2, "", errf("usage: rimokon tv voice   (then talk. Enter ends it)"))
+	if h.state().Connections != 0 || h.recorded() != nil {
+		t.Error("it talked to the TV all the same")
+	}
+}
+
+func TestVoice_TheTVGoesAway(t *testing.T) {
+	h := newListener(t, "pw-record").with("MIC_STUB_THEN=noise")
+	tm := h.Terminal("voice")
+	tm.WaitFor(listening)
+	h.hears()
+	h.sim.Set(to{"forget_client": true})
+	tm.WantEnd(1)
+	if got := strings.TrimPrefix(tm.Screen(), listening); got != strings.ReplaceAll(errf("the connection to the TV closed"), "\n", "\r\n") {
+		t.Errorf("the terminal shows %q", got)
+	}
+	h.wantQuiet()
+}
+
+// Two at once: the TV listens to the first, and the second is told.
+func TestVoice_TwoAtOnce(t *testing.T) {
+	h := newListener(t, "pw-record")
+	tm := h.Terminal("voice")
+	tm.WaitFor(listening)
+	h.Beam("voice").Want(1, "", errf("the TV refused to listen. Is another remote talking to it?"))
+	tm.Type("\r")
+	tm.WantEnd(0)
+	h.wantHeard()
+}
+
+// Nothing of what was said is anywhere but on its way to the TV: not in the log, and not in a file, whatever happens.
+func TestVoice_NothingIsKept(t *testing.T) {
+	h := newListener(t, "pw-record", "arecord").with("BEAM_LOG_DEBUG=1")
+	tm := h.Terminal("voice")
+	tm.WaitFor(listening)
+	tm.Type("\r")
+	tm.WantEnd(0)
+	h.wantHeard()
+	h.with("MIC_STUB_THEN=gone").Beam("voice")
+	h.sim.Set(to{"voice_mode": "refuse"})
+	h.Beam("voice")
+
+	sound, err := os.ReadFile(spokenFile())
+	must(t, err)
+	part := sound[6000:6048] // (from a multiple of 3 on, so that base64 has it in one way only)
+	forms := [][]byte{part, []byte(hex.EncodeToString(part)), []byte(base64.StdEncoding.EncodeToString(part))}
+	files := 0
+	must(t, filepath.WalkDir(h.Dir, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || !d.Type().IsRegular() {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		files++
+		for _, f := range forms {
+			if bytes.Contains(b, f) {
+				t.Errorf("%s has some of what was said", path)
+			}
+		}
+		return nil
+	}))
+	if files == 0 {
+		t.Error("there's nothing in the home")
+	}
+	log := said(h.read("state/beam/beam.log"))
+	for _, want := range []string{"voice: exit 0 in ", "voice: exit 1 in "} {
+		if !strings.Contains(log, want) {
+			t.Errorf("the log has no %q: %q", want, log)
+		}
+	}
+}

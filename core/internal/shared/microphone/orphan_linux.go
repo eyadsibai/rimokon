@@ -2,5 +2,5 @@ package microphone
 
 import "syscall"
 
-// endWithParent has the recorder go when Rimokon is killed: nothing else may leave the microphone on.
-func endWithParent(a *syscall.SysProcAttr) { a.Pdeathsig = syscall.SIGKILL }
+// endsWithParent has the recorder go when Rimokon is killed: nothing else may leave the microphone on.
+var endsWithParent = &syscall.SysProcAttr{Pdeathsig: syscall.SIGKILL}
