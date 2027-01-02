@@ -933,6 +933,34 @@ func TestBarShots(t *testing.T) {
 	shot("after a stop", 2)
 }
 
+// A start that hangs holds its answer to Play and says it's loading, its clock running. The video plays once it's
+// loaded anew.
+func TestHangStarts(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	p, err := dlna.FindPlayer(t.Context(), s.Host(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.HangStarts(1)
+	video := dlna.Video{URL: "http://" + s.Host() + ":9/a.mp4", MIME: "video/mp4"}
+	p.Load(t.Context(), video)
+	if err := p.Play(t.Context(), 1200*time.Millisecond); err == nil || dlna.Answered(err) {
+		t.Errorf("Play was answered: %v", err)
+	}
+	if at, _, _ := p.Position(t.Context()); p.State(t.Context()) != "TRANSITIONING" || at < 1 {
+		t.Errorf("it says %s at %d", p.State(t.Context()), at)
+	}
+	p.Load(t.Context(), video)
+	if err := p.Play(t.Context(), time.Second); err != nil || p.State(t.Context()) != "PLAYING" {
+		t.Errorf("loaded anew: %v, %s", err, p.State(t.Context()))
+	}
+}
+
 // A client that stops reading holds up nobody else, and one that's gone is forgotten.
 func TestStuckReader(t *testing.T) {
 	simtest.Turn(t)

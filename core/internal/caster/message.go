@@ -217,7 +217,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		if show.Err() != nil {
 			return show.Err()
 		}
-		return errors.New("the TV didn't start showing the message")
+		return errors.New("the TV didn't start showing the message" + r.told())
 	}
 	if foreground.Current != nil {
 		app, err := foreground.Current(show)

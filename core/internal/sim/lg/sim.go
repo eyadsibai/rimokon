@@ -402,6 +402,8 @@ type Sim struct {
 	noSeeks      int             // it refuses so many more (RefuseSeeks)
 	noLoads      int             // and doesn't take so many videos (FailLoads)
 	loadFault    string
+	hangs        int                     // so many starts are to hang (HangStarts)
+	hung         bool                    // the video it has does
 	names        func(uri string) string // how its renderer names what's on (Names)
 	videosEnd    bool                    // its renderer reads them whole (VideosEnd)
 	isSound      bool                    // what its renderer was given last is (Options.Sound)
@@ -712,7 +714,7 @@ func (s *Sim) Loading() string {
 	if s.player.State().State != "PLAYING" {
 		return ""
 	}
-	return s.loading.phase(s.opts.LoadTransition, time.Now())
+	return s.loading.phase(s.load(), time.Now())
 }
 
 // Subscribed says whether a client is subscribed to uri now. Its first answer was sent then, so
@@ -728,6 +730,24 @@ func (s *Sim) BarShots() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.barShots
+}
+
+// HangStarts has the next n videos that are told to play from their beginning hang: its answer to Play comes
+// after 30 s and is an error; until the video is loaded anew it says it's loading, though its clock runs, and
+// never plays. A real LG did so 2 times in some 20 messages on 2027-01-02 that came right after another one; 6 s
+// in, its picture was black.
+func (s *Sim) HangStarts(n int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.hangs = n
+}
+
+// load is how the video it has loads (s.mu held).
+func (s *Sim) load() Load {
+	if s.hung {
+		return Load{Held: 30 * time.Second, Running: 24 * time.Hour}
+	}
+	return s.opts.LoadTransition
 }
 
 // RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere.

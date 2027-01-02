@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
@@ -48,6 +49,40 @@ func TestPresentOnAnLGThatRefusesAPage(t *testing.T) {
 			t.Errorf("after %s the TV was left %s", last, state)
 		}
 		presentGone(t, f)
+	}
+}
+
+// A real LG held its answer to Play for half a minute, now and then, just after another clip had ended: it showed this
+// one meanwhile, or never did. So a page is seen to play before the answer comes, and one that hangs is loaded again.
+func TestPresentOnAnLGThatHoldsPlay(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		load  lg.Load
+		hangs int
+		loads int
+	}{
+		{"and shows the page", lg.Load{Held: 30 * time.Second}, 0, 2},
+		{"and hangs", lg.Load{}, 1, 3},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f, sim := presentingLG(t, c.load)
+			p := f.Start("present", "living", filepath.Dir(photoPages(t)[0].path))
+			presentPage(t, f, p, "Page 1/2")
+			sim.HangStarts(c.hangs)
+			asked := time.Now()
+			p.Write("next\n")
+			presentPage(t, f, p, "Page 2/2")
+			if took := time.Since(asked); took > 20*time.Second {
+				t.Errorf("the second page took %v", took)
+			}
+			if n := loads(sim); n != c.loads {
+				t.Errorf("%d loads, not %d", n, c.loads)
+			}
+			p.Write("stop\n")
+			r := p.Wait()
+			r.Want(0, r.Out, "")
+			mediaEqual(t, sim.State().DLNA.State, "STOPPED")
+		})
 	}
 }
 

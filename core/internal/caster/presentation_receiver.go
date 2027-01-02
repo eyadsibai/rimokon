@@ -25,6 +25,8 @@ type photoState struct {
 
 type presentationReceiver interface {
 	load(context.Context, string, string) error
+	again(context.Context) (bool, error) // gives the TV the page once more, if its start hangs
+	told() string                        // what it answered to Play, to end "it didn't start" with
 	observe(context.Context) (photoState, error)
 	pause(context.Context) error
 	stop(context.Context) error
@@ -32,8 +34,9 @@ type presentationReceiver interface {
 }
 
 type presentationDLNA struct {
-	player   *dlna.Player
-	expected string
+	player          *dlna.Player
+	expected, title string
+	start           *clipStart
 }
 
 func idleDLNA(state string) bool { return state == "STOPPED" || state == "NO_MEDIA_PRESENT" }
@@ -92,10 +95,16 @@ func (r *presentationDLNA) load(ctx context.Context, title, url string) error {
 			return errPhotoReplaced
 		}
 	}
-	before := []string{"", uri, r.expected, url} // what it may still name when it refuses
-	r.expected = url
-	err = giveClip(ctx, func(ctx context.Context) error {
-		return r.player.SetPresentationPage(ctx, title, url)
+	before := []string{uri, r.expected}
+	r.expected, r.title, r.start = url, title, &clipStart{}
+	return r.give(ctx, before...)
+}
+
+// give offers the TV the page, and has it play. before are what it may still name when it refuses.
+func (r *presentationDLNA) give(ctx context.Context, before ...string) error {
+	before = append(before, "", r.expected)
+	err := giveClip(ctx, func(ctx context.Context) error {
+		return r.player.SetPresentationPage(ctx, r.title, r.expected)
 	}, func(ctx context.Context) error {
 		state, uri, err := r.status(ctx)
 		if err == nil && (!idleDLNA(state) || !slices.Contains(before, uri)) {
@@ -114,8 +123,22 @@ func (r *presentationDLNA) load(ctx context.Context, title, url string) error {
 	if _, err := r.owned(ctx); err != nil {
 		return err
 	}
-	return playClip(ctx, r.player)
+	r.start.play(ctx, r.player)
+	return nil
 }
+func (r *presentationDLNA) again(ctx context.Context) (bool, error) {
+	if !r.start.hangs() {
+		return false, nil
+	}
+	if _, err := r.owned(ctx); err != nil {
+		return false, err
+	}
+	return r.start.onceMore(ctx, func(ctx context.Context) error {
+		r.player.Stop(ctx)
+		return r.give(ctx)
+	})
+}
+func (r *presentationDLNA) told() string { return r.start.told() }
 func (r *presentationDLNA) observe(ctx context.Context) (photoState, error) {
 	state, err := r.owned(ctx)
 	if err != nil {
@@ -386,6 +409,8 @@ func (r *presentationCast) load(ctx context.Context, title, url string) error {
 	r.prior = nil
 	return nil
 }
+func (*presentationCast) again(context.Context) (bool, error) { return false, nil }
+func (*presentationCast) told() string                        { return "" }
 func (r *presentationCast) observe(ctx context.Context) (photoState, error) {
 	media, err := r.owned(ctx)
 	if err != nil {

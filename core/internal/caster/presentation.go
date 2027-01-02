@@ -67,24 +67,10 @@ func openPresentationReceiver(ctx context.Context, host string, useCast bool, po
 func holdPresentation(ctx context.Context, r presentationReceiver, lg bool) error {
 	ctx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
-	watch := clockWatch{}
-	start := time.Now()
-	for {
-		st, err := r.observe(ctx)
-		if err != nil {
-			return err
-		}
-		now := time.Now()
-		if watch.news(looked{state: st.state}, st.position, st.known, lg, now, now.Sub(start).Seconds()) {
-			break
-		}
-		watch.observe(st.position, now)
-		if !pause(ctx, 250*time.Millisecond) {
-			if errors.Is(ctx.Err(), context.Canceled) {
-				return ctx.Err()
-			}
-			return errors.New("the TV didn't start showing the presentation page")
-		}
+	if err := untilPlays(ctx, lg, r.observe, r.again); errors.Is(err, context.DeadlineExceeded) {
+		return errors.New("the TV didn't start showing the presentation page" + r.told())
+	} else if err != nil {
+		return err
 	}
 	if err := r.pause(ctx); err != nil {
 		return err

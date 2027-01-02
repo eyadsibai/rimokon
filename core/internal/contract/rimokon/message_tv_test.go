@@ -155,6 +155,55 @@ func TestOurClipsOnAnLGThatRefusesThem(t *testing.T) {
 	}
 }
 
+// An LG may hold its answer to Play for half a minute, and show the clip meanwhile, or never: a message and a
+// pattern are seen to play before the answer comes, and one that hangs is loaded again.
+func TestOurClipsOnAnLGThatHoldsPlay(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		load  lg.Load
+		hangs int
+	}{
+		{"and shows the clip", lg.Load{Held: 30 * time.Second}, 0},
+		{"and hangs", lg.Load{}, 1},
+	} {
+		for what, args := range map[string][]string{"Showing message": {"message", "--for", "5s", "Dinner"}, "1/9: White": {"test-screen"}} {
+			t.Run(args[0]+" "+c.name, func(t *testing.T) {
+				h, tv := screenHome(t, c.load)
+				if args[0] == "message" {
+					messageRenderer(t, h)
+				}
+				tv.HangStarts(c.hangs)
+				p := h.Start(args...)
+				asked := time.Now()
+				waitScreen(t, h, p, what)
+				if took := time.Since(asked); took > 20*time.Second {
+					t.Errorf("it took %v", took)
+				}
+				if args[0] == "test-screen" {
+					p.Write("stop\n")
+				}
+				if r := p.Wait(); r.Code != 0 || r.Err != "" {
+					t.Errorf("%+v", r)
+				}
+				st := tv.State()
+				loads := 0
+				for _, action := range st.DLNA.Actions {
+					if action == "SetAVTransportURI" {
+						loads++
+					}
+				}
+				if loads != 1+c.hangs || st.DLNA.State != "STOPPED" || st.App != "com.webos.app.hdmi1" {
+					t.Errorf("%d loads; it left the TV %s, with %s", loads, st.DLNA.State, st.App)
+				}
+				log, _ := os.ReadFile(h.Path("state/beam/beam.log"))
+				if said := strings.Contains(string(log), " WARN ") && strings.Contains(string(log), "giving it once more"); said != (c.hangs > 0) {
+					t.Errorf("the log:\n%s", log)
+				}
+			})
+		}
+	}
+}
+
 func TestMessageDLNAExpires(t *testing.T) {
 	h := contract.New(t)
 	tv, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "TV"})
