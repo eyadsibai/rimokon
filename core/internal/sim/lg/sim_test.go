@@ -509,6 +509,32 @@ func TestForegroundDelayAndLeaveOnceSeen(t *testing.T) {
 	}
 }
 
+// keyboard_delay has a client hear late whether the TV's own keyboard is open, as it is by then, and the app on
+// screen at once.
+func TestKeyboardDelay(t *testing.T) {
+	simtest.Turn(t)
+	s := tvOn(t)
+	if err := s.Set(map[string]any{"keyboard_delay": 0.3}); err != nil {
+		t.Fatal(err)
+	}
+	c := dial(t, s)
+	start := time.Now()
+	c.Send(`{"id": "kbd", "type": "subscribe", "uri": "` + remoteKeyboard + `"}`)
+	c.Send(`{"id": "fg", "type": "subscribe", "uri": "` + foregroundApp + `"}`)
+	hear(t, c, `"fg"`)
+	s.Set(map[string]any{"keyboard": true})
+	hear(t, c, `"focus": true`)
+	if took := time.Since(start); took < 300*time.Millisecond {
+		t.Errorf("it said so after %v", took)
+	}
+	s.Set(map[string]any{"clear": true})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.more.keyboardDelay != 0 {
+		t.Error("clear kept keyboard_delay")
+	}
+}
+
 // Close doesn't wait out a delay: a request held back by foreground_delay or button_delay
 // ends with the simulator, and the test that closes it goes on.
 func TestCloseDuringADelay(t *testing.T) {
@@ -607,7 +633,7 @@ func TestSet_Strict(t *testing.T) {
 	before := fmt.Sprintf("%+v", s.State())
 	for name, values := range map[string][]any{
 		"power": {"standby", nil}, "volume": {"3", 1.5}, "muted": {1}, "app": {nil, ""}, "keyboard": {"yes"}, "text": {5}, "pairing": {"later", nil},
-		"sound_output": {nil}, "quick_start": {0}, "stall_handshakes": {"2"}, "launch_delay": {"1", -1, nil}, "button_delay": {"1", -1}, "foreground_delay": {"1", -1},
+		"sound_output": {nil}, "quick_start": {0}, "stall_handshakes": {"2"}, "launch_delay": {"1", -1, nil}, "button_delay": {"1", -1}, "foreground_delay": {"1", -1}, "keyboard_delay": {"1", -1},
 		"leave_once_seen": {nil, "netflix", map[string]any{}, map[string]any{"a": 1}, map[string]any{"a": ""}, map[string]any{"": "b"}, map[string]any{"a": "b", "c": "d"}}, "mute_delay": {nil, true},
 		"dial_reattach": {1}, "dial_screens": {1}, "dial_stop_refused": {1}, "dial_stop_race": {1}, "dial_errors": {1.5}, "dial_garbled": {nil}, "standby_dial": {"no"},
 		"devmode_token": {5}, "devmode_echo": {1}, "name": {5}, "model": {nil}, "forget": {1}, "clear": {"yes"}, "volumes": {3},

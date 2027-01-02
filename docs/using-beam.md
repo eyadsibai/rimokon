@@ -507,11 +507,11 @@ A broadcast plays one video, a file or a link, on several TVs at once, whatever 
 
 Each TV is reached its own way: LG, Samsung, Android TV and other DLNA TVs over DLNA, and a Chromecast or a Google TV with Chromecast built-in over Google Cast. A TV over HDMI-CEC can't take a video, so it's skipped, and said so. A TV that's off is woken where its kind can be (LG, Samsung, Android TV); one that still doesn't answer, or refuses the video, is listed as failed, and the others play on.
 
-A file the TVs can play directly goes to each of them as it is. When conversion is needed, the DLNA TVs share one converted stream and the Google Cast TVs share another, however many there are. A YouTube link opens in the YouTube app of each LG, Samsung, Android and Google Cast TV (pause and resume reach those; seeking reaches a Google Cast one), and the other TVs get it through yt-dlp.
+A file the TVs can play directly goes to each of them as it is. When conversion is needed, the DLNA TVs share one converted stream and the Google Cast TVs share another, however many there are. A YouTube link opens in the YouTube app of each LG, Samsung, Android and Google Cast TV (pause and resume reach those; seeking reaches a Google Cast one), and the other TVs get it through yt-dlp. An LG's YouTube may [ask who's watching](#youtube-playback-on-lg) first. `rimokon cast status`, the Cast window and every phone page then say that it waits for an account. If nobody chooses one within a minute and a half, the video is cast to that TV instead.
 
 A TV that starts late (one that had to be woken, or was slow to answer) joins where the leader is, not at the start: a file seeks there once it plays, and a converted video gets a conversion of its own from that point, as the shared one has moved on. A TV still getting ready when the broadcast is stopped never starts, and one getting ready while it's paused waits, then joins on resume. If the conversion fails partway, the TVs playing it say so (failed, not finished), and the place is kept for next time.
 
-The TVs aren't kept in step frame by frame: each buffers on its own, so expect a second or two between them. `rimokon cast resync` seeks every TV to where the *leader* is: the first TV in `--to`'s order (or the config's, for `--all`) that's playing, not counting one in its own YouTube app. A converted stream starts again from that point on every TV. `rimokon cast status --json` has a `group` list (each TV's `name`, `kind`, `state`, `message` and `position`) and the `leader`.
+The TVs aren't kept in step frame by frame: each buffers on its own, so expect a second or two between them. `rimokon cast resync` seeks every TV to where the *leader* is: the first TV in `--to`'s order (or the config's, for `--all`) that's playing, not counting one in its own YouTube app. A converted stream starts again from that point on every TV. `rimokon cast status --json` has a `group` list (each TV's `name`, `kind`, `state`, `message` and `position`) and the `leader`. A TV whose YouTube holds the video back also has `waits_for`: `waking` while the TV is turned on, and `account` while it may be asking who's watching.
 
 A broadcast has no queue: playing something on one TV ends it, and `rimokon cast next` and the like say so. Libraries (Jellyfin, Plex) and folders play on one TV. In the Cast window on Omarchy and the Mac, the TV buttons (or the *Play on* menu) above the search box pick several TVs, or *All TVs*; `rimokon web` has *On all TVs* for a pasted link, and its Send to TV page has *All TVs at once*.
 
@@ -865,7 +865,44 @@ Use `rimokon youtube <url-or-id>` to play a video. If Rimokon can't reconnect to
 
 While the video plays, the remote of the Linux app and of the Mac app shows its title and a bar: drag the bar to go to another place. An ad has no bar. [The phone page](#from-your-phone) goes ten seconds back and forward.
 
-If the TV shows “Who's watching?”, choose an account on the TV. Sound can start behind the picker. Rimokon leaves the choice to you because remote keys could affect a video that's already playing.
+If the TV shows “Who's watching?”, choose an account on the TV. Sound can start behind the picker. Rimokon leaves the choice to you because remote keys could affect a video that's already playing. It says what it waits for, and the video plays once an account is chosen. It waits up to a minute and a half.
+
+While a video waits, every open [phone page](#from-your-phone) says what for, and the arrows and OK there can choose the account. An AI app that uses [`rimokon mcp`](#any-mcp-app-rimokon-mcp) is told after about ten seconds, so that it can ask you to choose one. The video goes on waiting then. When you run a scene from the phone page or an AI app, and a video in it waits for an account, they say so too. `rimokon move` says what it waits for on the second TV.
+
+It stops waiting sooner, and says why, when the TV is turned off, when YouTube is closed or another app is opened on the TV, when YouTube can't be reached, and when you send another video to that TV, or [search YouTube on it](#youtube-search-on-the-tv-lg), from the same computer. It doesn't open YouTube again over what you switched to.
+
+### Searching from your computer or phone
+
+There is no single search over every app. This is what Rimokon can search, and how:
+
+| Search in | With | The results |
+|---|---|---|
+| YouTube, from here | `rimokon youtube search "query"`, or the remote's type box | In the terminal or the remote. It needs `yt-dlp` on the computer, and any TV will do, or none. An LG, a Samsung, an Android TV, a Roku or a Google Cast device then plays the one you pick in its YouTube app |
+| YouTube, on the TV's screen | `rimokon youtube search --on-tv "query"`, or **Search on TV** in the remote ([more](#youtube-search-on-the-tv-lg)) | In the TV's YouTube app |
+| An app whose search opens the TV's own keyboard | Open its search box, then `rimokon type "query"`, or the remote's type box | In the app |
+| Plex, Prime Video or Shahid on an LG | Open the app's search, then `rimokon gridtype "query"`, or the type box of the remote on Linux or on a phone. The Mac app doesn't do it | In the app |
+| Your own Jellyfin, Plex or DLNA server | `rimokon library search "query"`, or the Cast window ([more](#from-jellyfin-or-plex)) | In the terminal or the window. A result plays on a TV that takes casts |
+
+And this is which TV takes what, and how each was tried:
+
+| TV | YouTube on the TV's screen | The TV's own keyboard (`rimokon type`) | An app's own letters (`rimokon gridtype`) |
+|---|---|---|---|
+| LG | Yes, tried on a real LG on 20 December 2026 | Yes, for example in its web browser. It was written for a real LG on 29 November 2026, and no trial has been written down since | Plex, Prime Video and Shahid, tried on a real LG on 29 November 2026 |
+| Android TV and Google TV | No | Yes, tried in the TV's own search on Google's emulator with every change, not on a real TV | No |
+| Roku | No | Yes, tried on a simulator only | No |
+| Samsung | No | No | No |
+| Chromecast and Nest displays | No | No | No |
+| Other TVs with DLNA | No | No | No |
+| A TV over HDMI-CEC | No | No | No |
+
+Plex, Prime Video and Shahid draw their own letters on an LG, which take only the arrows and OK. Rimokon presses those for you, and looks at pictures of the TV's screen to see where it is. For that it has to know the place of every letter. The places it knows were measured on a real LG, where they worked in all three apps on 29 November 2026. The versions of the apps weren't written down.
+
+- **Plex** has updated its app since then. Rimokon hasn't been tried with the new one ([#176](https://github.com/eyadsibai/rimokon/issues/176)).
+- **Prime Video** and **Shahid** haven't been checked again either.
+
+Plex's and Prime Video's keyboards have only a to z and digits. Shahid's has Arabic letters too. Rimokon types a letter with an accent without it, so `Amélie` becomes `amelie`. It leaves out letters that the keyboard doesn't have, and says so.
+
+If the letters aren't where they were, Rimokon says that the app's keyboard has changed, and types nothing. If a letter doesn't show up in Plex's or Prime Video's search box, it stops there and says so. [What to do then](troubleshooting.md#troubleshooting). Whether `rimokon type` reaches these three apps by now hasn't been tried.
 
 ### YouTube search on the TV (LG)
 
@@ -1146,7 +1183,7 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
-- Typing and YouTube search need an LG or Android TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons.
+- Typing and YouTube search need an LG, Android or Roku TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons.
 
 #### A link for a guest
 
@@ -1258,7 +1295,7 @@ Use `rimokon -t living explain alert --stdin` to inspect the intended alert with
 
 #### Any MCP app: `rimokon mcp`
 
-Apps that don't load skills, such as Claude Desktop, Cursor and VS Code, can use Rimokon through MCP instead. `rimokon mcp` is a small MCP server that the app starts itself; you don't run it. It gives the app these tools: `status`, `list_tvs`, `list_speakers`, `power_on`, `power_off`, `volume`, `open_app`, `press_key`, `type_text`, `alert`, `run_scene`, `cast`, `cast_control` (pause, resume, next, prev, stop, status), `youtube_search` and `youtube_play`. `list_tvs` and `list_speakers` take no arguments, and `cast_control` acts on the one cast queue wherever it plays; the alert tool requires an exact named LG TV. Other tools take an optional `tv`, the name of one of your TVs. Each one runs the matching `rimokon` command and checks its arguments first: only your own TVs and scenes, keys from the remote's list, volume 0 to 100, and a video file to cast that exists (or a web link).
+Apps that don't load skills, such as Claude Desktop, Cursor and VS Code, can use Rimokon through MCP instead. `rimokon mcp` is a small MCP server that the app starts itself; you don't run it. It gives the app these tools: `status`, `list_tvs`, `list_speakers`, `power_on`, `power_off`, `volume`, `open_app`, `press_key`, `type_text`, `alert`, `run_scene`, `cast`, `cast_control` (pause, resume, next, prev, stop, status), `youtube_search` and `youtube_play`. `list_tvs` and `list_speakers` take no arguments, and `cast_control` acts on the one cast queue wherever it plays; the alert tool requires an exact named LG TV. Other tools take an optional `tv`, the name of one of your TVs. Each one runs the matching `rimokon` command and checks its arguments first: only your own TVs and scenes, keys from the remote's list, volume 0 to 100, and a video file to cast that exists (or a web link). `type_text` reaches only the TV's own keyboard, and says so when that isn't open on an LG.
 
 Turning a TV off (`power_off`) and running a scene carry MCP's hint that they change things, which apps use to decide when to ask you first; whether yours asks depends on the app and its settings. Turning the TV on, the volume and casting don't carry it. There are no tools for the wireless screen, Developer Mode, setup or the firewall.
 

@@ -133,7 +133,7 @@ func closeApp(tv *TV, id string) error {
 	if err == nil || !dial || !errors.As(err, &te) || !strings.HasPrefix(te.text, "403") {
 		return err
 	}
-	if dialStop(tv.host, name, 5*time.Second) != nil {
+	if dialStop(context.Background(), tv.host, name, 5*time.Second) != nil {
 		return err
 	}
 	return nil
@@ -152,12 +152,15 @@ func keyboardFocus(msg message, id string) (focus, ok bool) {
 	return py.Truthy(w.Get("focus")), true
 }
 
+// keyboardAnswer is how long the TV has to say whether its keyboard is open.
+const keyboardAnswer = 800 * time.Millisecond
+
 // tvKeyboardOpen says whether the webOS system keyboard has focus right now.
 func tvKeyboardOpen(tv *TV) (bool, error) {
 	if err := tv.subscribe("kbdcheck", "ssap://com.webos.service.ime/registerRemoteKeyboard"); err != nil {
 		return false, errLost{err}
 	}
-	deadline := time.Now().Add(800 * time.Millisecond)
+	deadline := time.Now().Add(keyboardAnswer)
 	for {
 		left := time.Until(deadline)
 		if left <= 0 {

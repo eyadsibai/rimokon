@@ -219,6 +219,10 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 				ws.SendJSON(failure(id, "404 no such service or method"))
 				return true
 			}
+			if late := s.more.keyboardDelay; uri == remoteKeyboard && late > 0 {
+				go s.subscribeLate(late, subscription{ws, id, uri})
+				return true
+			}
 			s.subs = append(s.subs, subscription{ws, id, uri})
 			ws.SendJSON(subscribed(id, now))
 		case "unsubscribe":
@@ -481,7 +485,7 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		}
 		path := "/resources/" + randomHex(20) + "/capture.jpg"
 		// A later screenshot setting doesn't change this one; the last ten are there to fetch
-		s.captures = append(s.captures, capture{path, s.more.screen})
+		s.captures = append(s.captures, capture{path, s.screen()})
 		s.captures = s.captures[max(0, len(s.captures)-10):]
 		return ok("imageUri", s.url(path))
 	case "ssap://system/getSystemInfo":
@@ -751,6 +755,19 @@ func subscribed(id any, says []any) *py.Object {
 	return response(id, append([]any{"subscribed", true}, says...)...)
 }
 
+// subscribeLate takes a subscription after this long, if its client is still there.
+func (s *Sim) subscribeLate(late Seconds, sub subscription) {
+	if !s.wait(late) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, connected := s.sockets[sub.ws]; connected {
+		s.subs = append(s.subs, sub)
+		sub.ws.SendJSON(subscribed(sub.id, s.says(sub.uri)))
+	}
+}
+
 // notify tells uri's subscribers what it says now.
 func (s *Sim) notify(uri string) { s.tell(uri, s.says(uri)...) }
 
@@ -811,17 +828,26 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 		}
 		name := field("name")
 		s.st.Keys = append(s.st.Keys, name)
-		switch name {
-		case "VOLUMEUP":
-			s.setVolume(s.st.Volume + 1)
-		case "VOLUMEDOWN":
-			s.setVolume(s.st.Volume - 1)
-		case "MUTE":
-			s.setMute(!s.st.Muted)
-		case "HOME":
-			s.foreground(homeApp)
-		}
+		s.press(name)
 		return true
+	}
+}
+
+// press does what a button does, whoever pressed it (s.mu held).
+func (s *Sim) press(name string) {
+	s.pressedInYouTube(name)
+	if g := s.onLetterGrid(); g != nil {
+		g.press(name)
+	}
+	switch name {
+	case "VOLUMEUP":
+		s.setVolume(s.st.Volume + 1)
+	case "VOLUMEDOWN":
+		s.setVolume(s.st.Volume - 1)
+	case "MUTE":
+		s.setMute(!s.st.Muted)
+	case "HOME":
+		s.foreground(homeApp)
 	}
 }
 

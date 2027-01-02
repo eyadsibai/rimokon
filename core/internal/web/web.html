@@ -32,7 +32,8 @@
 *,*::before,*::after{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 var(--font);
-  padding:max(16px,env(safe-area-inset-top)) 18px max(20px,env(safe-area-inset-bottom));
+  /* room at the end for a message that stays (#toast), so that the last buttons can be scrolled clear of it */
+  padding:max(16px,env(safe-area-inset-top)) 18px calc(46px + max(18px,env(safe-area-inset-bottom)));
   -webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 main{max-width:430px;margin:0 auto;display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
 [hidden]{display:none!important}
@@ -314,12 +315,45 @@ function demoLost() {
 function toast(msg, ms = 3500) {
   const t = $("toast");
   t.textContent = msg; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastTimer = 0; showHeld(); }, ms);
 }
+// What's held is said for as long as it's so, whenever nothing else is
+let held = "";
+function hold(msg) {
+  if (msg === held) return;
+  held = msg;
+  if (!toastTimer) showHeld();
+}
+function showHeld() { $("toast").textContent = held; $("toast").hidden = !held; }
+// ---- a video on its way to a TV (starting.go): what it waits for. It's held as a message, and not put among
+// the keys, which an account may be chosen with: they stay where they are.
+const VIDEO_WAITS = globalThis.navigator?.language?.split("-")[0] === "ar" ? {
+  waking: "التلفاز مطفأ: جارٍ تشغيله ثم تشغيل الفيديو…",
+  account: "بانتظار YouTube على التلفاز: إن سأل عمّن يشاهد، فاختر حسابًا",
+} : {
+  waking: "The TV is off: turning it on, then starting the video…",
+  account: "Waiting for YouTube on the TV: if it asks who's watching, pick an account",
+};
+// here is the TV that the page is for: a video for another one (a move's) says which
+function showWait(waits, here) {
+  const words = VIDEO_WAITS[waits?.for] || "";
+  hold(words && waits.tv && waits.tv !== here ? `${words} (${plain(waits.tv)})` : words);
+}
+// The last video, or search on the TV, sent from here. It takes the place of a video that still waits, whose end
+// isn't worth a word then
+let lastStart = 0;
+async function startVideo(action, body) {
+  const mine = ++lastStart;
+  const j = await act(action, body, true, () => mine !== lastStart);
+  if (mine === lastStart) { view++; hold(""); }   // a status from before its end still says that it waits
+  return j;
+}
+// ---- end of a video on its way
 function buzz() { if (navigator.vibrate) navigator.vibrate(8); }
 
-// limit is how long to wait for the answer, in ms (0: as long as the browser does)
-async function api(action, body = {}, limit = 0) {
+// limit is how long to wait for the answer, in ms (0: as long as the browser does). over says, if given, that
+// nobody wants to know any more why it failed.
+async function api(action, body = {}, limit = 0, over = () => false) {
   if (demoEnded) return null;
   let r, j;
   const asked = Date.now(), stop = new AbortController(), timer = limit && setTimeout(() => stop.abort(), limit);
@@ -342,7 +376,7 @@ async function api(action, body = {}, limit = 0) {
     return null;
   }
   if (!j.ok) {
-    toast(j.error || "That didn't work", 10000);
+    if (!over()) toast(j.error || "That didn't work", 10000);
     if (body.source) refreshControls();
     return null;
   }
@@ -468,10 +502,10 @@ document.addEventListener("click", (e) => { if (stayed && e.detail) { stayed = f
 $("ring").addEventListener("touchmove", (e) => { if ((finger?.stays || stayed) && e.cancelable) e.preventDefault(); }, { passive: false });
 $("ring").addEventListener("contextmenu", (e) => { if (finger || stayed) e.preventDefault(); });
 // ---- end of holds ----
-async function act(action, body, refresh = true) {
+async function act(action, body, refresh = true, over) {
   buzz();
   if (refresh) view++;
-  const j = await api(action, body);
+  const j = await api(action, body, 0, over);
   if (j && refresh) setTimeout(poll, 600);
   return j;
 }
@@ -721,6 +755,7 @@ function levelText(said) {
 }
 
 function render(s) {
+  showWait(s.video_waits, s.tv?.id);
   if (s.superseded && state) return;
   // An overlapping read can update the level without replacing the buttons
   // under a finger. Only keep the exact source the server still accepts.
@@ -798,7 +833,7 @@ function render(s) {
     const b = el("button", { type: "button", dir: "auto", title: label + " · " + a.service }, label);
     b.addEventListener("click", async () => {
       b.disabled = true;   // it can take a while, and a second tap would start it again
-      const result = await act("show", { tv: tv.id, name: a.name });
+      const result = await startVideo("show", { tv: tv.id, name: a.name });
       b.disabled = false;
       if (result && result.data) toast(result.data);
     });
@@ -1022,7 +1057,13 @@ async function castLink() {
   const app = opensApp(url);
   // A YouTube link with no video gets its reason from the server, with nothing said first
   if (linkKind(url) !== "youtubeNoVideo") toast(app ? "Starting it on the TV…" : "Casting…");
-  if (await act("link", { url })) { $("text").value = ""; syncTextButtons(); toast(app ? "Playing on the TV" : "Casting…"); }
+  if (await startVideo("link", { url })) { clearText(url); toast(app ? "Playing on the TV" : "Casting…"); }
+}
+// A video can take a while to play: what was typed meanwhile stays
+function clearText(sent) {
+  if ($("text").value.trim() !== sent) return;
+  $("text").value = "";
+  syncTextButtons();
 }
 $("do-link").addEventListener("click", castLink);
 // The link on every TV at once (`rimokon cast --all`): each TV's YouTube app, or a cast
@@ -1032,7 +1073,8 @@ async function castLinkAll() {
   if (!url || linkKind(url) === "youtubeNoVideo") return castLink();
   $("results").hidden = true;
   toast("Casting to every TV…");
-  if (await act("link", { url, all: true })) { $("text").value = ""; syncTextButtons(); }
+  lastStart++;
+  if (await act("link", { url, all: true })) clearText(url);
 }
 $("do-link-all").addEventListener("click", castLinkAll);
 async function search() {
@@ -1052,7 +1094,13 @@ async function search() {
     const t = el("div", { dir: "auto" }); // the title's, and the channel goes with it
     t.append(el("b", {}, v.title || v.id), el("span", {}, [v.channel, v.duration ? clock(v.duration) : ""].filter(Boolean).join(" · ")));
     b.append(t);
-    b.addEventListener("click", async () => { if (await act("youtube", { id: v.id })) { box.hidden = true; $("text").value = ""; } });
+    b.addEventListener("click", async () => {
+      toast("Starting it on the TV…");
+      if (!await startVideo("youtube", { id: v.id })) return;
+      if (b.isConnected) box.hidden = true;  // (else there are other results by now)
+      clearText(q);
+      toast("Playing on the TV");
+    });
     return b;
   }));
 }
@@ -1062,6 +1110,7 @@ async function searchOnTv() {
   if (!q) return;
   if (isLink(q)) { castLink(); return; }   // a pasted link plays, as from every box
   toast(demo ? "Sending to the simulated TV…" : "Searching on the TV…");
+  lastStart++;
   const j = await act("tvsearch", { q }, false);
   if (j) {
     $("text").value = "";

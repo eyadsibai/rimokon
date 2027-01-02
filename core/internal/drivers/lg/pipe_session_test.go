@@ -203,7 +203,7 @@ func TestPipeLosesTheTVWhileTypingOnTheGrid(t *testing.T) {
 	p.wantLine(t, `{"grid_left": 1}`)
 	<-gone
 	from := time.Now()
-	p.wantLine(t, `{"grid_left": 0, "grid_error": "couldn't read the TV's screen (lost the connection to the TV) (0 typed in the box didn't reach the TV)"}`)
+	p.wantLine(t, `{"grid_left": 0, "grid_error": "couldn't read the TV's screen (lost the connection to the TV)"}`)
 	if took := time.Since(from); took > 1400*time.Millisecond { // another try comes 1.5 s after
 		t.Errorf("it tried again with nothing left to type (%v)", took)
 	}

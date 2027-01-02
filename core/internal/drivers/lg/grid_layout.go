@@ -1,7 +1,9 @@
 package lg
 
 import (
+	"slices"
 	"sort"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 )
@@ -86,6 +88,9 @@ type gridAppInfo struct {
 
 var latin = []string{"abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890"}
 
+// gridApps are the letter grids as they were on a real LG on 2026-11-29, all three apps; their versions weren't
+// noted. Plex has updated its app since, and none has been measured again (#176). A new date goes into
+// docs/using-beam.md ("Searching from your computer or phone"), README.md and site/index.html too.
 var gridApps = func() []gridAppInfo {
 	plex := newGrid(latin, []int{62, 98, 134, 170, 206, 242}, []int{85, 121, 157, 193, 229, 265}, 301,
 		[]bottomKey{{"bksp", 0, 1, 80}, {"space", 2, 3, 152}, {"clear", 4, 5, 224}}, true, 11, 69)
@@ -198,23 +203,44 @@ func gridLocate(img *image.Shot, layouts []layout) (located, bool) {
 	return located{}, false
 }
 
-// fieldChanged says whether the typed text in the box differs between two screenshots. A
-// blinking caret changes a column or two; a letter typed or deleted, ten or more.
-func fieldChanged(a, b *image.Shot, f *box) bool {
-	cols := 0
-	for x := f.x0; x < f.x1; x++ {
+// boxWatch looks for a letter typed or deleted in the search box, in the screenshots since.
+type boxWatch struct {
+	field  *box
+	before *image.Shot
+	thin   []int     // the columns that have differed in every screenshot
+	since  time.Time // since then
+}
+
+// changed says whether the text in img isn't the one before. A letter changes ten columns or more, and a
+// caret that blinks one or two. So does an i, but that stays for longer than a caret does.
+func (w *boxWatch) changed(img *image.Shot) bool {
+	columns := w.columns(img)
+	if len(columns) >= 3 {
+		return true
+	}
+	w.thin = slices.DeleteFunc(w.thin, func(x int) bool { return !slices.Contains(columns, x) })
+	if len(w.thin) == 0 {
+		w.thin, w.since = columns, time.Now()
+		return false
+	}
+	return time.Since(w.since) > 1200*time.Millisecond
+}
+
+// columns are those of the box that differ from before.
+func (w *boxWatch) columns(img *image.Shot) []int {
+	var columns []int
+	for x := w.field.x0; x < w.field.x1; x++ {
 		n := 0
-		for y := f.y0; y < f.y1; y++ {
-			d := a.Gray(x, y) - b.Gray(x, y)
-			if d > 60 || d < -60 {
+		for y := w.field.y0; y < w.field.y1; y++ {
+			if abs(w.before.Gray(x, y)-img.Gray(x, y)) > 60 {
 				n++
 			}
 		}
 		if n >= 2 {
-			cols++
+			columns = append(columns, x)
 		}
 	}
-	return cols >= 3
+	return columns
 }
 
 // gridVisible says whether one of the layouts' letters are drawn, even with nothing

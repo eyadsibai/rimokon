@@ -729,14 +729,26 @@ func (s *session) GridType(ctx context.Context, text string, replace bool) error
 		ops = append(ops, op{kind: "clear"})
 	}
 	units := gridUnits(append(ops, op{kind: "text", text: text}))
+	without := leftOut(fg, units)
 	msg, err := gridType(ctx, tvCaller(s.tv), s.sock, fg, &units, nil)
+	var fault gridFault
+	if errors.As(err, &fault) {
+		msg, err = fault.Error(), nil
+	}
 	if err != nil {
 		return typed(err)
 	}
-	if msg != "" {
-		return errors.New(msg)
+	switch {
+	case msg == "" && without != "":
+		return errors.New(without)
+	case msg == "":
+		return nil
 	}
-	return nil
+	// An app may have the TV's own keyboard by now. It takes most of a second to hear that it isn't open
+	if open, _ := tvKeyboardOpen(s.tv); open {
+		msg = "the TV's own keyboard is open: type on it with rimokon type"
+	}
+	return errors.New(msg)
 }
 
 // Media presses a media control: play, pause, stop, ff or rew.

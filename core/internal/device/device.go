@@ -520,8 +520,9 @@ type Keyboarder interface {
 
 // GridTyper is a Session that types on the letter grid an app draws for its search (Plex,
 // Prime Video, ...), which takes only arrow keys: beam gridtype. With replace, it clears
-// the search box first. An app on screen whose grid it doesn't know, or a grid not on the
-// screen, is an error saying so.
+// the search box first. An app on screen whose grid it doesn't know, a grid that isn't on the
+// screen or has changed, letters that don't show in the search box, and ones that the grid
+// doesn't have are errors saying so.
 type GridTyper interface {
 	GridType(ctx context.Context, text string, replace bool) error
 }

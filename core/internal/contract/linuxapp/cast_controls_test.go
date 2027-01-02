@@ -119,6 +119,13 @@ func (s *smoke) withLook() {
       win.minimumHeight = win.minimumHeight - by
       win.height = win.minimumHeight
     }
+    function testSmallCast(): void {
+      let win = casterLoader.item.contentItem.Window.window
+      win.width = win.minimumWidth
+      win.height = win.minimumHeight
+    }
+    // The texts that don't fit where they are, and are cut off
+    function testCut(surface: string): string { return JSON.stringify(testAll(surface).filter(item => item.truncated === true).map(item => item.text)) }
     function testLook(surface: string): string {
       let isKey = function(item) { return item.glyph !== undefined && item.keyName !== undefined && item.size !== undefined }
       let shape = function(item, round) {

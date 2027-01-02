@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os/exec"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -51,10 +52,17 @@ type Result struct {
 // done the command and all it started are asked to end, then killed, and Run returns ctx's error.
 // It returns once none of them is left, within Stopping. Any other error is why it couldn't start.
 func Run(ctx context.Context, argv, env []string, input string) (Result, error) {
+	return Follow(ctx, argv, env, input, nil)
+}
+
+// Follow is Run for a command that says something before it ends: said gets each line that it prints,
+// on either output, as soon as it's whole, one at a time.
+func Follow(ctx context.Context, argv, env []string, input string, said func(line string)) (Result, error) {
 	if err := ctx.Err(); err != nil {
 		return Result{}, err
 	}
-	var out, errs bytes.Buffer
+	var one sync.Mutex
+	out, errs := output{said: said, one: &one}, output{said: said, one: &one}
 	c := ownfile.Command(ctx, argv...)
 	c.Env, c.Stdout, c.Stderr = env, &out, &errs
 	// These results go to a web or MCP client. Retain the repair hint without its value.
@@ -88,7 +96,30 @@ func Run(ctx context.Context, argv, env []string, input string) (Result, error) 
 	if s, ok := c.ProcessState.Sys().(syscall.WaitStatus); ok && s.Signaled() {
 		code = -int(s.Signal())
 	}
-	return Result{code, py.DecodeReplace(out.Bytes()), py.DecodeReplace(errs.Bytes())}, nil
+	return Result{code, py.DecodeReplace(out.kept.Bytes()), py.DecodeReplace(errs.kept.Bytes())}, nil
+}
+
+// output keeps what's written to it. (The buffer isn't embedded: its ReadFrom would pass Write by.)
+type output struct {
+	kept bytes.Buffer
+	said func(line string) // nil: nobody listens
+	one  *sync.Mutex       // both outputs' of a command
+	next int               // where the line begins that isn't said yet
+}
+
+func (o *output) Write(b []byte) (int, error) {
+	o.kept.Write(b)
+	for o.said != nil {
+		line, _, whole := bytes.Cut(o.kept.Bytes()[o.next:], []byte("\n"))
+		if !whole {
+			break
+		}
+		o.next += len(line) + 1
+		o.one.Lock()
+		o.said(py.DecodeReplace(line))
+		o.one.Unlock()
+	}
+	return len(b), nil
 }
 
 // Why is why a command couldn't start, without its path ("No such file or directory").
