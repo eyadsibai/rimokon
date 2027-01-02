@@ -325,7 +325,7 @@ npm run build
 
 `npm test` opens each command and uses it as a person does, with stand-ins for Raycast, React and `rimokon` (`raycast/tests`). They follow Raycast's documentation. How Raycast itself looks and behaves, only a Mac can show: there, `npm run dev` adds the commands to Raycast.
 
-`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs and a simulated receiver. Run it in a network namespace of its own, with `RIMOKON_NO_DISCOVERY=1`, `RIMOKON_TEST_OWN_NETWORK=1` and a new home folder. It needs FFmpeg. If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
+`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs, a simulated Android TV and a simulated receiver. Run it in a network namespace of its own, with `RIMOKON_NO_DISCOVERY=1`, `RIMOKON_TEST_OWN_NETWORK=1` and a new home folder. It needs FFmpeg. If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
 
 What to keep in a change:
 
@@ -333,7 +333,7 @@ What to keep in a change:
 - Files go to `rimokon` on stdin.
 - A person reads the extension's own sentences, never the program's output, which can have names, paths and links in it.
 - A failed action isn't sent again by itself.
-- Nobody reads what an action prints. Raycast unloads a command after its window closes, and a program whose reader is gone stops in the middle.
+- Nobody reads what an action prints. Raycast unloads a command after its window closes, and a program whose reader is gone stops in the middle. Only the level that `rimokon vol N` prints is read, because it comes last.
 
 Before the extension can go into the store ([Raycast's guide](https://developers.raycast.com/basics/prepare-an-extension-for-store)):
 

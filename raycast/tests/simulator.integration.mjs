@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import test from "node:test";
@@ -277,5 +277,60 @@ test(
     await receiver.stop();
     await assert.rejects(client.setVolume("living", "-36 dB"), { exit: 1 });
     await assert.rejects(client.volume("living"), /may be off/);
+  },
+);
+
+test(
+  "a level that isn't reached is not said to be set, and a limit for the night holds",
+  { timeout: 120_000 },
+  async (t) => {
+    const living = await startTV(t, "127.0.0.1");
+    // An Android TV has to know this computer before it takes a command.
+    const keys = await mkdtemp(join(tmpdir(), "raycast-keys-"));
+    t.after(() => rm(keys, { recursive: true, force: true }));
+    execFileSync(join(bin, "atv-sim"), ["--make-identity", keys]);
+    const { ready } = await startSimulator(t, "atv-sim", [
+      "--host",
+      "127.0.0.2",
+      "--paired",
+      join(keys, "androidtv-cert.pem"),
+    ]);
+    const tv = JSON.parse(ready);
+    const control = (changes) =>
+      fetch(`http://${tv.host}:${tv.control_port}/_sim/set`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(changes),
+        signal: AbortSignal.timeout(2000),
+      }).then((response) => assert.equal(response.status, 200));
+    const most = (max) =>
+      `quiet_hours = [{ from = "00:00", to = "12:00", max = ${max} }, ` +
+      `{ from = "12:00", to = "00:00", max = ${max} }]\n`;
+    const { client, env } = await newHome(
+      t,
+      `default = 'living'\n[tv.living]\n${living.settings}` +
+        `[tv.shield]\nkind = 'androidtv'\nhost = '${tv.host}'\nmac = '${tv.mac}'\n` +
+        `api_port = ${tv.api_port}\npair_port = ${tv.pair_port}\n` +
+        `[volume_limits]\ntimezone = "UTC"\n[volume_limits.tv.living]\n${most(25)}`,
+    );
+    const saved = join(env.XDG_CONFIG_HOME, "rimokon", "keys");
+    await mkdir(saved, { mode: 0o700 });
+    for (const file of ["androidtv-cert.pem", "androidtv-key.pem"])
+      await copyFile(join(keys, file), join(saved, file));
+
+    await control({ volume: 10, max: 15 });
+    assert.equal(await client.setVolume("shield", "12"), "12");
+    assert.equal(await client.setVolume("shield", "50"), "15, not 50");
+    assert.equal(await client.volume("shield"), "15");
+
+    const held = { exit: 1, message: /volume limit is on/ };
+    assert.equal(await client.setVolume("living", "24"), "24");
+    await assert.rejects(client.setVolume("living", "30"), held);
+    assert.equal(await client.volume("living"), "24");
+    await client.stepVolume("living", "up");
+    await assert.rejects(client.stepVolume("living", "up"), held);
+    assert.equal((await living.state()).volume, 25);
+    await client.stepVolume("living", "down");
+    assert.equal((await living.state()).volume, 24);
   },
 );

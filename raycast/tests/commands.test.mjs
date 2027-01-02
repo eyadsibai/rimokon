@@ -285,6 +285,21 @@ test("TV Volume sets, steps, mutes and reads the volume, and says what it did", 
   assert.deepEqual(await fake.told(), told);
 });
 
+test("TV Volume says the level that the TV got to, and that a limit can hold it", async (t) => {
+  await raycastWith(t, {
+    "-t =living vol 50": { out: "15\n" },
+    "-t =living vol 20": { code: 1, err: "secret" },
+  });
+  const screen = await (await launch("tv-volume")).loaded();
+  screen.fill("Volume", "50");
+  await screen.pressReturn();
+  assert.deepEqual(toast(), ["SUCCESS", "Volume set to 15, not 50"]);
+  screen.fill("Volume", "20");
+  await screen.pressReturn();
+  assert.equal(toast()[0], "FAILURE");
+  assert.match(toast()[2], /volume limit.*rimokon logs/);
+});
+
 test("TV Volume says a receiver's level in decibels, and takes one", async (t) => {
   const fake = await raycastWith(t, {
     "-t =living vol": { out: "-34.5 dB\n" },

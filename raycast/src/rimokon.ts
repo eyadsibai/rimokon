@@ -163,6 +163,10 @@ function environment(
 // one line for both, so the first words have to say it. The program's own words
 // are in its log.
 const why = "Run rimokon logs in Terminal to see why.";
+// Rimokon's settings can limit the volume for the night. Nothing goes louder then.
+const held = `It may be off, or a volume limit is on. ${why}`;
+
+type Output = "pipe" | "ignore";
 
 interface Request {
   args: string[];
@@ -201,7 +205,8 @@ export class RimokonClient {
       failed = `It may be off. ${why}`,
       refused = `The TV can't do that, or isn't set up any more. ${why}`,
     }: Request,
-    output: "pipe" | "ignore",
+    answer: Output,
+    messages = answer,
   ): Promise<{ out: string; err: string }> {
     if (!isAbsolute(this.path))
       throw new RimokonError(
@@ -215,7 +220,7 @@ export class RimokonClient {
         env: this.env,
         shell: false,
         detached: true,
-        stdio: [input === undefined ? "ignore" : "pipe", output, output],
+        stdio: [input === undefined ? "ignore" : "pipe", answer, messages],
       });
       const out: Buffer[] = [],
         err: Buffer[] = [];
@@ -367,11 +372,18 @@ export class RimokonClient {
     return said[1];
   }
 
-  // setVolume sets the level that a person typed, and gives it back as set.
+  // setVolume sets the level that a person typed, and says which one the TV got to:
+  // "50", or "15, not 50". Some TVs have only volume keys. They go up to their own
+  // loudest level, and can miss one in between.
   async setVolume(tv: string, typed: string): Promise<string> {
     const level = volumeLevel(typed);
+    const request = { args: [...target(tv), "vol", level], failed: held };
     try {
-      await this.act({ args: [...target(tv), "vol", level] });
+      // For such a TV the program prints the level, last of all.
+      const { out } = await this.run(request, "pipe", "ignore");
+      const reached = out.trim();
+      if (/^[0-9]{1,3}$/.test(reached) && reached !== level)
+        return `${reached}, not ${level}`;
     } catch (error) {
       if (error instanceof RimokonError && error.exit === 2)
         await this.countsOtherwise(tv, level);
@@ -396,11 +408,17 @@ export class RimokonClient {
   }
 
   async stepVolume(tv: string, direction: "up" | "down"): Promise<void> {
-    await this.act({ args: [...target(tv), "vol", direction] });
+    await this.act({
+      args: [...target(tv), "vol", direction],
+      failed: direction === "up" ? held : undefined,
+    });
   }
 
   async mute(tv: string, on: boolean): Promise<void> {
-    await this.act({ args: [...target(tv), on ? "mute" : "unmute"] });
+    await this.act({
+      args: [...target(tv), on ? "mute" : "unmute"],
+      failed: on ? undefined : held,
+    });
   }
 
   async cast(tv: string, files: string[]): Promise<void> {

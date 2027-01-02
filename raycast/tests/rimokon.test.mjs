@@ -215,7 +215,11 @@ test("a failure says what to do, not what the program said, and nothing is tried
     "-t =living on": { code: 1, ...secret },
     "-t =living off": { code: 1, ...secret },
     "-t =living vol": { code: 1, ...secret },
+    "-t =living vol 30": { code: 1, ...secret },
     "-t =living vol up": { code: 1, ...secret },
+    "-t =living vol down": { code: 1, ...secret },
+    "-t =living mute": { code: 1, ...secret },
+    "-t =living unmute": { code: 1, ...secret },
     "-t =living movie": { code: 2, ...secret },
     "-t =living night": { code: 1, ...secret },
     "-t =living cast play --stdin": { code: 1, ...secret },
@@ -224,6 +228,7 @@ test("a failure says what to do, not what the program said, and nothing is tried
   await writeFile(file, "a film");
   const { client } = fake;
   const cant = "The TV can't do that, or isn't set up any more. ";
+  const held = "It may be off, or a volume limit is on. ";
   const acts = [
     [() => client.mute("bedroom", true), cant, 2],
     [() => client.power("bedroom", true), cant, 2],
@@ -233,7 +238,12 @@ test("a failure says what to do, not what the program said, and nothing is tried
     [() => client.power("living", true), "", 1],
     [() => client.power("living", false), "It may be off. ", 1],
     [() => client.volume("living"), "It may be off. ", 1],
-    [() => client.stepVolume("living", "up"), "It may be off. ", 1],
+    // what makes it louder, the person's own limit for the night can refuse
+    [() => client.setVolume("living", "30"), held, 1],
+    [() => client.stepVolume("living", "up"), held, 1],
+    [() => client.mute("living", false), held, 1],
+    [() => client.stepVolume("living", "down"), "It may be off. ", 1],
+    [() => client.mute("living", true), "It may be off. ", 1],
     // (a mistake in a scene is exit 2 too)
     [() => client.runScene("living", "movie"), "It did not finish. ", 2],
     [() => client.runScene("living", "night"), "It did not finish. ", 1],
@@ -290,28 +300,41 @@ test("a timeout stops a scene and what it started, so neither acts later", async
   );
 });
 
-test("a scene goes on when Raycast unloads the command", async (t) => {
-  const fake = await fakeClient(t, {
-    "-t =living movie": { hold: true, out: "vol 27\n", err: "one moment\n" },
-  });
-  const held = fake.held();
-  // Raycast runs a command in a worker thread, and ends it some time after the
-  // person closes the window.
-  const command = new Worker(
-    `const { workerData } = require("node:worker_threads");
-    import(workerData.code).then(({ RimokonClient }) =>
-      new RimokonClient(workerData.path).runScene("living", "movie"));`,
-    {
-      eval: true,
-      workerData: {
-        code: new URL("../src/rimokon.ts", import.meta.url).href,
-        path: fake.path,
+test("what was started goes on when Raycast unloads the command", async (t) => {
+  for (const [told, answer, act, ...words] of [
+    [
+      "-t =living movie",
+      { out: "vol 27\n", err: "one moment\n" },
+      "runScene",
+      "living",
+      "movie",
+    ],
+    // (the level itself is the last thing that the program prints)
+    ["-t =living vol 27", { err: "one moment\n" }, "setVolume", "living", "27"],
+  ]) {
+    const fake = await fakeClient(t, { [told]: { hold: true, ...answer } });
+    const held = fake.held();
+    // Raycast runs a command in a worker thread, and ends it some time after the
+    // person closes the window.
+    const command = new Worker(
+      `const { workerData } = require("node:worker_threads");
+      const { code, path, act, words } = workerData;
+      import(code).then(({ RimokonClient }) =>
+        new RimokonClient(path)[act](...words));`,
+      {
+        eval: true,
+        workerData: {
+          code: new URL("../src/rimokon.ts", import.meta.url).href,
+          path: fake.path,
+          act,
+          words,
+        },
       },
-    },
-  );
-  const scene = await held;
-  await command.terminate();
-  await scene.letGo();
+    );
+    const started = await held;
+    await command.terminate();
+    await started.letGo();
+  }
 });
 
 test("a level goes to the program as it takes it, and one that isn't a level doesn't go", async (t) => {
@@ -356,6 +379,25 @@ test("a level goes to the program as it takes it, and one that isn't a level doe
       return true;
     });
   assert.equal((await fake.calls()).length, before);
+});
+
+test("the level that the TV got to is said, not only the one that was typed", async (t) => {
+  for (const [typed, out, said] of [
+    ["50", "50\n", "50"],
+    // an Android TV that goes to 15, or one that a limit stops below 50
+    ["50", "15\n", "15, not 50"],
+    // its keys go in steps, which can miss a level
+    ["0", "3\n", "3, not 0"],
+    ["30 %", "31\n", "31, not 30"],
+    // most TVs and speakers take a level, and the program prints nothing
+    ["50", "", "50"],
+    ["50", "secret\n", "50"],
+  ]) {
+    const level = parseInt(typed);
+    const fake = await fakeClient(t, { [`-t =living vol ${level}`]: { out } });
+    assert.equal(await fake.client.setVolume("living", typed), said);
+    assert.equal((await fake.calls()).length, 1);
+  }
 });
 
 test("a volume is read as the TV or its speaker counts: to 100, or in decibels", async (t) => {

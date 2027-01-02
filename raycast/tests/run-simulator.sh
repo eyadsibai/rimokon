@@ -11,7 +11,7 @@ repo=$PWD
 build=$(mktemp -d)
 trap 'rm -rf "$build"' EXIT
 cd core
-for command in rimokon lg-sim denonavr-sim; do
+for command in rimokon lg-sim denonavr-sim atv-sim; do
   go build -o "$build/$command" "./cmd/$command"
 done
 "$build/rimokon" --version >/dev/null

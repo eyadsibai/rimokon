@@ -27,7 +27,7 @@ The extension looks for `rimokon` in `~/.local/bin`, `/opt/homebrew/bin` and `/u
 ## Commands
 
 - **Turn TV on** and **Turn TV off** do that to the TV you choose.
-- **TV Volume** sets a volume from 0 to 100, raises or lowers it, mutes, unmutes, or says what it is. If a speaker is linked to the TV, it is the speaker's volume. A receiver that counts in decibels takes a level such as -40 dB.
+- **TV Volume** sets a volume from 0 to 100, raises or lowers it, mutes, unmutes, or says what it is. If a speaker is linked to the TV, it is the speaker's volume. A receiver that counts in decibels takes a level such as -40 dB. Some Android TVs can't reach every level. Then you see the one that the TV got to. A [volume limit](https://github.com/eyadsibai/rimokon/blob/main/docs/configuration.md#volume-limits) that you set in Rimokon counts here too.
 - **Cast File** plays one or more video files on the TV you choose. A saved `CAST_HOST` in Rimokon's settings decides where they play, also when you choose another TV here.
 - **Run Scene** runs a [scene](https://github.com/eyadsibai/rimokon/blob/main/docs/using-beam.md#scenes), a list of Rimokon commands. The selected TV is used for lines that don't name a TV. Cast controls use the current player, and a saved `CAST_HOST` decides where `cast play` goes. The scene's name can have letters, digits, `_` and `-`, and can't be the name of a Rimokon command.
 - **Switch TV** chooses the TV that these commands select first. The TV that `rimokon` and the Rimokon app use stays the same.
