@@ -96,6 +96,8 @@
   "service.off": "Off",
   "service.oldFolder": "Your settings are from an older version · open the panel to move them",
   "service.on": "On",
+  "service.on.ad": "An ad is playing",
+  "service.on.loading": "Loading…",
   "service.on.paused": "Paused",
   "service.on.playing": "Playing",
   "service.on.starting": "Starting…",

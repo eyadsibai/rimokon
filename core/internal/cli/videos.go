@@ -57,7 +57,7 @@ func (b *beam) videos() int {
 		out.WriteString("[\n")
 		subs := subtitleFinder{}
 		for i, f := range found {
-			folder, name := pySplit(f.path)
+			folder, name := splitPath(f.path)
 			field := func(k, v string, last bool) {
 				fmt.Fprintf(&out, "    %s: %s", py.DumpsUnicode(k), v)
 				if !last {
@@ -139,9 +139,9 @@ func joinPath(d, name string) string {
 	return d + "/" + name
 }
 
-// pySplit is os.path.split: the folder (without the slashes at its end, unless it's only
-// slashes) and the name.
-func pySplit(p string) (folder, name string) {
+// splitPath takes p apart: its folder (without the slashes at its end, unless it's only
+// slashes) and its name.
+func splitPath(p string) (folder, name string) {
 	i := strings.LastIndexByte(p, '/') + 1
 	folder, name = p[:i], p[i:]
 	if strings.Trim(folder, "/") != "" {
@@ -168,7 +168,7 @@ func (s subtitleFinder) has(video string) bool {
 	if st, err := os.Stat(base + ".srt"); err == nil && st.Mode().IsRegular() {
 		return true
 	}
-	dir, stem := pySplit(base)
+	dir, stem := splitPath(base)
 	if dir == "" {
 		dir = "."
 	}

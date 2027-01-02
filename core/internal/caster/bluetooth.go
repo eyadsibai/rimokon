@@ -223,21 +223,6 @@ func (p *queuePlayer) leftPutBack(limit time.Duration) error {
 	return nil
 }
 
-// stopQueue stops what the queue or a broadcast plays, for what takes its place. The queue stays, for later.
-func (p *queuePlayer) stopQueue() {
-	p.endBroadcast(p.pace.command)
-	p.savePosition()
-	p.halt()
-	if p.state = "idle"; len(p.items) > 0 {
-		p.state = "stopped"
-	}
-	p.message = ""
-	if p.asked.waits { // no longer: it's as one that was stopped
-		p.asked.waits = false
-		p.saveQueue()
-	}
-}
-
 func (b *bluetoothCast) status() status {
 	state, step := "preparing", string(b.now.Step)
 	var already *bluetooth.Already

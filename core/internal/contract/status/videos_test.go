@@ -58,8 +58,8 @@ func TestVideos_NewestFirstWithSubtitles(t *testing.T) {
 	must(t, os.Symlink(h.Path("Elsewhere/x.mkv"), h.Path("Videos/link.mkv")))
 	row := func(mtime, size int, subs bool, folder, name string) string {
 		return fmt.Sprintf("  {\n    \"mtime\": %d,\n    \"size\": %d,\n    \"subtitles\": %v,\n    \"path\": %s,\n"+
-			"    \"name\": %s,\n    \"folder\": %s\n  }", mtime, size, subs, pyString(h.Dir+"/"+folder+"/"+name), pyString(name),
-			pyString("~/"+folder))
+			"    \"name\": %s,\n    \"folder\": %s\n  }", mtime, size, subs, quoted(h.Dir+"/"+folder+"/"+name), quoted(name),
+			quoted("~/"+folder))
 	}
 	h.Beam("videos").Want(0, "[\n"+strings.Join([]string{row(3000, 3, false, "Downloads/a/b/c", "Néw.MP4"),
 		row(2000, 3, true, "Movies", "Mid.webm"), row(1000, 5, true, "Videos", "Old [1].mkv")}, ",\n")+"\n]\n", "")

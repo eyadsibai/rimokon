@@ -41,8 +41,10 @@ func (s *speakers) names() []string {
 	return names
 }
 
-// id tells them from any others, and from every TV's address.
-func (s *speakers) id() string { return viaSpeakers + ":" + strings.Join(s.names(), ",") }
+// id tells them from any others, and from every TV's address. In whichever order they were named, they're the same ones.
+func (s *speakers) id() string {
+	return viaSpeakers + ":" + strings.Join(slices.Sorted(slices.Values(s.names())), ",")
+}
 
 func (s *speakers) agreed(yes string) *speakers {
 	also := *s
@@ -216,7 +218,7 @@ func (s *Service) asksFirst(cmd string, opts *py.Object) *py.Object {
 	to := speakersOf(opts.Get("speakers"))
 	rests := !active(st.doing()) || st.waits
 	switch {
-	case to != nil && cmd == "add" && !rests: // it's for the queue that plays
+	case to != nil && cmd == "add" && !rests && st.group == nil: // it's for the queue that plays (a broadcast has none)
 		return nil
 	case to != nil:
 	case st.speakers != nil && rests && slices.Contains(startsAgain, cmd):

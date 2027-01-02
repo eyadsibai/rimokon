@@ -100,3 +100,50 @@ func TestMovePlaybackCarriesAJumpThatWaits(t *testing.T) {
 		t.Error("the second TV plays at", at)
 	}
 }
+
+// With several TVs the jump waits only on the one that takes none while it's paused. The command names it, and
+// cast status says it of that one.
+func TestBroadcastKeepsAJumpForAPausedLG(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	f := bareFixture(t)
+	living, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: quickLoad, PausedSeekRefused: true})
+	must(t, err)
+	t.Cleanup(func() { must(t, living.Close()) })
+	bed, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "bed"})
+	must(t, err)
+	t.Cleanup(func() { must(t, bed.Close()) })
+	f.configure(tvConfig{"living", "lg", living.Host()}, tvConfig{"bed", "dlna", bed.Host()})
+	t.Cleanup(f.end)
+	rows := func(want ...object) func(any) bool {
+		return func(v any) bool {
+			group, _ := v.([]any)
+			for i, row := range group {
+				if !jsonEqual(subset(obj(row), "state", "jump_waits"), want[i]) {
+					return false
+				}
+			}
+			return len(group) == len(want)
+		}
+	}
+	plays := object{"state": "playing"}
+	f.ok("play", f.video("a.mp4", nil, nil), "--to", "=living,=bed")
+	f.until(object{"group": rows(plays, plays), "position": func(v any) bool { return num(v) >= 1 }})
+	f.ok("pause")
+	stood := living.Played()
+
+	f.cast("seek", "200").Want(0, "", "rimokon: living can't jump while paused: the video goes on from 3:20 there when it plays again\n")
+	f.until(object{"state": "paused", "position": 200, "jump_waits": true, "group": rows(object{"state": "paused", "jump_waits": true}, object{"state": "paused"})})
+	if out := f.cast("status").Out; !strings.Contains(out, "\n  living  paused  3:20  (goes on from 3:20 when it plays again)  [leader]\n  bed     paused  3:20\n") {
+		t.Errorf("cast status prints\n%s", out)
+	}
+	if at, others := living.Played(), bed.State().Position; at != stood || others != 200 {
+		t.Errorf("the LG went from %d to %d, and the other TV to %d", stood, at, others)
+	}
+	f.ok("resume")
+	f.until(object{"state": "playing", "jump_waits": noWord, "group": rows(plays, plays)})
+	if at, others := living.Played(), bed.State().Position; !inRange(at, 200, 215) || !inRange(others, 200, 215) {
+		t.Errorf("the LG plays at %d, the other TV at %d", at, others)
+	}
+}

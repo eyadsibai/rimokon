@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
@@ -45,6 +44,7 @@ type plexMove struct {
 	at     time.Duration // where the first TV was paused
 	paused bool          // by this move, or it was told so at least
 	holds  bool          // it said that it's paused
+	broke  bool          // the second TV's app says that it couldn't play what it had before
 }
 
 // errStays is why what plays can't go on on the second TV, as the end of a sentence. Nothing was done to either TV.
@@ -206,6 +206,7 @@ func (f *plexMove) there(ctx context.Context, a *plex.Account, app movedApp) (*p
 	if left := now.State == "paused" && now.Same(f.was); !now.Idle() && !left {
 		return nil, errTaken{fmt.Errorf("%s already has something on in Plex; stop it first", name)}
 	}
+	f.broke = now.State == "error"
 	return to, nil
 }
 
@@ -438,7 +439,8 @@ func (f *plexMove) starts(ctx context.Context, to *plex.Remote, sent time.Time) 
 		}
 		moved := before != nil && now.At > before.At
 		last, before = &now, nil
-		if now.State == "error" {
+		f.broke = f.broke && now.State == "error" // it may still say so until it has loaded this one
+		if now.State == "error" && !f.broke {
 			failed = true
 		}
 		if !now.Same(f.was) || now.State != "playing" {
@@ -493,7 +495,7 @@ func (f *plexMove) undo(ctx context.Context, to *plex.Remote, last *plex.Now) st
 func (f *plexMove) cast(ctx context.Context, tv *config.Dict, why error, off bool) (string, error) {
 	name := f.to.tv
 	if now := caster.Now(); now.Busy() {
-		return "", fmt.Errorf("%w. Rimokon would cast the film to %s, but it casts to %s now; stop that first", why, name, strings.Join(now.TVs, ", "))
+		return "", fmt.Errorf("%w. Rimokon would cast the film to %s, but it casts to %s now; stop that first", why, name, now.On)
 	}
 	if err := f.pause(ctx); err != nil {
 		return "", f.failed(ctx, err)
