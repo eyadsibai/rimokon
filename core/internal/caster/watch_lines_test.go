@@ -50,6 +50,10 @@ func TestTheLinesThatTheAppsRead(t *testing.T) {
 	k.tvs["192.0.2.1"].say = looked{state: "PLAYING"}
 	k.after(graceLoad)
 	say(k) // a radio station
+	was := k.tv
+	k.tv.on(&speakers{named: []speaker{{name: "kitchen"}, {name: "guest_bath"}}})
+	say(k) // on speakers
+	k.tv = was
 
 	path := filepath.Join("testdata", "watch-lines.jsonl")
 	got := strings.Join(lines, "\n") + "\n"

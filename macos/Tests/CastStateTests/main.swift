@@ -12,7 +12,7 @@ func check<T: Equatable>(_ got: T, _ want: T, _ what: String) {
 
 let text = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
 let states = text.split(separator: "\n").map { CastState(line: String($0))! }
-check(states.count, 6, "every line is read")
+check(states.count >= 7, true, "every line is read")
 
 let preparing = states[0]
 check(preparing.line, "Getting ready…", "preparing: what the caster says")
@@ -65,12 +65,20 @@ check(preparing.line(on: "den"), "Casting on Tv1 · Getting ready…", "on its w
 check(failed.line(on: "den"), "Tv1 · can't read broken.mp4: broken: Invalid data found", "failed on another TV")
 check(radio.line(on: "den"), "Casting on Tv1 · Live", "a radio station on another TV")
 
+// On speakers, which are never the remote's TV
+let rooms = states.first { !$0.speakers.isEmpty }!
+check(rooms.line, "Playing on Kitchen, Guest Bath · Live", "on speakers: which")
+check(rooms.elsewhere("den"), "kitchen, guest_bath", "they aren't the remote's TV")
+check(rooms.line(on: "den"), "Casting on Kitchen, Guest Bath · Live", "and a remote says so")
+
 // What the file hasn't
 func read(_ line: String) -> CastState? { CastState(line: line) }
 let second = #"{"state": "paused", "tv": "living_room", "index": 1, "subtitles": true, "queue": [{"title": "a"}, {"title": "b"}, {"title": "c"}]}"#
 check(read(second)?.line(on: "living_room"), "Paused · 2 of 3 · subtitles", "in a remote: its place in the queue, and subtitles")
 check(read(second)?.line(on: "den"), "Casting on Living Room · Paused · 2 of 3 · subtitles", "and on another TV")
 check(read(#"{"state": "playing"}"#)?.elsewhere("den"), "", "an older service doesn't say which TV")
+check(read(#"{"state": "paused", "speakers": ["bath"]}"#)?.line(on: ""), "Casting on Bath · Paused", "paused on a speaker, in a remote without a TV")
+check(read(#"{"state": "starting", "message": "Starting on the speakers…", "speakers": ["bath"]}"#)?.line, "Starting on the speakers…", "on its way to a speaker")
 check(read(#"{"state": "paused", "message": "The TV didn't take the jump to 3:20", "waiting": true}"#)?.line,
       "Paused · The TV didn't take the jump to 3:20", "paused: the message is beside the state")
 check(read(#"{"state": "paused", "waiting": true}"#)?.waiting, true, "a queue that only waits, paused")

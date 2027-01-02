@@ -103,6 +103,13 @@ func TestDecide_TheCastWinsOverTheTV(t *testing.T) {
 	}
 }
 
+// What plays on speakers is theirs, and not the TV's.
+func TestDecide_ACastOnSpeakers(t *testing.T) {
+	if v := decide(casting("playing", "speakers", []any{"kitchen", "bath"}), tvNetflix, true, "", false); v.artist != "kitchen and bath" || v.source != "cast" {
+		t.Errorf("%+v", v)
+	}
+}
+
 func TestDecide_CastStates(t *testing.T) {
 	if v := decide(casting("paused"), tvStatus{}, true, "Playing", false); v.status != "Paused" || v.artist != "TV" {
 		t.Errorf("paused: %+v", v)

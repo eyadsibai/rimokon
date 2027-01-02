@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Help is beam mpris --help.
@@ -188,6 +189,13 @@ type view struct {
 // (TVs don't say).
 func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bool) *view {
 	if cast.active() {
+		if on, _ := cast["speakers"].([]any); len(on) > 0 { // they have it, and no TV
+			var names []string
+			for _, name := range on {
+				names = append(names, text(name))
+			}
+			tv.name = textfmt.And(names)
+		}
 		state := cast.state()
 		var queue int
 		switch q := cast["queue"].(type) {
