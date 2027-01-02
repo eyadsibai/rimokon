@@ -111,6 +111,8 @@ var (
 	literalText = regexp.MustCompile(`"[^"]*"|'[^']*'|<[^>]*>`)
 	placeholder = regexp.MustCompile(`^(?:X|=?[A-Z][A-Z_-]*\S*|\.\.\.)$`)
 	inBrackets  = regexp.MustCompile(`\[[^]]*\]`)
+	// Other people's programs that an answer goes to. After any other | is another word of Rimokon's
+	pipedInto = regexp.MustCompile(` \| (?:grep|jq|wl-copy)(?: .*)?$`)
 )
 
 // exampleWords are an example's words. What's literalText or <named> is X, and what follows two spaces
@@ -118,6 +120,7 @@ var (
 func exampleWords(example string) []string {
 	example, _, _ = strings.Cut(literalText.ReplaceAllString(example, "X"), "  ")
 	example, _, _ = strings.Cut(example, " #")
+	example = pipedInto.ReplaceAllString(example, "")
 	example = inBrackets.ReplaceAllStringFunc(example, func(group string) string {
 		inner := strings.Trim(group, "[]")
 		if strings.Contains(inner, "|") {
@@ -450,6 +453,8 @@ func TestExamplesThatWouldNotWork(t *testing.T) {
 		{"a.md", "`rimokon on bedroom`", "there is no rimokon on bedroom"}, // the current TV would come on
 		{"a.md", "`rimokon cast --planned <file>`", "the help of rimokon cast has no --planned"},
 		{"a.md", "`rimokon status [--jsn]  what's on`", "the help of rimokon status has no --jsn"},
+		{"a.md", "`rimokon status --jsn | jq .tv`", "the help of rimokon status has no --jsn"},
+		{"a.md", "`rimokon status | jqq .tv`", "there is no rimokon jqq"},
 		// Not at the start of their line
 		{"a.md", "`RIMOKON_TV=den rimokon vool 20`", "there is no rimokon vool"},
 		{"a.md", "```sh\nprintf '%s\\n' \"$TEXT\" | rimokon -t den notfy --stdin\n```", "there is no rimokon notfy"},
@@ -465,7 +470,7 @@ func TestExamplesThatWouldNotWork(t *testing.T) {
 		"type -- --help", "version | --version  installed Rimokon version", "tv seek 42:00", "web --port=8080", "... --window",
 		"activity movie --plan", "activity forget 3f2a", "present bedroom talk.pdf", "present living,den ~/album", "present 12", "shows add family",
 		"youtube search cats and dogs", "youtube dQw4w9WgXcQ", "speaker mode night", "schedule add weekdays 23:00 --zone Europe/London off", "tv input box",
-		"link none", "setup 192.0.2.20", "help cast", "agents install claude codex", "cast add a.mkv b.mkv", "-t den screen audio local", "shot - | wl-copy"} {
+		"link none", "setup 192.0.2.20", "help cast", "agents install claude codex", "cast add a.mkv b.mkv", "-t den screen audio local", "shot - | wl-copy", "-t =den status --json | jq '.tv | {app, app_name}'"} {
 		if problem := exampleProblem(exampleWords(example)); problem != "" {
 			t.Errorf("rimokon %s: %s", example, problem)
 		}
