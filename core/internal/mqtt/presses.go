@@ -224,6 +224,13 @@ func (c *cycle) complete(r reply) error {
 	if err := c.dispatch(); err != nil {
 		return err
 	}
+	if r.field.Key == "power" {
+		delete(c.waking, r.field.target)
+		if r.err == nil && r.msg.Payload == "ON" {
+			c.waking[r.field.target] = time.Now().Add(wakingFor)
+			c.lookSoon()
+		}
+	}
 	// A failure can mean a lost reply. Ask, even then.
 	for _, i := range r.owners {
 		c.refresh(i)

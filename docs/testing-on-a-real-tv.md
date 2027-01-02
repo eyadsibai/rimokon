@@ -224,6 +224,7 @@ Take the limit out of `config.toml` again.
 | There, `rimokon youtube <a link>`, then a call | The video pauses, and plays on afterwards. Note how long the TV shows that a device has linked | Leave the app |
 | There, open YouTube with the TV's own remote and play something, then a call | The same. If nothing happens, record that: an LG names its screen to Rimokon only sometimes | Leave the app |
 | The last two on a Samsung | The same. `rimokon doctor` says that only YouTube says whether it plays. If nothing happens, record the model and its year: where a Samsung names YouTube's screen is known from other people's notes only | Leave the app |
+| On a TV of the kind `dlna`: send it a video from a phone, with an app that plays on DLNA TVs, then a call | The video pauses, and plays on afterwards from the same place. If it doesn't, record the TV's model and the app | Stop it on the phone |
 | A call of three minutes, so that the TV's screen saver comes (an LG's came after 2 to 2.5 minutes), once over a cast and once over an app | The video is still paused afterwards, and plays on. Note it if the screen saver stays | Press a key |
 | Begin a call while only the computer's own sound is on the TV (`rimokon cast --audio desktop`) | The sound goes on | `rimokon cast stop` |
 
