@@ -285,6 +285,8 @@ func TestMistakes(t *testing.T) {
 		{over("JBL", "Go", "3"), `put one with spaces in quotes: --bluetooth "JBL Go 3"`},
 		{over("JBL Go 3", "--all"), "--bluetooth is for one TV or speaker; " + use},
 		{over("JBL Go 3", "--speakers", "kitchen"), "--bluetooth is for one TV or speaker; " + use},
+		{over("JBL Go 3", "--at", "1:00"), "--at doesn't go with --bluetooth; " + use},
+		{[]string{"cast", "--audio", "desktop", "--at=90", "--bluetooth"}, "--at doesn't go with --bluetooth; " + use},
 		{over(""), "the name after --bluetooth is empty"},
 		{[]string{"cast", "film.mp4", "--bluetooth"}, "--bluetooth sends this computer's sound, and nothing else; " + use},
 		{[]string{"cast", "--bluetooth", "JBL Go 3"}, "--bluetooth sends this computer's sound, and nothing else; " + use},
