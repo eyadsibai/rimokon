@@ -1,17 +1,12 @@
 {
   description = "Rimokon: control LG, Samsung, Android/Google and DLNA TVs, Sonos, HEOS and MusicCast speakers and casting from the command line";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-    # nixpkgs dropped Intel Macs after 26.05: they get that release's last branch
-    nixpkgs-x86_64-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
-  };
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  outputs = { self, nixpkgs, nixpkgs-x86_64-darwin }:
+  outputs = { self, nixpkgs }:
     let
-      systems = [ "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin" ];
-      nixpkgsFor = system: if system == "x86_64-darwin" then nixpkgs-x86_64-darwin else nixpkgs;
-      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f (nixpkgsFor system).legacyPackages.${system});
+      systems = [ "x86_64-linux" "aarch64-linux" "aarch64-darwin" ];
+      forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       # A flake can't see its tag: the release is the newest one with notes, and the commit follows it
       release = with nixpkgs.lib; removeSuffix ".md" (removePrefix "v" (builtins.head
         (builtins.sort (a: b: builtins.compareVersions a b > 0) (builtins.attrNames (builtins.readDir ./docs/release-notes)))));

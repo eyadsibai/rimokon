@@ -1,20 +1,13 @@
 #!/usr/bin/env bash
-# Builds Rimokon.app (the menu-bar app) from this folder: ./build-app.sh [--install]
+# Builds Rimokon.app (the menu-bar app), for a Mac with an M1 or newer, from this folder:
+# ./build-app.sh [--install]
 # --install copies it to ~/Applications. Needs Xcode's command-line tools (swift).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 version=$(git describe --tags --always 2>/dev/null || echo 0.1)
-# Universal (Apple silicon and Intel) if it can; else for this Mac only. The
-# binary is taken from the build that worked, never a stale one from before.
-universal=(--arch arm64 --arch x86_64)
-if swift build -c release "${universal[@]}"; then
-  bin=$(swift build -c release "${universal[@]}" --show-bin-path)
-else
-  echo "build-app: the universal build failed (see above); building for this Mac only" >&2
-  swift build -c release
-  bin=$(swift build -c release --show-bin-path)
-fi
+swift build -c release --arch arm64
+bin=$(swift build -c release --arch arm64 --show-bin-path)
 [[ -x $bin/Beam ]] || { echo "build-app: no Beam binary in $bin" >&2; exit 1; }
 
 app=build/Rimokon.app
