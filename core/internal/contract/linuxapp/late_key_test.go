@@ -119,20 +119,32 @@ func TestWithoutALevelTheVolumeIsKeys(t *testing.T) {
 	s.quit()
 }
 
-// So are a speaker's Play and Pause. That one was dropped is said where the speaker's state stands.
+// So are a speaker's Play, Pause and mute. That it didn't take one is said where its state stands, and of the speaker:
+// no TV had that press.
 func TestASpeakersPauseIsAPress(t *testing.T) {
-	t.Parallel()
-	s := newSpeakerRemote(t)
-	s.write("status.json", speakerStatus("kitchen", "PLAYING", false, "kitchen"), 0600)
-	s.write("speaker-kitchen.json", speakerStatus("kitchen", "PLAYING", false, "kitchen"), 0600)
-	s.write("late-default", keypress.ErrLate.Error(), 0600)
-	s.start("remote", "BEAM_TV=")
-	place := slices.Index(s.onSpeaker("kitchen", "Speaker").Texts, "Speaker")
-	s.one("testPress", "remote", "Pause")
-	const dropped = "Not sent, the TV is taking too long"
-	if texts := s.onSpeaker("kitchen", dropped).Texts; slices.Index(texts, dropped) != place {
-		t.Errorf("it's said elsewhere: %q", texts)
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			words := appWords(t, lang)
+			s := newSpeakerRemote(t)
+			s.write("status.json", speakerStatus("kitchen", "PLAYING", false, "kitchen"), 0600)
+			s.write("speaker-kitchen.json", speakerStatus("kitchen", "PLAYING", false, "kitchen"), 0600)
+			s.write("late-default", keypress.ErrLate.Error(), 0600)
+			s.start("remote", "BEAM_TV=", "LANGUAGE="+lang)
+			state, silent := words["service.speaker"].(string), strings.Replace(words["service.speakerNoAnswer"].(string), "%1", "Sonos", 1)
+			place := slices.Index(s.onSpeaker("kitchen", state).Texts, state)
+			said := func(press string) {
+				t.Helper()
+				if texts := s.onSpeaker("kitchen", silent).Texts; slices.Index(texts, silent) != place {
+					t.Errorf("%s: it's said elsewhere: %q", press, texts)
+				}
+			}
+			s.one("testPress", "remote", words["service.pause"].(string))
+			said("pause")
+			s.call("testFailure", "mute") // which clears what was said
+			said("mute")
+			s.wantPresses("sonos pause", "mute")
+			s.quit()
+		})
 	}
-	s.wantPresses("sonos pause")
-	s.quit()
 }

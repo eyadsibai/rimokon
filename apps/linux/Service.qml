@@ -511,7 +511,7 @@ Item {
       _waiting = _waiting.slice(1)
       runVolume(other.args, other.target, other.speaker, other.made)
     }
-    if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
+    if (late > 0 && !failed) holdError(dropped(hasSonos))
     return step !== undefined || other !== undefined
   }
   property var _steps: []     // { up, at }, when there's no level to set; another TV gets none of them
@@ -935,8 +935,10 @@ Item {
     heldError = text
     errorHold.restart()
   }
-  // Why a press failed, as its command or the TV's pipe says it. One that was dropped has words of its own here
-  function reason(why) { return /not sent, the TV is taking too long$/.test(why) ? strings.t("service.keyLate") : why }
+  // What's said of a press that was dropped. Of a speaker's, nothing about a TV: there may be none
+  function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(speakerBrand) : strings.t("service.keyLate") }
+  // Why a press failed, as its command or the TV's pipe says it
+  function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Timer { id: statusClear; interval: 3000; onTriggered: root.actionStatus = "" }
@@ -1047,7 +1049,7 @@ Item {
       if (root.actionKind === "move") root.moveEnded(code, code === 0 ? actionOut.text : detail)
       else if (code !== 0) {
         let lines = String(detail || "").trim().split("\n")
-        root.holdError(root.reason(lines[lines.length - 1]) || strings.t("service.failed").arg(root.runningLabel))
+        root.holdError(root.reason(lines[lines.length - 1], root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))
         root._tvPower = -1
       }
       root.actionStatus = code === 0 && root.actionKind === "show" ? root.showNotice : ""
@@ -1109,7 +1111,7 @@ Item {
         let lines = String(detail || "").trim().split("\n")
         let fallback = failedStart ? strings.t("service.failed").arg(strings.t("remote.help.volume"))
           : root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.speakerBrand) : strings.t("service.tvNoAnswer")
-        root.holdError(root.reason(lines[lines.length - 1]) || fallback)
+        root.holdError(root.reason(lines[lines.length - 1], root.hasSonos) || fallback)
       }
       if (code !== 0) root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       if (failedStart && volumeProcess.forTarget === root.target && volumeProcess.forSpeaker === root.standaloneSpeaker) {
