@@ -460,7 +460,6 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			"takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)",
 			"_volumeSpeakerFor = standaloneSpeaker",
 			`onTriggered: root.runVolume(["vol", String(root._volume)], root._volumeFor, root._volumeSpeakerFor)`,
-			`volumeProcess.command = ["` + command + `"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
 			`function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }`,
 			// Both surfaces show an immediate mute change, but a refusal
 			// restores the reported value unless a newer mute was accepted.
@@ -476,6 +475,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
 		if path == plugin { // the app's queue is run, in linuxapp's TestVolumeKeepsItsOrder
 			contains(t, string(service), `root.runVolume(next.args, next.target, next.speaker)`)
+			contains(t, string(service), `volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`)
 			contains(t, string(service), `runVolume([next ? "mute" : "unmute"])`)
 			contains(t, string(service), "if (!here || !isMute(pending.args[0])) _muted = -1")
 		}

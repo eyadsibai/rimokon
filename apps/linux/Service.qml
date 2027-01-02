@@ -578,23 +578,20 @@ Item {
   // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
   function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
   function runVolume(args, forTarget, forSpeaker, made) {
-    if (forTarget === undefined && !canControlAudio) return
-    var name = forTarget === undefined ? target : forTarget
-    var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     if (volumeAccepted || volumeProcess.running) {
-      let next = { args: args, target: name, speaker: speaker, made: made }
+      let next = { args: args, target: forTarget, speaker: forSpeaker, made: made }
       _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
       return
     }
     volumeAccepted = true
     volumeProcess.began = false
     volumeProcess.environment = pressedAt(made)
-    volumeProcess.forTarget = name
-    volumeProcess.forSpeaker = speaker
+    volumeProcess.forTarget = forTarget
+    volumeProcess.forSpeaker = forSpeaker
     volumeProcess.args = args
-    volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
+    volumeProcess.command = ["beam"].concat(forSpeaker ? ["-s", "=" + forSpeaker].concat(args) : targetedFor(forTarget, args))
     volumeProcess.running = true
   }
 
