@@ -63,15 +63,20 @@ func (t MessageTarget) check(ctx context.Context) error {
 	return nil
 }
 
-// isOff is whether the TV, or its picture, is known to be off by now. r is what
+// isOff is an error if the TV, or its picture, is known to be off by now. r is what
 // has the message.
-func (t MessageTarget) isOff(ctx context.Context, r screenCheckReceiver) bool {
+func (t MessageTarget) isOff(ctx context.Context, r screenCheckReceiver) error {
 	if r.standby != nil {
 		if off, err := r.standby(ctx); err == nil && off {
-			return true
+			return ErrMessageStandby
 		}
 	}
-	return t.Check != nil && errors.Is(t.Check(ctx), device.ErrOff)
+	if t.Check != nil {
+		if err := t.Check(ctx); errors.Is(err, device.ErrOff) {
+			return err
+		}
+	}
+	return nil
 }
 
 func messageSocket(dir, name string) string {
@@ -110,14 +115,15 @@ func ClearMessage(name string) error {
 // listenForClear has ClearMessage end ctx. Whoever calls end says what's left on the TV, if anything: each that
 // cleared the message is told so too.
 func listenForClear(ctx context.Context, dir, name string) (_ context.Context, end func(left error), _ error) {
-	path := messageSocket(dir, name)
-	unlock, err := runtime.Lock(filepath.Join(dir, "show.lock"), 0)
+	path, lock := messageSocket(dir, name), filepath.Join(dir, "show.lock")
+	unlock, err := runtime.Lock(lock, 0)
 	if err != nil {
-		if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
-			return nil, nil, errors.New("a message is already on this TV. To end it: rimokon -t " + name + " message --clear")
+		if on, _ := os.ReadFile(lock); len(on) > 0 {
+			return nil, nil, fmt.Errorf("a message is already on the %s TV. To end it: rimokon -t %[1]s message --clear", on)
 		}
-		return nil, nil, errors.New("a message is already on another TV. Try again when it has ended")
+		return nil, nil, errors.New("a message is already being shown. Try again when it has ended")
 	}
+	os.WriteFile(lock, []byte(name), 0o600) // for who is refused meanwhile: without it, that isn't told which TV
 	if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
 		os.Remove(path)
 	}
@@ -230,7 +236,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	resume, off := true, false
 	defer func() {
 		end(left)
-		if e := hold.finish(resume, off); e != nil && !errors.Is(err, ErrMessageStandby) {
+		if e := hold.finish(resume, off); e != nil && !errors.Is(err, ErrMessageStandby) && !errors.Is(err, device.ErrOff) {
 			err = e
 		}
 	}()
@@ -241,7 +247,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	}
 	defer release()
 	connect, stop := context.WithTimeout(show, 10*time.Second)
-	r, err := checkReceiver(connect, t.Host, t.Cast, server.port())
+	r, err := checkReceiver(connect, t.Host, t.Cast, server.port(), t.Check)
 	if err == nil {
 		defer r.close()
 		if r.standby != nil { // once more, on the connection that the load goes out on
@@ -268,13 +274,17 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		foreground.Restore = nil
 	}
 	never := false // the TV hasn't had the message: it refused it, or the command was ended first
+	shown := false
 	fails := func(why error) { err, left = why, why }
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(show), 20*time.Second)
 		defer cancel()
 		// Turned off meanwhile: the app from before would turn it on again, and so would the film.
-		if off = t.isOff(cleanup, r); off {
-			foreground = ScreenForeground{}
+		if is := t.isOff(cleanup, r); is != nil {
+			off, foreground = true, ScreenForeground{}
+			if !shown && show.Err() == nil {
+				err = is // rather than that it didn't start
+			}
 		}
 		own, restore, check := confirmScreen(cleanup, r, foreground, apps)
 		// Nothing to clear. The film's return looks by itself for a video that somebody else has started.
@@ -338,6 +348,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	if own, err := r.owns(show); err == nil && !own {
 		return notOn(errScreenSuperseded, "")
 	}
+	shown = true
 	fmt.Fprintf(out, "Showing message for %s. Press Ctrl-C to clear it.\n", duration)
 	wait := time.NewTimer(duration)
 	defer wait.Stop()

@@ -80,7 +80,9 @@ type screenCheckReceiver struct {
 	close func()
 }
 
-func checkReceiver(ctx context.Context, host string, useCast bool, port int) (screenCheckReceiver, error) {
+// checkReceiver finds what plays videos on a TV. on, if any, asks the TV itself whether it's on, before one that hangs
+// over a clip is given it once more: an error ends that, as it could turn the TV on again.
+func checkReceiver(ctx context.Context, host string, useCast bool, port int, on func(context.Context) error) (screenCheckReceiver, error) {
 	if useCast {
 		s, err := chromecast.Connect(ctx, host)
 		if err != nil {
@@ -202,6 +204,11 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			}
 			if ok, err := ours(ctx); err != nil || !ok {
 				return false, nil
+			}
+			if on != nil {
+				if err := on(ctx); err != nil {
+					return false, err
+				}
 			}
 			return start.onceMore(ctx, give)
 		},
@@ -349,7 +356,7 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 		return err
 	}
 	defer release()
-	receiver, err := checkReceiver(ctx, host, useCast, server.port())
+	receiver, err := checkReceiver(ctx, host, useCast, server.port(), nil)
 	if err != nil {
 		return err
 	}

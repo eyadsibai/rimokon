@@ -834,7 +834,8 @@ refused until the first has ended.
 
 If the TV reports standby or its picture is off, or Rimokon can't reach
 the receiver before sending, the command exits with code 3 and tells you
-how to turn the TV or picture on. For a plain DLNA TV or Chromecast,
+how to turn the TV or picture on. It does the same if someone turns the
+TV off while the message is being made. For a plain DLNA TV or Chromecast,
 use the TV's own remote. A Chromecast knows that its TV is off only if
 the TV tells it over HDMI-CEC. If the TV doesn't, the message may turn
 it on. A separate DLNA receiver can't tell whether its display is on.
