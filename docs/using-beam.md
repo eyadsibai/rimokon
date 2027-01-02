@@ -1793,7 +1793,23 @@ Each command ends with an exit code that says what became of it:
 | 4 or 5 | Only from a command with `--window`, and `rimokon palette`: there's no window to open, as Quickshell isn't installed (4) or this install has no windows (5) |
 | 130 | You stopped it with Ctrl+C. Another signal gives 128 plus its number, as in a shell |
 
-What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+What you asked for goes to the standard output. What went wrong goes to the standard error, always in the same form:
+
+```text
+rimokon: the volume is a number from 0 to 100, up or down
+rimokon: bedroom: the Roku didn't answer
+rimokon: living: pipe: key: unknown key 'OKAY'
+rimokon: web: can't listen on 127.0.0.1:8770 (Address already in use); try --port
+```
+
+- It starts with `rimokon:`.
+- Next comes the name of the TV that it's about, when more than one TV is set up. A message about a speaker has the speaker's name, when more than one speaker is set up.
+- Next comes the part of Rimokon that says it, for what goes on running: `web`, `mcp`, `mqtt`, `mpris` and `pipe`. A command that you typed doesn't repeat which one it was.
+- Then comes the reason, and what you can do about it. With `warning:` in front, the command did its work, and there's something to know about it.
+
+When a TV or speaker doesn't answer, the message doesn't say its address: `rimokon tvs` and `rimokon speakers` show the addresses. Commands that ask you something or take a while, such as `rimokon setup`, `rimokon pair`, `rimokon library add`, `rimokon discover` and `rimokon firewall`, also talk on the standard error, without `rimokon:` in front.
+
+`rimokon vol` prints the level and nothing else, so a script can put it back:
 
 ```sh
 before=$(rimokon vol)
