@@ -218,9 +218,8 @@ func TestOnAMac_DoneBeforeItRecords(t *testing.T) {
 			}
 			if k == "MIC_STUB_SOUND" {
 				m.began()
-			} else {
-				time.Sleep(2 * tap)
 			}
+			time.Sleep(2 * tap) // or it was only a tap
 			began := time.Now()
 			r.Finish()
 			if got, err := all(t, r); len(got) != 0 || err == nil || err.Error() != want {

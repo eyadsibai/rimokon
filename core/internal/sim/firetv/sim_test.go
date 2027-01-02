@@ -9,7 +9,6 @@ import (
 	"image/png"
 	"io"
 	"net"
-	"net/http"
 	"reflect"
 	"slices"
 	"strconv"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
 
@@ -393,7 +393,7 @@ func TestSetRefusesAllOrNothing(t *testing.T) {
 	if after := s.State(); !reflect.DeepEqual(after, before) {
 		t.Errorf("changed from %+v to %+v", before, after)
 	}
-	r, err := http.Get(fmt.Sprintf("http://%s:%d/_sim/state", s.Host(), s.ControlPort()))
+	r, err := simtest.HTTP.Get(fmt.Sprintf("http://%s:%d/_sim/state", s.Host(), s.ControlPort()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -443,7 +443,7 @@ func TestDIAL(t *testing.T) {
 	}
 	_, where, _ := strings.Cut(string(b[:n]), "LOCATION: ")
 	where, _, _ = strings.Cut(where, "\r\n")
-	r, err := http.Get(where)
+	r, err := simtest.HTTP.Get(where)
 	if err != nil {
 		t.Fatal(err)
 	}
