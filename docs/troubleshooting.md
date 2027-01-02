@@ -65,5 +65,6 @@ To check that everything works on your own TV, after an update say, see [Testing
 | A file was "skipped" by `install.sh` | It already exists (maybe managed by another dotfiles tool); remove it or use `--force` |
 | The widget says the rimokon command isn't installed | The plugin is there but the commands aren't on the bar's `PATH`: run `install.sh` (or install the AUR package), check `~/.local/bin` is on your `PATH` at login, then right-click the widget |
 | Play/pause on the keyboard went to the TV, not the laptop | The TV had something playing first. Pause it from the TV's player in Omarchy's media widget, or turn off *Media keys control the TV* in the widget's settings |
+| The TV doesn't pause while you're on a call, or it pauses without one | [Pausing the TV during a call](using-beam.md#pause-the-tv-during-a-call) is off until you turn it on. Run `rimokon doctor` during a call: it says which apps use the microphone, which of them count as a call, and whether the TV says that something plays. An app that shouldn't count goes into `ignore` |
 
 Still stuck? [Open an issue](https://github.com/eyadsibai/rimokon/issues/new/choose), or ask in the [discussions](https://github.com/eyadsibai/rimokon/discussions).

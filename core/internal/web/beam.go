@@ -183,7 +183,7 @@ func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, s
 	case err != nil:
 		return false, "can't run " + filepath.Base(argv[0]) + " (" + command.Why(err) + ")"
 	case r.Code == 0:
-		return true, py.Strip(r.Out)
+		return true, py.Strip(py.Strip(r.Out) + "\n" + warnings(r.Err))
 	}
 	if lines := py.SplitLines(py.Strip(r.Err)); len(lines) > 0 {
 		if last := lines[len(lines)-1]; !strings.HasSuffix(last, pair.ErrDidntAsk.Error()) {

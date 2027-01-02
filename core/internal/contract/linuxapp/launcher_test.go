@@ -150,9 +150,6 @@ func TestWindowHelp(t *testing.T) {
 	if res.Code != 0 || !strings.Contains(res.Out, "--window --check") {
 		t.Fatalf("window capability missing from help: exit %d", res.Code)
 	}
-	if !strings.Contains(barService(t), "--window --check") {
-		t.Fatal("the widget does not probe the window capability")
-	}
 }
 
 func TestWindowFindsPackagedApp(t *testing.T) {

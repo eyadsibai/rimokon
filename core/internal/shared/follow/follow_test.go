@@ -81,6 +81,28 @@ func TestUseStopped(t *testing.T) {
 	}
 }
 
+// A TV that Tailscale has a name for stays at that name, and isn't searched for: no search gets through a tunnel.
+func TestATailscaleNameStaysPut(t *testing.T) {
+	t.Setenv(route.Selected, "")
+	t.Setenv(route.Local, "")
+	const name = "den.tail1234.ts.net"
+	for _, answers := range []bool{false, true} {
+		w := Way{Saved: name, Answers: func() bool { return answers }, Find: func(context.Context) string { t.Error("searched"); return "192.0.2.9" }}
+		err := w.Use(t.Context(), func(host string) error {
+			if host != name {
+				t.Errorf("used at %s", host)
+			}
+			return ErrAnother
+		})
+		if err != ErrAnother {
+			t.Errorf("answers %v: %v", answers, err)
+		}
+	}
+	if Remember("lg", "den", name, "192.0.2.9") {
+		t.Error("it was given another address")
+	}
+}
+
 func TestRemoteStaysPut(t *testing.T) {
 	t.Setenv(route.Selected, "den.tail.example")
 	w := Way{Saved: "den.tail.example", Answers: func() bool { t.Fatal("extra probe"); return false }, Find: func(context.Context) string { t.Fatal("tried to relocate"); return "" }}

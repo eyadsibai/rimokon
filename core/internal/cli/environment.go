@@ -35,9 +35,8 @@ func exportEnvironment(environment *config.Dict) {
 // exportFor is exportSnapshot, for what r is for.
 func (b *beam) exportFor(r *request) { b.exportSnapshot(r.snapshot.Environment, r.tv) }
 
-func (b *beam) exportSelection(tv *config.Dict) {
-	// The selected driver's helpers and child processes receive the same
-	// exact target. Do not change the owner's discovery switch.
+// exportRoute says whether this TV is away from home, as far as the settings do.
+func exportRoute(tv *config.Dict) {
 	os.Unsetenv(route.Selected)
 	os.Unsetenv(route.Local)
 	if tv != nil {
@@ -48,6 +47,12 @@ func (b *beam) exportSelection(tv *config.Dict) {
 			os.Setenv(route.Local, tv.Value("host"))
 		}
 	}
+}
+
+func (b *beam) exportSelection(tv *config.Dict) {
+	// The selected driver's helpers and child processes receive the same
+	// exact target. Do not change the owner's discovery switch.
+	exportRoute(tv)
 	if b.wantSp != "" {
 		os.Setenv("BEAM_SPEAKER", b.wantSp)
 		os.Setenv("BEAM_SONOS", b.wantSp)

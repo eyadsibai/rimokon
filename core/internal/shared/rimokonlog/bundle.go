@@ -44,6 +44,7 @@ var (
 	// a MAC with spaces (Redact has the others), and the TV or speaker a setting is named after
 	spacedMAC     = lazy.Pattern(between(word, `[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2}){5}`))
 	setting       = lazy.Pattern(`BEAM_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`)
+	learnedName   = lazy.Pattern(`(?:BEAM|RIMOKON_MOVED)_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`) // (config/moved.go)
 	nativeComment = lazy.Pattern(`(?m)^[ \t]*#[ \t]*\[?(tv|speaker)\.["']?([a-z0-9_]+)["']?[.\]]`)
 	wholeIPv4     = lazy.Pattern(`^(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}$`)
 	// a time (12:30:45) isn't an address
@@ -53,7 +54,7 @@ var (
 	// What beam web answers: the paths its log lines may name (internal/web's routes)
 	webLineRe = lazy.Pattern(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|group|hold|holding|inputs|key|link|log|` +
 		`media|move|power|present|release|scene|search|show|sleep|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
-		`/guest(?:/owner|/api/(?:key|media|status|volume))?|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
+		`/guest(?:/owner|/simple|/api/(?:key|media|status|volume))?|/simple|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
 )
 
 // replaceWhole replaces each match of re (made by between) in s with what by gives for it.
@@ -170,7 +171,7 @@ func standIns() (names, hosts []stand, known *aliases, err error) {
 	}
 	// Old log entries can still name a device now commented out. Collect
 	// only its name, never values from a commented setting.
-	for _, m := range append(settingNames(config.LearnedFile(), setting), historicalNames...) {
+	for _, m := range append(settingNames(config.LearnedFile(), learnedName), historicalNames...) {
 		if strings.EqualFold(m[1], "tv") && tvs[m[2]] == nil && !known.taken[m[2]] {
 			add(&names, m[2], "tv")
 		} else if !strings.EqualFold(m[1], "tv") && spks[m[2]] == nil && !known.taken[m[2]] {

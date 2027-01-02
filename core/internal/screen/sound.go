@@ -4,6 +4,8 @@ import (
 	"context"
 	"os"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func ours(sink string) bool { return strings.HasPrefix(sink, sunPrefix) }
@@ -57,7 +59,7 @@ func (state soundState) hasSink(name string) bool {
 func (s *Screen) noteSink(state soundState) error {
 	cur := state.def
 	if cur == "" || ours(cur) {
-		if exists(s.sinkFile()) {
+		if textfmt.Exists(s.sinkFile()) {
 			return nil
 		}
 		cur = state.sink(false)
@@ -174,7 +176,7 @@ func (s *Screen) audioPreference(def string) string {
 	if ours(def) {
 		return "tv"
 	}
-	if exists(s.audioFile()) {
+	if textfmt.Exists(s.audioFile()) {
 		return noted(s.audioFile())
 	}
 	return s.Defaults.Audio

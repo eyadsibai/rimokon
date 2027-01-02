@@ -159,7 +159,7 @@ A speaker table can be configured on its own. No TV table or default TV is requi
 | other library words | `library.<name>.extra.<word>` | string | Preserve the original text, even where the present library reader ignores it |
 
 - Missing `apps` or `video_dirs` uses the defaults. An explicit empty array selects no app buttons or video directories.
-- `learned` at `~/.local/state/rimokon/learned` keeps its machine-written plain format. Your TOML values win field by field for TVs and replace the whole named speaker or library record. If a learned Sonos and a named speaker have the same name, the user’s TOML entry wins. An explicit speaker link replaces either learned spelling. If the TOML is read-only, learned values are saved in `learned`; commands changing a value owned by that TOML ask you to edit it there. Writable TOML links retain their link-preserving edits.
+- `learned` at `~/.local/state/rimokon/learned` keeps its machine-written plain format. Your TOML values win field by field for TVs and replace the whole named speaker or library record. If a learned Sonos and a named speaker have the same name, the user’s TOML entry wins. An explicit speaker link replaces either learned spelling. If the TOML is read-only, learned values are saved in `learned`; commands changing a value owned by that TOML ask you to edit it there. Only a TV or speaker that [has another address now](using-beam.md#when-a-tv-changes-address) is used at that one: `learned` remembers it beside the address in the TOML, until you change that. Writable TOML links retain their link-preserving edits.
 - Ordinary `rimokon` exports the saved values over its original environment. Standalone compatibility tools use nonempty environment values first. Explicit `-t` and `-s` selections and environment `RIMOKON_TV`, `RIMOKON_SPEAKER` or `RIMOKON_SONOS` still choose the TV or speaker for an invocation. A process with discovery disabled remains disabled even if the saved setting differs. Named devices and libraries appear in lists only when saved in the settings files. `RIMOKON_SPEAKER` (or `RIMOKON_SONOS`) also accepts a speaker address or `kind:<ip>` for a command. A bare address that is not set up is treated as a Sonos.
 - Address overrides such as `LGTV_HOST`, `SAMSUNGTV_HOST`, `ANDROIDTV_HOST`, `ROKUTV_HOST`, `CECTV_ADAPTER` and `CAST_HOST` are intended for individual commands. Existing permitted extension keys can be kept as strings in `[environment]`, including unknown plain settings and proxy variables with their exact (uppercase or lowercase) names. Saved address overrides apply regardless of the selected TV; the converter warns about them and lists preserved extension keys by name. Test and authorization variables and operating-system variables such as `HOME`, `PATH` and `XDG_*` belong in the process environment.
 - Pairing keys and library tokens remain in the private `keys/` directory next to the user config. Keep them out of dotfiles. Restart a running caster with `rimokon cast quit` to apply changed caster settings. After upgrading or moving the checkout, the caster notices its old service and restarts when safe.
@@ -227,7 +227,7 @@ This has only been tested with simulated TVs so far.
 
 - **Time zone:** a name such as `Europe/London`, or `UTC`. Summer and winter time are followed.
 - **Quiet hours:** times are 24-hour `HH:MM`, and levels are whole numbers from 0 to 100. The limit starts at `from` and ends just before `to`, which may be the next morning. The two can't be the same. Where two overlap, the lower limit counts.
-- **App startup:** the volume that `rimokon app`, a saved show's button and the Linux palette set before they open the app, on the TV or on the speaker linked to it. Recurring schedules and Home Assistant open an app without it. The app IDs are in `rimokon apps --all`. If exactly that volume can't be set, also because it's above the limit right now, the app doesn't open, and you see why. If the app then doesn't open, Rimokon puts the old volume back, unless you've changed it meanwhile. It never goes above the limit for that: then the volume stays, and you're told what it was. When the TV doesn't answer, the app may have opened, so its volume stays too. Listing apps and ordinary playback don't change the volume.
+- **App startup:** the volume that `rimokon app`, a saved show's button and the Linux palette set before they open the app, on the TV or on the speaker linked to it. The app IDs are in `rimokon apps --all`. If the app then doesn't open, Rimokon puts the old volume back, unless you've changed it meanwhile. It never goes above the limit for that: then the volume stays, and you're told what it was. When the TV doesn't answer, the app may have opened, so its volume stays too. Some devices can't be set to exactly the startup volume, or don't say how loud they are. Then the app opens, the volume stays as it is, and a line tells you why. If the startup volume is above the limit right now, the app doesn't open. A recurring schedule or Home Assistant opens an app without setting a volume. Listing apps and ordinary playback don't change the volume.
 - **The TV's own scale:** a level is the number that `rimokon status` shows. On an Android TV whose volume goes to 15, say, a limit of 10 is two thirds of its loudest, and one of 50 limits nothing.
 
 What a limit does:
@@ -243,14 +243,39 @@ Some devices need more care:
 | Device | What's different |
 | --- | --- |
 | Samsung | Holding volume up or mute is refused whenever the TV has quiet hours, at any time of day: the TV repeats the key itself. |
-| Roku | A Roku never says its volume. During quiet hours, turning up, muting and unmuting are refused (the mute key also turns the sound back on); turning down works. Holding volume up or mute is refused whenever the TV has quiet hours. Tested with a simulator only. |
+| Roku | A Roku never says its volume. During quiet hours, turning up, muting and unmuting are refused (the mute key also turns the sound back on); turning down works. Holding volume up or mute is refused whenever the TV has quiet hours. An app's startup volume can't be set on the Roku itself, only on a speaker linked to it. Tested with a simulator only. |
 | HDMI-CEC | `rimokon mute` works. The raw key that switches mute on and off, and "restore volume", are refused during quiet hours, because the audio system's report doesn't say how loud the TV is. Without an audio system, unmuting is refused too, and the mute key only mutes. |
-| Android TV | During quiet hours, an app with a startup volume opens only if the TV is at that volume or louder: Rimokon doesn't turn it up for that. The mute key only switches between on and off, so Rimokon asks the TV for its state first. |
+| Android TV | During quiet hours, Rimokon turns the TV down to an app's startup volume, but not up to it: when the TV is quieter, the app opens and the volume stays. Outside them, a press shows how far one key goes. If the keys don't stop at the startup volume, Rimokon takes that press back. The mute key only switches between on and off, so Rimokon asks the TV for its state first. |
 | HEOS | Set `pid` for each speaker with quiet hours. Until Rimokon knows it, the limit may count for another HEOS player too. |
 | MusicCast | Each zone can have its own limit. |
 | Sonos | With quiet hours for any Sonos, commands that go to `soco-cli` are refused unless they only read, such as `list_queue`. Rimokon's own Sonos commands work, within the limits. |
 
 If a table names a TV or speaker you don't have, `rimokon doctor` says so: that limit does nothing. It also names an app in `app_startup` by an ID that isn't this TV's (`netflix` on an Android TV, say), or one that looks misspelt. An open remote keeps the last good rules while there's a mistake in `config.toml`, or while it's missing or empty, as it may be for a moment when an editor saves it. A single command keeps the rules it began with.
+
+### Calls on this computer
+
+On Linux, Rimokon can [pause the TV during a call](using-beam.md#pause-the-tv-during-a-call). Without this table it doesn't:
+
+```toml
+[calls]
+pause = true
+only = ["zoom", "firefox"]
+ignore = ["discord"]
+```
+
+| TOML key | Type | Default / behavior |
+|---|---|---|
+| `calls.pause` | boolean | false; `true` pauses the TV while this computer is on a call |
+| `calls.only` | array of strings | Only these apps count as a call. Without it, or with an empty list, every app that uses the microphone does, except the quiet ones below |
+| `calls.ignore` | array of strings | These apps never count, also when `only` names them |
+
+- **Apps for calls:** `zoom`, `teams`, `webex`, `jitsi`, `discord`, `slack`, `signal`, `telegram`, `whatsapp`, `element`, `mattermost`, `zulip`, `rocketchat`, `nextcloud`, `viber`, `wire`, `jami`, `linphone`, `gnome-calls`, `mumble`, `teamspeak`, `steam`.
+- **Browsers,** for a call on a page: `firefox`, `librewolf`, `zen`, `waterfox`, `floorp`, `chrome`, `chromium`, `brave`, `edge`, `vivaldi`, `opera`, `epiphany`, `falkon`, `qutebrowser`. Which page it is, Rimokon can't see.
+- **`electron`** is an app that runs with the Electron of your distribution, as some packages for calls do. It says no more about itself.
+- **Quiet apps,** which use the microphone for something else. They count only when `only` names them: `voxtype`, `whisper`, `pavucontrol`, `pwvucontrol`, `wiremix`, `pulsemixer`, `easyeffects`, `noisetorch`, `cava`, `quickshell`, `plasmashell`, `gnome-control-center`, `obs`, `audacity`, `ffmpeg`, `arecord`, `parec`, `pw-record`, `rimokon`.
+- **Any other program:** `program:` and its file name, such as `program:my-softphone`.
+
+Run `rimokon doctor` during a call to see the name of the app that uses the microphone, and whether it counts. A name that Rimokon doesn't know is a mistake, as it is for any other setting: the message names the line. The media keys' program keeps the last good rules until it's put right.
 
 ### Discovery, debugging and proxies
 

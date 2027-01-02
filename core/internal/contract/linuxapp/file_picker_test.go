@@ -27,7 +27,8 @@ func TestThePickedFileIsCast(t *testing.T) {
 			if strings.Count(fakeBeam, takes) != 1 {
 				t.Fatal("the fixture's cast is another")
 			}
-			s.write("new", strings.Replace(fakeBeam, takes, strings.Replace(takes, "cat >/dev/null", `printf 'given %s\n' "$(cat)" >> "$HOME/calls.log"`, 1), 1), 0755)
+			takesAll := strings.Replace(fakeBeam, takes, strings.Replace(takes, "cat >/dev/null", `printf 'given %s\n' "$(cat)" >> "$HOME/calls.log"`, 1), 1)
+			s.write("new", strings.Replace(takesAll, "log*) cat >/dev/null", `log*) printf 'logged %s\n' "$(cat)" >> "$HOME/calls.log"`, 1), 0755)
 			if err := os.Rename(filepath.Join(s.home, "new"), filepath.Join(s.home, "bin/beam")); err != nil {
 				t.Fatal(err)
 			}
@@ -40,10 +41,10 @@ func TestThePickedFileIsCast(t *testing.T) {
 			case "a video":
 				s.until("the file cast", func() bool { return strings.Contains(s.calls(), "given /videos/A film.mkv\n") })
 			case "closed":
-				s.until("the choice", func() bool { return strings.Contains(s.calls(), "zenity --file-selection") })
-				s.until("its end in beam's log", func() bool { return strings.Contains(s.calls(), "beam log") })
+				s.until("its end in the log", func() bool { return strings.Contains(s.calls(), "logged zenity …: exit 1\n") })
 			default:
 				s.sees("remote", "that it's missing", func(l looked) bool { return l.text(words["service.needZenity"].(string)) })
+				s.until("that in the log", func() bool { return strings.Contains(s.calls(), "logged zenity isn't installed\n") })
 			}
 			if c.name != "a video" && strings.Contains(s.calls(), "cast play") {
 				t.Errorf("something was cast\n%s", s.calls())

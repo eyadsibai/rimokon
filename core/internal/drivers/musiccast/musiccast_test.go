@@ -240,6 +240,23 @@ func TestRange(t *testing.T) {
 	wantErr(t, err, device.ErrBadReply, "127.0.0.1 didn't say its volume range (MusicCast)")
 }
 
+// An app's startup volume is that one or none: nothing is sent for a level that the speaker hasn't got (#789).
+func TestALevelThatTheSpeakerHasnt(t *testing.T) {
+	for to, want := range map[int]string{20: "the speaker has no level of exactly 20; the nearest is 17", 50: "", 100: ""} {
+		s := serve(t, map[string]string{"main/getStatus": status(`, "volume": 1`), "system/getFeatures": features(`"max": 6, "step": 1`)})
+		err := open(t, "127.0.0.1", s.port, "").SetVolume(device.ExactVolume(t.Context()), device.VolumeChange{To: to})
+		said := s.said()
+		if sent := strings.Contains(said[len(said)-1], "setVolume"); sent != (want == "") {
+			t.Errorf("%d: %q", to, said)
+		}
+		if want == "" && err != nil {
+			t.Errorf("%d: %v", to, err)
+		} else if want != "" {
+			wantErr(t, err, device.ErrCantDo, want)
+		}
+	}
+}
+
 // What the first of a command's requests is refused is the answer, and nothing is set.
 func TestRefusedOnTheWay(t *testing.T) {
 	refused := ok(`{"response_code": 3}`)

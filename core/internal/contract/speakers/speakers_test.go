@@ -302,6 +302,7 @@ type statusJSON struct {
 		KindName   string `json:"kind_name"`
 		CanCast    bool   `json:"can_cast"`
 		CanKeys    bool   `json:"can_keys"`
+		CanMedia   bool   `json:"can_media"`
 		CanType    bool   `json:"can_type"`
 		CanYouTube bool   `json:"can_youtube"`
 		CanSearch  bool   `json:"can_youtube_search"`
@@ -344,7 +345,7 @@ func (h *home) status(s speakerJSON) *statusJSON {
 	tv := &j.TV
 	tv.ID, tv.Backend, tv.Reachable, tv.Power, tv.App = "living", "lg", true, "Active", liveTV
 	tv.AppName, tv.AppBuiltin, tv.On, tv.Volume = "Live TV", "liveTv", true, 12
-	tv.KindName, tv.CanCast, tv.CanKeys, tv.CanType, tv.CanYouTube, tv.CanSearch, tv.CanLevel = "LG webOS", true, true, true, true, true, true
+	tv.KindName, tv.CanCast, tv.CanKeys, tv.CanMedia, tv.CanType, tv.CanYouTube, tv.CanSearch, tv.CanLevel = "LG webOS", true, true, true, true, true, true, true
 	j.Speaker, j.Sonos, j.Setup.Configured, j.Scenes = s, s, true, []string{}
 	j.Screen = contract.InactiveScreenJSON()
 	j.TVs = append(j.TVs, struct {

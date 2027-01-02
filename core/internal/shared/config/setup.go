@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // What beam setup saves: tvcommon.py's add_tv, add_speaker and set_tv_field. And the way back:
@@ -154,6 +155,11 @@ func AddSpeaker(name, kind, host string) error {
 		_, savedBefore := Speakers(saved)
 		if err := c.save(SpeakerSetting(s, name, kind, host)); err != nil {
 			return err
+		}
+		if file.toml { // the address remembered for one that was in the config before isn't this one's
+			if err := c.forgetMove(SpeakerPrefix + name); err != nil {
+				return err
+			}
 		}
 		// Compare the effective records after the staged edit. A managed
 		// table may still override a learned value. Keep a saved opt-in
@@ -360,7 +366,7 @@ func (b *Before) Restore() error {
 
 func (f fileBefore) restore(tv string, use bool) error {
 	text, mode, err := readText(f.path)
-	if err != nil || text == f.text && exists(f.path) == f.there {
+	if err != nil || text == f.text && textfmt.Exists(f.path) == f.there {
 		return err
 	}
 	if f.toml {
@@ -370,7 +376,7 @@ func (f fileBefore) restore(tv string, use bool) error {
 		label := TVPrefix + tv
 		return Unsafe{Path: f.path, Why: "something else changed it meanwhile; take " + label + " out yourself", Setting: label}
 	}
-	keys := []string{TVPrefix + tv}
+	keys := []string{TVPrefix + tv, movedKey(TVPrefix + tv)}
 	if use && ParseSettings(text).Value("BEAM_TV") == tv { // else another command has picked one since
 		keys = append(keys, "BEAM_TV")
 	}

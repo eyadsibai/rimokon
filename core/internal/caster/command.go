@@ -34,6 +34,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 //go:embed usage.txt
@@ -503,7 +504,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 		if i >= piped {
 			what = fmt.Sprintf("line %d of stdin", i-piped+1)
 		}
-		if library || isLibrary(t) && !exists(t) {
+		if library || isLibrary(t) && !textfmt.Exists(t) {
 			if c.library == nil {
 				return nil, 0, nil, errors.New("this cast can't play from a media library")
 			}
@@ -519,7 +520,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			continue
 		}
 		if audio && t == computerSound {
-			if _, err := soundTaker(context.Background()); err != nil {
+			if err := noComputerSound(context.Background()); err != nil {
 				return nil, 0, nil, err
 			}
 			srcs = append(srcs, t)
@@ -560,8 +561,6 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 	}
 	return srcs, start, titles, nil
 }
-
-func exists(path string) bool { _, err := os.Stat(path); return err == nil }
 
 // noTV is why a TV's address can't be told, to say after "can't find ... TV".
 type noTV string
@@ -855,7 +854,12 @@ func (c *command) printStatus(st *py.Object) {
 		if float64(i) == number(st.Get("index")) {
 			mark = "▶"
 		}
-		fmt.Fprintf(&b, "%s %2d. %s\n", mark, i+1, text(py.AsObject(v).Get("title")))
+		row := py.AsObject(v)
+		title := text(row.Get("title"))
+		if by := text(row.Get("artist")); by != "" {
+			title += " · " + by
+		}
+		fmt.Fprintf(&b, "%s %2d. %s\n", mark, i+1, title)
 	}
 }
 
@@ -899,7 +903,7 @@ func (c *command) videos() error {
 		}
 		v.Set("position", place.ResumeAt()).Set("duration", int(place.Length))
 		thumb := thumbPath(path)
-		if !exists(thumb) {
+		if !textfmt.Exists(thumb) {
 			thumb = ""
 		}
 		v.Set("thumb", thumb)
@@ -933,7 +937,7 @@ func (c *command) thumbs() error {
 	for _, row := range rows[:min(len(rows), 500)] {
 		path := text(py.AsObject(row).Get("path"))
 		thumb := thumbPath(path)
-		if thumb == "" || !exists(thumb) && !makeThumb(path, thumb) {
+		if thumb == "" || !textfmt.Exists(thumb) && !makeThumb(path, thumb) {
 			continue
 		}
 		if _, err := fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("path", path).Set("thumb", thumb), true)); err != nil {

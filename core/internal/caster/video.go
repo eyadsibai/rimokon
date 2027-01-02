@@ -36,6 +36,7 @@ type Info struct {
 	Duration float64
 	HDR      bool
 	Streams  []Stream
+	Song     Song
 }
 
 // first is the first stream of a type, or nil.
@@ -86,6 +87,7 @@ func infoOf(o *py.Object) Info {
 	format := py.AsObject(o.Get("format"))
 	i.Format = text(format.Get("format_name"))
 	i.Duration = number(format.Get("duration"))
+	tags := py.AsObject(format.Get("tags"))
 	list, _ := o.Get("streams").([]any)
 	for _, x := range list {
 		s := py.AsObject(x)
@@ -93,6 +95,9 @@ func infoOf(o *py.Object) Info {
 			PixFmt: text(s.Get("pix_fmt")), FPS: frameRate(s), Default: py.Truthy(py.AsObject(s.Get("disposition")).Get("default")),
 			AttachedPicture: py.Truthy(py.AsObject(s.Get("disposition")).Get("attached_pic"))}
 		st.Width, st.Height = size(s)
+		if i.Format == "ogg" && st.Type == "audio" && i.first("audio") == nil { // it has them with its sound
+			tags = py.AsObject(s.Get("tags"))
+		}
 		if st.Type == "video" && !st.AttachedPicture {
 			// Match the picture mapped as 0:v:0. A later HDR track must
 			// never change the brightness of the selected SDR stream.
@@ -106,6 +111,7 @@ func infoOf(o *py.Object) Info {
 		}
 		i.Streams = append(i.Streams, st)
 	}
+	i.Song = songOf(tags)
 	return i
 }
 

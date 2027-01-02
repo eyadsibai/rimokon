@@ -23,6 +23,11 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 	h.Beam("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.Beam("vol", "25").Want(0, "", "")
 	tv.took(t, "SetVolume DesiredVolume=25")
+	h.Beam("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
+	tv.took(t, "GetVolume")
+	tv.set("PLAYING", "40") // turned up on the TV itself
+	h.Beam("vol", "down").Want(0, "", "")
+	tv.took(t, "GetVolume", "SetVolume DesiredVolume=39")
 }
 
 func TestVolumePolicyDLNATool(t *testing.T) {

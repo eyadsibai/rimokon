@@ -31,14 +31,16 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/contract/adb"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus/dbustest"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"cast-service": castStub})
+	contract.Main(m, contract.Programs{"cast-service": castStub, "pactl": pactl.Main, "adb": adb.Main})
 }
 
 const (

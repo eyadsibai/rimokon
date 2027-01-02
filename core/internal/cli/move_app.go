@@ -86,6 +86,15 @@ func (m *movePair) why() string {
 	return cmp.Or(last, "it didn't say why")
 }
 
+// passOnWarnings tells the user what a command of one of the TVs warned of, though it did its work.
+func (m *movePair) passOnWarnings() {
+	for line := range strings.Lines(m.words.String()) {
+		if strings.Contains(line, ": warning: ") {
+			fmt.Fprint(m.notice, line)
+		}
+	}
+}
+
 // session is a connection to a TV that's on. Nothing here turns one on.
 func (c *command) session(ctx context.Context) (device.Session, error) {
 	s, err := c.openBy(ctx, c.stderr, func(ctx context.Context) (device.Session, error) { return c.drv.Connect(ctx, device.PairNever) })
@@ -290,6 +299,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	if video.State != "ad" && !nearMoveTime(video.Position, want, 0) {
 		return "", fmt.Errorf("the video plays on %s; %s was left alone, as someone moved to another place in the video meanwhile", to, from)
 	}
+	m.from.pressed("PAUSE")
 	if video.State != "paused" {
 		err = app.Pause(ctx)
 	}
@@ -422,6 +432,9 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	} else if m.to.app(ctx, []string{app.known.Label}) != 0 { // the driver tries each of its IDs
 		err = errors.New(m.why())
 	}
+	if err == nil {
+		m.passOnWarnings()
+	}
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
@@ -450,6 +463,7 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	if fg, err := s.Foreground(ctx); err != nil || fg.ID != app.id {
 		return "", fmt.Errorf("%s is open on %s; %s was left alone, as something else is on its screen now", app.name, to, from)
 	}
+	m.from.pressed("PAUSE")
 	err = device.Unsupported("pause")
 	if k, ok := s.(device.MediaKeys); ok {
 		err = k.Media(ctx, "pause")

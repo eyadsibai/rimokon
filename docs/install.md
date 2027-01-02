@@ -55,6 +55,7 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `adb` | optional: an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) (installed apps, what's playing) | `android-tools` | `android-platform-tools` | — |
 | `pw-record` or `arecord` | optional: [talking to an Android TV](using-beam.md#talking-to-an-android-tv) that listens (Linux) | `pipewire-audio` or `alsa-utils` | — | `alsa-utils` (optional) |
 | `sunshine`, `hyprctl`, `pactl` | optional: the TV as a wireless screen (Linux) | `sunshine`, `hyprland` | — | — |
+| `pactl` | optional: [pausing the TV during a call](using-beam.md#pause-the-tv-during-a-call) (Linux). It's in `pulseaudio-utils` on Debian, Ubuntu and Fedora | `libpulse` | — | — |
 | `ufw` | optional: `rimokon firewall` | `ufw` | — | — |
 | `mpv` | optional: `rimokon peek`, watching the TV's screen | `mpv` | `mpv` | — |
 | `ssh` | optional: `rimokon devmode fetch` reads LG Developer Mode's token, `rimokon devmode install moonlight` installs Moonlight | `openssh` | built in | — |

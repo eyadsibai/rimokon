@@ -21,11 +21,52 @@ Good places to start. Please comment on the issue before you start, so two peopl
 | Area | Difficulty | What to do |
 | --- | --- | --- |
 | Your own TV | Easy | [Report what works on your model](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) |
+| A TV that Rimokon can't control yet | Easy, help wanted | [#761: ask your Vizio, Panasonic, older LG, Philips or Sony TV about itself](https://github.com/eyadsibai/rimokon/issues/761), with [one command that only reads](#a-tv-that-rimokon-cant-control-yet) |
 | On-screen keyboards | Easy | [Send the letter grid of an app](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml). You need an LG TV with that app |
 | Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82), in [about ten minutes](docs/testing-on-a-real-tv.md#android-tv-and-google-tv). You need an Android TV or Google TV |
 | Android TV emulator | Small, good first issue | [#83: try it on a Mac](https://github.com/eyadsibai/rimokon/issues/83). You need one with an M1 or newer; [how it works](#the-android-tv-emulator) |
 
 More may be open under [good first issue](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [help wanted](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). Leave the ones labelled `status: in progress`: someone is already on them.
+
+### A TV that Rimokon can't control yet
+
+Do you have a Vizio, a Panasonic, an LG of 2012 or 2013, or a Philips or Sony without Android TV? An answer from it can decide which driver comes next. [More TV brands](docs/design/more-tv-brands.md) says what is known about each.
+
+1. Turn the TV on and find its address. The TV's network settings show it, and often `rimokon discover` does too. If Rimokon calls it `androidtv`, `roku` or `samsung`, Rimokon can control it already, and [a report of what works](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) helps more.
+2. Run the command for your brand, with the address in place of `ADDRESS`. It asks the TV about itself and changes nothing. It prints only the model and the versions. The TV's whole answer can also hold its name, its IDs and its serial number, so please don't post that.
+3. Read what it printed, and **take out every address, serial number, ID and name.** An error from `curl` can name the address too.
+4. Post the rest [in a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) or [in #761](https://github.com/eyadsibai/rimokon/issues/761), with the model and the year. An error, or no answer at all, is worth posting too. Say whether you would try a driver later.
+
+**Vizio**, 2016 or newer. If there's no answer, try `9000` in place of `7345`. `-k` is there because the TV's certificate carries another name.
+
+```sh
+curl -k -fsS -m 5 https://ADDRESS:7345/state/device/deviceinfo | tr -d '\n' | grep -oE '"(MODEL_NAME|API_VERSION|RESULT)" *: *"[^"]*"'
+```
+
+**LG** of 2012 or 2013, without webOS. `rimokon discover` should call it `dlna`. If it says `lg`, please tell us that too.
+
+```sh
+curl -fsS -m 5 -A UDAP/2.0 'http://ADDRESS:8080/udap/api/data?target=rootservice.xml' | grep -oE '<(modelName|tvEvent)>[^<]*'
+```
+
+**Panasonic** with Panasonic's own system. The second command shows `X_GetEncryptSessionId` if the TV wants a PIN.
+
+```sh
+curl -fsS -m 5 http://ADDRESS:55000/nrc/ddd.xml | grep -oE '<([a-z]+:)?(modelNumber|X_VERSION|X_NRCCAP)>[^<]*'
+curl -fsS -m 5 http://ADDRESS:55000/nrc/sdd_0.xml | grep -oE 'X_SendKey|X_GetEncryptSessionId' | sort -u
+```
+
+**Philips** without Android TV. If there's no answer, try `https://ADDRESS:1926/system` with `-k`, and for a set of 2011 `http://ADDRESS:1925/1/system`. Wait a few seconds between two tries.
+
+```sh
+curl -fsS -m 5 http://ADDRESS:1925/system | tr -d '\n' | grep -oE '"(model|api_version|pairing_type|os_type)" *: *("[^"]*"|\{[^}]*\})'
+```
+
+**Sony** without Android TV:
+
+```sh
+curl -fsS -m 5 -d '{"method":"getInterfaceInformation","id":1,"params":[],"version":"1.0"}' http://ADDRESS/sony/system | tr -d '\n' | grep -oE '"(modelName|interfaceVersion|error)" *: *("[^"]*"|\[[^]]*\])'
+```
 
 ## How Rimokon is put together
 
@@ -136,6 +177,8 @@ go -C core test -count=1 -v ./internal/ci -run '^(TestFrozenProtocolFixtureCorpu
 
 The full native suite uses Bash with `complete` and `compgen`, fish, zsh, Node, jq, FFmpeg and ffprobe, OpenSSL and Git; Linux also uses util-linux, iproute2 and dbus-daemon for its private fixtures; where util-linux isn't on the PATH, as in the Nix check, `RIMOKON_TEST_UNSHARE` and `RIMOKON_TEST_MOUNT` name its `unshare` and `mount` for the settings' full-disk test. The native package builders declare their actual test tools in `flake.nix` and the AUR source recipe. The QML syntax check uses Qt's `qmlformat`. A deliberately scoped local run can omit tools it does not use; the required CI runs exercise their specified prerequisites. The Go test result cache can miss edits to QML, Swift, examples and workflow files outside `core/`. Use `-count=1` for those source checks, as CI does.
 
+The tests in [page_simple_browser_test.go](core/internal/web/page_simple_browser_test.go) lay out the phone page's large buttons in Chrome or Chromium, on Linux, and tap them. They are skipped where neither is installed.
+
 A failed manually run workflow must be fixed and rerun successfully for the PR's current head before merging, even when a later check with the same name passes.
 
 ### Contract tests
@@ -154,32 +197,40 @@ BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 RIMOKON
 - Settings, lifecycle, discovery and CLI: [settings](core/internal/contract/settings), [TOML configuration and explicit conversion](core/internal/contract/config), [discovery](core/internal/contract/discover), [setup](core/internal/contract/setup), [scenes](core/internal/contract/scenes), [status](core/internal/contract/status), [logs](core/internal/contract/logs), [doctor and menu](core/internal/contract/rimokon), [refusals](core/internal/contract/refusals) and [last act](core/internal/contract/lastact).
 - Apps and private input: [apps](core/internal/contract/apps), [app buttons](core/internal/contract/appbuttons), [Info key](core/internal/contract/infokey), [MCP](core/internal/contract/mcp), [web](core/internal/contract/web) and [media libraries](core/internal/contract/library).
 - Casting and screen: [caster launcher](core/internal/contract/castlauncher), [desktop screen](core/internal/contract/screen), [screen on the TV](core/internal/contract/screentv), [screen setup](core/internal/contract/screensetup) and [MPRIS](core/internal/contract/mpris).
+- Windows: [the Linux app](core/internal/contract/linuxapp) and [the Omarchy widget](core/internal/contract/plugin) run in Quickshell, with nothing on your screen. The tests press, type and read as a person does. They are skipped without Quickshell, and the widget's also without Omarchy. `RIMOKON_LINUX_APP_QS_REQUIRED=1` and `RIMOKON_PLUGIN_QML=1` make them fail instead. The CI jobs `linux-app` and `checks` run all of them. Those have no font but DejaVu, and a text may be wider there than on your computer. To try that, name a fontconfig file with DejaVu alone in `FONTCONFIG_FILE`.
 
-The Go contracts and native unit packages contain the former standalone test cases. The required Linux `test` gate includes the full native Go race job, the build and vet on go.mod's minimum Go (`go-minimum`), the release-artifact contract job, the one-loopback job, simulator E2E, the distro matrix and the release's arm64 contract run (`release-arm64`) whenever the plan schedules them. `release-arm64` runs the release workflow's own arm64 steps on an arm64 runner: nightly and by hand, and on a pull request that changes `release.yml` or `ci.yml`. Like the macOS jobs, it stays off ordinary pull requests and pushes. A release already needs a nightly or manual CI run on the tagged commit for the macOS jobs; that run includes `release-arm64`, so check that it passed before tagging, or the tag is still the first arm64 test of what was merged since the last nightly. Packaging checks exercise the same checked native artifact. There is no separate development-language test planner. The Linux `contract-go` and `contract-one-loopback` jobs each run two independent matrix jobs: `other`, the other contract packages, and `caster`, two measured groups of the caster's top-level tests side by side. The `go` job is two as well: `contracts`, all contract packages with the caster's in its two groups, and `rest`, every other package. The planner discovers the actual Go tests, examples and fuzz seed cases, checks that every one is assigned exactly once, and gives unmeasured tests a conservative weight. All subtests run with their enclosing test. The required gate covers the whole matrix, and the tag-release gate requires each individual job. The package and release checks still run their full suites.
+Test what happens, not how the code or the guide words it. A test that looks for a phrase in a source file fails when somebody writes the same thing another way, and passes when the phrase is there and the thing is broken. Run the window, the page or the program instead. Reading the source is right only for a rule that no run can show, such as no pasted text in any command's arguments. Say so beside that test. Before you remove a test, break the code on purpose and see that another test fails ([#792](https://github.com/eyadsibai/rimokon/issues/792)).
+
+The Go contracts and native unit packages contain the former standalone test cases. The required Linux `test` gate includes the full native Go race job, the build and vet on go.mod's minimum Go (`go-minimum`), the release-artifact contract job, the one-loopback job, simulator E2E, the distro matrix and the release's arm64 contract run (`release-arm64`) whenever the plan schedules them. `release-arm64` runs the release workflow's own arm64 steps on an arm64 runner: nightly and by hand, and on a pull request that changes `release.yml` or `ci.yml`. Like the macOS jobs, it stays off ordinary pull requests and pushes. A release already needs a nightly or manual CI run on the tagged commit for the macOS jobs; that run includes `release-arm64`, so check that it passed before tagging, or the tag is still the first arm64 test of what was merged since the last nightly. Packaging checks exercise the same checked native artifact. There is no separate development-language test planner. The Linux `contract-go` and `contract-one-loopback` jobs each run two independent matrix jobs: `other`, the other contract packages, and `caster`, three measured groups of the caster's top-level tests side by side. The `go` job is two as well: `contracts`, all contract packages with the caster's in two groups, and `rest`, every other package. The planner discovers the actual Go tests, examples and fuzz seed cases, checks that every one is assigned exactly once, and counts an unmeasured test as ten seconds. All subtests run with their enclosing test. The required gate covers the whole matrix, and the tag-release gate requires each individual job. The package and release checks still run their full suites.
 
 From `core`, in the same sealed strict environment as above, use `go run ./cmd/contract-shards linux list normal caster-1` to see a caster assignment and `go run ./cmd/contract-shards linux run normal caster-1` to execute it (with the absolute packaged `RIMOKON_BIN`). Select `loopback` and set `RIMOKON_TEST_ONE_LOOPBACK=1` to use the single-address assignment. `caster` runs its three parts at once, and `other` runs every non-caster package without a test-name filter. `linux list race contracts` and `linux list race rest` show the two parts of the `go` job, which between them have every package of the module. The macOS contract planner continues to assign whole packages.
 
-CI job times vary with runner load, caches and mirrors. The following are approximate runner times from the [22 December 2026 main CI run](https://github.com/eyadsibai/rimokon/actions/runs/51038894081), its [preceding run](https://github.com/eyadsibai/rimokon/actions/runs/51037797376) and the [nightly run](https://github.com/eyadsibai/rimokon/actions/runs/50956378704), before later sharding changes, but for the `go` and contract jobs, whose times before and after they were divided anew are in [#742](https://github.com/eyadsibai/rimokon/issues/742). They exclude queue time.
+CI job times vary with runner load, caches and mirrors. The table has the jobs' own times, without the wait for a runner, in seven runs of main from 25 December 2026 to 1 January 2027 ([51750823534](https://github.com/eyadsibai/rimokon/actions/runs/51750823534), [51812576710](https://github.com/eyadsibai/rimokon/actions/runs/51812576710), [51824536350](https://github.com/eyadsibai/rimokon/actions/runs/51824536350), [51832426990](https://github.com/eyadsibai/rimokon/actions/runs/51832426990), [51840956468](https://github.com/eyadsibai/rimokon/actions/runs/51840956468), [51852884708](https://github.com/eyadsibai/rimokon/actions/runs/51852884708) and [53205963302](https://github.com/eyadsibai/rimokon/actions/runs/53205963302)). Those of the Mac, Homebrew and arm64 jobs are from the nightly runs of 28 December to 1 January ([52211433585](https://github.com/eyadsibai/rimokon/actions/runs/52211433585), [52436624973](https://github.com/eyadsibai/rimokon/actions/runs/52436624973), [52664893328](https://github.com/eyadsibai/rimokon/actions/runs/52664893328), [52888189442](https://github.com/eyadsibai/rimokon/actions/runs/52888189442) and [53077400188](https://github.com/eyadsibai/rimokon/actions/runs/53077400188)).
 
-| Job | Observed runner time |
+| Job | Time |
 |---|---|
-| `plan`, `test`, `macos` gates | Seconds |
-| `checks`, `go-minimum` | 2–3 min, about 1 min respectively |
-| `release-arm64` | 9–10 min |
-| `e2e` | 11–13 min |
-| `distros` | 1–4 min per image |
-| `nix` | About 30 min, worked out from a 64 min run on main after its slowest step went from 49 to 14 min; 1 min on the nightly |
-| `macos-unit`, `macos-contract-go` | 1–27 min and 11–18 min per shard, respectively, before rebalancing |
-| `macos-app`, `homebrew` | About 2 min each |
+| `plan`, `test`, `macos` gates, `raycast-tests` | Seconds |
+| `go-minimum` | 1 min |
+| `distros` | 1–2 min per image |
+| `checks`, `linux-app` | 3–4 min |
+| `contract-go` | `caster` 8–11 min, `other` 9–13 min |
+| `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
+| `go` | `contracts` and `rest` 12–17 min each |
+| `e2e` | 10–15 min |
+| `nix` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs |
+| `release-arm64` | 18–19 min |
+| `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
+| `macos-contract-go` | 21–27 min per shard |
+| `macos-app` | 2–3 min |
+| `homebrew` | 4–8 min |
 
-The caster package alone was measured on 23 December 2026 against main `57a69d77`, then with the two caster parts. Both runs used the same release-style executable, Go 1.27.4, FFmpeg/ffprobe n9.1, yt-dlp 2026.12.12, strict simulator-only tests and three shared CPUs at nice 19. The two parts ran concurrently in separate sealed environments with independent loopback leases, as on independent hosted runners. The measured command was `go test -json -count=1 -timeout 25m`; both parts used the planner's exact test-name assignments.
+A push to main took 34 to 44 min in these runs, and `nix` was the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
 
-| Caster mode | Unsplit package time | Part 1 | Part 2 | Elapsed wall, before → after |
-|---|---:|---:|---:|---:|
-| Normal | 575.7 s | 283.9 s | 288.1 s | 579 s → 290 s |
-| One loopback address | 556.8 s | 274.8 s | 274.9 s | 557 s → 276 s |
+The caster's tests take the longest of any package. Their three parts are divided by the times in [caster_timings.go](core/cmd/contract-shards/caster_timings.go). That list also says why a slow test is slow, and how to measure again. Add a new test's time to it: until then the test counts as ten seconds, and when more than one in twenty have no time, a check fails. In run [53277040898](https://github.com/eyadsibai/rimokon/actions/runs/53277040898) of 2 January 2027 the parts took 458, 474 and 479 s with the packaged program, where Go stops a package after 600 s, and 325, 409 and 412 s with one loopback address.
 
-Every one of the 156 original top-level tests and all their subtests had the same outcome before and after. The new clock-observation test passed in both modes. The 11 single-address skips remained exactly the same. No production timeout was changed. The measured reduction is about half of the isolated caster package's elapsed wall time. On [main's earlier hosted run](https://github.com/eyadsibai/rimokon/actions/runs/51206844833), the caster took 548.8 s in normal contracts and 1764.0 s in one-loopback contracts, where it also waited for other packages' fixed-port leases. Since then the lease is for one network: on Linux each package's tests have a network of their own, so only tests of the same package wait for each other. On a Mac, all of a user's runs still take turns.
+Most of that time is waiting, for a TV or for the caster's own clock. So give a new test that waits `atOnce(t)`, which has it run beside the others, and load the videos that it isn't about with `quickLoad` (both are in [fixture_test.go](core/internal/contract/caster/fixture_test.go)). On a developer's computer, that took the package's tests from 1087 s in a row to 869 s ([#742](https://github.com/eyadsibai/rimokon/issues/742)).
+
+Tests that need the same port on the same address take turns. On Linux that's only tests of the same package, as each package's tests have a network of their own. On a Mac, all of a user's runs take turns.
 
 On slow mirror days the E2E apt step alone has taken 8–12 min ([#686](https://github.com/eyadsibai/rimokon/issues/686)). Its job allows 30 min, with a separate 15 min limit on the simulator tests so package preparation does not consume their time. The tests run sealed against simulators. Ubuntu package acquisition has a shared six-minute budget for list updates, downloads and retries; offline configuration has a separate three-minute limit on the disposable runner. Failed acquisition never falls through to a networked install. The media-tool steps restore complete `.deb` files from an Actions cache keyed by the Ubuntu release, architecture, sources, UTC day, job and package-version inventory. A daily key refresh allows changed repository package versions to populate the immutable cache. The restore first looks for the same source inventory, then the same distribution, release and architecture. This lets different Ubuntu mirrors share packages across jobs while each installer checks restored bytes against SHA256 values from its own fresh authenticated apt plan. Restored candidates are separated from the save path. Only verified archives from that plan are published. A job that skips installation because its media tools are already present publishes no restored archives. Partial downloads survive retries within the same step. A package that cannot be installed still fails the step by name. The Go, contract, E2E, ARM64 pre-release and emulated-TV media-tool steps allow at most 12 minutes, including subsequent offline configuration. The tag-release job uses the bounded helper as well.
 

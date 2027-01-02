@@ -4,7 +4,7 @@
 // reads the config, the pairing keys and the log, sees which programs are on PATH, whether
 // Homebrew updates this one, whether each TV and speaker takes a connection on its port, whether a
 // Samsung TV says it's in standby, the casting service, the firewall's rules, and on Linux the
-// wireless screen's pieces. Everything it asks has a time limit, so a TV that's off can't hold it up.
+// wireless screen's pieces and which apps record a call. Everything it asks has a time limit, so a TV that's off can't hold it up.
 package doctor
 
 import (
@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/agents"
+	"github.com/eyadsibai/rimokon/core/internal/mpris"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
@@ -135,12 +136,15 @@ type Doctor struct {
 	exe    string // this program's file, "" when that's unknown
 	canUse func(path string) bool
 	path   func(host, setting string) route.Path
+
+	mediaKeys func(ctx context.Context) (bool, error)              // whether rimokon mpris runs on this desktop
+	recording func(ctx context.Context) ([]config.Recorder, error) // the apps that record from a microphone
 }
 
 // New is a Doctor for this computer.
 func New() *Doctor {
 	return &Doctor{linux: runtime.GOOS == "linux", which: Installed, probe: probePort, mac: discover.MAC, run: run, exe: executable(), canUse: canUse,
-		path: route.To}
+		path: route.To, mediaKeys: mpris.Running, recording: recording}
 }
 
 // Run makes every check.
@@ -171,6 +175,7 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	if len(h.tvs) > 0 {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)
+		d.checkCalls(ctx, r, h.settings)
 	}
 	if d.Desk != nil {
 		r.Checks = append(r.Checks, d.Desk(ctx)...)

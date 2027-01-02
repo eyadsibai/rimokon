@@ -55,14 +55,31 @@ func TestVolume(t *testing.T) {
 	logLine(t, h, `beam(?:-core)? INFO \[\d+\] volume: exit 0 in \S+`)
 }
 
-// A DLNA renderer takes a level, and has no steps
+// DLNA itself has no steps, and every remote's Louder and Quieter is one: it goes from the level that the TV says.
+func TestVolume_Steps(t *testing.T) {
+	t.Parallel()
+	tv := newRenderer(t) // it says 21
+	h := newHome(t, tv.host)
+	h.Beam("vol", "up").Want(0, "", "")
+	tv.took(t, "GetVolume", "SetVolume DesiredVolume=22")
+	h.Beam("vol", "+").Want(0, "", "")
+	tv.took(t, "GetVolume", "SetVolume DesiredVolume=23")
+	h.Beam("vol", "down").Want(0, "", "")
+	tv.took(t, "GetVolume", "SetVolume DesiredVolume=22")
+	for at, want := range map[string]string{"0": "0", "100": "99"} {
+		tv.set("PLAYING", at)
+		h.Beam("vol", "down").Want(0, "", "")
+		tv.took(t, "GetVolume", "SetVolume DesiredVolume="+want)
+	}
+	tv.set("STOPPED", "") // as many TVs are while nothing plays
+	h.Beam("vol", "up").Want(1, "", "beam: the TV didn't say its volume, so it can't go up or down by a step; try again while it plays something, or give a number\n")
+	tv.took(t, "GetVolume")
+}
+
 func TestVolume_NotANumber(t *testing.T) {
 	t.Parallel()
 	tv := newRenderer(t)
 	h := newHome(t, tv.host)
-	for _, args := range [][]string{{"vol", "up"}, {"vol", "down"}, {"vol", "+"}} {
-		h.Beam(args...).Want(2, "", "beam: the box (dlna) can't step its volume\n")
-	}
 	for _, args := range [][]string{{"vol", "5", "6"}, {"vol", "-3"}, {"vol", "loud"}} {
 		h.Beam(args...).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
 	}
