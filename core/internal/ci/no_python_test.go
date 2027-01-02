@@ -101,7 +101,7 @@ func pythonSourceProblems(source string) []int {
 			strings.Contains(line, "actions/setup-python") ||
 			strings.Contains(line, "requirements-dev.txt") || strings.Contains(line, "test-shards.py") ||
 			strings.Contains(line, "shellcheck-py") || strings.Contains(line, "stage-test-simulators.sh") ||
-			((strings.Contains(line, "RIMOKON_PYTHON_SIM") || strings.Contains(line, "RIMOKON_SIM_DIR")) && !envUnsetOnly.MatchString(line)) {
+			((strings.Contains(line, "_PYTHON_SIM") || strings.Contains(line, simulatorFolder)) && !envUnsetOnly.MatchString(line)) {
 			lines = append(lines, i+1)
 		}
 	}
@@ -252,8 +252,8 @@ func TestRepositoryHasNoPython(t *testing.T) {
 	for _, check := range []struct{ path, token string }{
 		{"core/internal/contract/home.go", `"python3"`},
 		{"core/internal/contract/home.go", `"PYTHONDONTWRITEBYTECODE"`},
-		{"core/internal/sim/simtest/simtest.go", "RIMOKON_PYTHON_SIM"},
-		{"core/internal/sim/cast/parity_test.go", "RIMOKON_PYTHON_CAST_SIM"},
+		{"core/internal/sim/simtest/simtest.go", "_PYTHON_SIM"},
+		{"core/internal/sim/cast/parity_test.go", "_PYTHON_CAST_SIM"},
 	} {
 		if strings.Contains(packagingRead(t, filepath.Join(root, check.path)), check.token) {
 			t.Errorf("%s retains retired interpreter mechanism %q", check.path, check.token)
@@ -278,15 +278,16 @@ nativeCheckInputs = [ python3 jq ];
 run: uvx ruff check tests
 run: test ! -e "$home/.local/share/beam/chromecast.py"
 optdepends=('yt-dlp: optional extractor' 'soco-cli: optional speaker tool')
-run: sh .github/stage-test-simulators.sh "$RIMOKON_SIM_DIR"
+run: sh .github/stage-test-simulators.sh "$BEAM_SIM_DIR"
 run: pacman -S --needed -- "${deps[@]}"
-run: test -n "$RIMOKON_PYTHON_SIM"
-unset RIMOKON_TEST_ONE_LOOPBACK RIMOKON_SIM_DIR RIMOKON_PYTHON_SIM
-unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
--u RIMOKON_E2E_REAL_TEST_SIM -u RIMOKON_TEST_ONE_LOOPBACK -u RIMOKON_SIM_DIR
--u RIMOKON_SIM_DIR; export RIMOKON_SIM_DIR=/tmp/staged
+run: test -n "$BEAM_PYTHON_SIM"
+unset RIMOKON_TEST_ONE_LOOPBACK BEAM_SIM_DIR BEAM_PYTHON_SIM
+unset BEAM_SIM_DIR; export BEAM_PYTHON_SIM=1
+-u RIMOKON_E2E_REAL_TEST_SIM -u RIMOKON_TEST_ONE_LOOPBACK -u BEAM_SIM_DIR
+-u BEAM_SIM_DIR; export BEAM_SIM_DIR=/tmp/staged
+run: make simulators DIR="$RIMOKON_SIM_DIR"
 `
-		if got, want := pythonSourceProblems(source), []int{3, 4, 5, 6, 7, 10, 12, 14, 16}; !slices.Equal(got, want) {
+		if got, want := pythonSourceProblems(source), []int{3, 4, 5, 6, 7, 10, 12, 14, 16, 17}; !slices.Equal(got, want) {
 			t.Errorf("source lines = %v, want %v", got, want)
 		}
 	})

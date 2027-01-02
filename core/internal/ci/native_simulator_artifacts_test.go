@@ -12,12 +12,16 @@ import (
 	"testing"
 )
 
+// simulatorFolder is how the variable ends that told the Python tests where a job had put the simulated TVs. It was
+// BEAM_SIM_DIR. With another beginning it would be the same thing.
+const simulatorFolder = "_SIM_DIR"
+
 func TestNativeCIHasNoRetiredSimulatorStaging(t *testing.T) {
 	workflow, err := os.ReadFile("../../../.github/workflows/ci.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"stage-test-simulators.sh", "RIMOKON_SIM_DIR"} {
+	for _, name := range []string{"stage-test-simulators.sh", simulatorFolder} {
 		if strings.Contains(string(workflow), name) {
 			t.Errorf("retired Python fixture staging still appears in CI: %s", name)
 		}
@@ -50,7 +54,7 @@ func TestNativeTestExecutablesAreNotShippedByNix(t *testing.T) {
 			t.Errorf("the Nix package would bring %s along", name)
 		}
 	}
-	ciWorkflowExcludes(t, "Nix checks", ciNixCheckPhase(t), "stage-test-simulators.sh", "RIMOKON_SIM_DIR")
+	ciWorkflowExcludes(t, "Nix checks", ciNixCheckPhase(t), "stage-test-simulators.sh", simulatorFolder)
 }
 
 // The wrapper is built with stdenvNoCC. Native checks must use the same
