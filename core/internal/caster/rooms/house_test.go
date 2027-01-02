@@ -722,6 +722,26 @@ func TestSpeakersThatKnowLater(t *testing.T) {
 	h.noRecord()
 }
 
+// A speaker that was away for a while goes on saying how the groups were then. The others know better, whoever was named
+// first, or alone.
+func TestASpeakerThatWasAwayKnowsLater(t *testing.T) {
+	for _, next := range [][]string{{"bath", "office"}, {"bath"}} {
+		t.Run(strings.Join(next, " and "), func(t *testing.T) {
+			h := newHome(t, "kitchen", "office", "bath")
+			h.sonos.Lag(2)
+			_, stay := h.takes("bath", "kitchen")
+			h.set("bath", "garbled", map[string]any{"GetZoneGroupState": "hangup"})
+			h.leaves(stay)
+			h.groups("Bath, Kitchen, Office")
+			h.set("bath", "garbled", map[string]any{})
+			_, stay = h.takes(next...)
+			h.leaves(stay)
+			h.groups("Bath, Kitchen, Office")
+			h.noRecord()
+		})
+	}
+}
+
 // The speakers say yes to a change before their system says that it was made. A cast that's given up, or a service that's
 // killed, just then doesn't take the system at its word: the room goes back all the same.
 func TestGivenUpBeforeTheSystemSaysSo(t *testing.T) {
