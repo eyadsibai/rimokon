@@ -32,7 +32,7 @@ type Plan struct {
 type TV interface {
 	Label() string  // what the person calls it
 	Screen() string // the screen's name
-	// On is whether the TV says that it's on.
+	// On is whether the TV says that it's on, with its picture.
 	On(ctx context.Context) bool
 	// TurnOn tells it to turn on, and waits until it answers. It's false when there's no way to tell it.
 	TurnOn(ctx context.Context) bool

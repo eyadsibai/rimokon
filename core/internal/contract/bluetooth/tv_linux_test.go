@@ -147,6 +147,27 @@ func TestAnLGThatsOff(t *testing.T) {
 	}
 }
 
+// One with its picture off gets that back first: its Sound Share screen has the name to compare, and may ask to allow
+// this computer.
+func TestAnLGWithItsPictureOff(t *testing.T) {
+	d := newTVDesk(t, "netflix", "")
+	d.Home = d.With("RIMOKON_TEST_NO_WOL=1")
+	d.ConfigTOML(living(d.tv, "mac = '"+lg.DefaultMAC+"'"))
+	d.set(d.tv, object{"power": "Screen Off"})
+	r := d.Beam(over()...)
+	if r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "This computer's sound plays on living over Bluetooth") ||
+		!strings.HasPrefix(r.Out, "Turning living on\nOpening Sound Share on living\n") {
+		t.Fatalf("exit %d, %q, %q", r.Code, r.Out, r.Err)
+	}
+	if now := d.tv.State().Power; now != "Active" {
+		t.Errorf("the TV is %s", now)
+	}
+	d.shows(soundShare)
+	d.cast("stop").Want(0, "", "")
+	d.shows("netflix")
+	d.asItWas()
+}
+
 // One whose Turn on via Wi-Fi is off, say, stays in standby, and answers all the while.
 func TestAnLGThatStaysOff(t *testing.T) {
 	d := newTVDesk(t, "netflix", "")
