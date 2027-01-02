@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -689,11 +688,15 @@ func newFinder(port func() int, log func(level, line string), debug bool) *finde
 			return &dlnaScreen{p: p, answered: answers, log: log}, nil
 		},
 		cast: func(ctx context.Context, host string) (screen, string, error) {
-			s, err := chromecast.Connect(ctx, host)
+			receiver, err := device.GoogleCast()
 			if err != nil {
 				return nil, "", err
 			}
-			return &castScreen{s: s, log: log, answered: answers}, s.Model, nil
+			s, model, err := receiver.Connect(ctx, host)
+			if err != nil {
+				return nil, "", err
+			}
+			return &castScreen{s: s, log: log, answered: answers}, model, nil
 		},
 		kind: kindOf, known: inSettings, where: settingsTV}
 }
