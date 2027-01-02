@@ -133,13 +133,13 @@ func (l *lounge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.told = append(s.told, command)
 }
 
-// youtube puts the lounge where this home's Rimokon looks for YouTube's.
+// youtube puts the lounge where this home's Rimokon looks for YouTube's. Its waits for YouTube take a tenth of their time.
 func (f *fixture) youtube() *lounge {
 	f.t.Helper()
 	l := &lounge{screens: map[string]*loungeScreen{}}
 	site := httptest.NewServer(l)
 	f.t.Cleanup(func() { site.CloseClientConnections(); site.Close() })
-	f.Home = f.With("RIMOKON_TEST_LOUNGE_URL=" + site.URL)
+	f.Home = f.With("RIMOKON_TEST_LOUNGE_URL="+site.URL, "RIMOKON_TEST_YOUTUBE_PACE=0.1")
 	return l
 }
 
@@ -147,7 +147,7 @@ func (f *fixture) youtube() *lounge {
 func (f *fixture) lgTV(name string) (*contract.Sim, string) {
 	f.t.Helper()
 	tv := contract.NewSim(f.t, func() (contract.Simulator, error) {
-		return lg.Start(lg.Options{Host: contract.Loopback(f.t, lg.Ports...)})
+		return lg.Start(lg.Options{Host: contract.Loopback(f.t, lg.Ports...), DLNA: true})
 	})
 	line := table(name, "lg", tv.Host(), "mac = '"+lg.DefaultMAC+"'")
 	f.ConfigTOML("default = '" + name + "'\n" + line)

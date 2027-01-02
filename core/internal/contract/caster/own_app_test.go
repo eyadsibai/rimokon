@@ -217,7 +217,7 @@ func TestBroadcastOnASamsungThatsOff(t *testing.T) {
 	f.Run("rimokon", "-t", "den", "tv", "pair").Want(0, "Accept the prompt on the TV...\npaired.\n", "")
 	den.Set(object{"power": "standby"})
 	f.ok("play", "--all", youtubeLink)
-	f.says("den", "connecting Opening YouTube…")
+	f.says("den", "connecting Waking the TV…")
 	den.Set(object{"power": "on"})
 	f.says("den", inItsApp+noEnd)
 	var state samsung.State
