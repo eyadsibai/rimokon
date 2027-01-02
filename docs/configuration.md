@@ -173,7 +173,20 @@ service = "Netflix"
 id = "movie:81411100"
 ```
 
-Only the service and the public title ID are stored. The optional prefix distinguishes a Netflix movie, series or episode, or a Disney+ movie. The name and ID can reveal what you watch. The pasted link, tracking parameters and login details stay out of the file. [Which links to use and what each TV can open](using-beam.md#a-button-for-a-film-a-series-or-a-clip).
+Only the service and the public title ID are stored. The name and ID can reveal what you watch. The pasted link, tracking parameters and login details stay out of the file. [Which links to use and what each TV can open](using-beam.md#a-button-for-a-film-a-series-or-a-clip).
+
+`rimokon shows add` writes the ID as the link has it. If you write the table yourself, these are the forms:
+
+| `service` | `id` |
+|---|---|
+| `Netflix` | The number of the title, alone or as `movie:81411100`, `series:…` or `episode:…`. The kind is what you chose with `--kind` |
+| `YouTube` | The 11 characters of a video, or `playlist/` and the list's ID |
+| `Disney+` | The ID from a `/video/` link, alone or as `movie:…`. From the other links, what comes after the language: `entity-…`, `play/…`, `movies/…` or `series/…`, the last two without the title's name |
+| `Prime Video` | `amzn1.dv.gti.…`, or the 10 or 26 capital letters and digits of the title |
+| `Shahid` | `series-`, `show-`, `movie-`, `episode-` or `clip-` and its number, or `season-` and its two numbers |
+| `Plex` | `movie/NAME` or `show/NAME`, as in the address on watch.plex.tv, also with `/season/2` and `/episode/3` |
+
+Another form is refused when the settings are read, and the message names the field.
 
 ### Activities
 
@@ -213,7 +226,7 @@ This has only been tested with simulated TVs so far.
 
 - **Time zone:** a name such as `Europe/London`, or `UTC`. Summer and winter time are followed.
 - **Quiet hours:** times are 24-hour `HH:MM`, and levels are whole numbers from 0 to 100. The limit starts at `from` and ends just before `to`, which may be the next morning. The two can't be the same. Where two overlap, the lower limit counts.
-- **App startup:** the volume that `rimokon app`, a saved show's button and the Linux palette set before they open the app, on the TV or on the speaker linked to it. The app IDs are in `rimokon apps --all`. If exactly that volume can't be set, also because it's above the limit right now, the app doesn't open, and you see why. If the app then doesn't open, Rimokon puts the old volume back, unless you've changed it meanwhile. It never goes above the limit for that: then the volume stays, and you're told what it was. When the TV doesn't answer, the app may have opened, so its volume stays too. Listing apps and ordinary playback don't change the volume.
+- **App startup:** the volume that `rimokon app`, a saved show's button and the Linux palette set before they open the app, on the TV or on the speaker linked to it. Recurring schedules and Home Assistant open an app without it. The app IDs are in `rimokon apps --all`. If exactly that volume can't be set, also because it's above the limit right now, the app doesn't open, and you see why. If the app then doesn't open, Rimokon puts the old volume back, unless you've changed it meanwhile. It never goes above the limit for that: then the volume stays, and you're told what it was. When the TV doesn't answer, the app may have opened, so its volume stays too. Listing apps and ordinary playback don't change the volume.
 - **The TV's own scale:** a level is the number that `rimokon status` shows. On an Android TV whose volume goes to 15, say, a limit of 10 is two thirds of its loudest, and one of 50 limits nothing.
 
 What a limit does:

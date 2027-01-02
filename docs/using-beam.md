@@ -536,20 +536,26 @@ On Samsung models that provide an app inventory in Developer Mode, add `sdb = tr
 
 Copy a title's link: the address in your browser, or what the **Share** button of the service's app copies. Run `rimokon shows add family`, then paste it at the hidden prompt. Words that came along with the link are dropped. Use up to 64 lowercase English or Arabic letters, digits and underscores. For example, `rimokon shows add سهرة_العائلة` makes a button labelled “سهرة العائلة”. The phone page and Omarchy bar turn `movie_night` into “movie night”. Each room uses its own TV. On the Linux and Mac remotes, buttons sit beside your favourites. Each row holds up to four buttons. Hover to see a long name. A tap tells you if only the app opened.
 
-- `rimokon shows` lists names and services. `rimokon show family` opens the button. Choose a room with `rimokon -t den show family`. A scene can include a line like `show family`.
+- `rimokon shows` lists names and services. `rimokon show family` opens the button. Choose a room with `rimokon -t den show family`. A scene can include a line like `show family`. On Linux, [`rimokon palette`](omarchy-and-mac.md#find-a-room-app-show-or-scene) finds your shows too.
 - `rimokon shows remove family` removes it. To change a button, remove it and save it again. Saving a name that another button uses is refused. A scene can have the same name, since `rimokon show family` always asks for the saved show.
 - From a script, feed the link on stdin. Give `--kind movie`, `--kind series` or `--kind episode` for Netflix, or `--kind movie` for a Disney+ film whose link has `/video/` in it. Leave the kind out if unsure. Never put the link on the command line.
 
-| What you paste | What the TV gets |
-|---|---|
-| A YouTube watch, Shorts or youtu.be link | A video request on LG, Samsung, Android TV and Roku. An ad or a sign-in prompt can come first. |
-| A YouTube playlist | Opens the app only. |
-| A Netflix title or watch link, or the address of a page that a title is open on (`jbv=` in it) | Android TV gets a title request. Roku needs the kind and the right ID (use a watch link for an episode). Samsung opens the app. LG movies are experimental, **not tried on a real TV yet**. Other LG titles open the app. |
-| A Disney+ link with `/video/` in it | Roku can request a movie when you choose movie. Otherwise it opens the app. |
-| Any other Disney+ link of a film or a series (`/browse/entity-…`, `/play/…`, `/movies/…`, `/series/…`) | Opens the app only. |
-| A Shahid title, a Prime Video title (also as its app shares it, or on Amazon's own site), or a Plex page on watch.plex.tv | Opens the app only, where available. Choose the title yourself there. Links to a Plex server of your own are refused. |
+What the TV is asked for depends on the service and on the TV. **No saved title has been tried on a real TV yet, from any service.** Simulators take the request, and can't show what the service's app does with it.
 
-“Asked Netflix to open it” means the TV accepted a request. The app can still show its home page, a profile choice or a different title. An **app only** button opens just the service: Rimokon doesn't know a way yet to ask that TV for the title, and says so each time. Nobody has shown that the app can't. See [saved shows in the settings](configuration.md#saved-shows). The buttons use the accounts already on the TV.
+| What you paste | LG | Android TV | Roku | Samsung | Title tried on a real TV? |
+|---|---|---|---|---|---|
+| **YouTube:** a watch, Shorts or youtu.be link | The video | The video | The video | The video | Not from a button. `rimokon youtube` asks an LG in the same way, and plays on a real one |
+| **YouTube:** a playlist | App only | App only | App only | App only | No |
+| **Netflix:** a title or watch link, or the address of a page that a title is open on (`jbv=` in it) | A film, with `--kind movie`. Otherwise app only | The title | The title, with its `--kind` (for an episode, a watch link). Otherwise app only | App only | No, on none of them |
+| **Disney+:** a link with `/video/` in it | App only | App only | A film, with `--kind movie`. Otherwise app only | App only | No |
+| **Disney+:** any other link of a film or a series (`/browse/entity-…`, `/play/…`, `/movies/…`, `/series/…`) | App only | App only | App only | App only | No |
+| **Prime Video:** a title, also as its app shares it, or on Amazon's own site | App only | App only | App only | App only | No |
+| **Shahid:** a series, a film, an episode or a clip | App only | App only | App only, if the TV lists it | App only, if the TV lists it | No |
+| **Plex:** a film or a series on watch.plex.tv. Links to a Plex server of your own are refused | App only | App only | App only | App only | No |
+
+**App only** means that just the service's app opens, and you choose the title there. Rimokon doesn't know a way yet to ask that TV for it, and says so each time. Nobody has shown that the app can't. Your button keeps the title, so it can open it once there's a way. [What is known about each app](design/saved-shows-756.md), and how you can help.
+
+“Asked Netflix to open it” means that the TV got the request and didn't refuse it. The app can still show its home page, a profile choice, an ad or a different title. When the TV answers that it doesn't have the app, Rimokon says which one, and opens nothing else. The buttons use the accounts already on the TV. See [saved shows in the settings](configuration.md#saved-shows).
 
 ### Volume limits and app startup levels
 

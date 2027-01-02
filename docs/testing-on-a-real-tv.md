@@ -164,14 +164,29 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 
 ### Saved shows on LG
 
-Owner approval first. This is **not tried on a real TV yet**. The launcher can confirm the app, never the title.
+Owner approval first. This is **not tried on a real TV yet**, for any service and on any kind of TV. [The table](design/saved-shows-756.md#what-the-tv-is-asked-for) says what each TV is asked for. The launcher can confirm the app, never the title.
 
 | Step | Check |
 |---|---|
 | A | Use a paired, already-on LG with a consenting profile. Pick two available Netflix films A and B. Note the model, webOS and app versions. With permission, take a private photo of B's detail page showing just its title. Save A with `rimokon shows add testfilm --kind movie` and paste its public title link. |
 | B | From Home or another app run the generic command above with the two extra settings in the table, using A's numeric ID. It saves a temporary button in its scratch home and opens it once. Photograph the screen within 15 seconds, before restoration. A's detail page or A playing counts. Home, B, search or a profile chooser alone counts as app only. If a profile is required, record what appears after selecting the same one. A runner PASS means only that Netflix came to the front. |
 | C | Leave B's page open, select the same room on the owner phone page, tap **testfilm** once and check the visible title again. Keep account details out of the pictures. If either trial misses A, report the mismatch so LG can fall back to the app. |
-| D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
+| D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. |
+| E | With Quick Start+ on, turn the TV off and wait a minute. Use `rimokon show testfilm`. Note whether the TV turns on, and the reply. The simulated TV stays off, and Rimokon says "Asked Netflix to open it". Then do the same with `testclip`, which should turn the TV on. |
+| F | Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
+
+### Saved shows on other TVs
+
+No title has been tried on a real one of these either. Ask the TV's owner first, and take titles that anybody may know about. Save each one with `rimokon shows add`. Leave another title open in the same app, run `rimokon -t =den show` with the name, and look at the TV. Do it again from the TV's home screen.
+
+| TV | Titles to save | What counts |
+|---|---|---|
+| Android TV | A Netflix film and a Netflix series, from their title pages, and a YouTube video. Once without network debugging and once with it. Then the film again with the TV in standby | The title's page, or the title playing. An app's first page, a search or a choice of profiles alone counts as app only |
+| Roku | A Netflix film with `--kind movie`, a series with `--kind series` and an episode's watch link with `--kind episode`, a Disney+ film's `/video/` link with `--kind movie`, and a YouTube video | The same |
+| Samsung | A YouTube video | The same. Note the version of Tizen: the newest is said to ignore titles |
+| Each of them | A Disney+ title from a `/browse/` link, one from Prime Video, one from Shahid and one from Plex | The right app opens, and Rimokon says that it doesn't know a way yet |
+
+Record the TV's model, the versions of its system and of the app, what came up and Rimokon's reply, without links or account details. Put the result into [the table](design/saved-shows-756.md#what-the-tv-is-asked-for). That page also has [other forms to try](design/saved-shows-756.md#try-it-on-your-tv).
 
 ### Sound Share on LG (#716), read-only
 
