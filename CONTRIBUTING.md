@@ -45,11 +45,11 @@ Each TV kind is a Go driver in `core/internal/drivers` and its public commands a
 
 ## Logging
 
-All of Rimokon writes one log, `~/.local/state/rimokon/beam.log`, in one line format: time, component, level, pid, message ([what users see](docs/using-beam.md#the-log)). New code logs through the helper for its language, never its own file:
+All of Rimokon writes one log, `~/.local/state/rimokon/rimokon.log`, in one line format: time, component, level, pid, message ([what users see](docs/using-beam.md#the-log)). New code logs through the helper for its language, never its own file:
 
 | Where | How |
 |---|---|
-| Go | `rimokonlog.LogSafe("beam-core", "INFO", "safe words", err.Error())` (`core/internal/shared/rimokonlog`) |
+| Go | `rimokonlog.LogSafe("rimokon", "INFO", "safe words", err.Error())` (`core/internal/shared/rimokonlog`) |
 | QML, the Mac app | `svc.log(level, message)` and `logFailure` (through `rimokon log plugin LEVEL --stdin`, which redacts it all); `BeamLog.write("mac", "WARN", safe: ..., message)` in `BeamLog.swift` |
 
 Levels: `ERROR` something failed, `WARN` something odd that Rimokon got past, `INFO` what happened (a command, a connection, a cast starting), `DEBUG` detail for a bug hunt, written only with `RIMOKON_DEBUG=1` or `RIMOKON_LOG_DEBUG=1` in the environment, or `debug = true` under `[log]` in the config. Something that runs every few seconds logs at `DEBUG`.
@@ -57,7 +57,7 @@ Levels: `ERROR` something failed, `WARN` something odd that Rimokon got past, `I
 Never log a link, a search, typed text, a file name or path, a library title, anything from stdin, a key, a token or a MAC address. Every helper takes two parts:
 
 - **safe**: words your code chose, kept as they are. Only Rimokon's own words go here: a command's verb, a state, a count, an IP address, a TV's name, a path from a fixed set. Never an argument, a file name, an error's message or anything a person typed.
-- **message**: anything else (an exception's text, a tool's stderr), which always goes through the redactor (`rimokonlog.Redact`, `BeamLog.redact`). It takes out links, quoted text, paths and file names, MACs, keys and any `token=` value (and, the TV pairing keys and tokens in `~/.config/rimokon/keys/` wherever they are; library tokens are the library code's to scrub), but it can't know a title or a search that's neither quoted nor a path: when free text may hold one, log your own words instead (as `LibraryError`'s and cast's `NamedError`'s `log_message` do).
+- **message**: anything else (an error's text, a tool's stderr), which always goes through the redactor (`rimokonlog.Redact`, `BeamLog.redact`). It takes out links, quoted text, paths and file names, MACs, keys and any `token=` value (and the TV pairing keys and tokens in `~/.config/rimokon/keys/`, wherever they are; library tokens are the library code's to scrub), but it can't know a title or a search that's neither quoted nor a path: when free text may hold one, log your own words instead (as `ForLog` of a library's error and `LogMessage` of a caster's do).
 
 The Go and Swift redactors have the same rules. Change them together, with a case in `tests/redact_corpus.json`, which both run (the Swift one in CI's macOS job). The [Go logging contracts](core/internal/contract/logs) and the log replay tests in `core/internal/cli` run flows with secrets in their input (links, searches, typed text, file names, library titles, the bundle) and fail if one reaches the log; add a flow there when you add one that takes private input. The Go contracts for [MCP](core/internal/contract/mcp) and the [web remote](core/internal/contract/web) check their logs and command lines for private input.
 
@@ -85,7 +85,7 @@ Keep the upstream license, grammar and Go source unchanged.
 
 | Path | What it is |
 |---|---|
-| `core/cmd/rimokon` | The entry point; runs the public command or a compatibility alias according to its invocation name |
+| `core/cmd/rimokon` | The program's entry point |
 | `core/internal/cli` | The Go `rimokon`: its options, which device a command goes to, the commands it has so far, and each ported kind's wording (`voice.go`) |
 | `core/internal/device` | What every driver offers: `Driver` and `Session`, the optional interfaces (`Waker`, `PowerOff`, `AppResolver`, `Pointer`, ...), the errors every driver returns (`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrNotPaired`, `ErrCantDo`), and the registry of drivers by kind |
 | `core/internal/drivers/lg` | LG webOS: the `Driver` and `Session`, with grid typing, `pipe`, `remote`, Developer Mode, YouTube and the screen, every LG command (`rimokon tv <command>`) |
@@ -252,7 +252,7 @@ This creates a separate session directory so cleanup stops only this run's emula
 |---|---|---|---|
 | `dlna` | [gmrender-resurrect](https://github.com/hzeller/gmrender-resurrect), a real UPnP MediaRenderer, playing into GStreamer at real speed with no picture or sound | Discovery, setup, and the queue of `rimokon cast`: play, pause, seek, next, the end of a video, stop, volume and mute | 192.0.2.10 |
 | `lg` | [native LG simulator](core/internal/sim/lg), a simulator of webOS's SSAP API | Pairing and the client key, volume, power, apps, inputs, keys on the pointer socket, typing, toasts, screenshots (`rimokon tv shot`, grid typing), a dropped connect handshake, `rimokon tv pipe`'s subscriptions, turning off and Wake-on-LAN, and the read-only calls a real TV answers | 192.0.2.20 |
-| `samsung` | [native Samsung simulator](core/internal/sim/samsung), a simulator of Tizen's remote WebSocket and REST API, with the DLNA volume Samsung TVs answer | Pairing and the token, keys, apps (listed or not), deep links, `rimokon tv find`, standby and Wake-on-LAN | 192.0.2.30 |
+| `samsung` | [native Samsung simulator](core/internal/sim/samsung), a simulator of Tizen's remote WebSocket and REST API, with the DLNA volume Samsung TVs answer | Pairing and the token, keys, apps (listed or not), deep links, `rimokon discover`, standby and Wake-on-LAN | 192.0.2.30 |
 | `roku` | [native Roku simulator](core/internal/sim/roku), a simulator of Roku's [External Control Protocol](https://developer.roku.com/docs/developer-program/dev-tools/external-control-api.md) (HTTP on port 8060), a Roku TV or a streaming stick | SSDP discovery (`roku:ecp`) and `rimokon tv` commands; the protocol endpoints are also checked on loopback in the ordinary native suite | 192.0.2.40 |
 
 The simulators test Rimokon's side of each protocol, not the TVs' firmware: they answer in the shapes the client libraries expect ([aiowebostv](https://github.com/home-assistant-libs/aiowebostv), [PyWebOSTV](https://github.com/supersaiyanmode/PyWebOSTV), [samsungtvws](https://github.com/xchwarze/samsung-tv-ws-api)), so a change in a real TV's behaviour still needs a real TV. LG's own emulator (a 1.3 GB VirtualBox image behind a licence click, discontinued after webOS 6) and Samsung's Tizen Studio emulator aren't documented to run the control API Rimokon uses, and webOS OSE doesn't include it.

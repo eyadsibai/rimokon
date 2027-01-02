@@ -171,7 +171,7 @@ func pythonTrackedSourceProblems(root string, paths []string) ([]string, error) 
 	generatedArtifact := ""
 	if _, err := os.Lstat(filepath.Join(realRoot, ".git")); os.IsNotExist(err) {
 		artifact := os.Getenv("RIMOKON_BIN")
-		if strings.HasPrefix(artifact, "/nix/store/") && strings.HasSuffix(artifact, "/bin/beam") && filepath.Clean(artifact) == artifact {
+		if strings.HasPrefix(artifact, "/nix/store/") && strings.HasSuffix(artifact, "/bin/rimokon") && filepath.Clean(artifact) == artifact {
 			generatedArtifact = artifact
 		}
 	} else if err != nil {
@@ -349,7 +349,7 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 			{".github/new-helper", "python3 old-script\n", 0600},
 			{"packaging/aur/check-files.sh", "pacman -S python-pytest\n", 0600},
 			{"packaging/aur/install-files.sh", "python3 old-script\n", 0600},
-			{"packaging/aur/beam-tv.install", "# native install\n", 0600},
+			{"packaging/aur/rimokon.install", "# native install\n", 0600},
 			{"nix/new.nix", "nativeCheckInputs=[pkgs.python3Packages.pytest];\n", 0600},
 			{"scripts/generated-helper", "#!/bin/sh\ncat > helper <<'EOF'\n#!/usr/bin/python3\nprint('hello')\nEOF\nchmod +x helper\n./helper\n", 0700},
 			{"tests/new-helper", "pip3 install tool\n", 0600},
@@ -367,11 +367,11 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 				t.Fatal(err)
 			}
 		}
-		alias := "packaging/aur/beam-tv/beam-tv.install"
+		alias := "packaging/aur/rimokon/rimokon.install"
 		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, alias)), 0700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink("../beam-tv.install", filepath.Join(root, alias)); err != nil {
+		if err := os.Symlink("../rimokon.install", filepath.Join(root, alias)); err != nil {
 			t.Fatal(err)
 		}
 		outside := filepath.Join(home, "outside.sh")
@@ -480,7 +480,7 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 		if problems, err := pythonTrackedSourceProblems(root, paths); err != nil || len(problems) != 0 {
 			t.Errorf("generated archive artifact alias was rejected: %v, %v", problems, err)
 		}
-		t.Setenv("RIMOKON_BIN", "/nix/store/other-native-package/bin/beam")
+		t.Setenv("RIMOKON_BIN", "/nix/store/other-native-package/bin/rimokon")
 		if problems, err := pythonTrackedSourceProblems(root, paths); err != nil || len(problems) != 1 {
 			t.Errorf("different archive artifact alias was accepted: %v, %v", problems, err)
 		}
@@ -497,9 +497,9 @@ unset RIMOKON_SIM_DIR; export RIMOKON_PYTHON_SIM=1
 		if err := os.Mkdir(filepath.Join(root, "core"), 0700); err != nil {
 			t.Fatal(err)
 		}
-		// AUR builds core/beam in its extracted source archive before the Go
+		// AUR builds core/rimokon in its extracted source archive before the Go
 		// checks. Executable bytes can contain historical diagnostic strings.
-		if err := os.WriteFile(filepath.Join(root, "core/beam"), []byte("\x7fELF\x00\npython3 old diagnostic\n"), 0700); err != nil {
+		if err := os.WriteFile(filepath.Join(root, "core/rimokon"), []byte("\x7fELF\x00\npython3 old diagnostic\n"), 0700); err != nil {
 			t.Fatal(err)
 		}
 		if err := os.WriteFile(filepath.Join(root, "new-helper"), []byte("#!/usr/bin/env python3\n"), 0700); err != nil {

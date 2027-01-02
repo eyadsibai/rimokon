@@ -3,13 +3,13 @@
 The test-only `rimokon-e2e-real` executable is built explicitly with
 `-tags rimokon_e2e_real`. From the `core` directory, build it with
 `go build -tags rimokon_e2e_real -o /path/to/rimokon-e2e-real ./cmd/rimokon-e2e-real`.
-It is separate from the shipped Beam program.
+It is separate from the shipped Rimokon program.
 
 Run hardware journeys only after authorizing the specific device and
 operations. Set `RIMOKON_E2E_REAL=1` and `RIMOKON_E2E_BEAM` to the absolute path of
-the staged native Beam artifact. `RIMOKON_E2E_HOST` selects the LG by the literal
+the staged native Rimokon artifact. `RIMOKON_E2E_HOST` selects the LG by the literal
 unicast address saved for it; unset, the run tests the first LG in the config,
-as Beam lists it, and says so before the first journey. The first LG must then
+as Rimokon lists it, and says so before the first journey. The first LG must then
 have a literal unicast address (and an IPv4 one with `RIMOKON_E2E_WOL=1`). The runner refuses hardware journeys in CI or a
 simulator namespace. It copies only the selected profile and pairing key
 into a private scratch, saves and reads back the device state, and attempts
@@ -31,15 +31,15 @@ separately authorized journeys. Each requires its own flag:
   the `screenshot` journey, a screenshot of the Arabic notice, one before and
   one after `tv key RIGHT RIGHT` (the runner says whether the screen changed;
   it isn't a pass condition; `tv key LEFT LEFT` follows however that goes), and `peek_then_ctrl_c`. That journey runs
-  `beam peek 1` with a stand-in `mpv` from the scratch tools, which shows
-  nothing and counts the frames Beam gives it, then sends Ctrl-C (SIGINT) to
-  Beam's process group and requires Beam to end by that signal.
+  `rimokon peek 1` with a stand-in `mpv` from the scratch tools, which shows
+  nothing and counts the frames Rimokon gives it, then sends Ctrl-C (SIGINT) to
+  Rimokon's process group and requires Rimokon to end by that signal.
 - `RIMOKON_E2E_SHOTS=<absolute folder>`, with `RIMOKON_E2E_SCREENSHOT=1`, keeps a
   copy of the screenshots that a person has to look at: of each message and each page
   below, 7 s after it's shown, as an LG's player has its own bar over it for the first
   5 s or so. The names begin with the time of the run, and nothing is overwritten.
 - `RIMOKON_E2E_PUBLIC_YOUTUBE=1` authorizes the public video via DIAL and
-  YouTube's servers: `beam youtube <id>`, then `tv pause` and `tv play` with
+  YouTube's servers: `rimokon youtube <id>`, then `tv pause` and `tv play` with
   YouTube still on screen (LG status has no playback state to check), then
   `tv close youtube`, back to the app before; then `tv youtube <id>` and
   `tv close youtube` again, without pause or play this time. It also
@@ -48,7 +48,7 @@ separately authorized journeys. Each requires its own flag:
   `idle`, "Finished"; stopped on the TV before its end fails) and for the
   earlier app to come back.
 - `RIMOKON_E2E_4K=1`, with `RIMOKON_E2E_PUBLIC_YOUTUBE=1`, authorizes
-  `cast_a_converted_4k60_link`: a public 4K60 YouTube video that Beam
+  `cast_a_converted_4k60_link`: a public 4K60 YouTube video that Rimokon
   converts. It must reach playing within 3 minutes as a conversion (cast
   status mode `stream`), and its position must follow the clock (#606). This loads this computer heavily.
 - `RIMOKON_E2E_DEVMODE=1` authorizes a read-only Developer Mode session check.
@@ -59,7 +59,7 @@ Six more run only when `RIMOKON_E2E_RUN` names them, as `RIMOKON_E2E_RUN=timing`
 does: `timing_of_starts`, `timing_of_pauses`, `timing_of_quick_pauses`,
 `timing_of_seeks`, `timing_of_seeks_then_pauses` and
 `timing_of_jumps_while_paused`, about 12 minutes in all (1 to 4 each). They check `cast status` against the TV's own
-clock (#666). Each casts a silent 200-second clip, and asks Beam and the TV's
+clock (#666). Each casts a silent 200-second clip, and asks Rimokon and the TV's
 DLNA player where it is four times a second as it:
 
 - starts five times in a row, each with a new caster, and once more over each as
@@ -67,7 +67,7 @@ DLNA player where it is four times a second as it:
   until the TV's clock moves, the TV's answer to Play and when it came, and what the
   TV said it was doing, in turn (#770). A load is watched until the TV has answered
   Play, for up to 75 s. For one that never plays, the line also says how long the TV
-  had stood at `STOPPED` or `NO_MEDIA_PRESENT` when Beam gave up, at 60 s: that tells
+  had stood at `STOPPED` or `NO_MEDIA_PRESENT` when Rimokon gave up, at 60 s: that tells
   whether sending Play once more could help.
 - pauses ten times in normal play. Status may move on once in a pause, by a
   second and within 2 s; it never goes back, and ends on the TV's second or the
@@ -87,13 +87,13 @@ DLNA player where it is four times a second as it:
 - jumps four times while paused: 6 s and 1 s after `cast pause`, and the same after
   the PAUSE key of the TV's own remote. Each line says whether the TV took the jump,
   where it then was and where it played on from (#782). When it refuses one, it's
-  asked once more, not through Beam, and the line has its own answer, such as
-  `HTTP 500, UPnP error 701`. A refusal isn't `WRONG`; Beam saying otherwise than what
+  asked once more, not through Rimokon, and the line has its own answer, such as
+  `HTTP 500, UPnP error 701`. A refusal isn't `WRONG`; Rimokon saying otherwise than what
   the TV did is, and so is a TV the key didn't pause.
 
 Every sample goes to standard error as
 `e2e: sample <seconds> <beam or tv> <state> <second> <seconds to answer>`, then a
-line for each action, `ok` or `WRONG`. A pause nobody asked Beam for, from the TV's
+line for each action, `ok` or `WRONG`. A pause nobody asked Rimokon for, from the TV's
 own remote say, gets a line too. The TV has two answers, `0.12+0.03`: its
 state, then its position. The samples begin with the load, once a second until it
 plays; until then `app` lines have the app on screen and the TV's power.
@@ -130,11 +130,11 @@ how long it expects them to take, and how long each took:
   status has to say playing, within 2 s of the TV's own clock (#782).
 - `activity_plan_and_start` saves an activity in the scratch that mutes the TV and opens
   its Web Browser. `--plan` mustn't change anything, and `activity stop` has to put both
-  back. While it runs, the scratch profile has the TV's saved MAC: without it Beam would save
+  back. While it runs, the scratch profile has the TV's saved MAC: without it Rimokon would save
   the MAC as it connects, and an activity takes that for a change of the TV. `on` and `off`
   stay refused. It skips if the Web Browser is on screen already, or no MAC is saved.
 
-A cast has 75 s to play, as Beam's own error comes at 60 s: without that error, the
+A cast has 75 s to play, as Rimokon's own error comes at 60 s: without that error, the
 TV didn't answer in time. If anything fails or is `WRONG`, and after each of the five
 starts, the TV's power and app follow, and what the two logs have had since the load.
 
@@ -145,7 +145,7 @@ what cast status said and when, until it played, and why the video was sent twic
 was. A cast that says it's waking the TV is `WRONG`. No other name runs it: `timing` doesn't.
 
 Without `RIMOKON_E2E_WOL=1`, the generic runner refuses power cycles and removes
-the saved MAC from its scratch profile. Beam learns the MAC again from the
+the saved MAC from its scratch profile. Rimokon learns the MAC again from the
 neighbour table on each connection and saves it, so before each command the
 runner takes a learned MAC back out of the scratch profile; if it isn't the
 MAC the real profile had, the address now answers as another TV, and the
@@ -191,7 +191,7 @@ a generic run sets that timer only when it may wake the TV, with
 cancelling it would leave the TV off),
 apps, inputs (switched by number, then by the id as typed, `hdmi_2`),
 `key_presses`, the terminal remote, `notify` and
-`notify_in_arabic`, `-t` and `beam use`, `beam web`'s `/tvs`,
+`notify_in_arabic`, `-t` and `rimokon use`, `rimokon web`'s `/tvs`,
 `youtube_search_on_tv`, `private_input_stays_out_of_the_log`, the casts, then
 power off and Wake-on-LAN, `sound_right_after_wake_on_lan`, and
 `cast_right_after_wake_on_lan` last. The ordinary cast journeys run before
@@ -252,19 +252,19 @@ after a wake.
   answer, within 25 s (the LG driver waits 14 s for a connection) and with
   "Is it on? Try: rimokon on" said once: no retry loop.
 - `sound_right_after_wake_on_lan` (wake required) leaves the TV off for a
-  minute, runs `beam on` and `wait-tv 40`, then at once `vol` (at the level it
+  minute, runs `rimokon on` and `wait-tv 40`, then at once `vol` (at the level it
   had), `mute`, `unmute` and `status`. At most one may fail, with a one-line
   error; none may take more than 30 s; and the TV must end on, unmuted, at its
   level (#479).
 - `cast_right_after_wake_on_lan` (wake required) turns the TV off, waits for
-  it to be off, runs `beam on` and casts at once; the cast must play within
+  it to be off, runs `rimokon on` and casts at once; the cast must play within
   90 s of the wake, allowing for the renderer to become available after the
   TV wakes.
 
 ## Preview
 
 For a configuration-only preview, use `rimokon-e2e-real --dry-run-real-config`.
-`RIMOKON_E2E_HOST` may be omitted to select the first saved LG as Beam lists it.
+`RIMOKON_E2E_HOST` may be omitted to select the first saved LG as Rimokon lists it.
 `RIMOKON_E2E_SPEAKER` optionally selects one saved Sonos. With no staged artifact
 and no explicitly selected real run, the test executable uses its own
 native profile-list commands in a private `config.toml` copy. The preview prints
@@ -278,7 +278,7 @@ wireless screen and speakers), is [Testing on a real TV](../../../docs/testing-o
 ## Native simulator suite
 
 From the repository root, `tests/e2e/run -v` runs the native simulator
-and directed fake-device suites against the built Beam. Set
+and directed fake-device suites against the built Rimokon. Set
 `RIMOKON_E2E_BEAM` to the absolute path to test a specific staged executable.
 An unfiltered run requires the actual native LG and Sonos simulator,
 in-flight signal restoration drill, directed LG, Sonos and generic PASS markers,
@@ -304,7 +304,7 @@ simulators run in-process, so no external simulator binary resolver is
 required. The full strict simulator run requires installed FFmpeg and
 yt-dlp for the local file, link and web cast journeys, and poppler (`pdfinfo` and
 `pdftoppm`) for `present_pages`. yt-dlp is optional
-for Beam itself and for filtered tests that do not exercise those journeys.
+for Rimokon itself and for filtered tests that do not exercise those journeys.
 The link fixture uses the installed tool and, if needed, its explicitly
 resolved interpreter. A PATH-resolved env python3 shebang receives an
 explicit `-B` to prevent bytecode writes, including under Python's

@@ -288,9 +288,9 @@ brew install --cask eyadsibai/tap/rimokon
 rimokon setup
 ```
 
-That brings the menu-bar app and the commands. For the commands alone, the first line is `brew install eyadsibai/tap/rimokon`.
+That brings the menu-bar app and the `rimokon` command. For the command alone, the first line is `brew install eyadsibai/tap/rimokon`.
 
-Homebrew brings the packages Rimokon needs, and `brew upgrade` keeps both current. If it ever skips Rimokon, run `brew trust eyadsibai/tap` once: Homebrew leaves out packages from taps you haven't trusted. To remove the commands: `brew uninstall --formula rimokon`. More about [the menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app).
+Homebrew brings the packages Rimokon needs, and `brew upgrade` keeps both current. If it ever skips Rimokon, run `brew trust eyadsibai/tap` once: Homebrew leaves out packages from taps you haven't trusted. To remove the command: `brew uninstall --formula rimokon`. More about [the menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app).
 
 ### On Arch / Omarchy, from the AUR
 
@@ -308,7 +308,7 @@ There are two packages; pick one:
 - [`rimokon-bin`](https://aur.archlinux.org/packages/rimokon-bin): the latest release, prebuilt. Nothing is compiled on your machine, so it installs in seconds.
 - [`rimokon`](https://aur.archlinux.org/packages/rimokon): the latest release, built from its source (needs Go to build).
 
-Each installs the commands system-wide, a copy of the bar plugin and example settings under `/usr/share/rimokon`, and the systemd user units; the install message lists the optional steps (the Omarchy menu entries, media keys, LG Developer Mode). `yay -Syu` keeps it current.
+Each installs the command system-wide, a copy of the bar plugin and example settings under `/usr/share/rimokon`, and the systemd user units; the install message lists the optional steps (the Omarchy menu entries, media keys, LG Developer Mode). `yay -Syu` keeps it current.
 
 ### With Nix
 
@@ -337,7 +337,7 @@ git clone https://github.com/eyadsibai/rimokon.git ~/dev/rimokon
 rimokon setup
 ```
 
-`install.sh` links the commands into `~/.local/bin` and copies the bar plugin into `~/.config/omarchy/plugins/eyad.rimokon` (Omarchy won't validate or update a plugin made of links). Make sure `~/.local/bin` is on your `PATH`. On Omarchy it also adds a **TV** submenu to the Omarchy menu.
+`install.sh` links the command into `~/.local/bin` and copies the bar plugin into `~/.config/omarchy/plugins/eyad.rimokon` (Omarchy won't validate or update a plugin made of links). Make sure `~/.local/bin` is on your `PATH`. On Omarchy it also adds a **TV** submenu to the Omarchy menu.
 
 `install.sh` needs [Go](https://go.dev/dl/) 1.24 or newer: it builds the single Go executable `rimokon`, including all TV and speaker drivers and the caster. Without Go it stops and installs nothing.
 

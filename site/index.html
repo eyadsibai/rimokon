@@ -314,9 +314,9 @@ host = "&lt;ip&gt;"</pre><p>For a TV on a private route, <code>rimokon setup --r
    <div class="choice methods" data-switch>
     <div class="switcher" role="group" aria-label="Your system"><button data-show="get-brew" aria-pressed="true">macOS</button><button data-show="get-aur">Arch and Omarchy</button><button data-show="get-nix">Nix</button><button data-show="get-src">From source</button></div>
     <article id="get-brew">
-     <p id="in-brew">The menu-bar app and the commands, on macOS 13 or later:</p>
+     <p id="in-brew">The menu-bar app and the command, on macOS 13 or later:</p>
      <div class="slab"><pre id="in-brew-app">brew install --cask eyadsibai/tap/rimokon</pre><button class="copy" data-copy="in-brew-app" hidden>Copy</button></div>
-     <p>Or only the commands:</p>
+     <p>Or only the command:</p>
      <div class="slab"><pre id="in-brew-cli">brew install eyadsibai/tap/rimokon</pre><button class="copy" data-copy="in-brew-cli" hidden>Copy</button></div>
      <p>Then run <code>rimokon setup</code>. If macOS asks about incoming connections, allow them, so the TV can fetch your video.</p>
     </article>
@@ -339,7 +339,7 @@ rimokon setup</pre><button class="copy" data-copy="in-src" hidden>Copy</button><
      <p>You need Go 1.24 or newer and <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/install.md#what-you-need">a few packages</a>, with <code>~/.local/bin</code> on your PATH. To update, run <code>git pull &amp;&amp; ./install.sh</code> in that folder.</p>
     </article>
     <p>On Ubuntu, Debian or Fedora, download the <code>.deb</code> or <code>.rpm</code> from the <a href="https://github.com/eyadsibai/rimokon/releases/latest">release page</a> and <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/install.md#ubuntu-debian-fedora">follow these steps</a>.</p>
-    <p class="was">Rimokon used to be called Beam. The <code>beam</code> command still works.</p>
+    <p class="was">Rimokon used to be called Beam. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/install.md#coming-from-013-or-older">How to move from an older version</a>.</p>
    </div>
    <div class="pairing">
     <p>To try the controls before pairing, run <code>rimokon demo</code>. Its private browser remote controls a simulated TV and speaker on this computer. Try <code>rimokon cast sample.mp4</code> at its prompt to play the bundled clip.</p>

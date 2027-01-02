@@ -66,6 +66,8 @@ These checks are not a legal clearance.
 
 **Bridge removal:** in one PR, no sooner than two releases and 60 days after the rename release. It drops `beam`, the old folder, the old variables, `beam://` and the old header. `rimokon doctor` warns about each of these through the bridge period.
 
+*Done in v0.14.0, sooner than planned here: the owner decided on 2027-01-02 to drop the old names at once. Only `rimokon settings move` still knows the old folders. [What people have to do](../install.md#coming-from-013-or-older).*
+
 ## Releases
 
 Decided by the owner on 2026-12-22: **v0.13.0 ships under the new name**, as the rename and outreach release.

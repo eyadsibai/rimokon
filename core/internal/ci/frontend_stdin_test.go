@@ -15,12 +15,12 @@ var (
 	pastedValues       = regexp.MustCompile(`\b(typed|query|q|video|path|urls)\b`)
 	quotedSource       = regexp.MustCompile(`"(?:\\.|[^"\\])*"`)
 	swiftInterpolation = regexp.MustCompile(`\\\([^)]*\b(typed|query|q|video|path|urls)\b[^)]*\)`)
-	swiftMedia         = regexp.MustCompile(`"(ytsearch|youtube)"|"cast", \[[^\]]*"(play|add)"`)
+	swiftMedia         = regexp.MustCompile(`"(ytsearch|youtube)"|"cast", "(play|add)"`)
 )
 
 var swiftStarts = []string{"Shell.run(", "Shell.fire(", ".start("}
 var qmlStarts = []string{"execDetached(", "command: ", ".command = ", "restartProc(ytSearch, ",
-	"restartProc(ytPlay, ", "castCmd(", "win.cast(", "run(["}
+	"restartProc(ytTv, ", "restartProc(ytPlay, ", "castCmd(", "win.cast(", "run(["}
 
 // sourceArguments finds the balanced arguments after each literal call prefix. For
 // QML it scans one argument, stopping at an un-nested comma, newline or closing
@@ -90,12 +90,14 @@ func TestSwiftStdinScannerSeesArguments(t *testing.T) {
 		src  string
 		want []string
 	}{
-		{`Shell.fire("cast", ["play", typed])`, []string{`"cast", ["play", typed]`}},
-		{`s.start("beam", ["tv", "ytsearch", q])`, []string{`"beam", ["tv", "ytsearch", q]`}},
-		{`Shell.fire("cast", ["play", "\(typed)"])`, []string{`"cast", ["play", "\(typed)"]`}},
-		{`Shell.run("cast", ["add", "/x.mkv"], timeout: 9)`, []string{`"cast", ["add", "/x.mkv"], timeout: 9`}},
-		{`Shell.fire("cast", ["play", "--stdin"], input: typed + "\n")`, nil},
-		{`Shell.run("beam", ["tv", "youtube", "--stdin"], timeout: 120, input: id + "\n")`, nil},
+		{`Shell.fire("rimokon", ["cast", "play", typed])`, []string{`"rimokon", ["cast", "play", typed]`}},
+		{`s.start("rimokon", ["tv", "ytsearch", q])`, []string{`"rimokon", ["tv", "ytsearch", q]`}},
+		{`Shell.fire("rimokon", ["cast", "play", "\(typed)"])`, []string{`"rimokon", ["cast", "play", "\(typed)"]`}},
+		{`Shell.run("rimokon", ["cast", "add", "/x.mkv"], timeout: 9)`, []string{`"rimokon", ["cast", "add", "/x.mkv"], timeout: 9`}},
+		{`Shell.run("rimokon", tvArgs(["cast", "play", link]))`, []string{`"rimokon", tvArgs(["cast", "play", link])`}},
+		{`Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), input: link + "\n")`, nil},
+		{`Shell.fire("rimokon", ["cast", "play", "--stdin"], input: typed + "\n")`, nil},
+		{`Shell.run("rimokon", ["tv", "youtube", "--stdin"], timeout: 120, input: id + "\n")`, nil},
 	} {
 		if got := swiftStdinLeaks(c.src); !slices.Equal(got, c.want) {
 			t.Errorf("scanner on %q: got %q, want %q", c.src, got, c.want)
@@ -228,7 +230,7 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 					}
 				}
 				for _, leak := range []*regexp.Regexp{
-					regexp.MustCompile(`\["cast", (add \? )?"(play|add)"`),
+					regexp.MustCompile(`"cast", (add \? )?"(play|add)"`),
 					regexp.MustCompile(`(castCmd|cast)\(\[[^\]]*"(play|add)"`),
 				} {
 					if leak.MatchString(src) {

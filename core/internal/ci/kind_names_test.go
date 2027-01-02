@@ -76,6 +76,9 @@ var kindNames = []struct {
 		"cli/speaker.go beam.sonos: sonos",
 		"cli/volume_policy.go beam.sonosDelegationAllowed: sonos",
 	}},
+	{"a word that isn't a kind: v0.13.0's command dlna", []string{
+		"doctor/units.go gone: dlna",
+	}},
 	{"a word that isn't a kind: the command sonos, or that tool's name", []string{
 		"cli/cli.go commandWords: sonos",
 		"cli/parse.go parse: sonos",
@@ -87,9 +90,6 @@ var kindNames = []struct {
 	}},
 	{"the demo profile names its two fixed simulators, as a saved configuration would", []string{
 		"demo/profile.go profile.writeSettings: lg sonos",
-	}},
-	{"the dlna command drives a TV by its address alone, whatever its kind", []string{
-		"dlna/main.go toolAudioTarget: dlna",
 	}},
 	{"which kinds share a volume, and so its lock and its limits", []string{
 		"device/volume_policy.go AudioTarget.policyLockNames: heos cec musiccast",

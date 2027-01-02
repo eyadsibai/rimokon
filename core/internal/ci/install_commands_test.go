@@ -9,11 +9,10 @@ import (
 	"testing"
 )
 
-// oldInstallCommand is a command that would give a new user the old package, tap, widget or
-// address. Taking the old ones out, or updating them, is for people who come from Beam; the
-// Claude plugin keeps its id, beam@beam-tv.
+// oldInstallCommand is a command that would give a new user the old package, tap, widget, Claude
+// plugin or address. Taking the old ones out, or updating them, is for people who come from Beam.
 var oldInstallCommand = regexp.MustCompile(`(?:\binstall|\badd|\brun|\byay -S\w*|\bparu -S\w*)\b[^\n` + "`" + `<]*?` +
-	`(?:omarchy-beam-plugin|eyadsibai/tap/beam|[^@\w]beam-tv(?:-bin)?\b)`)
+	`(?:omarchy-beam-plugin|eyadsibai/tap/beam|\Wbeam-tv(?:-bin)?\b)`)
 
 func oldInstallProblems(pages map[string]string) []string {
 	var problems []string
@@ -52,6 +51,7 @@ func TestInstallCommandCheckFindsTheOldOnes(t *testing.T) {
 		"omarchy plugin add https://github.com/eyadsibai/omarchy-beam-plugin --enable",
 		"brew install --cask eyadsibai/tap/beam", "brew install eyadsibai/tap/beam-tv", "yay -S beam-tv-bin",
 		"paru -S beam-tv", "nix profile install github:eyadsibai/beam-tv", "nix run github:eyadsibai/beam-tv -- setup",
+		"/plugin install beam@beam-tv",
 	} {
 		pages := installPages(t)
 		pages["README.md"] += "\n" + command + "\n"
@@ -61,7 +61,7 @@ func TestInstallCommandCheckFindsTheOldOnes(t *testing.T) {
 	}
 	for _, command := range []string{
 		"brew uninstall --formula --force beam-tv", "nix profile remove beam-tv", "omarchy plugin update eyad.beam",
-		"brew install --cask eyadsibai/tap/rimokon", "yay -S rimokon-bin",
+		"brew install --cask eyadsibai/tap/rimokon", "yay -S rimokon-bin", "/plugin uninstall beam@beam-tv",
 	} {
 		if oldInstallCommand.MatchString(command) {
 			t.Errorf("%s is no install of an old package", command)
