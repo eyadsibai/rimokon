@@ -25,24 +25,37 @@ func (y youtubeApp) Close() error { return y.c.Close() }
 // Now asks the app, which names the video as its content.
 func (y youtubeApp) Now(ctx context.Context) (*device.Playing, error) {
 	st := y.c.Receiver()
-	if st.AppID != castv2.YouTubeApp || !plays(st) {
+	if st.AppID != castv2.YouTubeApp {
+		return nil, nil
+	}
+	p, err := playing(ctx, y.c, st)
+	if err != nil || p == nil || p.ID == "" {
+		return nil, err
+	}
+	p.App = "YouTube"
+	return p, nil
+}
+
+// playing is what the app on the device plays: st is what the device says of itself.
+func playing(ctx context.Context, c *castv2.Conn, st castv2.ReceiverStatus) (*device.Playing, error) {
+	if !plays(st) {
 		return nil, nil
 	}
 	wait, cancel := context.WithTimeout(ctx, mediaWait)
 	defer cancel()
-	ms, err := y.c.MediaStatus(wait, st.TransportID)
+	ms, err := c.MediaStatus(wait, st.TransportID)
 	if err != nil {
-		return nil, mediaFailed(y.c, st.TransportID, "say what it plays", "say what it plays", err)
+		return nil, mediaFailed(c, st.TransportID, "say what it plays", "say what it plays", err)
 	}
 	state := map[string]string{"PLAYING": "playing", "PAUSED": "paused", "BUFFERING": "buffering"}[ms.PlayerState]
-	if !ms.HasSession || ms.ContentID == "" || state == "" {
+	if !ms.HasSession || state == "" {
 		return nil, nil
 	}
 	at := ms.CurrentTime.Value
 	if state == "playing" {
 		at += ms.PlaybackRate * time.Since(ms.Updated).Seconds()
 	}
-	return &device.Playing{App: "YouTube", ID: ms.ContentID, State: state,
+	return &device.Playing{App: st.DisplayName, Package: st.AppID, ID: ms.ContentID, State: state,
 		Position: time.Duration(max(0, at) * float64(time.Second)), Duration: time.Duration(ms.Duration.Value * float64(time.Second))}, nil
 }
 
