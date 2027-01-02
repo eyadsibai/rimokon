@@ -73,8 +73,10 @@ type Beam struct {
 	pipe     *pipe
 	pipeUsed time.Time
 
-	keys, levels *queue // what's pressed and typed, and the volume, for the TV there is (inTurn)
-	closed       bool   // Close was called: no more pipes
+	keys, levels *queue   // what's pressed and typed, and the volume, for the TV there is (inTurn)
+	held         *heldKey // the key that a finger on the page keeps down
+	left         string   // the last finger that left one (release)
+	closed       bool     // Close was called: no more pipes
 }
 
 type button struct {
@@ -427,9 +429,20 @@ type pipe struct {
 	in    *os.File
 	ended chan struct{} // closed once it has
 	said  *firstOf      // its stderr, for why it ended: read it then
+	ready chan struct{} // closed once its first line has come, which says
+	holds []string      // the keys that it can hold down
 
 	asked   int                     // the number of the last line it was given
 	waiting map[int]chan pipeAnswer // the lines it hasn't answered yet, under Beam.mu
+}
+
+func (p *pipe) isOver() bool {
+	select {
+	case <-p.ended:
+		return true
+	default:
+		return false
+	}
 }
 
 // firstOf keeps the first 2 KB written to it.
@@ -444,8 +457,8 @@ func (f *firstOf) Write(b []byte) (int, error) {
 // (64 KiB), and is then taken as broken.
 const pipeWait = 2 * time.Second
 
-// openPipe starts one. Of what it says, only the answers to the lines it's given are read: the page asks
-// for the status.
+// openPipe starts one. Of what it says, only its first line and the answers to the lines it's given are read:
+// the page asks for the status.
 func (b *Beam) openPipe() bool {
 	if b.demoRun != nil {
 		return false
@@ -478,7 +491,7 @@ func (b *Beam) openPipe() bool {
 		said.Close()
 		return false
 	}
-	p := &pipe{cmd: c, in: w, ended: make(chan struct{}), said: why, waiting: map[int]chan pipeAnswer{}}
+	p := &pipe{cmd: c, in: w, ended: make(chan struct{}), said: why, ready: make(chan struct{}), waiting: map[int]chan pipeAnswer{}}
 	read := make(chan struct{})
 	go func() {
 		defer close(read)
@@ -497,13 +510,25 @@ func (b *Beam) openPipe() bool {
 
 // answers hands out what the pipe says of the lines it was given, until it ends.
 func (b *Beam) answers(p *pipe, said io.Reader) {
+	ready := false
 	for r := bufio.NewReader(said); ; {
 		text, err := r.ReadBytes('\n')
-		var a pipeAnswer
-		if json.Unmarshal(text, &a) == nil && a.ID != 0 {
+		var a struct {
+			pipeAnswer
+			Ready    bool     `json:"ready"`
+			HoldKeys []string `json:"hold_keys"`
+		}
+		if json.Unmarshal(text, &a) != nil {
+			a.ID, a.Ready = 0, false
+		}
+		if a.Ready && !ready {
+			ready, p.holds = true, a.HoldKeys
+			close(p.ready)
+		}
+		if a.ID != 0 {
 			b.mu.Lock()
 			if asked := p.waiting[a.ID]; asked != nil {
-				asked <- a
+				asked <- a.pipeAnswer
 				delete(p.waiting, a.ID)
 			}
 			b.mu.Unlock()
@@ -529,10 +554,9 @@ func (b *Beam) closePipe() {
 	if b.pipe == nil {
 		return
 	}
+	b.holdEnds() // it lets go of the key as it ends
 	b.pipe.in.Close()
-	select {
-	case <-b.pipe.ended: // its process id may be another program's by now
-	default:
+	if !b.pipe.isOver() { // (else its process id may be another program's by now)
 		syscall.Kill(-b.pipe.cmd.Process.Pid, syscall.SIGTERM)
 	}
 	b.pipe = nil

@@ -145,7 +145,7 @@ The same remote window on both desktops, and one in the terminal (`rimokon remot
 
 [Roku TVs and players](docs/using-beam.md#roku-tvs-and-players) have a remote, app launch and text entry over ECP. Tested in the simulator only. Pick another TV to cast a file.
 
-On Android TV and Samsung you can [hold a remote key](docs/using-beam.md#holding-a-remote-key) in the Remote window (Linux and Mac), a compatible terminal or the command line. Try `rimokon key --hold 1s ENTER` to hold OK.
+On Android TV and Samsung you can [hold a remote key](docs/using-beam.md#holding-a-remote-key) in the Remote window (Linux and Mac), on the phone page, in a compatible terminal or from the command line. Try `rimokon key --hold 1s ENTER` to hold OK.
 
 While the desktop remote is connected to an LG TV, its own remote's volume and mute changes appear at once. The Mac menu panel also updates when it shows that TV. Linked speaker controls continue to show the speaker's level.
 

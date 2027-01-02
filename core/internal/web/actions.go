@@ -39,6 +39,7 @@ var actions = map[string]func(*Beam, object) (answer, error){
 	"inputs": (*Beam).inputs,
 	"status": func(b *Beam, _ object) (answer, error) { return answer{ok: true, data: b.status()}, nil },
 	"power":  (*Beam).power, "sleep": (*Beam).sleep, "key": (*Beam).key, "media": (*Beam).media,
+	"hold": (*Beam).hold, "holding": (*Beam).stillHeld, "release": (*Beam).release,
 	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
 	"type": (*Beam).typeText, "search": (*Beam).search, "tvsearch": (*Beam).tvSearch,
 	"youtube": (*Beam).youtube, "link": (*Beam).link, "cast": (*Beam).cast, "move": (*Beam).move,
@@ -149,7 +150,7 @@ func (b *Beam) key(body object) (answer, error) {
 		return answer{}, badRequest("unknown key")
 	}
 	return b.inTurn(&b.keys, body, false, func(t turn) answer {
-		if key == "HOME" || key == "BACK" || key == "MENU" || key == "ENTER" {
+		if changesScreen(key) {
 			defer b.beginChange()()
 		}
 		how, why := b.sendPipe("key "+key, t)
@@ -160,12 +161,18 @@ func (b *Beam) key(body object) (answer, error) {
 	})
 }
 
+// changesScreen says whether the key may bring another app to the TV's screen.
+func changesScreen(key string) bool {
+	return key == "HOME" || key == "BACK" || key == "MENU" || key == "ENTER"
+}
+
 func (b *Beam) media(body object) (answer, error) {
 	cmd := word(body, "cmd")
 	if !slices.Contains(mediaCmds, cmd) {
 		return answer{}, badRequest("unknown media command")
 	}
 	return b.inTurn(&b.keys, body, false, func(t turn) answer {
+		b.letGo(t, "") // (this isn't for the pipe, which would do it)
 		if _, stamped := body["source"]; stamped {
 			s, err := b.destination(body, remotecontrol.Action(cmd))
 			if err != nil || s.Route != "speaker" || cmd != "play" && cmd != "pause" {
