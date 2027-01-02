@@ -406,6 +406,7 @@ What moves depends on what's on the first TV:
 
 - **What Rimokon casts from this computer:** a video or a song, from a file, a library or a web link, with the rest of its queue. Rimokon checks the video and the time on both TVs, tries one seek if needed, and reports the difference in seconds. The first TV has to confirm that it stopped before the queue and the controls move. A broadcast, a presentation, a paused cast, a live stream or this computer's own sound can't move.
 - **A video in the TV's YouTube app:** it opens in the other TV's YouTube app at the same time, and the first one is paused. This works from an LG TV and from a Google Cast device. If an ad is playing on the first TV, wait until it ends. If the second TV shows an ad, Rimokon waits up to 90 seconds in all for the video to play there. During that wait you can press Ctrl-C to leave both TVs as they are. A Samsung or Roku TV can't say what its YouTube app plays, nor can an Android TV without [network debugging](#android-tv-network-debugging-adb): the video opens there, but the first TV isn't paused, and Rimokon tells you. From an Android or Roku TV only YouTube itself opens on the other one, and you find the video in its history.
+- **A film or an episode in the TV's Plex app:** it goes on at the same second in the other TV's Plex app, and the first one is paused. You can move it back the same way later. Tell Rimokon once which Plex app is on which TV: [the Plex app on a TV](#the-plex-app-on-a-tv) says how. If the film doesn't start there, the first TV goes on. If Rimokon can't tell the other TV's app to play, it casts the film there from your Plex server at the same second, and says so. If it can't tell what plays, it only opens Plex on the other TV.
 - **Another app, such as Netflix:** Rimokon opens the same app on the other TV and pauses the first one. Only the app knows where you were, so pick the show from its own list of what to continue watching. This works from an LG, Android or Roku TV, if the other TV has the app. A Samsung TV opens the app but can't confirm it, so the first TV isn't paused.
 - **An HDMI input or live TV** can't move: only what's connected to a TV can show there. Rimokon says so and changes nothing.
 
@@ -566,6 +567,7 @@ These commands leave saved resume positions alone. Those are in [`rimokon cast h
 Rimokon remembers where you stopped each video that you cast from this computer, also after it left the queue, and goes on from there the next time. It starts over if you stopped in its first 30 seconds, or in its last 5% (a minute at most), when it counts as watched.
 
 - `rimokon cast --from-start movie.mkv` plays it from the start this once, whatever is remembered, also a place that Jellyfin or Plex keeps or the time in a YouTube link. It works with `rimokon cast add`, `--folder` and `--to` too. In the Cast window, choose **Play from start** (`0` on Linux) next to a video that would go on.
+- `rimokon cast --at 1:02:03 movie.mkv` starts it there this once (`--at 90` is 90 seconds in). With several videos, only the first starts there. It works with `rimokon cast add` and `--to` too.
 - `rimokon cast history` lists the last 1,000 videos, the latest first: when, how far, and what. Music is in it too, as `played` where a video is `watched`. It shows a file by its name without its folder, and never a link's address.
 - It isn't [`rimokon cast recent`](#subtitle-timing-and-recent-plays), which is off until you turn it on, and lists every play with its time and TV for 30 days.
 - `rimokon cast history --clear` forgets them all. A video that's playing is saved again, so stop it first if the list is to stay empty. Your Jellyfin or Plex server keeps its own places.
@@ -1403,17 +1405,17 @@ Or with a Jellyfin API key (Dashboard > API Keys):
 rimokon library add jellyfin http://<server>:8096 --api-key
 ```
 
-For Plex, run this. It asks for a Plex token:
+For Plex, sign in with a code. [Your Plex account](#your-plex-account) has the rest:
 
 ```sh
-rimokon library add plex http://<server>:32400
+rimokon plex login
 ```
 
 - **Jellyfin**: the password is typed without echo, sent to the server only, and never saved. Rimokon keeps the token the server hands back. Each password sign-in has its own device identity, so adding another library keeps your earlier sign-ins working. With `--api-key`, add `--user NAME` to see that user's resume points.
-- **Plex**: Rimokon needs a Plex token. In Plex Web, open any movie, pick *Get Info* from its `...` menu, then *View XML*: the address that opens ends in `X-Plex-Token=...`, and that's the token ([Plex's own guide](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)). Plex calls a token found this way temporary: if the library stops answering (*refused Rimokon's sign-in*), run `rimokon library add plex http://<server>:32400` again with a fresh one. To revoke it, sign the device out under *Authorized Devices* on plex.tv.
+- **Plex without that sign-in**: `rimokon library add plex http://<server>:32400` asks for a Plex token instead. In Plex Web, open any movie, pick *Get Info* from its `...` menu, then *View XML*: the address that opens ends in `X-Plex-Token=...`, and that's the token ([Plex's own guide](https://support.plex.tv/articles/204059436-finding-an-authentication-token-x-plex-token/)). Plex calls a token found this way temporary: if the library stops answering (*refused Rimokon's sign-in*), run `rimokon library add plex http://<server>:32400` again with a fresh one. To revoke it, sign the device out under *Authorized Devices* on plex.tv.
 - `--name NAME` names the library (it defaults to `jellyfin` or `plex`), so you can add more than one. `rimokon library list` shows them, `rimokon library remove NAME` forgets one and its token. Rimokon tries to end a password sign-in when no other library uses that token. Replacing a library does the same once its new sign-in has been saved. Rimokon says so if it cannot sign the old session out. API keys stay yours to revoke.
 
-`rimokon library search arrival` finds movies and episodes (a show brings its episodes), and `rimokon library recent` lists what was added last.
+`rimokon library search arrival` finds movies and episodes (a show brings its episodes), and `rimokon library recent` lists what was added last. `rimokon library continue` lists what you were watching and didn't finish, with the place where each was stopped (`--json` adds `watched`, when that was). The Cast windows show those first, before what was added last.
 
 Copy the whole ID from the first column, including the library name, to replace `<id>`:
 
@@ -1429,7 +1431,73 @@ rimokon cast --folder --library <id>
 
 `--json` gives each item's `id`, `src` (what `rimokon cast` and `rimokon cast play` take: `library:<name>:<id>`), `title`, `year`, `show`, `season`, `episode`, `duration`, `position` (where you stopped), `subtitles`, `thumb` (a thumbnail Rimokon saved in `~/.cache/rimokon/thumbs`), `added` (when it was added to the server, in Unix seconds) and `stream` (the server's direct-play address, without the token). A query that starts with `-` goes after `--`: `rimokon library search -- -30-`. With `--stdin`, the query is the first line of stdin instead, kept out of the process list (the Linux caster and the Mac app search that way).
 
-When the TV can play the file as it is, it fetches it from the server itself, so seeking is as quick as with a file of your own; anything else, and anything from an `https://` server (TVs' players rarely speak HTTPS) or one added as `localhost`, streams through Rimokon and is converted as for a link. External subtitles come along. Playing an item again resumes where you stopped in Rimokon, or else where the server says you stopped (Rimokon doesn't report your position back to the server). In the Cast window on Linux and the Mac, the switch above the search box picks *This computer* or a library (`l` on Linux), and the search goes to the server. If the caster was running when you updated Rimokon to a version with libraries, run `rimokon cast quit` once, so the new one takes over.
+From Jellyfin, when the TV can play the file as it is, it fetches it from the server itself, so seeking is as quick as with a file of your own. Everything from Plex comes through this computer, so that no TV gets the key to your Plex server. So does anything else, and anything from an `https://` server (TVs' players rarely speak HTTPS) or one added as `localhost`, and it is converted as for a link where the TV needs that. External subtitles come along. Playing an item again resumes where it was stopped last, in Rimokon or on the server, whichever is later. (Rimokon doesn't report your position back to the server, so your Plex or Jellyfin app doesn't know where a cast was stopped.) In the Cast window on Linux and the Mac, the switch above the search box picks *This computer* or a library (`l` on Linux), and the search goes to the server. If the caster was running when you updated Rimokon to a version with libraries, run `rimokon cast quit` once, so the new one takes over.
+
+### Your Plex account
+
+Sign in once. Rimokon then knows the Plex servers that your account reaches, also those that somebody else shares with you, and what you were watching. All of this has been tried on simulators only so far.
+
+```sh
+rimokon plex login
+```
+
+It shows a code of four characters. Open https://plex.tv/link on your phone or computer, sign in to Plex there, and type the code. You never type a password into Rimokon. If you have one server, Rimokon adds it at once. If there are several, it lists them, and you pick the one to cast from:
+
+```sh
+rimokon plex servers
+rimokon plex use attic
+```
+
+The server is now a library like any other: search it with `rimokon library search`, or pick it in the Cast window. `--name NAME` gives it another name, and a second `rimokon plex use` adds another server. When the server gets a new address, or you're away from home, Rimokon asks plex.tv where it is now.
+
+#### Go on with what you were watching
+
+```sh
+rimokon plex continue
+rimokon plex resume bedroom 1
+```
+
+The first command lists what you were watching, the last one first, and where each was stopped. An episode that comes next is in it too, before you begin it. The second one goes on with number 1 on the bedroom TV, from that second. Without a number it asks which one. Rimokon casts the film from the server, so this computer has to stay on until it ends. A TV that takes no video from Rimokon, such as a Roku, gets its Plex app opened instead. Rimokon says that it only opened the app, and you find the film in the app's own list.
+
+#### The Plex app on a TV
+
+Rimokon can ask the Plex app on a TV what it plays, and tell it to play something. Say once which app is on which TV. Open Plex on the TV first, and best play something, so that you can recognise it:
+
+```sh
+rimokon plex bind living
+```
+
+It shows the app that answers there and what it plays, and asks if that's the one. From then on:
+
+- `rimokon -t =living move =bedroom` takes a film along to the Plex app of another TV, at the same second. Tie both TVs for that. [Move playback to another TV](#move-playback-to-another-tv) says what happens when something goes wrong.
+- `rimokon plex titles living on` shows the title and the place of what Plex plays on that TV, in `rimokon status`, in the bar and on the phone page. The Mac app shows the title. It's off until you turn it on, as others who use your remotes see it too. `off` turns it off again.
+
+`rimokon plex unbind living` has Rimokon leave that app alone again.
+
+Not every Plex app lets others control it. Some have a setting for that, called *Advertise as player*, and some don't have it at all. Rimokon goes by what Plex has published about this, which is from 2015, and it hasn't been tried on a real TV yet. If `rimokon plex bind` finds no app although Plex is open, use `rimokon plex resume` to go on watching on another TV.
+
+What you can expect from each kind of TV:
+
+| TV | `rimokon plex resume` | With a Plex app that lets Rimokon control it |
+|---|---|---|
+| LG, Samsung, Android TV | The film plays there, cast from your server | A film moves from the app and to it, and the status has the title and the place |
+| Roku | Only Plex opens there | The same |
+| Google Cast, DLNA | The film plays there, cast from your server | A film moves there as a cast |
+| HDMI-CEC only | Nothing: no video can be sent there | Nothing |
+
+An Android TV with [network debugging](#android-tv-network-debugging-adb) says what plays by itself, in Plex too.
+
+#### What Plex learns, and signing out
+
+Signing in sends plex.tv a public key and an ID that Rimokon makes for this, and that it is Rimokon, in which version, on Linux or a Mac. It sends no name of yours and no name of your computer. Your account then lists Rimokon as a device. While you're signed in, Rimokon asks plex.tv for the list of your servers when you run `rimokon plex servers` or `rimokon plex use`, when it ties an app to a TV and when a server isn't where it was, and it renews its sign-in about once a week when you use it. Lists and films come straight from your server, or through Plex's relay when there's no other way to it. `rimokon status`, `rimokon doctor` and the phone page never ask plex.tv.
+
+The sign-in and the keys of your servers stay in `~/.config/rimokon/keys/`. They're never printed, never in a log or on a command line, and no TV gets them.
+
+```sh
+rimokon plex logout
+```
+
+This deletes them from this computer. The servers that came with them go too, and Rimokon forgets which Plex app is on which TV. Plex offers a program no way to take itself off your account, so do that yourself: in Plex Web, open *Settings*, then *Authorized Devices*, and remove Rimokon.
 
 ### From your phone
 
@@ -1629,11 +1697,12 @@ claude mcp add rimokon -- rimokon mcp
 | App buttons | `rimokon apps` lists your favourite apps (`apps` in config.toml) and which of them the current TV can open ([more](#app-buttons-your-favourites)); `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging) |
 | Casting | `rimokon cast` plays files, folders and links with subtitles, in a queue that resumes, over DLNA or Google Cast; `rimokon cast pause`, `resume`, `next`, `prev`, `seek`, `status`, `stop` and `quit` control it (to cast a file with one of those names, write `./next`). `--to living,bedroom` or `--all` plays one video on several TVs at once ([more](#one-video-on-several-tvs)) |
 | Media servers | `rimokon library add jellyfin URL` or `rimokon library add plex URL` once, then `rimokon library search arrival`, `rimokon library recent` and `rimokon cast --library ID` ([more](#from-jellyfin-or-plex)) |
+| Plex | `rimokon plex login` signs in with a code, `rimokon plex continue` lists what you were watching, and `rimokon plex resume bedroom 1` goes on with it on a TV. `rimokon plex bind`, `unbind` and `titles` are for the Plex app on a TV ([more](#your-plex-account)) |
 | Sleep timer | `rimokon tv off --in 45m` turns the TV off later (`90s`, `45m`, `1h30m`, or a number of minutes), even after the terminal closes; `rimokon tv off --cancel` stops it ([more](#a-sleep-timer)) |
 | Sound | `rimokon vol`, `rimokon mute`: the TV's speaker, or the speaker linked to it (Sonos, HEOS, MusicCast, or a Denon or Marantz receiver). On an LG TV, after the write is accepted, `rimokon mute` and `rimokon unmute` wait (up to 3 seconds) until the TV says it took the change, so a mute and an unmute straight after it end unmuted; when the TV doesn't say in time, they print `mute sent; the TV hasn't confirmed it yet`. Straight after a wake an LG can refuse the change for a few seconds, and Rimokon tries again; one replaced by a later mute or unmute meanwhile prints `mute superseded by a later mute/unmute` and exits 1. A command that a [volume limit](configuration.md#volume-limits) refuses doesn't stop an earlier mute |
 | Seeing the TV | `rimokon shot` saves a screenshot, `rimokon peek` follows the screen in a window (LG, and Android TV with [network debugging](#android-tv-network-debugging-adb)) |
 | Talking | `rimokon voice` has an Android or Google TV that listens hear you through this computer's microphone (Linux; [more](#talking-to-an-android-tv)) |
-| What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote) |
+| What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote). `rimokon plex titles` has `rimokon status`, the bar and the phone page say what Plex plays |
 | The wireless screen | `rimokon screen extend` or `mirror`, `rimokon screen off` (Linux, and an LG or Android TV; `rimokon screen setup` checks and pairs; [setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
 | Scenes | `rimokon movie` runs `~/.config/rimokon/scenes/movie`; `rimokon scenes` lists them |
 | Media keys | `rimokon mpris` puts the TV in your desktop's media keys and player widget (Linux). It can also [pause the TV during a call](#pause-the-tv-during-a-call) |
@@ -1740,6 +1809,12 @@ rimokon library add <jellyfin|plex> <url>
 rimokon library search <query> [--json]
                                find movies and episodes there, to play with rimokon cast --library
 rimokon library recent [--json]  what was added last; rimokon library list, remove <name>
+rimokon library continue [--json]  what you were watching on Plex and Jellyfin
+rimokon plex login             sign in to your Plex account with a code; no password is typed here
+rimokon plex servers           the servers it reaches; rimokon plex use <server>, logout
+rimokon plex continue          what you were watching, and where each was stopped
+rimokon plex resume [TV] [N]   go on with one of them on a TV, at that second
+rimokon plex bind [TV]         say which Plex app is on a TV, for rimokon move and the title in status
 rimokon screen [on|off|toggle|extend|mirror|audio|headless|status|pair]
                                an LG or Android TV as a wireless 4K extra screen, or mirroring
                                this one (Sunshine + Moonlight)

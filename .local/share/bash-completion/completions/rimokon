@@ -8,10 +8,11 @@
 _rimokon_cmds="version demo setup tvs speakers use link forget discover adapters status doctor
   explain logs on off tv schedule youtube apps show shows app close input key notify alert open
   type gridtype voice play pause stop ff rew shot peek present test-screen pair sonos sound-mode
-  picture-mode speaker vol mute unmute remote pipe message cast move seek videos gui library screen
-  headless devmode wait-tv firewall activity scenes mqtt mpris palette menu omarchy web agents mcp
-  help volume log settings"
-_rimokon_library_cmds="add discover browse list remove search recent"
+  picture-mode speaker vol mute unmute remote pipe message cast move seek videos gui library plex
+  screen headless devmode wait-tv firewall activity scenes mqtt mpris palette menu omarchy web
+  agents mcp help volume log settings"
+_rimokon_library_cmds="add discover browse list remove search recent continue"
+_rimokon_plex_cmds="login servers use continue resume bind unbind titles logout"
 _rimokon_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
   restart remove move clear stop resync status quit"
 _rimokon_screen_cmds="on extend mirror off toggle audio headless status setup pair"
@@ -124,7 +125,7 @@ _rimokon_tool() {
       case $sub in
         play|add)
           if [[ ${COMP_WORDS[COMP_CWORD-1]} == --to ]]; then _rimokon_reply "$(_rimokon_tvs)"  # a name; commas between more
-          elif [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          elif [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
           fi ;;
         status) _rimokon_reply "--json" ;;
         history) _rimokon_reply "--clear" ;;
@@ -257,7 +258,7 @@ _rimokon() {
         _rimokon_reply "--toggle --check"
       elif ((n == 1)); then
         if [[ $_rimokon_cur == -* ]]; then
-          _rimokon_reply "--plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --window"
+          _rimokon_reply "--plan --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all --window"
         else
           _rimokon_reply "$_rimokon_cast_cmds"
           local f
@@ -270,9 +271,9 @@ _rimokon() {
         _rimokon_reply "$(_rimokon_tvs)"
       elif [[ $_rimokon_cur == -* ]]; then
         if [[ ${COMP_WORDS[i+1]} == --plan ]]; then
-          _rimokon_reply "--json --transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          _rimokon_reply "--json --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
         else
-          _rimokon_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          _rimokon_reply "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
         fi
       fi ;;
     settings)
@@ -303,8 +304,17 @@ _rimokon() {
                  fi ;;
           list:*) _rimokon_reply "--json" ;;
           search:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit --stdin" ;;
-          recent:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit" ;;
+          recent:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit --begun-first" ;;
+          continue:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit" ;;
         esac
+      fi
+      compopt +o default +o bashdefault 2>/dev/null ;;
+    plex)
+      if ((n == 1)); then _rimokon_reply "$_rimokon_plex_cmds"
+      elif [[ ${COMP_WORDS[i+1]} == servers || ${COMP_WORDS[i+1]} == continue ]]; then _rimokon_reply "--json"
+      elif [[ ${COMP_WORDS[i+1]} =~ ^(resume|bind|unbind|titles)$ ]] && ((n == 2)); then _rimokon_reply "$(_rimokon_tvs)"
+      elif [[ ${COMP_WORDS[i+1]} == titles ]] && ((n == 3)); then _rimokon_reply "on off"
+      elif [[ ${COMP_WORDS[i+1]} == use ]] && ((n > 2)) && [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--name"
       fi
       compopt +o default +o bashdefault 2>/dev/null ;;
     screen) _rimokon_tool screen $((i + 1)) ;;

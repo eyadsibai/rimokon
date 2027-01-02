@@ -1003,7 +1003,8 @@ func checkPairing(v string) error {
 //     and the links to it are gone;
 //   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
 //     a client do, and aren't among State's keys;
-//   - "letter_grid": {}: Plex has its search open, as it was on a real LG, while it's the app on screen;
+//   - "letter_grid": {}: Plex has its search open, with today's keyboard as it is on a real LG, while it's the app on
+//     screen; {"older": true}: with the one it had in November 2026;
 //     {"rows": ["qwerty", ...], "at": [90, 120], "pitch": 40}: with other keys, or elsewhere, as after an
 //     update; {"blank": true}: what's typed doesn't show in its box; {"takes": 2}: the OKs after the next
 //     two are lost (lettergrid.go); null: it's closed;

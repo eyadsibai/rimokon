@@ -5,9 +5,9 @@ package main
 // newCasterTestSeconds.
 //
 // They're from CI: the longest of three runs on 2027-01-01 and 2027-01-02 (53205963302, 53272133510 and
-// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation and those of a message
-// were measured on a computer here, up to four times each, where others took as long as in CI. FFmpeg is about twice
-// as slow there, so a presentation may take longer than it says here.
+// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation, those of a message and
+// those of Plex (#141) were measured on a computer here, up to four times each, where others took as long as in CI.
+// FFmpeg is about twice as slow there, so a presentation may take longer than it says here.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -202,6 +202,7 @@ var casterTimings = []casterTiming{
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
 	{"TestPauseWhileItStarts", 12, 29}, // half of a real LG's load, and six looks at the TV
+	{"TestPlayAtAPlaceOnlyTheFirst", 4, 4},
 	{"TestPlayerConvertedSeekRestarts", 3, 3},
 	{"TestPlayerEndOfConvertedVideo", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestPlayerEndStartsNext", 15, 15},       // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
@@ -218,6 +219,17 @@ var casterTimings = []casterTiming{
 	{"TestPlayerTVStaysOff", 10, 10},
 	{"TestPlayerUnreadableProbe", 1, 1},
 	{"TestPlayerWakesOffTV", 8, 8},
+	{"TestPlexMoveCastFails", 9, 1},
+	{"TestPlexMoveCastStopped", 2, 1},
+	{"TestPlexMoveCastStoppedWhileAsked", 2, 1},
+	{"TestPlexMoveCasts", 5, 1},
+	{"TestPlexMoveWhileCasting", 3, 1},
+	{"TestPlexPlaceTheLaterWins", 3, 3},
+	{"TestPlexPlay", 2, 2},
+	{"TestPlexPlayAtAPlace", 5, 5},
+	{"TestPlexPlayFromAServerOverHTTPS", 2, 2},
+	{"TestPlexResume", 3, 1},
+	{"TestPlexResumeAsks", 3, 3},
 	{"TestPositionsConvertedVideo", 4, 4},
 	{"TestPositionsNearStartOrEnd", 4, 4},
 	{"TestPositionsNextRemembers", 4, 4},

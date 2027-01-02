@@ -258,6 +258,25 @@ No title has been tried on a real one of these either. Ask the TV's owner first,
 
 Record the TV's model, the versions of its system and of the app, what came up and Rimokon's reply, without links or account details. Put the result into [the table](design/saved-shows-756.md#what-the-tv-is-asked-for). That page also has [other forms to try](design/saved-shows-756.md#try-it-on-your-tv).
 
+### Plex with your own account (#141)
+
+So far this has been tried on simulators only. It needs your own Plex account, so nobody else can do it for you. It takes about ten minutes. In these commands `living` is an LG TV with the Plex app, turned on, and `bedroom` is another TV.
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon plex login`. Then open https://plex.tv/link on your phone, sign in to Plex there, and type the code that the terminal shows | `Signed in to Plex as` and your name, some seconds after you type the code. With one server also `Added ... as the library ...` | The last row takes the sign-in back |
+| Only with several servers: `rimokon plex servers`, then `rimokon plex use NAME` with a name from the first column | All your servers, also those that somebody shares with you. Then `Added ... as the library ...` | The same |
+| `rimokon plex continue` | What the Plex app has under *Continue Watching*, in the same order and with the same places | Nothing |
+| Play a film in Plex on your phone for two minutes, stop it and note the time. Then `rimokon plex continue` again | That film is the first one, at the time that you noted | Nothing |
+| `rimokon plex resume living 1` | The film starts on the TV at that time, with its picture and sound. Note how many seconds it is off | `rimokon cast stop` |
+| Open Plex on the TV with its own remote and start a film. Then `rimokon plex bind living` | `Plex on living:` with the film that plays and its time. Type `y` if that's right. Or `no Plex app answers on living`: then look for *Advertise as player* in the app's settings, turn it on and try once more. If it still doesn't answer, this app can't be controlled. Write that down and leave out the next row | `rimokon plex unbind living` |
+| `rimokon plex titles living on`, then `rimokon status` twice, some seconds apart | `title:` with the film and `position:` with its time, which goes on. The same in the bar and on the phone page | `rimokon plex titles living off` |
+| Only with a second TV: turn it on and leave it at its home screen. If it has Plex, open it there once and run `rimokon plex bind bedroom` too. Play a film in Plex on the living-room TV. Then `rimokon -t =living move =bedroom` | The film is paused in the living room and goes on in the bedroom at the same second. Rimokon says how it did it: in the Plex app, or as a cast from your server. If it only opened Plex on the bedroom TV, it says why | `rimokon cast stop`, or stop the film in the bedroom's app |
+| `rimokon logs -n 50` | No title of a film, no code and no address of your server | Nothing |
+| `rimokon plex logout`. Then open https://app.plex.tv, go to *Settings*, then *Authorized Devices*, and remove Rimokon | `Signed out of Plex.` and what went with it. `rimokon plex continue` says that you aren't signed in | Nothing: this takes the sign-in back |
+
+Write down the TV's model and its webOS version, the version of its Plex app, whether `rimokon plex bind` found the app, and how many seconds the film was off. Leave out your account, your server's name and address, and the titles.
+
 ### Sound Share on LG (#716), read-only
 
 With the owner's permission, wait for an **already paired, already on** LG to show Sound Share during normal use. Use the configured room in place of `den`. If the TV is off or asks to pair, stop. Leave the screen, Bluetooth and audio routing alone.
@@ -324,7 +343,7 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 | `rimokon remote`, then leave it alone for more than a minute; then the arrows and OK | They work at once, with no reconnecting: the remote keeps the connection alive | `q` |
 | Open the address box of the TV's web browser, then `printf 'key RIGHT\ntext abc\nkey ENTER\nmove 40 0\nclick\n' \| rimokon tv pipe` | In this order: the focus moves right, `abc` is typed, Enter, then the pointer moves right and clicks | Press Home on the TV's remote |
 | In the bar's remote, with no text box open on the TV, type a few letters in its box, then press an arrow | The arrow may wait up to about 10 s; then the remote reconnects by itself within about 3 s, and keys work again | Nothing |
-| In Plex's, Prime Video's and Shahid's search, one after the other: `rimokon tv gridtype --replace "star"` | The box is cleared, then `star` is typed on the app's letter grid. If the app's keyboard has changed, Rimokon says so and presses nothing: save the screen with `rimokon shot` for a new layout. Plex was updated after its layout was measured, so look at it first | `rimokon tv close <the app>` |
+| In Plex's, Prime Video's and Shahid's search, one after the other: `rimokon tv gridtype --replace "star"` | The box is cleared, then `star` is typed on the app's letter grid. If the app's keyboard has changed, Rimokon says so and presses nothing: save the screen with `rimokon shot` for a new layout. Plex's layout was measured last on 2 January 2027, the other two on 29 November 2026 | `rimokon tv close <the app>` |
 | The same, and press Home on the TV's remote while it types | The typing stops, and Rimokon says so | `rimokon tv close <the app>` |
 | Play a YouTube video, open the bar's remote and drag its seek bar back and forth quickly, then let go | The TV ends where you let go | `rimokon tv close youtube` |
 | Play a YouTube video on the TV with `rimokon web` open on a phone, then open the computer's remote too, and leave both open for two minutes. Then press ten seconds forward twice on the phone, and drag the bar in the computer's remote | The phone's card has the video's title and its place, and goes on with the video; so does the computer's remote. YouTube shows a notice on the TV for each of the two, once. The two presses go twenty seconds on, and the bar goes to where you let go of it; both remotes show the new place within a few seconds | Close both, then `rimokon tv close youtube` |

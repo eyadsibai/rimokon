@@ -230,7 +230,7 @@ final class Caster: ObservableObject {
         }
     }
 
-    /// What was added last to the library shown, or what matches `query` there; the server searches.
+    /// What was being watched on the library shown and what was added last, or what matches `query` there; the server searches.
     func searchLibrary(_ query: String) {
         guard !source.isEmpty else { return }
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -243,7 +243,7 @@ final class Caster: ObservableObject {
         let asked = libAsked, name = source
         // A search goes on stdin, never in the arguments, which any program on the Mac can read
         let args = browse ? ["library", "browse", "--json", "--library", name, "--container", parent, "--offset", String(pageOffset)]
-                             : q.isEmpty ? ["library", "recent", "--json", "--library", name]
+                             : q.isEmpty ? ["library", "recent", "--json", "--begun-first", "--library", name]
                              : ["library", "search", "--json", "--library", name, "--stdin"]
         libBusy = true
         Task {

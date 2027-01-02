@@ -278,7 +278,7 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	subset(t, samsung+" key", c(samsung+" key "), words("SOURCE RETURN CHUP"))
 	matches(t, c, samsung+" vol ", "up down")
 	matches(t, c, "rimokon screen audio ", "tv local toggle")
-	const castOptions = "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+	const castOptions = "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
 	matches(t, c, "rimokon cast play --", castOptions)
 	subset(t, "rimokon cast", c("rimokon cast "), h.subs["rimokon cast"].without(castInternal))
 	subset(t, "rimokon cast controls", c("rimokon cast "), words("recent history sub-offset"))
@@ -297,7 +297,7 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "rimokon cast history --", "--clear")
 
 	for _, tc := range []struct{ line, want string }{
-		{"rimokon library ", "add list remove search recent browse discover"},
+		{"rimokon library ", "add list remove search recent continue browse discover"},
 		{"rimokon library discover ", "dlna"},
 		{"rimokon library discover dlna --", "--json"},
 		{"rimokon library add dlna http://nas/description.xml --", "--name"},
@@ -311,13 +311,22 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 		{"rimokon library add plex http://px:32400 --", "--name"},
 		{"rimokon library remove ", "home plex"},
 		{"rimokon library search news --library ", "home plex"},
-		{"rimokon library recent --", "--json --library --limit"},
+		{"rimokon library recent --", "--json --library --limit --begun-first"},
+		{"rimokon library continue --", "--json --library --limit"},
 		{"rimokon library search --", "--json --library --limit --stdin"},
 		{"rimokon apps --", "--json --refresh --all"},
 		{"rimokon -t box apps --r", "--refresh"},
 		{lg + " vol ", "up down"},
 	} {
 		matches(t, c, tc.line, tc.want)
+	}
+	matches(t, c, "rimokon plex ", "login servers use continue resume bind unbind titles logout")
+	matches(t, c, "rimokon plex servers --", "--json")
+	matches(t, c, "rimokon plex continue --", "--json")
+	matches(t, c, "rimokon plex use attic --", "--name")
+	matches(t, c, "rimokon plex titles living_room ", "on off")
+	for sub := range words("resume bind unbind titles") {
+		exact(t, "rimokon plex "+sub, c("rimokon plex "+sub+" "), tvs)
 	}
 	// A similarly named file in the current directory cannot turn a cast command into a path.
 	exact(t, "rimokon cast status in videos", c("rimokon -t box cast status --", "COMPLETE_CWD="+h.Path("videos")), words("--json"))

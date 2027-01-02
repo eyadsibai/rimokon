@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
@@ -48,15 +47,15 @@ func (c *command) warnUnset(app device.App, unset *startupUnset) {
 	if c.warn != nil {
 		to = c.warn
 	}
-	name, level := cmp.Or(app.Name, app.ID), ""
-	if known := apps.Find(app.ID); app.Name == "" && known != nil {
-		name = known.Label
+	name, level := app.Name, ""
+	if name == "" || name == app.ID { // a move opens an app by its ID alone
+		name, _ = c.screenName(app.ID)
 	}
 	if unset.level != unknownLevel {
 		level = fmt.Sprintf(" (%d)", unset.level)
 	}
 	why := textfmt.OneLine(unset.Error())
-	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(name), level, why))
+	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(cmp.Or(name, app.ID)), level, why))
 	rimokonlog.LogSafe("rimokon", "WARN", "opened an app without its startup volume", why)
 }
 

@@ -91,6 +91,7 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'videos:recent videos, as JSON'
       'gui:open the caster window'
       'library:a Jellyfin, Plex or DLNA library to cast from'
+      'plex:your Plex account, and its servers to cast from'
       'screen:the TV as a wireless screen'
       'headless:just the virtual TV monitor'
       'devmode:LG Developer Mode'
@@ -119,6 +120,18 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'remove:forget a library'
       'search:find movies and episodes'
       'recent:what was added last'
+      'continue:what you were watching'
+    ) ;;
+    plex) cmds=(
+      'login:sign in to Plex with a code'
+      'servers:the Plex servers your account reaches'
+      'use:cast from one of your Plex servers'
+      'continue:what you were watching on Plex'
+      'resume:go on with it on a TV'
+      'bind:tie the Plex app on a TV to it'
+      'unbind:leave the Plex app on a TV alone'
+      'titles:show what Plex plays on a TV'
+      'logout:sign out of Plex'
     ) ;;
     cast) cmds=(
       'play:replace the queue with these and play'
@@ -381,7 +394,7 @@ _rimokon_tool() {
     lgtv:gridtype) (( n == 1 )) && compadd -- --replace ;;
     lgtv:devmode) if (( n == 1 )); then compadd renew status fetch set gui install; elif (( n == 2 )) && [[ $words[CURRENT-1] == install ]]; then compadd moonlight; fi ;;
     cast:(play|add))
-      if [[ $PREFIX == -* ]]; then compadd -- --transcode --no-subs --audio --from-start --folder --library --stdin --to --all; else _files; fi ;;
+      if [[ $PREFIX == -* ]]; then compadd -- --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all; else _files; fi ;;
     cast:status|screen:status) compadd -- --json ;;
     cast:history) compadd -- --clear ;;
     screen:audio) (( n == 1 )) && compadd tv local toggle ;;
@@ -531,7 +544,7 @@ _rimokon_main() {
       if (( n == 2 )) && [[ $words[i+1] == --window ]]; then
         compadd -- --toggle --check
       elif [[ $PREFIX == -* ]] && (( n == 1 )); then
-        compadd -- --plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --window
+        compadd -- --plan --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all --window
       elif (( n == 1 )); then
         _describe -t commands 'cast command' cmds
         _files
@@ -540,7 +553,7 @@ _rimokon_main() {
         (( CURRENT -= i - 1 ))
         _rimokon_tool cast
       elif [[ $PREFIX == -* ]]; then
-        compadd -- --transcode --no-subs --audio --from-start --folder --library --stdin --to --all
+        compadd -- --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all
         if [[ $words[i+1] == --plan ]]; then compadd -- --json; fi
       else
         _files
@@ -574,8 +587,18 @@ _rimokon_main() {
                  fi ;;
           list:*) compadd -- --json ;;
           search:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit --stdin ;;
-          recent:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit ;;
+          recent:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit --begun-first ;;
+          continue:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit ;;
         esac
+      fi ;;
+    plex)
+      _rimokon_commands plex
+      if (( n == 1 )); then
+        _describe -t commands 'plex command' cmds
+      elif [[ $words[i+1] == (servers|continue) ]]; then compadd -- --json
+      elif [[ $words[i+1] == (resume|bind|unbind|titles) ]] && (( n == 2 )); then compadd -- ${(f)"$(_rimokon_tvs)"}
+      elif [[ $words[i+1] == titles ]] && (( n == 3 )); then compadd -- on off
+      elif [[ $words[i+1] == use ]] && (( n > 2 )) && [[ $PREFIX == -* ]]; then compadd -- --name
       fi ;;
     screen|tv)
       local tool=screen

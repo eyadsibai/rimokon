@@ -114,7 +114,7 @@ FloatingWindow {
     libProc.input = query
     libProc.stdinEnabled = query !== ""
     libProc.command = libProc.stdinEnabled ? ["rimokon", "library", "search", "--json", "--library", source, "--stdin"]
-                                           : ["rimokon", "library", "recent", "--json", "--library", source]
+                                           : ["rimokon", "library", "recent", "--json", "--begun-first", "--library", source]
     if (dlna && !libProc.stdinEnabled) {
       const parentID = folders.length ? folders[folders.length - 1].id : "0"
       libProc.command = ["rimokon", "library", "browse", "--library", source, "--container", parentID,

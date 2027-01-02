@@ -109,7 +109,11 @@ func (p *queuePlayer) newBroadcast(it item, to *py.Object, fromStart bool) *broa
 	if it.Kind == "url" && !it.Transcode && !it.Audio {
 		g.video = youtubeVideo(it.Src)
 	}
-	if !fromStart && !it.fromStart {
+	switch {
+	case fromStart:
+	case it.fromStart:
+		g.began = it.startAt
+	default:
 		g.began = p.prep.resumeAt(it)
 	}
 	g.from = float64(g.began)
@@ -716,7 +720,9 @@ func (p *queuePlayer) startBroadcast(args []any, opts *py.Object) error {
 		p.asked.waits = false
 		p.saveQueue()
 	}
-	p.group = p.newBroadcast(p.newItem(src, opts), opts, false)
+	it := p.newItem(src, opts)
+	it.startsAt(opts)
+	p.group = p.newBroadcast(it, opts, false)
 	p.group.start()
 	return nil
 }

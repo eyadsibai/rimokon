@@ -525,7 +525,7 @@ plays
     title:   Film
     channel: One
     state:   playing
-    position: 1:02:03
+    position: 1:02:03 of 2:00:00
     exit 0
 plays, --json
   lg samsung androidtv roku chromecast dlna cec unknown:
@@ -549,7 +549,7 @@ plays, --json
           "channel": "One",
           "state": "playing",
           "position": 3723,
-          "duration": null
+          "duration": 7200
         },
 plays, with no title or channel
   lg samsung androidtv roku chromecast dlna cec unknown:

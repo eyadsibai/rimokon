@@ -161,7 +161,7 @@ Item {
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
-      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: null, several: false }
+      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: typeof tv.playing.duration === "number" ? tv.playing.duration : null, several: false }
     return null
   }
   // A video is called by its name, without what kind of file it is
@@ -750,7 +750,7 @@ Item {
     "fetch", "ff", "find", "firewall", "foreground", "forget", "gridtype", "group", "gui", "headless",
     "help", "host", "input", "install", "jump", "key", "library", "link", "list", "log", "logs",
     "mcp", "menu", "message", "mirror", "moonlight", "move", "mpris", "mqtt", "mute", "next", "notify", "off", "omarchy",
-    "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "present", "prev",
+    "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "plex", "present", "prev",
     "quit", "recent", "relative_volume", "remote", "remove", "renew", "restart", "resume",
     "resync", "rew", "scenes", "schedule", "screen", "search", "seek", "set", "setup", "settings", "shot", "show", "shows", "sonos",
     "speaker", "speakers", "status", "stop", "test-screen", "thumbs", "toggle", "tv", "tvs", "type", "unmute", "use",

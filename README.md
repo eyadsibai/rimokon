@@ -197,6 +197,7 @@ Casting works with most smart TVs, even ones Rimokon has no remote for, and play
 - **Web links**: YouTube and most video sites, not just files. On a Google Cast device, YouTube links open in its own YouTube app.
 - **Send to TV from the browser**: a Firefox and Chrome [extension](extension/README.md) (and a bookmarklet) sends the page you're on, or a link or video on it, to the TV or its queue in a click, through `rimokon web`. On YouTube it starts where you are.
 - **Your Jellyfin or Plex library**: search it in the Cast window or with `rimokon library search arrival`, and play movies and episodes with the same queue, resume and subtitles.
+- **Go on with your film from Plex**: sign in with a code, and `rimokon plex resume bedroom` starts what you were watching where you stopped. `rimokon move` takes a film from one TV's Plex app to another's, at the same second. Tested with simulators. [How it works](docs/using-beam.md#your-plex-account)
 - **A [DLNA media server](docs/using-beam.md#from-a-dlna-media-server)** such as a NAS. Choose a folder in Cast or find a video with `rimokon library search`. Tested with a simulator.
 - **Plays almost any video.** Rimokon converts video as it streams, up to 4K on a graphics card that can encode HEVC. HDR [stays HDR where it can](docs/using-beam.md#hdr-when-casting), and is mapped to ordinary colours where it can't. Try `rimokon cast --transcode movie.mkv` if a file won't play.
 - Use `rimokon seek 0:30` to jump to thirty seconds. After an LG TV wakes, Rimokon allows time for its casting renderer and audio controls to become ready.
@@ -299,7 +300,8 @@ There's no account to make, no cloud service of ours and no analytics, and it ne
 
 - **YouTube.** Your searches and the videos you play go to YouTube, and so do requests for their titles and pictures. While you use a remote window or the phone remote and an LG TV shows YouTube, it also asks YouTube what's playing.
 - **Links you cast.** The video is fetched from the website it's on.
-- **Your Jellyfin or Plex library.** Only if you add one: requests go to that server, wherever it is. When the TV plays a file straight from it, the TV gets your sign-in for that server too.
+- **Your Jellyfin or Plex library.** Only if you add one: requests go to that server, wherever it is. When the TV plays a file straight from a Jellyfin server, the TV gets your sign-in for that server too.
+- **Your Plex account.** Only if you sign in to it: Rimokon asks plex.tv which servers you can reach and where they are. Your account lists Rimokon as a device.
 - **LG's Developer Mode.** Only if you save its token: checking and renewing it sends the token to LG.
 
 **Your microphone** is used only while you [talk to an Android TV](docs/using-beam.md#talking-to-an-android-tv). The sound goes to that TV, and is never saved or logged. What the TV does with it is up to the TV.

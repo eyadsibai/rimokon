@@ -24,7 +24,7 @@ func (p *queuePlayer) keep(c *item, at float64, ended bool) {
 	err := p.positions.seen(*c, p.on.of, at, p.on.length, ended)
 	p.kept(err)
 	if err == nil && c.fromStart { // asked for once: this is its place now
-		c.fromStart = false
+		c.fromStart, c.startAt = false, 0
 		p.saveQueue()
 	}
 }
