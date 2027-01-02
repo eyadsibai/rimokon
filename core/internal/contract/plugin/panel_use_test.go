@@ -85,6 +85,8 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 			"power title volume display remote cast setup refresh", "play", play, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-a-song", home(denOn, denOnly, with(cast("paused", 1, 1, 4), "Holiday.mp4", `A <b>song</b>","artist":"Some <i>people</i>`), noSpeaker), []string{"󰝚", "A <b>song</b> · Some <i>people</i>"},
 			"power title play volume display remote cast setup refresh", "", tv, true, "den · On · casting · A ‹b›song‹/b› · Some ‹i›people‹/i› · TV speakers 12"},
+		{"casting-live", home(denOn, denBedroom, with(cast("playing", 1, 1, 61), "Holiday.mp4", "The harbour's radio", `"live":false`, `"live":true`), noSpeaker), []string{"The harbour's radio", "Playing"},
+			"device power title play volume display remote cast setup refresh", "", play, true, "den · On · casting · The harbour's radio · TV speakers 12"},
 		{"only-stops", overBluetooth("playing"), []string{"This computer's sound", "Playing", "󰓛"},
 			"device power title stop volume display remote cast setup refresh", "", play, true, "den · On · casting · This computer's sound · TV speakers 12"},
 		{"only-stops-yet", overBluetooth("preparing"), []string{"This computer's sound", "Starting…", "󰓛"},
