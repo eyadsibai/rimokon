@@ -445,7 +445,7 @@ If LibreOffice shows your slides with other fonts than you're used to, save them
 
 **Several TVs.** At the start, every one of them has to show the first page. If somebody puts something else on one of them later, that TV is left to them and the others go on.
 
-Each page is made into a short silent video that the TV holds paused, and only the chosen TV can fetch it. The copies are removed at the end, your video queue and saved positions stay as they are, and you choose the TV's app or input again yourself.
+Each page is made into a silent video, and only the chosen TV can fetch it. The video plays for an hour, as many TVs put a screen saver over a paused one, and a page that's on for longer is loaded again. The copies are removed at the end, your video queue and saved positions stay as they are, and you choose the TV's app or input again yourself.
 
 This has been tried with simulated DLNA and Google Cast devices only. How a real TV shows the pages, and how long it holds one, still has to be checked.
 
@@ -652,7 +652,7 @@ On an LG TV, or an Android TV with [network debugging](#android-tv-network-debug
 
 ### Check the TV panel visually
 
-Run `rimokon test-screen` with the TV already on. Rimokon generates full-screen white, greys, red, green, blue, black and a moving gradient using FFmpeg. Type `next` or `prev` and press Enter to step through the patterns manually. The solid colours stay paused on the TV and the moving gradient plays for 30 seconds. Type `stop`, close stdin or press Ctrl-C to finish.
+Run `rimokon test-screen` with the TV already on. Rimokon generates full-screen white, greys, red, green, blue, black and a moving gradient using FFmpeg. Type `next` or `prev` and press Enter to step through the patterns manually. A solid colour stays on the TV for an hour at most, and the moving gradient plays for 30 seconds. Type `stop`, close stdin or press Ctrl-C to finish.
 
 The patterns help you look for burn-in, image retention, uneven areas and dead or stuck pixels. Rimokon cannot see what the physical panel displays and does not diagnose or repair it. This works with TVs that can receive DLNA or Google Cast video. Rimokon restores the previous app or input when the TV can report it (LG and supported Android TVs), but cannot restore the exact playback position or an unknown app. If you stop the check while a pattern is still loading and the TV shows an app that Rimokon can't place, it stops the pattern and leaves that app on. The other TVs stop the pattern and need you to select the previous input or app yourself. If another sender's video or a changed foreground app has replaced the pattern, Rimokon ends the check without interrupting it. If the TV no longer reports which video or app is active, Rimokon reports that uncertainty and only stops a pattern whose media URI it can still confirm.
 

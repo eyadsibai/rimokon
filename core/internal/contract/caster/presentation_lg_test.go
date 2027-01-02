@@ -17,7 +17,7 @@ func presentingLG(t *testing.T, load lg.Load) (*fixture, *lg.Sim) {
 	t.Helper()
 	f := bareFixture(t)
 	f.realMediaTools("ffmpeg", "ffprobe")
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: load})
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: load, Saver: 2 * time.Second})
 	must(t, err)
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"living", "lg", sim.Host()})
@@ -84,6 +84,24 @@ func TestPresentOnAnLGThatHoldsPlay(t *testing.T) {
 			mediaEqual(t, sim.State().DLNA.State, "STOPPED")
 		})
 	}
+}
+
+// A page stays on the screen for as long as somebody talks about it: a TV's screen saver covers a video that's been
+// paused for a while, a real LG's after 2 to 2.5 minutes, the simulated one's after 2 s here.
+func TestPresentedPagesStayOnTheScreen(t *testing.T) {
+	f, sim := presentingLG(t, lg.Load{})
+	p := f.Start("present", "living", filepath.Dir(photoPages(t)[0].path))
+	for _, page := range []string{"Page 1/2", "Page 2/2"} {
+		presentPage(t, f, p, page)
+		time.Sleep(3 * time.Second)
+		if st := sim.State().DLNA.State; p.Ended() || st != "PLAYING" || sim.Covered() {
+			t.Errorf("%s: 3 s later the TV is %s, covered: %v", page, st, sim.Covered())
+		}
+		p.Write("next\n")
+	}
+	p.Write("stop\n")
+	r := p.Wait()
+	r.Want(0, r.Out, "")
 }
 
 // An LG writes over a video that it has no sound for it, which hides the foot of a page.

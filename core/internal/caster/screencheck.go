@@ -17,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	"github.com/eyadsibai/rimokon/core/internal/shared/still"
 )
 
 type screenPattern struct {
@@ -36,34 +37,26 @@ var screenPatterns = []screenPattern{
 	{"Moving gradient (30 seconds)", "gradient.mp4", "gradients=c0=red:c1=blue:speed=0.01", true},
 }
 
-// A clip that's only a picture still has a sound track, of silence: a real LG writes over the foot of one without
-// it, for some seconds, that the video has no sound.
-var (
-	silence      = []string{"-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"}
-	silenceCodec = []string{"-c:a", "aac", "-b:a", "32k"}
-)
-
-// makeScreenPattern generates only Beam's fixed local patterns. Static clips
-// are paused once the TV has started showing the frame. The clip has time for
-// slow receivers to start without running to its end.
+// makeScreenPattern generates only Beam's fixed local patterns.
 func makeScreenPattern(ctx context.Context, dir string, p screenPattern) (string, error) {
 	path := filepath.Join(dir, p.file)
 	if _, err := os.Stat(path); err == nil {
 		return path, nil
 	}
-	duration := "60"
-	if p.moving {
-		duration = "30"
-	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	args := append([]string{"-nostdin", "-v", "error", "-filter_threads", "2", "-f", "lavfi", "-i",
-		p.source + ":s=1920x1080:r=12:d=" + duration}, silence...)
-	args = append(append(args, "-t", duration), silenceCodec...)
-	cmd := exec.CommandContext(ctx, "ffmpeg", append(args, "-c:v", "libx264", "-preset", "ultrafast",
-		"-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", path)...)
-	cmd.WaitDelay = time.Second
-	if err := cmd.Run(); err != nil {
+	var err error
+	if p.moving {
+		cmd := exec.CommandContext(ctx, "ffmpeg", slices.Concat([]string{"-nostdin", "-v", "error", "-filter_threads", "2",
+			"-f", "lavfi", "-i", p.source + ":s=1920x1080:r=12:d=30"}, still.Silence, []string{"-t", "30"}, still.SilenceCodec,
+			[]string{"-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", path})...)
+		cmd.WaitDelay = time.Second
+		err = cmd.Run()
+	} else {
+		err = still.Clip{FFmpeg: "ffmpeg", Dir: dir, File: p.file, Lasts: time.Hour,
+			Input: []string{"-f", "lavfi", "-i", p.source + ":s=1920x1080:r=2"}}.Make(ctx)
+	}
+	if err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
@@ -73,15 +66,14 @@ func makeScreenPattern(ctx context.Context, dir string, p screenPattern) (string
 }
 
 // screenCheckReceiver is a short foreground media session. It uses the same
-// DLNA and Cast clients as the queued caster, but exposes errors from stop and
-// pause because this command must be able to report failed cleanup.
+// DLNA and Cast clients as the queued caster, but exposes errors from stop
+// because this command must be able to report failed cleanup.
 type screenCheckReceiver struct {
 	load  func(context.Context, string, string) error
 	again func(context.Context) (bool, error) // gives the TV the clip once more, if its start hangs
 	told  func() string                       // what it answered to Play, to end "it didn't start" with
 	state func(context.Context) (string, float64, bool)
 	owns  func(context.Context) (bool, error)
-	pause func(context.Context) error
 	stop  func(context.Context) error
 	close func()
 }
@@ -116,19 +108,6 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			}
 			return true, nil
 		}
-		control := func(ctx context.Context, action string) error {
-			err := owned.Control(ctx, action)
-			switch {
-			case errors.Is(err, chromecast.ErrOwnedMediaReplaced):
-				return errScreenSuperseded
-			case errors.Is(err, chromecast.ErrOwnedMediaUnconfirmed):
-				return errScreenUncertain
-			case errors.Is(err, chromecast.ErrOwnedMediaFinished):
-				return errScreenFinished
-			default:
-				return err
-			}
-		}
 		return screenCheckReceiver{
 			load: func(ctx context.Context, title, url string) error {
 				asked := time.Now()
@@ -152,9 +131,20 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 				}
 				return text(st.Get("state")), number(st.Get("position")), st.Has("position")
 			},
-			owns:  ours,
-			pause: func(ctx context.Context) error { return control(ctx, "pause") },
-			stop:  func(ctx context.Context) error { return control(ctx, "stop") },
+			owns: ours,
+			stop: func(ctx context.Context) error {
+				err := owned.Control(ctx, "stop")
+				switch {
+				case errors.Is(err, chromecast.ErrOwnedMediaReplaced):
+					return errScreenSuperseded
+				case errors.Is(err, chromecast.ErrOwnedMediaUnconfirmed):
+					return errScreenUncertain
+				case errors.Is(err, chromecast.ErrOwnedMediaFinished):
+					return errScreenFinished
+				default:
+					return err
+				}
+			},
 			close: s.Close,
 		}, nil
 	}
@@ -169,16 +159,6 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			return false, errScreenUncertain
 		}
 		return uri == expected, nil
-	}
-	guarded := func(ctx context.Context, action func(context.Context) error) error {
-		ok, err := ours(ctx)
-		if err != nil {
-			return err
-		}
-		if !ok {
-			return errScreenSuperseded
-		}
-		return action(ctx)
 	}
 	var start *clipStart
 	var video dlna.Video
@@ -224,9 +204,17 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			at, known, _ := p.Position(ctx)
 			return state, float64(at), known
 		},
-		owns:  ours,
-		pause: func(ctx context.Context) error { return guarded(ctx, p.Pause) },
-		stop:  func(ctx context.Context) error { return guarded(ctx, p.Stop) },
+		owns: ours,
+		stop: func(ctx context.Context) error {
+			ok, err := ours(ctx)
+			if err != nil {
+				return err
+			}
+			if !ok {
+				return errScreenSuperseded
+			}
+			return p.Stop(ctx)
+		},
 		close: func() {},
 	}, nil
 }
@@ -483,33 +471,11 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 		if err := waitPattern(ctx, receiver, lg); err != nil {
 			return err
 		}
-		// Before the pause, which may not come: the clean-up goes by it
-		if foreground.Current != nil {
+		if foreground.Current != nil { // the clean-up goes by it
 			if app, err := foreground.Current(ctx); err == nil && app != "" {
 				apps = patternApps{ids: []string{app}}
 			} else if ctx.Err() == nil { // else it goes by what it knew as the pattern loaded
 				apps = patternApps{}
-			}
-		}
-		if !p.moving {
-			if err := receiver.pause(ctx); err != nil {
-				if ctx.Err() != nil {
-					return ctx.Err()
-				}
-				if errors.Is(err, errScreenFinished) {
-					touched = false
-					fmt.Fprintln(out, "The screen pattern finished; ending the check.")
-					return nil
-				}
-				if errors.Is(err, errScreenSuperseded) {
-					touched = false
-					superseded()
-					return nil
-				}
-				if errors.Is(err, errScreenUncertain) {
-					return err
-				}
-				return errors.New("the TV couldn't hold the solid pattern")
 			}
 		}
 		fmt.Fprintf(out, "%d/%d: %s\n", index+1, len(screenPatterns), p.title)

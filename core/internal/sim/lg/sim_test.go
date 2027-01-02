@@ -933,6 +933,30 @@ func TestBarShots(t *testing.T) {
 	shot("after a stop", 2)
 }
 
+// Its screen saver covers a video that's been paused for a while, until it plays on.
+func TestCovered(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true, Saver: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	askDMR(t, s, "SetAVTransportURI", "<CurrentURI>http://"+s.Host()+":9/a.mp4</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")
+	for _, c := range []struct {
+		action, args string
+		covered      bool
+	}{{"Play", "<Speed>1</Speed>", false}, {"Pause", "", true}, {"Play", "<Speed>1</Speed>", false}} {
+		askDMR(t, s, c.action, c.args)
+		if s.Covered() {
+			t.Errorf("covered right after %s", c.action)
+		}
+		time.Sleep(1100 * time.Millisecond)
+		if s.Covered() != c.covered {
+			t.Errorf("a second after %s: covered %v", c.action, !c.covered)
+		}
+	}
+}
+
 // A start that hangs holds its answer to Play and says it's loading, its clock running. The video plays once it's
 // loaded anew.
 func TestHangStarts(t *testing.T) {

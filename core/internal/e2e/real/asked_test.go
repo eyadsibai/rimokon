@@ -319,7 +319,7 @@ func TestWhereTheFilmGoesOn(t *testing.T) {
 		place, back int
 		ok          bool
 	}{
-		{at("PLAYING", 40, "PAUSED_PLAYBACK", 41, "TRANSITIONING", -1, "PAUSED_PLAYBACK", 0, "PLAYING", 0, "PLAYING", 41, "PLAYING", 42), 41, 41, true},
+		{at("PLAYING", 40, "PAUSED_PLAYBACK", 41, "message TRANSITIONING", -1, "message PLAYING", 0, "message PLAYING", 7, "PLAYING", 0, "PLAYING", 41, "PLAYING", 42), 41, 41, true},
 		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 41, "PLAYING", 38, "PLAYING", 39), 41, 38, true}, // it says where it was sent, then where it is
 		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 1, "PLAYING", 3, "PLAYING", 4), 41, 3, true},     // from the start
 		{at("PLAYING", 41, "PLAYING", 42), 42, -1, false},

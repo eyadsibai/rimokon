@@ -143,7 +143,11 @@ func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *
 	var shown, back time.Time
 	photographed := false
 	for time.Since(began) < 2*time.Minute {
+		link, _ := player.MediaURI(ctx)
 		state, second := tvClock(ctx, player)
+		if strings.HasSuffix(link, "/message.mp4") { // its clip has a clock too
+			state = "message " + state
+		}
 		samples = append(samples, timingSample{time.Since(began).Seconds(), state, second})
 		if shown.IsZero() && strings.Contains(p.output(), messageShows) {
 			shown = time.Now()

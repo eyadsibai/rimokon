@@ -231,6 +231,9 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		} else if action == "Stop" {
 			s.barGoes = time.Time{}
 		}
+		if action == "Pause" && from != "PAUSED_PLAYBACK" {
+			s.pausedAt = time.Now()
+		}
 		sound = s.listens(action, body, from, status, &reply)
 		if s.names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
 			reply = simkit.NameOther(reply, s.names)

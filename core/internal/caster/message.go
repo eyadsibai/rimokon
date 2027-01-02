@@ -235,12 +235,6 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		}
 		apps = patternApps{ids: []string{app}}
 	}
-	if err := r.pause(show); err != nil {
-		if show.Err() != nil {
-			return show.Err()
-		}
-		return errors.New("couldn't hold the message on the screen")
-	}
 	fmt.Fprintf(out, "Showing message for %s. Press Ctrl-C to clear it.\n", duration)
 	wait := time.NewTimer(duration)
 	defer wait.Stop()

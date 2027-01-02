@@ -131,6 +131,9 @@ type Options struct {
 	// Bar is how long its player has its bar over a video that starts, counted from when it says PLAYING.
 	// RealBar is a real LG's. BarShots counts the screenshots that have it.
 	Bar time.Duration
+	// Saver is how long its player holds a paused video until the TV's screen saver covers it. RealSaver is a real
+	// LG's. Covered says whether it does.
+	Saver time.Duration
 	// Gate, when there is one, stands before the ports a client uses (all but the control port).
 	Gate *simkit.Gate
 }
@@ -141,6 +144,10 @@ const RealOpens = 700 * time.Millisecond
 // RealBar is what a real LG took at most: its bar went 4.1 to 4.5 s after it answered Play and said PLAYING,
 // on 2027-01-02, whether the video was paused by then or not.
 const RealBar = 4500 * time.Millisecond
+
+// RealSaver is when a real LG had its screen saver, black with a clock, over a paused video: not yet after 2
+// minutes, and after 2.5, on 2027-01-02.
+const RealSaver = 2 * time.Minute
 
 // The faults of Options.PlayFault.
 const (
@@ -421,6 +428,7 @@ type Sim struct {
 	muteLanded     func()
 	captures       []capture
 	barGoes        time.Time // when its player's bar goes (Options.Bar)
+	pausedAt       time.Time // when its player was paused last (Options.Saver)
 	barShots       int
 	actions        []string // the SOAP actions of both DLNA services
 	sockets        map[*simkit.WS]string
@@ -730,6 +738,13 @@ func (s *Sim) BarShots() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.barShots
+}
+
+// Covered says whether the TV's screen saver is over the video that its player has (Options.Saver).
+func (s *Sim) Covered() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.opts.Saver > 0 && s.player.State().State == "PAUSED_PLAYBACK" && time.Since(s.pausedAt) >= s.opts.Saver
 }
 
 // HangStarts has the next n videos that are told to play from their beginning hang: its answer to Play comes
