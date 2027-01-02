@@ -9,6 +9,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
+	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 )
 
 // Libraries is the media libraries that beam library sets up, for the caster.
@@ -91,12 +92,16 @@ func headersObject(h http.Header) *py.Object {
 	return o
 }
 
-// libraryError keeps what a library's error says for the log, when the message names what that
-// mustn't.
+// libraryError keeps what a library's error says for the log, or one of the Plex account that it came with, when the message
+// names what that mustn't.
 func libraryError(err error) error {
 	var e *library.Error
 	if errors.As(err, &e) && e.ForLog != "" {
 		return &Error{e.Msg, e.ForLog}
+	}
+	var account *plextv.Error
+	if errors.As(err, &account) && account.Log != "" {
+		return &Error{account.Msg, account.Log}
 	}
 	return err
 }

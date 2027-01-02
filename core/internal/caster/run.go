@@ -19,6 +19,15 @@ type Error struct{ Message, LogMessage string }
 
 func (e *Error) Error() string { return e.Message }
 
+// forLog is what the log gets of err.
+func forLog(err error) string {
+	var named *Error
+	if errors.As(err, &named) && named.LogMessage != "" {
+		return named.LogMessage
+	}
+	return err.Error()
+}
+
 var errTimedOut = errors.New("timed out")
 
 // ran is how a program ended, and what it said.
