@@ -30,13 +30,14 @@ type grid struct {
 	by     int // the bottom row's y
 	// bottom keys. UP from one returns to the column you came down from; all but the
 	// space bar are entered from their first column. sideUp: after arriving sideways, UP
-	// lands on the key's first column (Plex); otherwise where it lands is unknown, so we
-	// step off the space bar first.
+	// lands on the key's first column; otherwise where it lands is unknown, so we
+	// step off the space bar first. upFirst: UP always lands there (Plex).
 	bottom     []bottomKey
 	ltr        bool
 	half       int
 	keyBg      int // a plain key's background shade, to recognise the grid
 	sideUp     bool
+	upFirst    bool
 	escapes    []escape // keys off the grid we can step back from
 	clearBelow int      // a Clear key this many DOWNs below backspace (Prime)
 	field      *box     // where the typed text shows: an OK is done when it changes
@@ -82,14 +83,22 @@ type layout struct {
 type gridAppInfo struct {
 	id, title string
 	layouts   []layout
+	before    []layout // its keyboard until the app got a new design
 }
 
 var latin = []string{"abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890"}
 
 var gridApps = func() []gridAppInfo {
-	plex := newGrid(latin, []int{62, 98, 134, 170, 206, 242}, []int{85, 121, 157, 193, 229, 265}, 301,
+	plex := newGrid(latin, []int{82, 118, 154, 190, 226, 262}, []int{80, 116, 152, 188, 224, 260}, 296,
+		[]bottomKey{{"space", 0, 1, 100}, {"bksp", 2, 3, 172}, {"clear", 4, 5, 244}}, true, 11, 54)
+	plex.upFirst, plex.field = true, &box{60, 28, 236, 52}
+	plex.escapes = []escape{{262, 40, 10, "DOWN", "filters"}}
+	for _, y := range []int{342, 382, 422, 462, 502} {
+		plex.escapes = append(plex.escapes, escape{262, y, 10, "UP", "earlier searches"})
+	}
+	oldPlex := newGrid(latin, []int{62, 98, 134, 170, 206, 242}, []int{85, 121, 157, 193, 229, 265}, 301,
 		[]bottomKey{{"bksp", 0, 1, 80}, {"space", 2, 3, 152}, {"clear", 4, 5, 224}}, true, 11, 69)
-	plex.sideUp, plex.field = true, &box{50, 28, 236, 60}
+	oldPlex.sideUp, oldPlex.field = true, &box{50, 28, 236, 60}
 	prime := newGrid(latin, []int{94, 127, 160, 193, 226, 259}, []int{86, 119, 152, 185, 218, 251}, 283,
 		[]bottomKey{{"space", 0, 3, 143}, {"bksp", 4, 5, 242}}, true, 10, 5)
 	prime.escapes = []escape{{114, 317, 10, "UP", "symbols"}, {208, 317, 10, "UP", "accents"}, {178, 344, 6, "UP", "clear"}}
@@ -100,9 +109,9 @@ var gridApps = func() []gridAppInfo {
 	en := newGrid(latin, []int{707, 744, 781, 818, 855, 892}, []int{121, 158, 195, 232, 269, 306}, 343,
 		[]bottomKey{{"toggle", 0, 0, 707}, {"space", 1, 4, 800}, {"bksp", 5, 5, 892}}, true, 12, 45)
 	return []gridAppInfo{
-		{"cdp-30", "Plex", []layout{{"en", plex}}},
-		{"amazon", "Prime Video", []layout{{"en", prime}}},
-		{"net.mbc.shahid-lgapp", "Shahid", []layout{{"ar", ar}, {"en", en}}},
+		{"cdp-30", "Plex", []layout{{"en", plex}}, []layout{{"en", oldPlex}}},
+		{"amazon", "Prime Video", []layout{{"en", prime}}, nil},
+		{"net.mbc.shahid-lgapp", "Shahid", []layout{{"ar", ar}, {"en", en}}, nil},
 	}
 }()
 
