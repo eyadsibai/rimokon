@@ -144,8 +144,11 @@ final class Store: ObservableObject {
     @Published private(set) var audioSnapshotRevision = 0
     private(set) var pipeTargetSupported = false
     private(set) var wakeTarget = ""
-    private var latestTVMuteToken: UUID?
-    private var pendingTVMutes: [UUID: TVAudioTarget] = [:]
+    private var asks: [Ask] = []              // those that wait, in order
+    private var underWay: [String: Ask] = [:] // by Ask.line
+    /// How long a press may wait: later than that it's dropped, and that's said (#760)
+    var pressLasts: TimeInterval = 1
+    private var audioHolds = 0   // moves on when a level or mute asked for before no longer says what's shown
     private var tvAudioRevision = 0
     private var powerHold: Date?    // after a power press, trust it over the TV for a while
 
@@ -154,10 +157,19 @@ final class Store: ObservableObject {
         return TVAudioTarget(id: tvID, endpoint: tvEndpoint)
     }
 
-    var volumeChangePending: Bool { volumeTask != nil }
+    var volumeChangePending: Bool { volumeTask != nil || holds(.level, on: nil) }
     var tvMuteInFlight: Bool {
         guard !hasSonos, let target = tvAudioTarget else { return false }
-        return pendingTVMutes.values.contains(target)
+        return holds(.mute, on: target)
+    }
+    /// A command for the volume or a key is on its way, or waits
+    var pressing: Bool { !asks.isEmpty || !underWay.isEmpty }
+
+    /// Whether a level or mute asked for here is what's shown, whatever that LG, or the TV or speaker shown, says.
+    private func holds(_ kind: Ask.Kind, on target: TVAudioTarget?) -> Bool {
+        let here = { [self] (to: TVAudioTarget?) in hasSonos || target == nil || to == target }
+        return (kind == .level && volumeTask != nil && here(pendingVolumeTarget))
+            || (asks + underWay.values).contains { $0.kind == kind && $0.holds == audioHolds && here($0.target) }
     }
 
     init(initialSpeakerID: String? = nil, pollWhenIdle: Bool = true) {
@@ -365,11 +377,11 @@ final class Store: ObservableObject {
         if speakerMode {
             if previousAudioTarget != nil { clearTVAudioHolds() }
             speakerOutput = selectedSpeakerID == reported.entry.id ? reported : nil
-            if volumeTask == nil {
+            if !volumeChangePending {
                 level = speakerOutput?.level ?? VolumeLevel(0)
-                muted = speakerOutput?.muted ?? false
                 volumeReachable = speakerOutput?.reachable ?? false
             }
+            if !holds(.mute, on: nil) { muted = speakerOutput?.muted ?? false }
             apps = []
             return
         }
@@ -383,17 +395,19 @@ final class Store: ObservableObject {
         let audioTarget = tvAudioTarget
         if audioTarget != previousAudioTarget || hasSonos != previouslyLinked { clearTVAudioHolds() }
         let audioIsCurrent = audioTarget == nil || audioTarget != previousAudioTarget || audioRevision == tvAudioRevision
-        let holdingVolume = volumeChangePending && (hasSonos || audioTarget == nil || pendingVolumeTarget == audioTarget)
-        if !holdingVolume {
+        if !holds(.level, on: audioTarget) {
+            let holdingMute = holds(.mute, on: audioTarget)
             if hasSonos, sonos.bool("reachable") {
-                level = reported.level; muted = reported.muted; volumeReachable = true
+                level = reported.level
+                if !holdingMute { muted = reported.muted }
+                volumeReachable = true
             } else if audioIsCurrent {
                 if reachable && stepVolumeOnly {
                     volumeReachable = true
                     muted = false // ECP does not report the mute state.
                 } else if reachable, tv["volume"] != nil {
                     level = VolumeLevel(tv)
-                    if !tvMuteInFlight { muted = tv.bool("muted") }
+                    if !holdingMute { muted = tv.bool("muted") }
                     volumeReachable = true
                 } else {
                     volumeReachable = false
@@ -410,7 +424,7 @@ final class Store: ObservableObject {
     func applyTVVolume(_ event: TVPipeVolume, from target: TVAudioTarget) {
         guard tvAudioTarget == target, !hasSonos else { return }
         tvAudioRevision += 1
-        if !volumeChangePending || pendingVolumeTarget != target { volume = event.level }
+        if !holds(.level, on: target) { volume = event.level }
         if !tvMuteInFlight { muted = event.muted }
         volumeReachable = true
     }
@@ -531,7 +545,8 @@ final class Store: ObservableObject {
 
     /// Runs `beam args...`, saying what it does meanwhile and why it failed after. changesTV: what's
     /// on the TV is another once it's done. then: what comes after, also when it failed.
-    func beam(_ args: [String], saying: String, changesTV: Bool = false, notice: String = "",
+    /// pressed: it's for a press of a key, and does nothing once that's too late.
+    func beam(_ args: [String], saying: String, changesTV: Bool = false, notice: String = "", pressed: Date? = nil,
               then: @escaping () -> Void = {}) {
         busy = saying
         lastError = ""
@@ -539,12 +554,12 @@ final class Store: ObservableObject {
         let revision = selectionRevision
         let change = changesTV ? beginChange() : nil
         Task {
-            let r = await Shell.run("beam", args, timeout: 120)
+            let r = await Shell.run("beam", args, timeout: 120, pressed: pressed)
             if let change { endChange(change) }
             guard revision == selectionRevision else { return }
             busy = ""
             if !r.ok {
-                failed(r.reason)
+                failed(pressFailed(r.reason, speaker: speakerOutput?.entry.brand))
             } else if !notice.isEmpty {
                 showNotice = notice
                 showNoticeClear = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
@@ -560,7 +575,6 @@ final class Store: ObservableObject {
     func newAction() {
         showNotice = ""
         showNoticeClear?.invalidate()
-        latestTVMuteToken = nil
         actionError.clear()
         actionErrorClear?.invalidate()
     }
@@ -587,20 +601,77 @@ final class Store: ObservableObject {
         newAction()
         if tvAudioTarget != nil && !hasSonos { tvAudioRevision += 1 }
         volume = value.rounded()
-        let words = ["vol", String(Int(volume))]
-        let args = speakerOutput?.args(words) ?? pinned(words, to: tvID)
+        let next = volumeAsk(.level, ["vol", String(Int(volume))])
         volumeTask?.cancel()
-        pendingVolumeTarget = hasSonos ? nil : tvAudioTarget
+        pendingVolumeTarget = next.target
         volumeTask = Task {
             try? await Task.sleep(nanoseconds: 150_000_000)
             guard !Task.isCancelled else { return }
-            let result = await Shell.run("beam", args, timeout: 20)
-            guard !Task.isCancelled else { return }
             volumeTask = nil
             pendingVolumeTarget = nil
-            if !result.ok { failed(result.reason) }
-            refresh(reconcile: true)
+            ask(next)
         }
+    }
+
+    // MARK: presses, one at a time (#760)
+
+    /// A command for the volume or a key. Those for one TV or speaker run one at a time, in the order they were
+    /// asked for. A press that waited too long is dropped; a level is no press, as the last one counts, whenever
+    /// it comes.
+    private struct Ask {
+        enum Kind { case level, mute, press }
+        let id = UUID()
+        let made = Date()
+        let kind: Kind
+        let args: [String]
+        let line: String             // one at a time for each of these
+        var target: TVAudioTarget?   // the LG it's for
+        var speaker: String?         // the brand, when it's for a speaker
+        let holds: Int
+        let selection: Int
+    }
+
+    private static let keys = "keys"   // Ask.line for the TV's keys
+
+    private func volumeAsk(_ kind: Ask.Kind, _ words: [String]) -> Ask {
+        let to = speakerOutput?.args([]) ?? pinned([], to: tvID)
+        return Ask(kind: kind, args: to + words, line: to.joined(separator: " "), target: hasSonos ? nil : tvAudioTarget,
+                   speaker: hasSonos ? speakerBrand : speakerOutput?.entry.brand, holds: audioHolds, selection: selectionRevision)
+    }
+
+    private func ask(_ next: Ask) {
+        // Of the levels that wait, and of mute and unmute, only the last one counts
+        if next.kind != .press { asks.removeAll { $0.kind == next.kind && $0.line == next.line } }
+        asks.append(next)
+        runNext(next.line)
+        guard next.kind != .level, asks.contains(where: { $0.id == next.id }) else { return }
+        Task {
+            try? await Task.sleep(nanoseconds: UInt64(pressLasts * 1_000_000_000))
+            dropLate()
+        }
+    }
+
+    private func runNext(_ line: String) {
+        guard underWay[line] == nil else { return }
+        dropLate()
+        guard let at = asks.firstIndex(where: { $0.line == line }) else { return }
+        let now = asks.remove(at: at)
+        underWay[line] = now
+        Task {
+            let r = await Shell.run("beam", now.args, timeout: 20, pressed: now.kind == .level ? nil : now.made)
+            underWay[line] = nil
+            let replaced = now.kind != .press && asks.contains { $0.kind == now.kind && $0.line == line }
+            if !r.ok, !replaced, now.selection == selectionRevision { failed(pressFailed(r.reason, speaker: now.speaker)) }
+            runNext(line)
+            if underWay[line] == nil && line != Store.keys { refresh(reconcile: true) }
+        }
+    }
+
+    private func dropLate() {
+        let late = asks.filter { $0.kind != .level && -$0.made.timeIntervalSinceNow >= pressLasts }
+        guard let last = late.last else { return }
+        asks.removeAll { ask in late.contains { $0.id == ask.id } }
+        if last.selection == selectionRevision { failed(pressFailed(lateReason, speaker: last.speaker)) }
     }
 
     // ECP has volume keys but no level, and a receiver's is in dB. Any other speaker keeps its own slider.
@@ -609,8 +680,8 @@ final class Store: ObservableObject {
     func nudgeVolume(_ delta: Double) {
         if stepVolumeOnly {
             guard volumeReachable, delta != 0 else { return }
-            let words = ["vol", delta > 0 ? "up" : "down"]
-            beam(speakerOutput?.args(words) ?? pinned(words, to: tvID), saying: "Volume…")
+            newAction()
+            ask(volumeAsk(.press, ["vol", delta > 0 ? "up" : "down"]))
         } else {
             setVolume(min(100, max(0, volume + delta)))
         }
@@ -619,33 +690,15 @@ final class Store: ObservableObject {
     func toggleMute() {
         guard !speakerMode || (speakerOutput?.reachable == true && volumeReachable) else { return }
         if stepVolumeOnly && !speakerMode && !hasSonos {   // ECP doesn't say whether it's muted
-            if volumeReachable { beam(tvArgs(["mute"]), saying: "Toggling mute…") }
+            guard volumeReachable else { return }
+            newAction()
+            ask(volumeAsk(.press, ["mute"]))   // the other way each time, so every one counts
             return
         }
         newAction()
         muted.toggle()
-        let words = [muted ? "mute" : "unmute"]
-        if let speakerOutput {
-            beam(speakerOutput.args(words), saying: muted ? "Muting…" : "Unmuting…")
-        } else if let target = tvAudioTarget, !hasSonos {
-            // Mute may wait for the TV to confirm. Track every outstanding
-            // request for this target, including rapid mute/unmute clicks.
-            let token = UUID()
-            let revision = selectionRevision
-            let args = pinned(words, to: target.id)
-            pendingTVMutes[token] = target
-            latestTVMuteToken = token
-            tvAudioRevision += 1
-            Task {
-                let result = await Shell.run("beam", args, timeout: 300)
-                pendingTVMutes.removeValue(forKey: token)
-                guard tvAudioTarget == target, !hasSonos else { return }
-                if revision == selectionRevision, latestTVMuteToken == token, !result.ok { failed(result.reason) }
-                refresh(reconcile: true)
-            }
-        } else {
-            Shell.fire("beam", pinned(words, to: tvID))
-        }
+        if tvAudioTarget != nil && !hasSonos { tvAudioRevision += 1 }
+        ask(volumeAsk(.mute, [muted ? "mute" : "unmute"]))
     }
 
     /// Screen Off (LG): the picture back, the sound as it was
@@ -679,8 +732,7 @@ final class Store: ObservableObject {
     }
 
     private func clearTVAudioHolds() {
-        pendingTVMutes.removeAll()
-        latestTVMuteToken = nil
+        audioHolds += 1
         if pendingVolumeTarget != nil {
             volumeTask?.cancel()
             volumeTask = nil
@@ -690,6 +742,7 @@ final class Store: ObservableObject {
 
     private func clearSelection() {
         clearTVAudioHolds()
+        asks.removeAll { $0.kind == .press }   // a level or mute still goes where it was asked for
         selectionRevision += 1
         volumeTask?.cancel()
         volumeTask = nil
@@ -731,7 +784,7 @@ final class Store: ObservableObject {
 
     func playSpeaker(_ action: String) {
         guard let args = speakerOutput?.transportArgs(action), speakerMode else { return }
-        beam(args, saying: action == "play" ? "Playing…" : "Pausing…")
+        beam(args, saying: action == "play" ? "Playing…" : "Pausing…", pressed: Date())
     }
 
     // MARK: who plays along with the speaker
@@ -795,7 +848,7 @@ final class Store: ObservableObject {
     }
     func tvKey(_ action: String) {
         newAction()
-        Shell.fire("beam", tvArgs(["tv", action]))
+        ask(Ask(kind: .press, args: tvArgs(["tv", action]), line: Store.keys, holds: audioHolds, selection: selectionRevision))
     }
     func setup() { Shell.inTerminal("\(Shell.which("rimokon") == nil ? "beam" : "rimokon") setup") }
 }

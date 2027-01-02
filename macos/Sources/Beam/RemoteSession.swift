@@ -72,6 +72,8 @@ final class RemoteSession: ObservableObject {
     private var flush: Timer?
     private var sentText = ""
     private var wanted = false
+    private var reconnect: Timer?
+    private var retrying = false            // it comes back by itself: these tries don't have a TV ask whether to pair
     // Whether to wake the TV is decided once per opening, on its first power report. After
     // that a TV turned off with the remote open stays off, and isn't woken again and again.
     private var wakeDecided = false
@@ -98,6 +100,7 @@ final class RemoteSession: ObservableObject {
 
     func start() {
         wanted = true
+        reconnect?.invalidate()
         guard pipe == nil || !(pipe?.running ?? false) else { return }
         cancelHold()
         nativeKeys.removeAll()
@@ -126,7 +129,7 @@ final class RemoteSession: ObservableObject {
                 args += ["--wake-on-open", "--wake-target=" + token]
             }
         }
-        p.start("beam", pipeArgs(args), stdin: true)
+        p.start("beam", pipeArgs(args), also: retrying ? ["RIMOKON_NO_PAIRING": "1"] : [:], stdin: true)
         guard p.running else { return }
         flush = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.flushPointer() }
@@ -137,6 +140,8 @@ final class RemoteSession: ObservableObject {
         cancelHold()
         if targetProtocol { discardLGInput() }
         wanted = false
+        retrying = false
+        reconnect?.invalidate()
         flush?.invalidate()
         flush = nil
         pipe?.stop()
@@ -228,7 +233,7 @@ final class RemoteSession: ObservableObject {
     /// A command the TV refused, said on stderr as the pipe goes on: "<tool> pipe: key: <why>"
     private func refused(_ line: String) {
         guard let why = pipeRefusal(line) else { return }
-        keyError = why
+        keyError = pressFailed(why)
         keyErrorClear?.invalidate()
         keyErrorClear = Timer.scheduledTimer(withTimeInterval: 5, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.keyError = "" }
@@ -251,6 +256,17 @@ final class RemoteSession: ObservableObject {
         tvInfo = true
         keyError = ""
         if code != 0 && wanted { error = reason.isEmpty ? "Lost the TV" : reason }
+        // 78: the settings need the user first. 127: there's no rimokon
+        guard wanted, code != 78, code != 127 else { return }
+        reconnect?.invalidate()
+        reconnect = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.wanted else { return }
+                self.retrying = true
+                self.wakeDecided = true   // a TV turned off meanwhile stays off
+                self.start()
+            }
+        }
     }
 
     func send(_ line: String) {

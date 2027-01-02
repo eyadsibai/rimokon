@@ -3,6 +3,7 @@
 package frontend
 
 import (
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
 // macFake is the rimokon that the Mac app's tests run (macos/Tests/AppTests): it writes down each
@@ -19,6 +21,12 @@ func macFake(t *testing.T) *contract.Home {
 	t.Helper()
 	h := contract.New(t)
 	h.Stub("rimokon", `printf '%s\n' "$*" >> "$HOME/calls"
+[ -z "$RIMOKON_PRESS" ] || printf '%s %s\n' "$RIMOKON_PRESS" "$*" >> "$HOME/presses"
+late() { # the TV doesn't take a press in time
+  [ -n "$RIMOKON_PRESS" ] && [ -e "$HOME/late" ] || return 0
+  echo 'rimokon: not sent, the TV is taking too long' >&2
+  exit 1
+}
 held() {
   [ -e "$HOME/hold-$1" ] || return 0
   : > "$HOME/held-$1"
@@ -55,14 +63,19 @@ case "$*" in
   *'apps --json') held apps
                    if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                    echo '{"checked": true, "apps": []}' ;;
-  *' mute') held mute ;;
+  *' mute') held mute; late ;;
+  *' unmute') late ;;
+  *'tv rew'|*'tv ff') held key; late ;;
+  *' vol '*) held vol; late ;;
   *'tv pipe'*)
     trap '' TERM # it takes what it was sent last, and ends with its stdin
+    printf '%s\n' "${RIMOKON_NO_PAIRING:-0}" >> "$HOME/pipes-not-pairing"
     if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit 1; fi
     if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
     held pipe
     echo '{"ready": true}'
     if [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
+    if [ -s "$HOME/pipe-drops" ]; then cat "$HOME/pipe-drops" >&2; fi
     echo $$ > "$HOME/pipe.pid"
     exec cat >> "$HOME/pipe-got"
     ;;
@@ -83,6 +96,12 @@ func TestMacFake(t *testing.T) {
 	h.File("status-code", "2", 0o600)
 	h.Run("rimokon", "status", "--json", "--target", "--remote-controls").Want(2, "", "")
 	h.Run("rimokon", "-t", "=living", "mute").Want(0, "", "")
+	h.File("late", "", 0o600)
+	h.Run("rimokon", "-t", "=living", "vol", "30").Want(0, "", "")
+	h.With("RIMOKON_PRESS=5x1").Run("rimokon", "-t", "=living", "vol", "up").Want(1, "", "rimokon: not sent, the TV is taking too long\n")
+	if got := written(t, h.Path("presses")); got != "5x1 -t =living vol up\n" {
+		t.Errorf("the presses are %q", got)
+	}
 	h.File("move-says", "moved\n", 0o600)
 	h.File("move-code", "1", 0o600)
 	h.Run("rimokon", "-t", "=living", "move", "=den").Want(1, "moved\n", "")
@@ -132,7 +151,8 @@ func TestMacFake(t *testing.T) {
 	if _, err := strconv.Atoi(strings.TrimSpace(string(pid))); err != nil {
 		t.Error(err)
 	}
-	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living move =den\n-t =living tv pipe --target\n" +
+	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living vol 30\n-t =living vol up\n" +
+		"-t =living move =den\n-t =living tv pipe --target\n" +
 		"-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
 		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ncast next\n"
 	if got := written(t, h.Path("calls")); got != want {
@@ -147,4 +167,12 @@ func written(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+// The app knows a dropped press by how the program says it.
+func TestMacKnowsADroppedPress(t *testing.T) {
+	source := written(t, contract.Repo("macos", "Sources", "Beam", "LineProcess.swift"))
+	if want := fmt.Sprintf("let lateReason = %q\n", keypress.ErrLate); !strings.Contains(source, want) {
+		t.Errorf("LineProcess.swift has no %s", want)
+	}
 }

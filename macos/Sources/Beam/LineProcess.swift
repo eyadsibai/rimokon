@@ -53,14 +53,15 @@ final class LineProcess {
 
     /// With `stdin`, write() sends it lines; with `input`, that goes to its stdin,
     /// which is then closed (a search, kept out of `args`: see Shell.run).
-    func start(_ tool: String, _ args: [String], stdin: Bool = false, input: String? = nil) {
+    /// `also` goes in its environment.
+    func start(_ tool: String, _ args: [String], also: [String: String] = [:], stdin: Bool = false, input: String? = nil) {
         stop()
         let run = self.run
         let out = Pipe(), err = Pipe()
         let inPipe = stdin || input != nil ? Shell.inputPipe() : nil
         let child: Child
         do {
-            child = try Child.spawn(tool, args, stdin: inPipe, stdout: out, stderr: err)
+            child = try Child.spawn(tool, args, also: also, stdin: inPipe, stdout: out, stderr: err)
         } catch {
             // Nothing started, so there is nothing to wait for.
             onExit(127, "\(tool): \(error.localizedDescription)")
@@ -150,6 +151,15 @@ final class LineProcess {
     }
 
     deinit { stop() }
+}
+
+/// Why a press failed, as its command or the TV's pipe says it. A dropped one is said in the same
+/// words everywhere; of a speaker's, nothing about a TV: there may be none.
+let lateReason = "not sent, the TV is taking too long"
+func pressFailed(_ why: String, speaker: String? = nil) -> String {
+    guard why.hasSuffix(lateReason) else { return why }
+    guard let speaker else { return "Not sent, the TV is taking too long" }
+    return "\(speaker.isEmpty ? "The speaker" : speaker) didn't answer"
 }
 
 /// Why, in a pipe's "<tool> pipe: <command>: <why>" line (a command the TV refused, said on

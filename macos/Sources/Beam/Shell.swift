@@ -18,6 +18,11 @@ enum Shell {
         return env
     }
 
+    /// For a command that's run for a press made then: once that's too late, the command does nothing and says so.
+    static func press(made: Date) -> [String: String] {
+        ["RIMOKON_PRESS": "\(max(0, Int(Date().timeIntervalSince(made) * 1000)))x1"]
+    }
+
     /// The full path of a command on our PATH, or nil.
     static func which(_ name: String, searchPath: String = Shell.path) -> String? {
         if name == "beam", let preferred = which("rimokon", searchPath: searchPath) { return preferred }
@@ -62,14 +67,16 @@ enum Shell {
     ///
     /// `input` goes to its stdin: a link, a path or a search goes there (with
     /// `--stdin`), never in `args`, which any program on the Mac can read (ps).
-    static func run(_ tool: String, _ args: [String], timeout: TimeInterval = 60, input: String? = nil) async -> Result {
+    /// `pressed`: when the key it's run for was pressed (press(made:)).
+    static func run(_ tool: String, _ args: [String], timeout: TimeInterval = 60, input: String? = nil,
+                    pressed: Date? = nil) async -> Result {
         await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let out = Pipe(), err = Pipe()
                 let inPipe = input == nil ? nil : Shell.inputPipe()
                 let child: Child
                 do {
-                    child = try Child.spawn(tool, args, stdin: inPipe, stdout: out, stderr: err)
+                    child = try Child.spawn(tool, args, also: pressed.map(press) ?? [:], stdin: inPipe, stdout: out, stderr: err)
                 } catch {
                     continuation.resume(returning: Shell.logged(tool, args, Result(status: 127, out: "", err: "\(tool): \(error.localizedDescription)")))
                     return

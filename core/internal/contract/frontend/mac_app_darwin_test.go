@@ -22,7 +22,7 @@ func TestMacApp(t *testing.T) {
 	h := macFake(t)
 	macAppTests(t, h, contract.Repo("macos", "Sources", "Beam"))
 	p := h.Program("app-tests")
-	h.Within(150*time.Second, "the Mac app's tests", p.Ended)
+	h.Within(240*time.Second, "the Mac app's tests", p.Ended)
 	if r := p.Wait(); r.Code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", r.Code, r.Out, r.Err)
 	}

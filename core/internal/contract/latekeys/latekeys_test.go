@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 // Package latekeys is for what becomes of key presses while a TV doesn't answer (#760): the whole
 // program is run with a simulated TV behind a gate (simkit.Gate) that holds what the TV says, or all
@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -42,6 +43,14 @@ func heldClient(args []string) int {
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
+}
+
+// controls says whether this system has TVs of that kind: HDMI-CEC needs Linux.
+func controls(kind string) bool { return kind != "cec" || runtime.GOOS == "linux" }
+
+// kinds is those of all that it has.
+func kinds(all ...string) []string {
+	return slices.DeleteFunc(all, func(k string) bool { return !controls(k) })
 }
 
 // got is what reached the TV: the keys in order (volume steps too, however they came), and the text.

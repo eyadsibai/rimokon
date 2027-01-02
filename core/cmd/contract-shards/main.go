@@ -42,6 +42,7 @@ var seconds = map[string]int{
 	"frontend":       2,
 	"infokey":        3,
 	"lastact":        2,
+	"latekeys":       240, // not measured on a Mac yet: 105 s on Linux with two CPUs and one address
 	"lg":             431,
 	"library":        18,
 	"logs":           1,

@@ -1,4 +1,4 @@
-//go:build linux
+//go:build linux || darwin
 
 package latekeys
 
@@ -22,6 +22,9 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 		"roku":      {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 	}
 	for kind, all := range commands {
+		if !controls(kind) {
+			continue
+		}
 		for _, args := range all {
 			t.Run(kind+"/"+strings.Join(args, " "), func(t *testing.T) {
 				t.Parallel()
@@ -61,7 +64,7 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 
 // Volume presses that waited together are one command, over one connection.
 func TestOneCommandForSeveralVolumePresses(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "samsung", "cec", "roku"} {
+	for _, kind := range kinds("lg", "androidtv", "samsung", "cec", "roku") {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)

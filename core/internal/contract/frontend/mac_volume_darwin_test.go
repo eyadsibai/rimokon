@@ -68,7 +68,7 @@ case "$*" in
     fi
     if [ -f "$HOME/watch-new-unmute" ]; then
       rm "$HOME/watch-new-unmute"
-      "$HOME/install/bin/beam" "$@" || exit $?
+      env -u RIMOKON_PRESS "$HOME/install/bin/beam" "$@" || exit $? # however long it had to wait
       touch "$HOME/new-unmute-done"
       exit 0
     fi
@@ -228,8 +228,12 @@ fi`)
 	h.File("old-mute-ready", "ready", 0o600)
 	awaitFile("old-mute-waiting")
 	h.File("old-mute-held", "held", 0o600)
-	awaitFile("new-unmute-done")
+	await("NEW_UNMUTE")
+	if _, err := os.Stat(h.Path("new-unmute-done")); err == nil {
+		t.Fatal("the unmute overtook the mute before it")
+	}
 	h.File("release-old-mute", "release", 0o600)
+	awaitFile("new-unmute-done")
 	await("RECONCILE")
 	h.File("hold-reconcile", "hold", 0o600)
 	h.File("reconcile-ready", "ready", 0o600)
