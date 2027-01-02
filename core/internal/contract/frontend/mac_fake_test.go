@@ -4,6 +4,17 @@ package frontend
 
 import "testing"
 
+// Why a command for the cast failed, for macos/Tests/AppTests/CastSaysTests.swift.
+func TestMacFakesACastThatFails(t *testing.T) {
+	h := macFake(t)
+	for why, code := range map[string]int{"rimokon: the TV didn't take the jump\n": 1, "": 0} {
+		h.File("cast-fails", why, 0o600)
+		for _, args := range [][]string{{"cast", "seek", "+10"}, {"-t", "=living", "cast", "toggle"}, {"cast", "play", "--stdin"}, {"-t", "=living", "cast", "play", "--stdin"}} {
+			h.Run("rimokon", args...).Want(code, "", why)
+		}
+	}
+}
+
 // The stand-in's libraries, a media server's pages, and what a command was given on its stdin: for the Cast window's cases
 // in macos/Tests/AppTests/CastWindowTests.swift.
 func TestMacFakesLibraries(t *testing.T) {

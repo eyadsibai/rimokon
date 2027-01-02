@@ -20,6 +20,6 @@ Only the existing playback checks in `player_follow.go` and
 YouTube app that it plays the video (`own_app.go`). A launch
 acknowledgement on its own is insufficient. Unnamed targets and unavailable storage are skipped.
 
-See [the user guide](../../../../docs/using-beam.md#subtitle-timing-and-recent-plays)
+See [the user guide](../../../../docs/using-beam.md#recent-plays)
 for the recording controls. The command exposes no replay action. Any future
 replay must verify the exact device and library identity before dispatch.

@@ -117,10 +117,6 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 	leader, steps := s.groups.together(s.named)
 	if !stands && len(steps) > 0 {
 		rec = &record{Before: s.groups, Leader: leader, Key: p.groups, Earlier: h.record()}
-		if rec.Earlier != nil { // which rooms are together there is this one's doing from now on
-			rec.Earlier = rec.Earlier.copy()
-			rec.Earlier.Joined = nil
-		}
 		for _, id := range s.named {
 			rec.Rooms = append(rec.Rooms, Room{ID: id, Speaker: s.configs[id]})
 		}
@@ -170,6 +166,7 @@ func (h *House) step(ctx context.Context, s *seen, rec *record, do step) error {
 	if rec.Doing, rec.From = do.room, s.groups.with(do.room); !slices.Contains(rec.Moved, do.room) {
 		rec.Moved = append(rec.Moved, do.room)
 	}
+	rec.Earlier = rec.Earlier.parted(s.groups, do.room)
 	if err := h.keep(rec.copy()); err != nil {
 		return err
 	}
@@ -278,6 +275,7 @@ func (h *House) restore(ctx context.Context) *Back {
 			return &Back{Err: err}
 		}
 	}
+	rec.seen(s.groups)
 	h.quiet(ctx, s)
 	has, _ := h.has(ctx, s, rec.Moved)
 	steps, but := s.groups.back(rec, has)
@@ -296,11 +294,11 @@ func (h *House) restore(ctx context.Context) *Back {
 			now = s.groups
 			continue
 		}
+		rec = rec.parted(s.groups, do.room)
 		rec.Doing, rec.From = do.room, s.groups.with(do.room)
 		if wrong := errors.Join(h.keep(rec.copy()), ctx.Err()); wrong != nil {
 			return &Back{Err: wrong}
 		}
-		rec.Joined = without(rec.Joined, []string{do.room})
 		if wrong := s.does(ctx, do); wrong != nil {
 			if err, failed = wrong, append(failed, do.room); ctx.Err() != nil {
 				return &Back{Err: ctx.Err()}
@@ -309,6 +307,7 @@ func (h *House) restore(ctx context.Context) *Back {
 				return &Back{Err: wrong}
 			}
 			now = s.groups
+			rec.seen(now)
 			continue
 		}
 		if last := !slices.ContainsFunc(steps[i+1:], func(o step) bool { return o.room == do.room }); last {
@@ -320,6 +319,7 @@ func (h *House) restore(ctx context.Context) *Back {
 		}
 	}
 	back := &Back{Words: but.words(s.called)}
+	rec.Earlier = rec.Earlier.forgets(slices.Concat(but.taken, but.used))
 	if len(failed) > 0 {
 		rec.Moved, rec.Doing, rec.From = failed, "", nil
 		back.Err = errors.Join(err, h.keep(rec))

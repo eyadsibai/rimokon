@@ -469,6 +469,7 @@ final class RemoteSession: ObservableObject {
         let dx = pendingX.rounded(.towardZero), dy = pendingY.rounded(.towardZero)
         if dx != 0 || dy != 0 {
             cancelHold()
+            clearTalk()
             pipe?.write("move \(Int(dx)) \(Int(dy))")
             pendingX -= dx
             pendingY -= dy

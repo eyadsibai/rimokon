@@ -311,8 +311,11 @@ func (s *Sim) reads(ctx context.Context, src source, size *int64, begins func())
 		}
 	}
 	from, good := int64(0), http.StatusOK
-	if *size > 0 && src.length > 0 && src.at > 0 {
-		from, good = int64(float64(*size)*src.at.Seconds()/src.length.Seconds()), http.StatusPartialContent
+	if *size > 0 && src.length > 0 {
+		from = int64(float64(*size) * src.at.Seconds() / src.length.Seconds())
+	}
+	if from > 0 {
+		good = http.StatusPartialContent
 	}
 	resp, f, err := s.ask(ctx, "GET", link, from)
 	if err != nil {

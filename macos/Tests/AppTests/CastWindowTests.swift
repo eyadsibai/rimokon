@@ -42,6 +42,43 @@ extension AppTests {
         }
     }
 
+    /// Why a cast failed is in the window, also before there's a title, and so is what the TV doesn't do while it plays. Each of
+    /// several TVs has its own reason. The caster says its line again and again: that leaves why something asked for here didn't
+    /// work, and another cast that begins ends it (#903).
+    @MainActor
+    static func whyACastFailed() async throws {
+        let (shown, caster) = try await castWindow()
+        defer { shown.close() }
+        for (title, why) in [("", "Lost the TV"), ("Ferries", "The TV refused the video")] {
+            Fake.cast(["state": "error", "title": title, "message": why])
+            try await until("why a cast failed", in: shown) { caster.title == title && shown.reads(why) }
+        }
+        Fake.cast(["state": "playing", "title": "Ferries", "message": "The TV shows no subtitles"])
+        try await until("what the TV doesn't do", in: shown) { shown.reads("The TV shows no subtitles") }
+        let group = [["name": "den", "state": "error", "message": "It's turned off"], ["name": "attic", "state": "error", "message": "It's full"]]
+        Fake.cast(["state": "error", "message": "No TV could play it", "group": group])
+        for why in ["No TV could play it", "It's turned off", "It's full"] {
+            try await until("why it failed on each TV", in: shown) { shown.reads(why) }
+        }
+
+        let says = { (state: String, position: Int) in Fake.cast(["state": state, "title": "Boats", "position": position, "duration": 600]) }
+        says("playing", 1)
+        try await until("another film") { caster.position == 1 }
+        caster.cast(["play"], ["/films/Ferr\nies.mp4"])
+        let refused = caster.error
+        says("playing", 2)
+        try await until("the caster's next line") { caster.position == 2 }
+        try check(!refused.isEmpty && caster.error == refused, "with the caster's next line it says \(caster.error), and not \(refused)")
+        try await until("why it isn't cast", in: shown) { shown.reads(refused) }
+        says("preparing", 3)
+        try await until("another cast") { caster.position == 3 }
+        try check(caster.error.isEmpty, "another cast leaves \(caster.error)")
+        caster.cast(["add"], ["/films/Ferr\nies.mp4"])
+        says("preparing", 4)
+        try await until("how far that is") { caster.position == 4 }
+        try check(caster.error == refused, "while a cast begins it says \(caster.error), and not \(refused)")
+    }
+
     /// A media server's folder has a name to open it by, and nothing to play: it opens, a page at a time, and the way back goes
     /// to the page that it's on. All that's in it is cast where somebody asks for that. Nor does such a server say what's new.
     @MainActor

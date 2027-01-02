@@ -80,7 +80,7 @@
  <div class="wrap">
   <h2 id="can">What you can do</h2>
   <dl class="does">{{range .P.Can}}
-   <div><dt><code>{{.Run}}</code></dt><dd>{{words .Text}}</dd></div>{{end}}
+   <div><dt>{{code .Run}}</dt><dd>{{words .Text}}</dd></div>{{end}}
   </dl>{{with .P.Cant}}
   <h3 id="cant">What it can’t do</h3>
   <ul class="nots">{{range .}}
