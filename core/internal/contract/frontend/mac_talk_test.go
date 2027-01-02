@@ -3,8 +3,10 @@
 package frontend
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -79,5 +81,33 @@ func TestMacFakeSaysMoreLater(t *testing.T) {
 	p.Wait().Want(0, began, "")
 	if got := written(t, h.Path("pipe-got")); got != "release VOICE\nit had time\n" || p.Lasted() < 2500*time.Millisecond {
 		t.Errorf("it got %q, and ended after %v", got, p.Lasted())
+	}
+}
+
+// The pictures of CI show that too: with the file listens among them, the stand-in's TV is one that listens, and does as
+// soon as the key for it is down.
+func TestMacPicturesOfTalking(t *testing.T) {
+	h := contract.New(t)
+	h.File("bin/stand-in", read(t, "macos", "ci-stub", "rimokon"), 0o755)
+	h.File("listens", "", 0o600)
+	h = h.With("SHOTS=" + h.Path())
+	var status struct {
+		TV struct{ ID, Backend string }
+	}
+	r := h.Run("stand-in", "status", "--json", "--target")
+	if err := json.Unmarshal([]byte(r.Out), &status); err != nil || status.TV.Backend != "androidtv" {
+		t.Fatalf("%v: %q", err, r.Out)
+	}
+	r = h.Input("hold HOME\nrelease HOME\nhold VOICE\nrelease VOICE\n").Run("stand-in", "-t", "="+status.TV.ID, "tv", "pipe")
+	var ready struct {
+		Ready bool
+		Holds []string `json:"hold_keys"`
+	}
+	lines := strings.Split(r.Out, "\n")
+	if err := json.Unmarshal([]byte(lines[1]), &ready); err != nil || !ready.Ready || !slices.Contains(ready.Holds, "VOICE") {
+		t.Errorf("%v: the pipe begins with %q", err, lines)
+	}
+	if strings.Count(r.Out, `"talk"`) != 1 || !strings.Contains(r.Out, "\n"+`{"talk":"listening"}`+"\n") {
+		t.Errorf("the pipe says %q", r.Out)
 	}
 }
