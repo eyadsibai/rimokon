@@ -249,6 +249,7 @@ No title has been tried on a real one of these either. Ask the TV's owner first,
 | Android TV | A Netflix film and a Netflix series, from their title pages, and a YouTube video. Once without network debugging and once with it. Then the film again with the TV in standby | The title's page, or the title playing. An app's first page, a search or a choice of profiles alone counts as app only |
 | Roku | A Netflix film with `--kind movie`, a series with `--kind series` and an episode's watch link with `--kind episode`, a Disney+ film's `/video/` link with `--kind movie`, and a YouTube video | The same |
 | Samsung | A YouTube video | The same. Note the version of Tizen: the newest is said to ignore titles |
+| Fire TV | A YouTube video. Then the same with the TV asleep | The same. A Fire TV that's asleep should turn on first |
 | Each of them | A Disney+ title from a `/browse/` link, one from Prime Video, one from Shahid and one from Plex | The right app opens, and Rimokon says that it doesn't know a way yet |
 
 Record the TV's model, the versions of its system and of the app, what came up and Rimokon's reply, without links or account details. Put the result into [the table](design/saved-shows-756.md#what-the-tv-is-asked-for). That page also has [other forms to try](design/saved-shows-756.md#try-it-on-your-tv).
@@ -580,6 +581,7 @@ Each time you should see the same answer as before, after a few seconds, and the
 | Chromecast | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that device |
 | Another DLNA TV, while it's on | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that TV |
 | Roku | `rimokon tv key HOME` | The Roku's home screen |
+| Fire TV | `rimokon tv key HOME` | The Fire TV's Home screen, and no question about this computer |
 | Sonos, HEOS or MusicCast | `rimokon -s <name> vol` | |
 | Denon or Marantz with IP Control | `rimokon -s <name> vol` | |
 | Any of them, with a `config.toml` that Rimokon can't change (home-manager's, say) | The same command, twice | The second answer comes as quickly as before the move. `rimokon doctor` names the new address, for your config. Once it's there, `rimokon doctor` doesn't say so any more |
