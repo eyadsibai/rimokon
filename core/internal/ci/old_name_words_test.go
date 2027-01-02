@@ -41,8 +41,6 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"core/internal/tvpages/tvpages.go", `whether to allow “Beam”, Rimokon.s old name|on the TV and remove Beam\.`, "the name in a Samsung TV's question and list of devices"},
 	{"core/internal/drivers/cec/client.go", `^Beam$`, "the name this computer has over HDMI-CEC"},
 	{"core/internal/shared/youtube/lounge.go", `^Beam$`, "the name YouTube on the TV knows"},
-	{"core/internal/shared/library/fetch.go", `^Beam$`, "the name in a Jellyfin or Plex server's list of devices"},
-	{"core/internal/cli/library.go", `called Beam there`, "the name in Jellyfin's list of devices"},
 	{"core/internal/shared/castv2/conn.go", `^Beam$`, "an identifier in the Cast protocol"},
 	{"", `User-Agent: [Bb]eam`, "an identifier in HTTP"},
 	{"core/internal/caster/handlers.go", `Basic realm="beam"`, "an identifier in HTTP, which ffmpeg answers"},

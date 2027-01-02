@@ -572,7 +572,7 @@ func lastWatchedFirst(lists [][]library.Row) (rows []library.Row) {
 func (b *beam) askEach(ctx context.Context, cmd string, libs []library.Library, query string, limit int) (rows []library.Row, failed error) {
 	lists := make([][]library.Row, 0, len(libs))
 	for _, l := range libs {
-		if cmd == "continue" && l.Kind == "dlna" && len(libs) > 1 {
+		if cmd == "continue" && l.Kind == library.DLNAKind && len(libs) > 1 {
 			continue // it knows nothing of who watched what
 		}
 		found, err := browse(ctx, l, cmd, query, limit)
