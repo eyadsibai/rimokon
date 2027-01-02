@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -99,6 +100,8 @@ func (w *youtubeWait) chooseAccount(ctx context.Context, link *youtube.Link, loa
 	case err == nil:
 		w.say("chose " + config.AccountWords(w.d.conf.account) + " in YouTube on the TV")
 	case errors.As(err, &w.theirs):
+		// The remotes say only that the video waits
+		rimokonlog.LogSafe("rimokon", "WARN", "lg: youtube_account: "+err.Error(), "")
 		if asked { // else it's said if the video waits
 			w.waits()
 		}

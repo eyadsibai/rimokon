@@ -93,6 +93,9 @@ func TestYouTubeAccount_InDoubt(t *testing.T) {
 			h.sim.Set(to{"youtube_plays": nil, "remote": []string{"LEFT", "LEFT", "LEFT", "ENTER"}})
 			p.Wait().Want(0, c.why+pickAccount, "")
 			h.wantChosen("1", c.keys)
+			if why, log := strings.TrimSuffix(c.why, "; "), h.read("state/beam/beam.log"); !strings.Contains(log, why) || strings.Contains(log, " WARN ") != (why != "") {
+				t.Errorf("want %q in the log:\n%s", why, log)
+			}
 		})
 	}
 }
