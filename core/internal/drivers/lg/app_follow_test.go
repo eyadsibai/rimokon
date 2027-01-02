@@ -43,7 +43,7 @@ func followedTV(t *testing.T, opts lgsim.Options) (*lgsim.Sim, device.AppLink) {
 	return sim, link
 }
 
-func setTV(t *testing.T, sim *lgsim.Sim, changes map[string]any) {
+func changeTV(t *testing.T, sim *lgsim.Sim, changes map[string]any) {
 	t.Helper()
 	if err := sim.Set(changes); err != nil {
 		t.Fatal(err)
@@ -79,15 +79,15 @@ func TestWhatTheAppOnAnLGPlays(t *testing.T) {
 	film := func(state, id string) map[string]any {
 		return map[string]any{"app": "netflix", "state": state, "id": id}
 	}
-	setTV(t, sim, map[string]any{"app": "netflix"})
+	changeTV(t, sim, map[string]any{"app": "netflix"})
 	if now := playsNow(t, link); now != nil {
 		t.Errorf("Netflix shows its list, and it plays %+v", now)
 	}
-	setTV(t, sim, map[string]any{"playing": film("loaded", "_1")})
+	changeTV(t, sim, map[string]any{"playing": film("loaded", "_1")})
 	if now := playsNow(t, link); now == nil || now.State != "starting" {
 		t.Errorf("a film is loaded, and it's %+v", now)
 	}
-	setTV(t, sim, map[string]any{"playing": film("playing", "_1")})
+	changeTV(t, sim, map[string]any{"playing": film("playing", "_1")})
 	was := playsNow(t, link)
 	if was == nil || *was != (device.Playing{App: "netflix", ID: "_1", State: "playing", Position: -1}) {
 		t.Fatalf("a film plays, and it's %+v", was)
@@ -97,22 +97,22 @@ func TestWhatTheAppOnAnLGPlays(t *testing.T) {
 	}
 
 	// The screen saver comes by itself over what's paused. It's the same film behind it, which plays on.
-	setTV(t, sim, map[string]any{"power": "Screen Saver"})
+	changeTV(t, sim, map[string]any{"power": "Screen Saver"})
 	if now := playsNow(t, link); now == nil || now.State != "paused" || now.ID != "_1" {
 		t.Errorf("behind the screen saver, it's %+v", now)
 	}
 	tellApp(t, link, true)
 
 	// Something else is on by then
-	setTV(t, sim, map[string]any{"playing": film("paused", "_2")})
+	changeTV(t, sim, map[string]any{"playing": film("paused", "_2")})
 	if now := playsNow(t, link); now == nil || now.ID == was.ID {
 		t.Errorf("another film is paused, and it's %+v", now)
 	}
-	setTV(t, sim, map[string]any{"app": "com.webos.app.home"})
+	changeTV(t, sim, map[string]any{"app": "com.webos.app.home"})
 	if now := playsNow(t, link); now != nil {
 		t.Errorf("on the Home screen, it plays %+v", now)
 	}
-	setTV(t, sim, map[string]any{"power": "Screen Saver"})
+	changeTV(t, sim, map[string]any{"power": "Screen Saver"})
 	if now := playsNow(t, link); now != nil {
 		t.Errorf("the screen saver is over the Home screen, and it plays %+v", now)
 	}
@@ -163,7 +163,7 @@ func TestAnOlderLGSaysWhatYouTubePlays(t *testing.T) {
 	}
 	serveLounge(t, f)
 	sim, link := followedTV(t, lgsim.Options{})
-	setTV(t, sim, map[string]any{"app": "netflix"})
+	changeTV(t, sim, map[string]any{"app": "netflix"})
 	if now := playsNow(t, link); now != nil || f.tokens != 0 {
 		t.Errorf("Netflix is on, and it plays %+v, with %d links to YouTube", now, f.tokens)
 	}
@@ -180,7 +180,7 @@ func TestAnOlderLGSaysWhatYouTubePlays(t *testing.T) {
 		t.Errorf("paused, it's %+v", now)
 	}
 	tellApp(t, link, true)
-	setTV(t, sim, map[string]any{"app": "netflix"})
+	changeTV(t, sim, map[string]any{"app": "netflix"})
 	if now := playsNow(t, link); now != nil {
 		t.Errorf("Netflix is on again, and it plays %+v", now)
 	}
@@ -196,7 +196,7 @@ func TestAnOlderLGSaysWhatYouTubePlays(t *testing.T) {
 func TestAnOlderLGWhoseYouTubeDoesntAnswer(t *testing.T) {
 	serveLounge(t, &fakeLounge{})
 	sim, link := followedTV(t, lgsim.Options{})
-	setTV(t, sim, map[string]any{"app": youtubeApp})
+	changeTV(t, sim, map[string]any{"app": youtubeApp})
 	if now, err := link.Now(t.Context()); err == nil {
 		t.Errorf("it plays %+v", now)
 	}
