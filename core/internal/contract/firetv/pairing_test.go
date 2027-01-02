@@ -53,12 +53,16 @@ func TestACommandPairs(t *testing.T) {
 	h.keys(19)
 }
 
-// Status never has the TV ask: it's asked again and again by the remotes.
+// Status never has the TV ask: it's asked again and again by the remotes. Nor does what else the bar, the apps and
+// the phone's page do by themselves, or a remote that connects again (RIMOKON_NO_PAIRING).
 func TestStatusNeverAsks(t *testing.T) {
 	h := unpaired(t, map[string]any{"prompt": sim.Allowed})
 	h.Run("rimokon", "tv", "status").WantMatch(1, `(?s).*`, `(?s).*hasn't allowed this computer yet\. Run: rimokon -t den pair.*`)
 	h.Run("rimokon", "status", "--all").WantMatch(0, `(?s).*\nden +firetv +no answer .*\n`, "") // as for every kind
-	h.Run("rimokon", "status", "--json").WantMatch(0, `(?s).*`, "")
+	for _, args := range [][]string{{"status", "--json"}, {"status", "--all", "--json"}, {"apps", "--json", "--refresh"}, {"apps", "--all", "--json"}} {
+		h.Run("rimokon", args...)
+	}
+	h.With("RIMOKON_NO_PAIRING=1").Run("rimokon", "tv", "pipe", "--target").Want(1, "", "rimokon: The TV isn't paired. On the computer, run: rimokon pair\n")
 	h.prompts(0)
 	if _, err := os.Stat(h.Path(keyFile)); err == nil {
 		t.Error("it made a key")
