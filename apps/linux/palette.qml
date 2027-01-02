@@ -23,7 +23,8 @@ ShellRoot {
     property bool error: false
     property bool review: false
     readonly property string queryText: query.text.trim().toLowerCase()
-    readonly property var terms: queryText ? queryText.split(/\s+/) : []
+    // A name is saved as family_night, and its button says "family night": either finds it
+    readonly property var terms: queryText.split(/[\s_]+/).filter(term => term)
     readonly property var rows: choices.filter(function(row) {
       const words = (titleOf(row) + " " + row.targets.join(" ")).toLowerCase()
       return terms.every(term => words.includes(term))

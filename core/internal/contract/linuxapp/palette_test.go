@@ -166,7 +166,7 @@ esac`, 0755)
       command: ["rimokon", "said"]
       stdinEnabled: true
       onStarted: { write(lines); stdinEnabled = false }
-      onExited: { query.text = "netflix night"; win.key(Qt.Key_Return, false) }
+      onExited: { query.text = "netflix family_night"; win.key(Qt.Key_Return, false) }
     }
     Repeater {
       model: win.rows.filter(row => row.kind === "show")
@@ -190,7 +190,7 @@ esac`, 0755)
 				t.Errorf("rows\n%s, want\n%s, %v", got, want, err)
 			}
 			if chosen, err := os.ReadFile(filepath.Join(s.home, "chosen")); err != nil || string(chosen) != "one\n" {
-				t.Errorf("searched by name and service, and ran %q, %v", chosen, err)
+				t.Errorf("searched by the service and the saved name, and ran %q, %v", chosen, err)
 			}
 		})
 	}
