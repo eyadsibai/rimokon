@@ -505,7 +505,7 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 	defer cancel()
 	say(wakingUp)
 	for wait.Err() == nil {
-		if err := sendWOL(c.mac, host); err != nil {
+		if err := sendWOL(ctx, c.mac, host); err != nil {
 			return err
 		}
 		if sleepCtx(wait, wakeEvery) != nil {

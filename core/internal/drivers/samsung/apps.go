@@ -129,7 +129,7 @@ func (d *Driver) PrepareAppLaunch(ctx context.Context, say func(string)) error {
 	if silent {
 		return nil
 	}
-	if err := d.sendWake(h); err != nil {
+	if err := d.sendWake(ctx, h); err != nil {
 		return err
 	}
 	say("the TV is off: turning it on")

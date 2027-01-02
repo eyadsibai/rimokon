@@ -98,7 +98,7 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err // cancellation during the screen probe must not wake the TV
 	}
-	return d.conf.wake()
+	return d.conf.wake(ctx)
 }
 
 const screenLit = "the screen was off: turned it on"
@@ -289,7 +289,7 @@ func (s *session) Power(ctx context.Context, on bool) error {
 		return err
 	}
 	if on {
-		_, err := s.tv.conf.wake()
+		_, err := s.tv.conf.wake(ctx)
 		return err
 	}
 	_, err := s.call("ssap://system/turnOff", nil)

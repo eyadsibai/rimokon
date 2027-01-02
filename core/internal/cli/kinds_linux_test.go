@@ -79,7 +79,7 @@ func TestScheduledOffOverHDMICEC(t *testing.T) {
 	for k, v := range map[string]string{"name": "box", "kind": "cec", "host": "/dev/ttyACM0"} {
 		tv.Set(k, v)
 	}
-	_ = runScheduleAction(t.Context(), tv, schedule.Action{Target: schedule.Target{Type: "tv", Name: "box"}, Command: "off"})
+	_ = runScheduleAction(t.Context(), config.NewDict(), tv, schedule.Action{Target: schedule.Target{Type: "tv", Name: "box"}, Command: "off"})
 	if said, err := os.ReadFile(asked); err != nil || string(said) != "-s\n" {
 		t.Errorf("cec-client was run with %q (%v), want -s, once", said, err)
 	}

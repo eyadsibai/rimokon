@@ -339,6 +339,12 @@ func TestReviewPersistsDisarmedInvalidRecord(t *testing.T) {
 }
 
 func TestFailedOccurrenceLogsOnlyIDAndResult(t *testing.T) {
+	for result, err := range map[string]error{"failed": errors.New("untrusted reply with private fixture text"), "TV not woken: discovery is off": ErrDiscoveryOff} {
+		t.Run(result, func(t *testing.T) { failedOccurrence(t, result, err) })
+	}
+}
+
+func failedOccurrence(t *testing.T, result string, runs error) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
@@ -352,13 +358,16 @@ func TestFailedOccurrenceLogsOnlyIDAndResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	for range 2 {
-		if err := s.RunDue(t.Context(), func() time.Time { return at }, func(context.Context, Plan) error { return errors.New("untrusted reply with private fixture text") }); err != nil {
+		if err := s.RunDue(t.Context(), func() time.Time { return at }, func(context.Context, Plan) error { return runs }); err != nil {
 			t.Fatal(err)
 		}
 	}
 	log, err := os.ReadFile(rimokonlog.Path())
-	if err != nil || strings.Count(string(log), row.ID+" failed") != 1 || strings.Contains(string(log), "private fixture text") || !strings.Contains(string(log), " WARN ") {
+	if err != nil || strings.Count(string(log), row.ID+" "+result) != 1 || strings.Contains(string(log), "private fixture text") || !strings.Contains(string(log), " WARN ") {
 		t.Fatalf("failed run warning missing or unsafe: %v", err)
+	}
+	if rows, err := s.List(t.Context()); err != nil || len(rows) != 1 || rows[0].LastResult != result {
+		t.Errorf("%v, %+v", err, rows)
 	}
 }
 

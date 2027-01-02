@@ -109,14 +109,17 @@ func agentFolders(agent string) (folders [2]string, ok bool) {
 			folders[0] = kv[1]
 		case "XDG_STATE_HOME":
 			folders[1] = kv[1]
-		case "HOME", "XDG_RUNTIME_DIR", "PATH", "BEAM_NO_DISCOVERY":
+		case "HOME", "XDG_RUNTIME_DIR", "PATH":
+		case "BEAM_NO_DISCOVERY": // UnitDisablesDiscovery
+			if kv[1] != "1" {
+				return folders, false
+			}
 		default:
 			return folders, false
 		}
 		vars = append(vars, [2]string{kv[0], kv[1]})
 	}
-	return folders, folders[0] != "" && folders[1] != "" && slices.Contains(vars, [2]string{"BEAM_NO_DISCOVERY", "1"}) &&
-		agentText(words[3], vars) == agent
+	return folders, folders[0] != "" && folders[1] != "" && agentText(words[3], vars) == agent
 }
 
 func (l Launchd) agent() (string, error) {

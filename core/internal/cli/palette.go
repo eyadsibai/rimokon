@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
 
 const paletteUsage = "usage: rimokon palette [--json | --run ID [--confirm]]"
@@ -78,6 +79,8 @@ func (b *beam) palette(ctx context.Context, args []string) int {
 		switch {
 		case errors.As(err, &stop): // nothing is wrong with the TV then
 			return b.stoppedBy(stop.sig)
+		case errors.Is(err, schedule.ErrDiscoveryOff):
+			return b.failed(wol.ErrSuppressed)
 		case err != nil:
 			return b.die("couldn't run that action; check the selected devices and try again")
 		}
@@ -92,11 +95,12 @@ func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan) err
 	if _, err := os.Stat(config.ConfigFile()); err != nil { // the rest is what Rimokon learned, not all there is
 		return schedule.ErrUnavailable
 	}
-	return applyReviewed(ctx, s, plan, time.Now().Round(0).Add(2*time.Minute), time.Now, func(ctx context.Context, d *config.Dict, a schedule.Action) error {
+	return applyReviewed(ctx, s, plan, time.Now().Round(0).Add(2*time.Minute), time.Now, func(ctx context.Context, s, d *config.Dict, a schedule.Action) error {
 		if a.Target.Type != "tv" {
-			return runScheduleAction(ctx, d, a)
+			return runScheduleAction(ctx, s, d, a)
 		}
-		restore, err := chosenTVEnv(s, d)
+		// Somebody is there: what turns a TV on first does so here too. The TV is pinned, so it isn't looked for.
+		restore, err := onlyScheduledEnv(s, d, "tv")
 		if err != nil {
 			return err
 		}
@@ -106,26 +110,6 @@ func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan) err
 		}
 		return runBoundAction(ctx, d, a)
 	})
-}
-
-// chosenTVEnv is onlyScheduledEnv for a TV and somebody who is there: what turns a TV on first does so here
-// too. A timer's environment also holds back a wake packet, which goes to the whole network. Here that's as the
-// person has it for every command: in the environment, or else in the settings s (exportEnvironment). The TV is
-// pinned, so it isn't looked for either way.
-func chosenTVEnv(s, d *config.Dict) (func(), error) {
-	own := os.Getenv("BEAM_NO_DISCOVERY")
-	if saved := s.Value("BEAM_NO_DISCOVERY"); saved != "" && (own == "" || own == "0") {
-		own = saved
-	}
-	restore, err := onlyScheduledEnv(d, "tv")
-	if err != nil {
-		return nil, err
-	}
-	if err := os.Setenv("BEAM_NO_DISCOVERY", own); err != nil {
-		restore()
-		return nil, err
-	}
-	return restore, nil
 }
 
 // bindPaletteAction takes what a timer may do, and a saved show: here somebody has just chosen it.

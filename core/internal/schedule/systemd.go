@@ -105,11 +105,24 @@ func (s Systemd) serviceUnit() (string, error) {
 	return b.String(), nil
 }
 
+// UnitDisablesDiscovery says whether the worker's own unit, or agent, sets BEAM_NO_DISCOVERY, as those of December
+// 2026 do. It isn't the person's choice then, and would hold back a wake packet too. The next schedule that's added
+// writes the unit without it.
+func UnitDisablesDiscovery(dir string) bool {
+	agent, _ := Launchd{}.agentFile()
+	for _, path := range []string{filepath.Join(dir, "rimokon-schedule.service"), agent} {
+		if text, _ := os.ReadFile(path); strings.Contains(string(text), "BEAM_NO_DISCOVERY") {
+			return true
+		}
+	}
+	return false
+}
+
 // workerVars pin the paths of this user and store. Never pass arbitrary Rimokon
 // environment settings, address overrides, tokens, or secret arguments.
 func workerVars() ([][2]string, error) {
 	var vars [][2]string
-	for _, kv := range [][2]string{{"HOME", os.Getenv("HOME")}, {"XDG_CONFIG_HOME", filepath.Dir(config.ConfigDir())}, {"XDG_STATE_HOME", filepath.Dir(config.StateDir())}, {"XDG_RUNTIME_DIR", os.Getenv("XDG_RUNTIME_DIR")}, {"PATH", os.Getenv("PATH")}, {"BEAM_NO_DISCOVERY", "1"}} {
+	for _, kv := range [][2]string{{"HOME", os.Getenv("HOME")}, {"XDG_CONFIG_HOME", filepath.Dir(config.ConfigDir())}, {"XDG_STATE_HOME", filepath.Dir(config.StateDir())}, {"XDG_RUNTIME_DIR", os.Getenv("XDG_RUNTIME_DIR")}, {"PATH", os.Getenv("PATH")}} {
 		if kv[1] == "" {
 			continue
 		}
@@ -189,7 +202,7 @@ func workerFolders(service string) (folders [2]string, ok bool) {
 		case "XDG_STATE_HOME":
 			folders[1] = setting
 		case "HOME", "XDG_RUNTIME_DIR", "PATH":
-		case "BEAM_NO_DISCOVERY":
+		case "BEAM_NO_DISCOVERY": // UnitDisablesDiscovery
 			if setting != "1" {
 				return folders, false
 			}
@@ -197,7 +210,7 @@ func workerFolders(service string) (folders [2]string, ok bool) {
 			return folders, false
 		}
 	}
-	return folders, folders[0] != "" && folders[1] != "" && seen["BEAM_NO_DISCOVERY"]
+	return folders, folders[0] != "" && folders[1] != ""
 }
 
 func safeUnit(path string) error {

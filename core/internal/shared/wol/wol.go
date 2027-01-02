@@ -55,9 +55,18 @@ func Targets(host string) []string {
 	return sorted
 }
 
-// ErrSuppressed is Send sending nothing: BEAM_NO_DISCOVERY dropped every target, as all
-// were past loopback. Its text is the Python tools' (tvcommon.WOL_SUPPRESSED).
-var ErrSuppressed = errors.New("not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine")
+// ErrSuppressed is Send sending nothing, as the person has discovery off (discover.Disabled)
+// and every target was past loopback.
+var ErrSuppressed = errors.New("not waking the TV: discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY), and that holds back wake packets too")
+
+// ErrUnasked is Send sending nothing, as nobody is there and this isn't an `on`.
+var ErrUnasked = errors.New("the TV is off, and a timer or Home Assistant turns it on only with `on`")
+
+type asked struct{}
+
+// Asked is ctx for turning a TV on because a timer or Home Assistant was told to (`on`). Whatever
+// else they do wakes none.
+func Asked(ctx context.Context) context.Context { return context.WithValue(ctx, asked{}, true) }
 
 // packetWriter is the socket Send writes to (a fake in the tests).
 type packetWriter interface {
@@ -80,15 +89,18 @@ var openSocket = func() (packetWriter, error) {
 	return lc.ListenPacket(context.Background(), "udp4", ":0")
 }
 
-// Send broadcasts the magic packet for mac to Targets(host), on ports 9 and 7; with
-// BEAM_NO_DISCOVERY set, only to those on loopback (discover.Allowed), and ErrSuppressed
-// when that leaves none.
-func Send(mac, host string) error {
+// Send broadcasts the magic packet for mac to Targets(host), on ports 9 and 7. With discovery
+// off it goes only to those on loopback (discover.WakeAllowed), and it's ErrSuppressed when that
+// leaves none. While nobody is there, ctx has to be Asked.
+func Send(ctx context.Context, mac, host string) error {
 	if route.Remote(host) {
 		return route.ErrWake
 	}
 	if demomode.Active() != nil {
 		return demomode.ErrOutside
+	}
+	if discover.Unattended() && ctx.Value(asked{}) == nil {
+		return ErrUnasked
 	}
 	packet, err := Packet(mac)
 	if err != nil {
@@ -99,7 +111,7 @@ func Send(mac, host string) error {
 	}
 	var targets []string
 	for _, t := range Targets(host) {
-		if discover.Allowed(t) { // BEAM_NO_DISCOVERY: nothing past loopback
+		if discover.WakeAllowed(t) {
 			targets = append(targets, t)
 		}
 	}

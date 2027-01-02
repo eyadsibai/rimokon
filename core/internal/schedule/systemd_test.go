@@ -48,13 +48,16 @@ func TestSystemdRecurringTimer(t *testing.T) {
 			t.Errorf("missing %q in timer", want)
 		}
 	}
-	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "beam %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME=", "BEAM_NO_DISCOVERY=1"} {
+	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "beam %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME="} {
 		if !strings.Contains(string(service), want) {
 			t.Errorf("missing %q in service", want)
 		}
 	}
 	if strings.Contains(string(service), "never-persist-me") {
 		t.Fatal("secret passed to service")
+	}
+	if strings.Contains(string(service), "DISCOVERY") { // the person's own choice, which is in the settings
+		t.Errorf("the service is\n%s", service)
 	}
 	if !strings.Contains(string(calls), "--user\nlink\n") || !strings.Contains(string(calls), "--user\nenable\n--now\n"+filepath.Join(dir, "rimokon-schedule.timer")+"\n") {
 		t.Fatalf("systemctl calls %q", calls)
@@ -357,7 +360,10 @@ func TestWorkerFoldersRefusesAmbiguousEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	pathLine := "Environment=" + pathWord + "\n"
-	const noDiscovery = "Environment=\"BEAM_NO_DISCOVERY=1\"\n"
+	const noDiscovery = "Environment=\"BEAM_NO_DISCOVERY=1\"\n" // in the units of December 2026
+	if folders, ok := workerFolders(base + noDiscovery); !ok || folders != [2]string{settings, state} {
+		t.Errorf("an old unit: %v %v", folders, ok)
+	}
 	for _, tc := range []struct {
 		name, unit string
 	}{
@@ -368,8 +374,7 @@ func TestWorkerFoldersRefusesAmbiguousEnvironment(t *testing.T) {
 		{"duplicate config", base + "Environment=\"XDG_CONFIG_HOME=/other\"\n"},
 		{"duplicate path", base + "Environment=\"PATH=/other\"\n"},
 		{"unknown variable", base + "Environment=\"UNKNOWN=/other\"\n"},
-		{"discovery enabled", strings.Replace(base, noDiscovery, "Environment=\"BEAM_NO_DISCOVERY=0\"\n", 1)},
-		{"discovery omitted", strings.Replace(base, noDiscovery, "", 1)},
+		{"discovery enabled", base + "Environment=\"BEAM_NO_DISCOVERY=0\"\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, ok := workerFolders(tc.unit); ok {

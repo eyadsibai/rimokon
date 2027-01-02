@@ -168,13 +168,13 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if in, ok := d.deviceInfo(ctx, h, 2*time.Second); ok && in.dev.Get("PowerState") == "on" && !d.anotherAt(h, in) {
 		return "already on", nil
 	}
-	if err := d.sendWake(h); err != nil {
+	if err := d.sendWake(ctx, h); err != nil {
 		return "", err
 	}
 	return wakeNote, nil
 }
 
-func (d *Driver) sendWake(h string) error {
+func (d *Driver) sendWake(ctx context.Context, h string) error {
 	if d.elsewhere() {
 		return device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s isn't on, and Wake-on-LAN needs its MAC "+
 			"address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)", h))
@@ -185,7 +185,7 @@ func (d *Driver) sendWake(h string) error {
 	if d.mac == "" {
 		return device.Errorf(device.ErrCantDo, "no MAC address saved yet; run rimokon status once while the TV is on")
 	}
-	if err := wol.Send(d.mac, h); err != nil {
+	if err := wol.Send(ctx, d.mac, h); err != nil {
 		return device.Wrap(device.ErrCantDo, err.Error(), err)
 	}
 	return nil
