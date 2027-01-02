@@ -34,6 +34,11 @@ late() { # the TV doesn't take a press in time
   echo 'rimokon: not sent, the TV is taking too long' >&2
   exit 1
 }
+refused() { # a command for the cast fails
+  [ -s "$HOME/cast-fails" ] || return 0
+  cat "$HOME/cast-fails" >&2
+  exit 1
+}
 held() {
   [ -e "$HOME/hold-$1" ] || return 0
   : > "$HOME/held-$1"
@@ -44,7 +49,7 @@ case "$*" in
   'library browse --json '*) cat "$HOME/page-${7#*:}-$9.json" ;; # a folder's page: --container NAME:ID --offset N
   'library search --json '*) cat > "$HOME/given"; echo '[]' ;;
   'library recent --json '*) echo '[]' ;;
-  'cast '*' --stdin') cat > "$HOME/given" ;;
+  'cast '*' --stdin') cat > "$HOME/given"; refused ;;
   *'status --json --target'*)
     code=$(cat "$HOME/status-code")
     answer=$(cat "$HOME/status.json")
@@ -86,6 +91,7 @@ case "$*" in
   *'tv rew'|*'tv ff') held key; late ;;
   *' vol '*) held vol; late ;;
   *'tv on') if [ -s "$HOME/on-fails" ]; then cat "$HOME/on-fails" >&2; exit 1; fi ;;
+  'cast '*|*' cast '*) refused ;;
   *'tv pipe'*)
     printf '%s\n' "${RIMOKON_NO_PAIRING:-asks}" >> "$HOME/pipe-asks" # whether it may have the TV ask about the Mac
     trap '' TERM # it takes what it was sent last, and ends with its stdin

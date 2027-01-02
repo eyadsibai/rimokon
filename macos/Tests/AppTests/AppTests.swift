@@ -116,6 +116,8 @@ struct AppTests {
         ("the file chooser", filesChosen),
         ("a YouTube link for a Roku", linkForARoku),
         ("what goes on stdin", givenOnStdin),
+        ("a cast that fails", castFails),
+        ("a jump that waits", jumpWaits),
         ("talking to a TV", talking),
         ("what's said after talking", afterTalking),
         ("what comes late of talking", lateOfTalking),
@@ -1856,6 +1858,7 @@ enum Fake {
         pipeFails("")
         pipeDrops("")
         turningOnFails("")
+        castFails("")
         late(false)
         for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "vol", "key", "pipe", "group", "change"] { letGo(what) }
         answer(volume: 12)
@@ -2039,6 +2042,9 @@ enum Fake {
 
     /// The TV can't be turned on, and the command says this; "": it can.
     static func turningOnFails(_ says: String) { write("on-fails", says) }
+
+    /// The commands for the cast fail from now on, saying this; "": they don't.
+    static func castFails(_ says: String) { write("cast-fails", says) }
 
     /// How the next moves go: the exit code, and what's said.
     static func move(_ code: Int, _ says: String) {

@@ -163,16 +163,17 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 | Do | You should see or hear | Put back |
 |---|---|---|
 | `rimokon cast <a video of yours>` | It plays smoothly, the whole picture fits, and the sound matches the lips | `rimokon cast stop`: the app from before comes back |
-| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only. Note what the TV shows meanwhile (`rimokon shot` on an LG): it gets the title, artist, album and cover from each file, for the converted one too. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
+| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only. Note what the TV shows meanwhile (`rimokon shot` on an LG): it gets the title, artist, album and cover from each file, for the converted one too. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, and how long it's quiet between two tracks. On an OLED C1 that was 9 to 11 seconds, and its screen saver came after about two minutes while the music went on | `rimokon cast stop` |
+| On an LG, the same album, and `rimokon tv screen off` a few seconds before a track ends | Note whether the next track plays, and whether the picture stays dark when it starts. Nobody has tried this yet | `rimokon tv screen on`, then `rimokon cast stop` |
 | `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ'` (4K60) | Smooth motion, no stutter, colours as on YouTube; `rimokon cast status` counts up | `rimokon cast stop` |
-| `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
+| `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev`. If you've cast something before, run `rimokon cast quit` first | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
 | During it, cast something to the TV from a phone, then `rimokon present next` | The phone's video stays, and the presentation says that it was replaced | Stop the phone's cast |
 | On an LG with Quick Start+, start it again, turn the TV off with its own remote, wait ten seconds, then `rimokon present next` | The presentation says that the TV is off and ends. The TV stays off | Nothing |
 | The same with `rimokon test-screen` and `next` | The command says that the TV is off and ends. The TV stays off | Nothing |
 | `rimokon cast --audio <a radio station's address>`, and `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
 | `rimokon vol up`, then `rimokon vol down` | The TV's volume bar, and the sound one step louder, then back | `rimokon vol <what it was>` |
-| `rimokon notify 'تجربة بيم ١٢٣'` | The notice reads right to left, with the digits ١٢٣, and no boxes | Nothing: it goes by itself |
+| `rimokon notify 'تجربة ريموكون ١٢٣'` | The notice reads right to left, with the digits ١٢٣, and no boxes | Nothing: it goes by itself |
 | `rimokon key right right`, on the Home screen | The focus moves two places right | `rimokon key left left` |
 | With Netflix, then an HDMI input, on screen: `rimokon vol up`, `rimokon vol down`, `rimokon mute`, `rimokon unmute` | Each works there too: the volume bar, then the sound goes and comes back | `rimokon vol <what it was>` |
 | `rimokon shot` | A picture in `~/Pictures` that matches the TV's screen | Delete the picture |
@@ -486,7 +487,7 @@ Apps, and a TV that's asleep. First turn on **Power On with Mobile** on the TV, 
 | `rimokon off`, wait a minute, then `rimokon app netflix` | The TV goes off, then comes on with Netflix open. Record the seconds. On The Frame, record whether it goes off or shows its art | `rimokon key home` |
 | The same, but tap Netflix on the phone page | The same. The button waits until the TV has opened it | `rimokon key home` |
 | `rimokon apps --all` | The apps on the TV. Many models from 2020 or newer don't list them, and Rimokon says so | Nothing |
-| With Developer Mode and `sdb` [set up](using-beam.md#app-buttons-your-favourites): `rimokon apps --all`, then `rimokon app <one that you installed from a computer>` | The app is in the list, and it opens. If Rimokon says that the TV doesn't have it, record what its ID looks like: digits only, or letters and a dot | `rimokon key home` |
+| With Developer Mode and `sdb` [set up](using-beam.md#samsung-tvs): `rimokon apps --all`, then `rimokon app <one that you installed from a computer>` | The app is in the list, and it opens. If Rimokon says that the TV doesn't have it, record what its ID looks like: digits only, or letters and a dot | `rimokon key home` |
 
 A remote that stays open:
 
@@ -560,7 +561,7 @@ Volume:
 | `rimokon vol up`, then `rimokon vol down` | The TV or the soundbar goes up by one step, then down. Record it if nothing happens, or if it's more than one step | Nothing |
 | `rimokon mute`, then `rimokon unmute` | Silence, then the sound again | Nothing |
 | On a stick or a box: `rimokon vol` | It says that the Fire TV doesn't know the volume | Nothing |
-| On a TV set: `rimokon vol`, then `rimokon vol 5` | The number that the TV's volume bar shows, then the bar at 5. Record the highest number on the bar, and what `rimokon status` says at the same time | Set the volume back |
+| On a TV set: `rimokon vol`, then `rimokon vol 5` | The number that the TV's volume bar shows, then the bar at 5. Record the highest number on the bar, and what `rimokon status` says at the same time. With Fire OS 14 Rimokon goes there by the volume keys, so record also how long it takes | Set the volume back |
 
 Apps:
 
@@ -641,7 +642,7 @@ If something else stops, comment on [#824](https://github.com/eyadsibai/rimokon/
 | Hold it again, say "open YouTube" once the Remote says that the TV is listening, and let go | YouTube opens. The menu bar has the sign of the microphone only while the key is down. Note how long it takes until the TV listens | `rimokon tv key home` |
 | Turn **Rimokon Sound** off in System Settings > Privacy & Security > Microphone, and hold the key again | The Remote says where to allow it | Turn it on again |
 | Put a newer build of the app in its place, and hold the key again | Note whether macOS asks again | Nothing |
-| The Remote with an LG, a Samsung or a Roku | There's no microphone key under Home | Close the window |
+| The Remote with an LG, a Samsung, a Roku or a Fire TV | There's no microphone key under Home | Close the window |
 
 ### The wireless screen
 
@@ -791,7 +792,7 @@ curl -sk "https://$TV:8443/setup/eureka_info?params=device_info,name" | jq -r .d
 | Run the last command with a Chromecast's address, before and after it was restarted | The same ID, with 36 characters |
 | With a DLNA TV on, run `rimokon vol`, then `jq -r .id ~/.local/state/rimokon/known/dlna.<name>.json`. Remove that file, restart the TV and do it again | The same ID |
 
-If the key is the same at both ports, and after a restart and an update, Rimokon can refuse an Android TV with another key at the saved address. For now it uses one whose certificate has the saved MAC address, or none, as an update may have given your TV a new key. The Android TV emulator in CI checks the two ports and a restart with Google's own image, but not an update.
+If the key is the same at both ports, and after a restart and an update, Rimokon can refuse an Android TV with another key at the saved address. For now it uses one whose certificate has the saved MAC address, or none, as an update may have given your TV a new key. The Android TV emulator in CI checks the two ports with Google's own image, and a restart if the emulator manages that within three minutes. If it doesn't, the run says that it left the restart out. An update isn't checked there.
 
 If anything here doesn't work, `rimokon logs` says what Rimokon did, and [Troubleshooting](troubleshooting.md) has fixes.
 

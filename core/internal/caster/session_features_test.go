@@ -151,7 +151,7 @@ func TestRecentInTheTVsOwnApps(t *testing.T) {
 		t.Errorf("during the ad it has played on %q", on)
 	}
 	w.put(func() { tvs["lg"].shows(ourVideo, "playing", 0) })
-	w.until("the LG's line in the list", func() bool { return len(played()) > 0 })
+	w.asked(tvs["lg"]) // the list isn't read meanwhile: a play that finds it taken for 150 ms goes without a line
 	w.asked(tvs["sam"])
 	if on := played(); !slices.Equal(on, []string{"lg"}) {
 		t.Errorf("it has played on %q", on)

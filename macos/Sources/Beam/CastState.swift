@@ -18,6 +18,8 @@ struct CastState {
     var src = ""
     var position: Double = 0
     var duration: Double = 0
+    /// A TV may take no jump while it's paused: where the video goes on from, when it has one to make then
+    var goesOnFrom: Double?
     var index = -1
     var queue: [String] = []
     var group: [GroupTV] = []
@@ -57,6 +59,9 @@ struct CastState {
         return remote.isEmpty || tv == remote ? "" : tv
     }
 
+    /// Whether it stays on the remote's TV: nothing live can be moved to another one
+    func stays(on remote: String) -> Bool { active && live && elsewhere(remote).isEmpty }
+
     /// How it is, in the remote of one TV: "Casting on Den · Paused · 2 of 3 · subtitles"
     func line(on remote: String) -> String {
         let other = Self.label(elsewhere(remote)), line = says("")
@@ -77,6 +82,7 @@ struct GroupTV: Hashable {
     var name = ""
     var state = ""
     var message = ""
+    var goesOnFrom: Double?
 
     var failed: Bool { state == "error" }
 
@@ -92,6 +98,7 @@ extension CastState: Decodable {
     enum Fields: String, CodingKey {
         case state, message, waiting, live, title, artist, album, src, position, duration, index, queue, group, name, subtitles, tv
         case speakers
+        case jumpWaits = "jump_waits"
     }
 
     /// Nil for a line that isn't the caster's
@@ -113,6 +120,7 @@ extension CastState: Decodable {
         src = o.read(.src, src)
         position = o.read(.position, position)
         duration = o.read(.duration, duration)
+        goesOnFrom = o.goesOnFrom(state)
         index = o.read(.index, index)
         queue = o.read(.queue, [Queued]()).map(\.name)
         group = o.read(.group, group)
@@ -136,7 +144,13 @@ extension GroupTV: Decodable {
         name = o.read(.name, name)
         state = o.read(.state, state)
         message = o.read(.message, message)
+        goesOnFrom = o.goesOnFrom(state)
     }
+}
+
+private extension KeyedDecodingContainer where Key == CastState.Fields {
+    /// Once it's to play again it's about to be there, and that isn't said any more
+    func goesOnFrom(_ state: String) -> Double? { state == "paused" && read(.jumpWaits, false) ? read(.position, 0) : nil }
 }
 
 private extension KeyedDecodingContainer {

@@ -598,6 +598,49 @@ func TestWhatOneCastHasLeftGoesBackAfterTheNext(t *testing.T) {
 	}
 }
 
+// A room that doesn't go back waits for the next try, which may come half an hour later. What somebody does until then stays
+// as well, also when another cast has come in between.
+func TestWhatSomebodyDidWhileARoomWaits(t *testing.T) {
+	const join, leave = "SetAVTransportURI", "BecomeCoordinatorOfStandaloneGroup"
+	const stays = "bath stays as it is, as somebody has changed its group since."
+	for _, tc := range []struct {
+		name, before string
+		casts        []string // one in the place of the other
+		refuses      string   // the bath, from the first one's end on
+		then         string   // what somebody puts together
+		want, words  string
+	}{
+		{"takes it out", "Office Bath", []string{"kitchen bath"}, join, "Bath", "Bath, Den, Hall, Kitchen, Office", stays},
+		{"takes it out after another cast", "Office Bath", []string{"kitchen bath", "den hall"}, join, "Bath", "Bath, Den, Hall, Kitchen, Office", stays},
+		{"takes it out after one that it refused", "Office Bath", []string{"kitchen bath", "den bath"}, join, "Bath", "Bath, Den, Hall, Kitchen, Office", stays},
+		{"puts it with a room of the first cast", "", []string{"kitchen office bath", "den bath"}, leave, "Office Bath", "Den, Hall, Kitchen, Office+Bath", stays},
+		{"splits the group that waits for it", "Hall Den Bath", []string{"kitchen den bath"}, join, "Hall", "Bath, Den, Hall, Kitchen, Office",
+			"bath plays on its own now, as the group that it was in has changed."},
+	} {
+		for how, fault := range map[string]any{"errors": 800, "garbled": "hangup"} {
+			t.Run(tc.name+", "+how, func(t *testing.T) {
+				h := newHome(t, "den", "hall", "kitchen", "office", "bath")
+				if tc.before != "" {
+					h.sonos.Put(strings.Fields(tc.before)...)
+				}
+				_, stay := h.takes(strings.Fields(tc.casts[0])...)
+				h.set("bath", how, map[string]any{tc.refuses: fault})
+				for _, next := range tc.casts[1:] {
+					_, stay, _ = h.take(h.wish(strings.Fields(next)...))
+				}
+				if back := h.house.Leave(t.Context(), stay); back.Err == nil {
+					t.Fatalf("leaving: %+v", back)
+				}
+				h.set("bath", how, map[string]any{})
+				h.sonos.Put(strings.Fields(tc.then)...)
+				h.leaves(stay, tc.words)
+				h.groups(tc.want)
+				h.noRecord()
+			})
+		}
+	}
+}
+
 func TestACastThatTakesThePlaceOfAnother(t *testing.T) {
 	h := newHome(t, "den", "kitchen", "office", "bath")
 	h.sonos.Put("Den", "Kitchen")

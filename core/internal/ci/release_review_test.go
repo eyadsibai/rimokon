@@ -276,10 +276,11 @@ func linuxTagJobs(t *testing.T) []string {
 		if !strings.HasPrefix(run[1], "ubuntu-") {
 			t.Fatalf("CI job %s uses an unrecognized runner %s", name, run[1])
 		}
-		if name == "test" && !strings.Contains(body, "|| 'test' }}") {
-			t.Fatal("CI test gate does not use the expected name on a tag")
+		gate := name == "test" || name == "nix"
+		if gate && !strings.Contains(body, "|| '"+name+"' }}") {
+			t.Fatalf("CI's gate %s does not use the expected name on a tag", name)
 		}
-		if name != "test" && strings.Contains(body, "\n    name:") {
+		if !gate && strings.Contains(body, "\n    name:") {
 			t.Fatalf("CI job %s has a custom check name; update Linux tag gate derivation", name)
 		}
 		if strings.Contains(body, "\n      matrix:") {
@@ -288,7 +289,7 @@ func linuxTagJobs(t *testing.T) []string {
 			switch name {
 			case "distros":
 				matches = matrixImages.FindStringSubmatch(body)
-			case "go", "contract-go", "contract-one-loopback":
+			case "go", "contract-go", "contract-one-loopback", "nix-checks":
 				matches = matrixShards.FindStringSubmatch(body)
 			}
 			if len(matches) != 2 {
@@ -387,6 +388,7 @@ func TestLinuxReleaseGateRequiresAllExactTagJobs(t *testing.T) {
 		{"failed e2e", tag, sha, "e2e", "failure", false},
 		{"skipped distro", tag, sha, "distros (fedora:latest)", "skipped", false},
 		{"missing Nix", tag, sha, "nix", "missing", false},
+		{"half of Nix", tag, sha, "nix-checks (rimokon)", "failure", false},
 		{"wrong job head", tag, sha, "go (rest)", "wrong-head", false},
 	}
 	for _, job := range jobs {

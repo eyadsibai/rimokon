@@ -188,7 +188,7 @@ func TestLinuxAppNixWrapperIsChecked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	job := nativeJob(t, string(data), "nix")
+	job := nativeJob(t, string(data), "nix-checks")
 	for _, check := range []string{
 		`test -f ./result/share/rimokon/apps/linux/shell.qml`,
 		`PATH="$home/tools" ./result/bin/rimokon remote --window --check`,

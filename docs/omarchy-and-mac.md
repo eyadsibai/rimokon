@@ -22,17 +22,15 @@ The windows bring the icons on their buttons, so you need no font for them.
 
 Inside Omarchy the windows follow the current theme (its colours, type, corners and controls), so they look like the rest of the desktop; elsewhere they have Rimokon's own colours: light or dark as your desktop is set, and dark where it doesn't say (Sway, for example). The D-pad and the keys are round, and keys that belong together sit in one pill, everywhere. One copy of the app runs at a time, and the app quits when its last window closes. On a Mac, `--window` points to the Mac app instead.
 
-The app controls one TV: the one the command named, else the default (`rimokon use`), and its windows are headed with that TV's name. It stays on that TV when the default changes later. Asking for a window shows it in the running copy. With `--toggle`, an already open window closes even if you name another TV. Asking to open for another TV doesn't move the app at once: with the remote on the den TV, `rimokon -t bedroom remote --window` shows the remote asking *Switch Remote from den to bedroom?*, and it stays on den until you accept. A window that opens for the question connects to no TV and wakes none until it is answered. Accepting closes the den connection, lets go of anything still held there (pointer mode, a press on the touchpad, a volume not yet sent goes to den), and takes keys again once bedroom answers. `rimokon` says which happened: `the remote is controlling bedroom`, or `the remote asks whether to switch from den to bedroom; it stays on den until you accept`. A copy of the app from an older Rimokon can't be told which TV to use, so `rimokon` says so and exits with an error instead of showing it on the wrong TV; close its windows and run the command again.
+The app controls one TV: the one the command named, else the default (`rimokon use`), and its windows are headed with that TV's name. It stays on that TV when the default changes later. Asking for a window shows it in the running copy. With `--toggle`, an already open window closes even if you name another TV. Asking to open for another TV doesn't move the app at once: with the remote on the den TV, `rimokon -t bedroom remote --window` shows the remote asking *Switch Remote from den to bedroom?*, and it stays on den until you accept. A window that opens for the question connects to no TV and wakes none until it is answered. Accepting closes the den connection, lets go of anything still held there (pointer mode, a press on the touchpad, a volume not yet sent goes to den), and takes keys again once bedroom answers. `rimokon` says which happened: `the remote is controlling bedroom`, or `the remote asks whether to switch from den to bedroom; it stays on den until you accept`. After an update, close the windows that are still open from before: an older copy can't be told which TV to use, and `rimokon` says so then.
 
 A link pasted into any box of the remote or the caster plays: a YouTube video opens in the TV's YouTube app (a DLNA TV without a remote gets it cast), any other link is cast, and a YouTube link with no video in it (a playlist, a channel, YouTube's home page, or a link cut short) says why. A start time in the link (`t=1m30s`) is kept on LG, Android TV, Fire TV and Google Cast. A link is never searched for or typed on the TV. The Mac app and `rimokon web` do the same.
 
 For a TV controlled over HDMI-CEC, the remote keeps what works through the cable (power, volume, the D-pad, Back, Home, play and pause) and a **Show this computer** button that switches the TV to it; the touchpad, typing, app buttons, screenshots and the Cast tab are hidden.
 
-If an LG TV drops the connection used for buttons and the touchpad, the remote reconnects automatically, even when the TV still reports that it is on.
+When the remote loses its connection to the TV, it says [why the TV can't be controlled](using-beam.md#when-a-tv-cant-be-controlled) and tries again every 3 seconds. Those tries don't turn the TV on, and don't have a TV that isn't paired ask about this computer. Opening the remote does.
 
-While there's no connection, the remote says [why the TV can't be controlled](using-beam.md#when-a-tv-cant-be-controlled) and tries again every 3 seconds. Those tries don't turn the TV on, and don't have a TV that isn't paired ask about this computer. Opening the remote does.
-
-On an Android TV or a Fire TV, which have no pointer, the remote's touchpad moves the focus instead: swipe for arrow keys, click for OK, scroll a row at a time ([more](using-beam.md#the-touchpad-on-an-android-tv)). On a Fire TV, and on an Android TV with [network debugging](using-beam.md#android-tv-network-debugging-adb), the screenshot and live-view buttons work too, the panel names what's playing, and the remote shows its title and position.
+On an Android TV or a Fire TV, which have no pointer, the remote's touchpad moves the focus instead: swipe for arrow keys, click for OK, scroll a row at a time ([more](using-beam.md#the-touchpad-on-an-android-tv)). On a Fire TV, and on an Android TV with [network debugging](using-beam.md#android-tv-network-debugging-adb), the screenshot and live-view buttons work too, and the remote shows what's playing and where it is.
 
 Hold an arrow, with the mouse or on the keyboard, to move through a list: it goes once when you press it and repeats after 400 ms. The TV's volume buttons repeat too, in single steps, so each stays within your [volume limits](configuration.md#volume-limits). On Android TV and Samsung, holding an arrow, OK, Home or Back is a real long press on the TV ([more](using-beam.md#holding-a-remote-key)). Let go of the key or drag off the button to stop. A hold also ends when the window loses focus or closes, when the connection drops, when the Remote changes to another TV, and when you go to the text box. A key held for 30 seconds is let go.
 
@@ -46,13 +44,13 @@ With Sonos speakers set up, the caster has a button for each above the search bo
 
 ## Find a room, app, show or scene
 
-Run `rimokon palette` on Linux, with Quickshell or Qt 6. Search by room and action together, for example `den YouTube`. The arrows move the selection. Check the name below the action, then press Enter. Escape closes the window. Opening, searching and cancelling use saved data only. Selecting a room opens its Remote without turning it on or changing your default. With speakers alone you can mute or unmute a named speaker.
+`rimokon palette` opens a window on Linux, with Quickshell or Qt 6, in which you find everything by typing: a room and an action together, for example `den YouTube`. The arrows move the selection. Check the name below the action, then press Enter. Escape closes the window. Until you press Enter, no TV is asked anything. Choosing a room opens its Remote, and neither turns the TV on nor makes it the default. In a home with speakers only, you can mute and unmute them here.
 
-Favourites come from `apps` in your settings. A saved list from the TV can narrow the choices. **Unverified** and **Old app list** mean installation is uncertain. To ask the TV, run `rimokon -t =den apps --refresh` separately. Only known apps with a launch action for that driver are offered. On a Roku or a Fire TV, apps and shows are offered once it has listed what's on it.
+The apps are your favourites, `apps` in your settings, as far as Rimokon can open them on that TV and the TV has them. **Unverified** and **Old app list** mean that Rimokon isn't sure whether the app is there. `rimokon -t =den apps --refresh` asks the TV again. On a Roku or a Fire TV, apps and shows are offered once it has listed what's on it.
 
 Your [saved shows](using-beam.md#a-button-for-a-film-a-series-or-a-clip) come after each TV's apps, in the order of your settings, as on the remotes: *Open family night in Netflix*. Search by the show's name, its service and the room. A row says before you choose it that only the app opens. An app or a show from the palette does what its button does: it starts at the app's [own volume](configuration.md#volume-limits), and a Samsung or a Fire TV that's asleep is turned on first. A show turns on an LG that's off, too. The TV must be paired already. The palette never has a TV ask. The window closes once it's done. If the app opened without its own volume, the window stays and says why: press any key or click to close it.
 
-The palette accepts the [same safe actions and exact device names as schedules](using-beam.md#recurring-schedules), and `show NAME` for a saved show. A scene with no room specified is offered separately for each eligible TV. Lines using `-t` or `-s` name their own targets. For example, a scene containing `-t den mute` and `-s bar mute` shows both destinations. Press Enter a second time to run it, or Escape to cancel. If a device, favourite or scene changed, reopen the palette. If a later step fails, earlier steps can already have run.
+**Scenes** are offered if they have only what a [schedule](using-beam.md#recurring-schedules) can do as well, or `show NAME` for a saved show. One that names no room is there once for each TV that can do it. One that names its TVs and speakers, with `-t den mute` and `-s bar mute` for example, shows both. Press Enter a second time to run it, or Escape to leave it. If a later line fails, the earlier ones are done already. If you changed a device, a favourite or a scene meanwhile, open the palette again.
 
 Omarchy uses **Super+Shift+Space** for the top bar. If **Super+Alt+P** is free in your bindings, add this line to `~/.config/hypr/bindings.lua`:
 
@@ -60,7 +58,9 @@ Omarchy uses **Super+Shift+Space** for the top bar. If **Super+Alt+P** is free i
 o.bind("SUPER + ALT + P", "Rimokon palette", "rimokon palette")
 ```
 
-On Omarchy, [`rimokon omarchy install keys`](#keys-the-menu-and-the-media-keys) adds it, with the others, if it's free. There is no automatic binding. What you type stays in the window, and none of it is saved. Other launchers can read `rimokon palette --json` and pass the selected row's `id` as one argument to `rimokon palette --run ID`. Show every target. For rows with `confirm: true` ask first, then add `--confirm`. A row of the kind `show` has the `service` too, and `app_only: true` if only its app opens: say so first. Discard the old list on a refusal. Never substitute search text for the ID.
+On Omarchy, [`rimokon omarchy install keys`](#keys-the-menu-and-the-media-keys) adds it, with the others, if it's free. What you type stays in the window, and none of it is saved.
+
+**Another launcher** can use the same list: `rimokon palette --json` prints it, and `rimokon palette --run ID` does what the row with that `id` says. Show all of a row's `targets`. Ask first when it has `confirm: true`, and then add `--confirm`. A row of the kind `show` has its `service`, and `app_only: true` if only the app opens: say so first. If an ID is refused, read the list again.
 
 ## On the Omarchy bar
 
@@ -127,7 +127,7 @@ rimokon omarchy install
 
 It shows what's out of date and renews it once you say yes, and offers the parts that you don't have. `rimokon omarchy` and `rimokon doctor` only look. (By hand, it's `omarchy plugin update eyad.rimokon` and then `omarchy restart shell`. Without the second one, the bar goes on with the old widget.) If Rimokon says that your settings are still in a folder with the old name, the panel's **Move my settings** [moves them](configuration.md#the-new-name-rimokon).
 
-If the widget on your bar is still `eyad.beam`, from v0.12 or older, run `omarchy plugin remove eyad.beam`, then `rimokon omarchy install`. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
+If you come from v0.13 or older, the widget and the menu may still run the command by its old name: [what to do](install.md#coming-from-013-or-older). In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
 
 **To remove:** `rimokon omarchy remove` takes the widget off the bar, and the menu, the window rules and the keys away if you had them. Rimokon itself and your settings stay.
 
@@ -182,7 +182,7 @@ To bind the Remote to another key, add it to `~/.config/hypr/bindings.lua` yours
 o.bind("SUPER + F10", "TV remote", "rimokon remote --window --toggle")
 ```
 
-That always toggles the Remote without switching a running app to another TV. The widget's `omarchy-shell eyad.rimokon remote` shortcut also closes an open Remote, even if the panel has selected another TV. Closing the Remote with either shortcut also dismisses a pending TV-switch question raised by that window. If the Remote is closed, the widget opens it for the selected TV, asking before switching a running app.
+This closes the Remote when it's open. Otherwise it opens it: on the caster's TV if that window is open, else on your default TV. `omarchy-shell eyad.rimokon remote` does the same, but opens it on the TV that the panel shows, and asks first if the caster is open on another one.
 
 Anything the widget does can be bound the same way, with `omarchy-shell eyad.rimokon <command>`:
 
@@ -199,7 +199,7 @@ Anything the widget does can be bound the same way, with `omarchy-shell eyad.rim
 | `install` | Install Rimokon in a terminal (for the widget added first) |
 | `status` / `refresh` | Print the summary / ask the TV again |
 
-The **TV** submenu in the Omarchy menu (Super+Space) has the remote, casting, power, the wireless screen, setup and, when they apply, LG Developer Mode and the firewall. It works without the widget too. `rimokon menu install` / `rimokon menu remove` add or take it away (it lives in `~/.config/omarchy/extensions/omarchy-menu.jsonc`, between marker comments). If you added it with v0.13 or older, run `rimokon menu install` again after updating: the old rows run the command by a name it no longer has.
+The **TV** submenu in the Omarchy menu (Super+Space) has the remote, casting, power, the wireless screen, setup and, when they apply, LG Developer Mode and the firewall. It works without the widget too. [`rimokon omarchy install menu`](#rimokon-omarchy) adds it, and `rimokon omarchy remove menu` takes it away. It's in `~/.config/omarchy/extensions/omarchy-menu.jsonc`, between two comments that say so.
 
 The widget also puts the TV in your [media keys](using-beam.md#media-keys).
 
@@ -209,17 +209,15 @@ The bar widget, remote and caster follow the language picked under *Setup > Regi
 
 ## On a Mac: the menu-bar app
 
-Hold an arrow in the Remote with the mouse or keyboard to move through a list. On a TV without native holds, pressing an arrow sends one step immediately and starts repeating after 400 ms. On Android TV and Samsung the TV repeats the key by itself, and you can also hold OK, Home and Back for its long-press action. Release the key or drag off the button to stop. Leaving the window, switching outputs or typing in the text box cancels a hold. The TV volume buttons repeat in individual steps so each change respects your volume limits.
+**Rimokon for macOS** puts your TV in the menu bar of a Mac with an M1 or newer and macOS 13 or newer:
 
-A key that the TV doesn't take within about a second is dropped, and never comes later. The line under the TV's name then says *Not sent, the TV is taking too long*, or for a speaker that it didn't answer. The same goes for mute and for volume steps. If you move the volume slider while the TV is slow, it goes to the last level you chose.
+```sh
+brew install --cask eyadsibai/tap/rimokon
+```
 
-**Rimokon for macOS** is a native menu-bar app over the same commands, for a Mac with an M1 or newer and macOS 13 or newer. The menu bar has the TV's power, volume, scenes, a TV picker and **Move to…** to [go on watching on another TV](using-beam.md#move-playback-to-another-tv), and while a [sleep timer](using-beam.md#a-sleep-timer) runs, *Off in 32 min — Cancel*. It also says what a [schedule](using-beam.md#recurring-schedules) does next to the TV or speaker it shows. From it open the same **Remote** (round D-pad, touchpad, typing, YouTube search, the same keys, the same [app buttons](using-beam.md#app-buttons-your-favourites)) and **Cast** (your videos with thumbnails, or a Jellyfin or Plex library's, now playing, the queue) windows. The Remote's bottom row follows what's on the TV, and a cast shows under the touchpad, as on Linux. If a cast fails, the Cast window says why, and in a broadcast on which TV. With Sonos speakers set up, **Play on** in the Cast window lists them as well. Pick one or several to hear only the sound there, [together](using-beam.md#one-song-on-several-speakers). Before that changes the speakers' groups or stops something that plays there, the window asks. In a home without a TV, the menu bar has the Cast window too.
+This installs the app, and the `rimokon` command with it. From a source checkout, `macos/build-app.sh --install` builds `~/Applications/Rimokon.app` instead. It needs Xcode's command-line tools, and isn't notarized: the first time, right-click the app and choose Open.
 
-While the Remote is connected to an LG TV, changes made with the TV's own remote update its volume and mute at once in the Remote and in the menu panel if it shows the same TV. Each panel keeps the linked or independently selected speaker's level when that speaker plays the sound. For the TV's own audio, a volume, mute or unmute command still in progress keeps the value you chose until it finishes. If a status check finds a different LG receiver, the Remote replaces the old connection and only sends live remote commands when the connection matches. When you were typing, the draft remains in the text field: check and clear the new TV's field, then choose **Start fresh**. The Mac app needs a current `rimokon` executable to verify an LG remote connection. If the Remote asks you to update Rimokon, its status, power and volume controls can still use the installed CLI.
-
-A Remote that loses its TV connects again by itself, and tries every 3 seconds for as long as its window is open. Until then it says [why the TV can't be controlled](using-beam.md#when-a-tv-cant-be-controlled), and so does the panel. Those tries don't turn the TV on, and don't have a TV that isn't paired ask about this Mac. Opening the Remote does. If you had typed something, or the TV showed its keyboard, check the field on the TV and choose **Start fresh**.
-
-The device picker lists all speakers, including those linked to a TV. Selecting a speaker controls that room independently without changing the CLI's default TV or its speaker link. Choose the current TV in the device picker to return to TV controls; the panel's existing TV selector changes the default. In a speaker-only home the first configured speaker is selected automatically. The panel and Remote show the speaker's name, volume, mute and Play/Pause when its native driver supports those actions, and **Group** when another speaker could [play along with it](using-beam.md#speakers-that-play-together). A new Remote opens on the panel's selected speaker. An open Remote keeps its own speaker choice and asks before changing output. If the speaker disappears, its controls become unavailable until you choose another output. Returning from a speaker to the confirmed TV keeps that TV as the Remote's target. TV-only controls are hidden on a speaker selection.
+From macOS 15 on, the Mac asks whether Rimokon may find devices on your local network. Allow it, or the app reaches no TV. You can change that later in **System Settings**, **Privacy & Security**, **Local Network**.
 
 <p align="center">
   <img src="../assets/mac-panel.png" width="300" alt="Rimokon's menu-bar panel on a Mac: power, two TVs, volume, scenes, what's casting">
@@ -228,13 +226,27 @@ The device picker lists all speakers, including those linked to a TV. Selecting 
   <img src="../assets/mac-cast.png" width="640" alt="The Cast window in the Mac app: a video library with thumbnails, now playing and the queue">
 </p>
 
-`brew install --cask eyadsibai/tap/rimokon` installs it (with the `rimokon` command). From a source checkout, `macos/build-app.sh --install` builds `~/Applications/Rimokon.app` instead (needs Xcode's command-line tools); it isn't notarized, so the first time, right-click it and choose Open. `open rimokon://remote` and `open rimokon://cast` open its windows from scripts and Shortcuts. The bundle identifier stays `tv.beam.Beam`, preserving the app’s settings and permissions.
+- **The menu bar** has the TV's power, volume and scenes, a list of your TVs, and **Move to…** to [go on watching on another TV](using-beam.md#move-playback-to-another-tv). It shows a [sleep timer](using-beam.md#a-sleep-timer) that runs, *Off in 32 min — Cancel*, and what a [schedule](using-beam.md#recurring-schedules) does next to the TV or speaker it shows. It opens the two windows.
+- **The Remote** has a round D-pad, the touchpad, typing, YouTube search and the same keys and [app buttons](using-beam.md#app-buttons-your-favourites) as on Linux. Its bottom row follows what's on the TV, and a cast shows under the touchpad.
+- **The Cast window** has your videos with thumbnails, or those of a Jellyfin or Plex library, what's playing, and the queue. If a cast fails, it says why, and in a broadcast on which TV. With Sonos speakers set up, **Play on** lists them as well: pick one or several to hear only the sound there, [together](using-beam.md#one-song-on-several-speakers). Before that changes the speakers' groups or stops something that plays there, the window asks. In a home without a TV, the menu bar has the Cast window too.
 
-From macOS 15 on, the Mac asks whether Rimokon may find devices on your local network. Allow it, or the app reaches no TV. You can change that later in **System Settings**, **Privacy & Security**, **Local Network**.
+`open rimokon://remote` and `open rimokon://cast` open the windows from scripts and Shortcuts.
 
-The app is also what lets [`rimokon cast --audio desktop`](using-beam.md#cast-only-the-sound) play this Mac's sound on a TV, and on [Sonos speakers](using-beam.md#one-song-on-several-speakers), from macOS 14.2 on. The first time, macOS asks whether **Rimokon Sound**, a small app inside it, may record the Mac's sound. It runs only while you cast that, and records nothing to a file.
+**Holding a key:** hold an arrow, with the mouse or on the keyboard, to move through a list. It goes once when you press it and repeats after 400 ms. The TV's volume buttons repeat too, in single steps, so each stays within your [volume limits](configuration.md#volume-limits). On Android TV and Samsung, holding an arrow, OK, Home or Back is a real long press on the TV ([more](using-beam.md#holding-a-remote-key)). Let go of the key or drag off the button to stop. Leaving the window, going to another TV or speaker, and typing in the text box end a hold too.
 
-With an [Android TV that listens](using-beam.md#talking-to-an-android-tv), the Remote has a microphone key under Home. Hold it, or `v`, while you talk. Rimokon Sound records then, and also for `rimokon voice` in a terminal. macOS asks whether it may use the microphone, the first time and again after an update. Allow it, then talk again. If you have refused it before, turn on **Rimokon Sound** in **System Settings**, **Privacy & Security**, **Microphone**. This was tried with a stand-in for the microphone and a simulated TV only.
+**When the TV is slow:** a key that it doesn't take within about a second is dropped, and never comes later. The line under the TV's name then says *Not sent, the TV is taking too long*, or for a speaker that it didn't answer. The same goes for mute and for volume steps. If you move the volume slider while the TV is slow, it goes to the last level you chose.
+
+**When the TV is gone:** the Remote tries again every 3 seconds for as long as its window is open. Until then it says [why the TV can't be controlled](using-beam.md#when-a-tv-cant-be-controlled), and so does the panel. Those tries don't turn the TV on, and don't have a TV that isn't paired ask about this Mac. Opening the Remote does. If you had typed something, or the TV showed its keyboard, check the field on the TV and choose **Start fresh**.
+
+**Speakers:** the list in the panel and the Remote has all of them, also those linked to a TV. Pick one to control it alone: its volume, mute, Play and Pause where it has them, and **Group** when another speaker could [play along with it](using-beam.md#speakers-that-play-together). Your default TV and the speaker linked to it stay as they are. Pick the TV again to have its controls back. In a home with speakers only, the first one is picked. A new Remote opens on the speaker that the panel shows, and one that's open asks before it goes to another.
+
+**On an LG,** what you change with the TV's own remote shows at once as the volume and mute in the Remote, and in the panel if that shows the same TV.
+
+**This Mac's sound:** the app is also what lets [`rimokon cast --audio desktop`](using-beam.md#cast-only-the-sound) play this Mac's sound on a TV, and on [Sonos speakers](using-beam.md#one-song-on-several-speakers), from macOS 14.2 on. The first time, macOS asks whether **Rimokon Sound**, a small app inside it, may record the Mac's sound. It runs only while you cast that, and records nothing to a file.
+
+**Your voice:** with an [Android TV that listens](using-beam.md#talking-to-an-android-tv), the Remote has a microphone key under Home. Hold it, or `v`, while you talk. Rimokon Sound records then, and also for `rimokon voice` in a terminal. macOS asks whether it may use the microphone, the first time and again after an update. Allow it, then talk again. If you have refused it before, turn on **Rimokon Sound** in **System Settings**, **Privacy & Security**, **Microphone**. This was tried with a stand-in for the microphone and a simulated TV only.
+
+The app's identifier is still `tv.beam.Beam`, from its old name, so that it keeps its settings and permissions.
 
 ### From Raycast
 
@@ -252,4 +264,4 @@ The commands appear in Raycast, and stay there when you stop `npm run dev` with 
 
 ## Try the controls in a browser
 
-The [design of the panel, Remote and Cast](design/remote-controls.md) has examples that run in a browser, for Omarchy, macOS and standalone Linux. Try [Previous, Play/Pause and Next](design/remote-controls.md#playback-in-the-panel) from the panel while a TV app is playing. In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch Remote to Bedroom while a film keeps playing in Living room. The [Windows tray preview](design/remote-controls.md#windows-tray-preview) explores the same actions for a future port. All examples use simulated devices. The instructions above describe the apps as they are now.
+You can try the panel, the Remote and Cast for Omarchy, macOS and other Linux desktops in a browser, with simulated devices: [the examples](design/remote-controls.md). In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch the Remote to Bedroom while a film goes on in Living room. They show how the apps are meant to look. The instructions above say how they are now. There's a [preview of a Windows tray app](design/remote-controls.md#windows-tray-preview) too, which isn't built yet.

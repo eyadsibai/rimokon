@@ -283,7 +283,8 @@ FloatingWindow {
     case "paused": return strings.t("cast.state.paused") + (cs.group ? "" : jumpText(cs)) + (cs.message ? " · " + cs.message : "")
     case "stopped": return cs.message || strings.t("cast.state.stopped")
     case "error": return cs.message || strings.t("cast.state.error")
-    default: return cs.message === "Finished" ? strings.t("cast.state.finished") : (cs.queue && cs.queue.length ? strings.t("cast.state.ready") : strings.t("cast.state.idle"))
+    // (The end has more to say when speakers didn't go back to their groups.)
+    default: return cs.message === "Finished" ? strings.t("cast.state.finished") : cs.message || (cs.queue && cs.queue.length ? strings.t("cast.state.ready") : strings.t("cast.state.idle"))
     }
   }
 

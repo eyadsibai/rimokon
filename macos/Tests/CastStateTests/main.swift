@@ -12,7 +12,7 @@ func check<T: Equatable>(_ got: T, _ want: T, _ what: String) {
 
 let text = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
 let states = text.split(separator: "\n").map { CastState(line: String($0))! }
-check(states.count, 8, "every line is read")
+check(states.count, 10, "every line is read")
 
 let preparing = states[0]
 check(preparing.line, "Getting ready…", "preparing: what the caster says")
@@ -70,6 +70,9 @@ check(refused.line(on: "den"), "Casting on Tv1 · The TV didn't take the jump to
 check(preparing.line(on: "den"), "Casting on Tv1 · Getting ready…", "on its way to another TV")
 check(failed.line(on: "den"), "Tv1 · can't read broken.mp4: broken: Invalid data found", "failed on another TV")
 check(radio.line(on: "den"), "Casting on Tv1 · Live", "a radio station on another TV")
+check(radio.stays(on: "tv1"), true, "a radio station can't be moved from its TV")
+check(radio.stays(on: "den"), false, "it keeps nothing on another one")
+check(refused.stays(on: "tv1"), false, "a video can be moved")
 
 // On speakers, which are never the remote's TV
 let rooms = states[6]
@@ -77,8 +80,19 @@ check(rooms.line, "Playing on Kitchen, Guest Bath · Live", "on speakers: which"
 check(rooms.elsewhere("den"), "kitchen, guest_bath", "they aren't the remote's TV")
 check(rooms.line(on: "den"), "Casting on Kitchen, Guest Bath · Live", "and a remote says so")
 
+// A TV may take no jump while it's paused. It's there once the video plays again
+let waits = states[8], oneWaits = states[9]
+check(waits.line, "Paused", "a jump that waits: the state")
+check(waits.goesOnFrom, 200, "a jump that waits: where the video goes on from")
+check(refused.goesOnFrom, nil, "a video that plays says nothing of it")
+check(oneWaits.group.map(\.goesOnFrom), [200, nil], "a jump that waits on one of two TVs")
+check(oneWaits.group.map(\.line), ["a · paused", "b · paused"], "and the state of each")
+
 // What the file hasn't
 func read(_ line: String) -> CastState? { CastState(line: line) }
+check(read(#"{"state": "playing", "position": 200, "jump_waits": true, "group": [{"name": "a", "state": "playing", "position": 200, "jump_waits": true}]}"#)
+      .map { [$0.goesOnFrom] + $0.group.map(\.goesOnFrom) }, [nil, nil], "a jump that's about to be made")
+check(read(#"{"state": "paused", "position": 200}"#)?.goesOnFrom, nil, "paused without a jump")
 let second = #"{"state": "paused", "tv": "living_room", "index": 1, "subtitles": true, "queue": [{"title": "a"}, {"title": "b"}, {"title": "c"}]}"#
 check(read(second)?.line(on: "living_room"), "Paused · 2 of 3 · subtitles", "in a remote: its place in the queue, and subtitles")
 check(read(second)?.line(on: "den"), "Casting on Living Room · Paused · 2 of 3 · subtitles", "and on another TV")

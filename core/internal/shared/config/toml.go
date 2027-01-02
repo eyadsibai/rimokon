@@ -330,12 +330,11 @@ func parseTOML(path, text string) (*Dict, error) {
 	}
 	order, lines := tomlOrder([]byte(text))
 	out := NewDict()
+	wrong := func(key []string, why string) (*Dict, error) {
+		return nil, NotPlain{Path: path, Line: max(lines[strings.Join(key, "\x00")], 1), Why: why}
+	}
 	bad := func(key ...string) (*Dict, error) {
-		line := lines[strings.Join(key, "\x00")]
-		if line < 1 {
-			line = 1
-		}
-		return nil, NotPlain{Path: path, Line: line, Why: "invalid or unknown TOML setting " + py.Repr(strings.Join(key, "."))}
+		return wrong(key, "invalid or unknown TOML setting "+py.Repr(strings.Join(key, ".")))
 	}
 	for _, key := range orderedKeys(root, order) {
 		value := root[key]
@@ -358,7 +357,10 @@ func parseTOML(path, text string) (*Dict, error) {
 			continue
 		}
 		if key == "volume_limits" {
-			policy, invalid := parseVolumeLimits(value, order)
+			policy, invalid, missing := parseVolumeLimits(value, order)
+			if missing != "" {
+				return wrong(invalid, missing)
+			}
 			if invalid != nil {
 				return bad(invalid...)
 			}
