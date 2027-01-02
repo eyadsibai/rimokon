@@ -11,10 +11,11 @@
 /* The colours, the font and the keys are the full remote's (web.html) */
 @font-face{font-family:Rounded;font-weight:500;font-display:swap;src:url(/fonts/latin-500) format("woff2")}
 @font-face{font-family:Rounded;font-weight:800;font-display:swap;src:url(/fonts/latin-800) format("woff2")}
+@font-face{font-family:RoundedArabic;font-weight:400 800;font-display:swap;src:url(/fonts/arabic) format("woff2");unicode-range:U+600-6FF,U+200C-200F}
 :root{
   --bg:#bcdccb; --ink:#3a1238; --soft:#5a3557; --key:#f3faf5; --pad:#9cc4af;
   --strong:#3a1238; --on-strong:#f3faf5; --warn:#ff5a36;
-  --font:Rounded,ui-rounded,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
+  --font:Rounded,RoundedArabic,ui-rounded,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;
   color-scheme:light;
 }
 @media (prefers-color-scheme:dark){:root{
@@ -52,16 +53,18 @@ header p{margin:0;color:var(--soft)}
 .rocker b{display:block;font-size:1.45rem;font-variant-numeric:tabular-nums}
 .rocker span{display:block;font-size:.9rem}
 .group{display:grid;gap:8px}
-#says{margin:0;min-height:2.8em;text-align:center;text-wrap:balance}
+#says{max-width:430px;margin:18px auto 0;min-height:2.8em;text-align:center;text-wrap:balance}
 #says.no{color:var(--ink);font-weight:800;position:sticky;bottom:0;background:var(--bg);padding:8px 0} /* in sight on a short phone */
 </style>
 </head>
 <body>
 <svg hidden>
   <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
   <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
   <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 9h-2"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM17 9l4 6M21 9l-4 6"/></symbol>
   <symbol id="i-minus" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
   <symbol id="i-plus" viewBox="0 0 24 24"><path d="M6 12h12M12 6v12"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></symbol>
@@ -70,7 +73,8 @@ header p{margin:0;color:var(--soft)}
   <symbol id="i-rew" viewBox="0 0 24 24"><path d="M11 6v12l-8-6zM20 6v12l-8-6z" fill="currentColor"/></symbol>
   <symbol id="i-ff" viewBox="0 0 24 24"><path d="M13 6v12l8-6zM4 6v12l8-6z" fill="currentColor"/></symbol>
 </svg>
-<main>
+<!-- simple.html -->
+<main id="full">
   <header>
     <h1 id="tv">Guest remote</h1>
     <p id="until"></p>
@@ -82,7 +86,7 @@ header p{margin:0;color:var(--soft)}
         <button type="button" class="left" data-key="left" aria-label="Left"><svg aria-hidden="true"><use href="#i-left"/></svg></button>
         <button type="button" class="ok" data-key="ok">OK</button>
         <button type="button" class="right" data-key="right" aria-label="Right"><svg aria-hidden="true"><use href="#i-right"/></svg></button>
-        <button type="button" class="down" data-key="down" aria-label="Down"><svg aria-hidden="true"><use href="#i-down"/></svg></button>
+        <button type="button" class="down" data-key="down" aria-label="Down"><svg aria-hidden="true"><use href="#i-chev"/></svg></button>
       </div>
       <button type="button" data-key="back">Back</button>
     </section>
@@ -105,8 +109,9 @@ header p{margin:0;color:var(--soft)}
       </div>
     </section>
   </div>
-  <p id="says" role="status">Connecting…</p>
+  <button type="button" id="to-simple">Large buttons</button>
 </main>
+<p id="says" role="status" dir="auto" data-says="Connecting…">Connecting…</p>
 <script>
 "use strict";
 // What a guest may do is checked by Rimokon, not here: this only shows the buttons.
@@ -118,7 +123,8 @@ let away = false; // what the page says is that Rimokon or the TV can't be reach
 
 function say(text, no) {
   away = false;
-  $("says").textContent = text;
+  $("says").textContent = inWords(text);
+  $("says").dataset.says = text;
   $("says").classList.toggle("no", !!no);
 }
 
@@ -126,6 +132,7 @@ function end() {
   over = true;
   $("controls").hidden = true;
   $("until").textContent = "";
+  renderSimple(nothing);
   say("This guest link has ended. Ask for a new one.", true);
 }
 
@@ -146,7 +153,12 @@ async function ask(action, body) {
   } finally { clearTimeout(timer); }
 }
 
+// What the simple layout (simple.html) shows before the first answer, and when the link is over
+const nothing = { until: "", plays: [], noKeys: true, noVolume: true };
+let about = nothing;
+
 function showVolume(d) {
+  renderSimple({ ...about, level: d.volume, muted: d.muted });
   if (!level) return; // the TV never says it
   $("vol").textContent = d.volume == null ? "–" : d.volume;
   $("most").textContent = d.muted ? "muted" : "up to " + most;
@@ -154,8 +166,9 @@ function showVolume(d) {
 
 function show(d) {
   $("tv").textContent = d.tv.replace(/_/g, " ");
-  const until = new Date(d.expires), today = until.toDateString() === new Date().toDateString();
-  $("until").textContent = "Guest remote, until " + until.toLocaleString([], today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" });
+  const ends = new Date(d.expires), today = ends.toDateString() === new Date().toDateString();
+  const until = ends.toLocaleString([], today ? { timeStyle: "short" } : { dateStyle: "medium", timeStyle: "short" });
+  $("until").textContent = "Guest remote, until " + until;
   $("keys").hidden = !d.can_keys;
   $("media").hidden = !d.can_media;
   most = d.max_volume;
@@ -163,6 +176,8 @@ function show(d) {
   $("up").hidden = $("mutes").hidden = !level;
   if (!level) $("vol").textContent = "Volume", $("most").textContent = "down only";
   $("controls").hidden = false;
+  about = { name: $("tv").textContent, until, noKeys: !d.can_keys, downOnly: !level,
+    plays: d.can_keys || !d.can_media ? [] : [{ action: "play" }, { action: "pause" }] };
   showVolume(d);
 }
 
@@ -196,13 +211,26 @@ function press(action, body) {
 document.addEventListener("click", e => {
   const b = e.target.closest("button");
   if (!b) return;
-  const { key, cmd, step, mute } = b.dataset;
+  const { key, mute } = b.dataset, cmd = b.dataset.cmd || b.dataset.media, step = b.dataset.step || b.dataset.vol;
   if (key) press("key", { key });
   else if (cmd) press("media", { cmd });
   else if (step) press("volume", { step });
   else if (mute) press("volume", { mute: mute === "true" });
 });
+$("s-mute").addEventListener("click", () => press("volume", { mute: !drawn.muted }));
 document.addEventListener("visibilitychange", status);
+
+// For the simple layout
+function el(tag, props, text) { return Object.assign(document.createElement(tag), props, { textContent: text }); }
+const built = {};
+function rebuild(id, items, key, make) {
+  const k = JSON.stringify(items.map(key));
+  if (built[id] === k) return; // one swapped out under a finger loses the tap
+  built[id] = k;
+  $(id).replaceChildren(...items.map(make));
+}
+renderSimple(nothing);
+startSimple();
 status();
 setInterval(status, EVERY);
 </script>

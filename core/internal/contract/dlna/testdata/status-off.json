@@ -18,6 +18,7 @@
     "kind_name": "DLNA",
     "can_cast": true,
     "can_keys": false,
+    "can_media": false,
     "can_type": false,
     "can_youtube": false,
     "can_youtube_search": false,

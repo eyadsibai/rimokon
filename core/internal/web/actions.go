@@ -49,13 +49,13 @@ var actions = map[string]func(*Beam, object) (answer, error){
 
 // routes are the paths there are, the only ones Beam's log names.
 var routes = func() map[string]bool {
-	r := map[string]bool{"/": true, "/send": true, "/cast": true, "/tvs": true, "/icon.svg": true,
+	r := map[string]bool{"/": true, "/simple": true, "/send": true, "/cast": true, "/tvs": true, "/icon.svg": true,
 		"/manifest.webmanifest": true, "/api/log": true,
 		"/fonts/latin-500": true, "/fonts/latin-800": true, "/fonts/arabic": true}
 	for name := range actions {
 		r["/api/"+name] = true
 	}
-	for _, path := range []string{"/guest", "/guest/owner"} {
+	for _, path := range []string{"/guest", "/guest/simple", "/guest/owner"} {
 		r[path] = true
 	}
 	for name := range guestCan {
