@@ -75,9 +75,11 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		_, alert := drv.(device.Alerter)
 		_, devMode := drv.(device.DevModer)
 		_, debugged := drv.(interface{ UsesADB() bool })
+		_, listens := drv.(device.Talker)
 		for what, is := range map[string][2]bool{
 			"YouTube": {about.YouTube, video}, "Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
 			"DevMode": {about.DevMode, devMode}, "NetworkDebugging": {about.NetworkDebugging, debugged},
+			"Listens": {about.Listens, listens},
 		} {
 			if is[0] != is[1] {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])

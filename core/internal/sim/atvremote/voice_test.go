@@ -351,6 +351,28 @@ func TestVoiceOfferTakesItsTime(t *testing.T) {
 	}
 }
 
+func TestVoiceEndsWhenTheTVHasHeardEnough(t *testing.T) {
+	s, cert := voiceFixture(t, "accept")
+	if err := s.Set(map[string]json.RawMessage{"voice_enough": json.RawMessage(`-1`)}); err == nil {
+		t.Error("less than nothing was accepted")
+	}
+	if err := s.Set(map[string]json.RawMessage{"voice_enough": json.RawMessage(`10000`)}); err != nil {
+		t.Fatal(err)
+	}
+	c := voiceConnect(t, s, cert, true, true)
+	c.send(voiceKey(voiceSearch))
+	c.expect("offer", voiceOffer(1, "com.google.android.tvlauncher"))
+	c.send(voiceClientMessage(clientVoiceBegin, 1, nil))
+	sound := make([]byte, voiceChunkMin)
+	c.send(voiceClientMessage(clientVoicePayload, 1, sound))
+	voiceBarrier(c, s)
+	c.send(voiceClientMessage(clientVoicePayload, 1, sound))
+	c.expect("its end", voiceClientMessage(clientVoiceEnd, 1, nil))
+	voiceWant(t, s, 1, "ended", 2, make([]byte, 2*voiceChunkMin))
+	c.send(voiceClientMessage(clientVoicePayload, 1, sound))
+	c.expect("more than enough", voiceRefusal(clientVoicePayload, 1))
+}
+
 func TestVoiceSessionRetiresOnFeatureDropAndClear(t *testing.T) {
 	s, cert := voiceFixture(t, "accept")
 	if err := s.Set(map[string]json.RawMessage{"voice_mode": json.RawMessage(`"invalid"`)}); err == nil {

@@ -137,6 +137,7 @@ type Kind struct {
 	ListsApps        bool                   // Session.Apps: it's asked which apps it has, not taken to have those Rimokon knows
 	SaysApp          bool                   // Session.Foreground
 	TypesText        bool                   // TextTyper or Typer
+	Listens          bool                   // Talker: some TVs of the kind do
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher

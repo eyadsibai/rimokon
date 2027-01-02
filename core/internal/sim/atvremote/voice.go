@@ -21,7 +21,9 @@ import (
 // connection on one above 20 KiB. How a TV says no isn't known: a remote_error is this simulator's guess.
 //
 // voice_mode says what SEARCH does: accept, silent (nothing is offered), refuse (a remote_error), or "", where it's
-// a key like any other. voice_delay is how long the offer takes, in seconds.
+// a key like any other. voice_delay is how long the offer takes, in seconds. voice_enough is after how many bytes the
+// TV says VoiceEnd itself, 0 for never: no TV is known to do that, but one might, as its assistant hears when a
+// sentence is over.
 const (
 	rmVoiceBegin    = 30
 	rmVoicePayload  = 31
@@ -120,6 +122,11 @@ func (s *Sim) voiceMessage(rc *remoteConn, m fields) {
 		state.SHA256 = hex.EncodeToString(s.voice.digest.Sum(nil))
 		state.Chunks++
 		state.Bytes += n
+		if enough := s.st.VoiceEnough; enough > 0 && state.Bytes >= enough {
+			state.Phase = "ended"
+			s.voice = nil
+			rc.send(remote(rmVoiceEnd, enc(nil).varint(1, id)))
+		}
 	case rmVoiceEnd:
 		if state.Phase == "offered" {
 			state.Phase = "cancelled"

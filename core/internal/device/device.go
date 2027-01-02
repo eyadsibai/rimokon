@@ -190,6 +190,20 @@ type KeyHolder interface {
 	HoldKey(ctx context.Context, key Key, duration time.Duration) error
 }
 
+// Talker is a Driver whose TV can listen to what's said to this computer, as it does to the
+// microphone in its own remote.
+type Talker interface {
+	// Talk has the TV listen to sound as it comes, and then do what it heard once sound is closed.
+	// Sound is 16-bit samples, the low byte first, of one channel, VoiceRate a second. The TV isn't
+	// asked before the first of it has come. listening is called once the TV listens. Talk returns
+	// early, with nil, when the TV has heard enough; whoever makes the sound must not wait for it to
+	// be taken. A TV that doesn't offer this is ErrUnsupported.
+	Talk(ctx context.Context, sound <-chan []byte, listening func()) error
+}
+
+// VoiceRate is how many samples a second a Talker takes.
+const VoiceRate = 8000
+
 // Leveler is a Session whose volume is set a step at a time (an HDMI-CEC audio system):
 // it may stop short of to (a level it can't reach, or a volume that doesn't move), and
 // returns the level it got to, which beam vol N prints.

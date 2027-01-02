@@ -30,13 +30,15 @@ var bg = context.Background()
 
 // quick makes every wait of the driver's short.
 func quick(t *testing.T) {
-	old := []time.Duration{connectWait, startPause, closeAfter, closeQuiet, settleWait, pollEvery, stepGap, roundWait, keyGap, stepTimeout, appWait}
+	old := []time.Duration{connectWait, startPause, closeAfter, closeQuiet, settleWait, pollEvery, stepGap, roundWait, keyGap, stepTimeout, appWait,
+		offerWait, lastWait, heardWait}
 	connectWait, startPause, closeAfter, closeQuiet, settleWait = 5*time.Second, time.Millisecond, 50*time.Millisecond, 5*time.Millisecond, 300*time.Millisecond
 	pollEvery, stepGap, roundWait, keyGap, stepTimeout = 10*time.Millisecond, time.Millisecond, 100*time.Millisecond, time.Millisecond, 5*time.Second
-	appWait = 100 * time.Millisecond
+	appWait, offerWait, lastWait, heardWait = 100*time.Millisecond, 200*time.Millisecond, 500*time.Millisecond, 100*time.Millisecond
 	t.Cleanup(func() {
 		connectWait, startPause, closeAfter, closeQuiet, settleWait = old[0], old[1], old[2], old[3], old[4]
 		pollEvery, stepGap, roundWait, keyGap, stepTimeout, appWait = old[5], old[6], old[7], old[8], old[9], old[10]
+		offerWait, lastWait, heardWait = old[11], old[12], old[13]
 	})
 }
 

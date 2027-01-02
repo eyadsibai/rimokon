@@ -173,9 +173,10 @@ type State struct {
 	IMECounter      int       `json:"ime_counter"` // the IME counter the TV last said
 	Admitted        int       `json:"admitted"`    // remote connections past TLS now, set up or not
 
-	VoiceMode  string      `json:"voice_mode,omitempty"`  // accept, silent, refuse ("": the SEARCH key is only a key)
-	VoiceDelay float64     `json:"voice_delay,omitempty"` // how long an offer takes, in seconds
-	Voice      *VoiceState `json:"voice,omitempty"`       // the voice session, or the last one: never its sound
+	VoiceMode   string      `json:"voice_mode,omitempty"`   // accept, silent, refuse ("": the SEARCH key is only a key)
+	VoiceDelay  float64     `json:"voice_delay,omitempty"`  // how long an offer takes, in seconds
+	VoiceEnough int         `json:"voice_enough,omitempty"` // after how many bytes the TV ends a session itself
+	Voice       *VoiceState `json:"voice,omitempty"`        // the voice session, or the last one: never its sound
 }
 
 func defaultState() State {
@@ -1002,6 +1003,11 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 			err = decode(raw, &st.VoiceDelay)
 			if err == nil && !(st.VoiceDelay >= 0 && st.VoiceDelay <= maxSeconds) {
 				err = fmt.Errorf("seconds from 0 up to %g", maxSeconds)
+			}
+		case "voice_enough":
+			err = decode(raw, &st.VoiceEnough)
+			if err == nil && st.VoiceEnough < 0 {
+				err = errors.New("bytes, 0 for never")
 			}
 		case "silent":
 			err = decode(raw, &st.Silent)
