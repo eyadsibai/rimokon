@@ -104,12 +104,16 @@ func (c tvConf) keyFileWithMove(move bool) (string, error) {
 	return keyfile, nil
 }
 
-// knock connects to the TV's port 3001 and lets go: whether it answered. It, lookUp and
-// macOf are variables so the tests can stand in for the network.
+// knock connects to the TV's port 3001 and lets go: whether it answered. It, lookUp, search
+// and macOf are variables so the tests can stand in for the network.
 var knock = func(host string) bool { return discover.Knock(host, "3001", 700*time.Millisecond) }
 
-// lookUp is mDNS's address for a name; macOf the MAC of an address on this network.
+// lookUp is mDNS's address for a name, search the LG TV on this network that is says it is,
+// and macOf the MAC of an address there.
 var lookUp = discover.MDNS
+var search = func(ctx context.Context, is func(ctx context.Context, host string) bool) string {
+	return discover.LGAgain(ctx, mdnsName, is)
+}
 var macOf = func(host string) string { return discover.MACWithin(host, 200*time.Millisecond) }
 
 // sameTV says whether the TV at host has this MAC. Knocking first puts it in the ARP table.
@@ -118,7 +122,7 @@ func sameTV(host, mac string) bool {
 	return discover.SameMAC(macOf(host), mac)
 }
 
-// errNoTV is no LG TV set up, none given by LGTV_HOST, and none found by mDNS.
+// errNoTV is no LG TV set up, none given by LGTV_HOST, and none found.
 var errNoTV = device.Wrap(device.ErrUnreachable, "can't find the TV ("+mdnsName+"); set LGTV_HOST", device.ErrNoTV)
 
 // Only a mismatch before registration permits trying another address.
@@ -130,8 +134,16 @@ func (c tvConf) mismatch(mac string) bool {
 	return saved != "" && seen != "" && saved != seen
 }
 
-// withHost tries the saved address first. A dead address or one that has
-// changed hands gets one mDNS lookup. A new address needs a positive match,
+// find is the TV's address now, "" when it isn't found: of the LG TVs that answer, the one with its MAC.
+func (c tvConf) find(ctx context.Context) string {
+	if config.NormMAC(c.mac) == "" {
+		return ""
+	}
+	return search(ctx, func(_ context.Context, host string) bool { return sameTV(host, c.mac) })
+}
+
+// withHost tries the saved address first. When that's dead or has changed
+// hands, the TV is looked for once. A new address needs a positive match,
 // and registration will check the actual connected peer again.
 func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 	if policy := demomode.Active(); policy != nil {
@@ -144,7 +156,10 @@ func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 		return use(host)
 	}
 	if c.host == "" {
-		found := lookUp(mdnsName)
+		found := c.find(ctx)
+		if found == "" {
+			found = lookUp(ctx, mdnsName)
+		}
 		switch {
 		case found == "":
 			return errNoTV
@@ -155,13 +170,7 @@ func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 	}
 	way := follow.Way{Saved: c.host, Answers: func() bool { return knock(c.host) }}
 	if !c.pinned {
-		way.Find = func(context.Context) string {
-			found := lookUp(mdnsName)
-			if found == "" || found == c.host || config.NormMAC(c.mac) == "" || !sameTV(found, c.mac) {
-				return ""
-			}
-			return found
-		}
+		way.Find = c.find
 	}
 	return way.Use(ctx, use)
 }

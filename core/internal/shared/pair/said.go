@@ -54,7 +54,10 @@ func aTV(tv, host string) string {
 }
 
 // LetIn notes that tv ("" when it doesn't say which it is), at host, let this computer in without a key.
-func LetIn(keyFile, tv, host string) { say(keyFile, letIn+aTV(tv, host)) }
+func LetIn(keyFile, tv, host string) {
+	os.Remove(macsFile(keyFile))
+	say(keyFile, letIn+aTV(tv, host))
+}
 
 // NotPaired says that the TV at host would ask if it was shown key, as far as is known here.
 func NotPaired(keyFile, key, host string) bool {

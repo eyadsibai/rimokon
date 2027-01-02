@@ -242,7 +242,7 @@ func (d *Driver) WakeForMessage(ctx context.Context, direct bool, say func(strin
 		})
 		return power, err
 	}
-	// With another TV at the saved address, this one can still be found by its name.
+	// With another TV at the saved address, this one can still be found elsewhere.
 	findable := !direct && override() == "" && !discover.Off() && !route.Remote(d.conf.host)
 	woken, lit, last := false, false, ""
 	type looked struct {

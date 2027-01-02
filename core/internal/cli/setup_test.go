@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
@@ -39,9 +40,10 @@ func setupBox(t *testing.T, conf string, devices ...discover.Device) {
 	if onTerminal(os.Stdin) {
 		t.Skip("stdin is a terminal")
 	}
-	was := findDevices
-	t.Cleanup(func() { findDevices = was })
+	was, asks := findDevices, askWho
+	t.Cleanup(func() { findDevices, askWho = was, asks })
 	findDevices = func(context.Context, string, io.Writer) ([]discover.Device, bool, error) { return devices, false, nil }
+	askWho = func(context.Context, device.Learner) {}
 }
 
 func configNow(t *testing.T) string {
@@ -434,9 +436,6 @@ func TestPutBack(t *testing.T) {
 }
 
 func TestSameTV(t *testing.T) {
-	was := macOf
-	t.Cleanup(func() { macOf = was })
-	macOf = func(string) string { return "02:00:00:00:00:09" }
 	for _, c := range []struct {
 		line string
 		d    discover.Device
@@ -451,6 +450,7 @@ func TestSameTV(t *testing.T) {
 		{"androidtv 192.0.2.40", discover.Device{Kind: "androidtv"}, false},
 	} {
 		_, all := config.TVs(config.ParseSettings("BEAM_TV_den='" + c.line + "'\n"))
+		c.d.MAC = "02:00:00:00:00:09"
 		if got, _ := compareTV(all["den"], c.d); got != c.want {
 			t.Errorf("%s: %v", c.line, got)
 		}

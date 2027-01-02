@@ -174,14 +174,26 @@ type Identifier interface {
 	Identity(ctx context.Context) string
 }
 
-// Recogniser is a Driver for a kind of TV that isn't paired, and tells its TV by an id it gives. Setup, where
-// the user has said that it's the TV, has Learn save who is at its address, and asks with Is whether what it
-// found at an address is the one saved, and whether that can be told. Anything can give an id, so it asks with
-// SameCard, after that, whether the MAC address is the same too.
+// Recogniser is a Driver that tells its TV by an id it gives. Setup asks with Is whether what it found at an
+// address is the one saved, and whether that can be told. Anything can give an id, so it asks with SameCard,
+// after that, whether the MAC address is the TV's too.
 type Recogniser interface {
-	Learn(ctx context.Context)
 	Is(ctx context.Context, host string) (same, told bool)
 	SameCard(host string) (same, told bool)
+}
+
+// Learner is a Driver for a kind of TV that isn't paired. Setup, where the user has said that it's the TV, has
+// Learn save who is at its address.
+type Learner interface {
+	Learn(ctx context.Context)
+}
+
+// MACKeeper is a Driver that shows the TV's key only at the MAC addresses known for the TV, which has another on
+// a cable than on Wi-Fi. NewMAC says whether the key stays here at this one. KeepMAC has it shown there from now
+// on: setup does that once the user has said that it's the TV.
+type MACKeeper interface {
+	NewMAC(mac string) bool
+	KeepMAC(mac string) error
 }
 
 // KeyHolder is a Driver that can hold a key down until the duration elapses or

@@ -301,37 +301,43 @@ On an LG TV that has just woken, casting retries renderer discovery within a min
 
 ### When a TV changes address
 
-**LG:** if a saved address stops answering or another device has taken it, Rimokon looks up `LGwebOSTV.local` once. When the MAC address matches, it connects to the LG and checks again before sending the pairing key. A successful command can save the new address. With discovery disabled, Rimokon skips the lookup.
+**LG:** if the saved address stops answering, or another device has taken it, Rimokon sends one search for LG TVs to the local network and looks up the name `LGwebOSTV.local`, for at most 2 seconds. Of the TVs that answer it uses only the one with the saved MAC address. So it takes the right one in a home with several LG TVs, where only one has that name. It checks the MAC address again before it sends the pairing key. A command that reaches the TV saves its new address. With discovery disabled, Rimokon doesn't look for the TV. It can't look for a TV that's saved without a MAC address either. The first command that reaches the TV saves that address.
 
 If a different device answers and Rimokon can't find a match, check the address on your TV and run `rimokon setup <ip>`. Enter its saved name and approve replacing it only if you recognise the LG. If pairing fails, Rimokon restores the previous settings and key. Tailscale and other routed networks can hide the neighbour's MAC address. In that case you can still use the configured address. Rimokon won't replace a known address based on an unknown MAC. An explicit `LGTV_HOST` still selects the address you give it.
 
-**Samsung:** the MAC address is checked before anything is sent to the TV. If nothing answers at the saved address or another TV does, Rimokon sends one search for Samsung TVs to the local network, for at most 2 seconds. It uses the TV only when this computer's own neighbour table has the saved MAC address for it, whatever the TV says of itself, and saves its new address under that TV's name. Another TV that says which it is never gets the pairing token or a command: Rimokon says that another device answers there. If what's there doesn't say, and the neighbour table has another MAC address for it, it doesn't get the token either. One limit: a device at the saved address that claims your TV's MAC address, or answers without giving one, is taken for your TV and gets the token, which lets it control the TV. This computer can't tell it from your TV on a cable or behind a Wi-Fi extender. If the other TV has replaced yours, run `rimokon setup <ip>`, enter the saved name and approve replacing it.
+**Samsung:** the MAC address is checked before anything is sent to the TV. If nothing answers at the saved address or another TV does, Rimokon sends one search for Samsung TVs to the local network, for at most 2 seconds. It uses the TV only when this computer's own neighbour table has a MAC address there that's known for your TV, whatever the TV says of itself, and saves its new address under that TV's name. Another TV that says which it is never gets the pairing token or a command: Rimokon says that another device answers there. If the other TV has replaced yours, run `rimokon setup <ip>`, enter the saved name and approve replacing it.
 
+The pairing token lets whoever has it control the TV. So Rimokon sends it only where the neighbour table has the MAC address saved for the TV, or one at which the TV took this token before. A TV has another MAC address on a cable than on Wi-Fi, and behind a Wi-Fi extender it often has the extender's. At one that isn't known for the TV, Rimokon sends no token and says so, while volume and status go on. Run `rimokon setup` in a terminal and say that it's your TV. It stays paired, and setup doesn't ask about that MAC address again.
+
+- **A TV on a cable that was paired with Rimokon 0.13 or earlier needs this once**, as setup saved its Wi-Fi's MAC address and nothing else.
 - `rimokon status` only says that another TV is there. It never searches.
+- With discovery disabled, or an address given by `SAMSUNGTV_HOST`, Rimokon doesn't search.
+- A read-only config (home-manager, say) that has the TV's address keeps it, so Rimokon looks for the TV at each command. Change the address there.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`, which asks each address.
-- A TV on a cable that was saved with its Wi-Fi's MAC address isn't followed: this computer sees the cable's. Commands work as before while its address stays the same. Run `rimokon setup` when it changes.
-- When a MAC address isn't known (none saved, or the TV is behind a router), the saved address is used as it is.
+- A TV that changes between Wi-Fi and a cable often gets another address too. Setup still recognises it, by the Wi-Fi's MAC address it gives, and asks whether it's yours. From then on Rimokon follows it from the one to the other.
+- Two limits: this computer can't tell your TV from a device that took its MAC address too, or from one behind the same Wi-Fi extender, unless that says it's another TV. Such a device gets the token.
+- When a MAC address isn't known (none saved, or the TV is behind a router), the saved address is used as it is. A TV saved without one is known by the MAC address at which it first takes the token.
+- Rimokon keeps these MAC addresses beside the token, in a file that only you can read. They aren't logged.
 
 **Android TV:** the TV is known by the key of its certificate. Rimokon saves that key's fingerprint when it pairs with the TV, or at the first command that reaches the TV at its saved address. If nothing takes the connection there, or a TV with another MAC address does, Rimokon sends one search for Android TVs to the local network, for at most 2 seconds. It uses and saves a new address only when the TV there proves that it has the same key. Another TV gets neither this computer's certificate nor a command. One limit: at the saved address, a TV with another key is still used when the MAC address in its certificate is the saved one, or when there's none to compare, as an update may have given your TV a new key.
 
-- `rimokon status` never searches, and an address in `ANDROIDTV_HOST` is never left for another.
+- `rimokon status` never searches, no command does with discovery disabled, and an address in `ANDROIDTV_HOST` is never left for another.
+- Rimokon can't save the new address in a read-only config that has the old one, as with home-manager. It then searches at each command, until you change the address there.
 - A TV paired before this can only be followed once a command has reached it at its old address. If its address has changed already, run `rimokon setup`.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`.
 - A factory reset may give the TV a new key. At its saved address it says that it doesn't know this computer any more: pair it again. If its address changes too, run `rimokon setup`.
-- A TV at the saved address with another key and the same MAC address, or none, is used as before.
-- With discovery disabled, or an address given by `SAMSUNGTV_HOST`, Rimokon doesn't search.
-- A read-only config (home-manager, say) that has the TV's address keeps it, so Rimokon looks for the TV at each command. Change the address there.
 
-**Chromecast, Sonos, HEOS and MusicCast:** these have no pairing, so nothing proves which one answers. Rimokon goes by two things together: the ID the device gives (its Cast ID, Sonos player ID, HEOS player ID or MusicCast device ID) and its MAC address, which this computer's own neighbour table has. Setup saves both, and so does the first command that finds the device at its saved address. If nothing answers there, or another device does, Rimokon sends one search to the local network. It uses and saves a new address only when both match. Another device is only asked for its ID: it gets no command. Volume limits, schedules and casting go with the device.
+**Chromecast, other DLNA TVs, Sonos, HEOS and MusicCast:** these have no pairing, so nothing proves which one answers. Rimokon goes by two things together: the ID the device gives (its Cast ID, the ID of a DLNA TV's player, its Sonos player ID, HEOS player ID or MusicCast device ID) and its MAC address, which this computer's own neighbour table has. Setup saves both, and so does the first command that finds the device at its saved address. If nothing answers there, or another device does, Rimokon sends one search to the local network. It uses and saves a new address only when both match. Another device is only asked for its ID: it gets no command. Volume limits, schedules and casting go with the device.
 
 - `rimokon status` never searches. It leaves out a device that has taken its place.
 - `rimokon setup` also finds a device whose MAC address isn't the one saved, as after a change from Wi-Fi to a cable. It asks whether that's your device, and without a terminal it changes nothing. It says every change, with the new address and the old one.
 - Nothing moves while the device at the saved address still gives the ID, or when two devices give it: any device can claim an ID. Setup says so. It sets such a device up as a new one only if you say yes, and never without a terminal.
 - If another speaker has taken the address of a saved one, setup asks whether it's that speaker from now on.
 - An address you give yourself, with `-s 192.168.1.41` or `CAST_HOST`, is never left for another.
+- Rimokon asks a DLNA TV for its ID at each command, because its player has no port that stays the same. So the TV can be followed only while its player answers, and not at all when the player gives a new ID each time it starts.
 - A device whose address changed before Rimokon had saved its ID can't be followed. Run `rimokon setup`.
 - When a MAC address isn't known (the device is behind a router, say), the saved address is used as it is. `rimokon setup` then goes by the ID alone, and says the change.
-- Rimokon keeps the ID and the MAC address in `~/.local/state/rimokon/known/`, one file for each device, which only you can read. They aren't logged.
+- Rimokon keeps the ID and the MAC address in `~/.local/state/rimokon/known/`, one file for each device, which only you can read. They aren't logged. `rimokon forget` removes the file of a TV.
 
 **Roku:** the Roku says its MAC address, which Rimokon saves in the config. If nothing answers at the saved address, or another Roku does, Rimokon sends one search for Rokus to the local network. It uses and saves a new address only when the Roku there gives the saved MAC address and this computer's own neighbour table has the same one. Another Roku at the saved address gets no command. `rimokon status` never searches, and an address in `ROKUTV_HOST` is never left for another. A Roku on a cable that was saved with its Wi-Fi's MAC address isn't followed: run `rimokon setup`, which asks whether it's yours. It isn't followed either when it has no MAC address in the config, or is behind a router.
 
@@ -344,7 +350,7 @@ If a different device answers and Rimokon can't find a match, check the address 
 
 ### Finding a DLNA player
 
-The first time you cast to a TV, Rimokon asks that address for its media player. When the TV supplies a usable description and a stable device ID, Rimokon saves the description location and a fingerprint of the ID in a private file under `$XDG_STATE_HOME/rimokon/renderers/` (normally `~/.local/state/rimokon/renderers/`).
+The first time you cast to a TV, or control one that is set up as a DLNA TV, Rimokon asks that address for its media player. When the TV supplies a usable description and a stable device ID, Rimokon saves the description location and a fingerprint of the ID in a private file under `$XDG_STATE_HOME/rimokon/renderers/` (normally `~/.local/state/rimokon/renderers/`).
 
 On the next cast, Rimokon gives that location one second to reply while starting the usual directed search. It reads the description again and checks the identity and playback service. If the TV restarted on a different port, the search can win immediately. If search replies are blocked, the direct check alone can find the player. The first successful lookup still needs a search reply.
 

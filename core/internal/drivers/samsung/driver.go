@@ -134,6 +134,9 @@ func (d *Driver) remember(dev *jsonv.Object) {
 		return
 	}
 	mac, _ := dev.Get("wifiMac").(string)
+	if !known(mac) { // only zeros, as while its Wi-Fi is off: every other address would be another TV's
+		mac = ""
+	}
 	if err := config.LearnTV(d.opened(), d.host, mac); err != nil && !rimokonlog.NotSaved("samsung", err) {
 		rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: couldn't save the TV's address and MAC", osText(err))
 	}
@@ -245,6 +248,7 @@ type session struct {
 	missing  string // what Launch says when the TV hasn't that app ("": only that)
 	// pairInto is where a pairing saves the token the TV issues ("": the TV's token file)
 	pairInto string
+	mac      string // the TV's, where it was last connected to (peerMAC)
 	// audioSettings keeps the volume limits while config.toml is being saved
 	audioSettings *device.AudioPolicySettings
 	// What PowerOn last heard: whether the TV was on, and whether it has been asked
@@ -276,8 +280,10 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	if s.d.anotherAt(h, in) {
 		return st, follow.ErrAnother
 	}
-	if config.NormMAC(s.d.mac) == "" { // the one saved is what tells this TV from another
-		s.d.remember(in.dev)
+	if !known(s.d.mac) { // the one saved is what tells this TV from another
+		if file, token := s.d.kept(); s.d.mayShow(file, token, macOf(h), false) == nil {
+			s.d.remember(in.dev)
+		}
 	}
 	name, model := any("?"), any("")
 	if in.dev.Has("name") {

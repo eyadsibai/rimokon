@@ -43,6 +43,11 @@ func (b *beam) pairNew(ctx context.Context, d discover.Device, name string) erro
 		if c == nil {
 			return b.quit("couldn't open %s; run rimokon setup again", d.Name)
 		}
+		if k, ok := c.drv.(device.MACKeeper); ok { // that it's the TV is settled by now (setUpTVs, askName)
+			if err := k.KeepMAC(d.MAC); err != nil {
+				return b.quit("couldn't save the MAC address of %s: %s", d.Name, config.Describe(err))
+			}
+		}
 		// A TV that has forgotten its token can ask for approval during the check.
 		const prompt = "accept the prompt on the TV to let this machine control it..."
 		token, _ := pair.Load(pair.Path("samsung", name, "token"))

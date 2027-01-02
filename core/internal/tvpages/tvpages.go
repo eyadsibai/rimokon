@@ -157,7 +157,8 @@ var pages = []page{
 		Problems: []say{
 			{"The TV doesn't ask", "Open Settings > General or Connection > External Device Manager > Device Connect Manager > Device List on the TV and remove Beam. Then run `rimokon pair`."},
 			{"The TV doesn't turn on", "Check Power On with Mobile, above. Rimokon also needs the TV's MAC address, which `rimokon setup` saves while the TV is on."},
-			{"“another device answers at the TV's address”", "Another TV has the address now, and yours wasn't found. Turn yours on and run `rimokon setup`."}}},
+			{"“another device answers at the TV's address”", "Another TV has the address now, and yours wasn't found. Turn yours on and run `rimokon setup`."},
+			{"“… with a MAC address that isn't known for the TV”", "Your TV may have changed between Wi-Fi and a cable. If its network settings show the address that Rimokon has, run `rimokon setup` in a terminal and say that it's your TV. It stays paired."}}},
 
 	{Kind: "androidtv", Name: "Android TV and Google TV",
 		Title:  "Android TV and Google TV: control them from Linux or a Mac",
@@ -242,7 +243,8 @@ var pages = []page{
 		Problems: []say{
 			firewall,
 			{"The TV isn't in the list", "It answers only while it's on. Some mesh and guest networks hide devices from each other. Try `rimokon setup <address>`, with the address in the TV's network settings."},
-			{"A video stutters or won't play", "Run `rimokon cast --transcode movie.mkv`, which converts it as it plays."}}},
+			{"A video stutters or won't play", "Run `rimokon cast --transcode movie.mkv`, which converts it as it plays."},
+			{"“another device answers at the TV's address”", "Another device has the address now, and your TV wasn't found. Turn yours on and run `rimokon setup`."}}},
 
 	{Kind: "cec", Name: "HDMI-CEC",
 		Title:  "HDMI-CEC: control the TV your Linux computer is plugged into",

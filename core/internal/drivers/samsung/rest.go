@@ -183,6 +183,7 @@ func (d *Driver) tokenFile() (string, error) {
 					return "", fmt.Errorf("can't move the pairing token: %s", osText(err))
 				}
 				if kept {
+					pair.MoveMACs(own(d.host), main)
 					os.Remove(own(d.host))
 				}
 			}

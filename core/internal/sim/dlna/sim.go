@@ -6,6 +6,7 @@
 package dlna
 
 import (
+	"cmp"
 	"fmt"
 	"io"
 	"net"
@@ -20,6 +21,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
+
+// FreePort, as Options' SSDPPort, is a port that nobody has.
+const FreePort = -1
 
 const (
 	defaultName   = "DLNA TV"
@@ -38,6 +42,10 @@ const (
 // says it plays; without any it has no list, as older ones may not.
 type Options struct {
 	Host      string
+	Network   bool   // Host may be in 192.0.2.0/24, which a lab has on a network of its own
+	Port      int    // HTTP's (0: a free one)
+	SSDPPort  int    // where it hears searches (0: 1900; FreePort: one nobody has)
+	UDN       string // its id, without "uuid:" ("": one made of Host)
 	Name      string
 	NameSet   bool
 	AfterSOAP func(action, body string)
@@ -87,7 +95,7 @@ func Start(opts Options) (*Sim, error) {
 		opts.Name = defaultName
 	}
 	if opts.Host != "" {
-		if err := simkit.CheckHost(opts.Host, false); err != nil {
+		if err := simkit.CheckHost(opts.Host, opts.Network); err != nil {
 			return nil, err
 		}
 		return start(opts)
@@ -104,11 +112,15 @@ func Start(opts Options) (*Sim, error) {
 func start(opts Options) (*Sim, error) {
 	// Do not share UDP 1900: caster tests allocate several renderers by this
 	// port being free on their own loopback addresses.
-	udp, err := net.ListenPacket("udp4", net.JoinHostPort(opts.Host, strconv.Itoa(ssdpPort)))
+	searches := cmp.Or(opts.SSDPPort, ssdpPort)
+	if searches == FreePort {
+		searches = 0
+	}
+	udp, err := net.ListenPacket("udp4", net.JoinHostPort(opts.Host, strconv.Itoa(searches)))
 	if err != nil {
 		return nil, err
 	}
-	l, err := simkit.Listen(opts.Host, 0)
+	l, err := simkit.Listen(opts.Host, opts.Port)
 	if err != nil {
 		udp.Close()
 		return nil, err
@@ -117,6 +129,9 @@ func start(opts Options) (*Sim, error) {
 	s := &Sim{host: opts.Host, port: port, name: opts.Name, udn: "uuid:" + simkit.UUID("dlna-sim-"+opts.Host),
 		base: "http://" + l.Addr().String(), afterSOAP: opts.AfterSOAP, plays: opts.Plays, udp: udp,
 		player: simkit.NewPlayer(opts.Host), power: "on", volume: 20}
+	if opts.UDN != "" {
+		s.udn = "uuid:" + opts.UDN
+	}
 	s.server.ServeHandler(l, nil, s)
 	s.ssdpWG.Add(1)
 	go s.ssdp()

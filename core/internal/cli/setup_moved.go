@@ -12,11 +12,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 )
 
-// A device that isn't paired is known by the id it gives (device.Recogniser), and anything on the network can
+// A device is known by the id it gives (device.Recogniser), and anything on the network can
 // give that one. So setup, which looks further than the MAC address, moves a saved device only when nothing
 // speaks against it: its saved address doesn't answer with the id any more, one device alone claims it, and
 // that one has the MAC address known, or none that can be told. With another MAC address the user is asked.
 // Whatever gives the id and isn't the device saved isn't set up as a new one either, unless the user says so.
+// A TV that shows its key only at the MAC addresses known for it is asked about at its own address too.
 
 // move is what setup makes of a saved device's id being given at another address.
 type move struct {
@@ -86,7 +87,7 @@ func settled(moves []move) []move {
 	return moves
 }
 
-// tvMoves are the moves of the saved TVs that aren't paired, among those found.
+// tvMoves are the moves of the saved TVs that tell theirs by an id, among those found.
 func tvMoves(ctx context.Context, s *config.Dict, found []discover.Device) (moves []move) {
 	names, all := config.TVs(s)
 	for _, n := range names {
@@ -118,6 +119,20 @@ func recogniser(c device.Config) device.Recogniser {
 	return r
 }
 
+// newMAC says whether the key of the TV saved as name stays here at the MAC address d has (device.MACKeeper).
+func newMAC(s *config.Dict, name string, d discover.Device) bool {
+	_, all := config.TVs(s)
+	if all[name] == nil || all[name].Value("kind") != d.Kind {
+		return false
+	}
+	drv, err := device.Open(tvConfig(name, all[name]))
+	if err != nil {
+		return false
+	}
+	k, ok := drv.(device.MACKeeper)
+	return ok && k.NewMAC(d.MAC)
+}
+
 // sayClaims says that more than one device claims to be the one saved, which moves nothing.
 func (b *beam) sayClaims(m move) {
 	fmt.Fprintf(b.stdout, "more than one device says it's '%s' (%s), so '%s' keeps its address, %s\n", m.name, strings.Join(m.claims, ", "), m.name, m.from)
@@ -147,9 +162,13 @@ func (b *beam) isMoved(ctx context.Context, m move) (bool, error) {
 	if !m.ask {
 		return true, nil
 	}
-	fmt.Fprintf(b.stdout, "%s gives the ID of '%s', but its MAC address isn't the one saved. That's right if '%s' went from Wi-Fi to a cable, or back.\n", m.to, m.name, m.name)
+	what := fmt.Sprintf("gives the ID of '%s', but its MAC address isn't the one saved", m.name)
+	if m.from == m.to {
+		what = fmt.Sprintf("has a MAC address that isn't known for '%s'", m.name)
+	}
+	fmt.Fprintf(b.stdout, "%s %s. That's right if '%s' went from Wi-Fi to a cable, or back.\n", m.to, what, m.name)
 	yes, err := b.yes(ctx, "Is it '"+m.name+"'?", false)
-	if yes || err != nil {
+	if yes || err != nil || m.from == m.to {
 		return yes, err
 	}
 	stays := fmt.Sprintf("'%s' keeps its address, %s", m.name, m.from)

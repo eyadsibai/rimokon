@@ -156,7 +156,7 @@ func (d *Driver) lightScreen(ctx context.Context) bool {
 }
 
 // Host is the TV's address as a connection finds it (beam tv host): LGTV_HOST, else the
-// configured one if it answers, or a matching TV found by mDNS.
+// configured one if it answers, or where the TV is found (find).
 func (d *Driver) Host(ctx context.Context) (string, error) { return d.conf.findHost() }
 
 // Off says the TV set up (or LGTV_HOST) doesn't take a connection on its port (the one

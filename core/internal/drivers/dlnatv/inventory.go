@@ -8,7 +8,14 @@ import (
 )
 
 func (d *Driver) Inventory(ctx context.Context, conf device.Config) device.Inventory {
-	st := dlna.ReadInventory(ctx, conf.Host)
+	host := conf.Host
+	if d.known != nil {
+		var err error
+		if host, err = d.where(ctx, false); err != nil {
+			return device.Inventory{} // another device's answer isn't this one's
+		}
+	}
+	st := dlna.ReadInventory(ctx, host)
 	return device.Inventory{
 		Reachable: st.Playback != "" || st.Volume != nil || st.Muted != nil,
 		Playback:  st.Playback, Volume: st.Volume, Muted: st.Muted,

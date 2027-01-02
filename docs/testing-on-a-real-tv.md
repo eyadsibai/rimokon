@@ -382,6 +382,60 @@ Rimokon has only ever talked to a simulator of one, so these show what a real re
 | `rimokon -s avr speaker power off`, then `rimokon -s avr speaker power on` | The receiver goes to standby, then wakes | `rimokon -s avr speaker power on` |
 | Leave the maker's app open and connected, then `rimokon -s avr vol` | The level, or an error that says to close other control apps | Close the app |
 
+### A changed address (#187, #901)
+
+Rimokon finds a device again after the router gave it another address. To try that, you need a router in which you can reserve an address for a device. Record the model and its software version with the result.
+
+1. While the device has its old address, run the command in the table once. Rimokon saves then which device it is. `rimokon tvs` and `rimokon speakers` show the address.
+2. Reserve another address for it in the router, and restart the device.
+3. Run the command again.
+
+Each time you should see the same answer as before, after a few seconds, and then the new address in `rimokon tvs` or `rimokon speakers`. The next command is as quick as ever, and no TV asks whether to pair. To put it back, remove the reservation and restart the device. The next command finds it at its old address in the same way.
+
+| Device | Do | You should see as well |
+|---|---|---|
+| LG | `rimokon tv vol`. In a home with two LG TVs, do it with both of them on | The volume of the TV that moved, not the other one's |
+| Samsung | `rimokon tv key HOME` | The TV's home screen |
+| Samsung that goes from Wi-Fi to a cable, or back | `rimokon tv key HOME`, then `rimokon setup` in a terminal, then the key again | The first key isn't sent. Setup then asks whether it's your TV. After your yes the key arrives, and the TV hasn't asked to allow this computer |
+| Android TV | `rimokon tv key HOME` | The TV's home screen, and no code |
+| Chromecast | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that device |
+| Another DLNA TV, while it's on | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that TV |
+| Roku | `rimokon tv key HOME` | The Roku's home screen |
+| Sonos, HEOS or MusicCast | `rimokon -s <name> vol` | |
+| Denon or Marantz with IP Control | `rimokon -s <name> vol` | |
+| Any of them, unplugged | The same command | An error after a few seconds. The address in the settings is as it was |
+| Any of them, unplugged, when another device of its kind has its old address | `rimokon vol 10`, or `rimokon -s <name> vol 10` | `another device answers at …`, or for an Android TV `a different device answers at …`. The other device's volume is as it was |
+
+### What a device is known by (#187)
+
+Rimokon tells an Android TV by the key of its certificate, and a Chromecast or a DLNA TV by its own ID. So these have to stay the same, and only real devices can show that. Write on the issue whether they did, with the model. Keep the sums and the IDs to yourself.
+
+An Android TV shows its certificate at two ports, for the remote and for pairing. This prints a sum of the key at each of them. Put the TV's address in its first line. It doesn't pair, and it doesn't show the TV this computer's certificate:
+
+```sh
+TV=192.0.2.31
+for port in 6466 6467; do
+  openssl s_client -connect "$TV:$port" </dev/null 2>/dev/null | openssl x509 -noout -pubkey |
+    openssl pkey -pubin -outform der | openssl dgst -sha256
+done
+```
+
+A Cast device gives its ID to anyone who asks. This asks the one whose address is in `TV`:
+
+```sh
+curl -sk "https://$TV:8443/setup/eureka_info?params=device_info,name" | jq -r .device_info.ssdp_udn
+```
+
+| Do | You should see |
+|---|---|
+| With a paired Android TV on, run the first commands | The same sum twice. `~/.config/rimokon/keys/<name>.androidtv-fingerprint` has it too |
+| Restart the TV, and run them again | The same sum |
+| Before a system update of the TV, note the sum and the build in its settings. Run them again after the update, then `rimokon tv vol` | The same sum. If it's another one, note whether `rimokon tv vol` still answers without pairing |
+| Run the last command with a Chromecast's address, before and after it was restarted | The same ID, with 36 characters |
+| With a DLNA TV on, run `rimokon vol`, then `jq -r .id ~/.local/state/rimokon/known/dlna.<name>.json`. Remove that file, restart the TV and do it again | The same ID |
+
+If the key is the same at both ports, and after a restart and an update, Rimokon can refuse an Android TV with another key at the saved address. For now it uses one whose certificate has the saved MAC address, or none, as an update may have given your TV a new key. The Android TV emulator in CI checks the two ports and a restart with Google's own image, but not an update.
+
 If anything here doesn't work, `rimokon logs` says what Rimokon did, and [Troubleshooting](troubleshooting.md) has fixes.
 
 ## Directed routes (#191, lead only)

@@ -62,14 +62,14 @@ func known(c device.Config) *follow.Known {
 		Save:  func(from, to string) bool { return follow.Remember("chromecast", c.Name, from, to) }}
 }
 
-// Learn is follow.Known's (device.Recogniser).
+// Learn is follow.Known's (device.Learner).
 func (d *Driver) Learn(ctx context.Context) {
 	if d.known != nil {
 		d.known.Learn(ctx)
 	}
 }
 
-// Is is follow.Known's.
+// Is is follow.Known's (device.Recogniser).
 func (d *Driver) Is(ctx context.Context, host string) (same, told bool) {
 	if d.known != nil {
 		return d.known.Is(ctx, host)

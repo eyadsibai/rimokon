@@ -124,8 +124,9 @@ func nameTaken(name string, old *config.Dict, d discover.Device) string {
 func toldApart(kind string) bool { return kind == "lg" || kind == "samsung" }
 
 // compareTV recognises a saved TV that moved. For an LG's or a Samsung's replacement
-// at the same address, keep the MAC observed before asking for approval. Pairing checks
-// an LG's identity again on the actual connection, and saves the one a Samsung gives.
+// at the same address, keep the MAC observed before asking for approval, also when none
+// was saved for the one before it. Pairing checks an LG's identity again on the actual
+// connection, and saves the one a Samsung gives.
 func compareTV(old *config.Dict, d discover.Device) (same bool, replacementMAC string) {
 	if old == nil || old.Value("kind") != d.Kind {
 		return false, ""
@@ -133,16 +134,11 @@ func compareTV(old *config.Dict, d discover.Device) (same bool, replacementMAC s
 	if len(d.Cast) > len("yes") && old.Value("cast") == d.Cast { // its id: not just that it's a Cast device
 		return true, ""
 	}
-	saved := old.Value("mac")
-	if saved == "" {
-		return false, ""
-	}
-	seen := macOf(d.IP)
-	if discover.SameMAC(saved, seen) {
+	if discover.SameMAC(old.Value("mac"), d.MAC) {
 		return true, ""
 	}
-	if toldApart(d.Kind) && old.Value("host") == d.IP && config.NormMAC(saved) != "" && config.NormMAC(seen) != "" {
-		return false, seen
+	if toldApart(d.Kind) && old.Value("host") == d.IP && config.NormMAC(d.MAC) != "" {
+		return false, d.MAC
 	}
 	return false, ""
 }
