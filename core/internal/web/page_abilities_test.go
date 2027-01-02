@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/device"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/roku" // (guest_test.go has the others)
 )
 
 // What the page shows for each kind of TV, by what the TV can do (#863). What it goes by is what
@@ -136,4 +139,44 @@ process.stdout.write(said.map(levelText).join(", "));
 	if !strings.Contains(text, `$("vol").textContent = level;`) {
 		t.Error("the page's level isn't that one")
 	}
+}
+
+// The usual page has the keys that the kind takes, and no others: nothing turns a TV for casting only off, it has no arrows, and it
+// plays and pauses at most. An answer without the TV leaves them as they are.
+func TestPage_HasTheKeysThatEachKindTakes(t *testing.T) {
+	kinds, err := os.ReadFile(filepath.Join("..", "cli", "testdata", "kinds", "abilities.jsonl"))
+	must(t, err)
+	var all []object
+	for line := range strings.Lines(string(kinds)) {
+		var said struct{ TV object }
+		must(t, json.Unmarshal([]byte(line), &said))
+		about, want := device.About(word(said.TV, "backend")), []string{}
+		for _, key := range []struct {
+			name string
+			is   bool
+		}{{"power", about.Remote}, {"ring", about.Remote}, {"rew", about.Winds}, {"play", about.MediaKeys}, {"pause", about.MediaKeys}, {"ff", about.Winds}} {
+			if key.is {
+				want = append(want, key.name)
+			}
+		}
+		said.TV["id"], said.TV["on"], said.TV["reachable"] = "den", true, true
+		all = append(all, object{"tv": said.TV, "want": want})
+	}
+	if len(all) < 8 {
+		t.Fatalf("only %d kinds of TV", len(all))
+	}
+	code, err := json.Marshal(all)
+	must(t, err)
+	runPage(t, "const kinds = "+string(code)+`;
+const tvs = [{ id: "den", current: true }];
+for (const { tv, want } of kinds) {
+  const p = await open("/", "en", { tv, tvs });
+  const keys = () => [...["power", "ring"].filter((id) => !p.made[id].hidden), ...p.made.playback.hidden ? [] : p.made.playback.children.map((b) => b.dataset.media)];
+  assert.deepEqual(keys(), want, tv.backend);
+  await p.answer({ error: "rimokon status took too long" });
+  assert.deepEqual(keys(), want, tv.backend + ", and an answer without the TV");
+  await p.answer({ tv: kinds[0].tv, tvs });
+  assert.deepEqual(keys(), kinds[0].want, "the next TV");
+}
+`)
 }

@@ -1417,7 +1417,7 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
 - On a phone in Arabic, its messages are in Arabic: why the TV can't be controlled, or what a video waits for. The names of its buttons are in English. The [large buttons](#large-buttons) come in both languages.
-- Typing and YouTube search need an LG, Android or Roku TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons.
+- Typing and YouTube search need an LG, Android or Roku TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons. A TV for casting only has no power button and no arrows: a Google Cast device has volume, play and pause, and a DLNA TV just its volume. What you cast to either has its own buttons.
 
 #### Large buttons
 

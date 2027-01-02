@@ -132,6 +132,9 @@ header{display:flex;align-items:center;gap:12px}
 .sleep{display:flex;align-items:center;gap:10px;margin:0}
 .sleep button{min-height:44px}
 #demo-state{min-height:2.8em}
+/* A name may be one word that's wider than its place: it goes on in the next line (in a flex box it wouldn't) */
+#full,#toast{overflow-wrap:break-word}
+#next{display:block}
 </style>
 </head>
 <body>
@@ -688,6 +691,7 @@ let switches = 0;  // another TV picked: an answer about the one before is dropp
 // Every action stays on the phone's normal command path. Only controls for
 // this exact source carry its stamp. A refresh of the same source keeps them.
 const transport = ["rew", "play", "pause", "ff"];
+let takes = ["power", "ring", ...transport];  // the keys that the TV takes
 const labels = { rew: "Rewind", play: "Play", pause: "Pause", ff: "Fast forward",
   inputs: "Inputs", search_youtube: "Search YouTube", group: "Group" };
 
@@ -790,7 +794,11 @@ function render(s) {
   state = s;
   const tv = s.tv || {}, sonos = s.speaker || {};
   const speaker = strip.route === "speaker" || !tv.id && !!sonos.id && !(s.tvs || []).length;
-  $("power").hidden = $("ring").hidden = speaker;
+  // A TV for casting only has no arrows, nothing turns it off, and it plays and pauses at most. An answer without the TV changes nothing
+  if (tv.id || speaker) {
+    takes = speaker ? [] : tv.can_keys !== false ? ["power", "ring", ...transport] : tv.can_media ? ["play", "pause"] : [];
+  }
+  for (const id of ["power", "ring"]) $(id).hidden = !takes.includes(id);
   $("tv-name").textContent = (speaker ? sonos.id : tv.id || "TV").replace(/_/g, " ");
   const on = !!tv.on;
   const details = tv.reason ? whyNot[tv.reason] || whyNot.other : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
@@ -867,7 +875,7 @@ function render(s) {
 
   // Keep the TV's playback keys as a fallback. A speaker-only room has
   // just the transport actions its driver and status actually provide.
-  const items = speaker ? [] : transport.map(action => ({ action, enabled: true }));
+  const items = transport.filter((a) => takes.includes(a)).map(action => ({ action, enabled: true }));
   for (const c of controls) {
     if (speaker ? ["play", "pause", "group"].includes(c.action) : ["inputs", "search_youtube"].includes(c.action)) {
       items.push({ ...c, source: strip.source });
