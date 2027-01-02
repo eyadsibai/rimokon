@@ -32,6 +32,18 @@ func pipeEvent(out string, pred func(map[string]any) bool) (bool, error) {
 	}
 }
 
+// appLine is the app in front as a status prints it.
+func appLine(status string) string { return match(status, `(?m)^app: +(\S+)$`) }
+
+func TestAppLine(t *testing.T) {
+	for status, want := range map[string]string{"tv:      A TV\npower:   Active\napp:     " + settings + "\nvolume:  3\n": settings,
+		"power:   Active\napp:     ?\n": "?", "power:   Standby\n": ""} {
+		if got := appLine(status); got != want {
+			t.Errorf("app %q of %q, want %q", got, status, want)
+		}
+	}
+}
+
 func TestAndroidSDKEmulator(t *testing.T) {
 	e := newEmulator(t)
 	e.paired()
@@ -44,6 +56,20 @@ func TestAndroidSDKEmulator(t *testing.T) {
 				t.Errorf("status lacks %s", pattern)
 			}
 		}
+		// The app is the one adb says is in front, in every command: each has a connection of its own, on which the
+		// TV can say its app a moment after the rest (#82)
+		e.openSettings()
+		e.wait("Settings in status", 20*time.Second, func() bool { return appLine(e.command("status").ok(t)) == settings })
+		for i := range 5 {
+			if app := appLine(e.command("status").ok(t)); app != settings {
+				t.Errorf("status %d of 5 says %q is in front, want %s", i+1, app, settings)
+			}
+		}
+		e.goHome()
+		e.wait("another app in status", 20*time.Second, func() bool {
+			app := appLine(e.command("status").ok(t))
+			return app != settings && app != "?" && app != ""
+		})
 	})
 	t.Run("keys and activities", func(t *testing.T) {
 		e := *e
@@ -137,6 +163,21 @@ func TestAndroidSDKEmulator(t *testing.T) {
 			t.Fatal("status still says muted")
 		}
 	})
+	t.Run("twenty keys, each in a command of its own", func(t *testing.T) {
+		e := *e
+		e.t = t
+		e.command("vol", "2").ok(t)
+		for _, keys := range []struct {
+			name string
+			to   int
+		}{{"VOLUMEUP", 12}, {"VOLUMEDOWN", 2}} {
+			for range 10 {
+				e.command("key", keys.name).ok(t)
+			}
+			// One that was lost would leave the volume short, and one taken twice past it
+			e.wait(fmt.Sprintf("the volume at %d after ten %s keys", keys.to, keys.name), 20*time.Second, func() bool { return integer(t, e.command("vol").ok(t)) == keys.to })
+		}
+	})
 	t.Run("JSON status", func(t *testing.T) {
 		e := *e
 		e.t = t
@@ -147,10 +188,35 @@ func TestAndroidSDKEmulator(t *testing.T) {
 				Volume           *int
 			} `json:"tv"`
 		}
-		must(t, json.Unmarshal([]byte(e.command("-t", "emulator", "status", "--json").ok(t)), &got))
-		v := got.TV
-		if v.ID != "emulator" || v.Backend != "androidtv" || !v.Reachable || !v.On || v.Volume == nil || v.App == "" {
-			t.Fatal("status JSON has missing/wrong fields")
+		e.openSettings()
+		e.wait("Settings in status", 20*time.Second, func() bool { return appLine(e.command("status").ok(t)) == settings })
+		for range 5 {
+			must(t, json.Unmarshal([]byte(e.command("-t", "emulator", "status", "--json").ok(t)), &got))
+			v := got.TV
+			if v.ID != "emulator" || v.Backend != "androidtv" || !v.Reachable || !v.On || v.Volume == nil || v.App != settings {
+				t.Fatalf("status JSON has missing/wrong fields (app %q)", v.App)
+			}
+		}
+	})
+	t.Run("doctor", func(t *testing.T) {
+		e := *e
+		e.t = t
+		var got struct {
+			OK     bool `json:"ok"`
+			Checks []struct{ Group, Status, Title, Detail string }
+		}
+		must(t, json.Unmarshal([]byte(e.command("doctor", "--json").ok(t)), &got))
+		ofTV := map[string]string{}
+		for _, c := range got.Checks {
+			if c.Group == "tv emulator" {
+				ofTV[c.Title] = c.Status
+			}
+			if c.Status == "fail" {
+				t.Errorf("%s: %s: %s", c.Group, c.Title, c.Detail)
+			}
+		}
+		if !got.OK || ofTV["paired"] != "ok" || ofTV["answers"] != "ok" {
+			t.Errorf("doctor: ok %v, and for the TV %v", got.OK, ofTV)
 		}
 	})
 	t.Run("pipe", func(t *testing.T) {
