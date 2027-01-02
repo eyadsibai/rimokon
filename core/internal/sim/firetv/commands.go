@@ -16,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidkeys"
 )
 
 // Android's commands, as far as Rimokon uses them. Each says what AOSP's own says in the Android version that the
@@ -270,11 +270,11 @@ func (s *Sim) input(args []string) (r reply, known bool) {
 	for _, a := range args {
 		code, err := strconv.Atoi(a)
 		if err != nil {
-			named, ok := remotev2.Key(a)
+			named, ok := androidkeys.Code(a)
 			if !ok {
 				return fails(1, "Error: Invalid arguments for command: keyevent"), false
 			}
-			code = int(named)
+			code = named
 		}
 		if code < 1 || code > 304 {
 			return fails(1, "Error: Invalid arguments for command: keyevent"), false
