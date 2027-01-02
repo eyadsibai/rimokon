@@ -18,6 +18,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Plan is what a person asked for.
@@ -112,7 +113,7 @@ func Start(plan Plan, sound Sound, file string, tell func(State)) *Route {
 func start(plan Plan, sound Sound, file string, tell func(State), p pace) *Route {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r := &Route{plan: plan, sound: sound, file: file, pace: p, tell: tell, stop: stop, done: make(chan struct{}), letGo: func() {}}
-	r.state = State{Step: Opening, Device: plan.Name}
+	r.state = State{Step: Opening, Device: textfmt.Printable(plan.Name)}
 	go r.run(ctx)
 	return r
 }
@@ -323,6 +324,7 @@ func (r *Route) turnOn(ctx context.Context, tv TV) error {
 }
 
 func (r *Route) lookingFor(name string) string {
+	name = textfmt.Printable(name)
 	if r.plan.TV != nil {
 		return "looking for " + name + " over Bluetooth"
 	}

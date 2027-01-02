@@ -132,6 +132,18 @@ func TestTheSpeakerDoesnt(t *testing.T) {
 	}
 }
 
+// A name may have anything in it. It's shown on one line, and a terminal doesn't get the codes in it, nor does a remote.
+func TestANameWithTerminalCodes(t *testing.T) {
+	d := newDesk(t)
+	const shown = "No]0;mine such speaker"
+	const why = "no Bluetooth device called \"" + shown + "\" answered. Switch it on near this computer, put it into pairing mode, and try again"
+	d.Beam(over("No\x1b]0;mine\x07\nsuch \u202espeaker")...).Want(1, "Looking for "+shown+" over Bluetooth. Put it into pairing mode now, if it isn't\n", prefix+why+"\n")
+	d.cast("status").Want(0, "error  ("+why+")\n▶  1. This computer's sound\n", "")
+	if to, _ := d.state()["bluetooth"].(object); to["name"] != shown {
+		t.Errorf("the remotes get %q", to["name"])
+	}
+}
+
 // A new Bluetooth output often comes at full volume. It starts no louder than this computer was, nor than the
 // lowest limit in the settings, and is muted if this computer was. Turned down it stays so.
 func TestHowLoud(t *testing.T) {

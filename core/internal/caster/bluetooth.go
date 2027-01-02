@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	tvscreen "github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // This computer's sound over Bluetooth, in the service (internal/bluetooth does it). It takes the queue's
@@ -137,7 +138,7 @@ func (p *queuePlayer) startBluetooth(to bluetoothTarget) error {
 		return refusal(err.Error())
 	}
 	p.stopQueue()
-	b := &bluetoothCast{to: to, id: rand.Text(), now: bluetooth.State{Step: bluetooth.Opening, Device: to.name}}
+	b := &bluetoothCast{to: to, id: rand.Text(), now: bluetooth.State{Step: bluetooth.Opening, Device: textfmt.Printable(to.name)}}
 	p.blue.on = b
 	b.route = bluetooth.Start(plan, tvscreen.Pactl{}, p.blue.file, func(now bluetooth.State) {
 		p.post(byBluetooth, func() { p.bluetoothIs(b, now) })
