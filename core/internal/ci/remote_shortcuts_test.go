@@ -39,6 +39,18 @@ func TestMacShortcutHelpUsesInfoButton(t *testing.T) {
 	}
 }
 
+// The microphone key, and v, are only there for a TV that listens (#188). How they work is in the app's own tests.
+func TestMacHelpSaysHowToTalk(t *testing.T) {
+	remoteExpects(t, remoteSource(t, "macos/Sources/Beam/RemoteView.swift"),
+		`case "v" where session.listens: press("VOICE")`,
+		`if session.listens {`,
+		`RemoteSession.Talk.help + " (v)"`,
+		`listens: session.listens)`,
+		`[("v", RemoteSession.Talk.help)]`,
+		`if let talk = session.talk { TalkNote(talk: talk) }`,
+	)
+}
+
 func TestMacHoverShowsActualShortcuts(t *testing.T) {
 	mac := remoteSource(t, "macos/Sources/Beam/RemoteView.swift")
 	remoteExpects(t, mac,

@@ -91,6 +91,12 @@ struct AppTests {
         ("what ends a held key", lettingGo),
         ("a key held on the keyboard", heldOnTheKeyboard),
         ("a click in the text box ends a held key", typingEndsAHold),
+        ("talking to a TV", talking),
+        ("what's said after talking", afterTalking),
+        ("what comes late of talking", lateOfTalking),
+        ("a TV that stops listening", stopsListening),
+        ("a TV that doesn't listen", doesntListen),
+        ("the last words as the remote closes", lastWords),
     ]
 
     // MARK: the Store
