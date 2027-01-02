@@ -156,12 +156,18 @@ func TestDialTLSTakesItsConfig(t *testing.T) {
 	}
 }
 
-// A URL that only one device may see goes to nobody that the check objects to. The check is told the address
-// that's connected to, also when a name led there.
+// A URL that only one device may see goes to nobody that the check objects to, whose connection ends. The check is
+// told the address that's connected to, also when a name led there.
 func TestDialCheckedBeforeTheURLGoesOut(t *testing.T) {
 	asked := make(chan string, 2)
 	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked <- r.URL.RequestURI() }))
 	srv.Config.ErrorLog = log.New(io.Discard, "", 0) // that the connection ended
+	ended := make(chan struct{}, 2)
+	srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateClosed {
+			ended <- struct{}{}
+		}
+	}
 	srv.StartTLS()
 	defer srv.Close()
 	u, err := url.Parse("wss" + strings.TrimPrefix(srv.URL, "https") + "/?token=27182818")
@@ -173,6 +179,11 @@ func TestDialCheckedBeforeTheURLGoesOut(t *testing.T) {
 	check := func(at net.Addr) error { peer = at.String(); return objection }
 	if _, err := DialChecked(context.Background(), u, nil, check); err != objection || peer != srv.Listener.Addr().String() {
 		t.Errorf("%v, told of %s", err, peer)
+	}
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Error("the connection is still open")
 	}
 	objection = nil
 	if _, err := DialChecked(context.Background(), u, nil, check); err == nil {

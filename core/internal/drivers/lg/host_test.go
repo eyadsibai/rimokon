@@ -101,6 +101,23 @@ func TestATVWithoutAMACIsntLookedFor(t *testing.T) {
 	}
 }
 
+// The name leads to one of two LG TVs. A TV whose address isn't saved is the one with its MAC, wherever that leads.
+func TestATVWithoutAnAddressIsFoundByItsMAC(t *testing.T) {
+	const named, right = "10.0.0.9", "10.0.0.7"
+	network(t, named, map[string]string{named: "11:22:33:44:55:66", right: "aa:bb:cc:dd:ee:ff"})
+	search = func(ctx context.Context, is func(context.Context, string) bool) string {
+		for _, host := range []string{named, right} {
+			if is(ctx, host) {
+				return host
+			}
+		}
+		return ""
+	}
+	if got, err := (tvConf{mac: "aa:bb:cc:dd:ee:ff"}).findHost(); err != nil || got != right {
+		t.Errorf("findHost = %q, %v", got, err)
+	}
+}
+
 func TestTheSavedHostThatAnswersIsTakenWithoutASearch(t *testing.T) {
 	asked := network(t, "10.0.0.7", map[string]string{"10.0.0.7": "aa:bb:cc:dd:ee:ff"})
 	knock = func(host string) bool { return host == "10.0.0.2" }

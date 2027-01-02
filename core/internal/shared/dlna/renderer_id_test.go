@@ -2,6 +2,8 @@ package dlna
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -70,7 +72,9 @@ func TestRendererIDWhereAnAnswerSays(t *testing.T) {
 	if _, err := os.Stat(hintPath(r.host)); err == nil {
 		t.Error("it's noted, though it may be anybody's")
 	}
-	for _, elsewhere := range []string{"http://192.0.2.9:7676/dmr.xml", "file:///dmr.xml", r.second + "/nothing.xml", "nonsense"} {
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("another device was asked") }))
+	defer other.Close()
+	for _, elsewhere := range []string{other.URL + "/dmr.xml", "file:///dmr.xml", r.second + "/nothing.xml", "nonsense"} {
 		if id, said := r.id(t, elsewhere); id != "" || said {
 			t.Errorf("%s: %q, %v", elsewhere, id, said)
 		}
@@ -86,12 +90,18 @@ func TestRendererIDOfNone(t *testing.T) {
 	}
 	r.noService.Store(false)
 	r.id(t, "")
+	r.down.Store(true)
+	if id, said := r.id(t, ""); id != "" || said || r.downs.Load() != 1 {
+		t.Errorf("one that can't say it yet: %q, %v, and it was asked %d times", id, said, r.downs.Load())
+	}
+	r.down.Store(false)
 	r.hang.Store(true)
 	r.ssdp.Enable(false)
 	start := time.Now()
 	if id, said := r.id(t, ""); id != "" || said || time.Since(start) > 3*time.Second {
 		t.Errorf("one that hangs: %q, %v after %v", id, said, time.Since(start))
 	}
+	r.hang.Store(false)
 	t.Setenv("DLNA_PORT", "nonsense") // the command says so
 	if id, said := r.id(t, ""); id != "" || said {
 		t.Errorf("with no port: %q, %v", id, said)

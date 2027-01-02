@@ -169,6 +169,10 @@ func TestTheTVAtANewMACAddress(t *testing.T) {
 			if !d.NewMAC(cableMAC) || d.NewMAC(tvMAC) || d.NewMAC("") {
 				t.Error("setup would ask about another than the cable's")
 			}
+			// One that gives no address of its own isn't taken for another TV, so setup asks there too
+			if same, told := d.Is(ctx, "127.0.0.1"); same != (info == "") || told != same {
+				t.Errorf("the TV by what it says: %v, %v", same, told)
+			}
 			if err := d.KeepMAC(cableMAC); err != nil {
 				t.Fatal(err)
 			}
@@ -291,8 +295,15 @@ func TestAnotherTVBehindTheSameRepeater(t *testing.T) {
 	tv.info = `={"device": {"PowerState": "on", "wifiMac": "` + otherMAC + `"}}`
 	token(t, "12345678")
 	took(t, "12345678", cableMAC)
-	if err := connect(t, tv.at("127.0.0.1", tvMAC)).Key(context.Background(), "home"); !errors.Is(err, follow.ErrAnother) || len(tv.tokensShown()) != 0 {
+	d, ctx := tv.at("127.0.0.1", tvMAC), context.Background()
+	if err := connect(t, d).Key(ctx, "home"); !errors.Is(err, follow.ErrAnother) || len(tv.tokensShown()) != 0 {
 		t.Errorf("%v, %d tokens shown", err, len(tv.tokensShown()))
+	}
+	if d.Inventory(ctx, device.Config{Host: "127.0.0.1", Fields: map[string]string{"mac": tvMAC}}).Reachable {
+		t.Error("tvs shows it as the TV")
+	}
+	if same, told := d.Is(ctx, "127.0.0.1"); same || !told {
+		t.Errorf("setup takes it for the TV: %v, %v", same, told)
 	}
 }
 
@@ -353,7 +364,11 @@ func TestTheTokenOfATVGivenByItsAddress(t *testing.T) {
 	if err := os.WriteFile(config.ConfigFile(), []byte(savedAt("127.0.0.1", tvMAC)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := connect(t, tv.at("127.0.0.1", tvMAC)).Key(ctx, "home"); err != nil || len(tv.tokensShown()) != 2 {
+	d = tv.at("127.0.0.1", tvMAC)
+	if d.NewMAC(cableMAC) || !d.NewMAC(otherMAC) {
+		t.Error("setup doesn't know where it was paired")
+	}
+	if err := connect(t, d).Key(ctx, "home"); err != nil || len(tv.tokensShown()) != 2 {
 		t.Errorf("set up since: %v, %d tokens shown", err, len(tv.tokensShown()))
 	}
 	if left, _ := filepath.Glob(filepath.Join(config.KeysDir(), "override-*")); len(left) != 0 {
