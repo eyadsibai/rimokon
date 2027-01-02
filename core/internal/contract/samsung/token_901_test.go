@@ -202,3 +202,30 @@ func TestToken901AYesIsTakenBack(t *testing.T) {
 	h.Beam("key", "up").WantMatch(1, "", ".*"+regexp.QuoteMeta(newMAC))
 	h.wantShown("after it")
 }
+
+// A TV that has replaced another at its address is paired afresh, and isn't shown that one's token. The TV before it
+// may have been saved without its MAC address: then it's known by the one where it took the token.
+func TestToken901OfATVThatWasReplaced(t *testing.T) {
+	for name, saved := range map[string]bool{"its MAC address saved": true, "none saved": false} {
+		t.Run(name, func(t *testing.T) {
+			h := newUnpaired(t)
+			if h.at(mac); !saved {
+				h.noMAC()
+			}
+			h.sim.Set(to{"next_token": "10203040", "garbled": "no_device"}) // it doesn't say one either
+			h.Beam("key", "up").Want(0, "", "")
+			h.Beam("key", "up").Want(0, "", "")
+			h.wantShown("the first TV", "10203040", "10203040")
+
+			h.sim.Set(to{"forget": true, "next_token": "34567890", "garbled": nil})
+			h.at(cable)
+			h.OnATerminal([]contract.Answer{{After: isIt, Type: "n"}, {After: "as a new TV all the same? [y/N] ", Type: "y"},
+				{After: "[samsung] ", Type: "living"}, {After: "Replace it with this one? [y/N] ", Type: "y"}}, "setup", h.host).
+				WantMatch(0, "(?s).*paired\\.\n.*", "")
+			h.wantShown("in setup")
+			h.Beam("key", "up").Want(0, "", "")
+			h.wantShown("the one that replaced it", "34567890")
+			h.wantTokens(map[string]string{"living.samsung-token": "34567890"})
+		})
+	}
+}
