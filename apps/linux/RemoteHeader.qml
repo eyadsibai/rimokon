@@ -53,12 +53,12 @@ Item {
         elide: Text.ElideRight
         // What went wrong, and what to do about it, doesn't fit on one line
         wrapMode: Text.Wrap
-        maximumLineCount: pipe.error !== "" || pipe.keyError !== "" || remote.svc.lastError !== "" ? 4 : 1
+        maximumLineCount: pipe.why !== "" || pipe.error !== "" || pipe.keyError !== "" || remote.svc.lastError !== "" ? 4 : 1
         text: remote.svc.migrationPending ? strings.t("service.migrationRequired")
             : remote.speakerMode ? remote.svc.lastError || remote.svc.actionStatus || remote.svc.speakerState
             : pipe.waking && (pipe.tvOff || !pipe.connected) ? strings.t("remote.status.waking")
-            : pipe.tvOff ? (pipe.power === "off" ? strings.t("remote.status.offUnreachable") : strings.t("remote.status.off").arg(pipe.power))
-            : pipe.notPaired ? strings.t("remote.status.notPaired")
+            : pipe.why !== "" && (pipe.why !== "other" || pipe.error === "") ? strings.t("remote.why." + pipe.why, strings.t("remote.why.other"))
+            : pipe.tvOff ? strings.t("remote.status.off").arg(pipe.power)
             : pipe.error !== "" ? pipe.error
             : pipe.keyError !== "" ? pipe.keyError
             : remote.svc.lastError !== "" ? remote.svc.lastError
@@ -71,7 +71,7 @@ Item {
         color: remote.svc.migrationPending ? remote.urgent
              : remote.speakerMode ? (remote.svc.lastError !== "" || remote.svc.speakerGone ? remote.urgent : remote.dim)
              : pipe.waking && (pipe.tvOff || !pipe.connected) ? remote.accent
-             : pipe.error !== "" || pipe.keyError !== "" || pipe.notPaired || pipe.tvOff || remote.svc.lastError !== "" ? remote.urgent : remote.dim
+             : pipe.error !== "" || pipe.keyError !== "" || pipe.why !== "" || pipe.tvOff || remote.svc.lastError !== "" ? remote.urgent : remote.dim
         font.family: remote.fontFamily
         font.pixelSize: Style.font.bodySmall
       }

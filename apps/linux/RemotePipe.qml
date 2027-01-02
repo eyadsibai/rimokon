@@ -72,7 +72,9 @@ Process {
   // Opening the remote has a TV that isn't paired ask whether to pair, once: these tries don't
   property bool retrying: false
   readonly property var pipeEnvironment: retrying ? ({ BEAM_NO_PAIRING: "1" }) : ({})
-  readonly property bool notPaired: svc.tv.paired === false && !connected
+  // Why the TV can't be controlled: what `rimokon status` says of it, or that it doesn't answer. "" while it's connected
+  readonly property string why: connected ? "" : String(svc.tv.reason || (power === "off" ? "unreachable" : ""))
+  readonly property bool notPaired: why === "not_paired" || why === "pairing_refused"
   readonly property Timer reconnect: Timer { interval: 3000; onTriggered: { pipe.retrying = true; if (pipe.live) pipe.running = true } }
 
   command: remote.svc.beam(["tv", "pipe"])
