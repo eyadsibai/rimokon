@@ -206,6 +206,25 @@ Owner approval first. This is **not tried on a real TV yet**. The launcher can c
 | C | Leave B's page open, select the same room on the owner phone page, tap **testfilm** once and check the visible title again. Keep account details out of the pictures. If either trial misses A, report the mismatch so LG can fall back to the app. |
 | D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
 
+### Plex with your own account (#141)
+
+So far this has been tried on simulators only. It needs your own Plex account, so nobody else can do it for you. It takes about ten minutes. In these commands `living` is an LG TV with the Plex app, turned on, and `bedroom` is another TV.
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon plex login`. Then open https://plex.tv/link on your phone, sign in to Plex there, and type the code that the terminal shows | `Signed in to Plex as` and your name, some seconds after you type the code. With one server also `Added ... as the library ...` | The last row takes the sign-in back |
+| Only with several servers: `rimokon plex servers`, then `rimokon plex use NAME` with a name from the first column | All your servers, also those that somebody shares with you. Then `Added ... as the library ...` | The same |
+| `rimokon plex continue` | What the Plex app has under *Continue Watching*, in the same order and with the same places | Nothing |
+| Play a film in Plex on your phone for two minutes, stop it and note the time. Then `rimokon plex continue` again | That film is the first one, at the time that you noted | Nothing |
+| `rimokon plex resume living 1` | The film starts on the TV at that time, with its picture and sound. Note how many seconds it is off | `rimokon cast stop` |
+| Open Plex on the TV with its own remote and start a film. Then `rimokon plex bind living` | `Plex on living:` with the film that plays and its time. Type `y` if that's right. Or `no Plex app answers on living`: then look for *Advertise as player* in the app's settings, turn it on and try once more. If it still doesn't answer, this app can't be controlled. Write that down and leave out the next row | `rimokon plex unbind living` |
+| `rimokon plex titles living on`, then `rimokon status` twice, some seconds apart | `title:` with the film and `position:` with its time, which goes on. The same in the bar and on the phone page | `rimokon plex titles living off` |
+| Only with a second TV: turn it on and leave it at its home screen. If it has Plex, open it there once and run `rimokon plex bind bedroom` too. Play a film in Plex on the living-room TV. Then `rimokon -t =living move =bedroom` | The film is paused in the living room and goes on in the bedroom at the same second. Rimokon says how it did it: in the Plex app, or as a cast from your server. If it only opened Plex on the bedroom TV, it says why | `rimokon cast stop`, or stop the film in the bedroom's app |
+| `rimokon logs -n 50` | No title of a film, no code and no address of your server | Nothing |
+| `rimokon plex logout`. Then open https://app.plex.tv, go to *Settings*, then *Authorized Devices*, and remove Rimokon | `Signed out of Plex.` and what went with it. `rimokon plex continue` says that you aren't signed in | Nothing: this takes the sign-in back |
+
+Write down the TV's model and its webOS version, the version of its Plex app, whether `rimokon plex bind` found the app, and how many seconds the film was off. Leave out your account, your server's name and address, and the titles.
+
 ### Sound Share on LG (#716), read-only
 
 With the owner's permission, wait for an **already paired, already on** LG to show Sound Share during normal use. Use the configured room in place of `den`. If the TV is off or asks to pair, stop. Leave the screen, Bluetooth and audio routing alone.
