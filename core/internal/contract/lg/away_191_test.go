@@ -83,3 +83,18 @@ func TestAway_ALongWay(t *testing.T) {
 		})
 	}
 }
+
+// What goes straight to the TV works as at home: keys, its volume and its apps. YouTube plays in the TV's own app.
+func TestAway_Control(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.Beam("key", "up").Want(0, "", "")
+	h.Beam("vol", "20").Want(0, "", "")
+	h.wantVolume(20, false)
+	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+	h.baseWantApp("netflix")
+	h.Beam("open", "https://films.example/").Want(0, "", "")
+	h.baseWantApp(baseBrowser)
+	h.baseStopAfterDIALScreen(h.with(noWOL).start("youtube", baseYTVideo))
+	h.baseWantApp(baseYouTube)
+}

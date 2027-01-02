@@ -59,3 +59,17 @@ func TestAway_ALongWay(t *testing.T) {
 		contract.Within(t, late, func() { h.Beam("status", "--json").WantMatch(0, `(?s).*"reachable": false,.*`, "") })
 	})
 }
+
+// What goes straight to the TV works as at home: keys, its volume, an app, a page and YouTube. The TV has the web
+// by itself.
+func TestAway_Control(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.Beam("key", "home").Want(0, "", "")
+	h.Beam("vol", "up").Want(0, "", "")
+	h.wantKeys("HOME", "VOLUME_UP")
+	h.Beam("open", tokenLink).Want(0, "", "")
+	h.Beam("youtube", "dQw4w9WgXcQ").Want(0, "", "")
+	h.Beam("app", "netflix").Want(0, "", "")
+	h.wantLaunches(tokenLink, "https://www.youtube.com/watch?v=dQw4w9WgXcQ", market+"com.netflix.ninja")
+}

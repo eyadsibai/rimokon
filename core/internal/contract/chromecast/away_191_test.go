@@ -30,3 +30,16 @@ func TestAway_ALongWay(t *testing.T) {
 		h.Beam("status").Want(0, textStatus(far.Host, "idle", "30"), "")
 	})
 }
+
+// Its volume, and what plays on it, are the device's own.
+func TestAway_Control(t *testing.T) {
+	h := newCast(t)
+	h.Away()
+	h.Beam("vol", "20").Want(0, "", "")
+	h.Beam("mute").Want(0, "", "")
+	h.wantVolume(20, true)
+	h.playing("PLAYING")
+	h.Beam("pause").Want(0, "", "")
+	h.Beam("youtube", video).WantMatch(1, "", loungeDown) // (the app is asked; YouTube itself isn't there in a test)
+	h.wantYouTube(1)
+}

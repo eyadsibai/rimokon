@@ -50,3 +50,15 @@ func TestAway_ALongWay(t *testing.T) {
 		})
 	}
 }
+
+// What a speaker is told goes straight to it: its volume works as at home, on any way to it.
+func TestAway_Control(t *testing.T) {
+	h := newSpeakers(t)
+	h.ConfigTOML(speakerTable("den", "sonos", loopback, fmt.Sprintf("port = %d", h.sonos.Port())))
+	h.Away()
+	h.Beam("-s", "den", "vol", "30").Want(0, "", "")
+	h.Beam("-s", "den", "mute").Want(0, "", "")
+	if s := h.sonos.State(); s.Volume != 30 || !s.Muted {
+		t.Errorf("the speaker is at %d, muted: %v", s.Volume, s.Muted)
+	}
+}
