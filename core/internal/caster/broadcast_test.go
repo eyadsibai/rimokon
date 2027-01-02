@@ -59,6 +59,7 @@ type couch struct {
 	looks     int       // it has been looked at so often
 	unknown   bool      // it doesn't say where it is
 	noSeeks   bool      // it refuses every jump
+	still     bool      // and one while it's paused, as a real LG (#782)
 	said      toPlay    // to Play
 	lists     []string  // the types that it says it plays
 }
@@ -107,7 +108,7 @@ func (c *couch) seek(to float64) bool {
 	}
 	took := false
 	c.tell(fmt.Sprint("seek ", to), func() {
-		if took = !c.noSeeks; took {
+		if took = !c.noSeeks && !(c.still && c.say.state == "PAUSED_PLAYBACK"); took {
 			c.at = to
 		}
 	})
@@ -1178,8 +1179,8 @@ func TestARestartForgetsWhereItWas(t *testing.T) {
 	}
 }
 
-// A TV that refuses a jump stays where it is, is believed as before, and is named; the others are taken
-// there (#782).
+// A TV that refuses a jump as it plays stays where it is, is believed as before, and is named; the others are
+// taken there (#782).
 func TestABroadcastJumpATVRefuses(t *testing.T) {
 	w, to := newWall(t, "a lg", "b sony", "c lg")
 	w.plays(to, w.film("a.mp4"))
@@ -1199,10 +1200,12 @@ func TestABroadcastJumpATVRefuses(t *testing.T) {
 	if at := []int{w.place("a"), w.place("b"), w.place("c")}; !slices.Equal(at, []int{100, 50, 100}) {
 		t.Error("they're at", at)
 	}
+	refused("resync", "b didn't take the jump")
 	w.put(func() { w.tvs["b"].say.state = "PAUSED_PLAYBACK" })
 	w.lookedAt("b")
 	w.states("a playing", "b paused", "c playing")
-	refused("resync", "b didn't take the jump")
+	w.put(func() { w.tvs["b"].say.state = "PLAYING" })
+	w.states("a playing", "b playing", "c playing")
 	w.put(func() { w.tvs["a"].noSeeks = true })
 	refused("seek", "a, b didn't take the jump", "200")
 	w.put(func() { w.tvs["a"].noSeeks, w.tvs["b"].noSeeks = false, false })

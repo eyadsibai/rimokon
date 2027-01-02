@@ -827,7 +827,10 @@ func (c *command) printStatus(st *py.Object) {
 	if going(st) && py.Truthy(st.Get("duration")) {
 		b.WriteString("  " + clock(st.Get("position")) + " / " + clock(st.Get("duration")))
 	}
-	b.WriteString(jumpText(st))
+	group, _ := st.Get("group").([]any) // a broadcast: each TV
+	if len(group) == 0 {
+		b.WriteString(jumpText(st))
+	}
 	if m := text(st.Get("message")); m != "" {
 		b.WriteString("  (" + m + ")")
 	}
@@ -835,7 +838,6 @@ func (c *command) printStatus(st *py.Object) {
 	if st.Has("subtitle_offset_ms") {
 		fmt.Fprintln(&b, subtitleDelayText(st))
 	}
-	group, _ := st.Get("group").([]any) // a broadcast: each TV
 	width := 0
 	for _, v := range group {
 		width = max(width, utf8.RuneCountInString(text(py.AsObject(v).Get("name"))))
@@ -847,6 +849,7 @@ func (c *command) printStatus(st *py.Object) {
 		if going(tv) && (text(tv.Get("mode")) != "tvapp" || number(tv.Get("position")) > 0) { // (not every own app says where it is)
 			b.WriteString("  " + clock(tv.Get("position")))
 		}
+		b.WriteString(jumpText(tv))
 		if m := text(tv.Get("message")); m != "" {
 			b.WriteString("  (" + m + ")")
 		}
