@@ -1224,7 +1224,7 @@ The [media keys](#media-keys) do it, so `rimokon mpris` has to run on that compu
 - **If the TV doesn't take the Play** at the end, Rimokon doesn't try again. [The log](#the-log) says so.
 - **Left alone** are a [presentation](#present-photos-a-pdf-or-slides), and this computer's own sound or screen on the TV. If the computer slept during the call, the TV stays paused.
 
-What Rimokon casts pauses on any TV. What the TV's own apps play pauses where the TV says whether they do:
+What Rimokon casts pauses on any TV, and on [Sonos speakers](#one-song-on-several-speakers). What the TV's own apps play pauses where the TV says whether they do:
 
 | TV | Its own apps |
 |---|---|
