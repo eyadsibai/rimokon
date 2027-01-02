@@ -38,6 +38,8 @@ The bottom row of the Remote follows what's on the TV. While YouTube is open on 
 
 A cast shows under the touchpad, with its place in the queue, subtitles, a bar to move through it, ten seconds back and forward, pause, next and stop. With more than one video in the queue, a button opens the queue in the Cast window. If the cast is on another TV than the Remote's, it says so (*Casting on den*), and its buttons are for that TV.
 
+With Sonos speakers set up, the caster has a button for each above the search box, beside the TVs. Pick one or several to hear only the sound there, [together](using-beam.md#one-song-on-several-speakers). Before it changes the speakers' groups or stops something that plays there, it says what would change and asks. While it plays there, two buttons under the playback keys make all of these speakers quieter or louder. In a home without a TV the caster plays on speakers only, and the Remote of a Sonos speaker has a **Caster…** button for it.
+
 ## Find a room, app or scene
 
 Run `rimokon palette` on Linux with Quickshell. Search by room and action together, for example `den YouTube`. The arrows move the selection. Check the name below the action, then press Enter. Escape closes the window. Opening, searching and cancelling use saved data only. Selecting a room opens its Remote without turning it on or changing your default. With speakers alone you can mute or unmute a named speaker.
