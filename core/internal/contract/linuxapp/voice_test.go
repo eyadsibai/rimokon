@@ -241,6 +241,30 @@ func TestAnotherKeysTroubleIsNotOfTalking(t *testing.T) {
 	s.quit()
 }
 
+// What's said of talking is about the TV that it was to. Another TV begins with its touchpad.
+func TestAnotherTVSaysNothingOfTheLastTalk(t *testing.T) {
+	t.Parallel()
+	s := unopened(t, listens, "en")
+	for _, name := range []string{"den", "bedroom"} {
+		s.write("status-"+name+".json", twoTVStatus(name), 0600)
+	}
+	s.write("status.json", twoTVStatus("den"), 0600)
+	s.start("remote", "BEAM_TV=den")
+	s.waitFor("den", func(state appState) bool { return state.Connected && state.Target == "den" })
+	s.until("the window has the keyboard", s.active)
+	s.does("down VOICE")
+	s.shows(s.fails("the TV refused to listen. Is another remote talking to it?"))
+	s.does("up VOICE")
+	if err := os.Remove(filepath.Join(s.home, "why-0")); err != nil { // (the next TV's pipe would say it again)
+		t.Fatal(err)
+	}
+	s.call("request", `{"v":1,"id":"other","window":"remote","device":{"type":"tv","name":"bedroom"}}`)
+	s.call("testAccept", s.waitFor("the question", func(state appState) bool { return state.PendingID != "" }).PendingID)
+	s.waitFor("bedroom", func(state appState) bool { return state.Target == "bedroom" })
+	s.showsNow("on the other TV", "")
+	s.quit()
+}
+
 // The program's own pipe, a simulated Android TV and a stand-in for what records: a remote that closes while its
 // microphone key is held has the TV hear all that was said so far, and gives it a while to make that out.
 func TestAClosedRemoteLetsTheTVHearItOut(t *testing.T) {

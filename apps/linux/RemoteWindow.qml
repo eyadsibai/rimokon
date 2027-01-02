@@ -386,6 +386,7 @@ FloatingWindow {
   // for the old one, and have the pipe start over on the new one.
   function rebind() {
     endHold()
+    talk = ""
     pendingX = 0
     pendingY = 0
     // Nothing held carries over: pointer mode ends, and a press on the pad when the TV
