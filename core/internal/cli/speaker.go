@@ -241,13 +241,13 @@ func (b *beam) sonos(ctx context.Context, args []string, spk *config.Dict) int {
 			if len(names) == 0 {
 				return b.die("no speaker set up (rimokon setup finds them)")
 			}
-			return b.die(fmt.Sprintf("which speaker? rimokon -s <name> ... (%s)", strings.Join(names, ", ")))
+			return b.usage(fmt.Sprintf("which speaker? rimokon -s <name> ... (%s)", strings.Join(names, ", ")))
 		}
 		host, kind = choice.Value("host"), choice.Value("kind")
 		only = choice.Value("name")
 	}
 	if kind != "sonos" {
-		return b.die(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, host), kind))
+		return b.usage(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, host), kind))
 	}
 	if host == "" { // a line with no address: soco-cli would look for a speaker itself
 		return b.die("the Sonos has no address; set host in its [speaker.<name>] table")
@@ -294,8 +294,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 	switch {
 	case name == "state" || name == "play" || name == "pause" || name == "stop" || name == "track":
 		if len(args) != 0 {
-			fmt.Fprintf(c.stderr, "Error: Action '%s' takes no parameter(s)\n", name)
-			return 1
+			return c.usage("usage: rimokon sonos " + name)
 		}
 		out, err := "", c.find(ctx, true)
 		if err == nil {

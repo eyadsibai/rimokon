@@ -308,17 +308,7 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 			return nil, nil, err
 		}
 	} else {
-		n, known := map[string]int{"sub-offset": 1, "seek": 1, "jump": 1, "remove": 1, "move": 2, "pause": -1, "resume": -1, "toggle": -1, "next": -1,
-			"prev": -1, "restart": -1, "clear": -1, "stop": -1, "status": -1, "quit": -1, "resync": -1}[cmd]
-		if !known {
-			return nil, nil, fmt.Errorf("unknown command %s; see: cast --help", py.Repr(cmd))
-		}
-		if n >= 0 && len(args) != n {
-			return nil, nil, errors.New("usage: see cast --help")
-		}
-	}
-	if cmd == "sub-offset" {
-		if _, err := subtitleOffset(0).adjusted(args[0]); err != nil {
+		if err := checkWords(cmd, args); err != nil {
 			return nil, nil, err
 		}
 	}
@@ -346,6 +336,40 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 		}
 	}
 	return anys(args), opts, nil
+}
+
+// takes are the commands but play and add, and the words that each takes, as its usage line has them.
+var takes = map[string][]string{"seek": {"<secs|M:SS|H:MM:SS|+N|-N>"}, "sub-offset": {"<+N|-N|reset>"}, "jump": {"<n>"}, "remove": {"<n>"},
+	"move": {"<from>", "<to>"}, "pause": nil, "resume": nil, "toggle": nil, "next": nil, "prev": nil, "restart": nil, "clear": nil,
+	"stop": nil, "status": {"[--json]"}, "quit": nil, "resync": nil}
+
+// checkWords says what's wrong with a command's words, before a service is started or asked.
+func checkWords(cmd string, args []string) error {
+	words, known := takes[cmd]
+	if !known {
+		return exitcode.Wrong("unknown command %s; see: cast --help", py.Repr(cmd))
+	}
+	if cmd == "status" && (len(args) == 0 || slices.Equal(args, []string{"--json"})) {
+		return nil
+	}
+	if cmd == "status" || len(args) != len(words) {
+		return exitcode.Wrong("usage: %s", strings.Join(append([]string{"cast", cmd}, words...), " "))
+	}
+	for _, arg := range args {
+		var err error
+		switch cmd {
+		case "seek":
+			_, _, err = seekTo(arg)
+		case "sub-offset":
+			_, err = subtitleOffset(0).adjusted(arg)
+		default:
+			_, err = itemNumber(arg)
+		}
+		if err != nil {
+			return exitcode.Wrong("%s", err)
+		}
+	}
+	return nil
 }
 
 // casting is whether the service has something on, or a queue that waits. It starts none.

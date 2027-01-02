@@ -240,6 +240,10 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		selection = "discovery"
 	}
 	target := planning.TVTarget(snapshot, tv, selection, kind)
+	if spare(o, rest) != "" {
+		plan.Refuse("this command doesn't take those words")
+		return plan, exitcode.Mistake
+	}
 	if o == opDevmode && !device.About(kind).DevMode {
 		target.Capability = "unsupported"
 		plan.Targets = append(plan.Targets, target)
@@ -335,11 +339,18 @@ var supportedHere = func(kind string) error {
 }
 
 func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, reason string, s *config.Dict) (planning.Plan, int) {
+	if spare(o, args) != "" {
+		plan.Refuse("this command doesn't take those words")
+		return plan, exitcode.Mistake
+	}
 	only := false
 	if o == opSonos {
 		sp, only = planning.SonosChoice(sp, s)
 		if sp == nil {
 			plan.Refuse("pick a speaker or set one up")
+			if names, _ := config.Speakers(s); len(names) > 0 {
+				return plan, exitcode.Mistake
+			}
 			return plan, 1
 		}
 		if only {
@@ -381,7 +392,7 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse("the selected receiver or command is invalid")
-			return plan, 1
+			return plan, exitcode.Mistake
 		}
 		target.Capability = "supported"
 	} else if o == opSonos {
@@ -389,7 +400,7 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse("the selected speaker or Sonos command is invalid")
-			return plan, 1
+			return plan, exitcode.Mistake
 		}
 		if !sonosOwn[args[0]] {
 			plan.Incomplete("this Sonos command depends on the optional tool")

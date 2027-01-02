@@ -241,7 +241,7 @@ func TestExplainIncompleteAndRefusal(t *testing.T) {
 		t.Errorf("normalized address: %+v", normalized)
 	}
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n")
-	devmode := readExplain(t, h.Beam("explain", "--json", "devmode", "status"), 1)
+	devmode := readExplain(t, h.Beam("explain", "--json", "devmode", "status"), 2)
 	if devmode.Complete || len(devmode.Targets) != 1 || devmode.Targets[0].Capability != "unsupported" {
 		t.Errorf("non-LG Developer Mode: %+v", devmode)
 	}

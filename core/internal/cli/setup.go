@@ -67,12 +67,12 @@ func (b *beam) setup(ctx context.Context, args []string) int {
 			renewYes = true
 			continue
 		}
-		if want != "" {
+		if want != "" || isOption(arg) {
 			return b.die("usage: rimokon setup [ip] [--yes]")
 		}
 		var err error
 		if want, err = wanted(arg); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 	}
 	return b.withSetupUndo(ctx, func(ctx context.Context) int {

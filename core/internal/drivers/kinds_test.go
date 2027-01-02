@@ -189,6 +189,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 			_, search := s.(device.YouTubeSearcher)
 			_, pipe := s.(device.Piper)
 			_, poll := s.(device.PowerPoller)
+			_, menu := s.(device.InputMenu)     // what a TV that can only be given a number has instead of a list
 			_, lister := drv.(device.AppLister) // it lists the apps that Rimokon knows, unless adb says better
 			_, typer := s.(device.Typer)
 			_, grid := s.(device.GridTyper)
@@ -212,6 +213,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 				"OpensApps":   {about.OpensApps, can(s.Launch(ended, device.App{ID: "x"}, nil))},
 				"SaysApp":     {about.SaysApp, can(front)}, "YouTubeSearch": {about.YouTubeSearch, search},
 				"QuickPipe": {about.QuickPipe, pipe || poll}, "TypesText": {about.TypesText, typer || types},
+				"InputNumbers": {about.InputNumbers, menu},
 			} {
 				if is[0] != is[1] {
 					t.Errorf("%s %t, and its session: %t", what, is[0], is[1])

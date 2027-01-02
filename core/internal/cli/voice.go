@@ -59,7 +59,9 @@ var usages = map[string]string{
 	"youtube":    "youtube <url|id> | --stdin",
 	"ytsearch":   "ytsearch [--on-tv] <query> | --stdin",
 	"apps":       "apps [--json]",
+	"input":      "input [N|<name>] | --exact <id> | --json",
 	"screen":     "screen off|on",
+	"shot":       "shot [file.png|file.jpg|-]",
 	"seek":       "seek <secs|M:SS|H:MM:SS|+N|-N>",
 }
 

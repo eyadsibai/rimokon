@@ -206,6 +206,9 @@ func failf(format string, a ...any) error { return failure(fmt.Sprintf(format, a
 
 var errSaid = errors.New("said already")
 
+// said is err, which was told already: what it is still decides the exit code.
+func said(err error) error { return fmt.Errorf("%w: %w", errSaid, err) }
+
 func (s *Screen) warn(format string, a ...any) {
 	fmt.Fprintf(s.Err, "tv-screen: "+format+"\n", a...)
 }
@@ -267,6 +270,10 @@ func (s *Screen) Run(ctx context.Context, args []string) int {
 	case "--audio", "--no-audio", "--mode", "--pos", "--scale", "--extend", "--mirror":
 		err = s.on(ctx, append([]string{cmd}, args...))
 	case "off":
+		if len(args) > 0 {
+			err = exitcode.Wrong("usage: tv-screen off")
+			break
+		}
 		err = s.locked(ctx, func(func()) error { return s.off(ctx) })
 	case "toggle":
 		err = s.toggle(ctx, args)
@@ -285,11 +292,15 @@ func (s *Screen) Run(ctx context.Context, args []string) int {
 				return 0
 			}
 		}
-		err = s.status(ctx, len(args) > 0 && args[0] == "--json")
+		if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
+			err = exitcode.Wrong("usage: tv-screen status [--json]")
+			break
+		}
+		err = s.status(ctx, len(args) == 1)
 	case "setup":
 		err = failure("usage: tv-screen setup") // (with no arguments it's internal/screensetup's)
 	case "pair":
-		if len(args) == 0 || args[0] != "--web" {
+		if len(args) != 1 || args[0] != "--web" {
 			err = failure("usage: tv-screen pair [--web]")
 			break
 		}
@@ -326,9 +337,13 @@ func parse(args []string, o Options, headless bool) (Options, string, error) {
 		var err error
 		switch {
 		case word == "--mode":
-			err = value(&o.Mode, "WxH@Hz")
+			if err = value(&o.Mode, "WxH@Hz"); err == nil {
+				err = ruleWords(o.Mode)
+			}
 		case word == "--pos":
-			err = value(&o.Pos, "a position")
+			if err = value(&o.Pos, "a position"); err == nil {
+				err = ruleWords(o.Pos)
+			}
 		case word == "--scale":
 			err = value(&o.Scale, "a number")
 		case headless && (word == "on" || word == "off" || word == "toggle"):

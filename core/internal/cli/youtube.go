@@ -94,6 +94,10 @@ func (b *beam) searchArgs(args []string) (q string, onTV, ok bool) {
 		case "--stdin":
 			fromStdin = true
 		default:
+			if isOption(a) { // (a search that begins so goes after --)
+				b.die(searchUsage)
+				return "", false, false
+			}
 			words = append(words, a)
 		}
 	}

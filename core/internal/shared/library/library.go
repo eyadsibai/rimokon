@@ -164,11 +164,11 @@ func PickFrom(want string, libs []Library) (Library, error) {
 			return libs[0], nil
 		}
 		return Library{}, &Error{Msg: "which library? --library NAME (" + strings.Join(names, ", ") + ")",
-			ForLog: "which library? --library NAME"}
+			ForLog: "which library? --library NAME", Wrong: true}
 	}
 	name, err := config.Pick(want, names, "library")
 	if err != nil {
-		return Library{}, &Error{Msg: err.Error(), ForLog: "no such library"}
+		return Library{}, &Error{Msg: err.Error(), ForLog: "no such library", Wrong: true}
 	}
 	return libs[slices.Index(names, name)], nil
 }

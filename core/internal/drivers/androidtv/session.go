@@ -386,14 +386,28 @@ func (s *session) press(ctx context.Context, name string) error {
 	}
 	code, ok := keyCode(name)
 	if !ok {
-		// androidtvremote2 types what follows text: (it may be a password), however it's
-		// spelled: " text:", KEYCODE_text:
-		if strings.Contains(strings.ToLower(name), "text:") {
-			name = "text:..."
-		}
-		return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
+		return unknownKey(name)
 	}
 	return s.policyKey(ctx, code)
+}
+
+// unknownKey says that there's no key called name. Other tools type what follows text: (it may be a password), however
+// it's spelled: " text:", KEYCODE_text:. So that's never repeated.
+func unknownKey(name string) error {
+	if strings.Contains(strings.ToLower(name), "text:") {
+		name = "text:..."
+	}
+	return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
+}
+
+// CheckKeys checks every key's name before the TV is asked anything (device.KeyChecker).
+func (d *Driver) CheckKeys(keys []device.Key) error {
+	for _, k := range keys {
+		if _, ok := keyCode(string(k)); !ok && !isInfo(string(k)) {
+			return unknownKey(string(k))
+		}
+	}
+	return nil
 }
 
 // isInfo says whether a key name is beam's INFO (any case, spaces around), which is a long

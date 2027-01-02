@@ -161,6 +161,9 @@ type Kind struct {
 	// receiver has the sound (HDMI-CEC), or never does (Roku).
 	NoLevel bool
 
+	// InputNumbers is a TV whose inputs are numbers alone, HDMI 1 and on: it can't say which it has (Session.Inputs).
+	InputNumbers bool
+
 	// Cast is how it's sent a video.
 	Cast CastBy
 	// LatePlayer is a TV whose own DLNA player comes up some time after it's asked for, and speaks of

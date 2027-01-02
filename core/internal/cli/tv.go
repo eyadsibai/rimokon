@@ -171,7 +171,7 @@ func (c *command) foreground(ctx context.Context) int {
 
 // screen is rimokon tv screen off|on: the panel dark while the sound plays on, and back.
 func (c *command) screen(ctx context.Context, args []string) int {
-	if len(args) == 0 || args[0] != "on" && args[0] != "off" {
+	if len(args) != 1 || args[0] != "on" && args[0] != "off" {
 		return c.usage(c.voice().usage("screen"))
 	}
 	s, code := c.connect(ctx, c.stderr)

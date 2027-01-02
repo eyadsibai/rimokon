@@ -209,6 +209,8 @@ func (b *beam) withoutTV(ctx context.Context, words []string) (code int, done bo
 		return b.noSuchHelp(words[0]), true
 	}
 	switch {
+	case len(words) > 1 && words[0] == "scenes":
+		return b.usage("usage: rimokon scenes"), true
 	case len(words) > 0 && words[0] == "scenes":
 		return b.listScenes(), true
 	case adaptersForm(words): // beam desk adapters: the computer's, whatever the TV

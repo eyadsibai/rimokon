@@ -63,7 +63,7 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 	if ofScene {
 		rest, input, err := caster.LinksOnStdin(args[1:])
 		if err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		if input != "" && slices.Contains(args, "--stdin") { // the scene's own has more
 			more, err := io.ReadAll(io.LimitReader(os.Stdin, textfmt.StdinMax+1)) // cast says when that's too much

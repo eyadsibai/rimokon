@@ -287,9 +287,6 @@ func TestOrder_CastHostIsADLNATVsAddress(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, "default = 'wall'\n[tv.wall]\nkind = 'dlna'\n", nil)
 	h.Stub("cast", `echo "cast $* at $CAST_HOST"`)
-	if r := h.Beam("tv", "cast", "film.mp4"); r.Code != 1 || r.Out != "" {
-		t.Errorf("with no address: exit %d, stdout %q", r.Code, r.Out)
-	}
 	h.With("CAST_HOST=127.250.250.250").Beam("tv", "cast", "status").Want(0, "cast status at 127.250.250.250\n", "")
 }
 

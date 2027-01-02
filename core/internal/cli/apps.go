@@ -205,20 +205,21 @@ func (c *command) launchApp(ctx context.Context, args []string, notice string) i
 		}
 		return code
 	}
+	list := len(args) == 0
+	args, params, ok := appParams(args)
+	if !ok {
+		return c.usage(`--params needs a JSON object, e.g. --params '{"key": 1}'`)
+	}
+	if len(args) == 0 && !list { // an empty name would match the first app installed
+		return c.usage(c.voice().usage("app"))
+	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code
 	}
 	defer s.Close()
-	if len(args) == 0 {
+	if list {
 		return c.listApps(ctx, s, "app", true)
-	}
-	args, params, ok := appParams(args)
-	if !ok {
-		return c.usage(`--params needs a JSON object, e.g. --params '{"key": 1}'`)
-	}
-	if len(args) == 0 { // an empty name would match the first app installed
-		return c.usage(c.voice().usage("app"))
 	}
 	if _, no := s.(device.NoLaunchParams); no && params != nil { // said before anything asks the TV
 		return c.say(device.Unsupported("open an app with --params"))
@@ -326,7 +327,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 		home = home || a == "--home"
 		return a == "--home"
 	})
-	if len(words) == 0 {
+	if len(words) == 0 || slices.ContainsFunc(words, isOption) {
 		return c.usage(c.voice().usage("close"))
 	}
 	if a, ok := c.drv.(device.AppCloser); ok {
@@ -409,11 +410,28 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 	return 0
 }
 
+// isOption says whether a word is written as an option: no app or input has a name like that.
+func isOption(word string) bool { return strings.HasPrefix(word, "--") }
+
 // input is beam input [<n|name>]: list the inputs, or switch to one (a number is HDMI n).
 // A TV that can only be switched to this computer (device.ActiveSourcer) is switched to it.
 func (c *command) input(ctx context.Context, args []string) int {
 	listJSON := len(args) == 1 && args[0] == "--json"
 	exact := len(args) == 2 && args[0] == "--exact"
+	if !listJSON && !exact && len(args) > 0 {
+		if slices.ContainsFunc(args, isOption) {
+			return c.usage(c.voice().usage("input"))
+		}
+		args = []string{strings.Join(args, " ")} // a name may be given as it's read: HDMI 2, Living Room
+	}
+	if tvKind(c.kind).InputNumbers {
+		if listJSON || exact {
+			return c.cantDo("list and select inputs by ID")
+		}
+		if len(args) > 0 && !py.IsDigits(args[0]) {
+			return c.usage(c.voice().usage("input"))
+		}
+	}
 	if a, ok := c.drv.(device.ActiveSourcer); ok {
 		if listJSON || exact {
 			return c.cantDo("list and select inputs by ID")
@@ -519,13 +537,16 @@ func (c *command) key(ctx context.Context, args []string) int {
 	if len(args) == 0 {
 		return c.usage(c.voice().usage("key"))
 	}
+	if slices.ContainsFunc(args, isOption) { // --hold goes first
+		return c.usage(c.voice().usage("key --hold"))
+	}
 	if k, ok := c.drv.(device.KeyChecker); ok {
 		keys := make([]device.Key, len(args))
 		for i, a := range args {
 			keys[i] = device.Key(a)
 		}
 		if err := k.CheckKeys(keys); err != nil {
-			return c.say(err)
+			return c.usage(err.Error())
 		}
 	}
 	s, code := c.connect(ctx, c.stderr)
@@ -560,7 +581,7 @@ func (c *command) holdKey(ctx context.Context, args []string) int {
 	}
 	if k, ok := c.drv.(device.KeyChecker); ok { // as beam key: a key the TV hasn't is never pressed
 		if err := k.CheckKeys([]device.Key{device.Key(args[1])}); err != nil {
-			return c.say(err)
+			return c.usage(err.Error())
 		}
 	}
 	// The first signal ends the hold, and the next ones wait until the key is up: a key left

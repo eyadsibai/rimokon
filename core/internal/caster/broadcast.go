@@ -7,14 +7,12 @@ import (
 	"math"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -483,14 +481,14 @@ func (g *broadcast) seek(where string) error {
 		length = lead.on.length
 	}
 	g.mu.Unlock()
-	if relativeRe.MatchString(where) {
-		by, _ := strconv.Atoi(where)
-		to += float64(by)
-	} else if t, ok := dlna.Seconds(where); ok {
-		to = float64(t)
-	} else {
-		return refusal("can't read " + py.Repr(where) + " as a time")
+	at, relative, err := seekTo(where)
+	if err != nil {
+		return err
 	}
+	if relative {
+		at += to
+	}
+	to = at
 	if length > 0 {
 		to = min(to, length-3)
 	}

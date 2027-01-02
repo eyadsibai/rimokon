@@ -284,6 +284,9 @@ func isJPEG(data []byte) bool {
 // TV's own JPEG), by default in the pictures folder as tv-<time>.png; - writes a PNG to
 // stdout.
 func (c *command) shot(ctx context.Context, args []string) int {
+	if len(args) > 1 {
+		return c.usage(c.voice().usage("shot"))
+	}
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverShot(ctx, sh, args)
 	}
@@ -447,6 +450,9 @@ func peekViewer(sock, title string) []string {
 // (1 by default, 0.3 at least). It runs until the window closes (exit 0) or Ctrl+C or
 // SIGTERM (beam ends by it), and closes mpv either way.
 func (c *command) peek(ctx context.Context, args []string) int {
+	if len(args) > 1 {
+		return c.usage(c.voice().usage("peek"))
+	}
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverPeek(ctx, sh, args)
 	}

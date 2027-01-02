@@ -115,6 +115,9 @@ func (b *beam) onSpeaker(ctx context.Context, r *request, cfg device.SpeakerConf
 	if r.op == opSonos {
 		return b.sonos(ctx, r.rest, r.speaker.picked)
 	}
+	if usage := spare(r.op, r.rest); usage != "" {
+		return b.usage(usage)
+	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {
 		return b.speakerSetupError(cfg)
@@ -168,6 +171,9 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 // dispatch runs the command o for the TV c has open, once nothing refuses it: where its kind works
 // (device.Supporter: HDMI-CEC needs Linux), and what its kind can do (cant).
 func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.Dict) int {
+	if usage := spare(o, rest); usage != "" {
+		return c.usage(usage)
+	}
 	if o == opOn && tv != nil && device.About(tv.Value("kind")).WakeOnLAN && remoteTV(tv) {
 		if alias := tv.Value("wake_relay"); alias != "" && tv.Value("remote") == "1" {
 			if err := route.Wake(ctx, alias, tv.Value("name")); err != nil {

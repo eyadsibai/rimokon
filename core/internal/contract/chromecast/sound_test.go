@@ -40,9 +40,10 @@ func TestSound_Volume(t *testing.T) {
 	h.reset()
 	for _, c := range []struct {
 		args []string
+		out  string
 		want int
-	}{{[]string{"tv", "volume"}, 30}, {[]string{"tv", "volume", "45"}, 45}, {[]string{"tv", "vol", "up"}, 50}} {
-		h.Beam(c.args...).Want(0, fmt.Sprintf("%d\n", c.want), "")
+	}{{[]string{"tv", "volume"}, "30\n", 30}, {[]string{"tv", "volume", "45"}, "", 45}, {[]string{"tv", "vol", "up"}, "", 50}} {
+		h.Beam(c.args...).Want(0, c.out, "")
 		h.wantVolume(c.want, false)
 	}
 	h.reset()

@@ -71,7 +71,7 @@ func (b *beam) scheduleCommand(ctx context.Context, args []string) int {
 		}
 		record, err := store.Add(ctx, rule, plan, time.Now(), func() error { return timer.Install(ctx) })
 		if err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "added schedule %s, next %s (%s)\n", record.ID, rule.Next(record.Created, "").Format(time.RFC3339), rule.Zone)
 		return 0
@@ -94,7 +94,7 @@ func (b *beam) scheduleCommand(ctx context.Context, args []string) int {
 			}
 			return timer.Stop(ctx)
 		}); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "%sd schedule %s\n", args[0], args[1])
 		return 0

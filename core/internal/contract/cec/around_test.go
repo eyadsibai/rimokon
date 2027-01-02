@@ -107,8 +107,8 @@ func TestCommands_CastAndFirewall(t *testing.T) {
 		}
 		return string(b)
 	}
-	h.Beam("cast", "movie.mkv").WantMatch(1, "", `(?s).*can't cast.*`)
-	h.Beam("cast", "add", "movie.mkv").WantMatch(1, "", `(?s).*can't cast.*`)
+	h.Beam("cast", "movie.mkv").WantMatch(2, "", `(?s).*can't cast.*`)
+	h.Beam("cast", "add", "movie.mkv").WantMatch(2, "", `(?s).*can't cast.*`)
 	if got := calls(); got != "" {
 		t.Errorf("a refused cast ran the tool: %q", got)
 	}

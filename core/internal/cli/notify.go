@@ -112,6 +112,9 @@ func (c *command) notify(ctx context.Context, args []string) int {
 		return c.cantDo("show a message")
 	}
 	args, wake := wakeOption(args)
+	if options, _ := splitAtDelimiter(args); len(options) > 0 && isOption(options[0]) && options[0] != "--stdin" {
+		return c.usage(c.voice().usage("notify")) // (a message that begins so goes after --)
+	}
 	msg, err := notificationText(args, os.Stdin)
 	if err != nil {
 		if errors.Is(err, errNotifyUsage) {

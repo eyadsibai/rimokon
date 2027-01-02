@@ -3,9 +3,11 @@ package cli
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // tvKind is what's known of a kind of TV. No kind is an LG TV: with none set up, Rimokon looks for one.
@@ -142,6 +144,46 @@ func cant(kind string, o op, args []string) string {
 		return ""
 	}
 	return a.what
+}
+
+// alone are the commands that take no words but these options, by what their usage line says. Any other word is a
+// mistake, said before anything is asked of a device: "rimokon off --at 23:00" isn't to turn the TV off at once.
+var alone = map[op]struct {
+	usage   string
+	options []string
+}{
+	opStatus:       {"status [--json]", nil},
+	opStatusJSON:   {"status [--json]", []string{"--json", "--target", "--remote-controls"}},
+	opOn:           {"on", nil},
+	opOff:          {"off [--in <time> | --cancel]", nil},
+	opMute:         {"mute", nil},
+	opUnmute:       {"unmute", nil},
+	opRemote:       {"remote [--window]", nil},
+	opPipe:         {"pipe", []string{"--target", "--wake-target", "--wake-on-open"}},
+	opAppsAll:      {"apps --all [--json]", []string{"--all", "--json"}},
+	opTVStatus:     {"tv status", nil},
+	opTVHost:       {"tv host", nil},
+	opTVForeground: {"tv foreground", nil},
+	opTVApps:       {"tv apps [--json]", []string{"--json"}},
+	opTVPlaying:    {"tv playing [--json]", []string{"--json"}},
+}
+
+// spare is o's usage line when args has a word that o doesn't take, else "".
+func spare(o op, args []string) string {
+	takes, is := alone[o]
+	if o == opMedia { // (the action first)
+		takes.usage, is, args = args[0], true, args[1:]
+		if takes.usage == "next" || takes.usage == "prev" {
+			takes.usage = "tv " + takes.usage
+		}
+	}
+	if !is || !slices.ContainsFunc(args, func(arg string) bool {
+		option, _, _ := strings.Cut(arg, "=")
+		return !slices.Contains(takes.options, option)
+	}) {
+		return ""
+	}
+	return "usage: " + naming.New + " " + takes.usage
 }
 
 // asksTV says whether o asks something of the TV that it's for. Help, a search listed here and LG's
