@@ -243,8 +243,9 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 	// stdin. A queue command can start playback, so it cannot inherit the
 	// TV the app initially opened on.
 	castInput := sourceSection(t, service, "function castInput(args, targets)", "// ---- beam's log")
-	sourceOrder(t, castInput, `if (!canControlTV) return`, `command: beam(["cast"].concat(args, ["--stdin"]))`)
+	sourceOrder(t, castInput, `if (!canControlTV && !onSpeakers) return`, `command: beam(["cast"].concat(args, ["--stdin"]))`)
 	sourceHas(t, castInput, `input: targets.join("\n") + "\n"`)
+	sourceHas(t, castInput, `castOnSpeakers(args.concat(["--stdin"]), targets.join("\n") + "\n")`)
 	sourceHas(t, frontendSource(t, appFrontend, "CastWindow.qml"), `"library", "search", "--json", "--library", source, "--stdin"]`)
 	for _, name := range []string{"Service.qml", "RemoteYouTube.qml"} {
 		sourceHas(t, frontendSource(t, appFrontend, name), "stdinEnabled = false")
