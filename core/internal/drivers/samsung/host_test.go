@@ -112,7 +112,7 @@ func TestAnotherTVGetsNothing(t *testing.T) {
 				token(t, "12345678")
 				d := tv.at("127.0.0.1", otherMAC)
 				touched := 0
-				d.volume = func(context.Context, string) (device.Volume, error) { touched++; return device.Volume{}, nil }
+				d.volume = func(context.Context, string) (*int, *bool, error) { touched++; return nil, nil, nil }
 				d.setVolume = func(context.Context, string, int) error { touched++; return nil }
 				d.setMute = func(context.Context, string, bool) error { touched++; return nil }
 				s := connect(t, d)
@@ -148,7 +148,7 @@ func TestFollowsTheTV(t *testing.T) {
 	tv.tokens["12345678"] = true
 	d := tv.at(emptied, tvMAC)
 	asked := ""
-	d.volume = func(_ context.Context, host string) (device.Volume, error) { asked = host; return device.Volume{}, nil }
+	d.volume = func(_ context.Context, host string) (*int, *bool, error) { asked = host; return nil, nil, nil }
 	s := connect(t, d)
 	ctx := context.Background()
 	if _, err := s.Volume(ctx); err != nil || asked != "127.0.0.1" {

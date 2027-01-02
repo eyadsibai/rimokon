@@ -123,7 +123,7 @@ func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 		return device.Volume{}, err
 	}
 	vol := level(text)
-	vol.Muted = muted
+	vol.Muted = muted != nil && *muted // one that doesn't say is taken for a TV with its sound on
 	return vol, nil
 }
 
