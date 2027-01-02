@@ -296,6 +296,9 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	if opts == nil {
 		opts = py.NewObject()
 	}
+	if cmd == "stop" { // whatever plays, the queue or something in its place
+		defer p.putsBack(true)
+	}
 	if saysHeldJump(p.message) {
 		p.message = ""
 		p.on.notice = ""
@@ -441,7 +444,6 @@ func (p *queuePlayer) editQueue(cmd string, args []any) error {
 		if waited { // its file says so
 			p.saveQueue()
 		}
-		p.putsBack(true)
 	}
 	return nil
 }
