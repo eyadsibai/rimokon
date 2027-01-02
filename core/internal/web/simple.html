@@ -258,11 +258,7 @@ function renderSimple(now) {
   $("s-apps").hidden = speaker || !apps.length;
   rebuild("s-apps", apps.slice(0, 4), (a) => [a.id, a.label], (a) => {
     const b = el("button", { type: "button", dir: "auto" }, (a.label || a.id).replace(/\S{16}(?=\S)/g, "$&\u200b"));  // a word wider than the page may break there
-    b.addEventListener("click", async () => {
-      b.disabled = true;   // as on the other layout: a second tap would open it again
-      await act("app", { app: a.id });
-      b.disabled = false;
-    });
+    b.addEventListener("click", () => openApp(b, a.id));
     return b;
   });
 }

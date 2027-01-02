@@ -763,6 +763,14 @@ function levelText(said) {
     said.volume_db != null ? `${said.volume_db.toFixed(1)} dB` : "–";
 }
 
+// For a button of either layout
+async function openApp(button, id) {
+  button.disabled = true;   // a TV that's off may be turned on first, and a second tap would open it again
+  const result = await act("app", { app: id });
+  button.disabled = false;
+  if (result && result.data) toast(result.data, 10000);   // it's open, but without its startup volume, say
+}
+
 function render(s) {
   showWait(s.video_waits, s.tv?.id);
   if (s.superseded && state) return;
@@ -853,12 +861,7 @@ function render(s) {
   });
   rebuild("apps", apps, (a) => [a.id, a.label], (a) => {
     const b = el("button", { type: "button" }, a.label);
-    b.addEventListener("click", async () => {
-      b.disabled = true;   // a TV that's off may be turned on first, and a second tap would open it again
-      const result = await act("app", { app: a.id });
-      b.disabled = false;
-      if (result && result.data) toast(result.data, 10000);   // it's open, but without its startup volume, say
-    });
+    b.addEventListener("click", () => openApp(b, a.id));
     return b;
   });
 

@@ -151,7 +151,7 @@ const page = (path, phone, had = {}) => {
   const navigator = { language: phone }, scrollTo = () => {}, built = {};
   const el = (tag, props, words = "") => Object.assign(make(), props, { textContent: words });
   const rebuild = (id, list, key, button) => { shown[id] = list.map(button); };
-  const act = (...a) => sent.push(a);
+  const openApp = (b, id) => sent.push(id);
   let state = null;
   const render = () => {};
   // THE PAGE
@@ -207,7 +207,7 @@ assert.equal(state()[0], "Not paired. On the computer, run: rimokon pair");
 p.draw({ ...tv, apps: ["a", "b", "c", "d", "e"].map((id) => ({ id, label: "App " + id })) });
 assert.deepEqual(p.shown["s-apps"].map((b) => b.textContent), ["App a", "App b", "App c", "App d"]);
 p.shown["s-apps"][1].click();
-assert.deepEqual(p.sent, [["app", { app: "b" }]]);
+assert.deepEqual(p.sent, ["b"]);
 
 // A speaker on its own: no power, arrows or apps, and its own Play and Pause only
 p.draw({ ...tv, speaker: true, plays: [{ action: "pause" }], source: "s1" });
