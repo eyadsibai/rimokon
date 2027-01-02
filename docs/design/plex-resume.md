@@ -1,6 +1,6 @@
 # Move Plex playback between TVs
 
-**Proposed, not approved**
+**Approved on 2 January 2027.** The questions at the end have their answers: playing on by casting from the server belongs to the first version, beside moving between the Plex apps of two TVs. Where the exact way isn't proved for an app, Rimokon only opens it, and says so. The title and the place are shown where that's switched on for a TV. One account is enough, and managed users come later. What follows is the proposal as it was written in December 2026.
 
 Design proposal for [#141](https://github.com/eyadsibai/rimokon/issues/141) and the general move action in [#140](https://github.com/eyadsibai/rimokon/issues/140). The viewer has their own Plex account with access to a shared or hosted server operated by somebody else. The goal is to pause on one TV and resume the same item at the same second on another. Exact playback support requires evidence from specific Plex client versions.
 

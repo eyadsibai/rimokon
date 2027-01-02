@@ -1,6 +1,6 @@
 # Sound Share and computer audio (#716)
 
-**Proposed, not approved**
+**Built in part.** Rimokon shows Sound Share by its name and can leave it (parts 1 and 2): [the guide](../using-beam.md#sound-share-on-lg) says how. Part 3, the computer's sound to a TV or a speaker by Bluetooth, was approved on 2 January 2027, for Linux. What follows is the plan as it was written in December 2026.
 
 [#716](https://github.com/eyadsibai/rimokon/issues/716) covers the TV as a Bluetooth audio receiver. First name the activity, then provide an explicit way to leave it. Treat routing computer audio as a separate feature related to [#279](https://github.com/eyadsibai/rimokon/issues/279), whose music-file and folder work has its own lane. This proposal is based on the issue, public sources and current code.
 

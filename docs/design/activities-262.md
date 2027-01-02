@@ -1,6 +1,6 @@
 # Reversible activities (#262)
 
-**Approved.** If a noninteractive start fails, recover confirmed changes immediately wherever the driver can do so safely. Report every outstanding step.
+**Built.** [The guide](../using-beam.md#activities) says how it works today. Decided with the approval: if a noninteractive start fails, recover confirmed changes immediately wherever the driver can do so safely. Report every outstanding step.
 
 An activity runs a room's existing scene and records the changes it can safely put back. The first implementation targets one named TV and its linked speaker. Plain scenes keep their current behavior.
 

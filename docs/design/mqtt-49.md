@@ -1,6 +1,6 @@
 # Home Assistant through MQTT (#49)
 
-**Approved.** The initial bridge uses Home Assistant MQTT entities, explicit exports, a foreground command and an optional Linux user unit. Broker connections require verified TLS except when the owner explicitly allows plaintext on a private network or loopback. State omits media links and titles. One-shot commands are best effort. The client is Eclipse Paho Go v1.5.1 (EDL-1.0), pinned and vendored. URL casting and wireless screen control stay out of this phase. See [the setup guide](../using-beam.md#home-assistant).
+**Built.** The initial bridge uses Home Assistant MQTT entities, explicit exports, a foreground command and an optional Linux user unit. Broker connections require verified TLS except when the owner explicitly allows plaintext on a private network or loopback. State omits media links and titles. One-shot commands are best effort. The client is Eclipse Paho Go v1.5.1 (EDL-1.0), pinned and vendored. URL casting and wireless screen control stay out of this phase. See [the setup guide](../using-beam.md#home-assistant).
 
 Users can opt in to sharing Rimokon's configured TVs, speakers, scenes and casting state with Home Assistant. The existing CLI and remotes continue to work independently.
 

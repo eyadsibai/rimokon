@@ -1,6 +1,6 @@
 # Windows build experiment (#24)
 
-**Proposed, not approved**
+**Not built: an experiment.** Rimokon doesn't run on Windows. That stays on the list for later.
 
 22 December 2026. The source tested is [`274a6148acb23a438e5f3fb7bb74d569dadfdbaa`](https://github.com/eyadsibai/rimokon/tree/274a6148acb23a438e5f3fb7bb74d569dadfdbaa) on main, which includes the v0.12.0 release notes. This is a build-only experiment for [#24](https://github.com/eyadsibai/rimokon/issues/24). The [Windows tray design](remote-controls.md#windows-tray-preview) remains a future native application.
 

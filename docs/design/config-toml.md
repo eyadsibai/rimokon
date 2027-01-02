@@ -2,7 +2,7 @@
 
 > Rimokon was called Beam when this was written, and the old name is kept here.
 
-Approved for [#326](https://github.com/eyadsibai/beam-tv/issues/326), v0.11.0, with the maintainer’s [final conversion policy](https://github.com/eyadsibai/beam-tv/pull/620#issuecomment-7893704731). The user configuration is TOML only. The one-time converter and old-file stop message are temporary: added in v0.11.0, they will be removed in a later release (moved from v0.12.0 on 2026-12-22, since v0.11.0 and v0.12.0 shipped the same day; #621).
+Built, and shipped in v0.11.0. Approved for [#326](https://github.com/eyadsibai/beam-tv/issues/326) with the maintainer’s [final conversion policy](https://github.com/eyadsibai/beam-tv/pull/620#issuecomment-7893704731). The user configuration is TOML only. The one-time converter and the old-file stop message were temporary: they came in v0.11.0 and are gone in v0.14.0 (#621).
 
 ## 1. File and schema
 
