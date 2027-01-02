@@ -5,9 +5,6 @@ package_install_message() {
 ==> Optional YouTube listing and web-link extraction: sudo pacman -S yt-dlp
 ==> Set up your TV:          rimokon setup (on Omarchy it also offers to put the remote on the bar)
 ==> Omarchy menu TV entries: rimokon menu install
-==> Omarchy bar remote:      To install the packaged widget yourself, create ~/.config/omarchy/plugins/eyad.rimokon,
-                             copy /usr/share/rimokon/omarchy-plugin/. into it, and run
-                             omarchy plugin enable eyad.rimokon.
 ==> Remote and caster windows: rimokon remote --window, rimokon cast --window (needs quickshell; install ttf-jetbrains-mono-nerd for icons)
 ==> Media keys without Omarchy: systemctl --user enable --now rimokon-mpris.service
 ==> Example settings/scenes: /usr/share/rimokon/examples
