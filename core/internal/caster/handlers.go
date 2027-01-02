@@ -112,6 +112,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		webserve.File(w, r, v.File, cmp.Or(v.Type, MIME(v.File)), v.captions(r, 0), v.letIn())
 	case v != nil && parts[0] == "subs" && v.Subs != "":
 		v.serveSubs(w, r, path, parts)
+	case v != nil && parts[0] == "cover" && v.Cover != "":
+		v.serveCover(w, r)
 	case v != nil && parts[0] == "stream" && v.Convert != nil:
 		at, ok := 0.0, true
 		if q, _ := url.ParseQuery(query); q.Get("t") != "" {
@@ -143,6 +145,16 @@ func (v *Sent) captions(r *http.Request, at float64) string {
 	return "http://" + r.Host + v.SubsPath("srt", at)
 }
 
+// serveCover sends the picture as any web server does: what DLNA's headers say is of something that plays.
+func (v *Sent) serveCover(w http.ResponseWriter, r *http.Request) {
+	data, err := os.ReadFile(v.Cover)
+	if err != nil {
+		webserve.Error(w, r, 404, "")
+		return
+	}
+	v.serveWhole(w, r, "image/jpeg", data)
+}
+
 func (v *Sent) serveSubs(w http.ResponseWriter, r *http.Request, path string, parts []string) {
 	data, err := os.ReadFile(v.Subs)
 	if err != nil {
@@ -165,12 +177,17 @@ func (v *Sent) serveSubs(w http.ResponseWriter, r *http.Request, path string, pa
 	} else {
 		data = ShiftSubs(data, from)
 	}
-	h := w.Header()
-	h["Content-Type"] = []string{"text/srt"}
 	if strings.HasSuffix(path, ".vtt") {
-		data = ToVTT(data)
-		h["Content-Type"] = []string{"text/vtt"}
+		v.serveWhole(w, r, "text/vtt", ToVTT(data))
+		return
 	}
+	v.serveWhole(w, r, "text/srt", data)
+}
+
+// serveWhole sends something small, whatever part of it is asked for.
+func (v *Sent) serveWhole(w http.ResponseWriter, r *http.Request, mime string, data []byte) {
+	h := w.Header()
+	h["Content-Type"] = []string{mime}
 	for k, x := range v.letIn() {
 		h[k] = []string{x}
 	}

@@ -853,7 +853,12 @@ func (c *command) printStatus(st *py.Object) {
 		if float64(i) == number(st.Get("index")) {
 			mark = "▶"
 		}
-		fmt.Fprintf(&b, "%s %2d. %s\n", mark, i+1, text(py.AsObject(v).Get("title")))
+		row := py.AsObject(v)
+		title := text(row.Get("title"))
+		if by := text(row.Get("artist")); by != "" {
+			title += " · " + by
+		}
+		fmt.Fprintf(&b, "%s %2d. %s\n", mark, i+1, title)
 	}
 }
 

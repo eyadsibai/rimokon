@@ -13,7 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// Sent is what a TV, or several, can fetch: a video as it is or converted, and its subtitles.
+// Sent is what a TV, or several, can fetch: a video or a song as it is or converted, and its subtitles or cover.
 type Sent struct {
 	only    []string    // two doors open during a move: the token belongs to one TV, and this computer
 	File    string      // sent as it is
@@ -21,6 +21,7 @@ type Sent struct {
 	Convert *Conversion // or this
 	Shared  *sharing    // one run of it, for every TV in a broadcast that plays this format
 	Subs    string      // a subtitle file, "" for none
+	Cover   string      // a song's picture, a JPEG, "" for none
 	Cast    bool        // for Cast devices: their web player needs to be let in from another site
 
 	delay  subtitleOffset // immutable for this load, including repeated HTTP requests
@@ -197,6 +198,8 @@ func (v *Sent) SubsPath(ext string, at float64) string {
 	}
 	return "/subs/" + v.token + from + "/subtitles." + ext
 }
+
+func (v *Sent) CoverPath() string { return "/cover/" + v.token + "/cover.jpg" }
 
 var mediaMIME = map[string]string{".mp4": "video/mp4", ".m4v": "video/mp4", ".mov": "video/quicktime", ".mkv": "video/x-matroska",
 	".webm": "video/webm", ".ts": "video/mp2t", ".avi": "video/x-msvideo",

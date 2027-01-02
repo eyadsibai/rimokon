@@ -378,7 +378,7 @@ func (s *caster) load(ctx context.Context, c *castv2.Conn, req *jsonv.Object) er
 	for _, f := range []struct {
 		key string
 		to  *string
-	}{{"mime", &v.Mime}, {"title", &v.Title}, {"subs", &v.Subtitles}} {
+	}{{"mime", &v.Mime}, {"title", &v.Title}, {"artist", &v.Artist}, {"album", &v.Album}, {"cover", &v.Cover}, {"subs", &v.Subtitles}} {
 		if given := req.Get(f.key); jsonv.Truthy(given) {
 			text, ok := given.(string)
 			if !ok {

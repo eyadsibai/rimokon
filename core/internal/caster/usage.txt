@@ -73,6 +73,8 @@ Options for play/add: --transcode always converts with ffmpeg; --no-subs skips s
 Local music (MP3, M4A, AAC, FLAC and other audio files) uses the same queue.
 MP3 and AAC in M4A are sent directly. So are FLAC, WAV, Ogg Vorbis, AAC and WMA to a DLNA TV
 that says it plays them. Other audio converts to a stereo MP3 stream, or to WAV for an LG.
+The TV gets a song's title, artist and album from its file, and its cover: the picture in the
+file, or cover.jpg, folder.jpg or front.jpg beside it.
 Folders include video and music files in natural order; subtitles are for video.
 
 `cast play --audio desktop` plays what this computer plays, live, on Linux with PipeWire or

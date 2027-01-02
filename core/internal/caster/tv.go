@@ -48,11 +48,13 @@ type screen interface {
 type handed struct {
 	moving                 bool // load only on an idle receiver
 	title, url, mime, subs string
-	start                  float64 // for a Cast device, which can start further in
-	seekable, live         bool
-	app                    string          // instead of all that: a YouTube video for the TV's YouTube app
-	until                  context.Context // it isn't to be sent once this is done; nil for never
-	token                  string          // the part of url that only this service has; "" for a link elsewhere
+	credits
+	cover          string  // the address of a song's picture, "" for none
+	start          float64 // for a Cast device, which can start further in
+	seekable, live bool
+	app            string          // instead of all that: a YouTube video for the TV's YouTube app
+	until          context.Context // it isn't to be sent once this is done; nil for never
+	token          string          // the part of url that only this service has; "" for a link elsewhere
 }
 
 // looked is what a TV is doing, in DLNA's words: PLAYING, PAUSED_PLAYBACK, TRANSITIONING,
@@ -407,7 +409,8 @@ func (s *dlnaScreen) load(v handed) error {
 		}
 		load = s.p.LoadIdle
 	}
-	if err := load(ctx, dlna.Video{Title: v.title, URL: v.url, MIME: v.mime, Subs: v.subs, Seekable: v.seekable}); err != nil {
+	if err := load(ctx, dlna.Video{Title: v.title, Artist: v.Artist, Album: v.Album, Cover: v.cover,
+		URL: v.url, MIME: v.mime, Subs: v.subs, Seekable: v.seekable}); err != nil {
 		return &notTaken{dlna.Why(err)}
 	}
 	if v.moving {
@@ -543,7 +546,8 @@ func (c *castScreen) load(v handed) error {
 	if v.mime == "video/quicktime" { // the device takes a .mov's H.264 as MP4
 		v.mime = "video/mp4"
 	}
-	_, err := c.ask(45*time.Second, "load", "idle_only", v.moving, "url", v.url, "mime", v.mime, "title", v.title, "subs", v.subs, "start", seconds(v.start), "live", v.live)
+	_, err := c.ask(45*time.Second, "load", "idle_only", v.moving, "url", v.url, "mime", v.mime, "title", v.title,
+		"artist", v.Artist, "album", v.Album, "cover", v.cover, "subs", v.subs, "start", seconds(v.start), "live", v.live)
 	return err
 }
 

@@ -52,8 +52,9 @@ type broadcast struct {
 	cancel  context.CancelFunc
 	formats map[bool]*format // for Google Cast, and for DLNA
 
-	mu     sync.Mutex
-	title  string
+	mu    sync.Mutex
+	title string
+	credits
 	length float64
 	from   float64 // where a TV that's handed the video now starts
 	began  int     // where the video was resumed from
@@ -220,7 +221,7 @@ func (g *broadcast) make(f *format, cast bool, note func(string)) error {
 		g.notice, g.began, g.lost = v.notice, 0, true
 	}
 	if v.title != "" {
-		g.title = v.title
+		g.title, g.credits = v.title, v.credits
 	}
 	if v.live() {
 		g.from = 0
@@ -263,7 +264,7 @@ func (g *broadcast) plays(ctx context.Context) []string {
 // send makes a format fetchable from g.from, at a new address in place of the one it had. A
 // conversion starts on a whole second. The lock is held.
 func (g *broadcast) send(f *format, cast bool) {
-	s := &Sent{File: f.video.file, Type: f.video.mime, Convert: f.video.convert, Subs: f.video.subs, Cast: cast}
+	s := &Sent{File: f.video.file, Type: f.video.mime, Convert: f.video.convert, Subs: f.video.subs, Cover: f.video.cover, Cast: cast}
 	if s.Convert != nil {
 		g.from = math.Floor(g.from) // where its address has it start, and its subtitles
 		var expect [][]string
@@ -370,8 +371,9 @@ func (g *broadcast) status() status {
 		Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).
 		Set("position", int(lead.shown())).Set("duration", int(length)).
 		Set("mode", lead.on.mode).Set("subtitles", subs).Set("resumed_from", began).Set("via", lead.via).
-		Set("queue", []any{py.NewObject().Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).Set("duration", int(length))}).
+		Set("queue", []any{g.tell(py.NewObject().Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).Set("duration", int(length)))}).
 		Set("group", append(rows, g.skipped...)).Set("leader", leads)}
+	g.tell(st.State)
 	if g.live() {
 		st.State.Set("live", true)
 	}

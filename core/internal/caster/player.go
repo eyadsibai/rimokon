@@ -157,7 +157,7 @@ func (p *queuePlayer) Status() status {
 	}
 	queue := []any{}
 	for _, i := range p.items {
-		queue = append(queue, py.NewObject().Set("title", i.Title).Set("src", i.Src).Set("kind", i.Kind).Set("duration", i.Duration))
+		queue = append(queue, i.tell(py.NewObject().Set("title", i.Title).Set("src", i.Src).Set("kind", i.Kind).Set("duration", i.Duration)))
 	}
 	position := p.pos.at
 	if p.state == "playing" && (!p.pos.stand.IsZero() || !p.pos.midRun.IsZero() || !p.pos.goesOn.IsZero()) {
@@ -169,6 +169,7 @@ func (p *queuePlayer) Status() status {
 		Set("position", int(position)).Set("duration", int(p.on.length)).
 		Set("mode", p.on.mode).Set("subtitles", p.on.subs).Set("resumed_from", p.on.resumed).
 		Set("via", p.tv.via).Set("queue", queue)}
+	cur.tell(st.State)
 	if p.tv.name != "" && cur.Src != "" { // which TV has it: a remote can be for another
 		st.State.Set("tv", p.tv.name)
 	}

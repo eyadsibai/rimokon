@@ -58,6 +58,6 @@ func (p *Player) presentationObservation(ctx context.Context) (string, string, e
 // The independent presentation owner must verify that the renderer is idle
 // immediately before calling this operation.
 func (p *Player) SetPresentationPage(ctx context.Context, title, url string) error {
-	didl := didlVideo(title, url, "http-get:*:video/mp4:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS="+webserve.DLNAFlags, "")
+	didl := didlVideo(Video{Title: title, URL: url}, "http-get:*:video/mp4:DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS="+webserve.DLNAFlags)
 	return p.do(ctx, "SetAVTransportURI", 10*time.Second, arg{"CurrentURI", escape(url)}, arg{"CurrentURIMetaData", escape(didl)})
 }

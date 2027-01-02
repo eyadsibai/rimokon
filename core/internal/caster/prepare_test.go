@@ -196,8 +196,9 @@ esac`})
 		info.Streams[0] != (Stream{Index: 3, Type: "subtitle", Codec: "ass", Default: true}) {
 		t.Errorf("%+v, %v", info, err)
 	}
-	want := "ffprobe -v error -show_entries format=duration,format_name:stream=index,codec_type,codec_name,pix_fmt,width,height," +
-		"avg_frame_rate,r_frame_rate,color_transfer:stream_tags=language,title:stream_disposition=default,attached_pic -of json /v/good.mkv"
+	want := "ffprobe -v error -show_entries format=duration,format_name:format_tags=title,artist,album,album_artist" +
+		":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer" +
+		":stream_tags=language,title,artist,album,album_artist:stream_disposition=default,attached_pic -of json /v/good.mkv"
 	if got := ran(); !slices.Equal(got, []string{want}) {
 		t.Errorf("ran %q", got)
 	}

@@ -259,6 +259,7 @@ func (p *queuePlayer) send(a *attempt) {
 	if v.title != "" {
 		it.Title = v.title
 	}
+	it.credits = v.credits
 	it.Duration, p.on.length = int(v.length), v.length
 	p.pos.goesTo(float64(v.resume))
 	p.on.resumed, p.on.subs, p.on.of, p.on.notice = v.resume, v.subs != "", v.of, v.notice
@@ -354,14 +355,14 @@ func (p *queuePlayer) give(a *attempt) {
 	for _, address := range p.tv.addresses {
 		only = append(only, plainIP(address))
 	}
-	a.sent = &Sent{only: only, delay: p.current().delay, File: a.video.file, Type: a.video.mime, Convert: a.video.convert, Subs: a.video.subs, Cast: p.tv.cast()}
+	a.sent = &Sent{only: only, delay: p.current().delay, File: a.video.file, Type: a.video.mime, Convert: a.video.convert, Subs: a.video.subs, Cover: a.video.cover, Cast: p.tv.cast()}
 	p.server.Send(a.sent)
 }
 
 func (p *queuePlayer) media() handed {
 	a, c := p.attempt, p.current()
 	v := a.video
-	h := handed{title: c.Title, app: v.app}
+	h := handed{title: c.Title, credits: c.credits, app: v.app}
 	if a.sent != nil && v.remote == "" {
 		h.token = a.sent.token
 	}
@@ -380,6 +381,9 @@ func (p *queuePlayer) media() handed {
 			ext = "vtt"
 		}
 		h.subs = a.base + a.sent.SubsPath(ext, p.on.offset)
+	}
+	if v.cover != "" {
+		h.cover = a.base + a.sent.CoverPath()
 	}
 	if p.tv.cast() && p.on.mode == "direct" { // it can start further in by itself
 		h.start, p.asked.jumps = p.asked.pending, false
