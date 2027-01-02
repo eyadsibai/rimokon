@@ -20,6 +20,8 @@ optdepends=(
   'poppler: present a PDF or slides (rimokon present)'
   'libreoffice: present slides (rimokon present)'
   'iproute2: fallback neighbour MAC lookup for Wake-on-LAN and discovery'
+  'bluez: play the sound of this computer on a TV or speaker over Bluetooth'
+  'libpulse: switch between sound outputs (pactl), for sound over Bluetooth and the wireless screen'
   'avahi: find LG TVs automatically (LGwebOSTV.local)'
   'sunshine: use the TV as a wireless Hyprland monitor (tv-screen)'
   'hyprland: wireless monitor (tv-screen)'
