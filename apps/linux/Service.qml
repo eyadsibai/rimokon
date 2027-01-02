@@ -931,10 +931,11 @@ Item {
   // Why an action failed (an app that didn't open), said until the next action or for 8 s:
   // the status that follows it doesn't clear it (#303)
   function holdError(text) {
-    lastError = heldError = reason(text)
+    lastError = text
+    heldError = text
     errorHold.restart()
   }
-  // Why, as a command or the TV's pipe says it. A press that was dropped has words of its own here
+  // Why a press failed, as its command or the TV's pipe says it. One that was dropped has words of its own here
   function reason(why) { return /not sent, the TV is taking too long$/.test(why) ? strings.t("service.keyLate") : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
@@ -1046,7 +1047,7 @@ Item {
       if (root.actionKind === "move") root.moveEnded(code, code === 0 ? actionOut.text : detail)
       else if (code !== 0) {
         let lines = String(detail || "").trim().split("\n")
-        root.holdError(lines[lines.length - 1] || strings.t("service.failed").arg(root.runningLabel))
+        root.holdError(root.reason(lines[lines.length - 1]) || strings.t("service.failed").arg(root.runningLabel))
         root._tvPower = -1
       }
       root.actionStatus = code === 0 && root.actionKind === "show" ? root.showNotice : ""
@@ -1108,7 +1109,7 @@ Item {
         let lines = String(detail || "").trim().split("\n")
         let fallback = failedStart ? strings.t("service.failed").arg(strings.t("remote.help.volume"))
           : root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.speakerBrand) : strings.t("service.tvNoAnswer")
-        root.holdError(lines[lines.length - 1] || fallback)
+        root.holdError(root.reason(lines[lines.length - 1]) || fallback)
       }
       if (code !== 0) root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       if (failedStart && volumeProcess.forTarget === root.target && volumeProcess.forSpeaker === root.standaloneSpeaker) {
