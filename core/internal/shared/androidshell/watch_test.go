@@ -178,3 +178,15 @@ func TestWatchLooksAtOnce(t *testing.T) {
 		return len(w.lines) == 2 && strings.Contains(w.lines[1], position(2))
 	})
 }
+
+// What doesn't say where it is has no clock that runs: it's said once.
+func TestWatchWithoutAPlace(t *testing.T) {
+	w := watching(paused(0))
+	w.now, w.at = &device.Playing{State: "playing", Position: device.NoPlace}, time.Now().Add(-2500*time.Millisecond)
+	w.tell()
+	w.at = w.at.Add(-time.Minute)
+	w.tell()
+	if len(w.lines) != 1 || !strings.Contains(w.lines[0], `"position": null,`) {
+		t.Errorf("said %q", w.lines)
+	}
+}

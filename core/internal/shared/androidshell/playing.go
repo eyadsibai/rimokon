@@ -28,7 +28,7 @@ type mediaSession struct {
 	pkg               string
 	active            bool
 	state             int64
-	position, updated int64 // ms
+	position, updated int64 // ms; the position is below 0 when the app doesn't say one
 	speed             float64
 	title, subtitle   string
 }
@@ -70,18 +70,18 @@ func wordsAndDots(s string) bool {
 
 var (
 	stateRe    = lazy.Pattern(`state=(?:[A-Z_]+\()?(-?\d+)\)?`)
-	positionRe = lazy.Pattern(`(?:^|[ ,{])position=(-?[\d.]+)`)
+	positionRe = lazy.Pattern(`(?:^|[,{]\s*)position=(-?[\d.]+)`) // (a "buffered position" is another thing)
 	updatedRe  = lazy.Pattern(`(?:^|[ ,{])updated=(-?[\d.]+)`)
 	speedRe    = lazy.Pattern(`(?:^|[ ,{])speed=(-?[\d.]+)`)
 )
 
-func intIn(re *lazy.Regexp, s string) int64 {
+func intIn(re *lazy.Regexp, s string, otherwise int64) int64 {
 	if m := re.FindStringSubmatch(s); m != nil {
 		if n, err := strconv.ParseInt(m[1], 10, 64); err == nil {
 			return n
 		}
 	}
-	return 0
+	return otherwise
 }
 
 // Clean is text an app set, minus control characters: it ends up in terminals and the bar,
@@ -133,7 +133,7 @@ func parseMediaSessions(text string) []*mediaSession {
 		case strings.HasPrefix(s, "active="):
 			cur.active = s == "active=true"
 		case strings.HasPrefix(s, "state=") && strings.Contains(s, "PlaybackState {"):
-			cur.state, cur.position, cur.updated = intIn(stateRe, s), intIn(positionRe, s), intIn(updatedRe, s)
+			cur.state, cur.position, cur.updated = intIn(stateRe, s, 0), intIn(positionRe, s, -1), intIn(updatedRe, s, 0)
 			cur.speed = 0
 			if m := speedRe.FindStringSubmatch(s); m != nil {
 				cur.speed, _ = strconv.ParseFloat(m[1], 64)
@@ -191,13 +191,16 @@ func PlayingFrom(text string, known map[string]string) *device.Playing {
 	if pick == nil {
 		return nil
 	}
-	pos := float64(pick.position)
-	if playStates[pick.state] == "playing" && pick.updated != 0 { // (with no uptime told, now is 0, and nothing is added)
-		pos += float64(max(0, now-pick.updated)) * pick.speed
+	p := &device.Playing{App: Label(pick.pkg, known), Package: pick.pkg, Title: pick.title, Channel: pick.subtitle,
+		State: playStates[pick.state], Position: device.NoPlace}
+	if pick.position >= 0 {
+		pos := float64(pick.position)
+		if p.State == "playing" && pick.updated != 0 { // (with no uptime told, now is 0, and nothing is added)
+			pos += float64(max(0, now-pick.updated)) * pick.speed
+		}
+		p.Position = time.Duration(min(max(0, math.Floor(pos/1000)), 1e9)) * time.Second // (no film is 30 years long)
 	}
-	secs := min(max(0, math.Floor(pos/1000)), 1e9) // (no film is 30 years long)
-	return &device.Playing{App: Label(pick.pkg, known), Package: pick.pkg, Title: pick.title, Channel: pick.subtitle,
-		State: playStates[pick.state], Position: time.Duration(secs) * time.Second}
+	return p
 }
 
 // PlayingLine is what PlayingFrom reads. It's fixed: nothing from the TV or the user is in it.
@@ -243,7 +246,7 @@ func (p Player) Seek(ctx context.Context, to time.Duration, relative bool) (time
 		if err != nil {
 			return -1, err
 		}
-		if now == nil {
+		if now == nil || now.Position <= device.NoPlace {
 			return -1, device.Errorf(device.ErrCantDo, NotPlaying)
 		}
 		target = max(0, int(now.Position/time.Second)+target)
@@ -268,7 +271,7 @@ func (p Player) SeekTo(ctx context.Context, target int) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	if now == nil {
+	if now == nil || now.Position <= device.NoPlace {
 		return 0, failed(NotPlaying)
 	}
 	step := 0.0
@@ -295,7 +298,7 @@ func (p Player) SeekTo(ctx context.Context, target int) (int, error) {
 		if err != nil {
 			return 0, err
 		}
-		if next != nil {
+		if next != nil && next.Position > device.NoPlace {
 			now = next
 		}
 		played := 0.0

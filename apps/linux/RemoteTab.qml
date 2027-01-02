@@ -14,11 +14,11 @@ ColumnLayout {
   readonly property var youtube: remote.youtube
   property alias box: typeBox
   property alias pad: touchpad
-  // In a short window something gives way: this TV's video to a cast, and both to the list of inputs
-  // and to what a search found
-  readonly property bool playsShown: (castOn.shown || playbar.shown)
-    && !(needed > 0 && middle.height < needed + spacing + plays.implicitHeight)
-  readonly property real needed: youtube.ytShown ? Style.space(72) : touchpad.listNeeds
+  // In a short window something gives way: this TV's video to a cast, then the cast's bar, and all of it
+  // to the list of inputs, to what a search found and to how talking to the TV goes
+  readonly property bool playsShown: (castOn.shown || playbar.shown) && playsRoom >= plays.implicitHeight
+  readonly property real needed: remote.talk !== "" ? talkNote.implicitHeight + Style.space(16) : youtube.ytShown ? Style.space(72) : touchpad.listNeeds
+  readonly property real playsRoom: middle.height - (needed > 0 ? needed + spacing : 0)
 
   visible: remote.tab === "remote" && !remote.speakerMode
   Layout.fillWidth: true
@@ -240,6 +240,44 @@ ColumnLayout {
 
     RemotePad { id: touchpad; remote: tab.remote; anchors.fill: rest }
 
+    // ---- talking to the TV, over all of these: nobody needs them then ----
+    Rectangle {
+      id: talking
+      anchors.fill: rest
+      visible: remote.talk !== ""
+      color: Qt.tint(remote.background, Qt.rgba(remote.foreground.r, remote.foreground.g, remote.foreground.b, 0.04))
+      border.width: 1
+      border.color: remote.talk === "listening" ? remote.accent : remote.faint
+      radius: Style.cornerRadius
+      Column {
+        anchors.centerIn: parent
+        width: parent.width - Style.space(24)
+        spacing: Style.space(8)
+        Text {
+          visible: talking.height >= talkNote.implicitHeight + Style.space(80)
+          anchors.horizontalCenter: parent.horizontalCenter
+          textFormat: Text.PlainText
+          text: remote.talk === "waiting" || remote.talk === "listening" ? "\u{F036C}" : "\u{F036D}"
+          color: remote.talk === "listening" ? remote.accent : remote.dim
+          font.family: remote.fontFamily
+          font.pixelSize: Style.space(40)
+        }
+        Text {
+          id: talkNote
+          width: parent.width
+          height: Math.min(implicitHeight, talking.height)
+          horizontalAlignment: Text.AlignHCenter
+          elide: Text.ElideRight
+          wrapMode: Text.Wrap
+          textFormat: Text.PlainText
+          text: remote.talkText
+          color: remote.talk === "failed" ? remote.urgent : remote.foreground
+          font.family: remote.fontFamily
+          font.pixelSize: Style.font.bodySmall
+        }
+      }
+    }
+
     ColumnLayout {
       id: plays
       visible: tab.playsShown
@@ -247,7 +285,7 @@ ColumnLayout {
       anchors.right: parent.right
       anchors.bottom: parent.bottom
       spacing: tab.spacing
-      RemoteCast { id: castOn; remote: tab.remote; brief: true; Layout.fillWidth: true }
+      RemoteCast { id: castOn; remote: tab.remote; brief: true; room: tab.playsRoom; Layout.fillWidth: true }
       RemotePlaybar {
         id: playbar
         remote: tab.remote

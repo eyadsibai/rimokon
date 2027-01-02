@@ -3,7 +3,6 @@ package device
 import (
 	"context"
 	"errors"
-	"slices"
 	"strings"
 )
 
@@ -25,9 +24,9 @@ type (
 	}
 )
 
-// SoundModes are the names a speaker takes, each as ModeName writes it.
+// SoundModes are the IDs a speaker takes, as the speaker writes them.
 type SoundModes struct {
-	Names []string
+	IDs []string
 	// FromSpeaker: this speaker said that it has them. Otherwise they're the ones in its maker's
 	// document, and a model may have fewer.
 	FromSpeaker bool
@@ -44,22 +43,24 @@ func ModeName(name string) string {
 	}), "_")
 }
 
-// ModeNamed is the one of a speaker's own names that ModeName writes as name.
-func ModeNamed(name string, own []string) (string, bool) {
-	i := slices.IndexFunc(own, func(o string) bool { return ModeName(o) == ModeName(name) })
-	if i < 0 || ModeName(name) == "" {
-		return "", false
-	}
-	return own[i], true
-}
+// ErrAmbiguousMode means the short name fits two different IDs.
+var ErrAmbiguousMode = errors.New("more than one sound mode has that name")
 
-// ModeNames are a speaker's own names as ModeName writes them.
-func ModeNames(own []string) []string {
-	names := make([]string, 0, len(own))
-	for _, o := range own {
-		if n := ModeName(o); n != "" && !slices.Contains(names, n) {
-			names = append(names, n)
+// ModeNamed picks one ID only. Two copies of one ID still mean one program.
+func ModeNamed(name string, ids []string) (string, error) {
+	short := ModeName(name)
+	found := ""
+	for _, id := range ids {
+		if short == "" || ModeName(id) != short {
+			continue
 		}
+		if found != "" && found != id {
+			return "", ErrAmbiguousMode
+		}
+		found = id
 	}
-	return names
+	if found == "" {
+		return "", ErrNoSuchMode
+	}
+	return found, nil
 }

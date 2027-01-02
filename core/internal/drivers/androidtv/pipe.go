@@ -25,6 +25,10 @@ import (
 // and JSON lines out: ready with keyboard, pad and hold_keys first, then
 // {"power": ...} and {"app": ..., "grid": ""} as they change, and with network debugging
 // {"playing": {...}|null}, each second something plays.
+//
+// Where the TV listens, hold_keys has VOICE too: what's said here goes to the TV while that's held. {"talk":
+// "listening"} says that the TV listens, and {"talk": "over"} that it stopped while the key is still down. {"talk":
+// "tapped"} is that it was let go too soon for a word.
 
 // wakeGuard is how long a wake counts as on its way: POWER toggles, and the TV says it's on
 // only a while later, so a second wake before that would put it back to sleep.
@@ -102,7 +106,8 @@ func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writ
 	p.listen()
 	defer s.unlisten()
 
-	input := &pipeInput{p: p, tasks: &tasks, started: make(chan *androidshell.Watch, 1), arrows: androidshell.NewArrows()}
+	input := &pipeInput{p: p, tasks: &tasks, started: make(chan *androidshell.Watch, 1), arrows: androidshell.NewArrows(), talks: newTalks(ctx, s.d, &tasks)}
+	defer func() { input.talks.close(err) }()
 	// What plays, in the background: an adb that can't reach the TV takes seconds to give
 	// up, and keys mustn't wait for that
 	if s.d.adb() {
@@ -164,9 +169,19 @@ func (p *pipe) listen() {
 	for i, key := range holdKeys {
 		names[i] = key
 	}
+	if s.canTalk() {
+		names = append(names, voiceHold)
+	}
 	p.emit(jsonv.NewObject().Set("ready", true).Set("keyboard", true).Set("pad", "dpad").Set("hold_keys", names))
 	p.power(st.On)
 	p.app(st.App)
+}
+
+// talk says how talking to the TV goes: listening, over or tapped.
+func (p *pipe) talk(how string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.emit(jsonv.NewObject().Set("talk", how))
 }
 
 // unlisten ends listen: what the TV says goes to no pipe.

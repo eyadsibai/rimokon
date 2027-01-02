@@ -71,14 +71,14 @@ jobs:
       - uses: actions/cache/restore@v4
         id: cache
         with:
-          path: ~/.cache/beam-atv-emulator/downloads
+          path: ~/.cache/rimokon-atv-emulator/downloads
           key: atv-emulator-downloads-${{ hashFiles('scripts/android-tv-emulator') }}
           restore-keys: atv-emulator-downloads-
 
       # Fetch dependencies only before isolation; setup does not start the emulator.
       - name: Prepare SDK and test tools
         run: |
-          export RIMOKON_ATV_CACHE="$HOME/.cache/beam-atv-emulator"
+          export RIMOKON_ATV_CACHE="$HOME/.cache/rimokon-atv-emulator"
           scripts/android-tv-emulator setup
           (cd core && go build -o ../.local/bin/beam ./cmd/rimokon)
           echo "RIMOKON_ATV_CACHE=$RIMOKON_ATV_CACHE" >> "$GITHUB_ENV"
@@ -89,7 +89,7 @@ jobs:
         if: always() && steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
         with:
-          path: ~/.cache/beam-atv-emulator/downloads
+          path: ~/.cache/rimokon-atv-emulator/downloads
           key: atv-emulator-downloads-${{ hashFiles('scripts/android-tv-emulator') }}
 
       # A single namespace owns the emulator and ADB server, both native runs,

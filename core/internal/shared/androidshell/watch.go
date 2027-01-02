@@ -40,7 +40,7 @@ type Watch struct {
 // tell says what plays now, if it changed, with Mu held.
 func (w *Watch) tell() {
 	cur := w.now
-	if cur != nil && cur.State == "playing" {
+	if cur != nil && cur.State == "playing" && cur.Position > device.NoPlace {
 		c := *cur
 		c.Position = (c.Position + time.Since(w.at)).Truncate(time.Second)
 		cur = &c

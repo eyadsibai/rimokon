@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // What network debugging adds to the remote: the installed apps, opening any of them,
@@ -292,12 +293,13 @@ var (
 // statusPlaying is what plays, for status: nil when nothing does, or adb can't say, which
 // only the log tells apart.
 func (d *Driver) statusPlaying(ctx context.Context) *device.Playing {
-	actx, cancel := context.WithTimeout(ctx, statusPlayingWait)
+	whole := route.Wait(d.host, statusPlayingWait)
+	actx, cancel := context.WithTimeout(ctx, whole)
 	defer cancel()
-	t, err := d.adbDevice(actx, "", statusAdbWait)
+	t, err := d.adbDevice(actx, "", route.Wait(d.host, statusAdbWait))
 	if err == nil {
 		var p *device.Playing
-		if p, err = t.player(statusPlayingWait).Playing(actx); err == nil {
+		if p, err = t.player(whole).Playing(actx); err == nil {
 			return p
 		}
 	}

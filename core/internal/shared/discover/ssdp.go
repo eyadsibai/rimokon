@@ -19,7 +19,7 @@ import (
 // "HEOS CLI Protocol Specification" (2, Connection), Roku ECP and Amazon's page about DIAL on a Fire TV, which
 // answers nothing else, give the last three.
 var searchTargets = []string{
-	"urn:schemas-upnp-org:device:MediaRenderer:1",
+	rendererType,
 	"urn:lge-com:service:webos-second-screen:1",
 	"urn:samsung.com:device:RemoteControlReceiver:1",
 	"urn:schemas-denon-com:device:ACT-Denon:1",
@@ -29,6 +29,7 @@ var searchTargets = []string{
 
 // dialTarget is what a TV answers to whose apps a phone can open (DIAL): a Fire TV, and many others.
 const dialTarget = "urn:dial-multiscreen-org:service:dial:1"
+const rendererType = "urn:schemas-upnp-org:device:MediaRenderer:1"
 
 // ssdpSweep asks as often, and listens as long, as mdnsSweep. A device may take a second to
 // answer (MX), and some take longer.

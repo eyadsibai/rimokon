@@ -33,9 +33,10 @@ const refusalChecks = 21
 // findApp is the app the user's words name: an exact known app, then a
 // unique substring of a displayed name, then a literal package or link.
 // Other name spellings and unique prefixes (any case, spaces aside) still
-// work. Its Name is how a failure names it: "" for the package itself,
-// "the link" for a link, which may carry a token.
+// work. Its Name is how a failure names it: the known app's, "" for a package
+// itself, "the link" for a link, which may carry a token.
 func (d *Driver) findApp(words []string) (device.App, error) {
+	named := func(a *apps.App) device.App { return device.App{ID: a.AndroidTV, Name: a.Label} }
 	name := strings.Join(words, " ")
 	lower := textfmt.Lower(name)
 	want := strings.ReplaceAll(lower, " ", "")
@@ -48,32 +49,32 @@ func (d *Driver) findApp(words []string) (device.App, error) {
 		// punctuation must not turn Prime.Video into Prime Video.
 		if a.AndroidTV == name || slices.Contains(a.LG, name) || slices.Contains(a.Samsung, name) ||
 			slices.ContainsFunc(a.Names(), func(n string) bool { return strings.EqualFold(n, name) }) {
-			return device.App{ID: a.AndroidTV}, nil
+			return named(a), nil
 		}
 	}
 	if lower != "" {
-		var matches []string
+		var matches []*apps.App
 		for _, a := range known {
 			if strings.Contains(textfmt.Lower(a.Label), lower) {
-				matches = append(matches, a.AndroidTV)
+				matches = append(matches, a)
 			}
 		}
 		if len(matches) == 1 {
-			return device.App{ID: matches[0]}, nil
+			return named(matches[0]), nil
 		}
 	}
 	if !literal {
 		if found != nil && found.AndroidTV != "" {
-			return device.App{ID: found.AndroidTV}, nil
+			return named(found), nil
 		}
-		var starts []string
+		var starts []*apps.App
 		for _, a := range known {
 			if strings.HasPrefix(strings.ReplaceAll(textfmt.Lower(a.Label), " ", ""), want) {
-				starts = append(starts, a.AndroidTV)
+				starts = append(starts, a)
 			}
 		}
 		if len(starts) == 1 {
-			return device.App{ID: starts[0]}, nil
+			return named(starts[0]), nil
 		}
 	}
 	if literal || strings.Contains(name, ".") || strings.Contains(name, ":") {
@@ -237,15 +238,12 @@ func canLinkTitle(t shows.Title) bool { return t.Service == "Netflix" }
 // OpenShow takes no link or package from the caller. The source parameter
 // distinguishes a title request from resuming the last programme.
 func (d *Driver) OpenShowPrepared(ctx context.Context, t shows.Title, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
-	if !t.Valid() {
-		return device.Unsupported("open that title")
-	}
 	_, id := t.Parts()
 	var link string
-	switch t.Service {
-	case "Netflix":
+	switch {
+	case t.Valid() && canLinkTitle(t):
 		link = "https://www.netflix.com/title/" + id + "?source=30"
-	case "YouTube":
+	case t.Clip():
 		link = "https://www.youtube.com/watch?v=" + id
 	default:
 		return device.Unsupported("open that title")
@@ -264,13 +262,16 @@ func (d *Driver) OpenShowPrepared(ctx context.Context, t shows.Title, prepare fu
 			// Only this package may handle VIEW. Never retry an unscoped intent.
 			opened, err := androidshell.View(ctx, tv, link, a.ID)
 			if err == nil && !opened {
-				err = errAdb("the TV refused the show link")
+				err = errAdb("the TV couldn't open " + ifInstalled(t))
 			}
 			return err
 		})
 	}
 	return d.openShowLink(ctx, t, link, prepare)
 }
+
+// ifInstalled names a show's app for a TV that couldn't open it. Nothing looked first whether the app is there.
+func ifInstalled(t shows.Title) string { return t.Service + "; check that the app is installed" }
 
 // openShowLink opens a show through the remote. Remote v2 has no package field: link is the canonical one.
 func (d *Driver) openShowLink(ctx context.Context, t shows.Title, link string, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
@@ -280,6 +281,6 @@ func (d *Driver) openShowLink(ctx context.Context, t shows.Title, link string, p
 	}
 	defer s.Close()
 	return prepare(ctx, s, device.App{ID: apps.Find(t.Service).AndroidTV, Name: t.Service}, func(ctx context.Context) error {
-		return s.launch(ctx, link, "the saved show", nil)
+		return s.launch(ctx, link, ifInstalled(t), nil)
 	})
 }

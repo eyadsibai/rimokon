@@ -843,6 +843,67 @@ func TestVolumeKeysStepGlideAndDelay(t *testing.T) {
 	c.expect("the volume after a step down", setVolume(25, 100, false))
 }
 
+// Many keys at once: the TV says each level later, and in order.
+func TestLateLevelsComeInOrder(t *testing.T) {
+	s := start(t)
+	cert := clientCert(t)
+	pair(t, s, cert)
+	c := connect(t, s, cert)
+	for range 3 { // power, app, volume
+		c.read()
+	}
+	if err := s.Set(map[string]json.RawMessage{"volume_delay": json.RawMessage("0.05")}); err != nil {
+		t.Fatal(err)
+	}
+	for range 40 {
+		s.key(Key{Code: keyVolumeUp})
+	}
+	for level := 26; level <= 65; level++ {
+		c.expect("the next level", setVolume(level, 100, false))
+	}
+}
+
+// A TV that says its app late says its power and its volume at once. One that went to standby meanwhile
+// has no app to say.
+func TestTheAppComesLate(t *testing.T) {
+	s := start(t)
+	cert := clientCert(t)
+	pair(t, s, cert)
+	set := func(js string) {
+		t.Helper()
+		var changes map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(js), &changes); err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Set(changes); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(`{"app_delay": 0.1}`)
+	asked := time.Now()
+	c := connect(t, s, cert)
+	c.expect("power", golden(t, "tv-start-on"))
+	c.expect("volume", golden(t, "tv-volume"))
+	c.expect("app", golden(t, "tv-ime-key-inject"))
+	if d := time.Since(asked); d < 100*time.Millisecond {
+		t.Errorf("the app came after %v, want the delay", d)
+	}
+	c = connect(t, s, cert)
+	c.expect("power", golden(t, "tv-start-on"))
+	c.expect("volume", golden(t, "tv-volume"))
+	set(`{"power": "standby"}`)
+	c.expect("standby", golden(t, "tv-start-standby"))
+	c.c.SetReadDeadline(time.Now().Add(300 * time.Millisecond))
+	if got, err := c.read(); err == nil {
+		t.Errorf("a TV in standby said %x", got)
+	}
+	for _, bad := range []string{"-1", "1e300", `"soon"`} {
+		if err := s.Set(map[string]json.RawMessage{"app_delay": json.RawMessage(bad)}); err == nil {
+			t.Errorf("app_delay %s was taken", bad)
+		}
+	}
+}
+
 func TestNameAndMACAreTheCertificates(t *testing.T) {
 	s := start(t)
 	if s.Name() != DefaultName || s.MAC() != DefaultMAC {

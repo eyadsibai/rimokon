@@ -102,6 +102,16 @@ func TestLinkedSpeakerCannotReplaceTV(t *testing.T) {
 	check(t, Decide(Report{Target: target, Speaker: sp}), Basic)
 }
 
+// One that others can play along with has a control for that, and only once it answers.
+func TestSpeakerWithMates(t *testing.T) {
+	target := Target{Output: Speaker, Name: "kitchen", Kind: "heos", Endpoint: "127.0.0.2"}
+	sp := &SpeakerReport{target: target, status: device.SpeakerStatus{Answered: device.SpeakerAnswered{Volume: true}}}
+	check(t, Decide(Report{Target: target, Speaker: sp, Mates: true}), SpeakerOnly, VolumeUp, VolumeDown, Group)
+	check(t, Decide(Report{Target: target, Speaker: sp}), SpeakerOnly, VolumeUp, VolumeDown)
+	sp.status.Answered = device.SpeakerAnswered{}
+	check(t, Decide(Report{Target: target, Speaker: sp, Mates: true}), Basic)
+}
+
 func TestPartialSpeakerStatus(t *testing.T) {
 	target := Target{Output: Speaker, Name: "den", Kind: "heos", Endpoint: "127.0.0.2"}
 	sp := &SpeakerReport{target: target, status: device.SpeakerStatus{Playback: "PLAYING", Answered: device.SpeakerAnswered{Playback: true}}}

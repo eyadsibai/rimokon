@@ -48,6 +48,7 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		limits        bool
 		hold          simkit.Hold
 		connected     bool
+		quiet         bool   // it has said nothing for a while: one that answered just now isn't asked again before a key
 		first         string // pressed first, and on its way when the TV stops answering
 		typed, enters int
 	}{
@@ -55,8 +56,13 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		{name: "androidtv connecting", kind: "androidtv", hold: simkit.Both, typed: 1, enters: 1},
 		{name: "firetv connecting", kind: "firetv", hold: simkit.Both, typed: 1, enters: 1},
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, enters: 1},
+		{name: "cec", kind: "cec", hold: simkit.Both, connected: true, first: "key LEFT", enters: 1},
+		{name: "cec asked its volume", kind: "cec", limits: true, hold: simkit.Both, connected: true, first: "key VOLUMEUP", enters: 1},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
 		{name: "firetv asked its volume", kind: "firetv", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
+		{name: "samsung", kind: "samsung", hold: simkit.Both, connected: true, quiet: true, first: "key LEFT", enters: 1},
+		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, first: "key LEFT", typed: 1, enters: 1},
+		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, first: "key LEFT", typed: 1, enters: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -67,10 +73,13 @@ func TestPipeDropsLateKeys(t *testing.T) {
 			p := d.Start("tv", "pipe")
 			if c.connected {
 				d.ready(p)
+				if c.quiet {
+					time.Sleep(500 * time.Millisecond)
+				}
 				d.hold(c.hold)
 				p.Write(c.first + "\n")
 			}
-			p.Write("key UP\nkey UP\nkey VOLUMEUP\n")
+			p.Write("key UP\nhold RIGHT\nrelease RIGHT\nkey VOLUMEUP\n") // (a key that's held, where a TV takes that)
 			if c.typed > 0 {
 				p.Write("text ab\ntext cd\n")
 			}
@@ -79,7 +88,11 @@ func TestPipeDropsLateKeys(t *testing.T) {
 				p.Write("click\nscroll 2\n")
 			}
 			d.Until("the pipe to say it", func() bool { return strings.Contains(p.Err(), notSent) })
-			time.Sleep(1500 * time.Millisecond) // and those behind the first are late too
+			if c.connected { // (Rimokon's own pipe ends once the TV hasn't said for 3 s whether it's on)
+				time.Sleep(300 * time.Millisecond)
+			} else {
+				time.Sleep(1500 * time.Millisecond) // and those behind the first are late too
+			}
 			d.release()
 			d.ready(p)
 			d.pressUntil("HOME", func() { p.Write("key HOME\n") })
@@ -116,6 +129,8 @@ func TestTerminalDropsLateKeys(t *testing.T) {
 		{name: "lg connecting", kind: "lg", hold: simkit.Both, key: "\x1b[A"},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, key: "+"},
 		{name: "firetv asked its volume", kind: "firetv", limits: true, hold: simkit.Answers, connected: true, key: "+"},
+		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, key: "\x1b[A"},
+		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, key: "+"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -163,6 +178,7 @@ func TestSlowConnectionCostsNoKey(t *testing.T) {
 		{"lg ignores the first connection", "lg", func(d *tv) { d.stall() }},
 		{"androidtv", "androidtv", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
 		{"firetv", "firetv", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
+		{"roku", "roku", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
 	} {
 		for _, how := range []string{"pipe", "terminal"} {
 			t.Run(c.name+"/"+how, func(t *testing.T) {
@@ -203,7 +219,7 @@ func TestSlowConnectionCostsNoKey(t *testing.T) {
 
 // Keys that come in one read, as they do when they're typed fast or over a slow line, are a key each.
 func TestTerminalTakesEachKeyOfARead(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "cec"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "cec", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)
@@ -225,23 +241,27 @@ func TestTerminalTakesEachKeyOfARead(t *testing.T) {
 
 // A key held down whose TV goes away can't be let go: the command says so, and doesn't end as if it had.
 func TestHeldKeyLostSaysSo(t *testing.T) {
-	t.Parallel()
-	d := newTV(t, "samsung", false, false)
-	p := d.Start("tv", "key", "--hold", "3s", "right")
-	p.CloseInput()
-	d.Until("the press", func() bool { n, _ := d.edges(); return n == 1 })
-	d.hold(simkit.Both)
-	d.drop()
-	r := p.Wait()
-	if n, last := d.edges(); r.Code != 1 || !strings.Contains(r.Err, "let go of the key") {
-		t.Errorf("exit %d, %q; the TV got %d, the last %q", r.Code, r.Err, n, last)
+	for _, kind := range []string{"samsung", "roku"} {
+		t.Run(kind, func(t *testing.T) {
+			t.Parallel()
+			d := newTV(t, kind, false, false)
+			p := d.Start("tv", "key", "--hold", "3s", "right")
+			p.CloseInput()
+			d.Until("the press", func() bool { n, _ := d.edges(); return n == 1 })
+			d.hold(simkit.Both)
+			d.drop()
+			r := p.Wait()
+			if n, last := d.edges(); r.Code != 1 || !strings.Contains(r.Err, "let go of the key") {
+				t.Errorf("exit %d, %q; the TV got %d, the last %q", r.Code, r.Err, n, last)
+			}
+		})
 	}
 }
 
 // Every way a key has to the TV asks whether it's too late: when all of them are, none of them does
 // anything, with volume limits and without; what's typed still comes.
 func TestEveryKeyCanBeLate(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "cec"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "firetv", "cec", "roku"} {
 		for _, limits := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/limits=%v", kind, limits), func(t *testing.T) {
 				t.Parallel()
@@ -260,15 +280,12 @@ func TestEveryKeyCanBeLate(t *testing.T) {
 				if did := d.did(); len(did) > 0 {
 					t.Errorf("the terminal's keys did %q", did)
 				}
-				if kind == "samsung" { // has no pipe
-					return
-				}
 				p := d.Start("tv", "pipe")
 				d.ready(p)
 				for _, k := range []string{"UP", "INFO", "HOME", "POWER", "VOLUMEUP", "VOLUMEDOWN", "MUTE", "0x41"} {
 					p.Write("key " + k + "\n")
 				}
-				p.Write("move 900 0\nclick\nscroll 3\nenter\n")
+				p.Write("hold UP\nrelease UP\nmove 900 0\nclick\nscroll 3\nenter\n")
 				d.Until("the Enter", func() bool { return slices.Contains(d.got().keys, "ENTER") })
 				p.CloseInput()
 				p.Wait()

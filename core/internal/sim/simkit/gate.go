@@ -14,6 +14,7 @@ type Gate struct {
 	hold   Hold
 	opened chan struct{} // closed by Release
 	conns  map[*gated]bool
+	ls     []net.Listener
 }
 
 // Hold is what a Gate holds back.
@@ -85,6 +86,9 @@ func (g *Gate) Listener(l net.Listener) net.Listener {
 	if g == nil {
 		return l
 	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.ls = append(g.ls, l)
 	return gateListener{l, g}
 }
 

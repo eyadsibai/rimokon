@@ -23,6 +23,23 @@ struct RemoteView: View {
     let menuStore: Store
 
     var body: some View {
+        // The question is here, and not at the picker: each remote below has its own, and the TV's answer can put
+        // another one in the window while the question is open
+        ZStack { remote }
+            .alert("Switch remote?", isPresented: Binding(get: { store.picked != nil }, set: { if !$0 { store.picked = nil } }),
+                   presenting: store.picked) { picked in
+                Button("Switch") { store.selectDevice(picked) }
+                Button("Cancel", role: .cancel) {}
+            } message: { picked in
+                Text("Control \(title(picked)) instead?")
+            }
+    }
+
+    private func title(_ picked: String) -> String {
+        store.speakers.first(where: { "speaker:" + $0.id == picked })?.title ?? store.currentTV?.title ?? "TV"
+    }
+
+    @ViewBuilder private var remote: some View {
         if store.speakerMode {
             VStack(alignment: .leading, spacing: 14) {
                 DevicePicker(confirmSwitch: true)
@@ -137,9 +154,7 @@ private struct TVRemoteView: View {
                 .opacity(session.connected ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(store.tvTitle).font(.title3.bold())
-                Text(store.notPaired && !session.connected ? store.statusLine
-                     : !session.error.isEmpty ? session.error : !session.keyError.isEmpty ? session.keyError
-                     : (session.connected ? store.statusLine : "Connecting…"))
+                Text(session.line(store))
                     .font(.caption)
                     .foregroundStyle(failed ? Color.red : Color.secondary)
                     .lineLimit(1)
@@ -170,10 +185,11 @@ private struct TVRemoteView: View {
                     .accessibilityLabel("Volume down")
                 Button { store.nudgeVolume(1) } label: { Image(systemName: "speaker.plus") }
                     .accessibilityLabel("Volume up")
+                ReceiverLevel()
             } else {
                 Slider(value: Binding(get: { store.volume }, set: { store.setVolume($0) }), in: 0...100)
                     .help("Volume (+ / −)")
-                Text(store.volumeReachable ? "\(Int(store.volume))" : "—")
+                Text(store.volumeText)
                     .font(.caption.monospacedDigit()).frame(width: 26, alignment: .trailing)
             }
         }
@@ -500,32 +516,43 @@ private struct SharedRoom: Layout {
     }
 }
 
-/// Under the touchpad: what's cast, and what plays on the TV by its own word. That one is hidden
-/// while an input shows, while it's the cast itself, and where there's only room for the cast.
-/// Without room for the cast either there's nothing.
+/// Under the touchpad: what's cast, and what plays on the TV by its own word, with a bar to jump in it
+/// where its length is known. That one is hidden while an input shows, while it's the cast itself, and
+/// where there's only room for the cast. Without room for the cast either there's nothing.
 private struct RemotePlays: View {
     @EnvironmentObject var store: Store
     @EnvironmentObject var caster: Caster
     @ObservedObject var session: RemoteSession
+    @Environment(\.openWindow) private var openWindow
 
     private var elsewhere: Bool { !caster.status.elsewhere(store.tvID).isEmpty }
     private var casting: Bool { caster.active || caster.status.failed }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
-            VStack(spacing: 12) {
-                if casting { cast }
-                if !session.playingTitle.isEmpty && store.strip.mode != "hdmi" && (!caster.active || elsewhere || caster.status.waiting) {
-                    Text(session.playingTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                }
-            }
+            both(bar: true)
+            both(bar: false)
             if casting { cast }
             Color.clear.frame(height: 0)
         }
     }
 
+    private func both(bar: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if casting { cast }
+            if !session.playingTitle.isEmpty && store.strip.mode != "hdmi" && (!caster.active || elsewhere || caster.status.waiting) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.playingTitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    if bar && session.playingLength > 0 {
+                        SeekBar(position: session.playingAt, duration: session.playingLength) { session.seek(to: $0) }
+                    }
+                }
+            }
+        }
+    }
+
     /// A cast on another TV says which, and its buttons are for that TV. It has no bar here: it isn't
-    /// what's on this one.
+    /// what's on this one. Its queue is in the Cast window.
     private var cast: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
@@ -541,8 +568,22 @@ private struct RemotePlays: View {
                     if caster.index + 1 < caster.queue.count { button("forward.end.fill", "Next in the queue", ["next"]) }
                     button("stop.fill", "Stop casting", ["stop"])
                 }
+                if caster.queue.count > 1 {
+                    Button { openWindow(id: "cast"); bringForward() } label: { Image(systemName: "list.bullet") }
+                        .buttonStyle(.borderless).help("Queue")
+                }
             }
-            if !elsewhere { CastSeekBar(jump: { caster.control(["seek", String($0)]) }) }
+            if !elsewhere && caster.canSeek {
+                HStack(spacing: 10) {
+                    button("gobackward.10", "Back 10 seconds", ["seek", "-10"])
+                    if caster.duration > 0 {
+                        CastSeekBar(jump: { caster.control(["seek", String($0)]) })
+                    } else {
+                        Text(Caster.time(caster.position)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    }
+                    button("goforward.10", "Forward 10 seconds", ["seek", "+10"])
+                }
+            }
         }
     }
 

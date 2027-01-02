@@ -10,12 +10,12 @@ import (
 	"testing"
 )
 
-// examplePages are what a user reads: the README, the guides, the skill and the website. The
-// designs, the audits and the release notes tell of another time.
+// examplePages are what a user reads: the README, the guides, the skill, the website, and the forms to report
+// something with. The designs, the audits and the release notes tell of another time.
 func examplePages(t *testing.T) map[string]string {
 	t.Helper()
 	pages := map[string]string{}
-	for _, pattern := range []string{"README.md", "docs/*.md", "skills/*/SKILL.md", "site/*.html", "site/tv/*.html"} {
+	for _, pattern := range []string{"README.md", "docs/*.md", "skills/*/SKILL.md", "site/*.html", "site/tv/*.html", ".github/ISSUE_TEMPLATE/*.yml"} {
 		files, err := filepath.Glob(filepath.Join("../../..", pattern))
 		if err != nil || len(files) == 0 {
 			t.Fatalf("%s: no pages (%v)", pattern, err)

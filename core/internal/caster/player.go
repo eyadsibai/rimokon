@@ -102,7 +102,7 @@ type attempt struct {
 	base       string
 	closeDoor  func()
 	again      bool // the TV didn't take it, has nothing of it, and gets it once more soon
-	unasked    bool // the queue goes on to it by itself: it doesn't replace another sender's video (#823)
+	unasked    bool // it goes on by itself, as the queue does or a film after a message: it doesn't replace another sender's video (#823)
 }
 
 const (
