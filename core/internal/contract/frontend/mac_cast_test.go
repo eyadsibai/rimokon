@@ -73,3 +73,17 @@ func TestMacAppShowsWhyACastFailed(t *testing.T) {
 		}
 	}
 }
+
+// The file chooser says what it takes: music goes to the TV as videos do (#279).
+func TestMacFileChooserTakesMusic(t *testing.T) {
+	_, panel, _ := strings.Cut(read(t, "macos", "Sources", "Beam", "Caster.swift"), "func openFiles() {")
+	said := regexp.MustCompile(`panel\.message = broadcasting \? "([^"]+)" : "([^"]+)"`).FindStringSubmatch(panel)
+	if said == nil {
+		t.Fatal("the file chooser says nothing")
+	}
+	for _, message := range said[1:] {
+		if !strings.Contains(message, "video") || !strings.Contains(message, "song") {
+			t.Errorf("the file chooser says %q", message)
+		}
+	}
+}
