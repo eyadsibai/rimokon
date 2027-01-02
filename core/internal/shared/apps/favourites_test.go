@@ -161,9 +161,9 @@ func TestScreenName(t *testing.T) {
 }
 
 // The remotes: the Omarchy bar has a translation for every webOS screen that isn't an app,
-// and neither it nor the Mac app keeps names of apps of its own (beam status says them). They
-// ask beam apps again only once a TV that didn't list its apps answers, and a refresh asked
-// for while one runs runs after it.
+// and neither it nor the Mac app keeps names of apps of its own (beam status says them). The Mac
+// app asks beam apps again only once a TV that didn't list its apps answers, and a refresh asked
+// for while one runs runs after it. The Linux app is seen to, in TestTheAppsAreAskedForAgain.
 func TestTheRemotes(t *testing.T) {
 	root := filepath.Join("..", "..", "..", "..")
 	plugin := filepath.Join(root, ".config", "omarchy", "plugins", "eyad.rimokon")
@@ -195,38 +195,18 @@ func TestTheRemotes(t *testing.T) {
 			}
 		}
 	}
-	qml := read(filepath.Join(app, "Service.qml"))
 	swift := read(filepath.Join(root, "macos", "Sources", "Beam", "Store.swift"))
-	for _, text := range []string{qml, read(filepath.Join(plugin, "Service.qml")), swift} {
+	for _, text := range []string{read(filepath.Join(app, "Service.qml")), read(filepath.Join(plugin, "Service.qml")), swift} {
 		if strings.Contains(text, "youtube.leanback.v4") || strings.Contains(text, "com.netflix.ninja") {
 			t.Error("a remote has names of apps of its own")
 		}
 	}
-	body := func(text, start, end string) string {
-		i := strings.Index(text, start)
-		if i < 0 {
-			t.Fatalf("no %q", start)
-		}
-		j := strings.Index(text[i:], end)
-		if j < 0 {
-			t.Fatalf("no %q after %q", end, start)
-		}
-		return text[i : i+j]
-	}
-	qmlRefresh, swiftRefresh := body(qml, "function refreshApps", "\n  }"), body(swift, "func refreshApps", "\n    }\n")
-	for _, c := range []struct{ text, in string }{
-		{qmlRefresh, "!_appsChecked && tvReachable && !_appsMadeReachable"},
-		{qmlRefresh, "appsProcess.madeReachable = tvReachable"},
-		{qml, "root._appsMadeReachable = madeReachable"},
-		{swiftRefresh, "!appsChecked && reachable && !appsMadeReachable"},
-		{swiftRefresh, "appsMadeReachable = madeReachable"},
-		{qmlRefresh, "if (appsProcess.running) { if (force) _appsForcePending = true; return }"},
-		{body(qml, "id: appsProcess", "\n  }"), "if (again) Qt.callLater(function() { root.refreshApps(true) })"},
-		{swiftRefresh, "guard !loadingApps else { if force { forcePending = true }; return }"},
-		{swiftRefresh, "defer { if again { refreshApps(force: true) } }"},
-	} {
-		if !strings.Contains(c.text, c.in) {
-			t.Errorf("a remote's refreshApps lacks %q", c.in)
+	_, refresh, _ := strings.Cut(swift, "func refreshApps")
+	refresh, _, _ = strings.Cut(refresh, "\n    }\n")
+	for _, part := range []string{"!appsChecked && reachable && !appsMadeReachable", "appsMadeReachable = madeReachable",
+		"guard !loadingApps else { if force { forcePending = true }; return }", "defer { if again { refreshApps(force: true) } }"} {
+		if !strings.Contains(refresh, part) {
+			t.Errorf("the Mac app's refreshApps lacks %q", part)
 		}
 	}
 }

@@ -81,7 +81,7 @@ func TestTheBarIconAtAVolumeLimit(t *testing.T) {
 	status := `{"tv":{"id":"den","backend":"lg","reachable":true,"on":true,"volume":24},"tvs":[{"id":"den","kind":"lg","host":"d","default":true}],"setup":{"configured":true}}`
 	const refused = "rimokon: volume may be at most 25 for den until 07:00"
 	looks, calls := usePanel(t, map[string]string{"": status, "-refused": refused}, []string{wheel("120", 5)}, refused)
-	if strings.Count(calls, "vol ") != 1 || !strings.Contains(calls, "-t =den vol 34\n") {
+	if strings.Count(calls, "-t =den vol ") != 1 || !strings.Contains(calls, "-t =den vol 34\n") {
 		t.Errorf("beam was asked %q", calls)
 	}
 	if l := looks[len(looks)-1]; !l.has("24") {

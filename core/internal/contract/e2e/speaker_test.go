@@ -441,46 +441,12 @@ func barView(status map[string]any) barSound {
 	return barSound{false, brand, tv["on"] == true, tv["muted"] == true, v}
 }
 
+// The sound that `status --json` says is the one that the bar shows (barView), and what its volume
+// keys run changes only that one. How the windows take it is seen in them (plugin's service_sound_test.go
+// and linuxapp's bar_targets_test.go).
 func TestSpeakerJourneyBarVolume(t *testing.T) {
 	h := newSpeakerJourney(t)
 	before := tvSound(h)
-	plugin := filepath.Join("..", "..", "..", "..", ".config/omarchy/plugins/eyad.rimokon")
-	app := filepath.Join("..", "..", "..", "..", "apps", "linux")
-	for path, command := range map[string]string{plugin: "rimokon", app: "beam"} {
-		service, err := os.ReadFile(filepath.Join(path, "Service.qml"))
-		must(t, err)
-		for _, line := range []string{
-			"readonly property bool hasSonos: !!sonos.host",
-			"readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume",
-			"readonly property bool volumeReachable: hasSonos ? sonosReachable : tvOn",
-			"readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)",
-			// A linked speaker follows its selected TV. Delayed and queued edits for a
-			// speaker that's picked, or a speaker-only home's, retain that exact speaker.
-			`readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")`,
-			"takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)",
-			"_volumeSpeakerFor = standaloneSpeaker",
-			`onTriggered: root.runVolume(["vol", String(root._volume)], root._volumeFor, root._volumeSpeakerFor)`,
-			`root.runVolume(next.args, next.target, next.speaker)`,
-			`volumeProcess.command = ["` + command + `"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
-			`function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }`,
-			// Both surfaces show an immediate mute change, but a refusal
-			// restores the reported value unless a newer mute was accepted.
-			"var next = !muted",
-			"_muted = next ? 1 : 0",
-			`runVolume([next ? "mute" : "unmute"])`,
-			`root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)`,
-			"if (name !== target || speaker !== standaloneSpeaker) return",
-			"if (!here || !isMute(pending.args[0])) _muted = -1",
-		} {
-			if !strings.Contains(string(service), line) {
-				t.Errorf("%s/Service.qml does not contain %q", path, line)
-			}
-		}
-		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
-	}
-	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))
-	must(t, err)
-	contains(t, string(remote), "win.svc.volume")
 	want(t, barView(h.statusJSON()), barSound{true, "Sonos", true, false, 25})
 	h.ok("vol", "27")
 	want(t, barView(h.statusJSON()).Volume, float64(27))

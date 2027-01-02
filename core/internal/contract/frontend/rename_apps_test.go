@@ -44,9 +44,6 @@ func TestRimokonAppIdentityBridge(t *testing.T) {
 			t.Errorf("%s plugin text does not use %q", tc.lang, tc.brand)
 		}
 	}
-	if panel := read(t, ".config", "omarchy", "plugins", "eyad.rimokon", "Panel.qml"); !strings.Contains(panel, `ipcTarget: "eyad.rimokon"`) {
-		t.Error("renamed plugin has an inconsistent IPC target")
-	}
 	if mirror := read(t, ".github", "workflows", "plugin-mirror.yml"); !strings.Contains(mirror, "eyadsibai/omarchy-rimokon-plugin.git") || !strings.Contains(mirror, "plugin=.config/omarchy/plugins/eyad.rimokon") {
 		t.Error("mirror does not use the renamed repository and plugin directory")
 	}

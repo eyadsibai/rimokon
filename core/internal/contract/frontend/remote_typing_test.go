@@ -169,6 +169,10 @@ check(!connected && rebinding && svc.observed.length === 0, "old room report mad
 pipe.running = false; exited(0); start(); ready(); report({volume:23,muted:false});
 check(connected && JSON.stringify(svc.observed) === JSON.stringify([["bedroom",23,false]]), "new room report lost");
 `},
+		{"a level from before the TV is ready", `
+start(); report({volume:99,muted:false}); check(svc.observed.length === 0, "a level was taken before the TV was ready");
+ready(); report({volume:23,muted:true});
+check(JSON.stringify(svc.observed) === JSON.stringify([["den",23,true]]), "the TV's own level lost");`},
 		{"retarget clears baseline without editing old room", `
 start(); ready(); edit("abc"); writes("text abc");
 rebind(); check(draft === "" && sentText === "" && !typingUncertain && !typingSent, "explicit room switch clears old baseline");

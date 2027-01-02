@@ -84,6 +84,12 @@ func newPerson(t *testing.T, status string) *person {
     }
     function testMove(surface: string, x: real, y: real): string { testHands(surface).testMouse(x, y, false); return "done" }
     function testMark(name: string): string { remoteLoader.item.pipe.write("mark " + name + "\n"); return "done" }
+    // What the caster's window waits for by itself, in ms, and that time gone by at once
+    function testTimers(): var { return Array.from(casterLoader.item.data).filter(it => it.triggered !== undefined && it.running) }
+    function testWaits(): string { return testTimers().map(it => it.interval).join(" ") }
+    function testPasses(): string { testTimers().forEach(it => { it.stop(); it.triggered() }); return "done" }
+    // What the window runs has gone on for 10 s more
+    function testLongAgo(): string { casterLoader.item.data.filter(it => it.startedAt !== undefined).forEach(it => it.startedAt -= 10000); return "done" }
     // Each control that has words of its own, and the words that come up with the mouse over it
     function testTips(surface: string): string {
       let tips = item => Array.from(item.data).filter(thing => thing.delay !== undefined && thing.timeout !== undefined && thing.text)

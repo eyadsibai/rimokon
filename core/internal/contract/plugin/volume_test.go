@@ -50,13 +50,13 @@ func runShell(t *testing.T, source string) string {
 	return output.String()
 }
 
-// The pipe's volume line is the TV's own (#617). The remote hands it to the service, whose
-// applyTvVolume runs here as Service.qml has it: with a speaker linked, the volume and mute
+// The pipe's volume line is the TV's own (#617). The remote hands it to the service (see
+// TestSmokeLiveVolumeCrossesTheSplit in linuxapp), whose applyTvVolume runs here as
+// Service.qml has it: with a speaker linked, the volume and mute
 // the bar shows stay the speaker's; with none they follow the TV's line. A level being set
 // shows until its command ends, and only a mute or unmute on its way (#643), not a level
 // being set, holds the mute the bar asked for.
 func TestVolume_ThePipesVolumeLineIsTheTVsOnly(t *testing.T) {
-	contains(t, lineWith(t, appQML(t, "RemotePipe"), "m.volume"), "if (m.volume !== undefined && connected && !rebinding) svc.applyTvVolume(m.volume, m.muted === true)")
 	service := appQML(t, "Service")
 	var shell strings.Builder
 	shell.WriteString("import QtQuick\nimport Quickshell\nShellRoot {\n  id: root\n")
@@ -121,8 +121,7 @@ func TestVolume_ThePipesVolumeLineIsTheTVsOnly(t *testing.T) {
 // Run the shipped functions with process/timer doubles. Missing Omarchy IPC
 // must never turn a report into a TV action or leave stale work to replay.
 func TestVolume_LinuxAppNotifiesOnlyTheMatchingBar(t *testing.T) {
-	app, bar, panel := appQML(t, "Service"), qml(t, "Service"), qml(t, "Panel")
-	contains(t, panel, "function tvVolume(name: string, level: int, muted: bool): void { media.applyTvVolume(name, level, muted) }")
+	app, bar := appQML(t, "Service"), qml(t, "Service")
 	var script strings.Builder
 	for _, name := range []string{"queueBarVolume", "flushBarVolume", "clearBarVolume"} {
 		script.WriteString(qmlFunction(t, app, name) + "\n}\n")

@@ -14,14 +14,15 @@ import (
 	"syscall"
 	"testing"
 	"time"
-
-	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// panelLook is what the open panel shows: its texts, its buttons by their words and its switches.
+// panelLook is what the panel shows, when it's open: its texts, its buttons by their words and its
+// switches. Said is what the last of its shortcuts answered.
 type panelLook struct {
+	Open           bool
 	Texts, Buttons []string
 	Switches       int
+	Said           string
 }
 
 func (l panelLook) has(words ...string) bool {
@@ -31,54 +32,19 @@ func (l panelLook) has(words ...string) bool {
 // usePanel opens the bar's real panel, with Omarchy's own controls and a stand-in for rimokon, and
 // presses these buttons in turn, each once it's there. "wheel N" is N on the bar's icon, once per
 // number after it, and "middle" a middle click there. "once X" is a press of the row X, and "twice X"
-// two quick ones. "see X" waits until X is said, "idle" until nothing that the widget started runs,
-// and from "hurry" on every slow timer goes off at once. With a status "-not-yet" there's no rimokon
-// until the terminal that the panel opens has run, and with "-window" the remote's window can't open
-// the first time that's checked, for this reason.
+// two quick ones. "call X" is the shortcut X, as Omarchy's shell calls it for a key. "see X" waits until
+// X is said, "idle" until nothing that the widget started runs, and from "hurry" on every slow timer
+// goes off at once. With a status "-not-yet" there's no rimokon until the terminal that the panel opens
+// has run. With "-window" the remote's window can't open the first time that's checked, for this reason.
+// With "-opens" it can't any more the first time that it should, and with "-dies" it doesn't come up
+// that first time, for this reason, though nothing is found wrong.
 // It's how the panel looks before each and at the end, when it shows last, and what the stand-in was
-// asked. Only the panel's window is another: Omarchy's needs a desktop to be a layer of. None of this
-// computer's own programs are in reach but a few tools, so never its own rimokon.
+// asked, with the lines that it was given for the log. Only the panel's window is another: Omarchy's
+// needs a desktop to be a layer of. None of this computer's own programs are in reach but a few tools,
+// so never its own rimokon.
 func usePanel(t *testing.T, statuses map[string]string, presses []string, last string) (looks []panelLook, calls string) {
 	t.Helper()
-	qs, omarchy, entries := omarchyShell(t)
-	ui := filepath.Join(omarchy, "shell", "Ui")
-	home := contract.New(t).Dir
-	link := func(from, to string) {
-		t.Helper()
-		if err := os.Symlink(from, to); err != nil {
-			t.Fatal(err)
-		}
-	}
-	for _, dir := range []string{"shell/Ui", "fake", "tools"} {
-		if err := os.MkdirAll(filepath.Join(home, dir), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	link(filepath.Join(omarchy, "shell", "Commons"), filepath.Join(home, "shell/Commons"))
-	link(pluginPath(), filepath.Join(home, "shell/Plugin"))
-	for _, entry := range entries {
-		if entry.Name() != "KeyboardPanel.qml" {
-			link(filepath.Join(ui, entry.Name()), filepath.Join(home, "shell/Ui", entry.Name()))
-		}
-	}
-	write(t, filepath.Join(home, "shell/Ui/KeyboardPanel.qml"), `import QtQuick
-Item {
-  property var anchorItem; property var bar; property var owner; property var focusTarget
-  property bool open: false
-  property real contentWidth: 0
-  property real contentHeight: 0
-  function fittedContentWidth(w) { return w }
-  function fittedContentHeight(h, most) { return h }
-  y: 40; width: contentWidth; height: contentHeight
-}
-`, 0o600)
-	for _, tool := range []string{"sh", "cat", "sleep", "stat", "readlink", "mv"} {
-		path, err := exec.LookPath(tool)
-		if err != nil {
-			t.Fatal(err)
-		}
-		link(path, filepath.Join(home, "tools", tool))
-	}
+	qs, home := widgetHome(t)
 	program := "fake/rimokon"
 	for name, status := range statuses {
 		if name == "-not-yet" {
@@ -94,13 +60,15 @@ printf '%s\n' "terminal: $*" >> "$HOME/calls"
 printf '%s\n' "$*" >> "$HOME/calls"
 case "$*" in
   "remote --window --check") if [ -e "$HOME/status-window" ]; then mv "$HOME/status-window" "$HOME/said"; cat "$HOME/said" >&2; exit 4; fi ;;
+  *"remote --window") if [ -e "$HOME/status-opens" ]; then mv "$HOME/status-opens" "$HOME/status-window"; echo "rimokon: Quickshell is gone" >&2; exit 4; fi
+    if [ -e "$HOME/status-dies" ]; then mv "$HOME/status-dies" "$HOME/said"; cat "$HOME/said" >&2; exit 1; fi ;;
   *"status --json") on=${2#=}; if [ "$1" = -s ]; then cat "$HOME/status-$on"
     elif [ "$1" = -t ] && [ -e "$HOME/status-tv-$on" ]; then sleep 1; cat "$HOME/status-tv-$on"; else cat "$HOME/status"; fi ;;
-  *" show "*) sleep 0.5 ;;
+  *" show "*) sleep 0.5; echo "Netflix opens. Choose family night there." ;;
   *vol*|*mute*)
     if [ -e "$HOME/status-refused" ]; then cat "$HOME/status-refused" >&2; exit 1; fi
     if [ -e "$HOME/status-after" ]; then sleep 0.3; for f in "$HOME"/status "$HOME"/status-kitchen; do cat "$HOME/status-after" > "$f"; done; fi ;;
-  log*) cat >/dev/null ;;
+  log*) line=$(cat); printf '%s\n' "logged: $line" >> "$HOME/calls" ;;
 esac
 `, 0o700)
 	want, err := json.Marshal(append(slices.Clone(presses), last))
@@ -119,6 +87,11 @@ ShellRoot {
     Plugin.Panel { id: panel; width: 40; height: 40; Component.onCompleted: open() }
   }
   property var wanted: `+string(want)+`
+  property var said: ""
+  function shortcut(words) {
+    let shell = Array.from(panel.data).find(it => it.target === "eyad.rimokon")
+    said = shell[words[0]](...words.slice(1).map(word => /^(\d+|true|false)$/.test(word) ? JSON.parse(word) : word))
+  }
   function shown() {
     let all = [], add = function(item) {
       if (!item.visible) return
@@ -147,8 +120,9 @@ ShellRoot {
     interval: 50; repeat: true; running: true
     onTriggered: {
       let all = shown(), buttons = all.filter(item => item.iconText !== undefined && item.text !== undefined)
-      let look = { Texts: all.filter(item => typeof item.text === "string" && item.font !== undefined).map(item => item.text),
-                   Buttons: buttons.map(item => item.text), Switches: all.filter(item => item.toggled !== undefined && item.checked !== undefined).length }
+      let look = { Open: panel.opened, Texts: all.filter(item => typeof item.text === "string" && item.font !== undefined).map(item => item.text),
+                   Buttons: buttons.map(item => item.text), Switches: all.filter(item => item.toggled !== undefined && item.checked !== undefined).length,
+                   Said: String(said || "") }
       let next = wanted[0], word = next.split(" ")[0], rest = next.slice(word.length + 1)
       let icon = all.find(item => item.wheelMoved !== undefined && item.iconComponent !== undefined)
       let row = all.find(item => item.activated !== undefined && item.label === rest)
@@ -158,6 +132,7 @@ ShellRoot {
         : word === "middle" ? icon && (() => icon.pressed(Qt.MiddleButton))
         : word === "once" ? row && (() => row.activated())
         : word === "twice" ? row && (() => { row.activated(); row.activated() })
+        : word === "call" ? () => shortcut(rest.split(" "))
         : word === "see" ? look.Texts.indexOf(rest) >= 0 && (() => {})
         : word === "idle" ? !busy(panel).some(it => it.command !== undefined) && (() => {})
         : word === "hurry" ? () => hurry.start()
@@ -189,18 +164,24 @@ ShellRoot {
 			}
 			looks = append(looks, l)
 		}
-		if strings.Contains(line, "eyad.rimokon") && (strings.Contains(line, "Error") || strings.Contains(line, "non-existent")) {
+		if strings.Contains(line, "Error") || strings.Contains(line, "non-existent") {
 			t.Error(line)
 		}
 	}
 	if err != nil || len(looks) != len(presses)+1 {
 		t.Fatalf("Quickshell: %v, after %d of %q:\n%s", err, len(looks), append(slices.Clone(presses), last), out.String())
 	}
-	log, err := os.ReadFile(filepath.Join(home, "calls"))
-	if err != nil {
-		t.Fatal(err)
+	// A terminal is opened for good: it may run a moment after the panel is gone
+	terminal := slices.Contains(presses, "call setup") || slices.Contains(presses, "call install")
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		log, err := os.ReadFile(filepath.Join(home, "calls"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !terminal || strings.Contains(string(log), "terminal: ") || time.Now().After(end) {
+			return looks, string(log)
+		}
 	}
-	return looks, string(log)
 }
 
 const (

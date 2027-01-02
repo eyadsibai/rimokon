@@ -144,13 +144,6 @@ func matches(t *testing.T, text, pattern string) {
 	}
 }
 
-func rejects(t *testing.T, text, pattern string) {
-	t.Helper()
-	if regexp.MustCompile(pattern).MatchString(text) {
-		t.Errorf("source matches forbidden pattern %s", pattern)
-	}
-}
-
 func equal(t *testing.T, what string, got, want any) {
 	t.Helper()
 	if !reflect.DeepEqual(got, want) {
@@ -322,24 +315,5 @@ func TestManifest_NoSymlinks(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
-	}
-}
-
-func TestShowButtonsArePinnedToTheBarsDisplayedTV(t *testing.T) {
-	bar := folders()[0]
-	svc := bar.qml(t, "Service")
-	panel := bar.qml(t, "Panel")
-	for _, need := range []string{"parsed.shows", `["show", name]`, `targetedFor(tv.id`, "actionOut.text"} {
-		if !strings.Contains(svc, need) {
-			t.Errorf("bar needs %q for a TV-specific saved show", need)
-		}
-	}
-	if strings.Contains(panel, "modelData.app_only") {
-		t.Error("the bar should say it once on opening, not mark each button")
-	}
-	for _, need := range []string{"media.shows", "detail: modelData.service", "media.openShow(modelData.name)"} {
-		if !strings.Contains(panel, need) {
-			t.Errorf("bar should display and open a saved show: missing %q", need)
-		}
 	}
 }

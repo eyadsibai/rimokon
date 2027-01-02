@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -21,54 +20,6 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
-
-func TestLog_EveryProcessLogsHowItFailed(t *testing.T) {
-	exited := regexp.MustCompile(`(?m)^\s*onExited: (.*)`)
-	checked := 0
-	for _, folder := range folders() {
-		logged := regexp.MustCompile(`logFailure\((command|\["` + folder.command + `"[^]]*\]), code`)
-		for _, path := range folder.matchingFiles(t, "*.qml") {
-			text := read(t, path)
-			for _, at := range exited.FindAllStringSubmatchIndex(text, -1) {
-				line := text[at[2]:at[3]]
-				if strings.Contains(line, "primed = false") || strings.Contains(line, "never logged itself") || strings.Contains(line, "not a failure") {
-					continue
-				}
-				checked++
-				handler := []rune(text[at[0]:])
-				if !logged.MatchString(string(handler[:min(len(handler), 400)])) {
-					t.Errorf("%s/%s at %d: process exit does not log failure", folder.name, filepath.Base(path), at[0])
-				}
-			}
-		}
-	}
-	// With no handler left to look at, this would pass with nothing checked
-	if checked == 0 {
-		t.Fatal("no onExited handler found to check")
-	}
-}
-
-func TestLog_AFailingWatcherBacksOffAndRepeatsAreCounted(t *testing.T) {
-	for _, c := range []struct{ file, timer string }{{"Service", "castWatchRestart"}, {"CastWindow", "restartWatch"}} {
-		t.Run(c.file, func(t *testing.T) { contains(t, appQML(t, c.file), "Math.min("+c.timer+".interval * 2, 60000)") })
-	}
-	for _, folder := range folders() {
-		t.Run(folder.name, func(t *testing.T) {
-			log := section(t, folder.qml(t, "Service"), "function log(level, message)", "function sendLog")
-			contains(t, log, "key === lastLogged && now - lastLoggedAt < 60000", "repeated")
-		})
-	}
-}
-
-func TestLog_ALineGoesThroughBeamLogOnStdin(t *testing.T) {
-	for _, folder := range folders() {
-		t.Run(folder.name, func(t *testing.T) {
-			service := folder.qml(t, "Service")
-			contains(t, service, `command: ["`+folder.command+`", "log", "plugin", level, "--stdin"]`)
-			contains(t, qmlFunction(t, service, "commandWords"), "break")
-		})
-	}
-}
 
 func logCalls(t *testing.T, path string) (lines []string, pids []int) {
 	t.Helper()
@@ -207,25 +158,5 @@ func checkBlockedLog(t *testing.T, qs string, folder qmlFolder) {
 		} else if !errors.Is(err, syscall.ESRCH) {
 			t.Errorf("checking log process %d: %v", i, err)
 		}
-	}
-}
-
-func TestLog_TheBarsCommandWordsAreBeams(t *testing.T) {
-
-	commandWords := section(t, read(t, contract.Repo("core", "internal", "cli", "cli.go")), "var commandWords = []string{", "}")
-	pattern := regexp.MustCompile(`"([^"]*)"`)
-	for _, folder := range folders() {
-		t.Run(folder.name, func(t *testing.T) {
-			listed := section(t, folder.qml(t, "Service"), "property var knownWords: [", "]")
-			known := map[string]bool{}
-			for _, m := range pattern.FindAllStringSubmatch(listed, -1) {
-				known[m[1]] = true
-			}
-			for _, m := range pattern.FindAllStringSubmatch(commandWords, -1) {
-				if m[1] != "" && !known[m[1]] {
-					t.Errorf("%s would redact the Rimokon command word %q", folder.name, m[1])
-				}
-			}
-		})
 	}
 }

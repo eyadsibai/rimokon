@@ -14,11 +14,26 @@ const (
 )
 
 func TestPanelStartsAShowOnceForTwoQuickTaps(t *testing.T) {
-	_, calls := usePanel(t, map[string]string{"": panelDen}, []string{"twice family night"}, "den")
+	looks, calls := usePanel(t, map[string]string{"": panelDen}, []string{"twice family night"}, "Netflix opens. Choose family night there.")
 	if n := strings.Count(calls, " show "); n != 1 {
 		t.Errorf("started %d times:\n%s", n, calls)
 	}
 	contains(t, calls, "-t =den show family_night\n")
+	if !looks[0].has("Netflix") {
+		t.Errorf("the button doesn't say where the show is: %+v", looks[0])
+	}
+}
+
+// Some services open only their app, where the show is to be chosen. That's said once it opens: the
+// button has no mark for it.
+func TestPanelsShowHasNoMarkWhenOnlyItsAppOpens(t *testing.T) {
+	marked := strings.Replace(panelDen, `"app_only":false`, `"app_only":true`, 1)
+	if marked == panelDen {
+		t.Fatal("den's show is another")
+	}
+	plain, _ := usePanel(t, map[string]string{"": panelDen}, nil, "family night")
+	got, _ := usePanel(t, map[string]string{"": marked}, nil, "family night")
+	equal(t, "the panel", got, plain)
 }
 
 // Another TV may not have the app. Until its status comes, the buttons of the TV before are gone, as

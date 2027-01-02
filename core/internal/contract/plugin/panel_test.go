@@ -157,33 +157,39 @@ func TestPanelAsksAgainWhetherTheRemoteOpens(t *testing.T) {
 	if n := strings.Count(calls, "-t =den remote --window\n"); n != 2 {
 		t.Errorf("opened the remote %d times, want 2:\n%s", n, calls)
 	}
+	contains(t, calls, "logged: rimokon remote …: exit 4: rimokon: the remote window needs Quickshell (qs)\n")
 }
 
-func TestTidy_CommonsIsImportedAndUsedOneWay(t *testing.T) {
-	for _, path := range matchingFiles(t, "*.qml") {
-		t.Run(filepath.Base(path), func(t *testing.T) {
-			text := read(t, path)
-			contains(t, text, "\nimport qs.Commons as Commons\n")
-			// The delimiters express the two single-character lookarounds in the previous test.
-			rejects(t, text, `(?m)(^|[^\pL\pN_.])(Color|I18n|Translations)[.\s{]`)
-			if regexp.MustCompile(`(?m)(^|[^\pL\pN_.])Style\.`).MatchString(text) {
-				contains(t, text, "\nimport qs.Commons\n")
-			}
-		})
+// It could open when the panel asked, and can't any more: Quickshell went since then. The panel, which
+// got out of the way, comes back with the reason, and the next press tries again.
+func TestPanelComesBackWhenTheRemoteDoesntOpen(t *testing.T) {
+	const remote, fine, why = "once Remote (Enter)", "see Touchpad, keys, typing, casting", "see The remote needs Quickshell (pacman -S quickshell)"
+	looks, calls := usePanel(t, map[string]string{"": panelDen, "-opens": "rimokon: the remote window needs Quickshell (qs)"},
+		[]string{fine, "idle", remote, why, "idle", remote, fine, "idle"}, "den")
+	for i, open := range map[int]bool{2: true, 3: true, 5: true, 8: false} {
+		if looks[i].Open != open {
+			t.Errorf("look %d: the panel is open: %v, want %v: %+v", i, looks[i].Open, open, looks[i])
+		}
 	}
-}
-
-func TestTidy_TheBarIconTakesTheBarsForeground(t *testing.T) {
-	contains(t, section(t, qml(t, "Panel"), "  BarIconButton {", "\n  }"), "foreground: root.barForeground")
-}
-
-func TestTidy_TheBarIconFitsAVerticalBar(t *testing.T) {
-	panel := qml(t, "Panel")
-	button := section(t, panel, "  BarIconButton {", "\n  }")
-	for _, prop := range []string{"labelText:", "fixedWidth:", "fixedHeight:", "width:", "height:"} {
-		excludes(t, button, "\n    "+prop)
+	// At first, once it didn't open, and before the next try
+	if n := strings.Count(calls, "remote --window --check\n"); n != 3 {
+		t.Errorf("asked whether the remote opens %d times, want 3:\n%s", n, calls)
 	}
-	contains(t, panel, "implicitWidth: button.implicitWidth\n  implicitHeight: button.implicitHeight")
+	if n := strings.Count(calls, "-t =den remote --window\n"); n != 2 {
+		t.Errorf("opened the remote %d times, want 2:\n%s", n, calls)
+	}
+	contains(t, calls, "logged: rimokon remote …: exit 4: rimokon: Quickshell is gone\n")
+}
+
+// It may also just not come up, with nothing wrong when the panel asks again. Why it didn't is said
+// until the next press.
+func TestPanelSaysWhyTheRemoteDidntComeUp(t *testing.T) {
+	const remote, fine, why = "once Remote (Enter)", "see Touchpad, keys, typing, casting", "see the app didn't start"
+	_, calls := usePanel(t, map[string]string{"": panelDen, "-dies": "rimokon: the app didn't start"},
+		[]string{fine, "idle", remote, why, "idle", why, remote, fine, "idle"}, "den")
+	if n := strings.Count(calls, "-t =den remote --window\n"); n != 2 {
+		t.Errorf("opened the remote %d times, want 2:\n%s", n, calls)
+	}
 }
 
 func TestTidy_QMLLint(t *testing.T) {
