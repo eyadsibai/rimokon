@@ -6,8 +6,10 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/netip"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -141,7 +143,8 @@ func neighbour(host string, deadline time.Time) string {
 	for _, c := range []struct {
 		cmd []string
 		pat *lazy.Regexp
-	}{{[]string{"ip", "neigh", "show", host}, ipNeigh}, {[]string{"arp", "-n", host}, arpN}} {
+		dev string // the word before the interface's name
+	}{{[]string{"ip", "neigh", "show", host}, ipNeigh, "dev"}, {[]string{"arp", "-n", host}, arpN, "on"}} {
 		timeout := 5 * time.Second
 		if !deadline.IsZero() {
 			timeout = time.Until(deadline)
@@ -153,14 +156,13 @@ func neighbour(host string, deadline time.Time) string {
 		if !ok {
 			continue
 		}
+		var entries []neighbourEntry
 		for line := range strings.Lines(py.Lower(out)) {
-			if c.cmd[0] == "ip" {
-				fields := strings.Fields(line)
-				if len(fields) > 0 {
-					switch fields[len(fields)-1] {
-					case "none", "incomplete", "failed":
-						continue
-					}
+			fields := strings.Fields(line)
+			if c.cmd[0] == "ip" && len(fields) > 0 {
+				switch fields[len(fields)-1] {
+				case "none", "incomplete", "failed":
+					continue
 				}
 			}
 			if m := c.pat.FindStringSubmatch(line); m != nil {
@@ -170,11 +172,44 @@ func neighbour(host string, deadline time.Time) string {
 						parts[i] = "0" + p
 					}
 				}
-				return strings.Join(parts, ":")
+				e := neighbourEntry{mac: strings.Join(parts, ":")}
+				if i := slices.Index(fields, c.dev); i >= 0 && i+1 < len(fields) {
+					e.name = fields[i+1]
+				}
+				entries = append(entries, e)
 			}
+		}
+		if len(entries) > 0 {
+			addr, _ := netip.ParseAddr(host)
+			return macInUse(addr, entries)
 		}
 	}
 	return ""
+}
+
+// neighbourEntry is what the neighbour table has for an address on one interface, by its index or its name.
+type neighbourEntry struct {
+	index     int
+	name, mac string
+}
+
+// macInUse is which of these entries for addr is the one that answers there. On a computer that's on Wi-Fi and a
+// cable, an address can be in the table on both, and one of them may be from long ago: then it's the one on the
+// interface that a connection to addr uses.
+func macInUse(addr netip.Addr, entries []neighbourEntry) string {
+	if len(entries) == 0 {
+		return ""
+	}
+	if slices.ContainsFunc(entries, func(e neighbourEntry) bool { return e.mac != entries[0].mac }) {
+		if used, ok := interfaceTo(addr); ok {
+			for _, e := range entries {
+				if e.index == used.Index || strings.EqualFold(e.name, used.Name) {
+					return e.mac
+				}
+			}
+		}
+	}
+	return entries[0].mac
 }
 
 // SameMAC says whether two MAC addresses are the same, however each is written; never

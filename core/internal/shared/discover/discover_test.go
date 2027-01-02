@@ -1,9 +1,11 @@
 package discover
 
 import (
+	"fmt"
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -44,6 +46,36 @@ func TestMACFromTheNeighbourTable(t *testing.T) {
 	stub(t, "ip", "exit 1\n")
 	if got := MAC("127.0.0.2"); got != "" {
 		t.Errorf("nothing known: %q", got)
+	}
+}
+
+// loopbackInterface is this computer's loopback interface.
+func loopbackInterface(t *testing.T) net.Interface {
+	all, err := net.Interfaces()
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(all, func(i net.Interface) bool { return i.Flags&net.FlagLoopback != 0 })
+	if i < 0 {
+		t.Fatal("no loopback interface")
+	}
+	return all[i]
+}
+
+// A laptop that's on Wi-Fi and a cable has an address in the table twice, and one of them may be from long ago.
+// The one on the interface that connections to the address use is who answers them.
+func TestMACOnTheInterfaceInUse(t *testing.T) {
+	const used, old = "02:00:00:00:00:01", "02:00:00:00:00:02"
+	lo := loopbackInterface(t).Name
+	for tool, row := range map[string]string{"ip": "127.0.0.2 dev %[1]s lladdr %[2]s REACHABLE\n", "arp": "? (127.0.0.2) at %[2]s on %[1]s ifscope [ethernet]\n"} {
+		here, elsewhere := fmt.Sprintf(row, lo, used), fmt.Sprintf(row, "other0", old)
+		for rows, want := range map[string]string{here + elsewhere: used, elsewhere + here: used, elsewhere: old,
+			elsewhere + fmt.Sprintf(row, "other1", used): old} {
+			stub(t, tool, "printf %s '"+rows+"'\n")
+			if got := MAC("127.0.0.2"); got != want {
+				t.Errorf("%s: %q, want %q of\n%s", tool, got, want, rows)
+			}
+		}
 	}
 }
 

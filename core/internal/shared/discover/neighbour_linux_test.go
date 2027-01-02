@@ -172,6 +172,31 @@ func TestMACNativePreferenceAndFallback(t *testing.T) {
 	}
 }
 
+func TestNativeNeighbourOnTheInterfaceInUse(t *testing.T) {
+	read := readNeighbourMessages
+	t.Cleanup(func() { readNeighbourMessages = read })
+	in := loopbackInterface(t).Index
+	used := neighbourMessage("127.0.0.2", int32(in), 0x02, neighbourTestMAC)
+	old := neighbourMessage("127.0.0.2", int32(in)+90, 0x04, []byte{2, 1, 2, 3, 4, 5})
+	dead := neighbourMessage("127.0.0.2", int32(in), 0x20, neighbourTestMAC)
+	const oldText = "02:01:02:03:04:05"
+	for _, c := range []struct {
+		name     string
+		messages []syscall.NetlinkMessage
+		want     string
+	}{
+		{"first", []syscall.NetlinkMessage{used, old}, neighbourTestMACText},
+		{"last", []syscall.NetlinkMessage{old, used}, neighbourTestMACText},
+		{"only elsewhere", []syscall.NetlinkMessage{old}, oldText},
+		{"dead in use", []syscall.NetlinkMessage{dead, old}, oldText},
+	} {
+		readNeighbourMessages = func(int) ([]syscall.NetlinkMessage, error) { return c.messages, nil }
+		if got := MAC("127.0.0.2"); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestNativeNeighbourResolvesZoneNameBeforeNumericIndex(t *testing.T) {
 	lookup, read := neighbourInterfaceByName, readNeighbourMessages
 	t.Cleanup(func() { neighbourInterfaceByName, readNeighbourMessages = lookup, read })

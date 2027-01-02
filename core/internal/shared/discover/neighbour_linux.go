@@ -66,6 +66,7 @@ func neighbourFamily(addr netip.Addr) int {
 // Keep searching other interfaces for a valid entry at the requested address.
 func macFromNeighbourMessages(addr netip.Addr, ifIndex int32, messages []syscall.NetlinkMessage) (string, bool) {
 	found := false
+	var entries []neighbourEntry
 	for _, msg := range messages {
 		data := msg.Data
 		if msg.Header.Type != syscall.RTM_NEWNEIGH || len(data) < neighbourHeaderSize ||
@@ -83,10 +84,10 @@ func macFromNeighbourMessages(addr netip.Addr, ifIndex int32, messages []syscall
 		found = true
 		state := binary.NativeEndian.Uint16(data[8:10])
 		if state&neighbourValid != 0 && state&neighbourDead == 0 && len(mac) == 6 {
-			return net.HardwareAddr(mac).String(), true
+			entries = append(entries, neighbourEntry{index: int(index), mac: net.HardwareAddr(mac).String()})
 		}
 	}
-	return "", found
+	return macInUse(addr, entries), found
 }
 
 func neighbourAttributes(data []byte) (netip.Addr, []byte, bool) {
