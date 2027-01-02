@@ -390,8 +390,13 @@ test("a level goes to the program as it takes it, and one that isn't a level doe
       /0 to 100/,
     ]),
     // a minus that was forgotten would be very loud
-    ["35 dB", /sign.*-35 dB/],
-    ["5.5 dB", /sign.*-5\.5 dB.*\+5\.5 dB/],
+    ["5.5 dB", /^Type the sign too: -5\.5 dB, or \+5\.5 dB for louder/],
+    ["18 dB", /^Type the sign too: -18 dB, or \+18 dB for louder/],
+    // no advice that leads to another refusal
+    ["18.5 dB", /^Type the sign too: -18\.5 dB\.$/],
+    ["35 dB", /^Type the sign too: -35 dB\.$/],
+    ["80 dB", /-79\.5 to \+18/],
+    ["34.3 dB", /-79\.5 to \+18.*half/],
     ["-34.3 dB", /-79\.5 to \+18.*half/],
     ["-80 dB", /-79\.5 to \+18/],
     ["+18.5 dB", /-79\.5 to \+18/],

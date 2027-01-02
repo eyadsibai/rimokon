@@ -97,14 +97,15 @@ function volumeLevel(typed: string): string {
       "Type 0 to 100, or decibels such as -40 dB for a receiver.",
     );
   const [, sign, size] = decibels;
-  if (!sign && Number(size) > 0)
-    throw new RimokonError(
-      `Type the sign too: -${size} dB, or +${size} dB for louder than 0 dB.`,
-    );
-  const level = Number(sign + size);
+  const level = Number((sign || "-") + size);
   if (level < -79.5 || level > 18 || !Number.isInteger(level * 2))
     throw new RimokonError(
       "Decibels go from -79.5 to +18, in steps of a half.",
+    );
+  if (!sign && level)
+    throw new RimokonError(
+      `Type the sign too: -${size} dB` +
+        (level < -18 ? "." : `, or +${size} dB for louder than 0 dB.`),
     );
   return `${sign}${size}dB`;
 }
