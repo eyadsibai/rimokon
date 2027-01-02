@@ -158,6 +158,9 @@ func TestSpeakersThatGoAwayInTheMiddle(t *testing.T) {
 	mediaEqual(t, r.saved("rooms.json"), nil)
 }
 
+// rimokon cast vol is for speakers. A cast may be on any of the TVs, or on several, so it says how to name one.
+const notOnSpeakers = "rimokon: this cast isn't on speakers; for a TV's volume, run: rimokon -t NAME vol\n"
+
 // A film on the TV gives the speakers back.
 func TestSpeakersThenATV(t *testing.T) {
 	r := newCastRooms(t, "kitchen", "bath")
@@ -168,6 +171,7 @@ func TestSpeakersThenATV(t *testing.T) {
 	r.beamCast(r.video("film.mp4", nil, nil)).Want(0, "", "")
 	st := r.until(object{"state": "playing", "title": "film.mp4", "regrouping": nil})
 	mediaEqual(t, []any{st["tv"], st["via"], st["speakers"]}, []any{"living", "dlna", nil})
+	r.beamCast("vol").Want(1, "", notOnSpeakers)
 	r.groups("Bath, Kitchen")
 	mediaEqual(t, r.sim["kitchen"].State().Playback, "STOPPED")
 
@@ -188,6 +192,7 @@ func TestSpeakersThenSeveralTVs(t *testing.T) {
 	r.groupStates(object{"living": "playing", "bedroom": "playing"})
 	r.waitFor("Bath, Kitchen")
 	mediaEqual(t, []any{r.status()["speakers"], r.sim["kitchen"].State().Playback}, []any{nil, "STOPPED"})
+	r.beamCast("vol").Want(1, "", notOnSpeakers)
 
 	// and the other way round
 	r.beamCast("--speakers", "kitchen", r.song("other.mp3")).Want(0, "", "")
