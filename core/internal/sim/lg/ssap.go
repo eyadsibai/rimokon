@@ -476,6 +476,9 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		return ok("id", browser, "sessionId", sessionID())
 	case "ssap://tv/executeOneShot":
 		s.st.Shots++
+		if time.Now().Before(s.barGoes) {
+			s.barShots++
+		}
 		path := "/resources/" + randomHex(20) + "/capture.jpg"
 		// A later screenshot setting doesn't change this one; the last ten are there to fetch
 		s.captures = append(s.captures, capture{path, s.more.screen})
