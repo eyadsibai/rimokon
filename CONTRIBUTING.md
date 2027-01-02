@@ -270,6 +270,7 @@ The protocol simulators are native Go packages ([#197](https://github.com/eyadsi
 - [MusicCast](core/internal/sim/musiccast): `musiccast.Start`, `core/cmd/musiccast-sim`, recorded HTTP actions, argument and error modes.
 - [Denon and Marantz receivers](core/internal/sim/denonavr): `denonavr.Start`, `core/cmd/denonavr-sim --port 0`, IP Control's commands over TCP, with one connection at a time and commands dropped when they come too fast.
 - [Google Cast](core/internal/sim/cast): `cast.Start`, `core/cmd/cast-sim --host 127.0.0.1`. CASTV2 TLS on 8009, Eureka HTTPS on 8443 and HTTP/control on 8008. `TestParity_Cast` compares the frozen former simulator's literal wire replies, Eureka JSON, media sessions, broadcasts, malformed/refused connections and playback clock. See [its archived provenance](core/internal/sim/cast/testdata/provenance.md).
+- [Fire TV](core/internal/sim/firetv): `firetv.Start`, a Fire TV's ADB service on a loopback address: the prompt for a new key, both versions of the protocol, and the commands that Rimokon sends. It never runs anything on your computer. `RIMOKON_TEST_FIRETV_ADB_REAL=1` also tries it with the real `adb` program (Linux). Its [guide](core/internal/sim/firetv/README.md) says what is still to be checked on a real Fire TV ([#15](https://github.com/eyadsibai/rimokon/issues/15)).
 
 Run recorded parity through the native suite in a private network:
 
