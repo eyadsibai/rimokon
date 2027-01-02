@@ -317,7 +317,7 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 | The same, but send another video from `rimokon web` while the first one waits | The first command stops and says that YouTube on the TV was asked for something else. Once an account is chosen, the second video plays | `rimokon tv close youtube` |
 | With `youtube_account = 1` in the TV's table in `config.toml`, and “Who's watching?” on the screen: `rimokon youtube <a video>`. The video goes into that account's history | The ring goes to the first account, which is chosen, and the video is seen and heard. Rimokon says which account it chose. Nobody has tried this on a real TV yet | Remove the setting, then `rimokon tv close youtube` |
 | With the same setting, and “Who's watching?” left alone until the TV's own screen saver lies over it (about two minutes): `rimokon youtube <a video>` | Rimokon says that the screen saver is on, and to pick an account if the TV asks. It presses nothing. A key on the TV's remote ends the screen saver, and the question is there again | The same |
-| With the same setting, while another video plays in YouTube on the TV: `rimokon youtube <a video>` | The new video takes its place at once. No arrow or OK is seen on the TV | The same |
+| With the same setting, while another video plays in YouTube on the TV: `rimokon youtube <a video>` | The new video takes its place within a few seconds. No arrow or OK is seen on the TV | The same |
 | `rimokon screen pair` | Moonlight opens on the TV; pick this computer, and the TV shows a PIN; type it where Rimokon asks, and Rimokon says it paired | Press Home on the TV's remote |
 
 ### LG Developer Mode and Moonlight installation (#108)

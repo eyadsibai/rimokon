@@ -1045,7 +1045,7 @@ youtube_account = 2
 
 1 is the first account from the left. With `youtube_account = "guest"` Rimokon chooses *Watch as guest*. The TV must be paired with this computer (`rimokon pair`). Once Rimokon has seen the question on the TV while a video waited, `rimokon screen setup` offers to save the setting. `rimokon doctor` says what is set.
 
-The setting works for every video that Rimokon sends to the TV's YouTube app, from the remotes, the phone page, a scene or an AI app. Before it sends the video, Rimokon takes a screenshot of the TV. Only if the question is there, and YouTube says that nothing plays, it goes to the account with the arrow keys and presses OK. An LG from 2022 or later is asked what plays as well. It looks at the screen again after each key. It keeps none of these screenshots.
+The setting works for every video that Rimokon sends to the TV's YouTube app, from the remotes, the phone page, a scene or an AI app. Before it sends the video, Rimokon takes a screenshot of the TV. Each video waits about a second for that, or up to five when the TV is busy. Only if the question is there, and YouTube says that nothing plays, it goes to the account with the arrow keys and presses OK. An LG from 2022 or later is asked what plays as well. It looks at the screen again after each key. It keeps none of these screenshots.
 
 If Rimokon isn't sure, it presses no more keys and waits for you to choose, as it does without the setting. It says why when something plays already, when YouTube has fewer accounts, when the TV's screen saver is on, or when the TV gives no screenshot. `rimokon logs` has the reason too, for a video that you sent from a phone. A question that looks different from what Rimokon knows is left to you.
 
