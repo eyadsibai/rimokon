@@ -240,6 +240,21 @@ struct VolumePipeTests {
         legacyRemote.start()
         try check(!legacyRemote.connected && !legacyRemote.pipeReady && legacyRemote.error.contains("Update Rimokon"), "old CLI enabled an unverified LG pipe")
         legacyRemote.stop()
+
+        // The TV goes, and comes back: the remote connects again by itself. Then it goes once more, and has
+        // forgotten this Mac. Go counts how often it asks meanwhile.
+        session.rebindAudio(to: remote.tvAudioTarget)
+        try check(session.connected, "the remote isn't connected to begin with")
+        marker("AWAY")
+        try check(await eventually(10) { !session.connected }, "the remote is connected to a TV that's off")
+        FileManager.default.createFile(atPath: home + "/lost", contents: nil)
+        try check(await eventually(20) { session.connected }, "the remote didn't connect again: \(session.error)")
+        try check(session.error.isEmpty, "a remote that's back still says \(session.error)")
+        marker("BACK")
+        try check(await eventually(10) { !session.connected }, "the remote is connected to a TV that's off again")
+        FileManager.default.createFile(atPath: home + "/lost", contents: nil)
+        try check(await eventually(40) { exists(home, "refused") }, "the tries after that")
+        try check(!session.connected && session.error.contains("rimokon pair"), "a TV that has forgotten the Mac: \(session.error)")
     }
 
     static func exists(_ home: String, _ file: String) -> Bool {

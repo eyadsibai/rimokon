@@ -64,7 +64,8 @@ struct PanelView: View {
                 Text(store.statusLine)
                     .font(.caption)
                     .foregroundStyle(store.busy.isEmpty && store.failing ? Color.red : Color.secondary)
-                    .lineLimit(1)
+                    .lineLimit(store.why == nil ? 1 : 3)   // what to do about it needs more than one
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             Toggle("", isOn: Binding(get: { store.tvOn }, set: { store.setPower($0) }))

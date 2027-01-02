@@ -144,7 +144,7 @@ func deadLink(root, file, link string) string {
 }
 
 // linkingFiles are the files that could send someone to one of ours: everything but what others wrote, the tests'
-// own data, and the page of the old bar widget's repository.
+// own data, and the page of the bar widget's own repository (TestThePluginsRepository).
 func linkingFiles(t *testing.T) map[string]string {
 	t.Helper()
 	root := packagingRoot(t)
@@ -154,7 +154,7 @@ func linkingFiles(t *testing.T) map[string]string {
 	}
 	files := map[string]string{}
 	for _, file := range paths {
-		if regexp.MustCompile(`^(?:core/vendor|tests/fixtures|\.github/legacy-plugin)/|/testdata/|_test\.go$`).MatchString(file) {
+		if regexp.MustCompile(`^(?:core/vendor|tests/fixtures|packaging/omarchy-plugin)/|/testdata/|_test\.go$`).MatchString(file) {
 			continue
 		}
 		full := filepath.Join(root, filepath.FromSlash(file))

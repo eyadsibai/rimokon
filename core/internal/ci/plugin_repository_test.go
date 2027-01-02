@@ -151,7 +151,7 @@ func pageProblems(page, dir, root string) (problems []string) {
 			}
 			text = string(b)
 		}
-		if heading != "" && !anchors(text)[heading] {
+		if heading != "" && !slices.Contains(headingLinks(text), heading) {
 			problems = append(problems, fmt.Sprintf("%s leads to a page that has no such heading", link))
 		}
 	}

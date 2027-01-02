@@ -282,10 +282,22 @@ for (const lang of ["en","ar"]) {
   assert.equal($("tv-state").textContent,lang==="ar"?"On · مشاركة الصوت (مكبّر صوت بلوتوث)":"On · Sound Share (Bluetooth speaker)");
   render({tv:{id:"den",reachable:false}});
   assert.equal($("tv-state").textContent,"Not answering");
+  // Why a TV can't be controlled, in the phone's language (#185). One in standby is off, not gone.
+  for (const [reason,en,ar] of [["off","Off","مطفأ"],
+    ["unreachable","No answer. It's off or out of reach","لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه"],
+    ["searching","Looking for it on the network…","جارٍ البحث عنه على الشبكة…"],
+    ["another_device","Another device has its address. On the computer, run: rimokon setup","جهاز آخر يستخدم عنوانه. شغّل على الحاسوب: rimokon setup"],
+    ["not_paired","Not paired. On the computer, run: rimokon pair","غير مقترن. شغّل على الحاسوب: rimokon pair"],
+    ["pairing_refused","No longer paired. On the computer, run: rimokon pair","لم يعد مقترنًا. شغّل على الحاسوب: rimokon pair"],
+    ["other","Can't check it. On the computer, run: rimokon status","تعذّر التحقق منه. شغّل على الحاسوب: rimokon status"],
+    ["one of a later version","Can't check it. On the computer, run: rimokon status","تعذّر التحقق منه. شغّل على الحاسوب: rimokon status"]]) {
+    render({tv:{id:"den",reachable:false,reason}});
+    assert.equal($("tv-state").textContent,lang==="ar"?ar:en);
+  }
 }
 if (beforeLanguage) Object.defineProperty(globalThis,"navigator",beforeLanguage); else delete globalThis.navigator;
-render({tv:{id:"room",paired:false,reachable:false}});
-assert.equal($("tv-state").textContent,"Not paired: run rimokon pair");
+render({tv:{id:"room",paired:false,reason:"not_paired",reachable:true,on:true}});
+assert.equal($("tv-state").textContent,"Not paired. On the computer, run: rimokon pair");
 assert($("next").hidden,"a TV with no schedule says what's next");
 render({tv:{id:"room",schedule:{at:new Date().toISOString(),command:"off"}},speaker:{id:"arc",schedule:{at:new Date().toISOString(),command:"mute"}},tvs:[{id:"room"}]});
 assert($("next").textContent.startsWith("Next: turn off") && !$("next").hidden);

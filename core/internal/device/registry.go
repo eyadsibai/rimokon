@@ -211,6 +211,17 @@ func Paired(kind, tv string) (is, known bool) {
 	return len(files) > 0, len(files) > 0
 }
 
+// WasPaired is Paired for this very TV: when the key is the same for each TV of its kind, what was saved of this
+// one as it was paired says it.
+func WasPaired(kind, tv string) bool {
+	is, _ := Paired(kind, tv)
+	if of := About(kind).Identity; is && of != "" {
+		saved, _ := pair.Load(pair.Path(kind, tv, of))
+		return saved != ""
+	}
+	return is
+}
+
 // Refused says whether the TV at host, called tv in the settings, said no to the key saved for it the last
 // time it was shown, or asked again whether to pair: what was noted then, as the TV isn't asked.
 func Refused(kind, tv, host string) bool {

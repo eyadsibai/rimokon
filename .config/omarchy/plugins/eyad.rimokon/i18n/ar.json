@@ -91,10 +91,8 @@
   "service.needsSetup": "لم يُضبط أي تلفاز أو سماعة بعد · افتح اللوحة للإعداد",
   "service.next": "التالي",
   "service.nobodyAlong": "لا توجد سماعة أخرى يمكن ضمّها",
-  "service.notPaired": "غير مقترن",
   "service.nothingPlays": "لا شيء قيد التشغيل",
   "service.off": "مطفأ",
-  "service.offOrAway": "مطفأ أو بعيد",
   "service.oldFolder": "إعداداتك من إصدار أقدم · افتح اللوحة لنقلها",
   "service.on": "يعمل",
   "service.on.paused": "متوقف مؤقتًا",
@@ -161,5 +159,12 @@
   "service.tvSpeakers": "سماعات التلفاز",
   "service.unavailable": "%1 · غير متاحة",
   "service.volumeDb": "\u2066%1 dB\u2069",
-  "service.volumeMin": "الأدنى"
+  "service.volumeMin": "الأدنى",
+  "service.why.another_device": "جهاز آخر يستخدم عنوانه",
+  "service.why.not_paired": "غير مقترن",
+  "service.why.off": "مطفأ",
+  "service.why.other": "تعذّر التحقق من التلفاز: شغّل rimokon status",
+  "service.why.pairing_refused": "لم يعد مقترنًا",
+  "service.why.searching": "جارٍ البحث عن التلفاز…",
+  "service.why.unreachable": "مطفأ أو بعيد"
 }

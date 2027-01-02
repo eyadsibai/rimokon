@@ -47,6 +47,7 @@ struct AppTests {
         ("a receiver's own level", receiver),
         ("a level that nobody said", levelUnsaid),
         ("a TV that isn't paired", notPaired),
+        ("why a TV can't be controlled", whyNot),
         ("who plays along with a speaker", playingAlong),
         ("a group that changes, and a speaker that goes", lateGroup),
         ("choosing a speaker and going back", choosing),
@@ -76,6 +77,11 @@ struct AppTests {
         ("a TV's status from another address", statusFromElsewhere),
         ("a pipe that isn't ready yet", pipeNotReady),
         ("a pipe that doesn't name its TV", pipeWithoutItsTV),
+        ("a remote that lost its TV", connectsAgain),
+        ("a remote whose TV can't be checked for a moment", backByItself),
+        ("another TV picked with the remote open", pickedElsewhere),
+        ("a TV that its remote turns on", turnsOn),
+        ("a TV that comes on with its remote open", comesOn),
         ("a key held as the remote stops", heldAtTheEnd),
         ("the outputs in the panel", outputsInThePanel),
         ("the outputs in a remote, which asks first", outputsInARemote),
@@ -172,11 +178,14 @@ struct AppTests {
     }
 
     /// It's said to be that (#884) in the panel, and in the remote's window, whose pipe's own error says less.
+    /// Once it's paired, the remote connects by itself (#185).
     @MainActor
     static func notPaired() async throws {
-        Fake.says(tv: Fake.den(volume: nil, paired: false))
+        Fake.says(tv: Fake.den(volume: nil, why: "not_paired"))
         Fake.pipeFails("lgtv: pairing refused: 403 User denied access")
         defer { Fake.pipeFails("") }
+        RemoteSession.tryAgainAfter = 1
+        defer { RemoteSession.tryAgainAfter = 3 }
         let store = try await opened(polls: false)
         try check(store.statusLine == "Not paired: run rimokon pair", "the panel says \(store.statusLine)")
         let session = RemoteSession()
@@ -186,9 +195,44 @@ struct AppTests {
         try await until("the pipe to fail") { !session.error.isEmpty }
         try check(session.line(store) == store.statusLine, "the remote says \(session.line(store))")
         Fake.says(tv: Fake.den(volume: 12))
-        store.refresh()
-        try await until("a TV that's paired") { settled(store) && !store.notPaired }
-        try check(session.line(store) == session.error, "the remote still says \(session.line(store))")
+        try await asked(store)
+        try check(store.why == nil && session.line(store) == session.error, "the remote still says \(session.line(store))")
+        Fake.pipeFails("")
+        try await until("the remote to connect") { session.connected }
+        try check(session.line(store) == "On", "the remote says \(session.line(store))")
+    }
+
+    /// The panel and the remote's window have words of their own for each reason in rimokon status, in English and in
+    /// Arabic (#185). A TV that doesn't answer isn't said to be off.
+    @MainActor
+    static func whyNot() async throws {
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        try check(store.why == nil && store.statusLine == "On", "of a TV that's on it says \(store.statusLine)")
+        var said = Set<String>()
+        for why in WhyNot.allCases {
+            Fake.says(tv: Fake.den(volume: nil, why: why.rawValue))
+            try await asked(store)
+            try check(store.statusLine == why.line && session.line(store) == why.line,
+                      "\(why.rawValue): the panel says \(store.statusLine), the remote \(session.line(store))")
+            for line in [why.lines.english, why.lines.arabic] {
+                try check(said.insert(line).inserted, "\(why.rawValue) has the words of another reason or language: \(line)")
+            }
+        }
+        Fake.says(tv: Fake.den(volume: nil, why: "one of a later version"))
+        try await asked(store)
+        try check(store.statusLine == WhyNot.other.line, "of a reason it doesn't know it says \(store.statusLine)")
+
+        // Where the status doesn't know why, the connection's own words say more. Elsewhere they say less.
+        Fake.pipeFails("beam: the adapter is in use")
+        defer { Fake.pipeFails("") }
+        session.start()
+        defer { session.stop() }
+        try await until("the connection's own words") { session.line(store) == "beam: the adapter is in use" }
+        Fake.says(tv: Fake.den(volume: nil, why: "another_device"))
+        try await asked(store)
+        try check(session.line(store) == WhyNot.anotherDevice.line, "the remote says \(session.line(store))")
     }
 
     /// Asked for by a press, and again after each change, as the speakers have it (#264).
@@ -930,6 +974,186 @@ struct AppTests {
         try check(!session.connected && session.error.contains("Can't verify"), "a pipe to no TV in particular is used; it says \(session.error)")
     }
 
+    /// The remote's own session, once it's connected.
+    @MainActor
+    static func connected(_ shown: Shown) async throws -> RemoteSession {
+        try await until("the remote to be connected") { shown.all(PadView.self).first?.session?.connected == true }
+        guard let session = shown.all(PadView.self).first?.session else { throw failure("no touchpad with a session") }
+        return session
+    }
+
+    /// Its pipe ends by itself, and the TV is gone for a while: the open window connects again without a press (#185).
+    /// Only its opening wakes the TV, or has it ask about this Mac. A window that's closed has given up.
+    @MainActor
+    static func connectsAgain() async throws {
+        try check(RemoteSession.tryAgainAfter == 3, "it tries again after \(RemoteSession.tryAgainAfter) s")
+        RemoteSession.tryAgainAfter = 1
+        defer { RemoteSession.tryAgainAfter = 3 }
+        Fake.answer(volume: 12, wake: "token")
+        let menu = try await opened()
+        let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
+        defer { shown.close() }
+        let session = try await connected(shown)
+        try await until("the first pipe's process") { Fake.pipe() != nil }
+        let first = Fake.pipe()!
+
+        Fake.says(tv: Fake.den(volume: nil, why: "unreachable"))
+        Fake.pipeFails("beam: the TV doesn't answer")
+        kill(first, SIGKILL)
+        try await until("the end of the pipe") { !session.connected }
+        try await until("another try, and one more") { Fake.pipes().count >= 3 }
+        try check(!session.connected, "it's connected to a TV that's gone")
+        Fake.answer(volume: 12, wake: "token")
+        Fake.pipeFails("")
+        try await until("the remote to be connected again") { session.connected && Fake.pipe() != first }
+        try check(session.error.isEmpty, "it still says \(session.error)")
+        let pipes = Fake.pipes(), asks = Fake.asks()
+        try check(pipes[0].contains("--wake-on-open") && !pipes.dropFirst().contains { $0.contains("--wake-on-open") },
+                  "the pipes are \(pipes)")
+        try check(asks[0] == "asks" && asks.count == pipes.count && asks.dropFirst().allSatisfy { $0 == "1" },
+                  "of \(pipes.count) pipes these may have the TV ask: \(asks)")
+        try check(Fake.actions().isEmpty, "it ran \(Fake.actions())")
+        session.key("BACK")
+        try await until("a key") { Fake.sent().last == "key BACK" }
+
+        Fake.pipeFails("beam: the TV doesn't answer")
+        kill(Fake.pipe()!, SIGKILL)
+        try await until("the end of that one") { !session.connected }
+        shown.close()
+        let last = Fake.pipes().count
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        try check(Fake.pipes().count == last, "the closed window went on: \(Fake.pipes())")
+        withExtendedLifetime(session) {} // or the tries would end just because nothing has it any more
+    }
+
+    /// A remote that went back to its TV closes that TV's controls while rimokon status can't tell which one it is,
+    /// and opens them again. Nobody asked for that, so the TV doesn't ask either.
+    @MainActor
+    static func backByItself() async throws {
+        let menu = try await opened()
+        let store = try await opened(polls: false)
+        let shown = Shown(RemoteView(menuStore: menu).environmentObject(store).environmentObject(Caster(store: menu)))
+        defer { shown.close() }
+        _ = try await connected(shown)
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20))
+        store.selectDevice("speaker:kitchen")
+        try await until("the speaker") { settled(store) && store.speakerMode && store.volume == 20 && shown.pad() == 0 }
+        Fake.answer(volume: 12)
+        store.selectDevice("tv:living")
+        _ = try await connected(shown)
+        try check(Fake.asks() == ["asks", "asks"], "going back to the TV is asking for it: \(Fake.asks())")
+        Fake.fail(1, speakers: [])
+        try await asked(store)
+        try await until("the TV's controls to go") { !store.loaded && shown.pad() == 0 }
+        Fake.answer(volume: 12)
+        try await asked(store)
+        _ = try await connected(shown)
+        try check(Fake.asks() == ["asks", "asks", "1"], "the pipes may have the TV ask: \(Fake.asks())")
+    }
+
+    /// Somebody who picks another TV in the panel wants that one, so it may ask, as on Linux. It doesn't again when it
+    /// only gets another address.
+    @MainActor
+    static func pickedElsewhere() async throws {
+        Fake.answer(volume: 12, others: ["den"])
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the remote to be connected") { session.connected }
+        for (endpoint, pipes) in [("receiver-b:3001", 2), ("receiver-c:3001", 3)] {
+            Fake.answer(tv: "den", volume: 12, others: ["den"], endpoint: endpoint)
+            Fake.pipeNames([["target": ["id": "den", "endpoint": endpoint]]])
+            try await asked(store)
+            session.rebindAudio(to: store.tvAudioTarget) // the window does it
+            try await until("pipe \(pipes)") { Fake.asks().count == pipes && session.connected }
+        }
+        try check(Fake.asks() == ["asks", "asks", "1"], "the pipes may have the TV ask: \(Fake.asks())")
+    }
+
+    /// A TV that's off is turned on as its remote opens, and the window says that, and not that the TV can't be
+    /// reached. A TV that can't be controlled for another reason isn't said to be coming.
+    @MainActor
+    static func turnsOn() async throws {
+        var off = Fake.den(volume: nil, why: "unreachable"), unpaired = Fake.den(volume: nil, why: "not_paired")
+        off["wake_target"] = "token"
+        unpaired["wake_target"] = "token"
+        Fake.says(tv: off)
+        Fake.pipeFails("beam: the TV doesn't answer")
+        defer { Fake.pipeFails("") }
+        RemoteSession.tryAgainAfter = 1
+        defer { RemoteSession.tryAgainAfter = 3 }
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("another try") { Fake.pipes().count >= 2 }
+        try check(session.turnsOn(store) && session.line(store) == "Turning the TV on…", "it says \(session.line(store))")
+        Fake.says(tv: unpaired)
+        try await asked(store)
+        try check(!session.turnsOn(store) && session.line(store) == WhyNot.notPaired.line, "it says \(session.line(store))")
+        Fake.answer(volume: 12, wake: "token")
+        Fake.pipeFails("")
+        try await until("the TV") { session.connected && settled(store) && store.tvOn }
+        try check(session.line(store) == "On", "once it's there it says \(session.line(store))")
+        session.stop()
+        Fake.says(tv: Fake.den(volume: nil, why: "unreachable"))
+        try await asked(store)
+        session.start()
+        try check(!session.turnsOn(store) && session.line(store) == WhyNot.unreachable.line,
+                  "of a TV that it can't turn on it says \(session.line(store))")
+        session.stop()
+
+        // A TV that isn't an LG keeps its connection as it comes on. The window doesn't say Off until the next status
+        var box = Fake.den(volume: nil, why: "off")
+        box["backend"] = "androidtv"
+        Fake.says(tv: box)
+        try await asked(store)
+        let before = Fake.statuses()
+        Fake.pipeSaysOnce([["power": "Standby"], ["power": "Active"]])
+        session.start()
+        try await until("a status as it connects, and one as the TV is on") { Fake.statuses() == before + 2 }
+        session.stop()
+
+        // One that's silent from the start is turned on too, but not if another device is there
+        for (why, turnedOn) in [("another_device", []), ("unreachable", ["tv on"])] {
+            box["reason"] = why
+            Fake.says(tv: box)
+            try await asked(store)
+            Fake.clear()
+            Fake.pipeFails("beam: the TV doesn't answer")
+            session.start()
+            try await until("two more tries") { Fake.pipes().count >= 3 }
+            try check(Fake.actions() == turnedOn && session.turnsOn(store) == !turnedOn.isEmpty,
+                      "\(why): it ran \(Fake.actions()), and says \(session.line(store))")
+            session.stop()
+            try check(session.error.isEmpty, "a closed remote still says \(session.error)")
+        }
+        Fake.turningOnFails("beam: no MAC address saved yet")
+        session.start()
+        try await until("the command to fail, and the window to say so") {
+            Fake.actions().count == 2 && !session.turnsOn(store) && session.line(store) == WhyNot.unreachable.line
+        }
+        session.stop()
+    }
+
+    /// An LG takes no keys from a pipe that was opened in standby once it's on, so it gets another one.
+    @MainActor
+    static func comesOn() async throws {
+        Fake.pipeSaysOnce([["power": "Active Standby"], ["power": "Active"]])
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("another pipe") { Fake.pipes().count == 2 && session.connected }
+        try await Task.sleep(nanoseconds: 500_000_000)
+        try check(Fake.pipes().count == 2 && session.connected, "it ran \(Fake.pipes())")
+        try check(Fake.asks() == ["asks", "1"], "the pipes may have the TV ask: \(Fake.asks())")
+    }
+
     // MARK: a key that the TV holds itself
 
     /// What a pipe says for a TV with its own holds. Without Info, the test sees when it was taken.
@@ -1327,8 +1551,11 @@ enum Fake {
         try? FileManager.default.removeItem(atPath: home + "/apps.json")
         try? FileManager.default.removeItem(atPath: home + "/pipe.pid")
         try? FileManager.default.removeItem(atPath: home + "/pipe-says")
+        try? FileManager.default.removeItem(atPath: home + "/pipe-says-once")
         try? FileManager.default.removeItem(atPath: home + "/pipe-names")
         write("pipe-got", "")
+        write("pipe-asks", "")
+        turningOnFails("")
         for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "pipe", "group", "change"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
@@ -1377,9 +1604,20 @@ enum Fake {
     /// The pipes that were opened.
     static func pipes() -> [String] { calls().filter { $0.contains("tv pipe") } }
 
+    /// How often the status was asked for.
+    static func statuses() -> Int { calls().filter { $0.contains("status --json") }.count }
+
+    /// Whether each pipe may have the TV ask about this Mac: "asks", or "1" for one that may not.
+    static func asks() -> [String] { read("pipe-asks").split(separator: "\n").map(String.init) }
+
     /// What the pipe says once it's ready, in place of a volume.
     static func pipeSays(_ says: [String: Any]) {
         write("pipe-says", line(says))
+    }
+
+    /// What the next pipe says then, and no other.
+    static func pipeSaysOnce(_ says: [[String: Any]]) {
+        write("pipe-says-once", says.map { line($0) }.joined())
     }
 
     private static func line(_ value: [String: Any]) -> String {
@@ -1443,11 +1681,11 @@ enum Fake {
         write("status-code", "0")
     }
 
-    /// The living room's LG, as rimokon status has it.
-    static func den(volume: Int?, paired: Bool = true) -> [String: Any] {
-        var tv: [String: Any] = ["id": "living", "backend": "lg", "reachable": paired, "on": paired, "volume": volume ?? NSNull(),
+    /// The living room's LG, as rimokon status has it. why: the reason that it can't be controlled.
+    static func den(volume: Int?, why: String = "") -> [String: Any] {
+        var tv: [String: Any] = ["id": "living", "backend": "lg", "reachable": why.isEmpty, "on": why.isEmpty, "volume": volume ?? NSNull(),
                                  "can_level": true, "endpoint": "receiver-a:3001", "wake_target": ""]
-        if !paired { tv["paired"] = false }
+        if !why.isEmpty { tv["reason"] = why }
         return tv
     }
 
@@ -1469,6 +1707,9 @@ enum Fake {
 
     /// The pipe ends at once from now on, saying this; "": it's the TV's again.
     static func pipeFails(_ says: String) { write("pipe-fails", says) }
+
+    /// The TV can't be turned on, and the command says this; "": it can.
+    static func turningOnFails(_ says: String) { write("on-fails", says) }
 
     /// How the next moves go: the exit code, and what's said.
     static func move(_ code: Int, _ says: String) {

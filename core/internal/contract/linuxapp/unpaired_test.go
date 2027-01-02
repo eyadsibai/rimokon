@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const unpairedStatus = `{"tv":{"id":"living_room","backend":"lg","reachable":false,"paired":false,"power":"","on":false},"tvs":[{"id":"living_room","kind":"lg","default":true}],"setup":{"configured":true}}`
+const unpairedStatus = `{"tv":{"id":"living_room","backend":"lg","reachable":false,"paired":false,"reason":"not_paired","power":"","on":false},"tvs":[{"id":"living_room","kind":"lg","default":true}],"setup":{"configured":true}}`
 
 const runPair = "Not paired: run rimokon pair"
 
