@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// beam scenes: what's in the folder, as ls lists it, with no TV needed
+// beam scenes: what beam <name> would run, in order, with no TV needed
 func TestList(t *testing.T) {
 	h := newHome(t)
 	h.Beam("scenes").Want(0, "", "")
@@ -18,7 +18,10 @@ func TestList(t *testing.T) {
 	scene(t, h, "Zed", "cast stop\n")
 	scene(t, h, ".hidden", "cast stop\n")
 	must(t, os.Mkdir(h.Path("config/beam/scenes/folder"), 0o700))
-	list := "Zed\nbedtime\nfolder\nmovie\n"
+	for link, to := range map[string]string{"another": "folder", "broken": "nowhere", "film": "movie"} {
+		must(t, os.Symlink(to, h.Path("config/beam/scenes", link)))
+	}
+	list := "Zed\nbedtime\nfilm\nmovie\n"
 	h.Beam("scenes").Want(0, list, "")
 	h.Beam("scenes", "more").Want(2, "", "beam: usage: rimokon scenes\n")
 	h.Beam("-t", "garage", "scenes").Want(0, list, "") // a TV that's gone
@@ -38,7 +41,7 @@ func TestList_ACommandsName(t *testing.T) {
 	h.Beam("scenes").Want(0, "status\n", statusWarning)
 	youtube := scene(t, h, "youtube", "cast pause\n")
 	must(t, os.Mkdir(h.Path("config/beam/scenes/vol"), 0o700)) // not a scene: a folder
-	h.Beam("scenes").Want(0, "status\nvol\nyoutube\n", statusWarning+
+	h.Beam("scenes").Want(0, "status\nyoutube\n", statusWarning+
 		"beam: the scene 'youtube' has the name of a rimokon command: 'rimokon youtube' with nothing after it still runs it, "+
 		"but rimokon web and the MCP server hide it; rename it: mv "+youtube+" "+youtube+"-scene\n")
 

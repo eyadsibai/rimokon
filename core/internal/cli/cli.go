@@ -192,7 +192,7 @@ func (b *beam) options(args []string) (rest []string, ok bool) {
 
 // isScene says whether ~/.config/rimokon/scenes/<word> is a scene (a file, as [[ -f ]]).
 func isScene(word string) bool {
-	st, err := os.Stat(filepath.Join(config.ConfigDir(), "scenes", word))
+	st, err := os.Stat(filepath.Join(scenesDir(), word))
 	return err == nil && st.Mode().IsRegular()
 }
 

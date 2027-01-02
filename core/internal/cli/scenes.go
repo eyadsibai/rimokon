@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"syscall"
 
@@ -25,20 +24,25 @@ import (
 // scenesDir is where they are.
 func scenesDir() string { return filepath.Join(config.ConfigDir(), "scenes") }
 
-// listScenes is beam scenes: what's in the folder (not its hidden files), a line each, as ls
-// lists it, then a word on stderr for each scene that has a command's name. It needs no TV.
-func (b *beam) listScenes() int {
+// sceneNames are the scenes there are, in order: the files in the folder and the links to files, but no
+// hidden ones. The names so far come with an error.
+func sceneNames() (names []string, err error) {
 	entries, err := os.ReadDir(scenesDir())
-	if errors.Is(err, os.ErrNotExist) {
-		return 0
-	}
-	var names []string
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), ".") {
+		if !strings.HasPrefix(e.Name(), ".") && isScene(e.Name()) {
 			names = append(names, e.Name())
 		}
 	}
-	sort.Strings(names)
+	return names, err
+}
+
+// listScenes is beam scenes: a line each, then a word on stderr for each scene that has a command's
+// name. It needs no TV.
+func (b *beam) listScenes() int {
+	names, err := sceneNames()
+	if errors.Is(err, os.ErrNotExist) {
+		return 0
+	}
 	for _, n := range names {
 		fmt.Fprintln(b.stdout, n)
 	}
@@ -46,9 +50,7 @@ func (b *beam) listScenes() int {
 		return b.die(fmt.Sprintf("can't list %s: %v", scenesDir(), errors.Unwrap(err)))
 	}
 	for _, n := range names {
-		if isScene(n) {
-			b.sceneClash(n)
-		}
+		b.sceneClash(n)
 	}
 	return 0
 }

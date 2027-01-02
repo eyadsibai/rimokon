@@ -127,7 +127,7 @@ func paletteRows(s *config.Dict) []paletteRow {
 	rows := []paletteRow{}
 	names, tvs := config.TVs(s)
 	speakers, byName := config.Speakers(s)
-	scenes, _ := os.ReadDir(scenesDir())
+	scenes, _ := sceneNames()
 	compile := func(root schedule.Selection, words ...string) (schedule.Plan, error) {
 		return compileActions(s, root, words, bindPaletteAction)
 	}
@@ -208,8 +208,8 @@ func paletteRows(s *config.Dict) []paletteRow {
 			}
 		}
 	}
-	for _, file := range scenes {
-		if !file.Type().IsRegular() || !schedule.SceneName(file.Name()) || isCommand(file.Name()) {
+	for _, scene := range scenes {
+		if !schedule.SceneName(scene) || isCommand(scene) {
 			continue
 		}
 		// One choice per possible room for unqualified lines. Explicit scenes
@@ -219,11 +219,11 @@ func paletteRows(s *config.Dict) []paletteRow {
 			if name != "" {
 				root = schedule.Selection{Type: "tv", Name: name}
 			}
-			plan, err := compile(root, "scene", file.Name())
+			plan, err := compile(root, "scene", scene)
 			if err != nil {
 				continue
 			}
-			add(paletteRow{Kind: "scene", Name: file.Name()}, plan, "")
+			add(paletteRow{Kind: "scene", Name: scene}, plan, "")
 			if name == "" {
 				break
 			}

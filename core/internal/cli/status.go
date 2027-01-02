@@ -10,7 +10,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -388,25 +387,10 @@ func screenName(kind, app string) (name, builtin string) {
 // scenes are ~/.config/rimokon/scenes/*, each with its first comment line.
 func scenes() []any {
 	out := []any{}
-	dir := filepath.Join(config.ConfigDir(), "scenes")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return out
-	}
-	var names []string
-	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), ".") {
-			names = append(names, e.Name())
-		}
-	}
-	sort.Strings(names)
+	names, _ := sceneNames()
 	for _, n := range names {
-		path := filepath.Join(dir, n)
-		if st, err := os.Stat(path); err != nil || !st.Mode().IsRegular() {
-			continue
-		}
 		desc := ""
-		if f, err := os.Open(path); err == nil {
+		if f, err := os.Open(filepath.Join(scenesDir(), n)); err == nil {
 			sc := bufio.NewScanner(f)
 			for sc.Scan() {
 				if rest, ok := strings.CutPrefix(sc.Text(), "#"); ok {
