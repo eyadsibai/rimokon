@@ -255,7 +255,7 @@ _beam() {
     setup) _beam_reply "--yes" ;;
     firewall) ((n == 1)) && _beam_reply "remove" ;;
     menu) ((n == 1)) && _beam_reply "install remove" ;;
-    web) _beam_reply "--port --new-token --host --guest --tv --expires --max-vol --guest-list --guest-revoke" ;;
+    web) _beam_reply "--port --new-token --host --simple --guest --tv --expires --max-vol --guest-list --guest-revoke" ;;
     mqtt) ((n == 1)) && _beam_reply "review install remove withdraw" ;;
     agents)
       if ((n == 1)); then _beam_reply "install status remove"

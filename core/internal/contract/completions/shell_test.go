@@ -197,6 +197,8 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "beam message --ov", "--over")
 	matches(t, c, "beam message --cle", "--clear")
 	matches(t, c, "beam message --size me", "medium")
+	matches(t, c, "beam web --", "--port --new-token --host --simple --guest --tv --expires --max-vol --guest-list --guest-revoke")
+	matches(t, c, "rimokon web --s", "--simple")
 	matches(t, c, "beam settings ", "migrate move")
 	matches(t, c, "beam settings migrate --", "--print")
 	matches(t, c, "beam schedule ", "add list disable remove")
