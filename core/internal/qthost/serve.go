@@ -2,7 +2,6 @@ package qthost
 
 import (
 	"bufio"
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -36,9 +35,6 @@ const startWait = 30 * time.Second
 
 // answerWait is how long the window has to do what another rimokon asks. The one who asks gives up sooner.
 const answerWait = 10 * time.Second
-
-// stateName is the variable with the folder that the windows keep a file in. The launcher sets it.
-const stateName = "BEAM_APP_STATE"
 
 // Has says whether the app in dir can run without Quickshell.
 func Has(dir string) bool {
@@ -186,8 +182,8 @@ func (r *run) start(ctx context.Context) error {
 	light := followLight(running)
 
 	r.said, r.ended = &sayings{also: r.stderr, app: inApp(app)}, make(chan struct{})
-	folder := filepath.Join(app, adapter)
-	r.cmd = exec.Command(qml, "-I", folder, filepath.Join(folder, startFile), "-qwindowicon", filepath.Join(app, "icon.png"), "--", invitation)
+	plain := filepath.Join(app, adapter)
+	r.cmd = exec.Command(qml, "-I", plain, filepath.Join(plain, startFile), "-qwindowicon", filepath.Join(app, "icon.png"), "--", invitation)
 	r.cmd.Env = append(os.Environ(),
 		"QML_XHR_ALLOW_FILE_READ=1",      // that is how it reads a file (FileView.qml)
 		"QT_QUICK_CONTROLS_STYLE=Basic",  // the windows draw their own controls on it
@@ -213,10 +209,8 @@ func (r *run) start(ctx context.Context) error {
 	case <-ctx.Done():
 		return errors.New("it was stopped while it was starting")
 	}
-	env := environment()
-	env[stateName] = cmp.Or(env[stateName], config.StateDir())
-	r.bridge = newBridge(window, app, r.isScene, filepath.Join(env[stateName], "remote.json"), r.said.warn)
-	r.bridge.send(message{Say: "hello", Env: withLight(env, <-light)})
+	r.bridge = newBridge(window, app, r.isScene, filepath.Join(config.StateDir(), "remote.json"), r.said.warn)
+	r.bridge.send(message{Say: "hello", Env: withLight(environment(), <-light)})
 	r.gone = make(chan struct{})
 	go func() { r.bridge.listen(); close(r.gone) }()
 	go r.bridge.look(running)
@@ -308,7 +302,7 @@ func (r *run) answer(conn net.Conn) {
 // invite writes the file that tells Qt where the door is, for this user alone: another user of the computer could read
 // it from a command line.
 func (d *door) invite(page string) (string, error) {
-	dir, err := runtime.Dir("beam-app")
+	dir, err := runtime.Dir(folder)
 	if err == nil {
 		dir, err = os.MkdirTemp(dir, "start-")
 	}

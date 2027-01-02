@@ -40,6 +40,9 @@ const Name = "rimokon-window"
 // noCopy is the exit code for asking an app that doesn't run, as Quickshell's.
 const noCopy = 255
 
+// folder is the app's in the user's runtime folder.
+const folder = "rimokon-app"
+
 // opened is what a --daemonize is told when the windows are there. Anything else is why they aren't.
 const opened = "opened"
 
@@ -130,7 +133,7 @@ func parse(args []string) (options, error) {
 
 // place is the path of the app's socket or lock: each app installed has its own.
 func (o options) place(ending string) (string, error) {
-	dir, err := runtime.Dir("beam-app")
+	dir, err := runtime.Dir(folder)
 	if err != nil {
 		return "", err
 	}

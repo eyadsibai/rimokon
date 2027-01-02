@@ -248,6 +248,7 @@ func TestWhatCantBeStarted(t *testing.T) {
 		{"by its path", message{Argv: []string{"/bin/rimokon", "cast", "say"}}, "may not run rimokon"},
 		{"nothing", message{}, "may not run nothing"},
 		{"with a variable that isn't the windows' to set", message{Argv: []string{"rimokon", "cast", "say", ""}, Env: map[string]string{"LD_PRELOAD": "x"}}, "may not set LD_PRELOAD"},
+		{"with a variable by its old name", message{Argv: []string{"rimokon", "cast", "say", ""}, Env: map[string]string{"BEAM_PRESS": "1x1"}}, "may not set BEAM_PRESS"},
 	} {
 		tc.m.Say, tc.m.ID = "run", 9
 		w.say(tc.m)

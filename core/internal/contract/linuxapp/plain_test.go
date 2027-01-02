@@ -50,10 +50,10 @@ func plainQt(t *testing.T) string {
 	}
 	h := contract.New(t)
 	host := h.Path("install/bin", qthost.Name)
-	if err := os.Symlink("beam", host); err != nil {
+	if err := os.Symlink("rimokon", host); err != nil {
 		t.Fatal(err)
 	}
-	h.File("install/bin/qs", "#!/bin/sh\nexec '"+host+"' \"$@\"\n", 0o755)
+	h.File("install/bin/qs", "#!/bin/sh\nexport BEAM_STARTED=1 # the host runs for rimokon alone\nexec '"+host+"' \"$@\"\n", 0o755)
 	return h.Path("install/bin/qs")
 }
 
@@ -66,8 +66,8 @@ func hasQtModule(name string) bool {
 	return false
 }
 
-// plainFixtures has the host find this test's stand-ins for beam and cast, though the launcher puts the installation's
-// own programs first. By another name it wouldn't run them: it knows what the windows may run.
+// plainFixtures has the host find this test's stand-in for rimokon, though the launcher puts the installation's own
+// program first. By another name it wouldn't run it: it knows what the windows may run.
 func (s *smoke) plainFixtures() {
 	qs := filepath.Join(s.home, "bin/qs")
 	if err := os.Remove(qs); err != nil {

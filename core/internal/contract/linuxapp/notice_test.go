@@ -42,7 +42,7 @@ func TestAWindowThatDoesNotOpenIsSaidOnTheDesktop(t *testing.T) {
 		"remote --window 2>log":                  "",
 		"remote --window --check 2>/dev/null":    "", // a script's question
 	} {
-		if run := h.Script("beam " + command).Wait(); run.Code != 4 {
+		if run := h.Script("rimokon " + command).Wait(); run.Code != 4 {
 			t.Errorf("%s: exit %d, %s", command, run.Code, run.Err)
 		}
 		got := ""
@@ -55,7 +55,7 @@ func TestAWindowThatDoesNotOpenIsSaidOnTheDesktop(t *testing.T) {
 	}
 	// A desktop that shows none, or doesn't answer, holds nothing up for long
 	conn.ReleaseName(context.Background(), "org.freedesktop.Notifications")
-	if run := h.Script("beam remote --window 2>/dev/null").Wait(); run.Code != 4 || strings.TrimSpace(run.Out+run.Err) != "" {
+	if run := h.Script("rimokon remote --window 2>/dev/null").Wait(); run.Code != 4 || strings.TrimSpace(run.Out+run.Err) != "" {
 		t.Errorf("without notices: exit %d, %q %q", run.Code, run.Out, run.Err)
 	}
 }

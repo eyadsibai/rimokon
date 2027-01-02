@@ -20,11 +20,11 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 		"talk.sh":    `printf 'one\ntwo'; echo oops >&2; exit 3`,
 		"stay.sh":    `trap 'echo bye; exit 5' TERM; echo up; while :; do sleep 0.05; done`,
 		"repeat.sh":  `while read -r line; do echo "got $line"; done; echo end`,
-		"say.sh":     `echo "$TV_NO_PAIRING $PLAIN"`,
+		"say.sh":     `echo "$RIMOKON_NO_PAIRING $PLAIN"`,
 		"fall.sh":    `kill -TERM $$; sleep 5`,
 		"letters.sh": `printf 'قن'; sleep 0.1; printf 'اة\n'`,
 		"change.sh":  `cd "$PAGE_DIR" && echo after > new.txt && mv new.txt words.txt; read -r next; rm words.txt; read -r next; echo back > new.txt && mv new.txt words.txt; read -r next`,
-		"saved.sh":   `until [ -s "$BEAM_APP_STATE/remote.json" ]; do sleep 0.02; done; cat "$BEAM_APP_STATE/remote.json"`,
+		"saved.sh":   `until [ -s "$XDG_STATE_HOME/rimokon/remote.json" ]; do sleep 0.02; done; cat "$XDG_STATE_HOME/rimokon/remote.json"`,
 	}
 	for _, tc := range []struct {
 		name, page string
@@ -107,7 +107,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 		{"variables", `
   Process {
     command: ["sh", root.dir + "/say.sh"]
-    environment: ({ TV_NO_PAIRING: "1" })
+    environment: ({ RIMOKON_NO_PAIRING: "1" })
     running: true
     stdout: StdioCollector { onStreamFinished: say("collected " + text.trim()) }
     onExited: { say("unset " + Quickshell.env("NOT_SET") + ", set " + Quickshell.env("PLAIN")); Qt.callLater(Qt.exit, 0) }
@@ -152,7 +152,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
     onExited: Qt.callLater(Qt.exit, 0)
   }`, []string{"loaded before", "loaded after", "gone", "loaded back"}},
 		{"a file that is written", `
-  FileView { id: saved; path: Quickshell.env("BEAM_APP_STATE") + "/remote.json"; blockLoading: true; printErrors: false }
+  FileView { id: saved; path: Quickshell.env("XDG_STATE_HOME") + "/rimokon/remote.json"; blockLoading: true; printErrors: false }
   Component.onCompleted: { say("[" + saved.text() + "]"); saved.setText("{\"speed\":2}\n"); look.running = true }
   Process {
     id: look
@@ -191,8 +191,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			state := filepath.Join(s.home, "state/beam")
-			if err := os.Mkdir(state, 0o700); err != nil {
+			if err := os.Mkdir(filepath.Join(s.home, "state/rimokon"), 0o700); err != nil {
 				t.Fatal(err)
 			}
 			s.write("app/words.txt", "before\n", 0o600)
@@ -201,7 +200,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
 			cmd := exec.CommandContext(ctx, s.qs, "-p", filepath.Join(s.app, "page.qml"))
-			cmd.Env = append(slices.Clone(s.env), "PAGE_DIR="+s.app, "PLAIN=word", "BEAM_APP_STATE="+state)
+			cmd.Env = append(slices.Clone(s.env), "PAGE_DIR="+s.app, "PLAIN=word")
 			out, err := cmd.CombinedOutput()
 			var said []string
 			for line := range strings.Lines(string(out)) {
@@ -226,7 +225,7 @@ import Quickshell.Io
 
 ShellRoot {
   IpcHandler {
-    target: "beam"
+    target: "rimokon"
     function said(text: string): string { return "[" + text + "]" }
     function flag(on: bool): string { return on ? "yes" : "no" }
     function both(text: string, on: bool): string { return text + (on ? " yes" : " no") }

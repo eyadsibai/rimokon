@@ -6,7 +6,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strings"
 )
 
 // commands are rimokon's own that the windows have run. The rest change the setup, or are for a terminal. A window that
@@ -17,14 +16,12 @@ var commands = []string{"apps", "cast", "library", "log", "move", "mute", "palet
 // Allowed says whether the windows may have rimokon run this command.
 func Allowed(command string) bool { return slices.Contains(commands, command) }
 
-// variables are how those end that the windows set for a command: whether the TV may ask to be paired, and how long ago
-// the button was pressed.
-var variables = []string{"_NO_PAIRING", "_PRESS"}
+// variables are those that the windows set for a command: whether the TV may ask to be paired, and how long ago the
+// button was pressed.
+var variables = []string{"RIMOKON_NO_PAIRING", "RIMOKON_PRESS"}
 
 // MaySet says whether the windows may set this variable for a command.
-func MaySet(name string) bool {
-	return slices.ContainsFunc(variables, func(end string) bool { return strings.HasSuffix(name, end) })
-}
+func MaySet(name string) bool { return slices.Contains(variables, name) }
 
 // desktopCommands are the questions the windows ask the desktop itself, by how their command line starts.
 var desktopCommands = [][]string{
@@ -66,9 +63,7 @@ func (b *bridge) allowed(argv []string) bool {
 		return false
 	}
 	switch argv[0] {
-	case "cast":
-		return true
-	case "rimokon", "beam":
+	case "rimokon":
 		word := commandWord(argv[1:])
 		return Allowed(word) || b.isScene(word)
 	case "sh": // a script of the app's own, by its file

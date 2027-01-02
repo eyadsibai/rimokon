@@ -144,10 +144,14 @@ func qtCalls(h *contract.Home) []string {
 	return all
 }
 
-// closed waits until the app has ended: its socket goes with it.
-func closed(h *contract.Home) {
+// closed waits until the app that ran has ended: its socket goes with it, and its lock stays.
+func closed(t *testing.T, h *contract.Home) {
+	t.Helper()
+	if locks, err := filepath.Glob(h.Path("run/rimokon-app/window-*.lock")); err != nil || len(locks) != 1 {
+		t.Errorf("the app's lock: %q, %v", locks, err)
+	}
 	h.Until("the app's end", func() bool {
-		sockets, err := filepath.Glob(h.Path("run/beam-app/window-*.sock"))
+		sockets, err := filepath.Glob(h.Path("run/rimokon-app/window-*.sock"))
 		return err == nil && len(sockets) == 0
 	})
 }
@@ -165,7 +169,7 @@ func TestWithoutQuickshellQtOpensTheWindows(t *testing.T) {
 	h.Beam("gui").Want(0, "", "")
 	h.Beam("remote", "--window", "--toggle").Want(0, "", "")
 	h.Beam("cast", "--window", "--toggle").Want(0, "", "")
-	closed(h)
+	closed(t, h)
 	want := []string{"start shell.qml remote", "open remote", "request remote den", "open cast", "toggle remote", "toggle cast"}
 	if got := qtCalls(h); !slices.Equal(got, want) {
 		t.Errorf("Qt was asked %q, not %q", got, want)
@@ -192,7 +196,7 @@ func TestWithoutQuickshellTwoStartsOpenOneApp(t *testing.T) {
 	// Each is open: a toggle closes it
 	h.Beam("remote", "--window", "--toggle").Want(0, "", "")
 	h.Beam("cast", "--window", "--toggle").Want(0, "", "")
-	closed(h)
+	closed(t, h)
 }
 
 func TestWithoutQuickshellThePaletteOpensToo(t *testing.T) {

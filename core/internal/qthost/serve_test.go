@@ -96,7 +96,7 @@ func (h *home) pids() []int {
 
 // left are the files that the app has in its runtime folder.
 func (h *home) left() []string {
-	entries, _ := os.ReadDir(filepath.Join(h.dir, "run/beam-app"))
+	entries, _ := os.ReadDir(filepath.Join(h.dir, "run/rimokon-app"))
 	var names []string
 	for _, e := range entries {
 		names = append(names, regexp.MustCompile(`[0-9a-f]{12}|[0-9]+$`).ReplaceAllString(e.Name(), "N"))
