@@ -44,7 +44,7 @@ func TestInventoryPreservesProcessSelection(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("BEAM_NO_DISCOVERY", "1")
 	environment := config.NewDict()
-	for _, key := range []string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_SONOS", "BEAM_TV_KIND", "BEAM_TV_HOST", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "CAST_HOST", "CECTV_ADAPTER"} {
+	for _, key := range append([]string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_SONOS", "BEAM_TV_KIND", "BEAM_TV_HOST"}, config.AddressVariables()...) {
 		t.Setenv(key, "original")
 		environment.Set(key, "settings")
 	}

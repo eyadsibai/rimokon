@@ -171,8 +171,9 @@ func (d *mqttTarget) capabilities(s, rec *config.Dict) ([]mqtt.Field, error) {
 		}
 		if facts.Remote {
 			add("power", "switch")
-			if config.LinkedSpeaker(rec) == "" {
-				audio(!facts.NoLevel)
+			// One that never says its level doesn't say whether it's muted either: a switch would only guess.
+			if config.LinkedSpeaker(rec) == "" && !facts.NoLevel {
+				audio(true)
 			}
 		}
 		if facts.SaysApp {
