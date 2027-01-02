@@ -220,6 +220,7 @@ func asleep(t *testing.T, kind, settings string) *home {
 		}
 		h.settings("keys/androidtv-cert.pem", string(cert))
 		h.settings("keys/androidtv-key.pem", string(key))
+		h.settings("keys/den.androidtv-fingerprint", strings.Repeat("1f", 32)) // the TV's, which pairing saves
 	}
 	return h
 }
@@ -362,7 +363,7 @@ func TestWake_ATimersOn(t *testing.T) {
 }
 
 func TestWake_HomeAssistantsOn(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			h.shared(`{"kind":"tv","name":"den"}`)
