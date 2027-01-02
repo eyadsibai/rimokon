@@ -32,11 +32,15 @@ func mkdir(t *testing.T, path string) {
 }
 
 func privateEnv(home, path string) []string {
-	return []string{"PATH=" + path, "HOME=" + home, "TMPDIR=" + home,
+	env := []string{"PATH=" + path, "HOME=" + home, "TMPDIR=" + home,
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"), "BEAM_NO_DISCOVERY=1"}
+	if fonts := os.Getenv("FONTCONFIG_FILE"); fonts != "" { // other fonts than this computer's: CI has DejaVu alone
+		env = append(env, "FONTCONFIG_FILE="+fonts)
+	}
+	return env
 }
 
 func installCommand(t *testing.T) string {
