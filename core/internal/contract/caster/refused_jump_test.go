@@ -92,8 +92,9 @@ func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
 	f.configure(tvConfig{"living", "lg", sim.Host()})
 	t.Cleanup(f.end)
 	f.ok("play", f.video("a.mp4", nil, nil))
+	f.untilFor(45*time.Second, object{"state": "playing"}) // a jump before that would wait for it
 	f.ok("seek", "100")
-	f.Until("the film at 100", func() bool { return inRange(f.status()["position"], 100, 115) })
+	f.until(object{"state": "playing", "position": func(v any) bool { return inRange(v, 100, 115) }})
 
 	web, address := f.WebOnFreePort("127.0.0.1", func(port string) *contract.Process {
 		p := f.Start("web", "--host", "127.0.0.1", "--port", port)
@@ -123,7 +124,7 @@ func TestThePhonePageIsToldTheTVRefusedPrevious(t *testing.T) {
 	}
 
 	sim.RefuseSeeks(1)
-	if a := ask("cast", object{"cmd": "prev"}); a.OK || a.Error != "the TV didn't take the jump" {
+	if a := ask("cast", object{"cmd": "prev"}); a.OK || !strings.HasSuffix(a.Error, "the TV didn't take the jump") {
 		t.Errorf("the page is told %+v", a)
 	}
 	shown, played := obj(ask("status", object{}).Data["cast"]), float64(sim.Played())

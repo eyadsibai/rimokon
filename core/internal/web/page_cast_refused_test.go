@@ -21,7 +21,7 @@ func TestPage_SaysTheTVRefusedPrevious(t *testing.T) {
 	text := pageText(t)
 	code := pageSection(t, text, "function toast(", "function buzz()") + pageSection(t, text, "async function api(", "// An error in this page") +
 		pageSection(t, text, "async function act(", "function el(tag") + pageSection(t, text, "function el(tag", "let switching") +
-		pageSection(t, text, "// ---- the cast", "// ---- end of the cast") + pageSection(t, text, `document.addEventListener("click", (e) => {`, `$("demo-sample")`)
+		pageSection(t, text, "// ---- the cast", "// ---- end of the cast") + pageSection(t, text, "document.addEventListener(\"click\", (e) => {\n", `$("demo-sample")`)
 	const before = pageCard + `
 let demoEnded = false, toastTimer = 0, view = 0, state = {}, pressed, refuses = true, at = 100;
 const demo = false, asked = [], timers = [];
