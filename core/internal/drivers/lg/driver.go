@@ -30,6 +30,7 @@ func init() {
 	device.Register("lg", device.Kind{New: New, PairWords: pairWords, Searched: true, WakeOnLAN: true, Activities: true,
 		Ports: []int{3001, 3000}, LatePlayer: true,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
+		Older:  "An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to.",
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
 		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true, PipePlays: true,
 		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,

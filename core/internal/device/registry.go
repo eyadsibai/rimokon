@@ -101,6 +101,10 @@ type Kind struct {
 	// for a TV without such a port.
 	InfoPort int
 
+	// Older is what's true of this maker's TVs from before the kind, for somebody who named the kind by hand
+	// (rimokon setup --kind) and whose TV refuses its Ports: "" when there's nothing to say.
+	Older string
+
 	// Name is what people call it. SetupWords say what Rimokon can do with one, in setup's list: ""
 	// for casting only.
 	Name, SetupWords string

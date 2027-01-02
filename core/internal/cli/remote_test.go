@@ -33,8 +33,20 @@ func TestRemoteSetupStaysAtOneHost(t *testing.T) {
 		return nil, false, nil
 	}
 	code, _, errout, _ := runBeam(t, "setup", "--remote", "127.0.0.1", "--kind", "lg")
-	if code == 0 || !strings.Contains(errout, "didn't answer") || configNow(t) != "" {
+	if code == 0 || !strings.Contains(errout, "couldn't connect to 127.0.0.1") || configNow(t) != "" {
 		t.Fatalf("exit %d %s %s", code, errout, configNow(t))
+	}
+}
+
+// A kind that has no port to try can't be named by hand, and isn't among those to choose from.
+func TestRemoteSetupOffersTheKindsItTakes(t *testing.T) {
+	for _, kind := range []string{"dlna", "cec", "toaster"} {
+		setupBox(t, "")
+		code, _, errout, _ := runBeam(t, "setup", "127.0.0.1", "--kind", kind)
+		if code == 0 || !strings.Contains(errout, "choose a network TV kind from: ") || !strings.Contains(errout, "roku, samsung. ") ||
+			strings.Contains(errout, "dlna") || strings.Contains(errout, "cec") {
+			t.Errorf("%s: exit %d %s", kind, code, errout)
+		}
 	}
 }
 
