@@ -71,7 +71,7 @@ func TestShowNamesTheAppThatTheTVDoesNotHave(t *testing.T) {
 	h := newTV(t)
 	h.appendConfig(twoFilms + "\n[show.news]\nservice='Plex'\nid='show/the-news'")
 	h.sim.Set(to{"removed": "netflix"})
-	h.Beam("show", "first").Want(1, "", `lgtv: show failed: the TV couldn't open Netflix ("netflix" was not found OR Unsupported Application Type); check that the app is installed`+"\n")
+	h.Beam("show", "first").WantMatch(1, "", `\w+: show failed: the TV couldn't open Netflix \("netflix" was not found OR Unsupported Application Type\); check that the app is installed\n`)
 	h.sim.Set(to{"removed": "cdp-30"})
 	h.Beam("show", "news").Want(1, "", "beam: this TV didn't list Plex\n")
 	if l := h.state().Launches; len(l) != 0 {

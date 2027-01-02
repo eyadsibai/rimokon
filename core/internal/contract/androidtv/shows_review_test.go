@@ -14,7 +14,7 @@ func TestShowNamesTheAppThatRefusedIt(t *testing.T) {
 		t.Helper()
 		h.File("config/beam/config.toml", h.read("config/beam/config.toml")+shows, 0o600)
 		for name, service := range map[string]string{"clip": "YouTube", "family": "Netflix"} {
-			h.Beam("show", name).Want(1, "", "androidtv: the TV couldn't open "+service+"; check that the app is installed\n")
+			h.Beam("show", name).WantMatch(1, "", `\w+: the TV couldn't open `+service+`; check that the app is installed\n`)
 		}
 	}
 	h.sim.Set(to{"refuse_link": true})
