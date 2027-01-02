@@ -35,6 +35,7 @@ type panelLook struct {
 	Ragged     []string           // the words that don't begin on the side that's read first, or aren't read in their order
 	Starts     map[string]float64 // how far each word begins from the side that's read first
 	RTL        bool               // the shell is in a language that's read from the right
+	Over       []string           // the words that lie over something else that can be pressed, or outside the panel
 	Awake      bool               // the computer is kept from going idle
 }
 
@@ -362,6 +363,17 @@ ShellRoot {
                                 && item.effectiveHorizontalAlignment !== (Commons.I18n.rightToLeft ? Text.AlignRight : Text.AlignLeft) || !inOrder(item.text))
                 .map(item => item.text).concat(inOrder(tip) ? [] : [tip])
   }
+  function overlaps(panel, words, stops) {
+    let box = (item, width) => item.mapToItem(panel, item.effectiveHorizontalAlignment === Text.AlignRight ? item.width - width : 0, 0, width, item.height)
+    return words.filter(word => {
+      let its = box(word, Math.min(word.width, word.paintedWidth)), around = []
+      for (let it = word; it; it = it.parent) around.push(it)
+      return its.x < -1 || its.x + its.width > panel.width + 1 || stops.some(stop => {
+        let other = box(stop, stop.width)
+        return around.indexOf(stop) < 0 && its.x + its.width > other.x + 1 && other.x + other.width > its.x + 1 && its.y + its.height > other.y + 1 && other.y + other.height > its.y + 1
+      })
+    }).map(word => word.text)
+  }
   function starts(panel, words) {
     let found = ({})
     for (let item of words) {
@@ -466,7 +478,7 @@ ShellRoot {
                  Texts: words.map(item => item.text), Cut: words.filter(item => item.truncated).map(item => item.text),
                  Stops: stops.filter(item => item.enabled).map(item => item.stop), Off: stops.filter(item => !item.enabled).map(item => item.stop),
                  At: panel ? panel.at : "", Walked: walked, Said: asking.answer, Faint: faint(inside), Ragged: ragged(words, icon ? icon.tooltipText : ""),
-                 Starts: starts(panel, words), RTL: Commons.I18n.rightToLeft,
+                 Starts: starts(panel, words), Over: panel ? overlaps(panel, words, stops) : [], RTL: Commons.I18n.rightToLeft,
                  Awake: shell.panels().some(it => Array.from(it.data).some(held => String(held).indexOf("IdleInhibitor") >= 0 && held.enabled && held.window !== null)) }
     let now = wanted[0]
     if (++waited === 200) console.log("still waiting to " + now + ", with " + JSON.stringify(look))

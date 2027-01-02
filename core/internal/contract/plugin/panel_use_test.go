@@ -145,6 +145,9 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 				if got := strings.Join(l.Off, " "); got != h.not {
 					t.Errorf("%s: shows %q that can't be pressed, want %q", h.name, got, h.not)
 				}
+				if len(l.Over) > 0 {
+					t.Errorf("%s: %q lie over something else", h.name, l.Over)
+				}
 				if len(l.Cut) > 0 {
 					t.Errorf("%s: no room for %q", h.name, l.Cut)
 				}
