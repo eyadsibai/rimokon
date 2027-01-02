@@ -414,6 +414,7 @@ type Sim struct {
 	dlnaReadyAt  time.Time       // renderer availability after a full wake
 	audioReadyAt time.Time       // audio write availability after wake
 	loading      loading         // the load under way (Options.LoadTransition)
+	titled       string          // what the video its renderer was given last is called (Titled)
 	played       map[string]bool // the videos its renderer has been told to play, by file name
 	noSeeks      int             // it refuses so many more (RefuseSeeks)
 	noLoads      int             // and doesn't take so many videos (FailLoads)
@@ -833,6 +834,14 @@ func (s *Sim) Played() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.player.State().Position
+}
+
+// Titled is what the video that its renderer was given last is called, by what came with it: an LG shows that as the
+// video starts. "" for one that came without a title.
+func (s *Sim) Titled() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.titled
 }
 
 // DemoBytes is the number of media bytes actually read in the demo.

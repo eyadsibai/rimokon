@@ -65,6 +65,7 @@
   "service.action.scene": "مشهد: %1",
   "service.action.move": "النقل إلى %1",
   "service.moving": "يستمر %1 إلى أن يبدأ العرض هناك",
+  "service.moved": "يُعرض الآن على %1",
   "service.action.receiverOff": "جارٍ إطفاء %1",
   "service.action.receiverOn": "جارٍ تشغيل %1",
   "service.action.screenOff": "جارٍ إيقاف الشاشة",

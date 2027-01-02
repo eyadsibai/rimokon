@@ -95,6 +95,8 @@ Process {
           // Back on: a pointer socket opened in standby (or Screen Off) is dead, so start afresh
           if (wasDark && !tvOff && !screenOff) { waking = false; wakeGiveUp.stop(); restarting = true; pipe.running = false }
         }
+        // Another app is in front. Its name comes with a look at the TV, and the next one may be seconds away
+        if (m.grid !== undefined && (m.grid || "") !== remote.typing.tvGrid) svc.refresh()
         remote.typing.hear(m)
         // The TV's own volume, changed on the TV: never a linked speaker's
         if (m.volume !== undefined && connected && !rebinding) svc.applyTvVolume(m.volume, m.muted === true)

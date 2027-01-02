@@ -227,6 +227,12 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		default:
 			status, reply = s.player.Do(action, body)
 		}
+		if action == "SetAVTransportURI" && status == 200 {
+			s.titled = ""
+			if m := titleElement.FindStringSubmatch(html.UnescapeString(simkit.Arg(body, "CurrentURIMetaData"))); m != nil {
+				s.titled = html.UnescapeString(m[1])
+			}
+		}
 		s.transition(action, body, from, status, &reply)
 		if starts && status == 200 && s.opts.Bar > 0 {
 			s.barGoes = time.Now().Add(s.loading.playing(s.load()) + s.opts.Bar)
@@ -425,7 +431,10 @@ func (s *Sim) transition(action, body, from string, status int, reply *string) {
 	}
 }
 
-var durationAttr = lazy.Pattern(`duration="([^"]+)"`)
+var (
+	durationAttr = lazy.Pattern(`duration="([^"]+)"`)
+	titleElement = lazy.Pattern(`<dc:title>([^<]*)</dc:title>`)
+)
 
 var (
 	digits      = lazy.Pattern(`^[0-9]+$`)

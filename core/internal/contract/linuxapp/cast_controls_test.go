@@ -515,3 +515,17 @@ func TestAVideoCanBeStartedOver(t *testing.T) {
 		})
 	}
 }
+
+// Under a TV's name the caster says what that TV is doing. It once called every one of them "Living-room TV" there.
+func TestTheCasterSaysWhatTheTVIsDoing(t *testing.T) {
+	t.Parallel()
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			s := newControls(t, "LANGUAGE="+lang)
+			idle := appWords(t, lang)["cast.state.idle"].(string)
+			s.sees("cast", "a TV that does nothing", func(l looked) bool { return l.text("living room") && l.text(idle) })
+			s.quit()
+		})
+	}
+}

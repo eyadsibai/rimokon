@@ -115,6 +115,7 @@ Item {
   readonly property int queueLength: cs.queue ? cs.queue.length : 0
   // The TV that has the cast, when it's not the one controlled here. An older caster doesn't say.
   readonly property string castElsewhere: cs.tv && target && cs.tv !== target ? String(cs.tv) : ""
+  readonly property bool castsHere: casting && castElsewhere === ""
   readonly property bool hasNext: cs.index + 1 < queueLength
 
   readonly property int refreshIntervalSec: {
@@ -462,17 +463,20 @@ Item {
   readonly property var moveTargets: canControlTV && !speakerMode && target !== "" && (tvOn || tv.on !== false) ? tvs.filter(function(t) { return t.id !== target }) : []
   property string moveSaid: ""        // while one runs, and how it went for a while: too long for one line
   property bool moveFailed: false
+  property string movesCast: ""       // where a cast is moving to: our own words say that it plays there
   function moveTo(id) {
     if (!moveTargets.some(function(t) { return t.id === id })) return
     if (!run(["move", "=" + id], strings.t("service.action.move").arg(tvLabel(id)), "move")) return
     moveClear.stop()
     moveFailed = false
+    movesCast = castsHere ? tvLabel(id) : ""
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
   function moveEnded(code, said, warned) {
     var lines = String(said || "").trim().split("\n")
     moveFailed = code !== 0
-    moveSaid = lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    moveSaid = !moveFailed && movesCast !== "" ? strings.t("service.moved").arg(movesCast)
+      : lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
     if (warned) moveSaid += "\n" + warned
     moveClear.restart()
   }
