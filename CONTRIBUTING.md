@@ -158,27 +158,32 @@ The Go contracts and native unit packages contain the former standalone test cas
 
 From `core`, in the same sealed strict environment as above, use `go run ./cmd/contract-shards linux list normal caster-1` to see a caster assignment and `go run ./cmd/contract-shards linux run normal caster-1` to execute it (with the absolute packaged `RIMOKON_BIN`). Select `loopback` and set `RIMOKON_TEST_ONE_LOOPBACK=1` to use the single-address assignment. `caster` runs both groups at once, and `other` runs every non-caster package without a test-name filter. `linux list race contracts` and `linux list race rest` show the two parts of the `go` job, which between them have every package of the module. The macOS contract planner continues to assign whole packages.
 
-CI job times vary with runner load, caches and mirrors. The following are approximate runner times from the [22 December 2026 main CI run](https://github.com/eyadsibai/rimokon/actions/runs/51038894081), its [preceding run](https://github.com/eyadsibai/rimokon/actions/runs/51037797376) and the [nightly run](https://github.com/eyadsibai/rimokon/actions/runs/50956378704), before later sharding changes, but for the `go` and contract jobs, whose times before and after they were divided anew are in [#742](https://github.com/eyadsibai/rimokon/issues/742). They exclude queue time.
+CI job times vary with runner load, caches and mirrors. The table has the jobs' own times, without the wait for a runner, in seven runs of main from 25 December 2026 to 1 January 2027 ([51750823534](https://github.com/eyadsibai/rimokon/actions/runs/51750823534), [51812576710](https://github.com/eyadsibai/rimokon/actions/runs/51812576710), [51824536350](https://github.com/eyadsibai/rimokon/actions/runs/51824536350), [51832426990](https://github.com/eyadsibai/rimokon/actions/runs/51832426990), [51840956468](https://github.com/eyadsibai/rimokon/actions/runs/51840956468), [51852884708](https://github.com/eyadsibai/rimokon/actions/runs/51852884708) and [53205963302](https://github.com/eyadsibai/rimokon/actions/runs/53205963302)). Those of the Mac, Homebrew and arm64 jobs are from the nightly runs of 28 December to 1 January ([52211433585](https://github.com/eyadsibai/rimokon/actions/runs/52211433585), [52436624973](https://github.com/eyadsibai/rimokon/actions/runs/52436624973), [52664893328](https://github.com/eyadsibai/rimokon/actions/runs/52664893328), [52888189442](https://github.com/eyadsibai/rimokon/actions/runs/52888189442) and [53077400188](https://github.com/eyadsibai/rimokon/actions/runs/53077400188)).
 
-| Job | Observed runner time |
+| Job | Time |
 |---|---|
-| `plan`, `test`, `macos` gates | Seconds |
-| `checks`, `go-minimum` | 2–3 min, about 1 min respectively |
-| `release-arm64` | 9–10 min |
-| `e2e` | 11–13 min |
-| `distros` | 1–4 min per image |
-| `nix` | About 30 min, worked out from a 64 min run on main after its slowest step went from 49 to 14 min; 1 min on the nightly |
-| `macos-unit`, `macos-contract-go` | 1–27 min and 11–18 min per shard, respectively, before rebalancing |
-| `macos-app`, `homebrew` | About 2 min each |
+| `plan`, `test`, `macos` gates, `raycast-tests` | Seconds |
+| `go-minimum` | 1 min |
+| `distros` | 1–2 min per image |
+| `checks`, `linux-app` | 3–4 min |
+| `contract-go` | `caster` 8–11 min, `other` 9–13 min |
+| `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
+| `go` | `contracts` and `rest` 12–17 min each |
+| `e2e` | 10–15 min |
+| `nix` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs |
+| `release-arm64` | 18–19 min |
+| `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
+| `macos-contract-go` | 21–27 min per shard |
+| `macos-app` | 2–3 min |
+| `homebrew` | 4–8 min |
 
-The caster package alone was measured on 23 December 2026 against main `57a69d77`, then with the two caster parts. Both runs used the same release-style executable, Go 1.27.4, FFmpeg/ffprobe n9.1, yt-dlp 2026.12.12, strict simulator-only tests and three shared CPUs at nice 19. The two parts ran concurrently in separate sealed environments with independent loopback leases, as on independent hosted runners. The measured command was `go test -json -count=1 -timeout 25m`; both parts used the planner's exact test-name assignments.
+A push to main took 34 to 44 min in these runs, and `nix` was the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
 
-| Caster mode | Unsplit package time | Part 1 | Part 2 | Elapsed wall, before → after |
-|---|---:|---:|---:|---:|
-| Normal | 575.7 s | 283.9 s | 288.1 s | 579 s → 290 s |
-| One loopback address | 556.8 s | 274.8 s | 274.9 s | 557 s → 276 s |
+The caster's tests take the longest of any package. Their two parts are divided by the times in [caster_timings.go](core/cmd/contract-shards/caster_timings.go). That list also says why a slow test is slow, and how to measure again. Add a new test's time to it: until then the test counts as a minute, and when one in twenty has no time, a check fails. In run 53205963302 the parts took 527 and 563 s with the packaged program, where Go stops a package after 600 s, and 478 and 485 s with one loopback address.
 
-Every one of the 156 original top-level tests and all their subtests had the same outcome before and after. The new clock-observation test passed in both modes. The 11 single-address skips remained exactly the same. No production timeout was changed. The measured reduction is about half of the isolated caster package's elapsed wall time. On [main's earlier hosted run](https://github.com/eyadsibai/rimokon/actions/runs/51206844833), the caster took 548.8 s in normal contracts and 1764.0 s in one-loopback contracts, where it also waited for other packages' fixed-port leases. Since then the lease is for one network: on Linux each package's tests have a network of their own, so only tests of the same package wait for each other. On a Mac, all of a user's runs still take turns.
+Most of that time is waiting, for a TV or for the caster's own clock. So give a new test that waits `atOnce(t)`, which has it run beside the others, and load the videos that it isn't about with `quickLoad` (both are in [fixture_test.go](core/internal/contract/caster/fixture_test.go)). On a developer's computer, that took the package's tests from 1087 s in a row to 869 s ([#742](https://github.com/eyadsibai/rimokon/issues/742)).
+
+Tests that need the same port on the same address take turns. On Linux that's only tests of the same package, as each package's tests have a network of their own. On a Mac, all of a user's runs take turns.
 
 On slow mirror days the E2E apt step alone has taken 8–12 min ([#686](https://github.com/eyadsibai/rimokon/issues/686)). Its job allows 30 min, with a separate 15 min limit on the simulator tests so package preparation does not consume their time. The tests run sealed against simulators. Ubuntu package acquisition has a shared six-minute budget for list updates, downloads and retries; offline configuration has a separate three-minute limit on the disposable runner. Failed acquisition never falls through to a networked install. The media-tool steps restore complete `.deb` files from an Actions cache keyed by the Ubuntu release, architecture, sources, UTC day, job and package-version inventory. A daily key refresh allows changed repository package versions to populate the immutable cache. The restore first looks for the same source inventory, then the same distribution, release and architecture. This lets different Ubuntu mirrors share packages across jobs while each installer checks restored bytes against SHA256 values from its own fresh authenticated apt plan. Restored candidates are separated from the save path. Only verified archives from that plan are published. A job that skips installation because its media tools are already present publishes no restored archives. Partial downloads survive retries within the same step. A package that cannot be installed still fails the step by name. The Go, contract, E2E, ARM64 pre-release and emulated-TV media-tool steps allow at most 12 minutes, including subsequent offline configuration. The tag-release job uses the bounded helper as well.
 
