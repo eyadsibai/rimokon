@@ -13,6 +13,9 @@ set -euo pipefail
 new=$1
 [[ -f $new ]]
 scratch=$(mktemp -d)
+# The checkout may belong to another user, as on GitHub. What lets git read it then is in the settings of the home folder
+# this was started with, which the next line leaves.
+export GIT_CONFIG_GLOBAL="${GIT_CONFIG_GLOBAL:-$HOME/.gitconfig}"
 export HOME="$scratch/home" XDG_CONFIG_HOME="$scratch/home/.config" XDG_STATE_HOME="$scratch/home/.local/state" RIMOKON_NO_DISCOVERY=1
 
 fail() {
