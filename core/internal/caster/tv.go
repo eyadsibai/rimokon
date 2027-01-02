@@ -573,6 +573,12 @@ func (c *castScreen) others() bool {
 	return py.Truthy(answer.Get("others"))
 }
 
+// standby is whether the device says that its TV is off. A load would turn it on.
+func (c *castScreen) standby() bool {
+	answer, _ := c.ask(10*time.Second, "standby")
+	return py.Truthy(answer.Get("standby"))
+}
+
 func (c *castScreen) pause()                       { c.ask(castWait, "pause") }
 func (c *castScreen) answers(context.Context) bool { return !c.s.Gone() }
 func (c *castScreen) close()                       { c.s.Close() }
@@ -827,7 +833,16 @@ func (f *finder) find(ctx context.Context, was tv, note func(string)) (*tv, erro
 				note("Waiting for the TV's player…")
 			} else {
 				note("Waking the TV…")
-				f.beam(ctx, t.name, "", 15*time.Second, "tv", "on")
+				away, wait := remoteReceiver(t.name, t.host), 15*time.Second
+				if away {
+					wait = wakeAway
+				}
+				if woken := f.beam(ctx, t.name, "", wait, "tv", "on"); away && !woken {
+					if ctx.Err() != nil {
+						return nil, ctx.Err()
+					}
+					return nil, errAwayOff // no use in waiting for it
+				}
 			}
 			// An LG's SSAP can answer tens of seconds before its DLNA renderer.
 			// Wait for the renderer within a single deadline after the wake.

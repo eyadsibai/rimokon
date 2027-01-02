@@ -40,7 +40,8 @@ func TestRelocation187FollowsTheSavedLG(t *testing.T) {
 			h := newHome(t)
 			before := "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '" + old + "'\nmac = '" + lg.DefaultMAC + "'\n"
 			h.write(before)
-			devices := []contract.Device{tv("lg", lgIP)}
+			// Only the name leads to it: the answer to the search, which may be quicker, comes too late
+			devices := []contract.Device{tv("lg", lgIP, "late=1m")}
 			if tc.occupied {
 				devices = append(devices, tv("lg", old, "deny"))
 			}

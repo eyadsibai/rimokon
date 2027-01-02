@@ -57,6 +57,9 @@ const (
 	rmImeKeyInject   = 20
 	rmImeBatchEdit   = 21
 	rmImeShowRequest = 22
+	rmVoiceBegin     = 30
+	rmVoicePayload   = 31
+	rmVoiceEnd       = 32
 	rmStart          = 40
 	rmSetVolumeLevel = 50
 	rmAppLinkLaunch  = 90
@@ -85,7 +88,8 @@ const (
 	FeatureAppLink = 1 << 9
 
 	// ClientFeatures is what this client asks for: androidtvremote2's set with the IME on
-	// and voice off, as the Python androidtv runs it (615).
+	// and voice off, as the Python androidtv runs it (615). Voice is for Client.Voice: with it
+	// the SEARCH key has the TV listen, and no longer opens its search page.
 	ClientFeatures = FeaturePing | FeatureKey | FeaturePower | FeatureVolume | FeatureAppLink | FeatureIME
 )
 

@@ -18,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/planning"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // HasPlanFlag recognizes an intended offline request, even when the flag
@@ -111,6 +112,12 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 		}
 		if device.About(kind).NoNetwork && t.AddressSource != config.CastAddressVariable {
 			t.Capability, t.Mode, t.Reason = "unsupported", "skipped", "HDMI-CEC cannot receive cast media"
+			plan.Targets = append(plan.Targets, t)
+			plan.Refuse(t.Reason)
+			return plan, 1
+		}
+		if why := refusedAway(tv, planning.ValueAfterExport(snapshot, t.AddressSource), inputs, flags); why != nil {
+			t.Capability, t.Mode, t.Reason = "unsupported", "skipped", why.Error()
 			plan.Targets = append(plan.Targets, t)
 			plan.Refuse(t.Reason)
 			return plan, 1
@@ -236,6 +243,21 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 		}
 	}
 	return plan, 0
+}
+
+// refusedAway is why the selected TV can't take what's to be cast, if it's on a remote route: at the address given
+// by a variable, or else at its own. To find that out sends nothing.
+func refusedAway(tv *config.Dict, host string, inputs []string, flags map[string]bool) error {
+	if host == "" && tv != nil {
+		host = tv.Value("host")
+	}
+	switch {
+	case host == "" || !route.To(host, savedRoute(tv, host)).Remote():
+		return nil
+	case flags["--library"]:
+		return route.ErrMedia
+	}
+	return takenAway(inputs, tv, flags["--transcode"], flags["--audio"])
 }
 
 func offlineTarget(tv *config.Dict, kind string) Target {

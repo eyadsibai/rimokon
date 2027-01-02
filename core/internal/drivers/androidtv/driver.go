@@ -34,15 +34,16 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func init() {
-	device.Register("androidtv", device.Kind{New: New, PairWords: pairWords, DirectedWake: true, WakeOnLAN: true,
+	device.Register("androidtv", device.Kind{New: New, PairWords: pairWords, WakeOnLAN: true,
 		Ports: []int{apiPort}, PortFields: []string{"api_port", "pair_port"}, Cast: device.ByCastField,
 		Name: "Android TV", SetupWords: "Android/Google TV: full control", SharedKeys: []string{certPEM, keyPEM}, Identity: identityFile,
 		Moonlight: moonlightPkg, Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, OpensApps: true, AppID: packageRe, ClosesApps: true, SaysApp: true,
-		Seeks: true, OpensLinks: true, TypesText: true, Screenshots: true, QuickPipe: true, InputNumbers: true, Commands: []string{"adb", "moonlight"},
+		Seeks: true, OpensLinks: true, TypesText: true, Listens: true, Screenshots: true, QuickPipe: true, InputNumbers: true, Commands: []string{"adb", "moonlight"},
 		YouTube: true, TitleLink: canLinkTitle, NetworkDebugging: true, Players: []string{"com.google.android.apps.mediashell"}})
 }
 
@@ -211,7 +212,7 @@ func unreachable(h, why string, err error) error {
 		why = "no answer"
 	}
 	return device.Wrap(device.ErrUnreachable,
-		fmt.Sprintf("TV at %s not reachable (%s). Is it on? Try: rimokon on", h, why), err)
+		route.Lost(h, fmt.Sprintf("TV at %s not reachable (%s). Is it on? Try: rimokon on", h, why)), err)
 }
 
 // why is what a failed connection says, in androidtvremote2's words where the Python tool
@@ -243,9 +244,12 @@ func (d *Driver) ConnectForStatus(ctx context.Context) (device.Session, error) {
 }
 
 // open connects to the TV, within connectWait, wherever it is now (find).
-func (d *Driver) open(ctx context.Context) (s *session, err error) {
+func (d *Driver) open(ctx context.Context) (*session, error) { return d.openFor(ctx, false) }
+
+// openFor is open, for talking to the TV or for everything else.
+func (d *Driver) openFor(ctx context.Context, voice bool) (s *session, err error) {
 	err = d.find(ctx, func(h string, wait time.Duration) (err error) {
-		s, err = d.openTo(ctx, h, h, connectWait, wait)
+		s, err = d.openTo(ctx, h, h, connectWait, wait, voice)
 		return err
 	})
 	if err != nil {
@@ -255,13 +259,14 @@ func (d *Driver) open(ctx context.Context) (s *session, err error) {
 }
 
 func (d *Driver) openAt(ctx context.Context, h string, wait time.Duration) (*session, error) {
-	return d.openTo(ctx, h, h, wait, 0)
+	return d.openTo(ctx, h, h, wait, 0, false)
 }
 
 // openTo connects to the TV at h, as androidtv's TV(): the certificate, the ports; then the connection
 // within wait, and which TV it is; then a moment's pause. addr is where to connect: h, or the address
-// a session found for that name. The TV has dialWait to take the connection (0: wait).
-func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time.Duration) (*session, error) {
+// a session found for that name. The TV has dialWait to take the connection (0: wait). voice asks the TV
+// to listen to what's said here too (Talk).
+func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time.Duration, voice bool) (*session, error) {
 	tighten()
 	c, err := d.client()
 	if err != nil {
@@ -272,10 +277,10 @@ func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time
 		return nil, err
 	}
 	s := &session{d: d, host: h, audioSettings: device.KeptAudioSettings()}
-	cctx, cancel := context.WithTimeout(ctx, wait)
+	cctx, cancel := route.WithTimeout(ctx, h, wait)
 	defer cancel()
 	rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: connecting", h)
-	c.DialWait, c.Check = dialWait, func(p remotev2.Peer) error { return d.theTV(h, p) }
+	c.DialWait, c.Check, c.Voice = dialWait, func(p remotev2.Peer) error { return d.theTV(h, p, voice) }, voice
 	r, err := c.Connect(cctx, net.JoinHostPort(addr, strconv.Itoa(api)), s.event)
 	if err != nil { // (the error is the network's or TLS's own words: nothing of the user's)
 		rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: the connection failed", err.Error())

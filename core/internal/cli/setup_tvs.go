@@ -51,12 +51,24 @@ func (b *beam) setUpTVs(ctx context.Context, tvs []discover.Device, s *config.Di
 	doubtful := contested(moves)
 	for _, i := range picked {
 		doubt := slices.Contains(doubtful, tvs[i].IP)
+		if !device.About(tvs[i].Kind).NoNetwork {
+			tvs[i].MAC = macOf(tvs[i].IP) // once: the one that the user is asked about is the one that's kept
+		}
+		if newMAC(s, as[i], tvs[i]) {
+			if moved[i] == nil {
+				moved[i] = &move{name: as[i], kind: tvs[i].Kind, from: tvs[i].IP, to: tvs[i].IP}
+			}
+			moved[i].ask = true
+		}
 		if moved[i] != nil {
 			yes, err := b.isMoved(ctx, *moved[i])
-			if err != nil {
+			switch {
+			case err != nil:
 				return nil, err
-			}
-			if !yes {
+			case !yes && moved[i].from == moved[i].to:
+				moved[i], doubt = nil, true
+				as[i], others[i] = "", append(others[i], as[i])
+			case !yes:
 				moved[i], doubt = nil, true
 				as[i], others[i] = savedAs(ctx, s, tvs[i], nil)
 			}
@@ -81,7 +93,7 @@ func (b *beam) setUpTVs(ctx context.Context, tvs []discover.Device, s *config.Di
 			return nil, err
 		}
 		names = append(names, name)
-		if moved[i] != nil && name == as[i] {
+		if moved[i] != nil && name == as[i] && moved[i].from != moved[i].to {
 			b.sayMoved(*moved[i])
 		}
 	}
@@ -152,16 +164,16 @@ func (b *beam) setUpTV(ctx context.Context, d discover.Device, as string, taken 
 	if err != nil {
 		return "", err
 	}
-	var replacementMAC string
+	var replaces bool
 	isNew := name == ""
 	if isNew {
-		if name, replacementMAC, err = b.askName(ctx, d, taken); err != nil {
+		if name, replaces, err = b.askName(ctx, d, taken); err != nil {
 			return "", err
 		}
 	}
 	err = b.orPutBack(ctx, name, d.IP, isNew, func() error {
-		if replacementMAC != "" {
-			return config.SetTVFields(d.Kind, name, "", config.Field{Key: "mac", Value: replacementMAC})
+		if replaces { // the MAC address seen before the question, or none: the one before it isn't this TV's
+			return config.SetTVFields(d.Kind, name, "", config.Field{Key: "mac", Value: d.MAC})
 		}
 		if isNew && device.About(d.Kind).ConfirmEndpoint {
 			return device.TVSetup().AddTV(name, d.Kind, d.IP, true)
@@ -170,7 +182,7 @@ func (b *beam) setUpTV(ctx context.Context, d discover.Device, as string, taken 
 	}, func() error {
 		b.current(name)
 		fmt.Fprintf(b.stderr, "setting up %s (%s) as %s\n", d.Name, d.IP, name)
-		if replacementMAC != "" {
+		if replaces {
 			// Pair afresh. The previous TV's key must not go to its replacement.
 			c := b.openTV(name)
 			if c == nil {
@@ -225,7 +237,7 @@ func (b *beam) oncePaired(ctx context.Context, d discover.Device, name string) e
 	return ctx.Err()
 }
 
-// learn has a TV that isn't paired known by its id from now on (device.Recogniser).
+// learn has a TV that isn't paired known by its id from now on (device.Learner).
 func (b *beam) learn(ctx context.Context, name string) {
 	s, err := config.Settings()
 	if err != nil {
@@ -236,10 +248,13 @@ func (b *beam) learn(ctx context.Context, name string) {
 	if err != nil {
 		return
 	}
-	if r, ok := drv.(device.Recogniser); ok {
-		r.Learn(ctx)
+	if l, ok := drv.(device.Learner); ok {
+		askWho(ctx, l)
 	}
 }
+
+// askWho is device.Learner's Learn; the unit tests have their own, for nothing is at the addresses they set up.
+var askWho = func(ctx context.Context, l device.Learner) { l.Learn(ctx) }
 
 // offerADB offers an Android TV's network debugging: optional, like LG's Developer Mode.
 func (b *beam) offerADB(ctx context.Context, d discover.Device, name string) error {

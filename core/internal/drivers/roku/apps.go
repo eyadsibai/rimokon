@@ -1,11 +1,14 @@
 package roku
 
 import (
+	"cmp"
 	"context"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -56,6 +59,12 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 			return a, nil
 		}
 	}
+	known := apps.Find(q)
+	if known != nil {
+		if i := slices.IndexFunc(list, func(a device.App) bool { return channelOf(known, a) }); i >= 0 {
+			return list[i], nil
+		}
+	}
 	var prefixes []device.App
 	for _, a := range list {
 		if q != "" && strings.HasPrefix(strings.ToLower(a.Name), q) {
@@ -73,22 +82,43 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 	if len(prefixes) > 1 {
 		return device.App{}, device.Errorf(device.ErrCantDo, "several Roku apps match; give the full name or ID")
 	}
+	if known != nil && known.Roku != "" {
+		return device.App{}, doesntHave(known.Label)
+	}
 	return device.App{}, device.Errorf(device.ErrCantDo, "no app matching the requested name or ID; see: rimokon tv apps")
 }
-func (s *session) launch(ctx context.Context, id string, query url.Values) error {
-	if !channelID.MatchString(id) || strings.HasPrefix(id, "tvinput.") {
+
+// channelOf says whether the Roku's channel a is this app. It can have another name there: Disney+ is
+// "Disney Plus". An app whose channel ID isn't known goes by its own other names.
+func channelOf(known *apps.App, a device.App) bool {
+	if known.Roku != "" {
+		return a.ID == known.Roku
+	}
+	return slices.ContainsFunc(known.Names(), func(name string) bool { return apps.Norm(name) == apps.Norm(a.Name) })
+}
+
+func doesntHave(app string) error {
+	return device.Errorf(device.ErrCantDo, "the TV doesn't have "+app)
+}
+
+func (s *session) launch(ctx context.Context, app device.App, query url.Values) error {
+	if !channelID.MatchString(app.ID) || strings.HasPrefix(app.ID, "tvinput.") {
 		return device.Errorf(device.ErrCantDo, "invalid Roku channel ID")
 	}
 	if _, err := s.currentReceiver(ctx); err != nil {
 		return err
 	}
-	return s.request(ctx, http.MethodPost, "/launch/"+url.PathEscape(id), query, nil)
+	err := s.request(ctx, http.MethodPost, "/launch/"+url.PathEscape(app.ID), query, nil)
+	if errors.Is(err, errNotThere) {
+		return doesntHave(cmp.Or(app.Name, app.ID))
+	}
+	return err
 }
 func (s *session) Launch(ctx context.Context, app device.App, params device.Params) error {
 	if len(params) > 0 {
 		return device.Unsupported("open an app with --params")
 	}
-	return s.launch(ctx, app.ID, nil)
+	return s.launch(ctx, app, nil)
 }
 func (s *session) NoLaunchParams()                        {}
 func (s *session) Quit(context.Context, device.App) error { return device.Unsupported("close apps") }
@@ -119,7 +149,7 @@ func (d *Driver) PlayYouTube(ctx context.Context, link string, _ func(string)) e
 		return err
 	}
 	defer opened.Close()
-	return opened.(*session).launch(ctx, "837", url.Values{"contentId": {video}, "mediaType": {"live"}})
+	return opened.(*session).launch(ctx, device.App{ID: "837", Name: "YouTube"}, url.Values{"contentId": {video}, "mediaType": {"live"}})
 }
 
 var inputByApp = map[string]device.Input{
@@ -179,6 +209,6 @@ func (s *session) OpenShow(ctx context.Context, t shows.Title) error {
 		return device.Unsupported("open that title")
 	}
 	kind, id := t.Parts()
-	app := apps.Find(t.Service)
-	return s.launch(ctx, app.Roku, url.Values{"contentId": {id}, "mediaType": {kind}})
+	app := device.App{ID: apps.Find(t.Service).Roku, Name: t.Service}
+	return s.launch(ctx, app, url.Values{"contentId": {id}, "mediaType": {kind}})
 }

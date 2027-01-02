@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func dumped(t *testing.T, name string) string {
@@ -65,7 +66,7 @@ func TestPlayingFrom(t *testing.T) {
 		speed               string
 		want                int
 	}{{3, 1000, 90500, "1.0", 11}, {3, 1000, 90500, "2.0", 21}, {2, 1000, 90500, "1.0", 1}, {3, 1000, 0, "1.0", 1},
-		{3, 1000, 200000, "1.0", 1}, {3, -5000, 0, "1.0", 0}} {
+		{3, 1000, 200000, "1.0", 1}} {
 		if p := one(session1("a.b", true, c.state, c.pos, c.updated, c.speed, "x"+none)); p == nil || p.Position != time.Duration(c.want)*time.Second {
 			t.Errorf("%+v: %+v", c, p)
 		}
@@ -207,9 +208,26 @@ func TestWhatIsntASessionsFirstLine(t *testing.T) {
 }
 
 func TestNumbersInADump(t *testing.T) {
-	for s, want := range map[string]int64{"{state=2, position=1500, x": 1500, "{state=2}": 0, " position=99999999999999999999,": 0, " position=1.5,": 0, "position=-1,": -1} {
-		if got := intIn(positionRe, s); got != want {
+	for s, want := range map[string]int64{"{state=2, position=1500, x": 1500, "{state=2}": 0, "{position=99999999999999999999,": 0, ", position=1.5,": 0, "position=-1,": -1,
+		"{state=2, buffered position=9}": 0} {
+		if got := intIn(positionRe, s, 0); got != want {
 			t.Errorf("%s: %d", s, got)
+		}
+	}
+}
+
+// A live broadcast, say, has no place to tell: Android writes -1 for that. It isn't 0:00, and it doesn't run.
+func TestAPlaceThatNobodyKnows(t *testing.T) {
+	said := session1("a.b", true, 3, 1000, 40500, "1.0", "News, null, null")
+	for _, place := range []string{"position=-1, ", "position=-5000, ", "position=" + strings.Repeat("9", 30) + ", ", "position=1.5, ", ""} {
+		dump := strings.Replace(said, "position=1000, ", place, 1)
+		p := playingFrom("100.5 1\n"+dump, nil)
+		if p == nil || p.Title != "News" || p.State != "playing" || p.Position >= 0 {
+			t.Errorf("%q: %+v", place, p)
+			continue
+		}
+		if got := device.PlayingJSON(p).(*jsonv.Object).Get("position"); got != nil {
+			t.Errorf("%q: the JSON's position is %v", place, got)
 		}
 	}
 }

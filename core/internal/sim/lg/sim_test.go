@@ -1123,6 +1123,37 @@ func TestMoonlight(t *testing.T) {
 	}
 }
 
+// An app that its owner deleted is in no list, and its launch is refused.
+func TestRemovedApp(t *testing.T) {
+	simtest.Turn(t)
+	s := tvOn(t)
+	c := dial(t, s)
+	listed := func() (found int) {
+		for _, uri := range []string{"com.webos.applicationManager/listLaunchPoints", "com.webos.applicationManager/listApps"} {
+			c.Send(request(uri, "{}"))
+			found += strings.Count(hear(t, c, `"id": "cdp-30"`), `"id": "netflix"`)
+		}
+		return found
+	}
+	launch := request("system.launcher/launch", `{"id": "netflix"}`)
+	if err := s.Set(map[string]any{"removed": "netflix"}); err != nil {
+		t.Fatal(err)
+	}
+	c.Send(launch)
+	hear(t, c, `"returnValue": false, "errorCode": -101`)
+	if n := listed(); n != 0 || s.State().App == "netflix" {
+		t.Errorf("%d lists have it, and %s is on", n, s.State().App)
+	}
+	if err := s.Set(map[string]any{"removed": ""}); err != nil {
+		t.Fatal(err)
+	}
+	c.Send(launch)
+	hear(t, c, `"returnValue": true`)
+	if n := listed(); n != 2 || s.State().App != "netflix" {
+		t.Errorf("%d lists have it, and %s is on", n, s.State().App)
+	}
+}
+
 // within is a context that ends with the test, or after d: no wait in a test is without an end.
 func within(t *testing.T, d time.Duration) context.Context {
 	ctx, cancel := context.WithTimeout(context.Background(), d)

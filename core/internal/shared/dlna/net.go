@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // replyLimit is the most of any reply from the TV that dlna reads (Python's REPLY_LIMIT):
@@ -99,6 +100,7 @@ func fetch(ctx context.Context, method, url string, body []byte, headers map[str
 	if err != nil {
 		return nil, err
 	}
+	timeout = route.Wait(req.URL.Hostname(), timeout)
 	if timeout > 0 {
 		ctx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()

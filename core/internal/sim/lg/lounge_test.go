@@ -6,13 +6,14 @@ import (
 	"bufio"
 	"encoding/json"
 	"io"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
 // remote is a client of the simulated lounge, as shared/youtube is one.
@@ -25,7 +26,7 @@ type remote struct {
 
 func (r *remote) post(path string, query, form url.Values) (int, string) {
 	r.t.Helper()
-	resp, err := http.PostForm(LoungeURL(r.s.Host())+path+"?"+query.Encode(), form)
+	resp, err := simtest.HTTP.PostForm(LoungeURL(r.s.Host())+path+"?"+query.Encode(), form)
 	if err != nil {
 		r.t.Fatal(err)
 	}
@@ -40,7 +41,7 @@ func (r *remote) post(path string, query, form url.Values) (int, string) {
 // dialYouTube starts the app as a phone does, and returns its screen's id.
 func dialYouTube(t *testing.T, s *Sim) string {
 	t.Helper()
-	resp, err := http.Post("http://"+at(s, dialPort)+"/apps/YouTube", "text/plain", nil)
+	resp, err := simtest.HTTP.Post("http://"+at(s, dialPort)+"/apps/YouTube", "text/plain", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +85,7 @@ type heardPiece struct {
 func (r *remote) listen(aid int) <-chan heardPiece {
 	r.t.Helper()
 	q := url.Values{"SID": r.link["SID"], "RID": {"rpc"}, "AID": {strconv.Itoa(aid)}}
-	resp, err := http.Get(LoungeURL(r.s.Host()) + "/bc/bind?" + q.Encode())
+	resp, err := simtest.HTTP.Get(LoungeURL(r.s.Host()) + "/bc/bind?" + q.Encode())
 	if err != nil {
 		r.t.Fatal(err)
 	}

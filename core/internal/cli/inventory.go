@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const inventoryTimeout = 3 * time.Second
@@ -165,7 +166,7 @@ func statusInventory(ctx context.Context, settings *config.Dict) inventoryResult
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			probe, cancel := context.WithTimeout(ctx, inventoryTimeout)
+			probe, cancel := route.WithTimeout(ctx, d.Value("host"), inventoryTimeout)
 			defer cancel()
 			row.askTV(probe, d)
 		}()
@@ -176,7 +177,7 @@ func statusInventory(ctx context.Context, settings *config.Dict) inventoryResult
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			probe, cancel := context.WithTimeout(ctx, inventoryTimeout)
+			probe, cancel := route.WithTimeout(ctx, d.Value("host"), inventoryTimeout)
 			defer cancel()
 			row.askSpeaker(probe, d)
 		}()

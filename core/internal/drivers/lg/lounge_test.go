@@ -481,11 +481,11 @@ func TestPlayYouTubeNotesTheAppBeforeTheWait(t *testing.T) {
 	serveDIAL(t, &fakeDIAL{running: true, screen: "scr"})
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	quickPlay(t, youtube.Resend, 20*time.Second)
-	oldKnock, oldLook, oldPeek := knock, lookUp, peekApp
+	asked := network(t, "", nil)
+	oldPeek := peekApp
 	knock = func(string) bool { return true }
-	lookUp = func(string) string { t.Error("looked the TV up"); return "" }
 	peekApp = func(context.Context, tvConf, string) string { return "com.webos.app.hdmi3" }
-	t.Cleanup(func() { knock, lookUp, peekApp = oldKnock, oldLook, oldPeek })
+	t.Cleanup(func() { peekApp = oldPeek })
 	file := filepath.Join(config.StateDir(), "lg-previous.json")
 	var noted []string
 	f := &fakeLounge{streams: []func(http.ResponseWriter, *http.Request){
@@ -503,6 +503,9 @@ func TestPlayYouTubeNotesTheAppBeforeTheWait(t *testing.T) {
 	if len(noted) == 0 || !strings.Contains(noted[0], `"den": {"youtube.leanback.v4": {"prev": "com.webos.app.hdmi3"`) {
 		t.Errorf("noted when the video was asked for: %q", noted)
 	}
+	if len(*asked) != 0 {
+		t.Errorf("the TV was looked for: %q", *asked)
+	}
 	if got := takePrevious(d.conf, youtubeApp); got != "com.webos.app.hdmi3" {
 		t.Errorf("rimokon close goes back to %q", got)
 	}
@@ -516,5 +519,18 @@ func waitUntil(t *testing.T, what string, ok func() bool) {
 			t.Fatalf("no %s in 10 s", what)
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// Each of a computer's remotes links as the same one every time, and the phone's as another: with one ID
+// they would go on taking each other's place on the TV.
+func TestEachRemoteHasItsOwnLink(t *testing.T) {
+	id := func(whose string) string {
+		t.Setenv(youtube.LinkOf, whose)
+		return newYoutubeLink("127.0.0.1", nil).device
+	}
+	here, phone := id(""), id(".phone")
+	if here == phone || id("") != here || id(".phone") != phone {
+		t.Errorf("this computer's remote is %s, then %s; the phone's %s, then %s", here, id(""), phone, id(".phone"))
 	}
 }

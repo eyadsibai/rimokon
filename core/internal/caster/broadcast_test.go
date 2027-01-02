@@ -51,6 +51,8 @@ type couch struct {
 	appRefuse bool
 	faulty    string    // where Beam has a fault: load or look
 	slow      chan bool // a seek waits for this
+	blind     chan bool // and a look for this
+	blinded   bool      // as one does
 	refuses   error     // the first load, once it has waited
 	lg        bool      // it says TRANSITIONING for a look before it plays, as an LG does (#629)
 	loading   bool      // and is about to
@@ -112,6 +114,11 @@ func (c *couch) seek(to float64) bool {
 	return took
 }
 func (c *couch) look() (l looked) {
+	var blind chan bool
+	c.w.put(func() { blind, c.blinded = c.blind, c.blind != nil })
+	if blind != nil {
+		<-blind
+	}
 	c.w.put(func() {
 		c.looks++
 		if c.loading {
@@ -218,6 +225,22 @@ func (w *wall) until(what string, is func() bool) {
 			w.t.Fatalf("waited 10 s for %s; it's %s", what, py.Dumps(w.Status().State, true))
 		}
 	}
+}
+
+// slowToAnswer has every look at these TVs wait for the end of the test, and the first ones do by now.
+func (w *wall) slowToAnswer(names ...string) {
+	w.t.Helper()
+	blind := make(chan bool)
+	w.t.Cleanup(func() { close(blind) })
+	w.put(func() {
+		for _, name := range names {
+			w.tvs[name].blind = blind
+		}
+	})
+	w.until("looks that wait", func() (all bool) {
+		w.put(func() { all = !slices.ContainsFunc(names, func(name string) bool { return !w.tvs[name].blinded }) })
+		return all
+	})
 }
 
 // lookedAt waits until these TVs have been looked at twice more, so that a whole look has seen

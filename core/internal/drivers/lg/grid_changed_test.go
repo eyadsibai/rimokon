@@ -283,14 +283,14 @@ func TestGridWaitsForLettersUntilOneDoesntCome(t *testing.T) {
 // same, and a caret in a box that shows no letters isn't taken for one.
 func TestGridSeesThinLettersAndNotTheCaret(t *testing.T) {
 	t.Parallel()
-	for _, caret := range []time.Duration{0, 500 * time.Millisecond} {
+	for _, caret := range []int{0, 1} {
 		tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, memo: -1, thin: true, caret: caret}
 		why, left := typing(t, tv, "cdp-30", "ill")
 		if typed, _ := tv.got(); why != "" || typed != "ill" || left != 0 {
-			t.Errorf("with a caret for %v: %q, typed %q, %d left", caret, why, typed, left)
+			t.Errorf("with a caret for %d pictures: %q, typed %q, %d left", caret, why, typed, left)
 		}
 	}
-	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, memo: -1, blank: true, caret: 500 * time.Millisecond}
+	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, memo: -1, blank: true, caret: 1}
 	if why, left := typing(t, tv, "cdp-30", "ill"); why != plexNothing || left != 2 {
 		t.Errorf("only the caret: %q, %d left", why, left)
 	}

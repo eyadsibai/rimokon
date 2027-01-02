@@ -385,13 +385,13 @@ func (p *queuePlayer) pollStart(l looked) {
 		p.fail(p.refused())
 	case stopped && l.why == "ERROR":
 		if !p.inHD(true) {
-			p.fail(errors.New("The Cast device couldn't play the video"))
+			p.fail(p.asItIs(errors.New("The Cast device couldn't play the video")))
 		}
 	case stopped && l.why == "FINISHED" && p.on.mode != "app" && now.After(p.heard.graceEnd):
 		p.finished() // a short one, over between two looks: it's what we loaded
 	case refused || now.After(p.heard.deadline):
 		if !p.converts(true) {
-			p.fail(p.unplayed(false))
+			p.fail(p.asItIs(p.unplayed(false)))
 		}
 	}
 }

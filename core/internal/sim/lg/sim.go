@@ -115,6 +115,8 @@ type Options struct {
 	ExtraInput      [2]string     // one more input, by its ID and label
 	HomeDashboard   bool          // the launcher lists Home Dashboard, but not the Home screen
 	WOL             bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
+	// Late is how long it takes to answer a search (simkit.SSDP).
+	Late time.Duration
 	// LoadTransition is what the renderer says while it loads a video it's told to play from its
 	// beginning, as a real LG does (#606, #629). RealLoad is the real TV's; the zero value plays
 	// at once.
@@ -451,6 +453,7 @@ type settings struct {
 	errors         *py.Object // State.Errors, in the order they were given
 	answers        *py.Object // what it says to requests, by their URIs, in place of its own answers
 	screen         string     // the image on screen
+	removed        string     // the launcher's app that the owner deleted
 	name, model    string
 	devToken       string
 	devInstallMode string
@@ -613,6 +616,7 @@ func (s *Sim) listen() error {
 			return s.rendererReady()
 		}
 	}
+	s.ssdp.Late = opts.Late
 	s.ssdp.Serve("WebOS/4.1.0 UPnP/1.0 webOSTV/1.0", answers...)
 	return nil
 }
@@ -937,6 +941,8 @@ func checkPairing(v string) error {
 //   - "answers": {"<uri>": {...}}: requests to that URI are answered with this, as by a webOS with more of them;
 //   - "stall_handshakes": N: the next N WebSocket handshakes (SSAP or the pointer socket) are
 //     taken but never answered, as a real TV now and then drops one;
+//   - "removed": "<app>": an app of the launcher that the owner deleted: no list has it, and a
+//     launch of it is refused as an unknown one's is ("": none is);
 //   - "launch_delay": secs: an app that isn't running comes on screen that long after its launch
 //     is answered, as a slow-starting app does;
 //   - "button_delay": secs: a button on the pointer socket is pressed that long after it comes,
@@ -1037,6 +1043,8 @@ func (s *Sim) set(changes *py.Object) error {
 			more.answers, err = answersFrom(v)
 		case "stall_handshakes":
 			err = count(k, v, &st.StallHandshakes)
+		case "removed":
+			err = simkit.SetText(k, v, &more.removed)
 		case "launch_delay":
 			err = seconds(v, &st.LaunchDelay, "launch_delay: seconds")
 		case "button_delay":

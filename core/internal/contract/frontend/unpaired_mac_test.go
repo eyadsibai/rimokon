@@ -18,7 +18,8 @@ func TestMacSaysTheTVIsntPaired(t *testing.T) {
 	if !strings.Contains(store, `notPaired = tv["paired"] as? Bool == false`) {
 		t.Error("it isn't read from the status")
 	}
-	if remote := read(t, "macos", "Sources", "Beam", "RemoteView.swift"); !strings.Contains(remote, "store.notPaired && !session.connected ? store.statusLine") {
+	if !strings.Contains(read(t, "macos", "Sources", "Beam", "RemoteSession.swift"), "if store.notPaired && !connected { return store.statusLine }") ||
+		!strings.Contains(read(t, "macos", "Sources", "Beam", "RemoteView.swift"), "Text(session.line(store))") {
 		t.Error("the remote's window doesn't say it")
 	}
 }

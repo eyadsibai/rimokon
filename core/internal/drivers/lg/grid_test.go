@@ -139,8 +139,9 @@ type fakePlex struct {
 	blank  bool // the box doesn't show what's typed
 	room   int  // it has room for so many letters (0: for any number)
 	thin   bool // its letters are two pixels wide, as an i or an l is
-	// caret is how long the one after the text is on, and then off (0: there's none)
-	caret time.Duration
+	// caret is for how many pictures of the screen the one after the text is on, and then off (0: there's none).
+	// By the clock it would stay the same whenever a slow computer takes its pictures a second apart.
+	caret, drawn int
 	// pointer covers the key of this letter with something bright (0: of none)
 	pointer rune
 	// slow is how long the nth letter takes to show, and the ones after it with it.
@@ -333,7 +334,7 @@ func (f *fakePlex) draw() []byte {
 			fill(x, g.field.y0+6, x+width-1, g.field.y1-6, 255)
 			x += width + 3
 		}
-		if f.caret > 0 && time.Now().UnixNano()/int64(f.caret)%2 == 0 {
+		if f.drawn++; f.caret > 0 && f.drawn/f.caret%2 == 0 {
 			fill(x-1, g.field.y0+4, x-1, g.field.y1-4, 255)
 		}
 	}

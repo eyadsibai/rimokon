@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // A Sonos's services beam uses: their control path's name, and their URN.
@@ -79,7 +80,7 @@ var faultCode = lazy.Pattern(`<errorCode>(\p{Nd}+)</errorCode>`)
 // first 64 KiB of it, as sonos.py read it). Its errors are *device.Error values saying
 // what sonos.py said: ErrNoAnswer for no reply, ErrRefused for a status that isn't 2xx.
 func (s *Speaker) call(ctx context.Context, svc service, action string, args []arg) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	ctx, cancel := route.WithTimeout(ctx, s.info.Host, callTimeout)
 	defer cancel()
 	host := s.addr
 	if strings.HasPrefix(host, "[") { // a link-local address's %eth0, as a URL writes it (RFC 6874)
