@@ -306,13 +306,8 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 	if code, done := b.windowForm(ctx, words); done {
 		return code, true
 	}
-	if len(words) > 0 && words[0] == "--widget-status" {
-		if len(words) == 1 {
-			return b.widgetStatus(ctx, false), true
-		}
-		if len(words) == 2 && words[1] == "id" {
-			return b.widgetStatus(ctx, true), true
-		}
+	if len(words) == 1 && words[0] == "--widget-status" {
+		return b.widgetStatus(ctx), true
 	}
 	if adaptersForm(words) {
 		return b.adapters(ctx, words[1:]), true

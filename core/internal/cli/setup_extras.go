@@ -92,12 +92,8 @@ func (b *beam) offerFirewall(ctx context.Context, names []string) error {
 }
 
 // widgetStatus is the installer's silent widget predicate, independent of TV settings.
-func (b *beam) widgetStatus(ctx context.Context, showID bool) int {
+func (b *beam) widgetStatus(ctx context.Context) int {
 	b.logAs = "-"
-	if showID { // the menu rows that v0.13.0 wrote ask for it
-		fmt.Fprintln(b.stdout, omarchy.ID)
-		return 0
-	}
 	switch omarchy.Read(ctx) {
 	case omarchy.Enabled:
 		return 0

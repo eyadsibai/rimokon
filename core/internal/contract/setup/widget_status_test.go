@@ -31,12 +31,10 @@ func TestInstallerWidgetStatus(t *testing.T) {
 			if _, err := os.Stat(h.Path("ran")); !os.IsNotExist(err) {
 				t.Errorf("widget status ran settings: %v", err)
 			}
-			h.Beam("--widget-status", "id").Want(0, "eyad.rimokon\n", "")
 		})
 	}
 	h := contract.New(t)
 	h.Stub("omarchy", "exit 9")
 	h.Beam("--widget-status").Want(2, "", "")
-	// Menu rows that v0.13.0 wrote ask for the widget's id
-	h.Beam("--widget-status", "id").Want(0, "eyad.rimokon\n", "")
+	h.Beam("--widget-status", "id").Want(2, "", "beam: unknown command or scene '--widget-status' (rimokon --help, rimokon scenes)\n")
 }
