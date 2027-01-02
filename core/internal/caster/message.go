@@ -129,6 +129,14 @@ func listenForClear(ctx context.Context, dir, name string) (context.Context, fun
 	return ctx, sync.OnceFunc(func() { l.Close(); cancel(); close(released); unlock() }), nil
 }
 
+// notOn is why the message isn't on the TV: somebody else's video came instead, or what else is known.
+func notOn(err error, why string) error {
+	if errors.Is(err, errScreenSuperseded) {
+		why = "another video came on before the message appeared"
+	}
+	return errors.New(why)
+}
+
 // ShowMessage borrows the pattern receiver and the caster's restricted file
 // server. Rendering finishes before a playing movie is paused. The temporary
 // URL and listener both go away before the film can reclaim its port. A TV
@@ -265,11 +273,12 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	}()
 	load, cancel := context.WithTimeout(show, loadWait)
 	defer cancel()
-	if err := r.load(load, "Rimokon", base+sent.FilePath()); err != nil {
+	hold.url = base + sent.FilePath()
+	if err := r.load(load, "Rimokon", hold.url); err != nil {
 		if show.Err() != nil {
 			return show.Err()
 		}
-		return errors.New("the TV didn't accept the message")
+		return notOn(err, "the TV didn't accept the message")
 	}
 	if err := waitPattern(show, r, t.LG); err != nil {
 		if show.Err() != nil {
@@ -297,7 +306,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		if show.Err() != nil {
 			return show.Err()
 		}
-		return errors.New("couldn't hold the message on the screen")
+		return notOn(err, "couldn't hold the message on the screen")
 	}
 	fmt.Fprintf(out, "Showing message for %s. Press Ctrl-C to clear it.\n", duration)
 	wait := time.NewTimer(duration)

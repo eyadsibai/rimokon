@@ -14,6 +14,7 @@ import (
 // quit a service to show a message.
 type messageSlot struct {
 	dir, token string
+	url        string // the message's own, once it's on its way to the TV
 	target     MessageTarget
 	over, film bool
 }
@@ -55,7 +56,7 @@ func (m *messageSlot) send(cmd string, more ...string) (*py.Object, error) {
 	}
 	end := time.Now().Add(20 * time.Second)
 	c.SetDeadline(end)
-	opts := py.NewObject().Set("name", m.target.Name).Set("host", m.target.Host).Set("cast", m.target.Cast).Set("over", m.over).Set("token", m.token).Set("by", int(end.UnixMilli()))
+	opts := py.NewObject().Set("name", m.target.Name).Set("host", m.target.Host).Set("cast", m.target.Cast).Set("over", m.over).Set("token", m.token).Set("url", m.url).Set("by", int(end.UnixMilli()))
 	for _, option := range more {
 		opts.Set(option, true)
 	}
@@ -171,9 +172,15 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 		it := p.current()
 		it.afterMessage = f.resuming
 		defer func() { it.afterMessage = false }()
+		if url := text(o.Get("url")); url != "" { // the TV may still be ending it
+			p.finder.turns.at(p.tv.host).gave.add(url, "")
+		}
 		if err := p.Do("resume", nil, nil); err != nil {
 			s.filmFailed(p, errMessageResume)
 			return refusal("message: " + errMessageResume.Error())
+		}
+		if p.attempt != nil {
+			p.attempt.unasked = true // what somebody else has started since plays on
 		}
 		return nil
 	}

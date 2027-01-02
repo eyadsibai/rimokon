@@ -737,7 +737,9 @@ appears is fine. The command never asks the TV to turn on.
 If someone turns the TV off while the message is on it, the TV stays off.
 Rimokon doesn't open the previous app again, and a film that `--over`
 paused stays paused at its place. Turn the TV on and run
-`rimokon cast resume` to go on with the film.
+`rimokon cast resume` to go on with the film. The film waits for that
+command too if someone starts a video from another phone or computer over
+the message. That video plays on.
 
 #### Preview a full-screen message
 
