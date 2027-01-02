@@ -147,6 +147,7 @@ type heldFilm struct {
 	token             string
 	on                queueOn
 	at                float64
+	jump              queueAsked // one that waits
 	playing, resuming bool
 }
 
@@ -250,7 +251,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	// Save the confirmed place, just as stop does. The TV is about to
 	// receive another load, so its position no longer belongs to the film.
 	p.savePosition()
-	s.film = &heldFilm{name: text(o.Get("name")), token: id, playing: playing, on: p.on, at: p.sure()}
+	s.film = &heldFilm{name: text(o.Get("name")), token: id, playing: playing, on: p.on, at: p.sure(), jump: p.asked}
 	p.takeBack()
 	p.asked.waits = true
 	p.saveQueue()
@@ -303,6 +304,7 @@ func (s *Service) filmFailed(p *queuePlayer, why error) {
 	p.set("paused", why.Error())
 	p.on = f.on
 	p.pos.goesTo(f.at)
+	p.asked.pending, p.asked.jumps = f.jump.pending, f.jump.jumps
 	p.asked.waits = true
 	p.saveQueue()
 }
