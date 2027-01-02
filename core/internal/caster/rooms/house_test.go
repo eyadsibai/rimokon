@@ -339,8 +339,8 @@ func TestSpeakersThatCantPlayAlong(t *testing.T) {
 	h := newHome(t, "den", "kitchen", "office", "bath")
 	h.sims["bath"].Close()
 	for _, tc := range []struct{ named, err string }{
-		{"kitchen bath", "bath: no answer from the Sonos at "},
-		{"bath", "no answer from the Sonos at "},
+		{"kitchen bath", "bath: no answer from the Sonos ("},
+		{"bath", "no answer from the Sonos ("},
 	} {
 		if _, err := h.house.Preview(t.Context(), h.wish(strings.Fields(tc.named)...)); err == nil || !strings.Contains(err.Error(), tc.err) {
 			t.Errorf("%s: %v, want %q", tc.named, err, tc.err)
