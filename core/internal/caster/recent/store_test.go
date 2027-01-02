@@ -185,7 +185,7 @@ func TestRecentDeleteDisableAndRetention(t *testing.T) {
 	enable(t, s)
 	confirm(t, start(t, s, media()), den)
 	// An interrupted private write can leave a temp with stale records.
-	temp := filepath.Join(s.dir, ".records.json.interrupted")
+	temp := filepath.Join(s.dir, ".records.json.123456")
 	must(t, os.WriteFile(temp, []byte("old private source"), 0o600))
 	positions := filepath.Join(filepath.Dir(s.dir), "positions.json")
 	must(t, os.WriteFile(positions, []byte("resume positions"), 0o600))
@@ -322,7 +322,12 @@ func TestRecentADamagedListCanBeEmptied(t *testing.T) {
 					t.Errorf("%s: %v", what, err)
 				}
 			}
+			backup := filepath.Join(s.dir, ".records.json.backup")
+			must(t, os.WriteFile(backup, []byte("a separate backup"), 0o600))
 			must(t, empties(s))
+			if got, err := os.ReadFile(backup); err != nil || string(got) != "a separate backup" {
+				t.Error("emptying the damaged list removed a separate backup")
+			}
 			if got := snapshot(t, s); got.Enabled || len(got.Items) != 0 {
 				t.Errorf("%+v", got)
 			}

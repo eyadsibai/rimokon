@@ -13,7 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
+
 	"sync"
 	"syscall"
 	"time"
@@ -383,16 +383,8 @@ func (s *Store) withState(ctx context.Context, may need, use func(*state, time.T
 	}
 	// An interrupted atomic write can leave a private temporary file. Clean it
 	// under the same lock, including on deletion/disable, before keeping state.
-	files, err := os.ReadDir(s.dir)
-	if err != nil {
+	if err := config.ClearInterruptedWrites(s.path()); err != nil {
 		return ErrStorage
-	}
-	for _, f := range files {
-		if strings.HasPrefix(f.Name(), ".records.json.") {
-			if err := os.Remove(filepath.Join(s.dir, f.Name())); err != nil {
-				return ErrStorage
-			}
-		}
 	}
 	st, err := s.read()
 	if errors.Is(err, ErrDamaged) && may&forgets != 0 {
