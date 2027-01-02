@@ -521,7 +521,7 @@ Item {
     if (volumeLevel && volumeKnown) setVolume(volume + delta)
     // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait for each
     // other: they'd go on after it stopped
-    else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
+    else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now(), turn: _turn++ }) }
     else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
   // The next of what was asked for while a command was on its way, in that order. A step that has waited over
@@ -531,18 +531,19 @@ Item {
     let late = 0
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
     let step = _steps[late], other = _waiting[0]
-    if (step && other && other.made < step.at) step = undefined
+    if (step && other && other.turn < step.turn) step = undefined
     _steps = _steps.slice(step ? late + 1 : late)
     if (step) pressVolume(["vol", step.up ? "up" : "down"], step.at)
     else if (other) {
       _waiting = _waiting.slice(1)
       runVolume(other.args, other.target, other.speaker, other.made)
     }
-    if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
+    if (late > 0 && !failed) holdError(dropped(hasSonos))
     return step !== undefined || other !== undefined
   }
-  property var _steps: []     // { up, at }, when there's no level to set; another TV gets none of them
-  property var _waiting: []   // { args, target, speaker, made }: levels, mute and unmute
+  property int _turn: 0       // the next one's place in that order: two may come in one moment
+  property var _steps: []     // { up, at, turn }, when there's no level to set; another TV gets none of them
+  property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
     var next = !muted
@@ -605,23 +606,20 @@ Item {
   // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
   function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
   function runVolume(args, forTarget, forSpeaker, made) {
-    if (forTarget === undefined && !canControlAudio) return
-    var name = forTarget === undefined ? target : forTarget
-    var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     if (volumeAccepted || volumeProcess.running) {
-      let next = { args: args, target: name, speaker: speaker, made: made }
+      let next = { args: args, target: forTarget, speaker: forSpeaker, made: made, turn: _turn++ }
       _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
       return
     }
     volumeAccepted = true
     volumeProcess.began = false
     volumeProcess.environment = pressedAt(made)
-    volumeProcess.forTarget = name
-    volumeProcess.forSpeaker = speaker
+    volumeProcess.forTarget = forTarget
+    volumeProcess.forSpeaker = forSpeaker
     volumeProcess.args = args
-    volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
+    volumeProcess.command = ["beam"].concat(forSpeaker ? ["-s", "=" + forSpeaker].concat(args) : targetedFor(forTarget, args))
     volumeProcess.running = true
   }
 
@@ -959,11 +957,14 @@ Item {
   // Why an action failed (an app that didn't open), said until the next action or for 8 s:
   // the status that follows it doesn't clear it (#303)
   function holdError(text) {
-    lastError = heldError = reason(text)
+    lastError = text
+    heldError = text
     errorHold.restart()
   }
-  // Why, as a command or the TV's pipe says it. A press that was dropped has words of its own here
-  function reason(why) { return /not sent, the TV is taking too long$/.test(why) ? strings.t("service.keyLate") : why }
+  // What's said of a press that was dropped. Of a speaker's, nothing about a TV: there may be none
+  function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(speakerBrand) : strings.t("service.keyLate") }
+  // Why a press failed, as its command or the TV's pipe says it
+  function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Timer { id: statusClear; interval: 3000; onTriggered: root.actionStatus = "" }
@@ -1094,7 +1095,7 @@ Item {
       if (root.actionKind === "move") root.moveEnded(code, code === 0 ? actionOut.text : detail)
       else if (code !== 0) {
         let lines = String(detail || "").trim().split("\n")
-        root.holdError(lines[lines.length - 1] || strings.t("service.failed").arg(root.runningLabel))
+        root.holdError(root.reason(lines[lines.length - 1], root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))
         root._tvPower = -1
       }
       root.actionStatus = code === 0 && root.actionKind === "show" ? root.showNotice : ""
@@ -1157,7 +1158,7 @@ Item {
         let lines = String(detail || "").trim().split("\n")
         let fallback = failedStart ? strings.t("service.failed").arg(strings.t("remote.help.volume"))
           : root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.speakerBrand) : strings.t("service.tvNoAnswer")
-        root.holdError(lines[lines.length - 1] || fallback)
+        root.holdError(root.reason(lines[lines.length - 1], root.hasSonos) || fallback)
       }
       if (code !== 0) root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       if (failedStart && volumeProcess.forTarget === root.target && volumeProcess.forSpeaker === root.standaloneSpeaker) {

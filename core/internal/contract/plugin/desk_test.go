@@ -74,7 +74,7 @@ func (l panelLook) can(stops ...string) bool {
 // not set up), "-tv-bedroom" with -t =bedroom, "-after"
 // once a volume command has gone through, "-group" who plays along with a speaker, with an x more for each change, and
 // "-says" why none can be made. "-refused" is why no volume command goes through, "-slow" how many seconds each takes,
-// and with "-held" each waits for the step "free". "-fails" is the exit code of every status, and after it why; "-not-yet"
+// and with "-held" each waits for the step "free". "-late" is the command that the TV doesn't take in time. "-fails" is the exit code of every status, and after it why; "-not-yet"
 // makes rimokon appear only once the panel's terminal has run,
 // "-window" is why the remote's window can't open the first time that's asked, "-no-window" why it never can,
 // "-gone" the same the first time that it should open, and "-unopened" why it doesn't come up although it could. With
@@ -104,6 +104,7 @@ printf '%s\n' "terminal: $*" >> "$HOME/calls"
 	write(t, filepath.Join(home, program), `#!/bin/sh
 printf '%s\n' "$*" ${RIMOKON_PRESS:+"pressed $RIMOKON_PRESS ms ago"} >> "$HOME/calls"
 case "$*" in
+  "$(cat "$HOME/status-late" 2>/dev/null || echo nothing)") echo "rimokon: not sent, the TV is taking too long" >&2; exit 1 ;;
   *" speaker group --json") cat "$HOME/status-group$(cat "$HOME/changes" 2>/dev/null)" ;;
   *" speaker join "*|*" speaker leave") sleep 0.3; printf x >> "$HOME/changes"
     if [ -e "$HOME/status-says" ]; then cat "$HOME/status-says" >&2; exit 1; fi ;;
