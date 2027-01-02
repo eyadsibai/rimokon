@@ -208,7 +208,7 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 	return device.App{ID: q, Name: q}, nil
 }
 
-// listedApp looks for an app in sdb's list, on a TV that's set up for it, as beam apps --all does. Else, and when
+// listedApp looks for an app in sdb's list, on a TV that's set up for it, as rimokon apps --all does. Else, and when
 // sdb can't say, it looks in the TV's own, unless the TV said lately that it won't give one.
 func (s *session) listedApp(ctx context.Context, h, q string) (device.App, bool) {
 	var noList error
