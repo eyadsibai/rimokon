@@ -333,6 +333,13 @@ func (l *youtubeLink) isGone() bool { return l.gone.Load() }
 
 func (l *youtubeLink) stop() { l.gone.Store(true) }
 
+// up is whether the app has taken the link.
+func (l *youtubeLink) up() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.q != nil
+}
+
 func (l *youtubeLink) run() {
 	wait := 5 * time.Second
 	for !l.isGone() {

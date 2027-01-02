@@ -3,11 +3,13 @@ package lg
 import (
 	"context"
 	"errors"
+	"strconv"
 	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -75,11 +77,15 @@ func (f *followed) Now(ctx context.Context) (*device.Playing, error) {
 	return f.until(ctx, func(p device.Playing) bool { return p.State == "ad" || p.ID != "" && p.State != "" })
 }
 
-// until is what it plays once it's as asked, nil when it isn't in time.
+// until is what it plays once it's as asked, nil when it isn't in time. An app whose link has ended says nothing of a
+// pause or an end any more, so what it said last is no answer.
 func (f *followed) until(ctx context.Context, is func(device.Playing) bool) (*device.Playing, error) {
 	late := time.NewTimer(followWait)
 	defer late.Stop()
 	for {
+		if f.ended() {
+			return nil, errNoWord
+		}
 		f.mu.Lock()
 		p, at, changed := f.video, f.at, f.changed
 		f.mu.Unlock()
@@ -92,12 +98,25 @@ func (f *followed) until(ctx context.Context, is func(device.Playing) bool) (*de
 		select {
 		case <-changed:
 		case <-late.C:
+			if !f.link.up() {
+				return nil, errNoWord
+			}
 			return nil, nil
-		case <-f.done:
-			return nil, device.Errorf(device.ErrNoAnswer, "the TV's YouTube app didn't say what it plays")
+		case <-f.done: // as above
 		case <-ctx.Done():
 			return nil, ctx.Err()
 		}
+	}
+}
+
+var errNoWord = device.Errorf(device.ErrNoAnswer, "the TV's YouTube app didn't say what it plays")
+
+func (f *followed) ended() bool {
+	select {
+	case <-f.done:
+		return true
+	default:
+		return false
 	}
 }
 
@@ -112,6 +131,29 @@ func (f *followed) Pause(ctx context.Context) error {
 	}
 	return err
 }
+
+// Seek takes the video to that time over the link, and waits for the app to say that it's there (device.YouTubeSeeker).
+func (f *followed) Seek(ctx context.Context, to time.Duration) error {
+	f.mu.Lock()
+	ad := f.video.State == "ad"
+	f.mu.Unlock()
+	if ad { // it has a clock of its own
+		return device.Errorf(device.ErrCantDo, "an ad plays on the TV; try again after it")
+	}
+	if !f.link.send("seekTo", urlopen.Form{"newTime", strconv.FormatInt(int64(to/time.Second), 10)}) {
+		return device.Errorf(device.ErrRefused, "the TV's YouTube app didn't take the jump")
+	}
+	p, err := f.until(ctx, func(p device.Playing) bool {
+		return p.State != "ad" && p.Position > to-seekNear && p.Position < to+seekNear
+	})
+	if err == nil && p == nil {
+		err = errors.New("the TV's YouTube app didn't say that it jumped")
+	}
+	return err
+}
+
+// seekNear is how far from where it was told to go the app may say it is, once it's there.
+const seekNear = 5 * time.Second
 
 func (f *followed) Close() error {
 	f.link.stop()
