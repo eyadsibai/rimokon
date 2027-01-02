@@ -587,6 +587,9 @@ func (b *Beam) followVideo(tv object) {
 func (b *Beam) video(tv object) {
 	if p := b.pipe; p != nil && p.playing != nil && p.app != "" && p.app == word(tv, "app") {
 		tv["playing"] = p.playing
+		if canJump(p.playing) {
+			tv["can_jump"] = true
+		}
 	}
 }
 

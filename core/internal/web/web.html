@@ -213,7 +213,11 @@ header{display:flex;align-items:center;gap:12px}
   <section class="now" id="video" hidden aria-label="On the TV">
     <div class="how"><span class="label" id="video-state"></span><span id="video-more"> · <bdi id="video-by"></bdi></span></div>
     <div class="top"><b id="video-title" dir="auto"></b><span class="time" id="video-time"></span></div>
-    <div class="bar" id="video-bar-box"><i id="video-bar"></i></div>
+    <div class="jumps" id="video-bar-box">
+      <button type="button" class="round" id="video-back" data-jump="-10" hidden aria-label="Back 10 seconds"><svg aria-hidden="true"><use href="#i-backten"/></svg></button>
+      <div class="bar"><i id="video-bar"></i></div>
+      <button type="button" class="round" id="video-forward" data-jump="10" hidden aria-label="Forward 10 seconds"><svg aria-hidden="true"><use href="#i-forwardten"/></svg></button>
+    </div>
   </section>
 
   <section class="now" id="now" hidden aria-label="Casting">
@@ -510,6 +514,7 @@ function showVideo(s, strip) {
   $("video-time").textContent = length ? `${clock(p.position)} / ${clock(length)}` : ad || !p.position ? "" : clock(p.position);
   $("video-bar-box").hidden = !length;
   $("video-bar").style.width = length ? `${Math.min(100, 100 * p.position / length)}%` : "0";
+  for (const id of ["video-back", "video-forward"]) $(id).hidden = tv.can_jump !== true;
 }
 
 // ---- the cast
@@ -865,6 +870,10 @@ async function setVolume(body) {
   if (state?.contextual?.route === "speaker") body.source = state.contextual.source;
   if (await inTurn("levels", "volume", body)) setTimeout(poll, 600);
 }
+// By so many seconds, in the video that's shown: another may be on by the time the press is there
+async function jumpVideo(by) {
+  if (await inTurn("keys", "video", { by, id: state?.tv?.playing?.id })) setTimeout(poll, 600);
+}
 // Another app may come to the TV's screen, with other controls
 const changesScreen = (key) => ["ok", "home", "back", "menu"].includes(key);
 function press(key) {
@@ -882,6 +891,7 @@ document.addEventListener("click", (e) => {
     inTurn("keys", "media", body);
   }
   else if (b.dataset.vol) setVolume({ step: b.dataset.vol });
+  else if (b.dataset.jump) jumpVideo(Number(b.dataset.jump));
   else if (b.dataset.cast) act(state?.present ? "present" : "cast", { cmd: b.dataset.cast });
 });
 $("demo-sample").addEventListener("click", () => act("demo-sample"));

@@ -216,7 +216,7 @@ func TestTheVideoOnAnLG(t *testing.T) {
 	w := running(t)
 	w.File("stand-in/pipe-says", `{"ready": true}
 {"app": "youtube.leanback.v4", "grid": ""}
-{"playing": {"app": "YouTube", "title": "Ferries", "channel": "Boats", "state": "paused", "position": 61, "duration": 300}}
+{"playing": {"app": "YouTube", "id": "f1", "title": "Ferries", "channel": "Boats", "state": "paused", "position": 61, "duration": 300}}
 `, 0o600)
 	on := func(app, mode string) {
 		w.answer(object{"beam status --json --remote-controls": object{"tv": object{"id": "living", "backend": "lg", "on": true, "app": app},
@@ -234,6 +234,10 @@ func TestTheVideoOnAnLG(t *testing.T) {
 	w.api("key", object{"key": "up"})
 	w.Until("the key", func() bool { return slices.Equal(w.piped(), []string{"key UP\n"}) })
 	equals(t, title(), "Ferries")
+	w.accepted("video", object{"by": 10, "id": "f1"})
+	w.accepted("video", object{"by": -10, "id": "f1"})
+	equals(t, w.api("video", object{"by": 10, "id": "b2"})["error"], "That video isn't on any more")
+	w.Until("the jumps", func() bool { return slices.Equal(w.piped(), []string{"key UP\n", "seek 71\n", "seek 61\n"}) })
 	on("com.webos.app.hdmi1", "hdmi")
 	equals(t, title(), nil)
 	equals(t, w.count("beam", "tv", "pipe"), 1)

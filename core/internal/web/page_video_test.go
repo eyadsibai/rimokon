@@ -2,23 +2,30 @@ package web
 
 import (
 	"os/exec"
+	"strings"
 	"testing"
 )
 
 // What plays on the TV by its own word has a card: a YouTube video's title, channel and place (#264). Not
-// while an input shows, and not while it's the cast itself, by the same rule as in the apps.
+// while an input shows, and not while it's the cast itself, by the same rule as in the apps. Where the server
+// can have the TV jump in it, there are ten seconds back and forward, for the video that's shown.
 func TestPage_ShowsTheVideoOnTheTV(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("needs node to run the page's video card")
 	}
 	text := pageText(t)
-	out, err := exec.Command(node, "-e", pageCard+pageSection(t, text, "function el(tag", "let switching")+`
+	out, err := exec.Command(node, "-e", pageCard+`
+let state = null, asked = 0;
+const sent = [], poll = () => asked++, setTimeout = (what) => what();
+const inTurn = async (queue, action, body) => sent.push([queue, action, body]);
+`+pageSection(t, text, "function el(tag", "let switching")+pageSection(t, text, "async function jumpVideo(", "\n}")+"\n}"+`
 const say = (what, playing, strip = {}, more = {}) => {
   showVideo({ tv: { id: "living_room", on: true, app: "a.youtube", app_name: "YouTube", playing }, ...more }, strip);
   const shown = (id) => $(id).hidden ? "-" : $(id).textContent;
   console.log(what + ": " + ($("video").hidden ? "nothing" : [shown("video-state"), $("video-more").hidden ? "-" : shown("video-by"), shown("video-title"),
-    shown("video-time"), $("video-bar-box").hidden ? "no bar" : $("video-bar").style.width].join(" | ")));
+    shown("video-time"), $("video-bar-box").hidden ? "no bar" : $("video-bar").style.width].join(" | ") +
+    ($("video-back").hidden && $("video-forward").hidden ? "" : ", with jumps")));
 };
 const ferries = { app: "YouTube", title: "<b>Ferries</b>", channel: "Boats", state: "playing", position: 75, duration: 300 };
 const youtube = { mode: "youtube" }, cast = (c) => ({ cast: { state: "playing", tv: "living_room", ...c } });
@@ -41,6 +48,16 @@ say("a cast that waits", ferries, youtube, cast({ state: "paused", waiting: true
 say("a cast elsewhere", ferries, youtube, cast({ tv: "den" }));
 say("a cast that failed", ferries, youtube, cast({ state: "error" }));
 showVideo({}, {}); console.log("no TV: " + $("video").hidden);
+const jumps = (p) => ({ tv: { id: "living_room", can_jump: true, playing: p } });
+say("one to jump in", ferries, youtube, jumps({ ...ferries, id: "f1" }));
+say("then one that isn't", ferries, youtube);
+state = jumps({ ...ferries, id: "f1" });
+(async () => {
+  await jumpVideo(-10);
+  state = jumps({ ...ferries, id: "b2" });
+  await jumpVideo(10);
+  console.log(JSON.stringify(sent) + ", asked again " + asked);
+})();
 `).CombinedOutput()
 	want := `a video: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
 paused: Paused | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
@@ -61,9 +78,17 @@ a cast that waits: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
 a cast elsewhere: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
 a cast that failed: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
 no TV: true
+one to jump in: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%, with jumps
+then one that isn't: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+[["keys","video",{"by":-10,"id":"f1"}],["keys","video",{"by":10,"id":"b2"}]], asked again 2
 `
 	if err != nil || string(out) != want {
 		t.Errorf("%v: the page shows\n%s, want\n%s", err, out, want)
 	}
 	pageSection(t, pageSection(t, text, "function render(s)", "\n}"), "showVideo(s, strip)", ";")
+	for _, button := range []string{`id="video-back" data-jump="-10"`, `id="video-forward" data-jump="10"`, "b.dataset.jump) jumpVideo(Number(b.dataset.jump))"} {
+		if !strings.Contains(text, button) {
+			t.Errorf("the page has no %s", button)
+		}
+	}
 }

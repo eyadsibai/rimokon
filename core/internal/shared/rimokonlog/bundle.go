@@ -52,7 +52,7 @@ var (
 	entryRe   = lazy.Pattern(`^(\S+) (\S+) (\S+) (\[\p{Nd}+\]) ?(.*)$`)
 	// What beam web answers: the paths its log lines may name (internal/web's routes)
 	webLineRe = lazy.Pattern(`^(?:GET|POST|HEAD|PUT|DELETE|OPTIONS|PATCH|-) (?:/api/(?:app|cast|group|hold|holding|inputs|key|link|log|` +
-		`media|move|power|present|release|scene|search|show|sleep|status|tvsearch|type|use|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
+		`media|move|power|present|release|scene|search|show|sleep|status|tvsearch|type|use|video|volume|youtube)|/manifest\.webmanifest|/icon\.svg|/fonts/(?:latin-500|latin-800|arabic)|` +
 		`/guest(?:/owner|/api/(?:key|media|status|volume))?|/cast|/send|/tvs|/|\(a path\)|-) \p{Nd}{3} in `)
 )
 

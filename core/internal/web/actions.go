@@ -44,7 +44,7 @@ var actions = map[string]func(*Beam, object) (answer, error){
 	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
 	"type": (*Beam).typeText, "search": (*Beam).search, "tvsearch": (*Beam).tvSearch,
 	"youtube": (*Beam).youtube, "link": (*Beam).link, "cast": (*Beam).cast, "move": (*Beam).move,
-	"present": (*Beam).present,
+	"present": (*Beam).present, "video": (*Beam).jumpVideo,
 }
 
 // routes are the paths there are, the only ones Beam's log names.
