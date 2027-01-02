@@ -906,7 +906,7 @@ function render(s) {
 
   // The simple layout (simple.html) has Play and Pause among its arrows. Without arrows they stand by themselves: those
   // that the speaker takes, or the TV, or the cast that runs on it
-  const c = s.cast || {}, here = ["playing", "paused"].includes(c.state) && (!c.tv || c.tv === tv.id);
+  const c = s.cast || {}, here = ["playing", "paused"].includes(c.state) && !c.speakers?.length && (!c.tv || c.tv === tv.id);
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
