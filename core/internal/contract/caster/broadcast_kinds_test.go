@@ -3,16 +3,11 @@
 package caster
 
 import (
-	"crypto/x509"
-	"encoding/pem"
-	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -168,21 +163,9 @@ const mediaStop = 86 // KEYCODE_MEDIA_STOP
 // rimokon tv youtube has it do (#861). The program and the TV are the real one and a simulated one.
 func TestBroadcastYouTubeOnAnAndroidTV(t *testing.T) {
 	f := bareFixture(t)
-	f.Home = f.Home.Without("BEAM_SELF")
-	cert, key, err := remotev2.MakeIdentity("Beam")
-	must(t, err)
-	b, _ := pem.Decode(cert)
-	known, err := x509.ParseCertificate(b.Bytes)
-	must(t, err)
-	tv := contract.NewSim(t, func() (contract.Simulator, error) {
-		return atvremote.Start(atvremote.Options{Host: contract.Loopback(t), Paired: []*x509.Certificate{known}})
-	})
-	sim := tv.Simulator.(*atvremote.Sim)
-	must(t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
-	f.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
-	f.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
-	f.ConfigTOML(fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n",
-		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC()))
+	f.realProgram()
+	tv, den := f.androidTV("den", atvremote.Options{})
+	f.ConfigTOML("default = 'den'\n" + den)
 	t.Cleanup(f.end)
 	f.setPlan(youtubePlan())
 	f.ok("play", youtubeLink, "--to", "den")

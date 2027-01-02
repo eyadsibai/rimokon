@@ -11,13 +11,22 @@ type MessageChecker interface {
 	CheckMessage(ctx context.Context, host string) error
 }
 
+// PoweredOff is whether a TV's own word for its power says that it's off.
+func PoweredOff(power string) bool {
+	switch power {
+	case "Active Standby", "Suspend", "Standby", "standby", "off":
+		return true
+	}
+	return false
+}
+
 // MessagePower reports a known off state. A receiver that doesn't report
 // power can still show a message.
 func MessagePower(name, power string) error {
-	switch power {
-	case "Active Standby", "Suspend", "Standby", "standby", "off":
+	switch {
+	case PoweredOff(power):
 		return notShown(name, ErrOff, "is off", "on", nil)
-	case "Screen Off":
+	case power == "Screen Off":
 		return notShown(name, ErrOff, "has its picture off", "tv screen on", nil)
 	}
 	return nil

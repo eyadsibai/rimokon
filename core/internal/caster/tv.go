@@ -612,6 +612,7 @@ type tv struct {
 	addresses []string // its own: only they may fetch
 	lg        bool     // an LG's DLNA renderer, which answers for the video before after a load (#629)
 	late      bool     // an LG's player that came up while it was looked for: it may not take its first video (#690)
+	stayedOff bool     // it was woken in vain, so it isn't again
 }
 
 func (t *tv) cast() bool { return t.via == "chromecast" }
@@ -632,7 +633,8 @@ type finder struct {
 	settle   time.Duration                                     // a TV that's just been woken needs a moment more
 	on       func(ctx context.Context, name, host string) bool // whether an LG says it's on (nil: not asked)
 	onAfter  time.Duration                                     // how far into a search it's asked
-	wakeWait time.Duration                                     // maximum time for the LG renderer after a wake (zero: one minute)
+	wakeWait time.Duration                                     // maximum time for the LG renderer after a wake, or for a TV whose own app is to open (zero: one minute)
+	app      func(name, host string) appTV                     // a TV with its own app, as its driver reaches it (nil: not asked)
 }
 
 // searchPort is the UDP port a search goes out from: the casting port, which the firewall
@@ -664,7 +666,7 @@ func newFinder(port func() int, log func(level, line string), debug bool) *finde
 			}
 			return &castScreen{s: s, log: log, answered: answers}, s.Model, nil
 		},
-		kind: kindOf, known: inSettings, where: settingsTV}
+		kind: kindOf, known: inSettings, where: settingsTV, app: openApp}
 }
 
 // driverConfig is the TV on this line, for its driver.
@@ -794,8 +796,8 @@ func (f *finder) find(ctx context.Context, was tv, note func(string)) (*tv, erro
 		err := open(first)
 		t.late = lg && asked.Load() > 1
 		if err != nil {
-			if t.cast() && device.About(f.kind(t.name)).Cast == device.ByGoogleCast {
-				return nil, err // nothing to wake: a Chromecast is on while its TV is
+			if t.stayedOff || t.cast() && device.About(f.kind(t.name)).Cast == device.ByGoogleCast {
+				return nil, err // nothing more to wake: a Chromecast is on while its TV is
 			}
 			if ctx.Err() != nil {
 				return nil, ctx.Err() // nor for a command that's been replaced

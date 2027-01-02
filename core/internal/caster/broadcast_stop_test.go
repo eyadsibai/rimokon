@@ -78,7 +78,7 @@ func TestTheSharedConversionAfterAStop(t *testing.T) {
 	w.states("a playing", "b connecting")
 	g := w.group
 	g.mu.Lock()
-	sent := g.formats[false].sent
+	sent := g.formats[byDLNA].sent
 	g.mu.Unlock()
 	if sent == nil || sent.Shared == nil || !strings.Contains(w.last("a").url, "/stream/") {
 		t.Fatal("no shared conversion:", sent, w.last("a"))

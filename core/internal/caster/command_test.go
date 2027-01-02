@@ -423,8 +423,9 @@ func TestPrintStatus(t *testing.T) {
 		`{"state": "playing", "index": 0, "position": 3725, "duration": 7200, "queue": [{"title": "a"}]}`:                                            "playing  1:02:05 / 2:00:00\n▶  1. a\n",
 		`{"state": "playing", "index": 0, "position": 3, "duration": 0, "queue": [{"title": "a"}]}`:                                                  "playing\n▶  1. a\n",
 		`{"state": "paused", "index": 0, "position": 3, "duration": 9, "leader": "b", "queue": [{"title": "a"}], "group": [{"name": "salón", "state": "error", "message": "no"},
-		  {"name": "b", "state": "playing", "position": 61}, {"name": "c", "state": "playing", "position": 61, "mode": "tvapp"}]}`: "paused  0:03 / 0:09\n" +
-			"  salón  error  (no)\n  b      playing  1:01  [leader]\n  c      playing\n▶  1. a\n",
+		  {"name": "b", "state": "playing", "position": 61}, {"name": "c", "state": "playing", "position": 61, "mode": "tvapp"},
+		  {"name": "d", "state": "playing", "position": 0, "mode": "tvapp"}]}`: "paused  0:03 / 0:09\n" +
+			"  salón  error  (no)\n  b      playing  1:01  [leader]\n  c      playing  1:01\n  d      playing\n▶  1. a\n",
 	} {
 		v, err := py.Load([]byte(in))
 		if err != nil {

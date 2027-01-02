@@ -187,7 +187,7 @@ func (k *table) begin() {
 		queueFile: filepath.Join(k.dir, "queue.json"), now: func() time.Time { return k.clock },
 		nap: func(d time.Duration) { k.clock = k.clock.Add(d); k.shown.Store(k.clock.UnixNano()) },
 	})
-	k.pace = pace{look: 2 * time.Millisecond, command: 2 * time.Second, models: time.Second}
+	k.pace = pace{look: 2 * time.Millisecond, command: 2 * time.Second, models: time.Second, apps: 2 * time.Millisecond}
 	k.t.Cleanup(k.queuePlayer.End)
 }
 

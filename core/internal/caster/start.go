@@ -285,7 +285,7 @@ func (p *queuePlayer) send(a *attempt) {
 func (p *queuePlayer) begin() {
 	if p.attempt.unasked && p.tv.screen.others() {
 		p.takeBack()
-		p.set("stopped", "Something else was started on the TV")
+		p.set("stopped", takenOver)
 		return
 	}
 	if p.load() {
@@ -437,6 +437,11 @@ func (p *queuePlayer) converts(taken bool) bool {
 	return true
 }
 
+const (
+	intoHD    = "Converting it to 1080p for this Cast device…"
+	takenOver = "Something else was started on the TV"
+)
+
 // inHD is for a video that went to a Cast device as it is, above 1080p, and didn't play: it's
 // converted to 1080p, now and from now on. False when that isn't why. taken: the device took it, so what
 // it was asked to replace is gone, and what's on it by the time this is ready came since.
@@ -448,7 +453,7 @@ func (p *queuePlayer) inHD(taken bool) bool {
 	p.log("INFO", "the Cast device didn't play it above 1080p; converting it to 1080p")
 	c.hd = true
 	p.letGo()
-	p.getReady("Converting it to 1080p for this Cast device…", *c, at)
+	p.getReady(intoHD, *c, at)
 	p.attempt.unasked = taken || a.unasked
 	return true
 }

@@ -3,12 +3,21 @@
 package caster
 
 import (
+	"crypto/x509"
+	"encoding/pem"
 	"fmt"
+	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	rokusim "github.com/eyadsibai/rimokon/core/internal/sim/roku"
+	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 // A broadcast of a YouTube link, on TVs that open it in their own YouTube app (#139). The program is the real
@@ -32,6 +41,40 @@ func rokuTV(t *testing.T) *rokusim.Sim {
 
 func rokuTable(name string, sim *rokusim.Sim) string {
 	return table(name, "roku", sim.Host(), fmt.Sprintf("api_port = %d", sim.Port()))
+}
+
+// androidTV is an Android TV that was paired with this home, and its table in the settings.
+func (f *fixture) androidTV(name string, opts atvremote.Options) (*contract.Sim, string) {
+	f.t.Helper()
+	cert, key, err := remotev2.MakeIdentity("Beam")
+	must(f.t, err)
+	b, _ := pem.Decode(cert)
+	known, err := x509.ParseCertificate(b.Bytes)
+	must(f.t, err)
+	opts.Host, opts.Paired = contract.Loopback(f.t), []*x509.Certificate{known}
+	tv := contract.NewSim(f.t, func() (contract.Simulator, error) { return atvremote.Start(opts) })
+	sim := tv.Simulator.(*atvremote.Sim)
+	must(f.t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
+	f.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
+	f.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	return tv, table(name, "androidtv", sim.Host(), fmt.Sprintf("api_port = %d", sim.APIPort()),
+		fmt.Sprintf("pair_port = %d", sim.PairPort()), fmt.Sprintf("mac = '%s'", sim.MAC()))
+}
+
+// line is what a broadcast says of this TV: its state, and the words beside it.
+func (f *fixture) line(name string) string {
+	f.t.Helper()
+	for _, row := range list(f.status()["group"]) {
+		if r := obj(row); r["name"] == name {
+			return text(r["state"]) + " " + text(r["message"])
+		}
+	}
+	return ""
+}
+
+func (f *fixture) says(name, want string) {
+	f.t.Helper()
+	f.Until(name+" to say "+want, func() bool { return f.line(name) == want })
 }
 
 // A Roku takes no video from this computer, but its YouTube app takes a link: it has that one, and nothing else.
@@ -91,4 +134,96 @@ func TestBroadcastOnARokuAlone(t *testing.T) {
 	}
 	f.Input("https://example.com/a.mp4\n").Beam("cast", "--all", "--stdin").
 		Want(1, "", "cast: skipping den: Roku can't take a video\ncast: none of those TVs can take a video\n")
+}
+
+const (
+	inItsApp = "playing In its YouTube app"
+	noEnd    = ". Rimokon can't tell when the video ends there"
+	wentOff  = "stopped The TV was turned off"
+)
+
+// An Android TV that's off is turned on first, and has the link once it's on, from where the others are by then. Turned
+// off later it has left the broadcast, and the others play on.
+func TestBroadcastWakesAnAndroidTVForItsOwnApp(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	f := newFixture(t, "living")
+	f.realProgram()
+	f.Home = f.With("RIMOKON_TEST_NO_WOL=1")
+	gate := simkit.NewGate()
+	den, line := f.androidTV("den", atvremote.Options{Gate: gate})
+	f.ConfigTOML("default = 'living'\n" + table("living", "dlna", f.tv.Host()) + line)
+	f.setPlan(youtubePlan())
+	gate.Hold(simkit.Both) // in deep standby: nothing there answers
+	f.ok("play", youtubeLink, "--all")
+	f.says("den", "connecting Waking the TV…")
+	f.Until("the other TV to be well under way", func() bool { return f.tv.State().Position >= 7 })
+	if said := f.line("den"); said != "connecting Waking the TV…" {
+		t.Fatalf("den: %s", said)
+	}
+	gate.Release()
+	f.says("den", inItsApp+noEnd)
+	var state atvremote.State
+	den.State(&state)
+	if opened := state.Launches; len(opened) != 1 || !regexp.MustCompile(`^https://www\.youtube\.com/watch\?v=dQw4w9WgXcQ&t=(\d|\d\d)s$`).MatchString(opened[0]) {
+		t.Errorf("the TV opened %q", opened)
+	}
+	// Somebody turns it off
+	den.Set(object{"power": "standby"})
+	f.says("den", wentOff)
+	f.groupStates(object{"living": "playing", "den": "stopped"})
+	keys := len(state.Keys)
+	f.ok("stop")
+	if den.State(&state); len(state.Keys) != keys || state.Power != "standby" {
+		t.Errorf("a TV that had left was told %v", state.Keys)
+	}
+}
+
+// A Roku that's off is turned on first too. Its app begins the video at the start, and Rimokon says so, and that it can't
+// take it anywhere else. Once it's off again the broadcast, which was on that TV alone, is over.
+func TestBroadcastWakesARokuForItsOwnApp(t *testing.T) {
+	f := bareFixture(t)
+	f.realProgram()
+	den := rokuTV(t)
+	must(t, den.Set(object{"power": "DisplayOff"}))
+	f.ConfigTOML("default = 'den'\n" + rokuTable("den", den))
+	t.Cleanup(f.end)
+	f.ok("play", "--all", youtubeLink+"&t=30s")
+	f.says("den", inItsApp+", from the beginning"+noEnd)
+	st := den.State()
+	if st.Power != "PowerOn" || !slices.Equal(st.Keys, []string{"PowerOn"}) || len(st.Launches) != 1 {
+		t.Errorf("the Roku is %s, and was told %v and to open %+v", st.Power, st.Keys, st.Launches)
+	}
+	const stays = "Rimokon can't jump in the YouTube app of den, so the video goes on there as it was"
+	f.fails(stays, "seek", "60")
+	f.fails("no TV in the broadcast says where it is in the video", "resync")
+	must(t, den.Set(object{"power": "DisplayOff"}))
+	f.says("den", wentOff)
+	f.until(object{"state": "stopped"})
+}
+
+// The command that opens a Samsung's app wakes it. Until it's on nothing else is tried, as it would be for a TV that is cast to.
+func TestBroadcastOnASamsungThatsOff(t *testing.T) {
+	f := bareFixture(t)
+	f.realProgram()
+	f.Home = f.With("RIMOKON_TEST_NO_WOL=1")
+	den := contract.NewSim(t, func() (contract.Simulator, error) {
+		return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
+	})
+	f.ConfigTOML("default = 'den'\n" + table("den", "samsung", den.Host(), "mac = '"+samsung.DefaultMAC+"'"))
+	t.Cleanup(f.end)
+	f.Run("rimokon", "-t", "den", "tv", "pair").Want(0, "Accept the prompt on the TV...\npaired.\n", "")
+	den.Set(object{"power": "standby"})
+	f.ok("play", "--all", youtubeLink)
+	f.says("den", "connecting Opening YouTube…")
+	den.Set(object{"power": "on"})
+	f.says("den", inItsApp+noEnd)
+	var state samsung.State
+	if den.State(&state); len(state.Launches) != 1 || len(state.DLNA.Actions) != 0 {
+		t.Errorf("the Samsung was told to open %+v, and cast to with %q", state.Launches, state.DLNA.Actions)
+	}
+	den.Set(object{"power": "standby"})
+	f.says("den", wentOff)
+	f.until(object{"state": "stopped"})
 }

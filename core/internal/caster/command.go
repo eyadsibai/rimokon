@@ -839,7 +839,7 @@ func (c *command) printStatus(st *py.Object) {
 		tv := py.AsObject(v)
 		name := text(tv.Get("name"))
 		b.WriteString("  " + name + strings.Repeat(" ", width-utf8.RuneCountInString(name)) + "  " + text(tv.Get("state")))
-		if going(tv) && text(tv.Get("mode")) != "tvapp" {
+		if going(tv) && (text(tv.Get("mode")) != "tvapp" || number(tv.Get("position")) > 0) { // (not every own app says where it is)
 			b.WriteString("  " + clock(tv.Get("position")))
 		}
 		if m := text(tv.Get("message")); m != "" {

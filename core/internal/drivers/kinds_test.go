@@ -90,6 +90,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])
 			}
 		}
+		if about.YouTubeStarts && !about.YouTube {
+			t.Errorf("%s: its YouTube app starts where the link says to, and it has none", kind)
+		}
 		if own { // it does those that it registers, and no other (none of these is done: an option there is none of, or ended)
 			ended, end := context.WithCancel(t.Context())
 			end()

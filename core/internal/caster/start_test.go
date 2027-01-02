@@ -421,7 +421,7 @@ func TestStalledBroadcastCannotLeadOrReplaceTheCheckpoint(t *testing.T) {
 	positions := &Positions{Path: filepath.Join(t.TempDir(), "positions.json")}
 	src := LibraryPrefix + "example:2"
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), server: &Server{},
-		formats: map[bool]*format{false: {sent: sent, video: &prepared{length: 200, file: sent.File}}},
+		formats: map[way]*format{byDLNA: {sent: sent, video: &prepared{length: 200, file: sent.File}}},
 		length:  200, item: item{Src: src}, positions: positions, seen: true, changed: func() {},
 		kept: func(err error) {
 			if err != nil {
@@ -481,7 +481,7 @@ func TestSharedConversionFailureBeatsEstimatedEnd(t *testing.T) {
 			shared := &sharing{}
 			sent := &Sent{Shared: shared, fetches: map[string]*Fetch{flowFixtureIP: sustainedFetch(now)}}
 			g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), server: &Server{},
-				formats: map[bool]*format{false: {sent: sent}}, changed: func() {}, log: func(string, string) {}}
+				formats: map[way]*format{byDLNA: {sent: sent}}, changed: func() {}, log: func(string, string) {}}
 			screen := &stage{say: looked{state: "PLAYING"}, at: 15}
 			m := &member{g: g, tv: tv{screen: screen}, state: "starting", on: memberOn{mode: "stream", offset: 120, length: 150}, device: memberDevice{ips: []string{flowFixtureIP}}}
 			if estimated {

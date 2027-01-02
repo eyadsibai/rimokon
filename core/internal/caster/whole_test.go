@@ -49,7 +49,7 @@ func convertedInABroadcast(t *testing.T, kind string) converted {
 	now := time.Unix(1_800_000_000, 0)
 	screen := &stage{length: 7200}
 	g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, server: &Server{}, log: func(string, string) {},
-		formats: map[bool]*format{false: {video: &prepared{length: 7200, convert: &Conversion{}, subs: "old.srt"}}}}
+		formats: map[way]*format{byDLNA: {video: &prepared{length: 7200, convert: &Conversion{}, subs: "old.srt"}}}}
 	m := &member{g: g, tv: tv{screen: screen, lg: kind == "lg"}, kind: kind, via: "dlna", state: "playing", on: memberOn{mode: "stream"}}
 	g.members = []*member{m}
 	g.seekTo(130.7, nil)
@@ -66,7 +66,7 @@ func convertedInABroadcast(t *testing.T, kind string) converted {
 		},
 		shows: func() float64 { return math.Floor(m.shown()) }, sure: m.sure,
 		start: func() (float64, []float64) {
-			return m.on.offset, append(starts(t, screen.last), g.formats[false].sent.Shared.at)
+			return m.on.offset, append(starts(t, screen.last), g.formats[byDLNA].sent.Shared.at)
 		}}
 }
 

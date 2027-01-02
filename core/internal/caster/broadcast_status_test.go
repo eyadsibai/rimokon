@@ -14,7 +14,7 @@ import (
 
 // twoTVs is a broadcast to an LG that plays at 100 and a DLNA TV at 90, both just looked at.
 func twoTVs(now *time.Time) (*broadcast, []*stage) {
-	g := &broadcast{now: func() time.Time { return *now }, ctx: context.Background(), changed: func() {}, formats: map[bool]*format{false: {}}, length: 7200,
+	g := &broadcast{now: func() time.Time { return *now }, ctx: context.Background(), changed: func() {}, formats: map[way]*format{byDLNA: {}}, length: 7200,
 		skipped: []any{row("attic", "roku", "", "skipped", "It can't", "", 0, 0)}}
 	var tvs []*stage
 	for _, kind := range []string{"lg", "dlna"} {
@@ -85,7 +85,7 @@ func TestABroadcastsCountIsForClientsAlone(t *testing.T) {
 			for seed := range int64(200) {
 				r := rand.New(rand.NewSource(seed))
 				now := time.Unix(1_800_000_000, 0)
-				g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[bool]*format{false: {}}}
+				g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[way]*format{byDLNA: {}}}
 				screen := &stage{say: looked{state: "PLAYING"}, at: 500, length: 7200}
 				m := &member{g: g, tv: tv{screen: screen, lg: kind == "lg"}, kind: kind, via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 7200}, pos: memberPosition{at: 500, seen: now}}
 				if kind == "chromecast" {

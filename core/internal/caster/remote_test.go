@@ -68,11 +68,11 @@ func TestRemoteMemberDoesNotPoisonSharedVideo(t *testing.T) {
 	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote=true\n[tv.hall]\nkind='dlna'\nhost='127.0.0.2'\n")
 	f := &format{}
 	f.once.Do(func() {}) // a home member has already prepared this copy
-	g := &broadcast{ctx: t.Context(), formats: map[bool]*format{false: f}}
+	g := &broadcast{ctx: t.Context(), formats: map[way]*format{byDLNA: f}}
 	a := &member{g: g, name: "den", host: "127.0.0.1"}
 	b := &member{g: g, name: "hall", host: "127.0.0.2"}
 	g.members = []*member{a, b}
-	if _, err := g.ready(false, func(string) {}); err != nil {
+	if _, err := g.ready(byDLNA, func(string) {}); err != nil {
 		t.Fatal("blocked the ready home copy", err)
 	}
 	if err := a.begin(); err != route.ErrMedia {
