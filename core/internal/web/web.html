@@ -98,8 +98,8 @@ header{display:flex;align-items:center;gap:12px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-6px -18px;padding:6px 18px}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#mates{flex-wrap:wrap}
-#mates button{max-width:100%}
+#mates,#rooms{flex-wrap:wrap}
+#mates button,#rooms button{max-width:100%}
 #others{text-align:start}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .row button{display:grid;place-items:center;min-width:0;padding:0}
@@ -237,8 +237,21 @@ header{display:flex;align-items:center;gap:12px}
       <button type="button" class="round" data-cast="resync" hidden aria-label="Line the TVs up again"><svg aria-hidden="true"><use href="#i-sync"/></svg></button>
       <button type="button" class="round" id="now-queue" hidden aria-label="Queue" aria-controls="queue"><svg aria-hidden="true"><use href="#i-queue"/></svg></button>
     </div>
+    <div class="rocker" id="now-volume" hidden>
+      <button type="button" data-cast="quieter" id="now-quieter" aria-label="Speakers quieter"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
+      <div><span id="now-speakers">Speakers</span></div>
+      <button type="button" data-cast="louder" id="now-louder" aria-label="Speakers louder"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
+    </div>
     <div class="queue" id="queue" role="group" aria-label="Queue" hidden></div>
     <div class="muted" id="now-group" hidden></div>
+  </section>
+
+  <section class="now" id="speakers-ask" role="alertdialog" aria-labelledby="speakers-ask-text" hidden>
+    <p class="why" id="speakers-ask-text" dir="auto"></p>
+    <div class="type-acts">
+      <button type="button" id="speakers-yes">Go on</button>
+      <button type="button" id="speakers-no">Leave it as it is</button>
+    </div>
   </section>
 
   <section class="group pick" id="move-card" hidden>
@@ -270,6 +283,11 @@ header{display:flex;align-items:center;gap:12px}
       <button type="button" id="do-tvsearch" hidden title="The TV's YouTube app shows the results, to pick with the arrows">Search on TV</button>
       <button type="button" id="do-link" hidden>Play link</button>
       <button type="button" id="do-link-all" hidden>On all TVs</button>
+      <button type="button" id="do-link-speakers" dir="auto" hidden>On speakers</button>
+    </div>
+    <div class="group" id="on-speakers" hidden>
+      <div class="chips" id="rooms" role="group" aria-label="Speakers"></div>
+      <button type="button" id="rooms-play">Play the sound there</button>
     </div>
     <div class="results" id="results" hidden></div>
   </section>
@@ -503,7 +521,7 @@ function rebuild(id, items, key, make) {
 const plays = { playing: "Playing", paused: "Paused", buffering: "Loading", ad: "Ad" };
 function showVideo(s, strip) {
   const tv = s.tv || {}, p = tv.playing, c = s.cast || {};
-  const cast = ["playing", "paused"].includes(c.state) && !c.waiting && (!c.tv || c.tv === tv.id);
+  const cast = ["playing", "paused"].includes(c.state) && !c.waiting && !c.speakers?.length && (!c.tv || c.tv === tv.id);
   $("video").hidden = !p || !plays[p.state] || cast || strip.mode === "hdmi";
   if ($("video").hidden) return;
   const ad = p.state === "ad", length = !ad && p.duration || 0;  // (an ad's place isn't the video's)
@@ -521,14 +539,19 @@ function showVideo(s, strip) {
 // A cast that failed stays, with why, until the next one starts. What the caster says can hold a
 // service's own words: it goes in as text only, and only when it changes, or a screen reader would
 // say it again at every poll.
-// here is the TV that the page is for: a cast on another one says which.
+// here is the TV that the page is for: a cast on another one, or on speakers, says which.
+let onRooms = false;
+// A command for the cast. One on speakers may have to ask first
+const castAct = (body) => onRooms ? withSpeakers("cast", { ...body, speakers: true }) : act("cast", body);
 function showCast(c, here) {
   const failed = c.state === "error", paused = c.state === "paused", casting = c.state === "playing" || paused;
+  onRooms = !!c.speakers?.length;
   $("now").hidden = !casting && !failed;
   if ($("now").hidden) return;
   $("now").classList.toggle("failed", failed);
   $("now-state").textContent = (failed ? "Couldn't play" : paused ? "Paused" : "Casting") +
-    (c.tv && here && c.tv !== here ? " on " + c.tv.replace(/_/g, " ") : "");
+    (onRooms ? " on " + c.speakers.map(plain).join(", ") : c.tv && here && c.tv !== here ? " on " + c.tv.replace(/_/g, " ") : "");
+  $("now-volume").hidden = !onRooms || !casting;
   // Which of the queue it is, and that there are subtitles, in the apps' words
   const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
   $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
@@ -577,7 +600,7 @@ function showQueue(now) {
   rebuild("queue", rows, (v) => [v.title, v.src, v.duration], (v, i) => {
     const row = el("button", { type: "button" });
     row.append(el("span", {}, String(i + 1)), el("b", { dir: "auto" }, v.title), el("span", {}, v.duration ? clock(v.duration) : ""));
-    row.addEventListener("click", () => { if (i !== queued.at || !queued.on) act("cast", { cmd: "jump", n: i + 1, src: v.src }); });
+    row.addEventListener("click", () => { if (i !== queued.at || !queued.on) castAct({ cmd: "jump", n: i + 1, src: v.src }); });
     return row;
   });
   [...$("queue").children].forEach((row, i) => i === at ? row.setAttribute("aria-current", "true") : row.removeAttribute("aria-current"));
@@ -595,7 +618,7 @@ function showPages(p) {
   $("now-state").textContent = "Presenting";
   $("now-more").textContent = "";
   $("now-title").textContent = `Page ${p.page} of ${p.pages}`;
-  for (const id of ["now-why", "now-time"]) $(id).hidden = true;
+  for (const id of ["now-why", "now-time", "now-volume"]) $(id).hidden = true;
   $("now-bar-box").hidden = false;
   $("now-bar").style.width = `${100 * p.page / p.pages}%`;
   const tvs = p.tvs || [];
@@ -616,7 +639,7 @@ function showPages(p) {
 let moving = "";  // the TV it's going to: said in the list, so that the keys below stay where they are
 const plain = (name) => name.replace(/_/g, " ");
 function showMove(s) {
-  const tv = s.tv || {}, casting = ["playing", "paused"].includes(s.cast?.state);
+  const tv = s.tv || {}, casting = ["playing", "paused"].includes(s.cast?.state) && !s.cast.speakers?.length;
   const others = demo || s.pinned || !tv.id ? [] : (s.tvs || []).filter((t) => t.id !== tv.id);
   $("move-card").hidden = !moving && (!others.length || tv.on === false && !casting);
   const first = moving ? `Moving to ${plain(moving)}…` : "Move to…";
@@ -831,6 +854,7 @@ function render(s) {
   else showCast(s.cast || {}, tv.id);
   showMove(s);
   showAbilities(s, speaker, apps);
+  showSpeakers(s, speaker);
   if (demo) showDemo(s);
 }
 
@@ -892,7 +916,8 @@ document.addEventListener("click", (e) => {
   }
   else if (b.dataset.vol) setVolume({ step: b.dataset.vol });
   else if (b.dataset.jump) jumpVideo(Number(b.dataset.jump));
-  else if (b.dataset.cast) act(state?.present ? "present" : "cast", { cmd: b.dataset.cast });
+  else if (b.dataset.cast && state?.present) act("present", { cmd: b.dataset.cast });
+  else if (b.dataset.cast) castAct({ cmd: b.dataset.cast });
 });
 $("demo-sample").addEventListener("click", () => act("demo-sample"));
 $("power").addEventListener("click", () => {
@@ -971,9 +996,12 @@ const opensApp = (t) => linkKind(t) === "youtube" && state?.tv?.can_youtube !== 
 // A link is never typed into the TV (it would land in its search history): Play link instead
 // nor searched for on the TV (a link isn't words to search: it plays)
 let canType = false, canTvSearch = false;
+let rooms = [], onlySpeakers = false;  // the speakers that take a cast, and whether there's no TV (showSpeakers)
 function syncTextButtons() {
   const link = isLink($("text").value);
-  $("do-link").hidden = demo || !link;
+  $("do-link").hidden = demo || !link || onlySpeakers;
+  $("do-link-speakers").hidden = !link || !rooms.length;
+  if (!link) $("on-speakers").hidden = true;
   // A broadcast: two TVs or more that can take a video, on a page not pinned to one
   $("do-link-all").hidden = demo || !link || tvCount < 2 || !!(state && state.pinned);
   $("do-type").hidden = !canType || link;
@@ -1018,6 +1046,7 @@ async function castLink() {
   if (demo) { toast("Links aren't available in the demo"); return; }
   const url = $("text").value.trim();
   if (!url) return;
+  if (onlySpeakers) return openSpeakers();
   $("results").hidden = true;
   const app = opensApp(url);
   // A YouTube link with no video gets its reason from the server, with nothing said first
@@ -1035,6 +1064,98 @@ async function castLinkAll() {
   if (await act("link", { url, all: true })) { $("text").value = ""; syncTextButtons(); }
 }
 $("do-link-all").addEventListener("click", castLinkAll);
+
+// ---- a link's sound on speakers, one or several together (speakers.go). What would change there is asked first.
+const ROOMS = globalThis.navigator?.language?.split("-")[0] === "ar" ? {
+  on: "على السماعات", alone: (name) => `على ${name}`, pick: "السماعات", all: "كل السماعات", play: "شغّل الصوت هناك", paste: "الصق رابطًا لسماع صوته",
+  starting: "جارٍ البدء على السماعات…", quieter: "خفض صوت السماعات", louder: "رفع صوت السماعات", yes: "متابعة", no: "اترك كل شيء كما هو",
+  names: (ids) => ids.map((id) => `\u2068${plain(id)}\u2069`).join("، "),
+  together: (names) => `تعمل ${names} معًا حتى ينتهي هذا.`,
+  leave: (names, others) => `تخرج ${names} من المجموعة مع ${others} حتى ينتهي هذا.`,
+  stops: (names) => `يُشغَّل شيء آخر في ${names} الآن، وسيتوقف.`,
+} : {
+  on: "On speakers", alone: (name) => `On ${name}`, pick: "Speakers", all: "All speakers", play: "Play the sound there", paste: "Paste a link to hear its sound",
+  starting: "Starting on the speakers…", quieter: "Speakers quieter", louder: "Speakers louder", yes: "Go on", no: "Leave it as it is",
+  names: (ids) => ids.map(plain).join(", "),
+  together: (names) => `${names} play together until this is over.`,
+  leave: (names, others, one) => `${names} ${one ? "leaves" : "leave"} the group with ${others} until this is over.`,
+  stops: (names) => `Something else plays in ${names} now, and that stops.`,
+};
+let picked = [];
+function showSpeakers(s, speaker) {
+  rooms = demo || s.pinned ? [] : (s.speakers || []).filter((x) => x.can_cast).map((x) => x.id);
+  picked = picked.filter((id) => rooms.includes(id));
+  if (onlySpeakers !== (speaker && rooms.length > 0)) {
+    onlySpeakers = !onlySpeakers;
+    $("text").placeholder = onlySpeakers ? ROOMS.paste : "Type, search, or paste a link";
+    picked = onlySpeakers && rooms.length > 1 ? rooms.filter((id) => id === s.speaker?.id) : [];
+  }
+  if (rooms.length) $("type-card").hidden = false;
+  $("do-link-speakers").textContent = rooms.length === 1 ? ROOMS.alone(plain(rooms[0])) : ROOMS.on;
+  syncTextButtons();
+  showRooms();
+}
+function showRooms() {
+  const chips = [...rooms.map((id) => [id]), rooms];  // and all of them
+  rebuild("rooms", chips, (ids) => ids, (ids, i) => {
+    const b = el("button", { type: "button", dir: "auto" }, i < chips.length - 1 ? plain(ids[0]) : ROOMS.all);
+    b.addEventListener("click", () => {
+      const on = ids.every((id) => picked.includes(id));
+      picked = rooms.filter((id) => ids.includes(id) ? !on : picked.includes(id));
+      showRooms();
+    });
+    return b;
+  });
+  [...$("rooms").children].forEach((b, i) => {
+    const on = chips[i].every((id) => picked.includes(id));
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", String(on));
+  });
+  $("rooms-play").disabled = !picked.length;
+}
+function openSpeakers() {
+  if (rooms.length === 1) { picked = rooms; return castToSpeakers(); }
+  $("on-speakers").hidden = !$("on-speakers").hidden;
+}
+async function castToSpeakers() {
+  const url = $("text").value.trim();
+  if (!url || !picked.length) return;
+  $("results").hidden = true;
+  if (linkKind(url) !== "youtubeNoVideo") toast(ROOMS.starting);
+  if (!await withSpeakers("speakers", { url, speakers: picked })) return;
+  $("on-speakers").hidden = true;
+  if ($("text").value.trim() === url) { $("text").value = ""; syncTextButtons(); }
+}
+// A command that may have to ask first: it's given again with a yes to just what was asked
+let answerAsked = () => {};
+async function withSpeakers(action, body) {
+  answerAsked(false);  // whatever was asked before
+  const j = await act(action, body), about = j?.data?.asks;
+  if (!about) return j;
+  $("speakers-ask-text").textContent = [
+    about.groups && about.rooms.length > 1 && ROOMS.together(ROOMS.names(about.rooms)),
+    ...(about.leaves || []).map((l) => ROOMS.leave(ROOMS.names(l.rooms), ROOMS.names(l.from), l.rooms.length === 1)),
+    about.stops?.length && ROOMS.stops(ROOMS.names(about.stops)),
+  ].filter(Boolean).join(" ");
+  $("toast").hidden = true;
+  $("speakers-ask").hidden = false;
+  $("speakers-ask").scrollIntoView({ block: "nearest" });
+  const yes = await new Promise((done) => { answerAsked = done; });
+  $("speakers-ask").hidden = true;
+  return yes ? withSpeakers(action, { ...body, yes: about.key }) : null;
+}
+$("speakers-yes").textContent = ROOMS.yes;
+$("speakers-no").textContent = ROOMS.no;
+$("speakers-yes").addEventListener("click", () => answerAsked(true));
+$("speakers-no").addEventListener("click", () => answerAsked(false));
+$("now-quieter").setAttribute("aria-label", ROOMS.quieter);
+$("now-louder").setAttribute("aria-label", ROOMS.louder);
+$("now-speakers").textContent = ROOMS.pick;
+$("rooms").setAttribute("aria-label", ROOMS.pick);
+$("rooms-play").textContent = ROOMS.play;
+$("do-link-speakers").addEventListener("click", openSpeakers);
+$("rooms-play").addEventListener("click", castToSpeakers);
+// ---- end of speakers
 async function search() {
   if (demo) return;
   const q = $("text").value.trim();

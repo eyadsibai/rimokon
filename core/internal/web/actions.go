@@ -43,7 +43,7 @@ var actions = map[string]func(*Beam, object) (answer, error){
 	"hold": (*Beam).hold, "holding": (*Beam).stillHeld, "release": (*Beam).release,
 	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
 	"type": (*Beam).typeText, "search": (*Beam).search, "tvsearch": (*Beam).tvSearch,
-	"youtube": (*Beam).youtube, "link": (*Beam).link, "cast": (*Beam).cast, "move": (*Beam).move,
+	"youtube": (*Beam).youtube, "link": (*Beam).link, "speakers": (*Beam).speakers, "cast": (*Beam).cast, "move": (*Beam).move,
 	"present": (*Beam).present, "video": (*Beam).jumpVideo,
 }
 
@@ -442,6 +442,10 @@ func (b *Beam) cast(body object) (answer, error) {
 		argv = []string{"cast", "seek", "-10"}
 	case cmd == "forward":
 		argv = []string{"cast", "seek", "+10"}
+	case cmd == "louder": // where it plays on speakers: a TV has its own keys for that
+		argv = []string{"cast", "vol", "up"}
+	case cmd == "quieter":
+		argv = []string{"cast", "vol", "down"}
 	case cmd == "jump":
 		n, _ := body["n"].(json.Number)
 		at, err := strconv.Atoi(string(n))
@@ -455,6 +459,9 @@ func (b *Beam) cast(body object) (answer, error) {
 		argv = append(argv, strconv.Itoa(at))
 	case !slices.Contains(castCmds, cmd):
 		return answer{}, badRequest("unknown cast command")
+	}
+	if body["speakers"] == true && slices.Contains(startsAgain, argv[1]) {
+		return b.orAsk(argv, body, usual, "")
 	}
 	defer b.beginChange()()
 	return ran(b.run(argv, usual, ""))
