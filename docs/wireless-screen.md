@@ -84,7 +84,7 @@ After that, `rimokon screen on` opens Moonlight and you pick this computer and *
 
 ### Keeping LG Developer Mode alive
 
-Sideloaded apps on LG TVs stop working when the 1000-hour Developer Mode session expires. First save the TV's Developer Mode token, either with `rimokon devmode fetch` (reads it over the saved SSH connection described above) or `rimokon devmode set <token>`. When the TV's address is configured or given by `LGTV_HOST`, fetch requires that exact address in the saved SSH entry and refuses an override that disagrees with the configured address. When `rimokon devmode status` shows the session, `rimokon setup` offers to turn on the installed weekly renewal timer for that TV. Use `rimokon setup --yes` to accept that offer noninteractively. The timer renews all saved LG sessions.
+Sideloaded apps on LG TVs stop working when the 1000-hour Developer Mode session expires. First save the TV's Developer Mode token, either with `rimokon devmode fetch` (reads it over the saved SSH connection described above) or `rimokon devmode set <token>`. When the TV's address is configured or given by `RIMOKON_LG_HOST`, fetch requires that exact address in the saved SSH entry and refuses an override that disagrees with the configured address. When `rimokon devmode status` shows the session, `rimokon setup` offers to turn on the installed weekly renewal timer for that TV. Use `rimokon setup --yes` to accept that offer noninteractively. The timer renews all saved LG sessions.
 
 **From the AUR, `.deb` or `.rpm` package**, which installs the timer, just enable it:
 

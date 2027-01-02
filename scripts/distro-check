@@ -217,7 +217,7 @@ grep -q "volume:  21" /tmp/lgtv.status
 tools=$(mktemp -d)
 trap "rm -rf -- \$tools" EXIT
 ln -s "$(command -v rimokon)" "$tools/rimokon"
-PATH="$tools" LGTV_YT_SETTLE=0 "$tools/rimokon" youtube search --on-tv rain
+PATH="$tools" RIMOKON_LG_YT_SETTLE=0 "$tools/rimokon" youtube search --on-tv rain
 rimokon doctor'
 check_simulator_search
 echo "::endgroup::"
