@@ -313,7 +313,8 @@ func TestServiceItsProgram(t *testing.T) {
 }
 
 // oldCaster is the previous-install socket stand-in, in a separate tracked process.
-// It preserves the old hello/quit/status wire behavior, including a silent peer.
+// It preserves the old hello/quit/status wire behavior. One that says nothing at all is
+// internal/caster's TestOneThatNeverAnswers.
 func oldCaster(args []string) int {
 	if len(args) != 2 {
 		return 2
@@ -327,20 +328,10 @@ func oldCaster(args []string) int {
 	}
 	defer l.Close()
 	fmt.Println("ready")
-	var held []net.Conn
-	defer func() {
-		for _, c := range held {
-			c.Close()
-		}
-	}()
 	for {
 		c, err := l.Accept()
 		if err != nil {
 			return 1
-		}
-		if hello == "silent" {
-			held = append(held, c)
-			continue
 		}
 		line, err := bufio.NewReader(c).ReadBytes('\n')
 		if err != nil {
@@ -412,16 +403,6 @@ func TestServiceBeforeHello(t *testing.T) {
 	f.fails("nothing is playing", "next")
 	p.Wait().Want(0, "ready\n", "")
 	equal(t, f.asked(), []string{"hello", "quit"})
-	if f.pid() == 0 {
-		t.Error("no new daemon")
-	}
-}
-
-func TestServiceNeverAnswers(t *testing.T) {
-	f := newFixture(t)
-	p := f.other("silent", "idle")
-	f.fails("nothing is playing", "next")
-	p.Wait().Want(-int(syscall.SIGTERM), "ready\n", "")
 	if f.pid() == 0 {
 		t.Error("no new daemon")
 	}

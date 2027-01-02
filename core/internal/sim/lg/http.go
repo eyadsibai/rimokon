@@ -480,11 +480,7 @@ func (s *Sim) fetchVideo(ctx context.Context, link string) int {
 	case whole:
 		return -1
 	}
-	wait := 20 * time.Second
-	if s.opts.DLNAStreamReads {
-		wait = time.Minute
-	}
-	ctx, cancel := context.WithTimeout(ctx, wait)
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, "GET", link, nil)
 	if err != nil {
@@ -493,9 +489,7 @@ func (s *Sim) fetchVideo(ctx context.Context, link string) int {
 	if s.opts.Demo != nil && !s.demoMediaAllowed(req.URL) {
 		return 0
 	}
-	if !s.opts.DLNAStreamReads {
-		req.Header.Set("Range", "bytes=0-65535")
-	}
+	req.Header.Set("Range", "bytes=0-65535")
 	// No proxy, whatever the environment says: a TV has none
 	// It asks from its own address, as a TV does: only that one is let in
 	dial := netdial.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(s.opts.Host)}}
@@ -508,22 +502,13 @@ func (s *Sim) fetchVideo(ctx context.Context, link string) int {
 		return 0
 	}
 	defer resp.Body.Close()
-	var count int64
-	if s.opts.DLNAStreamReads {
-		count, err = io.Copy(io.Discard, resp.Body)
-		if err != nil {
-			return 0
-		}
-	} else {
-		var head []byte
-		if head, err = io.ReadAll(io.LimitReader(resp.Body, 65536)); err != nil {
-			return 0
-		}
-		count = int64(len(head))
-		s.player.Starts(link, head)
+	head, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
+	if err != nil {
+		return 0
 	}
+	s.player.Starts(link, head)
 	if s.opts.Demo != nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
-		s.demoBytes.Add(count)
+		s.demoBytes.Add(int64(len(head)))
 	}
 	return resp.StatusCode
 }
