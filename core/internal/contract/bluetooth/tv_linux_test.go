@@ -281,6 +281,30 @@ func TestTheTVDoesnt(t *testing.T) {
 	}
 }
 
+// After a crash the next service has the TV show again what it showed, too: also when the crash came before the sound
+// went there.
+func TestAnLGAfterACrash(t *testing.T) {
+	for _, when := range []string{"while it plays", "while it pairs"} {
+		t.Run(when, func(t *testing.T) {
+			d := newTVDesk(t, "netflix", "")
+			if when == "while it plays" {
+				d.plays(over()...)
+			} else {
+				d.patient()
+				d.blue.Change(oled, func(tv *bluez.Device) { tv.PairWaits = make(chan struct{}) })
+				p := d.Start(over()...)
+				d.Until("the command to say that it pairs", func() bool { return strings.Contains(p.Out(), "Pairing with") })
+				defer p.Wait()
+			}
+			d.shows(soundShare)
+			d.kill()
+			d.cast("stop").Want(0, "", "")
+			d.shows("netflix")
+			d.asItWas()
+		})
+	}
+}
+
 // Bluetooth only reaches what's near. A TV that's away from home is neither turned on nor opened for it, and a plan
 // says the same.
 func TestAnLGAwayFromHome(t *testing.T) {
