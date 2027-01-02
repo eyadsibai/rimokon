@@ -17,6 +17,7 @@ import (
 type Sent struct {
 	only    []string    // two doors open during a move: the token belongs to one TV, and this computer
 	File    string      // sent as it is
+	Type    string      // its type, "" for what its name says
 	Convert *Conversion // or this
 	Shared  *sharing    // one run of it, for every TV in a broadcast that plays this format
 	Subs    string      // a subtitle file, "" for none
@@ -29,6 +30,7 @@ type Sent struct {
 	end    context.CancelFunc
 	done   atomic.Bool
 	failed atomic.Bool
+	cut    atomic.Bool // it was full before the sound was over (errCut)
 
 	mu      sync.Mutex
 	fetches map[string]*Fetch // of a conversion, by the address of the TV that fetched it
@@ -145,6 +147,16 @@ func (v *Sent) Back() {
 // Done says whether a conversion has been sent to its end.
 func (v *Sent) Done() bool { return v.done.Load() }
 
+// goesOn is whether sound that's longer than its WAV stream goes on from next, for a TV that has stopped at
+// `at`: it has played that stream, from `from` on, to its end.
+func (v *Sent) goesOn(from, at float64) (next float64, goes bool) {
+	if !v.cut.Load() && (v.Shared == nil || !v.Shared.isCut()) {
+		return 0, false
+	}
+	next = from + v.Convert.holds(from)
+	return next, at >= next-30
+}
+
 // Failed says whether ffmpeg gave up on it the last time: for a shared one, the ffmpeg that the
 // TV at those addresses read.
 func (v *Sent) Failed(tv ...string) bool {
@@ -163,7 +175,11 @@ func (v *Sent) FilePath() string {
 
 func (v *Sent) StreamPath(at, n int) string {
 	if v.Convert.Music {
-		return fmt.Sprintf("/stream/%s/audio.mp3?t=%d&n=%d", v.token, at, n)
+		ext := "mp3"
+		if v.Convert.WAV {
+			ext = "wav"
+		}
+		return fmt.Sprintf("/stream/%s/audio.%s?t=%d&n=%d", v.token, ext, at, n)
 	}
 	ext := "mkv"
 	if v.Convert.MP4 {

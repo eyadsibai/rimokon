@@ -407,7 +407,7 @@ rimokon cast seek 0:30
 rimokon cast next
 ```
 
-Local music has the same queue, controls and [remembered place](#where-each-video-was-stopped) as video, also on [several TVs](#one-video-on-several-tvs). A folder gives its video and music files, track 2 before track 10, without hidden files or subfolders. MP3, and AAC in M4A, go to the TV as they are, with the cover that's in them. Raw AAC, FLAC, WAV, Ogg, Opus, AIFF and WMA are converted to stereo MP3 with ffmpeg on the way, and `--transcode` does that to any file.
+Local music has the same queue, controls and [remembered place](#where-each-video-was-stopped) as video, also on [several TVs](#one-video-on-several-tvs). A folder gives its video and music files, track 2 before track 10, without hidden files or subfolders. MP3, and AAC in M4A, go to the TV as they are, with the cover that's in them. So do FLAC, WAV, Ogg Vorbis, raw AAC and WMA to a DLNA TV that says it plays them. Other audio, such as Opus and AIFF, is converted to stereo MP3 with ffmpeg on the way, and `--transcode` does that to any file. An LG gets WAV instead of MP3, as it doesn't play an MP3 that's still being made.
 
 The TV is told that it's sound, with the file's name as its title. Whether it shows the title or the cover, and whether it goes on to the next track with its screen off, is up to the TV. Subtitles are for video only.
 
@@ -420,7 +420,7 @@ rimokon cast --audio concert.mkv
 rimokon cast --audio desktop
 ```
 
-`--audio` plays the sound of a video link, a radio station, a video file or a library's video, without its picture. It works with `rimokon cast add`, `--to`, `--all` and `--stdin` too. [Web links](#casting-web-links) need yt-dlp, as always. On a Cast device, a YouTube link then plays through this computer, as its YouTube app would show the picture. All of it goes out as a stereo MP3 stream, except music files that the TV plays as they are.
+`--audio` plays the sound of a video link, a radio station, a video file or a library's video, without its picture. It works with `rimokon cast add`, `--to`, `--all` and `--stdin` too. [Web links](#casting-web-links) need yt-dlp, as always. On a Cast device, a YouTube link then plays through this computer, as its YouTube app would show the picture. All of it goes out as a stereo MP3 stream (WAV for an LG), except music files that the TV plays as they are.
 
 `desktop` is what your computer is playing, live. (For a file of that name, write `./desktop`.) It needs Linux with PipeWire or PulseAudio, and an ffmpeg with PulseAudio input, which Linux distributions' own packages usually have. The ffmpeg in Rimokon's Nix package hasn't: install `ffmpeg` in your profile too, and Rimokon finds it. On a Mac, Rimokon refuses it. The computer's own output goes on playing the sound as well, so turn your speakers down if you hear it twice. Everything the computer plays is sent, notifications too, until you run `rimokon cast stop`.
 

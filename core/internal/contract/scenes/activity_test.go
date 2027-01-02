@@ -276,6 +276,35 @@ func TestActivityPartialLaunchAndExternalOverride(t *testing.T) {
 	}
 }
 
+// A real LG answers a launch, and names the app that it opens only some time after that. An activity waits
+// for it, as it starts and as it stops.
+func TestActivityOnATVThatOpensAnAppLater(t *testing.T) {
+	t.Parallel()
+	h := contract.New(t)
+	tv := contract.NewSim(t, func() (contract.Simulator, error) {
+		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Opens: lg.RealOpens})
+	})
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '" + tv.Host() + "'\n")
+	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	var before, state lg.State
+	tv.State(&before)
+	for step, app := range map[string]string{"app netflix": "netflix", "input 1": "com.webos.app.hdmi1"} {
+		scene(t, h, "movie", "tv mute\n"+step+"\n")
+		if r := h.Beam("activity", "movie"); r.Code != 0 {
+			t.Fatalf("%s: %d %s %s", step, r.Code, r.Out, r.Err)
+		}
+		if tv.State(&state); state.App != app || !state.Muted {
+			t.Fatalf("%s: the TV has %s, muted %t", step, state.App, state.Muted)
+		}
+		if r := h.Beam("activity", "stop"); r.Code != 0 || r.Err != "" {
+			t.Fatalf("%s, stop: %d %s %s", step, r.Code, r.Out, r.Err)
+		}
+		if tv.State(&state); state.App != before.App || state.Muted {
+			t.Fatalf("%s: stopping left %s, muted %t", step, state.App, state.Muted)
+		}
+	}
+}
+
 func TestActivityWaitLetsTheRemoteThrough(t *testing.T) {
 	for _, step := range []string{"app netflix", "input 1"} {
 		t.Run(step, func(t *testing.T) {
