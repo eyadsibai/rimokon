@@ -400,6 +400,7 @@ const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, ha
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
 let ages = [];   // how old the command was told that its press is
 root.pressVolume = function(args, made) { ages.push(now - made); this.runVolume(args) };
+root.hasSonos = false;
 with (root) {
   `+nudge+"\n"+next+"\n"+pick+"\n"+exit+`
   root.nextStep = nextStep;

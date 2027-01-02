@@ -84,13 +84,48 @@ func TestShowLinksAsPeopleCopyThem(t *testing.T) {
 	}
 }
 
+// In a message, a bracket, a full stop or a word can touch the link, and marks that nobody sees can be round
+// it, above all in Arabic. None of it is the link's. The same link twice is one link.
+func TestShowLinksWithoutWhatTouchesThem(t *testing.T) {
+	const link = "https://www.netflix.com/title/81411100"
+	for _, paste := range []string{
+		"\u200f" + link, link + "\u200f", "\u2067" + link + "\u2069", "\ufeff" + link, link + "\u200b", "شاهد\u200f:\u2068" + link + "?s=i\u2069.",
+		"شاهد على نتفليكس:" + link, link + "،", link + "؟", "«" + link + "»", "「" + link + "」。",
+		"(" + link + ")", "<" + link + ">", `"` + link + `"`, "`" + link + "`", "*" + link + "*", "[A series](" + link + ").", link + ".", link + "?s=i,", "Link:" + link + "!",
+		"a series\t" + link, link + "\t", link + " <" + link + ">", link + "<" + link + ">", link + " " + link + ".",
+		"👇" + link + "👍🏽", link + "❤️", link + "?s=شاهد", link + "شاهد",
+	} {
+		if got, err := Parse(paste, ""); err != nil || got != (Title{"Netflix", "81411100"}) {
+			t.Errorf("%q: %+v, %v", paste, got, err)
+		}
+	}
+	// What an ID can end in is the ID's
+	for paste, id := range map[string]string{
+		"(https://youtu.be/dQw4w9WgXc-)": "dQw4w9WgXc-", "https://youtu.be/dQw4w9WgXc_.": "dQw4w9WgXc_", "https://www.youtube.com/watch?v=dQw4w9WgXc_": "dQw4w9WgXc_",
+		"https://www.youtube.com/playlist?list=" + list[:33] + "-": "playlist/" + list[:33] + "-",
+	} {
+		if got, err := Parse(paste, ""); err != nil || got != (Title{"YouTube", id}) {
+			t.Errorf("%q: %+v, %v", paste, got, err)
+		}
+	}
+}
+
+// A link that was cut short to show it has lost the end of its number, which is then another title's.
+func TestShowLinksThatWereCutShortNameNoTitle(t *testing.T) {
+	for _, paste := range []string{"https://www.netflix.com/title/8141…", "https://www.netflix.com/title/8141...", "(https://www.netflix.com/title/8141…)", "https://www.netflix.com/title/8141..." + "\u200f"} {
+		if got, err := Parse(paste, ""); err == nil {
+			t.Errorf("%q became %+v", paste, got)
+		}
+	}
+}
+
 // Nothing but the ID goes on, whatever the link has around it.
 func TestShowLinksThatPretend(t *testing.T) {
 	for _, link := range []string{
 		"https://www.netflix.com/xx-yy/zz/title/81411100", "https://www.netflix.com/browse/title/81411100", "https://www.netflix.com/../title/81411100",
 		"https://www.netflix.com/title/%38%2e%2e", "https://www.netflix.com/title/٨١٤١١١٠٠", "https://www.netflix.com/title/81411100%0a", "https://www.netflix.com/title/81411100%00",
 		"https://www.netflix.com%2f@evil.example/title/1", "https://www.netflix.com\\@evil.example/title/1", "https://nеtflix.com/title/1", "https://evil.example#https://www.netflix.com/title/1",
-		"javascript:https://www.netflix.com/title/1", "//www.netflix.com/title/1", "market://launch?id=com.netflix.ninja", "https://youtu.be/dQw4w9WgXc'", "https://youtu.be/dQw4w9WgXc$",
+		"//www.netflix.com/title/1", "market://launch?id=com.netflix.ninja", "https://youtu.be/dQw4w9WgXc'", "https://youtu.be/dQw4w9WgXc$",
 		"https://youtu.be/-Qw4w9WgXcQ%20-n", "https://www.primevideo.com/region/eu/x/detail/0ABCDEFGHIJKLMNOPQRSTUVWXY", "https://watch.plex.tv/movie/a%5Cb",
 
 		"https://www.netflix.com/browse", "https://www.netflix.com/browse?jbv=", "https://www.netflix.com/browse?jbv=1&jbv=2", "https://www.netflix.com/browse?jbv=1%2F2", "https://www.netflix.com/browse?jbv=1;x",

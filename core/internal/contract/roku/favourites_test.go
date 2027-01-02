@@ -37,3 +37,11 @@ func TestFavouriteCacheFollowsTheECPEndpoint(t *testing.T) {
 		t.Fatal("favourites reused the old ECP endpoint's cache")
 	}
 }
+
+// Only the Roku says which channels it has, so without its list no favourite is offered.
+func TestFavouritesOfARokuThatDoesNotAnswer(t *testing.T) {
+	h := newTV(t)
+	h.ConfigTOML(fmt.Sprintf("apps=['Netflix']\n[tv.living]\nkind='roku'\nhost='%s'\napi_port=%d\n", h.sim.Host(), h.sim.Port()))
+	h.sim.Close()
+	h.Run("rimokon", "apps", "--json").WantMatch(0, `(?s).*"checked": false.*"available": false.*"reason": "the Roku didn't list its installed channels".*`, "")
+}
