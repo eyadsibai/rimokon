@@ -112,7 +112,7 @@ func TestRemoteInAHomeWithOnlyASpeaker(t *testing.T) {
 				t.Cleanup(func() { sim.Close() })
 				sp = speaker{table: fmt.Sprintf("port = %d\n", sim.Port()), volume: func() int { return sim.State().Zones["main"].Volume * 100 / 161 }, muted: func() bool { return sim.State().Zones["main"].Mute }}
 			}
-			s.write("config/beam/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = '%s'\nhost = '%s'\n%s", kind, host, sp.table), 0600)
+			s.write("config/rimokon/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = '%s'\nhost = '%s'\n%s", kind, host, sp.table), 0600)
 			s.write("bin/rimokon", "#!/bin/sh\nprintf '%s\\n' \"rimokon $*\" >> \"$HOME/calls.log\"\nexec '"+contract.New(t).Path("install/bin/rimokon")+"' \"$@\"\n", 0755)
 			s.start("remote", "BEAM_TV=", "BEAM_SONOS_PORT="+strconv.Itoa(sp.port))
 			l := s.onSpeaker("living room", "Speaker")
@@ -252,7 +252,7 @@ func TestRemoteOnASpeakerBesideATV(t *testing.T) {
 	small, beam := newHandoff(t, false)
 	s := &controls{small, map[string]int{}}
 	s.withLook()
-	s.write("config/beam/config.toml", "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\nspeaker = 'office'\n"+
+	s.write("config/rimokon/config.toml", "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\nspeaker = 'office'\n"+
 		"[speaker.kitchen]\nkind = 'sonos'\nhost = '127.250.250.251'\n[speaker.office]\nkind = 'heos'\nhost = '127.250.250.252'\n", 0600)
 	s.write("status-den.json", speakerStatus("office", "", true, "kitchen", "office"), 0600)
 	s.write("speaker-kitchen.json", speakerStatus("kitchen", "PLAYING", true, "kitchen", "office"), 0600)

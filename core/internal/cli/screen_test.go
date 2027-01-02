@@ -242,7 +242,7 @@ func TestPairAsksAgain(t *testing.T) {
 // with another subcommand, only that one. LG's server is a stand-in here.
 func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 	home := sandbox(t, "default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.7'\n[tv.attic]\nkind = 'lg'\nhost = '127.0.0.6'\n")
-	keys := filepath.Join(home, "config", "beam", "keys")
+	keys := filepath.Join(home, "config", "rimokon", "keys")
 	os.MkdirAll(keys, 0o700)
 	for name, tok := range map[string]string{"living": "livingToken1", "den": "denToken123", "box": "boxToken123", "attic": ""} {
 		os.WriteFile(filepath.Join(keys, name+".lg-devmode-token"), []byte(tok), 0o600)
@@ -307,7 +307,7 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 		errOut != "rimokon: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n" {
 		t.Errorf("frob: exit %d, %q", code, errOut)
 	}
-	if _, err := os.Stat(filepath.Join(home, "config", "beam", "keys", "box.lg-devmode-token")); errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(home, "config", "rimokon", "keys", "box.lg-devmode-token")); errors.Is(err, os.ErrNotExist) {
 		t.Error("the samsung TV's file went")
 	}
 }
@@ -316,7 +316,7 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 // current TV, which the line is run for, is a Samsung: as beam devmode renew on its own.
 func TestSceneDevmodeRenewWithAnotherKindCurrent(t *testing.T) {
 	home := sandbox(t, "default = 'box'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n")
-	keys := filepath.Join(home, "config", "beam", "keys")
+	keys := filepath.Join(home, "config", "rimokon", "keys")
 	if err := os.MkdirAll(keys, 0o700); err != nil {
 		t.Fatal(err)
 	}

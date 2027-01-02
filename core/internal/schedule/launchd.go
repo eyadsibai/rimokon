@@ -286,7 +286,7 @@ func (l Launchd) Install(ctx context.Context) error {
 // othersActive says whether the schedule store under another XDG_STATE_HOME has a schedule that's on, as
 // far as it can be read.
 func othersActive(stateHome string) bool {
-	dir := filepath.Join(naming.Path(stateHome), "schedule")
+	dir := filepath.Join(stateHome, naming.New, "schedule")
 	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
 		return false
 	}

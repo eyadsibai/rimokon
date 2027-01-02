@@ -100,7 +100,7 @@ func TestTheFilesAChangeLeaves(t *testing.T) {
 	commands := [][]string{{"use", "a"}, {"use", "living"}, {"-t", "a", "link", "s"}, {"link", "den"},
 		{"link", "none"}, {"use", "b"}, {"forget", "a"}, {"forget", "living"}, {"logs", "--debug-on"},
 		{"forget", "b"}, {"-t", "a", "link", "den"}}
-	learned := "BEAM_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# BEAM_TV=z"
+	learned := "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
 	for name, text := range changeConfigs() {
 		for _, l := range []*string{nil, &learned} {
 			with := map[bool]string{false: "", true: ", learned"}[l != nil]

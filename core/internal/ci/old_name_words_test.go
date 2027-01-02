@@ -22,7 +22,8 @@ import (
 var oldNameWords = []struct{ file, words, why string }{
 	// The old command and what's left of it, for people who come from Beam
 	{"core/internal/doctor/tools.go", `its TV rows run beam`, "doctor says what still runs the old command"},
-	{"core/internal/cli/help-all.txt", `If you had Beam, these folders|are called beam until you run`, "the old folders are still read"},
+	{"core/internal/cli/help-all.txt", `these folders were called beam: rimokon settings move`, "what the folders had as a name"},
+	{"core/internal/cli/settings.go", `whose folders were called beam\.`, "what the folders had as a name"},
 	{"core/internal/shared/config/move.go", `a Beam that was running`, "an older version, from before the new name"},
 	{"core/internal/cli/firewall.go", `beam: beam cast`, "the comment an older version gave its rule in ufw"},
 	{"extension/options.html", `<code>beam web --new-token</code>`, "beam is still a name of the command"},

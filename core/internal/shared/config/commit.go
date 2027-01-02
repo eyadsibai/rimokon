@@ -101,7 +101,7 @@ func (c *change) rollback() error {
 	return rollbackErr(errs)
 }
 
-// rollbackErr joins rollback errors on one line so beam.log's LastLine keeps the full message.
+// rollbackErr joins rollback errors on one line so rimokon.log's LastLine keeps the full message.
 type rollbackErr []error
 
 func (e rollbackErr) Error() string {

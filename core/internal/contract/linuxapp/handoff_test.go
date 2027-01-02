@@ -34,7 +34,7 @@ func newHandoff(t *testing.T, old bool) (*smoke, string) {
 	s.withProbes()
 	s.withFixtureCommands()
 	t.Cleanup(s.stopDetached)
-	s.write("config/beam/config.toml", "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.250.250.251'\n", 0600)
+	s.write("config/rimokon/config.toml", "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.250.250.251'\n", 0600)
 	s.write("status-den.json", twoTVStatus("den"), 0600)
 	s.write("status-bedroom.json", twoTVStatus("bedroom"), 0600)
 	if old {
@@ -67,7 +67,7 @@ func (s *smoke) runBeam(beam string, args ...string) beamRun {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, beam, args...)
-	cmd.Env = append(append([]string{}, s.env...), "BEAM_APP_DIR="+s.app)
+	cmd.Env = append(append([]string{}, s.env...), "RIMOKON_APP_DIR="+s.app)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err := cmd.Run()
@@ -150,7 +150,7 @@ func TestHandoffSameTVRaisesTheWindow(t *testing.T) {
 	}
 	s.pressReaches("LEFT", "den", "bedroom")
 	// The default changed from a terminal (beam use bedroom): the running remote stays on den
-	s.write("config/beam/config.toml", "default = 'bedroom'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.250.250.251'\n", 0600)
+	s.write("config/rimokon/config.toml", "default = 'bedroom'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[tv.bedroom]\nkind = 'lg'\nhost = '127.250.250.251'\n", 0600)
 	s.wantBeam(beam, []string{"remote", "--window"}, 0, "", "")
 	if state = s.waitFor("still den", func(state appState) bool { return state.Connected }); state.Target != "den" || state.Pending != "" {
 		t.Errorf("a new default moved the running remote: %#v", state)
@@ -198,7 +198,7 @@ console.log(JSON.stringify(windowOpen.command));`
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "-")
-	cmd.Env = []string{"HOME=" + t.TempDir(), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + t.TempDir(), "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Stdin = strings.NewReader(script)
 	out, err := cmd.CombinedOutput()
 	if err != nil {

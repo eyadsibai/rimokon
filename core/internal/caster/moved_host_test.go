@@ -21,7 +21,7 @@ func TestTheHostOfATVThatMoved(t *testing.T) {
 		"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", config.CastAddressVariable: ""} {
 		t.Setenv(name, value)
 	}
-	h.write("config/beam/config.toml", "[tv.living]\nkind = 'moved187'\nhost = '192.0.2.7'\n", 0o600)
+	h.write("config/rimokon/config.toml", "[tv.living]\nkind = 'moved187'\nhost = '192.0.2.7'\n", 0o600)
 	if host, err := tvHost(t.Context(), "living"); host != "192.0.2.8" || err != nil {
 		t.Errorf("%q, %v", host, err)
 	}

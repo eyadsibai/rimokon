@@ -41,7 +41,7 @@ func TestSchedulePinsExactTargetAndNestedScene(t *testing.T) {
 	home := sandbox(t, scheduleConfig)
 	writeScene := func(name, text string) {
 		t.Helper()
-		if err := os.WriteFile(filepath.Join(home, "config", "beam", "scenes", name), []byte(text), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "config", "rimokon", "scenes", name), []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -135,7 +135,7 @@ adbport=5555
 			}
 		})
 	}
-	path := filepath.Join(home, "config", "beam", "scenes", "quiet")
+	path := filepath.Join(home, "config", "rimokon", "scenes", "quiet")
 	if err := os.WriteFile(path, []byte("-t =living mute\n-s =sound vol 20\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +168,7 @@ func TestScheduleRefusesUnreviewedCommands(t *testing.T) {
 			t.Errorf("unsafe scheduling accepted or exposed: %q error %v", text, err)
 		}
 	}
-	path := filepath.Join(home, "config", "beam", "scenes", "unsafe")
+	path := filepath.Join(home, "config", "rimokon", "scenes", "unsafe")
 	if err := os.WriteFile(path, []byte("off\ntype SECRET\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -273,7 +273,7 @@ func TestScheduleSceneEffectsStayOnExactTVAndSpeaker(t *testing.T) {
 		t.Fatal(err)
 	}
 	sess.Close()
-	path := filepath.Join(home, "config", "beam", "scenes", "quiet")
+	path := filepath.Join(home, "config", "rimokon", "scenes", "quiet")
 	if err := os.WriteFile(path, []byte("tv mute\n-s =sound vol 17\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -466,7 +466,7 @@ func TestSchedulePlanWillNotRunAnotherActionAfterWallClockJump(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { sound.Close() })
-	if err := os.WriteFile(filepath.Join(home, "config", "beam", "scenes", "quiet"), []byte("-s =sound vol 19\n-s =sound mute\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "config", "rimokon", "scenes", "quiet"), []byte("-s =sound vol 19\n-s =sound mute\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	s, err := config.Settings()
@@ -512,7 +512,7 @@ func TestScheduleSamsungOffChecksStandbyBeforePairing(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := tv.State()
-	scene := filepath.Join(home, "config", "beam", "scenes", "quiet")
+	scene := filepath.Join(home, "config", "rimokon", "scenes", "quiet")
 	if err := os.WriteFile(scene, []byte("tv off\n-s =sound vol 17\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -640,7 +640,7 @@ func TestScheduledOffLeavesAnotherSleepTimerAlone(t *testing.T) {
 			home, run := sleepHome(t, scheduleConfig)
 			sleepConfig := strings.Replace(scheduleConfig, "127.0.0.80", tc.sleepingHost, 1)
 			if tc.otherProfile {
-				dir := filepath.Join(home, "other-config", "beam")
+				dir := filepath.Join(home, "other-config", "rimokon")
 				if err := os.MkdirAll(dir, 0700); err != nil {
 					t.Fatal(err)
 				}
@@ -768,8 +768,8 @@ func TestSchedule726TemporaryInputsDoNotDisarm(t *testing.T) {
 	}
 	paired.Close()
 	store := schedule.UserStore()
-	outer := filepath.Join(home, "config", "beam", "scenes", "outer")
-	inner := filepath.Join(home, "config", "beam", "scenes", "inner")
+	outer := filepath.Join(home, "config", "rimokon", "scenes", "outer")
+	inner := filepath.Join(home, "config", "rimokon", "scenes", "inner")
 	if err := os.WriteFile(outer, []byte("inner\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -791,7 +791,7 @@ func TestSchedule726TemporaryInputsDoNotDisarm(t *testing.T) {
 	}
 	// A learned copy may still describe this exact TV. It cannot replace
 	// the missing user settings for an unattended action.
-	if err := config.WritePrivate(config.LearnedFile(), []byte("BEAM_TV_living='lg "+peer.Host()+"'\n")); err != nil {
+	if err := config.WritePrivate(config.LearnedFile(), []byte("RIMOKON_TV_living='lg "+peer.Host()+"'\n")); err != nil {
 		t.Fatal(err)
 	}
 	for i, path := range []string{inner, config.ConfigFile()} {
@@ -835,7 +835,7 @@ func TestSchedule726TemporaryInputsDoNotDisarm(t *testing.T) {
 
 func TestSchedule726RejectsExplicitWaitsBeyondBudget(t *testing.T) {
 	home := sandbox(t, scheduleConfig)
-	path := filepath.Join(home, "config", "beam", "scenes", "long")
+	path := filepath.Join(home, "config", "rimokon", "scenes", "long")
 	settings, err := config.Settings()
 	if err != nil {
 		t.Fatal(err)

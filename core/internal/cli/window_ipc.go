@@ -15,7 +15,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	beamruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
@@ -116,7 +115,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	if path == "" {
 		path = "/bin:/usr/bin"
 	}
-	cmd.Env = append(slices.Clone(env), "BEAM_WINDOW="+window, "BEAM_APP_STATE="+config.StateDir(), "PATH="+toolBin+string(os.PathListSeparator)+path)
+	cmd.Env = append(slices.Clone(env), "BEAM_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
 	// Another launcher can win --no-duplicate when the lock was unavailable.
 	// Regardless of the daemonize status, ask an existing app to open the missing
 	// window. Repeating open is safe here; repeating toggle would close it.

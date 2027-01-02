@@ -283,7 +283,7 @@ func ReadProfileFiles(parent, userConfig, learned string, register func(string) 
 	if err = register(root); err != nil {
 		return Profiles{}, err
 	}
-	for _, file := range []struct{ src, dst string }{{userConfig, "config/beam/config.toml"}, {learned, "state/beam/learned"}} {
+	for _, file := range []struct{ src, dst string }{{userConfig, "config/rimokon/config.toml"}, {learned, "state/rimokon/learned"}} {
 		if file.src == "" {
 			continue
 		}

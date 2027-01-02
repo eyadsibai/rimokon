@@ -284,7 +284,7 @@ func TestStatusWithAConfigItCantSave(t *testing.T) {
 	if _, err := s.Status(bg); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	if !strings.Contains(string(b), "couldn't save the TV's address") {
 		t.Errorf("log %q", b)
 	}
@@ -434,7 +434,7 @@ func TestAFailedConnectionIsLogged(t *testing.T) {
 	t.Setenv("BEAM_LOG_DEBUG", "1")
 	set(t, sim, map[string]any{"forget_client": true})
 	d.open(bg)
-	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	if !strings.Contains(string(b), "the connection failed") || !strings.Contains(string(b), "tls: ") {
 		t.Errorf("log %q", b)
 	}

@@ -147,7 +147,7 @@ func TestMQTTReadingDoesNotMoveTheDefaultTV(t *testing.T) {
 	}
 	defer sim.Close()
 	pairLG(t, "attic", "127.0.0.1")
-	path := filepath.Join(home, "config", "beam", "config.toml")
+	path := filepath.Join(home, "config", "rimokon", "config.toml")
 	was, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)

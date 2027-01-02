@@ -58,7 +58,7 @@
  ],
  "TestSaveTVConfMatchesPython/a_read-only_config": [
   "[tv.living]\nkind = 'lg'\nhost = '192.0.2.5'\n",
-  "BEAM_TV_living='lg 192.0.2.5 cast=x mac=aa:bb'\n"
+  "RIMOKON_TV_living='lg 192.0.2.5 cast=x mac=aa:bb'\n"
  ],
  "TestSaveTVConfMatchesPython/another_kind": [
   "[tv.box]\nkind = 'samsung'\nhost = '192.0.2.8'\n",
@@ -81,11 +81,11 @@
   ""
  ],
  "TestSetTVFieldsMatchesPython/learned,_set": [
-  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nadbport = 41000\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nBEAM_TV_den='androidtv 192.0.2.5 adb=1 cast=x'\n",
+  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nadbport = 41000\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nRIMOKON_TV_den='androidtv 192.0.2.5 adb=1 cast=x'\n",
   ""
  ],
  "TestSetTVFieldsMatchesPython/learned,_with_nothing_to_go": [
-  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nBEAM_TV_den='androidtv 192.0.2.5 cast=x'\n",
+  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nRIMOKON_TV_den='androidtv 192.0.2.5 cast=x'\n",
   ""
  ],
  "TestSetTVFieldsMatchesPython/no_such_TV": [
@@ -101,12 +101,12 @@
   ""
  ],
  "TestSetTVFieldsMatchesPython/read-only": [
-  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nBEAM_TV_den='androidtv 192.0.2.5 cast=x mac=aa adb=1 adbport=41000'\n",
+  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nRIMOKON_TV_den='androidtv 192.0.2.5 cast=x mac=aa adb=1 adbport=41000'\n",
   ""
  ],
  "TestSetTVFieldsMatchesPython/read-only,_and_it_says_other": [
   "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nadb = true\nadbport = 5\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\n",
-  "your config (ROOT/config/beam/config.toml) is read-only (e.g. managed by home-manager) and sets adb = true, adbport = 5 on [tv.den]; edit it there"
+  "your config (ROOT/config/rimokon/config.toml) is read-only (e.g. managed by home-manager) and sets adb = true, adbport = 5 on [tv.den]; edit it there"
  ],
  "TestSetTVFieldsMatchesPython/read-only,_and_it_says_so": [
   "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nadb = true\nadbport = 41000\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\n",
@@ -114,7 +114,7 @@
  ],
  "TestSetTVFieldsMatchesPython/read-only,_one_of_them": [
   "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nadb = true\nadbport = 5\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\n",
-  "your config (ROOT/config/beam/config.toml) is read-only (e.g. managed by home-manager) and sets adbport = 5 on [tv.den]; edit it there"
+  "your config (ROOT/config/rimokon/config.toml) is read-only (e.g. managed by home-manager) and sets adbport = 5 on [tv.den]; edit it there"
  ],
  "TestSetTVFieldsMatchesPython/set": [
   "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nadb = true\nadbport = 41000\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\n",
@@ -129,7 +129,7 @@
   ""
  ],
  "TestSetTVFieldsMatchesPython/taken_away,_learned_too": [
-  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nBEAM_TV_den='androidtv 192.0.2.5 cast=x'\n",
+  "# mine\ndefault = 'den'\n[tv.den]\nmac = 'aa'\nkind = 'androidtv'\nhost = '192.0.2.5'\n[environment]\nX = '1'\n\n--\nRIMOKON_TV_den='androidtv 192.0.2.5 cast=x'\n",
   ""
  ],
  "TestSetTVFieldsMatchesPython/the_same": [

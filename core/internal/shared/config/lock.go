@@ -48,7 +48,7 @@ func readWantRecord(f *os.File) ([]byte, error) {
 	return data, nil
 }
 
-// LockState holds the lock file state/beam/<name> (which the Python tools take too) until
+// LockState holds the lock file <name> in the state folder until
 // the returned function is called. It waits its turn until ctx is done, then gives up
 // with ctx's error.
 func LockState(ctx context.Context, name string) (func(), error) {

@@ -235,7 +235,7 @@ func TestPipeClickEndsAMove(t *testing.T) {
 
 // logged is beam's log (a new one for each aTV).
 func logged() string {
-	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	return string(b)
 }
 

@@ -5,7 +5,7 @@ import qs.Rimokon
 
 // State and actions for the remote and the caster. Everything goes through the
 // `rimokon` command, so the app follows the default TV and the speaker in
-// ~/.config/beam/config.toml like the terminal does. The Omarchy bar plugin keeps its own,
+// ~/.config/rimokon/config.toml like the terminal does. The Omarchy bar plugin keeps its own,
 // smaller Service for its panel (power, volume, the screen and the sleep timer).
 Item {
   id: root

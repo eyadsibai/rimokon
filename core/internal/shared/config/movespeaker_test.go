@@ -85,7 +85,7 @@ func TestMoveSpeakerInAReadOnlyConfig(t *testing.T) {
 		moved         bool
 	}{
 		"has the address": {"[speaker.arc]\nkind = 'sonos'\nhost = '192.0.2.5'\n", "", false},
-		"learned":         {"default = 'den'\n", "BEAM_SONOS_arc=192.0.2.5\n", true},
+		"learned":         {"default = 'den'\n", "RIMOKON_SONOS_arc=192.0.2.5\n", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			moveHome(t, tc.conf, tc.learned, 0o400)

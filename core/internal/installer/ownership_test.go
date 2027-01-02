@@ -190,7 +190,7 @@ func TestCanonicalHomeReachesInstallerChild(t *testing.T) {
 	artifact := filepath.Join(root, "dummy-beam")
 	writeFile(t, artifact, "#!/bin/sh\nprintf '%s\n' \"$HOME\" > \"$RECEIPT\"\n", 0o755)
 	receipt := filepath.Join(root, "receipt")
-	commands, err := NewOSCommands(root, []string{"PATH=" + tools, "HOME=" + rawHome, "RECEIPT=" + receipt, "BEAM_NO_DISCOVERY=1"}, nil)
+	commands, err := NewOSCommands(root, []string{"PATH=" + tools, "HOME=" + rawHome, "RECEIPT=" + receipt, "RIMOKON_NO_DISCOVERY=1"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

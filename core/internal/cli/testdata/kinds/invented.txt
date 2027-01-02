@@ -503,7 +503,7 @@ with no address: somewhere to ask for it
 with no address: firewall
   invented:
     exit 1
-    rimokon: set the TV's host in <home>/config/beam/config.toml (or run: rimokon setup)
+    rimokon: set the TV's host in <home>/config/rimokon/config.toml (or run: rimokon setup)
 with a cast field: explain vol 20
   invented:
     exit 0, vol vol, complete

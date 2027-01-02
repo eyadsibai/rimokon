@@ -40,7 +40,7 @@ func TestOddTOMLLists(t *testing.T) {
 	}
 }
 
-const sonosSettings = "environment.BEAM_SONOS = 'den'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.40'\n"
+const sonosSettings = "environment.RIMOKON_SONOS = 'den'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.40'\n"
 
 // Values in TOML literal strings are data, including shell syntax and #.
 func TestAValueAsWritten(t *testing.T) {

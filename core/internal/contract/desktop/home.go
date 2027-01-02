@@ -104,7 +104,7 @@ func (h *Home) Reset(config ...string) {
 	}
 	h.must(os.Mkdir(h.Desk, 0o700))
 	h.must(os.Mkdir(h.Sun, 0o700))
-	h.must(os.MkdirAll(h.Path("state/beam"), 0o700)) // (by its old name, as contract.New has it)
+	h.must(os.MkdirAll(h.Path("state/rimokon"), 0o700))
 	h.ConfigTOML(strings.Join(config, "\n") + "\n")
 	h.must(NewState().Save(h.Desk))
 }

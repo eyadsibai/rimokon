@@ -47,7 +47,7 @@ func newLab(t *testing.T, conf string) *lab {
 	for _, tool := range []string{"python3", "uv", "jq", "ffmpeg", "yt-dlp", "systemctl"} {
 		l.tools[tool] = true
 	}
-	l.write(home+"/config/beam/config.toml", conf)
+	l.write(home+"/config/rimokon/config.toml", conf)
 	l.Doctor = &Doctor{linux: true, root: home + "/root",
 		Command: func(w string) bool { return w == "web" },
 		DevMode: func(context.Context, *config.Dict) (string, bool) { t.Error("LG was asked"); return "", false },
@@ -115,14 +115,15 @@ func TestAConfigThatIsntText(t *testing.T) {
 
 // Settings that aren't plain values: the line, and what to write instead; nothing is asked.
 func TestSettingsThatArentPlain(t *testing.T) {
-	for conf, fix := range map[string]string{
-		"A=a\nBEAM_TV_a=\"lg 192.0.2.1 name=$A\"\n": `write it as BEAM_TV_a="lg 192.0.2.1 name=a"`,
-		"BEAM_TV_a=\"lg 192.0.2.1\"\nsource ~/x\n":  "make it a NAME=value line, a comment or a blank line",
+	for conf, want := range map[string][2]string{
+		"A=a\nRIMOKON_TV_a=\"lg 192.0.2.1 name=$A\"\n": {" isn't a plain value", `write it as RIMOKON_TV_a="lg 192.0.2.1 name=a"`},
+		"RIMOKON_TV_a=\"lg 192.0.2.1\"\nsource ~/x\n":  {" isn't a plain value", "make it a NAME=value line, a comment or a blank line"},
+		"A=a\nBEAM_TV_a=\"lg 192.0.2.1\"\n":            {": BEAM_TV_a is called RIMOKON_TV_a now", "rimokon settings move"},
 	} {
 		l := newLab(t, "")
 		l.write(config.LearnedFile(), conf)
 		c := l.check("config", "plain settings")
-		if c.Status != Fail || c.Detail != "line 2 of "+config.LearnedFile()+" isn't a plain value" || c.Fix != fix {
+		if c.Status != Fail || c.Detail != "line 2 of "+config.LearnedFile()+want[0] || c.Fix != want[1] {
 			t.Errorf("%q: %+v", conf, c)
 		}
 		if len(l.tried) > 0 {
@@ -262,7 +263,7 @@ host = "192.0.2.15"
 `)
 	// Bad port strings in the unchanged machine-written learned file still
 	// must not cause a probe; the TOML reader rejects these at the boundary.
-	l.write(config.LearnedFile(), "BEAM_TV_c='androidtv 192.0.2.3 api_port=70000'\nBEAM_SPEAKER_c='sonos 192.0.2.13 port=0'\n")
+	l.write(config.LearnedFile(), "RIMOKON_TV_c='androidtv 192.0.2.3 api_port=70000'\nRIMOKON_SPEAKER_c='sonos 192.0.2.13 port=0'\n")
 
 	l.open["192.0.2.1:3000"] = true // either will do
 	if c := l.check("tv a", "answers"); c.Status != OK {
@@ -280,7 +281,7 @@ host = "192.0.2.15"
 func TestEachPortFieldIsChecked(t *testing.T) {
 	for _, field := range []string{"api_port", "pair_port"} {
 		l := newLab(t, "[tv.den]\nkind = 'androidtv'\nhost = '192.0.2.3'\n")
-		l.write(config.LearnedFile(), "BEAM_TV_den='androidtv 192.0.2.3 "+field+"=70000'\n")
+		l.write(config.LearnedFile(), "RIMOKON_TV_den='androidtv 192.0.2.3 "+field+"=70000'\n")
 		if c := l.check("config", "den"); c.Status != Fail || !strings.HasPrefix(c.Detail, field+" = 70000 isn't a port number") {
 			t.Errorf("%s: %+v", field, c)
 		}
@@ -771,7 +772,7 @@ func TestUFWVerdict(t *testing.T) {
 func TestADamagedLog(t *testing.T) {
 	l := newLab(t, "")
 	now := time.Now().Format("2006-01-02T15:04:05")
-	l.write(os.Getenv("XDG_STATE_HOME")+"/beam/beam.log", "two words here, and a lot more text ERROR [1] hello\n"+
+	l.write(os.Getenv("XDG_STATE_HOME")+"/rimokon/rimokon.log", "two words here, and a lot more text ERROR [1] hello\n"+
 		"x ERROR [1] y\n"+now+".000+0000 cast ERROR [2] real\n")
 	var said []string
 	for _, c := range l.Run(context.Background()).Checks {
@@ -791,7 +792,7 @@ func TestTheLogIsTheOneBeamStartedWith(t *testing.T) {
 	l.write(config.KeysDir()+"/tv.lg-devmode-token", "secretToken1")
 	state := os.Getenv("XDG_STATE_HOME")
 	now := time.Now().Format("2006-01-02T15:04:05")
-	l.write(state+"/beam/beam.log", now+".000+0000 cast ERROR [2] real\n")
+	l.write(state+"/rimokon/rimokon.log", now+".000+0000 cast ERROR [2] real\n")
 	l.DevMode = func(context.Context, *config.Dict) (string, bool) {
 		t.Setenv("XDG_STATE_HOME", t.TempDir())
 		return "Developer Mode session: 31:12:00 remaining", true
@@ -802,7 +803,7 @@ func TestTheLogIsTheOneBeamStartedWith(t *testing.T) {
 			said = append(said, c.Title+" "+c.Detail)
 		}
 	}
-	want := []string{"log " + state + "/beam/beam.log  (rimokon logs; rimokon logs --bundle for a bug report)",
+	want := []string{"log " + state + "/rimokon/rimokon.log  (rimokon logs; rimokon logs --bundle for a bug report)",
 		"error at " + now[11:] + " cast: [2] real"}
 	if !slices.Equal(said, want) {
 		t.Errorf("%q, want %q", said, want)
@@ -812,7 +813,7 @@ func TestTheLogIsTheOneBeamStartedWith(t *testing.T) {
 // A speaker's port= is read as its driver reads it.
 func TestASpeakersPort(t *testing.T) {
 	l := newLab(t, "")
-	l.write(config.LearnedFile(), "BEAM_SPEAKER_a=\"heos 192.0.2.7 port=007000\"\nBEAM_SPEAKER_b=\"heos 192.0.2.8 port=70000\"\n")
+	l.write(config.LearnedFile(), "RIMOKON_SPEAKER_a=\"heos 192.0.2.7 port=007000\"\nRIMOKON_SPEAKER_b=\"heos 192.0.2.8 port=70000\"\n")
 	l.open["192.0.2.7:7000"] = true
 	if c := l.check("speaker a", "answers"); c.Status != OK {
 		t.Errorf("007000: %+v, knocked on %v", c, l.tried)

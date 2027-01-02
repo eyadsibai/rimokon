@@ -108,7 +108,7 @@ func cliRedactor(t *testing.T) (string, func(string, string)) {
 func TestRetiredLogStoredSecretsCLI(t *testing.T) {
 	t.Run("stored Samsung token", func(t *testing.T) {
 		home, redact := cliRedactor(t)
-		writeLogFixture(t, filepath.Join(home, "config/beam/keys/samsung.samsung-token"), retiredLogToken+"\n")
+		writeLogFixture(t, filepath.Join(home, "config/rimokon/keys/samsung.samsung-token"), retiredLogToken+"\n")
 		for _, p := range [][2]string{
 			{"the TV refused token " + retiredLogToken, "the TV refused token a key"},
 			{retiredLogToken + ": unauthorized", "a key: unauthorized"},
@@ -121,8 +121,8 @@ func TestRetiredLogStoredSecretsCLI(t *testing.T) {
 	})
 	t.Run("escaped text", func(t *testing.T) {
 		home, redact := cliRedactor(t)
-		writeLogFixture(t, filepath.Join(home, "config/beam/keys/samsung.samsung-token"), retiredLogToken)
-		writeLogFixture(t, filepath.Join(home, "config/beam/keys/lg.lg-client-key"), "abcDEF123xyz")
+		writeLogFixture(t, filepath.Join(home, "config/rimokon/keys/samsung.samsung-token"), retiredLogToken)
+		writeLogFixture(t, filepath.Join(home, "config/rimokon/keys/lg.lg-client-key"), "abcDEF123xyz")
 		for _, p := range [][2]string{
 			{"url%3Fx%3D1%26tok%3D" + retiredLogToken + "%26y", "url%3Fx%3D1%26tok%3Da key%26y"},
 			{"a%22" + retiredLogToken + "%22", "a%22a key%22"},
@@ -145,7 +145,7 @@ func TestRetiredLogStoredSecretsCLI(t *testing.T) {
 		if err := syscall.Mkfifo(filepath.Join(elsewhere, "fifo"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		keys := filepath.Join(home, "config/beam/keys")
+		keys := filepath.Join(home, "config/rimokon/keys")
 		if err := os.MkdirAll(keys, 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -158,12 +158,12 @@ func TestRetiredLogStoredSecretsCLI(t *testing.T) {
 	})
 	t.Run("Unicode digit", func(t *testing.T) {
 		home, redact := cliRedactor(t)
-		writeLogFixture(t, filepath.Join(home, "config/beam/keys/samsung.samsung-token"), retiredLogToken)
+		writeLogFixture(t, filepath.Join(home, "config/rimokon/keys/samsung.samsung-token"), retiredLogToken)
 		redact("\u0663"+retiredLogToken+"\u0663", "\u0663a key\u0663")
 	})
 	t.Run("key being paired and replaced", func(t *testing.T) {
 		home, redact := cliRedactor(t)
-		keys := filepath.Join(home, "config/beam/keys")
+		keys := filepath.Join(home, "config/rimokon/keys")
 		staged := filepath.Join(keys, "samsung.samsung-token.x1.new")
 		writeLogFixture(t, staged, "")
 		redact("token 24681357 issued", "token 24681357 issued")
@@ -177,7 +177,7 @@ func TestRetiredLogStoredSecretsCLI(t *testing.T) {
 	})
 	t.Run("certificate and invalid key files", func(t *testing.T) {
 		home, redact := cliRedactor(t)
-		keys := filepath.Join(home, "config/beam/keys")
+		keys := filepath.Join(home, "config/rimokon/keys")
 		for name, body := range map[string]string{"androidtv-cert.pem": "BEGINCERT", "tiny.samsung-token": "12345", "empty.samsung-token": "", "big.lg-client-key": strings.Repeat("9", 600)} {
 			writeLogFixture(t, filepath.Join(keys, name), body)
 		}
@@ -211,7 +211,7 @@ func TestRetiredLogWriteThenReadCLI(t *testing.T) {
 	if got := strings.TrimSuffix(wantLogCLI(t, "", "logs", "-n", "1").out, "\n"); got == "" || strings.Contains(got, "\n") {
 		t.Error("read -n 1 did not return one line")
 	}
-	if got := strings.TrimSpace(wantLogCLI(t, "", "logs", "--path").out); got != filepath.Join(home, "state/rimokon/beam.log") {
+	if got := strings.TrimSpace(wantLogCLI(t, "", "logs", "--path").out); got != filepath.Join(home, "state/rimokon/rimokon.log") {
 		t.Errorf("log path: %q", got)
 	}
 }
@@ -220,7 +220,7 @@ func TestRetiredLogBundleCLI(t *testing.T) {
 	home := retiredLogSandbox(t, "[tv.den]\nkind = 'lg'\nhost = '10.0.0.7'\n")
 	t.Setenv("USER", "pat")
 	t.Setenv("LOGNAME", "pat")
-	log := filepath.Join(home, "state/rimokon/beam.log")
+	log := filepath.Join(home, "state/rimokon/rimokon.log")
 	bundle := func(name string, flags ...string) string {
 		t.Helper()
 		out := filepath.Join(home, name)

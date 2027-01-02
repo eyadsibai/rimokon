@@ -255,7 +255,7 @@ if [ "$FAIL_STAGE" = build ]; then exit 7; fi
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bash, "--noprofile", "--norc", "-euo", "pipefail", "-c", "umask 000\n"+script, "fixture", "--build-only")
 	cmd.Dir = caller
-	cmd.Env = []string{"PATH=" + tools, "HOME=" + f.home, "TMPDIR=" + tmp, "BEAM_NO_DISCOVERY=1",
+	cmd.Env = []string{"PATH=" + tools, "HOME=" + f.home, "TMPDIR=" + tmp, "RIMOKON_NO_DISCOVERY=1",
 		"src=" + f.src, "program=" + f.srcPath(programRel), "installer_dir=" + f.srcPath(capabilityDir), "mode=build", "invocation_dir=" + caller,
 		"BUILD_RECEIPT=" + buildReceipt, "LAUNCH_RECEIPT=" + launchReceipt, "FIXTURE_SH=" + sh, "FAIL_STAGE=" + fail}
 	var out, stderr bytes.Buffer

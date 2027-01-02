@@ -304,7 +304,7 @@ func TestExplainDoesNotExposeLearnedRecordFields(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n")
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
 	const secret = "fixturesecretvalue"
-	h.File("state/beam/learned", "BEAM_TV_living='lg 127.0.0.9 name="+secret+"'\nBEAM_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name="+secret+"'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
 	for _, args := range [][]string{{"vol", "20"}, {"-s", "arc", "vol", "20"}} {
 		r := h.Beam(append([]string{"explain", "--json"}, args...)...)
 		plan := readExplain(t, r, 0)
@@ -317,7 +317,7 @@ func TestExplainDoesNotExposeLearnedRecordFields(t *testing.T) {
 	}
 
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\nspeaker = 'arc'\n")
-	h.File("state/beam/learned", "BEAM_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
 	status := readExplain(t, h.Beam("explain", "--json", "status", "--json"), 0)
 	if status.Complete || len(status.Targets) != 2 || status.Targets[1].Name != "" {
 		t.Errorf("status should have an incomplete speaker name: %+v", status)
@@ -329,7 +329,7 @@ func TestExplainLearnedFieldCannotMisnameAnotherRoom(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.office]\nkind = 'lg'\nhost = '127.0.0.10'\n[speaker.desk]\nkind = 'sonos'\nhost = '127.0.0.10'\n")
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "BEAM_TV_living='lg 127.0.0.9 name=office'\nBEAM_SPEAKER_arc='sonos 127.0.0.9 name=desk'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name=office'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name=desk'\n", 0o600)
 	for _, args := range [][]string{{"vol", "20"}, {"-s", "arc", "vol", "20"}} {
 		plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, args...)...), 0)
 		if plan.Complete || len(plan.Targets) != 1 || plan.Targets[0].Name != "" {

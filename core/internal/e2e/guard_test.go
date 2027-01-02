@@ -169,10 +169,10 @@ func TestProfileCopyIsPrivateAndRegisteredBeforeRead(t *testing.T) {
 		return nil
 	}, func(scratch string) (Profiles, error) {
 		same(t, registered, []string{scratch})
-		if _, err := os.Lstat(filepath.Join(scratch, "config", "beam", "config")); !os.IsNotExist(err) {
+		if _, err := os.Lstat(filepath.Join(scratch, "config", "rimokon", "config")); !os.IsNotExist(err) {
 			t.Fatalf("old backup was copied into the scratch profile: %v", err)
 		}
-		for _, file := range []struct{ original, copied string }{{config, "config/beam/config.toml"}, {learned, "state/beam/learned"}} {
+		for _, file := range []struct{ original, copied string }{{config, "config/rimokon/config.toml"}, {learned, "state/rimokon/learned"}} {
 			dst := filepath.Join(scratch, file.copied)
 			original, err := os.ReadFile(file.original)
 			check(t, err)

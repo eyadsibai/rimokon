@@ -6,8 +6,12 @@ import "github.com/eyadsibai/rimokon/core/internal/shared/config"
 // (checkOldUnits has the commands that are gone.)
 func checkNames(r *Report) {
 	const group = "old names"
-	for _, said := range config.OldFolders() {
-		r.add(group, Warn, said[0], "", said[1])
+	for _, old := range config.OldFolders() {
+		status := Warn
+		if old.Stops {
+			status = Fail
+		}
+		r.add(group, status, old.Title, old.Detail, old.Fix)
 	}
 	if left := config.OldVariables(); left != nil {
 		r.add(group, Fail, "environment", left.What, left.Do)

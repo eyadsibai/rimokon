@@ -191,7 +191,7 @@ func SourcePaths(get Lookup) (Sources, error) {
 	if !filepath.IsAbs(config) || !filepath.IsAbs(state) {
 		return Sources{}, errors.New("the saved settings directories must be absolute")
 	}
-	return Sources{ConfigDir: naming.Path(config), LearnedFile: filepath.Join(naming.Path(state), "learned")}, nil
+	return Sources{ConfigDir: filepath.Join(config, naming.New), LearnedFile: filepath.Join(state, naming.New, "learned")}, nil
 }
 
 var errNoLG = errors.New("no LG TV in the config")

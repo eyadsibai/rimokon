@@ -427,14 +427,14 @@ func newVividHome(t *testing.T) *vividHome {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	for _, sub := range []string{"bin", "config/beam", "state", "cache", "run", "share", "tmp"} {
+	for _, sub := range []string{"bin", "config/rimokon", "state", "cache", "run", "share", "tmp"} {
 		mkdir(t, filepath.Join(dir, sub))
 	}
 	if err := os.Symlink(client, filepath.Join(dir, "bin", "cec-client")); err != nil {
 		t.Fatal(err)
 	}
 	config := "default = 'tv'\n[tv.tv]\nkind = 'cec'\nhost = " + strconv.Quote(adapter) + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "config/beam/config.toml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "config/rimokon/config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h := &vividHome{t: t, adapter: adapter, dir: dir, beam: beam, nodes: nodes,

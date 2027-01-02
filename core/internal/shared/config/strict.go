@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // Settings are plain values: each line of the learned file and the config is blank, a comment,
@@ -23,8 +24,21 @@ type NotPlain struct {
 
 func (e NotPlain) Error() string { return fmt.Sprintf("%s:%d: %s", e.Path, e.Line, e.Why) }
 
+// Renamed is what the line has by its name until v0.14.0, and its name now; "" when it's something else.
+func (e NotPlain) Renamed() string {
+	for _, do := range []string{moveRenames, writeThat} {
+		if what, is := strings.CutSuffix(e.Why, do); is {
+			return what
+		}
+	}
+	return ""
+}
+
 // ForLog identifies the line without including its settings or the suggested value.
 func (e NotPlain) ForLog() string {
+	if e.Renamed() != "" {
+		return fmt.Sprintf("line %d of the settings has an old name", e.Line)
+	}
 	if strings.HasPrefix(e.Why, "invalid TOML settings") || strings.HasPrefix(e.Why, "invalid or unknown TOML setting") {
 		return fmt.Sprintf("line %d of config.toml is invalid TOML", e.Line)
 	}
@@ -41,9 +55,12 @@ const (
 	writeItOut  = notRun + ": write the value out, as %s=value"
 	writeItAs   = notRun + ": write it as %s"
 	theEnvs     = notRun + ": %s is the environment's, not a setting; set it there instead"
-	notASetting = notRun + ": %s isn't a setting, as settings' names are in capitals (CAST_HWENC): remove the line"
+	notASetting = notRun + ": %s isn't a setting, as settings' names are in capitals (RIMOKON_CAST_HWENC): remove the line"
 	proxyCase   = notRun + ": %s is read in small letters or in capitals: write it as %s or %s"
 	aBOM        = "a byte order mark starts the file, which makes its first line no setting: save it without one"
+	oldName     = "%s is called %s now"
+	moveRenames = ": rimokon settings move changes the names in this file"
+	writeThat   = ": write that instead"
 )
 
 // startsAssignment is a line that sets NAME, whatever comes after the =.
@@ -80,6 +97,11 @@ func plainWhy(l string, values map[string]string) string {
 	key, uses, ok := plainLine(l)
 	if strings.HasPrefix(l, "\ufeff") {
 		return aBOM
+	}
+	if m := startsAssignment.FindStringSubmatch(l); m != nil {
+		if now := naming.NewVariable(m[1]); now != "" {
+			return fmt.Sprintf(oldName, m[1], now) + moveRenames
+		}
 	}
 	if !ok {
 		m := startsAssignment.FindStringSubmatch(l)

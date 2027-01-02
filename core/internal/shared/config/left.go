@@ -15,11 +15,17 @@ type Left struct {
 	Setup    bool
 }
 
-// LeftBehind is the settings of an older version, where there are none that this one reads. Nil is the usual
-// case. With them a command mustn't go on as if nothing were set up: it would look for a TV by itself,
-// and could turn off another than theirs. Only what's there is looked at; nothing in it is read.
+// LeftBehind is what an older version has saved, where this one doesn't read it: in the folders by their old name, or
+// in the settings file of v0.10. Nil is the usual case. With it a command mustn't go on as if nothing were set up: it
+// would look for a TV by itself, and could turn off another than theirs. Only what's there is looked at; nothing in
+// it is read.
 func LeftBehind() *Left {
-	if old := OldFile(); old != "" && !naming.There(ConfigFile()) {
+	for _, o := range oldFolders() {
+		if names := o.missed(); len(names) > 0 {
+			return &Left{What: o.has(names), Do: "move it there: rimokon settings move"}
+		}
+	}
+	if old := OldFile(); old != "" && !there(ConfigFile()) {
 		return &Left{old + " is from v0.10 or older and isn't read any more", "set your TVs up again: rimokon setup", true}
 	}
 	return nil

@@ -18,7 +18,7 @@ func TestAgentsFromInstalledBinary(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.ConfigTOML("default = [\n")
-	result := h.Beam("agents", "install", "claude", "cursor")
+	result := h.Run("rimokon", "agents", "install", "claude", "cursor")
 	if result.Code != 0 || result.Err != "" {
 		t.Fatalf("install: %+v", result)
 	}

@@ -439,7 +439,7 @@ func token(t *testing.T, text string) {
 
 func logged(t *testing.T) string {
 	t.Helper()
-	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	return string(b)
 }
 

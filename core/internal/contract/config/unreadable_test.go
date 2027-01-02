@@ -31,7 +31,7 @@ func guardedHome(t *testing.T) *contract.Home {
 // says so, and none goes to a TV the other file names (#387).
 func TestASettingsFileThatIsAFolder(t *testing.T) {
 	for _, c := range []struct{ folder, other, text string }{
-		{configFile, learnedFile, "BEAM_TV_z=\"lg 127.0.0.20\"\nBEAM_TV=z\n"},
+		{configFile, learnedFile, "RIMOKON_TV_z=\"lg 127.0.0.20\"\nRIMOKON_TV=z\n"},
 		{learnedFile, configFile, "default = 'z'\n[tv.z]\nkind = 'lg'\nhost = '127.0.0.20'\n"},
 	} {
 		t.Run(c.folder, func(t *testing.T) {
@@ -89,7 +89,7 @@ func TestASettingsFileItCantRead(t *testing.T) {
 		t.Run(file, func(t *testing.T) {
 			h := guardedHome(t)
 			settle(t, h, nativeTVA, nil)
-			h.File(learnedFile, "BEAM_TV=a\n", 0o600)
+			h.File(learnedFile, "RIMOKON_TV=a\n", 0o600)
 			withScene(t, h)
 			must(t, os.Chmod(h.Path(file), 0))
 			t.Cleanup(func() { os.Chmod(h.Path(file), 0o600) })

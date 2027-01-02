@@ -202,7 +202,7 @@ func (s *session) run(ctx context.Context) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return 1, err
 		}
-		fmt.Fprintf(s.Out, "Uninstalled Rimokon from %s (your settings are kept, in ~/.config/rimokon or ~/.config/beam)\n", s.displayHome)
+		fmt.Fprintf(s.Out, "Uninstalled Rimokon from %s (your settings and pairing keys are kept, in ~/.config)\n", s.displayHome)
 		return 0, nil
 	}
 	if s.dev {
@@ -458,7 +458,7 @@ func (s *session) stopSchedulesOn(ctx context.Context, goos string) error {
 	if err != nil {
 		return err
 	}
-	store := schedule.Store{Dir: filepath.Join(naming.Path(base), "schedule")}
+	store := schedule.Store{Dir: filepath.Join(base, naming.New, "schedule")}
 	manager := func(name string) func(context.Context, ...string) ([]byte, error) {
 		return func(ctx context.Context, args ...string) ([]byte, error) {
 			path, err := s.Commands.LookPath(name)

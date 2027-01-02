@@ -76,16 +76,16 @@ func TestAdoptTVMatchesPython(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			setup := func() string {
 				root := t.TempDir()
-				os.MkdirAll(filepath.Join(root, "config", "beam"), 0o755)
-				os.MkdirAll(filepath.Join(root, "state", "beam"), 0o755)
-				os.WriteFile(filepath.Join(root, "state", "beam", "migrated"), nil, 0o644)
+				os.MkdirAll(filepath.Join(root, "config", "rimokon"), 0o755)
+				os.MkdirAll(filepath.Join(root, "state", "rimokon"), 0o755)
+				os.WriteFile(filepath.Join(root, "state", "rimokon", "migrated"), nil, 0o644)
 				if config != "" {
-					os.WriteFile(filepath.Join(root, "config", "beam", "config.toml"), []byte(config), 0o644)
+					os.WriteFile(filepath.Join(root, "config", "rimokon", "config.toml"), []byte(config), 0o644)
 				}
 				return root
 			}
 			wrote := func(root string) string {
-				b, _ := os.ReadFile(filepath.Join(root, "config", "beam", "config.toml"))
+				b, _ := os.ReadFile(filepath.Join(root, "config", "rimokon", "config.toml"))
 				return string(b)
 			}
 			want, goRoot := nativeGolden(t), setup()
@@ -266,7 +266,7 @@ func TestMoveTVInAReadOnlyConfig(t *testing.T) {
 		moved         bool
 	}{
 		"has the address": {"[tv.den]\nkind = 'samsung'\nhost = '192.0.2.5'\n", "", false},
-		"learned":         {"default = 'den'\n", "BEAM_TV_den='samsung 192.0.2.5'\n", true},
+		"learned":         {"default = 'den'\n", "RIMOKON_TV_den='samsung 192.0.2.5'\n", true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()

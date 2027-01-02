@@ -53,11 +53,6 @@ func TestHostedSchedules(t *testing.T) {
 	}
 	t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 	t.Setenv("PATH", "/usr/bin:/bin")
-	for _, dir := range []string{"config", "state", "cache"} {
-		if err := os.MkdirAll(filepath.Join(h.home, dir, "beam"), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
 
 	// Only this fixture's volume writes count. For the same-minute pair
 	// observe the prior completion while the second request is in flight.
@@ -90,7 +85,10 @@ func TestHostedSchedules(t *testing.T) {
 		t.Fatal("simulator is not on loopback")
 	}
 	cfg := fmt.Sprintf("default = 'trial'\n[tv.trial]\nkind = 'dlna'\nhost = '%s'\n", tv.Host())
-	if err := os.WriteFile(filepath.Join(h.home, "config/beam/config.toml"), []byte(cfg), 0600); err != nil {
+	if err := os.MkdirAll(filepath.Join(h.home, "config/rimokon"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(h.home, "config/rimokon/config.toml"), []byte(cfg), 0600); err != nil {
 		t.Fatal(err)
 	}
 	h.assertEmpty()
@@ -137,15 +135,6 @@ func TestHostedSchedules(t *testing.T) {
 	add(1, "23")
 	add(2, "24")
 	add(4, "25")
-	h.cli("settings", "move")
-	if !strings.Contains(h.cli("settings", "move"), "nothing to move") {
-		t.Fatal("move was not idempotent")
-	}
-	for _, name := range []string{"config", "state"} {
-		if info, err := os.Lstat(filepath.Join(h.home, name, "beam")); err != nil || info.Mode()&os.ModeSymlink == 0 {
-			t.Fatalf("%s was not moved", name)
-		}
-	}
 	h.enabled()
 	check(1, "21", "22", "23")
 	h.results("succeeded", "succeeded", "succeeded", "", "")

@@ -104,7 +104,7 @@ func TestStatusKeepsAScheduledMessageToItself(t *testing.T) {
 
 func TestStatusSaysTheNextScene(t *testing.T) {
 	home, run := sleepHome(t, scheduleConfig)
-	scenes := filepath.Join(home, "config", "beam", "scenes")
+	scenes := filepath.Join(home, "config", "rimokon", "scenes")
 	if err := os.MkdirAll(scenes, 0o700); err != nil {
 		t.Fatal(err)
 	}

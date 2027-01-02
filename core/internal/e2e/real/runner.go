@@ -26,6 +26,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 const deadProxy = "http://127.0.0.1:9"
@@ -135,7 +136,7 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 	if err = os.Mkdir(filepath.Join(root, "config"), 0o700); err != nil {
 		return r, err
 	}
-	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", "beam"), sources.ConfigDir, intent.host, intent.speaker, intent.optional.devmode, profiles)
+	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", naming.New), sources.ConfigDir, intent.host, intent.speaker, intent.optional.devmode, profiles)
 	if err != nil {
 		return r, err
 	}
@@ -718,7 +719,7 @@ func (r *runner) Speaker(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 	env["NO_PROXY"], env["no_proxy"] = speaker.Host, speaker.Host
-	dir := filepath.Join(root, "config", "beam")
+	dir := filepath.Join(root, "config", naming.New)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -763,13 +764,13 @@ func (r *runner) Speaker(ctx context.Context, args ...string) (string, error) {
 // reads settings or a reset writes them. The private scratch is owned by this
 // run; all journey groups are stopped before resetting the selected profile.
 func (r *runner) privateProfilePath(allowMissing bool) (string, error) {
-	for _, path := range []string{r.root, filepath.Join(r.root, "config"), filepath.Join(r.root, "config", "beam")} {
+	for _, path := range []string{r.root, filepath.Join(r.root, "config"), filepath.Join(r.root, "config", naming.New)} {
 		stat, err := os.Lstat(path)
 		if err != nil || !stat.IsDir() || stat.Mode().Perm() != 0o700 || !owned(stat) {
 			return "", errors.New("the directed scratch profile directory is not private and owned")
 		}
 	}
-	path := filepath.Join(r.root, "config", "beam", "config.toml")
+	path := filepath.Join(r.root, "config", naming.New, "config.toml")
 	stat, err := os.Lstat(path)
 	if allowMissing && os.IsNotExist(err) {
 		return path, nil

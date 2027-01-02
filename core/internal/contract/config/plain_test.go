@@ -184,7 +184,7 @@ func TestTheProxiesInSmallLetters(t *testing.T) {
 	h := newSameHome(t)
 	seen := h.Path("seen")
 	h.Stub("sonos", `printf '%s|%s|%s|%s|%s|%s\n' "$http_proxy" "$https_proxy" "$ftp_proxy" "$all_proxy" "$no_proxy" "$HTTPS_PROXY" >'`+seen+`'; echo 20`)
-	settle(t, h, "environment.BEAM_SONOS = 'den'\nenvironment.http_proxy = 'http://127.0.0.1:3128'\n"+
+	settle(t, h, "environment.RIMOKON_SONOS = 'den'\nenvironment.http_proxy = 'http://127.0.0.1:3128'\n"+
 		"environment.https_proxy = 'http://127.0.0.1:3129'\nenvironment.ftp_proxy = 'http://127.0.0.1:3130'\nenvironment.all_proxy = 'socks5://127.0.0.1:1080'\n"+
 		"environment.no_proxy = 'localhost,.lan'\nenvironment.HTTPS_PROXY = 'http://127.0.0.1:3131'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.40'\n", nil)
 	h.Beam("sonos", "list_queue").Want(0, "20\n", "")

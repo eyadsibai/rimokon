@@ -20,7 +20,7 @@ HDMI-CEC), speakers and casting.
   rimokon doctor [--json]     check the whole setup and say what to fix (changes nothing)
   rimokon logs [-f] [-n N] [--component NAME] [--level LEVEL]
                               what Rimokon did and why it failed, from the bar, the remotes, the
-                              Mac app and AI apps too (~/.local/state/rimokon/beam.log)
+                              Mac app and AI apps too (~/.local/state/rimokon/rimokon.log)
   rimokon logs --bundle [FILE] [--keep-ips]
                               the log for a bug report, with your home, user name, addresses
                               (IPv4 kept with --keep-ips), host names and TV names taken out

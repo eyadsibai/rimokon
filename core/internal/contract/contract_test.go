@@ -138,7 +138,7 @@ func TestARunGetsNothingOfYours(t *testing.T) {
 	}
 	h := New(t)
 	r := h.Script("env; command -v systemctl hyprctl adb curl cec-client pkill; exit 0").Wait()
-	want := []string{"BEAM_NO_DISCOVERY=1", "BEAM_TEST_KEY_WAIT=3600", ownfile.OnPathVariable + "=1", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus",
+	want := []string{"BEAM_NO_DISCOVERY=1", "BEAM_TEST_KEY_WAIT=3600", startedByRimokon + "=1", ownfile.OnPathVariable + "=1", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus",
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + h.Dir + "/run/bus", "GORACE=atexit_sleep_ms=0", "HOME=" + h.Dir, "HTTPS_PROXY=" + deadProxy,
 		"HTTP_PROXY=" + deadProxy, "LANG=C.UTF-8", "PATH=" + h.Dir + "/bin",
 		"TMPDIR=" + h.Dir + "/tmp", "XDG_CACHE_HOME=" + h.Dir + "/cache", "XDG_CONFIG_HOME=" + h.Dir + "/config",
@@ -275,17 +275,17 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 			return h
 		}, "192.0.2.7 isn't a loopback address"},
 		"what rimokon has learned": {func(h *Home) *Home {
-			h.File("config/beam/learned", "BEAM_TV_den='lg 192.0.2.7'\n", 0o600)
+			h.File("config/rimokon/learned", "RIMOKON_TV_den='lg 192.0.2.7'\n", 0o600)
 			return h
 		}, "192.0.2.7 isn't a loopback address"},
 		"what rimokon keeps": {func(h *Home) *Home {
-			h.must(os.MkdirAll(h.Path("state/beam"), 0o700))
-			h.File("state/beam/learned", "BEAM_TV_den='lg tv'\n", 0o600)
+			h.must(os.MkdirAll(h.Path("state/rimokon"), 0o700))
+			h.File("state/rimokon/learned", "RIMOKON_TV_den='lg tv'\n", 0o600)
 			return h
-		}, "state/beam/learned: tv isn't a loopback address"},
+		}, "state/rimokon/learned: tv isn't a loopback address"},
 		"its cache": {func(h *Home) *Home {
-			h.must(os.MkdirAll(h.Path("cache/beam"), 0o700))
-			h.File("cache/beam/tv", `{"host": "192.0.2.7"}`, 0o600)
+			h.must(os.MkdirAll(h.Path("cache/rimokon"), 0o700))
+			h.File("cache/rimokon/tv", `{"host": "192.0.2.7"}`, 0o600)
 			return h
 		}, "192.0.2.7 isn't a loopback address"},
 		"a name in the config": {func(h *Home) *Home {
@@ -309,13 +309,13 @@ func TestAnUnsealedRunIsRefused(t *testing.T) {
 			return h
 		}, "3232235777 isn't a loopback address"},
 		"a scene": {func(h *Home) *Home {
-			h.must(os.MkdirAll(h.Path("config/beam/scenes"), 0o700))
-			h.File("config/beam/scenes/movie", "beam -t lg:tv on\n", 0o600)
+			h.must(os.MkdirAll(h.Path("config/rimokon/scenes"), 0o700))
+			h.File("config/rimokon/scenes/movie", "beam -t lg:tv on\n", 0o600)
 			return h
 		}, "scenes/movie: tv isn't a loopback address"},
 		"a config that's a link": {func(h *Home) *Home {
 			h.must(os.WriteFile(filepath.Join(outside, "config"), []byte("default = 'den'\n"), 0o600))
-			h.must(os.Symlink(filepath.Join(outside, "config"), h.Path("config/beam/config.toml")))
+			h.must(os.Symlink(filepath.Join(outside, "config"), h.Path("config/rimokon/config.toml")))
 			return h
 		}, "is a link that leads out"},
 		"a name in the environment":   {func(h *Home) *Home { return h.With("LGTV_HOST=tv") }, "LGTV_HOST: tv isn't"},
@@ -397,7 +397,7 @@ func TestAPretendDesktop(t *testing.T) {
 func TestAHostAsBeamFindsIt(t *testing.T) {
 	t.Parallel()
 	config := func(text string) func(h *Home) *Home {
-		return func(h *Home) *Home { h.File("config/beam/learned", text, 0o600); return h }
+		return func(h *Home) *Home { h.File("config/rimokon/learned", text, 0o600); return h }
 	}
 	env := func(kv string) func(h *Home) *Home { return func(h *Home) *Home { return h.With(kv) } }
 	stdin := func(text string) func(h *Home) *Home { return func(h *Home) *Home { return h.Input(text) } }
@@ -412,43 +412,43 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		give func(h *Home) *Home
 		ok   bool
 	}{
-		"a speaker's bare address is a name":     {config("BEAM_SPEAKER_den=arc\n"), false},
-		"discovery put back":                     {config("BEAM_NO_DISCOVERY=0\n"), false},
-		"discovery no longer off":                {config("A=1; unset A BEAM_NO_DISCOVERY\n"), false},
-		"discovery not exported":                 {config("export -n BEAM_NO_DISCOVERY\n"), false},
-		"another PATH, learned":                  {file("state/beam/learned", "export PATH=/usr/bin\n"), false},
-		"after a comment's \\":                   {config("#\\\nBEAM_SPEAKER_den=arc\n"), false},
-		"auto, which isn't a host":               {config("BEAM_TV_den=\"lg auto\"\n"), false},
+		"a speaker's bare address is a name":     {config("RIMOKON_SPEAKER_den=arc\n"), false},
+		"discovery put back":                     {config("RIMOKON_NO_DISCOVERY=0\n"), false},
+		"discovery no longer off":                {config("A=1; unset A RIMOKON_NO_DISCOVERY\n"), false},
+		"discovery not exported":                 {config("export -n RIMOKON_NO_DISCOVERY\n"), false},
+		"another PATH, learned":                  {file("state/rimokon/learned", "export PATH=/usr/bin\n"), false},
+		"after a comment's \\":                   {config("#\\\nRIMOKON_SPEAKER_den=arc\n"), false},
+		"auto, which isn't a host":               {config("RIMOKON_TV_den=\"lg auto\"\n"), false},
 		"a device for an LG":                     {env("LGTV_HOST=/dev/cec0"), false},
-		"a library":                              {config("BEAM_LIBRARY_home=\"jellyfin http://tv:8096/?a=b user=1\"\n"), false},
-		"a library without http":                 {config("BEAM_LIBRARY_home=\"plex tv:32400\"\n"), false},
-		"quotes inside an address":               {config("BEAM_SPEAKER_den=192.0.\"2.7\"\n"), false},
-		"quotes inside a TV's address":           {config("BEAM_TV_den=\"samsung 192.0.\"2.7\n"), false},
-		"the speaker to use":                     {config("BEAM_SPEAKER=10.1\n"), false},
-		"the speaker to use, exported":           {config("export A=1 BEAM_SPEAKER=10.1\n"), false},
-		"the Sonos to use":                       {config("BEAM_SONOS=10.1\n"), false},
-		"no quotes":                              {config("BEAM_TV_den=samsung tv\n"), false},
-		"an escaped space":                       {config("BEAM_TV_den=lg\\ tv\n"), false},
-		"a variable for the kind":                {config("A=samsung\nBEAM_TV_den=\"$A tv\"\n"), false},
-		"a command for both":                     {config("BEAM_TV_den=`echo lg tv`\n"), false},
-		"after U+2028":                           {config("A=1\u2028BEAM_TV_den=\"lg tv\"\n"), false},
-		"after a semicolon":                      {config("A=1; BEAM_SPEAKER_den=arc\n"), false},
-		"over two lines":                         {config("BEAM_SPEAKER_den=ar\\\nc\n"), false},
-		"over two lines, after a kind":           {config("BEAM_TV_den=\"lg\\\n tv\"\n"), false},
-		"added to":                               {config("BEAM_TV_den=lg\nBEAM_TV_den+=\" tv\"\n"), false},
-		"over two lines, no quotes":              {config("BEAM_TV_den=lg\\\n tv\n"), false},
-		"a variable for all of it":               {config("A='lg tv'\nBEAM_TV_den=\"$A\"\n"), false},
-		"fields first":                           {config("BEAM_TV_den=\"mac=02:00:00:00:00:01 lg x=y tv\"\n"), false},
-		"LG's server in the config":              {config("LGTV_DEVMODE_URL=http://tv\n"), false},
+		"a library":                              {config("RIMOKON_LIBRARY_home=\"jellyfin http://tv:8096/?a=b user=1\"\n"), false},
+		"a library without http":                 {config("RIMOKON_LIBRARY_home=\"plex tv:32400\"\n"), false},
+		"quotes inside an address":               {config("RIMOKON_SPEAKER_den=192.0.\"2.7\"\n"), false},
+		"quotes inside a TV's address":           {config("RIMOKON_TV_den=\"samsung 192.0.\"2.7\n"), false},
+		"the speaker to use":                     {config("RIMOKON_SPEAKER=10.1\n"), false},
+		"the speaker to use, exported":           {config("export A=1 RIMOKON_SPEAKER=10.1\n"), false},
+		"the Sonos to use":                       {config("RIMOKON_SONOS=10.1\n"), false},
+		"no quotes":                              {config("RIMOKON_TV_den=samsung tv\n"), false},
+		"an escaped space":                       {config("RIMOKON_TV_den=lg\\ tv\n"), false},
+		"a variable for the kind":                {config("A=samsung\nRIMOKON_TV_den=\"$A tv\"\n"), false},
+		"a command for both":                     {config("RIMOKON_TV_den=`echo lg tv`\n"), false},
+		"after U+2028":                           {config("A=1\u2028RIMOKON_TV_den=\"lg tv\"\n"), false},
+		"after a semicolon":                      {config("A=1; RIMOKON_SPEAKER_den=arc\n"), false},
+		"over two lines":                         {config("RIMOKON_SPEAKER_den=ar\\\nc\n"), false},
+		"over two lines, after a kind":           {config("RIMOKON_TV_den=\"lg\\\n tv\"\n"), false},
+		"added to":                               {config("RIMOKON_TV_den=lg\nRIMOKON_TV_den+=\" tv\"\n"), false},
+		"over two lines, no quotes":              {config("RIMOKON_TV_den=lg\\\n tv\n"), false},
+		"a variable for all of it":               {config("A='lg tv'\nRIMOKON_TV_den=\"$A\"\n"), false},
+		"fields first":                           {config("RIMOKON_TV_den=\"mac=02:00:00:00:00:01 lg x=y tv\"\n"), false},
+		"LG's server in the config":              {config("RIMOKON_LG_DEVMODE_URL=http://tv\n"), false},
 		"the config from before Rimokon":         {file("config/media/config", "MEDIA_SONOS=10.1\n"), false},
 		"LG's config from before Rimokon":        {file("config/lgtv/config.json", `{"host": "tv"}`), false},
 		"a number in it":                         {file("config/lgtv/config.json", `{"host": "10.1"}`), false},
-		"state":                                  {file("state/beam/tvs.json", `{"tvs": [{"Host": "tv"}]}`), false},
-		"a number in state":                      {file("state/beam/tvs.json", `{"host": "10.1"}`), false},
-		"a whole number in state":                {file("state/beam/tvs.json", `{"ip": 3232235777}`), false},
-		"state, a value a line":                  {file("state/beam/seen", "{\"a\": 1}\n{\"address\": \"tv\"}\n"), false},
-		"state, a value over lines":              {file("state/beam/tvs.json", "{\n \"host\":\n \"tv\"\n}\n"), false},
-		"a scene's speaker":                      {file("config/beam/scenes/movie", "beam -s 10.1 vol 5\n"), false},
+		"state":                                  {file("state/rimokon/tvs.json", `{"tvs": [{"Host": "tv"}]}`), false},
+		"a number in state":                      {file("state/rimokon/tvs.json", `{"host": "10.1"}`), false},
+		"a whole number in state":                {file("state/rimokon/tvs.json", `{"ip": 3232235777}`), false},
+		"state, a value a line":                  {file("state/rimokon/seen", "{\"a\": 1}\n{\"address\": \"tv\"}\n"), false},
+		"state, a value over lines":              {file("state/rimokon/tvs.json", "{\n \"host\":\n \"tv\"\n}\n"), false},
+		"a scene's speaker":                      {file("config/rimokon/scenes/movie", "beam -s 10.1 vol 5\n"), false},
 		"a speaker of a kind in the environment": {env("BEAM_SPEAKER=sonos:arc"), false},
 		"a speaker's number in the environment":  {env("BEAM_SPEAKER=heos:10.1"), false},
 		"the speaker in the environment":         {env("BEAM_SPEAKER=10.1"), false},
@@ -466,15 +466,15 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		"a vertical tab after a number":          {stdin("10.1\v\n"), false},
 		"a character that doesn't show":          {stdin("192.0\u200b.2.7\n"), false},
 
-		"loopback, all ways": {config("A=tv\nBEAM_TV=$A\nBEAM_TV_den=lg\\ 127.0.0.1\nBEAM_TV_bed=\"samsung 127.0.0.2\"\nBEAM_SPEAKER_den=127.0.0.3\n" +
-			"BEAM_SPEAKER=den\nBEAM_SONOS_arc=127.0.0.4\nBEAM_TV_cec=\"cec auto speaker=den\"\nLGTV_DEVMODE_URL=http://127.0.0.1:99/x\n"), true},
+		"loopback, all ways": {config("A=tv\nRIMOKON_TV=$A\nRIMOKON_TV_den=lg\\ 127.0.0.1\nRIMOKON_TV_bed=\"samsung 127.0.0.2\"\nRIMOKON_SPEAKER_den=127.0.0.3\n" +
+			"RIMOKON_SPEAKER=den\nRIMOKON_SONOS_arc=127.0.0.4\nRIMOKON_TV_cec=\"cec auto speaker=den\"\nRIMOKON_LG_DEVMODE_URL=http://127.0.0.1:99/x\n"), true},
 		"a speaker's name":                 {env("BEAM_SPEAKER=den"), true},
-		"a library on loopback":            {config("BEAM_LIBRARY_home=\"jellyfin http://127.0.0.1:8096 user=1\"\n"), true},
-		"an adapter":                       {config("BEAM_TV_den=\"cec /dev/cec0\"\nBEAM_TV_bed=\"hdmi auto\"\n"), true},
+		"a library on loopback":            {config("RIMOKON_LIBRARY_home=\"jellyfin http://127.0.0.1:8096 user=1\"\n"), true},
+		"an adapter":                       {config("RIMOKON_TV_den=\"cec /dev/cec0\"\nRIMOKON_TV_bed=\"hdmi auto\"\n"), true},
 		"a speaker on loopback":            {env("BEAM_SPEAKER=heos:127.0.0.3"), true},
 		"no proxy for a name":              {env("no_proxy=tv"), true},
 		"a proxy on loopback without http": {env("https_proxy=127.0.0.1:9"), true},
-		"state on loopback":                {file("state/beam/tvs.json", `{"host": "127.0.0.1", "ip": null, "address": ""}`), true},
+		"state on loopback":                {file("state/rimokon/tvs.json", `{"host": "127.0.0.1", "ip": null, "address": ""}`), true},
 		"what is typed, harmlessly":        {stdin("key up\ntext hello\nden\n5\n127.0.0.1\nhttps://example.com/a.mp4\n"), true},
 		"half of an address":               {stdin("127.0.0."), true},
 	} {
@@ -506,7 +506,7 @@ func TestALinkInTheHome(t *testing.T) {
 	t.Parallel()
 	h := New(t)
 	h.File("kept", "log.debug = true\n", 0o600)
-	h.must(os.Symlink(h.Path("kept"), h.Path("config/beam/config.toml")))
+	h.must(os.Symlink(h.Path("kept"), h.Path("config/rimokon/config.toml")))
 	h.Script("exit 0").Wait().Want(0, "", "")
 	h.File("kept", "[tv.den]\nkind = 'lg'\nhost = 'tv'\n", 0o600)
 	if said := failures(t, h, func(h *Home) { h.Script("exit 0") }); !strings.Contains(said, "tv isn't a loopback") {
@@ -664,7 +664,7 @@ func TestSafeSettings(t *testing.T) {
 // sourced is what the seal says of a home whose config, or what beam learned, is text.
 func sourced(t *testing.T, name, text string) error {
 	home := t.TempDir()
-	dir := filepath.Join(home, "config", "beam")
+	dir := filepath.Join(home, "config", "rimokon")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -1581,15 +1581,15 @@ func TestTheEndOfATest_AReadOnlyFolder(t *testing.T) {
 	t.Parallel()
 	r := &recorder{TB: t}
 	h := New(r)
-	h.File("config/beam/config.toml", "default = 'x'\n", 0o400)
-	if err := os.Chmod(h.Path("config/beam"), 0o500); err != nil {
+	h.File("config/rimokon/config.toml", "default = 'x'\n", 0o400)
+	if err := os.Chmod(h.Path("config/rimokon"), 0o500); err != nil {
 		t.Fatal(err)
 	}
 	if said := r.end(); said != "" {
 		t.Errorf("it said %q", said)
 	}
 	if _, err := os.Stat(h.Dir); err == nil {
-		os.Chmod(h.Path("config/beam"), 0o700)
+		os.Chmod(h.Path("config/rimokon"), 0o700)
 		os.RemoveAll(h.Dir)
 		t.Errorf("%s was still there", h.Dir)
 	}
@@ -1650,10 +1650,10 @@ func TestTOMLSealWithAnAliasedScratchRoot(t *testing.T) {
 	base := t.TempDir()
 	real := filepath.Join(base, "real")
 	home := filepath.Join(real, "home")
-	if err := os.MkdirAll(filepath.Join(home, "config", "beam"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, "config", "rimokon"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	path := filepath.Join(home, "config", "beam", "config.toml")
+	path := filepath.Join(home, "config", "rimokon", "config.toml")
 	if err := os.WriteFile(path, []byte("[tv.box]\nkind = 'lg'\nhost = '127.0.0.1'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}

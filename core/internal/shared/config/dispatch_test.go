@@ -14,7 +14,7 @@ func TestDispatchSettingsRefuseShellLibraryAddress(t *testing.T) {
 	write(t, ConfigFile(), `if true; then
 BEAM_FIXTURE_ORIGIN=http://127.0.0.1:9
 fi
-BEAM_LIBRARY_jf="jellyfin $BEAM_FIXTURE_ORIGIN user=u2 server=jf-1"
+RIMOKON_LIBRARY_jf="jellyfin $BEAM_FIXTURE_ORIGIN user=u2 server=jf-1"
 touch "`+marker+`"
 `)
 	_, err := ReadDispatchSettings()

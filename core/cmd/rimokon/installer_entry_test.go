@@ -21,7 +21,7 @@ func TestCheckoutInstallerPrivateDispatch(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
 	t.Setenv("BEAM_NO_DISCOVERY", "1")
-	settings := filepath.Join(root, "config", "beam", "config.toml")
+	settings := filepath.Join(root, "config", "rimokon", "config.toml")
 	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestCheckoutInstallerIntegratedDispatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	home, source := filepath.Join(root, "home"), filepath.Join(root, "checkout")
-	settings := filepath.Join(home, ".config/beam/config.toml")
+	settings := filepath.Join(home, ".config/rimokon/config.toml")
 	for _, dir := range []string{filepath.Dir(settings), filepath.Join(home, ".local/bin"), filepath.Join(source, ".local/bin")} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
 			t.Fatal(err)

@@ -193,13 +193,13 @@ func newHome(t *testing.T) *home {
 	h := &home{T: t, dir: dir, run: filepath.Join(dir, "r", "cast"), state: filepath.Join(dir, "state", "cast"), exe: exe}
 	t.Cleanup(func() { os.RemoveAll(dir) })
 	t.Cleanup(h.end)
-	for _, d := range []string{"r", "bin", "config/beam"} {
+	for _, d := range []string{"r", "bin", "config/rimokon"} {
 		if err := os.MkdirAll(filepath.Join(dir, d), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	h.write("bin/rimokon", "#!/bin/sh\n[ \"$*\" = 'tv host' ] && echo 192.0.2.7\n", 0o755)
-	h.write("config/beam/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.kitchen.kind = \"chromecast\"\ntv.kitchen.host = \"192.0.2.8\"\n", 0o600)
+	h.write("config/rimokon/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.kitchen.kind = \"chromecast\"\ntv.kitchen.host = \"192.0.2.8\"\n", 0o600)
 	h.write("a.mp4", "x", 0o600)
 	h.write("b.mp4", "x", 0o600)
 	h.env = []string{"CASTER_TEST_CAST=1", "HOME=" + dir, "XDG_RUNTIME_DIR=" + filepath.Join(dir, "r"), "XDG_STATE_HOME=" + filepath.Join(dir, "state"),
@@ -545,7 +545,7 @@ func TestAnErrorsOtherTextInBeamsLog(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	var own bytes.Buffer
 	(&serviceLog{w: &own}).failed("play", fmt.Errorf("it: %w", &Error{"can't play Secret Film", "can't play a file"}))
-	data, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "rimokon", "beam.log"))
+	data, _ := os.ReadFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "rimokon", "rimokon.log"))
 	if !strings.Contains(string(data), "play: can't play a file") || strings.Contains(string(data), "Secret") {
 		t.Errorf("%q", data)
 	}
@@ -676,7 +676,7 @@ func TestWhatGoesWrongInThePlayer(t *testing.T) {
 	if log := h.log(); !strings.Contains(log, "restart: crashed: oh no\n") || !strings.Contains(log, "pretend).Do") {
 		t.Error(log)
 	}
-	data, err := os.ReadFile(h.path("state/rimokon/beam.log"))
+	data, err := os.ReadFile(h.path("state/rimokon/rimokon.log"))
 	if err != nil {
 		t.Fatal(err)
 	}

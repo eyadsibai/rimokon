@@ -286,7 +286,7 @@ func TestStandaloneDebugLogRedactsTheSamePrivateInputs(t *testing.T) {
 	home := sandbox(t, "")
 	t.Setenv("BEAM_DEBUG", "")
 	t.Setenv("BEAM_LOG_DEBUG", "")
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	const secret = "s3cretT0ken"
 	const link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=" + secret
 	for _, setting := range []string{"1", "0"} {

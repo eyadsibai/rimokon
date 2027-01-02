@@ -122,7 +122,7 @@ func TestUse_WithoutAConfigItMakesOne(t *testing.T) {
 	h := newHome(t)
 	h.remove(configFile)
 	h.mkdir("state/beam", 0o700)
-	h.File(learnedFile, `BEAM_TV_den="dlna 127.0.0.50"`+"\n", 0o600)
+	h.File(learnedFile, `RIMOKON_TV_den="dlna 127.0.0.50"`+"\n", 0o600)
 	h.Beam("use", "den").Want(0, "commands now go to den\n", "")
 	h.wantConf("default = 'den'\n")
 	if m := h.mode(configFile); m != 0o600 {
@@ -138,7 +138,7 @@ func TestUse_AReadOnlyConfigLearnsBesideIt(t *testing.T) {
 	if got := readAbs(t, real); got != text {
 		t.Errorf("the read-only file is now %q", got)
 	}
-	if got := h.read(learnedFile); got != "BEAM_TV=bed2\n" {
+	if got := h.read(learnedFile); got != "RIMOKON_TV=bed2\n" {
 		t.Errorf("learned %q", got)
 	}
 	if r := h.Beam("tvs"); !strings.Contains(r.Out, "* bed2") {

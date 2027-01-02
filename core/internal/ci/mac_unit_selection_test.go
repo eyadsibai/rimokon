@@ -71,7 +71,7 @@ func TestMacRetiredPythonUnitCoverage(t *testing.T) {
 			{"./internal/shared/youtube", "^TestLinkCases$", 1},
 		}},
 		{"1", []nativeSelection{
-			{"./internal/shared/config", "^TestMoveFolders", 7}, // the swap is a system call of its own there
+			{"./internal/shared/config", "^TestMoveFolders", 9}, // the swap is a system call of its own there
 		}},
 	}
 	for _, selected := range additional {

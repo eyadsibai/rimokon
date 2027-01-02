@@ -47,7 +47,7 @@ user = "u1"
 [library.old]
 kind = "jellyfin"
 `
-const learned = "BEAM_TV_office=\"tizen 127.0.0.60\"\nexport BEAM_LIBRARY_plex=\"plex http://127.0.0.71:32400\"\n"
+const learned = "RIMOKON_TV_office=\"tizen 127.0.0.60\"\nexport RIMOKON_LIBRARY_plex=\"plex http://127.0.0.71:32400\"\n"
 const nonplain = "# echo \"* ran      lg\"; touch \"$HOME/ran\"\n"
 
 var (

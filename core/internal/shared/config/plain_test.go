@@ -16,7 +16,7 @@ func TestPlainLine(t *testing.T) {
 		"": "", "  \t": "", "# a $(note) `x` 'y": "", "  # x": "",
 		"A=1": "", "A=": "", "A=  # note": "", `A="b c"  # note 'x`: "", "\texport  A='b $X c'": "",
 		`A=it\'s`: "", `A='it'"'"'s'`: "", `A="a \"b\" \$x \z"`: "", "A=x#y": "", "A=\"é\u00a0\"": "", "A=a\\ b": "",
-		"A=$B": "B", "A=\"$B/${C_1}x\"": "B C_1", "BEAM_TV_living_room=\"lg $B.lan\"": "B",
+		"A=$B": "B", "A=\"$B/${C_1}x\"": "B C_1", "RIMOKON_TV_living_room=\"lg $B.lan\"": "B",
 	} {
 		key, got, ok := plainLine(line)
 		if !ok || strings.Join(got, " ") != uses || (key == "") != (strings.Trim(line, " \t") == "" || strings.Contains(line, "# x") || line[0] == '#') {
@@ -101,7 +101,7 @@ func TestPlain(t *testing.T) {
 		line                int
 	}{
 		{"", "", "", 0},
-		{"BEAM_TV_a=lg\n", "# mine\r\ndefault = 'a'\r\n", "", 0},
+		{"RIMOKON_TV_a=lg\n", "# mine\r\ndefault = 'a'\r\n", "", 0},
 		{"R=den\n", "default = 'a'\nnot valid TOML\n", "config", 2},
 		{"R=$R\n", "[tv.a]\nkind = 'lg'\n", "learned", 1},
 		{"", "\r\n\r\nexport R=\"$(x)\"\n", "config", 3},

@@ -379,7 +379,7 @@ func screenName(kind, app string) (name, builtin string) {
 	return apps.ScreenName(app)
 }
 
-// scenes are ~/.config/beam/scenes/*, each with its first comment line.
+// scenes are ~/.config/rimokon/scenes/*, each with its first comment line.
 func scenes() []any {
 	out := []any{}
 	dir := filepath.Join(config.ConfigDir(), "scenes")

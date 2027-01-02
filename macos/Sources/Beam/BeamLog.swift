@@ -1,45 +1,26 @@
 import Foundation
 
-/// Beam's log, ~/.local/state/beam/beam.log (or under $XDG_STATE_HOME), which every part of
-/// Beam writes in one format, read with `rimokon logs`. The Mac app writes its own lines
+/// Rimokon's log, ~/.local/state/rimokon/rimokon.log (or under $XDG_STATE_HOME), which every part of
+/// it writes in one format, read with `rimokon logs`. The Mac app writes its own lines
 /// ("mac"): commands that failed, and its own errors. Each line is one write to the file
 /// opened for appending, so lines from programs writing at once don't mix.
 enum BeamLog {
     static let maxSize = 1024 * 1024
 
-    static func stateDirectory(base: String) -> String {
+    /// The state folder; nil while the only one there has the name of before v0.14.0. No command goes by that one, and
+    /// `rimokon settings move` gives it the new name: until then nothing is written, as that would make a second one.
+    static func stateDirectory(base: String) -> String? {
         let new = (base as NSString).appendingPathComponent("rimokon")
-        let old = (base as NSString).appendingPathComponent("beam")
-        let files = FileManager.default
-        // Mirror naming.Path in the Go CLI, including managed symlinks and
-        // the self-link placeholder used during settings move.
-        func there(_ path: String) -> Bool {
-            if let target = try? files.destinationOfSymbolicLink(atPath: path),
-               target == (path as NSString).lastPathComponent { return false }
-            var info = stat()
-            if lstat(path, &info) == 0 { return true }
-            return errno != ENOENT && errno != ENOTDIR
-        }
-        func inUse(_ path: String) -> Bool {
-            guard there(path) else { return false }
-            var info = stat()
-            if lstat(path, &info) != 0 || (info.st_mode & mode_t(S_IFMT)) != mode_t(S_IFDIR) { return true }
-            guard let entries = try? files.contentsOfDirectory(atPath: path) else { return true }
-            return !entries.isEmpty
-        }
-        func same(_ first: String, _ second: String) -> Bool {
-            var a = stat(), b = stat()
-            return stat(first, &a) == 0 && stat(second, &b) == 0 &&
-                a.st_dev == b.st_dev && a.st_ino == b.st_ino
-        }
-        return !inUse(new) && there(old) && !same(old, new) ? old : new
+        var info = stat()
+        if lstat(new, &info) != 0, lstat((base as NSString).appendingPathComponent("beam"), &info) == 0 { return nil }
+        return new
     }
 
-    static var path: String {
+    static var path: String? {
         let env = ProcessInfo.processInfo.environment
         let base = env["XDG_STATE_HOME"].flatMap { $0.isEmpty ? nil : $0 }
             ?? (NSHomeDirectory() as NSString).appendingPathComponent(".local/state")
-        return (stateDirectory(base: base) as NSString).appendingPathComponent("beam.log")
+        return stateDirectory(base: base).map { ($0 as NSString).appendingPathComponent("rimokon.log") }
     }
 
     /// The words of a command for the log: the tool, then those that are plainly command words
@@ -181,7 +162,7 @@ enum BeamLog {
         return (info.st_mode & 0o7777) == 0o600 || fchmod(fd, 0o600) == 0
     }
 
-    /// A full log moves to beam.log.1 under the lock every writer takes, beam.log.lock (a
+    /// A full log moves to rimokon.log.1 under the lock every writer takes, rimokon.log.lock (a
     /// folder: see tvcommon._rotate), the size looked at again under it
     static func rotate(_ p: String) {
         let lockDir = p + ".lock"
@@ -264,7 +245,7 @@ enum BeamLog {
         let line = "\(f.string(from: Date())) \(component) \(level) [\(getpid())] \(text)\n"
         lock.lock()
         defer { lock.unlock() }
-        let p = path
+        guard let p = path else { return }
         let dir = (p as NSString).deletingLastPathComponent
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true,
                                                  attributes: [.posixPermissions: 0o700])

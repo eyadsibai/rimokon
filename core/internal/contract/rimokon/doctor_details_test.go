@@ -76,7 +76,7 @@ func doctorHome(t *testing.T, lines ...string) *docHome {
 	h.config(lines...)
 	h.Stub("ffmpeg", "exit 99")
 	h.Stub("yt-dlp", "exit 99")
-	must(t, os.Mkdir(h.Path("config/beam/keys"), 0o700))
+	must(t, os.Mkdir(h.Path("config/rimokon/keys"), 0o700))
 	return h
 }
 
@@ -106,7 +106,7 @@ func doctorGroup(checks []doctor.Check, group string) (rows []doctor.Check) {
 func TestDoctor_WhatToFixAndItsLog(t *testing.T) {
 	t.Parallel()
 	h := doctorHome(t)
-	prefix := doctorVersionHeader(t, h.Home) + "config:\n  ✗ a TV: no TV set up in " + h.Path("config/beam/config.toml") + "  → rimokon setup\ntools:\n"
+	prefix := doctorVersionHeader(t, h.Home) + "config:\n  ✗ a TV: no TV set up in " + h.Path("config/rimokon/config.toml") + "  → rimokon setup\ntools:\n"
 	r := h.Beam("doctor")
 	if r.Code != 1 || r.Err != "" || !strings.HasPrefix(r.Out, prefix) || !strings.HasSuffix(r.Out, "\n1 to fix\n") ||
 		strings.Contains(r.Out, "casting:") || strings.Contains(r.Out, "screen:") {
@@ -162,11 +162,11 @@ kind = 'sonos'
 `)
 	// The machine's learned file retains its existing format and may contain
 	// stale fields that would be rejected by the typed user config.
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", strings.ReplaceAll("BEAM_TV_droid='androidtv HERE cast=yes api_port=70000'\nBEAM_TV_droid2='androidtv HERE pair_port=²'\nBEAM_SPEAKER_a='heos HERE port=0'\n", "HERE", h.here), 0o600)
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+	h.File("state/rimokon/learned", strings.ReplaceAll("RIMOKON_TV_droid='androidtv HERE cast=yes api_port=70000'\nRIMOKON_TV_droid2='androidtv HERE pair_port=²'\nRIMOKON_SPEAKER_a='heos HERE port=0'\n", "HERE", h.here), 0o600)
 
 	rows := readDoctorReport(t, h.Home)
-	ports := " to a port from 1 to 65535 in " + h.Path("config/beam/config.toml")
+	ports := " to a port from 1 to 65535 in " + h.Path("config/rimokon/config.toml")
 	want := []doctor.Check{
 		{Group: "config", Title: "config", Status: doctor.OK, Detail: "6 TVs, 3 speakers"},
 		{Group: "config", Title: "commands go to", Status: doctor.OK, Detail: "living"},
@@ -176,7 +176,7 @@ kind = 'sonos'
 		{Group: "config", Title: "living", Status: doctor.Fail, Detail: "linked to a speaker that isn't set up: gone", Fix: "rimokon -t living link <speaker|none>"},
 		{Group: "config", Title: "odd", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use lg, samsung, androidtv, roku, chromecast, dlna or cec"},
 		{Group: "config", Title: "bare", Status: doctor.Fail, Detail: "no address", Fix: "rimokon setup"},
-		{Group: "config", Title: "speaker a", Status: doctor.Fail, Detail: "port = 0 isn't a port (1-65535)", Fix: "set kind, host and a port from 1 to 65535 in [speaker.a] in " + h.Path("config/beam/config.toml")},
+		{Group: "config", Title: "speaker a", Status: doctor.Fail, Detail: "port = 0 isn't a port (1-65535)", Fix: "set kind, host and a port from 1 to 65535 in [speaker.a] in " + h.Path("config/rimokon/config.toml")},
 		{Group: "config", Title: "speaker b", Status: doctor.Fail, Detail: "unknown kind 'bose'", Fix: "use sonos, heos, musiccast or denon-avr"},
 		{Group: "config", Title: "speaker c", Status: doctor.Fail, Detail: "no address", Fix: "rimokon setup"},
 	}
@@ -193,7 +193,7 @@ func TestDoctor_InvalidTypedConfig(t *testing.T) {
 	t.Parallel()
 	h := doctorHome(t, "[tv.droid]\nkind = 'androidtv'\nhost = 'HERE'\napi_port = 70000\n")
 	checkDoctor(t, readDoctorReport(t, h.Home), "config", "TOML settings", doctor.Fail,
-		"line 4 of "+h.Path("config/beam/config.toml")+": invalid or unknown TOML setting 'tv.droid.api_port'", "edit config.toml")
+		"line 4 of "+h.Path("config/rimokon/config.toml")+": invalid or unknown TOML setting 'tv.droid.api_port'", "edit config.toml")
 }
 
 func TestDoctor_UnreadableConfig(t *testing.T) {
@@ -202,7 +202,7 @@ func TestDoctor_UnreadableConfig(t *testing.T) {
 	}
 	t.Parallel()
 	h := doctorHome(t, doctorTV)
-	cfg := h.Path("config/beam/config.toml")
+	cfg := h.Path("config/rimokon/config.toml")
 	must(t, os.Chmod(cfg, 0))
 	checks := readDoctorReport(t, h.Home)
 	checkDoctor(t, checks, "config", "config", doctor.Fail, cfg+" isn't readable", "chmod u+r "+cfg)
@@ -220,22 +220,22 @@ kind = 'dlna'
 host = 'HERE'
 `)
 	for n, mode := range map[string]os.FileMode{"b.lg-client-key": 0o640, "a.samsung-token": 0o604, "living.lg-client-key": 0o600} {
-		h.File("config/beam/keys/"+n, "k\n", mode)
+		h.File("config/rimokon/keys/"+n, "k\n", mode)
 	}
-	must(t, os.Chmod(h.Path("config/beam/config.toml"), 0o644))
+	must(t, os.Chmod(h.Path("config/rimokon/config.toml"), 0o644))
 	must(t, os.Mkdir(h.Path("config/media"), 0o700))
 	h.File("config/media/config", "MEDIA_TV=lg\n", 0o600)
 	before := doctorFiles(t, h.Home)
 	rows := readDoctorReport(t, h.Home)
-	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail, "others can read a.samsung-token, b.lg-client-key", "chmod 600 "+h.Path("config/beam/keys")+"/*")
+	checkDoctor(t, rows, "config", "pairing keys", doctor.Fail, "others can read a.samsung-token, b.lg-client-key", "chmod 600 "+h.Path("config/rimokon/keys")+"/*")
 	noDoctorCheck(t, rows, "config", "old settings")
 	checkDoctor(t, rows, "config", "commands go to", doctor.OK, "living", "")
 	if after := doctorFiles(t, h.Home); !reflect.DeepEqual(after, before) {
 		t.Error("doctor changed files outside its log")
 	}
-	state, err := os.ReadDir(h.Path("state/beam"))
+	state, err := os.ReadDir(h.Path("state/rimokon"))
 	must(t, err)
-	if len(state) != 1 || state[0].Name() != "beam.log" {
+	if len(state) != 1 || state[0].Name() != "rimokon.log" {
 		t.Errorf("state entries: %v", state)
 	}
 }
@@ -277,16 +277,16 @@ func doctorFiles(t *testing.T, h *contract.Home) map[string]any {
 func TestDoctor_SceneClashes(t *testing.T) {
 	t.Parallel()
 	h := doctorHome(t, doctorTV)
-	must(t, os.MkdirAll(h.Path("config/beam/scenes/vol"), 0o700))
+	must(t, os.MkdirAll(h.Path("config/rimokon/scenes/vol"), 0o700))
 	for _, n := range []string{"youtube", "web", "movie"} {
-		h.File("config/beam/scenes/"+n, "tv on\n", 0o600)
+		h.File("config/rimokon/scenes/"+n, "tv on\n", 0o600)
 	}
 	rows := readDoctorReport(t, h.Home)
 	for _, c := range []struct{ name, detail string }{
 		{"youtube", "`rimokon youtube` is a rimokon command; with nothing after it, it still runs the scene, but rimokon web and the MCP server hide it"},
 		{"web", "`rimokon web` is a rimokon command, so it runs instead (the bar's and the Mac app's scene buttons too), and rimokon web and the MCP server hide the scene"},
 	} {
-		path := h.Path("config/beam/scenes", c.name)
+		path := h.Path("config/rimokon/scenes", c.name)
 		checkDoctor(t, rows, "config", "scene "+c.name, doctor.Warn, c.detail, "mv "+path+" "+path+"-scene   (then: rimokon "+c.name+"-scene)")
 	}
 	noDoctorCheck(t, rows, "config", "scene movie")
@@ -377,7 +377,7 @@ host = 'HERE'
 api_port = %d
 `, answeringPort(t, h.here)))
 	for _, n := range []string{"living.lg-client-key", "bed.samsung-token", "androidtv-cert.pem"} {
-		h.File("config/beam/keys/"+n, "k\n", 0o600)
+		h.File("config/rimokon/keys/"+n, "k\n", 0o600)
 	}
 	rows := readDoctorReport(t, h.Home)
 	for _, tv := range []string{"living", "bed"} {
@@ -391,11 +391,11 @@ api_port = %d
 	checkDoctor(t, rows, "tv droid", "answers", doctor.OK, h.here+" accepts a TCP connection; device identity not checked", "")
 	checkDoctor(t, rows, "tv droid", "can be woken", doctor.Warn, "no MAC address saved, so `rimokon tv on` can't wake it from standby", "run rimokon setup while the TV is on")
 	noDoctorCheck(t, rows, "config", "droid")
-	h.File("config/beam/keys/androidtv-key.pem", "k\n", 0o600)
+	h.File("config/rimokon/keys/androidtv-key.pem", "k\n", 0o600)
 	checkDoctor(t, readDoctorReport(t, h.Home), "tv droid", "paired", doctor.OK, "local pairing key file present; TV acceptance not checked; if the TV refuses it, confirm its address, then: rimokon -t droid pair", "")
 	h.config("[tv.droid]\nkind = 'androidtv'\nhost = 'HERE'\n")
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "BEAM_TV_droid='androidtv "+h.here+" api_port=x'\n", 0o600)
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
+	h.File("state/rimokon/learned", "RIMOKON_TV_droid='androidtv "+h.here+" api_port=x'\n", 0o600)
 	checkDoctor(t, readDoctorReport(t, h.Home), "tv droid", "answers", doctor.Skip, "its api_port field isn't a port number (see config)", "")
 }
 
@@ -411,7 +411,7 @@ mac = 'aa:bb:cc:dd:ee:ff'
 	})
 	// This key exists locally, but the simulator does not know it. Doctor's
 	// connection probe must not send a registration or cause a prompt.
-	key := "config/beam/keys/den.lg-client-key"
+	key := "config/rimokon/keys/den.lg-client-key"
 	h.File(key, "stale-key\n", 0o600)
 	var before, after lg.State
 	sim.State(&before)
@@ -461,19 +461,19 @@ host = 'auto'
 func TestDoctor_RecentLogErrors(t *testing.T) {
 	t.Parallel()
 	h := doctorHome(t)
-	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
+	must(t, os.MkdirAll(h.Path("state/rimokon"), 0o700))
 	now := time.Now().UTC().Add(-time.Minute)
 	stamp := now.Format("2006-01-02T15:04:05.000+0000")
 	old := now.Add(-25 * time.Hour).Format("2006-01-02T15:04:05.000+0000")
-	h.File("state/beam/beam.log.1", old+" cast ERROR [1] long ago\n"+stamp+" cast ERROR [1] rotated out\n", 0o600)
-	h.File("state/beam/beam.log", stamp+" cast INFO [2] playing\n"+stamp+" cast ERROR [2] crashed: no such thing\n"+stamp+" cast ERROR [2] trace: line 3 in f\n", 0o600)
+	h.File("state/rimokon/rimokon.log.1", old+" cast ERROR [1] long ago\n"+stamp+" cast ERROR [1] rotated out\n", 0o600)
+	h.File("state/rimokon/rimokon.log", stamp+" cast INFO [2] playing\n"+stamp+" cast ERROR [2] crashed: no such thing\n"+stamp+" cast ERROR [2] trace: line 3 in f\n", 0o600)
 	// Beam stamps its log in local time, and doctor's cutoff is local: the stamps here are UTC,
 	// so doctor is too, whatever the computer's zone (one behind UTC took the old one as recent)
 	utc := h.With("TZ=UTC")
 	rows := doctorGroup(readDoctorReport(t, utc), "log")
 	clock := "error at " + now.Format("15:04:05")
 	want := []doctor.Check{
-		{Group: "log", Title: "log", Status: doctor.OK, Detail: h.Path("state/beam/beam.log") + "  (rimokon logs; rimokon logs --bundle for a bug report)"},
+		{Group: "log", Title: "log", Status: doctor.OK, Detail: h.Path("state/rimokon/rimokon.log") + "  (rimokon logs; rimokon logs --bundle for a bug report)"},
 		{Group: "log", Title: clock, Status: doctor.Warn, Detail: "cast: [1] rotated out", Fix: "rimokon logs --level ERROR"},
 		{Group: "log", Title: clock, Status: doctor.Warn, Detail: "cast: [2] crashed: no such thing", Fix: "rimokon logs --level ERROR"},
 	}
@@ -484,8 +484,8 @@ func TestDoctor_RecentLogErrors(t *testing.T) {
 	for i := range 5 {
 		fmt.Fprintf(&log, "%s cast ERROR [2] number %d\n", stamp, i)
 	}
-	must(t, os.Remove(h.Path("state/beam/beam.log.1")))
-	h.File("state/beam/beam.log", log.String(), 0o600)
+	must(t, os.Remove(h.Path("state/rimokon/rimokon.log.1")))
+	h.File("state/rimokon/rimokon.log", log.String(), 0o600)
 	var details []string
 	for _, c := range doctorGroup(readDoctorReport(t, utc), "log") {
 		if c.Status == doctor.Warn {

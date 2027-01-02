@@ -188,7 +188,7 @@ func TestRestoreLeavesWhatItCantTell(t *testing.T) {
 		label string
 	}{
 		{"native", ConfigFile, "if true; then A=2; fi\n[tv.den]\nkind = 'lg'\nhost = '192.0.2.9'\n", "tv.den"},
-		{"learned", LearnedFile, "if true; then A=2; fi\nBEAM_TV_den='lg 192.0.2.9'\n", "BEAM_TV_den"},
+		{"learned", LearnedFile, "if true; then A=2; fi\nRIMOKON_TV_den='lg 192.0.2.9'\n", "RIMOKON_TV_den"},
 	} {
 		t.Run(target.name, func(t *testing.T) {
 			sandbox(t)

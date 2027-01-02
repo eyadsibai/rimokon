@@ -174,7 +174,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 		return err
 	}
 	speaker := strings.TrimSpace(get("RIMOKON_E2E_SPEAKER"))
-	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", "beam"), sources.ConfigDir, host, speaker, false, profiles)
+	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", naming.New), sources.ConfigDir, host, speaker, false, profiles)
 	if err != nil {
 		return err
 	}
@@ -184,7 +184,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 	if err = r.verifySelection(ctx, r.env); err != nil {
 		return err
 	}
-	conf, err := os.ReadFile(filepath.Join(root, "config", "beam", "config.toml"))
+	conf, err := os.ReadFile(filepath.Join(root, "config", naming.New, "config.toml"))
 	if err != nil {
 		return err
 	}

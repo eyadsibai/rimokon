@@ -202,7 +202,7 @@ complete -c rimokon -n __rimokon_needs_command -a mcp -d 'An MCP server, for AI 
 complete -c rimokon -n __rimokon_needs_command -a help -d 'Command help and settings'
 complete -c rimokon -n __rimokon_needs_command -a volume -d 'Alias for vol'
 complete -c rimokon -n __rimokon_needs_command -a log -d 'Write a log line'
-complete -c rimokon -n __rimokon_needs_command -a settings -d 'Move the folders to their new name'
+complete -c rimokon -n __rimokon_needs_command -a settings -d 'Bring what an older version left'
 complete -c rimokon -n '__rimokon_at library 0' -a add -d 'Set up a Jellyfin or Plex server'
 complete -c rimokon -n '__rimokon_at library 0' -a discover -d 'Look for DLNA media servers'
 complete -c rimokon -n '__rimokon_at library 0' -a browse -d 'Browse a DLNA folder'

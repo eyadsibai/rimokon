@@ -81,7 +81,7 @@ func TestSavingATVWithAnEmptyKindKeepsIt(t *testing.T) {
 	if err := os.WriteFile(ConfigFile(), []byte(den+arc), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(LearnedFile(), []byte("BEAM_TV_den='samsung 192.0.2.8'\n"), 0o600); err != nil {
+	if err := os.WriteFile(LearnedFile(), []byte("RIMOKON_TV_den='samsung 192.0.2.8'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := LinkSpeaker("den", "arc"); err != nil {

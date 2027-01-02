@@ -209,7 +209,7 @@ func newSmoke(t *testing.T) *smoke {
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen", "LANG=C.UTF-8",
-		"BEAM_NO_DISCOVERY=1", "OMARCHY_PATH=" + filepath.Join(home, "no-omarchy"), "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"),
+		"RIMOKON_NO_DISCOVERY=1", "OMARCHY_PATH=" + filepath.Join(home, "no-omarchy"), "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"), "NO_COLOR=1"}
 	t.Cleanup(s.stop)
 	return s
@@ -747,7 +747,7 @@ func TestTwoOpensStartOne(t *testing.T) {
 	var outputs []*bytes.Buffer
 	for _, window := range []string{"remote", "cast"} {
 		cmd := exec.CommandContext(ctx, h.Path("install/bin/beam"), window, "--window")
-		cmd.Env = append(slices.Clone(s.env), "BEAM_APP_DIR="+s.app)
+		cmd.Env = append(slices.Clone(s.env), "RIMOKON_APP_DIR="+s.app)
 		out := new(bytes.Buffer)
 		cmd.Stdout, cmd.Stderr = out, out
 		if err := cmd.Start(); err != nil {
@@ -864,7 +864,7 @@ func TestReviewDetachedCleanupRefusesUnownedProcess(t *testing.T) {
 	s := newSmoke(t)
 	other := t.TempDir()
 	cmd := exec.Command("sleep", "30")
-	cmd.Env = []string{"HOME=" + other, "XDG_RUNTIME_DIR=" + other, "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + other, "XDG_RUNTIME_DIR=" + other, "RIMOKON_NO_DISCOVERY=1"}
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -953,8 +953,8 @@ func TestSmokeRejectedOlderVolumeKeepsNewerEdit(t *testing.T) {
 	s.quit()
 }
 
-// The touchpad's speed goes in the state folder that beam named, and no other is made for it.
-func TestSmokeSavesInTheStateFolderItIsTold(t *testing.T) {
+// The touchpad's speed is kept in Rimokon's state folder.
+func TestSmokeSavesTheTouchpadsSpeed(t *testing.T) {
 	s := newSmoke(t)
 	s.copyApp()
 	shell := filepath.Join(s.app, "shell.qml")
@@ -974,7 +974,7 @@ func TestSmokeSavesInTheStateFolderItIsTold(t *testing.T) {
 	if err := os.Mkdir(state, 0700); err != nil {
 		t.Fatal(err)
 	}
-	s.start("remote", "BEAM_APP_STATE="+state)
+	s.start("remote")
 	s.waitFor("the remote", func(got appState) bool { return len(got.Windows) == 1 })
 	s.call("testSpeed")
 	saved := filepath.Join(state, "remote.json")
@@ -983,9 +983,6 @@ func TestSmokeSavesInTheStateFolderItIsTold(t *testing.T) {
 	}
 	if got, err := os.ReadFile(saved); err != nil || strings.TrimSpace(string(got)) != `{"speed":2}` {
 		t.Errorf("saved %q, %v", got, err)
-	}
-	if s.exists("state/beam") {
-		t.Error("a second state folder was made")
 	}
 	s.quit()
 }

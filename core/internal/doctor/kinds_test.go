@@ -76,7 +76,7 @@ func TestWhatDoctorSaysOfEachKind(t *testing.T) {
 		})
 		say("a TV whose port, as learned, isn't one", kind, "tv", host, func(l *lab) {
 			on(l)
-			l.write(config.LearnedFile(), "BEAM_TV_box='"+kind+" "+at+" api_port=70000'\n")
+			l.write(config.LearnedFile(), "RIMOKON_TV_box='"+kind+" "+at+" api_port=70000'\n")
 		})
 		say("a TV, and another firewall than ufw", kind, "tv", host, func(l *lab) {
 			on(l)

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // silence makes a sound file without a sound in it.
@@ -221,7 +222,7 @@ func activityPlanAndStart(ctx context.Context, r *runner, _ io.Writer) (err erro
 		return err
 	}
 	defer func() { err = errors.Join(err, restore()) }()
-	scene := filepath.Join(r.root, "config", "beam", "scenes", roomScene)
+	scene := filepath.Join(r.root, "config", naming.New, "scenes", roomScene)
 	if err = os.MkdirAll(filepath.Dir(scene), 0o700); err != nil {
 		return err
 	}

@@ -254,7 +254,7 @@ func TestAgentsNoOtherWrites(t *testing.T) {
 			t.Fatal(args)
 		}
 	}
-	for _, name := range []string{".agents", ".gemini", "state/beam/beam.log", "state/rimokon/rimokon.log"} {
+	for _, name := range []string{".agents", ".gemini", "state/rimokon/rimokon.log", "state/rimokon/rimokon.log"} {
 		if _, err := os.Lstat(filepath.Join(home, name)); !os.IsNotExist(err) {
 			t.Fatalf("wrote %s", name)
 		}

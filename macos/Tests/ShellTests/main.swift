@@ -7,7 +7,7 @@ import Dispatch
 // A bounded child handles log FIFO regressions without risking a hung test runner.
 if CommandLine.arguments.count == 2 && CommandLine.arguments[1] == "--beamlog-fifo-child" {
     var info = stat()
-    guard lstat(BeamLog.path, &info) == 0, (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFIFO) else { exit(2) }
+    guard let path = BeamLog.path, lstat(path, &info) == 0, (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFIFO) else { exit(2) }
     BeamLog.write("mac", "INFO", "fifo record")
     exit(0)
 }
@@ -95,7 +95,7 @@ func eventually(_ seconds: Double, _ cond: () -> Bool) async -> Bool {
 // Even the first failing Shell.run must write only to a scratch log.
 progress.begin("scratch log setup")
 let logHome = NSTemporaryDirectory() + "beamlog-\(UUID().uuidString)"
-let logPath = logHome + "/rimokon/beam.log"
+let logPath = logHome + "/rimokon/rimokon.log"
 try FileManager.default.createDirectory(atPath: logHome, withIntermediateDirectories: true,
                                       attributes: [.posixPermissions: 0o700])
 guard setenv("XDG_STATE_HOME", logHome, 1) == 0, unsetenv("RIMOKON_LOG_MAX") == 0 else {
@@ -103,43 +103,20 @@ guard setenv("XDG_STATE_HOME", logHome, 1) == 0, unsetenv("RIMOKON_LOG_MAX") == 
     exit(1)
 }
 
-// Both state-folder names may exist during the rename; new installs create
-// only the new directory and old-only installs continue using their log.
+// With only the state folder of before v0.14.0, nothing is written: `rimokon settings move` gives it its name.
 let folders = logHome + "/folders"
 try FileManager.default.createDirectory(atPath: folders, withIntermediateDirectories: true)
-check(BeamLog.stateDirectory(base: folders) == folders + "/rimokon", "new state uses rimokon")
+check(BeamLog.stateDirectory(base: folders) == folders + "/rimokon", "a new state folder is called rimokon")
 try FileManager.default.createDirectory(atPath: folders + "/beam", withIntermediateDirectories: false)
-check(BeamLog.stateDirectory(base: folders) == folders + "/beam", "old-only state uses beam")
-try Data("fixture".utf8).write(to: URL(fileURLWithPath: folders + "/beam/web-token"))
+check(BeamLog.stateDirectory(base: folders) == nil, "a state folder by the old name isn't used")
+setenv("XDG_STATE_HOME", folders, 1)
+BeamLog.write("mac", "INFO", "not written")
+setenv("XDG_STATE_HOME", logHome, 1)
+let stillThere = try FileManager.default.contentsOfDirectory(atPath: folders)
+let inTheOld = try FileManager.default.contentsOfDirectory(atPath: folders + "/beam")
+check(stillThere == ["beam"] && inTheOld.isEmpty, "nothing is written beside or in the old one")
 try FileManager.default.createDirectory(atPath: folders + "/rimokon", withIntermediateDirectories: false)
-check(BeamLog.stateDirectory(base: folders) == folders + "/beam", "empty new state must not replace old pairing state")
-try Data("fixture".utf8).write(to: URL(fileURLWithPath: folders + "/rimokon/beam.log"))
-check(BeamLog.stateDirectory(base: folders) == folders + "/rimokon", "nonempty new state takes precedence")
-let stateFiles = FileManager.default
-let newState = folders + "/rimokon"
-let oldState = folders + "/beam"
-try stateFiles.removeItem(atPath: newState)
-try stateFiles.createDirectory(atPath: folders + "/managed", withIntermediateDirectories: false)
-try stateFiles.createSymbolicLink(atPath: newState, withDestinationPath: "managed")
-check(BeamLog.stateDirectory(base: folders) == newState, "empty managed symlink takes precedence")
-try stateFiles.removeItem(atPath: newState)
-try stateFiles.createSymbolicLink(atPath: newState, withDestinationPath: "absent")
-check(BeamLog.stateDirectory(base: folders) == newState, "dangling managed symlink takes precedence")
-try stateFiles.removeItem(atPath: newState)
-try stateFiles.createSymbolicLink(atPath: newState, withDestinationPath: "rimokon")
-check(BeamLog.stateDirectory(base: folders) == oldState, "self-link move placeholder keeps old state")
-try stateFiles.removeItem(atPath: newState)
-try stateFiles.removeItem(atPath: oldState)
-try stateFiles.createSymbolicLink(atPath: oldState, withDestinationPath: "absent")
-check(BeamLog.stateDirectory(base: folders) == oldState, "dangling old state is recognized")
-try stateFiles.removeItem(atPath: oldState)
-try stateFiles.createDirectory(atPath: newState, withIntermediateDirectories: false)
-try stateFiles.createSymbolicLink(atPath: oldState, withDestinationPath: "rimokon")
-check(BeamLog.stateDirectory(base: folders) == newState, "aliases to same state directory choose new name")
-try stateFiles.removeItem(atPath: oldState)
-try stateFiles.removeItem(atPath: newState)
-try Data("fixture".utf8).write(to: URL(fileURLWithPath: newState))
-check(BeamLog.stateDirectory(base: folders) == newState, "new non-directory path still takes precedence")
+check(BeamLog.stateDirectory(base: folders) == folders + "/rimokon", "the new one is used once it's there")
 let tools = logHome + "/tools"
 try FileManager.default.createDirectory(atPath: tools, withIntermediateDirectories: false)
 let executable = tools + "/rimokon"
@@ -348,8 +325,8 @@ unsetenv("RIMOKON_LOG_MAX")
 func testLogFIFO(_ name: String) async throws {
     progress.begin("BeamLog FIFO \(name) setup")
     let home = logHome + "/fifo-\(name)"
-    let fifo = home + "/beam/beam.log"
-    try FileManager.default.createDirectory(atPath: home + "/beam", withIntermediateDirectories: true,
+    let fifo = home + "/rimokon/rimokon.log"
+    try FileManager.default.createDirectory(atPath: home + "/rimokon", withIntermediateDirectories: true,
                                             attributes: [.posixPermissions: 0o700])
     guard mkfifo(fifo, 0o600) == 0, chmod(fifo, 0o644) == 0 else {
         check(false, "could not create scratch log FIFO")

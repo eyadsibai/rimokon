@@ -105,7 +105,7 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'help:command help and settings'
       'volume:alias for vol'
       'log:write a log line'
-      'settings:move the folders to their new name'
+      'settings:bring what an older version left'
     ) ;;
     library) cmds=(
       'add:set up a Jellyfin, Plex or DLNA server'

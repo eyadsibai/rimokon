@@ -53,7 +53,7 @@ func processFixture(mode string, args []string) int {
 		_ = os.WriteFile(os.Getenv("RIMOKON_INSTALLER_RECEIPT"), []byte("ran"), 0o600)
 		return 0
 	case "build":
-		if len(args) != 5 || args[0] != "build" || args[1] != "-trimpath" || args[2] != "-o" || args[4] != "./cmd/rimokon" || os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+		if len(args) != 5 || args[0] != "build" || args[1] != "-trimpath" || args[2] != "-o" || args[4] != "./cmd/rimokon" || os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 			return 64
 		}
 		cwd, _ := os.Getwd()
@@ -80,7 +80,7 @@ func processFixture(mode string, args []string) int {
 		}
 		return 0
 	case "hosted-copy":
-		if len(args) != 5 || args[0] != "build" || args[1] != "-trimpath" || args[2] != "-o" || args[4] != "./cmd/rimokon" || os.Getenv("BEAM_NO_DISCOVERY") != "1" {
+		if len(args) != 5 || args[0] != "build" || args[1] != "-trimpath" || args[2] != "-o" || args[4] != "./cmd/rimokon" || os.Getenv("RIMOKON_NO_DISCOVERY") != "1" {
 			return 64
 		}
 		if err := copyFile(os.Getenv("RIMOKON_INSTALLER_HOSTED_ARTIFACT"), args[3]); err != nil {

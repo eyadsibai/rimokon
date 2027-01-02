@@ -115,7 +115,7 @@ func hostedInstallerFixtureFor(t *testing.T, artifact string) *hostedInstallerFi
 		"HOME=" + f.home, "PATH=" + f.stubs + string(os.PathListSeparator) + f.tools,
 		"XDG_CONFIG_HOME=" + filepath.Join(f.home, ".config"), "XDG_STATE_HOME=" + filepath.Join(f.home, ".local/state"),
 		"XDG_CACHE_HOME=" + filepath.Join(f.home, ".cache"), "XDG_DATA_HOME=" + filepath.Join(f.home, ".local/share"),
-		"XDG_RUNTIME_DIR=" + filepath.Join(f.home, "run"), "TMPDIR=" + filepath.Join(root, "tmp"), "BEAM_NO_DISCOVERY=1",
+		"XDG_RUNTIME_DIR=" + filepath.Join(f.home, "run"), "TMPDIR=" + filepath.Join(root, "tmp"), "RIMOKON_NO_DISCOVERY=1",
 		helperMode + "=hosted-copy", "RIMOKON_INSTALLER_HOSTED_ARTIFACT=" + artifact,
 	}
 	return f
@@ -208,8 +208,8 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 	artifact := hostedInstallerArtifact(t)
 	t.Run("install_and_uninstall_prune_our_folders", func(t *testing.T) {
 		f := hostedInstallerFixtureFor(t, artifact)
-		writeFile(t, f.homePath(".config/beam/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
-		writeFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n", 0600)
+		writeFile(t, f.homePath(".config/rimokon/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
+		writeFile(t, f.homePath(".config/rimokon/keys/sentinel"), "paired\n", 0600)
 		f.ok()
 		wantCheckoutCapability(t, f.source)
 		wantAbsent(t, f.homePath(capabilityDir))
@@ -228,11 +228,11 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 			}
 		}
 		wantAbsent(t, f.homePath(".config/rimokon"))
-		wantFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n")
+		wantFile(t, f.homePath(".config/rimokon/keys/sentinel"), "paired\n")
 		f.removeStub("go")
 		f.ok("--uninstall")
 		wantAbsent(t, f.homePath(".config/rimokon"))
-		wantFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n")
+		wantFile(t, f.homePath(".config/rimokon/keys/sentinel"), "paired\n")
 		wantCheckoutCapability(t, f.source)
 		wantAbsent(t, f.homePath(plugin))
 		wantAbsent(t, f.homePath(programRel))
@@ -304,7 +304,7 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 		restarted := f.homePath("restarted")
 		f.stub("omarchy-restart-shell", ": > "+shellWord(restarted)+"\n")
 		menu := f.homePath(".config/omarchy/extensions/omarchy-menu.jsonc")
-		writeFile(t, f.homePath(".config/beam/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
+		writeFile(t, f.homePath(".config/rimokon/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
 		f.ok()
 		wantAbsent(t, f.homePath(".config/rimokon"))
 		if data, err := os.ReadFile(menu); err != nil || !strings.Contains(string(data), ">>> rimokon") {

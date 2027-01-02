@@ -20,7 +20,7 @@ func bundled(text string, keepIPs bool) []string {
 func TestBundleLines(t *testing.T) {
 	home := sandbox(t)
 	t.Setenv("LOGNAME", "pat")
-	conf := filepath.Join(home, "config", "beam")
+	conf := filepath.Join(home, "config", "rimokon")
 	if err := os.MkdirAll(conf, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -45,8 +45,11 @@ func TestBundleLines(t *testing.T) {
 		{"at 192.0.2.9. And fe80::1. On my_tv.local... to TV.Lan.", "at ip1. And ipv6-1. On host1... to host2."},
 		{"living.smith.lan. living.smith living", "host1. tv1.smith tv1"},
 		{"02 00 00 aB 0c 1D, 02 00 00", "the MAC, 02 00 00"},
-		{"BEAM_TV_living_room, BEAM_SONOS_arc+= BEAM_SPEAKER_gone BEAM_TV_gone $BEAM_TV_gone_x BEAM_TV_HOST BEAM_TV",
-			"BEAM_TV_tv2, BEAM_SONOS_speaker1+= BEAM_SPEAKER_speaker3 BEAM_TV_tv5 $BEAM_TV_tv6 BEAM_TV_HOST BEAM_TV"},
+		// (one with 20 characters or more is "a key" to the log's own rules, which come first)
+		{"RIMOKON_TV_v, RIMOKON_SONOS_arc+= RIMOKON_SPEAKER_old RIMOKON_TV_gone $RIMOKON_TV_gone_x RIMOKON_TV_HOST RIMOKON_TV",
+			"RIMOKON_TV_tv3, RIMOKON_SONOS_speaker1+= RIMOKON_SPEAKER_speaker3 RIMOKON_TV_tv5 $RIMOKON_TV_tv6 RIMOKON_TV_HOST RIMOKON_TV"},
+		// as an older version wrote them, in the log that settings move brought
+		{"BEAM_TV_living_room, BEAM_SONOS_arc+= BEAM_TV_gone", "BEAM_TV_tv2, BEAM_SONOS_speaker1+= BEAM_TV_tv5"},
 	} {
 		if got := bundled(head+c.in, false); len(got) != 1 || got[0] != head+c.want {
 			t.Errorf("%q\n got %q\nwant %q", c.in, got, head+c.want)
@@ -76,7 +79,7 @@ func TestBundleLines(t *testing.T) {
 func TestBundleNamesInsideOthers(t *testing.T) {
 	home := sandbox(t)
 	t.Setenv("LOGNAME", "p") // one letter isn't taken for a name: it's in too much
-	conf := filepath.Join(home, "config", "beam")
+	conf := filepath.Join(home, "config", "rimokon")
 	if err := os.MkdirAll(conf, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +97,7 @@ func TestBundleNamesInsideOthers(t *testing.T) {
 func TestBundleNamesLikeStandIns(t *testing.T) {
 	home := sandbox(t)
 	t.Setenv("LOGNAME", "ip1")
-	conf := filepath.Join(home, "config", "beam")
+	conf := filepath.Join(home, "config", "rimokon")
 	if err := os.MkdirAll(conf, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -169,10 +172,10 @@ func TestBundleOverALinkToTheLog(t *testing.T) {
 // TestBundleOfAHostWithANameInIt, which the TV's own name mustn't take a part of.
 func TestBundleOfAHostWithANameInIt(t *testing.T) {
 	home := sandbox(t)
-	if err := os.MkdirAll(filepath.Join(home, "config", "beam"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, "config", "rimokon"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(home, "config", "beam", "config.toml"), "tv.living.kind = \"lg\"\ntv.living.host = \"living.smith\"\n")
+	write(t, filepath.Join(home, "config", "rimokon", "config.toml"), "tv.living.kind = \"lg\"\ntv.living.host = \"living.smith\"\n")
 	const head = "2026-12-11T10:00:00.000+0000 cast INFO [7] "
 	if got := bundled(head+"living.smith living", false)[0]; got != head+"tvhost1 tv1" {
 		t.Errorf("%q", got)
@@ -184,14 +187,14 @@ func TestBundleOfAHostWithANameInIt(t *testing.T) {
 // receives an explicit error instead of believing the names were anonymized.
 func TestBundleNamesInUnreadableLearned(t *testing.T) {
 	home := sandbox(t)
-	if err := os.MkdirAll(filepath.Join(home, "config", "beam"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, "config", "rimokon"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(home, "state", "beam"), 0o700); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, "state", "rimokon"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(home, "state", "beam", "learned"),
-		"if true; then BEAM_TV_den='lg x'; fi\ndeclare BEAM_SPEAKER_attic='heos y'\n")
+	write(t, filepath.Join(home, "state", "rimokon", "learned"),
+		"if true; then RIMOKON_TV_den='lg x'; fi\ndeclare RIMOKON_SPEAKER_attic='heos y'\n")
 	if got, err := BundleLines("den to attic, denim", false); err == nil || len(got) != 1 || got[0] != "den to attic, denim" {
 		t.Errorf("%q %v", got, err)
 	}
@@ -199,19 +202,19 @@ func TestBundleNamesInUnreadableLearned(t *testing.T) {
 
 func TestBundleWithoutTheSettings(t *testing.T) {
 	home := sandbox(t)
-	if err := os.MkdirAll(filepath.Join(home, "config", "beam"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(home, "config", "rimokon"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	write(t, filepath.Join(home, "config", "beam", "config.toml"), "[tv.den]\nkind = \"lg\"\nhost = \"x\"\n# \xff\n")
-	Log("cast", "INFO", "den BEAM_TV_den")
+	write(t, filepath.Join(home, "config", "rimokon", "config.toml"), "[tv.den]\nkind = \"lg\"\nhost = \"x\"\n# \xff\n")
+	Log("cast", "INFO", "den RIMOKON_TV_den")
 	out := filepath.Join(home, "b")
 	if _, err := Bundle(out, false); err != nil {
 		t.Fatal(err)
 	}
-	if got := read(t, out); !strings.Contains(got, "\n# The settings couldn't be read: ") || !strings.HasSuffix(got, " den BEAM_TV_tv1\n") {
+	if got := read(t, out); !strings.Contains(got, "\n# The settings couldn't be read: ") || !strings.HasSuffix(got, " den RIMOKON_TV_tv1\n") {
 		t.Errorf("%q", got)
 	}
-	write(t, filepath.Join(home, "config", "beam", "config.toml"), "tv.den.kind = \"lg\"\ntv.den.host = \"x\"\n")
+	write(t, filepath.Join(home, "config", "rimokon", "config.toml"), "tv.den.kind = \"lg\"\ntv.den.host = \"x\"\n")
 	if _, err := Bundle(out, false); err != nil || strings.Contains(read(t, out), "couldn't be read") {
 		t.Errorf("%v: %q", err, read(t, out))
 	}
@@ -219,7 +222,7 @@ func TestBundleWithoutTheSettings(t *testing.T) {
 
 func TestBundleRedactsNamesInCommentedNativeTables(t *testing.T) {
 	home := sandbox(t)
-	dir := filepath.Join(home, "config", "beam")
+	dir := filepath.Join(home, "config", "rimokon")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

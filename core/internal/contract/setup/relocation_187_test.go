@@ -151,7 +151,7 @@ func TestRelocation187AnActivityFollowsTheLG(t *testing.T) {
 	h.File("config/beam/scenes/movie", "vol 28\n", 0o644)
 	h.Stub("ip", `[ "$3" != `+lgIP+` ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 	h.Stub("avahi-resolve", `printf '%s\t`+lgIP+`\n' "$3"`)
-	h.Stub("evening", `conf="$HOME/`+config+`"
+	h.Stub("evening", `conf='`+h.Path(config)+`'
 "$1" -t den vol 12 || exit 10
 cp "$HOME/old.toml" "$conf"
 "$1" -t =den activity movie || exit 11
@@ -181,7 +181,7 @@ func TestAnActivityLearnsTheTVsMAC(t *testing.T) {
 	h.File("config/beam/scenes/movie", "vol 28\napp netflix\n", 0o644)
 	h.Stub("ip", `[ ! -f "$HOME/known" ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 	h.Stub("arp", "exit 1")
-	h.Stub("evening", `conf="$HOME/`+config+`"
+	h.Stub("evening", `conf='`+h.Path(config)+`'
 "$1" -t den vol 12 || exit 10
 "$1" -t =den activity movie || exit 11
 grep -q mac "$conf" && exit 12

@@ -17,7 +17,7 @@ func TestTheServiceFindsTheTV(t *testing.T) {
 		t.Setenv(name, "")
 	}
 	bin := filepath.Join(k.dir, "bin")
-	script(t, bin, "rimokon", `[ "$*" = "tv host" ] || exit 2; echo 'beam: no TV is set up yet' >&2; echo >&2; echo 'beam: run: rimokon setup' >&2; exit 1`)
+	script(t, bin, "rimokon", `[ "$*" = "tv host" ] || exit 2; echo 'rimokon: no TV is set up yet' >&2; echo >&2; echo 'rimokon: run: rimokon setup' >&2; exit 1`)
 	a := k.film("a.mp4")
 	k.do("play", py.NewObject(), a)
 	k.settle()

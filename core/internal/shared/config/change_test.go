@@ -123,7 +123,7 @@ func TestRemovingWhatWasLearned(t *testing.T) {
 
 func TestBothFilesOrNeither(t *testing.T) {
 	sandbox(t)
-	const conf, learned = "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '192.0.2.1'\n", "if true; then\nBEAM_TV_a='lg 192.0.2.1'\nfi\n"
+	const conf, learned = "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '192.0.2.1'\n", "if true; then\nRIMOKON_TV_a='lg 192.0.2.1'\nfi\n"
 	write(t, ConfigFile(), conf)
 	write(t, LearnedFile(), learned)
 	write(t, filepath.Join(KeysDir(), "a.lg-client-key"), "k")
@@ -138,7 +138,7 @@ func TestBothFilesOrNeither(t *testing.T) {
 // The config is moved first, and a retry can finish a change to the learned file.
 func TestAFileThatCantBeMovedIntoPlace(t *testing.T) {
 	t.Cleanup(func() { rename = os.Rename })
-	const conf, learned = "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.b]\nkind = 'lg'\nhost = '192.0.2.2'\n", "BEAM_TV_a='lg 192.0.2.1 mac=x'\n"
+	const conf, learned = "default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.b]\nkind = 'lg'\nhost = '192.0.2.2'\n", "RIMOKON_TV_a='lg 192.0.2.1 mac=x'\n"
 	for _, stuck := range []func() string{ConfigFile, LearnedFile} {
 		sandbox(t)
 		write(t, ConfigFile(), conf)
@@ -161,7 +161,7 @@ func TestAFileThatCantBeMovedIntoPlace(t *testing.T) {
 			t.Errorf("%v; left %q and %q", err, read(t, ConfigFile()), read(t, LearnedFile()))
 		}
 		rename = os.Rename
-		if _, err := ForgetTV("a"); err != nil || strings.Contains(read(t, ConfigFile()), "[tv.a]") || strings.Contains(read(t, LearnedFile()), "BEAM_TV_a=") || exists(key) {
+		if _, err := ForgetTV("a"); err != nil || strings.Contains(read(t, ConfigFile()), "[tv.a]") || strings.Contains(read(t, LearnedFile()), "RIMOKON_TV_a=") || exists(key) {
 			t.Errorf("again: %v; left %q and %q", err, read(t, ConfigFile()), read(t, LearnedFile()))
 		}
 	}

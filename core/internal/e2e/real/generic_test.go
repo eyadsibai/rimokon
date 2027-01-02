@@ -105,7 +105,7 @@ func TestGenericOptionalCommandsUseOnlyScratchAndExplicitTargets(t *testing.T) {
 		if strings.Contains(r.env["NO_PROXY"], "youtube.com") || strings.Contains(r.env["NO_PROXY"], "developer.lge.com") {
 			t.Fatal("an ordinary command was given public network authorization")
 		}
-		copiedToken, err := os.ReadFile(filepath.Join(r.root, "config", "beam", "keys", f.name+".lg-devmode-token"))
+		copiedToken, err := os.ReadFile(filepath.Join(r.root, "config", "rimokon", "keys", f.name+".lg-devmode-token"))
 		if err != nil {
 			return err
 		}
@@ -331,7 +331,7 @@ func TestGenericWithoutWakeWithholdsTheLearnedMAC(t *testing.T) {
 			var profile *config.Dict
 			refusedAt, later := -1, false
 			cases := []journey{{"learned_mac", func(ctx context.Context, r *runner, _ io.Writer) error {
-				path := filepath.Join(r.root, "config", "beam", "config.toml")
+				path := filepath.Join(r.root, "config", "rimokon", "config.toml")
 				learned := testProfile("living", f.tv.Host(), tc.learned, "")
 				if err := config.WritePrivate(path, []byte(learned)); err != nil {
 					return err
@@ -487,12 +487,12 @@ func TestKeyFocusPutsTheFocusBack(t *testing.T) {
 // foreignMAC writes the scratch profile Beam would save on learning another
 // device's MAC at the selected LG's address; cleanMAC, the one without it.
 func foreignMAC(r *runner, host string) error {
-	return config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"),
+	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),
 		[]byte(testProfile("living", host, "02:00:00:00:00:99", "")))
 }
 
 func cleanMAC(r *runner, host string) error {
-	return config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"),
+	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),
 		[]byte(testProfile("living", host, "", "")))
 }
 
@@ -623,7 +623,7 @@ func differentMACLearnedByTheCleanUp(t *testing.T, at int) {
 // unreadableMAC is a profile Beam saved, with another MAC, that beam tvs
 // can't read back (exit 2).
 func unreadableMAC(r *runner, host string) error {
-	return config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"),
+	return config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"),
 		[]byte(testProfile("living", host, "", "")+"mac = '02:00:00:00:00:99\n"))
 }
 

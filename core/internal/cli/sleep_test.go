@@ -45,7 +45,7 @@ func sleepHome(t *testing.T, conf string) (home string, run func(args ...string)
 
 func rewrite(t *testing.T, home, conf string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(home, "config", "beam", "config.toml"), []byte(conf), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "config", "rimokon", "config.toml"), []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -101,7 +101,7 @@ func TestSleepOffWithSettingsThatArentPlain(t *testing.T) {
 	tok := token(t, home)
 	rewrite(t, home, "X=$(printf x > \"$HOME/config-ran\")\nBEAM_TV_living=\"lg 127.0.0.8\"\n")
 	code, out, errs := run(sleeptimer.Hidden, "off", "living", tok)
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	if want := "rimokon: " + conf + ":1: invalid TOML settings\n"; code != 1 || out != "" || errs != want {
 		t.Errorf("exit %d, %q, %q", code, out, errs)
 	}
@@ -120,7 +120,7 @@ func TestSleepOffSettingsThatCantBeDecoded(t *testing.T) {
 	}
 	rewrite(t, home, "# \xff\n")
 	code, out, errs := run(sleeptimer.Hidden, "off", "living", token(t, home))
-	want := "rimokon: can't read " + filepath.Join(home, "config", "beam", "config.toml") + ": it isn't UTF-8 text (byte 0xff on line 1)\n"
+	want := "rimokon: can't read " + filepath.Join(home, "config", "rimokon", "config.toml") + ": it isn't UTF-8 text (byte 0xff on line 1)\n"
 	if code != 1 || out != "" || errs != want {
 		t.Errorf("exit %d, %q, %q", code, out, errs)
 	}
@@ -134,7 +134,7 @@ func TestSleepOffDoesntSuggestSettingsValuesInTheJournal(t *testing.T) {
 	}
 	const private = "timer-fixture-secret"
 	rewrite(t, home, "TOKEN="+private+"\nCAST_DIR=$TOKEN\nBEAM_TV_living=\"lg 127.0.0.8\"\n")
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	want := "rimokon: " + conf + ":1: invalid TOML settings\n"
 	if code, out, errs := run(sleeptimer.Hidden, "off", "living", token(t, home)); code != 1 || out != "" || errs != want {
 		t.Errorf("exit %d, stdout %q, stderr %q", code, strings.ReplaceAll(out, private, "<fixture>"), strings.ReplaceAll(errs, private, "<fixture>"))
@@ -170,7 +170,7 @@ func TestSleepOffOnlyTheTVItWasSetFor(t *testing.T) {
 				t.Fatal(code, out, errs)
 			}
 			rewrite(t, home, c.now)
-			log := filepath.Join(home, "state", "rimokon", "beam.log")
+			log := filepath.Join(home, "state", "rimokon", "rimokon.log")
 			os.Remove(log)
 			code, out, errs := run(sleeptimer.Hidden, "off", c.tv, token(t, home))
 			logged, _ := os.ReadFile(log)

@@ -25,7 +25,7 @@ func TestCommands_ATVOnlyInTheLearnedFile(t *testing.T) {
 	// The read-only config can leave the TV's whole line to the learned file.
 	h := newTV(t)
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "BEAM_TV=living\nBEAM_TV_living='"+h.line(line{})+"'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV=living\nRIMOKON_TV_living='"+h.line(line{})+"'\n", 0o600)
 	h.File(config, "", 0o600)
 	h.Beam("tv", "status").Want(0, status, "")
 	h.Beam("tv", "vol", "28").Want(0, "28\n", "")

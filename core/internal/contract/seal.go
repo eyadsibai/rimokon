@@ -199,7 +199,7 @@ func (r rules) sealedFiles(home string) error {
 	}
 	// Checked above, or the checkout's, or the harness's own links to it
 	programs := []string{filepath.Join(home, "bin"), filepath.Join(home, "install"), filepath.Join(home, "own")}
-	path := filepath.Join(naming.Path(filepath.Join(home, "config")), "config.toml") // the one that beam reads
+	path := filepath.Join(home, "config", naming.New, "config.toml") // the one that it reads
 	target, _ := filepath.EvalSymlinks(path)
 	err := filepath.WalkDir(home, func(path string, d os.DirEntry, err error) error {
 		switch {
@@ -417,6 +417,7 @@ func (r rules) safeSettings(text string) error {
 		m := []string{text[at[0]:at[1]], text[at[2]:at[3]], text[at[4]:at[5]]}
 		name, adds := strings.CutSuffix(m[1], "+")
 		name, _, _ = strings.Cut(name, "[") // an element is the setting: bash's NAME is NAME[0]
+		name = naming.Variable(name)
 		if !namesHost(name) {
 			continue
 		}
@@ -615,6 +616,7 @@ func isURL(name string) bool {
 
 // namesHost is whether a setting can have a host in it.
 func namesHost(name string) bool {
+	name = naming.Variable(name)
 	return isHost(name) || isURL(name) || name == "BEAM_SPEAKER" || name == "BEAM_SONOS" ||
 		strings.HasPrefix(name, "BEAM_LIBRARY_") ||
 		strings.HasPrefix(name, config.TVPrefix) || strings.HasPrefix(name, config.SpeakerPrefix)
@@ -881,7 +883,7 @@ func numeric(text string) (netip.Addr, bool) {
 var localNames = []string{".local", ".lan", ".home", ".internal", ".localdomain", ".home.arpa", ".box"}
 
 // lgHomeScreen is an LG TV's Home screen, an app, which Beam notes as what a TV showed
-// (~/.local/state/beam/lg-previous.json): its name ends as a local one's does, but nothing
+// (~/.local/state/rimokon/lg-previous.json): its name ends as a local one's does, but nothing
 // looks it up.
 const lgHomeScreen = "com.webos.app.home"
 

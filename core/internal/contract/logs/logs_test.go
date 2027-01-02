@@ -29,10 +29,10 @@ import (
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
 const (
-	config  = "config/beam/config.toml"
-	state   = "state/beam"
-	log     = state + "/beam.log"
-	older   = state + "/beam.log.1"
+	config  = "config/rimokon/config.toml"
+	state   = "state/rimokon"
+	log     = state + "/rimokon.log"
+	older   = state + "/rimokon.log.1"
 	learned = state + "/learned"
 )
 
@@ -93,7 +93,7 @@ func (h *home) input(text string) *home {
 	return &with
 }
 
-// put is the log, these lines, and before the one before it (beam.log.1), if given.
+// put is the log, these lines, and before the one before it (rimokon.log.1), if given.
 func (h *home) put(lines []string, before ...string) {
 	h.t.Helper()
 	if err := os.MkdirAll(h.Path(state), 0o700); err != nil {

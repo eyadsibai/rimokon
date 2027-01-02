@@ -228,7 +228,7 @@ func TestHEOS_ASpeakerLineThatCantBeUsed(t *testing.T) {
 		{"127.0.0.1 port=70000", 2, "beam: not a port: '70000'\n"},
 		{fmt.Sprintf("127.0.0.1 port=%d pid=x", h.heos.Port()), 2, "beam: not a HEOS player id: 'x'\n"}} {
 		h.configured("den", nil)
-		h.File("state/beam/learned", `BEAM_SPEAKER_den="heos `+c.line+`"`+"\n", 0o600)
+		h.File("state/beam/learned", `RIMOKON_SPEAKER_den="heos `+c.line+`"`+"\n", 0o600)
 		for _, args := range [][]string{{"vol"}, {"vol", "20"}, {"vol", "up"}, {"mute"}, {"unmute"}} {
 			h.failsWith(c.code, c.err, args...)
 		}

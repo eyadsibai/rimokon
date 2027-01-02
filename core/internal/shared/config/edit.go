@@ -48,7 +48,7 @@ func (e Unremovable) Unwrap() []error {
 	return []error{e.Err}
 }
 
-// ForLog is the error without paths or key filenames, for beam.log.
+// ForLog is the error without paths or key filenames, for rimokon.log.
 func (e Unremovable) ForLog() string {
 	if e.Rollback != nil {
 		return fmt.Sprintf("can't remove a pairing key: %s (and couldn't put the settings back)", pathErr(e.Err))

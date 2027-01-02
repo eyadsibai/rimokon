@@ -43,7 +43,7 @@ var (
 		`me|co|info|app|dev|cloud|eu|us|uk|de|fr|nl|it|es|se|no|dk|fi|ch|at|be|pl|ca|au|jp|br|in)`))
 	// a MAC with spaces (Redact has the others), and the TV or speaker a setting is named after
 	spacedMAC     = lazy.Pattern(between(word, `[0-9A-Fa-f]{2}(?: [0-9A-Fa-f]{2}){5}`))
-	setting       = lazy.Pattern(`BEAM_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`)
+	setting       = lazy.Pattern(`(?:RIMOKON|BEAM)_(TV|SPEAKER|SONOS)_([a-z0-9_]+)`) // BEAM_ in a log of v0.13 or older
 	nativeComment = lazy.Pattern(`(?m)^[ \t]*#[ \t]*\[?(tv|speaker)\.["']?([a-z0-9_]+)["']?[.\]]`)
 	wholeIPv4     = lazy.Pattern(`^(?:\p{Nd}{1,3}\.){3}\p{Nd}{1,3}$`)
 	// a time (12:30:45) isn't an address
@@ -239,7 +239,7 @@ func BundleLines(text string, keepIPs bool) ([]string, error) {
 			}
 			as = known.sub(kind)(m[2])
 		}
-		return "BEAM_" + m[1] + "_" + as
+		return strings.TrimSuffix(s, m[2]) + as
 	}
 	home := strings.TrimRight(py.PathStr(py.ExpandUser("~")), "/")
 	var me *regexp.Regexp

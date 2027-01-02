@@ -65,7 +65,7 @@ func TestRimokonInstallerKeepsOldSettingsAndInstallsCompletions(t *testing.T) {
 		f := newFixture(t)
 		t.Setenv("HOME", f.home)
 		t.Setenv("XDG_CONFIG_HOME", filepath.Join(f.home, ".config"))
-		t.Setenv("BEAM_NO_DISCOVERY", "1")
+		t.Setenv("RIMOKON_NO_DISCOVERY", "1")
 		writeFile(t, f.homePath(".config/beam/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
 		writeFile(t, f.homePath(".config/beam/keys/sentinel"), "paired\n", 0600)
 		for _, path := range []string{

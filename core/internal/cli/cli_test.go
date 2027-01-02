@@ -39,7 +39,7 @@ func sandbox(t *testing.T, config string) string {
 		"BEAM_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}
-	dir := filepath.Join(home, "config", "beam")
+	dir := filepath.Join(home, "config", "rimokon")
 	if err := os.MkdirAll(filepath.Join(dir, "scenes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +335,7 @@ func TestStatusHelpers(t *testing.T) {
 // A command gets its line in the log, preserving the existing component and redaction.
 func TestMainLogsTheCommand(t *testing.T) {
 	home := sandbox(t, "[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff'\nkind = 'lg'\nhost = '127.0.0.1'\n")
-	log := filepath.Join(home, "state", "rimokon", "beam.log")
+	log := filepath.Join(home, "state", "rimokon", "rimokon.log")
 	stderr := os.Stderr
 	devnull, _ := os.Open(os.DevNull)
 	os.Stderr = devnull
@@ -361,7 +361,7 @@ func TestBrokenInstallLogsTheVerbOnly(t *testing.T) {
 	os.Stderr = devnull
 	code := Main([]string{"cast", "/home/me/secret film.mkv"})
 	os.Stderr = stderr
-	b, _ := os.ReadFile(filepath.Join(home, "state", "rimokon", "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(home, "state", "rimokon", "rimokon.log"))
 	if code != 126 || strings.Contains(string(b), "secret") || !strings.Contains(string(b), "] cast: exit 126") {
 		t.Errorf("exit %d, log %q", code, b)
 	}

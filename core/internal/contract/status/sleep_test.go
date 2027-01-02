@@ -452,7 +452,7 @@ func TestSleep_TheCurrentTVStaysAsItWas(t *testing.T) {
 	if !strings.Contains(h.read(config), bed) {
 		t.Errorf("the config is %q", h.read(config))
 	}
-	if h.exists(learned) && strings.Contains(h.read(learned), "BEAM_TV_bed") {
+	if h.exists(learned) && strings.Contains(h.read(learned), "RIMOKON_TV_bed") {
 		t.Errorf("the learned file has bed: %q", h.read(learned))
 	}
 }

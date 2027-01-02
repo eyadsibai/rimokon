@@ -53,7 +53,7 @@ func newLibrariesWith(t *testing.T, jf func(*testing.T) *server) *libraries {
 }
 
 func (l *libraries) keys(elem ...string) string {
-	return l.h.Path(append([]string{"config", "beam", "keys", "library"}, elem...)...)
+	return l.h.Path(append([]string{"config", "rimokon", "keys", "library"}, elem...)...)
 }
 
 // put sets up jf and px as beam library add leaves them, written rather than asked for, after
@@ -94,7 +94,7 @@ func libraryTOML(name, kind, url, user, server string) string {
 func (l *libraries) token(name string, o object) {
 	l.t.Helper()
 	b, _ := json.Marshal(o)
-	l.h.File(filepath.Join("config", "beam", "keys", "library", name+".token"), string(b)+"\n", 0o600)
+	l.h.File(filepath.Join("config", "rimokon", "keys", "library", name+".token"), string(b)+"\n", 0o600)
 }
 
 // beam runs beam library with these arguments, on home h (l's, or one With more).
@@ -145,8 +145,8 @@ func rowIDs(t *testing.T, rows []object) []string {
 	return ids
 }
 
-func (l *libraries) configPath() string    { return l.h.Path("config/beam/config.toml") }
-func (l *libraries) learnedPath() string   { return l.h.Path("state/beam/learned") }
+func (l *libraries) configPath() string    { return l.h.Path("config/rimokon/config.toml") }
+func (l *libraries) learnedPath() string   { return l.h.Path("state/rimokon/learned") }
 func (l *libraries) positionsPath() string { return l.h.Path("state/cast/positions.json") }
 
 func (l *libraries) read(path string) string {
@@ -165,7 +165,7 @@ func (l *libraries) config() string {
 
 func (l *libraries) log() string {
 	l.t.Helper()
-	return l.read(l.h.Path("state/beam/beam.log"))
+	return l.read(l.h.Path("state/rimokon/rimokon.log"))
 }
 
 func (l *libraries) write(path, text string) {
@@ -278,7 +278,7 @@ func (l *libraries) nothingLeaked() {
 		if strings.Contains(string(b), password) || filepath.Dir(path) != l.keys() && strings.Contains(string(b), token) {
 			t.Errorf("saved a library credential in %s", path)
 		}
-		if strings.HasPrefix(d.Name(), "beam.log") {
+		if strings.HasPrefix(d.Name(), "rimokon.log") {
 			for _, word := range private {
 				if strings.Contains(string(b), word) {
 					t.Errorf("%q is in the log", word)
@@ -312,7 +312,7 @@ func TestAConfigOnlyAShellReads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	conf := l.h.Path("config/beam/config.toml")
+	conf := l.h.Path("config/rimokon/config.toml")
 	before, err := os.ReadFile(conf)
 	if err != nil {
 		t.Fatal(err)
@@ -348,7 +348,7 @@ func TestReadOnlyLibraryRejectsShellCommands(t *testing.T) {
 	l := newLibraries(t)
 	l.put(`printf x >> "$HOME/library-config-runs"`)
 	for _, args := range [][]string{{"list"}, {"search", "zanzibar"}, {"recent"}} {
-		l.beam(l.h, args...).Want(2, "", "beam: "+l.h.Path("config/beam/config.toml")+":1: "+notPlain+"\n")
+		l.beam(l.h, args...).Want(2, "", "beam: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
 	}
 	got, err := os.ReadFile(l.h.Path("library-config-runs"))
 	if !os.IsNotExist(err) {
@@ -362,7 +362,7 @@ func TestReadOnlyLibraryRejectsShellCommands(t *testing.T) {
 func TestReadOnlyLibraryStopsAtShellConfigExit(t *testing.T) {
 	l := newLibraries(t)
 	l.put(`printf x >> "$HOME/library-config-runs"`, `printf 'Settings stopped\n' >&2`, "exit 7")
-	l.beam(l.h, "list", "--json").Want(2, "", "beam: "+l.h.Path("config/beam/config.toml")+":1: "+notPlain+"\n")
+	l.beam(l.h, "list", "--json").Want(2, "", "beam: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
 	if _, err := os.Stat(l.h.Path("library-config-runs")); !os.IsNotExist(err) {
 		t.Errorf("Go ran shell settings: %v", err)
 	}
@@ -373,7 +373,7 @@ func TestLibraryShellPromptIsRejected(t *testing.T) {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			l := newLibraries(t)
 			l.put(`printf x >> "$HOME/library-config-runs"`, `read -r -p 'Library config answer: ' reply`)
-			want := "beam: " + l.h.Path("config/beam/config.toml") + ":1: " + notPlain
+			want := "beam: " + l.h.Path("config/rimokon/config.toml") + ":1: " + notPlain
 			l.beam(l.h, args...).Want(2, "", want+"\n")
 			if _, err := os.Stat(l.h.Path("library-config-runs")); !os.IsNotExist(err) {
 				t.Errorf("Go ran shell settings: %v", err)
@@ -396,7 +396,7 @@ func (l *libraries) failSave() {
 		if a.Path != "/System/Info" {
 			return
 		}
-		path := l.h.Path("state/beam/settings.lock")
+		path := l.h.Path("state/rimokon/settings.lock")
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			l.t.Errorf("replace settings lock: %v", err)
 			return
@@ -458,7 +458,7 @@ func TestOneNotEvenAShellReads(t *testing.T) {
 	l.put("if then")
 	for _, args := range [][]string{{"list"}, {"recent"}, {"search", "x"}, {"remove", "jf"}} {
 		r := l.beam(l.h, args...)
-		r.Want(2, "", "beam: "+l.h.Path("config/beam/config.toml")+":1: "+notPlain+"\n")
+		r.Want(2, "", "beam: "+l.h.Path("config/rimokon/config.toml")+":1: "+notPlain+"\n")
 	}
 	if _, err := os.Stat(l.keys("jf.token")); err != nil {
 		t.Errorf("jf's token: %v", err)
@@ -468,10 +468,10 @@ func TestOneNotEvenAShellReads(t *testing.T) {
 func TestSceneUsingPlainSettingsCanRunLibrary(t *testing.T) {
 	l := newLibraries(t)
 	l.put("environment.WHO = 'u1'")
-	if err := os.MkdirAll(l.h.Path("config", "beam", "scenes"), 0o700); err != nil {
+	if err := os.MkdirAll(l.h.Path("config", "rimokon", "scenes"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	l.h.File("config/beam/scenes/library-example", "library list --json\n", 0o600)
+	l.h.File("config/rimokon/scenes/library-example", "library list --json\n", 0o600)
 	r := l.h.Beam("library-example")
 	const command = "> beam library list --json\n"
 	var rows []object

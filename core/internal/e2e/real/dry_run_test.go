@@ -17,13 +17,13 @@ import (
 
 func TestDryRunRealConfigUsesFirstLGAndCopiesOnlySelection(t *testing.T) {
 	home := t.TempDir()
-	confDir := filepath.Join(home, "config", "beam")
-	stateDir := filepath.Join(home, "state", "beam")
+	confDir := filepath.Join(home, "config", "rimokon")
+	stateDir := filepath.Join(home, "state", "rimokon")
 	check(t, os.MkdirAll(filepath.Join(confDir, "keys"), 0o700))
 	check(t, os.MkdirAll(stateDir, 0o700))
 	files := map[string]string{
 		filepath.Join(confDir, "config.toml"):                      "tv.z_first.kind = \"lg\"\ntv.z_first.host = \"192.0.2.20\"\ntv.z_first.speaker = \"den\"\ntv.a_second.kind = \"lg\"\ntv.a_second.host = \"192.0.2.22\"\nspeaker.den.kind = \"sonos\"\nspeaker.den.host = \"192.0.2.21\"\nspeaker.kitchen.kind = \"sonos\"\nspeaker.kitchen.host = \"192.0.2.23\"\n",
-		filepath.Join(stateDir, "learned"):                         "BEAM_TV_z_first='lg 192.0.2.20 mac=02:00:00:00:00:01'\n",
+		filepath.Join(stateDir, "learned"):                         "RIMOKON_TV_z_first='lg 192.0.2.20 mac=02:00:00:00:00:01'\n",
 		filepath.Join(confDir, "keys", "z_first.lg-client-key"):    "secretFirstPairingKey\n",
 		filepath.Join(confDir, "keys", "z_first.lg-devmode-token"): "secretDeveloperToken\n",
 		filepath.Join(confDir, "keys", "a_second.lg-client-key"):   "secretSecondPairingKey\n",
@@ -135,7 +135,7 @@ func TestDryRunRealConfigUsesStagedArtifact(t *testing.T) {
 
 func TestDryRunRealConfigListsTheChosenJourneys(t *testing.T) {
 	home := t.TempDir()
-	confDir := filepath.Join(home, "config", "beam")
+	confDir := filepath.Join(home, "config", "rimokon")
 	check(t, os.MkdirAll(filepath.Join(confDir, "keys"), 0o700))
 	check(t, os.WriteFile(filepath.Join(confDir, "config.toml"), []byte("tv.living.kind = \"lg\"\ntv.living.host = \"192.0.2.20\"\ntv.living.mac = \"02:00:00:00:00:01\"\n"), 0o600))
 	check(t, os.WriteFile(filepath.Join(confDir, "keys", "living.lg-client-key"), []byte("fixtureKey\n"), 0o600))

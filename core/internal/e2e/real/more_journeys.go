@@ -149,7 +149,7 @@ func privateMarker() (string, error) {
 }
 
 // privateInput searches YouTube on the TV for a random word given on
-// stdin, then checks that beam.log has no line with it. beam type --stdin
+// stdin, then checks that rimokon.log has no line with it. beam type --stdin
 // isn't tried: what it types goes to whatever text field the TV has open,
 // which on a real TV could be anyone's.
 func privateInput(ctx context.Context, r *runner, _ io.Writer) error {
@@ -184,14 +184,14 @@ func privateInputStaysOut(ctx context.Context, r *runner, marker string) error {
 	if err != nil {
 		return err
 	}
-	return logHasNo(filepath.Join(naming.Path(filepath.Join(r.root, "state")), "beam.log"), marker)
+	return logHasNo(filepath.Join(r.root, "state", naming.New, "rimokon.log"), marker)
 }
 
-// logHasNo checks that beam.log was written, and that no line has marker.
+// logHasNo checks that rimokon.log was written, and that no line has marker.
 func logHasNo(path, marker string) error {
 	f, err := os.Open(path)
 	if err != nil {
-		return fmt.Errorf("beam.log wasn't written in the scratch: %w", err)
+		return fmt.Errorf("rimokon.log wasn't written in the scratch: %w", err)
 	}
 	defer f.Close()
 	lines, found := 0, 0
@@ -207,10 +207,10 @@ func logHasNo(path, marker string) error {
 		return err
 	}
 	if lines == 0 {
-		return errors.New("beam.log is empty, so it says nothing about the search")
+		return errors.New("rimokon.log is empty, so it says nothing about the search")
 	}
 	if found != 0 {
-		return fmt.Errorf("%d of beam.log's %d lines have the search given on stdin", found, lines)
+		return fmt.Errorf("%d of rimokon.log's %d lines have the search given on stdin", found, lines)
 	}
 	return nil
 }

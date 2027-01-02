@@ -18,7 +18,7 @@ It isn't in the add-on stores yet, so load it from this folder:
 1. Run `rimokon web` on the computer that runs Rimokon. It prints a link such as `http://192.0.2.20:8770/?t=…`.
 2. The extension's options page opens when it's installed (or right-click its button, **Options**). Paste the link and click **Pair**. It checks the link with `rimokon web` and lists your TVs.
 
-You can also paste the address and the key apart: the key is the part after `?t=`, kept in `~/.local/state/rimokon/web-token` (in `~/.local/state/beam` if you had Beam and haven't [renamed the folders](../docs/configuration.md#the-new-name-rimokon)). `rimokon web --new-token` makes a new key and signs every browser out; pair again with the new link.
+You can also paste the address and the key apart: the key is the part after `?t=`, kept in `~/.local/state/rimokon/web-token`. `rimokon web --new-token` makes a new key and signs every browser out; pair again with the new link.
 
 ## Use it
 
@@ -56,7 +56,7 @@ Before sending a link, the extension negotiates the header with a read-only `GET
 From a script (bash; the key and the link stay off curl's command line, which other programs can read):
 
 ```sh
-curl -H @<(printf 'X-Rimokon-Token: %s\nContent-Type: application/json\n' "$(cat ~/.local/state/{rimokon,beam}/web-token 2>/dev/null | head -n 1)") \
+curl -H @<(printf 'X-Rimokon-Token: %s\nContent-Type: application/json\n' "$(cat ~/.local/state/rimokon/web-token)") \
   --data @- http://192.0.2.20:8770/cast <<'EOF'
 {"url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ", "mode": "queue"}
 EOF

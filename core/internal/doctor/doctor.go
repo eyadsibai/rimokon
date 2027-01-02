@@ -139,7 +139,10 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	r := &Report{}
 	r.add("beam", OK, "version", version.Current(), "")
 	if left := config.LeftBehind(); left != nil { // the rest is about a setup, and there's none to read
-		r.add("config", Fail, "old settings", left.What, left.Do)
+		if left.Setup {
+			r.add("config", Fail, "old settings", left.What, left.Do)
+		}
+		checkNames(r)
 		return r
 	}
 	d.checkHomebrew(ctx, r)

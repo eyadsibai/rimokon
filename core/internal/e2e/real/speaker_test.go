@@ -287,7 +287,7 @@ func TestDirectedSpeakerFailureRestoresAndRefusesChangedTarget(t *testing.T) {
 		if err := r.setSpeakerLink("den"); err != nil {
 			return err
 		}
-		path := filepath.Join(r.root, "config", "beam", "config.toml")
+		path := filepath.Join(r.root, "config", "rimokon", "config.toml")
 		text := testProfile("living", f.tv.Host(), lg.DefaultMAC, "den") + testSonos("den", f.otherSonos.Host())
 		if err := config.WritePrivate(path, []byte(text)); err != nil {
 			return err

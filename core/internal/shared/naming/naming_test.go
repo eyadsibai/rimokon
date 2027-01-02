@@ -2,76 +2,10 @@ package naming
 
 import (
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 )
-
-func TestPath(t *testing.T) {
-	for _, c := range []struct {
-		name string
-		make func(now, before string) error
-		old  bool
-	}{
-		{"neither", func(string, string) error { return nil }, false},
-		{"the old one", func(_, before string) error { return os.Mkdir(before, 0o700) }, true},
-		{"the new one", func(now, _ string) error { return os.Mkdir(now, 0o700) }, false},
-		{"both", func(now, before string) error {
-			return cmpErr(os.MkdirAll(now+"/keys", 0o700), os.Mkdir(before, 0o700))
-		}, false},
-		{"both, the new one empty", func(now, before string) error { return cmpErr(os.Mkdir(now, 0o700), os.Mkdir(before, 0o700)) }, true},
-		{"the new one empty, the old name a link to it", func(now, before string) error {
-			return cmpErr(os.Mkdir(now, 0o700), os.Symlink("rimokon", before))
-		}, false},
-		{"the new one a link to an empty folder", func(now, before string) error {
-			return cmpErr(os.Symlink(filepath.Dir(before)+"/empty", now), cmpErr(os.Mkdir(filepath.Dir(before)+"/empty", 0o700), os.Mkdir(before, 0o700)))
-		}, false},
-		{"the new one a file", func(now, before string) error { return cmpErr(os.WriteFile(now, nil, 0o600), os.Mkdir(before, 0o700)) }, false},
-		{"the new one, a link to itself", func(now, before string) error {
-			return cmpErr(os.Symlink("rimokon", now), os.Mkdir(before, 0o700))
-		}, true},
-		{"the old one, a link to nothing", func(_, before string) error { return os.Symlink("gone", before) }, true},
-		{"the new one, a link to nothing", func(now, before string) error {
-			return cmpErr(os.Symlink("gone", now), os.Mkdir(before, 0o700))
-		}, false},
-	} {
-		base := t.TempDir()
-		now, before := filepath.Join(base, "rimokon"), filepath.Join(base, "beam")
-		if err := c.make(now, before); err != nil {
-			t.Fatal(err)
-		}
-		want := now
-		if c.old {
-			want = before
-		}
-		if got := Path(base); got != want {
-			t.Errorf("%s: %s, want %s", c.name, got, want)
-		}
-	}
-}
-
-func cmpErr(a, b error) error {
-	if a != nil {
-		return a
-	}
-	return b
-}
-
-// A process that has run since before the move finds the folder where it is now.
-func TestPathIsNotRemembered(t *testing.T) {
-	base := t.TempDir()
-	if err := os.Mkdir(filepath.Join(base, "beam"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	before := Path(base)
-	if err := os.Rename(before, filepath.Join(base, "rimokon")); err != nil {
-		t.Fatal(err)
-	}
-	if got := Path(base); got != filepath.Join(base, "rimokon") {
-		t.Errorf("after the move: %s", got)
-	}
-}
 
 func TestSettle(t *testing.T) {
 	for k, v := range map[string]string{"BEAM_TV_only_old": "old", "RIMOKON_T_ONLY_NEW": "new",

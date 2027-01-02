@@ -364,7 +364,7 @@ func setupFakePlaying(t *testing.T, name string, load lg.Load, fault string) *fa
 	h.ConfigTOML(testProfile(name, tv.Host(), lg.DefaultMAC, "den") + testTV("bedroom", other.Host(), "", "") + testSonos("den", speaker.Host()))
 	intent, err := ParseIntent(lookup(fakeIntentEnv(tv.Host(), h.Path("install/bin/beam"))))
 	check(t, err)
-	configDir := h.Path("config/beam")
+	configDir := h.Path("config/rimokon")
 	configBytes, err := os.ReadFile(filepath.Join(configDir, "config.toml"))
 	check(t, err)
 	keyBytes, err := os.ReadFile(filepath.Join(configDir, "keys", name+".lg-client-key"))
@@ -375,7 +375,7 @@ func setupFakePlaying(t *testing.T, name string, load lg.Load, fault string) *fa
 	check(t, err)
 	t.Cleanup(func() { check(t, os.RemoveAll(parent)) })
 	return &fakeSetup{name: name, h: h, tv: tv, other: other, otherBefore: other.State(), speaker: speaker, speakerBefore: speaker.State(), intent: intent,
-		sources: Sources{configDir, h.Path("state/beam/learned")}, parent: parent, configBytes: configBytes, keyBytes: keyBytes}
+		sources: Sources{configDir, h.Path("state/rimokon/learned")}, parent: parent, configBytes: configBytes, keyBytes: keyBytes}
 }
 
 func (f *fakeSetup) verify(t *testing.T, before lg.State) {
@@ -494,7 +494,7 @@ func TestDirectedProfileChangeRefusesOtherFakeTV(t *testing.T) {
 	var out, diag bytes.Buffer
 	cases := []journey{{"changed_profile", func(ctx context.Context, r *runner, _ io.Writer) error {
 		text := testProfile("living", f.other.Host(), lg.DefaultMAC, "")
-		if err := config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"), []byte(text)); err != nil {
+		if err := config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"), []byte(text)); err != nil {
 			return err
 		}
 		return r.Run(ctx, "vol", "42")
@@ -732,7 +732,7 @@ func TestDirectedCancellationResetsProfileBeforeRestore(t *testing.T) {
 			return err
 		}
 		text := testProfile("living", f.other.Host(), lg.DefaultMAC, "")
-		if err := config.WritePrivate(filepath.Join(r.root, "config", "beam", "config.toml"), []byte(text)); err != nil {
+		if err := config.WritePrivate(filepath.Join(r.root, "config", "rimokon", "config.toml"), []byte(text)); err != nil {
 			return err
 		}
 		cancel()
@@ -751,7 +751,7 @@ func TestDirectedResetRefusesLinkedProfile(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			root := t.TempDir()
 			private := filepath.Join(root, "scratch")
-			configDir := filepath.Join(private, "config", "beam")
+			configDir := filepath.Join(private, "config", "rimokon")
 			outside := filepath.Join(root, "other")
 			check(t, os.MkdirAll(configDir, 0o700))
 			check(t, os.Mkdir(outside, 0o700))

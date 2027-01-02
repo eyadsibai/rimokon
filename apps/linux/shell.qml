@@ -71,25 +71,15 @@ ShellRoot {
     Component.onCompleted: refresh()
   }
 
-  // The touchpad's speed, kept between openings. The bar plugin kept it in
-  // eyad-beam-remote.json: read that one until this app has saved its own. beam says
-  // which state folder is in use (BEAM_APP_STATE), as it can have either of two names.
-  readonly property string stateHome: Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")
+  // The touchpad's speed, kept between openings
   FileView {
     id: remoteState
-    path: (Quickshell.env("BEAM_APP_STATE") || (app.stateHome + "/beam")) + "/remote.json"
-    blockLoading: true
-    printErrors: false
-  }
-  FileView {
-    id: pluginState
-    path: app.stateHome + "/eyad-beam-remote.json"
+    path: (Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")) + "/rimokon/remote.json"
     blockLoading: true
     printErrors: false
   }
   property var remoteSaved: {
     try { return JSON.parse(remoteState.text()) } catch (e) {}
-    try { return JSON.parse(pluginState.text()) } catch (e) {}
     return {}
   }
   function saveRemote(changes) {

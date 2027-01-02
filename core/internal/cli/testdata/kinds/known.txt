@@ -1465,7 +1465,7 @@ tv notify hello
 with no address: firewall
   samsung androidtv chromecast dlna:
     exit 1
-    rimokon: set the TV's host in <home>/config/beam/config.toml (or run: rimokon setup)
+    rimokon: set the TV's host in <home>/config/rimokon/config.toml (or run: rimokon setup)
     rimokon: can't tell the TV's address
   roku:
     exit 0
@@ -1475,7 +1475,7 @@ with no address: firewall
     box is controlled over HDMI-CEC, with no network, so there's nothing to let through.
   unknown:
     exit 1
-    rimokon: set the TV's host in <home>/config/beam/config.toml (or run: rimokon setup)
+    rimokon: set the TV's host in <home>/config/rimokon/config.toml (or run: rimokon setup)
 tv cast a.mp4
   roku:
     exit 2

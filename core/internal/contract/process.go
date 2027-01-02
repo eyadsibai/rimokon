@@ -42,7 +42,7 @@ type Process struct {
 // Start starts beam with these arguments. Its stdin stays open: Write to it, or CloseInput.
 func (h *Home) Start(args ...string) *Process {
 	h.t.Helper()
-	return h.start("beam "+strings.Join(args, " "), append([]string{h.Path("install/bin/beam")}, args...), files{})
+	return h.start("beam "+strings.Join(args, " "), append([]string{h.asBeam()}, args...), files{})
 }
 
 // Script starts a bash script that may run beam by name, as one of the user's would: a
@@ -103,7 +103,7 @@ func (h *Home) Unread(args ...string) *Process {
 	h.must(err)
 	defer w.Close()
 	h.must(r.Close())
-	return h.start("beam "+strings.Join(args, " ")+", unread", append([]string{h.Path("install/bin/beam")}, args...), files{out: w})
+	return h.start("beam "+strings.Join(args, " ")+", unread", append([]string{h.asBeam()}, args...), files{out: w})
 }
 
 // files are what a program is started on, where it isn't a pipe the test has the other end of.

@@ -106,7 +106,7 @@ host = "10.0.0.9"
 kind = "sonos"
 host = "203.0.113.40"
 `
-const portedLearned = "BEAM_TV_living_room=\"lg 10.0.0.5 mac=00:11 sonos=old\"\nBEAM_TV_bed=\"androidtv 10.0.0.31 mac=22:33\"\nBEAM_TV_learned_only=\"samsung 10.0.0.7\"\nBEAM_SONOS_extra=10.0.0.50\n"
+const portedLearned = "RIMOKON_TV_living_room=\"lg 10.0.0.5 mac=00:11 sonos=old\"\nRIMOKON_TV_bed=\"androidtv 10.0.0.31 mac=22:33\"\nRIMOKON_TV_learned_only=\"samsung 10.0.0.7\"\nRIMOKON_SONOS_extra=10.0.0.50\n"
 const portedTVs = "  living_room    lg         203.0.113.20     mac=aa:bb:cc:dd:ee:ff  speaker=arc\n* bed            androidtv  203.0.113.31     mac=22:33\n  learned_only   samsung    10.0.0.7\n  desk           cec        auto\n  weird          lg\n  kv             dlna       10.0.0.9         mac=11\n"
 const portedTVsJSON = "[{\"name\": \"living_room\", \"mac\": \"aa:bb:cc:dd:ee:ff\", \"kind\": \"lg\", \"host\": \"203.0.113.20\", \"speaker\": \"arc\", \"current\": false}, {\"name\": \"bed\", \"mac\": \"22:33\", \"kind\": \"androidtv\", \"host\": \"203.0.113.31\", \"current\": true}, {\"name\": \"learned_only\", \"kind\": \"samsung\", \"host\": \"10.0.0.7\", \"current\": false}, {\"name\": \"desk\", \"addr\": \"5\", \"kind\": \"cec\", \"host\": \"auto\", \"current\": false}, {\"name\": \"weird\", \"kind\": \"lg\", \"current\": false}, {\"name\": \"kv\", \"mac\": \"11\", \"kind\": \"dlna\", \"host\": \"10.0.0.9\", \"current\": false}]\n"
 
@@ -284,13 +284,13 @@ func TestPortedSettingsEditor(t *testing.T) {
 			t.Errorf("%s = %q, want %q", key, got, want)
 		}
 	}
-	write(t, ConfigFile(), "# mine\n# BEAM_SONOS=1.2.3.4\ndefault = 'samsung'\n")
+	write(t, ConfigFile(), "# mine\n# RIMOKON_SONOS=1.2.3.4\ndefault = 'samsung'\n")
 	for _, entry := range [][2]string{{"BEAM_SONOS", "10.0.0.9"}, {"BEAM_TV", "lg"}, {"BEAM_TV_HOST", "10.0.0.2"}} {
 		if err := saveSetting(entry[0], entry[1]); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := read(t, ConfigFile()); got != "# mine\n# BEAM_SONOS=1.2.3.4\ndefault = 'lg'\n[environment]\nRIMOKON_SONOS = '10.0.0.9'\nRIMOKON_TV_HOST = '10.0.0.2'\n" {
+	if got := read(t, ConfigFile()); got != "# mine\n# RIMOKON_SONOS=1.2.3.4\ndefault = 'lg'\n[environment]\nRIMOKON_SONOS = '10.0.0.9'\nRIMOKON_TV_HOST = '10.0.0.2'\n" {
 		t.Errorf("save = %q", got)
 	}
 	if err := changeSettings(func(c *change) error { return c.remove("BEAM_TV_HOST", "") }); err != nil || strings.Contains(read(t, ConfigFile()), "TV_HOST") {
@@ -449,9 +449,9 @@ kind = "lg"
 host = "1.1.1.3"
 speaker = ""
 `)
-	write(t, LearnedFile(), `BEAM_TV_a="lg 9.9.9.1 sonos=old mac=x"
-BEAM_TV_b="lg 9.9.9.2 sonos=old speaker=s"
-BEAM_TV_c="lg 9.9.9.3 speaker=s"
+	write(t, LearnedFile(), `RIMOKON_TV_a="lg 9.9.9.1 sonos=old mac=x"
+RIMOKON_TV_b="lg 9.9.9.2 sonos=old speaker=s"
+RIMOKON_TV_c="lg 9.9.9.3 speaker=s"
 `)
 	s, err := Settings()
 	if err != nil {
@@ -528,7 +528,7 @@ host = "192.0.2.40"
 			t.Errorf("androidtv field updates do not affect %s: %v", name, err)
 		}
 	}
-	write(t, LearnedFile(), "BEAM_TV_den='androidtv 192.0.2.32 cast=yes'\n")
+	write(t, LearnedFile(), "RIMOKON_TV_den='androidtv 192.0.2.32 cast=yes'\n")
 	if err := SetTVFields("androidtv", "den", "", Field{"cast", ""}); err != nil || strings.Contains(read(t, LearnedFile()), "cast =") {
 		t.Errorf("clear learned cast: %v, %q", err, read(t, LearnedFile()))
 	}

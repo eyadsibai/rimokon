@@ -243,10 +243,10 @@ var beamBinary = sync.OnceValues(func() (string, error) {
 		}
 		// Never put a hard link to a user's packaged artifact in a scratch
 		// installation; the tests may replace binaries during a simulated upgrade.
-		out := filepath.Join(run.root, "beam")
+		out := filepath.Join(run.root, "rimokon")
 		return out, copyBeam(path, out)
 	}
-	out := filepath.Join(run.root, "beam")
+	out := filepath.Join(run.root, "rimokon")
 	cmd := exec.Command("go", "build", "-o", out, "./cmd/rimokon")
 	cmd.Dir = filepath.Join(run.repo, "core")
 	// Not a packager's GOFLAGS: -linkmode=external (the AUR's) needs cgo

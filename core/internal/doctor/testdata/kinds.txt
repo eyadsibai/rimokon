@@ -565,7 +565,7 @@ a TV with network debugging: tv box: network debugging
     ✓ network debugging: adb installed; rimokon -t box tv adb status checks the TV
 a TV whose port, as learned, isn't one: config: box
   androidtv roku:
-    ✗ box: api_port = 70000 isn't a port number, so rimokon won't connect  → set tv.box.api_port to a port from 1 to 65535 in <home>/config/beam/config.toml
+    ✗ box: api_port = 70000 isn't a port number, so rimokon won't connect  → set tv.box.api_port to a port from 1 to 65535 in <home>/config/rimokon/config.toml
   toaster:
     ✗ box: unknown kind '<kind>'  → use lg, samsung, androidtv, roku, chromecast, dlna or cec
 a TV that's silent: tv box: <kind>-client
@@ -678,7 +678,7 @@ a TV, a firewall and any port to cast from: config: box
     ✗ box: unknown kind '<kind>'  → use lg, samsung, androidtv, roku, chromecast, dlna or cec
 a speaker that's on: config: a TV
   sonos heos musiccast:
-    ✗ a TV: no TV set up in <home>/config/beam/config.toml  → rimokon setup
+    ✗ a TV: no TV set up in <home>/config/rimokon/config.toml  → rimokon setup
 a speaker that's on: speaker box: answers
   sonos:
     ✓ answers: 192.0.2.10 (Sonos)
@@ -688,7 +688,7 @@ a speaker that's on: speaker box: answers
     ✓ answers: 192.0.2.10 (MusicCast speaker)
 a speaker that's silent: config: a TV
   sonos heos musiccast:
-    ✗ a TV: no TV set up in <home>/config/beam/config.toml  → rimokon setup
+    ✗ a TV: no TV set up in <home>/config/rimokon/config.toml  → rimokon setup
 a speaker that's silent: speaker box: answers
   sonos heos musiccast:
     ✗ answers: 192.0.2.10 doesn't answer  → check it's on this network; rimokon setup finds a new address

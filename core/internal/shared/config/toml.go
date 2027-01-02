@@ -368,7 +368,7 @@ func parseTOML(path, text string) (*Dict, error) {
 					return bad(key, name)
 				}
 				if now := naming.NewVariable(name); now != "" {
-					return nil, NotPlain{Path: path, Line: lines[key+"\x00"+name], Why: name + " is called " + now + " now: write that instead"}
+					return nil, NotPlain{Path: path, Line: lines[key+"\x00"+name], Why: fmt.Sprintf(oldName, name, now) + writeThat}
 				}
 				out.Set(as, v)
 			}

@@ -23,15 +23,15 @@ func TestSetTVFieldsMatchesPython(t *testing.T) {
 		"changed":                      {strings.Replace(atv, "%s", "adb = true\nadbport = 5", 1), "", "", on, false, ""},
 		"the same":                     {strings.Replace(atv, "%s", "adb = true\nadbport = 41000", 1), "", "", on, false, ""},
 		"taken away":                   {strings.Replace(atv, "%s", "adb = true\nadbport = 5", 1), "", "", off, false, ""},
-		"taken away, learned too":      {strings.Replace(atv, "%s", "adb = true", 1), "BEAM_TV_den='androidtv 192.0.2.5 adb=1 adbport=5 cast=x'\n", "", off, false, ""},
-		"learned, with nothing to go":  {strings.Replace(atv, "%s", "adb = true", 1), "BEAM_TV_den='androidtv 192.0.2.5 cast=x'\n", "", off, false, ""},
-		"learned, set":                 {strings.Replace(atv, "%s", "", 1), "BEAM_TV_den='androidtv 192.0.2.5 adb=1 cast=x'\n", "", on, false, ""},
+		"taken away, learned too":      {strings.Replace(atv, "%s", "adb = true", 1), "RIMOKON_TV_den='androidtv 192.0.2.5 adb=1 adbport=5 cast=x'\n", "", off, false, ""},
+		"learned, with nothing to go":  {strings.Replace(atv, "%s", "adb = true", 1), "RIMOKON_TV_den='androidtv 192.0.2.5 cast=x'\n", "", off, false, ""},
+		"learned, set":                 {strings.Replace(atv, "%s", "", 1), "RIMOKON_TV_den='androidtv 192.0.2.5 adb=1 cast=x'\n", "", on, false, ""},
 		"still on":                     {strings.Replace(atv, "%s", "adb = true\nadbport = 5", 1), "", "adb", port, false, ""},
 		"turned off meanwhile":         {strings.Replace(atv, "%s", "", 1), "", "adb", port, false, ""},
 		"off in words":                 {strings.Replace(atv, "%s", "adb = false\nadbport = 5", 1), "", "adb", port, false, ""},
 		"another kind":                 {"default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '192.0.2.5'\n", "", "", on, false, ""},
 		"no such TV":                   {"[speaker.x]\nkind = 'sonos'\nhost = '192.0.2.5'\n", "", "", on, false, ""},
-		"read-only":                    {strings.Replace(atv, "%s", "", 1), "BEAM_TV_den='androidtv 192.0.2.5 cast=x'\n", "", on, true, ""},
+		"read-only":                    {strings.Replace(atv, "%s", "", 1), "RIMOKON_TV_den='androidtv 192.0.2.5 cast=x'\n", "", on, true, ""},
 		"read-only, and it says so":    {strings.Replace(atv, "%s", "adb = true\nadbport = 41000", 1), "", "", on, true, ""},
 		"read-only, and it says other": {strings.Replace(atv, "%s", "adb = true\nadbport = 5", 1), "", "", off, true, "sets adb = true, adbport = 5 on [tv.den]; edit it there"},
 		"read-only, one of them":       {strings.Replace(atv, "%s", "adb = true\nadbport = 5", 1), "", "", on, true, "sets adbport = 5 on [tv.den]; edit it there"},
@@ -42,7 +42,7 @@ func TestSetTVFieldsMatchesPython(t *testing.T) {
 				t.Skip("root writes read-only files")
 			}
 			root, said := t.TempDir(), ""
-			conf, state := filepath.Join(root, "config", "beam"), filepath.Join(root, "state", "beam")
+			conf, state := filepath.Join(root, "config", "rimokon"), filepath.Join(root, "state", "rimokon")
 			os.MkdirAll(conf, 0o755)
 			os.MkdirAll(state, 0o755)
 			os.WriteFile(filepath.Join(conf, "config.toml"), []byte(c.config), 0o644)
@@ -86,7 +86,7 @@ func TestFlagOn(t *testing.T) {
 // A config that isn't text is an error, and nothing changes.
 func TestSetTVFieldsNotText(t *testing.T) {
 	root := t.TempDir()
-	conf, state := filepath.Join(root, "config", "beam"), filepath.Join(root, "state", "beam")
+	conf, state := filepath.Join(root, "config", "rimokon"), filepath.Join(root, "state", "rimokon")
 	t.Setenv("HOME", root)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(root, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))

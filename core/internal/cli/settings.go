@@ -118,9 +118,10 @@ func (b *beam) own(words []string) (code int, done bool) {
 	return 0, true
 }
 
-const settingsMoveUsage = "rimokon settings move\nGive the settings, state and cache folders their new name, rimokon. The old name stays as a link. A folder your dotfiles manage is left alone.\n"
+const settingsMoveUsage = "rimokon settings move\nBring the settings, pairing keys, state and cache of v0.13 or older, whose folders were called beam. " +
+	"The old name stays as a link. What your dotfiles manage stays too, and it says what to do about it.\n"
 
-// settingsMove is beam settings move (config.MoveFolders).
+// settingsMove is rimokon settings move (config.MoveFolders).
 func (b *beam) settingsMove(args []string) int {
 	if len(args) == 1 && (args[0] == "--help" || args[0] == "-h") {
 		fmt.Fprint(b.stdout, settingsMoveUsage)

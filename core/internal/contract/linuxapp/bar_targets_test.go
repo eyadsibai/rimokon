@@ -97,7 +97,7 @@ func runNode(t *testing.T, script string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "-")
-	cmd.Env = []string{"HOME=" + t.TempDir(), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + t.TempDir(), "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Stdin = strings.NewReader(script)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)

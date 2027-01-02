@@ -269,9 +269,9 @@ func TestMoonlightNeedsWritableKnownHosts(t *testing.T) {
 func TestMoonlightKnownHostsWithSpace(t *testing.T) {
 	h := moonlightHome(t, "")
 	dir := h.Path("my settings")
-	must(t, os.MkdirAll(filepath.Join(dir, "beam"), 0700))
-	h.File("my settings/beam/config.toml", h.read(config), 0600)
-	path := filepath.Join(dir, "beam", "keys", "lg-devmode-known-hosts")
+	must(t, os.MkdirAll(filepath.Join(dir, "rimokon"), 0700))
+	h.File("my settings/rimokon/config.toml", h.read(config), 0600)
+	path := filepath.Join(dir, "rimokon", "keys", "lg-devmode-known-hosts")
 	r := h.with("XDG_CONFIG_HOME="+dir, "CHECK_KNOWN_HOSTS="+path).Beam("devmode", "install", "moonlight")
 	if r.Code != 0 || !strings.Contains(r.Out, "Moonlight installed") {
 		t.Fatalf("failed to keep known hosts in one path: %d %s %s", r.Code, r.Out, r.Err)

@@ -374,7 +374,7 @@ func (r *runner) startWeb(ctx context.Context) (webSession, error) {
 	if err != nil {
 		return webSession{}, err
 	}
-	tokenPath := filepath.Join(naming.Path(filepath.Join(r.root, "state")), "web-token")
+	tokenPath := filepath.Join(r.root, "state", naming.New, "web-token")
 	err = waitFor(ctx, 30*time.Second, "the web service to answer", func(ctx context.Context) (bool, error) {
 		if p.isEnded() {
 			return false, errors.New("beam web exited before becoming ready")

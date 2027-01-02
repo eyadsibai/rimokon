@@ -188,7 +188,7 @@ func TestTheTVList(t *testing.T) {
 	}
 }
 
-// The example for scripts finds the key in the state folder in use, by either name.
+// The example for scripts finds the key in the state folder.
 func TestTheExampleFindsTheKey(t *testing.T) {
 	text, err := os.ReadFile(contract.Repo("extension/README.md"))
 	must(t, err)
@@ -196,32 +196,8 @@ func TestTheExampleFindsTheKey(t *testing.T) {
 	if header == nil {
 		t.Fatal("extension/README.md has no curl example that reads the key")
 	}
-	for _, c := range []struct {
-		name  string
-		keys  []string // the folders that have one
-		empty string   // a folder without one
-		link  bool     // the old name leads to the new one
-		want  string
-	}{
-		{"an upgraded install", []string{"beam"}, "", false, "beam"},
-		{"upgraded, with an empty new folder", []string{"beam"}, "rimokon", false, "beam"},
-		{"a new install", []string{"rimokon"}, "", false, "rimokon"},
-		{"moved", []string{"rimokon"}, "", true, "rimokon"},
-		{"both", []string{"beam", "rimokon"}, "", false, "rimokon"},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			h := contract.New(t)
-			for _, name := range c.keys {
-				must(t, os.MkdirAll(h.Path(".local/state", name), 0o700))
-				h.File(".local/state/"+name+"/web-token", "key-of-"+name+"\n", 0o600)
-			}
-			if c.empty != "" {
-				must(t, os.MkdirAll(h.Path(".local/state", c.empty), 0o700))
-			}
-			if c.link {
-				must(t, os.Symlink("rimokon", h.Path(".local/state/beam")))
-			}
-			h.Run("bash", "-c", string(header[1])).Want(0, "X-Rimokon-Token: key-of-"+c.want+"\nContent-Type: application/json\n", "")
-		})
-	}
+	h := contract.New(t)
+	must(t, os.MkdirAll(h.Path(".local/state/rimokon"), 0o700))
+	h.File(".local/state/rimokon/web-token", "the-key\n", 0o600)
+	h.Run("bash", "-c", string(header[1])).Want(0, "X-Rimokon-Token: the-key\nContent-Type: application/json\n", "")
 }

@@ -105,7 +105,7 @@ func TestBundle_WhatsRefused(t *testing.T) {
 		t.Error("the log lost lines")
 	}
 	if h.read(older) != before {
-		t.Error("beam.log.1 changed")
+		t.Error("rimokon.log.1 changed")
 	}
 }
 
@@ -127,12 +127,12 @@ func TestBundle_ATildeTheShellLeftAndSettingsFromBeforeBeam(t *testing.T) {
 // The plain settings of v0.10 and older aren't read, and the bundle says what that leaves in it.
 func TestBundle_SaysThatAnOldSettingsFileIsntRead(t *testing.T) {
 	h := withBundle(t)
-	h.File("config/beam/config", "BEAM_TV_attic='lg 127.0.0.41'\n", 0o600)
+	h.File("config/rimokon/config", "BEAM_TV_attic='lg 127.0.0.41'\n", 0o600)
 	h.put([]string{entry(1, "cast", "INFO", "attic and den")})
 	out := h.Path("b.txt")
 	h.Beam("logs", "--bundle", out).WantMatch(0, `^wrote .*\n$`, "")
 	got := h.read("b.txt")
-	if !strings.Contains(got, "\n# ~/config/beam/config is from v0.10 or older and isn't read: names that only it has are NOT replaced\n") ||
+	if !strings.Contains(got, "\n# ~/config/rimokon/config is from v0.10 or older and isn't read: names that only it has are NOT replaced\n") ||
 		!strings.HasSuffix(got, entry(1, "cast", "INFO", "attic and tv2")) {
 		t.Errorf("the bundle:\n%s", got)
 	}
@@ -147,7 +147,7 @@ func TestBundle_YourNameAndNamesInOtherWords(t *testing.T) {
 	h.with("LOGNAME=pat", "USER=pat").Beam("logs", "--bundle", out).WantMatch(0, `^wrote .*\n$`, "")
 	want := entry(1, "cast", "INFO", "user and patio") + entry(2, "cast", "INFO", "tv2, identity, garden and den-2") +
 		entry(3, "cast", "INFO", "Den in speaker1's search") + "Traceback: the link\n"
-	if got := past(h.read("b.txt"), 5); got != want { // past the head and beam.log.1's line
+	if got := past(h.read("b.txt"), 5); got != want { // past the head and rimokon.log.1's line
 		t.Errorf("the bundle's lines are\n%s\nwant\n%s", got, want)
 	}
 }

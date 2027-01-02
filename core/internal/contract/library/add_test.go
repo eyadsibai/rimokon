@@ -257,7 +257,7 @@ func TestAdd_AReadOnlyConfigThatSetsIt(t *testing.T) {
 		t.Error("read-only library reached the server")
 	}
 	l.beam(l.h.Input(paste), "add", "plex", l.px.URL, "--name", "two").Want(0, added("Plexy", "two", l.learnedPath()), plexAsks)
-	wantEqual(t, "learned library", l.read(l.learnedPath()), "BEAM_LIBRARY_two='plex "+l.px.URL+" server=px-1'\n")
+	wantEqual(t, "learned library", l.read(l.learnedPath()), "RIMOKON_LIBRARY_two='plex "+l.px.URL+" server=px-1'\n")
 	l.beam(l.h, "remove", "two").Want(0, "removed the library two\n", "")
 	wantEqual(t, "learned after removal", strings.TrimSpace(l.read(l.learnedPath())), "")
 	wantEqual(t, "read-only config", l.config(), line)

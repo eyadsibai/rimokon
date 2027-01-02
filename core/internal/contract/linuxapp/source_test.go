@@ -109,7 +109,7 @@ func TestSourceQMLLint(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, lint, append([]string{"-I", temp, "-I", modules}, files...)...)
-	cmd.Env = append(os.Environ(), "HOME="+temp, "BEAM_NO_DISCOVERY=1")
+	cmd.Env = append(os.Environ(), "HOME="+temp, "RIMOKON_NO_DISCOVERY=1")
 	out, err := cmd.CombinedOutput()
 	if ctx.Err() != nil {
 		t.Fatalf("qmllint: %v", ctx.Err())

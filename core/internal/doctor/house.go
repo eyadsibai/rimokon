@@ -110,6 +110,8 @@ func (d *Doctor) checkConfig(r *Report) house {
 		case errors.As(err, &notPlain):
 			if notPlain.Path == conf {
 				r.add("config", Fail, "TOML settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, conf, notPlain.Why), "edit config.toml")
+			} else if old := notPlain.Renamed(); old != "" {
+				r.add("config", Fail, "plain settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, notPlain.Path, old), "rimokon settings move")
 			} else {
 				why := strings.TrimPrefix(notPlain.Why, "settings are plain values, which Rimokon doesn't run as shell: ")
 				if strings.HasPrefix(why, "settings are plain NAME=value lines,") {

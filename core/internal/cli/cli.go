@@ -195,7 +195,7 @@ func (b *beam) options(args []string) (rest []string, ok bool) {
 	return args, true
 }
 
-// isScene says whether ~/.config/beam/scenes/<word> is a scene (a file, as [[ -f ]]).
+// isScene says whether ~/.config/rimokon/scenes/<word> is a scene (a file, as [[ -f ]]).
 func isScene(word string) bool {
 	st, err := os.Stat(filepath.Join(config.ConfigDir(), "scenes", word))
 	return err == nil && st.Mode().IsRegular()
@@ -211,6 +211,8 @@ func (b *beam) run(ctx context.Context, args []string) int {
 	}
 	if b.left = config.LeftBehind(); b.left == nil && (len(words) == 0 || words[0] != sleeptimer.Hidden) { // (v0.13.0's units have the old names)
 		b.left = config.OldVariables()
+	} else if slices.Equal(words, []string{"cast", "quit"}) { // settings move asks for it while a film is on
+		return b.runCast(ctx, "", "quit")
 	}
 	if b.left != nil && !worksWithout(words, b.left.Setup) {
 		b.die(b.left.What + "; " + b.left.Do)

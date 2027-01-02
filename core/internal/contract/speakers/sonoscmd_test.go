@@ -281,7 +281,7 @@ func (h *home) fresh(names ...string) {
 
 func TestSonosPassthroughSignals_CtrlCStopsWhatRunsBeam(t *testing.T) {
 	h := newHome(t)
-	log := filepath.Join("state", "beam", "beam.log")
+	log := filepath.Join("state", "rimokon", "rimokon.log")
 	for _, c := range []struct{ what, script string }{
 		{"&&", `beam sonos play_file x && echo went on`},
 		{";", `beam sonos play_file x; echo went on`},

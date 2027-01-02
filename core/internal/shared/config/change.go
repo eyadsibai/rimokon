@@ -188,7 +188,7 @@ func (f *changed) set(key, value string) {
 		at = len(f.lines)
 		f.lines = append(f.lines, line{})
 	}
-	f.lines[at].text = key + "=" + py.ShellQuote(value)
+	f.lines[at].text = inFile(key) + "=" + py.ShellQuote(value)
 	f.keep(key, at)
 	f.dirty = true
 }

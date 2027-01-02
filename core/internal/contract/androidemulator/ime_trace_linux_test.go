@@ -37,7 +37,7 @@ func (e *emulator) typeWithIMETrace(t *testing.T, text string) result {
 	t.Helper()
 	debug := *e
 	debug.beamEnv = append(slices.Clone(e.beamEnv), "RIMOKON_DEBUG=1")
-	path := filepath.Join(e.home, "state", "beam", "beam.log")
+	path := filepath.Join(e.home, "state", "rimokon", "rimokon.log")
 	before, _ := os.ReadFile(path)
 	defer func() {
 		after, _ := os.ReadFile(path)

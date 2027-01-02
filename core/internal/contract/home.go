@@ -78,8 +78,7 @@ func New(t testing.TB) *Home {
 		"DBUS_SESSION_BUS_ADDRESS": "unix:path=" + h.Path("run/bus"), "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=" + h.Path("run/bus"),
 		"http_proxy": deadProxy, "https_proxy": deadProxy, "HTTP_PROXY": deadProxy, "HTTPS_PROXY": deadProxy,
 	}
-	// An upgraded install: its folders have the old name (contract/renamed has the new one's)
-	for _, d := range []string{"bin", "tmp", "run", "config/beam", "state/beam", "cache/beam", "install/bin", "own"} {
+	for _, d := range []string{"bin", "tmp", "run", "config/rimokon", "state/rimokon", "cache/rimokon", "install/bin", "own"} {
 		h.must(os.MkdirAll(h.Path(d), 0o700))
 	}
 	t.Cleanup(func() {
@@ -89,13 +88,10 @@ func New(t testing.TB) *Home {
 	})
 	t.Cleanup(h.check)
 
-	h.must(installBeam(beam, h.Path("install/bin/beam")))
-	for _, name := range []string{"beam", "rimokon"} {
-		if name != "beam" {
-			h.must(os.Symlink("beam", h.Path("install/bin", name)))
-		}
-		h.must(os.Symlink(h.Path("install/bin", name), h.Path("bin", name)))
-	}
+	h.must(installBeam(beam, h.Path("install/bin/rimokon")))
+	h.must(os.Symlink("rimokon", h.asBeam()))
+	h.must(os.Symlink(h.Path("install/bin/rimokon"), h.Path("bin/rimokon")))
+	h.must(os.Symlink(h.asBeam(), h.Path("bin/beam")))
 	for _, name := range ownTools {
 		h.must(os.Symlink(h.Path("install/bin/rimokon"), h.Path("own", name)))
 	}
@@ -170,14 +166,35 @@ func (h *Home) check() {
 
 // Path is a path in the home.
 func (h *Home) Path(elem ...string) string {
-	return filepath.Join(append([]string{h.Dir}, elem...)...)
+	path := filepath.Join(elem...)
+	for _, name := range had {
+		path = name.re.ReplaceAllString(path, name.now)
+	}
+	return filepath.Join(h.Dir, path)
 }
+
+// had is what Rimokon's folders, its log and its program were called: most tests still say that, until the last of
+// the renaming. (OldPath is for those about the old names.)
+var had = []struct {
+	re  *regexp.Regexp
+	now string
+}{
+	{regexp.MustCompile(`^(config|state|cache)/beam(/|$)`), "$1/rimokon$2"},
+	{regexp.MustCompile(`^(state/rimokon/)beam\.log`), "${1}rimokon.log"},
+	{regexp.MustCompile(`^install/bin/beam$`), "install/bin/rimokon"},
+}
+
+// OldPath is Path for what has the name it had until v0.13.0.
+func (h *Home) OldPath(elem ...string) string { return filepath.Join(h.Dir, filepath.Join(elem...)) }
+
+// asBeam is the program by the name that most tests still run it as.
+func (h *Home) asBeam() string { return filepath.Join(h.Dir, "install/bin/beam") }
 
 // ConfigTOML writes a native configuration fixture, including intentionally
 // invalid TOML for the refusal tests.
 func (h *Home) ConfigTOML(text string) {
 	h.t.Helper()
-	h.File("config/beam/config.toml", text, 0o600)
+	h.File("config/rimokon/config.toml", text, 0o600)
 }
 
 // Stub puts a program on the PATH: a shell script.
@@ -243,20 +260,6 @@ func (h *Home) Without(names ...string) *Home {
 		delete(without.env, name)
 	}
 	return &without
-}
-
-// Before is the home as a Beam from before the rename has it: it only knows its folders by the
-// old name, whatever is there under the new one. (Its own XDG folders each hold only `beam`, a
-// link to the home's.)
-func (h *Home) Before() *Home {
-	h.t.Helper()
-	var env []string
-	for _, d := range []struct{ name, base string }{{"XDG_CONFIG_HOME", "config"}, {"XDG_STATE_HOME", "state"}, {"XDG_CACHE_HOME", "cache"}} {
-		h.must(os.MkdirAll(h.Path("before", d.base), 0o700))
-		h.must(os.Symlink(h.Path(d.base, "beam"), h.Path("before", d.base, "beam")))
-		env = append(env, d.name+"="+h.Path("before", d.base))
-	}
-	return h.With(env...)
 }
 
 // Input is the home with this as what Beam's runs read on stdin (nothing, otherwise).

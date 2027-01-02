@@ -1,4 +1,4 @@
-// Package rimokonlog writes Beam's log, ~/.local/state/beam/beam.log, in the one format the
+// Package rimokonlog writes Beam's log, ~/.local/state/rimokon/rimokon.log, in the one format the
 // bash beam (log) and the Python tools (tvcommon.log) write too:
 //
 //	2026-12-11T15:48:11.120+0300 beam-core INFO [4242] vol: exit 0 in 0.31s
@@ -28,7 +28,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-// Max is the size past which the log moves to beam.log.1 (one kept) and starts again. A var
+// Max is the size past which the log moves to rimokon.log.1 (one kept) and starts again. A var
 // for tests; BEAM_LOG_MAX overrides it too, as in the bash beam and tvcommon.
 var Max int64 = 1024 * 1024
 
@@ -36,8 +36,8 @@ const textMax = 500   // characters of a message kept
 const inputMax = 4000 // characters of free text looked at
 const repeatSecs = 60 // the same line again within this is left out
 
-// Path is the log, beam.log in Beam's state folder (config.StateDir).
-func Path() string { return filepath.Join(config.StateDir(), "beam.log") }
+// Path is the log, rimokon.log in the state folder (config.StateDir).
+func Path() string { return filepath.Join(config.StateDir(), "rimokon.log") }
 
 // The redactor's rules, in order, held to tests/redact_corpus.json as the Swift ones are.
 const exts = "m3u8|m3u|mkv|mka|mp4|m4v|m4a|m2v|mov|avi|webm|webp|wmv|wma|flv|flac|f4v|mpeg|mpg|m2ts|mts|ts|" +
@@ -357,7 +357,7 @@ func privateLog(f *os.File, st os.FileInfo) bool {
 	return !st.Mode().IsRegular() || st.Mode() == 0o600 || f.Chmod(0o600) == nil
 }
 
-// rotate moves a full log to beam.log.1 under the lock every writer takes, beam.log.lock (a
+// rotate moves a full log to rimokon.log.1 under the lock every writer takes, rimokon.log.lock (a
 // folder: see tvcommon._rotate), looking at the size again under it.
 func rotate(path string) {
 	lock := path + ".lock"
@@ -449,7 +449,7 @@ func sameAsLast(path string, lines []string, now time.Time) bool {
 }
 
 // Write appends finished lines to the log in one write, made 0600, moving a full log to
-// beam.log.1 first; left out when it repeats the last entry (all its lines). It never fails: a log
+// rimokon.log.1 first; left out when it repeats the last entry (all its lines). It never fails: a log
 // that can't be written is skipped.
 func Write(lines ...string) {
 	path := Path()

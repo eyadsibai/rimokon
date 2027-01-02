@@ -384,7 +384,7 @@ func TestAdapters_ABadAddr(t *testing.T) {
 			h := newTV(t, "auto")
 			// A malformed machine-learned address still reaches driver validation.
 			must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-			h.File("state/beam/learned", "BEAM_TV_desk='cec auto addr="+addr+"'\n", 0o600)
+			h.File("state/beam/learned", "RIMOKON_TV_desk='cec auto addr="+addr+"'\n", 0o600)
 			h.Beam("on").Want(1, "", "beam: addr="+addr+" isn't a CEC logical address (0-14; the TV is 0)\n")
 			h.wantUntouched()
 		})

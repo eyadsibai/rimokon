@@ -239,7 +239,7 @@ func timeCast(ctx context.Context, r *runner, diagnostic io.Writer, explains boo
 // timingLogs are the caster's own log, and Beam's.
 func (r *runner) timingLogs() []timingLog {
 	state := filepath.Join(r.root, "state")
-	return []timingLog{{"cast log", filepath.Join(state, "cast", "daemon.log")}, {"beam log", filepath.Join(naming.Path(state), "beam.log")}}
+	return []timingLog{{"cast log", filepath.Join(state, "cast", "daemon.log")}, {"beam log", filepath.Join(state, naming.New, "rimokon.log")}}
 }
 
 type timingLog struct{ name, path string }

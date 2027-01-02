@@ -42,7 +42,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = logs: what Rimokon did and why it failed
   rimokon logs [-f] [-n N] [--component NAME] [--level LEVEL]
                               what Rimokon did and why it failed, from the bar, the remotes, the
-                              Mac app and AI apps too (~/.local/state/rimokon/beam.log)
+                              Mac app and AI apps too (~/.local/state/rimokon/rimokon.log)
   rimokon logs --bundle [FILE] [--keep-ips]
                               the log for a bug report, with your home, user name, addresses
                               (IPv4 kept with --keep-ips), host names and TV names taken out
@@ -314,10 +314,10 @@ Settings: ~/.config/rimokon/config.toml (TOML; `rimokon setup` writes the TV and
   [speaker.arc]
   kind = "sonos"
   host = "<ip>"
-= settings: move the folders to their new name
-  rimokon settings move       give the settings, state and cache folders their new name, rimokon
+= settings: bring what an older version left
+  rimokon settings move       bring the settings, pairing keys and state of v0.13 or older
 Pairing keys are in ~/.config/rimokon/keys/, readable only by you.
-If you had Beam, these folders are called beam until you run rimokon settings move.
+Until v0.13 these folders were called beam: rimokon settings move brings what's in them.
 
 Other settings (see the documentation for all fields and defaults):
   tv.<name>.speaker_power, tv.<name>.speaker_input

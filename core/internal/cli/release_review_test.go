@@ -36,7 +36,7 @@ func TestReleaseVersionCommandsAndHelp(t *testing.T) {
 
 func TestDevmodeSubcommandHelpNeverActs(t *testing.T) {
 	home := sandbox(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n")
-	tokenPath := filepath.Join(home, "config", "beam", "keys", "living.lg-devmode-token")
+	tokenPath := filepath.Join(home, "config", "rimokon", "keys", "living.lg-devmode-token")
 	if err := os.MkdirAll(filepath.Dir(tokenPath), 0700); err != nil {
 		t.Fatal(err)
 	}

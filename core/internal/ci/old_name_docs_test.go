@@ -55,8 +55,6 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/using-beam.md", `disable --now beam-mpris\.service|\{beam-mpris,rimokon-mpris\}\.service`, "an old service file to remove"},
 	{"docs/using-beam.md", "`~/\\.local/state/beam` if you had Beam", "the old state folder is still read"},
 	{"docs/using-beam.md", `/plugin install beam@beam-tv`, "the skill's name in Claude Code's plugin list, unchanged so far (#735)"},
-	{"extension/README.md", "`~/\\.local/state/beam` if you had Beam", "the old state folder is still read"},
-	{"extension/README.md", `\{rimokon,beam\}/web-token`, "the old state folder is still read"},
 	{"docs/install.md", `nix profile remove beam-tv`, "the package people take out"},
 	{"docs/install.md", `eyad\.beam`, "the old bar widget, and how to replace it"},
 	{"docs/install.md", `brew uninstall (--cask beam|--formula --force beam-tv)`, "the packages people take out"},

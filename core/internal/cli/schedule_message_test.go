@@ -27,7 +27,7 @@ func TestScheduleTakesAMessage(t *testing.T) {
 	home := sandbox(t, scheduleConfig+"[tv.box]\nkind = 'cec'\nhost = '/dev/cec0'\n")
 	s, _ := config.Settings()
 	write := func(line string) {
-		if err := os.WriteFile(filepath.Join(home, "config", "beam", "scenes", "bedtime"), []byte(line+"\n"), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(home, "config", "rimokon", "scenes", "bedtime"), []byte(line+"\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -152,7 +152,7 @@ func tick(t *testing.T, words ...string) schedule.Record {
 	if out.String()+errs.String() != "" {
 		t.Errorf("the worker said %q, %q", out.String(), errs.String())
 	}
-	log, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	log, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	if strings.Contains(string(log), "SECRET") {
 		t.Errorf("logged: %s", log)
 	}

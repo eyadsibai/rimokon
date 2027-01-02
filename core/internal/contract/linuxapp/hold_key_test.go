@@ -374,8 +374,8 @@ func TestAClosedRemoteLetsGoOnTheTV(t *testing.T) {
 			tv.Set(map[string]any{"record_key_actions": true})
 			beam := contract.New(t).Path("install/bin/rimokon")
 			s.write("bin/rimokon", "#!/bin/sh\nexec '"+beam+"' \"$@\"\n", 0755)
-			s.write("config/beam/config.toml", "default = 'living_room'\n[tv.living_room]\nkind = 'samsung'\nhost = '"+tv.Host()+"'\n", 0600)
-			s.env = append(s.env, "BEAM_TEST_KEY_WAIT=3600")
+			s.write("config/rimokon/config.toml", "default = 'living_room'\n[tv.living_room]\nkind = 'samsung'\nhost = '"+tv.Host()+"'\n", 0600)
+			s.env = append(s.env, "RIMOKON_TEST_KEY_WAIT=3600")
 			if r := s.runBeam(beam, "pair"); r.code != 0 {
 				t.Fatalf("pair: %+v", r)
 			}

@@ -1,16 +1,13 @@
 // Package naming is the one place that says what the command, the folders and the variables are called, and
 // what they were called before: the program was Beam until v0.13.0. (What TVs have paired with stays "Beam", and isn't here.)
+// Nothing goes by an old name: one that's found stops a command, which says the new one.
 package naming
 
 import (
 	"cmp"
-	"errors"
-	"io"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
-	"syscall"
 )
 
 // The command's name, and its folders', now and before.
@@ -53,56 +50,6 @@ func IsCommand(name string) bool { return name == New || name == Old && OwnChild
 
 // OwnChild says whether Rimokon started this program, and not a person or their scripts.
 func OwnChild() bool { return child }
-
-// Path is what Beam has in base by its own name (its folder in ~/.config, say, or its program
-// in a bin folder): the new name's when it's there, else the old one's when that is, else the
-// new one's, to be made. An empty folder by the new name isn't there while the old one is: a
-// stray mkdir would hide every setting. It's asked each time, never kept: at any moment every
-// process then has the same answer, however long it has run, and so the same locks. The new
-// one is looked at first, so a move between the two looks changes nothing.
-func Path(base string) string {
-	now, before := filepath.Join(base, New), filepath.Join(base, Old)
-	if !InUse(now) && There(before) && !Same(before, now) {
-		return before
-	}
-	return now
-}
-
-// InUse says whether something has this path, other than an empty folder. A folder that can't
-// be read is in use, and so is a link, wherever it leads.
-func InUse(path string) bool {
-	if !There(path) {
-		return false
-	}
-	st, err := os.Lstat(path)
-	if err != nil || !st.IsDir() {
-		return true
-	}
-	dir, err := os.Open(path)
-	if err != nil {
-		return true
-	}
-	defer dir.Close()
-	_, err = dir.Readdirnames(1)
-	return !errors.Is(err, io.EOF)
-}
-
-// Same says whether two paths lead to the same file or folder.
-func Same(a, b string) bool {
-	inA, errA := os.Stat(a)
-	inB, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(inA, inB)
-}
-
-// There says whether something has this path, if only a link that leads nowhere. A link to
-// itself is nothing: `settings move` makes one of the new name just before it swaps the two.
-func There(path string) bool {
-	if to, err := os.Readlink(path); err == nil && to == filepath.Base(path) {
-		return false
-	}
-	_, err := os.Lstat(path)
-	return err == nil || !errors.Is(err, os.ErrNotExist) && !errors.Is(err, syscall.ENOTDIR)
-}
 
 // Variable is the name the code reads a variable by: the old one for RIMOKON_X, else its own.
 func Variable(name string) string {
@@ -169,7 +116,10 @@ func IsOld(name string) bool {
 		return NewVariable(name) != ""
 	}
 	return slices.ContainsFunc(had, func(x string) bool {
-		return rest == x || strings.HasSuffix(x, "_") && strings.HasPrefix(rest, x) && rest != x
+		if strings.HasSuffix(x, "_") { // with a name after it
+			return strings.HasPrefix(rest, x) && rest != x
+		}
+		return rest == x
 	})
 }
 

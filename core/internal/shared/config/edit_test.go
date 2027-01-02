@@ -102,7 +102,7 @@ func TestForgetTVUnreadableKeysDir(t *testing.T) {
 // back, leaves den_2's keys alone, and lets the same command finish the job later.
 func TestForgetTVUnremovableKey(t *testing.T) {
 	const conf = "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.den_2]\nkind = 'lg'\nhost = '192.0.2.2'\n"
-	const learned = "BEAM_TV_den='lg 192.0.2.1 mac=aa:bb:cc:dd:ee:ff'\n"
+	const learned = "RIMOKON_TV_den='lg 192.0.2.1 mac=aa:bb:cc:dd:ee:ff'\n"
 
 	t.Run("read-only keys folder", func(t *testing.T) {
 		if os.Getuid() == 0 {
@@ -194,7 +194,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 	t.Run("second key fails and new config is removed on rollback", func(t *testing.T) {
 		t.Cleanup(func() { removeFile = os.Remove })
 		sandbox(t)
-		onlyLearned := "BEAM_TV=den\nBEAM_TV_den='lg 192.0.2.1'\nBEAM_TV_den_2='lg 192.0.2.2'\n"
+		onlyLearned := "RIMOKON_TV=den\nRIMOKON_TV_den='lg 192.0.2.1'\nRIMOKON_TV_den_2='lg 192.0.2.2'\n"
 		write(t, LearnedFile(), onlyLearned)
 		k1 := filepath.Join(KeysDir(), "den.lg-client-key")
 		k2 := filepath.Join(KeysDir(), "den.lg-devmode-token")
@@ -227,7 +227,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		if name, err := ForgetTV("den"); err != nil || name != "den" {
 			t.Fatalf("retry = %q, %v", name, err)
 		}
-		if read(t, ConfigFile()) != "default = 'den_2'\n" || strings.Contains(read(t, LearnedFile()), "BEAM_TV_den=") {
+		if read(t, ConfigFile()) != "default = 'den_2'\n" || strings.Contains(read(t, LearnedFile()), "RIMOKON_TV_den=") {
 			t.Errorf("after retry: config=%q learned=%q", read(t, ConfigFile()), read(t, LearnedFile()))
 		}
 		if exists(k1) || exists(k2) || read(t, other) != "other" {
@@ -291,7 +291,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 		})
 		sandbox(t)
 		write(t, ConfigFile(), conf)
-		write(t, LearnedFile(), "BEAM_TV_den='lg 192.0.2.1'\n")
+		write(t, LearnedFile(), "RIMOKON_TV_den='lg 192.0.2.1'\n")
 		denKey := filepath.Join(KeysDir(), "den.lg-client-key")
 		write(t, denKey, "den-secret")
 
@@ -317,7 +317,7 @@ func TestForgetTVUnremovableKey(t *testing.T) {
 			t.Fatalf("err = %T (%v), want Unremovable", err, err)
 		}
 		if strings.Contains(err.Error(), "\n") {
-			t.Errorf("multi-line rollback error breaks beam.log LastLine: %q", err.Error())
+			t.Errorf("multi-line rollback error breaks rimokon.log LastLine: %q", err.Error())
 		}
 		want := "can't remove " + denKey + ": key busy (and couldn't put the settings back: learned disk full; config disk full; remove " + denKey + " yourself before setting up a TV with that name)"
 		if err.Error() != want {

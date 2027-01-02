@@ -76,7 +76,7 @@ case "$1" in`, 1)
 	if err := os.WriteFile(casterPath, []byte(casterText), 0600); err != nil {
 		t.Fatal(err)
 	}
-	configPath := filepath.Join(s.home, "config/beam/config.toml")
+	configPath := filepath.Join(s.home, "config/rimokon/config.toml")
 	before, err := os.ReadFile(configPath)
 	if err != nil {
 		t.Fatal(err)

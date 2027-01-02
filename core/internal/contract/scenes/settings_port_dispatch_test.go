@@ -29,7 +29,7 @@ func TestAnotherSpeakerNames(t *testing.T) {
 			if source == "learned" {
 				h.ConfigTOML(tvs)
 				must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-				h.File("state/beam/learned", "BEAM_SONOS_arc=127.0.0.50\nBEAM_SONOS_den=127.0.0.51\n", 0o600)
+				h.File("state/beam/learned", "RIMOKON_SONOS_arc=127.0.0.50\nRIMOKON_SONOS_den=127.0.0.51\n", 0o600)
 			} else {
 				h.ConfigTOML(tvs + "[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.50'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.51'\n")
 			}
@@ -121,7 +121,7 @@ func TestCasterGetsConfigOverLearned(t *testing.T) {
 	h := dispatchHome(t)
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n[cast]\ndlna_port = 8799\nhwenc = 'vaapi'\n")
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "DLNA_PORT=1\nTV_SCREEN_SCALE=2\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_DLNA_PORT=1\nRIMOKON_SCREEN_SCALE=2\n", 0o600)
 	h.Stub("cast", `echo "$DLNA_PORT $CAST_HWENC $TV_SCREEN_SCALE"`)
 	h.Beam("cast", "pause").Want(0, "8799 vaapi 2\n", "")
 }

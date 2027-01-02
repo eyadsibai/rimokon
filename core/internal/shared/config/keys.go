@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 )
 
-// KeysDir is where pairing keys live, beside the config: ~/.config/beam/keys.
+// KeysDir is where pairing keys live, beside the config: ~/.config/rimokon/keys.
 func KeysDir() string { return filepath.Join(ConfigDir(), "keys") }
 
 // SecretFile is a key shared by every TV, e.g. SecretFile("androidtv-cert.pem").

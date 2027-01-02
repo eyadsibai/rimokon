@@ -411,7 +411,7 @@ func newEmulator(t *testing.T) *emulator {
 	if _, err := os.Lstat(filepath.Join(e.home, "run/no-bus")); !os.IsNotExist(err) {
 		t.Fatal("the private desktop bus path must not exist")
 	}
-	for _, dir := range []string{"config", "config/beam", "config/beam/keys", "state", "state/beam", "cache", "data", "run"} {
+	for _, dir := range []string{"config", "config/rimokon", "config/rimokon/keys", "state", "state/rimokon", "cache", "data", "run"} {
 		path := filepath.Join(e.home, dir)
 		if err := os.Mkdir(path, 0o700); err != nil && !os.IsExist(err) {
 			t.Fatal(err)
@@ -422,7 +422,7 @@ func newEmulator(t *testing.T) *emulator {
 			t.Fatalf("%s is not a private directory", dir)
 		}
 	}
-	conf := filepath.Join(e.home, "config/beam/config.toml")
+	conf := filepath.Join(e.home, "config/rimokon/config.toml")
 	line := fmt.Sprintf("default = 'emulator'\n[tv.emulator]\nkind = 'androidtv'\nhost = '127.0.0.1'\napi_port = %d\npair_port = %d\n",
 		api, pair)
 	if _, err := os.Lstat(conf); os.IsNotExist(err) {
@@ -491,7 +491,7 @@ func validateConfig(text string, api, pair int) error {
 
 func (e *emulator) checkConfig() {
 	e.t.Helper()
-	conf := filepath.Join(e.home, "config/beam/config.toml")
+	conf := filepath.Join(e.home, "config/rimokon/config.toml")
 	info, err := os.Lstat(conf)
 	must(e.t, err)
 	if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
@@ -501,7 +501,7 @@ func (e *emulator) checkConfig() {
 	must(e.t, err)
 	must(e.t, validateConfig(string(data), port(e.t, "RIMOKON_ATV_API_PORT", 6466), port(e.t, "RIMOKON_ATV_PAIR_PORT", 6467)))
 	// No read-only settings or learned overrides are needed here.
-	learned := filepath.Join(e.home, "state/beam/learned")
+	learned := filepath.Join(e.home, "state/rimokon/learned")
 	if info, err := os.Lstat(learned); err == nil {
 		if !info.Mode().IsRegular() {
 			e.t.Fatal("unexpected learned settings path")
@@ -680,7 +680,7 @@ func (e *emulator) throughADB() {
 	e.t.Cleanup(func() { must(e.t, os.RemoveAll(dir)) })
 	console, err := strconv.Atoi(strings.TrimPrefix(e.identity.serial, "emulator-"))
 	must(e.t, err)
-	from, to := filepath.Join(e.home, "config/beam"), filepath.Join(dir, "beam")
+	from, to := filepath.Join(e.home, "config/rimokon"), filepath.Join(dir, "rimokon")
 	must(e.t, os.MkdirAll(filepath.Join(to, "keys"), 0o700))
 	for _, name := range []string{"config.toml", "keys/androidtv-cert.pem", "keys/androidtv-key.pem"} {
 		data, err := os.ReadFile(filepath.Join(from, name))
@@ -851,7 +851,7 @@ func (e *emulator) paired() {
 	if e.wakefulness() != "Awake" {
 		e.shell("input keyevent KEYCODE_WAKEUP")
 	}
-	key := filepath.Join(e.home, "config/beam/keys/androidtv-cert.pem")
+	key := filepath.Join(e.home, "config/rimokon/keys/androidtv-cert.pem")
 	if _, err := os.Stat(key); err == nil && e.active() {
 		return
 	}
@@ -865,7 +865,7 @@ func (e *emulator) paired() {
 	p.finish()
 	e.checkConfig()
 	for _, name := range []string{"androidtv-cert.pem", "androidtv-key.pem"} {
-		info, err := os.Lstat(filepath.Join(e.home, "config/beam/keys", name))
+		info, err := os.Lstat(filepath.Join(e.home, "config/rimokon/keys", name))
 		must(e.t, err)
 		if !info.Mode().IsRegular() || info.Mode().Perm()&0o077 != 0 {
 			e.t.Fatal("pairing did not save a private certificate and key")

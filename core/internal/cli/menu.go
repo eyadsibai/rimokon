@@ -62,7 +62,7 @@ func menuRows() []menuRow {
 		{key: "tv.setup", icon: "󰐲", label: "Set Up a TV", description: "Find the TVs on this network and pair one",
 			action: term + " rimokon setup"},
 		{key: "tv.devmode", icon: "󰅩", label: "LG Developer Mode", description: "Hours left before sideloaded apps stop",
-			when:   `compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/rimokon/keys/*.lg-devmode-token" >/dev/null || compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/beam/keys/*.lg-devmode-token" >/dev/null`,
+			when:   `compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/rimokon/keys/*.lg-devmode-token" >/dev/null`,
 			action: term + " rimokon devmode status"},
 		{key: "tv.firewall", icon: "󰒃", label: "Let the TV Through the Firewall",
 			description: "Casting needs the TV to reach this machine", when: "systemctl is-active -q ufw",
