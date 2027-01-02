@@ -15,6 +15,7 @@ type Dict struct {
 	lists        map[string][]string
 	records      map[string]*Dict
 	volumeLimits *VolumeLimits
+	calls        *Calls
 	kindTaken    bool // a TV's kind isn't in the settings (TVs)
 	byAddress    bool // chosen by its address, not its name (ResolveSpeaker)
 	noConfig     bool // config.toml wasn't there or had nothing in it (Settings)
@@ -77,6 +78,9 @@ func (d *Dict) Len() int { return len(d.keys) }
 func (d *Dict) Update(other *Dict) {
 	if other.volumeLimits != nil {
 		d.volumeLimits = other.volumeLimits
+	}
+	if other.calls != nil {
+		d.calls = other.calls
 	}
 	for _, k := range other.keys {
 		d.Set(k, other.vals[k])

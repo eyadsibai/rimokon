@@ -360,6 +360,15 @@ func parseTOML(path, text string) (*Dict, error) {
 			out.volumeLimits = policy
 			continue
 		}
+		if key == "calls" {
+			calls, invalid, hint := parseCalls(value, order)
+			if invalid != nil {
+				_, err := bad(invalid...)
+				return nil, hinted(err, hint)
+			}
+			out.calls = calls
+			continue
+		}
 		if key == "environment" {
 			m, ok := value.(map[string]any)
 			if !ok {
@@ -527,6 +536,13 @@ func EncodeSettings(settings *Dict) (string, error) {
 	}
 	if p := settings.VolumeLimits(); p != nil {
 		encoded, err := toml.Marshal(map[string]any{"volume_limits": p.source})
+		if err != nil {
+			return "", err
+		}
+		text += "\n" + string(encoded)
+	}
+	if c := settings.Calls(); c != nil {
+		encoded, err := toml.Marshal(map[string]any{"calls": c.source})
 		if err != nil {
 			return "", err
 		}
