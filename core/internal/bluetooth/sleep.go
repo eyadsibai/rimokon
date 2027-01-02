@@ -21,8 +21,8 @@ func (r *radio) sleeps(ctx context.Context) {
 	_ = r.bus.AddMatch(ctx, "type='signal',sender='"+loginService+"',interface='"+loginService+".Manager',member='PrepareForSleep'")
 }
 
-// A message addressed directly to us can skip the match rule. Look up
-// the owner at the signal, as logind may have started or restarted since.
+// preparingForSleep says whether logind has the computer sleep now. A signal sent to this program alone comes past the
+// match rule, from anybody; so the name's owner is asked for, and only now, as logind may have started again since.
 func (r *radio) preparingForSleep(m *dbus.Message) bool {
 	if m.Type != dbus.TypeSignal || m.Path != loginPath || m.Interface != loginService+".Manager" ||
 		m.Member != "PrepareForSleep" || m.Sender == "" || len(m.Body) != 1 || m.Body[0] != any(true) {

@@ -318,6 +318,7 @@ func TestWhoseVideoATVNames(t *testing.T) {
 		{address{uri: "http://192.0.2.4:8765/stream/" + token + "/video.mkv?t=0&n=1"}, address{}, ours, false, "http://HOST:8765/stream/<16 characters>/video.mkv?t=0&n=1"},
 		{address{uri: "http%3A%2F%2F192.0.2.4%3A8765%2Ffile%2F" + token + "%2Fone.mp4"}, address{}, oursInAny, false, "http%3A%2F%2FHOST%3A8765%2Ffile%2F<16 characters>%2Fone.mp4"},
 		{address{uri: "http://tv.lan/play?of=" + token}, address{}, unknown, false, "http://HOST/play?of=<characters>"},
+		{address{uri: "http://me:secret@nas.lan:5000/film.mp4"}, address{}, unknown, false, "http://HOST:5000/film.mp4"},
 		{address{}, address{uri: "http://192.0.2.4:8765/file/" + token + "/one.mp4"}, empty, false, "an empty address"},
 		{address{uri: "NOT_IMPLEMENTED"}, address{uri: "http://192.0.2.4:8765/file/" + token + "/one.mp4"}, ours, true, "NOT_IMPLEMENTED"},
 		{address{why: "no answer (no answer)"}, address{why: "no answer (HTTP 500)"}, noAnswer, true, "no answer (no answer)"},

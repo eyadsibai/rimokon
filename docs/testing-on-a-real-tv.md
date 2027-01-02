@@ -225,9 +225,9 @@ Afterwards set each TV's volume back, and write what you found on [#139](https:/
 
 ### Whose video is on the TV (#824)
 
-When a cast ends by itself, or with `rimokon cast quit`, Rimokon stops the TV only if its own video is still on it. Your own `rimokon cast stop` always stops the TV. To know whose video it is, Rimokon asks the TV. An LG's answers are known from `whose_video` above. Those of a Samsung and an Android TV aren't: only simulated ones were asked. Record the model and its software version with the result.
+When a cast ends by itself, or with `rimokon cast quit`, Rimokon stops the TV only if its own video is still on it. Your own `rimokon cast stop` always stops the TV. To know whose video it is, Rimokon asks the TV. For an LG, `whose_video` above asks all of this. What a Samsung and an Android TV answer isn't known yet: only simulated ones were asked. Record the model and its software version with the result.
 
-A Samsung, and any other TV that you cast to over DLNA, names an address. The [runner](#the-automated-checks) of the automated checks prints it, each time it changes, until you press Ctrl-C. It only asks the TV. It hides the addresses, and the 16 characters by which Rimokon knows its own video:
+A Samsung, and any other TV that you cast to over DLNA, names an address. The [runner](#the-automated-checks) of the automated checks prints it, each time it changes, until you press Ctrl-C. It only asks the TV. It hides the addresses, and the 16 characters by which Rimokon knows its own video, but not what a video's file is called. So try it with names that anybody may see:
 
 ```sh
 "$HOME/rimokon-e2e-real" --what-it-names "$(rimokon tv host)"
