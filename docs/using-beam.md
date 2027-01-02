@@ -265,7 +265,7 @@ If the search misses the TV, run `rimokon setup <its address>`. The address is u
 
 - `rimokon remote` opens the terminal remote, and the remote window, the bar, the phone page and the Mac app work too. Their touchpad moves the focus, as [on an Android TV](#the-touchpad-on-an-android-tv). Keys can't be held.
 - `rimokon app netflix` opens an app by its name, and `rimokon app com.example.app` by its package. `rimokon apps --all` lists the apps in the TV's launcher.
-- `rimokon youtube VIDEO_ID` plays a video in the TV's YouTube app. `rimokon type 'the big race'` types into the field on screen: unaccented letters, digits and signs, as the TV takes no others this way.
+- `rimokon youtube VIDEO_ID` plays a video in the TV's YouTube app. A YouTube link that goes to [several TVs](#one-video-on-several-tvs) opens there too. `rimokon type 'the big race'` types into the field on screen: unaccented letters, digits and signs, as the TV takes no others this way.
 - `rimokon tv playing` says what plays, in apps that tell the TV, and `rimokon tv seek 12:30` goes there, in the steps that the app's own fast-forward and rewind have.
 - `rimokon shot` saves a picture of the screen, and `rimokon peek` shows the screen in a window. Protected video (Netflix, say) is black in both.
 - `rimokon off` puts the Fire TV to sleep, and `rimokon on` wakes it. With HDMI-CEC on in both, the TV that a stick is plugged into may go off and on with it. If only that TV is off, try `rimokon key home`.
@@ -764,11 +764,11 @@ Each TV is reached its own way: LG, Samsung, Android TV and other DLNA TVs over 
 
 A file the TVs can play directly goes to each of them as it is. When conversion is needed, the DLNA TVs share one converted stream and the Google Cast TVs share another, however many there are. If a Google Cast device doesn't play the video in 4K, it gets it again in 1080p, and the others keep theirs.
 
-**A YouTube link** opens in the YouTube app of each LG, Samsung, Android TV, Roku and Google Cast TV. The other TVs get it through yt-dlp. A TV that's off is turned on first. Pause, resume and stop reach all of them. A Roku has no stop, so it goes to its home screen, and it pauses only when its YouTube app says that it plays. The rest depends on the TV:
+**A YouTube link** opens in the YouTube app of each LG, Samsung, Android TV, Fire TV, Roku and Google Cast TV. The other TVs get it through yt-dlp. A TV that's off is turned on first. Pause, resume and stop reach all of them. A Roku has no stop, so it goes to its home screen, and it pauses only when its YouTube app says that it plays. The rest depends on the TV:
 
 | TV | Where the video starts | Jumps and re-sync | What Rimokon can tell |
 |---|---|---|---|
-| LG, Google Cast, and Android TV with [network debugging](#android-tv-network-debugging-adb) | At the link's time, or where the others are by then | Yes | Where the video is, when it ends, and when something else plays there |
+| LG, Google Cast, Fire TV, and Android TV with [network debugging](#android-tv-network-debugging-adb) | At the link's time, or where the others are by then | Yes | Where the video is, when it ends, and when something else plays there |
 | Android TV without network debugging | At the link's time, or where the others are by then | No | Whether the TV is on, and still in its YouTube app |
 | Roku | At the beginning | No | Whether the TV is on, and still in its YouTube app |
 | Samsung | At the beginning | No | Whether the TV is on |
