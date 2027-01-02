@@ -50,5 +50,6 @@ JSON
     echo '{"target":{"id":"living_room","endpoint":"192.168.1.10:3001"}}'
     echo '{"ready":true,"power":"Active"}'
     exec cat >/dev/null ;;
+  *"cast seek "*) for to; do :; done; echo "$to" > /tmp/beamshots/sought ;;   # (screenshots.sh looks)
   *) exit 0 ;;
 esac
