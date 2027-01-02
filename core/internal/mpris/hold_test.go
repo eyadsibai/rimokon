@@ -391,8 +391,9 @@ func TestATVThatDoesntAnswerDuringTheCall(t *testing.T) {
 		c := callBegins(t, tv)
 		tv.set(func() { tv.silent = true })
 		time.Sleep(20 * time.Minute)
-		if tv.looks > 40 {
-			t.Errorf("a TV that doesn't answer was asked %d times in 20 minutes", tv.looks)
+		looks := 0
+		if tv.set(func() { looks = tv.looks }); looks > 40 {
+			t.Errorf("a TV that doesn't answer was asked %d times in 20 minutes", looks)
 		}
 		tv.set(func() { tv.silent = false })
 		time.Sleep(5 * time.Minute)
