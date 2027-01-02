@@ -235,7 +235,7 @@ jobs:
       - name: User namespaces, and Sunshine's ports kept free
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010,60000
 
       # The MPRIS contract suite starts a session bus of its own.
       - name: dbus-daemon
@@ -530,7 +530,7 @@ jobs:
       - name: User namespaces, and Sunshine's ports kept free
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010,60000
       # The link rules and real-media contracts require FFmpeg, ffprobe and yt-dlp in strict runs.
       - uses: ./.github/actions/apt-media-cache
         id: media-archives
@@ -635,7 +635,7 @@ jobs:
       - name: User namespaces, and Sunshine's ports kept free
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010,60000
       - name: dbus-daemon
         run: |
           if ! command -v dbus-daemon >/dev/null; then
@@ -703,7 +703,7 @@ jobs:
           APT_ARCHIVE_CACHE: ${{ steps.media-archives.outputs.path }}
         run: |
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010
+          sudo sysctl -w net.ipv4.ip_local_reserved_ports=36866,47984,47989,47990,48010,60000
           .github/apt-install.sh --no-install-recommends dbus-daemon ffmpeg fish zsh iproute2 jq openssl lsof yt-dlp
           command -v ffmpeg >/dev/null
           command -v ffprobe >/dev/null

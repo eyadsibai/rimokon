@@ -34,13 +34,13 @@ func TestNamespace(t *testing.T) {
 		t.Error("loopback is down")
 	}
 	// No connection out is given one of Sunshine's ports (beam screen won't start it while one is
-	// taken) or an LG TV's 36866. The runner's reservation isn't this network's, which has its own
+	// taken), an LG TV's 36866 or a Fire TV's 60000. The runner's reservation isn't this network's, which has its own
 	// (empty) one
 	b, err := os.ReadFile("/proc/sys/net/ipv4/ip_local_reserved_ports")
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, port := range []int{36866, 47984, 47989, 47990, 48010} {
+	for _, port := range []int{36866, 47984, 47989, 47990, 48010, 60000} {
 		if !inPortList(strings.TrimSpace(string(b)), port) {
 			t.Errorf("port %d isn't reserved here: %q", port, b)
 		}

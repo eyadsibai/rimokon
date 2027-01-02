@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// The ports that no connection out may be given (Sunshine's, and an LG TV's 36866) are listed
+// The ports that no connection out may be given (Sunshine's, an LG TV's 36866 and a Fire TV's 60000) are listed
 // wherever tests get a network, or a runner, of their own. Each list is all of it: a reservation
 // is one network's, and a port that's missing in one fails a test there now and then (#792).
 func TestReservedPortsAreTheSameEverywhere(t *testing.T) {
@@ -17,7 +17,7 @@ func TestReservedPortsAreTheSameEverywhere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const want = "36866,47984,47989,47990,48010"
+	const want = "36866,47984,47989,47990,48010,60000"
 	setting := regexp.MustCompile(`ip_local_reserved_ports=(\S*)`)
 	found := map[string]int{}
 	for _, path := range workflows {

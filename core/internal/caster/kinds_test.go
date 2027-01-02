@@ -28,6 +28,7 @@ func TestHowEachKindTakesACast(t *testing.T) {
 		{kind: "samsung", via: "dlna", field: "dlna", ignored: true, silent: wakes},
 		{kind: "androidtv", via: "dlna", field: "chromecast", inSettings: true, silent: wakes},
 		{kind: "roku", via: "dlna", field: "dlna", ignored: true, broadcast: "Roku can't take a video", silent: wakes},
+		{kind: "firetv", via: "dlna", field: "dlna", ignored: true, broadcast: "Fire TV can't take a video", silent: wakes},
 		{kind: "chromecast", via: "chromecast", field: "chromecast", inSettings: true, silent: once},
 		{kind: "dlna", via: "dlna", field: "dlna", ignored: true, silent: wakes},
 		{kind: "cec", via: "dlna", field: "dlna", ignored: true, broadcast: "it's controlled over HDMI-CEC, which can't take a video", silent: wakes},
