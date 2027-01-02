@@ -11,9 +11,8 @@ import (
 // StdinLineMax is the longest line StdinLine takes.
 const StdinLineMax = 16 * 1024
 
-// StdinLine is tvcommon.stdin_line: the first line from r, read a byte at a time so
-// nothing past it is taken, at most 16 KB, and trimmed. With exact (text to type) only the
-// line ending goes: "dune " keeps its space, as stdin_line(exact=True).
+// StdinLine reads up to 16 KB without consuming any of the next line. It trims the
+// answer unless exact is set for text to type. Then only the line ending goes.
 func StdinLine(r io.Reader, exact bool) (string, error) {
 	var buf []byte
 	one := make([]byte, 1)

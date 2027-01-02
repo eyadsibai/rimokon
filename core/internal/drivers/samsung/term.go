@@ -15,7 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
-// beam remote: the remote in a terminal, as samsungtv remote was.
+// Terminal remote control.
 
 const remoteHelp = `remote: arrows move · Enter OK · Backspace back · h home · s source · i info
         + / - volume · m mute · space pause · p play · q quit`
@@ -32,9 +32,8 @@ var quits = map[string]bool{"q": true, "\x03": true, "\x04": true}
 // readKeys is term.ReadKeys (a test gives the remote a terminal whose reads fail).
 var readKeys = term.ReadKeys
 
-// Remote is beam remote (device.Remoter): its help, then the terminal in raw mode
-// (keysFrom). The remote WebSocket opens at the first key, as samsungtvws connected then. The
-// terminal is put back as it was, and a line ended, however it ends.
+// Remote shows the help and puts the terminal in raw mode. Open the WebSocket on the first key. Always
+// restore the terminal settings and end the line on exit.
 func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error {
 	fd := tty.Fd()
 	old, err := term.Get(fd)
@@ -56,15 +55,10 @@ func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error
 	return s.keysFrom(ctx, keys, out)
 }
 
-// keysFrom sends the keys, as remoteKeys says, until a quit (nil), the
-// end of input (nil), any other read that fails ("can't read the terminal"), the end of
-// ctx, or a key the TV didn't take. EIO is the end of input too, as for LG's and HDMI-CEC's
-// remotes: Linux says it for a terminal that went away (its window closed), before or
-// instead of nothing to read (samsungtv read on and on there). A background process whose
-// group is orphaned gets it as well when it reads a terminal: it has no keys coming
-// either, so it ends as quietly. A key that can't go out in time is dropped, and that's said; one
-// the network couldn't deliver ends the remote, with its connection. In a terminal that says when
-// a key is let go, if it's asked to, the TV holds the keys of longPressKeys down meanwhile.
+// keysFrom sends keys until the user quits, input ends, the context ends or a command fails. Treat EIO
+// as EOF. Linux returns it for a closed terminal or an orphaned background process group, and neither
+// can send more keys. Report dropped late keys and keep reading. A failed send closes the connection.
+// With key release events enabled, hold keys in longPressKeys until the user releases them.
 func (s *session) keysFrom(ctx context.Context, keys *term.Keys, out io.Writer) (err error) {
 	presses := keypress.New(func(string) { fmt.Fprintf(out, "\r\n%v\r\n", keypress.ErrLate) })
 	defer presses.End()

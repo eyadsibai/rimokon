@@ -17,7 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
-// beam remote (lgtv remote before it): the remote in a terminal.
+// Terminal remote control.
 
 const remoteHelp = `remote: arrows move · Enter OK · Backspace back · h home · i info · s settings
         + / - volume · m mute · space pause · p play · Tab typing · c mouse · q quit
@@ -38,7 +38,7 @@ var mouseDirs = map[byte][2]int{'A': {0, -1}, 'B': {0, 1}, 'C': {1, 0}, 'D': {-1
 
 var errNoTerminal = errors.New("remote needs a terminal")
 
-// isPrintable is str.isprintable.
+// isPrintable permits ordinary spaces but rejects other separators and control characters.
 func isPrintable(s string) bool {
 	for _, r := range s {
 		if r == ' ' {

@@ -95,7 +95,7 @@ type Request struct {
 // basic auth, the way to /welcome without a login, /api/clients/list, /api/password and
 // /api/pin (with the list of pairings that wait, or the older API without it). It listens
 // while the pretend desktop's Sunshine runs, from the time Late says: beam screen on first
-// checks that nobody else has its ports. It was tests/contract/sunshine_stub.py.
+// checks that nobody else has its ports.
 type Sunshine struct {
 	// Port is its web pages': sunshine.conf's port is one less
 	Port int
@@ -309,10 +309,7 @@ func commandLines() [][]byte {
 // and each held by a lock every other stand-in looks for, in this run or another one on this
 // computer (an abstract socket: nothing is written, and it goes with the process).
 //
-// The Python stand-in's were from the range the Python harness gives other tests
-// (harness.free_port, 20000 to 32767), and no other test knew of them: one alongside took a
-// port before beam screen on checked it ("port 29177, which Sunshine needs, is in use by
-// another program", #384).
+// Another test once took a port between setup and the first check (#384).
 func sunshinePorts(t testing.TB) int {
 	t.Helper()
 	bases := sunshineBases()

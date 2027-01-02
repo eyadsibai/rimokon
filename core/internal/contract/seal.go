@@ -38,10 +38,8 @@ import (
 // be safe is let through (safeHost): a name, or an address written another way (10.1,
 // 0xc0a80101), would reach the network too.
 //
-// It can't be complete, and isn't meant to be. The bash beam sources the config, and a shell has
-// endless ways to write a name or an address (a file it sources, eval, printf); this only reads
-// the text. Nor does it see an address made up by the code under test, a bare name that's an
-// argument or an answer (tv), or what a stand-in or a script runs by its whole path.
+// This text check can miss addresses built at run time as well as stand-ins
+// launched by absolute path. The private network keeps the tests isolated.
 
 // deadProxy is where the web goes, nobody being there. (Beam talks to a TV directly.)
 const deadProxy = "http://127.0.0.1:9"
@@ -117,8 +115,8 @@ func asRead(env map[string]string) map[string]string {
 }
 
 // sealed is nil when a run in this home with these arguments, this on stdin and this
-// environment can reach only the home and loopback. The run gets the variables by both names:
-// beam reads the new one's (asRead), and a script or an older beam the old one's (raw).
+// environment can reach only the test home and loopback. Check both the values
+// that the program reads and those available to scripts.
 func sealed(home string, args []string, input string, raw map[string]string, lab *Network) error {
 	env := asRead(raw)
 	r := rules{lab: lab != nil && lab.checked}
@@ -411,8 +409,8 @@ var assignments = regexp.MustCompile(`(?m)(?:^|[\s;&|()<>!{}])([A-Za-z_]\w*(?:\[
 // subscript is an array's element by anything but a number: X[i]=, X[$(...)]=.
 var subscript = regexp.MustCompile(`[A-Za-z_]\w*\[([^\]\n]*[^0-9\]\n][^\]\n]*|)\]\+?=`)
 
-// safeSettings checks the hosts in a file of settings, read by Beam's own parser and then, in
-// case that has a fault or the bash beam (which sources the file) sees more, by a rougher look.
+// safeSettings checks each host twice. A second pass over the text catches
+// host assignments the settings parser might miss.
 func (r rules) safeSettings(text string) error {
 	// A $ is kept, not replaced with this process's variables: safeSetting refuses it in a host
 	const dollar = "\ue000"
@@ -524,12 +522,9 @@ func assigns(text string, i int) bool {
 	return quote == 0 && !target && (!inCommand || declaring)
 }
 
-// safeSourced checks a file that the bash beam sources (the config, what it learned) for
-// what safeSettings doesn't read as a setting but bash would still run (#369): a name that's
-// a host's anywhere but where safeSettings read it as one (for NAME in, printf -v NAME,
-// read NAME, declare -n R=NAME, ${NAME:=...}), however it's quoted, and eval, and $'...',
-// which could spell either. A name made of other variables' values it can't see: the
-// network the tests run in is the guard for that.
+// safeSourced guards against shell commands that set a host outside a normal setting (#369).
+// Check subscripts, name references, parameter expansion, read, printf -v and eval.
+// The private network guards against names built at run time.
 func safeSourced(text string) error {
 	var b strings.Builder
 	for _, line := range shellLines(text) { // as bash reads them: no comments

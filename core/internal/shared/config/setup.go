@@ -16,9 +16,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// What beam setup saves: tvcommon.py's add_tv, add_speaker and set_tv_field. And the way back:
-// a TV is saved before it's paired (its key goes by its name), so a pairing that fails, or that
-// the user stops, has to leave everything as it was (Before).
+// Setup saves a TV before pairing because its key goes by its name.
+// Before lets setup undo that change if pairing fails or the user cancels.
 
 var hostRe = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9.:-]*$`)
 

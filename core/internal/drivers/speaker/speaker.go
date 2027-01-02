@@ -1,6 +1,5 @@
-// Package speaker is what the speaker drivers (sonos, heos, musiccast) share: an HTTP
-// transport that goes to the speaker and nowhere else, and speaker.py's own rules for an
-// address, for text a speaker sent, and for how a failure is worded.
+// Package speaker handles direct HTTP connections, address validation and replies for the Sonos, HEOS
+// and MusicCast drivers.
 package speaker
 
 import (
@@ -51,21 +50,20 @@ func Transport(ctx context.Context, dial Dial, seen *FirstLine) *http.Transport 
 		},
 		DisableKeepAlives:  true,
 		DisableCompression: true,
-		// http.client's limits: 64 KiB a header line, 100 headers; this is about the same
+		// Limit the total header size so a broken speaker cannot fill memory.
 		MaxResponseHeaderBytes: 64 << 10,
 	}
 }
 
-// FirstLine keeps the start of what a connection read: its first line is in there, when it's
-// one Python would take. It also keeps why the connection broke, which net/http words as a
-// malformed reply when it broke in the middle of a line.
+// FirstLine keeps the first status line up to StatusLineLimit. Save the underlying read error too. An
+// interrupted line can look like a malformed reply to net/http.
 type FirstLine struct {
 	mu   sync.Mutex
 	buf  []byte
 	lost error
 }
 
-// StatusLineLimit is the longest status line Python's http.client takes (its _MAXLINE).
+// StatusLineLimit bounds how much of the first line a speaker can make us save.
 const StatusLineLimit = 65536
 
 func (f *FirstLine) add(p []byte, err error) {
@@ -84,8 +82,8 @@ func (f *FirstLine) Lost() error {
 	return f.lost
 }
 
-// Line is the first line read (with its line break), as Python decodes a status line:
-// ISO-8859-1, a byte a character.
+// Line decodes the first line, including its line ending, as ISO-8859-1. Each byte maps to one
+// character.
 func (f *FirstLine) Line() string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -113,9 +111,8 @@ func (c *recordingConn) Read(p []byte) (int, error) {
 
 var hostName = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$`)
 
-// CheckHost is host as speaker.py's check_host gave it: an IP address in its usual form,
-// or a plain host name. Anything else, which could change a URL or a command line, is an
-// ErrCantDo.
+// CheckHost accepts an IP address or plain host name. Reject anything that could change the meaning of
+// a URL or a command line.
 func CheckHost(host string) (string, error) {
 	if ip, err := netip.ParseAddr(host); err == nil {
 		return ip.String(), nil
@@ -133,23 +130,21 @@ func Fail(kind error, msg string, err error) error {
 
 var errnoPrefix = lazy.Pattern(`^\[Errno -?\d+\] `)
 
-// Why is an operating system's failure as Python's OSError.strerror says it ("Connection
-// refused"); false for an error that isn't one.
+// Why returns the operating system's reason, such as "Connection refused", or false for other errors.
 func Why(err error) (string, bool) {
 	s, ok := textfmt.OSError(err)
 	return errnoPrefix.ReplaceAllString(s, ""), ok
 }
 
-// TimedOut says whether err is one Python raises as TimeoutError: a deadline, or the
-// system's own ETIMEDOUT.
+// TimedOut covers both a deadline and the system's ETIMEDOUT.
 func TimedOut(err error) bool {
 	var dns *net.DNSError
 	var ne net.Error
 	return !errors.As(err, &dns) && errors.As(err, &ne) && ne.Timeout()
 }
 
-// Port is the speaker's port= (def without one), any script's digits as Python reads them.
-// Its error is one that isn't a port.
+// Port reads port= as decimal digits from any script. Use def when it is absent and report an error
+// outside 1 through 65535.
 func Port(c device.SpeakerConfig, def int) (int, error) {
 	s := c.Field("port")
 	if s == "" {
@@ -161,9 +156,8 @@ func Port(c device.SpeakerConfig, def int) (int, error) {
 	return 0, errors.New("not a port: " + textfmt.Repr(s))
 }
 
-// JSONObject is a reply that is one JSON object, as json.loads reads its bytes: UTF-8, with
-// a byte order mark or without, and no whole number longer than Python's int() takes. nil
-// when it's anything else.
+// JSONObject accepts a single UTF-8 JSON object with an optional byte order mark. Reject integers
+// longer than textfmt.MaxIntDigits. Return nil for any invalid reply.
 func JSONObject(b []byte) *jsonv.Object {
 	b = bytes.TrimPrefix(b, []byte{0xEF, 0xBB, 0xBF})
 	if !utf8.Valid(b) {

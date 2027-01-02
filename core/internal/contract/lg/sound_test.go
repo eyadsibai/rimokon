@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 func TestSound_Volume(t *testing.T) {
@@ -154,7 +155,12 @@ func (h *home) startAsked(args ...string) *contract.Process {
 func (h *home) signal(p *contract.Process, what string, sig syscall.Signal) {
 	h.t.Helper()
 	before := p.Ended()
-	err := syscall.Kill(-p.PID(), sig)
+	var err error
+	if sig == syscall.SIGSTOP {
+		err = simkit.Stop(-p.PID())
+	} else {
+		err = syscall.Kill(-p.PID(), sig)
+	}
 	if h.afterKill != nil {
 		h.afterKill()
 	}

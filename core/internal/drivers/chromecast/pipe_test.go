@@ -175,7 +175,7 @@ func TestPipeUnreachable(t *testing.T) {
 	}
 }
 
-// What isn't a request, and what's wrong with one, in chromecast.py's words.
+// Check the error for each malformed request.
 func TestPipeBadRequests(t *testing.T) {
 	d, _ := fakeDevice(t)
 	h := start(t, d).ready()
@@ -269,7 +269,7 @@ func TestPipeLoad(t *testing.T) {
 		set(d, func() { d.LoadType, d.LoadReason = c.typ, c.reason })
 		h.says(`{"id": 3, "cmd": "load", "url": "http://h/c"}`, `{"id": 3, "error": "the Cast device refused the video (`+c.want+`)"}`)
 	}
-	// an answer that's neither a status nor a refusal is taken as done, as pychromecast took it
+	// A reply with neither a status nor a refusal counts as success.
 	set(d, func() { d.LoadType = "ERROR" })
 	h.says(`{"id": 4, "cmd": "load", "url": "http://h/c"}`, `{"id": 4, "ok": true}`)
 	// its media player doesn't open
@@ -281,8 +281,8 @@ func TestPipeLoad(t *testing.T) {
 		`{"id": 5, "error": "the Cast device didn't open its media player (Failed to execute start app CC1AD845.)"}`)
 }
 
-// A refused load leaves the device's media player ours, with no session yet: its status is
-// TRANSITIONING there (chromecast.py's test_refused).
+// A refused load leaves us in control of the player before it has a session. Its status should still
+// be TRANSITIONING.
 func TestPipeRefusedLoadStatus(t *testing.T) {
 	d, _ := fakeDevice(t)
 	set(d, func() { d.LoadType = "LOAD_FAILED" })
@@ -745,7 +745,7 @@ func TestPipeUnreachableStopsAsking(t *testing.T) {
 	castv2.EurekaHTTPPort, _ = strconv.Atoi(srv.URL[strings.LastIndex(srv.URL, ":")+1:])
 	begun := time.Now()
 	h := start(t, d)
-	// a device that takes the connection and never speaks: chromecast.py's test_silent
+	// The device accepts the connection but never replies.
 	if got := h.line(); got != `{"ready": false, "error": "can't reach the Cast device at 127.0.0.1"}` || time.Since(begun) > 3*time.Second {
 		t.Errorf("%s after %v", got, time.Since(begun))
 	}
@@ -877,8 +877,7 @@ func TestTenths(t *testing.T) {
 
 // ---------- the line protocol the tests drive the caster by ----------
 
-// pipe serves requests from in, JSON lines (Session.Do's), until it ends or ctx does: what
-// beam-core chromecast-pipe was, for the Python cast. The tests drive the caster through it.
+// pipe lets tests drive the caster with one JSON request per line until EOF or cancellation.
 func pipe(ctx context.Context, host string, in io.Reader, out io.Writer) int {
 	say := func(o *jsonv.Object) bool {
 		_, err := io.WriteString(out, jsonv.Dumps(o, true)+"\n")

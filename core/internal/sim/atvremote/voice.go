@@ -8,9 +8,8 @@ import (
 	"time"
 )
 
-// Talking to the TV, as androidtvremote2 0.3.3 does it (remote.py, voice_stream.py and remotemessage.proto,
-// https://github.com/tronikos/androidtvremote2/tree/v0.3.3/src/androidtvremote2). Nobody has held this against a
-// real TV yet (#188).
+// The voice exchange follows androidtvremote2 0.3.3. It still needs a check
+// on a real TV (#188).
 //
 // A client that asked for the voice feature in both of its setup messages presses SEARCH. The TV offers a session,
 // with its number (VoiceBegin). The client takes it with a VoiceBegin of its own, sends the sound in pieces

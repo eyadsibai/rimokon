@@ -8,7 +8,7 @@ import (
 
 // latinFold turns accented and extended Latin letters and common ligatures into plain ASCII
 // a-z so "Salon d'été" becomes "salon_d_ete" and "ﬁlm" becomes "film" instead of dropping
-// characters. Matches tvcommon._fold_latin for every Unicode code point.
+// characters.
 var latinFold = sync.OnceValue(func() map[rune]string {
 	m := map[rune]string{}
 	for plain, chars := range map[string]string{

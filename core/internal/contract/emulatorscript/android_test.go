@@ -177,8 +177,7 @@ func android(t *testing.T, emulator, sleep string, env map[string]string) *andro
 	if sleep == "" {
 		sleep, _ = exec.LookPath("sleep")
 	}
-	// A multicall sleep may reject its different executable name. The native
-	// test binary can play the same part without bringing a Python interpreter.
+	// Some builds of sleep reject an unfamiliar program name. The test binary can fill in.
 	linked := false
 	if sleep != "" {
 		if err := os.Symlink(sleep, standIn); err != nil {

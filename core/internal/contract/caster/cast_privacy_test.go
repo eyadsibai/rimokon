@@ -11,7 +11,7 @@ import (
 
 // With DEBUG lines on, casting to a Cast device leaves no media token, subtitle address,
 // YouTube video id or the media server's address in beam.log, the service's own log or
-// any command's stderr (test_cast_pipe.py's test_no_token_video_or_subtitles_in_the_log).
+// any command's stderr.
 func TestCastDeviceLogKeepsItsSecrets(t *testing.T) {
 	f, device := newCastFixture(t)
 	f.Home = f.With("BEAM_LOG_DEBUG=1")

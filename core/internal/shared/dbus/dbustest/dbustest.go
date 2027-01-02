@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 // Daemon is dbus-daemon's path, "" when this computer has none.
@@ -132,9 +134,9 @@ func escapeValue(s string) string {
 // Stop stops the bus: every connection to it ends.
 func (b *Bus) Stop() { b.stop.Do(b.end) }
 
-// Freeze stops the daemon where it is (SIGSTOP): what's sent to the bus waits, unanswered,
+// Freeze stops the daemon where it is: what's sent to the bus waits, unanswered,
 // until Thaw or Stop.
-func (b *Bus) Freeze() error { return b.cmd.Process.Signal(syscall.SIGSTOP) }
+func (b *Bus) Freeze() error { return simkit.Stop(b.cmd.Process.Pid) }
 
 // Thaw lets a frozen bus go on.
 func (b *Bus) Thaw() error { return b.cmd.Process.Signal(syscall.SIGCONT) }
