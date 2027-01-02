@@ -156,7 +156,7 @@ func (b *bridge) log(note string) { b.logSafe(note, "", note) }
 // logSafe combines a fixed message with redacted free text for stderr and the log.
 func (b *bridge) logSafe(note, safe, detail string) {
 	b.errMu.Lock()
-	fmt.Fprintln(b.o.Stderr, naming.Command()+" mpris: "+note)
+	fmt.Fprintln(b.o.Stderr, naming.Front("mpris")+note)
 	b.errMu.Unlock()
 	rimokonlog.LogSafe("mpris", "WARN", safe, detail)
 }
@@ -472,6 +472,9 @@ func (b *bridge) act(action string) {
 		}
 	}
 	if v.source == "cast" {
+		if action == "Next" && !v.canNext || action == "Previous" && !v.canPrev { // MPRIS wants no effect then
+			return
+		}
 		b.press("", b.o.Cast, castCommand[action])
 		return
 	}

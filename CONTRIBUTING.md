@@ -145,6 +145,7 @@ To add a TV or speaker driver, start from [core/DRIVERS.md](core/DRIVERS.md): th
 A few rules keep the code easy to find your way in:
 
 - A package is named for what it does. What only one package uses stays in that package, and there's no `util` package. What a second one needs goes into `core/internal/shared`.
+- Whatever goes wrong is said on the standard error in one form: `rimokon: [what it's about: ]reason`. What it's about is the name of the TV or speaker, when several are set up. A part that goes on running, such as the pipe or the page's server, says its own name after that. `naming.Front` (`core/internal/shared/naming`) makes this beginning. Leave a device's address out, unless the person typed it or needs it, as in `rimokon setup`: people copy messages into reports and pictures. [A test](core/internal/contract/refusals/which_device_test.go) asks a device of each kind.
 - The commands import a driver only to register it. An error that a command has to recognise is one of `core/internal/device`, for every kind of TV.
 - A comment says what the code does, and why. Rimokon took over from older programs in Python and bash, which are gone, so "as the old one did" explains nothing. When something odd is there only for compatibility, say for whom: "kept for scripts that read it".
 
@@ -224,7 +225,7 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 | `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
 | `go` | `contracts` and `rest` 12–17 min each |
 | `e2e` | 10–15 min |
-| `nix-checks` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs. Both checks ran on one machine then |
+| `nix-checks` | `rimokon-core` 31 min, `rimokon` 25 min ([on 2 January 2027](https://github.com/eyadsibai/rimokon/actions/runs/53342636162), since each has a machine of its own). Both together 33–44 min in the seven runs, and 1 min when the cache had that commit's results |
 | `release-arm64` | 18–19 min, before its contracts ran side by side |
 | `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
 | `macos-contract-go` | 21–27 min per shard |

@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -309,7 +308,7 @@ func TestLimitedAndDisabledControlsRefuseClearly(t *testing.T) {
 	h.Run("rimokon", "tv", "status").WantMatch(1, "", `rimokon: .*Control by mobile apps.*\n`)
 }
 
-func TestUnreachableNamesSelectedHost(t *testing.T) {
+func TestUnreachable(t *testing.T) {
 	// Reserve a loopback port throughout the command but do not listen for HTTP.
 	h := newTV(t)
 	listener, err := net.Listen("tcp", net.JoinHostPort(h.sim.Host(), "0"))
@@ -319,7 +318,7 @@ func TestUnreachableNamesSelectedHost(t *testing.T) {
 	defer listener.Close()
 	port := listener.Addr().(*net.TCPAddr).Port
 	h.ConfigTOML(fmt.Sprintf("[tv.living]\nkind='roku'\nhost='%s'\napi_port=%d\n", h.sim.Host(), port))
-	h.Run("rimokon", "tv", "status").WantMatch(1, "", `rimokon: .*`+regexp.QuoteMeta(h.sim.Host())+`.*\n`)
+	h.Run("rimokon", "tv", "status").Want(1, "", "rimokon: the Roku didn't answer\n")
 }
 
 func TestPipeTextDeletionAndWake(t *testing.T) {

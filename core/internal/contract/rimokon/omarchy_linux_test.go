@@ -634,7 +634,7 @@ func TestOmarchy_Words(t *testing.T) {
 	h := newDesk(t)
 	const usage = "usage: rimokon omarchy [status [widget] [menu] [windows] [keys]]\n       rimokon omarchy install [widget] [menu] [windows] [keys] [--yes] [--print]\n       rimokon omarchy remove [widget] [menu] [windows] [keys] [--yes]\n"
 	for _, line := range []string{"omarchy instal", "omarchy install bar", "omarchy status bar", "omarchy status --yes", "omarchy remove --print", "omarchy --yes"} {
-		h.Beam(strings.Fields(line)...).Want(2, "", usage)
+		h.Beam(strings.Fields(line)...).Want(2, "", "beam: "+usage)
 	}
 	if r := h.Beam("omarchy", "--help"); r.Code != 0 || !strings.Contains(r.Out, "rimokon omarchy install") {
 		t.Errorf("%+v", r)

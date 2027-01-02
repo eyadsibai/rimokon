@@ -59,6 +59,19 @@ func TestAQueueThatWaitedStaysOnItsTV(t *testing.T) {
 	}
 }
 
+// Previous begins the queue's first video if that one waits: there's none before it, and the TV has nothing of it yet.
+func TestPreviousForTheFirstVideoThatWaits(t *testing.T) {
+	k, tv := shortOne(t, "a.mp4", "b.mp4")
+	k.do("remove", nil, "1")
+	k.is("paused", "")
+	k.do("prev", on("192.0.2.2"))
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	if tv.last.title != "b.mp4" || k.tv.name != "tv1" {
+		t.Errorf("%s has %q", k.tv.name, tv.last.title)
+	}
+}
+
 func TestAnAddToAQueueThatWaitedOnlyAdds(t *testing.T) {
 	k, tv := shortOne(t, "a.mp4", "b.mp4")
 	k.again()

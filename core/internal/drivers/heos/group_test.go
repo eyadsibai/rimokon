@@ -96,7 +96,7 @@ func TestWhatItSaysOfItsGroups(t *testing.T) {
 		{"a player with no name", groups("group/get_groups", group(member("1", "leader")+","+member("3", "member"))), []string{"3"}, ""},
 		{"one it isn't in", groups("group/get_groups", group(member("2", "leader")+","+member("3", "member"))), nil, ""},
 		{"one with odd players", groups("group/get_groups", `, "payload": [{"players": [1, {"pid": "x"}, {"pid": 1}]}, 5, {}]`), nil, ""},
-		{"no list", groups("group/get_groups", `, "payload": "none"`), nil, "127.0.0.1 answered get_groups with no list of groups"},
+		{"no list", groups("group/get_groups", `, "payload": "none"`), nil, "the HEOS speaker answered get_groups with no list of groups"},
 	} {
 		s := serve(t, map[string]string{"get_players": players, "heos://group/get_groups": c.answer})
 		den := &Speaker{info: device.Info{Kind: "heos", Name: "den", Host: "127.0.0.1"}, host: "127.0.0.1", port: s.port}
@@ -117,7 +117,7 @@ func TestWhatItSaysOfAChange(t *testing.T) {
 		`{"name": "Den", "pid": 1, "ip": "127.0.0.1"}, {"name": "Kitchen", "pid": 2, "ip": "192.0.2.2"}]}` + "\r\n"
 	for message, fails := range map[string]string{
 		"gid=2&name=a%26b&pid=2, 1": "", "gid=2&pid=2,1": "", "gid=2&pid=2": "den said yes, and it still isn't with kitchen",
-		"gid=2": "127.0.0.1 answered set_group without its players",
+		"gid=2": "the HEOS speaker answered set_group without its players",
 	} {
 		s := serve(t, map[string]string{"get_players": players, "heos://group/get_groups": `{"heos": {"command": "player/get_groups", "result": "success", "message": ""}}` + "\r\n",
 			"heos://group/set_group": `{"heos": {"command": "player/set_group ", "result": "success", "message": "command under process&pid=2,1"}}` + "\r\n" +

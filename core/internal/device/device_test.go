@@ -13,7 +13,7 @@ import (
 
 func TestErrorsAreTyped(t *testing.T) {
 	under := errors.New("connection refused")
-	err := fmt.Errorf("status: %w", Wrap(ErrUnreachable, "TV at 192.0.2.5 not reachable", under))
+	err := fmt.Errorf("status: %w", Wrap(ErrUnreachable, "TV not reachable", under))
 	if !errors.Is(err, ErrUnreachable) || errors.Is(err, ErrOff) {
 		t.Error("errors.Is doesn't follow the kind")
 	}
@@ -27,7 +27,7 @@ func TestErrorsAreTyped(t *testing.T) {
 		t.Error("KindOf")
 	}
 	var de *Error
-	if !errors.As(err, &de) || de.Error() != "TV at 192.0.2.5 not reachable" {
+	if !errors.As(err, &de) || de.Error() != "TV not reachable" {
 		t.Errorf("message: %v", de)
 	}
 	for _, c := range []struct {

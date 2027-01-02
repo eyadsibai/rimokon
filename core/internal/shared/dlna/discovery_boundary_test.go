@@ -87,7 +87,7 @@ func TestFindServiceRejectsADescriptionOutsideTheTV(t *testing.T) {
 				return err
 			})
 			got, err := findService(context.Background(), host, AVT, 0)
-			want := "the TV's description URL isn't on " + host + ": " + location
+			const want = "the TV gave a description URL that isn't its own"
 			if got != "" || err == nil || err.Error() != want {
 				t.Errorf("findService got %q, %v; want %q", got, err, want)
 			}

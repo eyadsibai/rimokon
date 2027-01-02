@@ -64,12 +64,12 @@ func wanted(t *testing.T, got []any, want string) {
 // On all TVs is pressed: the link goes to every TV, and the box is free for the next. It's there for two TVs that can
 // take the link: a YouTube link opens in the app of one that takes no video. Beside it stands that they aren't in step.
 func TestPage_ALinkOnAllTVs(t *testing.T) {
-	code := pageSection(t, pageText(t), "// ---- pasted links:", "async function search()")
+	code := inWords(t) + pageSection(t, pageText(t), "// ---- pasted links:", "async function search()")
 	wanted(t, inNode(t, `
 class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener(what, done) { this[what] = done; } setAttribute() {} }
 const all = {}, $ = (id) => all[id] ??= new E();
 let lastStart = 0;
-const demo = false, inTurn = () => {}, search = () => {}, out = [], asked = [], said = [], toast = (m) => said.push(m);
+const demo = false, inTurn = () => {}, search = () => {}, out = [], asked = [], told = [], toast = (m) => told.push(m);
 let state = null, answer = { ok: true };
 const act = async (action, body) => { asked.push([action, body]); return answer; };
 `+code+`
@@ -91,9 +91,9 @@ out.push(offers(video, roku, roku));
   offers(film, lg, lg);
   await $("do-link-all").click();
   out.push(asked.splice(0), $("text").value);
-  Object.defineProperty(globalThis, "navigator", { value: { language: "ar-SA" }, configurable: true });
+  language = "ar";
   offers(film, lg, lg);
-  out.push($("all-note").textContent, said);
+  out.push($("all-note").textContent, told);
   console.log(JSON.stringify(out));
 })();
 `), `[[false, true, false, false], [true, true], [false, false], [true, true],

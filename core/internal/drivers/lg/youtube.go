@@ -433,15 +433,20 @@ var (
 	}
 )
 
-// youtubeTVOn checks whether the TV needs waking. Quick Start+ keeps SSAP listening even in standby.
-// If only SSAP answers, check the power state. When the state is unknown, retry DIAL before trying to
-// wake the TV (#148).
+// youtubeTVOn checks whether the TV needs waking. Quick Start+ keeps SSAP listening even in standby, and
+// on a real LG DIAL too: a video (foreground) asks for the power state as well, and a search does so on its
+// own connection (wakeFromStandby). If only SSAP answers, check the power state. When the state is unknown,
+// retry DIAL before trying to wake the TV (#148).
 func (d *Driver) youtubeTVOn(ctx context.Context, host string, foreground bool) (bool, string) {
 	if _, _, err := dialYoutubeContext(ctx, host, 5*time.Second); err == nil {
-		if foreground {
-			return true, peekApp(ctx, d.conf, host)
+		if !foreground {
+			return true, ""
 		}
-		return true, ""
+		power, app := peekPower(ctx, d.conf, host, d.port, true)
+		if power == activeStandby {
+			return false, ""
+		}
+		return true, app
 	}
 	if ctx.Err() != nil || !discover.Knock(host, d.port, 700*time.Millisecond) {
 		return false, ""
@@ -473,13 +478,13 @@ func (d *Driver) awaitYoutubeTV(ctx context.Context, host string, foreground boo
 	})
 }
 
-// wokenUp says whether a TV that was woken is on: DIAL answering, which playing a video needs.
-// A search (not foreground) needs only SSAP, and a TV that may not DIAL once it's on (the
-// Quick Start+ kind youtubeTVOn tells of) is on once its power state says so, Active
-// Standby not.
+// wokenUp says whether a TV that was woken is on: DIAL answering, which playing a video needs, and its power
+// state not Active Standby. A search (not foreground) needs only SSAP, and a TV that may not DIAL once it's on
+// (the Quick Start+ kind youtubeTVOn tells of) is on once its power state says so.
 func (d *Driver) wokenUp(ctx context.Context, host string, foreground bool) bool {
 	if _, _, err := dialYoutubeContext(ctx, host, 5*time.Second); err == nil {
-		return true
+		power, _ := peekPower(ctx, d.conf, host, d.port, false)
+		return power != activeStandby
 	}
 	if foreground || ctx.Err() != nil || !discover.Knock(host, d.port, 700*time.Millisecond) {
 		return false
@@ -510,7 +515,7 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 		return err
 	}
 	if c.elsewhere() {
-		return wakeOverrideError(host)
+		return errWakeOverride
 	}
 	if route.Remote(host) {
 		return route.ErrWake

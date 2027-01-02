@@ -56,7 +56,7 @@ func TestStatus_TheTVOff(t *testing.T) {
 	// beam status exits 0 even then (the TV's own status would exit 1)
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	h.Beam("status").WantMatch(0, "", unreachable(h.host))
+	h.Beam("status").WantMatch(0, "", unreachable)
 }
 
 func TestStatus_ATVThatForgotTheKeyAsksAgain(t *testing.T) {

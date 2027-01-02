@@ -157,7 +157,7 @@ func moveWithNotice(t *testing.T, from, to string, off, ad bool) (string, error)
 	said, err := b.moveApp(t.Context(), from, to, off)
 	want := ""
 	if ad {
-		want = "An ad plays on bed first; living goes on until the video starts.\n"
+		want = "rimokon: an ad plays on bed first; living goes on until the video starts\n"
 	}
 	if out.Len() != 0 || errs.String() != want {
 		t.Errorf("stdout %q, stderr %q; want an empty stdout and stderr %q", out.String(), errs.String(), want)
@@ -612,7 +612,7 @@ func TestMoveYouTubeSaysWhatItWaitsFor(t *testing.T) {
 	rooms(t, device.Kind{Remote: true, YouTube: true}, device.Kind{YouTube: true}, living, bed, false)
 	var out, errs bytes.Buffer
 	_, err := (&beam{stdout: &out, stderr: &errs}).moveApp(t.Context(), "living", "bed", false)
-	if want := "bed: " + youtube.Waking + "\nbed: " + youtube.Waiting + "\n"; err != nil || out.Len() != 0 || errs.String() != want {
+	if want := "rimokon: bed: " + youtube.Waking + "\nrimokon: bed: " + youtube.Waiting + "\n"; err != nil || out.Len() != 0 || errs.String() != want {
 		t.Errorf("%v, stdout %q, stderr %q; want %q there", err, out.String(), errs.String(), want)
 	}
 }
@@ -640,7 +640,7 @@ func TestMoveYouTubeAdWait(t *testing.T) {
 				if !errors.Is(err, context.Canceled) || len(living.log) != 0 || len(bed.log) != 1 {
 					t.Fatalf("cancel during ad: %v, actions %v and %v", err, living.log, bed.log)
 				}
-			} else if err != nil || !slices.Equal(living.log, []string{"pause", "off"}) || strings.Count(lines.String(), "An ad plays on bed") != 1 {
+			} else if err != nil || !slices.Equal(living.log, []string{"pause", "off"}) || strings.Count(lines.String(), "an ad plays on bed") != 1 {
 				t.Fatalf("after two ad reports: %v, actions %v, notice %q", err, living.log, lines.String())
 			}
 		})

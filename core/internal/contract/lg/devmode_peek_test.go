@@ -10,8 +10,8 @@ import (
 )
 
 const (
-	peeking = "watching the TV; close the window or press Ctrl+C to stop\n"
-	black   = "note: the screenshot is black: the TV hides protected video (Netflix, Prime Video, live TV, HDMI inputs) from screenshots\n"
+	peeking = "beam: watching the TV; close the window or press Ctrl+C to stop\n"
+	black   = "beam: the screenshot is black: the TV hides protected video (Netflix, Prime Video, live TV, HDMI inputs) from screenshots\n"
 )
 
 func TestPeek_ReadsTheIntervalAsPythonDoes(t *testing.T) {

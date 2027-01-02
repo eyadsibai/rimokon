@@ -287,7 +287,7 @@ func (b *beam) offerSpeakers(ctx context.Context, names []string) (tvs []string,
 	return names, nil
 }
 
-// offerSpeaker asks which speaker plays a TV's sound, when it has none.
+// offerSpeaker asks which speaker plays a TV's sound, when its config doesn't say. An empty one there says that it's the TV.
 func (b *beam) offerSpeaker(ctx context.Context, tvName string) error {
 	s, err := config.Settings()
 	if err != nil {
@@ -296,7 +296,7 @@ func (b *beam) offerSpeaker(ctx context.Context, tvName string) error {
 	names, speakers := config.Speakers(s)
 	_, tvs := config.TVs(s)
 	tv := tvs[tvName]
-	if len(names) == 0 || tv == nil || config.LinkedSpeaker(tv) != "" {
+	if len(names) == 0 || tv == nil || tv.Has("speaker") {
 		return nil
 	}
 	pick := names[0]

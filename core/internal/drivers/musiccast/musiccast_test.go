@@ -213,8 +213,8 @@ func TestRange(t *testing.T) {
 		v, err := sp.Volume(ctx)
 		set := sp.SetVolume(ctx, device.VolumeChange{To: 33})
 		if c.set33 == "" {
-			wantErr(t, err, device.ErrBadReply, "127.0.0.1 didn't say its volume range (MusicCast)")
-			wantErr(t, set, device.ErrBadReply, "127.0.0.1 didn't say its volume range (MusicCast)")
+			wantErr(t, err, device.ErrBadReply, "the MusicCast speaker didn't say its volume range")
+			wantErr(t, set, device.ErrBadReply, "the MusicCast speaker didn't say its volume range")
 			continue
 		}
 		said := s.said()
@@ -237,7 +237,7 @@ func TestRange(t *testing.T) {
 	// numbers no float holds: refused, as nothing can be worked out from them
 	s := serve(t, map[string]string{"main/getStatus": status(`, "volume": 1, "max_volume": 1` + strings.Repeat("0", 400)), "system/getFeatures": status("")})
 	_, err := open(t, "127.0.0.1", s.port, "").Volume(ctx)
-	wantErr(t, err, device.ErrBadReply, "127.0.0.1 didn't say its volume range (MusicCast)")
+	wantErr(t, err, device.ErrBadReply, "the MusicCast speaker didn't say its volume range")
 }
 
 // An app's startup volume is that one or none: nothing is sent for a level that the speaker hasn't got (#789).
@@ -267,7 +267,7 @@ func TestRefusedOnTheWay(t *testing.T) {
 		for _, c := range []device.VolumeChange{{To: 5}, {Step: 5}} {
 			s := serve(t, replies)
 			wantErr(t, open(t, "127.0.0.1", s.port, "").SetVolume(context.Background(), c), device.ErrRefused,
-				"127.0.0.1 refused "+at+" (MusicCast response_code 3)")
+				"the MusicCast speaker refused "+at+" (response_code 3)")
 			if said := s.said(); said[len(said)-1] != at {
 				t.Errorf("%q", said)
 			}
@@ -279,29 +279,29 @@ func TestOddAnswers(t *testing.T) {
 	ctx := context.Background()
 	good := features(`"max": 100`)
 	for _, c := range []struct{ status, features, want string }{
-		{status(""), good, "answered getStatus without a volume (MusicCast)"},
-		{status(`, "volume": true`), good, "answered getStatus without a volume (MusicCast)"},
-		{status(`, "volume": "5"`), good, "answered getStatus without a volume (MusicCast)"},
-		{status(`, "volume": 1` + strings.Repeat("0", 400)), good, "answered getStatus without a volume (MusicCast)"},
-		{status(`, "volume": 5`), status(`, "zone": {}`), "answered getFeatures with a zone that isn't a list (MusicCast)"},
-		{status(`, "volume": 5`), status(`, "zone": [{"id": "main", "range_step": 5}]`), "answered getFeatures with a range_step that isn't a list (MusicCast)"},
-		{status(`, "volume": 5`), status(`, "zone": null`), "didn't say its volume range (MusicCast)"},
-		{ok(`{}`), good, "answered something that isn't MusicCast"},
-		{ok(`{"response_code": 0.0}`), good, "answered something that isn't MusicCast"},
-		{ok(`[]`), good, "answered something that isn't MusicCast"},
-		{ok("{\"response_code\": 0, \"a\": \"\xff\"}"), good, "answered something that isn't MusicCast"},
+		{status(""), good, "the MusicCast speaker answered getStatus without a volume"},
+		{status(`, "volume": true`), good, "the MusicCast speaker answered getStatus without a volume"},
+		{status(`, "volume": "5"`), good, "the MusicCast speaker answered getStatus without a volume"},
+		{status(`, "volume": 1` + strings.Repeat("0", 400)), good, "the MusicCast speaker answered getStatus without a volume"},
+		{status(`, "volume": 5`), status(`, "zone": {}`), "the MusicCast speaker answered getFeatures with a zone that isn't a list"},
+		{status(`, "volume": 5`), status(`, "zone": [{"id": "main", "range_step": 5}]`), "the MusicCast speaker answered getFeatures with a range_step that isn't a list"},
+		{status(`, "volume": 5`), status(`, "zone": null`), "the MusicCast speaker didn't say its volume range"},
+		{ok(`{}`), good, "the speaker answered something that isn't MusicCast"},
+		{ok(`{"response_code": 0.0}`), good, "the speaker answered something that isn't MusicCast"},
+		{ok(`[]`), good, "the speaker answered something that isn't MusicCast"},
+		{ok("{\"response_code\": 0, \"a\": \"\xff\"}"), good, "the speaker answered something that isn't MusicCast"},
 	} {
 		s := serve(t, map[string]string{"main/getStatus": c.status, "system/getFeatures": c.features})
 		_, err := open(t, "127.0.0.1", s.port, "").Volume(ctx)
-		wantErr(t, err, device.ErrBadReply, "127.0.0.1 "+c.want)
+		wantErr(t, err, device.ErrBadReply, c.want)
 	}
 }
 
 // Check the reason given when a request fails.
 func TestHTTP(t *testing.T) {
 	body := `{"response_code": 0}`
-	odd := "127.0.0.1 answered something that isn't MusicCast"
-	cant := "can't reach 127.0.0.1 (MusicCast): "
+	odd := "the speaker answered something that isn't MusicCast"
+	cant := "can't reach the MusicCast speaker: "
 	tooLong := strings.Repeat(" ", maxReply+1-len(body)) + body
 	for _, c := range []struct {
 		name, reply string
@@ -313,11 +313,11 @@ func TestHTTP(t *testing.T) {
 		{"shorter than it said", "HTTP/1.1 200 OK\r\nContent-Length: 900\r\n\r\n" + body, nil, ""},
 		{"cut by its length", "HTTP/1.1 200 OK\r\nContent-Length: 9\r\n\r\n" + body, device.ErrBadReply, odd},
 		{"at the limit", ok(tooLong[1:]), nil, ""},
-		{"past the limit", ok(tooLong), device.ErrBadReply, "127.0.0.1 sent an answer that's too long (MusicCast)"},
-		{"404", "HTTP/1.1 404 \x1b[2J\r\n\r\n", device.ErrRefused, "127.0.0.1 answered HTTP 404 (MusicCast)"},
-		{"a redirect", "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\n\r\n", device.ErrRefused, "127.0.0.1 answered HTTP 302 (MusicCast)"},
-		{"refused", ok(`{"response_code": 4}`), device.ErrRefused, "127.0.0.1 refused main/setMute (MusicCast response_code 4)"},
-		{"true", ok(`{"response_code": true}`), device.ErrRefused, "127.0.0.1 refused main/setMute (MusicCast response_code True)"},
+		{"past the limit", ok(tooLong), device.ErrBadReply, "the MusicCast speaker sent an answer that's too long"},
+		{"404", "HTTP/1.1 404 \x1b[2J\r\n\r\n", device.ErrRefused, "the MusicCast speaker answered HTTP 404"},
+		{"a redirect", "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:1/\r\n\r\n", device.ErrRefused, "the MusicCast speaker answered HTTP 302"},
+		{"refused", ok(`{"response_code": 4}`), device.ErrRefused, "the MusicCast speaker refused main/setMute (response_code 4)"},
+		{"true", ok(`{"response_code": true}`), device.ErrRefused, "the MusicCast speaker refused main/setMute (response_code True)"},
 		{"false", ok(`{"response_code": false}`), nil, ""},
 		{"hang up", "", device.ErrNoAnswer, cant + "Remote end closed connection without response"},
 		{"not HTTP", "ICY \x1b[2J 200\r\n\r\n", device.ErrNoAnswer, cant + "ICY [2J 200"},
@@ -357,24 +357,24 @@ func TestNoAnswer(t *testing.T) {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	l.Close()
-	wantErr(t, open(t, "127.0.0.1", port, "").Mute(ctx, true), device.ErrNoAnswer, "can't reach 127.0.0.1 (MusicCast): Connection refused")
+	wantErr(t, open(t, "127.0.0.1", port, "").Mute(ctx, true), device.ErrNoAnswer, "can't reach the MusicCast speaker: Connection refused")
 
 	was := dial
 	defer func() { dial = was }()
 	dial = func(context.Context, string, string) (net.Conn, error) {
 		return nil, &net.OpError{Op: "dial", Err: os.NewSyscallError("connect", syscall.ETIMEDOUT)}
 	}
-	wantErr(t, open(t, "127.0.0.1", port, "").Mute(ctx, true), device.ErrNoAnswer, "127.0.0.1 didn't answer in time (MusicCast)")
+	wantErr(t, open(t, "127.0.0.1", port, "").Mute(ctx, true), device.ErrNoAnswer, "the MusicCast speaker didn't answer in time")
 	dial = was
 
 	// a connection that breaks in the middle of an answer
 	s := serve(t, map[string]string{"main/setMute": "HTTP/1.1 200 OK\r\nContent-Length: 900\r\n\r\n{\"response_code\": 0}<reset>"})
-	wantErr(t, open(t, "127.0.0.1", s.port, "").Mute(ctx, true), device.ErrNoAnswer, "can't reach 127.0.0.1 (MusicCast): Connection reset by peer")
+	wantErr(t, open(t, "127.0.0.1", s.port, "").Mute(ctx, true), device.ErrNoAnswer, "can't reach the MusicCast speaker: Connection reset by peer")
 
 	// and in the middle of its first line or its headers, which quote the speaker
 	for _, cut := range []string{"garbage SECRET", "HTTP/1.1 2", "HTTP/1.1 200 OK\r\nX: SECRET"} {
 		s := serve(t, map[string]string{"main/setMute": cut + "<reset>"})
-		wantErr(t, open(t, "127.0.0.1", s.port, "").Mute(ctx, true), device.ErrNoAnswer, "can't reach 127.0.0.1 (MusicCast): Connection reset by peer")
+		wantErr(t, open(t, "127.0.0.1", s.port, "").Mute(ctx, true), device.ErrNoAnswer, "can't reach the MusicCast speaker: Connection reset by peer")
 	}
 
 	// the deadline is for all the requests together, and for a body that never ends
@@ -383,7 +383,7 @@ func TestNoAnswer(t *testing.T) {
 		replies := map[string]string{"main/getStatus": status(`, "volume": 5`), "system/getFeatures": features(`"max": 100`)}
 		replies[hung] = "<hang>"
 		s := serve(t, replies)
-		wantErr(t, open(t, "127.0.0.1", s.port, "").SetVolume(ctx, device.VolumeChange{To: 5}), device.ErrNoAnswer, "127.0.0.1 didn't answer in time (MusicCast)")
+		wantErr(t, open(t, "127.0.0.1", s.port, "").SetVolume(ctx, device.VolumeChange{To: 5}), device.ErrNoAnswer, "the MusicCast speaker didn't answer in time")
 	}
 }
 
@@ -392,14 +392,14 @@ func TestOneDeadlineForTheWholeCommand(t *testing.T) {
 	patient(t, 500*time.Millisecond)
 	s := serve(t, map[string]string{"main/getStatus": "<slow>" + status(`, "volume": 5`), "system/getFeatures": "<slow>" + features(`"max": 100`)})
 	_, err := open(t, "127.0.0.1", s.port, "").Volume(context.Background())
-	wantErr(t, err, device.ErrNoAnswer, "127.0.0.1 didn't answer in time (MusicCast)")
+	wantErr(t, err, device.ErrNoAnswer, "the MusicCast speaker didn't answer in time")
 }
 
 // A reply with no end is given up on at the size limit, not at the deadline.
 func TestEndlessReply(t *testing.T) {
 	s := serve(t, map[string]string{"main/setMute": "HTTP/1.1 200 OK\r\n\r\n<endless>"})
 	start := time.Now()
-	wantErr(t, open(t, "127.0.0.1", s.port, "").Mute(context.Background(), true), device.ErrBadReply, "127.0.0.1 sent an answer that's too long (MusicCast)")
+	wantErr(t, open(t, "127.0.0.1", s.port, "").Mute(context.Background(), true), device.ErrBadReply, "the MusicCast speaker sent an answer that's too long")
 	if took := time.Since(start); took > timeout/2 {
 		t.Errorf("after %v", took)
 	}
@@ -410,7 +410,7 @@ func TestCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
 	start := time.Now()
-	if err := open(t, "127.0.0.1", s.port, "").Mute(ctx, true); !errors.Is(err, context.Canceled) || err.Error() != "127.0.0.1 didn't answer in time (MusicCast)" || time.Since(start) > 2*time.Second {
+	if err := open(t, "127.0.0.1", s.port, "").Mute(ctx, true); !errors.Is(err, context.Canceled) || err.Error() != "the MusicCast speaker didn't answer in time" || time.Since(start) > 2*time.Second {
 		t.Errorf("%v after %v", err, time.Since(start))
 	}
 }
@@ -493,7 +493,7 @@ func TestStatus(t *testing.T) {
 	}
 	s = serve(t, map[string]string{"main/getStatus": status(`, "volume": 50, "mute": 1`), "system/getFeatures": features(`"max": 100`)})
 	_, err = open(t, "127.0.0.1", s.port, "").Status(ctx)
-	wantErr(t, err, device.ErrBadReply, "127.0.0.1 answered getStatus without its mute (MusicCast)")
+	wantErr(t, err, device.ErrBadReply, "the MusicCast speaker answered getStatus without its mute")
 }
 
 // Ask separately for mute and for the current track.
@@ -509,7 +509,7 @@ func TestReads(t *testing.T) {
 	s := serve(t, map[string]string{"main/getStatus": status("")})
 	sp := reader(open(t, "127.0.0.1", s.port, ""))
 	_, err := sp.Muted(ctx)
-	wantErr(t, err, device.ErrBadReply, "127.0.0.1 answered getStatus without its mute (MusicCast)")
+	wantErr(t, err, device.ErrBadReply, "the MusicCast speaker answered getStatus without its mute")
 	s = serve(t, map[string]string{"main/getStatus": "not json"})
 	_, err = reader(open(t, "127.0.0.1", s.port, "")).Muted(ctx)
 	if !errors.Is(err, device.ErrNoAnswer) {

@@ -84,7 +84,7 @@ func TestSound_Unreachable(t *testing.T) {
 	h.sim.Set(map[string]any{"refuse": true})
 	h.Beam("vol", "loud").Want(2, "", badVolume) // (a mistake in the command, whether the device answers or not)
 	for _, args := range [][]string{{"vol"}, {"vol", "20"}, {"mute"}, {"unmute"}} {
-		h.Beam(args...).Want(1, "", unreachable(h.sim.Host()))
+		h.Beam(args...).Want(1, "", unreachable)
 	}
 }
 

@@ -156,18 +156,11 @@ func Staggered[C Conn](parent context.Context, open func(ctx context.Context) (C
 	}
 }
 
-// Describe names the address and port that failed, with the system's error number.
-func Describe(err error, host string, port int) string {
+// Describe is why a connection failed, with the system's error number and without the address.
+func Describe(err error) string {
 	var te TimeoutError
 	if errors.As(err, &te) {
 		return te.Msg
-	}
-	var op *net.OpError
-	if errors.As(err, &op) && op.Op == "dial" {
-		var errno syscall.Errno
-		if errors.As(err, &errno) {
-			return fmt.Sprintf("[Errno %d] Connect call failed (%s, %d)", int(errno), py.Repr(host), port)
-		}
 	}
 	if s, ok := py.OSError(err); ok {
 		return s

@@ -381,13 +381,13 @@ func TestWake_HomeAssistantsOn(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			h := asleep(t, kind, "")
 			h.shared(`{"kind":"tv","name":"den"}`)
-			h.uses("power", "ON", 4).WantMatch(0, woken, `(rimokon|beam) mqtt: connected, sharing den\n`)
+			h.uses("power", "ON", 4).WantMatch(0, woken, `(rimokon|beam): mqtt: connected, sharing den\n`)
 		})
 	}
 	t.Run("in a scene", func(t *testing.T) {
 		h := asleep(t, "lg", "")
 		h.inAScene("on")
-		h.uses("activate", "PRESS", 4).WantMatch(0, woken, `(rimokon|beam) mqtt: connected, sharing den, evening\n`)
+		h.uses("activate", "PRESS", 4).WantMatch(0, woken, `(rimokon|beam): mqtt: connected, sharing den, evening\n`)
 	})
 }
 
@@ -435,13 +435,13 @@ func TestWake_NoneWithDiscoveryOff(t *testing.T) {
 		h := asleep(t, "lg", discoveryOff)
 		h.shared(`{"kind":"tv","name":"den"}`)
 		h.uses("power", "ON", 0).
-			WantMatch(0, "", `(rimokon|beam) mqtt: connected, sharing den\n(rimokon|beam) mqtt: `+why+`: den power\n`)
+			WantMatch(0, "", `(rimokon|beam): mqtt: connected, sharing den\n(rimokon|beam): mqtt: `+why+`: den power\n`)
 	})
 	t.Run("from a scene of Home Assistant's", func(t *testing.T) {
 		h := asleep(t, "lg", discoveryOff)
 		h.inAScene("on")
 		h.uses("activate", "PRESS", 0).
-			WantMatch(0, "", `(rimokon|beam) mqtt: connected, sharing den, evening\n(rimokon|beam) mqtt: `+why+`: evening activate\n`)
+			WantMatch(0, "", `(rimokon|beam): mqtt: connected, sharing den, evening\n(rimokon|beam): mqtt: `+why+`: evening activate\n`)
 	})
 }
 
@@ -461,7 +461,7 @@ func TestWake_OnlyForOn(t *testing.T) {
 			h := asleep(t, kind, clip)
 			h.inAScene("show clip")
 			h.uses("activate", "PRESS", 0).
-				WantMatch(0, "", `(rimokon|beam) mqtt: connected, sharing den, evening\n(rimokon|beam) mqtt: refused command: evening activate\n`)
+				WantMatch(0, "", `(rimokon|beam): mqtt: connected, sharing den, evening\n(rimokon|beam): mqtt: refused command: evening activate\n`)
 		})
 	}
 }

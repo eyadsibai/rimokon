@@ -223,13 +223,11 @@ func name(args []string) string { return strings.Join(args, " ") }
 
 // Words beam says in more than one test.
 
-func notReachable(host string) string {
-	return "beam: TV at " + host + " not reachable. Is it on? Try: rimokon on\n"
-}
+const notReachable = "beam: TV not reachable. Is it on? Try: rimokon on\n"
 
 // didntTake is a pattern: why is one for the reason.
-func didntTake(host, why string) string {
-	return `beam: TV at ` + regexp.QuoteMeta(host) + ` didn't take the key press \(` + why + `\)\. Is it on and paired\?\n`
+func didntTake(why string) string {
+	return `beam: the TV didn't take the key press \(` + why + `\)\. Is it on and paired\?\n`
 }
 
 // deviceList is where the TV has the computers it was asked about: one that it was told No to stays refused there.

@@ -25,6 +25,9 @@ const offTheList = "remove Beam from the TV's Settings > General or Connection >
 
 const forgetBeam = offTheList + ", then pair again. Deleting Rimokon's token doesn't clear that list."
 
+// notOn is said when nothing at the address, the TV's own or the one given, is a Samsung TV that's on.
+const notOn = "no Samsung TV that's on answers at the address"
+
 // Pair checks REST and asks the user to accept the prompt on the TV. A separate file holds the new
 // token until the TV accepts. A failed attempt preserves the old token. A successful pairing without a
 // token removes the old one.
@@ -36,7 +39,7 @@ func (d *Driver) Pair(ctx context.Context, out io.Writer) (string, error) {
 	d.tighten()
 	in, ok := d.deviceInfo(ctx, h, 3*time.Second)
 	if !ok {
-		return "", device.Errorf(device.ErrUnreachable, h+" doesn't look like a Samsung TV that's on")
+		return "", device.Errorf(device.ErrUnreachable, notOn)
 	}
 	token, err := d.tokenFile()
 	if err != nil {
@@ -82,7 +85,7 @@ func (d *Driver) pairAt(ctx context.Context, addr string, out io.Writer) (string
 	d.tighten()
 	in, ok := d.deviceInfo(ctx, addr, 3*time.Second)
 	if !ok || !in.described || !poweredOn(in.dev) {
-		return "", device.Wrap(device.ErrUnreachable, addr+" doesn't look like a Samsung TV that's on", in.standby())
+		return "", device.Wrap(device.ErrUnreachable, notOn, in.standby())
 	}
 	name, err := config.NameFor("samsung", addr, d.name)
 	if err != nil {

@@ -102,13 +102,13 @@ func (d *Driver) cant(err error, host string) error {
 	case errors.As(err, &mine):
 		return err
 	case errors.Is(err, adb.ErrOff):
-		return device.Wrap(device.ErrUnreachable, route.Lost(host, "ADB debugging is off on the Fire TV at "+host+
-			" (or that isn't the Fire TV any more). Turn it on there: "+debuggingAt), err)
+		return device.Wrap(device.ErrUnreachable, route.Lost(host, "ADB debugging is off on the Fire TV "+
+			"(or that isn't the Fire TV any more). Turn it on there: "+debuggingAt), err)
 	case errors.Is(err, adb.ErrWireless):
 		return device.Wrap(device.ErrCantDo, "that is the port of the TV's wireless debugging, which Rimokon doesn't use. "+
 			"Turn on ADB debugging there ("+debuggingAt+"), and take api_port out of its settings", err)
 	case errors.Is(err, adb.ErrNotADB):
-		return device.Wrap(device.ErrBadReply, "what answers at "+host+" isn't a Fire TV's ADB debugging", err)
+		return device.Wrap(device.ErrBadReply, "what answers isn't a Fire TV's ADB debugging", err)
 	case errors.Is(err, adb.ErrNotAllowed):
 		return device.Wrap(device.ErrNotPaired, "the Fire TV hasn't allowed this computer yet. Run: "+d.run("pair"), err)
 	case errors.Is(err, adb.ErrUnanswered):
@@ -116,7 +116,7 @@ func (d *Driver) cant(err error, host string) error {
 	case errors.Is(err, adb.ErrHungUp):
 		return device.Wrap(device.ErrRefused, "the Fire TV refused this computer", errors.Join(device.ErrPairDenied, err))
 	}
-	return device.Wrap(device.ErrUnreachable, route.Lost(host, "the Fire TV at "+host+" didn't answer"), err)
+	return device.Wrap(device.ErrUnreachable, route.Lost(host, "the Fire TV didn't answer"), err)
 }
 
 // ---------- commands ----------

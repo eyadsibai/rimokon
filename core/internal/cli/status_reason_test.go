@@ -25,7 +25,7 @@ func TestWhyNot(t *testing.T) {
 		{what: "the TV on the cable says nothing", kind: "cec", tv: "living", err: device.Errorf(device.ErrNoAnswer, "nothing"), want: whyUnreachable},
 		{what: "a TV that's on doesn't say its volume", kind: "samsung", tv: "living",
 			st:  device.Status{Power: "on", Answered: device.Answered{Power: true}},
-			err: fmt.Errorf("192.0.2.5 %w", dlna.ErrDiscoveryTimeout), want: whyOther},
+			err: fmt.Errorf("its volume: %w", dlna.ErrDiscoveryTimeout), want: whyOther},
 		{what: "a TV that's on stops answering in the middle", kind: "lg", tv: "living",
 			st:  device.Status{Power: "Active", Answered: device.Answered{Power: true}},
 			err: device.Errorf(device.ErrNoAnswer, "silent"), want: whyOther},

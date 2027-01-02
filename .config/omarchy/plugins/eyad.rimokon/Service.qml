@@ -120,7 +120,7 @@ Item {
     var time = days < 1 ? clock : days === 1 ? strings.t("service.schedule.tomorrow").arg(clock)
       : strings.t("service.schedule.onDay").arg(strings.t(dayKey)).arg(clock)
     var known = ["on", "off", "mute", "unmute", "play", "pause", "stop", "vol", "app", "wait-tv", "message"]
-    var what = next.scene ? strings.t("service.schedule.scene").arg(next.scene)
+    var what = next.scene ? strings.t("service.schedule.scene").arg(next.scene.replace(/_/g, " "))
       : known.indexOf(next.command) < 0 ? String(next.command)
       : strings.t("service.schedule." + next.command)
     if (next.command === "vol") what = what.arg(Commons.I18n.formatNumber(next.level))
@@ -156,7 +156,7 @@ Item {
       stopped: playback === "STOPPED", position: null, duration: null, several: false } : null
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
-      from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
+      from: "cast", title: casting.kind === "desktop" ? strings.t("service.computerSound") : casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
       paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused", stopOnly: casting.stop_only === true,
       jumpWaits: casting.state === "paused" && casting.jump_waits === true,
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
@@ -613,7 +613,7 @@ Item {
     if (tv.id && canControlTV && !speakerMode)
       run(targetedFor(tv.id, ["show", name]), tvLabel(name), "show", true)
   }
-  function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
+  function runScene(name) { run([name], strings.t("service.action.scene").arg(name.replace(/_/g, " ")), "scene") }
   // An AV receiver goes on and off by itself
   function setReceiverPower(on) {
     if (speakerMode && receiver && canControlAudio)

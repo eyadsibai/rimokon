@@ -53,8 +53,14 @@ header{display:flex;align-items:center;gap:12px}
 .who h1{margin:0;font-weight:800;font-size:1.55rem;line-height:1.2;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
 .who h1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who h1 svg{width:20px;height:20px}
-/* What's wrong and what to do about it needs more than one line. Under the name in either language */
-.who p{margin:0;font-size:.95rem;line-height:1.35;color:var(--soft);text-align:left;overflow-wrap:anywhere}
+/* What's wrong and what to do about it needs more than one line */
+.who p{margin:0;font-size:.95rem;line-height:1.35;color:var(--soft);overflow-wrap:anywhere}
+/* These run from the side that their own words do. They stand at the page's side all the same: under the name, or over the bar */
+.who p,.now .why{text-align:left}
+[dir=rtl] :is(.who p,.now .why){text-align:right}
+/* On the Arabic page too the keys stand where a remote has them, and a bar fills from the left. What's on a key runs from the right */
+.ring,.vol,.row,.rocker,.jumps,.transport{direction:ltr}
+[dir=rtl] :is(.row button,.type input:placeholder-shown){direction:rtl}
 /* The TVs' own list, laid over the name: the phone shows its own picker */
 #tvs{position:absolute;inset:0;width:100%;height:100%;opacity:0;font:inherit;font-size:16px;cursor:pointer}
 .who:has(#tvs:focus-visible){outline:3px solid var(--ink);outline-offset:4px;border-radius:12px}
@@ -62,7 +68,7 @@ header{display:flex;align-items:center;gap:12px}
 #power:active{background:var(--strong);color:var(--on-strong)}
 .now{background:var(--pad);border-radius:26px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .now .how{font-size:.95rem}
-.now b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.now b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;max-width:100%;justify-self:start}
 .now.failed{box-shadow:inset 0 0 0 2px var(--power)}
 .now .why{margin:0;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .now .each{display:grid;gap:4px;text-align:start;overflow-wrap:anywhere}
@@ -112,7 +118,7 @@ header{display:flex;align-items:center;gap:12px}
 .row:has(button:nth-child(5)){grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}
 .group{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.pick select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--key);border:0;border-inline-end:16px solid var(--key);border-radius:24px;padding:0 0 0 18px;min-height:52px}
+.pick select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--key);border:0;border-inline-end:16px solid var(--key);border-radius:24px;padding-block:0;padding-inline:18px 0;min-height:52px}
 .pick select:disabled{opacity:.45}
 .type{display:flex}
 .type input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--key);border:0;
@@ -127,7 +133,8 @@ header{display:flex;align-items:center;gap:12px}
 .queue button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:start;padding:8px 14px;border-radius:18px}
 .queue span{font-weight:500;font-size:.92rem;font-variant-numeric:tabular-nums}
 .queue [aria-current]{background:var(--strong);color:var(--on-strong)}
-.results b,.queue b{font-weight:800;font-size:.92rem;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* A title is no wider than its words, so a short one stands at the page's side too. A long one begins at its own, or its dots aren't drawn */
+.results b,.queue b{font-weight:800;font-size:.92rem;line-height:1.3;white-space:normal;width:fit-content;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .results span{font-weight:500;font-size:.85rem}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:92vw;
   background:#3a1238;color:#f3faf5;border:2px solid var(--power);padding:12px 18px;border-radius:24px;font-size:.95rem;white-space:pre-line}
@@ -282,14 +289,14 @@ header{display:flex;align-items:center;gap:12px}
     <div class="apps" id="apps"></div>
   </section>
 
-  <section class="group" id="type-card" aria-label="Type, search or cast a link">
+  <section class="group" id="type-card" aria-label="Type, search, or paste a link">
     <form class="type" id="type-form" autocomplete="off">
       <input id="text" type="text" dir="auto" enterkeyhint="send" placeholder="Type, search, or paste a link" aria-label="Text">
     </form>
     <div class="type-acts">
       <button type="button" id="do-type">Type</button>
       <button type="button" id="do-search">Search YouTube</button>
-      <button type="button" id="do-tvsearch" hidden title="The TV's YouTube app shows the results, to pick with the arrows">Search on TV</button>
+      <button type="button" id="do-tvsearch" hidden title="Show the YouTube results on the TV, to pick with the arrows">Search on TV</button>
       <button type="button" id="do-link" hidden>Play link</button>
       <button type="button" id="do-link-all" hidden>On all TVs</button>
       <button type="button" id="do-link-speakers" dir="auto" hidden>On speakers</button>
@@ -302,7 +309,10 @@ header{display:flex;align-items:center;gap:12px}
     <div class="results" id="results" hidden></div>
   </section>
   <p class="muted" id="foot" dir="auto">Rimokon</p>
-  <button type="button" id="to-simple">Large buttons</button>
+  <div class="type-acts">
+    <button type="button" id="to-simple">Large buttons</button>
+    <button type="button" id="language" lang="ar" hidden>العربية</button>
+  </div>
 </main>
 <div id="toast" role="status" dir="auto" hidden></div>
 <script>
@@ -316,12 +326,12 @@ function nextText(next, today) {
   const midnight = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
   const days = Math.round((midnight(at) - midnight(today)) / 864e5);  // a day is 23 or 25 hours when the clocks change
   const clock = [at.getHours(), at.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
-  const day = days < 1 ? "" : days === 1 ? "tomorrow " :
-    ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][at.getDay()] + " ";
-  const what = next.scene ? "scene " + next.scene.replace(/_/g, " ") : next.command === "vol" ? "volume " + next.level :
-    next.command === "app" ? "open " + next.app :
-    { on: "turn on", off: "turn off", "wait-tv": "wait for the TV", message: "show a message" }[next.command] || next.command;
-  return `Next: ${what} · ${day}${clock}`;
+  const day = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][at.getDay()];
+  const when = days < 1 ? clock : days === 1 ? inWords("tomorrow %1", clock) : `${inWords(day)} ${clock}`;
+  const what = next.scene ? inWords("scene %1", next.scene.replace(/_/g, " ")) : next.command === "vol" ? inWords("volume %1", next.level) :
+    next.command === "app" ? inWords("open %1", next.app) :
+    inWords({ on: "turn on", off: "turn off", "wait-tv": "wait for the TV", message: "show a message" }[next.command] || next.command);
+  return inWords("Next: %1 · %2", what, when);
 }
 // ---- end of what's next
 let state = null, busy = false, toastTimer = 0, view = 0;
@@ -335,8 +345,7 @@ if (demo) {
 }
 function demoLost() {
   demoEnded = true;
-  $("tv-state").textContent = inWords("Demo ended", false);
-  $("s-state").textContent = inWords("Demo ended", true);
+  for (const id of ["tv-state", "s-state"]) $(id).textContent = inWords("Demo ended");
   document.querySelectorAll("button, input").forEach((el) => { el.disabled = true; });
 }
 
@@ -572,7 +581,7 @@ const plain = (name) => name.replace(/_/g, " ");
 // Whether a cast plays on this TV. The computer's own sound on a Bluetooth speaker is on none.
 const castOn = (c, tv) => ["playing", "paused"].includes(c.state) && (c.tv ? c.tv === tv.id : !c.bluetooth && !c.speakers?.length);
 // A TV may take no jump while it's paused. Its position is where the video goes on from, then: of a cast, or of one of its TVs
-const goesOn = (c, large) => c?.state === "paused" && c.jump_waits ? inWords("Goes on from %1 when it plays again", large).replace("%1", clock(c.position)) : "";
+const goesOn = (c) => c?.state === "paused" && c.jump_waits ? inWords("Goes on from %1 when it plays again", clock(c.position)) : "";
 
 // ---- what plays on the TV by its own word, such as a YouTube video: its title and where it is
 // Not while an input shows, nor while it's the cast itself, which has its own card.
@@ -583,7 +592,7 @@ function showVideo(s, strip) {
   $("video").hidden = !p || !plays[p.state] || cast || strip.mode === "hdmi";
   if ($("video").hidden) return;
   const ad = p.state === "ad", length = !ad && p.duration || 0;  // (an ad's place isn't the video's)
-  $("video-state").textContent = plays[p.state];
+  $("video-state").textContent = inWords(plays[p.state]);
   $("video-by").textContent = p.channel || "";
   $("video-more").hidden = ad || !p.channel;
   $("video-title").textContent = p.title || (p.app === tv.app ? tv.app_name : p.app) || "";
@@ -601,30 +610,35 @@ function showVideo(s, strip) {
 let onRooms = false;
 // A command for the cast. One on speakers may have to ask first
 const castAct = (body) => onRooms ? withSpeakers("cast", { ...body, speakers: true }) : act("cast", body);
+// What's in the queue, by its title. This computer's sound has none of its own
+const titleOf = (v) => v.kind === "desktop" ? inWords("This computer's sound") : v.title;
 function showCast(c, here) {
   const failed = c.state === "error", paused = c.state === "paused", casting = c.state === "playing" || paused;
   onRooms = !!c.speakers?.length;
   $("now").hidden = !casting && !failed;
   if ($("now").hidden) return;
   $("now").classList.toggle("failed", failed);
-  $("now-state").textContent = (failed ? "Couldn't play" : paused ? "Paused" : "Casting") +
-    (onRooms ? " on " + c.speakers.map(plain).join(", ") : c.tv && here && c.tv !== here ? " on " + plain(c.tv) : "");
+  const where = onRooms ? c.speakers.map(plain) : c.tv && here && c.tv !== here ? plain(c.tv) : c.bluetooth && !c.tv ? c.bluetooth.name : "";
+  $("now-state").textContent = [inWords(failed ? "Couldn't play" : paused ? "Paused" : "Casting"), where && inWords("on %1", where),
+    c.bluetooth && inWords("over Bluetooth")].filter(Boolean).join(" ");
   $("now-volume").hidden = !onRooms || !casting;
   // Which of the queue it is, and that there are subtitles, in the apps' words
-  const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
+  const queue = c.queue || [], more = [queue.length > 1 && inWords("%1 of %2", c.index + 1, queue.length), c.subtitles && inWords("subtitles")];
   $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
-  $("now-title").textContent = [c.title, c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
-  const why = [c.message, !c.group?.length && goesOn(c, false)].filter(Boolean).join(" · ");
+  $("now-title").textContent = [titleOf(c), c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
+  // What the caster says of a TV runs as its own words do, unless a sentence of the page's stands beside it
+  const says = (t) => { const own = goesOn(t); return [[own && t.message ? apart(t.message) : t.message, own].filter(Boolean).join(" · "), own ? "" : "auto"]; };
+  const group = c.group || [], [why, runs] = group.length ? [c.message, "auto"] : says(c);
   $("now-why").hidden = !why;
+  $("now-why").dir = runs;
   if ($("now-why").textContent !== why) $("now-why").textContent = why;
   $("now-time").hidden = failed;
   $("now-bar-box").hidden = failed || !!c.live || !c.duration;   // a radio station has no end, and no place to jump to
-  $("now-time").textContent = c.live ? "Live" : c.duration ? `${clock(c.position)} / ${clock(c.duration)}` : clock(c.position);
+  $("now-time").textContent = c.live ? inWords("Live") : c.duration ? `${clock(c.position)} / ${clock(c.duration)}` : clock(c.position);
   $("now-bar").style.width = c.duration ? `${Math.min(100, 100 * c.position / c.duration)}%` : "0";
-  $("now-toggle").setAttribute("aria-label", failed ? "Try again" : paused ? "Resume" : "Pause");
+  $("now-toggle").setAttribute("aria-label", inWords(failed ? "Try again" : paused ? "Resume" : "Pause"));
   $("now-toggle").querySelector("use").setAttribute("href", casting && !paused ? "#i-pause" : "#i-play");
   // A broadcast: each TV and what it's doing, one to a line when one of them says more
-  const group = c.group || [];
   $("now-group").hidden = group.length === 0;
   // Nothing's left to stop or line up in a broadcast that failed, and it has one video only: no next or previous. In a radio
   // station, and in a video that only waits to start, there's no place to jump to.
@@ -637,16 +651,14 @@ function showCast(c, here) {
       how === "next" ? !several : how === "prev" ? !several && (!jumps || group.length > 0) :
       how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
   }
-  const says = (t) => [t.message, goesOn(t, false)].filter(Boolean).join(" · ");
-  const lines = group.some(says) ? group.map((t) => [`${plain(t.name)} ${t.state}`, says(t)]) :
-    [[group.map((t) => `${plain(t.name)} ${t.state}`).join(" · "), ""]];
-  if (c.bluetooth) $("now-state").textContent += (c.tv ? "" : " on " + c.bluetooth.name) + " over Bluetooth";
+  const does = (t) => `${apart(plain(t.name))} ${inWords(t.state)}`;
+  const lines = group.some((t) => says(t)[0]) ? group.map((t) => [does(t), ...says(t)]) : [[group.map(does).join(" · ")]];
   // The computer's own sound over Bluetooth is paused where it comes from: here it's only ended, or tried again
   if (c.stop_only) for (const b of $("now").querySelectorAll("[data-cast]")) b.hidden = b.dataset.cast !== "stop" && (!failed || b.dataset.cast !== "toggle");
   $("now-group").classList.toggle("each", lines.length > 1);
-  rebuild("now-group", lines, (l) => l, ([tv, message]) => {
+  rebuild("now-group", lines, (l) => l, ([tv, message, dir]) => {
     const line = el("div", {}, message ? tv + ": " : tv);
-    if (message) line.append(el("span", { dir: "auto" }, message));
+    if (message) line.append(el("span", { dir }, message));
     return line;
   });
   showQueue({ rows: group.length ? [] : queue, at: c.index, on: casting });
@@ -661,9 +673,9 @@ function showQueue(now) {
   $("now-queue").setAttribute("aria-expanded", String(open));
   $("queue").hidden = rows.length < 2 || !open;
   if ($("queue").hidden) return;
-  rebuild("queue", rows, (v) => [v.title, v.src, v.duration], (v, i) => {
+  rebuild("queue", rows, (v) => [titleOf(v), v.src, v.duration], (v, i) => {
     const row = el("button", { type: "button" });
-    row.append(el("span", {}, String(i + 1)), el("b", { dir: "auto" }, v.title), el("span", {}, v.duration ? clock(v.duration) : ""));
+    row.append(el("span", {}, String(i + 1)), el("b", { dir: "auto" }, titleOf(v)), el("span", {}, v.duration ? clock(v.duration) : ""));
     row.addEventListener("click", () => { if (i !== queued.at || !queued.on) castAct({ cmd: "jump", n: i + 1, src: v.src }); });
     return row;
   });
@@ -679,9 +691,9 @@ $("now-queue").addEventListener("click", () => {
 function showPages(p) {
   $("now").hidden = false;
   $("now").classList.toggle("failed", false);
-  $("now-state").textContent = "Presenting";
+  $("now-state").textContent = inWords("Presenting");
   $("now-more").textContent = "";
-  $("now-title").textContent = `Page ${p.page} of ${p.pages}`;
+  $("now-title").textContent = inWords("Page %1 of %2", p.page, p.pages);
   for (const id of ["now-why", "now-time", "now-volume"]) $(id).hidden = true;
   $("now-bar-box").hidden = false;
   $("now-bar").style.width = `${100 * p.page / p.pages}%`;
@@ -714,7 +726,7 @@ function showMove(s) {
   const others = demo || s.pinned || !tv.id ? [] : (s.tvs || []).filter((t) => t.id !== tv.id);
   $("move-card").hidden = !moving && (!others.length || stays(s));
   $("move").disabled = !!moving || c.state === "paused" && castOn(c, tv);   // it can move once it plays
-  const first = moving ? `Moving to ${plain(moving)}…` : "Move to…";
+  const first = moving ? inWords("Moving to %1…", plain(moving)) : inWords("Move to…");
   rebuild("move", ["", ...others.map((t) => t.id)], (id) => id || first, (id) => el("option", { value: id }, id ? plain(id) : first));
 }
 async function moveTo() {
@@ -723,7 +735,7 @@ async function moveTo() {
   if (!to || !from || moving) return;
   moving = to;
   showMove(state);
-  toast(inWords("%1 goes on until it plays on %2").replace("%1", () => plain(from)).replace("%2", () => plain(to)));
+  toast(inWords("%1 goes on until it plays on %2", plain(from), plain(to)));
   try {
     const j = await act("move", { from, to });
     if (j) toast(j.data.said, 10000);
@@ -748,7 +760,7 @@ async function listInputs(source) {
   if (asked !== switches || source !== state?.contextual?.source || !j || !Array.isArray(j.data)) return;
   const rows = j.data.filter(i => i && typeof i.id === "string" && i.id);
   rebuild("inputs", rows, i => [source, i.id, i.label, i.connected], i => {
-    const b = el("button", { type: "button", dir: "auto" }, (i.label || i.id) + (i.connected ? "" : " (disconnected)"));
+    const b = el("button", { type: "button", dir: i.connected ? "auto" : "" }, i.connected ? i.label || i.id : inWords("%1 (nothing connected)", i.label || i.id));
     b.addEventListener("click", () => act("inputs", { source, id: i.id }));
     return b;
   });
@@ -769,15 +781,15 @@ async function askGroup(source, change = {}) {
 function showGroup(source, { speakers, others }) {
   const here = plain(state.speaker.id), there = speakers.filter((s) => s.can_join);
   const chips = there.map((s) => ({ text: plain(s.id), on: s.with, change: { id: s.id, with: !s.with } }));
-  if (others.length || there.some((s) => s.with)) chips.push({ text: `Take ${here} out of the group`, change: { leave: true } });
-  $("group-label").textContent = `Play along with ${here}`;
+  if (others.length || there.some((s) => s.with)) chips.push({ text: inWords("Take %1 out of the group", here), change: { leave: true } });
+  $("group-label").textContent = inWords("Play along with %1", here);
   rebuild("mates", chips, (c) => [source, c], (c) => {
     const b = el("button", { type: "button", dir: "auto", className: c.on ? "on" : "" }, c.text);
     if (c.on !== undefined) b.setAttribute("aria-pressed", String(c.on));
     b.addEventListener("click", () => askGroup(source, c.change));
     return b;
   });
-  $("others").textContent = `Also playing along: ${others.join(", ")}`;
+  $("others").textContent = inWords("Also playing along: %1", others);
   $("others").hidden = !others.length;
   $("group").hidden = !chips.length;
   if (!chips.length) toast("No other speaker is there to play along");
@@ -785,7 +797,7 @@ function showGroup(source, { speakers, others }) {
 // ---- end of who plays along
 
 function playbackButton(item) {
-  const {action, source, enabled} = item, label = labels[action];
+  const {action, source, enabled} = item, label = inWords(labels[action]);
   const b = el("button", { type: "button", disabled: !enabled, title: label });
   b.setAttribute("aria-label", label);
   if (["inputs", "search_youtube", "group"].includes(action)) {
@@ -848,19 +860,19 @@ function render(s) {
     takes = speaker ? [] : tv.can_keys !== false ? ["power", "ring", ...transport] : tv.can_media ? ["play", "pause"] : [];
   }
   for (const id of ["power", "ring"]) $(id).hidden = !takes.includes(id);
-  $("tv-name").textContent = (speaker ? sonos.id : tv.id || "TV").replace(/_/g, " ");
+  $("tv-name").textContent = plain((speaker ? sonos.id : tv.id) || inWords("TV"));
   const on = !!tv.on;
   const details = tv.reason ? whyNot[tv.reason] || whyNot.other : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
-    on ? ["On", inWords(tv.app_name || tv.app, false)].filter(Boolean).join(" · ") : "Off";
+    on ? [inWords("On"), inWords(tv.app_name || tv.app)].filter(Boolean).join(" · ") : "Off";
   const audioState = sonos.reachable ? "Speaker" : "Not answering";
-  $("tv-state").textContent = inWords(s.error || (speaker ? audioState : details), false);
-  $("power").setAttribute("aria-label", on ? "Turn off" : "Turn on");
+  $("tv-state").textContent = inWords(s.error || (speaker ? audioState : details));
+  $("power").setAttribute("aria-label", inWords(on ? "Turn off" : "Turn on"));
   // The sleep timer (rimokon tv off --in 45m), while one runs
   // (from sleep_at, the deadline itself: sleep_in was sampled before the TV answered)
   const sleepAt = tv.sleep_at ? Date.parse(tv.sleep_at) : NaN;
   const sleepIn = !isNaN(sleepAt) ? (sleepAt - Date.now()) / 1000 : typeof tv.sleep_in === "number" ? tv.sleep_in : null;
   $("sleep").hidden = demo || sleepIn === null;
-  if (sleepIn !== null) $("sleep-text").textContent = `Off in ${Math.max(1, Math.ceil(sleepIn / 60))} min`;
+  if (sleepIn !== null) $("sleep-text").textContent = offIn(Math.max(1, Math.ceil(sleepIn / 60)));
   const next = nextText((speaker ? sonos : tv).schedule, new Date());
   $("next").textContent = next;
   $("next").hidden = !next;
@@ -874,8 +886,8 @@ function render(s) {
   // Volume: the speaker linked to the TV, else the TV's own
   const useSonos = speaker || sonos.host && sonos.reachable;
   const level = levelText(useSonos ? sonos : tv), muted = useSonos ? sonos.muted : tv.muted;
-  $("vol-label").textContent = speaker ? "Volume" : useSonos ? plain(sonos.id || "Speaker") : "TV volume";   // (a speaker's own page has its name at the top)
-  $("vol").textContent = level;
+  $("vol-label").textContent = speaker ? inWords("Volume") : useSonos ? plain(sonos.id || inWords("Speaker")) : inWords("TV volume");   // (a speaker's own page has its name at the top)
+  $("vol").textContent = inWords(level);
   $("vol").hidden = !level;
   $("mute").setAttribute("aria-pressed", String(!!muted));
   $("mute").classList.toggle("on", !!muted);
@@ -932,7 +944,7 @@ function render(s) {
     }
   }
   $("playback").hidden = items.length === 0;
-  $("playback").setAttribute("aria-label", speaker ? "Playback on the speaker" : "Playback on the TV");
+  $("playback").setAttribute("aria-label", inWords(speaker ? "Playback on the speaker" : "Playback on the TV"));
   rebuild("playback", items, c => [c.action, c.enabled, c.source], playbackButton);
 
   showVideo(s, strip);
@@ -950,7 +962,7 @@ function render(s) {
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
   const its = speaker || !here || !on ? null : c.group?.length ? c.group.find((t) => t.name === tv.id) : c;
-  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, more: () => goesOn(its, true), speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
+  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, more: () => goesOn(its), speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
     away: speaker ? !sonos.reachable : !tv.reachable && tv.reason !== "off",  // (one in standby says itself that it's off)
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
     noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noLevel: !useSonos && tv.can_level === false, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
@@ -969,8 +981,8 @@ const whyNot = {
 function showDemo(s) {
   canTvSearch = canTvSearch && s.contextual?.mode === "youtube";
   syncTextButtons();
-  const d = s.demo_state || {};
-  $("demo-state").textContent = `Volume: TV ${d.tv_volume ?? "–"} · Speaker ${d.speaker_volume ?? "–"}`;
+  const { tv_volume: tv, speaker_volume: speaker } = s.demo_state || {}, level = (n) => n ?? "–";
+  $("demo-state").textContent = inWords("Volume: TV %1 · Speaker %2", level(tv), level(speaker));
 }
 
 // A phone that slept, or a computer that went away, leaves a poll with no answer: given up, so that the
@@ -1029,7 +1041,7 @@ $("demo-sample").addEventListener("click", () => act("demo-sample"));
 $("power").addEventListener("click", () => {
   if (demo) return;
   const on = !(state && state.tv && state.tv.on);
-  for (const [id, large] of [["tv-state", false], ["s-state", true]]) $(id).textContent = inWords(on ? "Turning on…" : "Turning off…", large);
+  for (const id of ["tv-state", "s-state"]) $(id).textContent = inWords(on ? "Turning on…" : "Turning off…");
   act("power", { on });
 });
 // A switch that fails puts the list back on the TV the page is still for
@@ -1100,10 +1112,6 @@ const isLink = (t) => linkKind(t) !== "";
 // then the page offers what most TVs take, and nothing to type.
 let tvCount = 0;  // TVs set up: "On all TVs" shows for two or more
 let appCount = 0;  // and those that take no video, but have a YouTube app that opens a link
-const notInStep = {
-  en: "TVs that play together aren't in step: one can be a second or two ahead of another.",
-  ar: "أجهزة التلفاز التي تعمل معًا لا تتزامن تمامًا: قد يسبق أحدها الآخر بثانية أو ثانيتين.",
-};
 // A YouTube video opens the TV's YouTube app, where it has one
 const opensApp = (t) => linkKind(t) === "youtube" && state?.tv?.can_youtube !== false;
 // A link is never typed into the TV (it would land in its search history): Play link instead
@@ -1119,7 +1127,7 @@ function syncTextButtons() {
   // A broadcast: two TVs or more that can take what's linked, on a page not pinned to one
   const takes = tvCount + (linkKind($("text").value) === "youtube" ? appCount : 0);
   $("do-link-all").hidden = $("all-note").hidden = demo || !link || takes < 2 || !!(state && state.pinned);
-  $("all-note").textContent = notInStep[globalThis.navigator?.language?.split("-")[0]] || notInStep.en;
+  $("all-note").textContent = inWords("TVs that play together aren't in step: one can be a second or two ahead of another.");
   $("do-type").hidden = !canType || link;
   $("do-search").hidden = demo || !canType || link;
   $("do-tvsearch").hidden = !canTvSearch || link;
@@ -1136,11 +1144,11 @@ function showAbilities(s, speaker, apps) {
   $("type-card").hidden = speaker || !playsLinks;   // it's for links too
   $("info").hidden = tv.can_info === false;
   // A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link by itself
-  $("foot").textContent = tv.can_link ? inWords("This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.", false) :
-    tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name.replace(/ TV$/, "")} TV; a YouTube link opens in its own app.` :
-    tv.can_cast === false ? `This TV is controlled over ${tv.kind_name}: power, volume and the keys it accepts.` :
-    tv.can_keys === false ? "This TV takes casting only." :
-    tv.can_type === false ? `Typing and search aren't available on ${tv.kind_name} TVs.` : "";
+  $("foot").textContent = tv.can_link ? inWords("This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.") :
+    tv.can_cast === false && canType ? inWords("Videos can't be cast to a %1 TV; a YouTube link opens in its own app.", tv.kind_name.replace(/ TV$/, "")) :
+    tv.can_cast === false ? inWords("This TV is controlled over %1: power, volume and the keys it accepts.", tv.kind_name) :
+    tv.can_keys === false ? inWords("This TV takes casting only.") :
+    tv.can_type === false ? inWords("Typing and search aren't available on %1 TVs.", tv.kind_name) : "";
 }
 // ---- end of what the TV can do
 $("text").addEventListener("input", syncTextButtons);
@@ -1194,21 +1202,6 @@ async function castLinkAll() {
 $("do-link-all").addEventListener("click", castLinkAll);
 
 // ---- a link's sound on speakers, one or several together (speakers.go). What would change there is asked first.
-const ROOMS = globalThis.navigator?.language?.split("-")[0] === "ar" ? {
-  on: "على السماعات", alone: (name) => `على ${name}`, pick: "السماعات", all: "كل السماعات", play: "شغّل الصوت هناك", paste: "الصق رابطًا لسماع صوته",
-  starting: "جارٍ البدء على السماعات…", quieter: "خفض صوت السماعات", louder: "رفع صوت السماعات", yes: "متابعة", no: "اترك كل شيء كما هو",
-  names: (ids) => ids.map((id) => `\u2068${plain(id)}\u2069`).join("، "),
-  together: (names) => `تعمل ${names} معًا حتى ينتهي هذا.`,
-  leave: (names, others) => `تخرج ${names} من المجموعة مع ${others} حتى ينتهي هذا.`,
-  stops: (names) => `يُشغَّل شيء آخر في ${names} الآن، وسيتوقف.`,
-} : {
-  on: "On speakers", alone: (name) => `On ${name}`, pick: "Speakers", all: "All speakers", play: "Play the sound there", paste: "Paste a link to hear its sound",
-  starting: "Starting on the speakers…", quieter: "Speakers quieter", louder: "Speakers louder", yes: "Go on", no: "Leave it as it is",
-  names: (ids) => ids.map(plain).join(", "),
-  together: (names) => `${names} play together until this is over.`,
-  leave: (names, others, one) => `${names} ${one ? "leaves" : "leave"} the group with ${others} until this is over.`,
-  stops: (names) => `Something else plays in ${names} now, and that stops.`,
-};
 let picked = [];
 function showSpeakers(s, speaker) {
   rooms = demo || s.pinned ? [] : (s.speakers || []).filter((x) => x.can_cast).map((x) => x.id);
@@ -1218,16 +1211,16 @@ function showSpeakers(s, speaker) {
     picked = onlySpeakers && rooms.length > 1 ? rooms.filter((id) => id === s.speaker?.id) : [];
   }
   if (rooms.length) $("type-card").hidden = false;
-  if (!demo) $("text").placeholder = onlySpeakers || !playsLinks ? ROOMS.paste :
-    inWords(canType ? "Type, search, or paste a link" : "Paste a link to play it", false);
-  $("do-link-speakers").textContent = rooms.length === 1 ? ROOMS.alone(plain(rooms[0])) : ROOMS.on;
+  $("text").placeholder = inWords(demo ? "Type on the simulated TV" : onlySpeakers || !playsLinks ? "Paste a link to hear its sound" :
+    canType ? "Type, search, or paste a link" : "Paste a link to play it");
+  $("do-link-speakers").textContent = rooms.length === 1 ? inWords("On %1", plain(rooms[0])) : inWords("On speakers");
   syncTextButtons();
   showRooms();
 }
 function showRooms() {
   const chips = [...rooms.map((id) => [id]), rooms];  // and all of them
   rebuild("rooms", chips, (ids) => ids, (ids, i) => {
-    const b = el("button", { type: "button", dir: "auto" }, i < chips.length - 1 ? plain(ids[0]) : ROOMS.all);
+    const b = el("button", { type: "button", dir: "auto" }, i < chips.length - 1 ? plain(ids[0]) : inWords("All speakers"));
     b.addEventListener("click", () => {
       const on = ids.every((id) => picked.includes(id));
       picked = rooms.filter((id) => ids.includes(id) ? !on : picked.includes(id));
@@ -1250,7 +1243,7 @@ async function castToSpeakers() {
   const url = $("text").value.trim();
   if (!url || !picked.length) return;
   $("results").hidden = true;
-  if (linkKind(url) !== "youtubeNoVideo") toast(ROOMS.starting);
+  if (linkKind(url) !== "youtubeNoVideo") toast("Starting on the speakers…");
   if (!await withSpeakers("speakers", { url, speakers: picked })) return;
   $("on-speakers").hidden = true;
   clearText(url);
@@ -1262,9 +1255,10 @@ async function withSpeakers(action, body) {
   const j = await act(action, body), about = j?.data?.asks;
   if (!about) return j;
   $("speakers-ask-text").textContent = [
-    about.groups && about.rooms.length > 1 && ROOMS.together(ROOMS.names(about.rooms)),
-    ...(about.leaves || []).map((l) => ROOMS.leave(ROOMS.names(l.rooms), ROOMS.names(l.from), l.rooms.length === 1)),
-    about.stops?.length && ROOMS.stops(ROOMS.names(about.stops)),
+    about.groups && about.rooms.length > 1 && inWords("%1 play together until this is over.", about.rooms.map(plain)),
+    ...(about.leaves || []).map((l) => inWords(l.rooms.length === 1 ? "%1 leaves the group with %2 until this is over." : "%1 leave the group with %2 until this is over.",
+      l.rooms.map(plain), l.from.map(plain))),
+    about.stops?.length && inWords("Something else plays in %1 now, and that stops.", about.stops.map(plain)),
   ].filter(Boolean).join(" ");
   $("toast").hidden = true;
   $("speakers-ask").hidden = false;
@@ -1273,15 +1267,8 @@ async function withSpeakers(action, body) {
   $("speakers-ask").hidden = true;
   return yes ? withSpeakers(action, { ...body, yes: about.key }) : null;
 }
-$("speakers-yes").textContent = ROOMS.yes;
-$("speakers-no").textContent = ROOMS.no;
 $("speakers-yes").addEventListener("click", () => answerAsked(true));
 $("speakers-no").addEventListener("click", () => answerAsked(false));
-$("now-quieter").setAttribute("aria-label", ROOMS.quieter);
-$("now-louder").setAttribute("aria-label", ROOMS.louder);
-$("now-speakers").textContent = ROOMS.pick;
-$("rooms").setAttribute("aria-label", ROOMS.pick);
-$("rooms-play").textContent = ROOMS.play;
 $("do-link-speakers").addEventListener("click", openSpeakers);
 $("rooms-play").addEventListener("click", castToSpeakers);
 // ---- end of speakers
@@ -1292,15 +1279,15 @@ async function search() {
   if (isLink(q)) { castLink(); return; }   // searched for, a link finds junk: it plays
   const box = $("results");
   box.hidden = false;
-  box.replaceChildren(el("p", { className: "muted" }, "Searching…"));
+  box.replaceChildren(el("p", { className: "muted" }, inWords("Searching…")));
   const j = await act("search", { q }, false);
   if (!j) { box.hidden = true; return; }
-  if (!j.data.length) { box.replaceChildren(el("p", { className: "muted" }, "Nothing found")); return; }
+  if (!j.data.length) { box.replaceChildren(el("p", { className: "muted" }, inWords("Nothing found"))); return; }
   box.replaceChildren(...j.data.map((v) => {
     const b = el("button", { type: "button" });
     b.append(el("img", { src: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`, alt: "", loading: "lazy" }));
-    const t = el("div", { dir: "auto" }); // the title's, and the channel goes with it
-    t.append(el("b", {}, v.title || v.id), el("span", {}, [v.channel, v.duration ? clock(v.duration) : ""].filter(Boolean).join(" · ")));
+    const t = el("div");
+    t.append(el("b", { dir: "auto" }, v.title || v.id), el("span", { dir: "auto" }, [v.channel, v.duration ? clock(v.duration) : ""].filter(Boolean).join(" · ")));
     b.append(t);
     b.addEventListener("click", async () => {
       toast("Starting it on the TV…");
@@ -1339,7 +1326,12 @@ $("s-mute").addEventListener("click", () => $("mute").click());
 $("s-power").disabled = demo;
 
 document.addEventListener("visibilitychange", poll);
-startSimple(sayIt);
+startSimple((another) => {
+  // What a press opened is in the language that it was asked in
+  if (another) { for (const id of ["inputs", "group", "results"]) $(id).hidden = true; answerAsked(false); }
+  if (state) render(state);
+  sayIt();
+});
 poll();
 setInterval(poll, 4000);
 </script>

@@ -19,8 +19,8 @@ func TestThePanelSaysWhatsNext(t *testing.T) {
 	node, err := exec.LookPath("node")
 	contract.Need(t, err == nil, "needs node")
 	for lang, want := range map[string][]string{
-		"en": {"Next: turn off · 23:00", "Next: volume 0 · tomorrow 8:05", "Next: scene movie · Monday 23:00", "Next: open Netflix · 23:00", ""},
-		"ar": {"التالي: إطفاء · 23:00", "التالي: الصوت 0 · غدًا 8:05", "التالي: مشهد movie · الاثنين 23:00", "التالي: فتح Netflix · 23:00", ""},
+		"en": {"Next: turn off · 23:00", "Next: volume 0 · tomorrow 8:05", "Next: scene movie night · Monday 23:00", "Next: open Netflix · 23:00", ""},
+		"ar": {"التالي: إطفاء · 23:00", "التالي: الصوت 0 · غدًا 8:05", "التالي: مشهد movie night · الاثنين 23:00", "التالي: فتح Netflix · 23:00", ""},
 	} {
 		t.Run(lang, func(t *testing.T) {
 			words := read(t, filepath.Join(pluginPath(), "i18n", lang+".json"))
@@ -36,7 +36,7 @@ var today = new Date(2026, 11, 25, 22, 30), at = (day, hour, minute) => new Date
 var said = [
   scheduleText({at: at(25, 23), command: "off"}, today),
   scheduleText({at: at(26, 8, 5), command: "vol", level: 0}, today),
-  scheduleText({at: at(28, 23), scene: "movie"}, today),
+  scheduleText({at: at(28, 23), scene: "movie_night"}, today),
   scheduleText({at: at(25, 23), command: "app", app: "Netflix"}, today),
   scheduleText({at: "soon", command: "off"}, today)];
 for (var command of ["on", "off", "mute", "unmute", "play", "pause", "stop", "vol", "app", "wait-tv", "message"])

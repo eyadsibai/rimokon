@@ -56,13 +56,44 @@ func TestQueueNextPrevJump(t *testing.T) {
 		args  []string
 		title string
 	}{
-		{[]string{"next"}, "b.mp4"}, {[]string{"next"}, "c.mp4"}, {[]string{"next"}, "c.mp4"}, {[]string{"prev"}, "b.mp4"}, {[]string{"jump", "1"}, "a.mp4"}, {[]string{"prev"}, "a.mp4"}, {[]string{"jump", "3"}, "c.mp4"}, {[]string{"jump", "4"}, "c.mp4"}, {[]string{"jump", "0"}, "c.mp4"},
+		{[]string{"next"}, "b.mp4"}, {[]string{"next"}, "c.mp4"}, {[]string{"prev"}, "b.mp4"}, {[]string{"jump", "1"}, "a.mp4"}, {[]string{"prev"}, "a.mp4"}, {[]string{"jump", "3"}, "c.mp4"}, {[]string{"jump", "4"}, "c.mp4"}, {[]string{"jump", "0"}, "c.mp4"},
 	} {
 		f.ok(row.args...)
 		f.until(object{"state": "playing", "title": row.title})
 	}
 	equal(t, count(f.actions(), "SetAVTransportURI"), 6)
 	f.mistaken("can't read 'two' as a video's number; rimokon cast status lists them", "jump", "two")
+}
+
+// Next at the queue's last video, also while that one is on its way to the TV: the command and the phone page say that
+// there's nothing after it, and it goes on.
+func TestQueueNextAtTheLastVideo(t *testing.T) {
+	f := newFixture(t)
+	f.clockStands()
+	page := f.phonePage()
+	films := f.three()
+	none := func(state string) {
+		t.Helper()
+		const says = "there's nothing after this one in the queue"
+		f.fails(says, "next")
+		if a := page("cast", object{"cmd": "next"}); a.OK || !strings.HasSuffix(a.Error, says) {
+			t.Errorf("%s: the page is told %+v", state, a)
+		}
+		equal(t, f.status()["state"], state)
+	}
+	f.tv.SaysLoading("TRANSITIONING")
+	f.ok("play", films[0])
+	f.until(object{"state": "starting", "index": 0})
+	none("starting")
+	f.tv.SaysLoading("")
+	f.until(object{"state": "playing", "index": 0})
+	none("playing")
+	f.ok("add", films[1])
+	f.ok("next")
+	f.until(object{"state": "playing", "title": "b.mp4", "index": 1})
+	f.ok("stop")
+	none("stopped")
+	equal(t, count(f.actions(), "SetAVTransportURI"), 2)
 }
 
 // Previous, while the queue's first video is on its way to the TV: the command and the phone page say that
@@ -75,7 +106,7 @@ func TestQueuePrevWhileTheFirstVideoStarts(t *testing.T) {
 	f.tv.SaysLoading("TRANSITIONING")
 	f.ok(append([]string{"play"}, films...)...)
 	f.until(object{"state": "starting", "index": 0})
-	const none = "there's no video before this one"
+	const none = "there's nothing before this one in the queue"
 	f.fails(none, "prev")
 	if a := page("cast", object{"cmd": "prev"}); a.OK || !strings.HasSuffix(a.Error, none) {
 		t.Errorf("the page is told %+v", a)

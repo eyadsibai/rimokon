@@ -148,7 +148,7 @@ func (d *Driver) adbPairWith(ctx context.Context, args []string, out io.Writer, 
 	}
 	i := strings.LastIndexByte(args[0], ':')
 	if i > 0 && args[0][:i] != d.host {
-		return sayf("that's %s, not this TV (%s)", args[0][:i], d.host)
+		return sayf("that isn't this TV's address; rimokon tvs shows it")
 	}
 	port, err := checkAdbPort(args[0][i+1:])
 	if err != nil {

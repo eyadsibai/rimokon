@@ -9,9 +9,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var screenCheck = caster.ScreenCheck
@@ -23,8 +22,7 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		}
 	}()
 	if len(args) > 1 || len(args) == 1 && args[0] != "--panel-care" {
-		fmt.Fprintln(c.stderr, naming.Command()+": usage: rimokon test-screen [--panel-care]")
-		return 2
+		return c.usage("usage: rimokon test-screen [--panel-care]")
 	}
 	kind := c.drv.Info().Kind
 	if len(args) == 1 {
@@ -33,7 +31,7 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		}
 		_, unlock, err := caster.LockScreenCheck()
 		if err != nil {
-			return c.die(err.Error())
+			return c.beam.die(err.Error())
 		}
 		defer unlock()
 		s, code := c.connect(ctx, c.stderr)
@@ -66,16 +64,19 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 	}
 	if to.Host == conf.Host { // a cast address override may be another TV's: the one set up isn't asked then
 		to.Check = isOn(conf)
+	} else if to.other {
+		c.tv = "" // nor is what goes wrong about it
 	}
 	return c.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
 		err := c.ofATVThatsOff(to, screenCheck(ctx, to.MessageTarget, os.Stdin, c.stdout), device.PatternUnreachable, device.PatternOff)
-		if err != nil && ctx.Err() == nil {
-			return c.die(err.Error())
+		if err == nil || err == ctx.Err() {
+			return 0
 		}
-		if err != nil && err != ctx.Err() {
-			fmt.Fprintf(c.stderr, "%s: %v\n", naming.Command(), textfmt.PrintableLines(fmt.Sprint(err)))
+		say(c.stderr, err, c.calledIn(err))
+		if ctx.Err() != nil {
+			return 0
 		}
-		return 0
+		return exitcode.OfText(err.Error())
 	})
 }
 

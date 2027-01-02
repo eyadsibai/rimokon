@@ -177,7 +177,7 @@ func TestTypeRefused(t *testing.T) {
 		p := h.pipe()
 		p.Write("text private\nkey UP\n")
 		h.pressed(1)
-		p.ends("rimokon pipe: text: the Fire TV didn't take the text\n")
+		p.ends("rimokon: pipe: text: the Fire TV didn't take the text\n")
 	})
 }
 
@@ -205,7 +205,7 @@ func TestPeek(t *testing.T) {
 	h := newTV(t, nil)
 	h.Run("rimokon", "peek").WantMatch(1, "", `rimokon: peek needs mpv .*\n`)
 	h.Install("mpv")
-	h.Run("rimokon", "peek", "0.3").Want(0, "", "watching the TV; close the window or press Ctrl+C to stop\n")
+	h.Run("rimokon", "peek", "0.3").Want(0, "", "rimokon: watching the TV; close the window or press Ctrl+C to stop\n")
 	seen, err := os.ReadFile(h.Path("seen"))
 	if err != nil {
 		t.Fatal(err)

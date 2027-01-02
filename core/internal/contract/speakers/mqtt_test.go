@@ -59,7 +59,7 @@ func TestMQTTOnlyAdvertisesTheSelectedSimulator(t *testing.T) {
 					t.Fatal("online without discovery and observed speaker level")
 				}
 				child.Signal(syscall.SIGTERM)
-				child.Wait().WantMatch(0, "", "(rimokon|beam) mqtt: connected, sharing arc\n")
+				child.Wait().WantMatch(0, "", "(rimokon|beam): mqtt: connected, sharing arc\n")
 				must(t, <-broker.Done)
 				if h.sonos.State().Volume != 25 {
 					t.Fatal("poll changed volume")
@@ -75,7 +75,7 @@ func TestMQTTSaysWhatIsWrongWithItsFile(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
 	const path = "config/rimokon/mqtt.json"
-	h.Beam("mqtt", "review").WantMatch(2, "", "(rimokon|beam) mqtt: there's no mqtt.json beside config.toml yet.*\n")
+	h.Beam("mqtt", "review").WantMatch(2, "", "(rimokon|beam): mqtt: there's no mqtt.json beside config.toml yet.*\n")
 	file := func(export string) string {
 		return `{"broker":"mqtt://127.0.0.1:1883","local_plaintext":true,"username":"owner","password":"do-not-print","export":[` + export + `]}`
 	}
@@ -95,6 +95,6 @@ func TestMQTTSaysWhatIsWrongWithItsFile(t *testing.T) {
 		if strings.Contains(got.Err, "do-not-print") {
 			t.Fatal("printed the password")
 		}
-		got.WantMatch(2, "", "(rimokon|beam) mqtt: "+row.says+"\n")
+		got.WantMatch(2, "", "(rimokon|beam): mqtt: "+row.says+"\n")
 	}
 }

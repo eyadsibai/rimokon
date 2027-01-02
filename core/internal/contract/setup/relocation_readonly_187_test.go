@@ -64,7 +64,7 @@ func managedLG() managedKind {
 		},
 		den: func(ip string) contract.Device { return tv("lg", ip, "knows=saved-pairing") }, other: func(ip string) contract.Device { return tv("lg", ip, "deny") },
 		do:   []string{"-t", "den", "vol", "30"},
-		gone: func(string) string { return samsungGone }}
+		gone: func(string) string { return strings.Replace(samsungGone, "den: ", "", 1) }} // (it's the only TV)
 }
 
 func managedSamsung() managedKind {
@@ -100,7 +100,7 @@ func managedAndroid() managedKind {
 			return house.other(ip)
 		},
 		do:   []string{"-t", "den", "key", "HOME"},
-		gone: func(ip string) string { return strings.ReplaceAll(atvGone, atvOld, ip) },
+		gone: func(string) string { return atvGone },
 		sent: func(ip string, _ contract.Heard) string { return strings.Join(house.lines(ip)[before:], " ") }}
 }
 
@@ -235,5 +235,26 @@ func TestRelocation187SetupWithACurrentTVInAManagedConfig(t *testing.T) {
 	want(t, again, 0, "", "")
 	if heard := again.Heard[hears.IP]; len(heard.SSDP)+len(heard.MDNS) > 0 {
 		t.Error("the next command searched the network")
+	}
+}
+
+// Setup asks for the name of an LG at a new address. With the one that the TV has already, it's that TV, and stays paired.
+func TestRelocation187SetupOfAnLGByTheNameItHas(t *testing.T) {
+	for name, readOnly := range map[string]bool{"a config": false, "one that can't be changed": true} {
+		t.Run(name, func(t *testing.T) {
+			k := managedLG()
+			h, conf := k.home(t)
+			h.macs(k.was, k.another, k.is, k.mac)
+			if readOnly {
+				h.readOnly(conf)
+			}
+			r := h.setup([]contract.Device{k.den(k.is)}, []contract.Answer{asked("(one word, like living_room) [lg] ", "den")})
+			ended(t, r)
+			if strings.Contains(r.Out, "Accept the pairing prompt") {
+				t.Errorf("it was paired anew: %q", r.Out)
+			}
+			tvs := h.lab.Beam(h.Home, nil, "tvs")
+			want(t, tvs, 0, "* den            lg         "+k.is+"       mac="+k.mac+"\n", "")
+		})
 	}
 }

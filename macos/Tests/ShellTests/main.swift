@@ -494,7 +494,7 @@ do {
         (["command": "play"], panel(".play")), (["command": "pause"], panel(".pause")), (["command": "stop"], panel(".stop")),
         (["command": "vol", "level": 0], panel(".vol", "0")), (["command": "app", "app": "Netflix"], panel(".app", "Netflix")),
         (["command": "wait-tv", "level": 60], panel(".wait-tv")), (["command": "message"], panel(".message")),
-        (["scene": "movie"], panel(".scene", "movie")), (["command": "newer"], "newer"),
+        (["scene": "movie_night"], panel(".scene", "movie night")), (["command": "newer"], "newer"),
     ]
     for (row, what) in whats {
         var row = row
@@ -550,17 +550,22 @@ do {
     let seen = Seen(), errs = Seen()
     let p = LineProcess(onLine: { seen.lines.append($0) }, onErrLine: { errs.lines.append($0) },
                         onExit: { seen.exit = ($0, $1) })
-    p.start("sh", ["-c", "echo 'cectv pipe: key: no such key' >&2; echo a; printf 'last' >&2"])
+    p.start("sh", ["-c", "echo 'rimokon: pipe: key: no such key' >&2; echo a; printf 'last' >&2"])
     check(await eventually(5) { seen.exit != nil }, "LineProcess onErrLine: onExit comes")
-    check(errs.lines == ["cectv pipe: key: no such key"], "LineProcess: stderr's whole lines, as they come (got \(errs.lines))")
+    check(errs.lines == ["rimokon: pipe: key: no such key"], "LineProcess: stderr's whole lines, as they come (got \(errs.lines))")
     check(seen.lines == ["a"] && seen.exit?.1 == "last", "LineProcess: stdout and stderr's last line as before (got \(seen.lines), \(String(describing: seen.exit)))")
 }
 
 // pipeRefusal: what a pipe says when the TV refuses a command, and nothing else (#305)
 progress.begin("Pipe refusal parsing")
-for (line, want) in [("cectv pipe: key: unknown key 'x'", "unknown key 'x'"),
-                     ("androidtv pipe: move: could not convert string to float: 'x'", "could not convert string to float: 'x'"),
-                     ("rimokon: something else", nil), ("warning: a note: here", nil), ("lgtv pipe: key", nil)] as [(String, String?)] {
+for (line, want) in [("rimokon: pipe: key: unknown key 'x'", "unknown key 'x'"),
+                     ("rimokon: pipe: move: could not convert string to float: 'x'", "could not convert string to float: 'x'"),
+                     // with the TV's name, when several are set up
+                     ("rimokon: living: pipe: key: refused: try again", "refused: try again"),
+                     ("rimokon: pipe: pipe: key: a TV called pipe", "a TV called pipe"),
+                     ("rimokon: something else", nil), ("rimokon: living: off: refused: try again", nil),
+                     ("rimokon: pipe: config.toml could not be read", nil), ("rimokon: living: pipe: key", nil),
+                     ("warning: a note: here", nil)] as [(String, String?)] {
     check(pipeRefusal(line) == want, "pipeRefusal(\(line.debugDescription)) is \(String(describing: want)) (got \(String(describing: pipeRefusal(line))))")
 }
 

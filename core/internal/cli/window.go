@@ -98,8 +98,7 @@ func validWindowArgs(args []string) bool {
 // startWindow finds the app's QML beside the program, or at the explicit override.
 func (b *beam) startWindow(ctx context.Context, window string, args []string) int {
 	if !validWindowArgs(args) {
-		fmt.Fprintf(b.stderr, "usage: rimokon %s --window [--toggle | --check]\n", window)
-		return 2
+		return b.usage("usage: rimokon " + window + " --window [--toggle | --check]")
 	}
 	if runtime.GOOS == "darwin" {
 		return b.die("on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)")

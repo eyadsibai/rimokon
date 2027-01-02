@@ -158,7 +158,7 @@ func TestPage_ArabicHasAFontFamilyOfItsOwn(t *testing.T) {
 
 // A name or message in Arabic goes from right to left, its punctuation too.
 func TestPage_TextFromOutsideHasItsOwnDirection(t *testing.T) {
-	for _, want := range []string{`id="toast" role="status" dir="auto"`, `const t = el("div", { dir: "auto" })`} {
+	for _, want := range []string{`id="toast" role="status" dir="auto"`, `el("b", { dir: "auto" }, v.title || v.id)`} {
 		if !strings.Contains(pageText(t), want) {
 			t.Errorf("the page has no %s", want)
 		}

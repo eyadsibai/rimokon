@@ -262,7 +262,7 @@ struct AppTests {
     /// In the same place as the others.
     @MainActor
     static func droppedByThePipe() async throws {
-        Fake.pipeDrops("lgtv pipe: key: not sent, the TV is taking too long\n")
+        Fake.pipeDrops("rimokon: pipe: key: not sent, the TV is taking too long\n")
         let store = try await opened(polls: false)
         let session = RemoteSession()
         session.store = store

@@ -105,7 +105,7 @@ with no address: explain sonos favourites
 sonos volume
   invented:
     exit 2
-    rimokon: 127.0.0.9 is a <kind> speaker, not a Sonos; rimokon vol and rimokon mute work on it
+    rimokon: this is a <kind> speaker, not a Sonos; rimokon vol and rimokon mute work on it
 linked to a TV: vol 20
   invented:
     exit 0

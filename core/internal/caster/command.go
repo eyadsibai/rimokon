@@ -713,7 +713,8 @@ func tvHost(ctx context.Context, name string) (string, error) {
 	var lines []string
 	for _, l := range strings.Split(said.String(), "\n") {
 		if py.Strip(l) != "" {
-			lines = append(lines, strings.TrimPrefix(l, naming.New+": "))
+			// Without how it begins: what this is said in has the TV's name
+			lines = append(lines, strings.TrimPrefix(strings.TrimPrefix(l, naming.New+": "), name+": "))
 		}
 	}
 	why := []rune(strings.Join(lines, "; "))
@@ -893,6 +894,7 @@ func (c *command) printStatus(st *py.Object) {
 	defer func() { io.WriteString(c.stdout, b.String()) }()
 	queue, _ := st.Get("queue").([]any)
 	going := func(o *py.Object) bool { s := text(o.Get("state")); return s == "playing" || s == "paused" }
+	say := func(v any) string { return textfmt.OneLine(text(v)) } // a file's name is in it, which may be anything
 	if len(queue) == 0 {
 		b.WriteString("nothing queued")
 	} else {
@@ -914,7 +916,7 @@ func (c *command) printStatus(st *py.Object) {
 	if len(group) == 0 {
 		b.WriteString(jumpText(st))
 	}
-	if m := text(st.Get("message")); m != "" {
+	if m := say(st.Get("message")); m != "" {
 		b.WriteString("  (" + m + ")")
 	}
 	if st.Get("regrouping") == true {
@@ -936,7 +938,7 @@ func (c *command) printStatus(st *py.Object) {
 			b.WriteString("  " + clock(tv.Get("position")))
 		}
 		b.WriteString(jumpText(tv))
-		if m := text(tv.Get("message")); m != "" {
+		if m := say(tv.Get("message")); m != "" {
 			b.WriteString("  (" + m + ")")
 		}
 		if name == text(st.Get("leader")) {
@@ -950,8 +952,8 @@ func (c *command) printStatus(st *py.Object) {
 			mark = "▶"
 		}
 		row := py.AsObject(v)
-		title := text(row.Get("title"))
-		if by := text(row.Get("artist")); by != "" {
+		title := say(row.Get("title"))
+		if by := say(row.Get("artist")); by != "" {
 			title += " · " + by
 		}
 		fmt.Fprintf(&b, "%s %2d. %s\n", mark, i+1, title)

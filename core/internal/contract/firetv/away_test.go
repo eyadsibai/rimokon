@@ -63,7 +63,7 @@ func TestAway_ALongWay(t *testing.T) {
 			return
 		}
 		contract.Within(t, late, func() {
-			h.Run("rimokon", "tv", "status").WantMatch(1, "", `rimokon: the Fire TV at .* didn't answer\n`)
+			h.Run("rimokon", "tv", "status").Want(1, "", "rimokon: the Fire TV didn't answer\n")
 		})
 	})
 }

@@ -25,7 +25,7 @@ func TestMacApp(t *testing.T) {
 	h.File("kinds", read(t, "core", "internal", "cli", "testdata", "kinds", "abilities.jsonl"), 0o600) // what each kind of TV can do
 	macAppTests(t, h, contract.Repo("macos", "Sources", "Beam"))
 	p := h.Program("app-tests")
-	h.Within(240*time.Second, "the Mac app's tests", p.Ended)
+	h.Within(6*time.Minute, "the Mac app's tests", p.Ended) // one that fails waits ten seconds, and the others still have to run
 	if r := p.Wait(); r.Code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", r.Code, r.Out, r.Err)
 	}

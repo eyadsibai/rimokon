@@ -75,13 +75,13 @@ func TestStatus_ReceiverDoesNotAnswer(t *testing.T) {
 			h := newCast(t)
 			h.sim.Set(c.change)
 			// beam status tolerates the underlying device's failure.
-			h.Beam("status").Want(0, "", unreachable(h.sim.Host()))
+			h.Beam("status").Want(0, "", unreachable)
 		})
 	}
 	t.Run("no listener on the TV address", func(t *testing.T) {
 		h := newCast(t)
 		h.tv(nowhere)
-		h.Beam("status").Want(0, "", unreachable(nowhere))
+		h.Beam("status").Want(0, "", unreachable)
 	})
 }
 
@@ -144,8 +144,7 @@ func TestPower_On(t *testing.T) {
 		h.Beam(args...).Want(0, "", "")
 	}
 	h.sim.Set(map[string]any{"refuse": true})
-	host := h.sim.Host()
-	err := unreachable(host) + "beam: this kind of TV can't be turned on over the network; use its own remote\n"
+	err := unreachable + "beam: this kind of TV can't be turned on over the network; use its own remote\n"
 	for _, args := range [][]string{{"on"}, {"tv", "on"}} {
 		h.Beam(args...).Want(1, "", err)
 	}

@@ -127,7 +127,7 @@ func TestLGPublicApps_AllRefusedOrOff(t *testing.T) {
 	}
 	h.sim.Set(to{"errors": to{}, "power": "off"})
 	for _, args := range [][]string{{"apps", "--all"}, {"apps", "--all", "--json"}} {
-		h.Home.Beam(args...).WantMatch(1, "", unreachable(h.host))
+		h.Home.Beam(args...).WantMatch(1, "", unreachable)
 	}
 }
 
@@ -339,7 +339,7 @@ func TestLGPublicApps_ScreenOffAndTVOff(t *testing.T) {
 	}
 	h.sim.Set(to{"power": "off"})
 	for _, args := range [][]string{{"app"}, {"app", "netflix"}, {"close", "netflix"}, {"input"}, {"input", "2"}, {"key", "up"}} {
-		h.Home.Beam(args...).WantMatch(1, "", unreachable(h.host))
+		h.Home.Beam(args...).WantMatch(1, "", unreachable)
 	}
 	// A mistake in the command is said whether the TV is on or not
 	h.Home.Beam("close").Want(2, "", lastCloseUsage)

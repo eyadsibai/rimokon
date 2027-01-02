@@ -303,7 +303,7 @@ func TestSpeakersAll(t *testing.T) {
 	r.groups("Bath, Kitchen, Office")
 
 	// Named, it has to be there
-	r.beamCast("--speakers", "kitchen,bath", "--yes", r.song("song.mp3")).WantMatch(1, "", `rimokon: bath: no answer from the Sonos at (?s:.*)`)
+	r.beamCast("--speakers", "kitchen,bath", "--yes", r.song("song.mp3")).WantMatch(1, "", `rimokon: bath: no answer from the Sonos \((?s:.*)`)
 	r.groups("Bath, Kitchen, Office")
 }
 

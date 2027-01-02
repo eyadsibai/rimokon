@@ -242,7 +242,7 @@ func TestFetchDevmodeTokenPassphrase(t *testing.T) {
 }
 
 func TestFetchDevmodeTokenDevices(t *testing.T) {
-	const cant = "couldn't read token from 127.0.0.1:9922 (%s); is the TV on with Developer Mode Key Server active?"
+	const cant = "couldn't read token from the TV (%s); is it on with Developer Mode Key Server active?"
 	key := `"privateKey": "a_key"`
 	for name, c := range map[string]struct {
 		devices, out, errs string
@@ -308,7 +308,7 @@ func TestFetchDevmodeTokenStopsAnSSHThatHangs(t *testing.T) {
 	sshWait = 300 * time.Millisecond
 	defer func() { sshWait = old }()
 	start := time.Now()
-	const want = "couldn't read token from 127.0.0.1:9922 (SSH failed); is the TV on with Developer Mode Key Server active?"
+	const want = "couldn't read token from the TV (SSH failed); is it on with Developer Mode Key Server active?"
 	if err := (tvConf{}).fetchDevmodeToken(); err == nil || err.Error() != want {
 		t.Errorf("got %v", err)
 	}

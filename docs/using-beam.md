@@ -41,10 +41,21 @@ searching the network for TVs and speakers...
   1) LG webOS TV OLED83C1PVA — 192.0.2.20  (LG webOS: full control)
   2) BRAVIA 4K VH2 — 192.0.2.31  (Android/Google TV: full control)
 
-Which TV? [1-2] 1
+Which TV? [1-2, or a for all] 1
+name for LG webOS TV OLED83C1PVA (192.0.2.20)? (one word, like living_room) [lg] living_room
+setting up LG webOS TV OLED83C1PVA (192.0.2.20) as living_room
 connecting (if the TV asks whether to allow this machine, accept it)...
-use the Sonos Arc Ultra at 192.0.2.40 for volume? [Y/n]
+Accept the pairing prompt on the TV...
+save the speakers found (Living Room 192.0.2.40)? [Y/n]
+send living_room's volume and mute to the speaker living_room? [Y/n]
 your firewall (ufw) would block casting; allow the TV to reach this machine? (asks for sudo) [Y/n]
+running:  sudo cat /etc/ufw/user.rules
+adding:   rimokon cast (tcp+udp 8765)
+running:  sudo ufw allow from 192.0.2.20 to any port 8765 comment 'rimokon: rimokon cast (tcp+udp 8765)'
+done. 192.0.2.20 can now reach this machine for casting.
+
+* living_room    lg         192.0.2.20       speaker=living_room
+
 done. Try: rimokon status
 ```
 
@@ -281,11 +292,11 @@ Casting files, switching inputs, messages on the screen and holding a key don't 
 
 | Rimokon says | What to do |
 |---|---|
-| `ADB debugging is off on the Fire TV at …` | Turn on ADB Debugging again (the steps above). If another device has that address now, run `rimokon setup`. |
+| `ADB debugging is off on the Fire TV …` | Turn on ADB Debugging again (the steps above). If another device has that address now, run `rimokon setup`. |
 | `the Fire TV hasn't allowed this computer yet` | Run `rimokon pair` and choose OK on the TV. |
 | `nobody allowed this computer on the Fire TV` | Nobody chose OK within 2 minutes, or somebody chose Cancel: the TV doesn't say which. Run `rimokon pair` again. |
 | `the Fire TV refused this computer` | The TV ended the connection while it asked. Run `rimokon pair` again and choose OK. |
-| `the Fire TV at … didn't answer` | The TV is off, isn't connected or has another address. Turn it on with its own remote and try again. |
+| `the Fire TV didn't answer` | The TV is off, isn't connected or has another address. Turn it on with its own remote and try again. |
 
 If the TV asks each time, *Always allow from this computer* wasn't ticked: run `rimokon pair` once more. With Fire OS 8 and 14 the TV may also ask again after 7 days in which this computer didn't connect, as Android does.
 
@@ -472,6 +483,7 @@ never turns a TV on for a move.
 - **A jump the TV refuses:** the command says `the TV didn't take the jump` and ends with 1. With several TVs it names them. The video goes on where it was. A jump made while the video is starting waits until it plays, and the command has ended by then. If the TV refuses it, the video plays from its start, and `rimokon cast status` says `The TV didn't take the jump to 3:20` until your next command. So do the Cast window and the remote window on Linux, both windows on the Mac, and the phone page. It's the same for the place a video was to resume from, which stays saved until the video has come past it.
 - **A jump while the video is paused:** an LG TV takes none then, and other TVs may not either. Rimokon keeps the place, and the TV goes there once the video plays again, however you resume it. The command says so and ends with 0. Until then the TV keeps its picture. `rimokon cast status` shows the new place, and says that the video goes on from there. So do the Cast window and the remote window on Linux, both windows on the Mac, the phone page and the Omarchy panel. Another jump replaces it: `+10` and `-10` count from the new place. A stop or another video forgets it. If the TV refuses the jump once it plays, too, the video goes on from where it was paused, and `rimokon cast status` says so as above. With several TVs, those that do take it go there at once. The command names the ones that go there later, and `rimokon cast status`, the Cast window and the phone page say it of each.
 - **A jump on an LG TV** can land some seconds before the time you asked for, because the TV can only start at certain pictures of the video (keyframes). `rimokon cast status` then shows where the TV really is. If a jump forward, such as `rimokon cast seek +10`, lands before where you were, Rimokon tries once more. With several TVs it doesn't, so that they stay together.
+- **The ends of the queue:** at the last video or song, `rimokon cast next` says `there's nothing after this one in the queue` and ends with 1. That one goes on. `rimokon cast prev` goes back to the start of one that has played for more than ten seconds, and otherwise to the one before it. If the first one waits for `rimokon cast resume`, `prev` plays it from its start.
 - **A pause that comes too late:** if the video is already over when you pause it, in its last second say, the queue stops at the next video, paused, until you resume it. It waits for as long as that takes, also after `rimokon cast quit` or a restart of the computer: `rimokon cast resume` starts it on the TV it was on, `rimokon cast add` only adds to the queue, and `rimokon cast stop` ends the wait. If that TV isn't in the settings any more, `resume` says so and uses the default one. While it waits there's nothing to jump in, so the cast windows offer no jump then. That goes for a pause made with Rimokon. After one from the TV's own remote the queue goes on, because Rimokon can't tell that from a TV that says it's paused at the end of each video.
 - **A TV that's turned off between two videos:** the queue doesn't turn it on again. It stops at the next video, and `rimokon cast status` says `The TV was turned off`, or `Lost the TV` if the TV doesn't answer any more. `rimokon cast resume` turns the TV on and starts that video. Over Google Cast this needs a device that says whether its TV is on: with one that doesn't, or that always says it's off, the next video can turn the TV on again.
 - **Somebody else's video:** if another phone or computer starts a video on the TV while the queue's next one is being prepared, theirs plays on. The queue stops there, and `rimokon cast status` says `Something else was started on the TV`. A video you ask for (`rimokon cast FILE`, `next`) still replaces what's on. Over DLNA, Rimokon can only see what was sent to the TV's player, not what plays in one of the TV's own apps.
@@ -489,7 +501,7 @@ Your router may give a TV or speaker another address. When nothing answers at th
 
 This computer sees a device's MAC address in its own neighbour table, the list of who has which address in your network. What a device says of itself isn't enough. Rimokon saves the new address, and volume limits, schedules and casting go with the device. Another device gets no command.
 
-**If Rimokon doesn't find it,** run `rimokon setup`, or `rimokon setup <ip>` with the address that the device itself shows. If setup asks whether it's the one you have, or whether to replace it, say yes only if you recognise it. You need this:
+**If Rimokon doesn't find it,** run `rimokon setup`, or `rimokon setup <ip>` with the address that the device itself shows. For an LG or an Android TV, setup asks for a name: give the one that the TV has already. If setup asks whether it's the one you have, or whether to replace it, say yes only if you recognise it. You need this:
 
 - when the device went from Wi-Fi to a cable, or back, as it has another MAC address then (an Android TV is known by its key all the same),
 - when this computer's firewall drops the answer to the search,
@@ -1113,7 +1125,7 @@ Rimokon uses the same screen to play [this computer's sound on the TV](#this-com
 
 ### YouTube playback on LG
 
-`rimokon youtube <url-or-id>` plays a video. If YouTube is open on the TV and Rimokon can't connect to it, it closes the app and opens it again.
+`rimokon youtube <url-or-id>` plays a video. A TV that's off or in standby is turned on first, if its MAC address is saved. If YouTube is open on the TV and Rimokon can't connect to it, it closes the app and opens it again.
 
 While the video plays, the remote of the Linux app and of the Mac app shows its title and a bar: drag the bar to go to another place. An ad has no bar. [The phone page](#from-your-phone) goes ten seconds back and forward.
 
@@ -1578,7 +1590,7 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
-- On a phone in Arabic, its messages are in Arabic: why the TV can't be controlled, or what a video waits for. The names of its buttons are in English. The [large buttons](#large-buttons) come in both languages.
+- On a phone in Arabic the page is in Arabic too, from right to left, and so is [a guest's](#a-link-for-a-guest). The arrows, the volume and the playback keys stay where they are. A button at the bottom changes the page to English and back, and the phone remembers it. What a TV or the computer reports, such as an error, stays in English.
 - Typing and YouTube search need an LG, an Android TV, a Fire TV or a Roku; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons. A TV for casting only has no power button and no arrows: a Google Cast device has volume, play and pause, and a DLNA TV just its volume. What you cast to either has its own buttons.
 
 #### Large buttons
@@ -1596,7 +1608,7 @@ The link it prints opens that layout, and so does a home-screen app made from it
 - The words grow with the phone's text size. When they get too large for three buttons side by side, the buttons take more lines. An iPhone with iOS 15 or older can't do that: its buttons stay side by side, and the words grow less.
 - If the phone asks for more contrast, the page is black and white. Only the power button and the messages keep their colours.
 - It shows the buttons that the TV takes. A TV for casting only has no power button and no arrows, and a speaker on its own has just its volume and playback.
-- The Arabic layout has everything that the page says by itself in Arabic. What a TV or the computer reports, such as an error, stays in English.
+- The button for Arabic is there on every phone. It changes the page with all buttons as well.
 
 #### A link for a guest
 
@@ -1953,7 +1965,7 @@ Each command ends with a number, its exit code, that says what became of it:
 | 4 or 5 | Only from a command with `--window`, and `rimokon palette`: there's no window to open, as neither Quickshell nor Qt 6's `qml` command is installed (4), or as this install has no windows (5) |
 | 130 | You stopped it with Ctrl+C. Another signal gives 128 plus its number, as in a shell |
 
-What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. With several TVs or speakers set up, the name of the one that it's about comes next, as in `rimokon: bedroom: TV not reachable`. `rimokon vol` prints the level and nothing else, so a script can put it back:
 
 ```sh
 before=$(rimokon vol)
@@ -1989,7 +2001,7 @@ Most lists take `--json`: `rimokon tvs --json`, `rimokon apps --all --json`, `ri
 | `cast` | What this computer casts, or `null`. Asking starts nothing |
 | `screen` | The [wireless screen](wireless-screen.md): `active`, `streaming`, its `layout`, and where the `audio` goes |
 
-`cast` has the `title`, for a song the `artist` too, and the `tv` that has it. That's `null` for a cast on speakers, which are in `speakers`. `state` is `preparing`, `starting`, `playing` or `paused`. `position` and `duration` are in seconds, and `index` (from 0) and `count` are the place in the queue. With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. With `"jump_waits": true`, a jump waits until a paused TV plays again, and `position` is where the video goes on then.
+`cast` has the `title`, for a song the `artist` too, and the `tv` that has it. That's `null` for a cast on speakers, which are in `speakers`. `state` is `preparing`, `starting`, `playing` or `paused`. `position` and `duration` are in seconds, and `index` (from 0) and `count` are the place in the queue. With `"kind": "desktop"` it's [this computer's sound](#cast-only-the-sound), and the `title` only says so in English. With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. With `"jump_waits": true`, a jump waits until a paused TV plays again, and `position` is where the video goes on then.
 
 **`rimokon cast status --json`** has the whole queue. `"waiting": true` says that the next video waits for `rimokon cast resume`. With several TVs, `group` has a row for each (`name`, `kind`, `state`, `message`, `position`, and `jump_waits` as above), and `leader` is the TV that the others follow. `waits_for` is there for a TV whose YouTube holds the video back: `waking` while the TV is turned on, `account` while it may be asking who's watching. `subtitle_offset_ms` and `subtitle_offset_pending` are [the timing of the subtitles](#subtitle-timing).
 
@@ -2014,9 +2026,9 @@ On an Android TV [that listens](#talking-to-an-android-tv), `VOICE` is among the
 Every part of Rimokon writes one log, `~/.local/state/rimokon/rimokon.log` (under `$XDG_STATE_HOME` when it's set; the same path on a Mac), readable only by you. Past 1 MB it moves to `rimokon.log.1`, and one older file is kept. Each line is one event:
 
 ```text
-2026-12-11T15:48:11.120+0300 rimokon INFO [4242] tv youtube: exit 0 in 3.02s
-2026-12-11T15:49:02.513+0300 rimokon ERROR [4310] tv volume: exit 1 in 4.10s: the TV doesn't answer; is it on?
-2026-12-11T15:49:02.400+0300 plugin WARN [2210] rimokon tv volume: exit 1: rimokon: the TV doesn't answer; is it on?
+2026-12-11T15:48:11.120+0300 rimokon INFO [4242] youtube: exit 0 in 3.02s
+2026-12-11T15:49:02.513+0300 rimokon ERROR [4310] vol: exit 1 in 14.06s: TV not reachable (no answer in 14 s). Is it on? Try: rimokon on
+2026-12-11T15:49:02.525+0300 plugin WARN [4322] rimokon vol …: exit 1: rimokon: TV not reachable (no answer in 14 s). Is it on? Try: rimokon on
 2026-12-11T15:50:10.004+0300 cast INFO [5120] playing (url, 1 of 3)
 2026-12-11T15:51:00.871+0300 web INFO [6001] POST /api/key 200 in 0.31s from 192.0.2.50
 ```
