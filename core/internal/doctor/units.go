@@ -1,12 +1,12 @@
 package doctor
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 var (
@@ -24,49 +24,68 @@ var (
 	dashC      = lazy.Pattern(`^-\w*c\w*$`)
 )
 
-// unitRunsBeam is whether a unit's own commands run beam, Rimokon's old name.
-func unitRunsBeam(text string) bool {
+// gone are the commands that Rimokon had beside its own until v0.13.0, and what each is now.
+var gone = map[string]string{"beam": "rimokon", "cast": "rimokon cast", "dlna": "rimokon", "tv-screen": "rimokon screen"}
+
+// unitPrograms are the programs that a unit's own command lines run.
+func unitPrograms(text string) (programs []string) {
 	for _, m := range unitExec.FindAllStringSubmatch(lineGoesOn.ReplaceAllString(text, " "), -1) {
 		words, closed := shellWords(m[1], "")
 		if !closed {
 			words = strings.Fields(m[1])
 		}
 		for _, command := range split(words, ";") { // systemd's own ; between commands
-			if runsBeam(command) {
-				return true
-			}
+			programs = append(programs, commandPrograms(command)...)
 		}
 	}
-	return false
+	return programs
 }
 
-// runsBeam is whether this command (its words) runs beam: as the program, after env and the
-// like, or in a shell's -c script. Not as an argument.
-func runsBeam(words []string) bool {
+// commandPrograms are those that this command (its words) runs: its program, after env and the like, or those of
+// a shell's -c script. Not its arguments.
+func commandPrograms(words []string) (programs []string) {
 	for len(words) > 0 && (slices.Contains(beforeCommand, filepath.Base(words[0])) || notCommand.MatchString(words[0])) {
 		if words[0] == "command" && len(words) > 1 && asksFor.MatchString(words[1]) {
-			return false // command -v beam only asks whether there's one
+			return nil // command -v beam only asks whether there's one
 		}
 		words = words[1:]
 	}
 	if len(words) == 0 {
-		return false
+		return nil
 	}
-	name := filepath.Base(words[0])
-	if slices.Contains(shells, name) {
-		for i := 1; i < len(words)-1; i++ {
-			if !dashC.MatchString(words[i]) {
-				continue
-			}
-			script, closed := shellWords(words[i+1], ";&|()")
-			if !closed {
-				return false // the shell would refuse it too
-			}
-			return slices.ContainsFunc(split(script, ";&|()"), runsBeam)
+	if !slices.Contains(shells, filepath.Base(words[0])) {
+		return words[:1]
+	}
+	for i := 1; i < len(words)-1; i++ {
+		if !dashC.MatchString(words[i]) {
+			continue
 		}
-		return false
+		script, closed := shellWords(words[i+1], ";&|()")
+		if !closed {
+			return nil // the shell would refuse it too
+		}
+		for _, command := range split(script, ";&|()") {
+			programs = append(programs, commandPrograms(command)...)
+		}
+		return programs
 	}
-	return name == naming.Old
+	return nil
+}
+
+// isThere says whether a unit's program is there, and isn't this one by a name it had. (Another program may have
+// such a name: Foundry has a cast.)
+func (d *Doctor) isThere(program string) bool {
+	if !strings.Contains(program, "/") {
+		return d.which(program)
+	}
+	home, _ := os.UserHomeDir()
+	for _, h := range []string{"%h", "$HOME", "${HOME}", "~"} {
+		if rest, ok := strings.CutPrefix(program, h+"/"); ok {
+			program = filepath.Join(home, rest)
+		}
+	}
+	real, err := filepath.EvalSymlinks(program)
+	return err == nil && real != d.exe
 }
 
 // split is words in runs, split at each word made of the characters in ends.

@@ -15,7 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
-const usage = "usage: cast %s <file|dir|url>...  (or --stdin: one a line on stdin)"
+const usage = "usage: rimokon cast %s <file|dir|url>...  (or --stdin: one a line on stdin)"
 const toUsage = "--to takes the TVs' names, with commas between them: --to living,bedroom"
 
 func aviProbe() object {
@@ -59,7 +59,7 @@ func TestWordsWhatStartsNoService(t *testing.T) {
 
 func TestEmptyQueueControlsReportNothingPlaying(t *testing.T) {
 	f := newFixture(t)
-	const why = "cast: nothing is playing\n"
+	const why = "rimokon: nothing is playing\n"
 	f.Beam("seek", "10").Want(1, "", why)
 	f.cast("next").Want(1, "", why)
 	f.cast("pause").Want(1, "", why)
@@ -86,7 +86,7 @@ func TestWordsUnknownCommands(t *testing.T) {
 	}
 	f.mistaken(fmt.Sprintf(usage, "play"), "play")
 	f.mistaken(fmt.Sprintf(usage, "add"), "add", "--folder")
-	f.Input("\n\n").Run("cast", "play", "--stdin").Want(1, "", "cast: nothing came on stdin\n")
+	f.Input("\n\n").Run("cast", "play", "--stdin").Want(1, "", "rimokon: nothing came on stdin\n")
 }
 
 func TestWordsMissingFiles(t *testing.T) {
@@ -98,14 +98,14 @@ func TestWordsMissingFiles(t *testing.T) {
 	f.fails("no such file: gone.mp4", "play", "gone.mp4")
 	f.fails("no videos or music in "+empty, "play", empty)
 	good := f.video("a.mp4", nil, nil)
-	f.Input(good+"\n/secret/gone.mp4\n").Run("cast", "play", "--stdin").Want(1, "", "cast: no such file: line 2 of stdin\n")
-	f.Input(empty+"\n").Run("cast", "add", good, "--stdin").Want(1, "", "cast: no videos or music in line 1 of stdin\n")
+	f.Input(good+"\n/secret/gone.mp4\n").Run("cast", "play", "--stdin").Want(1, "", "rimokon: no such file: line 2 of stdin\n")
+	f.Input(empty+"\n").Run("cast", "add", good, "--stdin").Want(1, "", "rimokon: no videos or music in line 1 of stdin\n")
 }
 
 func TestWordsTVWithNoAddress(t *testing.T) {
 	f := wordsFixture(t)
 	good := f.video("a.mp4", nil, nil)
-	f.With("BEAM_TV=attic").Run("cast", "play", good).Want(1, "", "cast: can't find the address of the TV 'attic'; is it on? (`rimokon tvs` lists them)\n")
+	f.With("BEAM_TV=attic").Run("cast", "play", good).Want(1, "", "rimokon: can't find the address of the TV 'attic'; is it on? (`rimokon tvs` lists them)\n")
 }
 
 func TestWordsBroadcast(t *testing.T) {
@@ -118,7 +118,7 @@ func TestWordsBroadcast(t *testing.T) {
 	f.mistaken("--to or --all, not both", "play", "--to=living", "--all", a)
 	f.mistaken("a broadcast plays one video now; use: rimokon cast play <file|link> --to A,B (or --all)", "add", "--to", "living", a)
 	f.mistaken("a broadcast plays one video at a time", "play", "--all", a, b)
-	f.fails("skipping desk: it's controlled over HDMI-CEC, which can't take a video\ncast: none of those TVs can take a video", "play", "--to", "desk", a)
+	f.fails("skipping desk: it's controlled over HDMI-CEC, which can't take a video\nrimokon: none of those TVs can take a video", "play", "--to", "desk", a)
 	f.configure()
 	f.fails("no TVs are set up yet; run: rimokon setup", "play", "--all", a)
 }
@@ -145,7 +145,7 @@ func TestThroughBeamFileAndCommands(t *testing.T) {
 func TestThroughBeamCommandWinsOverFile(t *testing.T) {
 	f := newFixture(t)
 	f.File("next", "not a video", 0o600)
-	f.beamCast("next").Want(1, "", "cast: nothing is playing\n")
+	f.beamCast("next").Want(1, "", "rimokon: nothing is playing\n")
 	equal(t, f.status()["queue"], []any{})
 	f.beamCast("./next").Did("", "")
 	f.until(object{"state": "playing", "title": "next"})

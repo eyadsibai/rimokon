@@ -20,7 +20,7 @@ func TestGroupSkipsRokuAndKeepsOtherTargets(t *testing.T) {
 	if err != nil || len(members) != 1 || len(skipped) != 1 {
 		t.Fatalf("group=%v skipped=%v err=%v", members, skipped, err)
 	}
-	if py.AsObject(members[0]).Get("name") != "dlna" || py.AsObject(skipped[0]).Get("name") != "roku" || stderr.String() != "cast: skipping roku: Roku can't take a video\n" {
+	if py.AsObject(members[0]).Get("name") != "dlna" || py.AsObject(skipped[0]).Get("name") != "roku" || stderr.String() != "rimokon: skipping roku: Roku can't take a video\n" {
 		t.Fatal("broadcast did not preserve the supported member and skip metadata")
 	}
 }

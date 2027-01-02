@@ -299,8 +299,8 @@ func TestOneThatHoldsTheLockOutOfReach(t *testing.T) {
 	if _, err := s.claim(0); err != errSilent {
 		t.Error("another service:", err)
 	}
-	h.ok("cast: can't reach the background service that's running, so it goes on as it is\nexit 1", "stop") // after its 8 s
-	h.ok("cast: can't reach the background service that's running\nexit 1", "status")
+	h.ok("rimokon: can't reach the background service that's running, so it goes on as it is\nexit 1", "stop") // after its 8 s
+	h.ok("rimokon: can't reach the background service that's running\nexit 1", "status")
 	if !held(h.run) || held(filepath.Join(h.dir, "nothing here")) {
 		t.Error("held")
 	}

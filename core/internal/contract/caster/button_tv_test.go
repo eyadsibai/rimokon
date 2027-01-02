@@ -63,7 +63,7 @@ func TestACastsButtonsDontNeedTheDefaultTV(t *testing.T) {
 	f.beamCast("prev").Did("", "")
 	f.until(object{"state": "playing", "index": 0, "tv": "living"})
 
-	const why = "cast: can't find the address of the TV 'bedroom'; is it on? (`rimokon tvs` lists them)\n"
+	const why = "rimokon: can't find the address of the TV 'bedroom'; is it on? (`rimokon tvs` lists them)\n"
 	f.beamCast("add", f.video("c.mp4", nil, nil)).Want(1, "", why)
 	f.ok("stop")
 	f.beamCast("resume").Want(1, "", why)

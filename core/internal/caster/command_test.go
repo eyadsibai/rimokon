@@ -31,7 +31,7 @@ func TestViaWarnsAboutNativeCastField(t *testing.T) {
 	if got := c.via("living"); got != "dlna" {
 		t.Errorf("transport = %s, want dlna", got)
 	}
-	if want := "cast: ignoring the cast field on living (lg): only androidtv takes it\n"; stderr.String() != want {
+	if want := "rimokon: ignoring the cast field on living (lg): only androidtv takes it\n"; stderr.String() != want {
 		t.Errorf("warning = %q, want %q", stderr.String(), want)
 	}
 }
@@ -166,7 +166,7 @@ echo picture > "$out"
 				}
 				wantCode, wantOut, wantErr := 0, "", ""
 				if tc.why != "" {
-					wantCode, wantErr = 1, "cast: "+tc.why+"\n"
+					wantCode, wantErr = 1, "rimokon: "+tc.why+"\n"
 				} else if word == "videos" {
 					wantOut = "[]\n"
 				}

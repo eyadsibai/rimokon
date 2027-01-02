@@ -85,7 +85,7 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 			r = nil
 		}
 	}()
-	r.beam = filepath.Join(root, "install", "bin", "beam")
+	r.beam = filepath.Join(root, "install", "bin", "rimokon")
 	if err = installBeam(artifact, r.beam); err != nil {
 		return r, err
 	}

@@ -119,7 +119,7 @@ func TestRunPassesExactlyItsPackagesToUncachedStrictGoTest(t *testing.T) {
 	t.Setenv("PATH", dir)
 	t.Setenv("RIMOKON_TEST_SHARD_LOG", log)
 	t.Setenv("RIMOKON_TEST_SHARD_EXIT", "0")
-	t.Setenv("RIMOKON_BIN", filepath.Join(dir, "beam"))
+	t.Setenv("RIMOKON_BIN", filepath.Join(dir, "rimokon"))
 	t.Setenv("RIMOKON_CONTRACT_STRICT", "1")
 	shards, err := plan(packages)
 	if err != nil {

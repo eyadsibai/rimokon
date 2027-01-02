@@ -162,7 +162,7 @@ func TestSoundOfAVideoFile(t *testing.T) {
 func TestSoundOfThisComputer(t *testing.T) {
 	f := newFixture(t)
 	if runtime.GOOS == "darwin" {
-		f.cast("play", "--audio", "desktop").Want(1, "", "cast: "+macSound+"\n")
+		f.cast("play", "--audio", "desktop").Want(1, "", "rimokon: "+macSound+"\n")
 		return
 	}
 	f.setPlan(object{"stream": object{"hold": true}})

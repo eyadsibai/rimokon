@@ -33,7 +33,7 @@ func TestLinuxOtherContractShard(t *testing.T) {
 	t.Setenv("PATH", dir)
 	t.Setenv("RIMOKON_TEST_SHARD_LOG", log)
 	t.Setenv("RIMOKON_TEST_SHARD_EXIT", "0")
-	t.Setenv("RIMOKON_BIN", filepath.Join(dir, "beam"))
+	t.Setenv("RIMOKON_BIN", filepath.Join(dir, "rimokon"))
 	t.Setenv("RIMOKON_CONTRACT_STRICT", "1")
 	t.Setenv("RIMOKON_TEST_OWN_NETWORK", "1")
 	t.Setenv("RIMOKON_TEST_ONE_LOOPBACK", "")
@@ -307,6 +307,7 @@ func TestLinuxContractShardRequiresCorrectModeAndSeal(t *testing.T) {
 		{"normal", "RIMOKON_CONTRACT_STRICT", "0", "RIMOKON_CONTRACT_STRICT"},
 		{"normal", "RIMOKON_TEST_OWN_NETWORK", "0", "RIMOKON_TEST_OWN_NETWORK"},
 		{"normal", "RIMOKON_BIN", "", "absolute path"},
+		{"normal", "RIMOKON_BIN", "/fixture/beam", "the built rimokon"},
 		{"normal", "RIMOKON_TEST_ONE_LOOPBACK", "1", "disagrees"},
 		{"loopback", "RIMOKON_TEST_ONE_LOOPBACK", "", "disagrees"},
 	} {

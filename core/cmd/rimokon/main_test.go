@@ -20,17 +20,17 @@ func TestDispatch(t *testing.T) {
 		argv []string
 		code int
 	}{
-		{[]string{"/usr/bin/dlna", "--help"}, 127},
-		{[]string{"beam-core", "--help"}, 127},
-		{[]string{"beam-core", "beam", "--help"}, 127},
-		{[]string{"/x/cast", "nope"}, 2},
-		{[]string{"/x/lgtv", "--help"}, 127},  // gone: an LG TV is beam tv
-		{[]string{"/x/androidtv", "on"}, 127}, // gone too
-		{[]string{"/x/samsungtv", "on"}, 127},
-		{[]string{"/x/cast", "--help"}, 0},
-		{[]string{"tvcommon", "slug", "A b"}, 127},
-		{[]string{"/x/beam", "--help"}, 0},
+		{[]string{"/x/rimokon", "--help"}, 0},
+		{[]string{"/x/rimokon", "tv", "--help"}, 0},
+		// Names it had: none of them is a command
+		{[]string{"/usr/bin/beam", "--help"}, 127},
+		{[]string{"/usr/bin/cast", "--help"}, 127},
+		{[]string{"/x/cast", "status"}, 127},
+		{[]string{"/x/dlna", "--help"}, 127},
 		{[]string{"/x/tv-screen", "--help"}, 127},
+		{[]string{"beam-core", "beam", "--help"}, 127},
+		{[]string{"/x/lgtv", "--help"}, 127},
+		{[]string{"/x/androidtv", "on"}, 127},
 	}
 	for _, c := range cases {
 		if got := run(c.argv); got != c.code {

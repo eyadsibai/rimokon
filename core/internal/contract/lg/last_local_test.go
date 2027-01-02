@@ -95,7 +95,7 @@ func TestLGLocal_CastDispatch(t *testing.T) {
 	h.Home.Beam("tv", "cast", "a.mp4", "https://example.com/b.mkv").Want(3, "['play', 'a.mp4', 'https://example.com/b.mkv']\n", "")
 	h.Home.Beam("tv", "cast").Want(2, "", "beam: usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)\n")
 	must(t, os.Remove(h.Path("bin", "cast")))
-	h.Home.Beam("tv", "cast", "a.mp4").Want(1, "", "cast: no such file: a.mp4\n")
+	h.Home.Beam("tv", "cast", "a.mp4").Want(1, "", "rimokon: no such file: a.mp4\n")
 }
 
 func TestLGLocal_DevModeToken(t *testing.T) {

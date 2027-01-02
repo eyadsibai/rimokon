@@ -138,8 +138,8 @@ func explicitPath(t *testing.T, name string) string {
 }
 
 func openBeamArtifact(binary string) (*os.File, error) {
-	if !filepath.IsAbs(binary) || filepath.Base(binary) != "beam" {
-		return nil, fmt.Errorf("RIMOKON_BIN must name an absolute executable file called beam")
+	if !filepath.IsAbs(binary) || filepath.Base(binary) != "rimokon" {
+		return nil, fmt.Errorf("RIMOKON_BIN must name an absolute executable file called rimokon")
 	}
 	artifact, err := os.OpenFile(binary, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err != nil {
@@ -438,16 +438,13 @@ func newEmulator(t *testing.T) *emulator {
 	src, err := openBeamArtifact(binary)
 	must(t, err)
 	defer src.Close()
-	e.beam = filepath.Join(bin, "beam")
+	e.beam = filepath.Join(bin, "rimokon")
 	dst, err := os.OpenFile(e.beam, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o700)
 	must(t, err)
 	defer dst.Close()
 	_, err = io.Copy(dst, src)
 	must(t, err)
 	must(t, dst.Close())
-	for _, name := range []string{"cast", "dlna"} {
-		must(t, os.Symlink("beam", filepath.Join(bin, name)))
-	}
 	e.beamEnv = []string{"HOME=" + e.home, "PATH=" + bin, "BEAM_NO_DISCOVERY=1", "LANG=C.UTF-8",
 		"XDG_CONFIG_HOME=" + filepath.Join(e.home, "config"), "XDG_STATE_HOME=" + filepath.Join(e.home, "state"),
 		"XDG_CACHE_HOME=" + filepath.Join(e.home, "cache"), "XDG_DATA_HOME=" + filepath.Join(e.home, "data"),

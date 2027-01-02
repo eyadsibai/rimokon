@@ -23,11 +23,11 @@ import (
 
 const (
 	gone  = "its install is gone"
-	newer = "it's from another install of cast"
+	newer = "it's from another install of Rimokon"
 )
 
 func outOfDate(why string) string {
-	return "cast: the background service is out of date (" + why + "); it restarts at the next `rimokon cast play` or `rimokon cast add`\n"
+	return "rimokon: the background service is out of date (" + why + "); it restarts at the next `rimokon cast play` or `rimokon cast add`\n"
 }
 
 // install puts a copy of this cast in the home, which an upgrade can then change.
@@ -82,7 +82,7 @@ func TestAnUpgrade(t *testing.T) {
 	if h.pid() != pid {
 		t.Fatal("it was stopped in the middle of a video")
 	}
-	h.ok("cast: restarting the background service ("+newer+")\n", "play", b)
+	h.ok("rimokon: restarting the background service ("+newer+")\n", "play", b)
 	if p := h.pid(); p == pid || p == 0 {
 		t.Error("it wasn't replaced")
 	}
@@ -97,7 +97,7 @@ func TestAnUpgrade(t *testing.T) {
 	// Idle, it's replaced without a word, or ends by itself
 	h.ok(outOfDate(newer), "stop")
 	h.until("the old one's end", func() bool { return h.pid() == 0 })
-	if !strings.Contains(h.log(), "this install of cast is gone or was upgraded; exiting") {
+	if !strings.Contains(h.log(), "this install of Rimokon is gone or was upgraded; exiting") {
 		t.Error(h.log())
 	}
 	h.ok("", "resync")
@@ -305,7 +305,7 @@ func TestGoingOnWithTheVideo(t *testing.T) {
 				t.Errorf("%s: got %s, %s, %s; want %v", hello, req.Get("cmd"), py.Dumps(req.Get("args"), true), py.Dumps(plain, true), expected)
 			}
 		}
-		if want := "cast: restarting the background service (" + gone + ")\n"; said.String() != want {
+		if want := "rimokon: restarting the background service (" + gone + ")\n"; said.String() != want {
 			t.Errorf("%q", said.String())
 		}
 	}
@@ -462,8 +462,8 @@ func TestAServiceThatDoesntStart(t *testing.T) {
 	}
 	// Its settings are wrong
 	h.env = append(h.env, "DLNA_PORT=eight")
-	h.ok("cast: the background service didn't start; see "+filepath.Join(h.state, "daemon.log")+"\nexit 1", "resync")
-	if log := h.log(); !strings.Contains(log, "cast: DLNA_PORT isn't a number: 'eight'\n") {
+	h.ok("rimokon: the background service didn't start; see "+filepath.Join(h.state, "daemon.log")+"\nexit 1", "resync")
+	if log := h.log(); !strings.Contains(log, "rimokon: DLNA_PORT isn't a number: 'eight'\n") {
 		t.Error(log)
 	}
 }
@@ -527,7 +527,7 @@ func TestTheDefaultPort(t *testing.T) {
 	if n, _ := out.Read(make([]byte, 1)); n != 1 {
 		t.Fatal("it didn't start")
 	}
-	h.ok(fmt.Sprintf("cast: can't reach the background service that's running (process %d), so it goes on as it is\nexit 1", cmd.Process.Pid), "stop")
+	h.ok(fmt.Sprintf("rimokon: can't reach the background service that's running (process %d), so it goes on as it is\nexit 1", cmd.Process.Pid), "stop")
 }
 
 func TestProgramName(t *testing.T) {
@@ -577,7 +577,7 @@ func TestStopSaysWhatItCantReach(t *testing.T) {
 		defer other.Close()
 	}
 	h.env = append(h.env, "DLNA_PORT="+strconv.Itoa(port))
-	h.ok(fmt.Sprintf("cast: can't reach the background service that's running (process %d), so it goes on as it is\nexit 1", cmd.Process.Pid), "stop")
+	h.ok(fmt.Sprintf("rimokon: can't reach the background service that's running (process %d), so it goes on as it is\nexit 1", cmd.Process.Pid), "stop")
 }
 
 // TestStopStartsNothing: with no service there's nothing to stop.

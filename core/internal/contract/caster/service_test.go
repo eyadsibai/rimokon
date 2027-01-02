@@ -20,7 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-const outOfDate = "cast: the background service is out of date (%s); it restarts at the next `rimokon cast play` or `rimokon cast add`\n"
+const outOfDate = "rimokon: the background service is out of date (%s); it restarts at the next `rimokon cast play` or `rimokon cast add`\n"
 
 func TestServiceFirstCommandStartsIt(t *testing.T) {
 	f := newFixture(t)
@@ -63,7 +63,7 @@ func TestServiceSeveralClientsStartOne(t *testing.T) {
 		clients = append(clients, f.Program("cast", "pause"))
 	}
 	for _, p := range clients {
-		p.Wait().Want(1, "", "cast: nothing is playing\n")
+		p.Wait().Want(1, "", "rimokon: nothing is playing\n")
 	}
 	pid := f.pid()
 	if pid == 0 {
@@ -280,7 +280,7 @@ func TestServiceUpgradeIdleEndsByItself(t *testing.T) {
 	pid := f.pid()
 	f.upgraded()
 	f.Within(45*time.Second, "old service to end", func() bool { return !alive(pid) })
-	if !strings.Contains(f.daemonLog(), "this install of cast is gone or was upgraded; exiting") {
+	if !strings.Contains(f.daemonLog(), "this install of Rimokon is gone or was upgraded; exiting") {
 		t.Errorf("daemon log: %s", f.daemonLog())
 	}
 }
@@ -291,12 +291,12 @@ func TestServiceUpgradeWhilePlaying(t *testing.T) {
 	f.play(a)
 	pid := f.pid()
 	f.upgraded()
-	note := fmt.Sprintf(outOfDate, "it's from another install of cast")
+	note := fmt.Sprintf(outOfDate, "it's from another install of Rimokon")
 	for _, args := range [][]string{{"pause"}, {"resume"}, {"seek", "200"}} {
 		f.cast(args...).Want(0, "", note)
 	}
 	equal(t, f.pid(), pid)
-	f.cast("add", b).Did("", "cast: restarting the background service (it's from another install of cast)\n")
+	f.cast("add", b).Did("", "rimokon: restarting the background service (it's from another install of Rimokon)\n")
 	if f.pid() == pid {
 		t.Error("add did not replace service")
 	}
@@ -436,7 +436,7 @@ func TestServiceGoneInstall(t *testing.T) {
 	f.cast("pause").Want(0, "", note)
 	f.cast("status").Want(0, "playing  0:05 / 1:00\n▶  1. old one\n", note)
 	equal(t, f.asked(), []string{"hello", "pause", "hello", "status"})
-	f.cast("play", f.video("a.mp4", nil, nil)).Did("", "cast: restarting the background service (its install is gone)\n")
+	f.cast("play", f.video("a.mp4", nil, nil)).Did("", "rimokon: restarting the background service (its install is gone)\n")
 	p.Wait().Want(0, "ready\n", "")
 	f.until(object{"state": "playing", "title": "a.mp4"})
 }

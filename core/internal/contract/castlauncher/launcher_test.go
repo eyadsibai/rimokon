@@ -66,7 +66,7 @@ func TestCastsFileErrorsStayPrivateInTheLog(t *testing.T) {
 		if r.Code != 1 || r.Out != "" || !strings.Contains(r.Err, "no videos or music in "+empty) {
 			t.Errorf("empty folder: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 		}
-		b.Input(missing+"\n").Beam("cast", "--stdin").Want(1, "", "cast: no such file: line 1 of stdin\n")
+		b.Input(missing+"\n").Beam("cast", "--stdin").Want(1, "", "rimokon: no such file: line 1 of stdin\n")
 	}
 	log, err := os.ReadFile(h.Path("state/beam/beam.log"))
 	must(t, err)

@@ -1,5 +1,4 @@
-// Beam is one Go program. It also runs the compatibility commands when invoked by
-// their linked names.
+// Rimokon is one program, with one command: rimokon.
 package main
 
 import (
@@ -7,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
@@ -18,26 +16,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
 )
 
-var tools = map[string]func(args []string) int{
-	"cast": caster.Main,
-	// By either name; as beam it says on a terminal that it has another now (naming.Start)
-	naming.New: cli.Main,
-	naming.Old: cli.Main,
-}
-
-func names() string {
-	var n []string
-	for k := range tools {
-		n = append(n, k)
-	}
-	sort.Strings(n)
-	return strings.Join(n, ", ")
-}
-
-// toolName is the tool that the program is run as.
+// toolName is what the program is run as.
 func toolName(path string) string { return strings.TrimSuffix(filepath.Base(path), ".exe") }
 
-func run(argv []string) (code int) {
+// caught runs do, whose panic is one line on the terminal and one in the log.
+func caught(do func() int) (code int) {
 	defer func() {
 		if failure := recover(); failure != nil {
 			// Panic values can contain arbitrary unquoted user input. The
@@ -55,32 +38,22 @@ func run(argv []string) (code int) {
 			code = 1
 		}
 	}()
-	name := toolName(argv[0])
-	args := argv[1:]
+	return do()
+}
+
+func run(argv []string) int {
+	name, args := toolName(argv[0]), argv[1:]
 	if handled, code := checkoutInstaller(name, args); handled {
 		return code
 	}
-	if tool, ok := tools[name]; ok {
-		return tool(args)
+	switch {
+	case naming.IsCommand(name):
+		return cli.Main(args)
+	case name == "cast" && naming.OwnChild(): // the caster, as a process of its own
+		return caster.Main(args)
 	}
-	fmt.Fprintf(os.Stderr, "%s: no tool called %s (it has: %s)\n", naming.Command(), name, names())
+	fmt.Fprintf(os.Stderr, "%s: this is Rimokon, and its command is rimokon (see: rimokon --help)\n", name)
 	return 127
-}
-
-// self is how a sleep timer runs this program again as beam. Run as beam it
-// keeps the path it was started by: under Homebrew that's the link in bin,
-// which outlives a brew upgrade. Run by another tool's name (on macOS
-// os.Executable is the link it was run by, dlna say), resolve the link.
-func self(exe string) []string {
-	if !naming.IsCommand(toolName(exe)) {
-		if real, err := filepath.EvalSymlinks(exe); err == nil {
-			exe = real
-		}
-	}
-	if naming.IsCommand(toolName(exe)) {
-		return []string{exe}
-	}
-	return nil
 }
 
 func main() {
@@ -88,12 +61,10 @@ func main() {
 	if code, handled := demoEntry(os.Args); handled {
 		os.Exit(code)
 	}
-	naming.Start(toolName(os.Args[0]), os.Args[1:], os.Stderr) // first: it settles the variables
+	naming.Start(toolName(os.Args[0])) // first: it settles the variables
 	if exe, err := os.Executable(); err == nil {
 		ownfile.Use(exe)
-		if me := self(exe); len(me) > 0 {
-			sleeptimer.Self = me
-		}
+		sleeptimer.Self = []string{exe} // as it was started: Homebrew's link in bin outlives an upgrade
 	}
-	os.Exit(run(os.Args))
+	os.Exit(caught(func() int { return run(os.Args) }))
 }

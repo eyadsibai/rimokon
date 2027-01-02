@@ -74,7 +74,7 @@ func TestAQueueThatWaitsDoesntKeepTheService(t *testing.T) {
 // Nor does it keep one that no client came for, or whose install was upgraded: the next has it (#829).
 func TestAServiceThatIsntNeededEndsUnderAQueueThatWaits(t *testing.T) {
 	for _, waits := range []bool{true, false} {
-		for _, why := range []string{"no client came", "this install of cast is gone or was upgraded"} {
+		for _, why := range []string{"no client came", "this install of Rimokon is gone or was upgraded"} {
 			t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 			t.Setenv("XDG_STATE_HOME", t.TempDir())
 			var said bytes.Buffer

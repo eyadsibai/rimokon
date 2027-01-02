@@ -30,9 +30,9 @@ func (d *Doctor) checkTools(r *Report) {
 	tool("yt-dlp", "optional for casting web links and listing YouTube search results", Warn, installhint.YTDLP)
 }
 
-// checkOldUnits is about systemd units of the user's own that still run beam, Rimokon's old name.
+// checkOldUnits is about systemd units of the user's own that run a command which Rimokon had, and has no more.
 // Said only when there's one.
-func checkOldUnits(r *Report) {
+func (d *Doctor) checkOldUnits(r *Report) {
 	base := filepath.Join(filepath.Dir(config.ConfigDir()), "systemd", "user")
 	var units []string
 	// (and what systemctl --user edit writes: name.service.d's, and service.d's for every service)
@@ -46,10 +46,23 @@ func checkOldUnits(r *Report) {
 		if err != nil {
 			continue
 		}
-		if unitRunsBeam(string(text)) {
-			r.add("tools", Warn, strings.TrimPrefix(unit, base+"/")+" runs beam", "beam is now rimokon",
-				"edit "+unit+" to run rimokon, then: systemctl --user daemon-reload")
+		for _, program := range unitPrograms(string(text)) {
+			name := filepath.Base(program)
+			if now := gone[name]; now != "" && !d.isThere(program) {
+				r.add("tools", Warn, strings.TrimPrefix(unit, base+"/")+" runs "+name, "there's no "+name+" command any more",
+					"edit "+unit+" to run "+now+", then: systemctl --user daemon-reload")
+				break
+			}
 		}
+	}
+}
+
+// checkOldMenu is about the rows that v0.13.0 and older put into the Omarchy menu: they run beam.
+func checkOldMenu(r *Report) {
+	home, _ := os.UserHomeDir()
+	menu := filepath.Join(home, ".config", "omarchy", "extensions", "omarchy-menu.jsonc") // (cli's menuFile)
+	if text, err := os.ReadFile(menu); err == nil && strings.Contains(string(text), "\n  // >>> beam-tv") {
+		r.add("tools", Warn, "Omarchy menu", "its TV rows run beam, and there's no such command any more", "rimokon menu install")
 	}
 }
 

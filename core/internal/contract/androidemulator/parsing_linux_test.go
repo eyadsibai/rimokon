@@ -84,7 +84,7 @@ func TestBeamArtifactRequiresNativeExecutable(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			path := filepath.Join(dir, "beam")
+			path := filepath.Join(dir, "rimokon")
 			if tc.link {
 				target := filepath.Join(dir, "target")
 				must(t, os.WriteFile(target, tc.data, tc.mode))

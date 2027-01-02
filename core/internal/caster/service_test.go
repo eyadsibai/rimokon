@@ -666,8 +666,8 @@ func TestWhatGoesWrongInThePlayer(t *testing.T) {
 	h := newHome(t)
 	h.ok("", "play", h.path("a.mp4"))
 	pid := h.pid()
-	h.ok("cast: the TV said no to 7\nexit 1", "jump", "7")
-	h.ok("cast: something went wrong in Rimokon; see: rimokon logs\nexit 1", "restart")
+	h.ok("rimokon: the TV said no to 7\nexit 1", "jump", "7")
+	h.ok("rimokon: something went wrong in Rimokon; see: rimokon logs\nexit 1", "restart")
 	h.ok("", "pause")
 	if h.pid() != pid {
 		t.Error("the service ended")

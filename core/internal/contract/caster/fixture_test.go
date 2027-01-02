@@ -296,13 +296,13 @@ func (f *fixture) ok(args ...string) { f.t.Helper(); f.cast(args...).Did("", "")
 
 func (f *fixture) fails(err string, args ...string) {
 	f.t.Helper()
-	f.cast(args...).Want(1, "", "cast: "+err+"\n")
+	f.cast(args...).Want(1, "", "rimokon: "+err+"\n")
 }
 
 // mistaken is a command that is itself the mistake, which has an exit code of its own.
 func (f *fixture) mistaken(err string, args ...string) {
 	f.t.Helper()
-	f.cast(args...).Want(2, "", "cast: "+err+"\n")
+	f.cast(args...).Want(2, "", "rimokon: "+err+"\n")
 }
 
 func (f *fixture) status() object {

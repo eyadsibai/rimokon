@@ -6,15 +6,12 @@ package naming
 
 import (
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
-
-	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
 // The command's name, and its folders', now and before.
@@ -29,12 +26,18 @@ const (
 	oldPrefix = "BEAM_"
 )
 
-// started is set for whatever this program runs: a Beam that has it was started by another, not
-// by a person or their scripts. It says nothing of old names, which aren't its caller's.
+// started is set for whatever this program runs: one that has it was started by another, not by a person
+// or their scripts.
 const started = "BEAM_STARTED"
 
-// IsCommand says whether a program of this name is the whole command, not cast or dlna.
-func IsCommand(name string) bool { return name == New || name == Old }
+var child = os.Getenv(started) != "" // before Start sets it
+
+// IsCommand says whether a program of this name is the command. (By the old name only the tests run it, until
+// the last of the renaming.)
+func IsCommand(name string) bool { return name == New || name == Old && OwnChild() }
+
+// OwnChild says whether Rimokon started this program, and not a person or their scripts.
+func OwnChild() bool { return child }
 
 // Path is what Beam has in base by its own name (its folder in ~/.config, say, or its program
 // in a bin folder): the new name's when it's there, else the old one's when that is, else the
@@ -94,42 +97,29 @@ func Variable(name string) string {
 	return name
 }
 
-// Used is what the person, or their script, still uses of the old names.
-type Used struct {
-	Command   bool     // the program was run as beam
-	Variables []string // BEAM_X, with no RIMOKON_X beside it
-}
-
-var used Used
+// used are the variables that the person, or their script, still sets by the old name: BEAM_X, with no
+// RIMOKON_X beside it.
+var used []string
 
 // command is the name the whole command was run as.
 var command = New
 
-// Command is what a person can run this program as: the name they ran it as, for advice to
-// run another of its commands.
+// Command is what a message of this program's begins with: the name it was run as.
 func Command() string { return command }
 
-// StillUsed is what Start found.
-func StillUsed() Used { return used }
+// OldVariables are those that Start found.
+func OldVariables() []string { return used }
 
-// Start is the first thing the program does, before anything reads a variable: name is what it
-// was run as. It settles the variables, and says on a terminal that beam has another name now.
-func Start(name string, args []string, stderr *os.File) {
+// Start is the first thing the program does, before anything reads a variable: name is what it was run as.
+// It settles the variables.
+func Start(name string) {
 	if IsCommand(name) {
 		command = name
 	}
 	old := settle()
-	if os.Getenv(started) != "" {
-		return
-	}
-	os.Setenv(started, "1")
-	used = Used{Command: name == Old, Variables: old}
-	// (what the shells' completions and the sleep timers run isn't typed by anyone)
-	if name != Old || slices.Contains(args, "--complete") || slices.Contains(args, "--sleep-timer") {
-		return
-	}
-	if _, err := term.Get(stderr.Fd()); err == nil {
-		fmt.Fprintln(stderr, "beam is now rimokon")
+	if !child {
+		os.Setenv(started, "1")
+		used = old
 	}
 }
 

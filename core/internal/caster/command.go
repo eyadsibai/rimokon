@@ -68,7 +68,7 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 	// Plans are made by rimokon cast --plan alone. Here, don't log, start a service, or send a
 	// command that the caller believed would be read-only.
 	if HasPlanFlag(args) {
-		fmt.Fprintln(os.Stderr, "cast: --plan is only available as rimokon cast --plan FILE")
+		fmt.Fprintln(os.Stderr, naming.Command()+": --plan is only available as rimokon cast --plan FILE")
 		return 2
 	}
 	word := "(no arguments)"
@@ -81,7 +81,7 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 	tool := rimokonlog.StartTool("cast", word)
 	c := &command{ctx: ctx, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, library: library, stateDir: stateDir()}
 	if err := c.run(args, play); err != nil {
-		fmt.Fprintf(os.Stderr, "cast: %s\n", rimokonlog.HideSecrets(err.Error()))
+		fmt.Fprintf(os.Stderr, "%s: %s\n", naming.Command(), rimokonlog.HideSecrets(err.Error()))
 		code := exitcode.Of(err)
 		tool.End(code, err.Error())
 		return code
@@ -204,7 +204,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		return errors.New(py.Str(e))
 	}
 	if note := text(answer.Get("note")); note != "" {
-		fmt.Fprintln(c.stderr, "cast: "+note)
+		fmt.Fprintln(c.stderr, naming.Command()+": "+note)
 	}
 	st := py.AsObject(answer.Get("state"))
 	if st == nil {
@@ -635,7 +635,7 @@ func tvHost(ctx context.Context, name string) (string, error) {
 	var lines []string
 	for _, l := range strings.Split(said.String(), "\n") {
 		if py.Strip(l) != "" {
-			lines = append(lines, strings.TrimPrefix(strings.TrimPrefix(l, naming.New+": "), naming.Old+": "))
+			lines = append(lines, strings.TrimPrefix(l, naming.New+": "))
 		}
 	}
 	why := []rune(strings.Join(lines, "; "))
@@ -683,7 +683,7 @@ func (c *command) via(name string) string {
 		if name == "" {
 			name = "the TV"
 		}
-		fmt.Fprintf(c.stderr, "cast: ignoring the cast field on %s (%s): only androidtv takes it\n", name, kind)
+		fmt.Fprintf(c.stderr, "%s: ignoring the cast field on %s (%s): only androidtv takes it\n", naming.Command(), name, kind)
 	}
 	return "dlna"
 }
@@ -753,7 +753,7 @@ func (c *command) group(to *string) (members, skipped []any, err error) {
 		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote())
 		if why != "" {
 			skipped = append(skipped, py.NewObject().Set("name", name).Set("kind", kind).Set("why", why))
-			fmt.Fprintf(c.stderr, "cast: skipping %s: %s\n", name, why)
+			fmt.Fprintf(c.stderr, "%s: skipping %s: %s\n", naming.Command(), name, why)
 			continue
 		}
 		members = append(members, py.NewObject().Set("name", name).Set("kind", kind).Set("host", host).Set("via", c.via(name)))

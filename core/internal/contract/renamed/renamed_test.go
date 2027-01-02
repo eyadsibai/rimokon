@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package renamed is the contract on Beam's new name, Rimokon: every old name (the command, the
-// folders, the variables) goes on working, and none of it asks for a TV to be paired again. The
+// Package renamed is the contract on Beam's new name, Rimokon: the command has the new name alone, the folders and
+// the variables go on working by the old ones, and none of it asks for a TV to be paired again. The
 // other suites' homes are an upgraded install's, with the old folders; these make their own.
 package renamed
 
@@ -19,8 +19,6 @@ import (
 )
 
 func TestMain(m *testing.M) { contract.Main(m, nil) }
-
-const notice = "beam is now rimokon"
 
 const twoTVs = "default = 'living'\n[tv.living]\nkind = 'dlna'\nhost = '127.0.0.2'\n[tv.bed]\nkind = 'dlna'\nhost = '127.0.0.3'\n"
 
@@ -105,44 +103,19 @@ func mustSay(t *testing.T, text string, parts ...string) {
 
 // ---------- the command ----------
 
-func TestCommandNames(t *testing.T) {
-	h := upgraded(t)
-	version := h.Beam("version")
-	h.Run("rimokon", "version").Want(0, version.Out, "")
-	h.Run("beam", "version").Want(0, version.Out, "") // no terminal: scripts, the bar and MCP see no change
-
-	// As it will be installed: rimokon is the program, beam a link to it
-	must(t, os.Remove(h.Path("install/bin/rimokon")))
-	must(t, os.Rename(h.Path("install/bin/beam"), h.Path("install/bin/rimokon")))
-	must(t, os.Symlink("rimokon", h.Path("install/bin/beam")))
-	h.Run("rimokon", "version").Want(0, version.Out, "")
-	h.Run("beam", "tv", "host").Want(0, "127.0.0.2\n", "")
+// There's one command. By a name that it had, or that a part of it goes by, it says so and does nothing else.
+func TestOneCommand(t *testing.T) {
+	h := upgraded(t).Person()
 	h.Run("rimokon", "tv", "host").Want(0, "127.0.0.2\n", "")
-}
-
-func TestNoticeOnATerminal(t *testing.T) {
-	h := upgraded(t)
-	file(t, h, "config/beam/scenes/hosts", "tv host\n-t bed tv host\n")
-	for _, c := range []struct {
-		script string
-		says   int
-	}{
-		{"beam tv host", 1},
-		{"rimokon tv host", 0},
-		{"beam hosts", 1}, // not again for each of a scene's lines
-		{"rimokon hosts", 0},
-		{"beam --complete tvs", 0},
-		{"beam living --complete tvs", 0},
-		{"beam tv host 2>/dev/null", 0},
-		{"beam tv host 2>&1 | cat", 0},
-		{"cast --help >/dev/null", 0},
-	} {
-		tm := h.ScriptInTerminal(c.script)
-		tm.End()
-		if got := strings.Count(tm.Screen(), notice); got != c.says {
-			t.Errorf("%s: the notice is there %d times, want %d:\n%s", c.script, got, c.says, tm.Screen())
+	must(t, os.Remove(h.Path("state/beam/beam.log")))
+	must(t, os.Remove(h.Path("bin/beam")))
+	for _, name := range []string{"beam", "cast", "dlna", "tv-screen", "beam-core"} {
+		must(t, os.Symlink(h.Path("install/bin/rimokon"), h.Path("bin", name)))
+		for _, args := range []string{"", "--help", "version", "stop"} {
+			h.Script(name+" "+args).Wait().Want(127, "", name+": this is Rimokon, and its command is rimokon (see: rimokon --help)\n")
 		}
 	}
+	wantThere(t, h, false, "state/beam/beam.log", "state/cast", "run/cast", "run/tv-screen")
 }
 
 // ---------- the folders ----------
@@ -258,17 +231,17 @@ func TestANewFolderWithAFile(t *testing.T) {
 	}
 }
 
-// What `explain` and `cast --plan` say is the same by either name, of the program, the folders
-// and the variables; and they only look.
+// What `explain` and `cast --plan` say is the same by either name of the folders and the variables; and they
+// only look.
 func TestPlansByEitherName(t *testing.T) {
 	h := upgraded(t)
 	file(t, h, "film.mp4", "not a film")
 	for _, args := range [][]string{{"explain", "--json", "vol", "5"}, {"living", "explain", "off"}, {"explain", "cast", "x"},
 		{"cast", "--plan", h.Path("film.mp4")}, {"explain", "--help"}} {
-		was := h.With("BEAM_TV=bed").Run("beam", args...)
+		was := h.With("BEAM_TV=bed").Run("rimokon", args...)
 		now := h.With("RIMOKON_TV=bed").Run("rimokon", args...)
 		if was.Code != now.Code || was.Out != now.Out || was.Err != now.Err {
-			t.Errorf("%q: as beam %+v, as rimokon %+v", args, was, now)
+			t.Errorf("%q: with BEAM_TV %+v, with RIMOKON_TV %+v", args, was, now)
 		}
 		if args[1] == "--json" {
 			mustSay(t, now.Out, `"bed"`)
@@ -276,7 +249,7 @@ func TestPlansByEitherName(t *testing.T) {
 		wantThere(t, h, false, "config/rimokon", "state/rimokon", "cache/rimokon")
 	}
 	args := []string{"explain", "--json", "vol", "5"}
-	was := h.Run("beam", args...)
+	was := h.Run("rimokon", args...)
 	if r := h.Run("rimokon", "settings", "move"); r.Code != 0 {
 		t.Fatalf("settings move: %+v", r)
 	}
@@ -563,30 +536,24 @@ func TestVariables(t *testing.T) {
 // ---------- doctor ----------
 
 func TestDoctorNamesWhatIsOld(t *testing.T) {
-	h := upgraded(t)
+	h := upgraded(t).Person()
 	unit := func(by string) {}
 	if goruntime.GOOS == "linux" { // doctor reads systemd's units there alone
 		unit = func(by string) {
-			file(t, h, "config/systemd/user/devmode.service", "[Service]\nExecStart=/usr/bin/"+by+" devmode renew\n")
+			file(t, h, "config/systemd/user/devmode.service", "[Service]\nExecStart="+h.Path("was", by)+" devmode renew\n")
 		}
 	}
 	unit("beam")
-	r := h.With("BEAM_TV=living").Run("beam", "doctor")
+	r := h.With("BEAM_TV=living", "BEAM_TEST_NO_WOL=1").Run("rimokon", "doctor")
 	mustSay(t, r.Out, h.Path("config/beam"), h.Path("state/beam"), h.Path("cache/beam"), "rimokon settings move",
-		"BEAM_TV", "RIMOKON_TV", "run as beam")
+		"BEAM_TV", "RIMOKON_TV", "BEAM_TEST_NO_WOL")
 	if goruntime.GOOS == "linux" {
 		mustSay(t, r.Out, "devmode.service runs beam")
-	}
-	if by := h.Run("rimokon", "doctor").Out; !strings.Contains(by, "rimokon settings move") || strings.Contains(by, "→ beam settings move") {
-		t.Errorf("run as rimokon, it says to run that:\n%s", by)
-	}
-	if !strings.Contains(r.Out, "BEAM_NO_DISCOVERY") {
-		t.Errorf("every old variable that's set is named:\n%s", r.Out)
 	}
 
 	h.Run("rimokon", "settings", "move")
 	unit("rimokon")
-	r = h.With("RIMOKON_TV=living", "RIMOKON_NO_DISCOVERY=1").Without("BEAM_NO_DISCOVERY").Run("rimokon", "doctor")
+	r = h.With("RIMOKON_TV=living").Run("rimokon", "doctor")
 	if strings.Contains(r.Out, "old name") || strings.Contains(r.Out, "RIMOKON_") {
 		t.Errorf("nothing is old here:\n%s", r.Out)
 	}

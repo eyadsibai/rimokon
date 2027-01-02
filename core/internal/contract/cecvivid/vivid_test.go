@@ -393,7 +393,7 @@ func newVividHome(t *testing.T) *vividHome {
 	}
 	// Only after this metadata check can we resolve any real test tools.
 	beam := os.Getenv("RIMOKON_BIN")
-	if !filepath.IsAbs(beam) || filepath.Base(beam) != "beam" {
+	if !filepath.IsAbs(beam) || filepath.Base(beam) != "rimokon" {
 		t.Fatal("RIMOKON_BIN must be the absolute built Rimokon binary for this CI job")
 	}
 	info, err := os.Lstat(beam)

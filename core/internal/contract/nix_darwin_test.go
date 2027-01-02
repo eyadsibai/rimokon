@@ -35,13 +35,14 @@ func TestDarwinNixWitnessRejectsUnverifiedFiles(t *testing.T) {
 func TestDarwinNixWitnessRequiresStorePaths(t *testing.T) {
 	hash := strings.Repeat("0", 32)
 	witness := "/nix/store/" + hash + nixDarwinWitnessName
-	beam := "/nix/store/" + hash + "-beam/bin/beam"
-	for _, c := range []struct{ witness, beam, message string }{
-		{"/tmp/witness", beam, "invalid Nix sandbox witness path"},
-		{witness, "/tmp/beam", "actual Nix-built RIMOKON_BIN"},
-		{witness, beam, "stat the Nix sandbox witness"},
+	program := "/nix/store/" + hash + "-rimokon/bin/rimokon"
+	for _, c := range []struct{ witness, program, message string }{
+		{"/tmp/witness", program, "invalid Nix sandbox witness path"},
+		{witness, "/tmp/rimokon", "actual Nix-built RIMOKON_BIN"},
+		{witness, "/nix/store/" + hash + "-rimokon/bin/beam", "actual Nix-built RIMOKON_BIN"},
+		{witness, program, "stat the Nix sandbox witness"},
 	} {
-		if err := verifyDarwinNixSandbox(c.witness, c.beam); err == nil || !strings.Contains(err.Error(), c.message) {
+		if err := verifyDarwinNixSandbox(c.witness, c.program); err == nil || !strings.Contains(err.Error(), c.message) {
 			t.Errorf("unverified Nix sandbox: got %v, want %q", err, c.message)
 		}
 	}

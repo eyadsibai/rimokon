@@ -895,8 +895,7 @@ func TestDevMode(t *testing.T) {
 	}
 }
 
-// A unit that runs beam works for now, and is said to have the old name; one that runs rimokon,
-// or only names beam, isn't.
+// What a unit runs is read from its command lines: not one that only names beam.
 func TestUnitsThatRunBeam(t *testing.T) {
 	for line, runs := range map[string]bool{
 		"ExecStart=beam off":                                     true,
@@ -965,8 +964,65 @@ func TestUnitsThatRunBeam(t *testing.T) {
 		"ExecStart=/usr/bin/env BEAM_TV=living beam tv off":      true,
 		"ExecStart=/usr/bin/rimokon devmode renew":               false,
 	} {
-		if got := unitRunsBeam("[Service]\n" + line + "\n"); got != runs {
+		programs := unitPrograms("[Service]\n" + line + "\n")
+		if got := slices.ContainsFunc(programs, func(p string) bool { return filepath.Base(p) == "beam" }); got != runs {
 			t.Errorf("%q: %t, want %t", line, got, runs)
+		}
+	}
+}
+
+// A unit that runs a command which went is named, unless another program has that name.
+func TestUnitsOfCommandsThatWent(t *testing.T) {
+	l := newLab(t, "")
+	home := os.Getenv("HOME")
+	l.exe = home + "/bin/rimokon"
+	l.write(l.exe, "")
+	l.write(home+"/foundry/cast", "")
+	l.write(home+"/other/beam", "")
+	if err := os.Symlink("rimokon", home+"/bin/tv-screen"); err != nil {
+		t.Fatal(err)
+	}
+	l.tools["dlna"] = true // another's, on the PATH
+	for line, want := range map[string][2]string{
+		"/usr/bin/gone/beam off":                   {"beam", "rimokon"},
+		"beam off":                                 {"beam", "rimokon"},
+		"%h/.local/bin/cast stop":                  {"cast", "rimokon cast"},
+		"sh -c 'sleep 1; $HOME/bin/tv-screen off'": {"tv-screen", "rimokon screen"}, // a link to this program
+		home + "/gone/dlna stop":                   {"dlna", "rimokon"},
+		"%h/foundry/cast block":                    {},
+		home + "/other/beam up":                    {},
+		"dlna x":                                   {},
+		"/usr/bin/rimokon notify beam":             {},
+	} {
+		unit := home + "/config/systemd/user/tv.service"
+		l.write(unit, "[Service]\nExecStart="+line+"\n")
+		var r Report
+		l.checkOldUnits(&r)
+		var wanted []Check
+		if want[0] != "" {
+			wanted = []Check{{"tools", Warn, "tv.service runs " + want[0], "there's no " + want[0] + " command any more",
+				"edit " + unit + " to run " + want[1] + ", then: systemctl --user daemon-reload"}}
+		}
+		if !slices.Equal(r.Checks, wanted) {
+			t.Errorf("%s: %+v, want %+v", line, r.Checks, wanted)
+		}
+	}
+}
+
+// The rows of v0.13.0 and older run beam; those of now, and somebody's own, aren't named.
+func TestMenuRowsOfBefore(t *testing.T) {
+	l := newLab(t, "")
+	menu := os.Getenv("HOME") + "/.config/omarchy/extensions/omarchy-menu.jsonc"
+	for text, old := range map[string]bool{
+		"{\n  // >>> beam-tv — managed by `beam menu`, do not edit between the markers\n  // <<< beam-tv\n}\n":    true,
+		"{\n  // >>> rimokon — managed by `rimokon menu`, do not edit between the markers\n  // <<< rimokon\n}\n": false,
+		"{\n  \"mine\": {\"action\": \"beam-tv\"}\n}\n":                                                           false,
+	} {
+		l.write(menu, text)
+		var r Report
+		checkOldMenu(&r)
+		if got := len(r.Checks) > 0; got != old || old && r.Checks[0].Fix != "rimokon menu install" {
+			t.Errorf("%q: %+v", text, r.Checks)
 		}
 	}
 }

@@ -14,15 +14,14 @@ func TestPanicIsLoggedWithoutPrivateValues(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
-	tools["panic-fixture"] = func([]string) int { panic("private movie title failed at /private/film.mp4 token=secret123") }
-	defer delete(tools, "panic-fixture")
+	fails := func() int { panic("private movie title failed at /private/film.mp4 token=secret123") }
 	// The test must report a regression instead of aborting the entire test binary.
 	defer func() {
 		if recover() != nil {
 			t.Error("top-level panic escaped")
 		}
 	}()
-	if got := run([]string{"panic-fixture"}); got != 1 {
+	if got := caught(fails); got != 1 {
 		t.Errorf("panic exit = %d", got)
 	}
 	data, err := os.ReadFile(rimokonlog.Path())

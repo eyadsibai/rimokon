@@ -177,8 +177,8 @@ func run(args []string) error {
 
 	// A missing RIMOKON_BIN must not silently exercise another source build.
 	artifact := os.Getenv("RIMOKON_BIN")
-	if !filepath.IsAbs(artifact) || !naming.IsCommand(filepath.Base(artifact)) || os.Getenv("RIMOKON_CONTRACT_STRICT") != "1" {
-		return fmt.Errorf("run needs RIMOKON_CONTRACT_STRICT=1 and RIMOKON_BIN set to the absolute path of the built beam")
+	if !filepath.IsAbs(artifact) || filepath.Base(artifact) != naming.New || os.Getenv("RIMOKON_CONTRACT_STRICT") != "1" {
+		return fmt.Errorf("run needs RIMOKON_CONTRACT_STRICT=1 and RIMOKON_BIN set to the absolute path of the built rimokon")
 	}
 	cmd = exec.Command("go", append([]string{"test", "-count=1", "-p", "1", "-timeout", "30m", "-v"}, packages...)...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr

@@ -21,9 +21,7 @@ import (
 // a regular expression, matched as written. An entry that nothing needs any more fails the test.
 var oldNameWords = []struct{ file, words, why string }{
 	// The old command and what's left of it, for people who come from Beam
-	{"", `beam is now rimokon`, "what the old command says, and doctor's reason for its advice"},
-	{"core/internal/doctor/names.go", `it was run as beam`, "doctor says which old name is still used"},
-	{"core/internal/doctor/tools.go", ` runs beam`, "doctor says which unit still runs the old command"},
+	{"core/internal/doctor/tools.go", `its TV rows run beam`, "doctor says what still runs the old command"},
 	{"core/internal/cli/help-all.txt", `If you had Beam, these folders|are called beam until you run`, "the old folders are still read"},
 	{"core/internal/shared/config/move.go", `a Beam that was running`, "an older version, from before the new name"},
 	{"core/internal/cli/firewall.go", `beam: beam cast`, "the comment an older version gave its rule in ufw"},

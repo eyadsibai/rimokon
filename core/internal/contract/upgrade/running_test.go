@@ -33,7 +33,7 @@ func (r *room) startFilm() (link string) {
 // at is how far the film is, in seconds.
 func (r *room) at() float64 {
 	r.t.Helper()
-	s, _ := r.json("beam", "cast", "status", "--json")["position"].(float64)
+	s, _ := r.json(r.name(), "cast", "status", "--json")["position"].(float64)
 	return s
 }
 
@@ -64,16 +64,13 @@ func TestACastGoesOn(t *testing.T) {
 	was := loads()
 	r.upgrade()
 	pause(3 * time.Second) // the service looks at its install
-	for _, name := range []string{"rimokon", "beam"} {
-		st := r.json(name, "cast", "status", "--json")
-		if st["state"] != "playing" || st["title"] == "" {
-			t.Errorf("%s cast status: %v", name, st)
-		}
-		r.ok(name, "cast", "pause")
-		r.Until("the pause", func() bool { return r.state().DLNA.State == "PAUSED_PLAYBACK" })
-		r.ok(name, "cast", "resume")
-		r.playing("it to go on")
+	if st := r.json("rimokon", "cast", "status", "--json"); st["state"] != "playing" || st["title"] == "" {
+		t.Errorf("cast status: %v", st)
 	}
+	r.ok("rimokon", "cast", "pause")
+	r.Until("the pause", func() bool { return r.state().DLNA.State == "PAUSED_PLAYBACK" })
+	r.ok("rimokon", "cast", "resume")
+	r.playing("it to go on")
 	r.ok("rimokon", "cast", "seek", "20:00")
 	r.Until("the jump", func() bool { return r.at() >= 1200 })
 	if s := r.state().DLNA; s.URI != link || loads() != was {
@@ -94,7 +91,7 @@ func TestACastGoesOn(t *testing.T) {
 	r.Until("the second", func() bool { d := r.state().DLNA; return d.URI != link && d.State == "PLAYING" })
 	r.ok("rimokon", "cast", "quit")
 	r.ok("rimokon", "settings", "move")
-	r.ok("beam", "cast", "play", r.Path(film))
+	r.ok("rimokon", "cast", "play", r.Path(film))
 	r.playing("the film, again")
 	r.Until("the film to go on from where it was", func() bool { return r.at() >= 1195 })
 	r.notAskedAgain()
@@ -233,11 +230,9 @@ func TestThePhonesLink(t *testing.T) {
 	}
 	ph.works("the old server, its folders moved")
 	ph.stop()
-	for _, name := range []string{"rimokon", "beam"} {
-		ph.serve(name)
-		ph.works("the new server, as " + name)
-		ph.stop()
-	}
+	ph.serve("rimokon")
+	ph.works("the new server")
+	ph.stop()
 	r.goBack()
 	ph.serve("beam")
 	ph.works("the old program, put back")
@@ -325,21 +320,17 @@ func TestTheMediaKeys(t *testing.T) {
 	r.upgrade() // the old bridge can't pause a cast any more, as it did that by the program called cast
 
 	// Another one, as a login or the bar starts: only one has the keys
-	for _, name := range []string{"rimokon", "beam"} {
-		p := k.run(name)
-		r.Within(20*time.Second, name+" mpris to leave the keys to the one there is", p.Ended)
-		p.Wait().Want(0, "", "")
-	}
+	p := k.run("rimokon")
+	r.Within(20*time.Second, "it to leave the keys to the one there is", p.Ended)
+	p.Wait().Want(0, "", "")
 	if got := k.names(); !slices.Equal(got, []string{bridge, was}) {
 		t.Errorf("on the bus: %q", got)
 	}
 	k.end(old)
-	for _, name := range []string{"beam", "rimokon"} {
-		p := k.run(name)
-		r.Until("the player, by "+name, shows(now))
-		k.toggles(now, "the new bridge")
-		k.end(p)
-	}
+	p = k.run("rimokon")
+	r.Until("the player", shows(now))
+	k.toggles(now, "the new bridge")
+	k.end(p)
 }
 
 // ---------- the sleep timer ----------
@@ -373,13 +364,7 @@ func TestASleepTimer(t *testing.T) {
 		then func(r *room)
 	}{
 		{"fires after the upgrade", func(r *room) {}},
-		{"is seen by both names", func(r *room) {
-			for _, name := range []string{"beam", "rimokon"} {
-				if s := r.ok(name, "status"); !strings.Contains(s, "sleep:") {
-					r.t.Errorf("%s status: %s", name, s)
-				}
-			}
-		}},
+		{"is seen by the new one", func(r *room) { contains(r.t, r.ok("rimokon", "status"), "sleep:") }},
 		{"fires after the folders are moved", func(r *room) { r.ok("rimokon", "settings", "move") }},
 		{"is replaced by the new one", func(r *room) { r.ok("rimokon", "tv", "off", "--in", "4s") }},
 		{"fires after going back", func(r *room) { r.goBack() }},
@@ -403,15 +388,6 @@ func TestASleepTimer(t *testing.T) {
 		if off(r.state()) {
 			t.Error("it turned the TV off all the same")
 		}
-	})
-	// Set by the new program, which then goes: the TV has to go off all the same. (One set as
-	// rimokon can't, as there's no such program then: docs/configuration.md says so.)
-	t.Run("set as beam, then going back", func(t *testing.T) {
-		r := living(t)
-		r.upgrade()
-		r.ok("beam", "tv", "off", "--in", "6s")
-		r.goBack()
-		r.once(30 * time.Second)
 	})
 }
 
@@ -484,12 +460,10 @@ func TestAnEvening(t *testing.T) {
 	r.ok("rimokon", "cast", "quit")
 	r.ok("rimokon", "settings", "move")
 	ph.works("moved")
-	r.ok("beam", "cast", "play", r.Path(second))
+	r.ok("rimokon", "cast", "play", r.Path(second))
 	r.playing("the second film, by the new service")
 	k.toggles(now, "moved")
-	for _, name := range []string{"beam", "rimokon"} {
-		contains(t, r.ok(name, "status"), "sleep:")
-	}
+	contains(t, r.ok("rimokon", "status"), "sleep:")
 	if off(r.state()) {
 		t.Error("the TV is off already")
 	}

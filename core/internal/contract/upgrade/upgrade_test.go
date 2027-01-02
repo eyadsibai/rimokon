@@ -51,10 +51,14 @@ func (p *place) Run(name string, args ...string) *contract.Result {
 
 func (p *place) Program(name string, args ...string) *contract.Process {
 	p.t.Helper()
-	if p.plain {
-		return p.Home.Program("plain", append([]string{name}, args...)...)
+	h := p.Home
+	if name == "rimokon" {
+		h = h.Person()
 	}
-	return p.Home.Program(name, args...)
+	if p.plain {
+		return h.Program("plain", append([]string{name}, args...)...)
+	}
+	return h.Program(name, args...)
 }
 
 // withoutXDG has the programs run as most people's do, with only HOME to go by. (The harness
@@ -80,6 +84,7 @@ func installed(t *testing.T) *place {
 	p := &place{contract.New(t).With("no_proxy=127.0.0.0/8", "NO_PROXY=127.0.0.0/8"), t, false}
 	must(t, os.Rename(p.Path("install/bin/beam"), p.Path("install/new"))) // the harness's, for later
 	p.copy(old, "install/old")
+	must(t, os.Remove(p.Path("bin/beam")))
 	p.goBack()
 	return p
 }
@@ -103,21 +108,13 @@ func (p *place) put(program, name string) {
 	must(p.t, os.Rename(tmp, p.Path("install/bin", name)))
 }
 
-func (p *place) link(to, name string) {
-	p.t.Helper()
-	tmp := p.Path("install/bin/." + name)
-	must(p.t, os.Symlink(to, tmp))
-	must(p.t, os.Rename(tmp, p.Path("install/bin", name)))
-}
-
-// upgrade puts the new program in: rimokon, and beam a link to it. The old one was cast by another link.
+// upgrade puts the new program in, rimokon, and takes away the old one and its link, as the packages do.
 func (p *place) upgrade() {
 	p.t.Helper()
-	_ = os.Remove(p.Path("bin/cast")) // it may be the second upgrade
 	p.put("install/new", "rimokon")
-	p.link("rimokon", "beam")
-	if _, err := os.Lstat(p.Path("bin/rimokon")); err != nil {
-		must(p.t, os.Symlink(p.Path("install/bin/rimokon"), p.Path("bin/rimokon")))
+	must(p.t, os.Symlink(p.Path("install/bin/rimokon"), p.Path("bin/rimokon")))
+	for _, name := range []string{"bin/cast", "bin/beam", "install/bin/beam"} {
+		must(p.t, os.Remove(p.Path(name)))
 	}
 }
 
@@ -125,9 +122,19 @@ func (p *place) upgrade() {
 func (p *place) goBack() {
 	p.t.Helper()
 	p.put("install/old", "beam")
+	for _, name := range []string{"beam", "cast"} {
+		must(p.t, os.Symlink(p.Path("install/bin/beam"), p.Path("bin", name)))
+	}
 	must(p.t, os.Remove(p.Path("install/bin/rimokon")))
 	must(p.t, os.Remove(p.Path("bin/rimokon")))
-	must(p.t, os.Symlink(p.Path("install/bin/beam"), p.Path("bin/cast")))
+}
+
+// name is the command of the program that's installed now.
+func (p *place) name() string {
+	if _, err := os.Lstat(p.Path("bin/rimokon")); err == nil {
+		return "rimokon"
+	}
+	return "beam"
 }
 
 // ok runs a program that must do well, and gives what it printed.
@@ -188,12 +195,6 @@ func living(t *testing.T) *room {
 	return furnished(before(t))
 }
 
-// living2 is another, for a test that has one.
-func living2(t *testing.T) *room {
-	t.Helper()
-	return furnished(installed(t))
-}
-
 func furnished(p *place) *room {
 	t := p.t
 	t.Helper()
@@ -237,7 +238,7 @@ func (r *room) notAskedAgain() {
 
 // endCast ends the cast service, if there's one, before the TV and the home go.
 func (r *room) endCast() {
-	r.Run("beam", "cast", "quit")
+	r.Run(r.name(), "cast", "quit")
 }
 
 func (r *room) playing(what string) {

@@ -45,7 +45,7 @@ func TestBroadcastOnEveryKind(t *testing.T) {
 	f.configure(tvConfig{"living", "lg", f.tv.Host()}, tvConfig{"bedroom", "dlna", f.tvs["bedroom"].Host()},
 		tvConfig{"lounge", "samsung", lounge.Host()}, tvConfig{"desk", "cec", ""}, tvConfig{"den", "lg", offHost})
 	f.cast("play", f.video("holiday clip.avi", nil, aviProbe()), "--all").
-		Want(0, "", "cast: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
+		Want(0, "", "rimokon: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
 	// den is being woken meanwhile: an LG's renderer is given a minute after its wake
 	tvs := f.groupStates(object{"living": "playing", "bedroom": "playing", "lounge": "playing", "desk": "skipped",
 		"den": "connecting"})

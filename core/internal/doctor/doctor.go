@@ -155,7 +155,8 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	h := d.checkConfig(r)
 	d.checkTools(r)
 	if d.linux {
-		checkOldUnits(r)
+		d.checkOldUnits(r)
+		checkOldMenu(r)
 	}
 	answered := d.knockOnAll(ctx, h)
 	for _, tv := range h.tvs {
@@ -168,7 +169,7 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkScreen(ctx, r, h, answered)
 	}
 	checkLog(r, logPath)
-	checkNames(r, naming.StillUsed())
+	checkNames(r, naming.OldVariables())
 	return r
 }
 

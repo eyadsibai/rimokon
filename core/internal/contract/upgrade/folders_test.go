@@ -136,7 +136,7 @@ func (r *room) saved(film string, at float64) {
 func (r *room) videos() (all []object) {
 	r.t.Helper()
 	cast := []string{"rimokon", "cast", "videos"}
-	if _, err := os.Lstat(r.Path("bin/cast")); err == nil { // the old program's
+	if r.name() == "beam" {
 		cast = cast[1:]
 	}
 	out := r.ok(cast[0], cast[1:]...)
@@ -162,7 +162,6 @@ func TestTheMoveKeepsEverything(t *testing.T) {
 	cast := r.sums("state/cast")
 	r.upgrade()
 	r.everything("rimokon", "upgraded")
-	r.everything("beam", "upgraded")
 	r.ok("rimokon", "settings", "move")
 	for f, sums := range was {
 		r.same("moved "+f, sums, r.sums(f+"/rimokon"))
@@ -172,7 +171,6 @@ func TestTheMoveKeepsEverything(t *testing.T) {
 	}
 	r.same("the caster's", cast, r.sums("state/cast"))
 	r.everything("rimokon", "moved")
-	r.everything("beam", "moved")
 	// The queue is there to be played from
 	r.ok("rimokon", "cast", "resume")
 	r.playing("the saved queue")
@@ -283,7 +281,6 @@ func TestDotfiles(t *testing.T) {
 			}
 			r.same("moved", was, r.sums("config/beam"))
 			r.everything("rimokon", "moved")
-			r.everything("beam", "moved")
 			r.goBack()
 			r.everything("beam", "gone back")
 		})
@@ -317,7 +314,7 @@ func TestWhereTheFoldersAre(t *testing.T) {
 			c.env(r)
 			r.everything("beam", "before")
 			r.upgrade()
-			r.everything("beam", "upgraded")
+			r.everything("rimokon", "upgraded")
 			r.ok("rimokon", "settings", "move")
 			for _, d := range c.dirs {
 				if to, err := os.Readlink(r.Path(d, "beam")); err != nil || to != "rimokon" {

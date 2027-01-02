@@ -15,7 +15,6 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // The tests in core/internal/contract/mcp run the server end to end. These cover failures
@@ -180,27 +179,22 @@ func TestAFaultInATool(t *testing.T) {
 	}
 }
 
-// What it prints of a fault starts with the name the program was run as.
+// What it prints of a fault starts with the program's name.
 func TestAFaultSaysWhichProgram(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	t.Setenv("BEAM_STARTED", "1")
-	defer naming.Start(naming.New, nil, os.Stderr)
 	b := stubBeam(t, "echo movie")
 	b.IsCommand = nil
-	for _, name := range []string{naming.Old, naming.New} {
-		naming.Start(name, nil, os.Stderr)
-		said, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		stderr := os.Stderr
-		os.Stderr = said
-		(&Server{Beam: b}).run(t.Context(), tools()["run_scene"], py.NewObject().Set("name", "movie"))
-		os.Stderr = stderr
-		said.Close()
-		if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), name+" mcp: error in run_scene: ") {
-			t.Errorf("run as %s: %q", name, got)
-		}
+	said, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stderr := os.Stderr
+	os.Stderr = said
+	(&Server{Beam: b}).run(t.Context(), tools()["run_scene"], py.NewObject().Set("name", "movie"))
+	os.Stderr = stderr
+	said.Close()
+	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon mcp: error in run_scene: ") {
+		t.Errorf("it printed %q", got)
 	}
 }
 

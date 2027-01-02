@@ -3,9 +3,9 @@
 package contract
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
-	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"io"
 	"maps"
 	"os"
@@ -18,6 +18,9 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 )
 
 // tools are this computer's programs that a home's PATH has: they read and write files and
@@ -60,6 +63,9 @@ func New(t testing.TB) *Home {
 		"XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_DATA_HOME": h.Path("share"),
 		"XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"),
 		"BEAM_NO_DISCOVERY": "1",
+		// As if Rimokon itself ran it: until the last of the renaming, the tests write the command beam and its
+		// variables BEAM_X, which it takes from nobody else (Person)
+		startedByRimokon: "1",
 		// Rimokon runs itself, also as cast: here the PATH's comes first, which a test can stand in for
 		ownfile.OnPathVariable: "1",
 		// A remote drops a key that's a second old (keypress): never here, where a loaded computer may
@@ -211,6 +217,21 @@ func (h *Home) With(env ...string) *Home {
 		with.env[k] = v
 	}
 	return &with
+}
+
+const startedByRimokon = "BEAM_STARTED"
+
+// Person is the home as it is for a person, or for a script of theirs: the other runs are told that Rimokon
+// started them. Its variables have their new names, and its command is rimokon alone.
+func (h *Home) Person() *Home {
+	person := *h
+	person.env = map[string]string{}
+	for name, value := range h.env {
+		if name != startedByRimokon {
+			person.env[cmp.Or(naming.NewVariable(name), name)] = value
+		}
+	}
+	return &person
 }
 
 // Without is the home with these variables unset, for the runs made through it: what a run

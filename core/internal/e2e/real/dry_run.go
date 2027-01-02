@@ -125,7 +125,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 	defer func() { err = errors.Join(err, r.close()) }()
 	parserPath := "/nonexistent"
 	if artifact != nil {
-		r.beam = filepath.Join(root, "install", "bin", "beam")
+		r.beam = filepath.Join(root, "install", "bin", "rimokon")
 		if err = installBeam(artifact, r.beam); err != nil {
 			return err
 		}

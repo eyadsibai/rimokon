@@ -470,7 +470,7 @@ func (s *Service) loop() {
 		if s.self.outdated() {
 			// The next client starts the new build; a watcher, like the bar's, connects again
 			// and does that
-			s.log.line("INFO", "this install of cast is gone or was upgraded; exiting")
+			s.log.line("INFO", "this install of Rimokon is gone or was upgraded; exiting")
 			s.end()
 			return
 		}
