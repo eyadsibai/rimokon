@@ -101,6 +101,25 @@ func TestASetIsRunToItsEnd(t *testing.T) {
 	}
 }
 
+// A Mac looks for data races too. The detector needs a C compiler, which isn't everywhere: a go that only says what it's
+// asked stands in.
+func TestTheRaceDetectorIsAskedFor(t *testing.T) {
+	bin, before := t.TempDir(), sets
+	t.Cleanup(func() { sets = before })
+	sets = map[string][]picked{"well": {{pkg: "./some", tests: []string{"TestRuns"}}}}
+	if err := os.WriteFile(filepath.Join(bin, "go"), []byte("#!/bin/sh\necho \"$*\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	for _, args := range [][]string{{"-race", "well"}, {"well"}} {
+		var said strings.Builder
+		_ = run(args, &said) // no test ran
+		if asked := strings.Fields(said.String()); !slices.Contains(asked, "./some") || slices.Contains(asked, "-race") != slices.Contains(args, "-race") {
+			t.Errorf("for %q it ran go with %q", args, asked)
+		}
+	}
+}
+
 // A test that gets another name shows here, in the pull request that does it, and not in the night, when the Macs run.
 func TestTheNamedTestsAreThere(t *testing.T) {
 	if want := "usage: named-tests [-race] " + strings.Join(slices.Sorted(maps.Keys(sets)), "|"); errUsage.Error() != want {
