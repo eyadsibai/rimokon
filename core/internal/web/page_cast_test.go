@@ -97,7 +97,7 @@ console.log(JSON.stringify(out));
 		{"state": "Casting", "more": " · 2 of 3 · subtitles", "title": "b.mkv", "why": "", "failed": false,
 		 "time": "0:05 / 1:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop back forward", "tvs": []},
 		{"state": "Paused", "more": " · subtitles", "title": "a.mkv", "why": "", "failed": false,
-		 "time": "0:00", "bar": true, "toggle": "Resume", "buttons": "prev toggle next stop back forward", "tvs": []},
+		 "time": "0:00", "bar": false, "toggle": "Resume", "buttons": "prev toggle next stop back forward", "tvs": []},
 		{"state": "Couldn't play", "more": " · 3 of 3", "title": "c.mkv", "why": "gone", "failed": true,
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next stop", "tvs": []},
 		"Casting on living room", "Couldn't play on living room", "Casting",

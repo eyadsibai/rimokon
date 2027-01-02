@@ -215,7 +215,7 @@ If you take out the speaker that leads the group, the one the others joined, Son
 
 The list also names speakers in the group that you haven't set up here. A speaker that's off or in another system can't join, and neither can half of a stereo pair: group its other half. In JSON, each of your speakers has `with`, whether it plays along, and `can_join`; `others` has the names of the rest.
 
-The Omarchy panel and the Linux and Mac apps have a **Group** button for a speaker that another one could play along with, and so does the phone remote in a home without a TV. It lists the others: press one to have it join or leave.
+The Omarchy panel and the Linux and Mac apps have a **Group** button once you pick the speaker itself, if another one could play along with it. So does the phone remote in a home without a TV. It lists the others: press one to have it join or leave. The last button there, such as *Take den out of the group*, has the speaker you picked play on its own.
 
 Rimokon can't group Yamaha MusicCast speakers, or receivers on IP Control: the protocol documents it follows for them have no groups. Tested only with simulated speakers.
 
@@ -1123,7 +1123,7 @@ With YouTube open, tap **Search YouTube** in the playback row to focus the searc
 
 When you have only a speaker, the phone shows the level and mute controls the speaker reports. With a Sonos, you can also play or pause. **Group** shows who [plays along with it](#speakers-that-play-together), when you've set up another speaker that could. A speaker linked to a TV keeps the volume controls while playback stays on the TV.
 
-While YouTube plays on an LG, a card under the keys says the video's title, its channel and where it is. Two buttons in it go ten seconds back and forward. The page opens one connection to the TV for that, the one your key presses use, and YouTube shows a notice of it on the TV. With [network debugging](#android-tv-network-debugging-adb), an Android TV says what plays in other apps too.
+While YouTube plays on an LG, a card under the keys says the video's title, its channel and where it is. Two buttons in it go ten seconds back and forward. The page opens one connection to the TV for that, the one your key presses use, and YouTube shows a notice of it on the TV. An Android TV says what plays, in any app, once [network debugging](#android-tv-network-debugging-adb) is on.
 
 A cast has its own card there, with ten seconds back and forward beside its bar. With more than one video in the queue, the last button opens the list: tap a video to play it. If a video couldn't play, the card says why, with a button to try again, and stays until the next cast starts. In a broadcast it names the TV. The cards, the sleep timer and **Move to…** come and go below the arrows, the volume and the playback keys, which stay where your thumb expects them.
 

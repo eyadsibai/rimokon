@@ -36,7 +36,7 @@ Hold an arrow, with the mouse or on the keyboard, to move through a list: it goe
 
 The bottom row of the Remote follows what's on the TV. While YouTube is open on an LG, an Android TV or a Roku, a key between the volume and the playback keys goes to the search box. While an LG or a Roku TV shows one of its HDMI inputs, that key lists the inputs at the top of the touchpad: pick one by the name the TV gives it. When the TV doesn't say what's on, the row has its usual keys. No other key ever moves.
 
-A cast shows under the touchpad, with its place in the queue, subtitles, a bar to move through it, ten seconds back and forward, pause, next and stop. With more than one video in the queue, a button opens the queue in the Cast window. If the cast is on another TV than the Remote's, it says so (*Casting on den*), and its buttons are for that TV.
+A cast shows under the touchpad, with its place in the queue, subtitles, a bar to move through it, ten seconds back and forward, pause, next and stop. With more than one video in the queue, a button opens the queue in the Cast window. If the cast is on another TV than the Remote's, it says so (*Casting on den*), and its buttons are for that TV. Then it has no bar to move through it, and no ten seconds back or forward.
 
 ## Find a room, app or scene
 

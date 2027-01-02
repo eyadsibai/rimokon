@@ -367,9 +367,9 @@ Rimokon has only ever talked to a simulator of one, so these show what a real re
 
 | Do | You should see or hear | Put back |
 |---|---|---|
-| `rimokon -s avr vol`, then `rimokon -s avr status --json` | The same dB as on the receiver's display, also at half a dB and at its minimum. In the JSON, `volume` is `null` and `volume_db` has the level | Nothing |
+| `rimokon -s avr vol`, then `rimokon -s avr status --json` | The level in dB. The receiver's own display counts from 0 to 98 unless its **Scale** setting says dB: 80 there is 0 dB, and 45 is -35 dB ([from a Denon manual](https://manuals.denon.com/avrx1700h/eu/en/GFNFSYwrfimgdw.php)). Try half a dB too. At the minimum, `vol` prints `minimum`. In the JSON, `volume` is `null` and `volume_db` has the level. At the minimum `volume_db` is `null` too, and `volume_minimum` is `true` | Nothing |
 | `rimokon -s avr vol down`, then `rimokon -s avr vol up` | Half a dB down, then back | `rimokon -s avr vol <what it was>dB` |
-| Link it to the TV (`rimokon link avr`). Press volume down, then up, in the remote on the computer and on the phone | The level stands there in dB, without a slider, and each press steps it by half a dB | `rimokon -s avr vol <what it was>dB` |
+| Link it to the TV (`rimokon link avr`). Press volume down, then up, in the remote on the computer and on the phone | The level stands there in dB, without a slider, and each press steps it by half a dB | `rimokon -s avr vol <what it was>dB`. After the last row, `rimokon link none`, or link the speaker from before |
 | `rimokon -s avr mute`, then `rimokon -s avr unmute` | The sound goes, then comes back at the same level | `rimokon -s avr unmute` |
 | `rimokon -s avr speaker input TV`, then `rimokon -s avr speaker mode direct` | The receiver's display shows the new input, then the new sound mode | The same commands with what they were |
 | With it linked, and no `speaker_power` in the settings: `rimokon off`, wait, then `rimokon on` | Rimokon leaves the receiver's power alone. HDMI may still switch it, if HDMI control is on in both | `rimokon on` |
