@@ -62,7 +62,7 @@ func doctorVersionHeader(t *testing.T, h *contract.Home) string {
 	if r.Code != 0 || r.Err != "" || !strings.HasPrefix(r.Out, "Rimokon ") {
 		t.Fatalf("version: %+v", r)
 	}
-	return "beam:\n  ✓ version: " + strings.TrimPrefix(r.Out, "Rimokon ")
+	return "rimokon:\n  ✓ version: " + strings.TrimPrefix(r.Out, "Rimokon ")
 }
 
 func expectDoctorCheck(t *testing.T, checks []doctor.Check, want doctor.Check) {
@@ -204,9 +204,12 @@ port = %d
 	h.Stub("yt-dlp", "exit 99")
 	h.Stub("ufw", "echo 'Status: inactive'")
 	h.Stub("systemctl", noFirewall)
+	tools := "tools:\n  ✓ ffmpeg\n  ✓ yt-dlp\n"
 	casting := "casting:\n  ✓ cast service: not running; it starts with the next cast\n"
 	screen := "screen:\n  - wireless screen: needs Linux\n"
 	if runtime.GOOS == "linux" {
+		h.Stub("pw-record", "exit 99")
+		tools += "  ✓ pw-record\n"
 		casting += "  ✓ firewall: no firewall service is running that Rimokon knows (ufw, firewalld, nftables, iptables)\n"
 		const detail = "Sunshine isn't installed (only needed for rimokon screen)"
 		fix := ""
@@ -218,15 +221,15 @@ port = %d
 		if !regexp.MustCompile(`(?i)sunshine`).MatchString(fix) {
 			t.Fatalf("doctor did not give installation instructions for Sunshine: %q", fix)
 		}
-		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n"
+		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n" +
+			"calls:\n  - pause the TV during a call: off  → pause = true under [calls] in config.toml turns it on\n"
 	}
 	// With nothing left that has the old name, none is mentioned
 	if r := h.Run("rimokon", "settings", "move"); r.Code != 0 {
 		t.Fatalf("settings move: %+v", r)
 	}
 	now := h.With("RIMOKON_NO_DISCOVERY=1").Without("BEAM_NO_DISCOVERY")
-	now.Run("rimokon", "doctor").Want(0, doctorVersionHeader(t, h.Home)+"config:\n  ✓ config: 2 TVs, 1 speaker\n  ✓ commands go to: bedroom\n"+
-		"tools:\n  ✓ ffmpeg\n  ✓ yt-dlp\n"+
+	now.Run("rimokon", "doctor").Want(0, doctorVersionHeader(t, h.Home)+"config:\n  ✓ config: 2 TVs, 1 speaker\n  ✓ commands go to: bedroom\n"+tools+
 		"tv bedroom:\n  ✓ paired: local pairing key file present; TV acceptance not checked; if the TV refuses it, confirm its address, then: rimokon -t bedroom pair\n  ✓ answers: "+h.here+" accepts a TCP connection; device identity not checked\n"+
 		"tv box:\n  - answers: "+h.here+": a casting-only TV is checked when you cast\n"+
 		"speaker den:\n  ✓ answers: "+h.here+" (HEOS speaker)\n"+casting+screen+

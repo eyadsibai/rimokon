@@ -89,7 +89,7 @@ func (s *session) Apps(ctx context.Context) ([]device.App, error) {
 // FallbackApps are the apps Rimokon knows Samsung IDs for, each ID in turn (device.FallbackApps).
 func (s *session) FallbackApps(err error) ([]device.App, bool) {
 	var re *remoteErr
-	if !errors.Is(err, device.ErrUnsupported) && !errors.As(err, &re) {
+	if !errors.Is(err, device.ErrUnsupported) && !errors.As(err, &re) && !stayedHere(err) {
 		return nil, false
 	}
 	var out []device.App
@@ -118,7 +118,7 @@ func (d *Driver) PrepareAppLaunch(ctx context.Context, say func(string)) error {
 	}
 	in, answered := d.deviceInfo(ctx, h, 2*time.Second)
 	// Silent, this launch only: said by Launch, in its words, before anything waits on the TV
-	silent := !answered && (d.mac == "" || d.elsewhere())
+	silent := !answered && (len(d.wakeAt()) == 0 || d.elsewhere())
 	d.setSilent(silent)
 	if answered && (!in.described || poweredOn(in.dev)) {
 		return nil
@@ -129,7 +129,7 @@ func (d *Driver) PrepareAppLaunch(ctx context.Context, say func(string)) error {
 	if silent {
 		return nil
 	}
-	if err := d.sendWake(h); err != nil {
+	if err := d.sendWake(ctx, h); err != nil {
 		return err
 	}
 	say("the TV is off: turning it on")

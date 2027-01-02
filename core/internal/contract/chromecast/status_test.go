@@ -123,6 +123,7 @@ func TestStatus_JSON(t *testing.T) {
 			`"app_name": "Idle"`, `"app_name": ""`,
 			`"on": true`, `"on": false`,
 			`"volume": 30`, `"volume": null`,
+			`"can_level": true`, `"can_level": true,` + "\n    " + `"reason": "unreachable"`,
 		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {

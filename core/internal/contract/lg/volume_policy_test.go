@@ -83,13 +83,21 @@ func TestVolumePolicyAppStartupAndFailure(t *testing.T) {
 	h.Beam("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.baseWantApp("netflix")
 	h.wantVolume(20, false)
-	h.sim.Set(to{"errors": to{"ssap://audio/setVolume": "401 denied"}})
-	h.Beam("app", "netflix").WantMatch(1, "^$", ".*401 denied.*\n")
-	if got := len(h.state().Launches); got != 1 {
-		t.Fatalf("unsafe startup launched app: %d launches", got)
+	// Where it can't be set, the app opens with the volume as it was, and a line says so (#789)
+	const unset = `beam: warning: opened Netflix, but couldn't set its startup volume \(20\): `
+	h.sim.Set(to{"volume": 12, "errors": to{"ssap://audio/setVolume": "401 denied"}})
+	h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+".*401 denied.*\n")
+	h.wantVolume(12, false)
+	// A TV that doesn't say its volume gets none either: it couldn't be put back
+	h.sim.Set(to{"errors": to{"ssap://audio/getVolume": "500 Application error"}})
+	h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"the TV doesn't say its volume: .*\n")
+	h.wantVolume(12, false)
+	h.Beam("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+	if got := len(h.state().Launches); got != 3 {
+		t.Fatalf("%d apps opened, want 3", got)
 	}
 	h.Beam("app", "youtube").Want(0, "launched YouTube\n", "")
-	h.wantVolume(20, false)
+	h.wantVolume(12, false)
 }
 
 func TestVolumePolicyScene(t *testing.T) {
@@ -665,5 +673,30 @@ func TestVolumePolicyStartupVolumeIsPutBack(t *testing.T) {
 			}
 			h.wantVolume(c.want, false)
 		})
+	}
+}
+
+// In a scene too: what comes after the app goes on.
+func TestVolumePolicySceneWithoutTheStartupVolume(t *testing.T) {
+	h := newTV(t)
+	h.appendConfig(tvCaps + "\napp_startup={netflix=20}")
+	h.scene("evening", "app Netflix\nmute\n")
+	h.sim.Set(to{"errors": to{"ssap://audio/setVolume": "401 denied"}})
+	r := h.Home.Beam("evening")
+	if r.Code != 0 || strings.Count(r.Err, "warning: opened Netflix, but couldn't set its startup volume (20): ") != 1 {
+		t.Errorf("exit %d, %q, %q", r.Code, r.Out, r.Err)
+	}
+	h.baseWantApp("netflix")
+	h.wantVolume(12, true)
+}
+
+// What an app is opened by through a move: the line comes through, and the volume stays.
+func TestVolumePolicyMoveWithoutTheStartupVolume(t *testing.T) {
+	h, den := twoRooms(t)
+	h.appendConfig("[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.den]\napp_startup={\"12\"=20}")
+	h.sim.Set(to{"app": "netflix"})
+	h.move("living", "den").WantMatch(0, `(?s).*Netflix is open on den\..*`, `beam: warning: opened .*, but couldn't set its startup volume \(20\): .*`+"\n")
+	if st := den.State(); st.App != "12" || len(st.Keys) != 0 {
+		t.Errorf("den shows %q after the keys %v", st.App, st.Keys)
 	}
 }

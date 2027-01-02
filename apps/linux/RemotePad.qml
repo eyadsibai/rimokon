@@ -19,7 +19,7 @@ Rectangle {
   readonly property bool listShown: remote.svc.inputs.length > 0 && !remote.padOn
   readonly property real listNeeds: listShown ? list.contentHeight + 2 * Style.space(6) : 0
 
-  visible: !youtube.ytShown && !remote.keysOnly && height > 0
+  visible: !youtube.ytShown && !remote.keysOnly && height >= Style.space(20)   // lower than that it is a line
   color: pad.pressed || remote.padOn ? Qt.rgba(remote.foreground.r, remote.foreground.g, remote.foreground.b, 0.08)
                      : Qt.rgba(remote.foreground.r, remote.foreground.g, remote.foreground.b, 0.04)
   border.width: remote.padOn ? 2 : 1
@@ -40,7 +40,7 @@ Rectangle {
     font.pixelSize: Style.space(56)
   }
   Text {
-    visible: remote.svc.inputs.length === 0 && touchpad.height >= speedNote.implicitHeight + implicitHeight + Style.space(18)
+    visible: remote.svc.inputs.length === 0 && touchpad.height >= speedNote.implicitHeight + implicitHeight + Style.space(24)   // 10 over the speed, 12 under this, 2 between them
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
     anchors.bottomMargin: Style.space(12)

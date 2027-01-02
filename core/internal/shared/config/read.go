@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Reading the settings files: each is checked in full, and one that isn't valid stops the command.
@@ -20,9 +22,6 @@ type DispatchSettings struct {
 
 // ReadDispatchSettings is the one reading that a command and what it starts go by.
 func ReadDispatchSettings() (DispatchSettings, error) {
-	if err := requireTOML(); err != nil {
-		return DispatchSettings{}, err
-	}
 	var said [2]*Dict
 	noConfig := false
 	values := map[string]string{}
@@ -40,9 +39,27 @@ func ReadDispatchSettings() (DispatchSettings, error) {
 	learned, conf := said[0], said[1]
 	environment := learned.Copy()
 	environment.Update(conf)
+	environment.followMoves(learned, conf)
 	all := merged(learned, conf)
 	all.noConfig = noConfig
+	route.Saved(reached(all))
 	return DispatchSettings{Values: all, Environment: environment}, nil
+}
+
+// reached is what the remote settings of the TVs and the speakers say, by address (route.Saved). When two devices
+// at one address differ, it's on a remote route.
+func reached(s *Dict) map[string]string {
+	hosts := map[string]string{}
+	_, tvs := TVs(s)
+	_, speakers := Speakers(s)
+	for _, devices := range []map[string]*Dict{tvs, speakers} {
+		for _, d := range devices {
+			if host := d.Value("host"); host != "" && hosts[host] != "1" && d.Value("remote") != "" {
+				hosts[host] = d.Value("remote")
+			}
+		}
+	}
+	return hosts
 }
 
 // parseSource is what the text of a settings file says: TOML in the config, plain lines in the learned
@@ -61,14 +78,14 @@ func parseSource(path, text string, toml bool, values map[string]string) (*Dict,
 }
 
 // Settings is every saved setting: the learned file overridden by the config, TVs field
-// by field. Only the explicit converter reads the former user file.
+// by field.
 func Settings() (*Dict, error) {
 	snapshot, err := ReadDispatchSettings()
 	return snapshot.Values, err
 }
 
 // ReadSettings reads a TOML user document. The machine-written learned file
-// is read only by ReadDispatchSettings, and the legacy user file only by the converter.
+// is read only by ReadDispatchSettings.
 func ReadSettings(path string) (*Dict, error) {
 	if !strings.HasSuffix(path, ".toml") {
 		return nil, fmt.Errorf("settings file must be TOML: %s", path)
@@ -100,9 +117,6 @@ func (e Unreadable) Unwrap() error { return e.Err }
 // Readable says whether the settings files can be read: nil, or an Unreadable. Each is read,
 // not only opened: a folder where one should be opens, but can't be read (#387).
 func Readable() error {
-	if err := requireTOML(); err != nil {
-		return err
-	}
 	for _, p := range settingsFiles() {
 		if _, err := os.ReadFile(p); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return Unreadable{p, err}

@@ -66,6 +66,9 @@ func (p *queuePlayer) Poll() {
 		return
 	}
 	p.heard.unknowns = 0
+	if c, ok := bare(p.tv.screen).(sleeps); ok && !p.tv.wasOn {
+		p.tv.wasOn = c.saysOn()
+	}
 	if p.state == "starting" {
 		p.pollStart(l)
 		if p.asked.owes && p.state == "playing" {
@@ -385,13 +388,13 @@ func (p *queuePlayer) pollStart(l looked) {
 		p.fail(p.refused())
 	case stopped && l.why == "ERROR":
 		if !p.inHD(true) {
-			p.fail(errors.New("The Cast device couldn't play the video"))
+			p.fail(p.asItIs(errors.New("The Cast device couldn't play the video")))
 		}
 	case stopped && l.why == "FINISHED" && p.on.mode != "app" && now.After(p.heard.graceEnd):
 		p.finished() // a short one, over between two looks: it's what we loaded
 	case refused || now.After(p.heard.deadline):
 		if !p.converts(true) {
-			p.fail(p.unplayed(false))
+			p.fail(p.asItIs(p.unplayed(false)))
 		}
 	}
 }
@@ -434,7 +437,7 @@ func (p *queuePlayer) fetched() Fetch {
 // fetch from. nil when that isn't why, or it went on without.
 func (p *queuePlayer) refused() *Error {
 	if a := p.attempt; a != nil && a.sent != nil && a.sent.Failed() {
-		return gaveUp(p.current().Kind, a.sent.Reached(), p.server)
+		return a.sent.gaveUp(p.current().Kind, p.server)
 	}
 	return nil
 }
@@ -450,8 +453,7 @@ func (p *queuePlayer) goesOnInAnother() bool {
 		return false
 	}
 	p.log("INFO", longerThanOne)
-	p.getReady("Starting on the TV…", *p.current(), int(next))
-	p.attempt.unasked = true
+	p.getReady("Starting on the TV…", *p.current(), int(next), true)
 	return true
 }
 

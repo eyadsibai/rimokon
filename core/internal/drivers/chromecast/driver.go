@@ -24,12 +24,14 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 func init() {
 	device.Register("chromecast", device.Kind{New: New, Ports: []int{castv2.CastPort}, Cast: device.ByGoogleCast,
-		Name: "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true})
+		Name: "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true,
+		TellsPlay: "in whatever is cast to it"})
 }
 
 // Driver is one Cast device, as set up.
@@ -62,14 +64,14 @@ func known(c device.Config) *follow.Known {
 		Save:  func(from, to string) bool { return follow.Remember("chromecast", c.Name, from, to) }}
 }
 
-// Learn is follow.Known's (device.Recogniser).
+// Learn is follow.Known's (device.Learner).
 func (d *Driver) Learn(ctx context.Context) {
 	if d.known != nil {
 		d.known.Learn(ctx)
 	}
 }
 
-// Is is follow.Known's.
+// Is is follow.Known's (device.Recogniser).
 func (d *Driver) Is(ctx context.Context, host string) (same, told bool) {
 	if d.known != nil {
 		return d.known.Is(ctx, host)
@@ -132,7 +134,7 @@ func (d *Driver) dial(ctx context.Context, look bool) (c *castv2.Conn, host stri
 	}
 	if c, err = castv2.Dial(ctx, host); err != nil {
 		// chromecast.py's words, whatever went wrong (refused, silent, dropped)
-		return nil, "", device.Wrap(device.ErrUnreachable, "can't reach the Cast device at "+host, err)
+		return nil, "", device.Wrap(device.ErrUnreachable, route.Lost(host, "can't reach the Cast device at "+host), err)
 	}
 	return c, host, nil
 }

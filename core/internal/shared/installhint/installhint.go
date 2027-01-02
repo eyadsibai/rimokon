@@ -131,6 +131,17 @@ var (
 	MPV    = packages("mpv", "mpv", "mpv", "mpv", "mpv")
 	FFmpeg = packages("ffmpeg", "ffmpeg", "ffmpeg", "ffmpeg (enable RPM Fusion first at https://rpmfusion.org/Configuration. If ffmpeg-free is installed, run sudo dnf swap ffmpeg-free ffmpeg --allowerasing)", "ffmpeg")
 	YTDLP  = packages("yt-dlp", "yt-dlp", "yt-dlp", "yt-dlp", "yt-dlp")
+	// Pactl is in the packages that talk to PulseAudio, with PipeWire too
+	Pactl = Commands{Arch: "sudo pacman -S libpulse", Debian: "sudo apt install pulseaudio-utils", Fedora: "sudo dnf install pulseaudio-utils",
+		Nix: "nix profile install nixpkgs#pulseaudio"}
+
+	// Recorder is arecord, which works with PipeWire and without. A computer with PipeWire has its
+	// pw-record already, in most cases.
+	Recorder = Commands{
+		Arch: "sudo pacman -S alsa-utils", Debian: "sudo apt install alsa-utils",
+		Fedora: "sudo dnf install alsa-utils", Nix: "nix profile install nixpkgs#alsa-utils",
+		Help: "install alsa-utils with your system's package manager",
+	}
 
 	sunshine = Commands{
 		Mac:     "brew install lizardbyte/homebrew/sunshine",

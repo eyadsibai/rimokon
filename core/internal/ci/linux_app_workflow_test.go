@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -22,8 +23,8 @@ func TestLinuxAppWorkflowRunsNativeTests(t *testing.T) {
 		`if: ${{ !cancelled() && needs.plan.outputs.code != 'false' }}`,
 		`container: archlinux:latest`,
 		`pacman -Syu --noconfirm --needed quickshell qt6-declarative qt6-websockets go nodejs jq git ttf-dejavu`,
-		`CGO_ENABLED=0 go build -trimpath -o ../.local/bin/beam ./cmd/rimokon`,
-		`RIMOKON_BIN: ${{ github.workspace }}/.local/bin/beam`,
+		`CGO_ENABLED=0 go build -trimpath -o ../.local/bin/rimokon ./cmd/rimokon`,
+		`RIMOKON_BIN: ${{ github.workspace }}/.local/bin/rimokon`,
 		`RIMOKON_CONTRACT_STRICT: "1"`,
 		`RIMOKON_LINUX_APP_QS_REQUIRED: "1"`,
 		`go test -count=1 -v ./internal/contract/linuxapp ./internal/contract/plugin`,
@@ -58,6 +59,39 @@ func TestTheWindowsAreTestedOnUbuntusOwnQt(t *testing.T) {
 	if want := strings.Fields(hint); len(want) == 0 || !slices.Equal(got, want) {
 		t.Errorf("CI installs %q, and the program says %q", got, want)
 	}
+}
+
+// The panel's tests need Omarchy's own shell beside Quickshell, and skip themselves where there's none. So the job gets the
+// release that the checks job has, its tests find it, and without it they fail.
+func TestLinuxAppWorkflowTestsThePanelInOmarchysShell(t *testing.T) {
+	workflow := ciPlanRead(t, ".github/workflows/ci.yml")
+	job, release := nativeJob(t, workflow, "linux-app"), regexp.MustCompile(`https://github\.com/omacom/omarchy [0-9a-f]{40}\b`)
+	temp, tools := t.TempDir(), packagingTools(t, "bash", "mkdir")
+	did := filepath.Join(temp, "did")
+	testFile(t, did, "", 0o600)
+	testFile(t, filepath.Join(tools, "git"), "#!"+filepath.Join(tools, "bash")+`
+[ "$1" = -C ] && { cd "$2"; shift 2; }
+case $1 in
+  init) mkdir -p "${@: -1}" ;;
+  fetch) echo "$*" >> "$DID" ;;
+  checkout) mkdir shell; : > shell/shell.qml ;;
+esac
+`, 0o700)
+	testFile(t, filepath.Join(tools, "go"), "#!"+filepath.Join(tools, "bash")+`
+[ -f "$OMARCHY_PATH/shell/shell.qml" ] && echo "in Omarchy: $*" >> "$DID"
+`, 0o700)
+	tests := proofStep(t, job, "./internal/contract/plugin")
+	_, command, _ := strings.Cut(tests, "        run: ")
+	command, _, _ = strings.Cut(command, "\n")
+	r := runPackaging(t, temp, tools, []string{"RUNNER_TEMP=" + temp, "DID=" + did}, false, "-euc", mirrorScript(t, job, "omacom/omarchy")+command)
+	got := packagingRead(t, did)
+	if r.code != 0 || !strings.Contains(got, "\nin Omarchy: test ") || !strings.Contains(got, " ./internal/contract/plugin") {
+		t.Errorf("the tests don't find Omarchy's shell: %+v\n%s", r, got)
+	}
+	if theirs := release.FindString(nativeJob(t, workflow, "checks")); theirs == "" || !strings.Contains(got, theirs+"\n") {
+		t.Errorf("it fetched %q, and the checks job has %q", got, theirs)
+	}
+	ciWorkflowContains(t, "the panel's tests", tests, `RIMOKON_PLUGIN_QML: "1"`)
 }
 
 // The hosted Arch container builds the trusted checkout under a different
@@ -127,7 +161,7 @@ func TestLinuxAppWorkflowBuildsTrustedCheckout(t *testing.T) {
 	if trust.code != 0 || trust.out != root+"\n" {
 		t.Errorf("workflow must trust only its exact checkout: %+v", trust)
 	}
-	info := runPackaging(t, module, tools, env, false, "-e", "-c", "go version -m ../.local/bin/beam")
+	info := runPackaging(t, module, tools, env, false, "-e", "-c", "go version -m ../.local/bin/rimokon")
 	if info.code != 0 || !strings.Contains(info.out, "vcs.revision="+strings.TrimSpace(string(revision))) || !strings.Contains(info.out, "CGO_ENABLED=0") {
 		t.Errorf("release-style fixture lost its actual revision or static build setting: %+v", info)
 	}
@@ -149,19 +183,15 @@ func TestLinuxAppChangesTriggerPackagingWhenNeeded(t *testing.T) {
 	}
 }
 
-func TestLinuxAppNixWrapperChecksNativeAlias(t *testing.T) {
+func TestLinuxAppNixWrapperIsChecked(t *testing.T) {
 	data, err := os.ReadFile("../../../.github/workflows/ci.yml")
 	if err != nil {
 		t.Fatal(err)
 	}
 	job := nativeJob(t, string(data), "nix")
 	for _, check := range []string{
-		`test -L ./result/share/beam-tv/apps/linux/open-window`,
-		`test -x ./result/share/beam-tv/apps/linux/open-window`,
-		`test -f ./result/share/beam-tv/apps/linux/shell.qml`,
-		`test "$(readlink -f ./result/share/beam-tv/apps/linux/open-window)" = "$(readlink -f ./result/lib/beam-tv/bin/beam)"`,
-		`PATH="$home/tools" ./result/bin/beam remote --window --check`,
-		`PATH="$home/tools" ./result/share/beam-tv/apps/linux/open-window remote --check`,
+		`test -f ./result/share/rimokon/apps/linux/shell.qml`,
+		`PATH="$home/tools" ./result/bin/rimokon remote --window --check`,
 	} {
 		if !strings.Contains(job, check) {
 			t.Errorf("Nix app smoke missing %q", check)
@@ -171,7 +201,7 @@ func TestLinuxAppNixWrapperChecksNativeAlias(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(flake), `--set-default BEAM_APP_DIR "$out/share/beam-tv/apps/linux"`) {
-		t.Error("Nix wrapper does not locate the app beside its separate beam-core output")
+	if !strings.Contains(string(flake), `--set-default RIMOKON_APP_DIR "$out/share/rimokon/apps/linux"`) {
+		t.Error("Nix wrapper does not locate the app beside its separate rimokon-core output")
 	}
 }

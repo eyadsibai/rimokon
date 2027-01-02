@@ -26,6 +26,9 @@
 //     SSAP is "running" with an empty <additionalData> until a DIAL POST, which re-attaches it
 //     and names its screen; and what DIAL launched, SSAP's system.launcher/close is refused
 //     with "403 access denied", while DIAL's DELETE stops it;
+//   - YouTube's lounge on 1817 (lounge.go), which is how a remote tells that app what to play, and
+//     the app asking who's watching first, also as its screen has it (accounts.go);
+//   - Plex's search (lettergrid.go), whose keyboard only the arrows and OK reach, on its screenshots;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
 //   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
 //     SSDP answers for it, and its description and SOAP control on 1817. Play fetches the
@@ -96,6 +99,7 @@ type Options struct {
 	MAC     string       // the one Wake-on-LAN wakes
 	Name    string
 	Model   string
+	Key     string // one it has given out before, which it takes
 	Pairing string // what the person at the TV does with the prompt: "accept" (default), "deny", "timeout" (nothing)
 	// PromptTime is how long that person takes (0: 0.3 s)
 	PromptTime time.Duration
@@ -112,6 +116,8 @@ type Options struct {
 	ExtraInput      [2]string     // one more input, by its ID and label
 	HomeDashboard   bool          // the launcher lists Home Dashboard, but not the Home screen
 	WOL             bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
+	// Late is how long it takes to answer a search (simkit.SSDP).
+	Late time.Duration
 	// LoadTransition is what the renderer says while it loads a video it's told to play from its
 	// beginning, as a real LG does (#606, #629). RealLoad is the real TV's; the zero value plays
 	// at once.
@@ -128,6 +134,8 @@ type Options struct {
 	// Opens is how long an app told to open over SSAP, running already or not, takes to be the one on screen,
 	// counted from the answer. RealOpens is a real LG's.
 	Opens time.Duration
+	// SaysPlaying has it say what the app on screen plays (media.go), as webOS 7 and later do.
+	SaysPlaying bool
 	// Bar is how long its player has its bar over a video that starts, counted from when it says PLAYING.
 	// RealBar is a real LG's. BarShots counts the screenshots that have it.
 	Bar time.Duration
@@ -312,7 +320,8 @@ type State struct {
 	Toasts        []string  `json:"toasts"`
 	Alerts        []Alert   `json:"alerts,omitempty"` // alerts still visible
 	Launches      []Launch  `json:"launches"`
-	Media         []string  `json:"media"` // "play", "pause", ...
+	Media         []string  `json:"media"`             // "play", "pause", ...
+	Playing       *Playing  `json:"playing,omitempty"` // what the app on screen plays (media.go), nil for nothing
 	Paired        int       `json:"paired"`
 	Prompts       int       `json:"prompts"`
 	Registrations int       `json:"registrations"`
@@ -335,6 +344,9 @@ type State struct {
 	MuteDelay        MuteDelay              `json:"mute_delay"`
 	QuickStart       bool                   `json:"quick_start"`
 	MoonlightInstall *MoonlightInstallState `json:"moonlight_install,omitempty"`
+	Lounge           *LoungeState           `json:"lounge,omitempty"`           // nil until it's used
+	LetterGrid       *LetterGrid            `json:"letter_grid,omitempty"`      // Plex's search, nil when it isn't open
+	Accounts         *Accounts              `json:"youtube_accounts,omitempty"` // YouTube asking who's watching, on its screen
 	DevMode          DevModeState           `json:"devmode"`
 	DLNA             *DLNAState             `json:"dlna"` // nil without Options.DLNA
 }
@@ -420,6 +432,7 @@ type Sim struct {
 	searched     bool // YouTubeSearch is one, though it may be ""
 	fresh        bool // YouTube's current run began with a DIAL launch
 	keys         map[string]bool
+	lounge       lounge
 	muting       int // counts what setMutes on their way are dropped by
 	// muteDue is when the last setMute to land was due: one due before it lands too late, as
 	// though in its place, and changes nothing (timers due close together fire in any order)
@@ -442,7 +455,9 @@ type Sim struct {
 // settings are what only /_sim/set sees.
 type settings struct {
 	errors         *py.Object // State.Errors, in the order they were given
+	answers        *py.Object // what it says to requests, by their URIs, in place of its own answers
 	screen         string     // the image on screen
+	removed        string     // the launcher's app that the owner deleted
 	name, model    string
 	devToken       string
 	devInstallMode string
@@ -450,10 +465,13 @@ type settings struct {
 	buttonDelay    Seconds // how long a button on the pointer socket takes to be pressed
 	// how long an ask for the app on screen takes to be answered
 	foregroundDelay       Seconds
+	keyboardDelay         Seconds // and a subscription to whether its own keyboard is open
 	allowSoundShareClose  bool
 	ignoreSoundShareClose bool
 	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
 	dialStopRace          bool      // YouTube exits just before the next DIAL DELETE
+	mediaDelay            Seconds   // how long an app takes for play or pause, after the TV's answer
+	mediaIgnored          bool      // and it never does them
 }
 
 type capture struct{ path, image string }
@@ -529,6 +547,9 @@ func newSim(opts Options) *Sim {
 	if opts.Demo == nil {
 		s.endpoints = Endpoints{SSAP: wsPort, TLS: wssPort, DIAL: dialPort, Control: controlPort}
 	}
+	if opts.Key != "" {
+		s.keys[opts.Key] = true
+	}
 	s.player.Get = s.fetchVideo
 	for _, in := range inputs {
 		s.st.Inputs[in.id] = in.Input
@@ -582,6 +603,7 @@ func (s *Sim) listen() error {
 			simkit.Route{Methods: "POST", Path: "/_sim/devmode-ssh", Handle: s.devmodeSSH},
 			simkit.Route{Methods: "GET", Path: "/secure/CheckDevModeSession.dev", Handle: s.devMode(false)},
 			simkit.Route{Methods: "GET", Path: "/secure/ResetDevModeSession.dev", Handle: s.devMode(true)})
+		routes = append(routes, s.loungeRoutes()...)
 		routes = append(routes, simkit.ControlRoutes(s.stateJSON, s.set)...)
 	}
 	s.control.Serve(control, nil, routes)
@@ -603,6 +625,7 @@ func (s *Sim) listen() error {
 			return s.rendererReady()
 		}
 	}
+	s.ssdp.Late = opts.Late
 	s.ssdp.Serve("WebOS/4.1.0 UPnP/1.0 webOSTV/1.0", answers...)
 	return nil
 }
@@ -790,6 +813,14 @@ func (s *Sim) Names(as func(uri string) string) {
 	s.names = as
 }
 
+// LoadsAs has its renderer load videos another way from now on (Options.LoadTransition): the video that's there
+// before the one a test is about needn't take a real TV's time.
+func (s *Sim) LoadsAs(load Load) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.opts.LoadTransition = load
+}
+
 // seekRefused is whether it refuses this one. The lock is held.
 func (s *Sim) seekRefused(state string) bool {
 	if s.noSeeks > 0 {
@@ -825,6 +856,9 @@ func (s *Sim) state() State {
 		copy := *st.MoonlightInstall
 		st.MoonlightInstall = &copy
 	}
+	st.Lounge = st.Lounge.clone()
+	st.LetterGrid = st.LetterGrid.clone()
+	st.Accounts = st.Accounts.clone()
 	st.Paired = len(s.keys)
 	st.Keys, st.Pointer, st.Toasts = slices.Clone(st.Keys), slices.Clone(st.Pointer), slices.Clone(st.Toasts)
 	st.Alerts = slices.Clone(st.Alerts)
@@ -872,14 +906,17 @@ func (s *Sim) stateJSON() any {
 func (s *Sim) clear() {
 	s.st.Keys, s.st.Pointer, s.st.Toasts = []string{}, []Pointer{}, []string{}
 	s.st.Launches, s.st.Media = []Launch{}, []string{}
+	s.st.Playing, s.more.mediaDelay, s.more.mediaIgnored = nil, 0, false
 	s.lastUnanswered = ""
 	s.st.Shots, s.st.Fetches, s.st.Stalled = 0, 0, 0
 	clear(s.running)
 	s.running[s.st.App] = true
-	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay = 0, 0, 0
+	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay, s.more.keyboardDelay = 0, 0, 0, 0
 	s.more.leaveOnceSeen = [2]string{}
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
+	s.st.Lounge, s.lounge.offline = nil, false
+	s.st.Accounts, s.lounge.says = nil, nil
 	s.st.DevMode, s.more.devEcho = DevModeState{}, false
 	if st := s.st.MoonlightInstall; st != nil {
 		// The recording is cleared. The staged file and installed apps remain.
@@ -890,10 +927,14 @@ func (s *Sim) clear() {
 	s.loading, s.played = loading{}, map[string]bool{}
 }
 
-// forgetYouTube is what's left of it once it stops.
+// forgetYouTube is what's left of it once it stops. Started again, it asks who's watching again.
 func (s *Sim) forgetYouTube() {
+	if s.st.Accounts != nil {
+		s.st.Accounts.Chosen = ""
+	}
 	s.st.YouTubeSearch, s.searched = "", false
 	s.st.DIAL.Started, s.st.DIAL.Screen, s.fresh = false, "", false
+	s.leaveLounge()
 }
 
 func checkPairing(v string) error {
@@ -907,24 +948,32 @@ func checkPairing(v string) error {
 // unknown, none. It takes State's volume, muted, app, keyboard, text, pairing, sound_output and
 // inputs ({"HDMI_1": {"connected": true}}); a volume or mute that changes is told to
 // subscribers as one set over SSAP is, as a change on the TV's own remote would be. And:
-//   - "power": "off" turns it off and "on" wakes it; "Active", "Screen Off" or "Active Standby"
-//     is a state it reports while it answers;
+//   - "power": "off" turns it off and "on" wakes it; "Active", "Screen Off", "Screen Saver" or
+//     "Active Standby" is a state it reports while it answers;
 //   - "quick_start": true: off (ssap://system/turnOff) leaves it answering, in "Active Standby";
 //   - "screenshot": [r, g, b] is the screen, a JPEG of that colour; "<base64>", a JPEG or PNG of
 //     your own;
 //   - "errors": {"<uri>": "<text>"}: requests to that URI answer an error with that text, as
 //     current firmware refuses some with "401 insufficient permissions"; "unanswered":
 //     ["<uri>"]: they get no answer at all, as from a TV too busy to reply;
+//   - "answers": {"<uri>": {...}}: requests to that URI are answered with this, as by a webOS with more of them;
 //   - "stall_handshakes": N: the next N WebSocket handshakes (SSAP or the pointer socket) are
 //     taken but never answered, as a real TV now and then drops one;
+//   - "removed": "<app>": an app of the launcher that the owner deleted: no list has it, and a
+//     launch of it is refused as an unknown one's is ("": none is);
 //   - "launch_delay": secs: an app that isn't running comes on screen that long after its launch
 //     is answered, as a slow-starting app does;
 //   - "button_delay": secs: a button on the pointer socket is pressed that long after it comes,
 //     so what's sent over SSAP after it may land first;
 //   - "foreground_delay": secs: an ask for the app on screen is answered that long after it
 //     comes, with the app on screen then;
+//   - "keyboard_delay": secs: whether its own keyboard is open is first told that long after a program asks to
+//     hear of it. Nothing else waits for that;
 //   - "leave_once_seen": {"<app>": "<other app>"}: once an answer to that ask has named the
 //     first app on screen, the other comes on, as a viewer switching apps would (once);
+//   - "playing": {"app": "netflix", "state": "playing", "id": "_1"}: what the app on screen plays, null for
+//     nothing; "media_delay": secs: play and pause reach it that long after they're answered;
+//     "media_ignored": true: they never do;
 //   - "mute_delay": secs, or {"on": secs, "off": secs}: setMute answers at once but takes effect
 //     later, as a busy TV may: a mute held longer than the unmute sent after it lands last
 //     (#132). Setting "muted" drops the changes still on their way;
@@ -936,6 +985,22 @@ func checkPairing(v string) error {
 //   - "dial_errors": N: the next N DIAL requests answer 503; "dial_garbled": N: they get a reply
 //     that isn't HTTP; "standby_dial": false: in Quick Start+ standby DIAL's connections are
 //     dropped, while SSAP answers;
+//   - "youtube_picker": ["RIGHT", "ENTER"]: YouTube asks who's watching until these keys are pressed
+//     one after the other, and its lounge says nothing of what plays until then (lounge.go); []: an
+//     account was chosen some other way;
+//   - "youtube_accounts": {"accounts": 2}: YouTube asks who's watching, with so many accounts, while it's on
+//     the screen. A screenshot has the question, and LEFT, RIGHT and OK work on it. What else can be said of it
+//     is in accounts.go, as "at": 1 (the ring is on the second). null: an account was chosen some other way;
+//   - "youtube_plays": {"videoId": "x", "state": "2"}: what YouTube answers to a remote that asks what plays,
+//     whatever does; false: it doesn't answer; null: what's true;
+//   - "youtube_online": false: the TV's YouTube app can't reach YouTube, so the lounge doesn't know it,
+//     and the links to it are gone;
+//   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
+//     a client do, and aren't among State's keys;
+//   - "letter_grid": {}: Plex has its search open, as it was on a real LG, while it's the app on screen;
+//     {"rows": ["qwerty", ...], "at": [90, 120], "pitch": 40}: with other keys, or elsewhere, as after an
+//     update; {"blank": true}: what's typed doesn't show in its box; {"takes": 2}: the OKs after the next
+//     two are lost (lettergrid.go); null: it's closed;
 //   - "devmode_token": "<token>": the Developer Mode session token LG's server accepts;
 //     "devmode_echo": true: its refusal says the token back, as sent and as the link spelled it;
 //   - "name" and "model": the ones in its descriptions;
@@ -955,6 +1020,9 @@ func (s *Sim) set(changes *py.Object) error {
 	st, more := s.st, s.more
 	st.Inputs = maps.Clone(st.Inputs)
 	var power, app, dismissedAlert string
+	var picker, remote []string
+	var plays any
+	online := true
 	var forget, clearLog bool
 	for _, k := range changes.Keys {
 		var err error
@@ -962,8 +1030,8 @@ func (s *Sim) set(changes *py.Object) error {
 		switch k {
 		case "power":
 			power, _ = v.(string)
-			if !slices.Contains([]string{off, "on", active, screenOff, activeStandby}, power) {
-				err = errors.New(`power: "off", "on", "Active", "Screen Off" or "Active Standby"`)
+			if !slices.Contains([]string{off, "on", active, screenOff, screenSaver, activeStandby}, power) {
+				err = errors.New(`power: "off", "on", "Active", "Screen Off", "Screen Saver" or "Active Standby"`)
 			}
 		case "volume":
 			err = simkit.SetInt(k, v, &st.Volume)
@@ -992,14 +1060,20 @@ func (s *Sim) set(changes *py.Object) error {
 			more.errors, err = errorTexts(v)
 		case "unanswered":
 			st.Unanswered, err = uris(v)
+		case "answers":
+			more.answers, err = answersFrom(v)
 		case "stall_handshakes":
 			err = count(k, v, &st.StallHandshakes)
+		case "removed":
+			err = simkit.SetText(k, v, &more.removed)
 		case "launch_delay":
 			err = seconds(v, &st.LaunchDelay, "launch_delay: seconds")
 		case "button_delay":
 			err = seconds(v, &more.buttonDelay, "button_delay: seconds")
 		case "foreground_delay":
 			err = seconds(v, &more.foregroundDelay, "foreground_delay: seconds")
+		case "keyboard_delay":
+			err = seconds(v, &more.keyboardDelay, "keyboard_delay: seconds")
 		case "ignore_sound_share_close":
 			err = simkit.SetBool(k, v, &more.ignoreSoundShareClose)
 		case "allow_sound_share_close":
@@ -1008,6 +1082,12 @@ func (s *Sim) set(changes *py.Object) error {
 			more.leaveOnceSeen, err = appToApp(v)
 		case "mute_delay":
 			st.MuteDelay, err = muteDelay(v)
+		case "playing":
+			st.Playing, err = mediaFrom(v)
+		case "media_delay":
+			err = seconds(v, &more.mediaDelay, "media_delay: seconds")
+		case "media_ignored":
+			err = simkit.SetBool(k, v, &more.mediaIgnored)
 		case "dial_reattach":
 			err = simkit.SetBool(k, v, &st.DIAL.Reattach)
 		case "dial_screens":
@@ -1022,6 +1102,18 @@ func (s *Sim) set(changes *py.Object) error {
 			err = count(k, v, &st.DIAL.Garbled)
 		case "standby_dial":
 			err = simkit.SetBool(k, v, &st.DIAL.Standby)
+		case "youtube_picker":
+			picker, err = keyNames(k, v)
+		case "youtube_accounts":
+			st.Accounts, err = accountsFrom(v)
+		case "youtube_plays":
+			plays, err = youtubePlaysFrom(v)
+		case "youtube_online":
+			err = simkit.SetBool(k, v, &online)
+		case "remote":
+			remote, err = keyNames(k, v)
+		case "letter_grid":
+			st.LetterGrid, err = letterGrid(v)
 		case "devmode_install_mode":
 			err = simkit.SetText(k, v, &more.devInstallMode)
 		case "devmode_token":
@@ -1074,6 +1166,9 @@ func (s *Sim) set(changes *py.Object) error {
 	if app != "" {
 		s.foreground(app)
 	}
+	if changes.Has("playing") {
+		s.notify(mediaInfo)
+	}
 	switch {
 	case power == "" || power == s.st.Power: // a repeat changes nothing, and says nothing
 	case power == off:
@@ -1084,6 +1179,26 @@ func (s *Sim) set(changes *py.Object) error {
 		if power != "on" && s.st.Power != off && s.st.Power != power {
 			s.setPower(power)
 		}
+	}
+	if changes.Has("youtube_online") {
+		s.lounge.offline = !online
+		if !online {
+			s.leaveLounge()
+		}
+	}
+	if changes.Has("youtube_plays") {
+		s.lounge.says = plays
+	}
+	if changes.Has("youtube_picker") {
+		s.askWho(picker)
+	}
+	if changes.Has("youtube_accounts") && s.st.Accounts == nil {
+		s.saysWhatPlays(slices.Collect(maps.Values(s.lounge.links))...)
+	} else if app := s.st.Lounge; changes.Has("youtube_accounts") && app != nil { // a real one asks once a video is over
+		app.Video, app.Start = "", 0
+	}
+	for _, key := range remote {
+		s.press(key)
 	}
 	if forget {
 		clear(s.keys)
@@ -1183,6 +1298,21 @@ func errorTexts(v any) (*py.Object, error) {
 	}
 	if !ok {
 		return nil, errors.New(`errors is {"ssap://...": "401 insufficient permissions", ...}`)
+	}
+	return o, nil
+}
+
+// answersFrom is an object by its URI, for each request that's to be answered with one.
+func answersFrom(v any) (*py.Object, error) {
+	o := py.AsObject(v)
+	ok := o != nil
+	if ok {
+		for _, k := range o.Keys {
+			ok = ok && py.AsObject(o.Get(k)) != nil
+		}
+	}
+	if !ok {
+		return nil, errors.New(`answers is {"ssap://...": {"volume": 7}, ...}`)
 	}
 	return o, nil
 }
@@ -1306,6 +1436,9 @@ func (s *Sim) foreground(app string) {
 	s.running[app] = true
 	if app != s.st.App {
 		s.st.App = app
+		if app == youTube {
+			s.lounge.opened = time.Now()
+		}
 		s.notify(foregroundApp)
 	}
 }

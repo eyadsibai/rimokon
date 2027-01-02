@@ -14,10 +14,11 @@ import (
 // Whoever numbers a pipe's lines (rimokon web does) is told what became of each: sent once the TV has
 // it, and otherwise that it wasn't, as soon as it's too late.
 func TestPipeAnswersNumberedLines(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "cec"} {
+	for _, kind := range []string{"lg", "androidtv", "cec", "samsung", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			d := newTV(t, kind, false, kind != "cec")
+			types := kind != "cec" && kind != "samsung"
+			d := newTV(t, kind, false, types)
 			p := d.Start("tv", "pipe")
 			d.ready(p)
 			answer := func(line, want string) {
@@ -42,11 +43,13 @@ func TestPipeAnswersNumberedLines(t *testing.T) {
 			}
 			answer("5:5000 key LEFT", `"sent": false`)
 			answer("6:0 enter", `"sent": true`)
-			if kind != "cec" {
+			if types {
 				answer("7:9000 text hi", `"sent": true`)
 				if d.got().text != "hi" {
 					t.Errorf("typed %q", d.got().text)
 				}
+			} else {
+				answer("7:0 text hi", `"sent": false, "why": "can't type"`)
 			}
 			if got := d.got().keys; !slices.Equal(got, []string{"UP", "ENTER"}) {
 				t.Errorf("the TV got %q", got)
@@ -57,10 +60,10 @@ func TestPipeAnswersNumberedLines(t *testing.T) {
 
 // The apps don't number theirs, so they're told nothing they don't know.
 func TestPipeAnswersNobodyElse(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "cec"} {
+	for _, kind := range []string{"lg", "androidtv", "cec", "samsung", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
-			d := newTV(t, kind, false, kind != "cec")
+			d := newTV(t, kind, false, kind != "cec" && kind != "samsung")
 			p := d.Start("tv", "pipe")
 			d.ready(p)
 			d.pressUntil("UP", func() { p.Write("key UP\n") })

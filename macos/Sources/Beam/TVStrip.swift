@@ -1,8 +1,8 @@
 import Foundation
 
 /// What fits what's on the TV, for the Remote's strip: `contextual` in
-/// `rimokon status --json --remote-controls`. Empty when the TV doesn't say what's on, and from an
-/// older rimokon: then the strip has its usual keys alone.
+/// `rimokon status --json --remote-controls`. Empty when the TV doesn't say what's on:
+/// then the strip has its usual keys alone.
 struct TVStrip: Equatable {
     var mode = ""       // "hdmi" while an input shows
     var target = ""     // the TV it's about

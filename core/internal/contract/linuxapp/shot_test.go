@@ -20,8 +20,8 @@ func TestAScreenshotSaysWhereItWent(t *testing.T) {
 	}{
 		{"saved", `echo "a picture" > "$HOME/tv.png"; echo "Saved:"; echo "$HOME/tv.png"`,
 			[]string{"wl-copy --type image/png: a picture", "notify-send -i HOME/tv.png Screenshot of the TV HOME/tv.png"}},
-		{"refused", `echo "beam: trying" >&2; echo "beam: the TV is off" >&2; exit 1`,
-			[]string{"notify-send -u critical Screenshot of the TV beam: the TV is off"}},
+		{"refused", `echo "rimokon: trying" >&2; echo "rimokon: the TV is off" >&2; exit 1`,
+			[]string{"notify-send -u critical Screenshot of the TV rimokon: the TV is off"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSmoke(t)
@@ -29,7 +29,7 @@ func TestAScreenshotSaysWhereItWent(t *testing.T) {
 			s.patch("RemoteWindow.qml", "  function testHoldPad() {", "  function testShot() { takeShot() }\n  function testHoldPad() {")
 			s.patch("shell.qml", "    function testHoldPad(): void {", "    function testShot(): void { remoteLoader.item.testShot() }\n    function testHoldPad(): void {")
 			s.moveApp("the app")
-			s.write("bin/beam", strings.Replace(fakeBeam, "case \"$*\" in\n", "case \"$*\" in\n  \"tv shot\") "+tc.answer+" ;;\n", 1), 0o755)
+			s.write("bin/rimokon", strings.Replace(fakeRimokon, "case \"$*\" in\n", "case \"$*\" in\n  \"tv shot\") "+tc.answer+" ;;\n", 1), 0o755)
 			s.write("bin/wl-copy", "#!/bin/sh\nprintf '%s\\n' \"wl-copy $*: $(cat)\" >> \"$HOME/calls.log\"\n", 0o755)
 			s.write("bin/notify-send", "#!/bin/sh\nprintf '%s\\n' \"notify-send $*\" >> \"$HOME/calls.log\"\n", 0o755)
 			tail, err := exec.LookPath("tail")
@@ -46,7 +46,7 @@ func TestAScreenshotSaysWhereItWent(t *testing.T) {
 				requireCalls(t, s, strings.ReplaceAll(call, "HOME", s.home))
 			}
 			s.quit()
-			if !strings.Contains(s.calls(), "beam -t =living_room tv shot") {
+			if !strings.Contains(s.calls(), "rimokon -t =living_room tv shot") {
 				t.Errorf("another TV was asked: %s", s.calls())
 			}
 		})

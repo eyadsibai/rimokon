@@ -226,7 +226,7 @@ func TestUpgradeAddDoesNotRetryAnUnconfirmedAppend(t *testing.T) {
 		return exec.Command("true")
 	}
 	answer, err := c.send("add", []any{addedVideo}, nil, nil)
-	if said := takeoverError(answer, err); !strings.Contains(said, "check cast status before trying again") || strings.Contains(said, "nothing was added") {
+	if said := takeoverError(answer, err); !strings.Contains(said, "check rimokon cast status before trying again") || strings.Contains(said, "nothing was added") {
 		t.Errorf("uncertain append reported as confirmed or unapplied: %q", said)
 	}
 	got := requested(replacement)

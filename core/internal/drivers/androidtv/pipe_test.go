@@ -235,7 +235,7 @@ func TestPipeClickEndsAMove(t *testing.T) {
 
 // logged is beam's log (a new one for each aTV).
 func logged() string {
-	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	return string(b)
 }
 
@@ -416,6 +416,18 @@ func TestPipeSaysOnlyChanges(t *testing.T) {
 		t.Errorf("said %s, woken %v", got, p.woke)
 	}
 	p.say("nobody to tell %d", 1)
+}
+
+// What doesn't say where it is has no clock that runs: it's said once.
+func TestPlayWatchWithoutAPlace(t *testing.T) {
+	var out text
+	w := &playWatch{p: &pipe{out: &out}, now: &device.Playing{State: "playing", Position: device.NoPlace}, at: time.Now().Add(-2500 * time.Millisecond)}
+	w.tell()
+	w.at = w.at.Add(-time.Minute)
+	w.tell()
+	if got := out.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, `"position": null,`) {
+		t.Errorf("said %s", got)
+	}
 }
 
 // A paused film stays where it is. One that can't be asked about is asked less often.

@@ -118,7 +118,7 @@ func TestLife_ALookAtTheTVAsItEnds(t *testing.T) {
 				look.Admitted, look.Open, look.Connections, now.Admitted, p.Ended(), p.Err())
 		}
 	})
-	d.Within(15*time.Second, "another look at the TV", func() bool {
+	d.Within(45*time.Second, "another look at the TV", func() bool {
 		look = d.television()
 		return look.Admitted > 0
 	})

@@ -182,7 +182,7 @@ func noteTestWake(t *testing.T, s *session) {
 	t.Setenv("LGTV_HOST", "")
 	t.Setenv("BEAM_TEST_NO_WOL", "1")
 	s.tv.conf.mac = lgsim.DefaultMAC
-	if _, err := s.tv.conf.wake(); err != nil {
+	if _, err := s.tv.conf.wake(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }

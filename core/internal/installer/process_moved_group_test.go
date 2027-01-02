@@ -52,7 +52,7 @@ func TestOSCommandsCancelsLeaderThatLeavesItsGroup(t *testing.T) {
 			defer cancel()
 			cmd := exec.CommandContext(ctx, testExecutable(t), "-test.run=^TestOSCommandsCancelsLeaderThatLeavesItsGroup$")
 			cmd.Env = []string{movedRole + "=supervisor", movedRoot + "=" + root, movedWorker + "=" + strconv.FormatBool(worker),
-				"HOME=" + root, "BEAM_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}
+				"HOME=" + root, "RIMOKON_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}
 			cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 			var output bytes.Buffer
 			cmd.Stdout, cmd.Stderr = &output, &output
@@ -75,7 +75,7 @@ func checkMovedGroupCancellation(t *testing.T, root string, worker bool) {
 	defer expire()
 	p := commands(t, root, []string{movedRole + "=leader", movedRoot + "=" + root,
 		movedTarget + "=" + strconv.Itoa(pgid), movedWorker + "=" + strconv.FormatBool(worker),
-		"HOME=" + root, "BEAM_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}, nil)
+		"HOME=" + root, "RIMOKON_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}, nil)
 	var output bytes.Buffer
 	done := make(chan error, 1)
 	executable := testExecutable(t)

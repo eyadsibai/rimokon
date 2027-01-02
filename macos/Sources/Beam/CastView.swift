@@ -188,6 +188,7 @@ struct CastView: View {
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 Text(caster.title).font(.title3.bold()).lineLimit(2)
+                if !caster.status.credits.isEmpty { Text(caster.status.credits).lineLimit(2) }
                 castLine
             }
             // Why something asked for here didn't work: a refused file name, a jump
@@ -324,26 +325,41 @@ struct VideoRow: View {
 struct CastSeekBar: View {
     @EnvironmentObject var caster: Caster
     let jump: (Int) -> Void
-    @State private var seeking: Double?
-
-    init(jump: @escaping (Int) -> Void) { self.jump = jump }
 
     var body: some View {
         if caster.canSeek && caster.duration > 0 {
-            HStack {
-                Text(Caster.time(seeking ?? caster.position)).font(.caption.monospacedDigit())
-                Slider(value: Binding(get: { seeking ?? caster.position }, set: { seeking = $0 }),
-                       in: 0...max(1, caster.duration),
-                       onEditingChanged: { editing in
-                           if !editing, let to = seeking {
-                               jump(Int(to))
-                               seeking = nil
-                           }
-                       })
-                Text(Caster.time(caster.duration)).font(.caption.monospacedDigit())
-            }
-            .foregroundStyle(.secondary)
+            SeekBar(position: caster.position, duration: caster.duration, jump: jump)
         }
+    }
+}
+
+/// A place in a video, in seconds, to drag to another one.
+struct SeekBar: View {
+    let position: Double
+    let duration: Double
+    let jump: (Int) -> Void
+    @State private var seeking: Double?
+
+    init(position: Double, duration: Double, jump: @escaping (Int) -> Void) {
+        self.position = position
+        self.duration = duration
+        self.jump = jump
+    }
+
+    var body: some View {
+        HStack {
+            Text(Caster.time(seeking ?? position)).font(.caption.monospacedDigit())
+            Slider(value: Binding(get: { seeking ?? position }, set: { seeking = $0 }),
+                   in: 0...max(1, duration),
+                   onEditingChanged: { editing in
+                       if !editing, let to = seeking {
+                           jump(Int(to))
+                           seeking = nil
+                       }
+                   })
+            Text(Caster.time(duration)).font(.caption.monospacedDigit())
+        }
+        .foregroundStyle(.secondary)
     }
 }
 

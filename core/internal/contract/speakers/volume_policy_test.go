@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 )
 
 const speakerCaps = `
@@ -152,17 +154,48 @@ quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 	}
 }
 
-func TestVolumeLimitsAppRefusesRoundedSpeakerStartup(t *testing.T) {
-	h := newHome(t)
-	h.configured("study", h.speakerLines(), speakerCaps, `
+// Where the linked speaker can't have an app's startup volume, the app opens, the speaker stays as it was, and a line
+// says so (#789). The TV's own volume isn't taken for it.
+func TestVolumeLimitsAppOpensWithoutItsStartupVolume(t *testing.T) {
+	const unset, startup = `beam: warning: opened Netflix, but couldn't set its startup volume \(20\): `, `
 [volume_limits.tv.living]
-app_startup={netflix=20}
-`)
-	set(t, h.mc, to{"zones": to{"main": to{"min": 0, "max": 6, "step": 1, "volume": 0, "mute": false}}})
-	h.Beam("app", "netflix").WantMatch(1, "^$", ".*can't set app startup volume to 20.*\n")
-	if app := tvState(h).App; app == "netflix" {
-		t.Fatal("launched at rounded speaker level")
-	}
+app_startup={netflix=20,amazon=30}
+`
+	t.Run("a speaker without that step", func(t *testing.T) {
+		h := newHome(t)
+		h.configured("study", h.speakerLines(), speakerCaps, startup)
+		set(t, h.mc, to{"zones": to{"main": to{"min": 0, "max": 6, "step": 1, "volume": 0, "mute": false}}})
+		h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"the speaker has no level of exactly 20; the nearest is 17\n")
+		for _, r := range h.mc.State().Requests {
+			if strings.Contains(r.Path, "setVolume") {
+				t.Errorf("the speaker was asked for %s", r.Path)
+			}
+		}
+		want(t, "the speaker's volume", h.zone("main").Volume, 0)
+		h.Beam("app", "prime").WantMatch(1, "^$", ".*volume limit is 25 right now\n")
+		want(t, "the app on screen", tvState(h).App, "netflix")
+		h.tvUntouched()
+	})
+	t.Run("a speaker that's off", func(t *testing.T) {
+		h := newHome(t)
+		h.configured("gone", []string{speakerTable("gone", "musiccast", loopback, fmt.Sprintf("port = %d", closedPort(t)))}, "[volume_limits]\ntimezone=\"UTC\"", startup)
+		h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+".*MusicCast.*\n")
+		h.tvUntouched()
+	})
+	t.Run("a receiver that counts in dB", func(t *testing.T) {
+		h, receiver, speakers := newDenon(t)
+		tv, err := roku.Start(roku.Options{Host: receiver.Host(), Port: roku.FreePort, SSDPPort: roku.FreePort})
+		must(t, err)
+		t.Cleanup(func() { must(t, tv.Close()) })
+		h.ConfigTOML(fmt.Sprintf("default='box'\n[tv.box]\nkind='roku'\nhost='%s'\napi_port=%d\nspeaker='avr'\n", tv.Host(), tv.Port()) + speakers +
+			"[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.box]\napp_startup={\"12\"=20}\n")
+		before := receiver.State().Volume
+		h.Beam("app", "netflix").WantMatch(0, "launched Netflix\n", unset+"speaker avr doesn't take a volume as a number\n")
+		want(t, "the receiver's volume", receiver.State().Volume, before)
+		if st := tv.State(); st.App != "12" || len(st.Keys) != 0 {
+			t.Errorf("the TV shows %q after the keys %v", st.App, st.Keys)
+		}
+	})
 }
 
 func TestVolumePolicySpeakerLockUnavailable(t *testing.T) {

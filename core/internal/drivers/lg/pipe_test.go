@@ -175,6 +175,8 @@ func pipeWith(t *testing.T, pointer *wstest.Server, with pipeSetup) pointerPipe 
 		switch {
 		case strings.HasSuffix(req.URI, "/getPointerInputSocket"):
 			c.Text(fmt.Sprintf(`{"id":%q,"type":"response","payload":{"returnValue":true,"socketPath":%q}}`, req.ID, pointer.WSURL()))
+		case req.Type == "subscribe" && req.ID == "kbd":
+			c.Text(`{"type":"response","id":"kbd","payload":{"currentWidget":{"focus":false}}}`)
 		case req.Type == "subscribe" && req.ID == "fg":
 			c.Text(`{"type":"response","id":"fg","payload":{"appId":"netflix"}}`)
 			ssapOpen <- c

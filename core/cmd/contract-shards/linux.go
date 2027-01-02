@@ -248,11 +248,11 @@ func runLinux(args []string) error {
 		return fmt.Errorf("Linux contract mode %s disagrees with RIMOKON_TEST_ONE_LOOPBACK", mode)
 	}
 	artifact := os.Getenv("RIMOKON_BIN")
-	if (mode == "normal" || artifact != "") && (!filepath.IsAbs(artifact) || !naming.IsCommand(filepath.Base(artifact))) {
-		return fmt.Errorf("release-style contracts need RIMOKON_BIN set to the absolute path of the built beam")
+	if (mode == "normal" || artifact != "") && (!filepath.IsAbs(artifact) || filepath.Base(artifact) != naming.New) {
+		return fmt.Errorf("release-style contracts need RIMOKON_BIN set to the absolute path of the built rimokon")
 	}
 	flags := map[string][]string{
-		"normal":   {"test", "-count=1", "-v"},
+		"normal":   {"test", "-count=1", "-v", "-timeout", "15m"}, // a part of the caster's takes eight, and Go ends one of ten
 		"loopback": {"test", "-count=1", "-v", "-timeout", "40m"},
 		"race":     {"test", "-timeout", "25m", "-race", "-count=1"},
 	}[mode]

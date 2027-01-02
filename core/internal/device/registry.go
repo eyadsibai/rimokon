@@ -89,8 +89,6 @@ type Kind struct {
 	Searched bool
 	// WakeOnLAN is a TV that's woken by its MAC address (its driver is a Waker).
 	WakeOnLAN bool
-	// DirectedWake first asks the TV over its existing control channel, before any LAN fallback.
-	DirectedWake bool
 	// Activities covers app, input and audio readback in the reversible scene runner.
 	Activities bool
 
@@ -102,6 +100,10 @@ type Kind struct {
 	// InfoPort is one of Ports that says what the TV is, and answers when the main one doesn't: 0
 	// for a TV without such a port.
 	InfoPort int
+
+	// Older is what's true of this maker's TVs from before the kind, for somebody who named the kind by hand
+	// (rimokon setup --kind) and whose TV refuses its Ports: "" when there's nothing to say.
+	Older string
 
 	// Name is what people call it. SetupWords say what Rimokon can do with one, in setup's list: ""
 	// for casting only.
@@ -141,14 +143,18 @@ type Kind struct {
 	ClosesApps       bool                   // Session.Quit, or AppCloser
 	SaysApp          bool                   // Session.Foreground
 	Seeks            bool                   // Seeker: what plays in its own apps
+	TellsPlay        string                 // AppFollower: where its own apps' "it plays" and "it's paused" can be had, for the end of a sentence
 	OpensLinks       bool                   // Opener
 	TypesText        bool                   // TextTyper or Typer
 	GridTypes        bool                   // GridTyper
+	Listens          bool                   // Talker: some TVs of the kind do
 	Screenshots      bool                   // Screenshotter
 	Blanks           bool                   // Blanker
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
+	PipePlays        bool                   // that pipe says what YouTube plays there, which Status can't
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
+	YouTubeAccounts  bool                   // AccountChooser
 	Messages         bool                   // Notifier
 	Alerts           bool                   // Alerter
 	DevMode          bool                   // DevModer
@@ -208,6 +214,17 @@ func Paired(kind, tv string) (is, known bool) {
 		}
 	}
 	return len(files) > 0, len(files) > 0
+}
+
+// WasPaired is Paired for this very TV: when the key is the same for each TV of its kind, what was saved of this
+// one as it was paired says it.
+func WasPaired(kind, tv string) bool {
+	is, _ := Paired(kind, tv)
+	if of := About(kind).Identity; is && of != "" {
+		saved, _ := pair.Load(pair.Path(kind, tv, of))
+		return saved != ""
+	}
+	return is
 }
 
 // Refused says whether the TV at host, called tv in the settings, said no to the key saved for it the last

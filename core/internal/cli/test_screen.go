@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -57,6 +58,9 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		remember = func(context.Context) caster.ScreenForeground { return caster.ScreenForeground{} }
 	}
 	if host == "" {
+		if remoteTV(tv) {
+			return c.die(route.ErrMedia.Error())
+		}
 		if locator, ok := c.drv.(device.Locator); ok {
 			var err error
 			host, err = locator.Host(ctx)
@@ -70,7 +74,13 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 	}
 	useCast := screenUsesCast(kind, tv)
 	return c.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
-		err := screenCheck(ctx, host, useCast, device.About(kind).LatePlayer, os.Stdin, c.stdout, remember)
+		var err error
+		if !useCast && tv != nil && host == tv.Value("host") {
+			err = allOn(ctx, []device.Config{tvConfig(c.tv, tv)})
+		}
+		if err == nil {
+			err = screenCheck(ctx, host, useCast, device.About(kind).LatePlayer, os.Stdin, c.stdout, remember)
+		}
 		if err != nil && ctx.Err() == nil {
 			return c.die(err.Error())
 		}

@@ -1,0 +1,8 @@
+  widget   omarchy plugin remove eyad.rimokon
+  menu     the TV's rows in ~/.config/omarchy/extensions/omarchy-menu.jsonc
+  windows  how Rimokon's windows open, in ~/.config/hypr/rimokon.lua
+  keys     Super+Shift+R · Super+Alt+P · Super+Volume up · Super+Volume down · Super+Mute · Super+Play
+  gone: windows
+  gone: keys
+  gone: menu
+  gone: widget

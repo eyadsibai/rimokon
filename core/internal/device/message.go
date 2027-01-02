@@ -11,28 +11,45 @@ type MessageChecker interface {
 	CheckMessage(ctx context.Context, host string) error
 }
 
+const messageLost = "the message wasn't shown"
+
 // MessagePower reports a known off state. A receiver that doesn't report
 // power can still show a message.
-func MessagePower(name, power string) error {
+func MessagePower(name, power string) error { return offPower(name, power, messageLost) }
+
+// PagePower is MessagePower for a presentation's pages and the screen check's patterns.
+func PagePower(name, power string) error { return offPower(name, power, "nothing was shown") }
+
+func offPower(name, power, lost string) error {
 	switch power {
 	case "Active Standby", "Suspend", "Standby", "standby", "off":
-		return notShown(name, ErrOff, "is off", "on", nil)
+		return notShown(name, ErrOff, "is off", lost, "on", nil)
 	case "Screen Off":
-		return notShown(name, ErrOff, "has its picture off", "tv screen on", nil)
+		return notShown(name, ErrOff, "has its picture off", lost, "tv screen on", nil)
 	}
 	return nil
 }
 
 // MessageUnreachable is only for a connection failure before delivery.
+// d is nil for another TV than the one set up.
 func MessageUnreachable(d Driver, name string, cause error) error {
-	on := ""
-	if _, ok := d.(Waker); ok {
-		on = "on"
-	}
-	return notShown(name, ErrUnreachable, "is off or can't be reached", on, cause)
+	return notShown(name, ErrUnreachable, "is off or can't be reached", messageLost, turnsOn(d), cause)
 }
 
-func notShown(name string, kind error, how, on string, cause error) error {
+// MessageOff is a TV that's off as what plays its videos says, where MessagePower goes by the TV itself.
+func MessageOff(d Driver, name string, cause error) error {
+	return notShown(name, ErrOff, "is off", messageLost, turnsOn(d), cause)
+}
+
+// turnsOn is the command that turns the TV on, "" when none does.
+func turnsOn(d Driver) string {
+	if _, ok := d.(Waker); ok {
+		return "on"
+	}
+	return ""
+}
+
+func notShown(name string, kind error, how, lost, on string, cause error) error {
 	tv, cmd := "the TV", "rimokon "
 	if name != "" {
 		tv, cmd = "the "+name+" TV", "rimokon -t "+name+" "
@@ -41,5 +58,5 @@ func notShown(name string, kind error, how, on string, cause error) error {
 	if on != "" {
 		advice = "To turn it on: " + cmd + on
 	}
-	return Wrap(kind, fmt.Sprintf("%s %s, so the message wasn't shown. %s", tv, how, advice), cause)
+	return Wrap(kind, fmt.Sprintf("%s %s, so %s. %s", tv, how, lost, advice), cause)
 }

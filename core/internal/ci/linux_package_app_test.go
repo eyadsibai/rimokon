@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -25,18 +26,16 @@ func TestLinuxPackagesHaveTheWindows(t *testing.T) {
 			return err
 		}
 		to := path.Join(installed, filepath.ToSlash(rel))
-		switch {
-		case entry.IsDir():
+		if entry.IsDir() {
 			ciWorkflowContains(t, "RPM owns the app's folders", spec, "dst: "+to+"\n    type: dir\n    packager: rpm")
-		case entry.Type()&fs.ModeSymlink != 0:
-			// open-window is for key bindings from before `rimokon remote --window`: no package had it here
-			ciWorkflowExcludes(t, "the checkout's own link", spec, rel)
-		case path.Ext(rel) == "": // a qmldir
-			ciWorkflowContains(t, "the app's files", spec, "src: apps/linux/"+filepath.ToSlash(rel)+"\n    dst: "+to+"\n    file_info:\n      mode: 0644")
-		default:
-			from := path.Join("apps/linux", path.Dir(filepath.ToSlash(rel)), "*"+path.Ext(rel))
-			ciWorkflowContains(t, "the app's files", spec, "src: "+from+"\n    dst: "+path.Dir(to)+"\n    file_info:\n      mode: 0644")
+			return nil
 		}
+		if path.Ext(rel) == "" { // a qmldir
+			ciWorkflowContains(t, "the app's files", spec, "src: apps/linux/"+filepath.ToSlash(rel)+"\n    dst: "+to+"\n    file_info:\n      mode: 0644")
+			return nil
+		}
+		from := path.Join("apps/linux", path.Dir(filepath.ToSlash(rel)), "*"+path.Ext(rel))
+		ciWorkflowContains(t, "the app's files", spec, "src: "+from+"\n    dst: "+path.Dir(to)+"\n    file_info:\n      mode: 0644")
 		return nil
 	})
 	if err != nil {
@@ -63,13 +62,39 @@ func TestLinuxPackagesHaveTheWindows(t *testing.T) {
 	ciWorkflowContains(t, "the entry's changes are checked", ciWorkflowRead(t, ".github/workflows/linux-packages.yml").head, "'.local/share/applications/**'")
 }
 
-// The entry is there without Quickshell, as Qt's own command opens the windows too, and where neither is installed a
-// notice says what to do (cli's openWindow). On Wayland the windows of plain Qt go by StartupWMClass.
-func TestDesktopEntryIsThereWithoutQuickshell(t *testing.T) {
-	entry := ciPlanRead(t, ".local/share/applications/rimokon.desktop")
-	main, _, _ := strings.Cut(entry, "[Desktop Action")
-	ciWorkflowContains(t, "desktop entry", main, "\nExec=rimokon remote --window\n", "\nStartupWMClass=rimokon.qml\n")
-	ciWorkflowExcludes(t, "desktop entry", main, "TryExec")
+// What a desktop makes of the entry: one app, by its name in both languages, that opens the remote, and
+// the caster as its second action, both without a terminal. It's there without Quickshell (a TryExec would
+// hide it), as Qt's own command opens the windows too, and where neither is installed a notice says what to
+// do (cli's openWindow). On Wayland plain Qt gives the windows the name that StartupWMClass has; under
+// Quickshell they have the entry's own (cli's appID).
+func TestTheDesktopEntryOpensBothWindows(t *testing.T) {
+	groups, group := map[string]map[string]string{}, ""
+	for _, line := range strings.Split(ciPlanRead(t, ".local/share/applications/rimokon.desktop"), "\n") {
+		if name, ok := strings.CutPrefix(line, "["); ok {
+			group = strings.TrimSuffix(name, "]")
+			groups[group] = map[string]string{}
+		} else if key, value, ok := strings.Cut(line, "="); ok && groups[group] != nil {
+			groups[group][strings.TrimSpace(key)] = strings.TrimSpace(value)
+		}
+	}
+	app := groups["Desktop Entry"]
+	for key, want := range map[string]string{"Type": "Application", "Name": "Rimokon", "Name[ar]": "ريموكون",
+		"TryExec": "", "StartupWMClass": "rimokon.qml", "Terminal": "false", "Exec": "rimokon remote --window"} {
+		if app[key] != want {
+			t.Errorf("the desktop entry's %s is %q, want %q", key, app[key], want)
+		}
+	}
+	var opens []string
+	for _, name := range strings.FieldsFunc(app["Actions"], func(r rune) bool { return r == ';' }) {
+		action := groups["Desktop Action "+name]
+		opens = append(opens, action["Exec"])
+		if action["Name"] == "" || action["Name[ar]"] == "" {
+			t.Errorf("the action %s has no name in English or Arabic: %q", name, action)
+		}
+	}
+	if !slices.Equal(opens, []string{"rimokon cast --window"}) {
+		t.Errorf("its actions run %q, want the caster's window", opens)
+	}
 }
 
 func after(t *testing.T, text, start string) string {
@@ -99,47 +124,6 @@ func TestInstalledPackageCheckCoversTheWindows(t *testing.T) {
 		t.Error("the package workflow opens the windows once it has built the packages")
 	}
 	removed := check[strings.LastIndex(check, "dpkg -r rimokon"):]
-	ciWorkflowContains(t, "nothing is left", removed, "/usr/share/rimokon /usr/share/beam-tv /usr/share/applications/rimokon.desktop")
+	ciWorkflowContains(t, "nothing is left", removed, "/usr/share/rimokon /usr/share/applications/rimokon.desktop")
 	ciWorkflowExcludes(t, "the windows are there", check, "aren't in the .deb and .rpm packages")
-}
-
-func TestDocumentsSayThePackagesHaveTheWindows(t *testing.T) {
-	for file, text := range oldNameDocs(t) {
-		if strings.HasPrefix(file, "docs/release-notes/") {
-			continue
-		}
-		if strings.Contains(text, "issues/773") || strings.Contains(text, "aren't in these packages") {
-			t.Errorf("%s still says the .deb and .rpm have no windows", file)
-		}
-	}
-	guide := ciPlanRead(t, "docs/install.md")
-	// The commands that the program says, and that CI installs (TestTheWindowsAreTestedOnUbuntusOwnQt)
-	ciWorkflowContains(t, "what the windows need on each system", guide, "| `"+installhint.Qt.Debian+"` |", "| Ubuntu 24.04 or newer, Debian 12 or newer |",
-		"`sudo dnf install quickshell`", "`sudo pacman -S quickshell`")
-	// The README and the other guides send people to that heading
-	ciWorkflowContains(t, "the heading that others link to", guide, "\n## Ubuntu, Debian, Fedora\n")
-}
-
-// #162 is done: nothing calls a window without Quickshell planned, or says that the windows need Quickshell alone.
-func TestNoPageCallsTheWindowsWithoutQuickshellPlanned(t *testing.T) {
-	pages, root := oldNameDocs(t), packagingRoot(t)
-	for _, pattern := range []string{"site/*.html", "site/tv/*.html"} {
-		files, err := filepath.Glob(filepath.Join(root, pattern))
-		if err != nil || len(files) == 0 {
-			t.Fatalf("no %s (%v)", pattern, err)
-		}
-		for _, file := range files {
-			pages[strings.TrimPrefix(file, root+"/")] = packagingRead(t, file)
-		}
-	}
-	for file, text := range pages {
-		if strings.HasPrefix(file, "docs/release-notes/") || strings.HasPrefix(file, "docs/design/") {
-			continue
-		}
-		for _, old := range []string{"issues/162", "need Quickshell", "needs Quickshell", "needs [Quickshell]", "need [Quickshell]", "(Quickshell)", "with Quickshell)", "with Quickshell."} {
-			if strings.Contains(text, old) {
-				t.Errorf("%s still says %q", file, old)
-			}
-		}
-	}
 }

@@ -252,9 +252,9 @@ func TestMenu_TheLog(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.Beam("menu", "install").Want(0, added, "")
-	logLine(t, h, regexp.QuoteMeta("beam INFO [")+`\d+\] menu install: exit 0 in \S+`)
+	logLine(t, h, regexp.QuoteMeta("rimokon INFO [")+`\d+\] menu install: exit 0 in \S+`)
 	h.Beam("menu", "add").Want(2, "", "beam: usage: rimokon menu [install|remove]\n")
-	logLine(t, h, regexp.QuoteMeta("beam ERROR [")+`\d+\] menu add: exit 2 in \S+: usage: rimokon menu \[install\|remove\]`)
+	logLine(t, h, regexp.QuoteMeta("rimokon ERROR [")+`\d+\] menu add: exit 2 in \S+: usage: rimokon menu \[install\|remove\]`)
 }
 
 type menuItem struct{ When, Checked, Action string }
@@ -277,7 +277,7 @@ func TestMenu_EveryRowRunsRimokon(t *testing.T) {
 	h.ForbidTools("beam", "cast", "omarchy", "omarchy-shell")
 	h.Stub("rimokon", `printf 'rimokon %s\n' "$*" >> "$HOME/asked"; echo "what it did"; echo "rimokon: why not" >&2; [ ! -e "$HOME/fails" ]`)
 	h.Stub("omarchy-launch-floating-terminal-with-presentation", `printf 'in a terminal: %s\n' "$*" >> "$HOME/asked"`)
-	h.Stub("notify-send", `printf 'said: %s\n' "$*" >> "$HOME/asked"`)
+	h.Stub("omarchy-notification-send", `printf 'said: %s\n' "$*" >> "$HOME/asked"`)
 	quiet := map[string]string{"tv.remote": "remote --window", "tv.cast": "cast --window", "tv.on": "tv on", "tv.off": "tv off",
 		"tv.screen.extend": "screen extend", "tv.screen.mirror": "screen mirror", "tv.screen.off": "screen off"}
 	terminal := map[string]string{"tv.setup": "setup", "tv.devmode": "devmode status", "tv.firewall": "firewall"}
@@ -308,7 +308,7 @@ func TestMenu_EveryRowRunsRimokon(t *testing.T) {
 	}
 	h.File("fails", "", 0o600)
 	for row, command := range quiet {
-		if got, want := run(row), "rimokon "+command+"\nsaid: -u critical TV rimokon: why not\n"; got != want {
+		if got, want := run(row), "rimokon "+command+"\nsaid: -g 󰔂 -u critical Rimokon why not\n"; got != want {
 			t.Errorf("%s failed: %q, want %q", row, got, want)
 		}
 	}

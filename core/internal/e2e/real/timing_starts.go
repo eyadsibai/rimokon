@@ -101,7 +101,7 @@ type playAnswer struct {
 
 var playAnswered = regexp.MustCompile(`(?m) Play: (.+) after (\d+\.\d)s$`)
 
-// playAnswers are the TV's answers to Play since it began, as the caster's log has them (CAST_DEBUG).
+// playAnswers are the TV's answers to Play since it began, as the caster's log has them (RIMOKON_CAST_DEBUG).
 func (m *timing) playAnswers() []playAnswer {
 	text, _ := os.ReadFile(m.r.timingLogs()[0].path) // none yet: nothing is in it
 	if len(text) >= m.logged[0] {                    // else it has started again

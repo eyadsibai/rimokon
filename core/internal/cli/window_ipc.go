@@ -13,45 +13,21 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"syscall"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/qthost"
-	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 	beamruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
-// OpenWindow runs the app's native compatibility entry, a link to the Beam binary
-// beside shell.qml. Ordinary users open the same app with beam remote --window.
-func OpenWindow(args []string) int {
-	if len(args) == 0 || len(args) > 2 || args[0] != "remote" && args[0] != "cast" ||
-		len(args) == 2 && args[1] != "--toggle" && args[1] != "--check" {
-		fmt.Fprintln(os.Stderr, "usage: open-window <remote|cast> [--toggle | --check]")
-		return 2
-	}
-	if runtime.GOOS == "darwin" {
-		fmt.Fprintln(os.Stderr, naming.Command()+": on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)")
-		return 1
-	}
-	entry, err := exec.LookPath(os.Args[0])
-	if err == nil {
-		var dir string
-		dir, err = filepath.EvalSymlinks(filepath.Dir(entry))
-		if err == nil {
-			dir, err = filepath.Abs(dir)
-		}
-		if err == nil && hasWindowApp(dir) {
-			return launchWindow(context.Background(), dir, args[0], args[1:], windowDevice{}, os.Environ(), windowToolBin(dir, invocationPath(), executablePath()), os.Stdout, os.Stderr)
-		}
-	}
-	fmt.Fprintln(os.Stderr, naming.Command()+": "+missingWindowApp)
-	return 5
-}
+// appID tells Quickshell what the desktop calls Rimokon's windows: by it they get their icon and
+// Hyprland its rules for them.
+const appID = "QS_APP_ID=" + omarchy.WindowClass
 
 // windowHost is what runs the app's files: Quickshell, or where there's none Qt 6's own qml command, by way of this
 // program (qthost). Both take the same words.
@@ -117,7 +93,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	// The palette has its own root. Starting the remote's Service here
 	// would poll the default TV even if the user immediately hit Escape.
 	if window == "palette" {
-		cmd := host.command(ctx, append(slices.Clone(env), "PATH="+toolBin+string(os.PathListSeparator)+os.Getenv("PATH")), "-p", filepath.Join(dir, "palette.qml"))
+		cmd := host.command(ctx, append(slices.Clone(env), appID, "PATH="+toolBin+string(os.PathListSeparator)+os.Getenv("PATH")), "-p", filepath.Join(dir, "palette.qml"))
 		cmd.Stdout, cmd.Stderr = stdout, stderr
 		if err := cmd.Run(); err != nil {
 			if !host.self { // which has said why
@@ -141,9 +117,14 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	ask := func(call string) int {
 		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		err := command(attempt, "-p", dir, "ipc", "call", "beam", call, window).Run()
+		out, err := command(attempt, "-p", dir, "ipc", "call", "rimokon", call, window).Output()
 		if err == nil {
-			return 0
+			if len(out) == 0 {
+				return 0
+			}
+			// An app from before v0.14.0 answers to another name: Quickshell says "Target not found." and exits 0
+			fmt.Fprintln(stderr, naming.Command()+": the Rimokon app that's running is older than this rimokon; close its windows, then run this again")
+			return 1
 		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {
@@ -171,7 +152,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	// Two callers that found no app must not both start it. The lock is in a private
 	// runtime folder and its file is close-on-exec. A toggle waiting for a new app
 	// opens its requested window rather than closing the one just started.
-	if path, err := beamruntime.Dir("beam-app"); err == nil {
+	if path, err := beamruntime.Dir("rimokon-app"); err == nil {
 		unlock, err := beamruntime.LockContext(ctx, filepath.Join(path, "open.lock"), 20*time.Second)
 		if err == nil {
 			defer unlock()
@@ -189,7 +170,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	if path == "" {
 		path = "/bin:/usr/bin"
 	}
-	appEnv := append(slices.Clone(env), "BEAM_WINDOW="+window, "BEAM_APP_STATE="+config.StateDir(), "PATH="+toolBin+string(os.PathListSeparator)+path)
+	appEnv := append(slices.Clone(env), appID, "BEAM_WINDOW="+window, "PATH="+toolBin+string(os.PathListSeparator)+path)
 	ended, err := host.startApp(startup, appEnv, dir)
 	if err != nil {
 		fmt.Fprintf(stderr, "%s: the %s window didn't open: %v\n", naming.Command(), window, err)
@@ -202,7 +183,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		var state struct {
 			Windows []string `json:"windows"`
 		}
-		out, err := command(startup, "-p", dir, "ipc", "call", "beam", "state").Output()
+		out, err := command(startup, "-p", dir, "ipc", "call", "rimokon", "state").Output()
 		if err == nil && json.Unmarshal(out, &state) == nil {
 			if slices.Contains(state.Windows, window) {
 				if device.Name != "" {
@@ -211,7 +192,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 				}
 				return 0
 			}
-			_ = command(startup, "-p", dir, "ipc", "call", "beam", "open", window).Run()
+			_ = command(startup, "-p", dir, "ipc", "call", "rimokon", "open", window).Run()
 		}
 		select {
 		case <-startup.Done():
@@ -278,7 +259,7 @@ func askFor(ctx context.Context, host windowHost, env []string, dir, window stri
 	}
 	attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := host.command(attempt, env, "-p", dir, "ipc", "call", "beam", "request", string(text)).Output()
+	out, err := host.command(attempt, env, "-p", dir, "ipc", "call", "rimokon", "request", string(text)).Output()
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {

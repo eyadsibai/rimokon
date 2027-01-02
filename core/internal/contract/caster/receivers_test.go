@@ -84,6 +84,35 @@ func TestCastDeviceEndStartsNext(t *testing.T) {
 	f.until(object{"state": "playing", "title": "b.mp4"})
 }
 
+// Somebody who turns the TV off during a video doesn't want it on again for the next one, which would do that.
+// It waits until it's asked for.
+func TestCastDeviceTurnedOffDuringAQueue(t *testing.T) {
+	f, device := newCastFixture(t)
+	f.play(f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil))
+	device.Set(object{"standby": true})
+	device.Set(object{"finish": true})
+	f.until(object{"state": "stopped", "message": "The TV was turned off", "title": "b.mp4", "index": 1})
+	if st := deviceState(device); st["standby"] != true || len(deviceLoads(device)) != 1 {
+		t.Errorf("standby %v, %d loads", st["standby"], len(deviceLoads(device)))
+	}
+	f.ok("resume")
+	f.until(object{"state": "playing", "title": "b.mp4"})
+	if st := deviceState(device); st["standby"] == true {
+		t.Error("cast resume left the TV off")
+	}
+}
+
+// A device that never said anything but "standby" isn't believed: the queue goes on.
+func TestCastDeviceThatAlwaysSaysStandby(t *testing.T) {
+	f, device := newCastFixture(t)
+	device.Set(object{"stuck_standby": true})
+	f.play(f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil), f.video("c.mp4", nil, nil))
+	for _, next := range []string{"b.mp4", "c.mp4"} {
+		device.Set(object{"finish": true})
+		f.until(object{"state": "playing", "title": next})
+	}
+}
+
 func TestCastDeviceForeignApp(t *testing.T) {
 	f, device := newCastFixture(t)
 	f.play(f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil))
@@ -197,7 +226,7 @@ func TestBroadcastOneFailureLeavesOther(t *testing.T) {
 	bedroom := f.tvs["bedroom"]
 	f.setTV(bedroom, object{"refuse": true})
 	f.configure(tvConfig{"living", "dlna", f.tv.Host()}, tvConfig{"bedroom", "dlna", bedroom.Host()}, tvConfig{"desk", "cec", ""})
-	f.cast("play", f.video("a.mp4", nil, nil), "--all").Want(0, "", "cast: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
+	f.cast("play", f.video("a.mp4", nil, nil), "--all").Want(0, "", "rimokon: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
 	states := f.groupStates(object{"living": "playing", "bedroom": "error", "desk": "skipped"})
 	equal(t, states["bedroom"]["message"], "The TV refused the video")
 	equal(t, states["desk"]["message"], "it's controlled over HDMI-CEC, which can't take a video")

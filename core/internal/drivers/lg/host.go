@@ -35,14 +35,15 @@ func debug(msg string) {
 // picked isn't an LG, or there's none: then LGTV_HOST, or mDNS, finds one.
 type tvConf struct {
 	name, host, mac string
-	pinned          bool // device.Config.Pinned
+	pinned          bool   // device.Config.Pinned
+	account         string // youtube_account: a number or "guest", "" for none
 }
 
 func confOf(c device.Config) tvConf {
 	if c.Kind != "lg" {
 		return tvConf{}
 	}
-	return tvConf{c.Name, c.Host, c.Field("mac"), c.Pinned}
+	return tvConf{name: c.Name, host: c.Host, mac: c.Field("mac"), pinned: c.Pinned, account: c.Field("youtube_account")}
 }
 
 // override is LGTV_HOST: an LG TV given by address, for this command.
@@ -104,12 +105,16 @@ func (c tvConf) keyFileWithMove(move bool) (string, error) {
 	return keyfile, nil
 }
 
-// knock connects to the TV's port 3001 and lets go: whether it answered. It, lookUp and
-// macOf are variables so the tests can stand in for the network.
+// knock connects to the TV's port 3001 and lets go: whether it answered. It, lookUp, search
+// and macOf are variables so the tests can stand in for the network.
 var knock = func(host string) bool { return discover.Knock(host, "3001", 700*time.Millisecond) }
 
-// lookUp is mDNS's address for a name; macOf the MAC of an address on this network.
+// lookUp is mDNS's address for a name, search the LG TV on this network that is says it is,
+// and macOf the MAC of an address there.
 var lookUp = discover.MDNS
+var search = func(ctx context.Context, is func(ctx context.Context, host string) bool) string {
+	return discover.LGAgain(ctx, mdnsName, is)
+}
 var macOf = func(host string) string { return discover.MACWithin(host, 200*time.Millisecond) }
 
 // sameTV says whether the TV at host has this MAC. Knocking first puts it in the ARP table.
@@ -118,7 +123,7 @@ func sameTV(host, mac string) bool {
 	return discover.SameMAC(macOf(host), mac)
 }
 
-// errNoTV is no LG TV set up, none given by LGTV_HOST, and none found by mDNS.
+// errNoTV is no LG TV set up, none given by LGTV_HOST, and none found.
 var errNoTV = device.Wrap(device.ErrUnreachable, "can't find the TV ("+mdnsName+"); set LGTV_HOST", device.ErrNoTV)
 
 // Only a mismatch before registration permits trying another address.
@@ -130,8 +135,16 @@ func (c tvConf) mismatch(mac string) bool {
 	return saved != "" && seen != "" && saved != seen
 }
 
-// withHost tries the saved address first. A dead address or one that has
-// changed hands gets one mDNS lookup. A new address needs a positive match,
+// find is the TV's address now, "" when it isn't found: of the LG TVs that answer, the one with its MAC.
+func (c tvConf) find(ctx context.Context) string {
+	if config.NormMAC(c.mac) == "" {
+		return ""
+	}
+	return search(ctx, func(_ context.Context, host string) bool { return sameTV(host, c.mac) })
+}
+
+// withHost tries the saved address first. When that's dead or has changed
+// hands, the TV is looked for once. A new address needs a positive match,
 // and registration will check the actual connected peer again.
 func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 	if policy := demomode.Active(); policy != nil {
@@ -144,24 +157,21 @@ func (c tvConf) withHost(ctx context.Context, use func(string) error) error {
 		return use(host)
 	}
 	if c.host == "" {
-		found := lookUp(mdnsName)
+		found := c.find(ctx)
+		if found == "" {
+			found = lookUp(ctx, mdnsName)
+		}
 		switch {
 		case found == "":
 			return errNoTV
 		case c.anotherTV(found):
-			return device.Errorf(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't %s's; if it is %[2]s, set tv.%[2]s.host in %[3]s", found, c.name, config.ConfigFile()))
+			return device.Wrap(device.ErrUnreachable, fmt.Sprintf("an LG TV answers at %s, but its MAC address isn't %s's; if it is %[2]s, set tv.%[2]s.host in %[3]s", found, c.name, config.ConfigFile()), device.ErrNoTV)
 		}
 		return use(found)
 	}
 	way := follow.Way{Saved: c.host, Answers: func() bool { return knock(c.host) }}
 	if !c.pinned {
-		way.Find = func(context.Context) string {
-			found := lookUp(mdnsName)
-			if found == "" || found == c.host || config.NormMAC(c.mac) == "" || !sameTV(found, c.mac) {
-				return ""
-			}
-			return found
-		}
+		way.Find = c.find
 	}
 	return way.Use(ctx, use)
 }

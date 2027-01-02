@@ -14,7 +14,9 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -278,7 +280,7 @@ func (c *client) mayStay(conn *net.UnixConn, cmd string) (bool, *other, error) {
 	if o.says.Get("build") == c.self.Build && script == c.self.Script {
 		return true, o, nil
 	}
-	why := "it's from another install of cast"
+	why := "it's from another install of Rimokon"
 	if _, err := os.Stat(script); script != "" && err != nil {
 		why = "its install is gone"
 	}
@@ -294,17 +296,17 @@ func (c *client) mayStay(conn *net.UnixConn, cmd string) (bool, *other, error) {
 			return false, o, err
 		}
 		if active(o.state) {
-			fmt.Fprintf(c.stderr, "cast: restarting the background service (%s)\n", why)
+			fmt.Fprintf(c.stderr, "%s: restarting the background service (%s)\n", naming.Command(), why)
 		}
 		return false, o, nil
 	}
 	if active(o.state) {
 		if cmd != "play" {
-			fmt.Fprintf(c.stderr, "cast: the background service is out of date (%s); "+
-				"it restarts at the next `cast play` or `cast add`\n", why)
+			fmt.Fprintf(c.stderr, "%s: the background service is out of date (%s); "+
+				"it restarts at the next `rimokon cast play` or `rimokon cast add`\n", naming.Command(), why)
 			return true, o, nil
 		}
-		fmt.Fprintf(c.stderr, "cast: restarting the background service (%s)\n", why)
+		fmt.Fprintf(c.stderr, "%s: restarting the background service (%s)\n", naming.Command(), why)
 	}
 	c.stop(o)
 	return false, o, nil
@@ -325,13 +327,13 @@ func (c *client) startService() (*net.UnixConn, error) {
 		return nil, err
 	}
 	cmd := c.start(log)
-	cmd.Env = pair.Asking(cmd.Environ()) // whoever starts it, it stays for what people type
+	cmd.Env = route.Unselected(pair.Asking(cmd.Environ())) // whoever starts it, and for whichever TV, it stays for what people type
 	cmd.Stdout, cmd.Stderr = log, log
 	cmd.Dir = "/"                                        // it holds no disk the user may want to unplug
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true} // the terminal's Ctrl-C isn't for it
 	failed := fmt.Errorf("the background service didn't start; see %s", c.logFile())
 	if err := cmd.Start(); err != nil {
-		fmt.Fprintf(log, "cast: %v\n", err)
+		fmt.Fprintf(log, "%s: %v\n", naming.Command(), err)
 		return nil, failed
 	}
 	ended := make(chan struct{})

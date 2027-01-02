@@ -15,6 +15,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -110,7 +111,8 @@ func (e statusError) Error() string { return fmt.Sprintf("HTTP %d", int(e)) }
 // eurekaGet is one GET of the page with this Host header, written by hand: Go's client
 // can't send an empty one.
 func eurekaGet(ctx context.Context, addr, hostHeader string, secure bool) (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, EurekaTimeout)
+	host, _, _ := net.SplitHostPort(addr)
+	ctx, cancel := route.WithTimeout(ctx, host, EurekaTimeout)
 	defer cancel()
 	var conn net.Conn
 	var err error
@@ -129,7 +131,7 @@ func eurekaGet(ctx context.Context, addr, hostHeader string, secure bool) (map[s
 	}
 	defer context.AfterFunc(ctx, func() { conn.SetDeadline(time.Unix(1, 0)) })() // cancelled: give up now
 	req := "GET " + eurekaPath + " HTTP/1.1\r\nHost: " + hostHeader + "\r\nContent-Type: application/json\r\n" +
-		"Accept-Encoding: identity\r\nUser-Agent: Beam\r\nConnection: close\r\n\r\n"
+		"Accept-Encoding: identity\r\nUser-Agent: rimokon\r\nConnection: close\r\n\r\n"
 	if _, err := io.WriteString(conn, req); err != nil {
 		return nil, err
 	}

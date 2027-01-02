@@ -1,6 +1,6 @@
 // Package dlna is a small UPnP/DLNA client: what the drivers need of a TV (Volume, SetVolume,
-// GetMute, SetMute, State, Seek) and its Player, which a cast goes to. It returns errors and
-// never exits; an error's text is what the dlna command says after "dlna: ".
+// GetMute, SetMute, State, Seek) and its Player, which a cast goes to. An error's text is
+// what the person is told.
 package dlna
 
 import (
@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // The services Beam uses.
@@ -189,6 +190,19 @@ func between(s, open, close string, sameLine bool, all bool) []string {
 var ErrDiscoveryTimeout = errors.New("didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
 	"probably dropping the reply. Fix it once with:  rimokon firewall")
 
+// silent is ErrDiscoveryTimeout for the TV at host, in the words for the way there.
+func silent(host string) error {
+	if route.Remote(host) {
+		return unheard(route.Lost(host, host+" didn't answer DLNA discovery. Is the TV on? If it is, its answer may not get through the remote route"))
+	}
+	return fmt.Errorf("%s %w", host, ErrDiscoveryTimeout)
+}
+
+type unheard string
+
+func (e unheard) Error() string        { return string(e) }
+func (e unheard) Is(target error) bool { return target == ErrDiscoveryTimeout }
+
 // cutShort is a step that failed as its time ran out: it says what the step said, and is the
 // context's error for errors.Is.
 type cutShort struct {
@@ -244,7 +258,7 @@ func search(ctx context.Context, host, st string, port int, addrs map[string]boo
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, fmt.Errorf("%s %w", host, ErrDiscoveryTimeout)
+			return nil, silent(host)
 		case <-again.C:
 			if _, err := conn.WriteToUDP([]byte(req), dst); err == nil {
 				sent()
@@ -552,8 +566,8 @@ func VolumeForPolicy(ctx context.Context, host string) (device.Volume, error) {
 	return device.Volume{Level: int(n), Known: n >= 0 && n <= 100}, nil
 }
 
-// VolumeText is the TV's volume as the dlna command prints it: the digits of its
-// CurrentVolume, or "?" when its reply has none.
+// VolumeText is the TV's volume as it's printed: the digits of its CurrentVolume, or "?"
+// when its reply has none.
 func VolumeText(ctx context.Context, host string) (string, error) {
 	port, err := Port()
 	if err != nil {

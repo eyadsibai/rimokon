@@ -59,7 +59,7 @@ func TestHelp_TheLog(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("[log]\ndebug = true\n")
 	h.Beam("help").Want(0, usage(t), "")
-	logLine(t, h, regexp.QuoteMeta("beam DEBUG [")+`\d+\] help: exit 0 in \S+.*`)
+	logLine(t, h, regexp.QuoteMeta("rimokon DEBUG [")+`\d+\] help: exit 0 in \S+.*`)
 }
 
 // The old text is a frozen inventory of every command, option and explanation.
@@ -93,12 +93,12 @@ func TestHelpTopics(t *testing.T) {
 		{"input", "HDMI"}, {"key", "--hold"}, {"notify", "<message>"}, {"open", "--stdin"},
 		{"type", "--enter"}, {"gridtype", "--replace"}, {"play", "media keys"}, {"pause", "media keys"},
 		{"stop", "media keys"}, {"ff", "media keys"}, {"rew", "media keys"}, {"shot", "PNG"},
-		{"peek", "mpv"}, {"pair", "pair with the TV"}, {"sonos", "relative_volume"}, {"vol", "up|down"},
+		{"peek", "mpv"}, {"pair", "pair with the TV"}, {"sonos", "relative_volume"}, {"vol", "up|down"}, {"voice", "pw-record"},
 		{"volume", "up|down"}, {"mute", "linked speaker"}, {"unmute", "linked speaker"}, {"remote", "arrows"}, {"pipe", "JSON lines"},
 		{"cast", "--transcode"}, {"seek", "M:SS"}, {"videos", "JSON"}, {"gui", "caster"},
 		{"library", "--api-key"}, {"screen", "--mode"}, {"headless", "--mode"}, {"devmode", "--quiet"}, {"devmode", "install moonlight"},
 		{"wait-tv", "seconds"}, {"firewall", "remove"}, {"scenes", "scenes"}, {"schedule", "--zone"}, {"mpris", "MPRIS"},
-		{"menu", "print"}, {"web", "--new-token"}, {"agents", "agents install"}, {"mcp", "MCP"}, {"settings", "--print"},
+		{"menu", "print"}, {"web", "--new-token"}, {"agents", "agents install"}, {"mcp", "MCP"}, {"settings", "settings move"},
 		{"help", "rimokon help all"}, {"message", "--save"},
 	} {
 		t.Run(tc.topic, func(t *testing.T) {
@@ -121,7 +121,6 @@ func TestHelpTopics(t *testing.T) {
 func TestConfigHelpAndTopicsWithoutSettings(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	h.File("config/beam/config", "BEAM_TV=old\n", 0600)
 	// Use malformed native settings as well: reading help must not run anything.
 	for _, native := range []bool{false, true} {
 		if native {
@@ -133,7 +132,7 @@ func TestConfigHelpAndTopicsWithoutSettings(t *testing.T) {
 		if r.Code != 0 || r.Err != "" {
 			t.Fatalf("config help: %+v", r)
 		}
-		for _, want := range []string{"config.toml", "[tv.living_room]", "[speaker.arc]", "docs/configuration.md", "rimokon settings migrate", "cast.dlna_port", "screen.mode", "video_dirs", "library.<name>", "log.debug", "web.port", "discovery.disabled", "environment"} {
+		for _, want := range []string{"config.toml", "[tv.living_room]", "[speaker.arc]", "docs/configuration.md", "cast.dlna_port", "screen.mode", "video_dirs", "library.<name>", "log.debug", "web.port", "discovery.disabled", "environment"} {
 			if !strings.Contains(r.Out, want) {
 				t.Errorf("config help lost %q", want)
 			}

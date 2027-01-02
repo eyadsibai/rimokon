@@ -42,7 +42,7 @@ func TestOSCommandsStopsOutputHoldingWorkerAfterLeaderExit(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			root := t.TempDir()
 			p := commands(t, root, []string{lifetimeRole + "=leader", lifetimeDir + "=" + root, lifetimeExit + "=" + strconv.Itoa(tc.status),
-				"HOME=" + root, "BEAM_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}, nil)
+				"HOME=" + root, "RIMOKON_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}, nil)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			deadline, stop := context.WithTimeout(t.Context(), 8*time.Second)
@@ -222,11 +222,11 @@ func TestOSCommandsPreservesCombinedAndDirectOutput(t *testing.T) {
 		os.Exit(7)
 	}
 	root := t.TempDir()
-	p := commands(t, root, []string{lifetimeRole + "=short", "HOME=" + root, "BEAM_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}, nil)
+	p := commands(t, root, []string{lifetimeRole + "=short", "HOME=" + root, "RIMOKON_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}, nil)
 	const expected = "first stdout\nstderr\nlast stdout\n"
 	t.Run("no copied streams", func(t *testing.T) {
 		marker := filepath.Join(root, "marker")
-		p := commands(t, root, []string{helperMode + "=marker", "RIMOKON_INSTALLER_RECEIPT=" + marker, "BEAM_NO_DISCOVERY=1"}, nil)
+		p := commands(t, root, []string{helperMode + "=marker", "RIMOKON_INSTALLER_RECEIPT=" + marker, "RIMOKON_NO_DISCOVERY=1"}, nil)
 		if err := p.Run(t.Context(), Command{Path: testExecutable(t)}); err != nil {
 			t.Fatal(err)
 		}
@@ -277,7 +277,7 @@ func TestOSCommandsStartFailureClosesPreparedPipes(t *testing.T) {
 		return count
 	}
 	root := t.TempDir()
-	p := commands(t, root, []string{"HOME=" + root, "BEAM_NO_DISCOVERY=1"}, strings.NewReader("input"))
+	p := commands(t, root, []string{"HOME=" + root, "RIMOKON_NO_DISCOVERY=1"}, strings.NewReader("input"))
 	var out, diagnostic bytes.Buffer
 	missing := Command{Path: filepath.Join(root, "missing"), Stdout: &out, Stderr: &diagnostic}
 	// Finalizers must not mask a missing explicit cleanup.

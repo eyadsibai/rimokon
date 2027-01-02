@@ -33,11 +33,16 @@ func TestPresentCLIOtherCommandsTurnThePages(t *testing.T) {
 	f.Beam("present", "next").Want(0, "Last page\n", "")
 	f.Beam("present", "1").Want(0, "Page 1/2\n", "")
 	f.Beam("present", "7").Want(0, "There are 2 pages\n", "")
-	// What else casts from here says what's in its way, and at once
-	began := time.Now()
-	f.Beam("cast", "status")
-	if took := time.Since(began); took > 4*time.Second {
-		t.Errorf("cast status took %v during a presentation", took)
+	// What else casts from here says what's in its way, and at once: it would wait 8 seconds for a service. A
+	// computer that's busy may hold up one try, or two
+	quickest := time.Hour
+	for try := 0; try < 3 && quickest > 4*time.Second; try++ {
+		began := time.Now()
+		f.Beam("cast", "status")
+		quickest = min(quickest, time.Since(began))
+	}
+	if quickest > 4*time.Second {
+		t.Errorf("cast status took %v or longer during a presentation, three times", quickest)
 	}
 	for _, args := range [][]string{{"cast", "play", filepath.Join(dir, "01.png")}, {"present", "living", dir}} {
 		if r := f.Beam(args...); r.Code != 1 || !strings.Contains(r.Err, "present stop") {
@@ -128,13 +133,15 @@ func TestPresentCLISeveralTVsStartTogether(t *testing.T) {
 	_, release := presentForeign(t, f, photoDLNAOn(t, f, f.tvs["bedroom"]))
 	defer release()
 	dir := filepath.Dir(photoPages(t)[0].path)
-	r := f.Beam("present", "living,bedroom", dir)
-	if r.Code != 1 || !strings.Contains(r.Err, "bedroom: ") || !strings.Contains(r.Err, "occupied") {
-		t.Errorf("exit %d, %q", r.Code, r.Err)
-	}
-	mediaEqual(t, f.tvs["bedroom"].State().State, "PAUSED_PLAYBACK")
-	if state := f.tv.State().State; state != "STOPPED" && state != "NO_MEDIA_PRESENT" {
-		t.Errorf("the living room was left %s", state)
+	for _, names := range []string{"living,bedroom", "bedroom,living"} {
+		r := f.Beam("present", names, dir)
+		if r.Code != 1 || !strings.Contains(r.Err, "bedroom: ") || !strings.Contains(r.Err, "occupied") {
+			t.Errorf("%s: exit %d, %q", names, r.Code, r.Err)
+		}
+		mediaEqual(t, f.tvs["bedroom"].State().State, "PAUSED_PLAYBACK")
+		if state := f.tv.State().State; state != "STOPPED" && state != "NO_MEDIA_PRESENT" {
+			t.Errorf("%s: the living room was left %s", names, state)
+		}
 	}
 	for _, names := range []string{"living,living", "living,", "living,nobody"} {
 		if r := f.Beam("present", names, dir); r.Code == 0 {

@@ -48,7 +48,7 @@ func (e Unremovable) Unwrap() []error {
 	return []error{e.Err}
 }
 
-// ForLog is the error without paths or key filenames, for beam.log.
+// ForLog is the error without paths or key filenames, for rimokon.log.
 func (e Unremovable) ForLog() string {
 	if e.Rollback != nil {
 		return fmt.Sprintf("can't remove a pairing key: %s (and couldn't put the settings back)", pathErr(e.Err))
@@ -114,32 +114,21 @@ func changeTV(want string, do func(c *change, name string, s *Dict) error) (name
 	return name, err
 }
 
-// LinkSpeaker sends the TV's volume to this speaker ("": the TV's own). A Sonos is written
-// sonos=<name>, as always, any other speaker speaker=<name>.
+// LinkSpeaker sends the TV's volume to this speaker ("": the TV's own).
 func LinkSpeaker(tvName, speaker string) error {
 	_, err := changeTV(tvName, func(c *change, name string, s *Dict) error {
 		_, all := TVs(s)
 		tv := all[name]
-		field := ""
+		linked := tv.Copy()
 		if speaker != "" {
-			names, spk := Speakers(s)
+			names, _ := Speakers(s)
 			var err error
 			if speaker, err = Pick(speaker, names, "speaker"); err != nil {
 				return err
 			}
-			field = "speaker"
-			if spk[speaker].Value("kind") == "sonos" {
-				field = "sonos"
-			}
-		}
-		linked := tv.Copy() // a link keeps the place the line's own field has; a new one goes last
-		for _, k := range linkFields {
-			if k != field {
-				linked.Delete(k)
-			}
-		}
-		if field != "" {
-			linked.Set(field, speaker)
+			linked.Set("speaker", speaker) // it keeps the place it has on the line; a new one goes last
+		} else {
+			linked.Delete("speaker")
 		}
 		// The old link's opt-in only authorized that receiver. Link changes
 		// made for volume alone must never transfer power authorization.
@@ -152,8 +141,8 @@ func LinkSpeaker(tvName, speaker string) error {
 			return err
 		}
 		if !ConfigWritable() {
-			// The learned file loses to the read-only config field by field: a speaker= or sonos=
-			// there would still pick the speaker, whatever is saved here
+			// The learned file loses to the read-only config field by field: a speaker there would
+			// still be the one, whatever is saved here
 			confTV := conf.Record(TVPrefix + name)
 			if LinkedSpeaker(MergeTV(linked, confTV)) != LinkedSpeaker(linked) {
 				return readOnly(fmt.Sprintf("links %s to %s", name, LinkedSpeaker(confTV)))
@@ -183,9 +172,7 @@ func (c *change) unlearnLink(name string) error {
 	if LinkedSpeaker(tv) == "" {
 		return nil
 	}
-	for _, k := range linkFields {
-		tv.Delete(k)
-	}
+	tv.Delete("speaker")
 	f.set(TVPrefix+name, FormatTV(tv))
 	return nil
 }
@@ -218,9 +205,16 @@ func tvKeys(name string) ([]string, error) {
 	return append(dirs, files...), nil
 }
 
-// ForgetTV removes a TV's line and its pairing keys; the first TV left becomes the current
-// one when it was: its name. The keys folder is read before anything changes, and if a key
-// can't be removed the settings are put back so the same command can finish the job later.
+// KnownFile has what a device that isn't paired is known by (shared/follow). It isn't among the
+// keys, as it's no secret, and a TV and a speaker may have one name.
+func KnownFile(kind, name string) string {
+	return filepath.Join(StateDir(), "known", kind+"."+name+".json")
+}
+
+// ForgetTV removes a TV's line, its pairing keys and what it's known by; the first TV left
+// becomes the current one when it was: its name. The keys folder is read before anything
+// changes, and if a key can't be removed the settings are put back so the same command can
+// finish the job later.
 func ForgetTV(want string) (string, error) {
 	unlock, err := lockSettings()
 	if err != nil {
@@ -235,11 +229,12 @@ func ForgetTV(want string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	names, _ := TVs(s)
+	names, tvs := TVs(s)
 	name, err := Pick(want, names, "TV")
 	if err != nil {
 		return "", err
 	}
+	known := KnownFile(tvs[name].Value("kind"), name)
 	if err := requireEditable(TVPrefix + name); err != nil {
 		return "", err
 	}
@@ -253,6 +248,9 @@ func ForgetTV(want string) (string, error) {
 		return "", err
 	}
 	if err := c.remove(TVPrefix+name, ""); err != nil {
+		return "", err
+	}
+	if err := c.forgetMove(TVPrefix + name); err != nil {
 		return "", err
 	}
 	s, err = c.settings()
@@ -277,6 +275,7 @@ func ForgetTV(want string) (string, error) {
 			return "", Unremovable{Path: p, Err: err, Rollback: c.rollback()}
 		}
 	}
+	os.Remove(known) // no secret: one that stays says nothing about a TV at another address
 	return name, nil
 }
 

@@ -17,6 +17,7 @@
 //     ms.channel.emit's ed.installedApp.get and ed.apps.launch;
 //   - the REST API on the same ports: GET /api/v2/ (the device info, with PowerState and
 //     wifiMac) and GET, POST and DELETE /api/v2/applications/<id> (status, launch, close);
+//   - DIAL on 8001: whether YouTube runs, and which screen of YouTube's lounge it has (Screen);
 //   - a DLNA MediaRenderer on 9197 with RenderingControl (volume and mute go through it, as
 //     on real Samsung TVs) and AVTransport (what `beam cast` plays videos through), and
 //     SSDP answers for it and RemoteControlReceiver;
@@ -72,10 +73,13 @@ type Options struct {
 	Pairing string // what the person at the TV does with the prompt: "accept" (default), "deny", "timeout" (nothing)
 	// PromptTime is how long that person takes (0: 0.3 s)
 	PromptTime time.Duration
-	RemoteShut bool         // 8002 refuses connections while the rest answers (#758)
-	NoToken    bool         // an older TV: it lets a client in once the prompt is accepted, but issues no token
-	WOL        bool         // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
-	Gate       *simkit.Gate // stands before its ports, the control port (which is DLNA's) too
+	RemoteShut bool // 8002 refuses connections while the rest answers (#758)
+	// Shown runs as a client shows its remote control a token, whatever the TV makes of it
+	Shown   func(token string)
+	Token   string       // one it has issued before, which it takes
+	NoToken bool         // an older TV: it lets a client in once the prompt is accepted, but issues no token
+	WOL     bool         // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
+	Gate    *simkit.Gate // stands before its ports, the control port (which is DLNA's) too
 }
 
 // Defaults for Options' empty fields.
@@ -83,6 +87,12 @@ const (
 	DefaultMAC   = "02:00:00:00:00:30"
 	DefaultName  = "[TV] Samsung Q60 Series (55)"
 	DefaultModel = "QE55Q60AAUXXU"
+)
+
+// youTube is the YouTube app, and Screen the ID of its screen in YouTube's lounge, which it has while it runs.
+const (
+	youTube = "111299001912"
+	Screen  = "simulated-samsung"
 )
 
 // App is an app the TV has. Type 2 is a web app that takes a DEEP_LINK, 4 a native one.
@@ -93,7 +103,7 @@ type App struct {
 }
 
 var defaultApps = []App{
-	{"111299001912", "YouTube", 2}, {"3201907018807", "Netflix", 2}, {"3201910019365", "Prime Video", 2},
+	{youTube, "YouTube", 2}, {"3201907018807", "Netflix", 2}, {"3201910019365", "Prime Video", 2},
 	{"3201512006963", "Plex", 2}, {"org.tizen.browser", "Internet", 4},
 }
 
@@ -214,6 +224,7 @@ type Sim struct {
 	says    words
 	asked   int // GET /api/v2/s, for a test that the TV wasn't asked; not in State, which parity holds
 
+	info net.Listener // 8001's, nil while it's shut (info_shut)
 	tls  net.Listener // the TLS port's, nil while it's shut (tls_delay_ms)
 	cert tls.Certificate
 	api  simkit.Routes
@@ -310,8 +321,12 @@ func start(opts Options) (s *Sim, err error) {
 		{Methods: "GET", Path: "/api/v2/", Handle: s.deviceInfo},
 		{Path: "/api/v2/applications/{id}", Handle: s.application},
 		{Methods: "GET", Path: "/api/v2/channels/{name}", Handle: s.channel},
+		{Methods: "GET", Path: "/ws/apps/YouTube", Handle: s.whenOn(s.dial)},
 	}
-	s.tls, s.cert, s.api = ls[1], cert, api
+	if opts.Token != "" {
+		s.tokens[opts.Token] = true
+	}
+	s.info, s.tls, s.cert, s.api = ls[0], ls[1], cert, api
 	s.server.Serve(ls[0], nil, api)
 	if opts.RemoteShut {
 		s.tls = nil
@@ -416,6 +431,7 @@ func checkPairing(v string) error {
 //   - "token_auth": false: its device info says that it gives no tokens (which issue_token decides);
 //   - "tls_delay_ms": n: when it comes on from standby, its TLS port (the remote, and the REST
 //     app API on it) takes connections only n ms later, as a TV that's still starting;
+//   - "info_shut": true: 8001, and the device info with it, refuses connections while the rest answers;
 //   - "first_connect_ms": n: a client that it doesn't know gets the answer to its WebSocket
 //     handshake only n ms later, and the prompt comes up after that. The first connection to a
 //     2025 TV (Tizen 9) took about 8 s by itself (github.com/rdoupe/omarchy-tvremote, in #270).
@@ -431,7 +447,7 @@ func (s *Sim) set(changes *py.Object) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	st, says, apps := s.st, s.says, s.apps
-	power, refuse := "", s.player.State().Refuse
+	power, refuse, infoShut := "", s.player.State().Refuse, s.info == nil
 	var forget, clearLog, hangUp, cut bool
 	for _, k := range changes.Keys {
 		var err error
@@ -495,6 +511,8 @@ func (s *Sim) set(changes *py.Object) error {
 			if err == nil && (says.tlsDelayMS < 0 || says.tlsDelayMS > 120000) {
 				err = errors.New("tls_delay_ms must be between 0 and 120000")
 			}
+		case "info_shut":
+			err = simkit.SetBool(k, v, &infoShut)
 		case "first_connect_ms":
 			err = simkit.SetInt(k, v, &says.firstConnectMS)
 			if err == nil && (says.firstConnectMS < 0 || says.firstConnectMS > 120000) {
@@ -532,6 +550,9 @@ func (s *Sim) set(changes *py.Object) error {
 		if err != nil {
 			return err
 		}
+	}
+	if err := s.shutInfo(infoShut); err != nil {
+		return err
 	}
 	s.st, s.says, s.apps = st, says, apps
 	s.player.Refuse(refuse)
@@ -611,6 +632,23 @@ func (s *Sim) setPower(power string) {
 	if power != "on" && !s.says.holdsOn {
 		s.hangUp()
 	}
+}
+
+// shutInfo shuts 8001, or opens it again, with s.mu held.
+func (s *Sim) shutInfo(shut bool) error {
+	switch {
+	case shut && s.info != nil:
+		s.info.Close() // its server stops with it
+		s.info = nil
+	case !shut && s.info == nil:
+		l, err := simkit.Listen(s.opts.Host, wsPort)
+		if err != nil {
+			return err
+		}
+		s.info = l
+		s.server.Serve(l, nil, s.api)
+	}
+	return nil
 }
 
 // hangUp ends the remote control's connections, with s.mu held.
@@ -722,9 +760,33 @@ func (s *Sim) application(w http.ResponseWriter, r *http.Request, id string) {
 	}
 }
 
+// dial is what DIAL says of YouTube, in the words of a real Samsung of 2021
+// (https://gist.github.com/xdavidhu/cb87f926924bc174e6073b9f0b9d764e; the lounge's token, which it gave too, is left out).
+func (s *Sim) dial(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	state, screen := "stopped", ""
+	if s.st.App == youTube {
+		state, screen = "running", "\n  <screenId>"+Screen+"</screenId>"
+	}
+	s.mu.Unlock()
+	simkit.Reply(w, 200, "text/xml", `<?xml version="1.0" encoding="UTF-8"?>
+<service xmlns="urn:dial-multiscreen-org:schemas:dial" dialVer="2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<name>YouTube</name>
+<options allowStop="true"/>
+<state>`+state+`</state>
+<version>2.1.498</version>
+<link rel="run" href="run"/>
+<additionalData>`+screen+`
+</additionalData>
+</service>`)
+}
+
 // ----- the remote control WebSocket -----
 
 func (s *Sim) channel(w http.ResponseWriter, r *http.Request, name string) {
+	if token := r.URL.Query().Get("token"); token != "" && s.opts.Shown != nil {
+		s.opts.Shown(token)
+	}
 	s.mu.Lock()
 	on, reason := s.st.Power == "on", s.says.reason
 	s.mu.Unlock()

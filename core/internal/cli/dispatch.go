@@ -7,6 +7,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
@@ -60,10 +61,8 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	}
 	switch ownCommand(words) { // for any TV, once the settings are read
 	case "help":
-		b.logAs = "beam"
 		return b.help()
 	case "menu":
-		b.logAs = "beam"
 		return b.menu(words[1:])
 	}
 	if words[0] == "activity" {
@@ -97,20 +96,26 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	}
 	// The speaker's commands need no TV of Go's kind, nor any TV: beam sonos, and vol, mute
 	// and unmute with a speaker (one with an address: without, they're the TV's)
+	if r.op == opSoundMode || r.op == opPictureMode {
+		return b.mode(ctx, r.op, r.rest, r.kind, r.speaker.picked)
+	}
 	if r.op == opReceiver {
 		b.exportFor(r)
-		return b.receiverCommand(ctx, r.rest, r.kind, r.speaker.picked)
+		return b.receiverCommand(ctx, r.rest, r.speaker.picked)
 	}
 	if r.speaker.noAddress(r.line) {
-		name := r.speaker.picked.Value("name")
 		b.logErr = "selected speaker has no address"
-		return b.die(fmt.Sprintf("speaker '%s' has no address; set host in its [speaker.%s] table", name, name))
+		return b.die(hasNoAddress(r.speaker.picked.Value("name")))
 	}
 	if cfg, has := speakerOf(r.speaker.picked); speakerOperation(r.op, has) {
 		b.exportFor(r)
 		return b.onSpeaker(ctx, r, cfg)
 	}
 	return b.onTV(ctx, r)
+}
+
+func hasNoAddress(speaker string) string {
+	return fmt.Sprintf("speaker '%s' has no address; set host in its [speaker.%s] table", speaker, speaker)
 }
 
 // onSpeaker does the speaker's command, at cfg.
@@ -144,6 +149,9 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 	}
 	if r.tool {
 		o, rest = parseTV(kind, words[1:])
+		if o == opSoundMode || o == opPictureMode {
+			return b.mode(ctx, o, rest, kind, nil)
+		}
 	}
 	if o == opNone && !r.tool {
 		if words[0] == "apps" {
@@ -178,15 +186,12 @@ func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.
 		return c.usage(usage)
 	}
 	if o == opOn && tv != nil && device.About(tv.Value("kind")).WakeOnLAN && remoteTV(tv) {
-		if alias := tv.Value("wake_relay"); alias != "" && tv.Value("remote") == "1" {
+		if alias := tv.Value("wake_relay"); alias != "" {
 			if err := route.Wake(ctx, alias, tv.Value("name")); err != nil {
 				return c.say(err)
 			}
 			fmt.Fprintln(c.stdout, "wake requested through the home relay")
 			return 0
-		}
-		if !device.About(tv.Value("kind")).DirectedWake {
-			return c.say(route.ErrWake)
 		}
 	}
 	if asksTV(o) {
@@ -196,6 +201,10 @@ func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.
 			}
 		}
 		if what := cant(c.kind, o, rest); what != "" {
+			if c.kind == "" && config.OtherAddress(config.DefaultKind) == "" { // there's no LG TV that can't
+				c.noTV(c.stderr)
+				return exitcode.Failed
+			}
 			return c.cantDo(what)
 		}
 	}
@@ -220,18 +229,8 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.status(ctx)
 	case opStatusJSON:
 		return c.statusJSON(ctx, tv, slices.Contains(rest, "--target"), slices.Contains(rest, "--remote-controls"))
-	case opOwnCommand: // rest: the command first
-		t, ok := c.drv.(device.OwnCommander)
-		if !ok {
-			return c.tvUnknown(rest)
-		}
-		if w, ok := c.drv.(device.Prompter); ok {
-			w.PromptTo(c.stderr)
-		}
-		if err := t.OwnCommand(ctx, rest[0], rest[1:], c.stdout); err != nil {
-			return c.say(err)
-		}
-		return 0
+	case opOwnCommand:
+		return c.ownTVCommand(ctx, rest)
 	case opOn:
 		if code := c.on(ctx); code != 0 {
 			return code
@@ -269,6 +268,8 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.typeText(ctx, rest)
 	case opGridType:
 		return c.gridType(ctx, rest)
+	case opTalk:
+		return c.talk(ctx)
 	case opShot:
 		return c.shot(ctx, rest)
 	case opPeek:
@@ -307,4 +308,19 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.tvUnknown(rest)
 	}
 	return c.die("unknown TV command (rimokon tv --help)")
+}
+
+func (c *command) ownTVCommand(ctx context.Context, rest []string) int {
+	t, ok := c.drv.(device.OwnCommander)
+	if !ok {
+		return c.tvUnknown(rest)
+	}
+	if w, ok := c.drv.(device.Prompter); ok {
+		w.PromptTo(c.stderr)
+	}
+	if err := t.OwnCommand(ctx, rest[0], rest[1:], c.stdout); err != nil {
+		return c.say(err)
+	}
+	return 0
+
 }

@@ -357,10 +357,10 @@ func (q *request) goodToOpen(p *guestPass) error {
 
 func (q *request) refusePage(why error) {
 	if why == errUnreadable {
-		q.text(503, "This TV's settings can't be read right now. Open the guest link again in a moment.")
+		q.noPage(503, "This TV's settings can't be read right now. Open the guest link again in a moment.")
 		return
 	}
-	q.text(403, "This guest link has ended.")
+	q.noPage(403, "This guest link has ended.")
 }
 
 // guest answers all there is under /guest.
@@ -369,7 +369,8 @@ func (q *request) guest() {
 		q.guestOwner()
 		return
 	}
-	if key := q.URL.Query().Get("t"); q.Method == http.MethodGet && q.path == "/guest" && key != "" {
+	opens := q.Method == http.MethodGet && (q.path == "/guest" || q.path == "/guest/simple") // the page, in either layout
+	if key := q.URL.Query().Get("t"); opens && key != "" {
 		p := q.s.guests.find(key, q.s.ownerKey)
 		if why := q.goodToOpen(p); why != nil {
 			q.refusePage(why)
@@ -378,7 +379,7 @@ func (q *request) guest() {
 		// Lax, not Strict: the link is opened from a chat or a mail, and a browser wouldn't send a
 		// Strict cookie on from there. It takes no part in what another site sends here: that's a POST
 		c := http.Cookie{Name: guestCookie, Value: key, Path: "/guest", Expires: p.expires, HttpOnly: true, SameSite: http.SameSiteLaxMode}
-		q.send(303, nil, "text/plain; charset=utf-8", "Location", "/guest", "Set-Cookie", c.String())
+		q.send(303, nil, "text/plain; charset=utf-8", "Location", q.path, "Set-Cookie", c.String())
 		return
 	}
 	var p *guestPass
@@ -386,12 +387,12 @@ func (q *request) guest() {
 		p = q.s.guests.find(c.Value, q.s.ownerKey)
 	}
 	if q.Method == http.MethodGet {
-		if q.path != "/guest" {
+		if !opens {
 			q.text(404, "not found")
 		} else if why := q.goodToOpen(p); why != nil {
 			q.refusePage(why)
 		} else {
-			q.send(200, guestPage, "text/html; charset=utf-8", "Content-Security-Policy", csp+"; font-src 'self'")
+			q.send(200, forGuests(guestPage), "text/html; charset=utf-8", "Content-Security-Policy", csp+"; font-src 'self'")
 		}
 		return
 	}
@@ -496,7 +497,7 @@ func (s *Server) during(request context.Context, p *guestPass) (context.Context,
 }
 
 // guestPress does what a guest pressed. As on every remote, a press that has waited too long isn't
-// sent, and one whose pass ended meanwhile isn't either.
+// sent, and one whose pass ended meanwhile isn't either. Nothing is waited for once it's too late.
 func (s *Server) guestPress(request context.Context, p *guestPass, action string, body object) answer {
 	ctx, cancel := s.during(request, p)
 	defer cancel()
@@ -504,19 +505,20 @@ func (s *Server) guestPress(request context.Context, p *guestPass, action string
 	defer presses.End()
 	press := presses.At(action, time.Now())
 	defer press.Done()
-	ctx = press.In(device.WithVolumeCeiling(ctx, p.most))
-
-	wait, stop := keypress.Until(ctx)
+	ctx, stop := keypress.Until(press.In(device.WithVolumeCeiling(ctx, p.most)))
 	defer stop()
 	select {
 	case p.turn <- struct{}{}:
 		defer func() { <-p.turn }()
-	case <-wait.Done():
-		return answer{msg: guestWhy(context.Cause(wait), guestFailed)}
+	case <-ctx.Done():
+		return answer{msg: guestWhy(context.Cause(ctx), guestFailed)}
 	}
 	opened := keypress.Opening(ctx)
 	tv, err := s.guestTV(ctx, p)
 	opened()
+	if errors.Is(err, keypress.ErrLate) { // that's how long one that's off takes too
+		err = device.ErrNoAnswer
+	}
 	if err != nil {
 		return answer{msg: guestWhy(err, guestNoTV)}
 	}
@@ -540,6 +542,9 @@ func (s *Server) guestPress(request context.Context, p *guestPass, action string
 		err = guestVolume(ctx, tv, body, p.most)
 	}
 	if err != nil {
+		if press.Late() { // that's why the driver gave up, whatever it calls it
+			err = keypress.ErrLate
+		}
 		return answer{msg: guestWhy(err, guestFailed)}
 	}
 	if action != "volume" {

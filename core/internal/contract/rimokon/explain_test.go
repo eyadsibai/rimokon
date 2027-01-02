@@ -109,7 +109,7 @@ func TestExplainRoutesLikeExecution(t *testing.T) {
 		{"TV volume bypasses link", setup("speaker = 'arc'\n"), "tv", "bedroom", "default", "configured", []string{"tv", "vol", "27"}, nil, 0},
 		{"unlinked default", setup(""), "tv", "bedroom", "default", "configured", []string{"vol", "27"}, nil, 0},
 		{"first configured TV", strings.TrimPrefix(setup(""), "default = 'bedroom'\n"), "tv", "bedroom", "first", "configured", []string{"vol", "27"}, nil, 0},
-		{"config host override", setup("") + "[environment]\nLGTV_HOST = " + contract.TOMLString(host) + "\n", "tv", "bedroom", "exact", "LGTV_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"LGTV_HOST=127.250.250.252"}, 0},
+		{"config host override", setup("") + "[environment]\nRIMOKON_LG_HOST = " + contract.TOMLString(host) + "\n", "tv", "bedroom", "exact", "LGTV_HOST", []string{"-t", "bedguest", "tv", "vol", "27"}, []string{"LGTV_HOST=127.250.250.252"}, 0},
 		{"explicit speaker", setup(""), "speaker", "arc", "exact", "configured", []string{"-s", "arc", "vol", "27"}, nil, 0},
 		{"environment speaker", setup(""), "speaker", "arc", "exact", "configured", []string{"vol", "27"}, []string{"BEAM_SPEAKER=arc"}, 0},
 		{"empty flag falls back to speaker environment", setup(""), "speaker", "arc", "exact", "configured", []string{"-s", "", "vol", "27"}, []string{"BEAM_SPEAKER=arc"}, 0},
@@ -304,7 +304,7 @@ func TestExplainDoesNotExposeLearnedRecordFields(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n")
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
 	const secret = "fixturesecretvalue"
-	h.File("state/beam/learned", "BEAM_TV_living='lg 127.0.0.9 name="+secret+"'\nBEAM_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name="+secret+"'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
 	for _, args := range [][]string{{"vol", "20"}, {"-s", "arc", "vol", "20"}} {
 		r := h.Beam(append([]string{"explain", "--json"}, args...)...)
 		plan := readExplain(t, r, 0)
@@ -317,7 +317,7 @@ func TestExplainDoesNotExposeLearnedRecordFields(t *testing.T) {
 	}
 
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\nspeaker = 'arc'\n")
-	h.File("state/beam/learned", "BEAM_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_SPEAKER_arc='sonos 127.0.0.9 name="+secret+"'\n", 0o600)
 	status := readExplain(t, h.Beam("explain", "--json", "status", "--json"), 0)
 	if status.Complete || len(status.Targets) != 2 || status.Targets[1].Name != "" {
 		t.Errorf("status should have an incomplete speaker name: %+v", status)
@@ -329,7 +329,7 @@ func TestExplainLearnedFieldCannotMisnameAnotherRoom(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.office]\nkind = 'lg'\nhost = '127.0.0.10'\n[speaker.desk]\nkind = 'sonos'\nhost = '127.0.0.10'\n")
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "BEAM_TV_living='lg 127.0.0.9 name=office'\nBEAM_SPEAKER_arc='sonos 127.0.0.9 name=desk'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name=office'\nRIMOKON_SPEAKER_arc='sonos 127.0.0.9 name=desk'\n", 0o600)
 	for _, args := range [][]string{{"vol", "20"}, {"-s", "arc", "vol", "20"}} {
 		plan := readExplain(t, h.Beam(append([]string{"explain", "--json"}, args...)...), 0)
 		if plan.Complete || len(plan.Targets) != 1 || plan.Targets[0].Name != "" {
@@ -432,7 +432,7 @@ func TestExplainRefusesWithTheCommandsExitCode(t *testing.T) {
 		for _, words := range [][]string{{"notify", "hi"}, {"app", "netflix"}, {"apps"}, {"apps", "--all"}, {"input", "1"}, {"key", "up"},
 			{"type", "hi"}, {"gridtype", "hi"}, {"shot"}, {"peek"}, {"open", "https://example.org"}, {"youtube", "dQw4w9WgXcQ"},
 			{"close", "netflix"}, {"devmode", "status"}, {"remote"}, {"pair"}, {"play"}, {"ff"}, {"off"},
-			{"tv", "notify", "hi"}, {"tv", "app", "netflix"}, {"tv", "apps"}, {"tv", "dance"}, {"tv", "screen", "off"}, {"nothing_like_it"}} {
+			{"tv", "notify", "hi"}, {"tv", "app", "netflix"}, {"tv", "apps"}, {"tv", "dance"}, {"tv", "screen", "off"}, {"nothing_like_it"}, {"voice"}, {"tv", "voice"}} {
 			args := append([]string{"-t", kind}, words...)
 			plan := h.Beam(append([]string{"explain"}, args...)...)
 			if plan.Code == 0 { // the command would ask the TV

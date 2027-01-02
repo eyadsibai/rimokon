@@ -264,11 +264,18 @@ type speakerJSON struct {
 	Muted        bool   `json:"muted"`
 	Playback     string `json:"playback"`
 	CanPlayPause bool   `json:"can_play_pause"`
+	KindName     string `json:"kind_name"`
+	CanLevel     bool   `json:"can_level"`
+	CanGroup     bool   `json:"can_group"`
 }
+
+// kindNames is what people call the kinds here.
+var kindNames = map[string]string{"sonos": "Sonos", "heos": "HEOS", "musiccast": "MusicCast"}
 
 // speaker is the "speaker" object: volume -1 for one that didn't say it.
 func speaker(id, kind string, volume int, muted bool, playback string) speakerJSON {
-	s := speakerJSON{ID: id, Kind: kind, Host: loopback, Muted: muted, Playback: playback, CanPlayPause: kind == "sonos"}
+	s := speakerJSON{ID: id, Kind: kind, Host: loopback, Muted: muted, Playback: playback, CanPlayPause: kind == "sonos",
+		KindName: kindNames[kind], CanLevel: true}
 	if volume >= 0 {
 		s.Volume, s.Reachable = &volume, true
 	}
@@ -295,6 +302,7 @@ type statusJSON struct {
 		KindName   string `json:"kind_name"`
 		CanCast    bool   `json:"can_cast"`
 		CanKeys    bool   `json:"can_keys"`
+		CanMedia   bool   `json:"can_media"`
 		CanType    bool   `json:"can_type"`
 		CanYouTube bool   `json:"can_youtube"`
 		CanSearch  bool   `json:"can_youtube_search"`
@@ -311,7 +319,6 @@ type statusJSON struct {
 		CanCast bool   `json:"can_cast"`
 		Host    string `json:"host"`
 		Speaker string `json:"speaker"`
-		Sonos   string `json:"sonos"`
 		Current bool   `json:"current"`
 		Default bool   `json:"default"`
 		SleepAt *int   `json:"sleep_at"`
@@ -319,12 +326,12 @@ type statusJSON struct {
 	} `json:"tvs"`
 	Speakers []speakerEntry `json:"speakers"`
 	Scenes   []string       `json:"scenes"`
-	Sonos    speakerJSON    `json:"sonos"`
 }
 
 type speakerEntry struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
+	Name    string `json:"kind_name"`
 	Host    string `json:"host"`
 	Current bool   `json:"current"`
 }
@@ -336,8 +343,8 @@ func (h *home) status(s speakerJSON) *statusJSON {
 	tv := &j.TV
 	tv.ID, tv.Backend, tv.Reachable, tv.Power, tv.App = "living", "lg", true, "Active", liveTV
 	tv.AppName, tv.AppBuiltin, tv.On, tv.Volume = "Live TV", "liveTv", true, 12
-	tv.KindName, tv.CanCast, tv.CanKeys, tv.CanType, tv.CanYouTube, tv.CanSearch, tv.CanLevel = "LG webOS", true, true, true, true, true, true
-	j.Speaker, j.Sonos, j.Setup.Configured, j.Scenes = s, s, true, []string{}
+	tv.KindName, tv.CanCast, tv.CanKeys, tv.CanMedia, tv.CanType, tv.CanYouTube, tv.CanSearch, tv.CanLevel = "LG webOS", true, true, true, true, true, true, true
+	j.Speaker, j.Setup.Configured, j.Scenes = s, true, []string{}
 	j.Screen = contract.InactiveScreenJSON()
 	j.TVs = append(j.TVs, struct {
 		ID      string `json:"id"`
@@ -345,14 +352,13 @@ func (h *home) status(s speakerJSON) *statusJSON {
 		CanCast bool   `json:"can_cast"`
 		Host    string `json:"host"`
 		Speaker string `json:"speaker"`
-		Sonos   string `json:"sonos"`
 		Current bool   `json:"current"`
 		Default bool   `json:"default"`
 		SleepAt *int   `json:"sleep_at"`
 		SleepIn *int   `json:"sleep_in"`
-	}{ID: "living", Kind: "lg", CanCast: true, Host: h.tvHost, Speaker: h.link, Sonos: h.link, Current: true, Default: true})
+	}{ID: "living", Kind: "lg", CanCast: true, Host: h.tvHost, Speaker: h.link, Current: true, Default: true})
 	for _, k := range [][2]string{{"arc", "sonos"}, {"den", "heos"}, {"study", "musiccast"}, {"upstairs", "musiccast"}} {
-		j.Speakers = append(j.Speakers, speakerEntry{ID: k[0], Kind: k[1], Host: loopback, Current: k[0] == s.ID})
+		j.Speakers = append(j.Speakers, speakerEntry{ID: k[0], Kind: k[1], Name: kindNames[k[1]], Host: loopback, Current: k[0] == s.ID})
 	}
 	return &j
 }

@@ -18,7 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
-// Scenes: ~/.config/beam/scenes/<name>, a beam command a line, run by beam <name>, and listed by
+// Scenes: ~/.config/rimokon/scenes/<name>, a beam command a line, run by beam <name>, and listed by
 // beam scenes, as the bash beam's (run_scene, scene_words, list_setup scenes), but for #260: a
 // # in quotes is part of the word, and a mistake in any line stops the scene before its first.
 
@@ -273,6 +273,10 @@ func (b *beam) sceneMistake(words []string) error {
 		}
 	}
 	words = b.sceneCommand(words)
+	// The phone's page and AI apps can start a scene, and they mustn't turn the microphone on
+	if verb, _ := rimokonlog.Name(words, isScene); verb == "voice" || verb == "tv voice" {
+		return errors.New("a scene can't turn the microphone on (run rimokon voice yourself)")
+	}
 	if len(words) > 0 {
 		switch words[0] {
 		case "show":
@@ -310,10 +314,10 @@ func (b *beam) sceneMistake(words []string) error {
 // own run of beam, with its options. The other lines are the scene's TV's and speaker's.
 func ownRun(word string) bool {
 	switch word {
-	case "-t", "--tv", "-s", "--speaker", "--sonos":
+	case "-t", "--tv", "-s", "--speaker":
 		return true
 	}
-	return strings.HasPrefix(word, "--tv=") || strings.HasPrefix(word, "--speaker=") || strings.HasPrefix(word, "--sonos=")
+	return strings.HasPrefix(word, "--tv=") || strings.HasPrefix(word, "--speaker=")
 }
 
 // pastOptions is a line's words past its -t and -s.
@@ -376,7 +380,7 @@ func (b *beam) sceneLine(scene string, words []string, own bool, tv *config.Dict
 	cmd := exec.Command(exe, sceneLineArg)
 	drop := []string{"BEAM_SCENE_TV", "BEAM_TV", "BEAM_SCENES", sceneWordsEnv}
 	if b.wantSp != "" {
-		drop = append(drop, "BEAM_SPEAKER", "BEAM_SONOS")
+		drop = append(drop, "BEAM_SPEAKER")
 	}
 	for _, kv := range b.env {
 		k, _, _ := strings.Cut(kv, "=")
@@ -388,7 +392,7 @@ func (b *beam) sceneLine(scene string, words []string, own bool, tv *config.Dict
 		cmd.Env = append(cmd.Env, "BEAM_TV="+tv.Value("name"))
 	}
 	if b.wantSp != "" {
-		cmd.Env = append(cmd.Env, "BEAM_SPEAKER="+b.wantSp, "BEAM_SONOS="+b.wantSp)
+		cmd.Env = append(cmd.Env, "BEAM_SPEAKER="+b.wantSp)
 	}
 	if !own {
 		cmd.Env = append(cmd.Env, "BEAM_SCENE_TV="+b.wantTV)

@@ -113,6 +113,12 @@ func DialTLS(ctx context.Context, rawURL string, cfg *tls.Config) (*Conn, error)
 // DialURL is DialTLS with the URL already built, so it isn't parsed again (and a host
 // url.Parse would refuse, an IPv6 zone, still dials).
 func DialURL(ctx context.Context, u *url.URL, cfg *tls.Config) (*Conn, error) {
+	return DialChecked(ctx, u, cfg, nil)
+}
+
+// DialChecked is DialURL for a URL that only one device may see. Once the connection is there, check is told
+// who is at its other end, whatever name led to it, and u goes out only when check has no objection.
+func DialChecked(ctx context.Context, u *url.URL, cfg *tls.Config, check func(peer net.Addr) error) (*Conn, error) {
 	host, port := u.Hostname(), u.Port()
 	if port == "" {
 		port = map[string]string{"ws": "80", "wss": "443"}[u.Scheme]
@@ -143,13 +149,18 @@ func DialURL(ctx context.Context, u *url.URL, cfg *tls.Config) (*Conn, error) {
 		}
 		conn = tc
 	}
+	if check != nil {
+		if err := check(raw.RemoteAddr()); err != nil {
+			return fail(err)
+		}
+	}
 	keyBytes := make([]byte, 16)
 	rand.Read(keyBytes)
 	key := base64.StdEncoding.EncodeToString(keyBytes)
 	path := u.RequestURI()
 	hostHeader := u.Host
 	req := "GET " + path + " HTTP/1.1\r\nHost: " + hostHeader + "\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
-		"Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\nUser-Agent: beam\r\n\r\n"
+		"Sec-WebSocket-Key: " + key + "\r\nSec-WebSocket-Version: 13\r\nUser-Agent: rimokon\r\n\r\n"
 	if _, err := io.WriteString(conn, req); err != nil {
 		return fail(err)
 	}

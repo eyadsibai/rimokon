@@ -78,7 +78,7 @@ func (s *Sim) launchPoints() []app {
 	if s.opts.DottedAppName {
 		points = append(slices.Clip(points), app{"com.example.watcha.tv.extra", "Another app"}, app{"com.example.watcha", "Watcha.TV Films"})
 	}
-	return points
+	return slices.DeleteFunc(slices.Clone(points), func(a app) bool { return a.id == s.more.removed })
 }
 
 func randomHex(n int) string {
@@ -199,7 +199,7 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 			ws.SendJSON(failure(id, "401 insufficient permissions (not registered)"))
 			return true
 		}
-		if kind == "request" && uri == foregroundApp {
+		if kind == "request" && (uri == foregroundApp || uri == mediaInfo) {
 			s.mu.Lock()
 			delay := s.more.foregroundDelay
 			s.mu.Unlock()
@@ -217,6 +217,10 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 			now := s.says(uri)
 			if now == nil {
 				ws.SendJSON(failure(id, "404 no such service or method"))
+				return true
+			}
+			if late := s.more.keyboardDelay; uri == remoteKeyboard && late > 0 {
+				go s.subscribeLate(late, subscription{ws, id, uri})
 				return true
 			}
 			s.subs = append(s.subs, subscription{ws, id, uri})
@@ -345,6 +349,13 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	if s.more.errors.Has(uri) {
 		return fail(s.more.errors.Get(uri).(string))
 	}
+	if said := py.AsObject(s.more.answers.Get(uri)); said != nil {
+		var kv []any
+		for _, k := range said.Keys {
+			kv = append(kv, k, said.Get(k))
+		}
+		return ok(kv...)
+	}
 	if time.Now().Before(s.audioReadyAt) {
 		switch uri {
 		case "ssap://audio/setVolume", "ssap://audio/volumeUp", "ssap://audio/volumeDown":
@@ -359,6 +370,10 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	switch uri {
 	case getVolume, getStatus, getSoundOutput, powerState:
 		return ok(s.says(uri)...)
+	case mediaInfo:
+		if says := s.saysPlaying(); says != nil {
+			return ok(says...)
+		}
 	case foregroundApp:
 		ok(s.says(uri)...)
 		if seen := s.more.leaveOnceSeen; seen[0] != "" && seen[0] == s.st.App { // the viewer switches
@@ -481,7 +496,7 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		}
 		path := "/resources/" + randomHex(20) + "/capture.jpg"
 		// A later screenshot setting doesn't change this one; the last ten are there to fetch
-		s.captures = append(s.captures, capture{path, s.more.screen})
+		s.captures = append(s.captures, capture{path, s.screen()})
 		s.captures = s.captures[max(0, len(s.captures)-10):]
 		return ok("imageUri", s.url(path))
 	case "ssap://system/getSystemInfo":
@@ -582,7 +597,9 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		return ok("socketPath", "ws"+strings.TrimPrefix(s.url(s.pointer), "http"))
 	}
 	if strings.HasPrefix(uri, "ssap://media.controls/") {
-		s.st.Media = append(s.st.Media, uri[strings.LastIndexByte(uri, '/')+1:])
+		action := uri[strings.LastIndexByte(uri, '/')+1:]
+		s.st.Media = append(s.st.Media, action)
+		s.mediaKey(action)
 		return ok()
 	}
 	return fail("404 no such service or method")
@@ -725,6 +742,8 @@ func (s *Sim) says(uri string) []any {
 		"activeStatus", true, "adjustVolume", true, "maxVolume", 100, "muteStatus", s.st.Muted,
 		"volume", s.st.Volume, "mode", "normal", "soundOutput", s.st.SoundOutput)}
 	switch {
+	case uri == mediaInfo:
+		return s.saysPlaying()
 	case strings.HasSuffix(uri, "getForegroundAppInfo"):
 		app := s.st.App
 		if s.st.Power == activeStandby { // a real LG in Quick Start+'s standby has none on screen (#628)
@@ -732,7 +751,7 @@ func (s *Sim) says(uri string) []any {
 		}
 		return []any{"appId", app, "processId", "", "windowId", ""}
 	case strings.HasSuffix(uri, "getPowerState"):
-		return []any{"state", s.st.Power}
+		return []any{"state", s.powerSaid()}
 	case strings.HasSuffix(uri, "registerRemoteKeyboard"):
 		n := len([]rune(s.st.Text))
 		return []any{"currentWidget", simkit.Dict("focus", s.st.Keyboard, "contentType", "text", "cursorPosition", n,
@@ -749,6 +768,19 @@ func (s *Sim) says(uri string) []any {
 
 func subscribed(id any, says []any) *py.Object {
 	return response(id, append([]any{"subscribed", true}, says...)...)
+}
+
+// subscribeLate takes a subscription after this long, if its client is still there.
+func (s *Sim) subscribeLate(late Seconds, sub subscription) {
+	if !s.wait(late) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, connected := s.sockets[sub.ws]; connected {
+		s.subs = append(s.subs, sub)
+		sub.ws.SendJSON(subscribed(sub.id, s.says(sub.uri)))
+	}
 }
 
 // notify tells uri's subscribers what it says now.
@@ -811,17 +843,27 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 		}
 		name := field("name")
 		s.st.Keys = append(s.st.Keys, name)
-		switch name {
-		case "VOLUMEUP":
-			s.setVolume(s.st.Volume + 1)
-		case "VOLUMEDOWN":
-			s.setVolume(s.st.Volume - 1)
-		case "MUTE":
-			s.setMute(!s.st.Muted)
-		case "HOME":
-			s.foreground(homeApp)
-		}
+		s.press(name)
 		return true
+	}
+}
+
+// press does what a button does, whoever pressed it (s.mu held).
+func (s *Sim) press(name string) {
+	s.pressedInYouTube(name)
+	s.pressedOnQuestion(name)
+	if g := s.onLetterGrid(); g != nil {
+		g.press(name)
+	}
+	switch name {
+	case "VOLUMEUP":
+		s.setVolume(s.st.Volume + 1)
+	case "VOLUMEDOWN":
+		s.setVolume(s.st.Volume - 1)
+	case "MUTE":
+		s.setMute(!s.st.Muted)
+	case "HOME":
+		s.foreground(homeApp)
 	}
 }
 
