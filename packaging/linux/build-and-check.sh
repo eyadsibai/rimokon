@@ -26,7 +26,7 @@ export SOURCE_DATE_EPOCH
 
 scratch=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/rimokon-packages.XXXXXX")
 trap 'rm -rf -- "$scratch"' EXIT
-# The executable dispatches on its invocation name, not the release filename.
+# The program runs under no other name than rimokon, and the release's file has a longer one.
 ln -s "$PACKAGE_BINARY" "$scratch/rimokon"
 [[ $("$scratch/rimokon" version) == "Rimokon $tag" ]] || { echo "unexpected release version" >&2; exit 1; }
 # The packager is a build-time tool only, pinned and verified by Go's module

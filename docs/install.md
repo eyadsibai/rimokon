@@ -298,7 +298,7 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
    - **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. If you have `rimokon` there already: `nix profile upgrade rimokon`. In your own flake, change the input's address to that one, and the package `beam-tv` to `rimokon`.
    - **`install.sh`:** in your checkout, run `./install.sh --uninstall` before anything else, so that no old link stays. Then `git remote set-url origin https://github.com/eyadsibai/rimokon.git`, `git pull` and `./install.sh`.
 3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, every other command stops and tells you to do this.
-4. **Run `rimokon doctor`.** It checks your setup.
+4. **Run `rimokon doctor`.** It checks your setup. It also tells you if a systemd unit of your own, or Omarchy's menu, still runs an old command.
 
 **In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names:
 
