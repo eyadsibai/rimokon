@@ -96,7 +96,7 @@ func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan) err
 		if a.Target.Type != "tv" {
 			return runScheduleAction(ctx, d, a)
 		}
-		restore, err := chosenTVEnv(d)
+		restore, err := chosenTVEnv(s, d)
 		if err != nil {
 			return err
 		}
@@ -109,10 +109,14 @@ func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan) err
 }
 
 // chosenTVEnv is onlyScheduledEnv for a TV and somebody who is there: what turns a TV on first does so here
-// too. A timer's environment also holds back a wake packet, which goes to the whole network. The TV is
+// too. A timer's environment also holds back a wake packet, which goes to the whole network. Here that's as the
+// person has it for every command: in the environment, or else in the settings s (exportEnvironment). The TV is
 // pinned, so it isn't looked for either way.
-func chosenTVEnv(d *config.Dict) (func(), error) {
+func chosenTVEnv(s, d *config.Dict) (func(), error) {
 	own := os.Getenv("BEAM_NO_DISCOVERY")
+	if saved := s.Value("BEAM_NO_DISCOVERY"); saved != "" && (own == "" || own == "0") {
+		own = saved
+	}
 	restore, err := onlyScheduledEnv(d, "tv")
 	if err != nil {
 		return nil, err

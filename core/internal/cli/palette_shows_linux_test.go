@@ -80,24 +80,37 @@ func TestPaletteOpensASavedClip(t *testing.T) {
 // What's chosen in the palette may send a wake packet, as its button may, unless the person has turned that
 // off. It keeps to the TV that the row names all the same.
 func TestPaletteMayWakeTheTVItNames(t *testing.T) {
-	sandbox(t, "[tv.den]\nkind='samsung'\nhost='192.0.2.20'\n")
-	t.Setenv("SAMSUNGTV_HOST", "192.0.2.99")
-	s, err := config.Settings()
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, tvs := config.TVs(s)
-	for own, may := range map[string]bool{"0": true, "1": false} {
-		t.Setenv("BEAM_NO_DISCOVERY", own)
-		restore, err := chosenTVEnv(tvs["den"])
+	for _, c := range []struct {
+		own, saved string // in the environment, and in the settings
+		may        bool
+	}{
+		{own: "0", may: true},
+		{own: "1"},
+		{own: "0", saved: "false", may: true},
+		{own: "0", saved: "true"},
+		{own: "1", saved: "false"},
+	} {
+		settings := "[tv.den]\nkind='samsung'\nhost='192.0.2.20'\n"
+		if c.saved != "" {
+			settings += "[discovery]\ndisabled=" + c.saved + "\n"
+		}
+		sandbox(t, settings)
+		t.Setenv("SAMSUNGTV_HOST", "192.0.2.99")
+		t.Setenv("BEAM_NO_DISCOVERY", c.own)
+		s, err := config.Settings()
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := discover.Allowed("192.0.2.255"); got != may || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.20" {
-			t.Errorf("own setting %s: a wake packet may go out: %v; the TV is at %s", own, got, os.Getenv("SAMSUNGTV_HOST"))
+		_, tvs := config.TVs(s)
+		restore, err := chosenTVEnv(s, tvs["den"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := discover.Allowed("192.0.2.255"); got != c.may || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.20" {
+			t.Errorf("%+v: a wake packet may go out: %v; the TV is at %s", c, got, os.Getenv("SAMSUNGTV_HOST"))
 		}
 		restore()
-		if os.Getenv("BEAM_NO_DISCOVERY") != own || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.99" {
+		if os.Getenv("BEAM_NO_DISCOVERY") != c.own || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.99" {
 			t.Errorf("left %q and %q behind", os.Getenv("BEAM_NO_DISCOVERY"), os.Getenv("SAMSUNGTV_HOST"))
 		}
 	}
