@@ -237,6 +237,28 @@ func TestPanelHelpsAnOlderVersionAlong(t *testing.T) {
 	}
 }
 
+// A computer's updates bring a new Rimokon, and not the widget that goes with it: the panel's last row says so, and a
+// terminal renews it. Rimokon is asked when the panel opens, and not each time. Whatever keeps it from telling is no word of that.
+func TestPanelIsOlderThanRimokon(t *testing.T) {
+	const old, row = "  ! widget   on the bar, but older than this Rimokon (0.6.0, and 0.7.0 is out)\n", "Rimokon has a newer widget"
+	den := home(denOn, denOnly, noSpeaker)
+	looks, calls := useDesk(t, map[string]string{"": den, "-widget": old}, []string{"open", "see " + row, "key Escape", "open", "see den", "key Down Down Down Down Down Down Down Down Return"}, "")
+	if l := looks[2]; !l.has("Update") || l.Stops[len(l.Stops)-1] != "renew" {
+		t.Errorf("with a newer one: %+v", l)
+	}
+	if got, want := strings.Count(calls, "omarchy status widget\n"), 1; got != want {
+		t.Errorf("for a panel that opened twice, rimokon was asked %d times, want %d", got, want)
+	}
+	if got, want := asked(calls), []string{"terminal: rimokon omarchy install widget"}; !slices.Equal(got, want) {
+		t.Errorf("asked for %q, want %q", got, want)
+	}
+	for name, statuses := range map[string]map[string]string{"its own": {"": den}, "no answer": {"": den, "-widget": ""}} {
+		if looks, calls := useDesk(t, statuses, []string{"open", "see den", "idle"}, ""); looks[3].has(row) || !strings.Contains(calls, "omarchy status widget\n") {
+			t.Errorf("%s: %+v, after %q", name, looks[3], calls)
+		}
+	}
+}
+
 // The words of the rows under each other begin at the same place, also of the one row that's only to be read.
 func TestRowsLineUp(t *testing.T) {
 	const schedule, display, move = "󰥔", "󰍹", "󰓡"
@@ -344,7 +366,15 @@ func TestKeysDoWhatTheySay(t *testing.T) {
 // asked is what rimokon was asked to do: not how things are, and not whether the remote's window can open.
 func asked(calls string) []string {
 	return slices.DeleteFunc(strings.Split(strings.TrimSpace(calls), "\n"), func(call string) bool {
-		return call == "mpris" || call == "" || strings.HasSuffix(call, "status --json") || strings.HasSuffix(call, "--check") || strings.HasPrefix(call, "log ") || strings.HasPrefix(call, "pressed ")
+		return call == "mpris" || call == "" || strings.HasSuffix(call, "status --json") || strings.HasSuffix(call, "--check") || call == "omarchy status widget" || strings.HasPrefix(call, "log ") || strings.HasPrefix(call, "pressed ") ||
+			strings.HasPrefix(call, "shown: ") || strings.HasPrefix(call, "notified: ")
+	})
+}
+
+// told is what the desktop was given to show: on Omarchy's on-screen display, and in notifications.
+func told(calls string) []string {
+	return slices.DeleteFunc(strings.Split(calls, "\n"), func(call string) bool {
+		return !strings.HasPrefix(call, "shown: ") && !strings.HasPrefix(call, "notified: ")
 	})
 }
 

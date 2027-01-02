@@ -33,7 +33,7 @@ var commandWords = []string{"", "-h", "--help", "help", "version", "--version", 
 	"use", "link", "forget", "status", "explain", "tv", "on", "off", "apps", "sonos", "speaker", "sound-mode", "picture-mode", "vol", "volume", "mute", "unmute",
 	"pipe", "remote", "app", "show", "shows", "close", "input", "key", "notify", "alert", "open", "type", "gridtype", "voice", "shot", "peek",
 	"play", "pause", "stop", "ff", "rew", "pair", "cast", "seek", "videos", "library", "palette", "gui", "screen", "headless", "devmode", "wait-tv", "firewall",
-	"mpris", "mqtt", "menu", "web", "doctor", "agents", "mcp", "youtube", "logs", "log", "adapters", "test-screen", "demo", "message", "present", "move"}
+	"mpris", "mqtt", "menu", "omarchy", "web", "doctor", "agents", "mcp", "youtube", "logs", "log", "adapters", "test-screen", "demo", "message", "present", "move"}
 
 func isCommand(word string) bool {
 	for _, c := range commandWords {
@@ -261,6 +261,9 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 	}
 	if len(words) > 0 && words[0] == "agents" {
 		return b.agents(words[1:]), true
+	}
+	if len(words) > 0 && words[0] == "omarchy" {
+		return b.omarchy(ctx, words[1:]), true
 	}
 	if len(words) > 0 && words[0] == "move" {
 		return b.movePlayback(ctx, words[1:]), true

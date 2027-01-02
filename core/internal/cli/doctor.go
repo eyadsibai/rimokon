@@ -22,6 +22,7 @@ func (b *beam) doctor(ctx context.Context, args []string) int {
 	d.Command = isCommand
 	d.DevMode = b.devModeStatus
 	d.InStandby = inStandby
+	d.Desk = b.deskChecks
 	r := d.Run(ctx)
 	if len(args) == 1 {
 		fmt.Fprintln(b.stdout, r.JSON())

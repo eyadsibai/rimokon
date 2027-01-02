@@ -199,6 +199,7 @@ complete -c rimokon -n __rimokon_needs_command -a mqtt -d 'Share the TVs with Ho
 complete -c rimokon -n __rimokon_needs_command -a mpris -d 'The TV as a media player for media keys'
 complete -c rimokon -n __rimokon_needs_command -a palette -d 'Search saved rooms, apps, shows and scenes on Linux'
 complete -c rimokon -n __rimokon_needs_command -a menu -d 'The TV submenu in the Omarchy menu'
+complete -c rimokon -n __rimokon_needs_command -a omarchy -d 'Rimokon on an Omarchy desktop: the bar, the menu, windows and keys'
 complete -c rimokon -n __rimokon_needs_command -a web -d 'A remote for phones on your network'
 complete -c rimokon -n __rimokon_needs_command -a agents -d 'Install the Rimokon skill for AI agents'
 complete -c rimokon -n __rimokon_needs_command -a mcp -d 'An MCP server, for AI apps to control the TV'
@@ -463,6 +464,10 @@ complete -c rimokon -n '__rimokon_at devmode 1; and __fish_seen_subcommand_from 
 complete -c rimokon -n '__rimokon_at setup' -l yes -d 'Accept the LG renewal timer offer'
 complete -c rimokon -n '__rimokon_at firewall 0' -a remove
 complete -c rimokon -n '__rimokon_at menu 0' -a 'install remove'
+complete -c rimokon -n '__rimokon_at omarchy 0' -a 'install status remove'
+complete -c rimokon -n '__rimokon_at omarchy; and contains -- (__rimokon_args)[2] status install remove' -a 'widget menu windows keys'
+complete -c rimokon -n '__rimokon_at omarchy; and contains -- (__rimokon_args)[2] install remove' -l yes -d 'Without asking'
+complete -c rimokon -n '__rimokon_at omarchy; and contains -- (__rimokon_args)[2] install' -l print -d 'Only show what would change'
 complete -c rimokon -n '__rimokon_at web' -l port -x -d 'Port to listen on'
 complete -c rimokon -n '__rimokon_at web' -l host -x -d 'Address to listen on'
 complete -c rimokon -n '__rimokon_at web' -l new-token -d 'A new link; phones open it again'

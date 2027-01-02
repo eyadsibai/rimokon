@@ -217,6 +217,9 @@ func (h *home) conf() string {
 }
 
 // hasConfig is whether there's a config.
+// has says whether there is such a file.
+func (h *home) has(name string) bool { _, err := os.Stat(h.Path(name)); return err == nil }
+
 func (h *home) hasConfig() bool {
 	_, err := os.Lstat(h.Path(config))
 	return err == nil

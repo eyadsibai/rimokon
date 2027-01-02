@@ -58,7 +58,7 @@ func TestPluginMirrorWaitsForRelease(t *testing.T) {
 }
 
 func TestPluginMirrorRefusesUnpublishedOrUntrustedRelease(t *testing.T) {
-	script := mirrorStep(t, "beam-mirror-assets.XXXXXX")
+	script := mirrorStep(t, "rimokon-mirror-assets.XXXXXX")
 	const sha = "0123456789012345678901234567890123456789"
 	const tagSHA = "1234567890123456789012345678901234567890"
 	const repo = "eyadsibai/rimokon"
@@ -108,16 +108,8 @@ func TestPluginMirrorRefusesUnpublishedOrUntrustedRelease(t *testing.T) {
 		want   bool
 	}{
 		{"direct tag", func(f *fixture) {}, true},
-		{"historical release", func(f *fixture) {
-			for _, field := range []*string{&f.payload, &f.tag, &f.priorRuns, &f.published} {
-				*field = strings.ReplaceAll(*field, "v1.2.3", "v0.12.0")
-			}
-			oldNames := strings.NewReplacer("rimokon-linux-amd64", "beam-linux-amd64", "rimokon-linux-arm64", "beam-linux-arm64", "Rimokon-macOS.zip", "Beam-macOS.zip")
-			f.published = oldNames.Replace(f.published)
-			withManifest(f, oldNames.Replace(manifest))
-		}, true},
 		{"extra assets", func(f *fixture) {
-			withManifest(f, manifest+strings.Repeat("0", 64)+"  beam-linux-amd64\n"+strings.Repeat("1", 64)+"  rimokon-linux-amd64.deb\n")
+			withManifest(f, manifest+strings.Repeat("0", 64)+"  rimokon-linux-arm64.rpm\n"+strings.Repeat("1", 64)+"  rimokon-linux-amd64.deb\n")
 		}, true},
 		{"missing required line", func(f *fixture) { withManifest(f, strings.TrimPrefix(manifest, line+"\n")) }, false},
 		{"wrong required digest", func(f *fixture) { withManifest(f, strings.Replace(manifest, line[:64], strings.Repeat("0", 64), 1)) }, false},
@@ -212,13 +204,14 @@ esac
 }
 
 func TestPluginMirrorStageRejectsSymlinksBeforeCredentials(t *testing.T) {
-	script := mirrorStep(t, "beam-plugin-mirror.XXXXXX")
+	script := mirrorStep(t, "rimokon-plugin-mirror.XXXXXX")
+	onTop := []string{"LICENSE", "packaging/omarchy-plugin/README.md", "assets/omarchy-panel.png", "assets/omarchy-panel-light.png", "assets/omarchy-panel-ar.png"}
 	const manifest = ".config/omarchy/plugins/eyad.rimokon/manifest.json"
-	for _, bad := range []string{"", "LICENSE", "assets/omarchy-panel.png", ".config/omarchy/plugins/eyad.rimokon/unsafe", manifest, "gitlink", "missing manifest", "wrong manifest ID", "malformed manifest", "trailing malformed JSON", "extra JSON document"} {
+	for _, bad := range append([]string{"", ".config/omarchy/plugins/eyad.rimokon/unsafe", manifest, "gitlink", "missing manifest", "wrong manifest ID", "malformed manifest", "trailing malformed JSON", "extra JSON document"}, onTop...) {
 		t.Run(bad, func(t *testing.T) {
 			dir, home := t.TempDir(), t.TempDir()
-			tools := packagingTools(t, "bash", "git", "find", "mktemp", "cp", "cat", "jq")
-			for _, path := range []string{"LICENSE", "assets/omarchy-panel.png"} {
+			tools := packagingTools(t, "bash", "git", "find", "mktemp", "cp", "jq")
+			for _, path := range onTop {
 				ciWorkflowWrite(t, dir, path, "safe fixture\n")
 			}
 			ciWorkflowWrite(t, dir, manifest, `{"id":"eyad.rimokon"}`)

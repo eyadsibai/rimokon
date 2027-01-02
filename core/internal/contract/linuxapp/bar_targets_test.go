@@ -59,7 +59,7 @@ const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" },
   moveSaid: "", moveFailed: false, _volume: -1, _muted: -1, _tvPower: -1, _screenActive: -1, sleepEnd: 0, lastError: "", heldError: "", actionStatus: "", runningLabel: "", actionKind: "",
   _refreshAgain: false, _volumeFor: "", _volumeSpeakerFor: "", _waiting: [], _steps: [], _turn: 0, speakerBrand: "Sonos",
   speakers: [], pickedSpeaker: "", speakerChosen: false, speakerGone: false, setup: { configured: true },
-  logFailure() {}, log() {}, statusFailure() {}, applyStatus() {} };
+  logFailure() {}, log() {}, statusFailure() {}, applyStatus() {}, flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "", summary: "" };
 `)
 	for _, name := range []string{"tvReachable", "canControlTV", "sonosReachable", "speakerMode", "playback", "canPlayPause", "canPlay", "canPause", "standaloneSpeaker", "canControlAudio", "sonosMuted", "hasSonos", "muted", "target", "defaultTv", "canMakeDefault", "targetLabel", "tvOn", "moveTargets"} {
 		m := regexp.MustCompile(`(?m)^  readonly property \S+ ` + name + `: (.*)$`).FindStringSubmatch(src)
@@ -396,6 +396,7 @@ const command = [], volumeErr = { text: "" }, delayedRefresh = { restart() { idl
 const volumeProcess = { running: false }, strings = { t(id) { return id } };
 const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, hasSonos: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _waiting: [], _steps: [], _turn: 0, lastError: "",
   apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, lastLine(text) { return text }, setVolume() { throw Error("there's no level") },
+  flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "",
   holdError(text) { this.lastError = text; said.push(text) }, reason(why) { return why }, dropped() { return "service.keyLate" },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
 let ages = [];   // how old the command was told that its press is

@@ -277,7 +277,7 @@ func TestMenu_EveryRowRunsRimokon(t *testing.T) {
 	h.ForbidTools("beam", "cast", "omarchy", "omarchy-shell")
 	h.Stub("rimokon", `printf 'rimokon %s\n' "$*" >> "$HOME/asked"; echo "what it did"; echo "rimokon: why not" >&2; [ ! -e "$HOME/fails" ]`)
 	h.Stub("omarchy-launch-floating-terminal-with-presentation", `printf 'in a terminal: %s\n' "$*" >> "$HOME/asked"`)
-	h.Stub("notify-send", `printf 'said: %s\n' "$*" >> "$HOME/asked"`)
+	h.Stub("omarchy-notification-send", `printf 'said: %s\n' "$*" >> "$HOME/asked"`)
 	quiet := map[string]string{"tv.remote": "remote --window", "tv.cast": "cast --window", "tv.on": "tv on", "tv.off": "tv off",
 		"tv.screen.extend": "screen extend", "tv.screen.mirror": "screen mirror", "tv.screen.off": "screen off"}
 	terminal := map[string]string{"tv.setup": "setup", "tv.devmode": "devmode status", "tv.firewall": "firewall"}
@@ -308,7 +308,7 @@ func TestMenu_EveryRowRunsRimokon(t *testing.T) {
 	}
 	h.File("fails", "", 0o600)
 	for row, command := range quiet {
-		if got, want := run(row), "rimokon "+command+"\nsaid: -u critical TV rimokon: why not\n"; got != want {
+		if got, want := run(row), "rimokon "+command+"\nsaid: -g 󰔂 -u critical Rimokon why not\n"; got != want {
 			t.Errorf("%s failed: %q, want %q", row, got, want)
 		}
 	}

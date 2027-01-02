@@ -39,7 +39,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"README.md", "or from Beam, as Rimokon was called before", "points people who had Beam to the update steps"},
 	{"docs/install.md", `Rimokon was called Beam until v0\.13\.0`, "says what happened to the name"},
 	{"docs/install.md", "these two are `beam tv off --cancel`|disable --now beam-mpris\\.service|user/beam-mpris\\.service", "what to stop before the update, and a copy to remove after it"},
-	{"docs/install.md", "The old ones run `beam`|The old one runs `beam`", "files for LG's Developer Mode that people copied, and the rows in Omarchy's menu"},
+	{"docs/install.md", "the old ones run `beam`", "the widget and the menu rows that Omarchy still has"},
 	{"docs/install.md", "remove `beam-tv-bin` or `beam-tv`|package `beam-tv` to|`brew uninstall --cask beam`", "the packages people take out"},
 	{"docs/install.md", "turns `beam-tv`, and the menu-bar app `beam`, into `rimokon`|brew migrate --cask eyadsibai/tap/beam|have it as `beam`", "the packages that Homebrew gives the new name"},
 	{"docs/install.md", "(?m)^.*`~/\\.config/beam`, `~/\\.local/state/beam` and `~/\\.cache/beam`.*$", "the folders that settings move renames"},
