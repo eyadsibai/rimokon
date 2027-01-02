@@ -694,6 +694,8 @@ Choose a TV that's on and can play videos over DLNA or Google Cast.
 Rimokon shows the picture for 15 seconds by default. Set `--for` to a
 duration from `5s` to `10m`. Press Ctrl-C or run `message --clear` for the
 same TV to finish early. Clearing when no message is active does nothing.
+Only one message can be on at a time, also with several TVs. Another is
+refused until the first has ended.
 
 If the TV reports standby or its picture is off, or Rimokon can't reach
 the receiver before sending, the command exits with code 3 and tells you
@@ -703,6 +705,10 @@ the TV tells it over HDMI-CEC. If the TV doesn't, the message may turn
 it on. A separate DLNA receiver can't tell whether its display is on.
 Exit 1 can mean the TV received the message but didn't confirm it.
 Check before sending it again.
+
+If the TV stops answering while the message is on it, Rimokon can't know
+whether it's still there. The command says so and exits with code 1, and so
+does `message --clear`. End the message with the TV's remote then.
 
 If another device answers at a saved LG address, Rimokon stops before
 sending the pairing key or the picture. Check the TV's address and run
@@ -740,8 +746,8 @@ If someone turns the TV off while the message is on it, the TV stays off.
 Rimokon doesn't open the previous app again, and a film that `--over`
 paused stays paused at its place. Turn the TV on and run
 `rimokon cast resume` to go on with the film. The film waits for that
-command too if someone starts a video from another phone or computer over
-the message. That video plays on.
+command too if the TV stops answering, or if someone starts a video from
+another phone or computer over the message. That video plays on.
 
 #### Preview a full-screen message
 

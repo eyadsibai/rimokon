@@ -31,6 +31,15 @@ var (
 	errMessageOff    = errors.New("the TV or its picture was turned off, so the film stays paused at its place. To play on: rimokon cast resume")
 )
 
+// unsure is for a TV that's asked about the message at its end, and doesn't say whether it still has it.
+func (m *messageSlot) unsure() error {
+	const unsure = "the TV doesn't say whether the message is still on it"
+	if m.film {
+		return errors.New(unsure + ", so the film stays paused at its place. To play on: rimokon cast resume")
+	}
+	return errors.New(unsure + ". If it is, end it with the TV's remote")
+}
+
 func reserveMessage(dir string, t MessageTarget, over bool) (*messageSlot, func(), error) {
 	slot := &messageSlot{dir: dir, target: t, over: over}
 	unlock, err := (&Service{dir: dir}).claim(0)

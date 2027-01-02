@@ -97,18 +97,27 @@ func ClearMessage(name string) error {
 	conn.SetReadDeadline(time.Now().Add(12 * time.Second))
 	// The caster may need the same port for the next film. Wait for
 	// the old server to close before letting that load go ahead.
-	if _, err := io.Copy(io.Discard, conn); err != nil {
+	left, err := io.ReadAll(conn)
+	if err != nil {
 		return errors.New("couldn't confirm that the message ended; try again in a few seconds")
+	}
+	if len(left) > 0 {
+		return errors.New(string(left))
 	}
 	return nil
 }
 
-func listenForClear(ctx context.Context, dir, name string) (context.Context, func(), error) {
+// listenForClear has ClearMessage end ctx. Whoever calls end says what's left on the TV, if anything: each that
+// cleared the message is told so too.
+func listenForClear(ctx context.Context, dir, name string) (_ context.Context, end func(left error), _ error) {
+	path := messageSocket(dir, name)
 	unlock, err := runtime.Lock(filepath.Join(dir, "show.lock"), 0)
 	if err != nil {
-		return nil, nil, errors.New("a message is already being shown")
+		if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
+			return nil, nil, errors.New("a message is already on this TV. To end it: rimokon -t " + name + " message --clear")
+		}
+		return nil, nil, errors.New("a message is already on another TV. Try again when it has ended")
 	}
-	path := messageSocket(dir, name)
 	if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
 		os.Remove(path)
 	}
@@ -118,15 +127,26 @@ func listenForClear(ctx context.Context, dir, name string) (context.Context, fun
 		return nil, nil, errors.New("couldn't listen for rimokon message --clear")
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	released := make(chan struct{})
+	ended, told := make(chan error, 1), make(chan struct{})
 	go func() {
-		if c, err := l.Accept(); err == nil {
+		defer close(told)
+		var clearing []net.Conn
+		for c, err := l.Accept(); err == nil; c, err = l.Accept() {
 			cancel()
-			<-released
+			clearing = append(clearing, c)
+		}
+		left := <-ended
+		for _, c := range clearing {
+			if left != nil {
+				io.WriteString(c, left.Error())
+			}
 			c.Close()
 		}
 	}()
-	return ctx, sync.OnceFunc(func() { l.Close(); cancel(); close(released); unlock() }), nil
+	var once sync.Once
+	return ctx, func(left error) {
+		once.Do(func() { l.Close(); cancel(); ended <- left; <-told; unlock() })
+	}, nil
 }
 
 // notOn is why the message isn't on the TV: somebody else's video came instead, or what else is known.
@@ -151,7 +171,8 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	if err != nil {
 		return err
 	}
-	defer end()
+	var left error
+	defer func() { end(left) }()
 	defer func() {
 		if ctx.Err() == nil && errors.Is(err, context.Canceled) {
 			err = nil
@@ -205,7 +226,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	}
 	resume, off := true, false
 	defer func() {
-		end()
+		end(left)
 		if e := hold.finish(resume, off); e != nil && !errors.Is(err, ErrMessageStandby) {
 			err = e
 		}
@@ -243,6 +264,8 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	if hold.film {
 		foreground.Restore = nil
 	}
+	never := false // the TV hasn't had the message: it refused it, or the command was ended first
+	fails := func(why error) { err, left = why, why }
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(show), 20*time.Second)
 		defer cancel()
@@ -251,10 +274,16 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 			foreground = ScreenForeground{}
 		}
 		own, restore, check := confirmScreen(cleanup, r, foreground, apps)
+		// Nothing to clear. The film's return looks by itself for a video that somebody else has started.
+		if !own && (never || off && errors.Is(check, errScreenUncertain)) {
+			return
+		}
 		if !own || check != nil {
 			resume = false
-			if check != nil && !errors.Is(check, errScreenFinished) {
-				err = check
+			if errors.Is(check, errScreenUncertain) {
+				fails(hold.unsure())
+			} else if check != nil && !errors.Is(check, errScreenFinished) {
+				fails(check)
 			}
 		}
 		if !own {
@@ -263,18 +292,19 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		if stop := r.stop(cleanup); stop != nil {
 			resume = false
 			if !errors.Is(stop, errScreenSuperseded) && !errors.Is(stop, errScreenFinished) {
-				err = errors.New("couldn't stop the message on the TV")
+				fails(errors.New("couldn't stop the message on the TV"))
 			}
 			return
 		}
 		if restore && foreground.Restore(cleanup) != nil {
-			err = errors.New("couldn't restore the previous app or input")
+			fails(errors.New("couldn't restore the previous app or input"))
 		}
 	}()
 	load, cancel := context.WithTimeout(show, loadWait)
 	defer cancel()
 	hold.url = base + sent.FilePath()
 	if err := r.load(load, "Rimokon", hold.url); err != nil {
+		never = !errors.Is(err, errScreenUncertain) && !errors.Is(err, errScreenSuperseded)
 		if show.Err() != nil {
 			return show.Err()
 		}

@@ -311,13 +311,13 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 			tv := contract.NewSim(t, func() (contract.Simulator, error) {
 				return castsim.Start(castsim.Options{Host: host})
 			})
-			// Only PAUSE loses the receiver. A failing cleanup STOP could
-			// otherwise mask a wrong exit code from PAUSE.
+			// Only PAUSE loses the receiver, to somebody else's video. A failing
+			// cleanup STOP could otherwise mask a wrong exit code from PAUSE.
 			tv.Set(map[string]any{"foreign_control_reply": "PAUSE"})
 			r := h.Beam("message", "Dinner")
 			var st struct{ Messages []struct{ Type string } }
 			tv.State(&st)
-			if r.Code != 1 || !strings.Contains(r.Err, "couldn't hold the message") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "PAUSE" }) {
+			if r.Code != 1 || !strings.HasSuffix(r.Err, "another video came on before the message appeared\n") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "PAUSE" }) {
 				t.Fatalf("after sending: %+v, actions %v", r, st.Messages)
 			}
 		})

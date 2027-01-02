@@ -77,7 +77,8 @@ type Sim struct {
 	holdLoadReply                                                                         bool
 	heldLoads                                                                             map[*connection]heldLoadReply
 	foreignControlReply                                                                   string  // one-shot collision on the selected media command
-	slowPause, slowStop                                                                   float64 // seconds from taking a PAUSE or STOP to doing it
+	slowLaunch, slowPause, slowStop                                                       float64 // seconds from taking a LAUNCH, PAUSE or STOP to doing it
+	refuseLoads                                                                           int     // it refuses so many more videos (refuseLoad: every one)
 	standbyAfter                                                                          int     // its TV goes to standby once it has said its status so often (0: never)
 	noCEC                                                                                 bool    // its TV says nothing over HDMI-CEC, so it says neither isActiveInput nor isStandBy
 }
@@ -272,7 +273,7 @@ func (s *Sim) resetLocked() {
 	s.ignoreMediaStatus = false
 	s.holdLoadReply, s.heldLoads = false, nil
 	s.foreignControlReply = ""
-	s.slowPause, s.slowStop, s.standbyAfter, s.noCEC = 0, 0, 0, false
+	s.slowLaunch, s.slowPause, s.slowStop, s.refuseLoads, s.standbyAfter, s.noCEC = 0, 0, 0, 0, 0, false
 	s.clearLocked()
 }
 

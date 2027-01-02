@@ -15,11 +15,16 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-func (f *fixture) showMessage() *contract.Process {
+func (f *fixture) drawsMessages() {
 	f.t.Helper()
 	ff, err := message.FFmpeg(context.Background())
 	contract.Need(f.t, err == nil, "message needs FFmpeg")
 	f.Stub("ffmpeg", "exec "+py.ShellQuote(ff)+` "$@"`)
+}
+
+func (f *fixture) showMessage() *contract.Process {
+	f.t.Helper()
+	f.drawsMessages()
 	p := f.Start("message", "--over", "--for", "1m", "Dinner")
 	f.Within(25*time.Second, "message", func() bool { return p.Ended() || strings.Contains(p.Out(), "Showing message") })
 	if p.Ended() {

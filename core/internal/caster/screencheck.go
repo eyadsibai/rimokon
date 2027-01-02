@@ -188,8 +188,10 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			}
 			// LG's Play can answer with an error while playback starts, so
 			// inspect the transport state before declaring it failed.
-			p.Play(ctx, 60*time.Second)
-			return ctx.Err()
+			if p.Play(ctx, 60*time.Second); ctx.Err() != nil {
+				return errScreenUncertain // it may play by now
+			}
+			return nil
 		},
 		state: func(ctx context.Context) (string, float64, bool) {
 			state := p.State(ctx)

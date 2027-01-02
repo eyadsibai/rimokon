@@ -29,6 +29,8 @@ type OwnedVideo struct {
 // handle. It uses the same media receiver and LOAD payload as an ordinary cast.
 // After LOAD starts, a caller cancellation still allows its bounded reply to
 // establish ownership for cleanup. A handle may accompany the cancellation.
+// Without a reply the error is ErrOwnedMediaUnconfirmed; with any other but
+// ErrOwnedMediaReplaced, the video isn't on the device.
 func (s *Session) LoadOwnedVideo(ctx context.Context, url, title string) (*OwnedVideo, error) {
 	deadline := time.Now().Add(45 * time.Second)
 	launch, cancel := context.WithDeadline(ctx, deadline)
@@ -54,11 +56,11 @@ func (s *Session) LoadOwnedVideo(ctx context.Context, url, title string) (*Owned
 	defer finish()
 	media, err := c.LoadOwned(loading, app, castv2.Video{URL: url, Mime: "video/mp4", Title: title})
 	if err != nil {
-		if ctx.Err() != nil {
-			return nil, ctx.Err()
+		if !errors.As(err, new(castv2.RefusedError)) && !errors.Is(err, ErrOwnedMediaReplaced) {
+			err = ErrOwnedMediaUnconfirmed // no answer: it may play
 		}
-		if errors.As(err, new(castv2.TimeoutError)) {
-			return nil, ErrOwnedMediaUnconfirmed
+		if ctx.Err() != nil {
+			err = errors.Join(ctx.Err(), err)
 		}
 		return nil, err
 	}

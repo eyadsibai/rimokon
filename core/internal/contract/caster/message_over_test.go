@@ -4,8 +4,10 @@ package caster
 
 import (
 	"strings"
+	"sync"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
@@ -125,5 +127,90 @@ func TestMessageOverAFilmInterrupted(t *testing.T) {
 				tv.goesOn()
 			})
 		}
+	}
+}
+
+// Ended as the TV is being given the message, which it then never gets: the film plays on all the same.
+func TestMessageOverAFilmEndedBeforeTheTVHasIt(t *testing.T) {
+	for _, how := range []string{"Ctrl-C", "--clear"} {
+		t.Run(how, func(t *testing.T) {
+			tv := filmOn(t, "dlna")
+			tv.drawsMessages()
+			stopped, asked := make(chan struct{}), make(chan struct{})
+			var first, then sync.Once
+			answer := func() { then.Do(func() { close(asked) }) }
+			t.Cleanup(answer)
+			hook := func(action string) { // it takes its time over the Stop before the message
+				switch action {
+				case "Stop":
+					first.Do(func() { close(stopped); <-asked })
+				case "GetMediaInfo":
+					select {
+					case <-stopped:
+						answer()
+					default:
+					}
+				}
+			}
+			tv.fixture.onSOAP.Store(&hook)
+			p := tv.Start("message", "--over", "--for", "1m", "Dinner")
+			tv.Within(30*time.Second, "the message's turn", func() bool {
+				select {
+				case <-stopped:
+					return true
+				default:
+					return p.Ended()
+				}
+			})
+			if p.Ended() {
+				t.Fatalf("%+v", p.Wait())
+			}
+			code := 0
+			if how == "Ctrl-C" {
+				code = -int(syscall.SIGINT)
+				p.Signal(syscall.SIGINT)
+			} else {
+				tv.Beam("message", "--clear").Want(0, "", "")
+			}
+			if r := p.Wait(); r.Code != code || r.Out != "" || r.Err != "" {
+				t.Errorf("%+v, not exit %d", r, code)
+			}
+			tv.goesOn()
+		})
+	}
+}
+
+// The TV goes away while the message is on it: the film stays paused at its place, and whoever ends the message
+// is told so.
+func TestMessageOverAFilmWhoseTVGoesAway(t *testing.T) {
+	tv := filmOn(t, "dlna")
+	p := tv.showMessage()
+	must(t, tv.tv.Close())
+	const says = "the TV doesn't say whether the message is still on it, so the film stays paused at its place. To play on: rimokon cast resume\n"
+	if r := tv.Beam("message", "--clear"); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("the message: %+v", r)
+	}
+	if st := tv.status(); st["state"] != "paused" || st["src"] != tv.film || !inRange(st["position"], 200, 220) {
+		t.Errorf("the film isn't paused at its place: %v", st)
+	}
+}
+
+// A Cast device that refuses the message plays the film on: nobody else has put a video in its place.
+func TestMessageOverAFilmThatACastDeviceRefuses(t *testing.T) {
+	f, sim := newCastFixture(t)
+	film := f.video("film.mp4", nil, nil)
+	f.play(film)
+	f.ok("seek", "200")
+	f.Until("the film at 200", func() bool { return inRange(f.status()["position"], 200, 215) })
+	f.drawsMessages()
+	sim.Set(object{"refuse_loads": 1})
+	if r := f.Beam("message", "--over", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
+		t.Errorf("%+v", r)
+	}
+	if st := f.until(object{"state": "playing", "src": film}); !inRange(st["position"], 200, 230) {
+		t.Errorf("the film goes on at %v", st["position"])
 	}
 }

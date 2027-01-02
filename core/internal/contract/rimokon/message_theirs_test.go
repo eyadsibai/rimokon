@@ -25,6 +25,18 @@ func dlnaMessageHome(t *testing.T) (*contract.Home, *dlnasim.Sim) {
 	return h, tv
 }
 
+// sincePlay is what a TV was told to do after it was last told to play a video. Questions don't count.
+func sincePlay(actions []string) (told []string) {
+	for _, action := range actions {
+		if action == "Play" {
+			told = nil
+		} else if !strings.HasPrefix(action, "Get") {
+			told = append(told, action)
+		}
+	}
+	return told
+}
+
 // ends finishes a message that's up, and says how the command has to end then.
 func ends(h *contract.Home, p *contract.Process, how string) (code int) {
 	if how == "Ctrl-C" {
@@ -67,7 +79,7 @@ func TestMessageLeavesAnothersVideoAlone(t *testing.T) {
 				if r := p.Wait(); r.Code != code || r.Err != "" {
 					t.Errorf("%+v, not exit %d", r, code)
 				}
-				if url, state, actions, launches := on(); url != theirs || state != "PLAYING" || slices.Contains(actions, "Stop") || launches != 0 {
+				if url, state, actions, launches := on(); url != theirs || state != "PLAYING" || len(sincePlay(actions)) != 0 || launches != 0 {
 					t.Errorf("theirs isn't left alone: %s %s, %v, %d apps opened", url, state, actions, launches)
 				}
 			})
@@ -92,21 +104,22 @@ func TestMessageIsReplacedWhileItLoads(t *testing.T) {
 	if r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, "another video came on before the message appeared\n") {
 		t.Errorf("%+v", r)
 	}
-	if st := tv.State(); st.URI != theirs || st.State != "PLAYING" || slices.Contains(st.Actions, "Pause") || slices.Contains(st.Actions, "Stop") {
+	if st := tv.State(); st.URI != theirs || st.State != "PLAYING" || len(sincePlay(st.Actions)) != 0 {
 		t.Errorf("theirs isn't left alone: %s %s, %v", st.URI, st.State, st.Actions)
 	}
 }
 
-// Ctrl-C takes the message off a Cast device, also when the device takes it only after that.
+// Ctrl-C takes the message off a Cast device, also when the device takes it only after that. One that's still
+// starting the app for it never gets it, and that's no error.
 func TestMessageCastInterrupt(t *testing.T) {
-	for _, phase := range []string{"loading", "showing", "theirs"} {
+	for _, phase := range []string{"starting its app", "loading", "showing", "theirs"} {
 		t.Run(phase, func(t *testing.T) {
 			h, tv := castMessageHome(t, "chromecast")
 			messageRenderer(t, h)
-			tv.Set(map[string]any{"hold_load_reply": phase == "loading"})
+			tv.Set(map[string]any{"hold_load_reply": phase == "loading", "slow_launch": map[string]int{"starting its app": 600}[phase]})
 			p := h.Start("message", "--for", "10m", "Dinner")
-			if phase == "loading" {
-				h.Within(30*time.Second, "the load", func() bool { return p.Ended() || slices.Contains(seen(tv).touched(), "LOAD") })
+			if upTo := map[string]string{"starting its app": "LAUNCH", "loading": "LOAD"}[phase]; upTo != "" {
+				h.Within(30*time.Second, upTo, func() bool { return p.Ended() || slices.Contains(seen(tv).touched(), upTo) })
 			} else {
 				waitScreen(t, h, p, "Showing message")
 			}
@@ -120,7 +133,11 @@ func TestMessageCastInterrupt(t *testing.T) {
 			}
 			st := seen(tv)
 			sent := st.touched()
-			if phase == "theirs" {
+			if phase == "starting its app" {
+				if fmt.Sprint(sent) != "[LAUNCH]" {
+					t.Errorf("sent %v", sent)
+				}
+			} else if phase == "theirs" {
 				if st.Media.State != "PLAYING" || fmt.Sprint(sent) != "[LAUNCH LOAD PAUSE]" {
 					t.Errorf("theirs isn't left alone: %s, sent %v", st.Media.State, sent)
 				}
