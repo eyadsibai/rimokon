@@ -212,6 +212,7 @@ type Sim struct {
 	pairEnded func(attempt int)
 	clientCAs *x509.CertPool // the CAs its certificate requests name (nil: none)
 	t0        time.Time
+	later     []lateMessage // what broadcastIn hasn't sent yet, the first due first
 	closed    bool
 	wg        sync.WaitGroup
 
@@ -775,11 +776,27 @@ func (s *Sim) broadcastIn(wait time.Duration, msg []byte) {
 		s.broadcast(msg)
 		return
 	}
+	// Timers for about the same time may end in any order, and a TV never says an older level last: so each of them
+	// sends what's due first.
+	due := time.Now().Add(wait)
+	at := len(s.later)
+	for at > 0 && s.later[at-1].due.After(due) {
+		at--
+	}
+	s.later = slices.Insert(s.later, at, lateMessage{due, msg})
 	time.AfterFunc(wait, func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		s.broadcast(msg)
+		first := s.later[0]
+		s.later = s.later[1:]
+		s.broadcast(first.msg)
 	})
+}
+
+// lateMessage is one that the TV sends only later.
+type lateMessage struct {
+	due time.Time
+	msg []byte
 }
 
 func (s *Sim) volumeMessage() []byte {

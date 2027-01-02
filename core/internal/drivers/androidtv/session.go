@@ -320,19 +320,26 @@ func (s *session) setLevel(ctx context.Context, to int, limited bool) (int, erro
 		if n < 0 {
 			k, n, goal = remotev2.KeyVolumeDown, -n, max(level+n*step, 0)
 		}
-		for range n {
+		sent, from := 0, level
+		for sent < n {
 			if err := allowed(); err != nil {
 				return 0, err
 			}
 			if err := s.send(k); err != nil {
 				return 0, err
 			}
+			sent++
 			sleep(ctx, stepGap)
 			if ctx.Err() != nil { // no more waits: don't rush the rest of the keys out
 				return 0, ctx.Err()
 			}
+			if s.r.State().Volume.Level > max(from, from+sent*step) { // a key goes further than it seemed: too loud, with the rest
+				break
+			}
 		}
-		level = s.landed(ctx, goal, answer)
+		if level = s.landed(ctx, goal, answer); sent < n {
+			step = max(step, (level-from+sent-1)/sent)
+		}
 	}
 	return level, nil
 }

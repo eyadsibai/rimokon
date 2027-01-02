@@ -1168,6 +1168,21 @@ func TestVolumeKeysThatGoFurther(t *testing.T) {
 	}
 }
 
+// A TV that says each level on the way, with a pause after the first: one key seems to go up by 1, and goes up by 10.
+// As many keys as would be right for 1 are far too many: no more go out once the TV says that it's further.
+func TestVolumeKeysThatGoFurtherThanTheySeem(t *testing.T) {
+	sim, d := aTV(t, nil)
+	set(t, sim, map[string]any{"volume": 20, "volume_step": 10, "volume_glide": true})
+	reportQuiet, stepGap, roundWait = 10*time.Millisecond, 60*time.Millisecond, 400*time.Millisecond
+	s := open(t, d)
+	defer s.Close()
+	waitVolume(t, s)
+	got, err := s.SetLevel(bg, 90)
+	if at, n := *sim.State().Volume, len(pressed(sim)); got != at || err != nil || at > 90 || n > 7 {
+		t.Errorf("it says %d (%v); the TV is at %d after %d keys, want 90 at most and 7 keys", got, err, at, n)
+	}
+}
+
 // A TV whose sound comes from a receiver may take the keys and never say another level. It isn't turned up blindly.
 func TestVolumeKeysThatNothingIsSaidOf(t *testing.T) {
 	sim, d := aTV(t, nil)

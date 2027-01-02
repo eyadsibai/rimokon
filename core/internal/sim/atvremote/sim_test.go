@@ -843,6 +843,26 @@ func TestVolumeKeysStepGlideAndDelay(t *testing.T) {
 	c.expect("the volume after a step down", setVolume(25, 100, false))
 }
 
+// Many keys at once: the TV says each level later, and in order.
+func TestLateLevelsComeInOrder(t *testing.T) {
+	s := start(t)
+	cert := clientCert(t)
+	pair(t, s, cert)
+	c := connect(t, s, cert)
+	for range 3 { // power, app, volume
+		c.read()
+	}
+	if err := s.Set(map[string]json.RawMessage{"volume_delay": json.RawMessage("0.05")}); err != nil {
+		t.Fatal(err)
+	}
+	for range 40 {
+		s.key(Key{Code: keyVolumeUp})
+	}
+	for level := 26; level <= 65; level++ {
+		c.expect("the next level", setVolume(level, 100, false))
+	}
+}
+
 // A TV that says its app late says its power and its volume at once. One that went to standby meanwhile
 // has no app to say.
 func TestTheAppComesLate(t *testing.T) {
