@@ -27,6 +27,9 @@ func (h *Home) Away(more ...string) {
 	h.ConfigTOML(strings.TrimRight(string(saved), "\n") + "\nremote = true\n" + strings.Join(append(more, ""), "\n"))
 }
 
+// SomebodyThere is said before a TV away from home is paired, at any other time by nobody.
+const SomebodyThere = "Somebody has to be at the TV: it asks there before it lets this computer in, or shows a code to type here.\n"
+
 // HomeAndAway runs do for a device at home, and for the same one away from home (Away).
 func HomeAndAway(t *testing.T, do func(t *testing.T, away bool)) {
 	for name, away := range map[string]bool{"at home": false, "away": true} {

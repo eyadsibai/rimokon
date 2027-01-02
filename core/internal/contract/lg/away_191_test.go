@@ -41,6 +41,13 @@ func TestAway_WhatElseTurnsATVOn(t *testing.T) {
 	h.Beam("notify", "--wake", "hello").WantMatch(3, "", relay)
 }
 
+// A TV asks on its own screen whether to let this computer in, and nobody here sees that.
+func TestAway_Pair(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.Beam("pair").Want(0, "paired.\n", contract.SomebodyThere+prompt)
+}
+
 // An answer that comes too late from a TV at home is waited for from one that isn't.
 func TestAway_ALongWay(t *testing.T) {
 	for _, tc := range []struct {

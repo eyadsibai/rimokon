@@ -29,6 +29,14 @@ func TestAway_On(t *testing.T) {
 	}
 }
 
+// The code is on the TV's screen, and nobody here sees it.
+func TestAway_Pair(t *testing.T) {
+	h := newPairedTV(t, atvremote.Options{})
+	h.sim.Set(to{"clear": true})
+	h.Away()
+	h.pair(nil, nil, "pair").Want(0, prompt+"paired.\n", contract.SomebodyThere)
+}
+
 // An answer that comes too late from a TV at home, which has 4 s for a status, is waited for from one that
 // isn't.
 func TestAway_ALongWay(t *testing.T) {

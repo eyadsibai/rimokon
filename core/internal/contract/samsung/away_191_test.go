@@ -30,6 +30,15 @@ func TestAway_On(t *testing.T) {
 	}
 }
 
+// A TV asks on its own screen whether to let this computer in, and nobody here sees that: at the address that's
+// saved, and at one that's given.
+func TestAway_Pair(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.Beam("pair").Want(0, prompt+"paired.\n", contract.SomebodyThere)
+	h.Beam("pair", h.host).WantMatch(0, `(?s).*\n`, contract.SomebodyThere)
+}
+
 // An answer that comes too late from a TV at home, which has 3 s, is waited for from one that isn't.
 func TestAway_ALongWay(t *testing.T) {
 	const late = 4500 * time.Millisecond

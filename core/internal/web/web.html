@@ -235,7 +235,7 @@ header{display:flex;align-items:center;gap:12px}
     </div>
     <div class="results" id="results" hidden></div>
   </section>
-  <p class="muted" id="foot">Rimokon</p>
+  <p class="muted" id="foot" dir="auto">Rimokon</p>
 </main>
 <div id="toast" role="status" dir="auto" hidden></div>
 <script>
@@ -841,6 +841,12 @@ const opensApp = (t) => linkKind(t) === "youtube" && state?.tv?.can_youtube !== 
 // A link is never typed into the TV (it would land in its search history): Play link instead
 // nor searched for on the TV (a link isn't words to search: it plays)
 let canType = false, canTvSearch = false;
+// A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link
+// by itself.
+const away = {
+  en: "This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.",
+  ar: "هذا التلفاز على شبكة أخرى، لذلك لا يستطيع هذا الحاسوب بث الملفات إليه. الرابط المباشر إلى فيديو يعمل، وكذلك تطبيقات التلفاز نفسه.",
+};
 function syncTextButtons() {
   const link = isLink($("text").value);
   $("do-link").hidden = demo || !link;
@@ -857,8 +863,9 @@ function showAbilities(s, speaker, apps) {
   canTvSearch = tv.can_youtube_search === true;
   syncTextButtons();
   $("apps-card").hidden = speaker || !(apps.length || (s.shows || []).length);
-  $("type-card").hidden = speaker || tv.can_cast === false && !canType;   // it's for links too
-  $("foot").textContent = tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name} TV; a YouTube link opens in its own app.` :
+  $("type-card").hidden = speaker || tv.can_cast === false && !canType && !tv.can_link;   // it's for links too
+  $("foot").textContent = tv.can_link ? away[globalThis.navigator?.language?.split("-")[0]] || away.en :
+    tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name} TV; a YouTube link opens in its own app.` :
     tv.can_cast === false ? `This TV is controlled over ${tv.kind_name}: power, volume and the keys it accepts.` :
     tv.can_keys === false ? "This TV takes casting only." :
     tv.can_type === false ? `Typing and search aren't available on ${tv.kind_name} TVs.` : "";

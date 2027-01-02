@@ -3,10 +3,13 @@
 package setup
 
 import (
+	"encoding/json"
 	"image"
 	"image/png"
+	"maps"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -82,6 +85,53 @@ func TestAwayNothingIsMadeForATVThatCantFetchIt(t *testing.T) {
 	h.write(awayTV("lg", contract.LabTailnet) + "[tv.hall]\nkind = 'dlna'\nhost = '192.0.2.9'\n")
 	if r := h.lab.Beam(h.online(), nil, "present", "hall,den", h.Path("photos")); r.Code != 1 || !strings.Contains(r.Err, ": den: this TV uses a remote route") || made() {
 		t.Errorf("two TVs: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+	}
+}
+
+// What can't be cast to from here says so in the list of TVs too, where a page finds the others; and what's
+// left for it. A router at home may carry a tunnel's packets back, which the owner says.
+func TestAwayTVsInTheStatus(t *testing.T) {
+	h := newHome(t)
+	h.Stub("avahi-resolve", "exit 1")
+	h.Stub("tv-screen", "exit 1")
+	h.write("default = 'home'\n" +
+		"[tv.home]\nkind = 'lg'\nhost = '" + lgIP + "'\n" +
+		"[tv.tailnet]\nkind = 'lg'\nhost = '" + contract.LabTailnet + "'\n" +
+		"[tv.vpn]\nkind = 'samsung'\nhost = '" + contract.LabVPN + "'\n" +
+		"[tv.said]\nkind = 'chromecast'\nhost = '192.0.2.11'\nremote = true\n" +
+		"[tv.routed]\nkind = 'lg'\nhost = '192.0.2.130'\nremote = false\n" +
+		"[tv.stick]\nkind = 'roku'\nhost = '" + contract.LabVPN + "'\n")
+	lists := map[string]bool{"home": true, "tailnet": false, "vpn": false, "said": false, "routed": true, "stick": false}
+	yes, no := true, false
+	for name, want := range map[string]struct {
+		via     string
+		canLink *bool // only said of one that's away
+	}{"home": {}, "tailnet": {"tailscale", &yes}, "vpn": {"routed", &yes}, "said": {"routed", &yes}, "routed": {}, "stick": {"routed", &no}} {
+		r := h.lab.Beam(h.online(), nil, "-t", name, "status", "--json")
+		var said struct {
+			TV struct {
+				Via     string
+				CanCast bool  `json:"can_cast"`
+				CanLink *bool `json:"can_link"`
+			}
+			TVs []struct {
+				ID      string
+				CanCast bool `json:"can_cast"`
+			}
+		}
+		if err := json.Unmarshal([]byte(r.Out), &said); r.Code != 0 || err != nil {
+			t.Fatalf("%s: exit %d, stdout %q, stderr %q: %v", name, r.Code, r.Out, r.Err, err)
+		}
+		if said.TV.Via != want.via || said.TV.CanCast != lists[name] || !reflect.DeepEqual(said.TV.CanLink, want.canLink) {
+			t.Errorf("%s: %+v", name, said.TV)
+		}
+		got := map[string]bool{}
+		for _, tv := range said.TVs {
+			got[tv.ID] = tv.CanCast
+		}
+		if !maps.Equal(got, lists) {
+			t.Errorf("%s: the TVs that can be cast to: %v, want %v", name, got, lists)
+		}
 	}
 }
 
