@@ -310,8 +310,8 @@ func TestKeys_RawCodes(t *testing.T) {
 
 func TestKeys_ABadNameSendsNothing(t *testing.T) {
 	h := newTV(t, "auto")
-	h.Beam("key", "up", "netflix").Want(1, "", noKey("netflix"))
-	h.Beam("key", "0x100").Want(1, "", noKey("0x100"))
+	h.Beam("key", "up", "netflix").Want(2, "", noKey("netflix"))
+	h.Beam("key", "0x100").Want(2, "", noKey("0x100"))
 	h.wantUntouched()
 }
 

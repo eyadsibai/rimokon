@@ -114,6 +114,18 @@ func TestWordsAsThePythonCast(t *testing.T) {
 			want = strings.Replace(want, "\n\n  cast play <file|dir|url>...", "\n\n  rimokon cast --plan [--json] <file> [--to A,B | --all]\n                                  preview media playback decisions offline\n\n  cast play <file|dir|url>...", 1)
 		}
 		want = strings.Replace(want, "cast: no videos in", "cast: no videos or music in", 1)
+		if len(args) > 0 { // a mistake in the words: the command's own usage, exit 2, and a word too many is one
+			usage := map[string]string{"seek": "seek <secs|M:SS|H:MM:SS|+N|-N>", "jump": "jump <n>", "remove": "remove <n>", "move": "move <from> <to>"}[args[0]]
+			want = strings.Replace(want, "cast: usage: see cast --help", "cast: usage: cast "+usage, 1)
+			if !slices.Contains(args, "--json") && len(args) == 2 && args[1] == "x" && args[0] != "help" {
+				want = "cast: usage: cast " + map[string]string{"status": "status [--json]", "quit": "quit"}[args[0]] + "\nexit 1"
+			}
+			for _, mistake := range []string{"usage: ", "unknown ", "--to ", "no TV called ", "a broadcast plays "} {
+				if strings.HasPrefix(want, "cast: "+mistake) {
+					want = strings.Replace(want, "\nexit 1", "\nexit 2", 1)
+				}
+			}
+		}
 		if got != want {
 			t.Errorf("cast %q %q %q\nGo:     %s\nPython: %s", args, env, stdin, got, want)
 		}

@@ -188,7 +188,7 @@ func TestSonosCommand_NotASonos(t *testing.T) {
 	h := newHome(t)
 	h.configured("den", h.speakerLines())
 	for _, args := range [][]string{{"volume"}, {"playback"}, {"play"}, {}} {
-		h.fails(notSonos, append([]string{"sonos"}, args...)...)
+		h.failsWith(2, notSonos, append([]string{"sonos"}, args...)...)
 	}
 	want(t, "the HEOS calls", calls(h.heos), []string{})
 }
@@ -219,7 +219,7 @@ func TestSonosCommand_NoneSetUp(t *testing.T) {
 func TestSonosCommand_WhichSpeaker(t *testing.T) {
 	h := newHome(t)
 	h.configured("", h.speakerLines())
-	h.fails("beam: which speaker? rimokon -s <name> ... (arc, den, study, upstairs)\n", "sonos", "volume")
+	h.failsWith(2, "beam: which speaker? rimokon -s <name> ... (arc, den, study, upstairs)\n", "sonos", "volume")
 	h.ok("25\n", "-s", "arc", "sonos", "volume")
 }
 
