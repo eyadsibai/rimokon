@@ -258,3 +258,6 @@ func askFor(ctx context.Context, command func(context.Context, ...string) *exec.
 	fmt.Fprintf(stderr, "%s: %s didn't switch to %s (the app answered %q for %q)\n", naming.Command(), what, device.Name, reply.Result, on)
 	return 1
 }
+
+// IsScene says whether a word runs one of the user's scenes, which the windows have buttons for (qthost).
+func IsScene(word string) bool { return !isCommand(word) && safeScene(word) }

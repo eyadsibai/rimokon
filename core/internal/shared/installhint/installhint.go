@@ -149,6 +149,15 @@ var (
 	WebOSDevManager = Commands{
 		Help: "Download and open the app from https://github.com/webosbrew/dev-manager-desktop/releases/latest. To launch it with Rimokon, put webos-dev-manager or dev-manager-desktop on your PATH",
 	}
+	// Qt is what the windows need where Quickshell isn't: Qt 6's qml command and the modules they use. Debian and Ubuntu
+	// have each in a package of its own; the .deb recommends them, and CI runs the windows with these alone.
+	Qt = Commands{
+		Arch: "sudo pacman -S qt6-declarative qt6-websockets",
+		Debian: "sudo apt install qml-qt6 qml6-module-qtquick qml6-module-qtquick-window qml6-module-qtquick-controls " +
+			"qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtqml-workerscript qml6-module-qtwebsockets qt6-wayland",
+		Fedora: "sudo dnf install qt6-qtdeclarative-devel qt6-qtwebsockets-devel",
+		Help:   "install Qt 6's qml command, with Qt Quick, its Controls and its Layouts, and Qt WebSockets",
+	}
 )
 
 // SunshineHint uses Homebrew where the distro has no recipe and brew is available.
@@ -174,6 +183,17 @@ func newerThan(version string, major int) bool {
 	number, _, _ := strings.Cut(version, ".")
 	n, err := strconv.Atoi(number)
 	return err == nil && n > major
+}
+
+// QtHint says how to get all of Qt that the remote and caster windows need without Quickshell.
+func QtHint() string { return qtHint(readRelease(releasePaths)) }
+
+func qtHint(release string) string {
+	all := Qt
+	if fields := releaseFields(release); fields["ID"] == "ubuntu" && fields["VERSION_ID"] == "22.04" {
+		all.Debian += " qt6-qpa-plugins" // for X11. In later releases Qt itself has that
+	}
+	return all.forSystem(linuxSystem(release))
 }
 
 // QuickshellHint says how to get Quickshell, which the remote and caster windows need, with the Qt

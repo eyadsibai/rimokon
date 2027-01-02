@@ -52,7 +52,7 @@ func TestUnknownHostHint(t *testing.T) {
 }
 
 func TestMacHintsNeverSuggestPacman(t *testing.T) {
-	for _, commands := range []Commands{ADB, CEC, MPV, FFmpeg, YTDLP, sunshine, Hyprland, WebOSDevManager} {
+	for _, commands := range []Commands{ADB, CEC, MPV, FFmpeg, YTDLP, sunshine, Hyprland, WebOSDevManager, Qt} {
 		if got := commands.forSystem(macOS); got == "" || strings.Contains(got, "pacman") {
 			t.Errorf("macOS hint: %q", got)
 		}
@@ -135,5 +135,20 @@ func TestQuickshellHintGoesByTheRelease(t *testing.T) {
 				t.Errorf("%q doesn't name another remote", got)
 			}
 		})
+	}
+}
+
+// Each list opened the windows in a clean container of that release, with these packages alone (#162).
+func TestQtHintGoesByTheRelease(t *testing.T) {
+	for release, want := range map[string]string{
+		"ID=arch\n":                         "sudo pacman -S qt6-declarative qt6-websockets",
+		"ID=fedora\nVERSION_ID=45\n":        "sudo dnf install qt6-qtdeclarative-devel qt6-qtwebsockets-devel",
+		"ID=debian\nVERSION_ID=\"13\"\n":    Qt.Debian,
+		"ID=ubuntu\nVERSION_ID=\"24.04\"\n": Qt.Debian,
+		"ID=ubuntu\nVERSION_ID=\"22.04\"\n": Qt.Debian + " qt6-qpa-plugins",
+	} {
+		if got := qtHint(release); got != want {
+			t.Errorf("%q: %q, not %q", release, got, want)
+		}
 	}
 }

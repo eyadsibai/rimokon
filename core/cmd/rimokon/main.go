@@ -13,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/cli"
 	"github.com/eyadsibai/rimokon/core/internal/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/qthost"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -26,6 +27,7 @@ var tools = map[string]func(args []string) int{
 	naming.New:    cli.Main,
 	naming.Old:    cli.Main,
 	"open-window": cli.OpenWindow,
+	qthost.Name:   windowMain,
 	// The wireless screen remains available under its public name.
 	"tv-screen": cli.Screen,
 }
@@ -35,6 +37,10 @@ var tools = map[string]func(args []string) int{
 func castMain(args []string) int {
 	return caster.Main(args, caster.Libraries{}, caster.NewPlayer(caster.Libraries{}))
 }
+
+// windowMain runs the Linux windows where there's no Quickshell. The program starts itself by this name
+// (rimokon remote --window).
+func windowMain(args []string) int { return qthost.Main(args, cli.IsScene) }
 
 func names() string {
 	var n []string
