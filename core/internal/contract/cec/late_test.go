@@ -119,6 +119,24 @@ func TestAQuestionThatHangsHoldsUpOneKey(t *testing.T) {
 	}
 }
 
+// Within a limit one press is three keys: one down and one back up, to see how far they go, and then the one that was
+// pressed. A bus that takes its time over them isn't a TV that doesn't answer: the TV gets them all.
+func TestAVolumeKeyWithinALimitOnASlowBus(t *testing.T) {
+	h := newTV(t, "auto")
+	h.Home = h.With(audio20, "CEC_STUB_TAKES=200").Without("BEAM_TEST_KEY_WAIT")
+	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
+	p := h.Start("tv", "pipe")
+	h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) })
+	p.Write("@1:0 key VOLUMEUP\n")
+	h.Until("what became of it", func() bool { return strings.Contains(p.Out(), `{"id": 1,`) })
+	volume := slices.DeleteFunc(h.sent(), func(l string) bool { return !strings.HasPrefix(l, "vol") })
+	if !strings.Contains(p.Out(), `{"id": 1, "sent": true}`) || !slices.Equal(volume, []string{"voldown", "volup", "volup"}) {
+		t.Errorf("the pipe said %q, %q, and cec-client was sent %q", p.Out(), p.Err(), volume)
+	}
+	p.CloseInput()
+	p.Wait()
+}
+
 func TestAKeyOfTheTerminalThatHangsNeverComes(t *testing.T) {
 	h := hanging(t, "tx")
 	tm := h.remote()

@@ -90,8 +90,9 @@ type Press struct {
 	state state
 	gone  chan struct{} // closes when it's late
 
-	behind bool   // it waited for Rimokon to do something else first: as with a connection, OpenWait
-	onLate func() // called once it's late, if set
+	behind   bool      // it waited for Rimokon to do something else first: as with a connection, OpenWait
+	underway time.Time // when the TV had done a first part of it (Underway)
+	onLate   func()    // called once it's late, if set
 
 	numbered bool // whoever made it is told what became of it (Line)
 }
@@ -131,7 +132,7 @@ func (k *Press) left() time.Duration {
 	if k.behind || k.of.opening > 0 || k.made.Before(k.of.opened) {
 		wait = k.of.openWait
 	}
-	return wait - time.Since(k.made)
+	return max(wait-time.Since(k.made), k.of.wait-time.Since(k.underway))
 }
 
 // expire drops a press that's still waiting when its time is up.
@@ -234,6 +235,19 @@ func Go(ctx context.Context) error {
 	k.state, k.of.sent = sent, true
 	k.of.mu.Unlock()
 	return nil
+}
+
+// Underway says that the TV has just done a first key of ctx's press, one that wasn't what was pressed: down, say, to
+// see how far a step goes. It took the time it did, and that isn't a TV that doesn't answer. So the next key has Wait
+// from now, and the press as long in all as one that waited for a connection.
+func Underway(ctx context.Context) {
+	k, _ := ctx.Value(pressKey{}).(*Press)
+	if k == nil {
+		return
+	}
+	k.of.mu.Lock()
+	defer k.of.mu.Unlock()
+	k.behind, k.underway = true, time.Now()
 }
 
 // Follows is ctx for what must follow a press that went, whenever that can be: the release of its key, or

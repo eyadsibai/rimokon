@@ -28,6 +28,9 @@
 //	CEC_STUB_VOL_STEPS    N: the audio system has N steps of its own, and volup and voldown move it one of them;
 //	                      it says its level as 0 to 100, rounded, so that equal steps read 2, 1, 2
 //	CEC_STUB_VOL_GLIDE    1: after volup or voldown, each answer is one point nearer the new volume
+//	CEC_STUB_TAKES        MS: how long the bus takes for a command that uses it. A byte is 24 ms on it and a message's
+//	                      start 4.5 ms (HDMI 1.4b, CEC 5.2), so volup, a key pressed and released and then the level
+//	                      asked and said, is a quarter of a second at least. default 0
 //	CEC_STUB_BUSY_LINES   N: libcec log lines (a busy bus) before each answer; default 0
 //	CEC_STUB_POWER_AFTER  N:STATE: the TV's power is STATE (as CEC_STUB_POWER) once N `pow`
 //	                      have been answered, counted across runs in $CEC_STUB_LOG (the pipe's
@@ -202,7 +205,7 @@ func Main(argv []string) int {
 		self: number("CEC_STUB_SELF", 10, 4), step: number("CEC_STUB_VOL_STEP", 10, 2), steps: number("CEC_STUB_VOL_STEPS", 10, 0), gas: hasGas(version)}
 	tv.at = (tv.audio&0x7f*tv.steps + 50) / 100
 	tv.said, tv.glide = tv.audio, env("CEC_STUB_VOL_GLIDE", "") == "1"
-	busy := number("CEC_STUB_BUSY_LINES", 10, 0)
+	busy, takesMS := number("CEC_STUB_BUSY_LINES", 10, 0), number("CEC_STUB_TAKES", 10, 0)
 	for in := bufio.NewReader(os.Stdin); ; {
 		line, err := in.ReadString('\n')
 		if line == "" && err != nil {
@@ -233,6 +236,9 @@ func Main(argv []string) int {
 			} else {
 				fmt.Printf("ERROR:   [%16d]\tTV (0): <Report Physical Address> to 0f failed: not acked\n", 1000+n)
 			}
+		}
+		if cmd != "self" { // which libcec knows by itself
+			time.Sleep(time.Duration(takesMS) * time.Millisecond)
 		}
 		tv.do(cmd, arg)
 		if late {

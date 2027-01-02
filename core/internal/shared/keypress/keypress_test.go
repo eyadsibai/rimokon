@@ -62,6 +62,31 @@ func TestGo(t *testing.T) {
 	none.Done()
 }
 
+// A press whose first key the TV has done goes on, though that took long: its next key has a second from then, and what
+// comes after it three from when it was pressed.
+func TestUnderway(t *testing.T) {
+	p := New(func(string) {})
+	for _, c := range []struct {
+		age, since time.Duration // of the press, and since the TV did its first key
+		late       bool
+	}{{OpenWait, 0, false}, {OpenWait - Wait/2, Wait, false}, {OpenWait, Wait, true}} {
+		k := p.At("key", time.Now())
+		ctx := k.In(bg)
+		if err := Go(ctx); err != nil {
+			t.Fatalf("%+v: its first key: %v", c, err)
+		}
+		Underway(ctx)
+		p.mu.Lock()
+		k.made, k.underway = ago(c.age), ago(c.since)
+		p.mu.Unlock()
+		if err := Go(ctx); (err != nil) != c.late {
+			t.Errorf("%+v: %v", c, err)
+		}
+		k.Done()
+	}
+	Underway(bg) // (a single command's key is never late)
+}
+
 // What follows a press goes even when the press itself would be too late by now.
 func TestFollows(t *testing.T) {
 	p := New(func(string) {})
