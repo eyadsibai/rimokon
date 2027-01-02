@@ -2,33 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Send to TV</title>
 <link rel="stylesheet" href="style.css">
 <style>
-  body { width: 340px; padding: 14px; }
-  main, .stack { display: grid; gap: 10px; }
+  body { width: 340px; padding: 18px; }
+  main, section { --gap: 12px; display: flex; flex-direction: column; gap: var(--gap); }
+  header { display: flex; justify-content: space-between; align-items: baseline; }
+  #pair { align-self: start; }
 </style>
 </head>
 <body>
 <main>
-  <h1>Send to TV</h1>
+  <header>
+    <h1>Send to TV</h1>
+    <a href="#" id="options">Options</a>
+  </header>
   <section id="unpaired" hidden>
     <p>Pair with <code>rimokon web</code> first: run it on the computer that runs Rimokon, and paste the link it prints.</p>
     <button class="go" id="pair">Pair…</button>
   </section>
   <section id="paired" hidden>
-    <div class="stack">
-      <div class="link" id="link"></div>
-      <label id="tvRow" hidden>TV <select id="tv"></select></label>
-      <label id="startRow" hidden><input type="checkbox" id="start" checked> <span id="startText"></span></label>
-      <div class="row">
-        <button class="go" id="now" disabled>Play now</button>
-        <button id="queue" disabled>Add to queue</button>
-      </div>
+    <div class="what"><b id="title" dir="auto"></b><span id="link"></span></div>
+    <label id="tvRow" hidden>TV <select id="tv"></select></label>
+    <label id="startRow" hidden><input type="checkbox" id="start" checked> <span id="startText"></span></label>
+    <div class="row">
+      <button class="go" id="now" disabled>Play now</button>
+      <button id="queue" disabled>Add to queue</button>
     </div>
   </section>
   <div class="msg" id="msg" role="status"></div>
-  <div class="hint"><a href="#" id="options">Options</a></div>
 </main>
 <script type="module" src="popup.js"></script>
 </body>

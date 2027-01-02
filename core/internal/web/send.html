@@ -13,25 +13,38 @@
   It signs in with the cookie this browser got from rimokon web's link, as the remote does.
 -->
 <style>
-:root{--night:#080b17;--deep:#0c1022;--panel:#11162c;--raise:#171c3a;--line:#242b4d;--line-2:#3a4374;
-  --ink:#eef1fb;--soft:#b6bdd8;--dim:#8d95b7;--lilac:#a78bfa;--cyan:#22d3ee;--red:#f87171;
-  --mono:ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
-  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;color-scheme:dark}
+/* The look of the remote (web.html) and of the browser extension (extension/style.css): orange is for the one thing to do
+   here, and for the edge of an error */
+@font-face{font-family:Rounded;font-weight:500;src:url(/fonts/latin-500) format("woff2")}
+@font-face{font-family:Rounded;font-weight:800;src:url(/fonts/latin-800) format("woff2")}
+@font-face{font-family:RoundedArabic;font-weight:400 800;src:url(/fonts/arabic) format("woff2");unicode-range:U+600-6FF,U+200C-200F}
+:root{--bg:#bcdccb;--ink:#3a1238;--key:#f3faf5;--pad:#9cc4af;--go:#ff5a36;--on-go:#3a1238;
+  --font:Rounded,RoundedArabic,ui-rounded,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#240a23;--ink:#f3faf5;--key:#4a2148;--pad:#3a1238;color-scheme:dark}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--night);color:var(--soft);font:15px/1.45 var(--sans);padding:16px}
-main{max-width:440px;margin:0 auto;display:grid;gap:12px}
-h1{margin:0;font:700 1.05rem/1.2 var(--mono);color:var(--ink)}
-.link{font:.85rem/1.3 var(--mono);color:var(--dim);overflow-wrap:anywhere;max-height:3.9em;overflow:hidden}
-label{display:flex;gap:8px;align-items:center}
-select,button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:40px;padding:0 10px}
-button{cursor:pointer}
-button.go{border-color:var(--lilac);background:var(--raise)}
-button:disabled{opacity:.45}
-.row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.msg{min-height:1.4em}
-.msg.bad{color:var(--red)}
-.msg.good{color:var(--cyan)}
 [hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 15px/1.45 var(--font);padding:18px}
+main{max-width:440px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+h1{margin:0;font-weight:800;font-size:1.45rem;line-height:1.2;letter-spacing:-.02em}
+label{display:flex;gap:12px;align-items:center;font-weight:800}
+button,select{font:inherit;font-weight:800;color:var(--ink);background:var(--key);border:0;border-radius:24px;min-height:48px;padding:0 18px}
+button{cursor:pointer;padding:0 8px}
+button:active{background:var(--ink);color:var(--bg)}
+button:disabled{opacity:.45;cursor:default}
+button.go:not(:active){background:var(--go);color:var(--on-go)}
+select{flex:1;min-width:0;border-inline-end:14px solid var(--key);padding-inline-end:0}
+input[type=checkbox]{appearance:none;width:24px;height:24px;margin:0;flex:none;display:grid;place-items:center;
+  border-radius:8px;background:var(--key);box-shadow:inset 0 0 0 2.5px var(--ink)}
+input[type=checkbox]:checked{background:var(--ink)}
+input[type=checkbox]:checked::before{content:"";width:7px;height:13px;margin-top:-3px;border:solid var(--bg);border-width:0 3px 3px 0;transform:rotate(45deg)}
+@media (forced-colors:active){input[type=checkbox]{appearance:auto}}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.link,.msg{background:var(--pad);border-radius:20px;padding:12px 18px;overflow-wrap:anywhere}
+.link{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* Empty it takes no room, but it stays there: a screen reader reads out what comes into it */
+.msg:empty{padding:0;margin-top:-12px;background:none}
+.msg.bad{box-shadow:inset 0 0 0 2px var(--go)}
 </style>
 </head>
 <body>
