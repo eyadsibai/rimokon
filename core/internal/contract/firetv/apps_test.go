@@ -44,6 +44,20 @@ func TestApps(t *testing.T) {
 	})
 }
 
+// A TV that can't say which apps it has, as while it starts, isn't one without apps.
+func TestNoListOfApps(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		h := newTV(t, map[string]any{"fire_os": version, "missing": []string{"cmd package", "pm list", "pm path"}})
+		for _, args := range [][]string{{"apps", "--all"}, {"apps", "--all", "--json"}, {"app", "netflix"}} {
+			h.Run("rimokon", args...).Want(1, "", "rimokon: the TV didn't list its apps\n")
+		}
+		h.set(map[string]any{"missing": []string{}, "apps": []any{}})
+		if version == 5 { // nobody has installed any
+			h.Run("rimokon", "apps", "--all", "--json").Want(0, "[]\n", "")
+		}
+	})
+}
+
 // An app is opened by any of its names, from whichever part of the launcher it's in, and on a TV that sleeps too.
 func TestApp(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
@@ -66,6 +80,15 @@ func TestApp(t *testing.T) {
 	})
 }
 
+// What opens and closes apps fails on the TV, for another reason than that the app isn't there.
+func TestAppRefused(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		h := newTV(t, map[string]any{"fire_os": version, "missing": []string{"monkey", "am force-stop"}})
+		h.Run("rimokon", "app", "netflix").Want(1, "", "rimokon: the Fire TV didn't open com.netflix.ninja: Can't find service: 1\n")
+		h.Run("rimokon", "close", "netflix").Want(1, "", "rimokon: the Fire TV didn't close com.netflix.ninja: Can't find service: com.netflix.ninja\n")
+	})
+}
+
 func TestForegroundAndClose(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
 		h := newTV(t, map[string]any{"fire_os": version, "app": "com.netflix.ninja"})
@@ -85,7 +108,9 @@ func TestYouTube(t *testing.T) {
 		if st.App != sim.YouTube || st.VideoURL != "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s" || st.Power != "Awake" {
 			t.Errorf("the TV is %s and shows %s with %q", st.Power, st.App, st.VideoURL)
 		}
-		h.set(map[string]any{"apps": []any{}, "clear": true})
+		h.set(map[string]any{"missing": []string{"am start"}})
+		h.Run("rimokon", "youtube", "dQw4w9WgXcQ").Want(1, "", "rimokon: the Fire TV couldn't open the link in YouTube\n")
+		h.set(map[string]any{"missing": []string{}, "apps": []any{}, "clear": true})
 		h.Run("rimokon", "youtube", "dQw4w9WgXcQ").WantMatch(1, "", `rimokon: .*the YouTube app isn't installed on the Fire TV\n`)
 		h.Run("rimokon", "youtube", "https://example.com/film").WantMatch(2, "", `rimokon: .*\n`)
 		if st := h.tv.State(); len(st.Launches) != 0 {
@@ -140,6 +165,19 @@ func TestType(t *testing.T) {
 		if st := h.tv.State(); st.Text != "" || len(st.Lines) != 0 {
 			t.Errorf("typed %q with %v", st.Text, st.Lines)
 		}
+	})
+}
+
+// A text that the TV didn't take isn't typed, and what it was isn't said.
+func TestTypeRefused(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		h := newTV(t, map[string]any{"fire_os": version, "missing": []string{"input text"}})
+		h.Run("rimokon", "type", "--enter", "private words").Want(1, "", "rimokon: the Fire TV didn't take the text\n")
+		h.keys()
+		p := h.pipe()
+		p.Write("text private\nkey UP\n")
+		h.pressed(1)
+		p.ends("rimokon pipe: text: the Fire TV didn't take the text\n")
 	})
 }
 

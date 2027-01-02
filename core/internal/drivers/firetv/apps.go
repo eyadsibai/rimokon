@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/adb"
 	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
@@ -89,10 +90,14 @@ func (s *session) Launch(ctx context.Context, app device.App, _ device.Params) e
 	if err := keypress.Go(ctx); err != nil {
 		return err
 	}
+	tv := &doTV{shellTV: s.tv()}
 	for _, entry := range entries {
-		opened, err := androidshell.Open(ctx, s.tv(), app.ID, entry, "--pct-syskeys", "0") // a Fire TV has none of those keys
-		if err != nil || opened {
+		opened, err := androidshell.Open(ctx, tv, app.ID, entry, "--pct-syskeys", "0") // a Fire TV has none of those keys
+		switch {
+		case err != nil:
 			return err
+		case opened:
+			return tv.done("open " + app.ID)
 		}
 	}
 	there, err := androidshell.Installed(ctx, s.tv(), app.ID)
@@ -107,7 +112,39 @@ func (s *session) Launch(ctx context.Context, app device.App, _ device.Params) e
 
 // Quit closes an app.
 func (s *session) Quit(ctx context.Context, app device.App) error {
-	return androidshell.Stop(ctx, s.tv(), app.ID)
+	tv := &doTV{shellTV: s.tv()}
+	if err := androidshell.Stop(ctx, tv, app.ID); err != nil {
+		return err
+	}
+	return tv.done("close " + app.ID)
+}
+
+// doTV is the TV's shell for a line that does something. It keeps how the last one ended.
+type doTV struct {
+	shellTV
+	last adb.Reply
+}
+
+func (t *doTV) Shell(ctx context.Context, line string) (out, errs string, err error) {
+	t.last, err = t.s.ask(ctx, line, t.wait)
+	return textfmt.DecodeReplace(t.last.Out), textfmt.DecodeReplace(t.last.Err), err
+}
+
+func (t *doTV) Private(ctx context.Context, line string) (out, errs string, err error) {
+	t.last, err = t.s.do(ctx, line, t.wait)
+	return textfmt.DecodeReplace(t.last.Out), textfmt.DecodeReplace(t.last.Err), err
+}
+
+// done is an error when the last line failed: the TV didn't do what it was for.
+func (t *doTV) done(what string) error {
+	if t.last.Code == 0 {
+		return nil
+	}
+	why := "the Fire TV didn't " + textfmt.Printable(what)
+	if said := androidshell.LastLine(textfmt.DecodeReplace(slices.Concat(t.last.Out, []byte("\n"), t.last.Err))); said != "" {
+		why += ": " + said
+	}
+	return device.Errorf(device.ErrRefused, why)
 }
 
 // Foreground is the app on the TV's screen: none while it's off.
@@ -143,9 +180,9 @@ func (d *Driver) PlayYouTube(ctx context.Context, arg string, _ func(string)) er
 		if _, err := s.wake(ctx); err != nil {
 			return err
 		}
-		app := apps.Find("YouTube").FireTV[0]
-		opened, err := androidshell.View(ctx, s.tv(), link, app)
-		if err != nil || opened {
+		app, tv := apps.Find("YouTube").FireTV[0], &doTV{shellTV: s.tv()}
+		opened, err := androidshell.View(ctx, tv, link, app)
+		if err != nil || opened && tv.last.Code == 0 {
 			return err
 		}
 		there, err := androidshell.Installed(ctx, s.tv(), app)
@@ -186,6 +223,17 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, _ bool) error
 // mostTyped is how much text goes in one line: a field that's slow to take each letter mustn't make the whole late.
 const mostTyped = 100
 
+// typeTV has a text that the TV didn't take be an error, as a key is. The text may be in what the TV says then.
+type typeTV struct{ shellTV }
+
+func (t typeTV) Private(ctx context.Context, line string) (out, errs string, err error) {
+	r, err := t.s.do(ctx, line, t.wait)
+	if err == nil && r.Code != 0 {
+		err = device.Errorf(device.ErrRefused, "the Fire TV didn't take the text")
+	}
+	return "", "", err
+}
+
 // typed types text: all of it, or nothing of what can't be typed.
 func (s *session) typed(ctx context.Context, text string) error {
 	if text != "" && !androidshell.Typeable(text) {
@@ -193,7 +241,7 @@ func (s *session) typed(ctx context.Context, text string) error {
 	}
 	for text != "" {
 		n := min(mostTyped, len(text))
-		if err := androidshell.Type(ctx, s.tv(), text[:n]); err != nil {
+		if err := androidshell.Type(ctx, typeTV{s.tv()}, text[:n]); err != nil {
 			return err
 		}
 		text = text[n:]

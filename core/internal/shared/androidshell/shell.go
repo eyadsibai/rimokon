@@ -103,23 +103,28 @@ func packagesOf(text string, name func(line string) string) []string {
 }
 
 // Launchable is the packages with any of these entries in the TV's launcher. Android before 7.1 can't say:
-// then it's the apps installed beside the system's.
+// then it's the apps installed beside the system's. One that lists none of those and says something else, as
+// while it starts, is an error.
 func Launchable(ctx context.Context, tv TV, entries ...string) ([]string, error) {
 	lines := make([]string, len(entries))
 	for i, e := range entries {
 		lines[i] = Line("cmd", "package", "query-activities", "--components", "-a", "android.intent.action.MAIN", "-c", e)
 	}
-	out, _, err := tv.Shell(ctx, strings.Join(lines, "; "))
+	out, errs, err := tv.Shell(ctx, strings.Join(lines, "; "))
 	if err != nil {
 		return nil, err
 	}
 	if pkgs := parseComponents(out); pkgs != nil {
 		return pkgs, nil
 	}
-	if out, _, err = tv.Shell(ctx, Line("pm", "list", "packages", "-3")); err != nil {
+	if out, errs, err = tv.Shell(ctx, Line("pm", "list", "packages", "-3")); err != nil {
 		return nil, err
 	}
-	return parsePackages(out), nil
+	pkgs := parsePackages(out)
+	if pkgs == nil && textfmt.Strip(out+errs) != "" {
+		return nil, failed("the TV didn't list its apps")
+	}
+	return pkgs, nil
 }
 
 // Apps is Launchable with names to show.
