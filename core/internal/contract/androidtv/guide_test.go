@@ -56,6 +56,8 @@ type guideCheck struct {
 	out, err string // patterns
 	tv       to     // what the TV is like before
 	after    func(*home)
+
+	typed func(*home, *contract.Terminal) // for one that's used in a terminal, and nothing else counts: what's done there
 }
 
 // pressed is a check of the keys that the TV got.
@@ -97,6 +99,7 @@ var guideChecks = map[string]guideCheck{
 			h.t.Errorf("the TV's shell was given %q", typed)
 		}
 	}},
+	"rimokon voice": {typed: talkInTerminal},
 	"RIMOKON_DEBUG=1 rimokon tv key home\nrimokon logs --bundle": {out: `(?s).*`, err: `(?s).*`, after: func(h *home) {
 		h.wantKeys("HOME")
 		files, err := filepath.Glob(h.Path("beam-log-*.txt"))
@@ -132,6 +135,10 @@ func TestGuide_TheChecksForARealTV(t *testing.T) {
 			if !ok {
 				t.Fatal("the guide has a command that isn't checked here")
 			}
+			if check.typed != nil {
+				typedInTerminal(t, command, check.typed)
+				return
+			}
 			h := newTV(t)
 			h.tv(line{adb: strings.Contains(command, "--adb")})
 			h.sim.Set(check.tv)
@@ -142,6 +149,56 @@ func TestGuide_TheChecksForARealTV(t *testing.T) {
 				check.after(h)
 			}
 		})
+	}
+}
+
+// typedInTerminal runs a command from a guide in a terminal, with a TV that listens.
+func typedInTerminal(t *testing.T, command string, typed func(*home, *contract.Terminal)) {
+	t.Helper()
+	h := newListener(t, "pw-record")
+	tm := h.ScriptInTerminal(command)
+	typed(h, tm)
+	tm.WaitFor("ended 0")
+	h.wantHeard(0)
+}
+
+func talkInTerminal(_ *home, tm *contract.Terminal) {
+	tm.WaitFor(listening)
+	tm.Type("\r")
+}
+
+// The guide's section on talking to the TV (#188): its commands do what it says, and the pipe has the words it names.
+func TestGuide_Talking(t *testing.T) {
+	const file, heading = "docs/using-beam.md", "Talking to an Android TV"
+	typed := map[string]func(*home, *contract.Terminal){
+		"rimokon voice": talkInTerminal,
+		"rimokon remote": func(h *home, tm *contract.Terminal) {
+			tm.WaitFor("v talk to the TV")
+			tm.Type("v")
+			tm.WaitFor("The TV is listening. Press Enter when you're done.")
+			tm.Type("\r")
+			h.wantHeard(1)
+			tm.Type("q")
+		},
+	}
+	commands := guideCommands(t, file, heading)
+	if len(commands) != len(typed) {
+		t.Errorf("the guide has the commands %q", commands)
+	}
+	for _, command := range commands {
+		t.Run(command, func(t *testing.T) {
+			if typed[command] == nil {
+				t.Fatal("the guide has a command that isn't checked here")
+			}
+			typedInTerminal(t, command, typed[command])
+		})
+	}
+	text, err := os.ReadFile(contract.Repo(file))
+	must(t, err)
+	for _, word := range []string{"hold VOICE", "release VOICE", talking, talkedOut, tappedOut} {
+		if !strings.Contains(string(text), "`"+word+"`") {
+			t.Errorf("the guide doesn't have %s", word)
+		}
 	}
 }
 

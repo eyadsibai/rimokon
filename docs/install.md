@@ -31,7 +31,7 @@ Packages:
 - **Required:** the standalone Go executable and FFmpeg for casting. Rimokon itself requires neither a Python interpreter nor jq.
 - **Optional web extraction:** `yt-dlp` for casting web links and listing YouTube search results. `rimokon youtube search --on-tv` searches directly in the LG TV’s YouTube app.
 - **Building from source:** [Go](https://go.dev/dl/) 1.24 or newer. `install.sh` uses it to build the Go executable `rimokon`; without Go, `install.sh` stops and installs nothing. The packages (Homebrew, the AUR, Nix) build or bring it for you
-- **Optional:** `avahi` (finds an LG TV by itself; macOS does this with Bonjour), `sunshine` and Moonlight (for `rimokon screen`), `ufw` (only if you run a firewall; see `rimokon firewall`), `libcec` (`cec-client`, for [a TV over HDMI-CEC](#a-tv-over-hdmi-cec), Linux only), `adb` (an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb), from Android's platform-tools: `sudo pacman -S android-tools` on Arch, `brew install android-platform-tools` on a Mac, `nix profile install nixpkgs#android-tools`, `sudo apt install adb` on Debian and Ubuntu). A Sonos, a Denon/Marantz (HEOS) or a Yamaha MusicCast speaker needs nothing extra: Rimokon speaks to it itself
+- **Optional:** `avahi` (finds an LG TV by itself; macOS does this with Bonjour), `sunshine` and Moonlight (for `rimokon screen`), `ufw` (only if you run a firewall; see `rimokon firewall`), `libcec` (`cec-client`, for [a TV over HDMI-CEC](#a-tv-over-hdmi-cec), Linux only), `adb` (an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb), from Android's platform-tools: `sudo pacman -S android-tools` on Arch, `brew install android-platform-tools` on a Mac, `nix profile install nixpkgs#android-tools`, `sudo apt install adb` on Debian and Ubuntu), `pw-record` or `arecord` ([talking to an Android TV](using-beam.md#talking-to-an-android-tv), Linux only: PipeWire has the first and `alsa-utils` the second). A Sonos, a Denon/Marantz (HEOS) or a Yamaha MusicCast speaker needs nothing extra: Rimokon speaks to it itself
 
 Rimokon and `rimokon doctor` suggest how to install a missing tool on your system. If Rimokon can't identify your distribution, it shows the commands it knows for that tool.
 
@@ -53,6 +53,7 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `avahi-resolve` | optional: finding an LG TV as `LGwebOSTV.local` | `avahi` | Bonjour, built in | — |
 | `cec-client` | optional: [a TV over HDMI-CEC](#a-tv-over-hdmi-cec) (Linux) | `libcec` | — | — |
 | `adb` | optional: an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) (installed apps, what's playing) | `android-tools` | `android-platform-tools` | — |
+| `pw-record` or `arecord` | optional: [talking to an Android TV](using-beam.md#talking-to-an-android-tv) that listens (Linux) | `pipewire-audio` or `alsa-utils` | — | `alsa-utils` (optional) |
 | `sunshine`, `hyprctl`, `pactl` | optional: the TV as a wireless screen (Linux) | `sunshine`, `hyprland` | — | — |
 | `ufw` | optional: `rimokon firewall` | `ufw` | — | — |
 | `mpv` | optional: `rimokon peek`, watching the TV's screen | `mpv` | `mpv` | — |

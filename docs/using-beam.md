@@ -805,7 +805,24 @@ The Remote window, on Linux and on the Mac, handles holds with the mouse and key
 
 An Android TV pipe lists the keys it can hold in the ready line's `hold_keys` array. Send `hold ENTER` and then `release ENTER` through the **same** pipe. Close the pipe to cancel. After a disconnect, start with a new press. Rimokon never retries a hold on a different connection.
 
-On a TV that listens, the array has `VOICE` too. What you say to this computer goes to the TV from `hold VOICE` to `release VOICE`, or until the next command. The pipe prints `{"talk": "listening"}` once the TV listens, `{"talk": "over"}` when it has stopped before you let go, and `{"talk": "tapped"}` when you let go too soon to say a word.
+### Talking to an Android TV
+
+Some Android TVs and Google TVs take what you say to this computer, the way they take what you say to their own remote: "play some jazz", for example. It works from Linux. It was tried on a simulator only, not on a real TV yet, so [your report](testing-on-a-real-tv.md#android-tv-and-google-tv) helps.
+
+| Where | How |
+|---|---|
+| In a terminal | `rimokon voice`, talk, and press Enter when you're done |
+| In the terminal's remote | `rimokon remote`, press `v`, talk, and press Enter when you're done. With `RIMOKON_REMOTE_KEY_EVENTS=1` in a terminal that supports it ([above](#holding-a-remote-key)), hold `v` while you talk |
+| In the Remote window | Hold the microphone key between Home and Info, or `v`, while you talk |
+
+- **It has to be a TV that listens.** Each TV says whether it does when Rimokon connects. If yours doesn't, the Remote window has no microphone key, and `rimokon voice` says that the TV can't listen to what you say.
+- **It needs `pw-record` or `arecord`.** Most desktops have one of them already, and `rimokon doctor` says whether yours does ([how to get one](install.md#what-each-program-is-for)). They record from your system's default microphone.
+- **Talk right away.** What you say while the TV gets ready isn't lost. You have half a minute each time.
+- **The sound goes to your TV and nowhere else.** It's encrypted on the way, as your key presses are. Rimokon never saves it and never logs it. What the TV does with it is up to the TV, as with its own remote: it may send it to Google, for example.
+
+The phone remote, the Mac app, AI apps (`rimokon mcp`) and schedules have no command that turns the microphone on, and a scene can't have one.
+
+In the pipe, a TV that listens has `VOICE` among the ready line's `hold_keys`. What you say goes to the TV from `hold VOICE` to `release VOICE`, or until the next command. The pipe prints `{"talk": "listening"}` once the TV listens, `{"talk": "over"}` when it has stopped before you let go, and `{"talk": "tapped"}` when you let go too soon to say a word.
 
 ### Closing an app (LG)
 
@@ -1262,6 +1279,7 @@ claude mcp add rimokon -- rimokon mcp
 | Sleep timer | `rimokon tv off --in 45m` turns the TV off later (`90s`, `45m`, `1h30m`, or a number of minutes), even after the terminal closes; `rimokon tv off --cancel` stops it ([more](#a-sleep-timer)) |
 | Sound | `rimokon vol`, `rimokon mute`: the TV's speaker, or the speaker linked to it (Sonos, HEOS, MusicCast). On an LG TV, after the write is accepted, `rimokon mute` and `rimokon unmute` wait (up to 3 seconds) until the TV says it took the change, so a mute and an unmute straight after it end unmuted; when the TV doesn't say in time, they print `mute sent; the TV hasn't confirmed it yet`. Straight after a wake an LG can refuse the change for a few seconds, and Rimokon tries again; one replaced by a later mute or unmute meanwhile prints `mute superseded by a later mute/unmute` and exits 1. A command that a [volume limit](configuration.md#volume-limits) refuses doesn't stop an earlier mute |
 | Seeing the TV | `rimokon shot` saves a screenshot, `rimokon peek` follows the screen in a window (LG, and Android TV with [network debugging](#android-tv-network-debugging-adb)) |
+| Talking | `rimokon voice` has an Android or Google TV that listens hear you through this computer's microphone (Linux; [more](#talking-to-an-android-tv)) |
 | What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote) |
 | The wireless screen | `rimokon screen extend` or `mirror`, `rimokon screen off` (Linux, and an LG or Android TV; `rimokon screen setup` checks and pairs; [setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
 | Scenes | `rimokon movie` runs `~/.config/rimokon/scenes/movie`; `rimokon scenes` lists them |
@@ -1322,6 +1340,8 @@ rimokon input [<n|name>]       list the TV's inputs, or switch to one (rimokon i
 rimokon key <key>...           press remote keys: up, down, left, right, enter, back, home, ...
 rimokon key --hold <duration> <key>
                                hold one key on a supported TV
+rimokon voice                  talk to an Android or Google TV that listens, and press Enter when
+                               you're done (Linux, with pw-record or arecord)
 rimokon notify [--wake] <message>
                                show a toast on the TV (LG)
                                -t <tv> notify --stdin reads one line (up to 160 characters)
@@ -1436,7 +1456,7 @@ The time, the part of Rimokon (`beam`, `beam-core`, `lgtv`, `samsungtv`, `androi
 
 DEBUG lines add detail: yt-dlp's errors, the LG connection's timings, the requests the page polls with. `rimokon logs --debug-on` keeps them on with `debug = true` under `[log]` in your config. A read-only config (one home-manager writes, say) can't be changed this way: it says so, and you set `debug = true` under `[log]` where the config comes from.
 
-**Never in the log:** links, searches, text typed on the TV, file names and paths (of videos, subtitles, screenshots or anything else), library titles, quoted text, anything sent on stdin, pairing keys, tokens (the web link's included), passwords or MAC addresses. How:
+**Never in the log:** links, searches, text typed on the TV, what you say to it, file names and paths (of videos, subtitles, screenshots or anything else), library titles, quoted text, anything sent on stdin, pairing keys, tokens (the web link's included), passwords or MAC addresses. How:
 
 - A line is built from Rimokon's own words (a command's words, `tv youtube`, never what followed; a state; a count; the web's method and path) and, where it says why something failed, free text: an error's message, a tool's last line on stderr, what the bar or the Mac app sends.
 - Free text always goes through one redactor, the same in the Go core and the Mac app (held to one table of cases in `tests/redact_corpus.json`). It replaces links (percent-encoded ones too) with "the link" and a video's id (`?v=…`, `[youtube] …:`) with "an id"; quoted text (`'…'`, `"…"`, `“…”`, `‘…’`, `«…»`) with the quotes around "…"; paths and file names with "a file"; what follows "no such file", "can't read", "can't open", "no videos in", "has no file for" and the like, up to the next `: `, with "…"; MAC addresses (any form) with "the MAC"; long keys and tokens with "a key"; the value of any `token=` or `token%3D` (a Samsung TV's connection link has its pairing token there), and a token-like value after `token:` (6 or more letters, digits, `_` or `-`, with a digit), with "…"; and, in Go, the TV pairing keys and tokens kept in `~/.config/rimokon/keys/` (a link there to a file elsewhere, as sops-nix and agenix make, is followed) wherever they appear, even next to an escape such as `%22` or `\n`, so a Samsung TV's 8-digit token is "a key" too, while other numbers (sizes, PINs, times) stay. Media-library tokens (`keys/library/`) aren't part of that: `rimokon library` takes them out of its own messages, and the `token=` rule covers them in links. It keeps the text to one line (control characters and Unicode line breaks become spaces) and cuts it at 500 characters.
