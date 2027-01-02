@@ -79,6 +79,8 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 			"power title previous play volume display remote cast setup refresh", "next", tv, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-one", home(denOn, denOnly, cast("playing", 1, 1, 4), noSpeaker), []string{"Holiday"},
 			"power title play volume display remote cast setup refresh", "", play, true, "den · On · casting · Holiday · TV speakers 12"},
+		{"casting-waits-to-jump", home(denOn, denOnly, with(cast("paused", 1, 1, 3725), `1800`, `7200,"jump_waits":true`), noSpeaker), []string{"Paused · goes on from 1:02:05"},
+			"power title play volume display remote cast setup refresh", "", tv, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-starts", home(denOn, denOnly, cast("preparing", 1, 1, 0), noSpeaker), []string{"Holiday"},
 			"power title volume display remote cast setup refresh", "play", play, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-a-song", home(denOn, denOnly, with(cast("paused", 1, 1, 4), "Holiday.mp4", `A <b>song</b>","artist":"Some <i>people</i>`), noSpeaker), []string{"󰝚", "A <b>song</b> · Some <i>people</i>"},

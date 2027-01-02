@@ -158,6 +158,7 @@ Item {
     if (casting && casting.tv && casting.tv === target) return {
       from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
       paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused", stopOnly: casting.stop_only === true,
+      jumpWaits: casting.state === "paused" && casting.jump_waits === true,
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) {
@@ -180,11 +181,12 @@ Item {
     var h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60
     return (h > 0 ? Commons.I18n.formatNumber(h) + ":" + two(m) : Commons.I18n.formatNumber(m)) + ":" + two(s % 60)
   }
-  // How it is, and how far along
+  // How it is, and how far along. A TV may take no jump while it's paused: then that's where it goes on from
   readonly property var trackState: !track || track.unsure ? []
       : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : track.loading ? "service.on.loading"
          : track.ad ? "service.on.ad" : "service.on.playing"),
-         trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
+         track.jumpWaits ? strings.t("service.on.jumpWaits").arg(timeText(trackAt))
+           : trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
   // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen,
   // nor what is only ever stopped
   readonly property bool movable: !speakerMode && (castsHere ? !(track && track.stopOnly) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
@@ -205,7 +207,7 @@ Item {
     flash(on.paused ? "media-play" : "media-pause", [titleOf(on.title) || deviceLabel])
     if (on.from === "speaker") return
     now = Date.now()
-    if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt) })
+    if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt), jump_waits: false })
     else tv = Object.assign({}, tv, { playing: Object.assign({}, tv.playing, { state: on.paused ? "playing" : "paused" }) })
     statusAt = now
   }
