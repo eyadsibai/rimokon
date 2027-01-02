@@ -27,6 +27,9 @@ var kindNames = []struct {
 	{"the words of the website's page for each kind; what works is asked of device.Kind", []string{
 		"tvpages/tvpages.go pages: lg samsung androidtv firetv roku chromecast dlna cec",
 	}},
+	{"the last word of some apps' package names on Android, which says nothing about the app", []string{
+		"shared/androidshell/shell.go Label: androidtv",
+	}},
 	{"the ContentDirectory library protocol, independent of the receiving TV", []string{
 		"shared/library/library.go DLNAKind: dlna",
 	}},
@@ -75,9 +78,6 @@ var kindNames = []struct {
 		"cli/explain.go explainSpeaker: sonos",
 		"cli/speaker.go beam.sonos: sonos",
 		"cli/volume_policy.go beam.sonosDelegationAllowed: sonos",
-	}},
-	{"a word that isn't a kind: what the packages of some apps end with", []string{
-		"shared/androidshell/shell.go Label: androidtv",
 	}},
 	{"a word that isn't a kind: v0.13.0's command dlna", []string{
 		"doctor/units.go gone: dlna",
