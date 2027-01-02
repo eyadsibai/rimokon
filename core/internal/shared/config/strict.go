@@ -42,8 +42,14 @@ func (e NotPlain) ForLog() string {
 	if strings.HasPrefix(e.Why, "invalid TOML settings") || strings.HasPrefix(e.Why, "invalid or unknown TOML setting") {
 		return fmt.Sprintf("line %d of config.toml is invalid TOML", e.Line)
 	}
+	if strings.HasPrefix(e.Why, aMissing) {
+		return fmt.Sprintf("line %d of config.toml needs a setting that isn't there", e.Line)
+	}
 	return fmt.Sprintf("line %d of the settings isn't a plain value", e.Line)
 }
+
+// aMissing begins the reason of a line in config.toml that needs a setting which isn't there; its name follows.
+const aMissing = "missing TOML setting "
 
 // RedactSettingValuesEnv is set for commands whose diagnostic may reach a remote or journal.
 // It asks for a correction without the resolved setting value.
