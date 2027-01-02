@@ -389,19 +389,26 @@ func TestAMessageKeepsAJumpThatWaits(t *testing.T) {
 	}
 }
 
-// rimokon cast status says what the place is that it shows, also of a video whose length isn't known.
+// rimokon cast status says what the place is that it shows, also of a video whose length isn't known. Once it's
+// resumed the jump is about to be made.
 func TestRimokonCastStatusSaysThatAJumpWaits(t *testing.T) {
 	for _, tc := range []struct {
 		length float64
+		then   string
 		want   string
 	}{
-		{600, "paused  3:20 / 10:00  (goes on from 3:20 when it plays again)\n▶  1. a.mp4\n"},
-		{0, "paused  (goes on from 3:20 when it plays again)\n▶  1. a.mp4\n"},
+		{600, "", "paused  3:20 / 10:00  (goes on from 3:20 when it plays again)\n▶  1. a.mp4\n"},
+		{0, "", "paused  (goes on from 3:20 when it plays again)\n▶  1. a.mp4\n"},
+		{600, "resume", "playing  3:20 / 10:00\n▶  1. a.mp4\n"},
 	} {
 		k := newTable(t)
 		k.pausedAt(k.film("a.mp4"))
 		k.on.length = tc.length
 		k.do("seek", nil, "200")
+		if tc.then != "" {
+			k.do(tc.then, nil)
+			k.waits("playing", 200, true)
+		}
 		st, err := py.LoadText([]byte(py.Dumps(k.Status().State, true))) // as it comes from the service
 		if err != nil {
 			t.Fatal(err)
