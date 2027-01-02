@@ -6,7 +6,7 @@ delays the captions and a negative adjustment advances them. The video's
 playback must continue when an offset is requested.
 
 The command, Linux Cast controls and status expose the next-load behavior
-described in [Using Rimokon](../using-beam.md#subtitle-timing-and-recent-plays).
+described in [Using Rimokon](../using-beam.md#subtitle-timing).
 Changing the value makes no request to the TV.
 
 ## Timing primitive
