@@ -271,7 +271,7 @@ jobs:
       - name: Shells for completion contracts
         run: .github/apt-install.sh fish zsh
 
-      # contract/caster takes 14 min one test after another: its shard runs it as two halves at once
+      # contract/caster takes 18 min one test after another: its shard runs it as three parts at once
       - name: Go contract tests against the release-style beam
         working-directory: core
         run: |
