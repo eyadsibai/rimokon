@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// Package heos is a simulated HEOS speaker (Denon, Marantz): the HEOS CLI over TCP, for
-// testing Beam's side of it (the Go heos driver) without one. Test-only: nothing shipped uses
-// it.
+// Package heos simulates a HEOS speaker for tests of the HEOS CLI over TCP.
 //
 //	sim, err := heos.Start(heos.Options{})            // on an address of its own, port 1255
 //	sim.Set(map[string]any{"mode": "chatty"})          // as POST /_sim/set
@@ -25,9 +23,7 @@
 // For tests, over plain HTTP on a port of its own: GET /_sim/state (State) and POST /_sim/set
 // (Set), which can have it answer as other firmware does, or not as HEOS at all.
 //
-// It tests a client's side; it isn't HEOS firmware. It was Python first
-// (tests/sim/heos_sim.py), and answers as that did: testdata has the Python one's replies, and
-// parity_test.go says where this one differs on purpose.
+// The recordings in testdata give the expected replies. See parity_test.go for exceptions.
 package heos
 
 import (
@@ -59,7 +55,7 @@ const (
 // no "result", before each answer); "silent" (reads the command, never answers); "garbled" (a
 // line that isn't JSON); "not-an-object" (a JSON list); "huge" (a line past any sane size,
 // without its end); "hangup" (reads the command and hangs up); "nan" (a NaN beside each
-// answer: not JSON, though Python's json.loads takes it).
+// answer, making the line invalid JSON).
 var Modes = []string{"ok", "chatty", "terse", "silent", "garbled", "not-an-object", "huge", "hangup", "nan"}
 
 var playStates = []string{"play", "pause", "stop"}
@@ -80,7 +76,7 @@ type Options struct {
 // Player is one of the players get_players lists.
 type Player struct {
 	Name, Model, IP string // "" when not given
-	PID             string // as str() has it: "-1234"
+	PID             string // The player ID as text, including the sign.
 }
 
 // State is the simulated speaker, and what clients sent it.
@@ -249,7 +245,7 @@ func (s *Sim) State() State {
 	return st
 }
 
-// stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
+// stateJSON builds the reply to GET /_sim/state. The caller holds s.mu.
 func (s *Sim) stateJSON() string {
 	players, calls := []any{}, []any{}
 	for _, p := range s.players {
@@ -292,7 +288,7 @@ func (s *Sim) Set(changes map[string]any) error {
 	return s.set(o)
 }
 
-// set is Set, in the order the Python one checked things (s.mu held).
+// set applies changes in order. The caller holds s.mu.
 func (s *Sim) set(changes *py.Object) error {
 	if changes == nil {
 		return errNotJSON
@@ -425,7 +421,7 @@ func (s *Sim) set(changes *py.Object) error {
 	return nil
 }
 
-// pid is a player's, as str() has it.
+// pid returns the text used for a player ID in command replies.
 func pid(p *py.Object) string { return py.Str(p.Get("pid")) }
 
 func keys(o *py.Object) []string {
@@ -435,7 +431,7 @@ func keys(o *py.Object) []string {
 	return o.Keys
 }
 
-// wholeNumber is v when it's an int to Python, but for true and false.
+// wholeNumber accepts only JSON integers. A boolean or a number with a decimal point fails.
 func wholeNumber(v any) (*big.Int, bool) {
 	n, ok := v.(py.Number)
 	if !ok || n.IsFloat() {
@@ -465,7 +461,7 @@ func (s *Sim) serveCLI() {
 	}
 }
 
-// serveConn answers a connection's lines, as the Python one's StreamRequestHandler did.
+// serveConn handles one command per line until the client or speaker hangs up.
 func (s *Sim) serveConn(conn net.Conn) {
 	defer s.wg.Done()
 	defer func() {

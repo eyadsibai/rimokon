@@ -86,8 +86,8 @@ func TestSlugFoldsAndPicksAccentedNames(t *testing.T) {
 	}
 }
 
-// TestSlugMatchesPython checks the former tvcommon.slug result across every BMP code
-// point and the multi-character cases. The oracle was recorded before removing tvcommon.py.
+// Check the recorded names for each code point in the Basic Multilingual Plane
+// and for combinations of characters.
 func TestSlugMatchesPython(t *testing.T) {
 	out, err := os.ReadFile("testdata/slug-python.json")
 	if err != nil {

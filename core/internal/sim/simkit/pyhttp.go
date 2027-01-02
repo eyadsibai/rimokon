@@ -10,10 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// What a simulator whose Python one was http.server (not aiohttp) needs, to answer as it did.
-
-// Latin1 is b read as ISO-8859-1, a character a byte: how http.server read a request line,
-// and http.client a header.
+// Latin1 decodes the bytes in a request line or header as ISO-8859-1.
 func Latin1(b string) string {
 	r := make([]rune, len(b))
 	for i := range len(b) {
@@ -22,8 +19,8 @@ func Latin1(b string) string {
 	return string(r)
 }
 
-// XMLQuoteAttr is xml.sax.saxutils.quoteattr: escaped, quoted with " unless it has one and
-// no '.
+// XMLQuoteAttr escapes and quotes an XML attribute. It uses single quotes when
+// the value contains double quotes and no single quote.
 func XMLQuoteAttr(s string) string {
 	s = strings.NewReplacer("&", "&amp;", ">", "&gt;", "<", "&lt;", "\n", "&#10;", "\r", "&#13;", "\t", "&#9;").Replace(s)
 	if strings.Contains(s, `"`) {
@@ -35,8 +32,8 @@ func XMLQuoteAttr(s string) string {
 	return `"` + s + `"`
 }
 
-// ParseQSL is dict(urllib.parse.parse_qsl(query)): pairs split at &, + a space, %XX decoded,
-// and a pair with no = or an empty value left out; a name given twice has its last value.
+// ParseQSL splits pairs at &, turns + into a space and decodes percent escapes.
+// It skips missing or empty values and keeps the last value of each name.
 func ParseQSL(query string) map[string]string {
 	q := map[string]string{}
 	for _, pair := range strings.Split(query, "&") {
@@ -49,8 +46,7 @@ func ParseQSL(query string) map[string]string {
 	return q
 }
 
-// Unsupported is http.server's 501 for a method it has no handler for, as Python 3.14 writes
-// it: the reason is its own, and it hangs up. A HEAD gets the headers alone.
+// Unsupported sends 501 and closes the connection. HEAD gets only the headers.
 func Unsupported(w http.ResponseWriter, method, server string) {
 	conn, brw, err := http.NewResponseController(w).Hijack()
 	if err != nil {
@@ -67,7 +63,7 @@ func Unsupported(w http.ResponseWriter, method, server string) {
 	brw.Flush()
 }
 
-// errorPage is http.server's, as Python 3.14 has it.
+// Keep the exact HTML that the recorded 501 replies use.
 const errorPage = `<!DOCTYPE HTML>
 <html lang="en">
     <head>

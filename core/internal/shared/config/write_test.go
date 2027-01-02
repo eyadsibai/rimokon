@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// What lgtv learns about its TV is written as tvcommon.save_tv_conf wrote it.
+// Check where the LG driver saves what it learns about a TV.
 func TestSaveTVConfMatchesPython(t *testing.T) {
 	cases := []struct {
 		name, config, learned, host, mac string
@@ -69,8 +69,7 @@ func TestSaveTVConfMatchesPython(t *testing.T) {
 	}
 }
 
-// A TV paired by its address is named and added as tvcommon.adopt_tv did it: the name given,
-// and the files after.
+// Check the name and both settings files after pairing a TV by address.
 func TestAdoptASamsungMatchesPython(t *testing.T) {
 	for _, c := range []struct{ name, config, want string }{
 		{"the first TV", "", "samsung"},

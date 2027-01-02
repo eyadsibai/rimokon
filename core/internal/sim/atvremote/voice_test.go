@@ -320,7 +320,7 @@ func TestVoiceSessionDisconnectCancels(t *testing.T) {
 	c.expect("new connection gets its own id", voiceOffer(3, "com.google.android.tvlauncher"))
 }
 
-// "Limit chunk size, otherwise Android TV will close the connection" (androidtvremote2 0.3.3, remote.py)
+// Android TV closes the connection if a voice chunk exceeds 20 KiB.
 func TestVoicePieceTooLargeClosesTheConnection(t *testing.T) {
 	s, cert := voiceFixture(t, "accept")
 	c := voiceConnect(t, s, cert, true, true)

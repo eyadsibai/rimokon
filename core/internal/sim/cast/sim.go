@@ -1,8 +1,7 @@
 //go:build linux || darwin
 
-// Package cast is a simulated Google Cast device for Beam's tests. It provides
-// CASTV2 over TLS, Eureka over HTTPS and HTTP, and the HTTP control endpoints of
-// tests/sim/cast_sim.py. The simulator never listens outside loopback.
+// Package cast simulates a Google Cast receiver. It serves Cast V2 over TLS,
+// Eureka over HTTP and HTTPS, and HTTP controls for tests. It listens only on loopback.
 // Between clears or resets it records at most 4096 Cast/Eureka requests and
 // 4 MiB of variable input bytes. Over-limit Cast requests close their sender;
 // Eureka returns 503. State and control requests remain available.

@@ -113,7 +113,7 @@ func TestAConfigThatIsntText(t *testing.T) {
 	}
 }
 
-// Historical media/lgtv settings cannot trigger implicit migration.
+// Running a command must leave settings in obsolete folders alone.
 func TestTheOldLayoutWhateverTheCommand(t *testing.T) {
 	h := guardedHome(t)
 	for _, dir := range []string{"config/lgtv", "config/media/scenes"} {

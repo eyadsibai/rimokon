@@ -40,7 +40,7 @@ func floatOrZero(v any) (float64, bool) {
 	return asFloat(v)
 }
 
-// numEqual is Python's numeric equality, without coercing strings.
+// numEqual compares numbers and booleans with n. Numeric strings stay strings.
 func numEqual(v any, n int) bool {
 	switch v.(type) {
 	case int, py.Number, bool:
@@ -50,8 +50,8 @@ func numEqual(v any, n int) bool {
 	return false
 }
 
-// Volume is clamped by the caller, so only volume conversion may saturate.
-// A drop threshold must be represented exactly after Python-style truncation.
+// The caller limits volume to the allowed range. A drop threshold must fit
+// in an int after truncation toward zero.
 func asInt(v any, clamp bool) (int, bool) {
 	if n, ok := v.(py.Number); ok && !n.IsFloat() {
 		v = string(n)

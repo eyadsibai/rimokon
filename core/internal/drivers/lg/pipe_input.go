@@ -127,8 +127,8 @@ func (s *pipeSession) key(ctx context.Context, name string) error {
 	})
 }
 
-// screenOn lights a dark panel, by both of the URIs webOS versions use, as lgtv screen on
-// tries (the one a TV doesn't know answers an error, which still acknowledges the request).
+// screenOn tries both webOS URIs to light the panel. An error for an unknown URI still acknowledges
+// the request.
 func (s *pipeSession) screenOn(ctx context.Context) error {
 	for _, uri := range []string{"ssap://com.webos.service.tvpower/power/turnOnScreen",
 		"ssap://com.webos.service.tv.power/turnOnScreen"} {
@@ -139,7 +139,7 @@ func (s *pipeSession) screenOn(ctx context.Context) error {
 	return nil
 }
 
-// pyInt is int(s) for a pipe argument: an optional sign and digits (Unicode ones too),
+// pyInt accepts an optional sign, decimal digits from any script,
 // spaces around, underscores between digits, within the range of a Go int.
 func pyInt(s string) (int, bool) {
 	t := py.Strip(s)
@@ -188,7 +188,7 @@ func pipeDeleteCount(s string) (int, bool) {
 	return n, ok && n >= 0 && n <= maxPipeDeletes
 }
 
-// pyIntOfFloat is int(float(s)).
+// pyIntOfFloat parses a number and drops its fractional part.
 func pyIntOfFloat(s string) (int, bool) {
 	f, ok := pyFloat(s)
 	if !ok || math.IsNaN(f) || math.Abs(f) >= math.Ldexp(1, strconv.IntSize-1) {

@@ -20,14 +20,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// goodbye is how long leaving the device may take (chromecast.py's disconnect(timeout=2);
-// tests change it).
+// goodbye limits the time to disconnect. Tests can shorten it.
 var goodbye = 2 * time.Second
 
-// link is the pipe's connection to the device. When it's lost, it's made again, once, as
-// pychromecast did for chromecast.py (tries=1); if that fails, the device is gone for good.
-// A device that takes the connection and says nothing is still there, so it's tried again
-// until it speaks.
+// link reconnects once after losing the device. A failed connection ends the session. A device that
+// connects but stays silent gets another try.
 type link struct {
 	host string
 
@@ -151,7 +148,7 @@ var states = map[string]string{"PLAYING": "PLAYING", "PAUSED": "PAUSED_PLAYBACK"
 // change it).
 var refresh = 5 * time.Second
 
-// caster is chromecast.py's Session: one device, for the life of the pipe.
+// caster keeps one session with the device for the life of the pipe.
 type caster struct {
 	link     *link
 	name     string
@@ -365,7 +362,7 @@ func plays(st castv2.ReceiverStatus) bool {
 	return st.TransportID != "" && st.HasNamespace(castv2.NSMedia)
 }
 
-// tenths is round(n or 0, 1), as Python prints it: a whole number as it is.
+// tenths rounds to one decimal place and keeps whole numbers whole.
 func tenths(n castv2.Number) any {
 	if n.Value == 0 {
 		return 0
@@ -457,9 +454,8 @@ func refusal(re castv2.RefusedError) string {
 	return re.Type
 }
 
-// media sends a command for the media session of the app on the device, once it has one
-// (waiting mediaWait for it). build says what pychromecast called the request, and its
-// extra fields. App refusals report a safe reason.
+// media waits up to mediaWait for the app's media session. build supplies the request name and extra
+// fields. Report only a safe reason if the app refuses.
 func media(ctx context.Context, c *castv2.Conn, cmd string, build func() (string, castv2.Payload, error)) error {
 	st := c.Receiver()
 	if ms, _ := c.Media(st.TransportID); !ms.HasSession && plays(st) {
@@ -494,7 +490,7 @@ func (s *caster) volume(ctx context.Context, c *castv2.Conn, want any) (*jsonv.O
 	return jsonv.NewObject().Set("volume", level(st)).Set("muted", st.Muted), nil
 }
 
-// pyType is type(v).__name__ for a JSON value that isn't a number or a string.
+// pyType names the kind of JSON value that a conversion rejected.
 func pyType(v any) string {
 	switch v.(type) {
 	case nil:
@@ -505,7 +501,7 @@ func pyType(v any) string {
 	return "dict"
 }
 
-// toLevel is int(v), held to 0-100, with Python's words for what isn't one.
+// toLevel converts v to an integer volume and clamps it to 0 through 100.
 func toLevel(v any) (int, error) {
 	var n *big.Int
 	switch t := v.(type) {
@@ -541,8 +537,7 @@ func toLevel(v any) (int, error) {
 	return int(n.Int64()), nil
 }
 
-// toFloat is float(v), with Python's words for what isn't one. A number JSON can't carry
-// to the device (infinity) isn't one either.
+// toFloat rejects infinity because a JSON command cannot carry it to the device.
 func toFloat(v any) (float64, error) {
 	var f float64
 	switch t := v.(type) {
