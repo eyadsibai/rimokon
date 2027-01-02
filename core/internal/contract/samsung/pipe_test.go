@@ -170,7 +170,7 @@ func TestPipe_NotPaired(t *testing.T) {
 		t.Fatalf("the TV asked %d times", n)
 	}
 	h.sim.Set(to{"pairing": "deny"})
-	h.Beam("pipe").Want(1, "", "beam: can't open the remote control of the TV at "+h.host+refuses)
+	h.Beam("pipe").Want(1, "", "beam: can't open the TV's remote control"+refuses)
 	h.sim.Set(to{"pairing": "accept"})
 	p := h.piping(active + ready)
 	p.Write("key UP\n")
@@ -185,11 +185,11 @@ func TestPipe_NotPaired(t *testing.T) {
 func TestPipe_TheTVGoesAway(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("pipe").Want(1, "", "beam: TV at "+nowhere+" not reachable. Is it on? Try: rimokon on\n")
+	h.Beam("pipe").Want(1, "", notReachable)
 	h.tv(h.host)
 	p := h.piping(active + ready)
 	h.sim.Set(to{"silent": []string{"rest"}})
-	p.Wait().Want(1, active+ready, "beam: TV at "+h.host+" not reachable. Is it on? Try: rimokon on\n")
+	p.Wait().Want(1, active+ready, notReachable)
 }
 
 // The volume limits hold for each key of a pipe, and it goes on.

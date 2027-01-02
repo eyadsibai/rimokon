@@ -114,7 +114,7 @@ func TestDifferences_ADifferentDeviceAtTheAddress(t *testing.T) {
 	// A second TV may have taken the same address. Check its MAC against the one saved at pairing (#100).
 	h := newTV(t)
 	h.tv(line{mac: otherMAC})
-	h.Beam("key", "up").Want(1, "", anotherDevice(h.host, "living"))
+	h.Beam("key", "up").Want(1, "", anotherDevice("living"))
 	h.wantKeys()
 }
 
@@ -180,7 +180,7 @@ func TestDifferences_AMACSavedOnTheWrongTV(t *testing.T) {
 	}
 	h.ConfigTOML("default = 'androidtv'\n" + h.table("living", line{mac: "02:00:00:00:00:41"}) + h.table("androidtv", line{sim: other, noMAC: true, noPorts: true}))
 	r := h.Beam("living", "key", "up")
-	if r.Code != 1 || !strings.HasPrefix(r.Err, "beam: a different device answers at "+h.host+" than ") {
+	if r.Code != 1 || !strings.HasPrefix(r.Err, "beam: a different device answers at the TV's address than ") {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	h.wantKeys()
@@ -251,7 +251,7 @@ func TestDifferences_TheCommandToPairAgainWithAndroidTVHost(t *testing.T) {
 	h := newTV(t)
 	h.tv(line{mac: otherMAC})
 	at := h.with("ANDROIDTV_HOST=" + h.host)
-	at.Beam("key", "up").Want(1, "", anotherDevice(h.host, "living"))
+	at.Beam("key", "up").Want(1, "", anotherDevice("living"))
 	if r := at.pair(nil, nil, "-t", "living", "pair"); r.Code != 0 || r.Err != "" {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
@@ -265,7 +265,7 @@ func TestDifferences_TheCommandToPairAgainATVNamedLikeACommand(t *testing.T) {
 	// -t in the command given: beam open pair would open "pair"
 	h := newTV(t)
 	h.ConfigTOML("default = 'open'\n" + h.table("open", line{mac: otherMAC}))
-	h.Beam("key", "up").Want(1, "", anotherDevice(h.host, "open"))
+	h.Beam("key", "up").Want(1, "", anotherDevice("open"))
 	if r := h.pair(nil, nil, "-t", "open", "pair"); r.Code != 0 || r.Err != "" {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}

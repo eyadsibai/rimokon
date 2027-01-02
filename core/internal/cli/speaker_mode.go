@@ -72,7 +72,7 @@ func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *
 	case !ok:
 		return b.usage(tvModeMessage(o, kind))
 	case !canMode(cfg.Kind, name):
-		return b.usage("Rimokon can't list or set sound modes on " + or(cfg.Name, cfg.Host) + " (" + device.AboutSpeaker(cfg.Kind).Name(cfg.Kind) + ").")
+		return b.usage("Rimokon can't list or set sound modes on " + or(cfg.Name, thisSpeaker) + " (" + device.AboutSpeaker(cfg.Kind).Name(cfg.Kind) + ").")
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {

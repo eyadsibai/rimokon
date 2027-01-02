@@ -287,7 +287,7 @@ func TestGroups_HEOSSaysNo(t *testing.T) {
 	set(t, h.heos, to{"group_stuck": true})
 	h.fails("beam: kitchen said yes, and it still isn't with den\n", "-s", "kitchen", "speaker", "join", "den")
 	set(t, h.heos, to{"group_stuck": false, "refuse": to{"eid": 13, "text": "Processing Previous Command"}})
-	h.fails("beam: 127.0.0.1 refused group/get_groups: Processing Previous Command\n", "-s", "kitchen", "speaker", "join", "den")
+	h.fails("beam: the HEOS speaker refused group/get_groups: Processing Previous Command\n", "-s", "kitchen", "speaker", "join", "den")
 }
 
 func TestGroups_WhatCantBe(t *testing.T) {

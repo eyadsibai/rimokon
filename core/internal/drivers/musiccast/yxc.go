@@ -33,9 +33,11 @@ func (s *Speaker) get(ctx context.Context, path string) (*jsonv.Object, error) {
 	if err != nil {
 		return nil, err
 	}
-	fail := func(kind error, what string, err error) error { return speaker.Fail(kind, host+" "+what, err) }
-	late := func(err error) error { return fail(device.ErrNoAnswer, "didn't answer in time (MusicCast)", err) }
-	odd := fail(device.ErrBadReply, "answered something that isn't MusicCast", nil)
+	fail := func(kind error, what string, err error) error {
+		return speaker.Fail(kind, "the MusicCast speaker "+what, err)
+	}
+	late := func(err error) error { return fail(device.ErrNoAnswer, "didn't answer in time", err) }
+	odd := speaker.Fail(device.ErrBadReply, "the speaker answered something that isn't MusicCast", nil)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://speaker/YamahaExtendedControl/v1/"+path, nil)
 	if err != nil {
@@ -53,7 +55,7 @@ func (s *Speaker) get(ctx context.Context, path string) (*jsonv.Object, error) {
 	if err == nil {
 		defer resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			return nil, fail(device.ErrRefused, fmt.Sprintf("answered HTTP %d (MusicCast)", resp.StatusCode), nil)
+			return nil, fail(device.ErrRefused, fmt.Sprintf("answered HTTP %d", resp.StatusCode), nil)
 		}
 		body, err = io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
 		if errors.Is(err, io.ErrUnexpectedEOF) && resp.ContentLength >= 0 {
@@ -71,10 +73,10 @@ func (s *Speaker) get(ctx context.Context, path string) (*jsonv.Object, error) {
 		if !ok {
 			return nil, odd
 		}
-		return nil, speaker.Fail(device.ErrNoAnswer, fmt.Sprintf("can't reach %s (MusicCast): %s", host, why), err)
+		return nil, speaker.Fail(device.ErrNoAnswer, "can't reach the MusicCast speaker: "+why, err)
 	}
 	if len(body) > maxReply {
-		return nil, fail(device.ErrBadReply, "sent an answer that's too long (MusicCast)", nil)
+		return nil, fail(device.ErrBadReply, "sent an answer that's too long", nil)
 	}
 	reply := speaker.JSONObject(body)
 	code, isBool, ok := wholeNumber(reply.Get("response_code"))
@@ -87,7 +89,7 @@ func (s *Speaker) get(ctx context.Context, path string) (*jsonv.Object, error) {
 			said = "True"
 		}
 		path, _, _ := strings.Cut(path, "?")
-		return nil, fail(device.ErrRefused, fmt.Sprintf("refused %s (MusicCast response_code %s)", path, said), nil)
+		return nil, fail(device.ErrRefused, fmt.Sprintf("refused %s (response_code %s)", path, said), nil)
 	}
 	return reply, nil
 }

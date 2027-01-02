@@ -257,7 +257,7 @@ func TestPipe_AConnectionLost(t *testing.T) {
 func TestPipe_Unreachable(t *testing.T) {
 	h := newTV(t)
 	h.tv(line{host: nowhere})
-	h.Beam("tv", "pipe").WantMatch(1, "", notReachable(nowhere))
+	h.Beam("tv", "pipe").WantMatch(1, "", notReachable)
 }
 
 // ---------- the remote ----------

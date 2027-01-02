@@ -62,7 +62,7 @@ func (s *Speaker) program(ctx context.Context) (string, error) {
 	}
 	id, _ := status.Get("sound_program").(string)
 	if !validProgram(id) {
-		return "", speaker.Fail(device.ErrBadReply, s.host+" answered getStatus without a sound program (MusicCast)", nil)
+		return "", speaker.Fail(device.ErrBadReply, "the MusicCast speaker answered getStatus without a sound program", nil)
 	}
 	return id, nil
 }
@@ -112,7 +112,7 @@ func (s *Speaker) SetSoundMode(ctx context.Context, name string) (string, error)
 		return "", err
 	}
 	if now != id {
-		return "", speaker.Fail(device.ErrBadReply, fmt.Sprintf("%s took %s, and is still at %s (MusicCast)", s.host, device.ModeName(id), device.ModeName(now)), nil)
+		return "", speaker.Fail(device.ErrBadReply, fmt.Sprintf("the MusicCast speaker took %s, and is still at %s", device.ModeName(id), device.ModeName(now)), nil)
 	}
 	return now, nil
 }

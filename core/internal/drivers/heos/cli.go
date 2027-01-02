@@ -48,9 +48,9 @@ func (s *Speaker) connect(ctx context.Context) (*conn, error) {
 	nc, err := dial(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(s.port)))
 	if err != nil {
 		if ctx.Err() != nil || speaker.TimedOut(err) {
-			return nil, speaker.Fail(device.ErrNoAnswer, fmt.Sprintf("%s didn't answer (HEOS, port %d)", s.host, s.port), err)
+			return nil, speaker.Fail(device.ErrNoAnswer, fmt.Sprintf("the HEOS speaker didn't answer (port %d)", s.port), err)
 		}
-		return nil, speaker.Fail(device.ErrUnreachable, fmt.Sprintf("can't reach %s (HEOS, port %d): %s", s.host, s.port, why(err)), err)
+		return nil, speaker.Fail(device.ErrUnreachable, fmt.Sprintf("can't reach the HEOS speaker (port %d): %s", s.port, why(err)), err)
 	}
 	c := &conn{ctx: ctx, net: nc, host: host, peer: host}
 	c.stop = context.AfterFunc(ctx, func() { nc.SetDeadline(time.Unix(1, 0)) })
@@ -76,13 +76,13 @@ func why(err error) string {
 // lost is a read or a write that failed: too late, or on a connection that broke.
 func (c *conn) lost(err error) error {
 	if speaker.TimedOut(err) {
-		return speaker.Fail(device.ErrNoAnswer, c.host+" didn't answer in time (HEOS)", errors.Join(c.ctx.Err(), err))
+		return speaker.Fail(device.ErrNoAnswer, "the HEOS speaker didn't answer in time", errors.Join(c.ctx.Err(), err))
 	}
-	return speaker.Fail(device.ErrNoAnswer, fmt.Sprintf("lost %s (HEOS): %s", c.host, why(err)), err)
+	return speaker.Fail(device.ErrNoAnswer, "lost the HEOS speaker: "+why(err), err)
 }
 
 func (c *conn) tooLong() error {
-	return speaker.Fail(device.ErrBadReply, c.host+" sent an answer that's too long (HEOS)", nil)
+	return speaker.Fail(device.ErrBadReply, "the HEOS speaker sent an answer that's too long", nil)
 }
 
 // line is the next \r\n-ended line, within the size limit.
@@ -103,7 +103,7 @@ func (c *conn) line() ([]byte, error) {
 		n, err := c.net.Read(chunk)
 		c.buf = append(c.buf, chunk[:n]...)
 		if errors.Is(err, io.EOF) {
-			return nil, speaker.Fail(device.ErrNoAnswer, c.host+" closed the connection (HEOS)", err)
+			return nil, speaker.Fail(device.ErrNoAnswer, "the HEOS speaker closed the connection", err)
 		}
 		if err != nil {
 			return nil, c.lost(err)
@@ -122,7 +122,7 @@ func (c *conn) command(name string, attrs ...string) (map[string]string, any, er
 	}
 	b.WriteString("\r\n")
 	if err := c.ctx.Err(); err != nil {
-		return nil, nil, speaker.Fail(device.ErrNoAnswer, c.host+" didn't answer in time (HEOS)", err)
+		return nil, nil, speaker.Fail(device.ErrNoAnswer, "the HEOS speaker didn't answer in time", err)
 	}
 	if _, err := io.WriteString(c.net, b.String()); err != nil {
 		return nil, nil, c.lost(err)
@@ -137,7 +137,7 @@ func (c *conn) command(name string, attrs ...string) (map[string]string, any, er
 		}
 		reply, head := parse(line)
 		if head == nil {
-			return nil, nil, speaker.Fail(device.ErrBadReply, c.host+" answered something that isn't HEOS", nil)
+			return nil, nil, speaker.Fail(device.ErrBadReply, "the speaker answered something that isn't HEOS", nil)
 		}
 		// (the spec's own examples pad it with spaces: " player/ get_volume ")
 		said := strings.Join(textfmt.Fields(jsonv.Str(head.Get("command"))), "")
@@ -169,7 +169,7 @@ func (c *conn) refused(name, message string, fields map[string]string) error {
 	if why = textfmt.Head(textfmt.Printable(why), 200); why == "" {
 		why = "it failed"
 	}
-	return speaker.Fail(device.ErrRefused, fmt.Sprintf("%s refused %s: %s", c.host, name, why), nil)
+	return speaker.Fail(device.ErrRefused, fmt.Sprintf("the HEOS speaker refused %s: %s", name, why), nil)
 }
 
 // parse is an answer and its "heos" object, nil when it hasn't one.

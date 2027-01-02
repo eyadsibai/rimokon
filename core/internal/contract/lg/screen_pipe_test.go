@@ -258,7 +258,7 @@ func TestScreenPipeAlreadyOff(t *testing.T) {
 	h.sim.Set(to{"power": "off"})
 	p := h.pipe()
 	p.expect(5*time.Second, "{\"power\": \"off\"}")
-	p.Wait().WantMatch(1, regexp.QuoteMeta(p.seen), unreachable(h.host))
+	p.Wait().WantMatch(1, regexp.QuoteMeta(p.seen), unreachable)
 }
 
 func TestScreenPipeDispatch(t *testing.T) {

@@ -187,15 +187,16 @@ func between(s, open, close string, sameLine bool, all bool) []string {
 
 // ErrDiscoveryTimeout is a missing SSDP reply, rather than an invalid description
 // or a service the TV explicitly doesn't offer.
-var ErrDiscoveryTimeout = errors.New("didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
-	"probably dropping the reply. Fix it once with:  rimokon firewall")
+var ErrDiscoveryTimeout = errors.New(notHeard + ", the firewall is probably dropping the reply. Fix it once with: rimokon firewall")
 
-// silent is ErrDiscoveryTimeout for the TV at host, in the words for the way there.
+const notHeard = "the TV didn't answer DLNA discovery. Is it on? If it is"
+
+// silent is ErrDiscoveryTimeout in the words for the way to the TV at host.
 func silent(host string) error {
 	if route.Remote(host) {
-		return unheard(route.Lost(host, host+" didn't answer DLNA discovery. Is the TV on? If it is, its answer may not get through the remote route"))
+		return unheard(route.Lost(host, notHeard+", its answer may not get through the remote route"))
 	}
-	return fmt.Errorf("%s %w", host, ErrDiscoveryTimeout)
+	return ErrDiscoveryTimeout
 }
 
 type unheard string
@@ -221,7 +222,7 @@ var searchWait = 3 * time.Second
 func search(ctx context.Context, host, st string, port int, addrs map[string]bool) ([]byte, error) {
 	dst, err := netdial.ResolveUDP4(ctx, net.JoinHostPort(host, "1900")) // may take long
 	if err != nil {
-		why := fmt.Sprintf("can't find %s: %s", host, reasonFor(err))
+		why := "can't find the TV's address: " + reasonFor(err)
 		if ctx.Err() != nil { // the search's time was up: worded as the lookup's, it's still that
 			return nil, &cutShort{why, ctx.Err()}
 		}
@@ -231,7 +232,7 @@ func search(ctx context.Context, host, st string, port int, addrs map[string]boo
 		return nil, ctx.Err()
 	}
 	if dst.IP.IsMulticast() || dst.IP.Equal(net.IPv4bcast) {
-		return nil, fmt.Errorf("%s is the address of a group of devices, not one TV's address", host)
+		return nil, errors.New("the TV's address is that of a group of devices, not of one")
 	}
 	a := &asking{addrs: addrs, st: st, got: make(chan []byte, 1)}
 	conn, done, err := share(port, a)
@@ -242,7 +243,7 @@ func search(ctx context.Context, host, st string, port int, addrs map[string]boo
 	req := "M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n" +
 		"MX: 2\r\nST: " + st + "\r\n\r\n"
 	if _, err := conn.WriteToUDP([]byte(req), dst); err != nil {
-		return nil, device.Wrap(device.ErrUnreachable, fmt.Sprintf("can't reach %s: %s", host, reasonFor(err)), err)
+		return nil, device.Wrap(device.ErrUnreachable, "can't reach the TV: "+reasonFor(err), err)
 	}
 	again, sent := repeats(ctx)
 	defer again.Stop()
@@ -299,7 +300,7 @@ func searchDescription(ctx context.Context, host, st string, port int, addrs map
 	}
 	loc := tvURL(loc0, addrs)
 	if loc == "" {
-		return "", fmt.Errorf("the TV's description URL isn't on %s: %s", host, py.Head(loc0, 200))
+		return "", errors.New("the TV gave a description URL that isn't its own")
 	}
 	return loc, nil
 }
@@ -309,7 +310,7 @@ func searchDescription(ctx context.Context, host, st string, port int, addrs map
 func readService(ctx context.Context, host, st, loc string, addrs map[string]bool) (string, []byte, error) {
 	data, err := fetch(ctx, "GET", loc, nil, nil, 5*time.Second, replyLimit)
 	if err != nil {
-		return "", nil, fmt.Errorf("couldn't read the TV's description at %s (%w)", py.Head(loc, 200), err)
+		return "", nil, fmt.Errorf("couldn't read the TV's description (%w)", err)
 	}
 	ctrl, err := controlURL(data, host, st, loc, addrs)
 	if err != nil {
@@ -332,7 +333,7 @@ func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (strin
 		ctrl := py.Strip(ctrls[0])
 		joined, err := py.Join(loc, ctrl)
 		if err != nil {
-			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", errors.New("the TV gave a control URL that isn't its own")
 		}
 		if d := demomode.Active(); d != nil {
 			u, e := url.Parse(joined)
@@ -342,7 +343,7 @@ func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (strin
 		}
 		url := tvURL(joined, addrs)
 		if url == "" {
-			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", errors.New("the TV gave a control URL that isn't its own")
 		}
 		return url, nil
 	}

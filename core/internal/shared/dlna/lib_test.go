@@ -183,7 +183,7 @@ func TestLibraryNoAnswer(t *testing.T) {
 	}
 	host := fmt.Sprintf("127.%d.%d.%d", 100+rand.IntN(100), rand.IntN(250), 2+rand.IntN(250))
 	_, _, err := Volume(context.Background(), host)
-	if err == nil || !strings.HasPrefix(err.Error(), host+" didn't answer DLNA discovery.") {
+	if err == nil || !strings.HasPrefix(err.Error(), "the TV didn't answer DLNA discovery.") {
 		t.Errorf("no TV: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)

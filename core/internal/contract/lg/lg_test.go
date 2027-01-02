@@ -183,9 +183,7 @@ func (h *home) untilOff() {
 
 // unreachable is what beam says when nothing answers on the TV's port, a pattern: why, in
 // the parentheses, is the system's own words.
-func unreachable(host string) string {
-	return `beam: TV at ` + strings.ReplaceAll(host, ".", `\.`) + ` not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
-}
+const unreachable = `beam: TV not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
 
 // key is where the client key for the TV called living is kept.
 const key = "config/beam/keys/living.lg-client-key"

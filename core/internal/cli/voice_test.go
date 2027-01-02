@@ -367,7 +367,7 @@ func (unreachableDriver) Info() device.Info {
 }
 
 func (unreachableDriver) Connect(ctx context.Context, mode device.PairMode) (device.Session, error) {
-	return nil, device.Errorf(device.ErrUnreachable, "can't reach the Cast device at 10.0.0.3")
+	return nil, device.Errorf(device.ErrUnreachable, "can't reach the Cast device")
 }
 
 // rimokon on with no Waker: the TV answering is on; one that doesn't is an error.
@@ -380,7 +380,7 @@ func TestOnWithoutWaker(t *testing.T) {
 	}
 	c.drv = unreachableDriver{}
 	if code := c.on(context.Background()); code != 1 || out.Len() != 0 || errOut.String() !=
-		"rimokon: can't reach the Cast device at 10.0.0.3\nrimokon: this kind of TV can't be turned on over the network; use its own remote\n" {
+		"rimokon: can't reach the Cast device\nrimokon: this kind of TV can't be turned on over the network; use its own remote\n" {
 		t.Errorf("on, unreachable: exit %d, out %q, err %q", code, out.String(), errOut.String())
 	}
 }

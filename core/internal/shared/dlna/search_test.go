@@ -137,7 +137,7 @@ func TestALookupCutShortIsStillTheDeadline(t *testing.T) {
 		ctx, cancel := cut()
 		_, err := search(ctx, "tv.invalid", "x", 0, map[string]bool{})
 		cancel()
-		if err == nil || !strings.HasPrefix(err.Error(), "can't find tv.invalid: ") || !errors.Is(err, ctx.Err()) {
+		if err == nil || !strings.HasPrefix(err.Error(), "can't find the TV's address: ") || !errors.Is(err, ctx.Err()) {
 			t.Errorf("a lookup cut short: %v, want it worded and still %v", err, ctx.Err())
 		}
 	}

@@ -20,7 +20,7 @@ func TestScreenRemoteRequiresTerminal(t *testing.T) {
 		remote := screenCommand(prefix, "remote")
 		h.input("").Beam(remote...).Want(1, "", "beam: remote needs a terminal\n")
 		h.sim.Set(to{"power": "off"})
-		h.Beam(remote...).WantMatch(1, "", unreachable(h.host))
+		h.Beam(remote...).WantMatch(1, "", unreachable)
 	})
 }
 

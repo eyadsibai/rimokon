@@ -61,7 +61,7 @@ func TestSound_ABadLevel(t *testing.T) {
 func TestSound_ABadLevelWithTheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	h.Beam("vol").WantMatch(1, "", unreachable(h.host))
+	h.Beam("vol").WantMatch(1, "", unreachable)
 	h.Beam("vol", "loud").Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
 }
 
@@ -86,7 +86,7 @@ func TestSound_MuteRefusedAndTheTVOff(t *testing.T) {
 	h.Beam("mute").Want(1, "", "beam: mute failed: 401 insufficient permissions\n")
 	h.Beam("unmute").Want(1, "", "beam: unmute failed: 401 insufficient permissions\n")
 	h.sim.Set(to{"power": "off"})
-	h.Beam("mute").WantMatch(1, "", unreachable(h.host))
+	h.Beam("mute").WantMatch(1, "", unreachable)
 }
 
 // slowMute is a TV that answers setMute at once but takes the change later (#132): delay is

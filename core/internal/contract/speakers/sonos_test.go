@@ -25,15 +25,13 @@ import (
 // anything is a pattern for any output.
 const anything = `(?s).*`
 
-// sonosUnreachable is what beam says when the Sonos at host can't be had, a pattern: why, in
+// sonosUnreachable is what beam says when the Sonos can't be had, a pattern: why, in
 // the parentheses, is the system's or the library's words.
-func sonosUnreachable(host string) string {
-	return `beam: no answer from the Sonos at ` + regexp.QuoteMeta(host) + ` \(.+\)\n`
-}
+const sonosUnreachable = `beam: no answer from the Sonos \(.+\)\n`
 
 // refused gives the system error number for a refused connection.
 func refused() string {
-	return fmt.Sprintf("beam: no answer from the Sonos at 127.0.0.1 (<urlopen error [Errno %d] Connection refused>)\n",
+	return fmt.Sprintf("beam: no answer from the Sonos (<urlopen error [Errno %d] Connection refused>)\n",
 		int(syscall.ECONNREFUSED))
 }
 
@@ -190,7 +188,7 @@ func TestSonos_AReplyThatIsntHTTP(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badstatus"}})
 	r := h.Beam("vol")
-	r.WantMatch(1, "", sonosUnreachable(loopback))
+	r.WantMatch(1, "", sonosUnreachable)
 	if strings.Contains(r.Err, "\x1b") {
 		t.Errorf("an escape reached the terminal: %q", r.Err)
 	}
@@ -200,7 +198,7 @@ func TestSonos_AStatusLineThatsNotAStatus(t *testing.T) {
 	// Keep the unrecognized status line in the diagnostic.
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "badversion"}})
-	h.fails("beam: no answer from the Sonos at 127.0.0.1 (HTTP/1.1 abc OK)\n", "vol")
+	h.fails("beam: no answer from the Sonos (HTTP/1.1 abc OK)\n", "vol")
 }
 
 func TestSonos_Silence(t *testing.T) {
@@ -208,7 +206,7 @@ func TestSonos_Silence(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"silent": []string{"GetVolume"}})
 	start := time.Now()
-	h.fails("beam: no answer from the Sonos at 127.0.0.1 (timed out)\n", "vol")
+	h.fails("beam: no answer from the Sonos (timed out)\n", "vol")
 	if took := time.Since(start); took >= 30*time.Second {
 		t.Errorf("it took %v", took)
 	}
@@ -217,7 +215,7 @@ func TestSonos_Silence(t *testing.T) {
 func TestSonos_HangingUp(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"garbled": to{"GetVolume": "hangup"}})
-	h.fails("beam: no answer from the Sonos at 127.0.0.1 (Remote end closed connection without response)\n", "vol")
+	h.fails("beam: no answer from the Sonos (Remote end closed connection without response)\n", "vol")
 }
 
 func TestSonos_NothingAtTheAddress(t *testing.T) {

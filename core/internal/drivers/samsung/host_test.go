@@ -227,7 +227,7 @@ func TestDoesntFollowAnotherTV(t *testing.T) {
 			lan(t, "127.0.0.1", map[string]string{"127.0.0.1": tc.neighbour})
 			tv := newFakeTV(t)
 			token(t, "12345678")
-			if err := connect(t, tv.at(emptied, tc.saved)).Key(context.Background(), "home"); !errors.Is(err, nobody) || !strings.Contains(err.Error(), emptied) {
+			if err := connect(t, tv.at(emptied, tc.saved)).Key(context.Background(), "home"); !errors.Is(err, nobody) {
 				t.Errorf("%v", err)
 			}
 			if tv.opened() != 0 || conf(t) != before {

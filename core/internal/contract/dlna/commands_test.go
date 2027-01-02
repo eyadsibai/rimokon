@@ -27,8 +27,8 @@ func TestStatus_NoAnswer(t *testing.T) {
 	t.Parallel()
 	host := contract.Loopback(t, 1900)
 	h := newHome(t, host)
-	why := "beam: " + host + " didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
-		"probably dropping the reply. Fix it once with:  rimokon firewall\n"
+	const why = "beam: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is " +
+		"probably dropping the reply. Fix it once with: rimokon firewall\n"
 	h.Beam("status").Want(0, "", why)
 	h.Beam("tv", "status").Want(1, "", why)
 }
@@ -90,8 +90,8 @@ func TestNoAnswer(t *testing.T) {
 	t.Parallel()
 	host := contract.Loopback(t, 1900)
 	h := newHome(t, host)
-	why := "beam: " + host + " didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
-		"probably dropping the reply. Fix it once with:  rimokon firewall\n"
+	const why = "beam: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is " +
+		"probably dropping the reply. Fix it once with: rimokon firewall\n"
 	h.Beam("vol").Want(1, "", why)
 	h.Beam("mute").Want(1, "", why)
 	logLine(t, h, `rimokon ERROR \[\d+\] mute: exit 1 in \S+(?:: .*)?`)

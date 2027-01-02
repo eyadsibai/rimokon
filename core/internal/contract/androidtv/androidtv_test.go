@@ -477,13 +477,11 @@ func needsADB(what string) string {
 }
 
 // notReachable is a pattern: the reason is the OS's.
-func notReachable(host string) string {
-	return `beam: TV at ` + regexp.QuoteMeta(host) + ` not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
-}
+const notReachable = `beam: TV not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
 
-func anotherDevice(host, tv string) string {
-	return errf("a different device answers at %s than the one saved for %s. If it's the right TV, pair it again "+
-		"with: rimokon -t %s pair", host, tv, tv)
+func anotherDevice(tv string) string {
+	return errf("a different device answers at the TV's address than the one saved. If it's the right TV, pair it again "+
+		"with: rimokon -t %s pair", tv)
 }
 
 func contains(s string) string { return "(?s).*" + regexp.QuoteMeta(s) + ".*" }

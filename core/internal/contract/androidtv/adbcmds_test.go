@@ -124,8 +124,8 @@ func TestADB_ConnectRefused(t *testing.T) {
 	h := newTV(t)
 	h.adb(map[string]string{"connect": "failed to connect to '" + h.serial() + "': Connection refused"})
 	before := h.read(config)
-	h.Beam("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb at %s: failed to connect to '%s': "+
-		"Connection refused. Is network debugging on? (rimokon -t living tv adb setup)", h.serial(), h.serial()))
+	h.Beam("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb: failed to connect to the TV: "+
+		"Connection refused. Is network debugging on? (rimokon -t living tv adb setup)"))
 	h.wantFile(config, before)
 }
 
@@ -133,8 +133,8 @@ func TestADB_ConnectRefusedWithEscapes(t *testing.T) {
 	// Strip control characters before the error reaches the terminal.
 	h := newTV(t)
 	h.adb(map[string]string{"connect": "failed: \x1b[2J\x1b]0;x\x07no"})
-	h.Beam("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb at %s: failed: [2J]0;xno. Is network "+
-		"debugging on? (rimokon -t living tv adb setup)", h.serial()))
+	h.Beam("tv", "adb", "connect").Want(1, "", errf("couldn't connect to adb: failed: [2J]0;xno. Is network "+
+		"debugging on? (rimokon -t living tv adb setup)"))
 }
 
 func TestADB_PairWithoutATerminal(t *testing.T) {
@@ -165,7 +165,7 @@ func TestADB_PairUsage(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "adb", "pair", "37099").Want(2, "", errf("usage: rimokon -t living tv adb pair [<ip>:]<port> <code>   "+
 		"(from \"Pair device with pairing code\")"))
-	h.Beam("tv", "adb", "pair", nowhere+":37099", "123456").Want(1, "", errf("that's %s, not this TV (%s)", nowhere, h.host))
+	h.Beam("tv", "adb", "pair", nowhere+":37099", "123456").Want(1, "", errf("that isn't this TV's address; rimokon tvs shows it"))
 	h.wantADB()
 }
 

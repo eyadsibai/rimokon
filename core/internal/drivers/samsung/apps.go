@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -149,8 +148,8 @@ func (d *Driver) PrepareAppLaunch(ctx context.Context, say func(string)) error {
 			}
 		}
 		if !answered && time.Now().After(answerBy) {
-			return device.Errorf(device.ErrUnreachable, fmt.Sprintf("the TV at %s didn't answer, even after Wake-on-LAN; "+
-				"check its address, and that it's on the network", h))
+			return device.Errorf(device.ErrUnreachable, "the TV didn't answer, even after Wake-on-LAN; "+
+				"check its address, and that it's on the network")
 		}
 		select {
 		case <-poll.C:

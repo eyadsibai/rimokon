@@ -305,13 +305,13 @@ func TestConnect(t *testing.T) {
 		kind error
 		msg  string
 	}{
-		"refused":       {map[string][]adbSays{c: {{Out: "failed to connect to x"}}}, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: failed to connect to x. Is network debugging on? (rimokon tv adb setup)"},
-		"no word":       {nil, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: no answer. Is network debugging on? (rimokon tv adb setup)"},
-		"escapes":       {map[string][]adbSays{c: {{Out: "failed: \x1b[2J\x1b]0;x\x07no"}}}, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: failed: [2J]0;xno. Is network debugging on? (rimokon tv adb setup)"},
-		"on stderr":     {map[string][]adbSays{c: {{Err: "no route"}}}, device.ErrUnreachable, "couldn't connect to adb at 127.0.0.9:5555: no route. Is network debugging on? (rimokon tv adb setup)"},
-		"needs pairing": {map[string][]adbSays{c: {{Out: "failed to authenticate to x"}}}, device.ErrNotPaired, "the TV at 127.0.0.9:5555 needs pairing first (Android 11+ wireless debugging): rimokon tv adb setup"},
-		"not listed":    {map[string][]adbSays{c: yes}, device.ErrUnreachable, "adb connected to 127.0.0.9:5555 but the TV isn't listed; try: rimokon tv adb connect"},
-		"stays offline": {map[string][]adbSays{"devices": {listed("offline")}}, device.ErrRefused, "the TV at 127.0.0.9:5555 is offline to adb; turn network debugging off and on again on the TV, then: rimokon tv adb connect"},
+		"refused":       {map[string][]adbSays{c: {{Out: "failed to connect to x"}}}, device.ErrUnreachable, "couldn't connect to adb: failed to connect to x. Is network debugging on? (rimokon tv adb setup)"},
+		"no word":       {nil, device.ErrUnreachable, "couldn't connect to adb: no answer. Is network debugging on? (rimokon tv adb setup)"},
+		"escapes":       {map[string][]adbSays{c: {{Out: "failed: \x1b[2J\x1b]0;x\x07no"}}}, device.ErrUnreachable, "couldn't connect to adb: failed: [2J]0;xno. Is network debugging on? (rimokon tv adb setup)"},
+		"on stderr":     {map[string][]adbSays{c: {{Err: "no route"}}}, device.ErrUnreachable, "couldn't connect to adb: no route. Is network debugging on? (rimokon tv adb setup)"},
+		"needs pairing": {map[string][]adbSays{c: {{Out: "failed to authenticate to x"}}}, device.ErrNotPaired, "the TV needs pairing first (Android 11+ wireless debugging): rimokon tv adb setup"},
+		"not listed":    {map[string][]adbSays{c: yes}, device.ErrUnreachable, "adb connected to the TV but doesn't list it; try: rimokon tv adb connect"},
+		"stays offline": {map[string][]adbSays{"devices": {listed("offline")}}, device.ErrRefused, "the TV is offline to adb; turn network debugging off and on again on the TV, then: rimokon tv adb connect"},
 		"unauthorized":  {map[string][]adbSays{"devices": {listed("unauthorized")}}, device.ErrNotPaired, "the TV hasn't allowed this computer yet: accept \"Allow USB debugging?\" on the TV (tick \"Always allow\"), then try again. If no prompt shows: rimokon tv adb setup"},
 	} {
 		t.Run(name, func(t *testing.T) { says(t, connect(x.says), x.kind, x.msg) })
@@ -999,7 +999,7 @@ func TestAdbCommandMistakes(t *testing.T) {
 	}{
 		{"", "connect x", "not a port: 'x'", device.ErrNoAnswer, 0},
 		{"", "pair 37099", "usage: rimokon -t den tv adb pair [<ip>:]<port> <code>   (from \"Pair device with pairing code\")", device.ErrCantDo, 0},
-		{"", "pair 127.0.0.8:37099 123456", "that's 127.0.0.8, not this TV (127.0.0.9)", device.ErrCantDo, 0},
+		{"", "pair 127.0.0.8:37099 123456", "that isn't this TV's address; rimokon tvs shows it", device.ErrCantDo, 0},
 		{"", "pair 127.0.0.9:x 123456", "not a port: 'x'", device.ErrNoAnswer, 0},
 		{"", "pair 37099 123456", "no answer given", device.ErrCantDo, 1},
 		{"x\n", "pair 37099 123456", "not a port: 'x'", device.ErrNoAnswer, 1},

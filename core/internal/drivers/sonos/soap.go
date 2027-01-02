@@ -129,7 +129,7 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 // noAnswer filters the reason before displaying it because a malformed status line may contain control
 // characters.
 func (s *Speaker) noAnswer(why string, err error) error {
-	return device.Wrap(device.ErrNoAnswer, fmt.Sprintf("no answer from the Sonos at %s (%s)", s.addr, Printable(why)), err)
+	return device.Wrap(device.ErrNoAnswer, fmt.Sprintf("no answer from the Sonos (%s)", Printable(why)), err)
 }
 
 // urlopenError keeps the error text that callers expect. Wrap connection and send failures in

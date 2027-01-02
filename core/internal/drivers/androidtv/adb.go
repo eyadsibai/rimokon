@@ -260,10 +260,9 @@ func (t *adbTV) errorFor(stderr string) *adbErr {
 		return errUnauthorized("the TV hasn't allowed this computer yet: accept \"Allow USB debugging?\" on the TV " +
 			"(tick \"Always allow\"), then try again. If no prompt shows: " + t.beam("setup"))
 	case has("offline"):
-		return errOffline(fmt.Sprintf("the TV at %s is offline to adb; turn network debugging off and on again on the "+
-			"TV, then: %s", t.serial(), t.beam("connect")))
+		return errOffline("the TV is offline to adb; turn network debugging off and on again on the TV, then: " + t.beam("connect"))
 	case has("not found", "no devices", "closed", "failed to connect"):
-		return errAdbGone(fmt.Sprintf("adb isn't connected to the TV at %s (is it on, with network debugging on?)", t.serial()))
+		return errAdbGone("adb isn't connected to the TV (is it on, with network debugging on?)")
 	}
 	return errAdb("adb: " + or(lastLine(s), "failed"))
 }
@@ -295,6 +294,11 @@ func (t *adbTV) beam(sub string) string { return beamOn(t.name, "tv adb "+sub) }
 
 func (t *adbTV) serial() string { return t.host + ":" + strconv.Itoa(t.port) }
 
+// unaddressed is what adb says, without the TV's address.
+func (t *adbTV) unaddressed(said string) string {
+	return strings.NewReplacer("'"+t.serial()+"'", "the TV", t.serial(), "the TV", t.host, "the TV").Replace(said)
+}
+
 // state is how adb lists the TV ("" when it isn't connected to it).
 func (t *adbTV) state(ctx context.Context) (string, error) {
 	o, err := runAdb(ctx, t.timeout, "devices")
@@ -317,13 +321,12 @@ func (t *adbTV) connect(ctx context.Context) error {
 		}
 		if ok, msg := parseConnect(o.both()); !ok {
 			if strings.Contains(textfmt.Lower(msg), "authenticate") {
-				e := errUnauthorized(fmt.Sprintf("the TV at %s needs pairing first (Android 11+ wireless debugging): %s",
-					t.serial(), t.beam("setup")))
+				e := errUnauthorized("the TV needs pairing first (Android 11+ wireless debugging): " + t.beam("setup"))
 				e.pairing = true
 				return e
 			}
-			return errAdbGone(fmt.Sprintf("couldn't connect to adb at %s: %s. Is network debugging on? (%s)",
-				t.serial(), or(msg, "no answer"), t.beam("setup")))
+			return errAdbGone(fmt.Sprintf("couldn't connect to adb: %s. Is network debugging on? (%s)",
+				or(t.unaddressed(msg), "no answer"), t.beam("setup")))
 		}
 		if state, err = t.state(ctx); err != nil {
 			return err
@@ -342,7 +345,7 @@ func (t *adbTV) connect(ctx context.Context) error {
 	case "device":
 		return nil
 	case "":
-		return errAdbGone(fmt.Sprintf("adb connected to %s but the TV isn't listed; try: %s", t.serial(), t.beam("connect")))
+		return errAdbGone("adb connected to the TV but doesn't list it; try: " + t.beam("connect"))
 	}
 	return t.errorFor(state)
 }

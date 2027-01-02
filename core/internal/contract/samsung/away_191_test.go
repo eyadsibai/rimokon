@@ -56,6 +56,6 @@ func TestAway_ALongWay(t *testing.T) {
 			h.Beam("tv", "status").Want(answer.Code, answer.Out, answer.Err)
 			return
 		}
-		contract.Within(t, late, func() { h.Beam("tv", "status").Want(1, "", notReachable(far.Host)) })
+		contract.Within(t, late, func() { h.Beam("tv", "status").Want(1, "", notReachable) })
 	})
 }

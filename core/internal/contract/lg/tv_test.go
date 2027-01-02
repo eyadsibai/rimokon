@@ -55,7 +55,7 @@ func TestSpeakerLinked_ASpeakerTheConfigPicks(t *testing.T) {
 
 func (h *home) wantSpeakerCommands() {
 	h.t.Helper()
-	err := "beam: (?:can't reach 127\\.0\\.0\\.9 \\(HEOS, port 1255\\): [^\\n]+|127\\.0\\.0\\.9 didn't answer \\(HEOS, port 1255\\))\\n"
+	const err = `beam: (?:can't reach the HEOS speaker \(port 1255\): [^\n]+|the HEOS speaker didn't answer \(port 1255\))\n`
 	for _, args := range [][]string{{"vol"}, {"mute"}} {
 		h.Beam(args...).WantMatch(1, "", err)
 		h.wantVolume(12, false)
@@ -87,7 +87,7 @@ func TestTVCommands_StatusIsTheTVsAlone(t *testing.T) {
 func TestTVCommands_StatusOfATVThatIsOffFails(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	h.Beam("tv", "status").WantMatch(1, "", unreachable(h.host))
+	h.Beam("tv", "status").WantMatch(1, "", unreachable)
 }
 
 func TestTVCommands_VolumeIsTheTVsWithASpeakerLinked(t *testing.T) {

@@ -130,7 +130,7 @@ func TestLGTVPower_CommandsWhileOff(t *testing.T) {
 		if args[0] == "pipe" {
 			out = "{\"power\": \"off\"}\n"
 		}
-		h.Beam(append([]string{"tv"}, args...)...).WantMatch(1, out, unreachable(h.host))
+		h.Beam(append([]string{"tv"}, args...)...).WantMatch(1, out, unreachable)
 	}
 }
 
@@ -143,7 +143,7 @@ func TestLGTVPower_PipeSaysAtOnceTheTVIsOff(t *testing.T) {
 		return strings.HasPrefix(p.Out(), first) || p.Ended()
 	})
 	p.CloseInput()
-	p.Wait().WantMatch(1, first, unreachable(h.host))
+	p.Wait().WantMatch(1, first, unreachable)
 }
 
 func TestLGTVPower_PipeDoesNotReportOffWhenTheTVAnswers(t *testing.T) {
@@ -168,8 +168,8 @@ func TestLGTVPower_PipeDoesNotReportOffWhenTheTVAnswers(t *testing.T) {
 func TestLGTVPower_WontUseConfiguredMACForOverride(t *testing.T) {
 	h := newTV(t)
 	h.withMAC()
-	h.with("LGTV_HOST="+nowhere).Beam("tv", "on").Want(1, "", "beam: Wake-on-LAN needs the MAC address of the TV at "+nowhere+
-		", which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
+	h.with("LGTV_HOST="+nowhere).Beam("tv", "on").Want(1, "", "beam: Wake-on-LAN needs the TV's MAC address, "+
+		"which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
 }
 
 func TestLGTVSound_LevelsAndSteps(t *testing.T) {

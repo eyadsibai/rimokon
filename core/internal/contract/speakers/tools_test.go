@@ -84,8 +84,8 @@ func (h *home) box(speaker string) {
 }
 
 // boxOff is what beam status says of the TV box, which isn't there.
-const boxOff = "beam: 127.0.0.9 didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
-	"probably dropping the reply. Fix it once with:  rimokon firewall\n"
+const boxOff = "beam: the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is " +
+	"probably dropping the reply. Fix it once with: rimokon firewall\n"
 
 // statusSpeaker is beam status --json's "speaker", as it is: every key and null.
 func (h *home) statusSpeaker() map[string]any {

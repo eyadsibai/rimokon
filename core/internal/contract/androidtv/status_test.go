@@ -49,8 +49,8 @@ func TestStatus_Standby(t *testing.T) {
 func TestStatus_Unreachable(t *testing.T) {
 	h := newTV(t)
 	h.tv(line{host: nowhere})
-	h.Beam("status").WantMatch(0, "", notReachable(nowhere))
-	h.Beam("tv", "status").WantMatch(1, "", notReachable(nowhere))
+	h.Beam("status").WantMatch(0, "", notReachable)
+	h.Beam("tv", "status").WantMatch(1, "", notReachable)
 }
 
 func TestStatus_ATVThatNeverAnswers(t *testing.T) {
@@ -62,7 +62,7 @@ func TestStatus_ATVThatNeverAnswers(t *testing.T) {
 	p.CloseInput()
 	h.Until("the connection", func() bool { return h.state().Admitted > 0 })
 	took := time.Now()
-	p.Wait().Want(0, "", errf("TV at %s not reachable (no answer). Is it on? Try: rimokon on", h.host))
+	p.Wait().Want(0, "", errf("TV not reachable (no answer). Is it on? Try: rimokon on"))
 	if took := time.Since(took); took >= 6*time.Second {
 		t.Errorf("status took %v after the TV took the connection", took)
 	}
@@ -131,7 +131,7 @@ func TestStatus_AndroidTVHostPointsItElsewhere(t *testing.T) {
 	h := newTV(t)
 	before := h.read(config)
 	h.with("ANDROIDTV_HOST="+h.host).Beam("status").Want(0, status, "")
-	h.with("ANDROIDTV_HOST="+nowhere).Beam("tv", "status").WantMatch(1, "", notReachable(nowhere))
+	h.with("ANDROIDTV_HOST="+nowhere).Beam("tv", "status").WantMatch(1, "", notReachable)
 	h.wantFile(config, before)
 }
 

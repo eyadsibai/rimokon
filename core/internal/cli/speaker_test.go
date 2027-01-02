@@ -179,7 +179,7 @@ func TestBeamSonos(t *testing.T) {
 		// which speaker
 		{[]string{"sonos", "volume"}, 2, "", "", "rimokon: which speaker? rimokon -s <name> ... (arc, den)\n"},
 		{[]string{"-s", "den", "sonos", "play"}, 2, "", "", "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
-		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 2, "", "", "rimokon: 127.0.0.7 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
+		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 2, "", "", "rimokon: this is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
 		{[]string{"-s", "attic", "sonos", "volume"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "attic", "status"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "heos:bad..host", "vol"}, 2, "", "", "rimokon: not a host name or IP address: 'bad..host'\n"},
@@ -200,8 +200,8 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 	}{
 		{"speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\n", "25\n", "", 0},
 		{"", "", "rimokon: no speaker set up (rimokon setup looks for them)\n", 1},
-		// the only one, not a Sonos: said by its address, as the bash beam's require_speaker has it
-		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 2},
+		// the only one, not a Sonos
+		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: this is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 2},
 	} {
 		sandbox(t, c.config)
 		code, out, errs, _ := runBeam(t, "sonos", "volume")
@@ -230,7 +230,7 @@ func TestSpeakerErrorsLogRimokonsWordsOnly(t *testing.T) {
 	}
 	t.Setenv("BEAM_SONOS_PORT", "1") // nothing there
 	code, _, errs, b = runBeam(t, "vol", "3")
-	if code != 1 || !strings.HasPrefix(errs, "rimokon: no answer from the Sonos at 127.0.0.1 (") ||
+	if code != 1 || !strings.HasPrefix(errs, "rimokon: no answer from the Sonos (") ||
 		b.logErr != "the Sonos didn't answer (its message is on stderr)" {
 		t.Errorf("exit %d %q, logged %q", code, errs, b.logErr)
 	}
@@ -346,11 +346,11 @@ func TestEachKindsErrorsLogRimokonsWordsOnly(t *testing.T) {
 		"speaker.gone.port = 1\nspeaker.gone.kind = \"heos\"\nspeaker.gone.host = \"127.0.0.1\"\n"+
 		fmt.Sprintf("speaker.odd.kind = \"musiccast\"\nspeaker.odd.host = \"127.0.0.1\"\nspeaker.odd.port = %d\n", odd.Listener.Addr().(*net.TCPAddr).Port))
 	for id, want := range map[string]struct{ said, logged string }{
-		"den":  {"rimokon: 127.0.0.1 refused player/set_mute: a secret\n", "the HEOS speaker refused it"},
+		"den":  {"rimokon: the HEOS speaker refused player/set_mute: a secret\n", "the HEOS speaker refused it"},
 		"zone": {"rimokon: not a MusicCast zone: 'x' (main, zone2, zone3 or zone4)\n", "the MusicCast speaker can't be used as it's set up"},
-		"gone": {"rimokon: can't reach 127.0.0.1 (HEOS, port 1): Connection refused\n", "the HEOS speaker didn't answer"},
-		"odd":  {"rimokon: 127.0.0.1 answered something that isn't MusicCast\n", "the MusicCast speaker answered something odd"},
-		"off":  {"rimokon: can't reach 127.0.0.1 (MusicCast): Connection refused\n", "the MusicCast speaker didn't answer"},
+		"gone": {"rimokon: can't reach the HEOS speaker (port 1): Connection refused\n", "the HEOS speaker didn't answer"},
+		"odd":  {"rimokon: the speaker answered something that isn't MusicCast\n", "the MusicCast speaker answered something odd"},
+		"off":  {"rimokon: can't reach the MusicCast speaker: Connection refused\n", "the MusicCast speaker didn't answer"},
 	} {
 		code, _, errs, b := runBeam(t, "-s", id, "mute")
 		if code != 1 || errs != want.said || b.logErr != want.logged+" (its message is on stderr)" {

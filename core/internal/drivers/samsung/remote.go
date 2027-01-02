@@ -520,7 +520,7 @@ func (s *session) didnt(what string, err error) error {
 	if !errors.As(err, &re) {
 		return err // nil, or no TV set up (said as it is)
 	}
-	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't %s (%s). %s", s.d.now(), what, re.why, s.d.toDo(err)), err)
+	return device.Wrap(re.kind, fmt.Sprintf("the TV didn't %s (%s). %s", what, re.why, s.d.toDo(err)), err)
 }
 
 // installedApps asks the TV for its list of apps (ed.installedApp.get), waiting up to

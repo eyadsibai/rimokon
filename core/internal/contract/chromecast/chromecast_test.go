@@ -213,8 +213,6 @@ func textStatus(name, app, volume string) string {
 	return fmt.Sprintf("tv:      %s\npower:   Active\napp:     %s\nvolume:  %s\n", name, app, volume)
 }
 
-func unreachable(host string) string {
-	return fmt.Sprintf("beam: can't reach the Cast device at %s\n", host)
-}
+const unreachable = "beam: can't reach the Cast device\n"
 
 func cant(what string) string { return "beam: the kitchen (chromecast) can't " + what + "\n" }

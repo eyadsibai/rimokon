@@ -70,7 +70,7 @@ func TestPairAtOfTwoAtOneAddress(t *testing.T) {
 // A pairing that fails, or that can't start (standby, not a TV's answer, SAMSUNGTV_HOST
 // naming another TV), changes neither the config nor the keys.
 func TestPairAtFailing(t *testing.T) {
-	const notOn = "127.0.0.1 doesn't look like a Samsung TV that's on"
+	const notOn = "no Samsung TV that's on answers at the address"
 	for _, c := range []struct {
 		name, override, err string
 		set                 func(tv *fakeTV)
@@ -212,7 +212,7 @@ func TestARefusalNeverSaysAToken(t *testing.T) {
 			s, _ := tv.driver().Connect(context.Background(), mode)
 			err := s.Key(context.Background(), "up")
 			s.Close()
-			want := "TV at 127.0.0.1 didn't take the key press (" + c.want + "). "
+			want := "the TV didn't take the key press (" + c.want + "). "
 			if c.event == "ms.channel.unauthorized" {
 				want += "It refuses this computer: " + offTheList + ", then run: rimokon -t living pair"
 			} else {
