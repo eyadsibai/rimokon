@@ -116,9 +116,9 @@ func TestPipe_HangsUpInStandby(t *testing.T) {
 }
 
 // A TV that has been quiet is asked whether it answers before a key goes (#760; the page's test has one
-// that doesn't); one that never answers that isn't waited for.
+// that doesn't); one that never answers that isn't waited for. With debugging on, the log says which it is.
 func TestPipe_ATVThatDoesntKnowPings(t *testing.T) {
-	h := newTV(t)
+	h := newTV(t).with("RIMOKON_DEBUG=1")
 	for i, no := range []bool{true, false} {
 		h.sim.Set(to{"no_pong": no})
 		p := h.piping(active + ready)
@@ -127,6 +127,9 @@ func TestPipe_ATVThatDoesntKnowPings(t *testing.T) {
 		h.Until("the key", func() bool { return len(h.state().Keys) == i+1 })
 		p.CloseInput()
 		p.Wait().Want(0, active+ready, "")
+		if n := strings.Count(h.read(log), "DEBUG"); n == 0 || strings.Count(h.read(log), "samsung: the TV answers pings") != i {
+			t.Errorf("no_pong %v: the log is %s", no, h.read(log))
+		}
 	}
 }
 
