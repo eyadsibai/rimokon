@@ -178,29 +178,39 @@ func TestPlexMoveCastStoppedWhileAsked(t *testing.T) {
 // Rimokon casts one thing at a time. What's on a third TV or on a speaker isn't taken away for a move, and nothing is paused for nothing.
 func TestPlexMoveWhileCasting(t *testing.T) {
 	f, _ := newPlexLeaves(t, "bedroom", "kitchen")
-	bath := newRoom(t, "Bath", sonos.FreePort)
+	kitchen, bath := f.tvs["kitchen"], newRoom(t, "Bath", sonos.FreePort)
 	sonos.House(bath)
 	f.Home = f.With(fmt.Sprintf("RIMOKON_SONOS_PORT=%d", bath.Port()))
 	settings, err := os.ReadFile(f.Path("config/rimokon/config.toml"))
 	must(t, err)
 	f.ConfigTOML(string(settings) + fmt.Sprintf("[speaker.bath]\nkind = 'sonos'\nhost = '%s'\n", bath.Host()))
-	stays := func(where string) {
+	stays := func(casts string) {
 		t.Helper()
 		f.Beam("-t", "=living", "move", "=bedroom").Want(1, "Moving playback from living to bedroom…\n", "beam: Rimokon can't open apps on bedroom. "+
-			"Rimokon would cast the film to bedroom, but it casts to "+where+" now; stop that first\n")
+			"Rimokon would cast the film to bedroom, but it casts "+casts+" now; stop that first\n")
 		f.told("playing")
 	}
-	f.Beam("-t", "kitchen", "cast", "play", "library:home:31").Did("", "")
-	f.until(object{"state": "playing", "tv": "kitchen"})
-	stays("kitchen")
-	mediaEqual(t, f.status()["tv"], "kitchen")
-	if got := f.tvs["kitchen"].State().State; got != "PLAYING" {
-		t.Errorf("the kitchen is left %s", got)
+	for _, c := range []struct {
+		to    []string
+		tv    any
+		casts string
+	}{
+		{[]string{"BEAM_TV=kitchen"}, "kitchen", "to kitchen"},
+		// A cast that began when no TV was set up knows its own by the address alone
+		{[]string{"XDG_CONFIG_HOME=" + f.Path("before"), "CAST_HOST=" + kitchen.Host()}, nil, "something else"},
+	} {
+		f.With(c.to...).Run("cast", "play", f.video("a.mp4", nil, nil)).Did("", "")
+		mediaEqual(t, f.until(object{"state": "playing"})["tv"], c.tv)
+		stays(c.casts)
+		mediaEqual(t, f.status()["tv"], c.tv)
+		if got := kitchen.State().State; got != "PLAYING" {
+			t.Errorf("the kitchen is left %s", got)
+		}
 	}
 
 	f.Beam("cast", "--speakers", "bath", "--yes", f.video("song.mp3", nil, musicProbe("mp3", "mp3"))).Did("", "")
 	f.until(object{"state": "playing", "title": "song.mp3"})
-	stays("bath")
+	stays("to bath")
 	if got := bath.State().Playback; got != "PLAYING" {
 		t.Errorf("the bath is left %s", got)
 	}
