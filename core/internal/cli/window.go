@@ -95,8 +95,8 @@ func validWindowArgs(args []string) bool {
 	return len(args) == 0 || len(args) == 1 && (args[0] == "--toggle" || args[0] == "--check")
 }
 
-// openWindow finds the app's QML beside the program, or at the explicit override.
-func (b *beam) openWindow(ctx context.Context, window string, args []string) int {
+// startWindow finds the app's QML beside the program, or at the explicit override.
+func (b *beam) startWindow(ctx context.Context, window string, args []string) int {
 	if !validWindowArgs(args) {
 		fmt.Fprintf(b.stderr, "usage: rimokon %s --window [--toggle | --check]\n", window)
 		return 2
