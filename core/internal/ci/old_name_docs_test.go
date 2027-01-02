@@ -25,7 +25,6 @@ var oldNameDocuments = []struct{ file, why string }{
 	{"docs/design/rename-rimokon.md", "the plan for the rename itself: it's about both names"},
 	{"docs/release-notes/v0.11.0.md", "history: what a released version said"},
 	{"docs/release-notes/v0.12.0.md", "history: what a released version said"},
-	{".github/legacy-plugin/README.md", "the archived bar widget is Beam's: its page is for people who still have it"},
 	{"packaging/aur/README.md", "until the packages have the new name (#734)"},
 	{".github/pull_request_template.md", "until the repository has the new address (#737)"},
 	{"core/DRIVERS.md", "until the code has the new name (#737): it quotes the code"},
