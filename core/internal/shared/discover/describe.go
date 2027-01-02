@@ -16,9 +16,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // maxDescription is as much as is read of what a device says about itself, which is a few KiB.
@@ -118,7 +118,7 @@ func (c *loose) readHead() (string, error) {
 		value = strings.TrimSpace(value)
 		switch strings.ToLower(strings.TrimSpace(name)) {
 		case "content-length":
-			if length == "" && py.IsDigits(value) && len(value) < 10 {
+			if length == "" && textfmt.IsDigits(value) && len(value) < 10 {
 				length = value
 			}
 		case "transfer-encoding":
@@ -156,7 +156,7 @@ var (
 // "UPnP Media Renderer 1.0" in 2011 and 2012. With webOS it's "LG WebOSTV DMRplus", whatever the TV is called.
 // (Where that's from: TestRecognised_AnLGFromBeforeWebOS in contract/discover.)
 func oldLG(about string) bool {
-	return strings.Contains(py.Lower(about), "netcast") || about == "UPnP Media Renderer 1.0"
+	return strings.Contains(textfmt.Lower(about), "netcast") || about == "UPnP Media Renderer 1.0"
 }
 
 // oldSamsung is how the player of a Samsung from before 2016 describes itself. Since 2012 its words for what it can do
@@ -177,12 +177,12 @@ func oldSamsung(can, serial string) bool {
 // "15_HAWKM_UHD_2D". A set from before 2014 has no such page.
 func SamsungBefore2016(model string) bool {
 	year, _, cut := strings.Cut(model, "_")
-	return cut && len(year) == 2 && py.IsDigits(year) && year < "16"
+	return cut && len(year) == 2 && textfmt.IsDigits(year) && year < "16"
 }
 
 // describe reads a UPnP device description.
 func describe(body []byte) description {
-	xml := py.DecodeIgnore(body)
+	xml := textfmt.DecodeIgnore(body)
 	// A Sonos calls itself "<ip> - <model> - RINCON_..."; people know its room
 	name := tag(xml, "roomName")
 	if name == "" {

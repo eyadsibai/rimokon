@@ -26,12 +26,14 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 // SrcPrefix starts an item's name, as the queue and the saved positions have it:
@@ -184,22 +186,22 @@ func PickFrom(want string, libs []Library) (Library, error) {
 // its end. One with a user, a password, a query or a fragment is refused.
 func CheckURL(given string) (string, error) {
 	const like = " (like http://192.168.1.10:8096)"
-	u, err := py.SplitURL(py.Strip(given))
+	u, err := weburl.SplitURL(textfmt.Strip(given))
 	if err != nil {
 		return "", wrong("not a server address%s", like)
 	}
-	if strings.ContainsFunc(py.Strip(given), func(r rune) bool { return py.IsSpace(r) || !unicode.IsPrint(r) }) {
-		return "", wrong("not a server address: %s%s", py.Repr(given), like) // its line in the config is words
+	if strings.ContainsFunc(textfmt.Strip(given), func(r rune) bool { return textfmt.IsSpace(r) || !unicode.IsPrint(r) }) {
+		return "", wrong("not a server address: %s%s", textfmt.Repr(given), like) // its line in the config is words
 	}
 	user, _, _ := strings.Cut(u.Netloc, "@")
 	switch {
 	case u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "":
-		return "", wrong("not a server address: %s%s", py.Repr(given), like)
+		return "", wrong("not a server address: %s%s", textfmt.Repr(given), like)
 	case strings.Contains(u.Netloc, "@") && user != "" || u.Query != "" || u.Fragment != "":
 		return "", wrong("give the server's address alone, without a user, password or ?query")
 	}
 	if _, ok := port(u); !ok {
-		return "", wrong("not a server address: %s", py.Repr(given))
+		return "", wrong("not a server address: %s", textfmt.Repr(given))
 	}
 	return u.Scheme + "://" + u.Netloc + strings.TrimRight(u.Path, "/"), nil
 }
@@ -212,7 +214,7 @@ func TokenFile(name string) string {
 	return config.SecretFile(filepath.Join("library", name+".token"))
 }
 
-func readToken(name string) *py.Object {
+func readToken(name string) *jsonv.Object {
 	data, err := os.ReadFile(TokenFile(name))
 	if err != nil {
 		return nil
@@ -220,17 +222,17 @@ func readToken(name string) *py.Object {
 	return parseToken(data)
 }
 
-func parseToken(data []byte) *py.Object {
-	v, err := py.Load(data)
+func parseToken(data []byte) *jsonv.Object {
+	v, err := jsonv.Load(data)
 	if err != nil {
 		return nil
 	}
-	return py.AsObject(v)
+	return jsonv.AsObject(v)
 }
 
 // tokenForCleanup distinguishes a missing credential from one we cannot reliably read.
 // Signing out a token that might still be in use is worse than leaving an old session.
-func tokenForCleanup(name string) (*py.Object, error) {
+func tokenForCleanup(name string) (*jsonv.Object, error) {
 	path := TokenFile(name)
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
@@ -259,7 +261,7 @@ func (l Library) Token() string {
 // Account is whose Plex account the library came with (rimokon plex use), "" for one that was set up by itself.
 func (l Library) Account() string { return l.accountIn(readToken(l.Name)) }
 
-func (l Library) accountIn(record *py.Object) string {
+func (l Library) accountIn(record *jsonv.Object) string {
 	if url, _ := record.Get("url").(string); url != l.URL || l.Kind != "plex" {
 		return ""
 	}
@@ -268,14 +270,14 @@ func (l Library) accountIn(record *py.Object) string {
 
 // savedCredentials reads the identity together with its token, from the same URL-bound
 // record. User-provided API keys use this computer's own.
-func (l Library) savedCredentials(o *py.Object) (token, deviceID string) {
+func (l Library) savedCredentials(o *jsonv.Object) (token, deviceID string) {
 	if l.Kind == DLNAKind {
 		return "", ""
 	}
-	if url, _ := o.Get("url").(string); url != l.URL || !py.Truthy(o.Get("token")) {
+	if url, _ := o.Get("url").(string); url != l.URL || !jsonv.Truthy(o.Get("token")) {
 		return "", ""
 	}
-	token = py.Str(o.Get("token"))
+	token = jsonv.Str(o.Get("token"))
 	rimokonlog.NoteSecret(token)
 	if l.Kind == "jellyfin" && o.Get("session") == true || l.accountIn(o) != "" {
 		id, _ := o.Get("device_id").(string)
@@ -294,7 +296,7 @@ func (l Library) SaveToken(token string, session bool) error {
 
 func (s *Server) saveToken(session bool) error {
 	l := s.Library
-	o := py.NewObject().Set("url", cmp.Or(s.set, l.URL)).Set("token", s.token)
+	o := jsonv.NewObject().Set("url", cmp.Or(s.set, l.URL)).Set("token", s.token)
 	if session {
 		o.Set("session", true)
 	}
@@ -310,7 +312,7 @@ func (s *Server) saveToken(session bool) error {
 	if (session || s.account != "") && s.deviceID != "" {
 		o.Set("device_id", s.deviceID)
 	}
-	return config.WritePrivate(TokenFile(l.Name), []byte(py.Dumps(o, true)+"\n"))
+	return config.WritePrivate(TokenFile(l.Name), []byte(jsonv.Dumps(o, true)+"\n"))
 }
 
 // ---------- items ----------
@@ -334,7 +336,7 @@ func ParseSrc(src string) (l Library, id string, err error) {
 			return Library{}, "", err
 		}
 	} else if !isID(s) {
-		return Library{}, "", &Error{Msg: "not a library item: " + py.Repr(src) + " (see: rimokon library search)",
+		return Library{}, "", &Error{Msg: "not a library item: " + textfmt.Repr(src) + " (see: rimokon library search)",
 			ForLog: "not a library item"}
 	}
 	return l, s, nil
@@ -455,7 +457,7 @@ func (l Library) ForgetHeld() error {
 func describeOS(err error) string {
 	var pe *os.PathError
 	if errors.As(err, &pe) {
-		if why, ok := py.OSError(pe.Err); ok && strings.Contains(why, "] ") {
+		if why, ok := textfmt.OSError(pe.Err); ok && strings.Contains(why, "] ") {
 			_, why, _ = strings.Cut(why, "] ")
 			return why
 		}

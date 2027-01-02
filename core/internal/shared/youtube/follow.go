@@ -9,8 +9,9 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -115,12 +116,12 @@ func (f *Followed) listen(screen string) {
 }
 
 func (f *Followed) heard(name string, data any) {
-	d := py.AsObject(data)
+	d := jsonv.AsObject(data)
 	if name != "nowPlaying" && name != "onStateChange" || d == nil {
 		return
 	}
 	secs := func(key string) time.Duration {
-		at, ok := py.ParseFloat(strOr(d, key))
+		at, ok := textfmt.ParseFloat(strOr(d, key))
 		if !ok || !(at >= 0 && at < 1e6) {
 			return 0
 		}

@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // HTTPError reports a response outside the 2xx range.
@@ -171,7 +171,7 @@ func Error(err error, rawURL string) error {
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		return ErrClosed
 	}
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return URLError{Reason: Scrub(s, rawURL)}
 	}
 	return URLError{Reason: Scrub(err.Error(), rawURL)}
@@ -270,7 +270,7 @@ func TextContext(ctx context.Context, rawURL string, data []byte, headers map[st
 		if errors.Is(err, io.ErrUnexpectedEOF) {
 			return "", errors.New("IncompleteRead") // a body cut short
 		}
-		if s, ok := py.OSError(err); ok {
+		if s, ok := textfmt.OSError(err); ok {
 			if s == errSlowBody.Error() {
 				return "", errSlowBody
 			}
@@ -278,7 +278,7 @@ func TextContext(ctx context.Context, rawURL string, data []byte, headers map[st
 		}
 		return "", errors.New(Scrub(err.Error(), rawURL))
 	}
-	return py.DecodeIgnore(b), nil
+	return textfmt.DecodeIgnore(b), nil
 }
 
 // Form is a form's or a query's fields in order: key, value, key, value, ...

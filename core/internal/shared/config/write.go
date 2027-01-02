@@ -9,8 +9,8 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Commands that learn settings share a lock so a write keeps other changes made at the same time.
@@ -67,7 +67,7 @@ func saveTV(name string, tv *Dict) error {
 
 func (c *change) saveTV(name string, tv *Dict) error {
 	if !isName(name) {
-		return fmt.Errorf("a TV's name is lowercase letters, digits and _, not %s", py.Repr(name))
+		return fmt.Errorf("a TV's name is lowercase letters, digits and _, not %s", textfmt.Repr(name))
 	}
 	key := TVPrefix + name
 	effective, err := c.settings()
@@ -561,7 +561,7 @@ func SetOpenedTVFields(o OpenedTV, requires string, fields ...Field) (set bool, 
 func setTVFields(name, requires string, line func(*Dict) *Dict, fields []Field) (set bool, err error) {
 	for _, f := range fields {
 		if !fieldValueRe.MatchString(f.Value) {
-			return false, fmt.Errorf("not a value for %s: %s", f.Key, py.Repr(f.Value))
+			return false, fmt.Errorf("not a value for %s: %s", f.Key, textfmt.Repr(f.Value))
 		}
 	}
 	err = changeSettings(func(c *change) error {
@@ -643,7 +643,7 @@ func setTVFields(name, requires string, line func(*Dict) *Dict, fields []Field) 
 // FlagOn says whether a yes/no field on a TV's line (adb=1) is on: set, and not 0, no,
 // false or off.
 func FlagOn(v string) bool {
-	switch py.Lower(py.Strip(v)) {
+	switch textfmt.Lower(textfmt.Strip(v)) {
 	case "0", "no", "false", "off":
 		return false
 	}
@@ -681,7 +681,7 @@ func tomlFieldDescription(key, text string) string {
 	}
 	literal, err := literalTOML(value)
 	if err != nil {
-		literal = py.Repr(text)
+		literal = textfmt.Repr(text)
 	}
 	return key + " = " + literal
 }

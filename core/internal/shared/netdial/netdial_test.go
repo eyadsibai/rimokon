@@ -22,7 +22,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // dns is what the stand-in DNS server does with a question: "no" (no such name), "silent",
@@ -184,7 +184,7 @@ func TestDial(t *testing.T) {
 			if err == nil {
 				conn.Close()
 			} else {
-				got, _ = py.OSError(err)
+				got, _ = textfmt.OSError(err)
 				var op *net.OpError
 				if !errors.As(err, &op) || op.Op != "dial" {
 					t.Errorf("%#v isn't a dial error", err)
@@ -345,7 +345,7 @@ func TestDialEach(t *testing.T) {
 	ips := []net.IPAddr{{IP: net.ParseIP("127.0.0.1")}, {IP: net.ParseIP("127.0.0.2")}} // hangs, refuses
 	start := time.Now()
 	_, err := (Dialer{}).dialEach(ctx, "tcp", ips, hung)
-	if s, _ := py.OSError(err); s != "[Errno 111] Connection refused" || time.Since(start) > 1900*time.Millisecond {
+	if s, _ := textfmt.OSError(err); s != "[Errno 111] Connection refused" || time.Since(start) > 1900*time.Millisecond {
 		t.Errorf("%q after %v", s, time.Since(start))
 	}
 	ctx2, cancel2 := context.WithTimeout(context.Background(), 2*time.Second)
@@ -479,7 +479,7 @@ func TestSilentDNS(t *testing.T) {
 	}
 	// neither has it: the server's silence is what's said
 	_, err := LookupIPAddr(context.Background(), "gone")
-	if s, _ := py.OSError(err); runtime.GOOS == "linux" && s != "[Errno -3] Temporary failure in name resolution" {
+	if s, _ := textfmt.OSError(err); runtime.GOOS == "linux" && s != "[Errno -3] Temporary failure in name resolution" {
 		t.Errorf("%v", err)
 	}
 
@@ -497,7 +497,7 @@ func TestSilentDNS(t *testing.T) {
 	_, hung, _ := net.SplitHostPort(hanging(t))
 	start = time.Now()
 	_, err = Dialer{Timeout: time.Second}.DialContext(context.Background(), "tcp", "indns.test:"+hung)
-	if s, _ := py.OSError(err); s != "timed out" || time.Since(start) < 900*time.Millisecond || runs() != "" {
+	if s, _ := textfmt.OSError(err); s != "timed out" || time.Since(start) < 900*time.Millisecond || runs() != "" {
 		t.Errorf("%v after %v, getent %q", err, time.Since(start), runs())
 	}
 }

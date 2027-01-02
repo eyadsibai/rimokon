@@ -6,8 +6,8 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Path names the saved key as keys/<tv>.<kind>-<what>. If the TV has no name yet,
@@ -25,7 +25,7 @@ func Load(path string) (string, bool) {
 	if err != nil {
 		return "", false
 	}
-	return py.Strip(string(data)), true
+	return textfmt.Strip(string(data)), true
 }
 
 // Save keeps a key, private to this user.

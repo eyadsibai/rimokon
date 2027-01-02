@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 const (
@@ -88,7 +88,7 @@ func describe(ctx context.Context, src string, folder bool) ([]Titled, error) {
 	if err != nil {
 		return nil, err
 	}
-	items := []*py.Object{it}
+	items := []*jsonv.Object{it}
 	if folder {
 		rest, err := s.api.season(ctx, s, it)
 		if err != nil {

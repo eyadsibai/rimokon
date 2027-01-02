@@ -13,8 +13,8 @@ import (
 	"time"
 
 	drivers "github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/adb"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Identifying: each address that answered is asked who it is. What it said in the search is a claim.
@@ -139,7 +139,7 @@ func receiverProtocol(maker string) (string, drivers.SpeakerKind, bool) {
 	if maker != "" {
 		for _, kind := range drivers.SpeakerKinds() {
 			k := drivers.AboutSpeaker(kind)
-			if k.Probe != nil && k.ProbeMaker != nil && k.ProbeMaker(py.Lower(maker)) {
+			if k.Probe != nil && k.ProbeMaker != nil && k.ProbeMaker(textfmt.Lower(maker)) {
 				return kind, k, true
 			}
 		}
@@ -150,7 +150,7 @@ func receiverProtocol(maker string) (string, drivers.SpeakerKind, bool) {
 // kindOf is the kind of device these tell of, or "". An Android TV that's a Cast device too is
 // still an Android TV, and a speaker that is (a Google Home) isn't a TV.
 func kindOf(h *heard, open map[int]bool, d description, c *Cast) string {
-	maker := py.Lower(d.maker)
+	maker := textfmt.Lower(d.maker)
 	receiver, protocol, recognised := receiverProtocol(maker)
 	switch {
 	case d.roku:

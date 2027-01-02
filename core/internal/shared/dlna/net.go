@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // replyLimit bounds memory use if a TV never finishes its reply.
@@ -68,7 +68,7 @@ func (e *urlError) Unwrap() error { return e.err }
 
 // reasonFor describes the system error behind err.
 func reasonFor(err error) string {
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return s
 	}
 	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {

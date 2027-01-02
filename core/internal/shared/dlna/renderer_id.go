@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // rendererSays is who a renderer's description says it is, and where that was.
@@ -68,7 +68,7 @@ func whoIsAt(ctx context.Context, host, loc string, addrs map[string]bool) rende
 	if err != nil {
 		return rendererSays{}
 	}
-	return rendererSays{udnOf(py.DecodeIgnore(data)), rendererHint{Location: loc, Identity: rendererID(data, loc, ctrl)}, true}
+	return rendererSays{udnOf(textfmt.DecodeIgnore(data)), rendererHint{Location: loc, Identity: rendererID(data, loc, ctrl)}, true}
 }
 
 // udnOf is the UDN of the device with the player in a description: the last one before it, as a device gives its
@@ -78,7 +78,7 @@ func udnOf(xml string) string {
 	before, _, _ := strings.Cut(xml, AVT)
 	for _, part := range []string{before, xml} {
 		if all := between(part, "<UDN>", "</UDN>", false, true); len(all) > 0 {
-			return py.Strip(all[len(all)-1])
+			return textfmt.Strip(all[len(all)-1])
 		}
 	}
 	return "none"

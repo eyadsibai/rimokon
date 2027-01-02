@@ -14,8 +14,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -33,7 +34,7 @@ var Lounge = "https://www.youtube.com/api/lounge"
 // KeyError quotes the name of the missing field in a lounge reply.
 type KeyError string
 
-func (e KeyError) Error() string { return py.Repr(string(e)) }
+func (e KeyError) Error() string { return textfmt.Repr(string(e)) }
 
 // Event is one event from the lounge: its number, its name and its data.
 type Event struct {
@@ -55,7 +56,7 @@ func Events(lines func() (string, bool), each func(Event) bool) {
 		}
 		line = strings.TrimRight(line, "\r\n")
 		if !inPiece {
-			if py.IsDigits(line) {
+			if textfmt.IsDigits(line) {
 				inPiece, piece = true, nil
 			}
 			continue
@@ -64,7 +65,7 @@ func Events(lines func() (string, bool), each func(Event) bool) {
 		if !strings.HasSuffix(line, "]") {
 			continue
 		}
-		v, err := py.Load([]byte(strings.Join(piece, "\n")))
+		v, err := jsonv.Load([]byte(strings.Join(piece, "\n")))
 		if err != nil {
 			continue
 		}
@@ -75,7 +76,7 @@ func Events(lines func() (string, bool), each func(Event) bool) {
 			if len(pair) < 2 {
 				continue
 			}
-			num, _ := pair[0].(py.Number)
+			num, _ := pair[0].(jsonv.Number)
 			ev, _ := pair[1].([]any)
 			if len(ev) == 0 {
 				continue
@@ -96,7 +97,7 @@ func Events(lines func() (string, bool), each func(Event) bool) {
 
 // LinesOf is text a line at a time, for Events.
 func LinesOf(text string) func() (string, bool) {
-	ls := py.SplitLines(text)
+	ls := textfmt.SplitLines(text)
 	i := 0
 	return func() (string, bool) {
 		if i >= len(ls) {
@@ -138,15 +139,15 @@ func Bind(ctx context.Context, screen, capabilities, device string) (urlopen.For
 	if err != nil {
 		return nil, nil, err
 	}
-	v, err := py.Load([]byte(text))
+	v, err := jsonv.Load([]byte(text))
 	if err != nil {
 		return nil, nil, err
 	}
-	screens, _ := py.AsObject(v).Get("screens").([]any)
+	screens, _ := jsonv.AsObject(v).Get("screens").([]any)
 	if len(screens) == 0 {
 		return nil, nil, KeyError("screens")
 	}
-	tok, ok := py.AsObject(screens[0]).Get("loungeToken").(string)
+	tok, ok := jsonv.AsObject(screens[0]).Get("loungeToken").(string)
 	if !ok {
 		return nil, nil, KeyError("loungeToken")
 	}
@@ -210,7 +211,7 @@ func Stream(ctx context.Context, q urlopen.Form, aid int, timeout time.Duration,
 				return "", false
 			}
 		}
-		return py.DecodeIgnore([]byte(line)), true
+		return textfmt.DecodeIgnore([]byte(line)), true
 	}, each)
 	var ne interface{ Timeout() bool }
 	if readErr != nil && errors.As(readErr, &ne) && ne.Timeout() {
@@ -292,11 +293,11 @@ func (l *Link) hear(e Event) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.aid = e.N
-	d := py.AsObject(e.Data)
+	d := jsonv.AsObject(e.Data)
 	if d == nil || e.Name != "nowPlaying" && e.Name != "onStateChange" {
 		return
 	}
-	if e.Name == "nowPlaying" || py.Truthy(d.Get("videoId")) {
+	if e.Name == "nowPlaying" || jsonv.Truthy(d.Get("videoId")) {
 		l.video = strOr(d, "videoId")
 	}
 	l.state = strOr(d, "state")
@@ -415,9 +416,9 @@ func PlayOn(ctx context.Context, l *Link, vid string, start int, again func() er
 }
 
 // strOr gives the value as text, or "" if the key is missing.
-func strOr(d *py.Object, key string) string {
+func strOr(d *jsonv.Object, key string) string {
 	if d.Has(key) {
-		return py.Str(d.Get(key))
+		return jsonv.Str(d.Get(key))
 	}
 	return ""
 }
@@ -459,15 +460,15 @@ func PlayOnce(ctx context.Context, screen, vid string, start int) error {
 	if err != nil {
 		return err
 	}
-	v, err := py.Load([]byte(text))
+	v, err := jsonv.Load([]byte(text))
 	if err != nil {
 		return err
 	}
-	screens, _ := py.AsObject(v).Get("screens").([]any)
+	screens, _ := jsonv.AsObject(v).Get("screens").([]any)
 	if len(screens) == 0 {
 		return KeyError("screens")
 	}
-	tok, ok := py.AsObject(screens[0]).Get("loungeToken").(string)
+	tok, ok := jsonv.AsObject(screens[0]).Get("loungeToken").(string)
 	if !ok {
 		return KeyError("loungeToken")
 	}

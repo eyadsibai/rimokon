@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Inventory is a direct read of the renderer and its volume controls. A
@@ -44,7 +44,7 @@ func ReadInventory(ctx context.Context, host string) Inventory {
 		}
 		args := []arg{{"InstanceID", "0"}, {"Channel", "Master"}}
 		if xml, err := soap(ctx, ctrl, RC, "GetVolume", args, 5*time.Second); err == nil {
-			if v, ok := firstMatch(volumeRE, xml, func(r rune) bool { return py.DigitValue(r) >= 0 }); ok {
+			if v, ok := firstMatch(volumeRE, xml, func(r rune) bool { return textfmt.DigitValue(r) >= 0 }); ok {
 				n := clampVolume(digitsValue(v))
 				out.Volume = &n
 			}

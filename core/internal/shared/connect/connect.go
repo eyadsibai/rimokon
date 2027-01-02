@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
@@ -162,7 +162,7 @@ func Describe(err error) string {
 	if errors.As(err, &te) {
 		return te.Msg
 	}
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return s
 	}
 	var hs ws.HandshakeError

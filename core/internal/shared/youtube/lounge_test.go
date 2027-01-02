@@ -14,14 +14,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestEventsJoinPiecesSplitOverLines(t *testing.T) {
 	text := "12\n[[0,[\"c\",\"SID1\"]],\n[1,[\"S\",\"GS1\"]]]\n30\n[[2,[\"onStateChange\",{\"state\":\"1\"}]]]\n"
 	var got []string
 	Events(LinesOf(text), func(e Event) bool {
-		got = append(got, py.ValueRepr([]any{py.Number(strconv.Itoa(e.N)), e.Name, e.Data}))
+		got = append(got, jsonv.Repr([]any{jsonv.Number(strconv.Itoa(e.N)), e.Name, e.Data}))
 		return true
 	})
 	want := []string{"[0, 'c', 'SID1']", "[1, 'S', 'GS1']", "[2, 'onStateChange', {'state': '1'}]"}

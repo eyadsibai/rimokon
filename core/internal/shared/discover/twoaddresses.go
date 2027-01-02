@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A TV on cable and Wi-Fi has two addresses on one network, and may answer a search from one
@@ -60,7 +60,7 @@ func relocate(ctx context.Context, nets []Network, said map[netip.Addr]*heard) m
 		go func() {
 			defer wg.Done()
 			body := ask(ctx, m.h.location, m.at)
-			if slices.Contains(udns(py.DecodeIgnore(body)), m.h.id) {
+			if slices.Contains(udns(textfmt.DecodeIgnore(body)), m.h.id) {
 				m.desc, m.moved = describe(body), true
 			}
 		}()

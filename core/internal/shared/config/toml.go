@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/pelletier/go-toml/v2"
 	"github.com/pelletier/go-toml/v2/unstable"
 )
@@ -305,7 +305,7 @@ func parseRecord(table, name string, fields map[string]any, order map[string]int
 			if table == "speaker" {
 				kinds = SpeakerKinds
 			}
-			if canonical := kinds[py.Lower(s)]; canonical != "" {
+			if canonical := kinds[textfmt.Lower(s)]; canonical != "" {
 				s = canonical
 			}
 		}
@@ -335,7 +335,7 @@ func parseTOML(path, text string) (*Dict, error) {
 		return nil, NotPlain{Path: path, Line: max(lines[strings.Join(key, "\x00")], 1), Why: why}
 	}
 	bad := func(key ...string) (*Dict, error) {
-		return wrong(key, "invalid or unknown TOML setting "+py.Repr(strings.Join(key, ".")))
+		return wrong(key, "invalid or unknown TOML setting "+textfmt.Repr(strings.Join(key, ".")))
 	}
 	for _, key := range orderedKeys(root, order) {
 		value := root[key]
@@ -470,7 +470,7 @@ func typedValue(kind, key, value string) (any, error) {
 		list := []string{}
 		for _, v := range strings.Split(value, sep) {
 			if kind == "apps" {
-				v = strings.Join(py.Fields(v), " ")
+				v = strings.Join(textfmt.Fields(v), " ")
 			}
 			if v != "" {
 				list = append(list, v)
@@ -483,7 +483,7 @@ func typedValue(kind, key, value string) (any, error) {
 		if v, err := strconv.ParseFloat(value, 64); err == nil {
 			n = v
 		}
-	} else if v, ok := py.Int(value); ok && v.IsInt64() {
+	} else if v, ok := textfmt.Int(value); ok && v.IsInt64() {
 		n = v.Int64()
 	}
 	if _, ok := scalarString(kind, n); !ok {

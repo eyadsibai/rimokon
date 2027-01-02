@@ -9,8 +9,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 )
 
@@ -24,7 +24,7 @@ import (
 const elsewhere = time.Hour
 
 // foundAt is where plex.tv last had the server, "" for where the settings have it.
-func foundAt(record *py.Object) string {
+func foundAt(record *jsonv.Object) string {
 	at, ok := plextv.MaySend(text(record.Get("at")))
 	if !ok {
 		return ""

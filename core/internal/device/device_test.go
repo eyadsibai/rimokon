@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestErrorsAreTyped(t *testing.T) {
@@ -146,7 +146,7 @@ func TestPlayingJSONAndClock(t *testing.T) {
 		t.Error("nothing isn't null")
 	}
 	p := &Playing{App: "A", Package: "a.b", Title: "T", State: "paused", Position: 61500 * time.Millisecond}
-	if got := py.Dumps(PlayingJSON(p), false); got != `{"app": "A", "package": "a.b", "id": "", "title": "T", "channel": "", "state": "paused", "position": 61, "duration": 0}` {
+	if got := jsonv.Dumps(PlayingJSON(p), false); got != `{"app": "A", "package": "a.b", "id": "", "title": "T", "channel": "", "state": "paused", "position": 61, "duration": 0}` {
 		t.Errorf("%s", got)
 	}
 	for d, want := range map[time.Duration]string{0: "0:00", 59 * time.Second: "0:59", time.Hour - time.Second: "59:59", time.Hour: "1:00:00", 3723 * time.Second: "1:02:03"} {

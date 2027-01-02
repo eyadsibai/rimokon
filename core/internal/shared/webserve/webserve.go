@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // DLNAFlags are the DLNA.ORG_FLAGS the servers send: streaming, with Range seeking.
@@ -122,7 +122,7 @@ func latin1(s string) string {
 
 func leadingDigits(s string) string {
 	for i, r := range s {
-		if py.DigitValue(r) < 0 {
+		if textfmt.DigitValue(r) < 0 {
 			return s[:i]
 		}
 	}
@@ -189,7 +189,7 @@ func Part(w http.ResponseWriter, r *http.Request, size int64, mime, subsURL stri
 
 // digits is a string of decimal digits as a number, saturating far beyond any file's size.
 func digits(s string) int64 {
-	n, err := strconv.ParseInt(py.ASCIIDigits(s), 10, 64)
+	n, err := strconv.ParseInt(textfmt.ASCIIDigits(s), 10, 64)
 	if err != nil {
 		return math.MaxInt64
 	}

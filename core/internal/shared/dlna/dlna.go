@@ -14,13 +14,14 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 // The services Rimokon uses.
@@ -38,7 +39,7 @@ func Port() (int, error) {
 	}
 	n, ok := parseInt(v)
 	if !ok {
-		return 0, fmt.Errorf("RIMOKON_DLNA_PORT isn't a number: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT isn't a number: %s", textfmt.Repr(v))
 	}
 	if n < 0 || n > 65535 {
 		return 0, fmt.Errorf("RIMOKON_DLNA_PORT must be 0-65535, not %d", n)
@@ -49,7 +50,7 @@ func Port() (int, error) {
 // parseInt accepts surrounding whitespace, an optional sign and decimal digits from any script.
 // A single underscore may separate two digits. Invalid input gives ok=false.
 func parseInt(s string) (int64, bool) {
-	s = py.Strip(s)
+	s = textfmt.Strip(s)
 	neg := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
 		neg, s = s[0] == '-', s[1:]
@@ -59,7 +60,7 @@ func parseInt(s string) (int64, bool) {
 	}
 	var n int64
 	for _, r := range strings.ReplaceAll(s, "_", "") {
-		d := py.DigitValue(r)
+		d := textfmt.DigitValue(r)
 		if d < 0 {
 			return 0, false
 		}
@@ -104,7 +105,7 @@ func hostAddresses(ctx context.Context, host string) map[string]bool {
 // tvURL is url when it's http(s) on the TV itself, else "" (a reply can't send us to a
 // file or another machine).
 func tvURL(url string, addrs map[string]bool) string {
-	u, err := py.SplitURL(url)
+	u, err := weburl.SplitURL(url)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
 		return ""
 	}
@@ -113,7 +114,7 @@ func tvURL(url string, addrs map[string]bool) string {
 		return ""
 	}
 	for a := range addrs {
-		if py.Lower(a) == host {
+		if textfmt.Lower(a) == host {
 			return url
 		}
 	}
@@ -143,11 +144,11 @@ func location(data string) (string, bool) {
 			continue
 		}
 		i := start + len(word)
-		for i < len(rs) && py.IsSpace(rs[i]) {
+		for i < len(rs) && textfmt.IsSpace(rs[i]) {
 			i++
 		}
 		j := i
-		for j < len(rs) && !py.IsSpace(rs[j]) {
+		for j < len(rs) && !textfmt.IsSpace(rs[j]) {
 			j++
 		}
 		if j > i {
@@ -294,7 +295,7 @@ func searchDescription(ctx context.Context, host, st string, port int, addrs map
 	if err != nil {
 		return "", err
 	}
-	loc0, ok := location(py.DecodeIgnore(raw))
+	loc0, ok := location(textfmt.DecodeIgnore(raw))
 	if !ok {
 		return "", errors.New("DLNA reply had no description URL")
 	}
@@ -321,7 +322,7 @@ func readService(ctx context.Context, host, st, loc string, addrs map[string]boo
 
 // controlURL is where a service of the description at loc takes its commands.
 func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (string, error) {
-	xml := py.DecodeIgnore(data)
+	xml := textfmt.DecodeIgnore(data)
 	for _, svc := range between(xml, "<service>", "</service>", false, true) {
 		if !strings.Contains(svc, st) {
 			continue
@@ -330,8 +331,8 @@ func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (strin
 		if len(ctrls) == 0 {
 			return "", errors.New("the TV's description has a service with no controlURL")
 		}
-		ctrl := py.Strip(ctrls[0])
-		joined, err := py.Join(loc, ctrl)
+		ctrl := textfmt.Strip(ctrls[0])
+		joined, err := weburl.Join(loc, ctrl)
 		if err != nil {
 			return "", errors.New("the TV gave a control URL that isn't its own")
 		}
@@ -375,11 +376,11 @@ func soap(ctx context.Context, ctrl, service, action string, args []arg, timeout
 	if err != nil {
 		var he *httpError
 		if errors.As(err, &he) {
-			return "", &rejected{fmt.Sprintf("TV rejected %s: %s", action, py.Head(py.DecodeIgnore(he.body), 300)), he}
+			return "", &rejected{fmt.Sprintf("TV rejected %s: %s", action, textfmt.Head(textfmt.DecodeIgnore(he.body), 300)), he}
 		}
 		return "", fmt.Errorf("TV didn't answer %s: %w", action, err)
 	}
-	return py.DecodeIgnore(data), nil
+	return textfmt.DecodeIgnore(data), nil
 }
 
 // call is one action on service st of the TV at host, found first: the reply, or what
@@ -423,7 +424,7 @@ func firstMatch(re *lazy.Regexp, s string, ok func(rune) bool) (string, bool) {
 
 func transportState(ctx context.Context, ctrl string) string {
 	xml, _ := soap(ctx, ctrl, AVT, "GetTransportInfo", []arg{{"InstanceID", "0"}}, 5*time.Second)
-	if s, ok := firstMatch(stateRE, xml, py.IsWordChar); ok {
+	if s, ok := firstMatch(stateRE, xml, textfmt.IsWordChar); ok {
 		return s
 	}
 	return "?"
@@ -438,22 +439,22 @@ func HMS(secs int64) string {
 // or similar.
 func ParseTime(t string) (int64, bool) {
 	whole, frac, dotted := strings.Cut(t, ".")
-	if py.IsDigits(whole) && (!dotted || py.IsDigits(frac)) {
-		f, err := strconv.ParseFloat(py.ASCIIDigits(t), 64)
+	if textfmt.IsDigits(whole) && (!dotted || textfmt.IsDigits(frac)) {
+		f, err := strconv.ParseFloat(textfmt.ASCIIDigits(t), 64)
 		if err == nil && f < 9.2e18 {
 			return int64(f), true
 		}
 		return 1<<63 - 1, true
 	}
-	s := py.Strip(t)
+	s := textfmt.Strip(t)
 	if i := strings.IndexByte(s, '.'); i >= 0 {
-		if !py.IsDigits(s[i+1:]) {
+		if !textfmt.IsDigits(s[i+1:]) {
 			return 0, false
 		}
 		s = s[:i]
 	}
 	parts := strings.Split(s, ":")
-	if len(parts) != 3 || !py.IsDigits(parts[0]) || !twoDigits(parts[1]) || !twoDigits(parts[2]) {
+	if len(parts) != 3 || !textfmt.IsDigits(parts[0]) || !twoDigits(parts[1]) || !twoDigits(parts[2]) {
 		return 0, false
 	}
 	h := digitsValue(parts[0])
@@ -464,7 +465,7 @@ func ParseTime(t string) (int64, bool) {
 }
 
 func twoDigits(s string) bool {
-	return py.IsDigits(s) && len([]rune(s)) == 2
+	return textfmt.IsDigits(s) && len([]rune(s)) == 2
 }
 
 // position is (elapsed, total) in seconds; ok false where unknown.
@@ -503,7 +504,7 @@ func volumeAt(ctx context.Context, ctrl string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if v, ok := firstMatch(volumeRE, xml, func(r rune) bool { return py.DigitValue(r) >= 0 }); ok {
+	if v, ok := firstMatch(volumeRE, xml, func(r rune) bool { return textfmt.DigitValue(r) >= 0 }); ok {
 		return v, nil
 	}
 	return "?", nil
@@ -620,7 +621,7 @@ func GetMute(ctx context.Context, host string) (bool, error) {
 
 func parseMute(xml string) (bool, error) {
 	if m := muteRE.FindStringSubmatch(xml); m != nil {
-		switch py.Lower(m[1]) {
+		switch textfmt.Lower(m[1]) {
 		case "1", "true", "yes":
 			return true, nil
 		case "0", "false", "no":

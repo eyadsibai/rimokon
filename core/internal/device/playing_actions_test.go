@@ -3,7 +3,7 @@ package device
 import (
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // What plays says which commands its app takes while that's the app in front. A remote's keys go to the app in front
@@ -17,7 +17,7 @@ func TestWhatTheAppInFrontTakes(t *testing.T) {
 		"another": said + `}`,
 		"":        said + `}`,
 	} {
-		if got := py.Dumps(PlayingJSON(film.InFront(app)), false); got != want {
+		if got := jsonv.Dumps(PlayingJSON(film.InFront(app)), false); got != want {
 			t.Errorf("%q in front: %s, want %s", app, got, want)
 		}
 	}

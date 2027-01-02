@@ -1,6 +1,6 @@
 package device
 
-import "github.com/eyadsibai/rimokon/core/internal/py"
+import "github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 
 // PlaybackActions are the playback commands that the app which plays says it takes. None of them says nothing: the app
 // may still take the key.
@@ -18,7 +18,7 @@ func (p *Playing) InFront(app string) *Playing {
 }
 
 // In is o with these as its "actions", by the names of our commands, and without that when there are none.
-func (a PlaybackActions) In(o *py.Object) *py.Object {
+func (a PlaybackActions) In(o *jsonv.Object) *jsonv.Object {
 	var names []any
 	for _, c := range []struct {
 		takes bool

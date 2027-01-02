@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -99,14 +99,14 @@ func Default() *Store {
 	return &Store{Path: filepath.Join(filepath.Dir(config.StateDir()), "cast", "positions.json")}
 }
 
-func (s *Store) read() (*py.Object, error) {
+func (s *Store) read() (*jsonv.Object, error) {
 	data, err := os.ReadFile(s.Path)
 	if errors.Is(err, os.ErrNotExist) {
-		return py.NewObject(), nil
+		return jsonv.NewObject(), nil
 	}
 	if err == nil {
-		if v, err := py.LoadText(data); err == nil && py.AsObject(v) != nil {
-			return py.AsObject(v), nil
+		if v, err := jsonv.LoadText(data); err == nil && jsonv.AsObject(v) != nil {
+			return jsonv.AsObject(v), nil
 		}
 	}
 	return nil, ErrUnreadable
@@ -120,7 +120,7 @@ func (s *Store) Places() (map[string]Place, error) {
 	}
 	all := map[string]Place{}
 	for _, src := range o.Keys {
-		if p, ok := placeOf(py.AsObject(o.Vals[src])); ok {
+		if p, ok := placeOf(jsonv.AsObject(o.Vals[src])); ok {
 			all[src] = p
 		}
 	}
@@ -133,11 +133,11 @@ func (s *Store) Get(src string) (Place, bool) {
 	if err != nil {
 		return Place{}, false
 	}
-	return placeOf(py.AsObject(o.Get(src)))
+	return placeOf(jsonv.AsObject(o.Get(src)))
 }
 
-func placeOf(o *py.Object) (p Place, ok bool) {
-	if !py.Truthy(o) {
+func placeOf(o *jsonv.Object) (p Place, ok bool) {
+	if !jsonv.Truthy(o) {
 		return p, false
 	}
 	n := map[string]float64{}
@@ -162,14 +162,14 @@ func number(v any) (float64, bool) {
 	switch n := v.(type) {
 	case int:
 		return float64(n), true
-	case py.Number:
+	case jsonv.Number:
 		return n.Float(), true
 	}
 	return 0, false
 }
 
 func whole(v any) int64 {
-	n, _ := v.(py.Number)
+	n, _ := v.(jsonv.Number)
 	i, _ := strconv.ParseInt(string(n), 10, 64)
 	return i
 }
@@ -179,7 +179,7 @@ func (s *Store) Save(src string, p Place) error {
 	if p.Watched = p.Watched || Watched(p.Pos, p.Length); p.Watched {
 		p.Pos = 0
 	}
-	o := py.NewObject().Set("pos", int(p.Pos)).Set("dur", int(p.Length)).Set("t", int(s.now().Unix())).Set("watched", p.Watched)
+	o := jsonv.NewObject().Set("pos", int(p.Pos)).Set("dur", int(p.Length)).Set("t", int(s.now().Unix())).Set("watched", p.Watched)
 	if p.Title != "" {
 		o.Set("title", p.Title)
 	}
@@ -189,7 +189,7 @@ func (s *Store) Save(src string, p Place) error {
 	if p.Media.Time != 0 {
 		o.Set("size", int(p.Media.Size)).Set("mtime", int(p.Media.Time))
 	}
-	return s.change(func(all *py.Object) bool { all.Set(src, o); return true })
+	return s.change(func(all *jsonv.Object) bool { all.Set(src, o); return true })
 }
 
 // Forget drops the places that gone says.
@@ -197,7 +197,7 @@ func (s *Store) Forget(gone func(src string) bool) error {
 	if _, err := os.Stat(s.Path); errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	return s.change(func(all *py.Object) bool {
+	return s.change(func(all *jsonv.Object) bool {
 		was := len(all.Keys)
 		all.Keys = slices.DeleteFunc(all.Keys, func(src string) bool {
 			if !gone(src) {
@@ -221,7 +221,7 @@ func (s *Store) Clear() error {
 }
 
 // change reads, changes and writes the file while no other process does.
-func (s *Store) change(do func(all *py.Object) bool) error {
+func (s *Store) change(do func(all *jsonv.Object) bool) error {
 	if err := os.MkdirAll(filepath.Dir(s.Path), 0o700); err != nil {
 		return err
 	}
@@ -232,14 +232,14 @@ func (s *Store) change(do func(all *py.Object) bool) error {
 	defer unlock()
 	all, err := s.read()
 	if err != nil {
-		all = py.NewObject() // a cast goes on remembering
+		all = jsonv.NewObject() // a cast goes on remembering
 	}
 	if !do(all) {
 		return nil
 	}
 	if len(all.Keys) > most {
 		at := func(src string) float64 {
-			t, _ := number(py.AsObject(all.Vals[src]).Get("t"))
+			t, _ := number(jsonv.AsObject(all.Vals[src]).Get("t"))
 			return t
 		}
 		slices.SortStableFunc(all.Keys, func(a, b string) int { return cmp.Compare(at(a), at(b)) })
@@ -248,7 +248,7 @@ func (s *Store) change(do func(all *py.Object) bool) error {
 		}
 		all.Keys = all.Keys[len(all.Keys)-most:]
 	}
-	return config.WritePrivate(s.Path, []byte(py.Dumps(all, true)))
+	return config.WritePrivate(s.Path, []byte(jsonv.Dumps(all, true)))
 }
 
 // lock holds the others off. unlock is nil when there's no folder yet, so nothing to hold.

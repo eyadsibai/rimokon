@@ -13,13 +13,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 type jellyfin struct{}
@@ -49,12 +51,12 @@ func (l Library) SignIn(ctx context.Context, user, password string) (*Server, er
 	rand.Read(random[:])
 	deviceID := hex.EncodeToString(random[:])
 	rimokonlog.NoteSecret(password)
-	body := py.Dumps(py.NewObject().Set("Username", user).Set("Pw", password), true)
+	body := jsonv.Dumps(jsonv.NewObject().Set("Username", user).Set("Pw", password), true)
 	v, err := ask(ctx, l.URL+"/Users/AuthenticateByName", jellyfinAuth("", deviceID), []byte(body), timeout)
 	if err != nil {
 		return nil, err
 	}
-	r := py.AsObject(v)
+	r := jsonv.AsObject(v)
 	if r == nil {
 		return nil, unlike(l.URL)
 	}
@@ -62,7 +64,7 @@ func (l Library) SignIn(ctx context.Context, user, password string) (*Server, er
 	if token == "" {
 		return nil, fail("the server didn't hand out a token")
 	}
-	l.User = idOf(py.AsObject(r.Get("User")).Get("Id"))
+	l.User = idOf(jsonv.AsObject(r.Get("User")).Get("Id"))
 	s := l.With(token)
 	s.deviceID = deviceID
 	return s, nil
@@ -100,7 +102,7 @@ func (s *Server) SignOutIfUnusedHeld(ctx context.Context) error {
 
 func (jellyfin) headers(s *Server) http.Header { return jellyfinAuth(s.token, s.deviceID) }
 
-func (jellyfin) id(it *py.Object) string { return word(it.Get("Id")) }
+func (jellyfin) id(it *jsonv.Object) string { return word(it.Get("Id")) }
 
 func (jellyfin) check(ctx context.Context, s *Server, user string) (string, error) {
 	info, err := s.object(ctx, "/System/Info", nil)
@@ -117,12 +119,12 @@ func (jellyfin) check(ctx context.Context, s *Server, user string) (string, erro
 			return "", err
 		}
 		for _, u := range users {
-			if s.User == "" && py.Lower(text(u.Get("Name"))) == py.Lower(user) {
+			if s.User == "" && textfmt.Lower(text(u.Get("Name"))) == textfmt.Lower(user) {
 				s.User = idOf(u.Get("Id"))
 			}
 		}
 		if s.User == "" {
-			return "", &Error{Msg: "no user called " + py.Repr(user) + " on that server", ForLog: "no such user on that server"}
+			return "", &Error{Msg: "no user called " + textfmt.Repr(user) + " on that server", ForLog: "no such user on that server"}
 		}
 	}
 	s.Server = idOf(info.Get("Id"))
@@ -130,7 +132,7 @@ func (jellyfin) check(ctx context.Context, s *Server, user string) (string, erro
 }
 
 // itemsAt is the list a reply to /Items has.
-func (jellyfin) itemsAt(ctx context.Context, s *Server, query urlopen.Form) ([]*py.Object, error) {
+func (jellyfin) itemsAt(ctx context.Context, s *Server, query urlopen.Form) ([]*jsonv.Object, error) {
 	o, err := s.object(ctx, "/Items", query)
 	if err != nil {
 		return nil, err
@@ -139,7 +141,7 @@ func (jellyfin) itemsAt(ctx context.Context, s *Server, query urlopen.Form) ([]*
 }
 
 // items asks for a list, with these fields (key, value, ...) besides or instead of the usual.
-func (j jellyfin) items(ctx context.Context, s *Server, fields ...string) ([]*py.Object, error) {
+func (j jellyfin) items(ctx context.Context, s *Server, fields ...string) ([]*jsonv.Object, error) {
 	q := urlopen.Form{"Recursive", "true", "IncludeItemTypes", jellyfinTypes,
 		"Fields", "MediaSources,ProductionYear,ParentId,DateCreated",
 		"EnableImageTypes", "Primary,Thumb", "ImageTypeLimit", "1"}
@@ -149,9 +151,9 @@ func (j jellyfin) items(ctx context.Context, s *Server, fields ...string) ([]*py
 	return j.itemsAt(ctx, s, q.With(fields...))
 }
 
-func (j jellyfin) search(ctx context.Context, s *Server, query string, limit int) ([]*py.Object, error) {
+func (j jellyfin) search(ctx context.Context, s *Server, query string, limit int) ([]*jsonv.Object, error) {
 	hits, err := j.items(ctx, s, "searchTerm", query, "Limit", strconv.Itoa(limit), "IncludeItemTypes", jellyfinTypes+",Series")
-	var out []*py.Object
+	var out []*jsonv.Object
 	shows := 0
 	for _, it := range hits {
 		if text(it.Get("Type")) != "Series" {
@@ -161,7 +163,7 @@ func (j jellyfin) search(ctx context.Context, s *Server, query string, limit int
 		if shows++; shows > maxShows || err != nil {
 			continue
 		}
-		var eps []*py.Object
+		var eps []*jsonv.Object
 		eps, err = j.items(ctx, s, "ParentId", j.id(it), "IncludeItemTypes", "Episode", "SortBy", episodeOrder,
 			"Limit", strconv.Itoa(limit))
 		out = append(out, eps...)
@@ -172,13 +174,13 @@ func (j jellyfin) search(ctx context.Context, s *Server, query string, limit int
 	return out, nil
 }
 
-func (j jellyfin) recent(ctx context.Context, s *Server, limit int) ([]*py.Object, error) {
+func (j jellyfin) recent(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error) {
 	return j.items(ctx, s, "SortBy", "DateCreated,SortName", "SortOrder", "Descending", "IsFolder", "false",
 		"Limit", strconv.Itoa(limit))
 }
 
 // begun is Jellyfin's own list of it: GET /UserItems/Resume (https://api.jellyfin.org, GetResumeItems). It's a user's.
-func (j jellyfin) begun(ctx context.Context, s *Server, limit int) ([]*py.Object, error) {
+func (j jellyfin) begun(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error) {
 	if s.User == "" {
 		return nil, &Error{Msg: "without a user Jellyfin can't say what was being watched; add the library again with --user NAME",
 			ForLog: "the library has no user"}
@@ -196,7 +198,7 @@ func (j jellyfin) begun(ctx context.Context, s *Server, limit int) ([]*py.Object
 	return s.objects(o.Get("Items"))
 }
 
-func (j jellyfin) lookup(ctx context.Context, s *Server, id string) ([]*py.Object, error) {
+func (j jellyfin) lookup(ctx context.Context, s *Server, id string) ([]*jsonv.Object, error) {
 	q := urlopen.Form{"Fields", "MediaSources,ProductionYear,ParentId,DateCreated",
 		"EnableImageTypes", "Primary,Thumb", "ImageTypeLimit", "1"}
 	if s.User != "" {
@@ -205,7 +207,7 @@ func (j jellyfin) lookup(ctx context.Context, s *Server, id string) ([]*py.Objec
 	return j.itemsAt(ctx, s, append(q, "Ids", id))
 }
 
-func (j jellyfin) season(ctx context.Context, s *Server, it *py.Object) ([]*py.Object, error) {
+func (j jellyfin) season(ctx context.Context, s *Server, it *jsonv.Object) ([]*jsonv.Object, error) {
 	parent := text(it.Get("SeasonId"))
 	if parent == "" && text(it.Get("Type")) == "Episode" {
 		parent = text(it.Get("ParentId"))
@@ -220,7 +222,7 @@ func (j jellyfin) season(ctx context.Context, s *Server, it *py.Object) ([]*py.O
 var fileEnding = lazy.Pattern(`^[a-z0-9]{2,8}$`)
 
 // file is the path of an item's file, and what the server says of it.
-func (j jellyfin) file(it *py.Object) (path, container string, src *py.Object) {
+func (j jellyfin) file(it *jsonv.Object) (path, container string, src *jsonv.Object) {
 	src = first(it.Get("MediaSources"))
 	container = text(src.Get("Container"))
 	name, _, _ := strings.Cut(cmp.Or(container, text(it.Get("Container"))), ",")
@@ -234,7 +236,7 @@ func (j jellyfin) file(it *py.Object) (path, container string, src *py.Object) {
 	return path + "?" + q.Encode(), container, src
 }
 
-func (j jellyfin) row(s *Server, it *py.Object) Row {
+func (j jellyfin) row(s *Server, it *jsonv.Object) Row {
 	path, _, src := j.file(it)
 	streams := list(src.Get("MediaStreams"))
 	if len(streams) == 0 {
@@ -242,11 +244,11 @@ func (j jellyfin) row(s *Server, it *py.Object) Row {
 	}
 	r := Row{kind: "video", title: text(it.Get("Name")), year: orNil(it.Get("ProductionYear")), stream: s.URL + path,
 		duration:  int(number(it.Get("RunTimeTicks")) / 1e7),
-		stoppedAt: number(py.AsObject(it.Get("UserData")).Get("PlaybackPositionTicks")) / 1e7,
-		watched:   moment(float64(unixTime(text(py.AsObject(it.Get("UserData")).Get("LastPlayedDate"))))),
+		stoppedAt: number(jsonv.AsObject(it.Get("UserData")).Get("PlaybackPositionTicks")) / 1e7,
+		watched:   moment(float64(unixTime(text(jsonv.AsObject(it.Get("UserData")).Get("LastPlayedDate"))))),
 		added:     unixTime(text(it.Get("DateCreated"))),
-		subtitles: slices.ContainsFunc(streams, func(st *py.Object) bool {
-			return text(st.Get("Type")) == "Subtitle" && (!st.Has("IsTextSubtitleStream") || py.Truthy(st.Get("IsTextSubtitleStream")))
+		subtitles: slices.ContainsFunc(streams, func(st *jsonv.Object) bool {
+			return text(st.Get("Type")) == "Subtitle" && (!st.Has("IsTextSubtitleStream") || jsonv.Truthy(st.Get("IsTextSubtitleStream")))
 		})}
 	switch text(it.Get("Type")) {
 	case "Movie":
@@ -254,23 +256,23 @@ func (j jellyfin) row(s *Server, it *py.Object) Row {
 	case "Episode":
 		r.kind, r.show, r.season, r.episode = "episode", text(it.Get("SeriesName")), orNil(it.Get("ParentIndexNumber")), orNil(it.Get("IndexNumber"))
 	}
-	if tag := text(py.AsObject(it.Get("ImageTags")).Get("Primary")); tag != "" {
-		r.picture = fmt.Sprintf("/Items/%s/Images/Primary?maxWidth=%d&tag=%s", j.id(it), thumbWidth, py.Quote(tag))
+	if tag := text(jsonv.AsObject(it.Get("ImageTags")).Get("Primary")); tag != "" {
+		r.picture = fmt.Sprintf("/Items/%s/Images/Primary?maxWidth=%d&tag=%s", j.id(it), thumbWidth, weburl.Quote(tag))
 		r.pictureKey = j.id(it) + "\x00" + tag
 	}
 	return r
 }
 
-func (j jellyfin) play(s *Server, _ string, it *py.Object) (*Playable, error) {
+func (j jellyfin) play(s *Server, _ string, it *jsonv.Object) (*Playable, error) {
 	path, container, src := j.file(it)
 	r := j.row(s, it)
-	token := py.Quote(s.token)
+	token := weburl.Quote(s.token)
 	p := &Playable{Title: r.Label(), Duration: r.duration, Position: places.ResumeAt(r.stoppedAt, float64(r.duration)), Watched: r.watched,
 		// ApiKey is today's name; api_key is what servers before 10.9 read (and later ones with legacy auth on)
 		TVURL: s.URL + path + "&ApiKey=" + token + "&api_key=" + token,
 		URL:   s.URL + path, Headers: j.headers(s), MIME: mimeOf(container)}
-	var video, audio *py.Object
-	var subs []*py.Object
+	var video, audio *jsonv.Object
+	var subs []*jsonv.Object
 	for _, st := range list(src.Get("MediaStreams")) {
 		switch text(st.Get("Type")) {
 		case "Video":
@@ -278,11 +280,11 @@ func (j jellyfin) play(s *Server, _ string, it *py.Object) (*Playable, error) {
 				video = st
 			}
 		case "Audio":
-			if audio == nil || !py.Truthy(audio.Get("IsDefault")) && py.Truthy(st.Get("IsDefault")) {
+			if audio == nil || !jsonv.Truthy(audio.Get("IsDefault")) && jsonv.Truthy(st.Get("IsDefault")) {
 				audio = st
 			}
 		case "Subtitle":
-			if py.Truthy(st.Get("IsTextSubtitleStream")) {
+			if jsonv.Truthy(st.Get("IsTextSubtitleStream")) {
 				subs = append(subs, st)
 			}
 		}
@@ -293,17 +295,17 @@ func (j jellyfin) play(s *Server, _ string, it *py.Object) (*Playable, error) {
 			pixFmt = pixFmtOf(number(video.Get("BitDepth")))
 		}
 		fps := video.Get("AverageFrameRate")
-		if !py.Truthy(fps) {
+		if !jsonv.Truthy(fps) {
 			fps = video.Get("RealFrameRate")
 		}
 		p.Info = infoOf(container, text(video.Get("Codec")), pixFmt, text(audio.Get("Codec")), video.Get("Width"), video.Get("Height"), fps)
 	}
-	slices.SortStableFunc(subs, func(a, b *py.Object) int { // a file of its own first, then the default one
+	slices.SortStableFunc(subs, func(a, b *jsonv.Object) int { // a file of its own first, then the default one
 		return cmp.Or(trueFirst(a, b, "IsExternal"), trueFirst(a, b, "IsDefault"), cmp.Compare(number(a.Get("Index")), number(b.Get("Index"))))
 	})
 	if id := text(src.Get("Id")); len(subs) > 0 && id != "" {
 		p.Subtitles = &Subtitles{Headers: j.headers(s), Format: "srt", // Jellyfin converts any text subtitles on the way out
-			URL: fmt.Sprintf("%s/Videos/%s/%s/Subtitles/%s/0/Stream.srt", s.URL, j.id(it), py.Quote(id), py.Quote(word(subs[0].Get("Index"))))}
+			URL: fmt.Sprintf("%s/Videos/%s/%s/Subtitles/%s/0/Stream.srt", s.URL, j.id(it), weburl.Quote(id), weburl.Quote(word(subs[0].Get("Index"))))}
 	}
 	return p, nil
 }
@@ -316,8 +318,8 @@ func pixFmtOf(bits float64) string {
 }
 
 // trueFirst orders a before b when only a has this set.
-func trueFirst(a, b *py.Object, key string) int {
-	x, y := py.Truthy(a.Get(key)), py.Truthy(b.Get(key))
+func trueFirst(a, b *jsonv.Object, key string) int {
+	x, y := jsonv.Truthy(a.Get(key)), jsonv.Truthy(b.Get(key))
 	switch {
 	case x == y:
 		return 0

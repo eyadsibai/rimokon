@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // What's asked for by SSDP (UPnP discovery): anything that plays video, four makers' own, and DIAL. Denon's
@@ -63,7 +63,7 @@ var (
 
 // add notes one answer.
 func (h *heard) add(data []byte) {
-	text := py.DecodeIgnore(data)
+	text := textfmt.DecodeIgnore(data)
 	first := func(re *lazy.Regexp) string {
 		if m := re.FindStringSubmatch(text); m != nil {
 			return m[1]
@@ -71,7 +71,7 @@ func (h *heard) add(data []byte) {
 		return ""
 	}
 	st := first(stRe)
-	low := py.Lower(st)
+	low := textfmt.Lower(st)
 	if low == dialTarget {
 		h.dial = first(locationRe)
 		return
@@ -79,7 +79,7 @@ func (h *heard) add(data []byte) {
 	h.webOS = h.webOS || strings.Contains(low, "webos-second-screen")
 	h.samsung = h.samsung || strings.Contains(low, "samsung.com")
 	h.act = h.act || strings.Contains(low, "urn:schemas-denon-com:device:act-denon:1")
-	server := py.Lower(first(serverRe))
+	server := textfmt.Lower(first(serverRe))
 	if server != "" {
 		h.server = server
 	}

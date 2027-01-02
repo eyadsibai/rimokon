@@ -3,7 +3,7 @@ package dlna
 import (
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // escape is a text as XML holds it. That's without control characters, which it can't hold at all: a file may have them
@@ -23,7 +23,7 @@ func truncateUTF8(text string, max int) string {
 	if len(text) <= max {
 		return text
 	}
-	return py.RStrip(py.DecodeIgnore([]byte(text[:max-3]))) + "…"
+	return textfmt.RStrip(textfmt.DecodeIgnore([]byte(text[:max-3]))) + "…"
 }
 
 // didlVideo is what a TV is told of a video or a song; protocol is how it's sent.

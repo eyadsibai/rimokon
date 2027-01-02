@@ -13,8 +13,8 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The kinds of service looked for by mDNS. Lower case, as names are compared.
@@ -142,14 +142,14 @@ func castOf(services []Service) (Cast, bool) {
 	}
 	d := devices[max(0, slices.IndexFunc(devices, func(s Service) bool { return hasVideo(s.TXT) }))]
 	c := Cast{Name: d.TXT["fn"], Model: d.TXT["md"], Video: hasVideo(d.TXT)}
-	if id := py.Lower(d.TXT["id"]); castID.MatchString(id) {
+	if id := textfmt.Lower(d.TXT["id"]); castID.MatchString(id) {
 		c.ID = id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:]
 	}
 	return c, true
 }
 
 func hasVideo(txt map[string]string) bool {
-	caps, ok := py.Int(txt["ca"])
+	caps, ok := textfmt.Int(txt["ca"])
 	return ok && new(big.Int).And(caps, big.NewInt(castVideo)).Sign() != 0
 }
 
@@ -159,7 +159,7 @@ func Clean(s string) string {
 	space := false
 	for _, r := range s {
 		was := space
-		if space = py.IsSpace(r); space {
+		if space = textfmt.IsSpace(r); space {
 			r = ' '
 		}
 		if space && was || !unicode.IsPrint(r) {
@@ -167,7 +167,7 @@ func Clean(s string) string {
 		}
 		b.WriteRune(r)
 	}
-	return py.Strip(b.String())
+	return textfmt.Strip(b.String())
 }
 
 // DNS messages (RFC 1035, section 4).
@@ -214,7 +214,7 @@ func dnsName(data []byte, off int) (string, int, error) {
 			return "", 0, errDNS
 		default:
 			size += 1 + n
-			labels = append(labels, py.DecodeReplace(data[off+1:off+1+n]))
+			labels = append(labels, textfmt.DecodeReplace(data[off+1:off+1+n]))
 			off += 1 + n
 		}
 	}
@@ -252,7 +252,7 @@ func parseDNS(data []byte) ([]record, error) {
 		if off = next + 10; off+size > len(data) {
 			return nil, errDNS
 		}
-		records = append(records, record{py.Lower(name), uint16(count(next)), data[off : off+size], off})
+		records = append(records, record{textfmt.Lower(name), uint16(count(next)), data[off : off+size], off})
 		off += size
 	}
 	return records, nil
@@ -275,7 +275,7 @@ func parseServices(data []byte, types []string) []Service {
 		if err != nil {
 			continue
 		}
-		if key := py.Lower(name); found[key] == nil {
+		if key := textfmt.Lower(name); found[key] == nil {
 			own := name
 			if strings.HasSuffix(key, "."+r.name) && len(key) == len(name) {
 				own = name[:len(name)-len(r.name)-1]
@@ -308,9 +308,9 @@ func parseTXT(data []byte) map[string]string {
 	txt := map[string]string{}
 	for len(data) > 0 && len(txt) < maxKeys {
 		n := min(int(data[0]), len(data)-1)
-		k, v, _ := strings.Cut(py.DecodeReplace(data[1:1+n]), "=")
+		k, v, _ := strings.Cut(textfmt.DecodeReplace(data[1:1+n]), "=")
 		data = data[1+n:]
-		if k = py.Lower(k); k == "" || k != short(Clean(k)) {
+		if k = textfmt.Lower(k); k == "" || k != short(Clean(k)) {
 			continue
 		}
 		if _, had := txt[k]; !had {
@@ -321,4 +321,4 @@ func parseTXT(data []byte) map[string]string {
 }
 
 // short is s, cut to 128 characters.
-func short(s string) string { return py.Head(s, 128) }
+func short(s string) string { return textfmt.Head(s, 128) }

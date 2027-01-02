@@ -10,12 +10,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -41,14 +42,14 @@ type Server struct {
 type api interface {
 	headers(s *Server) http.Header
 	check(ctx context.Context, s *Server, user string) (name string, err error)
-	search(ctx context.Context, s *Server, query string, limit int) ([]*py.Object, error)
-	begun(ctx context.Context, s *Server, limit int) ([]*py.Object, error) // and not finished
-	recent(ctx context.Context, s *Server, limit int) ([]*py.Object, error)
-	lookup(ctx context.Context, s *Server, id string) ([]*py.Object, error)
-	season(ctx context.Context, s *Server, item *py.Object) ([]*py.Object, error) // nil: it's in none
-	id(item *py.Object) string
-	row(s *Server, item *py.Object) Row
-	play(s *Server, id string, item *py.Object) (*Playable, error)
+	search(ctx context.Context, s *Server, query string, limit int) ([]*jsonv.Object, error)
+	begun(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error) // and not finished
+	recent(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error)
+	lookup(ctx context.Context, s *Server, id string) ([]*jsonv.Object, error)
+	season(ctx context.Context, s *Server, item *jsonv.Object) ([]*jsonv.Object, error) // nil: it's in none
+	id(item *jsonv.Object) string
+	row(s *Server, item *jsonv.Object) Row
+	play(s *Server, id string, item *jsonv.Object) (*Playable, error)
 }
 
 var apis = map[string]api{"jellyfin": jellyfin{}, "plex": plex{}}
@@ -81,7 +82,7 @@ func (l Library) PasswordSession() (*Server, error) {
 	return s, nil
 }
 
-func (l Library) withSavedToken(record *py.Object) *Server {
+func (l Library) withSavedToken(record *jsonv.Object) *Server {
 	token, deviceID := l.savedCredentials(record)
 	if token == "" {
 		return nil
@@ -140,7 +141,7 @@ func (s *Server) Recent(ctx context.Context, limit int) ([]Row, error) {
 }
 
 // rows are the first limit items, each once: an episode can come both by name and with its show.
-func (s *Server) rows(items []*py.Object, limit int) []Row {
+func (s *Server) rows(items []*jsonv.Object, limit int) []Row {
 	var rows []Row
 	seen := map[string]bool{}
 	all, _ := places.Default().Places() // (none when they can't be read)
@@ -153,7 +154,7 @@ func (s *Server) rows(items []*py.Object, limit int) []Row {
 	return rows
 }
 
-func (s *Server) row(it *py.Object, all map[string]places.Place) Row {
+func (s *Server) row(it *jsonv.Object, all map[string]places.Place) Row {
 	r := s.api.row(s, it)
 	r.id, r.library, r.server = s.api.id(it), s.Name, s.Kind
 	r.src = s.Src(r.id)
@@ -167,7 +168,7 @@ func (s *Server) row(it *py.Object, all map[string]places.Place) Row {
 }
 
 // lookup is the item called id.
-func (s *Server) lookup(ctx context.Context, id string) (*py.Object, error) {
+func (s *Server) lookup(ctx context.Context, id string) (*jsonv.Object, error) {
 	hits, err := s.api.lookup(ctx, s, id)
 	if err != nil {
 		return nil, err
@@ -200,12 +201,12 @@ func (s *Server) get(ctx context.Context, path string, query urlopen.Form) (any,
 }
 
 // object is get for a reply that's an object.
-func (s *Server) object(ctx context.Context, path string, query urlopen.Form) (*py.Object, error) {
+func (s *Server) object(ctx context.Context, path string, query urlopen.Form) (*jsonv.Object, error) {
 	v, err := s.get(ctx, path, query)
 	if err != nil {
 		return nil, err
 	}
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	if o == nil {
 		return nil, unlike(s.URL)
 	}
@@ -213,7 +214,7 @@ func (s *Server) object(ctx context.Context, path string, query urlopen.Form) (*
 }
 
 // objects is a reply's list of objects: none when v is missing, an error when it's anything else.
-func (s *Server) objects(v any) ([]*py.Object, error) {
+func (s *Server) objects(v any) ([]*jsonv.Object, error) {
 	all, ok := v.([]any)
 	out := list(v)
 	if v != nil && !ok || len(out) != len(all) {
@@ -260,8 +261,8 @@ func (r Row) Place() int         { return r.position }
 func (r Row) Watched() time.Time { return r.watched }
 
 // Object is the row for --json, which the bar's window and rimokon web read.
-func (r Row) Object() *py.Object {
-	o := py.NewObject().Set("id", r.ID()).Set("src", r.src).Set("library", r.library).Set("server", r.server).
+func (r Row) Object() *jsonv.Object {
+	o := jsonv.NewObject().Set("id", r.ID()).Set("src", r.src).Set("library", r.library).Set("server", r.server).
 		Set("type", r.kind).Set("title", r.title).Set("year", r.year).Set("show", r.show).Set("season", r.season).
 		Set("episode", r.episode).Set("duration", r.duration).Set("subtitles", r.subtitles).Set("stream", r.stream).
 		Set("thumb", r.thumb).Set("added", int(r.added)).Set("position", r.position)
@@ -279,15 +280,15 @@ func (r Row) label() string {
 	if r.kind == "episode" && r.show != "" {
 		parts := []string{r.show}
 		if r.season != nil && r.episode != nil {
-			parts = append(parts, "S"+py.Str(r.season)+"E"+py.Str(r.episode))
+			parts = append(parts, "S"+jsonv.Str(r.season)+"E"+jsonv.Str(r.episode))
 		}
 		if r.title != "" {
 			parts = append(parts, r.title)
 		}
 		return strings.Join(parts, " · ")
 	}
-	if py.Truthy(r.year) {
-		return r.title + " (" + py.Str(r.year) + ")"
+	if jsonv.Truthy(r.year) {
+		return r.title + " (" + jsonv.Str(r.year) + ")"
 	}
 	return r.title
 }
@@ -303,10 +304,10 @@ func text(v any) string {
 // date can be.
 func number(v any) (f float64) {
 	switch t := v.(type) {
-	case py.Number:
+	case jsonv.Number:
 		f = t.Float()
 	case string:
-		f, _ = py.ParseFloat(t)
+		f, _ = textfmt.ParseFloat(t)
 	}
 	if !(math.Abs(f) < 1e18) { // not a number, too
 		return 0
@@ -316,7 +317,7 @@ func number(v any) (f float64) {
 
 // orNil is a JSON number as it came, nil for anything else.
 func orNil(v any) any {
-	if n, ok := v.(py.Number); ok {
+	if n, ok := v.(jsonv.Number); ok {
 		return n
 	}
 	return nil
@@ -338,18 +339,18 @@ func word(v any) string {
 	switch t := v.(type) {
 	case string:
 		return t
-	case py.Number:
+	case jsonv.Number:
 		return t.String()
 	}
 	return ""
 }
 
 // list is the objects of a JSON array.
-func list(v any) []*py.Object {
+func list(v any) []*jsonv.Object {
 	items, _ := v.([]any)
-	var out []*py.Object
+	var out []*jsonv.Object
 	for _, x := range items {
-		if o := py.AsObject(x); o != nil {
+		if o := jsonv.AsObject(x); o != nil {
 			out = append(out, o)
 		}
 	}
@@ -357,7 +358,7 @@ func list(v any) []*py.Object {
 }
 
 // first is the first object of a JSON array, nil for none.
-func first(v any) *py.Object {
+func first(v any) *jsonv.Object {
 	if l := list(v); len(l) > 0 {
 		return l[0]
 	}
@@ -365,8 +366,8 @@ func first(v any) *py.Object {
 }
 
 // from is the items from the one called id on, nil when it isn't among them.
-func from(a api, items []*py.Object, id string) []*py.Object {
-	if i := slices.IndexFunc(items, func(o *py.Object) bool { return a.id(o) == id }); i >= 0 {
+func from(a api, items []*jsonv.Object, id string) []*jsonv.Object {
+	if i := slices.IndexFunc(items, func(o *jsonv.Object) bool { return a.id(o) == id }); i >= 0 {
 		return items[i:]
 	}
 	return nil

@@ -8,9 +8,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The settings are plain values (strict.go): every line blank, a comment, or one plain
@@ -120,7 +120,7 @@ func Describe(err error) string {
 // skipping comments and lines that don't parse.
 func ParseSettings(text string) *Dict {
 	out := NewDict()
-	for _, line := range py.SplitLines(text) {
+	for _, line := range textfmt.SplitLines(text) {
 		key, value, ok := assignment([]rune(line))
 		if !ok {
 			continue
@@ -137,11 +137,11 @@ func ParseSettings(text string) *Dict {
 // assignment matches `\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$`.
 func assignment(line []rune) (key string, value []rune, ok bool) {
 	i := 0
-	for i < len(line) && py.IsSpace(line[i]) {
+	for i < len(line) && textfmt.IsSpace(line[i]) {
 		i++
 	}
-	if j := i + 6; j < len(line) && string(line[i:j]) == "export" && py.IsSpace(line[j]) {
-		for j < len(line) && py.IsSpace(line[j]) {
+	if j := i + 6; j < len(line) && string(line[i:j]) == "export" && textfmt.IsSpace(line[j]) {
+		for j < len(line) && textfmt.IsSpace(line[j]) {
 			j++
 		}
 		if key, value, ok = name(line, j); ok {

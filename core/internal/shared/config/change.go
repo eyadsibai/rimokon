@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A change is what one command does to the settings: the lines it sets and drops in the
@@ -195,7 +195,7 @@ func (f *changed) set(key, value string) {
 		at = len(f.lines)
 		f.lines = append(f.lines, line{})
 	}
-	f.lines[at].text = key + "=" + py.ShellQuote(value)
+	f.lines[at].text = key + "=" + textfmt.ShellQuote(value)
 	f.keep(key, at)
 	f.dirty = true
 }

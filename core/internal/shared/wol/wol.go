@@ -12,12 +12,12 @@ import (
 	"sort"
 	"syscall"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var notHex = lazy.Pattern(`[^0-9a-fA-F]`)
@@ -26,7 +26,7 @@ var notHex = lazy.Pattern(`[^0-9a-fA-F]`)
 func Packet(mac string) ([]byte, error) {
 	raw := notHex.ReplaceAllString(mac, "")
 	if len(raw) != 12 {
-		return nil, fmt.Errorf("invalid MAC address: %s", py.Repr(mac))
+		return nil, fmt.Errorf("invalid MAC address: %s", textfmt.Repr(mac))
 	}
 	b, _ := hex.DecodeString(raw)
 	p := make([]byte, 0, 102)
@@ -134,7 +134,7 @@ func Send(ctx context.Context, mac, host string) error {
 			}
 			if err != nil {
 				msg := err.Error()
-				if s, ok := py.OSError(err); ok {
+				if s, ok := textfmt.OSError(err); ok {
 					msg = s
 				}
 				return fmt.Errorf("can't send the wake packet: %s", msg)

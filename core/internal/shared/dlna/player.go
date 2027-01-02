@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
 )
 
@@ -130,12 +130,12 @@ func Seconds(s string) (int64, bool) {
 	if at, ok := ParseTime(s); ok {
 		return at, true
 	}
-	whole, frac, dotted := strings.Cut(py.Strip(s), ".")
-	if dotted && !py.IsDigits(frac) {
+	whole, frac, dotted := strings.Cut(textfmt.Strip(s), ".")
+	if dotted && !textfmt.IsDigits(frac) {
 		return 0, false
 	}
 	minutes, seconds, found := strings.Cut(whole, ":")
-	if !found || !py.IsDigits(minutes) || !twoDigits(seconds) {
+	if !found || !textfmt.IsDigits(minutes) || !twoDigits(seconds) {
 		return 0, false
 	}
 	m, sec := digitsValue(minutes), digitsValue(seconds)

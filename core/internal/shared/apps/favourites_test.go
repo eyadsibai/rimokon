@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 var lgApps = []Listed{{"netflix", "Netflix"}, {"youtube.leanback.v4", "YouTube"}, {"net.mbc.shahid-lgapp", "Shahid"},
@@ -61,7 +61,7 @@ func TestMatch(t *testing.T) {
 func rows(names []string, tv *TV, listed []Listed, checked bool) map[string]string {
 	out := map[string]string{}
 	for _, r := range Check(names, tv, listed, checked).Get("apps").([]any) {
-		o := py.AsObject(r)
+		o := jsonv.AsObject(r)
 		if o.Get("available") == true {
 			out[o.Get("name").(string)] = o.Get("id").(string)
 		} else {
@@ -118,7 +118,7 @@ func TestCheck(t *testing.T) {
 	}
 	// The JSON, to the key: the icon after available, the TV's title for an app Rimokon doesn't
 	// know, and a second button for the same app taken back
-	got := py.Dumps(Check([]string{"Netflix", "example", "com.example.tv"}, lg, []Listed{{"netflix", "Netflix"},
+	got := jsonv.Dumps(Check([]string{"Netflix", "example", "com.example.tv"}, lg, []Listed{{"netflix", "Netflix"},
 		{"com.example.tv", "Example Player"}}, false), false)
 	want := `{"tv": "living", "kind": "lg", "checked": false, "apps": [{"name": "Netflix", "label": "Netflix", ` +
 		`"id": "netflix", "available": true, "icon": "` + "\U000f0746" + `"}, {"name": "example", "label": "Example Player", ` +

@@ -16,11 +16,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // output runs a command for its output, as subprocess.run(capture_output=True, timeout):
@@ -108,7 +108,7 @@ func MDNS(ctx context.Context, name string) string {
 		if !ok {
 			return ""
 		}
-		if f := py.Fields(out); len(f) > 1 {
+		if f := textfmt.Fields(out); len(f) > 1 {
 			return f[1]
 		}
 		return ""
@@ -190,7 +190,7 @@ func neighbour(host string, deadline time.Time) string {
 			continue
 		}
 		var entries []neighbourEntry
-		for line := range strings.Lines(py.Lower(out)) {
+		for line := range strings.Lines(textfmt.Lower(out)) {
 			fields := strings.Fields(line)
 			if c.cmd[0] == "ip" && len(fields) > 0 {
 				switch fields[len(fields)-1] {
@@ -247,6 +247,6 @@ func macInUse(addr netip.Addr, entries []neighbourEntry) string {
 // SameMAC says whether two MAC addresses are the same, however each is written; never
 // for an unknown ("") one.
 func SameMAC(a, b string) bool {
-	a, b = notDigit.ReplaceAllString(py.Lower(a), ""), notDigit.ReplaceAllString(py.Lower(b), "")
+	a, b = notDigit.ReplaceAllString(textfmt.Lower(a), ""), notDigit.ReplaceAllString(textfmt.Lower(b), "")
 	return a != "" && a == b
 }

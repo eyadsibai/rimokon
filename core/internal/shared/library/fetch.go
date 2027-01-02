@@ -17,11 +17,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 const (
@@ -39,7 +41,7 @@ var (
 )
 
 // port is an address's port: "" when it has none, not ok when it isn't one.
-func port(u py.URL) (string, bool) {
+func port(u weburl.URL) (string, bool) {
 	host := u.Netloc[strings.LastIndexByte(u.Netloc, '@')+1:]
 	if i := strings.LastIndexByte(host, ']'); i >= 0 {
 		host = host[i+1:]
@@ -55,8 +57,8 @@ func port(u py.URL) (string, bool) {
 // SameOrigin says whether a request to address to may carry the secrets meant for address
 // from: the same host and port, and the same scheme (or http going up to https), never another.
 func SameOrigin(from, to string) bool {
-	a, err := py.SplitURL(from)
-	b, err2 := py.SplitURL(to)
+	a, err := weburl.SplitURL(from)
+	b, err2 := weburl.SplitURL(to)
 	if err != nil || err2 != nil {
 		return false
 	}
@@ -65,7 +67,7 @@ func SameOrigin(from, to string) bool {
 	if !ok || !ok2 {
 		return false
 	}
-	user := func(u py.URL) string { return u.Netloc[:strings.LastIndexByte(u.Netloc, '@')+1] }
+	user := func(u weburl.URL) string { return u.Netloc[:strings.LastIndexByte(u.Netloc, '@')+1] }
 	if pa != pb { // a default port is the same server as none: https://h and https://h:443
 		standard := map[string]string{"http": "80", "https": "443"}
 		if pa == "" {
@@ -92,7 +94,7 @@ func WithoutSecretParams(address string) string {
 	var keep []string
 	for _, p := range strings.Split(query, "&") {
 		name, _, _ := strings.Cut(p, "=")
-		if !secretParams[strings.ToLower(py.Unquote(strings.ReplaceAll(name, "+", " ")))] {
+		if !secretParams[strings.ToLower(weburl.Unquote(strings.ReplaceAll(name, "+", " ")))] {
 			keep = append(keep, p)
 		}
 	}
@@ -148,7 +150,7 @@ func Client(timeout time.Duration) *http.Client {
 // fetch GETs an address, or POSTs body when there's one, and gives the reply's bytes. Its
 // errors name the server, never the path, the query or the headers.
 func fetch(ctx context.Context, address string, headers http.Header, body []byte, wait time.Duration) ([]byte, error) {
-	u, err := py.SplitURL(address)
+	u, err := weburl.SplitURL(address)
 	if err != nil {
 		return nil, fail("not a server address")
 	}
@@ -228,7 +230,7 @@ func whyUnreached(err error, where, address string, wait time.Duration) error {
 	case strings.Contains(err.Error(), "malformed HTTP") || strings.Contains(err.Error(), "readLoopPeekFail"): // it spoke before it was asked
 		return fail("%s sent a broken reply (BadStatusLine)", where)
 	}
-	why, ok := py.OSError(err)
+	why, ok := textfmt.OSError(err)
 	if !ok { // a certificate's names may be in it
 		why = discover.Clean(rimokonlog.HideSecrets(urlopen.Scrub(err.Error(), address)))
 		return &Error{Msg: fmt.Sprintf("can't reach %s (%s)", where, why), ForLog: "can't reach the server (why is on stderr)"}
@@ -241,7 +243,7 @@ func whyUnreached(err error, where, address string, wait time.Duration) error {
 
 // unlike is the error for an answer that's JSON, but not of the shape a media server's has.
 func unlike(address string) error {
-	u, _ := py.SplitURL(address)
+	u, _ := weburl.SplitURL(address)
 	return fail("%s://%s didn't answer like a media server (it sent something else); is the address right?", u.Scheme,
 		u.Netloc[strings.LastIndexByte(u.Netloc, '@')+1:])
 }
@@ -254,11 +256,11 @@ func ask(ctx context.Context, address string, headers http.Header, body []byte, 
 		return nil, err
 	}
 	if data = bytes.TrimPrefix(data, []byte("\ufeff")); len(bytes.TrimSpace(data)) == 0 {
-		return py.NewObject(), nil
+		return jsonv.NewObject(), nil
 	}
-	v, err := py.Load(data)
+	v, err := jsonv.Load(data)
 	if err != nil {
-		u, _ := py.SplitURL(address)
+		u, _ := weburl.SplitURL(address)
 		return nil, fail("%s://%s didn't answer like a media server (no JSON); is the address right?", u.Scheme,
 			u.Netloc[strings.LastIndexByte(u.Netloc, '@')+1:])
 	}

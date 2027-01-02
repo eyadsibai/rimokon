@@ -7,7 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -30,7 +29,7 @@ func FriendlyName(ctx context.Context, host, st string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, name := range between(py.DecodeIgnore(data), "<friendlyName>", "</friendlyName>", true, false) {
+	for _, name := range between(textfmt.DecodeIgnore(data), "<friendlyName>", "</friendlyName>", true, false) {
 		if name = strings.TrimSpace(textfmt.Printable(html.UnescapeString(name))); name != "" {
 			return name, nil
 		}

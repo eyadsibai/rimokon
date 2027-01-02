@@ -11,8 +11,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
@@ -703,9 +703,9 @@ func PlayingJSON(p *Playing) any {
 		if d <= NoPlace {
 			return nil
 		}
-		return py.Number(fmt.Sprint(int64(d / time.Second)))
+		return jsonv.Number(fmt.Sprint(int64(d / time.Second)))
 	}
-	return p.Actions.In(py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
+	return p.Actions.In(jsonv.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
 		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration)))
 }
 

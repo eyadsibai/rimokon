@@ -5,8 +5,8 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A TV or speaker may get another address while the config with the old one can't be changed, as when home-manager
@@ -101,7 +101,7 @@ func Moved() (all []Elsewhere, err error) {
 // another device of the kind doesn't: whoever wrote it there knows more.
 func movedTo(learned, conf *Dict, line string) string {
 	key, prefix := movedDevice(line)
-	moved := py.Fields(learned.Value(line))
+	moved := textfmt.Fields(learned.Value(line))
 	if len(moved) != 3 || !conf.Has(key) {
 		return ""
 	}

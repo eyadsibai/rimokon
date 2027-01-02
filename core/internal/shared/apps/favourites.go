@@ -7,8 +7,9 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // These helpers check which favourites the TV can open and name the app on screen.
@@ -31,8 +32,8 @@ func NormalizeFavourites(names []string) []string {
 	out := []string{}
 	seen := map[string]bool{}
 	for _, part := range names {
-		name := strings.Join(py.Fields(part), " ")
-		if key := py.Lower(name); name != "" && !seen[key] {
+		name := strings.Join(textfmt.Fields(part), " ")
+		if key := textfmt.Lower(name); name != "" && !seen[key] {
 			seen[key] = true
 			out = append(out, name)
 		}
@@ -80,7 +81,7 @@ func Match(name string, listed []Listed, ids []string) (hit Listed, ok bool) {
 		}
 	}
 	for _, a := range listed {
-		if wants[Norm(a.Name)] || py.Lower(a.ID) == py.Lower(name) {
+		if wants[Norm(a.Name)] || textfmt.Lower(a.ID) == textfmt.Lower(name) {
 			return a, true
 		}
 	}
@@ -111,7 +112,7 @@ type TV struct {
 // Check reports each favourite's ID, label and whether the TV can open it. The TV's
 // own list may be missing or stale. For those TVs, fall back to known apps and
 // mark the result as unchecked.
-func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
+func Check(names []string, tv *TV, listed []Listed, checked bool) *jsonv.Object {
 	kind, tvName, missing := "", "", ""
 	if tv != nil {
 		kind, tvName, missing = tv.Kind, tv.Name, tv.MissingList
@@ -119,7 +120,7 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 	if kind != "lg" && kind != "samsung" && missing == "" {
 		checked = true
 	}
-	var rows []*py.Object
+	var rows []*jsonv.Object
 	var known []*App // the catalog's app for each row, or nil
 	for _, name := range names {
 		app := Find(name)
@@ -127,7 +128,7 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 		if app != nil {
 			label = app.Label
 		}
-		row := py.NewObject().Set("name", name).Set("label", label).Set("id", "").Set("available", false)
+		row := jsonv.NewObject().Set("name", name).Set("label", label).Set("id", "").Set("available", false)
 		if app != nil && app.Icon != "" {
 			row.Set("icon", app.Icon)
 		}
@@ -189,7 +190,7 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 				row.Set("reason", "the TV didn't answer, so its apps couldn't be checked")
 			}
 		default:
-			row.Set("reason", "unknown kind of TV "+py.Repr(kind))
+			row.Set("reason", "unknown kind of TV "+textfmt.Repr(kind))
 		}
 		// Give each app one button, even if the TV lists it with two IDs.
 		if row.Get("available") == true {
@@ -207,7 +208,7 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 	for _, r := range rows {
 		list = append(list, r)
 	}
-	return py.NewObject().Set("tv", tvName).Set("kind", kind).Set("checked", checked).Set("apps", list)
+	return jsonv.NewObject().Set("tv", tvName).Set("kind", kind).Set("checked", checked).Set("apps", list)
 }
 
 // SoundShare is a screen, not evidence that another device is connected.
@@ -249,7 +250,7 @@ var (
 // ScreenName is what to call the app a TV says is on its screen, the same in every remote;
 // builtin is the translation key of a webOS screen that isn't an app (Live TV, Home, ...).
 func ScreenName(appID string) (name, builtin string) {
-	s := py.Strip(appID)
+	s := textfmt.Strip(appID)
 	if s == "" || s == "?" {
 		return "", ""
 	}

@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const (
@@ -96,7 +96,7 @@ func Follow(ctx context.Context, argv, env []string, input string, said func(lin
 	if s, ok := c.ProcessState.Sys().(syscall.WaitStatus); ok && s.Signaled() {
 		code = -int(s.Signal())
 	}
-	return Result{code, py.DecodeReplace(out.kept.Bytes()), py.DecodeReplace(errs.kept.Bytes())}, nil
+	return Result{code, textfmt.DecodeReplace(out.kept.Bytes()), textfmt.DecodeReplace(errs.kept.Bytes())}, nil
 }
 
 // output keeps what's written to it. (The buffer isn't embedded: its ReadFrom would pass Write by.)
@@ -116,7 +116,7 @@ func (o *output) Write(b []byte) (int, error) {
 		}
 		o.next += len(line) + 1
 		o.one.Lock()
-		o.said(py.DecodeReplace(line))
+		o.said(textfmt.DecodeReplace(line))
 		o.one.Unlock()
 	}
 	return len(b), nil
@@ -126,10 +126,10 @@ func (o *output) Write(b []byte) (int, error) {
 func Why(err error) string {
 	var errno syscall.Errno
 	if errors.As(err, &errno) {
-		return py.Strerror(errno)
+		return textfmt.Strerror(errno)
 	}
 	if errors.Is(err, exec.ErrNotFound) {
-		return py.Strerror(syscall.ENOENT)
+		return textfmt.Strerror(syscall.ENOENT)
 	}
 	return err.Error()
 }

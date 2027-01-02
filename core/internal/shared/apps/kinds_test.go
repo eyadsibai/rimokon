@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/kindtable"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // What each kind of TV can open of your favourites, when it hasn't listed its apps and when it has:
@@ -22,8 +22,8 @@ func TestCheckOfEachKind(t *testing.T) {
 		case "roku":
 			tv.MissingList = "the Roku didn't list its installed channels"
 		}
-		table.Add(kind, kind, "no list", py.Dumps(Check(favourites, tv, nil, false), false))
-		table.Add(kind, kind, "a list", py.Dumps(Check(favourites, tv, []Listed{{ID: "org.example.netflix", Name: "Netflix"}}, true), false))
+		table.Add(kind, kind, "no list", jsonv.Dumps(Check(favourites, tv, nil, false), false))
+		table.Add(kind, kind, "a list", jsonv.Dumps(Check(favourites, tv, []Listed{{ID: "org.example.netflix", Name: "Netflix"}}, true), false))
 	}
 	table.Hold(t, filepath.Join("testdata", "kinds.txt"))
 }

@@ -8,8 +8,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
@@ -29,13 +29,13 @@ func (s *Server) Film(ctx context.Context, id string) (r Row, one bool, err erro
 	return s.row(it, all), oneFile(it), nil
 }
 
-func oneFile(it *py.Object) bool {
+func oneFile(it *jsonv.Object) bool {
 	versions := list(it.Get("Media"))
 	if !slices.Contains([]string{"movie", "episode", "clip"}, text(it.Get("type"))) || len(versions) == 0 {
 		return false
 	}
 	length := number(versions[0].Get("duration"))
-	return !slices.ContainsFunc(versions, func(m *py.Object) bool {
+	return !slices.ContainsFunc(versions, func(m *jsonv.Object) bool {
 		return len(list(m.Get("Part"))) != 1 || math.Abs(number(m.Get("duration"))-length) > 2000
 	})
 }
@@ -49,7 +49,7 @@ func (s *Server) Queue(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		return "", s.saysNo(err)
 	}
-	made := word(py.AsObject(py.AsObject(v).Get("MediaContainer")).Get("playQueueID"))
+	made := word(jsonv.AsObject(jsonv.AsObject(v).Get("MediaContainer")).Get("playQueueID"))
 	if !isID(made) {
 		return "", unlike(s.URL)
 	}
@@ -76,7 +76,7 @@ func (t through) Players(ctx context.Context) (all []plextv.Player, known bool, 
 	if err != nil {
 		return nil, true, err
 	}
-	for _, p := range list(py.AsObject(o.Get("MediaContainer")).Get("Server")) {
+	for _, p := range list(jsonv.AsObject(o.Get("MediaContainer")).Get("Server")) {
 		if id := text(p.Get("machineIdentifier")); isID(id) {
 			all = append(all, plextv.Player{ID: id, Name: discover.Clean(text(p.Get("name"))), Product: discover.Clean(text(p.Get("product"))),
 				Can: strings.TrimSpace(text(p.Get("protocolCapabilities"))), Server: t.s.Server, Host: text(p.Get("address"))})

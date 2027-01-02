@@ -16,10 +16,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // linkRe matches a pasted link only when it fills the whole input.
@@ -27,7 +28,7 @@ var linkRe = lazy.Pattern(`(?i)^https?://\S+$`)
 
 // IsLink says whether s, its whitespace runs made one space (" ".join(s.split())), is a
 // pasted link rather than a search: a search for its words would find junk.
-func IsLink(s string) bool { return linkRe.MatchString(strings.Join(py.Fields(s), " ")) }
+func IsLink(s string) bool { return linkRe.MatchString(strings.Join(textfmt.Fields(s), " ")) }
 
 // ErrLink is what a search that's a link says.
 var ErrLink = errors.New("that's a link, not a search: play it with rimokon tv youtube (a YouTube " +
@@ -65,7 +66,7 @@ func missingSearchTool() error {
 // as a quoted option on stdin so it stays out of the process list. Replace the query and
 // links in errors with "the search" and "the link".
 func Search(ctx context.Context, query string, n int, out io.Writer) error {
-	query = strings.Join(py.Fields(query), " ")
+	query = strings.Join(textfmt.Fields(query), " ")
 	if linkRe.MatchString(query) {
 		return ErrLink
 	}
@@ -81,7 +82,7 @@ func Search(ctx context.Context, query string, n int, out io.Writer) error {
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 3 * time.Second
-	cmd.Stdin = strings.NewReader(py.ShellQuote(fmt.Sprintf("ytsearch%d:%s", n, query)) + "\n")
+	cmd.Stdin = strings.NewReader(textfmt.ShellQuote(fmt.Sprintf("ytsearch%d:%s", n, query)) + "\n")
 	var stdout, stderr strings.Builder
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	err = cmd.Run()
@@ -106,33 +107,33 @@ func Search(ctx context.Context, query string, n int, out io.Writer) error {
 		return missingSearchTool()
 	}
 	if err != nil {
-		lines := py.SplitLines(py.Strip(py.DecodeIgnore([]byte(stderr.String()))))
+		lines := textfmt.SplitLines(textfmt.Strip(textfmt.DecodeIgnore([]byte(stderr.String()))))
 		why := "yt-dlp failed"
 		if len(lines) > 0 {
 			why = lines[len(lines)-1]
 		}
 		return errors.New(searchError(why, query))
 	}
-	v, err := py.Load([]byte(stdout.String()))
+	v, err := jsonv.Load([]byte(stdout.String()))
 	if err != nil {
 		return ErrNotJSON
 	}
-	entries, _ := py.AsObject(v).Get("entries").([]any)
+	entries, _ := jsonv.AsObject(v).Get("entries").([]any)
 	var b strings.Builder
 	for _, e := range entries {
-		d := py.AsObject(e)
-		if d == nil || !py.Truthy(d.Get("id")) {
+		d := jsonv.AsObject(e)
+		if d == nil || !jsonv.Truthy(d.Get("id")) {
 			continue
 		}
 		orEmpty := func(k string) any {
-			if py.Truthy(d.Get(k)) {
+			if jsonv.Truthy(d.Get(k)) {
 				return d.Get(k)
 			}
 			return ""
 		}
-		row := py.NewObject().Set("id", d.Get("id")).Set("title", orEmpty("title")).Set("channel", orEmpty("channel")).
+		row := jsonv.NewObject().Set("id", d.Get("id")).Set("title", orEmpty("title")).Set("channel", orEmpty("channel")).
 			Set("duration", d.Get("duration")).Set("live", d.Get("live_status") == "is_live").Set("views", d.Get("view_count"))
-		b.WriteString(py.Dumps(row, false) + "\n")
+		b.WriteString(jsonv.Dumps(row, false) + "\n")
 	}
 	_, err = io.WriteString(out, b.String())
 	return err
@@ -142,16 +143,16 @@ func Search(ctx context.Context, query string, n int, out io.Writer) error {
 // search terms before hiding links. A link may be part of the query, so replacing
 // it first could leave the rest of the query visible.
 func hideSearch(text, query string) string {
-	q := strings.Join(py.Fields(query), " ")
+	q := strings.Join(textfmt.Fields(query), " ")
 	var forms []string
 	for _, f := range append([]string{q}, searchEncodings(q)...) {
 		if f != "" {
-			forms = append(forms, foldI.Replace(py.Lower(f)))
+			forms = append(forms, foldI.Replace(textfmt.Lower(f)))
 		}
 	}
-	lines := py.SplitLines(text)
+	lines := textfmt.SplitLines(text)
 	for i, line := range lines {
-		low := foldI.Replace(strings.Join(py.Fields(py.Lower(line)), " "))
+		low := foldI.Replace(strings.Join(textfmt.Fields(textfmt.Lower(line)), " "))
 		about := strings.Contains(low, "ytsearch") || strings.Contains(low, "youtube:search")
 		for _, f := range forms {
 			about = about || strings.Contains(low, f)
@@ -296,7 +297,7 @@ const spaceRe = `[\s\x0b\x1c-\x1f\p{Z}\x{85}]+`
 // any case, or URL-encoded), checking whole-word boundaries only on edges of query that are
 // letters or digits (isAlnum) so a search starting or ending with punctuation still matches.
 func searchSpans(text, query string) [][2]int {
-	words := py.Fields(query)
+	words := textfmt.Fields(query)
 	if len(words) == 0 {
 		return nil
 	}

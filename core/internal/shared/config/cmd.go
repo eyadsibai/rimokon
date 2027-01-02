@@ -5,7 +5,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // pad adds spaces on the right until s has at least n characters.
@@ -29,15 +30,15 @@ func ListSpeakers(asJSON bool, out io.Writer) error {
 func ListSpeakersFrom(s *Dict, asJSON bool, out io.Writer) error {
 	names, spk := Speakers(s)
 	if asJSON {
-		rows := make([][]py.Item, 0, len(names))
+		rows := make([][]jsonv.Item, 0, len(names))
 		for _, n := range names {
-			var row []py.Item
+			var row []jsonv.Item
 			for _, k := range spk[n].Keys() {
-				row = append(row, py.Item{Key: k, Val: spk[n].Value(k)})
+				row = append(row, jsonv.Item{Key: k, Val: spk[n].Value(k)})
 			}
 			rows = append(rows, row)
 		}
-		fmt.Fprintln(out, py.DumpsObjects(rows))
+		fmt.Fprintln(out, jsonv.DumpsObjects(rows))
 		return nil
 	}
 	lines := make([]string, 0, len(names))
@@ -67,23 +68,23 @@ func ListTVsFrom(s *Dict, asJSON bool, out io.Writer) error {
 	// An explicit name on the TV's line takes precedence over the key.
 	isCurrent := func(n string) bool { return hasCurrent && tvs[n].Value("name") == current }
 	if asJSON {
-		rows := make([][]py.Item, 0, len(names))
+		rows := make([][]jsonv.Item, 0, len(names))
 		for _, n := range names {
-			var row []py.Item
+			var row []jsonv.Item
 			seen := false
 			for _, k := range tvs[n].Keys() {
 				var v any = tvs[n].Value(k)
 				if k == "current" { // t | {"current": ...} keeps the key where it was
 					v, seen = isCurrent(n), true
 				}
-				row = append(row, py.Item{Key: k, Val: v})
+				row = append(row, jsonv.Item{Key: k, Val: v})
 			}
 			if !seen {
-				row = append(row, py.Item{Key: "current", Val: isCurrent(n)})
+				row = append(row, jsonv.Item{Key: "current", Val: isCurrent(n)})
 			}
 			rows = append(rows, row)
 		}
-		fmt.Fprintln(out, py.DumpsObjects(rows))
+		fmt.Fprintln(out, jsonv.DumpsObjects(rows))
 		return nil
 	}
 	for _, n := range names {
@@ -104,7 +105,7 @@ func ListTVsFrom(s *Dict, asJSON bool, out io.Writer) error {
 		}
 		line := fmt.Sprintf("%s %s %s %s %s", mark, pad(t.Value("name"), 14), pad(kind, 10), pad(t.Value("host"), 16),
 			strings.Join(extra, "  "))
-		fmt.Fprintln(out, py.RStrip(line))
+		fmt.Fprintln(out, textfmt.RStrip(line))
 	}
 	return nil
 }

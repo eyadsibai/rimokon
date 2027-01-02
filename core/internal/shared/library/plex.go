@@ -10,11 +10,12 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 type plex struct{}
@@ -24,20 +25,20 @@ func (plex) headers(s *Server) http.Header {
 		"X-Plex-Version": {version}}
 }
 
-func (plex) id(m *py.Object) string { return word(m.Get("ratingKey")) }
+func (plex) id(m *jsonv.Object) string { return word(m.Get("ratingKey")) }
 
-func (plex) container(ctx context.Context, s *Server, path string, query urlopen.Form) (*py.Object, error) {
+func (plex) container(ctx context.Context, s *Server, path string, query urlopen.Form) (*jsonv.Object, error) {
 	o, err := s.object(ctx, path, query)
 	if err != nil {
 		return nil, err
 	}
-	if mc := py.AsObject(o.Get("MediaContainer")); mc != nil || len(o.Keys) == 0 {
+	if mc := jsonv.AsObject(o.Get("MediaContainer")); mc != nil || len(o.Keys) == 0 {
 		return mc, nil
 	}
 	return nil, unlike(s.URL)
 }
 
-func (p plex) metadata(ctx context.Context, s *Server, path string, query urlopen.Form) ([]*py.Object, error) {
+func (p plex) metadata(ctx context.Context, s *Server, path string, query urlopen.Form) ([]*jsonv.Object, error) {
 	mc, err := p.container(ctx, s, path, query)
 	if err != nil {
 		return nil, err
@@ -61,7 +62,7 @@ var (
 
 // ratingKey is a show's or a season's id: its ratingKey, or else the one in its key
 // (/library/metadata/<id>/children).
-func (p plex) ratingKey(m *py.Object) string {
+func (p plex) ratingKey(m *jsonv.Object) string {
 	if id := p.id(m); digits.MatchString(id) {
 		return id
 	}
@@ -71,7 +72,7 @@ func (p plex) ratingKey(m *py.Object) string {
 	return ""
 }
 
-func (p plex) search(ctx context.Context, s *Server, query string, limit int) ([]*py.Object, error) {
+func (p plex) search(ctx context.Context, s *Server, query string, limit int) ([]*jsonv.Object, error) {
 	mc, err := p.container(ctx, s, "/hubs/search", urlopen.Form{"query", query, "limit", strconv.Itoa(limit), "includeCollections", "0"})
 	if err != nil {
 		return nil, err
@@ -80,7 +81,7 @@ func (p plex) search(ctx context.Context, s *Server, query string, limit int) ([
 	if err != nil {
 		return nil, err
 	}
-	var out []*py.Object
+	var out []*jsonv.Object
 	shows := 0
 	for _, hub := range hubs {
 		// Shows can come as Directory entries, not just Metadata
@@ -115,7 +116,7 @@ func firstOf(limit int) urlopen.Form {
 
 // begun is Plex's own Continue Watching, as its page documents it: GET /hubs/continueWatching (https://developer.plex.tv/pms/).
 // The answer has the server's other lists for the home page too.
-func (p plex) begun(ctx context.Context, s *Server, limit int) ([]*py.Object, error) {
+func (p plex) begun(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error) {
 	mc, err := p.container(ctx, s, "/hubs/continueWatching", urlopen.Form{"count", strconv.Itoa(limit)})
 	if err != nil {
 		return nil, err
@@ -124,7 +125,7 @@ func (p plex) begun(ctx context.Context, s *Server, limit int) ([]*py.Object, er
 	if err != nil {
 		return nil, err
 	}
-	var out []*py.Object
+	var out []*jsonv.Object
 	for _, hub := range hubs {
 		if !strings.Contains(strings.ToLower(text(hub.Get("hubIdentifier"))), "continue") { // "home.continue" there
 			continue
@@ -138,7 +139,7 @@ func (p plex) begun(ctx context.Context, s *Server, limit int) ([]*py.Object, er
 	return out, nil
 }
 
-func (p plex) recent(ctx context.Context, s *Server, limit int) ([]*py.Object, error) {
+func (p plex) recent(ctx context.Context, s *Server, limit int) ([]*jsonv.Object, error) {
 	mc, err := p.container(ctx, s, "/library/sections", nil)
 	if err != nil {
 		return nil, err
@@ -147,24 +148,24 @@ func (p plex) recent(ctx context.Context, s *Server, limit int) ([]*py.Object, e
 	if err != nil {
 		return nil, err
 	}
-	var out []*py.Object
+	var out []*jsonv.Object
 	for _, sec := range sections {
 		kind := map[string]string{"movie": "1", "show": "4"}[text(sec.Get("type"))] // Plex's numbers: movies, and episodes
 		if kind == "" {
 			continue
 		}
-		items, err := p.metadata(ctx, s, "/library/sections/"+py.Quote(word(sec.Get("key")))+"/all",
+		items, err := p.metadata(ctx, s, "/library/sections/"+weburl.Quote(word(sec.Get("key")))+"/all",
 			append(urlopen.Form{"type", kind, "sort", "addedAt:desc"}, firstOf(limit)...))
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, items...)
 	}
-	slices.SortStableFunc(out, func(a, b *py.Object) int { return cmp.Compare(number(b.Get("addedAt")), number(a.Get("addedAt"))) })
+	slices.SortStableFunc(out, func(a, b *jsonv.Object) int { return cmp.Compare(number(b.Get("addedAt")), number(a.Get("addedAt"))) })
 	return out, nil
 }
 
-func (p plex) lookup(ctx context.Context, s *Server, id string) ([]*py.Object, error) {
+func (p plex) lookup(ctx context.Context, s *Server, id string) ([]*jsonv.Object, error) {
 	items, err := p.metadata(ctx, s, "/library/metadata/"+id, nil)
 	var e *Error
 	if errors.As(err, &e) && e.Status == http.StatusNotFound {
@@ -173,7 +174,7 @@ func (p plex) lookup(ctx context.Context, s *Server, id string) ([]*py.Object, e
 	return items, err
 }
 
-func (p plex) season(ctx context.Context, s *Server, m *py.Object) ([]*py.Object, error) {
+func (p plex) season(ctx context.Context, s *Server, m *jsonv.Object) ([]*jsonv.Object, error) {
 	parent := word(m.Get("parentRatingKey"))
 	if text(m.Get("type")) != "episode" || !isID(parent) {
 		return nil, nil
@@ -182,11 +183,11 @@ func (p plex) season(ctx context.Context, s *Server, m *py.Object) ([]*py.Object
 	return from(p, eps, p.id(m)), err
 }
 
-func (p plex) row(s *Server, m *py.Object) Row {
+func (p plex) row(s *Server, m *jsonv.Object) Row {
 	part := first(first(m.Get("Media")).Get("Part"))
 	r := Row{kind: "video", title: text(m.Get("title")), year: orNil(m.Get("year")), duration: int(number(m.Get("duration")) / 1000),
 		stoppedAt: number(m.Get("viewOffset")) / 1000, watched: moment(number(m.Get("lastViewedAt"))), added: int64(number(m.Get("addedAt"))),
-		subtitles: slices.ContainsFunc(list(part.Get("Stream")), func(st *py.Object) bool { return number(st.Get("streamType")) == 3 })}
+		subtitles: slices.ContainsFunc(list(part.Get("Stream")), func(st *jsonv.Object) bool { return number(st.Get("streamType")) == 3 })}
 	switch text(m.Get("type")) {
 	case "movie":
 		r.kind = "movie"
@@ -216,7 +217,7 @@ func pathOf(v any) string {
 	return ""
 }
 
-func (p plex) play(s *Server, id string, m *py.Object) (*Playable, error) {
+func (p plex) play(s *Server, id string, m *jsonv.Object) (*Playable, error) {
 	media := first(m.Get("Media"))
 	parts := list(media.Get("Part"))
 	part := first(media.Get("Part"))
@@ -234,8 +235,8 @@ func (p plex) play(s *Server, id string, m *py.Object) (*Playable, error) {
 	// The TV gets no address of the server's: it would have the key in it, which anybody could use who sees it
 	out := &Playable{Title: r.Label(), Duration: r.duration, Position: places.ResumeAt(r.stoppedAt, float64(r.duration)), Watched: r.watched,
 		URL: s.URL + key, Headers: p.headers(s), MIME: mimeOf(container)}
-	var video *py.Object
-	var subs []*py.Object
+	var video *jsonv.Object
+	var subs []*jsonv.Object
 	for _, st := range list(part.Get("Stream")) {
 		switch number(st.Get("streamType")) {
 		case 1:
@@ -256,7 +257,7 @@ func (p plex) play(s *Server, id string, m *py.Object) (*Playable, error) {
 		out.Info = infoOf(container, codec, pixFmtOf(number(video.Get("bitDepth"))), audio, media.Get("width"), media.Get("height"),
 			video.Get("frameRate"))
 	}
-	slices.SortStableFunc(subs, func(a, b *py.Object) int { return cmp.Or(trueFirst(a, b, "selected"), trueFirst(a, b, "default")) })
+	slices.SortStableFunc(subs, func(a, b *jsonv.Object) int { return cmp.Or(trueFirst(a, b, "selected"), trueFirst(a, b, "default")) })
 	if len(subs) > 0 {
 		out.Subtitles = &Subtitles{URL: s.URL + pathOf(subs[0].Get("key")), Headers: p.headers(s),
 			Format: subtitleFormats[strings.ToLower(text(subs[0].Get("codec")))]}

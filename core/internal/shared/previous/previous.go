@@ -12,8 +12,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // For is how long a record counts: an app closed later goes Home.
@@ -64,7 +64,7 @@ func (s Store) locked(fn func()) {
 
 type record struct {
 	prev string
-	at   py.Number
+	at   jsonv.Number
 }
 
 // records is one TV's records in order, as a dict keeps them.
@@ -96,19 +96,19 @@ func (r *records) set(app string, rec record) {
 }
 
 // load is (every TV's records, this TV's), tolerating a missing or mangled file.
-func (s Store) load() (*py.Object, *records) {
-	all := py.NewObject()
+func (s Store) load() (*jsonv.Object, *records) {
+	all := jsonv.NewObject()
 	if data, err := os.ReadFile(s.file()); err == nil {
-		if v, err := py.Load(data); err == nil && py.AsObject(v) != nil {
-			all = py.AsObject(v)
+		if v, err := jsonv.Load(data); err == nil && jsonv.AsObject(v) != nil {
+			all = jsonv.AsObject(v)
 		}
 	}
 	mine := &records{recs: map[string]record{}}
-	if o := py.AsObject(all.Get(s.Key)); o != nil {
+	if o := jsonv.AsObject(all.Get(s.Key)); o != nil {
 		for _, app := range o.Keys {
-			r := py.AsObject(o.Vals[app])
+			r := jsonv.AsObject(o.Vals[app])
 			prev, ok := r.Get("prev").(string)
-			at, isNum := r.Get("at").(py.Number)
+			at, isNum := r.Get("at").(jsonv.Number)
 			if r != nil && ok && isNum {
 				mine.set(app, record{prev, at})
 			}
@@ -117,7 +117,7 @@ func (s Store) load() (*py.Object, *records) {
 	return all, mine
 }
 
-func (s Store) save(all *py.Object, mine *records) {
+func (s Store) save(all *jsonv.Object, mine *records) {
 	keys := mine.keys
 	if len(keys) > keep {
 		keys = keys[len(keys)-keep:]
@@ -133,19 +133,19 @@ func (s Store) save(all *py.Object, mine *records) {
 			}
 		}
 	} else {
-		o := py.NewObject()
+		o := jsonv.NewObject()
 		for _, app := range keys {
 			r := mine.recs[app]
-			o.Set(app, py.NewObject().Set("prev", r.prev).Set("at", r.at))
+			o.Set(app, jsonv.NewObject().Set("prev", r.prev).Set("at", r.at))
 		}
 		all.Set(s.Key, o)
 	}
-	if err := config.WritePrivate(s.file(), []byte(py.Dumps(all, true))); err != nil {
+	if err := config.WritePrivate(s.file(), []byte(jsonv.Dumps(all, true))); err != nil {
 		s.debug(fmt.Sprintf("couldn't save %s: %v", s.file(), err))
 	}
 }
 
-func now() py.Number { return py.Number(fmt.Sprint(time.Now().Unix())) }
+func now() jsonv.Number { return jsonv.Number(fmt.Sprint(time.Now().Unix())) }
 
 // Note remembers that before was on screen when app was opened. Opening the app already
 // on screen keeps its record; with before unknown (""), an older record for app is

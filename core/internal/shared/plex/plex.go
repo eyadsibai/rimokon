@@ -25,8 +25,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/version"
 )
@@ -154,7 +154,7 @@ func reason(err error, wait time.Duration) string {
 	case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF):
 		return "it hung up"
 	}
-	why, ok := py.OSError(err)
+	why, ok := textfmt.OSError(err)
 	if !ok {
 		return "the connection failed: " + urlopen.Scrub(err.Error(), "")
 	}

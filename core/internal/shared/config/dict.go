@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Dict keeps keys in the order they were first set so TVs appear in setup order.
@@ -169,7 +169,7 @@ func (d *Dict) Record(key string) *Dict {
 		return ParseSpeaker(value)
 	case strings.HasPrefix(key, LibraryPrefix):
 		r := NewDict()
-		words := py.Fields(value)
+		words := textfmt.Fields(value)
 		if len(words) > 0 {
 			r.Set("kind", words[0])
 		}
