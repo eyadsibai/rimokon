@@ -14,14 +14,15 @@ body:
       label: What works?
       options:
         - label: Pairing, power, volume, apps
-        - label: On a Samsung TV (new in Beam's Go core, and not yet tried on a real set) — `beam status`, `beam key up`, `beam app netflix` and `beam pair`
-        - label: Wake-on-LAN (beam on)
+        - label: On a Samsung TV (new in Rimokon, and not yet tried on a real set) — `rimokon status`, `rimokon key up`, `rimokon app netflix` and `rimokon pair`
+        - label: Wake-on-LAN (rimokon on)
         - label: YouTube playback
-        - label: Casting local files (cast)
-        - label: Casting with transcoding (cast --transcode)
-        - label: Letter-grid typing (beam gridtype) — say which apps below
-        - label: Wireless monitor (tv-screen)
+        - label: Casting local files (rimokon cast)
+        - label: Casting with transcoding (rimokon cast --transcode)
+        - label: Letter-grid typing (rimokon gridtype) — say which apps below
+        - label: Wireless monitor (rimokon screen)
         - label: HDMI-CEC — say which adapter, and which of power, input, volume and keys work, below
+        - label: "On an Android TV or Google TV (tried only on Google's emulator so far): `rimokon off` and `rimokon on`, `rimokon key up`, `rimokon app netflix`, `rimokon status --json` and `rimokon doctor`. [What to look for](https://github.com/eyadsibai/rimokon/blob/main/docs/testing-on-a-real-tv.md#android-tv-and-google-tv)"
   - type: textarea
     id: notes
     attributes:
