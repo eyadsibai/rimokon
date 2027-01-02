@@ -108,7 +108,7 @@ func TestActionError_AHeldErrorsTimerLeavesANewerErrorBe(t *testing.T) {
 	for _, folder := range folders() {
 		t.Run(folder.name, func(t *testing.T) {
 			service := folder.qml(t, "Service")
-			matches(t, indentedBlock(t, service, "  function holdError(text) {"), `\bheldError = text\b`)
+			matches(t, indentedBlock(t, service, "  function holdError(text) {"), `\bheldError = (reason\(text\)|text)\n`)
 			matches(t, service, `Timer \{ id: errorHold; interval: 8000; onTriggered: if \(!actionProcess\.running && root\.lastError === root\.heldError\) root\.lastError = "" \}`)
 			processes := []string{"actionProcess", "volumeProcess"}
 			if folder.name == "app" {
