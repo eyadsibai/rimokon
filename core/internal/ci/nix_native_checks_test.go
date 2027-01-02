@@ -5,28 +5,13 @@ import (
 	"testing"
 )
 
-// Keep the previous wrapper unit witnesses under its no-C-compiler environment.
-// The Linux full contracts below independently exercise the packaged executable.
+// Beside the contracts, the Nix package runs two whole packages and the tests whose names named-tests has for it, in
+// a place without a C compiler. The contracts below are run against the packaged program itself.
 func TestNixNativeChecks(t *testing.T) {
 	phase := ciNixCheckPhase(t)
-	const prefix = "${ownNetwork} ${go}/bin/go -C core test -count=1 -v "
 	const artifact = "export RIMOKON_BIN=${rimokon-core}/bin/rimokon"
-	commands := []string{prefix + "./internal/ci ./internal/installer"}
-	selections := []struct {
-		pkg, selector string
-		count         int
-	}{
-		{"./internal/cli", "^(TestRetiredLog(CorpusCLI|StoredSecretsCLI|WriteThenReadCLI|BundleCLI)|TestStandaloneDebugSwitchAppliesToLogAndQuietCommands|TestExampleScenesUseBeamCommands)$", 6},
-		{"./internal/web", "^TestPage_(ThePagePlaysALinkFromEitherButton|ListsAreRebuiltOnlyWhenTheyChange)$", 2},
-		{"./internal/shared/castv2", "^(TestGoldenFrameCoverage|TestGoldenFrames|TestCodecRandomRoundTrips|TestCodecTruncatedAndFixedWidthFields|TestBadFrames|TestUnknownFieldsSkipped)$", 6},
-		{"./internal/sim/heos", "^(TestRemovedPlayerIsRefusedAndLosesState|TestAddedPlayerAnswers|TestStateForAbsentPlayerIsRefused)$", 3},
-		{"./internal/sim/roku", "^(TestParity_Recorded|TestECP|TestSet_WhatTheOtherTook)$", 3},
-		{"./internal/shared/youtube", "^TestLinkCases$", 1},
-	}
-	for _, selected := range selections {
-		commands = append(commands, prefix+selected.pkg+" -run '"+selected.selector+"'")
-		wantMacSelection(t, selected.pkg, selected.selector, selected.count)
-	}
+	commands := []string{"${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/ci ./internal/installer",
+		"${ownNetwork} ${go}/bin/go -C core run ./cmd/named-tests nix"}
 	for _, command := range commands {
 		index := strings.Index(phase, command+"\n")
 		if strings.Count(phase, command+"\n") != 1 || index <= strings.Index(phase, artifact) || !strings.Contains(phase, artifact) {

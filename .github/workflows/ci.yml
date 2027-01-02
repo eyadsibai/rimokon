@@ -867,49 +867,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # These replaced Python unit cases now run natively, once, beyond the Go contract shards.
-      - name: Native replacements for retired Python unit tests
-        if: strategy.job-index == 0
+      # The contracts aren't all that a Mac runs. named-tests has the names of the others, and fails
+      # unless each of them ran: a test that has another name now, or skips itself, would be missed (#792).
+      # The third job has the Nix package instead.
+      - name: Go tests beside the contracts
+        if: strategy.job-index != 2
         working-directory: core
         env:
           RIMOKON_NO_DISCOVERY: "1"
           RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          node --version
-          go test -race -count=1 -v ./internal/cli -run '^(TestRetiredLog(CorpusCLI|StoredSecretsCLI|WriteThenReadCLI|BundleCLI)|TestStandaloneDebugSwitchAppliesToLogAndQuietCommands|TestExampleScenesUseBeamCommands)$'
-          go test -race -count=1 -v ./internal/web -run '^TestPage_(ThePagePlaysALinkFromEitherButton|ListsAreRebuiltOnlyWhenTheyChange)$'
-          go test -race -count=1 -v ./internal/shared/castv2 -run '^(TestGoldenFrameCoverage|TestGoldenFrames|TestCodecRandomRoundTrips|TestCodecTruncatedAndFixedWidthFields|TestBadFrames|TestUnknownFieldsSkipped)$'
-          go test -race -count=1 -v ./internal/sim/heos -run '^(TestRemovedPlayerIsRefusedAndLosesState|TestAddedPlayerAnswers|TestStateForAbsentPlayerIsRefused)$'
-          go test -race -count=1 -v ./internal/sim/roku -run '^(TestParity_Recorded|TestECP|TestSet_WhatTheOtherTook)$'
-          go test -race -count=1 -v ./internal/ci -run '^(TestWorkflowEachCheckCanFail|TestWorkflowWhatCountsAsJoined|TestDistroCheck(FindsGuidesCommands|EveryMarkedBlockRuns|UnknownPackageManagerSaysSo|RefusesOutsideContainer)|TestNixNativeChecks|TestMacRetiredPythonUnitCoverage)$'
-
-      - name: Native CI policy and protocol oracle tests
-        if: strategy.job-index == 1
-        working-directory: core
-        env:
-          RIMOKON_NO_DISCOVERY: "1"
-          RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          go test -race -count=1 -v ./internal/ci -run '^(TestCIPlanClassification|TestCIWorkflow(SchedulingPolicy|RequiredGateVerdicts|PlanStepOnMergeCommit)|TestCIExternalWorkflowsWaitForReady|TestFrozenProtocolFixtureCorpus|TestFrozenOracleCorpusRejectsMissingChangedExtraAndLinkedFiles|TestFrozenProtocolOracleScheduled|TestSwiftStdinScannerSeesArguments|TestQMLStdinScannerSeesArrayArguments|TestPluginKeepsPastedValuesOffArgv|TestMacAppKeepsPastedValuesOffArgv)$'
-
-      - name: Native package and link policy tests
-        if: strategy.job-index == 1
-        working-directory: core
-        env:
-          RIMOKON_NO_DISCOVERY: "1"
-          RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          go test -race -count=1 -v ./internal/ci -run '^(TestAURPackagesNeedSamePrograms|TestAURDefaultInstallKeepsFFmpegAndOptionalExtractor|TestOtherPackagesDoNotWrapOptionalOrTestTools|TestAURPackagesTakeThePlaceOfTheOldOnes|TestAURReleaseWorkflowLinesToFillIn|TestAURMessageSaysWhatToDoNext|TestAURPackagesShareInstallMessage)$'
-          go test -race -count=1 -v ./internal/shared/youtube -run '^TestLinkCases$'
-
-      - name: Settings folders move on a Mac's file system
-        if: strategy.job-index == 1
-        working-directory: core
-        env:
-          RIMOKON_NO_DISCOVERY: "1"
-          RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          go test -race -count=1 -v ./internal/shared/config -run '^TestMoveFolders'
+        run: go run ./cmd/named-tests -race mac-${{ matrix.shard }}
 
   macos-contract-go:
     name: macos-contract-go (${{ matrix.shard }}/3)
