@@ -50,6 +50,7 @@
   "cast.later": "تأخير ٠٫٥ ث",
   "cast.resetOffset": "إعادة ضبط",
   "cast.live": "مباشر",
+  "cast.bluetooth": "يُشغَّل على %1 عبر البلوتوث",
   "cast.subtitles": "ترجمة",
   "cast.tip.addToQueue": "أضف إلى قائمة التشغيل (a)",
   "cast.tip.back10": "رجوع 10 ث (←)",

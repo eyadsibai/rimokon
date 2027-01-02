@@ -493,6 +493,11 @@ function showCast(c, here) {
   }
   const lines = group.some((t) => t.message) ? group.map((t) => [`${t.name} ${t.state}`, t.message || ""]) :
     [[group.map((t) => `${t.name} ${t.state}`).join(" · "), ""]];
+  // The computer's own sound over Bluetooth is paused where it comes from: here it's only ended, or tried again
+  if (c.bluetooth) {
+    $("now-state").textContent += (c.tv ? "" : " on " + c.bluetooth.name) + " over Bluetooth";
+    for (const b of $("now").querySelectorAll("[data-cast]")) b.hidden = b.dataset.cast !== "stop" && (!failed || b.dataset.cast !== "toggle");
+  }
   $("now-group").classList.toggle("each", lines.length > 1);
   rebuild("now-group", lines, (l) => l, ([tv, message]) => {
     const line = el("div", {}, message ? tv + ": " : tv);

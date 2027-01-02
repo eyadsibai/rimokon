@@ -220,7 +220,7 @@ FloatingWindow {
     case "preparing": return cs.message || strings.t("cast.state.preparing")
     case "starting": return cs.message || strings.t("cast.state.starting")
     // As it plays, that's a jump the TV refused, say.
-    case "playing": return strings.t("cast.state.playing") + (cs.message ? " · " + cs.message : "")
+    case "playing": return (cs.bluetooth ? strings.t("cast.bluetooth").arg(I18n.apart(svc.bluetoothOf(cs))) : strings.t("cast.state.playing")) + (cs.message ? " · " + cs.message : "")
     case "paused": return strings.t("cast.state.paused") + (cs.message ? " · " + cs.message : "")
     case "stopped": return cs.message || strings.t("cast.state.stopped")
     case "error": return cs.message || strings.t("cast.state.error")
@@ -978,7 +978,7 @@ FloatingWindow {
               fontSize: Style.font.display
               bordered: true
               foreground: win.foreground; fontFamily: win.fontFamily
-              enabled: win.cs.queue && win.cs.queue.length > 0
+              enabled: win.cs.queue && win.cs.queue.length > 0 && !(win.cs.bluetooth && win.active)
               onClicked: win.cast(["toggle"])
             }
             IconButton {

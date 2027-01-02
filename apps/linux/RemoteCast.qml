@@ -50,9 +50,10 @@ ColumnLayout {
           var how = s.castState === "starting" ? (I18n.apart(s.castMessage) || strings.t("remote.cast.starting"))
             : s.castState === "paused" ? strings.t("remote.cast.paused")
             : s.castState === "failed" ? (I18n.apart(s.castMessage) || strings.t("remote.cast.failed"))
+            : s.castBluetooth !== "" ? strings.t("cast.bluetooth").arg(I18n.apart(s.castBluetooth))
             : strings.t("remote.cast.playing")
           var parts = [how]
-          if (s.castElsewhere !== "") {
+          if (s.castElsewhere !== "" && s.castBluetooth === "") {
             let tv = I18n.apart(s.tvLabel(s.castElsewhere))
             parts = s.castState === "failed" ? [tv, how]
               : s.castState === "playing" ? [strings.t("remote.cast.on").arg(tv)] : [strings.t("remote.cast.on").arg(tv), how]
@@ -74,7 +75,7 @@ ColumnLayout {
       }
     }
     IconButton {
-      visible: svc.casting
+      visible: svc.casting && svc.castBluetooth === ""
       iconText: svc.castState === "playing" ? "󰏤" : "󰐊"
       tooltipText: svc.castState === "playing" ? strings.t("remote.cast.pause") : strings.t("remote.cast.play")
       foreground: remote.foreground

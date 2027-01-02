@@ -46,6 +46,7 @@
   "cast.later": "Later 0.5 s",
   "cast.resetOffset": "Reset",
   "cast.live": "live",
+  "cast.bluetooth": "Playing on %1 over Bluetooth",
   "cast.subtitles": "subtitles",
   "cast.tip.addToQueue": "Add to queue (a)",
   "cast.tip.back10": "Back 10s (←)",

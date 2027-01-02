@@ -113,6 +113,9 @@ Item {
   readonly property int queueLength: cs.queue ? cs.queue.length : 0
   // The TV that has the cast, when it's not the one controlled here. An older caster doesn't say.
   readonly property string castElsewhere: cs.tv && target && cs.tv !== target ? String(cs.tv) : ""
+  // Where this computer's sound goes by Bluetooth: a TV, or a speaker by its own name. It's only ever stopped
+  function bluetoothOf(state) { return state.bluetooth ? tvLabel(state.tv) || String(state.bluetooth.name || "") : "" }
+  readonly property string castBluetooth: bluetoothOf(cs)
   readonly property bool hasNext: cs.index + 1 < queueLength
 
   readonly property int refreshIntervalSec: {
