@@ -38,6 +38,8 @@ func TestKeysSayWhatTheyDid(t *testing.T) {
 		{"what can't be paused", nil, overBluetooth("playing"), "playPause", []string{"notified: -g 󰔂 Rimokon To pause this computer's sound, pause it in the app that plays it"}},
 		{"in Arabic", map[string]string{"-language": "ar"}, playing, "volumeUp toggleMute", []string{"shown: -i 󰔂 -m \u200f\u206817\u2069 · \u2068den\u2069", "shown: -i volume-muted -m \u200f\u2068مكتوم\u2069 · \u2068den\u2069"}},
 		{"it can't", map[string]string{"-refused": "rimokon: den didn't answer"}, playing, "volumeUp", []string{"shown: -i 󰔂 -m 17 · den", "notified: -g 󰔂 Rimokon den didn't answer"}},
+		{"it did, but not all of it", map[string]string{"-warns": "rimokon: warning: opened Netflix, but couldn't set its startup volume (20): the TV doesn't say its volume"}, playing, "scene:movie",
+			[]string{"shown: -i 󰔂 -m Scene: movie… · den", "notified: -g 󰔂 Rimokon opened Netflix, but couldn't set its startup volume (20): the TV doesn't say its volume"}},
 		{"markup in what it says", map[string]string{"-refused": "rimokon: no <b>den</b>"}, playing, "toggleMute", []string{"shown: -i volume-muted -m Muted · den", "notified: -g 󰔂 Rimokon no ‹b›den‹/b›"}},
 		{"nothing is set up", nil, nothingSetUp, "volumeUp togglePower", []string{"notified: -g 󰔂 Rimokon No TV or speaker set up yet · open the panel to set one up"}},
 	} {

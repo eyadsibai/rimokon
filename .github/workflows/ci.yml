@@ -641,7 +641,8 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.arm != 'false' }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 80
+    # Longer than the 25 minutes after which Go itself ends a package, and says where it was
+    timeout-minutes: 40
     env:
       ARCH: arm64
     steps:
@@ -677,7 +678,7 @@ jobs:
           testbin="$stage/usr/lib/rimokon/bin/rimokon"
           cmp "$testbin" "$program"
           RIMOKON_BIN="$testbin" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
-            go -C core test -timeout 45m -count=1 -v ./internal/contract/...
+            go -C core run ./cmd/contract-shards linux run normal contracts
           bash packaging/aur/check-files.sh "$stage"
           cmp "$testbin" "$program"
 

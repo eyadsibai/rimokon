@@ -71,7 +71,7 @@ func dryProfileEnvironment(args []string, get Lookup) error {
 	if err != nil || !stat.IsDir() || stat.Mode().Perm() != 0o700 || !owned(stat) {
 		return errors.New("the dry-run profile home isn't private and owned")
 	}
-	// The CLI can migrate settings and write a command log; never
+	// The program can move settings and write a command log; never
 	// allow a copied path (including legacy paths) to escape this home.
 	return filepath.WalkDir(home, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {

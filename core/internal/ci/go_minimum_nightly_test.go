@@ -85,7 +85,7 @@ func TestNightlyRunsTheReleaseArm64Contracts(t *testing.T) {
 			t.Errorf("release-arm64's step %d differs from the release's:\n%s\nwant:\n%s", i+1, got[i], want[i])
 		}
 	}
-	for _, command := range []string{"command -v yt-dlp", "go -C core test"} {
+	for _, command := range []string{"command -v yt-dlp", releaseContractRun} {
 		proofStep(t, releaseSteps, command)
 	}
 	ciWorkflowExcludes(t, "release-arm64", job, "continue-on-error", "|| true", "gh release", "upload-artifact")

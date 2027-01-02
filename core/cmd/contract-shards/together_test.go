@@ -119,6 +119,37 @@ func TestCasterShardRunsAllItsParts(t *testing.T) {
 	}
 }
 
+// The release's run has every contract package once, the caster's as its three parts.
+func TestReleaseRunsEveryContractOnce(t *testing.T) {
+	all := []string{rootPackage, rootPackage + "/apps", casterPackage, rootPackage + "/castlauncher", rootPackage + "/lg", rootPackage + "/new"}
+	calls := fakeGo(t, append([]string{modulePath + "internal/caster", rootPackage + "ual"}, all...), shardTests())
+	t.Setenv("RIMOKON_BIN", "/fixture/rimokon")
+	t.Setenv("RIMOKON_TEST_ONE_LOOPBACK", "")
+	if err := run([]string{"linux", "run", "normal", "contracts"}); err != nil {
+		t.Fatal(err)
+	}
+	flags, packages, ran := split(t, calls())
+	// Each has longer than in a job of its own, as an arm64 runner is slower and has all of them at once
+	const each = "test -count=1 -v -timeout 25m"
+	if slices.Sort(flags); !slices.Equal(flags, []string{each, each, each, each + " -p 3"}) {
+		t.Errorf("flags %q", flags)
+	}
+	everyCasterTestOnce(t, ran)
+	packages = append(packages, casterPackage)
+	slices.Sort(packages)
+	slices.Sort(all)
+	if !slices.Equal(packages, all) {
+		t.Errorf("tested\n%v\nof\n%v", packages, all)
+	}
+	for _, on := range []string{casterTimings[0].name, casterTimings[1].name, casterTimings[2].name, "-p 3"} {
+		t.Setenv("FAIL_ON", on)
+		var failed *exec.ExitError
+		if err := run([]string{"linux", "run", "normal", "contracts"}); !errors.As(err, &failed) || failed.ExitCode() != 7 {
+			t.Errorf("failing on %s: %v", on, err)
+		}
+	}
+}
+
 // The race run's two shards are every package of the module once, the caster's as its two halves.
 func TestRaceShardsRunEverythingOnce(t *testing.T) {
 	const module = "github.com/eyadsibai/rimokon/core/"
@@ -233,7 +264,7 @@ func captureStdout(t *testing.T, do func()) string {
 func TestShardsRefuseAnotherModesShard(t *testing.T) {
 	calls := fakeGo(t, []string{rootPackage, casterPackage}, shardTests())
 	t.Setenv("RIMOKON_BIN", "/fixture/rimokon")
-	for _, args := range [][]string{{"normal", "contracts"}, {"normal", "rest"}, {"race", "other"}, {"race", "caster"}, {"race", "caster-1"}} {
+	for _, args := range [][]string{{"loopback", "contracts"}, {"normal", "rest"}, {"race", "other"}, {"race", "caster"}, {"race", "caster-1"}} {
 		if err := run(append([]string{"linux", "run"}, args...)); err == nil || !strings.Contains(err.Error(), "usage") {
 			t.Errorf("%v: %v", args, err)
 		}

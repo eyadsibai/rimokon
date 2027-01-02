@@ -96,6 +96,7 @@
   "palette.unknown": "Unverified",
   "palette.unmute": "Unmute speaker",
   "palette.waiting": "Reading saved settings…",
+  "palette.warned": "Done, but an app's startup volume couldn't be set:\n%1\nPress any key or click to close.",
   "palette.working": "Sending…",
   "remote.app.show": "Open %1 in %2",
   "remote.app.open": "Open %1 on the TV",

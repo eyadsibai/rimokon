@@ -427,6 +427,43 @@ func TestTheNextOneClearsWhatFailed(t *testing.T) {
 	})
 }
 
+// A command may do its work, but not all that it was asked for: an app opens, without its startup volume (#789). What it
+// warns of is said as why something failed is, for as long as it takes to read, and nothing failed then.
+func TestWhatACommandWarnsOfStaysToBeRead(t *testing.T) {
+	const netflix = "opened Netflix, but couldn't set its startup volume (20): the TV doesn't say its volume"
+	const shahid = "opened Shahid, but couldn't set its startup volume: the TV went to 18 instead"
+	inBoth(t, func(t *testing.T, s *aService) {
+		said := func() {
+			t.Helper()
+			s.js(`service.runScene("movie")`)
+			s.until("[service.lastError, service.warns]", []any{netflix + "\n" + shahid, true})
+		}
+		s.answer("*movie", `echo "rimokon: warning: `+netflix+`" >&2; echo "rimokon: den goes on" >&2; echo "rimokon: warning: `+shahid+`" >&2`)
+		said()
+		s.statusComes(nil)
+		s.is("after(10000); service.lastError", netflix+"\n"+shahid)
+		s.is("after(20000); [service.lastError, service.warns]", []any{"", false})
+
+		// A refusal takes its place, and so does a command that has nothing to say
+		said()
+		s.refuses("*'mute'", "no sound")
+		s.js("service.toggleMute()")
+		s.until("[service.lastError, service.warns]", []any{"no sound", false})
+		said()
+		s.is(`service.setTvPower(false); service.lastError`, "")
+		s.waitFor("tv off", func() bool { return slices.Contains(s.ran(), "tv off") })
+
+		// A move says it where it says how it went
+		s.until("service.busy", false)
+		s.answer("*'move =bedroom'", `echo "Moving playback…"; echo "Netflix is open there. den is paused."; echo "rimokon: warning: `+netflix+`" >&2`)
+		s.js(`service.moveTo("bedroom")`)
+		s.until("[service.moveSaid, service.moveFailed, service.lastError]", []any{"Netflix is open there. den is paused.\n" + netflix, false, ""})
+		if logged := s.logged(); slices.ContainsFunc(logged, func(line string) bool { return strings.Contains(line, "movie") || strings.Contains(line, "move") }) {
+			t.Errorf("what worked is in the log as a failure: %q", logged)
+		}
+	})
+}
+
 // A jump may be refused, which the window says. Anything else that the caster is told goes on by itself,
 // also when the last window closes with it.
 func TestTheCasterHearsWhatItsToldLast(t *testing.T) {

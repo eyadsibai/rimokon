@@ -25,6 +25,8 @@ Item {
   property var shows: []
   property string lastError: ""
   property string heldError: ""   // the failure holdError says, which its timer may clear
+  property string heldWarning: ""   // what holdWarning says: the command did its work, so that's no failure
+  readonly property bool warns: lastError !== "" && lastError === heldWarning
   property string actionStatus: ""
   // The `rimokon` command isn't on PATH (the plugin was installed without the program).
   property bool missingCli: false
@@ -589,10 +591,11 @@ Item {
     moveFailed = false
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
-  function moveEnded(code, said) {
+  function moveEnded(code, said, warned) {
     var lines = String(said || "").trim().split("\n")
     moveFailed = code !== 0
     moveSaid = lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    if (warned) moveSaid += "\n" + warned
     moveClear.restart()
   }
   Timer { id: moveClear; interval: 20000; onTriggered: root.moveSaid = "" }
@@ -869,11 +872,20 @@ Item {
 
   // What a command said last, without who says it: that's plain here
   function lastLine(text) { return String(text || "").trim().split("\n").pop().replace(/^rimokon: /, "") }
-  // Why an action failed (an app that didn't open), said until the next action or for 8 s:
-  // the status that follows it doesn't clear it (#303)
+  // Why an action failed (an app that didn't open), said until the next action or for 8 s, and
+  // longer when it takes longer to read: the status that follows it doesn't clear it (#303)
   function holdError(text) {
     text = lastLine(text)
     lastError = heldError = text
+    errorHold.restart()
+    notify(text)
+  }
+  // What a command that did its work warns of (an app is open, but without its startup volume), a
+  // line for each. It's said where a failure is, and as long
+  function warnings(text) { return (String(text || "").match(/: warning: .+/g) || []).map(function(it) { return it.slice(11) }).join("\n") }
+  function holdWarning(text) {
+    if (text === "") return
+    lastError = heldError = heldWarning = text
     errorHold.restart()
     notify(text)
   }
@@ -881,7 +893,7 @@ Item {
   function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(outputName) : strings.t("service.keyLate") }
   // Why a press failed, as its command says it
   function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
-  Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
+  Timer { id: errorHold; interval: Math.max(8000, 70 * root.lastError.length); onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Process {
     id: statusProcess
@@ -1185,10 +1197,12 @@ Item {
     stderr: StdioCollector { id: actionErr; waitForEnd: true }
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, actionErr.text)
+      let warned = code === 0 ? root.warnings(actionErr.text) : ""
       if (root.actionKind === "move") {
-        root.moveEnded(code, code === 0 ? actionOut.text : actionErr.text)
+        root.moveEnded(code, code === 0 ? actionOut.text : actionErr.text, warned)
         root.actionStatus = ""
       } else if (code === 0) {
+        root.holdWarning(warned)
         root.actionStatus = root.actionKind === "show" ? String(actionOut.text || "").trim() : ""
         if (root.actionStatus) statusClear.restart()
       } else {
