@@ -223,6 +223,9 @@ port = %d
 		}
 		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n" +
 			"calls:\n  - pause the TV during a call: off  → pause = true under [calls] in config.toml turns it on\n"
+	} else {
+		must(t, os.MkdirAll(h.Path("Applications/Rimokon.app/Contents/Helpers/Rimokon Sound.app"), 0o700))
+		tools += "  ✓ Rimokon app\n"
 	}
 	// With nothing left that has the old name, none is mentioned
 	if r := h.Run("rimokon", "settings", "move"); r.Code != 0 {

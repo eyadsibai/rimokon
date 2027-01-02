@@ -14,12 +14,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
 )
 
 func TestWhatAMacNeedsForItsSound(t *testing.T) {
 	both, own, old := t.TempDir(), t.TempDir(), t.TempDir()
 	for _, dir := range []string{both, own} {
-		if err := os.MkdirAll(filepath.Join(dir, macSoundApp), 0o700); err != nil {
+		if err := os.MkdirAll(filepath.Join(dir, macsound.App), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -45,7 +47,7 @@ func TestWhatAMacNeedsForItsSound(t *testing.T) {
 		{"15.0", []string{old, t.TempDir()}, "", none},
 	} {
 		app, err := findMacSound(c.version, c.folders...)
-		if want := filepath.Join(c.app, macSoundApp); c.app != "" && (app != want || err != nil) {
+		if want := filepath.Join(c.app, macsound.App); c.app != "" && (app != want || err != nil) {
 			t.Errorf("macOS %s: %s, %v; want %s", c.version, app, err, want)
 		}
 		if c.app == "" && (app != "" || err == nil || err.Error() != c.says) {
@@ -64,7 +66,7 @@ func TestTheMacAppHasRimokonSound(t *testing.T) {
 		return string(b)
 	}
 	build := read("build-app.sh")
-	app, inside, _ := strings.Cut(macSoundApp, "/")
+	app, inside, _ := strings.Cut(macsound.App, "/")
 	at := 0 // what's inside an app is signed before it
 	for _, text := range []string{"app=build/" + app + "\n", `sound="$app/` + inside + `"`, `cp "$bin/RimokonSound" "$sound/Contents/MacOS/RimokonSound"`,
 		`cat > "$sound/Contents/Info.plist"`, "<key>CFBundleExecutable</key><string>RimokonSound</string>", "<key>LSMinimumSystemVersion</key><string>14.2</string>",
@@ -116,7 +118,7 @@ func aMac(t *testing.T, open string) (m *macSound, started func() (socket string
 		}
 		return path
 	}
-	return newMacSound("/Applications/"+macSoundApp, dir), started, func() net.Conn {
+	return newMacSound("/Applications/"+macsound.App, dir), started, func() net.Conn {
 		t.Helper()
 		c, err := net.Dial("unix", started())
 		if err != nil {
