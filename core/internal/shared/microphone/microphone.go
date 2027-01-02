@@ -169,6 +169,7 @@ func (r *Recording) record(path string) (next bool, err error) {
 		total   int
 		loud    bool // there was more than silence
 		asked   bool // it was asked to end
+		early   bool // it ended by itself: what was said last is lost
 
 		held   = time.After(time.Until(r.began.Add(tap))) // nil once it's more than a tap
 		done   = r.done                                   // nil once the person is done
@@ -202,11 +203,18 @@ func (r *Recording) record(path string) (next bool, err error) {
 			waiting = nil
 		case piece, more := <-pieces:
 			if !more {
+				early = !asked
 				pieces, last, first, long, killed = nil, nil, nil, nil, nil
 			}
 			waiting, total, loud = append(waiting, piece...), total+len(piece), loud || !silence(piece)
 		case <-held:
 			held = nil
+			select {
+			case <-done: // it's up again already, as the recorder was slow to begin
+				abandon()
+				return false, ErrTap
+			default:
+			}
 		case <-done:
 			if held != nil {
 				abandon()
@@ -231,9 +239,9 @@ func (r *Recording) record(path string) (next bool, err error) {
 	}
 	err = cmd.Wait()
 	switch {
-	case !asked && done != nil && total == 0:
-		return true, failed(name, says.Bytes(), err)
-	case !asked && done != nil:
+	case early && total == 0:
+		return done != nil, failed(name, says.Bytes(), err)
+	case early:
 		return false, fmt.Errorf("the recording ended early: %w", failed(name, says.Bytes(), err))
 	case total == 0:
 		return false, errNoSound
