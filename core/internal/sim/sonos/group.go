@@ -13,8 +13,10 @@ import (
 type groupMember struct {
 	host, uid, name string
 	port            int
-	paired          bool // the second speaker of a stereo pair
+	of              string // for the second speaker of a stereo pair: the first one's uid
 }
+
+func (s *Sim) member() groupMember { return groupMember{s.host, s.uid, s.name, s.port, ""} }
 
 // Group forms one simulated group, with coordinator first. Start all the rooms
 // before forming the group. Each advertises identical topology.
@@ -23,7 +25,7 @@ func Group(coordinator *Sim, members ...*Sim) {
 	group := make([]groupMember, 0, len(rooms))
 	for _, room := range rooms {
 		room.mu.Lock()
-		group = append(group, groupMember{room.host, room.uid, room.name, room.port, false})
+		group = append(group, room.member())
 		room.mu.Unlock()
 	}
 	for _, room := range rooms {
@@ -39,19 +41,21 @@ func Pair(first, second *Sim) {
 	for _, room := range []*Sim{first, second} {
 		room.mu.Lock()
 		room.group = []groupMember{room.group[0], room.group[1]}
-		room.group[1].paired = true
+		room.group[1].of = room.group[0].uid
 		room.mu.Unlock()
 	}
 }
 
-// Household is a system whose rooms group and ungroup as they're asked to.
+// Household is a system whose rooms group and ungroup as they're asked to, and play what they're given.
 type Household struct {
-	mu     sync.Mutex
-	groups [][]groupMember // each with its coordinator first
-	before [][]groupMember // what the rooms say for the next late answers, after a change
-	late   int
-	lag    int
-	stuck  bool
+	mu      sync.Mutex
+	rooms   map[string]*Sim
+	sources map[string]*source // what each group plays, by its coordinator's uid
+	groups  [][]groupMember    // each with its coordinator first
+	before  [][]groupMember    // what the rooms say for the next late answers, after a change
+	late    int
+	lag     int
+	stuck   bool
 }
 
 // House has these rooms be one system, each alone in it. SetAVTransportURI with x-rincon:UID, the uid of a
@@ -59,31 +63,64 @@ type Household struct {
 // others then go on together without it, whoever led them. What isn't written down anywhere is refused with
 // UPnP error 402: joining a room that leads no group, and joining with one that leads others itself.
 func House(rooms ...*Sim) *Household {
-	h := &Household{}
+	h := &Household{rooms: map[string]*Sim{}, sources: map[string]*source{}}
 	for _, room := range rooms {
 		room.mu.Lock()
-		h.groups = append(h.groups, []groupMember{{room.host, room.uid, room.name, room.port, false}})
+		h.groups = append(h.groups, []groupMember{room.member()})
+		h.rooms[room.uid], h.sources[room.uid] = room, queue(room.uid, room.playback)
 		room.house = h
 		room.mu.Unlock()
 	}
 	return h
 }
 
-// Put has the rooms with these names be a group, the first one its coordinator, and the others as they were.
+// Put has the rooms with these names be a group, the first one its coordinator, and the others as they were: what
+// somebody does in the Sonos app.
 func (h *Household) Put(names ...string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	var group []groupMember
+	var uids []string
 	for _, name := range names {
-		for _, g := range h.groups {
-			if i := slices.IndexFunc(g, func(m groupMember) bool { return m.name == name }); i >= 0 {
-				room, rest, _ := h.take(g[i].uid)
-				h.groups, group = rest, append(group, room)
-				break
+		uids = append(uids, h.called(name))
+	}
+	alone := func(uid string) {
+		room, rest, next := h.take(uid)
+		if len(rest) < len(h.groups) { // it's on its own
+			return
+		}
+		h.groups = append(rest, room)
+		h.moved(uid, next)
+	}
+	lead := uids[0]
+	if h.coordinator(lead) != lead {
+		alone(lead)
+	}
+	for _, m := range h.with(lead) {
+		if !slices.Contains(uids, m.uid) {
+			alone(m.uid)
+		}
+	}
+	for _, uid := range uids[1:] {
+		if h.coordinator(uid) != lead {
+			alone(uid)
+			h.follow(uid, lead)
+		}
+	}
+}
+
+// Pair makes the room called second the other half of first's: it goes where that one goes.
+func (h *Household) Pair(first, second string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	one, other := h.called(first), h.called(second)
+	h.follow(other, one)
+	for _, group := range h.groups {
+		for i := range group {
+			if group[i].uid == other {
+				group[i].of = one
 			}
 		}
 	}
-	h.groups = append(h.groups, group)
 }
 
 // Groups are the names of the rooms in each group, the coordinator first: "Den+Kitchen, Office".
@@ -94,7 +131,9 @@ func (h *Household) Groups() string {
 	for _, group := range h.groups {
 		var names []string
 		for _, room := range group {
-			names = append(names, room.name)
+			if room.of == "" {
+				names = append(names, room.name)
+			}
 		}
 		groups = append(groups, strings.Join(names, "+"))
 	}
@@ -118,18 +157,55 @@ func (h *Household) said() [][]groupMember {
 	return h.groups
 }
 
-// take has the room uid out of its group (h.mu held).
-func (h *Household) take(uid string) (room groupMember, rest [][]groupMember, next string) {
+// called is the uid of the room with this name.
+func (h *Household) called(name string) string {
 	for _, group := range h.groups {
-		i := slices.IndexFunc(group, func(m groupMember) bool { return m.uid == uid })
-		if i < 0 {
+		for _, m := range group {
+			if m.name == name {
+				return m.uid
+			}
+		}
+	}
+	panic("the house has no room called " + name)
+}
+
+// with are the rooms of uid's group (h.mu held).
+func (h *Household) with(uid string) []groupMember {
+	for _, group := range h.groups {
+		if slices.ContainsFunc(group, func(m groupMember) bool { return m.uid == uid }) {
+			return group
+		}
+	}
+	return nil
+}
+
+func (h *Household) coordinator(uid string) string {
+	if group := h.with(uid); group != nil {
+		return group[0].uid
+	}
+	return uid
+}
+
+// take has the room uid out of its group, with the other half of its pair. next leads those that are left, when uid
+// led them (h.mu held).
+func (h *Household) take(uid string) (room []groupMember, rest [][]groupMember, next string) {
+	goes := func(m groupMember) bool { return m.uid == uid || m.of == uid }
+	for _, group := range h.groups {
+		if !slices.ContainsFunc(group, goes) {
 			rest = append(rest, group)
 			continue
 		}
-		room = group[i]
-		if left := slices.Delete(slices.Clone(group), i, i+1); len(left) > 0 {
+		var left []groupMember
+		for _, m := range group {
+			if goes(m) {
+				room = append(room, m)
+			} else {
+				left = append(left, m)
+			}
+		}
+		if len(left) > 0 {
 			rest = append(rest, left)
-			if i == 0 {
+			if group[0].uid == uid {
 				next = left[0].uid
 			}
 		}
@@ -137,41 +213,55 @@ func (h *Household) take(uid string) (room groupMember, rest [][]groupMember, ne
 	return room, rest, next
 }
 
-func (h *Household) change(groups [][]groupMember) {
+// follow has the room uid, which leads no other, go into lead's group (h.mu held).
+func (h *Household) follow(uid, lead string) {
+	room, groups, _ := h.take(uid)
+	for i, group := range groups {
+		if group[0].uid == lead {
+			groups[i] = append(slices.Clone(group), room...)
+		}
+	}
+	h.groups = groups
+	if src := h.sources[uid]; src != nil {
+		src.ends()
+		delete(h.sources, uid)
+	}
+}
+
+// changes notes what the rooms go on to say for a while. It's false when they're stuck.
+func (h *Household) changes() bool {
 	if h.stuck {
-		return
+		return false
 	}
 	h.before, h.late = h.groups, h.lag
-	h.groups = groups
+	return true
 }
 
 func (h *Household) join(uid, coordinator string) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	leads := func(who string) int {
-		return slices.IndexFunc(h.groups, func(g []groupMember) bool { return g[0].uid == who })
-	}
-	if leads(coordinator) < 0 || uid == coordinator {
+	group := h.with(uid)
+	if h.sources[coordinator] == nil || uid == coordinator {
 		return false
 	}
-	if i := leads(uid); i >= 0 && len(h.groups[i]) > 1 {
+	if group[0].uid == uid && slices.ContainsFunc(group[1:], func(m groupMember) bool { return m.of != uid }) {
 		return false
 	}
-	room, groups, _ := h.take(uid)
-	for i, group := range groups {
-		if group[0].uid == coordinator {
-			groups[i] = append(slices.Clone(group), room)
-		}
+	if h.changes() {
+		h.follow(uid, coordinator)
 	}
-	h.change(groups)
 	return true
 }
 
 func (h *Household) leave(uid string) (next string) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	room, groups, next := h.take(uid)
-	h.change(append(groups, []groupMember{room}))
+	room, rest, next := h.take(uid)
+	if len(rest) < len(h.groups) || !h.changes() { // it's on its own already, or stuck
+		return next
+	}
+	h.groups = append(rest, room)
+	h.moved(uid, next)
 	return next
 }
 

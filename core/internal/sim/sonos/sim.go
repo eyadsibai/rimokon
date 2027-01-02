@@ -22,7 +22,8 @@
 //   - POST /DeviceProperties/Control: GetHouseholdID, GetZoneAttributes, GetZoneInfo;
 //   - GET /xml/<Service>1.xml: each service's SCPD, the actions above and their arguments.
 //
-// In a House it also takes SetAVTransportURI (x-rincon: only) and BecomeCoordinatorOfStandaloneGroup.
+// In a House the rooms group and ungroup as they're asked to, and a group's coordinator fetches and plays an address:
+// SetAVTransportURI, BecomeCoordinatorOfStandaloneGroup and Seek (play.go).
 //
 // With Set's "eq" it's a home theatre player: GetEQ and SetEQ, for night sound and speech
 // enhancement. An EQType it hasn't is refused with 402. What a real one says to that isn't
@@ -44,6 +45,7 @@
 package sonos
 
 import (
+	"context"
 	"crypto/sha1"
 	"errors"
 	"fmt"
@@ -150,6 +152,7 @@ type State struct {
 	Actions  []Action          // every one asked for
 	Unknown  []string          // those it doesn't have: "AVTransport#Seek"
 	EQ       map[string]int    // each EQType it has, and what it's at (Set's "eq")
+	Fetches  []Fetch           // what it asked for, to play it (in a House)
 }
 
 // Sim is a running simulated Sonos.
@@ -160,7 +163,9 @@ type Sim struct {
 	uid    string
 	serial string
 	server simkit.Server
-	done   chan struct{} // closed by Close: a silent answer waits no more
+	done   chan struct{}   // closed by Close: a silent answer waits no more
+	ctx    context.Context // done then too: for what it fetches
+	cancel context.CancelFunc
 	close  sync.Once
 
 	mu                       sync.Mutex
@@ -180,6 +185,7 @@ type Sim struct {
 	eq                       map[string]int
 	eqRefused                []string
 	eqStuck                  bool
+	fetches                  []*Fetch
 }
 
 // Start starts the speaker; it's listening once Start returns.
@@ -236,6 +242,7 @@ func start(opts Options, volume int) (*Sim, error) {
 	s := &Sim{demo: opts.Demo, host: opts.Host, port: l.Addr().(*net.TCPAddr).Port, done: make(chan struct{}), name: opts.Name,
 		volume: volume, playback: "PLAYING", errors: py.NewObject(), silent: []string{}, garbled: py.NewObject(),
 		actions: []Action{}, unknown: []string{}}
+	s.ctx, s.cancel = context.WithCancel(context.Background())
 	mac := s.mac()
 	s.serial = strings.ReplaceAll(mac, ":", "-") + ":9"
 	s.uid = fmt.Sprintf("RINCON_%s0%d", strings.ReplaceAll(mac, ":", ""), s.port)
@@ -264,6 +271,7 @@ func (s *Sim) Port() int { return s.port }
 func (s *Sim) Close() error {
 	s.close.Do(func() {
 		close(s.done)
+		s.cancel()
 		s.server.Close()
 	})
 	return nil
@@ -273,7 +281,7 @@ func (s *Sim) Close() error {
 func (s *Sim) State() State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st := State{Name: s.name, Host: s.host, UID: s.uid, Volume: s.volume, Muted: s.muted, Playback: s.playback,
+	st := State{Name: s.name, Host: s.host, UID: s.uid, Volume: s.volume, Muted: s.muted, Playback: s.playing(),
 		Errors: map[string]string{}, Silent: slices.Clone(s.silent), Garbled: map[string]string{},
 		Actions: make([]Action, len(s.actions)), Unknown: slices.Clone(s.unknown), EQ: maps.Clone(s.eq)}
 	for _, k := range s.errors.Keys {
@@ -286,7 +294,18 @@ func (s *Sim) State() State {
 		a.Args = slices.Clone(a.Args)
 		st.Actions[i] = a
 	}
+	for _, f := range s.fetches {
+		st.Fetches = append(st.Fetches, *f)
+	}
 	return st
+}
+
+// playing is the state of its transport, or of its group's (s.mu held).
+func (s *Sim) playing() string {
+	if s.house != nil {
+		return s.house.state(s.uid)
+	}
+	return s.playback
 }
 
 // stateJSON is GET /_sim/state's answer, as the Python one wrote it (s.mu held).
@@ -303,7 +322,7 @@ func (s *Sim) stateJSON() string {
 		actions = append(actions, simkit.Dict("service", a.Service, "action", a.Action, "args", a.Args.object(), "agent", a.Agent))
 	}
 	return py.Dumps(simkit.Dict("name", s.name, "host", s.host, "uid", s.uid, "volume", s.volume, "muted", s.muted,
-		"playback", s.playback, "errors", s.errors, "silent", strs(s.silent), "garbled", s.garbled,
+		"playback", s.playing(), "errors", s.errors, "silent", strs(s.silent), "garbled", s.garbled,
 		"actions", actions, "unknown", strs(s.unknown)), true)
 }
 
@@ -420,6 +439,9 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	if changes.Has("playback") {
 		s.playback = changes.Get("playback").(string)
+		if s.house != nil {
+			s.house.playback(s.uid, s.playback)
+		}
 	}
 	if changes.Has("name") {
 		s.name = changes.Get("name").(string)
@@ -441,7 +463,7 @@ func (s *Sim) set(changes *py.Object) error {
 		}
 	}
 	if py.Truthy(changes.Get("clear")) {
-		s.actions, s.unknown = []Action{}, []string{}
+		s.actions, s.unknown, s.fetches = []Action{}, []string{}, nil
 	}
 	return nil
 }
