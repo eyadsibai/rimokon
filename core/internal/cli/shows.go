@@ -202,6 +202,21 @@ func opensService(kind string, a *apps.App) bool {
 	return a != nil && about.OpensApps && (len(a.IDs(kind)) > 0 || about.ListsApps)
 }
 
+// connectOn is connect to a TV that's on, for a saved show: one that's off is turned on first, as for a YouTube video.
+func (c *command) connectOn(ctx context.Context) (device.Session, int) {
+	drv, ok := c.drv.(device.OnConnector)
+	if !ok {
+		return c.connect(ctx, c.stderr)
+	}
+	tv, err := c.openBy(ctx, c.stderr, func(ctx context.Context) (device.Session, error) {
+		return drv.ConnectOn(ctx, device.PairIfNeeded, func(line string) { fmt.Fprintln(c.stdout, line) })
+	})
+	if err != nil {
+		return nil, c.say(err)
+	}
+	return tv, 0
+}
+
 func (c *command) openShow(ctx context.Context, s shows.Title) int {
 	a := apps.Find(s.Service)
 	if !opensService(c.kind, a) {
@@ -231,7 +246,7 @@ func (c *command) openShow(ctx context.Context, s shows.Title) int {
 			return 0
 		}
 	} else {
-		tv, code := c.connect(ctx, c.stderr)
+		tv, code := c.connectOn(ctx)
 		if code != 0 {
 			return code
 		}
@@ -253,12 +268,16 @@ func (c *command) openShow(ctx context.Context, s shows.Title) int {
 }
 
 // openOnly opens this app, and no other: beam app also takes an app with the words in its name, and a button
-// mustn't open "Shahid Extras" when Shahid isn't there. It says notice, if there's one.
+// mustn't open "Shahid Extras" when Shahid isn't there. It says notice, which a saved show has.
 func (c *command) openOnly(ctx context.Context, a *apps.App, notice string) int {
 	if _, ok := c.drv.(device.AppOpener); ok { // it opens the package Beam knows, and no other
 		return c.launchApp(ctx, []string{a.Label}, notice)
 	}
-	tv, code := c.connect(ctx, c.stderr)
+	connect := c.connectOn
+	if notice == "" {
+		connect = func(ctx context.Context) (device.Session, int) { return c.connect(ctx, c.stderr) }
+	}
+	tv, code := connect(ctx)
 	if code != 0 {
 		return code
 	}
