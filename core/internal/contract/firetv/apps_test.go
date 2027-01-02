@@ -80,6 +80,15 @@ func TestApp(t *testing.T) {
 	})
 }
 
+// What opens and closes apps fails on the TV, for another reason than that the app isn't there.
+func TestAppRefused(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		h := newTV(t, map[string]any{"fire_os": version, "missing": []string{"monkey", "am force-stop"}})
+		h.Run("rimokon", "app", "netflix").Want(1, "", "rimokon: the Fire TV didn't open com.netflix.ninja: Can't find service: 1\n")
+		h.Run("rimokon", "close", "netflix").Want(1, "", "rimokon: the Fire TV didn't close com.netflix.ninja: Can't find service: com.netflix.ninja\n")
+	})
+}
+
 func TestForegroundAndClose(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
 		h := newTV(t, map[string]any{"fire_os": version, "app": "com.netflix.ninja"})
