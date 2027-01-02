@@ -18,14 +18,14 @@ import (
 // It counts only while the config has a device of that name and kind at that old address. So a config that's
 // corrected wins at once, and such a line never makes a device that the config hasn't, or has under another name.
 
-var movedLine = lazy.Pattern(`^RIMOKON_MOVED_(TV|SPEAKER)_([a-z0-9_]+)$`)
+var movedLine = lazy.Pattern(`^BEAM_MOVED_(TV|SPEAKER)_([a-z0-9_]+)$`)
 
 // movedKey is the key of that line for the TV or speaker that key sets.
 func movedKey(key string) string {
 	if name, ok := strings.CutPrefix(key, TVPrefix); ok {
-		return "RIMOKON_MOVED_TV_" + name
+		return "BEAM_MOVED_TV_" + name
 	}
-	return "RIMOKON_MOVED_SPEAKER_" + strings.TrimPrefix(key, SpeakerPrefix)
+	return "BEAM_MOVED_SPEAKER_" + strings.TrimPrefix(key, SpeakerPrefix)
 }
 
 // movedDevice is the key that sets the device which this line of the learned file is about, and what every such key
