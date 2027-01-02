@@ -97,12 +97,13 @@ func TestRemoteCapabilitiesReachTheCurrentTVAndPicker(t *testing.T) {
 		} `json:"tv"`
 		TVs []struct {
 			Casts bool `json:"can_cast"`
+			Links bool `json:"can_cast_youtube"`
 		} `json:"tvs"`
 	}
 	if err := json.Unmarshal([]byte(r.Out), &status); err != nil {
 		t.Fatal(err)
 	}
-	if status.TV.Casts || status.TV.Level || !status.TV.Types || len(status.TVs) != 1 || status.TVs[0].Casts {
+	if status.TV.Casts || status.TV.Level || !status.TV.Types || len(status.TVs) != 1 || status.TVs[0].Casts || !status.TVs[0].Links {
 		t.Errorf("status doesn't give the remote and picker the driver's capabilities: %+v", status)
 	}
 }

@@ -152,7 +152,7 @@ func TestABroadcastRemotePauseInAStandKeepsTheTVsPlace(t *testing.T) {
 			now := stand
 			screen := &stage{say: looked{state: "PLAYING"}}
 			g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {},
-				formats: map[bool]*format{false: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
+				formats: map[way]*format{byDLNA: {}}, item: item{Src: "a.mp4"}, length: 600, seen: true,
 				positions: &Positions{Path: filepath.Join(t.TempDir(), "positions.json")}, kept: func(err error) {
 					if err != nil {
 						t.Error(err)

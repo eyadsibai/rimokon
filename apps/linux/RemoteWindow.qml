@@ -131,15 +131,17 @@ FloatingWindow {
   // home (can_link) takes no cast from here either, but does the rest as at home.
   readonly property bool away: svc.tv.can_link === true
   readonly property bool keysOnly: !svc.tvCasts && !svc.tvTypes && !away
-  // One that takes no cast has only the first tab; it may still type (a Roku)
+  // One that takes no cast has only the first tab; it may still type (a Roku), and its touchpad may
+  // move its focus (a Fire TV)
   readonly property bool remoteOnly: !svc.tvCasts
+  readonly property bool focusPad: remoteOnly && !keysOnly && padMovesFocus
   onRemoteOnlyChanged: if (remoteOnly) { tab = "remote"; padOn = false }
   readonly property var keysOnlyHidden: ["remote.help.type", "remote.help.touchpad", "remote.help.speed", "remote.help.toCast"]
   // Only an LG TV's YouTube app takes a search to show on the TV itself (Shift+Enter in the
   // type box, which its hint line says)
   readonly property bool searchesOnTv: svc.tvSearchesYouTube
   readonly property var helpKeys: speakerMode ? speakerKeys : tab !== "remote" ? castKeys
-      : away ? remoteKeys.filter(function(k) { return k[1] !== "remote.help.toCast" })
+      : away || focusPad ? remoteKeys.filter(function(k) { return k[1] !== "remote.help.toCast" })
       : remoteOnly ? remoteKeys.filter(function(k) { return keysOnlyHidden.indexOf(k[1]) < 0 || k[1] === "remote.help.type" && !keysOnly }) : remoteKeys
 
   // [key cap, what it does] for the ? overlay
@@ -198,9 +200,9 @@ FloatingWindow {
   // The TV's YouTube app, where it has one: a TV that only takes casting gets the link cast
   readonly property bool hasYouTubeApp: svc.tvYouTube
   function linkHint(kind, text) {
-    return kind === "youtubeNoVideo" ? "󰗃  " + svc.youTubeNoVideoMessage(text)
-         : kind === "youtube" && hasYouTubeApp ? "󰗃  " + strings.t("remote.link.youtube")
-         : "󰌹  " + strings.t("remote.link.other")
+    return kind === "youtubeNoVideo" ? I18n.marked("󰗃", svc.youTubeNoVideoMessage(text))
+         : kind === "youtube" && hasYouTubeApp ? I18n.marked("󰗃", strings.t("remote.link.youtube"))
+         : I18n.marked("󰌹", strings.t("remote.link.other"))
   }
 
   function run(args) { if (onTv) Quickshell.execDetached(args) }
@@ -279,7 +281,8 @@ FloatingWindow {
 
   // A TV without a level to set (HDMI-CEC, Roku) takes the volume as keys, from the keyboard as from the buttons below.
   // A command of its own would wait for an HDMI-CEC adapter, which this connection keeps for seconds after each key.
-  readonly property bool volumeKeys: !svc.volumeLevel && pipe.running && !pipe.rebinding
+  // With a speaker for its sound the volume is the speaker's, whether that has a level or not.
+  readonly property bool volumeKeys: !svc.hasSonos && !svc.volumeLevel && pipe.running && !pipe.rebinding
   function stepVolume(up, going) {
     if (!volumeKeys) svc.nudgeVolume(up ? 5 : -5, going)
     else if (!going) press(up ? "VOLUMEUP" : "VOLUMEDOWN", "volume")
@@ -511,7 +514,7 @@ FloatingWindow {
           if ((k === Qt.Key_Return || k === Qt.Key_Enter) && n) { youtube.playYouTube(youtube.ytResults[youtube.ytIndex]); event.accepted = true; return }
         }
         if (k === Qt.Key_Space) { win.playPause(); event.accepted = true }
-        else if (win.remoteOnly && !win.away && event.text === "c") { event.accepted = true }
+        else if (win.remoteOnly && !win.away && !win.focusPad && event.text === "c") { event.accepted = true }
         else if (win.keysOnly && ["c", "/", "t", "[", "]"].indexOf(event.text) >= 0) { event.accepted = true }  // no pointer or typing
         else if (event.text === "c") { win.padOn = !win.padOn; event.accepted = true }
         else if (map[k] !== undefined) { win.press(map[k], k); event.accepted = true }
@@ -680,6 +683,18 @@ FloatingWindow {
             foreground: win.foreground
             fontFamily: win.fontFamily
             onClicked: win.svc.toggleGroup()
+          }
+          Button {
+            visible: win.speakerMode && win.svc.castableSpeakers.some(function(s) { return s.id === win.svc.pickedSpeaker })
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            text: strings.t("remote.cast.caster")
+            iconText: "󰐾"
+            tooltipText: strings.t("remote.cast.casterTooltip")
+            bordered: true
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            onClicked: win.openCasterRequested()
           }
         }
         RemoteGroup {

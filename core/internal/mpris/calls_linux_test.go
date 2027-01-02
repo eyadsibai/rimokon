@@ -17,6 +17,7 @@ func TestWhichTVsKeyEndsACallsSay(t *testing.T) {
 		"a cast on another TV, and that one's key":        {castState{"state": "paused", "tv": "hall"}, "", hall, true},
 		"a cast on another TV, and the default one's key": {castState{"state": "paused", "tv": "hall"}, "", den, false},
 		"a cast on several TVs":                           {castState{"state": "paused", "group": []any{}}, "", hall, true},
+		"a cast on speakers, and the default TV's key":    {castState{"state": "paused", "speakers": []any{"kitchen"}}, "", den, false},
 		"a cast that has ended, and the default TV's key": {castState{"state": "idle", "tv": "hall"}, "", den, true},
 		"a TV of its own, and its key":                    {nil, "hall", hall, true},
 		"a TV of its own, and the default one's key":      {nil, "hall", den, false},

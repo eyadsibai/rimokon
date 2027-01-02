@@ -304,6 +304,12 @@ type StandbyTeller interface {
 	InStandby(ctx context.Context) bool
 }
 
+// AgeTeller is a Driver whose TV tells a computer that isn't paired whether it's one of its kind's Older (Samsung).
+// TooOld asks it once, at the address set up, and is false for any other answer.
+type AgeTeller interface {
+	TooOld(ctx context.Context) bool
+}
+
 // StatusConnector is a Driver that gives a TV less time to answer when all it's asked for is
 // its status: the bar asks every few seconds, and a TV that's off answers nothing.
 type StatusConnector interface {
@@ -386,6 +392,19 @@ type Recaller interface {
 type SystemScreens interface {
 	SystemScreen(query string) (App, bool)
 	LeaveScreen(ctx context.Context, screen App, home bool) (string, error)
+}
+
+// BluetoothPlayer is a Session whose TV plays what a computer sends it over Bluetooth while it shows a
+// screen of its own for that (Kind.BluetoothScreen).
+type BluetoothPlayer interface {
+	// BluetoothShown is whether the TV shows that screen, and the app or input that it shows now.
+	BluetoothShown(ctx context.Context) (shown bool, now string, err error)
+	OpenBluetooth(ctx context.Context) error
+	// BluetoothName is what the TV is called over Bluetooth, as far as it says.
+	BluetoothName(ctx context.Context) (string, error)
+	// LeaveBluetooth goes back to the app or input was, unless the TV has left that screen by now. With
+	// "" the TV may choose what it shows.
+	LeaveBluetooth(ctx context.Context, was string) error
 }
 
 // AppResolver is a Session that finds the app the user's words name its own way (Samsung:
@@ -576,7 +595,7 @@ type AccountChooser interface {
 }
 
 // YouTubeFollower is a Driver of a TV whose YouTube app says which video it plays, and where: rimokon
-// move opens that video on another TV.
+// move opens that video on another TV, and a link cast to several TVs is followed there.
 type YouTubeFollower interface {
 	FollowYouTube(ctx context.Context) (YouTubeApp, error)
 }
@@ -590,11 +609,22 @@ type YouTubeApp interface {
 	Close() error
 }
 
+// YouTubeSeeker is a YouTubeApp that takes its video to another time, and returns once it is there.
+type YouTubeSeeker interface {
+	Seek(ctx context.Context, to time.Duration) error
+}
+
 // AwaitOner is a Driver that, before a session, turns on a TV that is off and waits for
 // it to wake (saying so with say first). Its errors are said as they are; ctx's end
 // stops the wait.
 type AwaitOner interface {
 	AwaitOn(ctx context.Context, say func(string)) error
+}
+
+// OnConnector is a Driver that can connect with its TV on: one that's off is turned on first, saying so with say
+// (LG, which takes an app in Quick Start+ standby too, and nobody sees it then). ctx's end stops the wait.
+type OnConnector interface {
+	ConnectOn(ctx context.Context, mode PairMode, say func(string)) (Session, error)
 }
 
 // YouTubeSearcher is a Session that shows a YouTube search's results on the TV's own
@@ -662,6 +692,7 @@ type Playing struct {
 	App, ID, Title, Channel, State string
 	Package                        string // the app's id on the TV
 	Position, Duration             time.Duration
+	Actions                        PlaybackActions
 }
 
 const NoPlace = -time.Second
@@ -678,8 +709,8 @@ func PlayingJSON(p *Playing) any {
 		}
 		return py.Number(fmt.Sprint(int64(d / time.Second)))
 	}
-	return py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
-		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration))
+	return p.Actions.In(py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
+		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration)))
 }
 
 // Clock is a time in what plays, as the remotes show it: 1:02:03, or 4:05. NoPlace is "?".

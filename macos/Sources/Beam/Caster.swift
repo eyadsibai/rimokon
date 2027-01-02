@@ -53,6 +53,24 @@ struct Video: Identifiable, Hashable {
     }
 }
 
+/// What a cast would change in the speakers: who plays with whom, or what plays there now.
+struct SpeakersQuestion {
+    let text: String
+    /// rimokon's key for a yes to just this
+    let key: String
+    /// The command that waits for it
+    let args: [String]
+    let input: String?
+
+    init?(_ out: String, args: [String], input: String?) {
+        guard let said = JSON.object(out), !said.str("key").isEmpty else { return nil }
+        text = (said["lines"] as? [String] ?? []).joined(separator: " ").replacingOccurrences(of: "_", with: " ")
+        key = said.str("key")
+        self.args = args
+        self.input = input
+    }
+}
+
 /// The caster's state (`cast watch`), the video library (`cast videos`) and its
 /// thumbnails (`cast thumbs`), and the cast commands.
 @MainActor
@@ -77,15 +95,37 @@ final class Caster: ObservableObject {
     @Published var error = ""
     /// A broadcast: the TVs picked to play on at once (`cast play --to`/`--all`); none, the
     /// current TV. It plays one video from this Mac or a link: no queue, folder or library.
-    @Published var castTo: [String] = []
-    /// The TVs a video can go to (not one over HDMI-CEC): all of them is `--all`
+    @Published var castTo: [String] = [] { didSet { if !castTo.isEmpty { castOn = [] } } }
+    /// Or the speakers picked, which play only the sound, together (`cast play --speakers`)
+    @Published var castOn: [String] = [] { didSet { if !castOn.isEmpty { castTo = [] } } }
+    /// The speakers that it plays on: in a home without a TV, until somebody picks some, the only one or the chosen one
+    var speakers: [String] {
+        guard castOn.isEmpty, store.tvs.isEmpty else { return castOn }
+        let able = store.speakers.filter(\.canCast).map(\.id)
+        return able.count == 1 ? able : able.filter { $0 == store.selectedSpeakerID }
+    }
+    /// What somebody has to say yes to before a cast changes the speakers
+    @Published var question: SpeakersQuestion?
+    private var asked = 0
+    /// The TVs that what's typed can go to (not one over HDMI-CEC): all of them is `--all`
     var castable: [String] = []
     /// Each TV in the broadcast playing, if one is
     var group: [GroupTV] { status.group }
     var broadcasting: Bool { !castTo.isEmpty && source.isEmpty }
     private var broadcastArgs: [String] {
+        guard speakers.isEmpty else { return ["--speakers", speakers.map { "=" + $0 }.joined(separator: ",")] }
         guard broadcasting else { return [] }
-        return Set(castTo) == Set(castable) ? ["--all"] : ["--to", castTo.joined(separator: ",")]
+        // The whole name: a short one may be the start of another's
+        return Set(castTo) == Set(castable) ? ["--all"] : ["--to", castTo.map { "=" + $0 }.joined(separator: ",")]
+    }
+    /// What's typed can go to these TVs now, and not to the ones before. "All TVs" stays all of them, and one that can't
+    /// take it isn't picked any more; one that's gone from the settings stays, for cast to say so.
+    func offer(_ now: [String], insteadOf before: [String]) {
+        castable = now
+        guard !castTo.isEmpty else { return }
+        if now.count < 2 { castTo = [] }
+        else if Set(before).isSubset(of: castTo) { castTo = now }
+        else { castTo = castTo.filter { now.contains($0) || !before.contains($0) } }
     }
     @Published var ytStatus = ""            // a YouTube link starting on the TV
     private var youtube: LineProcess?
@@ -230,7 +270,7 @@ final class Caster: ObservableObject {
         }
     }
 
-    /// What was added last to the library shown, or what matches `query` there; the server searches.
+    /// What was being watched on the library shown and what was added last, or what matches `query` there; the server searches.
     func searchLibrary(_ query: String) {
         guard !source.isEmpty else { return }
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -243,7 +283,7 @@ final class Caster: ObservableObject {
         let asked = libAsked, name = source
         // A search goes on stdin, never in the arguments, which any program on the Mac can read
         let args = browse ? ["library", "browse", "--json", "--library", name, "--container", parent, "--offset", String(pageOffset)]
-                             : q.isEmpty ? ["library", "recent", "--json", "--library", name]
+                             : q.isEmpty ? ["library", "recent", "--json", "--begun-first", "--library", name]
                              : ["library", "search", "--json", "--library", name, "--stdin"]
         libBusy = true
         Task {
@@ -278,12 +318,41 @@ final class Caster: ObservableObject {
         t.start("rimokon", ["cast", "thumbs"])
     }
 
+    /// Whether a command plays on speakers, or has their queue go on: who plays with whom may change for that
+    private func changesSpeakers(_ args: [String]) -> Bool {
+        args.contains("--speakers")
+            || !status.speakers.isEmpty && ["resume", "toggle", "next", "prev", "jump", "restart"].contains(args.first ?? "")
+    }
+
+    /// `command` for those. When somebody has to say yes first, it ends with exit code 3, and says to what.
+    private func ask(_ args: [String], input: String?, yes: String = "") {
+        store.newAction()
+        error = ""
+        question = nil
+        asked += 1
+        let turn = asked
+        let agreed: [String] = yes.isEmpty ? [] : ["--yes=" + yes]
+        let words: [String] = ["cast"] + args + ["--json"] + agreed
+        Task {
+            let r = await Shell.run("rimokon", words, timeout: 120, input: input)
+            if r.status == 3, let found = SpeakersQuestion(r.out, args: args, input: input) {
+                if turn == asked { question = found }  // not after another command
+            } else if !r.ok {
+                error = r.reason
+            }
+        }
+    }
+
+    /// A yes, to just what was asked
+    func goOn(_ question: SpeakersQuestion) { ask(question.args, input: question.input, yes: question.key) }
+
     /// A cast command, for the TV named or else whichever the caster has.
     func command(_ args: [String], input: String? = nil, on tv: String = "") {
+        if changesSpeakers(args) { ask(args, input: input); return }
         store.newAction()
         error = ""
         Task {
-            let r = await Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: 120, input: input)
+            let r = await Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: Shell.longest, input: input)
             if !r.ok { error = r.reason }
         }
     }
@@ -298,6 +367,11 @@ final class Caster: ObservableObject {
     /// line, never in its arguments, which any program on the Mac can read.
     func cast(_ args: [String], _ targets: [String]) {
         guard !targets.isEmpty else { return }
+        if speakers.isEmpty && store.tvs.isEmpty && store.speakers.contains(where: \.canCast) {
+            store.newAction()
+            error = "Pick a speaker to play on first"
+            return
+        }
         // One a line: a name with a line break in it would become two
         // (by scalar: "\r\n" is one Character, which contains("\n") wouldn't find)
         if targets.contains(where: { path in path.unicodeScalars.contains { $0 == "\n" || $0 == "\r" } }) {
@@ -347,7 +421,7 @@ final class Caster: ObservableObject {
     func add(_ video: Video) {
         guard !video.container, !video.path.isEmpty else { return }
         guard !broadcasting else { return }  // a broadcast has no queue
-        cast(["add"], [video.path])
+        cast(["add"] + broadcastArgs, [video.path])
     }
 
     func openFiles() {
@@ -356,6 +430,7 @@ final class Caster: ObservableObject {
         panel.allowsMultipleSelection = !broadcasting
         panel.canChooseDirectories = !broadcasting
         panel.message = broadcasting ? "Choose a video or a song to play on the TVs picked" : "Choose videos or songs to play on the TV"
+        if !speakers.isEmpty { panel.message = "Choose songs, or videos to hear on the speakers" }
         bringForward()
         if panel.runModal() == .OK {
             cast(["play"] + broadcastArgs, panel.urls.map(\.path))

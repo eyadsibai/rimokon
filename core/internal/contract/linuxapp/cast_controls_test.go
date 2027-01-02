@@ -318,7 +318,7 @@ func TestBroadcastStatesHaveWords(t *testing.T) {
 					t.Errorf("%s has no word for %q", lang, state)
 				}
 				line := fmt.Sprintf("tv %d · %s", i, word)
-				if i >= 2 && state != "stopped" && state != "finished" { // the caster says why, or what the TV refused
+				if i >= 2 && state != "finished" { // the caster says why, or what the TV refused
 					line += " · why"
 				}
 				want = append(want, line)
@@ -518,6 +518,20 @@ func TestAVideoCanBeStartedOver(t *testing.T) {
 					t.Fatalf("it didn't ask for %q: %s", c.asked, s.calls())
 				}
 			}
+			s.quit()
+		})
+	}
+}
+
+// Under a TV's name the caster says what that TV is doing. It once called every one of them "Living-room TV" there.
+func TestTheCasterSaysWhatTheTVIsDoing(t *testing.T) {
+	t.Parallel()
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			s := newControls(t, "LANGUAGE="+lang)
+			idle := appWords(t, lang)["cast.state.idle"].(string)
+			s.sees("cast", "a TV that does nothing", func(l looked) bool { return l.text("living room") && l.text(idle) })
 			s.quit()
 		})
 	}

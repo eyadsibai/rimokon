@@ -177,14 +177,14 @@ func decode(t *testing.T, text string) (v any) {
 	return v
 }
 
-// pyJSON preserves key order and non-ASCII text. For multi-line output it
-// indents each level by two spaces.
-func pyJSON(t *testing.T, text string, indent bool) string {
+// asPrinted is text, a JSON value, in the form that Rimokon prints: its keys in their order and
+// non-ASCII text as it is. For multi-line output it indents each level by two spaces.
+func asPrinted(t *testing.T, text string, indent bool) string {
 	t.Helper()
 	dec := json.NewDecoder(strings.NewReader(text))
 	dec.UseNumber()
 	var b strings.Builder
-	if err := pyValue(dec, &b, indent, 0); err != nil {
+	if err := printValue(dec, &b, indent, 0); err != nil {
 		t.Fatalf("not JSON (%v): %q", err, text)
 	}
 	if _, err := dec.Token(); err != io.EOF {
@@ -193,7 +193,7 @@ func pyJSON(t *testing.T, text string, indent bool) string {
 	return b.String()
 }
 
-func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) error {
+func printValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
@@ -215,9 +215,9 @@ func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) erro
 				if err != nil {
 					return err
 				}
-				b.WriteString(pyString(key.(string)) + ": ")
+				b.WriteString(quoted(key.(string)) + ": ")
 			}
-			if err := pyValue(dec, b, indent, depth+1); err != nil {
+			if err := printValue(dec, b, indent, depth+1); err != nil {
 				return err
 			}
 		}
@@ -229,7 +229,7 @@ func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) erro
 		}
 		b.WriteString(closing)
 	case string:
-		b.WriteString(pyString(v))
+		b.WriteString(quoted(v))
 	case json.Number:
 		b.WriteString(v.String())
 	case bool:
@@ -240,8 +240,8 @@ func pyValue(dec *json.Decoder, b *strings.Builder, indent bool, depth int) erro
 	return nil
 }
 
-// pyString quotes a JSON string while leaving non-ASCII characters intact.
-func pyString(s string) string {
+// quoted is s as a JSON string, with non-ASCII characters as they are.
+func quoted(s string) string {
 	var b bytes.Buffer
 	b.WriteByte('"')
 	for _, r := range s {

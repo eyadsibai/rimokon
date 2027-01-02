@@ -36,8 +36,12 @@ const signalChildName = "rimokon-e2e-real-signal-child"
 // TestMain shortens them.
 var realWaits [2]time.Duration
 
-// askedWaits are messageHolds, barGoes, resumeHolds, lateAnswer and lateHolds as a real run has them.
-var askedWaits [5]time.Duration
+// askedWaits are messageHolds, barGoes, resumeHolds, lateAnswer and lateHolds as a real run has them, and
+// whoseWaits appHolds, theirsStarts and stopHolds.
+var (
+	askedWaits [5]time.Duration
+	whoseWaits [3]time.Duration
+)
 
 func TestMain(m *testing.M) {
 	if isMPVStandIn(os.Args) {
@@ -64,6 +68,8 @@ func TestMain(m *testing.M) {
 	standbyWait, followFor = time.Second, 5*time.Second
 	askedWaits = [5]time.Duration{messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds}
 	messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds = 2500*time.Millisecond, 1750*time.Millisecond, 2*time.Second, 15*time.Second, 3*time.Second
+	whoseWaits = [3]time.Duration{appHolds, theirsStarts, stopHolds}
+	appHolds, theirsStarts, stopHolds = 2*time.Second, 6*time.Second, 750*time.Millisecond
 	if os.Getenv(syntheticOptIn) == "1" {
 		os.Setenv("RIMOKON_E2E_SIM", "1")
 		contract.Main(m, nil)
@@ -1330,4 +1336,5 @@ func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 func TestRealRunWaits(t *testing.T) {
 	same(t, realWaits, [2]time.Duration{60 * time.Second, 12 * time.Second})
 	same(t, askedWaits, [5]time.Duration{9 * time.Second, 7 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
+	same(t, whoseWaits, [3]time.Duration{30 * time.Second, 45 * time.Second, 3 * time.Second})
 }

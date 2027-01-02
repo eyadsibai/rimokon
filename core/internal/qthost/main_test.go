@@ -33,6 +33,14 @@ func TestMain(m *testing.M) {
 	testguard.Main(m)
 }
 
+// forever goes on until it's stopped. Without cgo, as in the Nix package, Go ends a program that only waits for nothing: "all
+// goroutines are asleep".
+func forever() {
+	for {
+		time.Sleep(time.Hour)
+	}
+}
+
 // standInProgram does what its first argument says, the one after cast.
 func standInProgram(args []string) {
 	switch args[0] {
@@ -44,11 +52,11 @@ func standInProgram(args []string) {
 		io.Copy(os.Stdout, os.Stdin)
 	case "deaf": // it reads nothing
 		fmt.Println("ready")
-		select {}
+		forever()
 	case "stubborn":
 		signal.Ignore(syscall.SIGTERM)
 		fmt.Println("ready")
-		select {}
+		forever()
 	case "halves": // of a character, apart
 		for _, b := range []byte("a\u2068é\u2069😀") {
 			os.Stdout.Write([]byte{b})
@@ -98,7 +106,7 @@ func standInQt() {
 	case "crash":
 		syscall.Kill(os.Getpid(), syscall.SIGKILL)
 	case "hang":
-		select {}
+		forever()
 	}
 	file := os.Args[len(os.Args)-1]
 	text, err := os.ReadFile(file)

@@ -20,7 +20,7 @@ func TestYouTubeAccount(t *testing.T) {
 		"a guest":               {lg + "\nyoutube_account = 'guest'", true, Check{Status: OK, Detail: asks + `Rimokon chooses "Watch as guest"`}},
 		"not set":               {lg, false, Check{}},
 		"not set, and it asked": {lg, true, Check{Status: Skip, Detail: asks + "somebody chooses an account on the TV"}},
-		"a TV that can't":       {"kind = 'samsung'\nyoutube_account = 2", false, Check{Status: Warn, Detail: "youtube_account does nothing on a samsung TV"}},
+		"a TV that can't":       {"kind = 'samsung'\nyoutube_account = 2", false, Check{Status: Warn, Detail: "youtube_account does nothing on this TV (kind = samsung)"}},
 		"without one":           {"kind = 'samsung'", true, Check{}},
 		"an unknown kind":       {"kind = 'toaster'\nyoutube_account = 2", true, Check{}},
 	} {

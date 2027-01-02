@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -519,9 +520,11 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 	}
 	wait, cancel := context.WithTimeout(ctx, wakeWait)
 	defer cancel()
+	// Nobody there, but `on` a moment ago, in the same scene: in standby the TV answers before it's on
+	coming := c.wokenLately(host)
 	say(wakingUp)
 	for wait.Err() == nil {
-		if err := sendWOL(ctx, c.mac, host); err != nil {
+		if err := sendWOL(ctx, c.mac, host); err != nil && !(coming && errors.Is(err, wol.ErrUnasked)) {
 			return err
 		}
 		if sleepCtx(wait, wakeEvery) != nil {
@@ -548,8 +551,13 @@ const keyFresh = 7 * 24 * time.Hour
 
 func keyRecentlyTaken(keyfile, host string) bool {
 	st, err := os.Stat(keyfile)
+	return err == nil && time.Since(st.ModTime()) < keyFresh && keyNotRefused(keyfile, host)
+}
+
+// keyNotRefused says whether a key is saved, and the TV at host hasn't refused it as far as is known here.
+func keyNotRefused(keyfile, host string) bool {
 	key, _ := pair.Load(keyfile)
-	return err == nil && time.Since(st.ModTime()) < keyFresh && !pair.NotPaired(keyfile, key, host)
+	return !pair.NotPaired(keyfile, key, host)
 }
 
 // peekForeground is the app on screen, asked quietly: "" when the TV isn't paired (or its

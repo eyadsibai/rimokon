@@ -93,6 +93,9 @@ func (c *client) checkTakeover(o *other) error {
 	if py.Truthy(st.Get("group")) {
 		return errors.New("the previous background service is broadcasting; nothing was added; use rimokon cast stop or rimokon cast play")
 	}
+	if text(st.Get("via")) == viaSpeakers {
+		return errors.New("the previous background service is playing on speakers; nothing was added; use rimokon cast stop or rimokon cast play")
+	}
 	o.queueKey = queueKey(st)
 	if o.queueKey == "" {
 		return notAdded("can't identify the previous queue")

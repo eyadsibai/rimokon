@@ -126,6 +126,91 @@ func TestPresentOnAnLGThatsOff(t *testing.T) {
 	r.Want(0, r.Out, "")
 }
 
+// Somebody turned the LG off, or its picture, during a presentation. Another page could turn it on again, and so could
+// the same one, which an LG that hangs over it is given once more.
+func TestPresentLeavesAnLGOff(t *testing.T) {
+	for power, why := range map[string]string{
+		"Active Standby": "is off, so nothing was shown. To turn it on: rimokon -t living on",
+		"Screen Off":     "has its picture off, so nothing was shown. To turn it on: rimokon -t living tv screen on",
+	} {
+		for _, before := range []string{"the next page", "the first page is on"} {
+			t.Run(power+" before "+before, func(t *testing.T) {
+				atOnce(t)
+				f, sim := presentingLG(t, lg.Load{})
+				if r := f.Beam("vol"); r.Code != 0 {
+					t.Fatalf("pair LG simulator: %+v", r)
+				}
+				if before != "the next page" {
+					sim.HangStarts(1)
+				}
+				p := f.Start("present", "living", filepath.Dir(photoPages(t)[0].path))
+				if before == "the next page" {
+					presentPage(t, f, p, "Page 1/2")
+				} else {
+					f.Until("the page is on its way", func() bool { return p.Ended() || slices.Contains(sim.State().DLNA.Actions, "Play") })
+				}
+				must(t, sim.Set(object{"power": power}))
+				if before == "the next page" {
+					p.Write("next\n")
+				}
+				r := p.Wait()
+				r.Want(1, r.Out, "beam: the living TV "+why+"\n")
+				if st := sim.State(); loads(sim) != 1 || st.Power != power || len(st.Launches) != 0 || st.DLNA.State != "STOPPED" {
+					t.Errorf("the TV is %q and %s, was given %d pages and asked to open %v", st.Power, st.DLNA.State, loads(sim), st.Launches)
+				}
+				presentGone(t, f)
+			})
+		}
+	}
+}
+
+// It may not name the page any more. That has gone with the picture then: nobody else has the TV, and the end is no error.
+func TestPresentEndsOnAnLGThatsOffAndNamesNothing(t *testing.T) {
+	f, sim := presentingLG(t, lg.Load{})
+	if r := f.Beam("vol"); r.Code != 0 {
+		t.Fatalf("pair LG simulator: %+v", r)
+	}
+	p := f.Start("present", "living", filepath.Dir(photoPages(t)[0].path))
+	presentPage(t, f, p, "Page 1/2")
+	must(t, sim.Set(object{"power": "Active Standby"}))
+	sim.Names(func(string) string { return "" })
+	p.Write("stop\n")
+	r := p.Wait()
+	r.Want(0, r.Out, "")
+	if is := sim.State().Power; is != "Active Standby" {
+		t.Errorf("the TV is now %q", is)
+	}
+}
+
+// Of several TVs, one that somebody has turned off is left off, and the others go on.
+func TestPresentGoesOnWithoutTheLGThatsOff(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	f, sim := presentingLG(t, lg.Load{})
+	if r := f.Beam("vol"); r.Code != 0 {
+		t.Fatalf("pair LG simulator: %+v", r)
+	}
+	bedroom, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "bedroom TV"})
+	must(t, err)
+	t.Cleanup(func() { must(t, bedroom.Close()) })
+	f.configure(tvConfig{"living", "lg", sim.Host()}, tvConfig{"bedroom", "dlna", bedroom.Host()})
+	p := f.Start("present", "living,bedroom", filepath.Dir(photoPages(t)[0].path))
+	presentPage(t, f, p, "Page 1/2")
+	must(t, sim.Set(object{"power": "Active Standby"}))
+	f.Beam("present", "next").Want(0, "Page 2/2\n", "")
+	if !strings.Contains(p.Out(), "the living TV is off, so nothing was shown. To turn it on: rimokon -t living on\n") {
+		t.Errorf("said %q", p.Out())
+	}
+	f.Beam("present", "status", "--json").Want(0, `{"page":2,"pages":2,"tvs":["bedroom"]}`+"\n", "")
+	if st := sim.State(); loads(sim) != 1 || st.Power != "Active Standby" || st.DLNA.State != "STOPPED" {
+		t.Errorf("the TV that was turned off is %q and %s, and was given %d pages", st.Power, st.DLNA.State, loads(sim))
+	}
+	f.Beam("present", "stop").Want(0, "", "")
+	r := p.Wait()
+	r.Want(0, r.Out, "")
+}
+
 // A page stays on the screen for as long as somebody talks about it: a TV's screen saver covers a video that's been
 // paused for a while, a real LG's after 2 to 2.5 minutes, the simulated one's after 2 s here.
 func TestPresentedPagesStayOnTheScreen(t *testing.T) {

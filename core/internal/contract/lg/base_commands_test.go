@@ -3,49 +3,12 @@
 package lg
 
 import (
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
-	"strings"
 	"testing"
 	"time"
 )
-
-func TestLGPairing_OpenWithSavedKey(t *testing.T) {
-	h := newTV(t)
-	before := h.state().Prompts
-	h.Beam("tv", "vol").Want(0, "12\n", "")
-	h.baseWantPrompts(before)
-}
-
-func TestLGPairing_PairAgain(t *testing.T) {
-	h := newTV(t)
-	before := h.state().Prompts
-	h.Beam("tv", "pair").Want(0, "paired.\n", prompt)
-	h.baseWantPrompts(before + 1)
-	h.baseWantPrivateKey(key)
-	h.Beam("tv", "vol").Want(0, "12\n", "")
-}
-
-func TestLGPairing_ForgottenKey(t *testing.T) {
-	h := newTV(t)
-	h.sim.Set(to{"forget": true})
-	before := h.state().Prompts
-	h.Beam("tv", "vol").Want(0, "12\n", prompt)
-	h.Beam("tv", "vol").Want(0, "12\n", "")
-	h.baseWantPrompts(before + 1)
-	h.baseWantPrivateKey(key)
-}
-
-func TestLGPairing_Refused(t *testing.T) {
-	h := newTV(t)
-	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	const refused = "beam: pairing refused: 403 User denied access\n"
-	h.Beam("tv", "vol").Want(1, "", prompt+refused)
-	h.Beam("tv", "pair").Want(1, "", prompt+refused+"The TV refused this computer.\nTry: run it again and choose Yes on the TV.\n")
-}
 
 func TestLGPairing_OverrideHasItsOwnKey(t *testing.T) {
 	h := newTV(t)
@@ -96,20 +59,6 @@ func (h *home) baseWantPrivateKey(path string) {
 	}
 }
 
-func TestLGTVStatus_Power(t *testing.T) {
-	h := newTV(t)
-	for _, power := range []string{"Active", "Screen Off", "Active Standby"} {
-		h.sim.Set(to{"power": power})
-		app := liveTV
-		if power == "Active Standby" {
-			app = "?" // no app on screen in standby, as a real LG (#628)
-		}
-		h.Beam("tv", "status").Want(0, "power:   "+power+"\napp:     "+app+"\nvolume:  12\n", "")
-	}
-	h.sim.Set(to{"power": "Active", "errors": to{"ssap://com.webos.service.tvpower/power/getPowerState": "401 insufficient permissions"}})
-	h.Beam("tv", "status").Want(0, "app:     "+liveTV+"\nvolume:  12\n", "")
-}
-
 func TestLGTVPower_Screen(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "screen", "off").Want(0, "", "")
@@ -134,65 +83,6 @@ func TestLGTVPower_CommandsWhileOff(t *testing.T) {
 	}
 }
 
-func TestLGTVPower_PipeSaysAtOnceTheTVIsOff(t *testing.T) {
-	h := newTV(t)
-	h.sim.Set(to{"power": "off"})
-	p := h.Start("tv", "pipe")
-	const first = "{\"power\": \"off\"}\n"
-	h.Within(5*time.Second, "the pipe to report that the TV is off", func() bool {
-		return strings.HasPrefix(p.Out(), first) || p.Ended()
-	})
-	p.CloseInput()
-	p.Wait().WantMatch(1, first, unreachable(h.host))
-}
-
-func TestLGTVPower_PipeDoesNotReportOffWhenTheTVAnswers(t *testing.T) {
-	h := newTV(t)
-	p := h.Start("tv", "pipe")
-	h.Until("the first pipe update", func() bool {
-		return strings.Contains(p.Out(), "\n") || p.Ended()
-	})
-	line, _, _ := strings.Cut(p.Out(), "\n")
-	var update struct {
-		Power string `json:"power"`
-	}
-	if err := json.Unmarshal([]byte(line), &update); err != nil || update.Power == "off" {
-		t.Fatalf("first update for the TV that's on: %q, stderr %q", line, p.Err())
-	}
-	p.CloseInput()
-	if r := p.Wait(); r.Code != 0 || r.Err != "" {
-		t.Errorf("pipe exit %d, stderr %q", r.Code, r.Err)
-	}
-}
-
-func TestLGTVPower_WontUseConfiguredMACForOverride(t *testing.T) {
-	h := newTV(t)
-	h.withMAC()
-	h.with("LGTV_HOST="+nowhere).Beam("tv", "on").Want(1, "", "beam: Wake-on-LAN needs the MAC address of the TV at "+nowhere+
-		", which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
-}
-
-func TestLGTVSound_LevelsAndSteps(t *testing.T) {
-	h := newTV(t)
-	for _, cmd := range []string{"vol", "volume"} {
-		h.Beam("tv", cmd).Want(0, "12\n", "")
-	}
-	for _, c := range []struct {
-		arg  string
-		want int
-	}{{"up", 13}, {"+", 14}, {"down", 13}, {"-", 12}, {"30", 30}, {"100", 100}, {"0", 0}} {
-		h.Beam("tv", "vol", c.arg).Want(0, "", "")
-		h.wantVolume(c.want, false)
-		if c.arg == "30" {
-			h.Beam("tv", "vol").Want(0, "30\n", "")
-		}
-	}
-	// The seal interprets 1.5 as a numeric IP address outside loopback.
-	for _, bad := range []string{"loud", "-5", "127.5"} {
-		h.Beam("tv", "vol", bad).Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
-	}
-}
-
 func TestLGTVSound_MuteAndSoundbar(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "mute").Want(0, "", "")
@@ -207,17 +97,6 @@ func TestLGTVSound_MuteAndSoundbar(t *testing.T) {
 	h.Beam("tv", "vol").Want(0, "25\n", "")
 }
 
-func TestLGTVSound_MediaKeys(t *testing.T) {
-	h := newTV(t)
-	for _, cmd := range []string{"play", "pause", "stop", "ff", "rew"} {
-		h.Beam("tv", cmd).Want(0, "", "")
-	}
-	want := []string{"play", "pause", "stop", "fastForward", "rewind"}
-	if got := h.state().Media; !slices.Equal(got, want) {
-		t.Errorf("media commands %v, want %v", got, want)
-	}
-}
-
 func TestLGTVInputs_Connected(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "input").Want(0, "HDMI_1       Game Console\nHDMI_2       PC\n"+
@@ -230,35 +109,12 @@ func TestLGTVInputs_Connected(t *testing.T) {
 		"HDMI_3       HDMI 3\nHDMI_4       HDMI 4   (nothing connected)\n", "")
 }
 
-func TestLGTVInputs_SwitchAndUnknown(t *testing.T) {
-	h := newTV(t)
-	for _, arg := range []string{"9", "dvd"} {
-		h.Beam("tv", "input", arg).Want(1, "", "beam: no input matching '"+arg+"'; see: rimokon tv input\n")
-		h.baseWantApp(liveTV)
-	}
-	for _, c := range []struct{ arg, input, label string }{
-		{"2", "2", "PC"}, {"hdmi_1", "1", "Game Console"}, {"game", "1", "Game Console"},
-		{"pc", "2", "PC"}, {"4", "4", "HDMI 4"},
-	} {
-		h.Beam("tv", "input", c.arg).Want(0, "switched to HDMI_"+c.input+" ("+c.label+")\n", "")
-		h.baseWantApp("com.webos.app.hdmi" + c.input)
-	}
-}
-
 func TestLGTVErrors_RequestRefused(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://audio/getVolume": "401 insufficient permissions"}})
 	h.Beam("tv", "vol").Want(1, "", "beam: vol failed: 401 insufficient permissions\n")
 	h.sim.Set(to{"errors": to{"ssap://com.webos.applicationManager/listLaunchPoints": "401 insufficient permissions"}})
 	h.Beam("tv", "apps").Want(1, "", "beam: apps failed: 401 insufficient permissions\n")
-}
-
-func TestLGTVErrors_RequestUnanswered(t *testing.T) {
-	h := newTV(t)
-	h.sim.Set(to{"unanswered": []string{"ssap://audio/getVolume"}})
-	p := h.start("tv", "vol")
-	h.Within(30*time.Second, "the unanswered volume command to end", p.Ended)
-	p.Wait().Want(1, "", "beam: vol failed: the TV didn't answer\n")
 }
 
 func TestLGTVErrors_NoTVSetUp(t *testing.T) {

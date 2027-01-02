@@ -29,6 +29,7 @@ func packagingRead(t *testing.T, file string) string {
 	if err != nil {
 		t.Fatal(err)
 	}
+	readsDocument(t, file)
 	return string(data)
 }
 

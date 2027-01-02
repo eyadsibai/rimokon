@@ -27,8 +27,9 @@ func TestNixCoreBuildsWithoutCGO(t *testing.T) {
 	t.Fatal("Nix must build rimokon-core with CGO_ENABLED=0, as the release artifacts are built")
 }
 
-// go test ends a package after 10 minutes by itself. The caster's contracts take that long on a
-// hosted runner, so without a limit of its own the build fails though every test passes.
+// go test ends a package after 10 minutes by itself. The caster's contracts took twice that on a
+// hosted runner, and a part of them can come near it, so without a limit of its own the build fails
+// though every test passes.
 func TestNixCoreGivesTheCasterTime(t *testing.T) {
 	flake := ciPlanRead(t, "flake.nix")
 	_, rest, found := strings.Cut(flake, "\n      rimokonCore = ")

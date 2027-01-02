@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net"
 	"net/http"
@@ -110,11 +111,13 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			v.asks(from)
 		}
 		webserve.File(w, r, v.File, cmp.Or(v.Type, MIME(v.File)), v.captions(r, 0), v.letIn())
+	case v != nil && parts[0] == "file" && v.Convert.isFile():
+		v.serveAsFile(w, r, from)
 	case v != nil && parts[0] == "subs" && v.Subs != "":
 		v.serveSubs(w, r, path, parts)
 	case v != nil && parts[0] == "cover" && v.Cover != "":
 		v.serveCover(w, r)
-	case v != nil && parts[0] == "stream" && v.Convert != nil:
+	case v != nil && parts[0] == "stream" && v.Convert != nil && !v.Convert.isFile():
 		at, ok := 0.0, true
 		if q, _ := url.ParseQuery(query); q.Get("t") != "" {
 			at, ok = py.ParseFloat(q.Get("t"))
@@ -198,8 +201,7 @@ func (v *Sent) serveWhole(w http.ResponseWriter, r *http.Request, mime string, d
 	}
 }
 
-// serveStream converts the video for this one request, from `at` seconds in, until the TV hangs
-// up, the video is taken back, or the TV's door closes.
+// serveStream converts the video for this one request, from `at` seconds in.
 func (v *Sent) serveStream(w http.ResponseWriter, r *http.Request, from string, at float64) {
 	h := w.Header()
 	h["Content-Type"] = []string{v.Convert.mime()}
@@ -217,6 +219,12 @@ func (v *Sent) serveStream(w http.ResponseWriter, r *http.Request, from string, 
 	if r.Method == http.MethodHead {
 		return
 	}
+	v.sends(w, r, from, func(ctx context.Context, to io.Writer, end func()) { v.stream(ctx, to, end, from, at) })
+}
+
+// sends has do write what one request gets, until the TV hangs up, the video is taken back, or the TV's door closes:
+// ctx is done then. end ends it too.
+func (v *Sent) sends(w http.ResponseWriter, r *http.Request, from string, do func(ctx context.Context, to io.Writer, end func())) {
 	out := http.NewResponseController(w)
 	out.Flush() // the TV has its headers before ffmpeg has anything
 	// Not the request's context: that's done as soon as a TV shuts its side of the connection
@@ -231,7 +239,6 @@ func (v *Sent) serveStream(w http.ResponseWriter, r *http.Request, from string, 
 	if closed, ok := r.Context().Value(doorClosed{}).(context.Context); ok {
 		defer context.AfterFunc(closed, end)()
 	}
-	log := v.server.log
 	to := &watched{ResponseWriter: w, took: func(n int) { v.took(from, n) }}
 	// Once the TV has shut its side it may have hung up, which shows only when something is sent
 	// to it. ffmpeg may have nothing to send for as long as it likes (a server that doesn't
@@ -254,6 +261,12 @@ func (v *Sent) serveStream(w http.ResponseWriter, r *http.Request, from string, 
 			}
 		}
 	})()
+	do(ctx, to, end)
+}
+
+// stream converts the video into to for the TV at the address from: for that one alone, or for all of a broadcast's.
+func (v *Sent) stream(ctx context.Context, to io.Writer, end func(), from string, at float64) {
+	log := v.server.log
 	if v.Shared != nil {
 		if rd := v.Shared.attach(from, end); rd != nil {
 			v.Shared.read(ctx, rd, to)

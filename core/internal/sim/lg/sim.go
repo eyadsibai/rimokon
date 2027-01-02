@@ -119,8 +119,8 @@ type Options struct {
 	// beginning, as a real LG does (#606, #629). RealLoad is the real TV's; the zero value plays
 	// at once.
 	LoadTransition Load
-	// PausedSeekRefused has the renderer refuse a Seek while it's paused, as a real LG C1 paused at the
-	// TV itself seemed to (#782). Its answer wasn't recorded: here it's UPnP's 701.
+	// PausedSeekRefused has the renderer refuse a Seek while it's paused, with UPnP's 501, as a real LG C1
+	// did all eight times on 2027-01-02: 1 s and 6 s after a pause from here, and after its own remote's (#782).
 	PausedSeekRefused bool
 	// PlayFault is what goes wrong when the renderer is told to play a video from its beginning (#770).
 	// None was seen on a real TV: they're what the caster has to cope with.
@@ -265,7 +265,10 @@ type Launch struct {
 	ContentID string         `json:"contentId,omitempty"`
 	ID        string         `json:"id"`
 	Params    map[string]any `json:"params"`
-	said      any            // the params, as the client wrote them
+	// Power is the TV's state when that was standby: nobody sees the app then. A real LG in standby took a cast that
+	// way, and its player came up with the screen off (2027-01-02).
+	Power string `json:"power,omitempty"`
+	said  any    // the params, as the client wrote them
 }
 
 // MarshalJSON is the launch with what the client said of it.
@@ -273,6 +276,9 @@ func (l Launch) MarshalJSON() ([]byte, error) {
 	obj := simkit.Dict("id", l.ID, "params", l.said)
 	if l.ContentID != "" {
 		obj.Set("contentId", l.ContentID)
+	}
+	if l.Power != "" {
+		obj.Set("power", l.Power)
 	}
 	return []byte(simkit.JSON(obj)), nil
 }
@@ -414,6 +420,7 @@ type Sim struct {
 	dlnaReadyAt  time.Time       // renderer availability after a full wake
 	audioReadyAt time.Time       // audio write availability after wake
 	loading      loading         // the load under way (Options.LoadTransition)
+	titled       string          // what the video its renderer was given last is called (Titled)
 	played       map[string]bool // the videos its renderer has been told to play, by file name
 	noSeeks      int             // it refuses so many more (RefuseSeeks)
 	noLoads      int             // and doesn't take so many videos (FailLoads)
@@ -421,6 +428,9 @@ type Sim struct {
 	hangs        int                     // so many starts are to hang (HangStarts)
 	hung         bool                    // the video it has does
 	names        func(uri string) string // how its renderer names what's on (Names)
+	behind       *Behind                 // and what it does with another app over its video (BehindAnApp)
+	covered      bool                    // there is one
+	walled       string                  // it reaches no video at this port (Walled)
 	videosEnd    bool                    // its renderer reads them whole (VideosEnd)
 	isSound      bool                    // what its renderer was given last is (Options.Sound)
 	listening    *listening              // the sound it's reading, before it plays
@@ -466,6 +476,7 @@ type settings struct {
 	allowSoundShareClose  bool
 	ignoreSoundShareClose bool
 	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
+	wakesAfter            int       // once so many answers have said that it's in standby, it's on (0: none do that)
 	dialStopRace          bool      // YouTube exits just before the next DIAL DELETE
 	mediaDelay            Seconds   // how long an app takes for play or pause, after the TV's answer
 	mediaIgnored          bool      // and it never does them
@@ -787,7 +798,7 @@ func (s *Sim) load() Load {
 	return s.opts.LoadTransition
 }
 
-// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere.
+// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere, as it plays too.
 func (s *Sim) RefuseSeeks(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -833,6 +844,14 @@ func (s *Sim) Played() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.player.State().Position
+}
+
+// Titled is what the video that its renderer was given last is called, by what came with it: an LG shows that as the
+// video starts. "" for one that came without a title.
+func (s *Sim) Titled() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.titled
 }
 
 // DemoBytes is the number of media bytes actually read in the demo.
@@ -909,7 +928,7 @@ func (s *Sim) clear() {
 	clear(s.running)
 	s.running[s.st.App] = true
 	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay, s.more.keyboardDelay = 0, 0, 0, 0
-	s.more.leaveOnceSeen = [2]string{}
+	s.more.leaveOnceSeen, s.more.wakesAfter = [2]string{}, 0
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
 	s.st.Lounge, s.lounge.offline = nil, false
@@ -968,6 +987,8 @@ func checkPairing(v string) error {
 //     hear of it. Nothing else waits for that;
 //   - "leave_once_seen": {"<app>": "<other app>"}: once an answer to that ask has named the
 //     first app on screen, the other comes on, as a viewer switching apps would (once);
+//   - "wakes_after": N: it has been woken from standby, but still says standby the next N times it's asked for its
+//     power. Then it's on;
 //   - "playing": {"app": "netflix", "state": "playing", "id": "_1"}: what the app on screen plays, null for
 //     nothing; "media_delay": secs: play and pause reach it that long after they're answered;
 //     "media_ignored": true: they never do;
@@ -994,7 +1015,8 @@ func checkPairing(v string) error {
 //     and the links to it are gone;
 //   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
 //     a client do, and aren't among State's keys;
-//   - "letter_grid": {}: Plex has its search open, as it was on a real LG, while it's the app on screen;
+//   - "letter_grid": {}: Plex has its search open, with today's keyboard as it is on a real LG, while it's the app on
+//     screen; {"older": true}: with the one it had in November 2026;
 //     {"rows": ["qwerty", ...], "at": [90, 120], "pitch": 40}: with other keys, or elsewhere, as after an
 //     update; {"blank": true}: what's typed doesn't show in its box; {"takes": 2}: the OKs after the next
 //     two are lost (lettergrid.go); null: it's closed;
@@ -1077,6 +1099,8 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetBool(k, v, &more.allowSoundShareClose)
 		case "leave_once_seen":
 			more.leaveOnceSeen, err = appToApp(v)
+		case "wakes_after":
+			err = count(k, v, &more.wakesAfter)
 		case "mute_delay":
 			st.MuteDelay, err = muteDelay(v)
 		case "playing":
@@ -1436,6 +1460,7 @@ func (s *Sim) foreground(app string) {
 		if app == youTube {
 			s.lounge.opened = time.Now()
 		}
+		s.cover()
 		s.notify(foregroundApp)
 	}
 }

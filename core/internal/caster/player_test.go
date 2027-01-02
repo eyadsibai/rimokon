@@ -51,6 +51,7 @@ type stage struct {
 	refuse  error
 	off     bool
 	noSeeks int
+	still   bool // it takes no jump while it's paused, as a real LG (#782)
 	closed  chan bool
 	slow    time.Duration // how long it takes to say where it is
 	unknown bool          // it doesn't say where it is
@@ -88,6 +89,9 @@ func (s *stage) answers(context.Context) bool { return !s.off }
 func (s *stage) close()                       { s.closed <- true }
 func (s *stage) seek(to float64) bool {
 	s.tell(fmt.Sprint("seek ", to))
+	if s.still && s.say.state == "PAUSED_PLAYBACK" {
+		return false
+	}
 	if s.noSeeks > 0 {
 		s.noSeeks--
 		return false
@@ -187,7 +191,7 @@ func (k *table) begin() {
 		queueFile: filepath.Join(k.dir, "queue.json"), now: func() time.Time { return k.clock },
 		nap: func(d time.Duration) { k.clock = k.clock.Add(d); k.shown.Store(k.clock.UnixNano()) },
 	})
-	k.pace = pace{look: 2 * time.Millisecond, command: 2 * time.Second, models: time.Second}
+	k.pace = pace{look: 2 * time.Millisecond, command: 2 * time.Second, models: time.Second, apps: 2 * time.Millisecond}
 	k.t.Cleanup(k.queuePlayer.End)
 }
 
@@ -861,6 +865,68 @@ func TestAJumpToTheStartOnACastDevice(t *testing.T) {
 	k.told(tv, "load", "seek 0")
 }
 
+// Previous at the queue's first video: there's none before it, and the command says so unless that one plays.
+// One that's starting, and was to go on from further in, goes to its own start, as one that plays does.
+func TestPreviousAtTheFirstVideo(t *testing.T) {
+	k := newTable(t)
+	a, b := k.film("a.mp4"), k.film("b.mp4")
+	none := func(when string) {
+		t.Helper()
+		state, message := k.state, k.message
+		var no refusal
+		if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's no video before this one" {
+			t.Errorf("%s: %v", when, err)
+		}
+		if k.is(state, message); k.index != 0 {
+			t.Errorf("%s: then it's at %d", when, k.index)
+		}
+	}
+	k.do("play", on("192.0.2.1"), a, b)
+	k.is("preparing", "Getting ready…")
+	none("while it's got ready")
+	k.settle()
+	tv := k.tvs["192.0.2.1"]
+	none("while it's starting")
+	k.told(tv, "load")
+	k.begins(tv)
+	k.do("prev", nil) // it's as good as at its start
+	k.told(tv)
+	k.do("stop", nil)
+	none("once it's stopped")
+	tv.refuse = errors.New("no")
+	k.do("play", on("192.0.2.1"), a, b)
+	k.settle()
+	k.is("error", "no")
+	none("once it has failed")
+	tv.refuse, tv.told = nil, nil
+
+	k.positions.Remember(a, 300, 600)
+	k.do("play", on("192.0.2.1"), a, b)
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	if at := k.where(); at != 300 {
+		t.Fatalf("it's to go on from %v", at)
+	}
+	k.do("prev", nil)
+	k.is("starting", "Starting on the TV…")
+	if at := k.where(); at != 0 || k.index != 0 {
+		t.Errorf("then it's to start at %v, at %d", at, k.index)
+	}
+	tv.say = looked{state: "PLAYING"}
+	k.after(time.Second)
+	k.told(tv, "load", "seek 0")
+
+	// The second one has a video before it, wherever it was to start
+	k.positions.Remember(b, 300, 600)
+	k.do("jump", nil, "2")
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	k.do("prev", nil)
+	if k.index != 0 {
+		t.Errorf("from the second it's at %d", k.index)
+	}
+}
+
 // A jump the TV refuses leaves the video where it was, and that's where it goes on from.
 func TestARefusedJump(t *testing.T) {
 	k := newTable(t)
@@ -877,38 +943,29 @@ func TestARefusedJump(t *testing.T) {
 }
 
 // Nor does it hold up what the TV says: a pause from its own remote shows at the next look (#782), with
-// no 4 s of not believing it. It's the same for a jump to the start, and for a paused TV.
+// no 4 s of not believing it. It's the same for a jump to the start. (A paused TV's waits: paused_jump_test.go.)
 func TestARefusedJumpHidesNothing(t *testing.T) {
 	for _, words := range [][]string{{"seek", "70"}, {"seek", "+30"}, {"prev"}} {
-		for _, paused := range []bool{false, true} {
-			k := newTable(t)
-			tv := k.plays(on("192.0.2.1"), k.film("a.mp4"))
-			tv.at, tv.length = 116, 600
-			k.after(graceLoad)
-			if paused {
-				k.do("pause", nil)
-				k.after(graceSeek + time.Second)
-			}
-			state, at := k.state, k.pos.at
-			tv.noSeeks = 1
-			k.refused(words[0], words[1:]...)
-			if k.state != state || k.pos.at != at || !k.now().After(k.heard.graceEnd) {
-				t.Errorf("%q, paused %t: it's %s at %v, not %s at %v; its grace ends at %v", words, paused, k.state, k.pos.at, state, at, k.heard.graceEnd)
-			}
-			tv.say = looked{state: "PAUSED_PLAYBACK"}
-			for range 2 {
-				k.after(time.Second)
-			}
-			k.is("paused", "")
-			if got, _ := k.Status().State.Get("position").(int); got != 116 && got != 117 { // a second ahead at most, as after any pause
-				t.Errorf("%q, paused %t: status says %d", words, paused, got)
-			}
-			tv.say = looked{state: "PLAYING"}
+		k := newTable(t)
+		tv := k.plays(on("192.0.2.1"), k.film("a.mp4"))
+		tv.at, tv.length = 116, 600
+		k.after(graceLoad)
+		at := k.pos.at
+		tv.noSeeks = 1
+		k.refused(words[0], words[1:]...)
+		if k.state != "playing" || k.pos.at != at || !k.now().After(k.heard.graceEnd) {
+			t.Errorf("%q: it's %s at %v, not playing at %v; its grace ends at %v", words, k.state, k.pos.at, at, k.heard.graceEnd)
+		}
+		tv.say = looked{state: "PAUSED_PLAYBACK"}
+		for range 2 {
 			k.after(time.Second)
-			k.do("seek", nil, "70") // and the next one goes there
-			if k.pos.at != 70 {
-				t.Errorf("%q, paused %t: then it's at %v", words, paused, k.pos.at)
-			}
+		}
+		k.waits("paused", 117, false) // a second ahead, as after any pause
+		tv.say = looked{state: "PLAYING"}
+		k.after(time.Second)
+		k.do("seek", nil, "70") // and the next one goes there
+		if k.pos.at != 70 {
+			t.Errorf("%q: then it's at %v", words, k.pos.at)
 		}
 	}
 }

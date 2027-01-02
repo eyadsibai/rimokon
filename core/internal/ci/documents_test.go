@@ -162,12 +162,8 @@ func linkingFiles(t *testing.T) map[string]string {
 		if err != nil || !st.Mode().IsRegular() {
 			continue // a link, or a file that's deleted and not committed yet
 		}
-		data, err := os.ReadFile(full)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.Contains(data[:min(len(data), 8000)], 0) {
-			files[file] = string(data)
+		if text := packagingRead(t, full); !strings.Contains(text[:min(len(text), 8000)], "\x00") {
+			files[file] = text
 		}
 	}
 	return files
@@ -188,6 +184,32 @@ func TestLinksLeadSomewhere(t *testing.T) {
 	}
 	if found < 800 {
 		t.Errorf("only %d links were found in the whole repository", found)
+	}
+}
+
+// A script that a document has people run is in the repository: one that's only on its writer's computer is of no use
+// to them.
+func TestDocumentsNameScriptsThatAreThere(t *testing.T) {
+	paths, err := noPythonPaths(packagingRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := []string{"caps.sh", "ci.sh", "test-go-versions.sh"} // go-toml's, which CONTRIBUTING.md has people delete
+	for _, file := range paths {
+		there = append(there, path.Base(file))
+	}
+	address, script := regexp.MustCompile(`https?://\S+`), regexp.MustCompile("(?:^|[\\s\"'`(/=])([\\w-]+\\.sh)\\b")
+	for file, text := range oldNameDocs(t) {
+		if strings.HasPrefix(file, "docs/release-notes/") {
+			continue // what a released version said
+		}
+		for i, line := range strings.Split(address.ReplaceAllString(text, ""), "\n") {
+			for _, m := range script.FindAllStringSubmatch(line, -1) {
+				if !slices.Contains(there, m[1]) {
+					t.Errorf("%s:%d names %s, and the repository has no such script", file, i+1, m[1])
+				}
+			}
+		}
 	}
 }
 

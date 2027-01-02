@@ -356,7 +356,7 @@ func TestALinkInTheQueryStringIsRefused(t *testing.T) {
 func TestWhatCastSaysWhenItFails(t *testing.T) {
 	w := newWeb(t)
 	w.cast(object{"url": "https://fail.example/v"}).want(t, 200,
-		`{"ok":false,"error":"rimokon: yt-dlp can't play this link","data":{"tv":null,"mode":"now"}}`)
+		`{"ok":false,"error":"yt-dlp can't play this link","data":{"tv":null,"mode":"now"}}`)
 }
 
 func TestTheTVsAndThePreflight(t *testing.T) {

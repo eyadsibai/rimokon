@@ -1,12 +1,12 @@
 package caster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/http"
 	"net/url"
 	"path"
-	"slices"
 	"strings"
 	"time"
 
@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A TV on a remote route can't fetch anything from this computer (#191). But it has its own network, and mostly the
@@ -31,10 +32,15 @@ var (
 	errAwayOff     = errors.New("the TV doesn't answer, and it couldn't be turned on from here. To see why, run: rimokon on")
 )
 
-// awayUnfound is for a TV of this kind that's on, and whose player isn't found over a remote route.
-func awayUnfound(kind string) error {
+// awayUnfound is err, in better words, for a TV of this kind that's on, and whose player isn't found over a remote
+// route. Nothing says whether one that can't be turned on from here is on, so err says what it may be.
+func awayUnfound(kind string, err error) error {
+	about := device.About(kind)
+	if !about.WakeOnLAN {
+		return err
+	}
 	why := "the TV's player didn't answer, and on a remote route its answer may not get through"
-	if device.About(kind).OpensLinks {
+	if about.OpensLinks {
 		why += ". To open the link on the TV instead, run: rimokon open <link>"
 	}
 	return errors.New(why)
@@ -110,7 +116,7 @@ func (p *preparer) lookUpFile(ctx context.Context, link, tv string) (*found, err
 	if onlyHere(u, page, tv) {
 		return nil, route.ErrMedia
 	}
-	f := &found{Link: new(Link), page: page}
+	f := &found{Link: &Link{Title: fileTitle(u)}, page: page}
 	limited, stop := context.WithTimeout(ctx, 15*time.Second)
 	defer stop()
 	got, err := newRelay("", Media{URL: link}, page, p.relayPort()).fetch(limited, http.MethodGet, link, true, "bytes=0-", func(string, string) {})
@@ -136,7 +142,7 @@ func (p *preparer) lookUpFile(ctx context.Context, link, tv string) (*found, err
 	defer got.close()
 	said, from := got.Header.Get("Content-Type"), got.Request.URL.String()
 	is, _ := sniff(got.Body)
-	if is != aFile || isPlaylist(said, from) || strings.Contains(strings.ToLower(said), "dash+xml") {
+	if is != aFile || isPlaylist(said, from) || otherList(said) {
 		return nil, errAwayList
 	}
 	if f.mime = fileType(said, link, from); f.mime == "" {
@@ -159,25 +165,55 @@ func onlyHere(link *url.URL, page *Page, tv string) bool {
 	return page.home.IsValid() && onThisComputer(page.home)
 }
 
+// otherList is whether a server says that what it sends is a list of another kind than isPlaylist's: DASH, or a radio
+// station's .pls.
+func otherList(said string) bool {
+	said = strings.ToLower(said)
+	return strings.Contains(said, "dash+xml") || strings.Contains(said, "scpls")
+}
+
+// moreMIME has the types of files that mediaMIME hasn't, as Rimokon at home doesn't send them as they are.
+var moreMIME = map[string]string{".flac": "audio/flac", ".wav": "audio/wav", ".aac": "audio/aac", ".ogg": "audio/ogg", ".oga": "audio/ogg",
+	".opus": "audio/ogg", ".ogv": "video/ogg", ".mpg": "video/mpeg", ".mpeg": "video/mpeg"}
+
 // fileType is a video or music file's type, by what its server says, or else by the file's name at these addresses: a
 // server that doesn't know it says application/octet-stream or text/plain. "" when it's neither.
 func fileType(said string, links ...string) string {
 	said, _, _ = strings.Cut(strings.ToLower(said), ";")
 	said = strings.TrimSpace(said)
-	if strings.HasPrefix(said, "video/") || strings.HasPrefix(said, "audio/") {
+	switch {
+	case strings.HasPrefix(said, "video/"), strings.HasPrefix(said, "audio/"):
 		return said
-	}
-	if slices.Contains([]string{"text/html", "application/xhtml+xml"}, said) { // a page about it, whatever its name
+	case said == "text/html", said == "application/xhtml+xml": // a page about it, whatever its name
 		return ""
 	}
 	for _, link := range links {
 		if u, err := url.Parse(link); err == nil {
-			if mime := mediaMIME[strings.ToLower(path.Ext(u.Path))]; mime != "" {
+			if mime := nameType(u.Path); mime != "" {
 				return mime
 			}
 		}
 	}
-	return ""
+	return map[string]string{"application/ogg": "audio/ogg", "application/mp4": "video/mp4"}[said] // (the first: many a radio station)
+}
+
+// nameType is a video or music file's type by its name, "" for any other.
+func nameType(name string) string {
+	ext := strings.ToLower(path.Ext(name))
+	return cmp.Or(mediaMIME[ext], moreMIME[ext])
+}
+
+// fileTitle is the name that a file at this address has there, without what kind of file it is: as yt-dlp calls it at
+// home. "" when it has none.
+func fileTitle(link *url.URL) string {
+	name := path.Base(link.Path)
+	if name == "." || name == "/" {
+		return ""
+	}
+	if nameType(name) != "" {
+		name = strings.TrimSuffix(name, path.Ext(name))
+	}
+	return textfmt.Printable(name)
 }
 
 // asItIs adds to why a TV didn't play a video, for one that it fetches by itself, what can be done about it.

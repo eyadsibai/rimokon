@@ -74,6 +74,9 @@ func (b *beam) remoteSetup(ctx context.Context, args []string) error {
 	if err := directProbe(probe, host, device.About(kind).Ports); err != nil {
 		return b.notPaired(ctx, kind, host, err)
 	}
+	if tooOld(ctx, kind, host) {
+		return fmt.Errorf("the TV at %s is too old for --kind %s. %s", host, kind, castInstead(kind, host))
+	}
 	fmt.Fprintln(b.stderr, "Contacting only the named TV. Someone there may need to approve pairing.")
 	// Driver pairing may call discovery helpers after the directed probe.
 	// Keep that scoped to the handshake, just like the route marker.
@@ -102,10 +105,25 @@ func (b *beam) notPaired(ctx context.Context, kind, host string, err error) erro
 		return fmt.Errorf("%s didn't answer; check the remote route, TV power and access policy", host)
 	}
 	b.advise(ctx, kind, host, err)
-	if older := device.About(kind).Older; older != "" {
-		return fmt.Errorf("couldn't connect to %[1]s. %[2]s For that, leave out --kind: rimokon setup %[1]s", host, older)
+	if device.About(kind).Older != "" {
+		return fmt.Errorf("couldn't connect to %s. %s", host, castInstead(kind, host))
 	}
 	return fmt.Errorf("couldn't connect to %s; run rimokon setup again", host)
+}
+
+// tooOld is whether the TV at host says that it's from before this kind.
+func tooOld(ctx context.Context, kind, host string) bool {
+	drv, err := device.Open(device.Config{Kind: kind, Host: host})
+	if err != nil {
+		return false
+	}
+	tv, tells := drv.(device.AgeTeller)
+	return tells && tv.TooOld(ctx)
+}
+
+// castInstead is what's true of a TV from before this kind, and what to do with it.
+func castInstead(kind, host string) string {
+	return device.About(kind).Older + " For that, leave out --kind: rimokon setup " + host
 }
 
 func validEndpoint(host string) bool {

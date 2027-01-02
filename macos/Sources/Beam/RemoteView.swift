@@ -109,12 +109,13 @@ private struct TVRemoteView: View {
                     VStack(spacing: 0) { RemotePlays(session: session) }   // one part, also with nothing on
                 }
                 .frame(minHeight: cec ? 140 : 48)
+                .overlay { if let talk = session.talk { TalkNote(talk: talk) } }
                 if !cec && !store.apps.isEmpty { appsRow }
                 dpad
                 transport
             }
             .padding(18)
-            if showHelp { HelpOverlay(cec: cec, dpad: session.padKind == "dpad", tvInfo: session.connected && session.tvInfo) { showHelp = false } }
+            if showHelp { HelpOverlay(cec: cec, dpad: session.padKind == "dpad", tvInfo: session.connected && session.tvInfo, listens: session.listens) { showHelp = false } }
         }
         .background(KeyMonitor(handle: handleKey))
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in
@@ -381,6 +382,12 @@ private struct TVRemoteView: View {
                 RoundKey(symbol: "house", help: "Home (h)", lit: session.lit == "HOME") { session.key("HOME") }
                     .overlay { HoldSurface(session: session, key: "HOME") }
                 Spacer()
+                if session.listens {
+                    RoundKey(symbol: "mic.fill", help: RemoteSession.Talk.help + " (v)", emphasized: session.talk == .listening,
+                             lit: session.lit == "VOICE") { session.toggleTalk() }
+                        .overlay { HoldSurface(session: session, key: "VOICE") }
+                    Spacer()
+                }
                 RoundKey(symbol: "info.circle", help: "Keyboard shortcuts (?)") { toggleHelp() }
             }
             .frame(maxWidth: .infinity)
@@ -467,12 +474,13 @@ private struct TVRemoteView: View {
         case 53:
             if padOn { padOn = false } else { NSApp.keyWindow?.close() }
         default:
-            // No pointer or typing over HDMI-CEC
-            if store.controlOnly && chars == "c" { return true }
+            // A Roku has no pointer, and no focus that a touchpad moves (a Fire TV has). No pointer or typing over HDMI-CEC
+            if store.controlOnly && session.padKind != "dpad" && chars == "c" { return true }
             if cec && ["c", "/", "t", "[", "]"].contains(chars) { return true }
             switch chars {
             case "h": press("HOME")
             case "i" where session.connected && session.tvInfo: session.key("INFO")
+            case "v" where session.listens: press("VOICE")
             case "c": padOn.toggle()
             case "/", "t": typing = true
             case "[": session.stepSpeed(-1)
@@ -700,6 +708,7 @@ struct HelpOverlay: View {
     var cec = false
     var dpad = false    // a TV without a pointer: the touchpad moves the focus
     var tvInfo = false
+    var listens = false // to what's said to this Mac
     let close: () -> Void
     private static let allKeys: [(String, String)] = [
         ("← ↑ ↓ →", "Move on the TV"), ("⏎", "OK"), ("⌫", "Back"), ("h", "Home"),
@@ -710,7 +719,8 @@ struct HelpOverlay: View {
     /// Over HDMI-CEC there's no pointer or typing
     private var keys: [(String, String)] {
         let standard = cec ? Self.allKeys.filter { !["/  t", "c", "[  ]"].contains($0.0) } : Self.allKeys
-        return standard + (tvInfo ? [("i", "TV info")] : [])
+        let known: [(String, String)] = standard + (tvInfo ? [("i", "TV info")] : [])
+        return listens ? known + [("v", RemoteSession.Talk.help)] : known
     }
 
     var body: some View {

@@ -35,10 +35,10 @@ const (
 	netAdmin     = 12                                  // CAP_NET_ADMIN, for loopback and the reserved ports
 	prAmbient    = 47                                  // PR_CAP_AMBIENT
 	clearAll     = 4                                   // PR_CAP_AMBIENT_CLEAR_ALL
-	// The ports no connection out is given: an LG TV's 36866 (its simulator can't start for a
-	// minute after a connection that had it), and Sunshine's. tests/own-network.sh and the
+	// The ports no connection out is given: an LG TV's 36866 and a Fire TV's 60000 (their simulators can't
+	// start for a minute after a connection that had it), and Sunshine's. tests/own-network.sh and the
 	// workflows have the same list (ci/reserved_ports_test.go)
-	reservedPorts = "36866,47984,47989,47990,48010"
+	reservedPorts = "36866,47984,47989,47990,48010,60000"
 	// "<low> <high>": a test's narrower range of ports for connections out, in its network only
 	portRangeVar = "RIMOKON_CONTRACT_PORT_RANGE"
 	// How much later everything arrives in that network, each way, like "5ms": for measuring (contract/speed)
@@ -216,9 +216,9 @@ func enterNamespace() error {
 			}
 		}
 	}
-	// Sunshine's ports (screen's port() and the ones beside it that Busy tries) and an LG TV's are
+	// Sunshine's ports (screen's port() and the ones beside it that Busy tries), an LG TV's and a Fire TV's are
 	// given to no connection out: beam screen won't start Sunshine while one is taken, nor can the
-	// LG simulator start. A reservation is a network's own, so the runner's (ci.yml) or
+	// simulated TV start. A reservation is a network's own, so the runner's (ci.yml) or
 	// own-network.sh's doesn't reach this one
 	if err := os.WriteFile("/proc/sys/net/ipv4/ip_local_reserved_ports", []byte(reservedPorts), 0); err != nil {
 		return fmt.Errorf("reserving the ports: %w", err)

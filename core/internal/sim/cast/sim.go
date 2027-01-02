@@ -71,8 +71,9 @@ type Sim struct {
 	dropAfter                                                                             int
 	messages, loads, screenIDs, eureka                                                    []any
 	historyBytes                                                                          int
-	refuseMedia                                                                           string // optional refusal reason for PLAY, PAUSE, STOP and SEEK
-	ignoreMediaStatus                                                                     bool   // GET_STATUS receives no reply; media control still works
+	refuseMedia                                                                           string  // optional refusal reason for PLAY, PAUSE, STOP and SEEK
+	ignoreMediaStatus                                                                     bool    // GET_STATUS receives no reply; media control still works
+	slowStatus                                                                            float64 // seconds until that reply gets through: a packet was lost on a long way
 	holdLoadReply                                                                         bool
 	heldLoads                                                                             map[*connection]heldLoadReply
 	foreignControlReply                                                                   string  // one-shot collision on the selected media command
@@ -271,6 +272,7 @@ func (s *Sim) resetLocked() {
 	s.refuseLoad, s.refuseVolume, s.noMDX, s.noPong, s.dropAfter = false, false, false, false, 0
 	s.refuseMedia = ""
 	s.ignoreMediaStatus = false
+	s.slowStatus = 0
 	s.holdLoadReply, s.heldLoads = false, nil
 	s.foreignControlReply = ""
 	s.slowLaunch, s.slowPause, s.slowStop, s.refuseLoads, s.standbyAfter, s.noCEC = 0, 0, 0, 0, 0, false

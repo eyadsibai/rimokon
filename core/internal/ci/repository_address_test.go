@@ -1,7 +1,6 @@
 package ci
 
 import (
-	"bytes"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -40,15 +39,12 @@ func TestTheRepositorysOldAddressIsGone(t *testing.T) {
 		if st, err := os.Lstat(full); err != nil || !st.Mode().IsRegular() {
 			continue // a link, or a file that's deleted and not committed yet
 		}
-		data, err := os.ReadFile(full)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if bytes.IndexByte(data, 0) >= 0 {
+		text := packagingRead(t, full)
+		if strings.Contains(text, "\x00") {
 			continue
 		}
 	lines:
-		for i, line := range strings.Split(string(data), "\n") {
+		for i, line := range strings.Split(text, "\n") {
 			for _, found := range oldAddress.FindAllStringSubmatch(line, -1) {
 				if found[1] != "" {
 					continue // the Go module's path, which #736 changes

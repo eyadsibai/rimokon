@@ -17,14 +17,51 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
+// whoseQuestion is one of #824's: what a TV names as it has these clips on.
+type whoseQuestion struct {
+	name  string
+	clips []string
+	ask   func(ctx context.Context, n *onScreen, clips []string) error
+	app   bool // it goes by the app in front, too
+}
+
+var whoseQuestions = []whoseQuestion{
+	{name: "1, a file as it is", clips: []string{whoseOneName}, ask: func(ctx context.Context, n *onScreen, clips []string) error {
+		return n.playAndStop(ctx, "cast", clips[0])
+	}},
+	{name: "2, a converted one", clips: []string{whoseOneName}, ask: func(ctx context.Context, n *onScreen, clips []string) error {
+		return n.playAndStop(ctx, "cast", "--transcode", clips[0])
+	}},
+	{name: "3, stopped as it starts", clips: []string{whoseLateName}, ask: func(ctx context.Context, n *onScreen, clips []string) error {
+		return n.stopEarly(ctx, clips[0])
+	}},
+	{name: "4, a queue that goes on", clips: []string{whoseOneName, whoseTwoName}, ask: func(ctx context.Context, n *onScreen, clips []string) error {
+		return n.queueGoesOn(ctx, clips[0], clips[1])
+	}},
+	anotherApp, anotherSender,
+}
+
 // whoseVideo casts a file as it is, a converted one, one that's stopped as it starts, and a queue whose
-// first video ends by itself; and asks the TV all along which address it has on. It says which of the
-// cases of #824 each was. A TV that names our video so that it's taken for somebody else's fails.
-func whoseVideo(ctx context.Context, r *runner, diagnostic io.Writer) (err error) {
-	clips := map[string]string{}
-	for _, name := range []string{whoseOneName, whoseTwoName, whoseLateName} {
-		if clips[name], err = r.clip(ctx, name, whoseSeconds); err != nil {
-			return err
+// first video ends by itself; then one that another app comes over, and one that another sender's video
+// does; and asks the TV all along which address it has on. It says which of the cases of #824 each was.
+// A TV that names our video so that it's taken for somebody else's fails.
+func whoseVideo(ctx context.Context, r *runner, diagnostic io.Writer) error {
+	return askWhose(ctx, r, diagnostic, whoseQuestions)
+}
+
+func askWhose(ctx context.Context, r *runner, diagnostic io.Writer, questions []whoseQuestion) (err error) {
+	clips := make([][]string, len(questions))
+	for i, q := range questions {
+		for _, name := range q.clips {
+			seconds := whoseSeconds
+			if name == filmClipName {
+				seconds = filmSeconds
+			}
+			clip, err := r.clip(ctx, name, seconds)
+			if err != nil {
+				return err
+			}
+			clips[i] = append(clips[i], clip)
 		}
 	}
 	player, err := r.findPlayer(ctx)
@@ -33,25 +70,13 @@ func whoseVideo(ctx context.Context, r *runner, diagnostic io.Writer) (err error
 	}
 	defer func() { err = errors.Join(err, r.castCleanup(ctx)) }()
 	var failed []error
-	for _, q := range []struct {
-		name string
-		ask  func(context.Context, *onScreen) error
-	}{
-		{"1, a file as it is", func(ctx context.Context, n *onScreen) error { return n.playAndStop(ctx, "cast", clips[whoseOneName]) }},
-		{"2, a converted one", func(ctx context.Context, n *onScreen) error {
-			return n.playAndStop(ctx, "cast", "--transcode", clips[whoseOneName])
-		}},
-		{"3, stopped as it starts", func(ctx context.Context, n *onScreen) error { return n.stopEarly(ctx, clips[whoseLateName]) }},
-		{"4, a queue that goes on", func(ctx context.Context, n *onScreen) error {
-			return n.queueGoesOn(ctx, clips[whoseOneName], clips[whoseTwoName])
-		}},
-	} {
-		n := &onScreen{r: r, player: player, began: time.Now(), logged: r.logged()}
-		askErr := n.watch(ctx, q.ask)
+	for i, q := range questions {
+		n := &onScreen{r: r, player: player, out: diagnostic, app: q.app, began: time.Now(), logged: r.logged()}
+		askErr := n.watch(ctx, func(ctx context.Context, n *onScreen) error { return q.ask(ctx, n, clips[i]) })
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		found := n.report(diagnostic, q.name)
+		found := n.report(q.name)
 		if askErr = errors.Join(askErr, found); askErr != nil {
 			failed = append(failed, fmt.Errorf("question %s: %w", q.name, askErr))
 		}
@@ -63,33 +88,51 @@ func whoseVideo(ctx context.Context, r *runner, diagnostic io.Writer) (err error
 type onScreen struct {
 	r       *runner
 	player  *dlna.Player
+	out     io.Writer
+	app     bool // it asks which one is in front, too
 	began   time.Time
 	logged  []int
 	mu      sync.Mutex
 	said    []named // each change
 	stopped time.Duration
+	other   string // what else has come on the TV, or is about to ("": nothing)
+	beside  beside
 	notes   []string
 }
 
-// named is one of the TV's answers: its state, and what it names in each of its two.
+// named is one of the TV's answers: its state, and what it names in each of its two; and the app in front.
 type named struct {
 	at             time.Duration
 	state          string
 	current, track address
+	app            string
+	beside         beside
 }
 
 // address is one that a TV names: uri as it gave it, or why there's none.
 type address struct{ uri, why string }
 
 func (n *onScreen) look(ctx context.Context) {
+	n.mu.Lock()
+	was := n.beside
+	n.mu.Unlock()
 	one := named{at: time.Since(n.began), state: n.player.State(ctx)}
 	one.current.uri, one.current.why = n.player.Says(ctx, dlna.SaysCurrentURI)
 	one.track.uri, one.track.why = n.player.Says(ctx, dlna.SaysTrackURI)
+	if n.app {
+		one.app = "?"
+		if tv, err := n.r.status(ctx); err == nil {
+			one.app = tv.App
+		}
+	}
 	if ctx.Err() != nil {
 		return
 	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
+	if one.beside = n.beside; was != n.beside {
+		one.beside = coming
+	}
 	if len(n.said) > 0 {
 		last := n.said[len(n.said)-1]
 		last.at = one.at
@@ -131,14 +174,19 @@ func (n *onScreen) stop(ctx context.Context) error {
 	return err
 }
 
-func (n *onScreen) playAndStop(ctx context.Context, words ...string) error {
+// plays casts something, and waits until the TV plays it.
+func (n *onScreen) plays(ctx context.Context, words ...string) error {
 	if _, err := n.r.okWithin(ctx, 120*time.Second, words...); err != nil {
 		return err
 	}
 	if _, err := waitPlaying(ctx, n.r, timingStarts); err != nil {
 		return err
 	}
-	if err := n.r.playsOn(ctx, n.player, 20*time.Second, 1); err != nil {
+	return n.r.playsOn(ctx, n.player, 20*time.Second, 1)
+}
+
+func (n *onScreen) playAndStop(ctx context.Context, words ...string) error {
+	if err := n.plays(ctx, words...); err != nil {
 		return err
 	}
 	if err := n.stop(ctx); err != nil {
@@ -300,20 +348,39 @@ func (a address) text(r *runner) string {
 	return r.hidden(secretWords.ReplaceAllString(text, "<characters>"))
 }
 
+// text is the answer itself, to print.
+func (s named) text(r *runner) string {
+	return fmt.Sprintf("%.20s: GetMediaInfo %s; GetPositionInfo %s", s.state, s.current.text(r), s.track.text(r))
+}
+
 // report prints what the TV said and which case it was. Its error is a video of ours that isn't known
 // for one.
-func (n *onScreen) report(out io.Writer, question string) error {
+func (n *onScreen) report(question string) error {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	var cases []string
 	var wrong error
 	first := n.firstOfCast()
 	for i, s := range n.said {
-		when := ""
-		if n.stopped > 0 && s.at > n.stopped {
+		when, app := "", ""
+		switch {
+		case s.beside == coming:
+			when = ", as " + n.other + " comes"
+		case s.beside == there:
+			when = ", with " + n.other + " on the TV"
+		case n.stopped > 0 && s.at > n.stopped:
 			when = ", after the stop"
 		}
-		fmt.Fprintf(out, "e2e: #824, %s: %.1f s%s: %.20s: GetMediaInfo %s; GetPositionInfo %s\n", question, s.at.Seconds(), when, s.state, s.current.text(n.r), s.track.text(n.r))
+		if n.app {
+			app = "; on the screen: " + n.r.hidden(s.app)
+		}
+		fmt.Fprintf(n.out, "e2e: #824, %s: %.1f s%s: %s%s\n", question, s.at.Seconds(), when, s.text(n.r), app)
+		if s.beside == there {
+			if text := s.makes(n.other); !slices.Contains(cases, text) {
+				cases = append(cases, text)
+			}
+			continue
+		}
 		if when != "" || s.state != "PLAYING" && s.state != "TRANSITIONING" && s.state != "PAUSED_PLAYBACK" {
 			continue // nothing of ours has to be on it then
 		}
@@ -336,7 +403,7 @@ func (n *onScreen) report(out io.Writer, question string) error {
 		cases = []string{"the TV wasn't seen to play or load it"}
 	}
 	for _, c := range append(cases, n.notes...) {
-		fmt.Fprintf(out, "e2e: #824, %s: CASE: %s\n", question, c)
+		fmt.Fprintf(n.out, "e2e: #824, %s: CASE: %s\n", question, c)
 	}
 	return wrong
 }

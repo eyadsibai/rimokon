@@ -30,20 +30,8 @@ import (
 // knownKind says whether a TV's kind is one that Rimokon drives. No kind is: an LG is looked for.
 func knownKind(kind string) bool { return kind == "" || device.Has(kind) }
 
-// speakerOf is the speaker a command goes to: the one resolved, when
-// it has an address. Its kind is sonos when the settings name none (the bash beam's
-// ${BEAM_SPEAKER_KIND:-sonos}).
-func speakerOf(spk *config.Dict) (device.SpeakerConfig, bool) {
-	if spk == nil || spk.Value("host") == "" {
-		return device.SpeakerConfig{}, false
-	}
-	c := device.SpeakerConfig{Name: spk.Value("name"), Kind: or(spk.Value("kind"), config.DefaultSpeakerKind), Host: spk.Value("host"),
-		Fields: map[string]string{}, Given: spk.ByAddress()}
-	for _, k := range spk.Keys() {
-		c.Fields[k] = spk.Value(k)
-	}
-	return c, true
-}
+// speakerOf is the speaker a command goes to: the one resolved, when it has an address.
+func speakerOf(spk *config.Dict) (device.SpeakerConfig, bool) { return device.SpeakerOf(spk) }
 
 // speakerCommand is one command for one speaker.
 type speakerCommand struct {
@@ -79,13 +67,17 @@ func (c *speakerCommand) find(ctx context.Context, look bool) error {
 	return err
 }
 
+// words are err's, and what to do about it when the speaker is away from home and doesn't answer.
+func (c *speakerCommand) words(err error) string {
+	if errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrUnreachable) {
+		return route.Lost(c.cfg.Host, err.Error())
+	}
+	return err.Error()
+}
+
 // fail says err: exit 1.
 func (c *speakerCommand) fail(err error) int {
-	said := err.Error()
-	if errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrUnreachable) {
-		said = route.Lost(c.cfg.Host, said)
-	}
-	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(said))
+	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(c.words(err)))
 	c.logErr = c.logged(err, " (its message is on stderr)")
 	return 1
 }
@@ -307,7 +299,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 		}
 		if err != nil {
 			f := &withoutControls{w: c.stderr}
-			fmt.Fprintln(f, "Error:", err)
+			fmt.Fprintln(f, "Error:", c.words(err))
 			f.flush()
 			c.logErr = c.logged(err, " (its message is on stderr)")
 			return 1

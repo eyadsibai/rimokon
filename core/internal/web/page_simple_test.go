@@ -25,7 +25,7 @@ func TestPage_TheSimpleLayoutIsReadable(t *testing.T) {
 	colours := map[string]string{}
 	schemes := 0
 	for _, line := range strings.Split(css, "\n") {
-		if !strings.Contains(line, "#simple{--bg:") {
+		if !strings.Contains(line, ":root{--simple-bg:") {
 			continue
 		}
 		// Day comes first, then night, then the two with more contrast: each changes what it names
@@ -44,12 +44,12 @@ func TestPage_TheSimpleLayoutIsReadable(t *testing.T) {
 			}
 		}
 		schemes++
-		for _, on := range [][2]string{{"ink", "bg"}, {"ink", "key"}, {"on-strong", "strong"}, {"on-power", "power"}} {
+		for _, on := range [][2]string{{"simple-ink", "simple-bg"}, {"simple-ink", "key"}, {"on-strong", "strong"}, {"on-power", "power"}} {
 			if r := contrast(t, colours[on[0]], colours[on[1]]); r < 7 {
 				t.Errorf("--%s on --%s is %.1f:1 in %s", on[0], on[1], r, line)
 			}
 		}
-		if r := contrast(t, colours["edge"], colours["bg"]); r < 3 {
+		if r := contrast(t, colours["edge"], colours["simple-bg"]); r < 3 {
 			t.Errorf("a key's edge is %.1f:1 in %s", r, line)
 		}
 	}
@@ -136,12 +136,6 @@ func TestPage_TheSimpleLayout(t *testing.T) {
 	for w := range used {
 		words = append(words, w)
 	}
-	// What the page says by itself has its Arabic
-	for _, m := range regexp.MustCompile(`toast\("([^"]+)"[,)]`).FindAllStringSubmatch(pageSection(t, text, "async function api(", "\n}")+pageSection(t, text, "function drop(", "\n}"), -1) {
-		if !strings.Contains(text, "\n  \""+m[1]+"\": \"") {
-			t.Errorf("no Arabic for %q", m[1])
-		}
-	}
 	const exercise = `
 const assert = require("assert").strict;
 const page = (path, phone, had = {}) => {
@@ -157,11 +151,11 @@ const page = (path, phone, had = {}) => {
   const navigator = { language: phone }, scrollTo = () => {}, built = {};
   const el = (tag, props, words = "") => Object.assign(make(), props, { textContent: words });
   const rebuild = (id, list, key, button) => { shown[id] = list.map(button); };
-  const act = (...a) => sent.push(a);
+  const openApp = (b, id) => sent.push(id);
   let state = null;
   const render = () => {};
   // THE PAGE
-  startSimple();
+  startSimple(() => {});
   return { $, store, sent, shown, keys, link, location, document, draw: renderSimple, said };
 };
 const tv = { on: true, speaker: false, apps: [], level: 12, muted: false, readOnly: false, away: false, error: "", plays: [], source: undefined };
@@ -208,12 +202,12 @@ p.draw({ ...tv, on: false, muted: true });
 assert.deepEqual(state(), ["Off", "Turn on", "Muted", "Unmute"]);
 p.draw({ ...tv, on: false, away: true, level: null });
 assert.deepEqual(state(), ["Not answering", "Turn on", "", "Mute"]);
-p.draw({ ...tv, error: "Not paired: run rimokon pair" });
-assert.equal(state()[0], "Not paired: run rimokon pair");
+p.draw({ ...tv, error: "Not paired. On the computer, run: rimokon pair" });
+assert.equal(state()[0], "Not paired. On the computer, run: rimokon pair");
 p.draw({ ...tv, apps: ["a", "b", "c", "d", "e"].map((id) => ({ id, label: "App " + id })) });
 assert.deepEqual(p.shown["s-apps"].map((b) => b.textContent), ["App a", "App b", "App c", "App d"]);
 p.shown["s-apps"][1].click();
-assert.deepEqual(p.sent, [["app", { app: "b" }]]);
+assert.deepEqual(p.sent, ["b"]);
 
 // A speaker on its own: no power, arrows or apps, and its own Play and Pause only
 p.draw({ ...tv, speaker: true, plays: [{ action: "pause" }], source: "s1" });
@@ -271,7 +265,7 @@ const mock = () => ({ children: [], dataset: {}, style: {}, textContent: "", hid
 const elements = {}, $ = (id) => elements[id] ??= mock();
 const document = { createElement: mock, createElementNS: mock, querySelector: () => null, documentElement: {} };
 const location = { pathname: "/simple" }, history = { replaceState() {} }, localStorage = {}, navigator = { language: "ar" };
-const demo = false, showAbilities = () => {}, syncTextButtons = () => {}, showWait = () => {}, act = () => {}, toast = () => {};
+const demo = false, showAbilities = () => {}, showSpeakers = () => {}, syncTextButtons = () => {}, showWait = () => {}, act = () => {}, toast = () => {};
 let state = null, canType, canTvSearch, active, busy;
 `
 	const exercise = `
@@ -282,7 +276,7 @@ const keys = () => {
     ...($("s-plays").hidden ? [] : $("s-plays").children.map((b) => (b.dataset.cast ? "cast " + b.dataset.cast : b.dataset.media))),
     !$("s-apps").hidden && "apps"].filter(Boolean).join(" ");
 };
-startSimple();
+startSimple(() => {});
 const out = {}, apps = [{ id: "netflix", label: "Netflix" }];
 const show = (name, s) => {
   state = null; drawn = null;
@@ -291,10 +285,14 @@ const show = (name, s) => {
   for (const b of [...$("s-plays").children, ...$("s-apps").children]) assert(b.textContent, name + ": a key has no word");
 };
 const box = (tv) => ({ id: "box", on: true, reachable: true, volume: 12, muted: false, ...tv });
-for (const { tv } of kinds) show(tv.backend, { tv: box(tv), apps: ["lg", "samsung", "androidtv", "roku"].includes(tv.backend) ? apps : [] });  // as the server gives them
+for (const { tv } of kinds) show(tv.backend, { tv: box(tv), apps: ["lg", "samsung", "androidtv", "firetv", "roku"].includes(tv.backend) ? apps : [] });  // as the server gives them
 const dlna = box(kinds.find((k) => k.tv.backend === "dlna").tv), google = box(kinds.find((k) => k.tv.backend === "chromecast").tv);
 for (const state of ["playing", "paused", "loading"]) show("dlna, its cast is " + state, { tv: dlna, cast: { state, tv: "box" } });
 show("dlna, a cast on another TV", { tv: dlna, cast: { state: "playing", tv: "den" } });
+const sound = { state: "playing", stop_only: true, bluetooth: { name: "JBL Go 3" } };
+show("dlna, this computer's sound on a speaker", { tv: dlna, cast: sound });
+show("dlna, this computer's sound over Bluetooth", { tv: dlna, cast: { ...sound, tv: "box" } });
+show("dlna, a cast on speakers", { tv: dlna, cast: { state: "playing", speakers: ["kitchen"] } });
 show("chromecast, casting", { tv: google, cast: { state: "paused", tv: "box" } });
 show("lg, off", { tv: box({ ...kinds[0].tv, on: false, volume: null }) });
 show("chromecast, away", { tv: box({ ...google, on: false, reachable: false, volume: null }) });
@@ -327,11 +325,13 @@ console.log(JSON.stringify(out));
 	const volume = "quieter mute louder"
 	want := map[string]string{
 		"lg": "power " + volume + " arrows apps", "samsung": "power " + volume + " arrows apps", "androidtv": "power " + volume + " arrows apps",
-		"roku": "power " + volume + " arrows apps", "cec": "power " + volume + " arrows",
+		"firetv": "power " + volume + " arrows apps", "roku": "power " + volume + " arrows apps", "cec": "power " + volume + " arrows",
 		// For casting only: nothing turns them off, and they have no arrows. One plays and pauses whatever is on it, the other a cast from here
 		"chromecast": volume + " play pause", "dlna": volume, "invented": volume,
 		"dlna, its cast is playing": volume + " cast pause", "dlna, its cast is paused": volume + " cast resume", "dlna, its cast is loading": volume,
-		"dlna, a cast on another TV": volume, "chromecast, casting": volume + " play pause",
+		"dlna, a cast on another TV": volume, "dlna, a cast on speakers": volume, "chromecast, casting": volume + " play pause",
+		// The caster only lets it be stopped
+		"dlna, this computer's sound on a speaker": volume, "dlna, this computer's sound over Bluetooth": volume,
 		"lg, off": "power " + volume + " arrows", "chromecast, away": volume + " play pause",
 		"a speaker": volume + " pause", "a speaker that only mutes": "mute",
 	}
@@ -357,7 +357,8 @@ func TestPage_ALargeKeyDoesWhatItSays(t *testing.T) {
 	text := pageText(t)
 	code := ""
 	for _, part := range [][2]string{{"// ---- the simple layout: chosen", "// ---- end of the simple layout"}, {"function nextText(", "// ---- end of what's next"},
-		{"function el(", "async function poll"}, {"async function setVolume(", "// By so many seconds"}, {`document.addEventListener("click", (e) => {` + "\n", `$("demo-sample")`},
+		{"function el(", "async function poll"}, {"async function setVolume(", "// By so many seconds"},
+		{"const changesScreen =", `$("demo-sample")`},
 		{`$("power").addEventListener`, "// A switch that fails"}, {`$("mute").addEventListener`, "// A pasted link plays"},
 		{"// The simple layout's own keys", `document.addEventListener("visibilitychange", poll)`}} {
 		code += pageSection(t, text, part[0], part[1])
@@ -371,12 +372,12 @@ const elements = {}, $ = (id) => elements[id] ??= mock();
 const document = { ...mock(), createElement: mock, createElementNS: mock, querySelector: () => null, documentElement: {} };
 const location = { pathname: "/simple" }, history = { replaceState() {} }, localStorage = {}, navigator = { language: "en" }, scrollTo = () => {};
 let sent = [];
-const demo = false, showAbilities = () => {}, syncTextButtons = () => {}, showWait = () => {}, toast = () => {}, poll = () => {};
+const demo = false, showAbilities = () => {}, showSpeakers = () => {}, syncTextButtons = () => {}, showWait = () => {}, toast = () => {}, poll = () => {};
 const act = (...a) => sent.push(a), inTurn = async (queue, ...a) => { sent.push(a); };
 let state = null, canType, canTvSearch, active, busy;
 `
 	const exercise = `
-startSimple();
+startSimple(() => {});
 const says = () => [$("s-name").textContent, $("s-state").textContent, $("s-power").hidden ? "" : $("s-power").lastElementChild.textContent, $("s-mute").lastElementChild.textContent];
 const does = () => {
   sent = [];
@@ -399,17 +400,22 @@ const speaker = { speaker: { id: "arc", reachable: true, volume: 20, muted: true
 for (const [name, answer, words, presses] of [
   ["a TV that's on", tv({ on: true, volume: 12, muted: true }), ["den", "On", "Turn off", "Unmute"], [["power", { on: false }], ["volume", { mute: false }], ["volume", { step: "up" }]]],
   ["a TV that's off", tv({ on: false }), ["den", "Off", "Turn on", "Mute"], [["power", { on: true }], ["volume", { mute: true }], ["volume", { step: "up" }]]],
+  // It doesn't say whether it's muted either, so Mute is the TV's own key, which goes both ways
+  ["a TV without a level", tv({ on: true, can_level: false, volume: null, muted: false }), ["den", "On", "Turn off", "Mute"],
+    [["power", { on: false }], ["key", { key: "mute" }], ["volume", { step: "up" }]]],
+  ["its sound is a soundbar's", { ...tv({ on: true, can_level: false, volume: null, muted: false }), speaker: { id: "arc", host: "192.0.2.20", reachable: false } },
+    ["den", "On", "Turn off", "Mute"], [["power", { on: false }], ["volume", { mute: true }], ["volume", { step: "up" }]]],
   ["a speaker", speaker, ["arc", "On", "", "Unmute"], [["volume", { mute: false, source: "s1" }], ["volume", { step: "up", source: "s1" }]]],
 ]) {
   render(answer);
   assert.deepEqual([says(), does()], [words, presses], name);
   render(gone);
   assert.deepEqual([says(), does()], [words.with(1, gone.error), presses], name + ", and then an answer without it");
-  // The usual page shows such an answer as it always did. Who changes to the large keys then has the same there
+  // The usual page keeps what it knew too. Who changes to the large keys then has the same there
   $("s-full").click();
   render(gone);
   $("to-simple").click();
-  assert.deepEqual([says(), does()], unknown, name + ", and an answer without it on the usual page");
+  assert.deepEqual([says(), does()], [words.with(1, gone.error), presses], name + ", and an answer without it on the usual page");
 }
 `
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

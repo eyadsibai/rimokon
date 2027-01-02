@@ -22,6 +22,11 @@ struct PanelView: View {
                 PanelRow(symbol: "speaker.wave.2", title: "Remote", detail: "Speaker controls") {
                     closePanel(); openWindow(id: "remote"); bringForward()
                 }
+                if store.tvs.isEmpty && store.speakers.contains(where: \.canCast) {
+                    PanelRow(symbol: "play.rectangle.on.rectangle", title: "Cast", detail: "Your music and links, on the speakers") {
+                        closePanel(); openWindow(id: "cast"); bringForward()
+                    }
+                }
             } else {
                 header
                 if store.tvOn && store.screenOff { screenOffRow }

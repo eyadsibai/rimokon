@@ -3,6 +3,7 @@
 package samsung
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -30,6 +31,17 @@ func TestAway_On(t *testing.T) {
 	}
 }
 
+// At home a TV that doesn't answer is off. Away from home the way to it may be what's missing, so nothing is claimed.
+func TestAway_Off(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.sim.Set(to{"power": "standby"})
+	h.Beam("off").Want(0, "already off\n", "")
+	h.sim.Close()
+	h.Beam("off").Want(1, "", strings.TrimSuffix(notReachable(h.host), "\n")+
+		". If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host.\n")
+}
+
 // A TV asks on its own screen whether to let this computer in, and nobody here sees that: at the address that's
 // saved, and at one that's given.
 func TestAway_Pair(t *testing.T) {
@@ -49,13 +61,35 @@ func TestAway_ALongWay(t *testing.T) {
 		if away {
 			h.Away()
 		}
-		answer := h.Beam("tv", "status") // (its volume takes UDP, which doesn't go this way)
-		answer.WantMatch(1, `(?s).*power:   on\n`, `(?s).*`)
-		far.Late(late)
+		answer := h.Beam("tv", "status")
 		if away {
+			far.Late(late)
 			h.Beam("tv", "status").Want(answer.Code, answer.Out, answer.Err)
 			return
 		}
+		answer.WantMatch(1, `(?s).*power:   on\n`, `(?s).*`)
+		far.Late(late)
 		contract.Within(t, late, func() { h.Beam("tv", "status").Want(1, "", notReachable(far.Host)) })
+	})
+}
+
+// The TV says its volume over DLNA, once it has answered a search for that. A search is UDP, and its answer may not get
+// back over a remote route (nor does it here). The TV is on all the same, and takes keys. At home it's this computer's
+// firewall that drops the answer, which is said, as it can be mended.
+func TestAway_WithoutItsVolume(t *testing.T) {
+	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+		h := newTV(t)
+		h.tv(contract.Far(t, h.host, samsung.Ports...).Host)
+		if away {
+			h.Away()
+			h.Beam("status").WantMatch(0, `tv: .*\npower:   on\n`, "")
+			h.Beam("status", "--json").WantMatch(0, `(?s).*"reachable": true,\n    "power": "on",.*"on": true,.*"volume": null,.*`, "")
+			h.Beam("wait-tv", "5").WantMatch(0, `.*\n`, "")
+			h.Beam("vol", "up").Want(0, "", "")
+			h.Beam("vol", "20").WantMatch(1, "", `.*its answer may not get through the remote route\..*\n`)
+			return
+		}
+		h.Beam("status").WantMatch(0, `tv: .*\npower:   on\n`, `(?s).*rimokon firewall\n`)
+		h.Beam("status", "--json").WantMatch(0, `(?s).*"reachable": false,\n    "power": "on",.*`, "")
 	})
 }

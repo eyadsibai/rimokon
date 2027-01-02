@@ -168,8 +168,19 @@ type Server struct {
 // Listen takes a TCP port for Serve. One that was just closed may still be held for a moment, by a
 // program that another test is starting, so it waits a little for a port that's taken.
 func Listen(host string, port int) (net.Listener, error) {
+	return whenFree(func() (net.Listener, error) { return ListenTCP("tcp4", net.JoinHostPort(host, strconv.Itoa(port))) })
+}
+
+// ListenPacket takes a UDP port, and waits for it in the same way.
+func ListenPacket(host string, port int) (net.PacketConn, error) {
+	return whenFree(func() (net.PacketConn, error) {
+		return net.ListenPacket("udp4", net.JoinHostPort(host, strconv.Itoa(port)))
+	})
+}
+
+func whenFree[L any](listen func() (L, error)) (L, error) {
 	for end := time.Now().Add(listenWait); ; time.Sleep(5 * time.Millisecond) {
-		l, err := ListenTCP("tcp4", net.JoinHostPort(host, strconv.Itoa(port)))
+		l, err := listen()
 		if !errors.Is(err, syscall.EADDRINUSE) || time.Now().After(end) {
 			return l, err
 		}

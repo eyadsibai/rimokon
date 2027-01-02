@@ -249,7 +249,7 @@ func TestTheRemoteKeepsAHeightItWasGiven(t *testing.T) {
 // small screen and was gone at once (#162).
 func TestTheWindowsOutliveAListThatChangedAsTheyWereSized(t *testing.T) {
 	s := newSpeakerRemote(t)
-	s.write("status.json", strings.Replace(fakeStatus, `"tvs":[`, `"tvs":[{"id":"den","kind":"lg","host":"127.250.250.250"},`, 1), 0600)
+	s.write("status.json", strings.Replace(fakeStatus, `"tvs":[`, `"tvs":[{"id":"den","kind":"lg","host":"127.250.250.250","can_cast":true},`, 1), 0600)
 	s.write("apps.json", nineApps, 0600)
 	s.patch("shell.qml", "    function testHoldPad(): void {", `    function testShorter(surface: string): int {
       let scope = surface === "cast" ? casterLoader.item : remoteLoader.item

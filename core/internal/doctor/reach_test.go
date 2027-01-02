@@ -112,6 +112,10 @@ func TestTheRouteThatIsntChecked(t *testing.T) {
 	if got := l.check("tv box", "route"); got.Status != Skip || !strings.HasPrefix(got.Detail, "this Mac isn't in the TV's own network now") {
 		t.Errorf("a Mac: %+v", got)
 	}
+	l.probe = func(context.Context, string, int) portReply { return portReply{err: errors.New("off")} }
+	if got := l.check("tv box", "route"); got.Status != Skip || got.Detail != "not checked: the address behind its name isn't known" {
+		t.Errorf("a Mac, and a name: %+v", got)
+	}
 }
 
 func TestTheFirewallAndSunshine(t *testing.T) {

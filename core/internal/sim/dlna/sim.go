@@ -82,6 +82,7 @@ type Sim struct {
 	transitionFrom, transitionUntil int
 	ignoreStop                      bool
 	loading                         string                  // what it says while it plays (SaysLoading)
+	place                           string                  // what it says of where it is (SaysPlace)
 	names                           func(uri string) string // how it names what's on (Names)
 	refuses                         string                  // the type it refuses, though it says it plays it (Refuses)
 }
@@ -214,6 +215,10 @@ func (s *Sim) SaysLoading(state string) {
 	s.loading = state
 }
 
+// SaysPlace has it answer this when it's asked where the video is: NOT_IMPLEMENTED, which UPnP's AVTransport
+// has for a player that doesn't say it. "" ends it.
+func (s *Sim) SaysPlace(text string) { s.mu.Lock(); s.place = text; s.mu.Unlock() }
+
 // Refuses has it refuse every file and stream of this type, as one it can't play after all.
 func (s *Sim) Refuses(kind string) { s.mu.Lock(); s.refuses = kind; s.mu.Unlock() }
 
@@ -260,7 +265,7 @@ func (s *Sim) Do(action, body string) (int, string) {
 		}
 	}
 	s.mu.Lock()
-	loading := s.loading
+	loading, place := s.loading, s.place
 	names := s.names
 	s.mu.Unlock()
 	if names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
@@ -273,6 +278,9 @@ func (s *Sim) Do(action, body string) (int, string) {
 		case "GetPositionInfo":
 			response = relTime.ReplaceAllLiteralString(response, "<RelTime>0:00:00</RelTime>")
 		}
+	}
+	if place != "" && status == 200 && action == "GetPositionInfo" {
+		response = relTime.ReplaceAllLiteralString(response, "<RelTime>"+simkit.EscapeXML(place)+"</RelTime>")
 	}
 	if s.afterSOAP != nil {
 		s.afterSOAP(action, body)

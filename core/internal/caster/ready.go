@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -29,6 +30,7 @@ type item struct {
 	delay            subtitleOffset
 	Duration         int  // seconds, 0 when unknown
 	fromStart        bool // asked to play from its start, whatever is remembered; until it has
+	startAt          int  // or from so many seconds in, with fromStart
 
 	hd           bool // a Cast device didn't play it above 1080p
 	converts     bool // a DLNA TV didn't play the music as it is
@@ -163,7 +165,10 @@ func (p *preparer) prepare(ctx context.Context, it item, link *found, t *tv, fro
 		resume = p.resumeAt(it)
 	}
 	target := Target{WAV: t.lg}
-	if t.screen != nil {
+	switch s := t.wants(); {
+	case s != nil:
+		target.Speakers = s.formats()
+	case t.screen != nil:
 		target.TV = t.screen
 	}
 	if t.cast() {
@@ -215,7 +220,7 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 			if !link.ranges {
 				resume = 0
 			}
-			v = &prepared{resume: resume, remote: it.Src, mime: link.mime, itself: link}
+			v = &prepared{title: link.Title, resume: resume, remote: it.Src, mime: link.mime, itself: link}
 			break
 		}
 		if link.qualityNotice != "" {
@@ -230,6 +235,9 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 	}
 	if err == nil {
 		err = ctx.Err()
+	}
+	if err == nil && asked && resume > 0 && v.length > 0 && float64(resume) >= v.length {
+		err = fmt.Errorf("can't start %s in: it's only %s long", clock(resume), clock(v.length))
 	}
 	if err != nil {
 		return nil, err
@@ -282,9 +290,12 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 			return nil, &Error{"not an audio-only file", "not an audio-only file"}
 		}
 		if music && !it.Transcode && !it.converts {
-			if info.directMusic(it.Src) {
+			switch {
+			case target.Speakers != nil:
+				v.mime = info.playedAs(it.Src, target.Speakers)
+			case info.directMusic(it.Src):
 				v.mime = MIME(it.Src)
-			} else if target.TV != nil && info.mayBeListed(it.Src) {
+			case target.TV != nil && info.mayBeListed(it.Src):
 				v.mime = info.listedAs(it.Src, target.TV.plays(ctx))
 			}
 		}
@@ -294,7 +305,9 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 			v.convert = target.sound(info.Duration, it.Src)
 		}
 		v.title, v.credits = cmp.Or(info.Song.Title, filepath.Base(it.Src)), info.Song.credits
-		v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		if target.Speakers == nil { // (speakers aren't told of it)
+			v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		}
 		return v, nil
 	}
 	if it.Subs && demo == nil {
@@ -323,7 +336,15 @@ func (p *preparer) link(it item, l *found, target Target, resume int, encoder fu
 		resume = 0
 	}
 	if it.Audio {
-		c := target.sound(l.Duration.Float())
+		length := l.Duration.Float()
+		switch {
+		case target.Speakers == nil:
+		case l.Live:
+			length = 0 // it's no file, whatever its length so far
+		case length > 0:
+			length++ // it's told in whole seconds, and the end isn't to be missing
+		}
+		c := target.sound(length)
 		c.Live = l.Live
 		return &prepared{title: l.Title, length: l.Duration.Float(), resume: resume, convert: c, media: l.Media, page: l.page}
 	}
@@ -362,8 +383,8 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 			return nil, err
 		}
 	}
-	if _, ok := p.remembered(it); !asked && !ok {
-		resume = int(found.Position) // nothing remembered here: where the server says it was stopped
+	if here, ok := p.remembered(it); !asked && (!ok || found.Watched.After(here.At)) {
+		resume = int(found.Position) // where the server says it was stopped: nothing is remembered here, or it went on since
 	}
 	server := it.Server
 	if server == "" {
@@ -415,6 +436,40 @@ func extOf(mime string) string {
 		}
 	}
 	return ""
+}
+
+// ownAppVideo is the YouTube video that a broadcast of this has the TVs' own YouTube apps open. It's "" for a
+// file, for any other link, and for one to be converted here or only heard.
+func ownAppVideo(src string, transcode, audio bool) string {
+	if !IsURL(src) || transcode || audio {
+		return ""
+	}
+	return youtubeVideo(src)
+}
+
+// inOwnApps says whether a broadcast of what the command names is one for the TVs' own YouTube apps. It isn't sure
+// of what comes on stdin, which only the caster reads: that may be one.
+func inOwnApps(items []string, flags map[string]bool) (may, sure bool) {
+	if flags["--library"] || flags["--transcode"] || flags["--audio"] {
+		return false, true
+	}
+	if flags["--stdin"] {
+		return true, false
+	}
+	return len(items) == 1 && ownAppVideo(items[0], false, false) != "", true
+}
+
+// OpensInApps is inOwnApps of cast's words: a TV that takes no video may take them.
+func OpensInApps(args []string) bool {
+	if len(args) > 0 && args[0] == "play" {
+		args = args[1:]
+	}
+	items, flags, _, _, err := playOptions(args)
+	if err != nil {
+		return false
+	}
+	may, _ := inOwnApps(items, flags)
+	return may
 }
 
 // youtubeVideo is the YouTube video a link is of, "" for any other link.

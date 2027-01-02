@@ -44,7 +44,7 @@ func TestHelpSaysThatAKeyCanBeHeld(t *testing.T) {
 		kind, help string
 		pipe       bool // its pipe does too
 	}{
-		{"samsung", samsungHelp, true}, {"androidtv", androidtvHelp, true}, {"roku", rokuHelp, false},
+		{"samsung", samsungHelp, true}, {"androidtv", androidtvHelp, true}, {"firetv", firetvHelp, false}, {"roku", rokuHelp, false},
 		{"lg", tvHelpText, false}, {"cec", cecHelp, false}, {"dlna", dlnaHelp, false}, {"chromecast", chromecastHelp, false},
 	} {
 		drv := device.About(h.kind).New(device.Config{Name: "box", Kind: h.kind, Host: "192.0.2.9"})
@@ -63,9 +63,9 @@ func TestNamedCommandsHaveAnEntry(t *testing.T) {
 		name, help string
 		bare       []string // no description: the completions show the name alone
 	}{
-		{"help all", helpCatalog, nil}, {"library", libraryHelp, nil}, {"cast", helpFile("caster/usage.txt"), nil},
+		{"help all", helpCatalog, nil}, {"library", libraryHelp, nil}, {"plex", plexHelp, nil}, {"cast", helpFile("caster/usage.txt"), nil},
 		{"screen", helpFile("screen/help.txt"), nil},
-		{"LG", tvHelpText, nil}, {"Samsung", samsungHelp, nil}, {"Android TV", androidtvHelp, nil}, {"CEC", cecHelp, nil},
+		{"LG", tvHelpText, nil}, {"Samsung", samsungHelp, nil}, {"Android TV", androidtvHelp, nil}, {"Fire TV", firetvHelp, nil}, {"CEC", cecHelp, nil},
 		{"Roku", rokuHelp, strings.Fields("mute unmute play pause ff rew")},
 		{"DLNA", dlnaHelp, strings.Fields("mute unmute")}, {"Chromecast", chromecastHelp, strings.Fields("mute unmute")},
 	} {

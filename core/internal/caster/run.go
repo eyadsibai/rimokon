@@ -18,6 +18,15 @@ type Error struct{ Message, LogMessage string }
 
 func (e *Error) Error() string { return e.Message }
 
+// forLog is what the log gets of err.
+func forLog(err error) string {
+	var named *Error
+	if errors.As(err, &named) && named.LogMessage != "" {
+		return named.LogMessage
+	}
+	return err.Error()
+}
+
 var errTimedOut = errors.New("timed out")
 
 // ran is how a program ended, and what it said.
@@ -85,7 +94,7 @@ func Probe(ctx context.Context, path string) (Info, error) {
 	}
 	r, err := run(ctx, 60*time.Second, "", "ffprobe", "-v", "error", "-show_entries",
 		"format=duration,format_name:format_tags=title,artist,album,album_artist"+
-			":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer"+
+			":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer,sample_rate,channels"+
 			":stream_tags=language,title,artist,album,album_artist"+
 			":stream_disposition=default,attached_pic", "-of", "json", path)
 	if err != nil {

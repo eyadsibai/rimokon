@@ -86,3 +86,25 @@ func TestRemoteMovesToAnotherTV(t *testing.T) {
 	})
 	s.quit()
 }
+
+// A film that Rimokon casts has gone to the other TV: the remote says so in its own words, in both languages, and not
+// in the command's, which are for a terminal.
+func TestTheRemoteSaysWhereACastWent(t *testing.T) {
+	t.Parallel()
+	two := replaceOne(t, fakeStatus, `"host":"127.250.250.250"}]`, `"host":"127.250.250.250"},{"id":"guest_room","kind":"lg","can_cast":true}]`)
+	for _, lang := range []string{"en", "ar"} {
+		t.Run(lang, func(t *testing.T) {
+			t.Parallel()
+			words := appWords(t, lang)
+			said := func(key string) string { return strings.Replace(words[key].(string), "%1", "guest room", 1) }
+			s := controlsOn(t, two, "LANGUAGE="+lang)
+			s.says("cast", `{"state":"playing","tv":"living_room","title":"film.mkv","queue":[{"title":"film.mkv"}],"index":0,"position":3,"duration":60}`)
+			s.sees("remote", "the film", func(l looked) bool { return strings.Contains(strings.Join(l.Texts, "\n"), "film.mkv") })
+			s.one("testPress", "remote", words["remote.move"].(string))
+			s.sees("remote", "the other TV", func(l looked) bool { return slices.Contains(l.Buttons, said("remote.moveTo")) })
+			s.one("testPress", "remote", said("remote.moveTo"))
+			s.sees("remote", "where it went", func(l looked) bool { return l.text(said("service.moved")) })
+			s.quit()
+		})
+	}
+}

@@ -45,7 +45,7 @@ func TestPage_ATVAway(t *testing.T) {
 	if err != nil {
 		t.Skip("needs node to run the page")
 	}
-	code := pageSection(t, pageText(t), "// ---- pasted links:", "// ---- end of what the TV can do")
+	code := inWords(t) + pageSection(t, pageText(t), "// ---- pasted links:", "// ---- end of what the TV can do")
 	const setup = `
 class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener() {} }
 const all = {}, $ = (id) => all[id] ??= new E();

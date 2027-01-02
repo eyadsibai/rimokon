@@ -59,7 +59,7 @@ func (p *pipeState) ytEvent(link *youtubeLink, name string, data any) {
 		if !py.Truthy(v) {
 			return 0
 		}
-		f, ok := pyFloat(py.Str(v))
+		f, ok := py.ParseFloat(py.Str(v))
 		if !ok || math.IsInf(f, -1) {
 			return 0
 		}
@@ -113,7 +113,7 @@ func (p *pipeState) seekWork(rest string) func() {
 	if link == nil || link.isGone() || dur == 0 || p.yt.id == "" || p.yt.confirmedAt.IsZero() {
 		return nil
 	}
-	f, ok := pyFloat(rest)
+	f, ok := py.ParseFloat(rest)
 	if !ok || math.IsInf(f, -1) {
 		return nil
 	}
