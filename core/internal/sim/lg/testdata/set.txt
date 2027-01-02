@@ -114,7 +114,7 @@ Content-Type: application/json; charset=utf-8
 > POST 1817 /_sim/set {"volume": 3, "power": 5}
 400 Bad Request
 Content-Type: application/json; charset=utf-8
-{"error": "power: \"off\", \"on\", \"Active\", \"Screen Off\", \"Screen Saver\" or \"Active Standby\""}
+(the reply at line 110)
 > GET 1817 /_sim/state 
 200 OK
 Content-Type: application/json; charset=utf-8
