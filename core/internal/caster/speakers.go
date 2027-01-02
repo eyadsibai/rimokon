@@ -218,7 +218,7 @@ func (s *Service) asksFirst(cmd string, opts *py.Object) *py.Object {
 	to := speakersOf(opts.Get("speakers"))
 	rests := !active(st.doing()) || st.waits
 	switch {
-	case to != nil && cmd == "add" && !rests && st.group == nil: // it's for the queue that plays (a broadcast has none)
+	case to != nil && cmd == "add" && !rests && st.group == nil && st.Via != byBluetooth: // it's for the queue that plays
 		return nil
 	case to != nil:
 	case st.speakers != nil && rests && slices.Contains(startsAgain, cmd):
@@ -284,6 +284,8 @@ func (s *Service) volume(opts *py.Object) *py.Object {
 	switch {
 	case !active(st.doing()) || st.waits:
 		return py.NewObject().Set("error", "nothing is playing")
+	case st.Via == byBluetooth:
+		return py.NewObject().Set("error", "the sound goes over Bluetooth now: this computer's volume keys turn it up and down")
 	case st.speakers == nil:
 		return py.NewObject().Set("error", "this cast plays on a TV; for its volume, run: rimokon vol")
 	case st.rooms == nil:

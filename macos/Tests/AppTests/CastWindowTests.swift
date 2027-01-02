@@ -132,6 +132,17 @@ extension AppTests {
         return chooser
     }
 
+    /// A YouTube link opens in the TV's own app. So it can go to a Roku, which takes no video.
+    @MainActor
+    static func linkForARoku() async throws {
+        try Fake.withARoku()
+        let (shown, caster) = try await castWindow()
+        defer { shown.close() }
+        try await until("the TVs for a video") { caster.castable == ["den", "attic"] }
+        try check(shown.paste("https://youtu.be/dQw4w9WgXcQ"), "the window has no text box")
+        try await until("the TVs for a YouTube link", in: shown) { caster.castable == ["living", "den", "attic"] }
+    }
+
     /// What's typed, pasted or chosen goes on stdin, one a line: any program on the Mac can read another's arguments. A name
     /// with a line break in it would be two there, so it isn't cast, and the window says why, also with a film on.
     @MainActor

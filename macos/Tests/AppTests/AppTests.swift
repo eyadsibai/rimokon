@@ -113,6 +113,7 @@ struct AppTests {
         ("a jump where there can be one", jumpsOffered),
         ("a media server's folders", foldersOfAServer),
         ("the file chooser", filesChosen),
+        ("a YouTube link for a Roku", linkForARoku),
         ("what goes on stdin", givenOnStdin),
         ("talking to a TV", talking),
         ("what's said after talking", afterTalking),

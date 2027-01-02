@@ -100,13 +100,7 @@ extension AppTests {
     /// A Roku takes its volume in steps and has no level to show. Nothing is cast to it, and its screen can't be seen from here.
     @MainActor
     static func volumeInSteps() async throws {
-        let roku = try Fake.kind("roku"), lg = try Fake.kind("lg")
-        let tvs: [[String: Any]] = [("living", roku.row), ("den", lg.row), ("attic", lg.row)].map { id, row in
-            row.merging(["id": id, "host": id, "current": id == "living"]) { $1 }
-        }
-        let tv = roku.tv.merging(["id": "living", "reachable": true, "on": true, "volume": NSNull(), "muted": false]) { $1 }
-        Fake.write("status.json", ["setup": ["configured": true], "tv": tv, "speaker": [String: Any](), "tvs": tvs,
-                                   "speakers": [String](), "scenes": [String]()] as [String: Any])
+        try Fake.withARoku()
         let menu = try await opened()
         let store = try await opened(polls: false)
         let caster = Caster(store: menu)
@@ -127,7 +121,6 @@ extension AppTests {
         let cast = Shown(CastView().environmentObject(menu).environmentObject(caster), size: NSSize(width: 860, height: 560))
         defer { cast.close() }
         try await until("the TVs to cast to") { caster.castable == ["den", "attic"] }
-        try check(menu.tvs.first { $0.id == "living" }?.opensYouTube == true, "a YouTube link isn't offered to the Roku")
     }
 
     /// The remote's window says why its TV can't be controlled. Where the status doesn't know why, the connection's own words say more.
@@ -224,5 +217,16 @@ extension Fake {
             if let says = JSON.object(String(line)), says.obj("tv").str("backend") == kind { return (says.obj("tv"), says.obj("row")) }
         }
         throw AppTests.failure("rimokon knows no kind of TV called \(kind)")
+    }
+
+    /// A home with a Roku, the current TV, and two LGs.
+    static func withARoku() throws {
+        let roku = try kind("roku"), lg = try kind("lg")
+        let tvs: [[String: Any]] = [("living", roku.row), ("den", lg.row), ("attic", lg.row)].map { id, row in
+            row.merging(["id": id, "host": id, "current": id == "living"]) { $1 }
+        }
+        let tv = roku.tv.merging(["id": "living", "reachable": true, "on": true, "volume": NSNull(), "muted": false]) { $1 }
+        write("status.json", ["setup": ["configured": true], "tv": tv, "speaker": [String: Any](), "tvs": tvs,
+                              "speakers": [String](), "scenes": [String]()] as [String: Any])
     }
 }

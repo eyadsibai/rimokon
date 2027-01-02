@@ -133,7 +133,7 @@ func dial(ctx context.Context, addr string, o Options) (*Conn, error) {
 		conn.Close()
 		return nil, err
 	}
-	c := &Conn{conn: conn, link: keypress.NewLink(conn), timeout: o.Timeout, size: size, streams: map[uint32]*stream{}, done: make(chan struct{})}
+	c := &Conn{conn: conn, link: keypress.NewLink(conn), timeout: o.Timeout, size: size, streams: map[uint32]*stream{}, heard: time.Now(), done: make(chan struct{})}
 	c.Model, c.v2 = readBanner(banner)
 	go c.read()
 	return c, nil
@@ -335,7 +335,9 @@ type Conn struct {
 	mu      sync.Mutex
 	streams map[uint32]*stream
 	last    uint32
-	err     error // why it ended, once done is closed
+	heard   time.Time     // when the TV last said something
+	said    chan struct{} // closed once it says something again, while it's asked whether it answers (Answers)
+	err     error         // why it ended, once done is closed
 	done    chan struct{}
 }
 
@@ -408,6 +410,11 @@ func (c *Conn) read() {
 
 func (c *Conn) got(m message) {
 	c.mu.Lock()
+	c.heard = time.Now()
+	if c.said != nil {
+		close(c.said)
+		c.said = nil
+	}
 	s := c.streams[m.b]
 	if s == nil { // one that was given up, maybe before the TV opened it
 		c.mu.Unlock()

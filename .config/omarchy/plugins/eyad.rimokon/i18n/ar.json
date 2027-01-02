@@ -97,6 +97,7 @@
   "service.oldFolder": "إعداداتك من إصدار أقدم · افتح اللوحة لنقلها",
   "service.on": "يعمل",
   "service.on.ad": "يُعرض إعلان",
+  "service.on.jumpWaits": "سيُستكمل من %1",
   "service.on.loading": "يُحمَّل…",
   "service.on.paused": "متوقف مؤقتًا",
   "service.on.playing": "قيد التشغيل",

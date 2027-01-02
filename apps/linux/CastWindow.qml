@@ -255,6 +255,8 @@ FloatingWindow {
     var h = Math.floor(secs / 3600), m = Math.floor(secs / 60) % 60, s = secs % 60
     return (h > 0 ? h + ":" + (m < 10 ? "0" : "") : "") + m + ":" + (s < 10 ? "0" : "") + s
   }
+  // A TV that takes no jump while it's paused goes there once it plays again. of: the cast, or one TV of it
+  function jumpText(of) { return of.jump_waits && of.state === "paused" ? " · " + strings.t("cast.jumpWaits").arg(formatTime(of.position)) : "" }
   function formatSize(bytes) {
     if (bytes >= 1073741824) return I18n.formatNumber(bytes / 1073741824, 1) + " GB"
     if (bytes >= 1048576) return I18n.formatNumber(Math.round(bytes / 1048576)) + " MB"
@@ -278,7 +280,7 @@ FloatingWindow {
     case "starting": return cs.message || (rooms ? strings.t("cast.state.startingOn").arg(rooms) : strings.t("cast.state.starting"))
     // As it plays, that's a jump the TV refused, say.
     case "playing": return (cs.bluetooth ? strings.t("cast.bluetooth").arg(I18n.apart(svc.bluetoothOf(cs))) : rooms ? strings.t("cast.state.playingOn").arg(rooms) : strings.t("cast.state.playing")) + (cs.message ? " · " + cs.message : "")
-    case "paused": return strings.t("cast.state.paused") + (cs.message ? " · " + cs.message : "")
+    case "paused": return strings.t("cast.state.paused") + (cs.group ? "" : jumpText(cs)) + (cs.message ? " · " + cs.message : "")
     case "stopped": return cs.message || strings.t("cast.state.stopped")
     case "error": return cs.message || strings.t("cast.state.error")
     default: return cs.message === "Finished" ? strings.t("cast.state.finished") : (cs.queue && cs.queue.length ? strings.t("cast.state.ready") : strings.t("cast.state.idle"))
@@ -1000,7 +1002,7 @@ FloatingWindow {
               Layout.fillWidth: true
               // Its own YouTube may ask who's watching: only somebody at the TV can choose
               text: modelData.name.replace(/_/g, " ") + " · "
-                    + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state)
+                    + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state) + win.jumpText(modelData)
                     + (modelData.message && ["error", "skipped", "playing", "paused", "stopped"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
               color: modelData.state === "error" ? win.urgent : win.dim
               font.family: win.fontFamily

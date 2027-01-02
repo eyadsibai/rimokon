@@ -124,11 +124,16 @@ func (d *Driver) cant(err error, host string) error {
 // errSlow is a command that took longer than it may.
 var errSlow = errors.New("too slow")
 
-// do runs a line that does what a press or typed text is for, for at most wait. Keys that are pressed meanwhile wait for
-// a program to start, which isn't a TV that doesn't answer.
+// do runs a line that does what a press or typed text is for, for at most wait. A press goes only to a TV that answers.
+// Keys that are pressed after that wait for a program to start, which isn't a TV that doesn't answer.
 func (s *session) do(ctx context.Context, line string, wait time.Duration) (adb.Reply, error) {
-	defer keypress.Opening(ctx)()
-	return s.run(ctx, line, wait, s.conn.Shell)
+	return s.run(ctx, line, wait, func(ctx context.Context, line string) (adb.Reply, error) {
+		if err := s.conn.Answers(ctx); err != nil {
+			return adb.Reply{}, err
+		}
+		defer keypress.Opening(ctx)()
+		return s.conn.Shell(ctx, line)
+	})
 }
 
 // ask runs any other line: a question, or what comes after a press's key. A press that waits for the answer is given up

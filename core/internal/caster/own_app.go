@@ -330,7 +330,8 @@ func (w *appWatch) told() {
 type woke int
 
 const (
-	notWoken woke = iota // it was on, or its app's own command wakes it
+	notWoken woke = iota // its app's own command wakes it
+	wasOn
 	cameOn
 	noWord // it doesn't say
 	staysOff
@@ -376,6 +377,7 @@ func (m *member) opensInApp() (opened bool, err error) {
 	if opened {
 		if tv != nil {
 			m.app = watchApp(tv, g.pace.apps, g.now)
+			m.app.on = woken == wasOn || woken == cameOn
 		}
 		m.asked.owes, m.runs.at = true, g.now()
 		m.do(func() { m.state, m.message, m.on.waits = "playing", m.on.app.line(), "" })
@@ -445,7 +447,7 @@ func (m *member) wakesForApp(tv appTV) woke {
 	said := tv.state(g.ctx)
 	on := func() bool { return said.Reachable && !device.PoweredOff(said.Power) }
 	if on() {
-		return notWoken
+		return wasOn
 	}
 	m.heldUp(youtube.Waking)
 	if f.beam(g.ctx, m.name, "", appWakeWait, "tv", "on") {

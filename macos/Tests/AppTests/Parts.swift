@@ -72,6 +72,13 @@ extension Shown {
                                              charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)!)
         }
     }
+
+    /// Puts this into the window's text box, as a paste does.
+    func paste(_ text: String) -> Bool {
+        guard clickInTheTextBox(), let box = all(NSTextField.self).first(where: \.isEditable)?.currentEditor() as? NSTextView else { return false }
+        box.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0))
+        return true
+    }
 }
 
 extension AppTests {

@@ -270,7 +270,7 @@ Owner approval first. This is **not tried on a real TV yet**, for any service an
 | B | From Home or another app run the generic command above with the two extra settings in the table, using A's numeric ID. It saves a temporary button in its scratch home and opens it once. Photograph the screen within 15 seconds, before restoration. A's detail page or A playing counts. Home, B, search or a profile chooser alone counts as app only. If a profile is required, record what appears after selecting the same one. A runner PASS means only that Netflix came to the front. |
 | C | Leave B's page open, select the same room on the owner phone page, tap **testfilm** once and check the visible title again. Keep account details out of the pictures. If either trial misses A, report the mismatch so LG can fall back to the app. |
 | D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. |
-| E | With Quick Start+ on, turn the TV off and wait a minute. Use `rimokon show testfilm`. Note whether the TV turns on, and the reply. The simulated TV stays off, and Rimokon says "Asked Netflix to open it". Then do the same with `testclip`, which should turn the TV on. |
+| E | With Quick Start+ on, turn the TV off and wait a minute. Use `rimokon show testfilm`. The reply begins with "the TV is off: turning it on", and the TV turns on. Note whether the film comes up then, or what the TV had on before. Do the same with `testclip`, and then once more with both and Quick Start+ off. |
 | F | Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
 
 ### Saved shows on other TVs
@@ -300,7 +300,7 @@ So far this has been tried on simulators only. It needs your own Plex account, s
 | `rimokon plex resume living 1` | The film starts on the TV at that time, with its picture and sound. Note how many seconds it is off | `rimokon cast stop` |
 | Open Plex on the TV with its own remote and start a film. Then `rimokon plex bind living` | `Plex on living:` with the film that plays and its time. Type `y` if that's right. Or `no Plex app answers on living`: then look for *Advertise as player* in the app's settings, turn it on and try once more. If it still doesn't answer, this app can't be controlled. Write that down and leave out the next row | `rimokon plex unbind living` |
 | `rimokon plex titles living on`, then `rimokon -t living status` twice, some seconds apart | `title:` with the film and `position:` with its time, which goes on. The same in the bar and on the phone page, when they show that TV | `rimokon plex titles living off` |
-| Only with a second TV: turn it on and leave it at its home screen. If it has Plex, open it there once and run `rimokon plex bind bedroom` too. Play a film in Plex on the living-room TV. Then `rimokon -t =living move =bedroom` | The film is paused in the living room and goes on in the bedroom at the same second. Rimokon says how it did it: in the Plex app, or as a cast from your server. If it only opened Plex on the bedroom TV, it says why | `rimokon cast stop`, or stop the film in the bedroom's app |
+| Only with a second TV: turn it on and leave it at its home screen. If it has Plex, open it there once and run `rimokon plex bind bedroom` too. Play a film in Plex on the living-room TV. Then `rimokon -t =living move =bedroom` | The film is paused in the living room and goes on in the bedroom at the same second. Rimokon says how it did it: in the Plex app, or as a cast from your server. If it only opened Plex on the bedroom TV, it says why. If it says that the film didn't start there, note what that TV shows | `rimokon cast stop`, or stop the film in the bedroom's app |
 | `rimokon logs -n 50` | No title of a film, no code and no address of your server | Nothing |
 | `rimokon plex logout`. Then open https://app.plex.tv, go to *Settings*, then *Authorized Devices*, and remove Rimokon | `Signed out of Plex.` and what went with it. `rimokon plex continue` says to sign in | Nothing: this takes the sign-in back |
 
@@ -539,7 +539,8 @@ Keys, and a remote that stays open:
 | Do | You should see | Put back |
 |---|---|---|
 | `rimokon key home`, `rimokon key right right down`, then `rimokon key menu` and `rimokon key back` | The focus moves two places to the right and one down. Then a menu opens and closes. Record how long one press takes | `rimokon key home` |
-| `rimokon remote`: press the right arrow five times quickly, then hold it for three seconds | The focus moves each time, and stops within a second when you let go | `q` |
+| `rimokon remote`: press the right arrow five times quickly, then hold it for three seconds | The focus moves each time, and stops within a second when you let go | Nothing |
+| In the same remote, wait ten seconds, then press the left arrow once | The focus moves at once. Record it if it takes longer than before, or if the remote says `not sent, the TV is taking too long`: a TV that was quiet is first asked whether it still answers | `q` |
 | Keep the Remote window open for 15 minutes while somebody watches the TV | They notice nothing, and the window shows what plays. Record it if the TV gets slow | Close the window |
 | With the Remote window open, turn off ADB Debugging on the TV | The window says within about 10 seconds that the TV is gone | Turn it on again |
 
