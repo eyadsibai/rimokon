@@ -184,6 +184,8 @@ struct AppTests {
         Fake.says(tv: Fake.den(volume: nil, why: "not_paired"))
         Fake.pipeFails("lgtv: pairing refused: 403 User denied access")
         defer { Fake.pipeFails("") }
+        RemoteSession.tryAgainAfter = 1
+        defer { RemoteSession.tryAgainAfter = 3 }
         let store = try await opened(polls: false)
         try check(store.statusLine == "Not paired: run rimokon pair", "the panel says \(store.statusLine)")
         let session = RemoteSession()
@@ -984,6 +986,9 @@ struct AppTests {
     /// Only its opening wakes the TV, or has it ask about this Mac. A window that's closed has given up.
     @MainActor
     static func connectsAgain() async throws {
+        try check(RemoteSession.tryAgainAfter == 3, "it tries again after \(RemoteSession.tryAgainAfter) s")
+        RemoteSession.tryAgainAfter = 1
+        defer { RemoteSession.tryAgainAfter = 3 }
         Fake.answer(volume: 12, wake: "token")
         let menu = try await opened()
         let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
@@ -996,8 +1001,7 @@ struct AppTests {
         Fake.pipeFails("beam: the TV doesn't answer")
         kill(first, SIGKILL)
         try await until("the end of the pipe") { !session.connected }
-        try await until("another try") { Fake.pipes().count == 2 }
-        try await until("one more") { Fake.pipes().count == 3 }
+        try await until("another try, and one more") { Fake.pipes().count >= 3 }
         try check(!session.connected, "it's connected to a TV that's gone")
         Fake.answer(volume: 12, wake: "token")
         Fake.pipeFails("")
@@ -1017,7 +1021,7 @@ struct AppTests {
         try await until("the end of that one") { !session.connected }
         shown.close()
         let last = Fake.pipes().count
-        try await Task.sleep(nanoseconds: 4_000_000_000)
+        try await Task.sleep(nanoseconds: 2_000_000_000)
         try check(Fake.pipes().count == last, "the closed window went on: \(Fake.pipes())")
         withExtendedLifetime(session) {} // or the tries would end just because nothing has it any more
     }
@@ -1039,9 +1043,10 @@ struct AppTests {
         _ = try await connected(shown)
         try check(Fake.asks() == ["asks", "asks"], "going back to the TV is asking for it: \(Fake.asks())")
         Fake.fail(1, speakers: [])
-        store.refresh()
+        try await asked(store)
         try await until("the TV's controls to go") { !store.loaded && shown.pad() == 0 }
         Fake.answer(volume: 12)
+        try await asked(store)
         _ = try await connected(shown)
         try check(Fake.asks() == ["asks", "asks", "1"], "the pipes may have the TV ask: \(Fake.asks())")
     }
@@ -1077,12 +1082,14 @@ struct AppTests {
         Fake.says(tv: off)
         Fake.pipeFails("beam: the TV doesn't answer")
         defer { Fake.pipeFails("") }
+        RemoteSession.tryAgainAfter = 1
+        defer { RemoteSession.tryAgainAfter = 3 }
         let store = try await opened(polls: false)
         let session = RemoteSession()
         session.store = store
         session.start()
         defer { session.stop() }
-        try await until("another try") { Fake.pipes().count == 2 }
+        try await until("another try") { Fake.pipes().count >= 2 }
         try check(session.turnsOn(store) && session.line(store) == "Turning the TV on…", "it says \(session.line(store))")
         Fake.says(tv: unpaired)
         try await asked(store)
@@ -1097,6 +1104,39 @@ struct AppTests {
         session.start()
         try check(!session.turnsOn(store) && session.line(store) == WhyNot.unreachable.line,
                   "of a TV that it can't turn on it says \(session.line(store))")
+        session.stop()
+
+        // A TV that isn't an LG keeps its connection as it comes on. The window doesn't say Off until the next status
+        var box = Fake.den(volume: nil, why: "off")
+        box["backend"] = "androidtv"
+        Fake.says(tv: box)
+        try await asked(store)
+        let before = Fake.statuses()
+        Fake.pipeSaysOnce([["power": "Standby"], ["power": "Active"]])
+        session.start()
+        try await until("a status as it connects, and one as the TV is on") { Fake.statuses() == before + 2 }
+        session.stop()
+
+        // One that's silent from the start is turned on too, but not if another device is there
+        for (why, turnedOn) in [("another_device", []), ("unreachable", ["tv on"])] {
+            box["reason"] = why
+            Fake.says(tv: box)
+            try await asked(store)
+            Fake.clear()
+            Fake.pipeFails("beam: the TV doesn't answer")
+            session.start()
+            try await until("two more tries") { Fake.pipes().count >= 3 }
+            try check(Fake.actions() == turnedOn && session.turnsOn(store) == !turnedOn.isEmpty,
+                      "\(why): it ran \(Fake.actions()), and says \(session.line(store))")
+            session.stop()
+            try check(session.error.isEmpty, "a closed remote still says \(session.error)")
+        }
+        Fake.turningOnFails("beam: no MAC address saved yet")
+        session.start()
+        try await until("the command to fail, and the window to say so") {
+            Fake.actions().count == 2 && !session.turnsOn(store) && session.line(store) == WhyNot.unreachable.line
+        }
+        session.stop()
     }
 
     /// An LG takes no keys from a pipe that was opened in standby once it's on, so it gets another one.
@@ -1515,6 +1555,7 @@ enum Fake {
         try? FileManager.default.removeItem(atPath: home + "/pipe-names")
         write("pipe-got", "")
         write("pipe-asks", "")
+        turningOnFails("")
         for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "pipe", "group", "change"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
@@ -1562,6 +1603,9 @@ enum Fake {
 
     /// The pipes that were opened.
     static func pipes() -> [String] { calls().filter { $0.contains("tv pipe") } }
+
+    /// How often the status was asked for.
+    static func statuses() -> Int { calls().filter { $0.contains("status --json") }.count }
 
     /// Whether each pipe may have the TV ask about this Mac: "asks", or "1" for one that may not.
     static func asks() -> [String] { read("pipe-asks").split(separator: "\n").map(String.init) }
@@ -1663,6 +1707,9 @@ enum Fake {
 
     /// The pipe ends at once from now on, saying this; "": it's the TV's again.
     static func pipeFails(_ says: String) { write("pipe-fails", says) }
+
+    /// The TV can't be turned on, and the command says this; "": it can.
+    static func turningOnFails(_ says: String) { write("on-fails", says) }
 
     /// How the next moves go: the exit code, and what's said.
     static func move(_ code: Int, _ says: String) {

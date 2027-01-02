@@ -47,8 +47,10 @@ final class RemoteSession: ObservableObject {
         return !error.isEmpty ? error : !keyError.isEmpty ? keyError : connected ? store.statusLine : "Connecting…"
     }
     /// Opening the remote turned the TV on, which takes it a while
-    func turnsOn(_ store: Store) -> Bool {
-        waking && !store.tvOn && (store.why == nil || store.why == .off || store.why == .unreachable)
+    func turnsOn(_ store: Store) -> Bool { waking && mayComeOn(store) }
+    /// One that can't be controlled for another reason isn't coming
+    private func mayComeOn(_ store: Store) -> Bool {
+        !store.tvOn && (store.why == nil || store.why == .off || store.why == .unreachable)
     }
     @Published private var waking = false
     private var wakeGiveUp: Timer?
@@ -81,6 +83,7 @@ final class RemoteSession: ObservableObject {
     private var sentText = ""
     private var wanted = false
     private var again: Timer?   // the next try, after the pipe ended by itself
+    static var tryAgainAfter: TimeInterval = 3   // the tests don't wait that long
     private var power = ""      // the TV's, as this pipe said it last
     // Whether to wake the TV is decided once per opening, on its first power report, or as the first
     // pipe ends. After that a TV turned off with the remote open stays off, and isn't woken again and again.
@@ -153,6 +156,15 @@ final class RemoteSession: ObservableObject {
         }
     }
 
+    /// An LG's pipe does it itself. A TV that it doesn't work for, such as one whose MAC address isn't saved, isn't coming.
+    private func turnOn() {
+        wakes()
+        let args = pipeArgs(["tv", "on"])
+        Task { [weak self] in
+            if await !Shell.run("beam", args).ok { self?.waking = false }
+        }
+    }
+
     /// If the TV isn't there in 40 seconds, it isn't coming (Wake-on-LAN off in its settings, say).
     private func wakes() {
         waking = true
@@ -179,6 +191,7 @@ final class RemoteSession: ObservableObject {
         wakeDecided = false
         search?.stop()
         connected = false
+        error = ""
     }
 
     /// The Store only publishes an endpoint sampled from a real status connection.
@@ -243,17 +256,16 @@ final class RemoteSession: ObservableObject {
                 // With Quick Start+ an off TV still answers; opening the remote wakes it. In
                 // Screen Off the TV is on with its panel dark (#131): that stays as it is
                 if !targetProtocol && wakeOnOpen && power != "Active" && power != "Screen Off" {
-                    Shell.fire("beam", pipeArgs(["tv", "on"]))
+                    turnOn()
                     pipe?.write("wake")
-                    wakes()
                 }
             }
             if power == "Active" || power == "Screen Off" { waking = false }
-            // An LG takes no keys from a pipe that was opened in standby, or in Screen Off, once it's on.
-            // "off" is said before there's a connection
-            if targetProtocol && power == "Active" && !["", "off", "Active"].contains(before) {
-                replace()
-                return
+            // It came on meanwhile. "off" is said before there's a connection
+            if power == "Active" && !["", "off", "Active"].contains(before) {
+                // An LG takes no keys then from a pipe that was opened in standby, or in Screen Off
+                if targetProtocol { replace(); return }
+                store?.refresh(reconcile: true)   // what it said last is that the TV is off
             }
         }
         if let k = m["keyboard"] as? Bool { tvKeyboard = k }
@@ -303,12 +315,17 @@ final class RemoteSession: ObservableObject {
         keyError = ""
         playingTitle = ""
         playingLength = 0
+        let first = !wakeDecided
         wakeDecided = true
         guard wanted else { return }
-        if code != 0 { error = reason.isEmpty ? "Lost the TV" : reason }
+        if code != 0 {
+            error = reason.isEmpty ? "Lost the TV" : reason
+            // Silent from the start: most likely off
+            if first, !targetProtocol, wakeOnOpen, let store, mayComeOn(store) { turnOn() }
+        }
         // The error stays until it's connected, so that the line doesn't change with every try
         again?.invalidate()
-        again = Timer.scheduledTimer(withTimeInterval: 3, repeats: false) { [weak self] _ in
+        again = Timer.scheduledTimer(withTimeInterval: Self.tryAgainAfter, repeats: false) { [weak self] _ in
             Task { @MainActor in self?.connect() }
         }
     }

@@ -56,6 +56,7 @@ case "$*" in
                    if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                    echo '{"checked": true, "apps": []}' ;;
   *' mute') held mute ;;
+  *'tv on') if [ -s "$HOME/on-fails" ]; then cat "$HOME/on-fails" >&2; exit 1; fi ;;
   *'tv pipe'*)
     printf '%s\n' "${BEAM_NO_PAIRING:-asks}" >> "$HOME/pipe-asks" # whether it may have the TV ask about the Mac
     trap '' TERM # it takes what it was sent last, and ends with its stdin
@@ -63,7 +64,7 @@ case "$*" in
     if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
     held pipe
     echo '{"ready": true}'
-    if [ -e "$HOME/pipe-says-once" ]; then cat "$HOME/pipe-says-once"; rm "$HOME/pipe-says-once"
+    if mv "$HOME/pipe-says-once" "$HOME/pipe-said" 2>/dev/null; then cat "$HOME/pipe-said" # only one pipe gets it
     elif [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     echo $$ > "$HOME/pipe.pid"
     exec cat >> "$HOME/pipe-got"
@@ -125,6 +126,9 @@ func TestMacFake(t *testing.T) {
 	h.Run("rimokon", "-s", "=den", "speaker", "join", "=kitchen").Want(0, "", "")
 	h.File("change-says", "den said no\n", 0o600)
 	h.Run("rimokon", "-s", "=den", "speaker", "leave").Want(1, "", "den said no\n")
+	h.Run("rimokon", "tv", "on").Want(0, "", "")
+	h.File("on-fails", "no MAC address\n", 0o600)
+	h.Run("rimokon", "tv", "on").Want(1, "", "no MAC address\n")
 	h.Run("cast", "next").Want(0, "", "")
 	h.File("cast.json", "{}\n", 0o600)
 	watch := h.Program("cast", "watch")
@@ -142,7 +146,7 @@ func TestMacFake(t *testing.T) {
 	}
 	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living move =den\n" +
 		"-t =living tv pipe --target\n-t =living tv pipe --target\n-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
-		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ncast next\n"
+		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ntv on\ntv on\ncast next\n"
 	if got := written(t, h.Path("calls")); got != want {
 		t.Errorf("it wrote down %q", got)
 	}
