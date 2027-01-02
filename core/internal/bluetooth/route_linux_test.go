@@ -488,6 +488,18 @@ func TestVolume(t *testing.T) {
 			}
 		})
 	}
+	t.Run("muted there, by the person", func(t *testing.T) { // it stays so, and that's said at once
+		w := newWorld(t, bluez.Options{Devices: with(func(d *bluez.Device) { d.Paired, d.Connected = true, true })})
+		w.sound.Run("set-default-sink", soundserver.Speakers)
+		w.sound.Run("set-sink-mute", output1, "1")
+		r := w.start(Plan{Name: "JBL Go 3"})
+		contains(t, w.step(Playing).Message, "muted")
+		r.End()
+		w.ends(r)
+		if o, _ := w.sound.Output(output1); !o.Muted {
+			t.Error("at the end it isn't muted any more")
+		}
+	})
 	t.Run("the device turns itself up", func(t *testing.T) {
 		w := newWorld(t, bluez.Options{Devices: with(paired)})
 		var up bool // once, right after its volume was set

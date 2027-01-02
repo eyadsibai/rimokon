@@ -425,8 +425,8 @@ func (r *Route) switchTo(ctx context.Context, radio *radio, d device) (now there
 	if old.sink != "" {
 		most = old.percent
 	}
-	now.muted, most = old.muted, r.loudest(most)
-	if now.percent, err = r.give(ctx, out.Name, old.sink, most, old.muted); err != nil && radio.gone(ctx, d) {
+	most = r.loudest(most)
+	if now.percent, now.muted, err = r.give(ctx, out.Name, old.sink, most, old.muted); err != nil && radio.gone(ctx, d) {
 		err = errWentAway(d)
 	}
 	r.came(&now, out.Index, most)
@@ -444,32 +444,33 @@ func (r *Route) loudest(most int) int {
 }
 
 // give makes the device's output the default one, and moves there what plays on the one before: once it's no
-// louder than most, and muted if this computer is.
-func (r *Route) give(ctx context.Context, sink, from string, most int, muted bool) (percent int, err error) {
+// louder than most, and muted if this computer is. One that the person has muted there stays so: silent says it.
+func (r *Route) give(ctx context.Context, sink, from string, most int, muted bool) (percent int, silent bool, err error) {
 	if _, err = quiet(ctx, r.sound, sink, most); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	// A device may tell its own volume right after it has connected
 	if percent, err = r.settled(ctx, sink, most); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	is, err := r.sound.Muted(ctx, sink)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	mute := muted && !is
 	if err := r.save(func(n *note) { n.Taken, n.Muted = true, n.Muted || mute }); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if mute {
 		if err := r.sound.Mute(ctx, sink, true); err != nil {
-			return 0, err
+			return 0, false, err
 		}
 	}
 	if err := take(ctx, r.sound, sink, from); err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return r.settled(ctx, sink, most) // or once it has something to play
+	percent, err = r.settled(ctx, sink, most) // or once it has something to play
+	return percent, muted || is, err
 }
 
 // settled looks at the volume again a moment later.
@@ -592,12 +593,12 @@ func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last ther
 		if err != nil {
 			continue
 		}
-		var percent int
+		percent, silent := 0, last.muted
 		most := r.loudest(last.percent)
 		if last.elsewhere = last.elsewhere || sink != rest && sink != out.Name && has(sinks, rest); last.elsewhere {
 			percent, err = quiet(ctx, r.sound, out.Name, most)
 		} else {
-			percent, err = r.give(ctx, out.Name, rest, most, last.muted)
+			percent, silent, err = r.give(ctx, out.Name, rest, most, last.muted)
 		}
 		switch {
 		case err != nil && radio.gone(ctx, d): // again
@@ -606,7 +607,7 @@ func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last ther
 		case err != nil:
 			return last, err
 		}
-		last.percent = percent
+		last.percent, last.muted = percent, silent
 		r.came(&last, out.Index, most)
 		r.plays(last)
 		return last, nil
