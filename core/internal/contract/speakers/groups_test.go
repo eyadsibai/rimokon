@@ -303,20 +303,32 @@ func TestGroups_WhatCantBe(t *testing.T) {
 		{2, usage, []string{"-s", "den", "speaker", "join", "--json"}},
 		{2, usage, []string{"-s", "den", "speaker", "leave", "kitchen"}},
 		{2, usage, []string{"-s", "den", "speaker", "group", "kitchen"}},
-		{1, "beam: pick the speaker with -s <name>\n", []string{"speaker", "group"}},
+		{2, "beam: pick the speaker with -s <name>\n", []string{"speaker", "group"}},
 		{2, "beam: no speaker called 'nosuch' (known: den, kitchen, study, arc)\n", []string{"-s", "den", "speaker", "join", "nosuch"}},
-		{1, "beam: den can't join itself\n", []string{"-s", "den", "speaker", "join", "den"}},
-		{1, "beam: study is another kind of speaker than den: only speakers of one kind play together\n", []string{"-s", "den", "speaker", "join", "study"}},
-		{1, "beam: study is another kind of speaker than arc: only speakers of one kind play together\n", []string{"-s", "arc", "speaker", "join", "study"}},
-		{1, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "group"}},
-		{1, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "join", "den"}},
-		{1, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "leave"}},
+		{2, "beam: den can't join itself\n", []string{"-s", "den", "speaker", "join", "den"}},
+		{2, "beam: study is another kind of speaker than den: only speakers of one kind play together\n", []string{"-s", "den", "speaker", "join", "study"}},
+		{2, "beam: study is another kind of speaker than arc: only speakers of one kind play together\n", []string{"-s", "arc", "speaker", "join", "study"}},
+		{2, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "group"}},
+		{2, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "join", "den"}},
+		{2, "beam: Rimokon can't group study: it groups HEOS and Sonos speakers\n", []string{"-s", "study", "speaker", "leave"}},
 	} {
 		h.Beam(c.args...).Want(c.code, "", c.err)
 	}
 	want(t, "what HEOS was asked", calls(h.heos), []string{})
 	want(t, "what the Sonos was asked", actions(h.sonos), []string{})
 	want(t, "what the MusicCast was asked", paths(h.mc), []string{})
+}
+
+// A speaker that has no address in the settings: that is said, whichever of the two it is.
+func TestGroups_NoAddress(t *testing.T) {
+	t.Parallel()
+	h := contract.New(t)
+	h.ConfigTOML(speakerTable("den", "heos", loopback) + speakerTable("bare", "heos", ""))
+	for _, words := range [][]string{{"-s", "bare", "speaker", "group"}, {"-s", "bare", "speaker", "join", "den"},
+		{"-s", "bare", "speaker", "leave"}, {"-s", "den", "speaker", "join", "bare"}, {"-s", "bare", "speaker", "mode"},
+		{"-s", "bare", "speaker", "power", "on"}} {
+		h.Beam(words...).Want(1, "", "beam: speaker 'bare' has no address; set host in its [speaker.bare] table\n")
+	}
 }
 
 // A speaker on its own in the settings has nobody to play along with.

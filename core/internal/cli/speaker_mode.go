@@ -60,7 +60,10 @@ func (b *beam) speakerMode(ctx context.Context, args []string, tvKind string, sp
 		return 2
 	}
 	cfg, ok := speakerOf(spk)
-	if !ok {
+	switch {
+	case !ok && spk != nil:
+		return b.die(hasNoAddress(spk.Value("name")))
+	case !ok:
 		return b.noModes(tvKind, cfg)
 	}
 	c, ok := b.openSpeaker(cfg)

@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 )
 
 const groupUsage = "usage: rimokon speaker group [--json] | join SPEAKER | leave"
@@ -22,7 +23,8 @@ func asksGroup(args []string) bool {
 var errGroupUsage = errors.New(groupUsage)
 
 // groupWith is the speaker that speaker join names, and why a group command can't be: all by the settings
-// alone, for the command and for rimokon explain. Its error is errGroupUsage, a config.LookupError, or words.
+// alone, for the command and for rimokon explain. Its error is errGroupUsage, a config.LookupError, an
+// exitcode.Wrong, or says that the other one has no address.
 func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (other device.SpeakerConfig, err error) {
 	join := args[0] == "join"
 	switch {
@@ -30,9 +32,9 @@ func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (
 		!join && len(args) > 1 && !(args[0] == "group" && len(args) == 2 && args[1] == "--json"):
 		return other, errGroupUsage
 	case cfg.Host == "":
-		return other, errors.New("pick the speaker with -s <name>")
+		return other, exitcode.Wrong("pick the speaker with -s <name>")
 	case device.HasSpeaker(cfg.Kind) && !device.AboutSpeaker(cfg.Kind).Groups:
-		return other, errors.New("Rimokon can't group " + or(cfg.Name, cfg.Host) + ": it groups " + groupedKinds() + " speakers")
+		return other, exitcode.Wrong("Rimokon can't group %s: it groups %s speakers", or(cfg.Name, cfg.Host), groupedKinds())
 	case !join:
 		return other, nil
 	}
@@ -46,9 +48,9 @@ func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (
 	case !ok:
 		return other, errors.New(hasNoAddress(that))
 	case this == that:
-		return other, errors.New(this + " can't join itself")
+		return other, exitcode.Wrong("%s can't join itself", this)
 	case other.Kind != cfg.Kind:
-		return other, errors.New(that + " is another kind of speaker than " + this + ": only speakers of one kind play together")
+		return other, exitcode.Wrong("%s is another kind of speaker than %s: only speakers of one kind play together", that, this)
 	}
 	return other, nil
 }
@@ -85,17 +87,16 @@ func groupMates(cfg device.SpeakerConfig, settings *config.Dict) (mates []device
 // speakerGroup is rimokon speaker group, join and leave: who plays along with a speaker, and having it play
 // along with another one, or on its own. Nothing else asks a speaker for its group.
 func (b *beam) speakerGroup(ctx context.Context, args []string, spk *config.Dict) int {
-	cfg, _ := speakerOf(spk)
+	cfg, has := speakerOf(spk)
 	with, err := groupWith(cfg, args, b.settings)
-	var lookup config.LookupError
 	switch {
 	case errors.Is(err, errGroupUsage):
 		fmt.Fprintln(b.stderr, err)
-		return 2
-	case errors.As(err, &lookup):
-		return b.notThere(err)
+		return exitcode.Mistake
+	case err != nil && spk != nil && !has:
+		return b.die(hasNoAddress(spk.Value("name")))
 	case err != nil:
-		return b.die(err.Error())
+		return b.failed(err)
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {

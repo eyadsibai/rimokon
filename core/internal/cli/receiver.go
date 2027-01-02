@@ -100,11 +100,14 @@ func (b *beam) receiverCommand(ctx context.Context, args []string, tvKind string
 		return 2
 	}
 	if spk == nil {
-		return b.die("pick the receiver with -s <name>")
+		return b.usage("pick the receiver with -s <name>")
 	}
 	cfg, ok := speakerOf(spk)
-	if !ok || !device.AboutSpeaker(cfg.Kind).NativeDB {
-		return b.die("speaker power and input need a configured denon-avr receiver")
+	switch {
+	case !ok:
+		return b.die(hasNoAddress(spk.Value("name")))
+	case !device.AboutSpeaker(cfg.Kind).NativeDB:
+		return b.usage("speaker power and input need a configured denon-avr receiver")
 	}
 	if !validReceiverAction(cfg.Kind, args) {
 		fmt.Fprintln(b.stderr, receiverUsage)

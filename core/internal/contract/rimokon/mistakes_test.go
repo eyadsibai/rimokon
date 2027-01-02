@@ -257,7 +257,24 @@ move lg nobody
 speaker
 speaker pleh
 speaker mode banana fish
+speaker power on
+speaker group
+speaker join den
+speaker leave
 -s den speaker mode banana fish
+-s den speaker power on
+-s hall speaker input TV
+-s avr speaker input banana
+-s den speaker group hall
+-s den speaker join
+-s den speaker join hall avr
+-s den speaker join nobody
+-s den speaker join den
+-s den speaker join hall
+-s den speaker leave now
+-s avr speaker group
+-s avr speaker join den
+-s avr speaker leave
 -s den mute now
 -s den vol banana
 -s den vol up down
