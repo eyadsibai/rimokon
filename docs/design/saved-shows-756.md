@@ -29,7 +29,7 @@ A TV never says that the title opened. An LG and a Roku say that they took the r
 - **An Android TV in standby.** Rimokon sends the request without turning the TV on. What a real one does isn't known.
 - **A profile choice.** An app that asks who's watching can forget the title after it. That is up to the app.
 - **The palette and Home Assistant.** A palette row can't say why a show didn't open, only that it didn't. A scene that Home Assistant starts doesn't set the app's startup volume.
-- **Recurring schedules** refuse `show`. They take only a short list of actions for when nobody is there.
+- **Recurring schedules and activities** refuse `show`. Both take only a short list of actions: a schedule because nobody is there, and an activity because it has to put everything back.
 - **A Chromecast** plays a YouTube video with `rimokon youtube`. It has no app buttons, and so no shows.
 
 ## As it was built

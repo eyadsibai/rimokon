@@ -616,7 +616,7 @@ Use `app NAME`, `input ID`, absolute `vol N`, `mute`, `unmute`,
 as the scene itself would wake it, and `wait-tv` right after says how long to wait.
 Audio goes to the named linked speaker by default. Use `tv vol N` or `tv mute`
 for the TV itself. Choose one app or input. Set each property once.
-Nested scenes, text, links, keys and launching arbitrary programs are refused.
+Nested scenes, saved shows, text, links, keys and launching arbitrary programs are refused.
 
 **Stopping.** Run `rimokon -t =den activity stop`. Rimokon checks each
 setting again in reverse order. If the activity opened a film app and
