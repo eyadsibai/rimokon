@@ -308,7 +308,7 @@ func dialErr(err error) error {
 	var he ws.HandshakeError
 	var ue *url.Error
 	switch {
-	case errors.Is(err, errNewMAC), errors.Is(err, errNewMACGiven), errors.Is(err, errDoesntSay):
+	case stayedHere(err):
 		return err
 	case errors.Is(err, ws.ErrBadURL) || errors.As(err, &ue): // never the URL, which holds the token
 		return &remoteErr{device.ErrCantDo, "the TV's address isn't one Rimokon can connect to"}

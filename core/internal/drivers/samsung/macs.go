@@ -2,6 +2,7 @@ package samsung
 
 import (
 	"context"
+	"errors"
 	"net"
 	"slices"
 	"time"
@@ -36,6 +37,11 @@ var (
 )
 
 const newMAC = "something answers at the TV's address with a MAC address that isn't known for the TV, so the pairing token wasn't sent. "
+
+// stayedHere says whether err is that the token wasn't sent to what's at the TV's address, and may be the TV.
+func stayedHere(err error) bool {
+	return errors.Is(err, errNewMAC) || errors.Is(err, errNewMACGiven) || errors.Is(err, errDoesntSay)
+}
 
 // lookFirst is an error that has the TV looked for elsewhere before it's said.
 type lookFirst struct{ error }

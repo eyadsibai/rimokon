@@ -89,7 +89,7 @@ func (s *session) Apps(ctx context.Context) ([]device.App, error) {
 // FallbackApps are the apps Rimokon knows Samsung IDs for, each ID in turn (device.FallbackApps).
 func (s *session) FallbackApps(err error) ([]device.App, bool) {
 	var re *remoteErr
-	if !errors.Is(err, device.ErrUnsupported) && !errors.As(err, &re) {
+	if !errors.Is(err, device.ErrUnsupported) && !errors.As(err, &re) && !stayedHere(err) {
 		return nil, false
 	}
 	var out []device.App
