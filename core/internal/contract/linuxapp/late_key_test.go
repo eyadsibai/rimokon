@@ -4,6 +4,7 @@ package linuxapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -70,10 +71,9 @@ func (s *smoke) wantPresses(presses ...string) {
 func TestRemotesCommandsKnowWhatIsAPress(t *testing.T) {
 	t.Parallel()
 	s := newHand(t, "")
-	s.write("status.json", `{"tv":{"id":"living_room","backend":"cec","can_level":false,"reachable":true,"on":true},"speaker":{},"screen":{},`+
-		`"setup":{"configured":true},"scenes":[],"tvs":[{"id":"living_room","kind":"cec","host":"auto"}]}`, 0600)
+	s.write("status.json", statusOf("androidtv", true), 0600)
 	s.open()
-	s.does("down PLUS;up PLUS") // a step: this TV has no level
+	s.does("down PLUS;up PLUS") // a step: this TV hasn't said its level yet
 	s.wantPresses("vol up")
 	s.does("down M;up M")
 	s.wantPresses("vol up", "mute")
@@ -86,6 +86,36 @@ func TestRemotesCommandsKnowWhatIsAPress(t *testing.T) {
 	s.call("testVolume", "22")
 	s.until("the level", func() bool { return strings.Contains(s.calls(), " vol 22\n") })
 	s.wantPresses("vol up", "mute", "tv ff")
+	s.quit()
+}
+
+// statusOf is a TV that hasn't said its level, if it has one.
+func statusOf(kind string, level bool) string {
+	return fmt.Sprintf(`{"tv":{"id":"living_room","backend":%[1]q,"can_level":%[2]t,"reachable":true,"on":true},"speaker":{},"screen":{},`+
+		`"setup":{"configured":true},"scenes":[],"tvs":[{"id":"living_room","kind":%[1]q,"host":"192.0.2.10"}]}`, kind, level)
+}
+
+// A TV without a level takes the volume as keys, in order with the others, over the connection that the window has. A command
+// of its own would find an HDMI-CEC adapter in use for seconds after each key, and come too late. Without a connection it's
+// a command all the same.
+func TestWithoutALevelTheVolumeIsKeys(t *testing.T) {
+	t.Parallel()
+	s := newHand(t, "")
+	s.write("status.json", statusOf("cec", false), 0600)
+	s.open()
+	s.does("down UP;up UP;down PLUS;up PLUS;down MINUS;up MINUS;down M;up M;icon;down DOWN;up DOWN")
+	s.wants("the volume between two keys", "key UP", "key VOLUMEUP", "key VOLUMEDOWN", "key MUTE", "key MUTE", "key DOWN")
+	s.does("down PLUS;again PLUS;again PLUS;again PLUS")
+	s.holds("key VOLUMEUP", 3)
+	s.does("up EQUAL") // Shift was let go first
+	s.repeated("+ held", "key VOLUMEUP")
+	commands := func() []string { return regexp.MustCompile(`(?m) (vol .*|mute|unmute)$`).FindAllString(s.calls(), -1) }
+	if ran := commands(); ran != nil {
+		t.Errorf("commands of their own: %q", ran)
+	}
+	s.write("no-pipe", "", 0600)
+	s.endPipe()
+	s.until("a step without a connection", func() bool { s.does("down MINUS;up MINUS"); return slices.Contains(commands(), " vol down") })
 	s.quit()
 }
 

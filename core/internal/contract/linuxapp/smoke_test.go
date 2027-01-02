@@ -54,6 +54,7 @@ case "$*" in
   *"apps --json"*) if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                   echo '{"apps":[{"id":"netflix","label":"Netflix","available":true}],"checked":true}' ;;
   "tv pipe")
+    if [ -e "$HOME/no-pipe" ]; then exit 1; fi
     echo '{"ready":true,"pad":"pointer"}'
     if [ -e "$HOME/power-$tv" ]; then printf '{"power":"%s"}\n' "$(cat "$HOME/power-$tv")"; else echo '{"power":"Active"}'; fi
     if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi

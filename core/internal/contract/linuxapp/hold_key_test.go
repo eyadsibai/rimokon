@@ -65,9 +65,17 @@ func newHand(t *testing.T, ready string) *hand {
     }
     return null
   }
+  function testVolumeIcon(item) {
+    if (item.iconText === volumeGlyph) return item
+    for (let i = 0; i < item.children.length; i++) {
+      let found = testVolumeIcon(item.children[i])
+      if (found) return found
+    }
+    return null
+  }
   // One thing after the other, with no time in between: "down RIGHT;up RIGHT" is a tap
   function testHand(moves) {
-    let keys = { UP: Qt.Key_Up, DOWN: Qt.Key_Down, LEFT: Qt.Key_Left, RIGHT: Qt.Key_Right, ENTER: Qt.Key_Return, BACK: Qt.Key_Backspace,
+    let keys = { MINUS: Qt.Key_Minus, EQUAL: Qt.Key_Equal, UP: Qt.Key_Up, DOWN: Qt.Key_Down, LEFT: Qt.Key_Left, RIGHT: Qt.Key_Right, ENTER: Qt.Key_Return, BACK: Qt.Key_Backspace,
                  HOME: Qt.Key_Home, H: Qt.Key_H, M: Qt.Key_M, P: Qt.Key_P, C: Qt.Key_C, I: Qt.Key_I, SPACE: Qt.Key_Space, PLUS: Qt.Key_Plus,
                  ESC: Qt.Key_Escape }
     let texts = { SPACE: " ", PLUS: "+", ENTER: "\r", H: "h", M: "m", P: "p", C: "c", I: "i" }
@@ -80,6 +88,7 @@ func newHand(t *testing.T, ready string) *hand {
       else if (what === "off") testEvent.mouseMove(button, button.width / 2, -3 * button.height, 0, left, Qt.NoModifier)
       else if (what === "lift") testEvent.mouseRelease(button, button.width / 2, button.height / 2, left, Qt.NoModifier, 0)
       else if (what === "liftoff") testEvent.mouseRelease(button, button.width / 2, -3 * button.height, left, Qt.NoModifier, 0)
+      else if (what === "icon") testVolumeIcon(scope).clicked()
       else if (what === "type") typeBox.forceActiveFocus()
       else if (what === "leave") leaveTextBox()
       else if (what === "help") toggleHelp()
@@ -131,6 +140,22 @@ func (s *hand) sent() []string {
 		return nil
 	}
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+}
+
+// endPipe ends the connection to the TV.
+func (s *hand) endPipe() {
+	s.t.Helper()
+	pid, err := os.ReadFile(filepath.Join(s.home, "pipe-living_room"))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(pid)))
+	if err == nil {
+		err = syscall.Kill(n, syscall.SIGTERM)
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
 }
 
 // holds waits until the TV was sent this line at least so often since the last look.
@@ -317,17 +342,7 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 
 			// The connection goes, and there's another before the key is let go
 			begins("down")
-			pid, err := os.ReadFile(filepath.Join(s.home, "pipe-living_room"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			n, err := strconv.Atoi(strings.TrimSpace(string(pid)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := syscall.Kill(n, syscall.SIGTERM); err != nil {
-				t.Fatal(err)
-			}
+			s.endPipe()
 			s.waitFor("no connection", func(state appState) bool { return !state.Connected })
 			s.read = len(s.sent())
 			s.waitFor("another connection", func(state appState) bool { return state.Connected })

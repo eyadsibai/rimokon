@@ -258,6 +258,15 @@ FloatingWindow {
   }
   function key(name) { light(name); send("key " + name) }
 
+  // A TV without a level to set (HDMI-CEC, Roku) takes the volume as keys, from the keyboard as from the buttons below.
+  // A command of its own would wait for an HDMI-CEC adapter, which this connection keeps for seconds after each key.
+  readonly property bool volumeKeys: !svc.volumeLevel && pipe.running && !pipe.rebinding
+  function stepVolume(up, going) {
+    if (!volumeKeys) svc.nudgeVolume(up ? 5 : -5, going)
+    else if (!going) press(up ? "VOLUMEUP" : "VOLUMEDOWN", "volume")
+  }
+  function toggleMute() { if (volumeKeys) key("MUTE"); else svc.toggleMute() }
+
   // Holding a key, as the Mac's Remote does (#189). Where the TV takes a long press of it (holdKeys,
   // as the pipe says), it's held down on the TV, and let go here; let go sooner, it was a tap. Any
   // other key goes as it's pressed, and an arrow or a volume key again and again while it's held:
@@ -401,7 +410,11 @@ FloatingWindow {
 
       // Keys while no text box has focus act like the remote.
       Keys.onPressed: function(event) { keyDown(event) }
-      Keys.onReleased: function(event) { if (!event.isAutoRepeat) win.letGo(event.key) }
+      Keys.onReleased: function(event) {
+        if (event.isAutoRepeat) return
+        win.letGo(event.key)
+        win.letGo("volume")   // any key's release: + comes up as = once Shift is let go
+      }
       // The keyboard's own repeats would come too fast for a TV, and power, mute or play would flip
       // back and forth: only the volume, letters deleted and the list of results follow them
       function repeats(event) {
@@ -432,9 +445,9 @@ FloatingWindow {
           return
         }
         if (event.text === "p") { pipe.togglePower(); event.accepted = true; return }
-        if (event.text === "m") { win.svc.toggleMute(); event.accepted = true; return }
-        if (event.text === "+" || event.text === "=") { win.svc.nudgeVolume(5, event.isAutoRepeat); event.accepted = true; return }
-        if (event.text === "-") { win.svc.nudgeVolume(-5, event.isAutoRepeat); event.accepted = true; return }
+        if (event.text === "m") { win.toggleMute(); event.accepted = true; return }
+        if (event.text === "+" || event.text === "=") { win.stepVolume(true, event.isAutoRepeat); event.accepted = true; return }
+        if (event.text === "-") { win.stepVolume(false, event.isAutoRepeat); event.accepted = true; return }
         if (win.tab === "cast") {
           if (event.text === "/" || event.text === "t") { videoSearch.forceActiveFocus(); event.accepted = true }
           return
@@ -525,7 +538,7 @@ FloatingWindow {
             foreground: win.foreground
             fontFamily: win.fontFamily
             Layout.alignment: Qt.AlignVCenter
-            onClicked: win.svc.toggleMute()
+            onClicked: win.toggleMute()
           }
           LevelSlider {
             id: volumeSlider
