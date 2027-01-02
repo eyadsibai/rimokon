@@ -358,7 +358,7 @@ func TestAnotherAppOverAPausedVideo(t *testing.T) {
 }
 
 // A TV may still report our paused video for a while after somebody opened another app.
-// A group command during that time is for the other TVs alone.
+// A group command during that time is for the other TVs alone. It does as they do once our video is in front again.
 func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
 	w, to := newWall(t, "den lg", "kitchen lg")
 	rooms := w.rooms("den", "kitchen")
@@ -380,6 +380,26 @@ func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
 			t.Error("play went to the app that replaced ours")
 		}
 	})
+	w.put(func() { r.app = "youtube.leanback.v4" })
+	w.states("den playing", "kitchen playing")
+}
+
+// A pause that comes while its app still loads the video is made once that plays there: else it would play on by itself.
+func TestAPauseWaitsForAnAppThatLoads(t *testing.T) {
+	w, to := newWall(t, "den lg", "kitchen lg")
+	r, beam := w.rooms("den", "kitchen")["den"], w.finder.beam
+	w.finder.beam = func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
+		if name == "den" && slices.Contains(args, "youtube") {
+			defer w.put(func() { r.video = nil })
+		}
+		return beam(ctx, name, stdin, wait, args...)
+	}
+	w.do("play", to, aYouTubeLink)
+	w.says("den", appIdle)
+	w.do("pause", nil)
+	w.states("den playing", "kitchen paused")
+	w.put(func() { r.shows(ourVideo, "playing", 0) })
+	w.states("den paused", "kitchen paused")
 }
 
 // An app that's open but never plays the video says so, and counts as done with after a while.
@@ -735,7 +755,8 @@ func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
 		}
 		w.do("play", to, aYouTubeLink)
 		w.states("den playing")
-		w.until("its first look", func() (is bool) { w.put(func() { is = r.looks > 0 }); return is })
+		// (it has been asked once before it got the link)
+		w.until("its first look", func() (is bool) { w.put(func() { is = r.looks > 1 }); return is })
 		if on.tells {
 			w.until("its place", func() bool { return text(w.Status().State.Get("leader")) == "den" })
 		}
