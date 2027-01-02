@@ -248,6 +248,22 @@ func TestATVThatStaysAsItWas(t *testing.T) {
 	}
 }
 
+// One that leaves the network as it goes to sleep can't say that it sleeps. It took the key.
+func TestOffLeavesTheNetwork(t *testing.T) {
+	waits(t, &statusAnswer, 300*time.Millisecond)
+	tv := newTV(t, nil, nil).pair()
+	for _, leaves := range []string{"closed", "silent"} {
+		tv.set(map[string]any{"leaves": leaves, "power": "Awake", "clear": true})
+		began := time.Now()
+		if err := tv.connect().Power(t.Context(), false); err != nil || time.Since(began) > 10*time.Second {
+			t.Errorf("%s: %v, after %v", leaves, err, time.Since(began))
+		}
+		if s := tv.State(); s.Power != "Asleep" || !slices.Equal(s.Keys, []int{sleepKey}) {
+			t.Errorf("%s: %s by %v", leaves, s.Power, s.Keys)
+		}
+	}
+}
+
 // The screensaver ends by Wake, with no Home after it: a stick's TV is on then, and the app stays.
 func TestWakeEndsTheScreensaver(t *testing.T) {
 	tv := newTV(t, map[string]any{"power": "Dreaming", "app": "com.netflix.ninja"}, nil).pair()

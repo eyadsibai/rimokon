@@ -168,6 +168,9 @@ func TestPower(t *testing.T) {
 		h.set(map[string]any{"clear": true})
 		h.Run("rimokon", "on").WantMatch(0, `the Fire TV is on already \(.*key HOME\)\n`, "")
 		h.keys()
+		h.set(map[string]any{"leaves": "closed"}) // it's off the network as well
+		h.did("off")
+		h.keys(223)
 	})
 }
 

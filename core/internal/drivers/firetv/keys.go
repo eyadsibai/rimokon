@@ -169,31 +169,35 @@ func (s *session) Power(ctx context.Context, on bool) error {
 		_, err := s.wake(ctx)
 		return err
 	}
-	now, err := s.awake(ctx)
+	now, err := s.awake(ctx, commandWait)
 	if err != nil || !now.on() {
 		return err
 	}
 	if err := s.send(ctx, sleepKey); err != nil {
 		return err
 	}
-	return s.untilOn(ctx, false)
+	// It took the key. One that says nothing more has left the network as it went to sleep
+	if err := s.untilOn(ctx, false, statusAnswer); !errors.Is(err, device.ErrUnreachable) && !errors.Is(err, device.ErrNoAnswer) {
+		return err
+	}
+	return nil
 }
 
 // wake turns on a TV that sleeps, or ends its screensaver, and says whether it had to. Home comes after that: with it a
 // stick turns on the TV that it's plugged into as well (HDMI-CEC).
 func (s *session) wake(ctx context.Context) (slept bool, err error) {
-	now, err := s.awake(ctx)
+	now, err := s.awake(ctx, commandWait)
 	if err != nil || now.power == "Awake" {
 		return false, err
 	}
 	if err := s.send(ctx, wakeKey); err != nil || now.on() {
 		return true, err
 	}
-	if err := s.untilOn(ctx, true); errors.Is(err, errNotYet) {
+	if err := s.untilOn(ctx, true, commandWait); errors.Is(err, errNotYet) {
 		if err := s.also(ctx, powerKey); err != nil {
 			return true, err
 		}
-		if err := s.untilOn(ctx, true); err != nil {
+		if err := s.untilOn(ctx, true, commandWait); err != nil {
 			return true, err
 		}
 	} else if err != nil {
@@ -205,10 +209,10 @@ func (s *session) wake(ctx context.Context) (slept bool, err error) {
 // errNotYet is a TV that answers, and isn't as its key should have made it.
 var errNotYet = errors.New("the TV stayed as it was")
 
-// untilOn waits for the TV to be on, or off.
-func (s *session) untilOn(ctx context.Context, on bool) error {
+// untilOn waits for the TV to be on, or off. It has as long as wait for each answer.
+func (s *session) untilOn(ctx context.Context, on bool, wait time.Duration) error {
 	for range 10 {
-		now, err := s.awake(ctx)
+		now, err := s.awake(ctx, wait)
 		if err != nil || now.on() == on {
 			return err
 		}

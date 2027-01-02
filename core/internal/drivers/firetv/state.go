@@ -6,6 +6,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
@@ -80,9 +81,9 @@ func stateFrom(power, app, sounds, playing string) (state, error) {
 	return st, nil
 }
 
-// awake asks whether the TV is on.
-func (s *session) awake(ctx context.Context) (state, error) {
-	r, err := s.ask(ctx, powerLine, commandWait)
+// awake asks whether the TV is on. It has as long as wait to say it.
+func (s *session) awake(ctx context.Context, wait time.Duration) (state, error) {
+	r, err := s.ask(ctx, powerLine, wait)
 	if err != nil {
 		return state{}, err
 	}

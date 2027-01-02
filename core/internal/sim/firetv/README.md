@@ -2,7 +2,7 @@
 
 A simulated Fire TV with "ADB Debugging" on, for testing Rimokon's Fire TV support ([#15](https://github.com/eyadsibai/rimokon/issues/15)) without one. It speaks the device's side of ADB over TCP, on a loopback address only. Nothing shipped uses it, and it never runs anything on this computer.
 
-`Start(Options{})` is a Fire TV Stick with Fire OS 7 on port 5555. `Set` changes what it is (`fire_os` 5, 6, 7, 8 or 14, `kind` "stick" or "set"), how it is (`power`, `app`, `volume`, `playing`) and how it behaves (`prompt`, `debugging`, `slow_ms`, `breaks`, `missing`, `ignores`, `hold`). `State` gives all that, and what was done to it. `sim.go` has every name. What the TV was asked and doesn't know is in `State().Unknown`: a test wants that to be empty.
+`Start(Options{})` is a Fire TV Stick with Fire OS 7 on port 5555. `Set` changes what it is (`fire_os` 5, 6, 7, 8 or 14, `kind` "stick" or "set"), how it is (`power`, `app`, `volume`, `playing`) and how it behaves (`prompt`, `debugging`, `slow_ms`, `breaks`, `leaves`, `missing`, `ignores`, `hold`). `State` gives all that, and what was done to it. `sim.go` has every name. What the TV was asked and doesn't know is in `State().Unknown`: a test wants that to be empty.
 
 ## Where its answers are from
 
@@ -24,7 +24,7 @@ It has no input to a command, no USB, no wireless debugging over TLS (it only sa
 
 A device with Vega OS (`vega`) is made up: a shell where none of Android's commands is there.
 
-Only a real Fire TV can tell: what its own launcher is called and does, whether a set's speaker is called "speaker", how loud its steps are, whether it stays reachable while it sleeps, and how long each command takes.
+Only a real Fire TV can tell: what its own launcher is called and does, whether a set's speaker is called "speaker", how loud its steps are, whether it stays reachable while it sleeps (`leaves` is for either), and how long each command takes.
 
 ## Tests
 

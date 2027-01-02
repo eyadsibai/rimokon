@@ -114,6 +114,7 @@ type TV struct {
 	TLS         bool     `json:"tls"`          // the port is "Wireless debugging"'s, which wants TLS
 	SlowMS      int      `json:"slow_ms"`      // what each command takes
 	Breaks      string   `json:"breaks"`       // the next command's output: "half" is cut, and the TV is silent; "gone" ends the connection there
+	Leaves      string   `json:"leaves"`       // it's off the network while it sleeps: "closed" ends a connection that asks it something, "silent" gives no answer
 	Missing     []string `json:"missing"`      // commands that fail, by how they start ("dumpsys audio")
 	Ignores     []int    `json:"ignores"`      // keys that do nothing
 	NoPicture   bool     `json:"no_picture"`   // screencap says an error, not a picture
@@ -183,6 +184,8 @@ func (tv *TV) check() error {
 		return fmt.Errorf("prompt is one of %s", strings.Join(prompts, ", "))
 	case !slices.Contains([]string{"", "half", "gone"}, tv.Breaks):
 		return errors.New(`breaks is one of "", half, gone`)
+	case !slices.Contains([]string{"", "closed", "silent"}, tv.Leaves):
+		return errors.New(`leaves is one of "", closed, silent`)
 	case tv.Volume < 0 || tv.MaxLoud < 1 || tv.Volume > tv.MaxLoud || tv.OtherLoud < 0 || tv.OtherLoud > 100:
 		return errors.New("volume is from 0 to max_volume, and other_volume from 0 to 100")
 	}
