@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -20,7 +21,7 @@ import (
 // of them comes once it answers again (#760).
 func TestPressesNeverComeLate(t *testing.T) {
 	const isnt = "The TV isn't answering"
-	for _, kind := range []string{"lg", "samsung", "roku"} {
+	for _, kind := range []string{"lg", "samsung", "roku", "androidtv"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			w := newRemote(t)
@@ -47,6 +48,14 @@ func TestPressesNeverComeLate(t *testing.T) {
 				must(t, err)
 				r.Body.Close()
 				where, did = fmt.Sprintf("host='%s'\napi_port=%d\n", sim.Host(), sim.Port()), func() []string { return sim.State().Keys }
+			case "androidtv":
+				sim, at := w.androidTV(g)
+				where, did = at, func() (keys []string) {
+					for _, k := range sim.State().Keys {
+						keys = append(keys, strings.Replace(fmt.Sprint(k.Code), "20", "DOWN", 1))
+					}
+					return keys
+				}
 			}
 			t.Cleanup(g.Release)
 			w.ConfigTOML("default='living'\n[tv.living]\nkind='" + kind + "'\n" + where)
@@ -65,6 +74,9 @@ func TestPressesNeverComeLate(t *testing.T) {
 				time.Sleep(500 * time.Millisecond) // an LG that answered just now isn't asked again
 				before := did()
 				g.Hold(simkit.Both)
+				if kind == "androidtv" { // it isn't asked before a key whether it still answers, so its connection is lost too
+					g.Drop()
+				}
 				began := time.Now()
 				told := make(chan object, len(presses))
 				for _, press := range presses {
