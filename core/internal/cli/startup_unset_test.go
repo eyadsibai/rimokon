@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
 // oddTV has a startup volume of 20 for an app, and its own way with a volume. It opens every app.
@@ -133,6 +134,9 @@ func TestAnAppOpensWithoutItsStartupVolume(t *testing.T) {
 			}
 			if tried := opens || c.launched != nil; (s.opened == 1) != tried {
 				t.Errorf("opened %d times", s.opened)
+			}
+			if log, _ := os.ReadFile(rimokonlog.Path()); c.said != "" && !strings.Contains(string(log), " rimokon WARN [") {
+				t.Errorf("the log has %q, want a line of rimokon's", log)
 			}
 		})
 	}

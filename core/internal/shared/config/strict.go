@@ -84,9 +84,8 @@ func firstNotPlain(text string, values map[string]string) (int, string) {
 	return -1, ""
 }
 
-// linesAsRead are a settings file's lines: \r\n and \r end one too, as where the settings are
-// read (ParseSettings), and as the bash beam's Python read them. A change splits them the
-// same way (textLines).
+// linesAsRead treats CRLF and a lone CR as line endings. Reading and editing must agree
+// on where each setting ends.
 func linesAsRead(text string) []string {
 	return strings.Split(strings.ReplaceAll(strings.ReplaceAll(text, "\r\n", "\n"), "\r", "\n"), "\n")
 }

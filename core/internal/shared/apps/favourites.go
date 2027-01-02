@@ -11,8 +11,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-// The favourites (apps in config.toml), which of them a TV can open, and what to call the app on its
-// screen: beam apps and the status's app_name. tvapps.py's, which this replaced.
+// These helpers check which favourites the TV can open and name the app on screen.
 
 // DefaultFavourites are the favourites when BEAM_APPS is unset or empty.
 var DefaultFavourites = []string{"Netflix", "YouTube", "Prime Video", "Plex"}
@@ -44,7 +43,7 @@ func NormalizeFavourites(names []string) []string {
 // Listed is an app as a TV lists it.
 type Listed struct{ ID, Name string }
 
-// Python's \w (a letter or number of any script, or _) and \d (a decimal digit of any script)
+// Match letters and numbers in any script. A numeric ID uses only decimal digits.
 var (
 	packageRE = lazy.Pattern(`^[A-Za-z][\p{L}\p{N}_]*(\.[\p{L}\p{N}_-]+)+$`)
 	idRE      = lazy.Pattern(`^\p{Nd}{9,}$`)
@@ -58,10 +57,9 @@ func LooksLikePackage(name string) bool { return packageRE.MatchString(name) }
 // than an app's name.
 func LooksLikeID(name string) bool { return LooksLikePackage(name) || idRE.MatchString(name) }
 
-// Match is the app in a TV's list that name means: one of ids (Beam's IDs for it, in the
-// order given), then one with the same title or ID, then one whose title or ID has the name
-// in it, so long as that isn't another app Beam knows when name is one too (YouTube Music
-// for YouTube). ok is false when there's none.
+// Match checks the known IDs in order, then tries an exact title or ID and finally a
+// partial match. Do not let a partial match open another known app, such as YouTube
+// Music for YouTube. If nothing matches, ok is false.
 func Match(name string, listed []Listed, ids []string) (hit Listed, ok bool) {
 	app := Find(name)
 	wants := map[string]bool{}
@@ -110,10 +108,9 @@ type TV struct {
 	MissingList string // supplied by drivers that require proof of installation
 }
 
-// Check is beam apps --json, {"tv", "kind", "checked", "apps": [...]}: each favourite with
-// the ID beam app takes to open it, its label, and whether the TV can. listed is the TV's
-// own list of its apps (an LG or a Samsung TV's), nil when there's none; checked is false
-// when that list is an old one, or none, so what Beam knows of the apps stands in for it.
+// Check reports each favourite's ID, label and whether the TV can open it. The TV's
+// own list may be missing or stale. For those TVs, fall back to known apps and
+// mark the result as unchecked.
 func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 	kind, tvName, missing := "", "", ""
 	if tv != nil {
@@ -169,12 +166,12 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 			} else {
 				row.Set("reason", "not installed on the TV")
 			}
-		case kind == "samsung": // the TV won't list its apps: the IDs Beam knows
+		case kind == "samsung": // Use the built-in IDs when the TV cannot list apps.
 			switch {
 			case app != nil && contains(app.Samsung, name): // one of its IDs, by itself: that one
 				can(name)
 			case app != nil && len(app.Samsung) > 0:
-				can(app.Label) // beam app tries each of its IDs
+				can(app.Label) // Try each ID.
 			case LooksLikeID(name):
 				can(name)
 			default:
@@ -182,7 +179,7 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 			}
 		case missing != "":
 			row.Set("reason", missing)
-		case kind == "lg": // the TV didn't answer and nothing is saved: the names Beam knows
+		case kind == "lg": // Use the built-in labels when the TV has no saved list and does not answer.
 			switch {
 			case app != nil && len(app.LG) > 0:
 				can(app.LG[0])
@@ -194,7 +191,7 @@ func Check(names []string, tv *TV, listed []Listed, checked bool) *py.Object {
 		default:
 			row.Set("reason", "unknown kind of TV "+py.Repr(kind))
 		}
-		// One button an app: the same ID, or the same app Beam knows under two of its IDs
+		// Give each app one button, even if the TV lists it with two IDs.
 		if row.Get("available") == true {
 			for i, r := range rows {
 				if r.Get("available") == true && (r.Get("id") == row.Get("id") || app != nil && known[i] == app) {
@@ -230,7 +227,7 @@ var BuiltIn = map[string][2]string{
 	"com.webos.app.dlnadmr":        {"casting", "Casting"},
 }
 
-// screenNames are the IDs of the apps Beam knows, with their labels.
+// screenNames maps known app IDs to their labels.
 var screenNames = sync.OnceValue(func() map[string]string {
 	names := map[string]string{"plex": "Plex", "shahid": "Shahid"}
 	for _, a := range Catalog {
@@ -275,7 +272,7 @@ func ScreenName(appID string) (name, builtin string) {
 	return upper(r) + last[size:], ""
 }
 
-// upper is str.upper of one character: its full uppercase (ß is SS), where Go's is one rune.
+// upper returns the full uppercase spelling of a character, so ß becomes SS.
 func upper(r rune) string {
 	if u, ok := fullUpper[r]; ok {
 		return u
@@ -284,7 +281,7 @@ func upper(r rune) string {
 }
 
 // fullUpper records the unconditional multi-rune uppercase mappings in Unicode's
-// SpecialCasing data, as used by Python's str.upper.
+// SpecialCasing data.
 var fullUpper = map[rune]string{
 	'ß': "SS", 'ŉ': "ʼN", 'ǰ': "J̌", 'ΐ': "Ϊ́",
 	'ΰ': "Ϋ́", 'և': "ԵՒ", 'ẖ': "H̱", 'ẗ': "T̈",

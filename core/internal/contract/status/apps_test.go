@@ -138,7 +138,7 @@ func TestApps_OtherKinds(t *testing.T) {
 }
 
 func TestApps_AGoogleCastDevice(t *testing.T) {
-	// The bash beam called it an unknown kind of TV; part A5 put that right: Beam knows the kind
+	// The device is recognized even though it cannot open apps.
 	h := newApps(t)
 	if got, want := h.reasons("kitchen"), three("a Google Cast device can't open apps"); !slices.Equal(got, want) {
 		t.Errorf("%q, want %q", got, want)

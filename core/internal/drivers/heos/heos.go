@@ -1,7 +1,5 @@
-// Package heos is Beam's driver for a Denon or Marantz HEOS speaker: its volume, its mute
-// and what it plays, over the HEOS CLI (a line of text a command, TCP port 1255). It is
-// a port of the HEOS half of speaker.py, the Python Beam had for it, and says what that said
-// byte for byte.
+// Package heos reads playback status and controls volume and mute on Denon and Marantz speakers. The
+// HEOS CLI takes one command per line over TCP port 1255.
 //
 //	Denon/Sound United, "HEOS CLI Protocol Specification", version 1.10 (2017-11-20):
 //	sections 3.1-3.2 for the format, 4.2.1 get_players, 4.2.3 get_play_state,
@@ -228,8 +226,8 @@ func (s *Speaker) Mute(ctx context.Context, on bool) error {
 	})
 }
 
-// Status is the volume, the mute and the play state, all asked on one connection: when
-// one fails there's no status at all, as with speaker.py.
+// Status gets volume, mute and playback state over one connection. If any request fails, discard the
+// partial status.
 func (s *Speaker) Status(ctx context.Context) (device.SpeakerStatus, error) {
 	var st device.SpeakerStatus
 	err := s.player(ctx, func(c *conn, pid string) (err error) {

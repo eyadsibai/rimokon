@@ -2,9 +2,7 @@
 
 package androidtv
 
-// What Android TV can't do, what the TV reports as an error, and where beam differs from the
-// Python androidtv on purpose (docs/go-redesign.md), each test saying what androidtv did; and
-// what's never logged.
+// These tests check refusals, device identity and which details of a failed request stay private.
 
 import (
 	"os"
@@ -21,8 +19,7 @@ import (
 
 // ---------- what Android TV can't do ----------
 
-// cant checks beam <args> says what Android TV can't do as beam says what any TV can't, with
-// exit 2 (androidtv said why, with exit 1), whichever beam does it, the TV and adb untouched.
+// cant checks that unsupported commands exit 2 without contacting the TV or adb.
 func (h *home) cant(what string, args ...string) {
 	h.t.Helper()
 	h.Beam(args...).Want(2, "", "beam: the living (androidtv) can't "+what+"\n")
@@ -52,14 +49,12 @@ func TestCant_Unknown(t *testing.T) {
 
 // ---------- what the TV reports as an error ----------
 //
-// androidtv printed it as androidtvremote2 logs it: the request the TV refused, whole. That
-// can carry a link, or what was typed. beam says "the TV reported an error" with the field
-// names only (#100, section 3).
+// Links can carry tokens. Report only the field names in a refused request (#100).
 
 const refusedText = "beam: the TV reported an error (it refused remote_ime_batch_edit)\n"
 
 func TestLeaks_AKeyTheTVRefuses(t *testing.T) {
-	// (said once the command is done, as androidtv did; the key goes out all the same)
+	// A refusal can arrive after the key was sent.
 	h := newTV(t)
 	h.sim.Set(to{"refuse_keys": true})
 	h.Beam("key", "up").Want(0, "", errf("the TV reported an error (it refused remote_key_inject)"))
@@ -76,8 +71,7 @@ func TestLeaks_ALinkTheTVRefusesTwice(t *testing.T) {
 }
 
 func TestLeaks_ARefusedLinkIsntQuoted(t *testing.T) {
-	// androidtv's app (unlike open) named the link it couldn't open, a token and all: beam says
-	// "the link", as open does (a package it names)
+	// A link can contain a token. The error may name the app but must keep the link private.
 	h := newTV(t)
 	h.sim.Set(to{"refuse_link": 1})
 	h.Beam("app", tokenLink).Want(1, "", errf("the TV couldn't open the link"))
@@ -112,13 +106,12 @@ func TestLeaks_TextTheTVRefusesInThePipe(t *testing.T) {
 	h.input("text my secret words\n").Beam("tv", "pipe").WantMatch(0, `(?s).*`, regexp.QuoteMeta(refusedText))
 }
 
-// ---------- where beam differs from androidtv on purpose ----------
+// Device identity and pairing
 
 const otherMAC = "02:00:00:00:00:99" // a MAC address no TV here has
 
 func TestDifferences_ADifferentDeviceAtTheAddress(t *testing.T) {
-	// beam checks the MAC address in the TV's certificate against the one saved at pairing
-	// (#100's device identity check); androidtv didn't
+	// A second TV may have taken the same address. Check its MAC against the one saved at pairing (#100).
 	h := newTV(t)
 	h.tv(line{mac: otherMAC})
 	h.Beam("key", "up").Want(1, "", anotherDevice(h.host, "living"))
@@ -138,8 +131,7 @@ func (h *home) settings() map[string]string {
 }
 
 func TestDifferences_PairingASecondTV(t *testing.T) {
-	// beam [tv] pair <address> saves the MAC on that TV's line. androidtv saved it on the TV
-	// that was current before: the second TV's MAC on the first one's line
+	// Pairing by address must save the second TV's MAC without changing the first TV's entry.
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		const otherMAC = "02:00:00:00:00:41"
 		other := h.usualPorts(atvremote.Options{MAC: otherMAC})
@@ -180,8 +172,7 @@ func (h *home) wantKeyUpOn(tv string, sim *contract.Sim) {
 }
 
 func TestDifferences_AMACSavedOnTheWrongTV(t *testing.T) {
-	// What androidtv left (above), and no other TV to be refused for: the command the refusal
-	// gives puts it right, whichever TV is current, and both work
+	// Follow the instructions in the refusal. They must repair the right entry even if another TV is current.
 	h := newTV(t)
 	other := h.usualPorts(atvremote.Options{MAC: "02:00:00:00:00:41"})
 	if r := h.pair(other, nil, "pair", other.Host()); r.Code != 0 {
@@ -205,8 +196,7 @@ func TestDifferences_AMACSavedOnTheWrongTV(t *testing.T) {
 }
 
 func TestDifferences_AMACAReadOnlyConfigSets(t *testing.T) {
-	// The config's own mac= wins over the one learned, so the TV is still refused: beam says
-	// what to put there. androidtv said paired., and never checked the MAC
+	// The MAC in the settings overrides the learned one. A read-only file needs instructions for a manual fix.
 	h := newTV(t)
 	h.tv(line{mac: otherMAC})
 	folder := h.Path("config/beam")
@@ -229,9 +219,7 @@ func TestDifferences_AMACAReadOnlyConfigSets(t *testing.T) {
 }
 
 func TestDifferences_PairingABoxThatsAChromecastToo(t *testing.T) {
-	// Two lines at one address: the pairing is the Android TV's line's, whichever way it's
-	// asked for. androidtv rewrote the first line there, the Chromecast's. (pair alone is the
-	// current TV's: an address is for adding one)
+	// A TV box may have two entries at one address. Pairing must change only the Android TV entry.
 	t.Parallel()
 	for _, c := range []struct{ name, current string }{{"living", "cast"}, {"pair", "living"}} {
 		t.Run(c.name, func(t *testing.T) {
@@ -288,7 +276,7 @@ func TestDifferences_TheCommandToPairAgainATVNamedLikeACommand(t *testing.T) {
 }
 
 func TestDifferences_TheConnectionLostPartway(t *testing.T) {
-	// beam says so, exit 1; androidtv went on as if the keys had gone, exit 0
+	// Report the disconnect because the TV may have missed the last keys.
 	t.Parallel()
 	for name, args := range map[string][]string{"vol": {"vol", "90"}, "key": append([]string{"key"}, strings.Fields(strings.Repeat("up ", 30))...)} {
 		t.Run(name, func(t *testing.T) {
@@ -305,8 +293,7 @@ func TestDifferences_TheConnectionLostPartway(t *testing.T) {
 }
 
 func TestDifferences_AKeyThatIsText(t *testing.T) {
-	// androidtvremote2 types what follows text:, in capitals (beam type is for that). beam
-	// refuses it, without repeating the text
+	// Never echo the text in a refused key. It could contain a password.
 	h := newTV(t)
 	for _, key := range []string{"text:my secret", " text:my secret", "KEYCODE_text:my secret"} {
 		h.Beam("key", key).Want(2, "", errf("unknown key 'text:...'"))
@@ -325,8 +312,7 @@ func TestDifferences_NoMACSavedIsntADifferentDevice(t *testing.T) {
 }
 
 func TestDifferences_ACertificateWithoutItsKey(t *testing.T) {
-	// androidtv checked only that the certificate was there, and blamed the TV when it couldn't
-	// load it; beam takes a certificate without its key for not paired
+	// A certificate without its private key is an incomplete pairing.
 	h := newTV(t)
 	must(t, os.Remove(h.Path(keys, "androidtv-key.pem")))
 	h.Beam("key", "up").Want(1, "", errf("not paired yet. Run: rimokon -t living pair"))
@@ -336,8 +322,7 @@ func TestDifferences_ACertificateWithoutItsKey(t *testing.T) {
 }
 
 func TestDifferences_AppParams(t *testing.T) {
-	// androidtv took --params and its JSON as part of the app's name; beam refuses it, as for
-	// Samsung, before anything reaches the TV
+	// Refuse unsupported options before sending an app name to the TV.
 	h := newTV(t)
 	h.Beam("app", "netflix", "--params", `{"a": 1}`).Want(2, "", "beam: the living (androidtv) can't open an app with --params\n")
 	if c := h.state().Connections; c != 0 {
@@ -366,7 +351,7 @@ func TestDifferences_AnInputWithAZeroBeforeIt(t *testing.T) {
 }
 
 func TestDifferences_OffInAWhile(t *testing.T) {
-	// a sleep timer, as for every TV: androidtv off --in 5m turned the TV off at once
+	// A sleep timer must leave the TV on until it expires.
 	h := newTV(t)
 	for _, args := range [][]string{{"off", "--in", "5m"}, {"tv", "off", "--in", "5m"}} {
 		r := h.Home.Beam(args...)
@@ -384,8 +369,7 @@ func TestDifferences_AMoveInThePipeWithOneValue(t *testing.T) {
 }
 
 func TestDifferences_CtrlC(t *testing.T) {
-	// Ctrl-C ends a command by the signal, as it does for LG and Samsung; androidtv ended
-	// quietly with exit 0
+	// The shell needs to know that Ctrl-C interrupted the command.
 	h := newTV(t)
 	h.sim.Set(to{"silent": []string{"api"}})
 	p := h.Start("key", "up")
@@ -489,8 +473,7 @@ func (h *home) nothingSecretIsLogged() {
 	}
 }
 
-// said is what each line of beam.log says, without its time, component, level and process id,
-// as tests/contract/harness.py's said(): the pairing code is short enough to be in a pid.
+// said strips log prefixes. A process ID can contain every digit of a pairing code.
 func said(log string) string { return logPrefix.ReplaceAllString(log, "") }
 
 var logPrefix = regexp.MustCompile(`(?m)^\S+ \S+ [A-Z]+ \[\d+\] `)

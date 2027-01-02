@@ -18,8 +18,7 @@ import (
 
 func TestNoDiscovery_OutputAndAliases(t *testing.T) {
 	t.Parallel()
-	// The original Python discover cases required a private network even with
-	// discovery off: a regression could otherwise send actual search traffic.
+	// Even with discovery off, a regression could send real traffic. Use a private network.
 	lab := contract.Lab(t)
 	h := contract.New(t)
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'samsung'\nhost = '192.0.2.30'\n")
@@ -61,8 +60,7 @@ func TestNoDiscovery_NoAddressAsksNoOne(t *testing.T) {
 			h := lookupHome(t, tc.kind)
 			var r *contract.Result
 			if tc.kind == "lg" && tc.args[0] != "vol" {
-				// DIAL can find the TV independently of the session and its mDNS
-				// tool. Keep the original mandatory namespace for both aliases.
+				// DIAL can discover the TV without mDNS. Isolate both command aliases.
 				lab := contract.Lab(t)
 				got := lab.Beam(h, nil, tc.args...)
 				if got.UDPSent != 0 {
@@ -103,8 +101,7 @@ func TestNoDiscovery_GuardWouldCatchALookup(t *testing.T) {
 		t.Errorf("with no discovery, mDNS was invoked: %v", err)
 	}
 	on := lookupHome(t, "lg")
-	// The contract seal permits the empty value only in a checked lab. The
-	// installed CLI enables discovery for either empty or the old test's 0.
+	// An empty value enables discovery. The test allows it only inside the lab.
 	lab.Beam(on.With("BEAM_NO_DISCOVERY="), nil, "vol").Want(1, "", "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n")
 	got, err := os.ReadFile(on.Path("lookup"))
 	if err != nil || string(got) != "-4 -n LGwebOSTV.local\n" {

@@ -2,8 +2,8 @@ package webserve
 
 import "testing"
 
-// The Range header is read as Python's http.server reads it, ISO-8859-1: a UTF-8 digit's
-// bytes aren't digits there, so that header asks for the whole file.
+// Read Range as ISO-8859-1. A multi-byte UTF-8 digit is not a digit in that encoding,
+// so the server sends the whole file.
 func TestRangeHeaderIsLatin1(t *testing.T) {
 	if kind, _, _ := parseByteRange(latin1("bytes=\u0663-"), 100); kind != "full" {
 		t.Errorf("a UTF-8 digit in the Range header: %s, want full", kind)

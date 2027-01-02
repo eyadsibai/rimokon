@@ -2,10 +2,8 @@
 
 package apps
 
-// beam videos: the videos in BEAM_VIDEO_DIRS (~/Videos, ~/Downloads and ~/Movies by default),
-// newest first, as JSON, for the caster's list. test_beam_status.py has what it lists and in
-// what order; here is what's around that: links, folders it can't read, names that need
-// escaping, how a folder is written.
+// The caster reads the list of videos as JSON, newest first. Check links, unreadable
+// folders, names that need escaping and how folder names appear.
 
 import (
 	"os"
@@ -137,8 +135,7 @@ func TestVideos_AFolderItCantRead(t *testing.T) {
 `, "")
 }
 
-// JSON as Python's json.dumps wrote it: only quotes, backslashes and control characters
-// escaped, the rest as it is.
+// Only quotes, backslashes and control characters need escaping in these names.
 func TestVideos_NamesThatNeedEscaping(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)

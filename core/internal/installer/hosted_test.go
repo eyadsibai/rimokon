@@ -202,8 +202,7 @@ func shellWord(word string) string {
 	return "'" + strings.ReplaceAll(word, "'", "'\"'\"'") + "'"
 }
 
-// These six cases preserve the former Python InstallerTests methods one for
-// one, against the same actual scratch checkout and release-style binary.
+// These cases use a scratch checkout and the same binary as a release.
 func TestHostedCheckoutInstaller(t *testing.T) {
 	artifact := hostedInstallerArtifact(t)
 	t.Run("install_and_uninstall_prune_our_folders", func(t *testing.T) {

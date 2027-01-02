@@ -9,13 +9,10 @@ import (
 	"strings"
 )
 
-// beam use, link and forget: tvcommon.py's use_tv, link_sonos and forget_tv. The same lines,
-// files and lock, as tvcommon.py goes on changing the same settings until it's gone. A whole
-// change holds the lock here (tvcommon's holds it for each write): what it read can't have
-// changed by the time it writes.
+// Hold the settings lock across the whole change so another command cannot change a TV
+// between the read and the write.
 
-// ReadOnlyConfig is tvcommon's ReadOnlyConfig: the config can't be changed, and sets what
-// the command would.
+// ReadOnlyConfig reports that the config fixes a setting the command needs to change.
 type ReadOnlyConfig string
 
 func (e ReadOnlyConfig) Error() string { return string(e) }
@@ -160,9 +157,8 @@ func LinkSpeaker(tvName, speaker string) error {
 	return err
 }
 
-// unlearnLink takes the speaker off a TV's line in the learned file: one saved there while the
-// config was read-only would come back now that the config's own line has none (tvcommon's link
-// none left it there, and the TV linked).
+// unlearnLink removes the saved speaker from the learned file too. Otherwise clearing the
+// link in the config would bring back an earlier link saved while the config was read-only.
 func (c *change) unlearnLink(name string) error {
 	f, err := c.file(LearnedFile())
 	if err != nil {
@@ -279,10 +275,9 @@ func ForgetTV(want string) (string, error) {
 	return name, nil
 }
 
-// remove takes key out of the config, or the learned file when the config is read-only; and,
-// when the config can be changed, out of the learned file too (only is the value it must have
-// there, "" any): it's under the config, so what was learned while the config was read-only
-// would come back (tvcommon's forget left such a TV set up).
+// remove drops key from the config and the learned file so an earlier value cannot
+// reappear. If the config is read-only, only the learned file changes. A nonempty
+// only requires the learned value to match.
 func (c *change) remove(key, only string) error {
 	files := []string{LearnedFile()}
 	if ConfigWritable() {
