@@ -54,6 +54,17 @@ for (const [phone, its, other] of [["en-GB", "en", "ar"], ["ar-SA", "ar", "en"],
 `)
 }
 
+// A TV in standby says itself that it's off. The large buttons say so too, as the usual page does, and not that it doesn't answer.
+func TestPage_TheLargeButtonsSayThatTheTVIsOff(t *testing.T) {
+	runPage(t, `
+const p = await open("/simple", "en", { tv: {} }), { made } = p;
+for (const [reason, large, usual] of [["off", "Off", "Off"], ["unreachable", "Not answering", "No answer. It's off or out of reach"]]) {
+  await p.answer({ tv: { id: "den", backend: "lg", on: false, reachable: false, reason } });
+  assert.deepEqual([made["s-state"].textContent, made["s-power"].lastElementChild.textContent, made["tv-state"].textContent], [large, "Turn on", usual]);
+}
+`)
+}
+
 // In Arabic the large buttons' page says by itself nothing in English: why the TV can't be used, whatever the reason.
 func TestPage_TheLargeButtonsSayEachStateInArabic(t *testing.T) {
 	runPage(t, `
