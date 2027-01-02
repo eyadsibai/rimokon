@@ -1416,6 +1416,7 @@ A cast has its own card there, with ten seconds back and forward beside its bar.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
 - Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
+- On a phone in Arabic, its messages are in Arabic: why the TV can't be controlled, or what a video waits for. The names of its buttons are in English. The [large buttons](#large-buttons) come in both languages.
 - Typing and YouTube search need an LG, Android or Roku TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons.
 
 #### Large buttons

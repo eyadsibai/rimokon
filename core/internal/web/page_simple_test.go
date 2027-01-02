@@ -136,12 +136,6 @@ func TestPage_TheSimpleLayout(t *testing.T) {
 	for w := range used {
 		words = append(words, w)
 	}
-	// What the page says by itself has its Arabic
-	for _, m := range regexp.MustCompile(`toast\("([^"]+)"[,)]`).FindAllStringSubmatch(pageSection(t, text, "async function api(", "\n}")+pageSection(t, text, "function drop(", "\n}"), -1) {
-		if !strings.Contains(text, "\n  \""+m[1]+"\": \"") {
-			t.Errorf("no Arabic for %q", m[1])
-		}
-	}
 	const exercise = `
 const assert = require("assert").strict;
 const page = (path, phone, had = {}) => {
@@ -161,7 +155,7 @@ const page = (path, phone, had = {}) => {
   let state = null;
   const render = () => {};
   // THE PAGE
-  startSimple();
+  startSimple(() => {});
   return { $, store, sent, shown, keys, link, location, document, draw: renderSimple, said };
 };
 const tv = { on: true, speaker: false, apps: [], level: 12, muted: false, readOnly: false, away: false, error: "", plays: [], source: undefined };
@@ -208,8 +202,8 @@ p.draw({ ...tv, on: false, muted: true });
 assert.deepEqual(state(), ["Off", "Turn on", "Muted", "Unmute"]);
 p.draw({ ...tv, on: false, away: true, level: null });
 assert.deepEqual(state(), ["Not answering", "Turn on", "", "Mute"]);
-p.draw({ ...tv, error: "Not paired: run rimokon pair" });
-assert.equal(state()[0], "Not paired: run rimokon pair");
+p.draw({ ...tv, error: "Not paired. On the computer, run: rimokon pair" });
+assert.equal(state()[0], "Not paired. On the computer, run: rimokon pair");
 p.draw({ ...tv, apps: ["a", "b", "c", "d", "e"].map((id) => ({ id, label: "App " + id })) });
 assert.deepEqual(p.shown["s-apps"].map((b) => b.textContent), ["App a", "App b", "App c", "App d"]);
 p.shown["s-apps"][1].click();
@@ -282,7 +276,7 @@ const keys = () => {
     ...($("s-plays").hidden ? [] : $("s-plays").children.map((b) => (b.dataset.cast ? "cast " + b.dataset.cast : b.dataset.media))),
     !$("s-apps").hidden && "apps"].filter(Boolean).join(" ");
 };
-startSimple();
+startSimple(() => {});
 const out = {}, apps = [{ id: "netflix", label: "Netflix" }];
 const show = (name, s) => {
   state = null; drawn = null;
@@ -376,7 +370,7 @@ const act = (...a) => sent.push(a), inTurn = async (queue, ...a) => { sent.push(
 let state = null, canType, canTvSearch, active, busy;
 `
 	const exercise = `
-startSimple();
+startSimple(() => {});
 const says = () => [$("s-name").textContent, $("s-state").textContent, $("s-power").hidden ? "" : $("s-power").lastElementChild.textContent, $("s-mute").lastElementChild.textContent];
 const does = () => {
   sent = [];

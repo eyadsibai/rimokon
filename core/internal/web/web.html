@@ -310,38 +310,41 @@ if (demo) {
 }
 function demoLost() {
   demoEnded = true;
-  $("tv-state").textContent = "Demo ended";
-  $("s-state").textContent = inWords("Demo ended");
+  $("tv-state").textContent = inWords("Demo ended", false);
+  $("s-state").textContent = inWords("Demo ended", true);
   document.querySelectorAll("button, input").forEach((el) => { el.disabled = true; });
 }
 
 // An error stays longer, to be read (and it's in rimokon logs on the computer)
+let passing = "";
 function toast(msg, ms = 3500) {
-  const t = $("toast");
-  t.textContent = inWords(msg); t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastTimer = 0; showHeld(); }, ms);
+  passing = msg;
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastTimer = 0; sayIt(); }, ms);
+  sayIt();
 }
-// What's held is said for as long as it's so, whenever nothing else is
-let held = "";
-function hold(msg) {
-  if (msg === held) return;
+// What's held is said for as long as it's so, whenever nothing else is. where is a name that goes behind it
+let held = "", heldWhere = "";
+function hold(msg, where = "") {
+  if (msg === held && where === heldWhere) return;
   held = msg;
-  if (!toastTimer) showHeld();
+  heldWhere = where;
+  if (!toastTimer) sayIt();
 }
-function showHeld() { $("toast").textContent = held; $("toast").hidden = !held; }
+function sayIt() {
+  const words = toastTimer ? inWords(passing) : inWords(held) + heldWhere;
+  $("toast").textContent = words;
+  $("toast").hidden = !words;
+}
 // ---- a video on its way to a TV (starting.go): what it waits for. It's held as a message, and not put among
 // the keys, which an account may be chosen with: they stay where they are.
-const VIDEO_WAITS = globalThis.navigator?.language?.split("-")[0] === "ar" ? {
-  waking: "التلفاز مطفأ: جارٍ تشغيله ثم تشغيل الفيديو…",
-  account: "بانتظار YouTube على التلفاز: إن سأل عمّن يشاهد، فاختر حسابًا",
-} : {
+const VIDEO_WAITS = {
   waking: "The TV is off: turning it on, then starting the video…",
   account: "Waiting for YouTube on the TV: if it asks who's watching, pick an account",
 };
 // here is the TV that the page is for: a video for another one (a move's) says which
 function showWait(waits, here) {
   const words = VIDEO_WAITS[waits?.for] || "";
-  hold(words && waits.tv && waits.tv !== here ? `${words} (${plain(waits.tv)})` : words);
+  hold(words, words && waits.tv && waits.tv !== here ? ` (${plain(waits.tv)})` : "");
 }
 // The last video, or search on the TV, sent from here. It takes the place of a video that still waits, whose end
 // isn't worth a word then
@@ -669,7 +672,7 @@ async function moveTo() {
   moving = to;
   $("move").disabled = true;
   showMove(state);
-  toast(`${plain(from)} goes on until it plays on ${plain(to)}`);
+  toast(inWords("%1 goes on until it plays on %2").replace("%1", () => plain(from)).replace("%2", () => plain(to)));
   try {
     const j = await act("move", { from, to });
     if (j) toast(j.data.said, 10000);
@@ -782,12 +785,10 @@ function render(s) {
   $("power").hidden = $("ring").hidden = speaker;
   $("tv-name").textContent = (speaker ? sonos.id : tv.id || "TV").replace(/_/g, " ");
   const on = !!tv.on;
-  const onScreen = tv.app_builtin === "soundShare" && globalThis.navigator?.language?.split("-")[0] === "ar"
-    ? "مشاركة الصوت (مكبّر صوت بلوتوث)" : tv.app_name || tv.app;
-  const details = tv.reason ? whyText(tv.reason) : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
-    on ? ["On", onScreen].filter(Boolean).join(" · ") : "Off";
+  const details = tv.reason ? whyNot[tv.reason] || whyNot.other : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
+    on ? ["On", inWords(tv.app_name || tv.app, false)].filter(Boolean).join(" · ") : "Off";
   const audioState = sonos.reachable ? "Speaker" : "Not answering";
-  $("tv-state").textContent = s.error || (speaker ? audioState : details);
+  $("tv-state").textContent = inWords(s.error || (speaker ? audioState : details), false);
   $("power").setAttribute("aria-label", on ? "Turn off" : "Turn on");
   // The sleep timer (rimokon tv off --in 45m), while one runs
   // (from sleep_at, the deadline itself: sleep_in was sampled before the TV answered)
@@ -894,25 +895,12 @@ function render(s) {
 
 // Why the TV can't be controlled, by the reason in rimokon status. What to do about it is done on the computer.
 const whyNot = {
-  en: {
-    off: "Off", unreachable: "No answer. It's off or out of reach", searching: "Looking for it on the network…",
-    another_device: "Another device has its address. On the computer, run: rimokon setup",
-    not_paired: "Not paired. On the computer, run: rimokon pair",
-    pairing_refused: "No longer paired. On the computer, run: rimokon pair",
-    other: "Can't check it. On the computer, run: rimokon status",
-  },
-  ar: {
-    off: "مطفأ", unreachable: "لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه", searching: "جارٍ البحث عنه على الشبكة…",
-    another_device: "جهاز آخر يستخدم عنوانه. شغّل على الحاسوب: rimokon setup",
-    not_paired: "غير مقترن. شغّل على الحاسوب: rimokon pair",
-    pairing_refused: "لم يعد مقترنًا. شغّل على الحاسوب: rimokon pair",
-    other: "تعذّر التحقق منه. شغّل على الحاسوب: rimokon status",
-  },
+  off: "Off", unreachable: "No answer. It's off or out of reach", searching: "Looking for it on the network…",
+  another_device: "Another device has its address. On the computer, run: rimokon setup",
+  not_paired: "Not paired. On the computer, run: rimokon pair",
+  pairing_refused: "No longer paired. On the computer, run: rimokon pair",
+  other: "Can't check it. On the computer, run: rimokon status",
 };
-function whyText(reason) {
-  const words = whyNot[globalThis.navigator?.language?.split("-")[0]] || whyNot.en;
-  return words[reason] || words.other;
-}
 
 // The demo stays offline: no search, and its TV takes one only while YouTube is open on it
 function showDemo(s) {
@@ -978,8 +966,7 @@ $("demo-sample").addEventListener("click", () => act("demo-sample"));
 $("power").addEventListener("click", () => {
   if (demo) return;
   const on = !(state && state.tv && state.tv.on);
-  $("tv-state").textContent = on ? "Turning on…" : "Turning off…";
-  $("s-state").textContent = inWords($("tv-state").textContent);
+  for (const [id, large] of [["tv-state", false], ["s-state", true]]) $(id).textContent = inWords(on ? "Turning on…" : "Turning off…", large);
   act("power", { on });
 });
 // A switch that fails puts the list back on the TV the page is still for
@@ -1052,12 +1039,6 @@ const opensApp = (t) => linkKind(t) === "youtube" && state?.tv?.can_youtube !== 
 // A link is never typed into the TV (it would land in its search history): Play link instead
 // nor searched for on the TV (a link isn't words to search: it plays)
 let canType = false, canTvSearch = false;
-// A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link
-// by itself.
-const away = {
-  en: "This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.",
-  ar: "هذا التلفاز على شبكة أخرى، لذلك لا يستطيع هذا الحاسوب بث الملفات إليه. الرابط المباشر إلى فيديو يعمل، وكذلك تطبيقات التلفاز نفسه.",
-};
 function syncTextButtons() {
   const link = isLink($("text").value);
   $("do-link").hidden = demo || !link;
@@ -1075,7 +1056,8 @@ function showAbilities(s, speaker, apps) {
   syncTextButtons();
   $("apps-card").hidden = speaker || !(apps.length || (s.shows || []).length);
   $("type-card").hidden = speaker || tv.can_cast === false && !canType && !tv.can_link;   // it's for links too
-  $("foot").textContent = tv.can_link ? away[globalThis.navigator?.language?.split("-")[0]] || away.en :
+  // A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link by itself
+  $("foot").textContent = tv.can_link ? inWords("This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.", false) :
     tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name} TV; a YouTube link opens in its own app.` :
     tv.can_cast === false ? `This TV is controlled over ${tv.kind_name}: power, volume and the keys it accepts.` :
     tv.can_keys === false ? "This TV takes casting only." :
@@ -1184,7 +1166,7 @@ $("s-mute").addEventListener("click", () => $("mute").click());
 $("s-power").disabled = demo;
 
 document.addEventListener("visibilitychange", poll);
-startSimple();
+startSimple(sayIt);
 poll();
 setInterval(poll, 4000);
 </script>

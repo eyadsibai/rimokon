@@ -72,19 +72,21 @@ func fromFiles(t *testing.T, name string, folder ...string) map[string][2]string
 
 func phoneWords(t *testing.T) map[string][2]string {
 	t.Helper()
-	page := read(t, "core", "internal", "web", "web.html")
-	_, table, found := strings.Cut(page, "const whyNot = ")
-	table, _, ended := strings.Cut(table, "\n};\n")
-	if !found || !ended {
-		t.Fatal("the phone's page has no table of reasons")
+	table := func(file, name string) string {
+		_, table, found := strings.Cut(read(t, "core", "internal", "web", file), "const "+name+" = ")
+		table, _, ended := strings.Cut(table, "\n};\n")
+		if !found || !ended {
+			t.Fatalf("the phone's page has no %s", name)
+		}
+		return table + "\n}"
 	}
-	var both struct{ En, Ar map[string]string }
-	if err := json.Unmarshal(node(t, "console.log(JSON.stringify("+table+"\n}))"), &both); err != nil {
+	var said struct{ English, Arabic map[string]string } // by the reason, and by the English words
+	if err := json.Unmarshal(node(t, "console.log(JSON.stringify({ english: "+table("web.html", "whyNot")+", arabic: "+table("simple.html", "arabic")+" }))"), &said); err != nil {
 		t.Fatal(err)
 	}
 	words := map[string][2]string{}
-	for reason, line := range both.En {
-		words[reason] = [2]string{line, both.Ar[reason]}
+	for reason, line := range said.English {
+		words[reason] = [2]string{line, said.Arabic[line]}
 	}
 	return words
 }
