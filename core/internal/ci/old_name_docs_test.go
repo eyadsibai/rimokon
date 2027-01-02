@@ -61,7 +61,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/release-notes/v0.13.0.md", `omarchy plugin update eyad\.beam`, "the bar widget people have"},
 	{"docs/release-notes/v0.13.0.md", `remove Beam in System Settings`, "the login item the Mac keeps"},
 	{"docs/release-notes/v0.13.0.md", `still says "Beam"`, "Samsung TVs know this computer by that name"},
-	{"docs/install.md", `still says "Beam"`, "Samsung TVs know this computer by that name"},
+	{"docs/install.md", `is still called "Beam"`, "Samsung and Android TVs, Plex and Jellyfin know this computer by that name"},
 	{"docs/design.md", `extension/icons/beam-`, "the icon files keep their names"},
 	{"docs/configuration.md", "(?m)^\\| `BEAM_[A-Z_]+(<name>)?` \\|", "the plain settings file from before v0.11 has these names"},
 	{"docs/using-beam.md", `remove \*\*Beam\*\*|before Beam became Rimokon`, "Samsung TVs know this computer by that name"},
