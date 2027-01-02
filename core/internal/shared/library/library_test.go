@@ -136,8 +136,8 @@ func headersOf(h http.Header) map[string]any {
 	return m
 }
 
-// asPython is a Playable as library.py gave it, through JSON: the corpus's form.
-func asPython(t *testing.T, p *Playable) any {
+// corpusForm is a Playable through JSON, in the form that the corpus has.
+func corpusForm(t *testing.T, p *Playable) any {
 	orNil := func(v any) any {
 		if reflect.ValueOf(v).IsZero() {
 			return nil
@@ -191,7 +191,7 @@ func TestCorpusItems(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := asPython(t, p); !reflect.DeepEqual(got, k.Playable) {
+			if got := corpusForm(t, p); !reflect.DeepEqual(got, k.Playable) {
 				t.Errorf("got  %v\nwant %v", got, k.Playable)
 			}
 		})
