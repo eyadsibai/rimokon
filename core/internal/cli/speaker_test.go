@@ -135,7 +135,7 @@ func TestVolThroughASonos(t *testing.T) {
 		{[]string{"vol", "+"}, 0, "", "SetRelativeVolume 5", ""},
 		{[]string{"vol", "-"}, 0, "", "SetRelativeVolume -5", ""},
 		{[]string{"vol", "1.5"}, 2, "", "", badLevel},
-		{[]string{"mute", "x"}, 0, "", "SetMute 1", ""},
+		{[]string{"mute", "x"}, 2, "", "", "rimokon: usage: rimokon mute\n"},
 		{[]string{"unmute"}, 0, "", "SetMute 0", ""},
 		{[]string{"living", "mute"}, 0, "", "SetMute 1", ""},
 	} {
@@ -177,9 +177,9 @@ func TestBeamSonos(t *testing.T) {
 		{[]string{"-s", "arc", "sonos"}, 2, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
 		{[]string{"-s", "arc", "sonos", ""}, 2, "", "", "rimokon: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"},
 		// which speaker
-		{[]string{"sonos", "volume"}, 1, "", "", "rimokon: which speaker? rimokon -s <name> ... (arc, den)\n"},
-		{[]string{"-s", "den", "sonos", "play"}, 1, "", "", "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
-		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 1, "", "", "rimokon: 127.0.0.7 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
+		{[]string{"sonos", "volume"}, 2, "", "", "rimokon: which speaker? rimokon -s <name> ... (arc, den)\n"},
+		{[]string{"-s", "den", "sonos", "play"}, 2, "", "", "rimokon: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
+		{[]string{"-s", "heos:127.0.0.7", "sonos"}, 2, "", "", "rimokon: 127.0.0.7 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"},
 		{[]string{"-s", "attic", "sonos", "volume"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "attic", "status"}, 2, "", "", "rimokon: no speaker called 'attic' (known: arc, den)\n"},
 		{[]string{"-s", "heos:bad..host", "vol"}, 2, "", "", "rimokon: not a host name or IP address: 'bad..host'\n"},
@@ -201,7 +201,7 @@ func TestBeamSonosTheOnlySpeaker(t *testing.T) {
 		{"speaker.arc.kind = \"sonos\"\nspeaker.arc.host = \"127.0.0.1\"\n", "25\n", "", 0},
 		{"", "", "rimokon: no speaker set up (rimokon setup finds them)\n", 1},
 		// the only one, not a Sonos: said by its address, as the bash beam's require_speaker has it
-		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 1},
+		{"speaker.den.kind = \"heos\"\nspeaker.den.host = \"127.0.0.6\"\n", "", "rimokon: 127.0.0.6 is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n", 2},
 	} {
 		sandbox(t, c.config)
 		code, out, errs, _ := runBeam(t, "sonos", "volume")
@@ -315,7 +315,7 @@ func TestVolThroughAHeosSpeaker(t *testing.T) {
 		{[]string{"vol", "005"}, 0, "", "", "set_volume?pid=5&level=5"},
 		{[]string{"vol", "up"}, 0, "", "", "volume_up?pid=5&step=5"},
 		{[]string{"vol", "down"}, 0, "", "", "volume_down?pid=5&step=5"},
-		{[]string{"mute", "x"}, 0, "", "", "set_mute?pid=5&state=on"},
+		{[]string{"mute", "x"}, 2, "", "rimokon: usage: rimokon mute\n", ""},
 		{[]string{"unmute"}, 0, "", "", "set_mute?pid=5&state=off"},
 		{[]string{"vol", "101"}, 2, "", badLevel, ""},
 		{[]string{"vol", "0005"}, 2, "", badLevel, ""},

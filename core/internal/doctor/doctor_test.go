@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
 // The checks of what a contract test (core/internal/contract/rimokon) can't have: files of
@@ -473,6 +474,26 @@ mac = "aa:bb:cc:dd:ee:01"
 		l.fail["192.0.2.1:3000"] = err
 		if c := l.check("tv den", "answers"); c.Status != Warn || !strings.Contains(c.Detail, "can't tell") || !strings.Contains(c.Detail, "off") || !strings.Contains(c.Detail, "network or a firewall") {
 			t.Errorf("%T %v gives no definite cause: %+v", err, err, c)
+		}
+	}
+}
+
+// A Mac may keep a program from the local network, and then everything there looks like a device that's off.
+func TestDoctorNamesTheMacsLocalNetworkPermission(t *testing.T) {
+	l := newLab(t, "[tv.den]\nkind = \"lg\"\nhost = \"192.0.2.1\"\n[speaker.arc]\nkind = \"sonos\"\nhost = \"192.0.2.9\"\n")
+	for _, tc := range []struct {
+		linux bool
+		err   error
+		named bool
+	}{{false, syscall.EHOSTUNREACH, true}, {false, syscall.ETIMEDOUT, false}, {true, syscall.EHOSTUNREACH, false}} {
+		l.linux = tc.linux
+		for _, at := range []string{"192.0.2.1:3001", "192.0.2.1:3000", "192.0.2.9:1400"} {
+			l.fail[at] = tc.err
+		}
+		for _, who := range []string{"tv den", "speaker arc"} {
+			if c := l.check(who, "answers"); c.Status == OK || strings.Contains(c.Fix, "Privacy & Security, Local Network") != tc.named {
+				t.Errorf("linux %v, %v: %s: %+v", tc.linux, tc.err, who, c)
+			}
 		}
 	}
 }
@@ -1019,6 +1040,32 @@ func TestUnitsThatRunBeam(t *testing.T) {
 		}
 		if got := unitRuns("[Service]\n" + line + "\n"); !slices.Equal(got, want) {
 			t.Errorf("%q: %v, not %v", line, got, want)
+		}
+	}
+}
+
+// A TV that said no to the saved key the last time, or asked again: that was noted, so it's said with no
+// question to the TV. Another key, or the TV at another address, is a new story.
+func TestDoctorSaysThatTheTVRefusedTheKey(t *testing.T) {
+	l := newLab(t, "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.box]\nkind = 'samsung'\nhost = '192.0.2.2'\n")
+	den, box := pair.Path("lg", "den", "client-key"), pair.Path("samsung", "box", "token")
+	l.write(den, "saved")
+	l.write(box, "12345678")
+	pair.Refused(den, "saved", "192.0.2.1")
+	pair.Refused(box, "12345678", "192.0.2.2")
+	for group, fix := range map[string]string{
+		"tv den": "with the TV on: rimokon -t den pair   (accept the prompt on the TV)",
+		"tv box": "with the TV on: rimokon -t box pair   (accept the prompt on the TV) If none appears, remove Beam from the TV's Settings",
+	} {
+		if c := l.check(group, "paired"); c.Status != Fail || c.Detail != "the TV didn't accept this computer's key the last time" || !strings.HasPrefix(c.Fix, fix) {
+			t.Errorf("%s: %+v", group, c)
+		}
+	}
+	l.write(den, "another")
+	pair.Refused(box, "12345678", "192.0.2.9")
+	for _, group := range []string{"tv den", "tv box"} {
+		if c := l.check(group, "paired"); c.Status != OK || !strings.Contains(c.Detail, "acceptance not checked") {
+			t.Errorf("%s, with what was noted about another key or address: %+v", group, c)
 		}
 	}
 }
