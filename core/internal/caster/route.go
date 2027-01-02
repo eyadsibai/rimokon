@@ -4,6 +4,7 @@ import (
 	"context"
 	"slices"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
@@ -15,7 +16,12 @@ func preference(name, host string) string {
 	if host == "" {
 		return ""
 	}
-	if tv := tvLine(name); tv != nil {
+	return savedRoute(tvLine(name), host)
+}
+
+// savedRoute is what a TV's settings say of the route to the receiver at host, if it's that TV.
+func savedRoute(tv *config.Dict, host string) string {
+	if tv != nil {
 		setting := tv.Value("remote")
 		if setting == "1" || tv.Value("host") == host {
 			return setting

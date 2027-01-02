@@ -23,7 +23,7 @@ const (
 
 func (p Path) Remote() bool { return p == Tailscale || p == Routed }
 
-var ErrMedia = errors.New("this TV uses a remote route. Run Rimokon at home to serve files, convert video or share a screen, or use the TV’s own app. If the TV can reach this computer through your router, set remote = false under that TV in config.toml")
+var ErrMedia = errors.New("this TV uses a remote route. Run Rimokon at home to serve files, convert video or share a screen, or use the TV’s own app. A link straight to a video or music file can be cast from here. If the TV can reach this computer through your router, set remote = false under that TV in config.toml")
 
 // RelayGuide is where the guide sets up a wake relay.
 const RelayGuide = "https://github.com/eyadsibai/rimokon/blob/main/docs/using-beam.md#turn-a-tv-on-from-away"

@@ -124,7 +124,7 @@ func TestRemoteYouTubeHandedToCastApp(t *testing.T) {
 	const link = "https://youtu.be/dQw4w9WgXcQ?t=70"
 	c := &command{stderr: io.Discard}
 	for _, cmd := range []string{"play", "add"} {
-		for _, bad := range [][]string{{link, "--transcode"}, {link, "https://example.invalid/video"}, {"https://youtu.be/"}} {
+		for _, bad := range [][]string{{link, "--transcode"}, {link, "--audio"}, {"https://films.example/a.mp4", "--transcode"}} {
 			if _, _, err := c.parse(cmd, bad); err != route.ErrMedia {
 				t.Fatalf("opened local path for %q: %v", bad, err)
 			}
@@ -148,7 +148,7 @@ func TestRemoteYouTubeHandedToCastApp(t *testing.T) {
 			s.refuse = errors.New("simulated app refusal")
 			k.do("play", opts, link)
 			k.settle()
-			if k.state != "error" || !strings.Contains(k.message, "remote = false") {
+			if k.state != "error" || k.message != errAwayApp.Error() {
 				t.Errorf("app failure would start a media relay: %q %s", k.state, k.message)
 			}
 
