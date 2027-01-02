@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -27,11 +28,7 @@ func TestAScreenshotSaysWhereItWent(t *testing.T) {
 			s.withProbes()
 			s.patch("RemoteWindow.qml", "  function testHoldPad() {", "  function testShot() { takeShot() }\n  function testHoldPad() {")
 			s.patch("shell.qml", "    function testHoldPad(): void {", "    function testShot(): void { remoteLoader.item.testShot() }\n    function testHoldPad(): void {")
-			folder := filepath.Join(s.home, "the app")
-			if err := os.Rename(s.app, folder); err != nil {
-				t.Fatal(err)
-			}
-			s.app = folder
+			s.moveApp("the app")
 			s.write("bin/beam", strings.Replace(fakeBeam, "case \"$*\" in\n", "case \"$*\" in\n  \"tv shot\") "+tc.answer+" ;;\n", 1), 0o755)
 			s.write("bin/wl-copy", "#!/bin/sh\nprintf '%s\\n' \"wl-copy $*: $(cat)\" >> \"$HOME/calls.log\"\n", 0o755)
 			s.write("bin/notify-send", "#!/bin/sh\nprintf '%s\\n' \"notify-send $*\" >> \"$HOME/calls.log\"\n", 0o755)
@@ -54,4 +51,27 @@ func TestAScreenshotSaysWhereItWent(t *testing.T) {
 			}
 		})
 	}
+}
+
+// moveApp gives the folder of this test's own copy of the app another name.
+func (s *smoke) moveApp(name string) {
+	s.t.Helper()
+	s.copyApp()
+	folder := filepath.Join(s.home, name)
+	if err := os.Rename(s.app, folder); err != nil {
+		s.t.Fatal(err)
+	}
+	s.app = folder
+}
+
+// Someone's checkout can be in any folder. In one whose name an address writes another way, the windows showed the names of
+// their texts ("remote.windowTitle") in place of the texts.
+func TestTheWindowsHaveTheirTextsInAnyFolder(t *testing.T) {
+	s := newSmoke(t)
+	s.moveApp("My apps, 100% #1 é")
+	s.start("remote")
+	if state := s.waitFor("connection", func(state appState) bool { return state.Connected }); !slices.Equal(state.Titles, []string{"Rimokon remote"}) {
+		t.Errorf("the window's title is %q", state.Titles)
+	}
+	s.quit()
 }
