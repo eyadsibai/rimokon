@@ -114,7 +114,7 @@ const out = {}, tv = { can_type: true, can_youtube_search: true };
 for (const mode of ["apps", "youtube"]) {
   const s = { tv, contextual: { mode }, demo_state: { tv_volume: 12, app: mode } };
   showAbilities(s, false, [{ id: "netflix" }]); showDemo(s);
-  if (!$("demo-state").textContent.startsWith("TV 12")) throw new Error("the demo's card says " + $("demo-state").textContent);
+  if (!$("demo-state").textContent.startsWith("Volume: TV 12 · ")) throw new Error("the demo's card says " + $("demo-state").textContent);
   out[mode] = ["do-search", "do-tvsearch", "do-type"].filter((id) => !$(id).hidden).join(" ");
 }
 process.stdout.write(JSON.stringify(out));
