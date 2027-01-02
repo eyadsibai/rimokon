@@ -3,7 +3,7 @@ import Darwin
 import Foundation
 import SwiftUI
 
-// What the app does (#864): its real Store, menu panel and remote window, with a rimokon that writes
+// What the app does (#864): its real Store, menu panel, remote and Cast window, with a rimokon that writes
 // down each command it gets and answers what the test says. The commands and the controls that are
 // there count, not how the source is written. core/internal/contract/frontend/mac_app_darwin_test.go
 // builds and runs it.
@@ -103,6 +103,17 @@ struct AppTests {
         ("what ends a held key", lettingGo),
         ("a key held on the keyboard", heldOnTheKeyboard),
         ("a click in the text box ends a held key", typingEndsAHold),
+        ("the list of keys", keysListed),
+        ("the keys that the buttons name", keysNamed),
+        ("the keys of the switch and the slider", keysOfSwitchAndSlider),
+        ("a TV that takes its volume in steps", volumeInSteps),
+        ("why, in the remote's window", whyInTheWindow),
+        ("an error until the next action", errorsEnd),
+        ("the apps asked for again", appsAskedAgain),
+        ("a jump where there can be one", jumpsOffered),
+        ("a media server's folders", foldersOfAServer),
+        ("the file chooser", filesChosen),
+        ("what goes on stdin", givenOnStdin),
     ]
 
     // MARK: the Store
@@ -2035,11 +2046,11 @@ enum Fake {
         write("status-code", String(code))
     }
 
-    private static func read(_ name: String) -> String {
+    static func read(_ name: String) -> String {
         (try? String(contentsOfFile: home + "/" + name, encoding: .utf8)) ?? ""
     }
 
-    private static func write(_ name: String, _ value: Any) {
+    static func write(_ name: String, _ value: Any) {
         let data = (value as? String).map { Data($0.utf8) } ?? (try? JSONSerialization.data(withJSONObject: value))
         do {
             guard let data else { throw CocoaError(.coderInvalidValue) }
