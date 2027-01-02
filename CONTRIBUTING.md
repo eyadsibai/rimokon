@@ -176,7 +176,7 @@ go -C core test -count=1 -v ./internal/ci -run '^(TestFrozenProtocolFixtureCorpu
 
 The full native suite uses Bash with `complete` and `compgen`, fish, zsh, Node, jq, FFmpeg and ffprobe, OpenSSL and Git; Linux also uses util-linux, iproute2 and dbus-daemon for its private fixtures; where util-linux isn't on the PATH, as in the Nix check, `RIMOKON_TEST_UNSHARE` and `RIMOKON_TEST_MOUNT` name its `unshare` and `mount` for the settings' full-disk test. The native package builders declare their actual test tools in `flake.nix` and the AUR source recipe. The QML syntax check uses Qt's `qmlformat`. A deliberately scoped local run can omit tools it does not use; the required CI runs exercise their specified prerequisites. The Go test result cache can miss edits to QML, Swift, examples and workflow files outside `core/`. Use `-count=1` for those source checks, as CI does.
 
-The tests in [page_simple_browser_test.go](core/internal/web/page_simple_browser_test.go) lay out the phone page's large buttons in Chrome or Chromium, on Linux, and tap them. They are skipped where neither is installed.
+The tests in [page_simple_browser_test.go](core/internal/web/page_simple_browser_test.go) lay out the phone page's large buttons in Chrome or Chromium, on Linux, and tap them. They are skipped where neither is installed, but a run with `RIMOKON_CONTRACT_STRICT=1`, as in CI, fails without one. The Nix build has no browser, and says so with `RIMOKON_TEST_BROWSER=0`.
 
 A failed manually run workflow must be fixed and rerun successfully for the PR's current head before merging, even when a later check with the same name passes.
 
@@ -246,6 +246,8 @@ A manual new release run for an already-published tag is expected to fail by des
 The website tells of the newest release, so it goes out with each release: [pages.yml](.github/workflows/pages.yml) runs once the release workflow has succeeded, as the bar plugin's mirror does. A change to `site/` or `assets/` that's merged in between waits for the next release. To correct the website sooner, make a branch from the release's tag with only the correction, and bring the same correction to `main` with a pull request. Then run the [Website workflow](https://github.com/eyadsibai/rimokon/actions/workflows/pages.yml) by hand, from `main`, with that branch as its `ref`. It checks the pages in the release's own source first: if one names a command that the release doesn't have, nothing is published.
 
 On pushes to main and nightly CI, selected LG and DLNA Go simulator contracts run in two independent processes on the same runner against the packaged executable. Their required private networks keep the fixed ports isolated when runs overlap (#143).
+
+Beside the contracts, `macos-unit` runs the tests whose names are in [named-tests](core/cmd/named-tests/main.go), and so does the Nix package. The job fails when one of them didn't run, because it has another name now or because it skipped itself. So when you give one of them another name, change it there too. `TestTheNamedTestsAreThere` reminds you on Linux ([#792](https://github.com/eyadsibai/rimokon/issues/792)).
 
 The three native macOS contract jobs split the Go packages by their measured durations and each tests the packaged executable. The planner discovers every package, including newly added ones, and accounts for the measured extra install/harness and caster race work in the jobs that run those checks. Run `go run ./cmd/contract-shards list job:0/3` from `core/` to inspect the first shard. Refresh the package durations and extra job costs from native CI logs. The verbose Chromecast contract logs include `cast-phase` timings for scratch-home setup, single-loopback lease wait, simulator startup, configuration, commands, control calls and cleanup. The separate lease timer distinguishes time waiting for another test from actual simulator startup. A separate focused test covers the harness's source-build and installation path. The [package CI](.github/workflows/ci.yml) also runs the native Nix flake checks and builds the exact checked Linux artifact (`nix build .#checks.x86_64-linux.rimokon`). Its wrapper test commands require a private network on Linux. The separate Darwin check builds the ordinary package and exercises its exact core executable under the verified restricted sandbox with the dedicated `rimokon-darwin-dlna` check. The [installer workflow](.github/workflows/installer.yml) retains native hosted round trips and process-group regression receipts; ordinary local contract runs use scratch stand-ins.
 
@@ -390,7 +392,13 @@ npm run build
 
 `npm test` opens each command and uses it as a person does, with stand-ins for Raycast, React and `rimokon` (`raycast/tests`). They follow Raycast's documentation. How Raycast itself looks and behaves, only a Mac can show: there, `npm run dev` adds the commands to Raycast.
 
-`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs, a simulated Android TV and a simulated receiver. Run it in a network namespace of its own, with `RIMOKON_NO_DISCOVERY=1`, `RIMOKON_TEST_OWN_NETWORK=1` and a new home folder. It needs FFmpeg. If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
+`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs, a simulated Android TV and a simulated receiver. CI's `e2e` job runs it. It needs FFmpeg, and a network of its own. This gives it one, and a new home folder:
+
+```sh
+RIMOKON_NO_DISCOVERY=1 RIMOKON_TEST_OWN_NETWORK=1 HOME="$(mktemp -d)" sh tests/own-network.sh raycast/tests/run-simulator.sh
+```
+
+If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
 
 What to keep in a change:
 

@@ -31,9 +31,9 @@
           # The caster's contracts take about 10 minutes on a hosted runner, where go test ends a
           # package by itself
           checkFlags = [ "-timeout=30m" ];
-          # The tests' simulated TVs (core/cmd/*-sim): built and tested, not shipped
+          # The tests' simulated TVs (core/cmd/*-sim) and the two programs that run tests: built and tested, not shipped
           postInstall = ''
-            rm $out/bin/*-sim $out/bin/contract-shards
+            rm $out/bin/*-sim $out/bin/contract-shards $out/bin/named-tests
           '';
           # The Go tests replay frozen compatibility fixtures and run the native contracts.
           # The D-Bus client's strict tests on Linux and Darwin
@@ -56,6 +56,8 @@
           # tests' PATH
           env.RIMOKON_TEST_UNSHARE = lib.optionalString stdenv.hostPlatform.isLinux "${util-linux}/bin/unshare";
           env.RIMOKON_TEST_MOUNT = lib.optionalString stdenv.hostPlatform.isLinux "${util-linux}/bin/mount";
+          # Three tests of the phone page's layout need a browser: CI's go job has one, and this build doesn't
+          env.RIMOKON_TEST_BROWSER = "0";
           __darwinAllowLocalNetworking = true;
           meta = {
             description = "Rimokon's Go program";
@@ -108,14 +110,10 @@
             command -v ffmpeg >/dev/null
             command -v ffprobe >/dev/null
             bash -c 'type complete compgen >/dev/null'
-            # The previous wrapper unit witnesses now run natively.
+            # Beside the contracts: two whole packages, and the tests that named-tests has for here. It fails
+            # unless each of those ran.
             ${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/ci ./internal/installer
-            ${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/cli -run '^(TestRetiredLog(CorpusCLI|StoredSecretsCLI|WriteThenReadCLI|BundleCLI)|TestStandaloneDebugSwitchAppliesToLogAndQuietCommands|TestExampleScenesUseBeamCommands)$'
-            ${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/web -run '^TestPage_(ThePagePlaysALinkFromEitherButton|ListsAreRebuiltOnlyWhenTheyChange)$'
-            ${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/shared/castv2 -run '^(TestGoldenFrameCoverage|TestGoldenFrames|TestCodecRandomRoundTrips|TestCodecTruncatedAndFixedWidthFields|TestBadFrames|TestUnknownFieldsSkipped)$'
-            ${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/sim/heos -run '^(TestRemovedPlayerIsRefusedAndLosesState|TestAddedPlayerAnswers|TestStateForAbsentPlayerIsRefused)$'
-            ${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/sim/roku -run '^(TestParity_Recorded|TestECP|TestSet_WhatTheOtherTook)$'
-            ${ownNetwork} ${go}/bin/go -C core test -count=1 -v ./internal/shared/youtube -run '^TestLinkCases$'
+            ${ownNetwork} ${go}/bin/go -C core run ./cmd/named-tests nix
             # The Go suites require a private network namespace, which they create on Linux.
             # Keep the Go suites' dbus-daemon and ip scoped to this command. The settings'
             # full-disk test mounts a disk of its own with util-linux's unshare and mount, by path,

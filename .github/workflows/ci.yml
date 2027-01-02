@@ -106,7 +106,7 @@ jobs:
           curl -fsSL --retry 3 -o "$archive" https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
           printf '%s  %s\n' 8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198 "$archive" | sha256sum -c -
           tar -xJf "$archive" -C "$RUNNER_TEMP" shellcheck-v0.11.0/shellcheck
-          "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh
+          "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" scripts/tv-emulator tests/e2e/run scripts/distro-check install.sh packaging/install-shared.sh packaging/aur/install-files.sh packaging/aur/check-files.sh packaging/aur/check-upgrade.sh packaging/aur/check-arm64.sh .local/share/bash-completion/completions/rimokon tests/own-network.sh raycast/tests/run-simulator.sh .github/ci-plan.sh .github/release-files.sh .github/apt-install.sh .github/apt-media-cache-key.sh .github/linux-check.sh
 
       # Quickshell's modules aren't available here, so qmllint can't resolve types;
       # qmlformat still parses every file and fails on syntax errors. (The linux-app job
@@ -409,6 +409,18 @@ jobs:
           command -v yt-dlp >/dev/null
           command -v pdftoppm >/dev/null
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # The Raycast extension's own client, with this program, two simulated LG TVs, an Android TV and a
+      # receiver: under a minute. It's here as a change to the program alone can break it too (#792).
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26.13.1'
+      - name: The Raycast extension's client with the real program
+        timeout-minutes: 5
+        env:
+          RIMOKON_NO_DISCOVERY: "1"
+          RIMOKON_TEST_OWN_NETWORK: "1"
+        run: sh tests/own-network.sh raycast/tests/run-simulator.sh
 
       - name: End-to-end tests against the simulator
         timeout-minutes: 15
@@ -867,21 +879,16 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
-      # These replaced Python unit cases now run natively, once, beyond the Go contract shards.
-      - name: Native replacements for retired Python unit tests
-        if: strategy.job-index == 0
+      # The contracts aren't all that a Mac runs. named-tests has the names of the others, and fails
+      # unless each of them ran: a test that has another name now, or skips itself, would be missed (#792).
+      # The third job has the Nix package instead.
+      - name: Go tests beside the contracts
+        if: strategy.job-index != 2
         working-directory: core
         env:
           RIMOKON_NO_DISCOVERY: "1"
           RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          node --version
-          go test -race -count=1 -v ./internal/cli -run '^(TestRetiredLog(CorpusCLI|StoredSecretsCLI|WriteThenReadCLI|BundleCLI)|TestStandaloneDebugSwitchAppliesToLogAndQuietCommands|TestExampleScenesUseBeamCommands)$'
-          go test -race -count=1 -v ./internal/web -run '^TestPage_(ThePagePlaysALinkFromEitherButton|ListsAreRebuiltOnlyWhenTheyChange)$'
-          go test -race -count=1 -v ./internal/shared/castv2 -run '^(TestGoldenFrameCoverage|TestGoldenFrames|TestCodecRandomRoundTrips|TestCodecTruncatedAndFixedWidthFields|TestBadFrames|TestUnknownFieldsSkipped)$'
-          go test -race -count=1 -v ./internal/sim/heos -run '^(TestRemovedPlayerIsRefusedAndLosesState|TestAddedPlayerAnswers|TestStateForAbsentPlayerIsRefused)$'
-          go test -race -count=1 -v ./internal/sim/roku -run '^(TestParity_Recorded|TestECP|TestSet_WhatTheOtherTook)$'
-          go test -race -count=1 -v ./internal/ci -run '^(TestWorkflowEachCheckCanFail|TestWorkflowWhatCountsAsJoined|TestDistroCheck(FindsGuidesCommands|EveryMarkedBlockRuns|UnknownPackageManagerSaysSo|RefusesOutsideContainer)|TestNixNativeChecks|TestMacRetiredPythonUnitCoverage)$'
+        run: go run ./cmd/named-tests -race mac-${{ matrix.shard }}
 
       - name: Keys and text when a Mac's network goes
         # A Mac has no network of a test's own, as Linux has: its packet filter drops what goes between
@@ -897,34 +904,6 @@ jobs:
           go test -count=1 -v ./internal/shared/netdial -run '^(TestAnswered|TestLimited)'
           go test -count=1 -v ./internal/shared/keypress -run '^(TestArrived|TestLink)$'
           go test -count=1 -timeout 15m -v ./internal/drivers/lostnet
-
-      - name: Native CI policy and protocol oracle tests
-        if: strategy.job-index == 1
-        working-directory: core
-        env:
-          RIMOKON_NO_DISCOVERY: "1"
-          RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          go test -race -count=1 -v ./internal/ci -run '^(TestCIPlanClassification|TestCIWorkflow(SchedulingPolicy|RequiredGateVerdicts|PlanStepOnMergeCommit)|TestCIExternalWorkflowsWaitForReady|TestFrozenProtocolFixtureCorpus|TestFrozenOracleCorpusRejectsMissingChangedExtraAndLinkedFiles|TestFrozenProtocolOracleScheduled|TestSwiftStdinScannerSeesArguments|TestQMLStdinScannerSeesArrayArguments|TestPluginKeepsPastedValuesOffArgv|TestMacAppKeepsPastedValuesOffArgv)$'
-
-      - name: Native package and link policy tests
-        if: strategy.job-index == 1
-        working-directory: core
-        env:
-          RIMOKON_NO_DISCOVERY: "1"
-          RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          go test -race -count=1 -v ./internal/ci -run '^(TestAURPackagesNeedSamePrograms|TestAURDefaultInstallKeepsFFmpegAndOptionalExtractor|TestOtherPackagesDoNotWrapOptionalOrTestTools|TestAURPackagesTakeThePlaceOfTheOldOnes|TestAURReleaseWorkflowLinesToFillIn|TestAURMessageSaysWhatToDoNext|TestAURPackagesShareInstallMessage)$'
-          go test -race -count=1 -v ./internal/shared/youtube -run '^TestLinkCases$'
-
-      - name: Settings folders move on a Mac's file system
-        if: strategy.job-index == 1
-        working-directory: core
-        env:
-          RIMOKON_NO_DISCOVERY: "1"
-          RIMOKON_CONTRACT_STRICT: "1"
-        run: |
-          go test -race -count=1 -v ./internal/shared/config -run '^TestMoveFolders'
 
   macos-contract-go:
     name: macos-contract-go (${{ matrix.shard }}/3)
