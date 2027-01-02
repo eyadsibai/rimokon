@@ -177,6 +177,26 @@ func TestSpeakersThenATV(t *testing.T) {
 	r.Until("the TV to have stopped", func() bool { return tv.State().State != "PLAYING" })
 }
 
+// A film on several TVs gives the speakers back too, and a song on speakers ends it on all of them.
+func TestSpeakersThenSeveralTVs(t *testing.T) {
+	r := newCastRooms(t, "kitchen", "bath")
+	tvs := r.withTVs("living", "bedroom")
+	r.beamCast("--all-speakers", "--yes", r.song("song.mp3")).Want(0, "", "")
+	r.playing(nil)
+	r.groups("Kitchen+Bath")
+	r.beamCast(r.video("film.mp4", nil, nil), "--to", "living,bedroom").Want(0, "", "")
+	r.groupStates(object{"living": "playing", "bedroom": "playing"})
+	r.waitFor("Bath, Kitchen")
+	mediaEqual(t, []any{r.status()["speakers"], r.sim["kitchen"].State().Playback}, []any{nil, "STOPPED"})
+
+	// and the other way round
+	r.beamCast("--speakers", "kitchen", r.song("other.mp3")).Want(0, "", "")
+	mediaEqual(t, r.playing(object{"title": "other.mp3"})["group"], nil)
+	for name, tv := range tvs {
+		r.Until(name+" to have stopped", func() bool { return tv.State().State != "PLAYING" })
+	}
+}
+
 // A broadcast has one video and no queue, so what's added on speakers comes in its place. What changes there is asked
 // first, and the TVs go on until somebody has said yes.
 func TestSpeakersInPlaceOfABroadcast(t *testing.T) {

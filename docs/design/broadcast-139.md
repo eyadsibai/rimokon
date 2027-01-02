@@ -2,6 +2,17 @@
 
 **Built** for one video on [several TVs](../using-beam.md#one-video-on-several-tvs) and for one song on [several Sonos speakers](../using-beam.md#one-song-on-several-speakers). Approved on 2 January 2027 for Sonos only. Not planned now: HEOS, MusicCast and Google groups, speakers of different makes together, TVs and speakers together, `--sync`, OwnTone, AirPlay and Sendspin, and folders or films from a library on several TVs.
 
+A cast plays on TVs or on speakers. A command that names both is refused before anything starts. There's one cast at a time, so a new one ends the one before it. If that was on speakers, their groups go back.
+
+## How a cast on several TVs works
+
+- **No queue.** [A broadcast](../../core/internal/caster/broadcast.go) has one video or song, and takes the queue's place until it's over.
+- **Each TV by itself.** Every TV has [a worker of its own](../../core/internal/caster/member.go), so one that's slow or fails doesn't hold up the others. TVs that need the same conversion share it.
+- **A leader.** The TVs have no common clock. One that joins late goes to where the leader is, and so do all of them with `rimokon cast resync`. The leader is the first TV, in the order that they were named, that plays and says where it is. One in its own YouTube app leads only when no other TV can.
+- **A TV's own YouTube app** opens a YouTube link, where the TV has one ([own_app.go](../../core/internal/caster/own_app.go)). What Rimokon can see and do there depends on the TV. [The guide](../using-beam.md#one-video-on-several-tvs) has a table of it.
+
+All of this has been tested with simulated TVs. [A try with two real ones](../testing-on-a-real-tv.md#one-video-on-several-tvs-139) has to show how far apart they are.
+
 ## How a cast on Sonos speakers works
 
 - **One player.** A group of Sonos speakers acts as one: what its coordinator is told counts for all of them. So it's a target of the ordinary queue ([speakers_screen.go](../../core/internal/caster/speakers_screen.go)), and not a broadcast. The small capability beside the Speaker interface is [`device.SpeakerCaster`](../../core/internal/device/speaker_cast.go).

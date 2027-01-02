@@ -624,7 +624,7 @@ rimokon cast seek 0:30
 rimokon cast next
 ```
 
-Local music has the same queue, controls and [remembered place](#where-each-video-was-stopped) as video, also on [several TVs](#one-video-on-several-tvs). A folder gives its video and music files, track 2 before track 10, without hidden files or subfolders. MP3, and AAC in M4A, go to the TV as they are, with the cover that's in them. So do FLAC, WAV, Ogg Vorbis, raw AAC and WMA to a DLNA TV that says it plays them. Other audio, such as Opus and AIFF, is converted to stereo MP3 with ffmpeg on the way, and `--transcode` does that to any file. An LG gets WAV instead of MP3, as it doesn't play an MP3 that's still being made.
+Local music has the same queue, controls and [remembered place](#where-each-video-was-stopped) as video. A song can also play on [several TVs](#one-video-on-several-tvs) at once, and a song or an album on [several Sonos speakers](#one-song-on-several-speakers). A folder gives its video and music files, track 2 before track 10, without hidden files or subfolders. MP3, and AAC in M4A, go to the TV as they are, with the cover that's in them. So do FLAC, WAV, Ogg Vorbis, raw AAC and WMA to a DLNA TV that says it plays them. Other audio, such as Opus and AIFF, is converted to stereo MP3 with ffmpeg on the way, and `--transcode` does that to any file. An LG gets WAV instead of MP3, as it doesn't play an MP3 that's still being made.
 
 The TV is told each song's title, artist and album, from the file's own tags, and where to fetch its cover: the picture in the file, or else one beside it that's called `cover`, `folder` or `front` (`.jpg`, `.jpeg` or `.png`). That's so for converted files too. A file without a title goes by its name, and so does one whose title isn't readable, as in some older Arabic or Russian files. What the TV shows of all this, and whether it goes on to the next track with its screen off, is up to the TV. `rimokon cast status`, the Cast windows, `rimokon web` and your media keys' player show the title and the artist as well. Songs that wait in the queue go by their files' names until they're played. Subtitles are for video only.
 
@@ -728,7 +728,7 @@ On a real LG (an OLED C1), photos and PDF pages came out upright, whole and in t
 
 ### One video on several TVs
 
-A broadcast plays one video, a file or a link, on several TVs at once, whatever their make:
+A broadcast plays one video or one song, from a file or a link, on several TVs at once, whatever their make:
 
 | Command | What it does |
 |---|---|
@@ -757,13 +757,15 @@ An LG's YouTube may [ask who's watching](#youtube-asks-whos-watching) first. `ri
 
 A TV that's turned off, or that leaves its YouTube app for half a minute, is out of the broadcast. `rimokon cast status` says why, and the others play on. While its video is paused, a screen saver may cover it. So only an app that Rimokon knows, such as Netflix, an HDMI input or an LG's live TV counts as leaving then. Once no TV plays the video any more, the broadcast ends by itself. When Rimokon can't tell that the video has ended on a TV, that TV's line says so. Its part is over when the others are done, or 10 minutes after the video's length has passed. An LG may show a notice when Rimokon connects to its YouTube app.
 
-What these TVs do in their own YouTube apps has been tried with simulated TVs only. It still has to be checked on real ones.
+One video on several TVs has been tried with simulated TVs only, and so has what each of them does in its own YouTube app. Both still have to be checked on real ones.
 
 A TV that starts late (one that had to be woken, or was slow to answer) joins where the leader is, not at the start: a file seeks there once it plays, and a converted video gets a conversion of its own from that point, as the shared one has moved on. A TV still getting ready when the broadcast is stopped never starts, and one getting ready while it's paused waits, then joins on resume. If the conversion fails partway, the TVs playing it say so (failed, not finished), and the place is kept for next time.
 
 The TVs aren't kept in step frame by frame: each buffers on its own, so expect a second or two between them. `rimokon cast resync` seeks every TV to where the *leader* is: the first TV in `--to`'s order (or in your settings, for `--all`) that's playing. One in its own YouTube app leads only when no other TV can. A converted stream starts again from that point on every TV.
 
-A broadcast has no queue: playing something on one TV ends it, and `rimokon cast next` and the like say so. Libraries (Jellyfin, Plex) and folders play on one TV. In the Cast window on Omarchy and the Mac, the TV buttons (or the *Play on* menu) above the search box pick several TVs, or *All TVs*; `rimokon web` has *On all TVs* for a pasted link, and its Send to TV page has *All TVs at once*. They offer a Fire TV and a Roku once you paste a YouTube link, and say that the TVs aren't in step.
+A broadcast has no queue, and `rimokon cast next` and the like say so. It takes no folder, and nothing from a library (Jellyfin, Plex). It ends when you cast something else, to one TV or to speakers.
+
+In the [Cast window](omarchy-and-mac.md) on Linux, pick the TVs above the search box, or **All TVs**. On a Mac, pick them in the **Play on** menu of its Cast window. On the [phone remote](#from-your-phone), paste a link and tap **On all TVs**. Its Send to TV page has **All TVs at once**. All of them offer a Fire TV and a Roku once you paste a YouTube link, and say that the TVs aren't in step.
 
 ### One song on several speakers
 
@@ -780,7 +782,9 @@ Rimokon plays the sound of a file, a folder or a link on one Sonos speaker, or o
 | `rimokon cast status` | Says what plays, and on which speakers |
 | `rimokon cast speakers kitchen,bath` | Says what a cast there would change, and changes nothing |
 
-Radio stations, the sound of a video and [web links](#casting-web-links) work too. It's always only the sound, so `--speakers` needs no `--audio`. A cast plays on speakers or on TVs, not on both at once.
+Radio stations, the sound of a video and [web links](#casting-web-links) work too. It's always only the sound, so `--speakers` needs no `--audio`.
+
+**Speakers or TVs, not both.** A command that names TVs and speakers is refused, and nothing changes. There's also only one cast at a time: a new one on a TV ends the one on the speakers, and the other way round.
 
 **It asks before it changes a group.** Sonos speakers that play the same are a group. Rimokon makes the rooms that you name one group for as long as the cast lasts. If that takes a room out of another group, or if something else plays in one of these rooms, it says so first:
 
@@ -793,7 +797,7 @@ Go on? [y/N]
 
 A room that you didn't name never plays your song, and what it plays goes on. Each speaker keeps its own volume, so turn a loud one down first.
 
-**The old groups come back** after the last song, after `rimokon cast stop`, and when a song can't start. What a room played before doesn't start again by itself. If somebody has changed one of these groups since, in the Sonos app for example, it stays as it is now. If somebody plays something else on these speakers, your cast ends, theirs goes on, and the speakers stay together. `rimokon cast status` says so each time.
+**The old groups come back** after the last song, after `rimokon cast stop`, when you cast to a TV, and when a song can't start. What a room played before doesn't start again by itself. If somebody has changed one of these groups since, in the Sonos app for example, it stays as it is now. If somebody plays something else on these speakers, your cast ends, theirs goes on, and the speakers stay together. `rimokon cast status` says so each time.
 
 If Rimokon or the computer stops in the middle, `rimokon cast status` says which groups are still changed. `rimokon cast stop` puts them back, and so does any other cast.
 
@@ -2017,7 +2021,7 @@ Most lists take `--json`: `rimokon tvs --json`, `rimokon apps --all --json`, `ri
 | `cast` | What this computer casts, or `null`. Asking starts nothing |
 | `screen` | The [wireless screen](wireless-screen.md): `active`, `streaming`, its `layout`, and where the `audio` goes |
 
-`cast` has the `title`, for a song the `artist` too, and the `tv` that has it. That's `null` for a cast on speakers, which are in `speakers`. `state` is `preparing`, `starting`, `playing` or `paused`. `position` and `duration` are in seconds, and `index` (from 0) and `count` are the place in the queue. With `"kind": "desktop"` it's [this computer's sound](#cast-only-the-sound), and the `title` only says so in English. With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. With `"jump_waits": true`, a jump waits until a paused TV plays again, and `position` is where the video goes on then.
+`cast` has the `title`, for a song the `artist` too, and the `tv` that has it. That's `null` for a cast on speakers, which are in `speakers`, and for one on several TVs, which `rimokon cast status --json` lists. `state` is `preparing`, `starting`, `playing` or `paused`. `position` and `duration` are in seconds, and `index` (from 0) and `count` are the place in the queue. With `"kind": "desktop"` it's [this computer's sound](#cast-only-the-sound), and the `title` only says so in English. With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. With `"jump_waits": true`, a jump waits until a paused TV plays again, and `position` is where the video goes on then.
 
 **`rimokon cast status --json`** has the whole queue. `"waiting": true` says that the next video waits for `rimokon cast resume`. With several TVs, `group` has a row for each (`name`, `kind`, `state`, `message`, `position`, and `jump_waits` as above), and `leader` is the TV that the others follow. `waits_for` is there for a TV whose YouTube holds the video back: `waking` while the TV is turned on, `account` while it may be asking who's watching. `subtitle_offset_ms` and `subtitle_offset_pending` are [the timing of the subtitles](#subtitle-timing).
 
