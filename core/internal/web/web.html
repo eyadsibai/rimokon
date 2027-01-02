@@ -621,13 +621,15 @@ function showCast(c, here) {
   // A broadcast: each TV and what it's doing, one to a line when one of them says more
   const group = c.group || [];
   $("now-group").hidden = group.length === 0;
-  // Nothing's left to stop or line up in a broadcast that failed, and it has one video only. In a radio
+  // Nothing's left to stop or line up in a broadcast that failed, and it has one video only: no next or previous. In a radio
   // station, and in a video that only waits to start, there's no place to jump to.
-  const jumps = casting && !c.waiting && !c.live;
+  const jumps = casting && !c.waiting && !c.live, several = queue.length > 1 && !group.length;
   for (const b of $("now").querySelectorAll("[data-cast]")) {
     const how = b.dataset.cast;
-    b.disabled = false;   // showPages greys them
+    // Previous starts the first video again, once that has been on for ten seconds. In a queue the two stay in their places, grey
+    b.disabled = how === "prev" ? !(c.index > 0 || jumps && c.position > 10) : how === "next" && c.index + 1 >= queue.length;
     b.hidden = how === "back" || how === "forward" ? !jumps :
+      how === "next" ? !several : how === "prev" ? !several && (!jumps || group.length > 0) :
       how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
   }
   const lines = group.some((t) => t.message) ? group.map((t) => [`${plain(t.name)} ${t.state}`, t.message || ""]) :

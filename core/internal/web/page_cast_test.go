@@ -13,7 +13,8 @@ import (
 )
 
 // The page says why a cast failed, until the next one starts, and what the TV didn't do while one
-// plays (#903). It says which of the queue it is and that there are subtitles, as the apps do (#264). Its input is the caster's own lines, which a test in internal/caster keeps as they
+// plays (#903). It says which of the queue it is and that there are subtitles, as the apps do (#264). Previous and Next are there where they do something:
+// not in a broadcast, which refuses them, and no Next for one video. Its input is the caster's own lines, which a test in internal/caster keeps as they
 // are. A message can come from outside, so it only ever goes in as text.
 func TestPage_SaysWhyACastFailed(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -72,38 +73,38 @@ console.log(JSON.stringify(out));
 	}
 	if err := json.Unmarshal([]byte(`[
 		{"state": "Couldn't play", "more": "", "title": "broken.mp4", "why": "can't read broken.mp4: broken: Invalid data found", "failed": true,
-		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next stop", "tvs": []},
+		 "time": "", "bar": false, "toggle": "Try again", "buttons": "toggle stop", "tvs": []},
 		null,
 		{"state": "Casting", "more": "", "title": "a.mp4", "why": "The TV didn't take the jump to 3:20", "failed": false,
-		 "time": "0:00 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop back forward", "tvs": []},
+		 "time": "0:00 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev- toggle stop back forward", "tvs": []},
 		{"state": "Casting", "more": "", "title": "a.mp4", "why": "", "failed": false,
-		 "time": "0:00 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop resync back forward", "tvs": ["a playing", "b error: The TV refused the video"]},
+		 "time": "0:00 / 10:00", "bar": true, "toggle": "Pause", "buttons": "toggle stop resync back forward", "tvs": ["a playing", "b error: The TV refused the video"]},
 		{"state": "Couldn't play", "more": "", "title": "a.mp4", "why": "No TV could play it: Lost the TV", "failed": true,
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "toggle", "tvs": ["a error: Lost the TV", "b error: The TV refused the video"]},
 		{"state": "Paused", "more": "", "title": "a.mp4", "why": "The TV didn't take the jump to 3:20", "failed": false,
-		 "time": "1:00 / 10:00", "bar": true, "toggle": "Resume", "buttons": "prev toggle next stop back forward", "tvs": []},
+		 "time": "1:00 / 10:00", "bar": true, "toggle": "Resume", "buttons": "prev toggle stop back forward", "tvs": []},
 		{"state": "Casting", "more": "", "title": "a.mp4", "why": "", "failed": false,
-		 "time": "1:01 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop back forward", "tvs": []},
+		 "time": "1:01 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle stop back forward", "tvs": []},
 		{"state": "Couldn't play", "more": "", "title": "", "why": "", "failed": true,
-		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next stop", "tvs": []},
+		 "time": "", "bar": false, "toggle": "Try again", "buttons": "toggle stop", "tvs": []},
 		null,
 		null,
 		{"state": "Couldn't play", "more": "", "title": "<img src=x>", "why": "<img src=x onerror=alert(1)>", "failed": true,
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "toggle", "tvs": ["<b> error: <i>"]},
 		{"state": "Casting", "more": "", "title": "Radio", "why": "", "failed": false,
-		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
+		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "toggle stop", "tvs": []},
 		{"state": "Casting on kitchen, guest bath", "more": "", "title": "Radio", "why": "", "failed": false,
-		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
+		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "toggle stop", "tvs": []},
 		{"state": "Casting", "more": "", "title": "A song · An artist", "why": "", "failed": false,
-		 "time": "0:00 / 3:20", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop back forward", "tvs": []},
+		 "time": "0:00 / 3:20", "bar": true, "toggle": "Pause", "buttons": "prev- toggle stop back forward", "tvs": []},
 		{"state": "Paused", "more": "", "title": "later.mp4", "why": "", "failed": false,
-		 "time": "0:00 / 1:00", "bar": true, "toggle": "Resume", "buttons": "prev toggle next stop", "tvs": []},
+		 "time": "0:00 / 1:00", "bar": true, "toggle": "Resume", "buttons": "toggle stop", "tvs": []},
 		{"state": "Casting", "more": " · 2 of 3 · subtitles", "title": "b.mkv", "why": "", "failed": false,
 		 "time": "0:05 / 1:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop back forward", "tvs": []},
 		{"state": "Paused", "more": " · subtitles", "title": "a.mkv", "why": "", "failed": false,
-		 "time": "0:00", "bar": false, "toggle": "Resume", "buttons": "prev toggle next stop back forward", "tvs": []},
+		 "time": "0:00", "bar": false, "toggle": "Resume", "buttons": "prev- toggle stop back forward", "tvs": []},
 		{"state": "Couldn't play", "more": " · 3 of 3", "title": "c.mkv", "why": "gone", "failed": true,
-		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next stop", "tvs": []},
+		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next- stop", "tvs": []},
 		"Casting on living room", "Couldn't play on living room", "Casting",
 		0]`), &want); err != nil {
 		t.Fatal(err)
@@ -151,6 +152,6 @@ const card = () => $("now").hidden ? null : {
   state: $("now-state").textContent, more: $("now-more").textContent, title: $("now-title").textContent,
   why: $("now-why").hidden ? "" : $("now-why").textContent, failed: $("now").classes.has("failed"),
   time: $("now-time").hidden ? "" : $("now-time").textContent, bar: !$("now-bar-box").hidden,
-  toggle: $("now-toggle").attrs["aria-label"], buttons: buttons.filter((b) => !b.hidden).map((b) => b.dataset.cast).join(" "),
+  toggle: $("now-toggle").attrs["aria-label"], buttons: buttons.filter((b) => !b.hidden).map((b) => b.dataset.cast + (b.disabled ? "-" : "")).join(" "), // "-" is a grey one
   tvs: $("now-group").hidden ? [] : $("now-group").kids.length ? $("now-group").kids.map((k) => k.textContent) : [$("now-group").textContent] };
 `
