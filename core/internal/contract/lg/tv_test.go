@@ -112,6 +112,8 @@ func TestTVCommands_HostAndForeground(t *testing.T) {
 	h := newTV(t)
 	h.Beam("tv", "host").Want(0, h.host+"\n", "")
 	h.Beam("tv", "foreground").Want(0, liveTV+"\n", "")
+	h.sim.Set(to{"app": "netflix"})
+	h.Beam("tv", "foreground").Want(0, "netflix\n", "")
 }
 
 func TestTVCommands_AppsAsLgtvListedThem(t *testing.T) {
