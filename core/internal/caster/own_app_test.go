@@ -264,6 +264,32 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 	}
 }
 
+// A TV may say only once that it's off, and nothing after that. It isn't lost then, also when nobody heard it in time: the
+// cast reads a TV's newest answer, and may be busy for longer than it takes to the next.
+func TestATVsLastWordIsThatItsOff(t *testing.T) {
+	w, to := newWall(t, "lg lg")
+	r := w.rooms("lg")["lg"]
+	r.app = "youtube.leanback.v4"
+	w.do("play", to, aYouTubeLink)
+	w.says("lg", inApp)
+	w.asked(r)
+	looks := func(more int) {
+		var since, now int
+		for w.put(func() { since = r.looks }); now < since+more; time.Sleep(time.Millisecond) {
+			w.put(func() { now = r.looks })
+		}
+	}
+	w.group.mu.Lock() // so it's busy, from its next answer on
+	looks(4 * stateEvery)
+	w.put(func() { r.power, r.deep, r.quiet = "Active Standby", true, true })
+	looks(4 * stateEvery)
+	w.group.mu.Unlock()
+	w.states("lg stopped")
+	if got := w.message("lg"); got != appOff {
+		t.Errorf("it says %q, not %q", got, appOff)
+	}
+}
+
 // A TV that was on when it got the link, or came on for it, and doesn't answer from that moment on is lost too.
 func TestATVThatFallsSilentAsItsAppOpens(t *testing.T) {
 	for _, power := range []string{"Active", "Suspend"} {

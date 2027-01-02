@@ -475,6 +475,7 @@ Item {
     run(["tv", "app", id], strings.t("service.action.openApp").arg(label), "app")
   }
   // ---- move what's on this TV to another one (rimokon move); this one goes on until the other plays ----
+  readonly property bool movable: !(castsHere && cs.live === true)   // a live stream, such as this computer's sound, stays
   readonly property var moveTargets: canControlTV && !speakerMode && target !== "" && (tvOn || tv.on !== false) ? tvs.filter(function(t) { return t.id !== target }) : []
   property string moveSaid: ""        // while one runs, and how it went for a while: too long for one line
   property bool moveFailed: false

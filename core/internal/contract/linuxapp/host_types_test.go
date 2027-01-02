@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -25,6 +26,33 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 		"letters.sh": `printf 'قن'; sleep 0.1; printf 'اة\n'`,
 		"change.sh":  `cd "$PAGE_DIR" && echo after > new.txt && mv new.txt words.txt; read -r next; rm words.txt; read -r next; echo back > new.txt && mv new.txt words.txt; read -r next`,
 		"saved.sh":   `until [ -s "$XDG_STATE_HOME/rimokon/remote.json" ]; do sleep 0.02; done; cat "$XDG_STATE_HOME/rimokon/remote.json"`,
+	}
+	often := func(list string, place int) string {
+		return `
+  FloatingWindow {
+    id: window
+    property int rows: 1
+    visible: true
+    implicitHeight: 400
+    ColumnLayout {
+      anchors.fill: parent
+      spacing: 0
+      Item { implicitHeight: 10 * window.rows }
+      Item { implicitHeight: y }   // known when it has its place
+      ` + list + `
+      Item { id: last; implicitHeight: 10 }
+      Item { Layout.fillHeight: true }
+    }
+  }
+  function more() { if (++window.rows < 8) Qt.callLater(more); else look.start() }
+  Timer { interval: 300; running: true; onTriggered: root.more() }
+  Timer {
+    id: look
+    property int looks: 0
+    interval: 50
+    repeat: true
+    onTriggered: if (last.y === ` + strconv.Itoa(place) + ` || ++looks === 60) { say("the last at " + last.y); Qt.exit(0) }
+  }`
 	}
 	for _, tc := range []struct {
 		name, page string
@@ -198,6 +226,10 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
       page.active = !page.active
     }
   }`, []string{"oneone two", "its end", "oneone two", "its end"}},
+		// Qt gives a layout up that changes three times in a row while it puts its parts in their places. What the plain
+		// window and its lists do for Qt 6.4 took that many turns before a frame came
+		{"a list that changes often", often("RowLayout { Repeater { model: window.rows; Item { implicitHeight: 10 } } }", 170), []string{"the last at 170"}},
+		{"a list that changes often, in the window's own layout", often("Repeater { model: window.rows; Item { implicitHeight: 10 } }", 240), []string{"the last at 240"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newSmoke(t)
@@ -218,7 +250,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 				t.Fatal(err)
 			}
 			s.write("app/words.txt", "before\n", 0o600)
-			s.write("app/page.qml", "import QtQuick\nimport Quickshell\nimport Quickshell.Io\n\nShellRoot {\n  id: root\n"+
+			s.write("app/page.qml", "import QtQuick\nimport QtQuick.Layouts\nimport Quickshell\nimport Quickshell.Io\nimport qs.Rimokon\n\nShellRoot {\n  id: root\n"+
 				"  readonly property string dir: Quickshell.env(\"PAGE_DIR\")\n  function say(text) { console.log(\"SAY \" + text) }\n"+tc.page+"\n}\n", 0o600)
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()
@@ -231,7 +263,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 					said = append(said, strings.TrimSpace(text))
 				}
 			}
-			if err != nil || !slices.Equal(said, tc.want) || strings.Contains(string(out), "TypeError") {
+			if err != nil || !slices.Equal(said, tc.want) || strings.Contains(string(out), "TypeError") || strings.Contains(string(out), "loop") {
 				t.Errorf("%v\nsaid %q\nwant %q\n%s", err, said, tc.want, out)
 			}
 		})
