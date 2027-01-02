@@ -329,6 +329,37 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 	}
 }
 
+// A cast on several TVs is on the remote's TV while it's one of them, and until it's over there. Otherwise the remote says
+// which TVs have it, and shows what plays on its own.
+func TestACastOnSeveralOtherTVsSaysWhich(t *testing.T) {
+	for lang, on := range map[string]func(tvs ...string) string{
+		"en": func(tvs ...string) string { return "Casting on " + strings.Join(tvs, ", ") },
+		"ar": func(tvs ...string) string {
+			return "البث على \u2068" + strings.Join(tvs, "\u2069، \u2068") + "\u2069"
+		},
+	} {
+		t.Run(lang, func(t *testing.T) {
+			here := appWords(t, lang)["remote.cast.playing"].(string)
+			s := strip(t, "LANGUAGE="+lang)
+			s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","state":"paused","position":61,"duration":300}}`)
+			for _, c := range []struct {
+				group, says string
+				own         bool // what plays on the remote's TV shows, and not the cast's bar
+			}{
+				{`{"name":"den","state":"playing"},{"name":"guest_room","state":"paused"}`, on("den", "guest room"), true},
+				{`{"name":"den","state":"playing"},{"name":"living_room","state":"playing"}`, here, false},
+				{`{"name":"den","state":"playing"},{"name":"living_room","state":"stopped","message":"Another video plays on the TV"}`, on("den"), true},
+			} {
+				s.says("cast", `{"state":"playing","queue":[{"title":"Boats","src":"/v/b.mkv"}],"index":0,"title":"Boats","src":"/v/b.mkv","position":61,"duration":601,"leader":"den","group":[`+c.group+`]}`)
+				s.remote(c.says, func(l looked) bool {
+					return l.text("Boats") && l.text(c.says) && slices.Contains(l.Bars, 300) == c.own && slices.Contains(l.Bars, 601) != c.own
+				})
+			}
+			s.quit()
+		})
+	}
+}
+
 // A title stands at the side the window begins at, whatever language it's in: at the right in Arabic,
 // over the line that says how it plays. YouTube's has its mark in the same line, and that comes first.
 func TestATitleStandsWhereTheWindowBegins(t *testing.T) {

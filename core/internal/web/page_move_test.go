@@ -94,6 +94,8 @@ for (const [what, want, s] of [
   ["a radio station", "no", { tv: lg, cast: { ...film, live: true } }],
   ["this computer's sound over Bluetooth", "no", { tv: lg, cast: { ...film, live: true, stop_only: true, bluetooth: { name: "living" } } }],
   ["a cast on both TVs", "no", { tv: lg, cast: { ...film, tv: undefined, group } }],
+  ["an app, while a cast on both TVs is over on this one", "no", { tv: lg, cast: { ...film, tv: undefined, group: [{ ...group[0], state: "stopped" }, group[1]] } }],
+  ["an app, while a cast plays on two other TVs", "yes", { tv: lg, cast: { ...film, tv: undefined, group: [group[1], { name: "bedroom", state: "playing" }] } }],
   ["a presentation", "no", { tv: lg, present: { page: 1, pages: 3, tvs: ["living"] } }],
   ["an app, while a cast plays on the other TV", "yes", { tv: lg, cast: { ...film, tv: "den" } }],
   ["live TV, while a cast plays on the other TV", "no", { tv: { ...lg, ...live }, cast: { ...film, tv: "den" } }],

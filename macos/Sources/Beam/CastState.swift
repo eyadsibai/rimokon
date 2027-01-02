@@ -53,10 +53,17 @@ struct CastState {
 
     private static func label(_ name: String) -> String { name.replacingOccurrences(of: "_", with: " ").capitalized }
 
-    /// The speakers that have it, or the TV, when that's another than the remote's
+    /// The speakers that have it, or the TVs, when the remote's isn't one of them
     func elsewhere(_ remote: String) -> String {
         guard speakers.isEmpty else { return speakers.joined(separator: ", ") }
-        return remote.isEmpty || tv == remote ? "" : tv
+        return remote.isEmpty || tvs.contains(remote) ? "" : tvs.joined(separator: ", ")
+    }
+
+    /// The TVs that have it. Of several, each until it's over there
+    private var tvs: [String] {
+        guard !group.isEmpty else { return tv.isEmpty ? [] : [tv] }
+        let going = group.filter { !$0.over }
+        return (going.isEmpty ? group : going).map(\.name)
     }
 
     /// Whether it stays on the remote's TV: nothing live can be moved to another one
@@ -85,6 +92,7 @@ struct GroupTV: Hashable {
     var goesOnFrom: Double?
 
     var failed: Bool { state == "error" }
+    var over: Bool { ["finished", "stopped", "error", "skipped"].contains(state) }
 
     var line: String {
         let tv = name.replacingOccurrences(of: "_", with: " ")

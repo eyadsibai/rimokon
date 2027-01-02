@@ -121,11 +121,20 @@ Item {
   readonly property int queueLength: cs.queue ? cs.queue.length : 0
   // The TV that has the cast, when it's not the one controlled here. An older caster doesn't say.
   readonly property string castElsewhere: cs.tv && target && cs.tv !== target ? String(cs.tv) : ""
+  // The TVs that have a cast on several, when the one controlled here isn't among them: each until it's over there
+  readonly property var castOthers: {
+    const all = target && Array.isArray(cs.group) ? cs.group : [], over = ["finished", "stopped", "error", "skipped"]
+    const going = all.filter(function(t) { return over.indexOf(t.state) < 0 })
+    const names = (going.length > 0 ? going : all).map(function(t) { return t.name })
+    return names.indexOf(target) < 0 ? names : []
+  }
   // The speakers that the cast is on, also while its queue only waits
   readonly property var castSpeakers: Array.isArray(cs.speakers) ? cs.speakers : []
-  function speakerNames(ids) { return ids.map(function(id) { return I18n.apart(speakerLabel(id)) }).join(I18n.rightToLeft ? "، " : ", ") }
+  function listed(labels) { return labels.map(function(label) { return I18n.apart(label) }).join(I18n.rightToLeft ? "، " : ", ") }
+  function speakerNames(ids) { return listed(ids.map(function(id) { return speakerLabel(id) })) }
+  function tvNames(ids) { return listed(ids.map(function(id) { return tvLabel(id) })) }
   // Where the cast is, when that isn't the TV controlled here
-  readonly property string castPlace: castSpeakers.length > 0 ? speakerNames(castSpeakers) : castElsewhere !== "" ? I18n.apart(tvLabel(castElsewhere)) : ""
+  readonly property string castPlace: castSpeakers.length > 0 ? speakerNames(castSpeakers) : tvNames(castElsewhere !== "" ? [castElsewhere] : castOthers)
   // One that's only ever stopped, such as this computer's sound over Bluetooth: its player is paused instead
   readonly property bool castOnlyStops: casting && cs.stop_only === true
   // Where this computer's sound goes by Bluetooth: a TV, or a speaker by its own name
