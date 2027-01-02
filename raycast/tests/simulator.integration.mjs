@@ -248,7 +248,7 @@ test(
     assert.equal(await client.volume("living"), "-34.5 dB");
     await assert.rejects(client.setVolume("living", "30"), {
       message:
-        "This TV's sound goes to a receiver that counts in decibels. It is at -34.5 dB. Type a level like that.",
+        "The receiver counts in decibels. It is at -34.5 dB. Type a level like that.",
     });
     assert.equal(await client.volume("living"), "-34.5 dB");
     // every form that the extension sends is one that the program takes
@@ -276,6 +276,6 @@ test(
 
     await receiver.stop();
     await assert.rejects(client.setVolume("living", "-36 dB"), { exit: 1 });
-    await assert.rejects(client.volume("living"), /did not say its volume/);
+    await assert.rejects(client.volume("living"), /may be off/);
   },
 );

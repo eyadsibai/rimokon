@@ -47,6 +47,10 @@ export const Action = Object.assign(shown("Action"), {
   OpenInBrowser: shown("Action.OpenInBrowser"),
 });
 
+export const Clipboard = {
+  copy: async (content) => void raycast.copied.push(content),
+};
+
 // Every name is an icon here. The type check knows the real ones.
 export const Icon = new Proxy({}, { get: (_, name) => String(name) });
 

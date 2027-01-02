@@ -86,7 +86,7 @@ function volumeLevel(typed: string): string {
   const decibels = /^([+-]?)([0-9]{1,2}(?:\.[0-9])?)\s*dB$/i.exec(text);
   if (!decibels)
     throw new RimokonError(
-      "Type a volume from 0 to 100, or decibels such as -40 dB for a receiver.",
+      "Type 0 to 100, or decibels such as -40 dB for a receiver.",
     );
   const [, sign, size] = decibels;
   if (!sign && Number(size) > 0)
@@ -105,7 +105,7 @@ const inDecibels = (level: string) => /dB|min/.test(level);
 
 function target(tv: string): string[] {
   if (typeof tv !== "string" || !tvName.test(tv))
-    throw new RimokonError("Choose a TV from the configured TVs.");
+    throw new RimokonError("Choose a TV first.");
   return ["-t", `=${tv}`];
 }
 
@@ -159,17 +159,16 @@ function environment(
   return result;
 }
 
-// The program's own words about a failure are in its log.
+// What a person reads after a failure, beside the name of what failed. Raycast has
+// one line for both, so the first words have to say it. The program's own words
+// are in its log.
 const why = "Run rimokon logs in Terminal to see why.";
-const refusal = (exit: number) =>
-  exit === 2
-    ? `This TV can't do that, or it is no longer set up. ${why}`
-    : `The TV or its speaker did not do it. ${why}`;
 
 interface Request {
   args: string[];
   input?: string;
-  failed?: string; // the sentence for a failure, where the TV's doesn't fit
+  failed?: string;
+  refused?: string; // for what the program or the TV doesn't take (exit 2)
 }
 
 export class RimokonClient {
@@ -184,8 +183,8 @@ export class RimokonClient {
   }
 
   // ask runs the program for what it prints.
-  private ask(args: string[], failed?: string) {
-    return this.run({ args, failed }, "pipe");
+  private ask(request: Request) {
+    return this.run(request, "pipe");
   }
 
   // act runs it for what it does. Nobody reads its output then: Raycast unloads a
@@ -196,7 +195,12 @@ export class RimokonClient {
   }
 
   private async run(
-    { args, input, failed }: Request,
+    {
+      args,
+      input,
+      failed = `It may be off. ${why}`,
+      refused = `The TV can't do that, or isn't set up any more. ${why}`,
+    }: Request,
     output: "pipe" | "ignore",
   ): Promise<{ out: string; err: string }> {
     if (!isAbsolute(this.path))
@@ -291,7 +295,7 @@ export class RimokonClient {
           finish(failure);
         } else if (code === 0) finish();
         else if (code !== null)
-          finish(new RimokonError(failed ?? refusal(code), code));
+          finish(new RimokonError(code === 2 ? refused : failed, code));
         else
           finish(
             new RimokonError(
@@ -311,10 +315,10 @@ export class RimokonClient {
   }
 
   async tvs(): Promise<TV[]> {
-    const { out } = await this.ask(
-      ["tvs", "--json"],
-      "Rimokon could not list your TVs. Run rimokon tvs in Terminal to see why.",
-    );
+    const failed =
+      "Rimokon could not list your TVs. Run rimokon tvs in Terminal to see why.";
+    const args = ["tvs", "--json"];
+    const { out } = await this.ask({ args, failed, refused: failed });
     let parsed: unknown;
     try {
       parsed = JSON.parse(out);
@@ -345,19 +349,21 @@ export class RimokonClient {
   }
 
   async power(tv: string, on: boolean): Promise<void> {
-    await this.act({ args: [...target(tv), on ? "on" : "off"] });
+    await this.act({
+      args: [...target(tv), on ? "on" : "off"],
+      failed: on ? why : undefined, // that it may be off is known
+    });
   }
 
   // volume is the level as the TV or its speaker counts it: "42", "42 (muted)",
   // "-34.5 dB", or "minimum" for a receiver at its lowest.
   async volume(tv: string): Promise<string> {
-    const failed = "The TV or its speaker did not say its volume.";
-    const { out } = await this.ask([...target(tv), "vol"], `${failed} ${why}`);
+    const { out } = await this.ask({ args: [...target(tv), "vol"] });
     const said =
       /^(?:volume:\s*)?((?:0|[1-9][0-9]?|100)(?: \(muted\))?|-?[0-9]{1,2}(?:\.5)? dB|minimum)$/.exec(
         out.trim(),
       );
-    if (!said) throw new RimokonError(`${failed} It may be off.`);
+    if (!said) throw new RimokonError("It gave no volume. It may be off.");
     return said[1];
   }
 
@@ -382,9 +388,9 @@ export class RimokonClient {
     if (!inDecibels(now))
       throw new RimokonError(`This TV counts from 0 to 100. It is at ${now}.`);
     throw new RimokonError(
-      "This TV's sound goes to a receiver that counts in decibels. " +
+      "The receiver counts in decibels. " +
         (now === "minimum"
-          ? "It is at its lowest. Type a level such as -60 dB."
+          ? "Type a level such as -60 dB."
           : `It is at ${now}. Type a level like that.`),
     );
   }
@@ -404,17 +410,17 @@ export class RimokonClient {
     for (const file of files) {
       if (!isAbsolute(file) || /[\0\r\n]/.test(file))
         throw new RimokonError(
-          "Choose an absolute file path without line breaks.",
+          "A file whose name has a line break can't be cast from here.",
         );
       if (!(await stat(file).catch(() => undefined))?.isFile())
         throw new RimokonError(
-          "A selected file is missing or is not a regular file.",
+          "A chosen file is missing, or isn't a regular file.",
         );
     }
     await this.act({
       args,
       input: files.join("\n") + "\n",
-      failed: `The files were not cast. ${why}`,
+      failed: why,
     });
   }
 
@@ -424,7 +430,11 @@ export class RimokonClient {
     // the user intended to run a scene of that same name.
     const noCommands =
       "Rimokon did not report its command list. Update Rimokon before running scenes.";
-    const { out: topics } = await this.ask(["--complete", "help"], noCommands);
+    const { out: topics } = await this.ask({
+      args: ["--complete", "help"],
+      failed: noCommands,
+      refused: noCommands,
+    });
     const commands = new Set(topics.trim().split(/\s+/));
     if (
       !["help", "on", "off", "vol", "cast", "all", "config"].every((name) =>
@@ -432,10 +442,10 @@ export class RimokonClient {
       )
     )
       throw new RimokonError(noCommands);
-    const { out, err } = await this.ask(
-      ["scenes"],
-      "Rimokon could not list your scenes. Run rimokon scenes in Terminal to see why.",
-    );
+    const failed =
+      "Rimokon could not list your scenes. Run rimokon scenes in Terminal to see why.";
+    const args = ["scenes"];
+    const { out, err } = await this.ask({ args, failed, refused: failed });
     if (err.trim())
       throw new RimokonError(
         "Rimokon reported a scene listing problem. Run rimokon scenes in Terminal and rename conflicting scenes.",
@@ -453,12 +463,10 @@ export class RimokonClient {
     const args = target(tv);
     if (!sceneName.test(scene) || !(await this.scenes()).includes(scene))
       throw new RimokonError(
-        "Choose an available scene whose name does not conflict with a Rimokon command.",
+        "This scene is no longer there. Open Run Scene again.",
       );
-    await this.act({
-      args: [...args, scene],
-      failed: `The scene did not finish. ${why}`,
-    });
+    const failed = `It did not finish. ${why}`;
+    await this.act({ args: [...args, scene], failed, refused: failed });
   }
 }
 
@@ -468,8 +476,6 @@ export async function openRemote(
   try {
     await open("rimokon://remote", "tv.beam.Beam");
   } catch {
-    throw new RimokonError(
-      "Open or install Rimokon.app with Homebrew to use its native remote.",
-    );
+    throw new RimokonError("Install the Rimokon app with Homebrew first.");
   }
 }

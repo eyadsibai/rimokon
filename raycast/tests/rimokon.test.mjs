@@ -209,47 +209,48 @@ test("a failure says what to do, not what the program said, and nothing is tried
   const secret = { out: "secret scene text", err: "secret 192.0.2.7 /a/file" };
   const fake = await fakeClient(t, {
     "-t =bedroom mute": { code: 2, ...secret },
+    "-t =bedroom on": { code: 2, ...secret },
+    "-t =bedroom vol": { code: 2, ...secret },
+    "-t =bedroom cast play --stdin": { code: 2, ...secret },
+    "-t =living on": { code: 1, ...secret },
     "-t =living off": { code: 1, ...secret },
     "-t =living vol": { code: 1, ...secret },
+    "-t =living vol up": { code: 1, ...secret },
     "-t =living movie": { code: 2, ...secret },
+    "-t =living night": { code: 1, ...secret },
     "-t =living cast play --stdin": { code: 1, ...secret },
   });
   const file = join(fake.dir, "film.mp4");
   await writeFile(file, "a film");
-  for (const [act, sentence, exit] of [
-    [
-      () => fake.client.mute("bedroom", true),
-      "This TV can't do that, or it is no longer set up.",
-      2,
-    ],
-    [
-      () => fake.client.power("living", false),
-      "The TV or its speaker did not do it.",
-      1,
-    ],
-    [
-      () => fake.client.volume("living"),
-      "The TV or its speaker did not say its volume.",
-      1,
-    ],
-    [
-      () => fake.client.runScene("living", "movie"),
-      "The scene did not finish.",
-      2,
-    ],
-    [() => fake.client.cast("living", [file]), "The files were not cast.", 1],
-  ])
+  const { client } = fake;
+  const cant = "The TV can't do that, or isn't set up any more. ";
+  const acts = [
+    [() => client.mute("bedroom", true), cant, 2],
+    [() => client.power("bedroom", true), cant, 2],
+    [() => client.volume("bedroom"), cant, 2],
+    [() => client.cast("bedroom", [file]), cant, 2],
+    // that a TV which doesn't turn on may be off is no news
+    [() => client.power("living", true), "", 1],
+    [() => client.power("living", false), "It may be off. ", 1],
+    [() => client.volume("living"), "It may be off. ", 1],
+    [() => client.stepVolume("living", "up"), "It may be off. ", 1],
+    // (a mistake in a scene is exit 2 too)
+    [() => client.runScene("living", "movie"), "It did not finish. ", 2],
+    [() => client.runScene("living", "night"), "It did not finish. ", 1],
+    [() => client.cast("living", [file]), "", 1],
+  ];
+  for (const [act, sentence, exit] of acts)
     await assert.rejects(act, (error) => {
       assert.ok(error instanceof RimokonError);
       assert.equal(
         error.message,
-        sentence + " Run rimokon logs in Terminal to see why.",
+        sentence + "Run rimokon logs in Terminal to see why.",
       );
       assert.equal(error.exit, exit);
       return true;
     });
   const told = (await fake.calls()).filter((c) => c.args[0] === "-t");
-  assert.equal(told.length, 5);
+  assert.equal(told.length, acts.length);
 });
 
 test("a list that can't be read says which command shows why", async (t) => {
@@ -373,7 +374,7 @@ test("a volume is read as the TV or its speaker counts: to 100, or in decibels",
   for (const out of ["?", "", "101", "secret", "-34.5", "42\n43"]) {
     const fake = await fakeClient(t, { "-t =living vol": { out: out + "\n" } });
     await assert.rejects(fake.client.volume("living"), (error) => {
-      assert.match(error.message, /did not say its volume/, out);
+      assert.match(error.message, /gave no volume.*may be off/, out);
       assert.doesNotMatch(error.message, /secret/);
       return true;
     });
@@ -384,7 +385,7 @@ test("a level that the TV's sound can't take says how it counts, and its level n
   const refused = { code: 2, err: "secret" };
   for (const [typed, level, reading, advice] of [
     ["30", "30", { out: "-34.5 dB\n" }, /receiver.*decibels.*at -34\.5 dB/],
-    ["30", "30", { out: "minimum\n" }, /receiver.*decibels.*lowest/],
+    ["30", "30", { out: "minimum\n" }, /receiver.*decibels.*-60 dB/],
     ["-35 dB", "-35dB", { out: "12\n" }, /0 to 100.*at 12\./],
     ["min", "min", { out: "volume:  12 (muted)\n" }, /0 to 100.*at 12/],
     // refused for another reason, or nobody knows how it counts
@@ -410,6 +411,6 @@ test("a level that the TV's sound can't take says how it counts, and its level n
   }
   // a receiver that doesn't answer isn't asked again
   const off = await fakeClient(t, { "-t =living vol -35dB": { code: 1 } });
-  await assert.rejects(off.client.setVolume("living", "-35 dB"), /did not do/);
+  await assert.rejects(off.client.setVolume("living", "-35 dB"), /may be off/);
   assert.equal((await off.calls()).length, 1);
 });

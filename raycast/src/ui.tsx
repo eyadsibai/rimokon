@@ -22,6 +22,9 @@ import {
 
 export const selectionKey = "selected-tv";
 
+// what installs the program and its app
+export const homebrew = "brew install --cask eyadsibai/tap/rimokon";
+
 export function safeMessage(error: unknown): string {
   return error instanceof RimokonError
     ? error.message
@@ -140,7 +143,7 @@ export function EmptyTVs({
             {missing && (
               <Action.CopyToClipboard
                 title="Copy Homebrew Command"
-                content="brew install --cask eyadsibai/tap/rimokon"
+                content={homebrew}
               />
             )}
             {missing && (

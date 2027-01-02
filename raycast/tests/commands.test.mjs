@@ -26,6 +26,11 @@ async function raycastWith(t, answers) {
 
 const toast = () => {
   const { style, title, message } = raycast.toasts.at(-1);
+  // Raycast has one line for a toast, which it shares with the name of the action:
+  // about 80 characters, in the pictures of its documentation. What comes after
+  // the first sentence may be cut off.
+  const [first] = `${title} ${message ?? ""}`.split(/(?<=\.) /);
+  assert.ok(first.length <= 80, first);
   return [style, title, ...(message === undefined ? [] : [message])];
 };
 
@@ -142,14 +147,10 @@ test("a TV that was chosen and is gone has to be chosen again", async (t) => {
   const volume = await (await launch("tv-volume")).loaded();
   assert.equal(volume.tv, "Choose a TV");
   await volume.press("Mute");
-  assert.deepEqual(toast(), [
-    "FAILURE",
-    "Muting failed",
-    "Choose a TV from the configured TVs.",
-  ]);
+  assert.deepEqual(toast(), ["FAILURE", "Muting failed", "Choose a TV first."]);
   const scene = await (await launch("run-scene")).loaded();
   await scene.press("Run Scene", "movie");
-  assert.equal(toast()[2], "Choose a TV from the configured TVs.");
+  assert.equal(toast()[2], "Choose a TV first.");
   assert.deepEqual(await fake.told(), []);
 
   await volume.pickTV("Bedroom");
@@ -187,7 +188,7 @@ test("an action that fails says so without the program's words, and can be tried
   await screen.pressReturn();
   const [style, title, message] = toast();
   assert.deepEqual([style, title], ["FAILURE", "Turning Living on failed"]);
-  assert.match(message, /did not do it.*rimokon logs/);
+  assert.equal(message, "Run rimokon logs in Terminal to see why.");
   assert.doesNotMatch(JSON.stringify(raycast.toasts), /secret/);
   await fake.say({});
   await screen.pressReturn();
@@ -351,7 +352,11 @@ test("Open Remote opens the app's window, or says how to get the app", async (t)
   raycast.failOpen = true;
   await run("open-remote");
   assert.equal(toast()[0], "FAILURE");
-  assert.match(toast()[2], /install Rimokon\.app/);
+  assert.match(toast()[2], /Install the Rimokon app/);
+  raycast.toasts.at(-1).primaryAction.onAction();
+  assert.deepEqual(raycast.copied, [
+    "brew install --cask eyadsibai/tap/rimokon",
+  ]);
   assert.equal(raycast.windowClosed, 1);
   assert.deepEqual(await fake.calls(), []);
 });
