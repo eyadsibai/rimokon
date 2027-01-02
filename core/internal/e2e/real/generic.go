@@ -23,10 +23,10 @@ func simulatorOnly(reason string) func(context.Context, *runner, io.Writer) erro
 	return func(context.Context, *runner, io.Writer) error { return skipped{reason} }
 }
 
-// The generic real-TV suite is the directed journeys and twenty-six more. Its
+// The generic real-TV suite is the directed journeys and twenty-seven more. Its
 // power journeys require the same wake opt-in. The screenshot, public
 // YouTube, 4K, peek and Developer Mode cases are individually authorized;
-// the four simulator-only cases skip, and the last fifteen run only when
+// the four simulator-only cases skip, and the last sixteen run only when
 // RIMOKON_E2E_RUN names them.
 var genericJourneys = slices.Concat(directedJourneys, []journey{
 	{"power_off_with_quick_start_is_standby", simulatorOnly("whether a real TV has Quick Start+ on is its own setting")},
@@ -50,6 +50,7 @@ var genericJourneys = slices.Concat(directedJourneys, []journey{
 	// Nor "timing" or "power": it turns the TV off and on five times.
 	{"starts_after_on", castAfterOn(0, 2*time.Second, 4*time.Second, 6*time.Second, 9*time.Second)},
 	{"key_answers", keyAnswers(20)},
+	{"speed", speed(40)},
 }, askedJourneys)
 
 func pngFile(path string) error {

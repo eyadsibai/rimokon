@@ -22,7 +22,7 @@ the TV answered (the casters run with `CAST_DEBUG=1`). Keep it with
 | --- | --- |
 | Directed LG, 22 journeys | `RIMOKON_E2E_WOL=1` (IPv4 and saved unicast MAC required) |
 | Directed Sonos, 8 journeys | `RIMOKON_E2E_SPEAKER=<saved Sonos name>` with an already-on LG |
-| Generic LG, 48 journeys | `RIMOKON_E2E_GENERIC=1`; LG must already be on if WOL is not authorized |
+| Generic LG, 49 journeys | `RIMOKON_E2E_GENERIC=1`; LG must already be on if WOL is not authorized |
 
 The generic mode retains the simulator-only skips and additionally supports
 separately authorized journeys. Each requires its own flag:
@@ -98,10 +98,21 @@ own remote say, gets a line too. The TV has two answers, `0.12+0.03`: its
 state, then its position. The samples begin with the load, once a second until it
 plays; until then `app` lines have the app on screen and the TV's power.
 
-One more runs only when `RIMOKON_E2E_RUN` names it: `key_answers`, half a minute. A
+Another runs only when `RIMOKON_E2E_RUN` names it: `key_answers`, half a minute. A
 remote asks an LG whether it's there before a key, and drops the key without an answer
 within a second (#760). It presses RIGHT and LEFT 20 times each, one every half second, and
 gives how soon the TV answered. It fails if an answer took over a second.
+
+`speed` runs only when `RIMOKON_E2E_RUN` names it too, and takes less than a minute on a simulator. It times
+`rimokon vol down` and `vol up` in turn, `rimokon status` and `rimokon status --json`, 40
+runs of each after two that don't count, and prints the median and the 90th percentile of
+each. The clock starts just before the command does. For the volume it stops when the TV
+tells an open `rimokon tv pipe` its new level, and for the others when the command has
+ended. The volume goes one step down and then back up, so it's never louder than it was.
+It skips if the TV is off, muted or at volume 0. No time is too long for it: it fails only
+if a command fails, or if the TV hasn't said its new volume after 10 s.
+[The times on simulated TVs](../../../docs/performance.md) are taken the same way, but there
+the clock for the volume stops as soon as the TV has the new level.
 
 Seven more run only when `RIMOKON_E2E_RUN` names them, and are what v0.14.0 still
 needs from a real LG. None plays a sound, raises the volume or wakes the TV. The run prints
