@@ -33,19 +33,15 @@ type mediaSession struct {
 	title, subtitle   string
 }
 
+// recordUser is the end of a MediaSessionRecord's first line, from Android 7 on.
+var recordUser = lazy.Pattern(` \((?:userId|uid)=-?[0-9]+\)$`)
+
 // recordPackage is the package in a MediaSessionRecord's first line, "<tag> <package>/<tag>
-// (userId=N)", ok false for any other line. An app picks the tag, and it may hold spaces
-// ("My Player") or slashes, so the same tag on both sides marks where the package is.
+// (userId=N)", ok false for any other line. Android 7 ends it with "(uid=N)", and 5 and 6 end it
+// with the tag. An app picks the tag, and it may hold spaces ("My Player") or slashes, so the same
+// tag on both sides marks where the package is.
 func recordPackage(line string) (pkg string, ok bool) {
-	line = textfmt.RStrip(line)
-	i := strings.LastIndex(line, " (userId=")
-	if i < 0 || !strings.HasSuffix(line, ")") {
-		return "", false
-	}
-	if _, err := strconv.Atoi(line[i+len(" (userId=") : len(line)-1]); err != nil {
-		return "", false
-	}
-	line = line[:i]
+	line = recordUser.ReplaceAllString(textfmt.RStrip(line), "")
 	for i := len(line) - 1; i > 0; i-- { // the shortest tag first
 		if line[i] != '/' {
 			continue

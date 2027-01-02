@@ -92,7 +92,7 @@ func TestPlayingFrom(t *testing.T) {
 
 func TestRecordPackage(t *testing.T) {
 	for line, want := range map[string]string{"  T a.b/T (userId=0)": "a.b", "  My / Player a.b/My / Player (userId=10)  ": "a.b", " a a.b/a/a (userId=0)": "",
-		"  T a.b/T (userId=x)": "", "  T a.b/T": "", "  T a.b/U (userId=0)": "", "  T 1a.b/T (userId=0)": "", "Media button session is a.b/T (userId=0)": "",
+		"  T a.b/T (userId=x)": "", "  T a.b/T": "a.b", "  T a.b/T (uid=1000)": "a.b", "  T a.b/T (pid=3)": "", "  T a.b/U (userId=0)": "", "  T 1a.b/T (userId=0)": "", "Media button session is a.b/T (userId=0)": "",
 		" a.b/ (userId=0)": "", "/ (userId=0)": ""} {
 		if got, ok := recordPackage(line); got != want || ok != (want != "") {
 			t.Errorf("%q: %q %v", line, got, ok)
