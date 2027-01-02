@@ -67,6 +67,19 @@ func (m mic) ran() (names []string) {
 	return names
 }
 
+// began waits until a recorder records, and is its process.
+func (m mic) began() int {
+	m.t.Helper()
+	for range 1000 {
+		if log, err := recorder.ReadLog(m.log); err == nil && len(log) > 0 {
+			return log[0].PID
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	m.t.Fatal("no recorder begins")
+	return 0
+}
+
 // gone fails unless every recorder that ran has ended.
 func (m mic) gone() {
 	m.t.Helper()
@@ -299,6 +312,64 @@ func TestRecord_TheLastWord(t *testing.T) {
 	if on := log[1].At.Sub(done); on < lastWords {
 		t.Errorf("it was ended %v after the person was done", on)
 	}
+}
+
+// A recorder that ends by itself lost what was said last, also when the person is done by then. They're told.
+func TestRecord_EndsByItselfAfterThePersonIsDone(t *testing.T) {
+	for _, c := range []struct {
+		name  string
+		sound []byte // nil: none ever comes
+		says  string
+	}{
+		{"while the last word is on its way", words(20000), "the recording ended early: arecord failed: signal: killed"},
+		{"and recorded nothing", nil, "arecord failed: signal: killed"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			quick(t)
+			tap, lastWords = 0, time.Minute
+			m := install(t, "arecord")
+			if c.sound != nil {
+				m.says(c.sound, "noise")
+			}
+			r, err := Record()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if c.sound != nil {
+				<-r.Sound()
+			}
+			pid := m.began()
+			r.Finish()
+			if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := all(t, r); err == nil || err.Error() != c.says {
+				t.Errorf("it says %v, want %q", err, c.says)
+			}
+		})
+	}
+}
+
+// The same when the TV takes its time: the person is done long before it has what was said until the microphone was gone.
+func TestRecord_EndsByItselfBeforeTheTVHasIt(t *testing.T) {
+	quick(t)
+	tap, lastWords = 0, 300*time.Millisecond
+	m, said := install(t, "arecord"), words(20000)
+	m.says(said, "gone")
+	r, err := Record()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m.began()
+	time.Sleep(50 * time.Millisecond) // (it's gone at once)
+	r.Finish()
+	time.Sleep(2 * lastWords)
+	got, err := all(t, r)
+	if want := "the recording ended early: arecord failed: stream node 57 error: no target node available"; len(got) != len(said) ||
+		err == nil || err.Error() != want {
+		t.Errorf("%d of %d bytes came, and %v", len(got), len(said), err)
+	}
+	m.gone()
 }
 
 // Nobody holds a key for that long: it ends by itself, and what was said counts.
