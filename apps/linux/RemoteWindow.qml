@@ -620,6 +620,18 @@ FloatingWindow {
             fontFamily: win.fontFamily
             onClicked: win.svc.toggleGroup()
           }
+          Button {
+            visible: win.speakerMode && win.svc.castableSpeakers.some(function(s) { return s.id === win.svc.pickedSpeaker })
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            text: strings.t("remote.cast.caster")
+            iconText: "󰐾"
+            tooltipText: strings.t("remote.cast.casterTooltip")
+            bordered: true
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            onClicked: win.openCasterRequested()
+          }
         }
         RemoteGroup {
           id: group

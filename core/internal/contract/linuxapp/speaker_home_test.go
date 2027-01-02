@@ -126,6 +126,9 @@ func TestRemoteInAHomeWithOnlyASpeaker(t *testing.T) {
 			if slices.Contains(l.Buttons, "living room") {
 				t.Error("one speaker, and it's offered as a choice")
 			}
+			if casts := slices.Contains(l.Buttons, "Caster…"); casts != (kind == "sonos") {
+				t.Errorf("a %s has a button to the Cast window: %t", kind, casts)
+			}
 			s.call("testFailure", "volume")
 			s.until("the speaker's level", func() bool { return sp.volume() == 34 })
 			s.call("testFailure", "mute")

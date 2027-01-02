@@ -58,11 +58,9 @@ ColumnLayout {
             : s.castState === "failed" ? (I18n.apart(s.castMessage) || strings.t("remote.cast.failed"))
             : strings.t("remote.cast.playing")
           var parts = [how]
-          if (s.castElsewhere !== "") {
-            let tv = I18n.apart(s.tvLabel(s.castElsewhere))
-            parts = s.castState === "failed" ? [tv, how]
-              : s.castState === "playing" ? [strings.t("remote.cast.on").arg(tv)] : [strings.t("remote.cast.on").arg(tv), how]
-          }
+          if (s.castPlace !== "")
+            parts = s.castState === "failed" ? [s.castPlace, how]
+              : s.castState === "playing" ? [strings.t("remote.cast.on").arg(s.castPlace)] : [strings.t("remote.cast.on").arg(s.castPlace), how]
           if (s.castMessage && (s.castState === "playing" || s.castState === "paused")) parts.push(I18n.apart(s.castMessage))   // a jump the TV refused, say
           if (s.cs.live === true && s.casting) parts.push(strings.t("cast.live"))
           if (s.queueLength > 1)
@@ -116,7 +114,7 @@ ColumnLayout {
   RowLayout {
     id: place
     readonly property int buttonSize: Style.space(22) - 1 | 1   // no taller than the bar: the smallest window has no room for more
-    readonly property bool wanted: svc.castCanSeek && !(cast.brief && svc.castElsewhere !== "")
+    readonly property bool wanted: svc.castCanSeek && !(cast.brief && svc.castPlace !== "")
     visible: wanted && !cast.tight
     Layout.alignment: Qt.AlignHCenter
     Layout.fillWidth: svc.castDuration > 0
