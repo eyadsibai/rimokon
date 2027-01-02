@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// samsung-sim runs a simulated Samsung Tizen TV (core/internal/sim/samsung) for Beam's tests.
-// Test-only: it isn't packaged. Its options and the line it prints once it listens
-// preserve those of the retired Python simulator (samsungtv_sim.py).
+// samsung-sim runs a Samsung Tizen TV for tests.
 //
 //	samsung-sim [--host 127.0.0.1] [--join ADDR] [--mac MAC] [--wol] [--pairing accept|deny|timeout]
 //	            [--no-token] [--name NAME] [--model MODEL]

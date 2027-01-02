@@ -70,7 +70,7 @@ const (
 	EventApp                              // remote_ime_key_inject: App
 	EventVolume                           // remote_set_volume_level: Volume
 	EventError                            // remote_error: Refused
-	EventUnsupported                      // remote_configure without a feature Beam needs: Unsupported
+	EventUnsupported                      // remote_configure lacks a required feature.
 )
 
 // Event is something the TV said. For an EventError, Refused names the request the TV
@@ -82,11 +82,11 @@ type Event struct {
 	App     string
 	Volume  Volume
 	Refused []string
-	// Unsupported says what the TV can't take and what may help, in the library's fixed words
+	// Unsupported describes the missing feature and what to try.
 	Unsupported []string
 }
 
-// What a TV without a feature is said to lack, as androidtvremote2 logs it.
+// Messages for missing features.
 const (
 	noKeys     = "Device doesn't support sending keys. " + clearStorage
 	noAppLinks = "Device doesn't support sending app links. " + clearStorage
@@ -132,15 +132,12 @@ func (r *Remote) RemoteAddr() net.Addr {
 	return r.conn.RemoteAddr()
 }
 
-// Connect opens the remote channel on the TV's remote port (addr), answers the TV's setup
-// as androidtvremote2 does, and returns once the TV says the remote has started (its
-// remote_start, which says whether it's on). on, if not nil, is called with each Event,
-// in order, on the connection's reader goroutine: it must not block for long, nor call
-// Close.
+// Connect opens the remote channel and waits for remote_start, which also reports the TV's power
+// state. The reader goroutine calls on for each event in order. Keep the callback short and never call
+// Close from it.
 //
-// A TV that refuses the client's certificate (it was never paired, or has forgotten it)
-// is ErrNotPaired: as the library takes any TLS error on connecting, or on a connection
-// lost before remote_start, for "pair again". Not starting before ctx ends is ctx's error.
+// A TLS error before remote_start usually means the TV no longer recognizes our certificate. Return
+// ErrNotPaired so the user can pair again. If ctx ends first, return its error.
 func (c *Client) Connect(ctx context.Context, addr string, on func(Event)) (*Remote, error) {
 	if _, err := identityKey(c.Identity); err != nil {
 		return nil, err
@@ -180,11 +177,9 @@ func newRemote(conn net.Conn, asks int, idle, write time.Duration, on func(Event
 	return r
 }
 
-// tlsError says whether err is TLS's, not the network's: an alert (a client certificate
-// the TV doesn't know: in TLS 1.3 it comes on the first read), a record that isn't TLS, a
-// certificate that can't be read. crypto/tls starts each with "tls: ", under the
-// net.OpError of an alert. The library takes any of them (Python's ssl.SSLError) for
-// "pair again"; a refused or reset connection, or a timeout, is the network's.
+// tlsError looks for a "tls: " prefix even inside a network error. An alert about a refused
+// certificate may arrive on the first read with TLS 1.3. A refused connection, reset or timeout is a
+// network failure.
 func tlsError(err error) bool {
 	for ; err != nil; err = errors.Unwrap(err) {
 		if strings.HasPrefix(err.Error(), "tls: ") {
@@ -240,13 +235,11 @@ func (r *Remote) Close() error {
 // SendKey presses a key.
 func (r *Remote) SendKey(code KeyCode, dir Direction) error { return r.send(keyInject(code, dir)) }
 
-// LaunchApp asks the TV to open an app link: a package (market://launch?id=<package>, as
-// the library makes it) or a link an app on the TV opens. The TV answers only when it
-// can't, with an EventError whose RefusedLink is true.
+// LaunchApp opens a package link (market://launch?id=<package>) or a URL an app handles. The TV
+// replies only on failure, with RefusedLink set on EventError.
 func (r *Remote) LaunchApp(link string) error { return r.send(appLinkLaunch(link)) }
 
-// SendText puts text in the TV's focused text field, with the cursor after it, as the
-// library's send_text: with the counters the TV last gave for the field.
+// SendText writes into the focused field using the counters last reported by the TV.
 func (r *Remote) SendText(text string) error {
 	return r.sendText(text, nil)
 }
@@ -357,7 +350,7 @@ func (r *Remote) read() {
 		}
 		m, perr := pbwire.Parse(raw)
 		if perr != nil {
-			continue // the library skips a message it can't parse
+			continue // Skip the malformed message.
 		}
 		if reply, ev := r.handle(m); reply != nil || ev != nil {
 			if reply != nil {
@@ -373,8 +366,7 @@ func (r *Remote) read() {
 	}
 }
 
-// handle takes in one message from the TV, as the library's _handle_message: the reply it
-// needs, if any, and the event it is, if any.
+// handle processes one TV message and returns any reply or event it calls for.
 func (r *Remote) handle(m pbwire.Message) (reply []byte, ev *Event) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -507,9 +499,8 @@ func (r *Remote) noteEditor() {
 	r.st.FieldUpdated = time.Now()
 }
 
-// sub is message field num of m, parsed (nil when it isn't there). ok is false when it
-// doesn't parse: the library's ParseFromString fails on the whole message then, and the
-// message is skipped.
+// sub reads nested field num. An absent field gives nil. If the field is malformed, return false so
+// the reader can skip the whole message.
 func sub(m pbwire.Message, num int) (pbwire.Message, bool) {
 	v, _, err := m.Message(num)
 	return v, err == nil

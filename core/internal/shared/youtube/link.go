@@ -12,11 +12,8 @@ import (
 // A pasted YouTube link: its video id, or why it has none. Every driver that plays a
 // link reads it this way (LG's DIAL, Samsung's deep link).
 
-// These are the rules for a pasted YouTube link, which the Python tvcommon had first. The Linux app
-// (apps/linux/Service.qml), beam web's page (web.html) and the Mac app (Shell.swift) copy them.
-// TestLinkCases, core/internal/contract/frontend and macos/test-shell.sh check the
-// same links (tests/link_cases.json).
-// The key is matched in any case, as the host is; the id keeps its case.
+// Check the Linux, web and Mac remotes against tests/link_cases.json too. Match the
+// host and key in any case. Keep the video ID exactly as typed.
 const idKey = `(?:[?&][vV]=|[yY][oO][uU][tT][uU]\.[bB][eE]/|/[sS][hH][oO][rR][tT][sS]/|/[eE][mM][bB][eE][dD]/|/[lL][iI][vV][eE]/)`
 
 var idRe = lazy.Pattern(idKey + `([A-Za-z0-9_-]{11})`)

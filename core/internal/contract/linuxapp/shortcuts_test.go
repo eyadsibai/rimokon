@@ -168,6 +168,16 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 		{on: "h", says: "remote.help.home", deed: deed{sends: "key HOME"}},
 		{on: "Space", says: "remote.help.playPause", deed: deed{sends: "key PLAY"}, click: &deed{sends: "key PAUSE"}}, // one after the other
 	}
+	info := []key{{on: "i", says: "remote.key.info", deed: deed{sends: "key INFO"}, unnamed: true}}
+	box := []key{
+		{on: "/", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
+		{on: "t", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
+	}
+	touchpad := []key{
+		{on: "c", says: "remote.help.touchpad", deed: deed{shows: pad, back: "c"}, click: onPad},
+		{on: "[", says: "remote.help.speed", deed: deed{shows: speed("0.6"), back: "]"}, click: onPad},
+		{on: "]", says: "remote.help.speed", deed: deed{shows: speed("1.5"), back: "["}, click: onPad},
+	}
 	for _, page := range []struct {
 		name, status, ready string // what `status` and the TV's pipe say
 		env, there          string // what it's started with, and the keys that go to the page
@@ -175,13 +185,7 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 		keys                []key
 		nothing             string // the keys that do nothing here, and aren't in the list
 	}{
-		{name: "a TV", status: fakeStatus, title: "remote.help.title", keys: slices.Concat(keys, []key{
-			{on: "i", says: "remote.key.info", deed: deed{sends: "key INFO"}, unnamed: true},
-			{on: "/", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
-			{on: "t", says: "remote.help.type", deed: deed{shows: boxed, back: "Esc"}},
-			{on: "c", says: "remote.help.touchpad", deed: deed{shows: pad, back: "c"}, click: onPad},
-			{on: "[", says: "remote.help.speed", deed: deed{shows: speed("0.6"), back: "]"}, click: onPad},
-			{on: "]", says: "remote.help.speed", deed: deed{shows: speed("1.5"), back: "["}, click: onPad},
+		{name: "a TV", status: fakeStatus, title: "remote.help.title", keys: slices.Concat(keys, info, box, touchpad, []key{
 			{on: "Tab", says: "remote.help.toCast", deed: deed{shows: casts, back: "Tab"}, label: "remote.tab.cast"},
 		}, audio, []key{power})},
 		{name: "casting", status: fakeStatus, there: "Tab", title: "remote.help.titleCast", keys: slices.Concat([]key{
@@ -190,6 +194,7 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 			{on: "Tab", says: "remote.help.toRemote", deed: deed{shows: remote, back: "Tab"}, label: "remote.tab.remote"},
 			{on: "⏎", says: "remote.help.castFirst", unnamed: true}, // from the box
 		}, audio, []key{power}), nothing: "← ↑ ↓ → ⌫ h i c [ ]"},
+		{name: "a TV away from home", status: awayFrom(t, "lg"), title: "remote.help.title", keys: slices.Concat(keys, info, box, touchpad, audio, []key{power}), nothing: "Tab"},
 		{name: "a TV over its cable", ready: `{"ready":true,"info":false}`, title: "remote.help.title",
 			status: replaceOne(t, onKind(t, "cec"), `,"volume":12`, ``), // which HDMI-CEC doesn't say
 			keys: slices.Concat(keys, []key{

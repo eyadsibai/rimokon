@@ -206,8 +206,7 @@ func TestMusicCast_Volume0(t *testing.T) {
 }
 
 func TestMusicCast_RepliesOnlyPythonReads(t *testing.T) {
-	// A header line that isn't one, and NaN, which isn't JSON: Python's http.client and
-	// json.loads read on past them
+	// Reject a malformed header and a JSON reply containing NaN.
 	h := newMusicCast(t)
 	for _, mode := range []string{"bad-header", "nan"} {
 		set(t, h.mc, to{"mode": mode})

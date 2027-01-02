@@ -159,9 +159,8 @@ func (p *pipeState) sayGridLeft(gridCtx context.Context, left int) {
 	}
 }
 
-// sayGrid says how the typing ended: msg is why left edits weren't typed, or what's wrong
-// with the ones that were. False, saying nothing, when the pipe itself was stopped (Ctrl-C,
-// as Python's KeyboardInterrupt).
+// sayGrid reports why edits remain or which edits failed. Return false without printing when Ctrl-C
+// stops the pipe.
 func (p *pipeState) sayGrid(ctx, gridCtx context.Context, msg string, left int) bool {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -181,7 +180,7 @@ func (p *pipeState) sayGrid(ctx, gridCtx context.Context, msg string, left int) 
 	return true
 }
 
-// pipeErr is how the grid's failures read: str() of what Python raised.
+// pipeErr reports key and system errors and stays quiet when the TV times out.
 func pipeErr(err error) string {
 	var ke keyError
 	if errors.As(err, &ke) {

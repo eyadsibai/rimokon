@@ -1,10 +1,7 @@
 //go:build linux || darwin
 
-// Package lastact is beam's contract on a TV command's line in the log, however it ends. The
-// bash beam's last act is to become what runs the TV's tool (exec_logged, which tvcommon.py's
-// supervise does), so that stopping beam stops the tool; that writes the command's line, once,
-// with the tool's exit code. The Go beam writes the same line itself. The TV is the LG
-// simulator, living, paired.
+// Package lastact checks that each TV command logs its exit status once, even
+// when a signal stops it. The tests use a paired LG simulator.
 package lastact
 
 import (
@@ -140,9 +137,8 @@ func newSilentTV(t *testing.T) (*home, *atomic.Int32) {
 	return h, accepted
 }
 
-// A TV command that doesn't catch a SIGINT, a SIGTERM or a SIGHUP itself still ends by it with
-// its line, as the bash beam's supervise wrote it (exit 130, 143 or 129): beam play, waiting
-// for a TV that never answers.
+// Send a signal while the play command waits for an answer. Check the logged
+// exit code, 130 for SIGINT, 143 for SIGTERM or 129 for SIGHUP.
 func TestLastAct_AShortCommandStoppedWhileItWaits(t *testing.T) {
 	for _, sig := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP} {
 		t.Run(sig.String(), func(t *testing.T) {

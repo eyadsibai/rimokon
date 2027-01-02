@@ -16,11 +16,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// cectv's own commands (device.OwnCommander): find [--json] lists the adapters on this
-// computer, as beam adapters (which needs no TV set up) and beam tv find; beam tv host says
-// which one the TV's set to use.
+// The adapters command lists local adapters without requiring a TV. For a configured TV, find lists
+// them too and host identifies the one it uses.
 
-// OwnCommand runs find or host, as cectv ran them.
+// OwnCommand runs find or host.
 func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	if err := d.Supported(); err != nil {
 		return err
@@ -57,7 +56,7 @@ func (d *Driver) find(ctx context.Context, args []string, out io.Writer) error {
 	}
 	cmd := exec.Command(path, "-l")
 	var stdout bytes.Buffer
-	cmd.Stdout = &stdout // its stderr is let go, as cectv's capture did
+	cmd.Stdout = &stdout // Only stdout lists the adapters.
 	cmd.WaitDelay = time.Second
 	cmd.SysProcAttr = orphanSignal(&syscall.SysProcAttr{})
 	if err := cmd.Start(); err != nil {
@@ -83,7 +82,7 @@ func (d *Driver) find(ctx context.Context, args []string, out io.Writer) error {
 		<-done
 		return device.Errorf(device.ErrNoAnswer, fmt.Sprintf("cec-client -l didn't finish within %ss", d.waits.list))
 	}
-	if !utf8.Valid(stdout.Bytes()) { // cectv read it as UTF-8 text, and failed
+	if !utf8.Valid(stdout.Bytes()) {
 		return device.Errorf(device.ErrNoAnswer, "cec-client -l said something that isn't UTF-8")
 	}
 	found := parseAdapters(universal(stdout.String()))
