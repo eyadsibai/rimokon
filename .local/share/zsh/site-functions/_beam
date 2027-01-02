@@ -549,7 +549,10 @@ _beam_main() {
       (( CURRENT -= i - 2 ))
       _beam_tool $tool ;;
     setup) compadd -- --yes ;;
-    firewall) (( n == 1 )) && compadd remove ;;
+    firewall)
+      if [[ $words[CURRENT-1] == --speakers ]]; then compadd -- ${(f)"$(_beam_speakers)"}
+      elif [[ $PREFIX == -* ]]; then compadd -- --speakers --all-speakers
+      elif (( n == 1 )) || [[ $words[i+1] == --* ]]; then compadd remove; fi ;;
     menu) (( n == 1 )) && compadd install remove ;;
     web) compadd -- --port --new-token --host --guest --tv --expires --max-vol --guest-list --guest-revoke ;;
     mqtt)

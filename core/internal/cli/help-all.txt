@@ -252,6 +252,9 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = firewall: let the TV reach this machine
   rimokon firewall [remove]   let the TV reach this machine for casting (asks for sudo)
                               and for the wireless screen, once it has been used
+  rimokon firewall --speakers A,B [remove]
+                              let speakers fetch what's cast to them
+                              (--all-speakers: all of them)
   rimokon <scene>             run ~/.config/rimokon/scenes/<scene> (one rimokon command per line)
 = activity: start a scene and put settings back later
   rimokon activity NAME [--plan]

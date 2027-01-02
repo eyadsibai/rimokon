@@ -274,6 +274,10 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "cast history --", "--clear")
 
 	for _, tc := range []struct{ line, want string }{
+		{"beam firewall ", "remove"},
+		{"beam firewall --", "--speakers --all-speakers"},
+		{"beam firewall --speakers ", "arc den"},
+		{"beam firewall --all-speakers ", "remove"},
 		{"beam library ", "add list remove search recent browse discover"},
 		{"beam library discover ", "dlna"},
 		{"beam library discover dlna --", "--json"},

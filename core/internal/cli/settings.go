@@ -92,8 +92,8 @@ func (b *beam) own(words []string) (code int, done bool) {
 			return code, true
 		}
 	case "firewall":
-		if len(args) > 0 && args[0] != "add" && args[0] != "remove" {
-			return b.die("usage: rimokon firewall [remove]"), true
+		if _, _, err := firewallWords(args); err != nil {
+			return b.failed(err), true
 		}
 	case "use":
 		if len(args) != 1 {
@@ -302,9 +302,12 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	}
 	switch cmd {
 	case "firewall":
-		action := "add"
-		if len(args) > 0 {
-			action = args[0]
+		action, speakers, err := firewallWords(args)
+		if err != nil {
+			return err
+		}
+		if speakers != nil {
+			return exit(b.firewallFor(context.Background(), speakers, action))
 		}
 		return exit(b.firewall(context.Background(), name, action))
 	case "sleep":
