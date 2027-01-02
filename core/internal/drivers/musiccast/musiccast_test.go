@@ -177,7 +177,7 @@ func TestCommands(t *testing.T) {
 	}
 }
 
-// The numbers are speaker.py's, a half rounding to the even one.
+// Halfway values round to the even number.
 func TestRange(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {
@@ -297,7 +297,7 @@ func TestOddAnswers(t *testing.T) {
 	}
 }
 
-// What comes back from one request, in the words speaker.py had for it.
+// Check the reason given when a request fails.
 func TestHTTP(t *testing.T) {
 	body := `{"response_code": 0}`
 	odd := "127.0.0.1 answered something that isn't MusicCast"
@@ -496,7 +496,7 @@ func TestStatus(t *testing.T) {
 	wantErr(t, err, device.ErrBadReply, "127.0.0.1 answered getStatus without its mute (MusicCast)")
 }
 
-// The mute and what plays, each asked alone (beam-core speaker).
+// Ask separately for mute and for the current track.
 func TestReads(t *testing.T) {
 	ctx := context.Background()
 	reader := func(sp device.Speaker) device.SpeakerReader { return sp.(device.SpeakerReader) }

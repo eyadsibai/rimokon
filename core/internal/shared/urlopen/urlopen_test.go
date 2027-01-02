@@ -15,8 +15,7 @@ import (
 	"time"
 )
 
-// A server that takes the connection and doesn't answer in time is Python's bare
-// TimeoutError (listen again), not a URLError.
+// A long poll can try again if the server accepted the connection but sent no headers in time.
 func TestOpenHeaderTimeout(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
@@ -93,7 +92,7 @@ func TestScrub(t *testing.T) {
 	}
 }
 
-// An answer that isn't 2xx is urllib's HTTPError; one that is comes back as it is.
+// Only responses outside the 2xx range give an HTTPError.
 func TestTextAndHTTPError(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/gone" {
@@ -115,7 +114,7 @@ func TestTextAndHTTPError(t *testing.T) {
 	if err == nil || err.Error() != "HTTP Error 404: Not Found" {
 		t.Errorf("%v", err)
 	}
-	// Refused: urllib's words, and never the link
+	// Show the refusal without the link.
 	ln, _ := net.Listen("tcp", "127.0.0.1:0")
 	addr := ln.Addr().String()
 	ln.Close()
@@ -193,8 +192,8 @@ func (h *hops) send(to string) {
 	h.to = to
 }
 
-// Redirects within an origin are urllib's: a GET follows any, a POST 301 to 303 as a GET
-// without its body, and never 307 or 308 (the body would go twice). No Referer.
+// On the same origin, GET follows any redirect. POST follows 301 to 303 without the body.
+// A 307 or 308 would repeat the body. No redirect should send a Referer.
 func TestRedirects(t *testing.T) {
 	h := newHops(t)
 	h.send("/end")
@@ -221,14 +220,14 @@ func TestRedirects(t *testing.T) {
 			t.Errorf("asked %q, want %q", got, c.want)
 		}
 	}
-	// a token still goes along within the origin, as urllib's headers did
+	// Keep the token for the same origin.
 	if _, err := Text(h.URL+"/302?t="+secret, nil, map[string]string{"X-Token": secret}, 5*time.Second); err != nil {
 		t.Error(err)
 	}
 	if got := h.take(); !slices.Equal(got, []string{"GET /302 secret", "GET /end secret"}) {
 		t.Errorf("within the origin: %q", got)
 	}
-	// another method follows none (urllib's HTTPError)
+	// Other methods return the redirect as an HTTP error.
 	req, _ := http.NewRequest("DELETE", h.URL+"/302", nil)
 	resp, err := Client(5 * time.Second).Do(req)
 	if err != nil {
@@ -281,7 +280,7 @@ func TestRedirectsKeepSecretsHome(t *testing.T) {
 	if _, err := Text(both.URL+"/first?sessionToken="+secret, nil, nil, 5*time.Second); err == nil || len(away.take()) != 0 {
 		t.Errorf("after a hop: %v", err)
 	}
-	// with nothing to carry, another origin is followed, as urllib did
+	// A request with nothing private may follow a redirect to another origin.
 	home.send(away.URL + "/end")
 	if text, err := Text(home.URL+"/302", nil, map[string]string{"Origin": "https://www.youtube.com"}, 5*time.Second); err != nil || text != "ok" {
 		t.Errorf("nothing carried: %q %v", text, err)

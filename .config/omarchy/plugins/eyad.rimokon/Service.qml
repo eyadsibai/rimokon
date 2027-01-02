@@ -157,11 +157,11 @@ Item {
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
       from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
-      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
+      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused", stopOnly: casting.stop_only === true,
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
-      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: null, several: false }
+      position: typeof tv.playing.position === "number" ? tv.playing.position : null, duration: typeof tv.playing.duration === "number" ? tv.playing.duration : null, several: false }
     return null
   }
   // A video is called by its name, without what kind of file it is
@@ -181,12 +181,19 @@ Item {
   readonly property var trackState: !track || track.unsure ? []
       : [strings.t(track.starting ? "service.on.starting" : track.stopped ? "service.on.stopped" : track.paused ? "service.on.paused" : "service.on.playing"),
          trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
-  // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen
-  readonly property bool movable: !speakerMode && (castsHere || tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
+  // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen,
+  // nor what is only ever stopped
+  readonly property bool movable: !speakerMode && (castsHere ? !(track && track.stopOnly) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
   // The buttons show at once what was pressed; the next status says how it is
   function playPause() {
     var on = track, waits = busy
     if (!on) { if (canControlAudio) flash("󰝛", [strings.t("service.nothingPlays"), deviceLabel]); else notify(summary); return }
+    if (on.stopOnly) {   // stopped by this key, the sound would go on out loud from this computer
+      actionStatus = strings.t("service.pauseInApp")
+      statusClear.restart()
+      notify(actionStatus)
+      return
+    }
     if (on.from === "speaker") speakerPlay(on.paused)
     else run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"],
              strings.t(on.paused ? "service.play" : "service.pause"), "play", on.from === "cast")
@@ -197,6 +204,10 @@ Item {
     if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt) })
     else tv = Object.assign({}, tv, { playing: Object.assign({}, tv.playing, { state: on.paused ? "playing" : "paused" }) })
     statusAt = now
+  }
+  // For a cast that can't be paused
+  function stopCast() {
+    if (run(["cast", "stop"], strings.t("service.stop"), "play", true)) casting = null
   }
   function playNext() {
     if (track && track.several && !track.last && run(["cast", "next"], strings.t("service.next"), "play", true)) flash("media-next", [deviceLabel])
@@ -573,17 +584,20 @@ Item {
   readonly property var moveTargets: canControlTV && !speakerMode && target !== "" && (tvOn || tv.on !== false) ? tvs.filter(function(t) { return t.id !== target }) : []
   property string moveSaid: ""        // while one runs, and how it went for a while: too long for one line
   property bool moveFailed: false
+  property string movesCast: ""       // where a cast is moving to: our own words say that it plays there
   function moveTo(id) {
     if (!moveTargets.some(function(t) { return t.id === id })) return
     if (!run(["move", "=" + id], strings.t("service.action.move").arg(tvLabel(id)), "move")) return
     moveClear.stop()
     moveFailed = false
+    movesCast = castsHere ? tvLabel(id) : ""
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
   function moveEnded(code, said, warned) {
     var lines = String(said || "").trim().split("\n")
     moveFailed = code !== 0
-    moveSaid = lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    moveSaid = !moveFailed && movesCast !== "" ? strings.t("service.moved").arg(movesCast)
+      : lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
     if (warned) moveSaid += "\n" + warned
     moveClear.restart()
   }
@@ -651,6 +665,12 @@ Item {
   property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) { notify(summary); return }
+    // A TV that never says its level (HDMI-CEC, a Roku) doesn't say either whether it's muted. Its own key goes both ways
+    if (!muted && !hasSonos && !volumeLevel && tv.can_level === false) {
+      pressVolume(["tv", "key", "MUTE"], Date.now())
+      flash("volume-muted", [deviceLabel])
+      return
+    }
     var next = !muted
     _muted = next ? 1 : 0
     pressVolume([next ? "mute" : "unmute"], Date.now())
@@ -703,9 +723,10 @@ Item {
     if (args[0] !== "vol") _muted = -1
     else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts. Each press
+  // of the TV's own mute key counts
   function sameVolume(a, b) {
-    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+    return a.args[0] !== "tv" && b.args[0] !== "tv" && (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
   }
   // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
   function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
@@ -741,7 +762,7 @@ Item {
     "fetch", "ff", "find", "firewall", "foreground", "forget", "gridtype", "group", "gui", "headless",
     "help", "host", "input", "install", "jump", "key", "library", "link", "list", "log", "logs",
     "mcp", "menu", "message", "mirror", "moonlight", "move", "mpris", "mqtt", "mute", "next", "notify", "off", "omarchy",
-    "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "present", "prev",
+    "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "plex", "present", "prev",
     "quit", "recent", "relative_volume", "remote", "remove", "renew", "restart", "resume",
     "resync", "rew", "scenes", "schedule", "screen", "search", "seek", "set", "setup", "settings", "shot", "show", "shows", "sonos",
     "speaker", "speakers", "status", "stop", "test-screen", "thumbs", "toggle", "tv", "tvs", "type", "unmute", "use",

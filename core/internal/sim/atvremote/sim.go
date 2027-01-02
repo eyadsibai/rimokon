@@ -1,8 +1,6 @@
-// Package atvremote is a simulated Android TV: the TV's side of Google's TV remote protocol
-// (remote v2), for testing Beam's Android TV support without a TV. Test-only: nothing
-// shipped uses it.
+// Package atvremote simulates the TV side of Google's Android TV remote protocol (v2) for tests.
 //
-// It serves what androidtvremote2 (the Python androidtv) and Beam's Go driver talk to:
+// It serves the interfaces used by the Android TV driver:
 //   - pairing (polo) on its pair port: pairing_request, options, configuration and secret,
 //     each answered as a TV does. It makes a code as a TV shows one, checks the secret
 //     against it, and from then on knows the client's certificate;
@@ -17,12 +15,10 @@
 //     "forget_client": true forgets every paired client, and "factory_reset": true gives
 //     it a new key too).
 //
-// Each port is a random one on the address it's given (127.x.y.z in tests): a TV line's
-// api_port= and pair_port= point Beam at them. It never listens past that address.
+// The TV listens on random ports on the supplied address only. Use api_port and pair_port
+// in the TV settings to reach the remote and pairing services.
 //
-// The message shapes follow androidtvremote2 0.3.3 (polo.proto and remotemessage.proto,
-// and what its code sends and expects). This tests Beam's side of the protocol; it isn't
-// Google's TV remote service.
+// The wire format follows the pairing and remote messages in androidtvremote2 0.3.3.
 package atvremote
 
 import (
@@ -155,6 +151,9 @@ type State struct {
 	// PingEvery: seconds between pings (0: none). A connection takes it as it's set up: a
 	// change reaches the connections set up after it, not one already open
 	PingEvery float64 `json:"ping_every"`
+	// AnswersPings: it answers a client's own pings. Nobody knows yet whether a TV does: the emulator's test
+	// asks Google's service that (contract/androidemulator)
+	AnswersPings bool `json:"answers_pings,omitempty"`
 
 	Code            string    `json:"code"` // the code on the TV's screen ("": none)
 	Keys            []Key     `json:"keys"`
@@ -673,6 +672,13 @@ func (s *Sim) serveRemote(c net.Conn) {
 			s.mu.Lock()
 			s.st.Pongs++
 			s.mu.Unlock()
+		case m.has(rmPingRequest):
+			s.mu.Lock()
+			answers := s.st.AnswersPings
+			s.mu.Unlock()
+			if ping, ok := m.msg(rmPingRequest); ok && answers {
+				rc.send(pingResponse(ping.uint(1)))
+			}
 		case m.has(rmKeyInject):
 			k, _ := m.msg(rmKeyInject)
 			key := Key{Code: int(k.uint(1)), Direction: int(k.uint(2))}
@@ -1054,6 +1060,8 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 				time.Duration(st.PingEvery*float64(time.Second)) > 0) {
 				err = fmt.Errorf("0 (none), or seconds from 1ns up to %g", maxSeconds)
 			}
+		case "answers_pings":
+			err = decode(raw, &st.AnswersPings)
 		default:
 			err = errors.New("no such setting")
 		}

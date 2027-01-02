@@ -2,8 +2,7 @@
 
 package settings
 
-// These cases were in tests/contract/test_beam_settings_go.py. The ordinary
-// settings contract's loopback hosts stand in for its original TEST-NET hosts.
+// Use loopback hosts so the settings tests stay inside the lab.
 
 import (
 	"fmt"

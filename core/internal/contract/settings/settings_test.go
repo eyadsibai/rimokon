@@ -5,9 +5,6 @@
 // Beam. beam web and the MCP server read beam tvs --json (and the MCP server beam speakers
 // --json) before every call that names a TV, the Omarchy bar and beam web run beam use, and
 // the shells' completions list the TVs and speakers. How the files are read is shared/config's.
-//
-// It was tests/contract/test_beam_settings.py. Its hosts were 192.0.2.x; the seal has them on
-// loopback, and the text past ASCII that was a host is a field.
 package settings
 
 import (

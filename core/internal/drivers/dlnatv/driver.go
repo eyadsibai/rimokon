@@ -1,8 +1,5 @@
-// Package dlnatv is the driver for a TV set up for casting only (kind dlna: any DLNA/UPnP
-// renderer), over shared/dlna. It's a port of the bash beam's function for it (dlna_tv),
-// which ran the dlna tool: status, vol, mute, unmute and host, said as it said them.
-// Everything else such a TV can't do, which beam words as that function did (the dlna voice
-// in cli); beam cast is the caster's.
+// Package dlnatv controls a DLNA or UPnP renderer through shared/dlna. The driver provides status,
+// volume, mute and host commands. The caster sends the video.
 package dlnatv
 
 import (
@@ -18,7 +15,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-func init() { device.Register("dlna", device.Kind{New: New, Name: "DLNA", GenericRenderer: true}) }
+func init() {
+	device.Register("dlna", device.Kind{New: New, Name: "DLNA", GenericRenderer: true,
+		TellsPlay: "in its DLNA player, and not in its own apps, which are left alone"})
+}
 
 // Driver is one TV, as set up.
 type Driver struct {
@@ -27,8 +27,7 @@ type Driver struct {
 	given      bool          // CAST_HOST gives the address saved, or it's pinned: it's never left for another
 }
 
-// New is the driver for a TV set up as BEAM_TV_<name>="dlna <host>". CAST_HOST, when set, is
-// its address instead (as the bash beam took it).
+// New uses the configured TV address unless CAST_HOST overrides it for this command.
 func New(c device.Config) device.Driver {
 	other := config.OtherAddress("dlna")
 	d := &Driver{name: c.Name, host: cmp.Or(other, c.Host), given: other != "" || c.Pinned}
@@ -49,8 +48,8 @@ func (d *Driver) Host(ctx context.Context) (string, error) {
 	return d.where(ctx, true)
 }
 
-// Connect connects to nothing: DLNA has no connection to hold, and each request finds the
-// TV's service again, as the dlna tool did. The TV itself is found first (host.go).
+// Connect resolves the TV first. Each request looks up the DLNA service afresh because there is no
+// persistent connection.
 func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Session, error) {
 	return d.open(ctx, true)
 }
@@ -99,8 +98,8 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		return device.Status{}, err
 	}
 	st := device.Status{Power: "Active", App: strings.ToLower(state), Answered: device.Answered{Power: true, App: true}}
-	if text, err := dlna.VolumeText(ctx, s.host); err == nil {
-		st.Volume, st.Answered.Volume = level(text), true
+	if vol, err := s.Volume(ctx); err == nil {
+		st.Volume, st.Answered.Volume = vol, true
 	}
 	return st, nil
 }
@@ -118,11 +117,13 @@ func level(text string) device.Volume {
 }
 
 func (s *session) Volume(ctx context.Context) (device.Volume, error) {
-	text, err := dlna.VolumeText(ctx, s.host)
+	text, muted, err := dlna.Sound(ctx, s.host)
 	if err != nil {
 		return device.Volume{}, err
 	}
-	return level(text), nil
+	vol := level(text)
+	vol.Muted = muted != nil && *muted // one that doesn't say is taken for a TV with its sound on
+	return vol, nil
 }
 
 // SetVolume sets a level, held to 0-100. DLNA has no steps: one goes from the level that the TV says.

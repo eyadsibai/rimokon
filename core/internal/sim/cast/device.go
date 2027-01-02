@@ -37,8 +37,8 @@ type media struct {
 
 func number(v float64) py.Number { return py.Number(py.FloatRepr(v)) }
 func round(v float64, places int) float64 {
-	// Match Python's decimal rounding of the original binary float. Scaling
-	// first can create a false halfway value or overflow a finite position.
+	// Round the original float directly. Scaling it first can create a false
+	// tie or overflow a finite position.
 	rounded, _ := strconv.ParseFloat(strconv.FormatFloat(v, 'f', places, 64), 64)
 	return rounded
 }

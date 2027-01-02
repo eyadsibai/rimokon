@@ -36,8 +36,12 @@ const signalChildName = "rimokon-e2e-real-signal-child"
 // TestMain shortens them.
 var realWaits [2]time.Duration
 
-// askedWaits are messageHolds, barGoes, resumeHolds, lateAnswer and lateHolds as a real run has them.
-var askedWaits [5]time.Duration
+// askedWaits are messageHolds, barGoes, resumeHolds, lateAnswer and lateHolds as a real run has them, and
+// whoseWaits appHolds, theirsStarts and stopHolds.
+var (
+	askedWaits [5]time.Duration
+	whoseWaits [3]time.Duration
+)
 
 func TestMain(m *testing.M) {
 	if isMPVStandIn(os.Args) {
@@ -64,6 +68,8 @@ func TestMain(m *testing.M) {
 	standbyWait, followFor = time.Second, 5*time.Second
 	askedWaits = [5]time.Duration{messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds}
 	messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds = 2500*time.Millisecond, 1750*time.Millisecond, 2*time.Second, 15*time.Second, 3*time.Second
+	whoseWaits = [3]time.Duration{appHolds, theirsStarts, stopHolds}
+	appHolds, theirsStarts, stopHolds = 2*time.Second, 6*time.Second, 750*time.Millisecond
 	if os.Getenv(syntheticOptIn) == "1" {
 		os.Setenv("RIMOKON_E2E_SIM", "1")
 		contract.Main(m, nil)
@@ -353,8 +359,7 @@ func setupFakePlaying(t *testing.T, name string, load lg.Load, fault string) *fa
 	check(t, err)
 	t.Cleanup(func() { check(t, speaker.Close()) })
 	h.ConfigTOML(testProfile(name, tv.Host(), lg.DefaultMAC, ""))
-	// This is the only fixture provisioning command, through the old
-	// contract seal, in the verified network.
+	// Pair inside the verified private network. No other command prepares the fixture.
 	result := h.Beam("tv", "pair")
 	if result.Code != 0 {
 		t.Fatalf("pairing the fake selected LG: %d %s", result.Code, result.Err)
@@ -491,8 +496,7 @@ func TestDirectedFailedCastPrintsTheLogs(t *testing.T) {
 	f.verify(t, before)
 }
 
-// A journey whose clean-up fails, here by running the removed lgtv
-// tool, stops the run: the TV may not be as it was.
+// A failed cleanup may leave the TV in a different state. Stop the remaining journeys.
 func TestDirectedFailedCleanupStops(t *testing.T) {
 	f := setupFake(t)
 	before := f.tv.State()
@@ -1010,8 +1014,8 @@ func TestLinkInterpreterSkipsInaccessibleExecutable(t *testing.T) {
 	includes(t, string(wrapper), "exec "+py.ShellQuote(want)+` -B "$@"`)
 }
 
-// Absolute Python shebangs that ignore the environment cannot receive
-// the scratch interpreter wrapper. Refuse those without an explicit -B.
+// An absolute shebang skips the wrapper. If its flags ignore the environment,
+// require -B so the tool cannot write bytecode.
 func TestLinkInterpreterRefusesAbsoluteEnvIgnoringPython(t *testing.T) {
 	for _, tc := range []struct{ name, prefix string }{
 		{"direct", "#!/usr/bin/python3 "},
@@ -1332,4 +1336,5 @@ func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 func TestRealRunWaits(t *testing.T) {
 	same(t, realWaits, [2]time.Duration{60 * time.Second, 12 * time.Second})
 	same(t, askedWaits, [5]time.Duration{9 * time.Second, 7 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
+	same(t, whoseWaits, [3]time.Duration{30 * time.Second, 45 * time.Second, 3 * time.Second})
 }

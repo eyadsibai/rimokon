@@ -19,7 +19,7 @@ import (
 func (p *queuePlayer) forget() {
 	p.on = queueOn{}
 	p.pos.goesTo(0)
-	p.asked.pending, p.asked.jumps = 0, false
+	p.asked.pending, p.asked.jumps, p.asked.onward = 0, false, false
 	p.heard.idles, p.heard.unknowns = 0, 0
 }
 
@@ -118,10 +118,15 @@ func (p *queuePlayer) goTo(n int, fromStart, unasked bool, to *py.Object) {
 	p.index = n
 	p.history = p.recentSession(p.items[n])
 	from := -1
-	if fromStart || p.items[n].fromStart {
+	if fromStart {
 		from = 0
+	} else if p.items[n].fromStart {
+		from = p.items[n].startAt
 	} else if p.asked.waits && p.on.played {
 		from = int(p.sure()) // held by message, even within the usual resume margins
+		if p.asked.jumps {
+			from = int(p.asked.pending)
+		}
 	}
 	p.getReady("Getting ready…", p.items[n], from, unasked)
 	p.saveQueue()
@@ -248,7 +253,7 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		t, err = p.finder.find(a.ctx, was, a.unasked, note)
 	}
 	if away && errors.Is(err, dlna.ErrDiscoveryTimeout) {
-		err = awayUnfound(p.prep.kind(was.name))
+		err = awayUnfound(p.prep.kind(was.name), err)
 	}
 	if err != nil {
 		failed(err)
@@ -501,6 +506,11 @@ func (p *queuePlayer) converts(taken bool) bool {
 	return true
 }
 
+const (
+	intoHD    = "Converting it to 1080p for this Cast device…"
+	takenOver = "Something else was started on the TV"
+)
+
 // inHD is for a video that went to a Cast device as it is, above 1080p, and didn't play: it's
 // converted to 1080p, now and from now on. False when that isn't why. taken: the device took it, so what
 // it was asked to replace is gone, and what's on it by the time this is ready came since.
@@ -512,6 +522,6 @@ func (p *queuePlayer) inHD(taken bool) bool {
 	p.log("INFO", "the Cast device didn't play it above 1080p; converting it to 1080p")
 	c.hd = true
 	p.letGo()
-	p.getReady("Converting it to 1080p for this Cast device…", *c, at, taken || a.unasked)
+	p.getReady(intoHD, *c, at, taken || a.unasked)
 	return true
 }

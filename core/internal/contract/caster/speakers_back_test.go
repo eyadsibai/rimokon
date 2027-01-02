@@ -346,6 +346,10 @@ func TestSpeakersVolume(t *testing.T) {
 	r.beamCast("vol", "12").Want(0, "", "")
 	mediaEqual(t, []any{r.sim["kitchen"].State().Volume, r.sim["bath"].State().Volume, r.sim["office"].State().Volume}, []any{12, 12, 25})
 	r.beamCast("vol", "101").Want(2, "", "rimokon: usage: rimokon cast vol [0-100|up|down] [--json]\n")
+	r.ConfigTOML(r.table("kitchen") + r.table("bath") + "[volume_limits]\ntimezone = 'UTC'\n[volume_limits.speaker.bath]\n" +
+		"quiet_hours = [{from = '00:00', to = '12:00', max = 15}, {from = '12:00', to = '00:00', max = 15}]\n")
+	r.beamCast("vol", "20").Want(1, "", "rimokon: bath: volume limit is 15 right now\n") // each keeps to its own, and the others do as they're told
+	mediaEqual(t, []any{r.sim["kitchen"].State().Volume, r.sim["bath"].State().Volume}, []any{20, 12})
 	must(t, r.sim["bath"].Set(object{"errors": object{"SetVolume": 402}}))
 	quiet := r.beamCast("vol", "10")
 	if quiet.Code != 1 || !strings.HasPrefix(quiet.Err, "rimokon: bath: ") || r.sim["kitchen"].State().Volume != 10 {

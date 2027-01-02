@@ -10,8 +10,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// Path is the file a TV's key is kept in: keys/<tv>.<kind>-<what>, as the Python tools
-// keep it (keys/living.lg-client-key, say). With no TV set up, <tv> is the kind.
+// Path names the saved key as keys/<tv>.<kind>-<what>. If the TV has no name yet,
+// use its kind in place of <tv>.
 func Path(kind, tv, what string) string {
 	if tv == "" {
 		tv = kind

@@ -214,16 +214,24 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		if starts && s.hangs > 0 {
 			s.hangs, s.hung = s.hangs-1, true
 		} else if action == "SetAVTransportURI" {
-			s.hung = false
+			s.hung, s.covered = false, false
 		}
 		switch {
-		case action == "Seek" && s.seekRefused(from), starts && s.opts.PlayFault == PlayRefused:
+		case action == "Seek" && s.seekRefused(from):
+			status, reply = 500, simkit.Fault(501, "Action Failed")
+		case starts && s.opts.PlayFault == PlayRefused:
 			status, reply = 500, simkit.Fault(701, "Transition not available")
 		case starts && s.opts.PlayFault == PlayLost:
 			s.mu.Unlock()
 			panic(http.ErrAbortHandler)
 		default:
 			status, reply = s.player.Do(action, body)
+		}
+		if action == "SetAVTransportURI" && status == 200 {
+			s.titled = ""
+			if m := titleElement.FindStringSubmatch(html.UnescapeString(simkit.Arg(body, "CurrentURIMetaData"))); m != nil {
+				s.titled = html.UnescapeString(m[1])
+			}
 		}
 		s.transition(action, body, from, status, &reply)
 		if starts && status == 200 && s.opts.Bar > 0 {
@@ -237,6 +245,9 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		sound = s.listens(action, body, from, status, &reply)
 		if s.names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
 			reply = simkit.NameOther(reply, s.names)
+		}
+		if s.covered && status == 200 {
+			reply = s.behindApp(action, reply)
 		}
 		if starts && s.opts.PlayFault == PlayStops {
 			time.AfterFunc(time.Second, func() { s.player.Ends(0) })
@@ -423,7 +434,10 @@ func (s *Sim) transition(action, body, from string, status int, reply *string) {
 	}
 }
 
-var durationAttr = lazy.Pattern(`duration="([^"]+)"`)
+var (
+	durationAttr = lazy.Pattern(`duration="([^"]+)"`)
+	titleElement = lazy.Pattern(`<dc:title>([^<]*)</dc:title>`)
+)
 
 var (
 	digits      = lazy.Pattern(`^[0-9]+$`)
@@ -471,6 +485,9 @@ func (s *Sim) renderingControl(action, body string) (int, string) {
 
 // fetchVideo is what a TV does with a video it's told to play: fetch it (its first bytes here).
 func (s *Sim) fetchVideo(ctx context.Context, link string) int {
+	if s.behindWall(link) {
+		return 0
+	}
 	s.mu.Lock()
 	sound, whole := s.listening, s.videosEnd
 	s.mu.Unlock()

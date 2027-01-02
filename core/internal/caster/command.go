@@ -28,6 +28,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
@@ -89,7 +90,7 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 		if errors.As(err, &question) {
 			code = exitcode.Unanswered
 		}
-		tool.End(code, err.Error())
+		tool.End(code, forLog(err))
 		return code
 	}
 	tool.End(0, "")
@@ -177,6 +178,9 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 	case "vol":
 		return c.volume(args)
 	}
+	if (cmd == "play" || cmd == "add") && OverBluetooth(args) {
+		return c.castBluetooth(cmd, args)
+	}
 	sent, opts, err := c.parse(cmd, args)
 	if err != nil {
 		return err
@@ -228,6 +232,9 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		if said := text(c.returned(st).Get("message")); said != "" {
 			fmt.Fprintln(c.stdout, said)
 		}
+	}
+	if name, left := soundLeft(c.client.stateDir); cmd == "status" && left && st.Get(byBluetooth) == nil {
+		fmt.Fprintln(c.stderr, naming.Command()+": this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
 	}
 	switch {
 	case cmd == "sub-offset":
@@ -414,10 +421,37 @@ const wantsTVs = "--to takes the TVs' names, with commas between them: --to livi
 // The options of cast play and add. LinksOnStdin goes by these too: it refuses a link beside any other.
 var (
 	playFlags  = []string{"--folder", "--transcode", "--no-subs", "--library", "--stdin", "--from-start", "--audio"}
-	playValues = []string{"--to", "--speakers"} // --to A or --to=A
+	playValues = []string{"--to", "--at", "--speakers"} // --to A or --to=A
 )
 
+// placeAsked takes --at TIME out of the options: where the video is to start, in seconds, -1 when none is said.
+func placeAsked(args []string) (rest []string, at int, err error) {
+	at = -1
+	for i := 0; i < len(args); i++ {
+		option, value, joined := strings.Cut(args[i], "=")
+		if option != "--at" {
+			rest = append(rest, args[i])
+			continue
+		}
+		if !joined {
+			if i++; i < len(args) {
+				value = args[i]
+			}
+		}
+		t, ok := dlna.Seconds(value)
+		if !ok || t < 0 {
+			return nil, 0, exitcode.Wrong("--at takes a place in the video: --at 90, or --at 1:02:03")
+		}
+		at = int(t)
+	}
+	return rest, at, nil
+}
+
 func playOptions(args []string) ([]string, map[string]bool, *string, bool, error) {
+	args, at, err := placeAsked(args)
+	if err != nil {
+		return nil, nil, nil, false, err
+	}
 	var to *string
 	everyone := false
 	flags := map[string]bool{}
@@ -443,6 +477,9 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 	}
 	if to != nil && everyone {
 		return nil, nil, nil, false, exitcode.Wrong("--to or --all, not both")
+	}
+	if at >= 0 && flags["--from-start"] {
+		return nil, nil, nil, false, exitcode.Wrong("--at or --from-start, not both")
 	}
 	for _, f := range slices.Sorted(maps.Keys(flags)) {
 		if !slices.Contains(playFlags, f) {
@@ -497,6 +534,9 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	if flags["--from-start"] {
 		opts.Set("from_start", true)
 	}
+	if _, at, _ := placeAsked(args); at >= 0 { // (playOptions has looked at it)
+		opts.Set("at", at)
+	}
 	if len(titles.Keys) > 0 {
 		opts.Set("titles", titles)
 	}
@@ -511,7 +551,7 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	case isLibrary(srcs[0]):
 		return nil, exitcode.Wrong("a broadcast plays files and links; play a library item on one TV")
 	}
-	group, skipped, err := c.group(to)
+	group, skipped, err := c.group(to, ownAppVideo(srcs[0], flags["--transcode"], flags["--audio"]) != "")
 	if err != nil {
 		return nil, err
 	}
@@ -540,8 +580,10 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			}
 			found, err := c.library.Describe(context.Background(), []string{t}, folder)
 			if err != nil {
-				text := strings.ReplaceAll(strings.ReplaceAll(err.Error(), py.Repr(t), what), t, what)
-				return nil, 0, nil, errors.New(text)
+				without := func(text string) string {
+					return strings.ReplaceAll(strings.ReplaceAll(text, py.Repr(t), what), t, what)
+				}
+				return nil, 0, nil, &Error{without(err.Error()), without(forLog(err))}
 			}
 			for _, v := range found {
 				titles.Set(v.Src, v.Title)
@@ -770,8 +812,9 @@ func groupNames(s *config.Dict, to *string) ([]string, map[string]*config.Dict, 
 }
 
 // group is a broadcast's TVs: those named in to (exactly, or by a start only one has), or all
-// there are. One that can't take a video is skipped, and said so.
-func (c *command) group(to *string) (members, skipped []any, err error) {
+// there are. inApps is for what the TVs' own YouTube apps open (ownAppVideo). A TV that can't take it is
+// skipped, and said so.
+func (c *command) group(to *string, inApps bool) (members, skipped []any, err error) {
 	s, err := config.Settings()
 	if err != nil {
 		return nil, nil, err
@@ -786,7 +829,7 @@ func (c *command) group(to *string) (members, skipped []any, err error) {
 		if kind == "" {
 			kind = config.DefaultKind
 		}
-		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote())
+		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote(), inApps)
 		if why != "" {
 			skipped = append(skipped, py.NewObject().Set("name", name).Set("kind", kind).Set("why", why))
 			fmt.Fprintf(c.stderr, "%s: skipping %s: %s\n", naming.Command(), name, why)
@@ -803,10 +846,11 @@ func (c *command) group(to *string) (members, skipped []any, err error) {
 const remoteSkip = "it's reached over a remote route"
 
 // groupRefusal is the offline condition that excludes a configured TV from
-// a broadcast, shared by the actual caster and its plan.
-func groupRefusal(kind, host string, remote bool) string {
+// a broadcast, shared by the actual caster and its plan. A kind that takes no video may have a YouTube
+// app of its own, for what a broadcast opens there (inApps).
+func groupRefusal(kind, host string, remote, inApps bool) string {
 	switch {
-	case device.About(kind).ControlOnly:
+	case device.About(kind).ControlOnly && !(inApps && device.About(kind).YouTube):
 		return device.About(kind).Name + " can't take a video"
 	case device.About(kind).NoNetwork:
 		return "it's controlled over HDMI-CEC, which can't take a video"
@@ -836,6 +880,14 @@ func subtitleDelayText(st *py.Object) string {
 	return line
 }
 
+// jumpText says of a TV that takes no jump while it's paused where it goes on from (#782).
+func jumpText(o *py.Object) string {
+	if o.Get("jump_waits") != true {
+		return ""
+	}
+	return "  (goes on from " + clock(o.Get("position")) + " when it plays again)"
+}
+
 func (c *command) printStatus(st *py.Object) {
 	var b strings.Builder
 	defer func() { io.WriteString(c.stdout, b.String()) }()
@@ -852,9 +904,13 @@ func (c *command) printStatus(st *py.Object) {
 	if going(st) && st.Get("live") == true {
 		b.WriteString("  live")
 	}
+	if to := overBluetoothTo(st); to != "" && active(text(st.Get("state"))) { // else the message has the name
+		b.WriteString("  on " + to)
+	}
 	if going(st) && py.Truthy(st.Get("duration")) {
 		b.WriteString("  " + clock(st.Get("position")) + " / " + clock(st.Get("duration")))
 	}
+	b.WriteString(jumpText(st))
 	if m := text(st.Get("message")); m != "" {
 		b.WriteString("  (" + m + ")")
 	}
@@ -874,7 +930,7 @@ func (c *command) printStatus(st *py.Object) {
 		tv := py.AsObject(v)
 		name := text(tv.Get("name"))
 		b.WriteString("  " + name + strings.Repeat(" ", width-utf8.RuneCountInString(name)) + "  " + text(tv.Get("state")))
-		if going(tv) && text(tv.Get("mode")) != "tvapp" {
+		if going(tv) && (text(tv.Get("mode")) != "tvapp" || number(tv.Get("position")) > 0) { // (not every own app says where it is)
 			b.WriteString("  " + clock(tv.Get("position")))
 		}
 		if m := text(tv.Get("message")); m != "" {

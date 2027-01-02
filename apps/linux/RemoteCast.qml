@@ -56,9 +56,10 @@ ColumnLayout {
           var how = s.castState === "starting" ? (I18n.apart(s.castMessage) || strings.t("remote.cast.starting"))
             : s.castState === "paused" ? strings.t("remote.cast.paused")
             : s.castState === "failed" ? (I18n.apart(s.castMessage) || strings.t("remote.cast.failed"))
+            : s.castBluetooth !== "" ? strings.t("cast.bluetooth").arg(I18n.apart(s.castBluetooth))
             : strings.t("remote.cast.playing")
           var parts = [how]
-          if (s.castPlace !== "")
+          if (s.castPlace !== "" && s.castBluetooth === "")
             parts = s.castState === "failed" ? [s.castPlace, how]
               : s.castState === "playing" ? [strings.t("remote.cast.on").arg(s.castPlace)] : [strings.t("remote.cast.on").arg(s.castPlace), how]
           if (s.castMessage && (s.castState === "playing" || s.castState === "paused")) parts.push(I18n.apart(s.castMessage))   // a jump the TV refused, say
@@ -79,7 +80,7 @@ ColumnLayout {
       }
     }
     IconButton {
-      visible: svc.casting
+      visible: svc.casting && !svc.castOnlyStops
       iconText: svc.castState === "playing" ? "󰏤" : "󰐊"
       tooltipText: svc.castState === "playing" ? strings.t("remote.cast.pause") : strings.t("remote.cast.play")
       foreground: remote.foreground

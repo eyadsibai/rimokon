@@ -49,8 +49,7 @@ func TestWhatACommandWarnsOfIsSaidInFull(t *testing.T) {
 		}
 	}
 	warns("the longest", "Netflix", youtube)
-	subtitle := strings.Replace(appWords(t, "en")["cast.subtitle"].(string), "%1", youtube, 1)
-	if l := s.sees("cast", "it too", func(l looked) bool { return l.text(subtitle) }); len(l.Alarming) > 0 {
+	if l := s.sees("cast", "it too", func(l looked) bool { return l.text(youtube) }); len(l.Alarming) > 0 {
 		t.Errorf("the caster's window says it as if it had failed: %q", l.Alarming)
 	}
 	s.write("refuse-volume", "", 0600)

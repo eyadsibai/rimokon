@@ -40,8 +40,7 @@ func tvSound(h *journey) speakerSound {
 func tvUntouched(h *journey, before speakerSound) {
 	h.t.Helper()
 	want(h.t, tvSound(h), before)
-	// contract.Home's built-in gone-tool tripwire also checks that the old
-	// lgtv tool was never invoked, for volume or for any other command.
+	// The test home also fails if a command tries to start the retired LG helper.
 }
 
 const goAgent = "Go-http-client"

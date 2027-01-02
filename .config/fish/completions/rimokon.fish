@@ -57,8 +57,8 @@ function __rimokon_at -a cmd n
 end
 
 # The command for the TV `rimokon tv` talks to (by name, prefix or kind; the last -t counts,
-# as in rimokon): __rimokon_lg, __rimokon_samsung, __rimokon_cec or __rimokon_androidtv (an LG, Samsung, HDMI-CEC
-# or Android TV's commands, below), or tv_dlna / tv_chromecast for a TV set up for casting only
+# as in rimokon): __rimokon_lg, __rimokon_samsung, __rimokon_cec, __rimokon_androidtv or __rimokon_firetv (an LG, Samsung,
+# HDMI-CEC, Android or Fire TV's commands, below), or tv_dlna / tv_chromecast for a TV set up for casting only
 function __rimokon_tv_tool
     set -l t (commandline -opc)[2..-1]
     set -l name
@@ -89,6 +89,8 @@ function __rimokon_tv_tool
             echo __rimokon_samsung
         case androidtv
             echo __rimokon_androidtv
+        case firetv
+            echo __rimokon_firetv
         case roku
             echo __rimokon_roku
         case dlna
@@ -188,6 +190,7 @@ complete -c rimokon -n __rimokon_needs_command -a seek -d 'Jump to a point in wh
 complete -c rimokon -n __rimokon_needs_command -a videos -d 'Recent videos, as JSON'
 complete -c rimokon -n __rimokon_needs_command -a gui -d 'Open the caster window'
 complete -c rimokon -n __rimokon_needs_command -a library -d 'A Jellyfin or Plex library to cast from'
+complete -c rimokon -n __rimokon_needs_command -a plex -d 'Your Plex account, and its servers to cast from'
 complete -c rimokon -n __rimokon_needs_command -a screen -d 'The TV as a wireless screen'
 complete -c rimokon -n __rimokon_needs_command -a headless -d 'Just the virtual TV monitor'
 complete -c rimokon -n __rimokon_needs_command -a devmode -d 'LG Developer Mode'
@@ -214,6 +217,16 @@ complete -c rimokon -n '__rimokon_at library 0' -a list -d 'The libraries set up
 complete -c rimokon -n '__rimokon_at library 0' -a remove -d 'Forget a library'
 complete -c rimokon -n '__rimokon_at library 0' -a search -d 'Find movies and episodes'
 complete -c rimokon -n '__rimokon_at library 0' -a recent -d 'What was added last'
+complete -c rimokon -n '__rimokon_at library 0' -a continue -d 'What you were watching'
+complete -c rimokon -n '__rimokon_at plex 0' -a login -d 'Sign in to Plex with a code'
+complete -c rimokon -n '__rimokon_at plex 0' -a servers -d 'The Plex servers your account reaches'
+complete -c rimokon -n '__rimokon_at plex 0' -a use -d 'Cast from one of your Plex servers'
+complete -c rimokon -n '__rimokon_at plex 0' -a continue -d 'What you were watching on Plex'
+complete -c rimokon -n '__rimokon_at plex 0' -a resume -d 'Go on with it on a TV'
+complete -c rimokon -n '__rimokon_at plex 0' -a bind -d 'Tie the Plex app on a TV to it'
+complete -c rimokon -n '__rimokon_at plex 0' -a unbind -d 'Leave the Plex app on a TV alone'
+complete -c rimokon -n '__rimokon_at plex 0' -a titles -d 'Show what Plex plays on a TV'
+complete -c rimokon -n '__rimokon_at plex 0' -a logout -d 'Sign out of Plex'
 complete -c __rimokon_screen -n 'test -z "$(__rimokon_screen_sub)"' -a on -d 'Wake the TV and stream to it'
 complete -c __rimokon_screen -n 'test -z "$(__rimokon_screen_sub)"' -a extend -d 'The TV as an extra 4K monitor'
 complete -c __rimokon_screen -n 'test -z "$(__rimokon_screen_sub)"' -a mirror -d 'The TV shows this screen'
@@ -314,6 +327,35 @@ complete -c __rimokon_androidtv -n __fish_use_subcommand -a playing -d 'What\'s 
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a seek -d 'Jump in what\'s playing (ADB)'
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a close -d 'Stop an app (ADB)'
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a moonlight -d 'Open Moonlight (rimokon screen uses it)'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a pair -d 'Allow this computer on the TV'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a status -d 'Power, app on screen, what\'s playing'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a host -d 'The TV\'s address'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a on -d 'Turn the TV on'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a off -d 'Standby'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a vol -d 'Step, show or set the volume'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a mute -d 'Mute'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a unmute -d 'Unmute'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a play -d 'Play'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a pause -d 'Pause'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a stop -d 'Stop'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a ff -d 'Fast forward'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a rew -d 'Rewind'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a next -d 'Next'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a prev -d 'Previous'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a playing -d 'What\'s playing and where'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a seek -d 'Jump in what\'s playing'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a apps -d 'The apps installed'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a app -d 'Launch an app'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a close -d 'Stop an app'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a foreground -d 'The app on screen'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a youtube -d 'Play a YouTube video'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a ytsearch -d 'Search YouTube'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a key -d 'Press remote keys'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a type -d 'Type into the text field on screen'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a shot -d 'Save a screenshot of the TV'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a peek -d 'Watch the TV\'s screen in a window'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a remote -d 'Interactive remote in this terminal'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a pipe -d 'Drive one connection from stdin'
 complete -c __rimokon_cec -n __fish_use_subcommand -a status -d 'Power state and volume'
 complete -c __rimokon_cec -n __fish_use_subcommand -a on -d 'Turn the TV on'
 complete -c __rimokon_cec -n __fish_use_subcommand -a off -d 'Standby'
@@ -334,7 +376,7 @@ complete -c __rimokon_cec -n __fish_use_subcommand -a pipe -d 'Drive one connect
 complete -c __rimokon_cec -n __fish_use_subcommand -a find -d 'List the CEC adapters on this computer'
 complete -c __rimokon_cec -n __fish_use_subcommand -a host -d 'The TV\'s adapter'
 complete -c __rimokon_roku -n __fish_use_subcommand -a 'find status host on off vol mute unmute play pause ff rew input apps app youtube key type remote pipe'
-set -g __rimokon_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop vol speakers resync status quit
+set -g __rimokon_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop resync vol speakers status quit
 set -g __rimokon_tv_dlna_cmds status host vol volume mute unmute cast
 set -g __rimokon_tv_chromecast_cmds status host on vol volume mute unmute play pause stop youtube cast
 # <<< commands
@@ -393,6 +435,16 @@ complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from type' -l adb -d 
 complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from adb' -a 'status setup pair connect off'
 complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from apps playing' -l json -d 'As JSON'
 complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from shot' -F
+
+# An Amazon Fire TV's
+complete -c __rimokon_firetv -f
+
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from key' -a 'UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE POWER VOLUMEUP VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN YELLOW BLUE'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from vol' -a 'up down'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from type' -l enter -d 'Press Enter after typing'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from type youtube ytsearch' -l stdin -d 'Read it from stdin'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from apps playing' -l json -d 'As JSON'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from shot' -F
 
 # __rimokon_sleep_args: at rimokon tv off, or its --in, on a TV rimokon can turn off
 function __rimokon_sleep_args
@@ -486,7 +538,7 @@ complete -c rimokon -n '__rimokon_at youtube 0' -l stdin -d 'The link from stdin
 complete -c rimokon -n '__rimokon_at youtube; and contains -- (__rimokon_args)[2] search' -l on-tv -d 'Show the results on the TV (LG)'
 complete -c rimokon -n '__rimokon_at youtube; and contains -- (__rimokon_args)[2] search' -l stdin -d 'The search from stdin'
 complete -c rimokon -n '__rimokon_at cast 0' -a "$__rimokon_cast_cmds" -d 'Queue command'
-complete -c rimokon -n '__rimokon_at remote 0; or __rimokon_at cast 0' -l window -d 'In a window of its own (Linux, with Quickshell)'
+complete -c rimokon -n '__rimokon_at remote 0; or __rimokon_at cast 0' -l window -d 'In a window of its own (Linux, with Quickshell or Qt 6)'
 complete -c rimokon -n '__rimokon_at remote 1; or __rimokon_at cast 1; and contains -- (__rimokon_args)[2] --window' -l toggle -d 'Close it when it is open'
 complete -c rimokon -n '__rimokon_at remote 1; or __rimokon_at cast 1; and contains -- (__rimokon_args)[2] --window' -l check -d 'Say whether it can open here'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -F
@@ -495,7 +547,9 @@ complete -c rimokon -n '__rimokon_at cast; and contains -- --plan (__rimokon_arg
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l transcode -d 'Always convert with ffmpeg'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l no-subs -d 'No subtitles'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l audio -d 'Only the sound; desktop is what this computer plays'
+complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l bluetooth -d 'With --audio desktop: over Bluetooth instead'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l from-start -d 'Whatever place is remembered'
+complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l at -x -d 'Start there: 1:02:03'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l folder -d 'Then the rest of its folder'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l stdin -d 'Files and links from stdin, one a line'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l library -d 'Items from a Jellyfin or Plex library'
@@ -512,10 +566,15 @@ complete -c rimokon -n '__rimokon_at library 1; and contains -- (__rimokon_args)
 complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] add' -l name -x -d 'Name it'
 complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] add; and contains -- jellyfin (__rimokon_args)[3]' -l user -x -d 'Jellyfin user'
 complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] add; and contains -- jellyfin (__rimokon_args)[3]' -l api-key -d 'Paste a Jellyfin API key'
-complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] list search recent browse discover' -l json -d 'As JSON'
-complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] search recent browse' -l library -x -a '(__rimokon_libraries)' -d 'Just this library'
-complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] search recent browse' -l limit -x -d 'At most N'
+complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] list search recent continue browse discover' -l json -d 'As JSON'
+complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] search recent continue browse' -l library -x -a '(__rimokon_libraries)' -d 'Just this library'
+complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] search recent continue browse' -l limit -x -d 'At most N'
+complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] recent' -l begun-first -d 'What you were watching before the newest'
 complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] search' -l stdin -d 'The query from stdin'
+complete -c rimokon -n '__rimokon_at plex; and contains -- (__rimokon_args)[2] servers continue' -l json -d 'As JSON'
+complete -c rimokon -n '__rimokon_at plex 1; and contains -- (__rimokon_args)[2] resume bind unbind titles' -a '(__rimokon_tvs)'
+complete -c rimokon -n '__rimokon_at plex 2; and contains -- (__rimokon_args)[2] titles' -a 'on off'
+complete -c rimokon -n '__rimokon_at plex; and contains -- (__rimokon_args)[2] use' -l name -x -d 'Name the library'
 complete -c rimokon -n __rimokon_cast_sub -a '(__rimokon_delegate __rimokon_cast)'
 complete -c rimokon -n '__rimokon_at tv; and not __rimokon_sleep_args' -a '(__rimokon_delegate (__rimokon_tv_tool))'
 # rimokon tv off --in <time> | --cancel: the sleep timer
@@ -530,7 +589,9 @@ complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -F
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l transcode -d 'Always convert with ffmpeg'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l no-subs -d 'Skip subtitles'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l audio -d 'Only the sound; desktop is what this computer plays'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from play' -l bluetooth -d 'With --audio desktop: over Bluetooth instead'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l from-start -d 'Whatever place is remembered'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l at -x -d 'Start the first one there: 90, or 1:02:03'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from history' -l clear -d 'Forget all places'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l stdin -d 'Files and links from stdin, one a line'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play' -l folder -d 'Then the rest of its folder'

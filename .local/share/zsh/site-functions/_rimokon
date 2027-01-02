@@ -14,14 +14,15 @@ _rimokon_speakers() { command rimokon --complete speakers 2>/dev/null </dev/null
 _rimokon_libraries() { command rimokon --complete libraries 2>/dev/null </dev/null; }
 
 # The command for the TV `rimokon tv` talks to (by name, prefix or kind; or the current one),
-# given the -t value: lgtv, samsungtv, cectv or androidtv (an LG, Samsung, HDMI-CEC
-# or Android TV: rimokon tv), or tv_dlna / tv_chromecast for a TV set up for casting only
+# given the -t value: lgtv, samsungtv, cectv, androidtv or firetv (an LG, Samsung, HDMI-CEC,
+# Android or Fire TV: rimokon tv), or tv_dlna / tv_chromecast for a TV set up for casting only
 _rimokon_tv_tool() {
   local kind=$(command rimokon ${1:+-t} ${1:+"$1"} --complete tvs 2>/dev/null </dev/null | awk '$1 == "*" { print $3; exit }')   # the one marked
   case $kind in
     lg|'') print lgtv ;;
     samsung) print samsungtv ;;
     androidtv) print androidtv ;;
+    firetv) print firetv ;;
     roku) print rokutv ;;
     dlna) print tv_dlna ;;
     chromecast) print tv_chromecast ;;
@@ -91,6 +92,7 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'videos:recent videos, as JSON'
       'gui:open the caster window'
       'library:a Jellyfin, Plex or DLNA library to cast from'
+      'plex:your Plex account, and its servers to cast from'
       'screen:the TV as a wireless screen'
       'headless:just the virtual TV monitor'
       'devmode:LG Developer Mode'
@@ -119,6 +121,18 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'remove:forget a library'
       'search:find movies and episodes'
       'recent:what was added last'
+      'continue:what you were watching'
+    ) ;;
+    plex) cmds=(
+      'login:sign in to Plex with a code'
+      'servers:the Plex servers your account reaches'
+      'use:cast from one of your Plex servers'
+      'continue:what you were watching on Plex'
+      'resume:go on with it on a TV'
+      'bind:tie the Plex app on a TV to it'
+      'unbind:leave the Plex app on a TV alone'
+      'titles:show what Plex plays on a TV'
+      'logout:sign out of Plex'
     ) ;;
     cast) cmds=(
       'play:replace the queue with these and play'
@@ -138,9 +152,9 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'move:move the nth to place m'
       'clear:empty the queue'
       'stop:stop the TV, keep the queue'
+      'resync:in a broadcast, every TV to the leader'\''s position'
       'vol:how loud the speakers of a cast are'
       'speakers:what a cast to some speakers would change'
-      'resync:in a broadcast, every TV to the leader'\''s position'
       'status:what'\''s playing'
       'quit:stop playback and the background service'
     ) ;;
@@ -252,6 +266,37 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'close:stop an app (ADB)'
       'moonlight:open Moonlight (rimokon screen uses it)'
     ) ;;
+    firetv) cmds=(
+      'pair:allow this computer on the TV'
+      'status:power, app on screen, what is playing'
+      'host:the TV'\''s address'
+      'on:turn the TV on'
+      'off:standby'
+      'vol:step, show or set the volume'
+      'mute'
+      'unmute'
+      'play:play'
+      'pause:pause'
+      'stop:stop'
+      'ff:fast forward'
+      'rew:rewind'
+      'next:next'
+      'prev:previous'
+      'playing:what is playing and where'
+      'seek:jump in what is playing'
+      'apps:the apps installed'
+      'app:launch an app'
+      'close:stop an app'
+      'foreground:the app on screen'
+      'youtube:play a YouTube video'
+      'ytsearch:search YouTube'
+      'key:press remote keys'
+      'type:type into the text field on screen'
+      'shot:save a screenshot of the TV'
+      'peek:watch the TV'\''s screen in a window'
+      'remote:interactive remote in this terminal'
+      'pipe:drive one connection from stdin'
+    ) ;;
     rokutv) cmds=(
       'find:find Roku receivers'
       'status:power and app or input'
@@ -338,6 +383,9 @@ _rimokon_tool() {
       keys=(UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE INPUT POWER VOLUMEUP
         VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN
         YELLOW BLUE) ;;
+    firetv)
+      keys=(UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE POWER VOLUMEUP VOLUMEDOWN
+        MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN YELLOW BLUE) ;;
     rokutv)
       keys=(UP DOWN LEFT RIGHT OK ENTER SELECT BACK HOME INFO SEARCH BACKSPACE InstantReplay
         VOLUMEUP VOLUMEDOWN MUTE PLAY FF REW POWERON POWEROFF CHANNELUP CHANNELDOWN
@@ -364,26 +412,26 @@ _rimokon_tool() {
 
   local sub=$words[2] n=$(( CURRENT - 2 ))
   case $tool:$sub in
-    lgtv:key|samsungtv:key|androidtv:key|cectv:key|rokutv:key) _describe -t keys 'remote key' keys ;;
-    lgtv:vol|samsungtv:vol|androidtv:vol|cectv:vol|rokutv:vol) (( n == 1 )) && compadd up down ;;
+    lgtv:key|samsungtv:key|androidtv:key|firetv:key|cectv:key|rokutv:key) _describe -t keys 'remote key' keys ;;
+    lgtv:vol|samsungtv:vol|androidtv:vol|firetv:vol|cectv:vol|rokutv:vol) (( n == 1 )) && compadd up down ;;
     rokutv:input) (( n == 1 )) && compadd 1 2 3 4 tuner av ;;
-    rokutv:type) compadd -- --enter --stdin ;;
+    firetv:type|rokutv:type) compadd -- --enter --stdin ;;
     rokutv:apps|rokutv:find) (( n == 1 )) && compadd -- --json ;;
     cectv:find) (( n == 1 )) && compadd -- --json ;;
-    lgtv:cast|samsungtv:cast|androidtv:cast|lgtv:shot|androidtv:shot) _files ;;
+    lgtv:cast|samsungtv:cast|androidtv:cast|lgtv:shot|androidtv:shot|firetv:shot) _files ;;
     lgtv:screen) (( n == 1 )) && compadd off on ;;
     lgtv:type) compadd -- --enter ;;
     androidtv:type) compadd -- --enter --adb ;;
     lgtv:ytsearch) (( n <= 2 )) && [[ $PREFIX == -* ]] && compadd -- --stdin --on-tv ;;
     lgtv:alert) [[ $PREFIX == -* ]] && compadd -- --stdin --for ;;
-    lgtv:notify|lgtv:open|lgtv:youtube|samsungtv:open|samsungtv:youtube|androidtv:open|androidtv:youtube|androidtv:ytsearch)
+    lgtv:notify|lgtv:open|lgtv:youtube|samsungtv:open|samsungtv:youtube|androidtv:open|androidtv:youtube|androidtv:ytsearch|firetv:youtube|firetv:ytsearch)
       (( n == 1 )) && [[ $PREFIX == -* ]] && compadd -- --stdin ;;
     androidtv:adb) (( n == 1 )) && compadd status setup pair connect off ;;
-    androidtv:apps|androidtv:playing) compadd -- --json ;;
+    androidtv:apps|androidtv:playing|firetv:apps|firetv:playing) compadd -- --json ;;
     lgtv:gridtype) (( n == 1 )) && compadd -- --replace ;;
     lgtv:devmode) if (( n == 1 )); then compadd renew status fetch set gui install; elif (( n == 2 )) && [[ $words[CURRENT-1] == install ]]; then compadd moonlight; fi ;;
     cast:(play|add))
-      if [[ $PREFIX == -* ]]; then compadd -- --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers
+      if [[ $PREFIX == -* ]]; then compadd -- --transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all --speakers --all-speakers
       elif [[ $words[CURRENT-1] == --speakers ]]; then compadd -- ${(f)"$(_rimokon_speakers)"}
       else _files; fi ;;
     cast:vol) (( n == 1 )) && compadd up down ;;
@@ -439,7 +487,7 @@ _rimokon_main() {
     else
       local -a scenes
       local d=${$(_rimokon_config):h}/scenes
-      scenes=($d/*(N.:t))
+      scenes=($d/*(N-.:t))  # files, and links to files
       _rimokon_commands rimokon
       _describe -t commands 'rimokon command' cmds
       (( $#scenes )) && _describe -t scenes scene scenes
@@ -461,7 +509,7 @@ _rimokon_main() {
       if (( CURRENT == 3 )); then
         local -a activities
         local d=${$(_rimokon_config):h}/scenes
-        activities=($d/*(N.:t))
+        activities=($d/*(N-.:t))
         _values 'activity' status stop forget $activities
       elif [[ ${words[3]} == stop ]]; then
         _values 'leave the room as it is' --keep
@@ -532,7 +580,7 @@ _rimokon_main() {
       elif [[ $words[i+1] == search && $PREFIX == -* ]]; then
         compadd -- --on-tv --stdin
       fi ;;
-    remote) # rimokon remote, or rimokon remote --window [--toggle | --check] (Linux, with Quickshell)
+    remote) # rimokon remote, or rimokon remote --window [--toggle | --check] (Linux, with Quickshell or Qt 6)
       if (( n == 1 )); then compadd -- --window
       elif (( n == 2 )) && [[ $words[i+1] == --window ]]; then compadd -- --toggle --check; fi ;;
     cast) # rimokon cast <file|dir|url>... plays; rimokon cast pause, next, ... are cast's own
@@ -541,7 +589,7 @@ _rimokon_main() {
       if (( n == 2 )) && [[ $words[i+1] == --window ]]; then
         compadd -- --toggle --check
       elif [[ $PREFIX == -* ]] && (( n == 1 )); then
-        compadd -- --plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers --window
+        compadd -- --plan --transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all --speakers --all-speakers --window
       elif (( n == 1 )); then
         _describe -t commands 'cast command' cmds
         _files
@@ -550,7 +598,7 @@ _rimokon_main() {
         (( CURRENT -= i - 1 ))
         _rimokon_tool cast
       elif [[ $PREFIX == -* ]]; then
-        compadd -- --transcode --no-subs --audio --from-start --folder --library --stdin --to --all
+        compadd -- --transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all
         if [[ $words[i+1] == --plan ]]; then compadd -- --json; else compadd -- --speakers --all-speakers; fi
       elif [[ $words[CURRENT-1] == --speakers ]]; then
         compadd -- ${(f)"$(_rimokon_speakers)"}
@@ -586,8 +634,18 @@ _rimokon_main() {
                  fi ;;
           list:*) compadd -- --json ;;
           search:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit --stdin ;;
-          recent:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit ;;
+          recent:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit --begun-first ;;
+          continue:*) [[ $PREFIX == -* ]] && compadd -- --json --library --limit ;;
         esac
+      fi ;;
+    plex)
+      _rimokon_commands plex
+      if (( n == 1 )); then
+        _describe -t commands 'plex command' cmds
+      elif [[ $words[i+1] == (servers|continue) ]]; then compadd -- --json
+      elif [[ $words[i+1] == (resume|bind|unbind|titles) ]] && (( n == 2 )); then compadd -- ${(f)"$(_rimokon_tvs)"}
+      elif [[ $words[i+1] == titles ]] && (( n == 3 )); then compadd -- on off
+      elif [[ $words[i+1] == use ]] && (( n > 2 )) && [[ $PREFIX == -* ]]; then compadd -- --name
       fi ;;
     screen|tv)
       local tool=screen

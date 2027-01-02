@@ -15,39 +15,30 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// This simulator answers as the former Python one did: testdata retains its replies to the
-// same traffic, recorded and verified before retiring the Python simulator. Beyond what simtest
-// leaves out, the two differ in this:
+// Keep these rules in mind when adding an exchange to testdata:
 //
-//   - /_sim/set refuses a name, an input or a flag it doesn't know, and a value of the wrong
-//     type. The Python one passed over the first three, and turned the last into what it could.
-//   - Off, every connection ends at once. The Python one waited for each client to answer its
-//     goodbye, up to 10 s, before it went on to the next and only then stopped listening; and
-//     an HTTP connection kept open went on being answered, DIAL's too.
-//   - A toast or typed text that isn't a string drops the connection. The Python one kept a
-//     toast as it was, and text when it replaced what was there.
-//   - A request that isn't HTTP gets package http's 400, not aiohttp's. aiohttp also offered
-//     WebSocket compression and refused a body over 1 MB; Beam uses neither.
-//   - JSON that only Python reads (NaN, half a surrogate pair) isn't read.
-//   - The Developer Mode refusal has the link's query as it was sent; yarl tidied it first.
-//   - A WebSocket frame without a mask gets a close 1002, as the protocol has it; aiohttp took it.
-//   - A client still at the prompt when the TV goes off isn't paired.
-//   - An address past this machine is refused, but for tv-emulator's 192.0.2.0/24 with Join or WOL.
-//   - In Active Standby, getForegroundAppInfo has no app, as a real LG's (#628); the Python one
-//     answered the app it had before. testdata/recorded.txt has the appId "" in those replies.
-//   - A volume or mute changed over /_sim/set, as with the TV's own remote, is told to the
-//     subscribers a change over SSAP is told to (getVolume's, getStatus's, getSoundOutput's), as a
-//     real TV tells getVolume's (#617); the Python one told them nothing. testdata/set.txt and
-//     knobs.txt have those replies after their sets of "volume": 45 and 50.
-//   - A getForegroundAppInfo subscriber is told appId "" right after the power change into
-//     Active Standby, and the app it had again on the wake, before the power change to Active:
-//     this matches the real TV, 2026-12-21 capture (#632). The Python one told it neither;
-//     testdata/youtube.txt, set.txt and power.txt have the two notices, edited in by hand.
-//     turnOnScreen and turnOffScreen out of standby name the app first too, as a wake does
-//     (not captured). And "Active Standby" over /_sim/set while in it says nothing; the
-//     Python one said Active, then Active Standby.
+//   - /_sim/set checks names, inputs, flags and types before making any change.
+//   - Powering off closes all connections at once. A client still waiting
+//     for a pairing decision stays unpaired.
+//   - A toast or typed text must be a string. A bad type drops the connection.
+//   - Malformed HTTP gets 400. An unmasked WebSocket frame closes with 1002.
+//   - JSON with NaN or a lone surrogate is invalid.
+//   - A Developer Mode refusal preserves the query exactly as sent.
+//   - Only the TV emulator may listen outside loopback with Join or WOL.
 //
-// And what it does as the Python one did, though a real TV may not:
+// Replies checked against a TV:
+//   - In Active Standby, getForegroundAppInfo reports an empty appId (#628).
+//     See testdata/recorded.txt.
+//   - Changing volume or mute via /_sim/set notifies the same subscribers as
+//     a change over SSAP. The TV confirmed getVolume (#617). See testdata/set.txt
+//     and knobs.txt for the volume changes to 45 and 50.
+//   - getForegroundAppInfo subscribers see an empty appId after the power change to
+//     Active Standby. On wake they see the previous app before the change to Active
+//     (#632). These notices were added by hand to youtube.txt, set.txt and power.txt.
+//     The simulator assumes turnOnScreen and turnOffScreen follow the wake order.
+//     Setting Active Standby again while in it sends no notice.
+//
+// The simulator makes these assumptions too:
 //
 //   - A message that isn't an object, or with a value of the wrong type, drops the connection,
 //     with no close.
@@ -79,7 +70,7 @@ var tv = simtest.TV{
 	},
 }
 
-// withDLNA is the same TV as it is for beam cast. Give the reserved
+// withDLNA adds media playback to the TV. Give the reserved
 // failing-media address the name used by the frozen transcript.
 func withDLNA(closedMedia string) simtest.TV {
 	dlna := tv
@@ -119,9 +110,7 @@ func TestParity_Moonlight(t *testing.T) {
 	withMoonlight().Check(t, "moonlight", steps)
 }
 
-// The traffic of the Python contract suites (tests/contract/test_lg*.py and test_beam_lg*.py,
-// test_beam_lg.py among them then: its tests are core/internal/contract/lg's now), as the TV
-// got it, less the tests whose traffic was the same as another's, and those that time the TV.
+// Replay the LG contract requests once each. Skip duplicates and cases that time the TV.
 func TestParity_ContractSuites(t *testing.T) {
 	simtest.Turn(t)
 	tv.Check(t, "recorded", simtest.Load(t, "testdata/recorded.jsonl"))

@@ -22,7 +22,7 @@ func TestStatus_Standby(t *testing.T) {
 }
 
 func TestStatus_ParamsAreRefusedBeforeAnythingAsksTheTV(t *testing.T) {
-	// samsungtv took --params and its JSON as part of the app's name
+	// An unsupported option must never become part of the app name.
 	h := newTV(t)
 	h.Beam("app", "netflix", "--params", `{"a": 1}`).Want(2, "", cant("open an app with --params"))
 	h.wantUntouched()
@@ -226,10 +226,13 @@ func TestSound_MuteAndUnmute(t *testing.T) {
 	if !h.state().Muted {
 		t.Error("the TV isn't muted")
 	}
+	h.Beam("status").Want(0, strings.Replace(on, "volume:  15", "volume:  15 (muted)", 1), "") // every remote's mute key goes by it (#759)
+	h.Beam("status", "--json").Want(0, h.statusJSON(h.host, `"muted": false`, `"muted": true`), "")
 	h.Beam("unmute").Want(0, "", "")
 	if h.state().Muted {
 		t.Error("the TV is still muted")
 	}
+	h.Beam("status").Want(0, on, "")
 	h.wantKeys() // over DLNA, not KEY_MUTE (a toggle)
 }
 
@@ -351,8 +354,7 @@ func TestInputs_ABadInput(t *testing.T) {
 }
 
 func TestUnsupported_WhatSamsungCant(t *testing.T) {
-	// samsungtv said it in two ways, exit 1; beam says it as for every TV, whatever the
-	// command was given, and asks the TV nothing
+	// Report the same refusal for any arguments without contacting the TV.
 	h := newTV(t)
 	for _, c := range []struct {
 		what string

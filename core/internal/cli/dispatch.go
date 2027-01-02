@@ -185,13 +185,9 @@ func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.
 	if usage := spare(o, rest); usage != "" {
 		return c.usage(usage)
 	}
-	if o == opOn && tv != nil && device.About(tv.Value("kind")).WakeOnLAN && remoteTV(tv) {
-		if alias := tv.Value("wake_relay"); alias != "" {
-			if err := route.Wake(ctx, alias, tv.Value("name")); err != nil {
-				return c.say(err)
-			}
-			fmt.Fprintln(c.stdout, "wake requested through the home relay")
-			return 0
+	if o == opOn {
+		if code, asked := c.byRelay(ctx, tv); asked {
+			return code
 		}
 	}
 	if asksTV(o) {
@@ -220,6 +216,18 @@ func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.
 		return c.signalled(ctx, func(ctx context.Context) int { return c.do(ctx, o, rest, tv) })
 	}
 	return c.stoppably(ctx, func(ctx context.Context) int { return c.do(ctx, o, rest, tv) })
+}
+
+// byRelay has a computer at home turn tv on, when that's away from home and has one (wake_relay). asked says whether it had.
+func (c *command) byRelay(ctx context.Context, tv *config.Dict) (code int, asked bool) {
+	if !remoteTV(tv) || !device.About(tv.Value("kind")).WakeOnLAN || tv.Value("wake_relay") == "" {
+		return 0, false
+	}
+	if err := route.Wake(ctx, tv.Value("wake_relay"), tv.Value("name")); err != nil {
+		return c.say(err), true
+	}
+	fmt.Fprintln(c.stdout, "wake requested through the home relay")
+	return 0, true
 }
 
 // do runs the command o for this TV.

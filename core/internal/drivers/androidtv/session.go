@@ -12,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidkeys"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
@@ -198,7 +199,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		out.Answered.Volume = true
 	}
 	if st.On && s.d.adb() {
-		out.Playing = s.d.statusPlaying(ctx)
+		out.Playing = s.d.statusPlaying(ctx).InFront(st.App)
 	}
 	s.d.remember(s.host)
 	if !st.On {
@@ -450,42 +451,27 @@ func (s *session) Key(ctx context.Context, k device.Key) error {
 
 // press presses a key by name, and waits for nothing but a long press's hold.
 func (s *session) press(ctx context.Context, name string) error {
-	if isInfo(name) {
+	// Google's own remotes have no Info key, and their help says "Long press the select button to view
+	// details and actions"; few apps act on KEYCODE_INFO, which is still sent by that name. On a real
+	// TV, not yet checked
+	if androidkeys.IsInfo(name) {
 		return s.longPress(ctx, remotev2.KeyDpadCenter)
 	}
 	code, ok := keyCode(name)
 	if !ok {
-		return unknownKey(name)
+		return androidkeys.Unknown(name)
 	}
 	return s.policyKey(ctx, code)
-}
-
-// unknownKey says that there's no key called name. Other tools type what follows text: (it may be a password), however
-// it's spelled: " text:", KEYCODE_text:. So that's never repeated.
-func unknownKey(name string) error {
-	if strings.Contains(strings.ToLower(name), "text:") {
-		name = "text:..."
-	}
-	return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
 }
 
 // CheckKeys checks every key's name before the TV is asked anything (device.KeyChecker).
 func (d *Driver) CheckKeys(keys []device.Key) error {
 	for _, k := range keys {
-		if _, ok := keyCode(string(k)); !ok && !isInfo(string(k)) {
-			return unknownKey(string(k))
+		if _, ok := keyCode(string(k)); !ok {
+			return androidkeys.Unknown(string(k))
 		}
 	}
 	return nil
-}
-
-// isInfo says whether a key name is beam's INFO (any case, spaces around), which is a long
-// press of OK: Google's own remotes have no Info key, and their help says "Long press the
-// select button to view details and actions"; few apps act on KEYCODE_INFO, which is still
-// sent by that name (KEYCODE_INFO). On a real TV, not yet checked.
-func isInfo(name string) bool {
-	n, android := keyName(name)
-	return !android && strings.ReplaceAll(n, "_", "") == "INFO"
 }
 
 // longPress holds a key down for infoHold. Beam ended meanwhile (Ctrl-C, SIGTERM as the Mac
@@ -523,12 +509,11 @@ func raise(sig syscall.Signal) { _ = syscall.Kill(os.Getpid(), sig) } // (it can
 
 // Media presses a media key: play, pause, stop, ff, rew, next or prev (device.MediaKeys).
 func (s *session) Media(ctx context.Context, action string) error {
-	name, ok := mediaVerbs[action]
+	code, ok := androidkeys.Media(action)
 	if !ok {
 		return device.Unsupported(action)
 	}
-	code, _ := keyCode(name)
-	return s.arrived(ctx, s.r.Link().Send(ctx, func() error { return s.send(code) }))
+	return s.arrived(ctx, s.r.Link().Send(ctx, func() error { return s.send(remotev2.KeyCode(code)) }))
 }
 
 // Apps: the remote can't list what's installed (Driver.ListApps does, over adb).

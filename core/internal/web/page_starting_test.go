@@ -25,12 +25,12 @@ globalThis.clearTimeout = (t) => { timers = timers.filter((u) => u !== t); };
 const document = { body: { dataset: {} } }, all = {}, asked = [];
 const $ = (id) => all[id] ??= { hidden: true, value: "", textContent: "" };
 const onlySpeakers = false, poll = () => {}, heardAt = () => {}, syncTextButtons = () => {}, refreshControls = () => {};
-const plain = (name) => name.replace(/_/g, " "), linkKind = () => "youtube", opensApp = () => true, isLink = (t) => t.startsWith("https:"), inWords = (t) => t;
+const plain = (name) => name.replace(/_/g, " "), linkKind = () => "youtube", opensApp = () => true, isLink = (t) => t.startsWith("https:");
 globalThis.fetch = (url, { body }) => new Promise((done) => asked.push((ok, error) =>
   done({ status: 200, headers: { get: () => "" }, json: async () => ({ ok, error }) })));
 Object.defineProperty(globalThis, "navigator", { value: { language: LANGUAGE }, configurable: true });
 `
-	code := pageSection(t, text, "let state = null", "// An error stays") + pageSection(t, text, "// An error stays", "// An error in this page goes") +
+	code := inWords(t) + pageSection(t, text, "let state = null", "// An error stays") + pageSection(t, text, "// An error stays", "// An error in this page goes") +
 		pageSection(t, text, "async function act(", "function el(") + pageSection(t, text, "async function castLink()", `$("do-link").addEventListener`) +
 		pageSection(t, text, "async function castLinkAll()", `$("do-link-all").addEventListener`) +
 		pageSection(t, text, "async function searchOnTv()", `$("do-tvsearch").addEventListener`)
@@ -94,17 +94,16 @@ const send = (link) => { $("text").value = link; castLink(); };
 		}
 		return said
 	}
-	const sending, plays, silent = "Starting it on the TV…", "Playing on the TV", "The TV isn't answering"
-	for language, words := range map[string][2]string{
-		"en-GB": {"The TV is off: turning it on, then starting the video…",
-			"Waiting for YouTube on the TV: if it asks who's watching, pick an account"},
-		"ar-SA": {"التلفاز مطفأ: جارٍ تشغيله ثم تشغيل الفيديو…",
-			"بانتظار YouTube على التلفاز: إن سأل عمّن يشاهد، فاختر حسابًا"},
+	for language, words := range map[string][7]string{
+		"en-GB": {"The TV is off: turning it on, then starting the video…", "Waiting for YouTube on the TV: if it asks who's watching, pick an account",
+			"Starting it on the TV…", "Playing on the TV", "The TV isn't answering", "Searching on the TV…", "Casting to every TV…"},
+		"ar-SA": {"التلفاز مطفأ: جارٍ تشغيله ثم تشغيل الفيديو…", "بانتظار YouTube على التلفاز: إن سأل عمّن يشاهد، فاختر حسابًا",
+			"جارٍ تشغيله على التلفاز…", "يُعرض على التلفاز", "التلفاز لا يجيب", "جارٍ البحث على التلفاز…", "جارٍ البث إلى كل أجهزة التلفاز…"},
 	} {
-		waking, account := words[0], words[1]
+		waking, account, sending, plays, silent, searching, everywhere := words[0], words[1], words[2], words[3], words[4], words[5], words[6]
 		want := []string{sending, "", waking, account, silent, silent, account, plays, "cats", "true", "",
 			account, account, "YouTube was closed on the TV", "https://youtu.be/three", "",
-			account + " (bed room)", "", "", "Searching on the TV…", "Casting to every TV…"}
+			account + " (bed room)", "", "", searching, everywhere}
 		if got := run(language); !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n got %q\nwant %q", language, got, want)
 		}

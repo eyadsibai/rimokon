@@ -16,10 +16,32 @@ func TestStatus(t *testing.T) {
 	tv := newRenderer(t)
 	h := newHome(t, tv.host)
 	h.Beam("status").Want(0, "power:   Active\napp:     stopped\nvolume:  21\n", "")
-	tv.took(t, "GetTransportInfo", "GetVolume")
+	tv.took(t, "GetTransportInfo", "GetVolume", "GetMute")
 	tv.set("PAUSED_PLAYBACK", "")
 	h.Beam("tv", "status").Want(0, "power:   Active\napp:     paused_playback\nvolume:  ?\n", "")
-	tv.took(t, "GetTransportInfo", "GetVolume")
+	tv.took(t, "GetTransportInfo", "GetVolume", "GetMute")
+}
+
+// Every remote's mute key goes by what the status says: with "muted" always false it could mute this TV, and not unmute it (#759)
+func TestStatus_Muted(t *testing.T) {
+	t.Parallel()
+	tv := newRenderer(t)
+	h := newHome(t, tv.host)
+	for muted, says := range map[string]string{"0": "21", "1": "21 (muted)", "": "21", "maybe": "21"} {
+		tv.change(func() { tv.muted = muted })
+		h.Beam("status").Want(0, "power:   Active\napp:     stopped\nvolume:  "+says+"\n", "")
+		tv.took(t, "GetTransportInfo", "GetVolume", "GetMute")
+	}
+	tv.change(func() { tv.muted = "0" })
+	h.Beam("mute").Want(0, "", "")
+	if out := h.Beam("status", "--json").Out; !strings.Contains(out, `"volume": 21,
+    "muted": true`) {
+		t.Errorf("after mute the status says\n%s", out)
+	}
+	h.Beam("unmute").Want(0, "", "")
+	h.Beam("status").Want(0, "power:   Active\napp:     stopped\nvolume:  21\n", "")
+	tv.refuses("GetMute")
+	h.Beam("status").Want(0, "power:   Active\napp:     stopped\nvolume:  21\n", "")
 }
 
 // Aggregate status stays quiet when a renderer is absent; explicit TV status explains the failure.
@@ -38,7 +60,7 @@ func TestVolume(t *testing.T) {
 	tv := newRenderer(t)
 	h := newHome(t, tv.host)
 	h.Beam("vol").Want(0, "21\n", "")
-	tv.took(t, "GetVolume")
+	tv.took(t, "GetVolume", "GetMute")
 	h.Beam("volume", "30").Want(0, "", "")
 	tv.took(t, "SetVolume DesiredVolume=30")
 	h.Beam("tv", "vol", "130").Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
@@ -51,7 +73,7 @@ func TestVolume(t *testing.T) {
 	tv.took(t, "SetMute DesiredMute=1")
 	tv.set("STOPPED", "")
 	h.Beam("vol").Want(0, "?\n", "")
-	tv.took(t, "GetVolume")
+	tv.took(t, "GetVolume", "GetMute")
 	logLine(t, h, `rimokon INFO \[\d+\] volume: exit 0 in \S+`)
 }
 
@@ -94,7 +116,7 @@ func TestNoAnswer(t *testing.T) {
 		"probably dropping the reply. Fix it once with:  rimokon firewall\n"
 	h.Beam("vol").Want(1, "", why)
 	h.Beam("mute").Want(1, "", why)
-	logLine(t, h, `rimokon ERROR \[\d+\] mute: exit 1 in \S+(?:: .*)?`) // (bash: the dlna tool said why, on stderr only)
+	logLine(t, h, `rimokon ERROR \[\d+\] mute: exit 1 in \S+(?:: .*)?`)
 }
 
 // beam tv host: its address, or CAST_HOST's
@@ -207,14 +229,14 @@ func TestStatus_NoVolume(t *testing.T) {
 	tv.set("PLAYING", "21") // (its volume null, as for one that doesn't say it)
 	h.Beam("status", "--json").Want(0, statusJSON(t, "status-playing.json", tv.host), "")
 	tv.set("STOPPED", "21")
-	// What it says of the volume itself is the dlna tool's
+	// The TV may reject GetVolume even when it reports playback status.
 	h.Beam("vol").WantMatch(1, "", `beam: TV rejected GetVolume: .*UPnPError.*\n`)
 	// And one whose player doesn't say its state is said to be in "?"
 	tv.refuses("GetTransportInfo")
 	h.Beam("status").Want(0, "power:   Active\napp:     ?\nvolume:  21\n", "")
 }
 
-// DLNA_PORT is checked first, by the dlna tool, whatever the command
+// Check the port setting before running any command.
 func TestBadPort(t *testing.T) {
 	t.Parallel()
 	tv := newRenderer(t)

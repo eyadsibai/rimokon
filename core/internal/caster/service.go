@@ -61,7 +61,7 @@ type status struct {
 	group   *broadcast // likewise
 	handle  string
 	told    int        // how often somebody has had it pause, go on or seek
-	State   *py.Object // what clients show, the queue in it, and whether that only waits ("waiting": a jump is refused)
+	State   *py.Object // what clients show, the queue in it, whether that only waits ("waiting": a jump is refused), and whether its place is a jump's that does ("jump_waits")
 	Host    string     // the TV's address, "" before there is one
 	TV      string     // its name
 	Via     string     // dlna, chromecast or speakers

@@ -11,9 +11,7 @@ import (
 	"testing"
 )
 
-// The original independent Python codec was tested with these shapes in
-// tests/test_cast_sim.py. This preserves those cases when the simulator and
-// sender share the golden-proven Go codec.
+// The sender and simulator share a codec, so check these frames independently of both.
 func TestGoldenFrameCoverage(t *testing.T) {
 	frames := goldenFrames(t)
 	var names []string
@@ -68,7 +66,7 @@ func TestCodecTruncatedAndFixedWidthFields(t *testing.T) {
 	}
 	m := Message{Source: "s", Dest: "d", Namespace: "n", Payload: "{}"}
 	full := m.Encode()
-	// the error's words, as test_cast_sim.py checked them ("no version", "truncated")
+	// Check the reason for the error too.
 	fails := func(what string, data []byte, want string) {
 		t.Helper()
 		_, err := Decode(data)

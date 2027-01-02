@@ -35,7 +35,6 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 		return 2
 	}
 	var tvs []caster.PresentationTV
-	var confs []device.Config
 	for _, name := range strings.Split(args[0], ",") {
 		tv, err := config.ResolveTV("="+name, settings)
 		if err != nil {
@@ -57,13 +56,14 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 			return b.die("the selected TV needs a configured host")
 		}
 		useCast := device.UsesGoogleCast(kind, tv.Value("cast"))
-		tvs = append(tvs, caster.PresentationTV{Name: name, Host: host, Cast: useCast, Late: !useCast && device.About(kind).LatePlayer})
+		to := caster.PresentationTV{Name: name, Host: host, Cast: useCast}
 		if !useCast { // a Cast device comes on for what it gets
-			confs = append(confs, tvConfig(name, tv))
+			to.Late, to.Check = device.About(kind).LatePlayer, isOn(tvConfig(name, tv))
 		}
+		tvs = append(tvs, to)
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
-		err := allOn(ctx, confs)
+		err := allOn(ctx, tvs)
 		if err == nil {
 			err = caster.Present(ctx, tvs, args[1], os.Stdin, b.stdout)
 		}
@@ -77,17 +77,30 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 	})
 }
 
-// allOn is the error of the first of these TVs that says it's off: a page would go by unseen on it.
-func allOn(ctx context.Context, confs []device.Config) error {
-	off := make([]error, len(confs))
+// isOn asks a TV whether it's on. An error is that it says it's off, or its picture: a page or a pattern would go by
+// unseen on it, or turn it on.
+func isOn(conf device.Config) func(context.Context) error {
+	return func(ctx context.Context) error {
+		drv, err := device.Open(conf)
+		if err != nil {
+			return nil
+		}
+		return device.PagePower(conf.Name, powerNow(ctx, drv, conf))
+	}
+}
+
+// allOn is the error of the first of these TVs that says it's off.
+func allOn(ctx context.Context, tvs []caster.PresentationTV) error {
+	off := make([]error, len(tvs))
 	var asked sync.WaitGroup
-	for i, conf := range confs {
+	for i, tv := range tvs {
+		if tv.Check == nil {
+			continue
+		}
 		asked.Add(1)
 		go func() {
 			defer asked.Done()
-			if drv, err := device.Open(conf); err == nil {
-				off[i] = device.PagePower(conf.Name, powerNow(ctx, drv, conf))
-			}
+			off[i] = tv.Check(ctx)
 		}()
 	}
 	asked.Wait()

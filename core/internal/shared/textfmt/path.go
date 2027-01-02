@@ -7,8 +7,8 @@ import (
 	"strings"
 )
 
-// Splitext is os.path.splitext on POSIX: the extension starts at the last dot of the
-// last component, unless that component is all dots before it (".bashrc" has none).
+// Splitext takes the last dot in the final path component as the start of the extension.
+// Leading dots alone do not count, so ".bashrc" has no extension.
 func Splitext(p string) (root, ext string) {
 	sep := strings.LastIndexByte(p, '/')
 	dot := strings.LastIndexByte(p, '.')
@@ -22,8 +22,8 @@ func Splitext(p string) (root, ext string) {
 	return p, ""
 }
 
-// ExpandUser is os.path.expanduser: a leading ~ is $HOME (or, with no HOME at all, the
-// account's home), ~name that user's home. A user with no home found is left as it is.
+// ExpandUser replaces a leading ~ with HOME or the account home if HOME is unset.
+// It expands ~name to that account's home and leaves it alone when the lookup fails.
 func ExpandUser(p string) string {
 	if !strings.HasPrefix(p, "~") {
 		return p
@@ -59,7 +59,7 @@ func ExpandUser(p string) string {
 	return "/" // HOME set but empty, or "/": "~" is "/"
 }
 
-// PathStr is str(pathlib.Path(p)): repeated slashes and "." parts gone.
+// PathStr removes repeated slashes and single-dot components.
 func PathStr(p string) string {
 	if p == "" {
 		return "."

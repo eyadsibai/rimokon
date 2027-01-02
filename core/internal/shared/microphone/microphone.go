@@ -1,5 +1,5 @@
 // Package microphone records what's said to this computer, for a TV that listens (device.Talker). It uses pw-record
-// (PipeWire), or else arecord (ALSA).
+// (PipeWire), or else arecord (ALSA), and on a Mac the Rimokon app's Rimokon Sound.
 //
 // The sound is in memory, and on its way to the TV, and nowhere else: it's never in a file, a log or an error.
 package microphone
@@ -22,6 +22,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -82,8 +83,17 @@ type Recording struct {
 	err            error         // why it's over (Err)
 }
 
-// recorders are those there are here, by their paths.
+// onMac is a variable for the tests, which try a Mac's way on Linux too.
+var onMac = runtime.GOOS == "darwin"
+
+// recorders are those there are here, by their paths. A Mac's is an app.
 func recorders() (found []string) {
+	if onMac {
+		if app := macsound.Find(macsound.Folders()...); app != "" {
+			found = append(found, app)
+		}
+		return found
+	}
 	for _, name := range []string{"pw-record", "arecord"} {
 		if path, err := exec.LookPath(name); err == nil {
 			found = append(found, path)
@@ -92,24 +102,21 @@ func recorders() (found []string) {
 	return found
 }
 
-// Here says whether it can be recorded here, or could be once a recorder is installed.
-func Here() bool { return runtime.GOOS != "darwin" || recorders() != nil }
-
 // Record starts to record, with the first recorder there is that works.
 func Record() (*Recording, error) {
 	found := recorders()
 	if found == nil {
-		return nil, missing(runtime.GOOS)
+		return nil, missing()
 	}
 	r := &Recording{began: time.Now(), sound: make(chan []byte), done: make(chan struct{}), unwanted: make(chan struct{}), over: make(chan struct{})}
 	go r.run(found)
 	return r, nil
 }
 
-// missing says what to install. A Mac has neither recorder, and there's none to install there.
-func missing(goos string) error {
-	if goos == "darwin" {
-		return errors.New("recording what you say needs pw-record or arecord, which a Mac doesn't have. It works on Linux")
+// missing says what to install.
+func missing() error {
+	if onMac {
+		return errors.New("recording what you say needs the Rimokon app in Applications, as new as this rimokon: " + macsound.Install)
 	}
 	return errors.New("recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: " + installhint.Recorder.Hint())
 }
@@ -144,54 +151,57 @@ func (r *Recording) run(found []string) {
 	}
 }
 
+// source is a recorder at work.
+type source interface {
+	// sound is what it records, as it comes. It's closed once the recorder has ended.
+	sound() <-chan []byte
+	// there is closed once it is there, as it may take a while to start.
+	there() <-chan struct{}
+	// end asks it to end: what it still holds back comes. kill doesn't ask.
+	end()
+	kill()
+	// wait says why it has ended, unless it was asked to. It's called once sound is closed.
+	wait() error
+}
+
 // record uses one recorder until it's over. next is whether another one may do better.
 func (r *Recording) record(path string) (next bool, err error) {
-	name := filepath.Base(path)
-	args, err := arguments(path)
+	start := startProgram
+	if onMac {
+		start = startApp
+	}
+	rec, err := start(path)
 	if err != nil {
 		return true, err
 	}
-	var says bytes.Buffer
-	cmd := exec.Command(path, args...) // (in Rimokon's process group: a Ctrl-Z stops it too)
-	cmd.SysProcAttr = endsWithParent
-	cmd.Stderr, cmd.WaitDelay = &says, endWait
-	out, err := cmd.StdoutPipe()
-	if err != nil {
-		return true, fmt.Errorf("%s: %w", name, err)
-	}
-	if err := cmd.Start(); err != nil {
-		return true, fmt.Errorf("%s: %w", name, err)
-	}
-	send := func(s syscall.Signal) { cmd.Process.Signal(s) } // (it may be gone already)
 	var (
-		pieces  = pieces(out) // nil once it has ended
+		pieces  = rec.sound() // nil once it has ended
 		waiting []byte        // recorded, and not taken yet
 		total   int
 		loud    bool // there was more than silence
 		asked   bool // it was asked to end
-		early   bool // it ended by itself: what was said last is lost
 
 		held   = time.After(time.Until(r.began.Add(tap))) // nil once it's more than a tap
+		starts = rec.there()                              // nil once it is
 		done   = r.done                                   // nil once the person is done
 		last   <-chan time.Time                           // when their last word has come
-		first  = time.After(firstSound)
-		long   = time.After(longest)
+		first  <-chan time.Time
+		long   <-chan time.Time
 		killed <-chan time.Time // when it has had its time to end
 	)
 	end := func() {
-		if !asked {
+		if !asked && pieces != nil { // (it may have ended by itself, and the TV still takes what was said)
 			asked, killed = true, time.After(endWait)
-			send(syscall.SIGTERM)
+			rec.end()
 		}
 	}
 	abandon := func() {
-		send(syscall.SIGKILL)
-		out.Close()
+		rec.kill()
 		if pieces != nil {
 			for range pieces {
 			}
 		}
-		cmd.Wait()
+		rec.wait()
 	}
 	for pieces != nil || len(waiting) > 0 {
 		var to chan<- []byte
@@ -203,10 +213,11 @@ func (r *Recording) record(path string) (next bool, err error) {
 			waiting = nil
 		case piece, more := <-pieces:
 			if !more {
-				early = !asked
-				pieces, last, first, long, killed = nil, nil, nil, nil, nil
+				pieces, starts, last, first, long, killed = nil, nil, nil, nil, nil, nil
 			}
 			waiting, total, loud = append(waiting, piece...), total+len(piece), loud || !silence(piece)
+		case <-starts:
+			starts, first, long = nil, time.After(firstSound), time.After(longest)
 		case <-held:
 			held = nil
 			select {
@@ -231,24 +242,73 @@ func (r *Recording) record(path string) (next bool, err error) {
 				return false, errNoSound
 			}
 		case <-killed:
-			send(syscall.SIGKILL)
+			rec.kill()
 		case <-r.unwanted:
 			abandon()
 			return false, nil
 		}
 	}
-	err = cmd.Wait()
+	err = rec.wait()
 	switch {
-	case early && total == 0:
-		return done != nil, failed(name, says.Bytes(), err)
-	case early:
-		return false, fmt.Errorf("the recording ended early: %w", failed(name, says.Bytes(), err))
+	case err != nil && total == 0:
+		return done != nil, err
+	case err != nil:
+		return false, fmt.Errorf("the recording ended early: %w", err)
 	case total == 0:
 		return false, errNoSound
 	case !loud && total >= 2*device.VoiceRate:
 		return false, errSilent
 	}
 	return false, nil
+}
+
+// A program is a recorder of Linux's, which writes the sound to its stdout.
+type program struct {
+	*exec.Cmd
+	out   io.ReadCloser
+	says  bytes.Buffer
+	asked bool
+}
+
+func startProgram(path string) (source, error) {
+	args, err := arguments(path)
+	if err != nil {
+		return nil, err
+	}
+	p := &program{Cmd: exec.Command(path, args...)} // (in Rimokon's process group: a Ctrl-Z stops it too)
+	p.SysProcAttr, p.Stderr, p.WaitDelay = endsWithParent, &p.says, endWait
+	if p.out, err = p.StdoutPipe(); err == nil {
+		err = p.Start()
+	}
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", filepath.Base(path), err)
+	}
+	return p, nil
+}
+
+func (p *program) sound() <-chan []byte { return pieces(p.out) }
+
+func (p *program) there() <-chan struct{} {
+	c := make(chan struct{})
+	close(c)
+	return c
+}
+
+func (p *program) end() {
+	p.asked = true
+	p.Process.Signal(syscall.SIGTERM) // (it may be gone already)
+}
+
+func (p *program) kill() {
+	p.Process.Signal(syscall.SIGKILL)
+	p.out.Close()
+}
+
+func (p *program) wait() error {
+	if err := p.Wait(); !p.asked {
+		return failed(filepath.Base(p.Path), p.says.Bytes(), err)
+	}
+	return nil
 }
 
 // arguments have the recorder at path write plain samples to its stdout, and nothing to a file.

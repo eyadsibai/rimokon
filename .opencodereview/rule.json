@@ -31,7 +31,7 @@
     {
       "path": "apps/**",
       "merge_system_rule": true,
-      "rule": "Beam's desktop apps (Linux Quickshell app, macOS Swift app). Enforce the same rules as the plugin: bounded helper processes, no secrets in argv, device text shown as plain text, and no blocking work on the UI thread."
+      "rule": "Beam's desktop apps (the Linux windows on Quickshell or plain Qt 6, the macOS Swift app). Enforce the same rules as the plugin: bounded helper processes, no secrets in argv, device text shown as plain text, and no blocking work on the UI thread."
     },
     {
       "path": ".github/workflows/**",

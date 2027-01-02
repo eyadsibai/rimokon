@@ -27,7 +27,7 @@ var built = []struct {
 		[]string{"internal/e2e/real TestGenericAllAlreadyOnJourneysOnFakeDevices", "internal/e2e/real TestDirectedSpeakerModeOnFakeDevices"}},
 	{"Everything else has only been tried with programs that play its part, such as simulators and Google’s own TV emulator.", nil},
 	{"Pairing keys are in files that only you can read.",
-		[]string{"internal/contract/lg TestLGPairing_PairAgain", "internal/contract/samsung TestPairing_LooseModesAreTightened",
+		[]string{"internal/contract/lg TestScreenPairAgain", "internal/contract/samsung TestPairing_LooseModesAreTightened",
 			"internal/contract/androidtv TestPairing_ItMakesTheCertificate"}},
 	{"Rimokon keeps them and the pairing codes out of its log, and off the command lines of the programs it starts, which other programs can read.",
 		[]string{"internal/shared/rimokonlog TestRedactCorpus", "internal/contract/samsung TestLog_NothingSecretIsLogged",

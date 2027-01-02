@@ -16,6 +16,8 @@ const (
 	silent    = "The TV isn't answering"
 	switched  = "Another TV was picked before that was sent"
 	enterLost = "The text is on the TV, but its Enter wasn't sent"
+
+	controlsChanged = "the speaker controls changed; try again"
 )
 
 // queue is where what's pressed and typed for a TV waits its turn: one at a time, in the order it came.

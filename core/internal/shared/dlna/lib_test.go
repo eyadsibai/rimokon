@@ -133,13 +133,17 @@ func (r *renderer) sent() []string {
 func TestLibraryVolumeAndMute(t *testing.T) {
 	tv := newRenderer(t)
 	ctx := context.Background()
-	tv.answer("GetVolume", "<CurrentVolume>23</CurrentVolume>")
-	if level, known, err := Volume(ctx, tv.host); err != nil || !known || level != 23 {
-		t.Errorf("Volume = %d %v %v, want 23", level, known, err)
+	tv.answer("GetVolume", "<CurrentVolume>23</CurrentVolume>") // and it refuses GetMute
+	if level, muted, err := Volume(ctx, tv.host); err != nil || level == nil || *level != 23 || muted != nil {
+		t.Errorf("Volume = %v %v %v, want 23", level, muted, err)
+	}
+	tv.answer("GetMute", "<CurrentMute>1</CurrentMute>")
+	if level, muted, err := Volume(ctx, tv.host); err != nil || level == nil || *level != 23 || muted == nil || !*muted {
+		t.Errorf("Volume = %v %v %v, want 23 and muted", level, muted, err)
 	}
 	tv.answer("GetVolume", "<CurrentVolume></CurrentVolume>")
-	if _, known, err := Volume(ctx, tv.host); err != nil || known {
-		t.Errorf("a reply with no level: known %v, err %v", known, err)
+	if level, muted, err := Volume(ctx, tv.host); err != nil || level != nil || muted == nil || !*muted {
+		t.Errorf("a reply with no level: %v %v %v", level, muted, err)
 	}
 	tv.answer("SetVolume", "<ok/>")
 	tv.answer("SetMute", "<ok/>")
@@ -159,7 +163,7 @@ func TestLibraryVolumeAndMute(t *testing.T) {
 			t.Errorf("GetMute on %s = %v %v", c.reply, muted, err)
 		}
 	}
-	want := []string{"GetVolume", "GetVolume", "SetVolume DesiredVolume=100", "SetVolume DesiredVolume=0",
+	want := []string{"GetVolume", "GetMute", "GetVolume", "GetMute", "GetVolume", "GetMute", "SetVolume DesiredVolume=100", "SetVolume DesiredVolume=0",
 		"SetMute DesiredMute=1", "SetMute DesiredMute=0", "GetMute", "GetMute", "GetMute"}
 	if got := tv.sent(); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("sent %q, want %q", got, want)
@@ -199,8 +203,7 @@ func TestLibraryNoAnswer(t *testing.T) {
 	}
 }
 
-// A context's end is errors.Is through soap and fetch, whatever the phase; the words are
-// urllib's as before.
+// Callers can use errors.Is to detect cancellation at any stage of soap or fetch.
 func TestContextEndUnwraps(t *testing.T) {
 	hold := make(chan struct{})
 	tv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -1,14 +1,13 @@
 //go:build linux || darwin
 
-// Package lg is a simulated LG webOS TV: the TV's side of SSAP, its second-screen API, for
-// testing Beam's LG support without a TV. Test-only: nothing shipped uses it.
+// Package lg simulates the TV side of SSAP on an LG webOS TV.
 //
 //	sim, err := lg.Start(lg.Options{})                  // on an address of its own
 //	sim.Set(map[string]any{"app": "netflix"})           // as POST /_sim/set
 //	sim.State().Launches                                // as GET /_sim/state
 //	sim.Close()
 //
-// It serves what LG's phone apps and Beam talk to:
+// It serves these interfaces for the driver and LG's phone apps:
 //   - SSAP over WebSocket on 3000 (ws) and 3001 (wss, self-signed): the register handshake, with
 //     a pairing PROMPT that issues a client-key, then requests and subscriptions to ssap:// URIs
 //     (volume, power, apps, inputs, toasts, the keyboard, media keys), and the read-only ones a
@@ -30,7 +29,7 @@
 //     the app asking who's watching first, also as its screen has it (accounts.go);
 //   - Plex's search (lettergrid.go), whose keyboard only the arrows and OK reach, on its screenshots;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
-//   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
+//   - with Options.DLNA, a MediaRenderer for video playback:
 //     SSDP answers for it, and its description and SOAP control on 1817. Play fetches the
 //     video's first bytes, as a TV does.
 //
@@ -41,10 +40,8 @@
 // The message shapes follow the client libraries that speak this protocol to real TVs, and the
 // responses they captured: aiowebostv (github.com/home-assistant-libs/aiowebostv), pywebostv
 // (github.com/supersaiyanmode/PyWebOSTV) and LGWebOSRemote (github.com/klattimer/LGWebOSRemote),
-// and were checked against a real webOS TV's replies (#91; the values here are generic). This
-// tests Beam's side of the protocol; it isn't LG's firmware. It was Python first
-// and answers as that did: testdata retains the recorded Python replies, and parity_test.go
-// says where this one differs on purpose.
+// and were checked against a real webOS TV (#91). The values here are generic.
+// The recordings in testdata give the expected replies. See parity_test.go for exceptions.
 package lg
 
 import (
@@ -122,8 +119,8 @@ type Options struct {
 	// beginning, as a real LG does (#606, #629). RealLoad is the real TV's; the zero value plays
 	// at once.
 	LoadTransition Load
-	// PausedSeekRefused has the renderer refuse a Seek while it's paused, as a real LG C1 paused at the
-	// TV itself seemed to (#782). Its answer wasn't recorded: here it's UPnP's 701.
+	// PausedSeekRefused has the renderer refuse a Seek while it's paused, with UPnP's 501, as a real LG C1
+	// did all eight times on 2027-01-02: 1 s and 6 s after a pause from here, and after its own remote's (#782).
 	PausedSeekRefused bool
 	// PlayFault is what goes wrong when the renderer is told to play a video from its beginning (#770).
 	// None was seen on a real TV: they're what the caster has to cope with.
@@ -417,6 +414,7 @@ type Sim struct {
 	dlnaReadyAt  time.Time       // renderer availability after a full wake
 	audioReadyAt time.Time       // audio write availability after wake
 	loading      loading         // the load under way (Options.LoadTransition)
+	titled       string          // what the video its renderer was given last is called (Titled)
 	played       map[string]bool // the videos its renderer has been told to play, by file name
 	noSeeks      int             // it refuses so many more (RefuseSeeks)
 	noLoads      int             // and doesn't take so many videos (FailLoads)
@@ -424,6 +422,9 @@ type Sim struct {
 	hangs        int                     // so many starts are to hang (HangStarts)
 	hung         bool                    // the video it has does
 	names        func(uri string) string // how its renderer names what's on (Names)
+	behind       *Behind                 // and what it does with another app over its video (BehindAnApp)
+	covered      bool                    // there is one
+	walled       string                  // it reaches no video at this port (Walled)
 	videosEnd    bool                    // its renderer reads them whole (VideosEnd)
 	isSound      bool                    // what its renderer was given last is (Options.Sound)
 	listening    *listening              // the sound it's reading, before it plays
@@ -790,7 +791,7 @@ func (s *Sim) load() Load {
 	return s.opts.LoadTransition
 }
 
-// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere.
+// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere, as it plays too.
 func (s *Sim) RefuseSeeks(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -836,6 +837,14 @@ func (s *Sim) Played() int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.player.State().Position
+}
+
+// Titled is what the video that its renderer was given last is called, by what came with it: an LG shows that as the
+// video starts. "" for one that came without a title.
+func (s *Sim) Titled() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.titled
 }
 
 // DemoBytes is the number of media bytes actually read in the demo.
@@ -997,7 +1006,8 @@ func checkPairing(v string) error {
 //     and the links to it are gone;
 //   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
 //     a client do, and aren't among State's keys;
-//   - "letter_grid": {}: Plex has its search open, as it was on a real LG, while it's the app on screen;
+//   - "letter_grid": {}: Plex has its search open, with today's keyboard as it is on a real LG, while it's the app on
+//     screen; {"older": true}: with the one it had in November 2026;
 //     {"rows": ["qwerty", ...], "at": [90, 120], "pitch": 40}: with other keys, or elsewhere, as after an
 //     update; {"blank": true}: what's typed doesn't show in its box; {"takes": 2}: the OKs after the next
 //     two are lost (lettergrid.go); null: it's closed;
@@ -1439,6 +1449,7 @@ func (s *Sim) foreground(app string) {
 		if app == youTube {
 			s.lounge.opened = time.Now()
 		}
+		s.cover()
 		s.notify(foregroundApp)
 	}
 }

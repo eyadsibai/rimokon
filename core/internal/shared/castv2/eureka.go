@@ -19,8 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// The ports the device serves its eureka_info page on, HTTPS first, and how long each
-// try takes at most (pychromecast's: half of chromecast.py's 4 s). Tests change them.
+// Try HTTPS first. Tests can change the ports and the timeout for each attempt.
 var (
 	EurekaHTTPSPort = 8443
 	EurekaHTTPPort  = 8008
@@ -29,12 +28,9 @@ var (
 
 const eurekaPath = "/setup/eureka_info?params=device_info,name"
 
-// Info is the device's own description: its name and model, as pychromecast's
-// get_device_info reads them ("Unknown Chromecast" and "Unknown model name" where it
-// leaves them out; a name that isn't text is ""). NameKnown says whether the device
-// supplied a non-empty text name, even if that name equals the default. ModelKnown
-// similarly identifies a supplied model. VideoKnown records an explicit display
-// capability.
+// Info uses "Unknown Chromecast" and "Unknown model name" when fields are missing.
+// A name of the wrong type gives "". NameKnown and ModelKnown report a nonempty text
+// value even if it equals the default. VideoKnown records an explicit display capability.
 type Info struct {
 	Name, Model string
 	NameKnown   bool

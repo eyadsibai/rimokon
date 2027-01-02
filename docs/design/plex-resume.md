@@ -1,6 +1,6 @@
 # Move Plex playback between TVs
 
-**Approved on 2 January 2027.** The questions at the end have their answers: playing on by casting from the server belongs to the first version, beside moving between the Plex apps of two TVs. Where the exact way isn't proved for an app, Rimokon only opens it, and says so. The title and the place are shown where that's switched on for a TV. One account is enough, and managed users come later. What follows is the proposal as it was written in December 2026.
+**Approved on 2 January 2027**, all of it for v0.14.0. Built and tested with simulators. No real Plex account and no real Plex app has been tried yet: [the steps for that](../testing-on-a-real-tv.md#plex-with-your-own-account-141) are for the owner. The [end of this page](#what-was-decided) has the decisions and where the program differs from this design. [The guide](../using-beam.md#your-plex-account) says how to use it. What follows is the proposal as it was written in December 2026.
 
 Design proposal for [#141](https://github.com/eyadsibai/rimokon/issues/141) and the general move action in [#140](https://github.com/eyadsibai/rimokon/issues/140). The viewer has their own Plex account with access to a shared or hosted server operated by somebody else. The goal is to pause on one TV and resume the same item at the same second on another. Exact playback support requires evidence from specific Plex client versions.
 
@@ -86,17 +86,26 @@ Extend the Go library fixtures with a loopback Plex account authority, two autho
 
 Before enabling exact handoff on each LG, Samsung or Android TV app version, the lead must run an authorized directed acceptance journey with the viewer's own shared account and consented playback. Measure pause-to-saved-position delay, initial target offset error, actual playback and source recovery on failure. Record app/OS versions and the working authenticated route. Keep private identities, titles, URLs and addresses out of public evidence. Simulator results establish the integration's contract behavior. The directed journey establishes real client compatibility.
 
-## Recommendations for approval
+## What was decided
 
-1. Support one full Plex account and its authorized servers through PIN sign-in, preferring documented JWTs. Defer managed profiles and any legacy authentication fallback until requested.
-2. Make the saved-progress picker available independently. Exact moves require the original server/item, verified source and target timelines, one-second target tolerance and measured device support.
-3. Use the preflight, pause, capture, start and verify sequence. Leave the source recoverable and apply `--off` only after confirmed success.
-4. Require authenticated encrypted transport for credentials. Respect Plex's grants, playback entitlements and explicit local privacy boundaries.
-5. Begin with account integration and simulator fixtures. Enable each client only after its directed acceptance check.
+The owner answered the four questions of this design on 2 January 2027:
 
-The owner needs to decide the following.
+- **Casting from the server is part of the first version**, next to the resume picker and the exact move between two Plex apps.
+- **Only opening the app is acceptable** where the exact way can't be proved. Rimokon says then that it only opens the app.
+- **The title and the place** of what the Plex app plays are shown in the status and the bar, switched on for each TV.
+- **One account is enough.** Home users and managed users come later.
 
-- Should the first implementation include a credential-safe Rimokon-cast fallback, or ship the resume picker and verified Plex-app routes first? I recommend the app paths first.
-- Is the manual opening path acceptable when a client's active profile or encrypted credential-bearing route cannot be verified? I recommend this gate.
-- Is opt-in per-TV now-playing in local status and the bar desirable for v1? I recommend it, with explicit account history only in the resume picker.
-- Is one full account enough for v1? I recommend it, with managed profiles and multi-account selection deferred.
+## How it was built
+
+What this page proposes is how the program works, with these choices and differences:
+
+- **Sign-in.** Each `rimokon plex login` makes a new Ed25519 key pair and client ID. Every poll for the code carries the proof, so plex.tv can't fall back to a token that doesn't end. The code is the short one that a person types at plex.tv/link.
+- **Server keys.** The key of each server goes only over HTTPS, in a header, after the server has said that it's the one (`/identity`). A server without secure connections is refused. Plex's relay is used last.
+- **No key reaches a TV or a player.** No transient token is asked for (`POST /security/token`), as the app plays with its own sign-in. A cast from Plex always goes through this computer.
+- **Finding the app.** `rimokon plex bind` asks the TV's own address (GDM, UDP 32412), then plex.tv's list of devices, then the account's servers (`/clients`). Each candidate has to answer as itself, and the person says which one it is. The choice belongs to the account: another sign-in unties the apps.
+- **The move** follows the five steps above. A second TV that still has the same film paused counts as idle, so that a film can go back. A single-item play queue is made on the film's server for a player that understands queues, before anything is paused. The second player has 25 seconds to play the film within one second of its place, with a clock that moves. If it starts somewhere else, it's told the place once more. The first player is told to play again only when it still has the same film paused.
+- **The saved place isn't asked for after the pause.** This design has the server's saved place as a second check. The program goes by the player alone: the server can be many seconds late, and it would only ever have been a label.
+- **A cast takes over** when the second TV's app isn't known or can't be told to play, and Rimokon says so. It's never used after the app was told to play.
+- **Titles** are in `rimokon status` (text and `--json`), for a TV where they were turned on. On a TV that can't say what's on its screen (Samsung), the tied app is asked all the same, by the status and by a move. Status asks the app and the film's server, for a second and a half at most, and never plex.tv.
+
+The simulator's comments (`core/internal/sim/plex`) name the page that each behavior comes from, and mark what Plex doesn't document. What stays open until somebody tries it: whether the Plex apps of LG, Samsung, Android and Roku TVs let another program control them at all, how soon they answer, and how far off their place is.

@@ -54,6 +54,9 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 	if castQueue(words) || slices.Contains([]string{"recent", "history", "-h", "--help", "help"}, args[0]) {
 		return b.runCast(ctx, "", args...)
 	}
+	if caster.OverBluetooth(args) { // not every device for that is a TV in the settings
+		return b.castsOverBluetooth(ctx, args)
+	}
 	onTV := !caster.NamesSpeakers(args) // else no TV has a part in it
 	if onTV && device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
 		!slices.ContainsFunc(args, func(arg string) bool {
@@ -61,14 +64,14 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 		}) {
 		return b.usage(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
 	}
-	if onTV && !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) {
-		if err := caster.Away(args); err != nil {
-			return b.failed(err)
-		}
-	}
 	if onTV {
 		if code := b.controlOnlyTargets(args); code != 0 {
 			return code
+		}
+	}
+	if onTV && !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) {
+		if err := caster.Away(args); err != nil {
+			return b.failed(err)
 		}
 	}
 	if args[0] != "play" && args[0] != "add" {

@@ -105,6 +105,9 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 		}
 		var owned device.OwnedVideo
 		ours := func(ctx context.Context) (bool, error) {
+			if owned == nil {
+				return false, errScreenUncertain
+			}
 			err := owned.Check(ctx)
 			if errors.Is(err, castv2.ErrOwnedMediaReplaced) {
 				return false, nil
@@ -146,6 +149,9 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 			},
 			owns: ours,
 			stop: func(ctx context.Context) error {
+				if owned == nil {
+					return errScreenUncertain
+				}
 				err := owned.Control(ctx, "stop")
 				switch {
 				case errors.Is(err, castv2.ErrOwnedMediaReplaced):
@@ -338,30 +344,34 @@ func confirmScreen(ctx context.Context, receiver screenCheckReceiver, foreground
 // ScreenCheck serves a temporary set of local patterns to a single receiver.
 // It takes the caster's service lock for its entire foreground session: it
 // never replaces a queue, kills a daemon, or starts a background caster.
-// remember is called before the first load and may provide a foreground
-// reader and a restoration function for the previous app or input.
-func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reader, out io.Writer,
-	remember func(context.Context) ScreenForeground) (err error) {
+// t.Remember is called before the first load and may provide a foreground
+// reader and a restoration function for the previous app or input. A TV
+// that's off stays off, as for a message: it's asked before the first pattern
+// is made, before each goes out, and before what was on comes back.
+func ScreenCheck(ctx context.Context, t MessageTarget, in io.Reader, out io.Writer) (err error) {
 	dir, unlock, err := LockScreenCheck()
 	if err != nil {
 		return err
 	}
 	defer unlock()
+	if err := t.check(ctx); err != nil {
+		return err
+	}
 	port, err := port()
 	if err != nil {
 		return err
 	}
-	facing, err := dlna.Facing(ctx, host)
+	facing, err := dlna.Facing(ctx, t.Host)
 	if err != nil {
 		return err
 	}
 	server := &Server{Port: port}
-	base, release, err := server.openFor("", host, facing, dlna.Addresses(ctx, host))
+	base, release, err := server.openFor("", t.Host, facing, dlna.Addresses(ctx, t.Host))
 	if err != nil {
 		return err
 	}
 	defer release()
-	receiver, err := checkReceiver(ctx, host, useCast, server.port(), nil)
+	receiver, err := checkReceiver(ctx, t.Host, t.Cast, server.port(), t.Check)
 	if err != nil {
 		return err
 	}
@@ -378,7 +388,7 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 	var sent *Sent
 	var touched bool
 	var apps patternApps
-	foreground := remember(ctx)
+	foreground := t.Remember(ctx)
 	superseded := func() {
 		fmt.Fprintln(out, "Another video or app replaced the pattern; ending the check.")
 	}
@@ -391,8 +401,16 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 		}
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		defer cancel()
+		// Turned off meanwhile: the app from before would turn it on again.
+		off := t.isOff(cleanup, receiver)
+		if off != nil {
+			foreground = ScreenForeground{}
+			if err != nil && ctx.Err() == nil {
+				err = off // rather than what failed because of it
+			}
+		}
 		own, restore, ownershipErr := confirmScreen(cleanup, receiver, foreground, apps)
-		if errors.Is(ownershipErr, errScreenFinished) {
+		if errors.Is(ownershipErr, errScreenFinished) || off != nil && !own { // it has gone with the picture
 			return
 		}
 		if ownershipErr != nil {
@@ -446,24 +464,32 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 		if err != nil {
 			return err
 		}
+		own := true
+		var unsure error
 		if touched {
-			own, _, err := confirmScreen(ctx, receiver, foreground, apps)
-			if errors.Is(err, errScreenFinished) {
-				// The preceding pattern ended on the receiver. The user's
-				// next/prev explicitly chooses a new one; no STOP is needed.
-				touched = false
-			} else if err != nil {
-				return err
-			} else if !own {
-				touched = false
-				superseded()
-				return nil
-			}
+			own, _, unsure = confirmScreen(ctx, receiver, foreground, apps)
+		}
+		// Asked last, right before the load, as somebody may have turned the TV off. That's
+		// also why the pattern before can't be confirmed then.
+		if err := t.check(ctx); err != nil {
+			return err
+		}
+		switch {
+		case errors.Is(unsure, errScreenFinished):
+			// The preceding pattern ended on the receiver. The user's
+			// next/prev explicitly chooses a new one; no STOP is needed.
+			touched = false
+		case unsure != nil:
+			return unsure
+		case !own:
+			touched = false
+			superseded()
+			return nil
 		}
 		if sent != nil {
 			sent.Back()
 		}
-		sent = &Sent{File: file, Cast: useCast}
+		sent = &Sent{File: file, Cast: t.Cast}
 		server.Send(sent)
 		shown := touched
 		touched = true
@@ -487,7 +513,7 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 			touched = shown || why == ""
 			return errors.New("the TV refused the screen pattern" + why)
 		}
-		if err := waitPattern(ctx, receiver, lg); err != nil {
+		if err := waitPattern(ctx, receiver, t.LG); err != nil {
 			return err
 		}
 		if foreground.Current != nil { // the clean-up goes by it

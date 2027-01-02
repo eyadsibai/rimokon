@@ -24,9 +24,8 @@ import (
 const rendererName = "TV & <Theatre>"
 const goldenPath = "testdata/renderer.txt"
 
-// TestRendererGolden holds the Go renderer to the transcript recorded from its
-// Python predecessor. Addresses and clocks are named; the actual SOAP replies,
-// status, content type, complete state and SSDP fields are compared.
+// TestRendererGolden compares SOAP replies, status, content type, state and SSDP fields
+// with the recording. Addresses and clocks have stable names.
 func TestRendererGolden(t *testing.T) {
 	simtest.Turn(t)
 	sim, err := Start(Options{Name: rendererName})

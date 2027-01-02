@@ -59,6 +59,10 @@ jobs:
             -o "../dist/rimokon-linux-$ARCH" ./cmd/rimokon)
       - name: Build and verify Linux packages
         run: bash packaging/linux/build-and-check.sh "$TAG" "$ARCH" "$PWD/dist"
+      # On each system with what its package recommends for them: Quickshell on Fedora, Qt alone on the others
+      - name: Open the windows from the packages
+        timeout-minutes: 10
+        run: bash packaging/linux/check-windows.sh "$ARCH" "$PWD/dist"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: verified-linux-packages-${{ matrix.arch }}

@@ -39,13 +39,16 @@ final class LineProcess {
     private let onLine: (String) -> Void
     private let onErrLine: ((String) -> Void)?
     private let onExit: (Int32, String) -> Void
+    private let grace: TimeInterval
 
     /// onErrLine, when given, hears each line on stderr as it comes (a pipe that says why a
-    /// command failed and goes on); onExit still gets the last one.
-    init(onLine: @escaping (String) -> Void, onErrLine: ((String) -> Void)? = nil,
+    /// command failed and goes on); onExit still gets the last one. grace is how long it has
+    /// to end, once it's stopped.
+    init(onLine: @escaping (String) -> Void, onErrLine: ((String) -> Void)? = nil, grace: TimeInterval = 2,
          onExit: @escaping (Int32, String) -> Void = { _, _ in }) {
         self.onLine = onLine
         self.onErrLine = onErrLine
+        self.grace = grace
         self.onExit = onExit
     }
 
@@ -145,7 +148,7 @@ final class LineProcess {
     func end() {
         // Even once it has exited: a worker it started may still hold the pipes
         // open, and then onExit would never come.
-        child?.terminate()
+        child?.terminate(grace: grace)
         try? input?.close()
         input = nil
     }

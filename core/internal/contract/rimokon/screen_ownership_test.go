@@ -480,9 +480,9 @@ func TestScreenCheckCastForeignControlReplyDoesNotRestoreForeground(t *testing.T
 			restored := false
 			done := make(chan error, 1)
 			go func() {
-				done <- caster.ScreenCheck(ctx, device.Host(), true, false, in, &output, func(context.Context) caster.ScreenForeground {
+				done <- caster.ScreenCheck(ctx, caster.MessageTarget{Host: device.Host(), Cast: true, Remember: func(context.Context) caster.ScreenForeground {
 					return caster.ScreenForeground{Current: func(context.Context) (string, error) { return "cast-foreground", nil }, Restore: func(context.Context) error { restored = true; return nil }}
-				})
+				}}, in, &output)
 			}()
 			h.Within(10*time.Second, "screen pattern playing", func() bool { var state castOwnershipState; device.State(&state); return state.Media.State == "PLAYING" })
 			if collision {
@@ -627,9 +627,9 @@ func TestScreenCheckCastRestoresTheAppAtACtrlC(t *testing.T) {
 	out, said := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		done <- caster.ScreenCheck(ctx, device.Host(), true, false, in, said, func(context.Context) caster.ScreenForeground {
+		done <- caster.ScreenCheck(ctx, caster.MessageTarget{Host: device.Host(), Cast: true, Remember: func(context.Context) caster.ScreenForeground {
 			return caster.ScreenForeground{Current: func(context.Context) (string, error) { return "cast-foreground", nil }, Restore: func(context.Context) error { restored++; return nil }}
-		})
+		}}, in, said)
 		said.Close()
 	}()
 	for lines := bufio.NewScanner(out); lines.Scan(); {

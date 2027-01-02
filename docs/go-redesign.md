@@ -73,7 +73,7 @@ Plain commands like any other; a TV without the feature gives the usual "can't" 
 
 ### For the bar, the Mac app and the web remote
 
-For planned changes to device selection, audio routing and playback updates, see the [v0.12 remote design](design/remote-controls.md#a-small-shared-contract-before-a-daemon).
+How the clients select a device, route the sound and follow what plays was decided later, in the [v0.12 remote design](design/remote-controls.md#a-small-shared-contract-before-a-daemon).
 
 `beam pipe` is one JSON-lines protocol for every TV kind (it replaces `lgtv pipe`, `androidtv pipe` and `cectv pipe`):
 - **In:** keys, pointer, text, and `wake`.
@@ -89,7 +89,7 @@ core/
   internal/cli/        commands, flags, --json, the one error and exit-code style
   internal/device/     the Driver interface, capabilities, typed errors, the registry
   internal/drivers/
-    lg/  samsung/  android/  cec/  chromecast/  dlna/  roku/  firetv/
+    lg/  samsung/  androidtv/  cec/  chromecast/  dlnatv/  roku/  firetv/
   internal/shared/
     ws/          WebSocket client (from the LG work)
     connect/     staggered connect, retry, "refused" vs "no answer"
@@ -156,7 +156,7 @@ Removed at once, not kept as aliases (decided: Beam is early, few users depend o
 3. **Android TV, then Samsung, then CEC, Chromecast and DLNA,** each behind the same suite.
 4. **Cast and the screen:** `cast`, `dlna` and `tv-screen` move into `beam cast` and `beam screen`.
 5. **Setup, doctor, the web remote, MCP and mpris** move into Go. Python leaves.
-6. **Roku and Fire TV** arrive as new drivers. They're Go-first, so there's no Python to port.
+6. **Roku and Fire TV** arrive as new drivers. They're Go-first, so there's no Python to port. (Both are there, tried on their simulators only. Fire TV speaks ADB itself (`shared/adb`), and shares what it asks Android with Android TV's network debugging (`shared/androidshell`).)
 
 **Progress.**
 - Step 1 is done. `beam status [--json]`, `on`, `off`, `vol`, `mute` and `unmute` (and `beam tv on|off`) run in Go for an LG TV, as `beam-core beam`. A first word can name the device (`beam bedroom vol 20`, or a unique prefix), and a command word always wins over a device named like it.
@@ -621,7 +621,7 @@ What this doesn't cover:
 - A service that's told to end waits up to three seconds for ffprobe, yt-dlp and ffmpeg, so it leaves none running.
 - When a video has to be got ready again for another way of playing it (1080p, or a link instead of the YouTube app), it goes on from where it was to be, a jump meanwhile included.
 - Looking for several DLNA TVs at once, the searches share one socket on `DLNA_PORT`, the port the firewall lets the replies in to, and each reply goes to the search that asked its sender. A TV that's off doesn't hold up the others: Play reaches the rest of a broadcast at once (#610). When another program has that port, they share a random one, as `cast`'s took any other port when that one was busy; a search that starts once the port is free again tries it again, and the searches already under way keep the random one (#625).
-- A jump the TV refuses leaves the video where it was, and that's where it goes on from. `cast` kept the place it was asked to go to.
+- A jump the TV refuses leaves the video where it was, and that's where it goes on from. `cast` kept the place it was asked to go to. One that it refuses because it's paused is kept, and made once the video plays again (#782).
 - A jump in a live stream starts it over where the stream is now, and its place is counted from there. `cast` added the place it was asked to go to, which the stream never went to.
 
 **Several TVs at once** (C5's first part: `broadcast.go`, `sharing.go`). Commands don't call the TVs. They say what all of them should be doing (playing or paused, and from where), and each TV's goroutine, the only one that talks to it, brings its TV in line. So the newest command wins, and a slow TV holds up no other; a command waits up to 15 seconds for them all. The video is got ready once for DLNA and once for Google Cast, from one look at a link, and `sharing` runs one ffmpeg for all the TVs of a format. It keeps the start for half a minute (a minute while a TV is still to come, 256 MB at most), then what the slowest TV still has to read, up to 64 MB; a TV that reads nothing for 20 seconds while the others wait is let go. A TV that comes late starts where the leader is, with a conversion of its own. A broadcast that was stopped starts again as a new one, from where it was. Where it differs from `cast`:

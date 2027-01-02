@@ -114,7 +114,7 @@ FloatingWindow {
     libProc.input = query
     libProc.stdinEnabled = query !== ""
     libProc.command = libProc.stdinEnabled ? ["rimokon", "library", "search", "--json", "--library", source, "--stdin"]
-                                           : ["rimokon", "library", "recent", "--json", "--library", source]
+                                           : ["rimokon", "library", "recent", "--json", "--begun-first", "--library", source]
     if (dlna && !libProc.stdinEnabled) {
       const parentID = folders.length ? folders[folders.length - 1].id : "0"
       libProc.command = ["rimokon", "library", "browse", "--library", source, "--container", parentID,
@@ -140,6 +140,7 @@ FloatingWindow {
   readonly property bool active: ["preparing", "starting", "playing", "paused"].indexOf(cs.state) >= 0
   // No jump in a video that only waits, paused, to start: the caster refuses it
   readonly property bool canSeek: active && cs.waiting !== true && cs.live !== true
+  readonly property bool onlyStops: active && cs.stop_only === true   // it has no pause
   function jump(by) { if (canSeek) cast(["seek", by]) }
   readonly property bool playing: cs.state === "playing"
   readonly property string query: search.text.trim()
@@ -169,7 +170,18 @@ FloatingWindow {
   // The TVs picked to play on at once (a broadcast: `rimokon cast play --to`/`--all`); none: the current TV.
   // A broadcast plays one video, from this computer or a link: no queue, folder or library.
   property var castTo: []
-  readonly property var castableTvs: svc ? svc.castableTvs : []
+  readonly property var castableTvs: !svc ? [] : typedYouTube ? svc.youTubeTvs : svc.castableTvs
+  // A YouTube link can go to more TVs than a video can. What's picked follows what's typed: All TVs stays all of them,
+  // and one that can't take it isn't picked any more. One that's gone from the settings stays, for cast to say so.
+  readonly property bool typedYouTube: queryLink === "youtube"
+  onTypedYouTubeChanged: {
+    if (castTo.length === 0) return
+    var ids = function(tvs) { return tvs.map(function(t) { return t.id }) }
+    var before = ids(typedYouTube ? svc.castableTvs : svc.youTubeTvs), now = ids(typedYouTube ? svc.youTubeTvs : svc.castableTvs)
+    if (now.length < 2) castTo = []
+    else if (before.every(function(id) { return castTo.indexOf(id) >= 0 })) castTo = now
+    else castTo = castTo.filter(function(id) { return now.indexOf(id) >= 0 || before.indexOf(id) < 0 })
+  }
   readonly property bool broadcasting: castTo.length > 0 && !fromLibrary
   // Or the speakers picked, which play only the sound, together (cast play --speakers)
   property var castOn: []
@@ -265,7 +277,7 @@ FloatingWindow {
     case "preparing": return cs.message || strings.t("cast.state.preparing")
     case "starting": return cs.message || (rooms ? strings.t("cast.state.startingOn").arg(rooms) : strings.t("cast.state.starting"))
     // As it plays, that's a jump the TV refused, say.
-    case "playing": return (rooms ? strings.t("cast.state.playingOn").arg(rooms) : strings.t("cast.state.playing")) + (cs.message ? " · " + cs.message : "")
+    case "playing": return (cs.bluetooth ? strings.t("cast.bluetooth").arg(I18n.apart(svc.bluetoothOf(cs))) : rooms ? strings.t("cast.state.playingOn").arg(rooms) : strings.t("cast.state.playing")) + (cs.message ? " · " + cs.message : "")
     case "paused": return strings.t("cast.state.paused") + (cs.message ? " · " + cs.message : "")
     case "stopped": return cs.message || strings.t("cast.state.stopped")
     case "error": return cs.message || strings.t("cast.state.error")
@@ -401,7 +413,7 @@ FloatingWindow {
       var k = event.key
       if (k === Qt.Key_Escape) { win.closeRequested(); event.accepted = true }
       else if (k === Qt.Key_Slash) { search.forceActiveFocus(); event.accepted = true }
-      else if (k === Qt.Key_Space) { win.cast(["toggle"]); event.accepted = true }
+      else if (k === Qt.Key_Space) { if (!win.onlyStops) win.cast(["toggle"]); event.accepted = true }
       else if (k === Qt.Key_Left) { win.jump("-10"); event.accepted = true }
       else if (k === Qt.Key_Right) { win.jump("+10"); event.accepted = true }
       else if (event.text === "n") { win.cast(["next"]); event.accepted = true }
@@ -458,10 +470,7 @@ FloatingWindow {
           Text {
             textFormat: Text.PlainText
             // A play or add the service refused (a file name with a line break) says why here too
-            text: {
-              var said = win.svc && win.svc.lastError !== "" ? win.svc.lastError : win.stateText()
-              return win.toSpeakers || win.speakersOnly ? said : strings.t("cast.subtitle").arg(said)
-            }
+            text: win.svc && win.svc.lastError !== "" ? win.svc.lastError : win.stateText()
             color: (win.svc && win.svc.lastError !== "" ? !win.svc.warns : win.cs.state === "error") ? win.urgent : win.dim
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
@@ -588,6 +597,16 @@ FloatingWindow {
             }
             Item { Layout.fillWidth: true }
           }
+          Text {
+            visible: !win.fromLibrary && win.castTo.length > 1
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            text: strings.t("cast.to.apart")
+            color: win.dim
+            font.family: win.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.Wrap
+          }
           // Or on speakers, one or several together: the sound alone
           Flow {
             visible: win.castableSpeakers.length > 0
@@ -682,10 +701,10 @@ FloatingWindow {
             spacing: Style.space(8)
             Text {
               textFormat: Text.PlainText
-              text: !win.queryHasVideo ? "󰗃  " + win.svc.youTubeNoVideoMessage(win.query)
-                  : win.toSpeakers ? "󰌹  " + strings.t("cast.link.speakersHint")
-                  : win.youTubeApp ? "󰗃  " + strings.t(win.svc.tvCasts || win.broadcasting ? "cast.link.youtubeHint" : "remote.link.youtube")
-                  : "󰌹  " + strings.t("cast.link.hint")
+              text: !win.queryHasVideo ? I18n.marked("󰗃", win.svc.youTubeNoVideoMessage(win.query))
+                  : win.toSpeakers ? I18n.marked("󰌹", strings.t("cast.link.speakersHint"))
+                  : win.youTubeApp ? I18n.marked("󰗃", strings.t(win.svc.tvCasts || win.broadcasting ? "cast.link.youtubeHint" : "remote.link.youtube"))
+                  : I18n.marked("󰌹", strings.t("cast.link.hint"))
               color: win.queryHasVideo ? win.foreground : win.urgent
               font.family: win.fontFamily
               font.pixelSize: Style.font.bodySmall
@@ -716,7 +735,7 @@ FloatingWindow {
             visible: win.svc.youtubeStatus !== ""
             Layout.fillWidth: true
             textFormat: Text.PlainText
-            text: "󰗃  " + win.svc.youtubeStatus
+            text: I18n.marked("󰗃", I18n.apart(win.svc.youtubeStatus))
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
@@ -982,12 +1001,12 @@ FloatingWindow {
               // Its own YouTube may ask who's watching: only somebody at the TV can choose
               text: modelData.name.replace(/_/g, " ") + " · "
                     + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state)
-                    + (modelData.message && ["error", "skipped", "playing", "paused"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
+                    + (modelData.message && ["error", "skipped", "playing", "paused", "stopped"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
               color: modelData.state === "error" ? win.urgent : win.dim
               font.family: win.fontFamily
               font.pixelSize: Style.font.caption
               wrapMode: Text.Wrap
-              maximumLineCount: 2
+              maximumLineCount: 3
               elide: Text.ElideRight
             }
           }
@@ -1082,7 +1101,7 @@ FloatingWindow {
               fontSize: Style.font.display
               bordered: true
               foreground: win.foreground; fontFamily: win.fontFamily
-              enabled: win.cs.queue && win.cs.queue.length > 0
+              enabled: win.cs.queue && win.cs.queue.length > 0 && !win.onlyStops
               onClicked: win.cast(["toggle"])
             }
             IconButton {
@@ -1193,7 +1212,9 @@ FloatingWindow {
                 }
                 Text {
                   textFormat: Text.PlainText
-                  text: (qRow.modelData.kind === "url" ? "󰌹 " : qRow.modelData.kind === "library" ? "󰒋 " : "") + qRow.modelData.title + (qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : "")
+                  readonly property string sign: qRow.modelData.kind === "url" ? "󰌹" : qRow.modelData.kind === "library" ? "󰒋" : ""
+                  readonly property string artist: qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : ""
+                  text: sign ? I18n.marked(sign, I18n.apart(qRow.modelData.title) + artist) : qRow.modelData.title + artist
                   horizontalAlignment: Text.AlignLeft
                   color: win.foreground
                   font.family: win.fontFamily

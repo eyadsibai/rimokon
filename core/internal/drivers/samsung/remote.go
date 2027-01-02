@@ -27,7 +27,7 @@ import (
 // The remote control WebSocket, wss://<tv>:8002/api/v2/channels/samsung.remote.control:
 // keys, and the TV's list of apps. The token goes only over TLS, never port 8001.
 
-// clientName is how Beam introduces itself: the TV's prompt says "Allow Beam?".
+// clientName is the name shown in the TV's permission prompt.
 var clientName = base64.StdEncoding.EncodeToString([]byte("Beam"))
 
 // How long things may take (vars, for the tests).
@@ -41,8 +41,7 @@ var (
 	// knows; pairWait without one, while the person at the TV allows it.
 	connectWait = 10 * time.Second
 	pairWait    = 45 * time.Second
-	// closeWait is how long a goodbye waits for the TV's close: websocket-client waited up
-	// to 3 s; a TV answers at once or not at all.
+	// closeWait bounds the closing handshake. A TV usually answers at once or stays silent.
 	closeWait = time.Second
 	// appListWait is how long the TV may take to send its app list, among its other events.
 	appListWait = 3 * time.Second
@@ -55,10 +54,8 @@ const keyGap = 200 * time.Millisecond
 var startupEvents = map[string]bool{"ed.edenTV.update": true, "ms.voiceApp.hide": true,
 	"ms.remote.touchEnable": true, "ms.remote.touchDisable": true}
 
-// remoteErr is the remote WebSocket failing: its kind (device.ErrUnreachable, ...) and
-// why, in samsungtvws's words as samsungtv printed them in parentheses. Of what the TV
-// sends, why holds only an event's name in a known shape, "host" and an HTTP status code
-// (said, ws.HandshakeError): a TV may repeat the token in any of it.
+// remoteErr classifies a WebSocket failure and gives a short reason. The TV can echo a token anywhere.
+// Report only a known event name, the sender "host" or the HTTP status code.
 type remoteErr struct {
 	kind error
 	why  string
@@ -122,9 +119,8 @@ func (c *channel) next(ctx context.Context, wait time.Duration) (string, error) 
 	}
 }
 
-// ended is the connection ending while a message was awaited, as websocket-client said
-// it: a close frame reads as an empty message, which isn't JSON; a socket that just went
-// as lost.
+// ended distinguishes a close frame from a lost socket while waiting for a message. A close frame
+// gives an empty message, which is invalid JSON.
 func ended(err error) error {
 	var ce ws.CloseError
 	if errors.Is(err, ws.ErrNormalClose) || errors.As(err, &ce) {
@@ -133,8 +129,7 @@ func ended(err error) error {
 	return &remoteErr{device.ErrUnreachable, "Connection to remote host was lost."}
 }
 
-// request is a request as samsungtvws made it: {"method": method, "params": params}, the
-// params' keys in its order.
+// request keeps method before params and preserves the order of the parameter keys.
 func request(method string, params ...any) *jsonv.Object {
 	return jsonv.NewObject().Set("method", method).Set("params", obj(params...))
 }
@@ -151,8 +146,7 @@ func obj(kv ...any) *jsonv.Object {
 // errClosed is a request that didn't go: the TV had said goodbye.
 var errClosed = &remoteErr{device.ErrUnreachable, "socket is already closed."}
 
-// send sends one request, as samsungtvws's json.dumps wrote it: its separators, and only
-// ASCII (\uXXXX past it), with & < > as they are.
+// send writes ASCII JSON with \uXXXX escapes for non-ASCII characters. Keep &, < and > literal.
 func (c *channel) send(v *jsonv.Object) error {
 	if err := c.conn.Send(jsonv.Dumps(v, true)); err != nil {
 		if errors.Is(err, ws.ErrClosed) {
@@ -173,8 +167,8 @@ func (c *channel) close() {
 	c.conn.Abort()
 }
 
-// open is the session's remote WebSocket, opened (and paired, when it must be) at first
-// use. A failure isn't kept: the next request tries again, as samsungtv connected anew.
+// open connects the session's WebSocket and pairs at first use. On failure the next request tries
+// again.
 func (s *session) open(ctx context.Context) (*channel, error) {
 	if s.dropEnded(); s.ch != nil {
 		return s.ch, nil
@@ -303,8 +297,7 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 	return c, issued, nil
 }
 
-// dialErr is a connection that didn't open, said as websocket-client said it: the OS's
-// error ("[Errno 111] Connection refused"), "timed out", or the handshake's status.
+// dialErr reports the system reason, a timeout or the handshake status when a connection fails.
 func dialErr(err error) error {
 	var he ws.HandshakeError
 	var ue *url.Error
@@ -317,12 +310,12 @@ func dialErr(err error) error {
 		return &remoteErr{device.ErrUnreachable, "Handshake status " + he.Status()}
 	case errors.Is(err, context.DeadlineExceeded) || ws.IsTimeout(err):
 		if s, ok := textfmt.OSError(err); ok && s != "timed out" { // an errno (ETIMEDOUT) says its own
-			return &remoteErr{device.ErrNoAnswer, s}
+			return &remoteErr{errSilent, s}
 		}
 		if errors.Is(err, ws.ErrUnfinished) {
 			return &remoteErr{errSlow, "timed out"}
 		}
-		return &remoteErr{device.ErrNoAnswer, "timed out"}
+		return &remoteErr{errSilent, "timed out"}
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return &remoteErr{errPortShut, osText(err)}
 	}
@@ -349,9 +342,8 @@ func (s *session) save(file, shown, issued string) error {
 	return nil
 }
 
-// handshake reads what the TV says first, past the events it sends on the way: the
-// connection's in (with the token it issues, if any), or not (refused at the TV, the
-// prompt timed out, or anything else, said as samsungtvws said it).
+// handshake skips events until the TV accepts the connection or refuses it. Keep any token it issues
+// on acceptance.
 func (s *session) handshake(ctx context.Context, c *channel, wait time.Duration) (string, error) {
 	end := time.Now().Add(wait)
 	for {
@@ -412,16 +404,12 @@ func tokenText(v any) string {
 	return ""
 }
 
-// knownEvent is an event's name Beam may repeat: the remote channel's own shape
-// (ms.channel.unauthorized, ms.error), letters only, so a token, which is digits, never is
-// one or part of one.
+// knownEvent accepts only letters between the dots in a channel event name. That rules out tokens,
+// which contain digits.
 var knownEvent = lazy.Pattern(`^ms(?:\.[A-Za-z]{1,24}){1,4}$`)
 
-// said is what the TV said instead of letting the connection in, as samsungtvws's error
-// printed it (the message's repr: {'event': 'ms.channel.unauthorized', 'from': 'host'}),
-// but only its event, when that's one of the channel's (knownEvent), and who sent it, when
-// that's the TV itself ("host"). Anything else is left out: a TV may put the token it was
-// sent in any of it. (rimokonlog.NoteSecret is the second guard, on all that's said and logged.)
+// said keeps only a recognized channel event and the sender when it is "host". The TV may echo a token
+// in any other field. Log redaction is a second check.
 func said(msg *jsonv.Object) string {
 	o := jsonv.NewObject()
 	if v, ok := msg.Get("event").(string); ok && knownEvent.MatchString(v) {
@@ -433,7 +421,7 @@ func said(msg *jsonv.Object) string {
 	return jsonv.Repr(o)
 }
 
-// pyType is the Python type name of a JSON value.
+// pyType names the type of a JSON value in error messages.
 func pyType(v any) string {
 	switch v.(type) {
 	case []any:

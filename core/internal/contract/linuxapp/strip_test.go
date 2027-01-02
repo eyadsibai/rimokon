@@ -372,6 +372,14 @@ func TestATitleStandsWhereTheWindowBegins(t *testing.T) {
 				file = "\u200f\u2068Videos\u2069 · \u20681 MB\u2069"
 			}
 			at("cast", file) // under a video's name
+			// A link, and a song from a media server, have a sign in front in the queue
+			s.says("cast", `{"state":"playing","queue":[{"title":"Harbour","src":"https://example.com/a.mp4","kind":"url"},{"title":"Rain","artist":"Clouds","src":"library:nas:1","kind":"library"}],"index":0,"title":"Harbour","position":61,"duration":601}`)
+			link, song := "󰌹  Harbour", "󰒋  Rain · Clouds"
+			if right {
+				link, song = "\u200f\u2068󰌹\u2069  \u2068Harbour\u2069", "\u200f\u2068󰒋\u2069  \u2068Rain\u2069 · \u2068Clouds\u2069"
+			}
+			at("cast", link)
+			at("cast", song)
 			s.quit()
 		})
 	}
@@ -431,6 +439,15 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 	}
 }
 
+// apart says whether the buttons have been laid out: until then the new ones are all at one place.
+func apart(buttons map[string]lookedKey) bool {
+	places := map[[2]float64]bool{}
+	for _, b := range buttons {
+		places[[2]float64{b.X, b.Y}] = true
+	}
+	return len(places) == len(buttons)
+}
+
 // A fifth or ninth button takes a new row from the touchpad. The fourth
 // favourite is still one tap away, even in the smallest remote.
 func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
@@ -446,7 +463,7 @@ func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
 			s.put("apps.json", four+"}")
 			s.call("testRefreshApps")
 			before := s.remote("all four apps at minimum size", func(l looked) bool {
-				return len(l.Launchers) == 4 && l.Launchers["YouTube"].Y > 0 &&
+				return len(l.Launchers) == 4 && l.Launchers["YouTube"].Y > 0 && apart(l.Launchers) &&
 					l.Power.Width > 0 && l.Pad.Width > 0 && l.Pad.Width < 400
 			})
 			shows := []string{"news", "family night", "series", "sport", "سهرة العائلة في نهاية الأسبوع بعد العشاء"}
@@ -459,7 +476,7 @@ func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
 				s.put("apps.json", four+`,"shows":[`+strings.Join(entries, ",")+"]}")
 				s.call("testRefreshApps")
 				after := s.remote("all the app and show buttons", func(l looked) bool {
-					return l.Launchers[shows[count-1]].Y > 0
+					return l.Launchers[shows[count-1]].Y > 0 && apart(l.Launchers)
 				})
 				after.stays(t, "adding show rows", before)
 				if after.Power != before.Power {
