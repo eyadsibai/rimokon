@@ -521,7 +521,11 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 				var last []string
 				for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
 					l := s.remote(what, func(l looked) bool { return want(l) && len(l.Launchers) == 9 && l.Pad.Width < 400 })
-					if last = l.covered(); len(last) == 0 {
+					last = l.covered()
+					if l.Pad.Width > 0 && l.Pad.Height < 20 {
+						last = append(last, fmt.Sprintf("a touchpad %v high: that's a line, and nothing to touch", l.Pad.Height))
+					}
+					if len(last) == 0 {
 						return
 					}
 				}
