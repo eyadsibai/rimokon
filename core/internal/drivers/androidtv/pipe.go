@@ -79,7 +79,7 @@ func (p *pipe) event(e remotev2.Event) {
 // say is a line on stderr: what went wrong, the pipe going on.
 func (p *pipe) say(format string, a ...any) {
 	if w := p.s.d.stderr; w != nil {
-		fmt.Fprintln(w, naming.Front("pipe")+textfmt.PrintableLines(fmt.Sprintf(format, a...)))
+		fmt.Fprintln(w, naming.Front(p.s.d.called, "pipe")+textfmt.PrintableLines(fmt.Sprintf(format, a...)))
 	}
 }
 

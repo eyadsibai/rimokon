@@ -447,6 +447,6 @@ func TestWhichTV_TheTVNamedFirst(t *testing.T) {
 	for _, args := range [][]string{{"living", "vol"}, {"liv", "vol"}, {"-t", "living", "vol"}, {"--tv=living", "vol"}} {
 		h.Beam(args...).Want(0, "15\n", "")
 	}
-	h.Beam("bedroom", "status").Want(0, "", notReachable)
+	h.Beam("bedroom", "status").Want(0, "", "beam: bedroom: TV not reachable. Is it on? Try: rimokon on\n")
 	h.Beam("-t", "bed", "off").Want(0, "already off\n", "")
 }

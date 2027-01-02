@@ -4,6 +4,7 @@ package rimokon
 
 import (
 	"os"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -73,9 +74,9 @@ func TestOrder_WhichMistakeIsSaid(t *testing.T) {
 		{"a private message's TV by its whole name, before whether it's there", []string{"-t", "gone", "notify", "--stdin"}, 2,
 			"beam: notify --stdin needs an explicit, exact TV name (-t NAME)\n"},
 		{"the words, before a TV that has no address", []string{"-t", "wall", "tv", "vol", "loud"}, 2,
-			"beam: the volume is a number from 0 to 100, up or down\n"},
+			"beam: wall: the volume is a number from 0 to 100, up or down\n"},
 		{"a TV that has no address", []string{"-t", "wall", "tv", "vol"}, 1,
-			"beam: set the TV's host in " + h.Path("config/beam/config.toml") + " (or run: rimokon setup)\n"},
+			"beam: wall: set the TV's host in " + h.Path("config/beam/config.toml") + " (or run: rimokon setup)\n"},
 	} {
 		h.Beam(tc.args...).Want(tc.code, "", tc.err)
 	}
@@ -85,15 +86,15 @@ func TestOrder_WhichMistakeIsSaid(t *testing.T) {
 	}
 }
 
-// A TV's name before the command isn't the command: the log has the command's name, never what
-// the TV is called.
+// A TV's name before the command isn't the command: the log has the command's name there. What went
+// wrong follows as it was said, with the TV's name as several are set up.
 func TestOrder_TheLogHasTheCommandAfterATVsName(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, strings.ReplaceAll(orderTVs, "bedroom", "private_room"), nil)
 	h.Beam("private_room", "vol", "nonsense")
 	b, err := os.ReadFile(h.Path("state/beam/beam.log"))
 	must(t, err)
-	if log := string(b); !strings.Contains(log, " vol: exit ") || strings.Contains(log, "private_room") {
+	if log := string(b); !regexp.MustCompile(`^\S+ rimokon ERROR \[\d+\] vol: exit 2 in [0-9.]+s: private_room: the volume is [^\n]+\n$`).MatchString(log) {
 		t.Errorf("the log is %q", log)
 	}
 }

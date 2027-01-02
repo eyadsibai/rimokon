@@ -66,7 +66,7 @@ Report failures with the typed errors. `cli` turns them into words and exit code
 
 `cli` imports a driver only to register it (`internal/ci` checks this), so an error that a command has to know apart belongs in `device`.
 
-Use `device.Errorf(kind, msg)` or `device.Wrap(kind, msg, err)`; `msg` is what the user reads, after `rimokon: `. One that starts with `usage: ` is a mistake in the command, and ends with 2.
+Use `device.Errorf(kind, msg)` or `device.Wrap(kind, msg, err)`; `msg` is what the user reads, after `rimokon: ` and, when several TVs are set up, the TV's name. So leave the name out of it, and the TV's address too. A sentence that can't do without the name sets `Named` in its `device.Error`, and then `cli` doesn't add it. A `msg` that starts with `usage: ` is a mistake in the command, and ends with 2.
 
 A `Status` from a TV that answers but isn't on (Samsung's standby) comes with `ErrOff`: `rimokon` prints its lines and nothing on stderr, as the power line says it.
 
@@ -109,7 +109,7 @@ Keep a session **lazy** when connecting can show a prompt on the TV. `Status`, v
 
 ## 3. The words
 
-What went wrong is said as `rimokon: <sentence>`, whatever the kind. The exit code is the same for every kind too (`internal/shared/exitcode`): 0 done, 1 tried and failed, 2 a mistake in the command, or something that kind of TV can't do at all.
+What went wrong is said as `rimokon: <sentence>`, whatever the kind, or as `rimokon: bedroom: <sentence>` when several TVs are set up. `cli` adds what stands before the sentence. A driver with a pipe of its own writes that itself, with `naming.Front(called, "pipe", command)`: `called` is `Called` in its `device.Config`, the name or nothing. The exit code is the same for every kind too (`internal/shared/exitcode`): 0 done, 1 tried and failed, 2 a mistake in the command, or something that kind of TV can't do at all.
 
 What a kind can't do is refused before anything is asked of the TV: `rimokon: the desk (cec) can't open apps`. `abilities` in `internal/cli/can.go` reads that from `device.Kind`, so leave out there what your TVs can't do, and write no check of your own.
 
@@ -146,7 +146,7 @@ func New(c device.SpeakerConfig) (device.Speaker, error) { ... } // c: kind, hos
 - `Speaker`: `Info`, `Volume`, `SetVolume` (a level, or `Step` in **points** of volume: `cli` passes ±5 for `vol up|down`, where a TV's step is one key press), `Mute` and `Status` (volume, mute and playback, any part of which may be missing). Each call is a request of its own; there's no session.
 - A Denon/Marantz `denon-avr` reports `ReceiverStatus` with native dB, minimum, power, input and sound mode. Its optional `ReceiverSpeaker` exposes explicit dB control. The `Speaker` percentage methods refuse percentage writes for this kind. `ReceiverLinkPower` may run only for an exact configured TV link with explicit power opt-in. Linked wake may select its configured input. One-shot IP Control cannot establish receiver continuity, so TV off leaves the receiver alone and no durable power claim is recorded.
 - Optional: `SpeakerReader` (the mute, and what plays, each asked alone), which every kind has for direct speaker commands, and `SonosCommander` (that and `rimokon sonos`'s own `relative_volume`).
-- Errors are `*device.Error` whose `Msg` is the whole sentence, said after `rimokon: `. That sentence may quote the speaker, so it goes to stderr only. The log gets Rimokon's own words from the error's kind: `ErrNoAnswer` (no reply), `ErrRefused` (the speaker said no), `ErrBadReply` (it answered without what was asked), `ErrCantDo` (it can't be used as it's set up).
+- Errors are `*device.Error` whose `Msg` is the whole sentence, said after `rimokon: ` and, when several speakers are set up, the speaker's name. The speaker's address isn't in it. That sentence may quote the speaker, so it goes to stderr only. The log gets Rimokon's own words from the error's kind: `ErrNoAnswer` (no reply), `ErrRefused` (the speaker said no), `ErrBadReply` (it answered without what was asked), `ErrCantDo` (it can't be used as it's set up).
 - A setup the driver can't use at all (a bad `port=` or `pid=`) is `New`'s error, a plain sentence: `cli` says it after checking the volume asked for, and exits 2. What's found out only when it's used (a bad address or `zone=`) is an `ErrCantDo` from the methods, exit 1.
 - What the drivers share is in `drivers/speaker`: an HTTP transport that goes to the speaker and nowhere else, the address and `port=` checks, `Printable` (a speaker's text on its way to the terminal), and Python's words for a failed connection. Their tests start from `speaker/speakertest` (a scratch home, and a dial held to loopback).
 - HEOS (`drivers/heos`) is a line of text a command over TCP 1255; MusicCast (`drivers/musiccast`) is JSON over HTTP. Both hold a whole command to 4 s, connecting and every request included, and a reply to 256 KiB. An error never holds Go's own text for a reply it couldn't read, which quotes the speaker.

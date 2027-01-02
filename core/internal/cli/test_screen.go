@@ -9,9 +9,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 var screenCheck = caster.ScreenCheck
@@ -23,8 +22,7 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		}
 	}()
 	if len(args) > 1 || len(args) == 1 && args[0] != "--panel-care" {
-		fmt.Fprintln(c.stderr, naming.Command()+": usage: rimokon test-screen [--panel-care]")
-		return 2
+		return c.usage("usage: rimokon test-screen [--panel-care]")
 	}
 	kind := c.drv.Info().Kind
 	if len(args) == 1 {
@@ -33,7 +31,7 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		}
 		_, unlock, err := caster.LockScreenCheck()
 		if err != nil {
-			return c.die(err.Error())
+			return c.beam.die(err.Error())
 		}
 		defer unlock()
 		s, code := c.connect(ctx, c.stderr)
@@ -56,6 +54,9 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		// A cast address override may point to a completely different TV.
 		// Never query or reopen an app on the configured device in that case.
 		remember = func(context.Context) caster.ScreenForeground { return caster.ScreenForeground{} }
+		if tv != nil && host != tv.Value("host") {
+			c.tv = "" // nor is what goes wrong about it
+		}
 	}
 	if host == "" {
 		if remoteTV(tv) {
@@ -81,13 +82,14 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		if err == nil {
 			err = screenCheck(ctx, host, useCast, device.About(kind).LatePlayer, os.Stdin, c.stdout, remember)
 		}
-		if err != nil && ctx.Err() == nil {
-			return c.die(err.Error())
+		if err == nil || err == ctx.Err() {
+			return 0
 		}
-		if err != nil && err != ctx.Err() {
-			fmt.Fprintf(c.stderr, "%s: %v\n", naming.Command(), textfmt.PrintableLines(fmt.Sprint(err)))
+		say(c.stderr, err, c.calledIn(err))
+		if ctx.Err() != nil {
+			return 0
 		}
-		return 0
+		return exitcode.OfText(err.Error())
 	})
 }
 

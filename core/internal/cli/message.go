@@ -17,7 +17,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func messageHelp() string {
@@ -86,7 +85,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 		}
 	}
 	if path == "" && !clear && r != nil && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
-		return b.failed(route.ErrMedia)
+		return b.failed(route.ErrMedia, b.calledFor(r))
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
 		if stdin {
@@ -122,35 +121,39 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return b.die("choose a TV with rimokon setup before sending a message")
 		}
 		name := r.tv.Value("name")
+		c := &command{beam: b, tv: name, kind: r.kind}
 		if clear {
-			return b.messageError(ctx, caster.ClearMessage(name))
+			return b.messageError(ctx, caster.ClearMessage(name), c.called())
 		}
 		if k := device.About(r.kind); k.ControlOnly {
-			return b.usage(k.Name + " can't receive a message video")
+			return c.usage(k.Name + " can't receive a message video")
 		}
 		if device.About(r.kind).NoNetwork {
-			return b.usage("an HDMI-CEC TV can't receive a message video")
+			return c.usage("an HDMI-CEC TV can't receive a message video")
 		}
 		b.exportFor(r)
 		conf := tvConfig(name, r.tv)
 		drv, err := device.Open(conf)
 		if err != nil {
-			return b.failed(err)
+			return b.failed(err, c.called())
 		}
-		c := &command{beam: b, drv: drv, tv: name, kind: r.kind}
+		c.drv = drv
 		to, err := c.messageTo(ctx, conf, screenUsesCast(r.kind, r.tv))
 		if err != nil {
 			return c.notShown("message", err)
 		}
 		if to.Host == "" {
-			return b.die("no TV address; run: rimokon setup")
+			return c.die("no TV address; run: rimokon setup")
 		}
 		err = c.sendMessage(ctx, to, over, duration, opts)
+		if to.other {
+			c.tv = "" // what went wrong isn't about this TV
+		}
 		var failure *device.Error
 		if errors.As(err, &failure) {
 			return c.notShown("message", err)
 		}
-		return b.messageError(ctx, err)
+		return b.messageError(ctx, err, c.called())
 	})
 }
 
@@ -232,11 +235,11 @@ func powerNow(ctx context.Context, drv device.Driver, conf device.Config) string
 	return reader.Inventory(wait, conf).Power
 }
 
-func (b *beam) messageError(ctx context.Context, err error) int {
+func (b *beam) messageError(ctx context.Context, err error, about ...string) int {
 	if err == nil || err == ctx.Err() {
 		return 0
 	}
-	fmt.Fprintln(b.stderr, naming.Command()+":", textfmt.PrintableLines(fmt.Sprint(err)))
+	say(b.stderr, err, about...)
 	return 1
 }
 

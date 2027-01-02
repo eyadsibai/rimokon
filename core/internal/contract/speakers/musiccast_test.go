@@ -45,7 +45,7 @@ func TestMusicCast_Set(t *testing.T) {
 func TestMusicCast_AVolumeOutOfRangeIsRefusedBeforeAsking(t *testing.T) {
 	h := newMusicCast(t)
 	for _, n := range []string{"150", "-5", "abc"} {
-		h.failsWith(2, badVolume, "vol", n)
+		h.failsWith(2, named("study", badVolume), "vol", n)
 	}
 	want(t, "requests", paths(h.mc), []string{})
 }
@@ -159,37 +159,37 @@ func TestMusicCast_AZoneTheDeviceHasnt(t *testing.T) {
 func TestMusicCast_TheDeviceRefuses(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"code": 5})
-	h.fails("beam: the MusicCast speaker refused main/getStatus (response_code 5)\n", "vol")
-	h.fails("beam: the MusicCast speaker refused main/getStatus (response_code 5)\n", "vol", "20")
-	h.fails("beam: the MusicCast speaker refused main/setMute (response_code 5)\n", "mute")
+	h.fails("beam: study: the MusicCast speaker refused main/getStatus (response_code 5)\n", "vol")
+	h.fails("beam: study: the MusicCast speaker refused main/getStatus (response_code 5)\n", "vol", "20")
+	h.fails("beam: study: the MusicCast speaker refused main/setMute (response_code 5)\n", "mute")
 	h.tvUntouched()
 }
 
 func TestMusicCast_AnHTTPError(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "http500"})
-	h.fails("beam: the MusicCast speaker answered HTTP 500\n", "vol")
+	h.fails("beam: study: the MusicCast speaker answered HTTP 500\n", "vol")
 }
 
 func TestMusicCast_ARedirectIsntFollowed(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "redirect"})
-	h.fails("beam: the MusicCast speaker answered HTTP 302\n", "vol")
-	h.fails("beam: the MusicCast speaker answered HTTP 302\n", "unmute")
+	h.fails("beam: study: the MusicCast speaker answered HTTP 302\n", "vol")
+	h.fails("beam: study: the MusicCast speaker answered HTTP 302\n", "unmute")
 	want(t, "redirected", h.mc.State().Redirected, 0)
 }
 
 func TestMusicCast_AReplyThatIsntMusicCast(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "not-json"})
-	h.fails("beam: the speaker answered something that isn't MusicCast\n", "vol")
+	h.fails("beam: study: the speaker answered something that isn't MusicCast\n", "vol")
 }
 
 func TestMusicCast_HangingUp(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "hangup"})
 	for _, cmd := range []string{"vol", "mute"} {
-		h.fails("beam: can't reach the MusicCast speaker: Remote end closed connection without response\n", cmd)
+		h.fails("beam: study: can't reach the MusicCast speaker: Remote end closed connection without response\n", cmd)
 	}
 }
 
@@ -210,7 +210,7 @@ func TestMusicCast_RepliesOnlyPythonReads(t *testing.T) {
 	h := newMusicCast(t)
 	for _, mode := range []string{"bad-header", "nan"} {
 		set(t, h.mc, to{"mode": mode})
-		h.fails("beam: the speaker answered something that isn't MusicCast\n", "vol")
+		h.fails("beam: study: the speaker answered something that isn't MusicCast\n", "vol")
 	}
 }
 
@@ -223,20 +223,20 @@ func TestMusicCast_MoreHeadersThanPythonTakes(t *testing.T) {
 func TestMusicCast_AChunkCutShort(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "cut-chunk"})
-	h.fails("beam: the speaker answered something that isn't MusicCast\n", "mute")
+	h.fails("beam: study: the speaker answered something that isn't MusicCast\n", "mute")
 }
 
 func TestMusicCast_NumbersPastAnyVolume(t *testing.T) {
 	// (more than a float holds)
 	h := newMusicCast(t)
 	set(t, h.mc, to{"zones": to{"main": to{"max": json.Number("1" + strings.Repeat("0", 400))}}, "no_range": true})
-	h.fails("beam: the MusicCast speaker didn't say its volume range\n", "vol", "20")
+	h.fails("beam: study: the MusicCast speaker didn't say its volume range\n", "vol", "20")
 }
 
 func TestMusicCast_AnOversizedReply(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "huge"})
-	h.fails("beam: the MusicCast speaker sent an answer that's too long\n", "vol")
+	h.fails("beam: study: the MusicCast speaker sent an answer that's too long\n", "vol")
 }
 
 func TestMusicCast_AReplyThatDripsIn(t *testing.T) {
@@ -244,7 +244,7 @@ func TestMusicCast_AReplyThatDripsIn(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "drip"})
 	start := time.Now()
-	h.fails("beam: the MusicCast speaker didn't answer in time\n", "vol")
+	h.fails("beam: study: the MusicCast speaker didn't answer in time\n", "vol")
 	if took := time.Since(start); took >= 15*time.Second {
 		t.Errorf("it took %v", took)
 	}
@@ -254,7 +254,7 @@ func TestMusicCast_AReplyThatIsntHTTP(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "bad-status"})
 	r := h.Beam("vol")
-	r.WantMatch(1, "", musicCastUnreachable)
+	r.WantMatch(1, "", named("study", musicCastUnreachable))
 	for _, c := range []byte(strings.TrimSuffix(r.Err, "\n")) {
 		if c < 32 || c >= 127 {
 			t.Errorf("what reached the terminal isn't printable: %q", r.Err)
@@ -266,7 +266,7 @@ func TestMusicCast_AReplyThatIsntHTTP(t *testing.T) {
 func TestMusicCast_Silence(t *testing.T) {
 	h := newMusicCast(t)
 	set(t, h.mc, to{"mode": "silent"})
-	h.fails("beam: the MusicCast speaker didn't answer in time\n", "vol")
+	h.fails("beam: study: the MusicCast speaker didn't answer in time\n", "vol")
 }
 
 func TestMusicCast_NothingAtTheAddress(t *testing.T) {

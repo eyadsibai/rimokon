@@ -636,7 +636,8 @@ func tvHost(ctx context.Context, name string) (string, error) {
 	var lines []string
 	for _, l := range strings.Split(said.String(), "\n") {
 		if py.Strip(l) != "" {
-			lines = append(lines, strings.TrimPrefix(l, naming.New+": "))
+			// Without how it begins: what this is said in has the TV's name
+			lines = append(lines, strings.TrimPrefix(strings.TrimPrefix(l, naming.New+": "), name+": "))
 		}
 	}
 	why := []rune(strings.Join(lines, "; "))

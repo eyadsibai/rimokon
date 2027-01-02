@@ -202,13 +202,13 @@ func (b *beam) alert(ctx context.Context, args []string, snapshot config.Dispatc
 	}
 	drv, err := device.Open(cfg)
 	if err != nil {
-		return b.failed(err)
-	}
-	alert, ok := drv.(device.Alerter)
-	if !ok {
-		return b.die("this TV can't show an alert")
+		return b.failed(err, b.calledTV(cfg.Name, cfg.Kind))
 	}
 	c := &command{beam: b, drv: drv, tv: cfg.Name, kind: cfg.Kind}
+	alert, ok := drv.(device.Alerter)
+	if !ok {
+		return c.die("this TV can't show an alert")
+	}
 	return b.stoppably(ctx, func(ctx context.Context) int {
 		var err error
 		if a.wake {

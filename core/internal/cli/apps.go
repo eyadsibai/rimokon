@@ -97,8 +97,8 @@ func (c *command) appsOrKnown(ctx context.Context, s device.Session) (apps []dev
 // sayKnown says, under a list of the apps that Rimokon knows, why it isn't the TV's own.
 func (c *command) sayKnown(why error) {
 	if why != nil {
-		say(c.stderr, why)
-		say(c.stderr, "these are the apps that Rimokon knows, not the TV's own list")
+		say(c.stderr, why, c.calledIn(why))
+		say(c.stderr, "these are the apps that Rimokon knows, not the TV's own list", c.called())
 	}
 }
 
@@ -433,7 +433,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 		} else if why == "" {
 			why = "RuntimeError"
 		}
-		say(c.stderr, fmt.Sprintf("couldn't go back to %s (%s); the TV stays where it went", name, why))
+		say(c.stderr, fmt.Sprintf("couldn't go back to %s (%s); the TV stays where it went", name, why), c.called())
 		return 0
 	}
 	fmt.Fprintf(c.stdout, "back to %s\n", name)

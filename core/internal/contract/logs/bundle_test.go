@@ -28,6 +28,7 @@ func withBundle(t *testing.T) *home {
 	h := newHome(t)
 	h.ConfigTOML("[tv.living]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.30'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n")
 	h.put([]string{entry(2, "beam", "ERROR", "living at 127.0.0.20 doesn't answer"),
+		entry(2, "beam", "ERROR", "vol: exit 1 in 0.10s: den: TV not reachable"),
 		entry(3, "cast", "INFO", "crashed in "+h.Dir+"/Videos at 12:30:45"),
 		entry(4, "web", "INFO", "POST /api/key 200 in 0.01s from 127.0.0.9"),
 		entry(5, "cast", "WARN", "tv.router and ::1; aa:bb:cc:dd:ee:ff")},
@@ -53,6 +54,7 @@ func TestBundle_NamesAndAddressesAreReplaced(t *testing.T) {
 		t.Errorf("the bundle begins %q", text[:min(len(text), 300)])
 	}
 	want := entry(1, "beam", "INFO", "speaker1 at ip1") + entry(2, "beam", "ERROR", "tv1 at ip2 doesn't answer") +
+		entry(2, "beam", "ERROR", "vol: exit 1 in 0.10s: tv2: TV not reachable") +
 		entry(3, "cast", "INFO", "crashed in a file at 12:30:45") + entry(4, "web", "INFO", "POST /api/key 200 in 0.01s from ip3") +
 		entry(5, "cast", "WARN", "host1 and ipv6-1; the MAC")
 	if got := past(text, 4); got != want {

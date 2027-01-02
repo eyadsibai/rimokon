@@ -5,15 +5,51 @@ import (
 	"io"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// say writes "rimokon: <msg>" to w.
-func say(w io.Writer, msg any) {
-	fmt.Fprintln(w, naming.Front()+textfmt.PrintableLines(fmt.Sprint(msg)))
+// say writes "rimokon: <msg>" to w, with what msg is about in between (naming.Front).
+func say(w io.Writer, msg any, about ...string) {
+	fmt.Fprintln(w, naming.Front(about...)+textfmt.PrintableLines(fmt.Sprint(msg)))
+}
+
+// calledTV is what messages call the TV of this name: its name when more than one is set up, and "" when there's no other
+// to tell it from. A command that has another address for TVs of its kind (RIMOKON_LG_HOST, say) isn't about that TV.
+func (b *beam) calledTV(name, kind string) string {
+	if b == nil || b.settings == nil {
+		return ""
+	}
+	names, all := config.TVs(b.settings)
+	if len(names) < 2 || all[name] == nil {
+		return ""
+	}
+	if at := config.OtherAddress(or(kind, config.DefaultKind)); at != "" && at != all[name].Value("host") {
+		return ""
+	}
+	return name
+}
+
+// calledFor is what messages call the TV that the command is for.
+func (b *beam) calledFor(r *request) string {
+	if r.tv == nil {
+		return ""
+	}
+	return b.calledTV(r.tv.Value("name"), r.kind)
+}
+
+// calledSpeaker is calledTV for a speaker. One that was picked by its address is nothing but that address.
+func (b *beam) calledSpeaker(cfg device.SpeakerConfig) string {
+	if b == nil || b.settings == nil || cfg.Given {
+		return ""
+	}
+	if names, all := config.Speakers(b.settings); len(names) < 2 || all[cfg.Name] == nil {
+		return ""
+	}
+	return cfg.Name
 }
 
 // die says msg, and is the exit code.
@@ -261,11 +297,11 @@ func (v voice) usage(cmd string) string {
 	return "usage: " + tvCommand + " " + u
 }
 
-// failed writes that cmd's request failed (failedAs).
-func (v voice) failed(w io.Writer, cmd string, err error) {
+// failed writes that cmd's request failed (failedAs), on the TV that's called this.
+func (v voice) failed(w io.Writer, cmd string, err error, tv string) {
 	if v.failedAs {
-		say(w, fmt.Sprintf("%s failed: %v", cmd, err))
+		say(w, fmt.Sprintf("%s failed: %v", cmd, err), tv)
 		return
 	}
-	say(w, err)
+	say(w, err, tv)
 }

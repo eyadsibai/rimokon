@@ -49,12 +49,12 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 			return b.die("name each TV once")
 		}
 		host, kind := tv.Value("host"), cmp.Or(tv.Value("kind"), config.DefaultKind)
+		c := &command{beam: b, tv: name, kind: kind}
 		if !device.Has(kind) || !device.About(kind).Casts() {
-			fmt.Fprintf(b.stderr, "%s: this TV cannot receive a presentation over DLNA or Cast\n", naming.Command())
-			return 2
+			return c.usage("this TV cannot receive a presentation over DLNA or Cast")
 		}
 		if host == "" {
-			return b.die("the selected TV needs a configured host")
+			return c.die("the selected TV needs a configured host")
 		}
 		useCast := device.UsesGoogleCast(kind, tv.Value("cast"))
 		tvs = append(tvs, caster.PresentationTV{Name: name, Host: host, Cast: useCast, Late: !useCast && device.About(kind).LatePlayer})

@@ -54,6 +54,11 @@ const (
 // to is changes to a simulator (its Sim.Set says what there is).
 type to = map[string]any
 
+// named is what a speaker says, with its name in front as others are set up too.
+func named(speaker, said string) string {
+	return strings.Replace(said, "beam: ", "beam: "+speaker+": ", 1)
+}
+
 // home is a home whose TV, living, is the LG simulator, paired, with the speakers set up:
 // arc (Sonos), den (HEOS), study (MusicCast's main zone) and
 // upstairs (its zone2), all on 127.0.0.1. link is the speaker living's table links ("": none).

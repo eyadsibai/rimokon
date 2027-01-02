@@ -36,7 +36,7 @@ func (c *command) valueArg(args []string, usage string) (string, int) {
 		}
 		s, err := py.StdinLine(os.Stdin, false)
 		if err != nil {
-			return "", c.die(err.Error())
+			return "", c.beam.die(err.Error())
 		}
 		return s, 0
 	}
@@ -114,7 +114,7 @@ func (c *command) typeText(ctx context.Context, args []string) int {
 			return c.gone("type", err)
 		}
 		if !open {
-			say(c.stderr, "warning: "+noKeyboard(tvCommand))
+			say(c.stderr, "warning: "+noKeyboard(tvCommand), c.called())
 		}
 	}
 	if err := t.Type(ctx, text, enter); err != nil {
@@ -134,7 +134,7 @@ func (c *command) textArg(words, literal []string) (string, int) {
 	}
 	text, err := py.StdinLine(os.Stdin, true)
 	if err != nil {
-		return "", c.die(err.Error())
+		return "", c.beam.die(err.Error())
 	}
 	return text, 0
 }
@@ -314,7 +314,7 @@ func (c *command) shot(ctx context.Context, args []string) int {
 		return c.gone("shot", err)
 	}
 	if image.LooksBlack(img) {
-		say(c.stderr, image.BlackNote)
+		say(c.stderr, image.BlackNote, c.called())
 	}
 	// The TV sends a JPEG: a .jpg gets that file as it came, anything else a PNG of it
 	var data []byte
@@ -339,11 +339,11 @@ func (c *command) shot(ctx context.Context, args []string) int {
 	if out == "" {
 		out = filepath.Join(picturesDir(), time.Now().Format("tv-20060102-150405.png"))
 		if err := os.MkdirAll(filepath.Dir(out), 0o777); err != nil {
-			return c.die(oserr(err, filepath.Dir(out)))
+			return c.beam.die(oserr(err, filepath.Dir(out)))
 		}
 	}
 	if err := os.WriteFile(out, data, 0o666); err != nil {
-		return c.die(oserr(err, out))
+		return c.beam.die(oserr(err, out))
 	}
 	fmt.Fprintln(c.stdout, out)
 	return 0
@@ -358,7 +358,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 		return c.say(err)
 	}
 	if image.BlackPNG(img.Data) {
-		say(c.stderr, image.BlackNote)
+		say(c.stderr, image.BlackNote, c.called())
 	}
 	if len(args) > 0 && args[0] == "-" {
 		if _, err := c.stdout.Write(img.Data); err != nil {
@@ -372,7 +372,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 	} else {
 		out = filepath.Join(picturesDir(), time.Now().Format("tv-20060102-150405.png"))
 		if err := os.MkdirAll(filepath.Dir(out), 0o777); err != nil {
-			return c.die(oserr(err, filepath.Dir(out)))
+			return c.beam.die(oserr(err, filepath.Dir(out)))
 		}
 	}
 	if err := os.WriteFile(out, img.Data, 0o666); err != nil {
@@ -381,7 +381,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 		if errors.As(err, &errno) {
 			why = py.Strerror(errno)
 		}
-		return c.die("can't save the screenshot to " + out + ": " + why)
+		return c.beam.die("can't save the screenshot to " + out + ": " + why)
 	}
 	fmt.Fprintln(c.stdout, out)
 	return 0
@@ -415,7 +415,7 @@ func (c *command) driverPeek(ctx context.Context, sh device.Screenshotter, args 
 	}
 	mpv, err := exec.LookPath("mpv")
 	if err != nil {
-		return c.die("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
+		return c.beam.die("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
 	}
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // mpv, the frames
 	defer catching.stop()
@@ -466,7 +466,7 @@ func (c *command) peek(ctx context.Context, args []string) int {
 	}
 	mpv, err := exec.LookPath("mpv")
 	if err != nil {
-		return c.die("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
+		return c.beam.die("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
@@ -671,9 +671,9 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 		}
 		// An older mpv refuses the option that ends it with beam; anything else is mpv's to say
 		if strings.Contains(said.String(), "input-ipc-client") {
-			return c.die("mpv didn't start; rimokon peek needs mpv with --input-ipc-client support"), nil
+			return c.beam.die("mpv didn't start; rimokon peek needs mpv with --input-ipc-client support"), nil
 		}
-		return c.die("mpv didn't start"), nil
+		return c.beam.die("mpv didn't start"), nil
 	}
 	defer func() {
 		if stopErr := stopPeekViewer(viewer, observation); err == nil && stopErr != nil {
@@ -689,7 +689,7 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 		io.Copy(io.Discard, conn)
 		close(drained)
 	}()
-	say(c.stderr, "watching the TV; close the window or press Ctrl+C to stop")
+	say(c.stderr, "watching the TV; close the window or press Ctrl+C to stop", c.called())
 	// wait waits d, false when mpv has gone or beam is stopped meanwhile
 	wait := func(d time.Duration) bool { return waitUnless(d, exited, drained, ctx.Done()) }
 	warned, n := false, 0
@@ -707,7 +707,7 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 			continue
 		}
 		if !warned && sh.black(img) {
-			say(c.stderr, image.BlackNote)
+			say(c.stderr, image.BlackNote, c.called())
 			warned = true
 		}
 		// Two files in turn, so mpv never reads one while the next is written

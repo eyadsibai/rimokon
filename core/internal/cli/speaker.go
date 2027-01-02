@@ -18,10 +18,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The speakers: beam vol, mute and unmute through the speaker linked to the TV (or picked
@@ -86,13 +84,16 @@ func (c *speakerCommand) find(ctx context.Context, look bool) error {
 	return err
 }
 
-// fail says err: exit 1.
+// fail says err, after the speaker's name when several are set up: exit 1.
 func (c *speakerCommand) fail(err error) int {
-	said := err.Error()
+	said, name := err.Error(), c.calledSpeaker(c.cfg)
 	if errors.Is(err, device.ErrNoAnswer) || errors.Is(err, device.ErrUnreachable) {
 		said = route.Lost(c.cfg.Host, said)
 	}
-	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(said))
+	if device.Named(err) {
+		name = ""
+	}
+	say(c.stderr, said, name)
 	c.logErr = c.logged(err, " (its message is on stderr)")
 	return 1
 }
@@ -116,7 +117,7 @@ func (c *speakerCommand) logged(err error, more string) string {
 
 // usage says what a command takes, or what's wrong in the settings: exit 2.
 func (c *speakerCommand) usage(msg string) int {
-	fmt.Fprintf(c.stderr, "%s: %s\n", naming.Command(), msg)
+	say(c.stderr, msg, c.calledSpeaker(c.cfg))
 	return 2
 }
 

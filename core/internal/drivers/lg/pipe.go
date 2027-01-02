@@ -117,7 +117,7 @@ func (s *pipeSession) run(ctx context.Context) (lost bool, err error) {
 		}
 		if errors.Is(err, device.ErrVolumePolicy) {
 			s.answer(ctx, line, err)
-			fmt.Fprintln(s.tv.stderr(), naming.Front("pipe", "key")+err.Error())
+			fmt.Fprintln(s.tv.stderr(), naming.Front(s.tv.conf.called, "pipe", "key")+err.Error())
 			continue
 		}
 		if err != nil {

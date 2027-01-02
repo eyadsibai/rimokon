@@ -79,7 +79,7 @@ func (s *session) tell() {
 	}
 	if s.d.stderr != nil {
 		for _, e := range s.ev.errs {
-			fmt.Fprintf(s.d.stderr, "%s: the TV reported an error%s\n", naming.Command(), e)
+			fmt.Fprintf(s.d.stderr, "%sthe TV reported an error%s\n", naming.Front(s.d.called), e)
 		}
 	}
 	s.ev.refused, s.ev.errs = 0, nil

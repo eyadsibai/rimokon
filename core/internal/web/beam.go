@@ -192,7 +192,7 @@ func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, s
 }
 
 // unnamed is a line of a command's stderr without the program's name that its messages begin with: the page is the
-// program's own, and has some of these sentences in Arabic.
+// program's own, and doesn't say its name.
 func unnamed(line string) string {
 	if name, said, ours := strings.Cut(line, ": "); ours && naming.IsCommand(name) {
 		return said

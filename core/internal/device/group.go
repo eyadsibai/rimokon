@@ -33,24 +33,26 @@ const (
 
 // What a driver says when a group can't be as it was asked for, in one wording for every kind.
 
+func groupError(kind error, msg string) error { return &Error{Kind: kind, Msg: msg, Named: true} }
+
 func NotInOneSystem(this, other Speaker) error {
-	return Errorf(ErrCantDo, called(other, theOther)+" isn't in the same system as "+called(this, thisOne)+", or it's off")
+	return groupError(ErrCantDo, called(other, theOther)+" isn't in the same system as "+called(this, thisOne)+", or it's off")
 }
 
 func OneSpeaker(this, other Speaker) error {
-	return Errorf(ErrCantDo, called(this, thisOne)+" and "+called(other, theOther)+" are one speaker")
+	return groupError(ErrCantDo, called(this, thisOne)+" and "+called(other, theOther)+" are one speaker")
 }
 
 func IsPartOfRoom(which Speaker) error {
-	return Errorf(ErrCantDo, called(which, thisOne)+" is part of another speaker's room, as half a stereo pair is: group that one instead")
+	return groupError(ErrCantDo, called(which, thisOne)+" is part of another speaker's room, as half a stereo pair is: group that one instead")
 }
 
 func NotJoined(this, other Speaker) error {
-	return Errorf(ErrBadReply, called(this, thisOne)+" said yes, and it still isn't with "+called(other, theOther))
+	return groupError(ErrBadReply, called(this, thisOne)+" said yes, and it still isn't with "+called(other, theOther))
 }
 
 func NotLeft(this Speaker) error {
-	return Errorf(ErrBadReply, called(this, thisOne)+" said yes, and it's still in the group")
+	return groupError(ErrBadReply, called(this, thisOne)+" said yes, and it's still in the group")
 }
 
 // What a speaker is called that was picked by its address, and has no name.

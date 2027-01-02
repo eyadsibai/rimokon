@@ -61,7 +61,7 @@ func TestRouting_SelectByName(t *testing.T) {
 		h.Beam(args...).Want(0, "30\n", "")
 	}
 	h.With("BEAM_TV=kitchen").Beam("vol").Want(0, "30\n", "")
-	h.Beam("vol").Want(1, "", unreachable)
+	h.Beam("vol").Want(1, "", "beam: den: can't reach the Cast device\n")
 }
 
 func TestRouting_KindAliasesAndAddressOverride(t *testing.T) {

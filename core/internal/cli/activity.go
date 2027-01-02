@@ -39,13 +39,13 @@ activity status. Use forget ID to clear that record without changing anything.
 
 var (
 	errActivityRuns  = errors.New("an activity is using this TV or speaker")
-	errActivityWords = exitcode.Wrong("see: rimokon activity --help")
+	errActivityWords = exitcode.Wrong("an activity takes other words; see: rimokon activity --help")
 )
 
 func (b *beam) activity(ctx context.Context, r *request) int {
 	b.logAs = "-"
 	if err := b.runActivity(ctx, r); err != nil {
-		say(b.stderr, "activity: "+strings.TrimPrefix(err.Error(), "activity: "))
+		say(b.stderr, err, b.calledFor(r))
 		return exitcode.Of(err)
 	}
 	return 0

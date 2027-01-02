@@ -76,12 +76,12 @@ func (m *movePair) command(b *beam, cfg *config.Dict, name string, line *config.
 	return &command{beam: &quiet, drv: drv, tv: name, kind: kind}, nil
 }
 
-// why is what a command of one of the TVs said last, without its tool's name.
+// why is what a command of one of the TVs said last, without how it begins: the sentence around it has the TV's name.
 func (m *movePair) why() string {
 	lines := strings.Split(strings.TrimSpace(m.words.String()), "\n")
-	last := lines[len(lines)-1]
-	if _, rest, ok := strings.Cut(last, ": "); ok {
-		last = rest
+	last := strings.TrimPrefix(lines[len(lines)-1], naming.Front())
+	for _, c := range []*command{m.from, m.to} {
+		last = strings.TrimPrefix(last, c.tv+": ")
 	}
 	return cmp.Or(last, "it didn't say why")
 }
@@ -275,7 +275,7 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	at := int(video.Position / time.Second)
 	link := "https://www.youtube.com/watch?" + url.Values{"v": {video.ID}, "t": {fmt.Sprint(at)}}.Encode()
 	start, sent := *video, time.Now()
-	said := func(line string) { fmt.Fprintf(m.notice, "%s: %s\n", to, line) } // an account may have to be chosen there
+	said := func(line string) { say(m.notice, line, to) } // an account may have to be chosen there
 	if err := player.PlayYouTube(ctx, link, said); err != nil {
 		return "", fmt.Errorf("%s didn't take the video, and %s goes on: %w", to, from, err)
 	}
@@ -376,7 +376,7 @@ func (m *movePair) playsYouTube(ctx context.Context, id string, at int, sent tim
 		}
 		if p.State == "ad" && !m.sawAd && look.Err() == nil {
 			m.sawAd = true
-			fmt.Fprintf(m.notice, "An ad plays on %s first; %s goes on until the video starts.\n", m.to.tv, m.from.tv)
+			say(m.notice, fmt.Sprintf("an ad plays on %s first; %s goes on until the video starts", m.to.tv, m.from.tv))
 		}
 		// It may have played all along while the first few looks failed,
 		// or only just started from the requested time after an ad.

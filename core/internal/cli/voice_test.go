@@ -37,9 +37,10 @@ func TestVoiceLG(t *testing.T) {
 			}
 		}
 		var b bytes.Buffer
-		v.failed(&b, "off", errors.New("timed out"))
+		v.failed(&b, "off", errors.New("timed out"), "")
+		v.failed(&b, "off", errors.New("timed out"), "den")
 		say(&b, "warning: x")
-		if want := "rimokon: off failed: timed out\nrimokon: warning: x\n"; b.String() != want {
+		if want := "rimokon: off failed: timed out\nrimokon: den: off failed: timed out\nrimokon: warning: x\n"; b.String() != want {
 			t.Errorf("%q said %q, want %q", kind, b.String(), want)
 		}
 	}
@@ -60,7 +61,7 @@ func TestVoiceSamsung(t *testing.T) {
 		}
 	}
 	var b bytes.Buffer
-	v.failed(&b, "key", errors.New("TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?"))
+	v.failed(&b, "key", errors.New("TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?"), "")
 	if want := "rimokon: TV at 10.0.0.9 didn't take the key press (x). Is it on and paired?\n"; b.String() != want {
 		t.Errorf("said %q, want %q", b.String(), want)
 	}

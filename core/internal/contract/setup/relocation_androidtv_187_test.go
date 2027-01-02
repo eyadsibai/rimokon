@@ -28,9 +28,9 @@ const (
 	atvElse  = "192.0.2.17"
 	atvOther = "02:00:00:00:00:41"
 	atvPrint = keys + "/den.androidtv-fingerprint"
-	atvGone  = "beam: a different device answers at the TV's address than the one saved. " +
+	atvGone  = "beam: den: a different device answers at the TV's address than the one saved. " +
 		"If it's the right TV, pair it again with: rimokon -t den pair\n"
-	atvOff = "beam: TV not reachable (connection refused). Is it on? Try: rimokon on\n"
+	atvOff = "beam: den: TV not reachable (connection refused). Is it on? Try: rimokon on\n"
 )
 
 // androidOptions are what a simulated Android TV has of its own (sim).
@@ -230,7 +230,7 @@ func TestRelocation187AnotherKeyAtTheSavedAddress(t *testing.T) {
 			d := h.twin(atvOld)
 			d.Run = slices.DeleteFunc(d.Run, func(arg string) bool { return strings.HasPrefix(arg, "paired=") })
 			return d
-		}, 1, "beam: the TV doesn't know this machine any more; pair again: rimokon -t den pair\n", "certificate"},
+		}, 1, "beam: den: the TV doesn't know this machine any more; pair again: rimokon -t den pair\n", "certificate"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := androidHome(t)
@@ -264,12 +264,12 @@ func TestRelocation187AndroidStatusNeverSearches(t *testing.T) {
 	}
 }
 
-// An address given for one command is never left for another.
+// An address given for one command is never left for another. The TV's name stands only with its own address.
 func TestRelocation187AnAndroidTVsAddressGivenIsntLeft(t *testing.T) {
 	h := androidHome(t)
-	for _, address := range []string{atvOld, atvElse} {
+	for address, says := range map[string]string{atvOld: atvOff, atvElse: strings.Replace(atvOff, "den: ", "", 1)} {
 		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY=", "ANDROIDTV_HOST="+address), []contract.Device{h.theDens(atvIP)}, "-t", "den", "key", "HOME")
-		want(t, r, 1, "", strings.ReplaceAll(atvOff, atvOld, address))
+		want(t, r, 1, "", says)
 		if h.conf() != h.before || len(r.Heard[atvIP].MDNS) != 0 {
 			t.Errorf("the config is %q; heard %v", h.conf(), r.Heard[atvIP].MDNS)
 		}
