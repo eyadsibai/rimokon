@@ -156,7 +156,7 @@ func (c *Conn) Err() error {
 
 // connectMessage is the CONNECT a virtual connection starts with, shaped as pychromecast's.
 func connectMessage() Payload {
-	return Payload{"type": "CONNECT", "origin": Payload{}, "userAgent": "Beam",
+	return Payload{"type": "CONNECT", "origin": Payload{}, "userAgent": "Rimokon",
 		"senderInfo": Payload{"sdkType": 2, "version": "15.605.1.3", "browserVersion": "44.0.2403.30",
 			"platform": 4, "systemVersion": "Macintosh; Intel Mac OS X10_10_3", "connectionType": 1}}
 }

@@ -91,7 +91,7 @@ func cecClientPath() (string, error) {
 	return path, nil
 }
 
-// argv is cec-client as a playback device called Beam, logging only errors (-d 1), with
+// argv is cec-client as a playback device called Rimokon, logging only errors (-d 1), with
 // -s (one command, then it exits) first when single: it silences what the options after
 // it would print. The adapter goes last, unless it's auto.
 func (d *Driver) argv(single bool) ([]string, error) {
@@ -103,7 +103,7 @@ func (d *Driver) argv(single bool) ([]string, error) {
 	if single {
 		argv = append(argv, "-s")
 	}
-	argv = append(argv, "-d", "1", "-t", "p", "-o", "Beam")
+	argv = append(argv, "-d", "1", "-t", "p", "-o", "Rimokon")
 	a, err := d.adapter()
 	if err != nil {
 		return nil, err

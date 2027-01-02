@@ -275,7 +275,7 @@ func playVideo(host, vid string, start int, say func(string)) error {
 		if err != nil {
 			return err
 		}
-		if done, _ := youtube.PlayOn(screen, "lgtv", vid, start, deadline, slow); done {
+		if done, _ := youtube.PlayOn(screen, vid, start, deadline, slow); done {
 			return nil
 		}
 		time.Sleep(2 * time.Second) // the link ended: link again
@@ -356,7 +356,7 @@ func (l *youtubeLink) follow() {
 	if err != nil || st != "running" || screen == "" {
 		return
 	}
-	q, events, err := youtube.Bind(screen, "lgtv", "", l.device)
+	q, events, err := youtube.Bind(screen, "", l.device)
 	if err != nil {
 		return
 	}
