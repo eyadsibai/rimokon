@@ -18,6 +18,7 @@ package soundserver
 import (
 	"bufio"
 	"cmp"
+	"context"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -28,6 +29,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
 // The priorities of outputs that nobody chose.
@@ -259,7 +262,7 @@ type Answer struct {
 
 // Pactl is the program: it asks the server of the home it's run in.
 func Pactl(args []string) int {
-	c, err := net.Dial("unix", Socket(os.Getenv("XDG_RUNTIME_DIR")))
+	c, err := netdial.Dialer{}.DialContext(context.Background(), "unix", Socket(os.Getenv("XDG_RUNTIME_DIR")))
 	if err != nil {
 		fmt.Fprint(os.Stderr, "Connection failure: Connection refused\npa_context_connect() failed: Connection refused\n")
 		return 1
