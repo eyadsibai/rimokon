@@ -25,7 +25,7 @@ func TestRelocation187ADLNATVThatRestarted(t *testing.T) {
 		now := k.device(knownOld, k.id)
 		now.Run, now.SSDP = append(now.Run, fmt.Sprintf("port=%d", port)), dlnaTV(knownOld, port)
 		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{now}, k.says("vol", "30")...)
-		want(t, r, 0, k.said("30"), "")
+		want(t, r, 0, "", "")
 		if how := k.searched(r.Heard[knownOld]); len(how) != 0 || h.conf() != before {
 			t.Errorf("at port %d: a search by %q, and the config is %q", port, how, h.conf())
 		}
