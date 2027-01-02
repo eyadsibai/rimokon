@@ -148,18 +148,20 @@ func TestPlays(t *testing.T) {
 	)
 	for name, c := range map[string]struct {
 		opening, answer string
+		late            time.Duration // a tenth of a real one's
 		plays           bool
 		err             string
 	}{
-		"nothing":                  {"", nothing, false, ""},
-		"a video":                  {"", ours, true, ""},
-		"one that's paused":        {"", `["nowPlaying",{"videoId":"dQw4w9WgXcQ","state":"2"}]`, true, ""},
-		"an ad without a name":     {"", `["nowPlaying",{"state":"1081"}]`, true, ""},
-		"nothing until just now":   {nothing, ours, true, ""},
-		"something until now":      {ours, nothing, false, ""},
-		"no answer":                {nothing, "", false, ErrSilent.Error()},
-		"an answer about its list": {nothing, `["playlistModified",{"videoId":"dQw4w9WgXcQ"}]`, false, ErrSilent.Error()},
-		"a link that's gone":       {"gone", "", false, "HTTP Error 400: Bad Request"},
+		"nothing":                  {"", nothing, 0, false, ""},
+		"a video":                  {"", ours, 0, true, ""},
+		"one that's paused":        {"", `["nowPlaying",{"videoId":"dQw4w9WgXcQ","state":"2"}]`, 0, true, ""},
+		"an ad without a name":     {"", `["nowPlaying",{"state":"1081"}]`, 0, true, ""},
+		"nothing until just now":   {nothing, ours, 0, true, ""},
+		"something until now":      {ours, nothing, 0, false, ""},
+		"no answer":                {nothing, "", 0, false, ErrSilent.Error()},
+		"an answer about its list": {nothing, `["playlistModified",{"videoId":"dQw4w9WgXcQ"}]`, 0, false, ErrSilent.Error()},
+		"a link that's gone":       {"gone", "", 0, false, "HTTP Error 400: Bad Request"},
+		"on a link that's new":     {"", nothing, 600 * time.Millisecond, false, ""},
 	} {
 		t.Run(name, func(t *testing.T) {
 			answers := make(chan string, 1)
@@ -177,7 +179,7 @@ func TestPlays(t *testing.T) {
 					w.(http.Flusher).Flush()
 					select {
 					case answer := <-answers:
-						if answer != "" {
+						if time.Sleep(c.late); answer != "" {
 							piece := "[[3," + answer + "]]"
 							fmt.Fprintf(w, "%d\n%s\n", len(piece), piece)
 							w.(http.Flusher).Flush()
