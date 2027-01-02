@@ -23,7 +23,8 @@ var otherwiseBegun = []struct {
 	why string
 	in  []string
 }{
-	{"setup and pairing talk with the person: a question, what to do at the TV, what was done with the answer", []string{
+	{"it talks with the person, as setup and pairing do: a question, what to do at the TV, what was done with the answer", []string{
+		"internal/caster/speakers_command.go command.asks",
 		"internal/cli/ask.go beam.ask",
 		"internal/cli/library.go beam.libraryAdd",
 		"internal/cli/media.go command.somebodyThere",
@@ -32,9 +33,11 @@ var otherwiseBegun = []struct {
 		"internal/cli/setup_names.go beam.askName",
 		"internal/cli/setup_pair.go beam.pairAt",
 		"internal/cli/setup_pair.go beam.pairNew",
+		"internal/cli/setup_tvs.go beam.makeCurrent",
 		"internal/cli/setup_tvs.go beam.offerADB",
 		"internal/cli/setup_tvs.go beam.setUpTV",
 		"internal/cli/setup_tvs.go beam.setUpTVs",
+		"internal/cli/setup_tvs.go beam.withoutShut",
 		"internal/cli/setup_undo.go beam.announceSetupRollback",
 		"internal/cli/setup_undo.go beam.putBack",
 		"internal/drivers/lg/tv.go TV.awaitRegistration",
@@ -49,6 +52,11 @@ var otherwiseBegun = []struct {
 	}},
 	{"a name that isn't the program's, which it was run by", []string{
 		"cmd/rimokon/main.go run",
+		"internal/qthost/qthost.go Main",
+		"internal/qthost/qthost.go ask",
+	}},
+	{"the reason alone, for the command that started it: that one says it", []string{
+		"internal/qthost/qthost.go daemonize",
 	}},
 }
 
