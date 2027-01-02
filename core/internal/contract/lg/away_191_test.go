@@ -3,6 +3,7 @@
 package lg
 
 import (
+	"os"
 	"testing"
 	"time"
 
@@ -27,6 +28,46 @@ func TestAway_On(t *testing.T) {
 				h.sim.Set(to{"power": power})
 				h.Beam("on").WantMatch(1, "", relay)
 				h.wantPower(power)
+			}
+		})
+	}
+}
+
+// At home a key that the TV hasn't seen for a week isn't tried, as the packet goes anyway. From away there's nothing else
+// to try, and who asks is often somebody who left home a week ago.
+func TestAway_OnWithAKeyNotUsedForAWeek(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	unused := func() {
+		ago := time.Now().Add(-10 * 24 * time.Hour)
+		must(t, os.Chtimes(h.Path(key), ago, ago))
+	}
+	unused()
+	h.Beam("on").Want(0, "already on\n", "")
+	h.sim.Set(to{"power": "Screen Off"})
+	unused()
+	h.Beam("on").Want(0, lit, "")
+	h.wantPower("Active")
+}
+
+// A TV that was never paired isn't asked, nor is one that has refused the key: it would show its question, and nobody is
+// there.
+func TestAway_OnWithoutAKeyAsksNothing(t *testing.T) {
+	for name, first := range map[string]func(h *home){
+		"no key": func(h *home) { must(h.t, os.Remove(h.Path(key))) },
+		"refused": func(h *home) {
+			h.sim.Set(to{"forget": true})
+			h.Beam("on").WantMatch(1, "", relay) // it asks this once, as it's shown the key
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newTV(t)
+			h.Away()
+			first(h)
+			before := h.state()
+			h.Beam("on").WantMatch(1, "", relay)
+			if s := h.state(); s.Registrations != before.Registrations || s.Prompts != before.Prompts {
+				t.Errorf("it was asked: %+v, before %+v", s, before)
 			}
 		})
 	}
