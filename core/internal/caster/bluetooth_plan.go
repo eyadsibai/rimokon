@@ -41,6 +41,12 @@ func bluetoothPlan(snapshot config.DispatchSettings, tv *config.Dict, selection 
 		plan.Refuse(t.Reason + "; put it into pairing mode, and give the name that Bluetooth shows for it")
 		return plan, 2
 	}
+	if name == "" && remoteReceiver(tv.Value("name"), tv.Value("host")) {
+		t.Capability, t.Mode, t.Reason = "unsupported", "skipped", "this TV uses a remote route, and Bluetooth only reaches what's near this computer"
+		plan.Targets = append(plan.Targets, t)
+		plan.Refuse(t.Reason + ". If the TV is near, give its Bluetooth name too")
+		return plan, 1
+	}
 	t.Capability, t.Mode, t.Reason = "supported", byBluetooth, "the TV opens "+screen+", and this computer's sound goes there"
 	plan.Targets = append(plan.Targets, t)
 	return plan, 0

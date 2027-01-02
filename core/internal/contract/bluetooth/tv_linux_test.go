@@ -178,6 +178,20 @@ func TestTheTVDoesnt(t *testing.T) {
 	}
 }
 
+// Bluetooth only reaches what's near. A TV that's away from home is neither turned on nor opened for it, and a plan
+// says the same.
+func TestAnLGAwayFromHome(t *testing.T) {
+	d := newTVDesk(t, "netflix", "")
+	d.Away()
+	d.refuses(1, []string{"living is on a remote route, and Bluetooth only reaches what's near this computer", "give its Bluetooth name too"}, over()...)
+	d.Beam("cast", "--plan", "--audio", "desktop", "--bluetooth").WantMatch(1, `(?s)cast\n  tv living \(lg\); .*; unsupported\n    skipped: this TV uses a remote route, and Bluetooth only reaches .*Plan incomplete\.\n`, "")
+	d.shows("netflix")
+	if log := d.blue.Log(); len(log) > 0 {
+		t.Errorf("Bluetooth was asked %q", log)
+	}
+	d.asItWas()
+}
+
 // Only an LG has Sound Share. For another TV the person gives the name, and has the TV pair.
 func TestAnotherKindOfTV(t *testing.T) {
 	d := newDesk(t, speaker(paired))
