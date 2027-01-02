@@ -18,9 +18,9 @@ Go on watching on another TV: what Rimokon casts, with its queue, a video in
 the TV's YouTube app, a film in its Plex app, or another app.
 Use exact saved names. The second TV must be on and idle. The first keeps
 playing until the second one plays. --off then turns the first one off.
-A film in Plex goes on at the same second in the other TV's Plex app, once
-each of them is known: rimokon plex bind TV. With only the first one known,
-Rimokon casts the film to the other TV from its server.
+A film in Plex is paused first. It goes on at that second in the other TV's
+Plex app, once each of them is known: rimokon plex bind TV. With only the
+first one known, Rimokon casts the film to the other TV from its server.
 What's in another app goes on from the app's own list there.
 An HDMI input or a TV channel can't be moved.
 `

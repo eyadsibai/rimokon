@@ -90,7 +90,7 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 		if errors.As(err, &question) {
 			code = exitcode.Unanswered
 		}
-		tool.End(code, err.Error())
+		tool.End(code, forLog(err))
 		return code
 	}
 	tool.End(0, "")
@@ -580,8 +580,10 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			}
 			found, err := c.library.Describe(context.Background(), []string{t}, folder)
 			if err != nil {
-				text := strings.ReplaceAll(strings.ReplaceAll(err.Error(), py.Repr(t), what), t, what)
-				return nil, 0, nil, errors.New(text)
+				without := func(text string) string {
+					return strings.ReplaceAll(strings.ReplaceAll(text, py.Repr(t), what), t, what)
+				}
+				return nil, 0, nil, &Error{without(err.Error()), without(forLog(err))}
 			}
 			for _, v := range found {
 				titles.Set(v.Src, v.Title)

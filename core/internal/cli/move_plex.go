@@ -283,11 +283,13 @@ func (f *plexMove) pause(ctx context.Context) error {
 		return fmt.Errorf("%s didn't say what it plays now: %w", from, err)
 	case !now.Same(f.was):
 		return fmt.Errorf("%s went on to something else meanwhile, so nothing was moved", from)
-	case now.State == "paused":
+	case now.State != "playing" && now.State != "paused":
+		return fmt.Errorf("%s is still loading the film; try again when it plays", from)
+	}
+	f.from.pressed("PAUSE") // also when it's paused already: a call would have it play on
+	if now.State == "paused" {
 		f.at = now.At
 		return nil
-	case now.State != "playing":
-		return fmt.Errorf("%s is still loading the film; try again when it plays", from)
 	}
 	f.paused = true
 	var unsure plex.Unsure

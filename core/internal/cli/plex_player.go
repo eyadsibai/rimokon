@@ -27,10 +27,17 @@ import (
 
 func (a movedApp) plex() bool { return a.known != nil && a.known.Label == "Plex" }
 
-// saved is the TV as the settings have it.
+// saved is the TV as the settings have it: with the address that its driver has found it at since the command began.
 func (c *command) saved() *config.Dict {
 	_, tvs := config.TVs(c.settings)
-	return tvs[c.tv]
+	before := tvs[c.tv]
+	if s, err := config.Settings(); err == nil && before != nil {
+		_, tvs = config.TVs(s)
+		if now := tvs[c.tv]; now != nil && now.Value("kind") == c.kind && config.SameTV(before, now) {
+			return now
+		}
+	}
+	return before
 }
 
 // plexWay is how a player is reached: at the TV itself, or through the server that it's known from.

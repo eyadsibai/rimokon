@@ -3,8 +3,13 @@
 package plex
 
 import (
+	"cmp"
+	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -169,6 +174,57 @@ func TestMoveTheFilmToOtherApps(t *testing.T) {
 				t.Errorf("after the film, the bedroom was told %q, want %q", told, c.there)
 			}
 		})
+	}
+}
+
+// mediaKeys is what a rimokon mpris that runs on this computer hears: the TVs that somebody gave a play, a pause or a stop.
+func (p *home) mediaKeys() func() []string {
+	p.t.Helper()
+	dir := p.Path("run", "cast")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		p.t.Fatal(err)
+	}
+	at := &net.UnixAddr{Name: filepath.Join(dir, "mpris.sock"), Net: "unixgram"}
+	keys, err := net.ListenUnixgram("unixgram", at)
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	p.t.Cleanup(func() { keys.Close() })
+	return func() (tvs []string) {
+		p.t.Helper()
+		end, err := net.DialUnix("unixgram", nil, at) // what comes last says that it's all
+		if err != nil {
+			p.t.Fatal(err)
+		}
+		defer end.Close()
+		if _, err := end.Write([]byte("{}")); err != nil {
+			p.t.Fatal(err)
+		}
+		keys.SetReadDeadline(time.Now().Add(20 * time.Second))
+		for b := make([]byte, 1<<16); ; {
+			n, err := keys.Read(b)
+			var said struct{ Pressed *struct{ TV string } }
+			if err = cmp.Or(err, json.Unmarshal(b[:n], &said)); err != nil {
+				p.t.Fatal(err)
+			}
+			if said.Pressed == nil {
+				return tvs
+			}
+			tvs = append(tvs, said.Pressed.TV)
+		}
+	}
+}
+
+// What a call on this computer paused plays on after it (#190), unless somebody had their say meanwhile. Who moves the film has: the
+// living room mustn't play on beside the bedroom then.
+func TestMoveTheFilmThatACallPaused(t *testing.T) {
+	p := newPair(t)
+	p.living.player.Pauses()
+	heard := p.mediaKeys()
+	p.move().WantMatch(0, moving+`Dune \(2021\) goes on at 1:0\d:\d\d on bedroom\. living is paused\.\n`, "")
+	p.went()
+	if got := heard(); !slices.Equal(got, []string{"living"}) {
+		t.Errorf("the media keys' program heard of a key for %q, want living alone", got)
 	}
 }
 

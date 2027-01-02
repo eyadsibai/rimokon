@@ -447,8 +447,10 @@ rimokon -t =living move =bedroom
 ```
 
 The first TV goes on until the second one plays, so you may hear both for a
-moment. If the second one fails, the first is left alone. Your default TV
-stays the same. Add `--off` to turn the first TV off once the second plays:
+moment. If the second one fails, the first is left alone. A film in the TV's
+Plex app is different: it's paused first, and goes on there if the second TV
+doesn't take it. Your default TV stays the same. Add `--off` to turn the first
+TV off once the second plays:
 
 ```sh
 rimokon -t =living move =bedroom --off
@@ -462,7 +464,7 @@ What moves depends on what's on the first TV:
 
 - **What Rimokon casts from this computer:** a video or a song, from a file, a library or a web link, with the rest of its queue. Rimokon checks the video and the time on both TVs, tries one seek if needed, and reports the difference in seconds. The first TV has to confirm that it stopped before the queue and the controls move. A broadcast, a presentation, a paused cast, a live stream or this computer's own sound can't move.
 - **A video in the TV's YouTube app:** it opens in the other TV's YouTube app at the same time, and the first one is paused. This works from an LG TV and from a Google Cast device. If an ad is playing on the first TV, wait until it ends. If the second TV shows an ad, Rimokon waits up to 90 seconds in all for the video to play there. During that wait you can press Ctrl-C to leave both TVs as they are. A Samsung, Android TV, Fire TV or Roku can't say which video its YouTube app plays: the video opens there, but the first TV isn't paused, and Rimokon tells you. From an Android, Fire or Roku TV only YouTube itself opens on the other one, and you find the video in its history.
-- **A film or an episode in the TV's Plex app:** it goes on at the same second in the other TV's Plex app, and the first one is paused. You can move it back the same way later. Tell Rimokon once which Plex app is on which TV: [the Plex app on a TV](#the-plex-app-on-a-tv) says how. If the film doesn't start there, the first TV goes on. If Rimokon can't tell the other TV's app to play, it casts the film there from your Plex server at the same second, and says so. If it can't tell what plays, it only opens Plex on the other TV.
+- **A film or an episode in the TV's Plex app:** the first TV pauses it, and it goes on at that second in the other TV's Plex app. You can move it back the same way later. Tell Rimokon once which Plex app is on which TV: [the Plex app on a TV](#the-plex-app-on-a-tv) says how. If the film doesn't start there, the first TV goes on. If the other TV stops answering after it was told to play, the first one stays paused, and Rimokon says how to go on there. If Rimokon can't tell the other TV's app to play, it casts the film there from your Plex server at the same second, and says so. If it can't tell what plays, it only opens Plex on the other TV.
 - **Another app, such as Netflix:** Rimokon opens the same app on the other TV and pauses the first one. Only the app knows where you were, so pick the show from its own list of what to continue watching. This works from an LG, Android, Fire or Roku TV, if the other TV has the app. A Samsung TV opens the app but can't confirm it, so the first TV isn't paused.
 - **An HDMI input or live TV** can't move: only what's connected to a TV can show there. Rimokon says so and changes nothing.
 
@@ -1640,7 +1642,7 @@ An Android TV with [network debugging](#android-tv-network-debugging-adb) says w
 
 #### What Plex learns, and signing out
 
-Signing in sends plex.tv a public key and an ID that Rimokon makes for this, and that it is Rimokon, in which version, on Linux or a Mac. It sends no name of yours and no name of your computer. Your account then lists Rimokon as a device. While you're signed in, Rimokon asks plex.tv for the list of your servers when you run `rimokon plex servers` or `rimokon plex use`, when it ties an app to a TV and when a server isn't where it was, and it renews its sign-in about once a week when you use it. Lists and films come straight from your server, or through Plex's relay when there's no other way to it. `rimokon status`, `rimokon doctor` and the phone page never ask plex.tv.
+Signing in sends plex.tv a public key and an ID that Rimokon makes for this, and that it is Rimokon, in which version, on Linux or a Mac. It sends no name of yours and no name of your computer. Your account then lists Rimokon as a device. While you're signed in, Rimokon asks plex.tv for the list of your servers when you run `rimokon plex servers` or `rimokon plex use`, when it ties an app to a TV and when a server isn't where it was, and it renews its sign-in about once a week when you use it. Lists and films come straight from your server, or through Plex's relay when there's no other way to it. `rimokon status`, which the bar and the phone page ask all the time, and `rimokon doctor` never ask plex.tv.
 
 The sign-in and the keys of your servers stay in `~/.config/rimokon/keys/`. They're never printed, never in a log or on a command line, and no TV gets them.
 

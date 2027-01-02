@@ -5,6 +5,7 @@ package caster
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"runtime"
 	"slices"
@@ -206,4 +207,30 @@ func TestPlexPlayFromAServerOverHTTPS(t *testing.T) {
 	run := f.conversion(0)
 	_, _, film := f.mediaRequest(mediaPath(t, run[slices.Index(run, "-i")+1]), "127.0.0.1", "GET", 0)
 	mediaEqual(t, string(film), "the film")
+}
+
+// A server is called what its owner called it, often by a person's name. That's said to whoever asks, and not in the log: neither
+// by the command nor by the service, once the queue gets to the film.
+func TestPlexServerIsNamedInNoLog(t *testing.T) {
+	f := newPlexCast(t)
+	f.server.Say("/library/metadata/100", plexsim.Fault{Status: http.StatusUnauthorized})
+	f.fails("the server of the library home refuses the key that plex.tv has for it; try again in a few minutes, or sign in again with: rimokon plex login",
+		"play", "library:home:100")
+	f.play("library:home:31", "library:home:32")
+	f.server.Close()
+	const away = "Home doesn't answer, and plex.tv hasn't heard from it lately: is it on?"
+	f.ok("next")
+	f.until(object{"state": "error", "message": away})
+	f.fails(away, "play", "library:home:31")
+	logs := f.beamText() + f.daemonLog()
+	for _, name := range []string{"Home", "library home"} {
+		if strings.Contains(logs, name) {
+			t.Errorf("%q is in a log:\n%s", name, logs)
+		}
+	}
+	for said, n := range map[string]int{"the library's server refuses the key that plex.tv has for it": 1, "the Plex server doesn't answer": 2} {
+		if strings.Count(logs, said) < n {
+			t.Errorf("the logs say %q fewer than %d times:\n%s", said, n, logs)
+		}
+	}
 }
