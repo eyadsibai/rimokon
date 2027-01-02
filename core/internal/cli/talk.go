@@ -13,14 +13,10 @@ import (
 
 // talk is rimokon voice: the TV listens to what's said to this computer until Enter, or for half a minute at most
 // (#188). A terminal can't tell when a key is let go, unless it's asked to and can (rimokon remote).
-func (c *command) talk(ctx context.Context, args []string) int {
+func (c *command) talk(ctx context.Context) int {
 	t, ok := c.drv.(device.Talker)
 	if !ok {
-		return c.say(device.Unsupported("listen to what you say"))
-	}
-	if len(args) > 0 {
-		c.usage(c.voice().usage("voice"))
-		return 2
+		return c.cantDo("listen to what you say")
 	}
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)

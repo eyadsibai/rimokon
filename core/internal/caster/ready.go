@@ -30,6 +30,7 @@ type item struct {
 	fromStart        bool // asked to play from its start, whatever is remembered; until it has
 
 	hd           bool // a Cast device didn't play it above 1080p
+	converts     bool // a DLNA TV didn't play the music as it is
 	noApp        bool // nor did its YouTube app take it
 	afterMessage bool // only the automatic resume must leave a sleeping TV alone
 }
@@ -44,7 +45,7 @@ type prepared struct {
 	media   []Media     // or still to be relayed, for a link or a library's
 	page    *Page       // the address they're from
 	remote  string      // or fetched by the TV from a library's server: the address holds its token
-	mime    string      // the remote's
+	mime    string      // the remote's, or that of music in a file ("": what the file's name says)
 	app     string      // or a YouTube video, for the TV's YouTube app
 	subs    string      // a file in dir, or beside the video
 	dir     string      // its own files, removed with it
@@ -166,7 +167,10 @@ func (p *preparer) prepare(ctx context.Context, it item, link *found, t *tv, fro
 	if from < 0 {
 		resume = p.resumeAt(it)
 	}
-	target := Target{}
+	target := Target{WAV: t.lg}
+	if t.screen != nil {
+		target.TV = t.screen
+	}
 	if t.cast() {
 		if forApp(it, true) {
 			id := youtubeVideo(it.Src)
@@ -218,7 +222,7 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 		}
 		v = p.link(it, link, target, resume, encoder)
 	case computerSound:
-		v, err = p.computer(ctx)
+		v, err = p.computer(ctx, target)
 	default:
 		v, err = p.file(ctx, it, target, asked, resume, dir, encoder, note)
 	}
@@ -275,10 +279,17 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 		if !music && !it.Audio {
 			return nil, &Error{"not an audio-only file", "not an audio-only file"}
 		}
-		if it.Transcode || !music || !info.directMusic(it.Src) {
-			v.convert = asMP3(it.Src)
-		} else {
+		if music && !it.Transcode && !it.converts {
+			if info.directMusic(it.Src) {
+				v.mime = MIME(it.Src)
+			} else if target.TV != nil && info.mayBeListed(it.Src) {
+				v.mime = info.listedAs(it.Src, target.TV.plays(ctx))
+			}
+		}
+		if v.mime != "" {
 			v.file = it.Src
+		} else {
+			v.convert = target.sound(info.Duration, it.Src)
 		}
 		return v, nil
 	}
@@ -308,7 +319,7 @@ func (p *preparer) link(it item, l *found, target Target, resume int, encoder fu
 		resume = 0
 	}
 	if it.Audio {
-		c := asMP3()
+		c := target.sound(l.Duration.Float())
 		c.Live = l.Live
 		return &prepared{title: l.Title, length: l.Duration.Float(), resume: resume, convert: c, media: l.Media, page: l.page}
 	}
@@ -374,7 +385,7 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 	if found.Info != nil {
 		j.Info = *found.Info
 	}
-	r := Ready{Convert: asMP3()}
+	r := Ready{Convert: target.sound(found.Duration)}
 	if !it.Audio {
 		r = Prepare(j, target, encoder)
 	}

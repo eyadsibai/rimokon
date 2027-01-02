@@ -27,3 +27,4 @@ body:
     id: notes
     attributes:
       label: Notes
+      description: For a Samsung TV, [these checks](https://github.com/eyadsibai/rimokon/blob/main/docs/testing-on-a-real-tv.md#a-samsung-tv) say what to try and what to record.

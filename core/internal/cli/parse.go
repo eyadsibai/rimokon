@@ -39,7 +39,7 @@ const (
 	opYoutubeSearch
 	opSonos
 	opReceiver
-	// beam tv <command>: the TV's own, whatever speaker is linked (tv.go)
+	// rimokon tv <command>: the TV's own, whatever speaker is linked (parseTV)
 	opTVStatus
 	opTVDevmode
 	opTVApps
@@ -47,64 +47,12 @@ const (
 	opTVForeground
 	opTVScreen
 	opTVHost
-	opTVCast
 	opTVHelp
 	opTVUnknown
-	opToolStatus  // beam tv status: the TV's tool's own status (cectv: exit 1 when the TV isn't on)
-	opToolHelp    // beam tv, beam tv --help: the TV's tool's own help
-	opToolCommand // beam tv find|host|adb|...: the TV's tool's own commands (device.ToolCommander)
-	opTVPlaying   // beam tv playing and seek: what plays in the TV's own apps (device.Seeker)
+	opTVPlaying // what plays in the TV's own apps (device.Seeker)
 	opTVSeek
+	opOwnCommand // a command of this kind of TV alone: find, adb, ... (device.OwnCommander)
 )
-
-// toWrapper says whether the bash beam passed o to the TV's function ($TV): what it
-// didn't (apps --all, status --json, ...) the function never saw.
-func toWrapper(o op) bool {
-	switch o {
-	case opStatusJSON, opAppsAll, opDevmode, opYoutubeSearch:
-		return false
-	}
-	return true
-}
-
-// reachesTool says whether the bash beam runs o as the TV's tool's own command of the
-// same name (beam app x is cectv app x), so a tool that refused that command by name
-// (voice.refuses) is to be heard. Not beam's own: status --json, apps --all, devmode,
-// youtube search.
-func reachesTool(o op) bool {
-	switch o {
-	case opStatusJSON, opAppsAll, opDevmode, opYoutubeSearch, opShow, opNone:
-		return false
-	}
-	return true
-}
-
-// parseTool is the command Go does for beam tv <words> on a TV kind (the TV's
-// tool's command, run as that tool ran it, or the bash beam's function's for the kind),
-// or opNone: as the kind's own voice.parse has it, else these.
-func parseTool(kind string, words []string) (op, []string) {
-	if parse := voices[kind].parse; parse != nil {
-		return parse(words)
-	}
-	if len(words) == 0 {
-		return opToolHelp, nil
-	}
-	switch words[0] {
-	case "-h", "--help", "help":
-		return opToolHelp, nil
-	case "find", "host":
-		return opToolCommand, words
-	case "status":
-		return opToolStatus, words[1:]
-	case "hdmi":
-		return opInput, words[1:]
-	case "next", "prev":
-		return opMedia, words
-	case "apps", "devmode", "youtube":
-		return opNone, nil // the tool's own, not beam's
-	}
-	return parse(words)
-}
 
 // sleepTimer says whether off's arguments set or cancel a sleep timer (sleep.go).
 func sleepTimer(args []string) bool {
@@ -117,7 +65,7 @@ func parse(words []string) (op, []string) {
 		return opNone, nil
 	}
 	cmd, args := words[0], words[1:]
-	if cmd == "tv" { // beam tv on and off; any other beam tv <command> is the TV's tool's (parseTool)
+	if cmd == "tv" { // rimokon tv on and off; any other rimokon tv <command> is parseTV's
 		if !tvOnOff(words) {
 			return opNone, nil
 		}

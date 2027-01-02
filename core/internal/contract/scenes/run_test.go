@@ -80,6 +80,9 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 		{"cast pause\n--sonos=nowhere cast next\n", "2: no speaker called 'nowhere' (known: arc, den)"},
 		// after a TV's name on a line of its own run, the command is checked too
 		{"cast pause\n-t kitchen box pleh\n", "2: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)"},
+		// a word too many
+		{"cast pause\noff now\n", "2: usage: rimokon off [--in <time> | --cancel]"},
+		{"cast pause\n-t kitchen mute fish\n", "2: usage: rimokon mute"},
 	} {
 		path := scene(t, h, "movie", c.text)
 		h.Beam("movie").Want(1, "", "beam: "+path+":"+c.why+"; nothing in the scene ran\n")
@@ -91,6 +94,8 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 		"nothing in the scene ran\n")
 	logLine(t, h, `ERROR \[\d+\] scene: exit 1 in \S+: line 3 of the scene '…': unknown command or scene '…' `+
 		`\(rimokon --help, rimokon scenes\); nothing in the scene ran`)
+	path := scene(t, h, "movie", "cast pause\ninner now\n")
+	h.Beam("movie").Want(1, "", "beam: "+path+":2: the scene 'inner' takes no words after its name; nothing in the scene ran\n")
 	// past a TV's name, and a scene with a command's name that runs as one (youtube alone)
 	scene(t, h, "movie", "cast pause\n-t kitchen box inner\n")
 	h.Beam("movie").Want(1, "", "beam: "+inner+":3: unknown command or scene 'pleh' (rimokon --help, rimokon scenes); "+
@@ -106,7 +111,7 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 	h.Beam("movie").Want(1, "", "beam: "+h.Path("config/beam/scenes/movie")+":2: a quote that isn't closed; nothing in the scene ran\n")
 	logLine(t, h, `ERROR \[\d+\] scene: exit 1 in \S+: line 2 of the scene '…': a quote that isn't closed; nothing in the scene ran`)
 	// A scene that runs itself, read once: it's said before anything runs (TestARunThatGoesRound)
-	path := scene(t, h, "movie", "cast pause\nmovie\n")
+	path = scene(t, h, "movie", "cast pause\nmovie\n")
 	h.With("STUB_EXIT=4").Beam("movie").Want(1, "", "beam: "+path+":2: the scene 'movie' runs itself; nothing in the scene ran\n")
 	wantRan(t, h)
 }
@@ -193,10 +198,10 @@ func TestATVThatsNotThere(t *testing.T) {
 func TestUnknown(t *testing.T) {
 	h := newHome(t)
 	for _, args := range [][]string{{"pleh"}, {"pleh", "x"}, {"-t", "kitchen", "pleh"}, {"kitchen", "pleh"}} {
-		h.Beam(args...).Want(1, "", "beam: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)\n")
+		h.Beam(args...).Want(2, "", "beam: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)\n")
 	}
 
-	logLine(t, h, `ERROR \[\d+\] unknown: exit 1 in \S+: unknown command or scene '…' \(rimokon --help, rimokon scenes\)`)
+	logLine(t, h, `ERROR \[\d+\] unknown: exit 2 in \S+: unknown command or scene '…' \(rimokon --help, rimokon scenes\)`)
 }
 
 // A scene called youtube, from before that was a command: beam youtube alone runs it
@@ -232,7 +237,7 @@ func TestTheScenesTV(t *testing.T) {
 	h.File("config/beam/keys/lg1.lg-devmode-token", "abcdefgh1\n", 0o600)
 	scene(t, h, "renew", "devmode renew\n")
 	h.Beam("renew").WantMatch(1, `> beam devmode renew\n`, `(?s).*developer\.lge\.com.*`) // lg1's, not box's
-	h.Beam("-t", "box", "renew").Want(1, "> beam devmode renew\n", "beam: devmode is for LG webOS TVs only\n")
+	h.Beam("-t", "box", "renew").Want(2, "> beam devmode renew\n", "beam: the box (dlna) can't use LG's Developer Mode\n")
 
 }
 
@@ -323,7 +328,7 @@ func TestASceneTVOfOnesOwn(t *testing.T) {
 	h.File("config/beam/keys/lg1.lg-devmode-token", "abcdefgh1\n", 0o600)
 	h.File("config/beam/keys/lg2.lg-devmode-token", "defghijk2\n", 0o600)
 	// lg2's alone; the number is the system's (111 on Linux, 61 on macOS)
-	lg2 := fmt.Sprintf("lgtv: couldn't reach developer.lge.com (<urlopen error [Errno %d] Connection refused>)\n", int(syscall.ECONNREFUSED))
+	lg2 := fmt.Sprintf("beam: couldn't reach developer.lge.com (<urlopen error [Errno %d] Connection refused>)\n", int(syscall.ECONNREFUSED))
 	h.Beam("-t", "lg2", "devmode", "renew").Want(1, "", lg2)
 	h.With("BEAM_SCENE_TV=").Beam("-t", "lg2", "devmode", "renew").Want(1, "", lg2)
 }

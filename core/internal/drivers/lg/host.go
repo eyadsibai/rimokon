@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/previous"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -26,7 +27,7 @@ const mdnsName = "LGwebOSTV.local"
 // debug is a timing line on stderr with LGTV_DEBUG=1.
 func debug(msg string) {
 	if v := os.Getenv("LGTV_DEBUG"); v != "" && v != "0" {
-		fmt.Fprintf(os.Stderr, "lgtv debug: %s\n", msg)
+		fmt.Fprintf(os.Stderr, "%s debug: %s\n", naming.Command(), msg)
 	}
 }
 

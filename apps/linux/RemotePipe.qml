@@ -115,6 +115,7 @@ Process {
     else { connected = false; remote.typing.invalidateTyping(); svc.clearBarVolume() }
   }
   onExited: function(code) {
+    if (!remote.visible) return   // closed, and it was asked to end
     if (pipe.forTarget !== svc.target || remote.speakerMode) {
       restarting = false
       if (live) pipe.running = true

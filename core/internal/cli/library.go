@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
@@ -91,7 +92,7 @@ func (b *beam) library(args []string) int {
 			fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), text)
 		}
 		b.logErr = cmp.Or(b.logErr, library.LogText(err))
-		return 1
+		return exitcode.Of(err)
 	}
 	return 0
 }
@@ -212,7 +213,7 @@ func readLine(ctx context.Context, from io.Reader) (string, error) {
 
 // unknownOption names an option library doesn't have.
 func unknownOption(o string) error {
-	return fmt.Errorf("unknown option %s (rimokon library --help)", py.Repr(o))
+	return exitcode.Wrong("unknown option %s (rimokon library --help)", py.Repr(o))
 }
 
 func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
@@ -240,7 +241,7 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 		}
 	}
 	if !config.IsName(l.Name) {
-		return fmt.Errorf("a library's name is lowercase letters, digits and _, not %s", py.Repr(l.Name))
+		return exitcode.Wrong("a library's name is lowercase letters, digits and _, not %s", py.Repr(l.Name))
 	}
 	if err := config.LibraryEditable(l.Name); err != nil { // before asking for anything
 		return err
@@ -426,7 +427,7 @@ func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) err
 		case a == "--limit" && len(args) > 1:
 			n, ok := py.Int(args[1])
 			if !ok {
-				return errors.New("--limit takes a number")
+				return exitcode.Wrong("--limit takes a number")
 			}
 			limit, args = 200, args[1:]
 			if n.IsInt64() || n.Sign() < 0 {

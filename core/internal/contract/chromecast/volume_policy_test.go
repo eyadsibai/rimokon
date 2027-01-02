@@ -19,7 +19,7 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `)
 	h.Beam("vol", "26").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.wantVolume(30, false)
-	h.Beam("vol", "down").Want(0, "25\n", "")
+	h.Beam("vol", "down").Want(0, "", "")
 	h.Beam("vol", "up").WantMatch(1, "^$", ".*volume limit is 25 right now.*\n")
 	h.wantVolume(25, false)
 	h.sim.Set(map[string]any{"volume": 35, "muted": true})

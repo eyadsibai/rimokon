@@ -288,7 +288,7 @@ func TestVoice_ATVThatDoesntListen(t *testing.T) {
 
 func TestVoice_TakesNoWords(t *testing.T) {
 	h := newListener(t, "pw-record")
-	h.Beam("voice", "play", "music").Want(2, "", errf("usage: rimokon tv voice   (then talk. Enter ends it)"))
+	h.Beam("voice", "play", "music").Want(2, "", errf("usage: rimokon voice   (then talk. Enter ends it)"))
 	if h.state().Connections != 0 || h.recorded() != nil {
 		t.Error("it talked to the TV all the same")
 	}
@@ -486,7 +486,7 @@ func TestPipe_VoiceEndsByItself(t *testing.T) {
 			h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
 			want := ""
 			if c.why != "" {
-				want = "androidtv pipe: voice: " + c.why + "\n"
+				want = "beam pipe: voice: " + c.why + "\n"
 			}
 			if e := p.finish(); e != want {
 				t.Errorf("stderr %q, want %q", e, want)
@@ -539,7 +539,7 @@ func TestPipe_VoiceWithoutARecorder(t *testing.T) {
 	p.expect(readyToListen, active, onLauncher)
 	p.send("hold VOICE")
 	p.expect(talkedOut)
-	if e, want := p.finish(), "androidtv pipe: voice: "+noRecorder(); e != want+"\n" {
+	if e, want := p.finish(), "beam pipe: voice: "+noRecorder(); e != want+"\n" {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys()
@@ -684,7 +684,7 @@ func TestPipe_NoKeyForVoice(t *testing.T) {
 	p := h.started()
 	p.send("hold VOICE", "release VOICE", "key VOICE", "key HOME")
 	h.Until("the next key", func() bool { return len(h.keys()) > 0 })
-	if e, want := p.finish(), "androidtv pipe: hold: unknown key\nandroidtv pipe: key: unknown key 'VOICE'\n"; e != want {
+	if e, want := p.finish(), "beam pipe: hold: unknown key\nbeam pipe: key: unknown key 'VOICE'\n"; e != want {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys("HOME")

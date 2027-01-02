@@ -170,7 +170,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = remote: a remote in this terminal
   rimokon remote              a remote in this terminal: arrows, OK, back, home, volume,
                               typing where the TV takes it, and on LG its pointer (q quits)
-                              Roku and Android TV hold in Kitty or a terminal with Kitty key-up events:
+                              Android TV and Samsung hold in Kitty or a terminal with Kitty key-up events:
                               RIMOKON_REMOTE_KEY_EVENTS=1 rimokon remote
                               Other terminals keep single taps.
   rimokon remote --window [--toggle]

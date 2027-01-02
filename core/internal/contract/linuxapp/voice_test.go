@@ -54,7 +54,7 @@ func (s *talker) says(how string) { s.t.Helper(); s.eyes.says("tv", `{"talk":"`+
 // fails has the pipe say what went wrong, and is what the remote makes of it.
 func (s *talker) fails(why string) string {
 	s.t.Helper()
-	s.eyes.says("why", "androidtv pipe: voice: "+why)
+	s.eyes.says("why", "rimokon pipe: voice: "+why)
 	return strings.Replace(s.word("remote.talk.failed"), "%1", why, 1)
 }
 

@@ -74,7 +74,7 @@ var features = []feature{
 		say{"rimokon cast movie.mkv", "Play files, folders and web links, with subtitles. What the TV can't play is converted."}, say{Text: "Play your files or web links on it."}},
 	{"window", "Linux remote", "window", func(k device.Kind) Answer { return when(k.QuickPipe) },
 		say{"rimokon remote --window", "The remote in a window, on Linux with Quickshell."}, say{Text: "Use the remote window on Linux."}},
-	{"shot", "Screenshots", "shot", func(k device.Kind) Answer { return when(k.DevMode || k.NetworkDebugging) }, // the test asks the drivers
+	{"shot", "Screenshots", "shot", func(k device.Kind) Answer { return when(k.Screenshots) },
 		say{"rimokon shot", "Save a picture of what's on the TV. Protected video shows black. `rimokon peek` follows the screen in a window, with `mpv`."}, say{Text: "Show the TV's screen on your computer."}},
 	{"playing", "What’s playing", "playing", func(k device.Kind) Answer {
 		if k.YouTubeSearch {
@@ -143,8 +143,8 @@ var pages = []page{
 		Title:  "Samsung TV: control it from Linux or a Mac",
 		About:  "What Rimokon does with a Samsung Tizen TV from Linux or a Mac: which models, what to switch on, how to pair it, and what it can't do.",
 		Works:  "Samsung TVs with Tizen, from 2016 or newer. An older one gets no remote, but it may still take casts, like [other TVs with DLNA](page:dlna).",
-		Tested: "Tested with a simulator of Samsung's remote control, not yet on a real TV.",
-		Switch: []say{{"Power On with Mobile", "In General > Network > Expert Settings. Rimokon needs it to turn the TV on."}},
+		Tested: "Tested with a simulator of Samsung's remote control, not yet on a real TV. [What to try on yours](docs:testing-on-a-real-tv.md#a-samsung-tv)",
+		Switch: []say{{"Power On with Mobile", "In General or Connection > Network > Expert Settings. Rimokon needs it to turn the TV on."}},
 		Pair:   []string{sameNetwork, runSetup, "The TV asks whether to allow “Beam”, Rimokon's old name. Allow it within 45 seconds.", tryIt},
 		Paired: "Rimokon keeps the TV's token on your computer, so the TV asks only once.",
 		says: map[string]say{
@@ -153,7 +153,7 @@ var pages = []page{
 			"cast":   {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."}},
 		also: []say{{"rimokon key --hold 1s right", "Hold a key down, for up to 30 seconds."}},
 		Problems: []say{
-			{"The TV doesn't ask", "Open Settings > General > External Device Manager > Device Connect Manager > Device List on the TV and remove Beam. Then run `rimokon pair`."},
+			{"The TV doesn't ask", "Open Settings > General or Connection > External Device Manager > Device Connect Manager > Device List on the TV and remove Beam. Then run `rimokon pair`."},
 			{"The TV doesn't turn on", "Check Power On with Mobile, above. Rimokon also needs the TV's MAC address, which `rimokon setup` saves while the TV is on."},
 			{"“another device answers at the TV's address”", "Another TV has the address now, and yours wasn't found. Turn yours on and run `rimokon setup`."}}},
 

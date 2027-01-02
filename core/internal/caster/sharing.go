@@ -41,6 +41,7 @@ type sharing struct {
 	cancel   context.CancelFunc // ends ffmpeg
 	done     bool
 	failed   bool // ffmpeg didn't get to the end of the video
+	cut      bool // the stream was full before the sound was over (errCut)
 	killed   bool
 	paused   bool
 }
@@ -106,8 +107,15 @@ func (s *sharing) run(ctx context.Context) {
 	close(beat)
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.done, s.failed = true, err != nil
+	s.cut = err == errCut
+	s.done, s.failed = true, err != nil && !s.cut
 	s.changed.Broadcast()
+}
+
+func (s *sharing) isCut() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.cut
 }
 
 // Write takes what ffmpeg made, once there's room for it.
@@ -193,7 +201,7 @@ func (s *sharing) read(ctx context.Context, r *reader, to io.Writer) {
 		}
 		n := copy(chunk, s.buf[r.pos-s.base:])
 		if n == 0 { // ffmpeg is done, and it has it all
-			s.finished[r.from] = s.finished[r.from] || !s.failed
+			s.finished[r.from] = s.finished[r.from] || !s.failed && !s.cut
 			s.mu.Unlock()
 			return
 		}
