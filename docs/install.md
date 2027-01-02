@@ -62,8 +62,6 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 
 The AUR package lists the optional ones as optional dependencies; with Homebrew or Nix, install the ones you want alongside. FFmpeg remains a default dependency in Homebrew, AUR and Nix. Some distributions, including Arch, may bring Python through FFmpeg’s other dependencies.
 
-**Updating or rolling back on Omarchy:** When you upgrade from a release whose menu entries use jq, keep jq installed until each affected user has run `rimokon menu install` as their normal user. This writes the TV menu again and removes the jq requirement. If you roll back to an older release, reinstall jq (`sudo pacman -S --needed jq`) and run `rimokon menu install` with that release as your normal user to restore its predicates.
-
 On Arch / Omarchy:
 
 ```sh
@@ -297,10 +295,10 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
    - **The `.deb` or `.rpm`:** [install the new one](#ubuntu-debian-fedora) over it.
    - **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. If you have `rimokon` there already: `nix profile upgrade rimokon`. In your own flake, change the input's address to that one, and the package `beam-tv` to `rimokon`.
    - **`install.sh`:** in your checkout, run `./install.sh --uninstall` before anything else, so that no old link stays. Then `git remote set-url origin https://github.com/eyadsibai/rimokon.git`, `git pull` and `./install.sh`.
-3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, every other command stops and tells you to do this.
+3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, other commands stop and tell you to do this.
 4. **Run `rimokon doctor`.** It checks your setup. It also tells you if a systemd unit of your own, or Omarchy's menu, still runs an old command.
 
-**In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names. While a variable is set by its old name, every command stops and says the new one.
+**In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names. While a variable is set by its old name, commands stop and say the new one.
 
 | Before | Now |
 |---|---|
