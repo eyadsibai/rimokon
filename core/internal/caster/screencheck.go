@@ -105,6 +105,9 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 		}
 		var owned device.OwnedVideo
 		ours := func(ctx context.Context) (bool, error) {
+			if owned == nil {
+				return false, errScreenUncertain
+			}
 			err := owned.Check(ctx)
 			if errors.Is(err, castv2.ErrOwnedMediaReplaced) {
 				return false, nil
@@ -146,6 +149,9 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 			},
 			owns: ours,
 			stop: func(ctx context.Context) error {
+				if owned == nil {
+					return errScreenUncertain
+				}
 				err := owned.Control(ctx, "stop")
 				switch {
 				case errors.Is(err, castv2.ErrOwnedMediaReplaced):

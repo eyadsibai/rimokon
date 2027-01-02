@@ -129,7 +129,7 @@ func ParseSpeaker(value string) *Dict {
 	if k, ok := SpeakerKinds[kind]; ok {
 		kind = k
 	}
-	spk.Set("kind", kind) // "" when there's none, as Python's spk.get("kind", "")
+	spk.Set("kind", kind) // An empty string when no kind was given.
 	return spk
 }
 
@@ -219,11 +219,11 @@ func SlugInfo(text string) (name string, folded, dropped, truncated bool) {
 	return full, folded, dropped, false
 }
 
-// LookupError is tvcommon's LookupError: a name that isn't there. With What, it's "no <What>
-// called <Name> (<Why>)"; without, Text says it all.
+// LookupError reports a name that did not match. With What it says "no <What> called
+// <Name> (<Why>)". Without What it uses Text alone.
 type LookupError struct {
 	What string // TV or speaker
-	Name string // the word given, quoted as Python's repr quotes it
+	Name string // the name as typed, in quotes
 	Why  string // "known: ..." or "several match: ..."
 	Text string
 }
@@ -301,8 +301,7 @@ func exactDevice(name string, names []string, devices map[string]*Dict, what str
 	return nil, LookupError{What: what, Name: py.Repr(name), Why: "known: " + known}
 }
 
-// TVNamed is the TV word names, exactly or by a unique prefix (beam bedroom vol 20, beam
-// bed off); false when it names none. Unlike ResolveTV, a kind doesn't count: only names.
+// TVNamed finds a configured TV by exact name or unique prefix. Only names count.
 func TVNamed(word string, s *Dict) (string, bool) {
 	names, _ := TVs(s)
 	name, err := Pick(word, names, "TV")
@@ -407,9 +406,8 @@ func SpeakerIsAddress(want string) bool {
 	return err == nil && isAddr
 }
 
-// speakerAddress is tvcommon.speaker_address: want as an address (-s 192.168.1.41,
-// -s den.local), kind "" then, or as kind:address (-s heos:192.168.1.41). isAddr is
-// false when it's neither (a name, then); err when a kind's address isn't a host.
+// speakerAddress accepts a host alone or kind:host. A plain host leaves kind empty.
+// A name sets isAddr to false. An invalid host after a kind gives an error.
 func speakerAddress(want string) (kind, host string, isAddr bool, err error) {
 	k, h, colon := strings.Cut(want, ":")
 	if colon {
@@ -430,7 +428,7 @@ func speakerAddress(want string) (kind, host string, isAddr bool, err error) {
 	return "", "", false, nil
 }
 
-// isHostname is re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})", s).
+// isHostname accepts up to 253 ASCII letters, digits, dots and hyphens. It must start with a letter or digit.
 func isHostname(s string) bool {
 	if len(s) == 0 || len(s) > 253 {
 		return false
@@ -445,7 +443,7 @@ func isHostname(s string) bool {
 	return true
 }
 
-// looksLikeAddress is re.fullmatch(r"[\d.]+|[\w.-]+\.local", s).
+// looksLikeAddress recognizes a string of decimal digits and dots or a local name ending in .local.
 func looksLikeAddress(s string) bool {
 	digits := true
 	for _, r := range s {

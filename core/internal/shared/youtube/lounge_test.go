@@ -31,7 +31,7 @@ func TestEventsJoinPiecesSplitOverLines(t *testing.T) {
 }
 
 func TestUUIDs(t *testing.T) {
-	// uuid.uuid5(uuid.NAMESPACE_DNS, "host.lgtv"), as Python makes it
+	// The same TV host must always give the same UUID in the DNS namespace.
 	if got, want := UUID5DNS("host.lgtv"), "33d49976-69e3-5e38-8747-ca4d34d05f11"; got != want {
 		t.Errorf("UUID5DNS = %q", got)
 	}
@@ -93,7 +93,7 @@ func TestPlayOn(t *testing.T) {
 	if got := told(); !ok || err != nil || !slices.Equal(got, []string{"dQw4w9WgXcQ"}) {
 		t.Errorf("PlayOn: %v %v, told %q", ok, err, got)
 	}
-	// a lounge that isn't there: urllib's words, never the link
+	// A missing lounge must give an error without the link.
 	Lounge = "http://127.0.0.1:9/api/lounge"
 	_, _, err = Bind(ctx, "screen-1", "", "")
 	if _, told := PlayOn(ctx, NewLink(q, nil), "dQw4w9WgXcQ", 0, func() error { return nil }); told == nil || err == nil || told.Error() != err.Error() ||

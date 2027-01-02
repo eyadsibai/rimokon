@@ -12,9 +12,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// keys are the CEC user control codes (CEC_USER_CONTROL_CODE_* in libcec's
-// include/cectypes.h, from the HDMI-CEC specification's <User Control Pressed> operands)
-// for the key names the other TVs take, as cectv's KEYS.
+// keys maps remote key names to HDMI-CEC User Control Pressed codes. See CEC_USER_CONTROL_CODE_* in
+// libcec's include/cectypes.h.
 var keys = map[string]int{
 	"ENTER": 0x00, "OK": 0x00, "SELECT": 0x00,
 	"UP": 0x01, "DOWN": 0x02, "LEFT": 0x03, "RIGHT": 0x04,
@@ -42,19 +41,18 @@ var keys = map[string]int{
 // voldown and mute.
 var audioKeys = map[string]string{"VOLUMEUP": "volup", "VOLUMEDOWN": "voldown", "MUTE": "mute"}
 
-// mediaKeys are beam's media verbs as keys.
+// mediaKeys maps playback commands to key names.
 var mediaKeys = map[string]string{"play": "PLAY", "pause": "PAUSE", "stop": "STOP", "ff": "FF", "rew": "REW",
 	"next": "NEXT", "prev": "PREV"}
 
 var rawCode = lazy.Pattern(`^0X[0-9A-F]{1,2}$`)
 
-// keyName is a key's name as cectv looks it up: name.strip().upper().replace("_", "").
+// keyName ignores surrounding whitespace, case and underscores.
 func keyName(name string) string {
 	return strings.ReplaceAll(upper(textfmt.Strip(name)), "_", "")
 }
 
-// upper is Python's str.upper(): unicode.ToUpper, and the letters that become two (ß is
-// SS, ﬀ is FF), so a name cectv took, Go takes.
+// upper expands letters such as ß to SS and ﬀ to FF. unicode.ToUpper handles only one rune at a time.
 func upper(s string) string {
 	var b strings.Builder
 	for _, r := range s {

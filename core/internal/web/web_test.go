@@ -668,3 +668,31 @@ func TestShowTapDoesNotWaitForASlowTVStatus(t *testing.T) {
 		t.Error("used the old button after switching TV")
 	}
 }
+
+// Listing guest links should never adopt or change the mode of an unrelated file.
+func TestSavedTokenLeavesLinkTargetAlone(t *testing.T) {
+	newFake(t)
+	if err := os.MkdirAll(config.StateDir(), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "unrelated")
+	if err := os.WriteFile(target, []byte("an unrelated executable file\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(target, tokenPath()); err != nil {
+		t.Fatal(err)
+	}
+	if SavedToken() != "" {
+		t.Error("accepted the link as the owner key")
+	}
+	st, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0o700 {
+		t.Errorf("link target now has mode %o", st.Mode().Perm())
+	}
+}

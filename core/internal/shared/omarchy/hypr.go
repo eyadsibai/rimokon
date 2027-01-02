@@ -255,8 +255,8 @@ func (h Hypr) Write(windows bool, keys []Key) (kept string, err error) {
 		}
 	}
 	if h.Edited {
-		kept = h.File + ".old"
-		if err := os.WriteFile(kept, []byte(h.text), 0o644); err != nil {
+		kept, err = h.keepEdits()
+		if err != nil {
 			return "", err
 		}
 	}
@@ -372,4 +372,30 @@ func Replace(file, text string) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), file)
+}
+
+// keepEdits chooses a fresh name for each save. An old backup can be a link
+// or the only copy of an earlier edit.
+func (h Hypr) keepEdits() (string, error) {
+	base := h.File + ".old"
+	name := base
+	for n := 1; ; n++ {
+		f, err := os.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if errors.Is(err, fs.ErrExist) {
+			name = fmt.Sprintf("%s.%d", base, n)
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, err = f.WriteString(h.text)
+		if closeErr := f.Close(); err == nil {
+			err = closeErr
+		}
+		if err != nil {
+			os.Remove(name)
+			return "", err
+		}
+		return name, nil
+	}
 }

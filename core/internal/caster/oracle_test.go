@@ -16,11 +16,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// What Go decides is compared with what the Python `cast` did, on a wide table of videos. Its
-// answers are in testdata/golden.json, taken from it while it was here: every one of the small
-// tables, and of the big one a sample and a checksum of the whole. RIMOKON_GOLDEN=write writes Go's
-// own there, so that a change made on purpose shows in the file's diff. The file says whose they
-// are.
+// testdata/golden.json records the expected choices for each video. Small tables are stored in full.
+// The large table has a sample and a checksum of all its answers. Set RIMOKON_GOLDEN=write to review a
+// deliberate change in the diff.
 
 type answers = map[string][]json.RawMessage
 
@@ -313,7 +311,7 @@ func rewrite() bool { return os.Getenv("RIMOKON_GOLDEN") == "write" }
 // golden is the file: each small table's answers; of the videos, one in sampleEvery, and the
 // SHA-256 of all of them, a line each.
 type golden struct {
-	By     string              `json:"by"` // who answered: byPython or byGo
+	By     string              `json:"by"` // which implementation produced the fixture
 	Tables map[string][]string `json:"tables"`
 	Videos int                 `json:"videos"`
 	Sample []string            `json:"sample"`
@@ -446,8 +444,8 @@ func commands(r Ready, inputs []string) obj {
 		"args": [][]string{asPython(r.Convert.Args(0, false)), asPython(r.Convert.Args(90.5, false)), asPython(r.Convert.Args(0, true))}}
 }
 
-// asPython is ffmpeg's arguments without the one thing the Python cast doesn't say: what a link
-// may be read by (TestWhatFFmpegMayRead).
+// The fixture predates the ffmpeg protocol restriction, which has its own test. Leave it out of this
+// comparison.
 func asPython(args []string) []string {
 	out := slices.Clone(args)
 	for i := 0; i < len(out); i++ {
