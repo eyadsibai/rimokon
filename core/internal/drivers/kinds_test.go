@@ -75,6 +75,7 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 			}
 		}
 		_, video := drv.(device.YouTubePlayer)
+		_, account := drv.(device.AccountChooser)
 		_, message := drv.(device.Notifier)
 		_, alert := drv.(device.Alerter)
 		_, devMode := drv.(device.DevModer)
@@ -82,7 +83,8 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		_, seeks := drv.(device.Seeker)
 		commander, own := drv.(device.OwnCommander)
 		for what, is := range map[string][2]bool{
-			"YouTube": {about.YouTube, video}, "Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
+			"YouTube": {about.YouTube, video}, "YouTubeAccounts": {about.YouTubeAccounts, account},
+			"Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
 			"DevMode": {about.DevMode, devMode}, "NetworkDebugging": {about.NetworkDebugging, debugged},
 			"Seeks": {about.Seeks, seeks}, "Commands": {len(about.Commands) > 0, own},
 		} {

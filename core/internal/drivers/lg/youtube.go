@@ -125,6 +125,13 @@ var (
 	launched   = map[string]time.Time{}
 )
 
+// justLaunched says whether this process launched the app on host over DIAL moments ago.
+func justLaunched(host string) bool {
+	launchedMu.Lock()
+	defer launchedMu.Unlock()
+	return time.Since(launched[host]) < 30*time.Second
+}
+
 // youtubeScreen starts the YouTube app if needed and returns its lounge screen id. It
 // gives up after about wait in all, the requests' own timeouts included, or when ctx ends.
 func youtubeScreen(ctx context.Context, host string, wait time.Duration) (string, error) {

@@ -74,21 +74,24 @@ func (d *Driver) playYouTube(ctx context.Context, vid string, start int, say fun
 }
 
 // youtubeWait is a video on its way to the TV's YouTube app. Just after it starts, or while it asks
-// who's watching, the app doesn't play it, or doesn't say so. Only the people there can choose an
-// account, and Rimokon presses no key for them (#152): it says so, and tells the app again until
-// the video plays, as long as there's still someone to tell.
+// who's watching, the app doesn't play it, or doesn't say so. The people there choose an account, and
+// Rimokon presses no key for them (#152), unless the TV's youtube_account says which
+// (youtube_account.go). It says that it waits, and tells the app again until the video plays, as long as
+// there's still someone to tell.
 type youtubeWait struct {
 	d    *Driver
 	host string
 	say  func(string)
 	turn youtubeTurn
 
-	said     bool      // that it waits
-	tried    time.Time // the first link to the app
-	linked   bool      // there was one
-	unlinked error     // why the last wasn't made
-	shown    bool      // YouTube was on the screen
-	missed   error     // why there was nobody to tell, at the last look
+	looked   bool         // whether the TV asks who's watching, for its youtube_account
+	theirs   accountError // why an account is theirs to choose all the same
+	said     bool         // that it waits
+	tried    time.Time    // the first link to the app
+	linked   bool         // there was one
+	unlinked error        // why the last wasn't made
+	shown    bool         // YouTube was on the screen
+	missed   error        // why there was nobody to tell, at the last look
 }
 
 // play has the app play vid from start (seconds), and ends once it does, or says why it didn't.
@@ -148,13 +151,17 @@ func (w *youtubeWait) tell(ctx context.Context, screen, vid string, start int) (
 		return false, nil
 	}
 	w.linked, w.unlinked = true, nil
+	app := youtube.NewLink(q, opening)
+	if w.chooseAccount(ctx, app, justLaunched(w.host)); w.turn.passed() { // it may have taken a while
+		return false, errYTAnother
+	}
 	link, end := context.WithCancelCause(ctx)
 	watched := make(chan struct{})
 	go func() {
 		defer close(watched)
 		w.watch(link, end)
 	}()
-	played, err := youtube.PlayOn(link, youtube.NewLink(q, opening), vid, start, w.again)
+	played, err := youtube.PlayOn(link, app, vid, start, w.again)
 	end(nil)
 	<-watched
 	var why youtubeError
@@ -170,10 +177,20 @@ func (w *youtubeWait) again() error {
 		return errYTAnother
 	}
 	if !w.said {
-		w.said = true
-		w.say(youtube.Waiting)
+		w.waits()
 	}
 	return nil
+}
+
+// waits says that the video waits, and why no account was chosen for the people at the TV if the TV's settings
+// name one.
+func (w *youtubeWait) waits() {
+	w.said = true
+	if w.theirs != "" {
+		w.say(string(w.theirs) + "; " + youtube.Waiting)
+		return
+	}
+	w.say(youtube.Waiting)
 }
 
 // watch looks at the TV now and then while the app is linked to, and ends the link with why once
@@ -185,6 +202,7 @@ func (w *youtubeWait) watch(link context.Context, end context.CancelCauseFunc) {
 			end(err)
 			return
 		}
+		w.notice(link)
 	}
 }
 

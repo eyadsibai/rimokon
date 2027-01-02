@@ -1,0 +1,487 @@
+package lg
+
+import (
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
+)
+
+// ---------- youtube_account: the answer to YouTube's question of who's watching ----------
+//
+// The setting says which account to choose: 1 is the first from the left, "guest" the button under them. It's done
+// before the video is told, as one was once heard behind the question (#149), and a key is pressed only right after
+// twice: two screenshots in a row have the question for certain (youtube_question.go), and between them YouTube
+// said that it plays nothing (nothingPlays, #152). In a video the same keys would wind it and pause it. Whenever
+// something is in doubt no more keys are pressed, and the people at the TV choose, as they do without the setting.
+
+// How long things may take on the TV (the tests shorten them).
+var (
+	askLoads   = 5 * time.Second        // a YouTube that was just started may ask so much later,
+	askAppears = 2 * time.Second        // and one that was there already
+	askEvery   = 300 * time.Millisecond // between two looks
+	// A real LG had the ring on its new place within a second. Where the sign changes, to YouTube Kids', it's later
+	keyShows = 4 * time.Second
+	// All of it, another command's turn before it included: after that there's still time for the people there to choose
+	askMost = 45 * time.Second
+)
+
+// accountError is why no account was chosen, for a person: what it's put in front of says that the video waits.
+type accountError string
+
+func (e accountError) Error() string { return string(e) }
+
+const (
+	errAccountPlays    = accountError("something plays on the TV already, so no account was chosen")
+	errAccountSilent   = accountError("YouTube on the TV didn't say whether something plays, so no account was chosen")
+	errAccountOdd      = accountError("YouTube on the TV didn't do what was expected, so no account was chosen")
+	errAccountUnseen   = accountError("the TV gives no screenshot, so Rimokon can't choose an account")
+	errAccountKeys     = accountError("the TV refuses keys from this computer, so no account was chosen")
+	errAccountSlow     = accountError("the TV took too long, so no account was chosen")
+	errAccountUnpaired = accountError("youtube_account needs this computer paired with the TV (rimokon pair)")
+)
+
+// errNotAsked is a TV that doesn't ask, or doesn't any more.
+var errNotAsked = errors.New("the TV doesn't ask")
+
+// chooser is one go at the question on a TV.
+type chooser struct {
+	tv      *session
+	link    *youtube.Link // to the app, which is heard meanwhile
+	account string        // the setting
+	passed  func() bool   // something else was asked for since
+
+	asked bool // it was there
+}
+
+// nothingPlays is nil when it's sure that nothing plays: YouTube on the TV says so, asked now. This is the only
+// place that says so (#152).
+func (a *chooser) nothingPlays(ctx context.Context) error {
+	plays, err := a.link.Plays(ctx)
+	switch {
+	case errors.Is(err, youtube.ErrSilent):
+		return errAccountSilent
+	case err != nil:
+		return err
+	case plays:
+		return errAccountPlays
+	}
+	return nil
+}
+
+// ----- choosing, as a part of playing a video -----
+
+// chooseAccount chooses the account that the TV's settings name, if YouTube asks who's watching. loading is an
+// app that was just started, and may ask later. What's in the way is said with the hint, and left to the people at
+// the TV. Once is enough: asked again, they went back, say from an account that wants a code.
+func (w *youtubeWait) chooseAccount(ctx context.Context, link *youtube.Link, loading bool) {
+	if w.d.conf.account == "" || w.d.conf.elsewhere() || w.looked {
+		return
+	}
+	w.looked = true
+	in, cancel := context.WithTimeout(ctx, youtube.Paced(askMost))
+	defer cancel()
+	asked, err := w.answer(in, link, loading)
+	if err != nil && asked && in.Err() != nil && ctx.Err() == nil {
+		err = errAccountSlow
+	}
+	switch {
+	case err == nil:
+		w.say("chose " + config.AccountWords(w.d.conf.account) + " in YouTube on the TV")
+	case errors.As(err, &w.theirs):
+		if asked { // else it's said if the video waits
+			w.waits()
+		}
+	case !errors.Is(err, errNotAsked):
+		debug(fmt.Sprintf("couldn't choose an account: %v", err))
+	}
+}
+
+// answer does it, and says whether the TV asked.
+func (w *youtubeWait) answer(ctx context.Context, link *youtube.Link, loading bool) (asked bool, err error) {
+	// Another command may be at it. Once it's done the question has gone, or the ring is somewhere else
+	unlock, err := config.LockState(ctx, accountLock(w.host))
+	if err != nil {
+		return false, err
+	}
+	defer unlock()
+	s, err := w.open(ctx)
+	if errors.Is(err, device.ErrNotPaired) {
+		return false, errAccountUnpaired
+	} else if err != nil {
+		return false, err
+	}
+	defer s.Close()
+	a := chooser{tv: s, link: link, account: w.d.conf.account, passed: w.turn.passed}
+	err = a.choose(ctx, loading)
+	return a.asked, err
+}
+
+func accountLock(host string) string {
+	return fmt.Sprintf("lg-account-%x.lock", sha256.Sum256([]byte(host)))
+}
+
+// open is a session with the TV, which it never pairs for. Without youtube_account nobody asked for one, so the TV
+// must have taken this computer's key lately: for one that it has forgotten it shows its prompt (peekTV).
+func (w *youtubeWait) open(ctx context.Context) (*session, error) {
+	if w.d.conf.account == "" {
+		if key, err := w.d.conf.keyFile(); err != nil || !keyRecentlyTaken(key, w.host) {
+			return nil, device.ErrNotPaired
+		}
+	}
+	s, err := w.d.connectAt(ctx, w.host, device.PairNever)
+	if err != nil {
+		return nil, err
+	}
+	return s.(*session), nil
+}
+
+// ----- the keys -----
+
+// choose finds the question, goes to the account, or to the button for a guest, and presses OK on it.
+func (a *chooser) choose(ctx context.Context, loading bool) error {
+	if err := a.inFront(ctx); err != nil {
+		return err
+	}
+	hearing, stop := context.WithCancel(ctx)
+	heard := make(chan struct{})
+	go func() {
+		defer close(heard)
+		a.link.Listen(hearing)
+	}()
+	defer func() {
+		stop()
+		<-heard
+	}()
+	q, err := a.find(ctx, loading)
+	if err != nil {
+		return err
+	}
+	if a.account == config.Guest {
+		if err := a.toGuest(ctx, q); err != nil {
+			return err
+		}
+		return a.enter(ctx, func(shot *image.Shot) bool { _, still := q.below(shot); return still })
+	}
+	want, err := strconv.Atoi(a.account)
+	if err != nil {
+		return err
+	}
+	if q, err = a.toFirst(ctx, q); err != nil {
+		return err
+	}
+	if err := a.toAccount(ctx, q, want); err != nil {
+		return err
+	}
+	return a.enter(ctx, func(shot *image.Shot) bool { _, still := readQuestion(shot); return still })
+}
+
+// most is more than YouTube's row has: what goes on for longer isn't understood.
+const most = 20
+
+// toFirst goes to the first account.
+func (a *chooser) toFirst(ctx context.Context, q question) (question, error) {
+	for range most {
+		if q.left == empty {
+			return q, nil
+		}
+		next, moved, err := a.step(ctx, q, "LEFT")
+		switch {
+		case err != nil:
+			return q, err
+		case !moved && q.left == taken: // there's one more, and it won't go there
+			return q, errAccountOdd
+		case !moved:
+			return q, nil
+		}
+		q = next
+	}
+	return q, errAccountOdd
+}
+
+// toAccount goes from the first account to number want.
+func (a *chooser) toAccount(ctx context.Context, q question, want int) error {
+	for at := 1; ; at++ {
+		if !q.account { // "Add account", the last of the row
+			if q.places[1].taken { // or it isn't: in Arabic the row may begin on the right
+				return errAccountOdd
+			}
+			return fewerAccounts(at-1, want)
+		}
+		if at == want {
+			return nil
+		}
+		next, moved, err := a.step(ctx, q, "RIGHT")
+		if err != nil {
+			return err
+		}
+		if !moved {
+			return errAccountOdd
+		}
+		q = next
+	}
+}
+
+func fewerAccounts(has, want int) error {
+	what := fmt.Sprintf("only %d accounts", has)
+	switch has {
+	case 0:
+		what = "no account"
+	case 1:
+		what = "only one account"
+	}
+	return accountError(fmt.Sprintf("YouTube on the TV has %s, and youtube_account is %d", what, want))
+}
+
+// step presses LEFT or RIGHT, and returns the question as it is then, and whether the ring went there. It's pressed
+// once more if nothing moves: a TV loses a key now and then.
+func (a *chooser) step(ctx context.Context, q question, key string) (question, bool, error) {
+	way := 1
+	if key == "LEFT" {
+		way = -1
+	}
+	for range 2 {
+		if err := a.press(ctx, key); err != nil {
+			return q, false, err
+		}
+		next, err := settles(ctx, a, q, readQuestion, question.same)
+		if err != nil {
+			return q, false, err
+		}
+		switch went, sure := q.moved(next); {
+		case sure && went == way:
+			return next, true, nil
+		case !sure || went != 0: // somebody has the TV's remote in hand, say
+			return q, false, errAccountOdd
+		}
+	}
+	return q, false, nil
+}
+
+// toGuest goes down to the button for a guest, over the gear if the ring is on an account. As in step, a key that does
+// nothing is pressed once more.
+func (a *chooser) toGuest(ctx context.Context, q question) error {
+	where := func(shot *image.Shot) (under, bool) {
+		if still, asks := readQuestion(shot); asks && q.same(still) {
+			return theRow, true
+		}
+		return q.below(shot)
+	}
+	lost := false
+	for at := theRow; at != theGuest; {
+		if err := a.press(ctx, "DOWN"); err != nil {
+			return err
+		}
+		next, err := settles(ctx, a, at, where, func(a, b under) bool { return a == b })
+		switch {
+		case err != nil:
+			return err
+		case next < at || next == at && lost:
+			return errAccountOdd
+		case next == at:
+			lost = true
+		}
+		at = next
+	}
+	return nil
+}
+
+// enter presses OK, once, and waits until the question has gone: still says whether it's on a screenshot. A second
+// OK could land in what comes after it.
+func (a *chooser) enter(ctx context.Context, still func(*image.Shot) bool) error {
+	if err := a.press(ctx, "ENTER"); err != nil {
+		return err
+	}
+	gone := 0
+	for end := time.Now().Add(youtube.Paced(2 * keyShows)); time.Now().Before(end); {
+		if err := sleepCtx(ctx, youtube.Paced(askEvery)); err != nil {
+			return err
+		}
+		shot, err := a.shot(ctx)
+		if err != nil {
+			return nil // it's pressed, and the video will show what became of it
+		}
+		if gone++; still(shot) {
+			gone = 0
+		}
+		if gone == 2 {
+			return nil
+		}
+	}
+	return errAccountOdd
+}
+
+func (a *chooser) press(ctx context.Context, key string) error {
+	err := a.tv.rawKey(ctx, key)
+	if errors.Is(err, device.ErrRefused) {
+		return errAccountKeys
+	}
+	return err
+}
+
+// ----- looking -----
+
+// twice looks once more for what a screenshot had. In between it sees that nothing else was asked for since, that
+// YouTube is in front, and that nothing plays. true is a question that stands still, and a key may be pressed on it
+// now.
+func twice[T any](ctx context.Context, a *chooser, first T, read func(*image.Shot) (T, bool), same func(a, b T) bool) (bool, error) {
+	if a.passed() {
+		return false, errNotAsked
+	}
+	if err := a.inFront(ctx); err != nil {
+		return false, err
+	}
+	if err := a.nothingPlays(ctx); err != nil {
+		return false, err
+	}
+	shot, err := a.shot(ctx)
+	if err != nil {
+		return false, err
+	}
+	now, asks := read(shot)
+	return asks && same(first, now), nil
+}
+
+// find waits until the question stands still on the screen. errNotAsked is one that isn't there: once the
+// screen is full of something else, or after a while in the dark.
+func (a *chooser) find(ctx context.Context, loading bool) (question, error) {
+	wait, looks := askAppears, 1
+	if loading {
+		wait, looks = askLoads, 2 // an app's first page may come just before it
+	}
+	others := 0
+	for end := time.Now().Add(youtube.Paced(wait)); ; {
+		shot, err := a.shot(ctx)
+		if err != nil {
+			return question{}, err
+		}
+		q, asks := readQuestion(shot)
+		late := !time.Now().Before(end)
+		switch {
+		case asks:
+			a.asked = true
+			if still, err := twice(ctx, a, q, readQuestion, question.same); still || err != nil {
+				return q, err
+			}
+			if late {
+				return q, errAccountOdd
+			}
+		case isFull(shot):
+			others++
+		}
+		if others == looks || late {
+			return question{}, errNotAsked
+		}
+		if err := sleepCtx(ctx, youtube.Paced(askEvery)); err != nil {
+			return question{}, err
+		}
+	}
+}
+
+// settles waits after a key until the question stands still, other than it was, or as it was after keyShows. read is
+// what a screenshot has of it.
+func settles[T any](ctx context.Context, a *chooser, was T, read func(*image.Shot) (T, bool), same func(a, b T) bool) (T, error) {
+	for end := time.Now().Add(youtube.Paced(keyShows)); time.Since(end) < youtube.Paced(keyShows); {
+		if err := sleepCtx(ctx, youtube.Paced(askEvery)); err != nil {
+			return was, err
+		}
+		shot, err := a.shot(ctx)
+		if err != nil {
+			return was, err
+		}
+		now, asks := read(shot)
+		late := !time.Now().Before(end)
+		if asks && (late || !same(was, now)) {
+			if still, err := twice(ctx, a, now, read, same); still || err != nil {
+				return now, err
+			}
+		} else if late {
+			return was, errNotAsked
+		}
+	}
+	return was, errAccountOdd // it goes on moving
+}
+
+// inFront is nil while YouTube is the app on the screen.
+func (a *chooser) inFront(ctx context.Context) error {
+	p, err := a.tv.tv.callWithin(ctx, "ssap://com.webos.applicationManager/getForegroundAppInfo", nil, 3*time.Second)
+	var refused tvError
+	switch {
+	case errors.As(err, &refused) || errors.Is(err, errNoAnswer):
+		return errAccountOdd
+	case err != nil:
+		return err
+	case p.Get("appId") != youtubeApp:
+		return errNotAsked
+	}
+	return nil
+}
+
+func (a *chooser) shot(ctx context.Context) (*image.Shot, error) {
+	shot, err := tvScreenshot(func(uri string) (*py.Object, error) { return a.tv.tv.callWithin(ctx, uri, nil, 10*time.Second) })
+	var lost errLost
+	if err == nil || ctx.Err() != nil || errors.As(err, &lost) {
+		return shot, err
+	}
+	return nil, errAccountUnseen
+}
+
+// isFull says whether there's a page on the screen: an app that starts shows its sign in the dark.
+func isFull(shot *image.Shot) bool {
+	lit, all := 0, 0
+	for y := 0; y < shot.H; y += 9 {
+		for x := 0; x < shot.W; x += 9 {
+			if all++; shot.Gray(x, y) > darkShade {
+				lit++
+			}
+		}
+	}
+	return lit*10 > all
+}
+
+// ----- rimokon screen setup offers the setting to people who were asked -----
+
+// notice notes whether it's the question that a video waits for.
+func (w *youtubeWait) notice(ctx context.Context) {
+	if w.d.conf.account != "" || w.d.conf.elsewhere() || w.d.AskedWho() {
+		return
+	}
+	s, err := w.open(ctx)
+	if err != nil {
+		return
+	}
+	defer s.Close()
+	a := chooser{tv: s}
+	if a.inFront(ctx) != nil {
+		return
+	}
+	shot, err := a.shot(ctx)
+	if err != nil {
+		return
+	}
+	if _, asks := readQuestion(shot); asks {
+		if err := config.WritePrivate(w.d.conf.askedFile(), nil); err != nil {
+			debug(fmt.Sprintf("couldn't note that YouTube asked who's watching: %v", err))
+		}
+	}
+}
+
+func (c tvConf) askedFile() string {
+	return filepath.Join(config.StateDir(), fmt.Sprintf("lg-asked-who-%x", sha256.Sum256([]byte(c.host+"\x00"+config.NormMAC(c.mac)))))
+}
+
+// AskedWho says whether YouTube on the TV was seen asking who's watching (device.AccountChooser).
+func (d *Driver) AskedWho() bool {
+	_, err := os.Stat(d.conf.askedFile())
+	return err == nil
+}

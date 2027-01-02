@@ -149,6 +149,7 @@ type Kind struct {
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
+	YouTubeAccounts  bool                   // AccountChooser
 	Messages         bool                   // Notifier
 	Alerts           bool                   // Alerter
 	DevMode          bool                   // DevModer
