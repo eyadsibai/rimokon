@@ -473,17 +473,9 @@ test("the level that the TV got to is said, not only the one that was typed", as
 });
 
 test("a volume is read as the TV or its speaker counts: to 100, or in decibels", async (t) => {
-  for (const [out, volume] of [
-    ["42", "42"],
-    ["0", "0"],
-    ["volume:  12 (muted)", "12 (muted)"],
-    ["-34.5 dB", "-34.5 dB"],
-    ["0 dB", "0 dB"],
-    ["3 dB", "3 dB"],
-    ["minimum", "minimum"],
-  ]) {
+  for (const out of ["0", "42", "100", "-34.5 dB", "0 dB", "3 dB", "minimum"]) {
     const fake = await fakeClient(t, { "-t =living vol": { out: out + "\n" } });
-    assert.equal(await fake.client.volume("living"), volume);
+    assert.equal(await fake.client.volume("living"), out);
   }
   for (const out of ["?", "", "101", "secret", "-34.5", "42\n43"]) {
     const fake = await fakeClient(t, { "-t =living vol": { out: out + "\n" } });
@@ -501,7 +493,7 @@ test("a level that the TV's sound can't take says how it counts, and its level n
     ["30", "30", { out: "-34.5 dB\n" }, /receiver.*decibels.*at -34\.5 dB/],
     ["30", "30", { out: "minimum\n" }, /receiver.*decibels.*-60 dB/],
     ["-35 dB", "-35dB", { out: "12\n" }, /0 to 100.*at 12\./],
-    ["min", "min", { out: "volume:  12 (muted)\n" }, /0 to 100.*at 12/],
+    ["min", "min", { out: "12\n" }, /0 to 100.*at 12\./],
     // refused for another reason, or nobody knows how it counts
     ["30", "30", { out: "12\n" }, /can't do that/],
     ["-35 dB", "-35dB", { out: "-34.5 dB\n" }, /can't do that/],

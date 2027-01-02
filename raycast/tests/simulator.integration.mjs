@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import test from "node:test";
 import { Worker } from "node:worker_threads";
-import { RimokonClient, RimokonError } from "../src/rimokon.ts";
+import { RimokonClient } from "../src/rimokon.ts";
 import { runtimeDirectory, withCleanup } from "./runtime.mjs";
 
 // The extension's client with the real program and simulated devices. Run it only
@@ -144,7 +144,9 @@ test(
     assert.equal((await bedroom.state()).volume, 37);
     assert.equal((await living.state()).volume, 12);
     await assert.rejects(client.setVolume("bed", "80"), { exit: 2 });
-    await assert.rejects(client.setVolume("bedroom", "-35 dB"), RimokonError);
+    await assert.rejects(client.setVolume("bedroom", "-35 dB"), {
+      message: "This TV counts from 0 to 100. It is at 37.",
+    });
     assert.equal((await bedroom.state()).volume, 37);
     await client.mute("bedroom", true);
     assert.equal((await bedroom.state()).muted, true);

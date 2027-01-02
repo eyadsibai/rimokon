@@ -369,16 +369,14 @@ export class RimokonClient {
     });
   }
 
-  // volume is the level as the TV or its speaker counts it: "42", "42 (muted)",
-  // "-34.5 dB", or "minimum" for a receiver at its lowest.
+  // volume is the level as the TV or its speaker counts it: "42", "-34.5 dB", or
+  // "minimum" for a receiver at its lowest.
   async volume(tv: string): Promise<string> {
     const { out } = await this.ask({ args: [...target(tv), "vol"] });
-    const said =
-      /^(?:volume:\s*)?((?:0|[1-9][0-9]?|100)(?: \(muted\))?|-?[0-9]{1,2}(?:\.5)? dB|minimum)$/.exec(
-        out.trim(),
-      );
-    if (!said) throw new RimokonError("It gave no volume. It may be off.");
-    return said[1];
+    const level = out.trim();
+    if (!/^([0-9]|[1-9][0-9]|100|-?[0-9]{1,2}(\.5)? dB|minimum)$/.test(level))
+      throw new RimokonError("It gave no volume. It may be off.");
+    return level;
   }
 
   // setVolume sets the level that a person typed, and says which one the TV got to:
