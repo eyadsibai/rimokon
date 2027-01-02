@@ -4,9 +4,9 @@ package main
 // loopback address. A skip, and a test of under a second, weigh one. A test that isn't here yet weighs
 // newCasterTestSeconds.
 //
-// They're from CI: the longest of three runs on 2026-12-24 (51603470389, 51604704752 and 51605503764), and for
-// the tests since then run 53205963302 on 2027-01-01. The 22 tests that were changed on 2027-01-02 (#742), and the
-// 7 that were new then, were measured on a computer here, four times each, where others took as long as in CI.
+// They're from CI: the longest of three runs on 2027-01-01 and 2027-01-02 (53205963302, 53272133510 and
+// 53277040898), and of the newest alone for a presentation, whose clips take longer since. The tests that were
+// changed on 2027-01-02 (#742) were measured on a computer here, four times each, where others took as long as in CI.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -47,7 +47,7 @@ var casterTimings = []casterTiming{
 	{"TestCastDeviceRefusedVideo", 1, 1},
 	{"TestCastDeviceUnreachable", 1, 1},
 	{"TestCastDeviceYouTubeFallback", 2, 2},
-	{"TestCastOfflinePlanOfSound", 1, 1},
+	{"TestCastOfflinePlanOfSound", 2, 2},
 	{"TestCastOfflinePlanProbesRealMediaWithoutFetching", 1, 1},
 	{"TestCastToAnLGThatsOnDoesntWakeIt", 38, 38}, // the 35 s that a real LG's renderer took after the TV came on
 	{"TestCastToAnLGThatsntOnWakesIt", 14, 33},    // 3 s of looking for the TV, 7 s until its player is there, and 3 s for that to settle
@@ -68,7 +68,7 @@ var casterTimings = []casterTiming{
 	{"TestLGCastStatusGoesToTheKeyframe", 20, 20},                 // the times that a real LG took to land on a keyframe, and 3 s of following it after each jump
 	{"TestLGCastTracksPlayingWithFrozenClock", 17, 17},            // the 8 s after a load, and a clock that stands for 5 s
 	{"TestMediaCastFormatMatrix", 7, 12},
-	{"TestMediaCastModelLimits", 8, 8},
+	{"TestMediaCastModelLimits", 8, 9},
 	{"TestMediaCastRefusedHighResolution", 1, 1},
 	{"TestMediaCastWebVTT", 2, 2},
 	{"TestMediaClientDoesNotFollowRedirect", 1, 1},
@@ -86,7 +86,7 @@ var casterTimings = []casterTiming{
 	{"TestMediaFilesOnlyForTVAndComputer", 2, 2},
 	{"TestMediaFilesPreviousAddressForgotten", 3, 3},
 	{"TestMediaFilesRanges", 2, 2},
-	{"TestMediaFilesStalledClients", 8, 8},
+	{"TestMediaFilesStalledClients", 7, 8},
 	{"TestMediaFilesWhole", 2, 2},
 	{"TestMediaHDRPlaysWithoutTheToneMappingFilters", 2, 2},
 	{"TestMediaLibraryDLNAChangedEntryBeforeTV", 2, 2},
@@ -103,7 +103,7 @@ var casterTimings = []casterTiming{
 	{"TestMediaLinksLive", 2, 2},
 	{"TestMediaLinksSeparateSound", 2, 2},
 	{"TestMediaLinksYouTubeStart", 2, 2},
-	{"TestMediaRealConvert", 3, 2},
+	{"TestMediaRealConvert", 2, 2},
 	{"TestMediaRealDirect", 2, 2},
 	{"TestMediaRealEmbeddedSubtitles", 2, 2},
 	{"TestMediaRealLink", 2, 2},
@@ -133,11 +133,12 @@ var casterTimings = []casterTiming{
 	{"TestMediaSubtitlesStartWithConvertedVideo", 3, 3},
 	{"TestMediaTypesDIDL", 3, 3},
 	{"TestMediaTypesMIME", 8, 8},
-	{"TestMessageDoesNotResumeAReplacementItem", 5, 5},
+	{"TestMessageDoesNotResumeAReplacementItem", 5, 4},
 	{"TestMessageOverChromecastFilm", 5, 4},
 	{"TestMessageOverFilm", 5, 9},
+	{"TestMessageRefusedOverFilm", 8, 8},
 	{"TestMessageRefusesBroadcast", 2, 1},
-	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
+	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 4, 4},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},
@@ -162,7 +163,7 @@ var casterTimings = []casterTiming{
 	{"TestMusicDirectDLNA", 3, 3},
 	{"TestMusicFolderQueue", 5, 5},
 	{"TestMusicGoesOnTheSameWay", 7, 11},
-	{"TestMusicOnALG", 19, 18}, // one song plays to its end: the 8 s after a load in which a stop isn't believed, and three looks
+	{"TestMusicOnALG", 17, 17}, // one song plays to its end: the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestMusicOnAnLGAndOthers", 3, 1},
 	{"TestMusicOnSeveralTVs", 2, 1},
 	{"TestMusicRealCastFLAC", 2, 2},
@@ -196,29 +197,32 @@ var casterTimings = []casterTiming{
 	{"TestPositionsResumeAndRestart", 4, 4},
 	{"TestPositionsSavedWhilePlaying", 3, 3},
 	{"TestPositionsThousandNewest", 2, 2},
-	{"TestPresentCLIAPageThatCannotBeDrawn", 2, 3},
-	{"TestPresentCLIARealPDF", 6, 7},
-	{"TestPresentCLIAfterOneThatWasKilled", 2, 2},
-	{"TestPresentCLICastProtectsForeignMedia", 2, 3},
-	{"TestPresentCLICastRefusedNextCleansItsPage", 2, 3},
-	{"TestPresentCLICastSameURLIsNotSameSession", 1, 2},
-	{"TestPresentCLICastSessionAndCancellation", 3, 4},
-	{"TestPresentCLIDocuments", 6, 8},
+	{"TestPresentCLIAPageThatCannotBeDrawn", 10, 7},
+	{"TestPresentCLIARealPDF", 15, 7}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLIAfterOneThatWasKilled", 7, 4},
+	{"TestPresentCLICastProtectsForeignMedia", 12, 6}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLICastRefusedNextCleansItsPage", 9, 6},
+	{"TestPresentCLICastSameURLIsNotSameSession", 7, 3},
+	{"TestPresentCLICastSessionAndCancellation", 14, 9}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLIDocuments", 34, 16},                 // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
 	{"TestPresentCLIDocumentsThatCannotBeShown", 1, 1},
 	{"TestPresentCLIInterruptDuringRender", 1, 1},
 	{"TestPresentCLIInterruptWhileSlidesConvert", 1, 1},
 	{"TestPresentCLIInvalidInputDoesNotTouchTV", 1, 1},
-	{"TestPresentCLIOtherCommandsTurnThePages", 4, 5},
-	{"TestPresentCLIPhotoQueueIndependentDLNA", 4, 4},
-	{"TestPresentCLIProtectsForeignDLNA", 4, 4},
+	{"TestPresentCLIOtherCommandsTurnThePages", 23, 17}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLIPhotoQueueIndependentDLNA", 19, 9},  // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLIProtectsForeignDLNA", 20, 10},       // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
 	{"TestPresentCLIRefusesExistingCaster", 2, 2},
 	{"TestPresentCLIRejectsInvalidRenderedClip", 1, 1},
 	{"TestPresentCLIRenderFailureDoesNotTouchTV", 1, 1},
-	{"TestPresentCLISeveralTVs", 3, 1},
-	{"TestPresentCLISeveralTVsStartTogether", 2, 1},
-	{"TestPresentOnAnLGWithNothingWrittenOverIt", 8, 8},
+	{"TestPresentCLISeveralTVs", 12, 1}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLISeveralTVsStartTogether", 5, 1},
+	{"TestPresentOnAnLGThatHoldsPlay", 40, 25},           // the 8 s after which a clip that hangs is given once more, and the clips of four pages
+	{"TestPresentOnAnLGThatRefusesAPage", 31, 24},        // eight times 0.7 s until a refused page is offered again, and the clips of four pages
+	{"TestPresentOnAnLGWithNothingWrittenOverIt", 15, 8}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
 	{"TestPresentationNativePictures", 1, 1},
 	{"TestPresentationStillVideoTransport", 6, 6},
+	{"TestPresentedPagesStayOnTheScreen", 18, 11}, // twice 3 s on the screen, where the screen saver comes after 2, and the clips of two pages
 	{"TestPrivateNamesAndLinks", 2, 2},
 	{"TestPrivateStdinLinkNotInProcessArguments", 1, 1},
 	{"TestQueueAdd", 3, 3},
@@ -233,7 +237,7 @@ var casterTimings = []casterTiming{
 	{"TestSeekAcceptsMinutesAndSeconds", 2, 2},
 	{"TestServiceAfterCrash", 4, 4},
 	{"TestServiceBeforeHello", 1, 1},
-	{"TestServiceDropsUnreadWatcher", 4, 4},
+	{"TestServiceDropsUnreadWatcher", 4, 5},
 	{"TestServiceFirstCommandStartsIt", 1, 1},
 	{"TestServiceGoneInstall", 2, 2},
 	{"TestServiceInvalidQueueFile", 1, 1},

@@ -22,7 +22,8 @@ var keyAnswered = regexp.MustCompile(`(?m)^(?:beam|rimokon) debug: answered befo
 
 // keyAnswers presses RIGHT and LEFT in turn, pairs times, on one pipe, and says how long the TV took
 // to answer the ping before each: a key whose ping has no answer within a second is dropped (#760),
-// so a TV that's only slow must be well under that. It runs only when RIMOKON_E2E_RUN names it.
+// so a TV that's only slow must be well under that. A key soon after a slow answer has no ping of its
+// own. It runs only when RIMOKON_E2E_RUN names it.
 func keyAnswers(pairs int) func(context.Context, *runner, io.Writer) error {
 	return func(ctx context.Context, r *runner, diagnostic io.Writer) (err error) {
 		if r.intent.run == nil {
@@ -65,6 +66,10 @@ func keyAnswers(pairs int) func(context.Context, *runner, io.Writer) error {
 			fmt.Fprintf(diagnostic, "e2e: the TV answered before %d of %d keys: half within %d ms, the slowest in %d ms\n",
 				len(took), 2*pairs, took[len(took)/2], took[len(took)-1])
 		}
-		return expect(len(took) == 2*pairs, fmt.Sprintf("the TV answered in time before only %d of %d keys", len(took), 2*pairs))
+		late := strings.Count(said, "no answer in time for a key")
+		if rest := 2*pairs - len(took) - late; rest > 0 {
+			fmt.Fprintf(diagnostic, "e2e: it wasn't asked before %d keys\n", rest)
+		}
+		return expect(late == 0 && len(took) > 0, fmt.Sprintf("the TV had no answer within a second before %d of %d keys, and %d came in time", late, 2*pairs, len(took)))
 	}
 }

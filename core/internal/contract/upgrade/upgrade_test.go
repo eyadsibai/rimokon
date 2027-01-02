@@ -188,12 +188,6 @@ func living(t *testing.T) *room {
 	return furnished(before(t))
 }
 
-// living2 is another, for a test that has one.
-func living2(t *testing.T) *room {
-	t.Helper()
-	return furnished(installed(t))
-}
-
 func furnished(p *place) *room {
 	t := p.t
 	t.Helper()

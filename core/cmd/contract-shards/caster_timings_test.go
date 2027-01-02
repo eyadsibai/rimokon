@@ -17,7 +17,7 @@ var (
 )
 
 // casterTimingProblems is what's wrong with the list of times, as it's written, for these tests: more than one in
-// twenty without a time, which weigh a minute each and so divide the parts by guesses; the time of a test that's
+// twenty without a time, which all weigh the same and so divide the parts by guesses; the time of a test that's
 // gone; and a slow one that doesn't say why, as somebody waits for it in every run.
 func casterTimingProblems(tests []string, list string) (problems []string) {
 	var last string
@@ -91,7 +91,7 @@ func TestCasterTimingProblemsAreFound(t *testing.T) {
 	}{
 		{"all is well", "", "", tests, ""},
 		{"two new tests", "", "", append(slices.Clone(tests), "TestB", "TestC"), ""},
-		{"three new tests", "", "", append(slices.Clone(tests), "TestB", "TestC", "TestD"), "3 of 43 tests have no time, and weigh 60 s each: TestB TestC TestD"},
+		{"three new tests", "", "", append(slices.Clone(tests), "TestB", "TestC", "TestD"), fmt.Sprintf("3 of 43 tests have no time, and weigh %d s each: TestB TestC TestD", newCasterTestSeconds)},
 		{"a slow one", "\"TestA09\", 10, 1},", "\"TestA09\", 11, 1},", tests, "TestA09 takes 11 s: say why"},
 		{"a slow one with its reason", "\"TestA09\", 10, 1},", "\"TestA09\", 11, 1}, // a TV takes that long", tests, ""},
 		{"a test that's gone", "", "", tests[1:], "TestA00 is gone: take it off the list"},
