@@ -104,6 +104,57 @@ func TestFollowYouTubeWithoutALinkIsNotAnAppThatPlaysNothing(t *testing.T) {
 	}
 }
 
+// While a video plays the app may have nothing to say for an hour, and its link stays up without a word when the app is
+// gone. So it's asked again after a while, and what it said before isn't taken for the answer.
+func TestFollowYouTubeAsksAgainAfterAWhile(t *testing.T) {
+	prior := followWait
+	followWait = 200 * time.Millisecond
+	t.Cleanup(func() { followWait = prior })
+	link, says, told := anApp(t)
+	says <- plays("1", 40)
+	for range 2 {
+		if p, err := link.Now(t.Context()); err != nil || p == nil || len(told) > 0 {
+			t.Fatalf("a fresh word: %+v, %v, and it was told %d things", p, err, len(told))
+		}
+	}
+	for _, c := range []struct {
+		what, answer string
+		at           time.Duration // less than 0 when nothing plays
+		err          error
+	}{
+		{"it plays on", plays("1", 300), 300 * time.Second, nil},
+		{"nothing plays", `[[4,["nowPlaying",{"listId":"RQ"}]]]`, -1, nil},
+		{"no answer", "", -1, ErrSilent},
+	} {
+		says <- plays("1", 100)
+		if p, err := link.Now(t.Context()); err != nil || p == nil {
+			t.Fatal(p, err)
+		}
+		link.mu.Lock()
+		link.at = link.at.Add(-2 * time.Minute)
+		link.mu.Unlock()
+		asked := make(chan string, 1)
+		go func() {
+			select {
+			case sent := <-told:
+				asked <- sent.Get("req0__sc")
+				if c.answer != "" {
+					says <- c.answer
+				}
+			case <-time.After(5 * time.Second):
+				asked <- "nothing"
+			}
+		}()
+		p, err := link.Now(t.Context())
+		if command := <-asked; command != "getNowPlaying" {
+			t.Errorf("%s: it was told %s", c.what, command)
+		}
+		if !errors.Is(err, c.err) || (p == nil) != (c.at < 0) || p != nil && (p.Position < c.at || p.Position > c.at+10*time.Second) {
+			t.Errorf("%s: %+v, %v", c.what, p, err)
+		}
+	}
+}
+
 // A jump goes to the app over its link, and is done once the app says that it's there.
 func TestFollowYouTubeJumps(t *testing.T) {
 	link, says, told := anApp(t)

@@ -152,7 +152,7 @@ func (d *drivenTV) plays(ctx context.Context) (*device.Playing, error) {
 		return nil, err
 	}
 	p, err := app.Now(ctx)
-	if err != nil {
+	if err != nil && !errors.Is(err, youtube.ErrSilent) { // (that one's link still stands)
 		d.lose(app)
 	}
 	return p, err
@@ -213,7 +213,7 @@ func (d *drivenTV) seek(ctx context.Context, to float64) (float64, error) {
 	if !ok {
 		return -1, device.Unsupported("seek")
 	}
-	if _, err := app.Now(ctx); err != nil { // a link that has only just been made takes nothing yet
+	if _, err := app.Now(ctx); err != nil && !errors.Is(err, youtube.ErrSilent) { // a link that has only just been made takes nothing yet
 		return -1, err
 	}
 	if err := s.Seek(ctx, at); err != nil {

@@ -724,3 +724,39 @@ func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
 		}
 	}
 }
+
+// silentTV is a TV whose YouTube app takes a link and a jump, and doesn't answer what it plays.
+type silentTV struct {
+	device.Driver
+	links int
+	jumps []time.Duration
+}
+
+func (s *silentTV) FollowYouTube(context.Context) (device.YouTubeApp, error) {
+	s.links++
+	return s, nil
+}
+func (s *silentTV) Now(context.Context) (*device.Playing, error) { return nil, youtube.ErrSilent }
+func (s *silentTV) Pause(context.Context) error                  { return nil }
+func (s *silentTV) Seek(_ context.Context, to time.Duration) error {
+	s.jumps = append(s.jumps, to)
+	return nil
+}
+func (s *silentTV) Close() error { return nil }
+
+// Each new link shows a notice on the TV. So one that stands is kept, also when the app doesn't answer over it.
+func TestASilentAppKeepsItsLink(t *testing.T) {
+	tv := &silentTV{}
+	d := &drivenTV{drv: tv}
+	for range 3 {
+		if p, err := d.plays(t.Context()); p != nil || !errors.Is(err, youtube.ErrSilent) {
+			t.Errorf("it plays %+v, %v", p, err)
+		}
+	}
+	if at, err := d.seek(t.Context(), 90); at != 90 || err != nil || !slices.Equal(tv.jumps, []time.Duration{90 * time.Second}) {
+		t.Errorf("a jump to 90 s got to %v, %v; its app was told %v", at, err, tv.jumps)
+	}
+	if tv.links != 1 {
+		t.Errorf("%d links", tv.links)
+	}
+}
