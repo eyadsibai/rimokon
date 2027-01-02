@@ -19,11 +19,17 @@ func wakeArgs(alias, name string) ([]string, error) {
 	if !aliasRE.MatchString(alias) || !nameRE.MatchString(name) {
 		return nil, errors.New("give wake_relay a single SSH host alias and use a named TV")
 	}
-	return []string{"-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ConnectTimeout=4", "--", alias, "rimokon", "-t", "=" + name, "on"}, nil
+	// (quoted: zsh, a Mac's login shell, takes =den for the path of a command called den)
+	return []string{"-T", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=yes", "-o", "ClearAllForwardings=yes", "-o", "ForwardAgent=no", "-o", "ConnectTimeout=10", "--", alias, "rimokon", "-t", "'=" + name + "'", "on"}, nil
 }
 
+// relayWait is for the way to the relay, and for the TV: one that's off is asked first whether it answers,
+// which takes an Android TV's about 15 s.
+const relayWait = 35 * time.Second
+
 // Wake sends no key, packet or device identifier. The relay has its own
-// local TV entry, and only the explicit on command opts in.
+// local TV entry, and only the explicit on command opts in. What ssh says stays out of the error: it may
+// name the relay's address.
 func Wake(ctx context.Context, alias, name string) error {
 	if demomode.Active() != nil {
 		return demomode.ErrOutside
@@ -32,10 +38,25 @@ func Wake(ctx context.Context, alias, name string) error {
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	limited, cancel := context.WithTimeout(ctx, relayWait)
 	defer cancel()
-	if err := exec.CommandContext(ctx, "ssh", args...).Run(); err != nil {
-		return errors.New("the home wake relay failed; check SSH access, the saved host key and the TV name there")
+	err = exec.CommandContext(limited, "ssh", args...).Run()
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return nil
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case limited.Err() != nil:
+		return errors.New("the wake relay took too long, so the TV may still be off. Look at the TV with rimokon status")
+	case errors.Is(err, exec.ErrNotFound):
+		return errors.New("the wake relay is asked over SSH, and there's no ssh on this computer")
+	case !errors.As(err, &exit):
+		return errors.New("couldn't start ssh to ask the wake relay")
+	case exit.ExitCode() == 255: // ssh's own
+		return errors.New("couldn't reach the wake relay. ssh must get in there with the alias in wake_relay, without a password, and its host key must be saved")
+	case exit.ExitCode() == 127: // the shell's there
+		return errors.New("the wake relay has no rimokon command for SSH. Put it on the PATH that commands over SSH have there")
 	}
-	return nil
+	return errors.New("the wake relay couldn't turn the TV on. Run rimokon -t " + name + " on there to see why: the TV needs the same name on both computers")
 }

@@ -23,7 +23,11 @@ const (
 func (p Path) Remote() bool { return p == Tailscale || p == Routed }
 
 var ErrMedia = errors.New("this TV uses a remote route. Run Rimokon at home to serve files, convert video or share a screen, or use the TV’s own app. If the TV can reach this computer through your router, set remote = false under that TV in config.toml")
-var ErrWake = errors.New("this TV uses a remote route. Wake-on-LAN needs a machine on the TV's network")
+
+// relayGuide is where the guide sets up a wake relay.
+const relayGuide = "https://github.com/eyadsibai/rimokon/blob/main/docs/using-beam.md#turn-a-tv-on-from-away"
+
+var ErrWake = errors.New("this TV uses a remote route, and a wake packet only works on the TV's own network. rimokon on can ask a computer at home to turn the TV on: give that computer's SSH alias as wake_relay under the TV in config.toml. The steps are in " + relayGuide)
 
 type link struct {
 	name   string

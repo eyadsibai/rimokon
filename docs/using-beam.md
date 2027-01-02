@@ -116,12 +116,37 @@ A broadcast skips a TV reached over a remote route and continues on the others.
 A YouTube link opened by the receiver’s own Cast app needs no file server.
 If that handoff fails, Rimokon refuses the local streaming fallback.
 
-For Wake-on-LAN, set `wake_relay = "home-box"` on this remote TV only if you
-already have a trusted SSH alias with a verified host key and noninteractive access.
-The home machine needs Rimokon on its path and a **local** TV with exactly the same
-saved name and its own wake settings. `rimokon -t =den on` asks that machine to run
-the same command. Configure a restricted SSH key for that operation. There is no
-automatic relay, password prompt, local broadcast fallback or new daemon.
+### Turn a TV on from away
+
+A TV that's off is turned on by a wake packet, which only works on the TV's own network. A computer at
+home that stays on can send it for you. `rimokon on` asks that computer over SSH:
+
+1. On the computer at home, install Rimokon and set up the TV there, with the same name as here. Check
+   that `rimokon -t den on` turns the TV on.
+2. Here, give that computer an alias in `~/.ssh/config`. `ssh home-box rimokon version` must print a
+   version, with no question about a password or a host key.
+3. Put the alias under the TV in `config.toml` here:
+
+```toml
+[tv.den]
+kind = "lg"
+host = "192.168.1.20"
+wake_relay = "home-box"
+```
+
+`rimokon -t den on` now runs the same command at home whenever this computer reaches the TV over a remote
+route, and sends the packet itself at home. Schedules and Home Assistant don't ask that computer. Rimokon
+never asks for a password there, and never sends a wake packet from here to a TV away from home.
+
+Use an SSH key that can do nothing else. In `~/.ssh/authorized_keys` on the computer at home, put this
+before the key:
+
+```text
+restrict,command="rimokon -t den on" ssh-ed25519 AAAA... laptop
+```
+
+A Mac may not find Homebrew's programs over SSH. Give the whole path there then, like
+`/opt/homebrew/bin/rimokon`.
 
 ## Roku TVs and players
 

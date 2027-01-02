@@ -183,15 +183,12 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 // kind (voice.wrapper) didn't pass on.
 func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.Dict, verb string, toolVerb bool) int {
 	if o == opOn && tv != nil && device.About(tv.Value("kind")).WakeOnLAN && remoteTV(tv) {
-		if alias := tv.Value("wake_relay"); alias != "" && tv.Value("remote") == "1" {
+		if alias := tv.Value("wake_relay"); alias != "" {
 			if err := route.Wake(ctx, alias, tv.Value("name")); err != nil {
 				return c.say(err)
 			}
 			fmt.Fprintln(c.stdout, "wake requested through the home relay")
 			return 0
-		}
-		if !device.About(tv.Value("kind")).DirectedWake {
-			return c.say(route.ErrWake)
 		}
 	}
 	v := c.voice()

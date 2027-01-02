@@ -19,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -41,6 +42,9 @@ func wakeOverrideError(host string) error {
 func (c tvConf) wake() (string, error) {
 	if c.elsewhere() {
 		return "", wakeOverrideError(override())
+	}
+	if route.Remote(c.host) { // with no MAC address too: none is ever learnt there
+		return "", route.ErrWake
 	}
 	if c.mac == "" {
 		const why = "no MAC address saved yet; run any rimokon command once while the TV is on"

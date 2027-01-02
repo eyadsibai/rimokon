@@ -25,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rokuecp"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -354,6 +355,9 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	// must never turn into a broadcast to a possibly unrelated receiver.
 	if !errors.Is(err, device.ErrUnreachable) || ctx.Err() != nil || d.elsewhere() {
 		return "", err
+	}
+	if route.Remote(d.cfg.Host) {
+		return "", route.ErrWake
 	}
 	mac := rokuecp.ValidMAC(d.cfg.Field("mac"))
 	if mac == "" {

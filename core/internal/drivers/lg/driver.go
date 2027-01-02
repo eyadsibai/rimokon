@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
@@ -79,12 +80,19 @@ func (d *Driver) PromptTo(w io.Writer) { d.Stderr = w }
 // SSAP, so turning it on needs no session.
 // A TV in Screen Off answers, and the packet wouldn't light its panel (#131), so Wake
 // first turns such a TV's screen on, and then sends no packet, as lgtv on does.
+// Nor does one go to a TV away from home: it's on already, or it can't be turned on from here (#191).
 func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if !d.conf.elsewhere() && d.conf.mac != "" && d.lightScreen(ctx) {
-		return screenLit, nil
+	away := route.Remote(d.conf.host)
+	if !d.conf.elsewhere() && (d.conf.mac != "" || away) {
+		switch power, lit := d.lightScreen(ctx); {
+		case lit:
+			return screenLit, nil
+		case away && powerOn(power) && power != "Screen Off":
+			return "already on", nil
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err // cancellation during the screen probe must not wake the TV
@@ -94,30 +102,32 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 
 const screenLit = "the screen was off: turned it on"
 
-// lightScreen turns on the screen of a TV that answers in Screen Off: false when it
-// doesn't answer at once (2 s to connect, 6 s in all, or ctx's end), isn't paired, or
-// isn't in Screen Off. Like peekForeground, it doesn't connect without a key the TV took
+// lightScreen turns on the screen of a TV that answers in Screen Off: whether it did, and the power
+// state the TV said, "" when it doesn't answer at once (2 s to connect, 6 s in all, or ctx's end) or
+// isn't paired. Like peekForeground, it doesn't connect without a key the TV took
 // in the last week, or with one it has refused (keyRecentlyTaken). A saved key the TV has
 // forgotten since makes it show its pairing prompt that once; register(true) hangs up at the
 // TV's first word rather than wait for it (SSAP can't check a key otherwise).
-func (d *Driver) lightScreen(ctx context.Context) bool {
+func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	if d.conf.host == "" {
-		return false
+		return "", false
 	}
-	if keyfile, err := d.conf.keyFile(); err != nil {
-		return false
-	} else if !keyRecentlyTaken(keyfile, d.conf.host) {
-		return false
+	if keyfile, err := d.conf.keyFile(); err != nil || !keyRecentlyTaken(keyfile, d.conf.host) {
+		return "", false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	tv := &TV{conf: d.conf, host: d.conf.host, port: d.port, say: io.Discard}
 	var mu sync.Mutex
 	gaveUp, open := false, false
-	done := make(chan bool, 1)
+	type said struct {
+		power string
+		lit   bool
+	}
+	done := make(chan said, 1)
 	go func() {
 		if err := tv.connect(2 * time.Second); err != nil {
-			done <- false
+			done <- said{}
 			return
 		}
 		mu.Lock()
@@ -130,19 +140,20 @@ func (d *Driver) lightScreen(ctx context.Context) bool {
 		mu.Unlock()
 		defer tv.close()
 		if err := tv.register(context.WithoutCancel(ctx), true); err != nil {
-			done <- false
+			done <- said{}
 			return
 		}
 		p, err := tv.callWait("ssap://com.webos.service.tvpower/power/getPowerState", nil, 2*time.Second)
-		if err != nil || py.Str(p.Get("state")) != "Screen Off" {
-			done <- false
+		if err != nil {
+			done <- said{}
 			return
 		}
-		done <- setScreen(tv, true) == nil
+		power := py.Str(p.Get("state"))
+		done <- said{power, power == "Screen Off" && setScreen(tv, true) == nil}
 	}()
 	select {
-	case ok := <-done:
-		return ok
+	case s := <-done:
+		return s.power, s.lit
 	case <-ctx.Done():
 		mu.Lock()
 		gaveUp = true
@@ -150,7 +161,7 @@ func (d *Driver) lightScreen(ctx context.Context) bool {
 			tv.ws.Abort() // what the goroutine waits on fails, and it ends
 		}
 		mu.Unlock()
-		return false
+		return "", false
 	}
 }
 

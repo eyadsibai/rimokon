@@ -1,0 +1,90 @@
+//go:build linux || darwin
+
+package setup
+
+import (
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+)
+
+// A TV away from home (#191): one with remote = true, or one that this computer reaches through a tunnel
+// of its own. The lab has a tailnet (contract.LabTailnet) and a VPN (contract.LabVPN).
+
+// awayTV is the settings of a TV called den.
+func awayTV(kind, host string, more ...string) string {
+	return "default = 'den'\n[tv.den]\nkind = '" + kind + "'\nhost = '" + host + "'\n" + strings.Join(append(more, ""), "\n")
+}
+
+// online is the home with the search on, as people have it.
+func (h *home) online() *contract.Home { return h.With("BEAM_NO_DISCOVERY=") }
+
+// aways are the ways to a TV away from home: the address, and what the settings say of it.
+var aways = []struct{ name, host, setting string }{
+	{"its setting", lgIP, "remote = true"},
+	{"a tailnet", contract.LabTailnet, ""},
+	{"a VPN", contract.LabVPN, ""},
+}
+
+const awayMAC = "mac = '" + lg.DefaultMAC + "'"
+
+func TestAwayOnSaysHowToSetUpARelay(t *testing.T) {
+	h := newHome(t)
+	for _, way := range aways {
+		t.Run(way.name, func(t *testing.T) {
+			for _, mac := range []string{awayMAC, ""} { // a TV set up away from home has none
+				h.write(awayTV("lg", way.host, mac, way.setting))
+				r := h.lab.Beam(h.online(), nil, "on")
+				if r.Code != 1 || !strings.Contains(r.Err, "wake_relay") || !strings.Contains(r.Err, "docs/using-beam.md#turn-a-tv-on-from-away") {
+					t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+				}
+				if r.UDPSent > 0 {
+					t.Errorf("%d packets went out", r.UDPSent)
+				}
+			}
+		})
+	}
+	// The way out of a wrong guess: a router at home that carries the tunnel. (The lab has no way for a
+	// broadcast to go, so it ends there.)
+	h.write(awayTV("lg", contract.LabTailnet, awayMAC, "remote = false"))
+	if r := h.lab.Beam(h.online(), nil, "on"); strings.Contains(r.Err, "remote route") || !strings.Contains(r.Err, "can't send the wake packet") {
+		t.Errorf("at home: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+	}
+}
+
+func TestAwayOnAsksTheRelay(t *testing.T) {
+	h := newHome(t)
+	h.Stub("ssh", `echo "$*" >>"$HOME/ssh-runs"; exit "$(cat "$HOME/ssh-exit")"`)
+	relayed := func() []string {
+		runs := h.lines("ssh-runs")
+		os.Remove(h.Path("ssh-runs"))
+		return runs
+	}
+	h.File("ssh-exit", "0", 0o600)
+	for _, way := range aways {
+		t.Run(way.name, func(t *testing.T) {
+			h.write(awayTV("lg", way.host, awayMAC, way.setting, "wake_relay = 'home-box'"))
+			r := h.lab.Beam(h.online(), nil, "on")
+			want(t, r, 0, "wake requested through the home relay\n", "")
+			if runs := relayed(); len(runs) != 1 || !strings.HasSuffix(runs[0], "-- home-box rimokon -t '=den' on") {
+				t.Errorf("ssh ran with %q", runs)
+			}
+			if r.UDPSent > 0 {
+				t.Errorf("%d packets went out", r.UDPSent)
+			}
+		})
+	}
+	// At home with the same settings, the packet goes from here
+	h.write(awayTV("lg", lgIP, awayMAC, "wake_relay = 'home-box'"))
+	if r := h.lab.Beam(h.online(), nil, "on"); !strings.Contains(r.Err, "can't send the wake packet") || relayed() != nil {
+		t.Errorf("at home: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+	}
+	// What the relay couldn't do is this command's failure too
+	h.File("ssh-exit", "1", 0o600)
+	h.write(awayTV("lg", contract.LabTailnet, awayMAC, "wake_relay = 'home-box'"))
+	r := h.lab.Beam(h.online(), nil, "on")
+	want(t, r, 1, "", whole(`\w+: the wake relay couldn't turn the TV on\. Run rimokon -t den on there to see why: .*\n`))
+}

@@ -19,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -541,6 +542,9 @@ func wakeForYoutube(ctx context.Context, c tvConf, host string, say func(string)
 	}
 	if c.elsewhere() {
 		return wakeOverrideError(host)
+	}
+	if route.Remote(host) {
+		return route.ErrWake
 	}
 	if c.mac == "" {
 		return errNoAnswerOff
