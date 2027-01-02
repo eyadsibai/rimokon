@@ -89,15 +89,18 @@ func widgetVersion(home string) string {
 func (d *desk) look(part string) (mark doctor.Status, says string) {
 	switch part {
 	case "widget":
+		than := "older than this Rimokon (" + d.version + ", and " + omarchy.WidgetVersion + " is out)"
 		switch {
 		case d.widget == omarchy.Unknown:
 			return doctor.Skip, "Omarchy's shell doesn't answer, so it can't say"
 		case d.widget == omarchy.Missing:
 			return doctor.Skip, givesWidget
+		case d.widget == omarchy.Disabled && d.outdated():
+			return doctor.Skip, "installed, but not on the bar, and " + than
 		case d.widget == omarchy.Disabled:
 			return doctor.Skip, "installed, but not on the bar"
-		case older(d.version, omarchy.WidgetVersion):
-			return doctor.Warn, "on the bar, but older than this Rimokon (" + d.version + ", and " + omarchy.WidgetVersion + " is out)"
+		case d.outdated():
+			return doctor.Warn, "on the bar, but " + than
 		}
 		return doctor.OK, "on the bar"
 	case "menu":
@@ -175,6 +178,9 @@ func chords(keys []omarchy.Key) string {
 	return strings.Join(all, " · ")
 }
 
+// outdated says that the widget is installed, on the bar or off it, and that this Rimokon came out with a newer one.
+func (d *desk) outdated() bool { return d.has("widget") && older(d.version, omarchy.WidgetVersion) }
+
 // older says whether version a comes before b; false when one of them isn't a version.
 func older(a, b string) bool {
 	as, bs := strings.Split(a, "."), strings.Split(b, ".")
@@ -193,7 +199,6 @@ func older(a, b string) bool {
 
 // omarchy is rimokon omarchy [status|install|remove] [part...].
 func (b *beam) omarchy(ctx context.Context, args []string) int {
-	b.logAs = "beam"
 	if helpFlag(args) != "" {
 		return b.helpWithUsage("omarchy")
 	}
@@ -284,8 +289,9 @@ func (d *desk) plan(named []string) *deskPlan {
 		stuck := false
 		switch part {
 		case "widget":
-			stuck = d.widget == omarchy.Unknown || mark == doctor.Warn && !d.ofGit
-			if mark == doctor.Warn && stuck {
+			stuck = d.widget == omarchy.Unknown
+			if d.outdated() && !d.ofGit {
+				stuck, mark = true, doctor.Warn
 				says += ". Omarchy can't update a copy, so first run rimokon omarchy remove widget, then this again"
 			}
 		case "windows":
@@ -346,15 +352,20 @@ func (p *deskPlan) chooseKeys() {
 	}
 }
 
-// widgetCommand is how the widget gets on the bar, or is renewed.
-func (d *desk) widgetCommand() []string {
-	switch d.widget {
-	case omarchy.Disabled:
-		return []string{"omarchy", "plugin", "enable", omarchy.ID}
-	case omarchy.Enabled:
-		return []string{"omarchy", "plugin", "update", omarchy.ID}
+// widgetCommands is how the widget gets on the bar, or is renewed: an old one before it's on the bar, where it would run
+// commands that are gone.
+func (d *desk) widgetCommands() [][]string {
+	if !d.has("widget") {
+		return [][]string{{"omarchy", "plugin", "add", omarchy.Repo, "--enable"}}
 	}
-	return []string{"omarchy", "plugin", "add", omarchy.Repo, "--enable"}
+	var cmds [][]string
+	if d.outdated() {
+		cmds = append(cmds, []string{"omarchy", "plugin", "update", omarchy.ID})
+	}
+	if d.widget == omarchy.Disabled {
+		cmds = append(cmds, []string{"omarchy", "plugin", "enable", omarchy.ID})
+	}
+	return cmds
 }
 
 // addWidget puts the widget on the bar, or renews the one that's there.
@@ -365,20 +376,26 @@ func (d *desk) addWidget(ctx context.Context, yes bool) error {
 		}
 		return nil
 	}
-	cmd := d.widgetCommand()
-	if yes && d.widget != omarchy.Disabled {
-		cmd = append(cmd, "--yes")
+	renews := d.outdated()
+	for _, cmd := range d.widgetCommands() {
+		does := cmd[2]
+		if yes && does != "enable" {
+			cmd = append(cmd, "--yes")
+		}
+		if err := run(cmd...); err != nil && does == "update" {
+			return errors.New("that didn't work, and Omarchy says why above. If you changed its files, first run rimokon omarchy remove widget, then this again; your changes are gone then")
+		} else if err != nil {
+			return err
+		}
+		// Omarchy says that all went well with nothing newer there, or a no to what's new, too
+		if version := widgetVersion(d.home); does == "update" && older(version, omarchy.WidgetVersion) {
+			return errors.New("it's still " + version + ", as nothing newer is out yet or you left it; try again later")
+		}
 	}
-	if err := run(cmd...); d.widget != omarchy.Enabled {
-		return err
-	} else if err != nil {
-		return errors.New("that didn't work, and Omarchy says why above. If you changed its files, first run rimokon omarchy remove widget, then this again; your changes are gone then")
+	if renews {
+		return run("omarchy", "restart", "shell") // until then it shows the old one
 	}
-	// Omarchy says that all went well with nothing newer there, or a no to what's new, too
-	if version := widgetVersion(d.home); older(version, omarchy.WidgetVersion) {
-		return errors.New("it's still " + version + ", as nothing newer is out yet or you left it; try again later")
-	}
-	return run("omarchy", "restart", "shell") // until then it shows the old one
+	return nil
 }
 
 // text is the plan for a person: each part, what it's for, and what it changes.
@@ -393,8 +410,10 @@ func (p *deskPlan) text() string {
 		switch part {
 		case "widget":
 			line(part, givesWidget)
-			line("", "runs "+strings.Join(p.d.widgetCommand(), " "))
-			if p.d.widget == omarchy.Enabled {
+			for _, cmd := range p.d.widgetCommands() {
+				line("", "runs "+strings.Join(cmd, " "))
+			}
+			if p.d.outdated() {
 				line("", "and starts Omarchy's shell again, for the new version")
 			}
 		case "menu":
