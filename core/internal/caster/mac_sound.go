@@ -5,7 +5,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -17,15 +16,13 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
 )
 
-// What a Mac plays comes from Rimokon Sound, a small app inside the Rimokon app (macos/Sources/Sound). macOS
-// asks whether the program that takes it in may do that, and for a command that would be the terminal. So
-// each conversion starts that app, which sends the sound here over a socket, and ends when that closes. It
-// uses Core Audio's process taps, which came with macOS 14.2:
+// What a Mac plays comes from Rimokon Sound (shared/macsound), which each conversion starts. It uses Core
+// Audio's process taps, which came with macOS 14.2:
 // https://developer.apple.com/documentation/coreaudio/capturing-system-audio-with-core-audio-taps
 const (
-	macSoundApp   = "Rimokon.app/Contents/Helpers/Rimokon Sound.app"
 	macSoundRate  = 48000 // in 16-bit stereo
 	macSoundFrame = 4     // the bytes of both sides' next sample
 )
@@ -36,8 +33,7 @@ func macSoundHere(ctx context.Context) (app string, err error) {
 		return "", demomode.ErrOutside
 	}
 	r, _ := run(ctx, 5*time.Second, "", "sw_vers", "-productVersion") // without an answer it's tried
-	home, _ := os.UserHomeDir()
-	return findMacSound(strings.TrimSpace(r.out), "/Applications", filepath.Join(home, "Applications"))
+	return findMacSound(strings.TrimSpace(r.out), macsound.Folders()...)
 }
 
 func findMacSound(version string, folders ...string) (app string, err error) {
@@ -45,13 +41,10 @@ func findMacSound(version string, folders ...string) (app string, err error) {
 	if n, _ := fmt.Sscanf(version, "%d.%d", &major, &minor); n > 0 && (major < 14 || major == 14 && minor < 2) {
 		return "", fmt.Errorf("this Mac's sound can be cast from macOS 14.2 on, and this is %s; play the music's file or link instead", version)
 	}
-	for _, folder := range folders {
-		app := filepath.Join(folder, macSoundApp)
-		if st, err := os.Stat(app); err == nil && st.IsDir() {
-			return app, nil
-		}
+	if app := macsound.Find(folders...); app != "" {
+		return app, nil
 	}
-	return "", errors.New("casting this Mac's sound needs the Rimokon app in Applications, as new as this rimokon: brew install --cask eyadsibai/tap/rimokon")
+	return "", errors.New("casting this Mac's sound needs the Rimokon app in Applications, as new as this rimokon: " + macsound.Install)
 }
 
 // macSound is what this Mac plays, for one conversion.
@@ -105,45 +98,16 @@ func (m *macSound) fails(why string) *Error {
 	return err
 }
 
-// start has macOS start the app, which then connects to a socket in a folder that only this user can use. Its
-// name is short, as a socket's path may be, and cleanUp knows it.
+// start starts Rimokon Sound. Its socket has a short name, as such a path may be, and one that cleanUp knows.
 func (m *macSound) start(ctx context.Context, log func(level, line string)) (net.Conn, error) {
-	path := filepath.Join(m.dir, "item"+secret(3))
-	l, err := net.Listen("unix", path)
-	if err != nil {
-		log("WARN", "no socket for Rimokon Sound: "+withoutPath(err))
-		return nil, err
+	conn, err := macsound.Start(ctx, m.app, filepath.Join(m.dir, "item"+secret(3)), m.wait)
+	if err != nil && ctx.Err() == nil && !errors.Is(err, os.ErrDeadlineExceeded) {
+		log("WARN", err.Error())
 	}
-	defer l.Close() // its file goes with it
-	defer context.AfterFunc(ctx, func() { l.Close() })()
-	l.(*net.UnixListener).SetDeadline(time.Now().Add(m.wait))
-	opening, done := context.WithCancel(ctx)
-	defer done()
-	go func() { // it may take as long as it likes, once the app is there
-		r, err := run(opening, m.wait, "", "open", "-n", "-g", m.app, "--args", path)
-		if opening.Err() == nil && (err != nil || r.code != 0) {
-			said := strings.TrimSpace(r.err)
-			if err != nil {
-				said = err.Error()
-			}
-			log("WARN", "macOS didn't open Rimokon Sound: "+strings.ReplaceAll(said, m.app, "the app"))
-			l.Close()
-		}
-	}()
-	return l.Accept()
+	return conn, err
 }
 
-// withoutPath is a file's error without its name, which has the user's in it.
-func withoutPath(err error) string {
-	var on *net.OpError
-	if errors.As(err, &on) {
-		err = on.Err
-	}
-	return err.Error()
-}
-
-// receive hands on what one Rimokon Sound hears, and says why that's over. It comes in parts: a letter, a
-// length in 4 bytes, and as many bytes. After an "s" they're sound, after an "e" they say why there's none.
+// receive hands on what one Rimokon Sound hears, and says why that's over.
 func (m *macSound) receive(ctx context.Context, log func(level, line string), to chan<- []byte) error {
 	conn, err := m.start(ctx, log)
 	if err == nil {
@@ -164,23 +128,17 @@ func (m *macSound) receive(ctx context.Context, log func(level, line string), to
 	}).Stop()
 	from := bufio.NewReader(conn)
 	for began := false; ; began = true {
-		var head [5]byte
-		if _, err := io.ReadFull(from, head[:]); err != nil {
-			if !began && ctx.Err() == nil {
-				return m.fails("Rimokon Sound ended before it heard anything")
-			}
+		kind, part, err := macsound.Next(from)
+		switch {
+		case err == macsound.ErrOdd:
+			return m.fails(err.Error())
+		case err != nil && !began && ctx.Err() == nil:
+			return m.fails("Rimokon Sound ended before it heard anything")
+		case err != nil:
 			return io.EOF
 		}
-		size := binary.BigEndian.Uint32(head[1:])
-		if size > 1<<20 {
-			return m.fails("Rimokon Sound said something odd")
-		}
-		part := make([]byte, size)
-		if _, err := io.ReadFull(from, part); err != nil {
-			return io.EOF
-		}
-		switch head[0] {
-		case 's':
+		switch kind {
+		case macsound.Sound:
 			if !m.heard.Load() && len(bytes.Trim(part, "\x00")) > 0 {
 				m.heard.Store(true)
 			}
@@ -189,7 +147,7 @@ func (m *macSound) receive(ctx context.Context, log func(level, line string), to
 			case <-ctx.Done():
 				return io.EOF
 			}
-		case 'e':
+		case macsound.Why:
 			return m.fails(cmp.Or(tagText(string(part)), "macOS didn't say why"))
 		}
 	}
