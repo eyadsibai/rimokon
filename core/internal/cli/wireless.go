@@ -200,7 +200,7 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 	s := &screensetup.Setup{
 		TV: tv, Sunshine: filepath.Join(filepath.Dir(config.ConfigDir()), "sunshine"),
 		Units: filepath.Join(filepath.Dir(b.beamPath()), "..", "..", "examples", "systemd"), // in a checkout
-		In:    os.Stdin, Out: b.stdout, DevMode: b.devModeStatus, Apps: b.appIDs,
+		In:    os.Stdin, Out: b.stdout, DevMode: b.devModeStatus, Apps: b.appIDs, AskedWho: askedWho,
 		Screen: func(ctx context.Context, word string) bool {
 			if word == "off" {
 				ctx = context.WithoutCancel(ctx)

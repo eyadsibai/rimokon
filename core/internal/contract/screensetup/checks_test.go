@@ -93,7 +93,7 @@ func TestChecks_AnAndroidTV(t *testing.T) {
 	h := newHome(t)
 	h.state(true, "droid")
 	h.Home = h.With("BEAM_TV=droid")
-	h.setupSays(0, says(map[line]string{tv: "  ✓ tv: droid (Android TV)\n", devmode: "", renewal: "",
+	h.setupSays(0, says(map[line]string{tv: "  ✓ tv: droid (Android TV)\n", accounts: "", devmode: "", renewal: "",
 		moonlight: "  ! moonlight on the TV: Rimokon can't see the TV's apps without its network debugging  → install " +
 			"Moonlight Game Streaming from Google Play on the TV; to let Rimokon check (and open it straight into the " +
 			"stream): rimokon -t droid tv adb setup\n",
@@ -102,7 +102,7 @@ func TestChecks_AnAndroidTV(t *testing.T) {
 
 func TestChecks_ATVThatCant(t *testing.T) {
 	h := newHome(t)
-	only := map[line]string{devmode: "", moonlight: "", renewal: "", pairedLine: ""}
+	only := map[line]string{accounts: "", devmode: "", moonlight: "", renewal: "", pairedLine: ""}
 	with := func(l string) map[line]string {
 		m := map[line]string{tv: l}
 		for k, v := range only {
