@@ -158,12 +158,15 @@ var casterTimings = []casterTiming{
 	{"TestMessageOverAFilmOnACastTVThatsOff", 2, 2},
 	{"TestMessageOverAFilmOnAnLGTurnedOffAsItHangs", 13, 13}, // the 8 s that an LG may hold its answer to Play, and the film before
 	{"TestMessageOverAFilmThatACastDeviceRefuses", 4, 4},
+	{"TestMessageOverAFilmThatsStillStarting", 2, 3},
 	{"TestMessageOverAFilmWhoseTVGoesAway", 4, 4},
 	{"TestMessageOverChromecastFilm", 4, 4},
 	{"TestMessageOverFilm", 12, 16}, // a film, a message over it and the film again, four times, in turns with one address
+	{"TestMessageOverWhatCantBePaused", 2, 3},
 	{"TestMessageRefusedOverFilm", 8, 8},
 	{"TestMessageRefusesBroadcast", 2, 1},
 	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
+	{"TestMessageWhileAFilmWaits", 10, 10},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},

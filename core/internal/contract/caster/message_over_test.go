@@ -22,6 +22,7 @@ type filmTV struct {
 	slow   func(yes bool)             // it takes its time over a video it's sent
 	off    func()                     // somebody turns it off, and it still answers
 	given  func() int                 // how many videos it was given
+	sim    *lg.Sim                    // an LG itself
 }
 
 // filmOn has each kind of way to a TV: an LG says which app is in front, and a Cast device whose video is on.
@@ -46,7 +47,7 @@ func filmOn(t *testing.T, kind string) *filmTV {
 		if r := f.Beam("tv", "vol"); r.Code != 0 {
 			t.Fatalf("pairing: %+v", r)
 		}
-		tv.fixture = f
+		tv.fixture, tv.sim = f, sim
 		tv.on = func() (string, string) { st := sim.State().DLNA; return st.URI, st.State }
 		tv.theirs = func() { contract.PlaysTheirs(t, sim.Host()) }
 		tv.slow = func(yes bool) { sim.HangStarts(map[bool]int{true: 1}[yes]) }

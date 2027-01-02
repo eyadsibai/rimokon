@@ -16,7 +16,8 @@ type messageSlot struct {
 	dir, token string
 	url        string // the message's own, once it's on its way to the TV
 	target     MessageTarget
-	over, film bool
+	over, film bool // film: it holds one, paused
+	waited     bool // a film waited before the message, so there's none of it on the TV to hold
 }
 
 const (
@@ -51,9 +52,11 @@ func reserveMessage(dir string, t MessageTarget, over bool) (*messageSlot, func(
 		return nil, nil, errors.New("another casting session is using the TV")
 	}
 	slot.token = secret(18)
-	if _, err := slot.send(messageCheck); err != nil {
+	st, err := slot.send(messageCheck)
+	if err != nil {
 		return nil, nil, err
 	}
+	slot.waited = st.Get("waiting") == true
 	return slot, func() {}, nil
 }
 
@@ -87,7 +90,7 @@ func (m *messageSlot) begin() error {
 	if err != nil {
 		return err
 	}
-	m.film = st.Get("waiting") == true
+	m.film = st.Get("waiting") == true && !m.waited
 	return nil
 }
 
@@ -199,7 +202,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	} else {
 		s.checked = checkedFilm{token: id, attempt: p.attempt}
 	}
-	if st := p.Status(); !active(st.doing()) {
+	if st := p.Status(); !active(st.doing()) || p.asked.waits { // nothing of ours is on the TV
 		// Even an idle service may get a new play command while the
 		// message has its port. Give it a way to end this message first.
 		if cmd == messageHold {
@@ -213,10 +216,13 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	if p.tv.host != text(o.Get("host")) || p.tv.cast() != (o.Get("cast") == true) {
 		return refusal("message: a film is playing on another TV; a message can't be shown until it has ended")
 	}
+	if what := p.neverHeld(); what != "" {
+		return refusal("message: what's playing is " + what + " and can't be paused for a message. To end it: rimokon cast stop")
+	}
 	if o.Get("over") != true {
 		return refusal("message: a cast is active; use --over to pause it while showing the message")
 	}
-	if p.state != "playing" && p.state != "paused" || p.attempt == nil || p.attempt.video == nil || p.attempt.video.live() || p.on.mode == "app" || !p.positionTrusted() {
+	if p.state != "playing" && p.state != "paused" || p.attempt == nil || p.attempt.video == nil || !p.positionTrusted() {
 		return refusal("message: wait for a film that can be resumed before using --over")
 	}
 	if cmd == messageCheck {
@@ -243,6 +249,18 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	p.asked.waits = true
 	p.saveQueue()
 	return nil
+}
+
+// neverHeld is what a video is that no message can go over, however long somebody waits: it has no place to go on
+// from, or Rimokon doesn't bring it back there. "" for any other, also for one that isn't known yet.
+func (p *queuePlayer) neverHeld() string {
+	switch {
+	case p.attempt != nil && p.attempt.video.live():
+		return "live"
+	case p.on.mode == "app":
+		return "in the TV's own YouTube app"
+	}
+	return ""
 }
 
 func (p *queuePlayer) stillOurFilm() bool {
