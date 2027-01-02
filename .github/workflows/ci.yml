@@ -8,7 +8,12 @@
 #   git add core/internal/web/phone_trial_test.go .github/workflows/ci.yml && git commit -m "Trial: the large keys in a phone's own browser (#759)"
 #   git push origin trial/simple-phones && gh workflow run ci.yml --ref trial/simple-phones
 name: CI
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: android or iphone (empty: both)
+        default: ""
 permissions:
   contents: read
 env:
@@ -16,6 +21,7 @@ env:
   RIMOKON_NO_DISCOVERY: "1"
 jobs:
   iphone:
+    if: inputs.only != 'android'
     runs-on: macos-latest
     timeout-minutes: 45
     steps:
@@ -43,6 +49,7 @@ jobs:
           name: iphone
           path: ${{ runner.temp }}/pictures
   android:
+    if: inputs.only != 'iphone'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -65,7 +72,7 @@ jobs:
           export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir -p "$ANDROID_AVD_HOME"  # avdmanager and the emulator look in different places otherwise
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          image='system-images;android-35;google_apis;x86_64'  # with Chrome
+          image='system-images;android-37.2;google_apis;x86_64'  # with Chrome
           (yes || true) | sdkmanager --install emulator platform-tools "$image" > "$RUNNER_TEMP/sdk.log"
           echo no | avdmanager create avd --name phone --package "$image" --device pixel_7
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &

@@ -260,6 +260,21 @@ func thePhone(t *testing.T) system {
 	return system{}
 }
 
+// noticed is what the page says, and the keys, where the phone has them now.
+type noticed struct {
+	Says                                 string
+	Notice                               box
+	Height, Visual, Offset, Scroll, Page float64
+	Keys                                 []box
+}
+
+const noticeNow = `(() => {
+  const box = (e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+  const says = document.querySelector("#toast:not([hidden]), #says.no");
+  return { says: says?.textContent.trim() || "", notice: says ? box(says) : {}, height: innerHeight, visual: visualViewport.height, offset: visualViewport.offsetTop,
+    scroll: scrollY, page: document.documentElement.scrollHeight, keys: [...document.querySelectorAll("button")].filter((b) => b.checkVisibility()).map(box) };
+})()`
+
 func TestTheSimpleLayoutOnAPhone(t *testing.T) {
 	its := thePhone(t)
 	folder := os.Getenv("PICTURES")
@@ -289,6 +304,30 @@ func TestTheSimpleLayoutOnAPhone(t *testing.T) {
 					if asks.Dark != c.dark || asks.Contrast != c.contrast {
 						t.Errorf("night: %v, want %v; more contrast: %v, want %v", asks.Dark, c.dark, asks.Contrast, c.contrast)
 					}
+					file := strings.NewReplacer(", ", "-", " ", "-").Replace(what)
+					// The notice again, once the phone has put it in its place: a second after each scroll, and in a picture
+					if len(l.Notice) == 2 {
+						for i, to := range []string{"0", "document.documentElement.scrollHeight"} {
+							b.run("scrollTo(0, "+to+"), 1", nil)
+							time.Sleep(time.Second)
+							must(t, os.WriteFile(filepath.Join(folder, fmt.Sprintf("%s-says-%d.png", file, i+1)), its.picture(), 0o644))
+							var now noticed
+							b.run(noticeNow, &now)
+							t.Logf("a second later what the page says (%q) is at %+v, on a screen of %v (visual: %v at %v), scrolled to %v of %v", now.Says, now.Notice, now.Height, now.Visual, now.Offset, now.Scroll, now.Page)
+							if now.Says == "" {
+								t.Error("it says nothing any more")
+								continue
+							}
+							l.Notice[i], l.Height = now.Notice, now.Height
+							for k := range l.Keys {
+								l.Keys[k].At = now.Keys[k]
+							}
+							if n := now.Notice; n.Top < 0 || n.Bottom > now.Height {
+								t.Errorf("what the page says is at %+v, on a screen of %v", n, now.Height)
+							}
+						}
+						l.Notice = []box{l.Notice[1], l.Notice[1]}
+					}
 					l.readable(t, 1)
 					if !c.largest {
 						usual[name] = asks.Word / l.Width
@@ -297,7 +336,6 @@ func TestTheSimpleLayoutOnAPhone(t *testing.T) {
 					}
 					// The screen, one after another down the page, without the notice and then with it
 					b.run(`(typeof toast === "function" ? $("toast").hidden = true : say("")), scrollTo(0, 0), 1`, nil)
-					file := strings.NewReplacer(", ", "-", " ", "-").Replace(what)
 					for n := 1; n <= 6; n++ {
 						time.Sleep(700 * time.Millisecond) // (a phone draws it a little later)
 						must(t, os.WriteFile(filepath.Join(folder, fmt.Sprintf("%s-%d.png", file, n)), its.picture(), 0o644))
