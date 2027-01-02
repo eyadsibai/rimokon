@@ -174,6 +174,12 @@ func (s *caster) do(ctx context.Context, req *jsonv.Object) (*jsonv.Object, erro
 	switch cmd {
 	case "status":
 		return s.status(ctx, c, up), nil
+	case "standby":
+		st, err := c.GetStatus(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return jsonv.NewObject().Set("standby", st.Standby), nil
 	case "idle_for_move":
 		return nil, idleForMove(ctx, c)
 	case "move_status", "move_seek", "move_stop":

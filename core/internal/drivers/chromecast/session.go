@@ -71,6 +71,7 @@ func (s *Session) Gone() bool {
 //
 //	{"cmd": "load", "url": ..., "mime": ..., "title": ..., "subs": <vtt url>, "start": secs, "live": bool}
 //	{"cmd": "status"}  -> {"state": "PLAYING", "position": ..., ...}
+//	{"cmd": "standby"}  -> {"standby": bool}: the device says that its TV is off, which a load would turn on
 //	{"cmd": "stop_ours", "given": [urls]}  -> {"left": true} if what's on isn't known to be ours: a stop
 //	    nobody asked for. given is what other connections had it play
 //	{"cmd": "others", "given": [urls]}  -> {"others": bool}: what's on is known to be another sender's

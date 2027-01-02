@@ -67,6 +67,8 @@ func makeScreenPattern(ctx context.Context, dir string, p screenPattern) (string
 // DLNA and Cast clients as the queued caster, but exposes errors from stop and
 // pause because this command must be able to report failed cleanup.
 type screenCheckReceiver struct {
+	standby func(context.Context) (bool, error) // whether the TV is off, where the receiver can say so (Cast), else nil
+
 	load  func(context.Context, string, string) error
 	state func(context.Context) (string, float64, bool)
 	owns  func(context.Context) (bool, error)
@@ -119,6 +121,10 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			}
 		}
 		return screenCheckReceiver{
+			standby: func(ctx context.Context) (bool, error) {
+				st, err := ask(ctx, py.NewObject().Set("cmd", "standby"))
+				return py.Truthy(st.Get("standby")), err
+			},
 			load: func(ctx context.Context, title, url string) error {
 				var err error
 				owned, err = s.LoadOwnedVideo(ctx, url, title)

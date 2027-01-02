@@ -25,7 +25,10 @@ const (
 	messageTimeout = "message-timeout"
 )
 
-var errMessageResume = errors.New("couldn't resume the film; it is paused at its place. Try rimokon cast resume")
+var (
+	errMessageResume = errors.New("couldn't resume the film; it is paused at its place. Try rimokon cast resume")
+	errMessageOff    = errors.New("the TV or its picture was turned off, so the film stays paused at its place. To play on: rimokon cast resume")
+)
 
 func reserveMessage(dir string, t MessageTarget, over bool) (*messageSlot, func(), error) {
 	slot := &messageSlot{dir: dir, target: t, over: over}
@@ -38,20 +41,24 @@ func reserveMessage(dir string, t MessageTarget, over bool) (*messageSlot, func(
 		return nil, nil, errors.New("another casting session is using the TV")
 	}
 	slot.token = secret(18)
-	if _, err := slot.send(messageCheck, false); err != nil {
+	if _, err := slot.send(messageCheck); err != nil {
 		return nil, nil, err
 	}
 	return slot, func() {}, nil
 }
 
-func (m *messageSlot) send(cmd string, resume bool) (*py.Object, error) {
+// send gives the caster a command. more are options of the command's own, each of them true.
+func (m *messageSlot) send(cmd string, more ...string) (*py.Object, error) {
 	c, err := connect(m.dir, time.Second)
 	if err != nil || c == nil {
 		return nil, errors.New("lost the caster connection")
 	}
 	end := time.Now().Add(20 * time.Second)
 	c.SetDeadline(end)
-	opts := py.NewObject().Set("name", m.target.Name).Set("host", m.target.Host).Set("cast", m.target.Cast).Set("over", m.over).Set("token", m.token).Set("resume", resume).Set("by", int(end.UnixMilli()))
+	opts := py.NewObject().Set("name", m.target.Name).Set("host", m.target.Host).Set("cast", m.target.Cast).Set("over", m.over).Set("token", m.token).Set("by", int(end.UnixMilli()))
+	for _, option := range more {
+		opts.Set(option, true)
+	}
 	reply, err := ask(c, request(cmd, nil, opts))
 	if err != nil || !py.Truthy(reply.Get("ok")) {
 		if problem := text(reply.Get("error")); strings.HasPrefix(problem, "message: ") {
@@ -66,7 +73,7 @@ func (m *messageSlot) begin() error {
 	if m.token == "" {
 		return nil
 	}
-	st, err := m.send(messageHold, false)
+	st, err := m.send(messageHold)
 	if err != nil {
 		return err
 	}
@@ -74,11 +81,20 @@ func (m *messageSlot) begin() error {
 	return nil
 }
 
-func (m *messageSlot) finish(resume bool) error {
+// finish has the film go on if resume. With off it's told that the TV has been turned off, which the film
+// would turn on again: then it stays paused.
+func (m *messageSlot) finish(resume, off bool) error {
 	if m.token == "" {
 		return nil
 	}
-	st, err := m.send(messageReturn, resume)
+	var how []string
+	if resume {
+		how = append(how, "resume")
+	}
+	if off {
+		how = append(how, "off")
+	}
+	st, err := m.send(messageReturn, how...)
 	if err != nil {
 		return err
 	}
@@ -88,13 +104,13 @@ func (m *messageSlot) finish(resume bool) error {
 	end := time.Now().Add(60 * time.Second)
 	for text(st.Get("state")) == "preparing" || text(st.Get("state")) == "starting" {
 		if time.Now().After(end) {
-			if _, err = m.send(messageTimeout, false); err != nil {
+			if _, err = m.send(messageTimeout); err != nil {
 				return err
 			}
 			return errMessageResume
 		}
 		time.Sleep(200 * time.Millisecond)
-		st, err = m.send("status", false)
+		st, err = m.send("status")
 		if err != nil {
 			return err
 		}
@@ -134,7 +150,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 		}
 		if cmd == messageTimeout {
 			if f.resuming {
-				s.filmFailed(p)
+				s.filmFailed(p, errMessageResume)
 			}
 			return nil
 		}
@@ -145,6 +161,10 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 			s.film = nil
 			return nil
 		}
+		if o.Get("off") == true {
+			s.filmFailed(p, errMessageOff)
+			return refusal("message: " + errMessageOff.Error())
+		}
 		f.resuming = true
 		// getReady takes a copy of the item during this command. A later
 		// manual resume may wake the TV even if this automatic one fails.
@@ -152,7 +172,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 		it.afterMessage = f.resuming
 		defer func() { it.afterMessage = false }()
 		if err := p.Do("resume", nil, nil); err != nil {
-			s.filmFailed(p)
+			s.filmFailed(p, errMessageResume)
 			return refusal("message: " + errMessageResume.Error())
 		}
 		return nil
@@ -213,10 +233,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 }
 
 func (p *queuePlayer) stillOurFilm() bool {
-	screen := p.tv.screen
-	if t, ok := screen.(*inTurn); ok {
-		screen = t.screen
-	}
+	screen := bare(p.tv.screen)
 	if d, ok := screen.(*dlnaScreen); ok {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
@@ -241,11 +258,12 @@ func (p *queuePlayer) stillOurFilm() bool {
 	return !l.taken && (l.state == "PLAYING" || l.state == "PAUSED_PLAYBACK")
 }
 
-func (s *Service) filmFailed(p *queuePlayer) {
+// filmFailed leaves the film paused at its place, and says why it didn't go on.
+func (s *Service) filmFailed(p *queuePlayer, why error) {
 	f := s.film
 	s.film = nil
 	p.takeBack()
-	p.set("paused", errMessageResume.Error())
+	p.set("paused", why.Error())
 	p.on = f.on
 	p.pos.goesTo(f.at)
 	p.asked.waits = true
@@ -265,7 +283,7 @@ func (s *Service) checkFilm() {
 	p := s.player.(*queuePlayer)
 	switch p.state {
 	case "error", "stopped", "finished":
-		s.filmFailed(p)
+		s.filmFailed(p, errMessageResume)
 	case "playing":
 		s.film = nil
 	}

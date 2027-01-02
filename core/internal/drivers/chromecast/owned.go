@@ -87,3 +87,14 @@ func (v *OwnedVideo) Control(ctx context.Context, action string) error {
 	defer cancel()
 	return v.media.Control(ctx, strings.ToUpper(action))
 }
+
+// InStandby asks the Cast device at host whether its TV is off, as the TV says over HDMI-CEC, or the device
+// itself when it is the TV. It only asks: launching an app or loading a video would turn the TV on.
+func InStandby(ctx context.Context, host string) (bool, error) {
+	c, err := castv2.Dial(ctx, host)
+	if err != nil {
+		return false, err
+	}
+	defer c.Close()
+	return c.Receiver().Standby, nil
+}

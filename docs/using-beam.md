@@ -696,9 +696,11 @@ same TV to finish early. Clearing when no message is active does nothing.
 If the TV reports standby or its picture is off, or Rimokon can't reach
 the receiver before sending, the command exits with code 3 and tells you
 how to turn the TV or picture on. For a plain DLNA TV or Chromecast,
-use the TV's own remote. A separate receiver may have no way to tell
-whether its display is on. Exit 1 can mean the TV received the message
-but didn't confirm it. Check before sending it again.
+use the TV's own remote. A Chromecast knows that its TV is off only if
+the TV tells it over HDMI-CEC. If the TV doesn't, the message may turn
+it on. A separate DLNA receiver can't tell whether its display is on.
+Exit 1 can mean the TV received the message but didn't confirm it.
+Check before sending it again.
 
 If another device answers at a saved LG address, Rimokon stops before
 sending the pairing key or the picture. Check the TV's address and run
@@ -731,6 +733,11 @@ The app to restore is the one open when the picture finishes rendering.
 If someone opens another app while the TV is loading the message, Rimokon
 leaves it alone and exits with code 1. Switching away after the message
 appears is fine. The command never asks the TV to turn on.
+
+If someone turns the TV off while the message is on it, the TV stays off.
+Rimokon doesn't open the previous app again, and a film that `--over`
+paused stays paused at its place. Turn the TV on and run
+`rimokon cast resume` to go on with the film.
 
 #### Preview a full-screen message
 

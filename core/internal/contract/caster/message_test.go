@@ -5,6 +5,7 @@ package caster
 import (
 	"context"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -148,5 +149,99 @@ func TestMessageReleasesThePortWhenAnIdleCasterStarts(t *testing.T) {
 	}
 	if r := p.Wait(); r.Code != 0 || f.status()["state"] != "playing" || f.tv.State().State != "PLAYING" {
 		t.Fatalf("message displaced the new film: %+v, %v", r, f.status()["state"])
+	}
+}
+
+// A TV that's off isn't turned on for a message, and the film that the caster still has on it isn't paused
+// for one that never comes.
+func TestMessageOverAFilmOnACastTVThatsOff(t *testing.T) {
+	f, tv := newCastFixture(t)
+	film := f.video("film.mp4", nil, nil)
+	f.play(film)
+	tv.Set(object{"standby": true})
+	r := f.Beam("message", "--over", "Dinner")
+	if r.Code != 3 || r.Out != "" || !strings.HasSuffix(r.Err, "the kitchen TV is off, so the message wasn't shown. Turn it on with its own remote.\n") {
+		t.Errorf("%+v", r)
+	}
+	if sent := mediaMessageTypes(tv); deviceState(tv)["standby"] != true || len(deviceLoads(tv)) != 1 || slices.Contains(sent, "PAUSE") {
+		t.Errorf("the TV was sent %q; standby %v", sent, deviceState(tv)["standby"])
+	}
+	if st := f.status(); st["state"] != "playing" || st["src"] != film {
+		t.Errorf("the film: %v", st)
+	}
+}
+
+// Somebody turned the TV off while the message was on it. The film would turn it on again, so it stays
+// paused at its place until it's asked for.
+func TestMessageOverAFilmLeavesACastTVOff(t *testing.T) {
+	for _, paused := range []bool{false, true} {
+		t.Run(map[bool]string{false: "playing", true: "already paused"}[paused], func(t *testing.T) {
+			f, tv := newCastFixture(t)
+			film := f.video("film.mp4", nil, nil)
+			f.play(film)
+			f.ok("seek", "150")
+			f.Until("cast film sought", func() bool { return inRange(f.status()["position"], 150, 165) })
+			if paused {
+				f.ok("pause")
+			}
+			p := f.showMessage()
+			tv.Set(object{"standby": true})
+			f.Beam("message", "--clear").Want(0, "", "")
+			r := p.Wait()
+			if paused && (r.Code != 0 || r.Err != "") {
+				t.Errorf("nothing was to go on: %+v", r)
+			}
+			if !paused && (r.Code != 1 || !strings.HasSuffix(r.Err, "the TV or its picture was turned off, so the film stays paused at its place. To play on: rimokon cast resume\n")) {
+				t.Errorf("the film doesn't play on, and that isn't said: %+v", r)
+			}
+			if st := deviceState(tv); st["standby"] != true || len(deviceLoads(tv)) != 2 || obj(st["media"]) != nil {
+				t.Errorf("the TV was turned on again: standby %v, %d loads, %v", st["standby"], len(deviceLoads(tv)), st["media"])
+			}
+			if st := f.status(); st["state"] != "paused" || st["src"] != film || !inRange(st["position"], 150, 170) {
+				t.Errorf("the film isn't paused at its place: %v", st)
+			}
+			// Asked for, it turns the TV on
+			f.ok("resume")
+			f.until(object{"state": "playing", "src": film})
+			if loads := deviceLoads(tv); len(loads) != 3 || !inRange(obj(loads[2])["currentTime"], 150, 170) || deviceState(tv)["standby"] == true {
+				t.Errorf("cast resume: %v", loads)
+			}
+		})
+	}
+}
+
+// However far the film's return has got when somebody turns the TV off, it isn't turned on again.
+func TestMessageFilmReturnsOnlyToATVThatsOn(t *testing.T) {
+	f, tv := newCastFixture(t)
+	film := f.video("film.mp4", nil, nil)
+	f.play(film)
+	f.ok("seek", "150")
+	f.Until("cast film sought", func() bool { return inRange(f.status()["position"], 150, 165) })
+	for n := 1; ; n++ {
+		if n > 12 {
+			t.Fatal("the film never came back")
+		}
+		p := f.showMessage()
+		before := len(deviceLoads(tv))
+		tv.Set(object{"standby_after": n}) // once it has said n more times that it's on
+		f.Beam("message", "--clear").Want(0, "", "")
+		r := p.Wait()
+		tv.Set(object{"standby_after": 0})
+		if len(deviceLoads(tv)) > before {
+			if r.Code != 0 {
+				t.Errorf("the film plays on: %+v", r)
+			}
+			if n == 1 {
+				t.Error("the TV wasn't asked again just before the film")
+			}
+			break
+		}
+		if r.Code != 1 || !strings.Contains(r.Err, "paused at its place") || deviceState(tv)["standby"] != true {
+			t.Errorf("turned off after %d answers: %+v, standby %v", n, r, deviceState(tv)["standby"])
+		}
+		f.until(object{"state": "paused", "src": film})
+		tv.Set(object{"standby": false})
+		f.ok("resume")
+		f.until(object{"state": "playing", "src": film})
 	}
 }

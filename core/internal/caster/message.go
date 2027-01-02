@@ -14,6 +14,8 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -22,12 +24,54 @@ import (
 // could have seen a load. Never return it for a lost reply to the load.
 var ErrMessageUnreachable = errors.New("couldn't connect to the TV's media player")
 
+// ErrMessageStandby is a TV that's off, as the Cast device it's reached through
+// says. Launching an app there, or loading a video, turns the TV on.
+var ErrMessageStandby = errors.New("the TV is in standby")
+
 // MessageTarget is one selected receiver. The previous app can only be
 // restored if Remember can verify the foreground again before returning.
 type MessageTarget struct {
 	Name, Host string
 	Cast, LG   bool
 	Remember   func(context.Context) ScreenForeground
+	// Check asks the TV itself, where it can be asked, whether it's on and may
+	// have a message. It never wakes it (nil: it isn't asked).
+	Check func(context.Context) error
+}
+
+// check is an error for a TV that's off or can't be reached, or that mustn't have
+// a message. A Cast device is asked too, whatever kind of TV has it: it may be all
+// that says so, as for an Android TV that isn't paired.
+func (t MessageTarget) check(ctx context.Context) error {
+	if t.Check != nil {
+		if err := t.Check(ctx); err != nil {
+			return err
+		}
+	}
+	if !t.Cast {
+		return nil
+	}
+	off, err := chromecast.InStandby(ctx, t.Host)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil:
+		return ErrMessageUnreachable
+	case off:
+		return ErrMessageStandby
+	}
+	return nil
+}
+
+// isOff is whether the TV, or its picture, is known to be off by now. r is what
+// has the message.
+func (t MessageTarget) isOff(ctx context.Context, r screenCheckReceiver) bool {
+	if r.standby != nil {
+		if off, err := r.standby(ctx); err == nil && off {
+			return true
+		}
+	}
+	return t.Check != nil && errors.Is(t.Check(ctx), device.ErrOff)
 }
 
 func messageSocket(dir, name string) string {
@@ -87,7 +131,9 @@ func listenForClear(ctx context.Context, dir, name string) (context.Context, fun
 
 // ShowMessage borrows the pattern receiver and the caster's restricted file
 // server. Rendering finishes before a playing movie is paused. The temporary
-// URL and listener both go away before the film can reclaim its port.
+// URL and listener both go away before the film can reclaim its port. A TV
+// that's off stays off: it's asked before the rendering, after it, and before
+// what was on comes back.
 func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.Duration, out io.Writer, render func(context.Context, string) (string, error)) (err error) {
 	dir, err := runtime.Dir("cast")
 	if err != nil {
@@ -117,8 +163,15 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 			err = errors.Join(err, errors.New("couldn't remove the temporary message"))
 		}
 	}()
+	if err := t.check(show); err != nil {
+		return err
+	}
 	file, err := render(show, scratch)
 	if err != nil {
+		return err
+	}
+	// Someone may have turned the TV off while FFmpeg was busy.
+	if err := t.check(show); err != nil {
 		return err
 	}
 	port, err := port()
@@ -142,10 +195,10 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	if err := hold.begin(); err != nil {
 		return err
 	}
-	resume := true
+	resume, off := true, false
 	defer func() {
 		end()
-		if e := hold.finish(resume); e != nil {
+		if e := hold.finish(resume, off); e != nil && !errors.Is(err, ErrMessageStandby) {
 			err = e
 		}
 	}()
@@ -157,14 +210,21 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	defer release()
 	connect, stop := context.WithTimeout(show, 10*time.Second)
 	r, err := checkReceiver(connect, t.Host, t.Cast, server.port())
-	stop()
-	if err != nil {
-		if show.Err() != nil {
-			return show.Err()
+	if err == nil {
+		defer r.close()
+		if r.standby != nil { // once more, on the connection that the load goes out on
+			off, err = r.standby(connect)
 		}
-		return ErrMessageUnreachable
 	}
-	defer r.close()
+	stop()
+	switch {
+	case show.Err() != nil:
+		return show.Err()
+	case err != nil:
+		return ErrMessageUnreachable
+	case off:
+		return ErrMessageStandby
+	}
 	sent := &Sent{File: file, Cast: t.Cast}
 	server.Send(sent)
 	defer sent.Back()
@@ -178,6 +238,10 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(show), 20*time.Second)
 		defer cancel()
+		// Turned off meanwhile: the app from before would turn it on again, and so would the film.
+		if off = t.isOff(cleanup, r); off {
+			foreground = ScreenForeground{}
+		}
 		own, restore, check := confirmScreen(cleanup, r, foreground, apps)
 		if !own || check != nil {
 			resume = false
