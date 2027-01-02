@@ -74,6 +74,18 @@ func TestHostHelpAndBadVerb(t *testing.T) {
 	}
 }
 
+// status --all has the Roku's answer, as every other kind's.
+func TestStatusOfAllDevices(t *testing.T) {
+	h := newTV(t)
+	h.set(map[string]any{"app": "12"})
+	h.Run("rimokon", "status", "--all").WantMatch(0, `(?s).*\nliving +roku +on +Netflix +- +now\n`, "")
+	h.set(map[string]any{"power": "DisplayOff"})
+	h.Run("rimokon", "status", "--all").WantMatch(0, `(?s).*\nliving +roku +off +- +- +now\n`, "")
+	h.sim.Close()
+	h.Run("rimokon", "status", "--all").WantMatch(0, `(?s).*\nliving +roku +no answer +- +- +.*\n`, "")
+	h.wantNoEffects()
+}
+
 func TestRemoteCapabilitiesReachTheCurrentTVAndPicker(t *testing.T) {
 	h := newTV(t)
 	r := h.Run("rimokon", "status", "--json")
