@@ -148,15 +148,15 @@ func (s *session) gone() error {
 	}
 }
 
-// settle waits for the TV's first word of something after connecting (up to settleWait),
-// as androidtv's settle: true once it's said.
+// settle waits for the TV's first word of something after connecting (up to settleWait, and while
+// it's connected), as androidtv's settle: true once it's said.
 func (s *session) settle(ctx context.Context, said func(remotev2.State) bool) bool {
 	end := time.Now().Add(settleWait)
 	for {
 		if said(s.r.State()) {
 			return true
 		}
-		if !time.Now().Before(end) || ctx.Err() != nil {
+		if !time.Now().Before(end) || ctx.Err() != nil || s.gone() != nil {
 			return false
 		}
 		sleep(ctx, pollEvery)
@@ -172,10 +172,10 @@ func (s *session) volume(ctx context.Context) *remotev2.Volume {
 }
 
 // Status is androidtv status's: the vendor and model (or the address), the power, the
-// app (or "?") and the volume (once it's said; else no line). A TV in
+// app (or "?") and the volume (once they're said; else no line for the volume). A TV in
 // standby answers with its lines and ErrOff. The address is saved.
 func (s *session) Status(ctx context.Context) (device.Status, error) {
-	s.settle(ctx, hasVolume) // (not the app: one it hasn't said is "?", at once)
+	s.settleStatus(ctx)
 	st := s.r.State()
 	var name []string
 	for _, w := range []string{st.Device.Vendor, st.Device.Model} {
@@ -467,6 +467,9 @@ func (s *session) Quit(ctx context.Context, a device.App) error {
 func (s *session) Foreground(ctx context.Context) (device.App, error) {
 	s.settle(ctx, func(st remotev2.State) bool { return st.App != "" })
 	app := s.r.State().App
+	if app != "" {
+		os.Remove(s.silentNote()) // a status may wait for it again
+	}
 	return device.App{ID: app, Name: textfmt.Printable(app)}, nil
 }
 

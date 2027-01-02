@@ -120,9 +120,12 @@ type State struct {
 	VolumeDelay float64 `json:"volume_delay,omitempty"`
 	Muted       bool    `json:"muted"`
 	App         string  `json:"app"` // the package in front ("": none said)
-	Vendor      string  `json:"vendor"`
-	Model       string  `json:"model"`
-	Features    int     `json:"features"` // what remote_configure says it supports
+	// AppDelay is how many seconds after its power and volume it says the app to a client that has just
+	// connected. Google's emulator says it late, or not at all (pull request #74).
+	AppDelay float64 `json:"app_delay,omitempty"`
+	Vendor   string  `json:"vendor"`
+	Model    string  `json:"model"`
+	Features int     `json:"features"` // what remote_configure says it supports
 	// IMEField: a text field has focus, and the TV says so (remote_ime_show_request and
 	// the field's counter in remote_ime_key_inject)
 	IMEField bool `json:"ime_field"`
@@ -673,7 +676,8 @@ func (s *Sim) started(rc *remoteConn) {
 	s.conns[rc] = true
 	s.st.Connections++
 	msgs := [][]byte{remoteStart(s.st.Power == "on")}
-	if s.st.Power == "on" {
+	late := time.Duration(s.st.AppDelay * float64(time.Second))
+	if s.st.Power == "on" && late <= 0 {
 		msgs = append(msgs, s.appMessages()...)
 	}
 	if s.st.Volume != nil {
@@ -684,6 +688,17 @@ func (s *Sim) started(rc *remoteConn) {
 	}
 	every := s.st.PingEvery
 	s.mu.Unlock()
+	if late > 0 {
+		time.AfterFunc(late, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.conns[rc] && s.st.Power == "on" {
+				for _, m := range s.appMessages() {
+					rc.send(m)
+				}
+			}
+		})
+	}
 	if every > 0 { // (Set keeps it to a positive Duration)
 		go func() {
 			tick := time.NewTicker(time.Duration(every * float64(time.Second)))
@@ -914,6 +929,11 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 			err = decode(raw, &st.Muted)
 		case "app":
 			err = decode(raw, &st.App)
+		case "app_delay":
+			err = decode(raw, &st.AppDelay)
+			if err == nil && !(st.AppDelay >= 0 && st.AppDelay <= maxSeconds) {
+				err = fmt.Errorf("seconds from 0 up to %g", maxSeconds)
+			}
 		case "vendor":
 			err = decode(raw, &st.Vendor)
 		case "model":
@@ -966,9 +986,9 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 			err = decode(raw, &st.SecretStatus)
 		case "ping_every":
 			err = decode(raw, &st.PingEvery)
-			if err == nil && st.PingEvery != 0 && !(st.PingEvery > 0 && st.PingEvery <= maxPingEvery &&
+			if err == nil && st.PingEvery != 0 && !(st.PingEvery > 0 && st.PingEvery <= maxSeconds &&
 				time.Duration(st.PingEvery*float64(time.Second)) > 0) {
-				err = fmt.Errorf("0 (none), or seconds from 1ns up to %g", maxPingEvery)
+				err = fmt.Errorf("0 (none), or seconds from 1ns up to %g", maxSeconds)
 			}
 		default:
 			err = errors.New("no such setting")
@@ -1026,8 +1046,8 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 	return nil
 }
 
-// maxPingEvery: a day; more would overflow a Duration long before it mattered.
-const maxPingEvery = 86400.0
+// maxSeconds: a day; more would overflow a Duration long before it mattered.
+const maxSeconds = 86400.0
 
 // decode reads raw into a fresh value and only then sets *dst: a slice or pointer the old
 // state still holds is never written into, and a value that doesn't decode changes nothing.

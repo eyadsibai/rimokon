@@ -30,12 +30,13 @@ var bg = context.Background()
 
 // quick makes every wait of the driver's short.
 func quick(t *testing.T) {
-	old := []time.Duration{connectWait, startPause, closeAfter, closeQuiet, settleWait, pollEvery, stepGap, roundWait, keyGap, stepTimeout}
+	old := []time.Duration{connectWait, startPause, closeAfter, closeQuiet, settleWait, pollEvery, stepGap, roundWait, keyGap, stepTimeout, appWait}
 	connectWait, startPause, closeAfter, closeQuiet, settleWait = 5*time.Second, time.Millisecond, 50*time.Millisecond, 5*time.Millisecond, 300*time.Millisecond
 	pollEvery, stepGap, roundWait, keyGap, stepTimeout = 10*time.Millisecond, time.Millisecond, 100*time.Millisecond, time.Millisecond, 5*time.Second
+	appWait = 100 * time.Millisecond
 	t.Cleanup(func() {
 		connectWait, startPause, closeAfter, closeQuiet, settleWait = old[0], old[1], old[2], old[3], old[4]
-		pollEvery, stepGap, roundWait, keyGap, stepTimeout = old[5], old[6], old[7], old[8], old[9]
+		pollEvery, stepGap, roundWait, keyGap, stepTimeout, appWait = old[5], old[6], old[7], old[8], old[9], old[10]
 	})
 }
 
@@ -1003,7 +1004,7 @@ func TestWhatTheTVSaysLate(t *testing.T) {
 			sim.Set(raw)
 		}()
 	}
-	settleWait = 5 * time.Second
+	settleWait, appWait = 5*time.Second, 5*time.Second
 	quiet := func() *session {
 		set(t, sim, map[string]any{"volume": nil, "app": ""})
 		return open(t, d)
@@ -1027,12 +1028,24 @@ func TestWhatTheTVSaysLate(t *testing.T) {
 		t.Errorf("foreground %v %v", a, err)
 	}
 	s.Close()
-	// an app it never says is waited for by foreground, and not by the status
+	// the app after the rest, as Google's emulator does: the status waits for it, also for all TVs
+	set(t, sim, map[string]any{"volume": 5, "app": "com.later", "app_delay": 0.3})
+	s = open(t, d)
+	if st, err := s.Status(bg); err != nil || st.App != "com.later" || st.Volume.Level != 5 {
+		t.Errorf("status %+v %v", st, err)
+	}
+	s.Close()
+	if in := d.Inventory(bg, device.Config{Host: d.host}); in.App != "com.later" || *in.Volume != 5 {
+		t.Errorf("inventory %+v", in)
+	}
+	set(t, sim, map[string]any{"app_delay": 0})
+	// an app it never says is waited for by foreground, and for a shorter moment by the status
 	set(t, sim, map[string]any{"volume": 5, "app": ""})
 	s = open(t, d)
 	waitVolume(t, s)
+	appWait = 200 * time.Millisecond
 	start := time.Now()
-	if st, err := s.Status(bg); err != nil || st.App != "" || !st.Answered.App || time.Since(start) >= settleWait {
+	if st, err := s.Status(bg); err != nil || st.App != "" || !st.Answered.App || time.Since(start) < appWait || time.Since(start) >= settleWait {
 		t.Errorf("no app: %+v %v after %v", st, err, time.Since(start))
 	}
 	start, settleWait = time.Now(), 200*time.Millisecond
