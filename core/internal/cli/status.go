@@ -128,6 +128,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	t.Set("kind_name", about.Name).Set("can_cast", about.Casts() && !via.Remote()).Set("can_keys", about.Remote).
 		Set("can_media", about.MediaKeys).Set("can_type", about.TypesText).
 		Set("can_youtube", about.YouTube).Set("can_youtube_search", about.YouTubeSearch).Set("can_level", !about.NoLevel)
+	if about.NoInfo { // the others take the Info key
+		t.Set("can_info", false)
+	}
 	if via.Remote() { // it fetches nothing from here, but may take a link that it can fetch by itself
 		t.Set("via", string(via)).Set("can_link", about.Casts())
 	}

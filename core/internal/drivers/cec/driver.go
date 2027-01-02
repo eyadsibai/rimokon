@@ -18,7 +18,7 @@ import (
 )
 
 func init() {
-	device.Register("cec", device.Kind{New: New, NoNetwork: true, NoLevel: true, ExplicitTarget: ExplicitTarget,
+	device.Register("cec", device.Kind{New: New, NoNetwork: true, NoLevel: true, NoInfo: true, ExplicitTarget: ExplicitTarget,
 		Name: "HDMI-CEC", SetupWords: "the TV this computer is plugged into: power, input, volume, keys",
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, QuickPipe: true, Commands: []string{"find", "host"}})
 }
@@ -595,9 +595,5 @@ func (s *session) PollEvery() time.Duration { return s.d.waits.poll.dur() }
 func (s *session) IdleAfter() time.Duration { return idle }
 
 func (s *session) Wanted() bool { return wanted() }
-
-// InfoKey lets remotes grey out the info button. No TV is known to handle DISPLAY_INFORMATION (0x35),
-// though a direct request still sends it.
-func (s *session) InfoKey() bool { return false }
 
 func (s *session) Release() { s.Close() }
