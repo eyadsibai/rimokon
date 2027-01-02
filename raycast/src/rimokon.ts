@@ -185,12 +185,17 @@ interface Request {
   refused?: string; // for what the program or the TV doesn't take (exit 2)
 }
 
+// The longest that a program gets. Opening an app may wake the TV first, and take up
+// to three minutes: AppLaunchWait in core/internal/device, and a test in
+// core/internal/ci compares them.
+const longest = 200_000;
+
 export class RimokonClient {
   private readonly path: string;
   private readonly env: NodeJS.ProcessEnv;
   private readonly timeout: number;
 
-  constructor(path: string, env = process.env, timeout = 120_000) {
+  constructor(path: string, env = process.env, timeout = longest) {
     this.path = path;
     this.env = environment(env, path);
     this.timeout = timeout;

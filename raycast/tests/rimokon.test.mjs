@@ -325,7 +325,7 @@ test("a list that can't be read says which command shows why", async (t) => {
   await assert.rejects(old.client.scenes(), /Update Rimokon/);
 });
 
-test("a program that doesn't end is stopped after two minutes, and not run again", async (t) => {
+test("a program that doesn't end is stopped, and not run again", async (t) => {
   for (const hold of [true, "deaf"]) {
     const fake = await fakeClient(t, { "-t =living vol 30": { hold } });
     t.mock.timers.enable({ apis: ["setTimeout"] });
@@ -333,7 +333,7 @@ test("a program that doesn't end is stopped after two minutes, and not run again
     const slow = fake.client.setVolume("living", "30");
     const says = assert.rejects(slow, /time.*out/i);
     const program = await held;
-    t.mock.timers.tick(120_000);
+    t.mock.timers.tick(200_000);
     // one that goes on when it's asked to stop is killed half a second later
     if (hold === "deaf") t.mock.timers.tick(500);
     await program.gone();
@@ -362,7 +362,7 @@ test("a timeout stops a scene and what it started, so neither acts later", async
   const scene = fake.client.runScene("living", "movie");
   const says = assert.rejects(scene, /time.*out/i);
   const child = await held;
-  t.mock.timers.tick(120_000);
+  t.mock.timers.tick(200_000);
   await child.gone();
   await says;
   assert.equal(
