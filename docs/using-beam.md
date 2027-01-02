@@ -872,7 +872,47 @@ cp ~/dev/rimokon/examples/systemd/rimokon-mpris.service ~/.config/systemd/user/
 systemctl --user daemon-reload && systemctl --user enable --now rimokon-mpris.service
 ```
 
-LG, Samsung and Android TVs don't say whether an app is playing or paused, so for apps the player's state follows the keys you press; casting reports the real position, and seeking works.
+For an app on the TV, the player's state follows the keys you press: Rimokon doesn't ask the TV whether it plays. Casting reports the real position, and seeking works.
+
+### Pause the TV during a call
+
+On Linux, Rimokon can pause the TV while this computer is on a call, and have it play on afterwards. It's off until you write this into `~/.config/rimokon/config.toml`:
+
+```toml
+[calls]
+pause = true
+```
+
+The [media keys](#media-keys) do it, so `rimokon mpris` has to run on that computer. It notices a change of these settings within about 10 seconds. It also needs `pactl`, which most desktops have. `rimokon doctor` says whether it's on, whether both are there, and which apps would count right now.
+
+- **A call** is an app that uses the microphone for more than two seconds. It's over when no app has used it for four seconds. Rimokon doesn't listen to the microphone: it only asks the sound server which apps use it.
+- **What pauses** is what the media keys go to: what Rimokon casts, or else the app on the TV's screen. Nothing happens when it doesn't play, or when the TV doesn't say whether it does.
+- **It plays on** only if it's the same video, still paused at the same place. What you do with it during the call counts: press Play, Pause or Stop with the media keys or another remote, or choose something else, and Rimokon leaves it to you. One thing it can't see is a Pause while the TV is paused already, on the TV's own remote or in `rimokon remote`.
+- **If the TV doesn't take the Play** at the end, Rimokon doesn't try again. [The log](#the-log) says so.
+- **Left alone** are a [presentation](#present-photos-a-pdf-or-slides), and this computer's own sound or screen on the TV. If the computer slept during the call, the TV stays paused.
+
+What Rimokon casts pauses on any TV. What the TV's own apps play pauses where the TV says whether they do:
+
+| TV | Its own apps |
+|---|---|
+| LG | From webOS 7 (2022) on, every app that plays video or music. On an older one, only YouTube, and the TV may show for a moment that this computer has linked to it |
+| Android TV | Most apps, with [network debugging](#android-tv-network-debugging-adb) on |
+| Roku | The channels that use the Roku's own player. Some say nothing, and stay as they are |
+| Chromecast | Whatever is cast to it, from a phone too |
+| Samsung, HDMI-CEC and other TVs with DLNA | None: they don't say whether an app plays |
+
+Every app that uses the microphone counts as a call, except those for dictation, sound settings and recording. To choose yourself:
+
+```toml
+[calls]
+pause = true
+only = ["zoom", "firefox"]
+ignore = ["discord"]
+```
+
+With `only`, no other app counts. An app in `ignore` never counts, also when `only` names it. For a call in a browser, name the browser. [All the names](configuration.md#calls-on-this-computer).
+
+This was tried with simulated TVs and a stand-in for `pactl`, and not yet with a real TV. [How to try it on yours](testing-on-a-real-tv.md#a-call-on-this-computer).
 
 ### Home Assistant
 
@@ -1268,7 +1308,7 @@ claude mcp add rimokon -- rimokon mcp
 | What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote) |
 | The wireless screen | `rimokon screen extend` or `mirror`, `rimokon screen off` (Linux, and an LG or Android TV; `rimokon screen setup` checks and pairs; [setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
 | Scenes | `rimokon movie` runs `~/.config/rimokon/scenes/movie`; `rimokon scenes` lists them |
-| Media keys | `rimokon mpris` puts the TV in your desktop's media keys and player widget (Linux) |
+| Media keys | `rimokon mpris` puts the TV in your desktop's media keys and player widget (Linux). It can also [pause the TV during a call](#pause-the-tv-during-a-call) |
 | Phones | `rimokon web` serves a remote page to phones and tablets on your Wi-Fi ([more](#from-your-phone)) |
 | Browsers | The Send to TV extension and bookmarklet send the page you're on to the TV through `rimokon web` ([more](#from-the-browser)) |
 | AI agents | Ask Claude Code or another agent to do any of this; [the skill](#from-an-ai-agent) teaches it the commands, and `rimokon mcp` serves them to MCP apps such as Claude Desktop and Cursor |

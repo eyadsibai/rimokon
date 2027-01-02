@@ -238,6 +238,31 @@ Some devices need more care:
 
 If a table names a TV or speaker you don't have, `rimokon doctor` says so: that limit does nothing. It also names an app in `app_startup` by an ID that isn't this TV's (`netflix` on an Android TV, say), or one that looks misspelt. An open remote keeps the last good rules while there's a mistake in `config.toml`, or while it's missing or empty, as it may be for a moment when an editor saves it. A single command keeps the rules it began with.
 
+### Calls on this computer
+
+On Linux, Rimokon can [pause the TV during a call](using-beam.md#pause-the-tv-during-a-call). Without this table it doesn't:
+
+```toml
+[calls]
+pause = true
+only = ["zoom", "firefox"]
+ignore = ["discord"]
+```
+
+| TOML key | Type | Default / behavior |
+|---|---|---|
+| `calls.pause` | boolean | false; `true` pauses the TV while this computer is on a call |
+| `calls.only` | array of strings | Only these apps count as a call. Without it, or with an empty list, every app that uses the microphone does, except the quiet ones below |
+| `calls.ignore` | array of strings | These apps never count, also when `only` names them |
+
+- **Apps for calls:** `zoom`, `teams`, `webex`, `jitsi`, `discord`, `slack`, `signal`, `telegram`, `whatsapp`, `element`, `mattermost`, `zulip`, `rocketchat`, `nextcloud`, `viber`, `wire`, `jami`, `linphone`, `gnome-calls`, `mumble`, `teamspeak`, `steam`.
+- **Browsers,** for a call on a page: `firefox`, `librewolf`, `zen`, `waterfox`, `floorp`, `chrome`, `chromium`, `brave`, `edge`, `vivaldi`, `opera`, `epiphany`, `falkon`, `qutebrowser`. Which page it is, Rimokon can't see.
+- **`electron`** is an app that runs with the Electron of your distribution, as some packages for calls do. It says no more about itself.
+- **Quiet apps,** which use the microphone for something else. They count only when `only` names them: `voxtype`, `whisper`, `pavucontrol`, `pwvucontrol`, `wiremix`, `pulsemixer`, `easyeffects`, `noisetorch`, `cava`, `quickshell`, `plasmashell`, `gnome-control-center`, `obs`, `audacity`, `ffmpeg`, `arecord`, `parec`, `pw-record`, `rimokon`.
+- **Any other program:** `program:` and its file name, such as `program:my-softphone`.
+
+Run `rimokon doctor` during a call to see the name of the app that uses the microphone, and whether it counts. A name that Rimokon doesn't know is a mistake, as it is for any other setting: the message names the line. The media keys' program keeps the last good rules until it's put right.
+
 ### Discovery, debugging and proxies
 
 Rimokon searches the network only when you run `rimokon discover` or `rimokon setup`. A search takes at most twelve seconds, and works like this:

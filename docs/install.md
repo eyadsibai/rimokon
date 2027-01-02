@@ -53,7 +53,8 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `avahi-resolve` | optional: finding an LG TV as `LGwebOSTV.local` | `avahi` | Bonjour, built in | — |
 | `cec-client` | optional: [a TV over HDMI-CEC](#a-tv-over-hdmi-cec) (Linux) | `libcec` | — | — |
 | `adb` | optional: an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) (installed apps, what's playing) | `android-tools` | `android-platform-tools` | — |
-| `sunshine`, `hyprctl`, `pactl` | optional: the TV as a wireless screen (Linux) | `sunshine`, `hyprland` | — | — |
+| `sunshine`, `hyprctl` | optional: the TV as a wireless screen (Linux) | `sunshine`, `hyprland` | — | — |
+| `pactl` | optional: the wireless screen's sound, and [pausing the TV during a call](using-beam.md#pause-the-tv-during-a-call) (Linux). It's in `pulseaudio-utils` on Debian, Ubuntu and Fedora | `libpulse` | — | — |
 | `ufw` | optional: `rimokon firewall` | `ufw` | — | — |
 | `mpv` | optional: `rimokon peek`, watching the TV's screen | `mpv` | `mpv` | — |
 | `ssh` | optional: `rimokon devmode fetch` reads LG Developer Mode's token, `rimokon devmode install moonlight` installs Moonlight | `openssh` | built in | — |
