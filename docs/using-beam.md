@@ -435,7 +435,7 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 
 - **A TV on a cable that was paired with Rimokon 0.13 or earlier needs this once**, as setup saved its Wi-Fi's MAC address and nothing else.
 - `rimokon status` only says that another TV is there. It never searches.
-- With discovery disabled, or an address given by `SAMSUNGTV_HOST`, Rimokon doesn't search.
+- With discovery disabled, or an address given by `RIMOKON_SAMSUNG_HOST`, Rimokon doesn't search.
 - A read-only config (home-manager, say) that has the TV's address keeps it, so Rimokon looks for the TV at each command. Change the address there.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`, which asks each address.
 - A TV that changes between Wi-Fi and a cable often gets another address too. Setup still recognises it, by the Wi-Fi's MAC address it gives, and asks whether it's yours. From then on Rimokon follows it from the one to the other.
