@@ -464,12 +464,12 @@ type KeyPacer interface{ PacesKeys() }
 // --params says so before it looks the app up, so nothing reaches the TV.
 type NoLaunchParams interface{ NoLaunchParams() }
 
-// FallbackApps is a Session whose TV may not list its apps (Apps is ErrUnsupported then)
-// but whose kind has apps Beam knows the IDs of (shared/apps): beam app with no name lists
-// those instead, as samsungtv did. beam apps --all still says the TV can't list its apps,
-// as these are guesses, not what's installed.
+// FallbackApps is a Session whose TV may not list its apps, but whose kind has apps Rimokon knows
+// the IDs of (shared/apps): rimokon app with no name lists those instead, once Apps failed with err.
+// ok is false when there's no TV to guess for (none set up, or another one at its address).
+// rimokon apps --all still says why there's no list: these are guesses, not what's installed.
 type FallbackApps interface {
-	FallbackApps() []App
+	FallbackApps(err error) (apps []App, ok bool)
 }
 
 // InputMenu is a Session whose TV can't list its inputs (Inputs is ErrUnsupported) but

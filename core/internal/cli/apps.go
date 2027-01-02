@@ -54,14 +54,14 @@ func label(s device.Session, id string, apps []device.App) string {
 }
 
 // listApps is beam app with no name: the TV's apps by name, as lgtv apps listed them.
-// With guess, a TV that can't list its apps lists the ones Beam knows IDs for instead
-// (device.FallbackApps), as samsungtv app did.
+// With guess, a TV that didn't list them lists the ones Rimokon knows instead (appsOrKnown).
 func (c *command) listApps(ctx context.Context, s device.Session, name string, guess bool) int {
-	apps, err := s.Apps(ctx)
-	if f, ok := s.(device.FallbackApps); ok && guess && err != nil {
-		if _, cant := unsupported(err); cant {
-			apps, err = f.FallbackApps(), nil
-		}
+	var apps []device.App
+	var why, err error
+	if guess {
+		apps, _, why, err = c.appsOrKnown(ctx, s)
+	} else {
+		apps, err = s.Apps(ctx)
 	}
 	if err != nil {
 		return c.gone(name, err)
@@ -69,7 +69,36 @@ func (c *command) listApps(ctx context.Context, s device.Session, name string, g
 	for _, a := range apps {
 		fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 28), textfmt.Printable(a.ID))
 	}
+	c.sayKnown(why)
 	return 0
+}
+
+// appsOrKnown is the TV's list of apps, or when it gave none the apps that Rimokon knows for its kind
+// (device.FallbackApps; listed is false). why is the reason, unless it's that such a TV never lists them.
+func (c *command) appsOrKnown(ctx context.Context, s device.Session) (apps []device.App, listed bool, why, err error) {
+	if apps, err = s.Apps(ctx); err == nil {
+		return apps, true, nil, nil
+	}
+	f, ok := s.(device.FallbackApps)
+	if !ok {
+		return nil, false, nil, err
+	}
+	known, ok := f.FallbackApps(err)
+	if !ok {
+		return nil, false, nil, err
+	}
+	if _, never := unsupported(err); !never {
+		why = err
+	}
+	return known, false, why, nil
+}
+
+// sayKnown says, under a list of the apps that Rimokon knows, why it isn't the TV's own.
+func (c *command) sayKnown(why error) {
+	if why != nil {
+		say(c.stderr, why)
+		fmt.Fprintln(c.stderr, "(these are the apps that Rimokon knows, not the TV's own list)")
+	}
 }
 
 // allApps says whether beam apps' arguments ask for every app on the TV: --all, with
