@@ -184,6 +184,13 @@ func TestPlay_WhatItCantPlay(t *testing.T) {
 		until(t, room["Den"], "STOPPED")
 	}
 	same(t, "another kind of address", told(t, room["Den"], "SetAVTransportURI", "<CurrentURI>ftp://x/song.mp3</CurrentURI>"), "402")
+	files.take()
+	if err := room["Den"].Set(map[string]any{"blocked": true}); err != nil {
+		t.Fatal(err)
+	}
+	give(t, room["Den"], files.URL+"/song.mp3", "0:03:20")
+	until(t, room["Den"], "STOPPED")
+	same(t, "what gets past a firewall", files.take(), []string(nil))
 }
 
 func TestPlay_ItEndsByItself(t *testing.T) {

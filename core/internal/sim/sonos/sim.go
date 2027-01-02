@@ -184,7 +184,7 @@ type Sim struct {
 	unknown                  []string
 	eq                       map[string]int
 	eqRefused                []string
-	eqStuck                  bool
+	eqStuck, blocked         bool
 	fetches                  []*Fetch
 }
 
@@ -340,6 +340,7 @@ func (s *Sim) stateJSON() string {
 //     it has and their values, as a home theatre player ({}: none, as it starts);
 //   - "eq_refused": ["<EQType>", ...]: SetEQ of these is refused, and GetEQ isn't;
 //   - "eq_stuck": true: SetEQ is answered, and changes nothing;
+//   - "blocked": true: it reaches nobody that it asks for sound, as with a firewall on that computer;
 //   - "clear": true: the actions asked for, and the unknown ones, go.
 func (s *Sim) Set(changes map[string]any) error {
 	o, err := simkit.Changes(changes)
@@ -430,6 +431,9 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	if changes.Has("eq_stuck") {
 		s.eqStuck = py.Truthy(changes.Get("eq_stuck"))
+	}
+	if changes.Has("blocked") {
+		s.blocked = py.Truthy(changes.Get("blocked"))
 	}
 	if changes.Has("volume") {
 		s.volume = int(volume)

@@ -4,6 +4,7 @@ package sonos
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"html"
 	"io"
@@ -345,6 +346,12 @@ func (s *Sim) reads(ctx context.Context, src source, size *int64, begins func())
 
 // ask is one request, from the room's own address. Its State has it.
 func (s *Sim) ask(ctx context.Context, method, link string, from int64) (*http.Response, *Fetch, error) {
+	s.mu.Lock()
+	blocked := s.blocked
+	s.mu.Unlock()
+	if blocked {
+		return nil, nil, errors.New("nobody can be reached")
+	}
 	req, err := http.NewRequestWithContext(ctx, method, link, nil)
 	if err != nil {
 		return nil, nil, err
