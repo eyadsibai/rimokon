@@ -73,6 +73,23 @@ func TestIdle_ConnectionsToTheTV(t *testing.T) {
 	}
 }
 
+// TestUsedBy: the processor time that /proc gives for this process and what it ran is what the system says.
+func TestUsedBy(t *testing.T) {
+	own := func() time.Duration {
+		var self syscall.Rusage
+		syscall.Getrusage(syscall.RUSAGE_SELF, &self)
+		return time.Duration(self.Utime.Nano() + self.Stime.Nano())
+	}
+	for own() < 200*time.Millisecond { // it takes some first
+	}
+	least := own() + byCommands().processor
+	u, stays := usedBy("/proc/self")
+	most := own() + byCommands().processor
+	if !stays || u.processor < least-40*time.Millisecond || u.processor > most { // four numbers, in whole hundredths of a second
+		t.Errorf("/proc says %v, and the system %v to %v", u.processor, least, most)
+	}
+}
+
 // idle has the bar open, with so many of the remote's windows and the page on a phone, for that
 // long, and is what that takes in a minute. With no time given, each asks once. They ask as often
 // as the windows (apps/linux/Service.qml) and the page (core/internal/web/web.html) do. What the
@@ -126,28 +143,36 @@ func (h *tv) idle(remotes int, page bool, long time.Duration) (row string) {
 	time.Sleep(time.Until(began.Add(long)))
 	minutes := time.Since(began).Minutes()
 
-	all := byCommands().since(commands)
+	ran := byCommands().since(commands)
 	connections = h.connections() - connections
+	var stayed use
 	for dir, was := range before {
 		now, stays := usedBy(dir)
 		if !stays {
 			continue // a command that was just running: what it took is with what ran it
 		}
 		took := now.since(was)
-		all.processor, all.wakes, all.memory = all.processor+took.processor, all.wakes+took.wakes, all.memory+took.memory
+		stayed = stayed.and(took)
 		words, _ := os.ReadFile(dir + "/cmdline")
 		h.t.Logf("%s: %v of processor time, %d wake-ups, %.1f MB", bytes.ReplaceAll(words, []byte{0}, []byte(" ")), took.processor, took.wakes, took.memory)
 	}
-	if all.processor <= 0 || all.wakes <= 0 || all.memory <= 0 || connections <= 0 {
-		h.t.Errorf("something wasn't counted: %+v, %d connections", all, connections)
+	for _, p := range slices.Concat(starters, watches, open) {
+		if _, counted := before[folder(p)]; !counted || p.Ended() {
+			h.t.Errorf("a program that stays isn't in the sum (ended: %v): stdout %q, stderr %q", p.Ended(), p.Out(), p.Err())
+		}
 	}
+	// (what stays may take less than the hundredth of a second in which /proc counts: TestUsedBy)
+	if ran.processor <= 0 || ran.wakes <= 0 || stayed.wakes <= 0 || stayed.memory <= 0 || connections <= 0 {
+		h.t.Errorf("something wasn't counted: commands %+v, what stays %+v, %d connections", ran, stayed, connections)
+	}
+	all := ran.and(stayed)
 
 	for _, remote := range open {
 		h.t.Logf("the first key through an open remote after that took %.1f ms", ms(h.press(remote)))
 		h.closeRemote(remote)
 	}
 	for _, p := range starters { // how often their commands were woken is only known once they've ended
-		own, _ := usedBy(fmt.Sprintf("/proc/%d", p.PID()))
+		own, _ := usedBy(folder(p))
 		was := byCommands()
 		p.Signal(syscall.SIGTERM)
 		if r := p.Wait(); r.Code != 0 && r.Code != -int(syscall.SIGTERM) { // the page's server ends by the signal
@@ -208,6 +233,10 @@ func (now use) since(was use) use {
 	return use{now.processor - was.processor, now.wakes - was.wakes, now.memory}
 }
 
+func (one use) and(other use) use {
+	return use{one.processor + other.processor, one.wakes + other.wakes, one.memory + other.memory}
+}
+
 // byCommands is what the commands have taken that this test ran and waited for.
 func byCommands() use {
 	var all syscall.Rusage
@@ -230,6 +259,9 @@ func (h *tv) staying() map[string]use {
 	}
 	return all
 }
+
+// folder is a program's in /proc.
+func folder(p *contract.Process) string { return fmt.Sprintf("/proc/%d", p.PID()) }
 
 func usedBy(dir string) (u use, stays bool) {
 	memory, err := os.ReadFile(dir + "/smaps_rollup")
