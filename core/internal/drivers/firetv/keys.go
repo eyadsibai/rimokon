@@ -252,10 +252,12 @@ func (d *Driver) wakePacket(ctx context.Context, silent error) (string, error) {
 	mac := validMAC(d.cfg.Field("mac"))
 	host := d.cfg.Host
 	switch {
-	case mac == "" || d.elsewhere() || onThisComputer(host): // (nothing here wakes by a packet)
+	case d.elsewhere():
 		return "", silent
-	case route.Remote(host):
+	case route.Remote(host): // also when no MAC address is saved: that wouldn't help there
 		return "", route.ErrWake
+	case mac == "" || onThisComputer(host): // (nothing here wakes by a packet)
+		return "", silent
 	}
 	if err := wol.Send(ctx, mac, host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, err.Error(), err)

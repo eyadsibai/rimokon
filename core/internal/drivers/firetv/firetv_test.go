@@ -22,6 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	sim "github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
@@ -323,11 +324,22 @@ func TestNobodyThere(t *testing.T) {
 	}
 }
 
-// Why no wake packet was sent is what Rimokon says: that discovery is off, say.
+// Why no wake packet was sent is what Rimokon says: that discovery is off, say, or that the TV is away from home.
 func TestNoWakePacket(t *testing.T) {
 	d := New(device.Config{Kind: kind, Name: "den", Host: "192.0.2.1", Fields: map[string]string{"mac": itsMAC}}).(*Driver)
 	silent := errors.New("silent")
 	t.Setenv("BEAM_TEST_NO_WOL", "") // (discovery is off in these tests, so none goes out)
+	t.Setenv(route.Selected, "192.0.2.1")
+	noMAC := New(device.Config{Kind: kind, Name: "den", Host: "192.0.2.1"}).(*Driver)
+	for name, d := range map[string]*Driver{"a MAC address saved": d, "none": noMAC} { // the way out is the same: none goes from here
+		if said, err := d.wakePacket(t.Context(), silent); !errors.Is(err, route.ErrWake) {
+			t.Errorf("away from home, %s: %q, %v", name, said, err)
+		}
+	}
+	t.Setenv(route.Selected, "")
+	if said, err := noMAC.wakePacket(t.Context(), silent); err != silent {
+		t.Errorf("no MAC address: %q, %v", said, err)
+	}
 	if said, err := d.wakePacket(t.Context(), silent); !errors.Is(err, wol.ErrSuppressed) || err.Error() != wol.ErrSuppressed.Error() {
 		t.Errorf("discovery off: %q, %v", said, err)
 	}
