@@ -808,10 +808,12 @@ async function openApp(button, id) {
 }
 
 function render(s) {
-  showWait(s.video_waits, s.tv?.id);
+  showWait(s.video_waits, (s.tv || state?.tv)?.id);
   if (s.superseded && state) return;
   // An answer without the TV leaves the large keys as they are (simple.html), and what they do is what they say
   if (simple && drawn && s.error) return renderSimple({ ...drawn, error: s.error });
+  // On the usual page too it changes only what it can tell: why, and what's cast
+  if (s.error && !s.tv && state) s = { ...state, cast: s.cast, present: s.present, error: s.error };
   // An overlapping read can update the level without replacing the buttons
   // under a finger. Only keep the exact source the server still accepts.
   if (s.keep_source && s.keep_source === state?.contextual?.source) {
