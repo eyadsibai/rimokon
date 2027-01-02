@@ -119,7 +119,7 @@ Anything the widget does can be bound the same way, with `omarchy-shell eyad.rim
 | `remote` / `caster` | Open (or close) the remote / open the caster window (both run `rimokon ... --window`) |
 | `toggle` / `open` / `close` | The bar panel |
 | `togglePower` | TV on or off |
-| `volumeUp` / `volumeDown` / `toggleMute` | The volume of the speaker picked in the panel, else the linked speaker's: Sonos, HEOS or MusicCast (the TV's when no speaker is linked) |
+| `volumeUp` / `volumeDown` / `toggleMute` | The volume of the speaker picked in the panel, else of the one linked to the TV, or the TV's own when none is linked. On a Denon or Marantz receiver a press is half a dB |
 | `toggleScreen` / `mirrorScreen` / `extendScreen` / `toggleHeadless` | The TV as a wireless screen |
 | `scene <name>` | Run a scene |
 | `setup` | Run `rimokon setup` in a terminal |
