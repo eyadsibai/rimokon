@@ -5,7 +5,9 @@ package samsung
 // Apps and links.
 
 import (
+	"cmp"
 	"net"
+	"os"
 	"runtime"
 	"slices"
 	"strconv"
@@ -177,7 +179,7 @@ func TestApps_TheTVOff(t *testing.T) {
 	h.noMAC()
 	h.sim.Set(to{"power": "standby"})
 	h.with(noWOL).Beam("app", "netflix").Want(1, "",
-		"samsungtv: no MAC address saved yet; run rimokon status once while the TV is on\n")
+		"beam: no MAC address saved yet; run rimokon status once while the TV is on\n")
 	h.wantProbes()
 	h.wantLaunches()
 }
@@ -192,7 +194,7 @@ func TestApps_ATVThatIsntThere(t *testing.T) {
 			at := host(t)
 			h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'samsung'\nhost = '" + (at) + "'\n")
 			began := time.Now()
-			h.with(noWOL).Beam("app", "netflix").Want(1, "", "samsungtv: couldn't launch Netflix: TV unreachable or feature not supported on this model.\n")
+			h.with(noWOL).Beam("app", "netflix").Want(1, "", "beam: couldn't launch Netflix: TV unreachable or feature not supported on this model.\n")
 			if took := time.Since(began); took > 15*time.Second {
 				t.Errorf("it took %v to say so", took)
 			}
@@ -210,7 +212,7 @@ func TestApps_ATVThatIsntThereWithAMAC(t *testing.T) {
 			at := host(t)
 			h.tv(at)
 			began := time.Now()
-			h.with(noWOL).Beam("app", "netflix").Want(1, "the TV is off: turning it on\n", "samsungtv: the TV at "+at+
+			h.with(noWOL).Beam("app", "netflix").Want(1, "the TV is off: turning it on\n", "beam: the TV at "+at+
 				" didn't answer, even after Wake-on-LAN; check its address, and that it's on the network\n")
 			if took := time.Since(began); took > 30*time.Second {
 				t.Errorf("it took %v to give up", took)
@@ -313,11 +315,21 @@ func TestApps_InterruptWhileWakingDoesNotLaunch(t *testing.T) {
 	h.wantLaunches()
 }
 
-func TestApps_SDBListsOnlyTheConfiguredDevice(t *testing.T) {
+// inSDB is a home whose TV, at the address at, is set up to have its apps listed by sdb, which a stand-in does
+// for the simulator's. The TV doesn't list them itself, as many don't.
+func inSDB(t *testing.T, at string) *home {
+	t.Helper()
 	h := newTV(t)
-	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + (h.host) + "'\n")
-	h.sim.Set(to{"list_apps": false})
-	h.Stub("sdb", `[ "$*" = "-s `+h.host+`:26101 shell 0 vd_applist" ] || exit 2
+	h.withSDB(cmp.Or(at, h.host))
+	h.sim.Set(unlisted)
+	return h
+}
+
+func (h *home) withSDB(at string) {
+	h.t.Helper()
+	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + at + "'\n")
+	h.Stub("sdb", `echo run >>"$HOME/sdb-runs"
+[ "$*" = "-s `+h.host+`:26101 shell 0 vd_applist" ] || exit 2
 cat <<'LIST'
 get app list...
 apps count: 2
@@ -331,16 +343,83 @@ apps count: 2
 --------------app_tizen_id =ExampleTwo.SideLoad-------------
 ------------------------------------
 LIST`)
+}
+
+func (h *home) wantSDBRuns(n int) {
+	h.t.Helper()
+	b, _ := os.ReadFile(h.Path("sdb-runs"))
+	if got := strings.Count(string(b), "\n"); got != n {
+		h.t.Errorf("sdb ran %d times, want %d", got, n)
+	}
+}
+
+func TestApps_SDBListsOnlyTheConfiguredDevice(t *testing.T) {
+	h := inSDB(t, "")
 	h.Beam("tv", "apps", "--all").Want(0, table([]app{{"756200000001", "Cinema"},
 		{"ExampleTwo.SideLoad", "ExampleTwo.SideLoad"}}), "")
 	h.wantListAsks(0)
+}
+
+// What `rimokon apps --all` shows opens by its name, also when only sdb lists it (#270).
+func TestApps_AnAppThatOnlySDBLists(t *testing.T) {
+	h := inSDB(t, "")
+	h.sim.Set(to{"apps": [][]any{{"756200000001", "Cinema", 2}, {"ExampleTwo.SideLoad", "Side", 2}, {"3201907018807", "Netflix", 2}}})
+	for _, tt := range [][3]string{{"cinema", "Cinema", "756200000001"}, {"CINE", "Cinema", "756200000001"},
+		{"756200000001", "Cinema", "756200000001"}, {"sideload", "ExampleTwo.SideLoad", "ExampleTwo.SideLoad"}} {
+		h.sim.Set(to{"clear": true})
+		h.Beam("app", tt[0]).Want(0, "launched "+tt[1]+"\n", "")
+		h.wantLaunches(overREST(tt[2]))
+	}
+	h.wantSDBRuns(4)
+	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "") // the TV has it by an ID that Rimokon knows
+	h.wantSDBRuns(4)
+	h.wantListAsks(0)
+}
+
+// Whether a TV opens an app that has only a Tizen ID isn't known. One that says it hasn't it contradicts
+// `rimokon apps --all`, so the message says who says what.
+func TestApps_AnAppThatSDBListsButTheTVDoesntOpen(t *testing.T) {
+	h := inSDB(t, "")
+	h.Beam("app", "sideload").Want(1, "", "beam: sdb lists ExampleTwo.SideLoad, but the TV says that it doesn't have it; "+
+		"open it with the TV's own remote\n")
+	h.wantLaunches()
+}
+
+// Without sdb's list the TV's own is asked, as for a TV that isn't set up for sdb, and what sdb says is told
+// only when the app isn't found.
+func TestApps_SDBThatDoesntListForAnApp(t *testing.T) {
+	t.Parallel()
+	for what, tt := range map[string]struct{ sdb, why string }{
+		"not connected": {"echo 'error: target not found' >&2; exit 1", "sdb couldn't list apps; check Developer Mode and make sure this TV is connected in sdb"},
+		"half a list":   {"echo 'apps count: 2'", "sdb didn't return a complete app list; check that the TV supports vd_applist"},
+	} {
+		t.Run(what, func(t *testing.T) {
+			h := inSDB(t, "")
+			h.Stub("sdb", tt.sdb)
+			h.sim.Set(to{"list_apps": true})
+			h.Beam("app", "tizen.br").Want(0, "launched Internet\n", "")
+			h.wantLaunches(overREST("org.tizen.browser"))
+			h.Beam("app", "cinema").Want(1, "", "beam: can't find cinema on the TV: "+tt.why+"\n")
+			h.sim.Set(unlisted)
+			h.Beam("app", "disney").Want(1, "", "beam: can't find Disney+ on the TV: "+tt.why+"\n")
+			h.Beam("app", "disney").Want(1, "", "beam: can't find Disney+ on the TV: "+tt.why+"\n") // not asked again
+			h.wantListAsks(3)
+		})
+	}
+}
+
+// sdb is connected to the TV in the config, so it isn't asked about another one.
+func TestApps_AnAppOnAnotherTVThanSDBs(t *testing.T) {
+	h := inSDB(t, nowhere)
+	h.with("SAMSUNGTV_HOST="+h.host).Beam("app", "cinema").Want(1, "", doesntHave("cinema"))
+	h.wantSDBRuns(0)
 }
 
 func TestApps_SDBDoesNotTreatAClosedConnectionAsAnEmptyList(t *testing.T) {
 	h := newTV(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + (h.host) + "'\n")
 	h.Stub("sdb", "echo closed")
-	h.Beam("tv", "apps", "--all").Want(1, "", "samsungtv: sdb didn't return a complete app list; check that the TV supports vd_applist\n")
+	h.Beam("tv", "apps", "--all").Want(1, "", "beam: sdb didn't return a complete app list; check that the TV supports vd_applist\n")
 	h.Stub("sdb", "echo 'apps count: 0'")
 	h.Beam("tv", "apps", "--all").Want(0, "", "")
 	h.wantListAsks(0)
@@ -351,7 +430,7 @@ func TestApps_SDBListTooLarge(t *testing.T) {
 	h := newTV(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nkind = 'samsung'\nhost = '" + (h.host) + "'\n")
 	h.Stub("sdb", `head -c 3000000 /dev/zero | tr '\0' x`)
-	h.Beam("tv", "apps", "--all").Want(1, "", "samsungtv: sdb's app list is larger than Rimokon reads (2 MiB)\n")
+	h.Beam("tv", "apps", "--all").Want(1, "", "beam: sdb's app list is larger than Rimokon reads (2 MiB)\n")
 	h.wantListAsks(0)
 }
 
@@ -379,8 +458,8 @@ func TestLinks_YouTubeFromStdin(t *testing.T) {
 
 func TestLinks_YouTubeUsageAndBadLinks(t *testing.T) {
 	h := newTV(t)
-	h.Beam("youtube", "not a link").Want(1, "", "samsungtv: can't find a YouTube video id in the link\n")
-	h.Beam("tv", "youtube").Want(1, "", "samsungtv: usage: rimokon tv youtube <url|id> | --stdin\n")
+	h.Beam("youtube", "not a link").Want(2, "", "beam: can't find a YouTube video id in the link\n")
+	h.Beam("tv", "youtube").Want(2, "", "beam: usage: rimokon tv youtube <url|id> | --stdin\n")
 	h.wantLaunches()
 }
 
@@ -397,7 +476,7 @@ func TestLinks_Open(t *testing.T) {
 func TestLinks_OpenUsage(t *testing.T) {
 	h := newTV(t)
 	for _, args := range [][]string{{"open"}, {"tv", "open"}, {"open", "a", "b"}, {"open", "--stdin", "x"}} {
-		h.Beam(args...).Want(1, "", "samsungtv: usage: rimokon tv open <url> | --stdin\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon tv open <url> | --stdin\n")
 	}
 	h.wantLaunches()
 }
@@ -406,6 +485,6 @@ func TestLinks_TheTVOff(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
 	for _, args := range [][]string{{"youtube", video}, {"open", "https://example.com/"}, {"tv", "open", "https://example.com/"}} {
-		h.Beam(args...).WantMatch(1, "", `samsungtv: TV didn't accept it \(.+\)\. Is it on and paired\?\n`)
+		h.Beam(args...).WantMatch(1, "", `beam: TV didn't accept it \(.+\)\. Is it on and paired\?\n`)
 	}
 }

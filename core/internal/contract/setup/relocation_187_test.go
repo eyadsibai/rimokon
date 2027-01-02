@@ -18,7 +18,7 @@ func TestRelocation187AnotherLGAtSavedAddress(t *testing.T) {
 	h.File(keys+"/den.lg-client-key", "saved-pairing", 0600)
 	h.Stub("ip", `echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 	r := h.lab.Beam(h.Home, []contract.Device{tv("lg", lgIP)}, "-t", "den", "vol", "30")
-	want(t, r, 1, "", "lgtv: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
+	want(t, r, 1, "", "beam: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
 	if h.read(keys+"/den.lg-client-key") != "saved-pairing" {
 		t.Error("the replacement changed the pairing")
 	}
@@ -64,7 +64,7 @@ func TestRelocation187FollowsTheSavedLG(t *testing.T) {
 					t.Fatal("did not remember the matching TV's new address")
 				}
 			} else {
-				want(t, r, 1, "", "lgtv: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
+				want(t, r, 1, "", "beam: another device answers at the TV's address. Run rimokon setup to confirm the TV\n")
 				if h.conf() != before || len(h.keyFiles()) != 0 {
 					t.Fatal("changed settings or paired another device")
 				}

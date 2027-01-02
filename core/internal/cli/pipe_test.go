@@ -78,7 +78,7 @@ func TestSessionPipeLines(t *testing.T) {
 	if want := "{\"power\": \"Active\"}\n{\"ready\": true, \"keyboard\": false}\n"; out.String() != want {
 		t.Errorf("out %q, want %q", out.String(), want)
 	}
-	if want := "cectv pipe: key: no HDMI-CEC key 'nope'\n"; errOut.String() != want {
+	if want := "rimokon pipe: key: no HDMI-CEC key 'nope'\n"; errOut.String() != want {
 		t.Errorf("err %q, want %q", errOut.String(), want)
 	}
 	if want := []device.Key{"up", "ENTER", "down"}; !equalKeys(tv.keys, want) || tv.wakes != 1 || tv.polls != 1 {

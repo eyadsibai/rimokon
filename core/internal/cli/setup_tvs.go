@@ -283,11 +283,11 @@ func (b *beam) adbSetup(ctx context.Context, name string) bool {
 		if c == nil {
 			return false
 		}
-		t, ok := c.drv.(device.ToolCommander)
+		t, ok := c.drv.(device.OwnCommander)
 		if !ok {
 			return false
 		}
-		if err := t.ToolCommand(ctx, "adb", []string{"setup"}, b.stderr); err != nil {
+		if err := t.OwnCommand(ctx, "adb", []string{"setup"}, b.stderr); err != nil {
 			if ctx.Err() == nil {
 				c.say(err)
 			}

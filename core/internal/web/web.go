@@ -195,7 +195,8 @@ func (s *Server) logBroken(code int, began time.Time, from string) {
 
 // logRequest is a line in Beam's log for each request: its method, its path without the query (a
 // sign-in link carries the key there), the status and the time. The page asks for the status
-// every few seconds: those, and the page's files, are there only with DEBUG on.
+// every few seconds, and says each second that a key is still held: those, and the page's files, are there
+// only with DEBUG on.
 func logRequest(method, path string, code int, began time.Time, from string) {
 	level := "INFO"
 	switch {
@@ -203,7 +204,7 @@ func logRequest(method, path string, code int, began time.Time, from string) {
 		level = "ERROR"
 	case code >= 400 && code != 403 && code != 404:
 		level = "WARN"
-	case method == "GET", path == "/api/status":
+	case method == "GET", path == "/api/status", path == "/api/holding":
 		level = "DEBUG"
 	}
 	if host, _, err := net.SplitHostPort(from); err == nil {

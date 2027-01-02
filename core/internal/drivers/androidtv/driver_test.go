@@ -30,12 +30,13 @@ var bg = context.Background()
 
 // quick makes every wait of the driver's short.
 func quick(t *testing.T) {
-	old := []time.Duration{connectWait, startPause, closeAfter, closeQuiet, settleWait, pollEvery, stepGap, roundWait, keyGap, stepTimeout}
+	old := []time.Duration{connectWait, startPause, closeAfter, closeQuiet, settleWait, pollEvery, stepGap, roundWait, keyGap, stepTimeout, reportWait, reportQuiet}
 	connectWait, startPause, closeAfter, closeQuiet, settleWait = 5*time.Second, time.Millisecond, 50*time.Millisecond, 5*time.Millisecond, 300*time.Millisecond
 	pollEvery, stepGap, roundWait, keyGap, stepTimeout = 10*time.Millisecond, time.Millisecond, 100*time.Millisecond, time.Millisecond, 5*time.Second
 	t.Cleanup(func() {
 		connectWait, startPause, closeAfter, closeQuiet, settleWait = old[0], old[1], old[2], old[3], old[4]
 		pollEvery, stepGap, roundWait, keyGap, stepTimeout = old[5], old[6], old[7], old[8], old[9]
+		reportWait, reportQuiet = old[10], old[11]
 	})
 }
 
@@ -178,7 +179,7 @@ func TestKeyCodes(t *testing.T) {
 func TestAddressAndPorts(t *testing.T) {
 	d := New(device.Config{Kind: "androidtv"}).(*Driver)
 	_, err := d.address()
-	says(t, err, device.ErrCantDo, "no TV set up yet. Run: rimokon setup")
+	says(t, err, device.ErrCantDo, device.NoAddress().Error())
 	if _, err := d.Connect(bg, device.PairIfNeeded); err == nil || !errors.Is(err, device.ErrCantDo) {
 		t.Errorf("connecting with no TV: %v", err)
 	}
@@ -571,10 +572,9 @@ func TestKeysAndInputs(t *testing.T) {
 			t.Errorf("input %s: %v", n, err)
 		}
 	}
-	for _, bad := range []string{"HDMI_0", "HDMI_5", "HDMI_x", "3", "HDMI_18446744073709551619"} {
+	for _, bad := range []string{"HDMI_0", "HDMI_5", "HDMI_x", "HDMI_02", "3", "HDMI_18446744073709551619"} {
 		says(t, s.SetInput(bg, device.Input{ID: bad}), device.ErrCantDo, "usage: rimokon tv input [1-4]")
 	}
-	says(t, s.SetInput(bg, device.Input{ID: "HDMI_02"}), device.ErrCantDo, "unknown key 'TV_INPUT_HDMI_02'")
 	time.Sleep(50 * time.Millisecond)
 	want := codes(t, "DPAD_UP", "MEDIA_FAST_FORWARD", "TV_INPUT", "TV_INPUT_HDMI_1", "TV_INPUT_HDMI_4")
 	if k := pressed(sim); !reflect.DeepEqual(k, want) {
@@ -631,7 +631,7 @@ func TestClose(t *testing.T) {
 	if got := took(s); got < closeAfter {
 		t.Errorf("after a key, closing took %v", got)
 	}
-	if said.String() != "androidtv: the TV reported an error (it refused remote_key_inject)\n" {
+	if said.String() != "rimokon: the TV reported an error (it refused remote_key_inject)\n" {
 		t.Errorf("said %q", said.String())
 	}
 	d.PromptTo(nil)
@@ -1042,35 +1042,116 @@ func TestWhatTheTVSaysLate(t *testing.T) {
 	s.Close()
 }
 
-// Keys a TV drops are made up for in the next round, once it has said where it got to.
+// Keys a TV drops are made up for, once it has said where it got to.
 func TestVolumeRounds(t *testing.T) {
 	sim, d := aTV(t, nil)
 	s := open(t, d)
 	defer s.Close()
-	s.volume(bg)
+	waitVolume(t, s)
+	whole := reportWait
+	reportWait = 100 * time.Millisecond
 	set(t, sim, map[string]any{"refuse_keys": true})
-	if got, err := s.SetLevel(bg, 27); got != 25 || err != nil || len(pressed(sim)) != 3*2 {
-		t.Errorf("a TV that drops every key: %d %v after %d keys, want three rounds of 2", got, err, len(pressed(sim)))
+	if got, err := s.SetLevel(bg, 27); got != 25 || err != nil || len(pressed(sim)) != 2 {
+		t.Errorf("a TV that drops every key: %d %v after %d keys, want 2", got, err, len(pressed(sim)))
 	}
-	set(t, sim, map[string]any{"clear": true})
-	roundWait = 400 * time.Millisecond
+	reportWait = whole
+
+	// It drops some on the way
+	set(t, sim, map[string]any{"clear": true, "refuse_keys": false})
+	stepGap = 20 * time.Millisecond
+	dropped := make(chan error, 1)
 	go func() {
-		time.Sleep(200 * time.Millisecond) // the first round's keys are out: the next one's work
-		sim.Set(map[string]json.RawMessage{"refuse_keys": json.RawMessage("false")})
+		for _, now := range []struct {
+			keys int
+			drop string
+		}{{5, "true"}, {10, "false"}} {
+			for end := time.Now().Add(10 * time.Second); len(pressed(sim)) < now.keys; time.Sleep(time.Millisecond) {
+				if time.Now().After(end) {
+					dropped <- fmt.Errorf("never %d keys", now.keys)
+					return
+				}
+			}
+			if err := sim.Set(map[string]json.RawMessage{"refuse_keys": json.RawMessage(now.drop)}); err != nil {
+				dropped <- err
+				return
+			}
+		}
+		dropped <- nil
 	}()
-	stepGap = 0
-	if got, err := s.SetLevel(bg, 28); got != 28 || err != nil {
-		t.Errorf("after a round dropped: %d %v", got, err)
+	if got, err := s.SetLevel(bg, 50); got != 50 || err != nil || *sim.State().Volume != 50 {
+		t.Errorf("some dropped: %d %v, and the TV is at %d", got, err, *sim.State().Volume)
 	}
-	if n := len(pressed(sim)); n != 6 {
-		t.Errorf("%d keys, want 3 dropped and 3 taken", n)
+	if err := <-dropped; err != nil || len(pressed(sim)) <= 25 {
+		t.Errorf("%v; %d keys, so none was dropped", err, len(pressed(sim)))
 	}
+
+	set(t, sim, map[string]any{"clear": true})
 	start := time.Now()
-	if got, err := s.SetLevel(bg, 28); got != 28 || err != nil || time.Since(start) >= roundWait {
+	if got, err := s.SetLevel(bg, 50); got != 50 || err != nil || time.Since(start) >= roundWait {
 		t.Errorf("there already: %d %v after %v", got, err, time.Since(start))
 	}
-	if got, err := s.SetLevel(bg, -2); got != 0 || err != nil || len(pressed(sim)) != 6+28 {
+	if got, err := s.SetLevel(bg, -2); got != 0 || err != nil || len(pressed(sim)) != 50 {
 		t.Errorf("below none: %d %v, %d keys", got, err, len(pressed(sim)))
+	}
+}
+
+// A volume key goes further than 1 on some TVs. The level asked for is never passed by more than the one press that shows
+// how far, and it ends as near below it as the keys allow.
+func TestVolumeKeysThatGoFurther(t *testing.T) {
+	for _, tc := range []struct {
+		step, from, to, got, most int
+		tv                        map[string]any
+	}{
+		{step: 2, from: 20, to: 30, got: 30, most: 30},
+		{step: 3, from: 20, to: 30, got: 29, most: 29},
+		{step: 4, from: 20, to: 30, got: 28, most: 28},
+		{step: 5, from: 20, to: 30, got: 30, most: 30},
+		{step: 7, from: 20, to: 30, got: 27, most: 27},
+		{step: 10, from: 20, to: 30, got: 30, most: 30},
+		{step: 10, from: 20, to: 21, got: 20, most: 30}, // one press was too much: back
+		{step: 2, from: 30, to: 25, got: 24, most: 30},
+		{step: 7, from: 30, to: 0, got: 0, most: 30},
+		{step: 5, from: 20, to: 100, got: 100, most: 100},
+		{step: 4, from: 20, to: 41, got: 40, most: 40, tv: map[string]any{"volume_glide": true}},
+		// It says its level later than most do
+		{step: 2, from: 20, to: 30, got: 30, most: 30, tv: map[string]any{"volume_delay": 0.15}},
+	} {
+		t.Run(fmt.Sprintf("by %d from %d to %d", tc.step, tc.from, tc.to), func(t *testing.T) {
+			sim, d := aTV(t, nil)
+			set(t, sim, map[string]any{"volume": tc.from, "volume_step": tc.step})
+			if tc.tv != nil {
+				set(t, sim, tc.tv)
+			}
+			s := open(t, d)
+			defer s.Close()
+			waitVolume(t, s)
+			got, err := s.SetLevel(bg, tc.to)
+			level, most := tc.from, tc.from
+			for _, k := range pressed(sim) {
+				if k == int(remotev2.KeyVolumeUp) {
+					level = min(level+tc.step, 100)
+				} else {
+					level = max(level-tc.step, 0)
+				}
+				most = max(most, level)
+			}
+			if got != tc.got || err != nil || *sim.State().Volume != tc.got || most != tc.most {
+				t.Errorf("it says %d (%v); the TV is at %d, and was at %d at most; want %d, %d at most", got, err, *sim.State().Volume, most, tc.got, tc.most)
+			}
+		})
+	}
+}
+
+// A TV whose sound comes from a receiver may take the keys and never say another level. It isn't turned up blindly.
+func TestVolumeKeysThatNothingIsSaidOf(t *testing.T) {
+	sim, d := aTV(t, nil)
+	reportWait = 100 * time.Millisecond
+	set(t, sim, map[string]any{"volume_delay": 600})
+	s := open(t, d)
+	defer s.Close()
+	waitVolume(t, s)
+	if got, err := s.SetLevel(bg, 90); got != 25 || err != nil || len(pressed(sim)) > 2 {
+		t.Errorf("it says %d (%v) after %d keys, want 2 at most", got, err, len(pressed(sim)))
 	}
 }
 
@@ -1287,8 +1368,8 @@ func TestATVWithoutAFeature(t *testing.T) {
 	d.PromptTo(&said)
 	const storage = " Try clearing the storage of the Android TV Remote Service system app. On the Android TV device, go to " +
 		"Settings > Apps > See all apps > Show system apps. Then, select Android TV Remote Service > Storage > Clear data/storage.\n"
-	const keys = "androidtv: the TV reported an error: Device doesn't support sending keys." + storage
-	const links = "androidtv: the TV reported an error: Device doesn't support sending app links." + storage
+	const keys = "rimokon: the TV reported an error: Device doesn't support sending keys." + storage
+	const links = "rimokon: the TV reported an error: Device doesn't support sending app links." + storage
 	all := remotev2.ClientFeatures
 	for features, want := range map[int]string{all: "", all &^ remotev2.FeatureKey: keys, all &^ remotev2.FeatureAppLink: links,
 		all &^ remotev2.FeatureKey &^ remotev2.FeatureAppLink: keys + links} {
@@ -1473,7 +1554,7 @@ func TestVolumePolicyAndroidStopsAnIncreaseWhenQuietHoursStart(t *testing.T) {
 	sim, d := aTV(t, nil)
 	s := open(t, d)
 	defer s.Close()
-	stepGap = time.Second
+	stepGap, reportQuiet = time.Second, time.Second
 	if err := os.MkdirAll(config.ConfigDir(), 0700); err != nil {
 		t.Fatal(err)
 	}

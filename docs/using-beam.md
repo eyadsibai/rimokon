@@ -532,11 +532,11 @@ favourites (apps) on living_room (lg)
 
 You can also give a part of the name, or the app's ID. On LG, `rimokon app com.webos.app.home` opens Home even when it isn't in the list. A name or ID that matches exactly comes first, then a part of a name. A word with a dot in it that no name has is taken as an ID, exactly as you typed it.
 
-On Samsung, `rimokon app NAME` wakes a TV with a saved MAC address before looking up the app, and waits up to a minute for it to come on. If nothing answers at the TV's address even after the wake packet, it gives up after about 20 seconds: check the address, and that the TV is on the network. Turn on **Power On with Mobile** in the TV's network settings. Use `rimokon tv key --hold 1s RIGHT` to let the TV repeat a key for a second. The duration accepts units such as `ms` and `s`, up to 30 seconds.
+On Samsung, `rimokon app NAME` wakes a TV with a saved MAC address before looking up the app, and waits up to a minute for it to come on. The app buttons on the [phone page](#from-your-phone) and an AI app that uses [`rimokon mcp`](#any-mcp-app-rimokon-mcp) wait for it too. If nothing answers at the TV's address even after the wake packet, it gives up after about 20 seconds: check the address, and that the TV is on the network. Turn on **Power On with Mobile** in the TV's network settings. Use `rimokon tv key --hold 1s RIGHT` to let the TV repeat a key for a second. The duration accepts units such as `ms` and `s`, up to 30 seconds.
 
-If a Samsung pairing prompt doesn't appear, open **Settings > General > External Device Manager > Device Connect Manager > Device List**, remove **Beam**, then run `rimokon pair` again. (That's the name Samsung TVs know this computer by, from before Beam became Rimokon. It stays, so that no TV has to be paired again.) Rimokon gives you up to 45 seconds to answer after the remote connection opens.
+If a Samsung pairing prompt doesn't appear, or the TV refuses this computer, open **Settings > General > External Device Manager > Device Connect Manager > Device List** on the TV, remove **Beam**, then run `rimokon pair` again. (That's the name Samsung TVs know this computer by, from before Beam became Rimokon. It stays, so that no TV has to be paired again.) External Device Manager is under **General & Privacy** on 2022 models, and under **Connection** on 2023 and 2024 ones. Rimokon gives you up to 45 seconds to answer after the remote connection opens.
 
-On Samsung models that provide an app inventory in Developer Mode, add `sdb = true` to the TV's table in the config to have `rimokon apps --all` read it. Put Tizen Studio's `sdb` on `PATH` and connect from that computer with `sdb connect TV_IP:26101` using the address in Rimokon's config. This uses your existing SDB connection. Some sideloaded apps have only a Tizen ID in the inventory.
+On Samsung models that provide an app inventory in Developer Mode, add `sdb = true` to the TV's table in the config to have `rimokon apps --all` read it, and `rimokon app NAME` open the apps in it by their names. Put Tizen Studio's `sdb` on `PATH` and connect from that computer with `sdb connect TV_IP:26101` using the address in Rimokon's config. This uses your existing SDB connection. Some sideloaded apps have only a Tizen ID in the inventory, and whether a TV opens an app by that one hasn't been tried. If yours says that it doesn't have the app, open it with the TV's own remote.
 
 ### A button for a film, a series or a clip
 
@@ -805,11 +805,13 @@ The Info key (ⓘ, and `rimokon tv key info`) is a long press of OK on an Androi
 
 ### Holding a remote key
 
-On Android TV, hold an arrow to move through a list, or hold OK, Home or Back for the app's long-press action. For example, `rimokon key --hold 1s ENTER` holds OK for one second. Choose a duration up to 30 seconds. Ctrl-C releases the key early. Samsung also supports `rimokon key --hold`.
+On Android TV and Samsung, hold an arrow to move through a list, or hold OK, Home or Back for the app's long-press action. Rimokon tells the TV when the key goes down and when it comes up, and the TV repeats it by itself. For example, `rimokon key --hold 1s ENTER` holds OK for one second. Choose a duration up to 30 seconds. Ctrl-C releases the key early. On Samsung this has been tried with a simulated TV only. If you have a real one, [these checks](testing-on-a-real-tv.md#a-samsung-tv) help.
 
-The Remote window, on Linux and on the Mac, handles holds with the mouse and keyboard. On a TV without long presses, an arrow or the TV's volume buttons repeat while held. In Kitty or another terminal that supports the Kitty keyboard protocol's key-up events, run `RIMOKON_REMOTE_KEY_EVENTS=1 rimokon remote` for Android TV. A quick press sends one tap. The first keyboard repeat starts a hold, and letting go or leaving the window ends it. Other terminals keep the usual taps. Volume changes remain separate steps, each subject to the TV's volume limits.
+The Remote window, on Linux and on the Mac, handles holds with the mouse and keyboard. On a TV without long presses, an arrow or the TV's volume buttons repeat while held. In Kitty or another terminal that supports the Kitty keyboard protocol's key-up events, run `RIMOKON_REMOTE_KEY_EVENTS=1 rimokon remote` for Android TV or Samsung. A quick press sends one tap. The first keyboard repeat starts a hold, and letting go or leaving the window ends it. Other terminals keep the usual taps. Volume changes remain separate steps, each subject to the TV's volume limits.
 
-An Android TV pipe lists the keys it can hold in the ready line's `hold_keys` array. Send `hold ENTER` and then `release ENTER` through the **same** pipe. Close the pipe to cancel. After a disconnect, start with a new press. Rimokon never retries a hold on a different connection.
+The [phone page](#from-your-phone) holds a key while your finger stays on it. On a TV without long presses, an arrow repeats there too, and any other key goes once. Each tap of its volume buttons is one step, and a guest's page takes taps only. If the phone goes away meanwhile, Rimokon lets go of the key within three seconds.
+
+The pipe (`rimokon tv pipe`) of an Android TV or a Samsung TV lists the keys it can hold in the ready line's `hold_keys` array. Send `hold ENTER` and then `release ENTER` through the **same** pipe. Whatever else you send lets go of the key first, and so does closing the pipe. After a disconnect, start with a new press. Rimokon never retries a hold on a different connection. It only tells a Samsung TV there that the key is up.
 
 ### Closing an app (LG)
 
@@ -1103,6 +1105,7 @@ When you have only a speaker, the phone shows the level and mute controls the sp
 - Only the link opens it: it carries a key, kept in `~/.local/state/rimokon/web-token` (in `~/.local/state/beam` if you had Beam and haven't [renamed the folders](configuration.md#the-new-name-rimokon)). `rimokon web --new-token` makes a new one and signs every phone out, even while `rimokon web` is already running in another terminal: the running server takes the new key on the next request, and the command prints the new link. Open it and add the page to the home screen again.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
 - `rimokon -t bedroom web` keeps the page on one TV; otherwise it follows the current TV and can switch.
+- Keep your finger on an arrow to [move through a long list](#holding-a-remote-key).
 - Typing and YouTube search need an LG or Android TV; **Search on TV**, which shows the results on the TV itself, an LG TV. A TV over HDMI-CEC gets the D-pad, power, volume and play/pause, without the app buttons.
 
 #### A link for a guest
@@ -1412,6 +1415,30 @@ rimokon mcp                    an MCP server on stdin/stdout, so AI apps (Claude
 ```
 
 </details>
+
+## In scripts
+
+Each command ends with an exit code that says what became of it:
+
+| Code | What it means |
+|---|---|
+| 0 | It's done |
+| 1 | It was tried, and it failed: the TV is off or refuses, a server doesn't answer, a file isn't there |
+| 2 | The command itself is the mistake (a wrong word, option, number or name), or that kind of TV or speaker can't do it at all. Trying again doesn't help |
+| 3 | Only from `rimokon notify`, `rimokon alert` and `rimokon message`: the TV is off, so nobody saw the message |
+
+What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+
+```sh
+before=$(rimokon vol)
+rimokon vol 8
+rimokon notify "Dinner is ready"
+rimokon vol "$before"
+```
+
+An Android TV and a receiver over HDMI-CEC have only volume keys, which may go further than 1 each. There `rimokon vol 30` also prints the level that it got to. An Android TV ends at 30 or at the nearest level below it that its keys reach.
+
+`rimokon status --json`, `rimokon tvs --json` and the other lists with `--json` are for programs to read.
 
 ## The log
 

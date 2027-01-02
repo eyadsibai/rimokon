@@ -134,7 +134,7 @@ func TestAllKeysValidatedBeforeAnyPress(t *testing.T) {
 	h.Run("rimokon", "rew").Want(0, "", "")
 	h.keys("Up", "Down", "Left", "Right", "Select", "Back", "Home", "Select", "Select", "Info", "InstantReplay", "Search", "Backspace", "Fwd", "Rev")
 	h.set(map[string]any{"clear": true})
-	h.Run("rimokon", "key", "up", "nosuchkey").WantMatch(1, "", `rimokon: .*nosuchkey.*\n`)
+	h.Run("rimokon", "key", "up", "nosuchkey").WantMatch(2, "", `rimokon: .*nosuchkey.*\n`)
 	h.keys()
 }
 
@@ -175,8 +175,8 @@ func TestVolumeOnlyStepsAndUnmute(t *testing.T) {
 		t.Fatalf("unmute state = %v %d", s.Muted, s.Volume)
 	}
 	h.set(map[string]any{"clear": true})
-	h.Run("rimokon", "vol", "30").WantMatch(1, "", `rimokon: .*vol up.*vol down.*\n`)
-	h.Run("rimokon", "vol").WantMatch(1, "", `rimokon: .*vol up.*vol down.*\n`)
+	h.Run("rimokon", "vol", "30").WantMatch(2, "", `rimokon: .*vol up.*vol down.*\n`)
+	h.Run("rimokon", "vol").WantMatch(2, "", `rimokon: .*vol up.*vol down.*\n`)
 	h.keys()
 }
 
@@ -245,7 +245,7 @@ func TestYouTubeDeepLinksAndTypingEscapes(t *testing.T) {
 		t.Fatal("missing launch")
 	}
 	h.set(map[string]any{"clear": true})
-	h.Run("rimokon", "youtube", "https://example.com/not-a-video").WantMatch(1, "", `rimokon: .*YouTube.*\n`)
+	h.Run("rimokon", "youtube", "https://example.com/not-a-video").Want(2, "", "rimokon: can't find a YouTube video id in the link\n")
 	h.wantNoEffects()
 	const text = "hé llo&1/?#%+"
 	h.Run("rimokon", "type", text).Want(0, "", "")
@@ -307,7 +307,7 @@ func TestHoldReleasesTheKey(t *testing.T) {
 
 func TestPairNeedsNoKey(t *testing.T) {
 	h := newTV(t)
-	h.Run("rimokon", "pair").Want(0, "Roku needs no pairing\n", "")
+	h.Run("rimokon", "pair").Want(2, "", "rimokon: the living (roku) can't pair; it works without\n")
 	h.wantNoEffects()
 }
 

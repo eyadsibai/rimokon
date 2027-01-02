@@ -198,8 +198,8 @@ func TestRetiredLogWriteThenReadCLI(t *testing.T) {
 	home := retiredLogSandbox(t, "")
 	wantLogCLI(t, "rimokon tv youtube: exit 1: "+retiredLogURL+"\n", "log", "plugin", "WARN", "--stdin")
 	runLogCLI(t, "", "frobnicate")
-	if r := runLogCLI(t, "", "log", "Plugin", "LOUD", "x"); r.code != 1 {
-		t.Errorf("invalid log command exit %d, want 1", r.code)
+	if r := runLogCLI(t, "", "log", "Plugin", "LOUD", "x"); r.code != 2 {
+		t.Errorf("invalid log command exit %d, want 2", r.code)
 	}
 	out := wantLogCLI(t, "", "logs").out
 	if !strings.Contains(out, "plugin WARN") || !strings.Contains(out, "rimokon tv youtube: exit 1: the link") || strings.Contains(logCLIText(t), retiredLogSecret) {

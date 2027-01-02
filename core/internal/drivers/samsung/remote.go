@@ -239,6 +239,9 @@ func (s *session) open(ctx context.Context) (*channel, error) {
 	if keypress.IsRemote(ctx) { // it'll be open for a while: does this TV answer a Ping?
 		c.ask() // if it fails, the connection's end is noticed at the next key
 	}
+	if s.held != "" { // and the connection that it was pressed on is gone
+		s.letGo(c) // if it fails, the next connection tries again
+	}
 	return c, nil
 }
 
@@ -314,6 +317,9 @@ func dialErr(err error) error {
 	case errors.Is(err, context.DeadlineExceeded) || ws.IsTimeout(err):
 		if s, ok := textfmt.OSError(err); ok && s != "timed out" { // an errno (ETIMEDOUT) says its own
 			return &remoteErr{device.ErrNoAnswer, s}
+		}
+		if errors.Is(err, ws.ErrUnfinished) {
+			return &remoteErr{errSlow, "timed out"}
 		}
 		return &remoteErr{device.ErrNoAnswer, "timed out"}
 	case errors.Is(err, syscall.ECONNREFUSED):
@@ -519,7 +525,7 @@ func (s *session) keyErr(err error) error {
 		return err // nil, or no TV set up (said as it is)
 	}
 	h := s.d.now()
-	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't take the key press (%s). Is it on and paired?", h, re.why), err)
+	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't take the key press (%s). %s", h, re.why, s.d.toDo(err)), err)
 }
 
 // installedApps asks the TV for its list of apps (ed.installedApp.get), waiting up to

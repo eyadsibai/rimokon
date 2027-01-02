@@ -32,7 +32,7 @@ func (s *session) launch(ctx context.Context, app, kind, meta string) error {
 	}
 	var re *remoteErr
 	if errors.As(err, &re) {
-		return device.Wrap(re.kind, fmt.Sprintf("TV didn't accept it (%s). Is it on and paired?", re.why), err)
+		return device.Wrap(re.kind, fmt.Sprintf("TV didn't accept it (%s). %s", re.why, s.d.toDo(err)), err)
 	}
 	return err // nil, or no TV set up (said as it is)
 }

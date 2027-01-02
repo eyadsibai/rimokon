@@ -5,6 +5,7 @@ package androidtv
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -114,10 +115,10 @@ func TestVolume_NToZero(t *testing.T) {
 }
 
 func TestVolume_NPastTheMax(t *testing.T) {
+	// 150 isn't as loud as it goes, which is never what was meant
 	h := newTV(t)
-	h.sim.Set(to{"volume": 97})
-	h.Beam("vol", "150").Want(0, "100\n", "")
-	h.wantKeys(slices.Repeat([]string{"VOLUME_UP"}, 3)...)
+	h.Beam("vol", "150").Want(2, "", errf("the volume is a number from 0 to 100, up or down"))
+	h.wantKeys()
 }
 
 func TestVolume_NPastTheTVsOwnMax(t *testing.T) {
@@ -126,6 +127,27 @@ func TestVolume_NPastTheTVsOwnMax(t *testing.T) {
 	h.sim.Set(to{"max": 60, "volume": 57})
 	h.Beam("vol", "80").Want(0, "60\n", "")
 	h.wantKeys(slices.Repeat([]string{"VOLUME_UP"}, 3)...)
+}
+
+// A volume key goes further than 1 on some TVs: it ends at the level, or as near below it as the keys allow.
+func TestVolume_NOnATVWhoseKeysGoFurther(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		step, to, got int
+		keys          []string
+	}{
+		{5, 40, 40, slices.Repeat([]string{"VOLUME_UP"}, 3)},
+		{4, 40, 37, slices.Repeat([]string{"VOLUME_UP"}, 3)},
+		{10, 26, 25, []string{"VOLUME_UP", "VOLUME_DOWN"}},
+		{10, 10, 5, []string{"VOLUME_DOWN", "VOLUME_DOWN"}},
+	} {
+		t.Run(fmt.Sprintf("by %d to %d", c.step, c.to), func(t *testing.T) {
+			h := newTV(t)
+			h.sim.Set(to{"volume_step": c.step})
+			h.Beam("vol", strconv.Itoa(c.to)).Want(0, strconv.Itoa(c.got)+"\n", "")
+			h.wantKeys(c.keys...)
+		})
+	}
 }
 
 // paced runs beam with these arguments, n keys, and is at least how long it took from the TV's
@@ -189,7 +211,7 @@ func TestVolume_NoLevel(t *testing.T) {
 
 func TestVolume_BadArgument(t *testing.T) {
 	h := newTV(t)
-	h.Beam("vol", "loud").Want(1, "", errf("usage: rimokon tv vol [N|up|down]"))
+	h.Beam("vol", "loud").Want(2, "", errf("the volume is a number from 0 to 100, up or down"))
 	h.wantKeys()
 }
 
@@ -249,15 +271,15 @@ func TestKeys_ArePaced(t *testing.T) {
 }
 
 func TestKeys_Unknown(t *testing.T) {
-	// Today: the keys before it go out, then it stops
+	// None of the keys goes out, not even the one before it
 	h := newTV(t)
-	h.Beam("key", "up", "nonsense", "down").Want(1, "", errf("unknown key 'nonsense'"))
-	h.wantKeys("DPAD_UP")
+	h.Beam("key", "up", "nonsense", "down").Want(2, "", errf("unknown key 'nonsense'"))
+	h.wantKeys()
 }
 
 func TestKeys_None(t *testing.T) {
 	h := newTV(t)
-	h.Beam("key").Want(1, "", errf("usage: rimokon tv key UP|DOWN|ENTER|BACK|HOME|... (several allowed)"))
+	h.Beam("key").Want(2, "", errf("usage: rimokon tv key UP|DOWN|ENTER|BACK|HOME|... (several allowed)"))
 	h.wantKeys()
 }
 
@@ -272,7 +294,7 @@ func TestKeys_Input(t *testing.T) {
 func TestKeys_BadInput(t *testing.T) {
 	h := newTV(t)
 	for _, arg := range []string{"9", "0", "hdmi"} {
-		h.Beam("input", arg).Want(1, "", errf("usage: rimokon tv input [1-4]"))
+		h.Beam("input", arg).Want(2, "", errf("usage: rimokon tv input [1-4]"))
 	}
 	h.wantKeys()
 }

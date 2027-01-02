@@ -62,19 +62,19 @@ func knownSim(kind, ip, id, port string) (err error) {
 
 // knownKind is a kind of device that isn't paired, set up as den.
 type knownKind struct {
-	kind, table  string
-	id, other    string
-	search       string // what a search for it asks for
-	port         int    // the one it's controlled on
-	what, prefix string // what a message calls it, and starts with
+	kind, table string
+	id, other   string
+	search      string // what a search for it asks for
+	port        int    // the one it's controlled on
+	what        string // what a message calls it
 }
 
 var knownKinds = []knownKind{
-	{"chromecast", "tv", "5bb2a2d0-7c3b-11ee-b962-0242ac120002", "5bb2a2d0-7c3b-11ee-b962-0242ac120003", "", 8009, "Cast device", "chromecast"},
-	{"sonos", "speaker", "RINCON_020000000051", "RINCON_020000000052", "urn:schemas-upnp-org:device:ZonePlayer:1", 1400, "speaker", "beam"},
-	{"dlna", "tv", "7d1c8e5a-91f4-4c0e-8a53-020000000051", "7d1c8e5a-91f4-4c0e-8a53-020000000052", renderer, dlnaPort, "TV", "dlna"},
-	{"heos", "speaker", "-51", "52", heosST, 1255, "speaker", "beam"},
-	{"musiccast", "speaker", "020000000051", "020000000052", "urn:schemas-upnp-org:device:MediaRenderer:1", 8080, "speaker", "beam"},
+	{"chromecast", "tv", "5bb2a2d0-7c3b-11ee-b962-0242ac120002", "5bb2a2d0-7c3b-11ee-b962-0242ac120003", "", 8009, "Cast device"},
+	{"sonos", "speaker", "RINCON_020000000051", "RINCON_020000000052", "urn:schemas-upnp-org:device:ZonePlayer:1", 1400, "speaker"},
+	{"dlna", "tv", "7d1c8e5a-91f4-4c0e-8a53-020000000051", "7d1c8e5a-91f4-4c0e-8a53-020000000052", renderer, dlnaPort, "TV"},
+	{"heos", "speaker", "-51", "52", heosST, 1255, "speaker"},
+	{"musiccast", "speaker", "020000000051", "020000000052", "urn:schemas-upnp-org:device:MediaRenderer:1", 8080, "speaker"},
 }
 
 // device is one of the kind, with this id.
@@ -138,16 +138,8 @@ func (k knownKind) asNew() string {
 	return "as a new " + map[string]string{"tv": "TV", "speaker": "speaker"}[k.table] + " all the same? [y/N] "
 }
 
-// said is what vol says once it has set this level: a Cast device's says it.
-func (k knownKind) said(level string) string {
-	if k.kind == "chromecast" {
-		return level + "\n"
-	}
-	return ""
-}
-
 func (k knownKind) gone() string {
-	return k.prefix + ": another device answers at the " + k.what + "'s address. Run rimokon setup to confirm the " + k.what + "\n"
+	return "beam: another device answers at the " + k.what + "'s address. Run rimokon setup to confirm the " + k.what + "\n"
 }
 
 // searched is how the device was searched for. That a DLNA TV is asked at its address where its player or its
@@ -188,7 +180,7 @@ func knownHome(t *testing.T, k knownKind, more string) (h *home, before string) 
 	before = k.conf(knownOld) + more
 	h.write(before)
 	h.macs(knownOld, knownMAC)
-	want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, k.says("vol", "10")...), 0, k.said("10"), "")
+	want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, k.says("vol", "10")...), 0, "", "")
 	h.macs(knownOld, knownOther, knownNew, knownMAC, knownPose, knownOther)
 	return h, before
 }
@@ -222,7 +214,7 @@ func TestRelocation187FollowsADeviceThatIsntPaired(t *testing.T) {
 				after := before
 				if tc.found {
 					after = k.conf(knownNew)
-					want(t, r, 0, k.said("30"), "")
+					want(t, r, 0, "", "")
 				} else if r.Code != 1 || r.Out != "" || tc.gone != (r.Err == k.gone()) {
 					t.Errorf("exit %d, %q, %q", r.Code, r.Out, r.Err)
 				}
@@ -237,7 +229,7 @@ func TestRelocation187FollowsADeviceThatIsntPaired(t *testing.T) {
 				}
 				if tc.found { // and there it stays, with no search
 					again := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{is}, k.says("vol", "30")...)
-					want(t, again, 0, k.said("30"), "")
+					want(t, again, 0, "", "")
 					if how := k.searched(again.Heard[knownNew]); len(how) != 0 {
 						t.Errorf("the next command searched by %q", how)
 					}
@@ -405,7 +397,7 @@ func TestRelocation187SetupKnowsADeviceThatIsntPaired(t *testing.T) {
 			}
 			// It's learnt there: moved again, it's followed by its new MAC address
 			h.macs(knownPose, knownOther)
-			want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownPose, k.id)}, k.says("vol", "30")...), 0, k.said("30"), "")
+			want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownPose, k.id)}, k.says("vol", "30")...), 0, "", "")
 		})
 		t.Run("another MAC address, Enter", func(t *testing.T) {
 			h, before := knownHome(t, k, "")
@@ -552,7 +544,7 @@ func TestRelocation187AnAddressGivenIsUsedAsItIs(t *testing.T) {
 		}
 		if k.table == "tv" {
 			want(t, run("CAST_HOST="+knownOld, k.says("vol", "30")...), 1, "", k.gone())
-			want(t, run("CAST_HOST="+knownNew, k.says("vol", "30")...), 0, k.said("30"), "")
+			want(t, run("CAST_HOST="+knownNew, k.says("vol", "30")...), 0, "", "")
 			return
 		}
 		want(t, run("BEAM_SPEAKER=", "-s", knownOld, "vol", "30"), 0, "", "")

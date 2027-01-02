@@ -94,6 +94,13 @@ func Dial(ctx context.Context, rawURL string) (*Conn, error) { return DialTLS(ct
 // a token (Samsung's ?token=, a TV's socket path).
 var ErrBadURL = errors.New("not a URL a WebSocket can open")
 
+// ErrUnfinished is a dial whose ctx ended after the device had taken the connection. The error is ctx's as well.
+var ErrUnfinished = errors.New("the WebSocket's handshake wasn't done in time")
+
+type unfinished struct{ error } // ctx's
+
+func (e unfinished) Unwrap() []error { return []error{e.error, ErrUnfinished} }
+
 // DialTLS is Dial with wss's TLS settings: cfg, or TLSConfig's when it's nil.
 func DialTLS(ctx context.Context, rawURL string, cfg *tls.Config) (*Conn, error) {
 	u, err := url.Parse(rawURL)
@@ -128,7 +135,7 @@ func DialChecked(ctx context.Context, u *url.URL, cfg *tls.Config, check func(pe
 	fail := func(err error) (*Conn, error) {
 		raw.Close()
 		if ctx.Err() != nil && IsTimeout(err) {
-			return nil, ctx.Err()
+			return nil, unfinished{ctx.Err()}
 		}
 		return nil, err
 	}
