@@ -2,7 +2,7 @@
 
 A driver is one kind of TV or speaker (`lg`, `samsung`, `androidtv`, `cec`, `cast`, ...) inside the one Go `rimokon`. This page says how to add one. Read [docs/go-redesign.md](../docs/go-redesign.md) first for why the code is shaped this way. Read `internal/drivers/lg` for a complete example.
 
-All current TV and speaker drivers are Go. Preserve the existing CLI contract when changing a driver. One wording for every TV comes after that, in its own PR.
+Every command says and does the same on every kind: the same words, the same exit codes (section 3). Keep to that when you add or change a driver.
 
 The [v0.12 remote design](../docs/design/remote-controls.md#a-small-shared-contract-before-a-daemon) explains how clients should distinguish unsupported controls from temporarily unavailable ones. Document what the driver can report, especially when it can step the volume but cannot read the level.
 
@@ -55,16 +55,16 @@ Build only on what's shared, and add to `shared/` whatever a second driver would
 Report failures with the typed errors. `cli` turns them into words and exit codes in one place (`report` in `internal/cli/commands.go`), so a driver never prints:
 
 - **`ErrUnsupported`**: the kind of TV can't do this at all (Samsung can't list its inputs). Return `device.Unsupported("list its inputs")`, from any method, `Connect` included. `rimokon` says `rimokon: the <tv> (<kind>) can't list its inputs`, exit 2, the same line for every kind. A kind with no apps, inputs or keys at all can embed `device.NoApps`, `device.NoInputs` or `device.NoKeys` in its session instead of writing those methods (CEC, Chromecast and DLNA do); a method the driver defines itself wins.
-- **`ErrCantDo`**: the TV can't do it now, for a reason the user can fix (no MAC address saved yet, no media control by that name). Said in the kind's voice, exit 1.
+- **`ErrCantDo`**: the TV can't do it now, for a reason the user can fix (no MAC address saved yet, no media control by that name). Said as you word it, exit 1.
 - **`ErrSaid`**: the driver has said it all on its output (`rimokon tv adb status` when it isn't set up): exit 1, nothing more printed.
-- **`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrBadReply`, `ErrNotPaired`, `ErrBusy`**: said in the kind's voice, exit 1. `ErrBusy` is another command using what only one can use at a time (HDMI-CEC's adapter); the pipe asks again later. A refused or unanswered request reads `<tool>: <command> failed: <why>` when the voice says so (section 3).
+- **`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrBadReply`, `ErrNotPaired`, `ErrBusy`**: said as you word it, exit 1. `ErrBusy` is another command using what only one can use at a time (HDMI-CEC's adapter); the pipe asks again later. A refused or unanswered request reads `rimokon: <command> failed: <why>` for some kinds (`failedAs`, section 3).
 - **`ErrUnconfirmed`, `ErrSuperseded`**: `Mute` sent the change but the TV hasn't confirmed it (said, exit 0), or a later mute or unmute replaced it (said, exit 1).
 - **Nobody typed it** (`pair.ByItself` on the context: the phone's page, an AI app, `rimokon mpris`, a timer, and `status --json` and `apps --json`): before a driver has the TV ask whether to pair, it looks at `pair.MayAsk(ctx)`, and returns `ErrNotPaired` when it mayn't. A key that the TV has refused (`pair.Refused`, noted beside the key for that key and address) isn't shown again then: `pair.NotPaired` says so. A TV that's silent or hangs up hasn't refused anything. What an app or a page runs again and again (`pair.IsOverAgain`: `status --json` and `apps --json`) waits a while before it shows the key to a silent TV once more (`pair.WaitForSilent`), and nothing else does. A TV that answers its status without pairing sets `Status.NotPaired` when it's known not to take keys.
 - **`ErrAdapterTimeout`**: an HDMI-CEC adapter that stalled, under an `ErrNoAnswer`. **`ErrPairPromptTimeout`**: nobody answered the TV's pairing prompt; it is an `ErrNotPaired` too.
 
 `cli` imports a driver only to register it (`internal/ci` checks this), so an error that a command has to know apart belongs in `device`.
 
-Use `device.Errorf(kind, msg)` or `device.Wrap(kind, msg, err)`; `msg` is what the user reads. While a port keeps a Python tool's words, a failure that tool let another tool say (samsungtv ran `dlna`, whose `dlna: ...` came through) is a `*device.ToolError{Tool, Err}`: `rimokon` says `<Tool>: <Err>`, exit 1.
+Use `device.Errorf(kind, msg)` or `device.Wrap(kind, msg, err)`; `msg` is what the user reads, after `rimokon: `. One that starts with `usage: ` is a mistake in the command, and ends with 2.
 
 A `Status` from a TV that answers but isn't on (Samsung's standby) comes with `ErrOff`: `rimokon` prints its lines and nothing on stderr, as the power line says it.
 
@@ -75,7 +75,7 @@ The optional features are separate interfaces. Implement one only when the TV ca
   - `PowerOff`: turn off without a session (`TurnOff(ctx) (msg, err)`). For a TV whose power key toggles: check it's on first, and say `already off` if it isn't. `rimokon off` uses it instead of `Session.Power(false)`, after `Prompter`, as for a connect.
   - `Prompter`: where pairing prompts go while connecting.
   - `Knocker`, `DevModer`, `YouTubePlayer`, `AwaitOner`, `MessageWaker`.
-  - `ToolCommander`: commands of the TV's kind that Rimokon has no word of its own for (HDMI-CEC's `find` and `host`), run by `rimokon tv <verb>` without a session.
+  - `OwnCommander`: commands that only this kind has (HDMI-CEC's `find` and `host`, Android TV's `adb`), run by `rimokon tv <verb>` without a session. Name them in `device.Kind`'s `Commands`.
   - `Supporter`: whether the kind works on this computer at all (HDMI-CEC needs Linux). `rimokon` asks before anything else about the command, so every command but `--help` says the same.
   - `ActiveSourcer`: a TV that can only be switched to this computer (HDMI-CEC); `rimokon input` does that, without a session.
   - `AppOpener`, `AppCloser`, `AppLister`, `TextTyper`, `Seeker`: `rimokon app <words>`, `close`, `apps --all`, `type`, and `rimokon tv playing` and `seek`, for a TV that does them without a session of Rimokon's, because it finds the app before connecting, or goes over something else (Android TV's network debugging). `rimokon` checks the arguments and prints; the driver does the rest. `AppLister` returns a note when the list is only the apps Rimokon knows.
@@ -84,7 +84,6 @@ The optional features are separate interfaces. Implement one only when the TV ca
 - **On the Session:**
   - `FallbackApps`: the apps Rimokon knows IDs for on a TV that won't list its own (`Apps` is `ErrUnsupported`): `rimokon app` with no name lists those (Samsung). `rimokon apps --all` still says the TV can't list its apps.
   - `KeyPacer`: a driver that spaces key presses itself: `rimokon key` adds no 150 ms wait of its own after each key (Samsung's keyGap).
-  - `NoQuit`: a TV that can't close an app: `rimokon close` says so before it asks the TV anything (Samsung). The other commands a TV can't do (`notify`, `type`, `gridtype`, `shot`, `peek`, `pipe`) check for their interface first, so they say "can't" whatever they were given.
   - `Pairer` (on the Driver): a pairing of the driver's own: `rimokon pair` runs `Pair`, which may tell the user something first, and prints the line it returns (Samsung: the TV checked over REST, the token replaced only once it lets Rimokon in). Without it, `rimokon pair` connects with `PairAgain` and says `paired.`.
   - `CodePairer` (on the Driver): pairing with a code the TV shows (Android TV): `rimokon pair [address]` runs `PairWithCode`, which asks for the code on `out`, reads it from `in`, and returns the line to print. Ctrl-C ends its context, and `rimokon` then ends by the signal.
   - `NoLaunchParams`: a TV that can't open an app with parameters: `rimokon app <name> --params` says so before the app is looked up, so nothing reaches the TV (Samsung).
@@ -99,31 +98,32 @@ The optional features are separate interfaces. Implement one only when the TV ca
   - Over the network, ask the connection's `keypress.Link` instead (`link.Send(ctx, write)`, around the write itself), for text too. The system keeps what it couldn't deliver and sends it once the network is back, so a Link has it end the connection when a key goes unacknowledged for a second, or text for 10. Make it with the connection (`keypress.NewLink`), and call `End` when reading fails, before the connection is closed. If the remote ends with its connection, wrap the error in `keypress.Ended`, which says when text was lost. Add the kind to `internal/drivers/lostnet`.
   - `AppLabeler`, `Recaller`, `Remoter`, `Piper`, `Notifier`, `Opener`, `Typer`, `Keyboarder`, `GridTyper`, `MediaKeys`, `Screenshotter`, `Pointer`, `Events`, `YouTubeSearcher`.
 
-`Status.Name` is the TV's own name and model, printed as the `tv:` line. Leave it `""` if the TV's tool never printed one (LG's didn't).
+`Status.Name` is the TV's own name and model, printed as the `tv:` line. Leave it `""` for a TV that doesn't say (LG).
 
 Keep a session **lazy** when connecting can show a prompt on the TV. `Status`, volume and power should never make a pairing prompt appear.
 
-## 3. The wording table
+## 3. The words
 
-`internal/cli/voice.go` holds each kind's **voice**: how its Python tool worded things. Add an entry when you port a kind:
+What went wrong is said as `rimokon: <sentence>`, whatever the kind. The exit code is the same for every kind too (`internal/shared/exitcode`): 0 done, 1 tried and failed, 2 a mistake in the command, or something that kind of TV can't do at all.
+
+What a kind can't do is refused before anything is asked of the TV: `rimokon: the desk (cec) can't open apps`. `abilities` in `internal/cli/can.go` reads that from `device.Kind`, so leave out there what your TVs can't do, and write no check of your own.
+
+The few words that do differ are in `voices` in `internal/cli/voice.go`:
 
 ```go
-"samsung": {tool: "samsungtv", command: "rimokon tv", usages: map[string]string{
+"samsung": {help: commandlist.Text(samsungHelp), usages: map[string]string{
     "key":   "key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)",
     "input": "input [N]   (N = HDMI number)",
 }},
 ```
 
-- `tool` is the prefix of every message (`samsungtv: ...`), and `command` what the usage lines name, once the Python tool is gone (`usage: rimokon tv key ...`).
-- `failedAs: true` makes a refused or unanswered request read `<tool>: <command> failed: <why>` (LG). With `false`, the driver's error is the whole sentence (`<tool>: <why>`, Samsung). Word your errors to match.
+- `help` is what `rimokon tv --help` prints, and `rimokon tv` alone. Without it, that's the LG's. Its lines that start with `= ` aren't printed: they name the commands for the shells' completions (`internal/commandlist`).
 - `usages` holds only the usage lines that differ from the shared ones (`usages` in `voice.go`).
-- A kind whose tool sat behind a function of the bash `beam`'s own (Google Cast's) also keeps what that function said itself, as `rimokon: ...`: its catch-all for the commands it didn't pass on (`wrapper`, `wraps`, said without connecting), its line when `rimokon on` finds the TV not answering (`notOn`), and its check of `rimokon youtube`'s arguments (`youtubeUsage`). `badVolume` is a tool that printed the level alone and refused anything but N, up and down (chromecast.py); `noAppList` is a kind whose `apps --all` the bash `beam` refused without connecting.
-- `plainVolume: true` prints the volume as the `dlna` tool did (`N` from `vol`, `volume: N` in status), as `samsungtv` let it.
-- The rest say how the tool behaved where it differed from `lgtv`: `argsFirst` (it checked a command's arguments before reaching the TV), `levelOnly` (`vol` printed the level alone), `joinedVolume` (no space after the level in `volume:  20`), `usageFirst` (the commands that checked their arguments before reaching the TV, when not all did), `verbs` (its own commands: any other is "unknown command '<verb>'; see: <tool> --help", exit 1, as it said), `cant` (the commands it refused by name, and what Rimokon says the TV can't do for each: `rimokon: the desk (cec) can't open apps`, exit 2), and `help` (`rimokon tv --help`, and `rimokon tv` alone: the tool's own help).
+- `failedAs: true` is for a driver that passes on the TV's own words: a request that was refused or not answered reads `rimokon: <command> failed: <why>` (LG, Roku). With `false`, the driver's error is the whole sentence (Samsung). Word your errors to match.
 
-A kind with no Python tool (Roku, say) needs no entry. It speaks as `rimokon`.
+A kind with no entry gets `failedAs: true` and the shared usage lines.
 
-Register the new kind and its aliases in `shared/config` and its driver in `cli.go`; every driver is called directly by the Go dispatcher. Add its supported operations and help to the CLI and its completion, and keep the exit codes consistent with the other drivers. A kind whose session holds a process or a device (HDMI-CEC's `cec-client`) goes in `stoppable`: its commands then run until SIGINT, SIGTERM, SIGHUP or SIGPIPE, the session's calls must give up when ctx is done, and `Close` must stop what it holds.
+A kind whose session holds a process or a device (HDMI-CEC's `cec-client`) says `NoNetwork` in `device.Kind`: its commands then run until SIGINT, SIGTERM, SIGHUP or SIGPIPE, the session's calls must give up when ctx is done, and `Close` must stop what it holds.
 
 ## 3a. Speakers
 
@@ -141,19 +141,18 @@ func New(c device.SpeakerConfig) (device.Speaker, error) { ... } // c: kind, hos
 - `Speaker`: `Info`, `Volume`, `SetVolume` (a level, or `Step` in **points** of volume: `cli` passes ±5 for `vol up|down`, where a TV's step is one key press), `Mute` and `Status` (volume, mute and playback, any part of which may be missing). Each call is a request of its own; there's no session.
 - A Denon/Marantz `denon-avr` reports `ReceiverStatus` with native dB, minimum, power, input and sound mode. Its optional `ReceiverSpeaker` exposes explicit dB control. The `Speaker` percentage methods refuse percentage writes for this kind. `ReceiverLinkPower` may run only for an exact configured TV link with explicit power opt-in. Linked wake may select its configured input. One-shot IP Control cannot establish receiver continuity, so TV off leaves the receiver alone and no durable power claim is recorded.
 - Optional: `SpeakerReader` (the mute, and what plays, each asked alone), which every kind has for direct speaker commands, and `SonosCommander` (that and `rimokon sonos`'s own `relative_volume`).
-- Errors are `*device.Error` whose `Msg` is the whole sentence, in the kind's voice (`speakerVoices` in `cli/speaker.go`: the prefix, and how a bad volume is said). That sentence may quote the speaker, so it goes to stderr only. The log gets Rimokon's own words from the error's kind: `ErrNoAnswer` (no reply), `ErrRefused` (the speaker said no), `ErrBadReply` (it answered without what was asked), `ErrCantDo` (it can't be used as it's set up).
-- A setup the driver can't use at all (a bad `port=` or `pid=`) is `New`'s error, a plain sentence: for HEOS and MusicCast `cli` says it in the kind's voice, after checking the volume asked for, and exits 2 (`saysSetup`). What's found out only when it's used (a bad address or `zone=`) is an `ErrCantDo` from the methods, exit 1.
+- Errors are `*device.Error` whose `Msg` is the whole sentence, said after `rimokon: `. That sentence may quote the speaker, so it goes to stderr only. The log gets Rimokon's own words from the error's kind: `ErrNoAnswer` (no reply), `ErrRefused` (the speaker said no), `ErrBadReply` (it answered without what was asked), `ErrCantDo` (it can't be used as it's set up).
+- A setup the driver can't use at all (a bad `port=` or `pid=`) is `New`'s error, a plain sentence: `cli` says it after checking the volume asked for, and exits 2. What's found out only when it's used (a bad address or `zone=`) is an `ErrCantDo` from the methods, exit 1.
 - What the drivers share is in `drivers/speaker`: an HTTP transport that goes to the speaker and nowhere else, the address and `port=` checks, `Printable` (a speaker's text on its way to the terminal), and Python's words for a failed connection. Their tests start from `speaker/speakertest` (a scratch home, and a dial held to loopback).
 - HEOS (`drivers/heos`) is a line of text a command over TCP 1255; MusicCast (`drivers/musiccast`) is JSON over HTTP. Both hold a whole command to 4 s, connecting and every request included, and a reply to 256 KiB. An error never holds Go's own text for a reply it couldn't read, which quotes the speaker.
 - The Sonos driver differs from `sonos.py`, the Python Rimokon had before it, on purpose in a few places, kept to the minimum: no HTTP proxy from the environment, no redirects followed (urllib followed 301, 302 and 303 as a GET; here a 3xx is a refusal like any other status that isn't 2xx), a number past Go's `int` is refused (Python's `int()` had no limit), and a non-decimal digit in a reply (`²`) is a clean error where `sonos.py` crashed. Everything else, error wording included, is byte for byte (urllib wraps only a failure while connecting or sending in `<urlopen error ...>`; one while waiting for the reply is bare, and `soap.go` tells them apart with an `httptrace` hook).
 - A speaker needs no TV of a Go kind: `rimokon vol`, `mute` and `unmute` with a speaker go to it whatever the TV (`cli.run` resolves the speaker before the TV kind check), and `rimokon sonos` needs no TV at all. `rimokon status` asks the speaker while it asks the TV; a speaker that fails is a `?` in its line (`reachable: false` in the JSON) and a DEBUG line in the log, never an error. Everything else is the TV's, whatever speaker is linked.
 
-Each kind is added to `speakerVoices` (`cli/speaker.go`) in the PR that lands it, with its Go simulator under `internal/sim` and contract coverage in `internal/contract/speakers`.
+A new kind comes with its Go simulator under `internal/sim` and contract coverage in `internal/contract/speakers`.
 
 ## 4. The contract tests
 
-A contract test runs the real `rimokon`, in a scratch home whose TV is a simulator, and checks stdout, stderr, the exit code and what the TV got, byte for byte. Write a new kind's in Go, as below. The kinds that came from Python have theirs in `tests/contract/` until each moves ([#197](https://github.com/eyadsibai/rimokon/issues/197)); that's the second half of this section.
-
+A contract test runs the real `rimokon`, in a scratch home whose TV is a simulator, and checks stdout, stderr, the exit code and what the TV got, byte for byte.
 ### In Go
 
 Two pieces:
@@ -248,12 +247,11 @@ A Go test once woke a real TV through the real config, so these rules are not op
 
 ## 6. One PR per part
 
-Port in mergeable parts, each with no change in behaviour until its own:
+Add a kind in parts that can each be merged:
 
-1. contract tests and simulator modes;
+1. the simulator and the contract tests;
 2. shared groundwork;
 3. the core commands;
-4. the rest;
-5. switch the callers and remove the Python tool.
+4. the rest.
 
 Each PR updates the docs it affects (README, `skills/rimokon`, `docs/`, the site).
