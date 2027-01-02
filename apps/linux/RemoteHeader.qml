@@ -57,7 +57,7 @@ Item {
             : pipe.tvOff ? (pipe.power === "off" ? strings.t("remote.status.offUnreachable") : strings.t("remote.status.off").arg(pipe.power))
             : pipe.notPaired ? strings.t("remote.status.notPaired")
             : pipe.error !== "" ? pipe.error
-            : pipe.keyError !== "" ? pipe.keyError
+            : pipe.keyError !== "" ? remote.svc.reason(pipe.keyError)
             : remote.svc.lastError !== "" ? remote.svc.lastError
             : remote.svc.actionStatus !== "" ? remote.svc.actionStatus
             : !remote.svc.canControlTV && remote.svc.needsSetup ? strings.t("remote.status.setup")

@@ -423,6 +423,7 @@ Item {
     lastError = ""
     errorHold.stop()
     actionAccepted = true
+    actionProcess.environment = pressedAt(["key", "speaker"].indexOf(kind) >= 0 ? Date.now() : undefined)
     actionProcess.began = false
     actionProcess.command = untargeted ? ["beam"].concat(args) : beam(args)
     actionProcess.running = true
@@ -471,6 +472,9 @@ Item {
   }
   function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
   function tvKey(action) { run(["tv", action], action.charAt(0).toUpperCase() + action.slice(1), "key") }
+
+  // For a command that's run for a press made then: once that's too late, the command does nothing and says so
+  function pressedAt(made) { return made === undefined ? ({}) : ({ RIMOKON_PRESS: (Date.now() - made) + "x1" }) }
 
   // Volume/mute have their own process so they work while a scene runs.
   // Each goes to the TV it was set for, even when the app switches TVs before it's sent.
@@ -586,6 +590,7 @@ Item {
     }
     volumeAccepted = true
     volumeProcess.began = false
+    volumeProcess.environment = pressedAt(made)
     volumeProcess.forTarget = name
     volumeProcess.forSpeaker = speaker
     volumeProcess.args = args
@@ -926,10 +931,11 @@ Item {
   // Why an action failed (an app that didn't open), said until the next action or for 8 s:
   // the status that follows it doesn't clear it (#303)
   function holdError(text) {
-    lastError = text
-    heldError = text
+    lastError = heldError = reason(text)
     errorHold.restart()
   }
+  // Why, as a command or the TV's pipe says it. A press that was dropped has words of its own here
+  function reason(why) { return /not sent, the TV is taking too long$/.test(why) ? strings.t("service.keyLate") : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Timer { id: statusClear; interval: 3000; onTriggered: root.actionStatus = "" }

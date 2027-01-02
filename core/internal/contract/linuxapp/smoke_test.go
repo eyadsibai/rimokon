@@ -36,6 +36,10 @@ if [ "$1" = -t ]; then tv=${2#=}; shift 2; fi
 sp=
 if [ "$1" = -s ]; then sp=${2#=}; shift 2; fi
 if [ -n "$BEAM_SPEAKER" ]; then printf '%s\n' "$BEAM_SPEAKER $*" >> "$HOME/told-speaker"; fi
+if [ -n "$RIMOKON_PRESS" ]; then # the press it's told of, and late-<tv> is what it says of one that the TV doesn't take
+  printf '%s\n' "$RIMOKON_PRESS $*" >> "$HOME/presses"
+  if [ -e "$HOME/late-$tv" ]; then echo "rimokon: $(cat "$HOME/late-$tv")" >&2; exit 1; fi
+fi
 case "$*" in
   "status --json"|"status --json --remote-controls")
     if [ -e "$HOME/refuse-status" ]; then echo "fixture status refused" >&2; exit 1; fi
@@ -53,7 +57,10 @@ case "$*" in
     echo '{"ready":true,"pad":"pointer"}'
     if [ -e "$HOME/power-$tv" ]; then printf '{"power":"%s"}\n' "$(cat "$HOME/power-$tv")"; else echo '{"power":"Active"}'; fi
     if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi
-    while IFS= read -r line; do printf 'pipe< %s\n' "$line" >> "$HOME/calls.log"; printf '%s\n' "$line" >> "$HOME/keys-$tv"; done ;;
+    while IFS= read -r line; do
+      printf 'pipe< %s\n' "$line" >> "$HOME/calls.log"; printf '%s\n' "$line" >> "$HOME/keys-$tv"
+      if [ -e "$HOME/late-$tv" ]; then echo "rimokon pipe: key: $(cat "$HOME/late-$tv")" >&2; fi
+    done ;;
   "library list --json") echo '[]' ;;
   "tv input --json")
     while [ -e "$HOME/hold-inputs" ]; do sleep 0.05; done
@@ -519,6 +526,7 @@ func (s *smoke) withProbes() {
     }
     function testKey(name: string): void { if (remoteLoader.item) remoteLoader.item.key(name) }
     function testVolume(level: int): void { media.setVolume(level) }
+    function testMedia(action: string): void { media.tvKey(action) }
     function testHoldPad(): void { if (remoteLoader.item) remoteLoader.item.testHoldPad() }
     function testAccept(id: string): string { media.testSeen = []; return media.answerSwitch(id, true) }
     function testVolumeAccept(id: string): string { media.setVolume(31); return media.answerSwitch(id, true) }

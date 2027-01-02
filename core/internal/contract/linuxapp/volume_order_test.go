@@ -38,7 +38,7 @@ func TestOnlyTheLastLevelGoes(t *testing.T) {
 func TestVolumeKeepsItsOrder(t *testing.T) {
 	src := readSource(t, "apps", "linux", "Service.qml")
 	var functions strings.Builder
-	for _, name := range []string{"nudgeVolume", "nextStep", "toggleMute", "rollbackVolume", "sameVolume", "pressVolume", "runVolume"} {
+	for _, name := range []string{"pressedAt", "nudgeVolume", "nextStep", "toggleMute", "rollbackVolume", "sameVolume", "pressVolume", "runVolume"} {
 		functions.WriteString("root." + name + " = " + strings.TrimSpace(qmlBlock(t, src, "  function "+name+"(", "  ")) + "\n")
 	}
 	finish := qmlBlock(t, src[strings.Index(src, "id: volumeProcess"):], "function finish(code, failedStart) {", "    ")

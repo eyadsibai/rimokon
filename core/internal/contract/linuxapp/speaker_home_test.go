@@ -94,6 +94,7 @@ func TestRemoteInAHomeWithOnlyASpeaker(t *testing.T) {
 	for _, kind := range []string{"sonos", "heos", "musiccast"} {
 		t.Run(kind, func(t *testing.T) {
 			s := newSpeakerRemote(t)
+			s.env = append(s.env, "BEAM_TEST_KEY_WAIT=3600") // no press is too late on a slow computer
 			var sp speaker
 			switch kind {
 			case "sonos":
