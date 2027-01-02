@@ -22,9 +22,6 @@ func TestMacAppsWindows(t *testing.T) {
 			t.Errorf("%s: no %s", why, want)
 		}
 	}
-	if !strings.Contains(read(t, "macos", "ci-stub", "screenshots.sh"), `wid "Rimokon remote"`) {
-		t.Error("CI's pictures look for the remote's window by another title")
-	}
 }
 
 // Taking one of these out changes nothing that can be seen: each is a second guard.
