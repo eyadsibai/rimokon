@@ -357,6 +357,8 @@ Rimokon has only been tried with a simulated Samsung TV, and the automated check
 
 Set the TV up with `rimokon setup`, choose it with `rimokon use <name>` if you have other TVs, and keep its own remote at hand. What's in [Picture and sound](#picture-and-sound) can be tried on a Samsung TV too, except for notices, screenshots and typing.
 
+Is it from before 2016? Then `rimokon discover` should call it `dlna`, and only casting and the volume can be tried. If it says `samsung`, please tell us the model and its year.
+
 Pairing, with the TV on:
 
 | Do | You should see | Put back |

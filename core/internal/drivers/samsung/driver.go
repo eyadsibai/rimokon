@@ -40,7 +40,8 @@ import (
 
 func init() {
 	device.Register("samsung", device.Kind{New: New, PairWords: pairWords, WakeOnLAN: true, Ports: []int{8002, 8001}, InfoPort: 8001,
-		Name: "Samsung", SetupWords: "Samsung: full control", Key: tokenKey,
+		Older: "A Samsung from before 2016 can't be controlled, only cast to.",
+		Name:  "Samsung", SetupWords: "Samsung: full control", Key: tokenKey,
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, OpensLinks: true, QuickPipe: true, YouTube: true, InputNumbers: true,
 		TellsPlay: "in YouTube, and not in its other apps, which are left alone"})
 }

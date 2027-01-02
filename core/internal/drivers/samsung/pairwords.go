@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"syscall"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -63,4 +65,14 @@ func (in info) standby() error {
 func (d *Driver) InStandby(ctx context.Context) bool {
 	in, ok := d.deviceInfo(ctx, d.host, restWait)
 	return ok && in.standby() != nil
+}
+
+// TooOld asks the TV at the address set up what it is (device.AgeTeller): one of 2014 or 2015 answers there as well.
+func (d *Driver) TooOld(ctx context.Context) bool {
+	in, ok := d.deviceInfo(ctx, d.host, 3*time.Second)
+	if !ok {
+		return false
+	}
+	model, _ := in.dev.Get("model").(string)
+	return discover.SamsungBefore2016(model)
 }

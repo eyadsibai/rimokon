@@ -45,6 +45,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		if (about.InfoPort != 0) != says || says && !slices.Contains(about.Ports[1:], about.InfoPort) {
 			t.Errorf("%s: InfoPort %d of %v, and it says when it's in standby: %t", kind, about.InfoPort, about.Ports, says)
 		}
+		if _, tells := drv.(device.AgeTeller); tells && about.Older == "" {
+			t.Errorf("%s: its TV says that it's too old, and there's nothing to say then", kind)
+		}
 		if err := device.TVSetup().AddTV("box", kind, "/dev/ttyACM0"); (err == nil) != about.NoNetwork {
 			t.Errorf("%s: NoNetwork %t, and an adapter for its host: %v", kind, about.NoNetwork, err)
 		}
