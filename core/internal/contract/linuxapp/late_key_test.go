@@ -115,12 +115,14 @@ func TestWithoutALevelTheVolumeIsKeys(t *testing.T) {
 	s.write("no-pipe", "", 0600)
 	s.endPipe()
 	s.until("a step without a connection", func() bool { s.does("down MINUS;up MINUS"); return slices.Contains(s.volumeCommands(), " vol down") })
+	s.does("down M;up M") // the same key: nobody knows whether the TV is muted
+	s.until("the mute key without a connection", func() bool { return slices.Contains(s.volumeCommands(), " tv key MUTE") })
 	s.quit()
 }
 
 // volumeCommands are the commands that the remote ran for the volume.
 func (s *hand) volumeCommands() []string {
-	return regexp.MustCompile(`(?m) (vol .*|mute|unmute)$`).FindAllString(s.calls(), -1)
+	return regexp.MustCompile(`(?m) (vol .*|mute|unmute|tv key .*)$`).FindAllString(s.calls(), -1)
 }
 
 // With a speaker for the TV's sound the volume is the speaker's, whether that says its level or not. The TV's own keys

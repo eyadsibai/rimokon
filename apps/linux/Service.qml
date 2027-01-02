@@ -535,6 +535,8 @@ Item {
   property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
+    // A TV that never says its level (HDMI-CEC, a Roku) doesn't say either whether it's muted. Its own key goes both ways
+    if (!muted && !hasSonos && !volumeLevel) { pressVolume(["tv", "key", "MUTE"], Date.now()); return }
     var next = !muted
     _muted = next ? 1 : 0
     pressVolume([next ? "mute" : "unmute"], Date.now())
