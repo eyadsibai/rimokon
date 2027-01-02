@@ -1,14 +1,13 @@
 //go:build linux || darwin
 
-// Package simkit is what Beam's simulated TVs share: an address of their own, the
+// Package simkit gives simulated TVs a private address, a
 // self-signed certificate, the HTTP server and the WebSocket on it, SSDP, Wake-on-LAN, the
 // DLNA player, and the /_sim/ endpoints the tests read and steer a simulator through.
 // Test-only: nothing shipped uses it.
 //
-// The simulators were Python first (tests/sim), on aiohttp, and were proven against those:
-// what they send is written as Python wrote it (JSON with a space after each comma and
-// colon, anything past ASCII escaped), and what aiohttp says for a path or a method nobody
-// serves is said the same way.
+// Tests compare recorded replies byte for byte. JSON has a space after each comma
+// and colon and escapes characters beyond ASCII. Missing paths and unsupported
+// methods have fixed error texts.
 package simkit
 
 import (
@@ -104,10 +103,10 @@ func UUID(name string) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", u[:4], u[4:6], u[6:8], u[8:10], u[10:])
 }
 
-// Seconds is a number of them, as Python writes a float: 1.0, not 1.
+// Seconds keeps a decimal point in whole seconds so that recorded times read 1.0.
 type Seconds float64
 
-// MarshalJSON is repr().
+// MarshalJSON keeps whole seconds in floating point form.
 func (s Seconds) MarshalJSON() ([]byte, error) { return []byte(py.FloatRepr(float64(s))), nil }
 
 // Duration is as much time.
@@ -122,7 +121,7 @@ func Dict(kv ...any) *py.Object {
 	return o
 }
 
-// JSON is v as Python's json.dumps writes it. v is what encoding/json takes, or py.Load gives.
+// JSON formats a simulator reply with the spacing and escapes used in recordings.
 func JSON(v any) string {
 	if o, ok := v.(*py.Object); ok {
 		return py.Dumps(o, true)

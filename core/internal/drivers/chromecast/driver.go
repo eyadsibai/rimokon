@@ -30,8 +30,9 @@ import (
 
 func init() {
 	device.Register("chromecast", device.Kind{New: New, Ports: []int{castv2.CastPort}, Cast: device.ByGoogleCast,
-		Name: "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true, YouTubeStarts: true,
-		TellsPlay: "in whatever is cast to it"})
+		Receiver: &device.CastReceiver{Connect: connectCast, InStandby: InStandby},
+		Name:     "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true,
+		YouTubeStarts: true, TellsPlay: "in whatever is cast to it"})
 }
 
 // Driver is one Cast device, as set up.
@@ -386,4 +387,19 @@ func playYouTube(ctx context.Context, c *castv2.Conn, vid string, start int) err
 		return didnt(err.Error(), err)
 	}
 	return nil
+}
+
+// connectCast opens the same long lived session for a queue or a screen test.
+func connectCast(ctx context.Context, host string) (device.CastSession, string, error) {
+	s, err := Connect(ctx, host)
+	if err != nil {
+		return nil, "", err
+	}
+	return s, s.Model, nil
+}
+
+// LoadScreenVideo keeps the session tied to the video even if the caller
+// cancelled while the TV was answering the load.
+func (s *Session) LoadScreenVideo(ctx context.Context, url, title string) (device.OwnedVideo, error) {
+	return s.LoadOwnedVideo(ctx, url, title)
 }

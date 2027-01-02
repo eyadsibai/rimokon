@@ -420,7 +420,7 @@ func TestGridTypeSaysWhenNoGridIsShowing(t *testing.T) {
 	}
 }
 
-// An app that left the screen before typing began: Python's KeyError, not a panic.
+// Switching apps before typing starts must report the missing layout without a panic.
 func TestGridTypeForAnAppWithoutAGrid(t *testing.T) {
 	var units []unit
 	if _, err := gridType(context.Background(), nil, nil, "com.example.nogrid", &units, nil); err != (keyError{"com.example.nogrid"}) {

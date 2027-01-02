@@ -462,7 +462,7 @@ PanelKeyCatcher {
         x: root.pad
         width: column.width - 2 * root.pad
         text: root.media ? root.media.lastError : ""
-        color: root.urgent
+        color: root.media && root.media.warns ? root.dim : root.urgent
       }
       Lines {
         visible: text !== ""

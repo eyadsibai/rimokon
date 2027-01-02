@@ -343,9 +343,8 @@ func TestAnAddressItCantListenOn(t *testing.T) {
 	}
 }
 
-// Another program that listens on every address with the port, as Python's servers do. macOS
-// lets Go's listener (SO_REUSEADDR) have one of them all the same, and the TV's connections there
-// with it: on a Mac, test_its_port_is_taken saw the video play.
+// Another process listens on every address at this port. On macOS, SO_REUSEADDR still lets the caster
+// bind a specific address and serve the TV there.
 func TestAPortHeldOnEveryAddress(t *testing.T) {
 	look(t, true)
 	for _, n := range []struct{ network, all, one string }{{"tcp4", "0.0.0.0", "127.0.0.1"}, {"tcp6", "::", "::1"}} {

@@ -20,12 +20,8 @@ import (
 // key), or one the TV no longer knows: pair first.
 var ErrNotPaired = errors.New("not paired")
 
-// MakeIdentity makes a client identity as androidtvremote2's generate_selfsigned_cert
-// does: an RSA 2048 key, and a self-signed certificate for name (its CN and its DNS
-// name) with basic constraints CA and path length 0, serial 1000, valid for ten years
-// from now, signed with SHA-256. The key is PKCS#1 ("RSA PRIVATE KEY", the library's
-// TraditionalOpenSSL), so the Python androidtv reads these files and this package reads
-// its.
+// MakeIdentity creates a 2048-bit RSA key and a self-signed certificate. Use name for the common name
+// and DNS name. Keep the PKCS#1 key format so paired clients can read it.
 func MakeIdentity(name string) (certPEM, keyPEM []byte, err error) {
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -43,8 +39,8 @@ func MakeIdentity(name string) (certPEM, keyPEM []byte, err error) {
 		Issuer:       subject,
 		NotBefore:    now,
 		NotAfter:     now.Add(10 * 365 * 24 * time.Hour),
-		// BasicConstraints(ca=True, path_length=0), not critical, then the DNS name, as the
-		// library writes them (Go's own basic constraints would be critical, and come after)
+		// Keep the noncritical CA constraint before the DNS name. The default encoder
+		// would mark the constraint critical and put it last.
 		ExtraExtensions:    []pkix.Extension{basicConstraints, san},
 		SignatureAlgorithm: x509.SHA256WithRSA,
 	}
@@ -83,16 +79,10 @@ func LoadIdentity(certFile, keyFile string) (tls.Certificate, error) {
 	return id, nil
 }
 
-// EnsureIdentity makes the client's identity unless there's one it can use (LoadIdentity),
-// as androidtvremote2's async_generate_cert_if_missing makes one when a file is missing;
-// made says whether it did. A pair that's there but can't be used (half written, or a
-// certificate without its key) is made again too, where the library would fail on it: a
-// TV knows neither half of it, so nothing's lost. A file that can't be read for another
-// reason (too many open files, an I/O error, no permission) is that error, and nothing
-// is made: a passing fault mustn't replace the identity every paired TV knows. write
-// keeps each file (private to this user: config.WritePrivate). The old certificate goes
-// first, then the key is written, then the certificate: a certificate is never there
-// with a key it wasn't made with. Callers that may run at once hold a lock around it.
+// EnsureIdentity creates the files if they are missing, incomplete or mismatched. made reports whether
+// it did so. Propagate other read errors so a temporary fault cannot replace the identity paired TVs
+// know. Under the caller's lock, remove the certificate, save the key, then save the certificate. That
+// way a certificate can never appear with the wrong key. write must keep both files private.
 func EnsureIdentity(certFile, keyFile, name string, write func(path string, data []byte) error) (made bool, err error) {
 	usable, err := identityUsable(certFile, keyFile)
 	if err != nil || usable {
@@ -158,8 +148,7 @@ func firstAttr(cert *x509.Certificate, oid asn1.ObjectIdentifier) string {
 	return ""
 }
 
-// NameAndMAC reads a TV's name and MAC address from its certificate, as androidtvremote2's
-// _parse_name_and_mac:
+// NameAndMAC reads the TV's name and MAC address from either of these certificate formats.
 //
 //	NVIDIA SHIELD: CN=atvremote/darcy/darcy/SHIELD Android TV/XX:XX:XX:XX:XX:XX
 //	Nexus Player:  dnQualifier=fugu/fugu/Nexus Player, CN=atvremote/XX:XX:XX:XX:XX:XX
@@ -181,8 +170,7 @@ func NameAndMAC(cert *x509.Certificate) (name, mac string) {
 	return name, cnParts[len(cnParts)-1]
 }
 
-// publicNumbers is an RSA key's modulus and exponent as big-endian bytes with no leading
-// zero, as the library's _int_to_bytes makes them.
+// publicNumbers returns the RSA modulus and exponent in big-endian order without leading zeros.
 func publicNumbers(k *rsa.PublicKey) (n, e []byte) {
 	return k.N.Bytes(), big.NewInt(int64(k.E)).Bytes()
 }

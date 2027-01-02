@@ -61,8 +61,7 @@ func TestNotUTF8(t *testing.T) {
 	}
 }
 
-// The text of Python's UnicodeDecodeError for each way bytes aren't UTF-8 (checked against
-// CPython: bytes.decode()).
+// Each kind of invalid UTF-8 has its own error message and byte range.
 func TestNotUTF8Text(t *testing.T) {
 	for in, want := range map[string]string{
 		"A=\xff\n":          "'utf-8' codec can't decode byte 0xff in position 2: invalid start byte",

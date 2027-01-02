@@ -1,7 +1,4 @@
-// Package jsonv is the JSON value model Beam reads and prints: Load gives nil, bool,
-// Number, string, []any and *Object, an object that keeps its keys in order. Repr, Str and
-// Dumps print a value, and Truthy tests it, by fixed rules (CPython's, which Beam's first
-// versions used), so that what Beam prints keeps the same bytes.
+// Package jsonv preserves the order of object keys and the spelling of numbers on input.
 package jsonv
 
 import (
@@ -18,16 +15,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// JSON as Python's json module reads it: Load gives nil, bool, Number, string, []any and
-// *Object, an object that keeps its keys in order as a dict does. The helpers below print
-// such a value as Python's str(), repr() and json.dumps() would, and test it as Python's
-// truthiness does.
-
-// Number is a JSON number as written; Python reads it as an int, or a float when it has a
-// fraction or an exponent.
+// Number keeps the original spelling of a JSON number.
 type Number string
 
-// IsFloat says whether Python reads n as a float.
+// IsFloat reports whether n has a decimal point or an exponent.
 func (n Number) IsFloat() bool { return strings.ContainsAny(string(n), ".eE") }
 
 // Float is n's value.
@@ -36,7 +27,8 @@ func (n Number) Float() float64 {
 	return f
 }
 
-// String is str(n): an int as written (but -0 is 0), a float as repr() shows it.
+// String prints integers as written except that -0 becomes 0. Fractions and exponents
+// use FloatRepr.
 func (n Number) String() string {
 	if n.IsFloat() {
 		return FloatRepr(n.Float())
@@ -48,8 +40,7 @@ func (n Number) String() string {
 	return string(n)
 }
 
-// Object is a JSON object, its keys in the order they came (a later duplicate replaces
-// the value but keeps the first one's place, as in a dict).
+// Object keeps keys in input order. A duplicate key replaces the value in place.
 type Object struct {
 	Keys []string
 	Vals map[string]any
@@ -84,7 +75,8 @@ func (o *Object) Get(key string) any {
 	return o.Vals[key]
 }
 
-// Load parses one JSON value, as json.loads does: anything after it is an error.
+// Load parses one JSON value and rejects trailing data. It returns nil, bool, Number,
+// string, []any or *Object.
 func Load(data []byte) (any, error) {
 	if tooDeep(data) {
 		return nil, errors.New("nested too deep")
@@ -101,10 +93,8 @@ func Load(data []byte) (any, error) {
 	return v, nil
 }
 
-// LoadText is Load for what may hold files' names. One that isn't UTF-8 is a str with a surrogate
-// for each odd byte (Python's surrogateescape), which json.dumps and DumpsString write as \udc80
-// to \udcff: on its own, as no text of anyone's has it. Here it's that byte again. Load reads each
-// as U+FFFD, as encoding/json does.
+// LoadText restores raw bytes in file names. DumpsString encodes each invalid byte
+// as a lone surrogate from \udc80 to \udcff. Load replaces those with U+FFFD instead.
 func LoadText(data []byte) (any, error) {
 	v, err := Load(data)
 	if err != nil || !bytes.Contains(bytes.ToLower(data), []byte(`\udc`)) {
@@ -224,7 +214,7 @@ func AsObject(v any) *Object {
 	return o
 }
 
-// Truthy is bool(v).
+// Truthy returns false for null, false, zero and empty strings, arrays and objects.
 func Truthy(v any) bool {
 	switch t := v.(type) {
 	case nil:
@@ -243,7 +233,7 @@ func Truthy(v any) bool {
 	return true
 }
 
-// Str is str(v).
+// Str returns strings unchanged and uses Repr for other values.
 func Str(v any) string {
 	if s, ok := v.(string); ok {
 		return s
@@ -251,7 +241,7 @@ func Str(v any) string {
 	return Repr(v)
 }
 
-// Repr is repr(v).
+// Repr formats a value for messages, quoting strings and preserving key order.
 func Repr(v any) string {
 	switch t := v.(type) {
 	case nil:
@@ -281,7 +271,7 @@ func Repr(v any) string {
 	return fmt.Sprint(v)
 }
 
-// Dumps is json.dumps(v) with its default separators; asciiOnly is ensure_ascii.
+// Dumps writes v as JSON. Set asciiOnly to escape every non-ASCII character.
 func Dumps(v any, asciiOnly bool) string {
 	var b strings.Builder
 	dump(&b, v, asciiOnly)
@@ -345,8 +335,7 @@ func dump(b *strings.Builder, v any, asciiOnly bool) {
 	}
 }
 
-// DumpsUnicode is json.dumps of a str with ensure_ascii=False: only the quote, the
-// backslash and control characters are escaped.
+// DumpsUnicode quotes a string for JSON, escaping only double quotes, backslashes and control characters.
 func DumpsUnicode(s string) string {
 	var b strings.Builder
 	b.WriteByte('"')
@@ -378,9 +367,8 @@ func DumpsUnicode(s string) string {
 	return b.String()
 }
 
-// FloatRepr is repr() of a float: the shortest digits that read back the same, in fixed
-// notation from 1e-4 up to 1e16 (with at least one digit after the point), else as
-// d.ddde+XX.
+// FloatRepr uses the fewest digits that read back as the same number. From 1e-4 up to
+// but excluding 1e16 it always prints a digit after the point. Elsewhere it uses an exponent.
 func FloatRepr(f float64) string {
 	switch {
 	case math.IsNaN(f):

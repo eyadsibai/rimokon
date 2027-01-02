@@ -70,7 +70,7 @@ func TestNetworksOf(t *testing.T) {
 			t.Errorf("%s %v %s: %q, want %q", c.name, c.flags, c.addrs, g, c.want)
 		}
 	}
-	// discover.py's SKIP_IFACES, as they were, macOS's among them
+	// Include interfaces found on macOS.
 	for _, name := range strings.Fields("docker0 br-1a2b veth9 virbr0 podman0 cni-pod lxcbr0 vmnet8 vboxnet0 tailscale0 wg0 tun0 ztabc utun3 awdl0 llw0 gif0 stf0 anpi0 ap1") {
 		if n := networksOf(name, up, []net.Addr{ip("192.168.8.5/24")}); n != nil {
 			t.Errorf("%s is searched", name)

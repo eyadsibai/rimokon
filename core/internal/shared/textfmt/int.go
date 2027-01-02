@@ -6,13 +6,12 @@ import (
 	"unicode"
 )
 
-// MaxIntDigits is the most digits int() takes from a str (sys.int_info's default limit).
+// MaxIntDigits limits the cost of reading a very long decimal number.
 const MaxIntDigits = 4300
 
-// Int is int(s) for a str: decimal digits of any script, with a sign before them or not,
-// a single _ between two of them, and whitespace around it all; false where Python raises
-// ValueError. Its whitespace is Go's unicode.IsSpace: str.strip()'s but \x1c-\x1f, which
-// int() refuses.
+// Int accepts an optional sign, decimal digits from any script and a single underscore
+// between digits. It allows whitespace around the number except for U+001C to U+001F.
+// It returns false for invalid input.
 func Int(s string) (*big.Int, bool) {
 	s = strings.TrimFunc(s, unicode.IsSpace)
 	neg := strings.HasPrefix(s, "-")

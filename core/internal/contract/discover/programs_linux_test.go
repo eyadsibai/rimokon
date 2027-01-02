@@ -175,8 +175,8 @@ func failTaking(err error) int {
 	return 1
 }
 
-// stopped runs a search, sends it a signal and prints how it ended, as Python's
-// subprocess does: the signal's number, negative. Its arguments: the signal, and the command.
+// stopped sends the given signal to a search and prints the signal number
+// as a negative exit status. Pass the signal first, then the command.
 func stopped(args []string) int {
 	sig, _ := strconv.Atoi(args[0])
 	cmd := exec.Command(args[1], args[2:]...)

@@ -178,8 +178,8 @@ func TestTheScreen(t *testing.T) {
 	}
 }
 
-// The proxies, which curl and Python read in small letters (http_proxy, https_proxy, ftp_proxy,
-// all_proxy, no_proxy; or in capitals), are settings too: what Beam runs has them as written.
+// Child processes must receive each proxy setting with its case intact.
+// Some tools look for lowercase names such as http_proxy.
 func TestTheProxiesInSmallLetters(t *testing.T) {
 	h := newSameHome(t)
 	seen := h.Path("seen")

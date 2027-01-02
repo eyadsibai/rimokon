@@ -21,7 +21,7 @@ const (
 	base      = "/YamahaExtendedControl/v1/"
 	badStatus = "\x1b[2J\x1b]0;owned\x07 device nonsense\r\n\r\n" // not HTTP, and a terminal escape
 	huge      = 300 * 1024                                        // past the driver's 256 KiB cap
-	server    = "BaseHTTP/0.6 Python/3.14"                        // http.server's own
+	server    = "BaseHTTP/0.6 Python/3.14"                        // The recorded Server header.
 )
 
 // silence is how long a silent answer waits: longer than any client's deadline. drip is the
@@ -31,8 +31,7 @@ const (
 	drip    = 200 * time.Millisecond
 )
 
-// errNotJSON is /_sim/set's answer to a body JSON doesn't read, or that isn't an object. (The
-// Python one said what its parser said, for one it didn't read.)
+// errNotJSON is the reply when /_sim/set receives invalid JSON or a value other than an object.
 var errNotJSON = errors.New("send a JSON object")
 
 // answer is the HTTP status and JSON object for one YXC request (s.mu held).
@@ -117,13 +116,13 @@ func (s *Sim) answer(path string) (int, *py.Object) {
 	return refuse(3)
 }
 
-// ServeHTTP is YXC, and the endpoints for tests, as the Python one's http.server answered them.
+// ServeHTTP handles YXC and the test controls.
 func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "GET" && r.Method != "POST" {
 		simkit.Unsupported(w, r.Method, server)
 		return
 	}
-	// http.server read the request line as Latin-1, and made one / of any at its start
+	// Read the request line as Latin-1 and collapse any leading slashes to one.
 	path := simkit.Latin1(r.RequestURI)
 	if strings.HasPrefix(path, "//") {
 		path = "/" + strings.TrimLeft(path, "/")
@@ -133,7 +132,7 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var data []byte
-	if r.ContentLength > 0 { // (http.server read no chunked body)
+	if r.ContentLength > 0 { // Only read a body with an explicit length.
 		data, _ = io.ReadAll(r.Body)
 	}
 	if path != "/_sim/set" {
@@ -255,7 +254,7 @@ func (s *Sim) raw(w http.ResponseWriter, mode, body string) {
 	io.WriteString(conn, out)
 }
 
-// send answers as the Python one's send did: always a content type and a length.
+// send always includes the content type and length, even for an empty reply.
 func send(w http.ResponseWriter, status int, body, contentType string) {
 	w.Header().Set("Server", server)
 	w.Header().Set("Content-Type", contentType)

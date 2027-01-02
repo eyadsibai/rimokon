@@ -27,8 +27,7 @@ func (tv *fakeTV) linksSent() []string {
 	return append([]string(nil), tv.links...)
 }
 
-// A link opens in the browser, a video in the YouTube app by deep link, as samsungtv's
-// run_app sent them; the media keys are keys.
+// Use the browser for links and a deep link for YouTube videos. Playback commands send keys.
 func TestOpenYouTubeAndMedia(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -56,8 +55,8 @@ func TestOpenYouTubeAndMedia(t *testing.T) {
 	}
 }
 
-// A link with no video says so before anything reaches the TV, and never repeats the link;
-// a TV that's off is said in samsungtv's words, without the link either.
+// Reject a missing video ID before contacting the TV. Both that error and a powered-off TV's error
+// must keep the link private.
 func TestYouTubeAndOpenFailures(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -93,8 +92,7 @@ func keysDir(t *testing.T) []string {
 	return names
 }
 
-// beam pair asks the TV even with a token it knows, saves the new token privately, and
-// leaves nothing else behind.
+// Pair asks the TV even with a saved token and leaves only the new private token file.
 func TestPair(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -158,8 +156,8 @@ func TestPairFailing(t *testing.T) {
 	}
 }
 
-// beam close says Samsung can't before it asks the TV anything; the media keys and the
-// other session parts beam checks for are there.
+// Reject close before contacting the TV. The driver still supports media keys and the other session
+// controls.
 func TestPart4Interfaces(t *testing.T) {
 	var s device.Session = &session{}
 	var d device.Driver = &Driver{}
@@ -183,7 +181,7 @@ func TestPart4Interfaces(t *testing.T) {
 	}
 }
 
-// The end of input ends the remote (samsungtv read on and on there).
+// End the remote when input ends.
 func TestKeysFromEnd(t *testing.T) {
 	done := make(chan error, 1)
 	go func() {
@@ -271,8 +269,8 @@ func TestKeysFromFails(t *testing.T) {
 	}
 }
 
-// What goes to the TV is json.dumps's: its separators, the keys in samsungtvws's order,
-// & < > as they are and \uXXXX past ASCII.
+// Check the exact JSON separators and key order. Send & < > literally and escape non-ASCII characters
+// as \uXXXX.
 func TestLaunchOnTheWire(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -352,7 +350,7 @@ func TestPairConfigAndLinks(t *testing.T) {
 	}
 }
 
-// A TV that lets Beam in without a token, with no old token: connected, no error.
+// Accept a connection without a token when none was saved.
 func TestPairNoTokenNoneBefore(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)
@@ -367,8 +365,8 @@ func TestPairNoTokenNoneBefore(t *testing.T) {
 	}
 }
 
-// A TV that lets Beam in without a token: an old token that can't be removed (here a
-// directory with something in it) is a failure, not a pairing that would send it on.
+// If the TV grants access without a token, a stale token must be removed. Report failure when its path
+// is a nonempty directory.
 func TestPairOldTokenStuck(t *testing.T) {
 	fresh(t, living)
 	tv := newFakeTV(t)

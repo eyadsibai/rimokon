@@ -62,8 +62,8 @@ func (h *home) noSecrets(out string) {
 	}
 }
 
-// temps are where the runner and the tests keep temporary files, whose random names may hold
-// the PIN's digits (CI's bash ran .../_temp/ae7294bf-....sh, and contract-twice failed on it).
+// The random names of temporary files can contain the PIN by chance.
+// Exclude those paths when checking whether the PIN leaked.
 var temps = func() (dirs []string) {
 	for _, d := range []string{os.Getenv("RUNNER_TEMP"), os.TempDir()} {
 		if d != "" {

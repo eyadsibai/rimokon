@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// heos-sim runs a simulated HEOS speaker (core/internal/sim/heos) for Beam's tests. Test-only:
-// it isn't packaged. Its options and the line it prints once it listens are
-// those of the retired Python simulator.
+// heos-sim runs a HEOS speaker for tests.
 //
 //	heos-sim [--host 127.0.0.1] [--port 0] [--sim-port 0]
 //
