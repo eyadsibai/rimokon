@@ -79,6 +79,12 @@ Folders include video and music files in natural order; subtitles are for video.
 PulseAudio. The TV is some seconds behind. A live stream can't be jumped in, is over when its
 source is, and leaves no place behind. Nothing is recorded to disk.
 
+`rimokon cast --audio desktop --bluetooth [NAME]` has this computer play through a Bluetooth speaker
+or TV instead (Linux). Without a name that's the LG TV which the command means: it opens Sound Share.
+Any other device has to be in pairing mode the first time, and NAME is what Bluetooth calls it, in
+quotes when it has spaces. It starts no louder than this computer was, and than [volume_limits] allow.
+`rimokon cast stop` ends it: this computer's sound goes where it went before.
+
 Video files the TV plays as they are go to it directly, so it can seek in them. Others are
 converted on the fly with ffmpeg into a Matroska stream — using VA-API, NVENC or (on a Mac) VideoToolbox hardware HEVC/H.264
 (up to 4K 10-bit with HEVC, 1080p with H.264), or software libx264 (1080p) otherwise.

@@ -166,6 +166,9 @@ type castState map[string]any
 func (c castState) state() string { s, _ := c["state"].(string); return s }
 func (c castState) active() bool  { return castActive[c.state()] }
 
+// here says whether what's cast is made on this computer now: its own sound, over Bluetooth.
+func (c castState) here() bool { return c.active() && c["mode"] == "bluetooth" }
+
 // view is what the player shows, and what it can do.
 type view struct {
 	source   string // "cast" or "tv"
@@ -187,6 +190,9 @@ type view struct {
 // it shouldn't be on the bus. assumed is the TV's playback status as the keys sent left it
 // (TVs don't say).
 func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bool) *view {
+	if cast.here() {
+		return nil // the keys are for the player that makes the sound
+	}
 	if cast.active() {
 		state := cast.state()
 		var queue int

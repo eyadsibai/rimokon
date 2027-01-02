@@ -45,6 +45,9 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 		"remove", "move", "clear", "stop", "status", "quit", "resync", "-h", "--help", "help":
 		return b.foregroundCommand(ctx, "cast", args...)
 	}
+	if caster.OverBluetooth(args) { // not every device for that is a TV in the settings
+		return b.castsOverBluetooth(ctx, args)
+	}
 	if device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
 		!slices.ContainsFunc(args, func(arg string) bool {
 			return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all"

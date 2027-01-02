@@ -1,0 +1,189 @@
+package bluetooth
+
+import (
+	"fmt"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/bluez"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+)
+
+const (
+	soundShare = "com.webos.app.btspeakerapp"
+	oled       = "38:8C:50:0A:0B:0C" // over Bluetooth
+)
+
+// tvDesk is a desk with an LG TV called living, which takes a Bluetooth connection while it shows Sound
+// Share, as its manual has it.
+type tvDesk struct {
+	*desk
+	tv *lg.Sim
+}
+
+// newTVDesk has the TV show app, and be called so over Bluetooth ("" for the name that it has on the network).
+func newTVDesk(t *testing.T, app, name string) *tvDesk {
+	t.Helper()
+	t.Parallel()
+	tv, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, Opens: lg.RealOpens})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tv.Close() })
+	if name == "" {
+		name = lg.DefaultName
+	}
+	takes := func() bool { return tv.State().App == soundShare && tv.State().Power == "Active" }
+	d := desktop(t, bluez.Options{Devices: []bluez.Device{{Address: oled, Name: name, Class: bluez.TV, Open: takes}}})
+	d.ConfigTOML(living(tv))
+	if r := d.Beam("vol"); r.Code != 0 { // the first command pairs
+		t.Fatalf("pairing with the TV: exit %d, %q", r.Code, r.Err)
+	}
+	d.set(tv, object{"clear": true, "app": app})
+	return &tvDesk{d, tv}
+}
+
+// living are the settings for a TV, with more lines for it.
+func living(tv *lg.Sim, more ...string) string {
+	return fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = %s\n%s", contract.TOMLString(tv.Host()), strings.Join(more, "\n"))
+}
+
+func (d *desk) set(tv *lg.Sim, changes object) {
+	d.t.Helper()
+	if err := tv.Set(changes); err != nil {
+		d.t.Fatal(err)
+	}
+}
+
+// shows is what the TV has on its screen.
+func (d *tvDesk) shows(app string) {
+	d.t.Helper()
+	if now := d.tv.State().App; now != app {
+		d.t.Errorf("the TV shows %s, want %s", now, app)
+	}
+}
+
+// An LG is opened for it, found by its own name, and shows at the end what it showed before: an app, or an
+// input.
+func TestAnLG(t *testing.T) {
+	for _, before := range []string{"netflix", "com.webos.app.hdmi2"} {
+		t.Run(before, func(t *testing.T) {
+			d := newTVDesk(t, before, "")
+			d.plays(over()...)
+			d.shows(soundShare)
+			if now := d.sound.State().Default; !strings.Contains(now, "38_8C_50_0A_0B_0C") {
+				t.Errorf("the sound goes to %s", now)
+			}
+			d.cast("status").Want(0, "playing  live  on living over Bluetooth\n▶  1. This computer's sound\n", "")
+			if st := d.state(); st["tv"] != "living" {
+				t.Errorf("the remotes get %v", st)
+			}
+			d.cast("stop").Want(0, "", "")
+			d.shows(before)
+			d.asItWas()
+		})
+	}
+}
+
+// One that showed Sound Share already goes on showing it: somebody opened it for a phone, say.
+func TestAnLGThatShowsItAlready(t *testing.T) {
+	d := newTVDesk(t, soundShare, "")
+	d.plays(over()...)
+	d.cast("stop").Want(0, "", "")
+	d.shows(soundShare)
+	d.asItWas()
+}
+
+// A TV whose name over Bluetooth is another one is found by that, and the message says how.
+func TestAnLGByAnotherName(t *testing.T) {
+	d := newTVDesk(t, "netflix", "Our TV")
+	d.refuses(1, []string{`no Bluetooth device called "` + lg.DefaultName + `" answered`,
+		"If living shows another name in Sound Share, give that one: rimokon -t living cast --audio desktop --bluetooth NAME"}, over()...)
+	d.shows("netflix")
+	for _, args := range [][]string{append([]string{"-t", "living"}, over("Our TV")...), append([]string{"living"}, over("Our TV")...)} {
+		d.plays(args...)
+		d.shows(soundShare)
+		d.cast("stop").Want(0, "", "")
+		d.shows("netflix")
+	}
+	// Without the TV's name it's any device, which the person sees to
+	d.refuses(1, []string{`"Our TV" doesn't answer. Switch it on near this computer`}, over("Our TV")...)
+	d.shows("netflix")
+}
+
+// A TV that's off is turned on for it, whether it answers in standby or not.
+func TestAnLGThatsOff(t *testing.T) {
+	for _, power := range []string{"Active Standby", "off"} {
+		t.Run(power, func(t *testing.T) {
+			d := newTVDesk(t, "netflix", "")
+			d.Home = d.With("RIMOKON_TEST_NO_WOL=1") // the packet is made, and the TV turns on here
+			d.ConfigTOML(living(d.tv, "mac = '"+lg.DefaultMAC+"'"))
+			d.set(d.tv, object{"power": power})
+			p := d.Start(over()...)
+			d.Until("the TV to be told to turn on", func() bool {
+				woken, _ := filepath.Glob(d.Path("state/*/lg-wake-*"))
+				return len(woken) > 0 || p.Ended()
+			})
+			if now := d.tv.State().Power; now != power {
+				t.Errorf("the TV is %s", now)
+			}
+			d.set(d.tv, object{"power": "on"})
+			if r := p.Wait(); r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "This computer's sound plays on living over Bluetooth") {
+				t.Fatalf("exit %d, %q, %q", r.Code, r.Out, r.Err)
+			}
+			d.shows(soundShare)
+			d.cast("stop").Want(0, "", "")
+			d.shows("netflix")
+			d.asItWas()
+		})
+	}
+}
+
+// What the TV refuses is said, and this computer's sound stays here.
+func TestTheTVDoesnt(t *testing.T) {
+	for _, c := range []struct {
+		name string
+		how  object
+		says []string
+	}{
+		{"open Sound Share", object{"errors": object{"ssap://system.launcher/launch": "401 insufficient permissions"}}, []string{"cast: living: it didn't open Sound Share: 401 insufficient permissions"}},
+		{"know this computer", object{"forget": true}, []string{"cast: living isn't paired with Rimokon. Pair it first: rimokon -t living pair"}},
+		{"turn on from standby", object{"power": "Active Standby"}, []string{"cast: living is off, or can't be reached. Turn it on, then try again"}},
+		{"turn on", object{"power": "off"}, []string{"cast: living is off, or can't be reached. Turn it on, then try again"}},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			d := newTVDesk(t, "netflix", "")
+			d.set(d.tv, c.how)
+			d.refuses(1, c.says, over()...)
+			d.shows("netflix")
+		})
+	}
+}
+
+// Only an LG has Sound Share. For another TV the person gives the name, and has the TV pair.
+func TestAnotherKindOfTV(t *testing.T) {
+	d := newDesk(t, speaker(paired))
+	d.ConfigTOML("default = 'kitchen'\n[tv.kitchen]\nkind = 'dlna'\nhost = '127.0.0.1'\n")
+	d.refuses(2, []string{"kitchen has no Sound Share, as an LG has. Put it into pairing mode, and give the name that Bluetooth shows for it"}, over()...)
+	d.plays(over("JBL Go 3")...)
+	d.cast("stop").Want(0, "", "")
+	d.plays(append([]string{"-t", "kitchen"}, over("JBL Go 3")...)...)
+	d.cast("stop").Want(0, "", "")
+	d.asItWas()
+}
+
+// A message's picture would push Sound Share off the screen, and the sound with it.
+func TestAMessageMeanwhile(t *testing.T) {
+	d := newTVDesk(t, "netflix", "")
+	d.Stub("ffmpeg", "exit 1")
+	d.plays(over()...)
+	r := d.Beam("message", "--", "Dinner")
+	if r.Code != 1 || !strings.Contains(r.Err, "this computer's sound plays on that TV over Bluetooth, and a message would end it. End it first: rimokon cast stop") {
+		t.Errorf("exit %d, %q", r.Code, r.Err)
+	}
+	d.shows(soundShare)
+	d.cast("stop").Want(0, "", "")
+	d.shows("netflix")
+}

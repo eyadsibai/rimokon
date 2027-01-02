@@ -30,6 +30,7 @@ complete -c cast -n '__fish_seen_subcommand_from play add' -F
 complete -c cast -n '__fish_seen_subcommand_from play add' -l transcode -d 'Always convert with ffmpeg'
 complete -c cast -n '__fish_seen_subcommand_from play add' -l no-subs -d 'Skip subtitles'
 complete -c cast -n '__fish_seen_subcommand_from play add' -l audio -d 'Only the sound; desktop is what this computer plays'
+complete -c cast -n '__fish_seen_subcommand_from play add' -l bluetooth -d 'The computer itself through a Bluetooth device, with --audio desktop'
 complete -c cast -n '__fish_seen_subcommand_from play add' -l from-start -d 'Whatever place is remembered'
 complete -c cast -n '__fish_seen_subcommand_from history' -l clear -d 'Forget all places'
 complete -c cast -n '__fish_seen_subcommand_from play add' -l stdin -d 'Files and links from stdin, one a line'

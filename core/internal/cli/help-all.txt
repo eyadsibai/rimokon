@@ -198,6 +198,9 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon cast --audio <file|url>...
                               only the sound: a video link's, a radio station's, a film's
   rimokon cast --audio desktop  what this computer plays, live and some seconds behind (Linux)
+  rimokon cast --audio desktop --bluetooth [NAME]
+                              this computer's sound over Bluetooth instead: to an LG TV, or to the
+                              speaker or TV that Bluetooth calls NAME (Linux)
   rimokon cast history [--clear]
                               where each video was stopped, or forget it all
 = move: go on watching on another TV

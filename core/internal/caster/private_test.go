@@ -35,6 +35,8 @@ func TestLinksOnStdin(t *testing.T) {
 		a + " --to":            "--to has no value",
 		"--to --all " + a:      "--to has no value",
 		"--folder=" + a:        "unknown option --folder=",
+		a + " --bluetooth":     "--bluetooth sends this computer's sound, and no link",
+		"--bluetooth=" + a:     "--bluetooth sends this computer's sound, and no link",
 	} {
 		rest, input, err := LinksOnStdin(strings.Fields(args))
 		if err == nil || !strings.HasPrefix(err.Error(), strings.TrimSuffix(why, "=")) || strings.Contains(err.Error(), "s3cret") || rest != nil || input != "" {

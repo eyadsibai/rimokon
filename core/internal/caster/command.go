@@ -22,6 +22,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/bluetooth"
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
@@ -171,6 +172,9 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		defer endQuietly()()
 		return c.client.watch(c.stdout)
 	}
+	if (cmd == "play" || cmd == "add") && OverBluetooth(args) {
+		return c.castBluetooth(cmd, args)
+	}
 	sent, opts, err := c.parse(cmd, args)
 	if err != nil {
 		return err
@@ -202,6 +206,9 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		}
 		if cmd == "status" && held(dir) {
 			return errors.New("can't reach the background service that's running")
+		}
+		if name, left := bluetooth.Left(bluetoothNote(c.client.stateDir)); cmd == "status" && left {
+			fmt.Fprintln(c.stderr, "cast: this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
 		}
 		answer = py.NewObject().Set("state", withoutService(c.client.stateDir))
 	}
@@ -817,6 +824,9 @@ func (c *command) printStatus(st *py.Object) {
 	b.WriteString(text(st.Get("state")))
 	if going(st) && st.Get("live") == true {
 		b.WriteString("  live")
+	}
+	if to := overBluetoothTo(st); to != "" && active(text(st.Get("state"))) { // else the message has the name
+		b.WriteString("  on " + to)
 	}
 	if going(st) && py.Truthy(st.Get("duration")) {
 		b.WriteString("  " + clock(st.Get("position")) + " / " + clock(st.Get("duration")))

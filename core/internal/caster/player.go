@@ -48,6 +48,7 @@ type queuePlayer struct {
 	tv      tv     // with a name and no address, one that a queue from its file waits for: ready looks that up
 
 	group   *broadcast     // one video on several TVs, instead of the queue; nil for none
+	blue    queueBluetooth // this computer's sound over Bluetooth, which is instead of the queue too
 	attempt *attempt       // the newest; its video is what the TV has, once it's been sent
 	getting sync.WaitGroup // the attempts still at work
 
@@ -125,7 +126,7 @@ func NewPlayer(library Library) func(s *Service, stateDir string) player {
 			finder: newFinder(server.port, s.log.line, server.Debug),
 			prep: &preparer{library: library, positions: positions, runtime: s.dir, port: server.port, kind: kindOf, visit: visit, resolve: ResolveLink, sound: ResolveSound,
 				encoders: &Encoders{Log: func(line string) { s.log.line("INFO", line) }}},
-			queueFile: queueIn(stateDir), now: time.Now, nap: time.Sleep,
+			queueFile: queueIn(stateDir), now: time.Now, nap: time.Sleep, blue: queueBluetooth{file: bluetoothNote(stateDir)},
 			pace: pace{look: time.Second, command: 15 * time.Second, models: time.Minute},
 		})
 	}
@@ -134,6 +135,7 @@ func NewPlayer(library Library) func(s *Service, stateDir string) player {
 func newPlayer(p *queuePlayer) *queuePlayer {
 	p.state, p.tv.via, p.index = "idle", "dlna", -1
 	p.cleanUp() // what a service that was killed left
+	p.putsBack()
 	p.loadQueue()
 	return p
 }
@@ -148,6 +150,9 @@ func (p *queuePlayer) current() *item {
 }
 
 func (p *queuePlayer) Status() status {
+	if p.blue.on != nil {
+		return p.blue.on.status()
+	}
 	if p.group != nil {
 		return p.group.status()
 	}
@@ -248,6 +253,9 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	if saysHeldJump(p.message) {
 		p.message = ""
 		p.on.notice = ""
+	}
+	if done, err := p.overBluetooth(cmd, opts); done {
+		return err
 	}
 	if done, err := p.steer(cmd, args, opts); done {
 		return err
@@ -540,6 +548,7 @@ func (p *queuePlayer) End() {
 		g.unasked = true
 	}
 	p.endBroadcast(min(endWait, p.pace.command))
+	p.endBluetooth(bluetoothEndWait) // what it can't put back in time, the next service does
 	p.savePosition()
 	p.catchUp()
 	p.letGo()

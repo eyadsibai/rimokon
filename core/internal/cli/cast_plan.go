@@ -96,6 +96,9 @@ func (b *beam) makeCastPlan(ctx context.Context, args []string, positional strin
 		p.Refuse(selectionError("speaker", err))
 		return p, 2
 	}
+	if device, _ := caster.BluetoothName(args); device != "" && positional == "" && !b.explicitTVSet {
+		tv = nil // the name isn't that TV's (castsOverBluetooth)
+	}
 	selection := planning.TVSelection(want, tv, snapshot.Values)
 	if positional != "" && tv != nil && positional != tv.Value("name") {
 		selection = "prefix"

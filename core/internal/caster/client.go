@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/bluetooth"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
@@ -420,8 +421,9 @@ func (c *client) reach(cmd string, start bool) (conn *net.UnixConn, replaced *ot
 // its videos (tv_via's answer).
 func (c *client) send(cmd string, args []any, opts *py.Object, via func(tv string) string) (*py.Object, error) {
 	start := cmd != "quit" && cmd != "status" && cmd != "stop"
-	if cmd == "stop" { // a queue that waits in its file is stopped too, by a service that has it
-		start = savedQueue(c.stateDir).Get("waiting") == true
+	if cmd == "stop" { // a queue that waits in its file is stopped too, by a service that has it; and what was left of sound over Bluetooth
+		_, left := bluetooth.Left(bluetoothNote(c.stateDir))
+		start = left || savedQueue(c.stateDir).Get("waiting") == true
 	}
 	conn, replaced, err := c.reach(cmd, start)
 	if err != nil {

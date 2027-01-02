@@ -32,6 +32,9 @@ func HasPlanFlag(args []string) bool {
 // one bounded local probe. Receiver models, availability and hardware encoder
 // selection can only be determined during execution.
 func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *config.Dict, selection string, args []string) (planning.Plan, int) {
+	if OverBluetooth(args) {
+		return bluetoothPlan(snapshot, tv, selection, args)
+	}
 	plan := planning.New("cast")
 	inputs, flags, to, all, err := playOptions(args)
 	if err != nil || len(inputs) != 1 && !flags["--stdin"] {

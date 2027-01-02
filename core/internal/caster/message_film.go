@@ -166,7 +166,10 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 	} else {
 		s.checked = checkedFilm{token: id, attempt: p.attempt}
 	}
-	if st := p.Status(); !active(st.doing()) {
+	if b := p.blue.on; b != nil && !b.over() && b.to.tv != "" && b.to.tv == text(o.Get("name")) {
+		return refusal("message: this computer's sound plays on that TV over Bluetooth, and a message would end it. End it first: rimokon cast stop")
+	}
+	if st := p.Status(); p.blue.on != nil || !active(st.doing()) { // (sound over Bluetooth is on no other TV)
 		// Even an idle service may get a new play command while the
 		// message has its port. Give it a way to end this message first.
 		if cmd == messageHold {

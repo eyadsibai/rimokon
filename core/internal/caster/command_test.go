@@ -111,6 +111,7 @@ func TestWordsAsThePythonCast(t *testing.T) {
 			want = strings.Replace(want, "and playing it again continues from there; a YouTube", "and playing it again continues from there, unless it was in its first 30 s or its last 5 %\n(a minute at most), or another file has taken its place; a YouTube", 1)
 			want = strings.Replace(want, "or its line says cast=", "or its TV table has a cast field", 1)
 			want = strings.Replace(want, "cast seek <secs|H:MM:SS|+N|-N>  jump", "cast seek <secs|M:SS|H:MM:SS|+N|-N>\n                                  jump", 1)
+			want = strings.Replace(want, "Nothing is recorded to disk.\n\n", "Nothing is recorded to disk.\n\n`rimokon cast --audio desktop --bluetooth [NAME]` has this computer play through a Bluetooth speaker\nor TV instead (Linux). Without a name that's the LG TV which the command means: it opens Sound Share.\nAny other device has to be in pairing mode the first time, and NAME is what Bluetooth calls it, in\nquotes when it has spaces. It starts no louder than this computer was, and than [volume_limits] allow.\n`rimokon cast stop` ends it: this computer's sound goes where it went before.\n\n", 1)
 			want = strings.Replace(want, "\n\n  cast play <file|dir|url>...", "\n\n  rimokon cast --plan [--json] <file> [--to A,B | --all]\n                                  preview media playback decisions offline\n\n  cast play <file|dir|url>...", 1)
 		}
 		want = strings.Replace(want, "cast: no videos in", "cast: no videos or music in", 1)
