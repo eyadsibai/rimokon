@@ -342,6 +342,22 @@ If a different device answers and Rimokon can't find a match, check the address 
 - A receiver that doesn't answer searches can't be found at a new address. Run `rimokon setup <ip>`, or change `host` in the config.
 - When the MAC address isn't known (the receiver is behind a router, say), the saved address is used as it is.
 
+### When a TV can't be controlled
+
+The bar, the Linux app, the Mac app and the phone's page each say why, in words of their own. A script finds the reason in `rimokon status --json`, as `tv.reason`. It's left out for a TV that can be controlled. The TV is asked nothing more for it.
+
+| `tv.reason` | What it means | What to do |
+| --- | --- | --- |
+| `off` | The TV says itself that it's off | `rimokon on` |
+| `unreachable` | Nothing answers at the TV's address. Many TVs don't answer when they're off, so Rimokon can't tell whether it's off or not on the network | `rimokon on`. If the TV is on already, check its network, or run `rimokon doctor` |
+| `searching` | The TV is saved without an address, and nothing on the network said that it's this TV | Turn the TV on, or run `rimokon setup <tv-ip>` |
+| `another_device` | Another device has the TV's address. It gets no command | Turn your TV on and run `rimokon setup` ([how Rimokon follows a TV](#when-a-tv-changes-address)) |
+| `not_paired` | This computer isn't paired with the TV | `rimokon pair`, and say yes on the TV. An Android TV shows a code to type |
+| `pairing_refused` | It was paired, and the TV doesn't accept it any more | `rimokon pair`, and say yes on the TV. An Android TV shows a code to type |
+| `other` | Something else, such as an HDMI-CEC adapter that another program uses | `rimokon status` says what it is |
+
+With `not_paired` and `pairing_refused` there's also `"paired": false`.
+
 ### Finding a DLNA player
 
 The first time you cast to a TV, Rimokon asks that address for its media player. When the TV supplies a usable description and a stable device ID, Rimokon saves the description location and a fingerprint of the ID in a private file under `$XDG_STATE_HOME/rimokon/renderers/` (normally `~/.local/state/rimokon/renderers/`).
@@ -1463,7 +1479,7 @@ rimokon vol "$before"
 
 An Android TV and a receiver over HDMI-CEC have only volume keys, which may go further than 1 each. There `rimokon vol 30` also prints the level that it got to. An Android TV ends at 30 or at the nearest level below it that its keys reach.
 
-`rimokon status --json`, `rimokon tvs --json` and the other lists with `--json` are for programs to read.
+`rimokon status --json`, `rimokon tvs --json` and the other lists with `--json` are for programs to read. In `rimokon status --json`, `tv.reason` says [why a TV can't be controlled](#when-a-tv-cant-be-controlled).
 
 ## The log
 
