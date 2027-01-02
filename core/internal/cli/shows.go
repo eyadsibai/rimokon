@@ -139,7 +139,7 @@ func whyOnlyApp(s shows.Title, kind string) string {
 	}
 	why := "Rimokon doesn't know a way yet to open it directly on this TV."
 	if kind := config.OneOf(missing); kind != "" {
-		why = "If it's a " + kind + ", save it again with --kind " + kind + ", and Rimokon asks this TV for it."
+		why = "If it's a " + kind + ", remove the button and save it again with --kind " + kind + ", and Rimokon asks this TV for it."
 	}
 	return "Opening " + s.Service + ". Choose the title there. " + why
 }

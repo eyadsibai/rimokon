@@ -34,7 +34,7 @@ func TestShowWithoutAKindDoesNotGuessOnRoku(t *testing.T) {
 	h := newTV(t)
 	h.set(map[string]any{"apps": []map[string]string{{"id": "12", "name": "Netflix"}}})
 	h.Input("https://www.netflix.com/title/814111000001\n").Run("rimokon", "shows", "add", "film").Want(0, "saved film\n", "")
-	h.Run("rimokon", "show", "film").Want(0, "Opening Netflix. Choose the title there. If it's a movie, series or episode, save it again with --kind movie, series or episode, and Rimokon asks this TV for it.\n", "")
+	h.Run("rimokon", "show", "film").Want(0, "Opening Netflix. Choose the title there. If it's a movie, series or episode, remove the button and save it again with --kind movie, series or episode, and Rimokon asks this TV for it.\n", "")
 	if sent := h.sim.State().Launches; len(sent) != 1 || sent[0].ID != "12" || len(sent[0].Params) != 0 {
 		t.Fatalf("guessing the title type: %v", sent)
 	}
