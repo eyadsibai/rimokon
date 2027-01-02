@@ -79,8 +79,8 @@ func (c *Casting) Tell(ctx context.Context, play bool) error {
 
 func (c *Casting) Close() error { return nil }
 
-// Check again when a call sends its command. Somebody can mark the TV as
-// away from home after the first look, while the same film is still on.
+// leftAloneOnCall is asked again when the call's command comes: somebody can mark the TV as away from home
+// after the first look, while the same film is still on.
 func (st *status) leftAloneOnCall() bool {
 	return text(st.State.Get("kind")) == computerSound || remoteReceiver(st.TV, st.Host)
 }
