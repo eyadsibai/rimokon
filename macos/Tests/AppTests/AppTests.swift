@@ -45,6 +45,7 @@ struct AppTests {
         ("a TV without a pipe target", muteOfAnotherTV),
         ("a speaker's mute, volume and playback", speakerControls),
         ("a receiver's own level", receiver),
+        ("a Fire TV", fireTV),
         ("a level that nobody said", levelUnsaid),
         ("a TV that isn't paired", notPaired),
         ("why a TV can't be controlled", whyNot),
@@ -1659,12 +1660,13 @@ enum Fake {
 
     /// What rimokon status says from now on. The living room's TV is the current one, and the speaker,
     /// if any, isn't linked to it.
-    static func answer(tv: String = "living", kind: String = "lg", volume: Int, muted: Bool = false,
+    static func answer(tv: String = "living", kind: String = "lg", volume: Int?, muted: Bool = false,
                        speaker: [String: Any] = [:], schedule: [String: Any] = [:], app: String = "", strip: [String: Any] = [:],
                        screenName: String = "", builtin: String = "", others: [String] = [],
-                       endpoint: String = "receiver-a:3001", wake: String = "", withTV: Bool = true) {
+                       endpoint: String = "receiver-a:3001", wake: String = "", withTV: Bool = true, can: [String: Bool] = [:]) {
         var set: [String: Any] = ["id": tv, "backend": kind, "reachable": true, "on": true, "power": "Active",
-                                  "volume": volume, "muted": muted]
+                                  "volume": volume ?? NSNull(), "muted": muted]
+        for (what, does) in can { set["can_" + what] = does }
         if kind == "lg" {
             set["endpoint"] = endpoint
             set["wake_target"] = wake
@@ -1672,8 +1674,9 @@ enum Fake {
         if !schedule.isEmpty { set["schedule"] = schedule }
         if !app.isEmpty { set["app"] = app }
         if !screenName.isEmpty { set["app_name"] = screenName; set["app_builtin"] = builtin }
-        let tvs: [[String: Any]] = [["id": "living", "kind": kind, "host": "tv", "current": true]]
-            + others.map { id -> [String: Any] in ["id": id, "kind": kind, "host": id, "current": false] }
+        let casts = can["cast"] ?? true
+        let tvs: [[String: Any]] = [["id": "living", "kind": kind, "host": "tv", "current": true, "can_cast": casts]]
+            + others.map { id -> [String: Any] in ["id": id, "kind": kind, "host": id, "current": false, "can_cast": casts] }
         let speakers: [[String: Any]] = [["id": "kitchen", "kind": "sonos", "kind_name": "Sonos"]]
         var status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": withTV ? set : [:], "speaker": speaker,
                                      "tvs": withTV ? tvs : [], "speakers": speakers, "scenes": [String]()]
