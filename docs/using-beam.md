@@ -1651,7 +1651,7 @@ claude mcp add rimokon -- rimokon mcp
 | Talking | `rimokon voice` has an Android or Google TV that listens hear you through this computer's microphone (Linux; [more](#talking-to-an-android-tv)) |
 | What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote) |
 | The wireless screen | `rimokon screen extend` or `mirror`, `rimokon screen off` (Linux, and an LG or Android TV; `rimokon screen setup` checks and pairs; [setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
-| This computer's sound | On Linux, `rimokon cast --audio desktop` plays it on the TV over the network ([more](#cast-only-the-sound)), and with `--bluetooth` after it over Bluetooth: on an LG TV, or on the speaker or TV that you name ([more](#this-computers-sound-over-bluetooth)) |
+| This computer's sound | `rimokon cast --audio desktop` plays it on the TV over the network ([more](#cast-only-the-sound)). On Linux, `--bluetooth` after that sends it over Bluetooth instead: to an LG TV, or to the speaker or TV that you name ([more](#this-computers-sound-over-bluetooth)) |
 | Scenes | `rimokon movie` runs `~/.config/rimokon/scenes/movie`; `rimokon scenes` lists them |
 | Media keys | `rimokon mpris` puts the TV in your desktop's media keys and player widget (Linux). It can also [pause the TV during a call](#pause-the-tv-during-a-call) |
 | Phones | `rimokon web` serves a remote page to phones and tablets on your Wi-Fi ([more](#from-your-phone)) |
