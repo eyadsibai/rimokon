@@ -18,6 +18,11 @@ import (
 func at50(t *testing.T, still string, tvs ...string) (w *wall, film string) {
 	t.Helper()
 	w, to := newWall(t, tvs...)
+	return w, w.to50(to, still)
+}
+
+func (w *wall) to50(to *py.Object, still string) (film string) {
+	w.t.Helper()
 	var names []string
 	for name, c := range w.tvs {
 		names, c.still = append(names, name), slices.Contains(strings.Fields(still), name)
@@ -27,7 +32,7 @@ func at50(t *testing.T, still string, tvs ...string) (w *wall, film string) {
 	w.pass(graceLoad + time.Second)
 	w.goesTo(50, names...)
 	w.lookedAt(names...)
-	return w, film
+	return film
 }
 
 // rows waits until status has the TVs so: "a paused 200 waits", "b playing 200".
@@ -233,4 +238,20 @@ func TestRimokonCastStatusSaysWhichTVsAJumpWaitsOn(t *testing.T) {
 `; b.String() != want {
 		t.Errorf("it prints\n%swant\n%s", &b, want)
 	}
+}
+
+// A TV that's slower to answer a jump than the command waits has neither taken nor refused it. The command says
+// nothing of it, least of all that it goes where the jump before this one was to.
+func TestABroadcastSaysNothingOfAJumpThatIsntAnsweredYet(t *testing.T) {
+	w, _ := at50(t, "a", "a lg", "b sony")
+	a := w.tvs["a"]
+	w.do("pause", nil)
+	w.do("seek", nil, "200")
+	w.noted("a can't jump while paused: the video goes on from 3:20 there when it plays again")
+	slow := make(chan bool)
+	w.put(func() { a.slow = slow })
+	w.do("seek", nil, "300")
+	w.noted("")
+	close(slow)
+	w.rows("a paused 300 waits", "b paused 300")
 }

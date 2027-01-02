@@ -401,6 +401,7 @@ type dlnaScreen struct {
 	said       atomic.Pointer[toPlay]   // to the last one (nil: there was none)
 	gave       *given
 	log        func(level, line string) // (nil: a test's)
+	unheard    bool                     // it answered nothing to the last jump (silent)
 }
 
 func (s *dlnaScreen) knows(g *given) { s.gave = g }
@@ -501,7 +502,12 @@ func logAnswer(log func(level, line string), command, why string, asked time.Tim
 		log("DEBUG", fmt.Sprintf("%s: %s after %.1fs", command, cmp.Or(why, "answered"), time.Since(asked).Seconds()))
 	}
 }
-func (s *dlnaScreen) seek(to float64) bool             { return s.p.Seek(context.Background(), int64(to)) == nil }
+func (s *dlnaScreen) seek(to float64) bool {
+	err := s.p.Seek(context.Background(), int64(to))
+	s.unheard = err != nil && !dlna.Answered(err)
+	return err == nil
+}
+func (s *dlnaScreen) silent() bool                     { return s.unheard }
 func (s *dlnaScreen) look() looked                     { return looked{state: s.p.State(context.Background())} }
 func (s *dlnaScreen) answers(ctx context.Context) bool { return s.p.Answers(ctx) }
 func (s *dlnaScreen) close()                           {}

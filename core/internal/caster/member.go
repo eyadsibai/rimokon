@@ -513,8 +513,12 @@ func (m *member) catchUp() error {
 		}
 		// it goes on as it was, and what the TV says is believed; one that's paused, as far as anybody knows or the
 		// TV says, goes there once it plays again (#782)
-		waits := m.order.waits || m.state == "paused" || m.tv.screen.look().state == "PAUSED_PLAYBACK"
-		m.do(func() { m.order.refusedJump, m.order.waits, m.order.there = !waits, waits, to })
+		keeps := keepsJump(m.tv.screen, m.state == "paused" || m.order.waits)
+		m.do(func() {
+			if m.order.refusedJump = !keeps; keeps {
+				m.order.waits, m.order.there = true, to
+			}
+		})
 	}
 	if m.asked.owes && m.going() {
 		m.asked.owes = false

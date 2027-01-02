@@ -550,6 +550,28 @@ func (p *queuePlayer) jumpWaits() bool {
 	return p.asked.jumps && (p.state == "playing" || p.state == "paused")
 }
 
+// keepsJump is whether a TV that didn't take a jump makes it once it plays again, as it's paused: it says so, or it
+// has yet to do what it was told from here (paused). One that says nothing hasn't refused the jump: it may be off. One
+// that said nothing to the jump itself isn't asked any more: that was as long as a command may take.
+func keepsJump(s screen, paused bool) bool {
+	if silent(s) {
+		return false
+	}
+	switch s.look().state {
+	case "PAUSED_PLAYBACK":
+		return true
+	case "?", "STOPPED", "NO_MEDIA_PRESENT":
+		return false
+	}
+	return paused
+}
+
+// silent is whether the TV said nothing to the last jump, where its screen can tell that from a refusal.
+func silent(s screen) bool {
+	t, ok := bare(s).(interface{ silent() bool })
+	return ok && t.silent()
+}
+
 // shown is where status has the video: where a jump that waits has it go, or where it is.
 func (p *queuePlayer) shown() float64 {
 	if p.jumpWaits() {
@@ -611,7 +633,7 @@ func (p *queuePlayer) seek(where string) error {
 		}
 		// It goes on as it was, and what the TV says is believed (#782). A real LG takes none while it's paused,
 		// at the TV itself perhaps, since the last look: then it's made once the video goes on (makesJump)
-		if p.tv.speakers != nil || !p.asked.jumps && p.state != "paused" && p.tv.screen.look().state != "PAUSED_PLAYBACK" {
+		if p.tv.speakers != nil || !keepsJump(p.tv.screen, p.state == "paused" || p.asked.jumps) {
 			return refusal(p.tv.the() + noJump)
 		}
 		p.asked.pending, p.asked.jumps, p.asked.onward = to, true, forward(where)
