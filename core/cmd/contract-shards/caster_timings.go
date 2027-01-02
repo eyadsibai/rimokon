@@ -241,6 +241,7 @@ var casterTimings = []casterTiming{
 	{"TestPlexPlayFromAServerOverHTTPS", 2, 2},
 	{"TestPlexResume", 3, 1},
 	{"TestPlexResumeAsks", 3, 3},
+	{"TestPlexServerIsNamedInNoLog", 2, 2},
 	{"TestPositionsConvertedVideo", 4, 4},
 	{"TestPositionsNearStartOrEnd", 4, 4},
 	{"TestPositionsNextRemembers", 4, 4},
