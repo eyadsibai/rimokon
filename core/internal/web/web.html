@@ -538,12 +538,15 @@ function rebuild(id, items, key, make) {
   $(id).replaceChildren(...items.map(make));
 }
 
+// Whether a cast plays on this TV. The computer's own sound on a Bluetooth speaker is on none.
+const castOn = (c, tv) => ["playing", "paused"].includes(c.state) && (c.tv ? c.tv === tv.id : !c.bluetooth);
+
 // ---- what plays on the TV by its own word, such as a YouTube video: its title and where it is
 // Not while an input shows, nor while it's the cast itself, which has its own card.
 const plays = { playing: "Playing", paused: "Paused", buffering: "Loading", ad: "Ad" };
 function showVideo(s, strip) {
   const tv = s.tv || {}, p = tv.playing, c = s.cast || {};
-  const cast = ["playing", "paused"].includes(c.state) && !c.waiting && (!c.tv || c.tv === tv.id);
+  const cast = castOn(c, tv) && !c.waiting;
   $("video").hidden = !p || !plays[p.state] || cast || strip.mode === "hdmi";
   if ($("video").hidden) return;
   const ad = p.state === "ad", length = !ad && p.duration || 0;  // (an ad's place isn't the video's)
@@ -596,11 +599,9 @@ function showCast(c, here) {
   }
   const lines = group.some((t) => t.message) ? group.map((t) => [`${t.name} ${t.state}`, t.message || ""]) :
     [[group.map((t) => `${t.name} ${t.state}`).join(" · "), ""]];
+  if (c.bluetooth) $("now-state").textContent += (c.tv ? "" : " on " + c.bluetooth.name) + " over Bluetooth";
   // The computer's own sound over Bluetooth is paused where it comes from: here it's only ended, or tried again
-  if (c.bluetooth) {
-    $("now-state").textContent += (c.tv ? "" : " on " + c.bluetooth.name) + " over Bluetooth";
-    for (const b of $("now").querySelectorAll("[data-cast]")) b.hidden = b.dataset.cast !== "stop" && (!failed || b.dataset.cast !== "toggle");
-  }
+  if (c.stop_only) for (const b of $("now").querySelectorAll("[data-cast]")) b.hidden = b.dataset.cast !== "stop" && (!failed || b.dataset.cast !== "toggle");
   $("now-group").classList.toggle("each", lines.length > 1);
   rebuild("now-group", lines, (l) => l, ([tv, message]) => {
     const line = el("div", {}, message ? tv + ": " : tv);
@@ -886,8 +887,8 @@ function render(s) {
   if (demo) showDemo(s);
 
   // The simple layout (simple.html) has Play and Pause among its arrows. Without arrows they stand by themselves: those
-  // that the speaker takes, or the TV, or the cast that runs on it
-  const c = s.cast || {}, here = ["playing", "paused"].includes(c.state) && (!c.tv || c.tv === tv.id);
+  // that the speaker takes, or the TV, or the cast that runs on it and can be paused
+  const c = s.cast || {}, here = castOn(c, tv) && !c.stop_only;
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];

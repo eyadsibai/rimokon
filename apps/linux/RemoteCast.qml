@@ -82,7 +82,7 @@ ColumnLayout {
       }
     }
     IconButton {
-      visible: svc.casting && svc.castBluetooth === ""
+      visible: svc.casting && !svc.castOnlyStops
       iconText: svc.castState === "playing" ? "󰏤" : "󰐊"
       tooltipText: svc.castState === "playing" ? strings.t("remote.cast.pause") : strings.t("remote.cast.play")
       foreground: remote.foreground

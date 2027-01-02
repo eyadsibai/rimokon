@@ -279,7 +279,7 @@ bluetoothctl devices Paired
 |---|---|---|
 | `rimokon -t living cast --audio desktop --bluetooth` | The TV opens Sound Share. Write down the name that it shows there and the one in Rimokon's line `Looking for …`, and whether the TV asks anything. Then the music comes from the TV only, without having stopped. Its first seconds aren't louder than the rest, nor than the computer was | Nothing yet: the next rows need it |
 | Only if it says `no Bluetooth device called … answered`: the same again, with the name from the TV's screen in quotes at the end | It finds the TV now. Add both names to the issue | Nothing yet |
-| `rimokon cast status`, then look at the Cast window and the phone's page | `playing  live  on living over Bluetooth`. The window and the page name the TV too, and only offer to stop it | Nothing |
+| `rimokon cast status`, then look at the Cast window, the phone's page and, on Omarchy, the bar's panel | `playing  live  on living over Bluetooth`. The window and the page name the TV too, and none of the three offers a pause, only to stop it | Nothing |
 | One step up and down with the computer's volume keys, then with the TV's remote | Both change what you hear | Both as they were |
 | On the computer, watch somebody speak in a video | Whether the lips match, and if not, by how much. Say which player it was | Nothing |
 | The same with `rimokon cast --audio desktop`, which goes over the network | It's some seconds behind. Note how many, for comparison | The first command again |

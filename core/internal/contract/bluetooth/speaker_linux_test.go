@@ -36,8 +36,8 @@ func TestASpeaker(t *testing.T) {
 	d.cast("status").Want(0, "playing  live  on JBL Go 3 over Bluetooth\n▶  1. This computer's sound\n", "")
 	st := d.state()
 	to, _ := st["bluetooth"].(object)
-	got := fmt.Sprint(st["state"], st["mode"], st["via"], st["title"], st["kind"], st["live"], st["message"], st["tv"], to["name"], to["step"], to["volume"])
-	if want := fmt.Sprint("playing", "bluetooth", "bluetooth", "This computer's sound", "desktop", true, "", nil, "JBL Go 3", "playing", 60.0); got != want {
+	got := fmt.Sprint(st["state"], st["mode"], st["via"], st["title"], st["kind"], st["live"], st["stop_only"], st["message"], st["tv"], to["name"], to["step"], to["volume"])
+	if want := fmt.Sprint("playing", "bluetooth", "bluetooth", "This computer's sound", "desktop", true, true, "", nil, "JBL Go 3", "playing", 60.0); got != want {
 		t.Errorf("the remotes get %s, want %s", got, want)
 	}
 

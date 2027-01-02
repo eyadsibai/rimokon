@@ -1,6 +1,7 @@
 package bluetooth
 
 import (
+	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -79,6 +80,12 @@ func TestAnLG(t *testing.T) {
 			d.cast("status").Want(0, "playing  live  on living over Bluetooth\n▶  1. This computer's sound\n", "")
 			if st := d.state(); st["tv"] != "living" {
 				t.Errorf("the remotes get %v", st)
+			}
+			// A panel that asks for everything at once hears too that there's nothing to pause
+			var all struct{ Cast object }
+			r := d.Beam("status", "--json")
+			if err := json.Unmarshal([]byte(r.Out), &all); err != nil || all.Cast["tv"] != "living" || all.Cast["state"] != "playing" || all.Cast["stop_only"] != true {
+				t.Errorf("status --json: %v, exit %d, %v", err, r.Code, all.Cast)
 			}
 			d.cast("stop").Want(0, "", "")
 			d.shows(before)

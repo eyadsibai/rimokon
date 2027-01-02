@@ -241,6 +241,7 @@ func (b *bluetoothCast) status() status {
 	}
 	st := row().Set("state", state).Set("message", message).Set("waiting", false).Set("index", 0).
 		Set("position", 0).Set("mode", byBluetooth).Set("subtitles", false).Set("resumed_from", 0).Set("via", byBluetooth).Set("live", true).
+		Set("stop_only", true). // overBluetooth refuses a pause, so the remotes offer none
 		Set("queue", []any{row()}).Set(byBluetooth, to)
 	if b.to.tv != "" {
 		st.Set("tv", b.to.tv)

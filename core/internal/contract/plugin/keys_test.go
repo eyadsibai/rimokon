@@ -35,6 +35,7 @@ func TestKeysSayWhatTheyDid(t *testing.T) {
 		{"one that says no level", nil, cable, "volumeUp volumeDown", []string{"shown: -i 󰝝 -m den", "shown: -i 󰝞 -m den"}},
 		{"a speaker", map[string]string{"-kitchen": onlyKitchen}, onlyKitchen, "volumeUp", []string{"shown: -i 󰓃 -m 30 · kitchen"}},
 		{"nothing plays", nil, home(denOn, denOnly, noSpeaker), "playPause", []string{"shown: -i 󰝛 -m Nothing is playing · den"}},
+		{"what can't be paused", nil, overBluetooth("playing"), "playPause", []string{"notified: -g 󰔂 Rimokon To pause this computer's sound, pause it in the app that plays it"}},
 		{"in Arabic", map[string]string{"-language": "ar"}, playing, "volumeUp toggleMute", []string{"shown: -i 󰔂 -m \u200f\u206817\u2069 · \u2068den\u2069", "shown: -i volume-muted -m \u200f\u2068مكتوم\u2069 · \u2068den\u2069"}},
 		{"it can't", map[string]string{"-refused": "rimokon: den didn't answer"}, playing, "volumeUp", []string{"shown: -i 󰔂 -m 17 · den", "notified: -g 󰔂 Rimokon den didn't answer"}},
 		{"markup in what it says", map[string]string{"-refused": "rimokon: no <b>den</b>"}, playing, "toggleMute", []string{"shown: -i volume-muted -m Muted · den", "notified: -g 󰔂 Rimokon no ‹b›den‹/b›"}},

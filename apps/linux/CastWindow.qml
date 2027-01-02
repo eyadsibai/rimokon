@@ -140,6 +140,7 @@ FloatingWindow {
   readonly property bool active: ["preparing", "starting", "playing", "paused"].indexOf(cs.state) >= 0
   // No jump in a video that only waits, paused, to start: the caster refuses it
   readonly property bool canSeek: active && cs.waiting !== true && cs.live !== true
+  readonly property bool onlyStops: active && cs.stop_only === true   // it has no pause
   function jump(by) { if (canSeek) cast(["seek", by]) }
   readonly property bool playing: cs.state === "playing"
   readonly property string query: search.text.trim()
@@ -357,7 +358,7 @@ FloatingWindow {
       var k = event.key
       if (k === Qt.Key_Escape) { win.closeRequested(); event.accepted = true }
       else if (k === Qt.Key_Slash) { search.forceActiveFocus(); event.accepted = true }
-      else if (k === Qt.Key_Space) { win.cast(["toggle"]); event.accepted = true }
+      else if (k === Qt.Key_Space) { if (!win.onlyStops) win.cast(["toggle"]); event.accepted = true }
       else if (k === Qt.Key_Left) { win.jump("-10"); event.accepted = true }
       else if (k === Qt.Key_Right) { win.jump("+10"); event.accepted = true }
       else if (event.text === "n") { win.cast(["next"]); event.accepted = true }
@@ -990,7 +991,7 @@ FloatingWindow {
               fontSize: Style.font.display
               bordered: true
               foreground: win.foreground; fontFamily: win.fontFamily
-              enabled: win.cs.queue && win.cs.queue.length > 0 && !(win.cs.bluetooth && win.active)
+              enabled: win.cs.queue && win.cs.queue.length > 0 && !win.onlyStops
               onClicked: win.cast(["toggle"])
             }
             IconButton {
