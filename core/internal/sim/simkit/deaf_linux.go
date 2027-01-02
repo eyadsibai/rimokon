@@ -2,6 +2,7 @@ package simkit
 
 import (
 	"errors"
+	"net"
 	"syscall"
 )
 
@@ -33,7 +34,7 @@ func onSocket(c any, f func(fd int) error) error {
 	return ferr
 }
 
-// Deafen deafens every connection there is, and Hear ends that.
+// Deafen deafens every connection there is, and who would take another. Hear ends that.
 func (g *Gate) Deafen() error { return g.each(Deafen) }
 func (g *Gate) Hear() error   { return g.each(Hear) }
 
@@ -41,6 +42,11 @@ func (g *Gate) each(f func(any) error) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var errs []error
+	for _, l := range g.ls {
+		if err := f(l); !errors.Is(err, net.ErrClosed) {
+			errs = append(errs, err)
+		}
+	}
 	for c := range g.conns {
 		errs = append(errs, f(c.Conn))
 	}

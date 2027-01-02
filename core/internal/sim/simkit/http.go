@@ -168,11 +168,18 @@ type Server struct {
 // program that another test is starting, so it waits a little for a port that's taken.
 func Listen(host string, port int) (net.Listener, error) {
 	for end := time.Now().Add(listenWait); ; time.Sleep(5 * time.Millisecond) {
-		l, err := net.Listen("tcp4", net.JoinHostPort(host, strconv.Itoa(port)))
+		l, err := ListenTCP("tcp4", net.JoinHostPort(host, strconv.Itoa(port)))
 		if !errors.Is(err, syscall.EADDRINUSE) || time.Now().After(end) {
 			return l, err
 		}
 	}
+}
+
+// ListenTCP is net.Listen without MPTCP, which Go asks for by itself: Deafen takes only TCP.
+func ListenTCP(network, address string) (net.Listener, error) {
+	var tcp net.ListenConfig
+	tcp.SetMultipathTCP(false)
+	return tcp.Listen(context.Background(), network, address)
 }
 
 const listenWait = 300 * time.Millisecond
