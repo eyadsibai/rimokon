@@ -148,10 +148,10 @@ func TestTheTVDoesnt(t *testing.T) {
 		how  object
 		says []string
 	}{
-		{"open Sound Share", object{"errors": object{"ssap://system.launcher/launch": "401 insufficient permissions"}}, []string{"cast: living: it didn't open Sound Share: 401 insufficient permissions"}},
-		{"know this computer", object{"forget": true}, []string{"cast: living isn't paired with Rimokon. Pair it first: rimokon -t living pair"}},
-		{"turn on from standby", object{"power": "Active Standby"}, []string{"cast: living is off, or can't be reached. Turn it on, then try again"}},
-		{"turn on", object{"power": "off"}, []string{"cast: living is off, or can't be reached. Turn it on, then try again"}},
+		{"open Sound Share", object{"errors": object{"ssap://system.launcher/launch": "401 insufficient permissions"}}, []string{prefix + "living: it didn't open Sound Share: 401 insufficient permissions"}},
+		{"know this computer", object{"forget": true}, []string{prefix + "living isn't paired with Rimokon. Pair it first: rimokon -t living pair"}},
+		{"turn on from standby", object{"power": "Active Standby"}, []string{prefix + "living is off, or can't be reached. Turn it on, then try again"}},
+		{"turn on", object{"power": "off"}, []string{prefix + "living is off, or can't be reached. Turn it on, then try again"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := newTVDesk(t, "netflix", "")

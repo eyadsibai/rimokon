@@ -96,7 +96,7 @@ func TestThisComputerCant(t *testing.T) {
 			if c.how != nil {
 				c.how(d)
 			}
-			d.Beam(over("JBL Go 3")...).Want(1, "", "cast: "+c.says+"\n")
+			d.Beam(over("JBL Go 3")...).Want(1, "", prefix+c.says+"\n")
 			d.asItWas()
 			if log := d.blue.Log(); len(log) > 0 {
 				t.Errorf("Bluetooth was asked %q", log)
@@ -124,7 +124,7 @@ func TestTheSpeakerDoesnt(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			d := newDesk(t, speaker(c.is))
-			d.refuses(1, append(c.says, "cast: "), over("JBL Go 3")...)
+			d.refuses(1, append(c.says, prefix), over("JBL Go 3")...)
 			if st := d.state(); st["state"] != "error" || !strings.Contains(fmt.Sprint(st["message"]), c.says[0]) {
 				t.Errorf("the remotes get %v", st)
 			}

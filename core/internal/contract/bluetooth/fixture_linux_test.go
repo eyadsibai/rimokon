@@ -36,6 +36,7 @@ const (
 	other  = "5C:FB:7C:44:55:66"
 	onJBL  = "bluez_output.5C_FB_7C_11_22_33.1"
 	record = "state/cast/bluetooth.json" // what has to be put back
+	prefix = "cast: "                    // how an error begins
 )
 
 // object is a JSON object, as a remote reads the cast's state.

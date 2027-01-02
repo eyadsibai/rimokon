@@ -61,7 +61,7 @@ func TestAKilledService(t *testing.T) {
 			if now := d.sound.State().Default; now != onJBL {
 				t.Fatalf("the sound goes to %s", now)
 			}
-			d.cast("status").Want(0, "nothing queued\n", "cast: this computer's sound may still go to JBL Go 3, as Rimokon was ended before it could put it back. To put it back: rimokon cast stop\n")
+			d.cast("status").Want(0, "nothing queued\n", prefix+"this computer's sound may still go to JBL Go 3, as Rimokon was ended before it could put it back. To put it back: rimokon cast stop\n")
 			c.does(d)
 			d.asItWas()
 		})
@@ -126,7 +126,7 @@ func TestTwoCommandsAtOnce(t *testing.T) {
 	first := d.Start(over("JBL Go 3")...)
 	d.Until("the first to pair", func() bool { return strings.Contains(first.Out(), "Pairing with JBL Go 3") })
 	d.plays(over("Kitchen")...)
-	if r := first.Wait(); r.Code != 1 || r.Err != "cast: it was ended meanwhile, or something else was cast\n" {
+	if r := first.Wait(); r.Code != 1 || r.Err != prefix+"it was ended meanwhile, or something else was cast\n" {
 		t.Errorf("the first: exit %d, %q", r.Code, r.Err)
 	}
 	if now := d.sound.State().Default; now != kitchen {
@@ -153,7 +153,7 @@ func TestWithAQueue(t *testing.T) {
 	d.until("the song to play on the TV", song)
 	d.plays(over("JBL Go 3")...)
 	d.Until("the TV to stop", func() bool { return tv.State().State == "STOPPED" })
-	const cant = "cast: this computer's sound over Bluetooth can only be stopped: rimokon cast stop. To pause it, pause what plays here\n"
+	const cant = prefix + "this computer's sound over Bluetooth can only be stopped: rimokon cast stop. To pause it, pause what plays here\n"
 	for _, args := range [][]string{{"pause"}, {"toggle"}, {"seek", "10"}, {"next"}, {"remove", "1"}} {
 		d.cast(args...).Want(1, "", cant)
 	}
