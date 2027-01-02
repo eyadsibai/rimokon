@@ -70,6 +70,7 @@ func TestListenAnswer(t *testing.T) {
 		{ready, "", ""},
 		{ready, "rimokon pipe: key: the TV didn't take that\n", ""},
 		{ready + listens, "", "it listens"},
+		{ready + `{"talk": "over"}` + "\n", "", ""}, // (why is on its way)
 		{ready + `{"talk": "over"}` + "\n", "rimokon pipe: voice: the TV refused to listen\n", "the TV refused to listen"},
 		{ready + listens + `{"talk": "over"}` + "\n", "rimokon pipe: voice: the connection to the TV closed\n", "the connection to the TV closed"},
 	} {
