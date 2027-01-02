@@ -159,7 +159,7 @@ func TestSpeakerJourneyPickSpeaker(t *testing.T) {
 	want(t, r.Code, 2)
 	contains(t, r.Err, "no speaker called 'attic'")
 	r = h.Beam("sonos", "volume")
-	want(t, r.Code, 1)
+	want(t, r.Code, 2)
 	contains(t, r.Err, "which speaker? rimokon -s <name> ... (den, kitchen)")
 	vols(31, 27)
 }

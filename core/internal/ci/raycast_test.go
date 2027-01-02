@@ -4,8 +4,12 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
+	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
@@ -25,5 +29,22 @@ func TestRaycastTakesOutEveryAddressVariable(t *testing.T) {
 	slices.Sort(names)
 	if want := config.AddressVariables(); !slices.Equal(names, want) {
 		t.Errorf("%s takes out %q, and the program goes by %q", file, names, want)
+	}
+}
+
+// Raycast stops a program that doesn't end in time, and a scene with it. Opening an app may wake the TV first
+// (#270), so its limit isn't shorter than that.
+func TestRaycastWaitsForAnAppToOpen(t *testing.T) {
+	file := filepath.Join(packagingRoot(t), "raycast", "src", "rimokon.ts")
+	limit := regexp.MustCompile(`(?m)^const longest = ([0-9_]+);`).FindStringSubmatch(packagingRead(t, file))
+	if limit == nil {
+		t.Fatalf("%s has no limit named longest", file)
+	}
+	ms, err := strconv.Atoi(strings.ReplaceAll(limit[1], "_", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := time.Duration(ms) * time.Millisecond; got < device.AppLaunchWait {
+		t.Errorf("%s stops a program after %v, and an app may take %v", file, got, device.AppLaunchWait)
 	}
 }
