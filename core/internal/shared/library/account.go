@@ -48,7 +48,7 @@ func FromPlex(name string, a *plextv.Account, found plextv.Server, address strin
 // Adopt gives a library the token that a new sign-in has for its server. The caller holds LockMutation.
 func (l Library) Adopt(a *plextv.Account, found plextv.Server) error {
 	if err := FromPlex(l.Name, a, found, l.URL).saveToken(false); err != nil {
-		return unsaved("couldn't save the key of the library "+l.Name+": ", err)
+		return l.unchanged("couldn't save the key of ", ": ", err)
 	}
 	return nil
 }
@@ -57,12 +57,22 @@ func (l Library) Adopt(a *plextv.Account, found plextv.Server) error {
 // when the line can't. The caller holds LockMutation.
 func (l Library) DropWithAccount() error {
 	if err := os.Remove(TokenFile(l.Name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fail("couldn't remove the key of the library %s (%s): %s", l.Name, TokenFile(l.Name), describeOS(err))
+		return l.unchanged("couldn't remove the key of ", " ("+TokenFile(l.Name)+"): ", err)
 	}
-	if err := config.DropLibrary(l.Name); err != nil {
-		return unsaved("couldn't remove the library "+l.Name+" from the settings: ", err)
+	err := config.LibraryEditable(l.Name) // a read-only file may have the line
+	if err == nil {
+		err = config.DropLibrary(l.Name)
+	}
+	if err != nil {
+		return l.unchanged("couldn't remove ", " from the settings: ", err)
 	}
 	return nil
+}
+
+// unchanged is a change of this library that failed. The log doesn't say which library it was: one that came with an account is
+// called after its server, which often has a person's name.
+func (l Library) unchanged(before, after string, err error) error {
+	return &Error{Msg: unsaved(before+"the library "+l.Name+after, err).Msg, ForLog: LogText(unsaved(before+"a library"+after, err))}
 }
 
 type quietly struct{}
@@ -70,12 +80,27 @@ type quietly struct{}
 // Quietly is for what looks by itself and often, as status does: a server that isn't where it was isn't looked for at plex.tv.
 func Quietly(ctx context.Context) context.Context { return context.WithValue(ctx, quietly{}, true) }
 
+// refuses says whether it's the server's no to the token.
+func (e *Error) refuses() bool {
+	return slices.Contains([]int{http.StatusUnauthorized, http.StatusForbidden, 498}, e.Status) // 498: Plex's "Token Expired"
+}
+
+// saysNo is failed, in other words when the server refused the token that plex.tv has for it now: such a library isn't set up
+// again by hand.
+func (s *Server) saysNo(failed error) error {
+	var e *Error
+	if s.account == "" || !errors.As(failed, &e) || !e.refuses() {
+		return failed
+	}
+	return &Error{Status: e.Status, Msg: "the server of the library " + s.Name + " refuses the key that plex.tv has for it; try again in a few minutes, " +
+		"or sign in again with: rimokon plex login", ForLog: "the library's server refuses the key that plex.tv has for it"}
+}
+
 // findAgain asks plex.tv where the server is now, and for its token, when it wasn't reached or refused the token: nil when
 // either is another one than before. It asks once.
 func (s *Server) findAgain(ctx context.Context, failed error) error {
 	var e *Error
-	refusals := []int{http.StatusUnauthorized, http.StatusForbidden, 498} // 498: Plex's "Token Expired"
-	if !errors.As(failed, &e) || !e.away && !slices.Contains(refusals, e.Status) {
+	if !errors.As(failed, &e) || !e.away && !e.refuses() {
 		return failed
 	}
 	s.asked = true
@@ -109,11 +134,7 @@ func (s *Server) findAgain(ctx context.Context, failed error) error {
 		return err
 	}
 	if address == s.URL && all[i].Token == s.token {
-		if e.away {
-			return failed
-		}
-		return &Error{Status: e.Status, Msg: "the server of the library " + s.Name + " refuses the key that plex.tv has for it; try again in a few minutes, " +
-			"or sign in again with: rimokon plex login", ForLog: "the library's server refuses the key that plex.tv has for it"}
+		return s.saysNo(failed)
 	}
 	s.set, s.URL, s.near, s.deviceID = cmp.Or(s.set, s.URL), address, near, a.Client
 	s.token = s.With(all[i].Token).token
