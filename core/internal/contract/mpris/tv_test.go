@@ -65,13 +65,16 @@ func TestTV_ItGoesWhenNothingPlays(t *testing.T) {
 			d.start()
 			d.waitShown("Playing")
 			d.tv.Set(change)
+			d.look()
 			d.waitGone()
 			if owner := d.owner(bridgeName); owner == "" {
 				t.Error("beam mpris left the bus along with the player")
 			}
 			d.tv.Set(map[string]any{"power": "on", "app": "com.disney.disneyplus"})
-			// It asks every 10 s while the TV is on, and after 15 s, then less often, while it's off
-			d.Within(40*time.Second, "the player again", func() bool { return d.shown() && d.status() == "Playing" })
+			if name != "home screen" { // that one waits for what it sees by itself
+				d.look()
+			}
+			d.Within(60*time.Second, "the player again", func() bool { return d.shown() && d.status() == "Playing" })
 			if title := d.metadata()["xesam:title"]; title != "Disney+" {
 				t.Errorf("title %q", title)
 			}

@@ -32,7 +32,8 @@ import (
 
 // How often, and how long.
 var (
-	tvOnEvery    = 10 * time.Second // between looks at the TV while it's on
+	tvOnEvery    = 30 * time.Second // between looks at the TV while it's on: what the bar shows is as old
+	tvAfterOther = 45 * time.Second // after somebody else's look: the next of the bar's comes before that
 	tvOffBackoff = [2]float64{15, 120}
 	tvAfter      = time.After
 	castLook     = 2 * time.Second         // how often to look for the caster's service to appear
@@ -94,7 +95,7 @@ func Run(args []string, o Options) int {
 	b.work.Add(1)
 	go b.watchCast()
 	// A DLNA TV or a Chromecast has nothing to ask, and one over HDMI-CEC doesn't say what plays
-	// (and asking every 10 s would keep its adapter busy)
+	// (and asking all the time would keep its adapter busy)
 	if o.Asked {
 		if o.Config != "" {
 			b.heard = make(chan Look, 8)
@@ -443,7 +444,7 @@ func (b *bridge) properties(m *dbus.Message) {
 		offered := b.view != nil && b.view.hasVol
 		b.mu.Unlock()
 		if offered && !math.IsNaN(level) {
-			b.spawn(b.o.Beam, "vol", fmt.Sprint(int(math.RoundToEven(math.Max(0, math.Min(1, level))*100))))
+			b.onTV("vol", fmt.Sprint(int(math.RoundToEven(math.Max(0, math.Min(1, level))*100))))
 		}
 		b.reply(m, "")
 	}
@@ -460,7 +461,7 @@ func (b *bridge) act(action string) {
 	default:
 		var verb string
 		verb, b.assumed = tvCommand(action, b.assumed)
-		b.spawn(b.o.Beam, "tv", verb)
+		b.onTV("tv", verb)
 		b.update()
 		b.poke()
 	}
@@ -498,9 +499,14 @@ func (b *bridge) spawn(argv ...string) {
 	b.spawnCommand("", func() []string { return argv })
 }
 
+// onTV is spawn for a rimokon command that changes what the TV does: the TV is asked once it's done.
+func (b *bridge) onTV(words ...string) {
+	b.spawnCommand("", func() []string { return append([]string{b.o.Beam}, words...) }, b.poke)
+}
+
 // spawnCommand runs a command with input on its stdin: a link or a file goes there, since any program on the
-// computer can read a command line.
-func (b *bridge) spawnCommand(input string, args func() []string) {
+// computer can read a command line. Then it does what's in after.
+func (b *bridge) spawnCommand(input string, args func() []string, after ...func()) {
 	if b.ctx.Err() != nil { // the end: nothing new
 		return
 	}
@@ -519,6 +525,9 @@ func (b *bridge) spawnCommand(input string, args func() []string) {
 			lines := strings.Split(strings.TrimSpace(errs.String()), "\n")
 			last := lines[len(lines)-1]
 			b.logSafe(strings.Join(argv[1:], " ")+" failed: "+last, fmt.Sprintf("%s: exit %d", what, code), last)
+		}
+		for _, do := range after {
+			do()
 		}
 	}()
 }
@@ -589,14 +598,7 @@ func (b *bridge) watchCast() {
 		b.follow(c)
 		stop()
 		c.Close()
-		b.mu.Lock()
-		was := b.cast.active() // the caster went while it played, without saying it stopped
-		b.cast = nil
-		b.update()
-		if was {
-			b.poke() // see what the TV went back to
-		}
-		b.mu.Unlock()
+		b.casts(nil) // it may have gone while it played, without saying it stopped
 		b.sleep(castLook)
 	}
 }
@@ -615,20 +617,25 @@ func (b *bridge) follow(c net.Conn) {
 			continue
 		}
 		cs, _ := said.(map[string]any)
-		b.mu.Lock()
-		was := b.cast.active()
-		b.cast = cs
-		b.update()
-		if was && !b.cast.active() {
-			b.poke() // see what the TV went back to
-		}
-		b.mu.Unlock()
+		b.casts(cs)
 	}
 }
 
-// watchTV asks the TV now and then: every 10 s while it's on, backing off to 2 min while
-// it isn't. What somebody else learns of it meanwhile (Tell) counts as asked: what the player
-// shows is as recent as ever, and the TV is asked less.
+// casts has the player go by what the caster says now.
+func (b *bridge) casts(now castState) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	was := b.cast.active()
+	b.cast = now
+	b.update()
+	if was && !now.active() {
+		b.poke() // see what the TV went back to
+	}
+}
+
+// watchTV asks the TV now and then whether the player is to be there, and for the app's name and the volume that it
+// shows: every 30 s while the TV is on, backing off to 2 min while it isn't. What somebody else learns of it
+// meanwhile (Tell) counts as asked, so beside the bar or a remote it's silent. So it is while a cast plays.
 func (b *bridge) watchTV() {
 	defer b.work.Done()
 	off := newBackoff(tvOffBackoff[0], tvOffBackoff[1])
@@ -655,17 +662,13 @@ func (b *bridge) watchTV() {
 		} else {
 			wait = time.Duration(off.next() * float64(time.Second))
 		}
-		select { // a wake that came while the TV was asked is spent
-		case <-b.wake:
-		default:
-		}
-		for next := tvAfter(wait); next != nil; {
+		for next, due := tvAfter(wait), false; !due; {
 			select {
 			case <-b.wake:
-				b.sleep(settleWait) // let a key or a cast settle before asking
-				next = nil
+				b.settle()
+				due = true
 			case <-next:
-				next = nil
+				next, due = nil, !b.castSaysAll()
 			case l := <-b.heard:
 				if !l.Started.After(asked) { // what's known is newer
 					continue
@@ -675,7 +678,7 @@ func (b *bridge) watchTV() {
 				b.learn(st)
 				if st.on {
 					off.reset()
-					wait = tvOnEvery
+					wait = tvAfterOther
 				} else if was {
 					wait = time.Duration(off.next() * float64(time.Second))
 				}
@@ -685,6 +688,28 @@ func (b *bridge) watchTV() {
 			}
 		}
 	}
+}
+
+// settle lets the last key, or a cast's end, take effect before the TV is asked.
+func (b *bridge) settle() {
+	for quiet := time.After(settleWait); ; {
+		select {
+		case <-b.wake:
+			quiet = time.After(settleWait)
+		case <-quiet:
+			return
+		case <-b.ctx.Done():
+			return
+		}
+	}
+}
+
+// castSaysAll says whether the player shows nothing that the TV would have to be asked for: a cast plays, and the TV
+// has said its name. The cast's end is a poke.
+func (b *bridge) castSaysAll() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.cast.active() && b.tv.name != ""
 }
 
 // learn has the player go by what the TV said.

@@ -250,6 +250,12 @@ func (d *desk) waitGone() {
 	d.Until("the player to leave the bus", func() bool { return !d.shown() })
 }
 
+// look has rimokon status ask the TV, as the bar and a remote do all the time. The player learns what it says.
+func (d *desk) look() {
+	d.t.Helper()
+	d.Run("rimokon", "status", "--json")
+}
+
 // call calls one of the player's methods.
 func (d *desk) call(iface, member string, sig dbus.Signature, args ...any) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
