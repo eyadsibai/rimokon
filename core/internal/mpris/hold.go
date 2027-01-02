@@ -35,13 +35,15 @@ type hold struct {
 	done  chan struct{}                            // closed when nothing more will be sent
 
 	mu      sync.Mutex
-	taken   chan struct{} // closed when somebody else has told the TV something
-	arrived chan struct{} // closed when what was sent last has arrived, or hasn't in time
-	holds   bool          // it's paused for the call, as far as is known
+	taken   chan struct{}      // closed when somebody else has told the TV something
+	arrived chan struct{}      // closed when what was sent last has arrived, or hasn't in time
+	cancel  context.CancelFunc // ends the sending of that
+	holds   bool               // it's paused for the call, as far as is known
 }
 
 func newHold(link device.AppLink) *hold {
-	h := &hold{link: link, slept: slept, over: make(chan struct{}), done: make(chan struct{}), taken: make(chan struct{}), arrived: make(chan struct{})}
+	h := &hold{link: link, slept: slept, over: make(chan struct{}), done: make(chan struct{}), taken: make(chan struct{}),
+		arrived: make(chan struct{}), cancel: func() {}}
 	close(h.arrived)
 	return h
 }
@@ -65,6 +67,13 @@ func (h *hold) takeOver() (arrived <-chan struct{}) {
 	}
 	h.holds = false
 	return h.arrived
+}
+
+// giveUp ends what is still on its way after takeOver, for somebody who doesn't wait until it has arrived.
+func (h *hold) giveUp() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.cancel()
 }
 
 func (h *hold) isTaken() bool { return isClosed(h.taken) }
@@ -178,18 +187,18 @@ func (h *hold) changed() {
 // Then nobody knows, and it isn't tried again. Nothing is sent when somebody else has the say.
 func (h *hold) tell(ctx context.Context, play bool, on *device.Playing) *device.Playing {
 	arrived := make(chan struct{})
+	sending, cancel := context.WithTimeout(ctx, sendWait)
+	defer cancel()
 	h.mu.Lock()
 	if h.isTaken() {
 		h.mu.Unlock()
 		return nil
 	}
-	h.arrived, h.holds = arrived, false
+	h.arrived, h.cancel, h.holds = arrived, cancel, false
 	h.mu.Unlock()
 	defer close(arrived)
 
-	sending, cancel := context.WithTimeout(ctx, sendWait)
 	err := h.link.Tell(sending, play)
-	cancel()
 	for late := time.Now().Add(tellWait); ctx.Err() == nil; {
 		now, lost := h.look(ctx)
 		switch {

@@ -17,15 +17,16 @@ import (
 
 // pretendTV is a TV with an app on it, which says what that plays and does what it's told.
 type pretendTV struct {
-	mu     sync.Mutex
-	began  time.Time
-	now    *device.Playing       // nil for nothing
-	silent bool                  // it doesn't answer
-	takes  time.Duration         // how long until it has done what it was told
-	does   func(play bool) error // what it does instead
-	told   []string              // what it was told, and when
-	looks  int
-	closed int
+	mu      sync.Mutex
+	began   time.Time
+	now     *device.Playing       // nil for nothing
+	silent  bool                  // it doesn't answer
+	reaches time.Duration         // how long what it's told is on its way, which can be given up
+	takes   time.Duration         // how long until it has done what it was told
+	does    func(play bool) error // what it does instead
+	told    []string              // what it was told, and when
+	looks   int
+	closed  int
 }
 
 func (tv *pretendTV) Now(context.Context) (*device.Playing, error) {
@@ -42,7 +43,14 @@ func (tv *pretendTV) Now(context.Context) (*device.Playing, error) {
 	return &now, nil
 }
 
-func (tv *pretendTV) Tell(_ context.Context, play bool) error {
+func (tv *pretendTV) Tell(ctx context.Context, play bool) error {
+	if tv.reaches > 0 {
+		select {
+		case <-time.After(tv.reaches):
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
 	tv.mu.Lock()
 	word := "pause"
 	if play {
