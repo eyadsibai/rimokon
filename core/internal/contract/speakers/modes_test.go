@@ -281,7 +281,7 @@ func TestModes_TheTVAndItsLinkedSpeaker(t *testing.T) {
 	h.Beam("-s", "arc", "picture-mode", "--list").Want(2, "", "beam: A picture mode needs a TV, so leave out -s.\n")
 	h.Beam("sound-mode", "--list", "night_sound").Want(2, "", "beam: usage: rimokon sound-mode [--list | NAME] [--json]\n")
 	h.Beam("picture-mode", "--list", "movie").Want(2, "", "beam: usage: rimokon picture-mode [--list | NAME] [--json]\n")
-	h.Beam("speaker", "mode", "night_sound").Want(2, "", "beam: usage: rimokon speaker power on|off | input TV|CD|GAME|...\n")
+	h.Beam("speaker", "mode", "night_sound").Want(2, "", "beam: usage: rimokon speaker power on|off | input TV|CD|GAME|... | group [--json] | join SPEAKER | leave\n")
 	if calls := h.sonos.State().Actions; len(calls) > 0 {
 		t.Fatalf("asked the linked speaker: %v", calls)
 	}
