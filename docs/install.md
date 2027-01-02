@@ -323,8 +323,7 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 
 - **The media keys on Linux:** turn them on again with `systemctl --user enable --now rimokon-mpris.service`. If you copied the old service into your home folder yourself, remove the copy: `rm -f ~/.config/systemd/user/beam-mpris.service && systemctl --user daemon-reload`.
 - **The weekly renewal of LG's Developer Mode:** its files have new names, so the old one no longer runs and the TV would lose Developer Mode. Take it out with `rm -f ~/.config/systemd/user/{,timers.target.wants/}lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload`, or on a Mac with `launchctl unload ~/Library/LaunchAgents/tv.beam.devmode-renew.plist; rm ~/Library/LaunchAgents/tv.beam.devmode-renew.plist`. Then [turn on the new one](wireless-screen.md#keeping-lg-developer-mode-alive).
-- **The Omarchy bar widget `eyad.beam`:** [replace it](omarchy-and-mac.md#on-the-omarchy-bar).
-- **The TV menu in Omarchy:** run `rimokon menu install` again. The old one runs `beam`, which is gone.
+- **On Omarchy:** run [`rimokon omarchy install`](omarchy-and-mac.md#rimokon-omarchy). The widget on your bar and the TV menu don't come with the update, and the old ones run `beam`, which is gone. Is your widget still `eyad.beam`, from v0.12 or older? Take it out first: `omarchy plugin remove eyad.beam`.
 - **The Mac app at login:** remove Beam in System Settings > General > Login Items, and add Rimokon. The Mac keeps the old entry, which no longer opens anything.
 - **The Claude Code plugin:** run `/plugin uninstall beam@beam-tv`, then [add it again](using-beam.md#from-an-ai-agent).
 - **Another AI agent:** a skill that you copied with v0.12 or older teaches it commands that are gone. Remove the folder `beam` from the agent's skills folder, then run `rimokon agents install`.

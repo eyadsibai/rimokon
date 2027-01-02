@@ -1122,7 +1122,7 @@ func TestTheWidgetByItsOldName(t *testing.T) {
 	}
 	l.write(plugins+"/eyad.beam/manifest.json", "{}")
 	want := Check{"old names", Warn, "eyad.beam", "the Omarchy bar's widget is called eyad.rimokon now",
-		"omarchy plugin remove eyad.beam; omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable"}
+		"omarchy plugin remove eyad.beam; rimokon omarchy install widget"}
 	if c := l.check("old names", "eyad.beam"); c != want {
 		t.Errorf("%+v, want %+v", c, want)
 	}

@@ -123,11 +123,9 @@ rimokon omarchy install
 
 It shows what's out of date and renews it once you say yes, and offers the parts that you don't have. `rimokon omarchy` and `rimokon doctor` only look. (By hand, it's `omarchy plugin update eyad.rimokon` and then `omarchy restart shell`. Without the second one, the bar goes on with the old widget.) If Rimokon says that your settings are still in a folder with the old name, the panel's **Move my settings** [moves them](configuration.md#the-new-name-rimokon).
 
-If the widget on your bar is still `eyad.beam`, from v0.12 or older, run `omarchy plugin remove eyad.beam`, then the first command above. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
+If the widget on your bar is still `eyad.beam`, from v0.12 or older, run `omarchy plugin remove eyad.beam`, then `rimokon omarchy install`. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
 
 **To remove:** `rimokon omarchy remove` takes the widget off the bar, and the menu, the window rules and the keys away if you had them. Rimokon itself and your settings stay.
-
-If the widget on your bar is still `eyad.beam`, from v0.12 or older, run `omarchy plugin remove eyad.beam`, then `rimokon omarchy install`. In your own key bindings, write `eyad.rimokon` for `eyad.beam`.
 
 ### Use the widget
 
