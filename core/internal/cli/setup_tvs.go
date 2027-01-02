@@ -249,9 +249,12 @@ func (b *beam) learn(ctx context.Context, name string) {
 		return
 	}
 	if l, ok := drv.(device.Learner); ok {
-		l.Learn(ctx)
+		askWho(ctx, l)
 	}
 }
+
+// askWho is device.Learner's Learn; the unit tests have their own, for nothing is at the addresses they set up.
+var askWho = func(ctx context.Context, l device.Learner) { l.Learn(ctx) }
 
 // offerADB offers an Android TV's network debugging: optional, like LG's Developer Mode.
 func (b *beam) offerADB(ctx context.Context, d discover.Device, name string) error {

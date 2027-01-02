@@ -3,6 +3,7 @@
 package dlna
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -90,6 +91,37 @@ func TestExclusivePort(t *testing.T) {
 		t.Fatal("SSDP port remained bound:", err)
 	}
 	next.Close()
+}
+
+// Its id and its port are what it's given, and another program can hear the searches for it, as a lab does.
+func TestAnIDAndPortsOfItsOwn(t *testing.T) {
+	simtest.Turn(t)
+	first, err := Start(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, port := first.Host(), first.Port()
+	first.Close()
+	s, err := Start(Options{Host: host, Port: port, SSDPPort: FreePort, UDN: "5bb2a2d0-7c3b-11ee-b962-0242ac120002"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if s.Port() != port || !strings.Contains(s.description(), "<UDN>uuid:5bb2a2d0-7c3b-11ee-b962-0242ac120002</UDN>") {
+		t.Errorf("port %d, and %s", s.Port(), s.description())
+	}
+	searches, err := net.ListenPacket("udp4", net.JoinHostPort(host, "1900"))
+	if err != nil {
+		t.Errorf("it has SSDP's port: %v", err)
+	} else {
+		searches.Close()
+	}
+	if other, err := Start(Options{Host: "192.0.2.21"}); err == nil {
+		other.Close()
+		t.Error("it took an address that isn't this computer's own")
+	} else if !strings.Contains(err.Error(), "isn't a loopback address") {
+		t.Error(err)
+	}
 }
 
 // An LG fed 4K60 (#308): it fetches and plays the video, while it says it is loading, its clock

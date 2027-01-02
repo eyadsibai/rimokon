@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/netip"
 	"path/filepath"
+	"slices"
 	"sync"
 	"syscall"
 	"testing"
@@ -79,8 +80,9 @@ func TestAgainWhenOff(t *testing.T) {
 	t.Setenv("BEAM_NO_DISCOVERY", "1")
 	is := func(context.Context, string) bool { t.Error("asked"); return true }
 	for name, got := range map[string]string{"androidtv": AndroidTVAgain(context.Background(), is), "cast": CastAgain(context.Background(), is),
-		"lg":      LGAgain(context.Background(), "LGwebOSTV.local", is),
-		"speaker": SpeakerAgain(context.Background(), "ssdp:all", is)} {
+		"lg":       LGAgain(context.Background(), "LGwebOSTV.local", is),
+		"speaker":  SpeakerAgain(context.Background(), "ssdp:all", is),
+		"renderer": RendererAgain(context.Background(), func(ctx context.Context, host, _ string) bool { return is(ctx, host) })} {
 		if got != "" {
 			t.Errorf("%s: found %q", name, got)
 		}
@@ -100,7 +102,7 @@ func TestLookAgainAsksSoMany(t *testing.T) {
 		for _, a := range all {
 			answered(netip.MustParseAddr(a), nil)
 		}
-	}, nil, func(context.Context, string) bool { mu.Lock(); defer mu.Unlock(); asked++; return false })
+	}, nil, func(context.Context, string, []byte) bool { mu.Lock(); defer mu.Unlock(); asked++; return false })
 	if got != "" || asked != maxAgain {
 		t.Errorf("found %q, asked %d", got, asked)
 	}
@@ -143,5 +145,24 @@ func TestNamedAgain(t *testing.T) {
 				t.Errorf("found %q after %v, want %q", got, took, want)
 			}
 		})
+	}
+}
+
+// An answer says where the description is. One that doesn't is passed over, and the next from that address counts.
+func TestDescribedAgain(t *testing.T) {
+	n := loopbackNet(t)
+	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	port := device(t, "127.77.0.3", 0, func(int, []byte) []string {
+		return []string{"HTTP/1.1 200 OK\r\nST: a\r\n\r\n", "HTTP/1.1 200 OK\r\nLocation: http://127.77.0.3:7676/dmr.xml\r\nST: a\r\n\r\n"}
+	})
+	s := quick(port, "ask")
+	s.group = netip.AddrPortFrom(netip.MustParseAddr("127.77.0.3"), uint16(port))
+	var at []string
+	got := describedAgain(t.Context(), []Network{n}, s, func(_ context.Context, host, description string) bool {
+		at = append(at, host+" "+description)
+		return true
+	})
+	if got != "127.77.0.3" || !slices.Equal(at, []string{"127.77.0.3 http://127.77.0.3:7676/dmr.xml"}) {
+		t.Errorf("found %q, asked %q", got, at)
 	}
 }

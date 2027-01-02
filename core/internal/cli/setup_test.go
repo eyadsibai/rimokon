@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
@@ -39,9 +40,10 @@ func setupBox(t *testing.T, conf string, devices ...discover.Device) {
 	if onTerminal(os.Stdin) {
 		t.Skip("stdin is a terminal")
 	}
-	was := findDevices
-	t.Cleanup(func() { findDevices = was })
+	was, asks := findDevices, askWho
+	t.Cleanup(func() { findDevices, askWho = was, asks })
 	findDevices = func(context.Context, string, io.Writer) ([]discover.Device, bool, error) { return devices, false, nil }
+	askWho = func(context.Context, device.Learner) {}
 }
 
 func configNow(t *testing.T) string {

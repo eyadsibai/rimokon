@@ -31,7 +31,7 @@ import (
 type Known struct {
 	Kind, Name string
 	Host       string // the address saved
-	Port       int    // one it always listens on
+	Port       int    // one it always listens on, 0 for none: it's there then once it has said its id
 	// ID asks the device at host for its id ("" for one that has none): false when it doesn't answer
 	ID    func(ctx context.Context, host string) (id string, said bool)
 	Again func(ctx context.Context, is func(ctx context.Context, host string) bool) string
@@ -43,6 +43,7 @@ type Known struct {
 	Save    func(from, to string) bool
 	Another error // ErrAnother in the words for this kind
 
+	said   sync.Map // the ids that devices gave to a knock, by address, until they're used (Port 0)
 	mu     sync.Mutex
 	moved  string    // where it was found instead of Host, "" while it wasn't
 	asked  time.Time // when it was last known to be at its address
@@ -60,6 +61,7 @@ var (
 
 const (
 	knockWait = 700 * time.Millisecond
+	sayWait   = time.Second     // for a device that has no port to knock at
 	idWait    = 2 * time.Second // for the device to say its id
 )
 
@@ -79,6 +81,7 @@ func (k *Known) Where(ctx context.Context, look bool) (string, error) {
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	defer k.said.Clear()
 	h := k.Host
 	if k.moved != "" {
 		h = k.moved
@@ -107,8 +110,13 @@ func (k *Known) Where(ctx context.Context, look bool) (string, error) {
 		way.Find = func(ctx context.Context) string {
 			defer func() { k.looked = time.Now() }()
 			return k.Again(ctx, func(ctx context.Context, host string) bool {
-				if k.ByMAC { // its answer to the search has it in the table, and no other is connected to
-					return discover.SameMAC(macOf(host), it.MAC) && k.knock(ctx, host)
+				// Its answer to the search may have it in the table: another by that isn't even connected to
+				mac := macOf(host)
+				if k.ByMAC {
+					return discover.SameMAC(mac, it.MAC) && k.knock(ctx, host)
+				}
+				if config.NormMAC(mac) != "" && !discover.SameMAC(mac, it.MAC) {
+					return false
 				}
 				return k.knock(ctx, host) && discover.SameMAC(macOf(host), it.MAC) && k.idAt(ctx, host) == it.ID
 			})
@@ -162,6 +170,7 @@ func (k *Known) Learn(ctx context.Context) {
 	}
 	k.mu.Lock()
 	defer k.mu.Unlock()
+	defer k.said.Clear()
 	if err := os.Remove(k.file()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		rimokonlog.LogSafe("beam-core", "DEBUG", k.Kind+": couldn't forget which device was at the address", "")
 		return
@@ -175,7 +184,25 @@ func (k *Known) knock(ctx context.Context, host string) bool {
 	if k.Knock != nil {
 		return k.Knock(ctx, host)
 	}
+	if k.Port == 0 {
+		id, said := k.ask(ctx, host, sayWait)
+		if said {
+			k.said.Store(host, id)
+		}
+		return said
+	}
 	return knock(host, strconv.Itoa(k.Port), knockWait)
+}
+
+// ask has the device at host say its id, unless it just did.
+func (k *Known) ask(ctx context.Context, host string, wait time.Duration) (id string, said bool) {
+	if id, just := k.said.LoadAndDelete(host); just {
+		return id.(string), true
+	}
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	id, said = k.ID(ctx, host)
+	return id, said && ctx.Err() == nil
 }
 
 // SameCard says whether the device at host has this one's MAC address, and whether that can be told: only once
@@ -240,17 +267,13 @@ func (k *Known) learn(ctx context.Context, h string) {
 		k.save(identity{Host: h, MAC: mac})
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, idWait)
-	defer cancel()
-	if id, said := k.ID(ctx, h); said && ctx.Err() == nil {
+	if id, said := k.ask(ctx, h, idWait); said && ctx.Err() == nil {
 		k.save(identity{Host: h, MAC: mac, ID: id})
 	}
 }
 
 func (k *Known) idAt(ctx context.Context, host string) string {
-	ctx, cancel := context.WithTimeout(ctx, idWait)
-	defer cancel()
-	id, said := k.ID(ctx, host)
+	id, said := k.ask(ctx, host, idWait)
 	if !said {
 		return ""
 	}

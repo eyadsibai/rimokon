@@ -1,6 +1,7 @@
 package discover
 
 import (
+	"bytes"
 	"context"
 	"net/netip"
 	"sync"
@@ -44,7 +45,7 @@ func namedAgain(ctx context.Context, name string, nets []Network, s sweep, is fu
 		}()
 		s.ofAll(ctx, nets, one)
 		<-named
-	}, nil, is)
+	}, nil, byHost(is))
 }
 
 // RokuAgain is SamsungAgain for a Roku.
@@ -60,7 +61,7 @@ func AndroidTVAgain(ctx context.Context, is func(ctx context.Context, host strin
 // lookAgain asks nets by s's multicast, and gives the first address that answered and that is says it is.
 // An answer that may (nil: any may) says no to doesn't count.
 func lookAgain(ctx context.Context, nets []Network, s sweep, may func(answer []byte) bool, is func(ctx context.Context, host string) bool) string {
-	return askThem(ctx, func(ctx context.Context, answered func(netip.Addr, []byte)) { s.ofAll(ctx, nets, answered) }, may, is)
+	return askThem(ctx, func(ctx context.Context, answered func(netip.Addr, []byte)) { s.ofAll(ctx, nets, answered) }, may, byHost(is))
 }
 
 // ofAll is run by multicast alone, for a command that waits for the answer.
@@ -74,8 +75,13 @@ func (s sweep) ofAll(ctx context.Context, nets []Network, answered func(from net
 	s.run(ctx, group, answered)
 }
 
+// byHost is is for askThem, which gives it the answer as well.
+func byHost(is func(ctx context.Context, host string) bool) func(context.Context, string, []byte) bool {
+	return func(ctx context.Context, host string, _ []byte) bool { return is(ctx, host) }
+}
+
 // askThem is lookAgain for the answers that search gives, one after another.
-func askThem(ctx context.Context, search func(context.Context, func(from netip.Addr, answer []byte)), may func(answer []byte) bool, is func(ctx context.Context, host string) bool) string {
+func askThem(ctx context.Context, search func(context.Context, func(from netip.Addr, answer []byte)), may func(answer []byte) bool, is func(ctx context.Context, host string, answer []byte) bool) string {
 	ctx, cancel := context.WithTimeout(ctx, againFor)
 	defer cancel()
 	var asking sync.WaitGroup
@@ -87,9 +93,10 @@ func askThem(ctx context.Context, search func(context.Context, func(from netip.A
 		}
 		asked[from] = true
 		asking.Add(1)
+		answer = bytes.Clone(answer)
 		go func() {
 			defer asking.Done()
-			if is(ctx, from.String()) {
+			if is(ctx, from.String(), answer) {
 				found <- from.String()
 				cancel()
 			}
@@ -108,6 +115,23 @@ func askThem(ctx context.Context, search func(context.Context, func(from netip.A
 // CastAgain is SamsungAgain for a Google Cast device, by mDNS.
 func CastAgain(ctx context.Context, is func(ctx context.Context, host string) bool) string {
 	return mdnsAgain(ctx, CastService, is)
+}
+
+// RendererAgain is SamsungAgain for a DLNA renderer. Its answer says where its description is, which is gets as
+// well: another question could take the TV as long as this whole search may.
+func RendererAgain(ctx context.Context, is func(ctx context.Context, host, description string) bool) string {
+	nets, err := Networks()
+	if err != nil {
+		return ""
+	}
+	return describedAgain(ctx, nets, ssdpFor(rendererType), is)
+}
+
+func describedAgain(ctx context.Context, nets []Network, s sweep, is func(ctx context.Context, host, description string) bool) string {
+	return askThem(ctx, func(ctx context.Context, answered func(netip.Addr, []byte)) { s.ofAll(ctx, nets, answered) }, locationRe.Match,
+		func(ctx context.Context, host string, answer []byte) bool {
+			return is(ctx, host, string(locationRe.FindSubmatch(answer)[1]))
+		})
 }
 
 // SpeakerAgain is SamsungAgain for a speaker that answers a search for this device type.
