@@ -202,7 +202,7 @@ var pages = []page{
 			"volume":  {"rimokon vol up", "Up and down a step at a time, and mute. `rimokon vol 20` works on a TV set with Fire OS: a stick doesn't know how loud the TV is that it's plugged into."},
 			"apps":    {"rimokon app netflix", "Open an app by its name. `rimokon apps --all` lists the ones it has."},
 			"type":    {"rimokon type 'the big race'", "Type into a search box that's open on the TV: unaccented letters, digits and signs."},
-			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the focus."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Its touchpad moves the focus."},
 			"cast":    {Text: "Play your files or web links on it. Rimokon casts to another TV instead."},
 			"playing": {"rimokon tv playing", "See what plays and where it is, in an app that says so, and jump in it with `rimokon tv seek`."}},
 		Problems: []say{
