@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -26,7 +27,7 @@ func TestTheWebsiteFollowsTheRelease(t *testing.T) {
 	// a job in release.yml: to publish pages it needs id-token, which only the one that signs the files has there.)
 	name, _, _ := strings.Cut(strings.TrimPrefix(ciPlanRead(t, ".github/workflows/release.yml"), "name: "), "\n")
 	ciWorkflowContains(t, "pages.yml", on, "  workflow_run:\n    workflows: ["+name+"]\n    types: [completed]\n")
-	ciWorkflowContains(t, "the website's job", "\n"+pages.jobs["deploy"], `
+	ciWorkflowContains(t, "the website's first job", "\n"+pages.jobs["check"], `
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
@@ -39,18 +40,38 @@ func TestTheWebsiteFollowsTheRelease(t *testing.T) {
 	}
 }
 
-// websiteStep is a step of the website's job: an action with what it's given, or a shell script.
+// The job that runs the release's code can only read. The one that may publish runs none: it takes what the
+// first one has packed, and only if that one has passed.
+func TestTheWebsitesDeployRunsNoCodeOfOurs(t *testing.T) {
+	pages := ciWorkflowRead(t, ".github/workflows/pages.yml")
+	if _, may, _ := strings.Cut(pages.head, "\npermissions:\n"); strings.TrimSpace(may) != "contents: read" {
+		t.Errorf("each job of pages.yml may %q, want only to read", may)
+	}
+	ciWorkflowExcludes(t, "the job that checks", pages.jobs["check"], "permissions:", "environment:")
+	ciWorkflowContains(t, "the job that publishes", "\n"+pages.jobs["deploy"], "\n    needs: check\n",
+		"\n    permissions:\n      pages: write\n      id-token: write\n    ", "\n      name: github-pages\n")
+	if len(pages.jobs) != 2 {
+		t.Errorf("pages.yml has %d jobs, want two", len(pages.jobs))
+	}
+	for _, s := range websiteSteps(t, "deploy") {
+		if action, _, _ := strings.Cut(s.uses, "@"); action != "actions/deploy-pages" || s.script != "" {
+			t.Errorf("the job that publishes has more than that: %+v", s)
+		}
+	}
+}
+
+// websiteStep is a step of one of the website's jobs: an action with what it's given, or a shell script.
 type websiteStep struct {
 	uses, when, dir, script string
 	id                      string
 	given                   map[string]string
 }
 
-func websiteSteps(t *testing.T) (steps []websiteStep) {
+func websiteSteps(t *testing.T, job string) (steps []websiteStep) {
 	t.Helper()
 	field := regexp.MustCompile(`(?m)^(?: {8})?(id|if|uses|working-directory): (.*)$`)
 	given := regexp.MustCompile(`(?m)^ {10}([A-Za-z_-]+): (.*)$`)
-	_, text, _ := strings.Cut("\n"+ciWorkflowRead(t, ".github/workflows/pages.yml").jobs["deploy"], "\n    steps:")
+	_, text, _ := strings.Cut("\n"+ciWorkflowRead(t, ".github/workflows/pages.yml").jobs[job], "\n    steps:")
 	for _, step := range strings.Split(text, "\n      - ")[1:] {
 		s := websiteStep{given: map[string]string{}}
 		settings, _, shell := strings.Cut(step, "        run: |\n")
@@ -68,11 +89,14 @@ func websiteSteps(t *testing.T) (steps []websiteStep) {
 	return steps
 }
 
-// The job's steps in their order, with folders for what GitHub would check out and stand-ins for gh and go. What
-// goes out has to have been checked in the newest release's own source.
+// Both jobs' steps in their order, with folders for what GitHub would check out and stand-ins for gh and go. What
+// goes out has to have been checked in the newest release's own source: in its tag's commit, as a branch can have
+// the tag's name.
 func TestWebsiteIsTheNewestReleases(t *testing.T) {
+	const commit = "0123456789012345678901234567890123456789"
 	for _, tc := range []struct {
 		name, newest, corrected string
+		noTag                   bool   // GitHub doesn't say which commit the tag is
 		has                     string // what the release's source has of the check
 		refused                 bool   // a command on it isn't the release's
 		checked, out            string
@@ -82,6 +106,7 @@ func TestWebsiteIsTheNewestReleases(t *testing.T) {
 		{name: "a correction with a command of the next release", newest: "v0.14.1", corrected: "site-fix", has: "TestExamplesWork", refused: true, checked: "site-fix's site by v0.14.1's program"},
 		{name: "a release from before the check", newest: "v0.13.0", corrected: "site-fix", has: "TestExamplesThatWouldNotWork"},
 		{name: "no answer about the newest release"},
+		{name: "no answer about its tag", newest: "v0.14.1", noTag: true, has: "TestExamplesWork"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			root, tools := t.TempDir(), packagingTools(t, "bash", "cat", "cp", "mkdir", "mv", "rm", "grep")
@@ -90,7 +115,14 @@ func TestWebsiteIsTheNewestReleases(t *testing.T) {
 				testFile(t, filepath.Join(tools, name), "#!"+filepath.Join(tools, "bash")+"\nset -eu\n"+script, 0700)
 			}
 			tool("sleep", "")
-			tool("gh", `[[ "$*" = "release view -R eyadsibai/rimokon --json tagName -q .tagName" && $GH_TOKEN = a-token && -n $NEWEST ]]; echo "$NEWEST"`)
+			// (as gh does, an error's answer is on stdout too)
+			tool("gh", `[[ $GH_TOKEN = a-token && -n $NEWEST ]]
+case "$*" in
+"release view -R eyadsibai/rimokon --json tagName -q .tagName") echo "$NEWEST";;
+"api repos/eyadsibai/rimokon/commits/refs/tags/$NEWEST --jq .sha") [[ $NO_TAG = false ]] || { echo '{"status":"422"}'; exit 1; }; echo `+commit+`;;
+*) exit 2;;
+esac`)
+			whose := map[string]string{commit: tc.newest, tc.corrected: tc.corrected}
 			values := map[string]string{"${{ github.token }}": "a-token", "${{ inputs.ref }}": tc.corrected}
 			files := func(dir string) map[string]string {
 				found := map[string]string{}
@@ -101,7 +133,7 @@ func TestWebsiteIsTheNewestReleases(t *testing.T) {
 				return found
 			}
 			var uploaded, out map[string]string
-			for _, s := range websiteSteps(t) {
+			for _, s := range append(websiteSteps(t, "check"), websiteSteps(t, "deploy")...) {
 				if s.when != "" && s.when != "inputs.ref != ''" {
 					t.Fatalf("a step runs if %s, which this test doesn't know", s.when)
 				}
@@ -118,7 +150,7 @@ func TestWebsiteIsTheNewestReleases(t *testing.T) {
 				action, _, _ := strings.Cut(s.uses, "@")
 				switch action {
 				case "": // a shell script
-					env := []string{"GITHUB_REPOSITORY=eyadsibai/rimokon", "GITHUB_OUTPUT=" + output, "NEWEST=" + tc.newest, "CHECKED=" + checked}
+					env := []string{"GITHUB_REPOSITORY=eyadsibai/rimokon", "GITHUB_OUTPUT=" + output, "NEWEST=" + tc.newest, "NO_TAG=" + strconv.FormatBool(tc.noTag), "CHECKED=" + checked}
 					for name, value := range s.given {
 						env = append(env, name+"="+value)
 					}
@@ -134,11 +166,15 @@ func TestWebsiteIsTheNewestReleases(t *testing.T) {
 					}
 				case "actions/checkout":
 					into := filepath.Join(root, s.given["path"])
-					if there, _ := os.ReadDir(into); s.given["ref"] == "" || len(there) > 0 {
-						t.Fatalf("checks out %q where there is %v already", s.given["ref"], there)
+					who := whose[s.given["ref"]]
+					if there, _ := os.ReadDir(into); who == "" || len(there) > 0 {
+						t.Fatalf("checks out %q, where there is %v already: want the tag's commit or the correction", s.given["ref"], there)
+					}
+					if s.given["persist-credentials"] != "false" {
+						t.Errorf("the token stays in the checkout of %s", who)
 					}
 					for name, text := range map[string]string{"site/index.html": "site", "site/tv/lg.html": "site", "assets/logo.svg": "site", "core/program": "program"} {
-						ciWorkflowWrite(t, into, name, s.given["ref"]+"'s "+text)
+						ciWorkflowWrite(t, into, name, who+"'s "+text)
 					}
 				case "actions/setup-go":
 					tool("go", `case "$*" in
@@ -146,7 +182,6 @@ func TestWebsiteIsTheNewestReleases(t *testing.T) {
 "test -run ^TestExamplesWork$ ./internal/cli") echo "$(cat ../site/index.html) by $(cat program)" > "$CHECKED"; exit `+map[bool]string{true: "1", false: "0"}[tc.refused]+`;;
 *) exit 2;;
 esac`)
-				case "actions/configure-pages":
 				case "actions/upload-pages-artifact":
 					uploaded = files(filepath.Join(root, s.given["path"]))
 				case "actions/deploy-pages":
