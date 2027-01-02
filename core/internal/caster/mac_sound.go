@@ -146,13 +146,15 @@ func withoutPath(err error) string {
 // length in 4 bytes, and as many bytes. After an "s" they're sound, after an "e" they say why there's none.
 func (m *macSound) receive(ctx context.Context, log func(level, line string), to chan<- []byte) error {
 	conn, err := m.start(ctx, log)
+	if err == nil {
+		defer conn.Close() // which ends Rimokon Sound too
+	}
 	if ctx.Err() != nil {
 		return io.EOF
 	}
 	if err != nil {
 		return m.fails("Rimokon Sound didn't start. Open the Rimokon app once and try again, or see: rimokon logs")
 	}
-	defer conn.Close() // which ends Rimokon Sound too
 	defer context.AfterFunc(ctx, func() { conn.Close() })()
 	defer time.AfterFunc(m.quiet, func() {
 		if !m.heard.Load() {

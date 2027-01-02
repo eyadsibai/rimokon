@@ -90,7 +90,7 @@ func aMac(t *testing.T, open string) (m *macSound, started func() (socket string
 	t.Helper()
 	cat, err := exec.LookPath("cat")
 	if err != nil {
-		t.Skip("no cat")
+		t.Fatal(err)
 	}
 	bin, _ := tools(t, map[string]string{"open": open, "ffmpeg": "exec '" + cat + "'"})
 	dir, err := os.MkdirTemp("", "mac") // short: a socket's path has a limit
@@ -229,30 +229,54 @@ func TestAMacThatPlaysNothing(t *testing.T) {
 // A cast that's stopped ends Rimokon Sound, whether it has connected by then or not.
 func TestAMacsSoundIsStopped(t *testing.T) {
 	stopped := errors.New("stopped")
-	for _, connects := range []bool{true, false} {
-		m, started, connect := aMac(t, "")
-		ctx, stop := context.WithCancelCause(t.Context())
-		ended := make(chan error, 1)
-		go func() {
-			_, err := m.conversion(Target{}).run(ctx, nil, io.Discard, 0, quietLog)
-			ended <- err
-		}()
-		if !connects {
-			started()
-			stop(stopped)
-		} else {
-			c := connect()
-			c.Write(part('s', []byte{1, 2, 3, 4}))
-			stop(stopped)
-			c.SetReadDeadline(time.Now().Add(20 * time.Second))
-			if _, err := c.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
-				t.Errorf("Rimokon Sound goes on: %v", err)
+	for when, connects := range map[string]bool{"while it's heard": true, "before it's there": false} {
+		t.Run(when, func(t *testing.T) {
+			m, started, connect := aMac(t, "")
+			ctx, stop := context.WithCancelCause(t.Context())
+			ended := make(chan error, 1)
+			go func() {
+				_, err := m.conversion(Target{}).run(ctx, nil, io.Discard, 0, quietLog)
+				ended <- err
+			}()
+			if connects {
+				c := connect()
+				c.Write(part('s', []byte{1, 2, 3, 4}))
+				stop(stopped)
+				isOver(t, c)
+			} else {
+				started()
+				stop(stopped)
 			}
-		}
-		if err := <-ended; err != stopped || m.why.Load() != nil {
-			t.Errorf("connected: %t, ended with %v, and %v", connects, err, m.why.Load())
-		}
-		m.cleared(t)
+			if err := <-ended; err != stopped || m.why.Load() != nil {
+				t.Errorf("ended with %v, and %v", err, m.why.Load())
+			}
+			m.cleared(t)
+		})
+	}
+}
+
+// isOver waits until this end of Rimokon Sound's is told that nobody listens any more: then it ends.
+func isOver(t *testing.T, c net.Conn) {
+	t.Helper()
+	c.SetReadDeadline(time.Now().Add(20 * time.Second))
+	if _, err := c.Read(make([]byte, 1)); err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
+		t.Errorf("Rimokon Sound goes on: %v", err)
+	}
+}
+
+// overByNow is a context that's over when it's asked, and hasn't told who waits for it yet.
+type overByNow struct{ context.Context }
+
+func (overByNow) Err() error { return context.Canceled }
+
+// So does a stop in the very moment that it connects.
+func TestAMacsSoundIsStoppedAsItConnects(t *testing.T) {
+	m, _, connect := aMac(t, "")
+	ended := make(chan error, 1)
+	go func() { ended <- m.receive(overByNow{t.Context()}, quietLog, nil) }()
+	isOver(t, connect())
+	if err := <-ended; err != io.EOF || m.why.Load() != nil {
+		t.Errorf("ended with %v, and %v", err, m.why.Load())
 	}
 }
 
