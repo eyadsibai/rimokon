@@ -20,12 +20,11 @@ import (
 )
 
 // The wireless screen's contract tests (contract/screen, screentv, screensetup) share this: a
-// scratch home with beam and tv-screen installed in it, on a pretend desktop. It was
+// scratch home with beam installed in it, on a pretend desktop. It was
 // tests/contract/screen_harness.py.
 //
-// beam-core does it (core/internal/screen). The tests run it as its users do, `beam screen ...`
-// and `tv-screen ...`, and check what it prints, its exit code, the files it leaves and what
-// became of the desktop. It was a bash script until 0.7, which
+// The tests run it as its users do, `beam screen ...`, and check what it prints, its exit code,
+// the files it leaves and what became of the desktop. It was a bash script until 0.7, which
 // tests/fixtures/screen/tv-screen-0.7.bash keeps: a screen either one started, the other must be
 // able to stop.
 //
@@ -40,7 +39,7 @@ import (
 // The waits between looks are a tenth of their length (BEAM_TEST_SCREEN_PACE; for the old bash
 // script, the home's `sleep`).
 
-// OtherTV is a config with a TV beam can't wake or open Moonlight on, so tv-screen leaves it
+// OtherTV is a config with a TV beam can't wake or open Moonlight on, so the screen leaves it
 // alone: for the desktop's half. 127.250.250.250 is this computer, and nothing answers there.
 var OtherTV = []string{"default = 'desk'", "tv.desk.kind = 'samsung'", "tv.desk.host = '127.250.250.250'"}
 
@@ -365,10 +364,10 @@ func (h *Home) Untouched(but func(st *State)) {
 
 // ---------- running ----------
 
-// Screen runs tv-screen with these arguments to its end.
+// Screen runs beam screen with these arguments to its end.
 func (h *Home) Screen(args ...string) *contract.Result {
 	h.t.Helper()
-	return h.Run("tv-screen", args...)
+	return h.Run("beam", append([]string{"screen"}, args...)...)
 }
 
 // Hold makes the next run of the desktop's that starts with call stay there, before its part
@@ -397,7 +396,7 @@ func (h *Home) hold(call, when string, until any) {
 	h.Set(func(st *State) { st.Hang = []any{call, when, until} })
 }
 
-// Interrupt starts name with these arguments (tv-screen, or beam), waits until it's where Hold
+// Interrupt starts name with these arguments, waits until it's where Hold
 // said, and sends the signal to its process group, as a terminal's Ctrl-C does (SIGKILL: what it
 // runs ends with it). What it printed, and its exit code as a shell says it: 143 after a
 // SIGTERM, whether it exits so or the signal ends it.
@@ -427,7 +426,7 @@ var Signals = []struct {
 }{{syscall.SIGINT, 130}, {syscall.SIGTERM, 143}, {syscall.SIGHUP, 129}}
 
 // Waits is what a command says that waited over two seconds for another to finish.
-const Waits = "tv-screen: waiting for another rimokon screen command to finish\n"
+const Waits = "beam: waiting for another rimokon screen command to finish\n"
 
 // InItsTurn is err without the line of a command that waited for another: on a busy computer a
 // shorter wait becomes one, and that's right to say (once: a second one stays).

@@ -45,7 +45,7 @@ func newLibrariesWith(t *testing.T, jf func(*testing.T) *server) *libraries {
 	l := &libraries{t: t, jf: jf(t), px: plex(t)}
 	l.h = contract.New(t).With("no_proxy=127.0.0.1", "NO_PROXY=127.0.0.1")
 	// These commands don't control a TV or a speaker. Record any unexpected device tool.
-	for _, tool := range []string{"lgtv", "samsungtv", "androidtv", "cectv", "cast", "dlna", "tv-screen", "sonos", "uv", "cec-client", "adb", "avahi-resolve"} {
+	for _, tool := range []string{"lgtv", "samsungtv", "androidtv", "cectv", "cast", "dlna", "sonos", "uv", "cec-client", "adb", "avahi-resolve"} {
 		l.h.Stub(tool, `echo "`+tool+`" >> "$HOME/device-runs"; exit 99`)
 	}
 	t.Cleanup(l.nothingLeaked)

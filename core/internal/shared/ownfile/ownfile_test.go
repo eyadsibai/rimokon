@@ -26,7 +26,6 @@ func TestPathIsThisProgramsFile(t *testing.T) {
 	}{
 		{"its own file", []string{own, started}, "rimokon", own},
 		{"its own file, as cast", []string{own, started}, "cast", own},
-		{"its own file, as tv-screen", []string{own, started}, "tv-screen", own},
 		{"its file gone in an upgrade", []string{gone, started}, "cast", started},
 		{"both gone", []string{gone, gone}, "cast", "rimokon"},
 		{"a unit test, which isn't the program", nil, "cast", "cast"},

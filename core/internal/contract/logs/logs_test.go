@@ -44,7 +44,7 @@ const logsUsage = "usage: rimokon logs [-n N] [-f] [--component NAME] [--level D
 var line = regexp.MustCompile(`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}\+0000 (\S+ \S+) \[\d+\] (.*)$`)
 
 // deviceTools are the programs a TV or a speaker is reached with: no command here runs one.
-var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
+var deviceTools = []string{"cast", "dlna", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
 // entry is the nth line of a log, at 10:mm:ss on 2026-12-11.
 func entry(n int, part, level, text string) string {

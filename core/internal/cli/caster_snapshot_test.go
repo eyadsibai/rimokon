@@ -163,7 +163,7 @@ func replaceTOMLOnRead(t *testing.T, first, later string) <-chan error {
 	return done
 }
 
-func TestScreenAliasUsesOneSettingsSnapshot(t *testing.T) {
+func TestTheScreenUsesOneSettingsSnapshot(t *testing.T) {
 	if !screenHere() {
 		t.Skip("wireless screen requires Linux")
 	}
@@ -176,12 +176,12 @@ func TestScreenAliasUsesOneSettingsSnapshot(t *testing.T) {
 	done := replaceTOMLOnRead(t, fmt.Sprintf(text, "127.0.0.9"), fmt.Sprintf(text, "127.0.0.8"))
 	var out, errs bytes.Buffer
 	b := &beam{stdout: &out, stderr: &errs}
-	code := b.screenCommand(context.Background(), []string{"--help"})
+	code := b.run(context.Background(), []string{"screen", "dance"})
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if code != 0 || errs.Len() != 0 || seen != "127.0.0.9" {
-		t.Errorf("screen alias selected %q, exit %d, stderr %q", seen, code, errs.String())
+	if code != 1 || !strings.Contains(errs.String(), "unknown command 'dance'") || seen != "127.0.0.9" {
+		t.Errorf("the screen selected %q, exit %d, stderr %q", seen, code, errs.String())
 	}
 }
 

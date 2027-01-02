@@ -1,6 +1,6 @@
-// Package ownfile runs this program again, as itself (rimokon) or as one of the programs inside it
-// (cast, tv-screen), from its own file. None of them has to be on the PATH: cast there is another
-// project's program, and rimokon can be another version.
+// Package ownfile runs this program again, as itself (rimokon) or as the caster inside it (cast), from its
+// own file. Neither has to be on the PATH: cast there is another project's program, and rimokon can be
+// another version.
 package ownfile
 
 import (
@@ -36,7 +36,7 @@ func Use(file string) {
 // Path is the file to run for name: this program's for one of its own, else name. An upgrade can take
 // both of this program's files away while it runs: then it's the PATH's rimokon.
 func Path(name string) string {
-	if !slices.Contains([]string{naming.New, "cast", "tv-screen"}, name) || files == nil {
+	if !slices.Contains([]string{naming.New, "cast"}, name) || files == nil {
 		return name
 	}
 	if os.Getenv(OnPathVariable) != "" {

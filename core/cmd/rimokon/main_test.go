@@ -2,7 +2,6 @@ package main
 
 import (
 	"os"
-	"runtime"
 	"testing"
 )
 
@@ -18,10 +17,6 @@ func TestDispatch(t *testing.T) {
 	t.Setenv("BEAM_NO_DISCOVERY", "1") // no LAN lookups, in this binary or what it runs
 	t.Setenv("XDG_RUNTIME_DIR", home+"/run")
 	t.Setenv("BEAM_SCRIPT", "")
-	screenCode := 0
-	if runtime.GOOS != "linux" {
-		screenCode = 1
-	}
 	cases := []struct {
 		argv []string
 		code int
@@ -36,7 +31,7 @@ func TestDispatch(t *testing.T) {
 		{[]string{"/x/cast", "--help"}, 0},
 		{[]string{"tvcommon", "slug", "A b"}, 127},
 		{[]string{"/x/beam", "--help"}, 0},
-		{[]string{"/x/tv-screen", "--help"}, screenCode},
+		{[]string{"/x/tv-screen", "--help"}, 127},
 	}
 	for _, c := range cases {
 		if got := run(c.argv); got != c.code {

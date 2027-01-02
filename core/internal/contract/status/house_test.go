@@ -9,10 +9,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
 // nothingSetUp is what beam status --json prints with nothing set up.
-const nothingSetUp = `{
+var nothingSetUp = `{
   "tv": {
     "id": "",
     "backend": "lg",
@@ -47,7 +49,7 @@ const nothingSetUp = `{
     "playback": "",
     "can_play_pause": false
   },
-  "screen": {},
+  "screen": ` + string(contract.InactiveScreenJSON()) + `,
   "setup": {
     "configured": false
   },
@@ -70,7 +72,6 @@ const nothingSetUp = `{
 func TestStatus_NothingSetUp(t *testing.T) {
 	// What the bar shows its Set up button for: it still answers, and exits 0
 	h := newHome(t)
-	h.Stub("tv-screen", "exit 1")
 	h.Beam("status", "--json").Want(0, nothingSetUp, "")
 }
 
@@ -80,7 +81,6 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 	h.scene("movie", "# Lights down\\, sound up\n# and more\ntv on\n")
 	h.scene("plain", "tv on\n")
 	h.mkdir(scenes + "/folder")
-	h.Stub("tv-screen", `[ "$*" = "status --json" ] && echo '{"active": true, "layout": "extend"}'`)
 	h.sim.Set(to{"volume": 7, "muted": true})
 	r := h.with("BEAM_SONOS_PORT=9").Beam("status", "--json") // nothing answers there
 	if r.Code != 0 || r.Err != "" {
@@ -110,7 +110,7 @@ func TestStatusOfAHouse_EverythingAtOnce(t *testing.T) {
 	speaker := map[string]any{"id": "arc", "kind": "sonos", "host": "127.0.0.1", "reachable": false, "volume": nil,
 		"muted": false, "playback": "", "can_play_pause": true}
 	want := map[string]any{
-		"speaker": speaker, "screen": map[string]any{"active": true, "layout": "extend"}, "setup": map[string]any{"configured": true},
+		"speaker": speaker, "screen": decode(t, string(contract.InactiveScreenJSON())), "setup": map[string]any{"configured": true},
 		"tvs": []any{row("living", "lg", h.host, "arc", true), row("box", "dlna", "127.0.0.40", "", false),
 			row("kitchen", "chromecast", "127.0.0.45", "", false)},
 		"speakers": []any{map[string]any{"id": "arc", "kind": "sonos", "host": "127.0.0.1", "current": true},

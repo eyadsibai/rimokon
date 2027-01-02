@@ -55,7 +55,7 @@ func newDoctorHome(t *testing.T) *docHome {
 // none of them, and the test fails if it did.
 func doctorTripwires(t *testing.T, h *contract.Home) {
 	t.Helper()
-	h.ForbidTools("cast", "dlna", "tv-screen", "sonos", "uv", "avahi-resolve")
+	h.ForbidTools("cast", "dlna", "sonos", "uv", "avahi-resolve")
 }
 
 // config is beam's config, these lines, HERE in them the home's address.

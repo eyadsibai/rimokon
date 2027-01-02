@@ -104,7 +104,7 @@ func TestMonitor_ALuaConfig(t *testing.T) {
 	}
 	h.Screen("off").Want(0, off, "")
 	h.Acts()
-	h.Screen("on", "--scale", "auto").Want(1, "", "tv-screen: --scale must be a number (like 2 or 1.5) with a Lua Hyprland config, "+
+	h.Screen("on", "--scale", "auto").Want(1, "", "beam: --scale must be a number (like 2 or 1.5) with a Lua Hyprland config, "+
 		"not 'auto'\n"+undoing(monitors))
 	h.Untouched(nil)
 	h.Set(func(st *desktop.State) { st.Lua = false })
@@ -114,10 +114,10 @@ func TestMonitor_ALuaConfig(t *testing.T) {
 func TestMonitor_WhatIsntAModeOrAPosition(t *testing.T) {
 	h := newHome(t)
 	for _, value := range []string{"4K; exec x", `3840x2160@60,mirror"`} {
-		h.Screen("on", "--mode", value).Want(1, "", "tv-screen: not a valid monitor name, mode or position: '"+value+"'\n"+undoing(monitors))
+		h.Screen("on", "--mode", value).Want(1, "", "beam: not a valid monitor name, mode or position: '"+value+"'\n"+undoing(monitors))
 		h.Untouched(nil) // the monitor was there by then: it's gone again
 	}
-	h.Screen("headless", "--pos", "left side").Want(1, "", "tv-screen: not a valid monitor name, mode or position: 'left side'\n"+
+	h.Screen("headless", "--pos", "left side").Want(1, "", "beam: not a valid monitor name, mode or position: 'left side'\n"+
 		undoingAs("couldn't add the virtual screen", monitors))
 	h.Untouched(nil)
 	noFiles(t, h)
@@ -126,7 +126,7 @@ func TestMonitor_WhatIsntAModeOrAPosition(t *testing.T) {
 func TestMonitor_ARuleHyprlandRefuses(t *testing.T) {
 	h := newHome(t)
 	h.Set(func(st *desktop.State) { st.RefuseRules = true })
-	h.Screen("on").Want(0, strings.Replace(extended, "3840x2160", "1920x1080", 1), "tv-screen: Hyprland refused the mode 3840x2160@60 for TV\n")
+	h.Screen("on").Want(0, strings.Replace(extended, "3840x2160", "1920x1080", 1), "beam: Hyprland refused the mode 3840x2160@60 for TV\n")
 	acts(t, h, create, start(h))
 }
 
@@ -138,7 +138,7 @@ func TestMonitor_SomethingElseSetsTheMode(t *testing.T) {
 	h.Reset(desktop.OtherTV...)
 	h.Set(func(st *desktop.State) { st.Profile = desktop.Profile{Times: 9, Size: "1920x1080"} }) // and again: left so, and said
 	h.Screen("on").Want(0, strings.Replace(extended, "3840x2160", "1920x1080", 1),
-		"tv-screen: TV runs at 1920x1080, not 3840x2160; something else (a monitor profile?) sets it\n")
+		"beam: TV runs at 1920x1080, not 3840x2160; something else (a monitor profile?) sets it\n")
 	acts(t, h, create, rule, rule, start(h))
 }
 
@@ -160,13 +160,13 @@ func TestMonitor_NoHyprland(t *testing.T) {
 	h := newHome(t)
 	h.Set(func(st *desktop.State) { st.Instances = nil })
 	for _, args := range [][]string{{"on"}, {"mirror"}} {
-		h.Screen(args...).Want(1, "", "tv-screen: can't reach Hyprland\n"+undoing())
+		h.Screen(args...).Want(1, "", "beam: can't reach Hyprland\n"+undoing())
 	}
-	h.Screen("headless").Want(1, "", "tv-screen: can't reach Hyprland\n"+undoingAs("couldn't add the virtual screen"))
+	h.Screen("headless").Want(1, "", "beam: can't reach Hyprland\n"+undoingAs("couldn't add the virtual screen"))
 	status(t, h, "screen:  off", offStatus)
 	os.Remove(h.Path("bin", "hyprctl"))
-	h.Screen("on").Want(1, "", "tv-screen: hyprctl not found (needs Hyprland)\n"+undoing())
-	h.Screen("headless").Want(1, "", "tv-screen: hyprctl not found (needs Hyprland)\n"+undoingAs("couldn't add the virtual screen"))
+	h.Screen("on").Want(1, "", "beam: hyprctl not found (needs Hyprland)\n"+undoing())
+	h.Screen("headless").Want(1, "", "beam: hyprctl not found (needs Hyprland)\n"+undoingAs("couldn't add the virtual screen"))
 	status(t, h, "screen:  off", offStatus)
 	h.Screen("off").Want(0, off, "")
 	acts(t, h)
@@ -175,8 +175,8 @@ func TestMonitor_NoHyprland(t *testing.T) {
 func TestMonitor_NoMonitorAppears(t *testing.T) {
 	h := newHome(t)
 	h.Set(func(st *desktop.State) { st.Create = "" })
-	h.Screen("on").Want(1, "", "tv-screen: Hyprland didn't create a headless output\n"+undoing())
-	h.Screen("headless").Want(1, "", "tv-screen: Hyprland didn't create a headless output\n"+
+	h.Screen("on").Want(1, "", "beam: Hyprland didn't create a headless output\n"+undoing())
+	h.Screen("headless").Want(1, "", "beam: Hyprland didn't create a headless output\n"+
 		undoingAs("couldn't add the virtual screen"))
 	h.Untouched(nil)
 }
@@ -218,7 +218,7 @@ func TestMonitor_OverSSHItFindsHyprland(t *testing.T) {
 	ssh.Screen("off").Want(0, off, "")
 	h.Untouched(nil)
 	h.Set(func(st *desktop.State) { st.Instances = []string{"sim-other"} }) // none answers
-	ssh.Screen("on").Want(1, "", "tv-screen: can't reach Hyprland\n"+undoing())
+	ssh.Screen("on").Want(1, "", "beam: can't reach Hyprland\n"+undoing())
 }
 
 func TestMonitor_OverSSHTheNewestHyprland(t *testing.T) {
@@ -306,7 +306,7 @@ func TestUsersSunshine_OneThatWontStartAgain(t *testing.T) {
 		st.StartFails = []string{users}
 	})
 	h.Screen("on").Want(0, extended, "")
-	h.Screen("off").Want(0, off, "tv-screen: couldn't start "+users+" again\n")
+	h.Screen("off").Want(0, off, "beam: couldn't start "+users+" again\n")
 	files(t, h, map[string]string{"user-sunshine": users + "\n"})
 	h.Set(func(st *desktop.State) { st.StartFails = nil })
 	h.Screen("off").Want(0, off, "") // the next off tries it again

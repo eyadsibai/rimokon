@@ -61,13 +61,10 @@ func (s *service) asked() (by []int, lines []string) {
 	return slices.Clone(s.askers), slices.Clone(s.lines)
 }
 
-// ownPrograms has the home's cast and tv-screen be Rimokon again, which newRemote forbids.
+// ownPrograms has the home's cast be Rimokon again, which newRemote forbids.
 func (w *remote) ownPrograms() {
 	w.t.Helper()
-	for _, name := range []string{"cast", "tv-screen"} {
-		must(w.t, os.Remove(w.Path("bin", name)))
-		must(w.t, os.Symlink(w.Path("install/bin", name), w.Path("bin", name)))
-	}
+	must(w.t, os.Remove(w.Path("bin/cast")))
 }
 
 // The page's server asks the caster and the presentation itself: it starts no program for

@@ -29,11 +29,11 @@ type sleepHome struct{ *home }
 func newSleep(t *testing.T) sleepHome {
 	h := sleepHome{newTV(t)}
 	h.config(others, "")
-	h.Stub("tv-screen", "echo '{}'")
 	h.mkdir("units")
 	h.Stub("systemd-run", `for a; do case "$a" in --unit=*) u="${a#--unit=}" ;; esac; done
 printf "%s\n" "$@" > '`+h.Path("units")+`/'"$u"`)
-	h.Stub("systemctl", `echo "$*" >> '`+h.Path("systemctl-runs")+`'`)
+	h.Stub("systemctl", `[ "$2" != is-active ] || exit 3
+echo "$*" >> '`+h.Path("systemctl-runs")+`'`)
 	return h
 }
 

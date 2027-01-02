@@ -148,9 +148,9 @@ func TestLG_ASwitchThatFailsOpensMoonlightAgain(t *testing.T) {
 	over := h.lgMoonlight(tv)
 	h.ok(extended+streaming, "", "on")
 	h.Set(func(st *desktop.State) { st.RunFails = 1 })
-	h.Screen("mirror").Want(1, streaming, "tv-screen: couldn't start Sunshine: "+desktop.RunFailed+"\n"+
-		"tv-screen: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
-		"tv-screen: the screen from before is on again; opening Moonlight on the TV again\n")
+	h.Screen("mirror").Want(1, streaming, "beam: couldn't start Sunshine: "+desktop.RunFailed+"\n"+
+		"beam: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
+		"beam: the screen from before is on again; opening Moonlight on the TV again\n")
 	h.ok(off, "", "off")
 	over()
 	h.wantApp("netflix")
@@ -163,9 +163,9 @@ func TestLG_ASwitchThatsStoppedSaysMoonlightWasClosed(t *testing.T) {
 	h.lgMoonlight(tv)
 	h.ok(extended+streaming, "", "on")
 	h.Hold("systemd-run", "before", 20)
-	h.Interrupt(syscall.SIGTERM, "tv-screen", "mirror").Want(143, "",
-		"tv-screen: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
-			"tv-screen: the screen from before is on again, but Moonlight was closed on the TV: rimokon screen on opens it\n")
+	h.Interrupt(syscall.SIGTERM, "beam", "screen", "mirror").Want(143, "",
+		"beam: couldn't start the wireless screen; putting back the screen from before and the sound\n"+
+			"beam: the screen from before is on again, but Moonlight was closed on the TV: rimokon screen on opens it\n")
 	h.wantApp("netflix") // not the Home screen
 	h.ok(extended+streaming, "", "on")
 }
@@ -178,7 +178,7 @@ func TestLG_StoppedWithATVThatStoppedAnswering(t *testing.T) {
 	over := h.lgMoonlight(tv)
 	h.ok(extended+streaming, "", "on")
 	h.Hold("systemd-run", "before", 20)
-	p := h.Program("tv-screen", "mirror")
+	p := h.Program("beam", "screen", "mirror")
 	h.Within(60*time.Second, "the desktop's part", func() bool {
 		_, err := os.Stat(filepath.Join(h.Desk, "hanging"))
 		return err == nil
@@ -256,7 +256,7 @@ func TestLG_OffWhileItWaitsForMoonlight(t *testing.T) {
 	h, tv := newLG(t)
 	h.paired()
 	tv.sim.Set(to{"power": "off"})
-	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("tv-screen", "on") // it waits 35 s for the TV
+	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("beam", "screen", "on") // it waits 35 s for the TV
 	h.startedUntil(extended+waiting, p)
 	h.ok(off, "", "off")
 	r := p.Wait()
@@ -273,7 +273,7 @@ func TestLG_OffWhileAudioTVWaitsForMoonlight(t *testing.T) {
 	h.paired()
 	tv.sim.Set(to{"power": "off"})
 	h.Screen("on", "--no-audio")
-	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("tv-screen", "audio", "tv")
+	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("beam", "screen", "audio", "tv")
 	h.startedUntil(waiting, p)
 	h.ok(off, "", "off") // (it would say that it waits)
 	if r := p.Wait(); r.Code != 0 {
@@ -373,7 +373,7 @@ func TestLG_SunshineIsntListening(t *testing.T) {
 	h, tv := newLG(t)
 	h.paired()
 	h.Set(func(st *desktop.State) { st.Listening = false })
-	h.ok(extended+notConnected, "tv-screen: Sunshine isn't listening yet (see: journalctl --user -u tv-sunshine)\n", "on")
+	h.ok(extended+notConnected, "beam: Sunshine isn't listening yet (see: journalctl --user -u tv-sunshine)\n", "on")
 	tv.wantLaunches(intoTheStream) // opened all the same
 }
 
@@ -397,7 +397,7 @@ func asleep(t *testing.T, power string) {
 	h.paired()
 	tv.sim.Set(to{"quick_start": true, "power": power})
 	h.lgMoonlight(tv)
-	p := h.Program("tv-screen", "on")
+	p := h.Program("beam", "screen", "on")
 	h.startedUntil(extended+waiting, p)
 	tv.sim.Set(to{"power": "Active"})
 	p.Wait().Want(0, extended+waiting+streaming, "")
@@ -422,7 +422,7 @@ func TestLG_StoppedWhileItWaitsForMoonlight(t *testing.T) {
 	// Sunshine runs by then, so nothing is undone: off is the way back
 	h, tv := newLG(t)
 	h.paired()
-	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("tv-screen", "on") // for 20 s
+	p := h.With("BEAM_TEST_SCREEN_PACE=1").Program("beam", "screen", "on") // for 20 s
 	h.Within(60*time.Second, "Moonlight", func() bool { return tv.showing() == lgMoonlight })
 	p.Signal(syscall.SIGTERM)
 	p.Wait().Want(-int(syscall.SIGTERM), extended, "")

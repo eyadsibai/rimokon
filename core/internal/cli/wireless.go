@@ -22,11 +22,10 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// beam screen, beam headless and the compatibility tv-screen command share the screen
-// implementation in internal/screen, settings, signals and the TV's end of the connection.
+// rimokon screen and rimokon headless: internal/screen, with the settings, the signals and the TV's end of
+// the connection.
 
 // screenForm says whether the words are beam screen or beam headless.
 func screenForm(words []string) bool {
@@ -45,76 +44,32 @@ func (b *beam) screenOn(ctx context.Context, words []string, tv *config.Dict) in
 	if words[0] == "headless" {
 		args = append([]string{"headless"}, args...)
 	}
-	return b.screen(ctx, args, tv, func(name string) string { return os.Getenv(name) })
+	return b.screen(ctx, args, tv)
 }
 
 func screenHere() bool { return runtime.GOOS == "linux" }
 
-// Screen runs the tv-screen compatibility command.
-func Screen(args []string) int {
-	b := &beam{executable: executablePath(), startedAs: invocationPath(), stdout: os.Stdout, stderr: os.Stderr}
-	code := b.screenCommand(context.Background(), args)
-	if errfile := os.Getenv("BEAM_ERRFILE"); code != 0 && errfile != "" && b.logErr != "" {
-		_ = config.WritePrivate(errfile, []byte(b.logErr+"\n"))
-	}
-	if b.endBy != 0 {
-		endBySignal(b.endBy)
-	}
-	return code
-}
-
-func (b *beam) screenCommand(ctx context.Context, args []string) int {
-	snapshot, err := config.ReadDispatchSettings()
-	if err != nil {
-		var notPlain config.NotPlain
-		if errors.As(err, &notPlain) {
-			fmt.Fprintf(b.stderr, "tv-screen: %s\n", err)
-			b.logErr = notPlain.ForLog()
-			return 2
-		}
-		return b.failed(err)
-	}
-	s := snapshot.Values
-	b.wantTV = os.Getenv("BEAM_TV")
-	tv, err := config.ResolveTV(b.wantTV, s)
-	if err != nil {
-		return b.screenDie(2, "beam", err)
-	}
-	name := ""
-	if tv != nil {
-		name = tv.Value("name")
-	}
-	os.Setenv("BEAM_TV", name) // for the programs it runs
-	// Drivers read this switch from the environment. Keep the screen alias's
-	// environment-over-settings precedence, including an explicit caller guard.
-	if guard := s.Value("BEAM_NO_DISCOVERY"); guard != "" && os.Getenv("BEAM_NO_DISCOVERY") == "" {
-		os.Setenv("BEAM_NO_DISCOVERY", guard)
-	}
-	return b.screen(ctx, args, tv, func(name string) string { return or(os.Getenv(name), s.Value(name)) })
-}
-
-func (b *beam) screenDie(code int, who string, err error) int {
+func (b *beam) screenDie(err error) int {
 	b.logErr = err.Error()
-	fmt.Fprintf(b.stderr, "%s: %v\n", who, textfmt.PrintableLines(fmt.Sprint(err)))
-	return code
+	return b.die(err.Error())
 }
 
-// screen runs beam screen <args> with the TV, and its settings as setting has them.
-func (b *beam) screen(ctx context.Context, args []string, tv *config.Dict, setting func(string) string) int {
+// screen runs beam screen <args> with the TV.
+func (b *beam) screen(ctx context.Context, args []string, tv *config.Dict) int {
 	if (len(args) == 0 || !slices.Contains([]string{"status", "off", "stop", "help", "-h", "--help"}, args[0])) && remoteTV(tv) {
-		return b.screenDie(1, naming.Command(), route.ErrMedia)
+		return b.screenDie(route.ErrMedia)
 	}
 	if !screenHere() {
-		return b.screenDie(1, naming.Command(), errors.New("rimokon screen needs Linux (Hyprland, Sunshine and Moonlight)"))
+		return b.screenDie(errors.New("rimokon screen needs Linux (Hyprland, Sunshine and Moonlight)"))
 	}
 	dir, err := screen.RuntimeDir()
 	if err != nil {
-		return b.screenDie(1, "tv-screen", err)
+		return b.screenDie(err)
 	}
 	if guided(args) {
-		return b.screenSetup(ctx, args[0], dir, tv, setting)
+		return b.screenSetup(ctx, args[0], dir, tv)
 	}
-	code, sig := b.runScreen(ctx, args, dir, tv, setting, false)
+	code, sig := b.runScreen(ctx, args, dir, tv, false)
 	return b.endedBy(sig, code)
 }
 
@@ -131,8 +86,8 @@ func (b *beam) endedBy(sig syscall.Signal, code int) int {
 
 // runScreen is screen for what internal/screen does, with dir its runtime folder: its exit
 // code, and the signal that ended it, if one did. pairing is an on to pair the TV.
-func (b *beam) runScreen(ctx context.Context, args []string, dir string, tv *config.Dict, setting func(string) string, pairing bool) (int, syscall.Signal) {
-	s := newScreen(dir, setting)
+func (b *beam) runScreen(ctx context.Context, args []string, dir string, tv *config.Dict, pairing bool) (int, syscall.Signal) {
+	s := newScreen(dir, os.Getenv)
 	s.TV, s.Web, s.Pairing, s.Out, s.Err = b.screenTV(tv), screen.OpenPage, pairing, b.stdout, b.stderr
 	s.InTheWay = func(ctx context.Context) (why []string) {
 		for _, c := range doctor.ScreenReach(ctx, tv) {
@@ -181,7 +136,7 @@ func (b *beam) screenTarget(name string) string {
 }
 
 // screenSetup is beam screen setup, or beam screen pair (internal/screensetup).
-func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dict, setting func(string) string) int {
+func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dict) int {
 	if what == "pair" {
 		if why := b.cantPair(tv); why != "" {
 			b.logErr = why
@@ -205,7 +160,7 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 			if pairing {
 				word = "on"
 			}
-			code, sig := b.runScreen(ctx, []string{word}, dir, tv, setting, pairing)
+			code, sig := b.runScreen(ctx, []string{word}, dir, tv, pairing)
 			if sig != 0 {
 				inner = sig
 				stop()
@@ -459,7 +414,7 @@ func (t androidScreen) Close(ctx context.Context) error {
 
 func (t androidScreen) adbFailed(err error) {
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !t.said.Swap(true) {
-		fmt.Fprintf(t.err, "tv-screen: couldn't reach Moonlight over the TV's network debugging: %v\n", err)
+		fmt.Fprintf(t.err, "%s: couldn't reach Moonlight over the TV's network debugging: %v\n", naming.Command(), err)
 	}
 }
 

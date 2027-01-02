@@ -49,7 +49,7 @@ const (
 
 // deviceTools are what a TV or a speaker is reached with: beam discover runs none (the
 // harness's own tripwires have the old TV tools).
-var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
+var deviceTools = []string{"cast", "dlna", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
 // home is a scratch home with beam installed and a lab of its own.
 type home struct {

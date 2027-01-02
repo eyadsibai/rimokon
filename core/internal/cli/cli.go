@@ -129,8 +129,7 @@ func executablePath() string {
 	return exe
 }
 
-// invocationPath keeps the user's stable beam entry (for example Homebrew's bin/beam).
-// The tv-screen entry uses the sibling one, by either name.
+// invocationPath keeps the user's stable entry (Homebrew's bin/rimokon, for example).
 func invocationPath() string {
 	path, err := exec.LookPath(os.Args[0])
 	if err != nil {
@@ -139,9 +138,6 @@ func invocationPath() string {
 	path, err = filepath.Abs(path)
 	if err != nil {
 		return ""
-	}
-	if filepath.Base(path) == "tv-screen" {
-		path = naming.Path(filepath.Dir(path))
 	}
 	return path
 }

@@ -12,7 +12,6 @@ import (
 func TestSpeakerOnlyStatus(t *testing.T) {
 	h := newSpeakers(t)
 	h.ConfigTOML(strings.Join(h.speakerLines(), "\n"))
-	h.Stub("tv-screen", `echo '{"unexpected":true}'`)
 	status := func(args ...string) statusJSON {
 		t.Helper()
 		r := h.Beam(append(args, "status", "--json")...)

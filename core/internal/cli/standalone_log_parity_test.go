@@ -84,12 +84,7 @@ func TestStandaloneStatusToleratesUnreachableDevicesWithoutErrorLog(t *testing.T
 	home := sandbox(t, "[tv.living]\nspeaker = 'den'\nkind = 'lg'\nhost = '::1'\n[speaker.den]\nport = 9\nkind = 'heos'\nhost = '127.0.0.1'\n")
 	t.Setenv("BEAM_LOG_DEBUG", "1")
 	t.Setenv("BEAM_ERRFILE", "")
-	bin := t.TempDir()
-	t.Setenv("PATH", bin)
-	t.Setenv("SEEN", filepath.Join(home, "seen"))
-	// Status's screen query must not see a private reason of either other
-	// job. Its own harmless reply must survive the failed device queries.
-	logCLIStub(t, bin, "tv-screen", "printf '%s' \"$BEAM_ERRFILE\" > \"$SEEN\"; printf '{\"screen\":true}\\n'")
+	t.Setenv("PATH", t.TempDir())
 	for _, args := range [][]string{{"status"}, {"status", "--json"}} {
 		r := runLogCLI(t, "", args...)
 		if r.code != 0 {
@@ -101,17 +96,14 @@ func TestStandaloneStatusToleratesUnreachableDevicesWithoutErrorLog(t *testing.T
 					Reachable bool
 					Volume    *int
 				}
-				Screen map[string]bool
+				Screen json.RawMessage
 			}
 			if err := json.Unmarshal([]byte(r.out), &status); err != nil {
 				t.Fatal(err)
 			}
-			if status.TV.Reachable || status.Speaker.Reachable || status.Speaker.Volume != nil || !status.Screen["screen"] {
+			if status.TV.Reachable || status.Speaker.Reachable || status.Speaker.Volume != nil || // the screen's own answer survives the devices' failures
+				screenHere() && !strings.Contains(string(status.Screen), `"active": false`) {
 				t.Fatalf("status did not keep the independent answers: %#v", status)
-			}
-			b, err := os.ReadFile(filepath.Join(home, "seen"))
-			if err != nil || len(b) != 0 {
-				t.Fatalf("screen query received an error-file argument: %v", err)
 			}
 		}
 	}

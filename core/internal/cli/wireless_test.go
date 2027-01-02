@@ -26,9 +26,9 @@ func screenTestDriver(prefix string, factory device.Factory) string {
 	return kind
 }
 
-// The standalone alias uses the saved discovery switch for the TV's drivers,
+// The screen uses the saved discovery switch for the TV's drivers,
 // while a caller's explicit switch still takes precedence.
-func TestTVScreenDiscoveryGuard(t *testing.T) {
+func TestTheScreensDiscoveryGuard(t *testing.T) {
 	if !screenHere() {
 		t.Skip("the wireless screen needs Linux")
 	}
@@ -60,12 +60,12 @@ func TestTVScreenDiscoveryGuard(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			// --help makes the fake driver but asks nothing of it, and runs no
+			// An unknown word makes the fake driver but asks nothing of it, and runs no
 			// desktop program. Only the constructor records its environment.
 			called, seen = false, ""
 			var out, errs bytes.Buffer
 			b := &beam{stdout: &out, stderr: &errs}
-			if code := b.screenCommand(context.Background(), []string{"--help"}); code != 0 || errs.Len() != 0 || out.Len() == 0 {
+			if code := b.run(context.Background(), []string{"screen", "dance"}); code != 1 || !strings.Contains(errs.String(), "unknown command 'dance'") || out.Len() != 0 {
 				t.Fatalf("exit %d, stdout %q, stderr %q", code, out.String(), errs.String())
 			}
 			if !called || seen != c.want {
@@ -164,7 +164,7 @@ func TestWhatTheScreenSaysOfAnAndroidTV(t *testing.T) {
 	tv := androidScreen{drivenTV{cfg: device.Config{Kind: kind}}, new(atomic.Bool), &said}
 	tv.Close(context.Background())
 	tv.Open(context.Background(), "X", 1)
-	if said.String() != "tv-screen: couldn't reach Moonlight over the TV's network debugging: unauthorized\n" {
+	if said.String() != "rimokon: couldn't reach Moonlight over the TV's network debugging: unauthorized\n" {
 		t.Errorf("it said %q", said.String())
 	}
 }

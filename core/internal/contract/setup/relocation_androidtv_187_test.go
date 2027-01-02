@@ -247,7 +247,6 @@ func TestRelocation187AnotherKeyAtTheSavedAddress(t *testing.T) {
 // Status is asked every few seconds, so it never looks. Another TV there sees no certificate either.
 func TestRelocation187AndroidStatusNeverSearches(t *testing.T) {
 	h := androidHome(t)
-	h.Stub("tv-screen", "exit 1")
 	devices := []contract.Device{h.other(atvOld), h.theDens(atvIP)}
 	for _, words := range [][]string{{"-t", "den", "status"}, {"-t", "den", "tv", "status"}, {"status", "--all"}, {"-t", "den", "status", "--json"}, {"tvs"}} {
 		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, words...)

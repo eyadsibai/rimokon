@@ -121,7 +121,7 @@ func TestAndroidTV_InterruptedBackgroundCloseIntentSurvives(t *testing.T) {
 	h, tv, over := atvOn(t, true)
 	over()
 	tv.adb(map[string]string{"hang": "1", "log": ""})
-	p := h.Program("tv-screen", "off")
+	p := h.Program("beam", "screen", "off")
 	h.Within(15*time.Second, "durable intent before ADB answers", func() bool {
 		pending, _ := filepath.Glob(filepath.Join(h.Runtime, "tv-close-pending-*"))
 		_, err := os.Stat(h.Path("adb", "log"))

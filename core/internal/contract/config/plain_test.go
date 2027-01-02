@@ -162,8 +162,7 @@ func TestSetup(t *testing.T) {
 	}
 }
 
-// beam screen and the installed tv-screen compatibility link both refuse the invalid
-// settings before touching the desktop.
+// The wireless screen refuses the invalid settings before touching the desktop.
 func TestTheScreen(t *testing.T) {
 	h := newSameHome(t)
 	for _, tool := range []string{"hyprctl", "pactl", "sunshine", "systemctl", "systemd-run"} {
@@ -173,21 +172,9 @@ func TestTheScreen(t *testing.T) {
 	why := h.Path(configFile) + ":6: invalid TOML settings\n"
 	for _, action := range []string{"on", "mirror", "off"} {
 		h.Beam("screen", action).Want(2, "", "beam: "+why)
-		h.Run("tv-screen", action).Want(2, "", "tv-screen: "+why)
 	}
 	if got := ran(t, h); got != "" {
 		t.Errorf("ran %q", got)
-	}
-}
-
-func TestTheScreenSettingsDiagnosticForTheLog(t *testing.T) {
-	h := newSameHome(t)
-	settle(t, h, "[screen]\nmode = $(echo fixturevalue)\n", nil)
-	said := h.Path("said")
-	h.With("BEAM_ERRFILE="+said).Run("tv-screen", "status").
-		Want(2, "", "tv-screen: "+h.Path(configFile)+":2: invalid TOML settings\n")
-	if got := read(t, h, "said"); got != "line 2 of config.toml is invalid TOML\n" {
-		t.Errorf("BEAM_ERRFILE has %q, want only the line number and problem", got)
 	}
 }
 
@@ -224,7 +211,7 @@ func TestARefusalsLineInTheLogHasNoValue(t *testing.T) {
 	const secret = "s3cretT0ken"
 	settle(t, h, "[environment]\nA = '"+secret+"'\nB = $A\n", nil)
 	var log string
-	for _, args := range [][]string{{"tvs"}, {"on"}, {"use", "a"}, {"library", "list"}, {"logs", "--debug-on"}, {"apps"}, {"videos"}, {"youtube", "search", "cats"}, {"cast", "pause"}, {"seek", "10"}, {"gui"}} {
+	for _, args := range [][]string{{"tvs"}, {"on"}, {"use", "a"}, {"library", "list"}, {"logs", "--debug-on"}, {"apps"}, {"videos"}, {"youtube", "search", "cats"}, {"cast", "pause"}, {"seek", "10"}, {"gui"}, {"screen", "status"}} {
 		r := h.Beam(args...)
 		if r.Code != 2 || !strings.Contains(r.Err, "invalid TOML settings") || strings.Contains(r.Err, secret) {
 			t.Errorf("beam %s: exit %d, %q", strings.Join(args, " "), r.Code, r.Err)

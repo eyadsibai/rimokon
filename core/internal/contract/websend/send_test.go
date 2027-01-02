@@ -69,7 +69,7 @@ func newWeb(t *testing.T) *web {
 	h := contract.New(t)
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.bedroom]\nkind = 'androidtv'\nhost = '127.0.0.31'\n")
 	h.Install("cast")
-	for _, tool := range []string{"lgtv", "samsungtv", "androidtv", "cectv", "dlna", "tv-screen", "chromecast"} {
+	for _, tool := range []string{"lgtv", "samsungtv", "androidtv", "cectv", "dlna", "chromecast"} {
 		h.Stub(tool, "echo "+tool+` >> "$HOME/unexpected"; exit 99`)
 	}
 	t.Cleanup(func() {

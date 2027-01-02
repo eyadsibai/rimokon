@@ -121,7 +121,7 @@ func TestOldAndNew_EachGoesOnWithTheOthers(t *testing.T) {
 func runtimeRefused(t *testing.T, h *desktop.Home, why string) {
 	t.Helper()
 	for _, arg := range []string{"on", "status", "off"} {
-		h.Screen(arg).Want(1, "", "tv-screen: won't use "+h.Runtime+": "+why+". Remove it, or set XDG_RUNTIME_DIR.\n")
+		h.Screen(arg).Want(1, "", "beam: won't use "+h.Runtime+": "+why+". Remove it, or set XDG_RUNTIME_DIR.\n")
 	}
 	if runs := h.Lines("runs"); len(runs) > 0 {
 		t.Errorf("the desktop was reached: %q", runs)
@@ -176,7 +176,7 @@ func TestRuntimeFolder_OneOthersCanRead(t *testing.T) {
 func TestRuntimeFolder_HelpNeedsItToo(t *testing.T) {
 	h := newHome(t)
 	h.File("run/tv-screen", "", 0o600)
-	h.Screen("help").Want(1, "", "tv-screen: won't use "+h.Runtime+": it isn't a folder of yours. Remove it, or set XDG_RUNTIME_DIR.\n")
+	h.Screen("help").Want(1, "", "beam: won't use "+h.Runtime+": it isn't a folder of yours. Remove it, or set XDG_RUNTIME_DIR.\n")
 }
 
 // ---------- beam screen pair --web: Sunshine's own page ----------

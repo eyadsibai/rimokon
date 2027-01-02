@@ -263,7 +263,6 @@ func TestRelocation187StatusLeavesADeviceThatIsntPaired(t *testing.T) {
 			box = "[tv.box]\nkind = 'chromecast'\nhost = '192.0.2.24'\n"
 		}
 		h, before := knownHome(t, k, box)
-		h.Stub("tv-screen", "exit 1")
 		devices := []contract.Device{k.device(knownOld, k.other), k.device(knownNew, k.id)}
 		for _, words := range [][]string{{"status"}, {"status", "--json"}, {"status", "--all"}} {
 			all := k.says(words...)

@@ -3,8 +3,11 @@
 package screen
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"syscall"
@@ -13,8 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract/desktop"
 )
 
-// rimokon status asks the screen itself; the answer is the one tv-screen gives it, which it
-// still starts when that's a program of someone else's (a script around it, here).
+// rimokon status asks the screen itself; the answer is the one of rimokon screen status --json.
 func TestStatus_TheScreenAskedInside(t *testing.T) {
 	t.Parallel()
 	states := []struct {
@@ -45,8 +47,14 @@ func TestStatus_TheScreenAskedInside(t *testing.T) {
 			if inside.Code != 0 || !strings.Contains(inside.Out, s.says) {
 				t.Fatalf("exit %d, stderr %q, and no %s in %s", inside.Code, inside.Err, s.says, inside.Out)
 			}
-			h.Stub("tv-screen", "exec '"+h.Path("own/tv-screen")+"' \"$@\"")
-			h.Beam("status", "--json").Want(0, inside.Out, inside.Err)
+			var status struct{ Screen any }
+			var alone any
+			if err := errors.Join(json.Unmarshal([]byte(inside.Out), &status), json.Unmarshal([]byte(h.Screen("status", "--json").Out), &alone)); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(status.Screen, alone) {
+				t.Errorf("status has %v, and the screen alone says %v", status.Screen, alone)
+			}
 		})
 	}
 }

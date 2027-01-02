@@ -43,7 +43,6 @@ func TestPressesNeverComeLate(t *testing.T) {
 			w.ConfigTOML("default='living'\n[tv.living]\nkind='" + kind + "'\nhost='" + host + "'\n")
 			w.Beam("tv", "pair")
 			w.Install("cast") // for its status, which has the page know the TV
-			w.Stub("tv-screen", "exit 1")
 			w.start(startWeb{})
 			w.status()
 			first := func(key string) {

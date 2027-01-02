@@ -63,7 +63,7 @@ const (
 
 // deviceTools are what a TV or a speaker is reached with: setup runs none (the harness's own
 // tripwires have the old TV tools). There's no cec-client at all: no HDMI-CEC here.
-var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "adb", "avahi-resolve"}
+var deviceTools = []string{"cast", "dlna", "sonos", "uv", "adb", "avahi-resolve"}
 
 // sim is a simulated TV, as a lab's device: sim lg|samsung|androidtv <address> [deny|timeout|shut],
 // or a device that isn't paired: sim chromecast|sonos|heos|musiccast <address> id=<its id>

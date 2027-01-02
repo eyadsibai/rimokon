@@ -1,9 +1,9 @@
-// Package screen is beam screen: the TV as a wireless second screen. Sunshine streams a
+// Package screen is rimokon screen: the TV as a wireless second screen. Sunshine streams a
 // monitor (a virtual one Hyprland makes, or the one in use) to Moonlight on the TV.
 //
-// It was the bash tv-screen, and what that left on disk it reads and writes as it did, so
-// that either can stop a screen the other started: the files in $XDG_RUNTIME_DIR/tv-screen,
-// Sunshine's tv-screen.conf and the systemd user unit tv-sunshine.
+// What it has on disk goes by the name it had as a program of its own, until v0.13.0: an update mustn't
+// lose a screen that's on. That's the files in $XDG_RUNTIME_DIR/tv-screen, Sunshine's tv-screen.conf and
+// the systemd user unit tv-sunshine.
 //
 // Every program it runs is behind a small interface (programs.go has the real ones), and so
 // is the TV (tv.go). Whatever changes the desktop before the screen is on goes on a list of
@@ -30,6 +30,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -206,7 +207,7 @@ func failf(format string, a ...any) error { return failure(fmt.Sprintf(format, a
 var errSaid = errors.New("said already")
 
 func (s *Screen) warn(format string, a ...any) {
-	fmt.Fprintf(s.Err, "tv-screen: "+format+"\n", a...)
+	fmt.Fprintf(s.Err, naming.Command()+": "+format+"\n", a...)
 }
 
 func (s *Screen) say(format string, a ...any) { fmt.Fprintf(s.Out, format+"\n", a...) }
@@ -286,10 +287,10 @@ func (s *Screen) Run(ctx context.Context, args []string) int {
 		}
 		err = s.status(ctx, len(args) > 0 && args[0] == "--json")
 	case "setup":
-		err = failure("usage: tv-screen setup") // (with no arguments it's internal/screensetup's)
+		err = failure("usage: rimokon screen setup") // (with no arguments it's internal/screensetup's)
 	case "pair":
 		if len(args) == 0 || args[0] != "--web" {
-			err = failure("usage: tv-screen pair [--web]")
+			err = failure("usage: rimokon screen pair [--web]")
 			break
 		}
 		if err = s.Web(ctx); err != nil {

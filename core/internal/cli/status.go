@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -28,7 +27,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
-	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -69,7 +67,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}()
 		go func() {
 			defer wg.Done()
-			onScreen = c.screenStatus(ctx)
+			onScreen = c.screenNow(ctx)
 		}()
 	}
 	go func() {
@@ -317,32 +315,11 @@ func valueOrNull(d *config.Dict, k string) any {
 	return nil
 }
 
-// screenStatus is `tv-screen status --json`, or {} when it can't say. This program says it
-// itself; only a contract test's stand-in is started.
-func (c *command) screenStatus(ctx context.Context) any {
-	path, err := exec.LookPath(ownfile.Path("tv-screen"))
-	if err != nil {
-		return py.NewObject()
-	}
-	if c.isThisProgram(path) {
-		return c.screenNow(ctx)
-	}
-	out, err := exec.Command(path, "status", "--json").Output()
-	if err != nil || strings.TrimSpace(string(out)) == "" {
-		return py.NewObject()
-	}
-	v, err := py.Load(out)
-	if err != nil {
-		return py.NewObject()
-	}
-	return v
-}
-
 // lookAtScreen is what the screen's own package says of it (a var for tests).
 var lookAtScreen = func(ctx context.Context, s *screen.Screen) screen.Status { return s.Now(ctx) }
 
-// screenNow is what tv-screen status --json says of the screen, from inside. Something wrong
-// there costs its part of the answer, as it did as a program of its own, not the rest.
+// screenNow is what rimokon screen status --json says, or {} when it can't say. Something wrong there
+// costs its part of the answer, not the rest.
 func (c *command) screenNow(ctx context.Context) (says any) {
 	defer func() {
 		if recover() != nil {

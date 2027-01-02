@@ -118,7 +118,6 @@ func TestRelocation187FollowsTheSavedSamsung(t *testing.T) {
 // Status is asked every few seconds, so it never looks; it says what to do instead.
 func TestRelocation187StatusNeverSearches(t *testing.T) {
 	h, before := samsungHome(t)
-	h.Stub("tv-screen", "exit 1")
 	devices := []contract.Device{anotherSamsung(samsungOld), moved()}
 	for _, words := range [][]string{{"-t", "den", "status"}, {"-t", "den", "tv", "status"}, {"status", "--all"}, {"-t", "den", "status", "--json"}, {"tvs"}} {
 		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, words...)

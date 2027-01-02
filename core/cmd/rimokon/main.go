@@ -25,8 +25,6 @@ var tools = map[string]func(args []string) int{
 	// By either name; as beam it says on a terminal that it has another now (naming.Start)
 	naming.New: cli.Main,
 	naming.Old: cli.Main,
-	// The wireless screen remains available under its public name.
-	"tv-screen": cli.Screen,
 }
 
 func names() string {

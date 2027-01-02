@@ -19,7 +19,6 @@ func TestCallsDontPair(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Pairing: "deny"})
 	})
 	f.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + sim.Host() + "'\n")
-	f.Stub("tv-screen", "exit 1")
 	c := f.launch(f.Home)
 	c.call("status", nil)
 	said := content(t, c.call("volume", object{"action": "up"}))

@@ -57,7 +57,6 @@ var lines = []string{
 	"beam tv nosuch",
 	"beam cast status",
 	"beam cast status --json",
-	"tv-screen status",
 	"beam --complete tvs",
 	"beam tv off --in 45m",
 	"beam tv off --cancel",

@@ -448,7 +448,6 @@ func newEmulator(t *testing.T) *emulator {
 	for _, name := range []string{"cast", "dlna"} {
 		must(t, os.Symlink("beam", filepath.Join(bin, name)))
 	}
-	must(t, os.WriteFile(filepath.Join(bin, "tv-screen"), []byte("#!/bin/sh\necho '{}'\n"), 0o700))
 	e.beamEnv = []string{"HOME=" + e.home, "PATH=" + bin, "BEAM_NO_DISCOVERY=1", "LANG=C.UTF-8",
 		"XDG_CONFIG_HOME=" + filepath.Join(e.home, "config"), "XDG_STATE_HOME=" + filepath.Join(e.home, "state"),
 		"XDG_CACHE_HOME=" + filepath.Join(e.home, "cache"), "XDG_DATA_HOME=" + filepath.Join(e.home, "data"),

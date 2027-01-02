@@ -69,7 +69,7 @@ const (
 )
 
 // deviceTools are what a TV or a speaker is reached with: none of these commands runs one.
-var deviceTools = []string{"lgtv", "samsungtv", "androidtv", "cectv", "cast", "dlna", "tv-screen", "sonos", "uv",
+var deviceTools = []string{"lgtv", "samsungtv", "androidtv", "cectv", "cast", "dlna", "sonos", "uv",
 	"cec-client", "adb", "avahi-resolve"}
 
 // home is a scratch home with beam installed, with the device tools replaced by tripwires.

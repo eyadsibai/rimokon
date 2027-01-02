@@ -14,7 +14,7 @@ func TestScreen_MissingSunshine(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'androidtv'\nhost = '127.0.0.1'\n")
 	h.Stub("hyprctl", "exit 99")
 	h.Stub("systemctl", "exit 1")
-	want := regexp.MustCompile(`(?i)^tv-screen: sunshine isn't installed\. [^\n]*sunshine[^\n]*\n$`)
+	want := regexp.MustCompile(`(?i)^(?:beam|rimokon): sunshine isn't installed\. [^\n]*sunshine[^\n]*\n$`)
 	for _, r := range []*contract.Result{h.Script("rimokon screen on").Wait(), h.Beam("screen", "mirror")} {
 		if r.Code != 1 || r.Out != "" || !want.MatchString(r.Err) {
 			t.Errorf("missing Sunshine: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
