@@ -156,6 +156,12 @@ func TestMoveTheFilmToOtherApps(t *testing.T) {
 			p.bedroom.player.Say("/player/playback/playMedia", sim.Fault{After: 6 * time.Second, Times: 1})
 		}, nil, []string{"pause"}},
 		"its server saves late": {func(p *pair) { p.attic.SavesLate(20 * time.Second) }, nil, []string{"pause"}},
+		"it still says that it couldn't play the film before": {func(p *pair) {
+			p.bedroom.player.Opens()
+			p.bedroom.set(map[string]any{"app": plexOnLG, "clear": true})
+			p.bedroom.player.Failed(p.attic, "7")
+			p.bedroom.player.SaysItLate(time.Second)
+		}, nil, []string{"pause"}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			p := newPair(t)
