@@ -514,6 +514,18 @@ func TestVolume(t *testing.T) {
 			}
 		})
 	}
+	t.Run("muted there, by the person", func(t *testing.T) { // it stays so, and that's said at once
+		w := newWorld(t, bluez.Options{Devices: with(func(d *bluez.Device) { d.Paired, d.Connected = true, true })})
+		w.sound.Run("set-default-sink", soundserver.Speakers)
+		w.sound.Run("set-sink-mute", output1, "1")
+		r := w.start(Plan{Name: "JBL Go 3"})
+		contains(t, w.step(Playing).Message, "muted")
+		r.End()
+		w.ends(r)
+		if o, _ := w.sound.Output(output1); !o.Muted {
+			t.Error("at the end it isn't muted any more")
+		}
+	})
 	t.Run("the device turns itself up", func(t *testing.T) {
 		w := newWorld(t, bluez.Options{Devices: with(paired)})
 		var up bool // once, right after its volume was set
@@ -577,6 +589,75 @@ func TestVolume(t *testing.T) {
 			t.Errorf("it was at %d %% there", loud)
 		}
 		w.asItWas()
+	})
+}
+
+// A device may take minutes: somebody has to switch it on first, or allow this computer there. What the person does
+// to this computer's sound meanwhile counts, and not how it was when they asked.
+func TestWhatChangesMeanwhile(t *testing.T) {
+	usb := soundserver.Output{Name: "usb", Priority: 1, Volume: 50}
+	for name, x := range map[string]struct {
+		usb     bool // it's the output that they have, until they change it
+		change  func(*soundserver.Server)
+		loudest int    // on the device
+		after   string // what has the sound at the end
+	}{
+		"turned down":    {false, func(s *soundserver.Server) { s.Turn(soundserver.Speakers, 20) }, 20, soundserver.Speakers},
+		"muted":          {false, func(s *soundserver.Server) { s.Run("set-sink-mute", soundserver.Speakers, "1") }, 0, soundserver.Speakers},
+		"another output": {false, func(s *soundserver.Server) { s.Plug(usb); s.Run("set-default-sink", "usb") }, 50, "usb"},
+		"unplugged":      {true, func(s *soundserver.Server) { s.Unplug("usb") }, 60, soundserver.Speakers},
+	} {
+		waits := map[string]func(*testing.T, *bluez.Device) (Step, func()){
+			"while it's looked for": func(_ *testing.T, d *bluez.Device) (Step, func()) {
+				var on atomic.Bool
+				d.Open = on.Load
+				return Looking, func() { on.Store(true) }
+			},
+			"while it pairs": func(_ *testing.T, d *bluez.Device) (Step, func()) {
+				allowed := make(chan struct{})
+				d.PairWaits = allowed
+				return Pairing, func() { close(allowed) }
+			},
+		}
+		for when, wait := range waits {
+			t.Run(name+" "+when, func(t *testing.T) {
+				var step Step
+				var comes func()
+				w := newWorld(t, bluez.Options{Devices: with(func(d *bluez.Device) { step, comes = wait(t, d) })})
+				if x.usb {
+					w.sound.Plug(usb)
+					w.sound.Run("set-default-sink", "usb")
+				}
+				r := w.start(Plan{Name: "JBL Go 3"})
+				w.step(step)
+				x.change(w.sound)
+				comes()
+				if s := w.until("playing", func(s State) bool { return s.Step == Playing || s.Step == Ended }); s.Step == Ended {
+					t.Fatalf("it ended: %v", s.Err)
+				}
+				if got := w.sound.State().Loudest[output1]; got != x.loudest {
+					t.Errorf("it was at %d %% there, and not at %d %%", got, x.loudest)
+				}
+				r.End()
+				if why := w.ends(r); why != "" {
+					t.Error(why)
+				}
+				if s := w.sound.State(); s.Default != x.after || s.Streams[soundserver.Player] != x.after {
+					t.Errorf("the sound goes to %s, the player to %s", s.Default, s.Streams[soundserver.Player])
+				}
+			})
+		}
+	}
+	t.Run("no output is left", func(t *testing.T) { // the last one's volume still counts
+		var on atomic.Bool
+		w := newWorld(t, bluez.Options{Devices: with(func(d *bluez.Device) { d.Open = on.Load })})
+		w.start(Plan{Name: "JBL Go 3"})
+		w.step(Looking)
+		w.sound.Unplug(soundserver.Speakers)
+		on.Store(true)
+		if s := w.until("playing", func(s State) bool { return s.Step == Playing || s.Step == Ended }); s.Volume != 60 || s.Err != nil {
+			t.Errorf("it's %+v", s)
+		}
 	})
 }
 

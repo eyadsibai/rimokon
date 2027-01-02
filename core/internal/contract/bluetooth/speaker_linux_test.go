@@ -132,6 +132,18 @@ func TestTheSpeakerDoesnt(t *testing.T) {
 	}
 }
 
+// A name may have anything in it. It's shown on one line, and a terminal doesn't get the codes in it, nor does a remote.
+func TestANameWithTerminalCodes(t *testing.T) {
+	d := newDesk(t)
+	const shown = "No]0;mine such speaker"
+	const why = "no Bluetooth device called \"" + shown + "\" answered. Switch it on near this computer, put it into pairing mode, and try again"
+	d.Beam(over("No\x1b]0;mine\x07\nsuch \u202espeaker")...).Want(1, "Looking for "+shown+" over Bluetooth. Put it into pairing mode now, if it isn't\n", prefix+why+"\n")
+	d.cast("status").Want(0, "error  ("+why+")\n▶  1. This computer's sound\n", "")
+	if to, _ := d.state()["bluetooth"].(object); to["name"] != shown {
+		t.Errorf("the remotes get %q", to["name"])
+	}
+}
+
 // A new Bluetooth output often comes at full volume. It starts no louder than this computer was, nor than the
 // lowest limit in the settings, and is muted if this computer was. Turned down it stays so.
 func TestHowLoud(t *testing.T) {
@@ -234,6 +246,12 @@ func TestWhatThePersonDid(t *testing.T) {
 		d.until("that to be said", func(st object) bool {
 			return st["message"] == "Another sound output was chosen on this computer. JBL Go 3 stays connected until you end it"
 		})
+		// Asked again, it has the sound again, and gives it back to what the person chose
+		d.plays(over("JBL Go 3")...)
+		if s := d.sound.State(); s.Default != onJBL || s.Streams[soundserver.Player] != onJBL {
+			t.Errorf("asked again, the sound goes to %s, the player to %s", s.Default, s.Streams[soundserver.Player])
+		}
+		d.quiet(60)
 		d.cast("stop").Want(0, "", "")
 		if s := d.sound.State(); s.Default != "headset" || d.blue.Device(jbl).Linked {
 			t.Errorf("the sound goes to %s, connected: %v", s.Default, d.blue.Device(jbl).Linked)

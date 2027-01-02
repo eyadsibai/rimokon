@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net"
+	"os"
 	"strings"
 	"syscall"
 	"testing"
@@ -66,6 +67,30 @@ func TestAKilledService(t *testing.T) {
 			d.asItWas()
 		})
 	}
+}
+
+// The next service may not be able to either: the sound server is being restarted, say. Then that's said too, and the
+// next stop does it, and doesn't only say how it went before.
+func TestAKilledServicesSoundStaysAway(t *testing.T) {
+	d := newDesk(t, speaker(paired, func(s *bluez.Device) { s.Connected = true }))
+	d.sound.Run("set-default-sink", soundserver.Speakers)
+	d.plays(over("JBL Go 3")...)
+	d.kill()
+	d.sound.Refuse("set-default-sink", true)
+	d.cast("clear").Want(0, "", "")
+	d.Until("the log to say that it couldn't", func() bool {
+		log, _ := os.ReadFile(d.Path("state/rimokon/rimokon.log"))
+		return strings.Contains(string(log), "couldn't put this computer's sound back")
+	})
+	d.cast("status").Want(0, "nothing queued\n", prefix+"this computer's sound may still go to JBL Go 3, as Rimokon was ended before it could put it back. To put it back: rimokon cast stop\n")
+	d.cast("stop").Want(1, "", prefix+"this computer's sound may still go to \"JBL Go 3\": the sound server didn't take the output from before (pactl). Try again with: rimokon cast stop\n")
+	d.sound.Refuse("set-default-sink", false)
+	d.cast("stop").Want(0, "", "")
+	if now := d.sound.State().Default; now != soundserver.Speakers {
+		t.Errorf("the sound goes to %s", now)
+	}
+	d.cast("status").Want(0, "nothing queued\n", "")
+	d.noNames()
 }
 
 // Before this computer sleeps its sound is here again: nobody hears it from a speaker that was forgotten when

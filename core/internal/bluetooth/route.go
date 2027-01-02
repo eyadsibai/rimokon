@@ -13,12 +13,12 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Plan is what a person asked for.
@@ -63,11 +63,12 @@ const (
 
 // State is a route as it is now.
 type State struct {
-	Step    Step
-	Device  string // its name, once it's known
-	Volume  int    // percent, once it plays there
-	Message string // what a person has to do or to know; "" when it just plays
-	Err     error  // why it ended by itself
+	Step      Step
+	Device    string // its name, once it's known
+	Volume    int    // percent, once it plays there
+	Elsewhere bool   // somebody has chosen another output since
+	Message   string // what a person has to do or to know; "" when it just plays
+	Err       error  // why it ended by itself
 }
 
 // Route is this computer's sound on its way to one device.
@@ -82,6 +83,7 @@ type Route struct {
 
 	// What only the route's own goroutine uses
 	note  note
+	old   before // this computer's sound as it was last, without the device
 	letGo func() // the lock that the computer's sleep waits for
 
 	mu    sync.Mutex
@@ -111,7 +113,7 @@ func Start(plan Plan, sound Sound, file string, tell func(State)) *Route {
 func start(plan Plan, sound Sound, file string, tell func(State), p pace) *Route {
 	ctx, stop := context.WithCancelCause(context.Background())
 	r := &Route{plan: plan, sound: sound, file: file, pace: p, tell: tell, stop: stop, done: make(chan struct{}), letGo: func() {}}
-	r.state = State{Step: Opening, Device: plan.Name}
+	r.state = State{Step: Opening, Device: textfmt.Printable(plan.Name)}
 	go r.run(ctx)
 	return r
 }
@@ -198,7 +200,7 @@ func (r *Route) play(ctx context.Context) error {
 		return err
 	}
 	r.letGo = holdSleep()
-	r.note = note{Boot: bootID(), Before: old.sink}
+	r.note, r.old = note{Boot: bootID(), Before: old.sink}, old
 	name, err := r.prepare(ctx)
 	if err != nil {
 		return err
@@ -211,7 +213,7 @@ func (r *Route) play(ctx context.Context) error {
 	if err := r.link(ctx, radio, d); err != nil {
 		return err
 	}
-	now, err := r.switchTo(ctx, radio, d, old)
+	now, err := r.switchTo(ctx, radio, d)
 	if err != nil {
 		return err
 	}
@@ -238,7 +240,7 @@ func (r *Route) came(now *there, index string, most int) {
 // plays is the state once the sound goes to the device.
 func (r *Route) plays(now there) {
 	r.is(func(s *State) {
-		s.Step, s.Volume, s.Message = Playing, now.percent, ""
+		s.Step, s.Volume, s.Elsewhere, s.Message = Playing, now.percent, now.elsewhere, ""
 		switch {
 		case now.elsewhere:
 			s.Message = "another sound output was chosen on this computer. " + s.Device + " stays connected until you end it"
@@ -257,7 +259,7 @@ func (r *Route) already(ctx context.Context, radio *radio, sink string) error {
 	if err != nil {
 		return err
 	}
-	at := slices.IndexFunc(all, func(d device) bool { return strings.Contains(digits(sink), digits(d.address)) })
+	at := slices.IndexFunc(all, func(d device) bool { return isOutput(sink, d.address) })
 	if at < 0 {
 		return nil
 	}
@@ -322,6 +324,7 @@ func (r *Route) turnOn(ctx context.Context, tv TV) error {
 }
 
 func (r *Route) lookingFor(name string) string {
+	name = textfmt.Printable(name)
 	if r.plan.TV != nil {
 		return "looking for " + name + " over Bluetooth"
 	}
@@ -343,11 +346,8 @@ func (r *Route) link(ctx context.Context, radio *radio, d device) error {
 	if r.plan.TV == nil && d.mayNot() {
 		return errNoSpeaker(d)
 	}
-	// From here on a connection may put the new output before the others. It mustn't play before its volume is right
-	if r.note.Before != "" {
-		if err := r.sound.SetDefault(ctx, r.note.Before); err != nil {
-			return errors.New("the sound server didn't keep its default output (pactl)")
-		}
+	if err := r.stay(ctx, d); err != nil {
+		return err
 	}
 	if !d.paired {
 		r.say(Pairing, "pairing with "+d.shown()+". If it asks, allow this computer there", nil)
@@ -355,6 +355,9 @@ func (r *Route) link(ctx context.Context, radio *radio, d device) error {
 			return err
 		}
 		if err := radio.pair(ctx, d, r.pace); err != nil {
+			return err
+		}
+		if err := r.stay(ctx, d); err != nil {
 			return err
 		}
 	}
@@ -385,19 +388,45 @@ func (r *Route) link(ctx context.Context, radio *radio, d device) error {
 	return radio.connect(ctx, d, r.pace)
 }
 
+// stay has this computer's sound stay where it goes by now. A connection may put the device's output before the
+// others, and it mustn't play before its volume is right.
+func (r *Route) stay(ctx context.Context, d device) error {
+	here, err := r.lookAgain(ctx, d)
+	if !here {
+		return err
+	}
+	if err := r.sound.SetDefault(ctx, r.old.sink); err != nil {
+		return errors.New("the sound server didn't keep its default output (pactl)")
+	}
+	return nil
+}
+
+// lookAgain is for what the person has changed since the last look: a device may take minutes to come. here is
+// false when the sound goes to that device already, or nowhere.
+func (r *Route) lookAgain(ctx context.Context, d device) (here bool, err error) {
+	now, err := soundNow(ctx, r.sound)
+	if err != nil || now.sink == "" || isOutput(now.sink, d.address) {
+		return false, err
+	}
+	r.old, r.note.Before = now, now.sink
+	return true, nil
+}
+
 // switchTo has the sound go to the connected device, no louder than it was and may be.
-func (r *Route) switchTo(ctx context.Context, radio *radio, d device, old before) (now there, err error) {
+func (r *Route) switchTo(ctx context.Context, radio *radio, d device) (now there, err error) {
 	out, err := r.awaitOutput(ctx, radio, d)
 	if err != nil {
 		return now, err
 	}
-	now.muted = old.muted
-	most := math.MaxInt
+	if _, err := r.lookAgain(ctx, d); err != nil {
+		return now, err
+	}
+	old, most := r.old, math.MaxInt
 	if old.sink != "" {
 		most = old.percent
 	}
 	most = r.loudest(most)
-	if now.percent, err = r.give(ctx, out.Name, old.sink, most, old.muted); err != nil && radio.gone(ctx, d) {
+	if now.percent, now.muted, err = r.give(ctx, out.Name, old.sink, most, old.muted); err != nil && radio.gone(ctx, d) {
 		err = errWentAway(d)
 	}
 	r.came(&now, out.Index, most)
@@ -415,32 +444,33 @@ func (r *Route) loudest(most int) int {
 }
 
 // give makes the device's output the default one, and moves there what plays on the one before: once it's no
-// louder than most, and muted if this computer is.
-func (r *Route) give(ctx context.Context, sink, from string, most int, muted bool) (percent int, err error) {
+// louder than most, and muted if this computer is. One that the person has muted there stays so: silent says it.
+func (r *Route) give(ctx context.Context, sink, from string, most int, muted bool) (percent int, silent bool, err error) {
 	if _, err = quiet(ctx, r.sound, sink, most); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	// A device may tell its own volume right after it has connected
 	if percent, err = r.settled(ctx, sink, most); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	is, err := r.sound.Muted(ctx, sink)
 	if err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	mute := muted && !is
 	if err := r.save(func(n *note) { n.Taken, n.Muted = true, n.Muted || mute }); err != nil {
-		return 0, err
+		return 0, false, err
 	}
 	if mute {
 		if err := r.sound.Mute(ctx, sink, true); err != nil {
-			return 0, err
+			return 0, false, err
 		}
 	}
 	if err := take(ctx, r.sound, sink, from); err != nil {
-		return 0, err
+		return 0, false, err
 	}
-	return r.settled(ctx, sink, most) // or once it has something to play
+	percent, err = r.settled(ctx, sink, most) // or once it has something to play
+	return percent, muted || is, err
 }
 
 // settled looks at the volume again a moment later.
@@ -563,12 +593,12 @@ func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last ther
 		if err != nil {
 			continue
 		}
-		var percent int
+		percent, silent := 0, last.muted
 		most := r.loudest(last.percent)
 		if last.elsewhere = last.elsewhere || sink != rest && sink != out.Name && has(sinks, rest); last.elsewhere {
 			percent, err = quiet(ctx, r.sound, out.Name, most)
 		} else {
-			percent, err = r.give(ctx, out.Name, rest, most, last.muted)
+			percent, silent, err = r.give(ctx, out.Name, rest, most, last.muted)
 		}
 		switch {
 		case err != nil && radio.gone(ctx, d): // again
@@ -577,7 +607,7 @@ func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last ther
 		case err != nil:
 			return last, err
 		}
-		last.percent = percent
+		last.percent, last.muted = percent, silent
 		r.came(&last, out.Index, most)
 		r.plays(last)
 		return last, nil

@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	tvscreen "github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // This computer's sound over Bluetooth, in the service (internal/bluetooth does it). It takes the queue's
@@ -50,7 +51,26 @@ type putBack struct {
 	err  error // once it's done
 }
 
+func (b *putBack) failed() bool {
+	if b == nil {
+		return false
+	}
+	select {
+	case <-b.done:
+		return b.err != nil
+	default:
+		return false
+	}
+}
+
 func (b *bluetoothCast) over() bool { return b.now.Step == bluetooth.Ended }
+
+// does is whether the sound is on its way there, or plays there. It doesn't once it ends, nor when the person has
+// chosen another output.
+func (b *bluetoothCast) does() bool {
+	now := b.route.State()
+	return now.Step != bluetooth.Ending && now.Step != bluetooth.Ended && !now.Elsewhere
+}
 
 func bluetoothNote(stateDir string) string { return filepath.Join(stateDir, "bluetooth.json") }
 
@@ -104,8 +124,8 @@ func (p *queuePlayer) overBluetooth(cmd string, opts *py.Object) (done bool, err
 }
 
 func (p *queuePlayer) startBluetooth(to bluetoothTarget) error {
-	if b := p.blue.on; b != nil && b.to == to {
-		return nil // it's on its way there, or plays there
+	if b := p.blue.on; b != nil && b.to == to && b.does() {
+		return nil
 	}
 	plan := bluetooth.Plan{Name: to.name, Limit: bluetoothLimit(to.tv)}
 	if to.tv != "" {
@@ -118,7 +138,7 @@ func (p *queuePlayer) startBluetooth(to bluetoothTarget) error {
 		return refusal(err.Error())
 	}
 	p.stopQueue()
-	b := &bluetoothCast{to: to, id: rand.Text(), now: bluetooth.State{Step: bluetooth.Opening, Device: to.name}}
+	b := &bluetoothCast{to: to, id: rand.Text(), now: bluetooth.State{Step: bluetooth.Opening, Device: textfmt.Printable(to.name)}}
 	p.blue.on = b
 	b.route = bluetooth.Start(plan, tvscreen.Pactl{}, p.blue.file, func(now bluetooth.State) {
 		p.post(byBluetooth, func() { p.bluetoothIs(b, now) })
@@ -173,12 +193,17 @@ func (p *queuePlayer) putsSoundBack() {
 	p.blue.left = back
 	go func() {
 		defer close(back.done)
-		back.err = bluetooth.Undo(p.blue.file, tvscreen.Pactl{}, bluetoothTVOf)
+		if back.err = bluetooth.Undo(p.blue.file, tvscreen.Pactl{}, bluetoothTVOf); back.err != nil {
+			rimokonlog.LogSafe("cast", "WARN", "couldn't put this computer's sound back after Bluetooth", "")
+		}
 	}()
 }
 
 // leftPutBack waits until that's undone, and tries it again if it couldn't be before.
 func (p *queuePlayer) leftPutBack(limit time.Duration) error {
+	if p.blue.left.failed() {
+		p.blue.left = nil
+	}
 	if p.blue.left == nil {
 		p.putsSoundBack()
 	}
