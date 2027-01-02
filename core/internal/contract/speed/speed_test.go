@@ -1,17 +1,23 @@
 //go:build linux
 
-// Package speed times the installed program against simulated TVs: how long from starting a
-// command until the TV has done it. docs/performance.md has the numbers and the command.
+// Package speed measures the installed program against simulated TVs: how long from starting a
+// command until the TV has done it (TestSpeed), and what the windows and the phone's page use
+// while nobody presses anything (TestIdle). docs/performance.md and
+// docs/design/daemon-185-measurements.md have the numbers and the commands.
 //
-// Every run checks that each thing timed really happens, once. The timing itself, many runs
-// and a table, is asked for: RIMOKON_MEASURE_SPEED=200 is that many of each.
+// Every run checks that each thing measured really happens, once. The measuring itself, which
+// takes long and prints a table, is asked for: RIMOKON_MEASURE_SPEED=200 is that many runs of
+// each, RIMOKON_MEASURE_IDLE=300 that many seconds of each. RIMOKON_MEASURE_DELAY=5ms makes the
+// way to the TV and back 10 ms longer.
 package speed
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
 	"math"
+	"net"
 	"os"
 	"slices"
 	"strconv"
@@ -39,23 +45,74 @@ const (
 // watching it adds no connection to what's timed.
 type tv struct {
 	*contract.Home
-	t      *testing.T
-	volume func() int
+	t       *testing.T
+	volume  func() int
+	keys    func() int    // how many it has been sent
+	pause   time.Duration // what it needs between two keys
+	pressed time.Time     // when the last one went
+}
+
+// tvs are a TV of each kind.
+var tvs = []struct {
+	name  string
+	start func(*testing.T) *tv
+}{{"LG", newLG}, {"Samsung", newSamsung}, {"Android TV", newAndroidTV}, {"Roku", newRoku}}
+
+// asked is how much a variable asks to measure, and whether it asks at all. Nobody else may be in
+// the network then, whose connections would count too, and it must be as slow as
+// RIMOKON_MEASURE_DELAY says (contract/namespace_linux.go).
+func asked(t *testing.T, variable, what string, least, most int) (n int, measuring bool) {
+	t.Helper()
+	s := os.Getenv(variable)
+	if s == "" {
+		return 0, false
+	}
+	n, err := strconv.Atoi(s)
+	if err != nil || n < least || n > most {
+		t.Fatalf("%s is %s: %d to %d", variable, what, least, most)
+	}
+	addresses, err := net.InterfaceAddrs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range addresses {
+		if ip, _, err := net.ParseCIDR(a.String()); err != nil || !ip.IsLoopback() {
+			t.Fatal("measuring needs a network of its own, which this system doesn't give the tests")
+		}
+	}
+	if s := os.Getenv("RIMOKON_MEASURE_DELAY"); s != "" {
+		delay, err := time.ParseDuration(s)
+		if took := thereAndBack(t); err != nil || took < 2*delay {
+			t.Fatalf("RIMOKON_MEASURE_DELAY=%s: there and back took %v (%v)", s, took, err)
+		}
+	}
+	return n, true
+}
+
+// thereAndBack is how long it takes to connect to somebody on loopback.
+func thereAndBack(t *testing.T) time.Duration {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer l.Close()
+	began := time.Now()
+	c, err := net.Dial("tcp", l.Addr().String())
+	took := time.Since(began)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	return took
 }
 
 func TestSpeed(t *testing.T) {
-	runs := 1
-	if s := os.Getenv("RIMOKON_MEASURE_SPEED"); s != "" {
-		n, err := strconv.Atoi(s)
-		if err != nil || n < 1 || n > 1000 {
-			t.Fatal("RIMOKON_MEASURE_SPEED is how many runs of each: 1 to 1000")
-		}
-		runs = n
-	}
+	runs, measuring := asked(t, "RIMOKON_MEASURE_SPEED", "how many runs of each", 1, 1000)
 	var table []string
 	measure := func(what string, once func() time.Duration) {
 		t.Helper()
-		if os.Getenv("RIMOKON_MEASURE_SPEED") == "" {
+		if !measuring {
 			once()
 			return
 		}
@@ -69,18 +126,21 @@ func TestSpeed(t *testing.T) {
 		table = append(table, fmt.Sprintf("| %s | %.1f ms | %.1f ms |", what, ms(rank(took, .5)), ms(rank(took, .9))))
 	}
 
-	for _, one := range []struct {
-		name  string
-		start func(*testing.T) *tv
-	}{{"LG", newLG}, {"Samsung", newSamsung}, {"Android TV", newAndroidTV}, {"Roku", newRoku}} {
+	for _, one := range tvs {
 		t.Run(one.name, func(t *testing.T) { // a test of its own, so that its TV has gone before the next one
 			h := one.start(t)
 			up := false
-			measure("`rimokon vol up` or `down`, until the simulated "+one.name+" has done it", func() time.Duration {
+			measure("`rimokon vol up` or `down`, simulated "+one.name, func() time.Duration {
 				up = !up // up, then down: a loop of ups would end at the loudest
 				return h.changeVolume(up)
 			})
+			remote := h.openRemote()
+			measure("A key through an open remote (`rimokon pipe`), simulated "+one.name, func() time.Duration {
+				return h.press(remote)
+			})
+			h.closeRemote(remote)
 			measure("`rimokon status`, simulated "+one.name, func() time.Duration { return h.ends("status") })
+			measure("`rimokon status --json`, simulated "+one.name, func() time.Duration { return h.ends("status", "--json") })
 		})
 	}
 	t.Run("no TV", func(t *testing.T) {
@@ -119,6 +179,39 @@ func (h *tv) changeVolume(up bool) time.Duration {
 	return took
 }
 
+// openRemote is a remote that stays open, as the windows and the phone's page have one.
+func (h *tv) openRemote() *contract.Process {
+	h.t.Helper()
+	p := h.Start("tv", "pipe")
+	h.Until("the open remote to be ready", func() bool { return strings.Contains(p.Out(), `"ready": true`) })
+	return p
+}
+
+func (h *tv) closeRemote(remote *contract.Process) {
+	h.t.Helper()
+	remote.CloseInput()
+	if r := remote.Wait(); r.Code != 0 {
+		h.t.Errorf("the open remote: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+	}
+}
+
+// press is how long from a key pressed in an open remote until the TV has it.
+func (h *tv) press(remote *contract.Process) time.Duration {
+	h.t.Helper()
+	time.Sleep(time.Until(h.pressed.Add(h.pause)))
+	before := h.keys()
+	began := time.Now()
+	remote.Write("key UP\n")
+	for h.keys() == before {
+		if time.Since(began) > 15*time.Second {
+			h.t.Fatalf("the TV never got the key; the remote said %q, %q", remote.Out(), remote.Err())
+		}
+		time.Sleep(glance)
+	}
+	h.pressed = time.Now()
+	return h.pressed.Sub(began)
+}
+
 // ends is how long a command takes from its start to its end.
 func (h *tv) ends(args ...string) time.Duration {
 	h.t.Helper()
@@ -133,9 +226,9 @@ func (h *tv) ends(args ...string) time.Duration {
 	return took
 }
 
-func newHome(t *testing.T, config string, volume func() int) *tv {
+func newHome(t *testing.T, config string, volume, keys func() int) *tv {
 	t.Helper()
-	h := &tv{Home: contract.New(t), t: t, volume: volume}
+	h := &tv{Home: contract.New(t), t: t, volume: volume, keys: keys}
 	h.ConfigTOML("default = 'living'\n[tv.living]\n" + config)
 	return h
 }
@@ -144,7 +237,8 @@ func newLG(t *testing.T) *tv {
 	t.Helper()
 	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	ended(t, sim, err)
-	h := newHome(t, fmt.Sprintf("kind = 'lg'\nhost = '%s'\n", sim.Host()), func() int { return sim.State().Volume })
+	h := newHome(t, fmt.Sprintf("kind = 'lg'\nhost = '%s'\n", sim.Host()),
+		func() int { return sim.State().Volume }, func() int { return len(sim.State().Keys) })
 	if r := h.Beam("vol"); r.Code != 0 { // the first command pairs
 		t.Fatalf("pairing: exit %d, stderr %q", r.Code, r.Err)
 	}
@@ -156,7 +250,8 @@ func newSamsung(t *testing.T) *tv {
 	sim, err := samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
 	ended(t, sim, err)
 	h := newHome(t, fmt.Sprintf("kind = 'samsung'\nhost = '%s'\nmac = '%s'\n", sim.Host(), samsung.DefaultMAC),
-		func() int { return sim.State().Volume })
+		func() int { return sim.State().Volume }, func() int { return len(sim.State().Keys) })
+	h.pause = 300 * time.Millisecond // it takes five a second, and is asked whether it's still there after a quarter of one
 	if r := h.Beam("tv", "pair"); r.Code != 0 {
 		t.Fatalf("pairing: exit %d, stderr %q", r.Code, r.Err)
 	}
@@ -177,8 +272,13 @@ func newAndroidTV(t *testing.T) *tv {
 	}
 	sim, err := atvremote.Start(atvremote.Options{Host: contract.Loopback(t), Paired: []*x509.Certificate{known}})
 	ended(t, sim, err)
+	// A real one asks every 5 s whether the other end is there. Rimokon hangs up when nothing comes
+	if err := sim.Set(map[string]json.RawMessage{"ping_every": json.RawMessage("5")}); err != nil {
+		t.Fatal(err)
+	}
 	h := newHome(t, fmt.Sprintf("kind = 'androidtv'\nhost = '%s'\napi_port = %d\npair_port = %d\nmac = '%s'\n",
-		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC()), func() int { return *sim.State().Volume })
+		sim.Host(), sim.APIPort(), sim.PairPort(), sim.MAC()),
+		func() int { return *sim.State().Volume }, func() int { return len(sim.State().Keys) })
 	if err := os.Mkdir(h.Path("config/beam/keys"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -192,7 +292,7 @@ func newRoku(t *testing.T) *tv {
 	sim, err := roku.Start(roku.Options{Host: contract.Loopback(t), Port: roku.FreePort, SSDPPort: roku.FreePort})
 	ended(t, sim, err)
 	return newHome(t, fmt.Sprintf("kind = 'roku'\nhost = '%s'\napi_port = %d\n", sim.Host(), sim.Port()),
-		func() int { return sim.State().Volume })
+		func() int { return sim.State().Volume }, func() int { return len(sim.State().Keys) })
 }
 
 // ended has the simulator stop with the test.

@@ -41,7 +41,9 @@ const (
 	reservedPorts = "36866,47984,47989,47990,48010"
 	// "<low> <high>": a test's narrower range of ports for connections out, in its network only
 	portRangeVar = "RIMOKON_CONTRACT_PORT_RANGE"
-	e2eParentFD  = 3 // inherited parent network namespace for the E2E setup child
+	// How much later everything arrives in that network, each way, like "5ms": for measuring (contract/speed)
+	delayVar    = "RIMOKON_MEASURE_DELAY"
+	e2eParentFD = 3 // inherited parent network namespace for the E2E setup child
 )
 
 // runInNamespace runs this whole test binary in a network of its own and returns its exit
@@ -198,6 +200,11 @@ func enterNamespace() error {
 	}
 	if err := loopbackUp(); err != nil {
 		return fmt.Errorf("loopback: %w", err)
+	}
+	if delay := os.Getenv(delayVar); delay != "" {
+		if out, err := exec.Command("tc", "qdisc", "add", "dev", "lo", "root", "netem", "delay", delay).CombinedOutput(); err != nil {
+			return fmt.Errorf("a slower loopback, with tc (iproute2): %w: %s", err, out)
+		}
 	}
 	if os.Getenv("RIMOKON_E2E_SIM") == "1" {
 		if err := allowE2EWakePorts(); err != nil {

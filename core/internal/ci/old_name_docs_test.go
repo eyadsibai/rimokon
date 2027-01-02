@@ -18,7 +18,6 @@ var oldNameDocuments = []struct{ file, why string }{
 	{"docs/dependency-audit.md", "history: the audit from before the rename"},
 	{"docs/go-redesign.md", "history: the finished Go design"},
 	{"docs/design/config-toml.md", "history: a finished design"},
-	{"docs/design/daemon-185-measurements.md", "history: finished measurements"},
 	{"docs/design/refactor-613.md", "history: an approved plan"},
 	{"docs/design/remote-controls.md", "history: the approved v0.12 design"},
 	{"docs/design/roku.md", "history: a proposal from before the Go redesign"},

@@ -1,227 +1,138 @@
-# Measuring the case for a Rimokon service (#185)
+# What a background service would save (#185)
 
-The original study used Beam before the rename and sent an arrow key even for
-the bar. This rerun uses the bar's mute action and supersedes those results.
+**Not built, as decided on 2 January 2027.** Rimokon gets no background service, and no file in which its programs share what the TV last said. Most of what a service would save came from a few smaller changes instead ([#920](https://github.com/eyadsibai/rimokon/pull/920)). This is the study behind that, from 25 and 26 December 2026. All of it ran against simulated TVs, nothing against a real one. [A short page](daemon-185.md) says what would have to be decided if the service comes back.
 
-This experiment compares the published v0.13.0 CLI, a shared snapshot and
-an experimental process holding one LG session. It uses Rimokon's native LG
-simulator and existing cast service. The prototype is part of a Linux test binary.
+## In short
 
-## Reproduce the experiment
+- With a remote open, Rimokon uses about a quarter of a percent of one processor core. With only the bar it's less than a tenth of a percent.
+- What cost the most was starting the program, again and again. A start takes about a third of the processor time that it took before.
+- A key through an open remote already gets to the TV as fast as a service could send it. Only single commands would be quicker: key bindings, scripts and media keys.
+- A shared file saved nothing with only the bar open, and it said that a TV was on after it had been turned off.
 
-Run this from the repository in a sealed environment as described in
-[CONTRIBUTING](../../CONTRIBUTING.md). Use an isolated network namespace with only
-loopback, a scratch HOME and XDG directories. The contract harness creates an
-additional private home for every run, and the experiment refuses a non-loopback
-network. Never substitute a real TV or config. On a Linux machine, select up to four
-available CPUs and keep the affinity constant across runs. Set `scratch` to the
-absolute path of the [verified v0.13.0 artifact directory](../performance.md#repeat-on-linux).
-The following commands use this checkout’s test variable names inside the seal.
+## What was measured
 
-```sh
-export RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1
-export RIMOKON_BIN="$scratch/rimokon"
-export RIMOKON_DAEMON_MEASURE=1
-export RIMOKON_MEASURE_IDLE_SECONDS=20 RIMOKON_MEASURE_KEYS=40 RIMOKON_MEASURE_REPEATS=3
-nice -n19 taskset -c 0-2 go -C core test -timeout 15m -v -count=1 ./internal/contract/daemonmeasure
-```
+Nothing of Rimokon has to run all the time. The bar and the windows start the program `rimokon` for each look at the TV: it connects, asks and ends. So there are two questions. What does that take while nobody presses anything, and how long does a button take?
 
-The default test invocation runs the cache and statistics tests and checks the
-bar action in a sealed network, without the long-running experiment. The opt-in
-run emits a `DAEMON_MEASURE` JSON record for each individual trial. Preserve
-those records for comparison.
+Three things can be open:
 
-## Workload
+- **The bar**, with its panel closed. It asks for the status every 30 s. It also keeps `rimokon mpris` running for the media keys, which looks at the TV every 10 s while it's on. This is what runs all day.
+- **The bar and a remote.** The remote's window asks for the status every 5 s and for the apps once a minute. It keeps an open remote (`rimokon pipe`), and a program that hears what is being cast.
+- **All:** the bar, two remotes, and the page on a phone, which asks every 4 s.
 
-- **`bar`:** one status request immediately and then every five seconds. The
-  timed actions are alternating `rimokon mute` and `rimokon unmute`, as the Omarchy
-  bar's middle click sends through `Panel.qml` and `Service.qml`. The harness
-  checks the simulator's mute state after each action and rejects any arrow key.
-- **`both-windows`:** two status readers, as in the approved v0.12 design,
-  staggered one second apart, plus the actual `rimokon tv pipe` and `cast watch`
-  commands. The cast watcher starts the existing caster and the TV is idle.
-  The timed action is `UP` through the remote pipe or prototype.
-- **`today`:** each status reader launches `rimokon status --json` on its own.
-- **`coalesced`:** both readers use the same two-second snapshot protected by a
-  file lock. A stale or incomplete snapshot is fetched using the actual CLI.
-  Actions go through the same path as `today`.
-- **`service`:** the test-only prototype uses the native LG driver to connect
-  once, and a two-second cached driver status and persistent control session. It
-  replaces the TV pipe and per-poll CLI calls. The cast watcher and caster stay
-  as they are. The interface is a private Unix socket accepting fixed status,
-  mute/unmute and UP requests. No text, links or secrets are sent on process
-  arguments or written to the measurement records.
+## A minute in which nobody presses anything
 
-Each trial gets a fresh simulator, saved pairing and private runtime. An idle
-window precedes key samples and a clean controller restart. Cases are interleaved
-and rotated between trials to reduce order bias.
+"Before" and "after" are without and with #920. "Service" is an estimate, added up from measured parts.
 
-## Measurements and scope
+| TV | Open | Processor time: before | After | Service | New connections: before | After | Service |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| LG | bar | 127 ms | 36 ms | 30 ms | 16 | 13 | 0 |
+| | bar, remote | 402 ms | 125 ms | 30 to 60 ms | 40 | 28 | 0 |
+| | all | 1248 ms | 312 ms | 100 ms | 109 | 97 | 0 |
+| Samsung | bar | 116 ms | 40 ms | 20 ms | 24 | 20 | 2 to 4 |
+| | bar, remote | 370 ms | 141 ms | 40 ms | 61 | 73 | 12 to 24 |
+| | all | 1159 ms | 350 ms | 100 ms | 156 | 198 | 12 to 24 |
+| Android TV | bar | 144 ms | 52 ms | 25 ms | 8 | 6 | 0 |
+| | bar, remote | 473 ms | 165 ms | 25 to 60 ms | 20 | 14 | 0 |
+| | all | 1389 ms | 420 ms | 100 ms | 62 | 56 | 0 |
+| Roku | bar | 117 ms | 35 ms | 20 ms | 16 | 14 | 2 to 4 |
+| | bar, remote | 425 ms | 140 ms | 60 ms | 70 | 58 | 12 to 30 |
+| | all | 1255 ms | 325 ms | 120 ms | 169 | 157 | 12 to 30 |
 
-The experiment models the online-TV workload in the proposed status design (#185). The bar
-and the windows themselves are not launched. The status timers are produced
-by the harness at the known cadence. For each workload, all three alternatives
-produce the same non-text device effect. Compare timings within each workload
-because mute/unmute and UP use different driver operations.
+600 ms in a minute is one percent of one processor core.
 
-The one-second stagger is the best case for coalescing: two polls fit within the
-two-second cache lifetime, so one fetch serves each pair. With fixed independent
-five-second timers and a uniformly distributed relative phase, the shorter gap
-is less than two seconds for four seconds of the five-second phase range. Thus
-about 80% of pairs would share a fetch, or about 40% fewer fetches overall under
-that model. Polling delays, fetch duration, timer jitter and action-triggered
-invalidation can change the actual sharing rate. The measurements below retain
-the fixed one-second stagger to reproduce the best case.
+- An LG and an Android TV tell an open connection what changes, so a service wouldn't have to ask them. A Samsung and a Roku say little by themselves, so it would have to go on asking.
+- A Samsung gets more connections with a remote open than before. Its open remote is new, and asks every 2 s whether the TV is on, as the one for a Roku does.
+- A Roku gets a new connection for each request on purpose, so that no key is ever sent twice.
 
-- **Action latency:** start the clock before dispatching the action, and stop when
-  the simulator records the mute change or UP key. Observe the simulator's
-  in-process state every millisecond, rather than making an additional network
-  request. The first action follows the idle window. Each subsequent sample
-  starts a new action after a 50 ms quiet interval. The direct bar case launches
-  a new CLI process each time. The pipe and the prototype use an established
-  control session (the pointer connection can still be opened lazily). Compute nearest-rank
-  median and p95 from all samples for a workload. This includes dispatch and
-  simulator observation latency, but excludes desktop widget event handling.
-- **Idle connections:** count actual SSAP registrations at the LG simulator
-  during the idle interval, and divide by its elapsed time. With a saved key and
-  no registration failures, each is one registered control connection. The
-  persistent sessions are set up outside the idle interval. This measures
-  connection churn, not the number of established sockets held open, failed TCP
-  attempts, pointer connections during key tests, or HTTP traffic during an
-  active cast.
-- **Idle wake-ups proxy:** sum voluntary context-switch deltas from Linux
-  `/proc/<pid>/task/*/status` for the persistent workers and
-  `getrusage(RUSAGE_CHILDREN)` for completed short-lived children. Divide by the
-  elapsed idle window. This is a scheduler activity proxy, not a literal count
-  of scheduler wake-up events or CPU time. Threads that exit between snapshots
-  can be missed in the persistent-process delta. The status request count
-  provides a separate measurement of the polling timers' activity.
-- **Memory:** sample the sum of worker `VmRSS` values every 10 ms during idle.
-  Include the actual `rimokon status` children when running, the remote pipe or
-  prototype, `cast watch`, and its caster service. Report the sample-weighted
-  mean and maximum across trials. Exclude the simulated TV, harness, polling
-  clients, desktop UI and kernel caches. Short-lived processes may run between
-  samples. Summed RSS can count shared pages more than once.
-- **Recovery:** shut down the TV pipe or prototype cleanly, clear the file
-  snapshot where applicable, restart the controller, read status and time
-  until the next key reaches the TV. A bar-only direct CLI has no resident
-  controller; this case represents a restarted reader. The cast watcher keeps
-  running. Exclude shutdown time; this measures clean reinitialization, not
-  automatic restart supervision, crashes, stale sockets, device outages or an
-  entire desktop restart.
+The same minute in wake-ups and memory, from the kind of TV with the least to the one with the most:
 
-The service status clients run inside the harness, and their consumption of
-memory and scheduler activity is excluded from the worker measurements. The
-`today` CLI status processes are included. A bar that launched a small `rimokon`
-client on each poll would give back much of the process-launch saving. A
-persistent desktop client that reads the local socket directly could realize
-more of it, but its own processing and transport costs still need measuring.
+| Open | Wake-ups: before | After | Memory: before | After |
+| --- | ---: | ---: | ---: | ---: |
+| bar | 1,764 to 2,180 | 940 to 1,414 | 7 MB | 2 MB |
+| bar, remote | 5,217 to 10,311 | 4,642 to 7,062 | 20 to 28 MB | 9 to 13 MB |
+| all | 19,032 to 28,763 | 12,683 to 17,988 | 35 to 51 MB | 21 to 28 MB |
 
-The service is a deliberately small prototype. It calls the real LG driver's
-status (power, foreground app, volume), mute and key methods. Its status
-response covers fewer fields than the full `rimokon status --json` output.
-The file alternative does read the complete existing status output. Treat the
-prototype's cost as an initial estimate for a persistent control path. All
-workloads use one paired, online LG simulator with an idle caster in the
-two-window case. Loopback hides the Wi-Fi connection
-setup cost, so the latency gains from reusing a device connection are likely
-larger on Wi-Fi. Their size remains unmeasured. Performance on TVs with slow
-sessions, with active playback or with multiple devices needs separate
-measurement.
+A wake-up is a program that waited for something and went on. The memory is what the programs that stay have for themselves, without what they share with others.
 
-## Results
+## How long a button takes
 
-Measured on 23 December 2026 on Linux x86-64, AMD Ryzen 9 8945HS.
-The CLI and caster used the published v0.13.0 Linux amd64 binary built with
-Go 1.27.5. The test-only prototype and simulator used source from the same
-tag (`f8c76777`) with the #687 harness changes. This was before the Go module
-rename. The harness used `go1.27.4-X:nodwarf5`. The machine was shared,
-with the sealed run at nice 19 on CPUs 0–2. Three rotated trials per workload
-took 408.47 seconds in total, including 360 seconds of idle measurement, 720
-timed actions and 18 clean recovery actions. Each row pools 120 timed actions
-and about 60 seconds of idle observations. The earlier UP-based bar
-measurements are superseded.
+From the press until the simulated TV has the key, in ms: the middle of 120 presses, and the time within which 95% of them were done. The rows with 10 ms have a network that takes that long there and back, about as a good Wi-Fi does.
 
-| Workload | Approach | Action median / p95 (ms) | Status requests / CLI fetches | SSAP registrations/min | Voluntary switches/min | Idle RSS mean / peak (MiB) |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| `bar` | `today` | 14.37 / 27.06 | 12 / 12 | 12 | 3,138 | 0.04 / 18.26 |
-| `bar` | `coalesced` | 13.27 / 16.27 | 12 / 12 | 12 | 2,974 | 0.03 / 18.11 |
-| `bar` | `service` | 1.46 / 3.20 | 12 / 0 | 0 | 320 | 15.08 / 15.23 |
-| `both-windows` | `today` | 1.35 / 2.21 | 24 / 24 | 24 | 8,936 | 49.65 / 68.02 |
-| `both-windows` | `coalesced` | 1.30 / 1.45 | 24 / 12 | 12 | 5,802 | 49.22 / 67.52 |
-| `both-windows` | `service` | 1.29 / 1.48 | 24 / 0 | 0 | 861 | 46.60 / 46.77 |
+| TV | Network | One command | Through an open remote |
+| --- | --- | ---: | ---: |
+| LG | no delay | 12.0 / 15.2 | 0.3 / 0.6 |
+| | 10 ms | 110 / 113 | 5.3 / 15.5 |
+| Samsung, before | no delay | 10.4 / 12.9 | it had none |
+| | 10 ms | 78 / 81 | it had none |
+| Samsung, after | no delay | 5.8 / 7.9 | 0.2 / 1.2 |
+| | 10 ms | 73 / 74 | 5.2 / 5.3 |
+| Android TV | no delay | 262 / 265 | 0.2 / 0.3 |
+| | 10 ms | 319 / 324 | 5.2 / 5.4 |
+| Roku | no delay | 9.9 / 13.0 | 1.3 / 2.2 |
+| | 10 ms | 66 / 75 | 37 / 40 |
 
-The status request and fetch columns count events across all three trials. The
-connection and switch columns are per-minute rates. Actual registration counts
-were 12, 12, 0, 24, 12 and 0 respectively. Each total comes from the
-simulator's counter. The memory means use 5,999–6,000 samples per workload. The
-`today` bar's mean is low because its status processes exit between polls.
+- LG, Android TV and Roku were measured before #920 only. Their single commands have the same cheaper start as Samsung's.
+- When a Samsung has said nothing for a quarter of a second, its open remote first asks whether it still answers. That's one more exchange, so a key takes about 15 ms with the 10 ms network. That's also what the check below says for a Samsung, as it leaves 300 ms between two keys. Without the question, a TV that hung for a while would do the keys late.
+- 250 ms of an Android TV's 262 are a pause that Rimokon makes after connecting, as the TV can lose a key that comes too soon.
+- The first key after five quiet minutes was as quick: 0.2 to 2.2 ms with no delay.
 
-| Workload | Approach | Switches/min, range across trials | First action after 20 s idle, median / p95 (ms) | Clean restart, median (range) ms |
-| --- | --- | ---: | ---: | ---: |
-| `bar` | `today` | 2,997–3,267 | 13.14 / 20.09 | 32.64 (26.69–74.67) |
-| `bar` | `coalesced` | 2,874–3,042 | 13.29 / 14.19 | 28.43 (26.61–30.01) |
-| `bar` | `service` | 216–372 | 1.46 / 1.95 | 24.37 (23.37–24.41) |
-| `both-windows` | `today` | 8,823–9,018 | 1.29 / 1.31 | 40.10 (39.10–53.50) |
-| `both-windows` | `coalesced` | 5,697–5,901 | 1.26 / 1.33 | 40.24 (39.45–42.34) |
-| `both-windows` | `service` | 807–906 | 3.24 / 6.14 | 25.27 (25.16–26.87) |
+## What was changed instead (#920)
 
-The second table's first-after-idle and recovery columns each have just three
-observations per workload. Nearest-rank p95 there is the maximum of three
-samples. These numbers describe the observed initial actions and clean restart
-times, with limited precision for rare delays.
+- The program prepares its tables and text patterns when they're first needed, not at every start. `rimokon version`, which does nothing else, went from about 8 to about 3 ms of processor time.
+- `rimokon status --json` starts no second program any more. It went from about 20 to about 5 ms of processor time.
+- `rimokon mpris` takes what a status has just learnt, and then doesn't ask the TV for 10 s.
+- The phone's page starts no programs any more to ask what's being cast and presented.
+- A Samsung has an open remote too.
 
-To reproduce the pooled figures, save the verbose test output as
-`measurement.log` in scratch storage. The JSON preserves the individual key
-samples and the numerators used in the rate and memory calculations.
+## Tried and dropped: a shared file
+
+Each look at the TV went into a file, and whoever asked within 3 s got the same answer.
+
+- With only the bar open it saved nothing: 121 ms instead of 120 in a minute with an LG, and 16 connections both times.
+- With one remote it saved 6 to 10% of the connections, and little or no processor time.
+- With all open it saved a fifth to a quarter of the processor time, and a third to a good half of the connections.
+- **It said what was no longer so.** 1.5 s after `rimokon tv off`, the bar's next look still said that the TV was on. A volume changed at the TV was wrong for 3.1 to 3.4 s. Without the file, the next look was right.
+
+Each command that changes something would have to delete the file, and a change made with the TV's own remote would still be shown late.
+
+## What a service would still bring, and what it would cost
+
+It would bring:
+
+- Single commands that take about as long as a key through an open remote, and a few ms for the program's start.
+- No new connections to an LG or an Android TV while nobody presses anything.
+- What changes on an LG or an Android TV at once in the closed bar, which now takes up to 30 s to see it.
+- With only the bar open, up to half of the processor time that's left. With more open, half to three quarters of it.
+
+It would cost:
+
+- A lot of work: starting and stopping it, updating it while it runs, several TVs, the speakers, a private socket, and every window as its client, on Linux and on the Mac.
+- When it hangs, everything stands still. After an update, a new program can meet an old service.
+- It holds a connection to the TV all the time, and some TVs allow only a few.
+- Every command has to work without it too, so all of today's code stays.
+
+## What a simulator doesn't show
+
+- It answers in well under a millisecond, as it's on the same computer. A TV on Wi-Fi takes a few milliseconds for each exchange, and now and then a hundred or more. The rows with 10 ms show the first, not the second.
+- A TV's processor is slow at setting up an encrypted connection. That's in none of the numbers.
+- **Whether many short connections bother a real TV.** That would be the one good reason to look at a service again.
+
+## How it was measured, and how to do it again
+
+Each number for a minute comes from one run of five minutes, which began 5 s after everything was open. It had two processor threads of an AMD Ryzen 9 8945HS, at the lowest priority (nice 19), while other work ran on the other threads. A stand-in for the windows asked as often as they do, so what the bar and the windows take themselves isn't in the numbers.
+
+[The harness](../../core/internal/contract/speed/idle_test.go) is part of the contract tests. It needs Linux, and no TV: it makes a network of its own that has only loopback. Each ordinary test run opens everything once, to see that it still works. To measure, take a time when the computer has nothing else to do, and build the program as for [the table of commands](../performance.md#repeat-it). Then:
 
 ```sh
-sed -n 's/^DAEMON_MEASURE //p' measurement.log | jq -s '
-  group_by([.scenario, .mode])[] |
-    (map(.key_samples_ms[]) | sort) as $keys |
-    (map(.idle_seconds) | add) as $seconds |
-    (map(.rss_samples) | add) as $rssn |
-    {
-      scenario: .[0].scenario, mode: .[0].mode, runs: length,
-      median_ms: $keys[(($keys | length) * 0.5 | ceil)-1],
-      p95_ms: $keys[(($keys | length) * 0.95 | ceil)-1],
-      first_keys_ms: map(.key_samples_ms[0]),
-      status_requests: (map(.status_requests) | add),
-      short_reads: (map(.short_reads) | add),
-      registrations: (map(.registrations) | add),
-      registrations_per_min: ((map(.registrations) | add) * 60 / $seconds),
-      switches_per_min: ((map(.child_switches + .persistent_switches) | add) * 60 / $seconds),
-      switches_range: (map(.voluntary_switches_per_minute) | [min, max]),
-      rss_mean_mib: ((map(.mean_rss_mib * .rss_samples) | add) / $rssn),
-      rss_peak_mib: (map(.peak_rss_mib) | max),
-      recovery_ms: (map(.recovery_ms) | sort)
-    }'
+cd core
+# What stays open, 300 seconds of each row: an hour
+RIMOKON_BIN=/tmp/rimokon-speed/rimokon RIMOKON_MEASURE_IDLE=300 nice -n 19 taskset -c 0,1 go test -count=1 -timeout 90m -v -run TestIdle ./internal/contract/speed
+# Commands and keys, 120 of each, in a network that takes 5 ms each way
+RIMOKON_BIN=/tmp/rimokon-speed/rimokon RIMOKON_MEASURE_SPEED=120 RIMOKON_MEASURE_DELAY=5ms nice -n 19 taskset -c 0,1 go test -count=1 -timeout 30m -v -run TestSpeed ./internal/contract/speed
 ```
 
-## Recommendation
+Both end with a table. `-run TestIdle/Roku` measures one kind of TV, in a quarter of the time. The slower network needs `tc` from iproute2.
 
-Try sharing the short-lived snapshot first. With two readers one second
-apart it halves idle registrations from 24 to 12 per minute and reduces
-voluntary switches by 35%. The median UP time changes from
-1.35 to 1.30 ms. Independent reader phases would save about
-40% of fetches under the model above. A single bar cannot share a fetch.
+## The study before this one
 
-For the bar alone, the prototype saves 12.9 ms on the median
-mute action while adding 15.0 MiB of mean idle RSS. With both windows
-open a clean restart takes 25.3 ms for the prototype and 40.1 ms
-for the existing pipe. The narrower status response, excluded client costs
-and simplified lifecycle make these optimistic estimates for a full service.
-
-Before choosing a production daemon, repeat the comparison with equivalent
-full status and capabilities for multiple TV and speaker drivers, active casts,
-realistic response delays and event subscriptions. Measure CPU time and
-scheduler wake-up events directly where the host permits unprivileged
-measurement. Exercise failed connections, crashes, stale sockets and upgrades.
-Any service design must preserve direct CLI operation, use a private Unix socket
-in an owner-only runtime directory with peer-credential checks, avoid a desktop
-network listener, and keep text, links and secrets off argv and out of logs.
-The experiment's fixture directory and socket are owner-only. A production
-peer-credential and restart policy still needs the dedicated design and tests.
-
-The measurement harness provides a baseline for that decision. A daemon
-implementation requires a separate design approval.
+On 23 December 2026, v0.13.0 was compared with a small service that was written for the test, for LG only. With the bar alone it brought a mute from 14.4 to 1.5 ms and the wake-ups from 3,138 to 320 in a minute, and it kept 15 MB of memory. That study advised trying the shared file first. But it had measured two windows that ask one second apart, which is the best case for the file. It had left out `rimokon mpris`, and it hadn't looked for wrong answers. Its text, its harness and the small service are in the history: commit `a1af399ee` has the last version.
