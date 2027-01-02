@@ -430,6 +430,11 @@ It prints the certificate's fingerprint, its two dates and a sum of its key. Rec
 | Then `rimokon cast stop` | The Activity Monitor has no *Rimokon Sound* any more, and the menu bar no sign of a recording | Nothing |
 | Turn **Rimokon Sound** off in System Settings > Privacy & Security > Screen & System Audio Recording, and cast the sound again | The TV plays silence, and after 20 seconds `rimokon cast status` says where to allow it | Turn it on again, `rimokon cast stop` |
 | Put a newer build of the app in its place, and cast the sound again | Note whether macOS asks again, and whether the music comes | `rimokon cast stop` |
+| With an Android TV that listens, hold the microphone key under Home | The Remote waits for the TV, and macOS asks whether **Rimokon Sound** may use the microphone. Choose **Allow**. Note what macOS asks | Go on with the next row |
+| Hold it again, say "open YouTube" once the Remote says that the TV is listening, and let go | YouTube opens. The menu bar has the sign of the microphone only while the key is down. Note how long it takes until the TV listens | `rimokon tv key home` |
+| Turn **Rimokon Sound** off in System Settings > Privacy & Security > Microphone, and hold the key again | The Remote says where to allow it | Turn it on again |
+| Put a newer build of the app in its place, and hold the key again | Note whether macOS asks again | Nothing |
+| The Remote with an LG, a Samsung or a Roku | There's no microphone key under Home | Close the window |
 
 ### The wireless screen
 
