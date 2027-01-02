@@ -79,7 +79,6 @@
   "service.migrationRequired": "لم يعد ريموكون يقرأ تنسيق الإعدادات القديم. شغّل rimokon settings migrate (أو: rimokon settings migrate --print).",
   "service.missingCli": "لم يُثبَّت ريموكون بعد · افتح اللوحة لتثبيته",
   "service.needsSetup": "لم يُضبط أي تلفاز · شغّل rimokon setup",
-  "service.notPaired": "غير مقترن: شغّل rimokon pair",
   "service.nobodyAlong": "لا توجد سماعة أخرى يمكن ضمّها",
   "service.pause": "إيقاف مؤقت",
   "service.play": "تشغيل",
@@ -132,12 +131,18 @@
   "service.stillRunning": "%1 لا يزال قيد التنفيذ…",
   "service.tv": "التلفاز",
   "service.tvNoAnswer": "لم يستجب التلفاز",
-  "service.tvOff": "التلفاز مطفأ",
   "service.tvOn": "التلفاز يعمل",
   "service.tvOnApp": "التلفاز يعمل · %1",
   "service.tvScreenOff": "التلفاز يعمل · الشاشة مطفأة",
   "service.tvStandby": "التلفاز في وضع الاستعداد",
   "service.unavailable": "%1 · غير متاحة",
   "service.volumeDb": "\u2066%1 dB\u2069",
-  "service.volumeMin": "الأدنى"
+  "service.volumeMin": "الأدنى",
+  "service.why.another_device": "جهاز آخر يستخدم عنوانه",
+  "service.why.not_paired": "غير مقترن: شغّل rimokon pair",
+  "service.why.off": "التلفاز مطفأ",
+  "service.why.other": "تعذّر التحقق من التلفاز: شغّل rimokon status",
+  "service.why.pairing_refused": "لم يعد مقترنًا: شغّل rimokon pair",
+  "service.why.searching": "جارٍ البحث عن التلفاز…",
+  "service.why.unreachable": "التلفاز مطفأ أو يتعذّر الوصول إليه"
 }

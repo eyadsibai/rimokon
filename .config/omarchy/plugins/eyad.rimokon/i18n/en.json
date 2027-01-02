@@ -79,7 +79,6 @@
   "service.migrationRequired": "The old settings format is no longer read. Run rimokon settings migrate (or: rimokon settings migrate --print).",
   "service.missingCli": "Rimokon isn't installed yet · open the panel to install it",
   "service.needsSetup": "No TV set up · run rimokon setup",
-  "service.notPaired": "Not paired: run rimokon pair",
   "service.nobodyAlong": "No other speaker is there to play along",
   "service.pause": "Pause",
   "service.play": "Play",
@@ -128,12 +127,18 @@
   "service.stillRunning": "%1 still running…",
   "service.tv": "TV",
   "service.tvNoAnswer": "The TV didn't answer",
-  "service.tvOff": "TV off",
   "service.tvOn": "TV on",
   "service.tvOnApp": "TV on · %1",
   "service.tvScreenOff": "TV on · screen off",
   "service.tvStandby": "TV in standby",
   "service.unavailable": "%1 · unavailable",
   "service.volumeDb": "%1 dB",
-  "service.volumeMin": "Min"
+  "service.volumeMin": "Min",
+  "service.why.another_device": "Another device has its address",
+  "service.why.not_paired": "Not paired: run rimokon pair",
+  "service.why.off": "TV off",
+  "service.why.other": "Can't check the TV: run rimokon status",
+  "service.why.pairing_refused": "No longer paired: run rimokon pair",
+  "service.why.searching": "Looking for the TV…",
+  "service.why.unreachable": "TV off or out of reach"
 }

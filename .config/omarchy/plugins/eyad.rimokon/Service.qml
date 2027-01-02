@@ -178,10 +178,11 @@ Item {
     onTriggered: root.mprisWaiting = false
   }
 
-  // "TV on · YouTube", "TV off", ...: the TV's line in the panel and the tooltip.
-  readonly property string tvSummary: !loaded ? strings.t("service.checking")
-      : tv.paired === false ? strings.t("service.notPaired")
-      : !tvReachable ? strings.t("service.tvOff")
+  // Why the TV can't be controlled, in words: `rimokon status` says which reason it is. "" for a TV that can be
+  readonly property string tvWhy: tv.reason ? strings.t("service.why." + tv.reason, strings.t("service.why.other")) : ""
+  // "TV on · YouTube", "TV off", ...: the TV's line in the panel and the tooltip. One just picked wasn't asked yet
+  readonly property string tvSummary: !loaded || tv.reachable === undefined ? strings.t("service.checking")
+      : tvWhy !== "" ? tvWhy
       : tvScreenOff ? strings.t("service.tvScreenOff")
       : tvOn ? (nowTitle || appName ? strings.t("service.tvOnApp").arg(nowTitle || appName) : strings.t("service.tvOn"))
       : strings.t("service.tvStandby")
