@@ -92,6 +92,11 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 	}
 	rec := h.record()
 	stands := rec != nil && rec.stands(s)
+	now := h.asBefore(ctx, s)
+	p, err := h.agreed(ctx, s, now, w.Yes) // by what plays there before any room goes back to others, which may play something
+	if err != nil {
+		return nil, err
+	}
 	if rec != nil && !stands { // an earlier cast's groups: they go back before new ones are made
 		back := h.restore(ctx)
 		if ctx.Err() != nil {
@@ -103,13 +108,11 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 		if s, err = h.look(ctx, w); err != nil {
 			return nil, err
 		}
-	}
-	p, err := h.preview(ctx, s, h.asBefore(ctx, s))
-	if err != nil {
-		return nil, err
-	}
-	if !p.Allowed(w.Yes) {
-		return nil, &Asks{p}
+		if then := h.asBefore(ctx, s); key(s.named, then, nil) != key(s.named, now, nil) { // somebody has changed them since
+			if p, err = h.agreed(ctx, s, then, w.Yes); err != nil {
+				return nil, err
+			}
+		}
 	}
 	leader, steps := s.groups.together(s.named)
 	if !stands && len(steps) > 0 {
@@ -136,6 +139,15 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 		g.Key = rec.Key
 	}
 	return g, nil
+}
+
+// agreed is what changes when somebody has said yes to just that. Else the error is an *Asks.
+func (h *House) agreed(ctx context.Context, s *seen, now groups, yes string) (*Preview, error) {
+	p, err := h.preview(ctx, s, now)
+	if err == nil && !p.Allowed(yes) {
+		err = &Asks{p}
+	}
+	return p, err
 }
 
 func (h *House) newest(stay int) bool {

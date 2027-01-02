@@ -639,6 +639,27 @@ func TestACastThatTakesThePlaceOfAnother(t *testing.T) {
 	h.noRecord()
 }
 
+// A yes to what a cast changes that takes the place of another one counts, whatever the group plays that a room came from.
+func TestAYesToACastThatTakesThePlaceOfAnother(t *testing.T) {
+	h := newHome(t, "den", "kitchen", "office", "bath")
+	h.sonos.Put("Den", "Kitchen")
+	h.sonos.Queue("Den")
+	g, _ := h.takes("kitchen", "bath")
+	h.plays(g)
+	w := h.wish("kitchen", "office")
+	p, err := h.house.Preview(t.Context(), w)
+	if err != nil || p.Key == "" {
+		t.Fatalf("%+v, %v", p, err)
+	}
+	w.Yes = p.Key
+	_, stay, err := h.take(w)
+	if err != nil {
+		t.Errorf("with a yes to %q: %v", p.Lines(), err)
+	}
+	h.leaves(stay)
+	h.groups("Bath, Den+Kitchen, Office")
+}
+
 // One that's given up while it changes the groups has them put back by whoever comes next, or when it's over.
 func TestACastThatsGivenUpHalfway(t *testing.T) {
 	for _, next := range []string{"nobody", "the same rooms", "other rooms"} {
