@@ -6,9 +6,11 @@ import (
 	"crypto/tls"
 	"errors"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -151,6 +153,44 @@ func TestDialTLSTakesItsConfig(t *testing.T) {
 	}
 	if _, err := DialTLS(context.Background(), url, nil); err == nil || strings.Contains(err.Error(), "protocol version") {
 		t.Errorf("the default settings: %v (want the handshake to pass TLS and fail at HTTP)", err)
+	}
+}
+
+// A URL that only one device may see goes to nobody that the check objects to, whose connection ends. The check is
+// told the address that's connected to, also when a name led there.
+func TestDialCheckedBeforeTheURLGoesOut(t *testing.T) {
+	asked := make(chan string, 2)
+	srv := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked <- r.URL.RequestURI() }))
+	srv.Config.ErrorLog = log.New(io.Discard, "", 0) // that the connection ended
+	ended := make(chan struct{}, 2)
+	srv.Config.ConnState = func(_ net.Conn, s http.ConnState) {
+		if s == http.StateClosed {
+			ended <- struct{}{}
+		}
+	}
+	srv.StartTLS()
+	defer srv.Close()
+	u, err := url.Parse("wss" + strings.TrimPrefix(srv.URL, "https") + "/?token=27182818")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Host = net.JoinHostPort("localhost", u.Port())
+	objection, peer := errors.New("not this one"), ""
+	check := func(at net.Addr) error { peer = at.String(); return objection }
+	if _, err := DialChecked(context.Background(), u, nil, check); err != objection || peer != srv.Listener.Addr().String() {
+		t.Errorf("%v, told of %s", err, peer)
+	}
+	select {
+	case <-ended:
+	case <-time.After(10 * time.Second):
+		t.Error("the connection is still open")
+	}
+	objection = nil
+	if _, err := DialChecked(context.Background(), u, nil, check); err == nil {
+		t.Error("the server isn't one for WebSockets")
+	}
+	if got := <-asked; got != "/?token=27182818" || len(asked) != 0 { // only the second time
+		t.Errorf("the server saw %q, and %d more", got, len(asked))
 	}
 }
 

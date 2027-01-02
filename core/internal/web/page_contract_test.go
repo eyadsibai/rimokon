@@ -208,7 +208,7 @@ func TestPage_ItsNameIsRimokon(t *testing.T) {
 		"<title>Rimokon</title>",
 		`<meta name="apple-mobile-web-app-title" content="Rimokon">`,
 		`<span id="tv-name" dir="auto">Rimokon</span>`,
-		`<p class="muted" id="foot">Rimokon</p>`,
+		`<p class="muted" id="foot" dir="auto">Rimokon</p>`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page lacks %s", want)

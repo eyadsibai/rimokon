@@ -7,9 +7,10 @@
 # >>> commands: written from the help, by core/internal/cli/completions_test.go
 _rimokon_cmds="version demo setup tvs speakers use link forget discover adapters status doctor
   explain logs on off tv schedule youtube apps show shows app close input key notify alert open
-  type gridtype play pause stop ff rew shot peek present test-screen pair sonos speaker vol mute
-  unmute remote pipe message cast move seek videos gui library screen headless devmode wait-tv
-  firewall activity scenes mqtt mpris palette menu web agents mcp help volume log settings"
+  type gridtype voice play pause stop ff rew shot peek present test-screen pair sonos sound-mode
+  picture-mode speaker vol mute unmute remote pipe message cast move seek videos gui library screen
+  headless devmode wait-tv firewall activity scenes mqtt mpris palette menu web agents mcp help
+  volume log settings"
 _rimokon_library_cmds="add discover browse list remove search recent"
 _rimokon_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
   restart remove move clear stop resync status quit"
@@ -20,8 +21,8 @@ _rimokon_lgtv_cmds="status on off screen vol mute unmute play pause stop ff rew 
 _rimokon_samsungtv_cmds="status on off vol mute unmute play pause stop ff rew input apps app open
   youtube key remote pipe cast pair host"
 _rimokon_androidtv_cmds="pair status on off vol mute unmute play pause stop ff rew next prev input
-  apps app foreground open youtube ytsearch key type remote pipe cast host adb shot peek playing
-  seek close moonlight"
+  apps app foreground open youtube ytsearch key type voice remote pipe cast host adb shot peek
+  playing seek close moonlight"
 _rimokon_rokutv_cmds="find status host on off vol mute unmute play pause ff rew input apps app
   youtube key type remote pipe"
 _rimokon_cectv_cmds="status on off input vol mute unmute play pause stop ff rew next prev key
@@ -221,7 +222,8 @@ _rimokon() {
         *) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--save --size --font --color --background --stdin --for --clear --over" ;;
       esac ;;
     vol) ((n == 1)) && _rimokon_reply "up down" ;;
-    speaker) if ((n == 1)); then _rimokon_reply "power input mode group join leave"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == join ]]; then _rimokon_reply "$(_rimokon_speakers)"; fi ;;
+    sound-mode|picture-mode) _rimokon_reply "--list --json" ;;
+    speaker) if ((n == 1)); then _rimokon_reply "power input group join leave"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == join ]]; then _rimokon_reply "$(_rimokon_speakers)"; fi ;;
     app|close|input|key|notify|alert|open|type|gridtype) _rimokon_tool "$(_rimokon_tv_tool "$tv")" "$i" ;; # as rimokon tv <command>
     headless) _rimokon_tool screen "$i" ;; # rimokon headless ... is rimokon screen headless ...
     devmode) if ((n == 1)); then _rimokon_reply "renew status fetch set gui install"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == install ]]; then _rimokon_reply "moonlight"; fi ;;

@@ -343,7 +343,11 @@ func (g *broadcast) status() status {
 	rows := []any{}
 	for _, m := range g.members {
 		state, message := m.now()
-		rows = append(rows, row(m.name, m.kind, m.via, state, message, m.on.mode, m.shown(), m.on.length))
+		its := row(m.name, m.kind, m.via, state, message, m.on.mode, m.shown(), m.on.length)
+		if m.on.waits != "" && !ended(state) {
+			its.Set("waits_for", m.on.waits)
+		}
+		rows = append(rows, its)
 	}
 	length := g.length
 	if length == 0 {

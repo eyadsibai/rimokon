@@ -74,7 +74,7 @@ func isActivityName(name string) bool {
 }
 
 func activityAction(words []string) (activityStep, error) {
-	bad := errors.New("use just on, wait-tv, off, app NAME, input ID, vol N, mute, unmute, speaker mode NAME or wait SECONDS")
+	bad := errors.New("use just on, wait-tv, off, app NAME, input ID, vol N, mute, unmute, sound-mode NAME or wait SECONDS")
 	if len(words) == 0 {
 		return activityStep{}, bad
 	}
@@ -108,10 +108,10 @@ func activityAction(words []string) (activityStep, error) {
 		if verb == "input" {
 			property = "input"
 		}
-	case len(words) > 2 && verb == "speaker" && words[1] == "mode" && !tv:
-		name, json, ok := modeWords(words[2:])
-		if !ok || json {
-			return activityStep{}, errors.New("speaker mode takes a mode's name")
+	case verb == "sound-mode" && !tv:
+		name, json, ok := modeWords(words[1:])
+		if !ok || json || name == "" {
+			return activityStep{}, errors.New("sound-mode takes a mode's name")
 		}
 		property, value = "mode", name
 	case len(words) <= 2 && verb == "wait-tv" && !tv:

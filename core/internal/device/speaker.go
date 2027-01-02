@@ -32,6 +32,12 @@ type ActivityEndpoint interface {
 	ActivityIdentity(context.Context) (string, error)
 }
 
+// ActivityPeer answers with the peer address of the control socket.
+// The caller checks the neighbour cache when the protocol has no device ID.
+type ActivityPeer interface {
+	ActivityPeer(context.Context) (string, error)
+}
+
 // SpeakerAudioOutput resolves a speaker's actual output before a multi-step
 // operation. The returned speaker keeps that destination (e.g. HEOS PID)
 // for every subsequent write and read.

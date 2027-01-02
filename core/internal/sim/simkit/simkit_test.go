@@ -278,6 +278,37 @@ func TestSSDP_OnAPortOfItsOwn(t *testing.T) {
 	}
 }
 
+// A device may take its time to answer a search, and may be gone by then.
+func TestSSDP_Late(t *testing.T) {
+	s, err := ListenSSDPOn("127.0.0.1", 0, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Late = 50 * time.Millisecond
+	s.Serve("sim", SSDPAnswer{"roku:ecp", "http://x/", "uuid:1"})
+	c, err := net.Dial("udp4", s.conns[0].LocalAddr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	search := func() error { _, err := c.Write([]byte("M-SEARCH * HTTP/1.1\r\nST: roku:ecp\r\n\r\n")); return err }
+	start := time.Now()
+	if err := search(); err != nil {
+		t.Fatal(err)
+	}
+	c.SetReadDeadline(time.Now().Add(20 * time.Second))
+	buf := make([]byte, 2048)
+	if n, err := c.Read(buf); err != nil || !strings.Contains(string(buf[:n]), "USN: uuid:1::roku:ecp\r\n") {
+		t.Errorf("%q, %v", buf[:n], err)
+	}
+	if took := time.Since(start); took < s.Late {
+		t.Errorf("it answered after %v", took)
+	}
+	s.Late = time.Nanosecond
+	search()
+	s.Close()
+}
+
 // A free port is the listener's alone: two simulators that ask for one never share it.
 func TestSSDP_FreePortsDiffer(t *testing.T) {
 	ports := map[int]bool{}

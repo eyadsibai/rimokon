@@ -17,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/message"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
 	simlg "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
@@ -186,6 +187,29 @@ func TestScheduledMessageToATVThatsOff(t *testing.T) {
 				t.Errorf("the TV is %q; %v", st.Power, st.DLNA.Actions)
 			}
 		})
+	}
+}
+
+// A Chromecast answers while its TV is off. It says that the TV is off, and a video would turn it on.
+func TestScheduledMessageToACastTVThatsOff(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("schedules run on Linux only")
+	}
+	sim, err := castsim.Start(castsim.Options{})
+	if err != nil {
+		t.Skip(err)
+	}
+	defer sim.Close()
+	scheduleHome(t, "[cast]\ndlna_port = 0\n[tv.den]\nkind = 'chromecast'\nhost = '"+sim.Host()+"'\n")
+	if err := sim.Set(map[string]any{"standby": true}); err != nil {
+		t.Fatal(err)
+	}
+	r := tick(t, "-t", "=den", "message", "SECRET")
+	if r.LastResult != "TV off" || !r.Enabled {
+		t.Errorf("%+v", r)
+	}
+	if st := sim.State(); st.Get("standby") != true || st.Get("app") != "" || len(st.Get("loads").([]any)) != 0 {
+		t.Errorf("the TV is on: app %v, %d loads", st.Get("app"), len(st.Get("loads").([]any)))
 	}
 }
 

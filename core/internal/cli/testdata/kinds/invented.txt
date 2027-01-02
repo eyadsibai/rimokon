@@ -85,6 +85,11 @@ explain gridtype hello
     exit 2, gridtype gridtype
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
+explain voice
+  invented:
+    exit 2, voice voice
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
 explain shot
   invented:
     exit 2, shot shot
@@ -287,6 +292,11 @@ explain tv type hello
 explain tv gridtype hello
   invented:
     exit 2, tv gridtype
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
+explain tv voice
+  invented:
+    exit 2, tv voice
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
 explain tv shot

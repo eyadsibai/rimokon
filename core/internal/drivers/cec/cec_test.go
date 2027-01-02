@@ -312,7 +312,7 @@ func TestClientCloseDrainsOutputBeforeWaiting(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c.close()
+	c.closeWithin(context.Background())
 	if n := log.count(t, "stop_output_complete"); n != 1 {
 		t.Error("the closing client was blocked by its unread output")
 	}
@@ -616,6 +616,8 @@ func (b *audioChangedBus) muteToggle(context.Context) (audio, bool, error) {
 }
 func (b *audioChangedBus) tx(context.Context, string) error  { b.effects++; return nil }
 func (b *audioChangedBus) self(context.Context) (int, error) { return 4, nil }
+func (b *audioChangedBus) usable() bool                      { return true }
+
 func TestVolumePolicyCECRechecksActualMuteDestination(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
@@ -658,6 +660,7 @@ type quietTransitionBus struct {
 	enterQuiet   func()
 }
 
+func (b *quietTransitionBus) usable() bool { return true }
 func (b *quietTransitionBus) audio(context.Context) (audio, bool, error) {
 	return audio{level: b.level}, true, nil
 }

@@ -627,7 +627,7 @@ FloatingWindow {
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
-            elide: Text.ElideRight
+            wrapMode: Text.Wrap
           }
 
           ListView {
@@ -872,7 +872,9 @@ FloatingWindow {
               required property var modelData
               textFormat: Text.PlainText
               Layout.fillWidth: true
-              text: modelData.name.replace(/_/g, " ") + " · " + strings.t("cast.tv." + modelData.state)
+              // Its own YouTube may ask who's watching: only somebody at the TV can choose
+              text: modelData.name.replace(/_/g, " ") + " · "
+                    + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state)
                     + (modelData.message && ["error", "skipped", "playing", "paused"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
               color: modelData.state === "error" ? win.urgent : win.dim
               font.family: win.fontFamily

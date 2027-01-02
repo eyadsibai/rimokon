@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode [NAME] [--json] | group [--json] | join SPEAKER | leave"
+const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | group [--json] | join SPEAKER | leave"
 const dbUsage = "receiver volume takes min, up, down or an explicit dB level (-79.5dB to +18dB in half steps, with an explicit + above 0 dB)"
 
 var dbPattern = lazy.Pattern(`^[+-]?[0-9]{1,2}(?:\.[05])?dB$`)
@@ -88,16 +88,12 @@ func validReceiverAction(kind string, args []string) bool {
 	return false
 }
 
-func (b *beam) receiverCommand(ctx context.Context, args []string, tvKind string, spk *config.Dict) int {
-	if len(args) > 0 && args[0] == "mode" {
-		return b.speakerMode(ctx, args[1:], tvKind, spk)
-	}
+func (b *beam) receiverCommand(ctx context.Context, args []string, spk *config.Dict) int {
 	if asksGroup(args) {
 		return b.speakerGroup(ctx, args, spk)
 	}
-	if len(args) < 2 {
-		fmt.Fprintln(b.stderr, receiverUsage)
-		return 2
+	if len(args) < 2 || args[0] != "power" && args[0] != "input" {
+		return b.usage(receiverUsage)
 	}
 	if spk == nil {
 		return b.usage("pick the receiver with -s <name>")
@@ -110,8 +106,7 @@ func (b *beam) receiverCommand(ctx context.Context, args []string, tvKind string
 		return b.usage("speaker power and input need a configured denon-avr receiver")
 	}
 	if !validReceiverAction(cfg.Kind, args) {
-		fmt.Fprintln(b.stderr, receiverUsage)
-		return 2
+		return b.usage(receiverUsage)
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {

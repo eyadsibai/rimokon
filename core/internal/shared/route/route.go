@@ -7,7 +7,9 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
+	"sync/atomic"
 )
 
 // Path is the evidence reported to status, independent of the network address range.
@@ -22,8 +24,12 @@ const (
 
 func (p Path) Remote() bool { return p == Tailscale || p == Routed }
 
-var ErrMedia = errors.New("this TV uses a remote route. Run Rimokon at home to serve files, convert video or share a screen, or use the TV’s own app. If the TV can reach this computer through your router, set remote = false under that TV in config.toml")
-var ErrWake = errors.New("this TV uses a remote route. Wake-on-LAN needs a machine on the TV's network")
+var ErrMedia = errors.New("this TV uses a remote route. Run Rimokon at home to serve files, convert video or share a screen, or use the TV’s own app. A link straight to a video or music file can be cast from here. If the TV can reach this computer through your router, set remote = false under that TV in config.toml")
+
+// RelayGuide is where the guide sets up a wake relay.
+const RelayGuide = "https://github.com/eyadsibai/rimokon/blob/main/docs/using-beam.md#turn-a-tv-on-from-away"
+
+var ErrWake = errors.New("this TV uses a remote route, and a wake packet only works on the TV's own network. rimokon on can ask a computer at home to turn the TV on: give that computer's SSH alias as wake_relay under the TV in config.toml. The steps are in " + RelayGuide)
 
 type link struct {
 	name   string
@@ -33,14 +39,15 @@ type link struct {
 // Tunnel rejects tunnel links for discovery, even those whose owner
 // cannot be inferred (a macOS utun can also be a local Apple service).
 func Tunnel(iface string) bool {
-	return strings.HasPrefix(iface, "utun") || vpn(iface) != Unknown
+	return strings.HasPrefix(iface, "utun") || Over(iface) != Unknown
 }
 
-func vpn(name string) Path {
+// Over is the way through an interface, as far as its name tells: Tailscale, Routed for another VPN, or Unknown.
+func Over(iface string) Path {
 	switch {
-	case strings.HasPrefix(name, "tailscale"):
+	case strings.HasPrefix(iface, "tailscale"):
 		return Tailscale
-	case strings.HasPrefix(name, "wg"), strings.HasPrefix(name, "tun"), strings.HasPrefix(name, "zt"):
+	case strings.HasPrefix(iface, "wg"), strings.HasPrefix(iface, "tun"), strings.HasPrefix(iface, "zt"):
 		return Routed
 	}
 	return Unknown
@@ -51,7 +58,7 @@ func classify(dst, src netip.Addr, links []link) Path {
 		if !src.IsValid() || src != l.prefix.Addr() {
 			continue
 		}
-		if p := vpn(l.name); p.Remote() {
+		if p := Over(l.name); p.Remote() {
 			return p
 		}
 		switch {
@@ -121,17 +128,50 @@ func To(host, setting string) Path {
 const Selected = "RIMOKON_REMOTE_HOST"
 const Local = "RIMOKON_LOCAL_HOST"
 
-func Marked(host string) bool { return host != "" && host == os.Getenv(Selected) }
+// saved is what the settings say of the devices that have a remote setting, by their addresses: "1" or "0".
+var saved atomic.Pointer[map[string]string]
 
-func Remote(host string) bool {
-	if host == "" {
-		return false
+// Saved replaces what's known from the settings: each time they're read, as a driver has only its device's address.
+func Saved(hosts map[string]string) { saved.Store(&hosts) }
+
+// Said is what the owner says of host: "1" for a remote route, "0" for none, "" when nothing is said. What this
+// invocation was given goes before the settings.
+func Said(host string) string {
+	switch host {
+	case "":
+		return ""
+	case os.Getenv(Selected):
+		return "1"
+	case os.Getenv(Local):
+		return "0"
 	}
-	if Marked(host) {
-		return true
+	if hosts := saved.Load(); hosts != nil {
+		return (*hosts)[host]
 	}
-	if host == os.Getenv(Local) {
-		return false
+	return ""
+}
+
+// Unselected is env without this invocation's host: for a service that stays, and goes by the settings.
+func Unselected(env []string) []string {
+	return slices.DeleteFunc(env, func(kv string) bool {
+		return strings.HasPrefix(kv, Selected+"=") || strings.HasPrefix(kv, Local+"=")
+	})
+}
+
+// Marked says whether the owner says that host is on a remote route.
+func Marked(host string) bool { return Said(host) == "1" }
+
+// Remote says whether host is on a remote route, by what its owner says or else by what the route shows.
+func Remote(host string) bool { return host != "" && To(host, Said(host)).Remote() }
+
+// Lost is said, that a device doesn't answer at host, and what to do about it when it's away. At home a device that
+// moved is looked for: a search doesn't get through a tunnel.
+func Lost(host, said string) string {
+	if !Remote(host) {
+		return said
 	}
-	return To(host, "").Remote()
+	if !strings.HasSuffix(said, ".") && !strings.HasSuffix(said, "?") {
+		said += "."
+	}
+	return said + " If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host."
 }

@@ -1,5 +1,5 @@
-name: Add letter-grid typing for an app
-description: Ask for (or contribute) gridtype support for another TV app's on-screen keyboard
+name: Letter-grid typing for an app
+description: Ask for (or contribute) gridtype support for another TV app's on-screen keyboard, or for one that has changed
 labels: [enhancement, gridtype]
 body:
   - type: input

@@ -15,6 +15,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -110,7 +111,8 @@ func (e statusError) Error() string { return fmt.Sprintf("HTTP %d", int(e)) }
 // eurekaGet is one GET of the page with this Host header, written by hand: Go's client
 // can't send an empty one.
 func eurekaGet(ctx context.Context, addr, hostHeader string, secure bool) (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, EurekaTimeout)
+	host, _, _ := net.SplitHostPort(addr)
+	ctx, cancel := route.WithTimeout(ctx, host, EurekaTimeout)
 	defer cancel()
 	var conn net.Conn
 	var err error

@@ -12,14 +12,15 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-const modeUsage = "usage: rimokon speaker mode [NAME] [--json]"
-
-// modeWords are what follows speaker mode: the mode's name ("": list them), and whether --json is
+// modeWords are what follows sound-mode: the mode's name ("": list them), and whether --json is
 // asked for.
 func modeWords(args []string) (name string, json, ok bool) {
 	var words []string
+	var list bool
 	for _, a := range args {
 		switch {
+		case a == "--list" && !list:
+			list = true
 		case a == "--json" && !json:
 			json = true
 		case a == "" || strings.HasPrefix(a, "-"):
@@ -29,49 +30,53 @@ func modeWords(args []string) (name string, json, ok bool) {
 		}
 	}
 	name = device.ModeName(strings.Join(words, "_"))
-	return name, json, name != "" || len(words) == 0
+	return name, json, len(words) == 0 || !list && name != ""
 }
 
-// canMode says whether a kind of speaker can do what speaker mode asks: list the modes and say
+// canMode says whether a kind of speaker can do what sound-mode asks: list the modes and say
 // which is on, or set one.
 func canMode(kind, name string) bool {
 	k := device.AboutSpeaker(kind)
 	return k.SaysMode && (name == "" && k.ListsModes || name != "" && k.SetsMode)
 }
 
-// noModes says why there are no sound modes to list or set.
-func (b *beam) noModes(tvKind string, sp device.SpeakerConfig) int {
-	const cant = "Rimokon can't list or set sound modes on "
-	if sp.Kind != "" {
-		return b.usage(cant + or(sp.Name, sp.Host) + ": " + strings.ToUpper(sp.Kind) + "'s published protocol has none")
+func tvModeMessage(o op, kind string) string {
+	what := "sound"
+	if o == opPictureMode {
+		what = "picture"
 	}
-	if tvKind == "" {
-		return b.usage("pick the speaker with -s <name>")
-	}
-	return b.usage(cant + "this TV (" + or(device.About(tvKind).Name, tvKind) + "): there's no published way to. For a speaker's, pick it with -s NAME")
+	return "Changing the " + what + " mode on this TV (" + tvKind(kind).Name + ") hasn't been tried yet."
 }
 
-// speakerMode is rimokon speaker mode: it lists the sound modes and marks the one that's on, or
-// sets one. Nothing else asks a speaker for them.
-func (b *beam) speakerMode(ctx context.Context, args []string, tvKind string, spk *config.Dict) int {
+// Sound follows the linked speaker unless the command starts with tv.
+// Picture always belongs to the TV.
+func (b *beam) mode(ctx context.Context, o op, args []string, kind string, spk *config.Dict) int {
 	name, json, ok := modeWords(args)
 	if !ok {
-		fmt.Fprintln(b.stderr, modeUsage)
-		return 2
+		command := "sound-mode"
+		if o == opPictureMode {
+			command = "picture-mode"
+		}
+		return b.usage("usage: rimokon " + command + " [--list | NAME] [--json]")
+	}
+	if o == opPictureMode {
+		if b.explicitSpSet {
+			return b.usage("A picture mode needs a TV, so leave out -s.")
+		}
+		return b.usage(tvModeMessage(o, kind))
 	}
 	cfg, ok := speakerOf(spk)
 	switch {
 	case !ok && spk != nil:
 		return b.die(hasNoAddress(spk.Value("name")))
 	case !ok:
-		return b.noModes(tvKind, cfg)
+		return b.usage(tvModeMessage(o, kind))
+	case !canMode(cfg.Kind, name):
+		return b.usage("Rimokon can't list or set sound modes on " + or(cfg.Name, cfg.Host) + " (" + device.AboutSpeaker(cfg.Kind).Name(cfg.Kind) + ").")
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {
 		return b.speakerSetupError(cfg)
-	}
-	if !canMode(cfg.Kind, name) {
-		return b.noModes(tvKind, cfg)
 	}
 	if valid := device.AboutSpeaker(cfg.Kind).ValidMode; name != "" && valid != nil && !valid(name) {
 		return c.noSuchMode(name)
@@ -86,14 +91,16 @@ func (b *beam) speakerMode(ctx context.Context, args []string, tvKind string, sp
 	if name != "" {
 		now, err := c.sp.(device.SoundModeSetter).SetSoundMode(ctx, name)
 		switch {
+		case errors.Is(err, device.ErrAmbiguousMode):
+			return c.usage(err.Error() + ". Check the IDs with rimokon sound-mode --list --json.")
 		case errors.Is(err, device.ErrNoSuchMode):
 			return c.noSuchMode(name)
 		case err != nil:
 			return c.fail(err)
 		case json:
 			fmt.Fprintln(b.stdout, py.Dumps(out.Set("current", now), true))
-		case now != name:
-			fmt.Fprintln(b.stdout, "the receiver chose", now)
+		case device.ModeName(now) != name:
+			fmt.Fprintln(b.stdout, "the receiver chose", device.ModeName(now))
 		}
 		return 0
 	}
@@ -107,8 +114,8 @@ func (b *beam) speakerMode(ctx context.Context, args []string, tvKind string, sp
 	}
 	if json {
 		names, from := []any{}, "document"
-		for _, n := range modes.Names {
-			names = append(names, n)
+		for _, n := range modes.IDs {
+			names = append(names, py.NewObject().Set("id", n).Set("name", modeLabel(n)))
 		}
 		if modes.FromSpeaker {
 			from = "speaker"
@@ -116,19 +123,28 @@ func (b *beam) speakerMode(ctx context.Context, args []string, tvKind string, sp
 		fmt.Fprintln(b.stdout, py.Dumps(out.Set("current", now).Set("modes", names).Set("modes_from", from), true))
 		return 0
 	}
-	if !slices.Contains(modes.Names, now) { // one that it picks itself
-		modes.Names = append(modes.Names, now)
+	if !slices.Contains(modes.IDs, now) { // one that it picks itself
+		modes.IDs = append(modes.IDs, now)
 	}
-	for _, n := range modes.Names {
+	for _, n := range modes.IDs {
 		mark := " "
 		if n == now {
 			mark = "*"
 		}
-		fmt.Fprintln(b.stdout, mark, n)
+		fmt.Fprintln(b.stdout, mark, device.ModeName(n))
 	}
 	return 0
 }
 
 func (c *speakerCommand) noSuchMode(name string) int {
-	return c.usage(fmt.Sprintf("there's no sound mode called %q here; rimokon speaker mode lists them", name))
+	return c.usage(fmt.Sprintf("there's no sound mode called %q here; rimokon sound-mode lists them", name))
+}
+
+// modeLabel spells a mode for a menu. Keep the original ID alongside it.
+func modeLabel(id string) string {
+	words := strings.Fields(strings.ReplaceAll(device.ModeName(id), "_", " "))
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
 }

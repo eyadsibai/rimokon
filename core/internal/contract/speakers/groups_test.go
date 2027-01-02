@@ -325,7 +325,7 @@ func TestGroups_NoAddress(t *testing.T) {
 	h := contract.New(t)
 	h.ConfigTOML(speakerTable("den", "heos", loopback) + speakerTable("bare", "heos", ""))
 	for _, words := range [][]string{{"-s", "bare", "speaker", "group"}, {"-s", "bare", "speaker", "join", "den"},
-		{"-s", "bare", "speaker", "leave"}, {"-s", "den", "speaker", "join", "bare"}, {"-s", "bare", "speaker", "mode"},
+		{"-s", "bare", "speaker", "leave"}, {"-s", "den", "speaker", "join", "bare"}, {"-s", "bare", "sound-mode"},
 		{"-s", "bare", "speaker", "power", "on"}} {
 		h.Beam(words...).Want(1, "", "beam: speaker 'bare' has no address; set host in its [speaker.bare] table\n")
 	}

@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
@@ -29,6 +30,8 @@ type paletteRow struct {
 	Capabilities []string `json:"capabilities"`
 	Revision     string   `json:"revision"`
 	State        string   `json:"state,omitempty"`
+	Service      string   `json:"service,omitempty"`  // a saved show's
+	AppOnly      bool     `json:"app_only,omitempty"` // and whether only that opens
 	Confirm      bool     `json:"confirm"`
 	plan         schedule.Plan
 }
@@ -69,12 +72,62 @@ func (b *beam) palette(ctx context.Context, args []string) int {
 			b.wantTV, b.windowKind = row.Name, scheduleDevice(settings, row.plan.Root).Value("kind")
 			return b.openWindow(ctx, "remote", nil)
 		}
-		if err := runSchedulePlan(ctx, row.plan); err != nil {
+		if err := runPalettePlan(ctx, settings, row.plan); err != nil {
 			return b.die("couldn't run that action; check the selected devices and try again")
 		}
 		return 0
 	}
 	return b.die("the selection changed; reopen the palette and choose again")
+}
+
+// runPalettePlan runs a plan that was just made from these settings and the scenes as they are. The ID that
+// was chosen says that it's the plan the person saw.
+func runPalettePlan(ctx context.Context, s *config.Dict, plan schedule.Plan) error {
+	if _, err := os.Stat(config.ConfigFile()); err != nil { // the rest is what Rimokon learned, not all there is
+		return schedule.ErrUnavailable
+	}
+	return applyReviewed(ctx, s, plan, time.Now().Round(0).Add(2*time.Minute), time.Now, func(ctx context.Context, d *config.Dict, a schedule.Action) error {
+		if a.Target.Type != "tv" {
+			return runScheduleAction(ctx, d, a)
+		}
+		restore, err := chosenTVEnv(s, d)
+		if err != nil {
+			return err
+		}
+		defer restore()
+		if a.Command == "app" || a.Command == "show" {
+			return openBound(ctx, s, d, a)
+		}
+		return runBoundAction(ctx, d, a)
+	})
+}
+
+// chosenTVEnv is onlyScheduledEnv for a TV and somebody who is there: what turns a TV on first does so here
+// too. A timer's environment also holds back a wake packet, which goes to the whole network. Here that's as the
+// person has it for every command: in the environment, or else in the settings s (exportEnvironment). The TV is
+// pinned, so it isn't looked for either way.
+func chosenTVEnv(s, d *config.Dict) (func(), error) {
+	own := os.Getenv("BEAM_NO_DISCOVERY")
+	if saved := s.Value("BEAM_NO_DISCOVERY"); saved != "" && (own == "" || own == "0") {
+		own = saved
+	}
+	restore, err := onlyScheduledEnv(d, "tv")
+	if err != nil {
+		return nil, err
+	}
+	if err := os.Setenv("BEAM_NO_DISCOVERY", own); err != nil {
+		restore()
+		return nil, err
+	}
+	return restore, nil
+}
+
+// bindPaletteAction takes what a timer may do, and a saved show: here somebody has just chosen it.
+func bindPaletteAction(s *config.Dict, to schedule.Selection, words []string) (schedule.Action, error) {
+	if len(words) == 2 && words[0] == "show" {
+		return bindShow(s, to, words[1])
+	}
+	return bindScheduleAction(s, to, words)
 }
 
 // The schedule compiler already binds exact names, expands nested scenes,
@@ -85,8 +138,11 @@ func paletteRows(s *config.Dict) []paletteRow {
 	names, tvs := config.TVs(s)
 	speakers, byName := config.Speakers(s)
 	scenes, _ := os.ReadDir(scenesDir())
-	add := func(kind, name, state string, plan schedule.Plan, binding string) {
-		r := paletteRow{Kind: kind, Name: name, State: state, plan: plan}
+	compile := func(root schedule.Selection, words ...string) (schedule.Plan, error) {
+		return compileActions(s, root, words, bindPaletteAction)
+	}
+	add := func(r paletteRow, plan schedule.Plan, binding string) {
+		r.plan = plan
 		// Include the device's saved ports, identity and options as well as
 		// the plan. Changing the default alone must not redirect a choice.
 		hash := sha256.New()
@@ -109,7 +165,7 @@ func paletteRows(s *config.Dict) []paletteRow {
 				_ = enc.Encode([2]string{key, d.Value(key)})
 			}
 		}
-		if kind == "room" {
+		if r.Kind == "room" {
 			include(plan.Root)
 			r.Capabilities = []string{"remote"}
 		}
@@ -132,12 +188,22 @@ func paletteRows(s *config.Dict) []paletteRow {
 			continue
 		}
 		if device.About(tv.Value("kind")).Remote {
-			add("room", name, "", schedule.Plan{Root: sel}, "")
+			add(paletteRow{Kind: "room", Name: name}, schedule.Plan{Root: sel}, "")
 		}
-		for _, app := range savedPaletteApps(s, tv) {
-			plan, err := compileSchedule(s, sel, []string{"app", app.name})
-			if err == nil {
-				add("app", app.name, app.state, plan, app.id)
+		if !device.About(tv.Value("kind")).OpensApps {
+			continue
+		}
+		listed, state := paletteList(tv)
+		for _, app := range paletteApps(s, tv, listed, state) {
+			if plan, err := compile(sel, "app", app.name); err == nil {
+				add(paletteRow{Kind: "app", Name: app.name, State: state}, plan, app.id)
+			}
+		}
+		for _, v := range showButtons(s, config.ShowNames(s), favouritesTV(tv), listed, state == "cached") {
+			show := py.AsObject(v)
+			r := paletteRow{Kind: "show", Name: strOf(show.Get("name")), State: state, Service: strOf(show.Get("service")), AppOnly: show.Get("app_only") == true}
+			if plan, err := compile(sel, "show", r.Name); err == nil {
+				add(r, plan, "")
 			}
 		}
 	}
@@ -147,8 +213,8 @@ func paletteRows(s *config.Dict) []paletteRow {
 		}
 		sel := schedule.Selection{Type: "speaker", Name: name}
 		for _, cmd := range []string{"mute", "unmute"} {
-			if plan, err := compileSchedule(s, sel, []string{cmd}); err == nil {
-				add("speaker", cmd, "", plan, "")
+			if plan, err := compile(sel, cmd); err == nil {
+				add(paletteRow{Kind: "speaker", Name: cmd}, plan, "")
 			}
 		}
 	}
@@ -163,11 +229,11 @@ func paletteRows(s *config.Dict) []paletteRow {
 			if name != "" {
 				root = schedule.Selection{Type: "tv", Name: name}
 			}
-			plan, err := compileSchedule(s, root, []string{"scene", file.Name()})
+			plan, err := compile(root, "scene", file.Name())
 			if err != nil {
 				continue
 			}
-			add("scene", file.Name(), "", plan, "")
+			add(paletteRow{Kind: "scene", Name: file.Name()}, plan, "")
 			if name == "" {
 				break
 			}
@@ -176,31 +242,42 @@ func paletteRows(s *config.Dict) []paletteRow {
 	return rows
 }
 
-type paletteApp struct{ name, state, id string }
-
-// Read only a matching on-disk list. The ordinary favourites command goes
-// on to ask the TV if its list has expired, which is wrong while browsing.
-func savedPaletteApps(s, tv *config.Dict) []paletteApp {
+// paletteList is what this TV last said that it has, and how old that is. The ordinary favourites command
+// goes on to ask the TV if its list has expired, which is wrong while browsing. An app may have come since an
+// old list, so those that Rimokon knows are in it too, unless this kind has to list an app for it to be there.
+func paletteList(tv *config.Dict) (listed []apps.Listed, state string) {
 	kind := tv.Value("kind")
 	about := device.About(kind)
-	if !about.OpensApps {
-		return nil
+	if !about.ListsApps {
+		return nil, "unknown"
 	}
+	saved := cacheAt(tv, tv.Value("host")) // where the choice would go, whatever a variable says
+	if fresh, ok := saved.read(appsCacheFor); ok {
+		return fresh, "cached"
+	}
+	old, ok := saved.read(0)
+	if !ok {
+		return nil, "unknown"
+	}
+	if about.MissingAppList == "" {
+		for _, a := range apps.Known(kind) {
+			if ids := a.IDs(kind); !slices.ContainsFunc(old, func(l apps.Listed) bool { return slices.Contains(ids, l.ID) }) {
+				old = append(old, apps.Listed{ID: ids[0], Name: a.Label})
+			}
+		}
+	}
+	return old, "stale"
+}
+
+type paletteApp struct{ name, id string }
+
+func paletteApps(s, tv *config.Dict, listed []apps.Listed, state string) []paletteApp {
+	kind := tv.Value("kind")
 	names := apps.ParseFavourites(s.Value("BEAM_APPS"))
 	if list, ok := s.List("BEAM_APPS"); ok {
 		names = apps.NormalizeFavourites(list)
 	}
-	var listed []apps.Listed
-	state := "unknown"
-	if about.ListsApps {
-		saved := appsCache{name: tv.Value("name"), kind: kind, host: tv.Value("host")}
-		if fresh, ok := saved.read(appsCacheFor); ok {
-			listed, state = fresh, "cached"
-		} else if _, ok := saved.read(0); ok {
-			state = "stale"
-		}
-	}
-	check := apps.Check(names, &apps.TV{Name: tv.Value("name"), Kind: kind}, listed, listed != nil)
+	check := apps.Check(names, favouritesTV(tv), listed, state == "cached")
 	var out []paletteApp
 	for _, v := range check.Get("apps").([]any) {
 		row := py.AsObject(v)
@@ -211,7 +288,7 @@ func savedPaletteApps(s, tv *config.Dict) []paletteApp {
 		if a == nil || len(a.IDs(kind)) == 0 {
 			continue
 		}
-		item := paletteApp{a.Label, state, strOf(row.Get("id"))}
+		item := paletteApp{a.Label, strOf(row.Get("id"))}
 		if !slices.Contains(out, item) {
 			out = append(out, item)
 		}

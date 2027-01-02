@@ -5,8 +5,6 @@ package rimokon
 import (
 	"context"
 	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -349,16 +347,7 @@ func TestScreenCheckDoesNotStopReplacementDLNA(t *testing.T) {
 
 	// A different sender starts a new movie on the same simulator and the
 	// user moves to another foreground app. The check no longer owns either.
-	file := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("another sender's video"))
-	}))
-	defer file.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	player, err := dlna.FindPlayer(ctx, tv.Host(), 0)
-	must(t, err)
-	must(t, player.Load(ctx, dlna.Video{Title: "other", URL: file.URL + "/other.mp4", MIME: "video/mp4", Seekable: true}))
-	must(t, player.Play(ctx, time.Second))
+	contract.PlaysTheirs(t, tv.Host())
 	must(t, tv.Set(map[string]any{"app": "youtube.leanback.v4"}))
 	p.Write("stop\n")
 	p.CloseInput()

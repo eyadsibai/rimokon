@@ -1,6 +1,6 @@
 # Omarchy command palette (#265)
 
-**Approved first delivery.** See [the keyboard picker](../omarchy-and-mac.md#find-a-room-app-or-scene) for setup and supported actions.
+**Approved first delivery.** See [the keyboard picker](../omarchy-and-mac.md#find-a-room-app-show-or-scene) for setup and supported actions.
 
 One keyboard shortcut opens a focused search of Rimokon's configured rooms, apps and scenes. The selected action always shows its destination before Enter.
 
@@ -32,4 +32,4 @@ With sealed simulators and a mock launcher, search two similarly named rooms, na
 
 Omarchy’s static TV submenu cannot search runtime choices. The menu’s select mode can filter rows, but returns the label and detail and closes the window on Enter. It cannot keep a separate opaque ID and the same focused selection during a second confirmation. Rimokon opens an independent Quickshell window with its Linux app’s theme and English and Arabic strings. The palette never loads the remote’s background status service.
 
-`rimokon palette --json` reads only local data. The caller filters the rows, shows the targets and returns a selected ID. The Go command checks it against a fresh model before delivery. This first version supports saved remotes, speaker mute controls, known favourites and the scene commands that can be compiled with exact destinations. Nothing reads the clipboard, remembers a query or registers a key. The proposed Super+Shift+Space shortcut is already Omarchy’s bar toggle. Super+Alt+P is a suggestion to check locally.
+`rimokon palette --json` reads only local data. The caller filters the rows, shows the targets and returns a selected ID. The Go command checks it against a fresh model before delivery. This first version supports saved remotes, speaker mute controls, known favourites and the scene commands that can be compiled with exact destinations. [Saved shows](saved-shows-756.md) came in January 2027 (#756): after each TV's favourites, by the same rule and in the same words as their buttons. The title's ID takes part in the row's ID and never leaves the process. Nothing reads the clipboard, remembers a query or registers a key. The proposed Super+Shift+Space shortcut is already Omarchy’s bar toggle. Super+Alt+P is a suggestion to check locally.

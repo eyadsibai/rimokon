@@ -266,12 +266,12 @@ func TestPhoneStripRebuildsOnlyWhenItsButtonsChange(t *testing.T) {
 	}
 	const journey = `
 const assert=require("assert").strict;
-let reply, state, canType, canTvSearch, active, busy, calls=[], textFocused=false;
+let reply, state, canType, canTvSearch, active, busy, calls=[], textFocused=false, waiting;
 let demo=false;
 const elements={}, $=id=>elements[id]??=Object.assign(mock(),{id});
 function mock(){return {children:[],dataset:{},style:{},classList:{toggle(){}},querySelector:()=>mock(),querySelectorAll:()=>[],append(){},setAttribute(k,v){this[k]=v},toggleAttribute(){},addEventListener(k,f){this[k]=f},replaceChildren(...kids){this.children=kids},focus(){textFocused=true}}}
 const document={createElement:mock,createElementNS:mock,querySelector:mock};
-const showAbilities=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},toast=()=>{};
+const showAbilities=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
 const show=(mode,actions,serial=1)=> render({...(mode==="speaker" ? {speaker:{id:"room",reachable:true}} : {tv:{backend:"lg",id:"room"}}), contextual:{mode,target:"room",sequence:serial,source:"room"+serial,controls:actions.map(action=>({action,enabled:true}))}});
 const row=$("playback");
 const beforeLanguage=Object.getOwnPropertyDescriptor(globalThis,"navigator");
@@ -343,6 +343,8 @@ for (const mode of ["basic","youtube"]){
 demo=false;
 render({tv:{id:"other"}});
 assert($("shows").hidden && !$("shows").children.length);
+render({tv:{id:"other"},video_waits:{for:"account",tv:"living"}});
+assert.deepEqual(waiting,[{for:"account",tv:"living"},"other"]);
 render({tv:{id:"other",on:false},apps:[{id:"12",label:"Netflix"}]});
 $("apps").children[0].click();
 assert($("apps").children[0].disabled,"a second tap while the TV comes on would open it again");

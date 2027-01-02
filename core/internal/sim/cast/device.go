@@ -52,7 +52,11 @@ func (s *Sim) launchLocked(id string) {
 
 func (s *Sim) receiverLocked(rid any) *py.Object {
 	st := simkit.Dict("volume", simkit.Dict("controlType", "attenuation", "level", number(s.level),
-		"muted", s.muted, "stepInterval", number(.05)), "isActiveInput", !s.inactiveInput, "isStandBy", s.standby)
+		"muted", s.muted, "stepInterval", number(.05)))
+	if !s.noCEC {
+		st.Set("isActiveInput", !s.inactiveInput)
+		st.Set("isStandBy", s.standby)
+	}
 	if a := s.app; a != nil {
 		ns := []any{}
 		for _, n := range a.namespaces {
@@ -63,6 +67,20 @@ func (s *Sim) receiverLocked(rid any) *py.Object {
 			"isIdleScreen", a.id == castv2.Backdrop, "launchedFromCloud", false)})
 	}
 	return simkit.Dict("type", "RECEIVER_STATUS", "requestId", rid, "status", st)
+}
+
+// wakeLocked is a cast turning on the TV over HDMI-CEC, and switching it to this input. Launching an app
+// does: it's how Home Assistant turns a TV on through a Cast device. A LOAD into an app that's on already
+// is taken to do the same.
+func (s *Sim) wakeLocked() { s.standby, s.inactiveInput = false, false }
+
+// askedLocked counts the questions for its status, for a TV that goes to standby after so many. The
+// senders aren't told: they have to ask.
+func (s *Sim) askedLocked() {
+	if s.standbyAfter > 0 {
+		s.standbyAfter--
+		s.standby = s.standby || s.standbyAfter == 0
+	}
 }
 
 func (s *Sim) positionLocked() float64 {

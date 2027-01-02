@@ -70,7 +70,7 @@ func pipeRemote(t *testing.T, on func(Event)) (*Remote, *tv) {
 func pipeRemoteWith(t *testing.T, idle, write time.Duration, on func(Event)) (*Remote, *tv) {
 	t.Helper()
 	a, b := net.Pipe()
-	r := newRemote(a, idle, write, on)
+	r := newRemote(a, ClientFeatures, idle, write, on)
 	t.Cleanup(func() { b.Close(); r.Close() })
 	return r, &tv{t: t, c: b, r: bufio.NewReader(b)}
 }

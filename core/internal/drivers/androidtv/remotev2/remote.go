@@ -47,6 +47,9 @@ type State struct {
 	Device        DeviceInfo
 	// Features is what both sides do (what this client asked for, and the TV has).
 	Features int
+	// Offers is what the TV has, whether or not this client asked for it: the remotes offer a
+	// person FeatureVoice by it.
+	Offers int
 	// The text field's counters, which text sent to it must carry.
 	ImeCounter, FieldCounter int32
 	// FieldSeen is whether the last field status advertises an editor.
@@ -107,12 +110,15 @@ type Remote struct {
 	writeTimeout time.Duration // how long a message may take to go (the step timeout)
 	on           func(Event)
 
-	wmu sync.Mutex // one write at a time
+	wmu    sync.Mutex // one write at a time
+	dmu    sync.Mutex // the write deadline, which Hurry brings forward while a write goes on
+	sendBy time.Time  // when everything must have gone (Hurry): the zero time for no limit but writeTimeout
 
 	mu             sync.Mutex
 	st             State
-	started        bool // remote_start has come
-	hasIme, hasFld bool // the IME counters came from the field's status (not a batch edit)
+	started        bool   // remote_start has come
+	hasIme, hasFld bool   // the IME counters came from the field's status (not a batch edit)
+	voice          *Voice // the TV listens, or was asked to
 	err            error
 	done           chan struct{}
 	startedCh      chan struct{}
@@ -146,7 +152,11 @@ func (c *Client) Connect(ctx context.Context, addr string, on func(Event)) (*Rem
 		}
 		return nil, err
 	}
-	r := newRemote(conn, c.idleTimeout(), c.stepTimeout(), on)
+	asks := ClientFeatures
+	if c.Voice {
+		asks |= FeatureVoice
+	}
+	r := newRemote(conn, asks, c.idleTimeout(), c.stepTimeout(), on)
 	select {
 	case <-r.startedCh:
 		return r, nil
@@ -162,10 +172,10 @@ func (c *Client) Connect(ctx context.Context, addr string, on func(Event)) (*Rem
 	}
 }
 
-// newRemote starts a Remote's reader on conn.
-func newRemote(conn net.Conn, idle, write time.Duration, on func(Event)) *Remote {
+// newRemote starts a Remote's reader on conn: the TV is asked for the features in asks.
+func newRemote(conn net.Conn, asks int, idle, write time.Duration, on func(Event)) *Remote {
 	r := &Remote{conn: conn, link: keypress.NewLink(conn), idle: idle, writeTimeout: write, on: on, done: make(chan struct{}), startedCh: make(chan struct{}),
-		st: State{Features: ClientFeatures}}
+		st: State{Features: asks}}
 	go r.read()
 	return r
 }
@@ -281,7 +291,7 @@ func (r *Remote) send(msg []byte) error {
 	r.wmu.Lock()
 	defer r.wmu.Unlock()
 	r.touch()
-	r.conn.SetWriteDeadline(time.Now().Add(r.writeTimeout))
+	r.limitWrite()
 	if _, err := r.conn.Write(pbwire.AppendFrame(nil, msg)); err != nil {
 		// a write that failed (or half went) leaves the stream unusable: end it, so Done
 		// says so
@@ -290,6 +300,17 @@ func (r *Remote) send(msg []byte) error {
 		return fmt.Errorf("%w: %v", ErrClosed, err)
 	}
 	return nil
+}
+
+// limitWrite gives the write that comes next its time.
+func (r *Remote) limitWrite() {
+	r.dmu.Lock()
+	defer r.dmu.Unlock()
+	by := time.Now().Add(r.writeTimeout)
+	if !r.sendBy.IsZero() && r.sendBy.Before(by) {
+		by = r.sendBy
+	}
+	r.conn.SetWriteDeadline(by)
 }
 
 // touch moves the idle deadline on: something came or went.
@@ -307,6 +328,7 @@ func (r *Remote) read() {
 	defer func() {
 		r.mu.Lock()
 		r.err = err
+		r.endVoice(err)
 		r.mu.Unlock()
 		r.link.End()
 		r.conn.Close()
@@ -376,6 +398,7 @@ func (r *Remote) handle(m pbwire.Message) (reply []byte, ev *Event) {
 			ev = &Event{Kind: EventUnsupported, Unsupported: lacks}
 		}
 		r.st.Features &= has
+		r.st.Offers = has
 		return configureReply(r.st.Features), ev
 	case m.Has(rmSetActive):
 		return setActiveReply(r.st.Features), nil
@@ -447,13 +470,21 @@ func (r *Remote) handle(m pbwire.Message) (reply []byte, ev *Event) {
 			return nil, nil
 		}
 		return pingResponse(p.Int32(1)), nil
+	case m.Has(rmVoiceBegin):
+		if begin, ok := sub(m, rmVoiceBegin); ok {
+			return r.voiceOffered(begin.Int32(1)), nil
+		}
+	case m.Has(rmVoiceEnd):
+		if end, ok := sub(m, rmVoiceEnd); ok {
+			r.voiceEnded(end.Int32(1))
+		}
 	case m.Has(rmError):
 		e, ok := sub(m, rmError)
 		if !ok {
 			return nil, nil
 		}
 		inner, ok := sub(e, 2)
-		if !ok {
+		if !ok || r.voiceRefused(inner) {
 			return nil, nil
 		}
 		var refused []string

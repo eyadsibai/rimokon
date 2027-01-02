@@ -19,6 +19,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const (
@@ -634,7 +635,8 @@ func TestAddAsAnOldServiceEnds(t *testing.T) {
 	var service *exec.Cmd
 	c.start = func(*os.File) *exec.Cmd {
 		service = h.command("daemon")
-		service.Env = append(service.Environ(), pair.NoAsking) // as when rimokon web starts it
+		// as when rimokon web starts it, for a TV away from home
+		service.Env = append(service.Environ(), pair.NoAsking, route.Selected+"=192.0.2.9", route.Local+"=192.0.2.10")
 		return service
 	}
 	answer, err := c.send("add", []any{h.path("a.mp4")}, nil, nil)
@@ -646,6 +648,9 @@ func TestAddAsAnOldServiceEnds(t *testing.T) {
 	}
 	if slices.Contains(service.Env, pair.NoAsking) { // it stays, for what people type too
 		t.Error("the service would never have a TV ask whether to pair")
+	}
+	if slices.ContainsFunc(service.Env, func(kv string) bool { return strings.Contains(kv, "=192.0.2.") }) { // it goes by the settings, which change
+		t.Error("the service would take these TVs for where they are now")
 	}
 }
 

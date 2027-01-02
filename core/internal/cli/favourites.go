@@ -68,11 +68,9 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 	var which *apps.TV
 	var listed []apps.Listed
 	checked := true
-	if name := tv.Value("name"); name != "" {
-		which = &apps.TV{Name: name, Kind: tv.Value("kind")}
-		about := device.About(which.Kind)
-		which.MissingList = about.MissingAppList
-		if about.ListsApps {
+	if tv.Value("name") != "" {
+		which = favouritesTV(tv)
+		if device.About(which.Kind).ListsApps {
 			var source string
 			listed, source = b.installed(ctx, tv, refresh)
 			checked = source == "cache" || source == "tv"
@@ -113,6 +111,12 @@ func (b *beam) favourites(ctx context.Context, tv *config.Dict, args []string) i
 		fmt.Fprintf(b.stdout, "  %s  %s %s\n", mark, ljust(strOf(row.Get("label")), 16), what)
 	}
 	return 0
+}
+
+// favouritesTV is a TV as its favourites are checked for it.
+func favouritesTV(tv *config.Dict) *apps.TV {
+	kind := tv.Value("kind")
+	return &apps.TV{Name: tv.Value("name"), Kind: kind, MissingList: device.About(kind).MissingAppList}
 }
 
 // strOf is v when it's a string, else "".
@@ -179,10 +183,12 @@ func (b *beam) askForApps(ctx context.Context, tv *config.Dict) ([]apps.Listed, 
 type appsCache struct{ name, kind, host string }
 
 func cacheForTV(tv *config.Dict) appsCache {
-	saved := appsCache{name: tv.Value("name"), kind: tv.Value("kind"), host: tv.Value("host")}
-	if h := config.OtherAddress(saved.kind); h != "" {
-		saved.host = h // beam tv asks the TV there
-	}
+	return cacheAt(tv, cmp.Or(config.OtherAddress(tv.Value("kind")), tv.Value("host"))) // beam tv asks the TV there
+}
+
+// cacheAt is the list that the TV called this gave at this address.
+func cacheAt(tv *config.Dict, host string) appsCache {
+	saved := appsCache{name: tv.Value("name"), kind: tv.Value("kind"), host: host}
 	if k := device.About(saved.kind); len(k.PortFields) > 0 && len(k.Ports) > 0 {
 		// Different ECP ports on the same host can be different receivers.
 		saved.host = net.JoinHostPort(saved.host, cmp.Or(tv.Value(k.PortFields[0]), strconv.Itoa(k.Ports[0])))

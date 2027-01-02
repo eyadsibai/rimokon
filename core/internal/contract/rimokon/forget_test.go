@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -29,6 +30,30 @@ func TestForget_WithoutKeysFolder(t *testing.T) {
 		t.Errorf("config:\n%s\nwant:\n%s", got, want)
 	}
 
+}
+
+// A TV that isn't paired is known by its ID and MAC address, which go with it. A speaker and another TV may have
+// almost the same name, and keep theirs.
+func TestForget_WhatATVIsKnownBy(t *testing.T) {
+	t.Parallel()
+	h := contract.New(t)
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'dlna'\nhost = '127.0.0.10'\n[tv.den_2]\nkind = 'dlna'\nhost = '127.0.0.11'\n" +
+		"[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.12'\n")
+	known := h.Path("state/beam/known")
+	must(t, os.MkdirAll(known, 0o700))
+	for _, name := range []string{"dlna.den.json", "dlna.den_2.json", "sonos.den.json"} {
+		must(t, os.WriteFile(filepath.Join(known, name), []byte(`{"host":"127.0.0.10","mac":"02:00:00:00:00:51","id":"uuid:1"}`), 0o600))
+	}
+	h.Beam("forget", "den").Want(0, "forgot den\n", "")
+	left, err := os.ReadDir(known)
+	must(t, err)
+	var names []string
+	for _, e := range left {
+		names = append(names, e.Name())
+	}
+	if !slices.Equal(names, []string{"dlna.den_2.json", "sonos.den.json"}) {
+		t.Errorf("still there: %q", names)
+	}
 }
 
 func TestForget_WhenKeysCantBeListedOrRemoved(t *testing.T) {

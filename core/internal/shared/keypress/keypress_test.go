@@ -62,6 +62,105 @@ func TestGo(t *testing.T) {
 	none.Done()
 }
 
+// A press whose first key the TV has done goes on, though that took long: its next key has a second from then, and what
+// comes after it three from when it was pressed.
+func TestUnderway(t *testing.T) {
+	p := New(func(string) {})
+	for _, c := range []struct {
+		age, since time.Duration // of the press, and since the TV did its first key
+		late       bool
+	}{{OpenWait, 0, false}, {OpenWait - Wait/2, Wait, false}, {OpenWait, Wait, true}} {
+		k := p.At("key", time.Now())
+		ctx := k.In(bg)
+		if err := Go(ctx); err != nil {
+			t.Fatalf("%+v: its first key: %v", c, err)
+		}
+		Underway(ctx)
+		p.mu.Lock()
+		k.made, k.underway = ago(c.age), ago(c.since)
+		p.mu.Unlock()
+		if err := Go(ctx); (err != nil) != c.late {
+			t.Errorf("%+v: %v", c, err)
+		}
+		k.Done()
+	}
+	Underway(bg) // (a single command's key is never late)
+}
+
+// What follows a press goes even when the press itself would be too late by now.
+func TestFollows(t *testing.T) {
+	p := New(func(string) {})
+	old := p.At("key", ago(Wait))
+	ctx, cancel := Until(Follows(old.In(bg)))
+	defer cancel()
+	if err := Go(ctx); err != nil || ctx.Err() != nil || IsPress(ctx) || !IsRemote(ctx) {
+		t.Error("what follows a press: ", err, ctx.Err())
+	}
+	if err := Go(old.In(bg)); !errors.Is(err, ErrLate) {
+		t.Error("the press: ", err)
+	}
+}
+
+// A program that has a key and hangs is stopped once the key's time is over, and the key is dropped as one that's
+// late is. It's stopped as soon as the remote is closed, and then has what's left of that time.
+func TestGive(t *testing.T) {
+	var s told
+	p := New(s.say)
+	done := func(context.Context) error { return nil }
+	hangs := func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() }
+	refuses := errors.New("refused")
+	never := func(context.Context) { t.Error("stopped, and it didn't hang") }
+
+	if err := Give(bg, func(ctx context.Context) error {
+		if _, limited := ctx.Deadline(); limited {
+			t.Error("a single command's key has a limit")
+		}
+		return refuses
+	}, never); err != refuses {
+		t.Error("a single command's: ", err)
+	}
+	if err := Give(p.At("key", time.Now()).In(bg), done, never); err != nil {
+		t.Error("a key that's done: ", err)
+	}
+	if err := Give(p.At("key", time.Now()).In(bg), func(context.Context) error { return refuses }, never); err != refuses {
+		t.Error("a key that's refused: ", err)
+	}
+	if err := Give(p.At("old", ago(Wait)).In(bg), func(context.Context) error { t.Error("given, and it's late"); return nil }, never); err != ErrLate {
+		t.Error("a late one: ", err)
+	}
+	s.wait(t, "old")
+
+	p = New(s.say)
+	p.wait = 100 * time.Millisecond
+	stuck, stopped := p.At("stuck", time.Now().Add(time.Minute)), 0 // not late before it's given, on a slow computer
+	err := Give(stuck.In(bg), hangs, func(ctx context.Context) {
+		stopped++
+		if ctx.Err() == nil {
+			t.Error("it has still time to do it")
+		}
+	})
+	if err != ErrLate || !stuck.Late() || stopped != 1 {
+		t.Errorf("a key it hangs at: %v, late %v, stopped %d times", err, stuck.Late(), stopped)
+	}
+	if err := Go(p.At("behind", ago(Wait)).In(bg)); err != ErrLate { // which isn't said again
+		t.Error("the one behind it: ", err)
+	}
+	s.wait(t, "old stuck")
+
+	p = New(s.say)
+	p.wait = time.Hour
+	ctx, cancel := context.WithCancelCause(bg)
+	err = Give(p.At("closed", time.Now()).In(ctx), func(ctx context.Context) error { cancel(refuses); return hangs(ctx) }, func(ctx context.Context) {
+		stopped++
+		if end, limited := ctx.Deadline(); !limited || ctx.Err() != nil || time.Until(end) > time.Hour {
+			t.Errorf("it has until %v to end (%v)", end, ctx.Err())
+		}
+	})
+	if err != refuses || stopped != 2 || s.all() != "old stuck" {
+		t.Errorf("the remote is closed: %v, stopped %d times, said %q", err, stopped, s.all())
+	}
+}
+
 // The person is told as soon as a press is too late, though nothing asks about it; not of one that
 // went, or was done with some other way.
 func TestSaidAtOnce(t *testing.T) {
