@@ -61,7 +61,7 @@ const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" },
   speakers: [], pickedSpeaker: "", speakerChosen: false, speakerGone: false, setup: { configured: true },
   logFailure() {}, log() {}, statusFailure() {}, applyStatus() {}, flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "", summary: "" };
 `)
-	for _, name := range []string{"tvReachable", "canControlTV", "sonosReachable", "speakerMode", "playback", "canPlayPause", "canPlay", "canPause", "standaloneSpeaker", "canControlAudio", "sonosMuted", "hasSonos", "muted", "target", "defaultTv", "canMakeDefault", "targetLabel", "tvOn", "moveTargets"} {
+	for _, name := range []string{"tvReachable", "canControlTV", "sonosReachable", "speakerMode", "playback", "canPlayPause", "canPlay", "canPause", "standaloneSpeaker", "canControlAudio", "sonosMuted", "hasSonos", "volumeLevel", "muted", "target", "defaultTv", "canMakeDefault", "targetLabel", "tvOn", "moveTargets"} {
 		m := regexp.MustCompile(`(?m)^  readonly property \S+ ` + name + `: (.*)$`).FindStringSubmatch(src)
 		if m == nil {
 			t.Fatalf("no binding %s", name)
@@ -69,7 +69,7 @@ const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" },
 		b.WriteString("Object.defineProperty(root, " + `"` + name + `"` + ", { get() { with (root) { return (" + m[1] + ") } } });\n")
 	}
 	b.WriteString("with (root) {\n")
-	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "warnings", "holdWarning", "reason", "nextStep", "moveTo", "moveEnded"} {
+	for _, name := range []string{"targetedFor", "targeted", "tvCan", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "warnings", "holdWarning", "reason", "nextStep", "moveTo", "moveEnded"} {
 		fn := qmlBlock(t, src, "  function "+name+"(", "  ")
 		b.WriteString("root." + name + " = " + strings.TrimSpace(fn) + "\n")
 	}

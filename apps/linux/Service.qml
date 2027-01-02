@@ -606,9 +606,10 @@ Item {
     if (args[0] !== "vol") _muted = -1
     else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts. Each press
+  // of the TV's own mute key counts
   function sameVolume(a, b) {
-    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+    return a.args[0] !== "tv" && b.args[0] !== "tv" && (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
   }
   // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
   function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
