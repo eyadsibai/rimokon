@@ -97,6 +97,12 @@ case "$*" in
     elif [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     if [ -s "$HOME/pipe-drops" ]; then cat "$HOME/pipe-drops" >&2; fi
     echo $$ > "$HOME/pipe.pid"
+    if [ -d "$HOME/later" ]; then # more that it says, as the files come: tv-0, tv-1, ... on stdout, and why-0, ... on stderr
+      later() { n=0; while kill -0 $$ 2>/dev/null; do if cat "$HOME/later/$1-$n" 2>/dev/null; then n=$((n+1)); else sleep 0.05; fi; done; }
+      later tv &
+      later why >&2 &
+      if [ -e "$HOME/later/slow" ]; then cat >> "$HOME/pipe-got"; sleep 3; echo 'it had time' >> "$HOME/pipe-got"; exit; fi
+    fi
     exec cat >> "$HOME/pipe-got"
     ;;
 esac`)

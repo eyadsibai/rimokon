@@ -114,6 +114,12 @@ struct AppTests {
         ("a media server's folders", foldersOfAServer),
         ("the file chooser", filesChosen),
         ("what goes on stdin", givenOnStdin),
+        ("talking to a TV", talking),
+        ("what's said after talking", afterTalking),
+        ("what comes late of talking", lateOfTalking),
+        ("a TV that stops listening", stopsListening),
+        ("a TV that doesn't listen", doesntListen),
+        ("the last words as the remote closes", lastWords),
     ]
 
     // MARK: the Store

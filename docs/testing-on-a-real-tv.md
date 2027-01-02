@@ -391,9 +391,9 @@ These ask what only a real TV can tell:
 | On the Home screen, with an app in focus: `rimokon tv key --hold 1s enter` | Does the app's menu open, as when you hold OK on the TV's own remote? | `rimokon tv key back` |
 | The same with `rimokon tv key info` | Is it the same menu? Rimokon holds OK for INFO, because Google's own remotes have no such key | `rimokon tv key back` |
 | With [network debugging](using-beam.md#android-tv-network-debugging-adb) set up and a search box open: `rimokon type --adb "it's 50% off"` | Is that exactly the text in the box? | `rimokon tv key back` |
-| On Linux: `rimokon voice`. Say "open YouTube", and press Enter | Does Rimokon say that the TV is listening, and does YouTube open? Or does it say that the TV can't listen to what you say? [Talking to a TV](using-beam.md#talking-to-an-android-tv) was tried on a simulator only ([#188](https://github.com/eyadsibai/rimokon/issues/188)) | `rimokon tv key home` |
+| On Linux or a Mac: `rimokon voice`. Say "open YouTube", and press Enter | Does Rimokon say that the TV is listening, and does YouTube open? Or does it say that the TV can't listen to what you say? [Talking to a TV](using-beam.md#talking-to-an-android-tv) was tried on a simulator only ([#188](https://github.com/eyadsibai/rimokon/issues/188)) | `rimokon tv key home` |
 | The same, but don't press Enter, and be quiet after the words | How long after your last word does Rimokon say that the TV has stopped listening? After half a minute Rimokon itself ends it | `rimokon tv key home` |
-| On Linux: `rimokon remote`. Press `v`, say "open YouTube", and press `q` right after the last word | Does YouTube still open? The remote waits about two seconds before it closes, so that the TV can make out the words. Nobody knows yet whether that's enough | `rimokon tv key home` |
+| On Linux or a Mac: `rimokon remote`. Press `v`, say "open YouTube", and press `q` right after the last word | Does YouTube still open? The remote waits about two seconds before it closes, so that the TV can make out the words. Nobody knows yet whether that's enough | `rimokon tv key home` |
 
 Does the TV keep the key that Rimokon knows it by? [Two short commands](#what-a-device-is-known-by-187) show that. Run them now, after the TV was unplugged for a minute, and after its next system update.
 
@@ -635,6 +635,11 @@ If something else stops, comment on [#824](https://github.com/eyadsibai/rimokon/
 | Then `rimokon cast stop` | The Activity Monitor has no *Rimokon Sound* any more, and the menu bar no sign of a recording | Nothing |
 | Turn **Rimokon Sound** off in System Settings > Privacy & Security > Screen & System Audio Recording, and cast the sound again | The TV plays silence, and after 20 seconds `rimokon cast status` says where to allow it | Turn it on again, `rimokon cast stop` |
 | Put a newer build of the app in its place, and cast the sound again | Note whether macOS asks again, and whether the music comes | `rimokon cast stop` |
+| With an Android TV that listens, hold the microphone key under Home | The Remote waits for the TV, and macOS asks whether **Rimokon Sound** may use the microphone. Choose **Allow**. Note what macOS asks | Go on with the next row |
+| Hold it again, say "open YouTube" once the Remote says that the TV is listening, and let go | YouTube opens. The menu bar has the sign of the microphone only while the key is down. Note how long it takes until the TV listens | `rimokon tv key home` |
+| Turn **Rimokon Sound** off in System Settings > Privacy & Security > Microphone, and hold the key again | The Remote says where to allow it | Turn it on again |
+| Put a newer build of the app in its place, and hold the key again | Note whether macOS asks again | Nothing |
+| The Remote with an LG, a Samsung or a Roku | There's no microphone key under Home | Close the window |
 
 ### The wireless screen
 

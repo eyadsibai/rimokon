@@ -122,8 +122,9 @@ debugging.
                               search open (LG); --replace clears their search box first
 = voice: talk to the TV
   rimokon voice               talk to an Android or Google TV that listens, and press Enter when
-                              you're done. This computer (Linux) needs pw-record or arecord.
-                              Nothing of the sound is kept. It was only tried on a simulator
+                              you're done. On Linux it needs pw-record or arecord, and on a Mac
+                              the Rimokon app. Nothing of the sound is kept. It was only tried
+                              on a simulator
 = play: play | zsh:
 = pause: pause | zsh:
 = stop: stop | zsh:

@@ -234,6 +234,8 @@ From macOS 15 on, the Mac asks whether Rimokon may find devices on your local ne
 
 The app is also what lets [`rimokon cast --audio desktop`](using-beam.md#cast-only-the-sound) play this Mac's sound on a TV, and on [Sonos speakers](using-beam.md#one-song-on-several-speakers), from macOS 14.2 on. The first time, macOS asks whether **Rimokon Sound**, a small app inside it, may record the Mac's sound. It runs only while you cast that, and records nothing to a file.
 
+With an [Android TV that listens](using-beam.md#talking-to-an-android-tv), the Remote has a microphone key under Home. Hold it, or `v`, while you talk. Rimokon Sound records then, and also for `rimokon voice` in a terminal. macOS asks whether it may use the microphone, the first time and again after an update. Allow it, then talk again. If you have refused it before, turn on **Rimokon Sound** in **System Settings**, **Privacy & Security**, **Microphone**. This was tried with a stand-in for the microphone and a simulated TV only.
+
 ### From Raycast
 
 The [Raycast extension](../raycast/README.md) turns a TV on or off, sets its volume, plays video files on it, runs a scene, and opens the app's Remote window. It needs Rimokon 0.14 or later.

@@ -84,4 +84,16 @@ remote remote-speaker
 press Group; sleep 2; remote remote-speaker-group
 cmp -s "$out/remote-speaker.png" "$out/remote-speaker-group.png" && echo "remote-speaker-group.png shows no group"
 rm /tmp/beamshots/speakers
+
+# A TV that listens: the remote's microphone key, and what it says while v is held down
+osascript -e 'tell application id "tv.beam.Beam" to quit'; sleep 2
+touch /tmp/beamshots/listens
+open "$(dirname "$here")/build/Rimokon.app"; sleep 6
+open rimokon://remote; sleep 4
+remote remote-listens
+osascript -e 'tell application "System Events" to key down "v"'; sleep 2
+remote remote-talk
+osascript -e 'tell application "System Events" to key up "v"'
+cmp -s "$out/remote-listens.png" "$out/remote-talk.png" && echo "remote-talk.png shows no talking"
+rm /tmp/beamshots/listens
 ls -la "$out"
