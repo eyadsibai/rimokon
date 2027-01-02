@@ -5,6 +5,7 @@ package web
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -115,6 +116,14 @@ func (l look) readable(t *testing.T, text float64) {
 	}
 }
 
+// simplePage serves the owner's page, and returns where its simple layout is.
+func simplePage(t *testing.T, b *Beam) string {
+	t.Helper()
+	shown(t, b) // the apps come with the second answer
+	b.forgetStatus()
+	return serving(t, &Server{Beam: b, keyNow: func() string { return "key" }}) + "/simple?t=key"
+}
+
 // simplePages are the pages that a phone may have in the simple layout, each at its address.
 func simplePages(t *testing.T) map[string]string {
 	t.Helper()
@@ -122,9 +131,7 @@ func simplePages(t *testing.T) map[string]string {
 	owner := func(name, status, apps string) {
 		f, b := newFake(t)
 		f.status, f.apps = status, apps
-		shown(t, b) // the apps come with the second answer
-		b.forgetStatus()
-		pages[name] = serving(t, &Server{Beam: b, keyNow: func() string { return "key" }}) + "/simple?t=key"
+		pages[name] = simplePage(t, b)
 	}
 	tv := func(kind, can string) string {
 		return fmt.Sprintf(`{"tv": {"id": "living_room", "backend": %q, "reachable": true, "on": true, "volume": 12, "muted": false%s}}`, kind, can)
@@ -176,6 +183,55 @@ func TestTheSimpleLayoutInABrowser(t *testing.T) {
 				})
 				b.t = t
 			}
+		}
+	}
+}
+
+// tap is a finger on the key that says it, and off again.
+func (b *browser) tap(key string) {
+	b.t.Helper()
+	var at struct{ X, Y float64 }
+	b.run(fmt.Sprintf(`(() => {
+  const key = [...document.querySelectorAll("button")].find((b) => b.checkVisibility() && b.textContent.trim() === %q);
+  key.scrollIntoView({ block: "center" });
+  const r = key.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+})()`, key), &at)
+	b.send("Input.dispatchTouchEvent", object{"type": "touchStart", "touchPoints": []object{{"x": at.X, "y": at.Y}}}) // (a finger that waits holds the key)
+	b.call("Input.dispatchTouchEvent", object{"type": "touchEnd", "touchPoints": []object{}}, nil)
+}
+
+// A finger on a large key runs its command, once.
+func TestAFingerOnALargeKey(t *testing.T) {
+	f, beam := newFake(t)
+	f.status = `{"tv": {"id": "den", "backend": "lg", "reachable": true, "on": true, "volume": 12, "muted": false}}`
+	f.apps = listOf("den", "netflix", true)
+	beam.About = func(string) Kind { return Kind{Apps: true} } // and no pipe, so that each press is a command of its own
+	b := startBrowser(t)
+	b.as(phone{width: 320, text: 2})
+	b.call("Emulation.setTouchEmulationEnabled", object{"enabled": true}, nil)
+	b.open(simplePage(t, beam))
+	b.run(lookAtIt, new(look)) // (once the TV has answered)
+	ran := func() (commands []string) {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		for _, c := range f.ran {
+			if !strings.Contains(c, " --json") {
+				commands = append(commands, c)
+			}
+		}
+		return commands
+	}
+	var want []string
+	for _, c := range [][2]string{{"Louder", "vol up"}, {"Quieter", "vol down"}, {"Mute", "mute"}, {"Up", "tv key UP"}, {"Left", "tv key LEFT"}, {"OK", "tv key ENTER"},
+		{"Back", "tv key BACK"}, {"Home", "tv key HOME"}, {"Play", "tv play"}, {"Pause", "tv pause"}, {"The netflix", "tv app netflix"}, {"Turn off", "tv off"}} {
+		want = append(want, "beam "+c[1])
+		b.tap(c[0])
+		for end := time.Now().Add(10 * time.Second); len(ran()) < len(want) && time.Now().Before(end); {
+			time.Sleep(10 * time.Millisecond)
+		}
+		if got := ran(); !slices.Equal(got, want) {
+			t.Fatalf("after %s: %q ran, want %q", c[0], got, want)
 		}
 	}
 }

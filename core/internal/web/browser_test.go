@@ -85,8 +85,8 @@ func startBrowser(t *testing.T) *browser {
 	return b
 }
 
-// call has the browser do something, and puts its answer in to.
-func (b *browser) call(method string, params object, to any) {
+// send has the browser do something, and doesn't wait for it.
+func (b *browser) send(method string, params object) {
 	b.t.Helper()
 	b.last++
 	ask := object{"id": b.last, "method": method, "params": params}
@@ -101,6 +101,12 @@ func (b *browser) call(method string, params object, to any) {
 	if _, err := b.in.Write(append(text, 0)); err != nil {
 		b.t.Fatalf("%s: the browser is gone: %v\n%s", method, err, b.stderr)
 	}
+}
+
+// call has the browser do something, and puts its answer in to.
+func (b *browser) call(method string, params object, to any) {
+	b.t.Helper()
+	b.send(method, params)
 	for {
 		said := b.read(method)
 		if said.ID != b.last {
