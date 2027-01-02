@@ -607,10 +607,10 @@ A seek in a converted stream reloads the captions. A direct seek does not.
 Use `rimokon cast restart` to play from the beginning. Each new queue item
 starts with its own timing, initially zero.
 
-`rimokon cast recent` lists confirmed plays by time, TV and title. Add
+`rimokon cast recent` lists confirmed plays by time, TV or speaker, and title. Add
 `--json` for the same list with opaque IDs. Recording is **off by default**.
 On this computer, `rimokon cast recent enable` keeps up to 128 plays for
-30 days. Each TV in a broadcast gets an entry when playback is confirmed.
+30 days. Each TV in a broadcast, and each speaker of a cast, gets an entry when playback is confirmed.
 The private file in `$XDG_STATE_HOME/cast/recent/` (normally
 `~/.local/state/cast/recent/`) can contain original paths and links,
 including private parameters. The list omits those references. Entries
@@ -630,7 +630,7 @@ Rimokon remembers where you stopped each video that you cast from this computer,
 - `rimokon cast --from-start movie.mkv` plays it from the start this once, whatever is remembered, also a place that Jellyfin or Plex keeps or the time in a YouTube link. It works with `rimokon cast add`, `--folder` and `--to` too. In the Cast window, choose **Play from start** (`0` on Linux) next to a video that would go on.
 - `rimokon cast --at 1:02:03 movie.mkv` starts it there this once (`--at 90` is 90 seconds in). With several videos, only the first starts there. It works with `rimokon cast add` and `--to` too.
 - `rimokon cast history` lists the last 1,000 videos, the latest first: when, how far, and what. Music is in it too, as `played` where a video is `watched`. It shows a file by its name without its folder, and never a link's address.
-- It isn't [`rimokon cast recent`](#subtitle-timing-and-recent-plays), which is off until you turn it on, and lists every play with its time and TV for 30 days.
+- It isn't [`rimokon cast recent`](#subtitle-timing-and-recent-plays), which is off until you turn it on, and lists every play with its time and its TV or speaker for 30 days.
 - `rimokon cast history --clear` forgets them all. A video that's playing is saved again, so stop it first if the list is to stay empty. Your Jellyfin or Plex server keeps its own places.
 
 If another file has taken a video's path, the new one plays from its start, and `rimokon cast status` says so.

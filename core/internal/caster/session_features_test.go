@@ -122,6 +122,25 @@ func TestRecentOnBroadcast(t *testing.T) {
 	})
 }
 
+// Each speaker of a cast has a line of its own, as each TV of a broadcast has.
+func TestRecentOnSpeakers(t *testing.T) {
+	store := recent.New(t.TempDir())
+	if err := store.SetEnabled(context.Background(), true, false); err != nil {
+		t.Fatal(err)
+	}
+	session, err := store.Session(recent.Source{Kind: "file", Ref: "/music/song.mp3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var to tv
+	to.on(&speakers{named: []speaker{{name: "kitchen"}, {name: "bath"}}})
+	confirmRecent(session, to)
+	s, err := store.List(context.Background())
+	if err != nil || len(s.Items) != 2 || s.Items[0].Device == s.Items[1].Device {
+		t.Errorf("recent: %+v, %v", s.Items, err)
+	}
+}
+
 func TestRecentCommands(t *testing.T) {
 	k := newTable(t)
 	var out strings.Builder
