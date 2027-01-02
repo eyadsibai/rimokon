@@ -137,6 +137,21 @@ func TestShowsAddAsksForAKindOnlyWhenALinkCanHaveOne(t *testing.T) {
 	}
 }
 
+// A kind that's wrong every time isn't "unsure".
+func TestShowsAddSavesNothingWithAWrongKind(t *testing.T) {
+	h := contract.New(t)
+	tm := h.Terminal("shows", "add", "film")
+	tm.WaitFor("(hidden)")
+	tm.Type("https://www.netflix.com/title/814111000001\n")
+	tm.WaitFor("Enter if unsure")
+	tm.Type(strings.Repeat("flim\n", 10))
+	tm.WantEnd(2)
+	if said := tm.Screen(); !strings.Contains(said, "there's no such kind; nothing is saved") {
+		t.Errorf("the terminal shows %q", said)
+	}
+	h.Run("rimokon", "shows").Want(0, "", "")
+}
+
 // The name is checked before anybody looks for the link.
 func TestShowsAddSaysThatTheNameIsTakenBeforeItAsks(t *testing.T) {
 	h := contract.New(t)
