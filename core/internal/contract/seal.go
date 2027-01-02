@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"net/http"
 	"net/netip"
 	"net/url"
 	"os"
@@ -226,7 +227,7 @@ func (r rules) sealedFiles(home string) error {
 		if os.IsNotExist(err) || os.IsPermission(err) {
 			return nil
 		}
-		if err == nil {
+		if err == nil && !isPicture(b) {
 			err = r.safeFile(string(b))
 		}
 		if name := filepath.Base(path); err == nil && (name == "config" || name == "learned") { // bash sources them
@@ -384,6 +385,12 @@ func inside(home, path string) bool {
 }
 
 var ipv4 = regexp.MustCompile(`[0-9]+(\.[0-9]+){3,}`)
+
+// isPicture says whether this is a video or an image, by its first bytes, such as the message that the TV plays.
+// Nothing reads an address in it, and two of its bytes may well look like one (::).
+func isPicture(b []byte) bool {
+	return slices.Contains([]string{"video/mp4", "image/png", "image/jpeg"}, http.DetectContentType(b))
+}
 
 // safeFile checks a file of Beam's: settings, or JSON, or neither.
 func (r rules) safeFile(text string) error {

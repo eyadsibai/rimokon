@@ -411,6 +411,9 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		give func(h *Home) *Home
 		ok   bool
 	}{
+		"a video's bytes":                        {file("run/cast/message.mp4", "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41 :: "), true},
+		"an image's bytes":                       {file("run/cast/page.png", "\x89PNG\r\n\x1a\n :: "), true},
+		"a text with a video's name":             {file("run/cast/message.mp4", "ftypisom :: "), false},
 		"a speaker's bare address is a name":     {config("BEAM_SPEAKER_den=arc\n"), false},
 		"discovery put back":                     {config("BEAM_NO_DISCOVERY=0\n"), false},
 		"discovery no longer off":                {config("A=1; unset A BEAM_NO_DISCOVERY\n"), false},
