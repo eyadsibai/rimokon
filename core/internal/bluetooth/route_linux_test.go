@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/sim/bluez"
 	"github.com/eyadsibai/rimokon/core/internal/sim/soundserver"
@@ -240,12 +241,12 @@ func TestPairing(t *testing.T) {
 		contains(t, w.step(Pairing).Message, "allow this computer there")
 		w.await("an agent", func() bool { return w.blue.Agents() == 1 })
 		// Somebody else's device asks in the meantime
-		for _, err := range w.blue.Ask("00:00:00:00:00:09") {
+		for _, err := range w.blue.Ask("00:00:00:00:00:09", "RequestAuthorization", "") {
 			if !is(err, "Rejected") {
 				t.Errorf("a stranger was answered %v", err)
 			}
 		}
-		for _, err := range w.blue.Ask(speaker) {
+		for _, err := range w.blue.Ask(speaker, "RequestAuthorization", "") {
 			if err != nil {
 				t.Errorf("the named one was answered %v", err)
 			}
@@ -278,6 +279,58 @@ func TestPairing(t *testing.T) {
 			t.Errorf("paired: %v; Bluetooth was asked %q", d.Paired, w.blue.Log())
 		}
 	})
+}
+
+// While it pairs, the device gets what its sound needs and no more: one that calls itself a speaker mustn't
+// become this computer's keyboard.
+func TestWhatADeviceMayUse(t *testing.T) {
+	asks := []string{bluez.HID, bluez.AudioSink, bluez.HIDOverLE, bluez.AdvancedAudio, bluez.RemoteControl, "00001105-0000-1000-8000-00805f9b34fb"}
+	w := newWorld(t, bluez.Options{Devices: with(func(d *bluez.Device) { d.AsksFor = asks })})
+	r := w.plays(Plan{Name: "JBL Go 3"})
+	if got, want := w.blue.Device(speaker).Got, []string{bluez.AudioSink, bluez.AdvancedAudio, bluez.RemoteControl}; !slices.Equal(got, want) {
+		t.Errorf("it got %q", got)
+	}
+	r.End()
+	w.ends(r)
+	w.asItWas()
+}
+
+// Each question of BlueZ's has its own answer, and one that isn't expected gets a no.
+func TestWhatTheAgentAnswers(t *testing.T) {
+	const stranger = "00:00:00:00:00:09"
+	w := newWorld(t, bluez.Options{Devices: append(with(func(d *bluez.Device) { d.PairWaits = make(chan struct{}) }),
+		bluez.Device{Address: stranger, Name: "Stranger", Class: bluez.Speaker})})
+	w.start(Plan{Name: "JBL Go 3"})
+	w.await("an agent", func() bool { return w.blue.Agents() == 1 })
+	for _, q := range []struct {
+		method string
+		sig    dbus.Signature
+		args   []any
+		yes    bool
+	}{
+		{"RequestAuthorization", "", nil, true},
+		{"RequestConfirmation", "u", []any{uint32(123456)}, true},
+		{"RequestPinCode", "", nil, true}, // speakers from before 2007
+		{"AuthorizeService", "s", []any{bluez.AudioSink}, true},
+		{"AuthorizeService", "s", []any{bluez.HID}, false},
+		{"AuthorizeService", "s", []any{bluez.HIDOverLE}, false},
+		{"AuthorizeService", "", nil, false},
+		{"RequestPasskey", "", nil, false}, // and these are for keyboards
+		{"DisplayPasskey", "uq", []any{uint32(123456), uint16(0)}, false},
+		{"DisplayPinCode", "s", []any{"123456"}, false},
+		{"SomethingNew", "", nil, false},
+	} {
+		for _, err := range w.blue.Ask(speaker, q.method, q.sig, q.args...) {
+			if (err == nil) != q.yes || err != nil && !is(err, "Rejected") {
+				t.Errorf("%s %v: the named one was answered %v", q.method, q.args, err)
+			}
+		}
+		for _, err := range w.blue.Ask(stranger, q.method, q.sig, q.args...) {
+			if !is(err, "Rejected") {
+				t.Errorf("%s %v: a stranger was answered %v", q.method, q.args, err)
+			}
+		}
+	}
 }
 
 func TestConnecting(t *testing.T) {

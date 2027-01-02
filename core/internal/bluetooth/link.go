@@ -17,6 +17,14 @@ const agentPath = dbus.ObjectPath("/rimokon/agent")
 // oldPIN is what speakers from before 2007 ask for; they have no buttons to set another.
 const oldPIN = "0000"
 
+// soundServices are a speaker's sound (A2DP, by either of its ids) and its buttons for it (AVRCP, likewise).
+var soundServices = []string{
+	audioSink,
+	"0000110d-0000-1000-8000-00805f9b34fb",
+	"0000110c-0000-1000-8000-00805f9b34fb",
+	"0000110e-0000-1000-8000-00805f9b34fb",
+}
+
 func (r *radio) answer(pairing dbus.ObjectPath, m *dbus.Message) {
 	var of dbus.ObjectPath
 	if len(m.Body) > 0 {
@@ -29,13 +37,25 @@ func (r *radio) answer(pairing dbus.ObjectPath, m *dbus.Message) {
 		r.bus.Reply(m, "")
 	case pairing == "" || of != pairing:
 		r.bus.ReplyError(m, service+".Error.Rejected", "nobody here asked for this device")
+	case m.Member == "RequestAuthorization", m.Member == "RequestConfirmation": // may it pair, is this the number: the person named it
+		r.bus.Reply(m, "")
 	case m.Member == "RequestPinCode":
 		r.bus.Reply(m, "s", oldPIN)
-	case m.Member == "RequestPasskey":
-		r.bus.Reply(m, "u", uint32(0))
-	default: // may it pair, is this the number: the person named it
+	case m.Member == "AuthorizeService" && forSound(m):
 		r.bus.Reply(m, "")
+	default: // a keyboard's questions among them
+		r.bus.ReplyError(m, service+".Error.Rejected", "only sound goes to this device")
 	}
+}
+
+// forSound is whether a device asks to use what its sound needs. Anything else it may not: what calls itself a
+// speaker could be a keyboard too, and type on this computer.
+func forSound(m *dbus.Message) bool {
+	if len(m.Body) != 2 {
+		return false
+	}
+	uuid, _ := m.Body[1].(string)
+	return slices.Contains(soundServices, uuid)
 }
 
 func (r *radio) answersFor(d dbus.ObjectPath) {

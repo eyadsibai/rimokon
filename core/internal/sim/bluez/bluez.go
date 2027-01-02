@@ -35,6 +35,15 @@ const (
 	Phone   = 0x5a020c
 )
 
+// What a device may ask a computer for, besides the sound: to be its keyboard or mouse.
+const (
+	HID       = "00001124-0000-1000-8000-00805f9b34fb"
+	HIDOverLE = "00001812-0000-1000-8000-00805f9b34fb"
+	// BlueZ asks with these for a speaker that connects by itself: its sound, and its buttons
+	AdvancedAudio = "0000110d-0000-1000-8000-00805f9b34fb"
+	RemoteControl = "0000110e-0000-1000-8000-00805f9b34fb"
+)
+
 // Device is one around the adapter, and how it behaves.
 type Device struct {
 	Address, Name string
@@ -55,9 +64,12 @@ type Device struct {
 	ConnectFails int           // so many times it doesn't, then it does
 	ConnectAfter time.Duration
 	ComesBack    bool          // it connects by itself once it's paired, as some speakers do
+	AsksFor      []string      // the services that it wants to use as soon as it's paired, which the agent is asked about
 	OutputAfter  time.Duration // from the connection until the sound server has its output
 	NoOutput     bool          // it never gets one
 	Volume       int           // its output's, as it comes; 0 for 100
+
+	Got []string // of AsksFor, what it was given
 
 	searched  bool // a search has found it
 	gone      bool // out of reach (Leave)
@@ -570,6 +582,11 @@ func (s *Sim) pair(d *Device, sender string) *fault {
 		return &fault{d.PairError, map[string]string{"AuthenticationRejected": "Authentication Rejected", "AuthenticationFailed": "Authentication Failed",
 			"AuthenticationTimeout": "Authentication Timeout", "ConnectionAttemptFailed": "Page Timeout"}[d.PairError]}
 	}
+	for _, uuid := range d.AsksFor {
+		if s.allows(d, sender, a, uuid) {
+			d.Got = append(d.Got, uuid)
+		}
+	}
 	if d.Paired = true; d.ComesBack {
 		go func() {
 			s.mu.Lock()
@@ -594,15 +611,26 @@ func (s *Sim) pin(d *Device, sender string, a agent) string {
 	return pin
 }
 
-// Ask has the agents asked to let a device pair that nobody here asked for, and says what they answered.
-func (s *Sim) Ask(address string) map[string]error {
+// allows asks the program that pairs whether the device may use a service of this computer's.
+func (s *Sim) allows(d *Device, sender string, a agent, uuid string) bool {
+	s.mu.Unlock()
+	defer s.mu.Lock()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	_, err := s.conn.Call(ctx, sender, a.path, "org.bluez.Agent1", "AuthorizeService", "os", d.path(), uuid)
+	return err == nil
+}
+
+// Ask has the agents asked something about a device, by the agent's method and what goes with it after the
+// device, and says what each answered.
+func (s *Sim) Ask(address, method string, sig dbus.Signature, args ...any) map[string]error {
 	s.mu.Lock()
 	agents, path := maps.Clone(s.agents), s.at(address).path()
 	s.mu.Unlock()
 	said := map[string]error{}
 	for who, a := range agents {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		_, said[who] = s.conn.Call(ctx, who, a.path, "org.bluez.Agent1", "RequestAuthorization", "o", path)
+		_, said[who] = s.conn.Call(ctx, who, a.path, "org.bluez.Agent1", method, "o"+sig, append([]any{path}, args...)...)
 		cancel()
 	}
 	return said
