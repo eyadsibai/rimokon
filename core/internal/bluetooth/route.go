@@ -62,11 +62,12 @@ const (
 
 // State is a route as it is now.
 type State struct {
-	Step    Step
-	Device  string // its name, once it's known
-	Volume  int    // percent, once it plays there
-	Message string // what a person has to do or to know; "" when it just plays
-	Err     error  // why it ended by itself
+	Step      Step
+	Device    string // its name, once it's known
+	Volume    int    // percent, once it plays there
+	Elsewhere bool   // somebody has chosen another output since
+	Message   string // what a person has to do or to know; "" when it just plays
+	Err       error  // why it ended by itself
 }
 
 // Route is this computer's sound on its way to one device.
@@ -238,7 +239,7 @@ func (r *Route) came(now *there, index string, most int) {
 // plays is the state once the sound goes to the device.
 func (r *Route) plays(now there) {
 	r.is(func(s *State) {
-		s.Step, s.Volume, s.Message = Playing, now.percent, ""
+		s.Step, s.Volume, s.Elsewhere, s.Message = Playing, now.percent, now.elsewhere, ""
 		switch {
 		case now.elsewhere:
 			s.Message = "another sound output was chosen on this computer. " + s.Device + " stays connected until you end it"

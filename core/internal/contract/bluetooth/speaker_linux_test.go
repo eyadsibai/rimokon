@@ -234,6 +234,12 @@ func TestWhatThePersonDid(t *testing.T) {
 		d.until("that to be said", func(st object) bool {
 			return st["message"] == "Another sound output was chosen on this computer. JBL Go 3 stays connected until you end it"
 		})
+		// Asked again, it has the sound again, and gives it back to what the person chose
+		d.plays(over("JBL Go 3")...)
+		if s := d.sound.State(); s.Default != onJBL || s.Streams[soundserver.Player] != onJBL {
+			t.Errorf("asked again, the sound goes to %s, the player to %s", s.Default, s.Streams[soundserver.Player])
+		}
+		d.quiet(60)
 		d.cast("stop").Want(0, "", "")
 		if s := d.sound.State(); s.Default != "headset" || d.blue.Device(jbl).Linked {
 			t.Errorf("the sound goes to %s, connected: %v", s.Default, d.blue.Device(jbl).Linked)

@@ -64,6 +64,13 @@ func (b *putBack) failed() bool {
 
 func (b *bluetoothCast) over() bool { return b.now.Step == bluetooth.Ended }
 
+// does is whether the sound is on its way there, or plays there. It doesn't once it ends, nor when the person has
+// chosen another output.
+func (b *bluetoothCast) does() bool {
+	now := b.route.State()
+	return now.Step != bluetooth.Ending && now.Step != bluetooth.Ended && !now.Elsewhere
+}
+
 func bluetoothNote(stateDir string) string { return filepath.Join(stateDir, "bluetooth.json") }
 
 // soundLeft is the device that a service that was killed may have left playing this computer's sound.
@@ -116,8 +123,8 @@ func (p *queuePlayer) overBluetooth(cmd string, opts *py.Object) (done bool, err
 }
 
 func (p *queuePlayer) startBluetooth(to bluetoothTarget) error {
-	if b := p.blue.on; b != nil && b.to == to {
-		return nil // it's on its way there, or plays there
+	if b := p.blue.on; b != nil && b.to == to && b.does() {
+		return nil
 	}
 	plan := bluetooth.Plan{Name: to.name, Limit: bluetoothLimit(to.tv)}
 	if to.tv != "" {

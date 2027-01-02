@@ -185,6 +185,28 @@ func TestAnLGThatStaysOff(t *testing.T) {
 	d.shows("netflix")
 }
 
+// A TV that doesn't answer keeps the end waiting for a while. Who asks for the sound again meanwhile gets it, and not
+// the end of the one before.
+func TestAnLGAskedAgainAtTheEnd(t *testing.T) {
+	d := newTVDesk(t, "netflix", "")
+	d.plays(over()...)
+	d.set(d.tv, object{"unanswered": []string{"ssap://com.webos.applicationManager/getForegroundAppInfo"}})
+	d.blue.Leave(oled)
+	d.until("the end to begin", func(st object) bool {
+		to, _ := st["bluetooth"].(object)
+		return to["step"] == "ending"
+	})
+	d.blue.Return(oled)
+	again := d.Start(over()...)
+	d.set(d.tv, object{"unanswered": []string{}})
+	if r := again.Wait(); r.Code != 0 || !strings.Contains(r.Out, "This computer's sound plays on living over Bluetooth") {
+		t.Errorf("asked again: exit %d, %q, %q", r.Code, r.Out, r.Err)
+	}
+	if now := d.sound.State().Default; !strings.Contains(now, "38_8C_50_0A_0B_0C") {
+		t.Errorf("the sound goes to %s", now)
+	}
+}
+
 // What the TV refuses is said, and this computer's sound stays here.
 func TestTheTVDoesnt(t *testing.T) {
 	for _, c := range []struct {
