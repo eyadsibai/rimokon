@@ -53,6 +53,10 @@ func TestTheRouteAwayFromHome(t *testing.T) {
 		{"a Mac, its setting", "remote = true", false, [2]string{}, route.Unknown, Check{Status: OK, Detail: byTOM + mac}},
 		{"a Mac, its setting, and at home again", "remote = true", false, [2]string{}, route.Direct, hereOnAMac},
 		{"a Mac at home", "", false, [2]string{}, route.Direct, Check{Status: OK, Detail: "in the TV's own network"}},
+		// Its interface may have the VPN's name, though most are called utun. On Linux that's all without ip
+		{"a Mac on a tailnet", "", false, [2]string{}, route.Tailscale, Check{Status: OK, Detail: "through Tailscale; this computer isn't in the TV's network now, " + mac}},
+		{"a Mac on another VPN", "", false, [2]string{}, route.Routed, Check{Status: OK, Detail: "through a VPN; this computer isn't in the TV's network now, " + mac}},
+		{"a tailnet, without ip", "", true, [2]string{}, route.Tailscale, Check{Status: OK, Detail: "through Tailscale; this computer isn't in the TV's network now, " + linux}},
 		{"a Mac that can't tell", "", false, [2]string{}, route.Unknown, Check{Status: Skip, Detail: "this Mac isn't in the TV's own network now, and can't tell how it gets there",
 			Fix: "if it's over a VPN such as Tailscale, set remote = true under [tv.box] in config.toml"}},
 		{"a Mac that's told", "remote = false", false, [2]string{}, route.Unknown, Check{}},
