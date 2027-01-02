@@ -403,13 +403,14 @@ func (m *member) opensLink(tv appTV) bool {
 	link, late := "", ""
 	m.do(func() {
 		m.part.handed, m.order.jump = true, false
+		m.on = memberOn{mode: "tvapp"} // (how late it is goes by that: ahead)
 		at := math.Floor(g.from)
 		lead, its := g.ahead(m, at)
 		if lead != nil {
 			at = its
 		}
 		tells := tv != nil && tv.tells()
-		m.on = memberOn{mode: "tvapp", app: memberApp{jumps: tells, tells: tells, fromStart: at > 0 && !about.YouTubeStarts}}
+		m.on.app = memberApp{jumps: tells, tells: tells, fromStart: at > 0 && !about.YouTubeStarts}
 		if link = g.item.Src; about.YouTubeStarts {
 			if link = g.appLink(int(at)); lead != nil {
 				late = fmt.Sprintf("broadcast: %s joins late, at %s, where %s is", m.name, clock(at), lead.name)

@@ -550,6 +550,31 @@ func TestATVThatsOffIsWokenForItsOwnApp(t *testing.T) {
 	}
 }
 
+// Beside another TV in its own app, one that's woken is late after a few seconds already: both apps open as fast.
+func TestATVWokenBesideAnotherInItsOwnApp(t *testing.T) {
+	const link = "https://www.youtube.com/watch?v=" + ourVideo
+	for at, from := range map[float64]string{3: "", 10: "&t=10s"} {
+		t.Run(clock(at), func(t *testing.T) {
+			w, to := newWall(t, "first lg", "late lg")
+			tvs := w.rooms("first", "late")
+			up := make(chan bool)
+			tvs["late"].power, tvs["late"].comesOn = "Suspend", func() { <-up; w.put(func() { tvs["late"].power = "Active" }) }
+			w.do("play", to, link)
+			w.states("first playing", "late connecting")
+			w.says("late", "Waking the TV…")
+			w.pass(time.Duration(at) * time.Second)
+			w.until("the first one's place", func() bool { return float64(w.place("first")) == at })
+			close(up)
+			w.states("first playing", "late playing")
+			w.put(func() {
+				if want := "late|tv youtube --stdin|" + link + from + "\n"; w.ran[len(w.ran)-1] != want {
+					t.Errorf("beam was told %q, not %q", w.ran[len(w.ran)-1], want)
+				}
+			})
+		})
+	}
+}
+
 // A stop that nobody asked for goes to a TV in its own app only while our video is in front there, as far as the TV says
 // when it's asked just before. Somebody's own stop goes to whatever is on (#824).
 func TestAStopThatNobodyAskedForInATVsOwnApp(t *testing.T) {
