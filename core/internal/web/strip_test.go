@@ -168,7 +168,7 @@ const row = (id, along, can) => ({ id, with: along, can_join: can });
   console.log("done");
 })().catch((e) => { console.error(e); process.exitCode = 1; });
 `
-	out, err := exec.Command("node", "-e", setup+pageSection(t, html, "function el(", "function clock(")+
+	out, err := exec.Command("node", "-e", inWords(t)+setup+pageSection(t, html, "function el(", "function clock(")+
 		pageSection(t, html, "const built = {};", "// ---- the cast\n")+pageSection(t, html, "// ---- who plays along", "// ---- end of who plays along")+exercise).CombinedOutput()
 	if err != nil || string(out) != "done\n" {
 		t.Fatalf("%v: %s", err, out)
@@ -274,15 +274,14 @@ const document={createElement:mock,createElementNS:mock,querySelector:mock};
 const showAbilities=()=>{},showSpeakers=()=>{},renderSimple=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},startVideo=act,showWait=(...of)=>{waiting=of},toast=()=>{};
 const show=(mode,actions,serial=1)=> render({...(mode==="speaker" ? {speaker:{id:"room",reachable:true}} : {tv:{backend:"lg",id:"room"}}), contextual:{mode,target:"room",sequence:serial,source:"room"+serial,controls:actions.map(action=>({action,enabled:true}))}});
 const row=$("playback");
-const beforeLanguage=Object.getOwnPropertyDescriptor(globalThis,"navigator");
 const screen={id:"room",backend:"lg",on:true,reachable:true,app:"com.webos.app.btspeakerapp",app_name:"Sound Share (Bluetooth speaker)",app_builtin:"soundShare"};
 for (const lang of ["en","ar"]) {
-  Object.defineProperty(globalThis,"navigator",{value:{language:lang},configurable:true});
+  language=lang;
   render({tv:screen});
-  assert.equal($("tv-state").textContent,lang==="ar"?"On · مشاركة الصوت (مكبّر صوت بلوتوث)":"On · Sound Share (Bluetooth speaker)");
+  assert.equal($("tv-state").textContent,lang==="ar"?"يعمل · مشاركة الصوت (مكبّر صوت بلوتوث)":"On · Sound Share (Bluetooth speaker)");
   render({tv:{id:"den",reachable:false}});
-  assert.equal($("tv-state").textContent,"Not answering");
-  // Why a TV can't be controlled, in the phone's language (#185). One in standby is off, not gone.
+  assert.equal($("tv-state").textContent,lang==="ar"?"لا يجيب":"Not answering");
+  // Why a TV can't be controlled, in the page's language (#185). One in standby is off, not gone.
   for (const [reason,en,ar] of [["off","Off","مطفأ"],
     ["unreachable","No answer. It's off or out of reach","لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه"],
     ["searching","Looking for it on the network…","جارٍ البحث عنه على الشبكة…"],
@@ -295,7 +294,7 @@ for (const lang of ["en","ar"]) {
     assert.equal($("tv-state").textContent,lang==="ar"?ar:en);
   }
 }
-if (beforeLanguage) Object.defineProperty(globalThis,"navigator",beforeLanguage); else delete globalThis.navigator;
+language="en";
 render({tv:{id:"room",paired:false,reason:"not_paired",reachable:true,on:true}});
 assert.equal($("tv-state").textContent,"Not paired. On the computer, run: rimokon pair");
 assert($("next").hidden,"a TV with no schedule says what's next");

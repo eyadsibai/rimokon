@@ -29,7 +29,7 @@ say({ state: "playing", stop_only: true }, "living_room");
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	home := t.TempDir()
-	cmd := exec.CommandContext(ctx, node, "-e", pageCard+pageSection(t, pageText(t), "function el(tag", "let switching")+exercise)
+	cmd := exec.CommandContext(ctx, node, "-e", inWords(t)+pageCard+pageSection(t, pageText(t), "function el(tag", "let switching")+exercise)
 	cmd.Dir = home
 	cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + filepath.Dir(node) + ":/usr/bin:/bin"}
 	out, err := cmd.CombinedOutput()
