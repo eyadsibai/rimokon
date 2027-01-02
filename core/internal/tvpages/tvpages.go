@@ -364,15 +364,23 @@ func (p page) Others() (others []page) {
 }
 
 var (
-	codeRE = lazy.Pattern("`([^`]+)`")
-	linkRE = lazy.Pattern(`\[([^\]]+)\]\((page|docs):([^)]+)\)`)
+	codeRE   = lazy.Pattern("`([^`]+)`")
+	optionRE = lazy.Pattern(`(^|\s)(--?[a-z][\w-]*)`)
+	linkRE   = lazy.Pattern(`\[([^\]]+)\]\((page|docs):([^)]+)\)`)
 )
+
+// whole is a command as HTML, with each of its options in one piece: a browser would break "--in" after its dashes.
+func whole(escaped string) string {
+	return "<code>" + optionRE.ReplaceAllString(escaped, `$1<span class="keep">$2</span>`) + "</code>"
+}
+
+func code(command string) template.HTML { return template.HTML(whole(html.EscapeString(command))) }
 
 // words is text as HTML: `code`, links to another kind's page and to the docs, and real apostrophes.
 func words(text string) template.HTML {
 	text = html.EscapeString(strings.ReplaceAll(text, "'", "’"))
 	text = codeRE.ReplaceAllStringFunc(text, func(c string) string {
-		return "<code>" + strings.ReplaceAll(strings.Trim(c, "`"), "’", "&#39;") + "</code>"
+		return whole(strings.ReplaceAll(strings.Trim(c, "`"), "’", "&#39;"))
 	})
 	return template.HTML(linkRE.ReplaceAllStringFunc(text, func(l string) string {
 		m := linkRE.FindStringSubmatch(l)
@@ -386,7 +394,7 @@ func words(text string) template.HTML {
 //go:embed page.html
 var pageHTML string
 
-var layout = template.Must(template.New("page").Funcs(template.FuncMap{"words": words}).Parse(pageHTML))
+var layout = template.Must(template.New("page").Funcs(template.FuncMap{"words": words, "code": code}).Parse(pageHTML))
 
 var (
 	letterRE = lazy.Pattern(`(?s)<symbol id="ri".*?</symbol>`)
