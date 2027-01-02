@@ -48,7 +48,7 @@ func LoadToken(renew bool) (*Token, error) {
 
 // read takes the file's key, if there's a whole one.
 func (t *Token) read() bool {
-	f, err := os.OpenFile(t.path, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	f, err := os.OpenFile(t.path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
 	if err != nil {
 		return false
 	}
@@ -65,8 +65,9 @@ func (t *Token) read() bool {
 	}
 	rimokonlog.NoteSecret(value) // it's in no log, whatever an error says
 	t.value, t.seen = value, st
-	// One kept before (0.8.0 left the folder as it found it) is made private too
-	if perm := st.Mode().Perm(); perm&^0o600 != 0 {
+	// One kept before (0.8.0 left the folder as it found it) is made private too. What a link leads to is somebody's own to set
+	own, err := os.Lstat(t.path)
+	if perm := st.Mode().Perm(); err == nil && os.SameFile(own, st) && perm&^0o600 != 0 {
 		f.Chmod(perm & 0o600)
 	}
 	private(filepath.Dir(t.path), 0o700)
