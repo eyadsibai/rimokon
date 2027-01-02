@@ -113,10 +113,13 @@ type adbOut struct {
 	ok             bool // it exited 0
 }
 
-// both is stdout then stderr, as text.
+// both is stdout then stderr, as text, without the lines on adb's own server.
 func (o adbOut) both() string {
-	return textfmt.DecodeReplace(o.stdout) + textfmt.DecodeReplace(o.stderr)
+	return textfmt.DecodeReplace(o.stdout) + serverStarts.ReplaceAllString(textfmt.DecodeReplace(o.stderr), "")
 }
+
+// serverStarts is what adb says on stderr as it starts its server, whatever came of what it was asked.
+var serverStarts = lazy.Pattern(`(?m)^\* daemon .*\n?`)
 
 // runAdb runs adb with these arguments: what it said, or why it couldn't run or finish.
 func runAdb(ctx context.Context, timeout time.Duration, argv ...string) (adbOut, error) {
