@@ -154,7 +154,7 @@ func (w *youtubeWait) tell(ctx context.Context, screen, vid string, start int) (
 		defer close(watched)
 		w.watch(link, end)
 	}()
-	played, err := youtube.PlayOn(link, q, opening, vid, start, w.again)
+	played, err := youtube.PlayOn(link, youtube.NewLink(q, opening), vid, start, w.again)
 	end(nil)
 	<-watched
 	var why youtubeError

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
@@ -264,37 +265,119 @@ func WithoutWaits(out string) string {
 // PlayingStates are the app's states that mean the video plays: playing, or an ad before it.
 var PlayingStates = map[string]bool{"1": true, "1081": true}
 
-// PlayOn tells the YouTube app to play vid from start (seconds), over the link that Bind made (its
-// parameters and the events it opened with), until the app says it does (true) or ctx ends. Each
-// time before it tells the app again it calls again, whose error ends it. false with no error is a
-// link that ended at once (the link itself is gone): link again.
-func PlayOn(ctx context.Context, q urlopen.Form, events []Event, vid string, start int, again func() error) (bool, error) {
-	sent, aid := 0, 0
-	nowID, nowState := "", ""
-	take := func(e Event) bool { // false (stop) once vid plays
-		aid = e.N
-		d := py.AsObject(e.Data)
-		if (e.Name == "nowPlaying" || e.Name == "onStateChange") && d != nil {
-			if e.Name == "nowPlaying" || py.Truthy(d.Get("videoId")) {
-				nowID = strOr(d, "videoId")
-			}
-			nowState = strOr(d, "state")
-			if nowID == vid && PlayingStates[nowState] {
-				return false
-			}
-		}
-		return true
+// Link is a remote's link to a YouTube app, which Bind made: what was sent on it, and what the app said.
+type Link struct {
+	q urlopen.Form
+
+	mu    sync.Mutex
+	sent  int           // the commands so far
+	aid   int           // the number of the last event
+	video string        // the video that the app said last that it plays, "" for none
+	state string        // and what that does (PlayingStates)
+	says  chan struct{} // it has just said what it plays
+}
+
+// NewLink is a link with the events that it opened with.
+func NewLink(q urlopen.Form, opening []Event) *Link {
+	l := &Link{q: q, says: make(chan struct{}, 1)}
+	for _, e := range opening {
+		l.hear(e)
 	}
-	playing := func() bool { return nowID == vid && PlayingStates[nowState] }
-	for _, e := range events {
-		if !take(e) {
-			break
+	return l
+}
+
+// hear takes in an event.
+func (l *Link) hear(e Event) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.aid = e.N
+	d := py.AsObject(e.Data)
+	if d == nil || e.Name != "nowPlaying" && e.Name != "onStateChange" {
+		return
+	}
+	if e.Name == "nowPlaying" || py.Truthy(d.Get("videoId")) {
+		l.video = strOr(d, "videoId")
+	}
+	l.state = strOr(d, "state")
+	if e.Name == "nowPlaying" {
+		select {
+		case l.says <- struct{}{}:
+		default:
 		}
 	}
+}
+
+// plays says whether the app's last word is that it plays vid.
+func (l *Link) plays(vid string) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.video == vid && PlayingStates[l.state]
+}
+
+// send sends the app a command.
+func (l *Link) send(ctx context.Context, command string, args urlopen.Form) error {
+	l.mu.Lock()
+	n, aid := l.sent, l.aid
+	l.sent++
+	l.mu.Unlock()
+	return Send(ctx, l.q, n, aid, command, args)
+}
+
+// listen reads what the app says, for as long as Stream does.
+func (l *Link) listen(ctx context.Context, timeout time.Duration, goOn func() bool) (timedOut bool, err error) {
+	l.mu.Lock()
+	aid := l.aid
+	l.mu.Unlock()
+	return Stream(ctx, l.q, aid, timeout, func(e Event) bool { l.hear(e); return goOn() })
+}
+
+// Listen hears what the app says until ctx ends or the link is gone, for Plays.
+func (l *Link) Listen(ctx context.Context) {
+	for ctx.Err() == nil {
+		began := time.Now()
+		timedOut, err := l.listen(ctx, 2*time.Minute, func() bool { return true })
+		if !timedOut && (err != nil || time.Since(began) < time.Second) {
+			return
+		}
+	}
+}
+
+// ErrSilent is an app that doesn't answer what it plays.
+var ErrSilent = errors.New("the TV's YouTube app doesn't say what it plays")
+
+// answerWait is how long it may take for that.
+const answerWait = 3 * time.Second
+
+// Plays asks the app whether it has a video on, playing or paused, while Listen hears it. What it said before doesn't
+// count. A real LG's app answered each time within half a second: with the video while one played, and with
+// none on its home page and while it asked who's watching, when it was quiet (2 January 2027, #152).
+func (l *Link) Plays(ctx context.Context) (bool, error) {
+	select {
+	case <-l.says:
+	default:
+	}
+	if err := l.send(ctx, "getNowPlaying", nil); err != nil {
+		return false, err
+	}
+	select {
+	case <-l.says:
+	case <-time.After(Paced(answerWait)):
+		return false, ErrSilent
+	case <-ctx.Done():
+		return false, ctx.Err()
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.video != "" || l.state != "", nil
+}
+
+// PlayOn tells the YouTube app to play vid from start (seconds), until the app says it does (true) or
+// ctx ends. Each time before it tells the app again it calls again, whose error ends it. false with no
+// error is a link that ended at once (the link itself is gone): link again.
+func PlayOn(ctx context.Context, l *Link, vid string, start int, again func() error) (bool, error) {
 	tell := func() (time.Time, error) {
-		err := Send(ctx, q, sent, aid, "setPlaylist", urlopen.Form{"videoId", vid, "currentTime", strconv.Itoa(start),
+		err := l.send(ctx, "setPlaylist", urlopen.Form{"videoId", vid, "currentTime", strconv.Itoa(start),
 			"currentIndex", "0", "videoIds", vid, "listId", "", "audioOnly", "false"})
-		sent++
 		return time.Now(), err
 	}
 	told, err := tell()
@@ -311,8 +394,8 @@ func PlayOn(ctx context.Context, q urlopen.Form, events []Event, vid string, sta
 			}
 		}
 		began := time.Now()
-		timedOut, err := Stream(ctx, q, aid, Paced(3*time.Second), take)
-		if playing() {
+		timedOut, err := l.listen(ctx, Paced(3*time.Second), func() bool { return !l.plays(vid) })
+		if l.plays(vid) {
 			return true, nil
 		}
 		if timedOut {
