@@ -177,7 +177,7 @@ func TestAURPackageHasItsFilesAndNoOthers(t *testing.T) {
 	}
 	usr := filepath.Join(pkgdir, "usr")
 	// These two aren't the checkout's files as they are, and the program has a mode of its own
-	for _, name := range []string{"lgtv-devmode-renew", "rimokon-mpris"} {
+	for _, name := range []string{"rimokon-devmode-renew", "rimokon-mpris"} {
 		unit := filepath.Join(usr, "lib/systemd/user", name+".service")
 		want := strings.Replace(packagingRead(t, filepath.Join(packagingRoot(t), "examples/systemd", name+".service")),
 			"\nExecStart=%h/.local/bin/rimokon ", "\nExecStart=/usr/bin/rimokon ", 1)
@@ -193,7 +193,7 @@ func TestAURPackageHasItsFilesAndNoOthers(t *testing.T) {
 	packagingRemove(t, installed)
 	checkInstalled(t, usr, wantedFiles(t, wantAURAndNixOnLinux+`
 bin/rimokon -> /usr/lib/rimokon/bin/rimokon
-lib/systemd/user/lgtv-devmode-renew.timer < examples/systemd/lgtv-devmode-renew.timer
+lib/systemd/user/rimokon-devmode-renew.timer < examples/systemd/rimokon-devmode-renew.timer
 share/doc/rimokon/README.md < README.md
 share/licenses/rimokon-bin/LICENSE < LICENSE
 `))

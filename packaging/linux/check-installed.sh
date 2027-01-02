@@ -165,8 +165,8 @@ test -s /usr/share/fish/vendor_completions.d/rimokon.fish
 test -s "$zsh_dir/_rimokon"
 grep -Fxq 'ExecStart=/usr/bin/rimokon mpris' "$units/rimokon-mpris.service"
 
-grep -Fxq 'ExecStart=/usr/bin/rimokon devmode renew --quiet' "$units/lgtv-devmode-renew.service"
-test -s "$units/lgtv-devmode-renew.timer"
+grep -Fxq 'ExecStart=/usr/bin/rimokon devmode renew --quiet' "$units/rimokon-devmode-renew.service"
+test -s "$units/rimokon-devmode-renew.timer"
 test -s /usr/share/rimokon/skills/rimokon/SKILL.md
 
 

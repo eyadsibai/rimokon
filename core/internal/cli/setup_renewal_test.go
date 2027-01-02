@@ -69,7 +69,7 @@ esac
 			}
 			data, err := os.ReadFile(filepath.Join(os.Getenv("HOME"), "renewal-enabled"))
 			if tc.want {
-				if err != nil || string(data) != "--user enable --now lgtv-devmode-renew.timer\n" {
+				if err != nil || string(data) != "--user enable --now rimokon-devmode-renew.timer\n" {
 					t.Errorf("timer wasn't enabled: %s %v", data, err)
 				}
 			} else if !os.IsNotExist(err) {

@@ -78,14 +78,19 @@ func (d *Doctor) isThere(program string) bool {
 	if !strings.Contains(program, "/") {
 		return d.which(program)
 	}
+	real, err := filepath.EvalSymlinks(inHome(program))
+	return err == nil && real != d.exe
+}
+
+// inHome is a unit's program with the home folder written out.
+func inHome(program string) string {
 	home, _ := os.UserHomeDir()
 	for _, h := range []string{"%h", "$HOME", "${HOME}", "~"} {
 		if rest, ok := strings.CutPrefix(program, h+"/"); ok {
-			program = filepath.Join(home, rest)
+			return filepath.Join(home, rest)
 		}
 	}
-	real, err := filepath.EvalSymlinks(program)
-	return err == nil && real != d.exe
+	return program
 }
 
 // split is words in runs, split at each word made of the characters in ends.

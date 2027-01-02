@@ -21,7 +21,7 @@ func TestPackagesHaveOneName(t *testing.T) {
 	packagingRequireContains(t, nix, "pname = \"rimokon\";", "mainProgram = \"rimokon\";", "default = rimokon;", "$out/lib/rimokon/bin/rimokon")
 
 	old := regexp.MustCompile(`\b_?([Bb]eam|tv-screen|open-window)\b|BEAM_|bin/(cast|dlna)\b`)
-	stays := regexp.MustCompile(`tv\.beam\.(Beam|devmode-renew)|'beam-tv(-bin|-git)?'|^# beam-tv and beam-tv-bin are the packages from before the new name|^  conflicts_with .*`)
+	stays := regexp.MustCompile(`tv\.beam\.Beam|'beam-tv(-bin|-git)?'|^# beam-tv and beam-tv-bin are the packages from before the new name|^  conflicts_with .*`)
 	files := []string{
 		"packaging/shared-files", "packaging/install-shared.sh", "packaging/linux/nfpm.yaml", "packaging/linux/build-and-check.sh",
 		"packaging/aur/install-files.sh", "packaging/aur/check-arm64.sh", "packaging/aur/rimokon/PKGBUILD", "packaging/aur/rimokon-bin/PKGBUILD",

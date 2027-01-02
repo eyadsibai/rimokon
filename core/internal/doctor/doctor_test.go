@@ -985,6 +985,13 @@ func TestUnitsOfCommandsThatWent(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.tools["dlna"] = true // another's, on the PATH
+	check := func(line string) (checks []Check, unit string) {
+		unit = home + "/config/systemd/user/tv.service"
+		l.write(unit, "[Service]\nExecStart="+line+"\n")
+		var r Report
+		l.checkOldUnits(&r)
+		return r.Checks, unit
+	}
 	for line, want := range map[string][2]string{
 		"/usr/bin/gone/beam off":                   {"beam", "rimokon"},
 		"beam off":                                 {"beam", "rimokon"},
@@ -994,20 +1001,111 @@ func TestUnitsOfCommandsThatWent(t *testing.T) {
 		"%h/foundry/cast block":                    {},
 		home + "/other/beam up":                    {},
 		"dlna x":                                   {},
-		"/usr/bin/rimokon notify beam":             {},
+		"%h/bin/rimokon notify beam":               {},
+		"rimokon off":                              {},
 	} {
-		unit := home + "/config/systemd/user/tv.service"
-		l.write(unit, "[Service]\nExecStart="+line+"\n")
-		var r Report
-		l.checkOldUnits(&r)
+		got, unit := check(line)
 		var wanted []Check
 		if want[0] != "" {
 			wanted = []Check{{"tools", Warn, "tv.service runs " + want[0], "there's no " + want[0] + " command any more",
 				"edit " + unit + " to run " + want[1] + ", then: systemctl --user daemon-reload"}}
 		}
-		if !slices.Equal(r.Checks, wanted) {
-			t.Errorf("%s: %+v, want %+v", line, r.Checks, wanted)
+		if !slices.Equal(got, wanted) {
+			t.Errorf("%s: %+v, want %+v", line, got, wanted)
 		}
+	}
+	// A package has had its program elsewhere
+	for _, program := range []string{"/usr/lib/gone/bin/rimokon", "%h/gone/rimokon"} {
+		got, unit := check(program + " off")
+		want := []Check{{"tools", Warn, "tv.service runs " + program, "there's no such file",
+			"edit " + unit + " to run what `command -v rimokon` says, then: systemctl --user daemon-reload"}}
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: %+v, want %+v", program, got, want)
+		}
+	}
+}
+
+// Rimokon's own units by the names they had: turned on from a package, whose file is gone now, or copied.
+func TestUnitsByTheirOldNames(t *testing.T) {
+	l := newLab(t, "")
+	home := os.Getenv("HOME")
+	l.exe = home + "/src/.local/bin/rimokon"
+	base := home + "/config/systemd/user"
+	checks := func() []Check {
+		var r Report
+		l.checkOldUnits(&r)
+		l.checkOwnUnits(&r)
+		return r.Checks
+	}
+	link := func(to, at string) {
+		t.Helper()
+		if err := errors.Join(os.MkdirAll(filepath.Dir(base+"/"+at), 0o700), os.Symlink(to, base+"/"+at)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link("/usr/lib/systemd/user/rimokon-devmode-renew.timer", "timers.target.wants/rimokon-devmode-renew.timer")
+	l.write(base+"/my-lgtv-devmode-renew.timer", "[Timer]\nOnCalendar=weekly\n")
+	if got := checks(); got != nil {
+		t.Errorf("those of now, and one of their own: %+v", got)
+	}
+	link("/usr/lib/systemd/user/beam-mpris.service", "graphical-session.target.wants/beam-mpris.service")
+	link("../lgtv-devmode-renew.timer", "timers.target.wants/lgtv-devmode-renew.timer")
+	l.write(base+"/lgtv-devmode-renew.timer", "[Timer]\nOnCalendar=weekly\n")
+	l.write(base+"/lgtv-devmode-renew.service", "[Service]\nExecStart=%h/.local/bin/beam devmode renew --quiet\n")
+	const mpris, renew = "beam-mpris.service", "lgtv-devmode-renew.timer"
+	want := func(copied string) []Check {
+		return []Check{
+			{"old names", Warn, mpris, "the systemd unit is called rimokon-mpris.service now", "systemctl --user stop " + mpris +
+				"; rm " + base + "/graphical-session.target.wants/beam-mpris.service; " + strings.ReplaceAll(copied, "*", "rimokon-mpris.*") +
+				"systemctl --user daemon-reload; systemctl --user enable --now rimokon-mpris.service"},
+			{"old names", Warn, renew, "the systemd unit is called rimokon-devmode-renew.timer now", "systemctl --user stop " + renew +
+				"; rm " + base + "/lgtv-devmode-renew.service " + base + "/lgtv-devmode-renew.timer " + base + "/timers.target.wants/lgtv-devmode-renew.timer; " +
+				strings.ReplaceAll(copied, "*", "rimokon-devmode-renew.*") +
+				"systemctl --user daemon-reload; systemctl --user enable --now rimokon-devmode-renew.timer"},
+		}
+	}
+	if got := checks(); !slices.Equal(got, want("")) {
+		t.Errorf("from a package:\n%+v\nwant\n%+v", got, want(""))
+	}
+	// From a checkout nothing puts the new ones there
+	l.write(home+"/src/examples/systemd/rimokon-mpris.service", "")
+	l.write(home+"/src/examples/systemd/rimokon-devmode-renew.timer", "")
+	if got, want := checks(), want("cp "+home+"/src/examples/systemd/* "+base+"/; "); !slices.Equal(got, want) {
+		t.Errorf("from a checkout:\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// On a Mac the weekly renewal is a launch agent, and only its old name runs a command that's gone.
+func TestTheLaunchAgentByItsOldName(t *testing.T) {
+	l := newLab(t, "")
+	l.linux = false
+	agents := os.Getenv("HOME") + "/Library/LaunchAgents"
+	l.write(agents+"/io.github.eyadsibai.rimokon.devmode-renew.plist", "")
+	if c := l.check("old names", "tv.beam.devmode-renew"); c != (Check{}) {
+		t.Errorf("none there: %+v", c)
+	}
+	l.write(agents+"/tv.beam.devmode-renew.plist", "")
+	want := Check{"old names", Warn, "tv.beam.devmode-renew", "the launch agent is called io.github.eyadsibai.rimokon.devmode-renew now",
+		"launchctl unload " + agents + "/tv.beam.devmode-renew.plist; rm " + agents + "/tv.beam.devmode-renew.plist; " +
+			"then put the new one there, as https://github.com/eyadsibai/rimokon/blob/main/docs/wireless-screen.md#keeping-lg-developer-mode-alive says"}
+	if c := l.check("old names", "tv.beam.devmode-renew"); c != want {
+		t.Errorf("%+v, want %+v", c, want)
+	}
+}
+
+// The widget for the Omarchy bar that v0.12 and older had.
+func TestTheWidgetByItsOldName(t *testing.T) {
+	l := newLab(t, "")
+	plugins := os.Getenv("HOME") + "/.config/omarchy/plugins"
+	l.write(plugins+"/eyad.rimokon/manifest.json", "{}")
+	if c := l.check("old names", "eyad.beam"); c != (Check{}) {
+		t.Errorf("none there: %+v", c)
+	}
+	l.write(plugins+"/eyad.beam/manifest.json", "{}")
+	want := Check{"old names", Warn, "eyad.beam", "the Omarchy bar's widget is called eyad.rimokon now",
+		"omarchy plugin remove eyad.beam; omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable"}
+	if c := l.check("old names", "eyad.beam"); c != want {
+		t.Errorf("%+v, want %+v", c, want)
 	}
 }
 

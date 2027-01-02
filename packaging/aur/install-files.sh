@@ -12,8 +12,8 @@ ln -s /usr/lib/rimokon/bin/rimokon "$pkgdir/usr/bin/rimokon"
 bash packaging/install-shared.sh "$pkgdir/usr" aur
 
 units="$pkgdir/usr/lib/systemd/user"
-install -Dm644 -t "$units" examples/systemd/{lgtv-devmode-renew.{service,timer},rimokon-mpris.service}
-sed -i 's|%h/.local/bin/rimokon|/usr/bin/rimokon|' "$units"/{lgtv-devmode-renew,rimokon-mpris}.service
+install -Dm644 -t "$units" examples/systemd/{rimokon-devmode-renew.{service,timer},rimokon-mpris.service}
+sed -i 's|%h/.local/bin/rimokon|/usr/bin/rimokon|' "$units"/{rimokon-devmode-renew,rimokon-mpris}.service
 
 install -Dm644 README.md "$pkgdir/usr/share/doc/rimokon/README.md"
 install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

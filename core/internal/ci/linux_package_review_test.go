@@ -25,7 +25,7 @@ func TestLinuxPackageReviewContents(t *testing.T) {
 	ciWorkflowContains(t, "distro zsh directories", spec,
 		"dst: /usr/share/zsh/vendor-completions/_rimokon\n    packager: deb", "dst: /usr/share/zsh/site-functions/_rimokon\n    packager: rpm")
 	ciWorkflowContains(t, "installed zsh directories", check, "zsh_dir=/usr/share/zsh/vendor-completions", "zsh_dir=/usr/share/zsh/site-functions")
-	for _, unit := range []string{"rimokon-mpris.service", "lgtv-devmode-renew.service", "lgtv-devmode-renew.timer"} {
+	for _, unit := range []string{"rimokon-mpris.service", "rimokon-devmode-renew.service", "rimokon-devmode-renew.timer"} {
 		ciWorkflowContains(t, "user service", spec, "dst: /usr/lib/systemd/user/"+unit)
 	}
 	build := ciPlanRead(t, "packaging/linux/build-and-check.sh")
@@ -62,8 +62,8 @@ func TestLinuxNativePackageUpgradeFromSourceIsDocumented(t *testing.T) {
 	_, section, _ := strings.Cut(doc, "## Ubuntu, Debian, Fedora")
 	section, _, _ = strings.Cut(section, "\n## ")
 	ciWorkflowContains(t, "source installation transition", section,
-		"install.sh --uninstall", "settings, keys and state", "~/.local/bin", "command -v rimokon", "rimokon-mpris.service", "lgtv-devmode-renew.timer", "disable --now rimokon-mpris.service", "disable --now lgtv-devmode-renew.timer",
-		"rm -f ~/.config/systemd/user/rimokon-mpris.service ~/.config/systemd/user/lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload",
+		"install.sh --uninstall", "settings, keys and state", "~/.local/bin", "command -v rimokon", "rimokon-mpris.service", "rimokon-devmode-renew.timer", "disable --now rimokon-mpris.service", "disable --now rimokon-devmode-renew.timer",
+		"rm -f ~/.config/systemd/user/rimokon-mpris.service ~/.config/systemd/user/rimokon-devmode-renew.{service,timer} && systemctl --user daemon-reload",
 		"(#coming-from-013-or-older)")
 	_, old, _ := strings.Cut(doc, "\n## Coming from 0.13 or older\n")
 	ciWorkflowContains(t, "what v0.13 and older called it", old, "disable --now beam-mpris.service", "rm -f ~/.config/systemd/user/beam-mpris.service && systemctl --user daemon-reload")

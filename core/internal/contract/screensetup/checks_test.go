@@ -142,7 +142,7 @@ func TestChecks_TheRenewalTimer(t *testing.T) {
 	h.timer("is-enabled", "not-found\n", "", 4)
 	r := h.Beam("screen", "setup")
 	for _, part := range []string{"  ! renewal timer: " + timer + " isn't installed, " + goneAfter + "  → mkdir -p " +
-		"~/.config/systemd/user && cp ", "examples/systemd/lgtv-devmode-renew.* ~/.config/systemd/user/ && systemctl " +
+		"~/.config/systemd/user && cp ", "examples/systemd/rimokon-devmode-renew.* ~/.config/systemd/user/ && systemctl " +
 		"--user daemon-reload && " + enable + "\n"} {
 		if !strings.Contains(r.Out, part) {
 			t.Errorf("no %q in %q", part, r.Out)

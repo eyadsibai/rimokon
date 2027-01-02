@@ -127,14 +127,14 @@ The `.rpm` isn't signed. If Fedora refuses it for that ([its signature policy](h
 
 1. If a sleep timer is set, let it end, or cancel it with `rimokon tv off --cancel` and set it again afterwards. It runs the old program, so without it the TV wouldn't turn off.
 2. Run `./install.sh --uninstall` in your old checkout. It removes the links and menu entries, and keeps your settings, keys and state.
-3. If you copied our services into `~/.config/systemd/user/` yourself, turn off the ones you used: `systemctl --user disable --now rimokon-mpris.service` for the media keys, `systemctl --user disable --now lgtv-devmode-renew.timer` for LG's Developer Mode.
-4. Save any changes you made to those copies, then remove them, or they'd be used instead of the package's: `rm -f ~/.config/systemd/user/rimokon-mpris.service ~/.config/systemd/user/lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload`.
+3. If you copied our services into `~/.config/systemd/user/` yourself, turn off the ones you used: `systemctl --user disable --now rimokon-mpris.service` for the media keys, `systemctl --user disable --now rimokon-devmode-renew.timer` for LG's Developer Mode.
+4. Save any changes you made to those copies, then remove them, or they'd be used instead of the package's: `rm -f ~/.config/systemd/user/rimokon-mpris.service ~/.config/systemd/user/rimokon-devmode-renew.{service,timer} && systemctl --user daemon-reload`.
 5. Install the package. `command -v rimokon` should answer with `/usr/bin/rimokon`. If it says `~/.local/bin/rimokon`, an old link is still there.
-6. Turn on the services you used again: `systemctl --user enable --now rimokon-mpris.service`, and for LG's Developer Mode `systemctl --user enable --now lgtv-devmode-renew.timer`.
+6. Turn on the services you used again: `systemctl --user enable --now rimokon-mpris.service`, and for LG's Developer Mode `systemctl --user enable --now rimokon-devmode-renew.timer`.
 
 Was it v0.13.0 or older? Its commands and services may have the old names: [Coming from 0.13 or older](#coming-from-013-or-older).
 
-**What's in them:** the program, tab completion, the agent skill and two user services, which are off until you turn them on: the media keys (`systemctl --user enable --now rimokon-mpris.service`) and the renewal of LG's Developer Mode (`systemctl --user enable --now lgtv-devmode-renew.timer`).
+**What's in them:** the program, tab completion, the agent skill and two user services, which are off until you turn them on: the media keys (`systemctl --user enable --now rimokon-mpris.service`) and the renewal of LG's Developer Mode (`systemctl --user enable --now rimokon-devmode-renew.timer`).
 
 **The remote and caster windows** (`rimokon remote --window` and `rimokon cast --window`) are in the packages since v0.14.0. They need [Quickshell](https://quickshell.org) and a font for their icons, which you install yourself:
 
@@ -316,7 +316,7 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 **If you use them:**
 
 - **The media keys on Linux:** turn them on again with `systemctl --user enable --now rimokon-mpris.service`. If you copied the old service into your home folder yourself, remove the copy: `rm -f ~/.config/systemd/user/beam-mpris.service && systemctl --user daemon-reload`.
-- **The weekly renewal of LG's Developer Mode:** if you copied its files into your home folder yourself, [copy the new ones](wireless-screen.md#keeping-lg-developer-mode-alive). The old ones run `beam`, which is gone. On a Mac, run `launchctl unload ~/Library/LaunchAgents/tv.beam.devmode-renew.plist` first.
+- **The weekly renewal of LG's Developer Mode:** its files have new names, so the old one no longer runs and the TV would lose Developer Mode. Take it out with `rm -f ~/.config/systemd/user/{,timers.target.wants/}lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload`, or on a Mac with `launchctl unload ~/Library/LaunchAgents/tv.beam.devmode-renew.plist; rm ~/Library/LaunchAgents/tv.beam.devmode-renew.plist`. Then [turn on the new one](wireless-screen.md#keeping-lg-developer-mode-alive).
 - **The Omarchy bar widget `eyad.beam`:** [replace it](omarchy-and-mac.md#on-the-omarchy-bar).
 - **The Mac app at login:** remove Beam in System Settings > General > Login Items, and add Rimokon. The Mac keeps the old entry, which no longer opens anything.
 - **The Claude Code plugin:** run `/plugin uninstall beam@beam-tv`, then [add it again](using-beam.md#from-an-ai-agent).

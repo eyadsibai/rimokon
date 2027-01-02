@@ -30,7 +30,7 @@ rimokon screen setup
 1. Linux and Hyprland.
 2. Sunshine installed on the laptop (it gives the install command for your distribution), and Sunshine's own login set.
 3. The TV: an LG or Android TV (`rimokon -t <tv> screen setup` for another one).
-4. On LG: Developer Mode on, Moonlight installed on the TV, and the [renewal timer](#keeping-lg-developer-mode-alive) on. When the timer is installed but off, it offers to turn it on (`systemctl --user disable --now lgtv-devmode-renew.timer` turns it off again).
+4. On LG: Developer Mode on, Moonlight installed on the TV, and the [renewal timer](#keeping-lg-developer-mode-alive) on. When the timer is installed but off, it offers to turn it on (`systemctl --user disable --now rimokon-devmode-renew.timer` turns it off again).
 5. On Android TV: Moonlight installed (Rimokon checks with the TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) on; without it, install *Moonlight Game Streaming* from Google Play).
 6. Paired: if Sunshine doesn't know the TV yet, it offers to pair it (below).
 7. Then it offers a test: the screen on, then off.
@@ -89,35 +89,35 @@ Sideloaded apps on LG TVs stop working when the 1000-hour Developer Mode session
 **From the AUR, `.deb` or `.rpm` package**, which installs the timer, just enable it:
 
 ```sh
-systemctl --user enable --now lgtv-devmode-renew.timer
+systemctl --user enable --now rimokon-devmode-renew.timer
 ```
 
-(Did you install from source before? A copy left in `~/.config/systemd/user/` would run in place of the package's. Turn it off, `systemctl --user disable --now lgtv-devmode-renew.timer`, and save any changes you made to it. Then remove it and turn on the package's: `rm -f ~/.config/systemd/user/lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload && systemctl --user enable --now lgtv-devmode-renew.timer`.)
+(Did you install from source before? A copy left in `~/.config/systemd/user/` would run in place of the package's. Turn it off, `systemctl --user disable --now rimokon-devmode-renew.timer`, and save any changes you made to it. Then remove it and turn on the package's: `rm -f ~/.config/systemd/user/rimokon-devmode-renew.{service,timer} && systemctl --user daemon-reload && systemctl --user enable --now rimokon-devmode-renew.timer`.)
 
 **From a source checkout**, copy the units in first:
 
 ```sh
 mkdir -p ~/.config/systemd/user
-cp ~/dev/rimokon/examples/systemd/lgtv-devmode-renew.* ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now lgtv-devmode-renew.timer
+cp ~/dev/rimokon/examples/systemd/rimokon-devmode-renew.* ~/.config/systemd/user/
+systemctl --user daemon-reload && systemctl --user enable --now rimokon-devmode-renew.timer
 ```
 
 **On a Mac**, the same with launchd. Copy the agent in, from Homebrew:
 
 ```sh
 mkdir -p ~/Library/LaunchAgents
-cp "$(brew --prefix)/share/rimokon/examples/launchd/tv.beam.devmode-renew.plist" ~/Library/LaunchAgents/
+cp "$(brew --prefix)/share/rimokon/examples/launchd/io.github.eyadsibai.rimokon.devmode-renew.plist" ~/Library/LaunchAgents/
 ```
 
 or from a source checkout:
 
 ```sh
 mkdir -p ~/Library/LaunchAgents
-cp ~/dev/rimokon/examples/launchd/tv.beam.devmode-renew.plist ~/Library/LaunchAgents/
+cp ~/dev/rimokon/examples/launchd/io.github.eyadsibai.rimokon.devmode-renew.plist ~/Library/LaunchAgents/
 ```
 
 then load it:
 
 ```sh
-launchctl load ~/Library/LaunchAgents/tv.beam.devmode-renew.plist
+launchctl load ~/Library/LaunchAgents/io.github.eyadsibai.rimokon.devmode-renew.plist
 ```

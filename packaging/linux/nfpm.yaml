@@ -53,13 +53,13 @@ contents:
     file_info:
       mode: 0644
 
-  - src: ${SYSTEMD_UNITS}/lgtv-devmode-renew.service
-    dst: /usr/lib/systemd/user/lgtv-devmode-renew.service
+  - src: ${SYSTEMD_UNITS}/rimokon-devmode-renew.service
+    dst: /usr/lib/systemd/user/rimokon-devmode-renew.service
     expand: true
     file_info:
       mode: 0644
-  - src: examples/systemd/lgtv-devmode-renew.timer
-    dst: /usr/lib/systemd/user/lgtv-devmode-renew.timer
+  - src: examples/systemd/rimokon-devmode-renew.timer
+    dst: /usr/lib/systemd/user/rimokon-devmode-renew.timer
     file_info:
       mode: 0644
   - src: README.md

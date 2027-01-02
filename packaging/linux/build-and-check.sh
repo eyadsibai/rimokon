@@ -38,7 +38,7 @@ cp packaging/linux/check-installed.sh "$scratch/verify/"
 # Ship the user units without enabling them. Rewrite only their executable.
 export SYSTEMD_UNITS="$scratch/systemd"
 mkdir "$SYSTEMD_UNITS"
-for unit in rimokon-mpris lgtv-devmode-renew; do
+for unit in rimokon-mpris rimokon-devmode-renew; do
     sed 's|%h/.local/bin/rimokon|/usr/bin/rimokon|g' "examples/systemd/$unit.service" > "$SYSTEMD_UNITS/$unit.service"
 done
 # Every file of the windows, to compare with what a package installs

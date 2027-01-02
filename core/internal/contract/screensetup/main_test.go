@@ -36,7 +36,7 @@ func TestMain(m *testing.M) {
 }
 
 const (
-	timer     = "lgtv-devmode-renew.timer"
+	timer     = "rimokon-devmode-renew.timer"
 	token     = "devModeToken123"
 	extended  = "TV is an extra screen: TV (3840x2160, scale 2) beside your display, audio: tv\n"
 	off       = "wireless screen off\n"
@@ -134,7 +134,7 @@ type timerAnswer struct {
 	Code     int
 }
 
-// timer is what systemctl answers to `--user <verb> ... lgtv-devmode-renew.timer`.
+// timer is what systemctl answers to `--user <verb> ... rimokon-devmode-renew.timer`.
 func (h *home) timer(verb, out, err string, code int) {
 	h.t.Helper()
 	b, _ := json.Marshal(timerAnswer{out, err, code})

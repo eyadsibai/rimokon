@@ -155,8 +155,8 @@
             ${lib.optionalString stdenvNoCC.hostPlatform.isLinux ''
               # systemd user units
               install -Dm644 -t $out/share/systemd/user \
-                examples/systemd/lgtv-devmode-renew.{service,timer} examples/systemd/rimokon-mpris.service
-              substituteInPlace $out/share/systemd/user/lgtv-devmode-renew.service --replace-fail '%h/.local/bin/rimokon' "$out/bin/rimokon"
+                examples/systemd/rimokon-devmode-renew.{service,timer} examples/systemd/rimokon-mpris.service
+              substituteInPlace $out/share/systemd/user/rimokon-devmode-renew.service --replace-fail '%h/.local/bin/rimokon' "$out/bin/rimokon"
               substituteInPlace $out/share/systemd/user/rimokon-mpris.service --replace-fail '%h/.local/bin/rimokon' "$out/bin/rimokon"
 
             ''}

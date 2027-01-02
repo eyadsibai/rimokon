@@ -159,6 +159,10 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	if d.linux {
 		d.checkOldUnits(r)
 		checkOldMenu(r)
+		d.checkOwnUnits(r)
+		checkWidget(r)
+	} else {
+		checkAgent(r)
 	}
 	answered := d.knockOnAll(ctx, h)
 	for _, tv := range h.tvs {

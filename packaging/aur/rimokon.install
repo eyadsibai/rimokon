@@ -15,7 +15,7 @@ package_install_message() {
                              skills/rimokon folder if it is not installed already.
 ==> LG Developer Mode timer: save the token first (rimokon devmode fetch, or rimokon devmode set <token>),
                              check rimokon devmode status, then:
-                             systemctl --user enable --now lgtv-devmode-renew.timer
+                             systemctl --user enable --now rimokon-devmode-renew.timer
 ==> Omarchy bar remote:      To install the packaged widget yourself, create ~/.config/omarchy/plugins/eyad.rimokon,
                              copy /usr/share/rimokon/omarchy-plugin/. into it, and run
                              omarchy plugin enable eyad.rimokon.
