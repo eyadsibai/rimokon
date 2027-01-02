@@ -234,6 +234,45 @@ func TestASilentTV(t *testing.T) {
 	}
 }
 
+// A remote can be held up partway through getting a line of keys ready.
+type timedKey func(context.Context) context.Context
+
+func (k timedKey) In(ctx context.Context) context.Context { return k(ctx) }
+
+func TestOneOldKeyWithAFreshOne(t *testing.T) {
+	tv := newTV(t, nil, nil).pair()
+	s := tv.connect()
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	presses := keypress.New(func(string) {})
+	defer presses.End()
+	var up, down *keypress.Press
+	first := func(ctx context.Context) context.Context {
+		if up == nil {
+			up = presses.At("up", time.Now())
+			t.Cleanup(up.Done)
+		}
+		return up.In(ctx)
+	}
+	second := func(ctx context.Context) context.Context {
+		if up == nil {
+			return ctx // the connection is checked before the group is put together
+		}
+		if down == nil {
+			time.Sleep(keypress.Longest() + 50*time.Millisecond)
+			down = presses.At("down", time.Now())
+			t.Cleanup(down.Done)
+		}
+		return down.In(ctx)
+	}
+	group := []pressed[timedKey]{{first, []int{19}}, {second, []int{20}}}
+	if _, _, err := together(t.Context(), s, group); err != nil && !errors.Is(err, keypress.ErrLate) {
+		t.Fatal(err)
+	}
+	if keys := tv.State().Keys; !slices.Equal(keys, []int{20}) {
+		t.Errorf("the TV got %v, want only the fresh key", keys)
+	}
+}
+
 // A pipe doesn't go on with a TV that says nothing any more: what it shows would be old.
 func TestPipeOfATVThatStopsAnswering(t *testing.T) {
 	waits(t, &pollWait, 300*time.Millisecond)
