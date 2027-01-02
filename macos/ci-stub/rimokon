@@ -41,7 +41,7 @@ if [ -e "$shots/speakers" ]; then
     *"status --json"*) cat <<'JSON'
 {"tv":{"id":"","reachable":false},"tvs":[],"scenes":[],"setup":{"configured":true},
  "speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","reachable":true,"volume":34,"can_level":true,"muted":false,"playback":"PLAYING","can_play_pause":true,"can_group":true},
- "speakers":[{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","current":true},{"id":"den","kind":"sonos","kind_name":"Sonos","host":"192.0.2.21"},{"id":"bathroom","kind":"sonos","kind_name":"Sonos","host":"192.0.2.22"}]}
+ "speakers":[{"id":"kitchen","kind":"sonos","kind_name":"Sonos","can_cast":true,"host":"192.0.2.20","current":true},{"id":"den","kind":"sonos","kind_name":"Sonos","can_cast":true,"host":"192.0.2.21"},{"id":"bathroom","kind":"sonos","kind_name":"Sonos","can_cast":true,"host":"192.0.2.22"}]}
 JSON
       exit ;;
     *"speaker group --json")
@@ -75,7 +75,7 @@ case "$*" in
  "contextual":{"target":"living_room","KEYS"},
  "setup":{"configured":true},
  "tvs":[{"id":"living_room","kind":"KIND","host":"192.0.2.10","can_cast":true,"speaker":"soundbar","current":true},{"id":"bedroom","kind":"samsung","host":"192.0.2.11","can_cast":true,"speaker":"","current":false}],
- "speakers":[{"id":"soundbar","kind":"sonos","kind_name":"Sonos","host":"192.0.2.20","current":true}],
+ "speakers":[{"id":"soundbar","kind":"sonos","kind_name":"Sonos","can_cast":true,"host":"192.0.2.20","current":true}],
  "scenes":[{"name":"movie","description":"Movie night"},{"name":"music","description":"Music only"},{"name":"night","description":"Late night"}]}
 JSON
     ;;

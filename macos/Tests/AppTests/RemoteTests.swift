@@ -31,6 +31,15 @@ extension AppTests {
             let sent = Array(Fake.sent().dropFirst(before))
             try check(sent == (info ? ["key INFO", "key HOME"] : ["key HOME"]), "the keys i and h sent \(sent)")
         }
+        // While there's no connection the key i does nothing, and isn't in the list
+        Fake.hold("pipe")
+        defer { Fake.letGo("pipe") }
+        let waits = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
+        defer { waits.close() }
+        try await until("a connection that takes a while", in: waits) { Fake.held("pipe") && waits.says("Connecting…") }
+        waits.keyboard("?", 44)
+        try await until("the list", in: waits) { waits.says("Touchpad without holding a button") }
+        try check(!waits.says("TV info"), "without a connection it lists \(waits.said())")
     }
 
     /// The remote of the living room's LG, connected, with its Store and its session.

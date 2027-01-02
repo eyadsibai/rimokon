@@ -328,7 +328,7 @@ func TestAccountStopsOnTheWay(t *testing.T) {
 
 // A key that's only late isn't lost: pressed once more it goes two accounts on, and OK would choose the wrong one. On a
 // computer that's slow itself the looks take so long that they see the first key's work in time, and the right account is
-// chosen. Then the TV is slower still.
+// chosen, or that they see it just as they're about to end, and no other key is pressed. Then the TV is slower still.
 func TestAccountOnATVThatIsLate(t *testing.T) {
 	for what, tc := range map[string]struct {
 		question      object
@@ -345,7 +345,7 @@ func TestAccountOnATVThatIsLate(t *testing.T) {
 				err := chooses(t, tv, d, nil)
 				time.Sleep(time.Duration((slow + 0.4) * float64(time.Second))) // what was pressed last has come
 				st := tv.State()
-				if st.Accounts.Chosen == tc.account {
+				if st.Accounts.Chosen == tc.account || err == errAccountOdd && len(st.Keys) < len(strings.Fields(tc.keys)) {
 					continue
 				}
 				if err != errAccountOdd || st.Accounts.Chosen != "" || slices.Contains(st.Keys, "ENTER") {

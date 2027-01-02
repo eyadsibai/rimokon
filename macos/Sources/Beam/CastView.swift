@@ -220,6 +220,10 @@ struct CastView: View {
             .foregroundStyle(caster.status.failed ? Color.red : Color.secondary)
     }
 
+    private func goesOn(from position: Double) -> some View {
+        Text(Caster.goesOn(from: position)).font(.caption).foregroundStyle(.secondary)
+    }
+
     private var nowPlaying: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("NOW PLAYING").font(.caption.bold()).foregroundStyle(.secondary)
@@ -235,6 +239,7 @@ struct CastView: View {
                 Text(caster.title).font(.title3.bold()).lineLimit(2)
                 if !caster.status.credits.isEmpty { Text(caster.status.credits).lineLimit(2) }
                 castLine
+                if caster.group.isEmpty, let position = caster.status.goesOnFrom { goesOn(from: position) }
             }
             // Why something asked for here didn't work: a refused file name, a jump
             if !caster.error.isEmpty {
@@ -246,6 +251,7 @@ struct CastView: View {
                         Text(tv.line)
                             .font(.caption).lineLimit(3).help(tv.line)
                             .foregroundStyle(tv.failed ? Color.red : Color.secondary)
+                        if let position = tv.goesOnFrom { goesOn(from: position) }
                     }
                 }
                 if caster.active {

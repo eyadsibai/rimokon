@@ -34,6 +34,11 @@ late() { # the TV doesn't take a press in time
   echo 'rimokon: not sent, the TV is taking too long' >&2
   exit 1
 }
+refused() { # a command for the cast fails
+  [ -s "$HOME/cast-fails" ] || return 0
+  cat "$HOME/cast-fails" >&2
+  exit 1
+}
 held() {
   [ -e "$HOME/hold-$1" ] || return 0
   : > "$HOME/held-$1"
@@ -44,7 +49,7 @@ case "$*" in
   'library browse --json '*) cat "$HOME/page-${7#*:}-$9.json" ;; # a folder's page: --container NAME:ID --offset N
   'library search --json '*) cat > "$HOME/given"; echo '[]' ;;
   'library recent --json '*) echo '[]' ;;
-  'cast '*' --stdin') cat > "$HOME/given" ;;
+  'cast '*' --stdin') cat > "$HOME/given"; refused ;;
   *'status --json --target'*)
     code=$(cat "$HOME/status-code")
     answer=$(cat "$HOME/status.json")
@@ -86,17 +91,18 @@ case "$*" in
   *'tv rew'|*'tv ff') held key; late ;;
   *' vol '*) held vol; late ;;
   *'tv on') if [ -s "$HOME/on-fails" ]; then cat "$HOME/on-fails" >&2; exit 1; fi ;;
+  'cast '*|*' cast '*) refused ;;
   *'tv pipe'*)
     printf '%s\n' "${RIMOKON_NO_PAIRING:-asks}" >> "$HOME/pipe-asks" # whether it may have the TV ask about the Mac
     trap '' TERM # it takes what it was sent last, and ends with its stdin
     if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit "$(cat "$HOME/pipe-code")"; fi
     if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
     held pipe
+    echo $$ > "$HOME/pipe.pid" # before it's ready: a test may end it from then on
     echo '{"ready": true}'
     if mv "$HOME/pipe-says-once" "$HOME/pipe-said" 2>/dev/null; then cat "$HOME/pipe-said" # only one pipe gets it
     elif [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     if [ -s "$HOME/pipe-drops" ]; then cat "$HOME/pipe-drops" >&2; fi
-    echo $$ > "$HOME/pipe.pid"
     if [ -d "$HOME/later" ]; then # more that it says, as the files come: tv-0, tv-1, ... on stdout, and why-0, ... on stderr
       later() { n=0; while kill -0 $$ 2>/dev/null; do if cat "$HOME/later/$1-$n" 2>/dev/null; then n=$((n+1)); else sleep 0.05; fi; done; }
       later tv &

@@ -151,8 +151,8 @@ type State struct {
 	// PingEvery: seconds between pings (0: none). A connection takes it as it's set up: a
 	// change reaches the connections set up after it, not one already open
 	PingEvery float64 `json:"ping_every"`
-	// AnswersPings: it answers a client's own pings. Nobody knows yet whether a TV does: the emulator's test
-	// asks Google's service that (contract/androidemulator)
+	// AnswersPings: it answers a client's own pings. Google's service doesn't: it ends the connection at the first one
+	// (in Google's emulator, on 2 January 2027; contract/androidemulator asks it again each time)
 	AnswersPings bool `json:"answers_pings,omitempty"`
 
 	Code            string    `json:"code"` // the code on the TV's screen ("": none)
@@ -676,7 +676,10 @@ func (s *Sim) serveRemote(c net.Conn) {
 			s.mu.Lock()
 			answers := s.st.AnswersPings
 			s.mu.Unlock()
-			if ping, ok := m.msg(rmPingRequest); ok && answers {
+			if !answers {
+				return
+			}
+			if ping, ok := m.msg(rmPingRequest); ok {
 				rc.send(pingResponse(ping.uint(1)))
 			}
 		case m.has(rmKeyInject):

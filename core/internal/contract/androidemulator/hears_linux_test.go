@@ -21,8 +21,8 @@ import (
 )
 
 // A Samsung is asked whether it hears before a remote's key goes out, so that no key comes late from one that hung
-// meanwhile (#760). An Android TV asks us that every few seconds (remote_ping_request). Nobody knows yet whether it answers
-// when we ask, so Rimokon doesn't, and here is a connection that does.
+// meanwhile (#760). An Android TV asks us that every few seconds (remote_ping_request). When we ask, Google's service ends
+// the connection (2 January 2027), so Rimokon doesn't. Here is a connection that does, in case a newer one answers.
 
 // Fields of RemoteMessage (remotemessage.proto).
 const (
@@ -204,14 +204,19 @@ func TestAskingWhetherATVHears(t *testing.T) {
 		t.Helper()
 		must(t, tv.Set(map[string]json.RawMessage{name: json.RawMessage(value)}))
 	}
+	connected := func() *asker {
+		t.Helper()
+		a, err := newAsker(t.Context(), net.JoinHostPort("127.0.0.1", strconv.Itoa(tv.APIPort())), id)
+		must(t, err)
+		t.Cleanup(a.close)
+		return a
+	}
 	set("ping_every", "0.01")
-	a, err := newAsker(t.Context(), net.JoinHostPort("127.0.0.1", strconv.Itoa(tv.APIPort())), id)
-	must(t, err)
-	t.Cleanup(a.close)
-	if got := a.hears(2, 50*time.Millisecond); !strings.HasPrefix(got, "answered 0 of 2, ") {
-		t.Errorf("a TV that doesn't know the question: %s", got)
+	if got := connected().hears(2, 10*time.Second); !strings.HasPrefix(got, "answered 0, and the connection ended at question 1: ") {
+		t.Errorf("a TV like Google's: %s", got)
 	}
 	set("answers_pings", "true")
+	a := connected()
 	if got := a.hears(3, 10*time.Second); !strings.HasPrefix(got, "answered 3 of 3, ") {
 		t.Errorf("a TV that answers: %s", got)
 	}

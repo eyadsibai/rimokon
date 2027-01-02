@@ -91,9 +91,14 @@ func messageSocket(dir, name string) string {
 // messageCleanUp is the most that taking a message off may take, on a TV that doesn't answer.
 const messageCleanUp = 20 * time.Second
 
-// ClearMessage ends the message on this TV, and waits until it has ended. It
-// never connects to a receiver or addresses a process by PID: only a foreground
-// message on this TV listens on this private socket.
+// leftOver is what a message that has ended may have left on its TV, as the one that showed it says.
+type leftOver string
+
+func (l leftOver) Error() string { return string(l) }
+
+// ClearMessage ends the message on this TV, and waits until it has ended: with
+// a leftOver it has too. It never connects to a receiver or addresses a process
+// by PID: only a foreground message on this TV listens on this private socket.
 func ClearMessage(ctx context.Context, name string) error {
 	dir, err := runtime.Find("cast")
 	if err != nil || dir == "" {
@@ -119,7 +124,7 @@ func ClearMessage(ctx context.Context, name string) error {
 		return errors.New("couldn't confirm that the message ended; try again in a few seconds")
 	}
 	if len(left) > 0 {
-		return errors.New(string(left))
+		return leftOver(left)
 	}
 	return nil
 }
@@ -316,8 +321,12 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		}
 		if stop := r.stop(cleanup); stop != nil {
 			resume = false
-			if !errors.Is(stop, errScreenSuperseded) && !errors.Is(stop, errScreenFinished) {
-				fails(errors.New("couldn't stop the message on the TV"))
+			switch {
+			case errors.Is(stop, errScreenSuperseded), errors.Is(stop, errScreenFinished):
+			case errors.Is(stop, errScreenUncertain):
+				fails(hold.unsure())
+			default:
+				fails(hold.stays("couldn't stop the message on the TV", "End it with the TV's remote"))
 			}
 			return
 		}
