@@ -209,12 +209,21 @@ func (c *command) connectOn(ctx context.Context) (device.Session, int) {
 		return c.connect(ctx, c.stderr)
 	}
 	tv, err := c.openBy(ctx, c.stderr, func(ctx context.Context) (device.Session, error) {
-		return drv.ConnectOn(ctx, device.PairIfNeeded, func(line string) { fmt.Fprintln(c.stdout, line) })
+		return drv.ConnectOn(ctx, device.PairIfNeeded, c.turningOn)
 	})
 	if err != nil {
 		return nil, c.say(err)
 	}
 	return tv, 0
+}
+
+// turningOn says that the TV is being turned on. Once: one that was off can answer in standby first, and is woken from
+// that too.
+func (c *command) turningOn(line string) {
+	if !c.woke {
+		fmt.Fprintln(c.stdout, line)
+	}
+	c.woke = true
 }
 
 func (c *command) openShow(ctx context.Context, s shows.Title) int {
