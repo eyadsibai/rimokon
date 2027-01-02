@@ -122,7 +122,7 @@ func (c *command) onSpeakers() bool {
 	return c.client != nil && demomode.Active() == nil && text(savedQueue(c.client.stateDir).Get("via")) == viaSpeakers
 }
 
-const speakersUsage = "usage: cast speakers <name>,<name>...|--all-speakers [--json]"
+const speakersUsage = "usage: rimokon cast speakers <name>,<name>...|--all-speakers [--json]"
 
 // speakers says what a cast to some speakers would change, and changes nothing.
 func (c *command) speakers(args []string) error {
@@ -160,7 +160,7 @@ func (c *command) speakers(args []string) error {
 	return nil
 }
 
-const volumeUsage = "usage: cast vol [0-100|up|down] [--json]"
+const volumeUsage = "usage: rimokon cast vol [0-100|up|down] [--json]"
 
 // volume says how loud the speakers of a cast are, each of them, or makes it that.
 func (c *command) volume(args []string) error {

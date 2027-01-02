@@ -254,7 +254,7 @@ func TestSpeakersGetAStation(t *testing.T) {
 	if out := r.beamCast("status").Out; !strings.HasPrefix(out, "playing on kitchen  live\n") {
 		t.Errorf("the status is %q", out)
 	}
-	r.beamCast("seek", "+30").Want(1, "", "cast: a live stream can't be jumped in\n")
+	r.beamCast("seek", "+30").Want(1, "", "rimokon: a live stream can't be jumped in\n")
 	r.beamCast("pause").Want(0, "", "")
 	r.until(object{"state": "paused"})
 	r.beamCast("resume").Want(0, "", "")
@@ -305,16 +305,16 @@ func TestSpeakersVolume(t *testing.T) {
 	r.beamCast("vol", "--json").Want(0, `[{"name": "kitchen", "volume": 30}, {"name": "bath", "volume": 45}]`+"\n", "")
 	r.beamCast("vol", "12").Want(0, "", "")
 	mediaEqual(t, []any{r.sim["kitchen"].State().Volume, r.sim["bath"].State().Volume, r.sim["office"].State().Volume}, []any{12, 12, 25})
-	r.beamCast("vol", "101").Want(2, "", "cast: usage: cast vol [0-100|up|down] [--json]\n")
+	r.beamCast("vol", "101").Want(2, "", "rimokon: usage: rimokon cast vol [0-100|up|down] [--json]\n")
 	must(t, r.sim["bath"].Set(object{"errors": object{"SetVolume": 402}}))
 	quiet := r.beamCast("vol", "10")
-	if quiet.Code != 1 || !strings.HasPrefix(quiet.Err, "cast: bath: ") || r.sim["kitchen"].State().Volume != 10 {
+	if quiet.Code != 1 || !strings.HasPrefix(quiet.Err, "rimokon: bath: ") || r.sim["kitchen"].State().Volume != 10 {
 		t.Errorf("exit %d: %s", quiet.Code, quiet.Err)
 	}
 	r.beamCast("stop").Want(0, "", "")
-	r.beamCast("vol").Want(1, "", "cast: nothing is playing\n")
+	r.beamCast("vol").Want(1, "", "rimokon: nothing is playing\n")
 	r.beamCast("quit").Want(0, "", "")
-	r.beamCast("vol").Want(1, "", "cast: nothing is playing\n")
+	r.beamCast("vol").Want(1, "", "rimokon: nothing is playing\n")
 	mediaEqual(t, r.pid(), 0)
 }
 
@@ -331,14 +331,14 @@ func TestSpeakersPreview(t *testing.T) {
 	r.house.Queue("Office") // bath plays along with it now
 	song := r.song("song.mp3")
 	no := r.beamCast("--speakers", "kitchen,bath", "--yes="+text(p["key"]), song)
-	no.Want(3, "", "cast: kitchen and bath play together until this is over. bath leaves office, which goes on without it. "+
+	no.Want(3, "", "rimokon: kitchen and bath play together until this is over. bath leaves office, which goes on without it. "+
 		"Something else plays in bath now, and that stops. To go on, add --yes\n")
 	r.groups(wereThen)
 	r.beamCast("--speakers", "kitchen,bath", "--yes="+text(r.preview("kitchen,bath")["key"]), song).Want(0, "", "")
 	r.playing(nil)
 	r.groups("Kitchen+Bath, Office")
 	mediaEqual(t, r.sim["office"].State().Playback, "PLAYING")
-	r.beamCast("speakers").Want(2, "", "cast: usage: cast speakers <name>,<name>...|--all-speakers [--json]\n")
+	r.beamCast("speakers").Want(2, "", "rimokon: usage: rimokon cast speakers <name>,<name>...|--all-speakers [--json]\n")
 }
 
 // A program gets the question as JSON, asks by itself, and says yes to just that.
@@ -347,7 +347,7 @@ func TestSpeakersAskAProgram(t *testing.T) {
 	asks := func(args ...string) object {
 		t.Helper()
 		out := r.beamCast(append(args, "--json")...)
-		if out.Code != 3 || out.Err != "cast: kitchen and bath play together until this is over. To go on, add --yes\n" {
+		if out.Code != 3 || out.Err != "rimokon: kitchen and bath play together until this is over. To go on, add --yes\n" {
 			t.Fatalf("exit %d: %s", out.Code, out.Err)
 		}
 		var p object
@@ -383,7 +383,7 @@ func TestSpeakersAskAProgram(t *testing.T) {
 	r.groups("Bath, Kitchen")
 	r.beamCast("resume", "--json", "--yes="+text(p["key"])).Want(0, "", "")
 	r.playing(nil)
-	r.beamCast("play", "--json", song).Want(2, "", "cast: unknown option --json\n")
+	r.beamCast("play", "--json", song).Want(2, "", "rimokon: unknown option --json\n")
 }
 
 // Somebody else's music in the one room that was named isn't stopped without a yes.
@@ -391,7 +391,7 @@ func TestSpeakersThatPlayForSomebody(t *testing.T) {
 	r := newCastRooms(t, "kitchen")
 	r.house.Queue("Kitchen")
 	song := r.song("song.mp3")
-	r.beamCast("--speakers", "kitchen", song).Want(3, "", "cast: Something else plays in kitchen now, and that stops. To go on, add --yes\n")
+	r.beamCast("--speakers", "kitchen", song).Want(3, "", "rimokon: Something else plays in kitchen now, and that stops. To go on, add --yes\n")
 	mediaEqual(t, r.sim["kitchen"].State().Playback, "PLAYING")
 	r.tells("kitchen")
 	r.beamCast("--speakers", "kitchen", "--yes", song).Want(0, "", "")
@@ -400,7 +400,7 @@ func TestSpeakersThatPlayForSomebody(t *testing.T) {
 	// Nor by going on with the queue later
 	r.beamCast("stop").Want(0, "", "")
 	r.house.Queue("Kitchen")
-	r.beamCast("resume").Want(3, "", "cast: Something else plays in kitchen now, and that stops. To go on, add --yes\n")
+	r.beamCast("resume").Want(3, "", "rimokon: Something else plays in kitchen now, and that stops. To go on, add --yes\n")
 	r.beamCast("resume", "--yes").Want(0, "", "")
 	r.playing(nil)
 }
@@ -411,7 +411,7 @@ func TestSpeakersAndTheQueue(t *testing.T) {
 	r.beamCast("--speakers", "kitchen", r.song("1.mp3")).Want(0, "", "")
 	r.playing(nil)
 	r.beamCast("add", r.song("2.mp3"), "--speakers", "bath").Want(1, "",
-		"cast: the queue plays on kitchen now; add it without naming speakers, or start over there with cast play\n")
+		"rimokon: the queue plays on kitchen now; add it without naming speakers, or start over there with rimokon cast play\n")
 	r.beamCast("add", r.song("2.mp3"), "--speakers", "kitchen").Want(0, "", "")
 	mediaEqual(t, r.titles(), []any{"1.mp3", "2.mp3"})
 	r.beamCast("next").Want(0, "", "")

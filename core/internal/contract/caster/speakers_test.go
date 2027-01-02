@@ -207,7 +207,7 @@ func TestSpeakersSeveral(t *testing.T) {
 
 	// Nobody is there to ask
 	r.beamCast("--speakers", "bath,kitchen", song).Want(3, "",
-		"cast: bath and kitchen play together until this is over. To go on, add --yes\n")
+		"rimokon: bath and kitchen play together until this is over. To go on, add --yes\n")
 	r.groups("Bath, Kitchen, Office+Den")
 	mediaEqual(t, r.status()["state"], "idle")
 
@@ -246,7 +246,7 @@ func TestSpeakersAsked(t *testing.T) {
 	const asks = "kitchen and bath play together until this is over.\nkitchen leaves office, which goes on without it.\n" +
 		"Something else plays in kitchen now, and that stops.\nGo on? [y/N] "
 	no := r.OnATerminal([]contract.Answer{{After: "Go on? [y/N] ", Type: ""}}, "cast", "--speakers", "kitchen,bath", song)
-	no.Want(1, asks+"\ncast: nothing was changed\n", "")
+	no.Want(1, asks+"\nrimokon: nothing was changed\n", "")
 	r.groups("Bath, Kitchen+Office")
 	mediaEqual(t, []any{r.status()["state"], r.sim["kitchen"].State().Playback}, []any{"idle", "PLAYING"})
 
@@ -279,7 +279,7 @@ func TestSpeakersAll(t *testing.T) {
 	r.groups("Bath, Kitchen, Office")
 
 	// Named, it has to be there
-	r.beamCast("--speakers", "kitchen,bath", "--yes", r.song("song.mp3")).WantMatch(1, "", `cast: bath: no answer from the Sonos at (?s:.*)`)
+	r.beamCast("--speakers", "kitchen,bath", "--yes", r.song("song.mp3")).WantMatch(1, "", `rimokon: bath: no answer from the Sonos at (?s:.*)`)
 	r.groups("Bath, Kitchen, Office")
 }
 
@@ -324,15 +324,15 @@ func TestSpeakersMistakes(t *testing.T) {
 			[]string{song, "--speakers", "kitchen", "--to", "living"}},
 		{2, "Rimokon can't play this on attic: a cast plays on Sonos speakers", []string{song, "--speakers", "kitchen,attic"}},
 	} {
-		r.beamCast(c.args...).Want(c.code, "", "cast: "+c.says+"\n")
+		r.beamCast(c.args...).Want(c.code, "", "rimokon: "+c.says+"\n")
 	}
 	if got := r.beamCast(song, "--speakers", "cellar"); got.Code == 0 || !strings.Contains(got.Err, "cellar") {
 		t.Errorf("exit %d: %s", got.Code, got.Err)
 	}
 	r.ConfigTOML("[speaker.attic]\nkind = 'heos'\nhost = '" + offHost + "'\n")
-	r.beamCast(song, "--all-speakers").Want(2, "", "cast: none of the speakers that are set up can play this: a cast plays on Sonos speakers\n")
+	r.beamCast(song, "--all-speakers").Want(2, "", "rimokon: none of the speakers that are set up can play this: a cast plays on Sonos speakers\n")
 	r.ConfigTOML("")
-	r.beamCast(song, "--all-speakers").Want(1, "", "cast: no speakers are set up yet; run: rimokon setup\n")
+	r.beamCast(song, "--all-speakers").Want(1, "", "rimokon: no speakers are set up yet; run: rimokon setup\n")
 	mediaEqual(t, r.pid(), 0)
 	r.tells("kitchen")
 }

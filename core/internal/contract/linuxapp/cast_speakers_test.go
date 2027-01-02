@@ -15,7 +15,7 @@ import (
 // The Cast window on speakers (#139): one or several are picked, and the sound goes to them together. What
 // would change for them is asked first.
 
-// castingHome is what beam says of a home with two Sonos rooms that take a cast and a HEOS that doesn't,
+// castingHome is what rimokon says of a home with two Sonos rooms that take a cast and a HEOS that doesn't,
 // on the kitchen, and with a TV in the living room if there's one.
 func castingHome(t *testing.T, tv bool) string {
 	t.Helper()
@@ -53,7 +53,9 @@ func TestTheCastWindowPlaysOnSpeakers(t *testing.T) {
 		return text
 	}
 	s := controlsOn(t, castingHome(t, true))
-	ran := func(words string) bool { return strings.Contains(s.calls(), "beam -t =living_room cast "+words+"\n") }
+	ran := func(words string) bool {
+		return strings.Contains(s.calls(), "rimokon -t =living_room cast "+words+"\n")
+	}
 	l := s.sees("cast", "the speakers", func(l looked) bool {
 		return slices.Contains(l.Buttons, "kitchen") && slices.Contains(l.Buttons, "guest bath")
 	})
@@ -155,7 +157,7 @@ func TestTheCastWindowInAHomeWithOnlySpeakers(t *testing.T) {
 			s.one("testPress", "cast", "guest bath")
 			s.one("testPress", "cast", play)
 			s.until("the sound goes to the speaker", func() bool {
-				return strings.Contains(s.calls(), "beam cast play --speakers =guest_bath --stdin --json\n")
+				return strings.Contains(s.calls(), "rimokon cast play --speakers =guest_bath --stdin --json\n")
 			})
 			s.nothingForATV()
 			s.quit()

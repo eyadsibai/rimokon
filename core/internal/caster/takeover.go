@@ -94,7 +94,7 @@ func (c *client) checkTakeover(o *other) error {
 		return errors.New("the previous background service is broadcasting; nothing was added; use rimokon cast stop or rimokon cast play")
 	}
 	if text(st.Get("via")) == viaSpeakers {
-		return errors.New("the previous background service is playing on speakers; nothing was added; use cast stop or cast play")
+		return errors.New("the previous background service is playing on speakers; nothing was added; use rimokon cast stop or rimokon cast play")
 	}
 	o.queueKey = queueKey(st)
 	if o.queueKey == "" {

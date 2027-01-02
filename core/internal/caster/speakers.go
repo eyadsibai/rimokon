@@ -248,11 +248,11 @@ func (s *Service) previews(to *speakers) (*rooms.Preview, error) {
 	return p.previews(ctx, to)
 }
 
-// preview is the answer to cast speakers.
+// preview is the answer to rimokon cast speakers.
 func (s *Service) preview(opts *py.Object) *py.Object {
 	to := speakersOf(opts.Get("speakers"))
 	if to == nil {
-		return py.NewObject().Set("error", "something is missing from that command; see: cast --help")
+		return py.NewObject().Set("error", "something is missing from that command; see: rimokon cast --help")
 	}
 	preview, err := s.previews(to)
 	if err != nil {
@@ -276,7 +276,7 @@ func asAnswer(v any) any {
 	return answer
 }
 
-// volume is the answer to cast vol: how loud each of the cast's speakers is, once all have changed it as they're asked.
+// volume is the answer to rimokon cast vol: how loud each of the cast's speakers is, once all have changed it as they're asked.
 func (s *Service) volume(opts *py.Object) *py.Object {
 	st := s.last.Load()
 	switch {

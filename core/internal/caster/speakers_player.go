@@ -97,7 +97,7 @@ func (p *queuePlayer) elsewhere(cmd string, opts *py.Object) error {
 	if cmd != "add" || s == nil || resting(p.state) || p.tv.speakers != nil && p.tv.speakers.id() == s.id() {
 		return nil
 	}
-	return refusal("the queue plays on " + p.tv.name + " now; add it without naming speakers, or start over there with cast play")
+	return refusal("the queue plays on " + p.tv.name + " now; add it without naming speakers, or start over there with rimokon cast play")
 }
 
 // getSpeakers is where they are, which comes before anything is got ready for them. They're put together after that
