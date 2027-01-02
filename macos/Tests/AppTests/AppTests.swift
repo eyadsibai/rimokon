@@ -120,7 +120,6 @@ struct AppTests {
         try check(!Fake.calls().contains { $0.hasPrefix("-t") }, "a TV got a command")
     }
 
-    /// Which TV is the current one is only changed by the TV picker (rimokon use).
     /// A receiver's level is in dB: it's shown as said, and goes by steps, as there's none to set.
     @MainActor
     static func receiver() async throws {
@@ -262,6 +261,7 @@ struct AppTests {
         try await late("another device has the speaker's group") { store.selectDevice("tv:living") }
     }
 
+    /// Which TV is the current one is only changed by the TV picker (rimokon use).
     @MainActor
     static func choosing() async throws {
         let menu = try await opened()
@@ -891,7 +891,7 @@ enum Fake {
     static func pipe() -> pid_t? { pid_t(read("pipe.pid").trimmingCharacters(in: .whitespacesAndNewlines)) }
 
     static func speaker(_ id: String, volume: Int, muted: Bool = false) -> [String: Any] {
-        ["id": id, "kind": "sonos", "host": "speaker", "reachable": true, "volume": volume, "muted": muted,
+        ["id": id, "kind": "sonos", "kind_name": "Sonos", "host": "speaker", "reachable": true, "volume": volume, "muted": muted,
          "playback": "PLAYING", "can_play_pause": true]
     }
 
@@ -927,7 +927,7 @@ enum Fake {
         if !screenName.isEmpty { set["app_name"] = screenName; set["app_builtin"] = builtin }
         let tvs: [[String: Any]] = [["id": "living", "kind": kind, "host": "tv", "current": true]]
             + others.map { id -> [String: Any] in ["id": id, "kind": kind, "host": id, "current": false] }
-        let speakers: [[String: Any]] = [["id": "kitchen", "kind": "sonos"]]
+        let speakers: [[String: Any]] = [["id": "kitchen", "kind": "sonos", "kind_name": "Sonos"]]
         var status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": set, "speaker": speaker,
                                      "tvs": tvs, "speakers": speakers, "scenes": [String]()]
         if !strip.isEmpty { status["contextual"] = strip }
@@ -960,7 +960,7 @@ enum Fake {
     }
 
     /// The pipe ends at once from now on, saying this; "": it's the TV's again.
-    static func pipeFails(_ says: String) { write("pipe-says", says) }
+    static func pipeFails(_ says: String) { write("pipe-fails", says) }
 
     /// How the next moves go: the exit code, and what's said.
     static func move(_ code: Int, _ says: String) {

@@ -55,7 +55,7 @@ case "$*" in
   *'apps --json') if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                    echo '{"checked": true, "apps": []}' ;;
   *'tv pipe'*)
-    if [ -s "$HOME/pipe-says" ]; then cat "$HOME/pipe-says" >&2; exit 1; fi
+    if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit 1; fi
     echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'
     echo '{"ready": true}'
     echo '{"volume": 32, "muted": true}'
