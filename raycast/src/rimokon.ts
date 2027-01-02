@@ -79,7 +79,15 @@ export function selectedTV(tvs: TV[], saved?: string): string {
 // its unit never becomes decibels, and a sign that's missing is asked for: 35 dB
 // for -35 dB would be as loud as the receiver gets.
 function volumeLevel(typed: string): string {
-  const text = typed.trim().replace(/[−–]/g, "-").replace(",", ".");
+  const text = typed
+    .trim()
+    // the digits, the percent sign and the decimal point of Arabic and Persian
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) =>
+      String(digit.charCodeAt(0) & 15),
+    )
+    .replace("\u066a", "%")
+    .replace(/[,\u066b]/, ".")
+    .replace(/[−–]/g, "-");
   const percentage = /^(0|[1-9][0-9]?|100)\s*%?$/.exec(text);
   if (percentage) return percentage[1];
   if (/^min(?:imum)?$/i.test(text)) return "min";

@@ -371,6 +371,10 @@ test("a level goes to the program as it takes it, and one that isn't a level doe
     ["-79.5 dB", "-79.5dB", "-79.5 dB"],
     ["+18 dB", "+18dB", "+18 dB"],
     ["Minimum", "min", "minimum"],
+    // the digits of Arabic and Persian keyboards
+    ["٣٧", "37", "37"],
+    ["۱۰۰٪", "100", "100"],
+    ["-٣٥٫٥ dB", "-35.5dB", "-35.5 dB"],
   ]) {
     assert.equal(await fake.client.setVolume("living", typed), shown);
     const sent = (await fake.calls()).at(-1).args;
