@@ -95,6 +95,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])
 			}
 		}
+		if about.YouTubeStarts && !about.YouTube {
+			t.Errorf("%s: its YouTube app starts where the link says to, and it has none", kind)
+		}
 		if (about.TellsPlay != "") != follows {
 			t.Errorf("%s: says %q of what plays, and its driver: %t", kind, about.TellsPlay, follows)
 		}

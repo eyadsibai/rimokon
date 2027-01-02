@@ -78,14 +78,24 @@ final class Caster: ObservableObject {
     /// A broadcast: the TVs picked to play on at once (`cast play --to`/`--all`); none, the
     /// current TV. It plays one video from this Mac or a link: no queue, folder or library.
     @Published var castTo: [String] = []
-    /// The TVs a video can go to (not one over HDMI-CEC): all of them is `--all`
+    /// The TVs that what's typed can go to (not one over HDMI-CEC): all of them is `--all`
     var castable: [String] = []
     /// Each TV in the broadcast playing, if one is
     var group: [GroupTV] { status.group }
     var broadcasting: Bool { !castTo.isEmpty && source.isEmpty }
     private var broadcastArgs: [String] {
         guard broadcasting else { return [] }
-        return Set(castTo) == Set(castable) ? ["--all"] : ["--to", castTo.joined(separator: ",")]
+        // The whole name: a short one may be the start of another's
+        return Set(castTo) == Set(castable) ? ["--all"] : ["--to", castTo.map { "=" + $0 }.joined(separator: ",")]
+    }
+    /// What's typed can go to these TVs now, and not to the ones before. "All TVs" stays all of them, and one that can't
+    /// take it isn't picked any more; one that's gone from the settings stays, for cast to say so.
+    func offer(_ now: [String], insteadOf before: [String]) {
+        castable = now
+        guard !castTo.isEmpty else { return }
+        if now.count < 2 { castTo = [] }
+        else if Set(before).isSubset(of: castTo) { castTo = now }
+        else { castTo = castTo.filter { now.contains($0) || !before.contains($0) } }
     }
     @Published var ytStatus = ""            // a YouTube link starting on the TV
     private var youtube: LineProcess?

@@ -436,8 +436,13 @@ func (b *Beam) tvList() answer {
 	}
 	tvs := []object{}
 	for _, row := range rows {
+		about, away := b.About(word(row, "kind")), route.To(word(row, "host"), word(row, "remote")).Remote()
 		tvs = append(tvs, object{"name": row["name"], "kind": word(row, "kind"), "current": row["current"] == true,
-			"can_cast": b.About(word(row, "kind")).Cast && !route.To(word(row, "host"), word(row, "remote")).Remote()})
+			"can_cast": about.Cast && !away})
+		// As the status has it: its own app opens a YouTube link that's cast to every TV
+		if !about.Cast && about.YouTube && !away {
+			tvs[len(tvs)-1]["can_cast_youtube"] = true
+		}
 	}
 	return answer{ok: true, data: object{"tvs": tvs, "pinned": b.TV}}
 }

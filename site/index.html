@@ -185,7 +185,7 @@ rimokon tv off --in 45m</pre>
    </div>
    <div>
     <details open><summary>Files, links and subtitles</summary><p>Send a file, a folder or a web link. Rimokon converts what the TV can’t play while it streams. Direct playback keeps HDR. When the picture needs converting, Rimokon maps HDR10 and HLG to SDR at up to 1080p. It uses subtitles from the video or from an <code>.srt</code> file.</p></details>
-    <details><summary>One film on several TVs</summary><p><code>rimokon cast movie.mkv --all</code> plays one video on every TV that can cast. Pause, resume and seek go to all of them. Playing to a group has no queue or library.</p></details>
+    <details><summary>One film on several TVs</summary><p><code>rimokon cast movie.mkv --all</code> plays one video on every TV that can cast. Pause, resume and seek go to all of them. The TVs aren’t in step: one can be a second or two ahead of another. Playing to a group has no queue or library.</p></details>
     <details><summary>Sound from the right speaker</summary><p>Link a TV to its Sonos, HEOS or MusicCast speaker, and <code>rimokon vol 28</code> sets that speaker. It must already be playing the TV’s sound.</p></details>
     <details><summary>Quiet hours</summary><p>Set the loudest volume for the night, for each TV or speaker. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/configuration.md#volume-limits">How to set them</a></p></details>
     <details><summary>Check first, without a TV</summary><p><code>rimokon cast --plan movie.mp4</code> says how a video would play: as it is, repackaged or converted. It works offline. Put <code class="keep">--plan</code> right after <code>cast</code>.</p></details>

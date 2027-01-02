@@ -422,6 +422,40 @@ func extOf(mime string) string {
 	return ""
 }
 
+// ownAppVideo is the YouTube video that a broadcast of this has the TVs' own YouTube apps open. It's "" for a
+// file, for any other link, and for one to be converted here or only heard.
+func ownAppVideo(src string, transcode, audio bool) string {
+	if !IsURL(src) || transcode || audio {
+		return ""
+	}
+	return youtubeVideo(src)
+}
+
+// inOwnApps says whether a broadcast of what the command names is one for the TVs' own YouTube apps. It isn't sure
+// of what comes on stdin, which only the caster reads: that may be one.
+func inOwnApps(items []string, flags map[string]bool) (may, sure bool) {
+	if flags["--library"] || flags["--transcode"] || flags["--audio"] {
+		return false, true
+	}
+	if flags["--stdin"] {
+		return true, false
+	}
+	return len(items) == 1 && ownAppVideo(items[0], false, false) != "", true
+}
+
+// OpensInApps is inOwnApps of cast's words: a TV that takes no video may take them.
+func OpensInApps(args []string) bool {
+	if len(args) > 0 && args[0] == "play" {
+		args = args[1:]
+	}
+	items, flags, _, _, err := playOptions(args)
+	if err != nil {
+		return false
+	}
+	may, _ := inOwnApps(items, flags)
+	return may
+}
+
 // youtubeVideo is the YouTube video a link is of, "" for any other link.
 func youtubeVideo(link string) string {
 	if !youtube.LinkRe.MatchString(link) {

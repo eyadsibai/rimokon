@@ -311,7 +311,7 @@ func TestBroadcastStatesHaveWords(t *testing.T) {
 					t.Errorf("%s has no word for %q", lang, state)
 				}
 				line := fmt.Sprintf("tv %d · %s", i, word)
-				if i >= 2 && state != "stopped" && state != "finished" { // the caster says why, or what the TV refused
+				if i >= 2 && state != "finished" { // the caster says why, or what the TV refused
 					line += " · why"
 				}
 				want = append(want, line)

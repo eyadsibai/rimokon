@@ -2001,7 +2001,9 @@ func TestABroadcastOfALink(t *testing.T) {
 		g.mu.Lock()
 		var inputs []string
 		for _, f := range g.formats {
-			inputs = append(inputs, f.video.convert.Inputs...)
+			if f.video != nil { // (none of these Cast devices needed it in 1080p)
+				inputs = append(inputs, f.video.convert.Inputs...)
+			}
 		}
 		g.mu.Unlock()
 		if len(inputs) != 2 {

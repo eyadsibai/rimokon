@@ -43,6 +43,10 @@ struct CastView: View {
                 caster.searchLibrary(query)
             }
         }
+        // A YouTube link can go to more TVs than a video can
+        .onChange(of: link == .youtube) { youTube in
+            caster.offer(tvs(forYouTube: youTube).map(\.id), insteadOf: tvs(forYouTube: !youTube).map(\.id))
+        }
         .onDisappear { caster.watch(false); store.watching -= 1 }
     }
 
@@ -82,6 +86,9 @@ struct CastView: View {
             }
             if caster.source.isEmpty && castable.count > 1 {
                 castToMenu
+                if caster.castTo.count > 1 {
+                    Text(notInStep).font(.caption).foregroundStyle(.secondary)
+                }
             }
             HStack {
                 TextField(isLink ? "Press Return to play the link"
@@ -133,8 +140,17 @@ struct CastView: View {
 
     // MARK: where it plays
 
-    /// The TVs a video can go to: not one over HDMI-CEC
-    private var castable: [TVEntry] { store.tvs.filter { $0.kind != "cec" && !$0.controlOnly } }
+    /// The TVs that what's typed can go to: not one over HDMI-CEC, and one that takes no video only for a YouTube link
+    private var castable: [TVEntry] { tvs(forYouTube: link == .youtube) }
+    private func tvs(forYouTube: Bool) -> [TVEntry] {
+        store.tvs.filter { ($0.kind != "cec" && !$0.controlOnly) || (forYouTube && $0.opensYouTube) }
+    }
+
+    private var notInStep: String {
+        Locale.current.language.languageCode?.identifier == "ar"
+            ? "أجهزة التلفاز التي تعمل معًا لا تتزامن تمامًا: قد يسبق أحدها الآخر بثانية أو ثانيتين."
+            : "TVs that play together aren't in step: one can be a second or two ahead of another."
+    }
 
     private var castToLabel: String {
         if caster.castTo.isEmpty { return "This TV" }

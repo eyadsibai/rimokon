@@ -49,6 +49,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 			plan.Refuse("broadcast TV selection is missing or invalid")
 			return plan, 1
 		}
+		inApps, sure := inOwnApps(inputs, flags)
 		for _, name := range names {
 			d := known[name]
 			kind := d.Value("kind")
@@ -60,7 +61,10 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 				t.Kind, t.Capability = "unknown", "unknown"
 				plan.Incomplete("a selected broadcast TV has an unknown kind")
 			}
-			if why := groupRefusal(kind, d.Value("host"), route.To(d.Value("host"), d.Value("remote")).Remote()); why != "" {
+			if device.About(kind).ControlOnly && !sure { // it takes a YouTube link, and nothing else
+				t.Capability = "unknown"
+			}
+			if why := groupRefusal(kind, d.Value("host"), route.To(d.Value("host"), d.Value("remote")).Remote(), inApps); why != "" {
 				t.Capability, t.Mode, t.Reason = "unsupported", "skipped", why
 				plan.Targets = append(plan.Targets, t)
 				targets = append(targets, Target{})

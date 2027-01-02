@@ -229,7 +229,7 @@ needs a rule to reach your laptop.
 Run `rimokon setup` and choose the Roku, or use `rimokon setup <host>` if discovery misses it. There's no pairing code. If control is blocked, check **Settings → System → Advanced system settings → Control by mobile apps**. Use it only on a trusted network. ECP uses unencrypted requests. Rimokon checks the receiver's reported identity before each action, but those reports aren't authenticated.
 
 - `rimokon remote` opens the terminal remote. Try `rimokon key home`, `rimokon key --hold 1s right` or `rimokon type 'The big race'` with a search box focused.
-- `rimokon apps --all` lists installed channels. Use `rimokon app netflix` or `rimokon youtube VIDEO_ID`. The YouTube app must be installed.
+- `rimokon apps --all` lists installed channels. Use `rimokon app netflix` or `rimokon youtube VIDEO_ID`. The YouTube app must be installed. A YouTube link that goes to [several TVs](#one-video-on-several-tvs) opens there too.
 - On a Roku TV, `rimokon tv input` lists inputs, `rimokon input 2` selects HDMI 2 and `rimokon off` puts the TV in standby. A streaming player stays on. To wake a TV, enable Fast TV Start where available.
 - `rimokon vol up` and `rimokon vol down` send steps. Mute toggles, and unmute uses an up/down step. Roku doesn't report an absolute level. During [quiet hours](configuration.md#volume-limits) only turning down works. The terminal, bar and Mac remotes use the same TV selection. Select a different TV to cast files.
 
@@ -750,15 +750,32 @@ A broadcast plays one video, a file or a link, on several TVs at once, whatever 
 | `rimokon cast resync` | Brings every TV to where the leader is |
 | `rimokon cast status` | Shows each TV and what it's doing |
 
-Each TV is reached its own way: LG, Samsung, Android TV and other DLNA TVs over DLNA, and a Chromecast or a Google TV with Chromecast built-in over Google Cast. A Fire TV, a Roku and a TV over HDMI-CEC can't take a video, so they're skipped, and Rimokon says so. A TV that's off is woken where its kind can be (LG, Samsung, Android TV); one that still doesn't answer, or refuses the video, is listed as failed, and the others play on.
+Each TV is reached its own way: LG, Samsung, Android TV and other DLNA TVs over DLNA, and a Chromecast or a Google TV with Chromecast built-in over Google Cast. An Android TV without Google Cast needs a DLNA player of its own for that, which hasn't been tried on a real one. A TV over HDMI-CEC can't take a video, so it's skipped, and Rimokon says so. A Fire TV and a Roku take only a YouTube link, which opens in their own app, and are skipped for anything else. A TV that's off is woken where its kind can be (LG, Samsung, Android TV, Fire TV, Roku); one that still doesn't answer, or refuses the video, is listed as failed, and the others play on.
 
-A file the TVs can play directly goes to each of them as it is. When conversion is needed, the DLNA TVs share one converted stream and the Google Cast TVs share another, however many there are. A YouTube link opens in the YouTube app of each LG, Samsung, Android and Google Cast TV (pause and resume reach those; seeking reaches a Google Cast one), and the other TVs get it through yt-dlp. An LG's YouTube may [ask who's watching](#youtube-playback-on-lg) first. `rimokon cast status`, the Cast window and every phone page then say that it waits for an account. If nobody chooses one within a minute and a half, the video is cast to that TV instead.
+A file the TVs can play directly goes to each of them as it is. When conversion is needed, the DLNA TVs share one converted stream and the Google Cast TVs share another, however many there are. If a Google Cast device doesn't play the video in 4K, it gets it again in 1080p, and the others keep theirs.
+
+**A YouTube link** opens in the YouTube app of each LG, Samsung, Android TV, Roku and Google Cast TV. The other TVs get it through yt-dlp. A TV that's off is turned on first. Pause, resume and stop reach all of them. A Roku has no stop, so it goes to its home screen, and it pauses only when its YouTube app says that it plays. The rest depends on the TV:
+
+| TV | Where the video starts | Jumps and re-sync | What Rimokon can tell |
+|---|---|---|---|
+| LG, Google Cast, and Android TV with [network debugging](#android-tv-network-debugging-adb) | At the link's time, or where the others are by then | Yes | Where the video is, when it ends, and when something else plays there |
+| Android TV without network debugging | At the link's time, or where the others are by then | No | Whether the TV is on, and still in its YouTube app |
+| Roku | At the beginning | No | Whether the TV is on, and still in its YouTube app |
+| Samsung | At the beginning | No | Whether the TV is on |
+
+When some TVs can't follow a jump or a re-sync, the others do. The command then names those that stayed as they were, and ends with exit code 1.
+
+An LG's YouTube may [ask who's watching](#youtube-playback-on-lg) first. `rimokon cast status`, the Cast window and every phone page then say that it waits for an account. If nobody chooses one within a minute and a half, the video is cast to that TV instead. Otherwise that TV may be behind the others by as long as it waited, and `rimokon cast resync` takes it to where they are.
+
+A TV that's turned off, or that leaves its YouTube app for half a minute, is out of the broadcast. `rimokon cast status` says why, and the others play on. Once no TV plays the video any more, the broadcast ends by itself. When Rimokon can't tell that the video has ended on a TV, that TV's line says so. Its part is over when the others are done, or 10 minutes after the video's length has passed. An LG may show a notice when Rimokon connects to its YouTube app.
+
+What these TVs do in their own YouTube apps has been tried with simulated TVs only. It still has to be checked on real ones.
 
 A TV that starts late (one that had to be woken, or was slow to answer) joins where the leader is, not at the start: a file seeks there once it plays, and a converted video gets a conversion of its own from that point, as the shared one has moved on. A TV still getting ready when the broadcast is stopped never starts, and one getting ready while it's paused waits, then joins on resume. If the conversion fails partway, the TVs playing it say so (failed, not finished), and the place is kept for next time.
 
-The TVs aren't kept in step frame by frame: each buffers on its own, so expect a second or two between them. `rimokon cast resync` seeks every TV to where the *leader* is: the first TV in `--to`'s order (or the config's, for `--all`) that's playing, not counting one in its own YouTube app. A converted stream starts again from that point on every TV. `rimokon cast status --json` has a `group` list (each TV's `name`, `kind`, `state`, `message` and `position`) and the `leader`. A TV whose YouTube holds the video back also has `waits_for`: `waking` while the TV is turned on, and `account` while it may be asking who's watching.
+The TVs aren't kept in step frame by frame: each buffers on its own, so expect a second or two between them. `rimokon cast resync` seeks every TV to where the *leader* is: the first TV in `--to`'s order (or the config's, for `--all`) that's playing. One in its own YouTube app leads only when no other TV can. A converted stream starts again from that point on every TV. `rimokon cast status --json` has a `group` list (each TV's `name`, `kind`, `state`, `message` and `position`) and the `leader`. A TV whose YouTube holds the video back also has `waits_for`: `waking` while the TV is turned on, and `account` while it may be asking who's watching.
 
-A broadcast has no queue: playing something on one TV ends it, and `rimokon cast next` and the like say so. Libraries (Jellyfin, Plex) and folders play on one TV. In the Cast window on Omarchy and the Mac, the TV buttons (or the *Play on* menu) above the search box pick several TVs, or *All TVs*; `rimokon web` has *On all TVs* for a pasted link, and its Send to TV page has *All TVs at once*.
+A broadcast has no queue: playing something on one TV ends it, and `rimokon cast next` and the like say so. Libraries (Jellyfin, Plex) and folders play on one TV. In the Cast window on Omarchy and the Mac, the TV buttons (or the *Play on* menu) above the search box pick several TVs, or *All TVs*; `rimokon web` has *On all TVs* for a pasted link, and its Send to TV page has *All TVs at once*. They offer a Roku once you paste a YouTube link, and say that the TVs aren't in step.
 
 ### App buttons: your favourites
 

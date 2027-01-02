@@ -178,6 +178,31 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 | `rimokon peek 2; echo went-on` | A window with the TV's screen, a new picture every 2 seconds. Ctrl-C closes it, and `went-on` isn't printed | Nothing |
 | Open a box on the TV that shows the TV's own keyboard (the address box of its web browser, say), then `echo hello \| rimokon type --stdin` | `hello` in the box; `rimokon logs -n 5` doesn't show it | `rimokon key back` |
 
+### One video on several TVs (#139)
+
+Rimokon has played one video on several TVs with simulated ones only. The one real TV in a broadcast was an LG on its own. This takes two real TVs, best of different makes, and about half an hour. They're called `living` and `bedroom` here. [The guide](using-beam.md#one-video-on-several-tvs) says what each kind of TV can do.
+
+Take a film of half an hour or longer with people talking in it, and turn both TVs low. `rimokon cast --plan film.mp4 --to living,bedroom` plays nothing and says how each TV gets the film. Write that down, with the model of each TV and the version of its system.
+
+To see how far apart the TVs are, film both screens at once with a phone. Then go through the recording picture by picture, from a cut on one TV to the same cut on the other. Most phones take 30 pictures a second. If the TVs aren't in one room, stand where you hear both, and count between the same word. `rimokon cast status` shows whole seconds only.
+
+| Do | You should see or hear | Write down |
+|---|---|---|
+| `rimokon cast film.mp4 --to living,bedroom`, and a minute later `rimokon cast status` | Both play the film. Each TV has its own line, with where it is in the film. One of the lines ends with `[leader]` | How many seconds each TV took to begin, and how far apart they are |
+| `rimokon cast pause`, ten seconds later `rimokon cast resume` | Both stand still, then both go on from there | How far apart they are now |
+| `rimokon cast seek 10:00` | Both jump there. An LG may land some seconds before it | The same |
+| Let it play for ten minutes, then `rimokon cast resync` | The leader plays on, and the other one jumps to where it is. If Rimokon converts the film for both, it starts again there on both | How far apart they were before it, and are after it |
+| Turn one TV off with its own remote | The other one plays on without a stop. `rimokon cast status` says `Lost the TV` or `Stopped on the TV` for the one that's off, and it stays off | How long it took until the status said so, and whether the other one ever stopped |
+| `rimokon cast stop`, then the first command again with that TV still off | It's turned on if its kind can be, and joins where the other one is | How long it took to join, and how far apart they are then |
+| `rimokon cast stop`, then `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ&t=60' --to living,bedroom` | Each TV opens it in its own YouTube app, where it has one. An LG, an Android TV and a Google Cast TV begin at one minute, a Roku and a Samsung at the beginning | How far apart they are once the ads are over. What an LG shows first, such as a notice or a question who's watching |
+| `pause`, `resume`, `seek 2:00` and `resync` there too | Both pause and go on. Those that can jump do. The command names the others, and ends with exit code 1 | Which TV didn't do what it should, and how far apart they are after `resync` |
+| `rimokon cast seek 4:30`, and let the video end | On an LG, a Google Cast TV and an Android TV with network debugging, the TV's line says `finished` within a minute. Any other TV's line says that Rimokon can't tell when the video ends there, and is over with the others | What each line says, and how long after the end |
+| The link again. Then open another app on one TV with its own remote, and wait a minute | That TV's line says why it's out, such as `The TV left its YouTube app`, and the other one plays on. A Samsung's line stays as it was | What each line says |
+| The link again. Open another app on one TV, and run `rimokon cast quit` at once | The other app stays. The video ends on the other TV, but not on a Samsung, which doesn't say what's in front | Whether either TV did something else |
+| The link again, then `rimokon cast stop` | The video ends on both. A Roku goes to its Home screen | Which TV plays on |
+
+Afterwards set each TV's volume back, and write what you found on [#139](https://github.com/eyadsibai/rimokon/issues/139), without links or account details.
+
 ### Volume limits on an Android TV or an audio system over HDMI-CEC (#738)
 
 There, Rimokon can only press the volume keys. So its [limit](configuration.md#volume-limits) depends on how the device counts, and that has only been tried with simulated ones. Keep the device's own remote at hand, and begin with the volume low. Record the model and every number with the result, also when something isn't as written here.

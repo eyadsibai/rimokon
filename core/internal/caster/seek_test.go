@@ -116,7 +116,7 @@ var followers = []struct {
 	}},
 	{"broadcast", func(t *testing.T, kind string, from, to float64, says said) follower {
 		now := time.Unix(1_800_000_000, 0)
-		g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[bool]*format{false: {}},
+		g := &broadcast{now: func() time.Time { return now }, ctx: context.Background(), changed: func() {}, formats: map[way]*format{byDLNA: {}},
 			log: func(string, string) {}}
 		screen := &stage{say: looked{state: "PLAYING"}, at: from, length: 7200}
 		m := &member{g: g, tv: tv{screen: screen, lg: kind == "lg"}, kind: kind, via: "dlna", state: "playing", on: memberOn{mode: "direct", length: 7200}, pos: memberPosition{at: from, seen: now}}
