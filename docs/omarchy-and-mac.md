@@ -56,11 +56,33 @@ There is no automatic binding. What you type stays in the window, and none of it
 
 ## On the Omarchy bar
 
-On [Omarchy](https://omarchy.org) (4.6 or newer), the `eyad.rimokon` plugin puts the TV on the bar: a widget with its panel (power, volume, the TV picker, the TV as a screen, the sleep timer), whose **Remote** opens the remote app above, plus a **TV** submenu in the Omarchy menu.
+On [Omarchy](https://omarchy.org) (4.6 or newer), the `eyad.rimokon` plugin puts the TV on the bar. Click its icon for the panel, from the top:
 
-The panel is headed with the name of the TV it controls. Picking another TV in it changes only what the panel controls, and the TV its **Remote** and caster open on (a running remote asks before switching, as above); every action goes to the TV it was started for, a volume change still being sent included. If a room is removed, an action already accepted for it fails instead of matching a similarly named room. **Make default** under the picker makes the picked TV the one `rimokon` and new windows start on (`rimokon use`). A title set in the widget's settings shows under the TV's name, as a note.
+- **What it controls**, and how that is: *LG webOS · On · YouTube*. With more than one TV or speaker set up, click the name for a list of them. The round button turns the TV, or an AV receiver, on or off.
+- **What plays there**, when that's known: a cast from this computer, with its place in the video and previous, pause and next, or what the TV says it plays. A click on the title opens the caster, or the Remote.
+- **The volume**, under the name of what it changes: the TV's own speakers, or the speaker linked to the TV. An AV receiver says its level in dB, and goes up and down.
+- **Use as display**: the TV as [a wireless screen](wireless-screen.md), beside this one or showing the same. With two TVs or more, **Move to…** [goes on with what's on the TV on another one](using-beam.md#move-playback-to-another-tv). The first TV goes on until the other one plays, and what the move did, or why it couldn't, is said below.
+- **Remote** and **Cast**, which open the windows above for the same TV.
 
-With more than one TV or speaker set up, the panel and the Remote have a button for each. A speaker's button gives you that speaker on its own: its volume, mute and, on a Sonos, Play and Pause. If another speaker could [play along with it](using-beam.md#speakers-that-play-together), **Group** shows who does, and has one join or leave. The TV's controls are hidden meanwhile, and the default TV and its linked speaker stay as they are. In the panel, **Remote** then opens the Remote on that speaker. An open Remote asks before it changes to another TV or speaker, and the caster stays on its TV. With only speakers set up, both start on the first one. On a speaker the Remote's window is only as tall as its controls, and it has a TV's height again when you go back to one. A tiled window, or one you made taller, keeps its height, with the speaker's controls in the middle. If a speaker is taken out of your settings, its controls stay off until you pick another speaker or TV: nothing goes to another speaker in its place.
+Picking another TV changes only what the panel controls, and the TV its **Remote** and **Cast** open on (a running remote asks before switching, as above); every action goes to the TV it was started for, a volume change still being sent included. If a room is removed, an action already accepted for it fails instead of matching a similarly named room. **Make … the default** at the end of the list makes the picked TV the one `rimokon` and new windows start on (`rimokon use`). A title set in the widget's settings shows under the TV's name, as a note.
+
+A speaker picked from the list is there on its own: its volume, mute and, on a Sonos, Play and Pause. If another speaker could [play along with it](using-beam.md#speakers-that-play-together), **Group** shows who does, and has one join or leave. The TV's controls are hidden meanwhile, and the default TV and its linked speaker stay as they are. **Remote** then opens the Remote on that speaker; in the Remote too there's a button for each TV and speaker. An open Remote asks before it changes to another one, and the caster stays on its TV. With only speakers set up, both start on the first one. On a speaker the Remote's window is only as tall as its controls, and it has a TV's height again when you go back to one. A tiled window, or one you made taller, keeps its height, with the speaker's controls in the middle. If a speaker is taken out of your settings, its controls are gone until you pick another speaker or TV: nothing goes to another speaker in its place.
+
+**From the keyboard**, everything in the panel works too. The arrow keys go through it, and Enter presses what's lit:
+
+| Key | Does |
+|---|---|
+| ↓ ↑ ← → | Go through the panel. On the volume, and before you've gone anywhere, ← and → make it quieter and louder (in Arabic the other way round, as the slider goes) |
+| Enter | Presses what's lit, else opens the Remote |
+| Space | Presses what's lit, else pauses or plays |
+| P, M, + and − | The power, mute, and the volume |
+| D | The list of TVs and speakers |
+| S | The TV as a display, on or off |
+| O, C | Opens the Remote or the caster |
+| R | Asks the TV and the speaker again |
+| Escape | Closes the list that's open, then the panel |
+
+One icon says how the TV is: a TV, one with a play sign while something plays, or one crossed out while it's off or away; two screens while it's a display of this computer; or a speaker. With two monitors or more, the icons on all the bars show the same, and the TV is asked once for all of them. While the screen is locked or the bar is hidden, nothing is asked at all.
 
 While the Remote is open on LG, the TV’s own volume and mute reach the panel immediately for that same TV; a linked speaker’s level still comes from the speaker.
 
@@ -78,7 +100,7 @@ If the remote loses its connection while typing, it keeps the draft in the text 
 Rimokon (the `rimokon` command) and the widget install separately, in either order:
 
 - **Rimokon first** (from the AUR, say: `yay -S rimokon-bin`): `rimokon setup` sets up your TV and then, on Omarchy, offers to put the widget on the bar. It asks first, and changes nothing on the bar without a yes; with no terminal to ask in, it doesn't ask or change anything.
-- **The widget first:** add it from its own repo (below). Until `rimokon` is on the `PATH`, its panel shows **Install Rimokon**, which opens a terminal running the install: `yay -S --needed rimokon-bin` (or `paru -S --needed rimokon-bin`) on Arch and Omarchy, else `nix profile install github:eyadsibai/rimokon` or `brew install eyadsibai/tap/rimokon` when you have Nix or Homebrew, else a pointer to the [install steps](../README.md#install). While `rimokon` is missing, the widget looks for it on the `PATH` (every 20 seconds for 10 minutes after **Install Rimokon**, else every 2 minutes); once it's there, the panel offers **Set up your TV**.
+- **The widget first:** add it from its own repo (below). Until `rimokon` is on the `PATH`, its panel shows **Install Rimokon**, which opens a terminal running the install: `yay -S --needed rimokon-bin` (or `paru -S --needed rimokon-bin`) on Arch and Omarchy, else `nix profile install github:eyadsibai/rimokon` or `brew install eyadsibai/tap/rimokon` when you have Nix or Homebrew, else a pointer to the [install steps](../README.md#install). While `rimokon` is missing, the widget looks for it on the `PATH` (every 20 seconds for 10 minutes after **Install Rimokon**, else every 2 minutes); once it's there, the panel offers **Set up**.
 
 The widget comes from its own repo, which is copied from each Rimokon release (not from every change), so it matches the `rimokon` that release ships; `omarchy plugin update eyad.rimokon` keeps it current. Update both: this widget runs the `rimokon` command, which Rimokon has had since v0.13. If the remote can't open, because the app or Quickshell is missing, the panel says why under **Remote** instead of opening nothing:
 
@@ -96,11 +118,9 @@ Upgrading the older widget? After updating Rimokon, run `rimokon --widget-migrat
 
 The widget is a single icon, so it fits a vertical bar (at the left or right) as well as one at the top or bottom. Click it for the panel, right-click it to ask the TV again. Scroll over it to change the volume, 2 for each notch, and middle-click it to mute: on the speaker picked in the panel, else the linked speaker, else the TV, as the panel's slider does. Several notches at once are sent as one change, within your [volume limits](configuration.md#volume-limits). While the TV is off or the speaker doesn't answer, scrolling and middle-clicking do nothing.
 
-With two TVs or more, **Move to…** in the panel, and the button with two arrows in the Remote, [go on with what's on the TV on another one](using-beam.md#move-playback-to-another-tv). The first TV goes on until the other one plays, and what the move did, or why it couldn't, is said below.
-
 While a [sleep timer](using-beam.md#a-sleep-timer) runs (`rimokon tv off --in 45m`), the panel says when the TV turns off, *Off in 32 min*, with a button to cancel it, and the widget's tooltip says so too. The panel also says what a [schedule](using-beam.md#recurring-schedules) does next to the TV or speaker it controls.
 
-Until a TV is set up, the widget's panel offers **Set up your TV**, which runs `rimokon setup` for you. Opening the standalone Remote with nothing set up shows the setup command. If you have only a speaker, the panel and the Remote control it, and you can add a TV with `rimokon setup`.
+Until a TV is set up, the widget's panel offers **Set up**, which runs `rimokon setup` for you, and later **Set up devices** does the same. If the TV doesn't take commands from this computer, the panel offers **Pair the TV**. Opening the standalone Remote with nothing set up shows the setup command. If you have only a speaker, the panel and the Remote control it, and you can add a TV with `rimokon setup`.
 
 ### <a name="keys-the-menu-and-the-media-keys"></a>Keys and the menu
 
@@ -122,6 +142,7 @@ Anything the widget does can be bound the same way, with `omarchy-shell eyad.rim
 | `volumeUp` / `volumeDown` / `toggleMute` | The volume of the speaker picked in the panel, else of the one linked to the TV, or the TV's own when none is linked. On a Denon or Marantz receiver a press is half a dB |
 | `toggleScreen` / `mirrorScreen` / `extendScreen` / `toggleHeadless` | The TV as a wireless screen |
 | `scene <name>` | Run a scene |
+| `playPause` / `next` / `previous` | What plays, as the panel shows it |
 | `setup` | Run `rimokon setup` in a terminal |
 | `install` | Install Rimokon in a terminal (for the widget added first) |
 | `status` / `refresh` | Print the summary / ask the TV again |
@@ -171,4 +192,4 @@ The commands appear in Raycast, and stay there when you stop `npm run dev` with 
 
 ## Preview the v0.12 controls
 
-The [approved design](design/remote-controls.md) shows the planned panel and windows on Omarchy, macOS and standalone Linux. Try [Previous, Play/Pause and Next](design/remote-controls.md#playback-in-the-panel) from the panel while a TV app is playing. In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch Remote to Bedroom while a film keeps playing in Living room. The [Windows tray preview](design/remote-controls.md#windows-tray-preview) explores the same actions for a future port. All previews use simulated devices. The instructions above describe the current apps.
+The [approved design](design/remote-controls.md) shows the panel and the windows planned for Omarchy, macOS and standalone Linux. The panel on the Omarchy bar follows it already. Try [Previous, Play/Pause and Next](design/remote-controls.md#playback-in-the-panel) from the panel while a TV app is playing. In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch Remote to Bedroom while a film keeps playing in Living room. The [Windows tray preview](design/remote-controls.md#windows-tray-preview) explores the same actions for a future port. All previews use simulated devices. The instructions above describe the current apps.

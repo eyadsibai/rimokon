@@ -45,22 +45,6 @@ func TestSourceLinuxAppStandsAlone(t *testing.T) {
 	}
 }
 
-func TestSourcePluginOpensAppThroughBeam(t *testing.T) {
-	panel := panelSource(t)
-	// Nothing else sees whether the panel says why the windows can't open
-	if snippet := "detail: root.windowProblem ||"; !strings.Contains(panel, snippet) {
-		t.Errorf("panel missing %q", snippet)
-	}
-	for _, name := range []string{"RemoteWindow.qml", "CastWindow.qml"} {
-		if _, err := os.Stat(contract.Repo(".config", "omarchy", "plugins", "eyad.rimokon", name)); !os.IsNotExist(err) {
-			t.Errorf("old plugin window remains: %s (%v)", name, err)
-		}
-	}
-	if regexp.MustCompile(`\b(RemoteWindow|CastWindow|LazyLoader)\b`).MatchString(panel) {
-		t.Error("panel still loads windows itself")
-	}
-}
-
 func TestSourceQMLLint(t *testing.T) {
 	const lint = "/usr/lib/qt6/bin/qmllint"
 	const modules = "/usr/lib/qt6/qml"

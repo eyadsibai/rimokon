@@ -252,7 +252,7 @@ For scripts that have saved a full device name, use `-t =living_room` or `-s =ki
 
 Linking doesn't move the TV's sound: the speaker must already play it (an HDMI ARC soundbar or receiver, or a TV that streams to it); `rimokon link` only sends `rimokon vol` / `mute` / `unmute` there. When no speaker is linked or picked, `rimokon vol` / `mute` / `unmute` control the TV's own speakers. A Sonos, a Denon or Marantz (HEOS) or a Yamaha (MusicCast) needs nothing extra: Rimokon speaks to each itself. `rimokon speakers` lists them with their kind, and `rimokon sonos ...` provides native volume, relative volume, mute, playback, state, play, pause, stop and track commands. The last five act through the coordinator when the selected Sonos room is grouped. Other Sonos commands pass through to the optional `soco-cli` executable.
 
-On the Omarchy bar, the panel shows a switcher once there's more than one TV: it picks the TV the panel controls, and its **Make default** does what `rimokon use` does ([more](omarchy-and-mac.md#on-the-omarchy-bar)). Scenes can name TVs too: a line in a scene is any `rimokon` command, so `-t bedroom tv off` works there.
+On the Omarchy bar, the name at the top of the panel opens a list once there's more than one TV: picking one there changes what the panel controls, and **Make … the default** does what `rimokon use` does ([more](omarchy-and-mac.md#on-the-omarchy-bar)). Scenes can name TVs too: a line in a scene is any `rimokon` command, so `-t bedroom tv off` works there.
 
 ### Move playback to another TV
 
@@ -298,6 +298,7 @@ On an LG TV that has just woken, casting retries renderer discovery within a min
 - **A jump on an LG TV** can land some seconds before the time you asked for, because the TV can only start at certain pictures of the video (keyframes). `rimokon cast status` then shows where the TV really is. If a jump forward, such as `rimokon cast seek +10`, lands before where you were, Rimokon tries once more. With several TVs it doesn't, so that they stay together.
 - **A pause that comes too late:** if the video is already over when you pause it, in its last second say, the queue stops at the next video, paused, until you resume it. It waits for as long as that takes, also after `rimokon cast quit` or a restart of the computer: `rimokon cast resume` starts it on the TV it was on, `rimokon cast add` only adds to the queue, and `rimokon cast stop` ends the wait. If that TV isn't in the settings any more, `resume` says so and uses the default one. While it waits there's nothing to jump in, so the cast windows offer no jump then, and `rimokon cast status --json` says `"waiting": true`. That goes for a pause made with Rimokon. After one from the TV's own remote the queue goes on, because Rimokon can't tell that from a TV that says it's paused at the end of each video.
 - **Somebody else's video:** if another phone or computer starts a video on the TV while the queue's next one is being prepared, theirs plays on. The queue stops there, and `rimokon cast status` says `Something else was started on the TV`. A video you ask for (`rimokon cast FILE`, `next`) still replaces what's on. Over DLNA, Rimokon can only see what was sent to the TV's player, not what plays in one of the TV's own apps.
+- **For scripts:** `rimokon status --json` says what this computer casts, as `cast`: `title`, which `tv` has it, `state` (`preparing`, `starting`, `playing` or `paused`), `position` and `duration` in seconds, and its place in the queue (`index`, from 0, of `count`). It's `null` when nothing is cast, and asking starts nothing. `rimokon cast status --json` has the whole queue.
 
 ### When a TV changes address
 
@@ -931,7 +932,7 @@ It works on LG TVs: their YouTube app takes a search link when it's launched. If
 
 ### Screen off (LG)
 
-`rimokon tv screen off` darkens an LG TV's panel and keeps the sound playing. While the screen is off, the TV counts as on: `rimokon status --json` says `"on": true` with `"screen_off": true`. The Omarchy panel and its remote say *TV on · screen off*; the Mac menu-bar app and the phone remote say *On · screen off*. Their power switch stays on and turns the TV off, and the volume still works. `rimokon tv screen on` or `rimokon tv on` brings the picture back, and so do the screen row in the Omarchy panel and the Mac app and the screen button in the Omarchy remote.
+`rimokon tv screen off` darkens an LG TV's panel and keeps the sound playing. While the screen is off, the TV counts as on: `rimokon status --json` says `"on": true` with `"screen_off": true`. The Omarchy panel, the Mac menu-bar app and the phone remote say *On · screen off*, and the remote on Linux says *TV on · screen off*. Their power switch stays on and turns the TV off, and the volume still works. `rimokon tv screen on` or `rimokon tv on` brings the picture back, and so do the screen row in the Omarchy panel and the Mac app and the screen button in the Omarchy remote.
 
 ### Media keys
 
