@@ -71,6 +71,7 @@ var casterTimings = []casterTiming{
 	{"TestCastDeviceTurnedOffDuringAQueue", 13, 13}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestCastDeviceUnreachable", 1, 1},
 	{"TestCastDeviceYouTubeFallback", 2, 2},
+	{"TestCastKeepsNoJumpForATVThatsGone", 3, 3},
 	{"TestCastOfflinePlanOfSound", 2, 2},
 	{"TestCastOfflinePlanProbesRealMediaWithoutFetching", 1, 1},
 	{"TestCastToAnLGInStandbyTurnsItOnFirst", 23, 25}, // twice the 4 s in which it would get the video in standby, and 3 s until its player has settled

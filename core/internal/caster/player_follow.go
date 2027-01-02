@@ -368,7 +368,7 @@ func (p *queuePlayer) pollStart(l looked) {
 		p.on.played = true
 		if p.asked.jumps {
 			p.pos.goesTo(p.on.offset) // where it is: at its start
-			if p.takesHeldJump() {
+			if p.takesHeldJump(true) {
 				break
 			}
 			p.missesHeldJump("plays from its start")
@@ -412,10 +412,10 @@ func (p *queuePlayer) pollStart(l looked) {
 
 // makesJump has a TV that plays on after a pause go where it was told to meanwhile.
 func (p *queuePlayer) makesJump() {
-	if p.takesHeldJump() {
+	if p.takesHeldJump(false) {
 		return
 	}
-	if p.tv.screen.look().state == "PAUSED_PLAYBACK" { // again, before it took it: it goes on waiting
+	if keepsJump(p.tv.screen, false) { // paused again, before it took it: it goes on waiting
 		p.asked.jumps = true
 		return
 	}
@@ -423,8 +423,9 @@ func (p *queuePlayer) makesJump() {
 }
 
 // takesHeldJump takes a TV that has begun to play, or plays on, to where it's to be. It may not take a jump
-// yet: it's asked three times.
-func (p *queuePlayer) takesHeldJump() bool {
+// yet: it's asked three times. One that plays on isn't asked again if it says nothing: it hangs, and what anybody
+// presses meanwhile waits for it.
+func (p *queuePlayer) takesHeldJump(starts bool) bool {
 	to, onward := p.asked.pending, p.asked.onward
 	p.asked.jumps = false
 	for range 3 {
@@ -432,6 +433,9 @@ func (p *queuePlayer) takesHeldJump() bool {
 			p.jumped(to)
 			p.pos.taken.onward = onward
 			return true
+		}
+		if !starts && silent(p.tv.screen) {
+			break
 		}
 		p.nap(time.Second)
 	}

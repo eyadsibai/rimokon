@@ -147,3 +147,21 @@ func TestBroadcastKeepsAJumpForAPausedLG(t *testing.T) {
 		t.Errorf("the LG plays at %d, the other TV at %d", at, others)
 	}
 }
+
+// A paused TV that's gone hasn't refused a jump: the command fails, and nothing waits.
+func TestCastKeepsNoJumpForATVThatsGone(t *testing.T) {
+	f := bareFixture(t)
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: quickLoad, PausedSeekRefused: true})
+	must(t, err)
+	t.Cleanup(func() { must(t, sim.Close()) })
+	f.configure(tvConfig{"living", "lg", sim.Host()})
+	t.Cleanup(f.end)
+	f.ok("play", f.video("a.mp4", nil, nil))
+	f.until(object{"state": "playing", "position": func(v any) bool { return num(v) >= 1 }})
+	f.ok("pause")
+	must(t, sim.Close())
+	f.fails("the TV didn't take the jump", "seek", "200")
+	if st := f.status(); st["state"] != "paused" || num(st["position"]) >= 100 || st["jump_waits"] != nil {
+		t.Errorf("status says %v", subset(st, "state", "position", "jump_waits"))
+	}
+}
