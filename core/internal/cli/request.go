@@ -48,7 +48,7 @@ func classify(words []string) line {
 	l.tool = tvForm(words) && !tvOnOff(words)
 	l.screen = screenForm(words)
 	l.caster = len(words) > 0 && (words[0] == "cast" || words[0] == "seek" || words[0] == "gui")
-	l.audio = l.op == opVol || l.op == opMute || l.op == opUnmute
+	l.audio = l.op == opSoundMode || l.op == opVol || l.op == opMute || l.op == opUnmute
 	l.scene = l.op == opNone && !l.tool && !l.screen && len(words) > 0 &&
 		(!isCommand(words[0]) || words[0] == "youtube" && len(words) == 1)
 	args, notifying := notifyForm(words)

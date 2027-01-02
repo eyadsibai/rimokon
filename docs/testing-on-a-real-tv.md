@@ -420,11 +420,23 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 |---|---|---|
 | With the speaker linked (`rimokon link <speaker>`), `rimokon vol up`, then `rimokon vol down` | The speaker gets one step louder, then back; the TV's own volume doesn't change | `rimokon vol <what it was>` |
 | `rimokon mute`, then `rimokon unmute` | The speaker goes quiet, then plays again | `rimokon unmute` |
-| On a Sonos soundbar, `rimokon speaker mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
-| `rimokon speaker mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon speaker mode <what was marked>` |
+| On a Sonos soundbar, `rimokon sound-mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
+| `rimokon sound-mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon sound-mode <what was marked>` |
 | With two Sonos or two HEOS speakers set up, play music on one, then `rimokon -s <other> speaker join <one>` and `rimokon -s <one> speaker group` | Both play the same, in time, and `*` marks the other. The maker's app shows the group too | `rimokon -s <other> speaker leave` |
 | Group them again, then take out the one that the music was on: `rimokon -s <one> speaker leave` | Sonos: the other plays on. HEOS: both stop being a group | `rimokon -s <other> speaker leave`, then play the music again |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
+
+### A Yamaha MusicCast or Denon/Marantz IP Control receiver
+
+These are proposed checks. The tests so far used simulators. With the owner's permission, use a quiet source and note the model, firmware, zone, input and current setting in the maker's app. Keep the volume low. Use the speaker's saved name in place of NAME. Leave a receiver alone if you cannot put the old mode back.
+
+| Do | What to check | Put back |
+|---|---|---|
+| MusicCast: `rimokon -s NAME sound-mode --list`, then `rimokon -s NAME sound-mode --json` | The programs belong to the selected zone. Compare the marked line and the current ID with the app. Each program has an ID and a name. | Nothing changed. |
+| If it lists both `straight` and `2ch_stereo`, choose whichever is not marked with `rimokon -s NAME sound-mode 2ch_stereo` or `rimokon -s NAME sound-mode straight`. | The app shows that program. Read it back with `rimokon -s NAME sound-mode`. No other zone changed. | Set the old program by its short name. Check the app again. |
+| Denon or Marantz: `rimokon -s NAME sound-mode --list`, then `rimokon -s NAME sound-mode --json` | Compare the marked mode with the receiver display. The choices come from the protocol document. A model can have fewer. | Nothing changed. |
+| With permission and stereo PCM playing, start from Stereo and try `rimokon -s NAME sound-mode direct`. | Look for DIRECT on the display and `* direct` in a second listing. | `rimokon -s NAME sound-mode stereo`, then check the display. |
+| On each receiver, link it to the TV. Save a scene with one sound-mode line from the check above, without -s. Run it with `rimokon -t =ROOM activity SCENE`. Stop it with `rimokon -t =ROOM activity stop`. Repeat, picking another mode in the app before stopping. | The first stop restores the old mode. The second leaves the mode set by hand. | Set the original mode in the app. Remove the test scene and restore the old speaker link. |
 
 ### A Denon or Marantz receiver
 
@@ -436,7 +448,7 @@ Rimokon has only ever talked to a simulator of one, so these show what a real re
 | `rimokon -s avr vol down`, then `rimokon -s avr vol up` | Half a dB down, then back | `rimokon -s avr vol <what it was>dB` |
 | Link it to the TV (`rimokon link avr`). Press volume down, then up, in the remote on the computer and on the phone | The level stands there in dB, without a slider, and each press steps it by half a dB | `rimokon -s avr vol <what it was>dB`. After the last row, `rimokon link none`, or link the speaker from before |
 | `rimokon -s avr mute`, then `rimokon -s avr unmute` | The sound goes, then comes back at the same level | `rimokon -s avr unmute` |
-| `rimokon -s avr speaker input TV`, then `rimokon -s avr speaker mode direct` | The receiver's display shows the new input, then the new sound mode | The same commands with what they were |
+| `rimokon -s avr speaker input TV`, then `rimokon -s avr sound-mode direct` | The receiver's display shows the new input, then the new sound mode | The same commands with what they were |
 | With it linked, and no `speaker_power` in the settings: `rimokon off`, wait, then `rimokon on` | Rimokon leaves the receiver's power alone. HDMI may still switch it, if HDMI control is on in both | `rimokon on` |
 | Set `speaker_power = true` and `speaker_input` for that TV, and put the receiver in standby. `rimokon on`, wait, then `rimokon off` | The receiver wakes with the TV and goes to that input. With the TV off, it stays on | Take the two settings out again |
 | The same with the receiver already on | It goes to that input, and stays on after the TV is off | Take the two settings out again |

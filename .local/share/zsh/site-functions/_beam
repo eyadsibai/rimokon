@@ -89,7 +89,9 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'test-screen:show patterns for a visual screen check'
       'pair:pair with the TV again'
       'sonos:control the Sonos speaker'
-      'speaker:sound mode, group, or control a receiver'
+      'sound-mode:list or set a sound mode'
+      'picture-mode:ask for a TV picture mode'
+      'speaker:group, or control a receiver'
       'vol:volume: the TV, or its speaker'
       'mute'
       'unmute'
@@ -486,9 +488,10 @@ _beam_main() {
 
   local sub=$words[i] n=$(( CURRENT - i ))
   case $sub in
+    sound-mode|picture-mode) compadd -- --list --json ;;
     speaker)
       if (( n == 1 )); then
-        compadd -- power input mode group join leave
+        compadd -- power input group join leave
       elif (( n == 2 )) && [[ $words[i+1] == join ]]; then
         compadd -- ${(f)"$(_beam_speakers)"}
       fi ;;

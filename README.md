@@ -77,6 +77,7 @@ Run `rimokon setup` again for each other TV. It saves the speakers it finds by i
 - **Something doesn't work?** `rimokon doctor` checks your setup, and [`rimokon logs`](docs/using-beam.md#the-log) shows what failed. `rimokon version` says which version you have.
 - **Looking for a command?** `rimokon --help` is a short guide. `rimokon help cast` explains one command, as `--help` after any command does, `rimokon help all` lists every one, and `rimokon help config` is about the settings.
 - **Only speakers, no TV?** That works too: `rimokon -s <speaker> vol 20`. Without a name, volume and mute go to the first speaker you set up. The Omarchy panel, the Linux remote and the Mac app then show the speaker's controls, with a button or a list to pick another.
+- **Sound modes.** `rimokon sound-mode --list` marks the current mode. Use `rimokon -s NAME sound-mode MODE` to set one on a speaker. [Which speakers work](docs/using-beam.md#sound-modes).
 - **Coming from v0.10 or older?** [Convert your settings once](docs/configuration.md#upgrading-to-v0110) with `rimokon settings migrate`. A later release will remove this converter.
 
 Two commands show what would happen, without contacting any TV or speaker. Both take `--json` for other programs. This one says which device a command would reach:

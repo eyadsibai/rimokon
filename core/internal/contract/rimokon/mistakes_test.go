@@ -259,12 +259,15 @@ move to nobody
 move lg nobody
 speaker
 speaker pleh
-speaker mode banana fish
+sound-mode banana fish
+picture-mode --list movie
+sound-mode --list stereo
+speaker mode game
+-s den sound-mode banana fish
 speaker power on
 speaker group
 speaker join den
 speaker leave
--s den speaker mode banana fish
 -s den speaker power on
 -s hall speaker input TV
 -s avr speaker input banana
