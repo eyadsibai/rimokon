@@ -172,6 +172,13 @@ func TestMACNativePreferenceAndFallback(t *testing.T) {
 	}
 }
 
+// toolsOnly has MAC ask the tools, as on a Mac. Linux's own table has ::1 as well, once something has connected to it.
+func toolsOnly(t *testing.T) {
+	read := readNeighbourMessages
+	t.Cleanup(func() { readNeighbourMessages = read })
+	readNeighbourMessages = func(int) ([]syscall.NetlinkMessage, error) { return nil, nil }
+}
+
 func TestNativeNeighbourOnTheInterfaceInUse(t *testing.T) {
 	read := readNeighbourMessages
 	t.Cleanup(func() { readNeighbourMessages = read })

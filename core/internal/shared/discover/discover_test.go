@@ -3,7 +3,6 @@ package discover
 import (
 	"fmt"
 	"net"
-	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -94,6 +93,7 @@ func loopbackInterface(t *testing.T) net.Interface {
 // A laptop that's on Wi-Fi and a cable has an address in the table twice, and one of them may be from long ago.
 // The one on the interface that connections to the address use is who answers them.
 func TestMACOnTheInterfaceInUse(t *testing.T) {
+	toolsOnly(t)
 	const used, old = "02:00:00:00:00:01", "02:00:00:00:00:02"
 	lo := loopbackInterface(t).Name
 	for tool, c := range map[string]struct{ host, row string }{
@@ -102,7 +102,9 @@ func TestMACOnTheInterfaceInUse(t *testing.T) {
 		"ndp": {"::1", "::1 %[2]s %[1]s permanent R\n"},
 	} {
 		t.Run(tool, func(t *testing.T) {
-			if _, ok := interfaceTo(netip.MustParseAddr(c.host)); !ok && tool == "ndp" {
+			if here, err := net.ListenPacket("udp", net.JoinHostPort(c.host, "0")); err == nil {
+				here.Close()
+			} else if tool == "ndp" {
 				t.Skip("this computer has no IPv6")
 			}
 			here, elsewhere := fmt.Sprintf(c.row, lo, used), fmt.Sprintf(c.row, "other0", old)
