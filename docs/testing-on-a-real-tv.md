@@ -271,9 +271,23 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 | Group them again, then take out the one that the music was on: `rimokon -s <one> speaker leave` | Sonos: the other plays on. HEOS: both stop being a group | `rimokon -s <other> speaker leave`, then play the music again |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
 
-### A Denon or Marantz IP Control receiver
-These checks need a receiver with Network/IP Control set to Always On and permission to change its power, input and sound. Choose a safe listening level beforehand, record the original receiver state, and use an explicitly selected receiver. The simulator covers the protocol; these checks establish what a particular receiver actually supports.
-| With coordinated receiver power disabled, turn the linked TV on and off | Rimokon makes no receiver IP Control power requests | Original TV state |
+### A Denon or Marantz receiver
+
+Rimokon has only ever talked to a simulator of one, so these show what a real receiver does. Ask whoever owns it first: they change its power, its input and its sound. Turn on **Network/IP Control (Always On)** in its settings, [set it up](using-beam.md#denon-and-marantz-av-receivers), here as `avr`, write down how it was, and start at a level that's safe for the speakers.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| `rimokon -s avr vol`, then `rimokon -s avr status --json` | The same dB as on the receiver's display, also at half a dB and at its minimum. In the JSON, `volume` is `null` and `volume_db` has the level | Nothing |
+| `rimokon -s avr vol down`, then `rimokon -s avr vol up` | Half a dB down, then back | `rimokon -s avr vol <what it was>dB` |
+| Link it to the TV (`rimokon link avr`). Press volume down, then up, in the remote on the computer and on the phone | The level stands there in dB, without a slider, and each press steps it by half a dB | `rimokon -s avr vol <what it was>dB` |
+| `rimokon -s avr mute`, then `rimokon -s avr unmute` | The sound goes, then comes back at the same level | `rimokon -s avr unmute` |
+| `rimokon -s avr speaker input TV`, then `rimokon -s avr speaker mode direct` | The receiver's display shows the new input, then the new sound mode | The same commands with what they were |
+| With it linked, and no `speaker_power` in the settings: `rimokon off`, wait, then `rimokon on` | Rimokon leaves the receiver's power alone. HDMI may still switch it, if HDMI control is on in both | `rimokon on` |
+| Set `speaker_power = true` and `speaker_input` for that TV, and put the receiver in standby. `rimokon on`, wait, then `rimokon off` | The receiver wakes with the TV and goes to that input. With the TV off, it stays on | Take the two settings out again |
+| The same with the receiver already on | It goes to that input, and stays on after the TV is off | Take the two settings out again |
+| `rimokon -s avr speaker power off`, then `rimokon -s avr speaker power on` | The receiver goes to standby, then wakes | `rimokon -s avr speaker power on` |
+| Leave the maker's app open and connected, then `rimokon -s avr vol` | The level, or an error that says to close other control apps | Close the app |
+
 If anything here doesn't work, `rimokon logs` says what Rimokon did, and [Troubleshooting](troubleshooting.md) has fixes.
 
 ## Directed routes (#191, lead only)
