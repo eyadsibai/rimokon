@@ -222,6 +222,7 @@ What a limit does:
 - **It refuses, it doesn't adjust.** Asking for more than the limit gives an error that names the highest level allowed. When quiet hours begin or end, Rimokon doesn't change the volume by itself.
 - **Quieter works** where the device allows it: a step down, a number within the limit, and mute. Unmuting is refused when Rimokon can't be sure that the level is within the limit.
 - **It holds for every way to use Rimokon:** scenes, the remote windows, the phone, the media keys and AI agents. It can't hold for the TV's own remote, the TV's apps or other programs.
+- **It holds for [this computer's sound over Bluetooth](using-beam.md#this-computers-sound-over-bluetooth) when that starts:** the computer's output for the TV is then no louder than the TV's limit. For a device that isn't in your settings, the lowest limit at that time counts. After that, the computer's volume keys aren't limited.
 - **Commands take turns:** while limits are set, changes to the same device's volume wait for each other, up to two seconds. After that you're asked to try again. Turning down a step and muting don't wait for long where the device has its own command for it. Other TVs and speakers don't wait, except that two HDMI-CEC adapters on one computer take turns.
 
 Some devices need more care:

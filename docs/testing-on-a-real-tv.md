@@ -215,6 +215,46 @@ With the owner's permission, wait for an **already paired, already on** LG to sh
 3. Run `rimokon -t =den status --json | jq '.tv | {app, app_name, app_builtin}'`. Check that the ID is unchanged, the name matches the screen line and the key is `soundShare`. Check the same room's remote if already open. No connection state or peer should be inferred.
 4. If the viewer later changes screens on their own, repeat the status check and verify that the old label clears. Save only the three fields, the TV model and the webOS version. Launch, close and the HDMI return are simulator checks only.
 
+### This computer's sound over Bluetooth (#716)
+
+So far this has only run against a simulated Bluetooth service, sound server and LG TV. It needs a Linux computer with Bluetooth, near the device. Begin with the computer's volume at about 20 %, and keep a hand near it. Note first how it all was:
+
+```sh
+rimokon doctor                        # under bluetooth: "can go to a speaker, or to a TV that takes it"
+pactl get-default-sink
+pactl get-sink-volume @DEFAULT_SINK@
+bluetoothctl devices Paired
+```
+
+**An LG TV with Sound Share.** Have music playing on the computer, and an app or an HDMI input on the TV. `living` is the TV's name.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| `rimokon -t living cast --audio desktop --bluetooth` | The TV opens Sound Share. Write down the name that it shows there and the one in Rimokon's line `Looking for …`, and whether the TV asks anything. Then the music comes from the TV only, without having stopped. Its first second isn't louder than the rest, nor than the computer was | Nothing yet: the next rows need it |
+| Only if it says `no Bluetooth device called … answered`: the same again, with the name from the TV's screen in quotes at the end | It finds the TV now. Add both names to the issue | Nothing yet |
+| `rimokon cast status`, then look at the Cast window and the phone's page | `playing  live  on living over Bluetooth`. The window and the page name the TV too, and only offer to stop it | Nothing |
+| One step up and down with the computer's volume keys, then with the TV's remote | Both change what you hear | Both as they were |
+| On the computer, watch somebody speak in a video | Whether the lips match, and if not, by how much. Say which player it was | Nothing |
+| The same with `rimokon cast --audio desktop`, which goes over the network | It's some seconds behind. Note how many, for comparison | The first command again |
+| Leave it alone for ten minutes | No gaps, and the TV stays on and in Sound Share | Nothing |
+| Press Home on the TV's remote | Write down whether the sound goes on. Nobody knows that yet | `rimokon cast stop`, then the first command again |
+| `rimokon cast stop` | The music goes on from the computer, as loud as before, without stopping. The TV shows the app or input from before. `pactl get-default-sink` prints the same as at first, and `bluetoothctl info ADDRESS` says `Connected: no` | Nothing |
+| The first command again | This time the TV doesn't ask anything. Count the seconds until it plays | Nothing yet |
+| Turn the TV off with its own remote | The music comes from the computer within a few seconds, no louder than before. About 20 seconds later `rimokon cast status` says that the connection ended | Turn the TV on |
+| The first command again, and Ctrl-C while it says `Connecting to …` | It says that the sound goes where it went before, and the TV leaves Sound Share | Nothing |
+| The first command again. Once it plays, put the computer to sleep, and wake it a minute later | The sound comes from the computer. Look what the TV shows | `rimokon cast stop`, and leave Sound Share if the TV still shows it |
+
+**A Bluetooth speaker.** Put it into pairing mode. `JBL Go 3` stands for the name that Bluetooth shows for it.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| `rimokon cast --audio desktop --bluetooth "JBL Go 3"` | The music comes from the speaker only, and its first second isn't louder than the rest. No TV turns on. Bluetooth headphones that were connected before still are | Nothing yet |
+| Switch the speaker off. Five seconds later switch it on again | The music comes from the computer meanwhile. If the speaker connects by itself, it plays there again, as loud as before, also in the first second | The first command again, if it ended |
+| Choose another output in the computer's sound settings, then `rimokon cast stop` | The music stays where you put it, and the speaker is disconnected | Choose the old output |
+| Connect your Bluetooth headphones as you always do | Write down whether the sound goes to them by itself, as it did before this test. Rimokon has chosen the old output again, and the sound server may take that as your wish from now on | Choose them in the sound settings |
+
+**Take the pairings back.** `bluetoothctl devices Paired` lists the new ones with their addresses, and `bluetoothctl remove ADDRESS` forgets one. Remove this computer from the TV's list of Bluetooth devices and the speaker's too. Write down the TV's model and webOS version, the speaker, and what `bluetoothctl --version` and `pactl info` say.
+
 ### Power, apps and inputs
 
 | Do | You should see | Put back |

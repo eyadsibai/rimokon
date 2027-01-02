@@ -428,6 +428,33 @@ The TV plays it **some seconds behind** your computer, as it fills its buffer fi
 
 Radio stations and `desktop` are live. `rimokon cast status` says `live`, there's no jumping in them, they're over when their source is, and they leave no place in [the history](#where-each-video-was-stopped). A link that says neither how long nor how big it is counts as live too. Nothing is recorded to disk.
 
+### This computer's sound over Bluetooth
+
+```sh
+rimokon cast --audio desktop --bluetooth
+rimokon cast --audio desktop --bluetooth "JBL Go 3"
+rimokon cast stop
+```
+
+On Linux, this computer can play through a TV or a speaker over Bluetooth instead of the network. Everything you hear on the computer then comes from there, notifications and calls too, and no longer from the computer. Nothing has to fill a buffer on the TV first, so the delay should be shorter than a cast's. **So far this has only been tried with simulated devices**, not with a real TV or speaker, and nobody has measured the delay yet.
+
+- **An LG TV** needs no name. It's the TV that your other commands go to, or the one you name with `rimokon -t living`. Rimokon turns it on if it's off, opens its [Sound Share](#sound-share-on-lg) screen, pairs this computer with it and connects. If the TV asks, allow the computer there. At the end the TV goes back to the app or input that was on before. If Bluetooth calls your TV something else than Rimokon looks for, give that name too: `rimokon -t living cast --audio desktop --bluetooth "Our TV"`.
+- **A speaker, or another TV** has to be in pairing mode the first time. Its manual says how: often you hold its Bluetooth button. Give the name that Bluetooth shows for it, in quotes if it has spaces. Once it's paired with this computer, it only has to be on. If two devices have the same name, Rimokon lists their addresses, and you give one of those instead.
+
+Rimokon says what it's doing until the sound plays there. It starts no louder than this computer was, and no louder than the TV's [volume limit](configuration.md#volume-limits) at that time. For a device that isn't in your settings, the lowest limit of all your TVs and speakers counts. After that, this computer's volume keys turn it up and down.
+
+`rimokon cast stop` ends it, and so does Ctrl-C while it's still connecting. The sound goes where it went before, unless you have chosen another output meanwhile. A device that Rimokon connected is disconnected. One that you had connected yourself stays connected, and no other Bluetooth device is touched. To pause the sound, pause what plays on the computer. The queue waits meanwhile, and `rimokon cast resume` goes on with it afterwards.
+
+| What happens | What Rimokon does |
+|---|---|
+| The device goes out of reach | The sound comes from this computer. If the device is back within 20 seconds, it plays there again, as loud as before. If not, that was the end, and `rimokon cast status` says so |
+| The computer goes to sleep | It ends first. After the sleep the sound comes from this computer |
+| Rimokon itself was killed | `rimokon cast status` says where the sound may still go, and `rimokon cast stop` puts it back |
+
+This computer and the device stay paired. To undo that, find the device's address with `bluetoothctl devices Paired` and run `bluetoothctl remove ADDRESS`. Then take this computer out of the list on the TV or speaker too.
+
+It needs BlueZ, Linux's Bluetooth service, and PipeWire or PulseAudio with support for Bluetooth. `rimokon doctor` says what's missing. On a Mac, connect the speaker in System Settings, under Bluetooth.
+
 ### Present photos, a PDF or slides
 
 Show a folder of photos, a PDF or slides on a TV, a page at a time. Only the pages go to the TV, so the rest of your desktop stays private.
@@ -820,6 +847,8 @@ The pipe (`rimokon tv pipe`) of an Android TV or a Samsung TV lists the keys it 
 Use `rimokon app "Sound Share"` to open the screen on a supported LG, even if the launcher omits it. `rimokon close "Sound Share"` (also `rimokon tv close com.webos.app.btspeakerapp`) checks the screen and asks the TV to close it.
 
 Some LGs refuse with 403. In that case Rimokon can return to HDMI only if a remote still watching that TV saw the input change directly to Sound Share in the last two minutes and the TV still lists that input as connected. With `--home` it never switches inputs. If Rimokon asks you to choose, use `rimokon input` to list the inputs, then pick the one you want. Leaving Sound Share confirms a screen change only. A phone might still be connected or reconnect later.
+
+Rimokon uses the same screen to play [this computer's sound on the TV](#this-computers-sound-over-bluetooth).
 
 ### YouTube playback on LG
 
@@ -1261,6 +1290,7 @@ claude mcp add rimokon -- rimokon mcp
 | The remote | `rimokon on`, `off`, `vol`, `input`, `app`, `close`, `key`, `notify`, `alert`, `play`, `pause`, `stop`, `ff`, `rew`, `type` (and on LG `gridtype`, for Plex's, Prime Video's and Shahid's own letter grid), `open <url>` (the TV's browser), `pair`, `rimokon youtube`, and `rimokon remote`, a full remote in the terminal (with a mouse pointer on LG). `rimokon tv --help` lists what your TV can do. Over HDMI-CEC (Linux): power, volume, keys and `rimokon input`, which switches the TV to this computer |
 | App buttons | `rimokon apps` lists your favourite apps (`apps` in config.toml) and which of them the current TV can open ([more](#app-buttons-your-favourites)); `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging) |
 | Casting | `rimokon cast` plays files, folders and links with subtitles, in a queue that resumes, over DLNA or Google Cast; `rimokon cast pause`, `resume`, `next`, `prev`, `seek`, `status`, `stop` and `quit` control it (to cast a file with one of those names, write `./next`). `--to living,bedroom` or `--all` plays one video on several TVs at once ([more](#one-video-on-several-tvs)) |
+| This computer's sound | On Linux, `rimokon cast --audio desktop` plays it on the TV over the network ([more](#cast-only-the-sound)), and with `--bluetooth` after it over Bluetooth: on an LG TV, or on the speaker or TV that you name ([more](#this-computers-sound-over-bluetooth)) |
 | Media servers | `rimokon library add jellyfin URL` or `rimokon library add plex URL` once, then `rimokon library search arrival`, `rimokon library recent` and `rimokon cast --library ID` ([more](#from-jellyfin-or-plex)) |
 | Sleep timer | `rimokon tv off --in 45m` turns the TV off later (`90s`, `45m`, `1h30m`, or a number of minutes), even after the terminal closes; `rimokon tv off --cancel` stops it ([more](#a-sleep-timer)) |
 | Sound | `rimokon vol`, `rimokon mute`: the TV's speaker, or the speaker linked to it (Sonos, HEOS, MusicCast). On an LG TV, after the write is accepted, `rimokon mute` and `rimokon unmute` wait (up to 3 seconds) until the TV says it took the change, so a mute and an unmute straight after it end unmuted; when the TV doesn't say in time, they print `mute sent; the TV hasn't confirmed it yet`. Straight after a wake an LG can refuse the change for a few seconds, and Rimokon tries again; one replaced by a later mute or unmute meanwhile prints `mute superseded by a later mute/unmute` and exits 1. A command that a [volume limit](configuration.md#volume-limits) refuses doesn't stop an earlier mute |

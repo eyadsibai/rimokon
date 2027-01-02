@@ -54,6 +54,7 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `cec-client` | optional: [a TV over HDMI-CEC](#a-tv-over-hdmi-cec) (Linux) | `libcec` | — | — |
 | `adb` | optional: an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) (installed apps, what's playing) | `android-tools` | `android-platform-tools` | — |
 | `sunshine`, `hyprctl`, `pactl` | optional: the TV as a wireless screen (Linux) | `sunshine`, `hyprland` | — | — |
+| BlueZ, `pactl` | optional: [this computer's sound over Bluetooth](using-beam.md#this-computers-sound-over-bluetooth) (Linux) | `bluez`, `libpulse` | — | — |
 | `ufw` | optional: `rimokon firewall` | `ufw` | — | — |
 | `mpv` | optional: `rimokon peek`, watching the TV's screen | `mpv` | `mpv` | — |
 | `ssh` | optional: `rimokon devmode fetch` reads LG Developer Mode's token, `rimokon devmode install moonlight` installs Moonlight | `openssh` | built in | — |

@@ -515,7 +515,8 @@ jobs:
           command -v yt-dlp >/dev/null
           command -v pdftoppm >/dev/null
       # The media keys' tests (internal/mpris, internal/shared/dbus, internal/contract/mpris)
-      # give each test a session bus of its own
+      # and those of sound over Bluetooth (internal/bluetooth, internal/contract/bluetooth) give each
+      # test a bus of its own
       - name: dbus-daemon
         run: |
           if ! command -v dbus-daemon >/dev/null; then
