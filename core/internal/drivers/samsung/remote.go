@@ -313,6 +313,9 @@ func dialErr(err error) error {
 		if s, ok := textfmt.OSError(err); ok && s != "timed out" { // an errno (ETIMEDOUT) says its own
 			return &remoteErr{device.ErrNoAnswer, s}
 		}
+		if errors.Is(err, ws.ErrUnfinished) {
+			return &remoteErr{errSlow, "timed out"}
+		}
 		return &remoteErr{device.ErrNoAnswer, "timed out"}
 	case errors.Is(err, syscall.ECONNREFUSED):
 		return &remoteErr{errPortShut, osText(err)}

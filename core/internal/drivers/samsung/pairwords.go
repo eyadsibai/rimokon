@@ -17,6 +17,8 @@ var pairWords = device.PairWords{
 	device.PairStandby:    {Seen: "The TV is in standby.", Try: "turn it on and run it again."},
 	device.PairPortShut: {Seen: "The TV's address answers, but refuses the remote's port.",
 		Likely: "the TV is still starting.", Try: "wait a minute and run it again."},
+	device.PairSlow: {Seen: "The TV took the connection, but its remote control didn't answer in time.",
+		Likely: "the TV is still starting.", Try: "wait a minute and run it again."},
 }
 
 // toDo is what to do when the TV didn't take something, because of err.
@@ -39,6 +41,7 @@ var (
 	errDenied   = errors.Join(device.ErrNotPaired, device.ErrPairDenied)
 	errPortShut = errors.Join(device.ErrUnreachable, syscall.ECONNREFUSED)
 	errNoWord   = errors.Join(device.ErrNoAnswer, device.ErrPairNoWord)
+	errSlow     = errors.Join(device.ErrNoAnswer, device.ErrPairSlow)
 )
 
 // standby is ErrOff for a TV that says it's in standby, else nil: an answer without a power
