@@ -175,7 +175,7 @@ func TestVolumePolicyCECTurnsUpWithinTheLimit(t *testing.T) {
 		{"each level on the way", []string{"CEC_STUB_VOL_STEP=3", "CEC_STUB_VOL_GLIDE=1"}, []string{"vol", "50"}, 0, "44\n", 9},
 		{"an eleven point step fits", []string{"CEC_STUB_VOL_STEP=11"}, []string{"vol", "50"}, 0, "31\n", 2},
 		{"a step clipped at zero", []string{"CEC_STUB_VOL_STEP=25"}, []string{"vol", "50"}, 1, "set a level once by hand", 0},
-		{"no change", []string{"CEC_STUB_VOL_STEP=0"}, []string{"vol", "50"}, 1, "no lower level was reported in time", 0},
+		{"no change", []string{"CEC_STUB_VOL_STEP=0"}, []string{"vol", "50"}, 1, "volume limit is 50 right now; volume down was pressed, but no lower level was reported in time", 0},
 		{"the TV's own key", nil, []string{"key", "0x41"}, 1, "without a known level", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

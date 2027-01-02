@@ -123,7 +123,7 @@ done
 // and TestMediaRealYtDlpLink failed there (#626's first release-arm64 run).
 func TestReleaseContractsProvisionRealMediaTools(t *testing.T) {
 	w := ciWorkflowRead(t, ".github/workflows/release.yml")
-	before, contracts := beforeAndStep(t, w.jobs["linux"], "./internal/contract/...")
+	before, contracts := beforeAndStep(t, w.jobs["linux"], releaseContractRun)
 	ciWorkflowContains(t, "release contracts", contracts, "RIMOKON_CONTRACT_STRICT=1")
 	script := ciWorkflowScript(t, proofStep(t, before, "command -v yt-dlp")) // ready before them
 	var install []string

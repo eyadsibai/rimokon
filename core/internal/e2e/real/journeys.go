@@ -638,8 +638,9 @@ func (r *runner) pipeOff(ctx context.Context, reachable bool) (err error) {
 	return err
 }
 
-// standbyWait is how long sound_right_after_wake_on_lan leaves the TV off,
-// for it to reach its deeper standby; the tests shorten it.
+// standbyWait is how long a check that wakes the TV leaves it off, for it to
+// reach its deeper standby: a real LG ignored an on 6.5 s after the off. The
+// tests shorten it.
 var standbyWait = 60 * time.Second
 
 // soundRightAfterWake: off for a minute, beam on, beam wait-tv, then at
