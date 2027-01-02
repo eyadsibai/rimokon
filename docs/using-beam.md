@@ -462,7 +462,7 @@ rimokon -t =living move =bedroom --off
 
 The Omarchy bar's panel, the Remote on Linux, the Mac app and the phone page
 have it as **Move to…**, once two TVs are set up. (There the first TV
-stays on.)
+stays on.) The phone page has it only while something can move.
 
 What moves depends on what's on the first TV:
 
