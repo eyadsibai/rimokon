@@ -76,6 +76,9 @@ var kindNames = []struct {
 		"cli/speaker.go beam.sonos: sonos",
 		"cli/volume_policy.go beam.sonosDelegationAllowed: sonos",
 	}},
+	{"a word that isn't a kind: v0.13.0's command dlna", []string{
+		"doctor/units.go gone: dlna",
+	}},
 	{"a word that isn't a kind: the command sonos, or that tool's name", []string{
 		"cli/cli.go commandWords: sonos",
 		"cli/parse.go parse: sonos",
