@@ -23,11 +23,12 @@ import (
 // kind goes by which, in the commands, in what explain says of them, and in what cast --plan says.
 func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 	const saved, other = "127.7.7.1", "127.7.7.2"
-	variables := []string{"LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "CAST_HOST", "CECTV_ADAPTER"}
+	variables := config.AddressVariables()
 	for _, c := range []struct{ kind, commands, casting string }{
 		{"lg", "LGTV_HOST", "LGTV_HOST"},
 		{"samsung", "SAMSUNGTV_HOST", "SAMSUNGTV_HOST"},
 		{"androidtv", "ANDROIDTV_HOST", "ANDROIDTV_HOST"},
+		{"roku", "ROKUTV_HOST", "ROKUTV_HOST"},
 		{"chromecast", "CAST_HOST", "CAST_HOST"},
 		{"dlna", "CAST_HOST", "CAST_HOST"},
 		{"cec", "CECTV_ADAPTER", ""}, // casting goes by no adapter
@@ -153,7 +154,7 @@ func TestWhoAsksForWhichAddressVariable(t *testing.T) {
 			return !strings.Contains(out, `"role":"speaker"`)
 		}},
 	} {
-		for _, variable := range []string{"", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "CAST_HOST", "CECTV_ADAPTER"} {
+		for _, variable := range append([]string{""}, config.AddressVariables()...) {
 			t.Run(c.who+"/"+variable, func(t *testing.T) {
 				sandbox(t, c.conf)
 				t.Setenv("CECTV_ADAPTER", "")
