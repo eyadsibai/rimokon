@@ -529,7 +529,7 @@ func (s *smoke) withProbes() {
       else if (kind === "volume35") media.setVolume(35)
       else if (kind === "mute") media.toggleMute()
       else if (kind === "volume-debounce") { media.setVolume(34); media.toggleMute() }
-      else if (kind === "volume-queue") { media.runVolume(["vol", "34"]); media.runVolume(["vol", "35"]) }
+      else if (kind === "volume-queue") { media.runVolume(["vol", "34"], media.target, media.standaloneSpeaker); media.runVolume(["vol", "35"], media.target, media.standaloneSpeaker) }
       else if (kind === "youtube") media.playYouTubeLink("https://youtu.be/dQw4w9WgXcQ")
       else if (kind === "cast") media.castInput(["play"], ["/videos/Holiday.mkv"])
     }

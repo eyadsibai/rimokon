@@ -448,7 +448,7 @@ Item {
     _screenActive = -1
     _volume = -1
     _muted = -1
-    _pendingVolume = null
+    _waiting = []
     _steps = []
     refresh()
   }
@@ -518,6 +518,8 @@ Item {
     actionStatus = strings.t("service.running").arg(runningLabel)
     lastError = ""
     errorHold.stop()
+    // Play and Pause are presses of a key, on the TV or a speaker. What the caster does may take longer than a press may wait
+    actionProcess.environment = pressedAt(kind === "speaker" || kind === "play" && !untargeted ? Date.now() : undefined)
     actionProcess.command = ["rimokon"].concat(untargeted ? args : targeted(args))
     actionProcess.began = false
     actionProcess.running = true
@@ -586,6 +588,9 @@ Item {
   function cancelSleep() {
     if (run(["tv", "off", "--cancel"], strings.t("service.action.cancelSleep"), "sleep")) sleepEnd = 0
   }
+  // For a command that's run for a press made then: once that's too late, the command does nothing and says so
+  function pressedAt(made) { return made === undefined ? ({}) : ({ RIMOKON_PRESS: (Date.now() - made) + "x1" }) }
+
   // Volume/mute have their own process so they work while a scene runs.
   // Each goes to the TV it was set for, even when another is picked before it's sent.
   function setVolume(v) {
@@ -604,26 +609,34 @@ Item {
     if (volumeLevel && volumeKnown) setVolume(volume + delta)
     // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait
     // for each other: they'd go on after it stopped
-    else if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
-    else runVolume(["vol", delta > 0 ? "up" : "down"])
+    else if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now(), turn: _turn++ }) }
+    else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
-  // The next of the steps pressed while one was on its way. A press that has waited over a second is
-  // dropped, and that's said: late, they'd all go on long after it. False: there's none.
+  // The next of what was asked for while a command was on its way, in that order. A step that has waited over
+  // a second is dropped, and that's said: late, they'd all go on long after it. False: there's none.
   function nextStep(failed) {
+    if (!canControlAudio) _steps = []
     let late = 0
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
-    let next = _steps[late]
-    _steps = _steps.slice(late + 1)
-    if (next) runVolume(["vol", next.up ? "up" : "down"], undefined, undefined, next.at)
+    let step = _steps[late], other = _waiting[0]
+    if (step && other && other.turn < step.turn) step = undefined
+    _steps = _steps.slice(step ? late + 1 : late)
+    if (step) pressVolume(["vol", step.up ? "up" : "down"], step.at)
+    else if (other) {
+      _waiting = _waiting.slice(1)
+      runVolume(other.args, other.target, other.speaker, other.made)
+    }
     if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
-    return next !== undefined
+    return step !== undefined || other !== undefined
   }
-  property var _steps: []   // { up, at }, when there's no level to set; another TV gets none of them
+  property int _turn: 0       // the next one's place in that order: two may come in one moment
+  property var _steps: []     // { up, at, turn }, when there's no level to set; another TV gets none of them
+  property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
     var next = !muted
     _muted = next ? 1 : 0
-    runVolume([next ? "mute" : "unmute"])
+    pressVolume([next ? "mute" : "unmute"], Date.now())
   }
   // The remote sends the TV's own volume over local IPC. Never use it for
   // another picked TV or for the linked speaker's displayed level and mute.
@@ -634,33 +647,35 @@ Item {
   }
   function rollbackVolume(args, name, speaker) {
     if (name !== target || speaker !== standaloneSpeaker) return
-    let pending = _pendingVolume
-    let here = pending && pending.target === name && pending.speaker === speaker
-    const isMute = function(word) { return word === "mute" || word === "unmute" }
-    if (isMute(args[0])) {
-      if (!here || !isMute(pending.args[0])) _muted = -1
-    } else if (args[0] === "vol") {
-      let newerSlider = volumeDebounce.running && _volumeFor === name && _volumeSpeakerFor === speaker
-      if (!newerSlider && (!here || pending.args[0] !== "vol")) _volume = -1
-    }
+    if (_waiting.some(function(w) { return sameVolume(w, { args: args, target: name, speaker: speaker }) })) return
+    if (args[0] !== "vol") _muted = -1
+    else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  // at is when the key was pressed, for a step: rimokon lets one go that would come too late
-  function runVolume(args, forTarget, forSpeaker, at) {
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  function sameVolume(a, b) {
+    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+  }
+  // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
+  function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
+  function runVolume(args, forTarget, forSpeaker, made) {
     if (forTarget === undefined && !canControlAudio) return
     var name = forTarget === undefined ? target : forTarget
     var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
-    if (volumeProcess.running) { _pendingVolume = { args: args, target: name, speaker: speaker }; return }
+    if (volumeProcess.running) {
+      let next = { args: args, target: name, speaker: speaker, made: made, turn: _turn++ }
+      _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
+      return
+    }
     volumeProcess.forTarget = name
     volumeProcess.forSpeaker = speaker
     volumeProcess.args = args
     volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
-    volumeProcess.environment = args[1] === "up" || args[1] === "down" ? { RIMOKON_PRESS: String(at ? Date.now() - at : 0) } : {}
+    volumeProcess.environment = pressedAt(made)
     volumeProcess.began = false
     volumeProcess.running = true
   }
-  property var _pendingVolume: null   // { args, target, speaker }
 
   // ---- Rimokon's log (rimokon logs) ----
   // A process the plugin ran failed: the words of its command that are plainly command words
@@ -800,11 +815,12 @@ Item {
   // Why an action failed (an app that didn't open), said until the next action or for 8 s:
   // the status that follows it doesn't clear it (#303)
   function holdError(text) {
-    text = lastLine(text)
-    lastError = text
-    heldError = text
+    text = reason(lastLine(text))
+    lastError = heldError = text
     errorHold.restart()
   }
+  // Why, as a command says it. A press that was dropped has words of its own here
+  function reason(why) { return /not sent, the TV is taking too long$/.test(why) ? strings.t("service.keyLate") : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Process {
@@ -885,16 +901,18 @@ Item {
     root.close()
     Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", command])
   }
-  // The widget added before Rimokon itself, or Rimokon older than it: Install Rimokon runs this in a terminal. Omarchy is
-  // Arch, so the AUR package (rimokon-bin) with yay or paru; elsewhere Nix or Homebrew when
-  // there, else the install guide. Fixed text: nothing from outside goes into it.
-  readonly property string installCommand: "if command -v pacman >/dev/null; then"
+  // The widget added before Rimokon itself, or Rimokon older than it: Install Rimokon or Update Rimokon runs this in a
+  // terminal. Omarchy is Arch, so the AUR package (rimokon-bin) with yay or paru; elsewhere Nix or Homebrew when there, else
+  // the install guide. One that's from Nix already is upgraded there: Nix doesn't install what's there again.
+  // Fixed text: nothing from outside goes into it.
+  readonly property string installCommand: "case \"$(readlink -f \"$(command -v rimokon)\")\" in /nix/store/*) nix profile upgrade rimokon;;"
+    + " *) if command -v pacman >/dev/null; then"
     + " if command -v yay >/dev/null; then yay -S --needed rimokon-bin;"
     + " elif command -v paru >/dev/null; then paru -S --needed rimokon-bin;"
     + " else echo 'Install rimokon-bin from the AUR: https://aur.archlinux.org/packages/rimokon-bin'; false; fi;"
     + " elif command -v nix >/dev/null; then nix profile install github:eyadsibai/rimokon;"
     + " elif command -v brew >/dev/null; then brew install eyadsibai/tap/rimokon;"
-    + " else echo 'See https://github.com/eyadsibai/rimokon#install'; false; fi"
+    + " else echo 'See https://github.com/eyadsibai/rimokon#install'; false; fi;; esac"
   function runInstall() {
     inTerminal(root.installCommand)
     installDone.fastTries = 30
@@ -1134,17 +1152,10 @@ Item {
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, volumeErr.text)
       if (code !== 0) {
-        let why = root.lastLine(volumeErr.text)
-        root.holdError(/^not sent, /.test(why) ? strings.t("service.keyLate") : why || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.outputName) : strings.t("service.tvNoAnswer")))
+        root.holdError(root.lastLine(volumeErr.text) || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.outputName) : strings.t("service.tvNoAnswer")))
         root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       }
-      if (root._pendingVolume) {
-        let next = root._pendingVolume
-        root._pendingVolume = null
-        root.runVolume(next.args, next.target, next.speaker)
-      } else if (!root.nextStep(code !== 0)) {
-        delayedRefresh.restart()
-      }
+      if (!root.nextStep(code !== 0)) delayedRefresh.restart()
     }
   }
 }

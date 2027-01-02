@@ -255,7 +255,12 @@ func TestAwayAMovedDeviceIsntLookedFor(t *testing.T) {
 				which = "-s"
 			}
 			run := func(words []string) (r *contract.LabResult, looked bool) {
-				r = h.lab.Beam(h.online(), nil, append([]string{which, "den"}, words...)...)
+				words = append([]string{which, "den"}, words...)
+				if k := theDLNATV(); tc.name == k.kind { // each command asks such a TV at its address over UDP: a search is what another one hears
+					r = h.lab.Beam(h.online(), []contract.Device{k.device(knownNew, k.other)}, words...)
+					return r, len(k.searched(r.Heard[knownNew])) > 0
+				}
+				r = h.lab.Beam(h.online(), nil, words...)
 				asked := len(h.lines("queries"))
 				os.Remove(h.Path("queries"))
 				return r, r.UDPSent+asked > 0

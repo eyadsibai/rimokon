@@ -69,7 +69,11 @@ func runInstall(t *testing.T, tools []string, wantCode int) (calls []string, std
 		t.Fatal(err)
 	}
 	for _, tool := range tools {
-		write(t, filepath.Join(fake, tool), "#!"+sh+"\necho \""+tool+" $*\" >>\"$HOME/calls\"\n", 0o755)
+		does := `echo "` + tool + ` $*" >>"$HOME/calls"`
+		if name, says, ok := strings.Cut(tool, "="); ok {
+			tool, does = name, "echo "+says
+		}
+		write(t, filepath.Join(fake, tool), "#!"+sh+"\n"+does+"\n", 0o755)
 	}
 	bash, err := exec.LookPath("bash")
 	if err != nil {
@@ -125,6 +129,17 @@ func TestInstallBeam_ElsewhereNixThenHomebrewThenTheGuide(t *testing.T) {
 		t.Errorf("unexpected package manager calls: %v", calls)
 	}
 	contains(t, out, "https://github.com/eyadsibai/rimokon#install")
+}
+
+// Update Rimokon is the same button. One that's from Nix is upgraded there, whatever else the computer has: to install it
+// again says that it's there already, and leaves the old one.
+func TestUpdateOfARimokonFromNix(t *testing.T) {
+	for _, others := range [][]string{nil, {"pacman", "yay"}, {"brew"}} {
+		calls, _ := runInstall(t, append([]string{"rimokon=0.1", "readlink=/nix/store/abc-rimokon/bin/rimokon", "nix"}, others...), 0)
+		equal(t, "with "+strings.Join(others, " "), calls, []string{"nix profile upgrade rimokon"})
+	}
+	calls, _ := runInstall(t, []string{"rimokon=0.1", "readlink=/usr/bin/rimokon", "nix", "pacman", "yay"}, 0)
+	equal(t, "one from the AUR", calls, []string{"yay -S --needed rimokon-bin"})
 }
 
 // The widget can be there before the program. Its panel installs Rimokon in a terminal, and goes on

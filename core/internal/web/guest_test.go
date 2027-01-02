@@ -362,6 +362,27 @@ func TestAGuestsPressWhileTheTVDoesntConnect(t *testing.T) {
 	}
 }
 
+// A driver stops waiting for the TV once the press is too late, and ends with its context. The guest is told that it
+// took too long, and not that the TV refused.
+func TestAGuestsPressThatTheTVKeepsWaiting(t *testing.T) {
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	s := fixedServer(t)
+	_, key := pass(t, s, time.Hour, 40)
+	tv := &slowTV{volume: func(ctx context.Context) (device.Volume, error) { <-ctx.Done(); return device.Volume{}, ctx.Err() }}
+	s.connect = func(context.Context, device.Config) (device.Session, error) { return asksFirst{tv}, nil }
+	if _, a := pressed(s, key, "volume", `{"step":"up"}`); a.OK || a.Error != guestLate {
+		t.Errorf("%+v", a)
+	}
+}
+
+// asksFirst is a TV that's asked how loud it is before it's turned up.
+type asksFirst struct{ *slowTV }
+
+func (f asksFirst) SetVolume(ctx context.Context, _ device.VolumeChange) error {
+	_, err := f.Volume(ctx)
+	return err
+}
+
 // A page left open doesn't connect to the TV each time it asks, and is never told the driver's words.
 func TestWhatAGuestSeesOfTheTV(t *testing.T) {
 	s := fixedServer(t)
