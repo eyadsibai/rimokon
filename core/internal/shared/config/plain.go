@@ -59,7 +59,7 @@ func plainLine(line string) (key string, uses []string, ok bool) {
 		l = strings.TrimLeft(rest, " \t")
 	}
 	key, l, ok = strings.Cut(l, "=")
-	if !ok || !plainName.MatchString(key) || shellNames.MatchString(key) {
+	if !ok || !plainName.MatchString(key) && !movedLine.MatchString(key) || shellNames.MatchString(key) {
 		return "", nil, false
 	}
 	quoted := false // in "..."

@@ -2,7 +2,6 @@ package config
 
 import (
 	"cmp"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -111,7 +110,7 @@ func (c *change) saveTV(name string, tv *Dict) error {
 		return err
 	}
 	if !f.toml {
-		return c.save(key, formatLearned(tv))
+		return c.saveBeside(key, before, tv)
 	}
 	configured, err := f.dict()
 	if err != nil {
@@ -149,7 +148,25 @@ func (c *change) saveTV(name string, tv *Dict) error {
 	}
 	f.tomlText = next
 	f.dirty = next != f.old
-	return nil
+	return c.forgetMove(key)
+}
+
+// saveBeside saves a TV in the learned file, as the config can't be changed. An address that the config has for it
+// stays there, and another one is remembered apart, in its place (moved.go).
+func (c *change) saveBeside(key string, before, tv *Dict) error {
+	host, kind := tv.Value("host"), cmp.Or(tv.Value("kind"), DefaultKind)
+	own, err := c.fixedHost(key, host)
+	if err != nil {
+		return err
+	}
+	if own != "" && host != "" && kind == cmp.Or(before.Value("kind"), DefaultKind) { // the config's kind wins
+		if err := c.rememberHost(key, kind, own, host); err != nil {
+			return err
+		}
+		tv = tv.Copy()
+		tv.Set("host", own)
+	}
+	return c.save(key, formatLearned(tv))
 }
 
 func receiverTVIdentityChanged(before, after *Dict) bool {
@@ -326,8 +343,8 @@ func KeepKey(o OpenedTV, save func() error) (kept bool, err error) {
 }
 
 // MoveTV saves the address the TV called name has now: whether it did. It doesn't when the TV isn't one of
-// this kind at from any more, as when its address was changed meanwhile. A read-only config that has the
-// address itself is an error, which doesn't name it: one saved beside it wouldn't be read.
+// this kind at from any more, as when its address was changed meanwhile. A config that has the address itself and
+// can't be changed stays as it is: the new one is remembered beside it (moved.go).
 func MoveTV(kind, name, from, to string) (moved bool, err error) {
 	return move(to, func(c *change, s *Dict) (bool, error) {
 		_, all := TVs(s)
@@ -335,8 +352,10 @@ func MoveTV(kind, name, from, to string) (moved bool, err error) {
 		if tv == nil || tv.Value("kind") != kind || tv.Value("host") != from || from == to {
 			return false, nil
 		}
-		if err := c.keepsHost("TV", TVPrefix+name); err != nil {
+		if own, err := c.fixedHost(TVPrefix+name, to); err != nil {
 			return false, err
+		} else if own != "" {
+			return true, c.rememberHost(TVPrefix+name, kind, own, to)
 		}
 		nt := tv.Copy()
 		nt.Set("host", to)
@@ -352,7 +371,12 @@ func MoveSpeaker(kind, name, from, to string) (moved bool, err error) {
 		if sp == nil || cmp.Or(sp.Value("kind"), DefaultSpeakerKind) != kind || sp.Value("host") != from || from == to {
 			return false, nil
 		}
-		if err := c.keepsHost("speaker", SpeakerPrefix+name, SonosPrefix+name); err != nil {
+		if own, err := c.fixedHost(SpeakerPrefix+name, to); err != nil {
+			return false, err
+		} else if own != "" {
+			return true, c.rememberHost(SpeakerPrefix+name, kind, own, to)
+		}
+		if err := c.forgetMove(SpeakerPrefix + name); err != nil {
 			return false, err
 		}
 		if !s.Has(SpeakerPrefix + name) {
@@ -379,27 +403,6 @@ func move(to string, save func(c *change, s *Dict) (bool, error)) (moved bool, e
 		return err
 	})
 	return moved && err == nil, err
-}
-
-// keepsHost is an error when a read-only config has the address of what these keys set.
-func (c *change) keepsHost(what string, keys ...string) error {
-	if ConfigWritable() {
-		return nil
-	}
-	f, err := c.file(ConfigFile())
-	if err != nil {
-		return err
-	}
-	d, err := f.dict()
-	if err != nil {
-		return err
-	}
-	for _, key := range keys {
-		if d.Has(key) && d.Record(key).Has("host") {
-			return errors.New("the config is read-only (e.g. managed by home-manager) and has the " + what + "'s address itself: change it there")
-		}
-	}
-	return nil
 }
 
 // SaveTVMAC is for a TV at the standard ports.

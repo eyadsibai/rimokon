@@ -325,7 +325,7 @@ func (k knownKind) shownAnswer(status string) bool {
 	return regexp.MustCompile("volume:? +[0-9]|\"reachable\": ?true|den +" + k.kind + ".* now\n").MatchString(status)
 }
 
-// The volume limit for the device goes with it, also when its new address can't be saved.
+// The volume limit for the device goes with it, also beside a config that can't be changed.
 func TestRelocation187TheLimitGoesWithADeviceThatIsntPaired(t *testing.T) {
 	eachKnown(t, func(t *testing.T, k knownKind) {
 		for name, readOnly := range map[string]bool{"saved": false, "read-only config": true} {

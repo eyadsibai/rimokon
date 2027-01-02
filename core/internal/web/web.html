@@ -125,7 +125,7 @@ header{display:flex;align-items:center;gap:12px}
 .results b,.queue b{font-weight:800;font-size:.92rem;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .results span{font-weight:500;font-size:.85rem}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:92vw;
-  background:#3a1238;color:#f3faf5;border:2px solid var(--power);padding:12px 18px;border-radius:24px;font-size:.95rem}
+  background:#3a1238;color:#f3faf5;border:2px solid var(--power);padding:12px 18px;border-radius:24px;font-size:.95rem;white-space:pre-line}
 .muted{color:var(--soft);font-size:.95rem;text-align:center;margin:0}
 .now .muted{color:var(--ink)}
 .sleep{display:flex;align-items:center;gap:10px;margin:0}
@@ -826,7 +826,10 @@ function render(s) {
   rebuild("scenes", scenes, (sc) => [sc.name, sc.description || ""], (sc) => {
     const b = el("button", { type: "button", title: sc.description || "" }, sc.description || sc.name);
     b.dir = "auto";
-    b.addEventListener("click", () => act("scene", { name: sc.name }));
+    b.addEventListener("click", async () => {
+      const result = await act("scene", { name: sc.name });
+      if (result && result.data) toast(result.data, 10000);
+    });
     return b;
   });
 
@@ -842,7 +845,7 @@ function render(s) {
       b.disabled = true;   // it can take a while, and a second tap would start it again
       const result = await startVideo("show", { tv: tv.id, name: a.name });
       b.disabled = false;
-      if (result && result.data) toast(result.data);
+      if (result && result.data) toast(result.data, 10000);
     });
     return b;
   });
@@ -850,8 +853,9 @@ function render(s) {
     const b = el("button", { type: "button" }, a.label);
     b.addEventListener("click", async () => {
       b.disabled = true;   // a TV that's off may be turned on first, and a second tap would open it again
-      await act("app", { app: a.id });
+      const result = await act("app", { app: a.id });
       b.disabled = false;
+      if (result && result.data) toast(result.data, 10000);   // it's open, but without its startup volume, say
     });
     return b;
   });

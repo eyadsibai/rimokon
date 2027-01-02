@@ -121,8 +121,9 @@ Rimokon sees by itself when this computer reaches a TV's address through a tunne
 OpenVPN or ZeroTier. It sends nothing to find that out, and looks again with each command. `rimokon doctor`
 says so, and `rimokon status --json` has it as `via`, which is `tailscale` or `routed`.
 
-It can't tell for a TV saved by a name, or on a Mac. Say it there yourself, in `config.toml`. A new TV gets
-the line from `rimokon setup --remote`. For a speaker, write it into the speaker's table by hand, as in
+It also knows a name that Tailscale gives, such as `den.example.ts.net`, and Tailscale on a Mac. It can't tell
+for a TV saved by another name, or on a Mac with another VPN. Say it there yourself, in `config.toml`. A new TV
+gets the line from `rimokon setup --remote`. For a speaker, write it into the speaker's table by hand, as in
 `[speaker.arc]`:
 
 ```toml
@@ -439,7 +440,6 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 - **A TV on a cable that was paired with Rimokon 0.13 or earlier needs this once**, as setup saved its Wi-Fi's MAC address and nothing else.
 - `rimokon status` only says that another TV is there. It never searches.
 - With discovery disabled, or an address given by `SAMSUNGTV_HOST`, Rimokon doesn't search.
-- A read-only config (home-manager, say) that has the TV's address keeps it, so Rimokon looks for the TV at each command. Change the address there.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`, which asks each address.
 - A TV that changes between Wi-Fi and a cable often gets another address too. Setup still recognises it, by the Wi-Fi's MAC address it gives, and asks whether it's yours. From then on Rimokon follows it from the one to the other.
 - Two limits: this computer can't tell your TV from a device that took its MAC address too, or from one behind the same Wi-Fi extender, unless that says it's another TV. Such a device gets the token.
@@ -449,7 +449,6 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 **Android TV:** the TV is known by the key of its certificate. Rimokon saves that key's fingerprint when it pairs with the TV, or at the first command that reaches the TV at its saved address. If nothing takes the connection there, or a TV with another MAC address does, Rimokon sends one search for Android TVs to the local network, for at most 2 seconds. It uses and saves a new address only when the TV there proves that it has the same key. Another TV gets neither this computer's certificate nor a command. One limit: at the saved address, a TV with another key is still used when the MAC address in its certificate is the saved one, or when there's none to compare, as an update may have given your TV a new key.
 
 - `rimokon status` never searches, no command does with discovery disabled, and an address in `ANDROIDTV_HOST` is never left for another.
-- Rimokon can't save the new address in a read-only config that has the old one, as with home-manager. It then searches at each command, until you change the address there.
 - A TV paired before this can only be followed once a command has reached it at its old address. If its address has changed already, run `rimokon setup`.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`.
 - A factory reset may give the TV a new key. At its saved address it says that it doesn't know this computer any more: pair it again. If its address changes too, run `rimokon setup`.
@@ -474,6 +473,11 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 - A receiver that went from Wi-Fi to a cable, or back, has another MAC address. At its saved address Rimokon then says that another device answers: run `rimokon setup`, which asks whether it's that speaker from now on. At a new address it's set up as a new speaker, as nothing tells that it's the old one.
 - A receiver that doesn't answer searches can't be found at a new address. Run `rimokon setup <ip>`, or change `host` in the config.
 - When the MAC address isn't known (the receiver is behind a router, say), the saved address is used as it is.
+
+**With a config that Rimokon can't change**, as when home-manager writes it, the new address goes into a file of Rimokon's own, `~/.local/state/rimokon/learned`, together with the old one that it stands for. Only the first command searches. Every later one goes straight to the new address, and so do status, schedules, casting, the remotes and the phone page. `rimokon tvs` and `rimokon speakers` show that address. `rimokon doctor` names it, and `rimokon setup` ends with the lines to put into your config.
+
+- Your config comes first. What Rimokon remembers stops counting once you change the address there, rename the device or take it out.
+- Another device at the new address gets no more than one at a saved address does. When the device moves again, or goes back to the address in your config, the next command finds it there.
 
 ### Finding a DLNA player
 
@@ -716,7 +720,7 @@ What the TV is asked for depends on the service and on the TV. **No saved title 
 
 ### Volume limits and app startup levels
 
-Rimokon can keep the volume down at night. Set the loudest volume for a TV or speaker between two times, and every command, scene and remote of Rimokon's keeps to it: a request for more is refused, with the highest level allowed. You can also give an app the volume it starts with. [How to set them](configuration.md#volume-limits).
+Rimokon can keep the volume down at night. Set the loudest volume for a TV or speaker between two times, and every command, scene and remote of Rimokon's keeps to it: a request for more is refused, with the highest level allowed. You can also give an app the volume it starts with. Where that volume can't be set, the app opens with the volume as it is, and Rimokon tells you. [How to set them](configuration.md#volume-limits).
 
 On Android TV and HDMI-CEC you may hear a brief dip before a rise during quiet hours. Rimokon measures a step by turning down first. The limit depends on equal, constant steps and reliable readings. If it reaches zero it stays there: set a level once by hand or remove the limit for this device.
 

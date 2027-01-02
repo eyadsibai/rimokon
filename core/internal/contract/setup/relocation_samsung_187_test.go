@@ -148,10 +148,9 @@ func TestRelocation187AnAddressGivenIsntLeft(t *testing.T) {
 	}
 }
 
-// A volume limit for the TV goes with it to its new address, also when that can't be saved: with a
-// read-only config the settings still have the old one, so only the driver's word that it's the TV
-// named den (ConfirmedName) has the limit apply. A level within the limit shows that the TV was
-// reached there at all.
+// A volume limit for the TV goes with it to its new address: in the command that finds it there, whose settings still
+// have the old one, so that only the driver's word that it's the TV named den (ConfirmedName) has the limit apply, and
+// in the next one. A level within the limit shows that the TV was reached there at all.
 func TestRelocation187TheLimitGoesWithTheSamsung(t *testing.T) {
 	const limits = `[volume_limits]
 timezone = "UTC"
@@ -175,16 +174,13 @@ quiet_hours = [{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}
 				level string
 				code  int
 				says  string
-			}{{"15", 0, ""}, {"30", 1, "volume limit is 20 right now"}} {
+			}{{"30", 1, "volume limit is 20 right now"}, {"15", 0, ""}, {"30", 1, "volume limit is 20 right now"}} {
 				r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{moved()}, "-t", "den", "vol", tc.level)
 				if r.Code != tc.code || !strings.Contains(r.Err, tc.says) || tc.says == "" && r.Err != "" {
 					t.Errorf("vol %s: exit %d, %q, %q", tc.level, r.Code, r.Out, r.Err)
 				}
-				if asked := searches(r.Heard[samsungIP]); readOnly && len(asked) != 1 {
-					t.Errorf("vol %s: the TV heard %q", tc.level, asked)
-				}
 			}
-			if log := h.read(logFile); strings.Contains(log, "another address now; saved") == readOnly {
+			if log := h.read(logFile); strings.Count(log, "another address now; saved") != 1 {
 				t.Errorf("the log says %q", log)
 			}
 			if readOnly && h.conf() != before+limits {
