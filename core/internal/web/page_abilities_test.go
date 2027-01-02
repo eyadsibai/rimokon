@@ -73,20 +73,20 @@ console.log(JSON.stringify(out));
 	}
 	const app, cast = "the TV's app", "a cast"
 	for name, want := range map[string][]string{ // with nothing typed, with a link to a video, the line below, where the video plays
-		"lg":         {"do-search do-type do-tvsearch apps-card type-card", "do-search do-link do-link-all apps-card type-card", "", app},
+		"lg":         {"do-search do-type do-tvsearch apps-card type-card", "do-link do-link-all apps-card type-card", "", app},
 		"samsung":    {"apps-card type-card", "do-link do-link-all apps-card type-card", "Typing and search aren't available on Samsung TVs.", app},
-		"androidtv":  {"do-search do-type apps-card type-card", "do-search do-link do-link-all apps-card type-card", "", app},
-		"firetv":     {"do-search do-type apps-card type-card", "do-search do-link do-link-all apps-card type-card", "Videos can't be cast to a Fire TV; a YouTube link opens in its own app.", app},
-		"roku":       {"do-search do-type apps-card type-card", "do-search do-link do-link-all apps-card type-card", "Videos can't be cast to a Roku TV; a YouTube link opens in its own app.", app},
+		"androidtv":  {"do-search do-type apps-card type-card", "do-link do-link-all apps-card type-card", "", app},
+		"firetv":     {"do-search do-type apps-card type-card", "do-link do-link-all apps-card type-card", "Videos can't be cast to a Fire TV; a YouTube link opens in its own app.", app},
+		"roku":       {"do-search do-type apps-card type-card", "do-link do-link-all apps-card type-card", "Videos can't be cast to a Roku TV; a YouTube link opens in its own app.", app},
 		"chromecast": {"type-card", "do-link do-link-all type-card", "This TV takes casting only.", app},
 		"dlna":       {"type-card", "do-link do-link-all type-card", "This TV takes casting only.", cast},
-		"cec":        {"", "do-link", "This TV is controlled over HDMI-CEC: power, volume and the keys it accepts.", cast},
+		"cec":        {"", "", "This TV is controlled over HDMI-CEC: power, volume and the keys it accepts.", cast},
 		// one that no page knows of: by what its driver says
 		"invented": {"type-card", "do-link do-link-all type-card", "This TV takes casting only.", cast},
 
-		"a pinned page":               {"do-search do-type do-tvsearch type-card", "do-search do-link type-card", "", app},
-		"one TV":                      {"do-search do-type do-tvsearch type-card", "do-search do-link type-card", "", app},
-		"a TV on a cable and another": {"do-search do-type do-tvsearch type-card", "do-search do-link type-card", "", app},
+		"a pinned page":               {"do-search do-type do-tvsearch type-card", "do-link type-card", "", app},
+		"one TV":                      {"do-search do-type do-tvsearch type-card", "do-link type-card", "", app},
+		"a TV on a cable and another": {"do-search do-type do-tvsearch type-card", "do-link type-card", "", app},
 		"only a speaker":              {"", "do-link", "", app},
 		"no answer yet":               {"type-card", "do-link type-card", "", app},
 	} {
@@ -178,6 +178,42 @@ for (const { tv, want } of kinds) {
   assert.deepEqual(keys(), want, tv.backend + ", and an answer without the TV");
   await p.answer({ tv: kinds[0].tv, tvs });
   assert.deepEqual(keys(), kinds[0].want, "the next TV");
+}
+`)
+}
+
+// The box says what it's for, in the phone's language: words and links where the TV takes both, a link alone for a TV that types
+// nothing, and a link's sound where only speakers take one. With a link in it there are no buttons for words: "Search YouTube" would
+// only play the link, as "Play link" does.
+func TestPage_TheBoxSaysWhatItTakes(t *testing.T) {
+	kinds, err := os.ReadFile(filepath.Join("..", "cli", "testdata", "kinds", "abilities.jsonl"))
+	must(t, err)
+	runPage(t, "const kinds = ["+strings.Join(strings.Split(strings.TrimSpace(string(kinds)), "\n"), ",")+`];
+const says = {
+  en: { all: "Type, search, or paste a link", link: "Paste a link to play it", sound: "Paste a link to hear its sound" },
+  ar: { all: "اكتب، أو ابحث، أو الصق رابطًا", link: "الصق رابطًا لتشغيله", sound: "الصق رابطًا لسماع صوته" },
+};
+const speakers = [{ id: "kitchen", can_cast: true }], words = ["do-type", "do-search", "do-tvsearch"];
+for (const language of ["en", "ar"]) {
+  const p = await open("/", language, { tv: {} }), { made } = p;
+  const box = (text = "") => { made.text.value = text; made.text.hears.input(); return [made["type-card"].hidden, made.text.placeholder]; };
+  const buttons = () => [...words, "do-link", "do-link-speakers"].filter((id) => !made[id].hidden).join(" ");
+  for (const { tv, row } of kinds) {
+    const home = { tv: { ...tv, id: "den", on: true, reachable: true }, tvs: [{ id: "den", ...row }] }, nothing = tv.can_cast === false && !tv.can_type;
+    await p.answer(home);
+    assert.deepEqual(box(), [nothing, says[language][tv.can_type ? "all" : nothing ? "sound" : "link"]], tv.backend);
+    box("https://youtu.be/dQw4w9WgXcQ");
+    assert.equal(buttons(), nothing ? "" : "do-link", tv.backend + " with a link");
+    await p.answer({ ...home, speakers });
+    assert.deepEqual([made["type-card"].hidden, buttons()], [false, nothing ? "do-link-speakers" : "do-link do-link-speakers"], tv.backend + " and a speaker, with a link");
+  }
+  // Return does what the one button does: here the speaker is all that takes the link
+  p.asked.length = 0;
+  await p.answer({ tv: { ...kinds.find((k) => k.tv.backend === "cec").tv, id: "den", on: true, reachable: true }, tvs: [{ id: "den", can_cast: false }], speakers });
+  box("https://example.com/a.mp3");
+  made["type-form"].hears.submit({ preventDefault() {} });
+  await p.pass(0);
+  assert.deepEqual(p.asked.filter(([what]) => what !== "status"), [["speakers", { url: "https://example.com/a.mp3", speakers: ["kitchen"] }]]);
 }
 `)
 }

@@ -950,7 +950,6 @@ const whyNot = {
 
 // The demo stays offline: no search, and its TV takes one only while YouTube is open on it
 function showDemo(s) {
-  $("do-search").hidden = true;
   canTvSearch = canTvSearch && s.contextual?.mode === "youtube";
   syncTextButtons();
   const d = s.demo_state || {};
@@ -1093,10 +1092,11 @@ const opensApp = (t) => linkKind(t) === "youtube" && state?.tv?.can_youtube !== 
 // A link is never typed into the TV (it would land in its search history): Play link instead
 // nor searched for on the TV (a link isn't words to search: it plays)
 let canType = false, canTvSearch = false;
+let playsLinks = true;  // whether a link plays there at all
 let rooms = [], onlySpeakers = false;  // the speakers that take a cast, and whether there's no TV (showSpeakers)
 function syncTextButtons() {
   const link = isLink($("text").value);
-  $("do-link").hidden = demo || !link || onlySpeakers;
+  $("do-link").hidden = demo || !link || onlySpeakers || !playsLinks;
   $("do-link-speakers").hidden = !link || !rooms.length;
   if (!link) $("on-speakers").hidden = true;
   // A broadcast: two TVs or more that can take what's linked, on a page not pinned to one
@@ -1104,6 +1104,7 @@ function syncTextButtons() {
   $("do-link-all").hidden = $("all-note").hidden = demo || !link || takes < 2 || !!(state && state.pinned);
   $("all-note").textContent = notInStep[globalThis.navigator?.language?.split("-")[0]] || notInStep.en;
   $("do-type").hidden = !canType || link;
+  $("do-search").hidden = demo || !canType || link;
   $("do-tvsearch").hidden = !canTvSearch || link;
 }
 function showAbilities(s, speaker, apps) {
@@ -1111,11 +1112,11 @@ function showAbilities(s, speaker, apps) {
   appCount = (s.tvs || []).filter((t) => t.can_cast === false && t.can_cast_youtube).length;
   const tv = s.tv || {};
   canType = tv.can_type === true;
-  $("do-search").hidden = !canType;
   canTvSearch = tv.can_youtube_search === true;
+  playsLinks = tv.can_cast !== false || canType || !!tv.can_link;
   syncTextButtons();
   $("apps-card").hidden = speaker || !(apps.length || (s.shows || []).length);
-  $("type-card").hidden = speaker || tv.can_cast === false && !canType && !tv.can_link;   // it's for links too
+  $("type-card").hidden = speaker || !playsLinks;   // it's for links too
   // A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link by itself
   $("foot").textContent = tv.can_link ? inWords("This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.", false) :
     tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name.replace(/ TV$/, "")} TV; a YouTube link opens in its own app.` :
@@ -1148,7 +1149,7 @@ async function castLink() {
   if (demo) { toast("Links aren't available in the demo"); return; }
   const url = $("text").value.trim();
   if (!url) return;
-  if (onlySpeakers) return openSpeakers();
+  if (onlySpeakers || !playsLinks) return openSpeakers();
   $("results").hidden = true;
   const app = opensApp(url);
   // A YouTube link with no video gets its reason from the server, with nothing said first
@@ -1196,10 +1197,11 @@ function showSpeakers(s, speaker) {
   picked = picked.filter((id) => rooms.includes(id));
   if (onlySpeakers !== (speaker && rooms.length > 0)) {
     onlySpeakers = !onlySpeakers;
-    $("text").placeholder = onlySpeakers ? ROOMS.paste : "Type, search, or paste a link";
     picked = onlySpeakers && rooms.length > 1 ? rooms.filter((id) => id === s.speaker?.id) : [];
   }
   if (rooms.length) $("type-card").hidden = false;
+  if (!demo) $("text").placeholder = onlySpeakers || !playsLinks ? ROOMS.paste :
+    inWords(canType ? "Type, search, or paste a link" : "Paste a link to play it", false);
   $("do-link-speakers").textContent = rooms.length === 1 ? ROOMS.alone(plain(rooms[0])) : ROOMS.on;
   syncTextButtons();
   showRooms();
