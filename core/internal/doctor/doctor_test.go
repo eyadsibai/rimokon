@@ -17,6 +17,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // The checks of what a contract test (core/internal/contract/rimokon) can't have: files of
@@ -65,7 +66,9 @@ func newLab(t *testing.T, conf string) *lab {
 			return "", nil
 		},
 		canUse: func(string) bool { return false },
+		path:   route.To,
 	}
+	t.Cleanup(func() { route.Saved(nil) }) // the next test has other devices at these addresses
 	return l
 }
 

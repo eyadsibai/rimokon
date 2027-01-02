@@ -63,7 +63,7 @@
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#window"/></svg></span>Linux remote<span class="vh">: No</span></li>
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#shot"/></svg></span>Screenshots<span class="vh">: No</span></li>
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#playing"/></svg></span>What’s playing<span class="vh">: No</span></li>
-    <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#message"/></svg></span>Messages<span class="vh">: No</span></li>
+    <li class="a-y"><span class="cap"><svg class="i" aria-hidden="true"><use href="#message"/></svg></span>Messages<span class="vh">: Yes</span></li>
     <li class="a-n"><span class="cap"><svg class="i" aria-hidden="true"><use href="#screen"/></svg></span>Second screen<span class="vh">: No</span></li>
    </ul>
    <p class="legend" aria-hidden="true"><span class="y">Works</span><span class="p">Partly</span><span class="n">Doesn’t</span></p>
@@ -95,6 +95,7 @@
   <dl class="does">
    <div><dt><code>rimokon vol 20</code></dt><dd>On most models, while something you cast is playing. <code>rimokon mute</code> mutes it.</dd></div>
    <div><dt><code>rimokon cast movie.mkv</code></dt><dd>On most models: play files, folders and web links, with subtitles. What the TV can’t play is converted.</dd></div>
+   <div><dt><code>rimokon message &#39;Dinner is ready&#39;</code></dt><dd>On most models: fill the screen with a message, for 15 seconds or as long as <code>--for</code> says.</dd></div>
   </dl>
   <h3 id="cant">What it can’t do</h3>
   <ul class="nots">
@@ -106,8 +107,8 @@
    <li>Use the remote window on Linux.</li>
    <li>Show the TV’s screen on your computer.</li>
    <li>Say what’s playing in the TV’s own apps.</li>
-   <li>Show a short message over what’s on.</li>
    <li>Be a wireless screen for your computer.</li>
+   <li>Show a short message over what’s on.</li>
   </ul>
  </div>
 </section>
@@ -121,6 +122,8 @@
    <p>It answers only while it’s on. Some mesh and guest networks hide devices from each other. Try <code>rimokon setup &lt;address&gt;</code>, with the address in the TV’s network settings.</p>
    <h3>A video stutters or won’t play</h3>
    <p>Run <code>rimokon cast --transcode movie.mkv</code>, which converts it as it plays.</p>
+   <h3>“another device answers at the TV’s address”</h3>
+   <p>Another device has the address now, and your TV wasn’t found. Turn yours on and run <code>rimokon setup</code>.</p>
   </div>
   <div class="tell">
    <p>For anything else, <code>rimokon doctor</code> checks the whole setup and says what to fix. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/troubleshooting.md">More fixes</a></p>

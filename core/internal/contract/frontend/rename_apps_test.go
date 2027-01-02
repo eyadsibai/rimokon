@@ -36,11 +36,11 @@ func TestRimokonAppIdentityBridge(t *testing.T) {
 	}
 	for _, tc := range []struct{ lang, brand string }{{"en", "Rimokon"}, {"ar", "ريموكون"}} {
 		var translations struct {
-			Install      string `json:"panel.install"`
-			NotInstalled string `json:"panel.notInstalled"`
+			Install string `json:"panel.install"`
+			Title   string `json:"panel.title"`
 		}
 		decode(t, []byte(read(t, ".config", "omarchy", "plugins", "eyad.rimokon", "i18n", tc.lang+".json")), &translations)
-		if !strings.Contains(translations.Install, tc.brand) || !strings.Contains(translations.NotInstalled, tc.brand) {
+		if !strings.Contains(translations.Install, tc.brand) || translations.Title != tc.brand {
 			t.Errorf("%s plugin text does not use %q", tc.lang, tc.brand)
 		}
 	}

@@ -5,6 +5,7 @@ package plugin
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,15 +13,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/kindtable"
 )
 
-// What the bar's panel shows for each kind of TV, by what `status --json` says it can do (#863), and
-// as it did when it went by its brand: testdata/panel-kinds.txt was recorded then. An older Rimokon
-// says only the brand, and gets the same panel, and so does a kind whose name the panel doesn't know,
-// which can do the same. RIMOKON_GOLDEN=write records it again.
+// What the bar's panel shows for each kind of TV, by what `status --json` says it can do (#863).
+// RIMOKON_GOLDEN=write records testdata/panel-kinds.txt again.
 func TestPanel_ShowsWhatEachKindOfTVCanDo(t *testing.T) {
-	omarchyShell(t)
 	type object = map[string]any
-	kinds := []string{"lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec"}
-	table, older, unknown := kindtable.New(kinds...), kindtable.New(kinds...), kindtable.New(kinds...)
+	table := kindtable.New("lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "invented")
+	statuses, steps, kinds := map[string]string{}, []string{}, []string{}
 	lines := read(t, contract.Repo("core", "internal", "cli", "testdata", "kinds", "abilities.jsonl"))
 	for _, line := range strings.Split(strings.TrimSpace(lines), "\n") {
 		var says struct{ TV object }
@@ -28,33 +26,22 @@ func TestPanel_ShowsWhatEachKindOfTVCanDo(t *testing.T) {
 			t.Fatal(err)
 		}
 		kind := says.TV["backend"].(string)
-		if kind == "invented" { // one that takes only a cast has the same panel as DLNA's
-			says.TV["backend"], kind = "invented", "dlna"
+		for name, v := range (object{"id": "living_room", "reachable": true, "on": true, "volume": nil}) {
+			says.TV[name] = v
 		}
-		for version, to := range map[string]*kindtable.Table{"this": table, "an older": older, "a later": unknown} {
-			t.Run(says.TV["backend"].(string)+" with "+version+" Rimokon", func(t *testing.T) {
-				tv := object{"id": "living_room", "reachable": true, "on": true, "volume": nil}
-				for name, v := range says.TV {
-					if version != "an older" || name == "backend" || kind == "roku" { // no older one knew a Roku
-						tv[name] = v
-					}
-				}
-				if version == "a later" {
-					tv["backend"] = "unknown"
-				}
-				status, err := json.Marshal(object{"tv": tv, "speaker": object{}, "screen": object{}, "setup": object{"configured": true}, "scenes": []any{},
-					"tvs": []object{{"id": "living_room", "kind": tv["backend"], "current": true}}})
-				if err != nil {
-					t.Fatal(err)
-				}
-				looks, _ := usePanel(t, map[string]string{"": string(status)}, nil, "Remote (Enter)")
-				l := looks[0]
-				to.Add(kind, tv["backend"].(string), "panel", fmt.Sprintf("%d switches\nsays %q\nbuttons %q", l.Switches, l.Texts, l.Buttons))
-			})
+		status, err := json.Marshal(object{"tv": says.TV, "speaker": object{}, "screen": object{}, "setup": object{"configured": true}, "scenes": []any{},
+			"tvs": []object{{"id": "living_room", "kind": kind, "current": true}}})
+		if err != nil {
+			t.Fatal(err)
 		}
+		statuses[""], statuses["-"+kind] = string(status), string(status)
+		steps, kinds = append(steps, "home "+kind), append(kinds, kind)
 	}
-	path := contract.Repo("core", "internal", "contract", "plugin", "testdata", "panel-kinds.txt")
-	table.Hold(t, path)
-	older.Hold(t, path)
-	unknown.Hold(t, path)
+	// The bar alone, and then the panel
+	looks, _ := useDesk(t, statuses, append(append(slices.Clone(steps), "open"), steps...), "")
+	for i, kind := range kinds {
+		bar, l := looks[i+1], looks[len(kinds)+i+2]
+		table.Add(kind, kind, "panel", fmt.Sprintf("says %q\ncan press %q, and not %q\nicon %q: %s", l.Texts, l.Stops, l.Off, bar.Icon, bar.Tip))
+	}
+	table.Hold(t, contract.Repo("core", "internal", "contract", "plugin", "testdata", "panel-kinds.txt"))
 }

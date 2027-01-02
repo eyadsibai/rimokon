@@ -21,6 +21,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // house is what's set up.
@@ -316,7 +318,10 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	for _, p := range ports {
 		replies = append(replies, answered[address{host, p}])
 	}
-	identity := tvIdentity(tv.Value("mac"), replies)
+	// The MAC addresses at which the TV took its key are known as well: it has another on a cable than on Wi-Fi
+	keyFile := pair.Path(kind, name, about.Key)
+	key, _ := pair.Load(keyFile)
+	identity := tvIdentity(tv.Value("mac"), replies, pair.MACs(keyFile, key)...)
 	if is, known := device.Paired(kind, name); known {
 		// A saved key says nothing about whether the TV still accepts it, unless it was refused.
 		// Pairing to a possibly reassigned address could affect another TV.
@@ -362,8 +367,12 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 		on = on || reply.open
 	}
 	mac := config.NormMAC(tv.Value("mac")) != ""
+	away := d.away(tv, answered)
 	if !on {
 		status, detail, fix := unreachableTV(name, kind, host, mac, commonFailure(replies))
+		if away {
+			status, detail, fix = unreachableAway(tv, commonFailure(replies))
+		}
 		r.add(group, status, "answers", detail, fix+d.macMayBar(replies...))
 		return
 	}
@@ -375,9 +384,13 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	}
 	if cause := d.notReady(ctx, tv, answered); cause != device.PairUnknown {
 		detail, fix, _ := portShut(kind)
+		wakes := mac
+		if away { // not with its MAC address
+			wakes, mac = tv.Value("wake_relay") != "", true
+		}
 		if cause == device.PairStandby {
 			detail, fix = "The TV is in standby.", "turn it on"
-			if mac {
+			if wakes {
 				fix = "rimokon -t " + name + " tv on"
 			}
 		}
@@ -386,11 +399,14 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	}
 	switch identity {
 	case sameMAC:
-		r.add(group, OK, "answers", host+" accepts a TCP connection; neighbour MAC matches the saved one", "")
+		r.add(group, OK, "answers", host+" accepts a TCP connection; neighbour MAC matches one saved for it", "")
 	default:
 		r.add(group, OK, "answers", host+" accepts a TCP connection; device identity not checked", "")
 	}
-	if about.WakeOnLAN && !mac {
+	switch {
+	case about.WakeOnLAN && away:
+		checkWaking(r, tv)
+	case about.WakeOnLAN && !mac:
 		r.add(group, Warn, "can be woken", "no MAC address saved, so `rimokon tv on` can't wake it from standby",
 			"run rimokon setup while the TV is on")
 	}
@@ -404,7 +420,7 @@ func (d *Doctor) notReady(ctx context.Context, tv *config.Dict, answered map[add
 	if kind.InfoPort == 0 || !answered[address{host, kind.InfoPort}].open {
 		return device.PairUnknown
 	}
-	ctx, stop := context.WithTimeout(ctx, knock)
+	ctx, stop := route.WithTimeout(ctx, host, knock)
 	defer stop()
 	switch {
 	case d.InStandby != nil && d.InStandby(ctx, tv):
@@ -438,9 +454,9 @@ const (
 	otherMAC
 )
 
-// tvIdentity compares only MACs actually observed for connected ports. The
-// neighbour cache is evidence about the address, not proof of a TV identity.
-func tvIdentity(saved string, replies []portReply) identityEvidence {
+// tvIdentity compares only MACs actually observed for connected ports, with the saved one and the others
+// known (config.NormMAC). The neighbour cache is evidence about the address, not proof of a TV identity.
+func tvIdentity(saved string, replies []portReply, others ...string) identityEvidence {
 	known := config.NormMAC(saved)
 	if known == "" {
 		return noIdentity
@@ -448,7 +464,7 @@ func tvIdentity(saved string, replies []portReply) identityEvidence {
 	result := noIdentity
 	for _, reply := range replies {
 		if observed := config.NormMAC(reply.mac); reply.open && observed != "" {
-			if known != observed {
+			if known != observed && !slices.Contains(others, observed) {
 				return otherMAC
 			}
 			result = sameMAC
@@ -544,8 +560,11 @@ func (d *Doctor) checkSpeakers(r *Report, speakers []*config.Dict, answered map[
 		if reply := answered[address{host, p}]; reply.open {
 			r.add("speaker "+sp.Value("name"), OK, "answers", host+" ("+device.AboutSpeaker(sp.Value("kind")).Name(sp.Value("kind"))+")", "")
 		} else {
-			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer",
-				"check it's on this network; rimokon setup finds a new address"+d.macMayBar(reply))
+			fix := "check it's on this network; rimokon setup finds a new address"
+			if d.away(sp, answered) {
+				fix = "check the VPN. If the speaker's address has changed, put the new one in config.toml, as its host: Rimokon can't look for it away from home"
+			}
+			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer", fix+d.macMayBar(reply))
 		}
 	}
 }

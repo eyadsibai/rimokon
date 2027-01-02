@@ -164,6 +164,7 @@ var rows = []struct {
 	{"YouTube playback", []string{"youtube"}},
 	{"What’s playing and where", []string{"playing"}},
 	{"Cast files and web links", []string{"cast"}},
+	{"full-screen message", []string{"message"}},
 	{"See the TV’s screen on the laptop", []string{"shot"}},
 	{"The TV as a wireless screen", []string{"screen"}},
 }

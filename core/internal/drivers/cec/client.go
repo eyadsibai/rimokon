@@ -16,6 +16,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -36,7 +37,8 @@ type bus interface {
 	self(ctx context.Context) (int, error)               // our logical address, which libcec picked
 	on(ctx context.Context, tv int) error
 	standby(ctx context.Context, tv int) error
-	close()
+	usable() bool // false once a command wasn't answered: its answer would be taken for the next one's
+	closeWithin(ctx context.Context)
 }
 
 // errBusy is cectv's Busy: another command (the bar's status, the remote) has the adapter.
@@ -48,6 +50,9 @@ func lock(ctx context.Context, w waits) (unlock func(), err error) {
 	dir, err := runtime.Dir("cectv")
 	if err != nil {
 		return nil, device.Wrap(device.ErrCantDo, err.Error(), err)
+	}
+	if keypress.IsPress(ctx) {
+		defer want(dir)()
 	}
 	unlock, err = runtime.LockContext(ctx, filepath.Join(dir, "adapter.lock"), w.lock.dur())
 	if errors.Is(err, runtime.ErrBusy) {
@@ -63,6 +68,32 @@ func lock(ctx context.Context, w waits) (unlock func(), err error) {
 		return nil, device.Wrap(device.ErrCantDo, osError(err), err)
 	}
 	return unlock, nil
+}
+
+// want says that a press waits for the adapter, until done is called: a remote that only keeps it for its next
+// key lets it go then (wanted). Without a file to say it with, the press waits as other commands do.
+func want(dir string) (done func()) {
+	f, err := os.OpenFile(filepath.Join(dir, wantedFile), os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return func() {}
+	}
+	syscall.Flock(int(f.Fd()), syscall.LOCK_SH) // (several may want it)
+	return func() { f.Close() }
+}
+
+const wantedFile = "adapter.wanted"
+
+// wanted says whether a press waits for the adapter.
+func wanted() bool {
+	dir, err := runtime.Dir("cectv")
+	if err != nil {
+		return false
+	}
+	unlock, err := runtime.Lock(filepath.Join(dir, wantedFile), 0)
+	if err == nil {
+		unlock()
+	}
+	return errors.Is(err, runtime.ErrBusy)
 }
 
 // osError is how Python says an OSError ("[Errno 13] Permission denied: '...'").
@@ -244,7 +275,10 @@ type cecClient struct {
 	unlock func()
 	me     int
 	known  bool // me is known
+	owes   bool // an answer
 }
+
+func (c *cecClient) usable() bool { return !c.owes }
 
 // open starts cec-client and waits w.open for it to open the adapter.
 // One that won't start is ErrUnreachable, as an adapter that won't open is: cectv took both
@@ -358,10 +392,12 @@ func (c *cecClient) run(ctx context.Context, command string) ([]string, error) {
 		return nil, device.Wrap(device.ErrUnreachable, "cec-client stopped", err)
 	}
 	verb, _, _ := strings.Cut(strings.TrimLeft(command, " "), " ")
+	c.owes = true
 	out, err := c.answer(ctx, c.d.waits.command, verb, func(l string) bool { _, ok := selfAddress(l); return ok })
 	if err != nil {
 		return nil, err
 	}
+	c.owes = false
 	c.me, c.known = selfAddress(out[len(out)-1])
 	if isSelf {
 		return out, nil
@@ -425,15 +461,9 @@ func (c *cecClient) standby(ctx context.Context, tv int) error {
 	return err
 }
 
-// close stops cec-client as Ctrl-C does (its signal handler closes the adapter): SIGINT,
-// waits.stop, then SIGKILL. Then the adapter is let go.
-func (c *cecClient) close() {
-	c.closeWithin(context.Background())
-}
-
-// closeWithin gives an inventory only its remaining deadline to stop the
-// client. Always reap the process and release the adapter, even if it had to
-// be killed. Ordinary sessions still wait up to their usual stop grace.
+// closeWithin stops cec-client as Ctrl-C does (its signal handler closes the adapter): SIGINT,
+// waits.stop, then SIGKILL. Then the adapter is let go. SIGKILL comes sooner when ctx is done: an
+// inventory has only the rest of its time, and a key that cec-client hangs on mustn't come late.
 func (c *cecClient) closeWithin(ctx context.Context) {
 	defer c.unlock()
 	drained := make(chan struct{})

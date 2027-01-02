@@ -91,7 +91,7 @@ func TestRelocation187WrongPeerGetsNoRegistration(t *testing.T) {
 					t.Error("accepted another TV's inventory")
 				}
 			case "screen":
-				if d.lightScreen(ctx) {
+				if _, lit := d.lightScreen(ctx); lit {
 					t.Error("lit another screen")
 				}
 			case "peek":
@@ -331,7 +331,7 @@ func TestRelocation187WakeForMessage(t *testing.T) {
 		direct, search bool
 		follows        bool
 	}{
-		{"found by its name", false, true, true},
+		{"found by a search", false, true, true},
 		{"the exact address only", true, true, false},
 		{"discovery off", false, false, false},
 	} {
@@ -355,11 +355,14 @@ func TestRelocation187WakeForMessage(t *testing.T) {
 			wakeEvery, messageSettle = 10*time.Millisecond, 10*time.Millisecond
 			knock = func(host string) bool { return discover.Knock(host, "3001", time.Second) }
 			var on atomic.Bool
-			lookUp = func(string) string { // every LG answers to the same name
-				if on.Load() {
+			search = func(ctx context.Context, is func(context.Context, string) bool) string {
+				if is(ctx, other.Host()) {
+					return other.Host()
+				}
+				if on.Load() && is(ctx, right.Host()) {
 					return right.Host()
 				}
-				return other.Host()
+				return ""
 			}
 			s, err := d.Connect(t.Context(), device.PairIfNeeded)
 			if err != nil {
@@ -367,7 +370,7 @@ func TestRelocation187WakeForMessage(t *testing.T) {
 			}
 			s.Close()
 			d.conf.host = other.Host()
-			if tc.search { // the lookup, the neighbours and the wake packet are all stood in for above
+			if tc.search { // the search, the neighbours and the wake packet are all stood in for above
 				t.Setenv("BEAM_NO_DISCOVERY", "0")
 			}
 			right.Set(map[string]any{"power": "off"})

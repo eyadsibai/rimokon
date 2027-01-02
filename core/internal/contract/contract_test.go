@@ -400,7 +400,6 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 	}
 	env := func(kv string) func(h *Home) *Home { return func(h *Home) *Home { return h.With(kv) } }
 	stdin := func(text string) func(h *Home) *Home { return func(h *Home) *Home { return h.Input(text) } }
-	const clip = "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41\x00\x9f:: 192.0.2.7\x00"
 	file := func(name, text string) func(h *Home) *Home {
 		return func(h *Home) *Home {
 			h.must(os.MkdirAll(filepath.Dir(h.Path(name)), 0o700))
@@ -412,12 +411,15 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		give func(h *Home) *Home
 		ok   bool
 	}{
+		"a video's bytes":                        {file("run/cast/message.mp4", "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41 :: "), true},
+		"an image's bytes":                       {file("run/cast/page.png", "\x89PNG\r\n\x1a\n :: "), true},
+		"a text with a video's name":             {file("run/cast/message.mp4", "ftypisom :: "), false},
 		"a speaker's bare address is a name":     {config("BEAM_SPEAKER_den=arc\n"), false},
 		"discovery put back":                     {config("BEAM_NO_DISCOVERY=0\n"), false},
 		"discovery no longer off":                {config("A=1; unset A BEAM_NO_DISCOVERY\n"), false},
 		"discovery not exported":                 {config("export -n BEAM_NO_DISCOVERY\n"), false},
 		"another PATH, learned":                  {file("state/beam/learned", "export PATH=/usr/bin\n"), false},
-		"an address, learned after a clip":       {file("state/beam/learned", clip+"\nBEAM_SPEAKER_den=arc\n"), false},
+		"an address after a video's bytes":       {file("state/beam/learned", "\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isommp41\nBEAM_SPEAKER_den=arc\n"), false},
 		"after a comment's \\":                   {config("#\\\nBEAM_SPEAKER_den=arc\n"), false},
 		"auto, which isn't a host":               {config("BEAM_TV_den=\"lg auto\"\n"), false},
 		"a device for an LG":                     {env("LGTV_HOST=/dev/cec0"), false},
@@ -478,7 +480,6 @@ func TestAHostAsBeamFindsIt(t *testing.T) {
 		"state on loopback":                {file("state/beam/tvs.json", `{"host": "127.0.0.1", "ip": null, "address": ""}`), true},
 		"what is typed, harmlessly":        {stdin("key up\ntext hello\nden\n5\n127.0.0.1\nhttps://example.com/a.mp4\n"), true},
 		"half of an address":               {stdin("127.0.0."), true},
-		"a clip, in which anything stands": {file("run/cast/page.mp4", clip), true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := c.give(New(t))

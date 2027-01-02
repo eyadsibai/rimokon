@@ -174,14 +174,26 @@ type Identifier interface {
 	Identity(ctx context.Context) string
 }
 
-// Recogniser is a Driver for a kind of TV that isn't paired, and tells its TV by an id it gives. Setup, where
-// the user has said that it's the TV, has Learn save who is at its address, and asks with Is whether what it
-// found at an address is the one saved, and whether that can be told. Anything can give an id, so it asks with
-// SameCard, after that, whether the MAC address is the same too.
+// Recogniser is a Driver that tells its TV by an id it gives. Setup asks with Is whether what it found at an
+// address is the one saved, and whether that can be told. Anything can give an id, so it asks with SameCard,
+// after that, whether the MAC address is the TV's too.
 type Recogniser interface {
-	Learn(ctx context.Context)
 	Is(ctx context.Context, host string) (same, told bool)
 	SameCard(host string) (same, told bool)
+}
+
+// Learner is a Driver for a kind of TV that isn't paired. Setup, where the user has said that it's the TV, has
+// Learn save who is at its address.
+type Learner interface {
+	Learn(ctx context.Context)
+}
+
+// MACKeeper is a Driver that shows the TV's key only at the MAC addresses known for the TV, which has another on
+// a cable than on Wi-Fi. NewMAC says whether the key stays here at this one. KeepMAC has it shown there from now
+// on: setup does that once the user has said that it's the TV.
+type MACKeeper interface {
+	NewMAC(mac string) bool
+	KeepMAC(mac string) error
 }
 
 // KeyHolder is a Driver that can hold a key down until the duration elapses or
@@ -189,6 +201,20 @@ type Recogniser interface {
 type KeyHolder interface {
 	HoldKey(ctx context.Context, key Key, duration time.Duration) error
 }
+
+// Talker is a Driver whose TV can listen to what's said to this computer, as it does to the
+// microphone in its own remote.
+type Talker interface {
+	// Talk has the TV listen to sound as it comes, and then do what it heard once sound is closed.
+	// Sound is 16-bit samples, the low byte first, of one channel, VoiceRate a second. The TV isn't
+	// asked before the first of it has come. listening is called once the TV listens. Talk returns
+	// early, with nil, when the TV has heard enough; whoever makes the sound must not wait for it to
+	// be taken. A TV that doesn't offer this is ErrUnsupported.
+	Talk(ctx context.Context, sound <-chan []byte, listening func()) error
+}
+
+// VoiceRate is how many samples a second a Talker takes.
+const VoiceRate = 8000
 
 // LongPresser is a Session that can keep a key down on its TV for as long as it's down in a remote (Samsung): the
 // TV then repeats it by itself, or does what it does at a long press. Rimokon's own pipe (cli/pipe.go) names
@@ -286,11 +312,24 @@ type StatusConnector interface {
 
 // Idler is a Session that holds what only one command may use at a time (HDMI-CEC's
 // adapter) while it's open: beam's pipe lets it go (Release) once it has been unused for
-// IdleAfter, so other commands (the bar's status) get it between bursts of keys. The
-// session's next call takes it again.
+// IdleAfter, so other commands (the bar's status) get it between bursts of keys. A press can't
+// wait that long: it gets it at once (Wanted). The session's next call takes it again.
 type Idler interface {
 	IdleAfter() time.Duration
+	Wanted() bool // another command waits for it, for a press
 	Release()
+}
+
+// IdleCheck is how often whoever has an Idler that's open asks LetGo.
+const IdleCheck = 100 * time.Millisecond
+
+// LetGo releases what s holds if that's been unused for its IdleAfter, or if it's wanted. It says whether it did.
+func LetGo(s Idler, used time.Time) bool {
+	if time.Since(used) < s.IdleAfter() && !s.Wanted() {
+		return false
+	}
+	s.Release()
+	return true
 }
 
 // SettingsWarner is a Session that keeps its volume limits while config.toml can't be read: beam's
@@ -507,8 +546,9 @@ type Keyboarder interface {
 
 // GridTyper is a Session that types on the letter grid an app draws for its search (Plex,
 // Prime Video, ...), which takes only arrow keys: beam gridtype. With replace, it clears
-// the search box first. An app on screen whose grid it doesn't know, or a grid not on the
-// screen, is an error saying so.
+// the search box first. An app on screen whose grid it doesn't know, a grid that isn't on the
+// screen or has changed, letters that don't show in the search box, and ones that the grid
+// doesn't have are errors saying so.
 type GridTyper interface {
 	GridType(ctx context.Context, text string, replace bool) error
 }
@@ -609,12 +649,15 @@ type Events interface {
 	Subscribe(ctx context.Context) (<-chan Event, error)
 }
 
-// Playing is what an app on the TV plays.
+// Playing is what an app on the TV plays. Its Position is NoPlace, or below that, when the app doesn't say
+// where it is.
 type Playing struct {
 	App, ID, Title, Channel, State string
 	Package                        string // the app's id on the TV
 	Position, Duration             time.Duration
 }
+
+const NoPlace = -time.Second
 
 // PlayingJSON is p as beam's JSON gives what plays (beam tv playing --json, and the pipe's
 // playing), null for nothing.
@@ -622,13 +665,21 @@ func PlayingJSON(p *Playing) any {
 	if p == nil {
 		return nil
 	}
-	secs := func(d time.Duration) py.Number { return py.Number(fmt.Sprint(int64(d / time.Second))) }
+	secs := func(d time.Duration) any {
+		if d <= NoPlace {
+			return nil
+		}
+		return py.Number(fmt.Sprint(int64(d / time.Second)))
+	}
 	return py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
 		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration))
 }
 
-// Clock is a time in what plays, as the remotes show it: 1:02:03, or 4:05.
+// Clock is a time in what plays, as the remotes show it: 1:02:03, or 4:05. NoPlace is "?".
 func Clock(d time.Duration) string {
+	if d <= NoPlace {
+		return "?"
+	}
 	s := int64(d / time.Second)
 	if h := s / 3600; h > 0 {
 		return fmt.Sprintf("%d:%02d:%02d", h, s/60%60, s%60)

@@ -30,6 +30,15 @@ func Set(fd uintptr, t *syscall.Termios) error {
 	return nil
 }
 
+// DropInput forgets what's been typed or pasted in the terminal fd and not read yet.
+func DropInput(fd uintptr) error {
+	what := int32(syscall.TCIFLUSH)
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, fd, syscall.TIOCFLUSH, uintptr(unsafe.Pointer(&what))); e != 0 {
+		return e
+	}
+	return nil
+}
+
 // selectRead is select(2) on the fds in r, for reading.
 func selectRead(nfd int, r *syscall.FdSet, tv *syscall.Timeval) error {
 	return syscall.Select(nfd, r, nil, nil, tv)

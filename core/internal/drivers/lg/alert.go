@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -35,7 +36,7 @@ func (d *Driver) Alert(ctx context.Context, msg, label string, duration time.Dur
 		payload := map[string]any{"message": msg, "buttons": []any{map[string]string{"label": label}}}
 		// Once sent, learn the ID even if cancelled, so we can close it.
 		// The request itself is still bounded by the ordinary RPC deadline.
-		createCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		createCtx, cancel := route.WithTimeout(context.WithoutCancel(ctx), tv.host, 5*time.Second)
 		reply, err := tv.callWithin(createCtx, "ssap://system.notifications/createAlert", payload, 5*time.Second)
 		cancel()
 		if err != nil {
@@ -65,12 +66,13 @@ func (d *Driver) Alert(ctx context.Context, msg, label string, duration time.Dur
 		// Never retry with another address, pair, or press a remote key if
 		// the connection has gone. An uncertain close is reported as such.
 		wait := 5 * time.Second
+		limit := route.Wait(tv.host, wait)
 		if ctx.Err() != nil {
 			// MCP's subprocess stops after three seconds of grace.
-			wait = 2 * time.Second
+			wait, limit = 2*time.Second, 2*time.Second
 		}
 		// The real LG says returnValue true too when the viewer has closed the window already (#771).
-		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), wait)
+		closeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), limit)
 		defer cancel()
 		closed, err := tv.callWithin(closeCtx, "ssap://system.notifications/closeAlert", map[string]string{"alertId": id}, wait)
 		if err != nil || closed.Get("returnValue") != true || closed.Has("alertId") && closed.Get("alertId") != id {

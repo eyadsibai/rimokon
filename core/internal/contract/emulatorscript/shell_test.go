@@ -81,6 +81,12 @@ func (f *shellFixture) fake(path, body string) {
 	f.write(path, "#!"+f.bash+"\n"+body+"\n", 0o700)
 }
 
+// computer is what uname says this computer is.
+func (f *shellFixture) computer(system, machine string) {
+	f.t.Helper()
+	f.fake(f.bin+"/uname", `[ "$1" = -m ] && echo `+machine+` || echo `+system)
+}
+
 func (f *shellFixture) read(path string) string {
 	f.t.Helper()
 	b, err := os.ReadFile(path)

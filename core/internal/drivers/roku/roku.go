@@ -2,6 +2,7 @@
 package roku
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"encoding/xml"
@@ -22,9 +23,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rokuecp"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -42,28 +45,46 @@ const (
 func newHTTPClient(dial func(context.Context, string, string) (net.Conn, error)) *http.Client {
 	var mu sync.Mutex
 	var pinned string
+	connect := func(ctx context.Context, network, address string) (net.Conn, error) {
+		// A connection that a dropped key no longer waits for is still being made: it mustn't hold up the next key's
+		mu.Lock()
+		address = cmp.Or(pinned, address)
+		mu.Unlock()
+		conn, err := dial(ctx, network, address)
+		if err != nil {
+			return nil, err
+		}
+		at := conn.RemoteAddr().String()
+		mu.Lock()
+		pinned = cmp.Or(pinned, at)
+		same := pinned == at
+		mu.Unlock()
+		if same && ctx.Value(acts{}) != nil {
+			err = keypress.Once(ctx, conn)
+		}
+		if !same || err != nil {
+			conn.Close()
+			return nil, cmp.Or(err, errElsewhere)
+		}
+		return conn, nil
+	}
 	return &http.Client{
 		Timeout:       requestTimeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 		Transport: &http.Transport{
-			DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-				mu.Lock()
-				defer mu.Unlock()
-				if pinned != "" {
-					address = pinned
-				}
-				conn, err := dial(ctx, network, address)
-				if err == nil {
-					pinned = conn.RemoteAddr().String()
-				}
-				return conn, err
-			},
+			DialContext:            connect,
 			DisableKeepAlives:      true,
 			DisableCompression:     true,
 			MaxResponseHeaderBytes: 64 << 10,
 		},
 	}
 }
+
+// acts is in the context of a request that does something on the TV. Its connection is made first, and only then is
+// the key that it's for asked whether it's too late (keypress).
+type acts struct{}
+
+var errElsewhere = errors.New("the name leads to another address now")
 
 type Driver struct {
 	cfg   device.Config
@@ -127,10 +148,20 @@ func (d *Driver) endpointAt(host string) (*session, error) {
 		}
 		return conn, err
 	})
+	s.client.Timeout = route.Wait(host, requestTimeout)
 	return s, nil
 }
 
+// errNotThere is under what request says of a 404: the Roku doesn't have what was asked for.
+var errNotThere = errors.New("not there")
+
 func (s *session) request(ctx context.Context, method, path string, query url.Values, target any) error {
+	// What a press of a key asks or does (a POST) ends as soon as that's too late, and never comes afterwards
+	ctx, cancel := keypress.Until(ctx)
+	defer cancel()
+	if method == http.MethodPost {
+		ctx = context.WithValue(ctx, acts{}, true)
+	}
 	link := s.base + path
 	if len(query) > 0 {
 		link += "?" + query.Encode()
@@ -141,31 +172,44 @@ func (s *session) request(ctx context.Context, method, path string, query url.Va
 	}
 	resp, err := s.client.Do(req)
 	if err != nil {
-		if ctx.Err() != nil {
-			return ctx.Err()
+		if why := cutOff(ctx, err); why != nil {
+			return why
 		}
 		// A transport error can contain the full URL (literal text or video
 		// IDs) or part of a malformed device reply. Keep the safe failure kind.
-		return device.Errorf(device.ErrUnreachable, "the Roku at "+s.host+" didn't answer")
+		return device.Wrap(device.ErrUnreachable, route.Lost(s.host, "the Roku at "+s.host+" didn't answer"), keypress.ErrLost)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode == http.StatusForbidden {
 		return device.Errorf(device.ErrRefused, ControlHelp)
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return device.Errorf(device.ErrRefused, fmt.Sprintf("the Roku refused the request (HTTP %d)", resp.StatusCode))
+		var why error
+		if resp.StatusCode == http.StatusNotFound {
+			why = errNotThere
+		}
+		return device.Wrap(device.ErrRefused, fmt.Sprintf("the Roku refused the request (HTTP %d)", resp.StatusCode), why)
 	}
 	if target == nil {
 		return nil
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxReply+1))
-	if ctx.Err() != nil {
-		return ctx.Err()
+	if why := cutOff(ctx, err); why != nil {
+		return why
 	}
 	if err != nil || len(body) > maxReply || xml.Unmarshal(body, target) != nil {
 		return device.Errorf(device.ErrBadReply, "the Roku sent an invalid reply")
 	}
 	return nil
+}
+
+// cutOff is why a request that ended with err was given up, when it was: its press was too late, or nobody waits for
+// it any more.
+func cutOff(ctx context.Context, err error) error {
+	if errors.Is(err, keypress.ErrLate) || errors.Is(context.Cause(ctx), keypress.ErrLate) {
+		return keypress.ErrLate
+	}
+	return ctx.Err()
 }
 
 func (s *session) readReceiver(ctx context.Context) (rokuecp.Info, error) {
@@ -354,6 +398,9 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	// must never turn into a broadcast to a possibly unrelated receiver.
 	if !errors.Is(err, device.ErrUnreachable) || ctx.Err() != nil || d.elsewhere() {
 		return "", err
+	}
+	if route.Remote(d.cfg.Host) {
+		return "", route.ErrWake
 	}
 	mac := rokuecp.ValidMAC(d.cfg.Field("mac"))
 	if mac == "" {

@@ -5,7 +5,8 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-shots}
 mkdir -p "$out" ~/.local/bin /tmp/beamshots
-cp "$here/beam" "$here/cast" ~/.local/bin/
+cp "$here/cast" ~/.local/bin/
+cp "$here/beam" ~/.local/bin/rimokon
 swiftc -O -o /tmp/shots "$here/shots.swift"
 /tmp/shots thumbs /tmp/beamshots
 defaults write -g AppleInterfaceStyle Dark   # the screenshots in dark mode
@@ -22,6 +23,35 @@ id=$(wid ""); [[ -n $id ]] && screencapture -x -o -l"$id" "$out/panel.png"
 screencapture -x "$out/screen-panel.png"
 click_icon; sleep 1
 
+# press NAME: a button of the remote, by its name or by its tip
+press() {
+  osascript - "$1" <<'END'
+on run {wanted}
+  tell application "System Events" to tell (first process whose bundle identifier is "tv.beam.Beam")
+    set seen to ""
+    repeat with part in (entire contents of window "Rimokon remote")
+      try
+        set itsRole to role of part
+        -- By its role too: a plain group is described as "group", and AppleScript ignores case
+        if itsRole is "AXButton" or itsRole is "AXCheckBox" then
+          set itsWords to {name of part, description of part}
+          try
+            set end of itsWords to help of part
+          end try
+          if itsWords contains wanted then
+            click part
+            return "pressed " & wanted
+          end if
+          set seen to seen & linefeed & itsRole & " " & itsWords
+        end if
+      end try
+    end repeat
+    return "no " & wanted & " button among these:" & seen
+  end tell
+end run
+END
+}
+
 # The remote, as what's on the TV and what's cast change: it asks every 5 seconds
 echo none > /tmp/beamshots/cast
 open rimokon://remote; sleep 4
@@ -33,8 +63,21 @@ echo youtube > /tmp/beamshots/on; sleep 7; remote remote-youtube
 echo input > /tmp/beamshots/on; sleep 7; remote remote-input
 rm /tmp/beamshots/on /tmp/beamshots/cast; sleep 7; remote remote-cast
 echo elsewhere > /tmp/beamshots/cast; sleep 3; remote remote-cast-elsewhere
-rm /tmp/beamshots/cast
-open beam://cast; sleep 5
+rm /tmp/beamshots/cast; sleep 3
+press "Forward 10 seconds"; sleep 1
+[[ $(cat /tmp/beamshots/sought 2>/dev/null) == +10 ]] || echo "Forward 10 seconds asked for no jump"
+press Queue; sleep 5
+[[ -n $(wid "Cast") ]] || { echo "Queue opened no Cast window"; open rimokon://cast; sleep 5; }
 id=$(wid "Cast"); [[ -n $id ]] && screencapture -x -l"$id" "$out/cast.png"
 screencapture -x "$out/screen.png"
+
+# A home with speakers alone: its remote, and who plays along
+osascript -e 'tell application id "tv.beam.Beam" to quit'; sleep 2
+touch /tmp/beamshots/speakers
+open "$(dirname "$here")/build/Rimokon.app"; sleep 6
+open rimokon://remote; sleep 4
+remote remote-speaker
+press Group; sleep 2; remote remote-speaker-group
+cmp -s "$out/remote-speaker.png" "$out/remote-speaker-group.png" && echo "remote-speaker-group.png shows no group"
+rm /tmp/beamshots/speakers
 ls -la "$out"

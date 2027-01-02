@@ -3,6 +3,7 @@ package denonavr
 import (
 	"context"
 	"errors"
+	"net"
 	"slices"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -22,12 +23,12 @@ var sorts = []string{"MOVIE", "MUSIC", "GAME", "AUTO", "STANDARD", "DOLBY DIGITA
 
 // ValidMode says whether MS takes the mode.
 func ValidMode(name string) bool {
-	_, ok := device.ModeNamed(name, modes)
-	return ok
+	_, err := device.ModeNamed(name, modes)
+	return err == nil
 }
 
 func (s *Speaker) SoundModes(context.Context) (device.SoundModes, error) {
-	return device.SoundModes{Names: device.ModeNames(modes)}, nil
+	return device.SoundModes{IDs: modes}, nil
 }
 
 func (s *Speaker) SoundMode(ctx context.Context) (now string, err error) {
@@ -35,13 +36,13 @@ func (s *Speaker) SoundMode(ctx context.Context) (now string, err error) {
 		now, err = c.query("MS", validLabel)
 		return err
 	})
-	return device.ModeName(now), err
+	return now, err
 }
 
 func (s *Speaker) SetSoundMode(ctx context.Context, name string) (now string, err error) {
-	mode, ok := device.ModeNamed(name, modes)
-	if !ok {
-		return "", device.Errorf(device.ErrNoSuchMode, "no such sound mode")
+	mode, err := device.ModeNamed(name, modes)
+	if err != nil {
+		return "", err
 	}
 	is := func(says string) bool { return says == mode || says == "DSD "+mode } // DIRECT's, page 9
 	sort := slices.Contains(sorts, mode)
@@ -65,5 +66,20 @@ func (s *Speaker) SetSoundMode(ctx context.Context, name string) (now string, er
 	if !sort && err == nil {
 		now = mode
 	}
-	return device.ModeName(now), err
+	return now, err
+}
+
+// IP Control gives no serial number. Report the address
+// of the receiver that answered.
+func (s *Speaker) ActivityPeer(ctx context.Context) (string, error) {
+	var host string
+	err := s.withConn(ctx, func(c *connection) error {
+		if _, err := c.query("MS", validLabel); err != nil {
+			return err
+		}
+		var err error
+		host, _, err = net.SplitHostPort(c.raw.RemoteAddr().String())
+		return err
+	})
+	return host, err
 }

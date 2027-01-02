@@ -26,6 +26,9 @@
 //     SSAP is "running" with an empty <additionalData> until a DIAL POST, which re-attaches it
 //     and names its screen; and what DIAL launched, SSAP's system.launcher/close is refused
 //     with "403 access denied", while DIAL's DELETE stops it;
+//   - YouTube's lounge on 1817 (lounge.go), which is how a remote tells that app what to play, and
+//     the app asking who's watching first;
+//   - Plex's search (lettergrid.go), whose keyboard only the arrows and OK reach, on its screenshots;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
 //   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
 //     SSDP answers for it, and its description and SOAP control on 1817. Play fetches the
@@ -112,6 +115,8 @@ type Options struct {
 	ExtraInput      [2]string     // one more input, by its ID and label
 	HomeDashboard   bool          // the launcher lists Home Dashboard, but not the Home screen
 	WOL             bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
+	// Late is how long it takes to answer a search (simkit.SSDP).
+	Late time.Duration
 	// LoadTransition is what the renderer says while it loads a video it's told to play from its
 	// beginning, as a real LG does (#606, #629). RealLoad is the real TV's; the zero value plays
 	// at once.
@@ -335,6 +340,8 @@ type State struct {
 	MuteDelay        MuteDelay              `json:"mute_delay"`
 	QuickStart       bool                   `json:"quick_start"`
 	MoonlightInstall *MoonlightInstallState `json:"moonlight_install,omitempty"`
+	Lounge           *LoungeState           `json:"lounge,omitempty"`      // nil until it's used
+	LetterGrid       *LetterGrid            `json:"letter_grid,omitempty"` // Plex's search, nil when it isn't open
 	DevMode          DevModeState           `json:"devmode"`
 	DLNA             *DLNAState             `json:"dlna"` // nil without Options.DLNA
 }
@@ -420,6 +427,7 @@ type Sim struct {
 	searched     bool // YouTubeSearch is one, though it may be ""
 	fresh        bool // YouTube's current run began with a DIAL launch
 	keys         map[string]bool
+	lounge       lounge
 	muting       int // counts what setMutes on their way are dropped by
 	// muteDue is when the last setMute to land was due: one due before it lands too late, as
 	// though in its place, and changes nothing (timers due close together fire in any order)
@@ -443,6 +451,7 @@ type Sim struct {
 type settings struct {
 	errors         *py.Object // State.Errors, in the order they were given
 	screen         string     // the image on screen
+	removed        string     // the launcher's app that the owner deleted
 	name, model    string
 	devToken       string
 	devInstallMode string
@@ -450,6 +459,7 @@ type settings struct {
 	buttonDelay    Seconds // how long a button on the pointer socket takes to be pressed
 	// how long an ask for the app on screen takes to be answered
 	foregroundDelay       Seconds
+	keyboardDelay         Seconds // and a subscription to whether its own keyboard is open
 	allowSoundShareClose  bool
 	ignoreSoundShareClose bool
 	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
@@ -582,6 +592,7 @@ func (s *Sim) listen() error {
 			simkit.Route{Methods: "POST", Path: "/_sim/devmode-ssh", Handle: s.devmodeSSH},
 			simkit.Route{Methods: "GET", Path: "/secure/CheckDevModeSession.dev", Handle: s.devMode(false)},
 			simkit.Route{Methods: "GET", Path: "/secure/ResetDevModeSession.dev", Handle: s.devMode(true)})
+		routes = append(routes, s.loungeRoutes()...)
 		routes = append(routes, simkit.ControlRoutes(s.stateJSON, s.set)...)
 	}
 	s.control.Serve(control, nil, routes)
@@ -603,6 +614,7 @@ func (s *Sim) listen() error {
 			return s.rendererReady()
 		}
 	}
+	s.ssdp.Late = opts.Late
 	s.ssdp.Serve("WebOS/4.1.0 UPnP/1.0 webOSTV/1.0", answers...)
 	return nil
 }
@@ -833,6 +845,8 @@ func (s *Sim) state() State {
 		copy := *st.MoonlightInstall
 		st.MoonlightInstall = &copy
 	}
+	st.Lounge = st.Lounge.clone()
+	st.LetterGrid = st.LetterGrid.clone()
 	st.Paired = len(s.keys)
 	st.Keys, st.Pointer, st.Toasts = slices.Clone(st.Keys), slices.Clone(st.Pointer), slices.Clone(st.Toasts)
 	st.Alerts = slices.Clone(st.Alerts)
@@ -884,10 +898,11 @@ func (s *Sim) clear() {
 	s.st.Shots, s.st.Fetches, s.st.Stalled = 0, 0, 0
 	clear(s.running)
 	s.running[s.st.App] = true
-	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay = 0, 0, 0
+	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay, s.more.keyboardDelay = 0, 0, 0, 0
 	s.more.leaveOnceSeen = [2]string{}
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
+	s.st.Lounge, s.lounge.offline = nil, false
 	s.st.DevMode, s.more.devEcho = DevModeState{}, false
 	if st := s.st.MoonlightInstall; st != nil {
 		// The recording is cleared. The staged file and installed apps remain.
@@ -902,6 +917,7 @@ func (s *Sim) clear() {
 func (s *Sim) forgetYouTube() {
 	s.st.YouTubeSearch, s.searched = "", false
 	s.st.DIAL.Started, s.st.DIAL.Screen, s.fresh = false, "", false
+	s.leaveLounge()
 }
 
 func checkPairing(v string) error {
@@ -925,12 +941,16 @@ func checkPairing(v string) error {
 //     ["<uri>"]: they get no answer at all, as from a TV too busy to reply;
 //   - "stall_handshakes": N: the next N WebSocket handshakes (SSAP or the pointer socket) are
 //     taken but never answered, as a real TV now and then drops one;
+//   - "removed": "<app>": an app of the launcher that the owner deleted: no list has it, and a
+//     launch of it is refused as an unknown one's is ("": none is);
 //   - "launch_delay": secs: an app that isn't running comes on screen that long after its launch
 //     is answered, as a slow-starting app does;
 //   - "button_delay": secs: a button on the pointer socket is pressed that long after it comes,
 //     so what's sent over SSAP after it may land first;
 //   - "foreground_delay": secs: an ask for the app on screen is answered that long after it
 //     comes, with the app on screen then;
+//   - "keyboard_delay": secs: whether its own keyboard is open is first told that long after a program asks to
+//     hear of it. Nothing else waits for that;
 //   - "leave_once_seen": {"<app>": "<other app>"}: once an answer to that ask has named the
 //     first app on screen, the other comes on, as a viewer switching apps would (once);
 //   - "mute_delay": secs, or {"on": secs, "off": secs}: setMute answers at once but takes effect
@@ -944,6 +964,17 @@ func checkPairing(v string) error {
 //   - "dial_errors": N: the next N DIAL requests answer 503; "dial_garbled": N: they get a reply
 //     that isn't HTTP; "standby_dial": false: in Quick Start+ standby DIAL's connections are
 //     dropped, while SSAP answers;
+//   - "youtube_picker": ["RIGHT", "ENTER"]: YouTube asks who's watching until these keys are pressed
+//     one after the other, and its lounge says nothing of what plays until then (lounge.go); []: an
+//     account was chosen some other way;
+//   - "youtube_online": false: the TV's YouTube app can't reach YouTube, so the lounge doesn't know it,
+//     and the links to it are gone;
+//   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
+//     a client do, and aren't among State's keys;
+//   - "letter_grid": {}: Plex has its search open, as it was on a real LG, while it's the app on screen;
+//     {"rows": ["qwerty", ...], "at": [90, 120], "pitch": 40}: with other keys, or elsewhere, as after an
+//     update; {"blank": true}: what's typed doesn't show in its box; {"takes": 2}: the OKs after the next
+//     two are lost (lettergrid.go); null: it's closed;
 //   - "devmode_token": "<token>": the Developer Mode session token LG's server accepts;
 //     "devmode_echo": true: its refusal says the token back, as sent and as the link spelled it;
 //   - "name" and "model": the ones in its descriptions;
@@ -963,6 +994,8 @@ func (s *Sim) set(changes *py.Object) error {
 	st, more := s.st, s.more
 	st.Inputs = maps.Clone(st.Inputs)
 	var power, app, dismissedAlert string
+	var picker, remote []string
+	online := true
 	var forget, clearLog bool
 	for _, k := range changes.Keys {
 		var err error
@@ -1002,12 +1035,16 @@ func (s *Sim) set(changes *py.Object) error {
 			st.Unanswered, err = uris(v)
 		case "stall_handshakes":
 			err = count(k, v, &st.StallHandshakes)
+		case "removed":
+			err = simkit.SetText(k, v, &more.removed)
 		case "launch_delay":
 			err = seconds(v, &st.LaunchDelay, "launch_delay: seconds")
 		case "button_delay":
 			err = seconds(v, &more.buttonDelay, "button_delay: seconds")
 		case "foreground_delay":
 			err = seconds(v, &more.foregroundDelay, "foreground_delay: seconds")
+		case "keyboard_delay":
+			err = seconds(v, &more.keyboardDelay, "keyboard_delay: seconds")
 		case "ignore_sound_share_close":
 			err = simkit.SetBool(k, v, &more.ignoreSoundShareClose)
 		case "allow_sound_share_close":
@@ -1030,6 +1067,14 @@ func (s *Sim) set(changes *py.Object) error {
 			err = count(k, v, &st.DIAL.Garbled)
 		case "standby_dial":
 			err = simkit.SetBool(k, v, &st.DIAL.Standby)
+		case "youtube_picker":
+			picker, err = keyNames(k, v)
+		case "youtube_online":
+			err = simkit.SetBool(k, v, &online)
+		case "remote":
+			remote, err = keyNames(k, v)
+		case "letter_grid":
+			st.LetterGrid, err = letterGrid(v)
 		case "devmode_install_mode":
 			err = simkit.SetText(k, v, &more.devInstallMode)
 		case "devmode_token":
@@ -1092,6 +1137,18 @@ func (s *Sim) set(changes *py.Object) error {
 		if power != "on" && s.st.Power != off && s.st.Power != power {
 			s.setPower(power)
 		}
+	}
+	if changes.Has("youtube_online") {
+		s.lounge.offline = !online
+		if !online {
+			s.leaveLounge()
+		}
+	}
+	if changes.Has("youtube_picker") {
+		s.askWho(picker)
+	}
+	for _, key := range remote {
+		s.press(key)
 	}
 	if forget {
 		clear(s.keys)

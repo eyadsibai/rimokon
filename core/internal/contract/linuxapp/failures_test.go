@@ -169,8 +169,9 @@ func TestWhatTheTVRefusesIsSaidInFull(t *testing.T) {
 	}
 	s.clicks(tips[louder])
 	s.does("a click on the volume", deed{sends: "key VOLUMEUP"})
-	if l := s.sees("remote", "why it stays as it is", func(l looked) bool { return l.text(why) }); slices.Contains(l.Cut, why) {
-		t.Errorf("only its beginning can be read, in %+v", l.Places[why])
+	s.sees("remote", "why it stays as it is", func(l looked) bool { return l.text(why) })
+	if cut, err := s.ipc("testCut", "remote"); err != nil || strings.Contains(cut, why) {
+		t.Errorf("only its beginning can be read: %s (%v)", cut, err)
 	}
 	waits, err := s.ipc("testPipeWaits")
 	stays, _ := strconv.Atoi(waits)

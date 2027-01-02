@@ -8,30 +8,34 @@ import (
 )
 
 // The level and the mute shown are the linked speaker's, or else the TV's, and so is whether there's
-// anything to turn.
+// anything to turn. A level that nobody said isn't taken for 0, and a receiver, which has none that
+// can be set, goes up and down by steps.
 func TestWhoseSoundTheServiceShows(t *testing.T) {
 	inBoth(t, func(t *testing.T, s *aService) {
 		for _, c := range []struct {
 			name    string
 			tv      map[string]any
 			speaker map[string]any
-			shows   []any // the speaker's brand, can be turned, muted, the level
+			shows   []any // the speaker's brand, can be turned, muted, the level, whether it's known and can be set
 		}{
-			{"a TV alone", map[string]any{"volume": 12, "muted": true}, nil, []any{false, true, true, 12}},
-			{"a TV that's off", map[string]any{"on": false, "volume": nil, "muted": false}, nil, []any{false, false, false, 0}},
+			{"a TV alone", map[string]any{"volume": 12, "muted": true}, nil, []any{false, true, true, 12, true, true}},
+			{"a TV that's off", map[string]any{"on": false, "volume": nil, "muted": false}, nil, []any{false, false, false, 0, false, true}},
 			{"a Sonos at the TV", map[string]any{"on": true, "volume": 12, "muted": true},
-				map[string]any{"id": "arc", "kind": "sonos", "kind_name": "Sonos", "host": "a", "reachable": true, "volume": 30, "muted": false}, []any{"Sonos", true, false, 30}},
-			{"a HEOS that's muted", nil, map[string]any{"id": "bar", "kind": "heos", "kind_name": "HEOS", "host": "b", "reachable": true, "volume": 7, "muted": true},
-				[]any{"HEOS", true, true, 7}},
-			{"a MusicCast that doesn't answer", nil, map[string]any{"id": "amp", "kind": "musiccast", "kind_name": "MusicCast", "host": "m", "reachable": false, "volume": nil},
-				[]any{"MusicCast", false, false, 0}},
+				map[string]any{"id": "arc", "kind": "sonos", "kind_name": "Sonos", "host": "a", "reachable": true, "volume": 30, "can_level": true, "muted": false},
+				[]any{"Sonos", true, false, 30, true, true}},
+			{"a HEOS that's muted", nil, map[string]any{"id": "bar", "kind": "heos", "kind_name": "HEOS", "host": "b", "reachable": true, "volume": 7, "can_level": true, "muted": true},
+				[]any{"HEOS", true, true, 7, true, true}},
+			{"a MusicCast that doesn't answer", nil, map[string]any{"id": "amp", "kind": "musiccast", "kind_name": "MusicCast", "host": "m", "reachable": false, "volume": nil, "can_level": true},
+				[]any{"MusicCast", false, false, 0, false, true}},
+			{"a receiver, which counts in dB", nil, map[string]any{"id": "hall", "kind": "denon-avr", "kind_name": "Denon/Marantz", "host": "h", "reachable": true, "volume": nil, "can_level": false},
+				[]any{"Denon/Marantz", true, false, 0, false, false}},
 		} {
 			s.all["speaker"] = c.speaker
 			for name, value := range c.tv {
 				s.tv[name] = value
 			}
 			s.comes()
-			if got := s.js("[service.hasSonos && service.speakerBrand, service.volumeReachable, service.muted, service.volume]"); got != s.json(c.shows) {
+			if got := s.js("[service.hasSonos && service.speakerBrand, service.volumeReachable, service.muted, service.volume, service.volumeKnown, service.volumeLevel]"); got != s.json(c.shows) {
 				t.Errorf("%s: %s, want %s", c.name, got, s.json(c.shows))
 			}
 		}
@@ -59,7 +63,7 @@ func TestTheSoundsCommandGoesWhereItWasPressed(t *testing.T) {
 		s.tv, s.all["tvs"], s.all["speaker"] = tv, tvs, map[string]any{}
 		s.says()
 		s.is("service.setVolume(40); service.applyStatus("+s.json(s.status())+"); service.standaloneSpeaker", "") // before the level is on its way
-		s.until("service._pendingVolume !== null", true)
+		s.until("waits().filter(ms => ms < 1000).length", 0)                                                      // and has waited for more of them
 		s.letsGo()
 		s.waitFor("level for the speaker it was set for", func() bool {
 			ran := s.lines("ran")

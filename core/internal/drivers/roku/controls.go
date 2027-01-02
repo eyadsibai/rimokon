@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
 var keys = func() map[string]string {
@@ -79,9 +80,9 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		return err
 	}
 	downErr := s.withinLimits(ctx, name, func() error { return s.pressKey(ctx, "keydown", name) })
-	// An explicit refusal says the key was not accepted. A lost response is
-	// ambiguous, so still release on the same ECP origin.
-	if downErr != nil && !errors.Is(downErr, device.ErrUnreachable) && ctx.Err() == nil {
+	// An explicit refusal says the key was not accepted, and one that was too late was never
+	// sent. A lost response is ambiguous, so still release on the same ECP origin.
+	if errors.Is(downErr, keypress.ErrLate) || downErr != nil && !errors.Is(downErr, device.ErrUnreachable) && ctx.Err() == nil {
 		return downErr
 	}
 	if downErr == nil {
@@ -92,9 +93,8 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		case <-timer.C:
 		}
 	}
-	release, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
-	defer cancel()
-	upErr := s.checkedKey(release, "keyup", name)
+	// Not cut off: a key that stays down goes on and on. Each request has its own limit.
+	upErr := s.checkedKey(keypress.Follows(context.WithoutCancel(ctx)), "keyup", name)
 	if downErr != nil {
 		return downErr
 	}
@@ -128,7 +128,7 @@ func (s *session) Mute(ctx context.Context, on bool) error {
 		if err := s.checkedKey(ctx, "keypress", "VolumeUp"); err != nil {
 			return err
 		}
-		return s.checkedKey(ctx, "keypress", "VolumeDown")
+		return s.checkedKey(keypress.Follows(ctx), "keypress", "VolumeDown")
 	})
 }
 

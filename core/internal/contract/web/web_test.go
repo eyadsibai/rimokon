@@ -89,6 +89,8 @@ func standIn(args []string) int {
 	}
 	if len(args) >= 2 && slices.Equal(args[len(args)-2:], []string{"tv", "pipe"}) {
 		note(call{Argv: argv, PID: os.Getpid()})
+		says, _ := os.ReadFile(filepath.Join(dir, "pipe-says"))
+		os.Stdout.Write(says)
 		in := bufio.NewReader(os.Stdin)
 		for {
 			line, err := in.ReadString('\n')
@@ -277,6 +279,15 @@ func (w *remote) standIn() {
 	// The server finds the installed beam again for each operation.
 	w.Home.File("install/bin/.beam-web", "#!/bin/sh\nexec \"$HOME/bin/web-beam\" \"$@\"\n", 0o755)
 	must(w.t, os.Rename(w.Path("install/bin/.beam-web"), w.Path(launcher)))
+}
+
+// ownPrograms has the home's cast and tv-screen be Rimokon again, which newRemote forbids.
+func (w *remote) ownPrograms() {
+	w.t.Helper()
+	for _, name := range []string{"cast", "tv-screen"} {
+		must(w.t, os.Remove(w.Path("bin", name)))
+		must(w.t, os.Symlink(w.Path("install/bin", name), w.Path("bin", name)))
+	}
 }
 
 func (w *remote) restore() {

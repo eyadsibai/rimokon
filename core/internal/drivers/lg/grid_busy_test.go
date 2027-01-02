@@ -17,6 +17,7 @@ func typeOnto(t *testing.T, tv *fakePlex, app string, units ...unit) (msg string
 	defer cancel()
 	call, sock := onTV(t, tv, nil)
 	msg, err := gridType(ctx, call, sock, app, &units, nil)
+	sock.Close(10 * time.Second) // the TV has had every key then
 	if err != nil {
 		t.Fatalf("typing: %v", err)
 	}
@@ -62,6 +63,39 @@ func TestGridPassesOverWhatItHasNoKeyFor(t *testing.T) {
 	msg, left := typeOnto(t, tv, "cdp-30", letters("a€b")...)
 	if typed, keys := tv.got(); msg != "" || len(left) != 0 || typed != "ab" {
 		t.Errorf("%q, left %v, typed %q with %v", msg, left, typed, keys)
+	}
+}
+
+// An accent, a hamza or a vowel mark is left off, and a digit is the one on the keys, whatever it was typed as.
+func TestGridTypesPlainLetters(t *testing.T) {
+	for text, plain := range map[string]string{
+		"Amélie":       "amelie",
+		"Ame\u0301lie": "amelie", // the accent apart from its letter
+		"ŁÓDŹ, İzmir":  "lodz, izmir",
+		"الأُمّ ٢٠٢٤":  "الام 2024",
+		"مـــصطفى":     "مصطفي",
+	} {
+		if got, want := letters(text), letters(plain); !slices.Equal(got, want) {
+			t.Errorf("%s: %v, want %v", text, got, want)
+		}
+	}
+}
+
+// It's said when letters are left out, as the app's keyboard doesn't have them. Anything else, a hyphen say, isn't.
+func TestGridSaysThatLettersAreLeftOut(t *testing.T) {
+	const plex = "Plex's keyboard has only a to z and digits, so some letters were left out"
+	const shahid = "Shahid's keyboard has only Arabic letters, a to z and digits, so some letters were left out"
+	for _, tc := range []struct{ app, text, want string }{
+		{"cdp-30", "star wars 9", ""}, {"cdp-30", "Spider-Man: Amélie's 2€", ""},
+		{"cdp-30", "سبونج", plex}, {"cdp-30", "bob سبونج", plex}, {"cdp-30", "straße", plex},
+		{"net.mbc.shahid-lgapp", "سبونج bob", ""}, {"net.mbc.shahid-lgapp", "bob Губка", shahid},
+	} {
+		if got := leftOut(tc.app, letters(tc.text)); got != tc.want {
+			t.Errorf("%s in %s: %q, want %q", tc.text, tc.app, got, tc.want)
+		}
+	}
+	if got := leftOut("cdp-30", []unit{{kind: "clear"}, {kind: "bksp", n: 2}, {kind: "space"}}); got != "" {
+		t.Errorf("nothing to leave out: %q", got)
 	}
 }
 

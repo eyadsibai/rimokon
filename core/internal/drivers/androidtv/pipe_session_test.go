@@ -231,7 +231,7 @@ func TestLostDuringAVolumeKeyIsntTheLimits(t *testing.T) {
 					var out strings.Builder
 					letter := map[string]string{"VOLUMEUP": "+", "MUTE": "m"}[key]
 					keys := term.ReadKeys(iotest.OneByteReader(strings.NewReader(letter+letter+letter)), time.Time{})
-					err = s.keysFrom(bg, keys, pressesTo(&out), &out)
+					err = s.keysFrom(bg, keys, pressesTo(&out), &voiceKey{}, &out)
 					keys.Stop()
 					said = out.String()
 				}

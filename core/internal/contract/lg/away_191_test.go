@@ -1,0 +1,100 @@
+//go:build linux || darwin
+
+package lg
+
+import (
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+)
+
+// A TV away from home (#191) is asked first: it may be on. A wake packet only reaches the TVs of this
+// computer's own network, so none goes, and the way out is said instead.
+const relay = `\w+: .*a wake packet only works on the TV's own network\. .*wake_relay.*using-beam\.md#turn-a-tv-on-from-away\n`
+
+func TestAway_On(t *testing.T) {
+	for _, mac := range []string{"", "mac = '" + mac + "'"} { // one set up away from home has none saved
+		t.Run(mac, func(t *testing.T) {
+			h := newTV(t)
+			h.Away(mac)
+			h.Beam("on").Want(0, "already on\n", "")
+			h.sim.Set(to{"power": "Screen Off"})
+			h.Beam("on").Want(0, lit, "")
+			h.wantPower("Active")
+			for _, power := range []string{"Active Standby", "off"} {
+				h.sim.Set(to{"power": power})
+				h.Beam("on").WantMatch(1, "", relay)
+				h.wantPower(power)
+			}
+		})
+	}
+}
+
+// Nor does one go with what else turns a TV on, which then doesn't say that it does.
+func TestAway_WhatElseTurnsATVOn(t *testing.T) {
+	h := newTV(t)
+	h.Away("mac = '" + mac + "'")
+	h.sim.Set(to{"power": "off"})
+	h.Beam("youtube", "dQw4w9WgXcQ").WantMatch(1, "", relay)
+	h.Beam("notify", "--wake", "hello").WantMatch(3, "", relay)
+}
+
+// A TV asks on its own screen whether to let this computer in, and nobody here sees that.
+func TestAway_Pair(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.Beam("pair").Want(0, "paired.\n", contract.SomebodyThere+prompt)
+}
+
+// An answer that comes too late from a TV at home is waited for from one that isn't.
+func TestAway_ALongWay(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		late       time.Duration
+		args       []string
+		home, away func(r *contract.Result)
+	}{
+		{"on", 3500 * time.Millisecond, []string{"on"}, // at home 2 s, and then the packet goes
+			func(r *contract.Result) { r.Want(0, woken, "") },
+			func(r *contract.Result) { r.Want(0, "already on\n", "") }},
+		{"notify", 6500 * time.Millisecond, []string{"-t", "living", "notify", "--stdin"}, // at home 5 s
+			func(r *contract.Result) { r.WantMatch(3, "", `\w+: .*, so the message wasn't shown\. .*\n`) },
+			func(r *contract.Result) { r.Want(0, "", "") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contract.HomeAndAway(t, func(t *testing.T, away bool) {
+				h := newTV(t)
+				far := contract.Far(t, h.host, lg.Ports...)
+				h.tvs("living", tvSettings("living", "lg", far.Host, "mac = '"+mac+"'"))
+				if away {
+					h.Away()
+				}
+				h.Beam("vol").Want(0, "12\n", "") // it takes the key there too
+				far.Late(tc.late)
+				run := func() *contract.Result { return h.with(noWOL).input("hello").Beam(tc.args...) }
+				if away {
+					tc.away(run())
+					return
+				}
+				contract.Within(t, tc.late, func() { tc.home(run()) })
+			})
+		})
+	}
+}
+
+// What goes straight to the TV works as at home: keys, its volume and its apps. YouTube plays in the TV's own app.
+func TestAway_Control(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	h.Beam("key", "up").Want(0, "", "")
+	h.Beam("vol", "20").Want(0, "", "")
+	h.wantVolume(20, false)
+	h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
+	h.baseWantApp("netflix")
+	h.Beam("open", "https://films.example/").Want(0, "", "")
+	h.baseWantApp(baseBrowser)
+	h.baseStopAfterDIALScreen(h.with(noWOL).start("youtube", baseYTVideo))
+	h.baseWantApp(baseYouTube)
+}

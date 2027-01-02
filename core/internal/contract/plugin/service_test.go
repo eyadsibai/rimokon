@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -63,7 +64,7 @@ func startService(t *testing.T, folder qmlFolder) *aService {
 	qs, err := exec.LookPath("qs")
 	needQML(t, err == nil, "needs Quickshell")
 	s := &aService{t: t, folder: folder, qs: qs, home: contract.New(t),
-		tv: map[string]any{"id": "den", "backend": "lg", "reachable": true, "on": true, "can_cast": true, "volume": 12, "muted": false},
+		tv: map[string]any{"id": "den", "backend": "lg", "reachable": true, "on": true, "can_cast": true, "can_level": true, "volume": 12, "muted": false},
 		all: map[string]any{"speaker": map[string]any{}, "scenes": []string{"movie"},
 			"tvs": []map[string]any{{"id": "den", "kind": "lg", "host": "d", "default": true}, {"id": "bedroom", "kind": "lg", "host": "b"}}}}
 	for _, name := range []string{"rimokon", "beam", "cast"} {
@@ -73,10 +74,13 @@ func startService(t *testing.T, folder qmlFolder) *aService {
 		t.Fatal(err)
 	}
 	mkdir(t, s.home.Path("shell"))
-	// The app's own controls are also what the widget's service takes from Omarchy's shell: the words
-	// in both languages, and how a number is written
 	s.link(contract.Repo("apps", "linux", "Rimokon"), "shell/Rimokon")
-	s.link(contract.Repo("apps", "linux", "Rimokon"), "shell/Commons")
+	commons := contract.Repo("apps", "linux", "Rimokon") // the words in both languages, and how a number is written
+	if folder.name == "bar" {
+		_, omarchy, _ := omarchyShell(t)
+		commons = filepath.Join(omarchy, "shell", "Commons")
+	}
+	s.link(commons, "shell/Commons")
 	s.link(folder.path, "shell/Tried")
 	s.home.File("shell/shell.qml", `import QtQuick
 import Quickshell

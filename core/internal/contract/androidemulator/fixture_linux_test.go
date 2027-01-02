@@ -234,7 +234,7 @@ func inspectEmulator(cache, procRoot, ours string) (emulatorIdentity, error) {
 	}
 	base := filepath.Base(args[0])
 	if !(strings.Contains(base, "qemu") || strings.Contains(base, "emulator")) ||
-		!has("-avd", "beam-atv") || !has("-port", strconv.Itoa(console)) {
+		!has("-avd", "rimokon-atv") || !has("-port", strconv.Itoa(console)) {
 		return identity, fmt.Errorf("the recorded process is not the Rimokon SDK emulator")
 	}
 	after, err := processStart(proc)
@@ -271,7 +271,7 @@ func beamAVDReply(output string) bool {
 	// The console replies with CRLF and ADB prints those bytes unchanged.
 	// The console can report KO even when the ADB process exits successfully.
 	normalized := strings.ReplaceAll(output, "\r\n", "\n")
-	return strings.TrimSuffix(normalized, "\n") == "beam-atv\nOK"
+	return strings.TrimSuffix(normalized, "\n") == "rimokon-atv\nOK"
 }
 
 func beamForwardingReply(output string, api, pair int) bool {
@@ -373,7 +373,7 @@ func newEmulator(t *testing.T) *emulator {
 	}
 	marker := filepath.Join(e.home, ".beam-android-emulator-test")
 	if err := os.Mkdir(e.home, 0o700); err == nil {
-		must(t, os.WriteFile(marker, []byte("beam-atv\n"), 0o600))
+		must(t, os.WriteFile(marker, []byte("rimokon-atv\n"), 0o600))
 	} else {
 		if !os.IsExist(err) {
 			t.Fatal(err)
@@ -390,7 +390,7 @@ func newEmulator(t *testing.T) *emulator {
 		}
 		data, err := os.ReadFile(marker)
 		must(t, err)
-		if string(data) != "beam-atv\n" {
+		if string(data) != "rimokon-atv\n" {
 			t.Fatal("refusing a kept home not created by this test")
 		}
 	}
@@ -700,6 +700,20 @@ func (e *emulator) throughADB() {
 	e.t.Cleanup(func() { e.adbRun("disconnect", fmt.Sprintf("127.0.0.1:%d", console+1)) })
 }
 
+// records gives e's commands an arecord that "records" the synthetic words of the simulator's own tests, and then a
+// quiet room. No microphone is touched.
+func (e *emulator) records() {
+	e.t.Helper()
+	dir, err := os.MkdirTemp(e.home, "mic-")
+	must(e.t, err)
+	e.t.Cleanup(func() { must(e.t, os.RemoveAll(dir)) })
+	self, err := os.Executable()
+	must(e.t, err)
+	must(e.t, os.Symlink(self, filepath.Join(dir, "arecord")))
+	e.beamEnv = append(slices.Clone(e.beamEnv), "PATH="+filepath.Dir(e.beam)+":"+dir, "MIC_STUB_THEN=noise",
+		"MIC_STUB_SOUND="+contract.Repo("core", "internal", "sim", "atvremote", "testdata", "voice-synthetic.pcm"))
+}
+
 type focusIdentity struct{ Resource, Text, Bounds string }
 
 func focusedNode(nodes []uiNode) (focusIdentity, bool) {
@@ -745,11 +759,11 @@ func (e *emulator) pairingCode() string {
 	var code string
 	e.wait("pairing prompt on the emulator", 30*time.Second, func() bool {
 		for _, opt := range []string{"--windows ", ""} {
-			r := e.adbRun("shell", "uiautomator dump "+opt+"/data/local/tmp/beam-ui.xml")
+			r := e.adbRun("shell", "uiautomator dump "+opt+"/data/local/tmp/rimokon-ui.xml")
 			if r.code != 0 {
 				continue
 			}
-			dump := e.adbRun("exec-out", "cat", "/data/local/tmp/beam-ui.xml")
+			dump := e.adbRun("exec-out", "cat", "/data/local/tmp/rimokon-ui.xml")
 			if dump.code != 0 {
 				continue
 			}
@@ -807,7 +821,8 @@ func (e *emulator) live(args ...string) *live {
 	e.t.Cleanup(func() { p.cancel(); <-p.done })
 	return p
 }
-func (p *live) text() string { p.mu.Lock(); defer p.mu.Unlock(); return p.out.String() }
+func (p *live) text() string   { p.mu.Lock(); defer p.mu.Unlock(); return p.out.String() }
+func (p *live) errors() string { p.mu.Lock(); defer p.mu.Unlock(); return p.err.String() }
 func (p *live) wait(what string, pred func(string) bool) {
 	p.t.Helper()
 	deadline := time.NewTimer(time.Minute)

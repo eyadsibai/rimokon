@@ -130,13 +130,13 @@ func (d *Driver) where(ctx context.Context) (string, error) {
 		if wait == 0 {
 			wait = knockWait
 		}
-		actx, cancel := context.WithTimeout(ctx, identityWait)
+		actx, cancel := route.WithTimeout(ctx, there, identityWait)
 		defer cancel()
 		p, err := remotev2.Ask(actx, net.JoinHostPort(there, strconv.Itoa(port)), wait)
 		if err != nil {
 			return err
 		}
-		return d.theTV(there, p)
+		return d.theTV(there, p, false)
 	})
 	if errors.Is(err, follow.ErrAnother) || ctx.Err() != nil {
 		return "", errors.Join(err, ctx.Err())
@@ -157,17 +157,26 @@ func (e anotherTV) Unwrap() error      { return e.err }
 // given the TV a new one. Where the TV was found it must have its key, too. A TV refused may be
 // the right one all the same: androidtv pair <ip> could save one TV's MAC on another's line. That
 // looks no different from two TVs that swapped addresses, so whoever runs it decides.
-func (d *Driver) theTV(h string, p remotev2.Peer) error {
+//
+// What's said to this computer (voice) goes only to the key that's saved, also at the address set up: a key
+// press at the wrong TV is a nuisance, and somebody's words there are more than that.
+func (d *Driver) theTV(h string, p remotev2.Peer, voice bool) error {
 	if h != d.host {
 		if now, _ := d.now(); override() != "" || h != now {
 			return nil // an address given
 		}
 	}
-	if !d.otherMAC(p) && (h == d.host || p.Key == d.fingerprint()) {
+	saved := d.fingerprint()
+	switch {
+	case d.otherMAC(p):
+	case p.Key == saved, h == d.host && (!voice || saved == ""): // (none saved: this one's is, once it's open)
 		return nil
+	case h == d.host:
+		return anotherTV{device.Errorf(device.ErrNotPaired, fmt.Sprintf("the TV at %s has another key than when %s was paired, so what you say doesn't go there. "+
+			"If it's the right TV, pair it again with: %s", h, or(d.info.Name, "this TV"), d.beam("pair")))}
 	}
-	return anotherTV{device.Errorf(device.ErrNotPaired, fmt.Sprintf("a different device answers at %s than the one saved for %s. "+
-		"If it's the right TV, pair it again with: %s", h, or(d.info.Name, "this TV"), d.beam("pair")))}
+	return anotherTV{device.Errorf(device.ErrNotPaired, route.Lost(h, fmt.Sprintf("a different device answers at %s than the one saved for %s. "+
+		"If it's the right TV, pair it again with: %s", h, or(d.info.Name, "this TV"), d.beam("pair"))))}
 }
 
 // otherMAC says whether the MAC address in the TV's certificate is known not to be the one saved.

@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-const savedShows = "[show.night]\nservice='Shahid'\nid='movie-122'\n[show.film]\nservice='Plex'\nid='a_film'\n[show.clip]\nservice='YouTube'\nid='" + video + "'\n"
+const savedShows = "[show.night]\nservice='Shahid'\nid='movie-122'\n[show.film]\nservice='Plex'\nid='movie/a_film'\n[show.clip]\nservice='YouTube'\nid='" + video + "'\n"
 
 // The button of an app wakes a Samsung that's off. So does the button of a show, whichever app it's in.
 func TestShowOnASamsungThatIsOff(t *testing.T) {
@@ -43,7 +43,7 @@ func TestShowOfYouTubeOnASamsungHasTheStartupVolume(t *testing.T) {
 	h := newTV(t)
 	h.File(config, h.read(config)+savedShows+"[volume_limits]\ntimezone='UTC'\n[volume_limits.tv.living]\napp_startup={\"111299001912\"=20}\n", 0o600)
 	h.sim.Set(to{"volume": 45})
-	h.Beam("show", "clip").Want(0, "", "")
+	h.Beam("show", "clip").Want(0, "Asked YouTube to open it.\n", "")
 	h.wantLaunches(playsVideo)
 	if v := h.state().Volume; v != 20 {
 		t.Errorf("volume %d, want 20", v)

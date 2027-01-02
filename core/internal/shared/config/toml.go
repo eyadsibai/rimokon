@@ -64,6 +64,8 @@ func fieldKind(table, key string) string {
 			return "string"
 		case "port":
 			return "port"
+		case "remote":
+			return "bool"
 		}
 	case "show":
 		if key == "id" || key == "service" {

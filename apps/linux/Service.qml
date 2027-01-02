@@ -16,7 +16,7 @@ Item {
 
   property bool loaded: false
   property var tv: ({})
-  // The speaker linked to the TV (Sonos, HEOS or MusicCast), from beam status's "speaker"
+  // The speaker linked to the TV, from beam status's "speaker"
   property var sonos: ({})
   property var screen: ({})
   property var scenes: []
@@ -50,9 +50,8 @@ Item {
   // Volume is the speaker's when one is linked, else the TV's own speakers,
   // the same as `beam vol`.
   readonly property bool hasSonos: !!sonos.host
-  // What to call it: the brand people see on the box
-  function brandOf(kind) { return ({ heos: "HEOS", musiccast: "MusicCast" })[String(kind || "")] || "Sonos" }
-  readonly property string speakerBrand: brandOf(sonos.kind)
+  // What to call it: its kind's own name, from the status
+  readonly property string speakerBrand: String(sonos.kind_name || "")
   // A speaker picked, or the only kind of device there is, is pinned just as a TV is.
   readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")
   readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !migrationPending && !speakerGone : canControlTV
@@ -60,6 +59,11 @@ Item {
   readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)
   readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume
   readonly property int volume: _volume >= 0 ? _volume : (_reportedVolume === undefined || _reportedVolume === null ? 0 : _reportedVolume)
+  readonly property bool volumeKnown: _volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null
+  // The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
+  readonly property string volumeText: !volumeReachable ? "—" : volumeKnown ? I18n.formatNumber(volume)
+      : sonos.volume_minimum === true ? strings.t("service.volumeMin")
+      : typeof sonos.volume_db === "number" ? strings.t("service.volumeDb").arg(I18n.formatNumber(sonos.volume_db, 1)) : "—"
   // What the TV can do, as Rimokon says it. An older Rimokon says only the TV's kind: older is what that meant.
   function tvCan(what, older) { return tv["can_" + what] === undefined ? older : tv["can_" + what] === true }
   readonly property bool tvCasts: tvCan("cast", tv.backend !== "cec")
@@ -69,8 +73,8 @@ Item {
   // Those of the TVs that a video can be sent to
   readonly property var castableTvs: tvs.filter(function(t) { return t.can_cast === undefined ? t.kind !== "cec" : t.can_cast })
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);
-  // without one, the volume can only step up and down.
-  readonly property bool volumeLevel: hasSonos || tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
+  // without one, the volume can only step up and down, as a receiver's does.
+  readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
   // The wireless screen streaming counts as something answering (missedPolls)
   readonly property bool screenActive: screen.active === true
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
@@ -83,7 +87,7 @@ Item {
   // are deliberately absent: they last for the lifetime of the app.
   readonly property bool pendingActions: busy || youtubeAccepted || youtubeProcess.running
       || volumeAccepted || volumeProcess.running || volumeDebounce.running
-      || _pendingVolume !== null || _steps.length > 0 || stdinJobs > 0
+      || _waiting.length > 0 || _steps.length > 0 || stdinJobs > 0
   // Process.running becomes true asynchronously. Mark an accepted action before
   // starting the process, so closing a window in that same event cannot kill it.
   property bool actionAccepted: false
@@ -155,7 +159,7 @@ Item {
   // What to call a speaker: as a TV, with its brand when a TV has the same name
   function speakerLabel(id) {
     var here = speakers.filter(function(s) { return s.id === id })[0] || sonos
-    return tvLabel(id) + (tvs.some(function(t) { return t.id === id }) ? " · " + brandOf(here.kind) : "")
+    return tvLabel(id) + (here.kind_name && tvs.some(function(t) { return t.id === id }) ? " · " + here.kind_name : "")
   }
   // What there is to pick from: the TVs, then the speakers
   readonly property var devices: {
@@ -168,19 +172,20 @@ Item {
     return out.concat(list.map(function(s) {
       var here = s.id === pickedSpeaker, gone = here && speakerGone
       return { type: "speaker", id: s.id, label: gone ? strings.t("service.unavailable").arg(speakerLabel(s.id)) : speakerLabel(s.id),
-               about: s.host ? brandOf(s.kind) + " · " + s.host : "", current: here }
+               about: s.host ? s.kind_name + " · " + s.host : "", current: here }
     }))
   }
   // The speaker a status told of. While one is picked, only word of that one counts.
   function takeSpeaker(said, known) {
-    var onTv = !!tv.id || tvReachable, was = speakerGone
+    var onTv = !!tv.id || tvReachable, was = speakerGone, before = pickedSpeaker
     speakers = known || []
     if (setup.configured === false || !speakerChosen && onTv) pickedSpeaker = ""
     else if (!pickedSpeaker && !onTv) pickedSpeaker = String(said.id || "")
     if (!pickedSpeaker) {
       speakerChosen = false
       speakerGone = false
-      sonos = said
+      sonos = before ? ({}) : said
+      if (before) _refreshAgain = true   // the TV may have another speaker: that one's word is asked for at once
       return
     }
     speakerGone = !!known && !known.some(function(s) { return s.id === pickedSpeaker })
@@ -359,6 +364,28 @@ Item {
     if (offersInputs && run(["tv", "input", "--exact", input.id], strings.t("service.action.input").arg(input.label || input.id), "app")) closeInputs()
   }
 
+  // Who plays along with the speaker picked, by the speakers' own word (rimokon speaker group). It's asked for
+  // by a press, and again after each change; the status only says whether there's another one that could
+  readonly property bool canGroup: speakerMode && canControlAudio && sonosReachable && sonos.can_group === true
+  onCanGroupChanged: closeGroup()
+  onPickedSpeakerChanged: closeGroup()
+  property var group: null   // { speakers: [{ id, with, can_join }], others: [name] }, while it's shown
+  readonly property bool groupWaits: groupProcess.running || actionKind === "group"
+  function closeGroup() { group = null; groupProcess.wanted = false }
+  function toggleGroup() { if (group || groupProcess.wanted) closeGroup(); else if (canGroup) askGroup() }
+  function askGroup() {
+    groupProcess.wanted = true
+    if (groupProcess.running) return   // the answer to an earlier press, let go since
+    groupProcess.speaker = pickedSpeaker
+    groupProcess.command = ["beam", "-s", "=" + pickedSpeaker, "speaker", "group", "--json"]
+    groupProcess.running = true
+  }
+  function playAlong(id, along) {
+    if (canGroup && !groupWaits)
+      run(["-s", "=" + id, "speaker"].concat(along ? ["join", "=" + pickedSpeaker] : ["leave"]),
+          strings.t(along ? "service.action.join" : "service.action.leave").arg(speakerLabel(id)), "group", true)
+  }
+
   // Migration requires user action; ordinary status errors retain the polling cadence.
   // Display localized messages without copying private stderr.
   function statusFailure(code) {
@@ -423,6 +450,7 @@ Item {
     lastError = ""
     errorHold.stop()
     actionAccepted = true
+    actionProcess.environment = pressedAt(["key", "speaker"].indexOf(kind) >= 0 ? Date.now() : undefined)
     actionProcess.began = false
     actionProcess.command = untargeted ? ["beam"].concat(args) : beam(args)
     actionProcess.running = true
@@ -472,6 +500,9 @@ Item {
   function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
   function tvKey(action) { run(["tv", action], action.charAt(0).toUpperCase() + action.slice(1), "key") }
 
+  // For a command that's run for a press made then: once that's too late, the command does nothing and says so
+  function pressedAt(made) { return made === undefined ? ({}) : ({ RIMOKON_PRESS: (Date.now() - made) + "x1" }) }
+
   // Volume/mute have their own process so they work while a scene runs.
   // Each goes to the TV it was set for, even when the app switches TVs before it's sent.
   function setVolume(v) {
@@ -487,29 +518,36 @@ Item {
   function nudgeVolume(delta, going) {
     if (!canControlAudio) return
     // From a level nobody said, 0 would be the start: a step then
-    if (volumeLevel && (_volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null)) setVolume(volume + delta)
-    // No level to set (HDMI-CEC or Roku): a step for every press, one at a time. A wheel's don't wait for each
+    if (volumeLevel && volumeKnown) setVolume(volume + delta)
+    // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait for each
     // other: they'd go on after it stopped
     else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
-    else runVolume(["vol", delta > 0 ? "up" : "down"])
+    else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
-  // The next of the steps pressed while one was on its way. A press that has waited over a second is
-  // dropped, and that's said: late, they'd all go on long after it. False: there's none.
+  // The next of what was asked for while a command was on its way, in that order. A step that has waited over
+  // a second is dropped, and that's said: late, they'd all go on long after it. False: there's none.
   function nextStep(failed) {
+    if (!canControlAudio) _steps = []
     let late = 0
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
-    let next = _steps[late]
-    _steps = _steps.slice(late + 1)
-    if (next) runVolume(["vol", next.up ? "up" : "down"])
+    let step = _steps[late], other = _waiting[0]
+    if (step && other && other.made < step.at) step = undefined
+    _steps = _steps.slice(step ? late + 1 : late)
+    if (step) pressVolume(["vol", step.up ? "up" : "down"], step.at)
+    else if (other) {
+      _waiting = _waiting.slice(1)
+      runVolume(other.args, other.target, other.speaker, other.made)
+    }
     if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
-    return next !== undefined
+    return step !== undefined || other !== undefined
   }
-  property var _steps: []   // { up, at }, when there's no level to set; another TV gets none of them
+  property var _steps: []     // { up, at }, when there's no level to set; another TV gets none of them
+  property var _waiting: []   // { args, target, speaker, made }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
     var next = !muted
     _muted = next ? 1 : 0
-    runVolume([next ? "mute" : "unmute"])
+    pressVolume([next ? "mute" : "unmute"], Date.now())
   }
   // The pipe reports the TV's own state. The linked speaker and optimistic
   // level/mute are independent overlays, so a stale report cannot undo them.
@@ -556,32 +594,36 @@ Item {
   }
   function rollbackVolume(args, name, speaker) {
     if (name !== target || speaker !== standaloneSpeaker) return
-    let pending = _pendingVolume
-    let here = pending && pending.target === name && pending.speaker === speaker
-    const isMute = function(word) { return word === "mute" || word === "unmute" }
-    if (isMute(args[0])) {
-      if (!here || !isMute(pending.args[0])) _muted = -1
-    } else if (args[0] === "vol") {
-      let newerSlider = volumeDebounce.running && _volumeFor === name && _volumeSpeakerFor === speaker
-      if (!newerSlider && (!here || pending.args[0] !== "vol")) _volume = -1
-    }
+    if (_waiting.some(function(w) { return sameVolume(w, { args: args, target: name, speaker: speaker }) })) return
+    if (args[0] !== "vol") _muted = -1
+    else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  function runVolume(args, forTarget, forSpeaker) {
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  function sameVolume(a, b) {
+    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+  }
+  // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
+  function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
+  function runVolume(args, forTarget, forSpeaker, made) {
     if (forTarget === undefined && !canControlAudio) return
     var name = forTarget === undefined ? target : forTarget
     var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
-    if (volumeAccepted || volumeProcess.running) { _pendingVolume = { args: args, target: name, speaker: speaker }; return }
+    if (volumeAccepted || volumeProcess.running) {
+      let next = { args: args, target: name, speaker: speaker, made: made }
+      _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
+      return
+    }
     volumeAccepted = true
     volumeProcess.began = false
+    volumeProcess.environment = pressedAt(made)
     volumeProcess.forTarget = name
     volumeProcess.forSpeaker = speaker
     volumeProcess.args = args
     volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
     volumeProcess.running = true
   }
-  property var _pendingVolume: null   // { args, target, speaker }
 
   function refreshVideos() {
     if (!videosProcess.running) videosProcess.running = true
@@ -629,7 +671,7 @@ Item {
   // Words Beam recognizes as commands: only these are named; anything else (a title,
   // a word of a search) is "…"
   readonly property var knownWords: [
-    "activity",
+    "activity", "picture-mode", "sound-mode",
     "--all", "--audio", "--extend", "--help", "--json", "--library", "--mirror", "--mode",
     "--no-audio", "--pos", "--scale", "--stdin", "--version", "-f", "-h", "-n", "adapters", "adb", "add", "agents", "alert", "app", "apps",
     "audio", "cast", "clear", "close", "daemon", "demo", "devmode", "discover", "doctor", "explain", "extend",
@@ -640,7 +682,7 @@ Item {
     "quit", "recent", "relative_volume", "remote", "remove", "renew", "restart", "resume",
     "resync", "rew", "scenes", "schedule", "screen", "search", "seek", "set", "setup", "settings", "shot", "show", "shows", "sonos",
     "speaker", "speakers", "status", "stop", "test-screen", "thumbs", "toggle", "tv", "tvs", "type", "unmute", "use",
-    "version", "videos", "vol", "volume", "wait-tv", "watch", "web", "youtube", "ytsearch", "browse"
+    "version", "videos", "voice", "vol", "volume", "wait-tv", "watch", "web", "youtube", "ytsearch", "browse"
   ]
   function commandWords(command) {
     var args = command || [], words = [String(args[0] || "").replace(/^.*\//, "")]
@@ -777,6 +819,7 @@ Item {
   // The remote's: for a cast on another TV they name that one, not the remote's
   function stopCast() { castCmd(["stop"], castElsewhere) }
   function seekCast(secs) { castCmd(["seek", String(Math.max(0, Math.round(secs)))], castElsewhere) }
+  function jumpCast(by) { castCmd(["seek", by], castElsewhere) }   // "-10" or "+10"
   function toggleCast() { castCmd(["toggle"], castElsewhere) }
   function nextCast() { castCmd(["next"], castElsewhere) }
 
@@ -916,10 +959,11 @@ Item {
   // Why an action failed (an app that didn't open), said until the next action or for 8 s:
   // the status that follows it doesn't clear it (#303)
   function holdError(text) {
-    lastError = text
-    heldError = text
+    lastError = heldError = reason(text)
     errorHold.restart()
   }
+  // Why, as a command or the TV's pipe says it. A press that was dropped has words of its own here
+  function reason(why) { return /not sent, the TV is taking too long$/.test(why) ? strings.t("service.keyLate") : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Timer { id: statusClear; interval: 3000; onTriggered: root.actionStatus = "" }
@@ -1009,6 +1053,26 @@ Item {
     }
   }
 
+  Process {
+    id: groupProcess
+    property string speaker: ""
+    property bool wanted: false   // false once the list is closed: a late answer isn't shown
+    stdout: StdioCollector { id: groupOut; waitForEnd: true }
+    stderr: StdioCollector { id: groupErr; waitForEnd: true }
+    onExited: function(code) {
+      if (code !== 0) root.logFailure(command, code, "")
+      if (!wanted) return
+      if (speaker !== root.pickedSpeaker) { Qt.callLater(root.askGroup); return }
+      let said = null
+      try { said = JSON.parse(groupOut.text) } catch (e) {}
+      let there = code === 0 && said && Array.isArray(said.speakers) ? said.speakers.filter(function(s) { return s && s.can_join === true }) : []
+      let others = said && Array.isArray(said.others) ? said.others : []
+      if (there.length || others.length) { root.group = { speakers: there, others: others }; return }
+      root.closeGroup()
+      root.holdError(code !== 0 && String(groupErr.text || "").trim().split("\n").pop() || strings.t("service.nobodyAlong"))
+    }
+  }
+
   // Check again for the CLI tools (e.g. after installing them) when asked to.
   function recheck() {
     missingCli = false
@@ -1035,6 +1099,7 @@ Item {
       }
       root.actionStatus = code === 0 && root.actionKind === "show" ? root.showNotice : ""
       if (root.actionStatus !== "") statusClear.restart()
+      if (root.actionKind === "group" && root.group) root.askGroup()   // part of it may be done, though it failed
       root.actionKind = ""
       root.actionAccepted = false
       delayedRefresh.restart()
@@ -1099,17 +1164,11 @@ Item {
         volumeDebounce.stop()
         root._volume = -1
         root._muted = -1
-        root._pendingVolume = null
+        root._waiting = []
         root._steps = []
       }
       root.volumeAccepted = false
-      if (root._pendingVolume) {
-        let next = root._pendingVolume
-        root._pendingVolume = null
-        root.runVolume(next.args, next.target, next.speaker)
-      } else if (!root.nextStep(code !== 0)) {
-        delayedRefresh.restart()
-      }
+      if (!root.nextStep(code !== 0)) delayedRefresh.restart()
     }
   }
 }

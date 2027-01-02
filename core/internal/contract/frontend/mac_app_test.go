@@ -37,20 +37,34 @@ case "$*" in
     held inputs
     printf '%s\n' "$answer"
     ;;
+  *'speaker group --json')
+    answer=$(cat "$HOME/group.json")
+    held group
+    printf '%s\n' "$answer"
+    ;;
+  *'speaker join ='*|*'speaker leave')
+    held change
+    if [ -s "$HOME/change-says" ]; then cat "$HOME/change-says" >&2; exit 1; fi
+    ;;
   *'tv app '*) held app ;;
   *'show '*) held show ;;
   *'tv youtube --stdin') held youtube ;;
   'speakers --json') cat "$HOME/speakers.json" ;;
   'tvs --json') cat "$HOME/tvs.json" ;;
   *' move ='*) cat "$HOME/move-says"; exit "$(cat "$HOME/move-code")" ;;
-  *'apps --json') if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
+  *'apps --json') held apps
+                   if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                    echo '{"checked": true, "apps": []}' ;;
+  *' mute') held mute ;;
   *'tv pipe'*)
-    echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'
+    trap '' TERM # it takes what it was sent last, and ends with its stdin
+    if [ -s "$HOME/pipe-fails" ]; then cat "$HOME/pipe-fails" >&2; exit 1; fi
+    if [ -e "$HOME/pipe-names" ]; then cat "$HOME/pipe-names"; else echo '{"target": {"id": "living", "endpoint": "receiver-a:3001"}}'; fi
+    held pipe
     echo '{"ready": true}'
-    echo '{"volume": 32, "muted": true}'
+    if [ -e "$HOME/pipe-says" ]; then cat "$HOME/pipe-says"; else echo '{"volume": 32, "muted": true}'; fi
     echo $$ > "$HOME/pipe.pid"
-    exec cat > /dev/null
+    exec cat >> "$HOME/pipe-got"
     ;;
 esac`)
 	h.Stub("cast", `case "$1" in
@@ -98,6 +112,11 @@ func TestMacFake(t *testing.T) {
 		t.Fatal(err)
 	}
 	opening.Wait().Want(0, "", "")
+	h.File("group.json", `{"speakers": []}`, 0o600)
+	h.Run("rimokon", "-s", "=kitchen", "speaker", "group", "--json").Want(0, `{"speakers": []}`+"\n", "")
+	h.Run("rimokon", "-s", "=den", "speaker", "join", "=kitchen").Want(0, "", "")
+	h.File("change-says", "den said no\n", 0o600)
+	h.Run("rimokon", "-s", "=den", "speaker", "leave").Want(1, "", "den said no\n")
 	h.Run("cast", "next").Want(0, "", "")
 	h.File("cast.json", "{}\n", 0o600)
 	watch := h.Program("cast", "watch")
@@ -114,7 +133,8 @@ func TestMacFake(t *testing.T) {
 		t.Error(err)
 	}
 	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living move =den\n-t =living tv pipe --target\n" +
-		"-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\ncast next\n"
+		"-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
+		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ncast next\n"
 	if got := written(t, h.Path("calls")); got != want {
 		t.Errorf("it wrote down %q", got)
 	}

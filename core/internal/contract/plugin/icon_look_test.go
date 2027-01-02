@@ -18,20 +18,22 @@ import (
 // popups', and whether the bar runs down the side. The widget's icon has that colour, and takes as
 // much room as one of Omarchy's own icons in the same bar, which a number beside it would change.
 func TestTheBarIconLooksLikeOmarchysOwn(t *testing.T) {
-	qs, home := widgetHome(t)
-	write(t, filepath.Join(home, "fake/rimokon"), `#!/bin/sh
+	qs, _, folder := widgetHome(t)
+	write(t, filepath.Join(folder, "fake/rimokon"), `#!/bin/sh
 case "$*" in *"status --json") cat "$HOME/status" ;; log*) cat >/dev/null ;; esac
 `, 0o700)
-	write(t, filepath.Join(home, "status"), panelDen, 0o600)
-	write(t, filepath.Join(home, "shell/shell.qml"), `import QtQuick
+	write(t, filepath.Join(folder, "status"), home(denOn, denOnly, noSpeaker), 0o600)
+	write(t, filepath.Join(folder, "shell/shell.qml"), `import QtQuick
 import Quickshell
 import qs.Ui
 import "Plugin" as Plugin
 ShellRoot {
   component ABar: PluginBarApi {
     pluginId: "eyad.rimokon"; moduleName: "eyad.rimokon"; fontFamily: "monospace"
+    shell: QtObject { function serviceFor(id) { return service } }
     foreground: "#ff0000"; barForeground: "#22aa44"; background: "#000000"; urgent: "#ff0000"
   }
+  Plugin.Service { id: service }
   ABar { id: across; barSize: 26 }
   ABar { id: down; barSize: 40; vertical: true; position: "left" }
   FloatingWindow {
@@ -56,7 +58,7 @@ ShellRoot {
   Timer {
     interval: 50; repeat: true; running: true
     onTriggered: {
-      if (!colours(panelAcross).length || !colours(panelDown).length) return
+      if (!service.loaded || !colours(panelAcross).length || !colours(panelDown).length) return
       console.log("LOOK " + JSON.stringify([panelAcross, ownAcross, panelDown, ownDown].map(look)))
       Qt.quit()
     }
@@ -65,9 +67,9 @@ ShellRoot {
 `, 0o600)
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, qs, "-p", filepath.Join(home, "shell"))
-	cmd.Env = append(privateEnv(home, filepath.Join(home, "fake")+":"+filepath.Join(home, "tools")), "QT_QPA_PLATFORM=offscreen", "LANG=C.UTF-8", "NO_COLOR=1")
-	cmd.Dir = home
+	cmd := exec.CommandContext(ctx, qs, "-p", filepath.Join(folder, "shell"))
+	cmd.Env = append(privateEnv(folder, filepath.Join(folder, "fake")+":"+filepath.Join(folder, "tools")), "QT_QPA_PLATFORM=offscreen", "LANG=C.UTF-8", "NO_COLOR=1")
+	cmd.Dir = folder
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	cmd.Cancel = func() error { return syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL) }
 	cmd.WaitDelay = 5 * time.Second

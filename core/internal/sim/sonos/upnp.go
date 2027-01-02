@@ -76,13 +76,22 @@ var eqActions = []action{
 	{"GetEQ", []string{"InstanceID", "EQType"}, []string{"CurrentValue"}},
 	{"SetEQ", []string{"InstanceID", "EQType", "DesiredValue"}, nil}}
 
+// groupActions are the AVTransport's too, in a House.
+var groupActions = []action{
+	{"SetAVTransportURI", []string{"InstanceID", "CurrentURI", "CurrentURIMetaData"}, nil},
+	{"BecomeCoordinatorOfStandaloneGroup", []string{"InstanceID"}, []string{"DelegatedGroupCoordinatorID", "NewGroupID"}}}
+
 // eqTypes are the EQTypes it can have, and the most each can be.
 var eqTypes = map[string]int{"NightMode": 1, "DialogLevel": 4, "SpeechEnhanceEnabled": 1}
 
 // has is the service's action, if this player has it (s.mu held).
 func (s *Sim) has(svc, name string) (action, bool) {
-	if svc == "RenderingControl" && len(s.eq) > 0 {
-		for _, a := range eqActions {
+	more := eqActions
+	if svc == "AVTransport" {
+		more = groupActions
+	}
+	if svc == "RenderingControl" && len(s.eq) > 0 || svc == "AVTransport" && s.house != nil {
+		for _, a := range more {
 			if a.name == name {
 				return a, true
 			}
@@ -372,6 +381,14 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 	case "AVTransport#Stop":
 		s.playback = "STOPPED"
 		return nil, nil
+	case "AVTransport#SetAVTransportURI":
+		uid, ok := strings.CutPrefix(args.Get("CurrentURI"), "x-rincon:")
+		if !ok || !s.house.join(s.uid, uid) {
+			return nil, fault(402)
+		}
+		return nil, nil
+	case "AVTransport#BecomeCoordinatorOfStandaloneGroup":
+		return Args{{"DelegatedGroupCoordinatorID", s.house.leave(s.uid)}, {"NewGroupID", s.uid + ":2"}}, nil
 	case "AVTransport#GetTransportInfo":
 		return Args{{"CurrentTransportState", s.playback}, {"CurrentTransportStatus", "OK"}, {"CurrentSpeed", "1"}}, nil
 	case "AVTransport#GetPositionInfo":
@@ -401,17 +418,18 @@ func (s *Sim) carryOut(which string, args Args) (Args, error) {
 	case "ZoneGroupTopology#GetZoneGroupState":
 		return Args{{"ZoneGroupState", s.zoneGroupState()}}, nil
 	case "ZoneGroupTopology#GetZoneGroupAttributes":
-		if len(s.group) > 0 {
-			var names, uids []string
-			for _, room := range s.group {
-				names = append(names, room.name)
-				uids = append(uids, room.uid)
+		var names, uids []string
+		leads := ""
+		for _, group := range s.groups() {
+			if slices.ContainsFunc(group, func(m groupMember) bool { return m.uid == s.uid }) {
+				leads = group[0].uid
+				for _, room := range group {
+					names, uids = append(names, room.name), append(uids, room.uid)
+				}
 			}
-			return Args{{"CurrentZoneGroupName", strings.Join(names, ", ")}, {"CurrentZoneGroupID", s.group[0].uid + ":1"},
-				{"CurrentZonePlayerUUIDsInGroup", strings.Join(uids, ",")}, {"CurrentMuseHouseholdId", household + ".0"}}, nil
 		}
-		return Args{{"CurrentZoneGroupName", s.name}, {"CurrentZoneGroupID", s.uid + ":1"},
-			{"CurrentZonePlayerUUIDsInGroup", s.uid}, {"CurrentMuseHouseholdId", household + ".0"}}, nil
+		return Args{{"CurrentZoneGroupName", strings.Join(names, ", ")}, {"CurrentZoneGroupID", leads + ":1"},
+			{"CurrentZonePlayerUUIDsInGroup", strings.Join(uids, ",")}, {"CurrentMuseHouseholdId", household + ".0"}}, nil
 	case "DeviceProperties#GetHouseholdID":
 		return Args{{"CurrentHouseholdID", household}}, nil
 	case "DeviceProperties#GetZoneAttributes":
@@ -443,11 +461,26 @@ func (s *Sim) macAddress() string {
 	return strings.ReplaceAll(strings.SplitN(s.serial, ":", 2)[0], "-", ":")
 }
 
-func (s *Sim) zoneGroupState() string {
-	group := s.group
-	if len(group) == 0 {
-		group = []groupMember{{s.host, s.uid, s.name, s.port, false}}
+// groups are those of its system, as it says they are (s.mu held).
+func (s *Sim) groups() [][]groupMember {
+	switch {
+	case s.house != nil:
+		return s.house.said()
+	case len(s.group) > 0:
+		return [][]groupMember{s.group}
 	}
+	return [][]groupMember{{{s.host, s.uid, s.name, s.port, false}}}
+}
+
+func (s *Sim) zoneGroupState() string {
+	var groups strings.Builder
+	for _, group := range s.groups() {
+		fmt.Fprintf(&groups, `<ZoneGroup Coordinator="%s" ID="%s:1">%s</ZoneGroup>`, group[0].uid, group[0].uid, zoneGroupMembers(group))
+	}
+	return `<ZoneGroupState><ZoneGroups>` + groups.String() + `</ZoneGroups><VanishedDevices></VanishedDevices></ZoneGroupState>`
+}
+
+func zoneGroupMembers(group []groupMember) string {
 	var members strings.Builder
 	for _, room := range group {
 		paired := ""
@@ -463,8 +496,7 @@ func (s *Sim) zoneGroupState() string {
 			`VoiceConfigState="0" MicEnabled="0" AirPlayEnabled="0" IdleState="0" ` +
 			`MoreInfo="" SSLPort="1443" HHSSLPort="1843"` + paired + `/>`)
 	}
-	return fmt.Sprintf(`<ZoneGroupState><ZoneGroups><ZoneGroup Coordinator="%s" ID="%s:1">`, group[0].uid, group[0].uid) +
-		members.String() + `</ZoneGroup></ZoneGroups><VanishedDevices></VanishedDevices></ZoneGroupState>`
+	return members.String()
 }
 
 // description is the device description (s.mu held).

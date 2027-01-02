@@ -76,7 +76,7 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	if p.Ended() || tv.State().DLNA.State != "PLAYING" {
 		t.Fatal("clear on a different TV ended this message")
 	}
-	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || strings.Contains(r.Err, "--clear") || !strings.Contains(r.Err, "already") {
+	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || !strings.HasSuffix(r.Err, "a message is already on the living TV. To end it: rimokon -t living message --clear\n") {
 		t.Fatalf("replaced the first message: %+v", r)
 	}
 	h.Beam("message", "--clear").Want(0, "", "")
@@ -434,7 +434,7 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 			r := h.Beam("message", "Dinner")
 			var st struct{ Messages []struct{ Type string } }
 			tv.State(&st)
-			if r.Code != 1 || !strings.Contains(r.Err, "couldn't confirm the TV's current video") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
+			if r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message\n") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
 				t.Fatalf("after sending: %+v, actions %v", r, st.Messages)
 			}
 		})

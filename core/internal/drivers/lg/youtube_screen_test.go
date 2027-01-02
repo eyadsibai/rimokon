@@ -48,7 +48,7 @@ func TestYoutubeScreenWithAnAwkwardTV(t *testing.T) {
 				launched["127.0.0.1"] = time.Now().Add(-c.ago)
 			}
 			start := time.Now()
-			screen, err := youtubeScreen("127.0.0.1", c.wait)
+			screen, err := youtubeScreen(t.Context(), "127.0.0.1", c.wait)
 			said := ""
 			if err != nil {
 				said = err.Error()
@@ -76,7 +76,7 @@ func TestYoutubeScreenLetsAFreshAppSettle(t *testing.T) {
 		ytSettle = 2 * time.Second
 		serveDIAL(t, tv)
 		start := time.Now()
-		if _, err := youtubeScreen("127.0.0.1", 20*time.Second); err != nil {
+		if _, err := youtubeScreen(t.Context(), "127.0.0.1", 20*time.Second); err != nil {
 			t.Fatal(err)
 		}
 		if took := time.Since(start); (took >= ytSettle) != (name == "launched") {
@@ -98,7 +98,7 @@ func TestYoutubeScreenGivesARequestFiveSeconds(t *testing.T) {
 	dialPort, _ = strconv.Atoi(port)
 	defer func() { dialPort = old }()
 	start := time.Now()
-	if _, err := youtubeScreen("127.0.0.1", 20*time.Second); err == nil {
+	if _, err := youtubeScreen(t.Context(), "127.0.0.1", 20*time.Second); err == nil {
 		t.Error("no error")
 	}
 	if took := time.Since(start); took < 4*time.Second || took > 9*time.Second {

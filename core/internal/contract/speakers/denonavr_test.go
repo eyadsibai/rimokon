@@ -67,8 +67,8 @@ func TestDenonDecibelsAndNativeControls(t *testing.T) {
 	want(t, "unmute", sim.State().Muted, false)
 	h.Beam("speaker", "input", "TV").Want(0, "", "")
 	want(t, "input", sim.State().Input, "TV")
-	h.Beam("speaker", "mode", "STEREO").Want(0, "", "")
-	h.Beam("speaker", "mode", "DIRECT").Want(0, "", "")
+	h.Beam("sound-mode", "STEREO").Want(0, "", "")
+	h.Beam("sound-mode", "DIRECT").Want(0, "", "")
 	want(t, "mode", sim.State().Mode, "DIRECT")
 	h.Beam("speaker", "power", "off").Want(0, "", "")
 	want(t, "standby", sim.State().Power, false)
@@ -93,7 +93,8 @@ func TestDenonStatusDoesNotInventAPercentage(t *testing.T) {
 		return sp
 	}
 	st := status()
-	for key, value := range map[string]any{"id": "avr", "kind": "denon-avr", "volume": nil, "volume_db": -34.5, "reachable": true, "can_play_pause": false, "power": "on", "input": "CD", "sound_mode": "STEREO"} {
+	for key, value := range map[string]any{"id": "avr", "kind": "denon-avr", "volume": nil, "volume_db": -34.5, "reachable": true, "can_play_pause": false, "power": "on", "input": "CD", "sound_mode": "STEREO",
+		"kind_name": "Denon/Marantz", "can_level": false} {
 		if got := st[key]; got != value {
 			t.Errorf("speaker.%s = %v, want %v", key, got, value)
 		}
@@ -107,6 +108,27 @@ func TestDenonStatusDoesNotInventAPercentage(t *testing.T) {
 	}
 	if r := h.Beam("status"); r.Code != 0 || !strings.Contains(r.Out, "denon-avr: volume minimum") {
 		t.Errorf("text status: %+v", r)
+	}
+}
+
+// A kind that Rimokon has no driver for is called as the settings have it, and never another's name.
+func TestStatusCallsASpeakerByItsKind(t *testing.T) {
+	h := contract.New(t)
+	h.ConfigTOML(speakerTable("bar", "bose", loopback))
+	r := h.Beam("status", "--json")
+	var got struct {
+		Speaker struct {
+			KindName string `json:"kind_name"`
+		}
+		Speakers []struct {
+			KindName string `json:"kind_name"`
+		}
+	}
+	if err := json.Unmarshal([]byte(r.Out), &got); err != nil || len(got.Speakers) != 1 {
+		t.Fatalf("status: %v %+v", err, r)
+	}
+	if got.Speaker.KindName != "bose" || got.Speakers[0].KindName != "bose" {
+		t.Errorf("a Bose is called %+v", got)
 	}
 }
 

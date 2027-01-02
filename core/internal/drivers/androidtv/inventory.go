@@ -14,7 +14,7 @@ func (d *Driver) Inventory(ctx context.Context, conf device.Config) device.Inven
 		return device.Inventory{}
 	}
 	defer s.Close()
-	s.settle(ctx, hasVolume)
+	s.settleStatus(ctx)
 	st := s.r.State()
 	out := device.Inventory{Reachable: true, Power: "Standby", App: st.App}
 	if st.On {

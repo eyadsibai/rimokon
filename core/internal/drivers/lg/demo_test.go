@@ -3,6 +3,7 @@
 package lg
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/netip"
@@ -42,7 +43,11 @@ func TestDemoLGHostIsPinnedBeforeDiscovery(t *testing.T) {
 	}
 	t.Setenv("LGTV_HOST", "192.0.2.1")
 	knock = func(string) bool { t.Error("demo made a discovery knock"); return false }
-	lookUp = func(string) string { t.Error("demo looked up a TV"); return "" }
+	lookUp = func(context.Context, string) string { t.Error("demo looked up a TV"); return "" }
+	search = func(context.Context, func(context.Context, string) bool) string {
+		t.Error("demo searched for a TV")
+		return ""
+	}
 	macOf = func(string) string { t.Error("demo read the neighbor table"); return "" }
 	conf := tvConf{name: "demo_tv", host: "127.0.0.1"}
 	// Even the saved-host-only path must stay inside the demo, without

@@ -18,7 +18,7 @@ Rectangle {
   readonly property bool listShown: remote.svc.inputs.length > 0 && !remote.padOn
   readonly property real listNeeds: listShown ? list.contentHeight + 2 * Style.space(6) : 0
 
-  visible: !youtube.ytShown && !remote.keysOnly && height > 0
+  visible: !youtube.ytShown && !remote.keysOnly && height >= Style.space(20)   // lower than that it is a line
   color: pad.pressed || remote.padOn ? Qt.rgba(remote.foreground.r, remote.foreground.g, remote.foreground.b, 0.08)
                      : Qt.rgba(remote.foreground.r, remote.foreground.g, remote.foreground.b, 0.04)
   border.width: remote.padOn ? 2 : 1

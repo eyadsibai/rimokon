@@ -381,7 +381,7 @@ TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
 = host: the TV's address
   rimokon tv host              print the TV's address
 
-Not available on Samsung: notify, alert, screen, close, type, gridtype, shot, peek. Other kinds
+Not available on Samsung: notify, alert, screen, close, type, gridtype, voice, shot, peek. Other kinds
 of TV have their own set: see rimokon --help. SAMSUNGTV_HOST overrides a Samsung TV's address.
 `
 

@@ -233,8 +233,14 @@ func TestWhatPlaysMovesNoKey(t *testing.T) {
 
 const boats = `"queue":[{"title":"Harbour","src":"/v/a.mkv"},{"title":"Boats","src":"/v/b.mkv"},{"title":"Rain","src":"/v/c.mkv"}],"index":1,"title":"Boats","src":"/v/b.mkv","position":61,"duration":601,"subtitles":true`
 
-// A cast shows in the Remote tab: its title, its place in the queue, its subtitles and where it is. No
-// key moves for it, and what YouTube played before it isn't what's on.
+// has says whether there's a button with this tip, or these words.
+func (l looked) has(words string) bool {
+	return slices.Contains(l.Tips, words) || slices.Contains(l.Buttons, words)
+}
+
+// A cast shows in the Remote tab: its title, its place in the queue, its subtitles and where it is, with
+// ten seconds back and forward and a way to its queue. No key moves for it, and what YouTube played
+// before it isn't what's on.
 func TestACastShowsInTheRemote(t *testing.T) {
 	s := strip(t)
 	before := s.remote("the basic strip", func(l looked) bool { return !l.text("Boats") })
@@ -250,10 +256,30 @@ func TestACastShowsInTheRemote(t *testing.T) {
 	}
 	s.one("testPress", "remote", "Next in the queue")
 	s.one("testDrag", "remote", "601", "120", "release")
-	requireCalls(t, s.smoke, "beam -t =living_room cast next", "beam -t =living_room cast seek 120")
+	s.one("testPress", "remote", "Back 10 seconds")
+	s.one("testPress", "remote", "Forward 10 seconds")
+	requireCalls(t, s.smoke, "beam -t =living_room cast next", "beam -t =living_room cast seek 120",
+		"beam -t =living_room cast seek -10", "beam -t =living_room cast seek +10")
+	s.call("testCloseCaster")
+	s.waitFor("the caster closed", func(state appState) bool { return !slices.Contains(state.Windows, "cast") })
+	s.one("testPress", "remote", "Queue")
+	s.waitFor("the caster, with its queue", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
 
+	// Nothing says how long it is: it can jump all the same, and shows where it is
+	s.says("cast", `{"state":"playing","tv":"living_room","queue":[{"title":"Long"}],"index":0,"title":"Long","position":62,"duration":0}`)
+	l := s.remote("a video without a length", func(l looked) bool { return l.text("Long") && l.text("1:02") && l.has("Back 10 seconds") })
+	if slices.Contains(l.Bars, 1) || l.has("Queue") {
+		t.Errorf("one video without a length has a bar for %v, or a queue among %q", l.Bars, l.Tips)
+	}
+	// Neither a radio station nor a video that only waits to start has a place to jump to
 	s.says("cast", `{"state":"playing","tv":"living_room","live":true,"queue":[{"title":"Radio"}],"index":0,"title":"Radio","position":61,"duration":0}`)
-	s.remote("a radio station", func(l looked) bool { return l.text("Radio") && l.text("Playing on the TV · live") })
+	s.remote("a radio station", func(l looked) bool {
+		return l.text("Radio") && l.text("Playing on the TV · live") && !l.has("Back 10 seconds") && !l.has("Forward 10 seconds")
+	})
+	s.says("cast", `{"state":"paused","waiting":true,"tv":"living_room",`+boats+`}`)
+	s.remote("a video that waits", func(l looked) bool {
+		return l.text("Boats") && l.has("Queue") && !l.has("Back 10 seconds") && !l.has("Forward 10 seconds")
+	})
 	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
 	s.remote("no cast", func(l looked) bool { return !l.text("Radio") }).stays(t, "after the cast", before)
 	s.quit()
@@ -271,8 +297,10 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 			s := strip(t, "LANGUAGE="+tc.lang)
 			s.says("tv", `{"playing":{"app":"YouTube","title":"A ferry crosses the sea","state":"paused","position":61,"duration":300}}`)
 			s.says("cast", `{"state":"playing","tv":"den",`+boats+`}`)
+			back, forward := words["remote.cast.back10"].(string), words["remote.cast.forward10"].(string)
 			s.remote("the other TV's name, and this one's video", func(l looked) bool {
-				return l.text(tc.playing) && slices.Contains(l.Bars, 300) && !slices.Contains(l.Bars, 601)
+				return l.text(tc.playing) && slices.Contains(l.Bars, 300) && !slices.Contains(l.Bars, 601) &&
+					!l.has(back) && !l.has(forward) && l.has(words["remote.cast.queue"].(string))
 			})
 			s.one("testPress", "remote", words["remote.cast.next"].(string))
 			s.one("testPress", "remote", words["remote.cast.pause"].(string))
@@ -286,7 +314,9 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 			s.says("cast", `{"state":"playing","tv":"den",`+boats+`}`)
 			s.sees("remote", "the other TV's name in the Cast tab", func(l looked) bool { return l.text(tc.playing) && slices.Contains(l.Bars, 601) })
 			s.one("testDrag", "remote", "601", "120", "release")
-			requireCalls(t, s.smoke, "beam -t =den cast seek 120")
+			s.one("testPress", "remote", back)
+			s.one("testPress", "remote", forward)
+			requireCalls(t, s.smoke, "beam -t =den cast seek 120", "beam -t =den cast seek -10", "beam -t =den cast seek +10")
 			s.quit()
 		})
 	}
@@ -318,6 +348,13 @@ func TestATitleStandsWhereTheWindowBegins(t *testing.T) {
 				paused = "\u200f\u2068󰏤\u2069  \u2068A ferry crosses the sea\u2069 · 1:01"
 			}
 			at("remote", paused)
+			// What doesn't say where it is has no time there
+			s.says("tv", `{"playing":{"app":"Radio","title":"The news","state":"playing","position":null,"duration":0}}`)
+			news := "󰐊  The news"
+			if right {
+				news = "\u200f\u2068󰐊\u2069  \u2068The news\u2069"
+			}
+			at("remote", news)
 			s.says("cast", `{"state":"playing",`+boats+`}`)
 			const cast = "Boats"
 			at("remote", cast)
@@ -484,7 +521,11 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 				var last []string
 				for end := time.Now().Add(5 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
 					l := s.remote(what, func(l looked) bool { return want(l) && len(l.Launchers) == 9 && l.Pad.Width < 400 })
-					if last = l.covered(); len(last) == 0 {
+					last = l.covered()
+					if l.Pad.Width > 0 && l.Pad.Height < 20 {
+						last = append(last, fmt.Sprintf("a touchpad %v high: that's a line, and nothing to touch", l.Pad.Height))
+					}
+					if len(last) == 0 {
 						return
 					}
 				}
@@ -499,6 +540,16 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 			const long = "رحلة طويلة عبر البحر الأحمر في الشتاء Documentary والعودة منها قبل حلول الربيع بأسبوعين كاملين"
 			s.says("cast", `{"state":"playing","tv":"living_room",`+strings.ReplaceAll(boats, "Boats", long)+`}`)
 			clear("a long title in two scripts", func(l looked) bool { at, there := l.Places[long]; return there && at.Width < 300 })
+
+			// Higher letters leave less room, as a lower window does: a second line gives way, and then the bar
+			s.call("testLower", "25")
+			clear("a cast where there's less room", func(l looked) bool {
+				return l.text(long) && !slices.Contains(l.Bars, 601) && l.has(words["remote.cast.stop"].(string))
+			})
+			s.says("cast", `{"state":"playing","tv":"living_room","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
+			clear("a lot to say where there's less room", func(l looked) bool { return l.text("Boats") })
+			s.call("testLower", "-25")
+			clear("the bar again", func(l looked) bool { return slices.Contains(l.Bars, 601) })
 
 			// What a search found has all the room: the cast is there again after it
 			const found = `{"found":[{"id":"a","title":"The last crossing of the winter","channel":"Ferries","duration":61,"live":false}]}`

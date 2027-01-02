@@ -327,8 +327,10 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 			// With no address it would play on whichever TV the service has now
 			return nil, nil, fmt.Errorf("can't find the address of the TV %s%w", py.Repr(tv), err)
 		}
-		if (cmd == "play" || cmd == "add") && remoteReceiver(name, host) && !allForApp(args, py.Truthy(opts.Get("transcode")), usesCast(tvLine(name))) {
-			return nil, nil, route.ErrMedia
+		if (cmd == "play" || cmd == "add") && remoteReceiver(name, host) {
+			if err := takenAway(args, tvLine(name), py.Truthy(opts.Get("transcode")), py.Truthy(opts.Get("audio"))); err != nil {
+				return nil, nil, err
+			}
 		}
 		opts.Set("host", host).Set("tv", name)
 		if c.via(name) == "chromecast" {

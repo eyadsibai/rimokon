@@ -29,6 +29,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cast"
@@ -340,6 +341,24 @@ func TestAGuestsLatePress(t *testing.T) {
 	<-p.turn
 	if _, a = pressed(s, key, "key", `{"key":"up"}`); !a.OK || tv.keys.Load() != 1 {
 		t.Errorf("%+v, %d keys", a, tv.keys.Load())
+	}
+}
+
+// A TV that doesn't open a connection in time doesn't get the press either, and the guest isn't left waiting: any
+// driver stops with its context.
+func TestAGuestsPressWhileTheTVDoesntConnect(t *testing.T) {
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	s := fixedServer(t)
+	_, key := pass(t, s, time.Hour, 40)
+	for _, why := range []error{keypress.ErrLate, context.Canceled} {
+		s.connect = func(ctx context.Context, _ device.Config) (device.Session, error) { <-ctx.Done(); return nil, why }
+		began := time.Now()
+		if _, a := pressed(s, key, "key", `{"key":"up"}`); a.OK || a.Error != guestNoTV {
+			t.Errorf("%v: %+v", why, a)
+		}
+		if took := time.Since(began); took > 5*time.Second {
+			t.Errorf("%v: it took %v", why, took)
+		}
 	}
 }
 

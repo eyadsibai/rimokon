@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -91,5 +92,52 @@ func TestOutputLeftOpen(t *testing.T) {
 	}
 	if took := time.Since(began); took > 20*time.Second {
 		t.Errorf("it took %s", took)
+	}
+}
+
+// A command's lines are heard as it prints them, from both its outputs, while it goes on. What it printed
+// is still there whole at its end.
+func TestFollow(t *testing.T) {
+	gate := filepath.Join(t.TempDir(), "gate")
+	script := `printf 'one\nhalf of'; printf 'a \377 here\n' >&2; while [ ! -e ` + gate + ` ]; do sleep 0.01; done; printf ' two\n\nno end'`
+	heard := make(chan string, 9)
+	type ended struct {
+		Result
+		err error
+	}
+	end := make(chan ended, 1)
+	go func() {
+		r, err := Follow(t.Context(), []string{"/bin/sh", "-c", script}, os.Environ(), "", func(line string) { heard <- line })
+		end <- ended{r, err}
+	}()
+	next := func() string {
+		select {
+		case line := <-heard:
+			return line
+		case <-time.After(10 * time.Second):
+			t.Fatal("it said nothing")
+			return ""
+		}
+	}
+	first := []string{next(), next()}
+	slices.Sort(first) // two outputs: either may come first
+	if !slices.Equal(first, []string{"a \ufffd here", "one"}) {
+		t.Errorf("while it runs: %q", first)
+	}
+	select {
+	case line := <-heard:
+		t.Errorf("half a line was heard: %q", line)
+	case got := <-end:
+		t.Fatalf("it ended: %+v", got)
+	default:
+	}
+	if err := os.WriteFile(gate, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if rest := []string{next(), next()}; !slices.Equal(rest, []string{"half of two", ""}) {
+		t.Errorf("at its end: %q", rest)
+	}
+	if got, want := <-end, (ended{Result{0, "one\nhalf of two\n\nno end", "a \ufffd here\n"}, nil}); got != want {
+		t.Errorf("it returned %+v, want %+v", got, want)
 	}
 }

@@ -18,12 +18,14 @@ import (
 // What's asked for by SSDP (UPnP discovery): anything that plays video, and four makers' own.
 // Denon's "HEOS CLI Protocol Specification" (2, Connection) and Roku ECP give the last two.
 var searchTargets = []string{
-	"urn:schemas-upnp-org:device:MediaRenderer:1",
+	rendererType,
 	"urn:lge-com:service:webos-second-screen:1",
 	"urn:samsung.com:device:RemoteControlReceiver:1",
 	"urn:schemas-denon-com:device:ACT-Denon:1",
 	"roku:ecp",
 }
+
+const rendererType = "urn:schemas-upnp-org:device:MediaRenderer:1"
 
 // ssdpSweep asks as often, and listens as long, as mdnsSweep. A device may take a second to
 // answer (MX), and some take longer.

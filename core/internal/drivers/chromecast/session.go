@@ -8,6 +8,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Session is one connection to a Google Cast device, kept for as long as videos are sent to
@@ -49,7 +50,7 @@ func Connect(ctx context.Context, host string) (*Session, error) {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
-		return nil, errors.New("can't reach the Cast device at " + host)
+		return nil, errors.New(route.Lost(host, "can't reach the Cast device at "+host))
 	}
 	if who.Model == "Unknown model name" {
 		who.Model = ""
@@ -71,6 +72,7 @@ func (s *Session) Gone() bool {
 //
 //	{"cmd": "load", "url": ..., "mime": ..., "title": ..., "subs": <vtt url>, "start": secs, "live": bool}
 //	{"cmd": "status"}  -> {"state": "PLAYING", "position": ..., ...}
+//	{"cmd": "standby"}  -> {"standby": bool}: the device says that its TV is off, which a load would turn on
 //	{"cmd": "stop_ours", "given": [urls]}  -> {"left": true} if what's on isn't known to be ours: a stop
 //	    nobody asked for. given is what other connections had it play
 //	{"cmd": "others", "given": [urls]}  -> {"others": bool}: what's on is known to be another sender's

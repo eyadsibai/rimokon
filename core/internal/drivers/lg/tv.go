@@ -97,7 +97,7 @@ func (tv *TV) connect(deadline time.Duration) error {
 }
 
 func (tv *TV) connectWithin(ctx context.Context, deadline time.Duration) error {
-	ws, err := openWS(ctx, "wss://"+net.JoinHostPort(tv.host, tv.port), deadline, "connect")
+	ws, err := openWS(ctx, "wss://"+net.JoinHostPort(tv.host, tv.port), route.Wait(tv.host, deadline), "connect")
 	if err != nil {
 		return err
 	}
@@ -177,7 +177,7 @@ func (tv *TV) dial(ctx context.Context) error {
 		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // beam pair says what to try then (pairWords)
 			what += " Is it on? Try: rimokon on"
 		}
-		return device.Wrap(device.ErrUnreachable, what, err)
+		return device.Wrap(device.ErrUnreachable, route.Lost(tv.host, what), err)
 	}
 	t1 := time.Now()
 	if err := tv.registerWithin(ctx, !pair.MayAsk(ctx)); err != nil {
@@ -500,7 +500,7 @@ func (tv *TV) requestWithin(ctx context.Context, id, uri string, payload any, wa
 		tv.dropRequest(id)
 		return nil, errLost{err}
 	}
-	t := time.NewTimer(wait)
+	t := time.NewTimer(route.Wait(tv.host, wait))
 	defer t.Stop()
 	select {
 	case m := <-ch:

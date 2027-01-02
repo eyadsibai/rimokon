@@ -101,7 +101,7 @@ func (s *session) withFreshSession(ctx context.Context, run func(context.Context
 	}
 	return target.WithVolumePolicy(ctx, func(ctx context.Context) error {
 		opened := keypress.Opening(ctx)
-		fresh, err := s.d.openTo(ctx, s.host, host, connectWait, 0)
+		fresh, err := s.d.openTo(ctx, s.host, host, connectWait, 0, false)
 		opened()
 		if err != nil {
 			return err

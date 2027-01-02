@@ -145,17 +145,20 @@ func (d *Driver) messageAt(ctx context.Context, host string, direct bool, savedK
 	if host != d.conf.host && d.conf.elsewhere() {
 		name = ""
 	}
+	gone := func(err error) error {
+		return device.Wrap(device.ErrUnreachable, route.Lost(host, device.MessageUnreachable(d, name, err).Error()), err)
+	}
 	tv := &TV{conf: d.conf, host: host, port: d.port, say: io.Discard}
 	if direct {
-		connectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		connectCtx, cancel := route.WithTimeout(ctx, host, 5*time.Second)
 		conn, err := ws.DialURL(connectCtx, &url.URL{Scheme: "wss", Host: net.JoinHostPort(host, d.port)}, nil)
 		cancel()
 		if err != nil {
-			return device.MessageUnreachable(d, name, err)
+			return gone(err)
 		}
 		tv.startReading(conn)
 	} else if err := tv.connectWithin(ctx, 14*time.Second); err != nil {
-		return device.MessageUnreachable(d, name, err)
+		return gone(err)
 	}
 	defer tv.close()
 	if key == "" {
@@ -163,7 +166,7 @@ func (d *Driver) messageAt(ctx context.Context, host string, direct bool, savedK
 		return err
 	}
 
-	pairCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	pairCtx, cancel := route.WithTimeout(ctx, host, 3*time.Second)
 	err = tv.registerSavedKey(pairCtx, keyfile, key)
 	cancel()
 	if err != nil {
@@ -242,7 +245,7 @@ func (d *Driver) WakeForMessage(ctx context.Context, direct bool, say func(strin
 		})
 		return power, err
 	}
-	// With another TV at the saved address, this one can still be found by its name.
+	// With another TV at the saved address, this one can still be found elsewhere.
 	findable := !direct && override() == "" && !discover.Off() && !route.Remote(d.conf.host)
 	woken, lit, last := false, false, ""
 	type looked struct {
@@ -325,7 +328,7 @@ func (tv *TV) registerSavedKey(ctx context.Context, keyfile, savedKey string) er
 	if err := tv.sendRegistration(payload); err != nil {
 		return err
 	}
-	msg, _ := tv.next(3 * time.Second)
+	msg, _ := tv.next(route.Wait(tv.host, 3*time.Second))
 	if err := ctx.Err(); err != nil {
 		return err
 	}

@@ -39,7 +39,7 @@ func modeRoom(t *testing.T) (*contract.Home, *sonos.Sim, func(code int, args ...
 
 func TestActivityPutsTheSoundModeBack(t *testing.T) {
 	h, spk, run := modeRoom(t)
-	scene(t, h, "late", "vol 9\nspeaker mode Night Sound\n")
+	scene(t, h, "late", "vol 9\nsound-mode Night Sound\n")
 	if out := run(0, "late", "--plan"); !strings.Contains(out, "mode night_sound") || spk.State().EQ["NightMode"] != 0 {
 		t.Fatalf("the plan: %s", out)
 	}
@@ -55,7 +55,7 @@ func TestActivityPutsTheSoundModeBack(t *testing.T) {
 
 func TestActivityLeavesASoundModeThatSomeoneChanged(t *testing.T) {
 	h, spk, run := modeRoom(t)
-	scene(t, h, "late", "speaker mode night_sound\n")
+	scene(t, h, "late", "sound-mode night_sound\n")
 	run(0, "late")
 	must(t, spk.Set(map[string]any{"eq": map[string]any{"NightMode": 1, "DialogLevel": 1}, "clear": true}))
 	if out := run(0, "stop"); !strings.Contains(out, "changed by someone else") {
@@ -70,9 +70,9 @@ func TestActivityLeavesASoundModeThatSomeoneChanged(t *testing.T) {
 
 func TestActivityRefusesASoundModeBeforeAnything(t *testing.T) {
 	h, spk, run := modeRoom(t)
-	scene(t, h, "wrong", "vol 9\nspeaker mode cinema\n")
+	scene(t, h, "wrong", "vol 9\nsound-mode cinema\n")
 	scene(t, h, "input", "vol 9\nspeaker input TV\n")
-	scene(t, h, "late", "vol 9\nspeaker mode night_sound\n")
+	scene(t, h, "late", "vol 9\nsound-mode night_sound\n")
 	volume := spk.State().Volume
 	run(1, "wrong")
 	run(1, "input")
@@ -82,7 +82,7 @@ func TestActivityRefusesASoundModeBeforeAnything(t *testing.T) {
 		t.Error("the volume was changed for an activity that can't be done")
 	}
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.1'\n")
-	if out := run(1, "late", "--plan"); !strings.Contains(out, "speaker mode needs a speaker linked to the TV") {
+	if out := run(1, "late", "--plan"); !strings.Contains(out, "sound-mode needs a speaker linked to the TV") {
 		t.Errorf("with no speaker: %s", out)
 	}
 }

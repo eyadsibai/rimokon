@@ -496,7 +496,7 @@ func (s *Server) during(request context.Context, p *guestPass) (context.Context,
 }
 
 // guestPress does what a guest pressed. As on every remote, a press that has waited too long isn't
-// sent, and one whose pass ended meanwhile isn't either.
+// sent, and one whose pass ended meanwhile isn't either. Nothing is waited for once it's too late.
 func (s *Server) guestPress(request context.Context, p *guestPass, action string, body object) answer {
 	ctx, cancel := s.during(request, p)
 	defer cancel()
@@ -504,19 +504,20 @@ func (s *Server) guestPress(request context.Context, p *guestPass, action string
 	defer presses.End()
 	press := presses.At(action, time.Now())
 	defer press.Done()
-	ctx = press.In(device.WithVolumeCeiling(ctx, p.most))
-
-	wait, stop := keypress.Until(ctx)
+	ctx, stop := keypress.Until(press.In(device.WithVolumeCeiling(ctx, p.most)))
 	defer stop()
 	select {
 	case p.turn <- struct{}{}:
 		defer func() { <-p.turn }()
-	case <-wait.Done():
-		return answer{msg: guestWhy(context.Cause(wait), guestFailed)}
+	case <-ctx.Done():
+		return answer{msg: guestWhy(context.Cause(ctx), guestFailed)}
 	}
 	opened := keypress.Opening(ctx)
 	tv, err := s.guestTV(ctx, p)
 	opened()
+	if errors.Is(err, keypress.ErrLate) { // that's how long one that's off takes too
+		err = device.ErrNoAnswer
+	}
 	if err != nil {
 		return answer{msg: guestWhy(err, guestNoTV)}
 	}

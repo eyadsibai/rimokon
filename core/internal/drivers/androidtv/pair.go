@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -72,7 +73,7 @@ func (d *Driver) PairWithCode(ctx context.Context, address string, in io.Reader,
 		case errors.Is(err, syscall.ECONNREFUSED):
 			why = "connection refused"
 		}
-		return device.Wrap(device.ErrUnreachable, fmt.Sprintf("can't reach an Android TV at %s (%s). Is it on?", h, why), err)
+		return device.Wrap(device.ErrUnreachable, route.Lost(h, fmt.Sprintf("can't reach an Android TV at %s (%s). Is it on?", h, why)), err)
 	}
 	name, mac, err := c.PeerIdentity(ctx, addr)
 	if err != nil {

@@ -71,12 +71,13 @@ On LG, the remote names the [Sound Share screen](docs/using-beam.md#sound-share-
 
 Run `rimokon setup` again for each other TV. It saves the speakers it finds by itself. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
 
-- **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
+- **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast, another DLNA TV or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
 - **Setup missed your TV or speaker?** Give it the address: `rimokon setup <TV IP>`.
-- **Away from home?** [Control a TV over a trusted private route](docs/using-beam.md#away-from-home) by its exact address or DNS name.
+- **Away from home?** [Control a TV or a speaker over a private route](docs/using-beam.md#away-from-home) such as Tailscale, and cast a link straight to a video. The guide says what works from there and what doesn't.
 - **Something doesn't work?** `rimokon doctor` checks your setup, and [`rimokon logs`](docs/using-beam.md#the-log) shows what failed. `rimokon version` says which version you have.
 - **Looking for a command?** `rimokon --help` is a short guide. `rimokon help cast` explains one command, as `--help` after any command does, `rimokon help all` lists every one, and `rimokon help config` is about the settings.
 - **Only speakers, no TV?** That works too: `rimokon -s <speaker> vol 20`. Without a name, volume and mute go to the first speaker you set up. The Omarchy panel, the Linux remote and the Mac app then show the speaker's controls, with a button or a list to pick another.
+- **Sound modes.** `rimokon sound-mode --list` marks the current mode. Use `rimokon -s NAME sound-mode MODE` to set one on a speaker. [Which speakers work](docs/using-beam.md#sound-modes).
 - **Coming from v0.10 or older?** [Convert your settings once](docs/configuration.md#upgrading-to-v0110) with `rimokon settings migrate`. A later release will remove this converter.
 
 Two commands show what would happen, without contacting any TV or speaker. Both take `--json` for other programs. This one says which device a command would reach:
@@ -124,7 +125,7 @@ you’ve left alone. Add `--keep` to leave the room as it is.
 | `rimokon vol 25` | Sets the volume |
 | `rimokon screen extend` | Adds a wireless screen, on Linux with Hyprland |
 
-On Linux, [`rimokon palette`](docs/omarchy-and-mac.md#find-a-room-app-or-scene) searches your rooms, favourite apps and scenes by keyboard.
+On Linux, [`rimokon palette`](docs/omarchy-and-mac.md#find-a-room-app-show-or-scene) searches your rooms, favourite apps, saved shows and scenes by keyboard.
 
 On Linux Rimokon has a remote app (`rimokon remote --window`, with [Quickshell](https://quickshell.org)), which the [Omarchy](https://omarchy.org) bar widget opens, and on a Mac a menu-bar app, each with a full remote (a touchpad, typing, YouTube search) and a caster window. A remote app for Linux that doesn't need Quickshell is planned ([#162](https://github.com/eyadsibai/rimokon/issues/162)):
 
@@ -150,8 +151,9 @@ On Android TV and Samsung you can [hold a remote key](docs/using-beam.md#holding
 While the desktop remote is connected to an LG TV, its own remote's volume and mute changes appear at once. The Mac menu panel also updates when it shows that TV. Linked speaker controls continue to show the speaker's level.
 
 - **A touchpad for the TV's pointer** (LG). Drag to move, click to select. On Android TV, which has no pointer, swipes move the focus and a click is OK.
-- **Type on the TV from a real keyboard** (LG, Android TV), into the TV's search boxes. On LG, `gridtype` also types on Plex's, Prime Video's and Shahid's own letter grids by computer vision, in English and Arabic.
-- **[A button for a show](docs/using-beam.md#a-button-for-a-film-a-series-or-a-clip)**. Run `rimokon shows add family`, paste a title link, then press **family** on the phone or Omarchy bar. `rimokon show family` does the same. Some apps only open their home page.
+- **Type on the TV from a real keyboard** (LG, Android TV, Roku), into the TV's search boxes. On LG, `gridtype` also types on Plex's, Prime Video's and Shahid's own letter grids by computer vision, in English, and on Shahid's in Arabic too. [What can search, TV by TV](docs/using-beam.md#searching-from-your-computer-or-phone).
+- **Talk to an Android TV that listens** (from Linux). Hold the microphone key in the Remote window, or run `rimokon voice`, and say what you want. This was tried on a simulator only. [More](docs/using-beam.md#talking-to-an-android-tv).
+- **[A button for a show](docs/using-beam.md#a-button-for-a-film-a-series-or-a-clip)**. Run `rimokon shows add family`, paste a title link, then press **family** on the phone or Omarchy bar. `rimokon show family` does the same. For many services only the app opens so far, and no title has been tried on a real TV yet.
 - **Your favourite apps, one tap away** (LG, Samsung, Android TV, Roku). Pick them once (`apps = ["Netflix", "YouTube", "Shahid", "Plex"]`) and the Omarchy remote, the Mac app and `rimokon web` show the same buttons, only for the apps the current TV can open. `rimokon apps` says which; `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging set up; without it, only the apps Rimokon knows by name). [More](docs/using-beam.md#app-buttons-your-favourites).
 - **YouTube** (LG, Samsung, Android TV). Play any video on the TV. If your LG asks [“Who's watching?”](docs/using-beam.md#youtube-playback-on-lg), choose an account on the TV. The remote window searches YouTube, and a YouTube link pasted into any of its boxes (or the caster's, or `rimokon web`'s) opens in the TV's YouTube app (from its `t=` start time, on LG and Android TV), and on LG you also get the live position and seeking, and can show a search's results on the TV itself, full screen, to pick with the arrows (Shift+Enter in the remote, or `rimokon youtube search --on-tv "query"`). On an Android TV with network debugging, the position of whatever plays, in any app, and seeking.
 - **See the TV's screen from your desk** (LG, Android TV with network debugging). `rimokon shot` saves a screenshot of the TV, and `rimokon peek` opens a window that follows its screen.
@@ -217,13 +219,13 @@ It runs on any Linux and on macOS. Find your TV here:
 |---|---|---|
 | **LG** (webOS, 2014 or newer) | Power, volume, apps, typing, YouTube, casting, screenshots, a second screen | Seeing what plays in apps other than YouTube |
 | **Samsung** (Tizen, 2016 or newer) | Power, volume, apps, keys, YouTube, and casting on most models | Typing, screenshots, a second screen, the remote window's touchpad |
-| **Android TV or Google TV** (Sony, Philips, TCL, Hisense, Nvidia Shield, ...) | Power, volume, apps, typing, YouTube, a second screen, and casting on most models. Screenshots after [one more step](docs/using-beam.md#android-tv-network-debugging-adb) | Messages on the TV's screen |
+| **Android TV or Google TV** (Sony, Philips, TCL, Hisense, Nvidia Shield, ...) | Power, volume, apps, typing, YouTube, a second screen, and casting on most models. Screenshots after [one more step](docs/using-beam.md#android-tv-network-debugging-adb) | A short message over what's on. A [full-screen one](docs/using-beam.md#show-a-full-screen-message) works |
 | **Roku** TV or player | A remote: keys, volume up and down, channels, typing, YouTube. On a Roku TV, power and inputs too | Casting, screenshots, a second screen |
 | **Chromecast or a Nest display** | Casting, volume, YouTube | Power, apps, typing |
 | **Any other TV that takes DLNA** | Casting on most models, and volume on most while casting | Power, apps, typing |
 | **A TV plugged into your Linux computer** by HDMI, with [a CEC adapter](docs/install.md#a-tv-over-hdmi-cec) | Power, volume up and down, keys. It needs no network | Apps, YouTube, casting |
 
-It also sets the volume of **Sonos**, **Denon and Marantz (HEOS or IP Control)** and **Yamaha MusicCast** speakers, and [sound modes](docs/using-beam.md#sound-modes) such as night sound on those that have them. A second screen needs [Linux with Hyprland](docs/wireless-screen.md).
+It also sets the volume of **Sonos**, **Denon and Marantz (HEOS or IP Control)** and **Yamaha MusicCast** speakers, and [sound modes](docs/using-beam.md#sound-modes) such as night sound on those that have them. Sonos and HEOS speakers can also [play together](docs/using-beam.md#speakers-that-play-together). A second screen needs [Linux with Hyprland](docs/wireless-screen.md).
 
 We test on a real LG TV. The other kinds are tested with emulators and simulators, so a report from a real one helps a lot. [Tell us about yours](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml), working or not.
 
@@ -239,13 +241,15 @@ Each kind has a page with what to switch on first, how to pair it and the usual 
 | Volume and mute | ✅ | ✅ | ✅ | Up, down and mute | ✅ | Most, while casting | Up, down and mute; a level through an audio system | Nothing extra |
 | Turn on from the laptop | ✅ | ✅ | ✅ most models | Roku TVs; a player is always on | Casting turns the TV on (HDMI-CEC) | No | ✅ | The TV's "Turn on via Wi-Fi / network standby" setting, or CEC on in its settings |
 | Typing into the TV's search boxes | ✅ | No | ✅ | ✅ | No | No | No | Nothing extra |
+| Talk to it through this computer's microphone (`rimokon voice`) | No | No | Those that listen, tried on a simulator only | No | No | No | No | Linux, and `pw-record` or `arecord` ([more](docs/using-beam.md#talking-to-an-android-tv)) |
 | Remote window on Linux | ✅ (touchpad too) | ✅ (keys) | ✅ (touchpad moves the focus) | ✅ (keys) | No | No | ✅ (keys) | Quickshell |
 | YouTube playback | ✅ with live position and seeking | ✅ | ✅ | ✅ with its YouTube channel | ✅ in its YouTube app, with position and seeking | No | No | Nothing extra |
 | What's playing and where, in any app, and seeking (`rimokon tv playing`, `seek`) | YouTube only | No | ✅ with ADB (no length, so no seek bar; seeks in the app's steps) | No | No | No | No | Android TV: network debugging (ADB) |
 | List the installed apps, open any by name | ✅ | Some models | ✅ with ADB (without it, the apps Rimokon knows) | ✅ | No | No | No | Android TV: network debugging (ADB) |
 | Cast files and web links (`rimokon cast`) | ✅ | ✅ most models | ✅ over Google Cast with Chromecast built-in (most); else DLNA on some (Sony, Philips, TCL) | No | ✅ over Google Cast | ✅ most models | No | Comes with the Homebrew, AUR and Nix packages; from source, see [What you need](docs/install.md#what-you-need) |
-| Type on Plex / Prime Video / Shahid's own keyboards (`gridtype`) | ✅ | No | Not needed: typing reaches the apps' search fields | No | No | No | No | Layouts tuned to current app versions |
+| Type on Plex / Prime Video / Shahid's own keyboards (`gridtype`) | ✅ | No | No: typing reaches the boxes that open the TV's own keyboard | No | No | No | No | The apps as they were on 29 November 2026. Plex has been updated since ([more](docs/using-beam.md#searching-from-your-computer-or-phone)) |
 | A toast, or a small window with an OK button (`rimokon notify`, `rimokon alert`, LG already paired and screen on) | ✅ | No | No: Android TV shows no pop-up without an app on it | No | No | No | No | Nothing extra |
+| A full-screen message (`rimokon message`, on a TV that's on) | ✅ | ✅ most models | ✅ over Google Cast with Chromecast built-in (most); else DLNA on some (Sony, Philips, TCL) | No | ✅ over Google Cast | ✅ most models | No | FFmpeg with libass and libx264 ([more](docs/using-beam.md#show-a-full-screen-message)) |
 | See the TV's screen on the laptop (`rimokon shot`, `rimokon peek`) | ✅ | No | ✅ with ADB | No | No | No | No | `mpv` with `--input-ipc-client` support for `peek`; protected video shows black. Android TV: network debugging (ADB) |
 | The TV as a wireless screen (`rimokon screen`) | ✅ | No | ✅ (with ADB, straight into the stream) | No | No | No | No | Linux, Sunshine on the laptop, Moonlight on the TV ([setup below](docs/wireless-screen.md#the-tv-as-a-wireless-screen)) |
 
@@ -262,7 +266,7 @@ And the speakers a TV's sound can play through, for `rimokon vol`, `rimokon mute
 
 The IP Control receiver driver has been tested only with a simulator.
 
-Tested on an LG webOS TV with an Intel Arc laptop on Omarchy. The Android TV support is tested on every change against Google's own Google TV emulator (pairing, status, keys, apps, typing, volume and mute, standby and back, and the bar remote), but not yet on a real Android TV set; the Google Cast support is new, and HDMI-CEC and the HEOS and MusicCast speakers haven't been tried on real hardware yet. Every change is also tested in CI against a real DLNA renderer (casting, the queue, volume), against simulators of LG's and Samsung's control APIs, which check Rimokon's side of those protocols but not the TVs' own software, and, when the CI machine allows it, against a virtual HDMI-CEC bus ([how](CONTRIBUTING.md#testing-against-emulators-and-simulators)).
+Tested on an LG webOS TV with an Intel Arc laptop on Omarchy. The Android TV support is tested on every change against Google's own Google TV emulator (pairing, status, keys, apps, typing, volume and mute, standby and back, and the bar remote), but not yet on a real Android TV set, and talking to one was tried on a simulator only; the Google Cast support is new, and HDMI-CEC and the HEOS and MusicCast speakers haven't been tried on real hardware yet. Every change is also tested in CI against a real DLNA renderer (casting, the queue, volume), against simulators of LG's and Samsung's control APIs, which check Rimokon's side of those protocols but not the TVs' own software, and, when the CI machine allows it, against a virtual HDMI-CEC bus ([how](CONTRIBUTING.md#testing-against-emulators-and-simulators)).
 
 </details>
 
@@ -274,6 +278,8 @@ There's no account to make, no cloud service of ours and no analytics, and it ne
 - **Links you cast.** The video is fetched from the website it's on.
 - **Your Jellyfin or Plex library.** Only if you add one: requests go to that server, wherever it is. When the TV plays a file straight from it, the TV gets your sign-in for that server too.
 - **LG's Developer Mode.** Only if you save its token: checking and renewing it sends the token to LG.
+
+**Your microphone** is used only while you [talk to an Android TV](docs/using-beam.md#talking-to-an-android-tv). The sound goes to that TV, and is never saved or logged. What the TV does with it is up to the TV.
 
 Installing and updating download from the usual places, your TV's apps talk to their own services, and an AI app you connect sees the answers to what it asks, such as your TVs' names. The [security notes](docs/configuration.md#security-notes) have the details.
 

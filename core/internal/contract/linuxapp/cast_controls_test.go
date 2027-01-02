@@ -20,8 +20,8 @@ import (
 type looked struct {
 	Texts, Buttons  []string
 	Rights          []string // the texts that stand at the right
-	Cut             []string // the texts that don't fit, and end in an ellipsis
 	Tips            []string // of the buttons, as many: one without words has only that
+	Chosen, Off     []string // the buttons that stand out as chosen, and those that take no press now
 	Switches, Boxes int
 	Bars            []float64
 	Typing          bool // a box has the keyboard
@@ -75,22 +75,32 @@ func closedControls(t *testing.T, status string, change func(cast string) string
 	s := &controls{newSmoke(t), map[string]int{}}
 	s.write("status.json", status, 0600)
 	s.copyApp()
-	says := func(who string) string {
-		return `n=0; while kill -0 $$ 2>/dev/null; do if [ -e "$HOME/` + who + `-$n" ]; then cat "$HOME/` + who + `-$n"; n=$((n+1)); else sleep 0.05; fi; done`
-	}
-	replace := func(text, old, with string) string {
-		t.Helper()
-		if strings.Count(text, old) != 1 {
-			t.Fatalf("not one %q", old)
-		}
-		return strings.Replace(text, old, with, 1)
-	}
-	s.write("bin/cast", change(replace(fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, says("cast"))), 0755)
-	const volume = `    if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi` + "\n"
-	s.write("bin/beam", replace(fakeBeam, volume, volume+"    { "+says("tv")+"; } &\n"), 0755)
+	s.write("bin/cast", change(replaceOne(t, fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, sayingLines("cast"))), 0755)
+	s.write("bin/beam", withSayingPipe(t, fakeBeam), 0755)
 	s.withLook()
 	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
 	return s
+}
+
+func replaceOne(t *testing.T, text, old, with string) string {
+	t.Helper()
+	if strings.Count(text, old) != 1 {
+		t.Fatalf("not one %q", old)
+	}
+	return strings.Replace(text, old, with, 1)
+}
+
+// sayingLines is a shell's loop that says each file who-0, who-1, ... as it comes.
+func sayingLines(who string) string {
+	return `n=0; while kill -0 $$ 2>/dev/null; do if [ -e "$HOME/` + who + `-$n" ]; then cat "$HOME/` + who + `-$n"; n=$((n+1)); else sleep 0.05; fi; done`
+}
+
+// withSayingPipe is a fixture beam whose TV pipe also says what a test has it say: controls.says of "tv", and of "why"
+// for its stderr.
+func withSayingPipe(t *testing.T, beam string) string {
+	t.Helper()
+	const volume = `    if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi` + "\n"
+	return replaceOne(t, beam, volume, volume+"    { "+sayingLines("tv")+"; } &\n    { "+sayingLines("why")+"; } >&2 &\n")
 }
 
 // withLook adds what tells a test what a window shows, and presses its controls.
@@ -121,13 +131,25 @@ func (s *smoke) withLook() {
       win.width = win.minimumWidth
       win.height = win.minimumHeight
     }
+    function testLower(by: int): void {
+      let win = remoteLoader.item.contentItem.Window.window
+      win.minimumHeight = win.minimumHeight - by
+      win.height = win.minimumHeight
+    }
+    function testSmallCast(): void {
+      let win = casterLoader.item.contentItem.Window.window
+      win.width = win.minimumWidth
+      win.height = win.minimumHeight
+    }
+    // The texts that don't fit where they are, and are cut off
+    function testCut(surface: string): string { return JSON.stringify(testAll(surface).filter(item => item.truncated === true).map(item => item.text)) }
     function testLook(surface: string): string {
       let isKey = function(item) { return item.glyph !== undefined && item.keyName !== undefined && item.size !== undefined }
       let shape = function(item, round) {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], cut: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
+      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
         if (item.primed !== undefined && item.travelled !== undefined) found.pad = shape(item, item)
@@ -139,14 +161,17 @@ func (s *smoke) withLook() {
         if (item.knobSize !== undefined) found.bars.push(item.maximum)
         else if (item.checked !== undefined && item.toggled !== undefined) found.switches++
         else if (item.placeholderText !== undefined) { found.boxes++; if (item.focus) found.typing = true }
-        else if (item.iconText !== undefined) { found.buttons.push(item.text || ""); found.tips.push(item.tooltipText || "") }
+        else if (item.iconText !== undefined) {
+          found.buttons.push(item.text || ""); found.tips.push(item.tooltipText || "")
+          if (item.selected) found.chosen.push(item.text || "")
+          if (!item.enabled) found.off.push(item.text || "")
+        }
         else if (isKey(item)) found.keys.push(shape(item, children.find(c => c.radius !== undefined)))
         else if (item.radius !== undefined && children.some(row => Array.from(row.children).some(isKey))) found.groups.push(shape(item, item))
         else if (typeof item.text === "string" && item.font !== undefined) {
           found.texts.push(item.text)
           found.places[item.text] = shape(item, item)
           if (item.effectiveHorizontalAlignment === Text.AlignRight) found.rights.push(item.text)
-          if (item.truncated) found.cut.push(item.text)
         }
       })
       return JSON.stringify(found)
@@ -163,6 +188,13 @@ func (s *smoke) withLook() {
       named.forEach(item => item.clicked())
       return named.length
     }
+    // A speaker in the group: the picker has one by that name too
+    function testPressAlong(words: string): int {
+      let named = testAll("remote").filter(item => item.iconText !== undefined && item.text === words && item.modelData && item.modelData.can_join !== undefined)
+      named.forEach(item => item.clicked())
+      return named.length
+    }
+    function testCloseCaster(): void { app.casterOpen = false }
     function testRefreshApps(): void { media.refreshApps(true) }
     function testAsk(): void { media.refresh() }
     function testFound(results: string): void {
@@ -189,7 +221,7 @@ func (s *smoke) withLook() {
 	}
 }
 
-// says has the TV's pipe ("tv") or the caster ("cast") say this line next.
+// says has the TV's pipe ("tv", or "why" on its stderr) or the caster ("cast") say this line next.
 func (s *controls) says(who, line string) {
 	s.t.Helper()
 	name := fmt.Sprintf("%s-%d", who, s.lines[who])

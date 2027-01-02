@@ -22,9 +22,11 @@ func TestEveryFailureOfTheServiceIsLogged(t *testing.T) {
 			{"service.refresh()", "*'status --json'*", "status --json: exit %d"}, // what it said is never copied
 			// Somebody's own name for something isn't the program's word
 			{`service.runScene("date_night")`, "*date_night", "…: exit %d: why"},
+			{"service.askGroup()", "*'speaker group --json'", "speaker …: exit %d"},
 		}
 		if s.folder.name == "bar" {
-			all = append(all, failure{`service.openShow("family_night")`, "*show*", "show …: exit %d: why"})
+			all = append(all, failure{`service.openShow("family_night")`, "*show*", "show …: exit %d: why"},
+				failure{"service.checkWindows()", "'remote --window --check'", "remote …: exit %d: why"}, failure{"service.openRemote()", "*'remote --window'", "remote …: exit %d: why"})
 		} else {
 			all = append(all,
 				failure{"service.watchCast = true", "cast*watch", "cast watch: exit %d"},

@@ -63,7 +63,7 @@ func TestPage_ListsAreRebuiltOnlyWhenTheyChange(t *testing.T) {
 	if strings.Contains(render, "replaceChildren") {
 		t.Error("render replaces children directly, without checking whether the list changed")
 	}
-	code := pageSection(t, text, "const built = {};", "function render")
+	code := pageSection(t, text, "const built = {};", "// ---- the cast")
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("needs node to run the rebuild function")
@@ -208,7 +208,7 @@ func TestPage_ItsNameIsRimokon(t *testing.T) {
 		"<title>Rimokon</title>",
 		`<meta name="apple-mobile-web-app-title" content="Rimokon">`,
 		`<span id="tv-name" dir="auto">Rimokon</span>`,
-		`<p class="muted" id="foot">Rimokon</p>`,
+		`<p class="muted" id="foot" dir="auto">Rimokon</p>`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the page lacks %s", want)

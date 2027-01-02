@@ -1,9 +1,33 @@
 panel
-  lg samsung androidtv chromecast dlna:
-    2 switches
-    says ["\U000f0502" "\U000f0502" "living room" "TV ON" "TV VOLUME" "\U000f057f" "0" "\U000f0379" "TV as a screen (s)" "Wireless 4K, via Moonlight" "\U000f037a" "\U000f0379" "\U000f0454" "Remote (Enter)" "Touchpad, keys, typing, casting"]
-    buttons []
-  roku cec:
-    1 switches
-    says ["\U000f0502" "\U000f0502" "living room" "TV ON" "TV VOLUME" "\U000f057f" "\U000f075e" "\U000f075d" "—" "\U000f0454" "Remote (Enter)" "Keys, power and volume, over HDMI-CEC"]
-    buttons []
+  lg:
+    says ["\U000f0502" "living room" "LG webOS · On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0379" "Use as display" "\U000f0142" "\U000f0454" "Remote" "\U000f0118" "Cast" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "display" "remote" "cast" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On
+  samsung:
+    says ["\U000f0502" "living room" "Samsung · On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0379" "Use as display" "\U000f0142" "\U000f0454" "Remote" "\U000f0118" "Cast" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "display" "remote" "cast" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On
+  androidtv:
+    says ["\U000f0502" "living room" "Android TV · On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0379" "Use as display" "\U000f0142" "\U000f0454" "Remote" "\U000f0118" "Cast" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "display" "remote" "cast" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On
+  roku:
+    says ["\U000f0502" "living room" "Roku · On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0454" "Remote" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "remote" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On
+  chromecast:
+    says ["\U000f0502" "living room" "Google Cast · On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0379" "Use as display" "\U000f0142" "\U000f0454" "Remote" "\U000f0118" "Cast" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "display" "remote" "cast" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On
+  dlna:
+    says ["\U000f0502" "living room" "DLNA · On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0379" "Use as display" "\U000f0142" "\U000f0454" "Remote" "\U000f0118" "Cast" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "display" "remote" "cast" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On
+  cec:
+    says ["\U000f0502" "living room" "HDMI-CEC · On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0454" "Remote" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "remote" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On
+  invented:
+    says ["\U000f0502" "living room" "On" "\U000f0425" "TV speakers" "—" "\U000f057e" "\U000f0374" "\U000f0415" "\U000f0379" "Use as display" "\U000f0142" "\U000f0454" "Remote" "\U000f0118" "Cast" "\U000f0493" "Set up devices" "\U000f0450" "Refresh"]
+    can press ["power" "volume" "display" "remote" "cast" "setup" "refresh"], and not []
+    icon "\U000f0502": living room · On

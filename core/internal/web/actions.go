@@ -37,14 +37,14 @@ type answer struct {
 }
 
 var actions = map[string]func(*Beam, object) (answer, error){
-	"inputs": (*Beam).inputs,
+	"inputs": (*Beam).inputs, "group": (*Beam).group,
 	"status": func(b *Beam, _ object) (answer, error) { return answer{ok: true, data: b.status()}, nil },
 	"power":  (*Beam).power, "sleep": (*Beam).sleep, "key": (*Beam).key, "media": (*Beam).media,
 	"hold": (*Beam).hold, "holding": (*Beam).stillHeld, "release": (*Beam).release,
 	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
 	"type": (*Beam).typeText, "search": (*Beam).search, "tvsearch": (*Beam).tvSearch,
 	"youtube": (*Beam).youtube, "link": (*Beam).link, "cast": (*Beam).cast, "move": (*Beam).move,
-	"present": (*Beam).present,
+	"present": (*Beam).present, "video": (*Beam).jumpVideo,
 }
 
 // routes are the paths there are, the only ones Beam's log names.
@@ -79,9 +79,10 @@ const (
 	timesMax = 50        // presses of a volume key at once
 	startMax = 24 * 3600 // seconds: a start past a day is a mistake, not a video
 
-	youtubeTimeout = 180 * time.Second // an off TV wakes (60 s), then the app is waited for (90 s)
+	youtubeTimeout = youtube.Most + 20*time.Second // the command gives up first, and says why
 	castTimeout    = 60 * time.Second
-	moveTimeout    = 240 * time.Second // YouTube opens there, then it's waited for until it plays
+	moveTimeout    = 240 * time.Second              // YouTube opens there, then it's waited for until it plays
+	sceneTimeout   = 120*time.Second + youtube.Most // one of its lines may be a video
 )
 
 // ran is the answer of a command that has nothing to show when it worked.
@@ -258,12 +259,11 @@ func (b *Beam) show(body object) (answer, error) {
 	if id == "" || !config.ShowName(name) || !known {
 		return answer{}, badRequest("unknown show on this TV")
 	}
-	defer b.beginChange()()
-	ok, msg := b.run(b.argv("="+id, "show", name), youtubeTimeout, "")
+	ok, msg := b.startVideo(id, youtubeTimeout, "", b.argv("="+id, "show", name)...)
 	if !ok {
 		return ran(false, msg)
 	}
-	return answer{ok: true, data: msg}, nil
+	return answer{ok: true, data: youtube.WithoutWaits(msg)}, nil
 }
 
 // scene runs a scene. One named like one of beam's commands can't: beam would run the command,
@@ -272,8 +272,7 @@ func (b *Beam) scene(body object) (answer, error) {
 	name := word(body, "name")
 	if nameRe.MatchString(name) && !b.IsCommand(name) {
 		if st, err := os.Stat(filepath.Join(b.Scenes, name)); err == nil && st.Mode().IsRegular() {
-			defer b.beginChange()()
-			return ran(b.beam(120*time.Second, "", name))
+			return ran(b.startScene(name))
 		}
 	}
 	return answer{}, badRequest("unknown scene")
@@ -400,7 +399,12 @@ func (b *Beam) youtube(body object) (answer, error) {
 	if !youtube.IsID(id) {
 		return answer{}, badRequest("not a YouTube video id")
 	}
-	return ran(b.beam(youtubeTimeout, id, "tv", "youtube", "--stdin"))
+	return ran(b.playYouTube(id))
+}
+
+// playYouTube plays a video, by its link or its id, in the YouTube app of the page's TV.
+func (b *Beam) playYouTube(link string) (ok bool, out string) {
+	return b.startVideo(b.tvNow(), youtubeTimeout, link, b.argv(b.TV, "tv", "youtube", "--stdin")...)
 }
 
 // link plays a link. A YouTube video plays in the TV's YouTube app, as from the bar's remote; a TV
@@ -427,21 +431,48 @@ func (b *Beam) link(body object) (answer, error) {
 	}
 	if video {
 		if b.About(b.kindNow()).YouTube {
-			// The whole link, so its start time (t=) comes along
-			defer b.beginChange()()
-			return ran(b.beam(youtubeTimeout, url, "tv", "youtube", "--stdin"))
+			return ran(b.playYouTube(url)) // the whole link, so its start time (t=) comes along
 		}
 	}
 	return ran(b.beam(castTimeout, url, "cast", "--stdin"))
 }
 
 func (b *Beam) cast(body object) (answer, error) {
-	cmd := word(body, "cmd")
-	if !slices.Contains(castCmds, cmd) {
+	argv := []string{"cast", word(body, "cmd")}
+	switch cmd := argv[1]; {
+	case cmd == "back":
+		argv = []string{"cast", "seek", "-10"}
+	case cmd == "forward":
+		argv = []string{"cast", "seek", "+10"}
+	case cmd == "jump":
+		n, _ := body["n"].(json.Number)
+		at, err := strconv.Atoi(string(n))
+		src := word(body, "src")
+		if err != nil || at < 1 || src == "" {
+			return answer{}, badRequest("jump needs a place in the queue and what's there")
+		}
+		if !b.queued(at, src) {
+			return answer{msg: "the queue has changed; pick again"}, nil
+		}
+		argv = append(argv, strconv.Itoa(at))
+	case !slices.Contains(castCmds, cmd):
 		return answer{}, badRequest("unknown cast command")
 	}
 	defer b.beginChange()()
-	return ran(b.run([]string{"cast", cmd}, usual, ""))
+	return ran(b.run(argv, usual, ""))
+}
+
+// queued says whether the queue still has src at that place: the page's list may be some seconds old.
+func (b *Beam) queued(at int, src string) bool {
+	ok, out := b.look([]string{"cast", "status", "--json"}, 10*time.Second)
+	v, _ := parse([]byte(out))
+	state, _ := v.(object)
+	queue, _ := state["queue"].([]any)
+	if !ok || at > len(queue) {
+		return false
+	}
+	row, _ := queue[at-1].(object)
+	return word(row, "src") == src
 }
 
 // move goes on with what's on one TV on another. The page names both: the current TV may have changed
@@ -456,8 +487,7 @@ func (b *Beam) move(body object) (answer, error) {
 	case from == to:
 		return answer{}, badRequest("move needs two different TVs")
 	}
-	defer b.beginChange()()
-	ok, msg := b.run([]string{b.Path(), "-t", "=" + from, "move", "=" + to}, moveTimeout, "")
+	ok, msg := b.startVideo(to, moveTimeout, "", b.Path(), "-t", "="+from, "move", "="+to)
 	if !ok {
 		return answer{msg: msg}, nil
 	}

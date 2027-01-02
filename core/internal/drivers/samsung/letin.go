@@ -99,11 +99,7 @@ func (d *Driver) savedToken(h string) string {
 // it, though it gives them out, or it has refused what there is.
 func (d *Driver) notPaired(h string, dev *jsonv.Object) bool {
 	file := d.savedToken(h)
-	token, ok := pair.Load(file)
-	if !ok && !d.elsewhere() { // one paired by its address, before it was set up (tokenFile moves it)
-		token, _ = pair.Load(overrideToken(d.host))
-	}
-	if token != "" {
+	if _, token := d.kept(); token != "" {
 		return pair.NotPaired(file, token, h)
 	}
 	_, noted := pair.WithoutKey(file, "", h)

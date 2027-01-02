@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
@@ -30,7 +31,7 @@ func init() {
 		Ports: []int{3001, 3000}, LatePlayer: true,
 		Name: "LG webOS", SetupWords: "LG webOS: full control", Key: clientKey, Moonlight: moonlightID,
 		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, ClosesApps: true, SaysApp: true, OpensLinks: true,
-		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true,
+		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true, PipePlays: true,
 		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
 		Players:  []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"},
 		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}})
@@ -80,12 +81,19 @@ func (d *Driver) PromptTo(w io.Writer) { d.Stderr = w }
 // SSAP, so turning it on needs no session.
 // A TV in Screen Off answers, and the packet wouldn't light its panel (#131), so Wake
 // first turns such a TV's screen on, and then sends no packet, as lgtv on does.
+// Nor does one go to a TV away from home: it's on already, or it can't be turned on from here (#191).
 func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	if !d.conf.elsewhere() && d.conf.mac != "" && d.lightScreen(ctx) {
-		return screenLit, nil
+	away := route.Remote(d.conf.host)
+	if !d.conf.elsewhere() && (d.conf.mac != "" || away) {
+		switch power, lit := d.lightScreen(ctx); {
+		case lit:
+			return screenLit, nil
+		case away && powerOn(power) && power != "Screen Off":
+			return "already on", nil
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return "", err // cancellation during the screen probe must not wake the TV
@@ -95,30 +103,32 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 
 const screenLit = "the screen was off: turned it on"
 
-// lightScreen turns on the screen of a TV that answers in Screen Off: false when it
-// doesn't answer at once (2 s to connect, 6 s in all, or ctx's end), isn't paired, or
-// isn't in Screen Off. Like peekForeground, it doesn't connect without a key the TV took
+// lightScreen turns on the screen of a TV that answers in Screen Off: whether it did, and the power
+// state the TV said, "" when it doesn't answer at once (2 s to connect, 6 s in all, or ctx's end) or
+// isn't paired. Like peekForeground, it doesn't connect without a key the TV took
 // in the last week, or with one it has refused (keyRecentlyTaken). A saved key the TV has
 // forgotten since makes it show its pairing prompt that once; register(true) hangs up at the
 // TV's first word rather than wait for it (SSAP can't check a key otherwise).
-func (d *Driver) lightScreen(ctx context.Context) bool {
+func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	if d.conf.host == "" {
-		return false
+		return "", false
 	}
-	if keyfile, err := d.conf.keyFile(); err != nil {
-		return false
-	} else if !keyRecentlyTaken(keyfile, d.conf.host) {
-		return false
+	if keyfile, err := d.conf.keyFile(); err != nil || !keyRecentlyTaken(keyfile, d.conf.host) {
+		return "", false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	ctx, cancel := route.WithTimeout(ctx, d.conf.host, 6*time.Second)
 	defer cancel()
 	tv := &TV{conf: d.conf, host: d.conf.host, port: d.port, say: io.Discard}
 	var mu sync.Mutex
 	gaveUp, open := false, false
-	done := make(chan bool, 1)
+	type said struct {
+		power string
+		lit   bool
+	}
+	done := make(chan said, 1)
 	go func() {
 		if err := tv.connect(2 * time.Second); err != nil {
-			done <- false
+			done <- said{}
 			return
 		}
 		mu.Lock()
@@ -131,19 +141,20 @@ func (d *Driver) lightScreen(ctx context.Context) bool {
 		mu.Unlock()
 		defer tv.close()
 		if err := tv.register(context.WithoutCancel(ctx), true); err != nil {
-			done <- false
+			done <- said{}
 			return
 		}
 		p, err := tv.callWait("ssap://com.webos.service.tvpower/power/getPowerState", nil, 2*time.Second)
-		if err != nil || py.Str(p.Get("state")) != "Screen Off" {
-			done <- false
+		if err != nil {
+			done <- said{}
 			return
 		}
-		done <- setScreen(tv, true) == nil
+		power := py.Str(p.Get("state"))
+		done <- said{power, power == "Screen Off" && setScreen(tv, true) == nil}
 	}()
 	select {
-	case ok := <-done:
-		return ok
+	case s := <-done:
+		return s.power, s.lit
 	case <-ctx.Done():
 		mu.Lock()
 		gaveUp = true
@@ -151,12 +162,12 @@ func (d *Driver) lightScreen(ctx context.Context) bool {
 			tv.ws.Abort() // what the goroutine waits on fails, and it ends
 		}
 		mu.Unlock()
-		return false
+		return "", false
 	}
 }
 
 // Host is the TV's address as a connection finds it (beam tv host): LGTV_HOST, else the
-// configured one if it answers, or a matching TV found by mDNS.
+// configured one if it answers, or where the TV is found (find).
 func (d *Driver) Host(ctx context.Context) (string, error) { return d.conf.findHost() }
 
 // Off says the TV set up (or LGTV_HOST) doesn't take a connection on its port (the one
@@ -472,7 +483,7 @@ func (s *session) mute(ctx context.Context, on bool, want string, n int64, prote
 	// Sent: while this was the last one asked, the TV ends as it said, so a command that
 	// waited before it leaves the TV be, even once this one has gone
 	config.Settled(want, n)
-	end := time.Now().Add(muteConfirm)
+	end := time.Now().Add(route.Wait(s.tv.host, muteConfirm))
 	for {
 		left := time.Until(end)
 		if left <= 0 {
@@ -555,7 +566,11 @@ func (s *session) OpenShow(ctx context.Context, t shows.Title) error {
 	_, id := t.Parts()
 	const prefix = "m=http%3A%2F%2Fapi.netflix.com%2Fcatalog%2Ftitles%2Fmovies%2F"
 	content := prefix + id + "&source_type=4"
-	return s.launchWithContent(ctx, device.App{ID: "netflix", Name: t.Service}, device.Params{"contentId": content}, content)
+	err := s.launchWithContent(ctx, device.App{ID: "netflix", Name: t.Service}, device.Params{"contentId": content}, content)
+	if errors.Is(err, device.ErrRefused) { // nothing looked first whether the TV has the app
+		return device.Wrap(device.ErrRefused, fmt.Sprintf("the TV couldn't open %s (%v); check that the app is installed", t.Service, err), err)
+	}
+	return err
 }
 
 func (s *session) launchWithContent(ctx context.Context, app device.App, params device.Params, content string) error {
@@ -729,14 +744,26 @@ func (s *session) GridType(ctx context.Context, text string, replace bool) error
 		ops = append(ops, op{kind: "clear"})
 	}
 	units := gridUnits(append(ops, op{kind: "text", text: text}))
+	without := leftOut(fg, units)
 	msg, err := gridType(ctx, tvCaller(s.tv), s.sock, fg, &units, nil)
+	var fault gridFault
+	if errors.As(err, &fault) {
+		msg, err = fault.Error(), nil
+	}
 	if err != nil {
 		return typed(err)
 	}
-	if msg != "" {
-		return errors.New(msg)
+	switch {
+	case msg == "" && without != "":
+		return errors.New(without)
+	case msg == "":
+		return nil
 	}
-	return nil
+	// An app may have the TV's own keyboard by now. It takes most of a second to hear that it isn't open
+	if open, _ := tvKeyboardOpen(s.tv); open {
+		msg = "the TV's own keyboard is open: type on it with rimokon type"
+	}
+	return errors.New(msg)
 }
 
 // Media presses a media control: play, pause, stop, ff or rew.

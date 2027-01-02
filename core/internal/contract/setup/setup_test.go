@@ -32,6 +32,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
@@ -40,7 +41,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"sim": sim, "adb": adb})
+	contract.Main(m, contract.Programs{"sim": sim, "adb": adb, "asked-to-register": askedToRegister})
 }
 
 const (
@@ -66,11 +67,14 @@ const (
 var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "adb", "avahi-resolve"}
 
 // sim is a simulated TV, as a lab's device: sim lg|samsung|androidtv <address> [deny|timeout|shut],
-// or a device that isn't paired: sim chromecast|sonos|heos|musiccast <address> id=<its id>
+// or a device that isn't paired: sim chromecast|dlna|sonos|heos|musiccast <address> id=<its id>, and port=<its
+// player's> for a DLNA TV
 // (shut: the port to pair at refuses, while the rest answers), then what it has of its own: mac=<address>
 // for a Samsung or an Android TV, and for an Android TV key=<file>, paired=<file> (a client's certificate
 // it knows) and heard=<file>, where it notes "certificate" for each one a client shows it and "key" for
-// each key. It says "ready" once it listens, and stays until it's stopped.
+// each key. A Samsung has token=<one it has issued before>, and notes the tokens it's shown in its heard=<file>.
+// An LG has late=<how long it takes to answer a search>.
+// It says "ready" once it listens, and stays until it's stopped.
 func sim(args []string) int {
 	pairing, shut, own := "accept", false, map[string]string{}
 	for len(args) > 2 {
@@ -90,16 +94,20 @@ func sim(args []string) int {
 	switch args[0] {
 	case "lg":
 		// Join: it hears SSDP on its network, as a TV does (and a simulator may be on the lab's)
-		_, err = lg.Start(lg.Options{Host: args[1], Join: args[1], Pairing: pairing, RemoteShut: shut})
+		late, _ := time.ParseDuration(own["late"])
+		_, err = lg.Start(lg.Options{Host: args[1], Join: contract.LabOwn, Pairing: pairing, RemoteShut: shut, Late: late})
 	case "samsung":
-		_, err = samsung.Start(samsung.Options{Host: args[1], Join: args[1], Pairing: pairing, RemoteShut: shut, MAC: own["mac"]})
+		opts := samsung.Options{Host: args[1], Join: contract.LabOwn, Pairing: pairing, RemoteShut: shut, MAC: own["mac"], Token: own["token"]}
+		if opts.Shown, err = noted(own["heard"]); err == nil {
+			_, err = samsung.Start(opts)
+		}
 	case "androidtv":
 		opts := atvremote.Options{Host: args[1], APIPort: 6466, PairPort: 6467, CtlPort: 6470, PairShut: shut}
 		if err = androidOptions(&opts, own); err == nil {
 			_, err = atvremote.Start(opts)
 		}
 	default:
-		err = knownSim(args[0], args[1], own["id"])
+		err = knownSim(args[0], args[1], own["id"], own["port"])
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "sim:", err)

@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -55,6 +56,7 @@ type fixture struct {
 	port         int
 	metaMu       sync.Mutex
 	lastMetadata string
+	onSOAP       atomic.Pointer[func(action string)] // called once a TV has done an action, before it answers
 }
 
 type tvConfig struct{ name, kind, host string }
@@ -107,6 +109,9 @@ func newFixture(t *testing.T, names ...string) *fixture {
 				f.metaMu.Lock()
 				f.lastMetadata = html.UnescapeString(simkit.Arg(body, "CurrentURIMetaData"))
 				f.metaMu.Unlock()
+			}
+			if hook := f.onSOAP.Load(); hook != nil {
+				(*hook)(action)
 			}
 		}})
 		must(t, err)

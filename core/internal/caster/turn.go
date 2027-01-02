@@ -73,6 +73,14 @@ func (t *turns) free(ctx context.Context, host string) {
 	}
 }
 
+// bare is a TV's screen itself, without its turns: for what only some kinds of screen have.
+func bare(s screen) screen {
+	if t, ok := s.(*inTurn); ok {
+		return t.screen
+	}
+	return s
+}
+
 type inTurn struct {
 	screen
 	turn *turn

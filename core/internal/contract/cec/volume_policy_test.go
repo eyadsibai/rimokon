@@ -77,6 +77,20 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 	}
 }
 
+// Without an audio system nobody knows whether the TV is muted: in quiet hours its mute key mutes, and never unmutes.
+func TestVolumePolicyCECTheMuteKeyMutes(t *testing.T) {
+	h := newTV(t, "auto")
+	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
+	for _, args := range [][]string{{"key", "MUTE"}, {"tv", "key", "mute"}} {
+		h.forget()
+		h.Beam(args...).Want(0, "", "")
+		if sent := h.sent(); !slices.Contains(sent, "tx 40:44:65") || slices.Contains(sent, "tx 40:44:43") {
+			t.Errorf("%v: cec-client was sent %q", args, sent)
+		}
+	}
+	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 60 right now.*\n")
+}
+
 func TestVolumePolicyCECLockUnavailable(t *testing.T) {
 	h := newTV(t, "auto")
 	h.ConfigTOML(`default="desk"

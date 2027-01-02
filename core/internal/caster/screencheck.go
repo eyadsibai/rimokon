@@ -69,6 +69,8 @@ func makeScreenPattern(ctx context.Context, dir string, p screenPattern) (string
 // DLNA and Cast clients as the queued caster, but exposes errors from stop
 // because this command must be able to report failed cleanup.
 type screenCheckReceiver struct {
+	standby func(context.Context) (bool, error) // whether the TV is off, where the receiver can say so (Cast), else nil
+
 	load  func(context.Context, string, string) error
 	again func(context.Context) (bool, error) // gives the TV the clip once more, if its start hangs
 	told  func() string                       // what it answered to Play, to end "it didn't start" with
@@ -78,7 +80,9 @@ type screenCheckReceiver struct {
 	close func()
 }
 
-func checkReceiver(ctx context.Context, host string, useCast bool, port int) (screenCheckReceiver, error) {
+// checkReceiver finds what plays videos on a TV. on, if any, asks the TV itself whether it's on, before one that hangs
+// over a clip is given it once more: an error ends that, as it could turn the TV on again.
+func checkReceiver(ctx context.Context, host string, useCast bool, port int, on func(context.Context) error) (screenCheckReceiver, error) {
 	if useCast {
 		s, err := chromecast.Connect(ctx, host)
 		if err != nil {
@@ -109,6 +113,10 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			return true, nil
 		}
 		return screenCheckReceiver{
+			standby: func(ctx context.Context) (bool, error) {
+				st, err := ask(ctx, py.NewObject().Set("cmd", "standby"))
+				return py.Truthy(st.Get("standby")), err
+			},
 			load: func(ctx context.Context, title, url string) error {
 				asked := time.Now()
 				var err error
@@ -158,7 +166,8 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 		if err != nil {
 			return false, errScreenUncertain
 		}
-		return uri == expected, nil
+		mine := given{of: []gave{{expected, fileToken(expected)}}}
+		return mine.ours(uri), nil
 	}
 	var start *clipStart
 	var video dlna.Video
@@ -195,6 +204,11 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 			}
 			if ok, err := ours(ctx); err != nil || !ok {
 				return false, nil
+			}
+			if on != nil {
+				if err := on(ctx); err != nil {
+					return false, err
+				}
 			}
 			return start.onceMore(ctx, give)
 		},
@@ -337,12 +351,12 @@ func ScreenCheck(ctx context.Context, host string, useCast, lg bool, in io.Reade
 		return err
 	}
 	server := &Server{Port: port}
-	base, release, err := server.Open(facing, dlna.Addresses(ctx, host))
+	base, release, err := server.openFor("", host, facing, dlna.Addresses(ctx, host))
 	if err != nil {
 		return err
 	}
 	defer release()
-	receiver, err := checkReceiver(ctx, host, useCast, server.port())
+	receiver, err := checkReceiver(ctx, host, useCast, server.port(), nil)
 	if err != nil {
 		return err
 	}

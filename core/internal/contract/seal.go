@@ -229,7 +229,7 @@ func (r rules) sealedFiles(home string) error {
 		}
 		name := filepath.Base(path)
 		sourced := name == "config" || name == "learned" // by bash
-		if err == nil && (sourced || !isMedia(b)) {
+		if err == nil && (sourced || !isPicture(b)) {
 			err = r.safeFile(string(b))
 		}
 		if err == nil && sourced {
@@ -386,14 +386,13 @@ func inside(home, path string) bool {
 	}
 }
 
-// isMedia is whether a file is a picture, a clip or a sound, by its first bytes. Nothing reads an address in one, a
-// few of its bytes may look like one ("::"), and a presented page's clip has millions, which took seconds to look at.
-func isMedia(b []byte) bool {
-	kind, _, _ := strings.Cut(http.DetectContentType(b), "/")
-	return kind == "image" || kind == "video" || kind == "audio"
-}
-
 var ipv4 = regexp.MustCompile(`[0-9]+(\.[0-9]+){3,}`)
+
+// isPicture says whether this is a video or an image, by its first bytes, such as the message that the TV plays.
+// Nothing reads an address in it, and two of its bytes may well look like one (::).
+func isPicture(b []byte) bool {
+	return slices.Contains([]string{"video/mp4", "image/png", "image/jpeg"}, http.DetectContentType(b))
+}
 
 // safeFile checks a file of Beam's: settings, or JSON, or neither.
 func (r rules) safeFile(text string) error {

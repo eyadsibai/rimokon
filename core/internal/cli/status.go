@@ -100,7 +100,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		if secs := int(p.Position / time.Second); secs >= 0 {
 			position = py.Number(strconv.Itoa(secs))
 		}
-		playing = py.NewObject().Set("app", app).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
+		playing = py.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
 			Set("state", oneLine(p.State)).Set("position", position).Set("duration", nil)
 	}
 	t := py.NewObject().
@@ -118,8 +118,8 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	about := device.About(or(c.kind, config.DefaultKind))
 	t.Set("kind_name", about.Name).Set("can_cast", about.Casts() && !via.Remote()).Set("can_keys", about.Remote).Set("can_type", about.TypesText).
 		Set("can_youtube", about.YouTube).Set("can_youtube_search", about.YouTubeSearch).Set("can_level", !about.NoLevel)
-	if via.Remote() {
-		t.Set("via", string(via))
+	if via.Remote() { // it fetches nothing from here, but may take a link that it can fetch by itself
+		t.Set("via", string(via)).Set("can_link", about.Casts())
 	}
 	if notPaired {
 		t.Set("paired", false)
@@ -173,6 +173,10 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		speaker.Set("volume_db", db).Set("volume_minimum", minimum).Set("reachable", power != "").
 			Set("power", power).Set("input", input).Set("sound_mode", mode)
 	}
+	if hasSpeaker {
+		speaker.Set("kind_name", speakerBrand(spk.Kind)).Set("can_level", !device.AboutSpeaker(spk.Kind).NativeDB).
+			Set("can_group", len(groupMates(spk, c.settings)) > 0)
+	}
 	setNext(speaker, "speaker", speakerID)
 	tvs := []any{}
 	names, all := config.TVs(c.settings)
@@ -189,18 +193,21 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}
 		name := d.Value("name")
 		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
-			Set("can_cast", device.About(d.Value("kind")).Casts() && d.Value("remote") != "1").Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
+			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
 	}
 	speakers := []any{}
 	for _, n := range snames {
 		d := sall[n]
 		speakers = append(speakers, py.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
-			Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
+			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
 	}
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
 		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
+	if now := castNow(ctx); now != nil {
+		out.Set("cast", now)
+	}
 	// The bar polls this too. Do not ask the TV for its app list on
 	// every poll. Reuse what apps --json last learnt, if available.
 	if names := config.ShowNames(c.settings); len(names) > 0 && tv != nil && c.tv != "" && about.OpensApps {
@@ -219,6 +226,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 			if speakerDevice != nil {
 				report.Target = remotecontrol.SpeakerTarget(speakerDevice)
 				report.Speaker = remotecontrol.ObserveSpeaker(speakerDevice, st)
+				report.Mates = len(groupMates(spk, c.settings)) > 0
 			}
 		} else if c.drv != nil {
 			info := c.drv.Info()
@@ -260,6 +268,9 @@ func (c *command) savedTV() string {
 func (c *command) isPlainTV() bool {
 	return c.tv != "" && c.tv == c.savedTV() && config.OtherAddress(or(c.kind, config.DefaultKind)) == "" && demomode.Active() == nil
 }
+
+// speakerBrand is what to call a kind of speaker on a button: for one Rimokon has no driver for, the word in the settings.
+func speakerBrand(kind string) string { return or(device.AboutSpeaker(kind).Brand, kind) }
 
 // controlsHost is the address the TV is expected at. A TV saved by a name is wherever that name led the
 // connection, unless an address given for this command (LGTV_HOST) took its place.

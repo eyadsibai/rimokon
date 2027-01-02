@@ -18,6 +18,9 @@
 //	CEC_STUB_SELF         the logical address libcec claims; default 4 (playback device 1)
 //	CEC_STUB_OPEN         fail: the adapter can't be opened
 //	CEC_STUB_HANG         open, list (-l), or a command (pow, tx, ...): hang there, as on a stuck bus
+//	CEC_STUB_HANG_FOR     SECS: it hangs at a command that long and then does it, even if it was sent SIGINT
+//	                      meanwhile: the real one's handler only sets g_bExit, which main() looks at
+//	                      between two commands. Default: for good, and SIGINT ends it
 //	CEC_STUB_END          a command (pow, gas, ...): it ends there, as when it crashes
 //	CEC_STUB_VERSION      libcec's version; default 7.1.1. Before 7.1.1 there's no `gas`
 //	CEC_STUB_VOL_STEP     how far volup and voldown move the audio system's volume; default 2
@@ -25,6 +28,9 @@
 //	CEC_STUB_VOL_STEPS    N: the audio system has N steps of its own, and volup and voldown move it one of them;
 //	                      it says its level as 0 to 100, rounded, so that equal steps read 2, 1, 2
 //	CEC_STUB_VOL_GLIDE    1: after volup or voldown, each answer is one point nearer the new volume
+//	CEC_STUB_TAKES        MS: how long the bus takes for a command that uses it. A byte is 24 ms on it and a message's
+//	                      start 4.5 ms (HDMI 1.4b, CEC 5.2), so volup, a key pressed and released and then the level
+//	                      asked and said, is a quarter of a second at least. default 0
 //	CEC_STUB_BUSY_LINES   N: libcec log lines (a busy bus) before each answer; default 0
 //	CEC_STUB_POWER_AFTER  N:STATE: the TV's power is STATE (as CEC_STUB_POWER) once N `pow`
 //	                      have been answered, counted across runs in $CEC_STUB_LOG (the pipe's
@@ -43,17 +49,20 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
 
 // Entry is a line of the log: the arguments and process id when it starts, a line it was
 // sent (`q` too, which the real one answers by closing the adapter, and which may put the
-// bus in standby: no caller should send it), or the signal that stopped it.
+// bus in standby: no caller should send it), a line it did after all when it had hung there,
+// or the signal that stopped it.
 type Entry struct {
 	Argv   []string `json:"argv,omitempty"`
 	PID    int      `json:"pid,omitempty"`
 	In     *string  `json:"in,omitempty"`
+	Late   *string  `json:"late,omitempty"`
 	Signal int      `json:"signal,omitempty"`
 }
 
@@ -133,8 +142,10 @@ func hang() {
 func Main(argv []string) int {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGINT)
+	var hung sync.Mutex // held while it hangs at a command that it does in the end
 	go func() {
 		<-stop
+		hung.Lock()
 		time.Sleep(time.Duration(number("CEC_STUB_HELD_UP", 10, 0)) * time.Second)
 		log(Entry{Signal: int(syscall.SIGINT)})
 		fmt.Println("signal caught: 2 - exiting")
@@ -194,7 +205,7 @@ func Main(argv []string) int {
 		self: number("CEC_STUB_SELF", 10, 4), step: number("CEC_STUB_VOL_STEP", 10, 2), steps: number("CEC_STUB_VOL_STEPS", 10, 0), gas: hasGas(version)}
 	tv.at = (tv.audio&0x7f*tv.steps + 50) / 100
 	tv.said, tv.glide = tv.audio, env("CEC_STUB_VOL_GLIDE", "") == "1"
-	busy := number("CEC_STUB_BUSY_LINES", 10, 0)
+	busy, takesMS := number("CEC_STUB_BUSY_LINES", 10, 0), number("CEC_STUB_TAKES", 10, 0)
 	for in := bufio.NewReader(os.Stdin); ; {
 		line, err := in.ReadString('\n')
 		if line == "" && err != nil {
@@ -203,8 +214,15 @@ func Main(argv []string) int {
 		line = strings.TrimSuffix(line, "\n")
 		log(Entry{In: &line})
 		cmd, arg, _ := strings.Cut(line, " ")
-		if cmd != "" && cmd == hangAt {
-			hang()
+		late := cmd != "" && cmd == hangAt
+		if late {
+			hangs := number("CEC_STUB_HANG_FOR", 10, 0)
+			if hangs == 0 {
+				hang()
+			}
+			hung.Lock()
+			time.Sleep(time.Duration(hangs) * time.Second)
+			log(Entry{Late: &line})
 		}
 		if cmd != "" && cmd == os.Getenv("CEC_STUB_END") {
 			return 1
@@ -219,7 +237,13 @@ func Main(argv []string) int {
 				fmt.Printf("ERROR:   [%16d]\tTV (0): <Report Physical Address> to 0f failed: not acked\n", 1000+n)
 			}
 		}
+		if cmd != "self" { // which libcec knows by itself
+			time.Sleep(time.Duration(takesMS) * time.Millisecond)
+		}
 		tv.do(cmd, arg)
+		if late {
+			hung.Unlock()
+		}
 		if single {
 			return 0
 		}
