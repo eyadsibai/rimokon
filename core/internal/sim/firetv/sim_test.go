@@ -406,6 +406,9 @@ func TestSetRefusesAllOrNothing(t *testing.T) {
 
 // Debugging off is a closed port; on again, it's the same one, and the TV still knows its keys.
 func TestDebuggingOffClosesThePort(t *testing.T) {
+	if off := newTV(t, map[string]any{"debugging": false}); off.Port() == 0 { // a Mac doesn't refuse a connection to that
+		t.Error("nobody knows the port of a TV whose debugging was off from the start")
+	}
 	s := newTV(t, nil)
 	where := s.Addr()
 	s.test(t, map[string]any{"debugging": false})
