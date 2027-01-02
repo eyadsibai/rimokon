@@ -406,7 +406,7 @@ type BluetoothPlayer interface {
 // AppResolver is a Session that finds the app the user's words name its own way (Samsung:
 // the TV's list, then the known apps' IDs the TV says it has, then the words as an ID),
 // rather than beam's match on the Apps list. words are as given, at least one of them not
-// blank (beam says "no app named" itself). Its errors are said in the kind's voice, exit 1:
+// blank (beam says "no app named" itself). Its errors are said in the kind's words, exit 1:
 // an app it can't find is an Error of kind ErrRefused (or ErrCantDo) whose Msg is the
 // sentence to say.
 type AppResolver interface {
@@ -448,7 +448,7 @@ type CodePairer interface {
 // decides itself whether it needs a connection, so what can be said without one (a bad
 // argument, a feature that isn't set up) is, and what goes another way than the session's
 // (an Android TV's network debugging) opens no session. Their errors are said in the
-// kind's voice, exit 1.
+// kind's words, exit 1.
 
 // ShowOpener runs a saved title on a Driver (Android) or an open Session.
 // The CLI checks the title and the kind's TitleLink before connecting.

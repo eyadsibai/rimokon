@@ -15,14 +15,14 @@ var (
 	ErrNoAnswer    = errors.New("the TV didn't answer")
 	ErrRefused     = errors.New("the TV refused")
 	// ErrBadReply is a device that answered, but not with what was asked (a reply without
-	// the value, one cut off at the size read): said in the kind's voice, exit 1.
+	// the value, one cut off at the size read): said in the kind's words, exit 1.
 	ErrBadReply  = errors.New("the reply didn't say what was asked")
 	ErrNotPaired = errors.New("not paired with the TV")
 	// ErrBusy is a TV another command is using, through what only one at a time can use
-	// (HDMI-CEC's adapter): said in the kind's voice, exit 1; beam pipe asks again later.
+	// (HDMI-CEC's adapter): said in the kind's words, exit 1; beam pipe asks again later.
 	ErrBusy = errors.New("the TV is busy")
 	// ErrCantDo is a TV that can't do it now, for a reason the user can fix (no MAC
-	// address saved yet, no such media control): said in the kind's voice, exit 1.
+	// address saved yet, no such media control): said in the kind's words, exit 1.
 	ErrCantDo = errors.New("the TV can't do that")
 	// ErrUnsupported is a kind of TV that can't do it at all (Samsung can't list its
 	// inputs): beam says "beam: the <tv> (<kind>) can't <thing>", exit 2, for every kind.
