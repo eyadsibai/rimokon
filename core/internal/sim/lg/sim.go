@@ -1018,7 +1018,7 @@ func (s *Sim) set(changes *py.Object) error {
 		case "mute_delay":
 			st.MuteDelay, err = muteDelay(v)
 		case "playing":
-			st.Playing, err = playingFrom(v)
+			st.Playing, err = mediaFrom(v)
 		case "media_delay":
 			err = seconds(v, &more.mediaDelay, "media_delay: seconds")
 		case "media_ignored":

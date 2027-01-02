@@ -33,8 +33,8 @@ type Playing struct {
 	ID    string `json:"id"`    // its mediaId: of one film, for as long as the app has it
 }
 
-// playingFrom is {"app": "netflix", "state": "playing", "id": "_1"}, or nil for nothing.
-func playingFrom(v any) (*Playing, error) {
+// mediaFrom is {"app": "netflix", "state": "playing", "id": "_1"}, or nil for nothing.
+func mediaFrom(v any) (*Playing, error) {
 	if v == nil {
 		return nil, nil
 	}
