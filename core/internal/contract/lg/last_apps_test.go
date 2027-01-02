@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -131,6 +132,9 @@ func TestLGPublicApps_AllOfAnUnsupportedTV(t *testing.T) {
 	h := newTV(t)
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("box", "dlna", "127.0.0.9"), tvSettings("cc", "chromecast", "127.0.0.9"), tvSettings("desk", "cec", "auto"))
 	for _, c := range []struct{ name, kind string }{{"box", "dlna"}, {"cc", "chromecast"}, {"desk", "cec"}} {
+		if c.kind == "cec" && runtime.GOOS == "darwin" {
+			continue // it needs Linux, and says so (contract/cec)
+		}
 		h.Home.Beam(c.name, "apps", "--all").Want(2, "", "beam: the "+c.name+" ("+c.kind+") can't list its apps\n")
 	}
 }

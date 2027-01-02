@@ -36,8 +36,8 @@ separately authorized journeys. Each requires its own flag:
   Beam's process group and requires Beam to end by that signal.
 - `RIMOKON_E2E_SHOTS=<absolute folder>`, with `RIMOKON_E2E_SCREENSHOT=1`, keeps a
   copy of the screenshots that a person has to look at: of each message and each page
-  below, 4 s after it's shown, as an LG's player has its own bar over it for the first
-  3 s or so. The names begin with the time of the run, and nothing is overwritten.
+  below, 7 s after it's shown, as an LG's player has its own bar over it for the first
+  5 s or so. The names begin with the time of the run, and nothing is overwritten.
 - `RIMOKON_E2E_PUBLIC_YOUTUBE=1` authorizes the public video via DIAL and
   YouTube's servers: `beam youtube <id>`, then `tv pause` and `tv play` with
   YouTube still on screen (LG status has no playback state to check), then

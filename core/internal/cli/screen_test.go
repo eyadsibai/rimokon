@@ -140,6 +140,7 @@ func TestOpenGridtypeAndMedia(t *testing.T) {
 
 // A TV without the feature says so, as every driver will: exit 2.
 func TestWhatATVCantDo(t *testing.T) {
+	t.Setenv("PATH", filepath.Dir(newMPVStandIn(t, "read").exe)) // peek looks for mpv before it asks the TV
 	bg := context.Background()
 	for _, c := range []struct {
 		f    func(c *command) int
