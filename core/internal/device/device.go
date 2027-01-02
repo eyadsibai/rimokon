@@ -595,7 +595,7 @@ type AccountChooser interface {
 }
 
 // YouTubeFollower is a Driver of a TV whose YouTube app says which video it plays, and where: rimokon
-// move opens that video on another TV.
+// move opens that video on another TV, and a link cast to several TVs is followed there.
 type YouTubeFollower interface {
 	FollowYouTube(ctx context.Context) (YouTubeApp, error)
 }
