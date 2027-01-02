@@ -792,6 +792,12 @@ func (m *member) endsUnseen() {
 func (m *member) steersApp(jump bool, to float64, paused bool) {
 	if jump && m.on.app.jumps {
 		m.jumpsInApp(to)
+		m.g.mu.Lock()
+		changed := m.asked.pauses != m.g.pauses
+		m.g.mu.Unlock()
+		if changed {
+			return // the next turn already asks for a different play or pause
+		}
 	}
 	state, word := "playing", "play"
 	if paused {

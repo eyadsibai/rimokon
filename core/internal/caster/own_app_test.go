@@ -408,30 +408,44 @@ func TestAResumeLeavesAnotherAppAlone(t *testing.T) {
 	})
 }
 
-// The service may stop a broadcast while its TV is still answering a jump.
-type stopDuringJump struct {
+// The service may stop or pause a broadcast while its TV is still answering a jump.
+type duringJump struct {
 	*room
-	stop context.CancelFunc
+	while func()
 }
 
-func (r stopDuringJump) seek(ctx context.Context, _ float64) (float64, error) {
-	r.stop()
-	return -1, ctx.Err()
+func (r duringJump) seek(ctx context.Context, to float64) (float64, error) {
+	r.while()
+	if ctx.Err() != nil {
+		return -1, ctx.Err()
+	}
+	return r.room.seek(ctx, to)
 }
 
-func TestAStoppedBroadcastHasNoPlayAfterAJump(t *testing.T) {
-	w, _ := newWall(t, "den lg")
-	ctx, stop := context.WithCancel(t.Context())
-	defer stop()
-	g := &broadcast{ctx: ctx, finder: w.finder, now: w.now, changed: func() {}}
-	m := &member{g: g, name: "den", state: "paused"}
-	r := w.rooms("den")["den"]
-	w.put(func() { r.shows(ourVideo, "paused", 0) })
-	m.app = &appWatch{tv: stopDuringJump{r, stop}}
-	m.on.app.jumps, m.asked.owes = true, true
-	m.steersApp(true, 60, false)
-	if slices.Contains(w.ran, "den|tv play|") {
-		t.Error("a play key went out after the broadcast was stopped")
+func TestALaterPauseOrStopCancelsPlayDuringAJump(t *testing.T) {
+	for _, cmd := range []string{"stop", "pause"} {
+		t.Run(cmd, func(t *testing.T) {
+			w, _ := newWall(t, "den lg")
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			g := &broadcast{ctx: ctx, finder: w.finder, now: w.now, changed: func() {}}
+			m := &member{g: g, name: "den", state: "paused"}
+			r := w.rooms("den")["den"]
+			w.put(func() { r.shows(ourVideo, "paused", 0) })
+			while := stop
+			if cmd == "pause" {
+				while = func() { g.pause(true) }
+			}
+			m.app = &appWatch{tv: duringJump{r, while}}
+			m.on.mode, m.on.app.jumps, m.order.jump = "tvapp", true, true
+			g.pauses, g.from = 1, 60
+			if err := m.catchUp(); err != nil {
+				t.Fatal(err)
+			}
+			if slices.Contains(w.ran, "den|tv play|") {
+				t.Errorf("a play key went out after %s", cmd)
+			}
+		})
 	}
 }
 
