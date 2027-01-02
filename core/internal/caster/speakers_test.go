@@ -149,7 +149,7 @@ func TestSpeakersAreWrittenDown(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(speakersOf(v), s) {
 		t.Errorf("%+v, %v", speakersOf(v), err)
 	}
-	if s.id() != "speakers:kitchen,192.0.2.5" {
+	if s.id() != "speakers:192.0.2.5,kitchen" { // (in an order of their own)
 		t.Error(s.id())
 	}
 	for _, odd := range []string{`null`, `[]`, `"kitchen"`, `{}`, `{"named": []}`, `{"named": "kitchen"}`, `{"named": [{}]}`, `{"named": ["kitchen"]}`, `{"all": true}`} {
