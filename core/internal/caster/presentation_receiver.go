@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
@@ -24,15 +25,17 @@ type photoState struct {
 
 type presentationReceiver interface {
 	load(context.Context, string, string) error
+	again(context.Context) (bool, error) // gives the TV the page once more, if its start hangs
+	told() string                        // what it answered to Play, to end "it didn't start" with
 	observe(context.Context) (photoState, error)
-	pause(context.Context) error
 	stop(context.Context) error
 	close()
 }
 
 type presentationDLNA struct {
-	player   *dlna.Player
-	expected string
+	player          *dlna.Player
+	expected, title string
+	start           *clipStart
 }
 
 func idleDLNA(state string) bool { return state == "STOPPED" || state == "NO_MEDIA_PRESENT" }
@@ -76,10 +79,10 @@ func (r *presentationDLNA) load(ctx context.Context, title, url string) error {
 			return errPhotoOccupied
 		}
 	} else {
-		if uri != r.expected || state != "PAUSED_PLAYBACK" {
+		if uri != r.expected || idleDLNA(state) {
 			return errPhotoReplaced
 		}
-		// Stop only our held page; check again before replacing its URI.
+		// Stop only our own page; check again before replacing its URI.
 		if err := r.player.Stop(ctx); err != nil {
 			return errors.New("couldn't stop the previous presentation page")
 		}
@@ -91,18 +94,50 @@ func (r *presentationDLNA) load(ctx context.Context, title, url string) error {
 			return errPhotoReplaced
 		}
 	}
-	r.expected = url
-	if err := r.player.SetPresentationPage(ctx, title, url); err != nil {
-		return errors.New("the TV refused the presentation page")
+	before := []string{uri, r.expected}
+	r.expected, r.title, r.start = url, title, &clipStart{}
+	return r.give(ctx, before...)
+}
+
+// give offers the TV the page, and has it play. before are what it may still name when it refuses.
+func (r *presentationDLNA) give(ctx context.Context, before ...string) error {
+	before = append(before, "", r.expected)
+	err := giveClip(ctx, func(ctx context.Context) error {
+		return r.player.SetPresentationPage(ctx, r.title, r.expected)
+	}, func(ctx context.Context) error {
+		state, uri, err := r.status(ctx)
+		if err == nil && (!idleDLNA(state) || !slices.Contains(before, uri)) {
+			err = errPhotoReplaced
+		}
+		return err
+	})
+	var refused *notTaken
+	if errors.As(err, &refused) {
+		r.expected = "" // nothing of ours is on it any more
+		return errors.New("the TV refused the presentation page" + refusedWith(err))
+	}
+	if err != nil {
+		return err
 	}
 	if _, err := r.owned(ctx); err != nil {
 		return err
 	}
-	// Some LGs report an error while Play really starts. The subsequent
-	// identity/state observation decides whether this page can be held.
-	r.player.Play(ctx, 60*time.Second)
-	return ctx.Err()
+	r.start.play(ctx, r.player)
+	return nil
 }
+func (r *presentationDLNA) again(ctx context.Context) (bool, error) {
+	if !r.start.hangs() {
+		return false, nil
+	}
+	if _, err := r.owned(ctx); err != nil {
+		return false, err
+	}
+	return r.start.onceMore(ctx, func(ctx context.Context) error {
+		r.player.Stop(ctx)
+		return r.give(ctx)
+	})
+}
+func (r *presentationDLNA) told() string { return r.start.told() }
 func (r *presentationDLNA) observe(ctx context.Context) (photoState, error) {
 	state, err := r.owned(ctx)
 	if err != nil {
@@ -110,15 +145,6 @@ func (r *presentationDLNA) observe(ctx context.Context) (photoState, error) {
 	}
 	at, known, _ := r.player.Position(ctx)
 	return photoState{state, float64(at), known}, nil
-}
-func (r *presentationDLNA) pause(ctx context.Context) error {
-	if _, err := r.owned(ctx); err != nil {
-		return err
-	}
-	if err := r.player.Pause(ctx); err != nil {
-		return errors.New("the TV couldn't hold the presentation page")
-	}
-	return nil
 }
 func (r *presentationDLNA) stop(ctx context.Context) error {
 	if r.expected == "" {
@@ -296,7 +322,7 @@ func (r *presentationCast) load(ctx context.Context, title, url string) error {
 		if err != nil {
 			return err
 		}
-		if media.state.state != "PAUSED" {
+		if media.state.state == "IDLE" {
 			return errPhotoReplaced
 		}
 		app = r.app
@@ -348,12 +374,18 @@ func (r *presentationCast) load(ctx context.Context, title, url string) error {
 	// The expected URL is a new private per-play capability. Even if LOAD's
 	// reply is lost, cleanup only stops a freshly confirmed matching URI/app.
 	r.app, r.expected, r.media = app, url, 0
+	asked := time.Now()
 	reply, err := r.conn.Request(ctx, app.transport, castv2.NSMedia, castv2.Payload{
 		"type": "LOAD", "sessionId": app.session, "autoplay": true, "customData": castv2.Payload{},
 		"media": castv2.Payload{"contentId": url, "contentType": "video/mp4", "streamType": "BUFFERED",
 			"metadata": castv2.Payload{"title": title, "metadataType": 0}},
 	})
-	if err != nil || castv2.Type(reply) != "MEDIA_STATUS" {
+	said := err
+	if err == nil && castv2.Type(reply) != "MEDIA_STATUS" {
+		said = errors.New(castv2.Type(reply))
+	}
+	logLoad(asked, said)
+	if said != nil {
 		return errors.New("the Cast device refused the presentation page")
 	}
 	media, err := castPhotoMediaFrom(reply)
@@ -367,6 +399,8 @@ func (r *presentationCast) load(ctx context.Context, title, url string) error {
 	r.prior = nil
 	return nil
 }
+func (*presentationCast) again(context.Context) (bool, error) { return false, nil }
+func (*presentationCast) told() string                        { return "" }
 func (r *presentationCast) observe(ctx context.Context) (photoState, error) {
 	media, err := r.owned(ctx)
 	if err != nil {
@@ -383,38 +417,32 @@ func (r *presentationCast) observe(ctx context.Context) (photoState, error) {
 	}
 	return state, nil
 }
-func (r *presentationCast) control(ctx context.Context, word string) error {
-	media, err := r.owned(ctx)
-	if err != nil {
-		return err
-	}
-	return r.sendControl(ctx, r.app, media.id, word)
-}
-
-func (r *presentationCast) sendControl(ctx context.Context, app castPhotoApp, mediaID int64, word string) error {
+func (r *presentationCast) stopMedia(ctx context.Context, app castPhotoApp, mediaID int64) error {
 	// Send the exact observed application and media session, never a newer
 	// session that arrived in Conn's asynchronous status cache.
-	reply, err := r.conn.Request(ctx, app.transport, castv2.NSMedia, castv2.Payload{"type": word, "sessionId": app.session, "mediaSessionId": mediaID})
+	reply, err := r.conn.Request(ctx, app.transport, castv2.NSMedia, castv2.Payload{"type": "STOP", "sessionId": app.session, "mediaSessionId": mediaID})
 	if err != nil || castv2.Type(reply) != "MEDIA_STATUS" {
 		return errors.New("the Cast device refused the presentation control")
 	}
 	return nil
 }
-func (r *presentationCast) pause(ctx context.Context) error { return r.control(ctx, "PAUSE") }
 func (r *presentationCast) stop(ctx context.Context) error {
 	if r.expected == "" {
 		return nil
 	}
-	err := r.control(ctx, "STOP")
+	media, err := r.owned(ctx)
+	if err == nil {
+		return r.stopMedia(ctx, r.app, media.id)
+	}
 	if errors.Is(err, errPhotoReplaced) && r.prior != nil {
-		// A refused replacement can leave our old page paused. Only stop
+		// A refused replacement can leave our old page playing. Only stop
 		// it after its exact application, media session and URL are still
 		// confirmed. A foreign replacement fails both ownership checks.
 		media, err := r.ownedAs(ctx, *r.prior)
 		if err != nil {
 			return err
 		}
-		return r.sendControl(ctx, r.prior.app, media.id, "STOP")
+		return r.stopMedia(ctx, r.prior.app, media.id)
 	}
 	return err
 }

@@ -71,7 +71,7 @@ func TestTimingOfWhatTheTVAnswersToPlay(t *testing.T) {
 		lines []string
 	}{
 		{"refused", lg.Load{}, lg.PlayRefused, []string{
-			`start 1: WRONG: .*; the TV's answer to Play after 0\.\d s: HTTP 500, UPnP error 701; it said (.*, )?STOPPED from \d\.\d s; it had stood stopped for (1\d|9)\.\d s at the end`}},
+			`start 1: WRONG: .*; the TV's answer to Play after 0\.\d s: HTTP 500, UPnP error 701; it said (.*, )?STOPPED from \d\.\d s; it had stood stopped for ([5-9]|1\d)\.\d s at the end`}},
 		{"held", lg.Load{Held: 12 * time.Second}, "", []string{
 			`start 1: ok: cast status said playing after \d\.\d s; .*; the TV's answer to Play after 12\.\d s: HTTP 500, UPnP error 501; it said .*PLAYING from \d\.\d s`,
 			`start 1, over the one that plays: ok: cast status said playing after \d\.\d s; .*; the TV's answer to Play after 12\.\d s: HTTP 500, UPnP error 501; it said .*PLAYING from \d\.\d s`}},
