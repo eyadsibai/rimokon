@@ -279,6 +279,29 @@ func TestStopWithAMessageThatMayStay(t *testing.T) {
 	tv.goesOn()
 }
 
+// Previous, with a message over a film that's further in, ends the message and begins that film at its start, as it does
+// without one: also where there's another before it.
+func TestPreviousWithAMessageOverAFilm(t *testing.T) {
+	for _, before := range []bool{false, true} {
+		t.Run(map[bool]string{false: "the first film", true: "the second film"}[before], func(t *testing.T) {
+			tv := filmOn(t, "dlna")
+			if before {
+				tv.ok("add", tv.video("other.mp4", nil, nil))
+				tv.ok("move", "2", "1")
+			}
+			p := tv.showMessage()
+			tv.ok("prev")
+			if r := p.Wait(); r.Code != 0 || r.Err != "" {
+				t.Errorf("the message: %+v", r)
+			}
+			tv.until(object{"state": "playing", "waiting": false, "src": tv.film})
+			if st := tv.status(); !inRange(st["position"], 0, 60) {
+				t.Errorf("the film goes on at %v", st["position"])
+			}
+		})
+	}
+}
+
 // Next at the queue's last film, with a message over it: there's nothing to go on to. So the message stays for its time, and
 // the film waits under it.
 func TestNextWithAMessageOverTheLastFilm(t *testing.T) {
