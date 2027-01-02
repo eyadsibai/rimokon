@@ -441,12 +441,12 @@ func commands(r Ready, inputs []string) obj {
 	}
 	r.Convert.Inputs = inputs
 	return obj{"mode": "stream", "fallback": r.Convert.Fallback != nil,
-		"args": [][]string{asPython(r.Convert.Args(0, false)), asPython(r.Convert.Args(90.5, false)), asPython(r.Convert.Args(0, true))}}
+		"args": [][]string{withoutRelayOnly(r.Convert.Args(0, false)), withoutRelayOnly(r.Convert.Args(90.5, false)), withoutRelayOnly(r.Convert.Args(0, true))}}
 }
 
-// The fixture predates the ffmpeg protocol restriction, which has its own test. Leave it out of this
-// comparison.
-func asPython(args []string) []string {
+// withoutRelayOnly leaves ffmpeg's protocol restriction out of the comparison: the fixture is older,
+// and it has its own test.
+func withoutRelayOnly(args []string) []string {
 	out := slices.Clone(args)
 	for i := 0; i < len(out); i++ {
 		if i+2 <= len(out) && slices.Equal(out[i:i+2], relayOnly) {
@@ -476,7 +476,7 @@ func broadcastAnswer(t *testing.T, c broadcastCase) obj {
 	out := obj{"mode": "direct"}
 	maps.Copy(out, commands(r, inputs))
 	if r.Convert != nil {
-		out["start"] = asPython(r.Convert.Args(float64(c.At), false))
+		out["start"] = withoutRelayOnly(r.Convert.Args(float64(c.At), false))
 	}
 	return out
 }

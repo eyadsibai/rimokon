@@ -93,7 +93,7 @@ struct CastView: View {
             }
             if !severalTVs.isEmpty || !castableSpeakers.isEmpty {
                 castToMenu
-                if caster.castTo.count > 1 {
+                if caster.broadcasting && caster.castTo.count > 1 {
                     Text(notInStep).font(.caption).foregroundStyle(.secondary)
                 }
             }

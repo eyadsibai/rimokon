@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"strconv"
 	"syscall"
 	"time"
 
@@ -109,7 +108,7 @@ func Staggered[C Conn](parent context.Context, open func(ctx context.Context) (C
 		if err := parent.Err(); err != nil {
 			return err
 		}
-		return TimeoutError{fmt.Sprintf("no answer in %s s", pyG(deadline.Seconds()))}
+		return TimeoutError{fmt.Sprintf("no answer in %.6g s", deadline.Seconds())}
 	}
 	launch()
 	timer := time.NewTimer(stagger)
@@ -156,9 +155,6 @@ func Staggered[C Conn](parent context.Context, open func(ctx context.Context) (C
 		}
 	}
 }
-
-// pyG is format(f, "g").
-func pyG(f float64) string { return strconv.FormatFloat(f, 'g', 6, 64) }
 
 // Describe names the address and port that failed, with the system's error number.
 func Describe(err error, host string, port int) string {

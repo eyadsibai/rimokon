@@ -325,6 +325,9 @@ func (s *smoke) ipc(args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, s.qs, append([]string{"-p", s.app, "ipc", "call", "rimokon"}, args...)...)
 	cmd.Env = s.env
 	out, err := cmd.Output()
+	if exit := (*exec.ExitError)(nil); errors.As(err, &exit) {
+		err = fmt.Errorf("%w: %s", err, bytes.TrimSpace(exit.Stderr))
+	}
 	return strings.TrimSpace(string(out)), err
 }
 

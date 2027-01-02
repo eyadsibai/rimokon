@@ -83,25 +83,34 @@ How the clients select a device, route the sound and follow what plays was decid
 
 ## Inside: the Go program
 
+The layout as it is in January 2027, after the refactor ([#613](https://github.com/eyadsibai/rimokon/issues/613)). [CONTRIBUTING.md](../CONTRIBUTING.md#the-go-core) says more about the packages, and each one's own comment says what it's for.
+
 ```
 core/
-  cmd/beam/            one binary; old tool names, if kept, are links to it (see Retiring)
-  internal/cli/        commands, flags, --json, the one error and exit-code style
+  cmd/rimokon/         the one program
+  internal/cli/        commands, options, --json, the one error and exit-code style
   internal/device/     the Driver interface, capabilities, typed errors, the registry
   internal/drivers/
-    lg/  samsung/  androidtv/  cec/  chromecast/  dlnatv/  roku/  firetv/
-  internal/shared/
-    ws/          WebSocket client (from the LG work)
+    lg/  samsung/  androidtv/  firetv/  roku/  cec/  chromecast/  dlnatv/    TVs
+    sonos/  heos/  musiccast/  denonavr/    speakers and receivers
+    speaker/     what the speaker drivers share
+  internal/shared/     what more than one package needs, among others:
+    ws/          WebSocket client
     connect/     staggered connect, retry, "refused" vs "no answer"
     wol/         Wake-on-LAN
     discover/    mDNS, SSDP, port probe, MAC from the ARP table
-    pair/        pair on first connect, key storage per TV
+    pair/        the keys TVs hand out, one file per TV
     previous/    "what was on before" store, per TV, for close
     image/       screenshot decoding, black-screen check
-    youtube/     DIAL + YouTube lounge (LG, Android TV, Chromecast)
-    config/      settings and TVs (from phase 1), locked writes
-  internal/cast/       the cast queue, the server, transcoding (from cast + dlna)
-  internal/screen/     the wireless monitor (from tv-screen)
+    youtube/     links, search, the YouTube lounge
+    castv2/  dlna/  adb/    the protocols of Google Cast, DLNA and Android's debugging
+    textfmt/  jsonv/  weburl/    text, JSON and links, read and printed by fixed rules
+    config/      settings and TVs, locked writes
+  internal/caster/     casting: the queue, the server, transcoding
+  internal/screen/  screensetup/    the wireless screen, and its one-time setup
+  internal/web/  mcp/  mpris/  mqtt/    the phone remote, AI apps, media keys, Home Assistant
+  internal/doctor/  schedule/  sleeptimer/  installer/  ...    one feature each
+  internal/sim/  contract/  e2e/  ci/    simulated devices, and the tests
 ```
 
 **The driver interface.** It's small and required. Optional features are separate interfaces that a driver implements only if its TV can do them:

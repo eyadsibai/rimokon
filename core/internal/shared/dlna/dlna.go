@@ -36,7 +36,7 @@ func Port() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	n, ok := pyInt(v)
+	n, ok := parseInt(v)
 	if !ok {
 		return 0, fmt.Errorf("DLNA_PORT isn't a number: %s", py.Repr(v))
 	}
@@ -46,9 +46,9 @@ func Port() (int, error) {
 	return int(n), nil
 }
 
-// pyInt accepts surrounding whitespace, an optional sign and decimal digits from any script.
+// parseInt accepts surrounding whitespace, an optional sign and decimal digits from any script.
 // A single underscore may separate two digits. Invalid input gives ok=false.
-func pyInt(s string) (int64, bool) {
+func parseInt(s string) (int64, bool) {
 	s = py.Strip(s)
 	neg := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
@@ -77,7 +77,7 @@ func pyInt(s string) (int64, bool) {
 
 // digitsValue reads decimal digits and caps the result to avoid overflow.
 func digitsValue(s string) int64 {
-	n, _ := pyInt(s)
+	n, _ := parseInt(s)
 	return n
 }
 

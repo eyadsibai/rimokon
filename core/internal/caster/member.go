@@ -63,7 +63,9 @@ type memberOrder struct {
 	jump        bool // to g.from
 	jumping     bool // it's on its way there
 	refusedJump bool // the TV didn't take the last one
-	turn        int  // the last command it has done
+	waits       bool // nor while it was paused: it goes there once it plays again (makesJump, #782)
+	there       float64
+	turn        int // the last command it has done
 }
 
 // memberDevice is what the TV said it is, once (answer).
@@ -128,9 +130,9 @@ func (m *member) do(change func()) {
 	same := func() bool {
 		m.g.mu.Lock()
 		defer m.g.mu.Unlock()
-		state, message := m.state, m.message
+		state, message, waits := m.state, m.message, m.order.waits
 		change()
-		return state == m.state && message == m.message
+		return state == m.state && message == m.message && waits == m.order.waits
 	}()
 	if !same {
 		m.g.changed()
@@ -375,7 +377,7 @@ func (m *member) load(joining bool) error {
 		if m.asked.further > 0 {
 			at, own = m.asked.further, true
 		}
-		m.own, m.order.jump, m.asked.further = nil, false, 0
+		m.own, m.order.jump, m.order.waits, m.asked.further = nil, false, false, 0
 		if lead, its := g.ahead(m, at); joining && lead != nil {
 			at = its
 			late = fmt.Sprintf("broadcast: %s joins late, at %s, where %s is", m.name, clock(at), lead.name)
@@ -507,9 +509,12 @@ func (m *member) catchUp() error {
 	default:
 		if m.tv.screen.seek(to) {
 			m.jumped(to)
-		} else { // it goes on as it was, and what the TV says is believed (#782)
-			m.do(func() { m.order.refusedJump = true })
+			break
 		}
+		// it goes on as it was, and what the TV says is believed; one that's paused, as far as anybody knows or the
+		// TV says, goes there once it plays again (#782)
+		waits := m.order.waits || m.state == "paused" || m.tv.screen.look().state == "PAUSED_PLAYBACK"
+		m.do(func() { m.order.refusedJump, m.order.waits, m.order.there = !waits, waits, to })
 	}
 	if m.asked.owes && m.going() {
 		m.asked.owes = false
@@ -579,7 +584,9 @@ func (m *member) jumped(to float64) {
 	if m.pos.goesOn.IsZero() {
 		m.pos.taken = taken{}
 	}
-	m.do(func() { m.on.keeps, m.pos.taken = 0, m.pos.taken.takes(to, m.sure(), max(m.where(), m.shown()), now) })
+	m.do(func() {
+		m.on.keeps, m.order.waits, m.pos.taken = 0, false, m.pos.taken.takes(to, m.sure(), max(m.where(), m.shown()), now)
+	})
 	m.moved(to)
 	m.heard.clock.from = to - m.on.offset // the jump there isn't its clock moving
 	// it plays on from there, though what the TV says isn't believed until its clock is seen

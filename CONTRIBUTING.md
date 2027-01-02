@@ -127,7 +127,7 @@ Keep the upstream license, grammar and Go source unchanged.
 | Path | What it is |
 |---|---|
 | `core/cmd/rimokon` | The program's entry point |
-| `core/internal/cli` | The Go `rimokon`: its options, which device a command goes to, the commands it has so far, and each ported kind's wording (`voice.go`) |
+| `core/internal/cli` | Rimokon's commands: their options, which device each goes to, and what's printed. `voice.go` has the words that differ between the kinds of TV |
 | `core/internal/device` | What every driver offers: `Driver` and `Session`, the optional interfaces (`Waker`, `PowerOff`, `AppResolver`, `Pointer`, ...), the errors every driver returns (`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrNotPaired`, `ErrCantDo`), and the registry of drivers by kind |
 | `core/internal/drivers/lg` | LG webOS: the `Driver` and `Session`, with grid typing, `pipe`, `remote`, Developer Mode, YouTube and the screen, every LG command (`rimokon tv <command>`) |
 | `core/internal/drivers/samsung` | Samsung Tizen: REST for what the TV is and its apps, the remote WebSocket (pairing, keys, the app list), and DLNA for the volume |
@@ -141,6 +141,12 @@ Keep the upstream license, grammar and Go source unchanged.
 | `core/internal/shared/textfmt`, `jsonv`, `weburl` | The fixed rules Rimokon's output follows, so it keeps the same bytes: `textfmt` for whitespace, lower case, quoting, decoding, digits, stdin lines and how an OS error prints; `jsonv` for JSON read and printed with its keys in order; `weburl` for splitting, joining and quoting links. They follow CPython's rules, held to a frozen transcript (`textfmt/testdata`). `core/internal/py` only forwards to them until its last importers move (#613) |
 
 To add a TV or speaker driver, start from [core/DRIVERS.md](core/DRIVERS.md): the interfaces, the wording table, the contract tests and the rules that keep tests off real devices.
+
+A few rules keep the code easy to find your way in:
+
+- A package is named for what it does. What only one package uses stays in that package, and there's no `util` package. What a second one needs goes into `core/internal/shared`.
+- The commands import a driver only to register it. An error that a command has to recognise is one of `core/internal/device`, for every kind of TV.
+- A comment says what the code does, and why. Rimokon took over from older programs in Python and bash, which are gone, so "as the old one did" explains nothing. When something odd is there only for compatibility, say for whom: "kept for scripts that read it".
 
 `install.sh` builds `.local/bin/rimokon` from `core/cmd/rimokon`. Rebuild a source checkout after pulling. The Go contract and package smoke tests exercise the actual binary.
 

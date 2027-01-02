@@ -11,7 +11,7 @@ extension AppTests {
     static func keysListed() async throws {
         let menu = try await opened()
         for info in [true, false] {
-            Fake.pipeSays(["ready": true, "info": info])
+            Fake.pipeSays(["ready": true, "info": info, "hold_keys": info ? ["VOICE"] : [String]()])
             let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
             defer { shown.close() }
             let session = try await connected(shown)
@@ -20,6 +20,7 @@ extension AppTests {
                 if round { try await press("Keyboard shortcuts (?)", in: shown) } else { shown.keyboard("?", 44) }
                 try await until("the list", in: shown) { shown.says("Touchpad without holding a button") }
                 try check(shown.says("TV info") == info, "of a TV \(info ? "with" : "without") Info it lists \(shown.said())")
+                try check(shown.has("v") == info, "of a TV that \(info ? "listens" : "doesn't listen") it lists \(shown.said())")
                 shown.keyboard("\u{1B}", 53)
                 try await until("the list to close", in: shown) { !shown.says("Touchpad without holding a button") }
             }
@@ -126,6 +127,7 @@ extension AppTests {
         let cast = Shown(CastView().environmentObject(menu).environmentObject(caster), size: NSSize(width: 860, height: 560))
         defer { cast.close() }
         try await until("the TVs to cast to") { caster.castable == ["den", "attic"] }
+        try check(menu.tvs.first { $0.id == "living" }?.opensYouTube == true, "a YouTube link isn't offered to the Roku")
     }
 
     /// The remote's window says why its TV can't be controlled. Where the status doesn't know why, the connection's own words say more.

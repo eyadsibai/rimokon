@@ -4,8 +4,9 @@ import Quickshell.Io
 import qs.Rimokon
 
 // Rimokon's remote app for Linux: the remote and the caster windows, run by Quickshell
-// (qs -p <this folder>). `rimokon remote --window` and `rimokon cast --window` open it;
-// the Omarchy bar plugin's Remote and Cast buttons run those.
+// (qs -p <this folder>), or without it by Qt alone (plain/, core/internal/qthost).
+// `rimokon remote --window` and `rimokon cast --window` open it; the Omarchy bar plugin's
+// Remote and Cast buttons run those.
 //
 // One copy runs at a time: Rimokon asks a running one to show a window (the IPC
 // below), and starts one only when there's none. BEAM_WINDOW says which window a new
