@@ -598,6 +598,9 @@ func (c *command) holdKey(ctx context.Context, args []string) int {
 	err = holder.HoldKey(ctx, device.Key(args[1]), duration)
 	catching.last()
 	if ctx.Err() != nil {
+		if errors.Is(err, device.ErrStillHeld) { // that's to be known all the same
+			c.gone("key", err)
+		}
 		return c.stopped(ctx)
 	}
 	if err != nil {

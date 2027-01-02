@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
@@ -45,5 +46,26 @@ func TestASecondSignalWaitsForTheKeyRelease(t *testing.T) {
 	next(fmt.Sprintf("code 130, to end by %v", syscall.SIGINT))
 	if err := <-exited(); err != nil {
 		t.Errorf("exit: %v", err)
+	}
+}
+
+// stuckKey is a TV that's gone by the time it must be told that the key is up, and a Ctrl-C comes as well.
+type stuckKey struct {
+	fakeDriver
+	t *testing.T
+}
+
+func (s stuckKey) HoldKey(context.Context, device.Key, time.Duration) error {
+	signalled(s.t)
+	return device.ErrStillHeld
+}
+
+// A Ctrl-C ends a hold without a word, but for a key that may still be down.
+func TestCtrlCSaysThatTheKeyMayBeDown(t *testing.T) {
+	var out, errOut bytes.Buffer
+	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "samsung", drv: stuckKey{t: t}}
+	code := c.holdKey(context.Background(), []string{"30s", "enter"})
+	if want := "samsungtv: " + device.ErrStillHeld.Error() + "\n"; code != 130 || c.endBy != syscall.SIGINT || out.Len() != 0 || errOut.String() != want {
+		t.Errorf("exit %d, to end by %v; said %q, want %q", code, c.endBy, errOut.String(), want)
 	}
 }

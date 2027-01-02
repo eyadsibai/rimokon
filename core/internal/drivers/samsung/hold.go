@@ -54,14 +54,15 @@ func (s *session) holdKey(ctx context.Context, code string, duration time.Durati
 	case <-held.Lost:
 		cut = true
 	}
-	err = held.Up() // also once it's interrupted
-	if ctx.Err() != nil {
+	switch err := held.Up(); { // also once it's interrupted
+	case err != nil: // it may still be down
+		return err
+	case ctx.Err() != nil:
 		return ctx.Err()
-	}
-	if err == nil && cut {
+	case cut:
 		return device.Errorf(device.ErrUnreachable, "the connection to the TV closed, so Rimokon let go of the key early")
 	}
-	return err
+	return nil
 }
 
 func canHold(code string) bool {

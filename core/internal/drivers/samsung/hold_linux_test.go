@@ -1,6 +1,7 @@
 package samsung
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -109,6 +110,32 @@ func TestALostReleaseGoesOnAnotherConnection(t *testing.T) {
 		t.Error(err)
 	}
 	h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
+}
+
+// rimokon key --hold is stopped once nothing reaches the TV any more: that the key may still be down is more than that
+// it was stopped.
+func TestAStoppedHoldSaysThatTheKeyMayBeDown(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	h := aHolder(t)
+	ctx, stop := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- h.d.HoldKey(ctx, "RIGHT", time.Minute) }()
+	for end := time.Now().Add(5 * time.Second); len(h.tv.State().KeyActions) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the key was never pressed")
+		}
+	}
+	h.gate.Hold(simkit.Both)
+	defer h.gate.Release()
+	if err := h.gate.Deafen(); err != nil {
+		t.Fatal(err)
+	}
+	stop()
+	if err := <-done; !errors.Is(err, device.ErrStillHeld) {
+		t.Errorf("it said %v", err)
+	}
 }
 
 // Nothing reaches the TV for a while: that's said soon, and the key is let go as soon as the TV answers again,
