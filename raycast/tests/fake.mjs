@@ -14,8 +14,7 @@ export const TVs = [
 // The program of fakeRimokon. Its files are beside it, so it needs nothing from
 // its environment, which it writes down with its arguments and its input. Like
 // the real one it ends when nobody reads its output any more: writeSync throws.
-const program = `#!${process.execPath}
-const fs = require("node:fs"), net = require("node:net"), path = require("node:path");
+const program = `const fs = require("node:fs"), net = require("node:net"), path = require("node:path");
 const dir = path.dirname(process.argv[1]), args = process.argv.slice(2);
 const input = fs.readFileSync(0, "utf8");
 fs.appendFileSync(path.join(dir, "calls.jsonl"), JSON.stringify({ args, input, env: process.env }) + "\\n");
@@ -59,7 +58,12 @@ export async function fakeRimokon(t, answers = {}) {
       }),
     );
   await say(answers);
-  await writeFile(path, program, { mode: 0o700 });
+  // (a script's first line can't name a Node in a folder with a space, as fnm's
+  // on a Mac)
+  const fake = join(dir, "fake.cjs");
+  await writeFile(fake, program);
+  const start = `#!/bin/sh\nexec "${process.execPath}" "${fake}" "$@"\n`;
+  await writeFile(path, start, { mode: 0o700 });
   const waiting = new Set();
   const holds = createServer((run) => {
     waiting.add(run);
