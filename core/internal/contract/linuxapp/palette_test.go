@@ -156,14 +156,14 @@ func TestPaletteNamesASavedShowAsItsButton(t *testing.T) {
 case "$*" in
 "palette --json") echo '[{"id":"app","kind":"app","name":"Netflix","targets":["den"],"state":"stale"},{"id":"one","kind":"show","name":"family_night","service":"Netflix","targets":["den"],"state":"stale"},{"id":"two","kind":"show","name":"arabic","service":"Shahid","app_only":true,"targets":["den"],"state":"unknown"}]' ;;
 "palette --run one") echo one >>"$HOME/chosen" ;;
-"said") cat >>"$HOME/said" ;;
+"cast said") cat >>"$HOME/said" ;;
 *) exit 6 ;;
 esac`, 0755)
 			const probe = `
     Process {
       id: said
       property string lines
-      command: ["rimokon", "said"]
+      command: ["rimokon", "cast", "said"]
       stdinEnabled: true
       onStarted: { write(lines); stdinEnabled = false }
       onExited: { query.text = "netflix family_night"; win.key(Qt.Key_Return, false) }
@@ -215,14 +215,14 @@ echo "$*" >>"$HOME/calls.log"
 case "$*" in
 "palette --json") echo '[{"id":"one","kind":"app","name":"Netflix","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den"]}]' ;;
 "palette --run one") sleep 0.5; echo "rimokon: warning: `+unset+`" >&2 ;;
-"said") cat >"$HOME/said" ;;
+"cast said") cat >"$HOME/said" ;;
 *) exit 6 ;;
 esac`, 0755)
 			const probe = `
     TestEvent { id: hand }
     Process {
       id: said
-      command: ["rimokon", "said"]
+      command: ["rimokon", "cast", "said"]
       stdinEnabled: true
       onExited: Qt.callLater(function() { CLOSES })   // not in a handler of something that goes with it
     }

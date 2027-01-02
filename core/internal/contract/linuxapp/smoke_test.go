@@ -229,6 +229,7 @@ func newSmoke(t *testing.T) *smoke {
 	s.write("cast", fakeCast, 0755)
 	s.write("status.json", fakeStatus, 0600)
 	s.write("calls.log", "", 0600)
+	s.write("config/rimokon/scenes/movie", "off\n", 0600) // fakeStatus has it, and on plain Qt the windows may only run one that's there
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
 		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "XDG_STATE_HOME=" + filepath.Join(home, "state"), "XDG_CACHE_HOME=" + filepath.Join(home, "cache"),
 		"XDG_DATA_HOME=" + filepath.Join(home, "data"), "XDG_RUNTIME_DIR=" + filepath.Join(home, "run"), "QT_QPA_PLATFORM=offscreen:configfile=" + filepath.Join(home, "screen.json"), "LANG=C.UTF-8",
