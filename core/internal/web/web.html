@@ -556,12 +556,15 @@ function rebuild(id, items, key, make) {
   $(id).replaceChildren(...items.map(make));
 }
 
+// Whether a cast plays on this TV. One on speakers names no TV.
+const castOn = (c, tv) => ["playing", "paused"].includes(c.state) && !c.speakers?.length && (!c.tv || c.tv === tv.id);
+
 // ---- what plays on the TV by its own word, such as a YouTube video: its title and where it is
 // Not while an input shows, nor while it's the cast itself, which has its own card.
 const plays = { playing: "Playing", paused: "Paused", buffering: "Loading", ad: "Ad" };
 function showVideo(s, strip) {
   const tv = s.tv || {}, p = tv.playing, c = s.cast || {};
-  const cast = ["playing", "paused"].includes(c.state) && !c.waiting && !c.speakers?.length && (!c.tv || c.tv === tv.id);
+  const cast = castOn(c, tv) && !c.waiting;
   $("video").hidden = !p || !plays[p.state] || cast || strip.mode === "hdmi";
   if ($("video").hidden) return;
   const ad = p.state === "ad", length = !ad && p.duration || 0;  // (an ad's place isn't the video's)
@@ -906,7 +909,7 @@ function render(s) {
 
   // The simple layout (simple.html) has Play and Pause among its arrows. Without arrows they stand by themselves: those
   // that the speaker takes, or the TV, or the cast that runs on it
-  const c = s.cast || {}, here = ["playing", "paused"].includes(c.state) && !c.speakers?.length && (!c.tv || c.tv === tv.id);
+  const c = s.cast || {}, here = castOn(c, tv);
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
@@ -1074,10 +1077,10 @@ const isLink = (t) => linkKind(t) !== "";
 let tvCount = 0;  // TVs set up: "On all TVs" shows for two or more
 // A YouTube video opens the TV's YouTube app, where it has one
 const opensApp = (t) => linkKind(t) === "youtube" && state?.tv?.can_youtube !== false;
+let rooms = [], onlySpeakers = false;  // the speakers that take a cast, and whether there's no TV (showSpeakers)
 // A link is never typed into the TV (it would land in its search history): Play link instead
 // nor searched for on the TV (a link isn't words to search: it plays)
 let canType = false, canTvSearch = false;
-let rooms = [], onlySpeakers = false;  // the speakers that take a cast, and whether there's no TV (showSpeakers)
 // A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link
 // by itself.
 const away = {
