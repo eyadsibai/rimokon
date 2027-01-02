@@ -90,8 +90,8 @@ func TestMessageCastTVTurnedOffBeforeTheLoad(t *testing.T) {
 		}
 		// It's turned off once it has said n times that it's on
 		tv.Set(map[string]any{"clear": true, "app": "", "standby": false, "standby_after": n})
-		p := h.Start("message", "--for", "10m", "Dinner")
-		h.Until("an answer", func() bool { return p.Ended() || strings.Contains(p.Out(), "Showing message") })
+		p := h.Start("message", "--for", "1m", "Dinner")
+		h.Within(time.Minute, "an answer", func() bool { return p.Ended() || strings.Contains(p.Out(), "Showing message") })
 		if !p.Ended() {
 			h.Beam("message", "--clear").Want(0, "", "")
 			p.Wait()
@@ -119,10 +119,10 @@ func TestMessageIsShownUnlessTheCastTVSaysItSleeps(t *testing.T) {
 			h, tv := castMessageHome(t, "chromecast")
 			messageRenderer(t, h)
 			tv.Set(map[string]any{says: true})
-			p := h.Start("message", "--for", "10m", "Dinner")
+			p := h.Start("message", "--for", "1m", "Dinner")
 			waitScreen(t, h, p, "Showing message")
 			h.Beam("message", "--clear").Want(0, "", "")
-			p.Wait().Want(0, "Showing message for 10m0s. Press Ctrl-C to clear it.\n", "")
+			p.Wait().Want(0, "Showing message for 1m0s. Press Ctrl-C to clear it.\n", "")
 		})
 	}
 }
@@ -148,7 +148,7 @@ func TestMessageLeavesAnLGOff(t *testing.T) {
 		t.Run(power, func(t *testing.T) {
 			h, tv := screenHome(t)
 			messageRenderer(t, h)
-			p := h.Start("message", "--for", "10m", "Dinner")
+			p := h.Start("message", "--for", "1m", "Dinner")
 			waitScreen(t, h, p, "Showing message")
 			must(t, tv.Set(map[string]any{"power": power}))
 			h.Beam("message", "--clear").Want(0, "", "")
