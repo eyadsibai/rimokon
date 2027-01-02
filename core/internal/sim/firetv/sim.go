@@ -18,6 +18,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"slices"
 	"strings"
@@ -206,6 +207,7 @@ type Sim struct {
 	asking  []question // what the screen shows
 	conns   map[net.Conn]bool
 	adb     net.Listener // nil while debugging is off
+	shut    io.Closer    // keeps its port meanwhile
 	closed  bool
 	done    chan struct{}
 	wg      sync.WaitGroup
@@ -389,6 +391,7 @@ func (s *Sim) listen(on bool) error {
 	case s.closed:
 		return errors.New("the simulator is closing")
 	case on && s.adb == nil:
+		s.letGo()
 		l, err := simkit.Listen(s.opts.Host, s.port)
 		if err != nil {
 			return err
@@ -396,18 +399,29 @@ func (s *Sim) listen(on bool) error {
 		s.adb, s.port = l, l.Addr().(*net.TCPAddr).Port
 		s.wg.Add(1)
 		go s.accept(s.opts.Gate.Listener(l))
-	case !on && s.adb != nil:
-		s.adb.Close()
-		s.adb = nil
-	case !on && s.port == 0: // nobody listens there, but it's known where: who connects to port 0 is refused on Linux only
-		l, err := simkit.Listen(s.opts.Host, 0)
-		if err != nil {
+	case !on && s.shut == nil:
+		if s.adb != nil {
+			s.adb.Close()
+			s.adb = nil
+		}
+		// Nobody listens there, but it's known where: who connects to port 0 is refused on Linux only. And no other
+		// simulated TV is given the port meanwhile, which would answer for this one
+		shut, port, err := simkit.Reserve(s.opts.Host, s.port)
+		if err != nil && s.port == 0 {
 			return err
 		}
-		s.port = l.Addr().(*net.TCPAddr).Port
-		l.Close()
+		if err == nil {
+			s.shut, s.port = shut, port
+		}
 	}
 	return nil
+}
+
+func (s *Sim) letGo() {
+	if s.shut != nil {
+		s.shut.Close()
+		s.shut = nil
+	}
 }
 
 func (s *Sim) accept(l net.Listener) {
@@ -449,6 +463,7 @@ func (s *Sim) Close() error {
 		return nil
 	}
 	s.listen(false)
+	s.letGo()
 	s.closed = true
 	close(s.done)
 	s.hangUp()
