@@ -1965,7 +1965,7 @@ Each command ends with a number, its exit code, that says what became of it:
 | 4 or 5 | Only from a command with `--window`, and `rimokon palette`: there's no window to open, as neither Quickshell nor Qt 6's `qml` command is installed (4), or as this install has no windows (5) |
 | 130 | You stopped it with Ctrl+C. Another signal gives 128 plus its number, as in a shell |
 
-What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. With several TVs or speakers set up, the name of the one that it's about comes next, as in `rimokon: bedroom: TV not reachable`. `rimokon vol` prints the level and nothing else, so a script can put it back:
+What you asked for goes to the standard output. What went wrong goes to the standard error, and starts with `rimokon:`. `rimokon vol` prints the level and nothing else, so a script can put it back:
 
 ```sh
 before=$(rimokon vol)
