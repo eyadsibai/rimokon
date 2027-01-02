@@ -11,7 +11,7 @@
 //     (remote_ime_key_inject) and the volume (remote_set_volume_level); it takes key
 //     presses (POWER toggles, VOLUME_UP/DOWN/MUTE change the volume), app links and text
 //     (remote_ime_batch_edit), and can refuse a link, text or keys with a remote_error, as a TV
-//     does;
+//     does. With voice_mode set, the SEARCH key starts a voice session (voice.go);
 //   - a control endpoint, over plain HTTP on a port of its own: GET /_sim/state and
 //     POST /_sim/set (State's fields; "clear": true empties what it recorded, and
 //     "forget_client": true forgets every paired client, and "factory_reset": true gives
@@ -172,6 +172,10 @@ type State struct {
 	Open            int       `json:"open"`        // remote connections open now
 	IMECounter      int       `json:"ime_counter"` // the IME counter the TV last said
 	Admitted        int       `json:"admitted"`    // remote connections past TLS now, set up or not
+
+	VoiceMode  string      `json:"voice_mode,omitempty"`  // accept, silent, refuse ("": the SEARCH key is only a key)
+	VoiceDelay float64     `json:"voice_delay,omitempty"` // how long an offer takes, in seconds
+	Voice      *VoiceState `json:"voice,omitempty"`       // the voice session, or the last one: never its sound
 }
 
 func defaultState() State {
@@ -209,6 +213,9 @@ type Sim struct {
 	t0        time.Time
 	closed    bool
 	wg        sync.WaitGroup
+
+	voice       *voiceSession // the voice session, one at a time (mu)
+	nextVoiceID uint64
 }
 
 // testNet is TEST-NET-1 (RFC 5737), on no real network: the addresses of the discovery lab's
@@ -322,6 +329,10 @@ func (s *Sim) snapshot() State {
 	st.Launches = slices.Clone(st.Launches)
 	st.Edits = slices.Clone(st.Edits)
 	st.Pairings = slices.Clone(st.Pairings)
+	if st.Voice != nil {
+		v := *st.Voice
+		st.Voice = &v
+	}
 	st.Paired = len(s.paired)
 	st.Open = len(s.conns)
 	st.IMECounter = s.ime
@@ -549,6 +560,8 @@ type remoteConn struct {
 	t    *tls.Conn
 	out  chan []byte
 	done chan struct{}
+
+	voiceConfigured, voiceActive bool // what the client asked for (its reader sets them)
 }
 
 func newRemoteConn(t *tls.Conn) *remoteConn {
@@ -619,6 +632,7 @@ func (s *Sim) serveRemote(c net.Conn) {
 	defer func() {
 		s.mu.Lock()
 		delete(s.conns, rc)
+		s.cancelVoiceLocked(rc)
 		s.mu.Unlock()
 		close(rc.done)
 	}()
@@ -637,9 +651,21 @@ func (s *Sim) serveRemote(c net.Conn) {
 			continue
 		}
 		switch {
+		// Before the rest: one of these never reaches a refusal that repeats the whole message, with its sound
+		case m.has(rmVoiceBegin) || m.has(rmVoicePayload) || m.has(rmVoiceEnd):
+			s.voiceMessage(rc, m)
 		case m.has(rmConfigure):
+			cfg, ok := m.msg(rmConfigure)
+			rc.voiceConfigured = ok && features&featureVoice != 0 && cfg.uint(1)&featureVoice != 0
+			rc.voiceActive = false
+			s.cancelVoice(rc)
 			rc.send(remoteSetActive(features))
 		case m.has(rmSetActive):
+			active, ok := m.msg(rmSetActive)
+			rc.voiceActive = ok && rc.voiceConfigured && active.uint(1)&featureVoice != 0
+			if !rc.voiceActive {
+				s.cancelVoice(rc)
+			}
 			s.started(rc)
 		case m.has(rmPingResponse):
 			s.mu.Lock()
@@ -650,6 +676,8 @@ func (s *Sim) serveRemote(c net.Conn) {
 			key := Key{Code: int(k.uint(1)), Direction: int(k.uint(2))}
 			if s.key(key) {
 				rc.send(refusal(raw))
+			} else if key.Code == keySearch && key.Direction == directionShort {
+				s.offerVoice(rc)
 			}
 			if s.opts.AfterKey != nil {
 				s.opts.AfterKey(key.Code, key.Direction)
@@ -901,6 +929,9 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 				st.Keys, st.Launches, st.Edits, st.Pairings = []Key{}, []string{}, []Edit{}, []Pairing{}
 				st.Connections, st.Refused, st.PairConnections, st.PairRequests, st.Pongs, st.Code = 0, 0, 0, 0, 0, ""
 				st.AppliedEdits, st.Shown = 0, 0
+				if s.voice == nil {
+					st.Voice = nil
+				}
 			}
 		case "forget_client":
 			err = decode(raw, &forget)
@@ -962,6 +993,16 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 			err = decode(raw, &st.RefuseText)
 		case "refuse_keys":
 			err = decode(raw, &st.RefuseKeys)
+		case "voice_mode":
+			err = decode(raw, &st.VoiceMode)
+			if err == nil && !validVoiceMode(st.VoiceMode) {
+				err = errors.New(`"accept", "silent", "refuse" or "" (none)`)
+			}
+		case "voice_delay":
+			err = decode(raw, &st.VoiceDelay)
+			if err == nil && !(st.VoiceDelay >= 0 && st.VoiceDelay <= maxSeconds) {
+				err = fmt.Errorf("seconds from 0 up to %g", maxSeconds)
+			}
 		case "silent":
 			err = decode(raw, &st.Silent)
 			if st.Silent == nil {
