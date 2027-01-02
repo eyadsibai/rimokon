@@ -129,7 +129,7 @@ func (h *House) Take(ctx context.Context, stay int, w Wish) (*Group, error) {
 				return nil, err
 			}
 		}
-		rec.Doing = ""
+		rec.Doing, rec.From = "", nil
 		if err := h.keep(rec.copy()); err != nil {
 			return nil, err
 		}
@@ -164,31 +164,40 @@ func (r *record) copy() *record {
 
 // step does one of the changes, and writes it down first. Then it looks whether the named rooms are as they should be.
 func (h *House) step(ctx context.Context, s *seen, rec *record, do step) error {
-	if rec.Doing = do.room; !slices.Contains(rec.Moved, do.room) {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if rec.Doing, rec.From = do.room, s.groups.with(do.room); !slices.Contains(rec.Moved, do.room) {
 		rec.Moved = append(rec.Moved, do.room)
 	}
 	if err := h.keep(rec.copy()); err != nil {
 		return err
 	}
-	if err := ctx.Err(); err != nil {
-		return err
-	}
 	want := s.groups.after(do)
 	if err := s.does(ctx, do); err != nil {
-		return err
-	}
-	if err := s.again(ctx); err != nil {
-		return err
-	}
-	for _, id := range s.named {
-		if !same(s.groups.with(id), want.with(id)) {
-			return errChanged
+		if ctx.Err() == nil && !errors.Is(err, device.ErrNoAnswer) { // it said no, so it still is
+			rec.From = nil
+			err = errors.Join(err, h.keep(rec.copy()))
 		}
+		return err
+	}
+	if err := s.until(ctx, s.as(want)); err != nil {
+		return err
+	}
+	if !s.as(want)(s.groups) {
+		return errChanged
 	}
 	if do.to != "" {
 		rec.Joined = append(rec.Joined, do.room)
 	}
 	return nil
+}
+
+// as is whether the named rooms are in the groups that are wanted.
+func (s *seen) as(want groups) func(now groups) bool {
+	return func(now groups) bool {
+		return !slices.ContainsFunc(s.named, func(id string) bool { return !same(now.with(id), want.with(id)) })
+	}
 }
 
 func (s *seen) does(ctx context.Context, do step) error {
@@ -264,6 +273,11 @@ func (h *House) restore(ctx context.Context) *Back {
 	if err != nil {
 		return &Back{Err: err}
 	}
+	if rec.From != nil { // the last change was given up, and may come yet
+		if err := s.until(ctx, func(now groups) bool { return !same(now.with(rec.Doing), rec.From) }); err != nil {
+			return &Back{Err: err}
+		}
+	}
 	h.quiet(ctx, s)
 	has, _ := h.has(ctx, s, rec.Moved)
 	steps, but := s.groups.back(rec, has)
@@ -282,7 +296,7 @@ func (h *House) restore(ctx context.Context) *Back {
 			now = s.groups
 			continue
 		}
-		rec.Doing = do.room
+		rec.Doing, rec.From = do.room, s.groups.with(do.room)
 		if wrong := errors.Join(h.keep(rec.copy()), ctx.Err()); wrong != nil {
 			return &Back{Err: wrong}
 		}
@@ -291,19 +305,23 @@ func (h *House) restore(ctx context.Context) *Back {
 			if err, failed = wrong, append(failed, do.room); ctx.Err() != nil {
 				return &Back{Err: ctx.Err()}
 			}
-		} else if last := !slices.ContainsFunc(steps[i+1:], func(o step) bool { return o.room == do.room }); last {
+			if wrong = s.again(ctx); wrong != nil {
+				return &Back{Err: wrong}
+			}
+			now = s.groups
+			continue
+		}
+		if last := !slices.ContainsFunc(steps[i+1:], func(o step) bool { return o.room == do.room }); last {
 			rec.Moved = without(rec.Moved, []string{do.room})
 		}
-		if wrong := s.again(ctx); wrong != nil {
+		now = now.after(do)
+		if wrong := s.until(ctx, s.as(now)); wrong != nil {
 			return &Back{Err: wrong}
-		}
-		if now = now.after(do); slices.Contains(failed, do.room) {
-			now = s.groups
 		}
 	}
 	back := &Back{Words: but.words(s.called)}
 	if len(failed) > 0 {
-		rec.Moved, rec.Doing = failed, ""
+		rec.Moved, rec.Doing, rec.From = failed, "", nil
 		back.Err = errors.Join(err, h.keep(rec))
 		return back
 	}
