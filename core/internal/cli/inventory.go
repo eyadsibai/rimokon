@@ -262,8 +262,7 @@ func (b *beam) inventory(ctx context.Context, words []string, environment *confi
 	// Export the validated environment once, without selecting any device. The
 	// inventory probes use explicit configured addresses, never the selection.
 	environment = environment.Copy()
-	for _, key := range []string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_SONOS", "BEAM_TV_KIND", "BEAM_TV_HOST",
-		"LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "CAST_HOST", "CECTV_ADAPTER"} {
+	for _, key := range append([]string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_SONOS", "BEAM_TV_KIND", "BEAM_TV_HOST"}, config.AddressVariables()...) {
 		environment.Delete(key)
 	}
 	exportEnvironment(environment)

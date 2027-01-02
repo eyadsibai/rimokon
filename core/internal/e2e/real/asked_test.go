@@ -73,6 +73,7 @@ func TestAskedOnFakeDevices(t *testing.T) {
 	}
 	slices.Sort(names)
 	same(t, names, []string{"message-ar.png", "message-en.png", "message-over-a-film.png", "pdf-1.png", "pdf-2.png", "photo-1.png", "photo-2.png", "photo-3.png"})
+	same(t, f.tv.BarShots(), 0) // on each, the player's bar was gone
 	f.verify(t, before)
 }
 
@@ -106,9 +107,9 @@ func TestAskedFindsAFault(t *testing.T) {
 		plant         func(*lg.Sim, *runner)
 		want          string
 	}{
-		{"the message's picture isn't taken", "message_full_screen", askedLoad, atOnce(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }), "it ended before it said"},
+		{"the message's picture isn't taken", "message_full_screen", askedLoad, atOnce(func(tv *lg.Sim) { tv.FailLoads(99, lg.PlayRefused) }), "it ended before it said"},
 		{"the film starts over", "message_over_a_film", askedLoad, after(func(tv *lg.Sim) { tv.RefuseSeeks(100) }, "message", messageEnglish), "before the message, and went on from"},
-		{"a page isn't taken", "present_pages", askedLoad, after(func(tv *lg.Sim) { tv.FailLoads(1, lg.PlayRefused) }, "present", "next"), "the photos: beam present exited 1: beam: no presentation is running; it had ended: "},
+		{"a page isn't taken", "present_pages", askedLoad, after(func(tv *lg.Sim) { tv.FailLoads(99, lg.PlayRefused) }, "present", "next"), "the photos: beam present exited 1: beam: no presentation is running; it had ended: "},
 		{"the sound's clock stands", "cast_sound_only", askedLoad, atOnce(func(tv *lg.Sim) { tv.ClockStands(true) }), "the AIFF, converted: timed out after 25s waiting for both clocks to count up: the TV's own went from"},
 		{"another address", "whose_video", askedLoad, atOnce(elsewhere), "question 1, a file as it is: the TV named our video by another address, without our 16 characters"},
 		{"it's slow to resume", "status_after_resume", slowResume, atOnce(func(*lg.Sim) {}), "the TV didn't say it plays within 6 s after cast resume (\"TRANSITIONING\" at "},
@@ -236,7 +237,7 @@ func TestAskedRefusesATVThatIsOff(t *testing.T) {
 func TestAskedCommandsNeedTheJourneysNamed(t *testing.T) {
 	r := &runner{root: "/scratch", intent: Intent{generic: true}}
 	r.selection.TV.Name = "living"
-	commands := [][]string{{"message", "--clear"}, {"message", "--for", "30s", messageArabic}, {"message", "--over", "--for", "6s", messageEnglish},
+	commands := [][]string{{"message", "--clear"}, {"message", "--for", "30s", messageArabic}, {"message", "--over", "--for", "9s", messageEnglish},
 		{"present", "living", "/scratch/Pictures/album"}, {"present", "stop"}, {"cast", "--audio", "/scratch/Videos/one.aiff", "/scratch/Videos/two.mp3", "/scratch/Videos/three.flac"},
 		{"cast", "--transcode", "/scratch/Videos/one.mp4"}, {"activity", roomScene}, {"activity", "stop"}}
 	for _, args := range commands {
@@ -318,7 +319,7 @@ func TestWhereTheFilmGoesOn(t *testing.T) {
 		place, back int
 		ok          bool
 	}{
-		{at("PLAYING", 40, "PAUSED_PLAYBACK", 41, "TRANSITIONING", -1, "PAUSED_PLAYBACK", 0, "PLAYING", 0, "PLAYING", 41, "PLAYING", 42), 41, 41, true},
+		{at("PLAYING", 40, "PAUSED_PLAYBACK", 41, "message TRANSITIONING", -1, "message PLAYING", 0, "message PLAYING", 7, "PLAYING", 0, "PLAYING", 41, "PLAYING", 42), 41, 41, true},
 		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 41, "PLAYING", 38, "PLAYING", 39), 41, 38, true}, // it says where it was sent, then where it is
 		{at("PLAYING", 41, "PAUSED_PLAYBACK", 0, "PLAYING", 1, "PLAYING", 3, "PLAYING", 4), 41, 3, true},     // from the start
 		{at("PLAYING", 41, "PLAYING", 42), 42, -1, false},

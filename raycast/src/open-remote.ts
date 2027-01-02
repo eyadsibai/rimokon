@@ -1,6 +1,12 @@
-import { open, showToast, Toast, closeMainWindow } from "@raycast/api";
+import {
+  Clipboard,
+  Toast,
+  closeMainWindow,
+  open,
+  showToast,
+} from "@raycast/api";
 import { openRemote } from "./rimokon";
-import { safeMessage } from "./ui";
+import { homebrew, safeMessage } from "./ui";
 
 export default async function Command() {
   try {
@@ -11,6 +17,10 @@ export default async function Command() {
       style: Toast.Style.Failure,
       title: "Could not open Rimokon Remote",
       message: safeMessage(error),
+      primaryAction: {
+        title: "Copy Homebrew Command",
+        onAction: () => Clipboard.copy(homebrew),
+      },
     });
   }
 }
