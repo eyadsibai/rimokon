@@ -3,12 +3,18 @@
 package web
 
 import (
+	"crypto/x509"
+	"encoding/pem"
+	"fmt"
+	"os"
 	"slices"
 	"syscall"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
@@ -112,4 +118,44 @@ func TestAHeldKeyIsAlwaysLetGo(t *testing.T) {
 			}
 		})
 	}
+}
+
+// An Android TV has a pipe of its own, which takes the same.
+func TestAHeldKeyOnAnAndroidTV(t *testing.T) {
+	w := newRemote(t)
+	cert, key, err := remotev2.MakeIdentity("Beam")
+	must(t, err)
+	b, _ := pem.Decode(cert)
+	known, err := x509.ParseCertificate(b.Bytes)
+	must(t, err)
+	tv, err := atvremote.Start(atvremote.Options{Host: contract.Loopback(t), Paired: []*x509.Certificate{known}})
+	must(t, err)
+	t.Cleanup(func() { tv.Close() })
+	must(t, os.MkdirAll(w.Path("config/beam/keys"), 0o700))
+	w.File("config/beam/keys/androidtv-cert.pem", string(cert), 0o600)
+	w.File("config/beam/keys/androidtv-key.pem", string(key), 0o600)
+	w.ConfigTOML(fmt.Sprintf("default='living'\n[tv.living]\nkind='androidtv'\nhost='%s'\napi_port=%d\npair_port=%d\n",
+		tv.Host(), tv.APIPort(), tv.PairPort()))
+	w.Install("cast")
+	w.Stub("tv-screen", "exit 1")
+	w.start(startWeb{})
+	w.status()
+	got := func(want ...string) {
+		t.Helper()
+		w.Until("the TV to have the key", func() bool { return len(tv.State().Keys) >= len(want) })
+		var keys []string
+		for _, k := range tv.State().Keys {
+			keys = append(keys, fmt.Sprintf("%d/%d", k.Code, k.Direction)) // 1: a long press begins, 2: it ends, 3: a tap
+		}
+		equals(t, keys, want)
+	}
+	w.isHeld("hold", object{"key": "ok", "id": "one"}, true)
+	got("23/1")
+	w.isHeld("holding", object{"id": "one"}, true)
+	w.accepted("release", object{"id": "one"})
+	got("23/1", "23/2")
+	w.isHeld("hold", object{"key": "down", "id": "two"}, true) // and the phone is gone
+	got("23/1", "23/2", "20/1", "20/2")
+	w.accepted("key", object{"key": "ok"})
+	got("23/1", "23/2", "20/1", "20/2", "23/3")
 }
