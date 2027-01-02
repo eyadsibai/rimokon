@@ -3,7 +3,10 @@
 package setup
 
 import (
+	"image"
+	"image/png"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -30,6 +33,56 @@ var aways = []struct{ name, host, setting string }{
 }
 
 const awayMAC = "mac = '" + lg.DefaultMAC + "'"
+
+// What a TV would fetch from this computer: a page, a test pattern, a message's picture. It's refused with the
+// reason before anything is made for it, and before the TV is asked a thing.
+func TestAwayNothingIsMadeForATVThatCantFetchIt(t *testing.T) {
+	h := newHome(t)
+	h.Stub("avahi-resolve", "exit 1") // an LG TV is looked for by its name at home
+	h.Stub("ffmpeg", `echo ran >>"$HOME/ffmpeg-runs"; exit 1`)
+	must(t, os.Mkdir(h.Path("photos"), 0o700))
+	photo, err := os.Create(filepath.Join(h.Path("photos"), "one.png"))
+	must(t, err)
+	must(t, png.Encode(photo, image.NewGray(image.Rect(0, 0, 8, 8))))
+	must(t, photo.Close())
+	wants := map[string][]string{"present": {"present", "den", h.Path("photos")}, "test-screen": {"test-screen"}, "message": {"message", "Dinner"}}
+	made := func() bool {
+		ran := h.lines("ffmpeg-runs") != nil
+		os.Remove(h.Path("ffmpeg-runs"))
+		return ran
+	}
+	for _, way := range aways {
+		t.Run(way.name, func(t *testing.T) {
+			h.write(awayTV("lg", way.host, way.setting))
+			there := []contract.Device{{IP: way.host, TCP: []int{3000, 3001}}}
+			for name, words := range wants {
+				r := h.lab.Beam(h.online(), there, words...)
+				if r.Code != 1 || !strings.Contains(r.Err, ": this TV uses a remote route. Run Rimokon at home to serve files") || strings.Count(r.Err, "\n") != 1 {
+					t.Errorf("%s: exit %d, stdout %q, stderr %q", name, r.Code, r.Out, r.Err)
+				}
+				if made() {
+					t.Errorf("%s: it was made first", name)
+				}
+				if heard := r.Heard[way.host].TCP; heard[3000]+heard[3001] > 0 {
+					t.Errorf("%s: the TV was asked first: %v", name, heard)
+				}
+			}
+		})
+	}
+	// The owner says that this TV reaches this computer: nothing is refused for the way to it
+	h.write(awayTV("lg", contract.LabTailnet, "remote = false"))
+	for name, words := range wants {
+		r := h.lab.Beam(h.online(), nil, words...)
+		if ran := made(); strings.Contains(r.Err, "remote route") || name == "present" && !ran {
+			t.Errorf("%s at home: exit %d, stdout %q, stderr %q", name, r.Code, r.Out, r.Err)
+		}
+	}
+	// Of several, the one is named
+	h.write(awayTV("lg", contract.LabTailnet) + "[tv.hall]\nkind = 'dlna'\nhost = '192.0.2.9'\n")
+	if r := h.lab.Beam(h.online(), nil, "present", "hall,den", h.Path("photos")); r.Code != 1 || !strings.Contains(r.Err, ": den: this TV uses a remote route") || made() {
+		t.Errorf("two TVs: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+	}
+}
 
 func TestAwayOnSaysHowToSetUpARelay(t *testing.T) {
 	h := newHome(t)

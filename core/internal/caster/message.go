@@ -89,6 +89,9 @@ func listenForClear(ctx context.Context, dir, name string) (context.Context, fun
 // server. Rendering finishes before a playing movie is paused. The temporary
 // URL and listener both go away before the film can reclaim its port.
 func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.Duration, out io.Writer, render func(context.Context, string) (string, error)) (err error) {
+	if err := notServed(ctx, t.Host); err != nil {
+		return err
+	}
 	dir, err := runtime.Dir("cast")
 	if err != nil {
 		return err
@@ -150,7 +153,7 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		}
 	}()
 	server := &Server{Port: port}
-	base, release, err := server.Open(facing, addrs)
+	base, release, err := server.openFor("", t.Host, facing, addrs)
 	if err != nil {
 		return err
 	}
