@@ -55,6 +55,7 @@ func TestTheLinesThatTheAppsRead(t *testing.T) {
 		"format_name": "mp3", "duration": "200", "tags": {"title": "A song", "artist": "An artist", "album": "An album"}}}'`)
 	k.do("play", on("192.0.2.1"), k.film("01.mp3"))
 	k.settle()
+	k.tvs["192.0.2.1"].say = looked{state: "PLAYING"}
 	k.after(graceLoad)
 	say(k) // a song, with what its tags say
 

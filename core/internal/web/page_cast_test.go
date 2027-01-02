@@ -25,14 +25,14 @@ func TestPage_SaysWhyACastFailed(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(strings.TrimSpace(string(kept)), "\n")
-	if len(lines) != 6 {
-		t.Fatalf("%d lines from the caster, want 6", len(lines))
+	if len(lines) != 7 {
+		t.Fatalf("%d lines from the caster, want 7", len(lines))
 	}
 	text := pageText(t)
 	code := pageSection(t, text, "function el(tag", "let switching") + pageSection(t, text, "// ---- the cast", "// ---- end of the cast")
 	const setup = pageCard
 	const exercise = `
-const [preparing, refused, failed, oneOfTwo, none, radio] = lines, out = [];
+const [preparing, refused, failed, oneOfTwo, none, radio, song] = lines, out = [];
 const show = (c) => { showCast(c); out.push(card()); };
 show(failed); show(preparing); show(refused); show(oneOfTwo); show(none);
 show({ state: "paused", title: "a.mp4", message: refused.message, position: 60, duration: 600 });
@@ -41,7 +41,7 @@ show({ state: "error", title: "", message: "" });
 show({ state: "stopped", title: "a.mp4", message: "Lost the TV" });
 show({});
 show({ state: "error", title: "<img src=x>", message: "<img src=x onerror=alert(1)>", group: [{ name: "<b>", state: "error", message: "<i>" }] });
-show(radio);
+show(radio); show(song);
 showCast({ state: "playing", title: "a.mp4", tv: "living_room" }, "bedroom"); out.push(card().state);
 showCast({ state: "error", title: "a.mp4", tv: "living_room" }, "bedroom"); out.push(card().state);
 showCast({ state: "playing", title: "a.mp4", tv: "bedroom" }, "bedroom"); out.push(card().state);
@@ -87,6 +87,8 @@ console.log(JSON.stringify(out));
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "toggle", "tvs": ["<b> error: <i>"]},
 		{"state": "Casting", "title": "Radio", "why": "", "failed": false,
 		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
+		{"state": "Casting", "title": "A song · An artist", "why": "", "failed": false,
+		 "time": "0:00 / 3:20", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
 		"Casting on living room", "Couldn't play on living room", "Casting",
 		0]`), &want); err != nil {
 		t.Fatal(err)
