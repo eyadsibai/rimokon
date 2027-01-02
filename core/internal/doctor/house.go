@@ -144,6 +144,10 @@ func (d *Doctor) checkConfig(r *Report) house {
 	}
 	for _, tv := range h.tvs {
 		checkTVLine(r, tv, h)
+		if c := YouTubeAccount(tv); c.Status != "" && (c.Status != Skip || d.AskedWho != nil && d.AskedWho(tv)) {
+			c.Group, c.Title = "config", tv.Value("name")
+			r.Checks = append(r.Checks, c)
+		}
 	}
 	for _, sp := range h.speakers {
 		name := sp.Value("name")
@@ -206,6 +210,25 @@ func checkTVLine(r *Report, tv *config.Dict, h house) {
 		}
 	}
 	r.add("config", Fail, name, "linked to a speaker that isn't set up: "+linked, "rimokon -t "+name+" link <speaker|none>")
+}
+
+// YouTubeAccount is what a TV's youtube_account does when YouTube asks who's watching. Skip is a TV without one that
+// could have it, and no check at all a TV that has nothing to do with it.
+func YouTubeAccount(tv *config.Dict) Check {
+	const asks = "when YouTube asks who's watching, "
+	kind, account := tv.Value("kind"), tv.Value("youtube_account")
+	can := device.Has(kind) && device.About(kind).YouTubeAccounts
+	switch {
+	case can && account == "":
+		return Check{Status: Skip, Detail: asks + "somebody chooses an account on the TV",
+			Fix: "youtube_account = 1 under [tv." + tv.Value("name") + "] in config.toml has Rimokon choose the first one"}
+	case can:
+		return Check{Status: OK, Detail: asks + "Rimokon chooses " + config.AccountWords(account)}
+	case account == "" || !device.Has(kind):
+		return Check{}
+	}
+	return Check{Status: Warn, Detail: "youtube_account does nothing on a " + kind + " TV",
+		Fix: "remove youtube_account from [tv." + tv.Value("name") + "] in " + config.ConfigFile()}
 }
 
 // files are the files in a folder that match, a name's first dot included, and links followed.

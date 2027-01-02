@@ -118,7 +118,9 @@ type Doctor struct {
 	DevMode func(ctx context.Context, tv *config.Dict) (said string, ok bool)
 	// InStandby asks a Samsung TV what it is, once and only to read: whether it says it's in standby
 	InStandby func(ctx context.Context, tv *config.Dict) bool
-	Command   func(word string) bool // whether a word is one of beam's commands
+	// AskedWho says whether YouTube on a TV was seen asking who's watching (device.AccountChooser)
+	AskedWho func(tv *config.Dict) bool
+	Command  func(word string) bool // whether a word is one of beam's commands
 
 	linux  bool
 	root   string // where /etc, /dev and /sys are: "" but in tests
