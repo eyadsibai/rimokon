@@ -90,7 +90,7 @@ func TestMessageOnATVThatNamesNothing(t *testing.T) {
 	}
 }
 
-// Only one message at a time can be on. Another is refused, and told how to end the one that's on, if it can.
+// Only one message at a time can be on. Another is refused, and told which TV has the first and how to end it.
 func TestMessageWhileAnotherIsOn(t *testing.T) {
 	h, tv := dlnaMessageHome(t)
 	h.ConfigTOML("default='den'\n[cast]\ndlna_port=0\n[tv.den]\nkind='dlna'\nhost=" + contract.TOMLString(tv.Host()) +
@@ -98,12 +98,10 @@ func TestMessageWhileAnotherIsOn(t *testing.T) {
 	messageRenderer(t, h)
 	p := h.Start("message", "--for", "10m", "Dinner")
 	waitScreen(t, h, p, "Showing message")
-	for tv, says := range map[string]string{
-		"den":     "a message is already on this TV. To end it: rimokon -t den message --clear\n",
-		"kitchen": "a message is already on another TV. Try again when it has ended\n",
-	} {
-		if r := h.Beam("-t", tv, "message", "Supper"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
-			t.Errorf("%s: %+v, not %q", tv, r, says)
+	for _, tv := range []string{"den", "kitchen"} {
+		r := h.Beam("-t", tv, "message", "Supper")
+		if r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, "a message is already on the den TV. To end it: rimokon -t den message --clear\n") {
+			t.Errorf("%s: %+v", tv, r)
 		}
 	}
 	if st := tv.State(); st.State != "PLAYING" {

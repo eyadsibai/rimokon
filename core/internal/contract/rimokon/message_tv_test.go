@@ -76,7 +76,7 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	if p.Ended() || tv.State().DLNA.State != "PLAYING" {
 		t.Fatal("clear on a different TV ended this message")
 	}
-	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || strings.Contains(r.Err, "--clear") || !strings.Contains(r.Err, "already") {
+	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || !strings.HasSuffix(r.Err, "a message is already on the living TV. To end it: rimokon -t living message --clear\n") {
 		t.Fatalf("replaced the first message: %+v", r)
 	}
 	h.Beam("message", "--clear").Want(0, "", "")

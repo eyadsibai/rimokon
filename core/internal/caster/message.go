@@ -115,14 +115,15 @@ func ClearMessage(name string) error {
 // listenForClear has ClearMessage end ctx. Whoever calls end says what's left on the TV, if anything: each that
 // cleared the message is told so too.
 func listenForClear(ctx context.Context, dir, name string) (_ context.Context, end func(left error), _ error) {
-	path := messageSocket(dir, name)
-	unlock, err := runtime.Lock(filepath.Join(dir, "show.lock"), 0)
+	path, lock := messageSocket(dir, name), filepath.Join(dir, "show.lock")
+	unlock, err := runtime.Lock(lock, 0)
 	if err != nil {
-		if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
-			return nil, nil, errors.New("a message is already on this TV. To end it: rimokon -t " + name + " message --clear")
+		if on, _ := os.ReadFile(lock); len(on) > 0 {
+			return nil, nil, fmt.Errorf("a message is already on the %s TV. To end it: rimokon -t %[1]s message --clear", on)
 		}
-		return nil, nil, errors.New("a message is already on another TV. Try again when it has ended")
+		return nil, nil, errors.New("a message is already being shown. Try again when it has ended")
 	}
+	os.WriteFile(lock, []byte(name), 0o600) // for who is refused meanwhile: without it, that isn't told which TV
 	if fi, err := os.Lstat(path); err == nil && fi.Mode()&os.ModeSocket != 0 {
 		os.Remove(path)
 	}
