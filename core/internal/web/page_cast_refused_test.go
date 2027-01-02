@@ -20,8 +20,7 @@ func TestPage_SaysTheTVRefusedPrevious(t *testing.T) {
 	}
 	text := pageText(t)
 	code := pageSection(t, text, "function toast(", "function buzz()") + pageSection(t, text, "async function api(", "// An error in this page") +
-		pageSection(t, text, "async function act(", "function el(tag") + pageSection(t, text, "function el(tag", "let switching") +
-		pageSection(t, text, "// ---- the cast", "// ---- end of the cast") + pageSection(t, text, "document.addEventListener(\"click\", (e) => {\n", `$("demo-sample")`)
+		pageSection(t, text, "async function act(", "function el(tag") + pageSection(t, text, "function el(tag", "// ---- end of the cast") + pageSection(t, text, "document.addEventListener(\"click\", (e) => {\n", `$("demo-sample")`)
 	const before = pageCard + `
 let demoEnded = false, toastTimer = 0, view = 0, state = {}, pressed, refuses = true, at = 100;
 const demo = false, asked = [], timers = [];
@@ -29,10 +28,10 @@ const buzz = () => {}, heardAt = () => {}, refreshControls = () => {};
 globalThis.setTimeout = (f, ms) => timers.push([f, ms]);
 globalThis.clearTimeout = () => {};
 document.addEventListener = (_, on) => { pressed = on; };
-const plays = () => ({ state: "playing", title: "a.mp4", message: "", position: at, duration: 600 });
+const film = () => ({ state: "playing", title: "a.mp4", message: "", position: at, duration: 600 });
 globalThis.fetch = async (url, { body }) => {
   asked.push(url + " " + body);
-  const j = url === "/api/status" ? { ok: true, data: { cast: plays() } } : refuses ? { ok: false, error: "the TV didn't take the jump" } : { ok: true };
+  const j = url === "/api/status" ? { ok: true, data: { cast: film() } } : refuses ? { ok: false, error: "the TV didn't take the jump" } : { ok: true };
   return { status: 200, headers: { get: () => "0" }, json: async () => j };
 };
 const poll = async () => { const j = await api("status"); showCast(j.data.cast); };
