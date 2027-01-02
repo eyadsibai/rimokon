@@ -495,7 +495,11 @@ func (f *plexMove) undo(ctx context.Context, to *plex.Remote, last *plex.Now) st
 func (f *plexMove) cast(ctx context.Context, tv *config.Dict, why error, off bool) (string, error) {
 	name := f.to.tv
 	if now := caster.Now(); now.Busy() {
-		return "", fmt.Errorf("%w. Rimokon would cast the film to %s, but it casts to %s now; stop that first", why, name, now.On)
+		casts := "something else" // what it casts to may have no name
+		if now.On != "" {
+			casts = "to " + now.On
+		}
+		return "", fmt.Errorf("%w. Rimokon would cast the film to %s, but it casts %s now; stop that first", why, name, casts)
 	}
 	if err := f.pause(ctx); err != nil {
 		return "", f.failed(ctx, err)
