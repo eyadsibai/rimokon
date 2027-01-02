@@ -75,7 +75,8 @@ Some open programs contain these. That gives us no right to them. Their values a
 - **Volume.** The keys raise and lower it, and the set tells the level. To set a level, LG's own program library [uses DLNA](https://raw.githubusercontent.com/ConnectSDK/Connect-SDK-Android-Core/master/src/com/connectsdk/service/NetcastTVService.java).
 - **Who describes it.** LG, on [76 pages](https://webostv.developer.lge.com/assets/netcast/NetCast-UDAP.pdf). The text [may not be copied](https://webostv.developer.lge.com/assets/netcast/NetCast-Copyright.pdf), so we use its facts. LG's library, [Connect SDK](https://github.com/ConnectSDK/Connect-SDK-Android-Core), has the Apache 2.0 licence.
 - **Clean to build?** Yes.
-- **Two traps.** A network search in LG's own way [puts a window on the TV](https://github.com/viniciusdsandrade/lan-remote-mac/blob/HEAD/PROTOCOLO.md) each time. So Rimokon has to keep to the DLNA search that it does today. Also, Rimokon takes every player that names LG Electronics as its maker for a webOS TV. That is from reading its code. A driver has to tell the two apart first.
+- **How Rimokon tells them from a webOS TV.** By how the set's DLNA player describes itself, which it does without pairing. [A set of 2013](https://forum.serviio.org/viewtopic.php?f=12&t=13444) and [one of 2014](https://github.com/jellyfin/jellyfin-plugin-dlna/issues/194) say `LG NetCast 4.0 DMRplus`. [One of 2012](https://www.universalmediaserver.com/forum/viewtopic.php?t=5808) and [one of 2011](https://forum.serviio.org/viewtopic.php?t=5510) say `UPnP Media Renderer 1.0`. A TV with webOS says `LG WebOSTV DMRplus`, [whatever its owner calls it](https://github.com/jellyfin/jellyfin/issues/9917). So `rimokon discover` lists the older ones as `dlna`, and setup saves them as TVs to cast to.
+- **One trap.** A network search in LG's own way [puts a window on the TV](https://github.com/viniciusdsandrade/lan-remote-mac/blob/HEAD/PROTOCOLO.md) each time. So Rimokon has to keep to the DLNA search that it does today.
 - **First test.** Which NetCast version is it, and does the set answer on port 8080?
 
 ## Panasonic without a PIN, about 2011 to 2017
@@ -117,7 +118,7 @@ Some open programs contain these. That gives us no right to them. Their values a
 - **Which sets.** Those with Panasonic's own system, from [the FZ series](https://github.com/florianholzapfel/panasonic-viera/pull/10) on. In 2023 only [the MZ2000, MZ980 and MX950](https://www.whathifi.com/advice/panasonic-2023-tv-lineup) are named with it. Newer sets have Fire TV, Google TV or another system.
 - **What stays out.** The TV shows a PIN, and the answer is encrypted with a fixed part [out of Panasonic's phone app](https://github.com/florianholzapfel/panasonic-viera/issues/9). So keys, apps and turning off stay out.
 - **What is left.** The volume [works without the PIN](https://discourse.nodered.org/t/control-panasonic-tv-with-node-red/12923?page=2). Turning on does too, by Wake-on-LAN, when the owner [allows it in the TV's settings](https://help.na.panasonic.com/wp-content/uploads/2023/02/TC55FZ1000_55FZ950_65FZ1000_65FZ950_EHELP_ENG.pdf).
-- **It needs no driver of its own.** Its volume is the DLNA volume. If `rimokon discover` lists the set as `dlna`, Rimokon may set it today. Only turning on would be new. One small addition, Wake-on-LAN for every TV that is set up as `dlna`, would do that, and for some Hisense sets too.
+- **It needs no driver of its own.** Its volume is the DLNA volume. If `rimokon discover` lists the set as `dlna`, Rimokon may set it today. Only turning on would be new. That is [a later step](#a-later-step).
 - **Not sure.** A TX-65HZ1000 of 2020 [says that it has PAC](https://community.openhab.org/t/panasonictv-oh3/108124?page=5), the newer service above. If that answers without a PIN, inputs and turning off could work as well.
 - **First test.** Do `VR_PAC` and `VR_WOL` stand in the set's description?
 
@@ -139,8 +140,11 @@ Some open programs contain these. That gives us no right to them. Their values a
 ## Decisions for the owner
 
 1. **Which brand first?** Recommended: Vizio, unless only an owner of another brand answers.
-2. **Ask Hisense for the description of VIOT?** Recommended: yes, with one short letter. Nothing is built before an answer.
-3. **Wake-on-LAN for every TV that is set up as `dlna`?** It would help Panasonic sets with a PIN and some Hisense sets without a driver for either. Recommended: yes, as an issue of its own, once a tester has such a set.
+2. **Ask Hisense for the description of VIOT?** This is open. Nothing is built without that description.
+
+## A later step
+
+Wake-on-LAN for every TV that is set up as `dlna`. It would turn on Panasonic sets with a PIN and some Hisense sets, without a driver for either. It gets an issue of its own once a tester has such a set.
 
 ## How this was checked
 

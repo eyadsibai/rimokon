@@ -39,6 +39,22 @@ func TestSetup_AnLGTVIsPaired(t *testing.T) {
 	}
 }
 
+// netCast is an LG of 2013, from before webOS, as the player of a real one describes itself:
+// https://forum.serviio.org/viewtopic.php?f=12&t=13444
+var netCast = upnp("192.0.2.30", renderer, page(describe("[TV][LG]47LA620V-ZA", "LG Electronics.", "LG TV",
+	"<modelDescription>LG NetCast 4.0 DMRplus</modelDescription>", "AVTransport", "RenderingControl")))
+
+// It has nothing to pair with: setup saves it as a TV to cast to.
+func TestSetup_AnLGFromBeforeWebOSIsForCasting(t *testing.T) {
+	h := newHome(t)
+	want(t, h.setup([]contract.Device{netCast}, nil), 0,
+		search+"\n  1) TV [LG]47LA620V-ZA — 192.0.2.30  (casting only)\n\n\n* dlna           dlna       192.0.2.30\n\ndone. Try: rimokon status\n",
+		"setting up TV [LG]47LA620V-ZA (192.0.2.30) as dlna\nTV [LG]47LA620V-ZA can be cast to (rimokon cast <file|url>) but not controlled\n")
+	if got := h.conf(); got != "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '192.0.2.30'\n" {
+		t.Errorf("the config is %q", got)
+	}
+}
+
 func TestSetup_ATVThatRefusesIsForgotten(t *testing.T) {
 	h := newHome(t)
 	before := "default = 'box'\n[tv.den]\nkind = 'dlna'\nhost = '192.0.2.41'\n[tv.box]\nkind = 'dlna'\nhost = '192.0.2.40'\n"
