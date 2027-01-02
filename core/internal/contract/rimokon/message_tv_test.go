@@ -434,7 +434,7 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 			r := h.Beam("message", "Dinner")
 			var st struct{ Messages []struct{ Type string } }
 			tv.State(&st)
-			if r.Code != 1 || !strings.Contains(r.Err, "couldn't confirm the TV's current video") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
+			if r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message\n") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
 				t.Fatalf("after sending: %+v, actions %v", r, st.Messages)
 			}
 		})

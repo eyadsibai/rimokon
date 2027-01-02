@@ -249,7 +249,7 @@ func (s *Sim) handleLocked(c *connection, msg castv2.Message) bool {
 	kind, _ := p.Get("type").(string)
 	mediaCommand := msg.Namespace == castv2.NSMedia && s.app != nil && msg.Dest == s.app.transport && supports(s.app, castv2.NSMedia)
 	var timing loadTiming
-	if mediaCommand && kind == "LOAD" && !s.refuseLoad {
+	if mediaCommand && kind == "LOAD" && !s.refusesLocked() {
 		// Validate timing before recording or interrupting playback. A refused
 		// load records its attempt and returns LOAD_FAILED without using timing.
 		// The media handler retains the existing malformed-media shape behavior.
@@ -313,6 +313,7 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 	switch kind {
 	case "GET_STATUS":
 		send(s.receiverLocked(rid))
+		s.askedLocked()
 		return true
 	case "LAUNCH":
 		appID, _ := p.Get("appId").(string)
@@ -320,7 +321,21 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 			refuse("LAUNCH_ERROR", "NOT_FOUND")
 			return true
 		}
-		s.launchLocked(appID)
+		up := func() { s.launchLocked(appID); s.wakeLocked() }
+		if s.slowLaunch > 0 { // nothing is said until the app is up
+			time.AfterFunc(time.Duration(s.slowLaunch*float64(time.Second)), func() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if s.closed {
+					return
+				}
+				up()
+				send(s.receiverLocked(rid))
+				s.broadcastReceiverLocked(c)
+			})
+			return true
+		}
+		up()
 	case "STOP":
 		s.app, s.media, s.lastIdle = nil, nil, nil
 	case "SET_VOLUME":
@@ -351,6 +366,9 @@ func (s *Sim) receiveLocked(c *connection, kind string, rid any, p *py.Object) b
 	return true
 }
 
+// refusesLocked is whether it takes no video now.
+func (s *Sim) refusesLocked() bool { return s.refuseLoad || s.refuseLoads > 0 }
+
 func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Object, timing loadTiming) bool {
 	send := func(st *py.Object) { s.sendLocked(c, s.app.transport, castv2.NSMedia, st) }
 	refuse := func(why string) { send(simkit.Dict("type", "INVALID_REQUEST", "requestId", rid, "reason", why)) }
@@ -371,7 +389,8 @@ func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Obje
 		}
 		s.loads = append(s.loads, simkit.Dict("media", p.Get("media"), "currentTime", p.Get("currentTime"),
 			"autoplay", p.Get("autoplay"), "activeTrackIds", p.Get("activeTrackIds")))
-		if s.refuseLoad {
+		if s.refusesLocked() {
+			s.refuseLoads = max(0, s.refuseLoads-1)
 			send(simkit.Dict("type", "LOAD_FAILED", "requestId", rid, "itemId", 1, "detailedErrorCode", 104))
 			return true
 		}
@@ -391,6 +410,7 @@ func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Obje
 		}
 		s.media = &media{id: s.nextLocked(), info: info, duration: timing.duration, state: state, at: timing.start, since: time.Now(), active: active}
 		s.lastIdle = nil
+		s.wakeLocked()
 		s.loadReplyLocked(c, s.mediaLocked(rid))
 		s.broadcastMediaLocked(c)
 		return true

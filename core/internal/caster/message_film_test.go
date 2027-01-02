@@ -147,3 +147,62 @@ func TestMessageAnotherTVExplainsBeforeOfferingOver(t *testing.T) {
 		}
 	}
 }
+
+// A video that somebody else starts while the film is being got ready to go on plays on, and the film stays
+// paused. The message itself isn't somebody else's, however long the TV takes to end it.
+func TestTheFilmAfterAMessageLeavesAnothersVideoAlone(t *testing.T) {
+	const shown = "http://192.0.2.9/file/secret/message.mp4"
+	for _, via := range []string{"Cast", "DLNA"} {
+		for _, on := range []string{theirVideo, shown} {
+			t.Run(via+" "+on, func(t *testing.T) {
+				var k *table
+				var takes func(url string)
+				var media func() (url, state string)
+				if via == "Cast" {
+					table, r := onCast(t, "film.mp4")
+					k, media = table, r.media
+					takes = func(url string) { r.set(map[string]any{"playing": map[string]any{"url": url}}) }
+				} else {
+					table, r := onDLNA(t, false, "film.mp4")
+					k, media = table, func() (string, string) { return r.sim.State().URI, r.sim.State().State }
+					takes = func(url string) {
+						r.sim.Do("SetAVTransportURI", "<CurrentURI>"+url+"</CurrentURI>")
+						r.sim.Do("Play", "")
+					}
+				}
+				s := Service{player: k.queuePlayer}
+				o := py.NewObject().Set("name", "den").Set("host", k.tv.host).Set("cast", via == "Cast").Set("over", true).
+					Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test").Set("url", shown)
+				for _, cmd := range []string{messageCheck, messageHold} {
+					if err := s.do(cmd, nil, o); err != nil {
+						t.Fatal(err)
+					}
+				}
+				takes(shown)
+				if err := s.do(messageReturn, nil, o.Set("resume", true)); err != nil {
+					t.Fatal(err)
+				}
+				takes(on)
+				k.settle()
+				s.checkFilm()
+				url, state := media()
+				if on == shown {
+					k.is("starting", "Starting on the TV…")
+					if !strings.HasSuffix(url, "/film.mp4") {
+						t.Errorf("on the TV: %q", url)
+					}
+					return
+				}
+				k.is("paused", errMessageResume.Error())
+				if url != theirVideo || state != "PLAYING" {
+					t.Errorf("theirs was replaced: on the TV: %q %s", url, state)
+				}
+				if err := s.do("resume", nil, nil); err != nil { // asked for, it replaces that
+					t.Fatal(err)
+				}
+				k.settle()
+				k.is("starting", "Starting on the TV…")
+			})
+		}
+	}
+}

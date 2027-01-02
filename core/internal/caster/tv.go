@@ -570,6 +570,12 @@ func (c *castScreen) others() bool {
 	return py.Truthy(answer.Get("others"))
 }
 
+// standby is whether the device says that its TV is off. A load would turn it on.
+func (c *castScreen) standby() bool {
+	answer, _ := c.ask(10*time.Second, "standby")
+	return py.Truthy(answer.Get("standby"))
+}
+
 func (c *castScreen) pause()                       { c.ask(castWait, "pause") }
 func (c *castScreen) answers(context.Context) bool { return !c.s.Gone() }
 func (c *castScreen) close()                       { c.s.Close() }

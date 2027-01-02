@@ -1,0 +1,185 @@
+//go:build linux || darwin
+
+package rimokon
+
+import (
+	"context"
+	"io"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/caster"
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+)
+
+// unsure is what's said of a message when the TV doesn't say whether it still has it.
+const unsure = "the TV doesn't say whether the message is still on it. If it is, end it with the TV's remote\n"
+
+// The TV goes away while the message is on it. Nobody can know then whether it still has it. That's said, also to
+// whoever clears the message from another window, and nothing is left behind here.
+func TestMessageWhoseTVGoesAway(t *testing.T) {
+	for _, kind := range []string{"dlna", "lg", "chromecast"} {
+		t.Run(kind, func(t *testing.T) {
+			var h *contract.Home
+			var tv io.Closer
+			switch kind {
+			case "dlna":
+				h, tv = dlnaMessageHome(t)
+			case "lg":
+				h, tv = screenHome(t)
+			case "chromecast":
+				h, tv = castMessageHome(t, kind)
+			}
+			messageRenderer(t, h)
+			p := h.Start("message", "--for", "10m", "Dinner")
+			waitScreen(t, h, p, "Showing message")
+			must(t, tv.Close())
+			if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, unsure) {
+				t.Errorf("--clear: %+v", r)
+			}
+			if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, unsure) {
+				t.Errorf("the message: %+v", r)
+			}
+			if files, _ := filepath.Glob(h.Path("run/cast/message-*")); len(files) != 0 {
+				t.Errorf("left behind: %v", files)
+			}
+			h.Beam("message", "--clear").Want(0, "", "")
+		})
+	}
+}
+
+// A TV may give the message's address back in another form than it was told. It's the message all the same, and it
+// goes when it's cleared.
+func TestMessageOnATVThatNamesItInOtherWords(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	messageRenderer(t, h)
+	tv.Names(url.QueryEscape)
+	p := h.Start("message", "--for", "10m", "Dinner")
+	waitScreen(t, h, p, "Showing message")
+	if state := tv.State().State; state != "PLAYING" {
+		t.Errorf("it isn't on: %s", state)
+	}
+	h.Beam("message", "--clear").Want(0, "", "")
+	if r := p.Wait(); r.Code != 0 || r.Err != "" {
+		t.Errorf("%+v", r)
+	}
+	if state := tv.State().State; state != "STOPPED" {
+		t.Errorf("it's still on: %s", state)
+	}
+}
+
+// One that names nothing may have somebody else's video on by the end. So it's told nothing more, and the command
+// says what to do.
+func TestMessageOnATVThatNamesNothing(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	messageRenderer(t, h)
+	tv.Names(func(string) string { return "" })
+	if r := h.Beam("message", "--for", "5s", "Dinner"); r.Code != 1 || !strings.HasPrefix(r.Out, "Showing message") || !strings.HasSuffix(r.Err, unsure) {
+		t.Errorf("%+v", r)
+	}
+	if st := tv.State(); st.State != "PLAYING" || len(sincePlay(st.Actions)) != 0 {
+		t.Errorf("%s, told %v", st.State, sincePlay(st.Actions))
+	}
+}
+
+// Only one message at a time can be on. Another is refused, and told how to end the one that's on, if it can.
+func TestMessageWhileAnotherIsOn(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	h.ConfigTOML("default='den'\n[cast]\ndlna_port=0\n[tv.den]\nkind='dlna'\nhost=" + contract.TOMLString(tv.Host()) +
+		"\n[tv.kitchen]\nkind='dlna'\nhost='127.0.0.10'\n")
+	messageRenderer(t, h)
+	p := h.Start("message", "--for", "10m", "Dinner")
+	waitScreen(t, h, p, "Showing message")
+	for tv, says := range map[string]string{
+		"den":     "a message is already on this TV. To end it: rimokon -t den message --clear\n",
+		"kitchen": "a message is already on another TV. Try again when it has ended\n",
+	} {
+		if r := h.Beam("-t", tv, "message", "Supper"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+			t.Errorf("%s: %+v, not %q", tv, r, says)
+		}
+	}
+	if st := tv.State(); st.State != "PLAYING" {
+		t.Errorf("the first is %s", st.State)
+	}
+	p.Signal(syscall.SIGINT)
+	if r := p.Wait(); r.Code != -int(syscall.SIGINT) || r.Err != "" {
+		t.Errorf("%+v", r)
+	}
+}
+
+// showsHere has this process show a message on den, where it can be told more than by a simulated TV. The error that
+// it ends with comes on the channel.
+func showsHere(t *testing.T, h *contract.Home, tv caster.MessageTarget) (end context.CancelFunc, ended chan error) {
+	t.Helper()
+	for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"),
+		"XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "BEAM_NO_DISCOVERY": "1",
+		"DLNA_PORT": "0", "NO_PROXY": tv.Host, "no_proxy": tv.Host} {
+		t.Setenv(key, value)
+	}
+	file := h.Path("dinner.mp4")
+	must(t, os.WriteFile(file, []byte("simulated message"), 0o600))
+	tv.Name = "den"
+	tv.Remember = func(context.Context) caster.ScreenForeground { return caster.ScreenForeground{} }
+	ctx, end := context.WithCancel(t.Context())
+	ended = make(chan error, 1)
+	go func() {
+		ended <- caster.ShowMessage(ctx, tv, false, 10*time.Minute, io.Discard, func(context.Context, string) (string, error) { return file, nil })
+	}()
+	return end, ended
+}
+
+// Turned off while the message was on it, a TV may still say that it's off, but nothing of its video. The message has
+// gone with the picture: that's no error.
+func TestMessageOnATVThatOnlySaysItsOff(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	var off atomic.Bool
+	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Check: func(context.Context) error {
+		if off.Load() {
+			return device.ErrOff
+		}
+		return nil
+	}})
+	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
+	off.Store(true)
+	must(t, tv.Set(map[string]any{"power": "off"}))
+	must(t, caster.ClearMessage("den"))
+	must(t, <-ended)
+}
+
+// A Cast device that refuses the message has nothing of ours. One that takes it and never answers does, and nobody
+// can take it off: that's said, also when the message was ended meanwhile.
+func TestMessageThatACastDeviceDoesntTake(t *testing.T) {
+	t.Run("refused", func(t *testing.T) {
+		h, tv := castMessageHome(t, "chromecast")
+		messageRenderer(t, h)
+		tv.Set(map[string]any{"refuse_load": true})
+		if r := h.Beam("message", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
+			t.Errorf("%+v", r)
+		}
+	})
+	for _, how := range []string{"never answered", "ended meanwhile"} {
+		t.Run(how, func(t *testing.T) {
+			wait := castv2.RequestTimeout
+			castv2.RequestTimeout = 2 * time.Second
+			t.Cleanup(func() { castv2.RequestTimeout = wait })
+			h, tv := castMessageHome(t, "chromecast")
+			tv.Set(map[string]any{"hold_load_reply": true})
+			end, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Cast: true})
+			h.Within(20*time.Second, "the message", func() bool { return seen(tv).Media.State == "PLAYING" })
+			if how == "ended meanwhile" {
+				end()
+			}
+			if err := <-ended; err == nil || err.Error()+"\n" != unsure {
+				t.Errorf("it ended with %v, not %q", err, unsure)
+			}
+		})
+	}
+}

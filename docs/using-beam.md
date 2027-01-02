@@ -294,7 +294,7 @@ After a Rimokon upgrade, `rimokon cast add another.mkv` waits for the previous q
 
 On an LG TV that has just woken, casting retries renderer discovery within a minute even when the TV already answers normal controls. If the TV says it's on, casting doesn't wake it again: it shows "Waiting for the TV's player…" and sends the video as soon as the player answers. If the new player doesn't take the video, Rimokon sends it once more after 3 seconds. For a minute after a Rimokon wake request, an audio write rejected with error 19 is retried for up to 15 seconds. Other refusals are reported immediately. A converted stream keeps showing its estimated playback position while the TV reports a frozen clock and continues fetching the stream. When its own clock moves again, Rimokon follows that clock. Use `rimokon seek 0:30` to jump to thirty seconds; seeking, pausing or advancing an empty queue reports that nothing is playing.
 
-- **A jump the TV refuses:** the command says `the TV didn't take the jump` and ends with exit code 1. With several TVs it names them. The video goes on where it was. A jump made while the video is starting waits until it plays, and the command has ended by then. If the TV refuses it, the video plays from its start, and `rimokon cast status` and the Linux app's Cast window say `The TV didn't take the jump to 3:20` until your next command. It's the same for the place a video was to resume from, which stays saved until the video has come past it.
+- **A jump the TV refuses:** the command says `the TV didn't take the jump` and ends with exit code 1. With several TVs it names them. The video goes on where it was. A jump made while the video is starting waits until it plays, and the command has ended by then. If the TV refuses it, the video plays from its start, and `rimokon cast status` says `The TV didn't take the jump to 3:20` until your next command. So do the Cast window and the remote window on Linux, both windows on the Mac, and the phone page. It's the same for the place a video was to resume from, which stays saved until the video has come past it.
 - **A jump on an LG TV** can land some seconds before the time you asked for, because the TV can only start at certain pictures of the video (keyframes). `rimokon cast status` then shows where the TV really is. If a jump forward, such as `rimokon cast seek +10`, lands before where you were, Rimokon tries once more. With several TVs it doesn't, so that they stay together.
 - **A pause that comes too late:** if the video is already over when you pause it, in its last second say, the queue stops at the next video, paused, until you resume it. It waits for as long as that takes, also after `rimokon cast quit` or a restart of the computer: `rimokon cast resume` starts it on the TV it was on, `rimokon cast add` only adds to the queue, and `rimokon cast stop` ends the wait. If that TV isn't in the settings any more, `resume` says so and uses the default one. While it waits there's nothing to jump in, so the cast windows offer no jump then, and `rimokon cast status --json` says `"waiting": true`. That goes for a pause made with Rimokon. After one from the TV's own remote the queue goes on, because Rimokon can't tell that from a TV that says it's paused at the end of each video.
 - **Somebody else's video:** if another phone or computer starts a video on the TV while the queue's next one is being prepared, theirs plays on. The queue stops there, and `rimokon cast status` says `Something else was started on the TV`. A video you ask for (`rimokon cast FILE`, `next`) still replaces what's on. Over DLNA, Rimokon can only see what was sent to the TV's player, not what plays in one of the TV's own apps.
@@ -715,13 +715,21 @@ Choose a TV that's on and can play videos over DLNA or Google Cast.
 Rimokon shows the picture for 15 seconds by default. Set `--for` to a
 duration from `5s` to `10m`. Press Ctrl-C or run `message --clear` for the
 same TV to finish early. Clearing when no message is active does nothing.
+Only one message can be on at a time, also with several TVs. Another is
+refused until the first has ended.
 
 If the TV reports standby or its picture is off, or Rimokon can't reach
 the receiver before sending, the command exits with code 3 and tells you
 how to turn the TV or picture on. For a plain DLNA TV or Chromecast,
-use the TV's own remote. A separate receiver may have no way to tell
-whether its display is on. Exit 1 can mean the TV received the message
-but didn't confirm it. Check before sending it again.
+use the TV's own remote. A Chromecast knows that its TV is off only if
+the TV tells it over HDMI-CEC. If the TV doesn't, the message may turn
+it on. A separate DLNA receiver can't tell whether its display is on.
+Exit 1 can mean the TV received the message but didn't confirm it.
+Check before sending it again.
+
+If the TV stops answering while the message is on it, Rimokon can't know
+whether it's still there. The command says so and exits with code 1, and so
+does `message --clear`. End the message with the TV's remote then.
 
 If another device answers at a saved LG address, Rimokon stops before
 sending the pairing key or the picture. Check the TV's address and run
@@ -756,6 +764,13 @@ leaves it alone and exits with code 1. Switching away after the message
 appears is fine. The command never asks the TV to turn on.
 On an LG, the bar of the TV's own player covers the foot of the message for
 its first 5 seconds or so.
+
+If someone turns the TV off while the message is on it, the TV stays off.
+Rimokon doesn't open the previous app again, and a film that `--over`
+paused stays paused at its place. Turn the TV on and run
+`rimokon cast resume` to go on with the film. The film waits for that
+command too if the TV stops answering, or if someone starts a video from
+another phone or computer over the message. That video plays on.
 
 #### Preview a full-screen message
 

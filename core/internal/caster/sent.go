@@ -173,6 +173,13 @@ func (v *Sent) FilePath() string {
 	return "/file/" + v.token + "/" + py.Quote(v.File[strings.LastIndexByte(v.File, '/')+1:])
 }
 
+// fileToken is the part of a FilePath's address that only this program has, "" for another's address.
+func fileToken(url string) string {
+	_, rest, _ := strings.Cut(url, "/file/")
+	token, _, _ := strings.Cut(rest, "/")
+	return token
+}
+
 func (v *Sent) StreamPath(at, n int) string {
 	if v.Convert.Music {
 		ext := "mp3"

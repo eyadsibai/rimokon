@@ -77,7 +77,10 @@ type Sim struct {
 	holdLoadReply                                                                         bool
 	heldLoads                                                                             map[*connection]heldLoadReply
 	foreignControlReply                                                                   string  // one-shot collision on the selected media command
-	slowPause, slowStop                                                                   float64 // seconds from taking a PAUSE or STOP to doing it
+	slowLaunch, slowPause, slowStop                                                       float64 // seconds from taking a LAUNCH, PAUSE or STOP to doing it
+	refuseLoads                                                                           int     // it refuses so many more videos (refuseLoad: every one)
+	standbyAfter                                                                          int     // its TV goes to standby once it has said its status so often (0: never)
+	noCEC                                                                                 bool    // its TV says nothing over HDMI-CEC, so it says neither isActiveInput nor isStandBy
 }
 
 // Start binds all three ports before returning.
@@ -270,7 +273,7 @@ func (s *Sim) resetLocked() {
 	s.ignoreMediaStatus = false
 	s.holdLoadReply, s.heldLoads = false, nil
 	s.foreignControlReply = ""
-	s.slowPause, s.slowStop = 0, 0
+	s.slowLaunch, s.slowPause, s.slowStop, s.refuseLoads, s.standbyAfter, s.noCEC = 0, 0, 0, 0, 0, false
 	s.clearLocked()
 }
 
@@ -301,13 +304,17 @@ func (s *Sim) stateLocked() *py.Object {
 		state = simkit.Dict("state", m.state, "content", m.info.Get("contentId"),
 			"position", number(round(s.positionLocked(), 3)), "duration", number(m.duration), "session", m.id)
 	}
-	return simkit.Dict("name", s.name, "model", s.model, "volume", int(round(s.level*100, 0)),
+	st := simkit.Dict("name", s.name, "model", s.model, "volume", int(round(s.level*100, 0)),
 		"level", number(s.level), "muted", s.muted, "app", id, "app_name", name, "media", state,
 		"messages", s.messages, "loads", s.loads, "screen_ids", s.screenIDs, "eureka", s.eureka,
 		"no_https_eureka", s.noHTTPS, "eureka_403", s.eureka403, "connections", len(s.conns),
 		"refuse", s.refuse, "silent", s.silent, "drop_after", s.dropAfter, "no_eureka", s.noEureka,
 		"refuse_load", s.refuseLoad, "refuse_volume", s.refuseVolume, "no_mdx", s.noMDX, "no_pong", s.noPong,
 		"speed", number(s.speed), "duration", number(s.duration))
+	if s.standby { // only then: the captured transcript has no such field
+		st.Set("standby", true)
+	}
+	return st
 }
 
 // State returns an independent snapshot, in the same JSON shape as /_sim/state.
