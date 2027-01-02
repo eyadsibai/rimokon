@@ -25,7 +25,7 @@ const (
 	NSMDX        = "urn:x-cast:com.google.youtube.mdx"
 )
 
-// Platform is the device itself, as a destination; Sender is Beam, as the source.
+// Platform names the receiver. Sender identifies this application.
 const (
 	Platform = "receiver-0"
 	Sender   = "sender-0"
@@ -34,10 +34,9 @@ const (
 // CastPort is the device's CASTV2 port (tests change it).
 var CastPort = 8009
 
-// The timeouts, as chromecast.py's: to connect and get the device's first status, and
-// for each request's answer. Heartbeat is how often Beam pings, and Silence how long the
-// device may say nothing (no PONG either) before the connection counts as lost
-// (pychromecast's TIMEOUT_TIME). Tests change them.
+// ConnectTimeout covers the first status reply. RequestTimeout limits each later wait.
+// Heartbeat sets the ping interval. After Silence without a reply, even to a ping, the
+// connection is lost. Tests shorten these times.
 var (
 	ConnectTimeout = 10 * time.Second
 	RequestTimeout = 15 * time.Second
@@ -113,9 +112,8 @@ type Conn struct {
 }
 
 // Dial connects to the Cast device at host and waits for its first receiver status,
-// within ConnectTimeout (and ctx). TLS is 1.2 or newer, and the device's certificate isn't
-// checked: it's the device's own, made for no name or address (pychromecast and every
-// sender skip it too; device authentication is only needed to be a receiver).
+// within ConnectTimeout and ctx. Cast devices issue their own certificates without a
+// host name or address, so the sender skips verification. TLS must be at least 1.2.
 func Dial(ctx context.Context, host string) (*Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, ConnectTimeout)
 	defer cancel()
@@ -154,7 +152,7 @@ func (c *Conn) Err() error {
 	return c.err
 }
 
-// connectMessage is the CONNECT a virtual connection starts with, shaped as pychromecast's.
+// connectMessage opens a virtual connection to the receiver.
 func connectMessage() Payload {
 	return Payload{"type": "CONNECT", "origin": Payload{}, "userAgent": "Rimokon",
 		"senderInfo": Payload{"sdkType": 2, "version": "15.605.1.3", "browserVersion": "44.0.2403.30",
@@ -493,8 +491,7 @@ func (c *Conn) RemoteAddr() net.Addr {
 	return c.tls.RemoteAddr()
 }
 
-// Close says goodbye on each virtual connection (CLOSE, as pychromecast does) and closes
-// the connection.
+// Close sends CLOSE on each virtual connection before closing the socket.
 func (c *Conn) Close() error {
 	select {
 	case <-c.done:

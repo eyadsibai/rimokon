@@ -46,8 +46,8 @@ func TestAFailedSearchNeverNamesTheSearch(t *testing.T) {
 	}
 }
 
-// The search goes first, as a mark with no space: a search with a link in it leaves none of
-// its words, and a link with the search in it leaves none of the link (tvcommon.search_error).
+// Check both kinds of overlap. A link inside a search must leave no words behind,
+// and a search inside a link must leave no part of the link.
 func TestSearchError(t *testing.T) {
 	for _, c := range []struct{ err, query, want string }{
 		{"ERROR: no results at https://www.youtube.com/results?search_query=cats&sp=SeCrEt9 now",
@@ -103,8 +103,7 @@ func TestSearchError(t *testing.T) {
 	}
 }
 
-// İ (U+0130) and ı (U+0131) are cases of i, as Python's re.IGNORECASE has them: in the
-// search, in the text, in its URL-encoded forms, and in a link's scheme (#345's review).
+// Match İ and ı as i in queries, replies, URL encodings and schemes (#345).
 func TestSearchErrorDottedAndDotlessI(t *testing.T) {
 	for _, c := range []struct{ err, query, want string }{
 		{"ERROR: İSTANBUL failed", "istanbul", "ERROR: the search failed"},
@@ -121,8 +120,7 @@ func TestSearchErrorDottedAndDotlessI(t *testing.T) {
 	}
 }
 
-// A line about the search is left out whatever case its i's are in. Python's str.lower made
-// İ two letters (i and a dot), so it kept such lines; Go leaves them out.
+// Hide lines about the search even when lowercasing İ adds a combining dot.
 func TestHideSearchDottedAndDotlessI(t *testing.T) {
 	for _, c := range []struct{ text, query, want string }{
 		{"ERROR: İSTANBUL failed\nok", "istanbul", "(a line about the search, left out)\nok"},
@@ -137,17 +135,14 @@ func TestHideSearchDottedAndDotlessI(t *testing.T) {
 	}
 }
 
-// The search is written out only as a whole word, and for that İ, ı, ſ and K (the Kelvin
-// sign) are letters, as Python's [A-Za-z0-9] has them under re.IGNORECASE: otherwise a match
-// that starts after one takes the place of the one Python makes, and leaves another form of
-// the search in the text (#345's review fuzz).
+// Count İ, ı, ſ and K as letters at a word boundary. Otherwise a partial match can leave
+// another spelling of the search visible (#345).
 func TestNameNoSearchWordEdges(t *testing.T) {
 	for _, c := range []struct{ text, query, want string }{
 		{"İkILO+kilo%20KİLO kılo", "kILO kilo", "İkILO+the search kılo"},
 		{"İstanbul", "stanbul", "İstanbul"},
 		{"ſcats ıcats catsK catsİ écats", "cats", "ſcats ıcats catsK catsİ éthe search"},
-		// Whether an edge is checked at all goes by the search's own letter there, an ASCII
-		// letter or digit only, as tvcommon's _search_pattern has it
+		// Only an ASCII letter or digit at the edge of the search needs a boundary check.
 		{"éi- İi i", "ı", "éthe search- the searchthe search the search"},
 		{"1ı.y/z", "İ", "1the search.y/z"},
 		{" İI+ı%20SİGMa%20iI+I SıGMA", "ıI+I SIGMa", " the search%20the search"},
