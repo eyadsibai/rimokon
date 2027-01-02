@@ -119,8 +119,8 @@ type Options struct {
 	// beginning, as a real LG does (#606, #629). RealLoad is the real TV's; the zero value plays
 	// at once.
 	LoadTransition Load
-	// PausedSeekRefused has the renderer refuse a Seek while it's paused, as a real LG C1 paused at the
-	// TV itself seemed to (#782). Its answer wasn't recorded: here it's UPnP's 701.
+	// PausedSeekRefused has the renderer refuse a Seek while it's paused, with UPnP's 501, as a real LG C1
+	// did all eight times on 2027-01-02: 1 s and 6 s after a pause from here, and after its own remote's (#782).
 	PausedSeekRefused bool
 	// PlayFault is what goes wrong when the renderer is told to play a video from its beginning (#770).
 	// None was seen on a real TV: they're what the caster has to cope with.
@@ -787,7 +787,7 @@ func (s *Sim) load() Load {
 	return s.opts.LoadTransition
 }
 
-// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere.
+// RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere, as it plays too.
 func (s *Sim) RefuseSeeks(n int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
