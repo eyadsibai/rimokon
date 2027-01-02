@@ -64,9 +64,9 @@ func (b *beam) usage(msg string) int {
 	return exitcode.Mistake
 }
 
-// A voice is what differs between the kinds of TV in the words of their commands: what each takes, and
-// what it says of one that the kind hasn't.
-type voice struct {
+// A wording is what differs between the kinds of TV in the words of their commands: what each takes, and
+// how a request reads that failed.
+type wording struct {
 	// failedAs says how a request the TV refused or didn't answer reads: true is "<command> failed:
 	// <why>", for a driver that passes on the TV's own words; false is the driver's sentence alone.
 	failedAs bool
@@ -101,8 +101,8 @@ var usages = map[string]string{
 	"seek":       "seek <secs|M:SS|H:MM:SS|+N|-N>",
 }
 
-// voices are the voices by kind. A kind with none has the shared usages and "<command> failed: ...".
-var voices = map[string]voice{
+// wordings are by kind. A kind with none has the shared usages and "<command> failed: ...".
+var wordings = map[string]wording{
 	"lg":   {failedAs: true},
 	"roku": {failedAs: true, help: commandlist.Text(rokuHelp)},
 	"samsung": {help: commandlist.Text(samsungHelp), usages: map[string]string{
@@ -279,20 +279,19 @@ aren't available. A TV takes the keys it chooses to: power, volume and input wor
 arrows and OK on many. CECTV_ADAPTER overrides the TV's adapter (a port from ` + "`" + `rimokon adapters` + "`" + `,
 or auto).`
 
-// voiceOf is kind's voice. No kind is an LG TV: with none set up, beam looks for an LG
-// one, as the bash beam does.
-func voiceOf(kind string) voice {
+// wordingOf is a kind's wording. No kind is an LG TV: with none set up, rimokon looks for an LG one.
+func wordingOf(kind string) wording {
 	if kind == "" {
 		kind = config.DefaultKind
 	}
-	if v, ok := voices[kind]; ok {
+	if v, ok := wordings[kind]; ok {
 		return v
 	}
-	return voice{failedAs: true}
+	return wording{failedAs: true}
 }
 
 // usage is cmd's usage line: "usage: rimokon tv <what it takes>".
-func (v voice) usage(cmd string) string {
+func (v wording) usage(cmd string) string {
 	u, ok := v.usages[cmd]
 	if !ok {
 		u, ok = usages[cmd]
@@ -304,7 +303,7 @@ func (v voice) usage(cmd string) string {
 }
 
 // failed writes that cmd's request failed (failedAs), on the TV that's called this.
-func (v voice) failed(w io.Writer, cmd string, err error, tv string) {
+func (v wording) failed(w io.Writer, cmd string, err error, tv string) {
 	if v.failedAs {
 		say(w, fmt.Sprintf("%s failed: %v", cmd, err), tv)
 		return

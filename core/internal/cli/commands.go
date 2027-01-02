@@ -38,8 +38,8 @@ type command struct {
 	timer bool         // it's a sleep timer turning the TV off (sleep.go)
 }
 
-// voice is how its messages read: as the kind's Python tool said them (voice.go).
-func (c *command) voice() voice { return voiceOf(c.kind) }
+// wording is what its kind words in its own way: usage lines, and a request that failed (wording.go).
+func (c *command) wording() wording { return wordingOf(c.kind) }
 
 // called is the TV's name as its messages begin with it (calledTV).
 func (c *command) called() string { return c.calledTV(c.tv, c.kind) }
@@ -67,8 +67,8 @@ func (c *command) usage(msg string) int {
 // report is the one place an error becomes words and an exit code. A TV that can't do
 // the command at all (device.ErrUnsupported) gets beam's own line, the same for every
 // kind: "rimokon: the <tv> (<kind>) can't <thing>", exit 2. Anything else, a TV that can't do
-// it now (ErrCantDo: no MAC saved yet, say) included, is said in the kind's voice, exit 1:
-// "rimokon: <cmd> failed: <why>" when asFailed and the voice words failures so, else
+// it now (ErrCantDo: no MAC saved yet, say) included, is said in the kind's words, exit 1:
+// "rimokon: <cmd> failed: <why>" when asFailed and the kind words failures so, else
 // "rimokon: <why>", with the TV's name in front of it when several are set up (called).
 func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int {
 	if errors.Is(err, device.ErrSaid) {
@@ -92,7 +92,7 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 		return 1
 	}
 	if asFailed {
-		c.voice().failed(w, cmd, err, c.calledIn(err))
+		c.wording().failed(w, cmd, err, c.calledIn(err))
 	} else {
 		say(w, err, c.calledIn(err))
 	}
@@ -125,7 +125,7 @@ func unsupported(err error) (what string, ok bool) {
 	return "", false
 }
 
-// say says err in the kind's voice (report): its exit code.
+// say says err in the kind's words (report): its exit code.
 func (c *command) say(err error) int { return c.report(c.stderr, "", err, false) }
 
 // failed says cmd's request failed (report): its exit code.

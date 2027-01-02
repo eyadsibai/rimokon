@@ -23,7 +23,7 @@ import (
 // youtube is rimokon youtube <url|id> | --stdin: the video in the TV's YouTube app. The link is
 // checked before the TV is looked for.
 func (c *command) youtube(ctx context.Context, args []string) int {
-	link, code := c.valueArg(args, c.voice().usage("youtube"))
+	link, code := c.valueArg(args, c.wording().usage("youtube"))
 	if code != 0 {
 		return code
 	}

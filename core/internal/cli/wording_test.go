@@ -17,9 +17,9 @@ import (
 )
 
 // An LG TV has the shared usage lines; what it refused reads "<command> failed: <why>".
-func TestVoiceLG(t *testing.T) {
+func TestWordingLG(t *testing.T) {
 	for _, kind := range []string{"", "lg"} {
-		v := voiceOf(kind)
+		v := wordingOf(kind)
 		for cmd, want := range map[string]string{
 			"vol":      "usage: rimokon tv vol [N|up|down]",
 			"app":      "usage: rimokon tv app <name|id> [--params JSON]",
@@ -47,8 +47,8 @@ func TestVoiceLG(t *testing.T) {
 }
 
 // A Samsung TV has its own keys and inputs in its usage lines, and a failure is the driver's sentence alone.
-func TestVoiceSamsung(t *testing.T) {
-	v := voiceOf("samsung")
+func TestWordingSamsung(t *testing.T) {
+	v := wordingOf("samsung")
 	for cmd, want := range map[string]string{
 		"vol":     "usage: rimokon tv vol [N|up|down]",
 		"key":     "usage: rimokon tv key UP|DOWN|ENTER|RETURN|HOME|... (several allowed)",
@@ -66,14 +66,14 @@ func TestVoiceSamsung(t *testing.T) {
 		t.Errorf("said %q, want %q", b.String(), want)
 	}
 	// a kind with no words of its own has the shared ones
-	if got := voiceOf("invented").usage("vol"); got != "usage: rimokon tv vol [N|up|down]" {
+	if got := wordingOf("invented").usage("vol"); got != "usage: rimokon tv vol [N|up|down]" {
 		t.Errorf("invented: %q", got)
 	}
 }
 
 // HDMI-CEC: its keys in the usage line, and its own help.
 func TestVoiceCEC(t *testing.T) {
-	v := voiceOf("cec")
+	v := wordingOf("cec")
 	for cmd, want := range map[string]string{
 		"vol": "usage: rimokon tv vol [N|up|down]",
 		"key": "usage: rimokon tv key UP|DOWN|LEFT|RIGHT|ENTER|BACK|HOME|... (several allowed)",
@@ -177,7 +177,7 @@ func (appsTV) Apps(ctx context.Context) ([]device.App, error) {
 }
 
 // The one rule: ErrUnsupported is beam's exit-2 line for every kind, wherever it comes
-// from; ErrCantDo (can't now) is the kind's voice, exit 1.
+// from; ErrCantDo (can't now) is said in the kind's words, exit 1.
 func TestUnsupportedAndCantDo(t *testing.T) {
 	for _, kind := range []string{"lg", "samsung"} {
 		var out, errOut bytes.Buffer
@@ -415,8 +415,7 @@ func (offTV) Status(ctx context.Context) (device.Status, error) {
 		&device.Error{Kind: device.ErrOff, Msg: "the TV is standby"}
 }
 
-// A TV that said its power and isn't on: the power line says it all, and it isn't
-// reachable (cectv status exited 1).
+// A TV that said its power and isn't on: the power line says it all, and it isn't reachable.
 func TestStatusOff(t *testing.T) {
 	var out, errOut bytes.Buffer
 	c := &command{beam: &beam{stdout: &out, stderr: &errOut}, kind: "cec", drv: fakeDriver{s: offTV{}}}
@@ -502,7 +501,7 @@ func TestAppListsTheFallback(t *testing.T) {
 	}
 }
 
-// Samsung's volume reads as dlna printed it; a dlna failure is said in dlna's voice; a TV
+// Samsung's volume reads as dlna printed it; a dlna failure is said in dlna's words; a TV
 // in standby is its two lines, and nothing on stderr.
 func TestSamsungVolumeAndStatus(t *testing.T) {
 	var did []string
@@ -584,8 +583,8 @@ func (s pacedTV) Key(ctx context.Context, k device.Key) error {
 	return nil
 }
 
-// beam key adds no wait for a session that paces its own keys (samsungtv waited nothing
-// after the last key); for the others it waits 150 ms after each, as lgtv did.
+// rimokon key adds no wait for a session that paces its own keys (Samsung's: nothing after the
+// last key); for the others it waits 150 ms after each.
 func TestKeyWaits(t *testing.T) {
 	var did []string
 	c, _, _ := samsungOn(pacedTV{samsungTV{did: &did}})
