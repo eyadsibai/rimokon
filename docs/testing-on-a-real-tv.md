@@ -154,9 +154,9 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 | Turn the TV off with its own remote, wait ten seconds, then `rimokon -t <the Chromecast's name> message "Dinner is ready"` | The command says that the TV is off, and ends with 3. The TV stays off | Nothing |
 | The same with HDMI-CEC turned off in the TV's settings | Record whether the message turns the TV on, and what the command says | Turn HDMI-CEC on again |
 | Turn the TV off while a message is on it, then the same command with `message --clear` | The TV stays off | Nothing |
+| The same while a film from Rimokon plays, with `message --over "Dinner is ready"` | The TV stays off, and `rimokon cast status` says that the film is paused. With the TV on again, `rimokon cast resume` plays it on from its place | `rimokon cast stop` |
 | With the TV off for ten seconds, `rimokon -t <the Chromecast's name> test-screen` | The command says that the TV is off. The TV stays off | Nothing |
 | The same command with the TV on. At the first pattern, turn the TV off, wait ten seconds, then type `next` | The command says that the TV is off and ends. The TV stays off | Nothing |
-| The same while a film from Rimokon plays, with `message --over "Dinner is ready"` | The TV stays off, and `rimokon cast status` says that the film is paused. With the TV on again, `rimokon cast resume` plays it on from its place | `rimokon cast stop` |
 
 ### Picture and sound
 
@@ -762,7 +762,7 @@ Each time you should see the same answer as before, after a few seconds, and the
 | Denon or Marantz with IP Control | `rimokon -s <name> vol` | |
 | Any of them, with a `config.toml` that Rimokon can't change (home-manager's, say) | The same command, twice | The second answer comes as quickly as before the move. `rimokon doctor` names the new address, for your config. Once it's there, `rimokon doctor` doesn't say so any more |
 | Any of them, unplugged | The same command | An error after a few seconds. The address in the settings is as it was |
-| Any of them, unplugged, when another device of its kind has its old address | `rimokon vol 10`, or `rimokon -s <name> vol 10` | `another device answers at …`, or for an Android TV `a different device answers at …`. The other device's volume is as it was |
+| Any of them, unplugged, when another device of its kind has its old address | `rimokon vol 10`, or `rimokon -s <name> vol 10` | `another device answers at the TV's address`, with *the Roku's*, *the speaker's* and so on for some. For an Android TV it's `a different device answers at the TV's address`. The other device's volume is as it was |
 
 ### What a device is known by (#187)
 

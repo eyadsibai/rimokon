@@ -46,8 +46,14 @@ const lookAtIt = `(async () => {
   const colour = (e, what) => getComputedStyle(e)[what].match(/[\d.]+/g).map(Number);
   const hex = (c) => c.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("");
   const paper = (e) => { for (; e; e = e.parentElement) { const c = colour(e, "backgroundColor"); if (c[3] !== 0) return hex(c); } };
-  const says = document.querySelector("#toast:not([hidden]), #says.no"), notice = [];
-  for (const at of says ? [0, 1e6] : []) { scrollTo(0, at); notice.push(box(says.getBoundingClientRect())); }
+  const page = document.documentElement, says = document.querySelector("#toast:not([hidden]), #says.no"), notice = [];
+  for (const at of says ? [0, page.scrollHeight - innerHeight] : []) {
+    if (scrollY !== at) {
+      scrollTo(0, at);
+      await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));  // an iPhone moves what stays in sight a moment later
+    }
+    notice.push(box(says.getBoundingClientRect()));
+  }
   const keys = [...document.querySelectorAll("button")].filter((b) => b.checkVisibility()), words = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
@@ -65,7 +71,6 @@ const lookAtIt = `(async () => {
         room: box((key || document.documentElement).getBoundingClientRect()), ink: hex(colour(e, "color")), paper: paper(e) });
     }
   }
-  const page = document.documentElement;
   return { root: parseFloat(getComputedStyle(page).fontSize), width: page.clientWidth, height: innerHeight, scroll: page.scrollWidth, lang: page.lang,
     keys: keys.map((b) => ({ said: b.textContent.trim(), at: box(b.getBoundingClientRect()) })), words, notice };
 })()`

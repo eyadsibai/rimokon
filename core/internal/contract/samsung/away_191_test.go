@@ -38,7 +38,7 @@ func TestAway_Off(t *testing.T) {
 	h.sim.Set(to{"power": "standby"})
 	h.Beam("off").Want(0, "already off\n", "")
 	h.sim.Close()
-	h.Beam("off").Want(1, "", strings.TrimSuffix(notReachable(h.host), "\n")+
+	h.Beam("off").Want(1, "", strings.TrimSuffix(notReachable, "\n")+
 		". If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host.\n")
 }
 
@@ -69,7 +69,7 @@ func TestAway_ALongWay(t *testing.T) {
 		}
 		answer.WantMatch(1, `(?s).*power:   on\n`, `(?s).*`)
 		far.Late(late)
-		contract.Within(t, late, func() { h.Beam("tv", "status").Want(1, "", notReachable(far.Host)) })
+		contract.Within(t, late, func() { h.Beam("tv", "status").Want(1, "", notReachable) })
 	})
 }
 

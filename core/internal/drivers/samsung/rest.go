@@ -123,8 +123,7 @@ func (d *Driver) appRequest(ctx context.Context, method, host, id string) (any, 
 	if err != nil {
 		if connected && (ws.IsTimeout(err) || errors.Is(err, context.DeadlineExceeded)) {
 			// The TV accepted the connection but the read timed out.
-			return nil, fmt.Errorf("HTTPSConnectionPool(host=%s, port=%s): Read timed out. (read timeout=%d)",
-				textfmt.Repr(host), d.tlsPort, int(restWait/time.Second))
+			return nil, fmt.Errorf("it didn't answer within %g s", restWait.Seconds())
 		}
 		return nil, errors.New(restUnreachable)
 	}

@@ -178,7 +178,7 @@ func TestMCPHelpAndExtraArguments(t *testing.T) {
 		}
 	}
 	for _, name := range []string{"beam", "rimokon"} {
-		f.With("COLUMNS=80").Run(name, "mcp", "serve").Want(2, "", "usage: rimokon mcp [-h]\n"+name+" mcp: error: unrecognized arguments: serve\n")
+		f.With("COLUMNS=80").Run(name, "mcp", "serve").Want(2, "", name+": unrecognized arguments: serve; see: rimokon mcp --help\n")
 	}
 }
 
@@ -190,7 +190,7 @@ func TestMCPInATerminal(t *testing.T) {
 		tm := f.OutputTerminal(name, "mcp")
 		tm.Type("\x04") // the end of its input
 		r := tm.End()
-		if want := name + " mcp: this is an MCP server: an AI app starts it and talks to it on stdin. See rimokon mcp --help.\n"; r.Code != 0 || r.Err != want {
+		if want := name + ": this is an MCP server: an AI app starts it and talks to it on stdin. See rimokon mcp --help.\n"; r.Code != 0 || r.Err != want {
 			t.Errorf("%s mcp: exit %d, stderr %q, want %q", name, r.Code, r.Err, want)
 		}
 	}

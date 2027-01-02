@@ -32,15 +32,13 @@ func sendWOL(ctx context.Context, mac, host string) error { return wol.Send(ctx,
 
 const wakeSent = "wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)"
 
-func wakeOverrideError(host string) error {
-	return device.Errorf(device.ErrCantDo, fmt.Sprintf("Wake-on-LAN needs the MAC address of the TV at %s, which is only "+
-		"saved for the configured TV (LGTV_HOST points elsewhere)", host))
-}
+var errWakeOverride = device.Errorf(device.ErrCantDo, "Wake-on-LAN needs the TV's MAC address, which is only "+
+	"saved for the configured TV (LGTV_HOST points elsewhere)")
 
 // wake sends the TV the Wake-on-LAN packet saved for it, and says so.
 func (c tvConf) wake(ctx context.Context) (string, error) {
 	if c.elsewhere() {
-		return "", wakeOverrideError(override())
+		return "", errWakeOverride
 	}
 	if route.Remote(c.host) { // with no MAC address too: none is ever learnt there
 		return "", route.ErrWake
@@ -387,7 +385,7 @@ func (s *devmodeSSH) readToken() (string, error) {
 		if len(lines) > 0 {
 			why = lines[len(lines)-1]
 		}
-		return "", fmt.Errorf("couldn't read token from %s:%s (%s); is the TV on with Developer Mode Key Server active?", s.host, s.port, why)
+		return "", fmt.Errorf("couldn't read token from the TV (%s); is it on with Developer Mode Key Server active?", why)
 	}
 	return tok, nil
 }

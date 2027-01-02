@@ -122,7 +122,7 @@ func TestClient_NoAnswerTakesItsTime(t *testing.T) {
 	h := newClient(t)
 	h.ssdp("")
 	start := time.Now()
-	h.volume(h.r.host + " didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\nprobably dropping the reply. Fix it once with:  rimokon firewall")
+	h.volume("the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is probably dropping the reply. Fix it once with: rimokon firewall")
 	if time.Since(start) < 2900*time.Millisecond {
 		t.Error("discovery gave up before the reply timeout")
 	}
@@ -134,7 +134,7 @@ func TestClient_WhereItsDescriptionIs(t *testing.T) {
 	h.volume("DLNA reply had no description URL")
 	for _, loc := range []string{"http://192.0.2.99/d.xml", "file:///etc/passwd", "ftp://" + h.r.host + "/d.xml"} {
 		h.ssdp("HTTP/1.1 200 OK\r\nLOCATION: " + loc + "\r\n\r\n")
-		h.volume("the TV's description URL isn't on " + h.r.host + ": " + loc)
+		h.volume("the TV gave a description URL that isn't its own")
 	}
 	if _, _, gets, _ := h.r.recorded(); gets != 0 {
 		t.Errorf("fetched %d invalid descriptions", gets)
@@ -152,7 +152,7 @@ func TestClient_DescriptionItCantRead(t *testing.T) {
 				h.r.descReply.Headers = http.Header{"Location": {"http://192.0.2.99/elsewhere.xml"}}
 			}
 		})
-		h.volume(fmt.Sprintf("couldn't read the TV's description at %s/desc.xml (HTTP Error %d: %s)", h.r.base, code, http.StatusText(code)))
+		h.volume(fmt.Sprintf("couldn't read the TV's description (HTTP Error %d: %s)", code, http.StatusText(code)))
 	}
 	if _, _, gets, others := h.r.recorded(); gets != 2 || len(others) != 0 {
 		t.Errorf("desc gets %d, other GETs %v", gets, others)
@@ -166,7 +166,7 @@ func TestClient_ServicesAndControlURLs(t *testing.T) {
 	h.describe(rc, "/ctl/rc")
 	h.Beam("tv", "status").Want(1, "", "beam: the TV doesn't offer AVTransport\n")
 	h.describe(rc, "http://192.0.2.99/ctl")
-	h.volume("the TV's control URL isn't on " + h.r.host + ": http://192.0.2.99/ctl")
+	h.volume("the TV gave a control URL that isn't its own")
 	h.describe(rc, "ctl/rc", avt, "  "+h.r.base+"/ctl/avt  ")
 	h.Beam("vol").Want(0, "21\n", "")
 	h.state("stopped")

@@ -111,7 +111,7 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 		if m := faultCode.FindStringSubmatch(py.DecodeReplace(body)); m != nil {
 			why = "UPnP error " + m[1]
 			return "", device.Wrap(device.ErrRefused, fmt.Sprintf("the speaker refused %s (%s)", action, why),
-				&transportFault{code: m[1], host: s.info.Host, service: svc})
+				&transportFault{code: m[1], service: svc})
 		}
 		return "", device.Errorf(device.ErrRefused, fmt.Sprintf("the speaker refused %s (%s)", action, why))
 	}
@@ -129,7 +129,7 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 // noAnswer filters the reason before displaying it because a malformed status line may contain control
 // characters.
 func (s *Speaker) noAnswer(why string, err error) error {
-	return device.Wrap(device.ErrNoAnswer, fmt.Sprintf("no answer from the Sonos at %s (%s)", s.addr, Printable(why)), err)
+	return device.Wrap(device.ErrNoAnswer, fmt.Sprintf("no answer from the Sonos (%s)", Printable(why)), err)
 }
 
 // urlopenError keeps the error text that callers expect. Wrap connection and send failures in

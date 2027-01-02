@@ -136,7 +136,7 @@ func TestTalk_OnlyToTheTVThatWasPaired(t *testing.T) {
 	}
 	shown := tv.State().Shown
 	listened, err := talkTo(bg, d, said(spoken(t)))
-	says(t, err, device.ErrNotPaired, "the TV at "+tv.Host()+" has another key than when living was paired, so what you say doesn't go there. "+
+	says(t, err, device.ErrNotPaired, "the TV has another key than when it was paired, so what you say doesn't go there. "+
 		"If it's the right TV, pair it again with: rimokon -t living pair")
 	if s := tv.State(); listened != 0 || s.Voice != nil || s.Shown != shown {
 		t.Errorf("it was told %d times that the TV listens: %+v, and the TV was shown %d certificates", listened, s.Voice, s.Shown-shown)

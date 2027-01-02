@@ -107,14 +107,14 @@ func TestPairing_TheTVClosesThePairing(t *testing.T) {
 func TestPairing_TheTVDropsThePairingAtOnce(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"drop_pairing": true})
-		h.Beam(args...).Want(1, "", errf("can't reach an Android TV at %s (Connection has been lost). Is it on?", h.host))
+		h.Beam(args...).Want(1, "", errf("can't reach the Android TV (Connection has been lost). Is it on?"))
 	})
 }
 
 func TestPairing_TheTVRefusesToPair(t *testing.T) {
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"refuse_pairing": 400})
-		h.Beam(args...).Want(1, "", errf("can't reach an Android TV at %s (Received status: 400). Is it on?", h.host))
+		h.Beam(args...).Want(1, "", errf("can't reach the Android TV (Received status: 400). Is it on?"))
 	})
 }
 
@@ -129,9 +129,9 @@ func TestPairing_TheTVRefusesTheSecret(t *testing.T) {
 
 func TestPairing_NothingThere(t *testing.T) {
 	// On Linux its loopback address refuses. A Mac has only 127.0.0.1, and nothing answers at others.
-	want := errf("can't reach an Android TV at %s (no answer). Is it on?", nowhere)
+	want := errf("can't reach the Android TV (no answer). Is it on?")
 	if runtime.GOOS == "linux" {
-		want = errf("can't reach an Android TV at %s (connection refused). Is it on?", nowhere) +
+		want = errf("can't reach the Android TV (connection refused). Is it on?") +
 			"The TV's address answers, but refuses the port to pair at.\nLikely: the TV is in standby or still starting.\n" +
 			"Try: turn it on, wait a minute, and run it again.\n"
 	}
@@ -144,8 +144,8 @@ func TestPairing_ATVThatNeverAnswers(t *testing.T) {
 	// androidtvremote2 waited 10 s for each step, and so does beam
 	eachPairing(t, func(t *testing.T, h *home, args []string) {
 		h.sim.Set(to{"silent": []string{"pair"}})
-		h.Beam(args...).Want(1, "", errf("can't reach an Android TV at %s (No response from the Android TV within "+
-			"10.0 seconds). Is it on?", h.host))
+		h.Beam(args...).Want(1, "", errf("can't reach the Android TV (No response from the Android TV within "+
+			"10.0 seconds). Is it on?"))
 	})
 }
 

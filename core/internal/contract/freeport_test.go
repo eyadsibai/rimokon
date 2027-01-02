@@ -138,10 +138,10 @@ func TestWebOnFreePort_AnotherFailure(t *testing.T) {
 			return p
 		}},
 		{"a port it may not have", "(Permission denied)", func(h *Home, port string) *Process {
-			return h.Script("echo \"rimokon web: can't listen on 127.0.0.1:" + port + " (Permission denied); try --port\" >&2; exit 1")
+			return h.Script("echo \"rimokon: web: can't listen on 127.0.0.1:" + port + " (Permission denied); try --port\" >&2; exit 1")
 		}},
 		{"another port that's taken", "127.0.0.1:1 (Address already in use)", func(h *Home, port string) *Process {
-			return h.Script(`echo "rimokon web: can't listen on 127.0.0.1:1 (Address already in use); try --port" >&2; exit 1`)
+			return h.Script(`echo "rimokon: web: can't listen on 127.0.0.1:1 (Address already in use); try --port" >&2; exit 1`)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

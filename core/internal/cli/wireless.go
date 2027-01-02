@@ -20,7 +20,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/screensetup"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -57,7 +56,8 @@ func (b *beam) screenDie(err error) int {
 // screen runs beam screen <args> with the TV.
 func (b *beam) screen(ctx context.Context, args []string, tv *config.Dict) int {
 	if (len(args) == 0 || !slices.Contains([]string{"status", "off", "stop", "help", "-h", "--help"}, args[0])) && remoteTV(tv) {
-		return b.screenDie(route.ErrMedia)
+		b.logErr = route.ErrMedia.Error()
+		return b.failed(route.ErrMedia, b.calledTV(tv.Value("name"), tv.Value("kind")))
 	}
 	if !screenHere() {
 		return b.screenDie(errors.New("rimokon screen needs Linux (Hyprland, Sunshine and Moonlight)"))
@@ -140,7 +140,7 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 	if what == "pair" {
 		if why := b.cantPair(tv); why != "" {
 			b.logErr = why
-			fmt.Fprintln(b.stderr, naming.Command()+" screen: "+why)
+			say(b.stderr, why)
 			return 1
 		}
 	}
@@ -190,7 +190,7 @@ func (b *beam) screenSetup(ctx context.Context, what, dir string, tv *config.Dic
 		fmt.Fprintln(b.stderr)
 		return 130
 	case err != nil:
-		fmt.Fprintf(b.stderr, "%s screen pair: %v\n", naming.Command(), err)
+		say(b.stderr, err)
 		b.logErr = screensetup.Logged(err)
 		return 1
 	case !ok:
@@ -414,7 +414,7 @@ func (t androidScreen) Close(ctx context.Context) error {
 
 func (t androidScreen) adbFailed(err error) {
 	if err != nil && !errors.Is(err, context.Canceled) && !errors.Is(err, context.DeadlineExceeded) && !t.said.Swap(true) {
-		fmt.Fprintf(t.err, "%s: couldn't reach Moonlight over the TV's network debugging: %v\n", naming.Command(), err)
+		say(t.err, fmt.Sprintf("couldn't reach Moonlight over the TV's network debugging: %v", err), t.b.calledTV(t.cfg.Name, t.cfg.Kind))
 	}
 }
 

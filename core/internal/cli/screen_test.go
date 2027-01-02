@@ -169,7 +169,7 @@ func TestShot(t *testing.T) {
 	black.Data = []byte{0xff, 0xd8, 0xff, 0xe0, 'j', 'p', 'g'} // the TV's own JPEG, kept for a .jpg
 	tv := &screenTV{shot: black}
 	bg := context.Background()
-	note := "note: " + image.BlackNote + "\n"
+	note := "rimokon: " + image.BlackNote + "\n"
 
 	code, out, errOut := runOn(t, tv, func(c *command) int { return c.shot(bg, nil) })
 	if code != 0 || errOut != note || !regexp.MustCompile(`^`+regexp.QuoteMeta(pictures)+`/tv-\d{8}-\d{6}\.png\n$`).MatchString(out) {
@@ -277,7 +277,7 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 	}
 	code, out, errOut := runBeam("devmode", "renew")
 	if code != 1 || out != "Developer Mode session renewed (512:00:00 remaining)\n" ||
-		errOut != "rimokon: LG refused the Developer Mode token (Invalid session token)\n" {
+		errOut != "rimokon: den: LG refused the Developer Mode token (Invalid session token)\n" {
 		t.Errorf("renew: exit %d, %q, %q", code, out, errOut)
 	}
 	want := "ResetDevModeSession.dev livingToken1|CheckDevModeSession.dev livingToken1|ResetDevModeSession.dev denToken123"
@@ -298,14 +298,14 @@ func TestDevmodeRenewsEveryLGTV(t *testing.T) {
 	for _, name := range []string{"living", "den"} {
 		os.Remove(filepath.Join(keys, name+".lg-devmode-token"))
 	}
-	if code, _, errOut := runBeam("devmode", "renew"); code != 1 || !strings.HasPrefix(errOut, "rimokon: no Developer Mode token saved") {
+	if code, _, errOut := runBeam("devmode", "renew"); code != 1 || !strings.HasPrefix(errOut, "rimokon: living: no Developer Mode token saved") {
 		t.Errorf("no token: exit %d, %q", code, errOut)
 	}
 	if code, out, errOut := runBeam("devmode", "renew", "--quiet"); code != 0 || out != "" || errOut != "" {
 		t.Errorf("no token, quiet: exit %d, %q, %q", code, out, errOut)
 	}
 	if code, _, errOut := runBeam("devmode", "frob"); code != 2 ||
-		errOut != "rimokon: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n" {
+		errOut != "rimokon: living: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n" {
 		t.Errorf("frob: exit %d, %q", code, errOut)
 	}
 	if _, err := os.Stat(filepath.Join(home, "config", "rimokon", "keys", "box.lg-devmode-token")); errors.Is(err, os.ErrNotExist) {

@@ -40,7 +40,8 @@ func onlyStops(t *testing.T, plays, where string) {
 	if err != nil || strings.Count(string(b), needle) != 1 {
 		t.Fatalf("shell.qml: %v, or not one %q", err, needle)
 	}
-	// What a window shows, by its texts, and by the glyphs of the buttons that work
+	// What a window shows, by its texts, and by the glyphs of the buttons that work. Not those with words beside the glyph:
+	// a scene's button can have the sign for play too.
 	if err := os.WriteFile(shell, []byte(strings.Replace(string(b), needle, `    function testShows(surface: string): string {
       let win = surface === "cast" ? casterLoader.item : remoteLoader.item
       if (!win) return "{}"
@@ -48,7 +49,7 @@ func onlyStops(t *testing.T, plays, where string) {
       let found = { texts: [], buttons: [] }
       let look = function(item) {
         if (!item.visible) return
-        if (item.iconText) { if (item.enabled) found.buttons.push(item.iconText) }
+        if (item.iconText) { if (item.enabled && !item.text) found.buttons.push(item.iconText) }
         else if (typeof item.text === "string") found.texts.push(item.text)
         for (let i = 0; i < item.children.length; i++) look(item.children[i])
       }
@@ -98,6 +99,22 @@ func TestNoKeyPausesSoundOverBluetooth(t *testing.T) {
 	s.does("↓ Space ← →", deed{})
 	s.types("s")
 	s.does("s", deed{runs: "cast stop"})
+}
+
+// This computer's sound has no title of its own, so each window says what it is in the app's language (#279).
+func TestTheWindowsNameThisComputersSound(t *testing.T) {
+	t.Parallel()
+	s := newControls(t, "LANGUAGE=ar")
+	s.one("testPress", "remote", appWords(t, "ar")["remote.tab.cast"].(string))
+	s.says("cast", `{"state":"playing","title":"This computer's sound","src":"desktop","kind":"desktop","mode":"stream","live":true,"index":0,"position":0,"duration":0,`+
+		`"queue":[{"title":"This computer's sound","src":"desktop","kind":"desktop"},{"title":"Harbour.mp4","src":"/v/a.mp4","kind":"file"}]}`)
+	for _, surface := range []string{"cast", "remote"} {
+		l := s.sees(surface, "this computer's sound, in Arabic", func(l looked) bool { return l.text("صوت هذا الحاسوب") })
+		if l.text("This computer's sound") {
+			t.Errorf("the %s window has it in English too: %q", surface, l.Texts)
+		}
+	}
+	s.quit()
 }
 
 // What YouTube plays on the TV keeps its bar while this computer's sound goes to a speaker: that's on no TV.

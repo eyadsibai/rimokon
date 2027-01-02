@@ -34,7 +34,7 @@ func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (
 	case cfg.Host == "":
 		return other, exitcode.Wrong("pick the speaker with -s <name>")
 	case device.HasSpeaker(cfg.Kind) && !device.AboutSpeaker(cfg.Kind).Groups:
-		return other, exitcode.Wrong("Rimokon can't group %s: it groups %s speakers", or(cfg.Name, cfg.Host), groupedKinds())
+		return other, exitcode.Wrong("Rimokon can't group %s: it groups %s speakers", or(cfg.Name, thisSpeaker), groupedKinds())
 	case !join:
 		return other, nil
 	}
@@ -48,9 +48,9 @@ func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (
 	case !ok:
 		return other, errors.New(hasNoAddress(that))
 	case this == that:
-		return other, exitcode.Wrong("%s can't join itself", this)
+		return other, exitcode.Wrong("%s can't join itself", or(cfg.Name, thisSpeaker))
 	case other.Kind != cfg.Kind:
-		return other, exitcode.Wrong("%s is another kind of speaker than %s: only speakers of one kind play together", that, this)
+		return other, exitcode.Wrong("%s is another kind of speaker than %s: only speakers of one kind play together", or(other.Name, "that speaker"), or(cfg.Name, thisSpeaker))
 	}
 	return other, nil
 }
@@ -82,8 +82,7 @@ func (b *beam) speakerGroup(ctx context.Context, args []string, spk *config.Dict
 	with, err := groupWith(cfg, args, b.settings)
 	switch {
 	case errors.Is(err, errGroupUsage):
-		fmt.Fprintln(b.stderr, err)
-		return exitcode.Mistake
+		return b.usage(groupUsage)
 	case err != nil && spk != nil && !has:
 		return b.die(hasNoAddress(spk.Value("name")))
 	case err != nil:

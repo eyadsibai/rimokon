@@ -21,8 +21,8 @@ import (
 // transportFault retains the protocol code that soco-cli displays. The older
 // native speaker commands still use the device.Error's original wording.
 type transportFault struct {
-	code, host string
-	service    service
+	code    string
+	service service
 }
 
 func (e *transportFault) Error() string { return "UPnP error " + e.code }
@@ -56,7 +56,7 @@ func transportError(err error) error {
 	if fault.service == avTransport && avDescriptions[fault.code] != "" {
 		description = avDescriptions[fault.code]
 	}
-	return device.Wrap(device.ErrRefused, fmt.Sprintf("UPnP Error %s received: %s from %s", fault.code, description, fault.host), err)
+	return device.Wrap(device.ErrRefused, fmt.Sprintf("UPnP Error %s received: %s", fault.code, description), err)
 }
 
 // TransportCommand is the coordinator-aware subset of soco-cli. Playback(),

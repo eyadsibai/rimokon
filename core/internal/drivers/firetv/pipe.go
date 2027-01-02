@@ -53,12 +53,12 @@ func (p *pipe) emit(o *jsonv.Object) { io.WriteString(p.out, jsonv.Dumps(o, true
 
 // say is a line on stderr: what went wrong, the pipe going on.
 func (p *pipe) say(format string, a ...any) {
-	p.s.d.say(textfmt.PrintableLines(fmt.Sprintf(naming.Command()+" pipe: "+format, a...)))
+	p.s.d.say(textfmt.PrintableLines(naming.Front("pipe") + fmt.Sprintf(format, a...)))
 }
 
 // Pipe runs the pipe (device.Piper).
 func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writer) (err error) {
-	s.WarnOnInvalidConfig(cmp.Or(s.d.tell, io.Discard), naming.Command()+" pipe")
+	s.WarnOnInvalidConfig(cmp.Or(s.d.tell, io.Discard), naming.Front("pipe"))
 	start := time.Now()
 	rimokonlog.LogSafe("rimokon", "INFO", "firetv pipe: opened for the TV", "")
 	defer func() {

@@ -74,7 +74,7 @@ func TestToken901StaysHereAtAnotherMACAddress(t *testing.T) {
 			h.Beam("app", "netflix").Want(0, "launched Netflix\n", "")
 			h.wantLaunches(overREST("3201907018807"))
 			// The TV's own list would need the token: the apps that Rimokon knows are listed, and why
-			why := "(?s).*" + regexp.QuoteMeta(newMAC+"(these are the apps that Rimokon knows, not the TV's own list)\n")
+			why := "(?s).*" + regexp.QuoteMeta(newMAC+"beam: these are the apps that Rimokon knows, not the TV's own list\n")
 			h.Beam("app").WantMatch(0, regexp.QuoteMeta(table(known)), why)
 			h.Beam("tv", "apps", "--json").WantMatch(0, regexp.QuoteMeta(toolJSON(false, known)), why)
 			h.Beam("apps", "--all").WantMatch(1, "", "(?s).*"+regexp.QuoteMeta(newMAC))

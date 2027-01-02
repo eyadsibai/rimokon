@@ -291,7 +291,7 @@ func TestFromPython_NothingIsSetUpAgain(t *testing.T) {
 func TestFromPython_ADifferentDeviceIsRefusedByTheMACItSaved(t *testing.T) {
 	h, _ := fromPython(t, "config-writable")
 	h.File(config, strings.ReplaceAll(h.read(config), mac, otherMAC), 0o644)
-	h.Beam("key", "up").Want(1, "", anotherDevice(h.host, "androidtv"))
+	h.Beam("key", "up").Want(1, "", anotherDevice("androidtv"))
 }
 
 func TestFromPython_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
@@ -308,7 +308,7 @@ func TestFromPython_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
 				t.Fatalf("%s is %q", file, h.read(file))
 			}
 			h.File(file, strings.ReplaceAll(h.read(file), mac, otherMAC), 0o644)
-			h.Beam("key", "up").Want(1, "", anotherDevice(h.host, name))
+			h.Beam("key", "up").Want(1, "", anotherDevice(name))
 			if r := h.pair(nil, nil, "-t", name, "pair"); r.Code != 0 || r.Err != "" {
 				t.Fatalf("pair: exit %d, stderr %q", r.Code, r.Err)
 			}

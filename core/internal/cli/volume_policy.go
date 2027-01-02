@@ -10,7 +10,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -56,7 +55,7 @@ func (c *command) warnUnset(app device.App, unset *startupUnset) {
 		level = fmt.Sprintf(" (%d)", unset.level)
 	}
 	why := textfmt.OneLine(unset.Error())
-	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(cmp.Or(name, app.ID)), level, why))
+	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(cmp.Or(name, app.ID)), level, why), c.called())
 	rimokonlog.LogSafe("rimokon", "WARN", "opened an app without its startup volume", why)
 }
 
@@ -101,7 +100,7 @@ func (c *command) atStartupVolume(ctx context.Context, session device.Session, a
 		later, err = c.launchAt(ctx, level, out, launch)
 		return err
 	})
-	if !locked && errors.Is(err, device.ErrUnknownOutput) {
+	if !locked && errors.Is(err, device.ErrVolumePolicy) { // it can't be told which output that is, or somebody else is at its volume
 		return out.unset(ctx, level, err)
 	}
 	if later != nil {
@@ -256,7 +255,7 @@ func (c *command) putBack(ctx context.Context, out startupOutput, before, reache
 	if now == unknownLevel {
 		now = reached
 	}
-	fmt.Fprintf(c.stderr, "%s: the volume is still %d; it was %d before\n", naming.Command(), now, before)
+	say(c.stderr, fmt.Sprintf("the volume is still %d; it was %d before", now, before), c.called())
 	return false
 }
 

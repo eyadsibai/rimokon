@@ -347,7 +347,7 @@ func TestSearchRefusesAGroupsAddress(t *testing.T) {
 		ctx, asked := Insist(ctx)
 		_, err := FindPlayer(ctx, host, 0)
 		cancel()
-		if err == nil || !strings.Contains(err.Error(), "not one TV's address") || asked.Load() != 0 {
+		if err == nil || !strings.Contains(err.Error(), "a group of devices") || asked.Load() != 0 {
 			t.Errorf("%s: %d requests, %v", host, asked.Load(), err)
 		}
 	}

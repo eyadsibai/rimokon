@@ -418,7 +418,11 @@ func TestOneThatNeverAnswers(t *testing.T) {
 		c := h.client(io.Discard)
 		c.start = func(*os.File) *exec.Cmd { return h.command("daemon") }
 		ended := make(chan syscall.WaitStatus, 1)
-		go func() { old.Wait(); ended <- old.ProcessState.Sys().(syscall.WaitStatus) }()
+		go func() {
+			if state, err := old.Process.Wait(); err == nil { // the clean-up of a test that fails waits for it too
+				ended <- state.Sys().(syscall.WaitStatus)
+			}
+		}()
 		if _, err := c.send("resync", nil, nil, nil); err != nil {
 			t.Fatal(err)
 		}

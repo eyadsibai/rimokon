@@ -4,7 +4,6 @@ package mpris
 
 import (
 	"context"
-	"regexp"
 	"strings"
 	"syscall"
 	"testing"
@@ -26,7 +25,7 @@ func TestLife_NoBus(t *testing.T) {
 	d := newDesk(t)
 	d.bus.Stop()
 	for _, name := range []string{"beam", "rimokon"} { // the one that was run
-		d.Run(name, "mpris").WantMatch(1, "", name+` mpris: .+\n`)
+		d.Run(name, "mpris").WantMatch(1, "", name+`: mpris: .+\n`)
 	}
 }
 
@@ -51,9 +50,7 @@ func TestLife_SettingsThatArentPlain(t *testing.T) {
 			p := d.Start(words...)
 			p.CloseInput()
 			d.Within(20*time.Second, "rimokon mpris to end", p.Ended)
-			// (beam living mpris reads the settings before it's beam mpris)
-			p.Wait().WantMatch(2, "", `beam(?: mpris)?: `+regexp.QuoteMeta(d.Path("config/beam/config.toml"))+
-				`:1: invalid TOML settings\n`)
+			p.Wait().Want(2, "", "beam: "+d.Path("config/beam/config.toml")+":1: invalid TOML settings\n")
 			if d.shown() {
 				t.Error("the player is on the bus")
 			}
@@ -64,7 +61,7 @@ func TestLife_SettingsThatArentPlain(t *testing.T) {
 func TestLife_SettingsThatArentPlainSaysWhichProgram(t *testing.T) {
 	d := newDesk(t, showing(netflix), expanding)
 	for _, name := range []string{"beam", "rimokon"} {
-		d.Run(name, "mpris").Want(2, "", name+" mpris: "+d.Path("config/beam/config.toml")+":1: invalid TOML settings\n")
+		d.Run(name, "mpris").Want(2, "", name+": "+d.Path("config/beam/config.toml")+":1: invalid TOML settings\n")
 	}
 }
 
@@ -154,7 +151,7 @@ func TestLife_TheNameIsTaken(t *testing.T) {
 		t.Fatalf("RequestName: %d, %v", n, err)
 	}
 	p := d.start()
-	const taken = "beam mpris: " + playerName + " is taken by something else; trying again now and then\n"
+	const taken = "beam: mpris: " + playerName + " is taken by something else; trying again now and then\n"
 	d.Until("it to say the name is taken", func() bool { return p.Err() != "" })
 	quiet(12 * time.Second) // past the next look at the TV
 	if p.Err() != taken {

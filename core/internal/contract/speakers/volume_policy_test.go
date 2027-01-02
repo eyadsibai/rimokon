@@ -77,7 +77,7 @@ func TestVolumeLimitsMusicCastRounding(t *testing.T) {
 	h := newHome(t)
 	h.configured("study", h.speakerLines(), speakerCaps)
 	set(t, h.mc, to{"zones": to{"main": to{"min": 0, "max": 3, "step": 1, "volume": 0, "mute": false}}})
-	h.Beam("vol", "25").Want(1, "", "beam: volume limit is 25 right now; this output would round the requested level above it\n")
+	h.Beam("vol", "25").Want(1, "", "beam: study: volume limit is 25 right now; this output would round the requested level above it\n")
 	if got := h.zone("main").Volume; got != 0 {
 		t.Fatalf("rounded level changed to %d", got)
 	}
@@ -272,9 +272,32 @@ quiet_hours=[{from=%q,to=%q,max=25}]
 	slow.Wait()
 }
 
-// An app may take long to open. The speaker that its startup volume is for is free again before anybody else is refused, and the
-// TV's own volume isn't held at all.
-func TestVolumePolicyStartupHoldsNoOutputForLong(t *testing.T) {
+// An app that opens at its startup volume holds the volume of the output that gets it, here the linked speaker, and not the
+// TV's own.
+func TestVolumePolicyStartupHoldsOnlyLinkedOutput(t *testing.T) {
+	h := newHome(t)
+	h.configured("arc", h.speakerLines(), speakerCaps, `
+[volume_limits.tv.living]
+app_startup={netflix=20}
+`)
+	free := h.holds(device.AudioTarget{Output: "tv", Info: device.Info{Kind: "lg", Host: h.tvHost}})
+	h.ok("launched Netflix\n", "app", "netflix")
+	free()
+	if v := h.sonosVolume(); v != 20 {
+		t.Errorf("with somebody at the TV's own volume, the speaker is at %d", v)
+	}
+	set(t, h.sonos, to{"volume": 15})
+	free = h.holds(device.AudioTarget{Output: "speaker", Info: device.Info{Kind: "sonos", Host: loopback}})
+	h.Beam("app", "netflix").WantMatch(0, "^launched Netflix\n$", ".*warning: opened Netflix, but couldn't set its startup volume \\(20\\): volume policy lock.*\n")
+	free()
+	if v := h.sonosVolume(); v != 15 {
+		t.Errorf("with somebody at the speaker's volume, the speaker is at %d", v)
+	}
+	h.tvUntouched()
+}
+
+// An app that takes long to open leaves the volume to others after a moment.
+func TestVolumeWhileAnAppTakesLongToOpen(t *testing.T) {
 	h := newHome(t)
 	h.configured("arc", h.speakerLines(), speakerCaps, `
 [volume_limits.tv.living]
@@ -283,19 +306,41 @@ app_startup={netflix=20}
 	h.tv.Set(to{"unanswered": []string{"ssap://system.launcher/launch"}})
 	p := h.Start("app", "netflix")
 	h.Until("startup volume sent before slow launch", func() bool { return h.sonosVolume() == 20 || p.Ended() })
+	h.ok("", "tv", "vol", "15")
+	h.Until("the speaker's volume is free", func() bool { return h.Beam("-s", "arc", "vol", "25").Code == 0 })
 	if p.Ended() {
 		t.Fatalf("app ended early: %+v", p.Wait())
 	}
-	h.Beam("-s", "arc", "vol", "25").Want(0, "", "")
-	h.Beam("tv", "vol", "15").Want(0, "", "")
 	if h.sonosVolume() != 25 || tvState(h).Volume != 15 {
-		t.Fatalf("the volumes are %d / %d", h.sonosVolume(), tvState(h).Volume)
-	}
-	if p.Ended() {
-		t.Error("the app had opened before that")
+		t.Errorf("the speaker is at %d and the TV at %d, want 25 and 15", h.sonosVolume(), tvState(h).Volume)
 	}
 	p.Signal(syscall.SIGTERM)
 	p.Wait()
+}
+
+// holds keeps the volume of this output locked, as a command does that's at it, until what it returns is called.
+func (h *home) holds(out device.AudioTarget) (free func()) {
+	h.t.Helper()
+	var held []*os.File
+	for _, name := range out.PolicyLockNames(h.t.Context()) {
+		path := h.Path("state/beam", name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			h.t.Fatal(err)
+		}
+		f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR, 0o600)
+		if err != nil {
+			h.t.Fatal(err)
+		}
+		held = append(held, f)
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
+			h.t.Fatal(err)
+		}
+	}
+	return func() {
+		for _, f := range held {
+			f.Close()
+		}
+	}
 }
 
 // The speaker's volume is put back too when the TV refuses to open the app.

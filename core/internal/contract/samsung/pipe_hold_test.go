@@ -101,7 +101,7 @@ func TestPipeHold_NotTheVolume(t *testing.T) {
 	}
 	h.says(p, want)
 	p.CloseInput()
-	p.Wait().WantMatch(0, anything, "(beam pipe: hold: can't hold that remote key\n){7}")
+	p.Wait().WantMatch(0, anything, "(beam: pipe: hold: can't hold that remote key\n){7}")
 	h.wantKeys()
 	h.wantKeyActions()
 }
@@ -172,7 +172,7 @@ func TestPipeHold_TooLate(t *testing.T) {
 	p := h.with("BEAM_TEST_KEY_WAIT=0").piping(active + ready)
 	p.Write("hold RIGHT\nrelease RIGHT\n")
 	p.CloseInput()
-	p.Wait().Want(0, active+ready, "beam pipe: hold: not sent, the TV is taking too long\n")
+	p.Wait().Want(0, active+ready, "beam: pipe: hold: not sent, the TV is taking too long\n")
 	h.wantKeys()
 	h.wantKeyActions()
 }
@@ -236,7 +236,7 @@ func TestPipeHold_TheConnectionGoesWithThePairing(t *testing.T) {
 			h.Until("the failure to be said", func() bool { return strings.Contains(p.Err(), "\n") })
 			h.wantPrompts(0)
 			p.CloseInput()
-			p.Wait().WantMatch(0, anything, "beam pipe: release: the connection to the TV closed before Rimokon let go of the key; "+
+			p.Wait().WantMatch(0, anything, "beam: pipe: release: the connection to the TV closed before Rimokon let go of the key; "+
 				"if the TV goes on with it, press the key on the TV's own remote\n")
 			h.wantPrompts(0)
 		})

@@ -370,7 +370,7 @@ func TestPlayerTVStaysOff(t *testing.T) {
 	f.configure(tvConfig{"living", "dlna", offHost})
 	f.ok("play", f.video("a.mp4", nil, nil))
 	st := f.until(object{"state": "error"})
-	equal(t, st["message"], offHost+" didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\nprobably dropping the reply. Fix it once with:  rimokon firewall")
+	equal(t, st["message"], "the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is probably dropping the reply. Fix it once with: rimokon firewall")
 	equal(t, f.beamRuns(), []string{"living|tv on", "living|wait-tv 45"})
 }
 

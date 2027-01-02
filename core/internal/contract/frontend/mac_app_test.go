@@ -134,10 +134,10 @@ func TestMacFake(t *testing.T) {
 	h.File("move-code", "1", 0o600)
 	h.Run("rimokon", "-t", "=living", "move", "=den").Want(1, "moved\n", "")
 	h.File("pipe-says-once", `{"power": "Active Standby"}`+"\n"+`{"power": "Active"}`+"\n", 0o600)
-	h.File("pipe-drops", "lgtv pipe: key: late\n", 0o600)
+	h.File("pipe-drops", "rimokon: pipe: key: late\n", 0o600)
 	for i, h := range []*contract.Home{h, h.With("RIMOKON_NO_PAIRING=1")} {
 		p := h.Run("rimokon", "-t", "=living", "tv", "pipe", "--target") // its stdin has ended
-		if p.Code != 0 || strings.Count(p.Out, "\n") != 4-i || p.Err != "lgtv pipe: key: late\n" {
+		if p.Code != 0 || strings.Count(p.Out, "\n") != 4-i || p.Err != "rimokon: pipe: key: late\n" {
 			t.Errorf("pipe %d: exit %d, %q, %q", i, p.Code, p.Out, p.Err)
 		}
 	}

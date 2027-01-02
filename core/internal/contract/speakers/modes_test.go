@@ -103,7 +103,7 @@ func TestModes_SonosWithASpeechSwitch(t *testing.T) {
 
 func TestModes_SonosThatHasNone(t *testing.T) {
 	h := newHome(t)
-	const none = "beam: this Sonos has no night sound or speech enhancement (its home theatre players do)\n"
+	const none = "beam: arc: this Sonos has no night sound or speech enhancement (its home theatre players do)\n"
 	h.Beam("sound-mode").Want(1, "", none)
 	h.Beam("sound-mode", "night_sound").Want(1, "", none)
 	if sent := h.eqs(); len(sent) != 0 {
@@ -114,7 +114,7 @@ func TestModes_SonosThatHasNone(t *testing.T) {
 func TestModes_SonosThatAnswersSomethingElse(t *testing.T) {
 	h := newHome(t)
 	must(t, h.sonos.Set(to{"eq": to{"NightMode": 0, "DialogLevel": 0}, "garbled": to{"GetEQ": "http503"}}))
-	h.Beam("sound-mode").Want(1, "", "beam: the speaker refused GetEQ (HTTP 503)\n")
+	h.Beam("sound-mode").Want(1, "", "beam: arc: the speaker refused GetEQ (HTTP 503)\n")
 	must(t, h.sonos.Set(to{"garbled": to{}, "silent": []any{"GetEQ"}}))
 	if r := h.Beam("sound-mode"); r.Code != 1 || !strings.Contains(r.Err, "no answer from the Sonos") {
 		t.Errorf("one that doesn't answer: exit %d, %q", r.Code, r.Err)
@@ -150,10 +150,10 @@ func TestModes_MusicCast(t *testing.T) {
 	if got.Current != "sci-fi" || got.Speaker != "study" || got.Kind != "musiccast" || got.From != "speaker" || len(got.Modes) != 4 {
 		t.Errorf("--json: %+v", got)
 	}
-	h.Beam("-s", "upstairs", "sound-mode").Want(1, "", "beam: this zone (zone2) has no sound programs (MusicCast)\n")
+	h.Beam("-s", "upstairs", "sound-mode").Want(1, "", "beam: upstairs: this zone (zone2) has no sound programs (MusicCast)\n")
 	h.programs(to{"program_code": 5})
 	r := h.Beam("sound-mode", "munich")
-	if r.Code != 1 || !strings.Contains(r.Err, "refused main/setSoundProgram (MusicCast response_code 5)") {
+	if r.Code != 1 || !strings.Contains(r.Err, "refused main/setSoundProgram (response_code 5)") {
 		t.Errorf("a refusal: exit %d, %q", r.Code, r.Err)
 	}
 	h.programs(to{"program_code": 0})
@@ -200,13 +200,13 @@ func TestModes_AnUnknownNameChangesNothing(t *testing.T) {
 	h := newHome(t)
 	h.programs(nil)
 	must(t, h.sonos.Set(to{"eq": to{"NightMode": 1, "DialogLevel": 0}}))
-	h.Beam("sound-mode", "cinema").Want(2, "", "beam: there's no sound mode called \"cinema\" here; rimokon sound-mode lists them\n")
-	h.Beam("-s", "study", "sound-mode", "cinema").Want(2, "", "beam: there's no sound mode called \"cinema\" here; rimokon sound-mode lists them\n")
+	h.Beam("sound-mode", "cinema").Want(2, "", "beam: arc: there's no sound mode called \"cinema\" here; rimokon sound-mode lists them\n")
+	h.Beam("-s", "study", "sound-mode", "cinema").Want(2, "", "beam: study: there's no sound mode called \"cinema\" here; rimokon sound-mode lists them\n")
 	h.Beam("sound-mode", "--jsn").Want(2, "", "beam: usage: rimokon sound-mode [--list | NAME] [--json]\n")
 	h.wantEQ("after", map[string]int{"NightMode": 1, "DialogLevel": 0})
 	want(t, "study's program", h.mc.State().Programs["main"], "straight")
 	h.sonos.Close() // one that's off isn't needed to know that
-	h.Beam("sound-mode", "cinema").Want(2, "", "beam: there's no sound mode called \"cinema\" here; rimokon sound-mode lists them\n")
+	h.Beam("sound-mode", "cinema").Want(2, "", "beam: arc: there's no sound mode called \"cinema\" here; rimokon sound-mode lists them\n")
 	d, sim, _ := newDenon(t)
 	if r := d.Beam("sound-mode", "cinema"); r.Code != 2 || len(sim.State().Calls) != 0 {
 		t.Errorf("the receiver: exit %d %q, asked %v", r.Code, r.Err, sim.State().Calls)

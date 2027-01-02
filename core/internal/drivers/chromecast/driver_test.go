@@ -112,10 +112,10 @@ func TestUnreachable(t *testing.T) {
 	d, drv := fakeDevice(t)
 	d.Close()
 	_, err := drv.Connect(context.Background(), device.PairIfNeeded)
-	if err == nil || err.Error() != "can't reach the Cast device at 127.0.0.1" || !errors.Is(err, device.ErrUnreachable) {
+	if err == nil || err.Error() != "can't reach the Cast device" || !errors.Is(err, device.ErrUnreachable) {
 		t.Errorf("%v", err)
 	}
-	if err := drv.PlayYouTube(context.Background(), "dQw4w9WgXcQ", nil); err == nil || err.Error() != "can't reach the Cast device at 127.0.0.1" {
+	if err := drv.PlayYouTube(context.Background(), "dQw4w9WgXcQ", nil); err == nil || err.Error() != "can't reach the Cast device" {
 		t.Errorf("youtube: %v", err)
 	}
 }

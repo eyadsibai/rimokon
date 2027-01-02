@@ -28,7 +28,7 @@ func (s *Setup) Pair(ctx context.Context) (paired bool, err error) {
 	s.say("opening Moonlight on the TV (" + s.cmd("screen on") + ")...")
 	if !s.Screen(ctx, ToPair) {
 		if ctx.Err() == nil {
-			s.say("rimokon screen pair: " + s.cmd("screen on") + " didn't start; see what it said above")
+			s.say("not paired: " + s.cmd("screen on") + " didn't start; see what it said above")
 		}
 		return false, ctx.Err()
 	}

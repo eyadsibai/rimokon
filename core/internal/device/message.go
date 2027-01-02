@@ -76,5 +76,5 @@ func notShown(name string, kind error, how, lost, on string, cause error) error 
 	if on != "" {
 		advice = "To turn it on: " + cmd + on
 	}
-	return Wrap(kind, fmt.Sprintf("%s %s, so %s. %s", tv, how, lost, advice), cause)
+	return &Error{Kind: kind, Msg: fmt.Sprintf("%s %s, so %s. %s", tv, how, lost, advice), Err: cause, Named: name != ""}
 }

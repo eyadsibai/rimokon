@@ -57,9 +57,8 @@ func TestStaggeredConnectGivesUpAtOnceWhenRefused(t *testing.T) {
 	if err == nil || !Refused(err) || time.Since(start) > 500*time.Millisecond {
 		t.Fatalf("err %v after %v; want a refusal at once", err, time.Since(start))
 	}
-	host, port, _ := net.SplitHostPort(addr)
-	if got := Describe(err, host, 0); !strings.HasPrefix(got, "[Errno 111] Connect call failed ('127.0.0.1', ") && !strings.HasPrefix(got, "[Errno 61]") {
-		t.Errorf("connectError: %q (port %s)", got, port)
+	if got := Describe(err); got != "[Errno 111] Connection refused" && got != "[Errno 61] Connection refused" {
+		t.Errorf("Describe: %q", got)
 	}
 }
 
@@ -68,7 +67,7 @@ func TestStaggeredConnectTimesOut(t *testing.T) {
 	s.Stall = 2
 	_, _, err := Staggered(t.Context(), func(ctx context.Context) (*ws.Conn, error) { return ws.Dial(ctx, s.WSURL()) },
 		100*time.Millisecond, 600*time.Millisecond)
-	if got := Describe(err, "h", 1); got != "no answer in 0.6 s" {
+	if got := Describe(err); got != "no answer in 0.6 s" {
 		t.Errorf("%v: %q", err, got)
 	}
 }

@@ -302,7 +302,7 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 	// Questions and password sign-in are outside the lock. Check a pasted token inside
 	// it, so an earlier library operation cannot revoke it between validation and saving.
 	// Even a failed check may have a password session to clean up.
-	cleanupWarning := naming.Command() + ": couldn't clean up the Jellyfin sign-in; check Dashboard > Devices"
+	const cleanupWarning = "couldn't clean up the Jellyfin sign-in; check Dashboard > Devices"
 	lockCtx := ctx
 	if session && s != nil {
 		lockCtx = context.WithoutCancel(ctx)
@@ -310,7 +310,7 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 	unlock, lockErr := library.LockMutation(lockCtx)
 	if lockErr != nil {
 		if session && s != nil {
-			fmt.Fprintln(b.stderr, cleanupWarning)
+			say(b.stderr, cleanupWarning)
 		}
 		if err != nil {
 			return err
@@ -321,7 +321,7 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 	if session && s != nil {
 		defer func() {
 			if err != nil && s.SignOutIfUnusedHeld(context.WithoutCancel(ctx)) != nil {
-				fmt.Fprintln(b.stderr, cleanupWarning)
+				say(b.stderr, cleanupWarning)
 			}
 		}()
 	}

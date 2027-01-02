@@ -141,7 +141,7 @@ func search(ctx context.Context, want string, stderr io.Writer) (devices []disco
 	}
 	addr, bad := netip.ParseAddr(want)
 	if discover.Off() && (bad != nil || !addr.IsLoopback()) {
-		fmt.Fprintln(stderr, "discover: not searching the network (BEAM_NO_DISCOVERY is set)")
+		say(stderr, "not searching the network (BEAM_NO_DISCOVERY is set)")
 		return nil, false, nil
 	}
 	nets, err := discover.Networks()

@@ -185,7 +185,7 @@ var pages = []page{
 		Problems: []say{
 			{"A cast doesn't play", "Most Google TVs take Google Cast and not DLNA. Run `rimokon setup` again with the TV on, so that Rimokon notes which. The firewall has to let the TV in too: `rimokon doctor` says whether it does."},
 			{"“the TV couldn't open …”", "Apps open through the Play Store, so it has to be on the TV and know the app. With network debugging, others open too."},
-			{"“a different device answers at …”", "Another Android TV has the address now. Turn yours on and try again, or run `rimokon setup`."}}},
+			{"“a different device answers at the TV's address”", "Another Android TV has the address now. Turn yours on and try again, or run `rimokon setup`."}}},
 
 	{Kind: "firetv", Name: "Fire TV",
 		Title:  "Amazon Fire TV: control it from Linux or a Mac",

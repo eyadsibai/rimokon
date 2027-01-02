@@ -74,7 +74,7 @@ func (d *Driver) openErr(h string, err error) error {
 	if !errors.As(err, &re) {
 		return err
 	}
-	return device.Wrap(re.kind, fmt.Sprintf("can't open the remote control of the TV at %s (%s). %s", h, re.why, d.toDo(err)), err)
+	return device.Wrap(re.kind, fmt.Sprintf("can't open the TV's remote control (%s). %s", re.why, d.toDo(err)), err)
 }
 
 // WarnOnInvalidConfig has the pipe told when config.toml can't be read (device.SettingsWarner).

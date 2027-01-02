@@ -163,7 +163,7 @@ func TestPipeUnreachable(t *testing.T) {
 		}
 		begun := time.Now()
 		h := startAt(t, d, host)
-		if got := h.line(); got != `{"ready": false, "error": "can't reach the Cast device at `+host+`"}` {
+		if got := h.line(); got != `{"ready": false, "error": "can't reach the Cast device"}` {
 			t.Errorf("%s: %s", host, got)
 		}
 		if took := time.Since(begun); took > castv2.ConnectTimeout/2 { // refused: said without waiting the timeout out
@@ -746,7 +746,7 @@ func TestPipeUnreachableStopsAsking(t *testing.T) {
 	begun := time.Now()
 	h := start(t, d)
 	// The device accepts the connection but never replies.
-	if got := h.line(); got != `{"ready": false, "error": "can't reach the Cast device at 127.0.0.1"}` || time.Since(begun) > 3*time.Second {
+	if got := h.line(); got != `{"ready": false, "error": "can't reach the Cast device"}` || time.Since(begun) > 3*time.Second {
 		t.Errorf("%s after %v", got, time.Since(begun))
 	}
 	if code := h.ended(); code != 1 || h.line() != "" {
