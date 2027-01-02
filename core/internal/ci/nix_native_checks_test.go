@@ -21,7 +21,7 @@ func TestNixNativeChecks(t *testing.T) {
 	// Check the flags on the actual full contract command, not another run.
 	var full []string
 	for _, line := range strings.Split(strings.ReplaceAll(phase, "\\\n", " "), "\n") {
-		if strings.Contains(line, "${go}/bin/go -C core test") && strings.Contains(line, "./internal/contract/...") {
+		if strings.Contains(line, "./internal/contract") || strings.Contains(line, "contract-shards") && !strings.HasPrefix(strings.TrimSpace(line), "#") {
 			full = append(full, line)
 		}
 	}
@@ -33,7 +33,7 @@ func TestNixNativeChecks(t *testing.T) {
 		// strict, the settings' full-disk test fails without them (#610)
 		"RIMOKON_TEST_UNSHARE=${util-linux}/bin/unshare", "RIMOKON_TEST_MOUNT=${util-linux}/bin/mount",
 		"CGO_ENABLED=0", "GOPROXY=off", "GOTOOLCHAIN=local",
-		"${go}/bin/go -C core test -timeout 30m -count=1 -v ./internal/contract/...")
+		"${go}/bin/go -C core run ./cmd/contract-shards linux run normal contracts")
 	ciWorkflowExcludes(t, "Nix checks", phase, "unittest discover", "python3 ", "|| true")
 
 	flake := ciPlanRead(t, "flake.nix")
@@ -72,7 +72,7 @@ func TestNixNativeChecks(t *testing.T) {
 
 // Linux tests the source's packages several at a time: nixpkgs' own phase runs go test for one
 // package after another, 50 minutes where all together take a third (#792). No package may be
-// left out, and each flag of nixpkgs' phase stays. The Mac's phase stays serial.
+// left out (contract-shards' own tests see to that), and each flag of nixpkgs' phase stays. The Mac's phase stays serial.
 func TestNixLinuxCoreTestsRunTogether(t *testing.T) {
 	flake := ciPlanRead(t, "flake.nix")
 	ciWorkflowContains(t, "Nix core", flake,
@@ -86,7 +86,8 @@ func TestNixLinuxCoreTestsRunTogether(t *testing.T) {
 	const want = `        checkPhase = ''
           runHook preCheck
           export GOFLAGS="''${GOFLAGS//-trimpath/}"
-          go test -count=1 -vet=off -p "$NIX_BUILD_CORES" -ldflags="''${ldflags[*]}" ''${checkFlags[*]} ./...
+          go run ./cmd/contract-shards linux run source all \
+            -vet=off -p "$((NIX_BUILD_CORES > 1 ? NIX_BUILD_CORES - 1 : 1))" -ldflags="''${ldflags[*]}" ''${checkFlags[*]}
           runHook postCheck
         '';`
 	if phase != want {

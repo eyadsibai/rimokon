@@ -28,8 +28,8 @@
           # Installing builds the program and no more: its tests take 20 minutes or more, and some go by
           # the clock, which a slow or busy computer fails. The flake's checks run them.
           doCheck = tested;
-          # The caster's contracts take about 10 minutes on a hosted runner, where go test ends a
-          # package by itself
+          # go test ends a package by itself after 10 minutes, which the Mac's run and a part of the
+          # caster's contracts here can come near
           checkFlags = [ "-timeout=30m" ];
           # The tests' simulated TVs (core/cmd/*-sim) and the two programs that run tests: built and tested, not shipped
           postInstall = ''
@@ -117,13 +117,14 @@
             # The Go suites require a private network namespace, which they create on Linux.
             # Keep the Go suites' dbus-daemon and ip scoped to this command. The settings'
             # full-disk test mounts a disk of its own with util-linux's unshare and mount, by path,
-            # as the rest of util-linux stays off the tests' PATH.
+            # as the rest of util-linux stays off the tests' PATH. contract-shards runs all of them, the
+            # caster's as three parts beside the others, as the release does.
             ${lib.optionalString stdenvNoCC.hostPlatform.isLinux ''
               RIMOKON_BIN=${rimokon-core}/bin/rimokon RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
                 RIMOKON_TEST_UNSHARE=${util-linux}/bin/unshare RIMOKON_TEST_MOUNT=${util-linux}/bin/mount \
                 PATH="${lib.makeBinPath [ dbus iproute2 ]}:$PATH" \
                 CGO_ENABLED=0 GOCACHE="$TMPDIR/rimokon-go-cache" GOPROXY=off GOTOOLCHAIN=local \
-                ${go}/bin/go -C core test -timeout 30m -count=1 -v ./internal/contract/...
+                ${go}/bin/go -C core run ./cmd/contract-shards linux run normal contracts
             ''}
             runHook postCheck
           '';
@@ -179,14 +180,16 @@
         };
 
       # nixpkgs' phase runs go test for one package after another. The tests bring networks and
-      # folders of their own, so Linux runs the packages side by side, as many as Nix gives cores
-      # (--cores), and as CI's go job does. Every package still runs, after a failure too.
+      # folders of their own, so Linux runs the packages side by side, one fewer than Nix gives cores
+      # (--cores): the caster's contracts, by far the longest package, run beside them as three parts,
+      # which mostly wait. Every package still runs, after a failure too.
       # As in nixpkgs' phase, no -trimpath: tests find their files through the source's path.
       linuxCoreChecks = {
         checkPhase = ''
           runHook preCheck
           export GOFLAGS="''${GOFLAGS//-trimpath/}"
-          go test -count=1 -vet=off -p "$NIX_BUILD_CORES" -ldflags="''${ldflags[*]}" ''${checkFlags[*]} ./...
+          go run ./cmd/contract-shards linux run source all \
+            -vet=off -p "$((NIX_BUILD_CORES > 1 ? NIX_BUILD_CORES - 1 : 1))" -ldflags="''${ldflags[*]}" ''${checkFlags[*]}
           runHook postCheck
         '';
       };
