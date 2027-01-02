@@ -215,7 +215,7 @@ var casterTimings = []casterTiming{
 	{"TestNextWithAMessageOverTheLastFilm", 7, 7},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
-	{"TestPauseWhileItStarts", 12, 17}, // half of a real LG's load, and six looks at the TV
+	{"TestPauseWhileItStarts", 12, 19}, // half of a real LG's load, and six looks at the TV
 	{"TestPlayAtAPlaceOnlyTheFirst", 4, 4},
 	{"TestPlayerConvertedSeekRestarts", 3, 3},
 	{"TestPlayerEndStartsNext", 15, 15}, // two ends of a video after a jump: each time 4 s in which the TV isn't believed, and three looks
@@ -253,7 +253,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLIAPageThatCannotBeDrawn", 5, 5},
 	{"TestPresentCLIARealPDF", 4, 5},
 	{"TestPresentCLIAfterOneThatWasKilled", 3, 3},
-	{"TestPresentCLICastProtectsForeignMedia", 4, 4},
+	{"TestPresentCLICastProtectsForeignMedia", 2, 2},
 	{"TestPresentCLICastRefusedNextCleansItsPage", 3, 4},
 	{"TestPresentCLICastSameURLIsNotSameSession", 2, 2},
 	{"TestPresentCLICastSessionAndCancellation", 5, 6},

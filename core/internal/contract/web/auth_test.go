@@ -32,7 +32,7 @@ func TestThePageNeedsTheLink(t *testing.T) {
 	r := w.req("GET", "/?t="+w.token, nil, nil)
 	equals(t, r.code, 303)
 	equals(t, r.head.Get("Location"), "/")
-	if r.head.Get("Set-Cookie") != "beam_web="+w.token+"; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict" {
+	if r.head.Get("Set-Cookie") != "beam_web="+w.token+"; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax" {
 		t.Fatal("unexpected sign-in cookie")
 	}
 	r = w.req("GET", "/", nil, headers{"Cookie": "a=1; beam_web=" + w.token + "; b=2"})

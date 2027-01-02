@@ -489,6 +489,7 @@ func TestALateStop(t *testing.T) {
 		t.Error("it plays", h.title)
 	}
 	w.do("stop", nil)
+	w.until("the stop", loads(1)) // a busy computer may take longer over it than w.do waits
 	w.told("a", "stop")
 }
 

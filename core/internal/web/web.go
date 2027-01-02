@@ -479,8 +479,10 @@ func (q *request) home() {
 		if q.s.demo != nil {
 			lifetime = ""
 		}
+		// Lax, as a guest's: the link is opened from a chat or by a phone's camera, and a browser wouldn't send a
+		// Strict cookie on from there. It doesn't go with what another site sends here or loads from here
 		q.send(303, nil, "text/plain; charset=utf-8", "Location", q.path,
-			"Set-Cookie", q.cookieName()+"="+current+"; Path=/"+lifetime+"; HttpOnly; SameSite=Strict")
+			"Set-Cookie", q.cookieName()+"="+current+"; Path=/"+lifetime+"; HttpOnly; SameSite=Lax")
 		return
 	}
 	if !q.authorized() {

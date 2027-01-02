@@ -1254,7 +1254,7 @@ The [media keys](#media-keys) do it, so `rimokon mpris` has to run on that compu
 - **What pauses** is what the media keys go to: what Rimokon casts, or else the app on the TV's screen. Nothing happens when it doesn't play, or when the TV doesn't say whether it does.
 - **It plays on** only if it's the same video, still paused at the same place. What you do with it during the call counts: press Play, Pause or Stop with the media keys or another remote, or choose something else, and Rimokon leaves it to you. One thing it can't see is a Pause from the TV's own remote or from another computer while the TV is paused already.
 - **If the TV doesn't take the Play** at the end, Rimokon doesn't try again. [The log](#the-log) says so.
-- **Left alone** are a [presentation](#present-photos-a-pdf-or-slides), and this computer's own sound or screen on the TV. If the computer slept during the call, the TV stays paused.
+- **Left alone** are a [presentation](#present-photos-a-pdf-or-slides), this computer's own sound or screen on the TV, and a TV [away from home](#away-from-home), where somebody else may be watching. If the computer slept during the call, the TV stays paused.
 
 What Rimokon casts pauses on any TV, and on [Sonos speakers](#one-song-on-several-speakers). What the TV's own apps play pauses where the TV says whether they do:
 

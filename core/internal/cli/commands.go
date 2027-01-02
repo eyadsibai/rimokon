@@ -36,6 +36,7 @@ type command struct {
 	kind  string
 	spk   *config.Dict // the speaker picked or linked, nil for none: for beam status
 	timer bool         // it's a sleep timer turning the TV off (sleep.go)
+	woke  bool         // it has said that it turns the TV on (turningOn)
 }
 
 // wording is what its kind words in its own way: usage lines, and a request that failed (wording.go).

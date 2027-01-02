@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -33,6 +34,7 @@ var (
 	ErrTargetMissing = errors.New("saved device is unavailable; choose a device")
 	ErrNotFound      = errors.New("recent item is no longer available")
 	ErrStorage       = errors.New("cannot read or save recent items")
+	ErrDamaged       = fmt.Errorf("%w: the file is damaged", ErrStorage) // (Clear empties it)
 	ErrInvalidSource = errors.New("invalid recent item source")
 	ErrInvalidTarget = errors.New("recent items require an exact named device")
 	ErrReplay        = errors.New("could not play the recent item")
@@ -119,7 +121,7 @@ func (p *Session) Confirm(ctx context.Context, target Target) error {
 	if already {
 		return nil
 	}
-	return p.store.withState(ctx, false, func(st *state, now time.Time) (bool, error) {
+	return p.store.withState(ctx, 0, func(st *state, now time.Time) (bool, error) {
 		if !st.Enabled || confirmedAt.Before(st.EnabledAt) || !confirmedAt.After(st.ClearedAt) || !confirmedAt.After(now.Add(-retention)) {
 			return false, nil
 		}
@@ -140,7 +142,7 @@ func (p *Session) Confirm(ctx context.Context, target Target) error {
 
 func (s *Store) List(ctx context.Context) (Snapshot, error) {
 	out := Snapshot{Items: []Item{}}
-	err := s.withState(ctx, false, func(st *state, _ time.Time) (bool, error) {
+	err := s.withState(ctx, 0, func(st *state, _ time.Time) (bool, error) {
 		out.Enabled = st.Enabled
 		for _, r := range st.Records {
 			out.Items = append(out.Items, r.Item)
@@ -156,7 +158,14 @@ func (s *Store) List(ctx context.Context) (Snapshot, error) {
 // SetEnabled changes recording for future confirmations. A disable may
 // explicitly keep or purge prior records; keeping them still allows replay.
 func (s *Store) SetEnabled(ctx context.Context, enabled, purge bool) error {
-	return s.withState(ctx, enabled, func(st *state, now time.Time) (bool, error) {
+	how := need(0)
+	if enabled {
+		how |= creates
+	}
+	if purge {
+		how |= forgets
+	}
+	return s.withState(ctx, how, func(st *state, now time.Time) (bool, error) {
 		changed := st.Enabled != enabled || purge
 		if enabled && !st.Enabled {
 			st.EnabledAt = now
@@ -172,7 +181,7 @@ func (s *Store) SetEnabled(ctx context.Context, enabled, purge bool) error {
 }
 
 func (s *Store) Remove(ctx context.Context, id string) error {
-	return s.withState(ctx, false, func(st *state, _ time.Time) (bool, error) {
+	return s.withState(ctx, 0, func(st *state, _ time.Time) (bool, error) {
 		i := slices.IndexFunc(st.Records, func(r record) bool { return r.ID == id })
 		if i < 0 {
 			return false, ErrNotFound
@@ -183,7 +192,7 @@ func (s *Store) Remove(ctx context.Context, id string) error {
 }
 
 func (s *Store) Clear(ctx context.Context) error {
-	return s.withState(ctx, false, func(st *state, now time.Time) (bool, error) {
+	return s.withState(ctx, forgets, func(st *state, now time.Time) (bool, error) {
 		st.clear(now)
 		// Even an empty existing history might have a pending confirmation.
 		// Persist the clear boundary before releasing the store lock.
@@ -200,7 +209,7 @@ func (s *Store) Clear(ctx context.Context) error {
 func (s *Store) Replay(ctx context.Context, id string, targets []Target, play func(context.Context, Target, Source) error) error {
 	var selected record
 	var found bool
-	err := s.withState(ctx, false, func(st *state, _ time.Time) (bool, error) {
+	err := s.withState(ctx, 0, func(st *state, _ time.Time) (bool, error) {
 		for _, r := range st.Records {
 			if r.ID == id {
 				selected, found = r, true
@@ -290,8 +299,20 @@ func (s *Store) read() (state, error) {
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxStateBytes+1))
-	if err != nil || len(data) > maxStateBytes || json.Unmarshal(data, &st) != nil || !st.valid() {
+	if err != nil {
 		return state{}, ErrStorage
+	}
+	if len(data) > maxStateBytes || json.Unmarshal(data, &st) != nil {
+		return state{}, ErrDamaged
+	}
+	// Titles by today's rules: the saved ones may be from before a change of them
+	for i := range st.Records {
+		r := &st.Records[i]
+		r.Source.Title = DisplayTitle(r.Source)
+		r.Title = r.Source.Title
+	}
+	if !st.valid() {
+		return state{}, ErrDamaged
 	}
 	return st, nil
 }
@@ -303,8 +324,7 @@ func (st state) valid() bool {
 	seen := make(map[string]bool, len(st.Records))
 	for _, r := range st.Records {
 		if !validID(r.ID) || seen[r.ID] || !r.PlayedAt.After(st.ClearedAt) ||
-			!validTarget(r.Target) || r.Device != r.Target.Name || !validSource(r.Source) ||
-			r.Title != r.Source.Title || r.Title != DisplayTitle(r.Source) {
+			!validTarget(r.Target) || r.Device != r.Target.Name || !validSource(r.Source) {
 			return false
 		}
 		seen[r.ID] = true
@@ -323,15 +343,24 @@ func (s *Store) write(st state) error {
 	return nil
 }
 
+// need is what a change may do: make a store that isn't there yet, and take a damaged file for an empty list,
+// since it forgets what was in it.
+type need int
+
+const (
+	creates need = 1 << iota
+	forgets
+)
+
 // withState serializes every read, change and expiry pass across Beam
 // processes. A never-enabled store stays absent. The lock is independent of
 // positions, queue and configuration writes.
-func (s *Store) withState(ctx context.Context, create bool, use func(*state, time.Time) (bool, error)) error {
+func (s *Store) withState(ctx context.Context, may need, use func(*state, time.Time) (bool, error)) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	_, err := os.Lstat(s.dir)
-	if errors.Is(err, os.ErrNotExist) && !create {
+	if errors.Is(err, os.ErrNotExist) && may&creates == 0 {
 		_, err := use(&state{Version: 1}, s.now().UTC())
 		return err
 	}
@@ -366,6 +395,9 @@ func (s *Store) withState(ctx context.Context, create bool, use func(*state, tim
 		}
 	}
 	st, err := s.read()
+	if errors.Is(err, ErrDamaged) && may&forgets != 0 {
+		st, err = state{Version: 1}, nil
+	}
 	if err != nil {
 		return err
 	}

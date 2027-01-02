@@ -705,7 +705,7 @@ func TestAccountOnATVThatHangs(t *testing.T) {
 			hangs(t, tv, d)
 			began := time.Now()
 			said, err := played(t, tv, d)
-			if took := time.Since(began); err != nil || said != nil || took > 3*time.Second {
+			if took := time.Since(began); err != nil || said != nil || took > 6*time.Second { // 3 s are for what's on the screen
 				t.Errorf("got %v after %v, said %q", err, took, said)
 			}
 		})

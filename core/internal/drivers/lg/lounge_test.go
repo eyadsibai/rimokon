@@ -486,10 +486,12 @@ func TestPlayYouTubeNotesTheAppBeforeTheWait(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir())
 	quickPlay(t, youtube.Resend, 20*time.Second)
 	asked := network(t, "", nil)
-	oldPeek := peekApp
+	oldPeek := peekPower
 	knock = func(string) bool { return true }
-	peekApp = func(context.Context, tvConf, string) string { return "com.webos.app.hdmi3" }
-	t.Cleanup(func() { peekApp = oldPeek })
+	peekPower = func(context.Context, tvConf, string, string, bool) (string, string) {
+		return "Active", "com.webos.app.hdmi3"
+	}
+	t.Cleanup(func() { peekPower = oldPeek })
 	file := filepath.Join(config.StateDir(), "lg-previous.json")
 	var noted []string
 	f := &fakeLounge{streams: []func(http.ResponseWriter, *http.Request){
