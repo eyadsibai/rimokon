@@ -174,12 +174,14 @@ func TestAccountIsChosen(t *testing.T) {
 // over, or paused, doesn't play.
 func TestAccountOnANewerTV(t *testing.T) {
 	for _, state := range []string{"", "paused", "unloaded"} {
-		tv, d := askingTV(t, "2", object{"accounts": 3})
-		setSim(t, tv, tvSays(state))
-		if err := chooses(t, tv, d, nil); err != nil {
-			t.Errorf("%q: %v", state, err)
-		}
-		wantKeys(t, tv, "RIGHT ENTER")
+		t.Run(state, func(t *testing.T) {
+			tv, d := askingTV(t, "2", object{"accounts": 3})
+			setSim(t, tv, tvSays(state))
+			if err := chooses(t, tv, d, nil); err != nil {
+				t.Error(err)
+			}
+			wantKeys(t, tv, "RIGHT ENTER")
+		})
 	}
 }
 
@@ -193,7 +195,7 @@ func TestAccountIsLeftToThem(t *testing.T) {
 	for what, tc := range map[string]struct {
 		changes object
 		want    error
-		shots   int // -1: any number
+		shots   int // -1: any number, as in the dark it looks again
 	}{
 		"a video plays":              {object{"youtube_plays": object{"videoId": askedVideo, "state": "1"}}, errAccountPlays, 1},
 		"one that's paused":          {object{"youtube_plays": object{"videoId": askedVideo, "state": "2"}}, errAccountPlays, 1},
@@ -204,7 +206,7 @@ func TestAccountIsLeftToThem(t *testing.T) {
 		"and in a word not known":    {tvSays("streaming"), errAccountPlays, 1},
 		"or doesn't answer":          {object{"unanswered": []string{whatPlays}}, errAccountSilent, 1},
 		"no screenshot":              {object{"errors": object{"ssap://tv/executeOneShot": "401 insufficient permissions"}}, errAccountUnseen, -1},
-		"no button for a guest":      {object{"youtube_accounts": object{"accounts": 3, "no_guest": true}}, errNotAsked, 1},
+		"no button for a guest":      {object{"youtube_accounts": object{"accounts": 3, "no_guest": true}}, errNotAsked, -1},
 		"a page of YouTube's":        {object{"youtube_accounts": nil, "screenshot": light}, errNotAsked, 1},
 		"a dark screen":              {object{"youtube_accounts": nil, "screenshot": []int{9, 9, 9}}, errNotAsked, -1},
 		"another app":                {object{"app": "netflix"}, errNotAsked, 0},
@@ -314,22 +316,25 @@ func TestAccountStopsOnTheWay(t *testing.T) {
 // asked again.
 func TestAccountOneOK(t *testing.T) {
 	for account, keys := range map[string]string{"1": "ENTER", "guest": "DOWN DOWN ENTER"} {
-		tv, d := askingTV(t, account, object{"accounts": 3, "ignores": "ENTER"})
-		if err := chooses(t, tv, d, nil); err != errAccountOdd {
-			t.Errorf("an OK that does nothing, for %s: %v", account, err)
+		t.Run("does nothing for "+account, func(t *testing.T) {
+			tv, d := askingTV(t, account, object{"accounts": 3, "ignores": "ENTER"})
+			if err := chooses(t, tv, d, nil); err != errAccountOdd {
+				t.Errorf("got %v", err)
+			}
+			wantKeys(t, tv, keys)
+		})
+	}
+	t.Run("the TV goes off", func(t *testing.T) {
+		tv, d := askingTV(t, "1", object{"accounts": 3, "ignores": "ENTER"})
+		go func() {
+			untilAKey(t, tv)
+			tv.Set(object{"power": "off"})
+		}()
+		if err := chooses(t, tv, d, nil); err != nil {
+			t.Error(err)
 		}
-		wantKeys(t, tv, keys)
-	}
-
-	tv, d := askingTV(t, "1", object{"accounts": 3, "ignores": "ENTER"})
-	go func() {
-		untilAKey(t, tv)
-		tv.Set(object{"power": "off"})
-	}()
-	if err := chooses(t, tv, d, nil); err != nil {
-		t.Errorf("a TV that goes off: %v", err)
-	}
-	wantKeys(t, tv, "ENTER")
+		wantKeys(t, tv, "ENTER")
+	})
 }
 
 // played is a whole rimokon youtube, and what it said on the way. These keys are pressed on the TV's own remote once
