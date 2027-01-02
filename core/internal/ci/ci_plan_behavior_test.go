@@ -50,7 +50,7 @@ func ciPlanRead(t *testing.T, name string) string {
 
 func ciPlanEnv(home string, extra ...string) []string {
 	return append([]string{"PATH=" + os.Getenv("PATH"), "HOME=" + home,
-		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "BEAM_NO_DISCOVERY=1", "LC_ALL=C",
+		"XDG_CONFIG_HOME=" + filepath.Join(home, "config"), "RIMOKON_NO_DISCOVERY=1", "LC_ALL=C",
 		"GIT_CONFIG_NOSYSTEM=1", "GIT_ALLOW_PROTOCOL=file"}, extra...)
 }
 

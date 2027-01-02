@@ -93,7 +93,8 @@ func TestSkillCommandsExist(t *testing.T) {
 	h := contract.New(t)
 	subs := helpSets(t, h)
 	subs["tv"] = union(subs[lg], subs[samsung], subs[android], subs[cec])
-	subs["rimokon cast"] = subs["rimokon cast"].without(castInternal)
+	// (of the words for the caster's window, the skill names only watch: not to run it, as it never returns)
+	subs["rimokon cast"] = subs["rimokon cast"].without(words("videos thumbs"))
 	commands := skillCommands(read(t, contract.Repo(skill)))
 	seen := set{}
 	for _, c := range commands {

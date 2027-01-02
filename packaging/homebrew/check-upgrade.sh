@@ -13,8 +13,7 @@ v012=352eb3402be502dcef61558788f526089e1536b0
 v013=89ee240406df03b4261290426893737340a524eb
 version=0.14.0
 mac=; [[ $(uname) != Darwin ]] || mac=1
-# (by both names: v0.12.0 knows only the old one)
-export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_AUTOREMOVE=1 BEAM_NO_DISCOVERY=1 RIMOKON_NO_DISCOVERY=1
+export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_AUTOREMOVE=1 RIMOKON_NO_DISCOVERY=1
 # The harder case, which GitHub's Macs have anyway: the old version stays beside the new one
 export HOMEBREW_NO_INSTALL_CLEANUP=1
 unset HOMEBREW_NO_REQUIRE_TAP_TRUST
@@ -103,14 +102,16 @@ install_old() {
   [[ $mac ]] || return 0
   brew install --cask "eyadsibai/tap/$2"
   installed cask "$2" "$3"
-  launchctl setenv BEAM_NO_DISCOVERY 1
   launchctl setenv RIMOKON_NO_DISCOVERY 1
+  # (v0.12.0's app knows only the old name, and v0.14.0 refuses it)
+  launchctl setenv BEAM_NO_DISCOVERY 1
   defaults write tv.beam.Beam upgradeCheck kept
   osascript -e "tell application \"System Events\" to make login item at end with properties {path:\"$(old_app)\"}" || true
   open "$(old_app)"
   sleep 10
   app_runs
   [[ $(app_runs) == *"$(old_app)"/* ]] || fail "$(old_app) doesn't run"
+  launchctl unsetenv BEAM_NO_DISCOVERY
 }
 old_app() { local app=/Applications/Rimokon.app; [[ -d $app ]] || app=/Applications/Beam.app; echo "$app"; }
 

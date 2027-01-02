@@ -47,9 +47,11 @@ func TestPackagesHaveOneName(t *testing.T) {
 	}
 }
 
-// From v0.14.0 on a variable with the old name does nothing: a job that set BEAM_NO_DISCOVERY would
-// look for TVs all the same. (Homebrew's upgrade check also runs v0.12.0, which knows no other.)
+// From v0.14.0 on Rimokon refuses a variable with the old name, so nothing here sets one. Only v0.12.0's
+// Mac app, which Homebrew's upgrade check opens, knows no other: that one is unset before the new app starts.
 func TestWorkflowsAndScriptsSetNoOldVariable(t *testing.T) {
+	const upgrade = "packaging/homebrew/check-upgrade.sh"
+	forTheOldApp := regexp.MustCompile(`(?s)(\n  )launchctl setenv BEAM_NO_DISCOVERY 1(\n.*?\n  )launchctl unsetenv BEAM_NO_DISCOVERY(\n}\n)`)
 	root := packagingRoot(t)
 	paths, err := noPythonPaths(root)
 	if err != nil {
@@ -58,17 +60,21 @@ func TestWorkflowsAndScriptsSetNoOldVariable(t *testing.T) {
 	ours := regexp.MustCompile(`^(\.github|scripts|tests/e2e|packaging)/|^install\.sh$`)
 	old, read := regexp.MustCompile(`\bBEAM_[A-Z]`), map[string]bool{}
 	for _, path := range paths {
-		if !ours.MatchString(path) || path == "packaging/homebrew/check-upgrade.sh" {
+		if !ours.MatchString(path) {
 			continue
 		}
 		read[path] = true
-		for i, line := range strings.Split(packagingRead(t, filepath.Join(root, path)), "\n") {
+		text := packagingRead(t, filepath.Join(root, path))
+		if path == upgrade {
+			text = forTheOldApp.ReplaceAllString(text, "$1$2$3")
+		}
+		for i, line := range strings.Split(text, "\n") {
 			if old.MatchString(line) {
 				t.Errorf("%s:%d has a variable with the old name: %s", path, i+1, strings.TrimSpace(line))
 			}
 		}
 	}
-	for _, path := range []string{".github/workflows/ci.yml", "scripts/distro-check", "tests/e2e/run", "packaging/linux/check-installed.sh"} {
+	for _, path := range []string{".github/workflows/ci.yml", "scripts/distro-check", "tests/e2e/run", "packaging/linux/check-installed.sh", upgrade} {
 		if !read[path] {
 			t.Errorf("%s isn't read", path)
 		}
