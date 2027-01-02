@@ -41,8 +41,10 @@ func (s *speakers) names() []string {
 	return names
 }
 
-// id tells them from any others, and from every TV's address.
-func (s *speakers) id() string { return viaSpeakers + ":" + strings.Join(s.names(), ",") }
+// id tells them from any others, and from every TV's address. In whichever order they were named, they're the same ones.
+func (s *speakers) id() string {
+	return viaSpeakers + ":" + strings.Join(slices.Sorted(slices.Values(s.names())), ",")
+}
 
 func (s *speakers) agreed(yes string) *speakers {
 	also := *s

@@ -439,6 +439,12 @@ func TestSpeakersAndTheQueue(t *testing.T) {
 	if took := time.Since(started); took > 30*time.Second {
 		t.Errorf("that took %v", took)
 	}
+
+	// Two speakers are the same ones, whichever is named first
+	r.beamCast("--speakers", "kitchen,bath", "--yes", r.song("4.mp3")).Want(0, "", "")
+	r.playing(object{"title": "4.mp3"})
+	r.beamCast("add", r.song("5.mp3"), "--speakers", "bath,kitchen").Want(0, "", "")
+	mediaEqual(t, r.titles(), []any{"4.mp3", "5.mp3"})
 }
 
 func (r *castRooms) preview(names string) object {
