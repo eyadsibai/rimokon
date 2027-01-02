@@ -5,8 +5,8 @@ package main
 // newCasterTestSeconds.
 //
 // They're from CI: the longest of three runs on 2026-12-24 (51603470389, 51604704752 and 51605503764), and for
-// the tests since then run 53205963302 on 2027-01-01. The 22 tests that were changed on 2027-01-02 (#742) were
-// measured on a computer here, four times each, where others took as long as in CI.
+// the tests since then run 53205963302 on 2027-01-01. The 22 tests that were changed on 2027-01-02 (#742), and the
+// 7 that were new then, were measured on a computer here, four times each, where others took as long as in CI.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -162,10 +162,14 @@ var casterTimings = []casterTiming{
 	{"TestMusicDirectDLNA", 3, 3},
 	{"TestMusicFolderQueue", 5, 5},
 	{"TestMusicGoesOnTheSameWay", 7, 11},
+	{"TestMusicOnALG", 19, 18}, // one song plays to its end: the 8 s after a load in which a stop isn't believed, and three looks
+	{"TestMusicOnAnLGAndOthers", 3, 1},
 	{"TestMusicOnSeveralTVs", 2, 1},
 	{"TestMusicRealCastFLAC", 2, 2},
 	{"TestMusicRealDLNADirect", 3, 3},
 	{"TestMusicRefusesMissingOrVideoStream", 1, 1},
+	{"TestMusicThatADLNATVRefuses", 3, 3},
+	{"TestMusicThatAnLGRefuses", 9, 15},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
 	{"TestPauseWhileItStarts", 12, 29}, // half of a real LG's load, and six looks at the TV
@@ -212,6 +216,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentCLIRenderFailureDoesNotTouchTV", 1, 1},
 	{"TestPresentCLISeveralTVs", 3, 1},
 	{"TestPresentCLISeveralTVsStartTogether", 2, 1},
+	{"TestPresentOnAnLGWithNothingWrittenOverIt", 8, 8},
 	{"TestPresentationNativePictures", 1, 1},
 	{"TestPresentationStillVideoTransport", 6, 6},
 	{"TestPrivateNamesAndLinks", 2, 2},
@@ -248,6 +253,7 @@ var casterTimings = []casterTiming{
 	{"TestServiceWatch", 2, 2},
 	{"TestSeveralTVsCastHost", 2, 1},
 	{"TestSeveralTVsPlayOnAnother", 5, 1},
+	{"TestSoundOfAFilmOnALG", 5, 5},
 	{"TestSoundOfALibrarysVideo", 2, 2},
 	{"TestSoundOfALink", 3, 3},
 	{"TestSoundOfALinkOfUnknownLength", 2, 2},
@@ -261,6 +267,7 @@ var casterTimings = []casterTiming{
 	{"TestSoundOfThisComputer", 3, 3},
 	{"TestSoundOfThisComputerEnds", 12, 12}, // the 8 s after a load in which a stop isn't believed, and three looks
 	{"TestSoundOfThisComputerNeedsFFmpegsPulse", 1, 1},
+	{"TestSoundOfThisComputerOnALG", 3, 3},
 	{"TestSoundOfThisComputerOnSeveralTVs", 2, 1},
 	{"TestSoundOfWhatIsntThere", 1, 1},
 	{"TestStoppingAQueueThatWaitsWithNoService", 8, 1},

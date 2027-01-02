@@ -79,12 +79,14 @@ func TestSoundOfThisComputerOnALG(t *testing.T) {
 // What it lists and then doesn't play is converted. If it doesn't play that either, that's said in seconds.
 func TestMusicThatAnLGRefuses(t *testing.T) {
 	t.Run("as it is", func(t *testing.T) {
+		atOnce(t)
 		f, sim := soundLG(t, "audio/flac")
 		f.setPlan(object{"stream": object{"hold": true}})
 		f.ok("play", f.video("song.flac", nil, musicProbe("flac", "flac")))
 		mediaEqual(t, f.plays(sim, "song.flac"), []any{"playing", "stream", "audio.wav"})
 	})
 	t.Run("converted", func(t *testing.T) {
+		atOnce(t)
 		f, sim := soundLG(t, "audio/wav")
 		f.ok("play", f.video("song.opus", nil, musicProbe("ogg", "opus")))
 		mediaEqual(t, f.plays(sim, "song.opus")[0], "error")
