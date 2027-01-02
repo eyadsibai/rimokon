@@ -110,6 +110,7 @@ header{display:flex;align-items:center;gap:12px}
 .group{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .apps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .pick select{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--key);border:0;border-inline-end:16px solid var(--key);border-radius:24px;padding:0 0 0 18px;min-height:52px}
+.pick select:disabled{opacity:.45}
 .type{display:flex}
 .type input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--ink);background:var(--key);border:0;
   border-radius:24px;padding:0 18px;min-height:52px;user-select:text;-webkit-user-select:text}
@@ -695,10 +696,19 @@ function showPages(p) {
 
 // ---- moving to another TV: the TV that's shown goes on until the other one plays
 let moving = "";  // the TV it's going to: said in the list, so that the keys below stay where they are
+// Whether rimokon move would refuse what's on the TV: a presentation, a cast on several TVs or a live one, a channel, an input, and the
+// TV's own screens. What a TV doesn't say isn't known here: the move says why it can't then
+function stays(s) {
+  const tv = s.tv || {}, c = s.cast || {};
+  if (s.present) return true;
+  if (castOn(c, tv)) return !!(c.live || c.waiting || c.group?.length);
+  return !tv.on || !!tv.app_builtin || s.contextual?.mode === "hdmi" || ["Home", "Idle"].includes(tv.app_name) || tv.can_keys === false && !tv.can_youtube;
+}
 function showMove(s) {
-  const tv = s.tv || {}, casting = ["playing", "paused"].includes(s.cast?.state) && !s.cast.speakers?.length;
+  const tv = s.tv || {}, c = s.cast || {};
   const others = demo || s.pinned || !tv.id ? [] : (s.tvs || []).filter((t) => t.id !== tv.id);
-  $("move-card").hidden = !moving && (!others.length || tv.on === false && !casting);
+  $("move-card").hidden = !moving && (!others.length || stays(s));
+  $("move").disabled = !!moving || c.state === "paused" && castOn(c, tv);   // it can move once it plays
   const first = moving ? `Moving to ${plain(moving)}…` : "Move to…";
   rebuild("move", ["", ...others.map((t) => t.id)], (id) => id || first, (id) => el("option", { value: id }, id ? plain(id) : first));
 }
@@ -707,7 +717,6 @@ async function moveTo() {
   $("move").value = "";
   if (!to || !from || moving) return;
   moving = to;
-  $("move").disabled = true;
   showMove(state);
   toast(inWords("%1 goes on until it plays on %2").replace("%1", () => plain(from)).replace("%2", () => plain(to)));
   try {
@@ -715,8 +724,7 @@ async function moveTo() {
     if (j) toast(j.data.said, 10000);
   } finally {
     moving = "";
-    $("move").disabled = false;
-    if (state) showMove(state);
+    showMove(state);
   }
 }
 // ---- end of moving
