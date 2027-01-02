@@ -677,6 +677,7 @@ func (d *Driver) AwaitOn(ctx context.Context, say func(string)) error {
 // started, if it's still on screen. A TV that won't say what's on screen ("" from
 // foregroundOrBlank) gets one launch, and nothing is noted for beam close.
 func (s *session) SearchYouTube(ctx context.Context, query string, say func(string)) (string, error) {
+	takeYoutubeTurn(s.tv.host) // a video that still waits would start over the results
 	if err := s.wakeFromStandby(ctx, say); err != nil {
 		return "", err
 	}

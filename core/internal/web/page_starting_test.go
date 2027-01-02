@@ -59,7 +59,7 @@ const send = (link) => { $("text").value = link; castLink(); };
   send("https://youtu.be/two"); await pass(4);
   showWait({ for: "account", tv: "living" }, "living");
   send("https://youtu.be/three"); await pass(4); says();            // the first one's wait is still the last word
-  asked[1](false, "another video was sent to the TV meanwhile"); await settle(); says();
+  asked[1](false, "YouTube on the TV was asked for something else meanwhile"); await settle(); says();
   asked[2](false, "YouTube was closed on the TV"); await settle(); says();
   out.push($("text").value);
   await pass(11); says();

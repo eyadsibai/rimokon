@@ -17,9 +17,10 @@ import (
 // who's watching first.
 
 const (
-	otherVideo  = "dQw4w9WgXcQ"
-	pickAccount = "waiting for the TV's YouTube app; if it asks who's watching, pick an account\n"
-	notStarted  = "the TV's YouTube app didn't start the video; if it asks who's watching, pick an account and try again"
+	otherVideo    = "dQw4w9WgXcQ"
+	pickAccount   = "waiting for the TV's YouTube app; if it asks who's watching, pick an account\n"
+	notStarted    = "the TV's YouTube app didn't start the video; if it asks who's watching, pick an account and try again"
+	elseMeanwhile = "YouTube on the TV was asked for something else meanwhile"
 )
 
 // lounged is the home with the TV's own lounge, and a tenth of the waits for YouTube: what it says once it takes
@@ -184,7 +185,7 @@ func TestYouTubePlay_AnotherVideoMeanwhile(t *testing.T) {
 	first := h.lounged().start("youtube", baseYTVideo)
 	h.waits(first)
 	second := h.lounged().start("youtube", otherVideo)
-	failed(t, first.Wait(), pickAccount, "another video was sent to the TV meanwhile")
+	failed(t, first.Wait(), pickAccount, elseMeanwhile)
 	h.waits(second)
 	h.sim.Set(to{"remote": []string{"RIGHT", "ENTER"}})
 	second.Wait().Want(0, pickAccount, "")
@@ -204,6 +205,21 @@ func TestYouTubePlay_AnotherVideoPlaysMeanwhile(t *testing.T) {
 	if r := second.Wait(); r.Code != 0 {
 		t.Errorf("the second: exit %d, stderr %q", r.Code, r.Err)
 	}
-	failed(t, first.Wait(), pickAccount, "another video was sent to the TV meanwhile")
+	failed(t, first.Wait(), pickAccount, elseMeanwhile)
 	h.wantPlaying(otherVideo, 0)
+}
+
+// A search on the TV takes its place as well: the video mustn't start over the results.
+func TestYouTubePlay_ASearchMeanwhile(t *testing.T) {
+	h := newTV(t)
+	h.sim.Set(to{"youtube_picker": []string{"RIGHT", "ENTER"}})
+	video := h.lounged().start("youtube", baseYTVideo)
+	h.waits(video)
+	h.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+	told := len(h.inLounge().Sent)
+	failed(t, video.Wait(), pickAccount, elseMeanwhile)
+	h.wantSearch("rain")
+	if sent := h.inLounge().Sent; len(sent) != told {
+		t.Errorf("after the search the app was told %+v", sent[told:])
+	}
 }

@@ -35,7 +35,7 @@ var (
 	errYTOff     = youtubeError{"the TV stopped answering before the video started; is it on?"}
 	errYTClosed  = youtubeError{"YouTube was closed on the TV before the video started"}
 	errYTLeft    = youtubeError{"you left YouTube on the TV, so the video wasn't sent again"}
-	errYTAnother = youtubeError{"another video was sent to the TV meanwhile"}
+	errYTAnother = youtubeError{"YouTube on the TV was asked for something else meanwhile"}
 )
 
 // PlayYouTube plays a YouTube video (a link, or its id) in the TV's YouTube app, as a
@@ -164,8 +164,7 @@ func (w *youtubeWait) tell(ctx context.Context, screen, vid string, start int) (
 	return false, why
 }
 
-// again comes before the app is told once more, which must not replace a video that was asked for
-// since.
+// again comes before the app is told once more, which must not replace what was asked for since.
 func (w *youtubeWait) again() error {
 	if w.turn.passed() {
 		return errYTAnother
@@ -251,14 +250,14 @@ func linkError(err error) (most time.Duration, why error) {
 	return unreachedWait, youtubeError{fmt.Sprintf("can't reach YouTube to tell the TV what to play (%v); is this computer online?", err)}
 }
 
-// youtubeTurn is the last video that was asked for on a TV, by any Rimokon on this computer: in the
-// terminal, on the phone page, by an agent. While the TV asks who's watching several may wait, each
-// telling the app its own video again and again. An older one gives way to the last. The note of that stays
+// youtubeTurn is the last video or search that was asked for on a TV, by any Rimokon on this computer: in
+// the terminal, on the phone page, by an agent. While the TV asks who's watching several videos may wait,
+// each telling the app its own again and again. An older one gives way to the last. The note of that stays
 // when its command has ended, as the older one may look only then, and would put its video over it.
 type youtubeTurn struct{ note, id string }
 
-// takeYoutubeTurn is the turn of a video that's asked for now. Without a folder for the note it has
-// nobody to give way to.
+// takeYoutubeTurn is the turn of what's asked for now. Without a folder for the note it has nobody to
+// give way to.
 func takeYoutubeTurn(host string) youtubeTurn {
 	dir, err := runtime.Dir("rimokon-lg")
 	if err != nil {
@@ -280,7 +279,7 @@ func takeYoutubeTurn(host string) youtubeTurn {
 	return t
 }
 
-// passed says whether another video was asked for since.
+// passed says whether something else was asked for since.
 func (t youtubeTurn) passed() bool {
 	if t.note == "" {
 		return false
