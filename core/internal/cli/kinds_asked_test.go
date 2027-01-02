@@ -129,7 +129,7 @@ func TestHowEachKindTakesAMessage(t *testing.T) {
 	}
 	for kind, says := range map[string]string{"cec": "an HDMI-CEC TV can't receive a message video", "roku": "Roku can't receive a message video"} {
 		setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+kind+"'\nhost = '127.0.0.9'\n")
-		if code, _, errs, _ := runBeam(t, "message", "hello"); code != 1 || !strings.Contains(errs, says) {
+		if code, _, errs, _ := runBeam(t, "message", "hello"); code != 2 || !strings.Contains(errs, says) {
 			t.Errorf("%s: exit %d, %q", kind, code, errs)
 		}
 	}

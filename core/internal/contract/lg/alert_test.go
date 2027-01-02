@@ -263,15 +263,17 @@ func TestAlertLateHelpDoesNotContactTV(t *testing.T) {
 	}
 }
 
+// A scene with a TV's name goes first. It takes no words, so a message for the TV doesn't run it.
 func TestAlertPreservesScenePrecedence(t *testing.T) {
 	h := newTV(t)
 	h.scene("living", "key HOME\n")
-	h.Beam("living", "alert", "Private example").Want(0, "> beam key HOME\n", "")
-	if got := h.state(); len(got.Alerts) != 0 || len(got.Keys) != 1 || got.Keys[0] != "HOME" {
-		t.Fatalf("scene precedence changed: keys=%v alerts=%d", got.Keys, len(got.Alerts))
+	h.Beam("living", "alert", "Private example").Want(2, "",
+		"beam: the scene 'living' takes no words after its name; for the TV: rimokon -t living alert\n")
+	if got := h.state(); len(got.Alerts) != 0 || len(got.Keys) != 0 {
+		t.Fatalf("the mistake reached the TV: keys=%v alerts=%d", got.Keys, len(got.Alerts))
 	}
 	h.Beam("-t", "living", "alert", "Private example").Want(0, "", "")
-	if got := h.state(); len(got.Alerts) != 1 || len(got.Keys) != 1 {
+	if got := h.state(); len(got.Alerts) != 1 || len(got.Keys) != 0 {
 		t.Fatal("explicit alert target ran a scene")
 	}
 }

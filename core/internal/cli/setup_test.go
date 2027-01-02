@@ -87,8 +87,8 @@ func TestSetup(t *testing.T) {
 		{"two TVs", box, nil, []discover.Device{tv, {IP: "192.0.2.14", Kind: "chromecast", Name: "Den TV"}}, 1, box, "  2) Den TV — 192.0.2.14  (Google Cast: casting, volume)\n", "rimokon: found 2 TVs; pick one: rimokon setup <ip>\n"},
 		{"nothing", box, nil, nil, 1, box, "", "rimokon: no TV found. "},
 		{"nothing there", box, []string{"192.0.2.8"}, []discover.Device{tv}, 1, box, "", "rimokon: 192.0.2.8 didn't answer as a TV or speaker."},
-		{"an odd address", "", []string{"\x1b[2J$(id)"}, nil, 1, "", "", "rimokon: '[2J$(id)' isn't an address"},
-		{"a name", box, []string{"tv.local"}, []discover.Device{tv}, 1, box, "", "rimokon: 'tv.local' isn't an address"},
+		{"an odd address", "", []string{"\x1b[2J$(id)"}, nil, 2, "", "", "rimokon: '[2J$(id)' isn't an address"},
+		{"a name", box, []string{"tv.local"}, []discover.Device{tv}, 2, box, "", "rimokon: 'tv.local' isn't an address"},
 		{"spaces", "", []string{" 192.0.2.9 "}, []discover.Device{tv}, 0, "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '192.0.2.9'\n", "", ""},
 		{"help", box, []string{"--help"}, []discover.Device{tv}, 0, box, setupHelp, ""},
 	} {
