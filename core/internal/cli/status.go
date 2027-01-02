@@ -98,7 +98,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		if secs := int(p.Position / time.Second); secs >= 0 {
 			position = py.Number(strconv.Itoa(secs))
 		}
-		playing = py.NewObject().Set("app", app).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
+		playing = py.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
 			Set("state", oneLine(p.State)).Set("position", position).Set("duration", nil)
 	}
 	t := py.NewObject().
@@ -171,6 +171,10 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		speaker.Set("volume_db", db).Set("volume_minimum", minimum).Set("reachable", power != "").
 			Set("power", power).Set("input", input).Set("sound_mode", mode)
 	}
+	if hasSpeaker {
+		speaker.Set("kind_name", speakerBrand(spk.Kind)).Set("can_level", !device.AboutSpeaker(spk.Kind).NativeDB).
+			Set("can_group", len(groupMates(spk, c.settings)) > 0)
+	}
 	setNext(speaker, "speaker", speakerID)
 	tvs := []any{}
 	names, all := config.TVs(c.settings)
@@ -194,11 +198,14 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	for _, n := range snames {
 		d := sall[n]
 		speakers = append(speakers, py.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
-			Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
+			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
 	}
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
 		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
+	if now := castNow(ctx); now != nil {
+		out.Set("cast", now)
+	}
 	// The bar polls this too. Do not ask the TV for its app list on
 	// every poll. Reuse what apps --json last learnt, if available.
 	if names := config.ShowNames(c.settings); len(names) > 0 && tv != nil && c.tv != "" && about.OpensApps {
@@ -217,6 +224,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 			if speakerDevice != nil {
 				report.Target = remotecontrol.SpeakerTarget(speakerDevice)
 				report.Speaker = remotecontrol.ObserveSpeaker(speakerDevice, st)
+				report.Mates = len(groupMates(spk, c.settings)) > 0
 			}
 		} else if c.drv != nil {
 			info := c.drv.Info()
@@ -258,6 +266,9 @@ func (c *command) savedTV() string {
 func (c *command) isPlainTV() bool {
 	return c.tv != "" && c.tv == c.savedTV() && config.OtherAddress(or(c.kind, config.DefaultKind)) == "" && demomode.Active() == nil
 }
+
+// speakerBrand is what to call a kind of speaker on a button: for one Rimokon has no driver for, the word in the settings.
+func speakerBrand(kind string) string { return or(device.AboutSpeaker(kind).Brand, kind) }
 
 // controlsHost is the address the TV is expected at. A TV saved by a name is wherever that name led the
 // connection, unless an address given for this command (LGTV_HOST) took its place.

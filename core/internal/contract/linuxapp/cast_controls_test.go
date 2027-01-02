@@ -21,6 +21,7 @@ type looked struct {
 	Texts, Buttons  []string
 	Rights          []string // the texts that stand at the right
 	Tips            []string // of the buttons, as many: one without words has only that
+	Chosen, Off     []string // the buttons that stand out as chosen, and those that take no press now
 	Switches, Boxes int
 	Bars            []float64
 	Typing          bool // a box has the keyboard
@@ -113,13 +114,18 @@ func (s *smoke) withLook() {
       win.width = win.minimumWidth
       win.height = win.minimumHeight
     }
+    function testLower(by: int): void {
+      let win = remoteLoader.item.contentItem.Window.window
+      win.minimumHeight = win.minimumHeight - by
+      win.height = win.minimumHeight
+    }
     function testLook(surface: string): string {
       let isKey = function(item) { return item.glyph !== undefined && item.keyName !== undefined && item.size !== undefined }
       let shape = function(item, round) {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
+      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
         if (item.primed !== undefined && item.travelled !== undefined) found.pad = shape(item, item)
@@ -131,7 +137,11 @@ func (s *smoke) withLook() {
         if (item.knobSize !== undefined) found.bars.push(item.maximum)
         else if (item.checked !== undefined && item.toggled !== undefined) found.switches++
         else if (item.placeholderText !== undefined) { found.boxes++; if (item.focus) found.typing = true }
-        else if (item.iconText !== undefined) { found.buttons.push(item.text || ""); found.tips.push(item.tooltipText || "") }
+        else if (item.iconText !== undefined) {
+          found.buttons.push(item.text || ""); found.tips.push(item.tooltipText || "")
+          if (item.selected) found.chosen.push(item.text || "")
+          if (!item.enabled) found.off.push(item.text || "")
+        }
         else if (isKey(item)) found.keys.push(shape(item, children.find(c => c.radius !== undefined)))
         else if (item.radius !== undefined && children.some(row => Array.from(row.children).some(isKey))) found.groups.push(shape(item, item))
         else if (typeof item.text === "string" && item.font !== undefined) {
@@ -154,6 +164,13 @@ func (s *smoke) withLook() {
       named.forEach(item => item.clicked())
       return named.length
     }
+    // A speaker in the group: the picker has one by that name too
+    function testPressAlong(words: string): int {
+      let named = testAll("remote").filter(item => item.iconText !== undefined && item.text === words && item.modelData && item.modelData.can_join !== undefined)
+      named.forEach(item => item.clicked())
+      return named.length
+    }
+    function testCloseCaster(): void { app.casterOpen = false }
     function testRefreshApps(): void { media.refreshApps(true) }
     function testAsk(): void { media.refresh() }
     function testFound(results: string): void {

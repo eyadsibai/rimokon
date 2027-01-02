@@ -55,7 +55,7 @@ func (p *pipe) followPlaying(ctx context.Context, started chan<- *playWatch) {
 // tell says what plays now, if it changed, with p.mu held.
 func (w *playWatch) tell() {
 	cur := w.now
-	if cur != nil && cur.State == "playing" {
+	if cur != nil && cur.State == "playing" && cur.Position > device.NoPlace {
 		c := *cur
 		c.Position = (c.Position + time.Since(w.at)).Truncate(time.Second)
 		cur = &c

@@ -44,12 +44,13 @@ FloatingWindow {
   readonly property int remoteGap: Style.space(!speakerMode && height < tvHeight ? 4 : 10)
   readonly property int noLimit: 16777215
   // What a speaker's controls need: the most of it since the remote went to one, so a speaker that
-  // stops answering, say, doesn't move the window. The question and the keys come and go
+  // stops answering, say, doesn't move the window. The question, who plays along and the keys come and go
   property int speakerNeeds: 0
   readonly property int promptNeeds: switchPrompt.visible ? Math.ceil(switchPrompt.implicitHeight + card.spacing) : 0
-  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins) - promptNeeds
+  readonly property int groupNeeds: group.visible ? Math.ceil(group.implicitHeight + card.spacing) : 0
+  readonly property int cardNeeds: Math.ceil(card.implicitHeight + 2 * card.anchors.margins) - promptNeeds - groupNeeds
   readonly property int keysNeed: helpShown ? Math.ceil(help.needs) : 0
-  readonly property int speakerHeight: Math.max(speakerNeeds + promptNeeds, cardNeeds + promptNeeds, keysNeed)
+  readonly property int speakerHeight: Math.max(Math.max(speakerNeeds, cardNeeds) + promptNeeds + groupNeeds, keysNeed)
   readonly property bool speakerSaid: svc.speakerSaid
   property var asked: []        // the heights that are ours
   property bool sizeDue: true   // to be done after the next frame, when the controls have their places
@@ -243,7 +244,7 @@ FloatingWindow {
     return out
   }
 
-  readonly property string volumeGlyph: svc.muted ? "󰝟" : (svc.volume < 34 ? "󰕿" : (svc.volume < 67 ? "󰖀" : "󰕾"))
+  readonly property string volumeGlyph: svc.muted ? "󰝟" : !svc.volumeKnown ? "󰕾" : (svc.volume < 34 ? "󰕿" : (svc.volume < 67 ? "󰖀" : "󰕾"))
 
   function send(line) { endHold(); write(line) }
   function write(line) {
@@ -318,7 +319,7 @@ FloatingWindow {
   // is YouTube's alone.
   property var playing: null
   readonly property string playState: playing ? playing.state : ""
-  readonly property int playPosition: playing ? playing.position : 0
+  readonly property int playPosition: playing ? playing.position || 0 : 0
   readonly property int playDuration: playing ? playing.duration : 0
   property int seekPreview: -1    // where the playbar is being dragged to
   function hearPlaying(now) {
@@ -536,7 +537,7 @@ FloatingWindow {
             step: 2
             integer: true
             value: win.svc.volume
-            opacity: win.svc.muted ? 0.5 : 1.0
+            opacity: win.svc.muted || !win.svc.volumeKnown ? 0.5 : 1.0
             onReleased: function(v) { win.svc.setVolume(v) }
             onRightClicked: win.svc.toggleMute()
             HoverHandler { id: volumeHover }
@@ -546,23 +547,41 @@ FloatingWindow {
               fontFamily: win.fontFamily
             }
           }
-          // No level to show (HDMI-CEC without an audio system): the keys below step it
+          // No level to set: a receiver is stepped here, and a TV by the keys below
+          IconButton {
+            visible: !win.svc.volumeLevel && win.svc.hasSonos
+            iconText: "󰝞"
+            tooltipText: strings.t("remote.volumeDown")
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            Layout.alignment: Qt.AlignVCenter
+            onClicked: win.svc.nudgeVolume(-1)
+          }
+          IconButton {
+            visible: !win.svc.volumeLevel && win.svc.hasSonos
+            iconText: "󰝝"
+            tooltipText: strings.t("remote.volumeUp")
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            Layout.alignment: Qt.AlignVCenter
+            onClicked: win.svc.nudgeVolume(1)
+          }
           Item { visible: !win.svc.volumeLevel; Layout.fillWidth: true }
           Text {
             textFormat: Text.PlainText
-            text: win.svc.volumeReachable && win.svc.volumeLevel ? I18n.formatNumber(win.svc.volume) : "—"
+            text: win.svc.volumeText
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
             horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: Style.space(26)
+            Layout.preferredWidth: Math.max(Style.space(26), implicitWidth)
             Layout.alignment: Qt.AlignVCenter
           }
         }
 
-        // ---- a speaker's playback, where it takes that (a Sonos) ----
+        // ---- a speaker's playback, where it takes that, and who plays along, where its kind has that ----
         RowLayout {
-          visible: win.svc.canPlayPause
+          visible: win.svc.canPlayPause || win.svc.canGroup
           Layout.fillWidth: true
           Layout.maximumWidth: card.most
           Layout.alignment: Qt.AlignHCenter
@@ -570,6 +589,7 @@ FloatingWindow {
           Button {
             visible: win.svc.canPlay
             Layout.fillWidth: true
+            Layout.preferredWidth: 1
             text: strings.t("service.play")
             iconText: "󰐊"
             bordered: true
@@ -580,6 +600,7 @@ FloatingWindow {
           Button {
             visible: win.svc.canPause
             Layout.fillWidth: true
+            Layout.preferredWidth: 1
             text: strings.t("service.pause")
             iconText: "󰏤"
             bordered: true
@@ -587,6 +608,25 @@ FloatingWindow {
             fontFamily: win.fontFamily
             onClicked: win.svc.speakerPlay(false)
           }
+          Button {
+            visible: win.svc.canGroup
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            text: strings.t("remote.group")
+            iconText: "󰴸"
+            selected: group.visible
+            bordered: true
+            foreground: win.foreground
+            fontFamily: win.fontFamily
+            onClicked: win.svc.toggleGroup()
+          }
+        }
+        RemoteGroup {
+          id: group
+          remote: win
+          Layout.fillWidth: true
+          Layout.maximumWidth: card.most
+          Layout.alignment: Qt.AlignHCenter
         }
         Item { visible: win.speakerMode; Layout.fillHeight: true; Layout.verticalStretchFactor: 0 }
 

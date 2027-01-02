@@ -22,7 +22,8 @@ func (w *remote) tv(id, backend string) {
 
 func TestTheCommandEachRuns(t *testing.T) {
 	w := running(t)
-	w.answer(object{"beam status --json --remote-controls": plus(tvStatus("living", "samsung"), object{"tvs": []any{}, "scenes": []any{}})})
+	w.answer(object{"beam status --json --remote-controls": plus(tvStatus("living", "samsung"), object{"tvs": []any{}, "scenes": []any{}}),
+		"cast status --json": object{"state": "playing", "index": 0, "queue": []object{{"title": "One", "src": "/v/1"}, {"title": "Two", "src": "/v/2"}}}})
 	w.scene("movie")
 	w.statusWithApps()
 	for i, tc := range []struct {
@@ -43,6 +44,9 @@ func TestTheCommandEachRuns(t *testing.T) {
 		{"scene", object{"name": "movie"}, "beam movie", ""},
 		{"cast", object{"cmd": "next"}, "cast next", ""},
 		{"cast", object{"cmd": "resync"}, "cast resync", ""},
+		{"cast", object{"cmd": "back"}, "cast seek -10", ""},
+		{"cast", object{"cmd": "forward"}, "cast seek +10", ""},
+		{"cast", object{"cmd": "jump", "n": 2, "src": "/v/2"}, "cast jump 2", ""},
 		{"use", object{"tv": "bedroom"}, "beam use bedroom", ""},
 
 		{"youtube", object{"id": "dQw4w9WgXcQ"}, "beam tv youtube --stdin", "dQw4w9WgXcQ\n"},
@@ -97,7 +101,9 @@ func TestWhatIsRefusedRunsNothing(t *testing.T) {
 		{"link", object{"url": "file:///etc/passwd"}}, {"link", object{"url": "https://a b"}}, {"link", object{"url": "-x"}},
 		{"link", object{"url": "https://a/" + strings.Repeat("x", 2000)}}, {"link", object{}}, {"link", object{"url": "https://a/", "all": 1}},
 		{"link", object{"url": "https://a/", "all": true, "tv": "bedroom"}}, {"cast", object{"cmd": "play"}}, {"cast", object{"cmd": "quit"}},
-		{"cast", object{"cmd": 1}}, {"scene", object{"name": "setup"}}, {"scene", object{"name": "doctor"}}, {"scene", object{"name": "off"}},
+		{"cast", object{"cmd": 1}}, {"cast", object{"cmd": "seek"}},
+		{"cast", object{"cmd": "jump"}}, {"cast", object{"cmd": "jump", "n": 1}}, {"cast", object{"cmd": "jump", "n": 0, "src": "s3cret"}},
+		{"cast", object{"cmd": "jump", "n": "1", "src": "s3cret"}}, {"scene", object{"name": "setup"}}, {"scene", object{"name": "doctor"}}, {"scene", object{"name": "off"}},
 		{"scene", object{"name": "../scenes/off"}}, {"scene", object{"name": "movie"}}, {"scene", object{"name": "-t"}}, {"scene", object{}},
 		{"use", object{"tv": "garage"}}, {"use", object{"tv": "-t"}}, {"use", object{"tv": "liv"}}, {"use", object{}},
 		{"move", object{"from": "living"}}, {"move", object{"to": "bedroom"}}, {"move", object{"from": "living", "to": "bed"}},
@@ -202,6 +208,39 @@ func TestKeysAndTextGoThroughOnePipe(t *testing.T) {
 	w.api("key", object{"key": "up"})
 	w.Until("the key", func() bool { return lastLine() == "key UP\n" })
 	equals(t, w.count("beam", "tv", "pipe"), 3)
+}
+
+// What YouTube plays on an LG is said by its open connection, and not by its status (#264). That one
+// connection is for the keys too, whatever number of times a page asks how the TV is.
+func TestTheVideoOnAnLG(t *testing.T) {
+	w := running(t)
+	w.File("stand-in/pipe-says", `{"ready": true}
+{"app": "youtube.leanback.v4", "grid": ""}
+{"playing": {"app": "YouTube", "id": "f1", "title": "Ferries", "channel": "Boats", "state": "paused", "position": 61, "duration": 300}}
+`, 0o600)
+	on := func(app, mode string) {
+		w.answer(object{"beam status --json --remote-controls": object{"tv": object{"id": "living", "backend": "lg", "on": true, "app": app},
+			"contextual": object{"mode": mode, "target": "living", "route": "tv", "controls": []any{}}}})
+	}
+	title := func() any {
+		playing, _ := w.status()["tv"].(object)["playing"].(object)
+		return playing["title"]
+	}
+	on("com.webos.app.hdmi1", "hdmi")
+	equals(t, title(), nil)
+	equals(t, w.count("beam", "tv", "pipe"), 0)
+	on("youtube.leanback.v4", "youtube")
+	w.Until("the video", func() bool { return title() == "Ferries" })
+	w.api("key", object{"key": "up"})
+	w.Until("the key", func() bool { return slices.Equal(w.piped(), []string{"key UP\n"}) })
+	equals(t, title(), "Ferries")
+	w.accepted("video", object{"by": 10, "id": "f1"})
+	w.accepted("video", object{"by": -10, "id": "f1"})
+	equals(t, w.api("video", object{"by": 10, "id": "b2"})["error"], "That video isn't on any more")
+	w.Until("the jumps", func() bool { return slices.Equal(w.piped(), []string{"key UP\n", "seek 71\n", "seek 61\n"}) })
+	on("com.webos.app.hdmi1", "hdmi")
+	equals(t, title(), nil)
+	equals(t, w.count("beam", "tv", "pipe"), 1)
 }
 
 func TestAKeyTheTVDidntTakeIsToldSo(t *testing.T) {

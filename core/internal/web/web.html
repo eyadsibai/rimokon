@@ -58,12 +58,17 @@ header{display:flex;align-items:center;gap:12px}
 #power:active{background:var(--strong);color:var(--on-strong)}
 .now{background:var(--pad);border-radius:26px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .now .top{display:flex;justify-content:space-between;gap:12px}
+.now .how{font-size:.95rem}
 .now b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .now.failed{box-shadow:inset 0 0 0 2px var(--power)}
 .now .why{margin:0;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
 .now .each{display:grid;gap:4px;text-align:start;overflow-wrap:anywhere}
 .now .time{flex:none;font-variant-numeric:tabular-nums}
-.bar{height:10px;border-radius:5px;background:var(--key);overflow:hidden}
+/* Ten seconds back and forward stand at the two ends of the bar */
+.jumps{display:flex;align-items:center;gap:12px}
+.jumps .round{width:48px;height:48px}
+.jumps svg{width:30px;height:30px;stroke-width:2}
+.bar{flex:1;height:10px;border-radius:5px;background:var(--key);overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:5px}
 .transport{display:flex;justify-content:center;gap:12px}
 .transport .round{width:48px;height:48px}
@@ -93,6 +98,9 @@ header{display:flex;align-items:center;gap:12px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-6px -18px;padding:6px 18px}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mates{flex-wrap:wrap}
+#mates button{max-width:100%}
+#others{text-align:start}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .row button{display:grid;place-items:center;min-width:0;padding:0}
 .row button:last-child:nth-child(5){grid-column:1/-1;grid-row:2}
@@ -109,7 +117,11 @@ header{display:flex;align-items:center;gap:12px}
 .results{display:grid;gap:8px;max-height:330px;overflow-y:auto}
 .results button{display:grid;grid-template-columns:96px minmax(0,1fr);gap:10px;text-align:start;padding:8px;border-radius:18px;min-height:0;align-items:center}
 .results img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--pad)}
-.results b{font-weight:800;font-size:.92rem;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.queue{display:grid;gap:6px;max-height:330px;overflow-y:auto}
+.queue button{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;text-align:start;padding:8px 14px;border-radius:18px}
+.queue span{font-weight:500;font-size:.92rem;font-variant-numeric:tabular-nums}
+.queue [aria-current]{background:var(--strong);color:var(--on-strong)}
+.results b,.queue b{font-weight:800;font-size:.92rem;line-height:1.3;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .results span{font-weight:500;font-size:.85rem}
 #toast{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:92vw;
   background:#3a1238;color:#f3faf5;border:2px solid var(--power);padding:12px 18px;border-radius:24px;font-size:.95rem}
@@ -117,6 +129,7 @@ header{display:flex;align-items:center;gap:12px}
 .now .muted{color:var(--ink)}
 .sleep{display:flex;align-items:center;gap:10px;margin:0}
 .sleep button{min-height:44px}
+#demo-state{min-height:2.8em}
 </style>
 </head>
 <body>
@@ -141,6 +154,9 @@ header{display:flex;align-items:center;gap:12px}
   <symbol id="i-rew" viewBox="0 0 24 24"><path d="M11 7v10l-7-5zM20 7v10l-7-5z" fill="currentColor"/></symbol>
   <symbol id="i-ff" viewBox="0 0 24 24"><path d="M13 7v10l7-5zM4 7v10l7-5z" fill="currentColor"/></symbol>
   <symbol id="i-sync" viewBox="0 0 24 24"><path d="M19 6v5h-5M19 11a7.5 7.5 0 1 0 .5 4"/></symbol>
+  <symbol id="i-queue" viewBox="0 0 24 24"><path d="M4 6.5h16M4 12h7.5M4 17.5h7.5"/><path d="M15.5 11.5v7l5-3.5z" fill="currentColor"/></symbol>
+  <symbol id="i-backten" viewBox="0 0 30 30"><path d="M8 6.8a11 11 0 1 1-3.7 5.6M8.3 2v5.2h5.2M10.8 13.6l2-1.3v7.4"/><ellipse cx="18" cy="16" rx="2.4" ry="3.7"/></symbol>
+  <symbol id="i-forwardten" viewBox="0 0 30 30"><path d="M22 6.8a11 11 0 1 0 3.7 5.6M21.7 2v5.2h-5.2M10.8 13.6l2-1.3v7.4"/><ellipse cx="18" cy="16" rx="2.4" ry="3.7"/></symbol>
 </svg>
 <main>
   <header>
@@ -156,29 +172,6 @@ header{display:flex;align-items:center;gap:12px}
     <span class="label">Demo · simulated devices</span>
     <p id="demo-state" role="status">Waiting for simulated devices…</p>
     <button type="button" id="demo-sample">Play sample</button>
-  </section>
-
-  <p class="sleep" id="sleep" hidden><span id="sleep-text"></span>
-    <button type="button" id="sleep-cancel">Cancel</button></p>
-  <p class="sleep" id="next" hidden></p>
-
-  <section class="now" id="now" hidden aria-label="Casting">
-    <span class="label" id="now-state">Casting</span>
-    <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
-    <p class="why" id="now-why" role="status" dir="auto" hidden></p>
-    <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
-    <div class="transport">
-      <button type="button" class="round" data-cast="prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
-      <button type="button" class="round on" data-cast="toggle" id="now-toggle" aria-label="Pause"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
-      <button type="button" class="round" data-cast="next" aria-label="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
-      <button type="button" class="round" data-cast="stop" aria-label="Stop"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
-      <button type="button" class="round" data-cast="resync" hidden aria-label="Line the TVs up again"><svg aria-hidden="true"><use href="#i-sync"/></svg></button>
-    </div>
-    <div class="muted" id="now-group" hidden></div>
-  </section>
-
-  <section class="group pick" id="move-card" hidden>
-    <select id="move" aria-label="Move to another TV"></select>
   </section>
 
   <section class="ring" id="ring" aria-label="Remote">
@@ -208,13 +201,58 @@ header{display:flex;align-items:center;gap:12px}
     </div>
   </section>
 
+  <section class="row" id="playback" aria-label="Playback on the TV" hidden></section>
+  <div id="inputs" class="chips" role="group" aria-label="TV inputs" hidden></div>
+  <section class="group" id="group" aria-labelledby="group-label" hidden>
+    <span class="label" id="group-label" dir="auto"></span>
+    <div class="chips" id="mates"></div>
+    <p class="muted" id="others" dir="auto" hidden></p>
+  </section>
+
+  <!-- What comes and goes stands after the keys: it moves none of them -->
+  <section class="now" id="video" hidden aria-label="On the TV">
+    <div class="how"><span class="label" id="video-state"></span><span id="video-more"> · <bdi id="video-by"></bdi></span></div>
+    <div class="top"><b id="video-title" dir="auto"></b><span class="time" id="video-time"></span></div>
+    <div class="jumps" id="video-bar-box">
+      <button type="button" class="round" id="video-back" data-jump="-10" hidden aria-label="Back 10 seconds"><svg aria-hidden="true"><use href="#i-backten"/></svg></button>
+      <div class="bar"><i id="video-bar"></i></div>
+      <button type="button" class="round" id="video-forward" data-jump="10" hidden aria-label="Forward 10 seconds"><svg aria-hidden="true"><use href="#i-forwardten"/></svg></button>
+    </div>
+  </section>
+
+  <section class="now" id="now" hidden aria-label="Casting">
+    <div class="how"><span class="label" id="now-state">Casting</span><span id="now-more"></span></div>
+    <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
+    <p class="why" id="now-why" role="status" dir="auto" hidden></p>
+    <div class="jumps">
+      <button type="button" class="round" data-cast="back" hidden aria-label="Back 10 seconds"><svg aria-hidden="true"><use href="#i-backten"/></svg></button>
+      <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
+      <button type="button" class="round" data-cast="forward" hidden aria-label="Forward 10 seconds"><svg aria-hidden="true"><use href="#i-forwardten"/></svg></button>
+    </div>
+    <div class="transport">
+      <button type="button" class="round" data-cast="prev" aria-label="Previous"><svg aria-hidden="true"><use href="#i-prev"/></svg></button>
+      <button type="button" class="round on" data-cast="toggle" id="now-toggle" aria-label="Pause"><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
+      <button type="button" class="round" data-cast="next" aria-label="Next"><svg aria-hidden="true"><use href="#i-next"/></svg></button>
+      <button type="button" class="round" data-cast="stop" aria-label="Stop"><svg aria-hidden="true"><use href="#i-stop"/></svg></button>
+      <button type="button" class="round" data-cast="resync" hidden aria-label="Line the TVs up again"><svg aria-hidden="true"><use href="#i-sync"/></svg></button>
+      <button type="button" class="round" id="now-queue" hidden aria-label="Queue" aria-controls="queue"><svg aria-hidden="true"><use href="#i-queue"/></svg></button>
+    </div>
+    <div class="queue" id="queue" role="group" aria-label="Queue" hidden></div>
+    <div class="muted" id="now-group" hidden></div>
+  </section>
+
+  <section class="group pick" id="move-card" hidden>
+    <select id="move" aria-label="Move to another TV"></select>
+  </section>
+
+  <p class="sleep" id="sleep" hidden><span id="sleep-text"></span>
+    <button type="button" id="sleep-cancel">Cancel</button></p>
+  <p class="sleep" id="next" hidden></p>
+
   <section class="group" id="scenes-card" hidden aria-label="Scenes">
     <span class="label">Scenes</span>
     <div class="chips" id="scenes"></div>
   </section>
-
-  <section class="row" id="playback" aria-label="Playback on the TV" hidden></section>
-  <div id="inputs" class="chips" role="group" aria-label="TV inputs" hidden></div>
 
   <section class="group" id="apps-card" aria-label="Apps">
     <span class="label">Apps</span>
@@ -460,6 +498,25 @@ function rebuild(id, items, key, make) {
   $(id).replaceChildren(...items.map(make));
 }
 
+// ---- what plays on the TV by its own word, such as a YouTube video: its title and where it is
+// Not while an input shows, nor while it's the cast itself, which has its own card.
+const plays = { playing: "Playing", paused: "Paused", buffering: "Loading", ad: "Ad" };
+function showVideo(s, strip) {
+  const tv = s.tv || {}, p = tv.playing, c = s.cast || {};
+  const cast = ["playing", "paused"].includes(c.state) && !c.waiting && (!c.tv || c.tv === tv.id);
+  $("video").hidden = !p || !plays[p.state] || cast || strip.mode === "hdmi";
+  if ($("video").hidden) return;
+  const ad = p.state === "ad", length = !ad && p.duration || 0;  // (an ad's place isn't the video's)
+  $("video-state").textContent = plays[p.state];
+  $("video-by").textContent = p.channel || "";
+  $("video-more").hidden = ad || !p.channel;
+  $("video-title").textContent = p.title || (p.app === tv.app ? tv.app_name : p.app) || "";
+  $("video-time").textContent = length ? `${clock(p.position)} / ${clock(length)}` : ad || !p.position ? "" : clock(p.position);
+  $("video-bar-box").hidden = !length;
+  $("video-bar").style.width = length ? `${Math.min(100, 100 * p.position / length)}%` : "0";
+  for (const id of ["video-back", "video-forward"]) $(id).hidden = tv.can_jump !== true;
+}
+
 // ---- the cast
 // A cast that failed stays, with why, until the next one starts. What the caster says can hold a
 // service's own words: it goes in as text only, and only when it changes, or a screen reader would
@@ -472,6 +529,9 @@ function showCast(c, here) {
   $("now").classList.toggle("failed", failed);
   $("now-state").textContent = (failed ? "Couldn't play" : paused ? "Paused" : "Casting") +
     (c.tv && here && c.tv !== here ? " on " + c.tv.replace(/_/g, " ") : "");
+  // Which of the queue it is, and that there are subtitles, in the apps' words
+  const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
+  $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
   $("now-title").textContent = c.title || "";
   const why = c.message || "";
   $("now-why").hidden = !why;
@@ -485,11 +545,14 @@ function showCast(c, here) {
   // A broadcast: each TV and what it's doing, one to a line when one of them says more
   const group = c.group || [];
   $("now-group").hidden = group.length === 0;
-  // Nothing's left to stop or line up in a broadcast that failed, and it has one video only
+  // Nothing's left to stop or line up in a broadcast that failed, and it has one video only. In a radio
+  // station, and in a video that only waits to start, there's no place to jump to.
+  const jumps = casting && !c.waiting && !c.live;
   for (const b of $("now").querySelectorAll("[data-cast]")) {
     const how = b.dataset.cast;
     b.disabled = false;   // showPages greys them
-    b.hidden = how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
+    b.hidden = how === "back" || how === "forward" ? !jumps :
+      how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
   }
   const lines = group.some((t) => t.message) ? group.map((t) => [`${t.name} ${t.state}`, t.message || ""]) :
     [[group.map((t) => `${t.name} ${t.state}`).join(" · "), ""]];
@@ -499,13 +562,38 @@ function showCast(c, here) {
     if (message) line.append(el("span", { dir: "auto" }, message));
     return line;
   });
+  showQueue({ rows: group.length ? [] : queue, at: c.index, on: casting });
 }
+
+// The queue, which a button opens. A tap plays that video, unless it's the one that's on. The server
+// gets its address too: the queue may have changed since.
+const queued = { open: false, rows: [], at: 0, on: false };
+function showQueue(now) {
+  const { open, rows, at } = Object.assign(queued, now);
+  $("now-queue").hidden = rows.length < 2;
+  $("now-queue").setAttribute("aria-expanded", String(open));
+  $("queue").hidden = rows.length < 2 || !open;
+  if ($("queue").hidden) return;
+  rebuild("queue", rows, (v) => [v.title, v.src, v.duration], (v, i) => {
+    const row = el("button", { type: "button" });
+    row.append(el("span", {}, String(i + 1)), el("b", { dir: "auto" }, v.title), el("span", {}, v.duration ? clock(v.duration) : ""));
+    row.addEventListener("click", () => { if (i !== queued.at || !queued.on) act("cast", { cmd: "jump", n: i + 1, src: v.src }); });
+    return row;
+  });
+  [...$("queue").children].forEach((row, i) => i === at ? row.setAttribute("aria-current", "true") : row.removeAttribute("aria-current"));
+}
+$("now-queue").addEventListener("click", () => {
+  showQueue({ open: !queued.open });
+  const list = $("queue"), row = list.children[queued.at];
+  if (queued.open && row) list.scrollTop = row.offsetTop - list.offsetTop - row.offsetHeight;   // what's on, with the one before it
+});
 
 // The pages of a presentation (rimokon present), in the same card: the arrows turn them.
 function showPages(p) {
   $("now").hidden = false;
   $("now").classList.toggle("failed", false);
   $("now-state").textContent = "Presenting";
+  $("now-more").textContent = "";
   $("now-title").textContent = `Page ${p.page} of ${p.pages}`;
   for (const id of ["now-why", "now-time"]) $(id).hidden = true;
   $("now-bar-box").hidden = false;
@@ -519,6 +607,7 @@ function showPages(p) {
     b.hidden = !["prev", "next", "stop"].includes(how);
     b.disabled = how === "prev" && p.page === 1 || how === "next" && p.page === p.pages;
   }
+  showQueue({ rows: [] });
 }
 
 // ---- end of the cast
@@ -557,7 +646,7 @@ let switches = 0;  // another TV picked: an answer about the one before is dropp
 // this exact source carry its stamp. A refresh of the same source keeps them.
 const transport = ["rew", "play", "pause", "ff"];
 const labels = { rew: "Rewind", play: "Play", pause: "Pause", ff: "Fast forward",
-  inputs: "Inputs", search_youtube: "Search YouTube" };
+  inputs: "Inputs", search_youtube: "Search YouTube", group: "Group" };
 
 async function listInputs(source) {
   const asked = switches;
@@ -573,15 +662,44 @@ async function listInputs(source) {
   if (!rows.length) toast("The TV listed no inputs");
 }
 
+// ---- who plays along with the speaker: by the speakers' own word, also after each change
+async function askGroup(source, change = {}) {
+  const chips = [...$("mates").querySelectorAll("button")];
+  for (const b of chips) b.disabled = true;  // a change takes some seconds, and a second tap would undo it
+  const j = await act("group", { source, ...change }, false);
+  for (const b of chips) b.disabled = false;
+  if (source !== state?.contextual?.source) return;
+  if (j) showGroup(source, j.data);
+  else if (Object.keys(change).length) askGroup(source);  // part of it may have been done
+}
+function showGroup(source, { speakers, others }) {
+  const here = plain(state.speaker.id), there = speakers.filter((s) => s.can_join);
+  const chips = there.map((s) => ({ text: plain(s.id), on: s.with, change: { id: s.id, with: !s.with } }));
+  if (others.length || there.some((s) => s.with)) chips.push({ text: `Take ${here} out of the group`, change: { leave: true } });
+  $("group-label").textContent = `Play along with ${here}`;
+  rebuild("mates", chips, (c) => [source, c], (c) => {
+    const b = el("button", { type: "button", dir: "auto", className: c.on ? "on" : "" }, c.text);
+    if (c.on !== undefined) b.setAttribute("aria-pressed", String(c.on));
+    b.addEventListener("click", () => askGroup(source, c.change));
+    return b;
+  });
+  $("others").textContent = `Also playing along: ${others.join(", ")}`;
+  $("others").hidden = !others.length;
+  $("group").hidden = !chips.length;
+  if (!chips.length) toast("No other speaker is there to play along");
+}
+// ---- end of who plays along
+
 function playbackButton(item) {
   const {action, source, enabled} = item, label = labels[action];
   const b = el("button", { type: "button", disabled: !enabled, title: label });
   b.setAttribute("aria-label", label);
-  if (action === "inputs" || action === "search_youtube") {
+  if (["inputs", "search_youtube", "group"].includes(action)) {
     b.textContent = label;
     b.addEventListener("click", () => {
       if (source !== state?.contextual?.source) return;
-      if (action === "inputs") listInputs(source);
+      if (action === "group") askGroup(source);
+      else if (action === "inputs") listInputs(source);
       else $("text").focus();
     });
   } else {
@@ -596,6 +714,12 @@ function playbackButton(item) {
   return b;
 }
 
+// The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
+function levelText(said) {
+  return said.volume != null ? String(said.volume) : said.volume_minimum ? "Min" :
+    said.volume_db != null ? `${said.volume_db.toFixed(1)} dB` : "–";
+}
+
 function render(s) {
   if (s.superseded && state) return;
   // An overlapping read can update the level without replacing the buttons
@@ -606,7 +730,7 @@ function render(s) {
   const strip = s.contextual || {}, old = state?.contextual;
   if (old && old.instance === strip.instance && strip.sequence && strip.sequence < old.sequence) return;
   if (old?.source !== strip.source) {
-    $("inputs").hidden = true;
+    $("inputs").hidden = $("group").hidden = true;
     delete built.inputs;
   }
   state = s;
@@ -640,9 +764,9 @@ function render(s) {
 
   // Volume: the speaker linked to the TV, else the TV's own
   const useSonos = speaker || sonos.host && sonos.reachable;
-  const v = useSonos ? sonos.volume : tv.volume, muted = useSonos ? sonos.muted : tv.muted;
+  const level = levelText(useSonos ? sonos : tv), muted = useSonos ? sonos.muted : tv.muted;
   $("vol-label").textContent = useSonos ? (sonos.id || "Speaker").replace(/_/g, " ") : "TV volume";
-  $("vol").textContent = v == null ? "–" : String(v);
+  $("vol").textContent = level;
   $("mute").setAttribute("aria-pressed", String(!!muted));
   $("mute").classList.toggle("on", !!muted);
 
@@ -651,7 +775,7 @@ function render(s) {
   $("mute").hidden = speaker && !has("mute") && !has("unmute");
   // A phone opened during a scene can read the level before the speaker
   // buttons have a destination. A press must never follow the default.
-  const readOnly = speaker && !strip.source && v != null;
+  const readOnly = speaker && !strip.source && level !== "–";
   $("volume-row").hidden = speaker && !readOnly && !has("volume_up") && !has("volume_down");
   for (const b of $("volume-row").querySelectorAll("[data-vol]")) b.disabled = readOnly;
   $("audio").hidden = $("volume-row").hidden && $("mute").hidden;
@@ -694,7 +818,7 @@ function render(s) {
   // just the transport actions its driver and status actually provide.
   const items = speaker ? [] : transport.map(action => ({ action, enabled: true }));
   for (const c of controls) {
-    if (speaker ? ["play", "pause"].includes(c.action) : ["inputs", "search_youtube"].includes(c.action)) {
+    if (speaker ? ["play", "pause", "group"].includes(c.action) : ["inputs", "search_youtube"].includes(c.action)) {
       items.push({ ...c, source: strip.source });
     }
   }
@@ -702,6 +826,7 @@ function render(s) {
   $("playback").setAttribute("aria-label", speaker ? "Playback on the speaker" : "Playback on the TV");
   rebuild("playback", items, c => [c.action, c.enabled, c.source], playbackButton);
 
+  showVideo(s, strip);
   if (s.present) showPages(s.present);
   else showCast(s.cast || {}, tv.id);
   showMove(s);
@@ -712,7 +837,7 @@ function render(s) {
 // The demo stays offline: no search, and its TV takes one only while YouTube is open on it
 function showDemo(s) {
   $("do-search").hidden = true;
-  canTvSearch = canTvSearch && strip.mode === "youtube";
+  canTvSearch = canTvSearch && s.contextual?.mode === "youtube";
   syncTextButtons();
   const d = s.demo_state || {};
   $("demo-state").textContent = `TV ${d.tv_volume ?? "–"} · Speaker ${d.speaker_volume ?? "–"} · ${d.app || ""} · ${d.cast_state || "Idle"} ${clock(d.cast_position || 0)}`;
@@ -745,6 +870,10 @@ async function setVolume(body) {
   if (state?.contextual?.route === "speaker") body.source = state.contextual.source;
   if (await inTurn("levels", "volume", body)) setTimeout(poll, 600);
 }
+// By so many seconds, in the video that's shown: another may be on by the time the press is there
+async function jumpVideo(by) {
+  if (await inTurn("keys", "video", { by, id: state?.tv?.playing?.id })) setTimeout(poll, 600);
+}
 // Another app may come to the TV's screen, with other controls
 const changesScreen = (key) => ["ok", "home", "back", "menu"].includes(key);
 function press(key) {
@@ -762,6 +891,7 @@ document.addEventListener("click", (e) => {
     inTurn("keys", "media", body);
   }
   else if (b.dataset.vol) setVolume({ step: b.dataset.vol });
+  else if (b.dataset.jump) jumpVideo(Number(b.dataset.jump));
   else if (b.dataset.cast) act(state?.present ? "present" : "cast", { cmd: b.dataset.cast });
 });
 $("demo-sample").addEventListener("click", () => act("demo-sample"));

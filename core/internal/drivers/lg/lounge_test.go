@@ -298,3 +298,16 @@ func waitUntil(t *testing.T, what string, ok func() bool) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+// Each of a computer's remotes links as the same one every time, and the phone's as another: with one ID
+// they would go on taking each other's place on the TV.
+func TestEachRemoteHasItsOwnLink(t *testing.T) {
+	id := func(whose string) string {
+		t.Setenv(youtube.LinkOf, whose)
+		return newYoutubeLink("127.0.0.1", nil).device
+	}
+	here, phone := id(""), id(".phone")
+	if here == phone || id("") != here || id(".phone") != phone {
+		t.Errorf("this computer's remote is %s, then %s; the phone's %s, then %s", here, id(""), phone, id(".phone"))
+	}
+}

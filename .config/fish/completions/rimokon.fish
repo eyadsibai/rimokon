@@ -172,7 +172,7 @@ complete -c rimokon -n __rimokon_needs_command -a present -d 'Show photos, a PDF
 complete -c rimokon -n __rimokon_needs_command -a test-screen -d 'Show patterns for a visual screen check'
 complete -c rimokon -n __rimokon_needs_command -a pair -d 'Pair with the TV again'
 complete -c rimokon -n __rimokon_needs_command -a sonos -d 'Control the Sonos speaker'
-complete -c rimokon -n __rimokon_needs_command -a speaker -d 'A speaker\'s sound mode, and a Denon/Marantz receiver\'s power and input'
+complete -c rimokon -n __rimokon_needs_command -a speaker -d 'A speaker\'s sound mode and group, and a Denon/Marantz receiver\'s power and input'
 complete -c rimokon -n __rimokon_needs_command -a vol -d 'Volume: the TV, or its speaker'
 complete -c rimokon -n __rimokon_needs_command -a mute -d 'Mute'
 complete -c rimokon -n __rimokon_needs_command -a unmute -d 'Unmute'
@@ -411,7 +411,8 @@ complete -c rimokon -n '__rimokon_at help 0' -a '(command rimokon --complete hel
 complete -c rimokon -n __rimokon_needs_command -l version -d 'Installed Rimokon version'
 complete -c rimokon -n '__rimokon_at logs' -a '-f -n --component --level --bundle --keep-ips --debug-on --debug-off --path'
 complete -c rimokon -n '__rimokon_at explain 0' -l json -d 'Print the plan as JSON'
-complete -c rimokon -n '__rimokon_at speaker 0' -a 'power input mode'
+complete -c rimokon -n '__rimokon_at speaker 0' -a 'power input mode group join leave'
+complete -c rimokon -n '__rimokon_at speaker 1; and contains join (__rimokon_args)' -a '(__rimokon_speakers)'
 complete -c rimokon -n '__rimokon_at move' -l off -d 'Turn the first TV off then'
 complete -c rimokon -n '__rimokon_at demo' -l help
 complete -c rimokon -n '__rimokon_at test-screen' -l panel-care -d 'Open LG TV settings'

@@ -237,6 +237,10 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 | In Plex's or Prime Video's search: `rimokon tv gridtype --replace "star"` | The box is cleared, then `star` is typed on the app's letter grid | `rimokon tv close <the app>` |
 | The same, and press Home on the TV's remote while it types | The typing stops, and Rimokon says so | `rimokon tv close <the app>` |
 | Play a YouTube video, open the bar's remote and drag its seek bar back and forth quickly, then let go | The TV ends where you let go | `rimokon tv close youtube` |
+| Play a YouTube video on the TV with `rimokon web` open on a phone, then open the computer's remote too, and leave both open for two minutes. Then press ten seconds forward twice on the phone, and drag the bar in the computer's remote | The phone's card has the video's title and its place, and goes on with the video; so does the computer's remote. YouTube shows a notice on the TV for each of the two, once. The two presses go twenty seconds on, and the bar goes to where you let go of it; both remotes show the new place within a few seconds | Close both, then `rimokon tv close youtube` |
+| The same, and go to an HDMI input with the TV's own remote, then back to YouTube | The phone's card goes, **Inputs** comes, and back in YouTube the card is there again. The arrows, the volume and the playback keys stay where they are | `rimokon tv close youtube` |
+| Show an HDMI input with a device on it that the TV's own remote can control (the TV's HDMI-CEC setting has to be on for that). In the computer's remote press the arrows, OK, Back, Home, rewind, play, pause and fast forward, one at a time | Write down for each key whether the device took it, the TV took it, or nothing happened. The remote shows all of them on an input, and [which ones arrive isn't known yet](design/adaptive-remote-264.md#whats-left) | Nothing |
+| Cast two videos (`rimokon cast one.mp4 two.mp4`). Press ten seconds forward, then back, on the phone and in the computer's remote, then open the queue on the phone and tap the second video | Each press jumps about ten seconds. The second video plays | `rimokon cast stop` |
 | With the bar's remote open: `rimokon tv screen off`, then `rimokon tv screen on` | The remote's pointer and keys work again within a few seconds | Nothing |
 
 ### The TV's own prompts
@@ -353,11 +357,27 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 | `rimokon mute`, then `rimokon unmute` | The speaker goes quiet, then plays again | `rimokon unmute` |
 | On a Sonos soundbar, `rimokon speaker mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
 | `rimokon speaker mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon speaker mode <what was marked>` |
+| With two Sonos or two HEOS speakers set up, play music on one, then `rimokon -s <other> speaker join <one>` and `rimokon -s <one> speaker group` | Both play the same, in time, and `*` marks the other. The maker's app shows the group too | `rimokon -s <other> speaker leave` |
+| Group them again, then take out the one that the music was on: `rimokon -s <one> speaker leave` | Sonos: the other plays on. HEOS: both stop being a group | `rimokon -s <other> speaker leave`, then play the music again |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
 
-### A Denon or Marantz IP Control receiver
-These checks need a receiver with Network/IP Control set to Always On and permission to change its power, input and sound. Choose a safe listening level beforehand, record the original receiver state, and use an explicitly selected receiver. The simulator covers the protocol; these checks establish what a particular receiver actually supports.
-| With coordinated receiver power disabled, turn the linked TV on and off | Rimokon makes no receiver IP Control power requests | Original TV state |
+### A Denon or Marantz receiver
+
+Rimokon has only ever talked to a simulator of one, so these show what a real receiver does. Ask whoever owns it first: they change its power, its input and its sound. Turn on **Network/IP Control (Always On)** in its settings, [set it up](using-beam.md#denon-and-marantz-av-receivers), here as `avr`, write down how it was, and start at a level that's safe for the speakers.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| `rimokon -s avr vol`, then `rimokon -s avr status --json` | The same dB as on the receiver's display, also at half a dB and at its minimum. In the JSON, `volume` is `null` and `volume_db` has the level | Nothing |
+| `rimokon -s avr vol down`, then `rimokon -s avr vol up` | Half a dB down, then back | `rimokon -s avr vol <what it was>dB` |
+| Link it to the TV (`rimokon link avr`). Press volume down, then up, in the remote on the computer and on the phone | The level stands there in dB, without a slider, and each press steps it by half a dB | `rimokon -s avr vol <what it was>dB` |
+| `rimokon -s avr mute`, then `rimokon -s avr unmute` | The sound goes, then comes back at the same level | `rimokon -s avr unmute` |
+| `rimokon -s avr speaker input TV`, then `rimokon -s avr speaker mode direct` | The receiver's display shows the new input, then the new sound mode | The same commands with what they were |
+| With it linked, and no `speaker_power` in the settings: `rimokon off`, wait, then `rimokon on` | Rimokon leaves the receiver's power alone. HDMI may still switch it, if HDMI control is on in both | `rimokon on` |
+| Set `speaker_power = true` and `speaker_input` for that TV, and put the receiver in standby. `rimokon on`, wait, then `rimokon off` | The receiver wakes with the TV and goes to that input. With the TV off, it stays on | Take the two settings out again |
+| The same with the receiver already on | It goes to that input, and stays on after the TV is off | Take the two settings out again |
+| `rimokon -s avr speaker power off`, then `rimokon -s avr speaker power on` | The receiver goes to standby, then wakes | `rimokon -s avr speaker power on` |
+| Leave the maker's app open and connected, then `rimokon -s avr vol` | The level, or an error that says to close other control apps | Close the app |
+
 If anything here doesn't work, `rimokon logs` says what Rimokon did, and [Troubleshooting](troubleshooting.md) has fixes.
 
 ## Directed routes (#191, lead only)

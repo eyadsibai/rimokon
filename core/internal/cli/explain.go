@@ -383,6 +383,10 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 			known := device.AboutSpeaker(cfg.Kind).ValidMode
 			valid = ok && canMode(cfg.Kind, name) && (name == "" || known == nil || known(name))
 		}
+		if asksGroup(args) {
+			_, err := groupWith(cfg, args, s)
+			valid = err == nil
+		}
 		if !valid {
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)

@@ -213,7 +213,9 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	exact(t, "rimokon --tv=of", office, words("office"))
 	noneOf(t, "rimokon tv type -t", c("rimokon tv type -t "), tvs)
 	subset(t, "rimokon mo", c("rimokon mo"), words("morning"))
-	matches(t, c, "rimokon speaker ", "power input mode")
+	matches(t, c, "rimokon speaker ", "power input mode group join leave")
+	matches(t, c, "rimokon -s arc speaker join ", "arc den")
+	matches(t, c, "rimokon -s arc speaker leave ", "")
 
 	for _, tc := range []struct{ line, kind string }{
 		{"rimokon tv ", "androidtv"}, {"rimokon -t living_room tv ", "lg"}, {"rimokon -t liv tv ", "lg"},

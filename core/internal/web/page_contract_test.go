@@ -63,7 +63,7 @@ func TestPage_ListsAreRebuiltOnlyWhenTheyChange(t *testing.T) {
 	if strings.Contains(render, "replaceChildren") {
 		t.Error("render replaces children directly, without checking whether the list changed")
 	}
-	code := pageSection(t, text, "const built = {};", "function render")
+	code := pageSection(t, text, "const built = {};", "// ---- the cast")
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("needs node to run the rebuild function")

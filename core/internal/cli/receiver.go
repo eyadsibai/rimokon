@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode [NAME] [--json]"
+const receiverUsage = "usage: rimokon speaker power on|off | input TV|CD|GAME|... | mode [NAME] [--json] | group [--json] | join SPEAKER | leave"
 const dbUsage = "receiver volume takes min, up, down or an explicit dB level (-79.5dB to +18dB in half steps, with an explicit + above 0 dB)"
 
 var dbPattern = lazy.Pattern(`^[+-]?[0-9]{1,2}(?:\.[05])?dB$`)
@@ -92,16 +92,22 @@ func (b *beam) receiverCommand(ctx context.Context, args []string, tvKind string
 	if len(args) > 0 && args[0] == "mode" {
 		return b.speakerMode(ctx, args[1:], tvKind, spk)
 	}
+	if asksGroup(args) {
+		return b.speakerGroup(ctx, args, spk)
+	}
 	if len(args) < 2 {
 		fmt.Fprintln(b.stderr, receiverUsage)
 		return 2
 	}
 	if spk == nil {
-		return b.die("pick the receiver with -s <name>")
+		return b.usage("pick the receiver with -s <name>")
 	}
 	cfg, ok := speakerOf(spk)
-	if !ok || !device.AboutSpeaker(cfg.Kind).NativeDB {
-		return b.die("speaker power and input need a configured denon-avr receiver")
+	switch {
+	case !ok:
+		return b.die(hasNoAddress(spk.Value("name")))
+	case !device.AboutSpeaker(cfg.Kind).NativeDB:
+		return b.usage("speaker power and input need a configured denon-avr receiver")
 	}
 	if !validReceiverAction(cfg.Kind, args) {
 		fmt.Fprintln(b.stderr, receiverUsage)

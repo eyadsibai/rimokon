@@ -3,32 +3,25 @@
 package plugin
 
 import (
-	"strings"
+	"slices"
 	"testing"
 )
 
-const (
-	panelTwoTVs = `"tvs":[{"id":"den","kind":"lg","host":"d","default":true},{"id":"bedroom","kind":"lg","host":"b"}],"speaker":{},"setup":{"configured":true}`
-	panelDen    = `{"tv":{"id":"den","backend":"lg","reachable":true,"on":true,"volume":12},"shows":[{"name":"family_night","service":"Netflix","app_only":false}],` + panelTwoTVs + `}`
-	panelBed    = `{"tv":{"id":"bedroom","backend":"lg","reachable":true,"on":true,"volume":14},"shows":[],` + panelTwoTVs + `}`
-)
+const familyNight = `"shows":[{"name":"family_night","service":"Netflix","app_only":false}],`
 
 func TestPanelStartsAShowOnceForTwoQuickTaps(t *testing.T) {
-	_, calls := usePanel(t, map[string]string{"": panelDen}, []string{"twice family night"}, "den")
-	if n := strings.Count(calls, " show "); n != 1 {
-		t.Errorf("started %d times:\n%s", n, calls)
+	_, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, familyNight, noSpeaker)}, []string{"open", "twice show:family_night", "idle"}, "")
+	if got, want := asked(calls), []string{"-t =den show family_night"}; !slices.Equal(got, want) {
+		t.Errorf("rimokon was asked %q, want %q", got, want)
 	}
-	contains(t, calls, "-t =den show family_night\n")
 }
 
 // Another TV may not have the app. Until its status comes, the buttons of the TV before are gone, as
 // the rest of what was known of it.
 func TestPanelHasNoShowsOfTheTVBefore(t *testing.T) {
-	looks, _ := usePanel(t, map[string]string{"": panelDen, "-tv-bedroom": panelBed}, []string{"bedroom"}, "bedroom")
-	if !looks[0].has("family night") {
-		t.Fatalf("den has no show: %+v", looks[0])
-	}
-	if looks[1].has("family night") {
-		t.Errorf("den's show is offered for bedroom, before its status: %+v", looks[1])
+	looks, _ := useDesk(t, map[string]string{"": home(denOn, denBedroom, familyNight, noSpeaker), "-tv-bedroom": with(home(denOn, denBedroom, noSpeaker), `"id":"den","backend"`, `"id":"bedroom","backend"`)},
+		[]string{"open", "see family night", "press device", "press device:tv:bedroom"}, "bedroom")
+	if l := looks[len(looks)-1]; l.has("family night") || l.has("YouTube") {
+		t.Errorf("den's show is offered for bedroom, before its status: %+v", l)
 	}
 }

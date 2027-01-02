@@ -61,12 +61,6 @@ func (s *service) asked() (by []int, lines []string) {
 	return slices.Clone(s.askers), slices.Clone(s.lines)
 }
 
-// ownPrograms has the home's cast be Rimokon again, which newRemote forbids.
-func (w *remote) ownPrograms() {
-	w.t.Helper()
-	must(w.t, os.Remove(w.Path("bin/cast")))
-}
-
 // The page's server asks the caster and the presentation itself: it starts no program for
 // either, though a page asks every few seconds.
 func TestStatus_AsksTheServicesItself(t *testing.T) {

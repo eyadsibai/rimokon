@@ -24,15 +24,11 @@ func readSource(t *testing.T, parts ...string) string {
 	return string(data)
 }
 
-func panelSource(t *testing.T) string {
-	return readSource(t, ".config", "omarchy", "plugins", "eyad.rimokon", "Panel.qml")
-}
-
 func panelCheck(t *testing.T) string {
 	t.Helper()
-	_, block, ok := strings.Cut(panelSource(t), "windowCheckScript: ")
+	_, block, ok := strings.Cut(barService(t), "windowCheckScript: ")
 	if !ok {
-		t.Fatal("panel does not have windowCheckScript")
+		t.Fatal("the widget does not have windowCheckScript")
 	}
 	block, _, ok = strings.Cut(block, "\n  function")
 	if !ok {
@@ -111,10 +107,10 @@ func TestPanelMissingQuickshellAndApp(t *testing.T) {
 func TestReviewPanelWaitsForCapabilityBeforeOpening(t *testing.T) {
 	// Exercise the actual QML handler body, with the check still pending and no
 	// successful stamp. Nothing may be asked to open a window yet.
-	src := panelSource(t)
+	src := barService(t)
 	_, body, ok := strings.Cut(src, "function openWindow(window, toggle) {")
 	if !ok {
-		t.Fatal("missing panel openWindow")
+		t.Fatal("missing the widget's openWindow")
 	}
 	body, _, ok = strings.Cut(body, "\n  }")
 	if !ok {
@@ -135,10 +131,11 @@ func TestReviewPanelWaitsForCapabilityBeforeOpening(t *testing.T) {
 		}
 		t.Skip("needs node")
 	}
-	script := `const media={missingCli:false,canControlTV:true,target:"",targeted(args){return this.target?["-t","="+this.target].concat(args):args}};
-const windowOpen={running:false}; const windowCheck={running:true};
+	script := `const windowOpen={running:false}; const windowCheck={running:true};
 let checks=0, opened=0, closed=0;
-const root={windowProblem:"",windowStamp:"",openingWindow:false,requestedWindow:"",requestedToggle:false,
+const root={missingCli:false,target:"",speakerMode:false,pickedSpeaker:"",canOpen(){return true},
+targeted(args){return this.target?["-t","="+this.target].concat(args):args},
+windowProblem:"",windowStamp:"",openingWindow:false,requestedWindow:"",requestedToggle:false,
 open(){opened++},close(){closed++},checkWindows(){checks++}};
 function openWindow(window,toggle){` + body + `}
 function complete(){` + complete + `}
@@ -151,7 +148,7 @@ root.windowProblem=""; root.windowStamp="successful stamp";
 openWindow("cast",false); if (windowOpen.running || checks!==2) throw Error("cached stamp skipped the actual capability check");
 complete();
 if (!windowOpen.running || JSON.stringify(windowOpen.command)!=='["rimokon","cast","--window"]' || closed!==1) throw Error("successful check lost the requested window");
-windowOpen.running=false; root.openingWindow=false; media.target="bedroom";
+windowOpen.running=false; root.openingWindow=false; root.target="bedroom";
 openWindow("remote",true); complete();
 if (JSON.stringify(windowOpen.command)!=='["rimokon","-t","=bedroom","remote","--window","--toggle"]') throw Error("the window doesn't open on the TV the panel controls: "+JSON.stringify(windowOpen.command));`
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)

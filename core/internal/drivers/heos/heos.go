@@ -5,7 +5,7 @@
 //
 //	Denon/Sound United, "HEOS CLI Protocol Specification", version 1.10 (2017-11-20):
 //	sections 3.1-3.2 for the format, 4.2.1 get_players, 4.2.3 get_play_state,
-//	4.2.6-4.2.11 for volume and mute.
+//	4.2.6-4.2.11 for volume and mute, 4.3 for groups.
 package heos
 
 import (
@@ -25,7 +25,7 @@ import (
 )
 
 func init() {
-	device.RegisterSpeaker("heos", device.SpeakerKind{Label: "HEOS speaker", New: New, Port: defaultPort, ID: ID, Search: Search})
+	device.RegisterSpeaker("heos", device.SpeakerKind{Label: "HEOS speaker", Brand: "HEOS", New: New, Port: defaultPort, ID: ID, Search: Search, Groups: true})
 }
 
 const defaultPort = 1255
@@ -85,40 +85,49 @@ func (s *Speaker) player(ctx context.Context, do func(c *conn, pid string) error
 // findPlayer is the id of the player at this address: the one whose ip is the host or the
 // address the connection reached, else the only player there is.
 func (s *Speaker) findPlayer(c *conn) (string, error) {
-	_, payload, err := c.command("player/get_players")
+	players, err := s.listPlayers(c)
 	if err != nil {
 		return "", err
 	}
+	return s.playerOf(c, players)
+}
+
+// listPlayers are the players that have an id.
+func (s *Speaker) listPlayers(c *conn) (players []*jsonv.Object, err error) {
+	_, payload, err := c.command("player/get_players")
+	if err != nil {
+		return nil, err
+	}
 	list, ok := payload.([]any)
 	if !ok {
-		return "", speaker.Fail(device.ErrBadReply, s.host+" answered get_players with no list of players", nil)
+		return nil, speaker.Fail(device.ErrBadReply, s.host+" answered get_players with no list of players", nil)
 	}
-	var players, mine []*jsonv.Object
 	for _, v := range list {
-		p := jsonv.AsObject(v)
-		if !pidPattern.MatchString(jsonv.Str(p.Get("pid"))) {
-			continue
+		if p := jsonv.AsObject(v); pidPattern.MatchString(pidOf(p)) {
+			players = append(players, p)
 		}
-		players = append(players, p)
+	}
+	return players, nil
+}
+
+func (s *Speaker) playerOf(c *conn, players []*jsonv.Object) (string, error) {
+	var mine []*jsonv.Object
+	for _, p := range players {
 		if ip, ok := p.Get("ip").(string); ok && (ip == s.host || ip == c.peer) {
 			mine = append(mine, p)
 		}
 	}
 	switch {
 	case len(mine) == 1:
-		return jsonv.Str(mine[0].Get("pid")), nil
+		return pidOf(mine[0]), nil
 	case len(players) == 1:
-		return jsonv.Str(players[0].Get("pid")), nil
+		return pidOf(players[0]), nil
 	case len(players) == 0:
 		return "", speaker.Fail(device.ErrBadReply, s.host+" has no HEOS players", nil)
 	}
 	names := make([]string, len(players))
 	for i, p := range players {
-		name := ""
-		if v := p.Get("name"); jsonv.Truthy(v) {
-			name = textfmt.Printable(jsonv.Str(v))
-		}
-		names[i] = fmt.Sprintf("%s (pid=%s)", name, jsonv.Str(p.Get("pid")))
+		names[i] = fmt.Sprintf("%s (pid=%s)", nameOf(p), pidOf(p))
 	}
 	return "", speaker.Fail(device.ErrCantDo, fmt.Sprintf("several HEOS players and none at %s: %s; set pid = \"<id>\" in its [speaker.<name>] table",
 		s.host, strings.Join(names, ", ")), nil)

@@ -147,6 +147,7 @@ type Kind struct {
 	Screenshots      bool                   // Screenshotter
 	Blanks           bool                   // Blanker
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
+	PipePlays        bool                   // that pipe says what YouTube plays there, which Status can't
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
 	Messages         bool                   // Notifier

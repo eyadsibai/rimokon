@@ -22,6 +22,10 @@ import (
 // its MDX namespace); the lounge gives that screen a token, a remote binds to it, and
 // then sends it commands and reads its events.
 
+// LinkOf is the environment variable that says whose link to the TV's YouTube app a pipe has, when it isn't
+// that of a remote on this computer: ".phone".
+const LinkOf = "RIMOKON_YOUTUBE_LINK"
+
 // Lounge is YouTube's lounge service (tests change it).
 var Lounge = "https://www.youtube.com/api/lounge"
 

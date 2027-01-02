@@ -63,7 +63,7 @@ const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" },
 		b.WriteString("Object.defineProperty(root, " + `"` + name + `"` + ", { get() { with (root) { return (" + m[1] + ") } } });\n")
 	}
 	b.WriteString("with (root) {\n")
-	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "brandOf", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "setTvPower", "setVolume", "toggleMute", "runVolume", "rollbackVolume", "holdError", "nextStep", "moveTo", "moveEnded"} {
+	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "setTvPower", "setVolume", "toggleMute", "runVolume", "rollbackVolume", "lastLine", "holdError", "nextStep", "moveTo", "moveEnded"} {
 		fn := qmlBlock(t, src, "  function "+name+"(", "  ")
 		b.WriteString("root." + name + " = " + strings.TrimSpace(fn) + "\n")
 	}
@@ -207,11 +207,10 @@ want("none", root.tvLabel(""), "");
 root.selected = "den";
 want("the heading", root.targetLabel, "den");
 `))
-	// The windows and the panel are headed with it, not with a fixed room
+	// The windows are headed with it, not with a fixed room (the bar's panel: contract/plugin)
 	for _, c := range []struct{ file, snippet string }{
 		{"apps/linux/RemoteHeader.qml", "text: remote.speakerMode ? remote.svc.speakerLabel(remote.svc.pickedSpeaker) : remote.svc.targetLabel || "},
 		{"apps/linux/CastWindow.qml", "text: win.svc && win.svc.targetLabel ? win.svc.targetLabel : "},
-		{".config/omarchy/plugins/eyad.rimokon/Panel.qml", "readonly property string title: media.speakerMode ? media.speakerLabel(media.pickedSpeaker) : media.targetLabel || "},
 	} {
 		if !strings.Contains(readSource(t, strings.Split(c.file, "/")...), c.snippet) {
 			t.Errorf("%s isn't headed with the TV's name (%q)", c.file, c.snippet)
@@ -268,7 +267,7 @@ want("newer value remains displayed",root.muted,false);
 }
 
 const barSpeakers = `
-const kitchen = { id: "kitchen", kind: "sonos", host: "k" }, office = { id: "office", kind: "heos", host: "o" };
+const kitchen = { id: "kitchen", kind: "sonos", kind_name: "Sonos", host: "k" }, office = { id: "office", kind: "heos", kind_name: "HEOS", host: "o" };
 const says = (one, playback) => Object.assign({ reachable: true, volume: 20, muted: false, playback: playback || "", can_play_pause: one.kind === "sonos" }, one);
 `
 
@@ -335,9 +334,9 @@ root.takeSpeaker({}, []); root.setup = { configured: false }; root.takeSpeaker({
 want("nothing set up any more", root.pickedSpeaker, "");
 root.setup = { configured: true };
 root.takeSpeaker(says(kitchen), [kitchen]);
-root.tv = { id: "den" }; root.tvs = [{ id: "den" }];
-root.takeSpeaker({}, [kitchen]);
-want("a TV set up takes the place of a speaker nobody picked", root.pickedSpeaker, "");
+root.tv = { id: "den" }; root.tvs = [{ id: "den" }]; root._refreshAgain = false;
+root.takeSpeaker(says(kitchen), [kitchen]);
+want("a TV set up takes the place of a speaker nobody picked, and what that one said isn't of the TV's own", [root.pickedSpeaker, root.sonos, root._refreshAgain], ["", {}, true]);
 root.selectSpeaker("kitchen");
 root.takeSpeaker(says(kitchen), [kitchen]);
 want("and not of one somebody did", root.pickedSpeaker, "kitchen");
@@ -351,7 +350,7 @@ want("word of the speaker isn't the TV's", applied, 0);
 // The bar and the app take the same turns with a speaker, and move to another TV in the same way.
 func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 	app := readSource(t, "apps", "linux", "Service.qml")
-	for _, start := range []string{"  function brandOf(", "  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded("} {
+	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded("} {
 		if a, b := qmlBlock(t, app, start, "  "), qmlBlock(t, barService(t), start, "  "); a != b {
 			t.Errorf("the bar and the app differ:\n%s\n%s", a, b)
 		}
@@ -378,8 +377,8 @@ const Date = { now() { return now } };
 const timer = { restart() {}, stop() {}, running: false };
 const command = [], volumeErr = { text: "" }, delayedRefresh = { restart() { idle++ } }, volumeDebounce = timer, errorHold = timer, powerSettle = timer, actionProcess = { running: false };
 const volumeProcess = { running: false }, strings = { t(id) { return id } };
-const root = { canControlAudio: true, volumeLevel: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _pendingVolume: null, _steps: [], lastError: "",
-  apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, setVolume() { throw Error("there's no level") },
+const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _pendingVolume: null, _steps: [], lastError: "",
+  apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, lastLine(text) { return text }, setVolume() { throw Error("there's no level") },
   holdError(text) { this.lastError = text; said.push(text) },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
 with (root) {
@@ -418,11 +417,11 @@ with (root) {
 
   let set = [];
   root.setVolume = function(level) { set.push(level) };
-  Object.assign(root, { volumeLevel: true, _volume: -1, volume: 0, _reportedVolume: null });
+  Object.assign(root, { volumeLevel: true, volumeKnown: false, volume: 0 });
   start(); nudgeVolume(-5); end();
   want("a level the TV didn't say", "vol down", 0);
   if (set.length) throw Error("set to " + set + " from a level nobody said");
-  Object.assign(root, { volume: 12, _reportedVolume: 12 });
+  Object.assign(root, { volumeKnown: true, volume: 12 });
   start(); nudgeVolume(5); want("a level it said", "", 0);
   if (set.join() !== "17") throw Error("set to " + set);
 }

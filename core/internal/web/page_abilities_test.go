@@ -100,14 +100,15 @@ func TestPage_DemoSearchesOnlyInYouTube(t *testing.T) {
 	const setup = `
 class E { constructor() { this.value = ""; this.textContent = ""; this.hidden = false; } addEventListener() {} }
 const all = {}, $ = (id) => all[id] ??= new E();
-let state = null, speakerOnly = false, strip = {};
+let state = null, speakerOnly = false;
 const demo = true, clock = String;
 `
 	const exercise = `
 const out = {}, tv = { can_type: true, can_youtube_search: true };
 for (const mode of ["apps", "youtube"]) {
-  strip = { mode };
-  showAbilities({ tv }, false, [{ id: "netflix" }]); showDemo({ tv });
+  const s = { tv, contextual: { mode }, demo_state: { tv_volume: 12, app: mode } };
+  showAbilities(s, false, [{ id: "netflix" }]); showDemo(s);
+  if (!$("demo-state").textContent.startsWith("TV 12")) throw new Error("the demo's card says " + $("demo-state").textContent);
   out[mode] = ["do-search", "do-tvsearch", "do-type"].filter((id) => !$(id).hidden).join(" ");
 }
 process.stdout.write(JSON.stringify(out));
@@ -118,5 +119,21 @@ process.stdout.write(JSON.stringify(out));
 	}
 	if got, want := string(out), `{"apps":"do-type","youtube":"do-tvsearch do-type"}`; got != want {
 		t.Errorf("%s, want %s", got, want)
+	}
+}
+
+// A receiver says its level in dB, and the page shows that. One that nobody said isn't 0 (#192).
+func TestPage_ShowsTheLevelAsItsSaid(t *testing.T) {
+	text := pageText(t)
+	out, err := exec.Command("node", "-e", pageSection(t, text, "function levelText(", "function render(")+`
+const said = [{ volume: 25 }, { volume: 0 }, { volume: null }, {}, { volume: null, volume_db: -34.5, volume_minimum: false },
+  { volume: null, volume_db: 0, volume_minimum: false }, { volume: null, volume_db: null, volume_minimum: true }, { volume: null, volume_db: null, volume_minimum: false }];
+process.stdout.write(said.map(levelText).join(", "));
+`).CombinedOutput()
+	if want := "25, 0, –, –, -34.5 dB, 0.0 dB, Min, –"; err != nil || string(out) != want {
+		t.Errorf("%v: %s, want %s", err, out, want)
+	}
+	if !strings.Contains(text, `$("vol").textContent = level;`) {
+		t.Error("the page's level isn't that one")
 	}
 }

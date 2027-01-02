@@ -25,22 +25,19 @@ func indentedBlock(t *testing.T, text, start string) string {
 	return ""
 }
 
+// The bar's panel has its own test: TestPanelSaysWhenRimokonCannotTell
 func TestStatusError_NoDiagnosticIsShown(t *testing.T) {
-	for _, folder := range folders() {
-		t.Run(folder.name, func(t *testing.T) {
-			service := folder.qml(t, "Service")
-			process := indentedBlock(t, service, "  Process {\n    id: statusProcess\n")
-			// stderr is read only to tell a TV no longer set up from other failures; never shown
-			matches(t, process, `stderr: StdioCollector \{ (id: statusErr; )?waitForEnd: true \}`)
-			excludes(t, service, "= statusErr.text", "lastError = String(statusErr")
-			contains(t, process, "else root.statusFailure(code)",
-				`root.logFailure(command, code, "")`,
-				"root.applyStatus(statusOut.text)")
-			failure := indentedBlock(t, service, "  function statusFailure(code) {")
-			contains(t, failure, `lastError = strings.t("service.statusFailed")`)
-			excludes(t, failure, "text.trim()")
-		})
-	}
+	service := appQML(t, "Service")
+	process := indentedBlock(t, service, "  Process {\n    id: statusProcess\n")
+	// stderr is read only to tell a TV no longer set up from other failures; never shown
+	matches(t, process, `stderr: StdioCollector \{ (id: statusErr; )?waitForEnd: true \}`)
+	excludes(t, service, "= statusErr.text", "lastError = String(statusErr")
+	contains(t, process, "else root.statusFailure(code)",
+		`root.logFailure(command, code, "")`,
+		"root.applyStatus(statusOut.text)")
+	failure := indentedBlock(t, service, "  function statusFailure(code) {")
+	contains(t, failure, `lastError = strings.t("service.statusFailed")`)
+	excludes(t, failure, "text.trim()")
 }
 
 func TestActionError_TheStatusLeavesAnActionsErrorBe(t *testing.T) {
@@ -92,7 +89,7 @@ func TestActionError_TheNextActionClearsIt(t *testing.T) {
 	for _, folder := range folders() {
 		t.Run(folder.name, func(t *testing.T) {
 			service := folder.qml(t, "Service")
-			starts := []string{"  function run(args, label, kind", "  function runVolume(args, forTarget, forSpeaker) {"}
+			starts := []string{"  function run(args, label, kind", "  function runVolume(args, forTarget, forSpeaker"}
 			if folder.name == "app" {
 				starts = append(starts, "  function playYouTubeLink(link) {", "  function castInput(args, targets) {")
 			}
