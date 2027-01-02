@@ -180,7 +180,7 @@ func TestRemoteSpeakerOnlyShowsTheSpeaker(t *testing.T) {
 		t.Errorf("speaker-only remote status: %q (%v)", label, err)
 	}
 	s.call("testFailure", "volume")
-	requireCalls(t, s, "beam -s =audio vol 34")
+	requireCalls(t, s, "rimokon -s =audio vol 34")
 	s.call("testCastWithoutTV")
 	s.quit()
 	for _, call := range []string{"tv pipe", "tv on", "cast next"} {

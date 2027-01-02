@@ -168,7 +168,7 @@ const mediaStop = 86 // KEYCODE_MEDIA_STOP
 // rimokon tv youtube has it do (#861). The program and the TV are the real one and a simulated one.
 func TestBroadcastYouTubeOnAnAndroidTV(t *testing.T) {
 	f := bareFixture(t)
-	f.Home = f.Home.Without("BEAM_SELF")
+	f.runsItself()
 	cert, key, err := remotev2.MakeIdentity("Beam")
 	must(t, err)
 	b, _ := pem.Decode(cert)

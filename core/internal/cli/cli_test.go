@@ -282,7 +282,7 @@ func TestTVCommandByKind(t *testing.T) {
 		{"sam", []string{"host"}, 0, "127.0.0.5\n", ""},
 		{"", []string{"host"}, 0, "127.0.0.5\n", ""},
 		{"sam", []string{"foreground"}, 1, "", "samsungtv: unknown command 'foreground'; see: rimokon tv --help\n"},
-		{"sam", []string{"cast"}, 1, "", "samsungtv: usage: rimokon tv cast <file|dir|url>...   (see: cast --help)\n"},
+		{"sam", []string{"cast"}, 1, "", "samsungtv: usage: rimokon tv cast <file|dir|url>...   (see: rimokon cast --help)\n"},
 		{"sam", nil, 0, commandlist.Text(samsungHelp), ""},
 		{"living", []string{"host"}, 0, "127.0.0.8\n", ""},
 		{"living", nil, 0, commandlist.Text(tvHelpText), ""},
@@ -371,7 +371,7 @@ func TestBrokenInstallLogsTheVerbOnly(t *testing.T) {
 	code := Main([]string{"cast", "/home/me/secret film.mkv"})
 	os.Stderr = stderr
 	b, _ := os.ReadFile(filepath.Join(home, "state", "rimokon", "beam.log"))
-	if code != 127 || strings.Contains(string(b), "secret") || !strings.Contains(string(b), "] cast: exit 127") {
+	if code != 126 || strings.Contains(string(b), "secret") || !strings.Contains(string(b), "] cast: exit 126") {
 		t.Errorf("exit %d, log %q", code, b)
 	}
 }

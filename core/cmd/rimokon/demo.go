@@ -65,7 +65,7 @@ func dispatchDemo(ctx context.Context, tool string, args []string, input string)
 	case "rimokon":
 		return cli.MainContext(ctx, args)
 	case "cast":
-		return caster.MainContext(ctx, args, caster.Libraries{}, caster.NewPlayer(caster.Libraries{}))
+		return caster.MainContext(ctx, args)
 	}
 	return 2
 }

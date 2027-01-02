@@ -218,7 +218,7 @@ func TestHandoffBarShortcutClosesRemoteOnAnotherTV(t *testing.T) {
 	s.wantBeam(beam, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
 	s.waitFor("both windows", func(state appState) bool { return slices.Equal(state.Windows, []string{"remote", "cast"}) })
 	// Account for the initial remote's actions before measuring later ones.
-	requireCalls(t, s, "beam -t =den tv pipe", "beam -t =den apps --json")
+	requireCalls(t, s, "rimokon -t =den tv pipe", "rimokon -t =den apps --json")
 	args := panelShortcut(t, "bedroom")
 	s.wantBeam(beam, args, 0, "", "")
 	state := s.waitFor("shortcut closed the remote", func(state appState) bool { return slices.Equal(state.Windows, []string{"cast"}) })
@@ -269,7 +269,7 @@ func TestHandoffUnnamedToggleCancelsHeldRemoteQuestion(t *testing.T) {
 	s.onDen(beam)
 	s.wantBeam(beam, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
 	s.waitFor("both windows", func(state appState) bool { return slices.Equal(state.Windows, []string{"remote", "cast"}) })
-	requireCalls(t, s, "beam -t =den tv pipe", "beam -t =den apps --json")
+	requireCalls(t, s, "rimokon -t =den tv pipe", "rimokon -t =den apps --json")
 	args := []string{"remote", "--window", "--toggle"}
 	s.wantBeam(beam, args, 0, "", "")
 	s.waitFor("only cast remains", func(state appState) bool { return slices.Equal(state.Windows, []string{"cast"}) })
@@ -348,7 +348,7 @@ func TestHandoffAcceptMovesKeysToTheNewTV(t *testing.T) {
 	s.pressReaches("OK", "bedroom", "den")
 	// Asked again for bedroom, it is the TV now
 	s.wantBeam(beam, []string{"-t", "bedroom", "remote", "--window"}, 0, "the remote is controlling bedroom\n", "")
-	if !strings.Contains(s.calls(), "beam -t =bedroom tv pipe\n") {
+	if !strings.Contains(s.calls(), "rimokon -t =bedroom tv pipe\n") {
 		t.Errorf("no pipe for bedroom:\n%s", s.calls())
 	}
 }
@@ -387,7 +387,7 @@ func TestHandoffAQuestionInANewWindowTouchesNoTV(t *testing.T) {
 	})
 	time.Sleep(1500 * time.Millisecond) // time for a pipe or a wake, were one to start
 	for _, line := range s.callsSince(mark) {
-		if strings.Contains(line, "-t =den") && line != "beam -t =den status --json --remote-controls" || strings.HasPrefix(line, "pipe<") || strings.Contains(line, "tv on") {
+		if strings.Contains(line, "-t =den") && line != "rimokon -t =den status --json --remote-controls" || strings.HasPrefix(line, "pipe<") || strings.Contains(line, "tv on") {
 			t.Errorf("before the answer: %q", line)
 		}
 	}
@@ -397,7 +397,7 @@ func TestHandoffAQuestionInANewWindowTouchesNoTV(t *testing.T) {
 	s.waitFor("remote on bedroom", func(state appState) bool { return state.Connected && state.Target == "bedroom" })
 	s.pressReaches("UP", "bedroom", "den")
 	for _, line := range s.callsSince(mark) {
-		if strings.Contains(line, "-t =den") && line != "beam -t =den status --json --remote-controls" || strings.Contains(line, "tv on") {
+		if strings.Contains(line, "-t =den") && line != "rimokon -t =den status --json --remote-controls" || strings.Contains(line, "tv on") {
 			t.Errorf("den was asked something, or a TV woken: %q", line)
 		}
 	}
@@ -425,17 +425,17 @@ func TestHandoffAfterAcceptEveryCommandNamesTheNewTV(t *testing.T) {
 	s.call("testFailure", "power")
 	s.call("testFailure", "cast")
 	end := time.Now().Add(15 * time.Second)
-	for time.Now().Before(end) && !(strings.Contains(s.calls(), "beam -t =bedroom tv off\n") && strings.Contains(s.calls(), "beam -t =bedroom cast play --stdin\n")) {
+	for time.Now().Before(end) && !(strings.Contains(s.calls(), "rimokon -t =bedroom tv off\n") && strings.Contains(s.calls(), "rimokon -t =bedroom cast play --stdin\n")) {
 		time.Sleep(50 * time.Millisecond)
 	}
 	calls := s.callsSince(mark)
-	for _, want := range []string{"beam -t =den vol 31", "beam -t =bedroom tv off", "beam -t =bedroom cast play --stdin"} {
+	for _, want := range []string{"rimokon -t =den vol 31", "rimokon -t =bedroom tv off", "rimokon -t =bedroom cast play --stdin"} {
 		if !slices.Contains(calls, want) {
 			t.Errorf("no %q in %q", want, calls)
 		}
 	}
 	for _, line := range calls {
-		if strings.Contains(line, " vol ") && line != "beam -t =den vol 31" || strings.HasPrefix(line, "beam tv") || strings.HasPrefix(line, "beam cast") {
+		if strings.Contains(line, " vol ") && line != "rimokon -t =den vol 31" || strings.HasPrefix(line, "rimokon tv") || strings.HasPrefix(line, "rimokon cast") {
 			t.Errorf("after the switch: %q", line)
 		}
 	}
@@ -480,7 +480,7 @@ func TestHandoffDeclinedNewWindowStaysOnDenUnwoken(t *testing.T) {
 	s.waitFor("remote on den", func(state appState) bool { return state.Connected && state.Target == "den" && state.Pending == "" })
 	time.Sleep(1 * time.Second)
 	calls := s.callsSince(mark)
-	if !slices.Contains(calls, "beam -t =den tv pipe") {
+	if !slices.Contains(calls, "rimokon -t =den tv pipe") {
 		t.Errorf("no pipe for den: %q", calls)
 	}
 	for _, line := range calls {

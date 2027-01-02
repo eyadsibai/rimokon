@@ -85,7 +85,7 @@ func TestMacMissingSpeakerKeepsChoice(t *testing.T) {
 	source := read(t, "macos", "Sources", "Beam", "Store.swift")
 	if !strings.Contains(source, "unavailableSpeaker(") ||
 		!strings.Contains(source, "reported.entry.id != selected") ||
-		strings.Contains(source, `Shell.run("beam", SpeakerOutput.statusArgs(nil)`) {
+		strings.Contains(source, `Shell.run("rimokon", SpeakerOutput.statusArgs(nil)`) {
 		t.Error("missing or mismatched speaker replies must invalidate audio without applying another output")
 	}
 	model := read(t, "macos", "Sources", "Beam", "SpeakerOutput.swift")

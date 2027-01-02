@@ -126,13 +126,13 @@ func (e *tunnelRefused) why(host string) *Error {
 	if e.status == http.StatusProxyAuthRequired {
 		if e.sentPassword {
 			return &Error{"the proxy didn't take the user name and password in its setting (it answered 407). " +
-				"Check them in https_proxy or http_proxy, then run: cast quit", "the proxy didn't take its password"}
+				"Check them in https_proxy or http_proxy, then run: rimokon cast quit", "the proxy didn't take its password"}
 		}
 		return &Error{"the proxy wants a user name and password (it answered 407): put them in its setting, as http://user:password@" +
-			e.proxy + " in https_proxy or http_proxy, then run: cast quit", "the proxy wants a password"}
+			e.proxy + " in https_proxy or http_proxy, then run: rimokon cast quit", "the proxy wants a password"}
 	}
 	return &Error{"the proxy wouldn't connect to " + e.to.String() + " for " + host + " (it answered " + strconv.Itoa(e.status) + "). " +
 		"Rimokon gives the proxy the address it checked, not the name, which the proxy would look up again and might find at home. " +
-		"If " + host + " can be reached without the proxy, add it to NO_PROXY, then run: cast quit",
+		"If " + host + " can be reached without the proxy, add it to NO_PROXY, then run: rimokon cast quit",
 		"the proxy wouldn't connect to the address Rimokon checked"}
 }

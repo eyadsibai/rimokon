@@ -322,8 +322,7 @@ func TestTheMediaKeys(t *testing.T) {
 	shows := func(player string) func() bool { return func() bool { return slices.Contains(k.names(), player) } }
 	r.Until("the player", shows(was))
 	k.toggles(was, "before")
-	r.upgrade()
-	k.toggles(was, "the old bridge, upgraded under it")
+	r.upgrade() // the old bridge can't pause a cast any more, as it did that by the program called cast
 
 	// Another one, as a login or the bar starts: only one has the keys
 	for _, name := range []string{"rimokon", "beam"} {
@@ -463,26 +462,31 @@ func TestASleepTimerOfSystemd(t *testing.T) {
 // ---------- all of it at once ----------
 
 // An evening: a film on, the phone's page open, the media keys there and a timer set. The
-// program is upgraded, the folders moved once the film is over, and the TV goes off once.
+// program is upgraded, and the media keys with it, the folders moved once the film is over, and the TV goes
+// off once.
 func TestAnEvening(t *testing.T) {
 	r := living(t)
 	k := r.desk()
 	r.startFilm()
 	ph := r.web("beam")
-	k.run("beam")
-	const was = "org.mpris.MediaPlayer2.beam_tv"
-	r.Until("the player", func() bool { return slices.Contains(k.names(), was) })
+	player := func(name string) func() bool { return func() bool { return slices.Contains(k.names(), name) } }
+	old := k.run("beam")
+	r.Until("the player", player("org.mpris.MediaPlayer2.beam_tv"))
 	set := time.Now()
 	r.ok("beam", "tv", "off", "--in", "25s")
 	r.upgrade()
 	ph.works("upgraded")
-	k.toggles(was, "upgraded")
+	k.end(old)
+	k.run("rimokon")
+	const now = "org.mpris.MediaPlayer2.rimokon"
+	r.Until("the new player", player(now))
+	k.toggles(now, "upgraded")
 	r.ok("rimokon", "cast", "quit")
 	r.ok("rimokon", "settings", "move")
 	ph.works("moved")
 	r.ok("beam", "cast", "play", r.Path(second))
 	r.playing("the second film, by the new service")
-	k.toggles(was, "moved")
+	k.toggles(now, "moved")
 	for _, name := range []string{"beam", "rimokon"} {
 		contains(t, r.ok(name, "status"), "sleep:")
 	}

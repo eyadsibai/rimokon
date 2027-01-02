@@ -769,9 +769,9 @@ func TestTheQueue(t *testing.T) {
 		args []any
 		want string
 	}{
-		{"jump", []any{"two"}, "can't read 'two' as a video's number; cast status lists them"},
-		{"jump", nil, "something is missing from that command; see: cast --help"},
-		{"seek", nil, "something is missing from that command; see: cast --help"},
+		{"jump", []any{"two"}, "can't read 'two' as a video's number; rimokon cast status lists them"},
+		{"jump", nil, "something is missing from that command; see: rimokon cast --help"},
+		{"seek", nil, "something is missing from that command; see: rimokon cast --help"},
 		{"play", nil, "there's nothing to play"},
 		{"dance", nil, "unknown command 'dance'"},
 	} {

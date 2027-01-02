@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Io
 
-// The remote's `beam tv pipe`: the child that holds the connection to the TV while the remote is
+// The remote's `rimokon tv pipe`: the child that holds the connection to the TV while the remote is
 // shown. It starts and ends here, comes back when it's lost, and moves to another TV. What it says
 // of the TV is kept here too: whether it's there, on, and what it can do.
 Process {

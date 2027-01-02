@@ -75,11 +75,11 @@ func TestSeekAcceptsMinutesAndSeconds(t *testing.T) {
 
 func TestWordsUnknownCommands(t *testing.T) {
 	f := wordsFixture(t)
-	f.fails("unknown command 'dance'; see: cast --help", "dance")
+	f.fails("unknown command 'dance'; see: rimokon cast --help", "dance")
 	f.fails("unknown option --loud", "play", "--loud", "x.mp4")
 	f.fails("unknown option --aa", "add", "--zz", "--aa")
 	for _, args := range [][]string{{"seek"}, {"seek", "1", "2"}, {"jump"}, {"remove"}, {"move", "1"}} {
-		f.fails("usage: see cast --help", args...)
+		f.fails("usage: see rimokon cast --help", args...)
 	}
 	f.fails(fmt.Sprintf(usage, "play"), "play")
 	f.fails(fmt.Sprintf(usage, "add"), "add", "--folder")
@@ -113,7 +113,7 @@ func TestWordsBroadcast(t *testing.T) {
 		f.fails(toUsage, args...)
 	}
 	f.fails("--to or --all, not both", "play", "--to=living", "--all", a)
-	f.fails("a broadcast plays one video now; use: cast play <file|link> --to A,B (or --all)", "add", "--to", "living", a)
+	f.fails("a broadcast plays one video now; use: rimokon cast play <file|link> --to A,B (or --all)", "add", "--to", "living", a)
 	f.fails("a broadcast plays one video at a time", "play", "--all", a, b)
 	f.fails("skipping desk: it's controlled over HDMI-CEC, which can't take a video\ncast: none of those TVs can take a video", "play", "--to", "desk", a)
 	f.configure()

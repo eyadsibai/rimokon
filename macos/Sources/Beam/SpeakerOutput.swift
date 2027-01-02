@@ -15,7 +15,7 @@ struct SpeakerEntry: Identifiable, Hashable {
     }
 }
 
-/// A selected independent speaker, from the speaker object in beam status --json.
+/// A selected independent speaker, from the speaker object in rimokon status --json.
 struct SpeakerOutput {
     let entry: SpeakerEntry
     let reachable: Bool

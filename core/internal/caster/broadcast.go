@@ -594,7 +594,7 @@ func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool,
 	g := p.group
 	if g == nil {
 		if cmd == "resync" {
-			return true, refusal("nothing is being broadcast; start with: cast play <file|link> --to A,B (or --all)")
+			return true, refusal("nothing is being broadcast; start with: rimokon cast play <file|link> --to A,B (or --all)")
 		}
 		return false, nil
 	}

@@ -72,7 +72,7 @@ func TestMain(m *testing.M) {
 		if ms, _ := strconv.Atoi(os.Getenv("CASTER_TEST_LATE")); ms > 0 && len(os.Args) > 1 && os.Args[1] == "daemon" {
 			time.Sleep(time.Duration(ms) * time.Millisecond) // a service slow to start, as on a busy machine
 		}
-		os.Exit(Main(os.Args[1:], nil, func(s *Service, _ string) player {
+		os.Exit(mainWith(context.Background(), os.Args[1:], nil, func(s *Service, _ string) player {
 			if ms, _ := strconv.Atoi(os.Getenv("CASTER_TEST_IDLE")); ms > 0 {
 				s.idleEnd = time.Duration(ms) * time.Millisecond
 			}
@@ -198,7 +198,7 @@ func newHome(t *testing.T) *home {
 			t.Fatal(err)
 		}
 	}
-	h.write("bin/beam", "#!/bin/sh\n[ \"$*\" = 'tv host' ] && echo 192.0.2.7\n", 0o755)
+	h.write("bin/rimokon", "#!/bin/sh\n[ \"$*\" = 'tv host' ] && echo 192.0.2.7\n", 0o755)
 	h.write("config/beam/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.kitchen.kind = \"chromecast\"\ntv.kitchen.host = \"192.0.2.8\"\n", 0o600)
 	h.write("a.mp4", "x", 0o600)
 	h.write("b.mp4", "x", 0o600)

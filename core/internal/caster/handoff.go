@@ -373,7 +373,7 @@ func (p *queuePlayer) movePlayback(ctx context.Context, from, to string) error {
 	committed = true
 	if p.saves.behind {
 		uncertain = true
-		return errors.New("playing on the second TV, but the queue couldn't be saved; check cast status")
+		return errors.New("playing on the second TV, but the queue couldn't be saved; check rimokon cast status")
 	}
 	p.note = fmt.Sprintf("Moved from %s to %s (position difference %.1f s).", from, to, gap)
 	return nil

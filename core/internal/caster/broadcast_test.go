@@ -373,7 +373,7 @@ func TestOneThatFailsLeavesTheOthers(t *testing.T) {
 		t.Error(py.Dumps(st, true))
 	}
 	all := strings.Join(w.log, "\n")
-	for _, want := range []string{"broadcast: a (dlna): lost; cast status has why", "broadcast: b (dlna): failed; cast status has why"} {
+	for _, want := range []string{"broadcast: a (dlna): lost; rimokon cast status has why", "broadcast: b (dlna): failed; rimokon cast status has why"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("the log hasn't %q: %s", want, all)
 		}
@@ -409,7 +409,7 @@ func TestAFaultInOneTVsPart(t *testing.T) {
 	if m := text(w.row("a").Get("message")); m != "file is gone: /films/a secret.mp4" {
 		t.Error(m)
 	}
-	if all := strings.Join(w.log, "\n"); !strings.Contains(all, "broadcast: a (dlna): the file is gone; cast status has why") || strings.Contains(all, "secret") {
+	if all := strings.Join(w.log, "\n"); !strings.Contains(all, "broadcast: a (dlna): the file is gone; rimokon cast status has why") || strings.Contains(all, "secret") {
 		t.Error(all)
 	}
 }

@@ -68,7 +68,7 @@ func (n *Network) RunOnATerminal(h *Home, devices []Device, answers []Answer, ar
 	case path == "beam":
 		path = h.Path("install/bin/rimokon") // (as beam it would say on the terminal that it has another name)
 	case !filepath.IsAbs(path):
-		path = h.Path("bin", path)
+		path = h.program(path)
 	}
 	// Each question may take its whole wait: the run's limit is on top of those
 	wait := questionsTime(len(answers), questionWaitIn(h.env))

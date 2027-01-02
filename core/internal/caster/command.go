@@ -28,6 +28,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -38,7 +39,7 @@ import (
 //go:embed usage.txt
 var usage string
 
-// Help returns the same usage text as cast --help.
+// Help is what rimokon cast --help says.
 func Help() string { return commandlist.Text(usage) }
 
 // command is one run of cast.
@@ -52,16 +53,19 @@ type command struct {
 	warned         map[string]bool // the TVs whose cast field was warned about
 }
 
-// Main runs cast with its arguments (without the program name) and returns the exit code. play
-// makes the service's player.
-func Main(args []string, library Library, play func(s *Service, stateDir string) player) int {
-	return MainContext(context.Background(), args, library, play)
+// Main is the caster: what rimokon cast passes on to it, and its service (cast daemon, which it starts
+// as this program under the name cast).
+func Main(args []string) int { return MainContext(context.Background(), args) }
+
+// MainContext is Main with a lifetime of its own.
+func MainContext(ctx context.Context, args []string) int {
+	return mainWith(ctx, args, Libraries{}, NewPlayer(Libraries{}))
 }
 
-// MainContext ties a supervised demo service to its control-channel lifetime.
-func MainContext(ctx context.Context, args []string, library Library, play func(s *Service, stateDir string) player) int {
-	// The compatibility executable cannot plan; don't log, start a service,
-	// or send a command that the caller believed would be read-only.
+// mainWith is MainContext with these libraries; play makes the service's player.
+func mainWith(ctx context.Context, args []string, library Library, play func(s *Service, stateDir string) player) int {
+	// Plans are made by rimokon cast --plan alone. Here, don't log, start a service, or send a
+	// command that the caller believed would be read-only.
 	if HasPlanFlag(args) {
 		fmt.Fprintln(os.Stderr, "cast: --plan is only available as rimokon cast --plan FILE")
 		return 2
@@ -300,10 +304,10 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 		n, known := map[string]int{"sub-offset": 1, "seek": 1, "jump": 1, "remove": 1, "move": 2, "pause": -1, "resume": -1, "toggle": -1, "next": -1,
 			"prev": -1, "restart": -1, "clear": -1, "stop": -1, "status": -1, "quit": -1, "resync": -1}[cmd]
 		if !known {
-			return nil, nil, fmt.Errorf("unknown command %s; see: cast --help", py.Repr(cmd))
+			return nil, nil, fmt.Errorf("unknown command %s; see: rimokon cast --help", py.Repr(cmd))
 		}
 		if n >= 0 && len(args) != n {
-			return nil, nil, errors.New("usage: see cast --help")
+			return nil, nil, errors.New("usage: see rimokon cast --help")
 		}
 	}
 	if cmd == "sub-offset" {
@@ -416,7 +420,7 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 		}
 	}
 	if len(targets) == 0 {
-		return nil, fmt.Errorf("usage: cast %s <file|dir|url>...  (or --stdin: one a line on stdin)", cmd)
+		return nil, fmt.Errorf("usage: rimokon cast %s <file|dir|url>...  (or --stdin: one a line on stdin)", cmd)
 	}
 	srcs, start, titles, err := c.expand(targets, piped, flags["--folder"], flags["--library"], flags["--audio"])
 	if err != nil {
@@ -437,7 +441,7 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	}
 	switch {
 	case cmd == "add":
-		return nil, errors.New("a broadcast plays one video now; use: cast play <file|link> --to A,B (or --all)")
+		return nil, errors.New("a broadcast plays one video now; use: rimokon cast play <file|link> --to A,B (or --all)")
 	case len(srcs) != 1:
 		return nil, errors.New("a broadcast plays one video at a time")
 	case isLibrary(srcs[0]):
@@ -579,7 +583,7 @@ func tvHost(ctx context.Context, name string) (string, error) {
 			return host, nil
 		}
 	}
-	cmd := beamCommand(limited, "tv", "host")
+	cmd := ownfile.Command(limited, naming.New, "tv", "host")
 	cmd.WaitDelay = time.Second
 	cmd.Env = beamEnv(name)
 	var said bytes.Buffer
@@ -612,7 +616,7 @@ func tvHost(ctx context.Context, name string) (string, error) {
 	return "", noTV(why[:min(len(why), 800)])
 }
 
-// beamEnv is the environment for a run of beam that means this TV; nil with no name.
+// beamEnv is the environment for a run of rimokon that means this TV; nil with no name.
 func beamEnv(name string) []string {
 	if name == "" {
 		return nil
@@ -822,9 +826,9 @@ func (c *command) printStatus(st *py.Object) {
 	}
 }
 
-// localVideos is what `beam videos` lists.
+// localVideos is what `rimokon videos` lists.
 func localVideos() ([]any, error) {
-	r, err := run(context.Background(), 30*time.Second, "", "beam", "videos")
+	r, err := run(context.Background(), 30*time.Second, "", naming.New, "videos")
 	if err != nil {
 		return nil, err
 	}

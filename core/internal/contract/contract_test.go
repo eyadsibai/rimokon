@@ -168,11 +168,11 @@ func TestInstalledBinaryAndAliases(t *testing.T) {
 			t.Errorf("retired alias in %s: %v", dir, err)
 		}
 	}
-	for _, name := range []string{"beam", "rimokon", "cast", "dlna", "tv-screen"} {
-		link, err := os.Stat(h.Path("bin", name))
+	for _, name := range append([]string{"beam", "rimokon"}, ownTools...) {
+		link, err := os.Stat(h.program(name))
 		h.must(err)
 		if !os.SameFile(beam, link) {
-			t.Errorf("%s in PATH does not name the installed binary", name)
+			t.Errorf("%s does not name the installed binary", name)
 		}
 	}
 	help := h.Beam("--help")
@@ -180,12 +180,13 @@ func TestInstalledBinaryAndAliases(t *testing.T) {
 		t.Fatalf("installed rimokon --help: %+v", help)
 	}
 	h.Run("beam", "--help").Want(help.Code, help.Out, help.Err)
-	for _, name := range []string{"cast", "dlna", "tv-screen"} {
-		want := h.Run("../install/bin/"+name, "--help")
-		if !strings.Contains(want.Out+want.Err, strings.TrimPrefix(name, "tv-")) {
-			t.Errorf("%s --help did not identify the tool: %+v", name, want)
+	for _, name := range ownTools {
+		if _, err := os.Lstat(h.Path("bin", name)); !os.IsNotExist(err) {
+			t.Errorf("%s is in the PATH: %v", name, err)
 		}
-		h.Run(name, "--help").Want(want.Code, want.Out, want.Err)
+		if said := h.Run(name, "--help"); !strings.Contains(said.Out+said.Err, strings.TrimPrefix(name, "tv-")) {
+			t.Errorf("%s --help did not identify the tool: %+v", name, said)
+		}
 	}
 }
 

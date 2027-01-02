@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // screen is a TV's player, found and answering: over DLNA, or a Google Cast device's.
@@ -739,9 +740,9 @@ func kindOf(name string) string {
 	return ""
 }
 
-// runBeam runs beam for one TV. Anything a command line shouldn't show goes on its stdin.
+// runBeam runs rimokon for one TV. Anything a command line shouldn't show goes on its stdin.
 func runBeam(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
-	r, err := runIn(ctx, beamEnv(name), wait, stdin, "beam", args...)
+	r, err := runIn(ctx, beamEnv(name), wait, stdin, naming.New, args...)
 	return err == nil && r.code == 0
 }
 

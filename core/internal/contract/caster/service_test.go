@@ -20,7 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-const outOfDate = "cast: the background service is out of date (%s); it restarts at the next `cast play` or `cast add`\n"
+const outOfDate = "cast: the background service is out of date (%s); it restarts at the next `rimokon cast play` or `rimokon cast add`\n"
 
 func TestServiceFirstCommandStartsIt(t *testing.T) {
 	f := newFixture(t)
@@ -151,7 +151,7 @@ func TestServicePortTaken(t *testing.T) {
 	}
 	f.fails("nothing is playing", "pause")
 	f.ok("play", f.video("a.mp4", nil, nil))
-	pattern := regexp.MustCompile(fmt.Sprintf(`^can't listen on \S+ port %d \(.*\)[:;] .*, or set DLNA_PORT to a free port and run: cast quit; rimokon firewall$`, f.port))
+	pattern := regexp.MustCompile(fmt.Sprintf(`^can't listen on \S+ port %d \(.*\)[:;] .*, or set DLNA_PORT to a free port and run: rimokon cast quit; rimokon firewall$`, f.port))
 	f.until(object{"state": "error", "message": func(v any) bool { return pattern.MatchString(text(v)) }})
 }
 

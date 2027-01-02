@@ -446,7 +446,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 	before := tvSound(h)
 	plugin := filepath.Join("..", "..", "..", "..", ".config/omarchy/plugins/eyad.rimokon")
 	app := filepath.Join("..", "..", "..", "..", "apps", "linux")
-	for path, command := range map[string]string{plugin: "rimokon", app: "beam"} {
+	for _, path := range []string{plugin, app} {
 		service, err := os.ReadFile(filepath.Join(path, "Service.qml"))
 		must(t, err)
 		for _, line := range []string{
@@ -461,7 +461,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			"_volumeSpeakerFor = standaloneSpeaker",
 			`onTriggered: root.runVolume(["vol", String(root._volume)], root._volumeFor, root._volumeSpeakerFor)`,
 			`root.runVolume(next.args, next.target, next.speaker)`,
-			`volumeProcess.command = ["` + command + `"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
+			`volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
 			`function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }`,
 			// Both surfaces show an immediate mute change, but a refusal
 			// restores the reported value unless a newer mute was accepted.
@@ -476,7 +476,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 				t.Errorf("%s/Service.qml does not contain %q", path, line)
 			}
 		}
-		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
+		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["rimokon", "status", "--json"]`)
 	}
 	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))
 	must(t, err)

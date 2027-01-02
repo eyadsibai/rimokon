@@ -21,7 +21,7 @@ func TestAQueueThatWaitsIsOfferedNoJump(t *testing.T) {
 	s := newSmoke(t)
 	s.copyApp()
 	// cast watch says each state as the test writes it, a file each
-	s.write("bin/cast", strings.Replace(fakeCast, `  watch) echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600 ;;`,
+	s.write("cast", strings.Replace(fakeCast, `  watch) echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600 ;;`,
 		`  watch) n=0; while :; do if [ -e "$HOME/said-$n" ]; then cat "$HOME/said-$n"; n=$((n+1)); else sleep 0.05; fi; done ;;`, 1), 0755)
 	probe := func(file, needle, code string) {
 		t.Helper()

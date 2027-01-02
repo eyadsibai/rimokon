@@ -148,7 +148,7 @@ private struct TVRemoteView: View {
             if !cec && !store.controlOnly {
                 Button {
                     store.newAction()
-                    Shell.fire("beam", store.tvArgs(["tv", "peek"]), timeout: nil)
+                    Shell.fire("rimokon", store.tvArgs(["tv", "peek"]), timeout: nil)
                 } label: { Image(systemName: "eye") }
                     .buttonStyle(.borderless).help("See the TV's screen")
             }

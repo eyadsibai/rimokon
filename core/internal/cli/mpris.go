@@ -16,7 +16,7 @@ import (
 var runMpris = mpris.Run
 
 // beam mpris: the media keys (internal/mpris), for the TV beam means (-t, BEAM_TV) and the
-// speaker linked to it. It runs beam and the sibling caster executable.
+// speaker linked to it. It runs this program for both, and for what's cast.
 func (b *beam) mpris(args []string) int {
 	b.logAs = "beam"
 	if goruntime.GOOS != "linux" {
@@ -66,7 +66,7 @@ func (b *beam) mpris(args []string) int {
 	}
 	beam := b.beamNow()
 	if st, err := os.Stat(beam); beam == "" || err != nil || st.IsDir() {
-		beam = lookPath("beam")
+		beam = lookPath(naming.New)
 	}
 	about := device.About(kind)
 	// Told of a TV of its own (-t, an address), it doesn't go by what others see of the default one

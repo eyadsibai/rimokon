@@ -113,7 +113,7 @@ func (h *toolHome) startCast(vid string, ignore bool) *contract.Process {
 	h.t.Helper()
 	var p *contract.Process
 	if ignore {
-		p = h.Script("trap '' INT; exec dlna cast " + h.r.host + " " + py.ShellQuote(vid))
+		p = h.Script("trap '' INT; exec \"$HOME/own/dlna\" cast " + h.r.host + " " + py.ShellQuote(vid))
 		p.CloseInput()
 	} else {
 		p = h.Program("dlna", "cast", h.r.host, vid)

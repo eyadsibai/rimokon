@@ -132,10 +132,14 @@ func (r *room) saved(film string, at float64) {
 	r.Within(40*time.Second, "the film's place to be saved", func() bool { return r.leftAt(film) >= at })
 }
 
-// videos is cast videos: the local ones with a saved place.
+// videos is the local ones with a saved place.
 func (r *room) videos() (all []object) {
 	r.t.Helper()
-	out := r.ok("cast", "videos")
+	cast := []string{"rimokon", "cast", "videos"}
+	if _, err := os.Lstat(r.Path("bin/cast")); err == nil { // the old program's
+		cast = cast[1:]
+	}
+	out := r.ok(cast[0], cast[1:]...)
 	var one object
 	if json.Unmarshal([]byte(out), &all) == nil {
 		return all
@@ -374,11 +378,11 @@ func TestAnIdleOldServiceMakesWay(t *testing.T) {
 	r.ok("rimokon", "settings", "move")
 }
 
-// window is the remote's, open: it runs "cast watch" again 2 s after it has ended (Service.qml),
-// which starts the service again. seen is what it was told, and when that ended.
+// window is the remote's, open: it runs "cast watch" again 2 s after it has ended (Service.qml), by its
+// name since the upgrade, and that starts the service again. seen is what it was told, and when that ended.
 func (r *room) window() (seen func() string) {
 	r.t.Helper()
-	w := r.Script("while [ ! -e closed ]; do cast watch >>seen; echo ended >>seen; sleep 2; done")
+	w := r.Script("while [ ! -e closed ]; do if [ -e bin/cast ]; then cast watch; else rimokon cast watch; fi >>seen; echo ended >>seen; sleep 2; done")
 	r.t.Cleanup(func() {
 		r.write("closed", "")
 		r.Run("rimokon", "cast", "quit")

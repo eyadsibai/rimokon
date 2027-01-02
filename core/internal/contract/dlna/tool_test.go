@@ -286,7 +286,7 @@ func TestToolMuteAndSeek(t *testing.T) {
 	// The general seal also recognizes short numeric IPv4 spellings, which include
 	// 12.7. Here the destination is the literal synthetic loopback renderer and the
 	// fixed value is the seek-time operand of dlna's exact argv.
-	p := h.With("SEEK_TIME=12.7").Script(`exec dlna seek ` + h.r.host + ` "$SEEK_TIME"`)
+	p := h.With("SEEK_TIME=12.7").Script(`exec "$HOME/own/dlna" seek ` + h.r.host + ` "$SEEK_TIME"`)
 	p.CloseInput()
 	p.Wait().Want(0, "", "")
 	h.sent("Seek", avt, -1, "InstanceID", "0", "Unit", "REL_TIME", "Target", "0:00:12")

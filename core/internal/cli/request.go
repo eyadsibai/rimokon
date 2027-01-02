@@ -148,7 +148,9 @@ func (b *beam) settle(ctx context.Context, words []string) (*request, int) {
 		fmt.Fprintln(b.stdout, strings.TrimSuffix(tvHelpForKind(r.kind), "\n"))
 		return nil, 0
 	}
-	if casterHelpRequested(words) {
+	// A cast goes on when its TV is taken out of the settings, and so do the buttons for it, which the apps
+	// press with BEAM_TV still that one
+	if casterHelpRequested(words) || castQueue(words) && !b.explicitTVSet && !b.explicitSpSet {
 		if err == nil {
 			b.exportSnapshot(snapshot.Environment, r.tv)
 		}

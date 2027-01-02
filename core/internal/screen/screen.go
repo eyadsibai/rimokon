@@ -297,7 +297,7 @@ func (s *Screen) Run(ctx context.Context, args []string) int {
 		}
 		s.say("opened https://localhost:47990 (accept the self-signed certificate to pair Moonlight)")
 	default:
-		err = failf("unknown command '%s' (see: tv-screen --help)", cmd)
+		err = failf("unknown command '%s' (see: rimokon screen --help)", cmd)
 	}
 	if err != nil {
 		s.tell(ctx, err)
@@ -339,7 +339,7 @@ func parse(args []string, o Options, headless bool) (Options, string, error) {
 		case !headless && word == "--no-audio":
 			o.Audio = "local"
 		default:
-			err = failf("unknown option '%s' (see: tv-screen --help)", word)
+			err = failf("unknown option '%s' (see: rimokon screen --help)", word)
 		}
 		if err != nil {
 			return o, action, err

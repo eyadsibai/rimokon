@@ -7,7 +7,7 @@ import qs.Rimokon
 
 // The caster: a window for the `cast` service (~/.local/bin/cast). Library on the
 // left (search, or paste a link), what's playing and the queue on the right. The
-// library is this computer's videos, or a Jellyfin or Plex server (`beam library`).
+// library is this computer's videos, or a Jellyfin or Plex server (`rimokon library`).
 // Everything goes through the cast command; the window only shows its state, so
 // closing it never stops playback.
 FloatingWindow {
@@ -39,10 +39,10 @@ FloatingWindow {
     readonly property color urgent: win.urgent
   }
 
-  // ---- cast state (from `cast watch`) ----
+  // ---- cast state (from `rimokon cast watch`) ----
   property var cs: ({ state: "idle", queue: [], index: -1, position: 0, duration: 0 })
   property var videos: []
-  // path -> thumbnail file, as `cast thumbs` makes them (in the background, once each)
+  // path -> thumbnail file, as `rimokon cast thumbs` makes them (in the background, once each)
   property var thumbs: ({})
   function thumbFor(v) { return v ? (v.thumb || thumbs[v.path] || "") : "" }  // the listing knows the current one
   readonly property var playingVideo: {
@@ -50,11 +50,11 @@ FloatingWindow {
     return libSeen[cs.src] || null  // a library item, even after it's left the results
   }
 
-  // ---- Jellyfin and Plex libraries (`beam library`); the server does the searching ----
+  // ---- Jellyfin and Plex libraries (`rimokon library`); the server does the searching ----
   property var libraries: []      // [{name, kind, url}]
   property string source: ""      // "" for this computer's videos, else a library's name
   readonly property bool fromLibrary: source !== ""
-  property var libItems: []       // rows shaped like `cast videos` rows, path being the item's library:... name
+  property var libItems: []       // rows shaped like `rimokon cast videos` rows, path being the item's library:... name
   property var libSeen: ({})      // path -> row, every library row shown, for what's playing
   // The results on screen are for an older query (or source) until the running search answers:
   // keys act on them only once they're current
@@ -112,11 +112,11 @@ FloatingWindow {
     // A search goes on stdin, as the remote's YouTube search does: never in a command line
     libProc.input = query
     libProc.stdinEnabled = query !== ""
-    libProc.command = libProc.stdinEnabled ? ["beam", "library", "search", "--json", "--library", source, "--stdin"]
-                                           : ["beam", "library", "recent", "--json", "--library", source]
+    libProc.command = libProc.stdinEnabled ? ["rimokon", "library", "search", "--json", "--library", source, "--stdin"]
+                                           : ["rimokon", "library", "recent", "--json", "--library", source]
     if (dlna && !libProc.stdinEnabled) {
       const parentID = folders.length ? folders[folders.length - 1].id : "0"
-      libProc.command = ["beam", "library", "browse", "--library", source, "--container", parentID,
+      libProc.command = ["rimokon", "library", "browse", "--library", source, "--container", parentID,
                          "--offset", String(offset), "--json"]
     }
     libBusy = true
@@ -165,7 +165,7 @@ FloatingWindow {
   onMatchesChanged: libIndex = Math.max(0, Math.min(libIndex, matches.length - 1))
 
   function cast(args) { svc.castCmd(args) }
-  // The TVs picked to play on at once (a broadcast: `cast play --to`/`--all`); none: the current TV.
+  // The TVs picked to play on at once (a broadcast: `rimokon cast play --to`/`--all`); none: the current TV.
   // A broadcast plays one video, from this computer or a link: no queue, folder or library.
   property var castTo: []
   readonly property var castableTvs: svc ? svc.castableTvs : []
@@ -241,7 +241,7 @@ FloatingWindow {
 
   Process {
     id: watchProc
-    command: ["cast", "watch"]
+    command: ["rimokon", "cast", "watch"]
     running: win.visible
     stdout: SplitParser {
       onRead: function(line) {
@@ -261,7 +261,7 @@ FloatingWindow {
 
   Process {
     id: thumbsProc
-    command: ["cast", "thumbs"]
+    command: ["rimokon", "cast", "thumbs"]
     stdout: SplitParser {
       onRead: function(line) {
         try {
@@ -277,7 +277,7 @@ FloatingWindow {
 
   Process {
     id: videosProc
-    command: ["cast", "videos"]
+    command: ["rimokon", "cast", "videos"]
     stdout: StdioCollector { id: videosOut; waitForEnd: true }
     onExited: function(code) {
       if (code !== 0) win.svc.logFailure(command, code, "")
@@ -294,7 +294,7 @@ FloatingWindow {
 
   Process {
     id: librariesProc
-    command: ["beam", "library", "list", "--json"]
+    command: ["rimokon", "library", "list", "--json"]
     stdout: StdioCollector { id: librariesOut; waitForEnd: true }
     onExited: function(code) {
       if (code !== 0) win.svc.logFailure(command, code, "")
@@ -333,9 +333,9 @@ FloatingWindow {
         if (video.path && !video.container) seen[video.path] = video
       }
       win.libSeen = seen
-      // beam's message (the server's address and what went wrong) stays as it sends it
+      // rimokon's message (the server's address and what went wrong) stays as it sends it
       var lines = String(libErr.text).trim().split("\n")
-      win.libError = Array.isArray(rows) ? "" : (lines[lines.length - 1].replace(/^(?:beam|rimokon): /, "") || strings.t("cast.state.error"))
+      win.libError = Array.isArray(rows) ? "" : (lines[lines.length - 1].replace(/^rimokon: /, "") || strings.t("cast.state.error"))
     }
   }
 

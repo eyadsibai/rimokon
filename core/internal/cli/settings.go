@@ -232,6 +232,9 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 			b.exportSnapshot(snapshot.Environment, config.NewDict())
 			return exit(b.web(context.Background(), "", args))
 		}
+	case "videos": // this computer's, whatever the TV
+		exportEnvironment(snapshot.Environment)
+		return exit(b.videos())
 	case "tvs", "speakers": // they need no current TV: one that's gone marks none
 		if len(args) == 0 {
 			if names, _ := config.TVs(s); cmd == "tvs" && len(names) == 0 {
@@ -260,7 +263,7 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	os.Setenv("BEAM_TV", name)
 	os.Setenv("BEAM_TV_KIND", tv.Value("kind"))
 	switch cmd {
-	case "setup", "firewall", "wait-tv", "sleep", "web", "apps", "videos", "discover": // export the settings for their programs and drivers
+	case "setup", "firewall", "wait-tv", "sleep", "web", "apps", "discover": // export the settings for their programs and drivers
 		b.exportSnapshot(snapshot.Environment, tv)
 	}
 	switch cmd {
@@ -301,8 +304,6 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 		return exit(b.sleepOf(context.Background(), tv, args))
 	case "apps":
 		return exit(b.favourites(b.nobodyTyped(context.Background(), append([]string{"apps"}, args...)), tv, args))
-	case "videos":
-		return exit(b.videos())
 	case "web":
 		return exit(b.web(context.Background(), name, args))
 	case "wait-tv":

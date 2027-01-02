@@ -93,9 +93,9 @@ func TestLGLocal_CastDispatch(t *testing.T) {
 	h := newTV(t)
 	h.Stub("cast", `printf "['%s', '%s', '%s']\n" "$@"; exit 3`)
 	h.Home.Beam("tv", "cast", "a.mp4", "https://example.com/b.mkv").Want(3, "['play', 'a.mp4', 'https://example.com/b.mkv']\n", "")
-	h.Home.Beam("tv", "cast").Want(1, "", "lgtv: usage: rimokon tv cast <file|dir|url>...   (see: cast --help)\n")
+	h.Home.Beam("tv", "cast").Want(1, "", "lgtv: usage: rimokon tv cast <file|dir|url>...   (see: rimokon cast --help)\n")
 	must(t, os.Remove(h.Path("bin", "cast")))
-	h.Home.Beam("tv", "cast", "a.mp4").Want(1, "", "lgtv: can't run cast, Rimokon's player (No such file or directory); is Rimokon installed? (see: rimokon doctor)\n")
+	h.Home.Beam("tv", "cast", "a.mp4").Want(1, "", "cast: no such file: a.mp4\n")
 }
 
 func TestLGLocal_DevModeToken(t *testing.T) {

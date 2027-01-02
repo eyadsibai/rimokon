@@ -23,7 +23,7 @@ struct TVPipeVolume {
     }
 }
 
-/// The remote's connection to the TV: one `beam tv pipe` held open while the
+/// The remote's connection to the TV: one `rimokon tv pipe` held open while the
 /// window is, so pointer moves don't start a process each. Lines in are keys,
 /// pointer moves and text; lines out say whether it's ready, what plays and the TV's audio.
 @MainActor
@@ -40,7 +40,7 @@ final class RemoteSession: ObservableObject {
     @Published var error = ""
     @Published var playingTitle = ""
     /// "pointer": the touchpad moves the TV's pointer (LG). "dpad": a TV without one (Android
-    /// TV), where `beam tv pipe` turns swipes into arrow keys, a click into OK, scrolling into rows.
+    /// TV), where `rimokon tv pipe` turns swipes into arrow keys, a click into OK, scrolling into rows.
     @Published var padKind = "pointer"
     @Published var paused = false
     @Published var lit = ""                 // the key that lights up for a moment
@@ -54,7 +54,7 @@ final class RemoteSession: ObservableObject {
     private var youtube: LineProcess?
     private var linkRun = 0                 // the current video or link: older ones' ends are ignored
     private var videoChange: UUID?          // while a video starts, the Store's word for it
-    /// The TV's kind (beam status's backend), from the view: whether it has a YouTube app
+    /// The TV's kind (rimokon status's backend), from the view: whether it has a YouTube app
     var tvKind = ""
     weak var store: Store?
     weak var menuStore: Store?
@@ -117,7 +117,7 @@ final class RemoteSession: ObservableObject {
                 args += ["--wake-on-open", "--wake-target=" + token]
             }
         }
-        p.start("beam", pipeArgs(args), stdin: true)
+        p.start("rimokon", pipeArgs(args), stdin: true)
         guard p.running else { return }
         flush = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.flushPointer() }
@@ -190,7 +190,7 @@ final class RemoteSession: ObservableObject {
             // With Quick Start+ an off TV still answers; opening the remote wakes it. In
             // Screen Off the TV is on with its panel dark (#131): that stays as it is
             if !targetProtocol && wakeOnOpen && power != "Active" && power != "Screen Off" {
-                Shell.fire("beam", pipeArgs(["tv", "on"]))
+                Shell.fire("rimokon", pipeArgs(["tv", "on"]))
                 pipe?.write("wake")
             }
         }
@@ -418,11 +418,11 @@ final class RemoteSession: ObservableObject {
             else if self.ytResults.isEmpty { self.ytStatus = "Nothing found" }
         })
         search = s
-        s.start("beam", tvArgs(["tv", "ytsearch", "--stdin"]), input: q + "\n")  // not in the arguments: see Shell.run
+        s.start("rimokon", tvArgs(["tv", "ytsearch", "--stdin"]), input: q + "\n")  // not in the arguments: see Shell.run
     }
 
     /// The TV's own YouTube app searches, and its results fill the TV's screen, to pick with
-    /// the arrows (an LG TV: `beam youtube search --on-tv`).
+    /// the arrows (an LG TV: `rimokon youtube search --on-tv`).
     func searchYouTubeOnTV(_ query: String) {
         let q = query.trimmingCharacters(in: .whitespaces)
         guard !q.isEmpty else { return }
@@ -433,7 +433,7 @@ final class RemoteSession: ObservableObject {
         let change = store?.beginChange()
         Task {
             // Up to about 140 s: waking the TV, YouTube starting and settling
-            let r = await Shell.run("beam", tvArgs(["youtube", "search", "--on-tv", "--stdin"]), timeout: 180, input: q + "\n")
+            let r = await Shell.run("rimokon", tvArgs(["youtube", "search", "--on-tv", "--stdin"]), timeout: 180, input: q + "\n")
             if let change { store?.endChange(change) }
             // Its last line says how it went: shown, the viewer left YouTube, or not known
             let said = r.out.split(separator: "\n").last.map(String.init) ?? ""
@@ -449,7 +449,7 @@ final class RemoteSession: ObservableObject {
         startYouTube(id, status: "Starting it on the TV…")
     }
 
-    /// `beam tv youtube`, showing what holds it up as it comes (the TV turning on, "pick an
+    /// `rimokon tv youtube`, showing what holds it up as it comes (the TV turning on, "pick an
     /// account"). A newer one stops it; anything newer makes its end ignored, so an older run
     /// can't overwrite a newer status.
     private func startYouTube(_ input: String, status: String) {
@@ -473,7 +473,7 @@ final class RemoteSession: ObservableObject {
         })
         youtube?.stop()
         youtube = p
-        p.start("beam", tvArgs(["tv", "youtube", "--stdin"]), input: input + "\n")  // not in the arguments: see Shell.run
+        p.start("rimokon", tvArgs(["tv", "youtube", "--stdin"]), input: input + "\n")  // not in the arguments: see Shell.run
     }
 
     private func videoStarted() {
@@ -502,13 +502,7 @@ final class RemoteSession: ObservableObject {
             let run = linkRun
             ytStatus = "Casting the link…"
             Task {
-                let target = tvArgs(["cast", "play", "--stdin"])
-                let r: Shell.Result
-                if target.first == "-t" {
-                    r = await Shell.run("beam", target, timeout: 120, input: link + "\n")
-                } else {
-                    r = await Shell.run("cast", ["play", "--stdin"], timeout: 120, input: link + "\n")
-                }
+                let r = await Shell.run("rimokon", tvArgs(["cast", "play", "--stdin"]), timeout: 120, input: link + "\n")
                 guard run == linkRun else { return }   // a newer link or video since
                 ytStatus = r.ok ? "" : r.reason
             }

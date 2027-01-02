@@ -14,7 +14,7 @@ import (
 const (
 	resumeForAdd          = "resume-for-add"
 	addAfterResume        = "add-after-resume"
-	changedDuringTakeover = refusal("playback changed while the background service restarted; nothing was added; see: cast status")
+	changedDuringTakeover = refusal("playback changed while the background service restarted; nothing was added; see: rimokon cast status")
 )
 
 // queueKey identifies the current video and the queue's ordered sources across installs.
@@ -91,7 +91,7 @@ func (c *client) checkTakeover(o *other) error {
 		return notAdded("can't confirm what the previous background service is playing")
 	}
 	if py.Truthy(st.Get("group")) {
-		return errors.New("the previous background service is broadcasting; nothing was added; use cast stop or cast play")
+		return errors.New("the previous background service is broadcasting; nothing was added; use rimokon cast stop or rimokon cast play")
 	}
 	o.queueKey = queueKey(st)
 	if o.queueKey == "" {
@@ -117,7 +117,7 @@ func (c *client) checkTakeover(o *other) error {
 }
 
 func notAdded(why string) error {
-	return fmt.Errorf("%s; nothing was added; see: cast status", why)
+	return fmt.Errorf("%s; nothing was added; see: rimokon cast status", why)
 }
 
 // takeoverAdd waits for the prior video to play in the replacement service, then asks it
@@ -194,7 +194,7 @@ func (c *client) takeoverAdd(replaced *other, peer *other, args []any, opts *py.
 	}
 	r, err = c.askPeer(peer, time.Now().Add(25*time.Second), request(addAfterResume, args, appendOpts))
 	if err != nil || r.Get("ok") != true && !py.Truthy(r.Get("error")) {
-		return nil, errors.New("the background service didn't confirm the add; check cast status before trying again")
+		return nil, errors.New("the background service didn't confirm the add; check rimokon cast status before trying again")
 	}
 	return r, nil
 }

@@ -242,7 +242,7 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 	// Both play and add use the accepted exact TV and keep the media on
 	// stdin. A queue command can start playback, so it cannot inherit the
 	// TV the app initially opened on.
-	castInput := sourceSection(t, service, "function castInput(args, targets)", "// ---- beam's log")
+	castInput := sourceSection(t, service, "function castInput(args, targets)", "// ---- rimokon's log")
 	sourceOrder(t, castInput, `if (!canControlTV) return`, `command: beam(["cast"].concat(args, ["--stdin"]))`)
 	sourceHas(t, castInput, `input: targets.join("\n") + "\n"`)
 	sourceHas(t, frontendSource(t, appFrontend, "CastWindow.qml"), `"library", "search", "--json", "--library", source, "--stdin"]`)

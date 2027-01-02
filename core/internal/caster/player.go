@@ -231,7 +231,7 @@ func resting(state string) bool { return !active(state) }
 // argument is a command's nth, as text.
 func argument(args []any, n int) (string, error) {
 	if n >= len(args) {
-		return "", refusal("something is missing from that command; see: cast --help")
+		return "", refusal("something is missing from that command; see: rimokon cast --help")
 	}
 	if s, ok := args[n].(string); ok {
 		return s, nil

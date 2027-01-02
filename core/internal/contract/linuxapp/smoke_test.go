@@ -25,12 +25,13 @@ import (
 
 const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","reachable":true,"on":true,"volume":12,"app":"com.webos.app.home","app_builtin":"home"},"speaker":{},"screen":{},"setup":{"configured":true},"scenes":[{"name":"movie","description":"Lights down"}],"tvs":[{"id":"living_room","kind":"lg","host":"127.250.250.250"}]}`
 
-// fakeBeam stands in for beam, a simulated receiver for each TV: status for a TV named with
+// fakeRimokon stands in for rimokon, a simulated receiver for each TV: status for a TV named with
 // -t is status-<tv>.json when there is one, and what its pipe is sent goes to keys-<tv>. For a
 // speaker named with -s it's speaker-<name>.json, and an error once there's a gone-<name>. A
-// speaker it's told by the environment goes to told-speaker.
-const fakeBeam = `#!/bin/sh
-printf '%s\n' "beam $*" >> "$HOME/calls.log"
+// speaker it's told by the environment goes to told-speaker. Cast commands for no TV are fakeCast's.
+const fakeRimokon = `#!/bin/sh
+printf '%s\n' "rimokon $*" >> "$HOME/calls.log"
+if [ "$1" = cast ]; then shift; exec "$HOME/cast" "$@"; fi
 tv=default
 if [ "$1" = -t ]; then tv=${2#=}; shift 2; fi
 sp=
@@ -39,12 +40,12 @@ if [ -n "$BEAM_SPEAKER" ]; then printf '%s\n' "$BEAM_SPEAKER $*" >> "$HOME/told-
 case "$*" in
   "status --json"|"status --json --remote-controls")
     if [ -e "$HOME/refuse-status" ]; then echo "fixture status refused" >&2; exit 1; fi
-    if [ -e "$HOME/gone-tv-$tv" ]; then echo "beam: no TV called '$tv' (known: den)" >&2; exit 2; fi
+    if [ -e "$HOME/gone-tv-$tv" ]; then echo "rimokon: no TV called '$tv' (known: den)" >&2; exit 2; fi
     if [ -e "$HOME/hold-status-$tv" ]; then
       rm -f "$HOME/hold-status-$tv"; : > "$HOME/status-started-$tv"
       while [ ! -e "$HOME/release-status-$tv" ]; do sleep 0.05; done
     fi
-    if [ -n "$sp" ] && [ -e "$HOME/gone-$sp" ]; then echo "beam: no speaker called '$sp' (known: office)" >&2; exit 2; fi
+    if [ -n "$sp" ] && [ -e "$HOME/gone-$sp" ]; then echo "rimokon: no speaker called '$sp' (known: office)" >&2; exit 2; fi
     if [ -n "$sp" ] && [ -e "$HOME/speaker-$sp.json" ]; then cat "$HOME/speaker-$sp.json"
     elif [ -e "$HOME/status-$tv.json" ]; then cat "$HOME/status-$tv.json"; else cat "$HOME/status.json"; fi ;;
   *"apps --json"*) if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
@@ -57,7 +58,7 @@ case "$*" in
   "library list --json") echo '[]' ;;
   "tv input --json")
     while [ -e "$HOME/hold-inputs" ]; do sleep 0.05; done
-    if [ -e "$HOME/refuse-inputs" ]; then echo "beam: the TV is busy" >&2; exit 1; fi
+    if [ -e "$HOME/refuse-inputs" ]; then echo "rimokon: the TV is busy" >&2; exit 1; fi
     if [ -e "$HOME/inputs.json" ]; then cat "$HOME/inputs.json"; exit 0; fi
     echo '[{"id":"HDMI_1","label":"Game Console","connected":true},{"id":"HDMI_2","label":"PC","connected":false}]' ;;
   "move ="*)
@@ -86,7 +87,6 @@ exit 0
 `
 
 const fakeCast = `#!/bin/sh
-printf '%s\n' "cast $*" >> "$HOME/calls.log"
 case "$1" in
   watch) echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600 ;;
   videos) echo '[{"path":"/videos/Holiday.mkv","name":"Holiday.mkv","folder":"Videos","size":1048576,"mtime":0}]' ;;
@@ -202,8 +202,8 @@ func newSmoke(t *testing.T) *smoke {
 	if err := os.Symlink(s.qs, filepath.Join(home, "bin", "qs")); err != nil {
 		t.Fatal(err)
 	}
-	s.write("bin/beam", fakeBeam, 0755)
-	s.write("bin/cast", fakeCast, 0755)
+	s.write("bin/rimokon", fakeRimokon, 0755)
+	s.write("cast", fakeCast, 0755)
 	s.write("status.json", fakeStatus, 0600)
 	s.write("calls.log", "", 0600)
 	s.env = []string{"HOME=" + home, "PATH=" + filepath.Join(home, "bin"), "TMPDIR=" + filepath.Join(home, "tmp"),
@@ -282,7 +282,7 @@ func (s *smoke) exists(file string) bool {
 func (s *smoke) ipc(args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, s.qs, append([]string{"-p", s.app, "ipc", "call", "beam"}, args...)...)
+	cmd := exec.CommandContext(ctx, s.qs, append([]string{"-p", s.app, "ipc", "call", "rimokon"}, args...)...)
 	cmd.Env = s.env
 	out, err := cmd.Output()
 	return strings.TrimSpace(string(out)), err
@@ -361,13 +361,13 @@ func TestSmokeRemoteThenCaster(t *testing.T) {
 	if !slices.Equal(state.Windows, []string{"remote"}) || !slices.Equal(state.Titles, []string{"Rimokon remote"}) || state.TV != "living_room" || state.RightToLeft {
 		t.Fatalf("remote state %#v", state)
 	}
-	requireCalls(t, s, "beam -t =living_room status --json --remote-controls", "beam -t =living_room tv pipe", "cast watch", "beam -t =living_room apps --json")
+	requireCalls(t, s, "rimokon -t =living_room status --json --remote-controls", "rimokon -t =living_room tv pipe", "rimokon cast watch", "rimokon -t =living_room apps --json")
 	s.call("open", "cast")
 	state = s.waitFor("caster", func(state appState) bool { return slices.Equal(state.Windows, []string{"remote", "cast"}) })
 	if !slices.Equal(state.Titles, []string{"Rimokon remote", "Rimokon Cast"}) {
 		t.Errorf("titles %v", state.Titles)
 	}
-	requireCalls(t, s, "cast videos", "beam library list --json")
+	requireCalls(t, s, "rimokon cast videos", "rimokon library list --json")
 	s.quit()
 }
 
@@ -607,7 +607,7 @@ func TestReviewClosingWindowsLetsAcceptedActionsFinish(t *testing.T) {
 			if !s.exists("action-done") {
 				t.Error("app quit before accepted action finished")
 			}
-			if kind == "volume-queue" && !strings.Contains(s.calls(), "beam -t =living_room vol 35\n") {
+			if kind == "volume-queue" && !strings.Contains(s.calls(), "rimokon -t =living_room vol 35\n") {
 				t.Errorf("queued volume command was lost: %s", s.calls())
 			}
 		})
@@ -718,19 +718,16 @@ func (s *smoke) killDetached(pid int) error {
 func (s *smoke) withFixtureCommands() {
 	s.t.Helper()
 	s.copyApp()
-	// The native launcher's real tools have priority over inherited PATH. Use
-	// only differently named fixtures for this scratch QML copy, keeping the
-	// actual window lifecycle while preventing real Beam and cast actions.
-	s.write("bin/beam-fixture", fakeBeam, 0755)
-	s.write("bin/cast-fixture", fakeCast, 0755)
+	// The program that opens the window comes first on the app's PATH. In this scratch copy the app runs a
+	// stand-in by another name, so that nothing it does is real.
+	s.write("bin/rimokon-fixture", fakeRimokon, 0755)
 	for _, name := range []string{"Service.qml", "RemoteWindow.qml", "CastWindow.qml"} {
 		path := filepath.Join(s.app, name)
 		data, err := os.ReadFile(path)
 		if err != nil {
 			s.t.Fatal(err)
 		}
-		// beam(["cast", ...]) is beam's own cast command: it stays as written
-		text := strings.NewReplacer(`beam(["cast"`, `beam(["cast"`, `["beam"`, `["beam-fixture"`, `["cast"`, `["cast-fixture"`).Replace(string(data))
+		text := strings.ReplaceAll(string(data), `["rimokon"`, `["rimokon-fixture"`)
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			s.t.Fatal(err)
 		}
@@ -741,7 +738,7 @@ func TestTwoOpensStartOne(t *testing.T) {
 	s := newSmoke(t)
 	s.withFixtureCommands()
 	t.Cleanup(s.stopDetached)
-	// The real built Beam starts Quickshell; the scratch app's actions still
+	// The real program starts Quickshell; the scratch app's actions still
 	// resolve only the synthetic fixtures.
 	h := contract.New(t)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -782,22 +779,22 @@ func TestTwoOpensStartOne(t *testing.T) {
 	if !slices.Equal(parsed.Windows, []string{"remote", "cast"}) {
 		t.Errorf("both windows did not open: %s", state)
 	}
-	requireCalls(t, s, "beam status --json --remote-controls", "cast watch")
+	requireCalls(t, s, "rimokon status --json --remote-controls", "rimokon cast watch")
 }
 
 // Process launch itself can fail without emitting onExited. A failed accepted action must
 // release its pending flag, while the private fixture PATH forbids finding a real CLI.
 func TestReviewFailedActionStartupDoesNotHoldApp(t *testing.T) {
-	for _, tc := range []struct{ kind, tool string }{{"power", "beam"}, {"volume", "beam"}, {"youtube", "beam"}, {"cast", "beam"}} {
-		t.Run(tc.kind, func(t *testing.T) {
+	for _, kind := range []string{"power", "volume", "youtube", "cast"} {
+		t.Run(kind, func(t *testing.T) {
 			s := newSmoke(t)
 			s.withProbes()
 			s.start("remote")
 			s.waitFor("connection", func(state appState) bool { return state.Connected })
-			if err := os.Remove(filepath.Join(s.home, "bin", tc.tool)); err != nil {
+			if err := os.Remove(filepath.Join(s.home, "bin/rimokon")); err != nil {
 				t.Fatal(err)
 			}
-			s.call("testAction", tc.kind)
+			s.call("testAction", kind)
 			const missing = "Process failed to start, likely because the binary could not be found"
 			s.waitExit(missing)
 			if !strings.Contains(s.log(), missing) {
@@ -814,7 +811,7 @@ func TestReviewFailedActionStartupShowsErrorWhileWindowRemainsOpen(t *testing.T)
 			s.withProbes()
 			s.start("remote")
 			s.waitFor("connection", func(state appState) bool { return state.Connected })
-			if err := os.Remove(filepath.Join(s.home, "bin/beam")); err != nil {
+			if err := os.Remove(filepath.Join(s.home, "bin/rimokon")); err != nil {
 				t.Fatal(err)
 			}
 			s.call("testFailure", kind)
@@ -834,7 +831,7 @@ func TestReviewFailedMuteCancelsQueuedVolumeDebounce(t *testing.T) {
 	s.withProbes()
 	s.start("remote")
 	s.waitFor("connection", func(state appState) bool { return state.Connected })
-	if err := os.Remove(filepath.Join(s.home, "bin/beam")); err != nil {
+	if err := os.Remove(filepath.Join(s.home, "bin/rimokon")); err != nil {
 		t.Fatal(err)
 	}
 	// Debounce a new level and try a mute in the same QML event. Failing
@@ -844,7 +841,7 @@ func TestReviewFailedMuteCancelsQueuedVolumeDebounce(t *testing.T) {
 	state := s.waitFor("failed mute and pending volume finished", func(state appState) bool {
 		return !state.PendingActions && strings.Contains(s.log(), missing)
 	})
-	if !slices.Equal(state.VolumeCommand, []string{"beam", "-t", "=living_room", "mute"}) {
+	if !slices.Equal(state.VolumeCommand, []string{"rimokon", "-t", "=living_room", "mute"}) {
 		t.Errorf("failed mute dispatched another volume command: %q", state.VolumeCommand)
 	}
 	if state.Volume != 12 || state.Muted || state.LastError == "" {
@@ -944,11 +941,11 @@ func TestSmokeRejectedOlderVolumeKeepsNewerEdit(t *testing.T) {
 	s.write("refuse-volume", "", 0600)
 	s.write("hold-actions", "", 0600)
 	s.call("testFailure", "volume")
-	requireCalls(t, s, "beam -t =living_room vol 34")
+	requireCalls(t, s, "rimokon -t =living_room vol 34")
 	s.call("testFailure", "volume35")
 	s.waitFor("newer level", func(state appState) bool { return state.Volume == 35 && state.PendingActions })
 	s.write("release-action", "", 0600)
-	requireCalls(t, s, "beam -t =living_room vol 35")
+	requireCalls(t, s, "rimokon -t =living_room vol 35")
 	state := s.waitFor("both edits ended", func(state appState) bool { return !state.PendingActions })
 	if state.Volume != 35 {
 		t.Errorf("older refusal cleared newer edit: %#v", state)

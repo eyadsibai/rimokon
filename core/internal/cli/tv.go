@@ -469,7 +469,7 @@ func (c *command) tvCast(args []string) int {
 		return c.say(route.ErrMedia)
 	}
 	if len(args) == 0 {
-		return c.usage("usage: " + c.voice().named() + " cast <file|dir|url>...   (see: cast --help)")
+		return c.usage("usage: " + c.voice().named() + " cast <file|dir|url>...   (see: rimokon cast --help)")
 	}
 	path, err := exec.LookPath(ownfile.Path("cast"))
 	if err == nil {

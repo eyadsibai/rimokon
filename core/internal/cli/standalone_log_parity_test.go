@@ -230,50 +230,24 @@ func TestStandaloneDebugSwitchAppliesToLogAndQuietCommands(t *testing.T) {
 	}
 }
 
-// The old supervisor could start a named child. The standalone Beam still
-// starts external commands, such as cast. A broken first candidate must not
-// silently select another executable later on PATH.
-func TestStandaloneChildStartFailuresHaveOneLogLine(t *testing.T) {
+// A caster that can't be started has one line in the log, without what it was to play.
+func TestACasterThatCantStartHasOneLogLine(t *testing.T) {
 	sandbox(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
 	t.Setenv("BEAM_LOG_DEBUG", "0")
 	t.Setenv("BEAM_DEBUG", "0")
-	first, second := t.TempDir(), t.TempDir()
-	t.Setenv("PATH", first+string(os.PathListSeparator)+second)
-	t.Setenv("RAN", filepath.Join(second, "ran"))
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
 	const marker = "s3cretT0ken"
-	logCLIStub(t, second, "cast", ": > \"$RAN\"")
-	if err := os.WriteFile(filepath.Join(first, "cast"), []byte("#!/nonexistent/sh\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "cast"), []byte("#!/nonexistent/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	r := runLogCLI(t, "", "cast", "play", "/private/"+marker+".mkv")
-	if r.code != 126 || !strings.HasPrefix(r.errs, "rimokon: cast: ") {
-		t.Errorf("broken child: exit %d", r.code)
-	}
-	if _, err := os.Stat(filepath.Join(second, "ran")); !os.IsNotExist(err) {
-		t.Fatalf("a later candidate ran: %v", err)
+	if r.code != 126 || !strings.HasPrefix(r.errs, "rimokon: can't run cast, a part of Rimokon: ") {
+		t.Errorf("exit %d, %q", r.code, r.errs)
 	}
 	log := logCLIText(t)
 	if strings.Count(log, "\n") != 1 || !strings.Contains(log, "cast play: exit 126") || strings.Contains(log, marker) {
-		t.Fatal("broken child did not produce exactly one private log entry")
-	}
-	if err := os.Remove(filepath.Join(first, "cast")); err != nil {
-		t.Fatal(err)
-	}
-	if r := runLogCLI(t, "", "cast", "play", "/private/"+marker+".mkv"); r.code != 0 {
-		t.Errorf("second candidate: exit %d", r.code)
-	}
-	if _, err := os.Stat(filepath.Join(second, "ran")); err != nil {
-		t.Fatalf("the valid candidate was not called: %v", err)
-	}
-	if err := os.Remove(filepath.Join(second, "cast")); err != nil {
-		t.Fatal(err)
-	}
-	r = runLogCLI(t, "", "cast", "play", "/private/"+marker+".mkv")
-	if r.code != 127 || r.errs != "rimokon: cast: command not found\n" {
-		t.Errorf("missing child: exit %d, unexpected diagnostic", r.code)
-	}
-	if strings.Contains(logCLIText(t), marker) {
-		t.Fatal("a private filename reached the log")
+		t.Error("not exactly one private log entry")
 	}
 }
 

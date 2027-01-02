@@ -1925,7 +1925,7 @@ func TestABroadcastOfALinkThatLeadsHome(t *testing.T) {
 		}
 		kept, _ := os.ReadFile(rimokonlog.Path())
 		log := strings.Join(w.log, "\n")
-		if strings.Count(log, "): "+c.log+"; cast status has why") != 4 {
+		if strings.Count(log, "): "+c.log+"; rimokon cast status has why") != 4 {
 			t.Error("the log:", log)
 		}
 		if log += string(kept); strings.Contains(log, "127.0.0.1") || strings.Contains(log, "s3cret") || strings.Contains(log, out.port) {

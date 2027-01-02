@@ -73,9 +73,9 @@ func controlsWith(t *testing.T, status string, change func(cast string) string, 
 		}
 		return strings.Replace(text, old, with, 1)
 	}
-	s.write("bin/cast", change(replace(fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, says("cast"))), 0755)
+	s.write("cast", change(replace(fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, says("cast"))), 0755)
 	const volume = `    if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi` + "\n"
-	s.write("bin/beam", replace(fakeBeam, volume, volume+"    { "+says("tv")+"; } &\n"), 0755)
+	s.write("bin/rimokon", replace(fakeRimokon, volume, volume+"    { "+says("tv")+"; } &\n"), 0755)
 	s.withLook()
 	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
 	s.start("remote", env...)

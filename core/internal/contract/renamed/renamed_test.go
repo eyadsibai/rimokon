@@ -470,7 +470,7 @@ func TestSettingsMoveLeavesAServiceItCantReach(t *testing.T) {
 // after it, and no folder by the old name is made again.
 func TestSettingsMoveWithTheRemoteOpen(t *testing.T) {
 	h := upgraded(t)
-	window := h.Script("while [ ! -e closed ]; do cast watch >>seen; echo ended >>seen; sleep 2; done")
+	window := h.Script("while [ ! -e closed ]; do rimokon cast watch >>seen; echo ended >>seen; sleep 2; done")
 	seen := func() string { text, _ := os.ReadFile(h.Path("seen")); return string(text) }
 	t.Cleanup(func() {
 		file(t, h, "closed", "")

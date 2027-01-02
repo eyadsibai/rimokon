@@ -18,7 +18,11 @@ import (
 func macFake(t *testing.T) *contract.Home {
 	t.Helper()
 	h := contract.New(t)
-	h.Stub("rimokon", `printf '%s\n' "$*" >> "$HOME/calls"
+	h.Stub("rimokon", `if [ "$*" = "cast watch" ]; then
+  while cat "$HOME/cast.json" 2>/dev/null; do sleep 0.1; done
+  exit
+fi
+printf '%s\n' "$*" >> "$HOME/calls"
 held() {
   [ -e "$HOME/hold-$1" ] || return 0
   : > "$HOME/held-$1"
@@ -52,10 +56,6 @@ case "$*" in
     echo $$ > "$HOME/pipe.pid"
     exec cat > /dev/null
     ;;
-esac`)
-	h.Stub("cast", `case "$1" in
-  watch) while cat "$HOME/cast.json" 2>/dev/null; do sleep 0.1; done ;;
-  *) printf 'cast %s\n' "$*" >> "$HOME/calls" ;;
 esac`)
 	return h
 }
@@ -98,9 +98,9 @@ func TestMacFake(t *testing.T) {
 		t.Fatal(err)
 	}
 	opening.Wait().Want(0, "", "")
-	h.Run("cast", "next").Want(0, "", "")
+	h.Run("rimokon", "cast", "next").Want(0, "", "")
 	h.File("cast.json", "{}\n", 0o600)
-	watch := h.Program("cast", "watch")
+	watch := h.Program("rimokon", "cast", "watch")
 	h.Within(5*time.Second, "the cast's lines", func() bool { return strings.Count(watch.Out(), "{}\n") > 1 })
 	if err := os.Remove(h.Path("cast.json")); err != nil {
 		t.Fatal(err)

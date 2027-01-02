@@ -80,9 +80,7 @@ func installed(t *testing.T) *place {
 	p := &place{contract.New(t).With("no_proxy=127.0.0.0/8", "NO_PROXY=127.0.0.0/8"), t, false}
 	must(t, os.Rename(p.Path("install/bin/beam"), p.Path("install/new"))) // the harness's, for later
 	p.copy(old, "install/old")
-	p.put("install/old", "beam")
-	must(t, os.Remove(p.Path("install/bin/rimokon")))
-	must(t, os.Remove(p.Path("bin/rimokon")))
+	p.goBack()
 	return p
 }
 
@@ -112,9 +110,10 @@ func (p *place) link(to, name string) {
 	must(p.t, os.Rename(tmp, p.Path("install/bin", name)))
 }
 
-// upgrade puts the new program in: rimokon, and beam a link to it.
+// upgrade puts the new program in: rimokon, and beam a link to it. The old one was cast by another link.
 func (p *place) upgrade() {
 	p.t.Helper()
+	_ = os.Remove(p.Path("bin/cast")) // it may be the second upgrade
 	p.put("install/new", "rimokon")
 	p.link("rimokon", "beam")
 	if _, err := os.Lstat(p.Path("bin/rimokon")); err != nil {
@@ -128,6 +127,7 @@ func (p *place) goBack() {
 	p.put("install/old", "beam")
 	must(p.t, os.Remove(p.Path("install/bin/rimokon")))
 	must(p.t, os.Remove(p.Path("bin/rimokon")))
+	must(p.t, os.Symlink(p.Path("install/bin/beam"), p.Path("bin/cast")))
 }
 
 // ok runs a program that must do well, and gives what it printed.

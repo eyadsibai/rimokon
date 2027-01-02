@@ -66,7 +66,7 @@ var media = {get missingCli() {return missingCli;}, get needsSetup() {return nee
 var remote = {visible: true, held: false, svc: media, get onTv() {return media.canControlTV;}};
 var windowOpen = {command: [], get running() {return false;}, set running(v) {if (v) starts.push(this.command.join(' '));}};
 media.targeted = args => args;
-remote.svc.beam = args => ["beam"].concat(args);
+remote.svc.beam = args => ["rimokon"].concat(args);
 var root = {close() {}, open() {}, runInstall() {starts.push('install');}, runSetup() {starts.push('setup');},
   openRemote, toggleRemote, checkWindows() {openCheckedWindow();}, windowStamp: "checked", windowProblem: "", requestedWindow: "", openingWindow: false};
 function check(want, description) {

@@ -21,19 +21,12 @@ import (
 
 var tools = map[string]func(args []string) int{
 	"dlna": dlna.Main,
-	"cast": castMain,
+	"cast": caster.Main,
 	// By either name; as beam it says on a terminal that it has another now (naming.Start)
-	naming.New:    cli.Main,
-	naming.Old:    cli.Main,
-	"open-window": cli.OpenWindow,
+	naming.New: cli.Main,
+	naming.Old: cli.Main,
 	// The wireless screen remains available under its public name.
 	"tv-screen": cli.Screen,
-}
-
-// castMain is the caster: cast's commands, and its service (cast daemon, which it starts as
-// this program under the name cast).
-func castMain(args []string) int {
-	return caster.Main(args, caster.Libraries{}, caster.NewPlayer(caster.Libraries{}))
 }
 
 func names() string {
@@ -103,7 +96,7 @@ func main() {
 	if exe, err := os.Executable(); err == nil {
 		ownfile.Use(exe)
 		if me := self(exe); len(me) > 0 {
-			sleeptimer.Self, caster.Self = me, me[0]
+			sleeptimer.Self = me
 		}
 	}
 	os.Exit(run(os.Args))

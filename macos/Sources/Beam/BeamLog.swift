@@ -1,7 +1,7 @@
 import Foundation
 
 /// Beam's log, ~/.local/state/beam/beam.log (or under $XDG_STATE_HOME), which every part of
-/// Beam writes in one format, read with `beam logs`. The Mac app writes its own lines
+/// Beam writes in one format, read with `rimokon logs`. The Mac app writes its own lines
 /// ("mac"): commands that failed, and its own errors. Each line is one write to the file
 /// opened for appending, so lines from programs writing at once don't mix.
 enum BeamLog {

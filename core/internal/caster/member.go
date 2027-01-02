@@ -138,7 +138,7 @@ func (m *member) fail(err error, what string) {
 	} else {
 		message = withoutLinks(err.Error())
 	}
-	m.g.log("WARN", fmt.Sprintf("broadcast: %s (%s): %s; cast status has why", m.name, m.kind, what))
+	m.g.log("WARN", fmt.Sprintf("broadcast: %s (%s): %s; rimokon cast status has why", m.name, m.kind, what))
 	m.set("error", strings.Join(strings.Fields(message), " "))
 }
 

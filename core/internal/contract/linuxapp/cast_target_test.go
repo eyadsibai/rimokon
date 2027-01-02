@@ -11,27 +11,26 @@ import (
 	"time"
 )
 
-// Real Beam dispatch in front of the fake cast records its actual child
-// environment. Plain cast launches in the scratch app record theirs directly.
-// No app process is allowed to resolve the real cast executable.
+// The real program, in front of a stand-in for what it runs as cast, records the environment that gets.
+// What the app runs for no TV records its own. Nothing here runs the real caster.
 func TestHandoffEveryCastControlUsesAcceptedTV(t *testing.T) {
 	s, beam := newHandoff(t, false)
-	if err := os.Mkdir(filepath.Join(s.home, "real-beam"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(s.home, "real"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(beam, filepath.Join(s.home, "real-beam", "beam")); err != nil {
+	if err := os.Symlink(beam, filepath.Join(s.home, "real", "rimokon")); err != nil {
 		t.Fatal(err)
 	}
-	s.write("bin/beam-fixture", strings.Replace(fakeBeam, "tv=default", `
-if [ "$1" = cast ] || { [ "$1" = -t ] && [ "$3" = cast ]; }; then
-  BEAM_TEST_TOOLS_ON_PATH=1 PATH="$HOME/bin" exec "$HOME/real-beam/beam" "$@"
+	s.write("bin/rimokon-fixture", strings.Replace(fakeRimokon, "tv=default", `
+if [ "$1" = -t ] && [ "$3" = cast ]; then
+  BEAM_TEST_TOOLS_ON_PATH=1 PATH="$HOME/bin" exec "$HOME/real/rimokon" "$@"
 fi
 tv=default`, 1), 0755)
 	observe := strings.Replace(fakeCast, "case \"$1\" in", `printf '%s|%s\n' "${BEAM_TV-}" "$*" >> "$HOME/cast-targets.log"
 case "$1" in`, 1)
 	observe = strings.Replace(observe, "play|add)\n    cat >/dev/null", "play|add)\n    cat >> \"$HOME/cast-input.log\"", 1)
 	s.write("bin/cast", observe, 0755)
-	s.write("bin/cast-fixture", observe, 0755)
+	s.write("cast", observe, 0755)
 	path := filepath.Join(s.app, "shell.qml")
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -118,7 +117,7 @@ case "$1" in`, 1)
 					if target != "bedroom" {
 						t.Errorf("cast %s reached %q, want bedroom", command, target)
 					}
-					if !strings.Contains(s.calls()[callMark:], "beam -t =bedroom cast "+words+"\n") {
+					if !strings.Contains(s.calls()[callMark:], "rimokon -t =bedroom cast "+words+"\n") {
 						t.Errorf("cast %s lacked an exact selector", words)
 					}
 					return
@@ -148,10 +147,10 @@ case "$1" in`, 1)
 	s.call("testFailure", "volume")
 	s.call("testFailure", "mute")
 	deadline := time.Now().Add(10 * time.Second)
-	for time.Now().Before(deadline) && !(strings.Contains(s.calls(), "beam -t =bedroom vol 34\n") && strings.Contains(s.calls(), "beam -t =bedroom mute\n")) {
+	for time.Now().Before(deadline) && !(strings.Contains(s.calls(), "rimokon -t =bedroom vol 34\n") && strings.Contains(s.calls(), "rimokon -t =bedroom mute\n")) {
 		time.Sleep(20 * time.Millisecond)
 	}
-	if !strings.Contains(s.calls(), "beam -t =bedroom vol 34\n") || !strings.Contains(s.calls(), "beam -t =bedroom mute\n") {
+	if !strings.Contains(s.calls(), "rimokon -t =bedroom vol 34\n") || !strings.Contains(s.calls(), "rimokon -t =bedroom mute\n") {
 		t.Error("volume or mute missed the exact accepted TV")
 	}
 	deadline = time.Now().Add(10 * time.Second)

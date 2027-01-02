@@ -42,8 +42,6 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"core/internal/shared/castv2/conn.go", `^Beam$`, "an identifier in the Cast protocol"},
 	{"", `User-Agent: [Bb]eam`, "an identifier in HTTP"},
 	{"core/internal/caster/handlers.go", `Basic realm="beam"`, "an identifier in HTTP, which ffmpeg answers"},
-
-	{"", `^beam status --json: an answer`, "the log calls the program beam"},
 }
 
 // oldNameWord is the name in a text: the whole word, not a part of a path, an address, a

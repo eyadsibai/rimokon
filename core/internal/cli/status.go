@@ -367,34 +367,23 @@ func (c *command) screenNow(ctx context.Context) (says any) {
 	return says
 }
 
-// isThisProgram says whether the program at path is this one, by any of its names, and still is:
-// a page's server runs on when Rimokon is updated, and what's new is asked as it's meant to be.
-// In a Nix package each name is a script of its own around it, in the one folder.
+// isThisProgram says whether the program at path is this one, and still is: a page's server runs on
+// when Rimokon is updated, and what's new is asked as it's meant to be.
 func (b *beam) isThisProgram(path string) bool {
-	real := func(path string) string {
-		at, err := filepath.EvalSymlinks(path)
-		if err != nil {
-			return ""
-		}
-		return at
-	}
-	at := real(path)
-	if at == "" {
+	at, err := filepath.EvalSymlinks(path)
+	if err != nil {
 		return false
 	}
-	if at == real(b.beamPath()) {
-		there, err := os.Stat(at)
-		self, selfErr := os.Stat(running)
-		return selfErr != nil || err == nil && os.SameFile(there, self)
+	if own, err := filepath.EvalSymlinks(b.beamPath()); err != nil || at != own {
+		return false
 	}
-	return strings.HasPrefix(at, nixStore) && filepath.Dir(at) == filepath.Dir(real(b.startedAs))
+	there, err := os.Stat(at)
+	self, selfErr := os.Stat(running)
+	return selfErr != nil || err == nil && os.SameFile(there, self)
 }
 
-// (vars for tests)
-var (
-	nixStore = "/nix/store/"
-	running  = "/proc/self/exe" // Linux alone has it
-)
+// running is this program as it runs, which Linux alone has (a var for tests).
+var running = "/proc/self/exe"
 
 // screenName is what to call the app on screen, the same in every remote (shared/apps).
 func (c *command) screenName(app string) (name, builtin string) {

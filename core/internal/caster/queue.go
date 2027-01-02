@@ -135,7 +135,7 @@ func (p *queuePlayer) numbered(args []any, n int) (at int, ok bool, err error) {
 	if errors.Is(err, strconv.ErrRange) {
 		return 0, false, nil
 	} else if err != nil {
-		return 0, false, refusal("can't read " + py.Repr(s) + " as a video's number; cast status lists them")
+		return 0, false, refusal("can't read " + py.Repr(s) + " as a video's number; rimokon cast status lists them")
 	}
 	return at - 1, at >= 1 && at <= len(p.items), nil
 }

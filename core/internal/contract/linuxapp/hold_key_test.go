@@ -93,14 +93,14 @@ func newHand(t *testing.T, ready string) *hand {
     function testActive(): string { return String(remoteLoader.item.testActive) }
     function testHoldPad(): void {`)
 	const says, begins = `    echo '{"ready":true,"pad":"pointer"}'` + "\n", `  "tv pipe")` + "\n"
-	beam := strings.Replace(fakeBeam, begins, begins+`    echo $$ > "$HOME/pipe-$tv"`+"\n", 1)
+	beam := strings.Replace(fakeRimokon, begins, begins+`    echo $$ > "$HOME/pipe-$tv"`+"\n", 1)
 	if ready != "" {
 		beam = strings.Replace(beam, says, "    echo '"+ready+"'\n", 1)
 	}
 	if ready != "" && !strings.Contains(beam, ready) || !strings.Contains(beam, "pipe-$tv") {
 		t.Fatal("the fixture's pipe is another")
 	}
-	s.write("bin/beam", beam, 0755)
+	s.write("bin/rimokon", beam, 0755)
 	return s
 }
 

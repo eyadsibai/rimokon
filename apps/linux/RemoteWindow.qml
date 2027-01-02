@@ -8,10 +8,10 @@ import qs.Rimokon
 // into the TV's keyboard, and a playbar while YouTube plays. Cast is what's
 // being cast and the video library.
 //
-// A window of Beam's remote app (shell.qml): move it by dragging its header (or with
+// A window of Rimokon's remote app (shell.qml): move it by dragging its header (or with
 // Super+drag on Hyprland); Esc, or the desktop's close, closes it.
 //
-// It holds one `beam tv pipe` connection open while shown, so pointer moves
+// It holds one `rimokon tv pipe` connection open while shown, so pointer moves
 // don't start a process each (RemotePipe). What's been typed on the TV is RemoteTyping's, and
 // YouTube's searches RemoteYouTube's. What's shown is in RemoteHeader, TvMenu, RemoteTab (with
 // RemotePad, RemoteResults, RemoteDpad, RemotePlaybar and RemotePills), RemoteCastTab, RemoteCast
@@ -185,7 +185,7 @@ FloatingWindow {
   // (or why it failed). The title is passed as $1, never pasted into the script.
   function takeShot() {
     run(["sh", "-c",
-         'if out=$(beam ${2:+-t "$2"} tv shot 2>&1); then p=$(printf "%s\\n" "$out" | tail -n1); '
+         'if out=$(rimokon ${2:+-t "$2"} tv shot 2>&1); then p=$(printf "%s\\n" "$out" | tail -n1); '
          + 'wl-copy --type image/png < "$p" 2>/dev/null; notify-send -i "$p" "$1" "$p"; '
          + 'else notify-send -u critical "$1" "$(printf "%s\\n" "$out" | tail -n1)"; fi',
          "sh", strings.t("remote.shot"), svc.target ? "=" + svc.target : ""])

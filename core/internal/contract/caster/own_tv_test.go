@@ -32,7 +32,7 @@ func TestEachTVKeepsItsOwnAddress(t *testing.T) {
 	} {
 		t.Run(kind, func(t *testing.T) {
 			f := bareFixture(t)
-			f.Home = f.With("BEAM_SELF=") // the service's own commands are real ones
+			f.runsItself()
 			t.Cleanup(f.end)
 			f.realMediaTools("ffmpeg", "ffprobe")
 			hosts := map[string]string{}

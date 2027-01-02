@@ -85,7 +85,7 @@ func TestTVCommands_Host(t *testing.T) {
 }
 
 func TestTVCommands_Cast(t *testing.T) {
-	newTV(t).Beam("tv", "cast").Want(1, "", "samsungtv: usage: rimokon tv cast <file|dir|url>...   (see: cast --help)\n")
+	newTV(t).Beam("tv", "cast").Want(1, "", "samsungtv: usage: rimokon tv cast <file|dir|url>...   (see: rimokon cast --help)\n")
 }
 
 func TestTVCommands_FindIsBeamDiscover(t *testing.T) {

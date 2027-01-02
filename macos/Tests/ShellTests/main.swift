@@ -142,12 +142,11 @@ try Data("fixture".utf8).write(to: URL(fileURLWithPath: newState))
 check(BeamLog.stateDirectory(base: folders) == newState, "new non-directory path still takes precedence")
 let tools = logHome + "/tools"
 try FileManager.default.createDirectory(atPath: tools, withIntermediateDirectories: false)
-for tool in ["beam", "rimokon"] {
-    let executable = tools + "/" + tool
-    try Data("#!/bin/sh\nexit 0\n".utf8).write(to: URL(fileURLWithPath: executable))
-    try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable)
-    check(Shell.which("beam", searchPath: tools) == (tool == "rimokon" ? executable : nil), "the app runs rimokon, with \(tool) there")
-}
+let executable = tools + "/rimokon"
+check(Shell.which("rimokon", searchPath: tools) == nil, "no rimokon there")
+try Data("#!/bin/sh\nexit 0\n".utf8).write(to: URL(fileURLWithPath: executable))
+try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: executable)
+check(Shell.which("rimokon", searchPath: "/nowhere:" + tools) == executable, "rimokon on the PATH")
 
 // Shell.run
 progress.begin("Shell.run echo")
@@ -249,15 +248,15 @@ do {
 
 // BeamLog: beam's log, in a scratch state folder
 progress.begin("BeamLog write and redact")
-BeamLog.write("mac", "WARN", "beam tv youtube: exit 1: no TV at https://x.test/?token=s3cret (aa:bb:cc:dd:ee:ff)")
+BeamLog.write("mac", "WARN", "rimokon tv youtube: exit 1: no TV at https://x.test/?token=s3cret (aa:bb:cc:dd:ee:ff)")
 progress.begin("BeamLog failed command")
 r = await Shell.run("sh", ["-c", "echo why >&2; exit 4"])
 let logText = (try? String(contentsOfFile: logPath, encoding: .utf8)) ?? ""
-check(logText.range(of: #"(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d{4} mac WARN \[\d+\] beam tv youtube: exit 1: no TV at the link \(the MAC\)\n"#,
+check(logText.range(of: #"(?m)^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}[+-]\d{4} mac WARN \[\d+\] rimokon tv youtube: exit 1: no TV at the link \(the MAC\)\n"#,
                           options: .regularExpression) != nil && !logText.contains("s3cret"), "a log line, redacted (got \(logText.debugDescription))")
 check(logText.contains("mac WARN") && logText.contains("] sh -c: exit 4: why\n"), "a failed command is logged (got \(logText.debugDescription))")
-check(BeamLog.words("/opt/beam", ["-t", "living", "tv", "youtube", "--stdin"]) == "beam tv youtube"
-      && BeamLog.words("cast", ["play", "/Users/me/secret.mkv"]) == "cast play", "a command's words, nothing past them")
+check(BeamLog.words("/opt/rimokon", ["-t", "living", "tv", "youtube", "--stdin"]) == "rimokon tv youtube"
+      && BeamLog.words("rimokon", ["cast", "play", "/Users/me/secret.mkv"]) == "rimokon cast play", "a command's words, nothing past them")
 progress.begin("BeamLog safe command words")
 BeamLog.write("mac", "WARN", safe: "cast play: exit 1", "no such file: /Users/me/My Film.mkv")
 let logText2 = (try? String(contentsOfFile: logPath, encoding: .utf8)) ?? ""
@@ -554,8 +553,8 @@ do {
     let t0 = Date()
     var e = ActionError()
     check(e.shown(at: t0) == "", "ActionError: nothing to say at first")
-    e.failed("beam: no app com.example.app on living", at: t0)
-    check(e.shown(at: t0.addingTimeInterval(1)) == "beam: no app com.example.app on living",
+    e.failed("rimokon: no app com.example.app on living", at: t0)
+    check(e.shown(at: t0.addingTimeInterval(1)) == "rimokon: no app com.example.app on living",
           "ActionError: said a second later (got \(e.shown(at: t0.addingTimeInterval(1)).debugDescription))")
     check(e.shown(at: t0.addingTimeInterval(7.9)) != "", "ActionError: still said at 7.9 s")
     check(e.shown(at: t0.addingTimeInterval(8.1)) == "", "ActionError: gone after 8 s")
@@ -580,7 +579,7 @@ do {
 progress.begin("Pipe refusal parsing")
 for (line, want) in [("cectv pipe: key: unknown key 'x'", "unknown key 'x'"),
                      ("androidtv pipe: move: could not convert string to float: 'x'", "could not convert string to float: 'x'"),
-                     ("beam: something else", nil), ("warning: a note: here", nil), ("lgtv pipe: key", nil)] as [(String, String?)] {
+                     ("rimokon: something else", nil), ("warning: a note: here", nil), ("lgtv pipe: key", nil)] as [(String, String?)] {
     check(pipeRefusal(line) == want, "pipeRefusal(\(line.debugDescription)) is \(String(describing: want)) (got \(String(describing: pipeRefusal(line))))")
 }
 

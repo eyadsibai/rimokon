@@ -126,7 +126,7 @@ func TestTheRemoteOpensForASlowSpeaker(t *testing.T) {
 	s.speakers("kitchen", "PLAYING", true)
 	s.write("hold-status-den", "", 0600)
 	s.start("remote", "BEAM_TV=den", "BEAM_WINDOW_SPEAKER=kitchen")
-	s.until("beam is asked", func() bool { return s.exists("status-started-den") })
+	s.until("the status is asked", func() bool { return s.exists("status-started-den") })
 	s.sees("remote", "that it's asking", func(l looked) bool { return l.text("Checking…") })
 	before, _ := s.settles("a small window", sized.fits)
 	s.write("release-status-den", "", 0600)

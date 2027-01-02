@@ -25,7 +25,7 @@ func TestPaletteWindow(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			s := newSmoke(t)
 			s.copyApp()
-			s.write("bin/beam", `#!/bin/sh
+			s.write("bin/rimokon", `#!/bin/sh
 echo "$*" >>"$HOME/calls.log"
 case "$*" in
 "palette --json") echo '[{"id":"one","kind":"app","name":"YouTube","targets":["den"]},{"id":"two","kind":"app","name":"YouTube","targets":["den2"]},{"id":"movie","kind":"scene","name":"Film","targets":["den","den2"],"devices":["tv","speaker"],"confirm":true}]' ;;
@@ -35,7 +35,7 @@ case "$*" in
 esac`, 0755)
 			source := readSource(t, "apps", "linux", "palette.qml")
 			if mode == "missing" {
-				mustRemove := os.Remove(filepath.Join(s.home, "bin", "beam"))
+				mustRemove := os.Remove(filepath.Join(s.home, "bin", "rimokon"))
 				if mustRemove != nil {
 					t.Fatal(mustRemove)
 				}
@@ -93,7 +93,7 @@ esac`, 0755)
 				want += "palette --run two\n"
 			}
 			if mode == "failed" {
-				want += "log plugin WARN --stdin\nbeam palette run: exit 1\n"
+				want += "log plugin WARN --stdin\nrimokon palette run: exit 1\n"
 			}
 			got, err := os.ReadFile(filepath.Join(s.home, "calls.log"))
 			if err != nil || string(got) != want {

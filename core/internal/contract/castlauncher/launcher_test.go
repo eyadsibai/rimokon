@@ -5,6 +5,7 @@ package castlauncher
 import (
 	"os"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -13,29 +14,31 @@ import (
 
 func TestMain(m *testing.M) { contract.Main(m, nil) }
 
-// Keep the caster's public name working through the installed link, wherever
-// the caller is. The old shell launcher's API probe no longer runs.
-func TestCastCompatibilityName(t *testing.T) {
+// rimokon cast and rimokon screen need no program of theirs, however rimokon itself is reached.
+func TestHelpOfWhatIsInside(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
-	want := h.Run("../install/bin/cast", "--help")
-	if want.Code != 0 || !strings.Contains(want.Out, "cast") || want.Err != "" {
-		t.Fatalf("cast help: exit %d, stdout %q, stderr %q", want.Code, want.Out, want.Err)
+	for _, c := range []struct{ part, title string }{{"cast", "rimokon cast — "}, {"screen", "rimokon screen — "}} {
+		if c.part == "screen" && runtime.GOOS != "linux" {
+			continue
+		}
+		want := h.Run("rimokon", c.part, "--help")
+		if want.Code != 0 || !strings.HasPrefix(want.Out, c.title) || want.Err != "" {
+			t.Fatalf("rimokon %s --help: exit %d, stdout %q, stderr %q", c.part, want.Code, want.Out, want.Err)
+		}
+		for _, script := range []string{
+			`cd "$HOME/bin" && exec ./rimokon ` + c.part + ` --help`,
+			`cd "$HOME/install/bin" && exec ./rimokon ` + c.part + ` --help`,
+			`exec rimokon ` + c.part + ` --help`,
+			`exec rimokon help ` + c.part,
+		} {
+			h.Script(script).Wait().Want(0, want.Out, "")
+		}
+		// A chained relative link, as a package manager makes
+		must(t, os.Remove(h.Path("bin/rimokon")))
+		must(t, os.Symlink("../install/bin/rimokon", h.Path("bin/rimokon")))
+		h.With("CDPATH="+h.Dir).Run("rimokon", c.part, "--help").Want(0, want.Out, "")
 	}
-	for _, name := range []string{"cast", "../install/bin/cast"} {
-		h.Run(name, "--help").Want(want.Code, want.Out, want.Err)
-	}
-	for _, script := range []string{
-		`cd "$HOME/bin" && exec ./cast --help`,
-		`cd "$HOME/install/bin" && exec ./cast --help`,
-		`exec cast --help`,
-	} {
-		h.Script(script).Wait().Want(want.Code, want.Out, want.Err)
-	}
-	// A chained relative link as one of a package manager's exported names.
-	must(t, os.Remove(h.Path("bin/cast")))
-	must(t, os.Symlink("../install/bin/cast", h.Path("bin/cast")))
-	h.With("CDPATH="+h.Dir).Run("cast", "--help").Want(want.Code, want.Out, want.Err)
 }
 
 func must(t *testing.T, err error) {

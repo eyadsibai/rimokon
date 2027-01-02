@@ -14,7 +14,7 @@ import (
 // pictures still come out, of an app that's looking for its TV.
 func TestMacPicturesStandIn(t *testing.T) {
 	h := contract.New(t)
-	h.File("bin/stand-in", read(t, "macos", "ci-stub", "beam"), 0o755)
+	h.File("bin/stand-in", read(t, "macos", "ci-stub", "rimokon"), 0o755)
 	r := h.Run("stand-in", "status", "--json", "--target")
 	var status struct {
 		TV struct {
@@ -42,5 +42,9 @@ func TestMacPicturesStandIn(t *testing.T) {
 	r = h.Run("stand-in", "-t", "="+status.TV.ID, "tv", "pipe", "--target")
 	if !strings.Contains(r.Out, `"ready":true`) || !strings.Contains(r.Out, `"endpoint":"`+status.TV.Endpoint+`"`) {
 		t.Errorf("the pipe says %q", r.Out)
+	}
+	var videos []struct{ Path, Name, Thumb string }
+	if r = h.Run("stand-in", "cast", "videos"); json.Unmarshal([]byte(r.Out), &videos) != nil || len(videos) != 4 || videos[0].Thumb == "" {
+		t.Errorf("the caster has no videos to show: %q", r.Out)
 	}
 }

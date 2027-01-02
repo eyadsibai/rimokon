@@ -197,7 +197,8 @@ func (r rules) sealedFiles(home string) error {
 	if resolved, err := filepath.EvalSymlinks(home); err == nil {
 		home = resolved
 	}
-	programs := []string{filepath.Join(home, "bin"), filepath.Join(home, "install")} // checked above, or the checkout's
+	// Checked above, or the checkout's, or the harness's own links to it
+	programs := []string{filepath.Join(home, "bin"), filepath.Join(home, "install"), filepath.Join(home, "own")}
 	path := filepath.Join(naming.Path(filepath.Join(home, "config")), "config.toml") // the one that beam reads
 	target, _ := filepath.EvalSymlinks(path)
 	err := filepath.WalkDir(home, func(path string, d os.DirEntry, err error) error {

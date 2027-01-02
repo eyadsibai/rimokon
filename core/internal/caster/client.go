@@ -301,7 +301,7 @@ func (c *client) mayStay(conn *net.UnixConn, cmd string) (bool, *other, error) {
 	if active(o.state) {
 		if cmd != "play" {
 			fmt.Fprintf(c.stderr, "cast: the background service is out of date (%s); "+
-				"it restarts at the next `cast play` or `cast add`\n", why)
+				"it restarts at the next `rimokon cast play` or `rimokon cast add`\n", why)
 			return true, o, nil
 		}
 		fmt.Fprintf(c.stderr, "cast: restarting the background service (%s)\n", why)

@@ -284,7 +284,7 @@ ColumnLayout {
         Layout.minimumHeight: favouriteSize.implicitHeight
         Layout.maximumHeight: favouriteSize.implicitHeight
         text: modelData.label
-        iconText: modelData.show ? "" : modelData.icon || "󰻏"   // a TV with a play button when beam has no icon
+        iconText: modelData.show ? "" : modelData.icon || "󰻏"   // a TV with a play button when rimokon has no icon
         tooltipText: modelData.show ? strings.t("remote.app.show").arg(modelData.label).arg(modelData.service)
           : strings.t("remote.app.open").arg(modelData.label)
         bordered: true

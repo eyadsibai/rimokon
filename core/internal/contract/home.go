@@ -60,7 +60,7 @@ func New(t testing.TB) *Home {
 		"XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_DATA_HOME": h.Path("share"),
 		"XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"),
 		"BEAM_NO_DISCOVERY": "1",
-		// Rimokon runs itself as cast and tv-screen: here they are the PATH's, which a test can stand in for
+		// Rimokon runs itself, also as cast: here the PATH's comes first, which a test can stand in for
 		ownfile.OnPathVariable: "1",
 		// A remote drops a key that's a second old (keypress): never here, where a loaded computer may
 		// take that long, but in the tests of that (contract/latekeys)
@@ -73,7 +73,7 @@ func New(t testing.TB) *Home {
 		"http_proxy": deadProxy, "https_proxy": deadProxy, "HTTP_PROXY": deadProxy, "HTTPS_PROXY": deadProxy,
 	}
 	// An upgraded install: its folders have the old name (contract/renamed has the new one's)
-	for _, d := range []string{"bin", "tmp", "run", "config/beam", "state/beam", "cache/beam", "install/bin"} {
+	for _, d := range []string{"bin", "tmp", "run", "config/beam", "state/beam", "cache/beam", "install/bin", "own"} {
 		h.must(os.MkdirAll(h.Path(d), 0o700))
 	}
 	t.Cleanup(func() {
@@ -84,11 +84,14 @@ func New(t testing.TB) *Home {
 	t.Cleanup(h.check)
 
 	h.must(installBeam(beam, h.Path("install/bin/beam")))
-	for _, name := range []string{"beam", "rimokon", "cast", "dlna", "tv-screen"} {
+	for _, name := range []string{"beam", "rimokon"} {
 		if name != "beam" {
 			h.must(os.Symlink("beam", h.Path("install/bin", name)))
 		}
 		h.must(os.Symlink(h.Path("install/bin", name), h.Path("bin", name)))
+	}
+	for _, name := range ownTools {
+		h.must(os.Symlink(h.Path("install/bin/rimokon"), h.Path("own", name)))
 	}
 	for _, tool := range tools {
 		if path, err := exec.LookPath(tool); err == nil {

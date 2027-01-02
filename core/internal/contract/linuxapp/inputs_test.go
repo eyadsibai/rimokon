@@ -65,7 +65,7 @@ func TestRemoteOffersTheInputsWhileOneIsOn(t *testing.T) {
 	with("the inputs", "Inputs", "Game Console", "PC (nothing connected)").stays(t, "with the list", before)
 	s.one("testPress", "remote", "PC (nothing connected)")
 	with("the list closed by a choice", "Inputs")
-	requireCalls(t, s.smoke, "beam -t =living_room tv input --json", "beam -t =living_room tv input --exact HDMI_2")
+	requireCalls(t, s.smoke, "rimokon -t =living_room tv input --json", "rimokon -t =living_room tv input --exact HDMI_2")
 
 	// Pressed again, the list closes; what's on changes, it's gone, and a late answer doesn't bring it back
 	s.one("testPress", "remote", inputsKey)

@@ -77,7 +77,7 @@ func (h *Home) ScriptInTerminal(script string) *Terminal {
 // Its real exit code is available through End, and Screen holds only its terminal output.
 func (h *Home) OutputTerminal(name string, args ...string) *Terminal {
 	h.t.Helper()
-	cmd := argv{what: strings.Join(append([]string{name}, args...), " "), args: append([]string{h.Path("bin", name)}, args...), separateErr: true}
+	cmd := argv{what: strings.Join(append([]string{name}, args...), " "), args: append([]string{h.program(name)}, args...), separateErr: true}
 	return h.terminal(true, true, cmd)
 }
 

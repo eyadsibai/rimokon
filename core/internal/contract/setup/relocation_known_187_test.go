@@ -476,10 +476,10 @@ func TestRelocation187SetupKnowsADeviceThatIsntPaired(t *testing.T) {
 func TestRelocation187CastingGoesWhereTheDeviceIs(t *testing.T) {
 	k := knownKinds[0]
 	h, before := knownHome(t, k, "")
-	h.Stub("add", `"$1" add "$2"; code=$?; "$1" quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
+	must(t, os.Remove(h.Path("bin", "cast")))                                                      // not the stand-in
+	h.Stub("add", `rimokon cast add "$1"; code=$?; rimokon cast quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
 	add := func(d contract.Device) *contract.LabResult {
-		return h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{d},
-			"add", h.Path("install/bin/cast"), "http://192.0.2.99/film.mp4")
+		return h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{d}, "add", "http://192.0.2.99/film.mp4")
 	}
 	if r := add(k.device(knownOld, k.other)); r.Code == 0 || !strings.Contains(r.Err, "another device answers at the Cast device's address") || h.conf() != before {
 		t.Errorf("exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())

@@ -68,7 +68,7 @@ ShellRoot {
       if (busy || error || !selection) return
       if (selection.confirm && !review) { review = true; return }
       busy = true
-      send.command = ["beam", "palette", "--run", selection.id].concat(review ? ["--confirm"] : [])
+      send.command = ["rimokon", "palette", "--run", selection.id].concat(review ? ["--confirm"] : [])
       send.running = true
     }
 
@@ -92,7 +92,7 @@ ShellRoot {
       property bool started: false
       onStarted: started = true
       onRunningChanged: if (!running && !started) win.error = true
-      command: ["beam", "palette", "--json"]
+      command: ["rimokon", "palette", "--json"]
       stdout: StdioCollector { id: modelDataOut; waitForEnd: true }
       onExited: function(code) {
         if (code !== 0) win.logFailure(command, code)
@@ -106,7 +106,7 @@ ShellRoot {
     Process {
       id: note
       property string line
-      command: ["beam", "log", "plugin", "WARN", "--stdin"]
+      command: ["rimokon", "log", "plugin", "WARN", "--stdin"]
       stdinEnabled: true
       onStarted: { write(line); stdinEnabled = false }
     }

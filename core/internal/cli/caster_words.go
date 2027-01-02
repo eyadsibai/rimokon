@@ -2,11 +2,8 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"io"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"syscall"
@@ -20,6 +17,20 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
+
+// castForWindows says whether the words are one of the cast commands that a window follows the cast
+// with, or fills its lists with. They're for no TV, and the caster runs in this process, which the window
+// ends by a signal.
+func castForWindows(words []string) bool {
+	return len(words) > 1 && words[0] == "cast" && slices.Contains([]string{"watch", "videos", "thumbs"}, words[1])
+}
+
+// castQueue says whether the words are a cast command for what is playing or its queue, which the
+// caster's service has, wherever it plays.
+func castQueue(words []string) bool {
+	return len(words) > 1 && words[0] == "cast" && slices.Contains([]string{"pause", "resume", "toggle", "seek", "sub-offset", "next",
+		"prev", "jump", "restart", "remove", "move", "clear", "stop", "status", "quit", "resync"}, words[1])
+}
 
 // casterWords runs the desktop caster or the separate cast command with the selected TV's
 // settings already exported. Only casting media needs a target that can receive it.
@@ -35,15 +46,13 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 		if len(args) != 1 {
 			return b.die("usage: rimokon seek <secs|M:SS|H:MM:SS>")
 		}
-		return b.foregroundCommand(ctx, "cast", "seek", args[0])
+		return b.runCast(ctx, "", "seek", args[0])
 	}
 	if len(args) == 0 {
 		return b.die("usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)")
 	}
-	switch args[0] {
-	case "pause", "resume", "toggle", "seek", "sub-offset", "recent", "history", "next", "prev", "jump", "restart",
-		"remove", "move", "clear", "stop", "status", "quit", "resync", "-h", "--help", "help":
-		return b.foregroundCommand(ctx, "cast", args...)
+	if castQueue(words) || slices.Contains([]string{"recent", "history", "-h", "--help", "help"}, args[0]) {
+		return b.runCast(ctx, "", args...)
 	}
 	if device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
 		!slices.ContainsFunc(args, func(arg string) bool {
@@ -72,22 +81,18 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 			}
 			input += string(more)
 		}
-		return b.foregroundInput(ctx, input, "cast", append(args[:1:1], rest...)...)
+		return b.runCast(ctx, input, append(args[:1:1], rest...)...)
 	}
-	return b.foregroundCommand(ctx, "cast", args...)
+	return b.runCast(ctx, "", args...)
 }
 
-// Bash waited for these foreground children before acting on its own signals. Keep the
-// terminal attached to the child, so a terminal Ctrl-C reaches both processes by itself.
-func (b *beam) foregroundCommand(ctx context.Context, name string, args ...string) int {
-	return b.foregroundInput(ctx, "", name, args...)
-}
-
-// foregroundInput is foregroundCommand with input on the command's stdin; none: beam's own.
-func (b *beam) foregroundInput(ctx context.Context, input, name string, args ...string) int {
+// runCast runs the caster as a process of its own, with input on its stdin, or none for this one's own. Bash
+// waited for this foreground child before acting on its own signals. Keep the terminal attached to the child,
+// so a terminal Ctrl-C reaches both processes by itself.
+func (b *beam) runCast(ctx context.Context, input string, args ...string) int {
 	ctx, catching := untilSignalThen(ctx, func(func()) {}, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer catching.stop()
-	cmd := ownfile.Command(context.Background(), append([]string{name}, args...)...)
+	cmd := ownfile.Command(context.Background(), append([]string{"cast"}, args...)...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, b.stdout, b.stderr
 	if input != "" {
 		cmd.Stdin = strings.NewReader(input)
@@ -96,29 +101,20 @@ func (b *beam) foregroundInput(ctx context.Context, input, name string, args ...
 		cmd.Stderr = last.W
 	}
 	var report string
-	if name == "cast" {
-		if file, err := os.CreateTemp("", "beam-cast-*.err"); err == nil {
-			report = file.Name()
-			file.Close()
-			defer os.Remove(report)
-			cmd.Env = append(os.Environ(), "BEAM_ERRFILE="+report)
-		}
+	if file, err := os.CreateTemp("", "beam-cast-*.err"); err == nil {
+		report = file.Name()
+		file.Close()
+		defer os.Remove(report)
+		cmd.Env = append(os.Environ(), "BEAM_ERRFILE="+report)
 	}
 	err := cmd.Run()
-	if errors.Is(err, syscall.ENOEXEC) && ctx.Err() == nil {
-		// Shells also run executable text files without a shebang. Pass the resolved
-		// file and the original arguments directly, never as shell command text.
-		fallback := exec.Command("bash", append([]string{"--", cmd.Path}, args...)...)
-		fallback.Stdin, fallback.Stdout, fallback.Stderr, fallback.Env = cmd.Stdin, cmd.Stdout, cmd.Stderr, cmd.Env
-		cmd = fallback
-		err = cmd.Run()
-	}
 	catching.last()
 	if ctx.Err() != nil {
 		return b.stopped(ctx)
 	}
 	if cmd.Process == nil {
-		return b.foregroundStartFailure(name, err)
+		b.die("can't run cast, a part of Rimokon: " + proc.Why(err))
+		return 126
 	}
 	if err != nil && report != "" {
 		if detail, readErr := os.ReadFile(report); readErr == nil {
@@ -126,21 +122,4 @@ func (b *beam) foregroundInput(ctx context.Context, input, name string, args ...
 		}
 	}
 	return codeOf(err)
-}
-
-func (b *beam) foregroundStartFailure(name string, err error) int {
-	if errors.Is(err, exec.ErrNotFound) {
-		// LookPath skips unusable files, whereas Bash distinguishes those from a missing tool.
-		for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-			path := filepath.Join(dir, name)
-			if info, statErr := os.Stat(path); statErr == nil && !info.IsDir() {
-				b.die(name + ": Permission denied")
-				return 126
-			}
-		}
-		b.die(name + ": command not found")
-		return 127
-	}
-	b.die(name + ": " + proc.Why(err))
-	return 126
 }

@@ -266,6 +266,10 @@ func (b *beam) withoutSettings(ctx context.Context, words []string) (code int, d
 		}
 		return 0, true
 	}
+	if castForWindows(words) {
+		b.logAs = "-" // the caster has its own line
+		return caster.MainContext(ctx, words[1:]), true
+	}
 	if args, ok, err := b.alertWords(words, isScene); ok {
 		return b.alertCommand(ctx, args, err), true
 	}

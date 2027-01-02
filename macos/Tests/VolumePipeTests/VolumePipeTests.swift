@@ -19,7 +19,7 @@ struct VolumePipeTests {
         // paired LG simulator and no discovery. Refuse to run a different CLI.
         let env = ProcessInfo.processInfo.environment
         guard env["BEAM_NO_DISCOVERY"] == "1", let home = env["HOME"],
-              Shell.which("beam") == home + "/bin/rimokon" else {
+              Shell.which("rimokon") == home + "/bin/rimokon" else {
             throw failure("isolated rimokon executable required")
         }
         try check(TVPipeVolume(["volume": 32, "muted": true]) != nil, "valid pipe volume line")

@@ -23,16 +23,12 @@ func TestLinuxPackagesHaveTheWindows(t *testing.T) {
 			return err
 		}
 		to := path.Join(installed, filepath.ToSlash(rel))
-		switch {
-		case entry.IsDir():
+		if entry.IsDir() {
 			ciWorkflowContains(t, "RPM owns the app's folders", spec, "dst: "+to+"\n    type: dir\n    packager: rpm")
-		case entry.Type()&fs.ModeSymlink != 0:
-			// open-window is for key bindings from before `rimokon remote --window`: no package had it here
-			ciWorkflowExcludes(t, "the checkout's own link", spec, rel)
-		default:
-			from := path.Join("apps/linux", path.Dir(filepath.ToSlash(rel)), "*"+path.Ext(rel))
-			ciWorkflowContains(t, "the app's files", spec, "src: "+from+"\n    dst: "+path.Dir(to)+"\n    file_info:\n      mode: 0644")
+			return nil
 		}
+		from := path.Join("apps/linux", path.Dir(filepath.ToSlash(rel)), "*"+path.Ext(rel))
+		ciWorkflowContains(t, "the app's files", spec, "src: "+from+"\n    dst: "+path.Dir(to)+"\n    file_info:\n      mode: 0644")
 		return nil
 	})
 	if err != nil {

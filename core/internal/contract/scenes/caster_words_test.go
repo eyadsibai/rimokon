@@ -26,7 +26,7 @@ func TestCasterWords(t *testing.T) {
 	}{
 		{"library", []string{"cast", "--library", "jf:movie-a"}, "", 7, "arg <play>\narg <--library>\narg <jf:movie-a>\n", "cast fixture\n"},
 		{"stdin", []string{"cast", "--stdin"}, link + "\n", 7, "arg <play>\narg <--stdin>\ninput <" + link + ">\n", "cast fixture\n"},
-		{"watch is a path", []string{"cast", "watch"}, "", 7, "arg <play>\narg <watch>\n", "cast fixture\n"},
+		{"a file called watch", []string{"cast", "./watch"}, "", 7, "arg <play>\narg <./watch>\n", "cast fixture\n"},
 		{"quoted and empty paths", []string{"cast", "My Film.mkv", ""}, "", 7, "arg <play>\narg <My Film.mkv>\narg <>\n", "cast fixture\n"},
 		{"no cast input", []string{"cast"}, "", 1, "", castUsage},
 		{"relative seek", []string{"seek", "-15"}, "", 7, "arg <seek>\narg <-15>\n", "cast fixture\n"},
@@ -106,31 +106,6 @@ exit 7`)
 	p.Wait().Want(-int(syscall.SIGTERM), "ready\nchild finished <finished normally>\n", "")
 }
 
-func TestCasterReportsHelperStartFailures(t *testing.T) {
-	for _, tc := range []struct {
-		name string
-		code int
-		why  string
-	}{
-		{"missing", 127, "command not found"},
-		{"unusable", 126, "Permission denied"},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			h := contract.New(t)
-			if err := os.Remove(h.Path("bin/cast")); err != nil {
-				t.Fatal(err)
-			}
-			if tc.name == "unusable" {
-				h.File("bin/cast", "#!/bin/sh\nexit 0\n", 0o600)
-			}
-			r := h.Beam("cast", "pause")
-			if r.Code != tc.code || r.Out != "" || !strings.Contains(r.Err, "cast") || !strings.Contains(r.Err, tc.why) {
-				t.Errorf("cast pause: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
-			}
-		})
-	}
-}
-
 func TestCasterWordsLogTheSafeFailureReason(t *testing.T) {
 	h := contract.New(t)
 	h.Stub("cast", `printf 'not a video: private-title.mkv\n' >"$BEAM_ERRFILE"
@@ -156,19 +131,5 @@ func TestCasterWordsWithShellSettings(t *testing.T) {
 	}
 	if _, err := os.Stat(h.Path("caster-config-ran")); !os.IsNotExist(err) {
 		t.Errorf("the invalid settings were executed: %v", err)
-	}
-}
-
-func TestCasterExecutableTextWrappers(t *testing.T) {
-	for _, args := range [][]string{{"cast", "pause"}, {"seek", "10"}} {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			h := contract.New(t)
-			want := "arg <pause>\n"
-			if args[0] == "seek" {
-				want = "arg <seek>\narg <10>\n"
-			}
-			h.File("bin/cast", "printf 'arg <%s>\\n' \"$@\"\nexit 7\n", 0o700)
-			h.Beam(args...).Want(7, want, "")
-		})
 	}
 }

@@ -250,7 +250,7 @@ func TestACastShowsInTheRemote(t *testing.T) {
 	}
 	s.one("testPress", "remote", "Next in the queue")
 	s.one("testDrag", "remote", "601", "120", "release")
-	requireCalls(t, s.smoke, "beam -t =living_room cast next", "beam -t =living_room cast seek 120")
+	requireCalls(t, s.smoke, "rimokon -t =living_room cast next", "rimokon -t =living_room cast seek 120")
 
 	s.says("cast", `{"state":"playing","tv":"living_room","live":true,"queue":[{"title":"Radio"}],"index":0,"title":"Radio","position":61,"duration":0}`)
 	s.remote("a radio station", func(l looked) bool { return l.text("Radio") && l.text("Playing on the TV · live") })
@@ -277,7 +277,7 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 			s.one("testPress", "remote", words["remote.cast.next"].(string))
 			s.one("testPress", "remote", words["remote.cast.pause"].(string))
 			s.one("testPress", "remote", words["remote.cast.stop"].(string))
-			requireCalls(t, s.smoke, "beam -t =den cast next", "beam -t =den cast toggle", "beam -t =den cast stop")
+			requireCalls(t, s.smoke, "rimokon -t =den cast next", "rimokon -t =den cast toggle", "rimokon -t =den cast stop")
 			s.says("cast", `{"state":"paused","tv":"den",`+boats+`}`)
 			s.remote("the pause there", func(l looked) bool { return l.text(tc.paused) })
 			s.says("cast", `{"state":"error","tv":"den","message":"The TV can't play this",`+boats+`}`)
@@ -286,7 +286,7 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 			s.says("cast", `{"state":"playing","tv":"den",`+boats+`}`)
 			s.sees("remote", "the other TV's name in the Cast tab", func(l looked) bool { return l.text(tc.playing) && slices.Contains(l.Bars, 601) })
 			s.one("testDrag", "remote", "601", "120", "release")
-			requireCalls(t, s.smoke, "beam -t =den cast seek 120")
+			requireCalls(t, s.smoke, "rimokon -t =den cast seek 120")
 			s.quit()
 		})
 	}
@@ -363,7 +363,7 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 			s.write("hold-actions", "", 0600)
 			s.one("testPress", "remote", "family night")
 			s.one("testPress", "remote", "family night") // two quick taps
-			requireCalls(t, s.smoke, "beam -t =living_room show family_night")
+			requireCalls(t, s.smoke, "rimokon -t =living_room show family_night")
 			s.there("action-started")
 			s.now(youTubeOn(t, 15))
 			s.remote("opening removes the stale strip", func(l looked) bool { return l.text("15") && !l.key(searchKey) })
@@ -376,7 +376,7 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 				t.Errorf("two quick taps started it %d times", n)
 			}
 			s.one("testPress", "remote", "news")
-			requireCalls(t, s.smoke, "beam -t =living_room show news")
+			requireCalls(t, s.smoke, "rimokon -t =living_room show news")
 			s.put("apps.json", apps+"}")
 			s.call("testRefreshApps")
 			s.remote("the last show is gone", func(l looked) bool {
@@ -549,7 +549,7 @@ func TestACastWhoseTVIsGone(t *testing.T) {
 	s.one("testPress", "remote", "Pause")
 	s.one("testPress", "remote", "Next in the queue")
 	s.one("testPress", "remote", "Stop casting")
-	requireCalls(t, s.smoke, "beam -t =living_room cast toggle", "beam -t =living_room cast next", "beam -t =living_room cast stop")
+	requireCalls(t, s.smoke, "rimokon -t =living_room cast toggle", "rimokon -t =living_room cast next", "rimokon -t =living_room cast stop")
 	s.quit()
 }
 
@@ -563,6 +563,6 @@ func TestACastOnTheRemotesTVWhenThatsGone(t *testing.T) {
 	s.waitFor("the TV gone", func(state appState) bool { return !state.CanControlTV })
 	s.one("testPress", "remote", "Pause")
 	s.one("testPress", "remote", "Stop casting")
-	requireCalls(t, s.smoke, "cast toggle", "cast stop")
+	requireCalls(t, s.smoke, "rimokon cast toggle", "rimokon cast stop")
 	s.quit()
 }

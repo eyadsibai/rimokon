@@ -45,15 +45,11 @@ func TestDispatch(t *testing.T) {
 	}
 }
 
-// The checkout installs these links by name; the basename selects the tool.
-func TestCheckoutAliases(t *testing.T) {
-	if _, err := os.Lstat("../../../.local/bin/beam-core"); !os.IsNotExist(err) {
-		t.Errorf("retired checkout alias beam-core remains: %v", err)
-	}
-	for _, name := range []string{"cast", "dlna", "tv-screen"} {
-		path := "../../../.local/bin/" + name
-		if target, err := os.Readlink(path); err != nil || target != "beam" {
-			t.Errorf("%s -> %q (%v), want rimokon", path, target, err)
+// A checkout has no links to the program by another name.
+func TestACheckoutHasOneCommand(t *testing.T) {
+	for _, name := range []string{"beam-core", "cast", "dlna", "tv-screen"} {
+		if _, err := os.Lstat("../../../.local/bin/" + name); !os.IsNotExist(err) {
+			t.Errorf(".local/bin/%s is there: %v", name, err)
 		}
 	}
 }

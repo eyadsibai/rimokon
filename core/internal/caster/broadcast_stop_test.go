@@ -57,7 +57,7 @@ func TestABroadcastOfAVideoThatCantBeRead(t *testing.T) {
 	w.told("a")
 	var log string
 	w.put(func() { log = strings.Join(w.log, "\n") })
-	for _, want := range []string{"broadcast: a (dlna): ", "broadcast: b (chromecast): ", "broadcast: a (dlna): the link couldn't be played; cast status has why"} {
+	for _, want := range []string{"broadcast: a (dlna): ", "broadcast: b (chromecast): ", "broadcast: a (dlna): the link couldn't be played; rimokon cast status has why"} {
 		if !strings.Contains(log, want) {
 			t.Errorf("no %q in the log:\n%s", want, log)
 		}

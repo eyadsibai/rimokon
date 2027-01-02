@@ -1,5 +1,6 @@
-// Package ownfile runs this program again under another of its names (cast, tv-screen), from its
-// own file: a program of that name on the PATH can be an older Rimokon's, or another project's.
+// Package ownfile runs this program again, as itself (rimokon) or as one of the programs inside it
+// (cast, tv-screen), from its own file. None of them has to be on the PATH: cast there is another
+// project's program, and rimokon can be another version.
 package ownfile
 
 import (
@@ -7,13 +8,16 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // files are where this program is: its own file, and what it was started by (Homebrew's bin/rimokon,
 // say), which is still there after an upgrade has taken the first away.
 var files []string
 
-// OnPathVariable makes the names the PATH's again, where the contract tests put their stand-ins.
+// OnPathVariable puts programs of these names on the PATH first again: the contract tests' stand-ins.
 const OnPathVariable = "BEAM_TEST_TOOLS_ON_PATH"
 
 // Use notes this program's file. Only its main does: in a unit test the program is the test.
@@ -29,17 +33,23 @@ func Use(file string) {
 	}
 }
 
-// Path is the file to run for name: this program's, else (in a unit test) name.
+// Path is the file to run for name: this program's for one of its own, else name. An upgrade can take
+// both of this program's files away while it runs: then it's the PATH's rimokon.
 func Path(name string) string {
-	if name != "cast" && name != "tv-screen" || os.Getenv(OnPathVariable) != "" {
+	if !slices.Contains([]string{naming.New, "cast", "tv-screen"}, name) || files == nil {
 		return name
+	}
+	if os.Getenv(OnPathVariable) != "" {
+		if path, err := exec.LookPath(name); err == nil {
+			return path
+		}
 	}
 	for _, file := range files {
 		if st, err := os.Stat(file); err == nil && st.Mode().IsRegular() {
 			return file
 		}
 	}
-	return name
+	return naming.New
 }
 
 // Command is exec.CommandContext for argv, by this program where argv[0] is one of its names.

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Runs Beam's commands. A menu-bar app starts with launchd's bare PATH, so the
+/// Runs Rimokon's commands. A menu-bar app starts with launchd's bare PATH, so the
 /// places Homebrew and install.sh put things are searched first.
 enum Shell {
     static let path: String = {
@@ -20,7 +20,6 @@ enum Shell {
 
     /// The full path of a command on our PATH, or nil.
     static func which(_ name: String, searchPath: String = Shell.path) -> String? {
-        if name == "beam" { return which("rimokon", searchPath: searchPath) }  // what the app calls it
         for dir in searchPath.split(separator: ":") {
             let candidate = "\(dir)/\(name)"
             if FileManager.default.isExecutableFile(atPath: candidate) { return candidate }
@@ -112,7 +111,7 @@ enum Shell {
         }
     }
 
-    /// A failed command in beam's log: its command words only (never a file, a link, a
+    /// A failed command in Rimokon's log: its command words only (never a file, a link, a
     /// search, nor what went on its stdin), its exit code and the last line of its stderr.
     static func logged(_ tool: String, _ args: [String], _ r: Result) -> Result {
         if !r.ok { BeamLog.write("mac", "WARN", safe: "\(BeamLog.words(tool, args)): exit \(r.status)", r.reason) }
@@ -121,8 +120,8 @@ enum Shell {
 
     /// Starts a command and forgets it. After `timeout` seconds, if it is still
     /// running, it and what it started are killed, so a stalled one-shot command
-    /// (`cast play` waiting on a stuck daemon) doesn't linger. Pass nil for one
-    /// that runs until the user ends it (`beam tv peek` keeps its window open).
+    /// (`rimokon cast play` waiting on a stuck daemon) doesn't linger. Pass nil for one
+    /// that runs until the user ends it (`rimokon tv peek` keeps its window open).
     /// `input` goes to its stdin, as for run.
     static func fire(_ tool: String, _ args: [String], timeout: TimeInterval? = 300, input: String? = nil) {
         let inPipe = input == nil ? nil : inputPipe()
@@ -137,7 +136,7 @@ enum Shell {
         }
     }
 
-    /// Opens Terminal running a command (for `beam setup`, which asks questions).
+    /// Opens Terminal running a command (for `rimokon setup`, which asks questions).
     static func inTerminal(_ command: String) {
         let escaped = command.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
         let script = "tell application \"Terminal\"\nactivate\ndo script \"\(escaped)\"\nend tell"
@@ -248,6 +247,6 @@ enum PastedLink: Equatable {
         }
     }
 
-    /// Whether a TV of this kind (beam status's backend) has a YouTube app to open a video in
+    /// Whether a TV of this kind (rimokon status's backend) has a YouTube app to open a video in
     static func hasYouTubeApp(_ kind: String) -> Bool { kind != "dlna" && kind != "cec" }
 }

@@ -45,7 +45,7 @@ func TestStatus_TheScreenAskedInside(t *testing.T) {
 			if inside.Code != 0 || !strings.Contains(inside.Out, s.says) {
 				t.Fatalf("exit %d, stderr %q, and no %s in %s", inside.Code, inside.Err, s.says, inside.Out)
 			}
-			h.Stub("tv-screen", "exec '"+h.Path("install/bin/tv-screen")+"' \"$@\"")
+			h.Stub("tv-screen", "exec '"+h.Path("own/tv-screen")+"' \"$@\"")
 			h.Beam("status", "--json").Want(0, inside.Out, inside.Err)
 		})
 	}

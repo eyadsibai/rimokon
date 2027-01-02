@@ -4,7 +4,7 @@ import Quickshell.Io
 import qs.Rimokon
 
 // State and actions for the remote and the caster. Everything goes through the
-// `beam` command, so the app follows the default TV and the speaker in
+// `rimokon` command, so the app follows the default TV and the speaker in
 // ~/.config/beam/config.toml like the terminal does. The Omarchy bar plugin keeps its own,
 // smaller Service for its panel (power, volume, the screen and the sleep timer).
 Item {
@@ -16,19 +16,19 @@ Item {
 
   property bool loaded: false
   property var tv: ({})
-  // The speaker linked to the TV (Sonos, HEOS or MusicCast), from beam status's "speaker"
+  // The speaker linked to the TV (Sonos, HEOS or MusicCast), from rimokon status's "speaker"
   property var sonos: ({})
   property var screen: ({})
   property var scenes: []
   property string lastError: ""
   property string heldError: ""   // the failure holdError says, which its timer may clear
   property string actionStatus: ""
-  // The `beam` command didn't start (beam runs this app, so only a broken install).
+  // The `rimokon` command didn't start (rimokon runs this app, so only a broken install).
   property bool missingCli: false
-  // No device has been set up yet (`beam setup` never ran).
+  // No device has been set up yet (`rimokon setup` never ran).
   readonly property bool needsSetup: loaded && setup.configured === false
   property var setup: ({})
-  // Every TV set up (`beam tvs`), for switching between them when there's more than one
+  // Every TV set up (`rimokon tvs`), for switching between them when there's more than one
   property var tvs: []
 
   // Optimistic values so controls react immediately; -1 / "" means "follow
@@ -45,7 +45,7 @@ Item {
   readonly property bool sonosReachable: sonos.reachable === true
   readonly property bool sonosMuted: sonos.muted === true
   // Volume is the speaker's when one is linked, else the TV's own speakers,
-  // the same as `beam vol`.
+  // the same as `rimokon vol`.
   readonly property bool hasSonos: !!sonos.host
   // What to call it: the brand people see on the box
   function brandOf(kind) { return ({ heos: "HEOS", musiccast: "MusicCast" })[String(kind || "")] || "Sonos" }
@@ -71,7 +71,7 @@ Item {
   // The wireless screen streaming counts as something answering (missedPolls)
   readonly property bool screenActive: screen.active === true
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
-  // What to call the app on screen: beam names it (`beam status --json`), the same as on
+  // What to call the app on screen: rimokon names it (`rimokon status --json`), the same as on
   // the Mac; a webOS screen that isn't an app (Live TV, Home, ...) comes translated.
   readonly property string appName: tv.app_builtin ? strings.t("service.app." + tv.app_builtin)
       : String(tv.app_name || (tv.app && tv.app !== "?" ? tv.app : ""))
@@ -93,7 +93,7 @@ Item {
   property string actionKind: ""
 
   // Casting goes through the cast service (~/.local/bin/cast), which keeps playing
-  // when the window closes. `cast watch` streams its state while a window is open.
+  // when the window closes. `rimokon cast watch` streams its state while a window is open.
   property var videos: []
   property var cs: ({ state: "idle", queue: [], index: -1, position: 0, duration: 0 })
   property bool watchCast: false
@@ -119,14 +119,14 @@ Item {
   property bool fastPolling: false
 
   // ---- which TV: the app controls one TV, named in every command it runs ----
-  // beam starts the app with BEAM_TV set to the TV the command named, or the default. It
-  // stays on that TV whatever `beam use` does later, until a request for another TV is
+  // rimokon starts the app with BEAM_TV set to the TV the command named, or the default. It
+  // stays on that TV whatever `rimokon use` does later, until a request for another TV is
   // accepted (switchTo). With no TV set up yet it takes the first one status names.
   // BEAM_WINDOW_SPEAKER is a speaker it named: the remote starts on that, and the TV waits.
   property string target: String(Quickshell.env("BEAM_TV") || "").replace(/^=/, "")
   function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }
   function targeted(args) { return targetedFor(target, args) }
-  function beam(args) { return ["beam"].concat(targeted(args)) }
+  function beam(args) { return ["rimokon"].concat(targeted(args)) }
   // What to call a TV on screen: its name, with spaces for _. Names are [a-z0-9_], so no two
   // TVs read the same. The bar plugin's copy is the same.
   function tvLabel(id) { return String(id || "").replace(/_/g, " ") }
@@ -139,7 +139,7 @@ Item {
   property string pickedSpeaker: String(Quickshell.env("BEAM_WINDOW_SPEAKER") || "")
   property bool speakerChosen: String(Quickshell.env("BEAM_WINDOW_SPEAKER") || "") !== ""   // by a person: a TV set up later doesn't take its place
   property bool speakerGone: false     // out of the settings
-  readonly property bool speakerSaid: speakerGone || sonos.reachable !== undefined   // beam has answered for it
+  readonly property bool speakerSaid: speakerGone || sonos.reachable !== undefined   // rimokon has answered for it
   readonly property bool speakerMode: pickedSpeaker !== ""
   readonly property string playback: String(sonos.playback || "")
   readonly property bool canPlayPause: speakerMode && canControlAudio && sonosReachable && sonos.can_play_pause === true
@@ -193,7 +193,7 @@ Item {
 
   // A request for another TV or speaker asks first ({ id, window, from, to, speaker: to is one,
   // fromLabel, toLabel }); the windows show it. A speaker is the remote's alone: the caster's TV stays.
-  // What became of the last requests, by id, for beam and the tests (shell.qml's state).
+  // What became of the last requests, by id, for rimokon and the tests (shell.qml's state).
   property var pendingSwitch: null
   property var requests: ({})
   function noteRequest(id, outcome) {
@@ -292,10 +292,10 @@ Item {
   }
   property bool _refreshAgain: false
 
-  // The app buttons: your favourites (apps in config.toml) the current TV can open, from `beam apps
+  // The app buttons: your favourites (apps in config.toml) the current TV can open, from `rimokon apps
   // --json`. Asked again when the TV changes, when the remote opens, and while the panel
   // or remote is open (fastPolling), when the TV answers after a list made without it or
-  // at most once a minute (beam keeps the TV's own list for 10 minutes).
+  // at most once a minute (rimokon keeps the TV's own list for 10 minutes).
   property var apps: []
   property var savedShows: []
   property string _appsFor: ""      // the TV the buttons are for
@@ -318,7 +318,7 @@ Item {
     appsProcess.forKey = key
     appsProcess.madeReachable = tvReachable
     // Pinned to the TV the status named, so a switch in the meantime can't answer for another
-    appsProcess.command = ["beam"].concat(targetedFor(String(tv.id || ""), ["apps", "--json"]))
+    appsProcess.command = ["rimokon"].concat(targetedFor(String(tv.id || ""), ["apps", "--json"]))
     appsProcess.running = true
   }
 
@@ -366,7 +366,7 @@ Item {
     var parsed
     try { parsed = JSON.parse(text) } catch (e) {
       lastError = strings.t("service.statusUnreadable")
-      log("ERROR", "beam status --json: an answer that isn't JSON (" + e + ")")
+      log("ERROR", "rimokon status --json: an answer that isn't JSON (" + e + ")")
       return
     }
     if (target && String((parsed.tv || {}).id || "") !== target) {
@@ -411,7 +411,7 @@ Item {
     errorHold.stop()
     actionAccepted = true
     actionProcess.began = false
-    actionProcess.command = untargeted ? ["beam"].concat(args) : beam(args)
+    actionProcess.command = untargeted ? ["rimokon"].concat(args) : beam(args)
     actionProcess.running = true
     return true
   }
@@ -429,7 +429,7 @@ Item {
   function openApp(id, label) {
     run(["tv", "app", id], strings.t("service.action.openApp").arg(label), "app")
   }
-  // ---- move what's on this TV to another one (beam move); this one goes on until the other plays ----
+  // ---- move what's on this TV to another one (rimokon move); this one goes on until the other plays ----
   readonly property var moveTargets: canControlTV && !speakerMode && target !== "" && (tvOn || tv.on !== false) ? tvs.filter(function(t) { return t.id !== target }) : []
   property string moveSaid: ""        // while one runs, and how it went for a while: too long for one line
   property bool moveFailed: false
@@ -443,7 +443,7 @@ Item {
   function moveEnded(code, said) {
     var lines = String(said || "").trim().split("\n")
     moveFailed = code !== 0
-    moveSaid = lines[lines.length - 1].replace(/^(?:beam|rimokon): /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    moveSaid = lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
     moveClear.restart()
   }
   Timer { id: moveClear; interval: 20000; onTriggered: root.moveSaid = "" }
@@ -562,7 +562,7 @@ Item {
     volumeProcess.forTarget = name
     volumeProcess.forSpeaker = speaker
     volumeProcess.args = args
-    volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
+    volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
     volumeProcess.running = true
   }
   property var _pendingVolume: null   // { args, target, speaker }
@@ -577,7 +577,7 @@ Item {
   function castCmd(args, on) {
     if (!canControlTV && !casting) return
     let there = on && tvs.some(function(t) { return t.id === on })
-    let command = there ? ["beam", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["cast"].concat(args)
+    let command = there ? ["rimokon", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["rimokon", "cast"].concat(args)
     // The TV may refuse a jump, and then the window says so
     if (args[0] !== "seek" && args[0] !== "prev") { Quickshell.execDetached(command); return }
     lastError = ""   // the next action clears an earlier one's failure
@@ -585,14 +585,14 @@ Item {
     var job = jumpJob.createObject(root, { command: command })
     if (job) job.running = true
   }
-  // `cast play|add` with files, folders or links. They go on its stdin, one a line, never in
+  // `rimokon cast play|add` with files, folders or links. They go on its stdin, one a line, never in
   // its arguments: any program on this computer can read those, and a link may carry a token.
   function castInput(args, targets) {
     if (!canControlTV) return
     if (!targets || targets.length === 0) return
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
-    // One a line: a name with a line break in it would become two (beam cast in a terminal can)
+    // One a line: a name with a line break in it would become two (rimokon cast in a terminal can)
     if (targets.some(function(t) { return /[\r\n]/.test(t) })) {
       root.holdError(strings.t("service.castLineBreak"))
       return
@@ -605,12 +605,12 @@ Item {
     })
     if (job) { stdinJobs++; job.running = true }
   }
-  // ---- beam's log (beam logs) ----
+  // ---- rimokon's log (rimokon logs) ----
   // A process the plugin ran failed: the words of its command that are plainly command words
   // (never a file, a link, a search or anything that went on its stdin), its exit code and
-  // the last line it said on stderr, as a plugin line in beam's log. beam's own commands log
-  // themselves too; this says the bar ran it, and catches what isn't beam.
-  // Words Beam recognizes as commands: only these are named; anything else (a title,
+  // the last line it said on stderr, as a plugin line in rimokon's log. rimokon's own commands log
+  // themselves too; this says the bar ran it, and catches what isn't rimokon.
+  // Words Rimokon recognizes as commands: only these are named; anything else (a title,
   // a word of a search) is "…"
   readonly property var knownWords: [
     "activity",
@@ -640,8 +640,8 @@ Item {
     var lines = String(stderr || "").trim().split("\n")
     log("WARN", commandWords(command) + ": exit " + code + (lines[lines.length - 1] ? ": " + lines[lines.length - 1] : ""))
   }
-  // A line in beam's log, through `beam log` (the message on its stdin, never its arguments;
-  // beam redacts it). The same line again within a minute isn't sent: it's counted, and the
+  // A line in rimokon's log, through `rimokon log` (the message on its stdin, never its arguments;
+  // rimokon redacts it). The same line again within a minute isn't sent: it's counted, and the
   // count goes in once a different line comes.
   property string lastLogged: ""
   property real lastLoggedAt: 0
@@ -657,7 +657,7 @@ Item {
     lastLoggedAt = now
     sendLog(level, text)
   }
-  // At most two `beam log`s run at once, and each gets 5 s: a log that blocks or fails over
+  // At most two `rimokon log`s run at once, and each gets 5 s: a log that blocks or fails over
   // and over can't pile up processes while the polling goes on. Lines that come while both are
   // busy are counted, and the count goes in with the next line that gets through.
   property int logJobs: 0
@@ -687,7 +687,7 @@ Item {
         root.logJobs = Math.max(0, root.logJobs - 1)
         destroy()
       }
-      command: ["beam", "log", "plugin", level, "--stdin"]
+      command: ["rimokon", "log", "plugin", level, "--stdin"]
       stdinEnabled: true
       onStarted: { began = true; write(input.replace(/[\r\n]+/g, " ") + "\n"); stdinEnabled = false }
       onExited: finish()   // never logged itself: a log that can't be written stays quiet
@@ -811,7 +811,7 @@ Item {
   }
   Process {
     id: videosProcess
-    command: ["cast", "videos"]
+    command: ["rimokon", "cast", "videos"]
     stdout: StdioCollector { id: videosOut; waitForEnd: true }
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, "")
@@ -827,14 +827,14 @@ Item {
 
   Process {
     id: castWatch
-    command: ["cast", "watch"]
+    command: ["rimokon", "cast", "watch"]
     running: root.watchCast
     stdout: SplitParser {
       onRead: function(line) {
         try { root.cs = JSON.parse(line) } catch (e) {}
       }
     }
-    // cast watch ends when the cast service quits (idle for an hour, `cast quit`);
+    // cast watch ends when the cast service quits (idle for an hour, `rimokon cast quit`);
     // keep following it while someone's watching, as the cast window does.
     // One that fails at once (cast missing, a broken install) is started again less and
     // less often, up to once a minute; one that ran a while starts over at 2 s.
@@ -909,7 +909,7 @@ Item {
     property string forTarget: ""   // the TV it asked about: a reply for another is dropped
     property string forSpeaker: ""
     property int asked: 0           // the changes until then
-    command: ["beam", "status", "--json"]
+    command: ["rimokon", "status", "--json"]
     stdout: StdioCollector { id: statusOut; waitForEnd: true }
     stderr: StdioCollector { id: statusErr; waitForEnd: true }
     onRunningChanged: {
@@ -930,7 +930,7 @@ Item {
         return
       }
       if (code === 0) root.applyStatus(statusOut.text)
-      else if (code === 2 && root.pickedSpeaker !== "" && !root.speakerGone && /^(?:beam|rimokon): no speaker called /m.test(String(statusErr.text || ""))) {
+      else if (code === 2 && root.pickedSpeaker !== "" && !root.speakerGone && /^rimokon: no speaker called /m.test(String(statusErr.text || ""))) {
         // The speaker picked is no longer set up: it stays picked, with nothing to press
         root.takeSpeaker({}, root.speakers.filter(function(s) { return s.id !== root.pickedSpeaker }))
         Qt.callLater(root.refresh)
@@ -1023,7 +1023,7 @@ Item {
     id: youtubeProcess
     property string input: ""
     property bool began: false
-    command: ["beam", "tv", "youtube", "--stdin"]
+    command: ["rimokon", "tv", "youtube", "--stdin"]
     onStarted: { began = true; write(input + "\n"); stdinEnabled = false }
     onRunningChanged: if (!running && !began && root.youtubeAccepted) finish(127, true)
     // What holds it up, as the remote shows it

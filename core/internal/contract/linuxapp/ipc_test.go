@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -35,7 +34,7 @@ func fakeQS(h *contract.Home, running, answers bool) {
 	}
 	h.Stub("qs", `case "$*" in
   *" ipc show") [ -e "$HOME/qs-up" ]; exit $? ;;
-  *" ipc call beam state")
+  *" ipc call rimokon state")
     printf '%s\n' "$*" >> "$HOME/qs-state-calls"
     if [ -e "$HOME/qs-up" ]; then
       if [ -e "$HOME/qs-wrong-window" ] && [ ! -e "$HOME/qs-first-state" ]; then
@@ -82,7 +81,7 @@ func TestNativeWindowExisting(t *testing.T) {
 	fakeQS(h, true, true)
 	h.Beam("cast", "--window").Want(0, "", "")
 	h.Beam("remote", "--window", "--toggle").Want(0, "", "")
-	if got := callLog(t, h); got != "|-p APP ipc call beam open cast\n|-p APP ipc call beam toggle remote\n" {
+	if got := callLog(t, h); got != "|-p APP ipc call rimokon open cast\n|-p APP ipc call rimokon toggle remote\n" {
 		t.Errorf("qs calls %q", got)
 	}
 }
@@ -93,11 +92,11 @@ func TestNativeWindowStartsAndWaitsForRequestedWindow(t *testing.T) {
 	fakeQS(h, false, true)
 	h.File("qs-wrong-window", "", 0600)
 	h.Beam("remote", "--window", "--toggle").Want(0, "", "")
-	if got := callLog(t, h); got != "|-p APP ipc call beam toggle remote\n|-p APP ipc call beam open remote\nremote|--no-duplicate --daemonize -p APP\n|-p APP ipc call beam open remote\n" {
+	if got := callLog(t, h); got != "|-p APP ipc call rimokon toggle remote\n|-p APP ipc call rimokon open remote\nremote|--no-duplicate --daemonize -p APP\n|-p APP ipc call rimokon open remote\n" {
 		t.Errorf("qs calls %q", got)
 	}
 	states, err := os.ReadFile(h.Path("qs-state-calls"))
-	if err != nil || strings.Count(string(states), "ipc call beam state") != 2 {
+	if err != nil || strings.Count(string(states), "ipc call rimokon state") != 2 {
 		t.Fatalf("success before the requested window appeared: %q (%v)", states, err)
 	}
 }
@@ -108,7 +107,7 @@ func TestNativeWindowWithoutWritableLock(t *testing.T) {
 	fakeQS(h, false, true)
 	h.File("blocked", "", 0600)
 	h.With("XDG_RUNTIME_DIR="+h.Path("blocked/run")).Beam("remote", "--window").Want(0, "", "")
-	if got := callLog(t, h); got != "|-p APP ipc call beam open remote\nremote|--no-duplicate --daemonize -p APP\n" {
+	if got := callLog(t, h); got != "|-p APP ipc call rimokon open remote\nremote|--no-duplicate --daemonize -p APP\n" {
 		t.Errorf("qs calls %q", got)
 	}
 }
@@ -120,7 +119,7 @@ func TestNativeWindowRefusesUnresponsiveCopy(t *testing.T) {
 	for _, args := range [][]string{{"cast", "--window"}, {"gui"}} {
 		h.Beam(args...).Want(1, "", "beam: the remote app is running but not answering; see: qs log -p "+h.Path("install/app")+"\n")
 	}
-	if got := callLog(t, h); got != "|-p APP ipc call beam open cast\n|-p APP ipc call beam open cast\n" {
+	if got := callLog(t, h); got != "|-p APP ipc call rimokon open cast\n|-p APP ipc call rimokon open cast\n" {
 		t.Errorf("qs calls %q", got)
 	}
 }
@@ -152,26 +151,6 @@ func TestNativeWindowMissingQuickshell(t *testing.T) {
 	h.Beam("gui").Want(4, "", "beam: the cast window needs Quickshell (the qs command): "+installhint.QuickshellHint()+"\n")
 }
 
-func TestNativeWindowAlias(t *testing.T) {
-	linuxOnly(t)
-	h := appHome(t)
-	fakeQS(h, true, true)
-	if err := os.Symlink("../bin/beam", h.Path("install/app/open-window")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Lstat(h.Path("bin/beam-core")); !os.IsNotExist(err) {
-		t.Fatalf("retired beam-core link was recreated: %v", err)
-	}
-	h.Run("../install/app/open-window", "cast").Want(0, "", "")
-	h.Run("../install/app/open-window", "remote").Want(0, "", "")
-	for _, args := range [][]string{{"tv"}, {"remote", "--toggle", "--check"}, {"remote", "--big"}} {
-		h.Run("../install/app/open-window", args...).Want(2, "", "usage: open-window <remote|cast> [--toggle | --check]\n")
-	}
-	if got := callLog(t, h); got != "|-p APP ipc call beam open cast\n|-p APP ipc call beam open remote\n" {
-		t.Errorf("qs calls %q", got)
-	}
-}
-
 func TestReviewLocklessStartupForwardsTheRequestedWindow(t *testing.T) {
 	linuxOnly(t)
 	h := appHome(t)
@@ -179,9 +158,9 @@ func TestReviewLocklessStartupForwardsTheRequestedWindow(t *testing.T) {
 	// A competing caster wins --no-duplicate. Its IPC is available, but the remote
 	// exists only if the launcher forwards an idempotent open after startup.
 	h.Stub("qs", `case "$*" in
-  *" ipc call beam state")
+  *" ipc call rimokon state")
     if [ -e "$HOME/remote-open" ]; then echo '{"windows":["cast","remote"]}'; else echo '{"windows":["cast"]}'; fi ;;
-  *" ipc call beam open remote")
+  *" ipc call rimokon open remote")
     [ -e "$HOME/caster-up" ] || exit 255
     : > "$HOME/remote-open" ;;
   *"--daemonize"*) : > "$HOME/caster-up" ;;
@@ -193,90 +172,70 @@ esac`)
 	}
 }
 
-func TestReviewNewWindowUsesTheInvokedBeamAndCaster(t *testing.T) {
+// An older Rimokon that comes first on the PATH isn't what a new app runs: that's the one it was opened
+// by, through the same link, which an upgrade leaves where it is.
+func TestANewWindowUsesTheProgramThatOpenedIt(t *testing.T) {
 	linuxOnly(t)
-	for _, alias := range []bool{false, true} {
-		t.Run(strconv.FormatBool(alias), func(t *testing.T) {
+	for name, bin := range map[string]string{"its own folder": "install/bin", "a link to it": "install/linked"} {
+		t.Run(name, func(t *testing.T) {
 			h := appHome(t)
-			// An older Beam on the original PATH must not be the command that a new
-			// app resolves. The actual command under test runs from install/bin.
-			h.Stub("beam", "exit 99")
-			h.Stub("cast", "exit 99")
+			h.Stub("rimokon", "exit 99")
+			if bin != "install/bin" {
+				must(t, os.MkdirAll(h.Path(bin), 0o700))
+				must(t, os.Symlink("../bin/rimokon", h.Path(bin, "rimokon")))
+			}
 			fakePathQS(h)
-			if alias {
-				if err := os.Symlink("../bin/beam", h.Path("install/app/open-window")); err != nil {
-					t.Fatal(err)
-				}
-				h.Run("../install/app/open-window", "remote").Want(0, "", "")
-			} else {
-				h.Beam("remote", "--window").Want(0, "", "")
-			}
-			for _, name := range []string{"beam", "cast"} {
-				got, err := os.ReadFile(h.Path("app-" + name))
-				if err != nil || strings.TrimSpace(string(got)) != h.Path("install/bin", name) {
-					t.Errorf("new app uses %s %q instead of the invoked installation (%v)", name, got, err)
-				}
-			}
+			h.Run("../"+bin+"/rimokon", "remote", "--window").Want(0, "", "")
+			wantAppRuns(t, h, h.Path(bin, "rimokon"))
 			path, err := os.ReadFile(h.Path("app-path"))
-			if err != nil || !strings.HasPrefix(string(path), h.Path("install/bin")+":"+h.Path("bin")) {
-				t.Errorf("the caller's PATH was not preserved after the native tool bin: %q (%v)", path, err)
+			if err != nil || !strings.HasPrefix(string(path), h.Path(bin)+":"+h.Path("bin")) {
+				t.Errorf("the caller's PATH isn't kept after the program's folder: %q (%v)", path, err)
 			}
 		})
 	}
 }
 
+func must(t *testing.T, err error) {
+	t.Helper()
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// wantAppRuns checks which rimokon the app that fakePathQS started finds first.
+func wantAppRuns(t *testing.T, h *contract.Home, want string) {
+	t.Helper()
+	got, err := os.ReadFile(h.Path("app-rimokon"))
+	if err != nil || strings.TrimSpace(string(got)) != want {
+		t.Errorf("the app runs %q (%v), want %s", got, err, want)
+	}
+}
+
 func fakePathQS(h *contract.Home) {
 	h.Stub("qs", `case "$*" in
-  *" ipc call beam state") echo '{"windows":["remote"]}' ;;
+  *" ipc call rimokon state") echo '{"windows":["remote"]}' ;;
   *" ipc call "*) exit 255 ;;
   *"--daemonize"*)
-    command -v beam > "$HOME/app-beam"
-    command -v cast > "$HOME/app-cast"
+    command -v rimokon > "$HOME/app-rimokon"
     printf '%s\n' "$PATH" > "$HOME/app-path" ;;
   *) exit 1 ;;
 esac`)
 }
 
-func TestReviewPackagedWindowUsesItsWrapperDirectory(t *testing.T) {
+// In Nix what's on the PATH is a script around the program, in a package of its own that has the app. The
+// program is a link in the package's lib, and the script passes its own name on.
+func TestAPackagedWindowUsesThePackagesScript(t *testing.T) {
 	linuxOnly(t)
-	h := appHome(t)
+	h := appHome(t).Without("BEAM_APP_DIR")
 	prefix := h.Path("install/package")
-	app := filepath.Join(prefix, "share/beam-tv/apps/linux")
-	lib := filepath.Join(prefix, "lib/beam-tv/bin")
-	for _, dir := range []string{app, lib, filepath.Join(prefix, "bin")} {
-		if err := os.MkdirAll(dir, 0700); err != nil {
-			t.Fatal(err)
-		}
+	for _, dir := range []string{"bin", "lib/rimokon/bin", "share/rimokon/apps/linux"} {
+		must(t, os.MkdirAll(filepath.Join(prefix, dir), 0o700))
 	}
-	h.File("install/package/share/beam-tv/apps/linux/shell.qml", "// installed app\n", 0644)
-	// Nix's wrapper and share tree are a different derivation from the actual
-	// executable. The package's native lib entries associate them with it.
-	if err := os.Symlink("../../../../bin/beam", filepath.Join(lib, "beam")); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink("beam", filepath.Join(lib, "cast")); err != nil {
-		t.Fatal(err)
-	}
-	for _, tool := range []string{"beam", "cast"} {
-		h.File("install/package/bin/"+tool, "#!/bin/sh\nexit 99\n", 0755)
-	}
+	h.File("install/package/share/rimokon/apps/linux/shell.qml", "// installed app\n", 0o644)
+	must(t, os.Symlink("../../../../bin/rimokon", filepath.Join(prefix, "lib/rimokon/bin/rimokon")))
+	h.File("install/package/bin/rimokon", "#!/bin/sh\nexit 99\n", 0o755)
 	fakePathQS(h)
-	wantPackageTools := func(t *testing.T) {
-		t.Helper()
-		for _, tool := range []string{"beam", "cast"} {
-			got, err := os.ReadFile(h.Path("app-" + tool))
-			if err != nil || strings.TrimSpace(string(got)) != filepath.Join(prefix, "bin", tool) {
-				t.Errorf("app selected %s %q instead of package wrapper (%v)", tool, got, err)
-			}
-		}
-	}
-	h.With("BEAM_APP_DIR="+app).Beam("remote", "--window").Want(0, "", "")
-	wantPackageTools(t)
-	// Direct packaged alias: it is linked to the separate native program, but
-	// its app directory still identifies the package's stable wrapper directory.
-	if err := os.Symlink("../../../../lib/beam-tv/bin/beam", filepath.Join(app, "open-window")); err != nil {
-		t.Fatal(err)
-	}
-	h.Run("../install/package/share/beam-tv/apps/linux/open-window", "remote").Want(0, "", "")
-	wantPackageTools(t)
+	app := filepath.Join(prefix, "share/rimokon/apps/linux")
+	h.With("BEAM_APP_DIR="+app).Script(`exec -a "$HOME/install/package/bin/rimokon" "$HOME/install/package/lib/rimokon/bin/rimokon" remote --window`).Wait().Want(0, "", "")
+	wantAppRuns(t, h, filepath.Join(prefix, "bin/rimokon"))
 }

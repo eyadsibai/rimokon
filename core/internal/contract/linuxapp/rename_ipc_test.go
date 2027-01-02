@@ -76,7 +76,8 @@ ShellRoot {
 	if err != nil || json.Unmarshal([]byte(out), &state) != nil || state["remote"] != 1 || state["volume"] != 1 {
 		t.Fatalf("the shortcuts didn't reach the widget once each: %q (%v)", out, err)
 	}
-	if out, _ := call("eyad.beam", "remote"); out != "Target not found." {
-		t.Errorf("the former widget's target still answers: %q", out)
+	// (an app from before the update is asked for a target it doesn't have: that's no failure to Quickshell)
+	if out, err := call("eyad.beam", "remote"); out != "Target not found." || err != nil {
+		t.Errorf("the former widget's target still answers: %q (%v)", out, err)
 	}
 }

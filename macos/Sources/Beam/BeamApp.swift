@@ -11,7 +11,7 @@ struct BeamApp: App {
         let store = Store()
         _store = StateObject(wrappedValue: store)
         _caster = StateObject(wrappedValue: Caster(store: store))
-        // A write to a command that has gone (the remote's `beam tv pipe`) must
+        // A write to a command that has gone (the remote's `rimokon tv pipe`) must
         // fail, not kill the app.
         signal(SIGPIPE, SIG_IGN)
     }

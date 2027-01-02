@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"time"
 
@@ -21,33 +20,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	beamruntime "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
-
-// OpenWindow runs the app's native compatibility entry, a link to the Beam binary
-// beside shell.qml. Ordinary users open the same app with beam remote --window.
-func OpenWindow(args []string) int {
-	if len(args) == 0 || len(args) > 2 || args[0] != "remote" && args[0] != "cast" ||
-		len(args) == 2 && args[1] != "--toggle" && args[1] != "--check" {
-		fmt.Fprintln(os.Stderr, "usage: open-window <remote|cast> [--toggle | --check]")
-		return 2
-	}
-	if runtime.GOOS == "darwin" {
-		fmt.Fprintln(os.Stderr, naming.Command()+": on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)")
-		return 1
-	}
-	entry, err := exec.LookPath(os.Args[0])
-	if err == nil {
-		var dir string
-		dir, err = filepath.EvalSymlinks(filepath.Dir(entry))
-		if err == nil {
-			dir, err = filepath.Abs(dir)
-		}
-		if err == nil && hasWindowApp(dir) {
-			return launchWindow(context.Background(), dir, args[0], args[1:], windowDevice{}, os.Environ(), windowToolBin(dir, invocationPath(), executablePath()), os.Stdout, os.Stderr)
-		}
-	}
-	fmt.Fprintln(os.Stderr, naming.Command()+": "+missingWindowApp)
-	return 5
-}
 
 func launchWindow(ctx context.Context, dir, window string, args []string, device windowDevice, env []string, toolBin string, stdout, stderr io.Writer) int {
 	qs, err := exec.LookPath("qs")
@@ -88,9 +60,14 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	ask := func(call string) int {
 		attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 		defer cancel()
-		err := command(attempt, "-p", dir, "ipc", "call", "beam", call, window).Run()
+		out, err := command(attempt, "-p", dir, "ipc", "call", "rimokon", call, window).Output()
 		if err == nil {
-			return 0
+			if len(out) == 0 {
+				return 0
+			}
+			// An app from before v0.14.0 answers to another name: Quickshell says "Target not found." and exits 0
+			fmt.Fprintln(stderr, naming.Command()+": the Rimokon app that's running is older than this rimokon; close its windows, then run this again")
+			return 1
 		}
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {
@@ -148,7 +125,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		var state struct {
 			Windows []string `json:"windows"`
 		}
-		out, err := command(startup, "-p", dir, "ipc", "call", "beam", "state").Output()
+		out, err := command(startup, "-p", dir, "ipc", "call", "rimokon", "state").Output()
 		if err == nil && json.Unmarshal(out, &state) == nil {
 			if slices.Contains(state.Windows, window) {
 				if device.Name != "" {
@@ -157,7 +134,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 				}
 				return 0
 			}
-			_ = command(startup, "-p", dir, "ipc", "call", "beam", "open", window).Run()
+			_ = command(startup, "-p", dir, "ipc", "call", "rimokon", "open", window).Run()
 		}
 		select {
 		case <-startup.Done():
@@ -222,7 +199,7 @@ func askFor(ctx context.Context, command func(context.Context, ...string) *exec.
 	}
 	attempt, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	out, err := command(attempt, "-p", dir, "ipc", "call", "beam", "request", string(text)).Output()
+	out, err := command(attempt, "-p", dir, "ipc", "call", "rimokon", "request", string(text)).Output()
 	if err != nil {
 		var exit *exec.ExitError
 		if errors.As(err, &exit) && exit.ExitCode() == 255 {

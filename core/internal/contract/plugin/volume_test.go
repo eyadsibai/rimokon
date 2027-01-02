@@ -83,7 +83,7 @@ func TestVolume_ThePipesVolumeLineIsTheTVsOnly(t *testing.T) {
     _muted = running && running[0] === "mute" ? 1 : running && running[0] === "unmute" || pending && pending[0] === "unmute" ? 0 : -1
     _pendingVolume = pending ? { args: pending, target: "den" } : null
     volumeProcess.running = !!running
-    volumeProcess.command = running ? ["beam"].concat(running) : []
+    volumeProcess.command = running ? ["rimokon"].concat(running) : []
   }
   Component.onCompleted: {
     reset(true); applyTvVolume(40, true); show("speaker")

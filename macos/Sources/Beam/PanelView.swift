@@ -86,7 +86,7 @@ struct PanelView: View {
         }
     }
 
-    /// The sleep timer (beam tv off --in 45m): "Off in 32 min — Cancel"
+    /// The sleep timer (rimokon tv off --in 45m): "Off in 32 min — Cancel"
     private func sleepTimer(_ minutes: Int) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "moon.zzz").foregroundStyle(.secondary)

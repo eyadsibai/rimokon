@@ -105,7 +105,7 @@ rimokon --complete tvs > "$HOME/window-tvs"`)
 		h.Beam("gui").Want(0, "", "")
 		calls, err := os.ReadFile(h.Path("window-calls"))
 		must(t, err)
-		if want := "-p " + h.Path("app") + " ipc call beam open cast\n"; string(calls) != want {
+		if want := "-p " + h.Path("app") + " ipc call rimokon open cast\n"; string(calls) != want {
 			t.Errorf("GUI calls %q, want %q", calls, want)
 		}
 		tvs, err := os.ReadFile(h.Path("window-tvs"))

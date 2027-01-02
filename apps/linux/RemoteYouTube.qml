@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell.Io
 
 // The remote's YouTube: a search from here, whose results take the touchpad's place, a search on the
-// TV itself, and starting a video there. Each is a `beam` that runs until it's done or replaced.
+// TV itself, and starting a video there. Each is a `rimokon` that runs until it's done or replaced.
 QtObject {
   id: youtube
 
@@ -163,7 +163,7 @@ QtObject {
     property bool stale: false
     property var next: null
     property string input: ""
-    property string outcome: ""   // its last line says how it went (beam's ytShown, ytLeft, ytUnsure)
+    property string outcome: ""   // its last line says how it went (rimokon's ytShown, ytLeft, ytUnsure)
     // The input, then the end of stdin
     onStarted: { outcome = ""; write(input + "\n"); stdinEnabled = false }
     stdout: SplitParser {

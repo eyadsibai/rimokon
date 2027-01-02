@@ -58,7 +58,7 @@ var wakeGiveUp = {stop() {}}, pressing = null; // no key held
 var power = "", tvOff = false, screenOff = false, lines = [], draft = "", played = [];
 var Qt = {Key_Escape: 1};
 var pipe = {running: false, forTarget:"den", write(line) { lines.push(line.trimEnd()); }};
-var command = ["beam", "tv", "pipe"], svc = {target:"den", canControlTV: true, observed:[], applyTvVolume(level, muted) {this.observed.push([this.target,level,muted]);}, beam(args) {return ["beam", "-t", "den"].concat(args);}, clearBarVolume() {}, logFailure() {}}, strings = {t(x) {return x;}};
+var command = ["rimokon", "tv", "pipe"], svc = {target:"den", canControlTV: true, observed:[], applyTvVolume(level, muted) {this.observed.push([this.target,level,muted]);}, beam(args) {return ["rimokon", "-t", "den"].concat(args);}, clearBarVolume() {}, logFailure() {}}, strings = {t(x) {return x;}};
 var reconnect = {restart() {}, stop() {}}, autoWake = () => {}, leaveTextBox = () => {};
 var typeBox = {get text() {return draft;}, set text(v) { if (draft !== v) { draft = v; syncText(v); } }, forceActiveFocus() {}};
 var child = pipe, box = typeBox; pipe.startOver = startOver;

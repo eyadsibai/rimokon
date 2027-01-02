@@ -3,11 +3,11 @@ import Quickshell
 import Quickshell.Io
 import qs.Rimokon
 
-// Beam's remote app for Linux: the remote and the caster windows, run by Quickshell
-// (qs -p <this folder>). `beam remote --window` and `beam cast --window` open it;
+// Rimokon's remote app for Linux: the remote and the caster windows, run by Quickshell
+// (qs -p <this folder>). `rimokon remote --window` and `rimokon cast --window` open it;
 // the Omarchy bar plugin's Remote and Cast buttons run those.
 //
-// One copy runs at a time: Beam asks a running one to show a window (the IPC
+// One copy runs at a time: Rimokon asks a running one to show a window (the IPC
 // below), and starts one only when there's none. BEAM_WINDOW says which window a new
 // one opens. It quits once both windows are closed.
 ShellRoot {
@@ -19,7 +19,7 @@ ShellRoot {
   property bool remoteOpen: Quickshell.env("BEAM_WINDOW") !== "cast"
   property bool casterOpen: Quickshell.env("BEAM_WINDOW") === "cast"
   onRemoteOpenChanged: { quitIfDone(); if (!remoteOpen) remoteReady = false; else remoteWhenKnown() }
-  // The remote opens at the size its controls need, and for a speaker that's known once beam has
+  // The remote opens at the size its controls need, and for a speaker that's known once rimokon has
   // answered: it waits for that, a second at most
   property bool remoteReady: false
   readonly property bool remoteKnown: media.speakerMode ? media.speakerSaid : media.target !== "" || media.loaded
@@ -120,16 +120,16 @@ ShellRoot {
     if (media.pendingSwitch && media.pendingSwitch.window === window) media.dropSwitch()
   }
 
-  // qs -p <this folder> ipc call beam <function> [remote|cast]
+  // qs -p <this folder> ipc call rimokon <function> [remote|cast]
   IpcHandler {
-    target: "beam"
+    target: "rimokon"
     function open(window: string): void { app.show(window) }
     function toggle(window: string): void {
       if (window === "cast" ? app.casterOpen : app.remoteOpen) app.hide(window)
       else app.show(window)
     }
     function close(): void { app.remoteOpen = false; app.casterOpen = false }
-    // beam remote|cast --window with a TV named: a JSON request { v, id, window, toggle,
+    // rimokon remote|cast --window with a TV named: a JSON request { v, id, window, toggle,
     // device: { type: "tv", name, kind } }, answered with { id, result, tv, from }. The
     // same TV (or none named) opens or raises the window; another TV opens it asking
     // whether to switch ("prompt"), and the app stays on its TV until that's accepted.

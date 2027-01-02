@@ -142,11 +142,10 @@ func newDesk(t *testing.T, opts ...option) *desk {
 	return d
 }
 
-// stubCast puts a stand-in for cast beside beam, which keeps what it was run with (castRuns).
+// stubCast puts a stand-in for cast on the PATH, which keeps what it was run with (castRuns).
 func (d *desk) stubCast() {
-	must(d.t, os.Remove(d.Path("install/bin/cast")))
 	// One write a run: runs at once don't mix their lines
-	d.File("install/bin/cast", `#!/bin/sh
+	d.File("bin/cast", `#!/bin/sh
 tab=$(printf '\t') line=run
 for a; do line="$line$tab$a"; done
 [ "$2" = --stdin ] && line="$line$tab<$(cat)>"

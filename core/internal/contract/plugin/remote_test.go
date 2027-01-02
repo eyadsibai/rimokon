@@ -120,7 +120,7 @@ func TestLink_AFailureStaysLongEnoughToRead(t *testing.T) {
 
 func TestLink_TheCasterOpensAYoutubeVideoInTheApp(t *testing.T) {
 	contains(t, qmlFunction(t, appQML(t, "CastWindow"), "playLink"), "if (!svc.playYouTubeLink(query)) return", "if (!queryHasVideo) return")
-	contains(t, appQML(t, "Service"), `command: ["beam", "tv", "youtube", "--stdin"]`)
+	contains(t, appQML(t, "Service"), `command: ["rimokon", "tv", "youtube", "--stdin"]`)
 }
 
 func TestLink_TheCastersYoutubeRunHasItsOwnStatus(t *testing.T) {

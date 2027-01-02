@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,11 +52,24 @@ func (h *Home) Script(script string) *Process {
 	return h.start("the script", []string{h.Path("bin/bash"), "-c", script}, files{})
 }
 
-// Program starts one of the home's programs, by its name on the PATH: tv-screen, say, or a
-// stand-in. It reads what Input says, and nothing more.
+// ownTools are the parts of Rimokon that it runs as itself under their names. They aren't on the PATH:
+// a test runs them by a link in a folder of their own.
+var ownTools = []string{"cast", "dlna", "tv-screen"}
+
+// program is the file of one of the home's programs, by its name on the PATH, or as one of ownTools.
+func (h *Home) program(name string) string {
+	path := h.Path("bin", name)
+	if _, err := os.Lstat(path); err != nil && slices.Contains(ownTools, name) {
+		return h.Path("own", name)
+	}
+	return path
+}
+
+// Program starts one of the home's programs, by its name on the PATH or in Rimokon (cast, say): a
+// stand-in, where the test has one. It reads what Input says, and nothing more.
 func (h *Home) Program(name string, args ...string) *Process {
 	h.t.Helper()
-	p := h.start(strings.Join(append([]string{name}, args...), " "), append([]string{h.Path("bin", name)}, args...), files{})
+	p := h.start(strings.Join(append([]string{name}, args...), " "), append([]string{h.program(name)}, args...), files{})
 	p.Write(h.input)
 	p.CloseInput()
 	return p
@@ -75,7 +89,7 @@ func (h *Home) UnreadProgram(name string, args ...string) *Process {
 	h.must(err)
 	defer w.Close()
 	h.must(r.Close())
-	p := h.start(strings.Join(append([]string{name}, args...), " ")+", unread", append([]string{h.Path("bin", name)}, args...),
+	p := h.start(strings.Join(append([]string{name}, args...), " ")+", unread", append([]string{h.program(name)}, args...),
 		files{out: w, err: w})
 	p.CloseInput()
 	return p

@@ -27,7 +27,7 @@ const (
 )
 
 func outOfDate(why string) string {
-	return "cast: the background service is out of date (" + why + "); it restarts at the next `cast play` or `cast add`\n"
+	return "cast: the background service is out of date (" + why + "); it restarts at the next `rimokon cast play` or `rimokon cast add`\n"
 }
 
 // install puts a copy of this cast in the home, which an upgrade can then change.
@@ -37,7 +37,7 @@ func (h *home) install() {
 	if err != nil {
 		h.Fatal(err)
 	}
-	h.exe = h.path("bin/beam")
+	h.exe = h.path("bin/rimokon")
 	if err := program(h.exe, data); err != nil {
 		h.Fatal(err)
 	}
