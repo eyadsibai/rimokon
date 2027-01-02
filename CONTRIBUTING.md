@@ -216,7 +216,7 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 
 | Job | Time |
 |---|---|
-| `plan`, `test`, `macos` gates, `raycast-tests` | Seconds |
+| `plan`, `test`, `nix`, `macos` gates, `raycast-tests` | Seconds |
 | `go-minimum` | 1 min |
 | `distros` | 1–2 min per image |
 | `checks`, `linux-app` | 3–4 min |
@@ -224,14 +224,14 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 | `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
 | `go` | `contracts` and `rest` 12–17 min each |
 | `e2e` | 10–15 min |
-| `nix` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs |
+| `nix-checks` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs. Both checks ran on one machine then |
 | `release-arm64` | 18–19 min, before its contracts ran side by side |
 | `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
 | `macos-contract-go` | 21–27 min per shard |
 | `macos-app` | 2–3 min |
 | `homebrew` | 4–8 min |
 
-A push to main took 34 to 44 min in these runs, and `nix` was the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
+A push to main took 34 to 44 min in these runs, and Nix's checks were the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
 
 The caster's tests take the longest of any package. Their three parts are divided by the times in [caster_timings.go](core/cmd/contract-shards/caster_timings.go). That list also says why a slow test is slow, and how to measure again. Add a new test's time to it: until then the test counts as ten seconds, and when more than one in twenty have no time, a check fails. In run [53277040898](https://github.com/eyadsibai/rimokon/actions/runs/53277040898) of 2 January 2027 the parts took 458, 474 and 479 s with the packaged program, where the job stops one after 15 minutes, and 325, 409 and 412 s with one loopback address.
 
