@@ -332,6 +332,24 @@ func TestLGPublicYouTubePlay_Wake(t *testing.T) {
 		h.Home.Beam("youtube", "https://www.youtube.com/watch?v="+baseYTVideo).Want(1, "", notOn)
 		h.baseWantDIALLog()
 	})
+	// A real LG in Quick Start+ standby answers DIAL too, and would start YouTube with its screen off
+	t.Run("standby DIAL answers", func(t *testing.T) {
+		h := newTV(t)
+		h.withMAC()
+		h.sim.Set(to{"quick_start": true, "power": "Active Standby"})
+		p := h.with(noWOL).start("youtube", baseYTVideo)
+		h.Until("word of the TV, or YouTube", func() bool { return p.Out() != "" || p.Ended() || len(h.state().DIAL.Log) > 0 })
+		h.baseWantDIALLog()
+		h.baseWakeForYouTube(p)
+		h.baseStopAfterDIALScreen(p)
+		h.baseWantDIALLog("POST")
+	})
+	t.Run("standby DIAL answers, no MAC", func(t *testing.T) {
+		h := newTV(t)
+		h.sim.Set(to{"quick_start": true, "power": "Active Standby"})
+		h.with(noWOL).Beam("youtube", baseYTVideo).Want(1, "", notOn)
+		h.baseWantDIALLog()
+	})
 }
 
 func TestLGPublicYouTubePlay_Usage(t *testing.T) {

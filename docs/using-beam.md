@@ -1114,7 +1114,7 @@ Rimokon uses the same screen to play [this computer's sound on the TV](#this-com
 
 ### YouTube playback on LG
 
-`rimokon youtube <url-or-id>` plays a video. If YouTube is open on the TV and Rimokon can't connect to it, it closes the app and opens it again.
+`rimokon youtube <url-or-id>` plays a video. A TV that's off or in standby is turned on first, if its MAC address is saved. If YouTube is open on the TV and Rimokon can't connect to it, it closes the app and opens it again.
 
 While the video plays, the remote of the Linux app and of the Mac app shows its title and a bar: drag the bar to go to another place. An ad has no bar. [The phone page](#from-your-phone) goes ten seconds back and forward.
 
