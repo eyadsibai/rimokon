@@ -22,7 +22,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/bluetooth"
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
@@ -207,7 +206,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		if cmd == "status" && held(dir) {
 			return errors.New("can't reach the background service that's running")
 		}
-		if name, left := bluetooth.Left(bluetoothNote(c.client.stateDir)); cmd == "status" && left {
+		if name, left := soundLeft(c.client.stateDir); cmd == "status" && left {
 			fmt.Fprintln(c.stderr, "cast: this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
 		}
 		answer = py.NewObject().Set("state", withoutService(c.client.stateDir))

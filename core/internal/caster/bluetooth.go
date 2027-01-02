@@ -54,6 +54,11 @@ func (b *bluetoothCast) over() bool { return b.now.Step == bluetooth.Ended }
 
 func bluetoothNote(stateDir string) string { return filepath.Join(stateDir, "bluetooth.json") }
 
+// soundLeft is the device that a service that was killed may have left playing this computer's sound.
+func soundLeft(stateDir string) (name string, left bool) {
+	return bluetooth.Left(bluetoothNote(stateDir))
+}
+
 const (
 	onlyStops        = refusal("this computer's sound over Bluetooth can only be stopped: rimokon cast stop. To pause it, pause what plays here")
 	stillPuttingBack = refusal("this computer's sound is still being put back; see: rimokon cast status")
@@ -156,8 +161,8 @@ func (p *queuePlayer) endBluetooth(limit time.Duration) error {
 	return nil
 }
 
-// putsBack begins to undo what a service that was killed has left, if it has. The player goes on meanwhile.
-func (p *queuePlayer) putsBack() {
+// putsSoundBack begins to undo what a service that was killed has left, if it has. The player goes on meanwhile.
+func (p *queuePlayer) putsSoundBack() {
 	if p.blue.file == "" {
 		return
 	}
@@ -175,7 +180,7 @@ func (p *queuePlayer) putsBack() {
 // leftPutBack waits until that's undone, and tries it again if it couldn't be before.
 func (p *queuePlayer) leftPutBack(limit time.Duration) error {
 	if p.blue.left == nil {
-		p.putsBack()
+		p.putsSoundBack()
 	}
 	back := p.blue.left
 	if back == nil {

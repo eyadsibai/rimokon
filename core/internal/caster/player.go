@@ -135,7 +135,7 @@ func NewPlayer(library Library) func(s *Service, stateDir string) player {
 func newPlayer(p *queuePlayer) *queuePlayer {
 	p.state, p.tv.via, p.index = "idle", "dlna", -1
 	p.cleanUp() // what a service that was killed left
-	p.putsBack()
+	p.putsSoundBack()
 	p.loadQueue()
 	return p
 }

@@ -159,12 +159,12 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkRoute(ctx, r, tv, answered)
 	}
 	d.checkSpeakers(r, h.speakers, answered)
+	if d.linux {
+		checkBluetooth(ctx, r)
+	}
 	if len(h.tvs) > 0 {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)
-	}
-	if d.linux {
-		checkBluetooth(ctx, r)
 	}
 	checkLog(r, logPath)
 	checkNames(r, naming.StillUsed())
