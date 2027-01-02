@@ -681,7 +681,11 @@ function render(s) {
   });
   rebuild("apps", apps, (a) => [a.id, a.label], (a) => {
     const b = el("button", { type: "button" }, a.label);
-    b.addEventListener("click", () => act("app", { app: a.id }));
+    b.addEventListener("click", async () => {
+      b.disabled = true;   // a TV that's off may be turned on first, and a second tap would open it again
+      await act("app", { app: a.id });
+      b.disabled = false;
+    });
     return b;
   });
 

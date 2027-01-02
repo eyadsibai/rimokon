@@ -429,6 +429,10 @@ type AppLaunchPreparer interface {
 	PrepareAppLaunch(ctx context.Context, say func(string)) error
 }
 
+// AppLaunchWait is the longest that rimokon app takes, with waking the TV: what runs it for somebody (the phone
+// page, the agents' tool) waits that long, or the TV would be on without the app.
+const AppLaunchWait = 3 * time.Minute
+
 // AppCloser is a Driver that closes the app the user's words name, at least one of them:
 // beam close. It returns what it closed, which beam says ("closed com.example.app").
 // Nothing is opened in its place.

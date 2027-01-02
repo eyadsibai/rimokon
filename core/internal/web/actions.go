@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -236,7 +237,7 @@ func (b *Beam) app(body object) (answer, error) {
 		return answer{}, badRequest("unknown app")
 	}
 	defer b.beginChange()()
-	return ran(b.beam(usual, "", "tv", "app", id))
+	return ran(b.beam(device.AppLaunchWait, "", "tv", "app", id))
 }
 
 // show accepts only a button the owner sees. Pin its room even if the

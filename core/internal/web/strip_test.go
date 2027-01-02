@@ -201,6 +201,10 @@ for (const id of ["living","den"]){
 }
 render({tv:{id:"other"}});
 assert($("shows").hidden && !$("shows").children.length);
+render({tv:{id:"other",on:false},apps:[{id:"12",label:"Netflix"}]});
+$("apps").children[0].click();
+assert($("apps").children[0].disabled,"a second tap while the TV comes on would open it again");
+assert.deepEqual(calls.pop(),["app",{app:"12"}]);
 // Switching to a fresh server starts its sequence again at one.
 render({tv:{id:"new"},contextual:{instance:"new-server",mode:"hdmi",source:"new",sequence:1,controls:[{action:"inputs",enabled:true}]}});
 assert(row.children.some(k=>k.textContent==="Inputs"));

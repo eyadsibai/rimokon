@@ -16,7 +16,7 @@ import (
 // go once, and repeats it by itself meanwhile. The page says every second that the finger is still there.
 
 // onSamsung is the page for a Samsung TV that notes presses and releases.
-func onSamsung(t *testing.T) (*remote, *samsung.Sim) {
+func onSamsung(t *testing.T, env ...string) (*remote, *samsung.Sim) {
 	t.Helper()
 	w := newRemote(t)
 	tv, err := samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
@@ -27,7 +27,7 @@ func onSamsung(t *testing.T) (*remote, *samsung.Sim) {
 	w.Beam("tv", "pair")
 	w.Install("cast") // for its status, which has the page know the TV
 	w.Stub("tv-screen", "exit 1")
-	w.start(startWeb{})
+	w.start(startWeb{env: env})
 	w.status()
 	return w, tv
 }
