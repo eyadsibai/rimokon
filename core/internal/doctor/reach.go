@@ -49,8 +49,8 @@ func (d *Doctor) checkRoute(ctx context.Context, r *Report, tv *config.Dict, ans
 	if d.linux && at.IsValid() && d.which("ip") {
 		w, known = d.wayTo(ctx, at)
 	}
-	home := known && w.dev == w.home
-	if !d.linux { // ip is Linux's; this tells less: nothing of a way through a VPN or another router
+	home, over := known && w.dev == w.home, d.over(tv, answered)
+	if !d.linux { // ip is Linux's; this tells less: nothing of a way through another router, say
 		home = at.IsValid() && d.path(at.String(), "") == route.Direct
 	}
 	table := "[tv." + tv.Value("name") + "] in config.toml"
@@ -66,6 +66,12 @@ func (d *Doctor) checkRoute(ctx context.Context, r *Report, tv *config.Dict, ans
 		add(OK, "away from home, as remote = true in config.toml says, so "+d.notFromHere(), "")
 	case !d.linux && home:
 		add(OK, "in the TV's own network", "")
+	case !known && over.Remote():
+		through := "a VPN"
+		if over == route.Tailscale {
+			through = "Tailscale"
+		}
+		add(OK, "through "+through+"; this computer isn't in the TV's network now, so "+d.notFromHere(), "")
 	case !d.linux && said == "":
 		add(Skip, "this Mac isn't in the TV's own network now, and can't tell how it gets there",
 			"if it's over a VPN such as Tailscale, set remote = true under "+table)
@@ -78,7 +84,7 @@ func (d *Doctor) checkRoute(ctx context.Context, r *Report, tv *config.Dict, ans
 		add(Skip, "not checked: ip didn't say which way it goes", "")
 	case w.home == "":
 		detail := "through " + overVPN(w.dev) + "; this computer isn't in the TV's network now"
-		if d.path(at.String(), said).Remote() {
+		if over.Remote() {
 			detail += ", so " + d.notFromHere()
 		}
 		add(OK, detail, "")

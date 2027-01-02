@@ -11,13 +11,17 @@ import (
 // A TV or speaker that's reached over a remote route (#191): what can't work from here is said as that, and not as
 // something to fix.
 
-// away says whether a device is reached so: as its owner says, or else by the way to its address.
-func (d *Doctor) away(device *config.Dict, answered map[address]portReply) bool {
+// over is how a device is reached: as its owner says, or else by the way to its address.
+func (d *Doctor) over(device *config.Dict, answered map[address]portReply) route.Path {
 	host := device.Value("host")
 	if at := addressOf(device, answered); at.IsValid() {
 		host = at.String()
 	}
-	return d.path(host, device.Value("remote")).Remote()
+	return d.path(host, device.Value("remote"))
+}
+
+func (d *Doctor) away(device *config.Dict, answered map[address]portReply) bool {
+	return d.over(device, answered).Remote()
 }
 
 // notFromHere is what a TV can't do for this computer when it can't reach it.
