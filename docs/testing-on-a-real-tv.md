@@ -74,7 +74,7 @@ Its checks: volume, mute, the sleep timer (set for 2 minutes and cancelled, only
 
 To check `rimokon cast status` against the TV's own clock, through starts, pauses and seeks, add `RIMOKON_E2E_RUN=timing`. It casts a silent test video for about 12 minutes, and runs only when you ask for it like this. Name one part to run just that: `timing_of_starts`, `timing_of_pauses`, `timing_of_quick_pauses`, `timing_of_seeks`, `timing_of_seeks_then_pauses` or `timing_of_jumps_while_paused` (which presses PAUSE on the TV twice). (`timing_of_seeks` alone runs that last one too.) To check casts sent just after the TV was turned on, use `RIMOKON_E2E_RUN=starts_after_on` with `RIMOKON_E2E_WOL=1`. It turns the TV off and on five times, in about 10 minutes.
 
-For what v0.14.0 still needs from a real LG, seven more run only when you name them. All of them, in about five minutes, with the TV on:
+For what v0.14.0 still needs from a real LG, seven more run only when you name them. All of them, in about seven minutes, with the TV on:
 
 ```sh
 RIMOKON_E2E_REAL=1 RIMOKON_E2E_GENERIC=1 RIMOKON_E2E_SCREENSHOT=1 RIMOKON_E2E_SHOTS="$HOME/rimokon-shots" \
@@ -85,15 +85,17 @@ RIMOKON_E2E_BEAM="$RIMOKON" \
 
 | Check | Seconds | What it does |
 |---|---|---|
-| `message_full_screen` | 30 | Shows a message in English and one in Arabic, about 6 seconds each, and closes each with `rimokon message --clear`. The app or input from before has to come back |
-| `message_over_a_film` | 35 | Asks for a message while a silent test film plays. Without `--over` it has to be refused; with it, the film has to go on within 2 seconds of the same place, by the TV's own clock |
-| `present_pages` | 80 | Presents three photos and a PDF of two pages, all drawn by the check, with `next`, `prev` and `stop`, and prints the seconds for each page |
+| `message_full_screen` | 35 | Shows a message in English and one in Arabic, about 6 seconds each, and closes each with `rimokon message --clear`. The app or input from before has to come back |
+| `message_over_a_film` | 40 | Asks for a message while a silent test film plays. Without `--over` it has to be refused; with it, the film has to go on within 2 seconds of the same place, by the TV's own clock |
+| `present_pages` | 100 | Presents three photos and a PDF of two pages, all drawn by the check, with `next`, `prev` and `stop`, and prints the seconds for each page |
 | `cast_sound_only` | 45 | Casts a silent AIFF, which is converted, an MP3 and a FLAC with `--audio`. The position has to count up in each, and the MP3 has to start by itself after the AIFF |
-| `whose_video` | 70 | Prints which address the TV names for our own video as it is, converted, stopped as it starts and in a queue (#824) |
+| `whose_video` | 140 | Prints which address the TV names for our own video as it is, converted, stopped as it starts and in a queue, and with another app or another sender's video over it (#824). Those two have to go on after `rimokon cast quit` |
 | `status_after_resume` | 20 | Pauses a cast for 10 seconds. After `rimokon cast resume`, `rimokon cast status` has to say playing, at the TV's place, within 2 seconds |
 | `activity_plan_and_start` | 10 | Mutes the TV and opens its Web Browser with an activity, then stops it. It never turns the TV off |
 
-The seconds were measured on the simulator, which loads a video as slowly as a real LG did. None of them plays a sound, raises the volume or wakes a TV that's off. Afterwards, look at the eight pictures in `rimokon-shots`: the messages whole and readable, the Arabic one joined and from right to left, and each page upright, with a red band at the top, a green one at the foot, an arrow up and as many white squares as its number.
+The seconds were measured on the simulator, which loads a video as slowly as a real LG did. None of them plays a sound, raises the volume or wakes a TV that's off. Afterwards, look at the ten pictures in `rimokon-shots`: the messages whole and readable, the Arabic one joined and from right to left, and each page upright, with a red band at the top, a green one at the foot, an arrow up and as many white squares as its number. The two that begin with `whose-app` show the TV's Web Browser, before and after the cast ended, with nothing over it.
+
+In `whose_video`, this computer is the other sender, too. The TV fetches that video at port 8766 here, next to the port of Rimokon's own casts, 8765. If a firewall keeps it out, the check says so and goes on. With `RIMOKON_E2E_PUBLIC_YOUTUBE=1` the other app is YouTube with a short public video, which plays with sound.
 
 To see how soon the TV answers before a key, add `RIMOKON_E2E_RUN=key_answers`. It presses right and left in turn for about half a minute, and also runs only when you ask for it.
 
@@ -395,6 +397,8 @@ These ask what only a real TV can tell:
 
 Does the TV keep the key that Rimokon knows it by? [Two short commands](#what-a-device-is-known-by-187) show that. Run them now, after the TV was unplugged for a minute, and after its next system update.
 
+Does a cast that ends leave somebody else's video alone? [Whose video is on the TV](#whose-video-is-on-the-tv-824) has what to try.
+
 Then comment on [#82](https://github.com/eyadsibai/rimokon/issues/82), or fill in [the form](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml), with the model, the Android version, what `rimokon version` says and what each line did. If one fails, run it again with the details on, and attach the file that the second command here writes. It has no addresses and no names in it:
 
 ```sh
@@ -503,6 +507,8 @@ printf '%s\n' "$CERT" | openssl x509 -noout -pubkey | openssl pkey -pubin -outfo
 
 It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. So here the sums themselves help, other than with [the other kinds](#what-a-device-is-known-by-187): two people's TVs may have the same. Send only what this prints, as the certificate itself may have the TV's ID in it.
 
+Casting: [whose video is on the TV](#whose-video-is-on-the-tv-824) has what nobody knows yet about a Samsung.
+
 ### An Amazon Fire TV
 
 Rimokon has only been tried with a simulated Fire TV, which was written from Amazon's and Android's own pages ([#15](https://github.com/eyadsibai/rimokon/issues/15)). So [a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) about a real one helps, also when everything works. Say which model it is, such as AFTKM, whether it's a stick, a box or a TV set, and its Fire OS version. The TV shows them under **Settings > My Fire TV > About**. If something fails, add the file that `rimokon logs --bundle` writes. Addresses and names are taken out of it.
@@ -576,6 +582,35 @@ adb shell 'dumpsys activity activities | grep -m 1 ResumedActivity'
 adb shell dumpsys audio | grep -A 12 "^- STREAM_MUSIC"
 adb shell dumpsys media_session | head -n 60
 ```
+
+### Whose video is on the TV (#824)
+
+When a cast ends by itself, or with `rimokon cast quit`, Rimokon stops the TV only if its own video is still on it. Your own `rimokon cast stop` always stops the TV. To know whose video it is, Rimokon asks the TV. An LG's answers are known from `whose_video` above. Those of a Samsung and an Android TV aren't: only simulated ones were asked. Record the model and its software version with the result.
+
+A Samsung, and any other TV that you cast to over DLNA, names an address. The [runner](#the-automated-checks) of the automated checks prints it, each time it changes, until you press Ctrl-C. It only asks the TV. It hides the addresses, and the 16 characters by which Rimokon knows its own video:
+
+```sh
+"$HOME/rimokon-e2e-real" --what-it-names "$(rimokon tv host)"
+```
+
+Leave that open, and do these in a second terminal with a video of a few minutes. Copy what the first one printed for each:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon cast film.mp4`. Once it plays, `rimokon cast stop` | While it loads and plays, an address with `<16 characters>` in it. Record the states, and what it names after the stop | Nothing |
+| The same with `rimokon cast --transcode film.mp4` | The same, with `/stream/` in the address | Nothing |
+| `rimokon cast film.mp4`. Once it plays, open YouTube with the TV's own remote and play something. Wait ten seconds, then `rimokon cast quit` | The video in YouTube goes on. Record the states and what the TV names, once YouTube is in front | Leave YouTube |
+| `rimokon cast film.mp4`. Once it plays, send the TV a video from another program or from a phone. Then `rimokon cast quit` | An address without `<16 characters>`, and that video goes on | Stop it where you sent it from |
+
+An Android TV, a Google TV or a Chromecast that you cast to with Google Cast tells Rimokon in another way, so the program above doesn't help there:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon cast film.mp4`. Once it plays, open YouTube with the TV's own remote and play something. Then `rimokon cast quit` | The video in YouTube goes on | Leave YouTube |
+| `rimokon cast film.mp4`. Once it plays, cast a video to the same TV from an app on a phone. Then `rimokon cast quit` | The phone's video goes on | Stop it on the phone |
+| `rimokon cast film.mp4`. Once it plays, `rimokon cast quit` | The film stops | Nothing |
+
+If something else stops, comment on [#824](https://github.com/eyadsibai/rimokon/issues/824) with what you did, and add the file that `rimokon logs --bundle` writes.
 
 ### The Omarchy bar and the remote
 

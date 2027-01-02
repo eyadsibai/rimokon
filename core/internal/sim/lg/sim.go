@@ -422,6 +422,9 @@ type Sim struct {
 	hangs        int                     // so many starts are to hang (HangStarts)
 	hung         bool                    // the video it has does
 	names        func(uri string) string // how its renderer names what's on (Names)
+	behind       *Behind                 // and what it does with another app over its video (BehindAnApp)
+	covered      bool                    // there is one
+	walled       string                  // it reaches no video at this port (Walled)
 	videosEnd    bool                    // its renderer reads them whole (VideosEnd)
 	isSound      bool                    // what its renderer was given last is (Options.Sound)
 	listening    *listening              // the sound it's reading, before it plays
@@ -1446,6 +1449,7 @@ func (s *Sim) foreground(app string) {
 		if app == youTube {
 			s.lounge.opened = time.Now()
 		}
+		s.cover()
 		s.notify(foregroundApp)
 	}
 }
