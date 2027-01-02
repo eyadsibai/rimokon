@@ -134,6 +134,7 @@ func TestHistory(t *testing.T) {
 func TestMusicGoesOnTheSameWay(t *testing.T) {
 	for _, tc := range []struct{ name, codec string }{{"song.mp3", "mp3"}, {"song.flac", "flac"}} {
 		t.Run(tc.name, func(t *testing.T) {
+			atOnce(t)
 			f := newFixture(t)
 			f.clockStands()
 			song := f.video(tc.name, nil, musicProbe(tc.codec, tc.codec))

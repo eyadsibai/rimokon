@@ -20,6 +20,7 @@ import (
 func TestMovePlaybackKeepsQueueAndTime(t *testing.T) {
 	for _, conversion := range []bool{false, true} {
 		t.Run(fmt.Sprintf("convert=%v", conversion), func(t *testing.T) {
+			atOnce(t)
 			f := newFixture(t, "living", "bed")
 			film := f.mediaFilm(nil, object{"srt": mediaSRT})
 			next := f.video("next.mp4", nil, nil)
@@ -70,6 +71,7 @@ func TestMovePlaybackKeepsQueueAndTime(t *testing.T) {
 func TestMovePlaybackRefusesUnprovenDestinations(t *testing.T) {
 	for _, mode := range []string{"duplicate", "same receiver", "exact", "remote only", "not playing", "busy", "refused", "wrong video", "stopped", "cancelled", "killed", "settings", "new source"} {
 		t.Run(mode, func(t *testing.T) {
+			atOnce(t)
 			f := newFixture(t, "living", "bed")
 			dst := f.tvs["bed"]
 			f.configure(tvConfig{"living", "dlna", f.tv.Host()}, tvConfig{"bed", "dlna", dst.Host()}, tvConfig{"also", "dlna", f.tv.Host()})
@@ -203,6 +205,7 @@ func TestMovePlaybackWithCast(t *testing.T) {
 	}
 	for _, mode := range []string{"there and back", "another app", "standby", "inactive input", "paused without URL", "source replaced", "new media session"} {
 		t.Run(mode, func(t *testing.T) {
+			atOnce(t)
 			f, device := newCastFixture(t)
 			other, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "living"})
 			must(t, err)
@@ -443,6 +446,7 @@ func TestMovePlaybackCarriesASong(t *testing.T) {
 	}
 	for _, tc := range []struct{ name, codec, link string }{{"song.mp3", "mp3", "/file/"}, {"song.flac", "flac", "/stream/"}} {
 		t.Run(tc.name, func(t *testing.T) {
+			atOnce(t)
 			f := newFixture(t, "living", "bed")
 			next := f.video("next.mp3", nil, musicProbe("mp3", "mp3"))
 			f.play(f.video(tc.name, nil, musicProbe(tc.codec, tc.codec)), next)
@@ -479,6 +483,7 @@ func TestMovePlaybackCarriesTheHistoryEntry(t *testing.T) {
 		probe object
 	}{{"film.mp4", nil}, {"film.avi", aviProbe()}, {"song.mp3", musicProbe("mp3", "mp3")}} {
 		t.Run(tc.name, func(t *testing.T) {
+			atOnce(t)
 			f := newFixture(t, "living", "bed")
 			src := f.video(tc.name, nil, tc.probe)
 			f.play(src)

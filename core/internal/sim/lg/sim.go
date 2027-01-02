@@ -717,6 +717,14 @@ func (s *Sim) Names(as func(uri string) string) {
 	s.names = as
 }
 
+// LoadsAs has its renderer load videos another way from now on (Options.LoadTransition): the video that's there
+// before the one a test is about needn't take a real TV's time.
+func (s *Sim) LoadsAs(load Load) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.opts.LoadTransition = load
+}
+
 // seekRefused is whether it refuses this one. The lock is held.
 func (s *Sim) seekRefused(state string) bool {
 	if s.noSeeks > 0 {

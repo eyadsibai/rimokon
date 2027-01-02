@@ -376,34 +376,41 @@ func afterArg(t *testing.T, run []string, arg string) []string {
 }
 
 func TestMediaDLNAFormatMatrix(t *testing.T) {
-	f := newFixture(t)
-	for i, probe := range []object{
-		mediaDefault(),
-		mediaInfo(mediaMP4, "hevc", "aac", mediaPixmap("yuv420p10le")),
-		mediaInfo(mediaMKV, "vp9", "opus"),
-		mediaInfo(mediaTS, "h264", "ac3"),
-		mediaInfo(mediaMP4, "h264", ""),
-		mediaInfo(mediaMP4, "h264", "mp2"),
-		mediaInfo(mediaMP4, "h264", "aac", mediaSize(7680, 4320)),
-		mediaInfo(mediaMKV, "h264", "vorbis"),
-	} {
-		name := fmt.Sprintf("d%d.mkv", i)
-		mediaPlay(f, object{"title": name, "mode": "direct"}, f.video(name, nil, probe))
-	}
-	mediaEqual(t, len(f.conversions()), 0)
-	for i, c := range []struct {
-		probe object
-		v, a  []string
-	}{
-		{mediaInfo(mediaAVI, "h264", "aac"), copyVideo, copyAudio}, {mediaInfo(mediaMP4, "h264", "dts"), copyVideo, aacAudio},
-		{mediaInfo(mediaMKV, "av1", "opus"), onCPU, aacAudio}, {mediaInfo(mediaMKV, "vp9", "flac"), onCPU, aacAudio},
-		{mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv420p10le")), onCPU, copyAudio},
-		{mediaInfo(mediaAVI, "hevc", "eac3", mediaPixmap("yuv420p10le")), copyVideo, copyAudio}, {mediaInfo(mediaMKV, "mpeg2video", ""), onCPU, aacAudio}} {
-		name := fmt.Sprintf("c%d.mkv", i)
-		mediaPlay(f, object{"title": name, "mode": "stream"}, f.video(name, nil, c.probe))
-		run := f.conversion(i)
-		mediaEqual(t, afterArg(t, run, "0:a:0?"), slices.Concat(c.v, c.a, matroska))
-	}
+	t.Run("as it is", func(t *testing.T) {
+		atOnce(t)
+		f := newFixture(t)
+		for i, probe := range []object{
+			mediaDefault(),
+			mediaInfo(mediaMP4, "hevc", "aac", mediaPixmap("yuv420p10le")),
+			mediaInfo(mediaMKV, "vp9", "opus"),
+			mediaInfo(mediaTS, "h264", "ac3"),
+			mediaInfo(mediaMP4, "h264", ""),
+			mediaInfo(mediaMP4, "h264", "mp2"),
+			mediaInfo(mediaMP4, "h264", "aac", mediaSize(7680, 4320)),
+			mediaInfo(mediaMKV, "h264", "vorbis"),
+		} {
+			name := fmt.Sprintf("d%d.mkv", i)
+			mediaPlay(f, object{"title": name, "mode": "direct"}, f.video(name, nil, probe))
+		}
+		mediaEqual(t, len(f.conversions()), 0)
+	})
+	t.Run("converted", func(t *testing.T) {
+		atOnce(t)
+		f := newFixture(t)
+		for i, c := range []struct {
+			probe object
+			v, a  []string
+		}{
+			{mediaInfo(mediaAVI, "h264", "aac"), copyVideo, copyAudio}, {mediaInfo(mediaMP4, "h264", "dts"), copyVideo, aacAudio},
+			{mediaInfo(mediaMKV, "av1", "opus"), onCPU, aacAudio}, {mediaInfo(mediaMKV, "vp9", "flac"), onCPU, aacAudio},
+			{mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv420p10le")), onCPU, copyAudio},
+			{mediaInfo(mediaAVI, "hevc", "eac3", mediaPixmap("yuv420p10le")), copyVideo, copyAudio}, {mediaInfo(mediaMKV, "mpeg2video", ""), onCPU, aacAudio}} {
+			name := fmt.Sprintf("c%d.mkv", i)
+			mediaPlay(f, object{"title": name, "mode": "stream"}, f.video(name, nil, c.probe))
+			run := f.conversion(i)
+			mediaEqual(t, afterArg(t, run, "0:a:0?"), slices.Concat(c.v, c.a, matroska))
+		}
+	})
 }
 
 func TestMediaConvertsHDRBeforeServingTheVideo(t *testing.T) {
@@ -462,35 +469,42 @@ func castConversion(f *fixture, sim *contract.Sim, name string, probe object) []
 }
 
 func TestMediaCastFormatMatrix(t *testing.T) {
-	f, sim := newCastFixture(t)
-	for _, c := range []struct {
-		name  string
-		probe object
-	}{
-		{"a.mp4", mediaDefault()},
-		{"b.m4v", mediaInfo(mediaMP4, "h264", "mp3")},
-		{"c.mov", mediaDefault()},
-		{"d.webm", mediaInfo(mediaMKV, "vp9", "opus")},
-		{"e.webm", mediaInfo(mediaMKV, "vp8", "vorbis")},
-		{"f.mp4", mediaInfo(mediaMP4, "h264", "", mediaPixmap("yuvj420p"))}} {
-		mediaPlay(f, object{"title": c.name, "mode": "direct"}, f.video(c.name, nil, c.probe))
-		mime := "video/mp4"
-		if strings.HasSuffix(c.name, "webm") {
-			mime = "video/webm"
+	t.Run("as it is", func(t *testing.T) {
+		atOnce(t)
+		f, sim := newCastFixture(t)
+		for _, c := range []struct {
+			name  string
+			probe object
+		}{
+			{"a.mp4", mediaDefault()},
+			{"b.m4v", mediaInfo(mediaMP4, "h264", "mp3")},
+			{"c.mov", mediaDefault()},
+			{"d.webm", mediaInfo(mediaMKV, "vp9", "opus")},
+			{"e.webm", mediaInfo(mediaMKV, "vp8", "vorbis")},
+			{"f.mp4", mediaInfo(mediaMP4, "h264", "", mediaPixmap("yuvj420p"))}} {
+			mediaPlay(f, object{"title": c.name, "mode": "direct"}, f.video(c.name, nil, c.probe))
+			mime := "video/mp4"
+			if strings.HasSuffix(c.name, "webm") {
+				mime = "video/webm"
+			}
+			mediaEqual(t, castMedia(t, sim)["contentType"], mime)
 		}
-		mediaEqual(t, castMedia(t, sim)["contentType"], mime)
-	}
-	small := mediaX264(mediaInto(1920, 1080))
-	for _, c := range []struct {
-		name  string
-		probe object
-		v, a  []string
-	}{
-		{"g.mkv", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}, {"h.mp4", mediaInfo(mediaMP4, "h264", "ac3"), copyVideo, aacAudio},
-		{"i.mp4", mediaInfo(mediaMP4, "hevc", "aac"), small, copyAudio}, {"j.mp4", mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv422p")), small, copyAudio},
-		{"k.mp4", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}} {
-		mediaEqual(t, castConversion(f, sim, c.name, c.probe), slices.Concat(c.v, c.a, fragments))
-	}
+	})
+	t.Run("converted", func(t *testing.T) {
+		atOnce(t)
+		f, sim := newCastFixture(t)
+		small := mediaX264(mediaInto(1920, 1080))
+		for _, c := range []struct {
+			name  string
+			probe object
+			v, a  []string
+		}{
+			{"g.mkv", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}, {"h.mp4", mediaInfo(mediaMP4, "h264", "ac3"), copyVideo, aacAudio},
+			{"i.mp4", mediaInfo(mediaMP4, "hevc", "aac"), small, copyAudio}, {"j.mp4", mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv422p")), small, copyAudio},
+			{"k.mp4", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}} {
+			mediaEqual(t, castConversion(f, sim, c.name, c.probe), slices.Concat(c.v, c.a, fragments))
+		}
+	})
 }
 
 func TestMediaCastModelLimits(t *testing.T) {

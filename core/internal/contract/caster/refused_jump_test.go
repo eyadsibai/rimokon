@@ -18,14 +18,15 @@ import (
 // it refuses while it's paused at the TV itself, as a real LG C1 did, doesn't hide the pause.
 func TestLGCastSaysTheTVRefusedAJump(t *testing.T) {
 	f := bareFixture(t)
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: lg.RealLoad(), PausedSeekRefused: true})
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: quickLoad, PausedSeekRefused: true})
 	must(t, err)
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"living", "lg", sim.Host()})
 	t.Cleanup(f.end)
 	const refused = "the TV didn't take the jump"
 	f.ok("play", f.video("a.mp4", nil, nil))
-	f.untilFor(45*time.Second, object{"state": "playing", "position": func(v any) bool { return num(v) >= 5 }})
+	f.untilFor(45*time.Second, object{"state": "playing", "position": func(v any) bool { return num(v) >= 3 }})
+	sim.LoadsAs(lg.RealLoad())
 
 	sim.RefuseSeeks(1)
 	f.fails(refused, "seek", "25")
@@ -48,10 +49,11 @@ func TestLGCastSaysTheTVRefusedAJump(t *testing.T) {
 }
 
 // A jump that came while the video was starting is made once it plays. When the TV refuses it then, cast
-// status says so, and is where the TV is.
+// status says so, and is where the TV is. It starts for half as long as on a real LG, which is time enough
+// for the command; then the caster asks the TV three times, a second apart.
 func TestLGCastSaysTheTVRefusedAJumpThatWaited(t *testing.T) {
 	f := bareFixture(t)
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: lg.RealLoad()})
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: lg.RealLoad().Scaled(0.5)})
 	must(t, err)
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"living", "lg", sim.Host()})
