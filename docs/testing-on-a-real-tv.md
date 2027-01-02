@@ -328,7 +328,7 @@ curl -sk "https://$TV:8443/setup/eureka_info?params=device_info,name" | jq -r .d
 | Run the last command with a Chromecast's address, before and after it was restarted | The same ID, with 36 characters |
 | With a DLNA TV on, run `rimokon vol`, then `jq -r .id ~/.local/state/rimokon/known/dlna.<name>.json`. Remove that file, restart the TV and do it again | The same ID |
 
-If the key is the same at both ports, and after a restart and an update, Rimokon can refuse an Android TV with another key at the saved address. For now it uses one whose certificate has the saved MAC address, or none, as an update may have given your TV a new key.
+If the key is the same at both ports, and after a restart and an update, Rimokon can refuse an Android TV with another key at the saved address. For now it uses one whose certificate has the saved MAC address, or none, as an update may have given your TV a new key. The Android TV emulator in CI checks the two ports and a restart with Google's own image, but not an update.
 
 If anything here doesn't work, `rimokon logs` says what Rimokon did, and [Troubleshooting](troubleshooting.md) has fixes.
 
