@@ -126,6 +126,9 @@ for KDE's shortcuts.
 Arabic, KDE at one and a half times the size and a screen of 1366 by 768 were tried too. The remote wants a height of 780 and
 fits itself to less. On that screen Ubuntu's KDE with Wayland still cuts its title bar.
 
+The oldest Qt that the windows opened on is 6.2.4, in Ubuntu 22.04. There and on Debian 12 the remote, the caster and the
+palette were only opened, without a desktop or a screen.
+
 With both windows open on X11, Quickshell takes 79 MB on Arch. There Qt takes 84 MB and `rimokon-window` 8 MB. On Debian 13
 it's 142 MB and 5 MB.
 
