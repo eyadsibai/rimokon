@@ -18,6 +18,8 @@ struct CastState {
     var src = ""
     var position: Double = 0
     var duration: Double = 0
+    /// A TV may take no jump while it's paused: where the video goes on from, when it has one to make then
+    var goesOnFrom: Double?
     var index = -1
     var queue: [String] = []
     var group: [GroupTV] = []
@@ -77,6 +79,7 @@ struct GroupTV: Hashable {
     var name = ""
     var state = ""
     var message = ""
+    var goesOnFrom: Double?
 
     var failed: Bool { state == "error" }
 
@@ -92,6 +95,7 @@ extension CastState: Decodable {
     enum Fields: String, CodingKey {
         case state, message, waiting, live, title, artist, album, src, position, duration, index, queue, group, name, subtitles, tv
         case speakers
+        case jumpWaits = "jump_waits"
     }
 
     /// Nil for a line that isn't the caster's
@@ -113,6 +117,7 @@ extension CastState: Decodable {
         src = o.read(.src, src)
         position = o.read(.position, position)
         duration = o.read(.duration, duration)
+        goesOnFrom = o.goesOnFrom(state)
         index = o.read(.index, index)
         queue = o.read(.queue, [Queued]()).map(\.name)
         group = o.read(.group, group)
@@ -136,7 +141,13 @@ extension GroupTV: Decodable {
         name = o.read(.name, name)
         state = o.read(.state, state)
         message = o.read(.message, message)
+        goesOnFrom = o.goesOnFrom(state)
     }
+}
+
+private extension KeyedDecodingContainer where Key == CastState.Fields {
+    /// Once it's to play again it's about to be there, and that isn't said any more
+    func goesOnFrom(_ state: String) -> Double? { state == "paused" && read(.jumpWaits, false) ? read(.position, 0) : nil }
 }
 
 private extension KeyedDecodingContainer {

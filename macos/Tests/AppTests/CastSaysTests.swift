@@ -1,7 +1,8 @@
 import AppKit
 import SwiftUI
 
-// What the Cast window and the remote say of a cast: why it or one of its commands failed (#782).
+// What the Cast window and the remote say of a cast: why it or one of its commands failed, and where a paused video goes on
+// from (#782).
 
 extension AppTests {
     private static let ferries: [String: Any] = ["state": "playing", "title": "Ferries", "tv": "living", "position": 60, "duration": 600]
@@ -49,5 +50,36 @@ extension AppTests {
         }
         Fake.cast(ferries.merging(["state": "error", "message": "can't read Ferries.mp4"]) { $1 })
         try await until("why the film stopped", in: windows) { $0.says("can't read Ferries.mp4") }
+    }
+
+    /// A TV may take no jump while it's paused. Both windows say then where the video goes on from, until it plays again. Of
+    /// several TVs the Cast window says it at each, and the remote goes by the one that leads.
+    @MainActor
+    static func jumpWaits() async throws {
+        let (windows, _) = try await castWindowAndRemote()
+        defer { for window in windows { window.shown.close() } }
+        let says = Caster.goesOn(from: 200)
+        let paused = ferries.merging(["state": "paused", "position": 200]) { $1 }, waits = paused.merging(["jump_waits": true]) { $1 }
+        let several = { (leads: Bool, other: Bool) -> [String: Any] in
+            let rows = [("living", leads), ("den", other)].map { name, waits -> [String: Any] in
+                ["name": name, "state": "paused", "position": 200].merging(waits ? ["jump_waits": true] : [:]) { $1 }
+            }
+            return (leads ? waits : paused).merging(["tv": "", "title": "Boats", "group": rows]) { $1 }
+        }
+        // Each step changes what one window says at least, so that it's seen to have read it
+        let steps: [(what: String, state: [String: Any], said: [Bool])] = [
+            ("a jump that waits", waits, [true, true]),
+            ("a video that plays again", waits.merging(["state": "playing"]) { $1 }, [false, false]),
+            ("a jump that waits on both TVs", several(true, true), [true, true]),
+            ("a jump that waits on the other TV", several(false, true), [true, false]),
+            ("a pause without a jump", paused, [false, false]),
+            ("a jump that waits on the other TV again", several(false, true), [true, false]),
+        ]
+        for step in steps {
+            Fake.cast(step.state)
+            for (window, said) in zip(windows, step.said) {
+                try await until(step.what, in: [window]) { $0.says(says) == said }
+            }
+        }
     }
 }

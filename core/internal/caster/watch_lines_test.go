@@ -63,6 +63,15 @@ func TestTheLinesThatTheAppsRead(t *testing.T) {
 	k.after(graceLoad)
 	say(k) // a song, with what its tags say
 
+	k = newTable(t)
+	k.pausedAt(k.film("a.mp4"))
+	k.do("seek", nil, "200")
+	say(k) // a jump that waits until it plays again
+	w, _ = at50(t, "a", "a lg", "b sony")
+	w.do("pause", nil)
+	w.do("seek", nil, "200")
+	say(w.table) // and on one TV of two
+
 	path := filepath.Join("testdata", "watch-lines.jsonl")
 	got := strings.Join(lines, "\n") + "\n"
 	if rewrite() {

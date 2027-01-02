@@ -3,8 +3,11 @@
 package frontend
 
 import (
+	"cmp"
 	"encoding/json"
+	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -36,18 +39,22 @@ func TestMacAppReadsWhatTheCasterWrites(t *testing.T) {
 		add(state)
 	}
 	source := read(t, "macos", "Sources", "Beam", "CastState.swift")
-	fields := regexp.MustCompile(`enum Fields: String, CodingKey \{((?:\s*case [a-z, ]+\n)+)`).FindStringSubmatch(source)
+	fields := regexp.MustCompile(`enum Fields: String, CodingKey \{((?:\s*case [^\n]+\n)+)`).FindStringSubmatch(source)
 	if fields == nil {
 		t.Fatal("no field names in CastState.swift")
 	}
-	asked := regexp.MustCompile(`[a-z]+`).FindAllString(strings.ReplaceAll(fields[1], "case ", ""), -1)
-	for _, name := range asked {
+	var asked []string
+	for _, m := range regexp.MustCompile(`(\w+)(?: = "([^"]+)")?`).FindAllStringSubmatch(strings.ReplaceAll(fields[1], "case ", ""), -1) {
+		name := cmp.Or(m[2], m[1]) // as the caster has it, where Swift has another
+		asked = append(asked, name)
 		if !names[name] {
 			t.Errorf("the Mac app reads %q, which the caster doesn't write", name)
 		}
 	}
-	if !strings.Contains(fields[1], "message") {
-		t.Errorf("the Mac app doesn't read the message: %q", asked)
+	for _, name := range []string{"message", "jump_waits"} {
+		if !slices.Contains(asked, name) {
+			t.Errorf("the Mac app doesn't read %q: %q", name, asked)
+		}
 	}
 }
 
@@ -71,5 +78,19 @@ func TestMacAppShowsWhyACastFailed(t *testing.T) {
 		if !strings.Contains(view, want) {
 			t.Errorf("the cast window has no %s", want)
 		}
+	}
+}
+
+// A TV may take no jump while it's paused (#782). Where the video goes on from is said in the Linux windows' words, in both
+// languages.
+func TestMacSaysWhereAPausedVideoGoesOnFrom(t *testing.T) {
+	words := fromFiles(t, "cast.", "apps", "linux", "i18n")["jumpWaits"]
+	if words[0] == "" || words[1] == "" {
+		t.Fatalf("the Linux windows' cast.jumpWaits is %q", words)
+	}
+	want := fmt.Sprintf(`localized("%s%s", "%s")`, strings.ToUpper(words[0][:1]), words[0][1:], words[1])
+	want = strings.ReplaceAll(want, "%1", `\(time(position))`)
+	if !strings.Contains(read(t, "macos", "Sources", "Beam", "Caster.swift"), want) {
+		t.Errorf("Caster.swift has no %s", want)
 	}
 }

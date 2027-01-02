@@ -116,6 +116,7 @@ struct AppTests {
         ("a YouTube link for a Roku", linkForARoku),
         ("what goes on stdin", givenOnStdin),
         ("a cast that fails", castFails),
+        ("a jump that waits", jumpWaits),
         ("talking to a TV", talking),
         ("what's said after talking", afterTalking),
         ("what comes late of talking", lateOfTalking),
