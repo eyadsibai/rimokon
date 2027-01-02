@@ -462,7 +462,7 @@ FloatingWindow {
               var said = win.svc && win.svc.lastError !== "" ? win.svc.lastError : win.stateText()
               return win.toSpeakers || win.speakersOnly ? said : strings.t("cast.subtitle").arg(said)
             }
-            color: win.cs.state === "error" || (win.svc && win.svc.lastError !== "") ? win.urgent : win.dim
+            color: (win.svc && win.svc.lastError !== "" ? !win.svc.warns : win.cs.state === "error") ? win.urgent : win.dim
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
             elide: Text.ElideRight

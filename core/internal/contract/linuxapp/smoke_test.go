@@ -42,6 +42,7 @@ if [ -n "$RIMOKON_PRESS" ]; then # the press it's told of, and late-<tv> is what
   printf '%s\n' "$RIMOKON_PRESS $*" >> "$HOME/presses"
   if [ -e "$HOME/late-$tv" ]; then echo "rimokon: $(cat "$HOME/late-$tv")" >&2; exit 1; fi
 fi
+warns() { [ ! -e "$HOME/warns" ] || while read -r of; do echo "rimokon: warning: $of" >&2; done < "$HOME/warns"; } # though it works
 case "$*" in
   "status --json"|"status --json --remote-controls")
     if [ -e "$HOME/refuse-status" ]; then echo "fixture status refused" >&2; exit 1; fi
@@ -81,7 +82,8 @@ case "$*" in
   "move ="*)
     while [ -e "$HOME/hold-move" ]; do sleep 0.05; done
     if [ -e "$HOME/refuse-move" ]; then echo "rimokon: $tv shows HDMI 1, which can't be moved" >&2; exit 1; fi
-    printf 'Moving playback…\nNetflix is open there. %s is paused.\n' "$tv" ;;
+    printf 'Moving playback…\nNetflix is open there. %s is paused.\n' "$tv"; warns ;;
+  movie) warns ;;
   "tv off"|"tv app netflix"|"show family_night"|"show news"|"mute"|"unmute"|"vol 34"|"vol 35")
     if [ -e "$HOME/hold-actions" ]; then
       : > "$HOME/action-started"
@@ -90,7 +92,8 @@ case "$*" in
     fi
     if [ -e "$HOME/refuse-volume" ] && { [ "$1" = mute ] || [ "$1" = unmute ] || [ "$*" = "vol 34" ]; }; then
       echo "fixture volume refused" >&2; exit 1
-    fi ;;
+    fi
+    warns ;;
   "tv youtube --stdin"|"cast play --stdin")
     cat >/dev/null
     if [ -e "$HOME/hold-actions" ]; then

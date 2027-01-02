@@ -143,6 +143,23 @@ func (h *shellHome) capture(shell string, line string, env ...string) set {
 			out[row] = true
 		}
 	}
+	if shell == "fish" {
+		return best(line, out)
+	}
+	return out
+}
+
+// best are the rows that begin with the last word of line, or all when none does: some versions of fish give more than those.
+func best(line string, rows set) set {
+	typed, out := line[strings.LastIndex(line, " ")+1:], set{}
+	for row := range rows {
+		if strings.HasPrefix(row, typed) {
+			out[row] = true
+		}
+	}
+	if len(out) == 0 {
+		return rows
+	}
 	return out
 }
 

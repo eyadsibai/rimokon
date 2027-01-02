@@ -69,7 +69,7 @@ const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" },
 		b.WriteString("Object.defineProperty(root, " + `"` + name + `"` + ", { get() { with (root) { return (" + m[1] + ") } } });\n")
 	}
 	b.WriteString("with (root) {\n")
-	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "reason", "nextStep", "moveTo", "moveEnded"} {
+	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "warnings", "holdWarning", "reason", "nextStep", "moveTo", "moveEnded"} {
 		fn := qmlBlock(t, src, "  function "+name+"(", "  ")
 		b.WriteString("root." + name + " = " + strings.TrimSpace(fn) + "\n")
 	}
@@ -361,7 +361,7 @@ want("word of the speaker isn't the TV's", applied, 0);
 // The bar and the app take the same turns with a speaker, and move to another TV in the same way.
 func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 	app := readSource(t, "apps", "linux", "Service.qml")
-	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded("} {
+	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded(", "  function warnings("} {
 		if a, b := qmlBlock(t, app, start, "  "), qmlBlock(t, barService(t), start, "  "); a != b {
 			t.Errorf("the bar and the app differ:\n%s\n%s", a, b)
 		}
