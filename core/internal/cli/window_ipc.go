@@ -16,6 +16,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/qthost"
@@ -81,6 +82,30 @@ func (h windowHost) command(ctx context.Context, env []string, args ...string) *
 	}
 	cmd.Env = env
 	return cmd
+}
+
+// startApp starts the app in the background, where it keeps nothing of this command's. This program's own host comes
+// back once the windows are there, or says why they aren't. Of Quickshell only the end is told, if it ends.
+func (h windowHost) startApp(ctx context.Context, env []string, dir string) (ended <-chan error, err error) {
+	if h.self {
+		var why bytes.Buffer
+		cmd := h.command(ctx, env, "--no-duplicate", "--daemonize", "-p", dir)
+		cmd.Stderr = &why
+		if cmd.Run() != nil {
+			return nil, errors.New(cmp.Or(strings.TrimSpace(why.String()), "see: "+h.log))
+		}
+		return nil, nil
+	}
+	// Quickshell has a --daemonize too. With that a process stays behind when the app ends, on a desktop that Qt has no
+	// theme for (Sway, say)
+	cmd := h.command(context.WithoutCancel(ctx), env, "--no-duplicate", "-p", dir)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+	if err := cmd.Start(); err != nil {
+		return nil, err
+	}
+	end := make(chan error, 1)
+	go func() { end <- cmd.Wait() }()
+	return end, nil
 }
 
 func launchWindow(ctx context.Context, dir, window string, args []string, device windowDevice, env []string, toolBin string, stdout, stderr io.Writer) int {
@@ -158,28 +183,22 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 			return 1
 		}
 	}
-	// The startup parent must finish; the daemon retains neither its output pipes
-	// nor its lock. The requested window must actually appear in the app's state.
 	startup, cancel := context.WithTimeout(ctx, host.startup)
 	defer cancel()
-	cmd := command(startup, "--no-duplicate", "--daemonize", "-p", dir)
 	path := os.Getenv("PATH")
 	if path == "" {
 		path = "/bin:/usr/bin"
 	}
-	cmd.Env = append(slices.Clone(env), "BEAM_WINDOW="+window, "BEAM_APP_STATE="+config.StateDir(), "PATH="+toolBin+string(os.PathListSeparator)+path)
-	// Another launcher can win --no-duplicate when the lock was unavailable.
-	// Regardless of Quickshell's daemonize status, ask an existing app to open the missing
-	// window. Repeating open is safe here; repeating toggle would close it.
-	var why bytes.Buffer
-	if host.self {
-		cmd.Stderr = &why
-	}
-	if err := cmd.Run(); err != nil && host.self {
-		fmt.Fprintf(stderr, "%s: the %s window didn't open: %s\n", naming.Command(), window, cmp.Or(strings.TrimSpace(why.String()), "see: "+host.log))
+	appEnv := append(slices.Clone(env), "BEAM_WINDOW="+window, "BEAM_APP_STATE="+config.StateDir(), "PATH="+toolBin+string(os.PathListSeparator)+path)
+	ended, err := host.startApp(startup, appEnv, dir)
+	if err != nil {
+		fmt.Fprintf(stderr, "%s: the %s window didn't open: %v\n", naming.Command(), window, err)
 		return 1
 	}
-	for startup.Err() == nil {
+	// The requested window must actually appear in the app's state. Another launcher can win --no-duplicate when the
+	// lock was unavailable, so an existing app is asked to open the missing window. Repeating open is safe here;
+	// repeating toggle would close it.
+	for failed := false; startup.Err() == nil && !failed; {
 		var state struct {
 			Windows []string `json:"windows"`
 		}
@@ -196,7 +215,9 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 		}
 		select {
 		case <-startup.Done():
-		case <-time.After(200 * time.Millisecond):
+		case err := <-ended:
+			failed = err != nil // else another copy of the app was there
+		case <-time.After(100 * time.Millisecond):
 		}
 	}
 	fmt.Fprintf(stderr, "%s: %s didn't start the %s window; see: %s\n", naming.Command(), host.name, window, host.log)

@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
@@ -36,8 +37,8 @@ func fakeQS(h *contract.Home, running, answers bool) {
 	h.Stub("qs", `case "$*" in
   *" ipc show") [ -e "$HOME/qs-up" ]; exit $? ;;
   *" ipc call beam state")
-    printf '%s\n' "$*" >> "$HOME/qs-state-calls"
     if [ -e "$HOME/qs-up" ]; then
+      printf '%s\n' "$*" >> "$HOME/qs-state-calls"
       if [ -e "$HOME/qs-wrong-window" ] && [ ! -e "$HOME/qs-first-state" ]; then
         : > "$HOME/qs-first-state"
         printf '%s\n' '{"windows":["cast"]}'
@@ -93,7 +94,7 @@ func TestNativeWindowStartsAndWaitsForRequestedWindow(t *testing.T) {
 	fakeQS(h, false, true)
 	h.File("qs-wrong-window", "", 0600)
 	h.Beam("remote", "--window", "--toggle").Want(0, "", "")
-	if got := callLog(t, h); got != "|-p APP ipc call beam toggle remote\n|-p APP ipc call beam open remote\nremote|--no-duplicate --daemonize -p APP\n|-p APP ipc call beam open remote\n" {
+	if got := callLog(t, h); got != "|-p APP ipc call beam toggle remote\n|-p APP ipc call beam open remote\nremote|--no-duplicate -p APP\n|-p APP ipc call beam open remote\n" {
 		t.Errorf("qs calls %q", got)
 	}
 	states, err := os.ReadFile(h.Path("qs-state-calls"))
@@ -108,8 +109,51 @@ func TestNativeWindowWithoutWritableLock(t *testing.T) {
 	fakeQS(h, false, true)
 	h.File("blocked", "", 0600)
 	h.With("XDG_RUNTIME_DIR="+h.Path("blocked/run")).Beam("remote", "--window").Want(0, "", "")
-	if got := callLog(t, h); got != "|-p APP ipc call beam open remote\nremote|--no-duplicate --daemonize -p APP\n" {
+	if got := callLog(t, h); got != "|-p APP ipc call beam open remote\nremote|--no-duplicate -p APP\n" {
 		t.Errorf("qs calls %q", got)
+	}
+}
+
+// Quickshell's own way into the background leaves a process behind when the app ends, on a desktop that Qt has no theme
+// for, as Sway: one more each time the remote was open (#162). So the launcher puts it there: on its own, away from the
+// terminal and from the launcher's end.
+func TestTheLauncherPutsQuickshellInTheBackground(t *testing.T) {
+	linuxOnly(t)
+	h := appHome(t)
+	h.Stub("qs", `case "$*" in
+  *" ipc call beam state") [ -e "$HOME/up" ] || exit 255; echo '{"windows":["remote"]}'; exit 0 ;;
+  *" ipc call "*) exit 255 ;;
+esac
+read -r pid name state parent group session rest < /proc/$$/stat
+echo "$*|$pid $session" > "$HOME/started"
+: > "$HOME/up"
+until [ -e "$HOME/close" ]; do sleep 0.05; done
+: > "$HOME/closed"`)
+	t.Cleanup(func() { h.File("close", "", 0600) })
+	h.Beam("remote", "--window").Want(0, "", "")
+	started, err := os.ReadFile(h.Path("started"))
+	words, ids, _ := strings.Cut(strings.TrimSpace(string(started)), "|")
+	pid, session, _ := strings.Cut(ids, " ")
+	if err != nil || words != "--no-duplicate -p "+h.Path("install/app") || pid == "" || pid != session {
+		t.Errorf("started as %q (%v)", started, err)
+	}
+	if _, err := os.Stat(filepath.Join("/proc", pid)); err != nil {
+		t.Error("the app ended with the command that opened it")
+	}
+	h.File("close", "", 0600)
+	h.Until("the app's own end", func() bool { _, err := os.Stat(h.Path("closed")); return err == nil })
+}
+
+// An app that can't be loaded is told at once, not when the time for a start is up.
+func TestQuickshellThatCannotLoadTheAppIsToldAtOnce(t *testing.T) {
+	linuxOnly(t)
+	h := appHome(t)
+	h.Stub("qs", `case "$*" in *" ipc call "*) exit 255 ;; esac
+exit 254`)
+	asked := time.Now()
+	h.Beam("remote", "--window").Want(1, "", "beam: Quickshell didn't start the remote window; see: qs log -p "+h.Path("install/app")+"\n")
+	if took := time.Since(asked); took > 8*time.Second {
+		t.Errorf("it took %v", took)
 	}
 }
 
@@ -185,7 +229,7 @@ func TestReviewLocklessStartupForwardsTheRequestedWindow(t *testing.T) {
   *" ipc call beam open remote")
     [ -e "$HOME/caster-up" ] || exit 255
     : > "$HOME/remote-open" ;;
-  *"--daemonize"*) : > "$HOME/caster-up" ;;
+  *"--no-duplicate"*) : > "$HOME/caster-up" ;;
   *) exit 1 ;;
 esac`)
 	h.With("XDG_RUNTIME_DIR="+h.Path("blocked/run")).Beam("remote", "--window").Want(0, "", "")
@@ -228,12 +272,13 @@ func TestReviewNewWindowUsesTheInvokedBeamAndCaster(t *testing.T) {
 
 func fakePathQS(h *contract.Home) {
 	h.Stub("qs", `case "$*" in
-  *" ipc call beam state") echo '{"windows":["remote"]}' ;;
+  *" ipc call beam state") [ -e "$HOME/app-up" ] || exit 255; echo '{"windows":["remote"]}' ;;
   *" ipc call "*) exit 255 ;;
-  *"--daemonize"*)
+  *"--no-duplicate"*)
     command -v beam > "$HOME/app-beam"
     command -v cast > "$HOME/app-cast"
-    printf '%s\n' "$PATH" > "$HOME/app-path" ;;
+    printf '%s\n' "$PATH" > "$HOME/app-path"
+    : > "$HOME/app-up" ;;
   *) exit 1 ;;
 esac`)
 }
