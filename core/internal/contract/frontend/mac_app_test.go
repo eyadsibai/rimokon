@@ -30,6 +30,11 @@ held() {
   while [ -e "$HOME/hold-$1" ]; do sleep 0.05; done
 }
 case "$*" in
+  'library list --json') cat "$HOME/libraries.json" 2>/dev/null || echo '[]' ;;
+  'library browse --json '*) cat "$HOME/page-${7#*:}-$9.json" ;; # a folder's page: --container NAME:ID --offset N
+  'library search --json '*) cat > "$HOME/given"; echo '[]' ;;
+  'library recent --json '*) echo '[]' ;;
+  'cast '*' --stdin') cat > "$HOME/given" ;;
   *'status --json --target'*)
     code=$(cat "$HOME/status-code")
     answer=$(cat "$HOME/status.json")
