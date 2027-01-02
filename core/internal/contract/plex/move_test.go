@@ -370,14 +370,16 @@ func TestMoveToAnAppAtAnotherPort(t *testing.T) {
 	p.went()
 }
 
-// From an LG TV to a Roku TV, whose app is another, and which takes no video from Rimokon.
-func TestMoveTheFilmToARoku(t *testing.T) {
-	p := newHome(t)
+// toRoku is a home with an LG TV whose Plex plays Dune, and a Roku TV called den: its app is another, and it takes no video from
+// Rimokon.
+func toRoku(t *testing.T) (p *home, living *room, den *rokusim.Sim) {
+	t.Helper()
+	p = newHome(t)
 	if contract.OneLoopback() {
 		t.Skip(contract.TwoSimulators)
 	}
 	attic := p.mine("Attic")
-	living := p.rooms("living")[0]
+	living = p.rooms("living")[0]
 	den, err := rokusim.Start(rokusim.Options{Host: contract.Loopback(t, rokusim.DefaultPort, sim.SearchPort)})
 	if err != nil {
 		t.Fatal(err)
@@ -386,17 +388,59 @@ func TestMoveTheFilmToARoku(t *testing.T) {
 	p.ConfigTOML(p.read(p.file("config.toml")) + fmt.Sprintf("[tv.den]\nkind = \"roku\"\nhost = %q\n", den.Host()))
 	p.signIn()
 	living.bound(sim.PlayerOptions{}, attic).Plays(attic, "100", 3723*time.Second)
-	const from = "Moving playback from living to den…\n"
-	p.run("-t", "=living", "move", "=den").WantMatch(0, from+`Only opened Plex on den: Rimokon doesn't know the Plex app on den \(rimokon plex bind den\), `+
-		`and that TV takes no video from Rimokon\. Find the film in its own list of what to continue watching\. living is paused\.\n`, "")
-	app := sim.StartPlayer(t, sim.PlayerOptions{Host: den.Host(), Name: "Den", Product: "Plex for Roku", Account: p.cloud.Viewer, Servers: []*sim.Server{attic}})
+	return p, living, den
+}
+
+// inDen is Den's Plex app, which understands that much of a remote control ("": all), tied to it.
+func (p *home) inDen(den *rokusim.Sim, can string) *sim.Player {
+	p.t.Helper()
+	app := sim.StartPlayer(p.t, sim.PlayerOptions{Host: den.Host(), Name: "Den", Product: "Plex for Roku", Can: can, Account: p.cloud.Viewer, Servers: p.servers})
 	p.apps = append(p.apps, app)
 	p.run("plex", "bind", "den", app.ID()).WantMatch(0, "(?s).*", "")
-	living.player.Plays(attic, "100", 3723*time.Second)
-	p.run("-t", "=living", "move", "=den").WantMatch(0, from+`Dune \(2021\) goes on at 1:0\d:\d\d on den\. living is paused\.\n`, "")
-	if state, _, key, _ := app.State(); state != "playing" || key != "100" || den.State().App != "13535" {
+	return app
+}
+
+const toDen = "Moving playback from living to den…\n"
+
+func TestMoveTheFilmToARoku(t *testing.T) {
+	p, living, den := toRoku(t)
+	p.run("-t", "=living", "move", "=den").WantMatch(0, toDen+`Only opened Plex on den: Rimokon doesn't know the Plex app on den \(rimokon plex bind den\), `+
+		`and that TV takes no video from Rimokon\. Find the film in its own list of what to continue watching\. living is paused\.\n`, "")
+	app := p.inDen(den, "")
+	living.player.Plays(p.servers[0], "100", 3723*time.Second)
+	p.run("-t", "=living", "move", "=den").WantMatch(0, toDen+`Dune \(2021\) goes on at 1:0\d:\d\d on den\. living is paused\.\n`, "")
+	if state, _, key, _ := app.State(); state != "playing" || key != "100" || den.State().App != plexOnRoku {
 		t.Errorf("den's app is %s with %q, and the TV shows %q", state, key, den.State().App)
 	}
+}
+
+// Plex opens on the second TV although its startup volume can't be set there (#789), and a line says so: also when the film goes on
+// in it, and only once when a move opens it twice, as it does for an app that can't be told to play.
+func TestMoveTheFilmWithoutTheStartupVolume(t *testing.T) {
+	const unset = program + `warning: opened Plex, but couldn't set its startup volume \(20\): `
+	startup := func(p *home, tv, app string) {
+		p.ConfigTOML(p.read(p.file("config.toml")) + fmt.Sprintf("[volume_limits]\ntimezone = 'UTC'\n[volume_limits.tv.%s]\napp_startup = {%q = 20}\n", tv, app))
+	}
+	t.Run("the film goes on", func(t *testing.T) {
+		p := newPair(t)
+		startup(p.home, "bedroom", plexOnLG)
+		p.bedroom.set(map[string]any{"errors": map[string]any{"ssap://audio/setVolume": "401 denied"}})
+		p.move().WantMatch(0, moving+`Dune \(2021\) goes on at 1:0\d:\d\d on bedroom\. living is paused\.\n`, unset+`.*401 denied.*\n`)
+		p.went()
+		if log := p.read(p.Path("state", folder, "rimokon.log")); !strings.Contains(log, " rimokon WARN [") {
+			t.Errorf("the log has no warning of it: %q", log)
+		}
+	})
+	t.Run("only Plex opens", func(t *testing.T) {
+		p, _, den := toRoku(t)
+		startup(p, "den", plexOnRoku)
+		p.inDen(den, "timeline")
+		p.run("-t", "=living", "move", "=den").WantMatch(0, toDen+`Only opened Plex on den: the Plex app on den can't be told to play something, `+
+			`and that TV takes no video from Rimokon\. .*\n`, unset+`the TV doesn't take a volume as a number\n`)
+		if got := den.State().App; got != plexOnRoku {
+			t.Errorf("the TV shows %q", got)
+		}
+	})
 }
 
 // A Samsung TV doesn't say which app is on its screen. The Plex app that's tied to it says what it plays all the same: for a move

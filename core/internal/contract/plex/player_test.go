@@ -20,7 +20,8 @@ import (
 
 const (
 	plexOnLG      = "cdp-30"        // Plex's app on an LG TV (shared/apps)
-	plexOnSamsung = "3201512006963" // and on a Samsung
+	plexOnSamsung = "3201512006963" // on a Samsung
+	plexOnRoku    = "13535"         // and on a Roku
 	prompt        = "Accept the pairing prompt on the TV...\n"
 )
 

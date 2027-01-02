@@ -32,6 +32,7 @@ type movePair struct {
 	from, to *command
 	words    bytes.Buffer
 	notice   io.Writer
+	warned   []string // the warnings that the user has been told
 	sawAd    bool
 }
 
@@ -86,10 +87,12 @@ func (m *movePair) why() string {
 	return cmp.Or(last, "it didn't say why")
 }
 
-// passOnWarnings tells the user what a command of one of the TVs warned of, though it did its work.
+// passOnWarnings tells the user what a command of one of the TVs warned of, though it did its work. Each is told once, as a move
+// may open an app twice.
 func (m *movePair) passOnWarnings() {
 	for line := range strings.Lines(m.words.String()) {
-		if strings.Contains(line, ": warning: ") {
+		if strings.Contains(line, ": warning: ") && !slices.Contains(m.warned, line) {
+			m.warned = append(m.warned, line)
 			fmt.Fprint(m.notice, line)
 		}
 	}
@@ -431,7 +434,6 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	if err := m.opens(ctx, app, id); err != nil {
 		return "", cmp.Or(ctx.Err(), fmt.Errorf("%s didn't open %s, and %s goes on: %w", to, app.name, from, err))
 	}
-	m.passOnWarnings()
 	opened := false
 	if device.About(m.to.kind).SaysApp {
 		there, err := m.to.session(ctx)
@@ -472,14 +474,16 @@ func (m *movePair) app(ctx context.Context, s device.Session, app movedApp, off 
 	return m.done(ctx, said, err, off)
 }
 
-// opens opens the app on the second TV, by the ID that appThere gave.
+// opens opens the app on the second TV, by the ID that appThere gave, and passes on what it warned of.
 func (m *movePair) opens(ctx context.Context, app movedApp, id string) error {
 	if id != "" {
-		return m.to.openID(ctx, id)
-	}
-	if m.to.app(ctx, []string{app.known.Label}) != 0 { // the driver tries each of its IDs
+		if err := m.to.openID(ctx, id); err != nil {
+			return err
+		}
+	} else if m.to.app(ctx, []string{app.known.Label}) != 0 { // the driver tries each of its IDs
 		return errors.New(m.why())
 	}
+	m.passOnWarnings()
 	return ctx.Err()
 }
 
