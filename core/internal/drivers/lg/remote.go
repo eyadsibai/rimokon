@@ -220,6 +220,7 @@ func (r *remote) keys(ctx context.Context, read term.Read) (quit bool, err error
 			r.modeLine()
 			err = move(r.sock, 0, 0) // wakes the pointer so it shows up
 		case remoteKeys[k] != "":
+			keypress.Pressed(ctx, remoteKeys[k])
 			audio := &session{tv: r.tv}
 			err = pressed(func(ctx context.Context) error {
 				return audio.policyKey(ctx, remoteKeys[k], nil, func() error {

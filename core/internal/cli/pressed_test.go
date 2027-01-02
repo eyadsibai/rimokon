@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -21,6 +22,14 @@ type anyKeyDriver struct{ answeringDriver }
 
 func (anyKeyDriver) Connect(context.Context, device.PairMode) (device.Session, error) {
 	return keysTV{did: new([]string)}, nil
+}
+
+// pausing is a remote in which somebody presses Pause, and leaves it.
+type pausing struct{}
+
+func (pausing) Remote(ctx context.Context, _ *os.File, _ io.Writer) error {
+	keypress.Pressed(ctx, "PAUSE")
+	return nil
 }
 
 // keysTold is which keys this player was told of since the last time.
@@ -80,6 +89,7 @@ func TestKeysForWhatPlaysAreTold(t *testing.T) {
 		{"a remote's pipe: hold PLAY", func(c *command) { inPipe(c, "hold PLAY\n") }, 1},
 		{"a remote's pipe: key UP", func(c *command) { inPipe(c, "key UP\n") }, 0},
 		{"a remote's pipe: text PAUSE", func(c *command) { inPipe(c, "text PAUSE\n") }, 0},
+		{"the remote in a terminal", func(c *command) { c.runRemote(t.Context(), pausing{}) }, 1},
 	} {
 		for tv, isDefault := range map[string]bool{"den": true, "hall": false} {
 			c.does(on(tv))

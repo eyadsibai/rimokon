@@ -203,6 +203,14 @@ func TestCall_SomebodysPauseWins(t *testing.T) {
 			p.CloseInput()
 			p.Wait()
 		},
+		"the remote in a terminal": func(d *callDesk) {
+			p := d.KeysTerminal("remote")
+			d.Until("the remote to be there", func() bool { return strings.Contains(p.Out(), "remote keys") })
+			p.Type(" ")
+			d.Until("the TV to have that key", func() bool { return slices.Contains(d.state().Keys, "PAUSE") })
+			p.Type("q")
+			p.WantEnd(0)
+		},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := newCallDesk(t, callsOn, lg.Options{SaysPlaying: true})

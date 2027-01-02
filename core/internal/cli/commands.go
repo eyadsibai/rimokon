@@ -547,7 +547,8 @@ func (c *command) remote(ctx context.Context) int {
 func (c *command) runRemote(ctx context.Context, r device.Remoter) int {
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // the terminal
 	defer catching.stop()
-	err := r.Remote(ctx, os.Stdin, c.stdout)
+	tell := c.tellsKeys()
+	err := r.Remote(keypress.Telling(ctx, func(key string) { tell(key) }), os.Stdin, c.stdout)
 	catching.last()
 	if errors.Is(err, demomode.ErrInterrupted) {
 		return 130
