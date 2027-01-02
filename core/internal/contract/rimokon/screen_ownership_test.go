@@ -3,6 +3,7 @@
 package rimokon
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
@@ -345,7 +346,7 @@ func TestScreenCheckCastFinishedPatternCanContinueOrStop(t *testing.T) {
 				// the new pattern without issuing STOP for the finished one.
 				var advanced castOwnershipState
 				device.State(&advanced)
-				if advanced.Media.State != "PAUSED" || advanced.count("STOP") != before.count("STOP") {
+				if advanced.Media.State != "PLAYING" || advanced.count("STOP") != before.count("STOP") {
 					t.Fatal("next failed to show the new pattern without stopping finished media")
 				}
 				device.Set(map[string]any{"finish": true})
@@ -483,7 +484,7 @@ func TestScreenCheckCastForeignControlReplyDoesNotRestoreForeground(t *testing.T
 					return caster.ScreenForeground{Current: func(context.Context) (string, error) { return "cast-foreground", nil }, Restore: func(context.Context) error { restored = true; return nil }}
 				})
 			}()
-			h.Within(10*time.Second, "screen pattern paused", func() bool { var state castOwnershipState; device.State(&state); return state.Media.State == "PAUSED" })
+			h.Within(10*time.Second, "screen pattern playing", func() bool { var state castOwnershipState; device.State(&state); return state.Media.State == "PLAYING" })
 			if collision {
 				device.Set(map[string]any{"foreign_control_reply": "STOP"})
 			}
@@ -508,20 +509,17 @@ func TestScreenCheckCastForeignControlReplyDoesNotRestoreForeground(t *testing.T
 	}
 }
 
-// A TV that takes PAUSE or STOP, and says for a while that it plays on, is waited for. When it goes
-// on for good, the check says so and ends with 1. (#751)
-func TestScreenCheckCastSlowToPauseOrStop(t *testing.T) {
+// A TV that takes STOP, and says for a while that it plays on, is waited for. When it goes on for good, the check
+// says so and ends with 1. (#751)
+func TestScreenCheckCastSlowToStop(t *testing.T) {
 	for _, row := range []struct {
 		name  string
-		slow  map[string]any
+		slow  float64
 		fails string
 	}{
-		{"pause, 0.1 s", map[string]any{"slow_pause": 0.1}, ""},
-		{"pause, 1 s", map[string]any{"slow_pause": 1}, ""},
-		{"pause, for good", map[string]any{"slow_pause": 600}, "the TV couldn't hold the solid pattern"},
-		{"stop, 0.1 s", map[string]any{"slow_stop": 0.1}, ""},
-		{"stop, 1 s", map[string]any{"slow_stop": 1}, ""},
-		{"stop, for good", map[string]any{"slow_stop": 600}, "couldn't stop the screen pattern on the TV"},
+		{"0.1 s", 0.1, ""},
+		{"1 s", 1, ""},
+		{"for good", 600, "couldn't stop the screen pattern on the TV"},
 	} {
 		t.Run(row.name, func(t *testing.T) {
 			h := contract.New(t)
@@ -531,17 +529,15 @@ func TestScreenCheckCastSlowToPauseOrStop(t *testing.T) {
 			h = h.With("NO_PROXY="+device.Host(), "no_proxy="+device.Host())
 			h.ConfigTOML("default = 'casttv'\n[cast]\ndlna_port = 0\n[tv.casttv]\nkind = 'chromecast'\nhost = " + contract.TOMLString(device.Host()) + "\n")
 			h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
-			device.Set(row.slow)
+			device.Set(map[string]any{"slow_stop": row.slow})
 			p := h.Start("test-screen")
 			var shown castOwnershipState
-			if row.name != "pause, for good" {
-				waitScreen(t, h, p, "White")
-				device.State(&shown)
-				if shown.Media.State != "PAUSED" || shown.count("PAUSE") != 1 {
-					t.Errorf("shown with the TV at %s, told to pause %d times", shown.Media.State, shown.count("PAUSE"))
-				}
-				p.Write("stop\n")
+			waitScreen(t, h, p, "White")
+			device.State(&shown)
+			if shown.Media.State != "PLAYING" || shown.count("PAUSE") != 0 {
+				t.Errorf("shown with the TV at %s, told to pause %d times", shown.Media.State, shown.count("PAUSE"))
 			}
+			p.Write("stop\n")
 			result := p.Wait()
 			p.CloseInput()
 			if row.fails == "" && (result.Code != 0 || result.Err != "") {
@@ -552,7 +548,7 @@ func TestScreenCheckCastSlowToPauseOrStop(t *testing.T) {
 			}
 			var after castOwnershipState
 			device.State(&after)
-			if left := after.Media.State != ""; left != (row.name == "stop, for good") || after.count("STOP") != 1 {
+			if left := after.Media.State != ""; left != (row.fails != "") || after.count("STOP") != 1 {
 				t.Errorf("the TV is at %q, told to stop %d times", after.Media.State, after.count("STOP"))
 			}
 			noScreenResidue(t, h)
@@ -562,41 +558,6 @@ func TestScreenCheckCastSlowToPauseOrStop(t *testing.T) {
 
 // Another sender's video that starts while the TV is waited for is left alone.
 func TestScreenCheckCastReplacedWhileItWaits(t *testing.T) {
-	for _, action := range []string{"PAUSE", "STOP"} {
-		t.Run(action, func(t *testing.T) {
-			h := contract.New(t)
-			device := contract.NewSim(t, func() (contract.Simulator, error) {
-				return castsim.Start(castsim.Options{Host: contract.Loopback(t, castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort)})
-			})
-			h = h.With("NO_PROXY="+device.Host(), "no_proxy="+device.Host())
-			h.ConfigTOML("default = 'casttv'\n[cast]\ndlna_port = 0\n[tv.casttv]\nkind = 'chromecast'\nhost = " + contract.TOMLString(device.Host()) + "\n")
-			h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
-			device.Set(map[string]any{"slow_" + strings.ToLower(action): 600})
-			p := h.Start("test-screen")
-			if action == "STOP" {
-				waitScreen(t, h, p, "White")
-				p.Write("stop\n")
-			}
-			var state castOwnershipState
-			h.Within(20*time.Second, action, func() bool { device.State(&state); return state.count(action) == 1 })
-			device.Set(map[string]any{"foreign": "load"})
-			result := p.Wait()
-			p.CloseInput()
-			if result.Code != 0 || !strings.Contains(result.Out, "Another video or app replaced the pattern") {
-				t.Errorf("%+v", result)
-			}
-			var after castOwnershipState
-			device.State(&after)
-			if after.Media.State != "PLAYING" || after.count(action) != 1 || action == "PAUSE" && after.count("STOP") != 0 {
-				t.Errorf("their video is at %q; %d %s, %d STOP", after.Media.State, after.count(action), action, after.count("STOP"))
-			}
-			noScreenResidue(t, h)
-		})
-	}
-}
-
-// Ctrl-C while the TV is waited for stops the pattern, and blames nothing.
-func TestScreenCheckCastInterruptWhileItWaits(t *testing.T) {
 	h := contract.New(t)
 	device := contract.NewSim(t, func() (contract.Simulator, error) {
 		return castsim.Start(castsim.Options{Host: contract.Loopback(t, castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort)})
@@ -604,18 +565,22 @@ func TestScreenCheckCastInterruptWhileItWaits(t *testing.T) {
 	h = h.With("NO_PROXY="+device.Host(), "no_proxy="+device.Host())
 	h.ConfigTOML("default = 'casttv'\n[cast]\ndlna_port = 0\n[tv.casttv]\nkind = 'chromecast'\nhost = " + contract.TOMLString(device.Host()) + "\n")
 	h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
-	device.Set(map[string]any{"slow_pause": 600})
+	device.Set(map[string]any{"slow_stop": 600})
 	p := h.Start("test-screen")
+	waitScreen(t, h, p, "White")
+	p.Write("stop\n")
 	var state castOwnershipState
-	h.Within(20*time.Second, "PAUSE", func() bool { device.State(&state); return state.count("PAUSE") == 1 })
-	p.Signal(syscall.SIGINT)
-	if result := p.Wait(); result.Code != -int(syscall.SIGINT) || strings.Contains(result.Err, "couldn't") {
+	h.Within(20*time.Second, "STOP", func() bool { device.State(&state); return state.count("STOP") == 1 })
+	device.Set(map[string]any{"foreign": "load"})
+	result := p.Wait()
+	p.CloseInput()
+	if result.Code != 0 || !strings.Contains(result.Out, "Another video or app replaced the pattern") {
 		t.Errorf("%+v", result)
 	}
-	var after castOwnershipState // no media leaves an old one's as it was
+	var after castOwnershipState
 	device.State(&after)
-	if after.Media.State != "" || after.count("STOP") != 1 {
-		t.Errorf("the TV is at %q, told to stop %d times", after.Media.State, after.count("STOP"))
+	if after.Media.State != "PLAYING" || after.count("STOP") != 1 {
+		t.Errorf("their video is at %q; %d STOP", after.Media.State, after.count("STOP"))
 	}
 	noScreenResidue(t, h)
 }
@@ -642,54 +607,46 @@ func TestScreenCheckSaysWhichProgramLeftThePattern(t *testing.T) {
 	}
 }
 
-// A TV whose previous app is known gets it back when the check ends while the pattern is still to be
-// paused: at a Ctrl-C, and when the TV never pauses. (#751)
-func TestScreenCheckCastRestoresTheAppWhenPauseDoesntCome(t *testing.T) {
-	for _, interrupt := range []bool{true, false} {
-		t.Run(fmt.Sprintf("interrupt=%t", interrupt), func(t *testing.T) {
-			h := contract.New(t)
-			device := contract.NewSim(t, func() (contract.Simulator, error) {
-				return castsim.Start(castsim.Options{Host: contract.Loopback(t, castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort)})
-			})
-			h.ConfigTOML("[cast]\ndlna_port = 0\n")
-			h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
-			for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "BEAM_NO_DISCOVERY": "1", "DLNA_PORT": "0", "NO_PROXY": device.Host(), "no_proxy": device.Host()} {
-				t.Setenv(key, value)
-			}
-			device.Set(map[string]any{"slow_pause": 600})
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-			in, write := io.Pipe()
-			defer in.Close()
-			defer write.Close()
-			var output bytes.Buffer
-			restored := 0
-			done := make(chan error, 1)
-			go func() {
-				done <- caster.ScreenCheck(ctx, device.Host(), true, false, in, &output, func(context.Context) caster.ScreenForeground {
-					return caster.ScreenForeground{Current: func(context.Context) (string, error) { return "cast-foreground", nil }, Restore: func(context.Context) error { restored++; return nil }}
-				})
-			}()
-			if interrupt {
-				h.Within(20*time.Second, "PAUSE", func() bool { var state castOwnershipState; device.State(&state); return state.count("PAUSE") == 1 })
-				cancel()
-			}
-			want := "the TV couldn't hold the solid pattern"
-			if interrupt {
-				want = context.Canceled.Error()
-			}
-			if err := <-done; err == nil || err.Error() != want {
-				t.Errorf("it ended with %q, want %q", err, want)
-			}
-			if restored != 1 {
-				t.Errorf("the app was put back %d times", restored)
-			}
-			var after castOwnershipState
-			device.State(&after)
-			if after.Media.State != "" || after.count("STOP") != 1 {
-				t.Errorf("the TV is at %q, told to stop %d times", after.Media.State, after.count("STOP"))
-			}
-			noScreenResidue(t, h)
-		})
+// A TV whose previous app is known gets it back at a Ctrl-C. (#751)
+func TestScreenCheckCastRestoresTheAppAtACtrlC(t *testing.T) {
+	h := contract.New(t)
+	device := contract.NewSim(t, func() (contract.Simulator, error) {
+		return castsim.Start(castsim.Options{Host: contract.Loopback(t, castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort)})
+	})
+	h.ConfigTOML("[cast]\ndlna_port = 0\n")
+	h.Stub("ffmpeg", `for path do :; done; printf 'simulated pattern' > "$path"`)
+	for key, value := range map[string]string{"HOME": h.Dir, "PATH": h.Path("bin"), "TMPDIR": h.Path("tmp"), "XDG_CONFIG_HOME": h.Path("config"), "XDG_STATE_HOME": h.Path("state"), "XDG_CACHE_HOME": h.Path("cache"), "XDG_RUNTIME_DIR": h.Path("run"), "BEAM_NO_DISCOVERY": "1", "DLNA_PORT": "0", "NO_PROXY": device.Host(), "no_proxy": device.Host()} {
+		t.Setenv(key, value)
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	in, write := io.Pipe()
+	defer in.Close()
+	defer write.Close()
+	restored := 0
+	out, said := io.Pipe()
+	done := make(chan error, 1)
+	go func() {
+		done <- caster.ScreenCheck(ctx, device.Host(), true, false, in, said, func(context.Context) caster.ScreenForeground {
+			return caster.ScreenForeground{Current: func(context.Context) (string, error) { return "cast-foreground", nil }, Restore: func(context.Context) error { restored++; return nil }}
+		})
+		said.Close()
+	}()
+	for lines := bufio.NewScanner(out); lines.Scan(); {
+		if strings.Contains(lines.Text(), "White") {
+			cancel()
+		}
+	}
+	if err := <-done; !errors.Is(err, context.Canceled) {
+		t.Errorf("it ended with %v", err)
+	}
+	if restored != 1 {
+		t.Errorf("the app was put back %d times", restored)
+	}
+	var after castOwnershipState
+	device.State(&after)
+	if after.Media.State != "" || after.count("STOP") != 1 {
+		t.Errorf("the TV is at %q, told to stop %d times", after.Media.State, after.count("STOP"))
+	}
+	noScreenResidue(t, h)
 }

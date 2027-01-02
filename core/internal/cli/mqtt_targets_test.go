@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/sim/denonavr"
 	simlg "github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	simsonos "github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
@@ -258,10 +260,27 @@ func TestMQTTReceiverHasNoPercentageControl(t *testing.T) {
 	}
 }
 
+// It can't be sent a video, and never says how loud it is or whether it's muted. What it does say is offered.
 func TestMQTTDoesNotOfferCastOnAControlOnlyTV(t *testing.T) {
-	sandbox(t, "[tv.room]\nkind='roku'\nhost='127.0.0.1'\n")
-	if _, err := mqttTargets(mqtt.Profile{Export: []mqtt.Export{{Name: "room", Kind: "tv"}}}); err == nil {
-		t.Fatal("a driver without a quiet status read must stay out of discovery")
+	tv, err := roku.Start(roku.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tv.Close()
+	sandbox(t, fmt.Sprintf("[tv.room]\nkind='roku'\nhost='%s'\n", tv.Host()))
+	exports, err := mqttTargets(mqtt.Profile{Export: []mqtt.Export{{Name: "room", Kind: "tv"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, f := range exports[0].Fields {
+		got = append(got, f.Key)
+	}
+	if want := []string{"power", "app", "playback"}; !slices.Equal(got, want) {
+		t.Errorf("it offers %v, want %v", got, want)
+	}
+	if says := exports[0].Device.Observe(t.Context()); says["power"] != "ON" || says["app"] == "" || says["mute"] != "" {
+		t.Errorf("a Roku that's on says %v", says)
 	}
 }
 

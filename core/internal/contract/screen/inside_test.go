@@ -16,7 +16,6 @@ import (
 // rimokon status asks the screen itself; the answer is the one tv-screen gives it, which it
 // still starts when that's a program of someone else's (a script around it, here).
 func TestStatus_TheScreenAskedInside(t *testing.T) {
-	t.Parallel()
 	states := []struct {
 		name string
 		make func(h *desktop.Home)
@@ -38,8 +37,7 @@ func TestStatus_TheScreenAskedInside(t *testing.T) {
 	}
 	for _, s := range states {
 		t.Run(s.name, func(t *testing.T) {
-			t.Parallel()
-			h := desktop.NewHome(t)
+			h := newHome(t)
 			s.make(h)
 			inside := h.Beam("status", "--json")
 			if inside.Code != 0 || !strings.Contains(inside.Out, s.says) {
@@ -53,8 +51,7 @@ func TestStatus_TheScreenAskedInside(t *testing.T) {
 
 // Whoever asks the desktop is the status itself, not a second Rimokon that it started.
 func TestStatus_StartsNoSecondRimokon(t *testing.T) {
-	t.Parallel()
-	h := desktop.NewHome(t)
+	h := newHome(t)
 	asked := h.Path("asked-by")
 	for name, says := range map[string]string{"hyprctl": "echo '[]'", "systemctl": "exit 3", "pactl": "exit 1"} {
 		os.Remove(h.Path("bin", name))
@@ -79,8 +76,7 @@ func TestStatus_StartsNoSecondRimokon(t *testing.T) {
 // A status whose caller stops waiting takes along what it asked: a desktop that hangs would
 // otherwise keep one more program for each look.
 func TestStatus_ThatDiesLeavesNothingBehind(t *testing.T) {
-	t.Parallel()
-	h := desktop.NewHome(t)
+	h := newHome(t)
 	hung := h.Path("hung")
 	os.Remove(h.Path("bin/hyprctl"))
 	h.Stub("hyprctl", fmt.Sprintf("echo $$ >'%s.new'; mv '%[1]s.new' '%[1]s'; exec tail -f /dev/null", hung))
