@@ -337,7 +337,7 @@ What to keep in a change:
 
 Before the extension can go into the store ([Raycast's guide](https://developers.raycast.com/basics/prepare-an-extension-for-store)):
 
-1. Try each command in Raycast on a Mac, with and without Rimokon and its app. Close the window while a scene runs: the scene should go on.
+1. Try each command in Raycast on a Mac, with and without Rimokon and its app. Answer macOS's questions about the local network and your files both ways. Close the window while a scene runs: the scene should go on.
 2. Take three to six pictures with Raycast's **Capture Window** into `raycast/metadata/`. Each is a PNG of 2000 by 1250 pixels.
 3. Check that `author` in `raycast/package.json` is the Raycast user name of the person who submits it.
 4. Run `npx ray lint`. It asks raycast.com whether that user exists.

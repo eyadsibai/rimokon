@@ -39,4 +39,6 @@ Opening a command tells your TV nothing. Only its actions do, one at a time. An 
 
 The extension says what you can do. It never shows the program's own words, because they can have names, file paths and links in them. Run `rimokon logs` in Terminal to read them, and `rimokon doctor` to check your setup.
 
+If a command works in Terminal but not in Raycast, open **System Settings**, **Privacy & Security**. From macOS 15 on, Raycast needs your permission there, under **Local Network**, before `rimokon` can reach your TV from Raycast. **Cast File** may also need permission for the folder that your file is in, such as Downloads.
+
 The extension collects nothing and sends nothing to anyone. It only runs `rimokon` on your Mac.
