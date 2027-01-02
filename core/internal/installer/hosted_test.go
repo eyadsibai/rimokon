@@ -208,7 +208,8 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 	artifact := hostedInstallerArtifact(t)
 	t.Run("install_and_uninstall_prune_our_folders", func(t *testing.T) {
 		f := hostedInstallerFixtureFor(t, artifact)
-		writeFile(t, f.homePath(".config/rimokon/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
+		const settings = "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n"
+		writeFile(t, f.homePath(".config/rimokon/config.toml"), settings, 0600)
 		writeFile(t, f.homePath(".config/rimokon/keys/sentinel"), "paired\n", 0600)
 		f.ok()
 		wantCheckoutCapability(t, f.source)
@@ -227,11 +228,11 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 				t.Errorf("installed completion %s: %v", path, err)
 			}
 		}
-		wantAbsent(t, f.homePath(".config/rimokon"))
+		wantFile(t, f.homePath(".config/rimokon/config.toml"), settings)
 		wantFile(t, f.homePath(".config/rimokon/keys/sentinel"), "paired\n")
 		f.removeStub("go")
 		f.ok("--uninstall")
-		wantAbsent(t, f.homePath(".config/rimokon"))
+		wantFile(t, f.homePath(".config/rimokon/config.toml"), settings)
 		wantFile(t, f.homePath(".config/rimokon/keys/sentinel"), "paired\n")
 		wantCheckoutCapability(t, f.source)
 		wantAbsent(t, f.homePath(plugin))
@@ -304,9 +305,10 @@ func TestHostedCheckoutInstaller(t *testing.T) {
 		restarted := f.homePath("restarted")
 		f.stub("omarchy-restart-shell", ": > "+shellWord(restarted)+"\n")
 		menu := f.homePath(".config/omarchy/extensions/omarchy-menu.jsonc")
-		writeFile(t, f.homePath(".config/rimokon/config.toml"), "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n", 0600)
+		const settings = "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n"
+		writeFile(t, f.homePath(".config/rimokon/config.toml"), settings, 0600)
 		f.ok()
-		wantAbsent(t, f.homePath(".config/rimokon"))
+		wantFile(t, f.homePath(".config/rimokon/config.toml"), settings)
 		if data, err := os.ReadFile(menu); err != nil || !strings.Contains(string(data), ">>> rimokon") {
 			t.Errorf("menu was not installed: %q (%v)", data, err)
 		}
