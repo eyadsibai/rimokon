@@ -143,9 +143,9 @@ final class RemoteSession: ObservableObject {
                 wakes()
             }
         }
-        // The first one may have the TV ask whether to pair, once. Those after it never do.
-        let asks = store?.mayAskToPair ?? true
-        store?.mayAskToPair = false
+        // The first one to a TV may have it ask whether to pair, once. Those after it never do.
+        let tv = store?.tvID ?? "", asks = store?.askedToPair != tv
+        store?.askedToPair = tv
         p.start("beam", pipeArgs(args), stdin: true, environment: asks ? [:] : ["BEAM_NO_PAIRING": "1"])
         guard p.running else { return }
         flush = Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { [weak self] _ in

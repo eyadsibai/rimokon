@@ -79,6 +79,7 @@ struct AppTests {
         ("a pipe that doesn't name its TV", pipeWithoutItsTV),
         ("a remote that lost its TV", connectsAgain),
         ("a remote whose TV can't be checked for a moment", backByItself),
+        ("another TV picked with the remote open", pickedElsewhere),
         ("a TV that its remote turns on", turnsOn),
         ("a TV that comes on with its remote open", comesOn),
         ("a key held as the remote stops", heldAtTheEnd),
@@ -1042,6 +1043,27 @@ struct AppTests {
         try await until("the TV's controls to go") { !store.loaded && shown.pad() == 0 }
         Fake.answer(volume: 12)
         _ = try await connected(shown)
+        try check(Fake.asks() == ["asks", "asks", "1"], "the pipes may have the TV ask: \(Fake.asks())")
+    }
+
+    /// Somebody who picks another TV in the panel wants that one, so it may ask, as on Linux. It doesn't again when it
+    /// only gets another address.
+    @MainActor
+    static func pickedElsewhere() async throws {
+        Fake.answer(volume: 12, others: ["den"])
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the remote to be connected") { session.connected }
+        for (endpoint, pipes) in [("receiver-b:3001", 2), ("receiver-c:3001", 3)] {
+            Fake.answer(tv: "den", volume: 12, others: ["den"], endpoint: endpoint)
+            Fake.pipeNames([["target": ["id": "den", "endpoint": endpoint]]])
+            try await asked(store)
+            session.rebindAudio(to: store.tvAudioTarget) // the window does it
+            try await until("pipe \(pipes)") { Fake.asks().count == pipes && session.connected }
+        }
         try check(Fake.asks() == ["asks", "asks", "1"], "the pipes may have the TV ask: \(Fake.asks())")
     }
 

@@ -46,7 +46,7 @@ struct TVAudioTarget: Equatable {
     let endpoint: String
 }
 
-/// Why the TV can't be controlled, by the reason in `beam status --json`.
+/// Why the TV can't be controlled, by the reason in `rimokon status --json`.
 enum WhyNot: String, CaseIterable {
     case off, unreachable, searching, other   // other: also one that this app doesn't know
     case anotherDevice = "another_device"
@@ -114,9 +114,9 @@ final class Store: ObservableObject {
     // Remote. The panel's existing TV selector still uses the saved default.
     private(set) var boundTVID: String?
     var mayWakeOnPipeOpen: Bool { boundTVID == nil }
-    /// The next connection is one that somebody asked for, by opening the remote or going back to the TV in it: a
-    /// TV that isn't paired may ask about this Mac then. It doesn't for those that the remote makes by itself.
-    var mayAskToPair = true
+    /// The TV that the remote was last connected to for somebody: on opening it, going back to the TV in it or picking
+    /// another TV. One that isn't paired may ask about this Mac then. It doesn't for what the remote opens by itself.
+    var askedToPair: String?
     func tvArgs(_ words: [String]) -> [String] { pinned(words, to: boundTVID ?? "") }
 
     var speakerMode: Bool { selectedSpeakerID != nil }
@@ -704,7 +704,7 @@ final class Store: ObservableObject {
             clearSelection()
             selectedSpeakerID = nil
             if !pollWhenIdle { boundTVID = tv.id }
-            mayAskToPair = true
+            askedToPair = nil
             loaded = false
             refresh()
         }

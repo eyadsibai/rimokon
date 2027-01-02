@@ -33,7 +33,7 @@ struct RemoteView: View {
             } message: { picked in
                 Text("Control \(title(picked)) instead?")
             }
-            .onDisappear { store.mayAskToPair = true }   // the window is closed: opening it is asking again
+            .onDisappear { store.askedToPair = nil }   // the window is closed: opening it is asking again
     }
 
     private func title(_ picked: String) -> String {
