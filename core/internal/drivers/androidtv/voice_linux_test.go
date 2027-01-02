@@ -1,10 +1,13 @@
 package androidtv
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
@@ -36,5 +39,35 @@ func TestTalk_TheNetworkGoes(t *testing.T) {
 		case <-time.After(20 * time.Second):
 			t.Fatal("it goes on")
 		}
+	}
+}
+
+// A Ctrl-C while the sound can't get to the TV, and this computer keeps no more of it: it ends about as soon as ever, and
+// doesn't wait until the connection is given up.
+func TestTalk_StoppedWithoutTheNetwork(t *testing.T) {
+	if !testguard.OwnNetwork(t) {
+		return
+	}
+	gate := simkit.NewGate()
+	_, d := aListener(t, atvremote.Options{Gate: gate})
+	ctx, stop := context.WithCancel(bg)
+	defer stop()
+	sound, ended := make(chan []byte), make(chan error, 1)
+	go func() { ended <- d.Talk(ctx, sound, func() {}) }()
+	sound <- spoken(t)
+	sound <- spoken(t) // (by then the TV listens)
+	if err := gate.Deafen(); err != nil {
+		t.Fatal(err)
+	}
+	sound <- make([]byte, 8<<20) // (far more than that)
+	asked := time.Now()
+	stop()
+	select {
+	case err := <-ended:
+		if took := time.Since(asked); !errors.Is(err, context.Canceled) || took > keypress.SoundWait-time.Second {
+			t.Errorf("after %v: %v", took, err)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("it goes on")
 	}
 }

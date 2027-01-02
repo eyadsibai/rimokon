@@ -386,7 +386,7 @@ const Date = { now() { return now } };
 const timer = { restart() {}, stop() {}, running: false };
 const command = [], volumeErr = { text: "" }, delayedRefresh = { restart() { idle++ } }, volumeDebounce = timer, errorHold = timer, powerSettle = timer, actionProcess = { running: false };
 const volumeProcess = { running: false }, strings = { t(id) { return id } };
-const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _waiting: [], _steps: [], _turn: 0, lastError: "",
+const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, hasSonos: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _waiting: [], _steps: [], _turn: 0, lastError: "",
   apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, lastLine(text) { return text }, setVolume() { throw Error("there's no level") },
   holdError(text) { this.lastError = text; said.push(text) }, reason(why) { return why }, dropped() { return "service.keyLate" },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };

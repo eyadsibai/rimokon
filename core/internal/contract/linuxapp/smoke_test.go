@@ -608,7 +608,8 @@ func TestReviewThemeRemovalRestoresDefaults(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.waitFor("default theme restored", func(state appState) bool { return !state.OmarchyTheme && state.Background == "#240a23" })
-	s.quit()
+	s.call("close")
+	s.waitExit("colors.toml failed") // Quickshell may have begun to read it as it went
 }
 
 func TestReviewClosingWindowsLetsAcceptedActionsFinish(t *testing.T) {

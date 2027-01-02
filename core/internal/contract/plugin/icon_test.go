@@ -134,13 +134,20 @@ func TestAPressSaysWhenItWas(t *testing.T) {
 	}
 }
 
-// One that came too late, and so did nothing, is said in the desktop's language.
+// One that came too late, and so did nothing, is said in the desktop's language. Of a speaker's, nothing is said about a
+// TV: there may be none.
 func TestAPressThatCameTooLate(t *testing.T) {
 	lg := with(home(denOn, denOnly, noSpeaker), `"volume":12`, `"volume":12,"playing":{"title":"Holiday","state":"playing"}`)
-	for key, command := range map[string]string{"m": "mute", "Space": "pause"} {
-		t.Run(command, func(t *testing.T) {
+	speaker := home(noTV, kitchen, bothSpeakers)
+	for _, c := range []struct{ status, picked, key, late, language, says string }{
+		{lg, "den", "m", "-t =den mute", "ar", "لم يُرسَل، التلفاز يتأخر في الاستجابة"},
+		{lg, "den", "Space", "-t =den pause", "ar", "لم يُرسَل، التلفاز يتأخر في الاستجابة"},
+		{speaker, "kitchen", "m", "-s =kitchen mute", "en", "kitchen didn't answer"},
+		{speaker, "kitchen", "Space", "-s =kitchen sonos pause", "en", "kitchen didn't answer"},
+	} {
+		t.Run(c.late, func(t *testing.T) {
 			t.Parallel()
-			useDesk(t, map[string]string{"": lg, "-late": "-t =den " + command, "-language": "ar"}, []string{"open", "see den", "key " + key}, "لم يُرسَل، التلفاز يتأخر في الاستجابة")
+			useDesk(t, map[string]string{"": c.status, "-late": c.late, "-language": c.language}, []string{"open", "see " + c.picked, "key " + c.key}, c.says)
 		})
 	}
 }
