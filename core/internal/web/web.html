@@ -566,7 +566,7 @@ function showCast(c, here) {
   // Which of the queue it is, and that there are subtitles, in the apps' words
   const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
   $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
-  $("now-title").textContent = c.title || "";
+  $("now-title").textContent = [c.title, c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
   const why = c.message || "";
   $("now-why").hidden = !why;
   if ($("now-why").textContent !== why) $("now-why").textContent = why;

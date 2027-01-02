@@ -43,8 +43,8 @@ func (f *fixture) casts(film string) {
 	f.until(object{"state": "playing", "src": film})
 }
 
-// told is how often the TV was told this.
-func (f *fixture) told(action string) int {
+// timesTold is how often the TV was told this.
+func (f *fixture) timesTold(action string) int {
 	return len(slices.DeleteFunc(f.actions(), func(a string) bool { return a != action }))
 }
 
@@ -63,15 +63,15 @@ const leftAlone = "what played isn't as the call left it"
 func TestCall_PausesAFilmAndPlaysItOn(t *testing.T) {
 	f, server := callsOn(t)
 	f.casts(f.video("film.mp4", nil, nil))
-	plays := f.told("Play")
+	plays := f.timesTold("Play")
 	server.Records(onZoom)
 	f.until(object{"state": "paused"})
-	f.Until("the TV to have taken it", func() bool { return f.told("Pause") == 1 })
+	f.Until("the TV to have taken it", func() bool { return f.timesTold("Pause") == 1 })
 	f.waitLog("a call began: what played is paused")
 	server.Records()
 	f.until(object{"state": "playing"})
 	f.waitLog("the call is over: what was paused for it plays on")
-	if pauses, again := f.told("Pause"), f.told("Play"); pauses != 1 || again != plays+1 {
+	if pauses, again := f.timesTold("Pause"), f.timesTold("Play"); pauses != 1 || again != plays+1 {
 		t.Errorf("the TV was told %v", f.actions())
 	}
 }
@@ -98,11 +98,11 @@ func TestCall_WhatSomebodyDidMeanwhileStays(t *testing.T) {
 			f.waitLog("a call began: what played is paused")
 			does(f)
 			f.until(object{"state": "paused"})
-			plays := f.told("Play")
+			plays := f.timesTold("Play")
 			server.Records()
 			f.waitLog(leftAlone)
 			time.Sleep(time.Second) // for a Play that would come all the same
-			if st := f.status(); st["state"] != "paused" || f.told("Play") != plays {
+			if st := f.status(); st["state"] != "paused" || f.timesTold("Play") != plays {
 				t.Errorf("it's %s, and the TV was told %v", st["state"], f.actions())
 			}
 		})

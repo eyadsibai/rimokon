@@ -1130,6 +1130,15 @@ jobs:
       - name: Build Rimokon.app
         run: macos/build-app.sh
 
+      # macOS knows Rimokon Sound, the app inside it that hears the Mac, by its signature. Started by
+      # hand it says who starts it, and asks macOS for nothing.
+      - name: Its signatures hold, and the app inside it starts
+        run: |
+          codesign --verify --deep --strict --verbose=2 macos/build/Rimokon.app
+          code=0
+          "macos/build/Rimokon.app/Contents/Helpers/Rimokon Sound.app/Contents/MacOS/RimokonSound" || code=$?
+          [ "$code" = 2 ]
+
       - name: Zip it
         run: cd macos/build && ditto -c -k --keepParent Rimokon.app Rimokon-macOS.zip
 

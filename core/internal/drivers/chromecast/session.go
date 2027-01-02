@@ -71,6 +71,7 @@ func (s *Session) Gone() bool {
 // Do does one request: the fields of its answer. Requests are made one at a time:
 //
 //	{"cmd": "load", "url": ..., "mime": ..., "title": ..., "subs": <vtt url>, "start": secs, "live": bool}
+//	    for a song "artist", "album" and "cover" (a picture's url) too
 //	{"cmd": "status"}  -> {"state": "PLAYING", "position": ..., ...}
 //	{"cmd": "standby"}  -> {"standby": bool}: the device says that its TV is off, which a load would turn on
 //	{"cmd": "stop_ours", "given": [urls]}  -> {"left": true} if what's on isn't known to be ours: a stop

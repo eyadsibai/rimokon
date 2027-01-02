@@ -39,7 +39,7 @@ func (p *queuePlayer) loadQueue() {
 		if src == "" {
 			continue
 		}
-		it := item{Src: src, Kind: text(i.Get("kind")), Title: text(i.Get("title")), Server: text(i.Get("server")),
+		it := item{Src: src, Kind: text(i.Get("kind")), Title: text(i.Get("title")), credits: credits{text(i.Get("artist")), text(i.Get("album"))}, Server: text(i.Get("server")),
 			Transcode: py.Truthy(i.Get("transcode")), Audio: i.Get("audio") == true, Subs: !i.Has("subs") || py.Truthy(i.Get("subs")), Duration: int(number(i.Get("duration"))),
 			fromStart: i.Get("from_start") == true}
 		if delay := number(i.Get("subtitle_offset_ms")); delay >= -float64(maxSubtitleOffset) && delay <= float64(maxSubtitleOffset) {
@@ -84,6 +84,7 @@ func (p *queuePlayer) saveQueue() {
 	for _, i := range p.items {
 		o := py.NewObject().Set("src", i.Src).Set("kind", i.Kind).Set("title", i.Title).Set("transcode", i.Transcode).
 			Set("subs", i.Subs).Set("duration", i.Duration)
+		i.tell(o)
 		if i.Audio {
 			o.Set("audio", true)
 		}

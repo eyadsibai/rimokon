@@ -157,12 +157,12 @@ and of the TV with the result. A Chromecast knows that its TV is off only by HDM
 | Do | You should see or hear | Put back |
 |---|---|---|
 | `rimokon cast <a video of yours>` | It plays smoothly, the whole picture fits, and the sound matches the lips | `rimokon cast stop`: the app from before comes back |
-| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only, with its title and cover where the TV shows them. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
+| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only. Note what the TV shows meanwhile (`rimokon shot` on an LG): it gets the title, artist, album and cover from each file, for the converted one too. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
 | `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ'` (4K60) | Smooth motion, no stutter, colours as on YouTube; `rimokon cast status` counts up | `rimokon cast stop` |
 | `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
 | During it, cast something to the TV from a phone, then `rimokon present next` | The phone's video stays, and the presentation says that it was replaced | Stop the phone's cast |
-| `rimokon cast --audio <a radio station's address>`, and on Linux `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
+| `rimokon cast --audio <a radio station's address>`, and `rimokon cast --audio desktop` with music playing on the computer | Sound only, without gaps for five minutes. Note what the TV shows meanwhile, and how many seconds it is behind the computer | `rimokon cast stop` |
 | `rimokon vol up`, then `rimokon vol down` | The TV's volume bar, and the sound one step louder, then back | `rimokon vol <what it was>` |
 | `rimokon notify 'تجربة بيم ١٢٣'` | The notice reads right to left, with the digits ١٢٣, and no boxes | Nothing: it goes by itself |
 | `rimokon key right right`, on the Home screen | The focus moves two places right | `rimokon key left left` |
@@ -419,6 +419,11 @@ It prints the certificate's fingerprint, its two dates and a sum of its key. Rec
 | Power, then power again | The TV turns off, then on | Leave it as it was |
 | `open rimokon://remote` | The Remote window; the D-pad and touchpad move things on the TV | Close the window |
 | `open rimokon://cast`, play one of your videos | It plays on the TV; now playing and the queue show it | Stop it in the window, or `rimokon cast stop` |
+| With macOS 14.2 or later and music playing on the Mac, `rimokon cast --audio desktop` | macOS asks whether **Rimokon Sound** may record the Mac's sound, and the TV plays silence meanwhile. After **Allow**, the music comes by itself within half a minute. Note what macOS asks, how long it took, and how many seconds the TV is behind | Go on with the next row |
+| Then plug in headphones, or pick another output on the Mac | The music on the TV goes on, after a few seconds of silence at most | The output as it was |
+| Then `rimokon cast stop` | The Activity Monitor has no *Rimokon Sound* any more, and the menu bar no sign of a recording | Nothing |
+| Turn **Rimokon Sound** off in System Settings > Privacy & Security > Screen & System Audio Recording, and cast the sound again | The TV plays silence, and after 20 seconds `rimokon cast status` says where to allow it | Turn it on again, `rimokon cast stop` |
+| Put a newer build of the app in its place, and cast the sound again | Note whether macOS asks again, and whether the music comes | `rimokon cast stop` |
 
 ### The wireless screen
 
