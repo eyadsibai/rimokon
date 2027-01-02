@@ -68,7 +68,15 @@ func Microphone(args []string) int {
 		}
 		gone := sounds(RimokonSound, out, asked)
 		out.flush()
-		if !gone {
+		switch then := os.Getenv("MIC_STUB_THEN"); {
+		case !gone:
+			return 0
+		case then == "crash":
+			line.Write([]byte{'s', 0, 0, 5, 220, 1})
+			return 1
+		case then == "odd":
+			io.WriteString(line, "HTTP/1.1 400 Bad Request\r\n\r\n")
+			<-asked
 			return 0
 		}
 		why = "the microphone was disconnected"

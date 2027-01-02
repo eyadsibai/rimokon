@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
@@ -73,7 +73,7 @@ func (a *app) record(path string) error {
 		kind, body, err := macsound.Next(from)
 		switch {
 		case err == macsound.ErrOdd:
-			return err
+			return fmt.Errorf("%w. The Rimokon app has to be as new as this rimokon", err)
 		case err != nil && a.wanted.Err() == nil:
 			return errors.New("Rimokon Sound ended by itself. Try again")
 		case err != nil && !heard:
@@ -92,10 +92,15 @@ func (a *app) record(path string) error {
 
 // open has macOS start the app, which connects to a socket in a folder that only this user can use. That goes again.
 func (a *app) open(path string) (*net.UnixConn, error) {
-	dir, err := os.MkdirTemp("", "rimokon-voice-") // (a socket's path has a limit, and a Mac's TMPDIR is long)
+	const name, socket = "rimokon-voice-", "/s" // (a socket's path has a limit, and a Mac's TMPDIR is long)
+	dir, err := os.MkdirTemp("", name)
+	if err != nil || len(dir+socket) >= len(syscall.RawSockaddrUnix{}.Path) { // someone's own TMPDIR is gone, or too long
+		os.Remove(dir)
+		dir, err = os.MkdirTemp("/tmp", name)
+	}
 	if err != nil {
 		return nil, err
 	}
 	defer os.RemoveAll(dir)
-	return macsound.Start(a.wanted, path, filepath.Join(dir, "s"), startWait, "--microphone")
+	return macsound.Start(a.wanted, path, dir+socket, startWait, "--microphone")
 }

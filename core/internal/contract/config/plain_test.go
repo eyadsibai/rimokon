@@ -45,6 +45,8 @@ func TestAnyOtherIsRefusedWhateverTheCommand(t *testing.T) {
 		{"shell statement", nativeBox + "touch ran-it\n", "5: invalid TOML settings"},
 		{"wrong type", "default = 5\n", "1: invalid or unknown TOML setting 'default'"},
 		{"invalid setting", "[tv.a]\ntoken = 'private'\n", "2: invalid or unknown TOML setting 'tv.a.token'"},
+		{"quiet hours without a time zone", nativeTVA + "[volume_limits.tv.a]\nquiet_hours = [{from = '23:00', to = '07:00', max = 25}]\n",
+			`5: missing TOML setting 'volume_limits.timezone': quiet hours need a time zone, such as timezone = "Europe/London" in [volume_limits]`},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := guardedHome(t)

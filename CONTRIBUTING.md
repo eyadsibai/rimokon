@@ -204,7 +204,7 @@ RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 RIMO
 - Apps and private input: [apps](core/internal/contract/apps), [app buttons](core/internal/contract/appbuttons), [Info key](core/internal/contract/infokey), [MCP](core/internal/contract/mcp), [web](core/internal/contract/web), [media libraries](core/internal/contract/library) and [the Plex account with the Plex apps on TVs](core/internal/contract/plex). Plex's own service, a server and an app are [simulated](core/internal/sim/plex) from what Plex publishes, and the simulator says what is an assumption.
 - Casting and screen: [caster launcher](core/internal/contract/castlauncher), [desktop screen](core/internal/contract/screen), [screen on the TV](core/internal/contract/screentv), [screen setup](core/internal/contract/screensetup) and [MPRIS](core/internal/contract/mpris).
 - Windows: [the Linux app](core/internal/contract/linuxapp) and [the Omarchy widget](core/internal/contract/plugin) run in Quickshell, with nothing on your screen. The tests press, type and read as a person does. They are skipped without Quickshell, and the widget's also without Omarchy. `RIMOKON_LINUX_APP_QS_REQUIRED=1` and `RIMOKON_PLUGIN_QML=1` make them fail instead. `RIMOKON_LINUX_APP_ON=qt` runs the app's tests without Quickshell, on Qt 6 alone. They press keys with one QML module more than the app needs: `qml6-module-qttest` on Ubuntu and Debian. The CI jobs `linux-app` and `checks` run all of them. Those have no font but DejaVu, and a text may be wider there than on your computer. To try that, name a fontconfig file with DejaVu alone in `FONTCONFIG_FILE`.
-- The Mac app: the tests in [macos/Tests/AppTests](macos/Tests/AppTests) open its panel and its windows, with a stand-in for `rimokon` that writes down each command. They press the buttons and the keys, and look at what it was asked to do. They need a Mac: `macos/test-shell.sh` runs them there, and so does the CI job `macos-app`, at night and for a pull request that changes something in `macos`.
+- The Mac app: the tests in [macos/Tests/AppTests](macos/Tests/AppTests) open its panel and its windows, with a stand-in for `rimokon` that writes down each command. They press the buttons and the keys, and look at what it was asked to do. They need a Mac: `macos/test-shell.sh` runs them there, and so does the CI job `macos-contract-go`, at night and for a pull request that changes something in `macos`.
 
 Test what happens, not how the code or the guide words it. A test that looks for a phrase in a source file fails when somebody writes the same thing another way, and passes when the phrase is there and the thing is broken. Run the window, the page or the program instead. Reading the source is right only for a rule that no run can show, such as no pasted text in any command's arguments. Say so beside that test. Before you remove a test, break the code on purpose and see that another test fails ([#792](https://github.com/eyadsibai/rimokon/issues/792)).
 
@@ -216,7 +216,7 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 
 | Job | Time |
 |---|---|
-| `plan`, `test`, `macos` gates, `raycast-tests` | Seconds |
+| `plan`, `test`, `nix`, `macos` gates, `raycast-tests` | Seconds |
 | `go-minimum` | 1 min |
 | `distros` | 1–2 min per image |
 | `checks`, `linux-app` | 3–4 min |
@@ -224,14 +224,14 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 | `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
 | `go` | `contracts` and `rest` 12–17 min each |
 | `e2e` | 10–15 min |
-| `nix` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs |
+| `nix-checks` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs. Both checks ran on one machine then |
 | `release-arm64` | 18–19 min, before its contracts ran side by side |
 | `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
 | `macos-contract-go` | 21–27 min per shard |
 | `macos-app` | 2–3 min |
 | `homebrew` | 4–8 min |
 
-A push to main took 34 to 44 min in these runs, and `nix` was the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
+A push to main took 34 to 44 min in these runs, and Nix's checks were the slowest job in each. Five runs of 23 December, before the jobs were divided and Nix tested its packages side by side, took 57 to 59 min.
 
 The caster's tests take the longest of any package. Their three parts are divided by the times in [caster_timings.go](core/cmd/contract-shards/caster_timings.go). That list also says why a slow test is slow, and how to measure again. Add a new test's time to it: until then the test counts as ten seconds, and when more than one in twenty have no time, a check fails. In run [53277040898](https://github.com/eyadsibai/rimokon/actions/runs/53277040898) of 2 January 2027 the parts took 458, 474 and 479 s with the packaged program, where the job stops one after 15 minutes, and 325, 409 and 412 s with one loopback address.
 

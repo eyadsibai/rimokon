@@ -54,6 +54,10 @@ func (s *session) Volume(ctx context.Context) (device.Volume, error) {
 	return now.volume(), err
 }
 
+// takesLevel says whether a TV can be told a level. Android has a command for it since 9. Android 14's answers as before,
+// and does nothing when it comes over ADB. So that one goes to a level by the volume keys, as those before 9 do.
+func takesLevel(api int) bool { return api >= android9 && api < android14 }
+
 // SetVolume presses a volume key as often as Step says, or sets the level, where the TV has one.
 func (s *session) SetVolume(ctx context.Context, change device.VolumeChange) error {
 	points := 0 // what a key adds to the level, when the TV can be given one
@@ -72,7 +76,7 @@ func (s *session) SetVolume(ctx context.Context, change device.VolumeChange) err
 		if err != nil {
 			return err
 		}
-		if now.level >= 0 && api >= android9 {
+		if now.level >= 0 && takesLevel(api) {
 			points = 1
 		}
 	}
@@ -97,8 +101,8 @@ func steps(by int) []int {
 	return keys
 }
 
-// setLevel sets the level, or goes there by its keys on a TV with Android before 9, which can't be told a level. Then it
-// looks whether it got there.
+// setLevel sets the level, or goes there by the volume keys on a TV that can't be told one. Then it looks whether it got
+// there.
 func (s *session) setLevel(ctx context.Context, to int) error {
 	api, err := s.level(ctx)
 	if err != nil {
@@ -118,9 +122,9 @@ func (s *session) setLevel(ctx context.Context, to int) error {
 			return device.Wrap(device.ErrCantDo, "the Fire TV didn't take that volume", device.ErrRefused)
 		}
 		switch {
-		case api >= android11:
+		case takesLevel(api) && api >= android11:
 			_, err = run(ctx, "cmd media_session volume --show --stream 3 --set "+strconv.Itoa(to), commandWait)
-		case api >= android9:
+		case takesLevel(api):
 			_, err = run(ctx, "media volume --show --stream 3 --set "+strconv.Itoa(to), commandWait)
 		case now.level == to: // muted, and there's no way but past it
 			err = press(ctx, volumeUp, volumeDown)

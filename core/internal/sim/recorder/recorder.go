@@ -12,7 +12,8 @@
 //	MIC_STUB_SOUND     the file with what's said, 16-bit samples of one channel, 8000 a second. It comes at once. None:
 //	                   nothing ever comes, as with no microphone
 //	MIC_STUB_THEN      what comes after that: nothing (""), noise, silence, or gone (it ends by itself, as when the
-//	                   microphone is pulled out). noise and silence come as fast as from a real microphone
+//	                   microphone is pulled out). noise and silence come as fast as from a real microphone. Of Rimokon
+//	                   Sound also crash (it breaks down in the middle of a part) and odd (something else comes)
 //	MIC_STUB_FAILS     the names of those that end at once with an error, as without PipeWire or without a sound card.
 //	                   open starts nothing then, and RimokonSound breaks down without a word
 //	MIC_STUB_WHY       what Rimokon Sound says in place of any sound, as when it may not use the microphone
@@ -215,7 +216,7 @@ func sounds(name string, out io.Writer, asked <-chan os.Signal) (gone bool) {
 		out.Write(said)
 	}
 	then := os.Getenv("MIC_STUB_THEN")
-	if then == "gone" {
+	if slices.Contains([]string{"gone", "crash", "odd"}, then) {
 		return true
 	}
 	more := Noise()

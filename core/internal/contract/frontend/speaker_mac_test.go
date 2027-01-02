@@ -17,6 +17,7 @@ func TestMacAppsWindows(t *testing.T) {
 		"store.speakerMode && store.tvs.isEmpty":                                    "the Cast window doesn't know a home with speakers alone",
 		"RemoteWindow(initialSpeakerID: store.selectedSpeakerID, menuStore: store)": "the remote doesn't open with the panel's speaker",
 		"if !store.loaded && store.tvs.isEmpty":                                     "going back to a TV can take the Cast window's search away",
+		"Caster(store: store)":                                                      "a command of the Cast window leaves the last one's error in the panel, as that has another store",
 	} {
 		if !wired(app, want) {
 			t.Errorf("%s: no %s", why, want)
