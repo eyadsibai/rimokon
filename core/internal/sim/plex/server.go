@@ -365,7 +365,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) {
 		s.queue(w, r, who)
 	case path == "/clients":
 		s.clients(w, r, who)
-	case path == "/resources" || strings.HasPrefix(path, "/player/"):
+	case strings.HasPrefix(path, "/player/"): // not /resources: the page calls a server's own "upcoming"
 		s.passOn(w, r)
 	default:
 		refuse(w, http.StatusNotFound)
@@ -540,7 +540,7 @@ func (s *Server) clients(w http.ResponseWriter, r *http.Request, who *Account) {
 	rows := []object{}
 	for _, p := range players {
 		if !p.away() {
-			rows = append(rows, object{"name": p.opts.Name, "host": p.opts.Host, "address": p.opts.Host, "port": p.port,
+			rows = append(rows, object{"name": p.opts.Name, "host": p.opts.Host, "address": p.opts.Host, "port": p.Port(),
 				"machineIdentifier": p.opts.ID, "version": p.opts.Version, "protocol": "plex", "product": p.opts.Product,
 				"deviceClass": "tv", "protocolVersion": "1", "protocolCapabilities": p.opts.Can})
 		}

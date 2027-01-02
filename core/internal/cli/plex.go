@@ -19,7 +19,8 @@ import (
 )
 
 // rimokon plex: a person's Plex account, and the servers that it reaches (shared/plex). One that they pick is a library
-// like the others, whose key comes from the account (shared/library/account.go).
+// like the others, whose key comes from the account (shared/library/account.go). What was being watched is in
+// plex_resume.go, and the Plex apps of the TVs in plex_player.go.
 
 const plexHelp = `= login: sign in to Plex with a code
   rimokon plex login             sign in to your Plex account: type the code that Rimokon shows
@@ -36,8 +37,19 @@ const plexHelp = `= login: sign in to Plex with a code
   rimokon plex resume [TV] [NUMBER|ID]
                                  play one of them there, at the second where it was stopped;
                                  without a number it shows the list and asks
+= bind: tie the Plex app on a TV to it
+  rimokon plex bind [TV] [NAME|ID]
+                                 say which Plex app is on a TV, with Plex open there: rimokon
+                                 move then has a film go on in it at the same second
+= unbind: leave the Plex app on a TV alone
+  rimokon plex unbind [TV]       take that back
+= titles: show what Plex plays on a TV
+  rimokon plex titles [TV] [on|off]
+                                 have rimokon status and the remotes show the title and the
+                                 place of what its Plex app plays; off until you turn it on
 = logout: sign out of Plex
-  rimokon plex logout            forget the sign-in, and the libraries that came with it
+  rimokon plex logout            forget the sign-in, and what came with it: the libraries, and
+                                 which Plex app is on which TV
 `
 
 func (b *beam) plex(args []string) int {
@@ -58,6 +70,12 @@ func (b *beam) plex(args []string) int {
 		do = b.plexUse
 	case "continue":
 		do = b.plexContinue
+	case "bind":
+		do = b.plexBind
+	case "unbind":
+		do = b.plexUnbind
+	case "titles":
+		do = b.plexTitles
 	case "logout":
 		do = b.plexLogout
 	case "resume":
@@ -104,6 +122,11 @@ func (b *beam) plexLogin(ctx context.Context, args []string) error {
 		as = " as " + name
 	}
 	fmt.Fprintf(b.stdout, "Signed in to Plex%s.\n", as)
+	untied, err := plex.UnbindAll(a.Whose())
+	b.plexUntied(untied)
+	if err != nil {
+		return err
+	}
 	all, err := a.Servers(ctx)
 	if err != nil {
 		fmt.Fprintf(b.stderr, "%s: couldn't get the list of your servers (%v); try: rimokon plex servers\n", naming.Command(), err)
@@ -309,6 +332,13 @@ func (b *beam) plexSetUp(ctx context.Context, a *plex.Account, s plex.Server, na
 	return nil
 }
 
+// plexUntied says which TVs' Plex apps went with a sign-in.
+func (b *beam) plexUntied(tvs []string) {
+	if len(tvs) > 0 {
+		fmt.Fprintf(b.stdout, "Rimokon leaves the Plex app alone now on: %s.\n", strings.Join(tvs, ", "))
+	}
+}
+
 // plexLogout forgets the sign-in first, and then what came with it, as far as each can go.
 func (b *beam) plexLogout(ctx context.Context, args []string) error {
 	if len(args) > 0 {
@@ -320,6 +350,8 @@ func (b *beam) plexLogout(ctx context.Context, args []string) error {
 	}
 	defer unlock()
 	was, failed := plex.Forget()
+	untied, err := plex.UnbindAll("")
+	failed = errors.Join(failed, err)
 	unlockLibraries, err := library.LockMutation(context.WithoutCancel(ctx))
 	if err != nil {
 		return errors.Join(failed, err)
@@ -340,7 +372,7 @@ func (b *beam) plexLogout(ctx context.Context, args []string) error {
 		}
 		gone = append(gone, l.Name)
 	}
-	if !was && len(gone) == 0 {
+	if !was && len(gone)+len(untied) == 0 {
 		if failed == nil {
 			fmt.Fprintln(b.stdout, "Rimokon isn't signed in to Plex.")
 		}
@@ -350,6 +382,7 @@ func (b *beam) plexLogout(ctx context.Context, args []string) error {
 	if len(gone) > 0 {
 		fmt.Fprintf(b.stdout, "Removed what came with it: %s.\n", strings.Join(gone, ", "))
 	}
+	b.plexUntied(untied)
 	fmt.Fprintln(b.stdout, "Your Plex account still lists Rimokon as a device. Remove it there too: app.plex.tv, Settings, Authorized Devices.")
 	return failed
 }

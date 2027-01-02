@@ -291,11 +291,12 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	} {
 		matches(t, c, tc.line, tc.want)
 	}
-	matches(t, c, "beam plex ", "login servers use continue resume logout")
+	matches(t, c, "beam plex ", "login servers use continue resume bind unbind titles logout")
 	matches(t, c, "beam plex servers --", "--json")
 	matches(t, c, "beam plex continue --", "--json")
 	matches(t, c, "beam plex use attic --", "--name")
-	for sub := range words("resume") {
+	matches(t, c, "beam plex titles living_room ", "on off")
+	for sub := range words("resume bind unbind titles") {
 		exact(t, "beam plex "+sub, c("beam plex "+sub+" "), tvs)
 	}
 	// A similarly named file in the current directory cannot turn a cast command into a path.

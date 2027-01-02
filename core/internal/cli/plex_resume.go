@@ -111,7 +111,7 @@ func (b *beam) plexOnlyOpens(tv *config.Dict, row library.Row, at string) int {
 		return b.die(fmt.Sprintf("%s can't play a video that Rimokon sends, and Rimokon can't open its Plex app; try another TV", name))
 	}
 	return b.stoppably(context.Background(), func(ctx context.Context) int {
-		return c.onlyApp(ctx, a, fmt.Sprintf("Only opened Plex on %s: that TV takes no video from Rimokon. Go on there with %s, %s.", name, row.Label(), at))
+		return c.openOnly(ctx, a, fmt.Sprintf("Only opened Plex on %s: that TV takes no video from Rimokon. Go on there with %s, %s.", name, row.Label(), at))
 	})
 }
 

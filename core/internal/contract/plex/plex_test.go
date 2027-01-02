@@ -1,14 +1,17 @@
 //go:build linux || darwin
 
-// Package plex is rimokon plex's contract, against a simulated plex.tv with Plex servers (internal/sim/plex): signing in with
-// a code, the servers that the account reaches, one of them as a library, and signing out.
+// Package plex is rimokon plex's contract, against a simulated plex.tv with Plex servers and the Plex apps of TVs
+// (internal/sim/plex): signing in with a code, the servers that the account reaches, what was being watched, the app on a TV and
+// a film that moves from one to another, and signing out.
 //
 // After each test nothing that plex.tv or a server gave as a key may be anywhere but in the keys folder: not in what was
-// printed, the log or the settings, and not in an address that was asked for. No server was asked for its owner's pages.
+// printed, the log or the settings, not in an address that was asked for, and not in what a TV's app was told. No server was asked
+// for its owner's pages.
 package plex
 
 import (
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -38,6 +41,7 @@ type home struct {
 	t       *testing.T
 	cloud   *sim.Cloud
 	servers []*sim.Server
+	apps    []*sim.Player // those on the TVs that Rimokon asks itself
 
 	mu    sync.Mutex
 	shown []string
@@ -168,6 +172,11 @@ func (p *home) nothingLeaked() {
 		}
 		if pages := s.OwnersPages(); len(pages) > 0 {
 			t.Errorf("a server was asked for its owner's pages: %q", pages)
+		}
+	}
+	for _, app := range p.apps {
+		for _, r := range app.Asked() {
+			clean("what a TV's app was told", fmt.Sprint(r.Path, r.Query, r.Header, r.Body))
 		}
 	}
 	err := filepath.WalkDir(p.Dir, func(path string, d fs.DirEntry, err error) error {

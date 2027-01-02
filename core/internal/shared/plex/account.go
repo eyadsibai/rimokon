@@ -38,6 +38,9 @@ var (
 	ErrEnded     = fail("Plex ended Rimokon's sign-in; sign in again with: rimokon plex login")
 )
 
+// Whose is whose sign-in it is: the account, or else this sign-in alone when Plex didn't say.
+func (a *Account) Whose() string { return cmp.Or(a.ID, a.Client) }
+
 // file is the account's. It has a folder of its own: the keys of a TV called plex are keys/plex.*, and go with it.
 func file() string { return config.SecretFile(filepath.Join("plex", "account.json")) }
 

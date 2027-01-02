@@ -179,7 +179,11 @@ func statusLines(st device.Status) string {
 			fmt.Fprintln(&b, "channel:", textfmt.OneLine(p.Channel))
 		}
 		fmt.Fprintln(&b, "state:  ", textfmt.OneLine(p.State))
-		fmt.Fprintln(&b, "position:", device.Clock(p.Position))
+		at := device.Clock(p.Position)
+		if p.Duration > 0 {
+			at += " of " + device.Clock(p.Duration)
+		}
+		fmt.Fprintln(&b, "position:", at)
 	}
 	return b.String()
 }
@@ -230,6 +234,9 @@ func (c *command) tvStatusResult(ctx context.Context, out, stderr io.Writer) (de
 	st, err := s.Status(ctx)
 	if endpoint, ok := s.(device.EndpointReporter); ok {
 		st.Endpoint = endpoint.ConnectedEndpoint()
+	}
+	if err == nil && st.Playing == nil {
+		st.Playing = c.plexShows(ctx, st.App)
 	}
 	io.WriteString(out, statusLines(st))
 	if err != nil {

@@ -12,7 +12,7 @@ _beam_cmds="version demo setup tvs speakers use link forget discover adapters st
   remote pipe message cast move seek videos gui library plex screen headless devmode wait-tv
   firewall activity scenes mqtt mpris palette menu web agents mcp help volume log settings"
 _beam_library_cmds="add discover browse list remove search recent continue"
-_beam_plex_cmds="login servers use continue resume logout"
+_beam_plex_cmds="login servers use continue resume bind unbind titles logout"
 _beam_beam_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
   restart remove move clear stop resync status quit"
 _beam_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump restart
@@ -333,7 +333,8 @@ _beam() {
     plex)
       if ((n == 1)); then _beam_reply "$_beam_plex_cmds"
       elif [[ ${COMP_WORDS[i+1]} == servers || ${COMP_WORDS[i+1]} == continue ]]; then _beam_reply "--json"
-      elif [[ ${COMP_WORDS[i+1]} == resume ]] && ((n == 2)); then _beam_reply "$(_beam_tvs)"
+      elif [[ ${COMP_WORDS[i+1]} =~ ^(resume|bind|unbind|titles)$ ]] && ((n == 2)); then _beam_reply "$(_beam_tvs)"
+      elif [[ ${COMP_WORDS[i+1]} == titles ]] && ((n == 3)); then _beam_reply "on off"
       elif [[ ${COMP_WORDS[i+1]} == use ]] && ((n > 2)) && [[ $_beam_cur == -* ]]; then _beam_reply "--name"
       fi
       compopt +o default +o bashdefault 2>/dev/null ;;

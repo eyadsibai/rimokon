@@ -121,7 +121,7 @@ func (c *command) show(ctx context.Context, args []string) int {
 		return c.die("this TV has no known app for " + s.Service)
 	}
 	if notice := whyOnlyApp(s, c.kind); notice != "" {
-		return c.onlyApp(ctx, a, notice)
+		return c.openOnly(ctx, a, notice)
 	}
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)
@@ -161,17 +161,12 @@ func (c *command) show(ctx context.Context, args []string) int {
 	return 0
 }
 
-// onlyApp opens a service's app, and says with notice that it does no more.
-func (c *command) onlyApp(ctx context.Context, a *apps.App, notice string) int {
-	if _, ok := c.drv.(device.AppOpener); ok { // it opens the package that Rimokon knows, and no other
+// openOnly opens this app, and no other: beam app also takes an app with the words in its name, and a button
+// mustn't open "Shahid Extras" when Shahid isn't there. It says notice, if there's one.
+func (c *command) openOnly(ctx context.Context, a *apps.App, notice string) int {
+	if _, ok := c.drv.(device.AppOpener); ok { // it opens the package Beam knows, and no other
 		return c.launchApp(ctx, []string{a.Label}, notice)
 	}
-	return c.openService(ctx, a, notice)
-}
-
-// openService opens a saved show's app, and no other: beam app also takes an app with the words in its
-// name, and a button mustn't open "Shahid Extras" when Shahid isn't there.
-func (c *command) openService(ctx context.Context, a *apps.App, notice string) int {
 	tv, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code

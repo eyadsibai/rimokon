@@ -539,7 +539,8 @@ var tvSubs = map[string]bool{"status": true, "on": true, "off": true, "screen": 
 var screenSubs = map[string]bool{"on": true, "off": true, "toggle": true, "extend": true, "mirror": true, "audio": true, "headless": true, "status": true, "setup": true, "pair": true, "--extend": true, "--mirror": true, "--audio": true, "--no-audio": true, "--mode": true, "--pos": true, "--scale": true, "--help": true, "-h": true}
 var youtubeSubs = map[string]bool{"search": true, "--stdin": true, "--help": true, "-h": true}
 var otherSubs = map[string]bool{"add": true, "list": true, "remove": true, "search": true, "recent": true, "continue": true, "renew": true, "status": true, "fetch": true, "set": true, "gui": true, "install": true, "volume": true, "relative_volume": true, "mute": true, "playback": true, "--help": true, "-h": true}
-var plexSubs = map[string]bool{"login": true, "servers": true, "use": true, "continue": true, "resume": true, "logout": true, "--help": true, "-h": true}
+var plexSubs = map[string]bool{"login": true, "servers": true, "use": true, "continue": true, "resume": true, "bind": true, "unbind": true,
+	"titles": true, "logout": true, "--help": true, "-h": true}
 
 var quiet = map[string]bool{"status": true, "videos": true, "apps": true, "tvs": true, "speakers": true,
 	"scenes": true, "logs": true, "-h": true, "--help": true, "help": true, "cast status": true,

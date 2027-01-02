@@ -137,6 +137,9 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'use:cast from one of your Plex servers'
       'continue:what you were watching on Plex'
       'resume:go on with it on a TV'
+      'bind:tie the Plex app on a TV to it'
+      'unbind:leave the Plex app on a TV alone'
+      'titles:show what Plex plays on a TV'
       'logout:sign out of Plex'
     ) ;;
     beam_cast) cmds=(
@@ -625,7 +628,8 @@ _beam_main() {
       if (( n == 1 )); then
         _describe -t commands 'plex command' cmds
       elif [[ $words[i+1] == (servers|continue) ]]; then compadd -- --json
-      elif [[ $words[i+1] == resume ]] && (( n == 2 )); then compadd -- ${(f)"$(_beam_tvs)"}
+      elif [[ $words[i+1] == (resume|bind|unbind|titles) ]] && (( n == 2 )); then compadd -- ${(f)"$(_beam_tvs)"}
+      elif [[ $words[i+1] == titles ]] && (( n == 3 )); then compadd -- on off
       elif [[ $words[i+1] == use ]] && (( n > 2 )) && [[ $PREFIX == -* ]]; then compadd -- --name
       fi ;;
     screen|tv)

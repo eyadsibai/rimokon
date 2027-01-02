@@ -40,7 +40,7 @@ func foundAt(record *py.Object) string {
 // FromPlex is a library on a server of the account's, found at address.
 func FromPlex(name string, a *plextv.Account, found plextv.Server, address string) *Server {
 	s := Library{Name: name, Kind: "plex", URL: address, Server: found.ID}.With(found.Token)
-	s.deviceID, s.account = a.Client, cmp.Or(a.ID, a.Client)
+	s.deviceID, s.account = a.Client, a.Whose()
 	s.asked = true // just now
 	return s
 }
@@ -64,6 +64,11 @@ func (l Library) DropWithAccount() error {
 	}
 	return nil
 }
+
+type quietly struct{}
+
+// Quietly is for what looks by itself and often, as status does: a server that isn't where it was isn't looked for at plex.tv.
+func Quietly(ctx context.Context) context.Context { return context.WithValue(ctx, quietly{}, true) }
 
 // findAgain asks plex.tv where the server is now, and for its token, when it wasn't reached or refused the token: nil when
 // either is another one than before. It asks once.

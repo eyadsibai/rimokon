@@ -36,19 +36,21 @@ type PlayerOptions struct {
 	Servers  []*Server // those it can reach
 	Behind   *Server   // it doesn't listen by itself: this server passes on what it's told
 	Silent   bool      // it hears nobody who looks for players
+	Closed   bool      // it isn't open yet, until Opens
 	Protocol string    // its protocolVersion ("": 1)
 }
 
 // Player is Plex's app on a TV, open, with somebody signed in.
 type Player struct {
 	*front
+	t      testing.TB
 	opts   PlayerOptions
 	server simkit.Server
-	search net.PacketConn
-	port   int
 
 	mu       sync.Mutex
-	gone     bool
+	gone     bool // it isn't open
+	search   net.PacketConn
+	port     int
 	now      *film
 	met      map[string]bool // the remotes that have asked it something
 	last     map[string]int  // the last number of each one's commands
@@ -59,6 +61,7 @@ type Player struct {
 	toggles    bool          // pause and play are one button, as in Plex Home Theater
 	ignores    bool          // it starts at the beginning, whatever it's told
 	deaf       bool          // it says yes to a film, and plays nothing
+	cant       bool          // the same, and then it says that it couldn't
 	slow       time.Duration // until a film plays
 	plays      string        // another film than it's told ("": that one)
 	pausesLate time.Duration // until a pause counts
@@ -69,7 +72,7 @@ type Player struct {
 type film struct {
 	server *Server
 	item   Item
-	state  string // playing or paused
+	state  string // playing, paused or error
 	at     time.Duration
 	since  time.Time
 	starts time.Time // until then it's loading
@@ -84,40 +87,63 @@ func StartPlayer(t testing.TB, opts PlayerOptions) *Player {
 	if opts.ID == "" {
 		opts.ID = strings.ReplaceAll(simkit.UUID("plex player "+opts.Name), "-", "")[:24]
 	}
-	p := &Player{front: newFront(), opts: opts, met: map[string]bool{}, last: map[string]int{}}
+	p := &Player{front: newFront(), t: t, opts: opts, gone: true, port: opts.Port}
 	if opts.Behind != nil {
 		opts.Behind.Sees(p)
-		t.Cleanup(p.end)
-		return p
-	}
-	u, _ := url.Parse(serve(t, &p.server, opts.Host, opts.Port, nil, p.handler(p.serve)))
-	p.port, _ = strconv.Atoi(u.Port())
-	if !opts.Silent {
-		c, err := net.ListenPacket("udp4", net.JoinHostPort(opts.Host, strconv.Itoa(SearchPort)))
-		if err != nil {
-			t.Fatal(err)
-		}
-		p.search = c
-		go p.answers()
 	}
 	t.Cleanup(func() { p.end(); p.Close(); p.server.Close() })
+	if !opts.Closed {
+		p.Opens()
+	}
 	return p
 }
 
+// Opens opens the app, or opens it again: nothing plays then, and it knows none of the remotes any more. It listens at the
+// port that it had.
+func (p *Player) Opens() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.gone {
+		return
+	}
+	p.gone, p.now, p.met, p.last = false, nil, map[string]bool{}, map[string]int{}
+	if p.opts.Behind != nil {
+		return
+	}
+	l, err := simkit.Listen(p.opts.Host, p.port)
+	if err != nil {
+		p.t.Error(err) // (it may be opened by something else than the test itself)
+		return
+	}
+	p.port = l.Addr().(*net.TCPAddr).Port
+	p.server.ServeHandler(l, nil, p.handler(p.serve))
+	if p.opts.Silent {
+		return
+	}
+	if p.search, err = net.ListenPacket("udp4", net.JoinHostPort(p.opts.Host, strconv.Itoa(SearchPort))); err != nil {
+		p.t.Error(err)
+		return
+	}
+	go p.answers(p.search, p.port)
+}
+
+// MovesTo has it listen at another port the next time that it's opened: 0 is one that nobody has.
+func (p *Player) MovesTo(port int) { p.set(func() { p.port = port }) }
+
 // answers tells whoever looks for players that it is one.
-func (p *Player) answers() {
+func (p *Player) answers(search net.PacketConn, port int) {
 	buf := make([]byte, 2048)
 	for {
-		n, from, err := p.search.ReadFrom(buf)
+		n, from, err := search.ReadFrom(buf)
 		if err != nil {
 			return
 		}
 		if !strings.HasPrefix(string(buf[:n]), "M-SEARCH *") {
 			continue
 		}
-		fmt.Fprintf(to{p.search, from}, "HTTP/1.0 200 OK\r\nContent-Type: plex/media-player\r\nName: %s\r\nPort: %d\r\nProduct: %s\r\n"+
+		fmt.Fprintf(to{search, from}, "HTTP/1.0 200 OK\r\nContent-Type: plex/media-player\r\nName: %s\r\nPort: %d\r\nProduct: %s\r\n"+
 			"Protocol: plex\r\nProtocol-Capabilities: %s\r\nProtocol-Version: %s\r\nResource-Identifier: %s\r\nVersion: %s\r\n\r\n",
-			p.opts.Name, p.port, p.opts.Product, p.opts.Can, p.opts.Protocol, p.opts.ID, p.opts.Version)
+			p.opts.Name, port, p.opts.Product, p.opts.Can, p.opts.Protocol, p.opts.ID, p.opts.Version)
 	}
 }
 
@@ -131,21 +157,26 @@ func (t to) Write(b []byte) (int, error) { return t.from.WriteTo(b, t.to) }
 // ID, Name and Port say which it is, and where it listens.
 func (p *Player) ID() string   { return p.opts.ID }
 func (p *Player) Name() string { return p.opts.Name }
-func (p *Player) Port() int    { return p.port }
+func (p *Player) Port() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.port
+}
 
 // Close closes the app: nothing answers any more.
 func (p *Player) Close() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.gone {
+	gone, search := p.gone, p.search
+	p.gone, p.search = true, nil
+	p.mu.Unlock()
+	if gone {
 		return
 	}
-	p.gone = true
 	if p.opts.Behind == nil {
 		p.server.Stop()
 	}
-	if p.search != nil {
-		p.search.Close()
+	if search != nil {
+		search.Close()
 	}
 }
 
@@ -160,7 +191,7 @@ func (p *Player) away() bool {
 func (p *Player) resource() object {
 	at := []object{}
 	if p.opts.Behind == nil {
-		at = append(at, object{"protocol": "http", "address": p.opts.Host, "port": p.port, "uri": fmt.Sprintf("http://%s:%d", p.opts.Host, p.port),
+		at = append(at, object{"protocol": "http", "address": p.opts.Host, "port": p.Port(), "uri": fmt.Sprintf("http://%s:%d", p.opts.Host, p.Port()),
 			"local": true, "relay": false, "IPv6": false})
 	}
 	return object{"name": p.opts.Name, "product": p.opts.Product, "productVersion": p.opts.Version, "platform": "webOS",
@@ -188,6 +219,10 @@ func (p *Player) IgnoresThePlace() { p.set(func() { p.ignores = true }) }
 
 // PlaysNothing has it say yes to a film, and play nothing: what Plex Home Theater does with a list that it can't load.
 func (p *Player) PlaysNothing() { p.set(func() { p.deaf = true }) }
+
+// CantPlay has it say yes to a film, and then that there was an error ("valid values are stopped, paused, playing, buffering
+// and error").
+func (p *Player) CantPlay() { p.set(func() { p.deaf, p.cant = true, true }) }
 
 // PlaysInstead has it play another film than the one that it's told.
 func (p *Player) PlaysInstead(key string) { p.set(func() { p.plays = key }) }
@@ -247,7 +282,7 @@ func (p *Player) Commands() []string {
 // where is a film's state and place at a time.
 func (f *film) where(now time.Time, stuck bool) (string, time.Duration) {
 	switch {
-	case f.state == "paused" || stuck:
+	case f.state != "playing" || stuck:
 		return f.state, f.at
 	case now.Before(f.starts):
 		return "buffering", f.at
@@ -473,10 +508,13 @@ func (p *Player) playMedia(q url.Values) (refused string) {
 			return ""
 		}
 	}
+	it, ok := s.item(cmp.Or(p.plays, key))
+	if p.cant {
+		p.now = &film{server: s, item: it, state: "error"}
+	}
 	if p.deaf {
 		return ""
 	}
-	it, ok := s.item(cmp.Or(p.plays, key))
 	if !ok || s.tokenFor(p.opts.Account) == "" {
 		return "Could not find that item"
 	}

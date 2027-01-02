@@ -230,6 +230,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon plex login          sign in to your Plex account with a code; no password is typed here
   rimokon plex servers        the servers it reaches; rimokon plex use <server>, logout
   rimokon plex continue       what you were watching, and where each was stopped
+  rimokon plex bind [TV]      say which Plex app is on a TV, for rimokon move and the title in status
   rimokon plex resume [TV] [N]
                               go on with one of them on a TV, at that second
 = screen: the TV as a wireless screen

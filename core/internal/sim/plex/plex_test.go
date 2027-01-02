@@ -251,7 +251,11 @@ func TestAPlayer(t *testing.T) {
 			at, to["X-Plex-Token"] = home.URL(), home.Token(cloud.Viewer)
 		}
 		say := func(path string) (int, string) { t.Helper(); return c.ask("GET", at+path, to, nil) }
-		if code, text := say("/resources"); code != http.StatusOK || !strings.Contains(text, `machineIdentifier="`+p.ID()+`"`) {
+		if p == far {
+			if code, text := say("/clients"); code != http.StatusOK || !strings.Contains(text, p.ID()) {
+				t.Errorf("the server's players are HTTP %d, %s", code, text)
+			}
+		} else if code, text := say("/resources"); code != http.StatusOK || !strings.Contains(text, `machineIdentifier="`+p.ID()+`"`) {
 			t.Errorf("%s: /resources is HTTP %d, %s", p.Name(), code, text)
 		}
 		film := "/player/playback/playMedia?key=/library/metadata/1&offset=600000&machineIdentifier=" + home.ID() + "&commandID="
@@ -283,6 +287,23 @@ func TestAPlayer(t *testing.T) {
 		}
 		if _, text := say("/player/timeline/poll?wait=0&commandID=6"); !strings.Contains(text, `state="paused" time="`+fmt.Sprint(where.Milliseconds())) {
 			t.Errorf("%s: paused at %s, but it says %s", p.Name(), where, text)
+		}
+		// Opened again, nothing plays, and it knows nobody
+		p.Close()
+		if p == far {
+			if code, _ := say("/player/timeline/poll?wait=0&commandID=7"); code != http.StatusNotFound {
+				t.Errorf("the server passes on to a player that's closed (HTTP %d)", code)
+			}
+		} else if to, err := net.Dial("tcp4", strings.TrimPrefix(at, "http://")); err == nil {
+			to.Close()
+			t.Errorf("%s answers when it's closed", p.Name())
+		}
+		p.Opens()
+		if code, _ := say("/player/playback/play?commandID=8"); code != http.StatusNotAcceptable {
+			t.Errorf("%s: a remote that hasn't asked anything since may command (HTTP %d)", p.Name(), code)
+		}
+		if state, _, _, _ := p.State(); state != "stopped" {
+			t.Errorf("%s: %s after it was opened again", p.Name(), state)
 		}
 	}
 }

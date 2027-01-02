@@ -94,14 +94,18 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}
 		muted = v.Muted
 	}
-	var playing any // what plays: only the TVs whose status says (an Android TV with ADB)
+	var playing any // what plays: only the TVs whose status says (an Android TV with ADB), and Plex where that's switched on
 	if p := answers.playing; p != nil && oneLine(p.State) != "" {
 		var position any
 		if secs := int(p.Position / time.Second); secs >= 0 {
 			position = py.Number(strconv.Itoa(secs))
 		}
+		var duration any
+		if secs := int(p.Duration / time.Second); secs > 0 {
+			duration = py.Number(strconv.Itoa(secs))
+		}
 		playing = py.NewObject().Set("app", app).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
-			Set("state", oneLine(p.State)).Set("position", position).Set("duration", nil)
+			Set("state", oneLine(p.State)).Set("position", position).Set("duration", duration)
 	}
 	t := py.NewObject().
 		Set("id", c.tv).Set("backend", or(c.kind, config.DefaultKind)).Set("reachable", reachable).
