@@ -154,9 +154,7 @@ private struct TVRemoteView: View {
                 .opacity(session.connected ? 1 : 0.5)
             VStack(alignment: .leading, spacing: 1) {
                 Text(store.tvTitle).font(.title3.bold())
-                Text(store.notPaired && !session.connected ? store.statusLine
-                     : !session.error.isEmpty ? session.error : !session.keyError.isEmpty ? session.keyError
-                     : (session.connected ? store.statusLine : "Connecting…"))
+                Text(session.line(store))
                     .font(.caption)
                     .foregroundStyle(failed ? Color.red : Color.secondary)
                     .lineLimit(1)
@@ -187,10 +185,11 @@ private struct TVRemoteView: View {
                     .accessibilityLabel("Volume down")
                 Button { store.nudgeVolume(1) } label: { Image(systemName: "speaker.plus") }
                     .accessibilityLabel("Volume up")
+                ReceiverLevel()
             } else {
                 Slider(value: Binding(get: { store.volume }, set: { store.setVolume($0) }), in: 0...100)
                     .help("Volume (+ / −)")
-                Text(store.volumeReachable ? "\(Int(store.volume))" : "—")
+                Text(store.volumeText)
                     .font(.caption.monospacedDigit()).frame(width: 26, alignment: .trailing)
             }
         }

@@ -16,7 +16,7 @@ Item {
 
   property bool loaded: false
   property var tv: ({})
-  // The speaker linked to the TV (Sonos, HEOS or MusicCast), from beam status's "speaker"
+  // The speaker linked to the TV, from beam status's "speaker"
   property var sonos: ({})
   property var screen: ({})
   property var scenes: []
@@ -50,9 +50,8 @@ Item {
   // Volume is the speaker's when one is linked, else the TV's own speakers,
   // the same as `beam vol`.
   readonly property bool hasSonos: !!sonos.host
-  // What to call it: the brand people see on the box
-  function brandOf(kind) { return ({ heos: "HEOS", musiccast: "MusicCast" })[String(kind || "")] || "Sonos" }
-  readonly property string speakerBrand: brandOf(sonos.kind)
+  // What to call it: its kind's own name, from the status
+  readonly property string speakerBrand: String(sonos.kind_name || "")
   // A speaker picked, or the only kind of device there is, is pinned just as a TV is.
   readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")
   readonly property bool canControlAudio: standaloneSpeaker !== "" ? loaded && !missingCli && !migrationPending && !speakerGone : canControlTV
@@ -60,6 +59,11 @@ Item {
   readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)
   readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume
   readonly property int volume: _volume >= 0 ? _volume : (_reportedVolume === undefined || _reportedVolume === null ? 0 : _reportedVolume)
+  readonly property bool volumeKnown: _volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null
+  // The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
+  readonly property string volumeText: !volumeReachable ? "—" : volumeKnown ? I18n.formatNumber(volume)
+      : sonos.volume_minimum === true ? strings.t("service.volumeMin")
+      : typeof sonos.volume_db === "number" ? strings.t("service.volumeDb").arg(I18n.formatNumber(sonos.volume_db, 1)) : "—"
   // What the TV can do, as Rimokon says it. An older Rimokon says only the TV's kind: older is what that meant.
   function tvCan(what, older) { return tv["can_" + what] === undefined ? older : tv["can_" + what] === true }
   readonly property bool tvCasts: tvCan("cast", tv.backend !== "cec")
@@ -69,8 +73,8 @@ Item {
   // Those of the TVs that a video can be sent to
   readonly property var castableTvs: tvs.filter(function(t) { return t.can_cast === undefined ? t.kind !== "cec" : t.can_cast })
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);
-  // without one, the volume can only step up and down.
-  readonly property bool volumeLevel: hasSonos || tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
+  // without one, the volume can only step up and down, as a receiver's does.
+  readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tvCan("level", tv.backend !== "cec") || (tv.volume !== undefined && tv.volume !== null)
   // The wireless screen streaming counts as something answering (missedPolls)
   readonly property bool screenActive: screen.active === true
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
@@ -155,7 +159,7 @@ Item {
   // What to call a speaker: as a TV, with its brand when a TV has the same name
   function speakerLabel(id) {
     var here = speakers.filter(function(s) { return s.id === id })[0] || sonos
-    return tvLabel(id) + (tvs.some(function(t) { return t.id === id }) ? " · " + brandOf(here.kind) : "")
+    return tvLabel(id) + (here.kind_name && tvs.some(function(t) { return t.id === id }) ? " · " + here.kind_name : "")
   }
   // What there is to pick from: the TVs, then the speakers
   readonly property var devices: {
@@ -168,7 +172,7 @@ Item {
     return out.concat(list.map(function(s) {
       var here = s.id === pickedSpeaker, gone = here && speakerGone
       return { type: "speaker", id: s.id, label: gone ? strings.t("service.unavailable").arg(speakerLabel(s.id)) : speakerLabel(s.id),
-               about: s.host ? brandOf(s.kind) + " · " + s.host : "", current: here }
+               about: s.host ? s.kind_name + " · " + s.host : "", current: here }
     }))
   }
   // The speaker a status told of. While one is picked, only word of that one counts.
@@ -359,6 +363,28 @@ Item {
     if (offersInputs && run(["tv", "input", "--exact", input.id], strings.t("service.action.input").arg(input.label || input.id), "app")) closeInputs()
   }
 
+  // Who plays along with the speaker picked, by the speakers' own word (rimokon speaker group). It's asked for
+  // by a press, and again after each change; the status only says whether there's another one that could
+  readonly property bool canGroup: speakerMode && canControlAudio && sonosReachable && sonos.can_group === true
+  onCanGroupChanged: closeGroup()
+  onPickedSpeakerChanged: closeGroup()
+  property var group: null   // { speakers: [{ id, with, can_join }], others: [name] }, while it's shown
+  readonly property bool groupWaits: groupProcess.running || actionKind === "group"
+  function closeGroup() { group = null; groupProcess.wanted = false }
+  function toggleGroup() { if (group || groupProcess.wanted) closeGroup(); else if (canGroup) askGroup() }
+  function askGroup() {
+    groupProcess.wanted = true
+    if (groupProcess.running) return   // the answer to an earlier press, let go since
+    groupProcess.speaker = pickedSpeaker
+    groupProcess.command = ["beam", "-s", "=" + pickedSpeaker, "speaker", "group", "--json"]
+    groupProcess.running = true
+  }
+  function playAlong(id, along) {
+    if (canGroup && !groupWaits)
+      run(["-s", "=" + id, "speaker"].concat(along ? ["join", "=" + pickedSpeaker] : ["leave"]),
+          strings.t(along ? "service.action.join" : "service.action.leave").arg(speakerLabel(id)), "group", true)
+  }
+
   // Migration requires user action; ordinary status errors retain the polling cadence.
   // Display localized messages without copying private stderr.
   function statusFailure(code) {
@@ -487,8 +513,8 @@ Item {
   function nudgeVolume(delta, going) {
     if (!canControlAudio) return
     // From a level nobody said, 0 would be the start: a step then
-    if (volumeLevel && (_volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null)) setVolume(volume + delta)
-    // No level to set (HDMI-CEC or Roku): a step for every press, one at a time. A wheel's don't wait for each
+    if (volumeLevel && volumeKnown) setVolume(volume + delta)
+    // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait for each
     // other: they'd go on after it stopped
     else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
     else runVolume(["vol", delta > 0 ? "up" : "down"])
@@ -1009,6 +1035,26 @@ Item {
     }
   }
 
+  Process {
+    id: groupProcess
+    property string speaker: ""
+    property bool wanted: false   // false once the list is closed: a late answer isn't shown
+    stdout: StdioCollector { id: groupOut; waitForEnd: true }
+    stderr: StdioCollector { id: groupErr; waitForEnd: true }
+    onExited: function(code) {
+      if (code !== 0) root.logFailure(command, code, "")
+      if (!wanted) return
+      if (speaker !== root.pickedSpeaker) { Qt.callLater(root.askGroup); return }
+      let said = null
+      try { said = JSON.parse(groupOut.text) } catch (e) {}
+      let there = code === 0 && said && Array.isArray(said.speakers) ? said.speakers.filter(function(s) { return s && s.can_join === true }) : []
+      let others = said && Array.isArray(said.others) ? said.others : []
+      if (there.length || others.length) { root.group = { speakers: there, others: others }; return }
+      root.closeGroup()
+      root.holdError(code !== 0 && String(groupErr.text || "").trim().split("\n").pop() || strings.t("service.nobodyAlong"))
+    }
+  }
+
   // Check again for the CLI tools (e.g. after installing them) when asked to.
   function recheck() {
     missingCli = false
@@ -1035,6 +1081,7 @@ Item {
       }
       root.actionStatus = code === 0 && root.actionKind === "show" ? root.showNotice : ""
       if (root.actionStatus !== "") statusClear.restart()
+      if (root.actionKind === "group" && root.group) root.askGroup()   // part of it may be done, though it failed
       root.actionKind = ""
       root.actionAccepted = false
       delayedRefresh.restart()

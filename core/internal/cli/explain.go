@@ -172,7 +172,7 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 	_, hasSpeaker := speakerOf(sp)
 	if standalone && o == opStatusJSON && !hasSpeaker {
 		kind := or(sp.Value("kind"), config.DefaultSpeakerKind)
-		if _, ok := voiceForSpeaker(kind); !ok {
+		if !device.HasSpeaker(kind) {
 			kind = "unknown"
 		}
 		plan.Targets = append(plan.Targets, planning.SpeakerTarget(sp, s, spWhy, kind))
@@ -310,7 +310,7 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 	if (o == opStatus || o == opStatusJSON) && hasSpeaker {
 		cfg, _ := speakerOf(sp)
 		speaker := planning.SpeakerTarget(sp, s, spWhy, cfg.Kind)
-		if _, ok := voiceForSpeaker(cfg.Kind); ok {
+		if device.HasSpeaker(cfg.Kind) {
 			speaker.Capability = "supported"
 		} else {
 			plan.Incomplete("the speaker kind is unknown")
@@ -379,7 +379,7 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 		return plan, 1
 	}
 	target := planning.SpeakerTarget(sp, s, reason, cfg.Kind)
-	if _, ok := voiceForSpeaker(cfg.Kind); !ok {
+	if !device.HasSpeaker(cfg.Kind) {
 		target.Kind = "unknown"
 		target.Capability = "unsupported"
 		plan.Targets = append(plan.Targets, target)
@@ -395,7 +395,17 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 		}
 	}
 	if o == opReceiver {
-		if !device.AboutSpeaker(cfg.Kind).NativeDB || !validReceiverAction(cfg.Kind, args) {
+		valid := device.AboutSpeaker(cfg.Kind).NativeDB && validReceiverAction(cfg.Kind, args)
+		if len(args) > 0 && args[0] == "mode" {
+			name, _, ok := modeWords(args[1:])
+			known := device.AboutSpeaker(cfg.Kind).ValidMode
+			valid = ok && canMode(cfg.Kind, name) && (name == "" || known == nil || known(name))
+		}
+		if asksGroup(args) {
+			_, err := groupWith(cfg, args, s)
+			valid = err == nil
+		}
+		if !valid {
 			target.Capability = "unsupported"
 			plan.Targets = append(plan.Targets, target)
 			plan.Refuse("the selected receiver or command is invalid")

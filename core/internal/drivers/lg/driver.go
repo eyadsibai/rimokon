@@ -8,17 +8,18 @@ import (
 	"io"
 	"net/netip"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
@@ -35,7 +36,7 @@ func init() {
 }
 
 // appID is what webOS takes for an app's ID, in the store's and in its own.
-var appID = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+var appID = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
 
 // Driver is an LG webOS TV, as set up (or, with none set up, the one LGTV_HOST or mDNS
 // finds).
@@ -255,6 +256,9 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	st.Answered.App = true
 	if py.Truthy(app.Get("appId")) {
 		st.App = py.Str(app.Get("appId"))
+		if st.App == apps.SoundShare && st.Answered.Power && !powerOn(st.Power) {
+			st.App = ""
+		}
 	}
 	if st.Volume, err = s.Volume(ctx); err != nil {
 		return st, err
@@ -576,7 +580,9 @@ func (s *session) launchWithContent(ctx context.Context, app device.App, params 
 	if py.Truthy(r.Get("id")) {
 		opened = py.Str(r.Get("id"))
 	}
-	noteLaunch(s.tv.conf, opened, before)
+	if opened != apps.SoundShare { // only a live remote can vouch for the previous input
+		noteLaunch(s.tv.conf, opened, before)
+	}
 	return nil
 }
 

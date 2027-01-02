@@ -13,7 +13,7 @@ import (
 )
 
 // The page says why a cast failed, until the next one starts, and what the TV didn't do while one
-// plays (#903). Its input is the caster's own lines, which a test in internal/caster keeps as they
+// plays (#903). It says which of the queue it is and that there are subtitles, as the apps do (#264). Its input is the caster's own lines, which a test in internal/caster keeps as they
 // are. A message can come from outside, so it only ever goes in as text.
 func TestPage_SaysWhyACastFailed(t *testing.T) {
 	node, err := exec.LookPath("node")
@@ -42,6 +42,10 @@ show({ state: "stopped", title: "a.mp4", message: "Lost the TV" });
 show({});
 show({ state: "error", title: "<img src=x>", message: "<img src=x onerror=alert(1)>", group: [{ name: "<b>", state: "error", message: "<i>" }] });
 show(radio);
+const queue = [{ title: "a" }, { title: "b" }, { title: "c" }];
+show({ state: "playing", title: "b.mkv", position: 5, duration: 60, index: 1, queue, subtitles: true });
+show({ state: "paused", title: "a.mkv", tv: "den", index: 0, queue: queue.slice(0, 1), subtitles: true });
+show({ state: "error", title: "c.mkv", message: "gone", index: 2, queue, subtitles: false });
 showCast({ state: "playing", title: "a.mp4", tv: "living_room" }, "bedroom"); out.push(card().state);
 showCast({ state: "error", title: "a.mp4", tv: "living_room" }, "bedroom"); out.push(card().state);
 showCast({ state: "playing", title: "a.mp4", tv: "bedroom" }, "bedroom"); out.push(card().state);
@@ -66,27 +70,33 @@ console.log(JSON.stringify(out));
 		t.Fatalf("%v: %s", err, out)
 	}
 	if err := json.Unmarshal([]byte(`[
-		{"state": "Couldn't play", "title": "broken.mp4", "why": "can't read broken.mp4: broken: Invalid data found", "failed": true,
+		{"state": "Couldn't play", "more": "", "title": "broken.mp4", "why": "can't read broken.mp4: broken: Invalid data found", "failed": true,
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next stop", "tvs": []},
 		null,
-		{"state": "Casting", "title": "a.mp4", "why": "The TV didn't take the jump to 3:20", "failed": false,
+		{"state": "Casting", "more": "", "title": "a.mp4", "why": "The TV didn't take the jump to 3:20", "failed": false,
 		 "time": "0:00 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
-		{"state": "Casting", "title": "a.mp4", "why": "", "failed": false,
+		{"state": "Casting", "more": "", "title": "a.mp4", "why": "", "failed": false,
 		 "time": "0:00 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop resync", "tvs": ["a playing", "b error: The TV refused the video"]},
-		{"state": "Couldn't play", "title": "a.mp4", "why": "No TV could play it: Lost the TV", "failed": true,
+		{"state": "Couldn't play", "more": "", "title": "a.mp4", "why": "No TV could play it: Lost the TV", "failed": true,
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "toggle", "tvs": ["a error: Lost the TV", "b error: The TV refused the video"]},
-		{"state": "Paused", "title": "a.mp4", "why": "The TV didn't take the jump to 3:20", "failed": false,
+		{"state": "Paused", "more": "", "title": "a.mp4", "why": "The TV didn't take the jump to 3:20", "failed": false,
 		 "time": "1:00 / 10:00", "bar": true, "toggle": "Resume", "buttons": "prev toggle next stop", "tvs": []},
-		{"state": "Casting", "title": "a.mp4", "why": "", "failed": false,
+		{"state": "Casting", "more": "", "title": "a.mp4", "why": "", "failed": false,
 		 "time": "1:01 / 10:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
-		{"state": "Couldn't play", "title": "", "why": "", "failed": true,
+		{"state": "Couldn't play", "more": "", "title": "", "why": "", "failed": true,
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next stop", "tvs": []},
 		null,
 		null,
-		{"state": "Couldn't play", "title": "<img src=x>", "why": "<img src=x onerror=alert(1)>", "failed": true,
+		{"state": "Couldn't play", "more": "", "title": "<img src=x>", "why": "<img src=x onerror=alert(1)>", "failed": true,
 		 "time": "", "bar": false, "toggle": "Try again", "buttons": "toggle", "tvs": ["<b> error: <i>"]},
-		{"state": "Casting", "title": "Radio", "why": "", "failed": false,
+		{"state": "Casting", "more": "", "title": "Radio", "why": "", "failed": false,
 		 "time": "Live", "bar": false, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
+		{"state": "Casting", "more": " · 2 of 3 · subtitles", "title": "b.mkv", "why": "", "failed": false,
+		 "time": "0:05 / 1:00", "bar": true, "toggle": "Pause", "buttons": "prev toggle next stop", "tvs": []},
+		{"state": "Paused", "more": " · subtitles", "title": "a.mkv", "why": "", "failed": false,
+		 "time": "0:00", "bar": true, "toggle": "Resume", "buttons": "prev toggle next stop", "tvs": []},
+		{"state": "Couldn't play", "more": " · 3 of 3", "title": "c.mkv", "why": "gone", "failed": true,
+		 "time": "", "bar": false, "toggle": "Try again", "buttons": "prev toggle next stop", "tvs": []},
 		"Casting on living room", "Couldn't play on living room", "Casting",
 		0]`), &want); err != nil {
 		t.Fatal(err)
@@ -128,7 +138,7 @@ globalThis.document = { createElement: () => new E() };
 const buttons = ["prev", "toggle", "next", "stop", "resync"].map((cast) => Object.assign(new E(), { dataset: { cast } }));
 const all = { "now-toggle": buttons[1] }, $ = (id) => all[id] ??= new E();
 const card = () => $("now").hidden ? null : {
-  state: $("now-state").textContent, title: $("now-title").textContent,
+  state: $("now-state").textContent, more: $("now-more").textContent, title: $("now-title").textContent,
   why: $("now-why").hidden ? "" : $("now-why").textContent, failed: $("now").classes.has("failed"),
   time: $("now-time").hidden ? "" : $("now-time").textContent, bar: !$("now-bar-box").hidden,
   toggle: $("now-toggle").attrs["aria-label"], buttons: buttons.filter((b) => !b.hidden).map((b) => b.dataset.cast).join(" "),

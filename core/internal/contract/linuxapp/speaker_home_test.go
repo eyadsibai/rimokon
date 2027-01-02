@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/denonavr"
 	"github.com/eyadsibai/rimokon/core/internal/sim/heos"
 	"github.com/eyadsibai/rimokon/core/internal/sim/musiccast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
@@ -25,14 +26,14 @@ import (
 // speakerStatus is what beam says of a home with a Sonos in the kitchen and a HEOS in the office, on
 // one of them. den is a TV, if there is one.
 func speakerStatus(on, playback string, den bool, speakers ...string) string {
-	kinds := map[string]string{"kitchen": "sonos", "office": "heos"}
+	kinds, called := map[string]string{"kitchen": "sonos", "office": "heos"}, map[string]string{"kitchen": "Sonos", "office": "HEOS"}
 	type object = map[string]any
 	list := []object{}
 	for _, name := range speakers {
-		list = append(list, object{"id": name, "kind": kinds[name], "host": "127.250.250.250", "current": name == on})
+		list = append(list, object{"id": name, "kind": kinds[name], "kind_name": called[name], "host": "127.250.250.250", "current": name == on})
 	}
 	status := object{"tv": object{"id": "", "reachable": false}, "tvs": []object{}, "speakers": list, "setup": object{"configured": true},
-		"speaker": object{"id": on, "kind": kinds[on], "host": "127.250.250.250", "reachable": true, "volume": 25, "muted": false,
+		"speaker": object{"id": on, "kind": kinds[on], "kind_name": called[on], "host": "127.250.250.250", "reachable": true, "volume": 25, "can_level": true, "muted": false,
 			"playback": playback, "can_play_pause": kinds[on] == "sonos"},
 		"scenes": []object{{"name": "movie", "description": "Lights down"}}}
 	if den {
@@ -63,6 +64,12 @@ func (s *controls) onSpeaker(name, state string) looked {
 		s.t.Errorf("on a speaker it still has a TV's controls: %d keys, %d switches, %d boxes, %q", len(l.Keys), l.Switches, l.Boxes, l.Buttons)
 	}
 	return l
+}
+
+// realBeam has the app run the real program, and keeps what it asked.
+func (s *smoke) realBeam() {
+	s.t.Helper()
+	s.write("bin/beam", "#!/bin/sh\nprintf '%s\\n' \"beam $*\" >> \"$HOME/calls.log\"\nexec '"+contract.New(s.t).Path("install/bin/beam")+"' \"$@\"\n", 0755)
 }
 
 func (s *smoke) nothingForATV() {
@@ -113,7 +120,7 @@ func TestRemoteInAHomeWithOnlyASpeaker(t *testing.T) {
 				sp = speaker{table: fmt.Sprintf("port = %d\n", sim.Port()), volume: func() int { return sim.State().Zones["main"].Volume * 100 / 161 }, muted: func() bool { return sim.State().Zones["main"].Mute }}
 			}
 			s.write("config/beam/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = '%s'\nhost = '%s'\n%s", kind, host, sp.table), 0600)
-			s.write("bin/beam", "#!/bin/sh\nprintf '%s\\n' \"beam $*\" >> \"$HOME/calls.log\"\nexec '"+contract.New(t).Path("install/bin/beam")+"' \"$@\"\n", 0755)
+			s.realBeam()
 			s.start("remote", "BEAM_TV=", "BEAM_SONOS_PORT="+strconv.Itoa(sp.port))
 			l := s.onSpeaker("living room", "Speaker")
 			if slices.Contains(l.Buttons, "living room") {
@@ -140,6 +147,36 @@ func TestRemoteInAHomeWithOnlyASpeaker(t *testing.T) {
 			s.quit()
 		})
 	}
+}
+
+// A receiver's level is in dB, which no slider can set: the remote shows what it says, by its own name, and
+// has a button for each way.
+func TestRemoteInAHomeWithOnlyAReceiver(t *testing.T) {
+	sim, err := denonavr.Start(denonavr.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sim.Close)
+	s := newSpeakerRemote(t)
+	s.write("config/beam/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = 'denon-avr'\nhost = '%s'\nport = %d\n", sim.Host(), sim.Port()), 0600)
+	s.realBeam()
+	s.start("remote", "BEAM_TV=")
+	s.onSpeaker("living room", "Speaker")
+	l := s.sees("remote", "the receiver's level", func(l looked) bool { return l.text("-34.5 dB") })
+	if len(l.Bars) != 0 || !slices.Contains(l.Tips, "Mute the Denon/Marantz (m)") {
+		t.Errorf("a receiver has the sliders %v and the buttons %q", l.Bars, l.Tips)
+	}
+	for _, press := range []struct{ button, level string }{{"Volume up", "-34.0 dB"}, {"Volume down", "-34.5 dB"}} {
+		s.one("testPress", "remote", press.button)
+		s.sees("remote", press.level, func(l looked) bool { return l.text(press.level) })
+	}
+	s.one("testPress", "remote", "Mute the Denon/Marantz (m)")
+	s.until("the receiver is muted", func() bool { return sim.State().Muted })
+	if got := sim.State().Volume; got != 91 {
+		t.Errorf("a step up and one down, and it's at %d half steps, not 91", got)
+	}
+	s.nothingForATV()
+	s.quit()
 }
 
 func (s *smoke) until(what string, ok func() bool) {

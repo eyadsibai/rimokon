@@ -45,7 +45,7 @@ const (
 	tvStatus   = "power:   Active\napp:     " + liveTV + "\nvolume:  12 \n"
 	prompt     = "Accept the pairing prompt on the TV...\n"
 	notSonos   = "beam: den is a heos speaker, not a Sonos; rimokon vol and rimokon mute work on it\n"
-	badVolume  = "speaker: the volume is a number from 0 to 100\n"
+	badVolume  = "beam: the volume is a number from 0 to 100\n"
 	sonosUsage = "beam: usage: rimokon sonos volume [N] | relative_volume N | mute [on|off] | playback | state | play | pause | stop | track\n"
 	deadProxy  = "http://127.0.0.1:9" // nothing answers there
 	pid        = "-1234"              // the HEOS simulator's player at its address
@@ -264,11 +264,18 @@ type speakerJSON struct {
 	Muted        bool   `json:"muted"`
 	Playback     string `json:"playback"`
 	CanPlayPause bool   `json:"can_play_pause"`
+	KindName     string `json:"kind_name"`
+	CanLevel     bool   `json:"can_level"`
+	CanGroup     bool   `json:"can_group"`
 }
+
+// kindNames is what people call the kinds here.
+var kindNames = map[string]string{"sonos": "Sonos", "heos": "HEOS", "musiccast": "MusicCast"}
 
 // speaker is the "speaker" object: volume -1 for one that didn't say it.
 func speaker(id, kind string, volume int, muted bool, playback string) speakerJSON {
-	s := speakerJSON{ID: id, Kind: kind, Host: loopback, Muted: muted, Playback: playback, CanPlayPause: kind == "sonos"}
+	s := speakerJSON{ID: id, Kind: kind, Host: loopback, Muted: muted, Playback: playback, CanPlayPause: kind == "sonos",
+		KindName: kindNames[kind], CanLevel: true}
 	if volume >= 0 {
 		s.Volume, s.Reachable = &volume, true
 	}
@@ -325,6 +332,7 @@ type statusJSON struct {
 type speakerEntry struct {
 	ID      string `json:"id"`
 	Kind    string `json:"kind"`
+	Name    string `json:"kind_name"`
 	Host    string `json:"host"`
 	Current bool   `json:"current"`
 }
@@ -352,7 +360,7 @@ func (h *home) status(s speakerJSON) *statusJSON {
 		SleepIn *int   `json:"sleep_in"`
 	}{ID: "living", Kind: "lg", CanCast: true, Host: h.tvHost, Speaker: h.link, Sonos: h.link, Current: true, Default: true})
 	for _, k := range [][2]string{{"arc", "sonos"}, {"den", "heos"}, {"study", "musiccast"}, {"upstairs", "musiccast"}} {
-		j.Speakers = append(j.Speakers, speakerEntry{ID: k[0], Kind: k[1], Host: loopback, Current: k[0] == s.ID})
+		j.Speakers = append(j.Speakers, speakerEntry{ID: k[0], Kind: k[1], Name: kindNames[k[1]], Host: loopback, Current: k[0] == s.ID})
 	}
 	return &j
 }

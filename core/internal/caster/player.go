@@ -7,7 +7,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -16,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -440,7 +440,7 @@ func (p *queuePlayer) pause() {
 	p.heard.doubts(p.now().Add(graceSeek))
 }
 
-var relativeRe = regexp.MustCompile(`^[+-][0-9]{1,9}$`)
+var relativeRe = lazy.Pattern(`^[+-][0-9]{1,9}$`)
 
 // forward is whether a seek is by so much forward.
 func forward(where string) bool { return relativeRe.MatchString(where) && where[0] == '+' }

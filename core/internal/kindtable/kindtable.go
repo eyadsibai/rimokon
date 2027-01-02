@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // Table is the answers: by what's asked, then by kind.
@@ -29,7 +31,7 @@ func (tab *Table) Add(kind, named, asked, said string) {
 		tab.answers[asked] = map[string]string{}
 		tab.asked = append(tab.asked, asked)
 	}
-	said = regexp.MustCompile(`\b`+regexp.QuoteMeta(named)+`\b`).ReplaceAllString(strings.TrimRight(said, "\n"), "<kind>")
+	said = lazy.Pattern(`\b`+regexp.QuoteMeta(named)+`\b`).ReplaceAllString(strings.TrimRight(said, "\n"), "<kind>")
 	tab.answers[asked][kind] = said
 }
 

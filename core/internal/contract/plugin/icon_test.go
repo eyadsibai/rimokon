@@ -28,10 +28,10 @@ func TestTheBarIconsWheelAndMiddleClick(t *testing.T) {
 	home := func(backend, on, volume, speaker string) string {
 		return "{" + strings.NewReplacer("BACKEND", backend, "ON", on, "VOLUME", volume).Replace(tv) + speaker + `"setup":{"configured":true}}`
 	}
-	const linked = `"speaker":{"id":"kitchen","kind":"sonos","host":"k","reachable":true,"volume":VOLUME,"playback":"PLAYING"},`
+	const linked = `"speaker":{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"k","reachable":true,"volume":VOLUME,"can_level":true,"playback":"PLAYING"},`
 	speaker := func(volume string) string { return strings.Replace(linked, "VOLUME", volume, 1) }
 	only := func(volume string) string {
-		return `{"tv":{"id":"","reachable":false},"tvs":[],"speakers":[{"id":"kitchen","kind":"sonos","host":"k"}],` + speaker(volume) + `"setup":{"configured":true}}`
+		return `{"tv":{"id":"","reachable":false},"tvs":[],"speakers":[{"id":"kitchen","kind":"sonos","kind_name":"Sonos","host":"k"}],` + speaker(volume) + `"setup":{"configured":true}}`
 	}
 	lg := home("lg", "true", "12", "")
 	for _, c := range []struct {

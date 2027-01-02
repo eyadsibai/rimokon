@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -73,13 +73,13 @@ func wordsAndDots(s string) bool {
 }
 
 var (
-	stateRe    = regexp.MustCompile(`state=(?:[A-Z_]+\()?(-?\d+)\)?`)
-	positionRe = regexp.MustCompile(`(?:^|[ ,{])position=(-?[\d.]+)`)
-	updatedRe  = regexp.MustCompile(`(?:^|[ ,{])updated=(-?[\d.]+)`)
-	speedRe    = regexp.MustCompile(`(?:^|[ ,{])speed=(-?[\d.]+)`)
+	stateRe    = lazy.Pattern(`state=(?:[A-Z_]+\()?(-?\d+)\)?`)
+	positionRe = lazy.Pattern(`(?:^|[ ,{])position=(-?[\d.]+)`)
+	updatedRe  = lazy.Pattern(`(?:^|[ ,{])updated=(-?[\d.]+)`)
+	speedRe    = lazy.Pattern(`(?:^|[ ,{])speed=(-?[\d.]+)`)
 )
 
-func intIn(re *regexp.Regexp, s string) int64 {
+func intIn(re *lazy.Regexp, s string) int64 {
 	if m := re.FindStringSubmatch(s); m != nil {
 		if n, err := strconv.ParseInt(m[1], 10, 64); err == nil {
 			return n
@@ -215,7 +215,7 @@ func (t *adbTV) nowPlaying(ctx context.Context, timeout time.Duration) (*device.
 	return playingFrom(textfmt.DecodeReplace(o.stdout), knownLabels()), nil
 }
 
-var noMediaCommandRe = regexp.MustCompile(`(?i)error|unknown|can't find|no shell command`)
+var noMediaCommandRe = lazy.Pattern(`(?i)error|unknown|can't find|no shell command`)
 
 // mediaKey sends a media key to the app that plays (its media session), not the screen's
 // focus: fast-forward or rewind.

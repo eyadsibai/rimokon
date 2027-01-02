@@ -9,11 +9,13 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 var (
-	ruleWord  = regexp.MustCompile(`^[A-Za-z0-9x@.,-]+$`)
-	scaleWord = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
+	ruleWord  = lazy.Pattern(`^[A-Za-z0-9x@.,-]+$`)
+	scaleWord = lazy.Pattern(`^[0-9]+(\.[0-9]+)?$`)
 )
 
 // extend makes sure the virtual monitor is there, with the mode, position and scale asked

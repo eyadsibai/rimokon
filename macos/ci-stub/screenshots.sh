@@ -5,7 +5,8 @@ set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 out=${1:-shots}
 mkdir -p "$out" ~/.local/bin /tmp/beamshots
-cp "$here/beam" "$here/cast" ~/.local/bin/
+cp "$here/cast" ~/.local/bin/
+cp "$here/beam" ~/.local/bin/rimokon
 swiftc -O -o /tmp/shots "$here/shots.swift"
 /tmp/shots thumbs /tmp/beamshots
 defaults write -g AppleInterfaceStyle Dark   # the screenshots in dark mode
@@ -34,7 +35,28 @@ echo input > /tmp/beamshots/on; sleep 7; remote remote-input
 rm /tmp/beamshots/on /tmp/beamshots/cast; sleep 7; remote remote-cast
 echo elsewhere > /tmp/beamshots/cast; sleep 3; remote remote-cast-elsewhere
 rm /tmp/beamshots/cast
-open beam://cast; sleep 5
+open rimokon://cast; sleep 5
 id=$(wid "Cast"); [[ -n $id ]] && screencapture -x -l"$id" "$out/cast.png"
 screencapture -x "$out/screen.png"
+
+# A home with speakers alone: its remote, and who plays along
+osascript -e 'tell application id "tv.beam.Beam" to quit'; sleep 2
+touch /tmp/beamshots/speakers
+open "$(dirname "$here")/build/Rimokon.app"; sleep 6
+open rimokon://remote; sleep 4
+remote remote-speaker
+osascript <<'END'
+tell application "System Events" to tell (first process whose bundle identifier is "tv.beam.Beam")
+  repeat with part in (entire contents of window "Rimokon remote")
+    try
+      if name of part is "Group" or description of part is "Group" then
+        click part
+        exit repeat
+      end if
+    end try
+  end repeat
+end tell
+END
+sleep 2; remote remote-speaker-group
+rm /tmp/beamshots/speakers
 ls -la "$out"

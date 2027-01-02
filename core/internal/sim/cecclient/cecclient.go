@@ -22,6 +22,8 @@
 //	CEC_STUB_VERSION      libcec's version; default 7.1.1. Before 7.1.1 there's no `gas`
 //	CEC_STUB_VOL_STEP     how far volup and voldown move the audio system's volume; default 2
 //	                      (0: a volume that's stuck)
+//	CEC_STUB_VOL_STEPS    N: the audio system has N steps of its own, and volup and voldown move it one of them;
+//	                      it says its level as 0 to 100, rounded, so that equal steps read 2, 1, 2
 //	CEC_STUB_VOL_GLIDE    1: after volup or voldown, each answer is one point nearer the new volume
 //	CEC_STUB_BUSY_LINES   N: libcec log lines (a busy bus) before each answer; default 0
 //	CEC_STUB_POWER_AFTER  N:STATE: the TV's power is STATE (as CEC_STUB_POWER) once N `pow`
@@ -189,7 +191,8 @@ func Main(argv []string) int {
 		fmt.Println("waiting for input")
 	}
 	tv := &tv{power: power(env("CEC_STUB_POWER", "on")), audio: number("CEC_STUB_AUDIO", 16, 0x7f),
-		self: number("CEC_STUB_SELF", 10, 4), step: number("CEC_STUB_VOL_STEP", 10, 2), gas: hasGas(version)}
+		self: number("CEC_STUB_SELF", 10, 4), step: number("CEC_STUB_VOL_STEP", 10, 2), steps: number("CEC_STUB_VOL_STEPS", 10, 0), gas: hasGas(version)}
+	tv.at = (tv.audio&0x7f*tv.steps + 50) / 100
 	tv.said, tv.glide = tv.audio, env("CEC_STUB_VOL_GLIDE", "") == "1"
 	busy := number("CEC_STUB_BUSY_LINES", 10, 0)
 	for in := bufio.NewReader(os.Stdin); ; {
@@ -269,6 +272,8 @@ type tv struct {
 	audio int // the audio status: bit 7 muted, the rest the volume; 7f for no audio system
 	self  int
 	step  int
+	steps int // the audio system's own, when its level is rounded; at is the one it's on
+	at    int
 	gas   bool
 	glide bool
 	said  int // the audio status it says, which gets to audio a point at a time with glide
@@ -309,8 +314,13 @@ func (tv *tv) do(cmd, arg string) {
 		if cmd == "voldown" {
 			step = -step
 		}
+		level := tv.audio&0x7f + step
+		if tv.steps > 0 {
+			tv.at += step / tv.step
+			level = (tv.at*100 + tv.steps/2) / tv.steps
+		}
 		if system {
-			tv.audio = tv.audio&0x80 | max(0, min(100, tv.audio&0x7f+step))
+			tv.audio = tv.audio&0x80 | max(0, min(100, level))
 		}
 		fmt.Printf("volume %s: %2X\n", strings.TrimPrefix(cmd, "vol"), tv.status())
 	case "mute":

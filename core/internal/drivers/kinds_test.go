@@ -104,8 +104,13 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 }
 
 func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
+	called := map[string]string{}
 	for _, kind := range config.OwnSpeakerKinds {
 		about := device.AboutSpeaker(kind)
+		if other := called[about.Brand]; about.Brand == "" || other != "" {
+			t.Errorf("people would know %s as %q, which is %q too", kind, about.Brand, other)
+		}
+		called[about.Brand] = kind
 		if about.Probe != nil && (about.ProbeMaker == nil || about.ProbeName == "" || about.Port <= 0) {
 			t.Errorf("%s registers an incomplete discovery probe", kind)
 		}
@@ -113,6 +118,19 @@ func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
 		must(t, err)
 		if _, commands := sp.(device.SonosCommander); about.Transport != commands {
 			t.Errorf("%s: Transport %t, and its driver: %t", kind, about.Transport, commands)
+		}
+		_, lists := sp.(device.SoundModeLister)
+		_, says := sp.(device.SoundModeTeller)
+		_, sets := sp.(device.SoundModeSetter)
+		if about.ListsModes != lists || about.SaysMode != says || about.SetsMode != sets {
+			t.Errorf("%s: sound modes listed %t, said %t and set %t, and its driver: %t, %t, %t", kind,
+				about.ListsModes, about.SaysMode, about.SetsMode, lists, says, sets)
+		}
+		if _, groups := sp.(device.SpeakerGrouper); about.Groups != groups {
+			t.Errorf("%s: Groups %t, and its driver: %t", kind, about.Groups, groups)
+		}
+		if about.ValidMode != nil && (about.ValidMode("") || about.ValidMode("no_such_mode")) {
+			t.Errorf("%s takes any sound mode's name", kind)
 		}
 	}
 }

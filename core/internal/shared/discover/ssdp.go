@@ -7,12 +7,12 @@ import (
 	"context"
 	"net/netip"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // What's asked for by SSDP (UPnP discovery): anything that plays video, and four makers' own.
@@ -47,16 +47,16 @@ type heard struct {
 }
 
 var (
-	locationRe = regexp.MustCompile(`(?im)^location:\s*(\S+)`)
-	stRe       = regexp.MustCompile(`(?im)^st:\s*(\S+)`)
-	usnRe      = regexp.MustCompile(`(?im)^usn:\s*(\S+)`)
-	serverRe   = regexp.MustCompile(`(?im)^server:\s*(.+?)\s*$`)
+	locationRe = lazy.Pattern(`(?im)^location:\s*(\S+)`)
+	stRe       = lazy.Pattern(`(?im)^st:\s*(\S+)`)
+	usnRe      = lazy.Pattern(`(?im)^usn:\s*(\S+)`)
+	serverRe   = lazy.Pattern(`(?im)^server:\s*(.+?)\s*$`)
 )
 
 // add notes one answer.
 func (h *heard) add(data []byte) {
 	text := py.DecodeIgnore(data)
-	first := func(re *regexp.Regexp) string {
+	first := func(re *lazy.Regexp) string {
 		if m := re.FindStringSubmatch(text); m != nil {
 			return m[1]
 		}

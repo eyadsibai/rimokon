@@ -9,7 +9,6 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
@@ -110,7 +110,7 @@ func (r *relay) address(n, url string) string {
 	return "http://127.0.0.1:" + strconv.Itoa(r.port) + "/relay/" + r.key + "/" + n + mediaExt(url)
 }
 
-var mediaExtRe = regexp.MustCompile(`^\.[A-Za-z0-9]{1,8}$`)
+var mediaExtRe = lazy.Pattern(`^\.[A-Za-z0-9]{1,8}$`)
 
 // mediaExt is an address's extension (.m3u8, .ts, ...): ffmpeg goes by it to read HLS at all.
 func mediaExt(url string) string {

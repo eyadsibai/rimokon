@@ -22,7 +22,7 @@ _beam_lgtv_cmds="status on off screen vol mute unmute play pause stop ff rew inp
   foreground open youtube ytsearch notify alert shot peek key type gridtype remote pipe cast
   devmode pair host"
 _beam_samsungtv_cmds="status on off vol mute unmute play pause stop ff rew input apps app open
-  youtube key remote cast pair find host"
+  youtube key remote pipe cast pair find host"
 _beam_androidtv_cmds="pair status on off vol mute unmute play pause stop ff rew next prev input
   apps app foreground open youtube ytsearch key type remote pipe cast host adb shot peek playing
   seek close moonlight"
@@ -248,7 +248,7 @@ _beam() {
         *) [[ $_beam_cur == -* ]] && _beam_reply "--save --size --font --color --background --stdin --for --clear --over" ;;
       esac ;;
     vol) ((n == 1)) && _beam_reply "up down" ;;
-    speaker) ((n == 1)) && _beam_reply "power input mode" ;;
+    speaker) if ((n == 1)); then _beam_reply "power input mode group join leave"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == join ]]; then _beam_reply "$(_beam_speakers)"; fi ;;
     app|close|input|key|notify|alert|open|type|gridtype) _beam_tool "$(_beam_tv_tool "$tv")" "$i" ;; # as beam tv <command>
     headless) _beam_tool tv-screen "$i" ;; # beam headless ... is tv-screen headless ...
     devmode) if ((n == 1)); then _beam_reply "renew status fetch set gui install"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == install ]]; then _beam_reply "moonlight"; fi ;;

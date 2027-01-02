@@ -149,12 +149,12 @@ rimokon -s avr vol up
 rimokon -s avr mute
 rimokon -s avr speaker power on
 rimokon -s avr speaker input TV
-rimokon -s avr speaker mode DIRECT
+rimokon -s avr speaker mode direct
 ```
 
 Volume reads show the receiver's real dB level. Absolute writes require the `dB` suffix and half-decibel steps from -79.5dB to +18dB, or `min`. Above 0 dB, type the plus sign explicitly. For example, `vol 5dB` is refused because a missing minus sign could cause a sudden jump in volume. Check whether you mean `vol -5dB` or `vol +5dB`. Both `0dB` and `-0dB` set the reference level.
 
-Choose a suitable level for your speakers. The receiver's own upper limit may be lower. Up and down move half a dB. A reported minimum is printed as `minimum`. Percentage commands and desktop percentage sliders cannot set the receiver's level. JSON status includes `volume: null`, native `volume_db` (numeric dB or null), `volume_minimum`, `power`, `input` and `sound_mode`.
+Choose a suitable level for your speakers. The receiver's own upper limit may be lower. Up and down move half a dB. A reported minimum is printed as `minimum`. A percentage can't set the receiver's level, so the Omarchy panel, the Linux and Mac apps and the phone remote show it in dB, with buttons that step it instead of a slider. JSON status includes `volume: null`, native `volume_db` (numeric dB or null), `volume_minimum`, `power`, `input` and `sound_mode`.
 
 To opt in to linked wake and input selection, use a literal IP address for the receiver. For the TV, use a literal IP address or an explicit CEC adapter and logical address. Ordinary receiver commands also support a hostname, which Rimokon resolves once before selecting its connection. Use the TV's speaker fields and the receiver's own table.
 
@@ -175,6 +175,50 @@ After a successful TV on, Rimokon turns the receiver on if it was in standby and
 
 Some receivers accept only one IP Control client at a time. Close other control apps if Rimokon cannot connect. Rimokon closes its connection after every operation.
 
+### Sound modes
+
+`rimokon speaker mode` lists the sound modes of the speaker linked to the TV, or of the one picked with `-s NAME`, and marks the one that's on with `*`. With a name it sets one.
+
+```sh
+rimokon speaker mode
+rimokon speaker mode night_sound
+rimokon -s avr speaker mode movie
+rimokon speaker mode --json
+```
+
+| Speaker | Its modes |
+|---|---|
+| Sonos home theatre players | `normal`, `night_sound`, `speech_enhancement` and `night_sound_and_speech`. Night sound and speech enhancement are two switches: a mode sets both. Other Sonos players have neither, and Rimokon says so |
+| Yamaha MusicCast | The sound programs the zone lists itself, such as `straight` or `2ch_stereo` |
+| Denon and Marantz with IP Control (`denon-avr`) | The ones in Denon's protocol document, such as `movie`, `direct` or `stereo`. A receiver can't list its own, and yours may not have them all |
+
+Names are in lower case, with underscores. For `movie`, `music`, `game`, `auto`, `standard`, `dolby_digital` and `dts_surround` a receiver picks one of its own modes by what's playing, and Rimokon prints which. After setting a mode, Rimokon asks the speaker for it again, and says so if it isn't the one you asked for. An unknown name changes nothing.
+
+The same line works in a scene, and in an [activity](#activities) with a linked Sonos: stopping the activity puts the old mode back if it's still the one the activity set. Rimokon asks for the mode only when you run this command, or an activity that has it. The `sound_mode` in `rimokon status --json` is only for `denon-avr` receivers, in the receiver's own words.
+
+HEOS speakers have no sound modes in their published protocol, and there's no published way to read or set them on the TVs that Rimokon drives. Tested only with simulated speakers.
+
+### Speakers that play together
+
+Sonos speakers can play the same together, and so can HEOS ones. `rimokon speaker group` lists your other speakers of that kind, and marks the ones that play along with `*`. `join` has a speaker play what another one plays, and `leave` has it play on its own again:
+
+```sh
+rimokon -s den speaker group
+rimokon -s kitchen speaker join den
+rimokon -s kitchen speaker leave
+rimokon -s den speaker group --json
+```
+
+After the second line the kitchen plays what the den plays, along with every speaker that did so already. What the kitchen played before stops, and each speaker keeps its own volume. The command ends once the speakers say that it's so, which can take a few seconds.
+
+If you take out the speaker that leads the group, the one the others joined, Sonos speakers play on without it. A HEOS group ends then, as its protocol has no way to hand it to another speaker.
+
+The list also names speakers in the group that you haven't set up here. A speaker that's off or in another system can't join, and neither can half of a stereo pair: group its other half. In JSON, each of your speakers has `with`, whether it plays along, and `can_join`; `others` has the names of the rest.
+
+The Omarchy panel and the Linux and Mac apps have a **Group** button for a speaker that another one could play along with, and so does the phone remote in a home without a TV. It lists the others: press one to have it join or leave.
+
+Rimokon can't group Yamaha MusicCast speakers, or receivers on IP Control: the protocol documents it follows for them have no groups. Tested only with simulated speakers.
+
 ### Several TVs and speakers
 
 Set up as many TVs and speakers as you have; `rimokon setup` offers to do all the TVs it finds at once. A speaker is set up the same way, even with the TV off (`rimokon setup <speaker ip>` works too): it's saved, and the current TV is offered the link. Commands go to one TV, the current one, and its linked speaker:
@@ -190,7 +234,7 @@ Set up as many TVs and speakers as you have; `rimokon setup` offers to do all th
 | `rimokon -s kitchen vol 20` | Sends one command to another speaker |
 | `rimokon forget bedroom` | Removes a TV, its pairing key and its sleep timer |
 
-A speaker on its own is a complete setup. Use `rimokon -s kitchen vol 20`, `rimokon -s kitchen mute` and `rimokon -s kitchen unmute` without a TV. In a speaker-only home, `rimokon status --json` reports `setup.configured: true`, all configured speakers in `speakers`, and the first configured speaker in `speaker` unless `-s` picks another. Ordinary `rimokon vol`, `rimokon mute` and `rimokon unmute` follow that same first speaker. An explicit `LGTV_HOST` still selects the TV. The `speaker.can_play_pause` flag reports whether native transport commands are available. The Mac app, the Omarchy panel and the Linux remote can each select any configured speaker independently of the TV. With no saved TV and no reachable explicit TV host, they start on the first speaker and hide the TV's controls.
+A speaker on its own is a complete setup. Use `rimokon -s kitchen vol 20`, `rimokon -s kitchen mute` and `rimokon -s kitchen unmute` without a TV. In a speaker-only home, `rimokon status --json` reports `setup.configured: true`, all configured speakers in `speakers`, and the first configured speaker in `speaker` unless `-s` picks another. Ordinary `rimokon vol`, `rimokon mute` and `rimokon unmute` follow that same first speaker. An explicit `LGTV_HOST` still selects the TV. The `speaker.can_play_pause` flag reports whether native transport commands are available, `speaker.kind_name` is what to call its kind, such as `Sonos` or `Denon/Marantz`, `speaker.can_level` says whether it takes a level from 0 to 100, and `speaker.can_group` whether another speaker is set up that it could [play along with](#speakers-that-play-together). The Mac app, the Omarchy panel and the Linux remote can each select any configured speaker independently of the TV. With no saved TV and no reachable explicit TV host, they start on the first speaker and hide the TV's controls.
 
 `rimokon status --all` shows every configured TV and speaker in one table. Linked speakers appear once, alongside stand-alone speakers. Omit the TV name, `-t` and `--speaker` when using `--all`. Rimokon uses the configured addresses regardless of the current selection or command-specific host overrides.
 
@@ -530,6 +574,8 @@ Copy a public **title** link. Run `rimokon shows add family`, then paste the lin
 
 Rimokon can keep the volume down at night. Set the loudest volume for a TV or speaker between two times, and every command, scene and remote of Rimokon's keeps to it: a request for more is refused, with the highest level allowed. You can also give an app the volume it starts with. [How to set them](configuration.md#volume-limits).
 
+On Android TV and HDMI-CEC you may hear a brief dip before a rise during quiet hours. Rimokon measures a step by turning down first. The limit depends on equal, constant steps and reliable readings. If it reaches zero it stays there: set a level once by hand or remove the limit for this device.
+
 
 ### Scenes
 
@@ -577,7 +623,8 @@ rimokon -t =den activity stop
 
 Preview checks the words and named outputs. Startup also checks installed apps,
 available inputs, readable state, limits and startup rules before changing anything.
-Use `app NAME`, `input ID`, absolute `vol N`, `mute`, `unmute`, `wait SECONDS`
+Use `app NAME`, `input ID`, absolute `vol N`, `mute`, `unmute`,
+[`speaker mode NAME`](#sound-modes), `wait SECONDS`
 (up to one minute total) and `off` last. With `tv on` first, the TV is woken
 as the scene itself would wake it, and `wait-tv` right after says how long to wait.
 Audio goes to the named linked speaker by default. Use `tv vol N` or `tv mute`
@@ -783,6 +830,14 @@ An Android TV pipe lists the keys it can hold in the ready line's `hold_keys` ar
 
 `rimokon close netflix` closes an app. If it was on screen and Rimokon opened it (`rimokon app`, `rimokon youtube`, or a link with `rimokon open`) over another app or an HDMI input, the TV goes back to that one, as long as that was in the last 12 hours. That is best effort: if the TV didn't say what was on when the app opened, or won't reopen it, it stays at Home. Otherwise the TV shows its Home screen, as it does when you close an app with the remote. `rimokon close --home netflix` doesn't go back, so the TV stays on Home. Closing an app that runs in the background leaves what's on screen as it is, with or without `--home`. Rimokon keeps what was on before in `~/.local/state/rimokon/lg-previous.json`, readable only by you.
 
+### Sound Share on LG
+
+`Sound Share (Bluetooth speaker)` tells you which screen the TV is showing. A TV waiting for a phone looks the same to Rimokon as one receiving audio. `rimokon tv foreground` and `tv.app` in `rimokon status --json` keep the TV's ID, `com.webos.app.btspeakerapp`. The label and translation key are in `tv.app_name` and `tv.app_builtin`.
+
+Use `rimokon app "Sound Share"` to open the screen on a supported LG, even if the launcher omits it. `rimokon close "Sound Share"` (also `rimokon tv close com.webos.app.btspeakerapp`) checks the screen and asks the TV to close it.
+
+Some LGs refuse with 403. In that case Rimokon can return to HDMI only if a remote still watching that TV saw the input change directly to Sound Share in the last two minutes and the TV still lists that input as connected. With `--home` it never switches inputs. If Rimokon asks you to choose, use `rimokon input` to list the inputs, then pick the one you want. Leaving Sound Share confirms a screen change only. A phone might still be connected or reconnect later.
+
 ### YouTube playback on LG
 
 Use `rimokon youtube <url-or-id>` to play a video. If Rimokon can't reconnect to a running YouTube app, it can stop and reopen the app. If YouTube quits on its own just before that stop, Rimokon goes ahead and opens it again within the original time limit.
@@ -897,6 +952,14 @@ A receiver reports its native dB level without a percentage slider.
 Rimokon casts expose playback and timing, with pause, resume and stop tied
 to the observed movie. Titles, file names, links and device addresses stay
 out of the published state.
+
+**Turning a sleeping TV on.** When a local TV stops answering, its power
+switch stays available as **Off** if the driver supports Wake-on-LAN and
+the TV has a saved wake address. A network fault can look the same as
+sleep. Switch it on to request a wake. Rimokon waits for an actual reading
+before showing **On**. Its other missing readings stay unavailable.
+Without a saved wake address, or on a remote route, silence leaves the
+power switch unavailable too. Polling never sends a wake packet.
 
 Apps are an exact list. Omit `apps` for read-only app status. When a
 different app is open, the selector shows an unknown current app and still
@@ -1050,7 +1113,7 @@ When the TV can play the file as it is, it fetches it from the server itself, so
 
 With YouTube open, tap **Search YouTube** in the playback row to focus the search box. On an LG showing HDMI, tap **Inputs** and pick an input by the name the TV gives it. Rimokon asks for the list when you open it. A change of TV or app closes the picker. If the TV can't identify the app or input, the usual playback keys stay in place.
 
-When you have only a speaker, the phone shows the level and mute controls the speaker reports. With a Sonos, you can also play or pause. A speaker linked to a TV keeps the volume controls while playback stays on the TV. A cast has its own card above the arrows. If it couldn't play, the card says why, with a button to try again, and stays until the next cast starts. In a broadcast it names the TV.
+When you have only a speaker, the phone shows the level and mute controls the speaker reports. With a Sonos, you can also play or pause. **Group** shows who [plays along with it](#speakers-that-play-together), when you've set up another speaker that could. A speaker linked to a TV keeps the volume controls while playback stays on the TV. A cast has its own card above the arrows. If it couldn't play, the card says why, with a button to try again, and stays until the next cast starts. In a broadcast it names the TV.
 
 - Only the link opens it: it carries a key, kept in `~/.local/state/rimokon/web-token` (in `~/.local/state/beam` if you had Beam and haven't [renamed the folders](configuration.md#the-new-name-rimokon)). `rimokon web --new-token` makes a new one and signs every phone out, even while `rimokon web` is already running in another terminal: the running server takes the new key on the next request, and the command prints the new link. Open it and add the page to the home screen again.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
@@ -1069,8 +1132,8 @@ It prints the guest's link, once. `rimokon web --guest-list` shows the links the
 
 The guest gets the arrows, OK and Back, play, pause, stop, rewind and fast-forward, and the volume and mute of that one TV, up to the limit you set. Nothing else: no power, other TVs or speakers, apps, inputs, scenes, typing, search, casting or settings.
 
-- **It ends** at its time, when you end it, when `rimokon web` stops or gets a `--new-token`, and when the TV's settings or pairing change. A page that's still open stops working too.
-- **The limit is for the guest's own presses.** A guest can't unmute a TV that's above it either. You can still turn the TV up yourself, and [quiet hours](configuration.md#volume-limits) count as well. A TV that doesn't say how loud it is can't be turned up by a guest; one that never does can only be turned down, and not muted. An Android TV stops short of the limit, [as it does in quiet hours](configuration.md#volume-limits): the first press up needs 10 to spare.
+- **It ends** at its time, when you end it, when `rimokon web` stops or gets a `--new-token`, and when the TV's settings or pairing change. A page that's still open stops working too. Only a new address for the TV doesn't end it, if its MAC address was in the settings when you made the link.
+- **The limit is for the guest's own presses.** A guest can't unmute a TV that's above it either. You can still turn the TV up yourself, and [quiet hours](configuration.md#volume-limits) count as well. A TV that doesn't say how loud it is can't be turned up by a guest; one that never does can only be turned down, and not muted. An Android TV stops a little below the limit, [as it does in quiet hours](configuration.md#volume-limits).
 - **It's the TV's own sound**, even when a speaker is linked to the TV.
 - **The TV needs an IP address in its settings,** and its pairing. A Google Cast or DLNA TV needs its MAC address there instead, and an Android TV both. `rimokon setup` saves them. A TV over HDMI-CEC can't have a guest.
 - **With the arrows, a guest can go wherever the TV's own menus lead.** Use the TV's own locks for what they shouldn't open.
@@ -1290,6 +1353,9 @@ rimokon sonos <command>        Sonos control: volume [N], relative_volume N, mut
                                playback; with soco-cli installed, any of its commands too
                                state, play, pause, stop and track also work without it, on the
                                whole group through its coordinator
+rimokon speaker mode [<name>]  list a speaker's sound modes, or set one (--json too)
+rimokon speaker group          list who plays along with a speaker (--json too)
+rimokon speaker join <speaker>  play along with another one; rimokon speaker leave ends that
 rimokon vol [N|up|down]        volume: the TV's own, or the speaker linked to it
                                (Sonos, Denon/Marantz HEOS or Yamaha MusicCast)
 rimokon mute | unmute          mute or unmute the TV or linked speaker

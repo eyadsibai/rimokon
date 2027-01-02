@@ -24,6 +24,8 @@ func subscribePipe(tv *TV) error {
 // included, or until leave closes. With wakeOnOpen, a TV whose first power state is a standby
 // is woken, once.
 func (p *pipeState) watch(ctx context.Context, tv *TV, wakeOnOpen bool, leave <-chan struct{}) {
+	var visit soundVisit
+	defer visit.end()
 	for {
 		var msg message
 		select {
@@ -37,6 +39,8 @@ func (p *pipeState) watch(ctx context.Context, tv *TV, wakeOnOpen bool, leave <-
 				return
 			}
 		}
+		// Record a transition before advertising it to a remote.
+		visit.observe(tv, msg)
 		power := p.hear(msg)
 		if power == "" || !wakeOnOpen {
 			continue

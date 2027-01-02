@@ -39,12 +39,13 @@ func read(t *testing.T, path string) string {
 }
 
 type qmlFolder struct {
-	name string
-	path string
+	name    string
+	path    string
+	command string // what its processes run
 }
 
 func folders() []qmlFolder {
-	return []qmlFolder{{"bar", pluginPath()}, {"app", contract.Repo("apps", "linux")}}
+	return []qmlFolder{{"bar", pluginPath(), "rimokon"}, {"app", contract.Repo("apps", "linux"), "beam"}}
 }
 
 func (f qmlFolder) qml(t *testing.T, name string) string {

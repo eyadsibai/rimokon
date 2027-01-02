@@ -60,6 +60,14 @@ case "$*" in
     if [ -e "$HOME/refuse-inputs" ]; then echo "beam: the TV is busy" >&2; exit 1; fi
     if [ -e "$HOME/inputs.json" ]; then cat "$HOME/inputs.json"; exit 0; fi
     echo '[{"id":"HDMI_1","label":"Game Console","connected":true},{"id":"HDMI_2","label":"PC","connected":false}]' ;;
+  "speaker group --json")
+    while [ -e "$HOME/hold-group" ]; do sleep 0.05; done
+    if [ -e "$HOME/refuse-group" ]; then echo "beam: $sp didn't say who plays along" >&2; exit 1; fi
+    cat "$HOME/group-$sp.json" ;;
+  "speaker join ="*|"speaker leave")
+    while [ -e "$HOME/hold-change" ]; do sleep 0.05; done
+    if [ -e "$HOME/refuse-change" ]; then echo "beam: $sp said yes, and it still isn't done" >&2; exit 1; fi
+    if [ -e "$HOME/group-after.json" ]; then cat "$HOME/group-after.json" > "$HOME/group-kitchen.json"; fi ;;
   "move ="*)
     while [ -e "$HOME/hold-move" ]; do sleep 0.05; done
     if [ -e "$HOME/refuse-move" ]; then echo "rimokon: $tv shows HDMI 1, which can't be moved" >&2; exit 1; fi

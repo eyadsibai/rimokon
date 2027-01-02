@@ -44,6 +44,11 @@ struct AppTests {
         ("a TV's mute and volume", muteAndVolumeOfATV),
         ("a TV without a pipe target", muteOfAnotherTV),
         ("a speaker's mute, volume and playback", speakerControls),
+        ("a receiver's own level", receiver),
+        ("a level that nobody said", levelUnsaid),
+        ("a TV that isn't paired", notPaired),
+        ("who plays along with a speaker", playingAlong),
+        ("a group that changes, and a speaker that goes", lateGroup),
         ("choosing a speaker and going back", choosing),
         ("a speaker that's gone", speakerGone),
         ("a speaker and no TV", speakerAlone),
@@ -129,6 +134,147 @@ struct AppTests {
         store.playSpeaker("play")
         try await until("play") { Fake.actions().last == "-s =kitchen sonos play" && settled(store) }
         try check(!Fake.calls().contains { $0.hasPrefix("-t") }, "a TV got a command")
+    }
+
+    /// A receiver's level is in dB: it's shown as said, and goes by steps, as there's none to set.
+    @MainActor
+    static func receiver() async throws {
+        let wanted: [(String?, String)] = [(nil, "-t =living"), ("hall", "-s =hall")]   // linked to the TV, or chosen
+        for (speaker, to) in wanted {
+            Fake.says(tv: Fake.den(volume: 12), speaker: Fake.receiver(db: -34.5))
+            let store = try await opened(speaker: speaker)
+            try check(store.volumeReachable && store.stepVolumeOnly && store.volumeText == "-34.5 dB", "its level is \(store.volumeText)")
+            let brand = store.speakerOutput?.entry.brand ?? store.speakerBrand
+            try check(brand == "Denon/Marantz", "it's called \(brand)")
+            Fake.clear()
+            store.nudgeVolume(5)
+            try await until("a step") { Fake.actions() == [to + " vol up"] && settled(store) }
+            store.toggleMute()
+            try await until("mute") { Fake.actions() == [to + " vol up", to + " mute"] && settled(store) }
+        }
+        Fake.says(tv: Fake.den(volume: 12), speaker: Fake.receiver(db: nil, lowest: true))
+        let store = try await opened()
+        try check(store.volumeText == "Min", "at its lowest it's at \(store.volumeText)")
+    }
+
+    /// Nobody said it, so it isn't 0.
+    @MainActor
+    static func levelUnsaid() async throws {
+        for (tv, speaker) in [(Fake.den(volume: nil), [:]), (Fake.den(volume: 12), Fake.receiver(db: nil))] {
+            Fake.says(tv: tv, speaker: speaker)
+            let store = try await opened()
+            try check(store.volumeReachable && store.volumeText == "—", "the level is \(store.volumeText)")
+            store.setVolume(30)
+            try check(store.volumeText == "30", "the level being set is \(store.volumeText)")
+            try await until("the level") { settled(store) && store.volumeText == "—" }
+        }
+    }
+
+    /// It's said to be that (#884) in the panel, and in the remote's window, whose pipe's own error says less.
+    @MainActor
+    static func notPaired() async throws {
+        Fake.says(tv: Fake.den(volume: nil, paired: false))
+        Fake.pipeFails("lgtv: pairing refused: 403 User denied access")
+        defer { Fake.pipeFails("") }
+        let store = try await opened(polls: false)
+        try check(store.statusLine == "Not paired: run rimokon pair", "the panel says \(store.statusLine)")
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the pipe to fail") { !session.error.isEmpty }
+        try check(session.line(store) == store.statusLine, "the remote says \(session.line(store))")
+        Fake.says(tv: Fake.den(volume: 12))
+        store.refresh()
+        try await until("a TV that's paired") { settled(store) && !store.notPaired }
+        try check(session.line(store) == session.error, "the remote still says \(session.line(store))")
+    }
+
+    /// Asked for by a press, and again after each change, as the speakers have it (#264).
+    @MainActor
+    static func playingAlong() async throws {
+        Fake.says(tv: Fake.den(volume: 12), speaker: Fake.receiver(db: -34.5))
+        let hall = try await opened(speaker: "hall")
+        hall.toggleGroup()
+        try check(!hall.canGroup && !hall.groupWaits && !Fake.calls().contains { $0.contains("speaker group") }, "a speaker without groups is asked for one")
+
+        Fake.answer(volume: 12, speaker: Fake.grouping("kitchen"))
+        Fake.group([("den", true, true), ("guest_room", false, true), ("attic", false, false)], others: ["Bath", "Hall"])
+        let store = try await opened(speaker: "kitchen")
+        try check(store.canGroup && !Fake.calls().contains { $0.contains("speaker group") }, "the group is asked for before anyone pressed")
+        Fake.clear()
+        store.toggleGroup()
+        try await until("who plays along") { store.group != nil }
+        try check(Fake.calls() == ["-s =kitchen speaker group --json"], "it ran \(Fake.calls())")
+        try check(store.group?.mates.map { $0.title + ($0.with ? " along" : "") } == ["Den along", "Guest Room"] && store.group?.others == ["Bath", "Hall"],
+                  "the group is \(String(describing: store.group))")
+
+        // One joins: nothing more can be asked until the speakers say how it went
+        Fake.clear()
+        Fake.hold("change")
+        store.playAlong("guest_room", true)
+        try await until("the change") { Fake.held("change") }
+        try check(store.groupWaits && store.speakerStatusLine == "Adding Guest Room to the group…", "it says \(store.speakerStatusLine)")
+        store.playAlong("den", false)
+        Fake.group([("den", true, true), ("guest_room", true, true)])
+        Fake.letGo("change")
+        try await until("both along") { store.group?.mates.filter(\.with).count == 2 && !store.groupWaits && settled(store) }
+        try check(Fake.actions() == ["-s =guest_room speaker join =kitchen"], "it ran \(Fake.actions())")
+        try check(Fake.calls().contains("-s =kitchen speaker group --json") && store.group?.others == [], "the speakers weren't asked again")
+
+        // The speaker itself leaves, then one that fails: its own words, and what came of it
+        Fake.group([("den", false, true), ("guest_room", false, true)])
+        store.playAlong("kitchen", false)
+        try await until("nobody along") { store.group?.anyone == false && settled(store) }
+        try check(Fake.actions().last == "-s =kitchen speaker leave", "it ran \(Fake.actions())")
+        Fake.changeFails("den said yes, and it still isn't with kitchen")
+        defer { Fake.changeFails("") }
+        Fake.clear()
+        store.playAlong("den", true)
+        try await until("the refusal") { !store.groupWaits && !Fake.actions().isEmpty && settled(store) }
+        try check(store.speakerStatusLine == "den said yes, and it still isn't with kitchen", "it says \(store.speakerStatusLine)")
+        try check(Fake.calls().contains("-s =kitchen speaker group --json") && store.group != nil, "after a failure the speakers aren't asked")
+        store.toggleGroup()
+        try check(store.group == nil, "a second press doesn't close the list")
+
+        Fake.group([("attic", false, false)])
+        store.toggleGroup()
+        try await until("that nobody's there") { !store.groupWaits }
+        try check(store.group == nil && store.speakerStatusLine == "No other speaker is there to play along", "it says \(store.speakerStatusLine)")
+    }
+
+    /// A list that's closed, or another speaker's, isn't shown by a late answer.
+    @MainActor
+    static func lateGroup() async throws {
+        Fake.answer(volume: 12, speaker: Fake.grouping("kitchen"))
+        Fake.group([("den", true, true)])
+        let store = try await opened(speaker: "kitchen")
+        func late(_ what: String, _ goes: () async throws -> Void) async throws {
+            Fake.hold("group")
+            store.toggleGroup()
+            try await until("the speaker to be asked") { Fake.held("group") }
+            try await goes()
+            Fake.letGo("group")
+            try await Task.sleep(nanoseconds: 500_000_000)
+            try check(store.group == nil && !store.groupWaits, what)
+        }
+        try await late("a closed list is back") { store.toggleGroup() }
+        try await late("a speaker that stopped answering has a group") {
+            Fake.answer(volume: 12, speaker: Fake.grouping("kitchen", reachable: false))
+            try await asked(store)
+        }
+        Fake.answer(volume: 12, speaker: Fake.grouping("kitchen"))
+        try await asked(store)
+        Fake.hold("change")
+        store.toggleGroup()
+        try await until("who plays along") { store.group != nil }
+        store.playAlong("den", false)
+        try await until("the change") { Fake.held("change") }
+        store.toggleGroup()
+        Fake.letGo("change")
+        try await until("the change to end") { store.busy.isEmpty && settled(store) }
+        try check(store.group == nil && !store.groupWaits, "a change opened the closed list again")
+        try await late("another device has the speaker's group") { store.selectDevice("tv:living") }
     }
 
     /// Which TV is the current one is only changed by the TV picker (rimokon use).
@@ -278,8 +424,15 @@ struct AppTests {
         Fake.answer(volume: 12, app: "hdmi2", strip: Fake.hdmi)
         try await asked(remote)
         try check(remote.offers("inputs") && !remote.offers("search_youtube"), "an input has no inputs: \(remote.strip)")
+        Fake.answer(volume: 12, app: "com.webos.app.btspeakerapp", strip: Fake.basic,
+                    screenName: "Sound Share (Bluetooth speaker)", builtin: "soundShare")
+        try await asked(remote)
+        let share = Locale.current.language.languageCode?.identifier == "ar"
+            ? "مشاركة الصوت (مكبّر صوت بلوتوث)" : "Sound Share (Bluetooth speaker)"
+        try check(remote.statusLine.contains(share), "missing screen label")
         Fake.answer(volume: 12, app: "netflix", strip: Fake.basic)
         try await asked(remote)
+        try check(!remote.statusLine.contains(share), "the last screen stayed after an app change")
         try check(!remote.offers("inputs") && !remote.offers("search_youtube"), "the keys of what was on before are there")
         Fake.answer(volume: 12, app: "youtube.leanback.v4") // an older rimokon doesn't say
         try await asked(remote)
@@ -1133,7 +1286,7 @@ enum Fake {
         try? FileManager.default.removeItem(atPath: home + "/pipe-says")
         try? FileManager.default.removeItem(atPath: home + "/pipe-names")
         write("pipe-got", "")
-        for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "pipe"] { letGo(what) }
+        for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "pipe", "group", "change"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
         let rows: [[String: Any]] = [["id": "HDMI_1", "label": "Console", "connected": true], ["id": "HDMI_2", "connected": false]]
@@ -1202,9 +1355,23 @@ enum Fake {
     static func pipe() -> pid_t? { pid_t(read("pipe.pid").trimmingCharacters(in: .whitespacesAndNewlines)) }
 
     static func speaker(_ id: String, volume: Int, muted: Bool = false) -> [String: Any] {
-        ["id": id, "kind": "sonos", "host": "speaker", "reachable": true, "volume": volume, "muted": muted,
+        ["id": id, "kind": "sonos", "kind_name": "Sonos", "host": "speaker", "reachable": true, "volume": volume, "muted": muted,
          "playback": "PLAYING", "can_play_pause": true]
     }
+
+    /// A speaker that another one could play along with
+    static func grouping(_ id: String, reachable: Bool = true) -> [String: Any] {
+        speaker(id, volume: 20).merging(["can_group": true, "reachable": reachable]) { $1 }
+    }
+
+    /// Who rimokon speaker group says plays along: the name, whether it does, and whether it could.
+    static func group(_ mates: [(String, Bool, Bool)], others: [String] = []) {
+        let rows: [[String: Any]] = mates.map { ["id": $0.0, "with": $0.1, "can_join": $0.2] }
+        write("group.json", ["speaker": "kitchen", "kind": "sonos", "speakers": rows, "others": others] as [String: Any])
+    }
+
+    /// The next joins and leaves fail, saying this; "": they don't.
+    static func changeFails(_ says: String) { write("change-says", says) }
 
     static func kitchen(volume: Int, muted: Bool = false) -> [String: Any] { speaker("kitchen", volume: volume, muted: muted) }
 
@@ -1212,7 +1379,8 @@ enum Fake {
     /// if any, isn't linked to it.
     static func answer(tv: String = "living", kind: String = "lg", volume: Int, muted: Bool = false,
                        speaker: [String: Any] = [:], schedule: [String: Any] = [:], app: String = "", strip: [String: Any] = [:],
-                       others: [String] = [], endpoint: String = "receiver-a:3001", wake: String = "", withTV: Bool = true) {
+                       screenName: String = "", builtin: String = "", others: [String] = [],
+                       endpoint: String = "receiver-a:3001", wake: String = "", withTV: Bool = true) {
         var set: [String: Any] = ["id": tv, "backend": kind, "reachable": true, "on": true, "power": "Active",
                                   "volume": volume, "muted": muted]
         if kind == "lg" {
@@ -1221,15 +1389,43 @@ enum Fake {
         }
         if !schedule.isEmpty { set["schedule"] = schedule }
         if !app.isEmpty { set["app"] = app }
+        if !screenName.isEmpty { set["app_name"] = screenName; set["app_builtin"] = builtin }
         let tvs: [[String: Any]] = [["id": "living", "kind": kind, "host": "tv", "current": true]]
             + others.map { id -> [String: Any] in ["id": id, "kind": kind, "host": id, "current": false] }
-        let speakers: [[String: Any]] = [["id": "kitchen", "kind": "sonos"]]
+        let speakers: [[String: Any]] = [["id": "kitchen", "kind": "sonos", "kind_name": "Sonos"]]
         var status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": withTV ? set : [:], "speaker": speaker,
                                      "tvs": withTV ? tvs : [], "speakers": speakers, "scenes": [String]()]
         if !strip.isEmpty { status["contextual"] = strip }
         write("status.json", status)
         write("status-code", "0")
     }
+
+    /// The living room's LG, as rimokon status has it.
+    static func den(volume: Int?, paired: Bool = true) -> [String: Any] {
+        var tv: [String: Any] = ["id": "living", "backend": "lg", "reachable": paired, "on": paired, "volume": volume ?? NSNull(),
+                                 "can_level": true, "endpoint": "receiver-a:3001", "wake_target": ""]
+        if !paired { tv["paired"] = false }
+        return tv
+    }
+
+    /// A receiver has no volume from 0 to 100: what it says is in dB, or that it's at its lowest.
+    static func receiver(db: Double?, lowest: Bool = false) -> [String: Any] {
+        ["id": "hall", "kind": "denon-avr", "kind_name": "Denon/Marantz", "host": "receiver", "reachable": true, "volume": NSNull(),
+         "can_level": false, "volume_db": db ?? NSNull(), "volume_minimum": lowest, "muted": false, "playback": "", "can_play_pause": false]
+    }
+
+    /// What rimokon status says from now on, of a TV and its speaker or the chosen one.
+    static func says(tv: [String: Any], speaker: [String: Any] = [:]) {
+        let tvs: [[String: Any]] = [["id": "living", "kind": "lg", "host": "tv", "current": true]]
+        let speakers: [[String: Any]] = [["id": "hall", "kind": "denon-avr", "kind_name": "Denon/Marantz"]]
+        let status: [String: Any] = ["setup": ["configured": true] as [String: Any], "tv": tv, "speaker": speaker,
+                                     "tvs": tvs, "speakers": speakers, "scenes": [String]()]
+        write("status.json", status)
+        write("status-code", "0")
+    }
+
+    /// The pipe ends at once from now on, saying this; "": it's the TV's again.
+    static func pipeFails(_ says: String) { write("pipe-fails", says) }
 
     /// How the next moves go: the exit code, and what's said.
     static func move(_ code: Int, _ says: String) {

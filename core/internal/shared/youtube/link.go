@@ -3,9 +3,10 @@ package youtube
 import (
 	"errors"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // A pasted YouTube link: its video id, or why it has none. Every driver that plays a
@@ -18,9 +19,9 @@ import (
 // The key is matched in any case, as the host is; the id keeps its case.
 const idKey = `(?:[?&][vV]=|[yY][oO][uU][tT][uU]\.[bB][eE]/|/[sS][hH][oO][rR][tT][sS]/|/[eE][mM][bB][eE][dD]/|/[lL][iI][vV][eE]/)`
 
-var idRe = regexp.MustCompile(idKey + `([A-Za-z0-9_-]{11})`)
-var bareRe = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
-var cutRe = regexp.MustCompile(idKey + `([A-Za-z0-9_-]+)`)
+var idRe = lazy.Pattern(idKey + `([A-Za-z0-9_-]{11})`)
+var bareRe = lazy.Pattern(`^[A-Za-z0-9_-]{11}$`)
+var cutRe = lazy.Pattern(idKey + `([A-Za-z0-9_-]+)`)
 
 // VideoID is the video id in a link, or "".
 func VideoID(s string) string {
@@ -56,9 +57,9 @@ func ParseID(s string) (string, error) {
 }
 
 // LinkRe is a link to YouTube at all.
-var LinkRe = regexp.MustCompile(`(?i)^\s*https?://([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)(:[0-9]+)?([/?#]|\s*$)`)
-var listRe = regexp.MustCompile(`[?&]list=`)
-var channelRe = regexp.MustCompile(`(?i)youtube\.com/(@|channel/|c/|user/)`)
+var LinkRe = lazy.Pattern(`(?i)^\s*https?://([a-z0-9-]+\.)*(youtube\.com|youtu\.be|youtube-nocookie\.com)(:[0-9]+)?([/?#]|\s*$)`)
+var listRe = lazy.Pattern(`[?&]list=`)
+var channelRe = lazy.Pattern(`(?i)youtube\.com/(@|channel/|c/|user/)`)
 
 // NoVideoText is what a link with no video says, by NoVideoReason.
 var NoVideoText = map[string]string{
@@ -91,7 +92,7 @@ func NoVideoReason(s string) string {
 // NoVideo is why a link gives no video, never quoting it.
 func NoVideo(s string) string { return NoVideoText[NoVideoReason(s)] }
 
-var ytStartRe = regexp.MustCompile(`^(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s?)?$`)
+var ytStartRe = lazy.Pattern(`^(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+)s?)?$`)
 
 // Start is where a link says to start, in seconds, or 0.
 func Start(s string) int {

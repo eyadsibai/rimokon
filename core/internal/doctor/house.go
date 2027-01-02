@@ -526,7 +526,7 @@ func checkSpeakers(r *Report, speakers []*config.Dict, answered map[address]port
 			continue // checkConfig said what's wrong
 		}
 		if answered[address{host, p}].open {
-			r.add("speaker "+sp.Value("name"), OK, "answers", host+" ("+sp.Value("kind")+")", "")
+			r.add("speaker "+sp.Value("name"), OK, "answers", host+" ("+device.AboutSpeaker(sp.Value("kind")).Name(sp.Value("kind"))+")", "")
 		} else {
 			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer",
 				"check it's on this network; rimokon setup finds a new address")

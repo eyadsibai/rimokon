@@ -9,18 +9,18 @@ import (
 	"net"
 	"net/netip"
 	"os"
-	"regexp"
 	"sort"
 	"syscall"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
-var notHex = regexp.MustCompile(`[^0-9a-fA-F]`)
+var notHex = lazy.Pattern(`[^0-9a-fA-F]`)
 
 // Packet is the magic packet for mac: six 0xff bytes, then the MAC 16 times.
 func Packet(mac string) ([]byte, error) {

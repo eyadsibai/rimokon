@@ -8,12 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
 
@@ -305,8 +305,8 @@ func strOr(d *py.Object, key string) string {
 
 // sidRe and gsessionRe find the link's ids in a bind's answer, as casttube does.
 var (
-	sidRe      = regexp.MustCompile(`"c","(.*?)","`)
-	gsessionRe = regexp.MustCompile(`"S","(.*?)"]`)
+	sidRe      = lazy.Pattern(`"c","(.*?)","`)
+	gsessionRe = lazy.Pattern(`"S","(.*?)"]`)
 )
 
 // castTubeBind is casttube's bind, but for the remote's name (the TV shows it): Beam, where

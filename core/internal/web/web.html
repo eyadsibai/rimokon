@@ -58,6 +58,7 @@ header{display:flex;align-items:center;gap:12px}
 #power:active{background:var(--strong);color:var(--on-strong)}
 .now{background:var(--pad);border-radius:26px;padding:14px 16px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .now .top{display:flex;justify-content:space-between;gap:12px}
+.now .how{font-size:.95rem}
 .now b{font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .now.failed{box-shadow:inset 0 0 0 2px var(--power)}
 .now .why{margin:0;font-size:.95rem;line-height:1.4;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
@@ -93,6 +94,9 @@ header{display:flex;align-items:center;gap:12px}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:-6px -18px;padding:6px 18px}
 .chips::-webkit-scrollbar{display:none}
 .chips button{flex:none;max-width:80vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mates{flex-wrap:wrap}
+#mates button{max-width:100%}
+#others{text-align:start}
 .row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
 .row button{display:grid;place-items:center;min-width:0;padding:0}
 .row button:last-child:nth-child(5){grid-column:1/-1;grid-row:2}
@@ -163,7 +167,7 @@ header{display:flex;align-items:center;gap:12px}
   <p class="sleep" id="next" hidden></p>
 
   <section class="now" id="now" hidden aria-label="Casting">
-    <span class="label" id="now-state">Casting</span>
+    <div class="how"><span class="label" id="now-state">Casting</span><span id="now-more"></span></div>
     <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
     <p class="why" id="now-why" role="status" dir="auto" hidden></p>
     <div class="bar" id="now-bar-box"><i id="now-bar"></i></div>
@@ -215,6 +219,11 @@ header{display:flex;align-items:center;gap:12px}
 
   <section class="row" id="playback" aria-label="Playback on the TV" hidden></section>
   <div id="inputs" class="chips" role="group" aria-label="TV inputs" hidden></div>
+  <section class="group" id="group" aria-labelledby="group-label" hidden>
+    <span class="label" id="group-label" dir="auto"></span>
+    <div class="chips" id="mates"></div>
+    <p class="muted" id="others" dir="auto" hidden></p>
+  </section>
 
   <section class="group" id="apps-card" aria-label="Apps">
     <span class="label">Apps</span>
@@ -416,6 +425,9 @@ function showCast(c, here) {
   $("now").classList.toggle("failed", failed);
   $("now-state").textContent = (failed ? "Couldn't play" : paused ? "Paused" : "Casting") +
     (c.tv && here && c.tv !== here ? " on " + c.tv.replace(/_/g, " ") : "");
+  // Which of the queue it is, and that there are subtitles, in the apps' words
+  const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
+  $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
   $("now-title").textContent = c.title || "";
   const why = c.message || "";
   $("now-why").hidden = !why;
@@ -450,6 +462,7 @@ function showPages(p) {
   $("now").hidden = false;
   $("now").classList.toggle("failed", false);
   $("now-state").textContent = "Presenting";
+  $("now-more").textContent = "";
   $("now-title").textContent = `Page ${p.page} of ${p.pages}`;
   for (const id of ["now-why", "now-time"]) $(id).hidden = true;
   $("now-bar-box").hidden = false;
@@ -501,7 +514,7 @@ let switches = 0;  // another TV picked: an answer about the one before is dropp
 // this exact source carry its stamp. A refresh of the same source keeps them.
 const transport = ["rew", "play", "pause", "ff"];
 const labels = { rew: "Rewind", play: "Play", pause: "Pause", ff: "Fast forward",
-  inputs: "Inputs", search_youtube: "Search YouTube" };
+  inputs: "Inputs", search_youtube: "Search YouTube", group: "Group" };
 
 async function listInputs(source) {
   const asked = switches;
@@ -517,15 +530,44 @@ async function listInputs(source) {
   if (!rows.length) toast("The TV listed no inputs");
 }
 
+// ---- who plays along with the speaker: by the speakers' own word, also after each change
+async function askGroup(source, change = {}) {
+  const chips = [...$("mates").querySelectorAll("button")];
+  for (const b of chips) b.disabled = true;  // a change takes some seconds, and a second tap would undo it
+  const j = await act("group", { source, ...change }, false);
+  for (const b of chips) b.disabled = false;
+  if (source !== state?.contextual?.source) return;
+  if (j) showGroup(source, j.data);
+  else if (Object.keys(change).length) askGroup(source);  // part of it may have been done
+}
+function showGroup(source, { speakers, others }) {
+  const here = plain(state.speaker.id), there = speakers.filter((s) => s.can_join);
+  const chips = there.map((s) => ({ text: plain(s.id), on: s.with, change: { id: s.id, with: !s.with } }));
+  if (others.length || there.some((s) => s.with)) chips.push({ text: `Take ${here} out of the group`, change: { leave: true } });
+  $("group-label").textContent = `Play along with ${here}`;
+  rebuild("mates", chips, (c) => [source, c], (c) => {
+    const b = el("button", { type: "button", dir: "auto", className: c.on ? "on" : "" }, c.text);
+    if (c.on !== undefined) b.setAttribute("aria-pressed", String(c.on));
+    b.addEventListener("click", () => askGroup(source, c.change));
+    return b;
+  });
+  $("others").textContent = `Also playing along: ${others.join(", ")}`;
+  $("others").hidden = !others.length;
+  $("group").hidden = !chips.length;
+  if (!chips.length) toast("No other speaker is there to play along");
+}
+// ---- end of who plays along
+
 function playbackButton(item) {
   const {action, source, enabled} = item, label = labels[action];
   const b = el("button", { type: "button", disabled: !enabled, title: label });
   b.setAttribute("aria-label", label);
-  if (action === "inputs" || action === "search_youtube") {
+  if (["inputs", "search_youtube", "group"].includes(action)) {
     b.textContent = label;
     b.addEventListener("click", () => {
       if (source !== state?.contextual?.source) return;
-      if (action === "inputs") listInputs(source);
+      if (action === "group") askGroup(source);
+      else if (action === "inputs") listInputs(source);
       else $("text").focus();
     });
   } else {
@@ -540,6 +582,12 @@ function playbackButton(item) {
   return b;
 }
 
+// The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
+function levelText(said) {
+  return said.volume != null ? String(said.volume) : said.volume_minimum ? "Min" :
+    said.volume_db != null ? `${said.volume_db.toFixed(1)} dB` : "–";
+}
+
 function render(s) {
   if (s.superseded && state) return;
   // An overlapping read can update the level without replacing the buttons
@@ -550,7 +598,7 @@ function render(s) {
   const strip = s.contextual || {}, old = state?.contextual;
   if (old && old.instance === strip.instance && strip.sequence && strip.sequence < old.sequence) return;
   if (old?.source !== strip.source) {
-    $("inputs").hidden = true;
+    $("inputs").hidden = $("group").hidden = true;
     delete built.inputs;
   }
   state = s;
@@ -559,8 +607,10 @@ function render(s) {
   $("power").hidden = $("ring").hidden = speaker;
   $("tv-name").textContent = (speaker ? sonos.id : tv.id || "TV").replace(/_/g, " ");
   const on = !!tv.on;
+  const onScreen = tv.app_builtin === "soundShare" && globalThis.navigator?.language?.split("-")[0] === "ar"
+    ? "مشاركة الصوت (مكبّر صوت بلوتوث)" : tv.app_name || tv.app;
   const details = tv.paired === false ? "Not paired: run rimokon pair" : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
-    on ? ["On", tv.app_name || tv.app].filter(Boolean).join(" · ") : "Off";
+    on ? ["On", onScreen].filter(Boolean).join(" · ") : "Off";
   const audioState = sonos.reachable ? "Speaker" : "Not answering";
   $("tv-state").textContent = s.error || (speaker ? audioState : details);
   $("power").setAttribute("aria-label", on ? "Turn off" : "Turn on");
@@ -582,9 +632,9 @@ function render(s) {
 
   // Volume: the speaker linked to the TV, else the TV's own
   const useSonos = speaker || sonos.host && sonos.reachable;
-  const v = useSonos ? sonos.volume : tv.volume, muted = useSonos ? sonos.muted : tv.muted;
+  const level = levelText(useSonos ? sonos : tv), muted = useSonos ? sonos.muted : tv.muted;
   $("vol-label").textContent = useSonos ? (sonos.id || "Speaker").replace(/_/g, " ") : "TV volume";
-  $("vol").textContent = v == null ? "–" : String(v);
+  $("vol").textContent = level;
   $("mute").setAttribute("aria-pressed", String(!!muted));
   $("mute").classList.toggle("on", !!muted);
 
@@ -593,7 +643,7 @@ function render(s) {
   $("mute").hidden = speaker && !has("mute") && !has("unmute");
   // A phone opened during a scene can read the level before the speaker
   // buttons have a destination. A press must never follow the default.
-  const readOnly = speaker && !strip.source && v != null;
+  const readOnly = speaker && !strip.source && level !== "–";
   $("volume-row").hidden = speaker && !readOnly && !has("volume_up") && !has("volume_down");
   for (const b of $("volume-row").querySelectorAll("[data-vol]")) b.disabled = readOnly;
   $("audio").hidden = $("volume-row").hidden && $("mute").hidden;
@@ -632,7 +682,7 @@ function render(s) {
   // just the transport actions its driver and status actually provide.
   const items = speaker ? [] : transport.map(action => ({ action, enabled: true }));
   for (const c of controls) {
-    if (speaker ? ["play", "pause"].includes(c.action) : ["inputs", "search_youtube"].includes(c.action)) {
+    if (speaker ? ["play", "pause", "group"].includes(c.action) : ["inputs", "search_youtube"].includes(c.action)) {
       items.push({ ...c, source: strip.source });
     }
   }
@@ -650,7 +700,7 @@ function render(s) {
 // The demo stays offline: no search, and its TV takes one only while YouTube is open on it
 function showDemo(s) {
   $("do-search").hidden = true;
-  canTvSearch = canTvSearch && strip.mode === "youtube";
+  canTvSearch = canTvSearch && s.contextual?.mode === "youtube";
   syncTextButtons();
   const d = s.demo_state || {};
   $("demo-state").textContent = `TV ${d.tv_volume ?? "–"} · Speaker ${d.speaker_volume ?? "–"} · ${d.app || ""} · ${d.cast_state || "Idle"} ${clock(d.cast_position || 0)}`;

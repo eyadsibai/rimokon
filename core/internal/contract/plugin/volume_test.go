@@ -154,10 +154,10 @@ target = "den"; tv.id = "bedroom"; queueBarVolume(37,false); send(); check(calls
 tv.id = "den"; applyBarVolume("bedroom",40,true); check(tv.volume === 10 && !tv.muted, "bar ignores different room");
 canControlTV = false; applyBarVolume("den",40,true); check(tv.volume === 10, "speaker-only bar ignores notice");
 canControlTV = true; applyBarVolume("den",40,true); check(tv.volume === 40 && tv.muted, "matching room follows TV");
-volumeProcess.running = true; volumeProcess.command = ["beam","-t","=den","unmute"]; _muted = 0;
+volumeProcess.running = true; volumeProcess.command = ["rimokon","-t","=den","unmute"]; _muted = 0;
 applyBarVolume("den",41,true); check(tv.volume === 41 && tv.muted && !barMuted(), "pending local unmute wins while recording observation");
-volumeProcess.command = ["beam","-t","=bedroom","unmute"]; _muted = -1; applyBarVolume("den",42,true); check(barMuted(), "other room mute cannot hold this room");
-volumeProcess.command = ["beam","-t","=den","vol","30"]; _pendingVolume = {target:"den",args:["mute"]}; _muted = 1;
+volumeProcess.command = ["rimokon","-t","=bedroom","unmute"]; _muted = -1; applyBarVolume("den",42,true); check(barMuted(), "other room mute cannot hold this room");
+volumeProcess.command = ["rimokon","-t","=den","vol","30"]; _pendingVolume = {target:"den",args:["mute"]}; _muted = 1;
 applyBarVolume("den",43,false); check(barMuted() && !tv.muted, "queued local mute wins");
 _pendingVolume = {target:"bedroom",args:["mute"]}; _muted = -1; applyBarVolume("den",44,false); check(!barMuted(), "queued mute for a different room does not hold");
 applyBarVolume("den",101,true); check(tv.volume === 44, "invalid volume refused");

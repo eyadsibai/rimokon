@@ -101,15 +101,26 @@ type SpeakerFactory func(SpeakerConfig) (Speaker, error)
 
 // SpeakerKind is what Rimokon knows of a kind of speaker without opening one, as Kind is of a TV.
 type SpeakerKind struct {
+	// Label is what to call one in a sentence: "HEOS speaker".
+	Label string
+	// Brand is its name on a button or in a list, the same in every language: "HEOS".
+	Brand string
 	// ControlOnly: a receiver's control socket does not make it a media
 	// destination even when another service advertises playback there.
 	ControlOnly bool
 	// Probe recognises a receiver by a read-only query. Only try an address
 	// named by the user or a sender whose description matches ProbeMaker.
-	ProbeMaker            func(lowercaseMaker string) bool
-	ProbeName             string // fallback label for explicit setup with no description
-	Probe                 func(context.Context, netip.Addr, int) bool
-	ValidInput, ValidMode func(string) bool
+	ProbeMaker func(lowercaseMaker string) bool
+	ProbeName  string // fallback label for explicit setup with no description
+	Probe      func(context.Context, netip.Addr, int) bool
+	ValidInput func(string) bool
+	// ListsModes, SaysMode and SetsMode: its driver is a SoundModeLister, SoundModeTeller and
+	// SoundModeSetter. ValidMode says whether a mode is one of the kind's, where that's known
+	// without asking the speaker.
+	ListsModes, SaysMode, SetsMode bool
+	ValidMode                      func(name string) bool
+	// Groups: its driver is a SpeakerGrouper.
+	Groups bool
 	// NativeDB marks receivers whose master level is not a percentage.
 	NativeDB bool
 	New      SpeakerFactory
@@ -142,6 +153,14 @@ func AboutSpeaker(kind string) SpeakerKind {
 		notLinked(kind, config.OwnSpeakerKinds)
 	}
 	return k
+}
+
+// Name is the kind's Label, or the kind itself for one that gives none.
+func (k SpeakerKind) Name(kind string) string {
+	if k.Label != "" {
+		return k.Label
+	}
+	return kind + " speaker"
 }
 
 // HasSpeaker says whether kind of speaker has a driver.

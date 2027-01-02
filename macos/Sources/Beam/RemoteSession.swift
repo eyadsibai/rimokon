@@ -38,6 +38,12 @@ final class RemoteSession: ObservableObject {
     @Published var keyError = ""
     private var keyErrorClear: Timer?
     @Published var error = ""
+    /// What the remote's window says under the TV's name: that it isn't paired (#884) before the pipe's own
+    /// error, which says less
+    func line(_ store: Store) -> String {
+        if store.notPaired && !connected { return store.statusLine }
+        return !error.isEmpty ? error : !keyError.isEmpty ? keyError : connected ? store.statusLine : "Connecting…"
+    }
     @Published var playingTitle = ""
     /// "pointer": the touchpad moves the TV's pointer (LG). "dpad": a TV without one (Android
     /// TV), where `beam tv pipe` turns swipes into arrow keys, a click into OK, scrolling into rows.

@@ -68,6 +68,7 @@ type guestPass struct {
 	expires time.Time
 	most    int // the loudest it may make the TV
 	target  guestTarget
+	learned string // the MAC address of a TV that had none saved then; guestBook.mu is for it
 	ctx     context.Context
 	end     context.CancelFunc
 	turn    chan struct{} // its presses go one at a time
@@ -195,14 +196,20 @@ func randomBytes(size int) []byte {
 // guestTarget is a TV as a pass was made for it.
 type guestTarget struct {
 	device.Config
-	digest [32]byte // of its settings and its pairing, but for the MAC address
+	digest [32]byte // of its settings and its pairing, but for what Rimokon learns by itself (see still)
 	mac    string
 }
 
-// still says whether now is the TV that the pass was made for. A MAC address that Rimokon has learned
-// since is no change.
+// still says whether now is the TV that the pass was made for. With its MAC address known then, it may
+// have another address since. One without is only known by its address.
 func (t guestTarget) still(now guestTarget) bool {
-	return t.digest == now.digest && (t.mac == "" || t.mac == now.mac)
+	if t.digest != now.digest {
+		return false
+	}
+	if t.mac == "" {
+		return t.Host == now.Host
+	}
+	return t.mac == now.mac
 }
 
 // targetOf is the TV with exactly this name in the settings, read anew each time. It's an error when a
@@ -240,9 +247,9 @@ func targetOf(name string) (t guestTarget, err error) {
 	if about.Key == "" && t.mac == "" { // its pairing, if any, is good for other TVs too
 		return t, errors.New("a guest link needs the TV's MAC address in its settings, to know the TV by; rimokon setup saves it")
 	}
-	settings := map[string]string{"": strings.Join([]string{kind, host}, " ")}
+	settings := map[string]string{"": kind}
 	for field, value := range t.Fields {
-		if field != "mac" {
+		if field != "host" && field != "mac" && field != "adbport" { // its adb is found at another port after a restart
 			settings[field] = value
 		}
 	}
@@ -286,23 +293,40 @@ var (
 // good is nil while a pass may be used: it hasn't ended, and its TV is as it was. One whose TV has
 // changed is over for good (errOver). Settings that can't be read may only be being saved.
 func (s *Server) good(p *guestPass) error {
+	_, err := s.goodTV(p)
+	return err
+}
+
+// goodTV is good, and the TV as it's in the settings now: it may have another address.
+func (s *Server) goodTV(p *guestPass) (guestTarget, error) {
 	s.guests.mu.Lock()
 	s.guests.check(s.ownerKey)
 	s.guests.mu.Unlock()
 	if p.ctx.Err() != nil {
-		return errOver
+		return guestTarget{}, errOver
 	}
 	now, err := targetOf(p.tv)
 	if err == errUnreadable {
-		return err
+		return now, err
 	}
-	if err != nil || !p.target.still(now) {
+	if err != nil || !p.target.still(now) || !s.guests.learn(p, now.mac) {
 		p.end()
 	}
 	if p.ctx.Err() != nil {
-		return errOver
+		return now, errOver
 	}
-	return nil
+	return now, nil
+}
+
+// learn keeps the first MAC address saved for a pass's TV that had none: false when it's another one
+// now. It only tells another TV. To follow the TV by it would be to trust whatever was at the address.
+func (g *guestBook) learn(p *guestPass, mac string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if p.learned == "" && p.target.mac == "" {
+		p.learned = mac
+	}
+	return p.learned == "" || p.learned == mac
 }
 
 func (q *request) refuseGuest(why error) {
@@ -604,16 +628,20 @@ func (g *guestSeen) shown() object {
 // guestTV connects to the pass's TV, and to no other: at the address in its settings, with the pairing
 // there is. It never has the TV ask for a new one.
 func (s *Server) guestTV(ctx context.Context, p *guestPass) (device.Session, error) {
-	if s.connect != nil {
-		return s.connect(ctx, p.target.Config)
-	}
-	drv, err := device.Open(p.target.Config)
+	now, err := s.goodTV(p)
 	if err != nil {
 		return nil, err
 	}
-	about := device.About(p.target.Kind)
+	if s.connect != nil {
+		return s.connect(ctx, now.Config)
+	}
+	drv, err := device.Open(now.Config)
+	if err != nil {
+		return nil, err
+	}
+	about := device.About(now.Kind)
 	if about.Key == "" { // any TV would do for its driver
-		if id, ok := drv.(device.Identifier); ok && config.NormMAC(id.Identity(ctx)) != p.target.mac {
+		if id, ok := drv.(device.Identifier); ok && config.NormMAC(id.Identity(ctx)) != now.mac {
 			return nil, errAnotherTV
 		}
 	}
@@ -625,10 +653,10 @@ func (s *Server) guestTV(ctx context.Context, p *guestPass) (device.Session, err
 		return nil, err
 	}
 	if _, ok := drv.(device.Identifier); about.Key == "" && !ok {
-		if p.target.mac != config.NormMAC(neighbour(p.target.Host)) {
+		if now.mac != config.NormMAC(neighbour(now.Host)) {
 			tv.Volume(ctx) // one without a connection of its own is in the neighbour table once it's asked
 		}
-		if p.target.mac != config.NormMAC(neighbour(p.target.Host)) {
+		if now.mac != config.NormMAC(neighbour(now.Host)) {
 			tv.Close()
 			return nil, errAnotherTV
 		}

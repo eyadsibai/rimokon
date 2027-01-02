@@ -350,7 +350,7 @@ func TestUnsupported_WhatSamsungCant(t *testing.T) {
 		what string
 		args []string
 	}{
-		{"show a message", []string{"notify", "hi"}}, {"show a message", []string{"notify"}}, {"run a pipe", []string{"pipe"}},
+		{"show a message", []string{"notify", "hi"}}, {"show a message", []string{"notify"}},
 		{"close an app", []string{"close", "netflix"}}, {"close an app", []string{"close"}}, {"type", []string{"type", "hello"}},
 		{"type", []string{"type"}}, {"type on an app's letter grid", []string{"gridtype", "hello"}},
 		{"take a screenshot", []string{"shot"}}, {"take a screenshot", []string{"shot", "x.txt"}}, {"take a screenshot", []string{"peek"}},
@@ -361,14 +361,6 @@ func TestUnsupported_WhatSamsungCant(t *testing.T) {
 			h.Beam(append([]string{"tv"}, c.args...)...).Want(2, "", cant(c.what))
 		}
 	}
-	h.wantUntouched()
-}
-
-func TestUnsupported_PipeWithASpeaker(t *testing.T) {
-	// The same with a speaker linked: it isn't handed back to the bash beam for that
-	h := newTV(t)
-	h.speaker()
-	h.Beam("pipe").Want(2, "", cant("run a pipe"))
 	h.wantUntouched()
 }
 

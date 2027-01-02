@@ -5,13 +5,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-// ownCommand is "help" or "menu" for beam's commands that need no TV of Go's, after the
-// settings are read: beam help (beam alone, -h, --help too) and beam menu; "" for any other.
+// ownCommand is "help" or "menu" for the commands that need no TV of Go's, after the settings are
+// read: rimokon help (rimokon alone, -h, --help too) and rimokon menu; "" for any other.
 func ownCommand(words []string) string {
 	if len(words) == 0 {
 		return "help"
@@ -25,55 +26,47 @@ func ownCommand(words []string) string {
 	return ""
 }
 
-// The Omarchy menu: beam menu [install|remove|print] puts the TV's rows into the menu's
+// The Omarchy menu: rimokon menu [install|remove|print] puts the TV's rows into the menu's
 // extensions file (or takes them out), between two markers, before the file's last line
 // that ends with a closing brace; print says them.
 const (
-	menuBegin    = "  // >>> beam-tv — managed by `beam menu`, do not edit between the markers"
-	menuEnd      = "  // <<< beam-tv"
-	oldMenuBegin = "// >>> omarchy-tv-remote" // before the rename
-	oldMenuEnd   = "// <<< omarchy-tv-remote"
+	menuBegin = "  // >>> rimokon — managed by `rimokon menu`, do not edit between the markers"
+	menuEnd   = "  // <<< rimokon"
+	// What v0.13 wrote: its rows run the command by its old name, so they'd do nothing any more
+	oldMenuBegin = "// >>> beam-tv"
+	oldMenuEnd   = "// <<< beam-tv"
 )
 
 // menuRow is one of the menu's entries; the fields left "" aren't in its JSON.
 type menuRow struct{ key, icon, label, description, when, checked, action string }
 
 func menuRows() []menuRow {
-	const (
-		plugin       = "[[ -f $HOME/.config/omarchy/plugins/eyad.rimokon/manifest.json || -f $HOME/.config/omarchy/plugins/eyad.beam/manifest.json ]]"
-		pluginAction = `id=$(beam --widget-status id 2>/dev/null) || id=eyad.beam; omarchy-shell "$id" `
-		term         = "omarchy-launch-floating-terminal-with-presentation"
-	)
+	const term = "omarchy-launch-floating-terminal-with-presentation"
 	quiet := func(cmd string) string { // a command that says only how it failed, in a notification
 		return `out=$(` + cmd + ` 2>&1) || notify-send -u critical TV "$(tail -n1 <<<"$out")"`
 	}
-	screen := func(active string) string {
-		// Older Beam binaries ignore --active and print ordinary status with
-		// exit 0. Require the quiet successful predicate before showing a row.
-		return `out=$(beam screen status ` + active + ` 2>&1) && [ -z "$out" ]`
-	}
 	return []menuRow{
 		{key: "tv", icon: "󰔂", label: "TV", description: "Living-room TV, casting and the TV as a screen",
-			when: "command -v beam >/dev/null"},
-		{key: "tv.remote", icon: "󰑔", label: "Remote", when: plugin, action: pluginAction + "remote"},
-		{key: "tv.cast", icon: "󰐊", label: "Cast a Video", when: plugin, action: pluginAction + "caster"},
-		{key: "tv.on", icon: "󰐥", label: "Turn TV On", action: quiet("beam tv on")},
-		{key: "tv.off", icon: "󰤂", label: "Turn TV Off", action: quiet("beam tv off")},
+			when: "command -v rimokon >/dev/null"},
+		{key: "tv.remote", icon: "󰑔", label: "Remote", when: "rimokon remote --window --check", action: quiet("rimokon remote --window")},
+		{key: "tv.cast", icon: "󰐊", label: "Cast a Video", when: "rimokon cast --window --check", action: quiet("rimokon cast --window")},
+		{key: "tv.on", icon: "󰐥", label: "Turn TV On", action: quiet("rimokon tv on")},
+		{key: "tv.off", icon: "󰤂", label: "Turn TV Off", action: quiet("rimokon tv off")},
 		{key: "tv.screen", icon: "󰍹", label: "TV as a Screen", when: "command -v sunshine >/dev/null"},
 		{key: "tv.screen.extend", icon: "󰍹", label: "Extend to the TV", description: "The TV becomes an extra monitor",
-			checked: screen("--active=extend"), action: quiet("beam screen extend")},
+			checked: "rimokon screen status --active=extend", action: quiet("rimokon screen extend")},
 		{key: "tv.screen.mirror", icon: "󰍺", label: "Mirror to the TV", description: "The TV shows this screen",
-			checked: screen("--active=mirror"), action: quiet("beam screen mirror")},
-		{key: "tv.screen.off", icon: "󰶐", label: "Stop", when: screen("--active"),
-			action: quiet("beam screen off")},
+			checked: "rimokon screen status --active=mirror", action: quiet("rimokon screen mirror")},
+		{key: "tv.screen.off", icon: "󰶐", label: "Stop", when: "rimokon screen status --active",
+			action: quiet("rimokon screen off")},
 		{key: "tv.setup", icon: "󰐲", label: "Set Up a TV", description: "Find the TVs on this network and pair one",
-			action: term + " beam setup"},
+			action: term + " rimokon setup"},
 		{key: "tv.devmode", icon: "󰅩", label: "LG Developer Mode", description: "Hours left before sideloaded apps stop",
-			when:   `compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/beam/keys/*.lg-devmode-token" >/dev/null`,
-			action: term + " beam devmode status"},
+			when:   `compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/rimokon/keys/*.lg-devmode-token" >/dev/null || compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/beam/keys/*.lg-devmode-token" >/dev/null`,
+			action: term + " rimokon devmode status"},
 		{key: "tv.firewall", icon: "󰒃", label: "Let the TV Through the Firewall",
 			description: "Casting needs the TV to reach this machine", when: "systemctl is-active -q ufw",
-			action: term + " beam firewall"},
+			action: term + " rimokon firewall"},
 	}
 }
 
@@ -105,7 +98,7 @@ func menuFile() string {
 	return filepath.Join(home, ".config", "omarchy", "extensions", "omarchy-menu.jsonc")
 }
 
-// menu is beam menu [install|remove|print]: what follows the action is never looked at.
+// menu is rimokon menu [install|remove|print]: what follows the action is never looked at.
 func (b *beam) menu(args []string) int {
 	action := "install" // also for an empty word, as bash's ${1:-install}
 	if len(args) > 0 && args[0] != "" {
@@ -152,7 +145,7 @@ type menuRefused string
 func (m menuRefused) Error() string { return string(m) }
 
 // endsWithBrace is a line that ends with a closing brace (and blanks after it).
-var endsWithBrace = regexp.MustCompile(`}[ \t\v\f\r]*$`)
+var endsWithBrace = lazy.Pattern(`}[ \t\v\f\r]*$`)
 
 // writeMenu writes the menu file without the TV's rows, and with them before its last line
 // that ends with a brace when install. A link stays one: what it points at is written, in one
@@ -211,8 +204,8 @@ func writeMenu(file string, install bool) error {
 	return os.Rename(tmp.Name(), target)
 }
 
-// strippedMenu is the file's lines without the TV's rows (between the markers, the old
-// ones' too) and without the empty lines at its end.
+// strippedMenu is the file's lines without the TV's rows (between the markers, v0.13's too) and
+// without the empty lines at its end.
 func strippedMenu(text string) []string {
 	var kept []string
 	skip := false

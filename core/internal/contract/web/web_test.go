@@ -279,6 +279,15 @@ func (w *remote) standIn() {
 	must(w.t, os.Rename(w.Path("install/bin/.beam-web"), w.Path(launcher)))
 }
 
+// ownPrograms has the home's cast and tv-screen be Rimokon again, which newRemote forbids.
+func (w *remote) ownPrograms() {
+	w.t.Helper()
+	for _, name := range []string{"cast", "tv-screen"} {
+		must(w.t, os.Remove(w.Path("bin", name)))
+		must(w.t, os.Symlink(w.Path("install/bin", name), w.Path("bin", name)))
+	}
+}
+
 func (w *remote) restore() {
 	w.t.Helper()
 	must(w.t, os.Link(w.Path("install/bin/.saved-beam"), w.Path("install/bin/.beam-web")))

@@ -20,7 +20,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -30,6 +29,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -408,7 +408,7 @@ func (s *Screen) settings() Options {
 
 func (s *Screen) running(ctx context.Context) bool { return s.Units.Active(ctx, unit) }
 
-var logLine = regexp.MustCompile(`(?m)^log_path = (.*)\n`)
+var logLine = lazy.Pattern(`(?m)^log_path = (.*)\n`)
 
 // connected says whether Moonlight is: Sunshine starts a new log each run, and its last
 // CLIENT line says so.

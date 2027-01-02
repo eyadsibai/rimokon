@@ -324,6 +324,13 @@ type Recaller interface {
 	Reopen(ctx context.Context, id string) error
 }
 
+// SystemScreens knows about screens missing from the launcher. The driver
+// confirms their exit instead of reopening an app from navigation history.
+type SystemScreens interface {
+	SystemScreen(query string) (App, bool)
+	LeaveScreen(ctx context.Context, screen App, home bool) (string, error)
+}
+
 // AppResolver is a Session that finds the app the user's words name its own way (Samsung:
 // the TV's list, then the known apps' IDs the TV says it has, then the words as an ID),
 // rather than beam's match on the Apps list. words are as given, at least one of them not

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -36,7 +36,7 @@ type answer struct {
 }
 
 var actions = map[string]func(*Beam, object) (answer, error){
-	"inputs": (*Beam).inputs,
+	"inputs": (*Beam).inputs, "group": (*Beam).group,
 	"status": func(b *Beam, _ object) (answer, error) { return answer{ok: true, data: b.status()}, nil },
 	"power":  (*Beam).power, "sleep": (*Beam).sleep, "key": (*Beam).key, "media": (*Beam).media,
 	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
@@ -68,8 +68,8 @@ var (
 	mediaCmds = []string{"play", "pause", "stop", "ff", "rew"}
 	castCmds  = []string{"pause", "resume", "toggle", "next", "prev", "stop", "resync"}
 
-	nameRe      = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
-	youtubeLink = regexp.MustCompile(`(?i)^https?://([\w-]+\.)*(youtube\.com|youtu\.be)/`)
+	nameRe      = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$`)
+	youtubeLink = lazy.Pattern(`(?i)^https?://([\w-]+\.)*(youtube\.com|youtu\.be)/`)
 )
 
 const (

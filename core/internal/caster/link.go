@@ -6,19 +6,19 @@ import (
 	"fmt"
 	"net/http"
 	"net/netip"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 )
 
 var (
-	urlRe = regexp.MustCompile(`(?i)^https?://`)
+	urlRe = lazy.Pattern(`(?i)^https?://`)
 	// anyLinkRe is a web address in an error, which may quote the link it was given
-	anyLinkRe      = regexp.MustCompile(`(?i)\b[a-z][a-z0-9+.-]*://\S+`)
-	cookieHeaderRe = regexp.MustCompile(`(?i)\bcookie(?:s|2)?\s*[:=].*`)
+	anyLinkRe      = lazy.Pattern(`(?i)\b[a-z][a-z0-9+.-]*://\S+`)
+	cookieHeaderRe = lazy.Pattern(`(?i)\bcookie(?:s|2)?\s*[:=].*`)
 )
 
 // IsURL says whether s is a link rather than a file. One with a line break in it is neither: it

@@ -107,18 +107,21 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	// and unmute with a speaker (one with an address: without, they're the TV's)
 	if r.op == opReceiver {
 		b.exportFor(r)
-		return b.receiverCommand(ctx, r.rest, r.speaker.picked)
+		return b.receiverCommand(ctx, r.rest, r.kind, r.speaker.picked)
 	}
 	if r.speaker.noAddress(r.line) {
-		name := r.speaker.picked.Value("name")
 		b.logErr = "selected speaker has no address"
-		return b.die(fmt.Sprintf("speaker '%s' has no address; set host in its [speaker.%s] table", name, name))
+		return b.die(hasNoAddress(r.speaker.picked.Value("name")))
 	}
 	if cfg, has := speakerOf(r.speaker.picked); speakerOperation(r.op, has) {
 		b.exportFor(r)
 		return b.onSpeaker(ctx, r, cfg)
 	}
 	return b.onTV(ctx, r)
+}
+
+func hasNoAddress(speaker string) string {
+	return fmt.Sprintf("speaker '%s' has no address; set host in its [speaker.%s] table", speaker, speaker)
 }
 
 // onSpeaker does the speaker's command, at cfg.

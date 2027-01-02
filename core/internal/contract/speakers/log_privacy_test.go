@@ -90,7 +90,7 @@ func TestLog_BrokenSpeakerRepliesStayOut(t *testing.T) {
 	}
 }
 
-func wantSpeakerFailureLog(t *testing.T, h *home, verb, component, said string) {
+func wantSpeakerFailureLog(t *testing.T, h *home, verb, said string) {
 	t.Helper()
 	text := privateLog(t, h)
 	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
@@ -100,7 +100,7 @@ func wantSpeakerFailureLog(t *testing.T, h *home, verb, component, said string) 
 	if !regexp.MustCompile(` beam-core ERROR \[\d+\] ` + regexp.QuoteMeta(verb) + `: exit 1 in .*: ` + regexp.QuoteMeta(said) + ` \(its message is on stderr\)$`).MatchString(lines[len(lines)-1]) {
 		t.Error("unexpected command failure log")
 	}
-	if !regexp.MustCompile(` ` + regexp.QuoteMeta(component) + ` DEBUG \[\d+\] failed: ` + regexp.QuoteMeta(said) + ` `).MatchString(lines[len(lines)-2]) {
+	if !regexp.MustCompile(` speaker DEBUG \[\d+\] failed: ` + regexp.QuoteMeta(said) + ` `).MatchString(lines[len(lines)-2]) {
 		t.Error("unexpected driver failure log")
 	}
 }
@@ -113,7 +113,7 @@ func TestLog_SonosFailureReasons(t *testing.T) {
 		if r.Code != 1 {
 			t.Errorf("%s: exit %d, want 1", c.verb, r.Code)
 		}
-		wantSpeakerFailureLog(t, h, c.verb, "sonos", c.said)
+		wantSpeakerFailureLog(t, h, c.verb, c.said)
 	}
 	privateLog(t, h, "nonsense", "owned")
 }
@@ -130,7 +130,7 @@ func TestLog_OtherSpeakerFailureReasons(t *testing.T) {
 		if r.Code != 1 || strings.Contains(r.Err, "secret") {
 			t.Errorf("%v: exit %d, unexpected diagnostic", c.args, r.Code)
 		}
-		wantSpeakerFailureLog(t, h, c.args[len(c.args)-1], "speaker", c.said)
+		wantSpeakerFailureLog(t, h, c.args[len(c.args)-1], c.said)
 	}
 	privateLog(t, h, privateWord, "refusal", "secret")
 }

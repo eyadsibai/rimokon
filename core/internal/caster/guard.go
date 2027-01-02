@@ -15,7 +15,6 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -24,6 +23,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
@@ -463,7 +463,7 @@ var (
 
 // notForFFmpeg is an entry of a playlist that isn't a web address, or only looks like one, and
 // that ffmpeg might follow by itself. A key's own kind (data:, skd:, urn:) isn't one of them.
-var notForFFmpeg = regexp.MustCompile(`(?i)^(https?:(/?[^/]|/?$)|(httpproxy|tcp|tls|udp|udplite|rtp|rtsp|rtmp[a-z]*|ftp|sftp|gopher|file|fd|pipe|unix|` +
+var notForFFmpeg = lazy.Pattern(`(?i)^(https?:(/?[^/]|/?$)|(httpproxy|tcp|tls|udp|udplite|rtp|rtsp|rtmp[a-z]*|ftp|sftp|gopher|file|fd|pipe|unix|` +
 	`concat|concatf|subfile|cache|async|crypto|hls|mmsh|mmst)[+:,])`)
 
 // startMax is how far into a body a DASH manifest is looked for: far more than any honest one has

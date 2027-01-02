@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -66,6 +67,18 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 			if !found {
 				return fmt.Errorf("line %d: use an input listed by this TV", p.Line)
 			}
+		case "mode":
+			lister, ok := d.audio.(device.SoundModeLister)
+			if !ok {
+				return errNoActivityMode
+			}
+			modes, err := lister.SoundModes(ctx)
+			if err != nil {
+				return fmt.Errorf("line %d: %w", p.Line, err)
+			}
+			if !slices.Contains(modes.Names, p.Wanted) {
+				return fmt.Errorf("line %d: the speaker has no sound mode called %q", p.Line, p.Wanted)
+			}
 		case "wait", "wait-tv":
 			continue
 		}
@@ -78,6 +91,8 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 	}
 	return nil
 }
+
+var errNoActivityMode = errors.New("speaker mode needs a speaker linked to the TV, of a kind that has sound modes")
 
 // Configuration alone does not detect a replacement at the same address.
 func (d *activityTarget) identity(ctx context.Context, s *config.Dict) string {
@@ -145,6 +160,10 @@ func (d *activityTarget) check(k, v string) error {
 		if v != "on" && v != "off" {
 			return errors.New("invalid power request")
 		}
+	case "mode":
+		if v == "" {
+			return errors.New("no confirmed sound mode")
+		}
 	case "app", "input":
 		if v == "" {
 			return errors.New("no confirmed app or input")
@@ -160,6 +179,12 @@ func (d *activityTarget) check(k, v string) error {
 
 func (d *activityTarget) read(ctx context.Context, k string) (string, error) {
 	switch k {
+	case "mode":
+		teller, ok := d.audio.(device.SoundModeTeller)
+		if !ok {
+			return "", errNoActivityMode
+		}
+		return teller.SoundMode(ctx)
 	case "app", "input":
 		app, err := d.session.Foreground(ctx)
 		if err != nil {
@@ -237,6 +262,14 @@ func (d *activityTarget) write(ctx context.Context, k, v string) error {
 	}
 	d.settings = current
 	if err := d.check(k, v); err != nil {
+		return err
+	}
+	if k == "mode" {
+		setter, ok := d.audio.(device.SoundModeSetter)
+		if !ok {
+			return errNoActivityMode
+		}
+		_, err := setter.SetSoundMode(ctx, v)
 		return err
 	}
 	useSpeaker := !strings.HasPrefix(k, "tv.") && d.audio != nil
