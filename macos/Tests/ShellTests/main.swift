@@ -72,24 +72,32 @@ func check(_ ok: Bool, _ what: String) {
 }
 
 /// Whether a process whose command line contains `pattern` is running.
-func running(_ pattern: String) -> Bool {
+func running(_ pattern: String) async -> Bool {
     let p = Process()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
     p.arguments = ["-f", pattern]
     p.standardOutput = FileHandle.nullDevice
-    try? p.run()
-    p.waitUntilExit()
-    return p.terminationStatus == 0
+    guard (try? p.run()) != nil else { return false }
+    return await ended(p, 10) && p.terminationStatus == 0
+}
+
+/// Whether a program that was started ends within `seconds`; one that doesn't is killed. This only asks
+/// whether it still runs: Process.waitUntilExit() once never came back for one that had ended (#724).
+func ended(_ p: Process, _ seconds: Double) async -> Bool {
+    if await eventually(seconds, { !p.isRunning }) { return true }
+    kill(p.processIdentifier, SIGKILL)
+    _ = await eventually(4) { !p.isRunning }
+    return false
 }
 
 /// Polls `cond` until it holds or `seconds` pass, letting the main queue run.
-func eventually(_ seconds: Double, _ cond: () -> Bool) async -> Bool {
+func eventually(_ seconds: Double, _ cond: () async -> Bool) async -> Bool {
     let end = Date().addingTimeInterval(seconds)
     while Date() < end {
-        if cond() { return true }
+        if await cond() { return true }
         try? await Task.sleep(nanoseconds: 100_000_000)
     }
-    return cond()
+    return await cond()
 }
 
 // Even the first failing Shell.run must write only to a scratch log.
@@ -180,7 +188,7 @@ r = await Shell.run("sh", ["-c", "sleep 6121 & wait"], timeout: 2)
 took = Date().timeIntervalSince(start)
 check(r.status == 124 && took < 6, "sh with a background sleep, timeout 2: 124 in \(String(format: "%.1f", took))s (got \(r.status))")
 progress.begin("Shell.run wait for background process cleanup")
-check(await eventually(5) { !running("sleep 6121") }, "the background sleep is killed with it")
+check(await eventually(5) { await !running("sleep 6121") }, "the background sleep is killed with it")
 
 // input: on stdin, never in the arguments
 progress.begin("Shell.run stdin argv isolation")
@@ -216,14 +224,14 @@ do {
     p.start("sh", ["-c", "echo started; sleep 6122 & exit 0"])
     check(await eventually(5) { seen.lines == ["started"] && !p.running }, "left behind: the wrapper exits")
     progress.begin("LineProcess check orphaned child")
-    check(running("sleep 6122"), "left behind: its sleep is still running")
+    check(await running("sleep 6122"), "left behind: its sleep is still running")
     try? await Task.sleep(nanoseconds: 500_000_000)
     check(seen.exit == nil, "left behind: no onExit while the sleep holds stdout")
     progress.begin("LineProcess end orphaned child")
     p.end()
     check(await eventually(5) { seen.exit != nil }, "left behind: onExit comes after end()")
     progress.begin("LineProcess wait for child cleanup")
-    check(await eventually(5) { !running("sleep 6122") }, "left behind: end() kills the sleep")
+    check(await eventually(5) { await !running("sleep 6122") }, "left behind: end() kills the sleep")
     withExtendedLifetime(p) {}
 }
 
@@ -388,11 +396,8 @@ func testLogFIFO(_ name: String) async throws {
     child.environment = env
     progress.begin("BeamLog FIFO \(name) launch child")
     try child.run()
-    progress.begin("BeamLog FIFO \(name) poll child")
-    let finished = await eventually(4) { !child.isRunning }
-    if !finished { _ = kill(child.processIdentifier, SIGKILL) }
-    progress.begin("BeamLog FIFO \(name) wait for child exit")
-    child.waitUntilExit()
+    progress.begin("BeamLog FIFO \(name) wait for child")
+    let finished = await ended(child, 4)
     check(finished && child.terminationStatus == 0, "log FIFO \(name) returns without blocking")
     var info = stat()
     check(lstat(fifo, &info) == 0 && (info.st_mode & mode_t(S_IFMT)) == mode_t(S_IFIFO) && (info.st_mode & 0o7777) == 0o644,

@@ -58,6 +58,8 @@ type runner struct {
 	starting sync.Mutex
 	// ran, for the tests, is told of each command that finished.
 	ran func(args []string)
+	// told: this journey's logs have been printed.
+	told bool
 	// began names the screenshots kept in RIMOKON_E2E_SHOTS: when the first was.
 	began time.Time
 }
@@ -108,6 +110,8 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 	if err != nil {
 		return r, err
 	}
+	// The logs of a journey that fails are printed: they're to have what the TV answered to Play (#770).
+	r.env["CAST_DEBUG"] = "1"
 	// Parse a scratch copy with the actual staged Beam's config-only
 	// commands. The root watchdog covers even the nested scratch profile.
 	profiles, err := acceptance.ReadProfileFiles(root, filepath.Join(sources.ConfigDir, "config.toml"), sources.LearnedFile,

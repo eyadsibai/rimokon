@@ -16,8 +16,11 @@ import (
 )
 
 const casterPackage = rootPackage + "/caster"
-const casterShardCount = 2
-const newCasterTestSeconds = 60
+const newCasterTestSeconds = 10 // most of them take less, and one that weighs too much leaves a part with little to do
+
+// casterParts is how many parts the caster's tests are run in at once. They mostly wait, but the race detector's
+// run has other packages beside them.
+var casterParts = map[string]int{"normal": 3, "loopback": 3, "race": 2}
 
 type casterTiming struct {
 	name             string
@@ -25,13 +28,14 @@ type casterTiming struct {
 }
 
 // casterPlan assigns the discovered Go tests, never using the historical
-// timings as the inventory. New tests get a conservative weight until measured.
+// timings as the inventory. New tests have a weight of their own until measured.
 func casterPlan(tests []string, measured []casterTiming, mode string) ([][]string, error) {
-	if mode != "normal" && mode != "loopback" {
+	parts := casterParts[mode]
+	if parts == 0 {
 		return nil, fmt.Errorf("unknown Linux contract mode %q", mode)
 	}
-	if len(tests) < casterShardCount {
-		return nil, fmt.Errorf("need at least %d caster tests, found %d", casterShardCount, len(tests))
+	if len(tests) < parts {
+		return nil, fmt.Errorf("need at least %d caster tests, found %d", parts, len(tests))
 	}
 	discovered := make(map[string]bool, len(tests))
 	for _, name := range tests {
@@ -69,10 +73,10 @@ func casterPlan(tests []string, measured []casterTiming, mode string) ([][]strin
 		}
 		return strings.Compare(a, b)
 	})
-	shards := make([][]string, casterShardCount)
-	load := [casterShardCount]int{}
+	shards := make([][]string, parts)
+	load := make([]int, parts)
 	for _, name := range ordered {
-		index := slices.Index(load[:], slices.Min(load[:]))
+		index := slices.Index(load, slices.Min(load))
 		shards[index] = append(shards[index], name)
 		load[index] += weights[name]
 	}
@@ -83,9 +87,6 @@ func casterPlan(tests []string, measured []casterTiming, mode string) ([][]strin
 }
 
 func verifyCasterCoverage(tests []string, shards [][]string) error {
-	if len(shards) != casterShardCount {
-		return fmt.Errorf("need %d caster shards, found %d", casterShardCount, len(shards))
-	}
 	want := make(map[string]bool, len(tests))
 	for _, name := range tests {
 		want[name] = true
@@ -169,11 +170,11 @@ func casterSelector(names []string) string {
 	return "^(" + strings.Join(quoted, "|") + ")$"
 }
 
-// linuxShards are the parts of each mode. caster is caster-1 and caster-2 at once: they mostly wait,
-// and each has a network of its own. contracts and rest are the race detector's run of every package.
+// linuxShards are the parts of each mode. caster is caster-1, caster-2 and caster-3 at once, each in a
+// network of its own. contracts and rest are the race detector's run of every package.
 var linuxShards = map[string][]string{
-	"normal":   {"other", "caster", "caster-1", "caster-2"},
-	"loopback": {"other", "caster", "caster-1", "caster-2"},
+	"normal":   {"other", "caster", "caster-1", "caster-2", "caster-3"},
+	"loopback": {"other", "caster", "caster-1", "caster-2", "caster-3"},
 	"race":     {"contracts", "rest"},
 }
 
@@ -204,7 +205,7 @@ const modulePath = "github.com/eyadsibai/rimokon/core/"
 var slowest = []string{"internal/message", "internal/caster", "internal/drivers/lg", "internal/cli", "internal/ci",
 	"internal/shared/discover", "internal/drivers/androidtv", "internal/drivers/lostnet", "internal/sim/lg"}
 
-// outsideContracts are the module's packages that otherContracts and the caster's halves leave, the
+// outsideContracts are the module's packages that otherContracts and the caster's parts leave, the
 // slowest first.
 func outsideContracts() ([]string, error) {
 	packages, err := goList("./...")
@@ -227,7 +228,7 @@ func outsideContracts() ([]string, error) {
 	return rest, nil
 }
 
-func casterHalves(mode string) ([][]string, error) {
+func planCaster(mode string) ([][]string, error) {
 	tests, err := discoverCasterTests()
 	if err != nil {
 		return nil, err
@@ -237,7 +238,7 @@ func casterHalves(mode string) ([][]string, error) {
 
 func runLinux(args []string) error {
 	if len(args) != 3 || args[0] != "list" && args[0] != "run" || !slices.Contains(linuxShards[args[1]], args[2]) {
-		return fmt.Errorf("usage: contract-shards linux list|run normal|loopback other|caster|caster-1|caster-2, or linux list|run race contracts|rest")
+		return fmt.Errorf("usage: contract-shards linux list|run normal|loopback other|caster|caster-1|caster-2|caster-3, or linux list|run race contracts|rest")
 	}
 	action, mode, shard := args[0], args[1], args[2]
 	if os.Getenv("RIMOKON_CONTRACT_STRICT") != "1" || os.Getenv("RIMOKON_TEST_OWN_NETWORK") != "1" {
@@ -270,7 +271,7 @@ func runLinux(args []string) error {
 		}
 		args := packages
 		if shard == "contracts" {
-			args = append([]string{"-p", "3"}, packages...) // beside the caster's halves
+			args = append([]string{"-p", "3"}, packages...) // beside the caster's parts
 		}
 		add(packages, args...)
 	case "rest":
@@ -281,17 +282,13 @@ func runLinux(args []string) error {
 		add(packages, packages...)
 	}
 	if strings.HasPrefix(shard, "caster") || shard == "contracts" {
-		planned := mode
-		if mode == "race" {
-			planned = "normal"
-		}
-		halves, err := casterHalves(planned)
+		parts, err := planCaster(mode)
 		if err != nil {
 			return err
 		}
-		for i, half := range halves {
+		for i, part := range parts {
 			if name := fmt.Sprintf("caster-%d", i+1); shard == name || shard == "caster" || shard == "contracts" {
-				add(half, "-run", casterSelector(half), casterPackage)
+				add(part, "-run", casterSelector(part), casterPackage)
 			}
 		}
 	}
