@@ -158,6 +158,17 @@ extension AppTests {
         try await until("the stuck key's end") { session.talk == .over }
         try await until("the TV to be told") { Fake.sent() == ["hold VOICE", "release VOICE", "hold VOICE", "release VOICE"] }
         try await until("that to go") { session.talk == nil }
+
+        // VoiceOver never lets go of the key. Its next press after the end is a new one all the same
+        RemoteSession.longestTalk = 30
+        session.toggleTalk()
+        try pipe.says("over")
+        try await until("the end, with VoiceOver") { session.talk == .over }
+        session.toggleTalk()
+        try check(session.talk == .waiting, "pressed again with VoiceOver, \(shows(session))")
+        session.toggleTalk()
+        try check(session.talk == nil, "and once more, \(shows(session))")
+        try await until("the TV to be told of both") { Fake.sent().dropFirst(4) == ["hold VOICE", "release VOICE", "hold VOICE", "release VOICE"] }
     }
 
     /// A TV that doesn't has no key for it. The others are where they always are.

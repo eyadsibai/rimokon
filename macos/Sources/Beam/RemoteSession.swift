@@ -681,9 +681,9 @@ final class RemoteSession: ObservableObject {
         return id
     }
 
-    /// For VoiceOver, which presses a button and can't hold it: the next press is the end.
+    /// For VoiceOver, which presses a button and can't hold it: the next press is the end, unless it's over already.
     func toggleTalk() {
-        if held?.key == "VOICE" { cancelHold() } else { _ = press("VOICE") }
+        if talk == .waiting || talk == .listening { cancelHold() } else { _ = press("VOICE") }
     }
 
     /// What the pipe says of a press comes a moment later. By then the key may be up, or down again.
