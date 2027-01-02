@@ -507,7 +507,7 @@ _rimokon_main() {
       elif [[ $words[i+1] == remove ]]; then compadd -- widget menu windows keys --yes
       elif [[ $words[i+1] == status ]]; then compadd widget menu windows keys
       fi ;;
-    web) compadd -- --port --new-token --host --guest --tv --expires --max-vol --guest-list --guest-revoke ;;
+    web) compadd -- --port --new-token --host --simple --guest --tv --expires --max-vol --guest-list --guest-revoke ;;
     mqtt)
       if (( n == 1 )); then compadd review install remove withdraw; fi ;;
     agents)

@@ -30,6 +30,8 @@ For a TV controlled over HDMI-CEC, the remote keeps what works through the cable
 
 If an LG TV drops the connection used for buttons and the touchpad, the remote reconnects automatically, even when the TV still reports that it is on.
 
+While there's no connection, the remote says [why the TV can't be controlled](using-beam.md#when-a-tv-cant-be-controlled) and tries again every 3 seconds. Those tries don't turn the TV on, and don't have a TV that isn't paired ask about this computer. Opening the remote does.
+
 On an Android TV, which has no pointer, the remote's touchpad moves the focus instead: swipe for arrow keys, click for OK, scroll a row at a time ([more](using-beam.md#the-touchpad-on-an-android-tv)). With the TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) on, the screenshot and live-view buttons work too, the panel names what's playing, and the remote shows its title and position.
 
 Hold an arrow, with the mouse or on the keyboard, to move through a list: it goes once when you press it and repeats after 400 ms. The TV's volume buttons repeat too, in single steps, so each stays within your [volume limits](configuration.md#volume-limits). On Android TV and Samsung, holding an arrow, OK, Home or Back is a real long press on the TV ([more](using-beam.md#holding-a-remote-key)). Let go of the key or drag off the button to stop. A hold also ends when the window loses focus or closes, when the connection drops, when the Remote changes to another TV, and when you go to the text box. A key held for 30 seconds is let go.
@@ -211,6 +213,8 @@ Hold an arrow in the Remote with the mouse or keyboard to move through a list. O
 
 While the Remote is connected to an LG TV, changes made with the TV's own remote update its volume and mute at once in the Remote and in the menu panel if it shows the same TV. Each panel keeps the linked or independently selected speaker's level when that speaker plays the sound. For the TV's own audio, a volume, mute or unmute command still in progress keeps the value you chose until it finishes. If a status check finds a different LG receiver, the Remote replaces the old connection and only sends live remote commands when the connection matches. When you were typing, the draft remains in the text field: check and clear the new TV's field, then choose **Start fresh**. The Mac app needs a current `rimokon` executable to verify an LG remote connection. If the Remote asks you to update Rimokon, its status, power and volume controls can still use the installed CLI.
 
+A Remote that loses its TV connects again by itself, and tries every 3 seconds for as long as its window is open. Until then it says [why the TV can't be controlled](using-beam.md#when-a-tv-cant-be-controlled), and so does the panel. Those tries don't turn the TV on, and don't have a TV that isn't paired ask about this Mac. Opening the Remote does. If you had typed something, or the TV showed its keyboard, check the field on the TV and choose **Start fresh**.
+
 The device picker lists all speakers, including those linked to a TV. Selecting a speaker controls that room independently without changing the CLI's default TV or its speaker link. Choose the current TV in the device picker to return to TV controls; the panel's existing TV selector changes the default. In a speaker-only home the first configured speaker is selected automatically. The panel and Remote show the speaker's name, volume, mute and Play/Pause when its native driver supports those actions, and **Group** when another speaker could [play along with it](using-beam.md#speakers-that-play-together). A new Remote opens on the panel's selected speaker. An open Remote keeps its own speaker choice and asks before changing output. If the speaker disappears, its controls become unavailable until you choose another output. Returning from a speaker to the confirmed TV keeps that TV as the Remote's target. TV-only controls are hidden on a speaker selection.
 
 <p align="center">
@@ -223,6 +227,8 @@ The device picker lists all speakers, including those linked to a TV. Selecting 
 `brew install --cask eyadsibai/tap/rimokon` installs it (with the `rimokon` command). From a source checkout, `macos/build-app.sh --install` builds `~/Applications/Rimokon.app` instead (needs Xcode's command-line tools); it isn't notarized, so the first time, right-click it and choose Open. `open rimokon://remote` and `open rimokon://cast` open its windows from scripts and Shortcuts. The bundle identifier stays `tv.beam.Beam`, preserving the app’s settings and permissions.
 
 From macOS 15 on, the Mac asks whether Rimokon may find devices on your local network. Allow it, or the app reaches no TV. You can change that later in **System Settings**, **Privacy & Security**, **Local Network**.
+
+The app is also what lets [`rimokon cast --audio desktop`](using-beam.md#cast-only-the-sound) play this Mac's sound on a TV, from macOS 14.2 on. The first time, macOS asks whether **Rimokon Sound**, a small app inside it, may record the Mac's sound. It runs only while you cast that, and records nothing to a file.
 
 ### From Raycast
 

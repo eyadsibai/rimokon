@@ -157,18 +157,23 @@ func (p *queuePlayer) Status() status {
 	}
 	queue := []any{}
 	for _, i := range p.items {
-		queue = append(queue, py.NewObject().Set("title", i.Title).Set("src", i.Src).Set("kind", i.Kind).Set("duration", i.Duration))
+		queue = append(queue, i.tell(py.NewObject().Set("title", i.Title).Set("src", i.Src).Set("kind", i.Kind).Set("duration", i.Duration)))
 	}
 	position := p.pos.at
 	if p.state == "playing" && (!p.pos.stand.IsZero() || !p.pos.midRun.IsZero() || !p.pos.goesOn.IsZero()) {
 		position = p.where() // watchers are told it as status counts on, a look at a time (#636, #664, #645)
 	}
+	message := p.message
+	if p.state == "playing" && message == "" && p.attempt != nil {
+		message = p.attempt.sent.onlySilence()
+	}
 	st := status{attempt: p.attempt, Host: p.tv.host, TV: p.tv.name, Via: p.tv.via, waits: p.asked.waits && !p.saves.behind, State: py.NewObject().
-		Set("state", p.state).Set("message", p.message).Set("waiting", p.asked.waits).Set("index", p.index).
+		Set("state", p.state).Set("message", message).Set("waiting", p.asked.waits).Set("index", p.index).
 		Set("title", cur.Title).Set("src", cur.Src).Set("kind", cur.Kind).
 		Set("position", int(position)).Set("duration", int(p.on.length)).
 		Set("mode", p.on.mode).Set("subtitles", p.on.subs).Set("resumed_from", p.on.resumed).
 		Set("via", p.tv.via).Set("queue", queue)}
+	cur.tell(st.State)
 	if p.tv.name != "" && cur.Src != "" { // which TV has it: a remote can be for another
 		st.State.Set("tv", p.tv.name)
 	}
@@ -261,24 +266,7 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	}
 	switch cmd {
 	case "sub-offset":
-		it := p.current()
-		if it == nil || !p.on.subs || p.attempt == nil || p.attempt.sent == nil {
-			return refusal("the current video has no subtitles to adjust")
-		}
-		if len(args) != 1 {
-			return refusal("use cast sub-offset with signed seconds or reset")
-		}
-		word, err := argument(args, 0)
-		if err != nil {
-			return err
-		}
-		delay, err := it.delay.adjusted(word)
-		if err != nil {
-			return refusal(err.Error())
-		}
-		it.delay = delay
-		p.saveQueue()
-		return nil
+		return p.adjustSubtitles(args)
 	case "play", "add":
 		return p.add(cmd == "play", args, opts)
 	case "pause":
@@ -299,41 +287,7 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 		case p.asked.waits:
 			p.start(p.index, false, to)
 		case p.state == "paused":
-			p.tick()
-			p.tv.screen.play(30 * time.Second)
-			held, pausing := p.pos.held, p.pos.pausing
-			p.set("playing", "")
-			p.pos.pausing = pausing // for a pause soon after
-			now := p.now()
-			switch {
-			case held && p.pos.heldMid: // it holds there until the TV's clock comes on to it
-				p.pos.held = true
-			case held: // it goes on from where status said, while the LG's clock stands still
-				p.pos.stand = now.Add(-time.Duration((p.pos.at - p.on.offset) * float64(time.Second)))
-				p.pos.goesTo(p.on.offset)
-				p.pos.runsFrom = p.pos.stand
-			case !p.heard.stuck: // it plays on from there at once, though for graceSeek what the TV says isn't believed (#645)
-				p.pos.at, p.pos.ahead = max(p.pos.at, p.sure()), max(p.pos.ahead, 0) // (it may be paused a second further on than status: #666)
-				p.pos.goesOn, p.pos.runsFrom, p.pos.taken = now, now, taken{}
-				if p.tv.cast() {
-					break
-				}
-				tv := p.sure()
-				if p.pos.pausing.said { // then it's believed as soon as its clock runs on from there
-					tv = p.pos.pausing.tv
-					p.pos.taken = resumedAt(tv, now)
-				}
-				at, behind := goesOnFrom(p.pos.at, tv, p.pos.pausing.said, p.tv.lg)
-				p.pos.at, p.pos.ahead = at, max(0, at-tv)
-				if behind {
-					p.ease(tv, at, now, true)
-				}
-			}
-			p.heard.doubts(now.Add(graceSeek))
-			if p.heard.stuck {
-				p.pos.ticked = now
-				p.pos.flow.resumeUntil = now.Add(flowGap)
-			}
+			p.resumePaused()
 		case resting(p.state) && len(p.items) > 0:
 			p.start(max(0, p.index), false, to)
 		}
@@ -381,6 +335,16 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 			p.kept(p.positions.Forget(c.Src))
 			p.start(p.index, true, to)
 		}
+	case "remove", "move", "clear", "stop":
+		return p.editQueue(cmd, args)
+	default:
+		return refusal("unknown command " + py.Repr(cmd))
+	}
+	return nil
+}
+
+func (p *queuePlayer) editQueue(cmd string, args []any) error {
+	switch cmd {
 	case "remove":
 		n, ok, err := p.numbered(args, 0)
 		if err != nil || !ok {
@@ -416,10 +380,67 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 		if waited { // its file says so
 			p.saveQueue()
 		}
-	default:
-		return refusal("unknown command " + py.Repr(cmd))
 	}
 	return nil
+}
+
+func (p *queuePlayer) adjustSubtitles(args []any) error {
+	it := p.current()
+	if it == nil || !p.on.subs || p.attempt == nil || p.attempt.sent == nil {
+		return refusal("the current video has no subtitles to adjust")
+	}
+	if len(args) != 1 {
+		return refusal("use cast sub-offset with signed seconds or reset")
+	}
+	word, err := argument(args, 0)
+	if err != nil {
+		return err
+	}
+	delay, err := it.delay.adjusted(word)
+	if err != nil {
+		return refusal(err.Error())
+	}
+	it.delay = delay
+	p.saveQueue()
+	return nil
+}
+
+func (p *queuePlayer) resumePaused() {
+	p.tick()
+	p.tv.screen.play(30 * time.Second)
+	held, pausing := p.pos.held, p.pos.pausing
+	p.set("playing", "")
+	p.pos.pausing = pausing // for a pause soon after
+	now := p.now()
+	switch {
+	case held && p.pos.heldMid: // it holds there until the TV's clock comes on to it
+		p.pos.held = true
+	case held: // it goes on from where status said, while the LG's clock stands still
+		p.pos.stand = now.Add(-time.Duration((p.pos.at - p.on.offset) * float64(time.Second)))
+		p.pos.goesTo(p.on.offset)
+		p.pos.runsFrom = p.pos.stand
+	case !p.heard.stuck: // it plays on from there at once, though for graceSeek what the TV says isn't believed (#645)
+		p.pos.at, p.pos.ahead = max(p.pos.at, p.sure()), max(p.pos.ahead, 0) // (it may be paused a second further on than status: #666)
+		p.pos.goesOn, p.pos.runsFrom, p.pos.taken = now, now, taken{}
+		if p.tv.cast() {
+			break
+		}
+		tv := p.sure()
+		if p.pos.pausing.said { // then it's believed as soon as its clock runs on from there
+			tv = p.pos.pausing.tv
+			p.pos.taken = resumedAt(tv, now)
+		}
+		at, behind := goesOnFrom(p.pos.at, tv, p.pos.pausing.said, p.tv.lg)
+		p.pos.at, p.pos.ahead = at, max(0, at-tv)
+		if behind {
+			p.ease(tv, at, now, true)
+		}
+	}
+	p.heard.doubts(now.Add(graceSeek))
+	if p.heard.stuck {
+		p.pos.ticked = now
+		p.pos.flow.resumeUntil = now.Add(flowGap)
+	}
 }
 
 // pause has the TV pause what it plays.

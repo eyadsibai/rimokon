@@ -1,138 +1,232 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// appWithStartupVolume keeps setting and confirming the startup level and
-// launching the app under the lock for the output actually being adjusted.
+// appWithStartupVolume opens an app with the volume that its owner gave it, set and confirmed before the
+// app opens, under the lock for the output actually being adjusted. Where that can't be done safely, the
+// app opens with the volume as it was, and a warning says so (#789). A level above the limit of right now
+// still keeps the app closed.
 func (c *command) appWithStartupVolume(ctx context.Context, session device.Session, app device.App, launch func(context.Context) error) error {
 	if c.settings == nil || !c.settings.VolumeLimits().HasStartup(app.ID) {
 		return launch(ctx)
 	}
+	err := c.atStartupVolume(ctx, session, app, launch)
+	var unset *startupUnset
+	if !errors.As(err, &unset) {
+		return err
+	}
+	if err := launch(ctx); err != nil {
+		return err
+	}
+	c.warnUnset(app, unset)
+	return nil
+}
+
+// startupUnset is why an app's startup volume wasn't set. Nothing is open yet, and the volume is as it was.
+type startupUnset struct {
+	level int // unknownLevel when it can't be told which one this TV has
+	why   error
+}
+
+func (u *startupUnset) Error() string { return u.why.Error() }
+
+func (c *command) warnUnset(app device.App, unset *startupUnset) {
+	name, level := cmp.Or(app.Name, app.ID), ""
+	if known := apps.Find(app.ID); app.Name == "" && known != nil {
+		name = known.Label
+	}
+	if unset.level != unknownLevel {
+		level = fmt.Sprintf(" (%d)", unset.level)
+	}
+	why := textfmt.OneLine(unset.Error())
+	say(c.stderr, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(name), level, why))
+	rimokonlog.LogSafe("beam-core", "WARN", "opened an app without its startup volume", why)
+}
+
+// atStartupVolume opens the app at its volume. An error is a *startupUnset when it may open without.
+func (c *command) atStartupVolume(ctx context.Context, session device.Session, app device.App, launch func(context.Context) error) error {
 	target, err := c.startupTVTarget(ctx, session)
 	if err != nil {
 		return err
 	}
-	level, name, found, err := target.AppStartup(ctx, c.settings, app.ID)
-	if err != nil {
+	level, speaker, found, err := target.AppStartup(ctx, c.settings, app.ID)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case errors.Is(err, device.ErrUnknownOutput):
+		return &startupUnset{unknownLevel, err}
+	case err != nil:
 		return err
-	}
-	if !found {
+	case !found:
 		return launch(ctx)
 	}
-	if name != "" {
-		_, speakers := config.Speakers(c.settings)
-		cfg, ok := speakerOf(speakers[name])
-		if !ok {
-			return device.Errorf(device.ErrCantDo, "can't set app startup volume: linked speaker isn't configured")
+	var out startupOutput
+	if speaker != "" {
+		if out, err = c.startupSpeaker(ctx, speaker); err != nil {
+			return out.unset(ctx, level, err)
 		}
-		if cfg, err = follow.Speaker(ctx, cfg, true); err != nil {
-			return err
-		}
-		speaker, err := device.OpenSpeaker(cfg)
-		if err != nil {
-			return err
-		}
-		target = device.AudioTarget{Output: "speaker", Info: speaker.Info(), Channel: cfg.Field("zone")}
-		if locator, ok := speaker.(device.SpeakerAudioOutput); ok {
-			target, speaker, err = locator.AudioOutput(ctx)
-			if err != nil {
+	} else {
+		if session == nil {
+			if session, err = c.drv.Connect(ctx, device.PairIfNeeded); err != nil {
+				return err
+			}
+			defer session.Close()
+			if target, err = c.startupTVTarget(ctx, session); err != nil {
 				return err
 			}
 		}
-		return target.WithVolumePolicy(ctx, func(ctx context.Context) error {
-			return c.launchAt(ctx, level, speaker.Volume, func(ctx context.Context, level int) (int, error) {
-				if err := speaker.SetVolume(ctx, device.VolumeChange{To: level}); err != nil {
-					return unknownLevel, err
-				}
-				actual, err := speaker.Volume(ctx)
-				if err != nil {
-					return unknownLevel, err
-				}
-				if !actual.Known {
-					actual.Level = unknownLevel
-				}
-				if actual.Level != level {
-					return actual.Level, device.Errorf(device.ErrCantDo, fmt.Sprintf("can't set app startup volume to %d; speaker did not confirm that level", level))
-				}
-				return level, nil
-			}, launch)
-		})
+		out = startupOutput{who: "the TV", target: target, read: session.Volume, write: session.SetVolume}
 	}
-	if session == nil {
-		session, err = c.drv.Connect(ctx, device.PairIfNeeded)
-		if err != nil {
-			return err
-		}
-		defer session.Close()
-		target, err = c.startupTVTarget(ctx, session)
-		if err != nil {
-			return err
-		}
-	}
-	return target.WithVolumePolicy(ctx, func(ctx context.Context) error {
-		return c.launchAt(ctx, level, session.Volume, func(ctx context.Context, level int) (int, error) {
-			if leveler, ok := session.(device.Leveler); ok {
-				actual, err := leveler.SetLevel(device.ExactVolume(ctx), level)
-				if err != nil {
-					return unknownLevel, err
-				}
-				if actual != level {
-					return actual, device.Errorf(device.ErrCantDo, fmt.Sprintf("can't set app startup volume to %d; TV reached %d", level, actual))
-				}
-				return level, nil
-			}
-			if err := session.SetVolume(device.ExactVolume(ctx), device.VolumeChange{To: level}); err != nil {
-				return unknownLevel, err
-			}
-			actual, err := session.Volume(ctx)
-			if err != nil {
-				return unknownLevel, err
-			}
-			if !actual.Known {
-				actual.Level = unknownLevel
-			}
-			if actual.Level != level {
-				return actual.Level, device.Errorf(device.ErrCantDo, fmt.Sprintf("can't set app startup volume to %d; TV did not confirm that level", level))
-			}
-			return level, nil
-		}, launch)
+	locked := false
+	err = out.target.WithVolumePolicy(ctx, func(ctx context.Context) error {
+		locked = true
+		return c.launchAt(ctx, level, out, launch)
 	})
+	if !locked && errors.Is(err, device.ErrUnknownOutput) {
+		return out.unset(ctx, level, err)
+	}
+	return err
+}
+
+// startupOutput is what an app's startup volume is for: the TV, or the speaker linked to it.
+type startupOutput struct {
+	who    string // in a message
+	target device.AudioTarget
+	read   func(context.Context) (device.Volume, error)
+	write  func(context.Context, device.VolumeChange) error
+}
+
+// startupSpeaker is the linked speaker as an app's output. With an error, its target is as far as the settings tell.
+func (c *command) startupSpeaker(ctx context.Context, name string) (startupOutput, error) {
+	out := startupOutput{who: "speaker " + name, target: device.AudioTarget{Output: "speaker", Info: device.Info{Name: name}}}
+	_, speakers := config.Speakers(c.settings)
+	cfg, ok := speakerOf(speakers[name])
+	if !ok {
+		return out, errors.New(out.who + " isn't set up")
+	}
+	out.target.Info, out.target.Channel = device.Info{Kind: cfg.Kind, Name: cfg.Name, Host: cfg.Host}, cfg.Field("zone")
+	cfg, err := follow.Speaker(ctx, cfg, true)
+	if err != nil {
+		return out, err
+	}
+	speaker, err := device.OpenSpeaker(cfg)
+	if err != nil {
+		return out, err
+	}
+	out.target.Info = speaker.Info()
+	if locator, ok := speaker.(device.SpeakerAudioOutput); ok {
+		target, there, err := locator.AudioOutput(ctx)
+		if err != nil {
+			return out, err
+		}
+		out.target, speaker = target, there
+	}
+	out.read, out.write = speaker.Volume, speaker.SetVolume
+	return out, nil
+}
+
+// unset is the *startupUnset for an output that has no safe way to the level, or doesn't say its own. A level
+// above the limit of right now is refused as ever.
+func (out startupOutput) unset(ctx context.Context, level int, why error) error {
+	if err := out.target.CheckVolumeRetry(ctx, device.VolumeChange{To: level}); err != nil {
+		return err
+	}
+	return &startupUnset{level, why}
 }
 
 const unknownLevel = -1
 
-// launchAt sets the volume an app starts with, and opens the app once set has confirmed it: set gives the
-// level that was reached. When the app doesn't open, the volume that read gave before is put back, unless
-// somebody has changed it meanwhile. That's a change like any other, so a limit that has begun by now
-// refuses to turn it up. After no answer the app may be open, and its volume stays.
-func (c *command) launchAt(ctx context.Context, level int, read func(context.Context) (device.Volume, error),
-	set func(ctx context.Context, level int) (reached int, err error), launch func(context.Context) error) error {
-	before, unread := read(ctx)
-	reached, err := set(ctx, level)
-	if err == nil {
-		if err = launch(ctx); err == nil || errors.Is(err, device.ErrNoAnswer) {
-			return err
-		}
+// volume is the level that the output says it has, or why it's not known.
+func (out startupOutput) volume(ctx context.Context) (int, error) {
+	now, err := out.read(ctx)
+	switch {
+	case ctx.Err() != nil:
+		return unknownLevel, ctx.Err()
+	case errors.Is(err, device.ErrUnsupported):
+		return unknownLevel, errors.New(out.who + " doesn't take a volume as a number")
+	case err != nil:
+		return unknownLevel, fmt.Errorf("%s doesn't say its volume: %w", out.who, err)
+	case !now.Known || now.Level < 0:
+		return unknownLevel, errors.New(out.who + " doesn't say its volume")
 	}
-	if ctx.Err() != nil || unread != nil || !before.Known || reached == unknownLevel || before.Level == reached {
+	return now.Level, nil
+}
+
+// set takes the output from one level to another, and is the one that it says it has then. It's an error when that's
+// not the one asked for.
+func (out startupOutput) set(ctx context.Context, from, to int) (int, error) {
+	refused := out.write(device.ExactVolume(ctx), device.VolumeChange{To: to})
+	reached, err := out.volume(ctx)
+	switch {
+	case ctx.Err() != nil:
+		return reached, ctx.Err()
+	case err == nil && reached == to: // also when its answer got lost
+		return to, nil
+	case refused != nil:
+		return reached, refused
+	case err != nil:
+		return reached, err
+	case reached == from:
+		return reached, device.Errorf(device.ErrCantDo, fmt.Sprintf("%s stays at %d", out.who, reached))
+	}
+	return reached, device.Errorf(device.ErrCantDo, fmt.Sprintf("%s went to %d instead", out.who, reached))
+}
+
+// launchAt sets the volume an app starts with, and opens the app once the output has confirmed it. When the
+// app doesn't open, the volume before is put back, unless somebody has changed it meanwhile. After no answer
+// the app may be open, and its volume stays. An output that doesn't say its volume is left alone, as that
+// couldn't be put back.
+func (c *command) launchAt(ctx context.Context, level int, out startupOutput, launch func(context.Context) error) error {
+	before, err := out.volume(ctx)
+	if err != nil {
+		return out.unset(ctx, level, err)
+	}
+	reached, err := out.set(ctx, before, level)
+	switch {
+	case ctx.Err() != nil:
+		return ctx.Err()
+	case err != nil && c.putBack(ctx, out, before, reached):
+		return out.unset(ctx, level, err)
+	case err != nil:
+		return fmt.Errorf("the app stays closed, as its startup volume (%d) couldn't be set: %w", level, err)
+	}
+	if err = launch(ctx); err == nil || errors.Is(err, device.ErrNoAnswer) || ctx.Err() != nil {
 		return err
 	}
-	if now, e := read(ctx); e != nil || !now.Known || now.Level != reached {
-		return err
-	}
-	if _, e := set(ctx, before.Level); e != nil {
-		fmt.Fprintf(c.stderr, "%s: the volume is still %d; it was %d before\n", naming.Command(), reached, before.Level)
+	if now, e := out.volume(ctx); e == nil && now == reached {
+		c.putBack(ctx, out, before, reached)
 	}
 	return err
+}
+
+// putBack says whether the output is at the volume it had before, once it's put back there from the one it was
+// taken to. That's a change like any other, so a limit that has begun by now refuses to turn it up.
+func (c *command) putBack(ctx context.Context, out startupOutput, before, reached int) bool {
+	if reached == before || reached == unknownLevel {
+		return reached == before
+	}
+	now, err := out.set(ctx, reached, before)
+	if err == nil {
+		return true
+	}
+	if now == unknownLevel {
+		now = reached
+	}
+	fmt.Fprintf(c.stderr, "%s: the volume is still %d; it was %d before\n", naming.Command(), now, before)
+	return false
 }
 
 func (c *command) startupTVTarget(ctx context.Context, session device.Session) (device.AudioTarget, error) {

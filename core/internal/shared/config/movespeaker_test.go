@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// moveHome is a home with this config, and what Beam learned beside it.
+// moveHome is a home with this config, which has this mode, and what Rimokon learned beside it.
 func moveHome(t *testing.T, conf, learned string, mode os.FileMode) {
 	t.Helper()
 	root := t.TempDir()
@@ -19,14 +19,16 @@ func moveHome(t *testing.T, conf, learned string, mode os.FileMode) {
 			t.Fatal(err)
 		}
 	}
-	for path, text := range map[string]string{ConfigFile(): conf, LearnedFile(): learned} {
-		if text == "" {
+	for path, file := range map[string]struct {
+		text string
+		mode os.FileMode
+	}{ConfigFile(): {conf, mode}, LearnedFile(): {learned, 0o600}} {
+		if file.text == "" {
 			continue
 		}
-		if err := os.WriteFile(path, []byte(text), mode); err != nil {
+		if err := os.WriteFile(path, []byte(file.text), file.mode); err != nil {
 			t.Fatal(err)
 		}
-		mode = 0o600
 	}
 }
 
@@ -78,27 +80,23 @@ func TestMoveSpeakerWithoutAKind(t *testing.T) {
 	}
 }
 
-// As for a TV: a read-only config that has the address itself keeps it.
+// As for a TV: a read-only config that has the address itself keeps it, and the new one is remembered beside it.
 func TestMoveSpeakerInAReadOnlyConfig(t *testing.T) {
-	for name, tc := range map[string]struct {
-		conf, learned string
-		moved         bool
-	}{
-		"has the address": {"[speaker.arc]\nkind = 'sonos'\nhost = '192.0.2.5'\n", "", false},
-		"learned":         {"default = 'den'\n", "RIMOKON_SONOS_arc=192.0.2.5\n", true},
+	for name, tc := range map[string]struct{ conf, learned, want string }{
+		"has the address": {"[speaker.arc]\nkind = 'sonos'\nhost = '192.0.2.5'\n", "", "RIMOKON_MOVED_SPEAKER_arc='sonos 192.0.2.5 192.0.2.9'\n"},
+		"learned":         {"default = 'den'\n", "RIMOKON_SONOS_arc=192.0.2.5\n", "RIMOKON_SONOS_arc=192.0.2.9\n"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			moveHome(t, tc.conf, tc.learned, 0o400)
-			if ConfigWritable() {
-				t.Skip("root writes what's read-only")
-			}
-			moved, err := MoveSpeaker("sonos", "arc", "192.0.2.5", "192.0.2.9")
-			if moved != tc.moved || (err == nil) != tc.moved || err != nil && strings.Contains(err.Error(), "192.0.2") {
+			cantBeChanged(t)
+			if moved, err := MoveSpeaker("sonos", "arc", "192.0.2.5", "192.0.2.9"); !moved || err != nil {
 				t.Errorf("%v, %v", moved, err)
 			}
-			got, _ := os.ReadFile(LearnedFile())
-			if want := strings.Replace(tc.learned, "192.0.2.5", "192.0.2.9", 1); string(got) != want {
-				t.Errorf("learned %q, want %q", got, want)
+			if got, _ := os.ReadFile(LearnedFile()); string(got) != tc.want {
+				t.Errorf("learned %q, want %q", got, tc.want)
+			}
+			if got, _ := os.ReadFile(ConfigFile()); string(got) != tc.conf {
+				t.Errorf("the config is %q", got)
 			}
 		})
 	}

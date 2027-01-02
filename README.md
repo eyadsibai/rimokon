@@ -40,7 +40,17 @@ A *rimokon* (リモコン) is what people in Japan call a remote control. This o
 - **Small.** The program is one file of about 18 MB on Linux. Casting also needs FFmpeg, which most packages bring.
 - **Tested on every change** against simulated TVs. We also use one real TV, and [this table](#will-it-work-with-my-tv) says how each kind is tested.
 
-With it you can:
+Here is Rimokon beside two other ways to control a TV: a remote made for one device, and an app that you install on the TV. What Rimokon can do depends on the TV, so [look up yours](#will-it-work-with-my-tv).
+
+| | A remote for one device | An app on the TV | Rimokon |
+|---|---|---|---|
+| **TVs and speakers** | One TV, or TVs of one make | TVs that can run its app | TVs and speakers from different makers |
+| **What goes on the TV** | Nothing | Its app | Nothing for the remote and casting. A second screen needs an app |
+| **Beyond the remote** | Usually nothing | What its app can do | Films with subtitles, YouTube, Jellyfin and Plex, one video on several TVs, and on some Linux desktops the TV as a second screen |
+| **Where you use it** | In your hand, or in its own app | In the program that goes with it | In a terminal, in the Omarchy bar or the Mac menu bar, on your phone, in your browser, or through an AI agent |
+| **What you install** | Nothing, or its own app | The app on each TV, and the program that goes with it | One program, on a computer with Linux or macOS. That computer has to be on, also when you use your phone |
+
+With Rimokon you can:
 
 - **Control any TV by name.** Turn it on or off, change the volume, open an app, press its keys.
 - **Presentations:** `rimokon present living_room talk.pdf` shows a PDF, slides or a folder of photos on one TV or several. Turn the pages from the terminal, a key binding or your phone. See [presentations](docs/using-beam.md#present-photos-a-pdf-or-slides).
@@ -157,12 +167,13 @@ While the desktop remote is connected to an LG TV, its own remote's volume and m
 - **Your favourite apps, one tap away** (LG, Samsung, Android TV, Roku). Pick them once (`apps = ["Netflix", "YouTube", "Shahid", "Plex"]`) and the Omarchy remote, the Mac app and `rimokon web` show the same buttons, only for the apps the current TV can open. `rimokon apps` says which; `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging set up; without it, only the apps Rimokon knows by name). [More](docs/using-beam.md#app-buttons-your-favourites).
 - **YouTube** (LG, Samsung, Android TV). Play any video on the TV. If your LG asks [“Who's watching?”](docs/using-beam.md#youtube-playback-on-lg), choose an account on the TV. The remote window searches YouTube, and a YouTube link pasted into any of its boxes (or the caster's, or `rimokon web`'s) opens in the TV's YouTube app (from its `t=` start time, on LG and Android TV), and on LG you also get the live position and seeking, and can show a search's results on the TV itself, full screen, to pick with the arrows (Shift+Enter in the remote, or `rimokon youtube search --on-tv "query"`). On an Android TV with network debugging, the position of whatever plays, in any app, and seeking.
 - **See the TV's screen from your desk** (LG, Android TV with network debugging). `rimokon shot` saves a screenshot of the TV, and `rimokon peek` opens a window that follows its screen.
+- **Large buttons on the phone**, for someone who doesn't see well. `rimokon web --simple` prints a link to [a few large buttons](docs/using-beam.md#large-buttons) that say what they do, in English or Arabic.
 - **A remote for a guest**. [A link](docs/using-beam.md#a-link-for-a-guest) for one TV that ends by itself, with the arrows, playback and the volume up to a limit you set.
 - **A sleep timer**. `rimokon tv off --in 45m` turns the TV off later, even after you close the terminal; the bar widget, the Mac app and the phone remote show it and can cancel it.
 - **[Home Assistant](docs/using-beam.md#home-assistant)**. Choose saved TVs, speakers and scenes to share through your own MQTT broker. `rimokon mqtt review` checks the list offline.
 - **Recurring schedules**. `rimokon schedule add weekdays 23:00 --zone Europe/London -t '=living' off` turns a named TV off on weekdays, skipping missed occurrences and reporting queued misses. It can also show a message: `message "Bedtime in 10 minutes"`. [Schedules](docs/using-beam.md#recurring-schedules).
 - **Quiet hours**. Set the loudest volume for the night, for each TV or speaker. [How to set them](docs/configuration.md#volume-limits).
-- **Media keys** (Linux). While something plays on the TV, your keyboard's play/pause, next and previous control it.
+- **Media keys** (Linux). While something plays on the TV, your keyboard's play/pause, next and previous control it. If you turn it on, the TV also [pauses while you're on a call](docs/using-beam.md#pause-the-tv-during-a-call) on this computer, and plays on afterwards.
 - **From Raycast** (Mac). [The extension](raycast/README.md) turns a TV on or off, sets the volume, plays video files and runs scenes. It isn't in the Raycast Store yet, so you [load it from the source](docs/omarchy-and-mac.md#from-raycast).
 
 Power, inputs, apps and keys work on LG, Samsung and Android TV, each with a remote in the terminal. On Linux and the Omarchy bar, the remote window works with LG and Android TV, touchpad included, and with Samsung and Roku by its keys. Over HDMI-CEC, power, volume and the keys the TV accepts work through the cable.
@@ -177,8 +188,8 @@ Casting works with most smart TVs, even ones Rimokon has no remote for, and play
 - **A queue that survives restarts**, and it resumes where you stopped. `rimokon cast --from-start movie.mkv` starts over, and `rimokon cast history` lists [where you stopped](docs/using-beam.md#where-each-video-was-stopped). Control it from any terminal: `rimokon cast pause`, `rimokon cast next`, `rimokon cast status`.
 - **Keep watching in another room.** `rimokon -t =living move =bedroom` moves your cast with its queue, a YouTube video at the same second, or opens the same app there. The first TV stops only once the second one plays. [How it works](docs/using-beam.md#move-playback-to-another-tv)
 - **Several TVs at once**, of any make: `rimokon cast movie.mkv --to living,bedroom`, or `--all` for every configured TV that can cast. When conversion is needed, TVs that start together share a stream per protocol (DLNA or Google Cast). `rimokon cast pause`, `seek` and `stop` then go to every TV, and `rimokon cast resync` lines them up again: each TV buffers on its own, so they drift a second or two apart. A YouTube link opens in the YouTube app of each LG, Samsung or Google Cast TV, and the others get a cast. The Cast windows and `rimokon web` have an *All TVs* choice.
-- **Local music** plays in the same queue: `rimokon cast song.mp3` or `rimokon cast ~/Music/album`. MP3, and AAC in M4A, go to the TV as they are, and so do FLAC and some others to a DLNA TV that says it plays them. Other audio is converted on the way.
-- **Only the sound**: `rimokon cast --audio LINK` plays the sound of a video link or a radio station, and `rimokon cast --audio desktop` what your computer is playing, live and some seconds behind (Linux). [More about sound](docs/using-beam.md#cast-only-the-sound)
+- **Local music** plays in the same queue: `rimokon cast song.mp3` or `rimokon cast ~/Music/album`. MP3, and AAC in M4A, go to the TV as they are, and so do FLAC and some others to a DLNA TV that says it plays them. Other audio is converted on the way. The TV gets [each song's title, artist, album and cover](docs/using-beam.md#cast-local-music).
+- **Only the sound**: `rimokon cast --audio LINK` plays the sound of a video link or a radio station, and `rimokon cast --audio desktop` what your computer is playing, live and some seconds behind (on a Mac it needs the Rimokon app and macOS 14.2). [More about sound](docs/using-beam.md#cast-only-the-sound)
 - **Subtitles** from `.srt` files or the video itself. `rimokon cast sub-offset +0.5` delays them by half a second on the next load of the current item.
 - **Recent plays** are off by default. `rimokon cast recent enable` starts a private, 30-day list. [Manage the list](docs/using-beam.md#subtitle-timing-and-recent-plays).
 - **Web links**: YouTube and most video sites, not just files. On a Google Cast device, YouTube links open in its own YouTube app.

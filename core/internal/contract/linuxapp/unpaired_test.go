@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-const unpairedStatus = `{"tv":{"id":"living_room","backend":"lg","reachable":false,"paired":false,"power":"","on":false},"tvs":[{"id":"living_room","kind":"lg","default":true}],"setup":{"configured":true}}`
+const unpairedStatus = `{"tv":{"id":"living_room","backend":"lg","reachable":false,"paired":false,"reason":"not_paired","power":"","on":false},"tvs":[{"id":"living_room","kind":"lg","default":true}],"setup":{"configured":true}}`
 
 const runPair = "Not paired: run rimokon pair"
 
@@ -19,7 +19,7 @@ func TestRemoteWindowAsksOnceAndSaysTheTVIsntPaired(t *testing.T) {
 	s.write("status.json", unpairedStatus, 0600)
 	s.write("bin/rimokon", strings.Replace(fakeRimokon, `  "tv pipe")
 `, `  "tv pipe")
-    echo "asks=${BEAM_NO_PAIRING:-yes}" >> "$HOME/calls.log"; echo "rimokon: pairing refused: 403 User denied access" >&2; exit 1 ;;
+    echo "asks=${RIMOKON_NO_PAIRING:-yes}" >> "$HOME/calls.log"; echo "rimokon: pairing refused: 403 User denied access" >&2; exit 1 ;;
   "tv pipe never")
 `, 1), 0755)
 	s.start("remote")

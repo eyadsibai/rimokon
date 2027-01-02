@@ -229,18 +229,8 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.status(ctx)
 	case opStatusJSON:
 		return c.statusJSON(ctx, tv, slices.Contains(rest, "--target"), slices.Contains(rest, "--remote-controls"))
-	case opOwnCommand: // rest: the command first
-		t, ok := c.drv.(device.OwnCommander)
-		if !ok {
-			return c.tvUnknown(rest)
-		}
-		if w, ok := c.drv.(device.Prompter); ok {
-			w.PromptTo(c.stderr)
-		}
-		if err := t.OwnCommand(ctx, rest[0], rest[1:], c.stdout); err != nil {
-			return c.say(err)
-		}
-		return 0
+	case opOwnCommand:
+		return c.ownTVCommand(ctx, rest)
 	case opOn:
 		if code := c.on(ctx); code != 0 {
 			return code
@@ -318,4 +308,19 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.tvUnknown(rest)
 	}
 	return c.die("unknown TV command (rimokon tv --help)")
+}
+
+func (c *command) ownTVCommand(ctx context.Context, rest []string) int {
+	t, ok := c.drv.(device.OwnCommander)
+	if !ok {
+		return c.tvUnknown(rest)
+	}
+	if w, ok := c.drv.(device.Prompter); ok {
+		w.PromptTo(c.stderr)
+	}
+	if err := t.OwnCommand(ctx, rest[0], rest[1:], c.stdout); err != nil {
+		return c.say(err)
+	}
+	return 0
+
 }

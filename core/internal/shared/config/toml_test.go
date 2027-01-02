@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func tomlHome(t *testing.T) string {
@@ -196,7 +198,7 @@ func TestReadOnlyExplicitEmptySpeakerCannotBeOverridden(t *testing.T) {
 	if err != nil || LinkedSpeaker(s.Record("BEAM_TV_desk")) != "" {
 		t.Fatalf("read-only setting changed: %v", err)
 	}
-	if exists(LearnedFile()) {
+	if textfmt.Exists(LearnedFile()) {
 		t.Fatal("link wrote an ineffective learned override")
 	}
 }

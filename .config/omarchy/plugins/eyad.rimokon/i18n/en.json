@@ -91,10 +91,8 @@
   "service.needsSetup": "No TV or speaker set up yet · open the panel to set one up",
   "service.next": "Next",
   "service.nobodyAlong": "No other speaker is there to play along",
-  "service.notPaired": "Not paired",
   "service.nothingPlays": "Nothing is playing",
   "service.off": "Off",
-  "service.offOrAway": "Off or away",
   "service.oldFolder": "Your settings are from an older version · open the panel to move them",
   "service.on": "On",
   "service.on.paused": "Paused",
@@ -157,5 +155,12 @@
   "service.tvSpeakers": "TV speakers",
   "service.unavailable": "%1 · unavailable",
   "service.volumeDb": "%1 dB",
-  "service.volumeMin": "Min"
+  "service.volumeMin": "Min",
+  "service.why.another_device": "Another device has its address",
+  "service.why.not_paired": "Not paired",
+  "service.why.off": "Off",
+  "service.why.other": "Can't check the TV: run rimokon status",
+  "service.why.pairing_refused": "No longer paired",
+  "service.why.searching": "Looking for the TV…",
+  "service.why.unreachable": "Off or away"
 }

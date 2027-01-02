@@ -34,7 +34,7 @@ func init() {
 		TypesText: true, GridTypes: true, Screenshots: true, Blanks: true, QuickPipe: true, PipePlays: true,
 		YouTube: true, TitleLink: canLinkTitle, YouTubeSearch: true, Messages: true, Alerts: true, DevMode: true,
 		Players:  []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"},
-		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}})
+		HDMIApps: []string{"com.webos.app.hdmi1", "com.webos.app.hdmi2", "com.webos.app.hdmi3", "com.webos.app.hdmi4"}, TellsPlay: "in every app from webOS 7 on (2022), and only in YouTube before that"})
 }
 
 // appID is what webOS takes for an app's ID, in the store's and in its own.

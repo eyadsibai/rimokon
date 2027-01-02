@@ -130,7 +130,8 @@ func TestStatus_JSONWithTheTVOff(t *testing.T) {
 	h.sim.Set(to{"power": "off"})
 	h.Beam("status", "--json").Want(0, h.statusJSON(`"reachable": true`, `"reachable": false`, `"power": "Active"`, `"power": ""`,
 		`"app": "`+liveTV+`"`, `"app": ""`, `"app_name": "Live TV"`, `"app_name": ""`, `"app_builtin": "liveTv"`, `"app_builtin": ""`,
-		`"on": true`, `"on": false`, `"volume": 12`, `"volume": null`), "")
+		`"on": true`, `"on": false`, `"volume": 12`, `"volume": null`,
+		`"can_level": true`, `"can_level": true,`+"\n    "+`"reason": "unreachable"`), "")
 }
 
 func TestStatus_JSONListsWhatsSetUp(t *testing.T) {

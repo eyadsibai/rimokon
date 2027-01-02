@@ -204,6 +204,8 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "rimokon message --ov", "--over")
 	matches(t, c, "rimokon message --cle", "--clear")
 	matches(t, c, "rimokon message --size me", "medium")
+	matches(t, c, "rimokon web --", "--port --new-token --host --simple --guest --tv --expires --max-vol --guest-list --guest-revoke")
+	matches(t, c, "rimokon web --s", "--simple")
 	matches(t, c, "rimokon settings ", "move")
 	matches(t, c, "rimokon schedule ", "add list disable remove")
 	matches(t, c, "rimokon schedule add ", "daily weekdays weekends")

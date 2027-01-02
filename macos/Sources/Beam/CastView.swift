@@ -188,6 +188,7 @@ struct CastView: View {
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 Text(caster.title).font(.title3.bold()).lineLimit(2)
+                if !caster.status.credits.isEmpty { Text(caster.status.credits).lineLimit(2) }
                 castLine
             }
             // Why something asked for here didn't work: a refused file name, a jump

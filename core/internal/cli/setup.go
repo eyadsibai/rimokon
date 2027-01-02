@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // beam setup: finds the TVs and speakers on the network, pairs them, names them and saves them;
@@ -202,15 +203,15 @@ func sortOut(found []discover.Device, setUpAs func(discover.Device) string) (tvs
 
 // adviseManaged says what to add to a config that another tool writes, which setup can't.
 func (b *beam) adviseManaged() error {
-	if !exists(config.ConfigFile()) || config.ConfigWritable() {
+	if !textfmt.Exists(config.ConfigFile()) || config.ConfigWritable() {
 		return nil
 	}
-	learned, err := os.ReadFile(config.LearnedFile())
-	if err != nil && !errors.Is(err, os.ErrNotExist) {
+	learned, err := config.ToAdd()
+	if err != nil {
 		return err
 	}
 	fmt.Fprintf(b.stdout, "\n%s is managed by another tool, so this was saved in %s.\n", config.ConfigFile(), config.LearnedFile())
-	native, err := config.EncodeSettings(config.ParseSettings(string(learned)))
+	native, err := config.EncodeSettings(learned)
 	if err != nil {
 		fmt.Fprintln(b.stdout, "Review the learned devices with rimokon tvs and rimokon speakers before adding their tables to your config.")
 		return nil
@@ -317,9 +318,4 @@ func (b *beam) current(name string) {
 	os.Setenv("BEAM_TV", tv.Value("name"))
 	os.Setenv("BEAM_TV_KIND", tv.Value("kind"))
 	os.Setenv("BEAM_TV_HOST", tv.Value("host"))
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }

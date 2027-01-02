@@ -210,7 +210,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               play it from its start, not from where it was stopped
   rimokon cast --audio <file|url>...
                               only the sound: a video link's, a radio station's, a film's
-  rimokon cast --audio desktop  what this computer plays, live and some seconds behind (Linux)
+  rimokon cast --audio desktop  what this computer plays, live and some seconds behind
   rimokon cast history [--clear]
                               where each video was stopped, or forget it all
 = move: go on watching on another TV
@@ -294,8 +294,10 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon web [--port N] [--host ADDR] [--new-token]
                               a remote for phones and tablets on your network: prints a
                               private link (and a QR code with qrencode); Ctrl+C stops it
+                              (--simple: the link to its layout with a few large buttons)
   rimokon web --guest --tv NAME --expires 3h --max-vol 40
                               a link for a guest: one TV, until then, no louder than that
+                              (--simple: to the layout with a few large buttons)
   rimokon web --guest-list | --guest-revoke ID
                               the guest links there are; end one now
 = agents: install the Rimokon skill for AI agents
@@ -354,6 +356,8 @@ Other settings (see the documentation for all fields and defaults):
                               casting and transcoding
   screen.layout, screen.mode, screen.pos, screen.scale, screen.audio
                               wireless display and sound
+  calls.pause, calls.only, calls.ignore
+                              pause the TV while this computer is on a call (Linux)
   discovery.disabled          boolean; skip discovery
   log.debug, log.max_bytes    log settings
   web.port                    phone remote's port

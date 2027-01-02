@@ -389,6 +389,7 @@ PanelKeyCatcher {
               Layout.fillWidth: true
               spacing: Style.space(2)
               Row {
+                Layout.fillWidth: true   // or the longest name so far is the least that there is room for
                 spacing: Style.spacing.sm
                 // The TV or speaker it controls. A name set in the widget's settings is only a note: a fixed one
                 // could say one room while the controls work another
@@ -488,7 +489,7 @@ PanelKeyCatcher {
         width: column.width
         stop: "title"
         strong: true
-        glyph: "󰎁"
+        glyph: root.track && root.track.song ? "󰝚" : "󰎁"
         label: root.track ? root.track.title : ""
         detail: root.usable ? root.media.row(root.media.trackState) : ""
         hint: root.usable ? strings.t(root.media.castsHere ? "panel.openCast" : "panel.openRemote") : ""

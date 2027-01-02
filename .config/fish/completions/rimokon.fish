@@ -471,6 +471,7 @@ complete -c rimokon -n '__rimokon_at omarchy; and contains -- (__rimokon_args)[2
 complete -c rimokon -n '__rimokon_at web' -l port -x -d 'Port to listen on'
 complete -c rimokon -n '__rimokon_at web' -l host -x -d 'Address to listen on'
 complete -c rimokon -n '__rimokon_at web' -l new-token -d 'A new link; phones open it again'
+complete -c rimokon -n '__rimokon_at web' -l simple -d 'The link opens a few large buttons'
 complete -c rimokon -n '__rimokon_at web' -l guest -d "A link for a guest: one TV, for a time"
 complete -c rimokon -n '__rimokon_at web' -l tv -x -a '(__rimokon_tvs)' -d "The guest's TV"
 complete -c rimokon -n '__rimokon_at web' -l expires -x -d "When the guest's link ends: 3h, 90m"

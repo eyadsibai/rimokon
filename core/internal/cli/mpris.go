@@ -6,7 +6,9 @@ import (
 	"os"
 	"os/exec"
 	goruntime "runtime"
+	"strings"
 
+	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/mpris"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -64,13 +66,24 @@ func (b *beam) mpris(args []string) int {
 		beam = lookPath(naming.New)
 	}
 	about := device.About(kind)
-	// Told of a TV of its own (-t, an address), it doesn't go by what others see of the default one
+	// What other remotes do to this TV is listened to, unless it's at an address that they don't have
 	settings := ""
-	if b.wantTV == "" && config.OtherAddress(kind) == "" {
+	if config.OtherAddress(kind) == "" {
 		settings = config.ConfigFile()
 	}
-	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Config: settings, Speaker: speaker,
-		Remote: about.Remote, Asked: about.Remote && !about.NoNetwork})
+	own := b.wantTV // (-t)
+	if own != "" && tv != nil {
+		own = tv.Value("name")
+	}
+	// A TV's YouTube app says over the internet what it plays: through the proxy of the settings, if they have one
+	for _, key := range snapshot.Environment.Keys() {
+		if strings.HasSuffix(strings.ToLower(key), "_proxy") {
+			os.Setenv(key, snapshot.Environment.Value(key))
+		}
+	}
+	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Config: settings, TV: own, Speaker: speaker,
+		Remote: about.Remote, Asked: about.Remote && !about.NoNetwork,
+		Casting: func() device.AppLink { return &caster.Casting{} }, Follow: b.followApp})
 }
 
 // lookPath is name's path on the PATH, else name.

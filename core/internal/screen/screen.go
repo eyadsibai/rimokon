@@ -33,6 +33,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 //go:embed help.txt
@@ -188,11 +189,6 @@ func (s *Screen) confFile() string    { return filepath.Join(s.sunDir(), "tv-scr
 func noted(path string) string {
 	b, _ := os.ReadFile(path)
 	return strings.TrimRight(string(b), "\n")
-}
-
-func exists(path string) bool {
-	_, err := os.Stat(path)
-	return err == nil
 }
 
 // note writes a file of one line.
@@ -536,10 +532,10 @@ func (s *Screen) Now(ctx context.Context) Status {
 	switch {
 	case st.Sunshine:
 		st.Active, st.Mode, st.Layout = true, "sunshine", "extend"
-		if exists(s.layoutFile()) {
+		if textfmt.Exists(s.layoutFile()) {
 			st.Layout = noted(s.layoutFile())
 		}
-		if exists(s.streamFile()) {
+		if textfmt.Exists(s.streamFile()) {
 			st.Output = noted(s.streamFile())
 		}
 	case st.Output != "":
