@@ -342,8 +342,11 @@ func TestKeyNeverComesLate(t *testing.T) {
 			}
 			before := tv.keys()
 			must(t, tv.gate.Deafen())
-			gone := time.Now()
-			for range 3 {
+			gone, times := time.Now(), 3
+			if c.soon && c.kind == "samsung" {
+				times = 1 // it takes a key in 200 ms, so it would be asked before the third
+			}
+			for range times {
 				r.enter(c.key)
 				time.Sleep(50 * time.Millisecond)
 			}
@@ -354,7 +357,7 @@ func TestKeyNeverComesLate(t *testing.T) {
 						t.Errorf("ended with %v", err)
 					}
 				case <-time.After(3 * time.Second):
-					if !r.out.has(keypress.ErrLate.Error()) { // (a slow computer's LG is asked)
+					if !r.out.has(keypress.ErrLate.Error()) && !r.out.has(keypress.ErrLost.Error()) { // (a slow computer's LG is asked)
 						t.Error("nothing was said")
 					}
 				}

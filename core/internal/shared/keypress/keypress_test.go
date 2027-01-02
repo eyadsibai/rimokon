@@ -132,8 +132,7 @@ func TestGive(t *testing.T) {
 
 	p = New(s.say)
 	p.wait = 100 * time.Millisecond
-	stuck, behind := p.At("stuck", time.Now()), p.At("behind", time.Now())
-	stopped := 0
+	stuck, stopped := p.At("stuck", time.Now().Add(time.Minute)), 0 // not late before it's given, on a slow computer
 	err := Give(stuck.In(bg), hangs, func(ctx context.Context) {
 		stopped++
 		if ctx.Err() == nil {
@@ -143,7 +142,7 @@ func TestGive(t *testing.T) {
 	if err != ErrLate || !stuck.Late() || stopped != 1 {
 		t.Errorf("a key it hangs at: %v, late %v, stopped %d times", err, stuck.Late(), stopped)
 	}
-	if err := Go(behind.In(bg)); err != ErrLate {
+	if err := Go(p.At("behind", ago(Wait)).In(bg)); err != ErrLate { // which isn't said again
 		t.Error("the one behind it: ", err)
 	}
 	s.wait(t, "old stuck")
