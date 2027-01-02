@@ -1,5 +1,5 @@
 everything
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -7,7 +7,7 @@ everything
     volume:  20
     exit 0
 everything, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -24,7 +24,7 @@ everything, --json
         "sleep_in": null,
         "playing": null,
 muted
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -32,7 +32,7 @@ muted
     volume:  20 (muted)
     exit 0
 muted, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -49,7 +49,7 @@ muted, --json
         "sleep_in": null,
         "playing": null,
 at 0
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -57,7 +57,7 @@ at 0
     volume:  0
     exit 0
 at 0, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -74,7 +74,7 @@ at 0, --json
         "sleep_in": null,
         "playing": null,
 no level
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -82,7 +82,7 @@ no level
     volume:  ?
     exit 0
 no level, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -99,7 +99,7 @@ no level, --json
         "sleep_in": null,
         "playing": null,
 no level, muted
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -107,7 +107,7 @@ no level, muted
     volume:  ? (muted)
     exit 0
 no level, muted, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -124,7 +124,7 @@ no level, muted, --json
         "sleep_in": null,
         "playing": null,
 a level below 0
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -132,7 +132,7 @@ a level below 0
     volume:  -1
     exit 0
 a level below 0, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -149,14 +149,14 @@ a level below 0, --json
         "sleep_in": null,
         "playing": null,
 muted, but it didn't answer about the volume
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
     input:   HDMI 1
     exit 0
 muted, but it didn't answer about the volume, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -173,13 +173,13 @@ muted, but it didn't answer about the volume, --json
         "sleep_in": null,
         "playing": null,
 answered with nothing
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     power:   ?
     app:     ?
     volume:  ?
     exit 0
 answered with nothing, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -196,12 +196,12 @@ answered with nothing, --json
         "sleep_in": null,
         "playing": null,
 nothing answered
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     input:   HDMI 1
     exit 0
 nothing answered, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -222,12 +222,12 @@ only its power
     power:   Active
     rimokon: status failed: the TV stopped answering
     exit 0
-  samsung androidtv chromecast dlna cec:
+  samsung androidtv firetv chromecast dlna cec:
     power:   Active
     rimokon: the TV stopped answering
     exit 0
 only its power, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -249,12 +249,12 @@ only its app
     app:     netflix
     rimokon: status failed: the TV stopped answering
     exit 0
-  samsung androidtv chromecast dlna cec:
+  samsung androidtv firetv chromecast dlna cec:
     app:     netflix
     rimokon: the TV stopped answering
     exit 0
 only its app, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -276,12 +276,12 @@ only its volume
     volume:  5 (muted)
     rimokon: status failed: the TV stopped answering
     exit 0
-  samsung androidtv chromecast dlna cec:
+  samsung androidtv firetv chromecast dlna cec:
     volume:  5 (muted)
     rimokon: the TV stopped answering
     exit 0
 only its volume, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -302,11 +302,11 @@ a status that failed at once
   lg roku unknown:
     rimokon: status failed: the TV stopped answering
     exit 0
-  samsung androidtv chromecast dlna cec:
+  samsung androidtv firetv chromecast dlna cec:
     rimokon: the TV stopped answering
     exit 0
 a status that failed at once, --json
-  lg samsung androidtv roku chromecast dlna unknown:
+  lg samsung androidtv firetv roku chromecast dlna unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -341,12 +341,12 @@ a status that failed at once, --json
         "playing": null,
         "reason": "other"
 standby, said as a failure
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   standby
     exit 0
 standby, said as a failure, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -364,7 +364,7 @@ standby, said as a failure, --json
         "playing": null,
         "reason": "off"
 standby
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active Standby
     app:     netflix
@@ -372,7 +372,7 @@ standby
     volume:  20
     exit 0
 standby, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -389,7 +389,7 @@ standby, --json
         "sleep_in": null,
         "playing": null,
 Screen Off
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Screen Off
     app:     netflix
@@ -397,7 +397,7 @@ Screen Off
     volume:  20
     exit 0
 Screen Off, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -414,7 +414,7 @@ Screen Off, --json
         "sleep_in": null,
         "playing": null,
 spaces around
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:        Den TV  |
     power:    Active |
     app:      netflix |
@@ -422,7 +422,7 @@ spaces around
     volume:  20
     exit 0
 spaces around, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -439,7 +439,7 @@ spaces around, --json
         "sleep_in": null,
         "playing": null,
 colons inside
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      tv: power: off
     power:   Active
     app:     app: x
@@ -447,7 +447,7 @@ colons inside
     volume:  20
     exit 0
 colons inside, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -464,7 +464,7 @@ colons inside, --json
         "sleep_in": null,
         "playing": null,
 a second line
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix more
@@ -472,7 +472,7 @@ a second line
     volume:  20
     exit 0
 a second line, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -489,7 +489,7 @@ a second line, --json
         "sleep_in": null,
         "playing": null,
 not paired, but it answers
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -497,7 +497,7 @@ not paired, but it answers
     volume:  20
     exit 0
 not paired, but it answers, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -516,7 +516,7 @@ not paired, but it answers, --json
         "paired": false,
         "reason": "not_paired"
 plays
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -528,7 +528,7 @@ plays
     position: 1:02:03
     exit 0
 plays, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -552,7 +552,7 @@ plays, --json
           "duration": null
         },
 plays, with no title or channel
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -563,7 +563,7 @@ plays, with no title or channel
     position: 0:01
     exit 0
 plays, with no title or channel, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -587,7 +587,7 @@ plays, with no title or channel, --json
           "duration": null
         },
 plays, and says little
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -598,7 +598,7 @@ plays, and says little
     position: 0:00
     exit 0
 plays, and says little, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -615,7 +615,7 @@ plays, and says little, --json
         "sleep_in": null,
         "playing": null,
 plays, spaces around
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -627,7 +627,7 @@ plays, spaces around
     position: 1:00
     exit 0
 plays, spaces around, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -651,7 +651,7 @@ plays, spaces around, --json
           "duration": null
         },
 plays, before its start
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -661,7 +661,7 @@ plays, before its start
     state:   playing
     exit 0
 plays, before its start, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -685,7 +685,7 @@ plays, before its start, --json
           "duration": null
         },
 plays, a moment before its start
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -696,7 +696,7 @@ plays, a moment before its start
     position: 0:00
     exit 0
 plays, a moment before its start, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -720,7 +720,7 @@ plays, a moment before its start, --json
           "duration": null
         },
 plays, two seconds before its start
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     tv:      Den TV
     power:   Active
     app:     netflix
@@ -730,7 +730,7 @@ plays, two seconds before its start
     state:   playing
     exit 0
 plays, two seconds before its start, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": true,
@@ -760,14 +760,14 @@ plays, with nothing else answered
     position: 0:00
     rimokon: status failed: the TV stopped answering
     exit 0
-  samsung androidtv chromecast dlna cec:
+  samsung androidtv firetv chromecast dlna cec:
     title:   Film
     state:   playing
     position: 0:00
     rimokon: the TV stopped answering
     exit 0
 plays, with nothing else answered, --json
-  lg samsung androidtv roku chromecast dlna unknown:
+  lg samsung androidtv firetv roku chromecast dlna unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -816,11 +816,11 @@ plays, with nothing else answered, --json
         },
         "reason": "other"
 unreachable
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     rimokon: the TV doesn't answer
     exit 0
 unreachable, --json
-  lg samsung androidtv roku chromecast dlna unknown:
+  lg samsung androidtv firetv roku chromecast dlna unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -855,11 +855,11 @@ unreachable, --json
         "playing": null,
         "reason": "other"
 never paired
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
     rimokon: not paired
     exit 0
 never paired, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
@@ -878,14 +878,14 @@ never paired, --json
         "paired": false,
         "reason": "not_paired"
 a busy adapter
-  lg samsung androidtv roku chromecast dlna unknown:
+  lg samsung androidtv firetv roku chromecast dlna unknown:
     rimokon: the adapter is busy
     exit 0
   cec:
     rimokon: the adapter is busy
     exit 1
 a busy adapter, --json
-  lg samsung androidtv roku chromecast dlna cec unknown:
+  lg samsung androidtv firetv roku chromecast dlna cec unknown:
         "id": "box",
         "backend": "<kind>",
         "reachable": false,
