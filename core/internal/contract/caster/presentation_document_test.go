@@ -61,7 +61,7 @@ func TestPresentCLIDocuments(t *testing.T) {
 			doc := f.document(name, "%PDF-1.7")
 			p := f.Start("present", "living", doc)
 			presentPage(t, f, p, "Page 1/300")
-			mediaEqual(t, f.tv.State().State, "PAUSED_PLAYBACK")
+			mediaEqual(t, f.tv.State().State, "PLAYING")
 			assertPhotoColor(t, f, shownClip(t, f), true)
 			p.Write("next\n")
 			presentPage(t, f, p, "Page 2/300")

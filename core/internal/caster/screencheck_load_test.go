@@ -106,6 +106,9 @@ func TestAScreenCheckThatEndsAsAPatternLoads(t *testing.T) {
 					show(c.opened)
 				}
 				want := "the TV didn't start showing the screen pattern"
+				if load.Held > 0 {
+					want += ": it answered Play with HTTP 500, UPnP error 501"
+				}
 				if interrupt {
 					want = context.Canceled.Error()
 					cancel()

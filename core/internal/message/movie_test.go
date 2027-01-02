@@ -5,12 +5,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// The film is 120 frames of one picture. Reading and converting it for each took three times the
-// computing: seconds on a slow computer, with the message not on the TV yet.
+// The film is hundreds of frames of one picture. Reading and converting it for each took three times the
+// computing: seconds on a slow computer, with the message not on the TV yet. It plays for a minute longer than the
+// message is shown.
 func TestMovieReadsItsPictureOnce(t *testing.T) {
 	requireAss(t)
 	ffmpeg, err := FFmpeg(t.Context())
@@ -26,14 +28,14 @@ func TestMovieReadsItsPictureOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if _, err := Movie(t.Context(), dir, Options{Text: "Dinner"}); err != nil {
+	if _, err := Movie(t.Context(), dir, Options{Text: "Dinner"}, 3*time.Minute); err != nil {
 		t.Fatal(err)
 	}
 	said, err := os.ReadFile(report) // the film's: it's the last that ran
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"; 1 frames decoded", " 120 frames encoded"} {
+	for _, want := range []string{"; 1 frames decoded", " 480 frames encoded"} {
 		if !strings.Contains(string(said), want) {
 			t.Errorf("no %q in what FFmpeg says it did:\n%s", want, said)
 		}
