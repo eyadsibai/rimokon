@@ -3,6 +3,7 @@ package discover
 import (
 	"fmt"
 	"net"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,6 +50,34 @@ func TestMACFromTheNeighbourTable(t *testing.T) {
 	}
 }
 
+// A Mac's arp has IPv4 addresses alone, and its ndp has the others. The rows are as Apple's ndp.c (network_cmds)
+// prints them: without leading zeros, and "(incomplete)" for a device that hasn't answered yet.
+func TestMACOfAnIPv6AddressOnAMac(t *testing.T) {
+	const heading = "Neighbor                                Linklayer Address  Netif Expire    St Flgs Prbs\n"
+	for _, c := range []struct{ name, host, rows, want string }{
+		{"a TV", "fe80::2%lo", heading + "fe80::2%lo                              2:0:a:1b:ff:3         lo 23h59m58s S  \n", "02:00:0a:1b:ff:03"},
+		{"a long address", "2001:db8:1111:2222:3333:4444:5555:6666", heading +
+			"2001:db8:1111:2222:3333:4444:5555:6666  a8:bb:cc:dd:ee:ff    en0 4s        R  R\n", "a8:bb:cc:dd:ee:ff"},
+		{"no answer yet", "2001:db8::2", heading + "2001:db8::2                             (incomplete)         en0 1s        I      1\n", ""},
+		{"nobody", "2001:db8::2", heading + "2001:db8::2 (2001:db8::2) -- no entry\n", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			stub(t, "ndp", "[ \"$*\" = '-n "+c.host+"' ] && printf %s '"+c.rows+"'\n")
+			if got := MAC(c.host); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+	stub(t, "ndp", "printf %s '"+heading+"127.0.0.2 2:0:a:1b:ff:3 lo permanent R\n'\n")
+	if got := MAC("127.0.0.2"); got != "" {
+		t.Errorf("ndp was asked for an IPv4 address: %q", got)
+	}
+	stub(t, "arp", "echo '? (2001:db8::2) at a:b:c:d:e:f on lo ifscope [ethernet]'\n") // it'd look the address up as a name
+	if got := MAC("2001:db8::2"); got != "" {
+		t.Errorf("arp was asked for an IPv6 address: %q", got)
+	}
+}
+
 // loopbackInterface is this computer's loopback interface.
 func loopbackInterface(t *testing.T) net.Interface {
 	all, err := net.Interfaces()
@@ -67,15 +96,24 @@ func loopbackInterface(t *testing.T) net.Interface {
 func TestMACOnTheInterfaceInUse(t *testing.T) {
 	const used, old = "02:00:00:00:00:01", "02:00:00:00:00:02"
 	lo := loopbackInterface(t).Name
-	for tool, row := range map[string]string{"ip": "127.0.0.2 dev %[1]s lladdr %[2]s REACHABLE\n", "arp": "? (127.0.0.2) at %[2]s on %[1]s ifscope [ethernet]\n"} {
-		here, elsewhere := fmt.Sprintf(row, lo, used), fmt.Sprintf(row, "other0", old)
-		for rows, want := range map[string]string{here + elsewhere: used, elsewhere + here: used, elsewhere: old,
-			elsewhere + fmt.Sprintf(row, "other1", used): old} {
-			stub(t, tool, "printf %s '"+rows+"'\n")
-			if got := MAC("127.0.0.2"); got != want {
-				t.Errorf("%s: %q, want %q of\n%s", tool, got, want, rows)
+	for tool, c := range map[string]struct{ host, row string }{
+		"ip":  {"127.0.0.2", "127.0.0.2 dev %[1]s lladdr %[2]s REACHABLE\n"},
+		"arp": {"127.0.0.2", "? (127.0.0.2) at %[2]s on %[1]s ifscope [ethernet]\n"},
+		"ndp": {"::1", "::1 %[2]s %[1]s permanent R\n"},
+	} {
+		t.Run(tool, func(t *testing.T) {
+			if _, ok := interfaceTo(netip.MustParseAddr(c.host)); !ok && tool == "ndp" {
+				t.Skip("this computer has no IPv6")
 			}
-		}
+			here, elsewhere := fmt.Sprintf(c.row, lo, used), fmt.Sprintf(c.row, "other0", old)
+			for rows, want := range map[string]string{here + elsewhere: used, elsewhere + here: used, elsewhere: old,
+				elsewhere + fmt.Sprintf(c.row, "other1", used): old} {
+				stub(t, tool, "printf %s '"+rows+"'\n")
+				if got := MAC(c.host); got != want {
+					t.Errorf("%q, want %q of\n%s", got, want, rows)
+				}
+			}
+		})
 	}
 }
 

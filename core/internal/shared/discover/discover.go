@@ -3,6 +3,7 @@
 package discover
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net"
@@ -111,12 +112,14 @@ func Knock(host, port string, wait time.Duration) bool {
 var (
 	ipNeigh  = lazy.Pattern(`lladdr ([0-9a-f]{2}(?::[0-9a-f]{2}){5})(?:\s|$)`)
 	arpN     = lazy.Pattern(` at ([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})(?:\s|$)`)
+	ndpN     = lazy.Pattern(`^\S+\s+([0-9a-f]{1,2}(?::[0-9a-f]{1,2}){5})\s`)
 	notDigit = lazy.Pattern(`[^0-9a-f]`)
 )
 
 // MAC is the MAC address of a host just talked to, from the neighbour table.
 // Linux reads the cache directly, with ip and arp as a fallback. On macOS and
-// BSD, arp may drop leading zeros. "" if unknown.
+// BSD, arp has IPv4 addresses and ndp IPv6 ones, and both may drop leading
+// zeros. "" if unknown.
 func MAC(host string) string {
 	if demomode.Active() != nil {
 		return ""
@@ -140,11 +143,18 @@ func neighbour(host string, deadline time.Time) string {
 	if mac, found := nativeMAC(host); found {
 		return mac
 	}
+	addr, _ := netip.ParseAddr(host)
 	for _, c := range []struct {
-		cmd []string
-		pat *lazy.Regexp
-		dev string // the word before the interface's name
-	}{{[]string{"ip", "neigh", "show", host}, ipNeigh, "dev"}, {[]string{"arp", "-n", host}, arpN, "on"}} {
+		cmd     []string
+		pat     *lazy.Regexp
+		dev     string // the word before the interface's name, "" when that's the MAC address
+		notHere bool   // not for an address of this family: arp would look an IPv6 one up as a name
+	}{{[]string{"ip", "neigh", "show", host}, ipNeigh, "dev", false},
+		{[]string{"arp", "-n", host}, arpN, "on", addr.Is6()},
+		{[]string{"ndp", "-n", host}, ndpN, "", !addr.Is6()}} {
+		if c.notHere {
+			continue
+		}
 		timeout := 5 * time.Second
 		if !deadline.IsZero() {
 			timeout = time.Until(deadline)
@@ -173,14 +183,13 @@ func neighbour(host string, deadline time.Time) string {
 					}
 				}
 				e := neighbourEntry{mac: strings.Join(parts, ":")}
-				if i := slices.Index(fields, c.dev); i >= 0 && i+1 < len(fields) {
+				if i := slices.Index(fields, cmp.Or(c.dev, m[1])); i >= 0 && i+1 < len(fields) {
 					e.name = fields[i+1]
 				}
 				entries = append(entries, e)
 			}
 		}
 		if len(entries) > 0 {
-			addr, _ := netip.ParseAddr(host)
 			return macInUse(addr, entries)
 		}
 	}
