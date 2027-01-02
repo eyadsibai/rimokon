@@ -50,6 +50,18 @@ type putBack struct {
 	err  error // once it's done
 }
 
+func (b *putBack) failed() bool {
+	if b == nil {
+		return false
+	}
+	select {
+	case <-b.done:
+		return b.err != nil
+	default:
+		return false
+	}
+}
+
 func (b *bluetoothCast) over() bool { return b.now.Step == bluetooth.Ended }
 
 func bluetoothNote(stateDir string) string { return filepath.Join(stateDir, "bluetooth.json") }
@@ -173,12 +185,17 @@ func (p *queuePlayer) putsSoundBack() {
 	p.blue.left = back
 	go func() {
 		defer close(back.done)
-		back.err = bluetooth.Undo(p.blue.file, tvscreen.Pactl{}, bluetoothTVOf)
+		if back.err = bluetooth.Undo(p.blue.file, tvscreen.Pactl{}, bluetoothTVOf); back.err != nil {
+			rimokonlog.LogSafe("cast", "WARN", "couldn't put this computer's sound back after Bluetooth", "")
+		}
 	}()
 }
 
 // leftPutBack waits until that's undone, and tries it again if it couldn't be before.
 func (p *queuePlayer) leftPutBack(limit time.Duration) error {
+	if p.blue.left.failed() {
+		p.blue.left = nil
+	}
 	if p.blue.left == nil {
 		p.putsSoundBack()
 	}
