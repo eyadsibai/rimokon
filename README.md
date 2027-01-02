@@ -216,7 +216,7 @@ It runs on any Linux and on macOS. Find your TV here:
 |---|---|---|
 | **LG** (webOS, 2014 or newer) | Power, volume, apps, typing, YouTube, casting, screenshots, a second screen | Seeing what plays in apps other than YouTube |
 | **Samsung** (Tizen, 2016 or newer) | Power, volume, apps, keys, YouTube, and casting on most models | Typing, screenshots, a second screen, the remote window's touchpad |
-| **Android TV or Google TV** (Sony, Philips, TCL, Hisense, Nvidia Shield, ...) | Power, volume, apps, typing, YouTube, a second screen, and casting on most models. Screenshots after [one more step](docs/using-beam.md#android-tv-network-debugging-adb) | Messages on the TV's screen |
+| **Android TV or Google TV** (Sony, Philips, TCL, Hisense, Nvidia Shield, ...) | Power, volume, apps, typing, YouTube, a second screen, and casting on most models. Screenshots after [one more step](docs/using-beam.md#android-tv-network-debugging-adb) | A short message over what's on. A [full-screen one](docs/using-beam.md#show-a-full-screen-message) works |
 | **Roku** TV or player | A remote: keys, volume up and down, channels, typing, YouTube. On a Roku TV, power and inputs too | Casting, screenshots, a second screen |
 | **Chromecast or a Nest display** | Casting, volume, YouTube | Power, apps, typing |
 | **Any other TV that takes DLNA** | Casting on most models, and volume on most while casting | Power, apps, typing |
@@ -245,6 +245,7 @@ Each kind has a page with what to switch on first, how to pair it and the usual 
 | Cast files and web links (`rimokon cast`) | ✅ | ✅ most models | ✅ over Google Cast with Chromecast built-in (most); else DLNA on some (Sony, Philips, TCL) | No | ✅ over Google Cast | ✅ most models | No | Comes with the Homebrew, AUR and Nix packages; from source, see [What you need](docs/install.md#what-you-need) |
 | Type on Plex / Prime Video / Shahid's own keyboards (`gridtype`) | ✅ | No | Not needed: typing reaches the apps' search fields | No | No | No | No | Layouts tuned to current app versions |
 | A toast, or a small window with an OK button (`rimokon notify`, `rimokon alert`, LG already paired and screen on) | ✅ | No | No: Android TV shows no pop-up without an app on it | No | No | No | No | Nothing extra |
+| A full-screen message (`rimokon message`, on a TV that's on) | ✅ | ✅ most models | ✅ over Google Cast with Chromecast built-in (most); else DLNA on some (Sony, Philips, TCL) | No | ✅ over Google Cast | ✅ most models | No | FFmpeg with libass and libx264 ([more](docs/using-beam.md#show-a-full-screen-message)) |
 | See the TV's screen on the laptop (`rimokon shot`, `rimokon peek`) | ✅ | No | ✅ with ADB | No | No | No | No | `mpv` with `--input-ipc-client` support for `peek`; protected video shows black. Android TV: network debugging (ADB) |
 | The TV as a wireless screen (`rimokon screen`) | ✅ | No | ✅ (with ADB, straight into the stream) | No | No | No | No | Linux, Sunshine on the laptop, Moonlight on the TV ([setup below](docs/wireless-screen.md#the-tv-as-a-wireless-screen)) |
 

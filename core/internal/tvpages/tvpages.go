@@ -82,8 +82,8 @@ var features = []feature{
 		}
 		return when(k.NetworkDebugging)
 	}, say{"rimokon tv playing", "See what plays and where it is, and jump in it with `rimokon tv seek`."}, say{Text: "Say what's playing in the TV's own apps."}},
-	{"message", "Messages", "message", func(k device.Kind) Answer { return when(k.Messages) },
-		say{"rimokon notify 'Dinner is ready'", "Show a message on the TV for a moment. `rimokon alert` shows one with an OK button."}, say{Text: "Show a short message over what's on."}},
+	{"message", "Messages", "message", func(k device.Kind) Answer { return when(k.Casts()) }, // a video of it is cast
+		say{"rimokon message 'Dinner is ready'", "Fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}, say{Text: "Show a message on the screen."}},
 	{"screen", "Second screen", "screen", func(k device.Kind) Answer { return when(k.Moonlight != "") },
 		say{"rimokon screen extend", "Use the TV as a wireless screen, from Linux with Hyprland. [The setup](docs:wireless-screen.md)"}, say{Text: "Be a wireless screen for your computer."}},
 }
@@ -128,6 +128,7 @@ var pages = []page{
 			"keys":    {"rimokon remote", "A remote in the terminal: arrows, OK, Back, Home, volume, and the TV's pointer."},
 			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the TV's pointer."},
 			"playing": {"rimokon remote --window", "For YouTube only: the remote window shows where the video is, and jumps in it."},
+			"message": {"rimokon notify 'Dinner is ready'", "Show a short message over what's on. `rimokon alert` shows one with an OK button, and `rimokon message` fills the screen with it."},
 			"screen":  {"rimokon screen extend", "Use the TV as a wireless screen, from Linux with Hyprland. Moonlight goes on the TV through LG's Developer Mode. [The setup](docs:wireless-screen.md)"}},
 		also: []say{
 			{"rimokon youtube search --on-tv 'nature'", "Show a YouTube search on the TV, to pick from with the arrows."},
@@ -148,9 +149,10 @@ var pages = []page{
 		Pair:   []string{sameNetwork, runSetup, "The TV asks whether to allow “Beam”, Rimokon's old name. Allow it within 45 seconds.", tryIt},
 		Paired: "Rimokon keeps the TV's token on your computer, so the TV asks only once.",
 		says: map[string]say{
-			"apps":   {"rimokon app netflix", "Open an app by its name. Many TVs from 2020 or newer don't list their apps; there it's the apps Rimokon knows."},
-			"window": {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Use its keys: the touchpad does nothing on a Samsung TV."},
-			"cast":   {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."}},
+			"apps":    {"rimokon app netflix", "Open an app by its name. Many TVs from 2020 or newer don't list their apps; there it's the apps Rimokon knows."},
+			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Use its keys: the touchpad does nothing on a Samsung TV."},
+			"cast":    {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."},
+			"message": {"rimokon message 'Dinner is ready'", "On most models: fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}},
 		also: []say{{"rimokon key --hold 1s right", "Hold a key down, for up to 30 seconds."}},
 		Problems: []say{
 			{"The TV doesn't ask", "Open Settings > General > External Device Manager > Device Connect Manager > Device List on the TV and remove Beam. Then run `rimokon pair`."},
@@ -172,7 +174,8 @@ var pages = []page{
 			"window":  {"rimokon remote --window", "The remote in a window, on Linux with Quickshell. Its touchpad moves the focus."},
 			"cast":    {"rimokon cast movie.mkv", "On models with Chromecast built in, and on some others over DLNA: play files, folders and web links, with subtitles."},
 			"shot":    {"rimokon shot", "With network debugging: save a picture of what's on the TV. Protected video shows black. `rimokon peek` follows the screen in a window, with `mpv`."},
-			"playing": {"rimokon tv playing", "With network debugging: see what plays and where it is, and jump in it with `rimokon tv seek`."}},
+			"playing": {"rimokon tv playing", "With network debugging: see what plays and where it is, and jump in it with `rimokon tv seek`."},
+			"message": {"rimokon message 'Dinner is ready'", "On the models that take casts: fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}},
 		also: []say{
 			{"rimokon key --hold 1s enter", "Hold OK, for the menu an app shows on a long press."},
 			{"rimokon apps --all", "With network debugging: list the apps on the TV's home screen."}},
@@ -234,6 +237,7 @@ var pages = []page{
 		says: map[string]say{
 			"volume":  {"rimokon vol 20", "On most models, while something you cast is playing. `rimokon mute` mutes it."},
 			"cast":    {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."},
+			"message": {"rimokon message 'Dinner is ready'", "On most models: fill the screen with a message, for 15 seconds or as long as `--for` says."},
 			"youtube": {Text: "Open a video in the TV's own YouTube app. A YouTube link is cast as a video instead."}},
 		Problems: []say{
 			firewall,
@@ -306,6 +310,9 @@ func (p page) Cant() (cant []string) {
 			s = f.cant
 		}
 		cant = append(cant, s.Text)
+	}
+	if k := device.About(p.Kind); k.Casts() && !k.Messages {
+		cant = append(cant, "Show a short message over what's on.")
 	}
 	return append(cant, p.Limits...)
 }
