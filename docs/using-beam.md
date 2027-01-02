@@ -86,13 +86,17 @@ it. All of this was tried with simulated TVs and routes only, not over a real pr
 
 **A computer at home passes you on.** This works for every TV and speaker, as nothing runs on them. Tailscale
 calls that computer a [subnet router](https://tailscale.com/docs/features/subnet-routers). It can be a small
-server or a Raspberry Pi that's always on, or an Apple TV or Android TV with Tailscale's app. For a home
-network whose addresses start with 192.168.1:
+server or a Raspberry Pi that's always on, or an Apple TV or Android TV with Tailscale's app. On a computer with
+Linux, once IP forwarding is on, this offers a home network whose addresses start with 192.168.1:
 
 ```sh
-# At home, once IP forwarding is on. Then approve the route on Tailscale's Machines page.
 sudo tailscale set --advertise-routes=192.168.1.0/24
-# On a laptop with Linux. Others take the route by themselves.
+```
+
+Then approve the route on Tailscale's *Machines* page. Most laptops take the route by themselves. One with Linux
+has to be told once:
+
+```sh
 sudo tailscale set --accept-routes
 ```
 
