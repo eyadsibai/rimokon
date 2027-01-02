@@ -264,7 +264,7 @@
     {
       "name": "youtube_play",
       "title": "Play a YouTube video",
-      "description": "Play a YouTube video on the TV, by its 11-character id or its link.",
+      "description": "Play a YouTube video on the TV, by its 11-character id or its link. The TV's YouTube may ask who's watching first. The answer says so; then ask the user to choose an account on the TV, and never press keys to choose one.",
       "inputSchema": {
         "type": "object",
         "properties": {

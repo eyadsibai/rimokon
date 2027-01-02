@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -30,10 +31,11 @@ type tool struct {
 	limit  time.Duration
 }
 
-// limits are how long each tool's command may take.
+// limits are how many seconds each tool's command may take. A video's has more than it takes at most, so that
+// it gives up first, and says why.
 var limits = map[string]time.Duration{"status": 30, "list_tvs": 15, "list_speakers": 15, "power_on": 60,
 	"power_off": 60, "volume": 30, "open_app": 30, "press_key": 30, "type_text": 30, "alert": 60, "run_scene": 180, "cast": 90,
-	"cast_control": 30, "youtube_search": 45, "youtube_play": 60}
+	"cast_control": 30, "youtube_search": 45, "youtube_play": youtube.Most/time.Second + 20}
 
 var tools = sync.OnceValue(func() map[string]*tool {
 	list, err := py.Load(words().Tools)
@@ -212,12 +214,12 @@ type Beam struct {
 }
 
 // answer runs beam for one of a call's questions: its exit code, what it printed and what went
-// wrong; done is false when it was stopped or ran out of time.
-func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, input string) (r command.Result, done bool) {
+// wrong; done is false when it was stopped or ran out of time. said, if given, gets each line as it's printed.
+func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, input string, said func(string)) (r command.Result, done bool) {
 	timed, stop := context.WithTimeout(ctx, limit)
 	defer stop()
 	path := b.Path()
-	r, err := command.Run(timed, append([]string{path}, args...), b.Env, input)
+	r, err := command.Follow(timed, append([]string{path}, args...), b.Env, input, said)
 	switch {
 	case err == nil:
 		return r, true
@@ -232,6 +234,11 @@ func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, in
 // do runs one of a tool's commands, on the TV tv or else the one beam mcp is pinned to. input (a
 // link, a path, a search, text) goes on its stdin: any program here can read a command line.
 func (b Beam) do(ctx context.Context, limit time.Duration, tv, input string, args ...string) outcome {
+	return b.follow(ctx, limit, tv, input, nil, args...)
+}
+
+// follow is do for a command that says something before it ends: said gets each line.
+func (b Beam) follow(ctx context.Context, limit time.Duration, tv, input string, said func(string), args ...string) outcome {
 	what := "rimokon " + strings.Join(args[:min(2, len(args))], " ")
 	var pin []string
 	if tv == "" {
@@ -243,7 +250,7 @@ func (b Beam) do(ctx context.Context, limit time.Duration, tv, input string, arg
 	if b.Speaker != "" {
 		pin = append(pin, "-s", b.Speaker)
 	}
-	r, done := b.answer(ctx, limit, append(pin, args...), input)
+	r, done := b.answer(ctx, limit, append(pin, args...), input, said)
 	out, errs := py.Strip(r.Out), py.Strip(r.Err)
 	switch {
 	case !done:
@@ -264,6 +271,40 @@ func (b Beam) do(ctx context.Context, limit time.Duration, tv, input string, arg
 	return outcome{clip(what + " failed: " + why), true}
 }
 
+// videoWaits is what youtube_play answers while the video waits for somebody at the TV.
+const videoWaits = "The video doesn't play yet. The TV's YouTube app may be asking who's watching. Ask the user to look at the TV, " +
+	"and to choose an account there if it asks. Don't press keys to choose one. The video starts by itself after that. " +
+	"Rimokon goes on trying for about a minute, so don't send the video again."
+
+// playVideo runs rimokon youtube, and answers once the video plays, or can't, or waits for an account (#152).
+// Only the people at the TV can choose that one, and a call has one answer: at the end it would be too late to
+// ask them. The command goes on then, for as long as it would have.
+func (b Beam) playVideo(ctx context.Context, limit time.Duration, tv, input string) outcome {
+	on, stop := context.WithCancel(context.WithoutCancel(ctx))
+	waits, ended := make(chan struct{}), make(chan outcome, 1)
+	tell := sync.OnceFunc(func() { close(waits) })
+	go func() {
+		defer stop()
+		ended <- b.follow(on, limit, tv, input, func(line string) {
+			if youtube.WaitsFor(line) == youtube.ForAccount {
+				tell()
+			}
+		}, "tv", "youtube", "--stdin")
+	}()
+	select {
+	case <-waits:
+		return outcome{videoWaits, false}
+	case <-ctx.Done(): // called off
+		stop()
+		return <-ended
+	case o := <-ended:
+		if !o.failed { // it plays: what it waited for is over
+			o.text = cmp.Or(py.Strip(youtube.WithoutWaits(o.text)), "done")
+		}
+		return o
+	}
+}
+
 func clip(s string) string {
 	if utf8.RuneCountInString(s) <= maxOutput {
 		return s
@@ -281,7 +322,7 @@ func tail(s string, n int) string {
 // mcp is pinned to: should that one be gone, a call that names one that's there still works.
 
 func (b Beam) tvs(ctx context.Context) (names []string, ok bool) {
-	r, done := b.answer(ctx, 15*time.Second, []string{"tvs", "--json"}, "")
+	r, done := b.answer(ctx, 15*time.Second, []string{"tvs", "--json"}, "", nil)
 	if !done || r.Code != 0 {
 		return nil, false
 	}
@@ -301,7 +342,7 @@ func (b Beam) tvs(ctx context.Context) (names []string, ok bool) {
 }
 
 func (b Beam) scenes(ctx context.Context) []string {
-	if r, done := b.answer(ctx, 15*time.Second, []string{"scenes"}, ""); done && r.Code == 0 {
+	if r, done := b.answer(ctx, 15*time.Second, []string{"scenes"}, "", nil); done && r.Code == 0 {
 		return py.Fields(r.Out)
 	}
 	return nil
@@ -435,7 +476,10 @@ func (b Beam) call(ctx context.Context, t *tool, args *py.Object) (outcome, erro
 		return outcome{videos(o.text, most), false}, nil
 	case "youtube_play":
 		video, err := youtubeVideo(str("video"))
-		return give(video, err, "tv", "youtube", "--stdin")
+		if err != nil {
+			return outcome{}, err
+		}
+		return b.playVideo(ctx, t.limit, tv, video+"\n"), nil
 	}
 	panic("no such tool")
 }
