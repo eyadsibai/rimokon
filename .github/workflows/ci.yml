@@ -101,7 +101,7 @@ jobs:
           tests+='|TestInstallCommandsHaveTheNewNames|TestInstallCommandCheckFindsTheOldOnes|TestPackageInstallsCheckTheirOwnFile'
           tests+='|TestGuidesNameTheReleasesFiles|TestGuidesNameTheIconFontOfThePackages|TestAURPackageHasItsFilesAndNoOthers'
           tests+='|TestGuidesNameNoVariableThatRimokonRefuses|TestSettingsPageNamesTheAppsForCalls|TestMacsHaveAnM1OrNewer'
-          tests+='|TestRetiredBeamCoreStubIsGone'
+          tests+='|TestRetiredBeamCoreStubIsGone|TestDocumentsNameScriptsThatAreThere'
           go -C core test -count=1 ./internal/ci -run "^($tests)\$"
           go -C core test -count=1 ./internal/tvpages
           tests='TestExamplesWork|TestEveryDocumentsExamplesAreRead|TestExamplesThatWouldNotWork|TestTheGuideHasEveryCommand'

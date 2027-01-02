@@ -930,7 +930,7 @@ function render(s) {
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
   renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, speaker, apps, level: level === "–" ? null : level, muted, readOnly, plays, source: strip.source,
-    away: speaker ? !sonos.reachable : !tv.reachable,
+    away: speaker ? !sonos.reachable : !tv.reachable && tv.reason !== "off",  // (one in standby says itself that it's off)
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
     noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
 }
