@@ -10,6 +10,7 @@ cask "rimokon" do
   homepage "https://github.com/eyadsibai/rimokon"
 
   conflicts_with cask: "eyadsibai/tap/beam"
+  depends_on arch: :arm64
   depends_on formula: "eyadsibai/tap/rimokon"
   depends_on macos: :ventura # or newer
 

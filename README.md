@@ -294,7 +294,7 @@ brew install --cask eyadsibai/tap/rimokon
 rimokon setup
 ```
 
-That brings the menu-bar app and the `rimokon` command. For the command alone, the first line is `brew install eyadsibai/tap/rimokon`.
+That brings the menu-bar app and the `rimokon` command. The app needs a Mac with an M1 or newer, and macOS 13 or newer. For the command alone, the first line is `brew install eyadsibai/tap/rimokon`.
 
 Homebrew brings the packages Rimokon needs, and `brew upgrade` keeps both current. If it ever skips Rimokon, run `brew trust eyadsibai/tap` once: Homebrew leaves out packages from taps you haven't trusted. To remove the command: `brew uninstall --formula rimokon`. More about [the menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app).
 
@@ -325,7 +325,7 @@ rimokon setup
 
 To update it: `nix profile upgrade rimokon`. To try it without installing: `nix run github:eyadsibai/rimokon -- setup`. In your own flake, `overlays.default` adds `pkgs.rimokon`.
 
-The flake (x86_64 and aarch64, Linux and macOS) brings the Go executable, ffmpeg (the headless build), and tab completion for bash, zsh and fish. Examples and the agent skill are under `share/rimokon`. On Linux it also has the systemd user units under `share/systemd/user` and a copy of the bar plugin under `share/rimokon/omarchy-plugin`. The optional extras (yt-dlp for web extraction and listed YouTube search, avahi, Sunshine for `rimokon screen`, libcec for HDMI-CEC, [and the rest](docs/install.md#what-each-program-is-for)) aren't included: install them alongside if you want them.
+The flake (for Linux on x86_64 and aarch64, and for a Mac with an M1 or newer) brings the Go executable, ffmpeg (the headless build), and tab completion for bash, zsh and fish. Examples and the agent skill are under `share/rimokon`. On Linux it also has the systemd user units under `share/systemd/user` and a copy of the bar plugin under `share/rimokon/omarchy-plugin`. The optional extras (yt-dlp for web extraction and listed YouTube search, avahi, Sunshine for `rimokon screen`, libcec for HDMI-CEC, [and the rest](docs/install.md#what-each-program-is-for)) aren't included: install them alongside if you want them.
 
 ### On Ubuntu, Debian or Fedora
 
