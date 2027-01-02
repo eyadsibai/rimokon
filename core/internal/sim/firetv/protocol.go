@@ -299,6 +299,16 @@ func advance(send func(packet) bool, id uint32, st *adbStream, limit uint32) boo
 	return ok
 }
 
+// left is how it has left the network, "" while it's there (TV.Leaves).
+func (s *Sim) left() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.awake() {
+		return ""
+	}
+	return s.st.Leaves
+}
+
 // streams runs the services that the computer opens, each message waiting for the one before to be taken.
 func (s *Sim) streams(conn net.Conn, limit uint32, check bool) {
 	streams := map[uint32]*adbStream{}
@@ -310,6 +320,12 @@ func (s *Sim) streams(conn net.Conn, limit uint32, check bool) {
 			return
 		}
 		if p.verb == "OPEN" {
+			switch s.left() {
+			case "closed":
+				return
+			case "silent":
+				continue
+			}
 			if p.a == 0 || p.b != 0 || len(streams) >= maxStreams || peerOpen(streams, p.a) {
 				return
 			}

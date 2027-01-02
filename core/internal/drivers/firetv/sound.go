@@ -105,7 +105,7 @@ func (s *session) setLevel(ctx context.Context, to int) error {
 		return err
 	}
 	run, press := s.do, s.send
-	for range 4 {
+	for round := 0; ; round++ {
 		now, err := s.heard(ctx)
 		switch {
 		case err != nil:
@@ -114,6 +114,8 @@ func (s *session) setLevel(ctx context.Context, to int) error {
 			return noLevel()
 		case now.level == to && (!now.muted || to == 0):
 			return nil
+		case round == 4: // as many keys as it takes from one end to the other, if it has 100 steps
+			return device.Wrap(device.ErrCantDo, "the Fire TV didn't take that volume", device.ErrRefused)
 		}
 		switch {
 		case api >= android11:
@@ -130,7 +132,6 @@ func (s *session) setLevel(ctx context.Context, to int) error {
 		}
 		run, press = s.ask, s.also // what it takes to get there belongs to the first
 	}
-	return device.Wrap(device.ErrCantDo, "the Fire TV didn't take that volume", device.ErrRefused)
 }
 
 // Mute turns the sound off or on, of the Fire TV itself: a stick can't mute the TV that it's plugged into.

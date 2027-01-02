@@ -207,7 +207,8 @@ func TestSoundByVersion(t *testing.T) {
 		{6, "set", "   Muted: false\n   Min: 0\n   Max: 15\n   Current: 2 (speaker): 10, 400 (hdmi): 3, 40000000 (default): 5\n   Devices: speaker\n", ""},
 		{7, "stick", "   Muted: false\n   Min: 0\n   Max: 15\n   Current: 400 (hdmi): 15, 2 (speaker): 3, 40000000 (default): 5\n   Devices: hdmi\n", "media volume"},
 		{8, "set", "   Muted: false\n   Muted Internally: false\n   Min: 0\n   Max: 15\n   streamVolume:10\n   Current: 2 (speaker): 10, 400 (hdmi): 3, 40000000 (default): 5\n   Devices: speaker\n", "cmd media_session volume"},
-		{14, "set", "   Muted: false\n   Muted Internally: false\n   Min: 0\n   Max: 15\n   streamVolume:10\n   Current: 2 (speaker): 10, 400 (hdmi): 3, 40000000 (default): 5\n   Devices: speaker\n", "cmd media_session volume"},
+		{14, "set", "   Muted: false\n   Muted Internally: false\n   Min: 0\n   Max: 15\n   streamVolume:10\n   Current: 2 (speaker): 10, 400 (hdmi): 3, 40000000 (default): 5\n   Devices: speaker(2)\n", "cmd media_session volume"},
+		{14, "stick", "   Muted: false\n   Muted Internally: false\n   Min: 0\n   Max: 15\n   streamVolume:15\n   Current: 400 (hdmi): 15, 2 (speaker): 3, 40000000 (default): 5\n   Devices: hdmi(400)\n", "cmd media_session volume"},
 	} {
 		s.test(t, map[string]any{"fire_os": c.fireOS, "kind": c.kind, "volume": 10})
 		if got := lines(); got != c.want {

@@ -168,6 +168,9 @@ func TestPower(t *testing.T) {
 		h.set(map[string]any{"clear": true})
 		h.Run("rimokon", "on").WantMatch(0, `the Fire TV is on already \(.*key HOME\)\n`, "")
 		h.keys()
+		h.set(map[string]any{"leaves": "closed"}) // it's off the network as well
+		h.did("off")
+		h.keys(223)
 	})
 }
 
@@ -219,6 +222,22 @@ func TestVolumeOfASet(t *testing.T) {
 	})
 }
 
+// A set with many steps, from one end to the other. Before Android 9 that takes more keys than go in one line.
+func TestVolumeFromEndToEnd(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		if version == 5 {
+			t.Skip("it doesn't say how loud it is")
+		}
+		h := newTV(t, map[string]any{"fire_os": version, "kind": "set", "volume": 0, "max_volume": 100})
+		for _, level := range []int{100, 0} {
+			h.did("vol", strconv.Itoa(level))
+			if got := h.tv.State().Volume; got != level {
+				t.Errorf("vol %d gave %d", level, got)
+			}
+		}
+	})
+}
+
 // Mute and unmute say which it should be, though the TV has only one key for both.
 func TestMute(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
@@ -237,40 +256,51 @@ func TestMute(t *testing.T) {
 	})
 }
 
-// A stick can't say how loud it is, so that a limit refuses whatever could be too loud. A set can.
+// A stick can't say how loud it is, so that a limit refuses whatever could be too loud. Neither can a set with Fire OS 5.
+// A newer one can, but only from Fire OS 7 on can it be told a level, and turned up as far as the limit.
 func TestVolumeLimits(t *testing.T) {
 	refuse := func(h *home, args ...string) {
 		h.t.Helper()
 		h.Run("rimokon", args...).WantMatch(1, "", `rimokon: .*volume limit is 5 .*\n`)
 		h.keys()
 	}
-	t.Run("a stick", func(t *testing.T) {
-		h := newTV(t, nil)
-		h.limit(5)
-		refuse(h, "vol", "up")
-		refuse(h, "key", "VOLUMEUP")
-		h.did("vol", "down")
-		h.did("mute")
-		h.keys(25, 164)
-		refuse(h, "unmute")
-		refuse(h, "key", "MUTE")
-		if !h.tv.State().Muted {
-			t.Error("the sound is on")
-		}
-	})
-	t.Run("a set", func(t *testing.T) {
-		h := newTV(t, map[string]any{"kind": "set", "volume": 4})
-		h.limit(5)
-		h.did("vol", "up")
-		refuse(h, "vol", "up")
-		refuse(h, "vol", "6")
-		h.did("vol", "3")
-		h.did("mute")
-		h.did("unmute")
-		if s := h.tv.State(); s.Volume != 3 || s.Muted {
-			t.Errorf("the volume is %d, muted: %t", s.Volume, s.Muted)
-		}
-	})
+	for name, as := range map[string]map[string]any{"a stick": nil, "a set with Fire OS 5": {"fire_os": 5, "kind": "set"}} {
+		t.Run(name, func(t *testing.T) {
+			h := newTV(t, as)
+			h.limit(5)
+			refuse(h, "vol", "up")
+			refuse(h, "key", "VOLUMEUP")
+			h.did("vol", "down")
+			h.did("mute")
+			h.keys(25, 164)
+			refuse(h, "unmute")
+			refuse(h, "key", "MUTE")
+			if !h.tv.State().Muted {
+				t.Error("the sound is on")
+			}
+		})
+	}
+	for _, version := range []int{6, 7, 8, 14} {
+		t.Run("a set with Fire OS "+strconv.Itoa(version), func(t *testing.T) {
+			h := newTV(t, map[string]any{"fire_os": version, "kind": "set", "volume": 4})
+			h.limit(5)
+			if version == 6 {
+				refuse(h, "vol", "up")
+				refuse(h, "vol", "5")
+				h.set(map[string]any{"volume": 5})
+			} else {
+				h.did("vol", "up")
+			}
+			refuse(h, "vol", "up")
+			refuse(h, "vol", "6")
+			h.did("vol", "3")
+			h.did("mute")
+			h.did("unmute")
+			if s := h.tv.State(); s.Volume != 3 || s.Muted {
+				t.Errorf("the volume is %d, muted: %t", s.Volume, s.Muted)
+			}
+		})
+	}
 }
 
 func TestMediaKeys(t *testing.T) {

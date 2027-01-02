@@ -12,6 +12,7 @@ package firetv
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -105,7 +106,10 @@ func followed(c device.Config) *follow.Known {
 		ID: func(ctx context.Context, host string) (string, bool) {
 			there := &Driver{cfg: c}
 			there.cfg.Host = host
-			id := there.Identity(ctx)
+			id, err := there.identity(ctx)
+			if errors.Is(err, device.ErrNotPaired) {
+				return follow.Stranger, true
+			}
 			return id, id != ""
 		},
 		Again: discover.FireTVAgain,
@@ -175,10 +179,15 @@ func (d *Driver) SameCard(host string) (same, told bool) {
 // Identity is the MAC address that the TV at the address set up says it has (device.Identifier). It's "" for one that
 // hasn't allowed this computer: no TV asks at its screen for it.
 func (d *Driver) Identity(ctx context.Context) string {
+	id, _ := d.identity(ctx)
+	return id
+}
+
+func (d *Driver) identity(ctx context.Context) (string, error) {
 	s, err := d.openAt(ctx, d.cfg.Host, connectWait, nil)
 	if err != nil {
-		return ""
+		return "", err
 	}
 	defer s.Close()
-	return s.mac(ctx)
+	return s.mac(ctx), nil
 }

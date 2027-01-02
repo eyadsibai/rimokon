@@ -333,6 +333,36 @@ func TestTheTVLeaves(t *testing.T) {
 	}
 }
 
+// An answer that's complete counts, also when the connection ends right after it: a TV that was put to sleep may do so.
+func TestTheTVLeavesAfterItsAnswer(t *testing.T) {
+	addr := fake(t, func(c net.Conn) {
+		readMessage(c)
+		c.Write(message{cnxn, version, oldMaxData, []byte("device::features=shell_v2")}.bytes())
+		m, err := readMessage(c)
+		if err != nil {
+			return
+		}
+		for _, answer := range []message{{okay, 1, m.a, nil}, {wrte, 1, m.a, []byte("\x01\x03\x00\x00\x00yes\x03\x01\x00\x00\x00\x00")}, {clse, 1, m.a, nil}} {
+			c.Write(answer.bytes())
+		}
+		readMessage(c) // (what the computer says to the answer)
+		readMessage(c)
+	})
+	c, err := Dial(t.Context(), addr, patient(ours()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	b, err := c.run(t.Context(), "shell,v2,raw:echo yes", maxReply, func(_ context.Context, write func() error) error {
+		err := write()
+		<-c.Done() // whoever waits for the answer may be this slow to look at it
+		return err
+	})
+	if got, cut := readFrames(b); err != nil || cut != nil || string(got.Out) != "yes" {
+		t.Errorf("%q, %v, %v", got.Out, cut, err)
+	}
+}
+
 // A press goes with the line that Shell runs, and isn't late any more however long that takes. What Ask asks for it
 // isn't its key yet: once it's too late, the question is given up, and Shell doesn't run its line any more.
 func TestThePressOfAKey(t *testing.T) {

@@ -388,6 +388,27 @@ func TestLateEndOfInput(t *testing.T) {
 	}
 }
 
+// The key that has it sleep is answered, and then it's off the network.
+func TestItLeavesAsItGoesToSleep(t *testing.T) {
+	for _, leaves := range []string{"closed", "silent"} {
+		tv := newTV(t, map[string]any{"no_prompt": true, "leaves": leaves})
+		p := call(t, tv)
+		p.send("CNXN", 0x01000000, 4096, []byte("host::\x00"))
+		p.connected()
+		p.run("shell:echo a")
+		if out := p.run("shell:input keyevent 223"); len(out) != 0 {
+			t.Errorf("%s: %q", leaves, out)
+		}
+		p.next++
+		p.send("OPEN", p.next, 0, []byte("shell:echo a\x00"))
+		if leaves == "closed" {
+			p.ended(leaves)
+		} else {
+			p.silent(leaves)
+		}
+	}
+}
+
 func TestCloseEndsThoseWhoWait(t *testing.T) {
 	tv := newTV(t, nil)
 	p := call(t, tv)

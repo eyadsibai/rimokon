@@ -251,6 +251,22 @@ func TestATVThatStaysAsItWas(t *testing.T) {
 	}
 }
 
+// One that leaves the network as it goes to sleep can't say that it sleeps. It took the key.
+func TestOffLeavesTheNetwork(t *testing.T) {
+	waits(t, &statusAnswer, 300*time.Millisecond)
+	tv := newTV(t, nil, nil).pair()
+	for _, leaves := range []string{"closed", "silent"} {
+		tv.set(map[string]any{"leaves": leaves, "power": "Awake", "clear": true})
+		began := time.Now()
+		if err := tv.connect().Power(t.Context(), false); err != nil || time.Since(began) > 10*time.Second {
+			t.Errorf("%s: %v, after %v", leaves, err, time.Since(began))
+		}
+		if s := tv.State(); s.Power != "Asleep" || !slices.Equal(s.Keys, []int{sleepKey}) {
+			t.Errorf("%s: %s by %v", leaves, s.Power, s.Keys)
+		}
+	}
+}
+
 // The screensaver ends by Wake, with no Home after it: a stick's TV is on then, and the app stays.
 func TestWakeEndsTheScreensaver(t *testing.T) {
 	tv := newTV(t, map[string]any{"power": "Dreaming", "app": "com.netflix.ninja"}, nil).pair()
@@ -381,7 +397,8 @@ func TestKnownFireTV(t *testing.T) {
 	}
 }
 
-// Another Fire TV at the address is asked its MAC address and nothing else, and no key is pressed there.
+// Another Fire TV at the address is asked its MAC address and nothing else, and no key is pressed there. One that hasn't
+// allowed this computer doesn't ask about it at its screen.
 func TestAnotherFireTVIsOnlyAskedWhoItIs(t *testing.T) {
 	if runtime.GOOS != "linux" {
 		t.Skip("the neighbour table of a made-up network is Linux's here")
@@ -392,16 +409,18 @@ func TestAnotherFireTVIsOnlyAskedWhoItIs(t *testing.T) {
 	}
 	t.Setenv("PATH", bin)
 	follow.OnLoopback(t)
-	tv := newTV(t, map[string]any{"no_prompt": true}, map[string]string{"mac": anotherMAC})
-	err := tv.d.with(t.Context(), func(s *session) error { return s.Key(t.Context(), "HOME") })
-	if !errors.Is(err, follow.ErrAnother) {
-		t.Errorf("%v", err)
-	}
-	if s := tv.State(); !slices.Equal(s.Lines, []string{"ip addr show"}) || len(s.Keys) > 0 {
-		t.Errorf("it was asked %q", s.Lines)
-	}
-	if same, told := tv.d.Is(t.Context(), tv.Host()); same || !told {
-		t.Errorf("the same %t, told %t", same, told)
+	for open, lines := range map[bool][]string{true: {"ip addr show"}, false: {}} {
+		tv := newTV(t, map[string]any{"no_prompt": open}, map[string]string{"mac": anotherMAC})
+		err := tv.d.with(t.Context(), func(s *session) error { return s.Key(t.Context(), "HOME") })
+		if !errors.Is(err, follow.ErrAnother) {
+			t.Errorf("no prompt %t: %v", open, err)
+		}
+		if s := tv.State(); !slices.Equal(s.Lines, lines) || len(s.Keys) > 0 || s.Prompts > 0 {
+			t.Errorf("no prompt %t: it was asked %q, and it asked at its screen %d times", open, s.Lines, s.Prompts)
+		}
+		if same, told := tv.d.Is(t.Context(), tv.Host()); same || !told {
+			t.Errorf("no prompt %t: the same %t, told %t", open, same, told)
+		}
 	}
 }
 
