@@ -467,8 +467,8 @@ private struct TVRemoteView: View {
         case 53:
             if padOn { padOn = false } else { NSApp.keyWindow?.close() }
         default:
-            // No pointer or typing over HDMI-CEC
-            if store.controlOnly && chars == "c" { return true }
+            // A Roku has no pointer, and no focus that a touchpad moves (a Fire TV has). No pointer or typing over HDMI-CEC
+            if store.controlOnly && session.padKind != "dpad" && chars == "c" { return true }
             if cec && ["c", "/", "t", "[", "]"].contains(chars) { return true }
             switch chars {
             case "h": press("HOME")
