@@ -4,6 +4,7 @@ import (
 	"io/fs"
 	"path"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -45,11 +46,37 @@ func TestLinuxPackagesHaveTheWindows(t *testing.T) {
 	ciWorkflowContains(t, "the entry's changes are checked", ciWorkflowRead(t, ".github/workflows/linux-packages.yml").head, "'.local/share/applications/**'")
 }
 
-// A desktop hides an entry whose TryExec it can't find: without Quickshell, a click would do nothing.
-func TestDesktopEntryWaitsForQuickshell(t *testing.T) {
-	entry := ciPlanRead(t, ".local/share/applications/rimokon.desktop")
-	main, _, _ := strings.Cut(entry, "[Desktop Action")
-	ciWorkflowContains(t, "desktop entry", main, "\nTryExec=qs\n", "\nExec=rimokon remote --window\n")
+// What a desktop makes of the entry: one app, by its name in both languages, that opens the remote, and
+// the caster as its second action, both without a terminal. It hides an entry whose TryExec it can't
+// find: without Quickshell, a click would do nothing.
+func TestTheDesktopEntryOpensBothWindows(t *testing.T) {
+	groups, group := map[string]map[string]string{}, ""
+	for _, line := range strings.Split(ciPlanRead(t, ".local/share/applications/rimokon.desktop"), "\n") {
+		if name, ok := strings.CutPrefix(line, "["); ok {
+			group = strings.TrimSuffix(name, "]")
+			groups[group] = map[string]string{}
+		} else if key, value, ok := strings.Cut(line, "="); ok && groups[group] != nil {
+			groups[group][strings.TrimSpace(key)] = strings.TrimSpace(value)
+		}
+	}
+	app := groups["Desktop Entry"]
+	for key, want := range map[string]string{"Type": "Application", "Name": "Rimokon", "Name[ar]": "ريموكون",
+		"TryExec": "qs", "Terminal": "false", "Exec": "rimokon remote --window"} {
+		if app[key] != want {
+			t.Errorf("the desktop entry's %s is %q, want %q", key, app[key], want)
+		}
+	}
+	var opens []string
+	for _, name := range strings.FieldsFunc(app["Actions"], func(r rune) bool { return r == ';' }) {
+		action := groups["Desktop Action "+name]
+		opens = append(opens, action["Exec"])
+		if action["Name"] == "" || action["Name[ar]"] == "" {
+			t.Errorf("the action %s has no name in English or Arabic: %q", name, action)
+		}
+	}
+	if !slices.Equal(opens, []string{"rimokon cast --window"}) {
+		t.Errorf("its actions run %q, want the caster's window", opens)
+	}
 }
 
 func TestInstalledPackageCheckCoversTheWindows(t *testing.T) {
