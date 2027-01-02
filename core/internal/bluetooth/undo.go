@@ -2,6 +2,7 @@ package bluetooth
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sync"
@@ -74,8 +75,8 @@ func (n note) soundBack(ctx context.Context, s Sound) error {
 	// With the device gone its output is too, and the sound server has taken the one from before by itself.
 	// Chosen again it stays there, also when the device comes back
 	if here := there && now == ours.Name || !there && now == n.Before; here && has(sinks, n.Before) {
-		if err := s.SetDefault(ctx, n.Before); err != nil {
-			return err
+		if s.SetDefault(ctx, n.Before) != nil {
+			return errors.New("the sound server didn't take the output from before (pactl)")
 		}
 		now = n.Before
 	}
@@ -90,8 +91,8 @@ func (n note) soundBack(ctx context.Context, s Sound) error {
 		if slices.Contains(n.Stay, id) {
 			continue
 		}
-		if err := s.Move(ctx, id, now); err != nil {
-			return err
+		if s.Move(ctx, id, now) != nil {
+			return errors.New("something that plays couldn't be moved back (pactl)")
 		}
 	}
 	if n.Muted {

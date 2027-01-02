@@ -59,7 +59,9 @@ func (d device) shown() string {
 
 // called is a device's name in an error. The log keeps errors, for bug reports, but nothing that's in quotes:
 // these names are people's, and some are the neighbours'.
-func called(name string) string { return `"` + strings.ReplaceAll(name, `"`, "'") + `"` }
+func called(name string) string {
+	return `"` + strings.ReplaceAll(textfmt.Printable(name), `"`, "'") + `"`
+}
 
 func (d device) called() string { return called(d.shown()) }
 

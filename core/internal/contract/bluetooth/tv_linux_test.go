@@ -1,8 +1,11 @@
 package bluetooth
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"net"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -120,6 +123,56 @@ func TestAnLGByAnotherName(t *testing.T) {
 	d.shows("netflix")
 }
 
+// The router may give the TV another address meanwhile, which another command finds and saves. The TV is found there at
+// the end, and shows again what it showed.
+func TestAnLGThatGotAnotherAddress(t *testing.T) {
+	if contract.OneLoopback() {
+		t.Skip(contract.TwoSimulators)
+	}
+	d := newTVDesk(t, "netflix", "")
+	before := contract.Loopback(t, lg.Ports...)
+	moves := leadsTo(t, before, d.tv.Host())
+	now := living(d.tv)
+	d.ConfigTOML(strings.Replace(now, d.tv.Host(), before, 1))
+	d.plays(append([]string{"-t", "living"}, over(lg.DefaultName)...)...)
+	d.shows(soundShare)
+	moves()
+	d.ConfigTOML(now)
+	d.cast("stop").Want(0, "", "")
+	d.shows("netflix")
+	d.asItWas()
+}
+
+// leadsTo has the TV at to answer at another address too, until end is called.
+func leadsTo(t *testing.T, at, to string) (end func()) {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	for _, port := range []string{"3000", "3001"} {
+		l, err := net.Listen("tcp", net.JoinHostPort(at, port))
+		if err != nil {
+			t.Fatal(err)
+		}
+		context.AfterFunc(ctx, func() { l.Close() })
+		go func() {
+			for {
+				c, err := l.Accept()
+				if err != nil {
+					return
+				}
+				tv, err := net.Dial("tcp", net.JoinHostPort(to, port))
+				if err != nil {
+					c.Close()
+					continue
+				}
+				context.AfterFunc(ctx, func() { c.Close(); tv.Close() })
+				go func() { io.Copy(tv, c); tv.Close() }()
+				go func() { io.Copy(c, tv); c.Close() }()
+			}
+		}()
+	}
+	return stop
+}
+
 // A TV that's off is turned on for it. In standby it may answer all the while, and is on only some seconds later.
 func TestAnLGThatsOff(t *testing.T) {
 	for _, power := range []string{"Active Standby", "off"} {
@@ -185,6 +238,28 @@ func TestAnLGThatStaysOff(t *testing.T) {
 	d.shows("netflix")
 }
 
+// A TV that doesn't answer keeps the end waiting for a while. Who asks for the sound again meanwhile gets it, and not
+// the end of the one before.
+func TestAnLGAskedAgainAtTheEnd(t *testing.T) {
+	d := newTVDesk(t, "netflix", "")
+	d.plays(over()...)
+	d.set(d.tv, object{"unanswered": []string{"ssap://com.webos.applicationManager/getForegroundAppInfo"}})
+	d.blue.Leave(oled)
+	d.until("the end to begin", func(st object) bool {
+		to, _ := st["bluetooth"].(object)
+		return to["step"] == "ending"
+	})
+	d.blue.Return(oled)
+	again := d.Start(over()...)
+	d.set(d.tv, object{"unanswered": []string{}})
+	if r := again.Wait(); r.Code != 0 || !strings.Contains(r.Out, "This computer's sound plays on living over Bluetooth") {
+		t.Errorf("asked again: exit %d, %q, %q", r.Code, r.Out, r.Err)
+	}
+	if now := d.sound.State().Default; !strings.Contains(now, "38_8C_50_0A_0B_0C") {
+		t.Errorf("the sound goes to %s", now)
+	}
+}
+
 // What the TV refuses is said, and this computer's sound stays here.
 func TestTheTVDoesnt(t *testing.T) {
 	for _, c := range []struct {
@@ -202,6 +277,30 @@ func TestTheTVDoesnt(t *testing.T) {
 			d.set(d.tv, c.how)
 			d.refuses(1, c.says, over()...)
 			d.shows("netflix")
+		})
+	}
+}
+
+// After a crash the next service has the TV show again what it showed, too: also when the crash came before the sound
+// went there.
+func TestAnLGAfterACrash(t *testing.T) {
+	for _, when := range []string{"while it plays", "while it pairs"} {
+		t.Run(when, func(t *testing.T) {
+			d := newTVDesk(t, "netflix", "")
+			if when == "while it plays" {
+				d.plays(over()...)
+			} else {
+				d.patient()
+				d.blue.Change(oled, func(tv *bluez.Device) { tv.PairWaits = make(chan struct{}) })
+				p := d.Start(over()...)
+				d.Until("the command to say that it pairs", func() bool { return strings.Contains(p.Out(), "Pairing with") })
+				defer p.Wait()
+			}
+			d.shows(soundShare)
+			d.kill()
+			d.cast("stop").Want(0, "", "")
+			d.shows("netflix")
+			d.asItWas()
 		})
 	}
 }

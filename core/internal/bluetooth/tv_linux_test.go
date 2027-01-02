@@ -198,6 +198,18 @@ func TestATVThatCant(t *testing.T) {
 	})
 }
 
+// What a TV says it's called comes over the network, and goes to a terminal.
+func TestATVsNameWithTerminalCodes(t *testing.T) {
+	living := &tv{t: t, shows: "netflix", name: "\x1b]0;mine\x07[LG]\nTV"}
+	w := newWorld(t, bluez.Options{})
+	w.pace.search = short
+	r := w.start(Plan{TV: living})
+	if s := w.step(Looking); s.Message != "looking for ]0;mine[LG] TV over Bluetooth" {
+		t.Errorf("%q", s.Message)
+	}
+	contains(t, w.ends(r), `called "]0;mine[LG] TV" answered`)
+}
+
 // What the person opened themselves stays open.
 func TestATVThatShowsItAlready(t *testing.T) {
 	living := &tv{t: t, shows: bluetoothScreen, name: "TV"}

@@ -749,6 +749,28 @@ func TestBusAnswers_Malformed(t *testing.T) {
 	}
 }
 
+// A caller may want no answer, as BlueZ does when it tells an agent that it's over (Cancel, Release). Then it gets
+// none, also no error.
+func TestNoAnswerIsWanted(t *testing.T) {
+	c, b, err := dialFake(t, "s", ":1.7")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Handle(func(m *Message) {
+		c.Reply(m, "")
+		c.ReplyError(m, "a.b.Error", "no")
+		c.Emit("/p", "a.b", "Handled", "")
+	})
+	for flags, want := range map[byte][]byte{0: {TypeReturn, TypeError, TypeSignal}, FlagNoReply: {TypeSignal}} {
+		b.send(&Message{Type: TypeCall, Flags: flags, Path: "/p", Interface: "a.b", Member: "Release", Sender: ":1.2"})
+		for _, kind := range want {
+			if m := b.next(); m == nil || m.Type != kind {
+				t.Fatalf("a call with the flags %d got %+v, and not a message of type %d", flags, m, kind)
+			}
+		}
+	}
+}
+
 // While the handler is slow, what waits for it is kept within limits (more is dropped), and
 // once it has all been handled the queue holds none of it.
 func TestQueue(t *testing.T) {

@@ -29,11 +29,15 @@ var errOnWireless = &Lack{"this computer's sound goes to the TV with its wireles
 // bluez_sink.AA_BB_CC_DD_EE_FF.a2dp_sink with PulseAudio.
 func output(sinks []screen.Sink, address string) (screen.Sink, bool) {
 	for _, s := range sinks {
-		if overBluetooth(s.Name) && strings.Contains(digits(s.Name), digits(address)) {
+		if isOutput(s.Name, address) {
 			return s, true
 		}
 	}
 	return screen.Sink{}, false
+}
+
+func isOutput(sink, address string) bool {
+	return overBluetooth(sink) && strings.Contains(digits(sink), digits(address))
 }
 
 func overBluetooth(sink string) bool { return strings.HasPrefix(sink, "bluez") }

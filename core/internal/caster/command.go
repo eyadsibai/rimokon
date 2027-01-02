@@ -216,9 +216,6 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		if cmd == "status" && held(dir) {
 			return errors.New("can't reach the background service that's running")
 		}
-		if name, left := soundLeft(c.client.stateDir); cmd == "status" && left {
-			fmt.Fprintln(c.stderr, naming.Command()+": this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
-		}
 		answer = py.NewObject().Set("state", withoutService(c.client.stateDir))
 	}
 	if e := answer.Get("error"); py.Truthy(e) {
@@ -235,6 +232,9 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		if said := text(c.returned(st).Get("message")); said != "" {
 			fmt.Fprintln(c.stdout, said)
 		}
+	}
+	if name, left := soundLeft(c.client.stateDir); cmd == "status" && left && st.Get(byBluetooth) == nil {
+		fmt.Fprintln(c.stderr, naming.Command()+": this computer's sound may still go to "+cmp.Or(name, "a Bluetooth device")+", as Rimokon was ended before it could put it back. To put it back: rimokon cast stop")
 	}
 	switch {
 	case cmd == "sub-offset":
