@@ -581,6 +581,7 @@ func (c *command) key(ctx context.Context, args []string) int {
 			return c.usage(err.Error())
 		}
 	}
+	c.pressed(args...)
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code

@@ -91,20 +91,21 @@ func Run(args []string, o Options) int {
 	b.mu.Lock()
 	b.update()
 	b.mu.Unlock()
-	b.work.Add(1)
+	b.work.Add(2)
 	go b.watchCast()
+	go b.watchCalls()
+	if o.Config != "" {
+		b.heard = make(chan Look, 8)
+		if news, err := listen(dir, o.Config, b.heard, b.pressedElsewhere); err != nil {
+			b.log("it can't hear what other remotes do and learn: " + err.Error())
+		} else {
+			defer os.Remove(newsSocket(dir))
+			defer news.Close()
+		}
+	}
 	// A DLNA TV or a Chromecast has nothing to ask, and one over HDMI-CEC doesn't say what plays
 	// (and asking every 10 s would keep its adapter busy)
 	if o.Asked {
-		if o.Config != "" {
-			b.heard = make(chan Look, 8)
-			if news, err := listen(dir, o.Config, b.heard); err != nil {
-				b.log("it asks the TV by itself: " + err.Error())
-			} else {
-				defer os.Remove(newsSocket(dir))
-				defer news.Close()
-			}
-		}
 		b.work.Add(1)
 		go b.watchTV()
 	}
@@ -140,6 +141,10 @@ type bridge struct {
 	posAt   time.Time         // when the view was made: the cast's position counts on from then
 	moving  bool              // and whether it does: the caster said playing, then
 	last    map[string]string // what each property was last said to be
+
+	pressed   <-chan struct{} // closed once every command that somebody has given is done; nil before the first
+	pressedAt time.Time       // when the last one was given
+	held      *hold           // what the last call here did
 }
 
 // log is a note on stderr, and in beam's log (the note redacted).
@@ -386,7 +391,9 @@ func (b *bridge) handle(m *dbus.Message) {
 		// cast reads one a line
 		if !strings.ContainsAny(target, "\r\n") && (strings.HasPrefix(target, "/") ||
 			strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://")) {
-			b.spawnCommand(target+"\n", func() []string { return []string{b.o.Cast, "play", "--stdin"} })
+			b.mu.Lock()
+			b.press(target+"\n", b.o.Cast, "play", "--stdin")
+			b.mu.Unlock()
 		}
 	default:
 		b.act(m.Member)
@@ -452,26 +459,32 @@ func (b *bridge) properties(m *dbus.Message) {
 // act sends a key: to the caster while it plays, else to the TV.
 func (b *bridge) act(action string) {
 	b.mu.Lock()
+	defer b.mu.Unlock()
 	v := b.view
-	switch {
-	case v == nil:
-	case v.source == "cast":
-		b.spawn(b.o.Cast, castCommand[action])
-	default:
-		var verb string
-		verb, b.assumed = tvCommand(action, b.assumed)
-		b.spawn(b.o.Beam, "tv", verb)
-		b.update()
-		b.poke()
+	if v == nil {
+		return
 	}
-	b.mu.Unlock()
+	if action == "PlayPause" && b.held != nil && b.held.sending() { // what a toggle does would depend on when it comes
+		if action = "Play"; v.status == "Playing" {
+			action = "Pause"
+		}
+	}
+	if v.source == "cast" {
+		b.press("", b.o.Cast, castCommand[action])
+		return
+	}
+	var verb string
+	verb, b.assumed = tvCommand(action, b.assumed)
+	b.press("", b.o.Beam, "tv", verb)
+	b.update()
+	b.poke()
 }
 
 func (b *bridge) seek(offset int64) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if b.view != nil && b.view.canSeek {
-		b.spawn(b.o.Cast, "seek", fmt.Sprint(seekTo(b.position(), offset)))
+		b.press("", b.o.Cast, "seek", fmt.Sprint(seekTo(b.position(), offset)))
 	}
 }
 
@@ -479,7 +492,7 @@ func (b *bridge) setPosition(track string, position int64) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if v := b.view; v != nil && v.canSeek && track == v.track && position >= 0 && position <= v.length {
-		b.spawn(b.o.Cast, "seek", fmt.Sprint(position/1_000_000))
+		b.press("", b.o.Cast, "seek", fmt.Sprint(position/1_000_000))
 	}
 }
 
@@ -501,26 +514,35 @@ func (b *bridge) spawn(argv ...string) {
 // spawnCommand runs a command with input on its stdin: a link or a file goes there, since any program on the
 // computer can read a command line.
 func (b *bridge) spawnCommand(input string, args func() []string) {
+	b.background(func() { b.run(input, args()...) })
+}
+
+// background does it beside the rest, which waits for it at the end.
+func (b *bridge) background(do func()) {
 	if b.ctx.Err() != nil { // the end: nothing new
 		return
 	}
 	b.work.Add(1)
 	go func() {
 		defer b.work.Done()
-		argv := args()
-		var errs strings.Builder
-		code, err := b.command(commandWait, input, io.Discard, &errs, argv...)
-		what := what(argv)
-		switch {
-		case b.ctx.Err() != nil: // killed at the end, as asked
-		case err != nil:
-			b.logSafe(strings.Join(argv[1:], " ")+" failed: "+err.Error(), what+": failed", err.Error())
-		case code != 0:
-			lines := strings.Split(strings.TrimSpace(errs.String()), "\n")
-			last := lines[len(lines)-1]
-			b.logSafe(strings.Join(argv[1:], " ")+" failed: "+last, fmt.Sprintf("%s: exit %d", what, code), last)
-		}
+		do()
 	}()
+}
+
+// run is a command of spawnCommand's, until it has ended.
+func (b *bridge) run(input string, argv ...string) {
+	var errs strings.Builder
+	code, err := b.command(commandWait, input, io.Discard, &errs, argv...)
+	what := what(argv)
+	switch {
+	case b.ctx.Err() != nil: // killed at the end, as asked
+	case err != nil:
+		b.logSafe(strings.Join(argv[1:], " ")+" failed: "+err.Error(), what+": failed", err.Error())
+	case code != 0:
+		lines := strings.Split(strings.TrimSpace(errs.String()), "\n")
+		last := lines[len(lines)-1]
+		b.logSafe(strings.Join(argv[1:], " ")+" failed: "+last, fmt.Sprintf("%s: exit %d", what, code), last)
+	}
 }
 
 // command runs argv in a session of its own, and kills all of that if it runs past wait or
@@ -617,6 +639,9 @@ func (b *bridge) follow(c net.Conn) {
 		cs, _ := said.(map[string]any)
 		b.mu.Lock()
 		was := b.cast.active()
+		if b.cast.state() == "paused" && castState(cs).state() != "paused" {
+			b.goesOn()
+		}
 		b.cast = cs
 		b.update()
 		if was && !b.cast.active() {

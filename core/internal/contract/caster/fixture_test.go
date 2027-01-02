@@ -27,6 +27,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -42,7 +43,7 @@ var idle = object{"state": "idle", "message": "", "index": -1, "title": "", "que
 func TestMain(m *testing.M) {
 	contract.Main(m, contract.Programs{
 		"ffprobe": mediaTool("ffprobe"), "ffmpeg": mediaTool("ffmpeg"), "yt-dlp": mediaTool("yt-dlp"),
-		"old-caster": oldCaster,
+		"old-caster": oldCaster, "pactl": pactl.Main,
 	})
 }
 

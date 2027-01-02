@@ -41,6 +41,10 @@ the rest of the time. A second copy exits quietly. Settings come from
 only), and the TV's speaker field links its speaker. BEAM_TV, BEAM_SPEAKER and
 BEAM_SONOS are environment overrides. When a speaker is linked, volume isn't
 offered here, since ` + "`rimokon vol`" + ` would change the speaker.
+
+With pause = true under [calls] in config.toml, what plays pauses while this computer
+is on a call (an app uses the microphone), and plays on afterwards if nobody has changed
+it. That needs pactl. rimokon doctor says whether it works and which apps count.
 `
 
 const (

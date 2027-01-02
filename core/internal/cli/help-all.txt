@@ -331,6 +331,8 @@ Other settings (see the documentation for all fields and defaults):
                               casting and transcoding
   screen.layout, screen.mode, screen.pos, screen.scale, screen.audio
                               wireless display and sound
+  calls.pause, calls.only, calls.ignore
+                              pause the TV while this computer is on a call (Linux)
   discovery.disabled          boolean; skip discovery
   log.debug, log.max_bytes    log settings
   web.port                    phone remote's port

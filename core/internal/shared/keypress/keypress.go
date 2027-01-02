@@ -47,6 +47,7 @@ type Presses struct {
 	ended   bool
 
 	answers io.Writer // where Lines' numbered lines are answered (AnswerTo)
+	seen    func(text string)
 }
 
 // New is a remote's presses. say tells the person that one was dropped, with what they pressed (as

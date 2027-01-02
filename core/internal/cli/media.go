@@ -18,6 +18,7 @@ import (
 
 // media is beam play, pause, stop, ff or rew: the TV's media controls.
 func (c *command) media(ctx context.Context, action string) int {
+	c.pressed(action)
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code

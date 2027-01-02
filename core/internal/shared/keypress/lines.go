@@ -35,6 +35,9 @@ var numbered = lazy.Pattern(`^@([0-9]{1,9}):([0-9]{1,9})(:open)? `)
 // AnswerTo has the numbered lines answered on out, each answer in one write.
 func (p *Presses) AnswerTo(out io.Writer) { p.answers = out }
 
+// Seen has f told of each line as it's read, without its number.
+func (p *Presses) Seen(f func(text string)) { p.seen = f }
+
 // ErrLost is what didn't reach the TV because the connection went, or may not have.
 var ErrLost = errors.New("the connection was lost before the TV had it")
 
@@ -130,8 +133,12 @@ func (p *Presses) Lines(in io.Reader) (lines <-chan Line, stop func()) {
 		for {
 			text, err := r.ReadString('\n')
 			if text != "" {
+				line := p.line(text)
+				if p.seen != nil {
+					p.seen(line.Text)
+				}
 				select {
-				case ch <- p.line(text):
+				case ch <- line:
 				case <-quit:
 					return
 				}
