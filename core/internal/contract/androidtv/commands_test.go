@@ -5,6 +5,7 @@ package androidtv
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 )
@@ -126,6 +127,27 @@ func TestVolume_NPastTheTVsOwnMax(t *testing.T) {
 	h.sim.Set(to{"max": 60, "volume": 57})
 	h.Beam("vol", "80").Want(0, "60\n", "")
 	h.wantKeys(slices.Repeat([]string{"VOLUME_UP"}, 3)...)
+}
+
+// A volume key goes further than 1 on some TVs: it ends at the level, or as near below it as the keys allow.
+func TestVolume_NOnATVWhoseKeysGoFurther(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		step, to, got int
+		keys          []string
+	}{
+		{5, 40, 40, slices.Repeat([]string{"VOLUME_UP"}, 3)},
+		{4, 40, 37, slices.Repeat([]string{"VOLUME_UP"}, 3)},
+		{10, 26, 25, []string{"VOLUME_UP", "VOLUME_DOWN"}},
+		{10, 10, 5, []string{"VOLUME_DOWN", "VOLUME_DOWN"}},
+	} {
+		t.Run(fmt.Sprintf("by %d to %d", c.step, c.to), func(t *testing.T) {
+			h := newTV(t)
+			h.sim.Set(to{"volume_step": c.step})
+			h.Beam("vol", strconv.Itoa(c.to)).Want(0, strconv.Itoa(c.got)+"\n", "")
+			h.wantKeys(c.keys...)
+		})
+	}
 }
 
 // paced runs beam with these arguments, n keys, and is at least how long it took from the TV's

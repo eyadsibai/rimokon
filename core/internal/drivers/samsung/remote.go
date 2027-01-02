@@ -500,14 +500,16 @@ func remoteKey(cmd, code string) *jsonv.Object {
 	return request("ms.remote.control", "Cmd", cmd, "DataOfCmd", code, "Option", "false", "TypeOfRemote", "SendRemoteKey")
 }
 
-// keyErr is a key that didn't go, said as samsungtv said it.
-func (s *session) keyErr(err error) error {
+// keyErr is a key that didn't go.
+func (s *session) keyErr(err error) error { return s.didnt("take the key press", err) }
+
+// didnt is err, with what the TV didn't do over its remote's connection, why, and what to do about it.
+func (s *session) didnt(what string, err error) error {
 	var re *remoteErr
 	if !errors.As(err, &re) {
 		return err // nil, or no TV set up (said as it is)
 	}
-	h := s.d.now()
-	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't take the key press (%s). %s", h, re.why, s.d.toDo(err)), err)
+	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't %s (%s). %s", s.d.now(), what, re.why, s.d.toDo(err)), err)
 }
 
 // installedApps asks the TV for its list of apps (ed.installedApp.get), waiting up to

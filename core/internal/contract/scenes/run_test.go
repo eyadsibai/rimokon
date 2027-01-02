@@ -180,9 +180,8 @@ func TestScenesInScenes(t *testing.T) {
 	wantRan(t, h, box+"pause", box+"stop")
 	scene(t, h, "kitchen", "cast pause\n")
 	h.Beam("kitchen").Want(0, "> beam cast pause\n"+cast, castErr)
-	h.Beam("kitchen", "extra").Want(0, "> beam cast pause\n"+cast, castErr)
-	wantRan(t, h, box+"pause", box+"pause")
-
+	h.Beam("kitchen", "extra").Want(2, "", "beam: the scene 'kitchen' takes no words after its name\n")
+	wantRan(t, h, box+"pause")
 }
 
 // The TV and speaker are worked out first: one that isn't there stops it before its first line

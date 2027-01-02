@@ -43,9 +43,9 @@ func (s *session) wontList() bool {
 
 // appList is the TV's own list of apps, sorted by name, and whether it gave one. It
 // notes the answer for wontList: a list forgets the note, a TV that didn't give one (but
-// answered) sets it; a connection that failed changes nothing.
-func (s *session) appList(ctx context.Context) ([]device.App, bool) {
-	list, listed, err := s.installedApps(ctx)
+// answered) sets it; a connection that failed (err) changes nothing.
+func (s *session) appList(ctx context.Context) (list []device.App, listed bool, err error) {
+	list, listed, err = s.installedApps(ctx)
 	note := s.unlistedNote()
 	switch {
 	case listed:
@@ -60,14 +60,14 @@ func (s *session) appList(ctx context.Context) ([]device.App, bool) {
 		}
 	}
 	if !listed {
-		return nil, false
+		return nil, false, err
 	}
 	sort.SliceStable(list, func(i, j int) bool { return textfmt.Lower(list[i].Name) < textfmt.Lower(list[j].Name) })
-	return list, true
+	return list, true, nil
 }
 
-// Apps is the TV's own list of apps. A TV that won't give one (or doesn't answer) can't
-// list its apps: what FallbackApps gives is a guess, not what's installed.
+// Apps is the TV's own list of apps. One that answers and won't give it can't list its apps: what
+// FallbackApps gives is a guess, not what's installed.
 func (s *session) Apps(ctx context.Context) ([]device.App, error) {
 	h, err := s.d.where(ctx)
 	if err != nil { // no TV set up: nothing to guess for
@@ -76,22 +76,29 @@ func (s *session) Apps(ctx context.Context) ([]device.App, error) {
 	if s.d.inSDB() {
 		return sdbApps(ctx, h)
 	}
-	list, listed := s.appList(ctx)
+	list, listed, err := s.appList(ctx)
+	if err != nil {
+		return nil, s.didnt("list its apps", err)
+	}
 	if !listed {
 		return nil, device.Unsupported("list its apps")
 	}
 	return list, nil
 }
 
-// FallbackApps are the apps Beam knows Samsung IDs for, each ID in turn (device.FallbackApps).
-func (s *session) FallbackApps() []device.App {
+// FallbackApps are the apps Rimokon knows Samsung IDs for, each ID in turn (device.FallbackApps).
+func (s *session) FallbackApps(err error) ([]device.App, bool) {
+	var re *remoteErr
+	if !errors.Is(err, device.ErrUnsupported) && !errors.As(err, &re) {
+		return nil, false
+	}
 	var out []device.App
 	for _, a := range apps.Known("samsung") {
 		for _, id := range a.Samsung {
 			out = append(out, device.App{ID: id, Name: a.Label})
 		}
 	}
-	return out
+	return out, true
 }
 
 // wakeAnswerWait is how long a TV that answered nothing before its wake packet gets to
@@ -221,7 +228,7 @@ func (s *session) listedApp(ctx context.Context, h, q string) (device.App, bool)
 		noList = err
 	}
 	if !s.wontList() {
-		list, _ := s.appList(ctx)
+		list, _, _ := s.appList(ctx) // one that gives none is asked for the app itself
 		if a, ok := listMatch(q, list); ok {
 			return a, true
 		}
@@ -269,12 +276,24 @@ func (s *session) Launch(ctx context.Context, a device.App, params device.Params
 	if s.d.isSilent() { // as a request to it would have said, once its timeouts ran out
 		return device.Wrap(device.ErrUnreachable, "couldn't launch "+asked+": "+restUnreachable, errors.New(restUnreachable))
 	}
+	hasnt := device.Errorf(device.ErrRefused, cmp.Or(s.missing, "the TV doesn't have "+a.Name))
+	if !mayBeID(a.ID) {
+		return hasnt
+	}
 	v, err := s.d.appRequest(ctx, http.MethodPost, h, a.ID)
 	if err != nil {
 		return device.Wrap(device.ErrUnreachable, "couldn't launch "+asked+": "+err.Error(), err)
 	}
 	if notFound(v) {
-		return device.Errorf(device.ErrRefused, cmp.Or(s.missing, "the TV doesn't have "+a.Name))
+		return hasnt
 	}
 	return nil
+}
+
+// mayBeID says whether these words can be an app's ID, which goes into the address that the TV is asked
+// at: what somebody typed may be anything.
+func mayBeID(id string) bool {
+	return id != "" && id != "." && id != ".." && strings.IndexFunc(id, func(c rune) bool {
+		return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("._-", c))
+	}) < 0
 }

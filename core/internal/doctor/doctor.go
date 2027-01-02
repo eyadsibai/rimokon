@@ -158,7 +158,7 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkTV(ctx, r, tv, answered)
 		d.checkRoute(ctx, r, tv, answered)
 	}
-	checkSpeakers(r, h.speakers, answered)
+	d.checkSpeakers(r, h.speakers, answered)
 	if len(h.tvs) > 0 {
 		d.checkCasting(ctx, r, h, answered)
 		d.checkScreen(ctx, r, h, answered)
