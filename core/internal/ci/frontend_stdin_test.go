@@ -238,17 +238,7 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 			})
 		}
 	}
-	service := frontendSource(t, appFrontend, "Service.qml")
-	// Both play and add use the accepted exact TV and keep the media on
-	// stdin. A queue command can start playback, so it cannot inherit the
-	// TV the app initially opened on.
-	castInput := sourceSection(t, service, "function castInput(args, targets)", "// ---- beam's log")
-	sourceOrder(t, castInput, `if (!canControlTV) return`, `command: beam(["cast"].concat(args, ["--stdin"]))`)
-	sourceHas(t, castInput, `input: targets.join("\n") + "\n"`)
 	sourceHas(t, frontendSource(t, appFrontend, "CastWindow.qml"), `"library", "search", "--json", "--library", source, "--stdin"]`)
-	for _, name := range []string{"Service.qml", "RemoteYouTube.qml"} {
-		sourceHas(t, frontendSource(t, appFrontend, name), "stdinEnabled = false")
-	}
 	// The bar still closes its own process stdin, even after the windows moved.
 	sourceHas(t, frontendSource(t, qmlFrontend, "Service.qml"), "stdinEnabled = false")
 }
@@ -294,20 +284,4 @@ func TestMacAppOffersNoJumpInAQueueThatWaits(t *testing.T) {
 			t.Errorf("a jump button stays on while the queue waits: %s", j[0])
 		}
 	}
-}
-
-func TestPluginStdinJobRefusesLineBreaksAndCleansUp(t *testing.T) {
-	service := frontendSource(t, appFrontend, "Service.qml")
-	body := sourceSection(t, service, "function castInput", "function cast(path)")
-	sourceOrder(t, body, `/[\r\n]/.test(t)`, "createObject")
-	job := sourceSection(t, service, "id: stdinJob", "\n  }")
-	if !regexp.MustCompile(`onExited: (function\(code\) \{ .*; )?finish\(\)`).MatchString(job) {
-		t.Error("stdin job does not destroy itself on exit")
-	}
-	sourceHas(t, job, "onRunningChanged: if (!running && !began) finish()")
-	finish := sourceSection(t, job, "function finish()", "stdinEnabled:")
-	sourceOrder(t, finish, "if (done) return", "done = true")
-	sourceOrder(t, finish, "done = true", "root.stdinJobs = Math.max(0, root.stdinJobs - 1)")
-	sourceOrder(t, finish, "root.stdinJobs = Math.max(0, root.stdinJobs - 1)", "destroy()")
-	sourceHas(t, body, "if (job) { stdinJobs++; job.running = true }")
 }

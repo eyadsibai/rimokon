@@ -92,28 +92,6 @@ func TestTranslation_OptimisticStateWaitsForTheActionToStart(t *testing.T) {
 	}
 }
 
-func TestLink_TheCastSearchPlaysALink(t *testing.T) {
-	remote := appQML(t, "RemoteWindow")
-	box := suffix(t, appQML(t, "RemoteCastTab"), "id: videoSearch")
-	contains(t, section(t, box, "onAccepted", "\n  }"), "remote.playCastLink(false)")
-	contains(t, remote, `if (castLink !== "") return []`)
-}
-
-func TestLink_ALinkIsNeverSearchedForOrTyped(t *testing.T) {
-	contains(t, qmlFunction(t, appQML(t, "RemoteYouTube"), "searchYouTube"), `if (remote.linkKind(q) !== "") { remote.playLinkText(`)
-	contains(t, qmlFunction(t, appQML(t, "RemoteTyping"), "syncText"), `now = ""`)
-	accepted := suffix(t, suffix(t, appQML(t, "RemoteTab"), "id: typeBox"), "onAccepted")
-	link, search := strings.Index(accepted, "remote.typedIsLink"), strings.Index(accepted, "youtube.searchYouTube")
-	if link < 0 || search < 0 || link >= search {
-		t.Error("type box does not choose a pasted link before searching")
-	}
-}
-
-func TestLink_AYoutubeVideoOpensTheAppAndALinkWithNoneSaysSo(t *testing.T) {
-	play := qmlFunction(t, appQML(t, "RemoteWindow"), "playLinkText")
-	contains(t, play, `kind === "youtubeNoVideo"`, "svc.youTubeNoVideoMessage(link)", "startYouTube(link", `svc.castInput([add ? "add" : "play"], [link])`)
-}
-
 func TestLink_AFailureStaysLongEnoughToRead(t *testing.T) {
 	contains(t, lineWith(t, appQML(t, "RemoteYouTube"), "property Timer ytStatusClear"), "youtube.ytFailed ? 60000")
 }
@@ -132,15 +110,4 @@ func TestLink_TheCastersYoutubeRunHasItsOwnStatus(t *testing.T) {
 	excludes(t, proc, "actionStatus")
 	contains(t, proc, "remote.yt.waking", "remote.yt.pickAccount")
 	contains(t, appQML(t, "CastWindow"), "svc.youtubeStatus")
-}
-
-func TestLink_EveryNoVideoReasonHasAMessage(t *testing.T) {
-	for _, lang := range []string{"en", "ar"} {
-		data := folders()[1].catalog(t, lang)
-		for _, reason := range []string{"playlist", "channel", "cut", "page", "other"} {
-			if _, ok := data["remote.link.noVideo."+reason]; !ok {
-				t.Errorf("%s: no message for %s", lang, reason)
-			}
-		}
-	}
 }

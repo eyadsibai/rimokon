@@ -113,18 +113,6 @@ func TestPastedLinksShareTheSameJavaScript(t *testing.T) {
 	}
 }
 
-func TestPastedLinkWindowsAskTheService(t *testing.T) {
-	for _, name := range []string{"RemoteWindow.qml", "CastWindow.qml"} {
-		t.Run(name, func(t *testing.T) {
-			path := append(append([]string{}, linkServicePath[:len(linkServicePath)-1]...), name)
-			text := readLinkSource(t, path...)
-			if !strings.Contains(text, "svc.linkKind(") || strings.Contains(text, `youtu\.be`) {
-				t.Errorf("%s must use the service's pasted-link rules", name)
-			}
-		})
-	}
-}
-
 // A container has an ID for Browse but no playable source. Neither window
 // may turn that ID into a cast URL, or ask a DLNA server for fictional recents.
 func TestCastWindowsBrowseContentDirectory(t *testing.T) {

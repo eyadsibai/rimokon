@@ -7,8 +7,6 @@ import (
 	"fmt"
 	"maps"
 	"math"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -17,178 +15,6 @@ import (
 
 // What the remote says of its keys, in the list behind "?" and in the words that come up over its
 // controls, is what they do.
-
-// person is somebody at the remote: their keys, moves and clicks are Qt's own events in the real window.
-type person struct {
-	*controls
-	device                appState // as it is when nobody did anything
-	marks, lines, started int      // the lines to the TV, and the commands, that were looked at
-}
-
-// newPerson is the app's copy with somebody at it, not started.
-func newPerson(t *testing.T, status string) *person {
-	t.Helper()
-	s := &person{controls: closedControls(t, status, func(cast string) string { return cast })}
-	s.withProbes()
-	edit := func(file string, pairs ...string) {
-		t.Helper()
-		path := filepath.Join(s.app, file)
-		b, err := os.ReadFile(path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		text := string(b)
-		for i := 0; i < len(pairs); i += 2 {
-			if strings.Count(text, pairs[i]) != 1 {
-				t.Fatalf("not one %q in %s", pairs[i], file)
-			}
-			text = strings.Replace(text, pairs[i], pairs[i+1], 1)
-		}
-		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
-			t.Fatal(err)
-		}
-	}
-	edit("Rimokon/Tip.qml", "  delay: 400\n", "  delay: 0\n") // the words come up without the wait
-	edit("RemoteWindow.qml", "import QtQuick\n", "import QtQuick\nimport QtTest\n", "      id: scope\n", `      id: scope
-      TestEvent { id: testEvent }
-      function testKey(cap) {
-        let named = { "←": Qt.Key_Left, "↑": Qt.Key_Up, "↓": Qt.Key_Down, "→": Qt.Key_Right, "⏎": Qt.Key_Return, "⌫": Qt.Key_Backspace,
-                      "Space": Qt.Key_Space, "Tab": Qt.Key_Tab, "Esc": Qt.Key_Escape }
-        if (named[cap] !== undefined) testEvent.keyClick(named[cap], Qt.NoModifier, 0)
-        else testEvent.keyClickChar(cap === "−" ? "-" : cap, Qt.NoModifier, 0)
-      }
-      function testMouse(x, y, click) {
-        if (click) testEvent.mouseClick(scope, x, y, Qt.LeftButton, Qt.NoModifier, 0)
-        else testEvent.mouseMove(scope, x, y, 0, Qt.NoButton, Qt.NoModifier)
-      }
-`)
-	edit("shell.qml", "    function testLeaveBox(", `    function testHands(): var { return testAll("remote").find(item => item.testMouse !== undefined) }
-    function testFront(): string { return String(testHands().Window.active) }
-    function testType(keys: string): string { keys.split(" ").forEach(key => testHands().testKey(key)); return "done" }
-    function testClick(x: real, y: real): string {
-      let hands = testHands()
-      hands.testMouse(x, y, true)
-      hands.testMouse(0, 0, false)
-      return "done"
-    }
-    function testMove(x: real, y: real): string { testHands().testMouse(x, y, false); return "done" }
-    function testMark(name: string): string { remoteLoader.item.pipe.write("mark " + name + "\n"); return "done" }
-    // Each control that has words of its own, and the words that come up with the mouse over it
-    function testTips(): string {
-      let tips = item => Array.from(item.data).filter(thing => thing.delay !== undefined && thing.timeout !== undefined && thing.text)
-      let hands = testHands(), controls = testAll("remote").filter(item => tips(item).length > 0)
-      let found = controls.map(function(item) {
-        let at = item.mapToItem(null, item.width / 2, item.height / 2)
-        hands.testMouse(0, 0, false)
-        hands.testMouse(at.x, at.y, false)
-        let seen = []
-        controls.forEach(other => tips(other).forEach(tip => { if (tip.visible) seen.push(tip.text) }))
-        return { label: item.iconText !== undefined && item.text || "", words: tips(item)[0].text, seen: seen, x: at.x, y: at.y }
-      })
-      hands.testMouse(0, 0, false)
-      return JSON.stringify(found)
-    }
-    // The texts of the list behind "?": what's on a key is bold
-    function testKeys(): string {
-      let list = testAll("remote").find(item => item.needs !== undefined && item.remote !== undefined), texts = []
-      let look = function(item) {
-        if (!item.visible || item.iconText !== undefined) return
-        if (typeof item.text === "string" && item.font !== undefined) texts.push({ text: item.text, bold: item.font.bold, y: item.mapToItem(null, 0, item.height / 2).y })
-        Array.from(item.children).forEach(look)
-      }
-      if (list) look(list)
-      return JSON.stringify(texts)
-    }
-    function testLeaveBox(`)
-	return s
-}
-
-// pipeSays has the TV's pipe say this when it's ready.
-func (s *person) pipeSays(ready string) {
-	s.t.Helper()
-	const says = `{"ready":true,"pad":"pointer"}`
-	beam, err := os.ReadFile(filepath.Join(s.home, "bin/beam"))
-	if err != nil || strings.Count(string(beam), says) != 1 {
-		s.t.Fatalf("the fixture's pipe is another (%v)", err)
-	}
-	s.write("bin/beam", strings.Replace(string(beam), says, ready, 1), 0755)
-}
-
-// opens starts the remote, and waits until it can be used.
-func (s *person) opens(env ...string) {
-	s.t.Helper()
-	// Words come up over a box to type in as on a desktop, which the platform without a screen leaves out
-	s.start("remote", append(env, "QT_QUICK_CONTROLS_HOVER_ENABLED=1")...)
-	s.device = s.waitFor("the remote", func(state appState) bool { return state.Connected || state.Speaker != "" })
-	s.until("the remote has the keyboard", func() bool { out, err := s.ipc("testFront"); return err == nil && out == "true" })
-	s.lines, s.started = len(s.sent()), len(s.ran())
-}
-
-func (s *person) done(args ...string) {
-	s.t.Helper()
-	if out, err := s.ipc(args...); err != nil || out != "done" {
-		s.t.Fatalf("%q: %q (%v)\n%s", args, out, err, s.log())
-	}
-}
-
-func (s *person) types(keys string) { s.t.Helper(); s.done("testType", keys) }
-
-// closes sees that this closes the remote, and the app with it.
-func (s *person) closes(args ...string) {
-	s.t.Helper()
-	_, _ = s.ipc(args...) // the window goes before it can answer
-	s.waitExit()
-}
-
-func (s *person) clicks(c control) {
-	s.t.Helper()
-	s.done("testClick", fmt.Sprint(c.X), fmt.Sprint(c.Y))
-}
-
-// asksItself is what the app runs without being told to.
-var asksItself = regexp.MustCompile(`^(status|apps|log|library list|tv pipe|cast (watch|videos|thumbs))\b`)
-
-// ran is every command so far that somebody asked for, without the program and the device.
-func (s *person) ran() []string {
-	var all []string
-	for _, line := range strings.Split(s.calls(), "\n") {
-		words := strings.Fields(line)
-		if len(words) > 0 && words[0] == "beam" {
-			words = words[1:]
-		}
-		if len(words) > 1 && (words[0] == "-t" || words[0] == "-s") {
-			words = words[2:]
-		}
-		if text := strings.Join(words, " "); text != "" && words[0] != "pipe<" && !asksItself.MatchString(text) {
-			all = append(all, text)
-		}
-	}
-	return all
-}
-
-// sent is every line that the TV was sent so far.
-func (s *person) sent() []string {
-	b, _ := os.ReadFile(filepath.Join(s.home, "keys-living_room"))
-	lines := strings.Split(string(b), "\n")
-	return lines[:len(lines)-1]
-}
-
-// told is what the TV was sent since the last look.
-func (s *person) told() string {
-	s.t.Helper()
-	if s.device.Speaker != "" {
-		s.nothingForATV()
-		return ""
-	}
-	s.marks++
-	mark := fmt.Sprint("mark ", s.marks)
-	s.done("testMark", fmt.Sprint(s.marks))
-	at := -1
-	s.until(mark, func() bool { at = slices.Index(s.sent(), mark); return at >= 0 })
-	got := s.sent()[min(s.lines, at):at]
-	s.lines = at + 1
-	return strings.Join(got, ", ")
-}
 
 // control is something to click: the words on it, those that come up over it, and its place.
 type control struct {
@@ -201,7 +27,7 @@ type control struct {
 func (s *person) worded() []control {
 	s.t.Helper()
 	var all []control
-	out, err := s.ipc("testTips")
+	out, err := s.ipc("testTips", s.at)
 	if err != nil || json.Unmarshal([]byte(out), &all) != nil || len(all) == 0 {
 		s.t.Fatalf("the words over the controls: %q (%v)\n%s", out, err, s.log())
 	}
@@ -469,12 +295,12 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 			} else if s.clicks(on[1]); len(s.list()) != 0 {
 				t.Errorf("a click on %q leaves the list of keys open", on[1].Words)
 			}
-			s.closes("testType", "Esc")
+			s.closes("testType", s.at, "Esc")
 			opens()
 			if on := naming("Esc", tips); len(on) != 1 {
 				t.Fatalf("%d controls name the key Esc: %v", len(on), on)
 			} else {
-				s.closes("testClick", fmt.Sprint(on[0].X), fmt.Sprint(on[0].Y))
+				s.closes("testClick", s.at, fmt.Sprint(on[0].X), fmt.Sprint(on[0].Y))
 			}
 
 			// In Arabic the same controls name the same keys
@@ -553,7 +379,7 @@ func TestTheListOfKeysEndsTheTyping(t *testing.T) {
 	// Reaching for the touchpad ends it too, and Backspace still takes back a letter
 	s.types("/ c")
 	pad := naming("c", tips)[0]
-	s.done("testMove", fmt.Sprint(pad.X), fmt.Sprint(pad.Y))
+	s.done("testMove", s.at, fmt.Sprint(pad.X), fmt.Sprint(pad.Y))
 	s.types("⌫")
 	s.does("a letter taken back", deed{sends: "text c, del 1", shows: func(l looked) bool { return !l.Typing }})
 	s.clicks(naming("?", tips)[0])
@@ -566,5 +392,5 @@ func TestTheListOfKeysEndsTheTyping(t *testing.T) {
 	s.does("c", deed{shows: on})
 	s.types("Esc")
 	s.does("Esc", deed{shows: func(l looked) bool { return !on(l) }})
-	s.closes("testType", "Esc")
+	s.closes("testType", s.at, "Esc")
 }
