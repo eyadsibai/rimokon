@@ -40,7 +40,7 @@ func lgJustOn(t *testing.T, delay time.Duration) (f *fixture, sim *lg.Sim, on ti
 // ("state: message", each once in a row), and when.
 func (f *fixture) watch(states ...string) (said []string, at []time.Time) {
 	f.t.Helper()
-	for end := time.Now().Add(45 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(65 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		st := obj(f.ask(object{"cmd": "status"})["state"])
 		now := text(st["state"]) + ": " + text(st["message"])
 		if len(said) == 0 || said[len(said)-1] != now {
@@ -57,10 +57,14 @@ func (f *fixture) watch(states ...string) (said []string, at []time.Time) {
 func loads(sim *lg.Sim) int { return count(sim.State().DLNA.Actions, "SetAVTransportURI") }
 
 // An LG that's on but whose renderer doesn't answer yet isn't woken: the video goes to it as soon
-// as the renderer is there (#690).
+// as the renderer is there (#690). It takes the 35 s that a real LG's renderer needed after it was turned
+// on, as the caster has to keep looking for that long (#614).
 func TestCastToAnLGThatsOnDoesntWakeIt(t *testing.T) {
-	const delay = 7 * time.Second
+	const delay = 35 * time.Second
 	f, sim, on := lgJustOn(t, delay)
+	if r := f.Beam("status"); r.Code != 0 || !strings.Contains(r.Out, "Active") {
+		t.Fatalf("it doesn't say it's on: %+v", r)
+	}
 	f.ok("play", f.video("a.mp4", nil, nil))
 	said, at := f.watch("starting", "playing", "error")
 	if last := said[len(said)-1]; strings.HasPrefix(last, "error") || slices.Contains(said, "preparing: "+waking) || !slices.Contains(said, "preparing: "+waiting) {
@@ -83,6 +87,7 @@ func TestCastToAnLGThatsOnDoesntWakeIt(t *testing.T) {
 func TestCastToAnLGThatsntOnWakesIt(t *testing.T) {
 	for _, power := range []string{"off", "Active Standby", "Screen Off"} {
 		t.Run(power, func(t *testing.T) {
+			atOnce(t)
 			f, sim, _ := lgJustOn(t, 7*time.Second)
 			must(t, sim.Set(object{"power": power}))
 			start := time.Now()
@@ -92,7 +97,7 @@ func TestCastToAnLGThatsntOnWakesIt(t *testing.T) {
 			if after := time.Since(start); after > 4500*time.Millisecond {
 				t.Errorf("woken %v after the cast", after)
 			}
-			if power == "off" {
+			if power != "Screen Off" {
 				must(t, sim.Set(object{"power": "on"})) // the stand-in for beam can't
 			}
 			if said, _ := f.watch("starting", "playing", "error"); !slices.Contains(said, "preparing: "+waking) || slices.Contains(said, "preparing: "+waiting) {
@@ -106,6 +111,43 @@ func TestCastToAnLGThatsntOnWakesIt(t *testing.T) {
 	}
 }
 
+// In standby an LG with Quick Start+ still answers for its renderer, which takes a video and plays it with the
+// screen off. So it's turned on before it gets one, also when the service knows the renderer from before.
+func TestCastToAnLGInStandbyTurnsItOnFirst(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		known bool
+	}{{"its first video", false}, {"after another", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f, sim, _ := lgJustOn(t, 0)
+			if tc.known {
+				f.play(f.video("a.mp4", nil, nil))
+				f.ok("stop")
+				f.until(object{"state": "stopped"})
+			}
+			must(t, sim.Set(object{"quick_start": true, "power": "Active Standby"}))
+			before := loads(sim)
+			f.ok("play", f.video("b.mp4", nil, nil))
+			f.Until("the TV to be woken", func() bool { return slices.Contains(f.beamRuns(), "living|wait-tv 45") })
+			time.Sleep(4 * time.Second) // it answers wait-tv in standby too
+			if st := f.status(); st["state"] != "preparing" || st["message"] != waking {
+				t.Errorf("status says %v (%v)", st["state"], st["message"])
+			}
+			if n := loads(sim) - before; n != 0 {
+				t.Errorf("it got %d videos in standby", n)
+			}
+			if runs := f.beamRuns(); !slices.Equal(runs, []string{"living|tv on", "living|wait-tv 45"}) {
+				t.Errorf("beam was run: %q", runs)
+			}
+			must(t, sim.Set(object{"power": "on"})) // the stand-in for beam can't
+			f.until(object{"state": "playing", "title": "b.mp4"})
+			if n := loads(sim) - before; n != 1 {
+				t.Errorf("%d loads", n)
+			}
+		})
+	}
+}
+
 // A renderer that has only just come up may not take its first video. It gets it once more, 3 s
 // later, and status says it's starting all along.
 func TestCastAgainWhenANewPlayerDoesntTakeTheVideo(t *testing.T) {
@@ -113,6 +155,7 @@ func TestCastAgainWhenANewPlayerDoesntTakeTheVideo(t *testing.T) {
 		{"refused", lg.PlayRefused, "HTTP 500, UPnP error 701"}, {"no answer", lg.PlayLost, "the TV hung up"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
+			atOnce(t)
 			f, sim, _ := lgJustOn(t, 4*time.Second)
 			sim.FailLoads(1, tc.fault)
 			f.ok("play", f.video("a.mp4", nil, nil))
@@ -144,6 +187,7 @@ func TestCastAgainIsOnce(t *testing.T) {
 		loads int
 	}{{"a new player", 4 * time.Second, 2}, {"one that was there", 0, 1}} {
 		t.Run(tc.name, func(t *testing.T) {
+			atOnce(t)
 			f, sim, _ := lgJustOn(t, tc.delay)
 			sim.FailLoads(9, lg.PlayRefused)
 			f.ok("play", f.video("a.mp4", nil, nil))

@@ -120,6 +120,23 @@ func TestScreenCheckLetsUserStepAndRestores(t *testing.T) {
 	noScreenResidue(t, h)
 }
 
+// An LG in standby takes the patterns and shows them to nobody, and one with its picture off neither.
+func TestScreenCheckOnATVThatsOff(t *testing.T) {
+	h, tv := screenHome(t)
+	h.ForbidTools("ffmpeg")
+	for power, why := range map[string]string{
+		"Active Standby": "is off, so nothing was shown. To turn it on: rimokon -t living on",
+		"Screen Off":     "has its picture off, so nothing was shown. To turn it on: rimokon -t living tv screen on",
+	} {
+		must(t, tv.Set(map[string]any{"quick_start": true, "power": power}))
+		h.Beam("test-screen").Want(1, "", "beam: the living TV "+why+"\n")
+		if st := tv.State(); st.Power != power || len(st.Launches) != 0 || slices.Contains(st.DLNA.Actions, "SetAVTransportURI") {
+			t.Errorf("%s: the TV is %s, launched %v, and got %v", power, st.Power, st.Launches, st.DLNA.Actions)
+		}
+		noScreenResidue(t, h)
+	}
+}
+
 func TestScreenCheckInterruptRestores(t *testing.T) {
 	h, tv := screenHome(t)
 	p := h.Start("test-screen")

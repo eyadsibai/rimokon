@@ -334,6 +334,20 @@ footer {padding-block:var(--band) 56px}
 .why>div {padding-block:22px}
 .why>div:last-child {border-bottom:3px solid var(--line)}
 .why dt {font-size:clamp(23px,2.3vw,33px);line-height:1.2;letter-spacing:-.02em}
+/* The ways to control a TV, side by side. The last one is on a ground of its own */
+.ways {min-width:0;font-size:17px}
+.ways :is(th,td) {position:static;text-wrap:pretty}
+.ways tr>:last-child {background:var(--pad)}
+@media (min-width:701px) {
+  .ways :is(th,td) {padding:18px clamp(16px,2vw,32px) 18px 0}
+  .ways tr>:nth-child(2) {width:20%}
+  .ways tr>:nth-child(3) {width:22%}
+  .ways tr>:last-child {width:41%;padding-inline:clamp(18px,2.2vw,32px)}
+  .ways thead td {border-color:var(--ink)}
+  .ways tbody>tr>:last-child {border-color:var(--bg)}
+  .ways thead>tr>:last-child {border-radius:26px 26px 0 0}
+  .ways tbody>tr:last-child>:last-child {border-radius:0 0 26px 26px;border-bottom:0}
+}
 .kind #cant {margin:56px 0 20px}
 #wrong~h3 {font-size:22px;letter-spacing:-.01em;line-height:1.25;margin:30px 0 8px}
 .tell {background:var(--key);border-radius:34px;padding:clamp(24px,3vw,40px)}
@@ -350,6 +364,16 @@ footer {padding-block:var(--band) 56px}
   .padkeys {grid-template-columns:repeat(3,minmax(0,1fr))}
   .cap {width:68px}
   .does>div {grid-template-columns:minmax(0,1fr)}
+  /* A row is a block, and each answer has the name of its way beside it */
+  .ways,.ways :is(tbody,tr,th,td) {display:block;width:auto}
+  .ways thead {display:none}
+  .ways tr {padding-block:20px;border-top:3px solid var(--line)}
+  .ways tr:last-child {border-bottom:3px solid var(--line)}
+  .ways :is(th,td) {padding:0;border:0}
+  .ways th {font-size:19px;margin-bottom:10px}
+  .ways td {display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:14px;padding-block:9px}
+  .ways td::before {content:attr(data-way);font-weight:800}
+  .ways tr>:last-child {margin:6px -14px 0;padding:12px 14px;border-radius:22px}
 }
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition:none!important;animation:none!important}

@@ -25,7 +25,7 @@ func NotSaved(kind string, err error) bool {
 		return false
 	}
 	if _, said := saidNotSaved.LoadOrStore(kind, true); !said {
-		LogSafe("beam-core", "INFO", kind+": the TV's address isn't saved, so it may be looked for each time: "+
+		LogSafe("rimokon", "INFO", kind+": the TV's address isn't saved, so it may be looked for each time: "+
 			"the config isn't changed: "+why, "")
 	}
 	return true

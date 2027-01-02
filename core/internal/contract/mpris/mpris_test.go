@@ -31,19 +31,21 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/contract/adb"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dbus/dbustest"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"cast-service": castStub})
+	contract.Main(m, contract.Programs{"cast-service": castStub, "pactl": pactl.Main, "adb": adb.Main})
 }
 
 const (
 	playerName  = "org.mpris.MediaPlayer2.rimokon"
-	bridgeName  = "io.github.beamtv.MprisBridge" // held for as long as it runs: one a session
+	bridgeName  = "io.github.eyadsibai.rimokon.MprisBridge" // held for as long as it runs: one a session
 	path        = dbus.ObjectPath("/org/mpris/MediaPlayer2")
 	rootIface   = "org.mpris.MediaPlayer2"
 	playerIface = "org.mpris.MediaPlayer2.Player"
@@ -142,11 +144,10 @@ func newDesk(t *testing.T, opts ...option) *desk {
 	return d
 }
 
-// stubCast puts a stand-in for cast beside beam, which keeps what it was run with (castRuns).
+// stubCast puts a stand-in for cast on the PATH, which keeps what it was run with (castRuns).
 func (d *desk) stubCast() {
-	must(d.t, os.Remove(d.Path("install/bin/cast")))
 	// One write a run: runs at once don't mix their lines
-	d.File("install/bin/cast", `#!/bin/sh
+	d.File("bin/cast", `#!/bin/sh
 tab=$(printf '\t') line=run
 for a; do line="$line$tab$a"; done
 [ "$2" = --stdin ] && line="$line$tab<$(cat)>"
@@ -248,6 +249,12 @@ func (d *desk) waitShown(status string) {
 func (d *desk) waitGone() {
 	d.t.Helper()
 	d.Until("the player to leave the bus", func() bool { return !d.shown() })
+}
+
+// look has rimokon status ask the TV, as the bar and a remote do all the time. The player learns what it says.
+func (d *desk) look() {
+	d.t.Helper()
+	d.Run("rimokon", "status", "--json")
 }
 
 // call calls one of the player's methods.

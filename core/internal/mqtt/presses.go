@@ -212,7 +212,9 @@ func (c *cycle) execute(p press) {
 func (c *cycle) complete(r reply) error {
 	c.release(r)
 	if r.err != nil && !errors.Is(r.err, ErrLink) {
-		c.refuse(r.field, "refused command")
+		why := Because("refused command")
+		errors.As(r.err, &why)
+		c.refuse(r.field, string(why))
 	}
 	if errors.Is(r.err, ErrReview) {
 		if err := c.retire(c.ctx, c.bus, r.field.target); err != nil {

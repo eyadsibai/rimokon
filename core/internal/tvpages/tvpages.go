@@ -118,7 +118,7 @@ var pages = []page{
 	{Kind: "lg", Name: "LG",
 		Title:  "LG TV: control it from Linux or a Mac",
 		About:  "What Rimokon does with an LG webOS TV from Linux or a Mac: which models, what to switch on, how to pair it, and what to do when it doesn't answer.",
-		Works:  "LG TVs with webOS, from 2014 or newer. An LG without webOS gets no remote, but it may still take casts, like [other TVs with DLNA](page:dlna).",
+		Works:  "LG TVs with webOS, from 2014 or newer. An LG without webOS, such as one of 2013 or older, gets no remote. `rimokon setup` saves it as a TV to cast to, like [other TVs with DLNA](page:dlna). That's tested with a simulated one, not yet on a real TV.",
 		Tested: "This is the kind Rimokon is developed on, and it's tested on a real LG TV.",
 		Switch: []say{
 			{"LG Connect Apps, or Mobile TV On", "In the TV's network settings. It lets a computer or phone on your network control the TV, and pairing needs it."},

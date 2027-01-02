@@ -55,7 +55,7 @@ func (s *Sim) receiverLocked(rid any) *py.Object {
 		"muted", s.muted, "stepInterval", number(.05)))
 	if !s.noCEC {
 		st.Set("isActiveInput", !s.inactiveInput)
-		st.Set("isStandBy", s.standby)
+		st.Set("isStandBy", s.standby || s.stuckStandby)
 	}
 	if a := s.app; a != nil {
 		ns := []any{}

@@ -25,7 +25,7 @@ globalThis.clearTimeout = (t) => { timers = timers.filter((u) => u !== t); };
 const document = { body: { dataset: {} } }, all = {}, asked = [];
 const $ = (id) => all[id] ??= { hidden: true, value: "", textContent: "" };
 const poll = () => {}, heardAt = () => {}, syncTextButtons = () => {}, refreshControls = () => {};
-const plain = (name) => name.replace(/_/g, " "), linkKind = () => "youtube", opensApp = () => true, isLink = (t) => t.startsWith("https:");
+const plain = (name) => name.replace(/_/g, " "), linkKind = () => "youtube", opensApp = () => true, isLink = (t) => t.startsWith("https:"), inWords = (t) => t;
 globalThis.fetch = (url, { body }) => new Promise((done) => asked.push((ok, error) =>
   done({ status: 200, headers: { get: () => "" }, json: async () => ({ ok, error }) })));
 Object.defineProperty(globalThis, "navigator", { value: { language: LANGUAGE }, configurable: true });

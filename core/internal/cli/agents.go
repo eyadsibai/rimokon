@@ -49,16 +49,7 @@ func (b *beam) agents(args []string) int {
 	for _, a := range targets {
 		if a.MCP != "" {
 			if action == "install" {
-				exe := cmp.Or(b.startedAs, b.beamPath())
-				// A legacy launcher can be a symlink to this same installation.
-				if filepath.Base(exe) == "beam" {
-					renamed := filepath.Join(filepath.Dir(exe), "rimokon")
-					current, e := os.Stat(exe)
-					if sibling, err := os.Stat(renamed); err == nil && e == nil && os.SameFile(current, sibling) {
-						exe = renamed
-					}
-				}
-				config, err := a.MCPConfig(exe)
+				config, err := a.MCPConfig(cmp.Or(b.startedAs, b.beamPath()))
 				if err != nil {
 					fmt.Fprintln(b.stderr, err)
 					code = 1

@@ -276,7 +276,7 @@ func TestWakePacket(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Setenv("FIRETV_HOST", c.elsewhere)
 			d := New(device.Config{Kind: kind, Name: "den", Host: c.host, Fields: map[string]string{"mac": c.mac}}).(*Driver)
-			said, err := d.wakePacket(silent)
+			said, err := d.wakePacket(t.Context(), silent)
 			if c.sent != (err == nil) || c.sent != strings.Contains(said, "sent it a wake packet") || !c.sent && !errors.Is(err, silent) {
 				t.Errorf("%q, %v", said, err)
 			}

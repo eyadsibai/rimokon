@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 )
 
@@ -43,6 +44,7 @@ func (t *gridTyper) stand(at located) { t.layout, t.pos, t.memo = at.layout, at.
 func (t *gridTyper) where(ctx context.Context, settle float64, expect *located) (*located, error) {
 	var seen *located
 	changed := 0
+	coming := 0 // looks left for the letters to come back from under the TV's screen saver
 	for range 12 {
 		gridSleep(ctx, settle)
 		img, err := t.capture(ctx)
@@ -50,6 +52,9 @@ func (t *gridTyper) where(ctx context.Context, settle float64, expect *located) 
 			return nil, err
 		}
 		t.last = img
+		if t.before != nil && !gridVisible(img, t.layouts) && gridVisible(img, t.before) {
+			t.layouts = t.before
+		}
 		found, ok := gridLocate(img, t.layouts)
 		if t.unknown(img, found, ok) {
 			if changed++; changed == 4 {
@@ -70,7 +75,14 @@ func (t *gridTyper) where(ctx context.Context, settle float64, expect *located) 
 		back := found.pos.key
 		if !ok {
 			if back = t.towardGrid(img); back == "" {
-				return nil, nil
+				if coming > 0 {
+					coming, settle = coming-1, 0.4
+					continue
+				}
+				if !t.screenSaver(ctx) {
+					return nil, nil
+				}
+				back, coming = t.aside(), 3
 			}
 		}
 		if err := t.press(ctx, back); err != nil {
@@ -106,6 +118,24 @@ func (t *gridTyper) towardGrid(img *image.Shot) string {
 		return "LEFT"
 	}
 	return "RIGHT"
+}
+
+// screenSaver says whether the TV's own screen saver covers the app, as it does two minutes after the last key.
+func (t *gridTyper) screenSaver(ctx context.Context) bool {
+	if ctx.Err() != nil {
+		return false
+	}
+	p, err := t.call("ssap://com.webos.service.tvpower/power/getPowerState")
+	return err == nil && py.Str(p.Get("state")) == "Screen Saver"
+}
+
+// aside is the key that ends the screen saver. Any does, and does nothing else. This one would at most go to the
+// results, which towardGrid comes back from.
+func (t *gridTyper) aside() string {
+	if t.layouts[0].g.ltr {
+		return "RIGHT"
+	}
+	return "LEFT"
 }
 
 // walk moves the highlight to a key, and says whether it's there, by a fresh screenshot. When
@@ -179,7 +209,7 @@ func gridWalk(g *grid, pos cell, memo int, toCell *cell, toKey string) ([]string
 	}
 	upOut := func() {
 		i := g.special(c)
-		if memo < 0 && g.sideUp {
+		if g.upFirst || memo < 0 && g.sideUp {
 			memo = g.bottom[i].lo
 		} else if g.bottom[i].name == "space" && memo < 0 {
 			fwd(1) // unsure where UP from the space bar lands: step off it first

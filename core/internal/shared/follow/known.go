@@ -173,7 +173,7 @@ func (k *Known) Learn(ctx context.Context) {
 	defer k.mu.Unlock()
 	defer k.said.Clear()
 	if err := os.Remove(k.file()); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		rimokonlog.LogSafe("beam-core", "DEBUG", k.Kind+": couldn't forget which device was at the address", "")
+		rimokonlog.LogSafe("rimokon", "DEBUG", k.Kind+": couldn't forget which device was at the address", "")
 		return
 	}
 	if k.knock(ctx, k.Host, identity{}) {
@@ -330,7 +330,7 @@ func (k *Known) save(it identity) {
 		err = config.WritePrivate(k.file(), data)
 	}
 	if err != nil {
-		rimokonlog.LogSafe("beam-core", "DEBUG", k.Kind+": couldn't save which device is at the address", "")
+		rimokonlog.LogSafe("rimokon", "DEBUG", k.Kind+": couldn't save which device is at the address", "")
 	}
 }
 

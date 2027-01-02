@@ -123,13 +123,13 @@ function target(tv: string): string[] {
 // program's own: AddressVariables in core/internal/shared/config, and a test in
 // core/internal/ci compares them.
 export const addressVariables = [
-  "LGTV_HOST",
-  "SAMSUNGTV_HOST",
-  "ANDROIDTV_HOST",
-  "FIRETV_HOST",
-  "ROKUTV_HOST",
-  "CAST_HOST",
-  "CECTV_ADAPTER",
+  "RIMOKON_LG_HOST",
+  "RIMOKON_SAMSUNG_HOST",
+  "RIMOKON_ANDROIDTV_HOST",
+  "RIMOKON_FIRETV_HOST",
+  "RIMOKON_ROKU_HOST",
+  "RIMOKON_CAST_HOST",
+  "RIMOKON_CEC_ADAPTER",
 ];
 
 // The variables that pick a TV, a speaker or a scene's own run for one command.
@@ -138,10 +138,8 @@ const selectionVariables = [
   "RIMOKON_TV_KIND",
   "RIMOKON_TV_HOST",
   "RIMOKON_SPEAKER",
-  "RIMOKON_SONOS",
   "RIMOKON_SCENE_TV",
   "RIMOKON_SCENES",
-  "RIMOKON_SELF",
 ];
 
 function environment(

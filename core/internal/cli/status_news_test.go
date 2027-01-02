@@ -15,9 +15,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 )
 
-// A status tells beam mpris what it learnt of the default TV, as beam tv status would have
-// said it, and nothing of any other.
-func TestStatusJSON_TellsThePlayer(t *testing.T) {
+// listeningPlayer is where a rimokon mpris would hear of what others do and learn.
+func listeningPlayer(t *testing.T) *net.UnixConn {
+	t.Helper()
 	dir, err := os.MkdirTemp("", "look") // short: a socket's path has a limit
 	if err != nil {
 		t.Fatal(err)
@@ -31,7 +31,14 @@ func TestStatusJSON_TellsThePlayer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer player.Close()
+	t.Cleanup(func() { player.Close() })
+	return player
+}
+
+// A status tells beam mpris what it learnt of the default TV, as beam tv status would have
+// said it, and nothing of any other.
+func TestStatusJSON_TellsThePlayer(t *testing.T) {
+	player := listeningPlayer(t)
 
 	t.Setenv(config.AddressVariable("lg"), "") // (the tests' own seal)
 	settings := config.NewDict()

@@ -77,7 +77,7 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 		{"cast pause\n-t gone cast next\n", "2: no TV called 'gone' (known: box, kitchen)"},
 		{"cast pause\n--tv=gone cast next\n", "2: no TV called 'gone' (known: box, kitchen)"},
 		{"cast pause\n-s nowhere cast next\n", "2: no speaker called 'nowhere' (known: arc, den)"},
-		{"cast pause\n--sonos=nowhere cast next\n", "2: no speaker called 'nowhere' (known: arc, den)"},
+		{"cast pause\n--sonos=arc cast next\n", "2: unknown command or scene '--sonos=arc' (rimokon --help, rimokon scenes)"}, // --speaker, since v0.14.0
 		// after a TV's name on a line of its own run, the command is checked too
 		{"cast pause\n-t kitchen box pleh\n", "2: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)"},
 		// a word too many
@@ -176,7 +176,7 @@ func TestScenesInScenes(t *testing.T) {
 	h := newHome(t)
 	scene(t, h, "a", "b\ncast stop\n")
 	scene(t, h, "b", "cast pause\n")
-	h.Beam("a").Want(0, "> beam b\n> beam cast pause\n"+cast+"> beam cast stop\n"+cast, castErr+castErr)
+	h.Beam("a").Want(0, "> beam b\n> rimokon cast pause\n"+cast+"> beam cast stop\n"+cast, castErr+castErr)
 	wantRan(t, h, box+"pause", box+"stop")
 	scene(t, h, "kitchen", "cast pause\n")
 	h.Beam("kitchen").Want(0, "> beam cast pause\n"+cast, castErr)
@@ -236,7 +236,7 @@ func TestTheScenesTV(t *testing.T) {
 	h.File("config/beam/keys/lg1.lg-devmode-token", "abcdefgh1\n", 0o600)
 	scene(t, h, "renew", "devmode renew\n")
 	h.Beam("renew").WantMatch(1, `> beam devmode renew\n`, `(?s).*developer\.lge\.com.*`) // lg1's, not box's
-	h.Beam("-t", "box", "renew").Want(2, "> beam devmode renew\n", "beam: the box (dlna) can't use LG's Developer Mode\n")
+	h.Beam("-t", "box", "renew").Want(2, "> beam devmode renew\n", "rimokon: the box (dlna) can't use LG's Developer Mode\n")
 
 }
 

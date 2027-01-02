@@ -568,6 +568,13 @@ type YouTubePlayer interface {
 	PlayYouTube(ctx context.Context, link string, say func(string)) error
 }
 
+// AccountChooser is a YouTubePlayer that answers YouTube's question of who's watching with the account that the
+// TV's youtube_account names: its number in the row, from the left, or config.Guest.
+type AccountChooser interface {
+	// AskedWho says whether YouTube on the TV was seen asking. The TV isn't asked for that.
+	AskedWho() bool
+}
+
 // YouTubeFollower is a Driver of a TV whose YouTube app says which video it plays, and where: rimokon
 // move opens that video on another TV.
 type YouTubeFollower interface {

@@ -264,7 +264,7 @@ func TestRemote_ATVSetUpWrongEndsIt(t *testing.T) {
 	// back; a key the bus fails is said and the remote goes on
 	h := newTV(t, "auto")
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "BEAM_TV_desk='cec auto addr=20'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV_desk='cec auto addr=20'\n", 0o600)
 	tm := h.remote()
 	tm.Type(up)
 	tm.WantEnd(1)

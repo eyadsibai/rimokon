@@ -247,7 +247,6 @@ func TestRelocation187AnotherKeyAtTheSavedAddress(t *testing.T) {
 // Status is asked every few seconds, so it never looks. Another TV there sees no certificate either.
 func TestRelocation187AndroidStatusNeverSearches(t *testing.T) {
 	h := androidHome(t)
-	h.Stub("tv-screen", "exit 1")
 	devices := []contract.Device{h.other(atvOld), h.theDens(atvIP)}
 	for _, words := range [][]string{{"-t", "den", "status"}, {"-t", "den", "tv", "status"}, {"status", "--all"}, {"-t", "den", "status", "--json"}, {"tvs"}} {
 		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, words...)
@@ -277,7 +276,7 @@ func TestRelocation187AnAndroidTVsAddressGivenIsntLeft(t *testing.T) {
 	}
 }
 
-// A volume limit for the TV goes with it to its new address, also when that can't be saved.
+// A volume limit for the TV goes with it to its new address, also beside a config that can't be changed.
 func TestRelocation187TheLimitGoesWithTheAndroidTV(t *testing.T) {
 	h := androidHome(t)
 	h.readOnly(h.before + `[volume_limits]
@@ -285,11 +284,13 @@ timezone = "UTC"
 [volume_limits.tv.den]
 quiet_hours = [{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 `)
-	r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{h.theDens(atvIP)}, "-t", "den", "vol", "up")
-	if r.Code != 1 || !strings.Contains(r.Err, "volume limit is 20 right now") || h.heardAt(atvIP) != "certificate" {
-		t.Errorf("exit %d, %q, %q; the TV heard %q", r.Code, r.Out, r.Err, h.heardAt(atvIP))
+	for _, command := range []string{"the one that finds it there", "the next one"} {
+		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{h.theDens(atvIP)}, "-t", "den", "vol", "up")
+		if r.Code != 1 || !strings.Contains(r.Err, "volume limit is 20 right now") || h.heardAt(atvIP) != "certificate" {
+			t.Errorf("%s: exit %d, %q, %q; the TV heard %q", command, r.Code, r.Out, r.Err, h.heardAt(atvIP))
+		}
 	}
-	if log := h.read(logFile); strings.Contains(log, "another address now; saved") {
+	if log := h.read(logFile); strings.Count(log, "another address now; saved") != 1 {
 		t.Errorf("the log says %q", log)
 	}
 }

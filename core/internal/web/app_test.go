@@ -1,6 +1,9 @@
 package web
 
 import (
+	"os"
+	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -25,5 +28,52 @@ func TestAnAppMayWakeItsTV(t *testing.T) {
 	}
 	if given < device.AppLaunchWait {
 		t.Errorf("the page gives it %v, and it may take %v", given, device.AppLaunchWait)
+	}
+}
+
+// What a command warned of reaches the phone beside what it said, by whatever button it opened the app: its startup
+// volume couldn't be set, say (#789). Other lines on its stderr don't.
+func TestWhatAnOpenedAppWarnedOf(t *testing.T) {
+	_, b := newFake(t)
+	b.run1 = nil
+	dir := t.TempDir()
+	beam := filepath.Join(dir, "beam")
+	b.Path, b.Scenes, b.apps = func() string { return beam }, dir, []button{{ID: "12", Label: "Netflix"}}
+	const script = `#!/bin/sh
+case "$*" in
+tvs*) echo '[{"name": "living"}, {"name": "den"}]'; exit ;;
+*move*) echo 'living plays Netflix.'; echo 'Netflix is open on den. living is paused.' ;;
+evening) echo '> app netflix' ;;
+esac
+echo 'beam: Accept the pairing prompt on the TV...' >&2
+`
+	for warned, said := range map[string]string{
+		"":                               "",
+		"echo 'beam: warning: a: b' >&2": "a: b",
+		"echo 'beam: warning: a: b' >&2; echo 'beam: warning: c' >&2": "a: b\nc",
+	} {
+		for _, file := range []string{"beam", "evening"} {
+			if err := os.WriteFile(filepath.Join(dir, file), []byte(script+warned+"\n"), 0o755); err != nil {
+				t.Fatal(err)
+			}
+		}
+		var quiet any
+		moved := object{"said": "Netflix is open on den. living is paused."}
+		if said != "" {
+			quiet, moved["said"] = said, moved["said"].(string)+"\n"+said
+		}
+		for name, c := range map[string]struct {
+			do   func(object) (answer, error)
+			body object
+			data any
+		}{
+			"app":   {b.app, object{"app": "12"}, quiet},
+			"scene": {b.scene, object{"name": "evening"}, quiet},
+			"move":  {b.move, object{"from": "living", "to": "den"}, moved},
+		} {
+			if got, err := c.do(c.body); err != nil || !got.ok || !reflect.DeepEqual(got.data, c.data) {
+				t.Errorf("%s after %q: %+v, %v, want %q", name, warned, got, err, c.data)
+			}
+		}
 	}
 }

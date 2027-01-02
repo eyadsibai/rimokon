@@ -125,9 +125,6 @@ func shortTemp() string {
 }
 
 func setUp(programs Programs) (err error) {
-	if impl := os.Getenv("BEAM_IMPL"); impl != "" && impl != "go" {
-		return fmt.Errorf("the contract suite now tests Go beam only: BEAM_IMPL=%q", impl)
-	}
 	run.programs, run.hostEnv = programs, os.Environ()
 	if run.self, err = os.Executable(); err != nil {
 		return err
@@ -235,21 +232,21 @@ func Need(t testing.TB, ok bool, why string) {
 	t.Skip(why)
 }
 
-// beamBinary is the beam to test: $RIMOKON_BIN, or this tree's, built once.
+// beamBinary is the program to test: $RIMOKON_BIN, or this tree's, built once.
 var beamBinary = sync.OnceValues(func() (string, error) {
 	if err := trackInputs(); err != nil {
 		return "", err
 	}
 	if path := os.Getenv("RIMOKON_BIN"); path != "" {
-		if !filepath.IsAbs(path) || !naming.IsCommand(filepath.Base(path)) {
-			return "", fmt.Errorf("RIMOKON_BIN=%s: it must be a whole path to a file called beam or rimokon (it picks its command by its name)", path)
+		if !filepath.IsAbs(path) || filepath.Base(path) != naming.New {
+			return "", fmt.Errorf("RIMOKON_BIN=%s: it must be a whole path to a file called rimokon (it goes by its name)", path)
 		}
 		// Never put a hard link to a user's packaged artifact in a scratch
 		// installation; the tests may replace binaries during a simulated upgrade.
-		out := filepath.Join(run.root, "beam")
+		out := filepath.Join(run.root, "rimokon")
 		return out, copyBeam(path, out)
 	}
-	out := filepath.Join(run.root, "beam")
+	out := filepath.Join(run.root, "rimokon")
 	cmd := exec.Command("go", "build", "-o", out, "./cmd/rimokon")
 	cmd.Dir = filepath.Join(run.repo, "core")
 	// Not a packager's GOFLAGS: -linkmode=external (the AUR's) needs cgo

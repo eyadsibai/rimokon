@@ -328,6 +328,11 @@ func TestAndroidSDKEmulator(t *testing.T) {
 		e.wait("Awake", 30*time.Second, func() bool { return e.wakefulness() == "Awake" })
 		e.wait("status Active", 30*time.Second, e.active)
 	})
+	t.Run("a volume limit", func(t *testing.T) {
+		e := *e
+		e.t = t
+		e.keepsTheLimit()
+	})
 	t.Run("the key stays the same", func(t *testing.T) {
 		e := *e
 		e.t = t

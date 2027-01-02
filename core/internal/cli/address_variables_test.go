@@ -63,7 +63,7 @@ func TestWhichAddressVariableEachKindGoesBy(t *testing.T) {
 					t.Errorf("a firewall: %q, want %s", got, from)
 				}
 				// and a scheduled command goes to the saved address, whatever the variables say
-				restore, err := onlyScheduledEnv(tv, "tv")
+				restore, err := onlyScheduledEnv(config.NewDict(), tv, "tv")
 				if err != nil {
 					t.Fatal(err)
 				}

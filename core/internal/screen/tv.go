@@ -11,6 +11,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // TV is the TV's end of it, for one Beam can wake and open Moonlight on (an LG or Android TV).
@@ -160,7 +161,7 @@ func (s *Screen) openMoonlight(ctx context.Context) error {
 	}
 	if fg == s.TV.App() && s.connected(ctx) {
 		return s.locked(ctx, func(func()) error {
-			if s.taken() || !exists(s.streamFile()) {
+			if s.taken() || !textfmt.Exists(s.streamFile()) {
 				return nil
 			}
 			if err := s.clearBackgroundClose(); err != nil {
@@ -179,7 +180,7 @@ func (s *Screen) openMoonlight(ctx context.Context) error {
 	// In its turn, short as it is: an off or another on finds Moonlight open or not asked for,
 	// and what's closed here is never the next command's
 	err := s.locked(ctx, func(func()) error {
-		if s.taken() || !exists(s.streamFile()) {
+		if s.taken() || !textfmt.Exists(s.streamFile()) {
 			return nil // over sees to it
 		}
 		// What to go back to. Not the Home screen that's there because Moonlight was just closed
@@ -297,19 +298,21 @@ func (s *Screen) stamp() (at [2]time.Time) {
 
 // taken says whether another command has changed the stream since handOver: then Moonlight
 // is that one's to open and close. (One that failed gives the files their times back.)
-func (s *Screen) taken() bool { return exists(s.streamFile()) && s.stamp() != s.mine }
+func (s *Screen) taken() bool { return textfmt.Exists(s.streamFile()) && s.stamp() != s.mine }
 
 // closedFile is there from when Moonlight is closed to start Sunshine again until it's open
 // again: what the TV shows meanwhile isn't what anyone went to, so off goes back from there.
 func (s *Screen) closedFile() string { return s.Runtime + "/tv-closed" }
 
-func (s *Screen) waitsForMoonlight() bool { return exists(s.closedFile()) && exists(s.appFile()) }
+func (s *Screen) waitsForMoonlight() bool {
+	return textfmt.Exists(s.closedFile()) && textfmt.Exists(s.appFile())
+}
 
 // stoppedAtTheTV puts the TV back when a signal ended openMoonlight: to the app from before
 // if Moonlight was closed and isn't there again (the next off would take the Home screen for
 // something the user went to), and all of it if the screen was turned off meanwhile.
 func (s *Screen) stoppedAtTheTV(ctx context.Context) {
-	needsRestore := func() bool { return !s.taken() && (s.closed || s.opened && !exists(s.streamFile())) }
+	needsRestore := func() bool { return !s.taken() && (s.closed || s.opened && !textfmt.Exists(s.streamFile())) }
 	if ctx.Err() == nil || !needsRestore() {
 		return
 	}
@@ -321,7 +324,7 @@ func (s *Screen) stoppedAtTheTV(ctx context.Context) {
 				return nil
 			}
 			var err error
-			off := !exists(s.streamFile())
+			off := !textfmt.Exists(s.streamFile())
 			if off {
 				err = s.tvOff(ctx)
 			} else if fg := s.onScreen(ctx, offPatience); fg != s.TV.App() && fg != s.before {
@@ -381,12 +384,12 @@ func (s *Screen) leaveMoonlight(ctx context.Context) bool {
 	fg, app := s.onScreen(ctx, offPatience), noted(s.appFile())
 	path, configured := s.backgroundClose()
 	completed := s.closeWasCompleted()
-	pending := path != "" && exists(path) && !completed
-	forePending := s.waitsForMoonlight() || path != "" && exists(s.closedFile())
+	pending := path != "" && textfmt.Exists(path) && !completed
+	forePending := s.waitsForMoonlight() || path != "" && textfmt.Exists(s.closedFile())
 	if completed {
 		s.backgroundCloseHandled = true
 	}
-	if completed && path != "" && exists(path) {
+	if completed && path != "" && textfmt.Exists(path) {
 		// A close completed before the marker could be removed. Keep its result
 		// while foreground recovery is still outstanding, then clear the marker.
 		if !forePending || noted(s.closedFile()) == completedCloseNote(path) {
@@ -403,7 +406,7 @@ func (s *Screen) leaveMoonlight(ctx context.Context) bool {
 				s.warn("couldn't close Moonlight: no answer in time (rimokon screen off tries again)")
 			}
 			return false
-		case fg == s.TV.App() && !exists(s.streamFile()) && !forePending:
+		case fg == s.TV.App() && !textfmt.Exists(s.streamFile()) && !forePending:
 			s.backgroundCloseHandled = true
 			// Restoration was settled, and the user has since chosen Moonlight. The
 			// old background-close intent no longer owns this foreground app.

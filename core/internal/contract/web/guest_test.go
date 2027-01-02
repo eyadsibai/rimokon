@@ -73,6 +73,8 @@ func (g guest) over(why string) {
 	for what, code := range map[string]int{
 		"the page":   g.req("GET", "/guest", nil, g.head).code,
 		"the link":   g.req("GET", "/guest?t="+g.key, nil, nil).code,
+		"large keys": g.req("GET", "/guest/simple", nil, g.head).code,
+		"their link": g.req("GET", "/guest/simple?t="+g.key, nil, nil).code,
 		"the status": g.press("status", object{}).code,
 		"a key":      g.press("key", object{"key": "up"}).code,
 		"playback":   g.press("media", object{"cmd": "pause"}).code,
@@ -451,7 +453,7 @@ func TestGuestCommands(t *testing.T) {
 	web("--guest-revoke", row[1]).Want(1, "", "beam: no guest link has that ID; rimokon web --guest-list shows them\n")
 	web("--guest", "--tv", "nope", "--expires", "3h", "--max-vol", "40").Want(1, "", "beam: no TV has that name; rimokon tvs lists them\n")
 
-	const usage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token]\nbeam web: error: "
+	const usage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token] [--simple]\nbeam web: error: "
 	for args, why := range map[string]string{
 		"--guest":              "--guest needs --tv, --expires and --max-vol",
 		"--guest --tv living":  "--guest needs --tv, --expires and --max-vol",
@@ -462,6 +464,7 @@ func TestGuestCommands(t *testing.T) {
 		"--guest --tv living --expires 3h --max-vol 101":   "argument --max-vol: must be 0 to 100",
 		"--guest-revoke":           "argument --guest-revoke: expected one argument",
 		"--guest-list --new-token": "--new-token ends every guest link; run it by itself",
+		"--guest-list --simple":    "--simple is for a link that's made: add it to --guest, or to rimokon web itself",
 	} {
 		web(strings.Fields(args)...).Want(2, "", usage+why+"\n")
 	}

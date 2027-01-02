@@ -155,7 +155,7 @@ func kindOf(h *heard, open map[int]bool, d description, c *Cast) string {
 	case d.fireTV:
 		return "firetv"
 	case h.webOS, open[lgPort] && (strings.Contains(maker, "lg") || strings.Contains(h.server, "webos")),
-		strings.Contains(maker, "lg electronics") && d.plays:
+		strings.Contains(maker, "lg electronics") && d.plays && !d.beforeWebOS:
 		return "lg"
 	case h.act || d.heos: // a Denon or Yamaha receiver plays too, but it's no TV
 		return "heos"

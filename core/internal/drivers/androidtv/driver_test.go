@@ -282,7 +282,7 @@ func TestStatusWithAConfigItCantSave(t *testing.T) {
 	if _, err := s.Status(bg); err != nil {
 		t.Fatal(err)
 	}
-	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	if !strings.Contains(string(b), "couldn't save the TV's address") {
 		t.Errorf("log %q", b)
 	}
@@ -322,18 +322,18 @@ func TestWakeATVThatDoesntAnswer(t *testing.T) {
 	sim.Close()
 	_, err := d.Wake(bg)
 	says(t, err, device.ErrCantDo, "the TV at "+h+" doesn't answer; it's on this machine, so there's nothing to wake over the network")
-	_, err = d.wakePacket("localhost")
+	_, err = d.wakePacket(bg, "localhost")
 	says(t, err, device.ErrCantDo, "the TV at localhost doesn't answer; it's on this machine, so there's nothing to wake over the network")
 	// (never dialled; BEAM_TEST_NO_WOL: the packet is made, and nothing is sent)
-	if msg, err := d.wakePacket("192.0.2.7"); msg != wakeNote || err != nil {
+	if msg, err := d.wakePacket(bg, "192.0.2.7"); msg != wakeNote || err != nil {
 		t.Errorf("wake packet: %q %v", msg, err)
 	}
 	t.Run("suppressed", func(t *testing.T) {
-		// BEAM_NO_DISCOVERY is set, and the TV set up is past loopback: wol sends nothing
+		// discovery is off, and the TV set up is past loopback: wol sends nothing
 		t.Setenv("BEAM_TEST_NO_WOL", "")
 		far := New(device.Config{Host: "192.0.2.7", Fields: d.fields}).(*Driver)
-		_, err := far.wakePacket("192.0.2.7")
-		says(t, err, device.ErrCantDo, "not waking the TV: BEAM_NO_DISCOVERY is set, and the wake packet would leave this machine")
+		_, err := far.wakePacket(bg, "192.0.2.7")
+		says(t, err, device.ErrCantDo, "not waking the TV: discovery is off ([discovery] disabled, or RIMOKON_NO_DISCOVERY), and that holds back wake packets too")
 	})
 	delete(d.fields, "mac")
 	_, err = d.Wake(bg)
@@ -345,7 +345,7 @@ func TestWakeATVThatDoesntAnswer(t *testing.T) {
 		t.Errorf("a remote route: %v, want route.ErrWake", err)
 	}
 	t.Setenv("ANDROIDTV_HOST", "127.0.0.9")
-	_, err = d.wakePacket("127.0.0.9")
+	_, err = d.wakePacket(bg, "127.0.0.9")
 	says(t, err, device.ErrCantDo, "the TV at 127.0.0.9 doesn't answer, and Wake-on-LAN needs its MAC address, which is only saved "+
 		"for the configured TV (ANDROIDTV_HOST points elsewhere)")
 }
@@ -438,7 +438,7 @@ func TestAFailedConnectionIsLogged(t *testing.T) {
 	t.Setenv("BEAM_LOG_DEBUG", "1")
 	set(t, sim, map[string]any{"forget_client": true})
 	d.open(bg)
-	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log"))
+	b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log"))
 	if !strings.Contains(string(b), "the connection failed") || !strings.Contains(string(b), "tls: ") {
 		t.Errorf("log %q", b)
 	}

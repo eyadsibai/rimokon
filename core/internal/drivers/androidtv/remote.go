@@ -113,40 +113,7 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypre
 		}
 	}()
 	next := func() (term.RemoteKeyEvent, error) {
-		for {
-			if err := ctx.Err(); err != nil {
-				return term.RemoteKeyEvent{}, err
-			}
-			if err := s.gone(); err != nil {
-				return term.RemoteKeyEvent{}, err
-			}
-			if len(read.Keys) == 0 {
-				var ok bool
-				select {
-				case read, ok = <-keys.C:
-					if !ok {
-						return term.RemoteKeyEvent{}, cmp.Or(keys.Err(), io.EOF)
-					}
-				case <-s.r.Done():
-				case <-ctx.Done():
-				case <-held.Deadline():
-					if err := held.Cancel(); err != nil {
-						return term.RemoteKeyEvent{}, err
-					}
-				case news := <-voice.news:
-					voice.hear(news)
-				}
-				continue
-			}
-			k := read.Keys[0]
-			read.Keys = read.Keys[1:]
-			if !enhanced {
-				return term.RemoteKeyEvent{Key: k, Phase: term.KeyLegacyTap}, nil
-			}
-			if event, ok := term.RemoteEvent(k); ok {
-				return event, nil
-			}
-		}
+		return s.nextKey(ctx, keys, held, voice, &read, enhanced)
 	}
 	for {
 		e, err := next()
@@ -206,6 +173,43 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypre
 			fmt.Fprintf(out, "\r\n%v\r\n", err)
 		case err != nil:
 			return err
+		}
+	}
+}
+
+func (s *session) nextKey(ctx context.Context, keys *term.Keys, held *term.RemoteHold, voice *voiceKey, read *term.Read, enhanced bool) (term.RemoteKeyEvent, error) {
+	for {
+		if err := ctx.Err(); err != nil {
+			return term.RemoteKeyEvent{}, err
+		}
+		if err := s.gone(); err != nil {
+			return term.RemoteKeyEvent{}, err
+		}
+		if len(read.Keys) == 0 {
+			var ok bool
+			select {
+			case *read, ok = <-keys.C:
+				if !ok {
+					return term.RemoteKeyEvent{}, cmp.Or(keys.Err(), io.EOF)
+				}
+			case <-s.r.Done():
+			case <-ctx.Done():
+			case <-held.Deadline():
+				if err := held.Cancel(); err != nil {
+					return term.RemoteKeyEvent{}, err
+				}
+			case news := <-voice.news:
+				voice.hear(news)
+			}
+			continue
+		}
+		k := read.Keys[0]
+		read.Keys = read.Keys[1:]
+		if !enhanced {
+			return term.RemoteKeyEvent{Key: k, Phase: term.KeyLegacyTap}, nil
+		}
+		if event, ok := term.RemoteEvent(k); ok {
+			return event, nil
 		}
 	}
 }

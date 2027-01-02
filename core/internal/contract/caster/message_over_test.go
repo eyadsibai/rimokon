@@ -90,6 +90,7 @@ func (tv *filmTV) goesOn() {
 func TestMessageOverAFilmLeavesAnothersVideoAlone(t *testing.T) {
 	for _, kind := range []string{"dlna", "lg", "chromecast"} {
 		t.Run(kind, func(t *testing.T) {
+			atOnce(t)
 			tv := filmOn(t, kind)
 			p := tv.showMessage()
 			tv.theirs()
@@ -115,6 +116,7 @@ func TestMessageOverAFilmInterrupted(t *testing.T) {
 	for _, kind := range []string{"dlna", "chromecast"} {
 		for _, phase := range []string{"held", "being started again"} {
 			t.Run(kind+" "+phase, func(t *testing.T) {
+				atOnce(t)
 				tv := filmOn(t, kind)
 				p := tv.showMessage()
 				message, _ := tv.on()
@@ -146,6 +148,7 @@ func TestMessageOverAFilmInterrupted(t *testing.T) {
 func TestMessageOverAFilmEndedBeforeTheTVHasIt(t *testing.T) {
 	for _, how := range []string{"Ctrl-C", "--clear"} {
 		t.Run(how, func(t *testing.T) {
+			atOnce(t)
 			tv := filmOn(t, "dlna")
 			tv.drawsMessages()
 			stopped, asked := make(chan struct{}), make(chan struct{})

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
@@ -32,6 +33,10 @@ func ExactVolume(ctx context.Context) context.Context {
 	return context.WithValue(ctx, exactVolumeKey{}, true)
 }
 
+// MustBeExact says whether a change is one of those. A driver that knows that its output has no such level refuses it
+// before it sends anything.
+func MustBeExact(ctx context.Context) bool { return ctx.Value(exactVolumeKey{}) != nil }
+
 // ChangeVolumeByKeys is ChangeVolume for an output with only volume keys. While a limit is in
 // force, it goes up one press at a time with keys, and never through send: reached is then the
 // level it got to, and 0 when send was called.
@@ -42,8 +47,10 @@ func (target AudioTarget) ChangeVolumeByKeys(ctx context.Context, change VolumeC
 			return err
 		})
 	}
-	if ctx.Value(exactVolumeKey{}) != nil {
-		raise = nil
+	if MustBeExact(ctx) {
+		raise = func(context.Context) error {
+			return volumePolicyError("a volume limit is on, and the volume keys may not stop exactly there")
+		}
 	}
 	err = target.changeVolume(ctx, change, 0, read, raise, send, true)
 	return reached, err
@@ -51,12 +58,32 @@ func (target AudioTarget) ChangeVolumeByKeys(ctx context.Context, change VolumeC
 
 const fixedSteps = "the volume limit works only with equal, constant steps"
 
+// finishWithin is how long a measurement may still take once its remote is closed: two presses, with the time that an
+// audio system over HDMI-CEC has to say its level after each.
+var finishWithin = 5 * time.Second
+
+// measure is how far one press goes. Once it has begun, closing the remote doesn't stop it halfway, which would leave
+// the volume a step lower than it was.
+func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start, limit int) (int, error) {
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	whole, stop := context.WithCancel(context.WithoutCancel(ctx))
+	defer stop()
+	defer context.AfterFunc(ctx, func() { time.AfterFunc(finishWithin, stop) })()
+	step, err := target.downAndBack(whole, keys, start, limit)
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	return step, err
+}
+
 // Learn with DOWN. A report of zero may be a clipped step, so even the
 // return would be a guess. Never remember a step across connections.
-func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start int) (int, error) {
+func (target AudioTarget) downAndBack(ctx context.Context, keys VolumeKeys, start, limit int) (int, error) {
 	const floor = "at zero the size of a volume step is unknown; set a level once by hand or remove the limit for this device"
 	if start == 0 {
-		return 0, volumePolicyError(floor + "; " + fixedSteps)
+		return 0, underLimit(limit, floor+"; "+fixedSteps)
 	}
 	lower, err := keys.VolumeKey(ctx, start, false)
 	if ctx.Err() != nil {
@@ -66,10 +93,10 @@ func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start in
 		return 0, err
 	}
 	if !lower.Known || lower.Level < 0 || lower.Level >= start {
-		return 0, volumePolicyError("volume down was pressed, but no lower level was reported in time, so no up key was sent; " + fixedSteps)
+		return 0, underLimit(limit, "volume down was pressed, but no lower level was reported in time, so no up key was sent; "+fixedSteps)
 	}
 	if lower.Level == 0 {
-		return 0, volumePolicyError(floor + "; " + fixedSteps)
+		return 0, underLimit(limit, floor+"; "+fixedSteps)
 	}
 
 	// The return is one measured step to the old level. It needs its
@@ -79,15 +106,18 @@ func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start in
 	if err != nil {
 		return 0, err
 	}
+	if active {
+		limit = cap
+	}
 	if active && start > cap {
-		return 0, volumePolicyError(fmt.Sprintf("volume limit is %d right now; leaving the volume at %d instead of returning to %d", cap, lower.Level, start))
+		return 0, underLimit(cap, fmt.Sprintf("leaving the volume at %d instead of returning to %d", lower.Level, start))
 	}
 	back, err := keys.VolumeKey(ctx, lower.Level, true)
 	if ctx.Err() != nil {
 		return 0, ctx.Err()
 	}
 	if err != nil || !back.Known || back.Level == lower.Level {
-		return 0, Wrap(ErrCantDo, fmt.Sprintf("couldn't confirm the return to %d after turning down to %d; no more keys sent; %s", start, lower.Level, fixedSteps), errors.Join(ErrVolumePolicy, err))
+		return 0, Wrap(ErrCantDo, withLimit(limit, fmt.Sprintf("couldn't confirm the return to %d after turning down to %d; no more keys sent; %s", start, lower.Level, fixedSteps)), errors.Join(ErrVolumePolicy, err))
 	}
 	step := start - lower.Level
 	if back.Level > start {
@@ -98,18 +128,25 @@ func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start in
 			return 0, ctx.Err()
 		}
 		if err != nil || !quieter.Known || quieter.Level > start {
-			return 0, volumePolicyError(fmt.Sprintf("the return went above %d and a down key could not be confirmed; check the volume by hand; %s", start, fixedSteps))
+			return 0, underLimit(limit, fmt.Sprintf("the return went above %d and a down key could not be confirmed; check the volume by hand; %s", start, fixedSteps))
 		}
-		return 0, volumePolicyError(fmt.Sprintf("the return went above %d; turned back down to %d and stopped because %s", start, quieter.Level, fixedSteps))
+		return 0, underLimit(limit, fmt.Sprintf("the return went above %d; turned back down to %d and stopped because %s", start, quieter.Level, fixedSteps))
 	}
 	if back.Level != start {
-		return 0, stepChanged(lower.Level, back.Level, step)
+		return 0, underLimit(limit, stepChanged(lower.Level, back.Level, step))
 	}
 	return step, nil
 }
 
-func stepChanged(from, to, step int) error {
-	return volumePolicyError(fmt.Sprintf("one volume press went from %d to %d instead of up by %d; stopped because %s", from, to, step, fixedSteps))
+func stepChanged(from, to, step int) string {
+	return fmt.Sprintf("one volume press went from %d to %d instead of up by %d; stopped because %s", from, to, step, fixedSteps)
+}
+
+// underLimit is a refusal that says the limit that it's for.
+func underLimit(limit int, why string) error { return volumePolicyError(withLimit(limit, why)) }
+
+func withLimit(limit int, why string) string {
+	return fmt.Sprintf("volume limit is %d right now; %s", limit, why)
 }
 
 // raise checks the receiver again inside the settings lock. Only an output
@@ -130,7 +167,7 @@ func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys V
 	if level >= cap || change.Step == 0 && to > cap {
 		return level, capRefusal(cap)
 	}
-	step, err := target.measure(ctx, keys, level)
+	step, err := target.measure(ctx, keys, level, cap)
 	if err != nil {
 		return level, err
 	}
@@ -170,9 +207,9 @@ func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys V
 			return level, err
 		}
 		if !vol.Known {
-			why := "volume up was pressed, but no louder level was reported in time, so it isn't pressed again"
+			const why = "volume up was pressed, but no louder level was reported in time, so it isn't pressed again"
 			if active {
-				why += "; " + fixedSteps
+				return level, underLimit(cap, why+"; "+fixedSteps)
 			}
 			return level, volumePolicyError(why)
 		}
@@ -180,7 +217,11 @@ func (target AudioTarget) raise(ctx context.Context, change VolumeChange, keys V
 			return level, nil
 		}
 		if moved := vol.Level - level; moved < step-slack || moved > step+slack {
-			return vol.Level, stepChanged(level, vol.Level, step)
+			why := stepChanged(level, vol.Level, step)
+			if active {
+				return vol.Level, underLimit(cap, why)
+			}
+			return vol.Level, volumePolicyError(why)
 		}
 		level = vol.Level
 	}

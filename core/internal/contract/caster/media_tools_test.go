@@ -32,6 +32,7 @@ type mediaPlan struct {
 		Pace   int      `json:"pace"`   // milliseconds between its 4 KB parts, as a conversion that runs in real time; 0 for all at once
 	} `json:"stream"`
 	Subs    string   `json:"subs"`
+	Cover   string   `json:"cover"` // the JPEG that it makes of a song's picture; "" when it can't
 	Hold    []string `json:"hold"`
 	NoPulse bool     `json:"no_pulse"` // an ffmpeg built without PulseAudio input
 }
@@ -131,6 +132,10 @@ func runMediaTool(dir, name string, args []string, stdin io.Reader, stdout io.Wr
 					return fmt.Errorf("the encoder said no")
 				}
 			}
+			if i := slices.Index(args, "-i"); i >= 0 && args[i+1] == "pipe:0" { // what a Mac plays goes through
+				_, err := io.Copy(stdout, stdin)
+				return err
+			}
 			n := streamBytes
 			if plan.Stream.Bytes != nil {
 				n = *plan.Stream.Bytes
@@ -152,6 +157,11 @@ func runMediaTool(dir, name string, args []string, stdin io.Reader, stdout io.Wr
 			if i < 0 || i+1 >= len(args) || !slices.Contains(plan.Encoders, args[i+1]) {
 				return fmt.Errorf("no such encoder here")
 			}
+		case filepath.Base(last) == "cover.jpg":
+			if plan.Cover == "" {
+				return fmt.Errorf("no picture")
+			}
+			return os.WriteFile(last, []byte(plan.Cover), 0o600)
 		default:
 			if plan.Subs == "" {
 				return fmt.Errorf("no subtitles")

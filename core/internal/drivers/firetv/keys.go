@@ -241,10 +241,10 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if !errors.Is(err, device.ErrUnreachable) || errors.Is(err, adb.ErrOff) || ctx.Err() != nil {
 		return "", err
 	}
-	return d.wakePacket(err)
+	return d.wakePacket(ctx, err)
 }
 
-func (d *Driver) wakePacket(silent error) (string, error) {
+func (d *Driver) wakePacket(ctx context.Context, silent error) (string, error) {
 	mac := validMAC(d.cfg.Field("mac"))
 	host := d.cfg.Host
 	switch {
@@ -253,7 +253,7 @@ func (d *Driver) wakePacket(silent error) (string, error) {
 	case route.Remote(host):
 		return "", route.ErrWake
 	}
-	if err := wol.Send(mac, host); err != nil {
+	if err := wol.Send(ctx, mac, host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, "couldn't send the Fire TV a wake packet", err)
 	}
 	return "the Fire TV doesn't answer; sent it a wake packet (a TV set may turn on by that, a stick doesn't)", nil

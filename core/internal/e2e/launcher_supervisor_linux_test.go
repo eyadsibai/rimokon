@@ -75,7 +75,7 @@ exit "$PROBE_EXIT"
 			witness := filepath.Join(root, "probe")
 			cmd := exec.Command(self, "-test.run=^TestNativeE2ERunnerReapsDescendantsOnOuterDeath$", "-test.v")
 			cmd.Env = []string{
-				"HOME=" + root, "TMPDIR=" + root, "PATH=" + tools, "BEAM_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0",
+				"HOME=" + root, "TMPDIR=" + root, "PATH=" + tools, "RIMOKON_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0",
 				"GITHUB_ACTIONS=" + tc.hosted, "RIMOKON_CONTRACT_STRICT=" + tc.strict, "RIMOKON_TEST_OWN_NETWORK=" + tc.own,
 				"LC_ALL=POSIX", "PROBE_WITNESS=" + witness, "PROBE_DIAGNOSTIC=" + tc.diagnostic, "PROBE_EXIT=" + tc.probeExit,
 			}

@@ -37,6 +37,7 @@ func (f *fixture) showMessage() *contract.Process {
 func TestMessageOverFilm(t *testing.T) {
 	for _, which := range []string{"resume", "failed resume", "stopped meanwhile", "already paused"} {
 		t.Run(which, func(t *testing.T) {
+			atOnce(t)
 			f := newFixture(t)
 			film := f.video("film.mp4", nil, nil)
 			f.play(film)
@@ -199,6 +200,7 @@ func TestMessageOverAFilmOnACastTVThatsOff(t *testing.T) {
 func TestMessageOverAFilmLeavesACastTVOff(t *testing.T) {
 	for _, paused := range []bool{false, true} {
 		t.Run(map[bool]string{false: "playing", true: "already paused"}[paused], func(t *testing.T) {
+			atOnce(t)
 			f, tv := newCastFixture(t)
 			film := f.video("film.mp4", nil, nil)
 			f.play(film)

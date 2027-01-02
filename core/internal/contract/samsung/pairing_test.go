@@ -496,6 +496,30 @@ func TestLog_NothingSecretIsLogged(t *testing.T) {
 	}
 }
 
+// Any program on this computer can read another's command line, so what Rimokon starts doesn't have the TV's token on its own.
+func TestTheTokenIsOnNoCommandLine(t *testing.T) {
+	const secret = "31415926"
+	h := newTV(t)
+	h.ConfigTOML("default = 'living'\n[tv.living]\nsdb = true\nmac = '" + mac + "'\nkind = 'samsung'\nhost = '" + h.host + "'\n")
+	h.Stub("sdb", "echo 'apps count: 0'")
+	h.Home = h.NotingStarts()
+	h.sim.Set(to{"forget": true, "next_token": secret})
+	h.Beam("pair").Want(0, prompt+"paired.\n", "")
+	h.wantFile(token("living"), secret)
+	for _, args := range [][]string{{"status"}, {"vol", "20"}, {"key", "up"}, {"app", "netflix"}, {"apps", "--all"}, {"doctor"}, {"off"}} {
+		h.Beam(args...)
+	}
+	starts := h.Starts()
+	if !slices.ContainsFunc(starts, func(l string) bool { return strings.HasPrefix(l, "sdb ") }) {
+		t.Errorf("sdb wasn't started: %q", starts)
+	}
+	for _, line := range starts {
+		if strings.Contains(line, secret) {
+			t.Errorf("the token is on a command line: %s", line)
+		}
+	}
+}
+
 // A TV that repeats the token it was sent, anywhere it can: neither stdout, stderr nor the log
 // has it, saved or not, from any command, whichever beam does it.
 

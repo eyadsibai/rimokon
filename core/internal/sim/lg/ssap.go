@@ -199,7 +199,7 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 			ws.SendJSON(failure(id, "401 insufficient permissions (not registered)"))
 			return true
 		}
-		if kind == "request" && uri == foregroundApp {
+		if kind == "request" && (uri == foregroundApp || uri == mediaInfo) {
 			s.mu.Lock()
 			delay := s.more.foregroundDelay
 			s.mu.Unlock()
@@ -349,6 +349,13 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	if s.more.errors.Has(uri) {
 		return fail(s.more.errors.Get(uri).(string))
 	}
+	if said := py.AsObject(s.more.answers.Get(uri)); said != nil {
+		var kv []any
+		for _, k := range said.Keys {
+			kv = append(kv, k, said.Get(k))
+		}
+		return ok(kv...)
+	}
 	if time.Now().Before(s.audioReadyAt) {
 		switch uri {
 		case "ssap://audio/setVolume", "ssap://audio/volumeUp", "ssap://audio/volumeDown":
@@ -363,6 +370,10 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	switch uri {
 	case getVolume, getStatus, getSoundOutput, powerState:
 		return ok(s.says(uri)...)
+	case mediaInfo:
+		if says := s.saysPlaying(); says != nil {
+			return ok(says...)
+		}
 	case foregroundApp:
 		ok(s.says(uri)...)
 		if seen := s.more.leaveOnceSeen; seen[0] != "" && seen[0] == s.st.App { // the viewer switches
@@ -586,7 +597,9 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		return ok("socketPath", "ws"+strings.TrimPrefix(s.url(s.pointer), "http"))
 	}
 	if strings.HasPrefix(uri, "ssap://media.controls/") {
-		s.st.Media = append(s.st.Media, uri[strings.LastIndexByte(uri, '/')+1:])
+		action := uri[strings.LastIndexByte(uri, '/')+1:]
+		s.st.Media = append(s.st.Media, action)
+		s.mediaKey(action)
 		return ok()
 	}
 	return fail("404 no such service or method")
@@ -729,6 +742,8 @@ func (s *Sim) says(uri string) []any {
 		"activeStatus", true, "adjustVolume", true, "maxVolume", 100, "muteStatus", s.st.Muted,
 		"volume", s.st.Volume, "mode", "normal", "soundOutput", s.st.SoundOutput)}
 	switch {
+	case uri == mediaInfo:
+		return s.saysPlaying()
 	case strings.HasSuffix(uri, "getForegroundAppInfo"):
 		app := s.st.App
 		if s.st.Power == activeStandby { // a real LG in Quick Start+'s standby has none on screen (#628)
@@ -736,7 +751,7 @@ func (s *Sim) says(uri string) []any {
 		}
 		return []any{"appId", app, "processId", "", "windowId", ""}
 	case strings.HasSuffix(uri, "getPowerState"):
-		return []any{"state", s.st.Power}
+		return []any{"state", s.powerSaid()}
 	case strings.HasSuffix(uri, "registerRemoteKeyboard"):
 		n := len([]rune(s.st.Text))
 		return []any{"currentWidget", simkit.Dict("focus", s.st.Keyboard, "contentType", "text", "cursorPosition", n,
@@ -836,6 +851,7 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 // press does what a button does, whoever pressed it (s.mu held).
 func (s *Sim) press(name string) {
 	s.pressedInYouTube(name)
+	s.pressedOnQuestion(name)
 	if g := s.onLetterGrid(); g != nil {
 		g.press(name)
 	}

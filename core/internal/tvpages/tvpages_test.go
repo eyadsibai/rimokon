@@ -1,6 +1,7 @@
 package tvpages
 
 import (
+	"html"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -233,6 +234,90 @@ func TestTheTablesSayTheSame(t *testing.T) {
 	for _, r := range rows {
 		if found["site"+r.name] != 1 || found["readme"+r.name] != 1 {
 			t.Errorf("%q is in the website's table %d times and in the README's %d", r.name, found["site"+r.name], found["readme"+r.name])
+		}
+	}
+}
+
+// ways are the ways to control a TV that both front pages compare, and wayRows what they compare them by.
+var (
+	ways    = []string{"A remote for one device", "An app on the TV", "Rimokon"}
+	wayRows = []string{"TVs and speakers", "What goes on the TV", "Beyond the remote", "Where you use it", "What you install"}
+)
+
+// untagged is a piece of the website as people read it.
+func untagged(s string) string {
+	return html.UnescapeString(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(s, ""))
+}
+
+// unmarked is a piece of the README as the website writes it: no marks, no links, and curly apostrophes.
+func unmarked(s string) string {
+	s = regexp.MustCompile(`\[([^]]+)\]\([^)]+\)`).ReplaceAllString(s, "$1")
+	return strings.NewReplacer("**", "", "`", "", "'", "’").Replace(s)
+}
+
+// waysOnTheSite is the home page's table of the ways to control a TV: its head, then its rows. On a phone the
+// head is hidden, so each answer has to carry the name of its way.
+func waysOnTheSite(t *testing.T) [][]string {
+	t.Helper()
+	table := regexp.MustCompile(`(?s)<table class="ways"[^>]*>.*?</table>`).FindString(read(t, "site/index.html"))
+	var all [][]string
+	for _, row := range regexp.MustCompile(`(?s)<tr>.*?</tr>`).FindAllString(table, -1) {
+		var cells []string
+		for i, c := range regexp.MustCompile(`(?s)<t[hd]([^>]*)>(.*?)</t[hd]>`).FindAllStringSubmatch(row, -1) {
+			cells = append(cells, untagged(c[2]))
+			if len(all) > 0 && i > 0 && i <= len(ways) && c[1] != ` data-way="`+ways[i-1]+`"` {
+				t.Errorf("the website: on a phone, %q has no %q above it: %q", cells[i], ways[i-1], c[1])
+			}
+		}
+		all = append(all, cells)
+	}
+	return all
+}
+
+// waysInTheReadme is the README's table of them, as the home page writes it.
+func waysInTheReadme(t *testing.T) [][]string {
+	t.Helper()
+	var all [][]string
+	for _, line := range strings.Split(read(t, "README.md"), "\n") {
+		if len(all) == 0 && !strings.HasPrefix(line, "| | "+ways[0]+" |") {
+			continue
+		}
+		if !strings.HasPrefix(line, "|") {
+			break
+		}
+		if strings.HasPrefix(line, "|---") {
+			continue
+		}
+		var cells []string
+		for _, c := range strings.Split(strings.Trim(line, "|"), "|") {
+			cells = append(cells, strings.TrimSpace(unmarked(c)))
+		}
+		all = append(all, cells)
+	}
+	return all
+}
+
+// Both front pages compare the ways to control a TV, and with the same words.
+func TestTheWaysAreComparedAlike(t *testing.T) {
+	site, readme := waysOnTheSite(t), waysInTheReadme(t)
+	for where, table := range map[string][][]string{"the website": site, "the README": readme} {
+		if len(table) != 1+len(wayRows) {
+			t.Errorf("%s compares the ways in %d rows, want %d", where, max(0, len(table)-1), len(wayRows))
+			continue
+		}
+		if want := append([]string{""}, ways...); !slices.Equal(table[0], want) {
+			t.Errorf("%s compares %q, want %q", where, table[0], want)
+		}
+		for i, name := range wayRows {
+			row := table[1+i]
+			if len(row) != 1+len(ways) || row[0] != name || slices.Contains(row, "") {
+				t.Errorf("%s: row %d is %q, want %q and %d answers", where, 1+i, row, name, len(ways))
+			}
+		}
+	}
+	for i := range min(len(site), len(readme)) {
+		if !slices.Equal(site[i], readme[i]) {
+			t.Errorf("the website says\n\t%q\nand the README\n\t%q", site[i], readme[i])
 		}
 	}
 }

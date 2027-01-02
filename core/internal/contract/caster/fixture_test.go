@@ -28,6 +28,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -43,7 +45,7 @@ var idle = object{"state": "idle", "message": "", "index": -1, "title": "", "que
 func TestMain(m *testing.M) {
 	contract.Main(m, contract.Programs{
 		"ffprobe": mediaTool("ffprobe"), "ffmpeg": mediaTool("ffmpeg"), "yt-dlp": mediaTool("yt-dlp"),
-		"old-caster": oldCaster,
+		"old-caster": oldCaster, "pactl": pactl.Main,
 	})
 }
 
@@ -60,6 +62,20 @@ type fixture struct {
 
 type tvConfig struct{ name, kind, host string }
 
+// atOnce has a test, or a case of one, run beside the others that say so: what it waits for is a time of the
+// caster's or of a TV's, and it takes little of the computer meanwhile. With one address they would only wait
+// for each other's turn, so there they go one after another.
+func atOnce(t *testing.T) {
+	t.Helper()
+	if !contract.OneLoopback() {
+		t.Parallel()
+	}
+}
+
+// quickLoad is a real LG's load in a third of a second, all its phases in it: for a video that only has to
+// play before what a test is about.
+var quickLoad = lg.RealLoad().Scaled(0.05)
+
 func bareFixture(t *testing.T) *fixture {
 	t.Helper()
 	port := reserveCasterPort(t)
@@ -67,14 +83,30 @@ func bareFixture(t *testing.T) *fixture {
 	f := &fixture{Home: h, t: t, port: port, tvs: map[string]*dlnasim.Sim{}}
 	f.installMediaTools()
 	must(t, os.MkdirAll(f.Path("tv-hosts"), 0o700))
-	// Calls the daemon makes for TV addressing, wake and app playback. The public
-	// command itself is always the installed executable (Home.Beam or Home.Run("cast")).
-	f.Home = f.Home.With("BEAM_SELF=" + f.Path("bin/beam"))
-	f.Stub("beam", `printf '%s|%s\n' "${BEAM_TV-}" "$*" >> "$HOME/beam-runs"
+	// What the service runs rimokon for (a TV's address, a wake, an app to open) is written down here, by a
+	// stand-in on the PATH. The commands themselves are always the real program (Beam, Run).
+	f.Stub("rimokon", `printf '%s|%s\n' "${BEAM_TV-}" "$*" >> "$HOME/beam-runs"
 if [ "$*" = "tv host" ]; then cat "$HOME/tv-hosts/${BEAM_TV:-current}" 2>/dev/null; exit; fi
 [ "$*" != "tv youtube --stdin" ] || cat >> "$HOME/beam-runs"
 [ ! -e "$HOME/beam-exit" ] || exit "$(cat "$HOME/beam-exit")"`)
 	return f
+}
+
+// runsItself has the service run Rimokon's own commands, not the stand-in for them.
+func (f *fixture) runsItself() { must(f.t, os.Remove(f.Path("bin/rimokon"))) }
+
+// Run is Home.Run, where rimokon is always the program itself, not the service's stand-in for it.
+func (f *fixture) Run(name string, args ...string) *contract.Result {
+	f.t.Helper()
+	return f.Program(name, args...).Wait()
+}
+
+func (f *fixture) Program(name string, args ...string) *contract.Process {
+	f.t.Helper()
+	if name == "rimokon" {
+		name = "../install/bin/rimokon"
+	}
+	return f.Home.Program(name, args...)
 }
 
 func newFixture(t *testing.T, names ...string) *fixture {
@@ -285,13 +317,13 @@ func (f *fixture) ok(args ...string) { f.t.Helper(); f.cast(args...).Did("", "")
 
 func (f *fixture) fails(err string, args ...string) {
 	f.t.Helper()
-	f.cast(args...).Want(1, "", "cast: "+err+"\n")
+	f.cast(args...).Want(1, "", "rimokon: "+err+"\n")
 }
 
 // mistaken is a command that is itself the mistake, which has an exit code of its own.
 func (f *fixture) mistaken(err string, args ...string) {
 	f.t.Helper()
-	f.cast(args...).Want(2, "", "cast: "+err+"\n")
+	f.cast(args...).Want(2, "", "rimokon: "+err+"\n")
 }
 
 func (f *fixture) status() object {
@@ -442,7 +474,7 @@ func (f *fixture) upgraded() {
 	must(f.t, err)
 	// Home's normal executable may be a hardlink to the common artifact. Replace
 	// only this private installation; never write through that hardlink.
-	f.File("install/bin/beam.new", string(data)+"\n# upgraded\n", 0o755)
+	f.File("install/bin/rimokon.new", string(data)+"\n# upgraded\n", 0o755)
 	must(f.t, os.Rename(path+".new", path))
 }
 

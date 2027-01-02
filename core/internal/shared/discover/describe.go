@@ -2,6 +2,7 @@ package discover
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -138,6 +139,7 @@ type description struct {
 	name, maker, model string
 	plays              bool // it has AVTransport: a video can be cast to it
 	heos, musicCast    bool
+	beforeWebOS        bool // as the player of an LG without webOS describes itself
 	roku               bool // verified ECP at the answering address
 	fireTV             bool // by DIAL's description, or an Android device of which nothing but its ADB debugging is known
 }
@@ -148,6 +150,13 @@ var (
 	yamahaControl = lazy.Pattern(`<yamaha:X_yxcControlURL>\s*/YamahaExtendedControl/v1/?\s*</yamaha:X_yxcControlURL>`)
 )
 
+// oldLG is how the player of an LG from before webOS describes itself: "LG NetCast 4.0 DMRplus" in 2013 and 2014,
+// "UPnP Media Renderer 1.0" in 2011 and 2012. With webOS it's "LG WebOSTV DMRplus", whatever the TV is called.
+// (Where that's from: TestRecognised_AnLGFromBeforeWebOS in contract/discover.)
+func oldLG(about string) bool {
+	return strings.Contains(py.Lower(about), "netcast") || about == "UPnP Media Renderer 1.0"
+}
+
 // describe reads a UPnP device description.
 func describe(body []byte) description {
 	xml := py.DecodeIgnore(body)
@@ -156,15 +165,13 @@ func describe(body []byte) description {
 	if name == "" {
 		name = tag(xml, "friendlyName")
 	}
-	model := tag(xml, "modelName")
-	if model == "" {
-		model = tag(xml, "modelDescription")
-	}
+	about := tag(xml, "modelDescription")
 	return description{
 		name:  bracketed.ReplaceAllString(name, "$1 "), // "[LG] webOS TV OLED83" is "LG webOS TV OLED83"
-		maker: tag(xml, "manufacturer"), model: model,
+		maker: tag(xml, "manufacturer"), model: cmp.Or(tag(xml, "modelName"), about),
 		plays: strings.Contains(xml, "AVTransport"),
 		heos:  strings.Contains(xml, "urn:schemas-denon-com:device:ACT-Denon:1"), musicCast: yamahaControl.MatchString(xml),
+		beforeWebOS: oldLG(about),
 	}
 }
 

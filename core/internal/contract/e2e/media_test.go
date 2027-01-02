@@ -155,7 +155,7 @@ func webRequest(t *testing.T, port int, method, path, token string, body any) (i
 	must(t, err)
 	request.Header.Set("Origin", extensionOrigin)
 	if token != "" {
-		request.Header.Set("X-Beam-Token", token)
+		request.Header.Set("X-Rimokon-Token", token)
 	}
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")

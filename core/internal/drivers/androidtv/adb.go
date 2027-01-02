@@ -113,10 +113,13 @@ type adbOut struct {
 	ok             bool // it exited 0
 }
 
-// both is stdout then stderr, as text.
+// both is stdout then stderr, as text, without the lines on adb's own server.
 func (o adbOut) both() string {
-	return textfmt.DecodeReplace(o.stdout) + textfmt.DecodeReplace(o.stderr)
+	return textfmt.DecodeReplace(o.stdout) + serverStarts.ReplaceAllString(textfmt.DecodeReplace(o.stderr), "")
 }
+
+// serverStarts is what adb says on stderr as it starts its server, whatever came of what it was asked.
+var serverStarts = lazy.Pattern(`(?m)^\* daemon .*\n?`)
 
 // runAdb runs adb with these arguments: what it said, or why it couldn't run or finish.
 func runAdb(ctx context.Context, timeout time.Duration, argv ...string) (adbOut, error) {
@@ -149,7 +152,7 @@ func runAdbWith(ctx context.Context, timeout time.Duration, input string, argv .
 	var exit *exec.ExitError
 	switch {
 	case tctx.Err() != nil:
-		rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: adb didn't finish in time", "")
+		rimokonlog.LogSafe("rimokon", "DEBUG", "androidtv: adb didn't finish in time", "")
 		return adbOut{}, errAdbGone(fmt.Sprintf("adb didn't finish within %ss (is the TV on, and network debugging still on?)",
 			strconv.FormatFloat(timeout.Seconds(), 'g', 6, 64)))
 	case out.over || errs.over: // not the start of a screenshot, taken for all of it
@@ -157,7 +160,7 @@ func runAdbWith(ctx context.Context, timeout time.Duration, input string, argv .
 	case err == nil || errors.Is(err, exec.ErrWaitDelay):
 		return adbOut{out.buf.Bytes(), errs.buf.Bytes(), true}, nil
 	case errors.As(err, &exit):
-		rimokonlog.LogSafe("beam-core", "DEBUG", fmt.Sprintf("androidtv: adb exited %d", exit.ExitCode()), "")
+		rimokonlog.LogSafe("rimokon", "DEBUG", fmt.Sprintf("androidtv: adb exited %d", exit.ExitCode()), "")
 		return adbOut{out.buf.Bytes(), errs.buf.Bytes(), false}, nil
 	}
 	return adbOut{}, errAdbMissing(fmt.Sprintf("can't run adb (%s). %s", osText(err), adbInstallHint()))
@@ -368,7 +371,11 @@ func (t *adbTV) Bytes(ctx context.Context, line string) ([]byte, error) {
 	return o.stdout, err
 }
 
-// adbPair pairs with Android 11+ wireless debugging, by the code the TV shows.
+// adbAsks is adb's question for the pairing code. Its answer follows on the same line.
+const adbAsks = "Enter pairing code: "
+
+// adbPair pairs with Android 11+ wireless debugging, by the code the TV shows. adb gets the code on its stdin, as it asks
+// for one that isn't among its arguments: any program here can read those.
 func adbPair(ctx context.Context, host string, port int, code string) (ok bool, msg string, err error) {
 	code = textfmt.Strip(code)
 	if len([]rune(code)) != 6 || !textfmt.IsDigits(code) {
@@ -377,11 +384,11 @@ func adbPair(ctx context.Context, host string, port int, code string) (ok bool, 
 	if err := checkAdbHost(host); err != nil {
 		return false, "", err
 	}
-	o, err := runAdb(ctx, adbPairWait, "pair", host+":"+strconv.Itoa(port), code)
+	o, err := runAdbWith(ctx, adbPairWait, code+"\n", "pair", host+":"+strconv.Itoa(port))
 	if err != nil {
 		return false, "", err
 	}
-	ok, msg = parsePair(o.both())
+	ok, msg = parsePair(strings.TrimPrefix(o.both(), adbAsks))
 	return ok, msg, nil
 }
 
@@ -433,8 +440,8 @@ func (t *adbTV) launch(ctx context.Context, pkg string) error {
 
 var noMediaCommandRe = lazy.Pattern(`(?i)error|unknown|can't find|no shell command`)
 
-// mediaKeys sends a media key (fast-forward or rewind) to the app that plays (its media session), not the
-// screen's focus, this many times.
+// mediaKeys sends a media key (fast-forward, rewind, play or pause) to the app that plays (its media session), not
+// the screen's focus, this many times.
 func (t *adbTV) mediaKeys(ctx context.Context, key string, times int) error {
 	for range times {
 		out, errs, err := t.Shell(ctx, androidshell.Line("cmd", "media_session", "dispatch", key))
@@ -444,7 +451,7 @@ func (t *adbTV) mediaKeys(ctx context.Context, key string, times int) error {
 		// Android 9 has no media_session command: "No shell command implementation.", status 0
 		if noMediaCommandRe.MatchString(out + "\n" + errs) {
 			_, _, err = t.Shell(ctx, androidshell.Line("input", "keyevent",
-				map[string]string{"fast-forward": "KEYCODE_MEDIA_FAST_FORWARD", "rewind": "KEYCODE_MEDIA_REWIND"}[key]))
+				"KEYCODE_MEDIA_"+strings.ToUpper(strings.ReplaceAll(key, "-", "_"))))
 		}
 		if err != nil {
 			return err

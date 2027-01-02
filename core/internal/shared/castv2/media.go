@@ -159,17 +159,34 @@ func (c *Conn) sessionRequest(ctx context.Context, transport string, p Payload) 
 
 // Video is something for the Default Media Receiver to play: a link it fetches, its type,
 // and, if there are any, its title (shown on screen), the WebVTT subtitles' link and the
-// second to start at.
+// second to start at. Of a song also who it's by, its album and its picture's link.
 type Video struct {
 	URL, Mime, Title, Subtitles string
+	Artist, Album, Cover        string
 	Start                       float64
 	Live                        bool
 }
 
+// What a receiver is told a video is: nothing special, or a song
+// (https://developers.google.com/cast/docs/media/messages#MediaInformation)
+const generic, musicTrack = 0, 3
+
 func loadPayload(v Video) Payload {
 	metadata := Payload{}
 	if v.Title != "" {
-		metadata = Payload{"title": v.Title, "metadataType": 0}
+		metadata = Payload{"title": v.Title, "metadataType": generic}
+	}
+	if v.Artist+v.Album+v.Cover != "" {
+		metadata["metadataType"] = musicTrack
+	}
+	if v.Artist != "" {
+		metadata["artist"] = v.Artist
+	}
+	if v.Album != "" {
+		metadata["albumName"] = v.Album
+	}
+	if v.Cover != "" {
+		metadata["images"] = []any{Payload{"url": v.Cover}}
 	}
 	media := Payload{"contentId": v.URL, "contentType": v.Mime, "streamType": "BUFFERED", "metadata": metadata}
 	if v.Live {

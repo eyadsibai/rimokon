@@ -126,3 +126,29 @@ func TestRecognised_ByOneThingAlone(t *testing.T) {
 		dev("192.0.2.17", "heos", "The renderer", "Denon", ""),
 	})
 }
+
+// An LG from before webOS can be cast to, and has nothing that Rimokon could pair with. Its player says
+// so whatever the TV is called. The texts are those of real sets:
+//   - 2013, NetCast 4.0, a 47LA620V: https://forum.serviio.org/viewtopic.php?f=12&t=13444. Its SERVER line is that of
+//     another set of 2013: https://github.com/viniciusdsandrade/lan-remote-mac/blob/HEAD/PROTOCOLO.md
+//   - 2012, a 32LM620S: https://www.universalmediaserver.com/forum/viewtopic.php?t=5808
+//   - 2011, a 60PZ575S: https://forum.serviio.org/viewtopic.php?t=5510
+//   - webOS, with a name of its owner: https://github.com/jellyfin/jellyfin/issues/9917
+func TestRecognised_AnLGFromBeforeWebOS(t *testing.T) {
+	h := newHome(t)
+	lg := func(ip, name, maker, model, about string, more ...func(*contract.Device)) contract.Device {
+		return upnp(ip, renderer, page(describe(name, maker, model, "<modelDescription>"+about+"</modelDescription>", "AVTransport", "RenderingControl")), more...)
+	}
+	got, _ := h.discover(
+		lg("192.0.2.9", "[TV][LG]47LA620V-ZA", "LG Electronics.", "LG TV", "LG NetCast 4.0 DMRplus", server("Linux/i686 UPnP/1.0 DLNADOC/1.50 Platinum/1.0.3.0")),
+		lg("192.0.2.10", "[TV]32LM620S-ZE", "LG Electronics", "LG TV", "UPnP Media Renderer 1.0"),
+		lg("192.0.2.11", "60PZ575S-ZB", "LG Electronics", "MediaRenderer", "UPnP Media Renderer 1.0"),
+		// webOS in a bad moment: it answers neither LG's own search nor at its remote's port
+		lg("192.0.2.12", "LG dorm", "LG Electronics.", "LG TV", "LG WebOSTV DMRplus"))
+	want(t, got, []found{
+		dev("192.0.2.12", "lg", "LG dorm", "LG Electronics.", "LG TV", control),
+		dev("192.0.2.9", "dlna", "TV [LG]47LA620V-ZA", "LG Electronics.", "LG TV"),
+		dev("192.0.2.10", "dlna", "TV 32LM620S-ZE", "LG Electronics", "LG TV"),
+		dev("192.0.2.11", "dlna", "60PZ575S-ZB", "LG Electronics", "MediaRenderer"),
+	})
+}

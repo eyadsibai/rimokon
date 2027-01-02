@@ -45,7 +45,7 @@ func sleepHome(t *testing.T, conf string) (home string, run func(args ...string)
 
 func rewrite(t *testing.T, home, conf string) {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(home, "config", "beam", "config.toml"), []byte(conf), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, "config", "rimokon", "config.toml"), []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -101,7 +101,7 @@ func TestSleepOffWithSettingsThatArentPlain(t *testing.T) {
 	tok := token(t, home)
 	rewrite(t, home, "X=$(printf x > \"$HOME/config-ran\")\nBEAM_TV_living=\"lg 127.0.0.8\"\n")
 	code, out, errs := run(sleeptimer.Hidden, "off", "living", tok)
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	if want := "rimokon: " + conf + ":1: invalid TOML settings\n"; code != 1 || out != "" || errs != want {
 		t.Errorf("exit %d, %q, %q", code, out, errs)
 	}
@@ -113,24 +113,6 @@ func TestSleepOffWithSettingsThatArentPlain(t *testing.T) {
 	}
 }
 
-func TestSleepOffRequiresExplicitMigration(t *testing.T) {
-	home, run := sleepHome(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n")
-	if code, out, errs := run("-t", "living", "tv", "off", "--in", "5"); code != 0 {
-		t.Fatal(code, out, errs)
-	}
-	tok := token(t, home)
-	if err := os.Remove(config.ConfigFile()); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(home, "config", "beam", "config"), []byte("BEAM_TV_living='lg 127.0.0.8'\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	code, out, errs := run(sleeptimer.Hidden, "off", "living", tok)
-	if code != config.LegacyConfigExit || out != "" || !strings.Contains(errs, "rimokon settings migrate (or: rimokon settings migrate --print)") {
-		t.Errorf("exit %d, %q, %q", code, out, errs)
-	}
-}
-
 func TestSleepOffSettingsThatCantBeDecoded(t *testing.T) {
 	home, run := sleepHome(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.8'\n")
 	if code, out, errs := run("-t", "living", "tv", "off", "--in", "5"); code != 0 {
@@ -138,7 +120,7 @@ func TestSleepOffSettingsThatCantBeDecoded(t *testing.T) {
 	}
 	rewrite(t, home, "# \xff\n")
 	code, out, errs := run(sleeptimer.Hidden, "off", "living", token(t, home))
-	want := "rimokon: can't read " + filepath.Join(home, "config", "beam", "config.toml") + ": it isn't UTF-8 text (byte 0xff on line 1)\n"
+	want := "rimokon: can't read " + filepath.Join(home, "config", "rimokon", "config.toml") + ": it isn't UTF-8 text (byte 0xff on line 1)\n"
 	if code != 1 || out != "" || errs != want {
 		t.Errorf("exit %d, %q, %q", code, out, errs)
 	}
@@ -152,19 +134,13 @@ func TestSleepOffDoesntSuggestSettingsValuesInTheJournal(t *testing.T) {
 	}
 	const private = "timer-fixture-secret"
 	rewrite(t, home, "TOKEN="+private+"\nCAST_DIR=$TOKEN\nBEAM_TV_living=\"lg 127.0.0.8\"\n")
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	want := "rimokon: " + conf + ":1: invalid TOML settings\n"
-	for _, legacy := range []bool{false, true} {
-		args := []string{sleeptimer.Hidden, "off", "living"}
-		if !legacy {
-			args = append(args, token(t, home))
-		}
-		if code, out, errs := run(args...); code != 1 || out != "" || errs != want {
-			t.Errorf("legacy=%v: exit %d, stdout %q, stderr %q", legacy, code, strings.ReplaceAll(out, private, "<fixture>"), strings.ReplaceAll(errs, private, "<fixture>"))
-		}
-		if os.Getenv(config.RedactSettingValuesEnv) != "" {
-			t.Error("the timer left the journal's setting-value filter in its caller's environment")
-		}
+	if code, out, errs := run(sleeptimer.Hidden, "off", "living", token(t, home)); code != 1 || out != "" || errs != want {
+		t.Errorf("exit %d, stdout %q, stderr %q", code, strings.ReplaceAll(out, private, "<fixture>"), strings.ReplaceAll(errs, private, "<fixture>"))
+	}
+	if os.Getenv(config.RedactSettingValuesEnv) != "" {
+		t.Error("the timer left the journal's setting-value filter in its caller's environment")
 	}
 }
 
@@ -194,7 +170,7 @@ func TestSleepOffOnlyTheTVItWasSetFor(t *testing.T) {
 				t.Fatal(code, out, errs)
 			}
 			rewrite(t, home, c.now)
-			log := filepath.Join(home, "state", "rimokon", "beam.log")
+			log := filepath.Join(home, "state", "rimokon", "rimokon.log")
 			os.Remove(log)
 			code, out, errs := run(sleeptimer.Hidden, "off", c.tv, token(t, home))
 			logged, _ := os.ReadFile(log)
@@ -214,8 +190,7 @@ func TestSleepOffOnlyTheTVItWasSetFor(t *testing.T) {
 	}
 }
 
-// Off after a cancel, or with another timer's token, does nothing; with none it's one that the
-// Python sleep.py set, which knew the name alone: exactly that name.
+// Off after a cancel, or with another timer's token, does nothing, and with none it isn't a command.
 func TestSleepOffTokens(t *testing.T) {
 	refuseLocalPorts(t, "127.0.0.1", 3001)
 	home, run := sleepHome(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.1'\n")
@@ -228,13 +203,8 @@ func TestSleepOffTokens(t *testing.T) {
 	if code, _, errs := run(sleeptimer.Hidden, "off", "living", tok); code != 0 || errs != "" {
 		t.Error(code, errs)
 	}
-	if code, _, errs := run(sleeptimer.Hidden, "off", "living"); code != 1 {
-		t.Error("not asked:", code, errs)
-	}
-	for _, name := range []string{"liv", "lg", "Living"} {
-		if code, _, errs := run(sleeptimer.Hidden, "off", name); code != 2 {
-			t.Error(name, code, errs)
-		}
+	if code, _, errs := run(sleeptimer.Hidden, "off", "living"); code != 2 {
+		t.Error(code, errs)
 	}
 }
 
@@ -245,7 +215,7 @@ func TestForgetStopsTheTimer(t *testing.T) {
 	if code, out, errs := run("forget", "living"); code != 0 || out != "forgot living\n" || errs != "" {
 		t.Error(code, out, errs)
 	}
-	left, _ := filepath.Glob(filepath.Join(home, "run", "beam-sleep", "*.json"))
+	left, _ := filepath.Glob(filepath.Join(home, "run", "rimokon-sleep", "*.json"))
 	if len(left) != 1 || filepath.Base(left[0]) != "living_room.json" {
 		t.Error(left)
 	}

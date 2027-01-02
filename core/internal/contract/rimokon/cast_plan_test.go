@@ -135,7 +135,7 @@ func TestCastPlanRefusesUntrustedBroadcastRecordName(t *testing.T) {
 	h.ConfigTOML("default='living'\n")
 	const secret = "fixture-secret-field"
 	must(t, os.MkdirAll(h.Path("state/beam"), 0o700))
-	h.File("state/beam/learned", "BEAM_TV_living='lg 127.0.0.9 name="+secret+"'\n", 0o600)
+	h.File("state/beam/learned", "RIMOKON_TV_living='lg 127.0.0.9 name="+secret+"'\n", 0o600)
 	h.File("movie.mp4", "fixture", 0o600)
 	h.ForbidTools("cast", "ffmpeg")
 	forbidOfflineProbe(h)
