@@ -142,6 +142,16 @@ Switch apps during a message and check that the new app stays in front.
 Show one with `--over` while a film is paused, and check that it stays paused.
 With the TV in standby, check that it stays asleep. Restore the initial state.
 
+These have only been tried on a simulated Chromecast. Record the model of the Chromecast
+and of the TV with the result. A Chromecast knows that its TV is off only by HDMI-CEC.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| Turn the TV off with its own remote, wait ten seconds, then `rimokon -t <the Chromecast's name> message "Dinner is ready"` | The command says that the TV is off, and its exit code is 3. The TV stays off | Nothing |
+| The same with HDMI-CEC turned off in the TV's settings | Record whether the message turns the TV on, and what the command says | Turn HDMI-CEC on again |
+| Turn the TV off while a message is on it, then the same command with `message --clear` | The TV stays off | Nothing |
+| The same while a film from Rimokon plays, with `message --over "Dinner is ready"` | The TV stays off, and `rimokon cast status` says that the film is paused. With the TV on again, `rimokon cast resume` plays it on from its place | `rimokon cast stop` |
+
 ### Picture and sound
 
 | Do | You should see or hear | Put back |
