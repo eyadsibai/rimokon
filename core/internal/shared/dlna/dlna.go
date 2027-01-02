@@ -513,7 +513,12 @@ func clampVolume(v int64) int {
 	return int(max(0, min(100, v)))
 }
 
-func setVolume(ctx context.Context, host string, level, port int) (err error) {
+func setVolume(ctx context.Context, host string, level, port int) error {
+	return change(ctx, host, "SetVolume", arg{"DesiredVolume", strconv.Itoa(level)}, port)
+}
+
+// change changes the TV's sound: for a key's press not once that's too late.
+func change(ctx context.Context, host, action string, to arg, port int) (err error) {
 	ctx, cancel := keypress.Until(ctx)
 	defer cancel()
 	defer func() {
@@ -525,9 +530,8 @@ func setVolume(ctx context.Context, host string, level, port int) (err error) {
 	if err != nil {
 		return err
 	}
-	// Of all the requests a remote's volume key makes, this one changes something
-	_, err = soap(context.WithValue(ctx, changes{}, true), ctrl, RC, "SetVolume", []arg{{"InstanceID", "0"}, {"Channel", "Master"},
-		{"DesiredVolume", strconv.Itoa(level)}}, 10*time.Second)
+	// Of all the requests a remote's key makes, this one changes something
+	_, err = soap(context.WithValue(ctx, changes{}, true), ctrl, RC, action, []arg{{"InstanceID", "0"}, {"Channel", "Master"}, to}, 10*time.Second)
 	return err
 }
 
@@ -539,8 +543,7 @@ func setMute(ctx context.Context, host string, on bool, port int) error {
 	if on {
 		v = "1"
 	}
-	_, err := call(ctx, host, RC, "SetMute", []arg{{"InstanceID", "0"}, {"Channel", "Master"}, {"DesiredMute", v}}, port)
-	return err
+	return change(ctx, host, "SetMute", arg{"DesiredMute", v}, port)
 }
 
 // ---------- the library ----------
