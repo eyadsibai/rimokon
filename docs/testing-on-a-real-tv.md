@@ -539,7 +539,7 @@ Keys, and a remote that stays open:
 | Do | You should see | Put back |
 |---|---|---|
 | `rimokon key home`, `rimokon key right right down`, then `rimokon key menu` and `rimokon key back` | The focus moves two places to the right and one down. Then a menu opens and closes. Record how long one press takes | `rimokon key home` |
-| `rimokon remote`: press the right arrow five times quickly, then hold it for three seconds | The focus moves each time, and stops within a second when you let go | Nothing |
+| `rimokon remote`: press the right arrow five times quickly, then hold it for three seconds | The focus moves each time, and stops within two seconds when you let go. Record it if it goes on for longer | Nothing |
 | In the same remote, wait ten seconds, then press the left arrow once | The focus moves at once. Record it if it takes longer than before, or if the remote says `not sent, the TV is taking too long`: a TV that was quiet is first asked whether it still answers | `q` |
 | Keep the Remote window open for 15 minutes while somebody watches the TV | They notice nothing, and the window shows what plays. Record it if the TV gets slow | Close the window |
 | With the Remote window open, turn off ADB Debugging on the TV | The window says within about 10 seconds that the TV is gone | Turn it on again |
@@ -560,7 +560,7 @@ Volume:
 | `rimokon vol up`, then `rimokon vol down` | The TV or the soundbar goes up by one step, then down. Record it if nothing happens, or if it's more than one step | Nothing |
 | `rimokon mute`, then `rimokon unmute` | Silence, then the sound again | Nothing |
 | On a stick or a box: `rimokon vol` | It says that the Fire TV doesn't know the volume | Nothing |
-| On a TV set: `rimokon vol`, then `rimokon vol 5` | The number that the TV's volume bar shows, then the bar at 5. Record the highest number on the bar, and what `rimokon status` says at the same time | Set the volume back |
+| On a TV set: `rimokon vol`, then `rimokon vol 5` | The number that the TV's volume bar shows, then the bar at 5. Record the highest number on the bar, and what `rimokon status` says at the same time. With Fire OS 14 Rimokon goes there by the volume keys, so record also how long it takes | Set the volume back |
 
 Apps:
 

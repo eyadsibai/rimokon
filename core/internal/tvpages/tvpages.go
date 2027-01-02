@@ -128,7 +128,7 @@ var pages = []page{
 		says: map[string]say{
 			"keys":    {"rimokon remote", "A remote in the terminal: arrows, OK, Back, Home, volume, and the TV's pointer."},
 			"window":  {"rimokon remote --window", "The remote in a window, on Linux. Its touchpad moves the TV's pointer."},
-			"playing": {"rimokon remote --window", "For YouTube only: the remote window shows where the video is, and jumps in it."},
+			"playing": {"rimokon web", "For YouTube only: the remote on your phone shows the video's title and where it is, and jumps in it. So does the remote window."},
 			"message": {"rimokon notify 'Dinner is ready'", "Show a short message over what's on. `rimokon alert` shows one with an OK button, and `rimokon message` fills the screen with it."},
 			"screen":  {"rimokon screen extend", "Use the TV as a wireless screen, from Linux with Hyprland. Moonlight goes on the TV through LG's Developer Mode. [The setup](docs:wireless-screen.md)"}},
 		also: []say{
@@ -364,15 +364,23 @@ func (p page) Others() (others []page) {
 }
 
 var (
-	codeRE = lazy.Pattern("`([^`]+)`")
-	linkRE = lazy.Pattern(`\[([^\]]+)\]\((page|docs):([^)]+)\)`)
+	codeRE   = lazy.Pattern("`([^`]+)`")
+	optionRE = lazy.Pattern(`(^|\s)(--?[a-z][\w-]*)`)
+	linkRE   = lazy.Pattern(`\[([^\]]+)\]\((page|docs):([^)]+)\)`)
 )
+
+// whole is a command as HTML, with each of its options in one piece: a browser would break "--in" after its dashes.
+func whole(escaped string) string {
+	return "<code>" + optionRE.ReplaceAllString(escaped, `$1<span class="keep">$2</span>`) + "</code>"
+}
+
+func code(command string) template.HTML { return template.HTML(whole(html.EscapeString(command))) }
 
 // words is text as HTML: `code`, links to another kind's page and to the docs, and real apostrophes.
 func words(text string) template.HTML {
 	text = html.EscapeString(strings.ReplaceAll(text, "'", "’"))
 	text = codeRE.ReplaceAllStringFunc(text, func(c string) string {
-		return "<code>" + strings.ReplaceAll(strings.Trim(c, "`"), "’", "&#39;") + "</code>"
+		return whole(strings.ReplaceAll(strings.Trim(c, "`"), "’", "&#39;"))
 	})
 	return template.HTML(linkRE.ReplaceAllStringFunc(text, func(l string) string {
 		m := linkRE.FindStringSubmatch(l)
@@ -386,7 +394,7 @@ func words(text string) template.HTML {
 //go:embed page.html
 var pageHTML string
 
-var layout = template.Must(template.New("page").Funcs(template.FuncMap{"words": words}).Parse(pageHTML))
+var layout = template.Must(template.New("page").Funcs(template.FuncMap{"words": words, "code": code}).Parse(pageHTML))
 
 var (
 	letterRE = lazy.Pattern(`(?s)<symbol id="ri".*?</symbol>`)

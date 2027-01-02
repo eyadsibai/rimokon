@@ -58,29 +58,6 @@ func TestMacAppReadsWhatTheCasterWrites(t *testing.T) {
 	}
 }
 
-// The window shows what the line says, and a line doesn't wipe why something asked for there didn't
-// work: they come every second while a video plays.
-func TestMacAppShowsWhyACastFailed(t *testing.T) {
-	caster := read(t, "macos", "Sources", "Beam", "Caster.swift")
-	_, take, ok := strings.Cut(caster, "private func take(_ line: String) {")
-	if !ok {
-		t.Fatal("nothing takes the caster's lines")
-	}
-	take, _, _ = strings.Cut(take, "\n    }\n")
-	if !strings.Contains(take, "CastState(line: line)") {
-		t.Error("the caster's lines aren't read by CastState, which has the tests")
-	}
-	if strings.Count(take, "error = ") != 1 || !strings.Contains(take, `if now.begins(after: status.state) { error = "" }`) {
-		t.Errorf("a line may only wipe the app's own error as another cast begins:%s", take)
-	}
-	view := read(t, "macos", "Sources", "Beam", "CastView.swift")
-	for _, want := range []string{"Text(caster.status.line)", "Text(tv.line)"} {
-		if !strings.Contains(view, want) {
-			t.Errorf("the cast window has no %s", want)
-		}
-	}
-}
-
 // A TV may take no jump while it's paused (#782). Where the video goes on from is said in the Linux windows' words, in both
 // languages.
 func TestMacSaysWhereAPausedVideoGoesOnFrom(t *testing.T) {

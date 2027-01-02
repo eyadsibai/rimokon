@@ -45,7 +45,8 @@ func init() {
 		Name: "Android TV", SetupWords: "Android/Google TV: full control", SharedKeys: []string{certPEM, keyPEM}, Identity: identityFile, TellsPlay: "in most apps, with network debugging on",
 		Moonlight: moonlightPkg, Remote: true, MediaKeys: true, Stops: true, Winds: true, Skips: true, OpensApps: true, AppID: androidshell.Package, ClosesApps: true, SaysApp: true,
 		Seeks: true, OpensLinks: true, TypesText: true, Listens: true, Screenshots: true, QuickPipe: true, InputNumbers: true, Commands: []string{"adb", "moonlight"},
-		YouTube: true, YouTubeStarts: true, TitleLink: canLinkTitle, NetworkDebugging: true, Players: []string{"com.google.android.apps.mediashell"}})
+		YouTube: true, YouTubeStarts: true, TitleLink: canLinkTitle, NetworkDebugging: true, Players: []string{"com.google.android.apps.mediashell"},
+		ScreenLabels: map[string]string{"com.google.android.apps.tv.launcherx": "Home", "com.google.android.tvlauncher": "Home", "com.google.android.leanbacklauncher": "Home"}})
 }
 
 // clientName is the name this machine pairs under, in its certificate and on the TV.

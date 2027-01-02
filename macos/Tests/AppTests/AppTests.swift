@@ -111,6 +111,7 @@ struct AppTests {
         ("an error until the next action", errorsEnd),
         ("the apps asked for again", appsAskedAgain),
         ("a jump where there can be one", jumpsOffered),
+        ("why a cast failed", whyACastFailed),
         ("a media server's folders", foldersOfAServer),
         ("the file chooser", filesChosen),
         ("a YouTube link for a Roku", linkForARoku),

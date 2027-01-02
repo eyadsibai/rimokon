@@ -90,6 +90,25 @@ func TestMessageOnATVThatNamesNothing(t *testing.T) {
 	}
 }
 
+// A TV that refuses to take the message off keeps it. The command says so, and what to do.
+func TestMessageThatATVDoesntEnd(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	messageRenderer(t, h)
+	p := h.Start("message", "--for", "10m", "Dinner")
+	waitScreen(t, h, p, "Showing message")
+	tv.IgnoreStop(true)
+	const says = ": couldn't stop the message on the TV. End it with the TV's remote\n"
+	if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("the message: %+v", r)
+	}
+	if state := tv.State().State; state != "PLAYING" {
+		t.Errorf("the message is %s", state)
+	}
+}
+
 // Only one message at a time can be on. Another is refused, and told which TV has the first and how to end it.
 func TestMessageWhileAnotherIsOn(t *testing.T) {
 	h, tv := dlnaMessageHome(t)
@@ -150,6 +169,36 @@ func TestMessageOnATVThatOnlySaysItsOff(t *testing.T) {
 	must(t, tv.Set(map[string]any{"power": "off"}))
 	must(t, caster.ClearMessage(t.Context(), "den"))
 	must(t, <-ended)
+}
+
+// A TV may go silent between two questions at the message's end: it still named the message as it was asked first, and no more
+// right before the Stop. Then it isn't told to stop, as the video may be somebody else's by now.
+func TestMessageOnATVThatGoesSilentAtItsEnd(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	var ending atomic.Bool
+	_, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Check: func(context.Context) error {
+		if ending.Load() { // the last thing that's asked before whose video it is
+			var asked atomic.Bool
+			tv.Names(func(uri string) string {
+				if asked.Swap(true) {
+					return ""
+				}
+				return uri
+			})
+		}
+		return nil
+	}})
+	h.Within(20*time.Second, "the message", func() bool { return tv.State().State == "PLAYING" })
+	ending.Store(true)
+	if r := h.Beam("message", "--clear"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": "+unsure) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if err := <-ended; err == nil || err.Error()+"\n" != unsure {
+		t.Errorf("the message ended with %v, not %q", err, unsure)
+	}
+	if st := tv.State(); st.State != "PLAYING" || len(sincePlay(st.Actions)) != 0 {
+		t.Errorf("%s, told %v", st.State, sincePlay(st.Actions))
+	}
 }
 
 // A Cast device that refuses the message has nothing of ours. One that takes it and never answers does, and nobody

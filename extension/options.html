@@ -2,14 +2,17 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Send to TV: options</title>
 <link rel="stylesheet" href="style.css">
 <style>
-  body { padding: 24px; }
-  main { max-width: 620px; margin: 0 auto; display: grid; gap: 22px; }
-  section { display: grid; gap: 10px; background: var(--deep); border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
-  .buttons { display: flex; gap: 8px; }
-  a.bookmarklet { display: inline-block; padding: 6px 12px; border: 1px dashed var(--lilac); border-radius: 10px; text-decoration: none; }
+  body { padding: 28px 18px; }
+  main { max-width: 620px; margin: 0 auto; display: grid; gap: 18px; }
+  section { --gap: 12px; display: flex; flex-direction: column; gap: var(--gap); background: var(--pad); border-radius: 26px; padding: 20px 22px; }
+  .buttons { display: flex; gap: 10px; }
+  .msg:not(:empty) { background: var(--bg); }
+  .key { display: inline-block; padding: 13px 20px; line-height: 22px; text-decoration: none; cursor: grab; }
+  code { overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -44,7 +47,7 @@
     <p>For a browser without this extension (or a phone's browser): drag this to the bookmarks bar, or copy the text
       below into a new bookmark's address. Clicking it opens a small window from rimokon web where you choose
       to play the page now or add it to the queue.</p>
-    <p><a class="bookmarklet" id="bookmarklet" href="#">Send to TV</a></p>
+    <p><a class="key" id="bookmarklet" href="#">Send to TV</a></p>
     <textarea id="bookmarkletText" rows="4" readonly></textarea>
     <p class="hint">It carries only the address, not the key: open rimokon web's link once in the browser you use it in,
       so rimokon web knows that browser.</p>
