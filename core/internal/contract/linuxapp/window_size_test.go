@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -236,6 +237,53 @@ func TestTheRemoteKeepsAHeightItWasGiven(t *testing.T) {
 	s.waitFor("den again", func(state appState) bool { return state.Connected })
 	if is, heights := s.settles("the TV", func(is sized) bool { return true }); is.Height != 1000 || len(heights) != 0 {
 		t.Errorf("back on the TV a window given 1000 went %v: %+v", heights, is)
+	}
+	s.quit()
+}
+
+// A list on the window changes, and the desktop gives the window another size before it's drawn again. Qt before 6.5.3
+// still has the list's old buttons in its columns and rows then, though they're gone, and crashed: the remote opened on a
+// small screen and was gone at once (#162).
+func TestTheWindowsOutliveAListThatChangedAsTheyWereSized(t *testing.T) {
+	s := newSpeakerRemote(t)
+	s.write("status.json", strings.Replace(fakeStatus, `"tvs":[`, `"tvs":[{"id":"den","kind":"lg","host":"127.250.250.250"},`, 1), 0600)
+	s.write("apps.json", nineApps, 0600)
+	s.patch("shell.qml", "    function testHoldPad(): void {", `    function testShorter(surface: string): int {
+      let scope = surface === "cast" ? casterLoader.item : remoteLoader.item
+      let lists = [], add = function(item) {
+        if (item.itemAt !== undefined && item.contentItem === undefined && item.model.length > 0) lists.push(item)
+        for (let i = 0; i < item.children.length; i++) add(item.children[i])
+      }
+      add(scope.contentItem)
+      lists.forEach(list => list.model = Array.from(list.model).slice(1))
+      let wider = function() { scope.contentItem.Window.window.width += 10 }   // once what the lists had is gone
+      Qt.callLater(function() { Qt.callLater(wider) })
+      return lists.length
+    }
+    function testWidth(surface: string): real { return (surface === "cast" ? casterLoader.item : remoteLoader.item).contentItem.Window.window.width }
+    function testHoldPad(): void {`)
+	s.start("remote")
+	s.waitFor("connection", func(state appState) bool { return state.Connected })
+	s.call("open", "cast")
+	s.waitFor("caster", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
+	s.sees("remote", "the apps", func(l looked) bool { return slices.Contains(l.Buttons, "Nine") })
+	for surface, least := range map[string]int{"remote": 3, "cast": 3} { // apps, scenes and tabs; sources, TVs and subtitles
+		width := func() float64 {
+			out, err := s.ipc("testWidth", surface)
+			w, _ := strconv.ParseFloat(out, 64)
+			if err != nil {
+				t.Fatalf("the %s window after a list on it changed: %v, %q\n%s", surface, err, out, s.log())
+			}
+			return w
+		}
+		before := width()
+		for round := range 3 {
+			out, err := s.ipc("testShorter", surface)
+			if n, _ := strconv.Atoi(out); err != nil || round == 0 && n < least {
+				t.Fatalf("%s: %q lists (%v)\n%s", surface, out, err, s.log())
+			}
+			s.until("the new size", func() bool { return width() == before+float64(10*(round+1)) })
+		}
 	}
 	s.quit()
 }

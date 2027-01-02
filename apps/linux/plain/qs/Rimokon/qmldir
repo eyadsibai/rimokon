@@ -4,6 +4,7 @@ CursorSurface 1.0 ../../../Rimokon/CursorSurface.qml
 singleton I18n 1.0 ../../../Rimokon/I18n.qml
 IconButton 1.0 ../../../Rimokon/IconButton.qml
 LevelSlider 1.0 ../../../Rimokon/LevelSlider.qml
+Repeater 1.0 Repeater.qml
 SectionHeader 1.0 ../../../Rimokon/SectionHeader.qml
 Separator 1.0 ../../../Rimokon/Separator.qml
 singleton Style 1.0 ../../../Rimokon/Style.qml
