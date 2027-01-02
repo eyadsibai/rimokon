@@ -412,6 +412,33 @@ func TestThePressOfAKey(t *testing.T) {
 	}
 }
 
+// While one stream is answering the TV, a press on another can run out of time
+// between its first check and its turn to write.
+func TestAKeyThatWaitedForAWrite(t *testing.T) {
+	tv := start(t, map[string]any{"prompt": firetv.Allowed})
+	c := connected(t, tv)
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	presses := keypress.New(func(string) {})
+	defer presses.End()
+	press := presses.At("up", time.Now())
+	defer press.Done()
+
+	c.writing.Lock()
+	done := make(chan error, 1)
+	go func() {
+		_, err := c.Shell(press.In(t.Context()), "input keyevent 19")
+		done <- err
+	}()
+	time.Sleep(keypress.Longest() + 50*time.Millisecond)
+	c.writing.Unlock()
+	if err := <-done; !errors.Is(err, keypress.ErrLate) || !press.Late() {
+		t.Errorf("after waiting for the write: %v, late: %t", err, press.Late())
+	}
+	if len(tv.State().Keys) != 0 {
+		t.Error("the TV took the late key")
+	}
+}
+
 func TestACommandThatCantBeSent(t *testing.T) {
 	c := connected(t, start(t, nil))
 	for _, line := range []string{"echo a\x00b", "echo " + strings.Repeat("x", 4096)} {
