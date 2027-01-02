@@ -177,7 +177,7 @@ func (tv *TV) dial(ctx context.Context) error {
 		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // beam pair says what to try then (pairWords)
 			what += " Is it on? Try: rimokon on"
 		}
-		return device.Wrap(device.ErrUnreachable, what, err)
+		return device.Wrap(device.ErrUnreachable, route.Lost(tv.host, what), err)
 	}
 	t1 := time.Now()
 	if err := tv.registerWithin(ctx, !pair.MayAsk(ctx)); err != nil {

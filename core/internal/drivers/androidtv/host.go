@@ -166,8 +166,8 @@ func (d *Driver) theTV(h string, p remotev2.Peer) error {
 	if !d.otherMAC(p) && (h == d.host || p.Key == d.fingerprint()) {
 		return nil
 	}
-	return anotherTV{device.Errorf(device.ErrNotPaired, fmt.Sprintf("a different device answers at %s than the one saved for %s. "+
-		"If it's the right TV, pair it again with: %s", h, or(d.info.Name, "this TV"), d.beam("pair")))}
+	return anotherTV{device.Errorf(device.ErrNotPaired, route.Lost(h, fmt.Sprintf("a different device answers at %s than the one saved for %s. "+
+		"If it's the right TV, pair it again with: %s", h, or(d.info.Name, "this TV"), d.beam("pair"))))}
 }
 
 // otherMAC says whether the MAC address in the TV's certificate is known not to be the one saved.

@@ -158,7 +158,7 @@ func playerControl(ctx context.Context, host string, port int) (*Player, error) 
 		}
 		out <- readPlayer(ctx, host, loc, addrs)
 	}()
-	why := fmt.Errorf("%s %w", host, ErrDiscoveryTimeout)
+	why := silent(host)
 	for direct != nil || normal != nil {
 		var due <-chan time.Time
 		if direct == nil && left > 0 {

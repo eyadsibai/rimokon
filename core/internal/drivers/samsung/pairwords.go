@@ -6,6 +6,7 @@ import (
 	"syscall"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // A TV may say No with no prompt, since it was told No before; that looks just as when somebody
@@ -34,6 +35,9 @@ func (d *Driver) toDo(err error) string {
 		return "Try again and accept the prompt on the TV. If it shows none, " + offTheList + ", then " + pair
 	case device.PairNoWord: // it hangs, or has forgotten this computer and asks again, for which pair gives it longer
 		return "Is it on and paired? If it asks whether to allow this computer, " + pair
+	}
+	if errors.Is(err, device.ErrUnreachable) {
+		return route.Lost(d.now(), "Is it on and paired?")
 	}
 	return "Is it on and paired?"
 }

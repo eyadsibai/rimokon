@@ -212,7 +212,7 @@ func unreachable(h, why string, err error) error {
 		why = "no answer"
 	}
 	return device.Wrap(device.ErrUnreachable,
-		fmt.Sprintf("TV at %s not reachable (%s). Is it on? Try: rimokon on", h, why), err)
+		route.Lost(h, fmt.Sprintf("TV at %s not reachable (%s). Is it on? Try: rimokon on", h, why)), err)
 }
 
 // why is what a failed connection says, in androidtvremote2's words where the Python tool

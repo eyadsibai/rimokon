@@ -145,17 +145,20 @@ func (d *Driver) messageAt(ctx context.Context, host string, direct bool, savedK
 	if host != d.conf.host && d.conf.elsewhere() {
 		name = ""
 	}
+	gone := func(err error) error {
+		return device.Wrap(device.ErrUnreachable, route.Lost(host, device.MessageUnreachable(d, name, err).Error()), err)
+	}
 	tv := &TV{conf: d.conf, host: host, port: d.port, say: io.Discard}
 	if direct {
 		connectCtx, cancel := route.WithTimeout(ctx, host, 5*time.Second)
 		conn, err := ws.DialURL(connectCtx, &url.URL{Scheme: "wss", Host: net.JoinHostPort(host, d.port)}, nil)
 		cancel()
 		if err != nil {
-			return device.MessageUnreachable(d, name, err)
+			return gone(err)
 		}
 		tv.startReading(conn)
 	} else if err := tv.connectWithin(ctx, 14*time.Second); err != nil {
-		return device.MessageUnreachable(d, name, err)
+		return gone(err)
 	}
 	defer tv.close()
 	if key == "" {

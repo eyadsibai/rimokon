@@ -12,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
 // A TV away from home (#191): one with remote = true, or one that this computer reaches through a tunnel
@@ -84,6 +85,22 @@ func TestAwayNothingIsMadeForATVThatCantFetchIt(t *testing.T) {
 	}
 }
 
+// A search only reaches this computer's own networks, so nothing goes out to an address on a tunnel.
+func TestAwayNothingIsSearchedOnATunnel(t *testing.T) {
+	h := newHome(t)
+	h.write("")
+	for _, host := range []string{contract.LabTailnet, contract.LabVPN} {
+		r := h.lab.Beam(h.online(), []contract.Device{{IP: host, TCP: []int{3000, 3001}}}, "setup", host)
+		want := "beam: " + host + " is on a remote route, where Rimokon can't find out what a device is. For a TV, give its kind: rimokon setup --remote " + host + " --kind <kind>\n"
+		if r.Code != 1 || r.Out != "" || r.Err != want {
+			t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+		}
+		if heard := r.Heard[host].TCP; r.UDPSent > 0 || heard[3000]+heard[3001] > 0 {
+			t.Errorf("%s was searched: %d packets, connections %v", host, r.UDPSent, heard)
+		}
+	}
+}
+
 func TestAwayOnSaysHowToSetUpARelay(t *testing.T) {
 	h := newHome(t)
 	for _, way := range aways {
@@ -140,4 +157,75 @@ func TestAwayOnAsksTheRelay(t *testing.T) {
 	h.write(awayTV("lg", contract.LabTailnet, awayMAC, "wake_relay = 'home-box'"))
 	r := h.lab.Beam(h.online(), nil, "on")
 	want(t, r, 1, "", whole(`\w+: the wake relay couldn't turn the TV on\. Run rimokon -t den on there to see why: .*\n`))
+}
+
+// A device that moved isn't looked for away from home, as a search only reaches this computer's own network. The
+// command says so, and what to do then. At home the same device is looked for.
+func TestAwayAMovedDeviceIsntLookedFor(t *testing.T) {
+	const cant = " If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host.\n"
+	withMAC := func(kind, mac string) func(t *testing.T) *home {
+		return func(t *testing.T) *home {
+			h := newHome(t)
+			h.write("default = 'den'\n[tv.den]\nkind = '" + kind + "'\nhost = '" + knownOld + "'\nmac = '" + mac + "'\n")
+			return h
+		}
+	}
+	type house struct {
+		name  string
+		home  func(t *testing.T) *home
+		words [][]string
+	}
+	houses := []house{
+		{"lg", func(t *testing.T) *home {
+			h := withMAC("lg", lg.DefaultMAC)(t)
+			must(t, os.MkdirAll(h.Path(keys), 0o700))
+			h.File(keys+"/den.lg-client-key", "saved", 0o600)
+			return h
+		}, [][]string{{"vol", "30"}, {"key", "HOME"}, {"notify", "hello"}}},
+		{"samsung", withMAC("samsung", samsung.DefaultMAC), [][]string{{"key", "HOME"}}},
+		{"roku", withMAC("roku", "02:00:00:00:00:40"), [][]string{{"vol", "up"}, {"key", "HOME"}}},
+		{"androidtv", func(t *testing.T) *home {
+			h := androidHome(t)
+			h.write(strings.Replace(h.before, atvOld, knownOld, 1))
+			return h.home
+		}, [][]string{{"vol", "up"}, {"key", "HOME"}}},
+	}
+	for _, k := range knownKinds {
+		houses = append(houses, house{k.kind, func(t *testing.T) *home {
+			h, _ := knownHome(t, k, "")
+			return h
+		}, [][]string{{"vol", "30"}}})
+	}
+	for _, tc := range houses {
+		t.Run(tc.name, func(t *testing.T) {
+			h := tc.home(t)
+			h.Stub("avahi-resolve", `echo query >>"$HOME/queries"; exit 1`) // the search for an LG TV
+			which := "-t"
+			if strings.Contains(h.conf(), "[speaker.den]") {
+				which = "-s"
+			}
+			run := func(words []string) (r *contract.LabResult, looked bool) {
+				r = h.lab.Beam(h.online(), nil, append([]string{which, "den"}, words...)...)
+				asked := len(h.lines("queries"))
+				os.Remove(h.Path("queries"))
+				return r, r.UDPSent+asked > 0
+			}
+			if r, looked := run(tc.words[0]); !looked || r.Code == 0 || strings.Contains(r.Err, "away from home") {
+				t.Errorf("at home: looked for it: %v, exit %d, stderr %q", looked, r.Code, r.Err)
+			}
+			h.write(h.conf() + "remote = true\n")
+			for _, words := range tc.words {
+				if r, looked := run(words); looked || r.Code == 0 || !strings.HasSuffix(r.Err, cant) || strings.Count(r.Err, "\n") != 1 {
+					t.Errorf("%q away from home: looked for it: %v, exit %d, stderr %q", words, looked, r.Code, r.Err)
+				}
+			}
+			if !strings.Contains(h.conf(), "mac = ") {
+				return // who it is was learnt at its address, and is asked for only there
+			}
+			h.write(strings.ReplaceAll(strings.ReplaceAll(h.conf(), "remote = true\n", ""), knownOld, contract.LabTailnet))
+			if r, looked := run(tc.words[0]); looked || !strings.HasSuffix(r.Err, cant) {
+				t.Errorf("on a tailnet: looked for it: %v, exit %d, stderr %q", looked, r.Code, r.Err)
+			}
+		})
+	}
 }

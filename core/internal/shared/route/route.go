@@ -154,3 +154,15 @@ func Marked(host string) bool { return Said(host) == "1" }
 
 // Remote says whether host is on a remote route, by what its owner says or else by what the route shows.
 func Remote(host string) bool { return host != "" && To(host, Said(host)).Remote() }
+
+// Lost is said, that a device doesn't answer at host, and what to do about it when it's away. At home a device that
+// moved is looked for: a search doesn't get through a tunnel.
+func Lost(host, said string) string {
+	if !Remote(host) {
+		return said
+	}
+	if !strings.HasSuffix(said, ".") && !strings.HasSuffix(said, "?") {
+		said += "."
+	}
+	return said + " If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host."
+}
