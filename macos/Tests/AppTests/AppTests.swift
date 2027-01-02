@@ -43,6 +43,13 @@ struct AppTests {
     static let tests: [(String, @MainActor () async throws -> Void)] = [
         ("a TV's mute and volume", muteAndVolumeOfATV),
         ("a TV without a pipe target", muteOfAnotherTV),
+        ("the last level asked for", lastLevel),
+        ("steps and keys one at a time", oneAtATime),
+        ("a press that waited too long", waitedTooLong),
+        ("a press that the TV didn't take in time", notTaken),
+        ("a key that the pipe dropped", droppedByThePipe),
+        ("what a remote says without its TV", lostAndBack),
+        ("a remote without rimokon", withoutRimokon),
         ("a speaker's mute, volume and playback", speakerControls),
         ("a receiver's own level", receiver),
         ("a level that nobody said", levelUnsaid),
@@ -118,10 +125,186 @@ struct AppTests {
     static func muteOfAnotherTV() async throws {
         Fake.answer(kind: "androidtv", volume: 12)
         let store = try await opened()
+        Fake.answer(kind: "androidtv", volume: 12, muted: true) // as the TV has it after that
         store.toggleMute()
-        try await until("mute") { Fake.actions() == ["-t =living mute"] }
+        try await until("mute") { Fake.actions() == ["-t =living mute"] && settled(store) }
         store.toggleMute()
         try await until("unmute") { Fake.actions() == ["-t =living mute", "-t =living unmute"] }
+    }
+
+    // MARK: presses (#760)
+
+    static let notSent = "Not sent, the TV is taking too long"
+
+    /// A TV without a level to set: every press is a step.
+    static func stepsOnly() {
+        Fake.says(tv: Fake.den(volume: nil).merging(["backend": "roku", "can_level": false]) { $1 })
+    }
+
+    /// An earlier level that's still on its way can't come after it, and those between aren't sent.
+    @MainActor
+    static func lastLevel() async throws {
+        let store = try await opened()
+        Fake.hold("vol")
+        defer { Fake.letGo("vol") }
+        store.setVolume(30)
+        try await until("the first level to be on its way") { Fake.held("vol") }
+        store.setVolume(40)
+        try await Task.sleep(nanoseconds: 300_000_000)
+        store.setVolume(49)
+        try await Task.sleep(nanoseconds: 400_000_000)
+        try check(Fake.actions() == ["-t =living vol 30"], "beside the first one it ran \(Fake.actions())")
+        try check(store.volume == 49 && store.volumeChangePending, "the level asked for isn't shown: \(store.volume)")
+        Fake.answer(volume: 49)
+        Fake.letGo("vol")
+        try await until("the last level") { Fake.actions().count == 2 && settled(store) }
+        try check(Fake.actions() == ["-t =living vol 30", "-t =living vol 49"], "it ran \(Fake.actions())")
+        try check(store.volume == 49, "the level is \(store.volume)")
+        try check(Fake.presses().isEmpty, "a level isn't a press, which could be too late: \(Fake.presses())")
+    }
+
+    @MainActor
+    static func oneAtATime() async throws {
+        stepsOnly()
+        let store = try await opened()
+        try check(store.stepVolumeOnly, "it has a level to set")
+        store.pressLasts = 30 // it's about their order: none may be too late on a slow Mac
+        Fake.hold("vol")
+        defer { Fake.letGo("vol"); Fake.letGo("key") }
+        store.nudgeVolume(5)
+        try await until("the first step") { Fake.held("vol") }
+        store.nudgeVolume(-5)
+        store.nudgeVolume(5)
+        try await Task.sleep(nanoseconds: 200_000_000)
+        try check(Fake.actions() == ["-t =living vol up"], "beside the first one it ran \(Fake.actions())")
+        Fake.letGo("vol")
+        try await until("the others") { Fake.actions().count == 3 && settled(store) }
+        try check(Fake.actions() == ["-t =living vol up", "-t =living vol down", "-t =living vol up"], "it ran \(Fake.actions())")
+        try check(Fake.presses().count == 3, "they aren't said to be presses: \(Fake.presses())")
+
+        Fake.clear()
+        Fake.hold("key")
+        store.tvKey("rew")
+        try await until("the first key") { Fake.held("key") }
+        store.tvKey("ff")
+        try await Task.sleep(nanoseconds: 200_000_000)
+        try check(Fake.actions() == ["tv rew"], "beside the first key it ran \(Fake.actions())")
+        Fake.letGo("key")
+        try await until("the second key") { Fake.actions() == ["tv rew", "tv ff"] }
+        try check(store.actionError.shown().isEmpty, "it says \(store.statusLine)")
+    }
+
+    /// It's said while the one before is still on its way, and then it isn't sent.
+    @MainActor
+    static func waitedTooLong() async throws {
+        stepsOnly()
+        let store = try await opened()
+        Fake.hold("vol")
+        defer { Fake.letGo("vol") }
+        store.nudgeVolume(5)
+        try await until("the first step") { Fake.held("vol") }
+        store.nudgeVolume(5)
+        store.toggleMute()
+        try await until("the dropped steps to be said") { store.statusLine == notSent }
+        try check(Fake.held("vol"), "it was said only once the first one had ended")
+        Fake.letGo("vol")
+        try await until("the first step's end") { settled(store) }
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try check(Fake.actions() == ["-t =living vol up"], "a late one was sent: \(Fake.actions())")
+        try check(store.statusLine == notSent, "it says \(store.statusLine)")
+    }
+
+    @MainActor
+    static func notTaken() async throws {
+        let store = try await opened()
+        Fake.late(true)
+        store.toggleMute()
+        try await until("the mute to be said to be dropped") { store.statusLine == notSent && settled(store) }
+        try check(!store.muted, "it's shown as muted")
+        store.newAction()
+        store.tvKey("rew")
+        try await until("the key to be said to be dropped") { store.statusLine == notSent }
+        try check(Fake.presses().count == 2, "they aren't said to be presses: \(Fake.presses())")
+
+        Fake.answer(volume: 12, speaker: Fake.kitchen(volume: 20))
+        let kitchen = try await opened(speaker: "kitchen")
+        kitchen.toggleMute()
+        try await until("the speaker's mute to be said to be dropped") { kitchen.speakerStatusLine == "Sonos didn't answer" && settled(kitchen) }
+        try check(!kitchen.muted, "the speaker is shown as muted")
+    }
+
+    /// In the same place as the others.
+    @MainActor
+    static func droppedByThePipe() async throws {
+        Fake.pipeDrops("lgtv pipe: key: not sent, the TV is taking too long\n")
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the dropped key to be said") { session.connected && session.line(store) == notSent }
+        try await until("the TV's own line again") { session.line(store) == store.statusLine }
+    }
+
+    /// It says so and comes back by itself, without waking the TV or having it ask to pair again.
+    @MainActor
+    static func lostAndBack() async throws {
+        RemoteSession.tryAgainAfter = 1
+        defer { RemoteSession.tryAgainAfter = 3 }
+        let lost = "lgtv: lost the connection to the TV"
+        Fake.answer(volume: 12, wake: "token")
+        Fake.pipeFails(lost)
+        defer { Fake.letGo("pipe") }
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the loss to be said") { session.line(store) == lost }
+        try check(session.press("UP") == nil, "it takes a key")
+        Fake.hold("pipe") // the next one takes its time
+        Fake.pipeFails("")
+        try await until("another try") { Fake.held("pipe") }
+        try check(!session.connected && session.line(store) == lost, "meanwhile it says \(session.line(store))")
+        Fake.letGo("pipe")
+        try await until("the TV again") { session.connected }
+        guard let pid = Fake.pipe() else { throw failure("no pipe") }
+        kill(pid, SIGKILL)
+        try await until("the second loss") { !session.connected }
+        try check(session.line(store) == "Lost the TV", "it says \(session.line(store))")
+        try await until("the TV once more") { session.connected && Fake.pipe() != pid }
+        try check(session.error.isEmpty && Fake.sent().isEmpty, "it says \(session.error), and the TV got \(Fake.sent())")
+        let pipes = Fake.pipes()
+        try check(pipes.count >= 3 && pipes.filter { $0.contains("--wake-on-open") } == [pipes[0]], "the pipes are \(pipes)")
+        try check(Fake.asks() == ["asks"] + Array(repeating: "1", count: pipes.count - 1), "they may have the TV ask: \(Fake.asks())")
+
+        Fake.pipeFails(lost)
+        kill(Fake.pipe()!, SIGKILL)
+        try await until("the last loss") { !session.connected }
+        session.stop()
+        let before = Fake.pipes().count
+        try await Task.sleep(nanoseconds: 2_000_000_000)
+        try check(Fake.pipes().count == before, "a closed remote goes on trying")
+    }
+
+    /// There's nothing to try then. Opening the remote asks again.
+    @MainActor
+    static func withoutRimokon() async throws {
+        RemoteSession.tryAgainAfter = 0.2
+        defer { RemoteSession.tryAgainAfter = 3 }
+        let missing = "env: rimokon: No such file or directory"
+        Fake.pipeFails(missing, code: 127)
+        let store = try await opened(polls: false)
+        let session = RemoteSession()
+        session.store = store
+        session.start()
+        defer { session.stop() }
+        try await until("the reason") { session.line(store) == missing }
+        try await Task.sleep(nanoseconds: 1_500_000_000)
+        try check(Fake.pipes().count == 1 && session.line(store) == missing, "it says \(session.line(store)) and ran \(Fake.pipes())")
+        Fake.pipeFails("")
+        session.start()
+        try await until("the remote to be connected") { session.connected }
     }
 
     @MainActor
@@ -1405,7 +1588,7 @@ struct AppTests {
 
     @MainActor
     static func settled(_ store: Store) -> Bool {
-        !store.refreshing && store.busy.isEmpty && !store.tvMuteInFlight && !store.volumeChangePending
+        !store.refreshing && store.busy.isEmpty && !store.tvMuteInFlight && !store.volumeChangePending && !store.pressing
     }
 
     @MainActor
@@ -1557,8 +1740,10 @@ enum Fake {
         write("pipe-got", "")
         write("pipe-asks", "")
         pipeFails("")
+        pipeDrops("")
         turningOnFails("")
-        for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "pipe", "group", "change"] { letGo(what) }
+        late(false)
+        for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "vol", "key", "pipe", "group", "change"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
         let rows: [[String: Any]] = [["id": "HDMI_1", "label": "Console", "connected": true], ["id": "HDMI_2", "connected": false]]
@@ -1596,12 +1781,23 @@ enum Fake {
     static let hdmi: [String: Any] = ["mode": "hdmi", "target": "living", "route": "tv",
                                       "controls": [["action": "inputs", "enabled": true] as [String: Any]]]
 
-    static func clear() { write("calls", "") }
+    static func clear() { write("calls", ""); write("presses", "") }
 
     static func calls() -> [String] { read("calls").split(separator: "\n").map(String.init) }
 
     /// The commands that do something, without the questions.
     static func actions() -> [String] { calls().filter { !$0.contains(" --json") && !$0.contains("tv pipe") } }
+
+    /// The commands that were run for a press, each after its age in ms and how many presses it's for.
+    static func presses() -> [String] { read("presses").split(separator: "\n").map(String.init) }
+
+    /// Whether the TV is too slow for presses from now on.
+    static func late(_ on: Bool) {
+        if on { write("late", "") } else { try? FileManager.default.removeItem(atPath: home + "/late") }
+    }
+
+    /// What the next pipes say on stderr once they're ready, and go on.
+    static func pipeDrops(_ says: String) { write("pipe-drops", says) }
 
     /// The pipes that were opened.
     static func pipes() -> [String] { calls().filter { $0.contains("tv pipe") } }
@@ -1708,7 +1904,10 @@ enum Fake {
     }
 
     /// The pipe ends at once from now on, saying this; "": it's the TV's again.
-    static func pipeFails(_ says: String) { write("pipe-fails", says) }
+    static func pipeFails(_ says: String, code: Int = 1) {
+        write("pipe-code", String(code))
+        write("pipe-fails", says)
+    }
 
     /// The TV can't be turned on, and the command says this; "": it can.
     static func turningOnFails(_ says: String) { write("on-fails", says) }

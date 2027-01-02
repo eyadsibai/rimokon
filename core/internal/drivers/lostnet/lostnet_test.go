@@ -1,3 +1,5 @@
+//go:build linux || darwin
+
 // Package lostnet is for what becomes of a remote's keys and text once they've been handed to a
 // network that's gone (#760): each driver runs against its simulated TV, for which the system drops
 // every packet until the test has the network return.
@@ -18,10 +20,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
-	"unsafe"
 
 	"github.com/eyadsibai/rimokon/core/internal/cli"
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -33,6 +33,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
 
@@ -88,23 +89,30 @@ type aTV struct {
 
 func newTV(t *testing.T, kind string) aTV {
 	t.Helper()
-	g := simkit.NewGate()
+	g, host := simkit.NewGate(), ""
+	if simtest.OneAddress() {
+		host = "127.0.0.1"
+		if kind == "lg" || kind == "samsung" { // their ports are fixed, and both hear searches on UDP 1900
+			simtest.Alone(t)
+			t.Cleanup(func() { g.Hear() }) // the next one's listeners have the same ports
+		}
+	}
 	switch kind {
 	case "lg":
-		s, err := lg.Start(lg.Options{Gate: g})
+		s, err := lg.Start(lg.Options{Gate: g, Host: host})
 		must(t, err)
 		t.Cleanup(func() { s.Close() })
 		must(t, s.Set(map[string]any{"keyboard": true}))
 		return aTV{device.Config{Kind: kind, Host: s.Host()}, g, func() []string { return s.State().Keys }, func() string { return s.State().Text },
 			func() string { return fmt.Sprint(s.State().Keys, s.State().Media, s.State().Volume) }}
 	case "samsung":
-		s, err := samsung.Start(samsung.Options{Gate: g})
+		s, err := samsung.Start(samsung.Options{Gate: g, Host: host})
 		must(t, err)
 		t.Cleanup(func() { s.Close() })
 		return aTV{device.Config{Kind: kind, Host: s.Host()}, g, func() []string { return s.State().Keys }, nil,
 			func() string { return fmt.Sprint(s.State().Keys, s.State().Volume) }}
 	case "roku":
-		s, err := roku.Start(roku.Options{Gate: g})
+		s, err := roku.Start(roku.Options{Gate: g, Host: host, Port: roku.FreePort, SSDPPort: roku.FreePort})
 		must(t, err)
 		t.Cleanup(func() { s.Close() })
 		port := strconv.Itoa(s.Port())
@@ -249,22 +257,6 @@ func pipe(t *testing.T, tv aTV) remote {
 	go func() { defer close(over); ended <- c.Wait() }()
 	t.Cleanup(func() { <-over })
 	return remote{func(s string) { io.WriteString(in, s) }, out, ended}
-}
-
-func pty(t *testing.T) (master, tty *os.File) {
-	t.Helper()
-	master, err := os.OpenFile("/dev/ptmx", os.O_RDWR|syscall.O_NOCTTY, 0)
-	must(t, err)
-	var unlock, n int32
-	for req, arg := range map[uintptr]*int32{syscall.TIOCSPTLCK: &unlock, syscall.TIOCGPTN: &n} {
-		if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, master.Fd(), req, uintptr(unsafe.Pointer(arg))); e != 0 {
-			t.Fatal(e)
-		}
-	}
-	tty, err = os.OpenFile("/dev/pts/"+strconv.Itoa(int(n)), os.O_RDWR|syscall.O_NOCTTY, 0)
-	must(t, err)
-	t.Cleanup(func() { master.Close(); tty.Close() })
-	return master, tty
 }
 
 func until(t *testing.T, what string, is func() bool) {

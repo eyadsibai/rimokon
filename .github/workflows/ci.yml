@@ -883,6 +883,21 @@ jobs:
           go test -race -count=1 -v ./internal/sim/roku -run '^(TestParity_Recorded|TestECP|TestSet_WhatTheOtherTook)$'
           go test -race -count=1 -v ./internal/ci -run '^(TestWorkflowEachCheckCanFail|TestWorkflowWhatCountsAsJoined|TestDistroCheck(FindsGuidesCommands|EveryMarkedBlockRuns|UnknownPackageManagerSaysSo|RefusesOutsideContainer)|TestNixNativeChecks|TestMacRetiredPythonUnitCoverage)$'
 
+      - name: Keys and text when a Mac's network goes
+        # A Mac has no network of a test's own, as Linux has: its packet filter drops what goes between
+        # the tests' connections instead. That takes an administrator, which a hosted runner has.
+        if: strategy.job-index == 0
+        working-directory: core
+        env:
+          RIMOKON_NO_DISCOVERY: "1"
+          RIMOKON_TEST_PF: "1"
+        run: |
+          sudo pfctl -q -f /etc/pf.conf
+          sudo pfctl -q -E
+          go test -count=1 -v ./internal/shared/netdial -run '^(TestAnswered|TestLimited)'
+          go test -count=1 -v ./internal/shared/keypress -run '^(TestArrived|TestLink)$'
+          go test -count=1 -timeout 15m -v ./internal/drivers/lostnet
+
       - name: Native CI policy and protocol oracle tests
         if: strategy.job-index == 1
         working-directory: core
