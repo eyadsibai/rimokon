@@ -196,10 +196,15 @@ func runJourneys(ctx context.Context, intent Intent, sources Sources, parent str
 			return errors.Join(append(results.failures, err)...)
 		}
 		fmt.Fprintf(out, "RUN %s\n", j.name)
-		started := time.Now()
+		started, logged := time.Now(), r.logged()
+		r.told = false
 		journeyErr := j.run(ctx, r, diagnostic)
 		if ctx.Err() != nil {
 			return interrupted(j.name, journeyErr)
+		}
+		var skip skipped
+		if journeyErr != nil && !errors.As(journeyErr, &skip) && !r.told {
+			r.tellLogs(diagnostic, logged)
 		}
 		// Each operation is attempted even after a failure. Canceling a
 		// spare sleep timer and stopping any still-running journey happen
@@ -247,7 +252,6 @@ func runJourneys(ctx context.Context, intent Intent, sources Sources, parent str
 		if aboutSeconds[j.name] > 0 && intent.run != nil {
 			fmt.Fprintf(diagnostic, "e2e: %s took %.0f s, putting the TV back included\n", j.name, time.Since(started).Seconds())
 		}
-		var skip skipped
 		switch {
 		case errors.As(journeyErr, &skip):
 			fmt.Fprintf(out, "SKIP %s: %s\n", j.name, skip.reason)
