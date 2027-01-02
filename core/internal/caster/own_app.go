@@ -641,6 +641,9 @@ func (m *member) oursByTitle(title string, now time.Time) bool {
 func (m *member) playsOurs(p device.Playing, now time.Time) {
 	a := m.app
 	a.untold, a.odd, a.played = 0, 0, true
+	if p.State == "playing" {
+		confirmRecent(m.g.history, m.tv)
+	}
 	says := "playing"
 	if p.State == "paused" {
 		says = "paused"
