@@ -168,11 +168,11 @@ func parseTVStatus(text string, code int) tvStatus {
 // as it came, read as mpris.py read it.
 type castState map[string]any
 
-func (c castState) state() string { s, _ := c["state"].(string); return s }
-func (c castState) active() bool  { return castActive[c.state()] }
-
 // speakers are those that play it, when no TV does.
 func (c castState) speakers() []any { on, _ := c["speakers"].([]any); return on }
+
+func (c castState) state() string { s, _ := c["state"].(string); return s }
+func (c castState) active() bool  { return castActive[c.state()] }
 
 // view is what the player shows, and what it can do.
 type view struct {

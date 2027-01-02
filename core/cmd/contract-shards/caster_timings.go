@@ -5,9 +5,9 @@ package main
 // newCasterTestSeconds.
 //
 // They're from CI: the longest of three runs on 2027-01-01 and 2027-01-02 (53205963302, 53272133510 and
-// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation, those of a message and
-// those of speakers were measured on a computer here, up to four times each, where others took as long as in CI.
-// FFmpeg is about twice as slow there, so a presentation may take longer than it says here.
+// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation and those of a message
+// were measured on a computer here, up to four times each, where others took as long as in CI. FFmpeg is about twice
+// as slow there, so a presentation may take longer than it says here.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -311,6 +311,7 @@ var casterTimings = []casterTiming{
 	{"TestSoundOfThisComputerOnALG", 3, 3},
 	{"TestSoundOfThisComputerOnSeveralTVs", 2, 1},
 	{"TestSoundOfWhatIsntThere", 1, 1},
+	// Those of speakers were measured on a computer here as well
 	{"TestSpeakersAfterACrash", 6, 1},
 	{"TestSpeakersAll", 2, 1},
 	{"TestSpeakersAndTheQueue", 4, 1},

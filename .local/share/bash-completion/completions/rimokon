@@ -13,7 +13,7 @@ _rimokon_cmds="version demo setup tvs speakers use link forget discover adapters
   help volume log settings"
 _rimokon_library_cmds="add discover browse list remove search recent"
 _rimokon_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
-  restart remove move clear stop vol speakers resync status quit"
+  restart remove move clear stop resync vol speakers status quit"
 _rimokon_screen_cmds="on extend mirror off toggle audio headless status setup pair"
 _rimokon_lgtv_cmds="status on off screen vol mute unmute play pause stop ff rew input apps app
   close foreground open youtube ytsearch notify alert shot peek key type gridtype remote pipe cast

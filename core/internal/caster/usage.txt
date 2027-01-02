@@ -62,6 +62,9 @@ rimokon cast — Rimokon's own caster: a queue, resume, links, transcoding.
   rimokon cast play <file|url> --all      --all plays it on every TV set up. pause, resume, toggle,
                                           seek and stop then go to all of them, and status lists
                                           each TV
+= resync: in a broadcast, every TV to the leader's position
+  rimokon cast resync                     in a broadcast: seek every TV to where the leader is (the
+                                          first TV named, or the config's first, that is playing)
 = vol: how loud the speakers of a cast are
   rimokon cast vol [0-100|up|down] [--json]
                                           how loud each speaker of this cast is, or make all of
@@ -70,9 +73,6 @@ rimokon cast — Rimokon's own caster: a queue, resume, links, transcoding.
   rimokon cast speakers A,B | --all-speakers [--json]
                                           which groups and what music a cast to these speakers
                                           would change, without changing anything
-= resync: in a broadcast, every TV to the leader's position
-  rimokon cast resync                     in a broadcast: seek every TV to where the leader is (the
-                                          first TV named, or the config's first, that is playing)
 = status: what's playing
   rimokon cast status [--json]            what's playing
 = watch: the state as JSON, one line per change

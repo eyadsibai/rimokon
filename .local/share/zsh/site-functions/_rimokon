@@ -138,9 +138,9 @@ _rimokon_commands() { # sets cmds, the caller's, to list $1
       'move:move the nth to place m'
       'clear:empty the queue'
       'stop:stop the TV, keep the queue'
+      'resync:in a broadcast, every TV to the leader'\''s position'
       'vol:how loud the speakers of a cast are'
       'speakers:what a cast to some speakers would change'
-      'resync:in a broadcast, every TV to the leader'\''s position'
       'status:what'\''s playing'
       'quit:stop playback and the background service'
     ) ;;
