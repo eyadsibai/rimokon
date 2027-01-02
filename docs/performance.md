@@ -26,7 +26,7 @@ An Android TV takes longer on purpose. It sets up an input device for each new c
 
 ### Repeat it
 
-You need Linux, Go and the repository. The check puts itself in a network with only loopback, so it can't reach a real TV. It takes about eight minutes.
+You need Linux, Go and the repository. The check puts itself in a network with only loopback, so it can't reach a real TV. It takes about ten minutes.
 
 ```sh
 cd core
