@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -319,11 +320,11 @@ func (b *bridge) look(ctx context.Context) {
 
 // save writes the one file that the windows keep something in.
 func (b *bridge) save(path, text string) {
-	if path != b.saves {
+	if filepath.Clean(path) != b.saves { // the windows put it together from the folder's variable, as that is
 		b.warn("the windows may not write that file")
 		return
 	}
-	if err := config.WritePrivate(path, []byte(strings.ToValidUTF8(text, ""))); err != nil {
+	if err := config.WritePrivate(b.saves, []byte(strings.ToValidUTF8(text, ""))); err != nil {
 		b.warn("saving what the windows keep: %v", err)
 	}
 }

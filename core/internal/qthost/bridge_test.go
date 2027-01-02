@@ -386,9 +386,12 @@ func TestTheWindowSavesOneFile(t *testing.T) {
 	if why := <-w.warned; !strings.Contains(why, "may not write") {
 		t.Errorf("warned %q", why)
 	}
-	w.say(message{Say: "save", Path: w.bridge.saves, Text: `{"speed":2}` + "\n"})
-	until(t, "the file", func() bool { b, _ := os.ReadFile(w.bridge.saves); return string(b) == `{"speed":2}`+"\n" })
-	if info, err := os.Stat(w.bridge.saves); err != nil || info.Mode().Perm() != 0o600 {
+	saves := w.bridge.saves
+	for _, path := range []string{saves, filepath.Dir(saves) + "//remote.json"} { // as from XDG_STATE_HOME=~/state/
+		w.say(message{Say: "save", Path: path, Text: `{"from":"` + path + `"}` + "\n"})
+		until(t, "the file", func() bool { b, _ := os.ReadFile(saves); return string(b) == `{"from":"`+path+`"}`+"\n" })
+	}
+	if info, err := os.Stat(saves); err != nil || info.Mode().Perm() != 0o600 {
 		t.Errorf("%v, %v", info.Mode(), err)
 	}
 	if _, err := os.Stat(other); err == nil {
