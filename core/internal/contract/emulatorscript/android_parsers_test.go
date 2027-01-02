@@ -19,6 +19,7 @@ import (
 func parserFixture(t *testing.T) *shellFixture {
 	t.Helper()
 	f := fixture(t, "android-tv-emulator")
+	f.computer("Linux", "x86_64")
 	parserEnvironment(f)
 	f.env["RIMOKON_ATV_CACHE"] = f.dir + "/cache"
 	return f

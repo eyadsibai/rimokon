@@ -105,7 +105,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"CONTRIBUTING.md", `bash-completion/completions/beam`, "the completions' file name"},
 	{"docs/install.md", `(bash-completion/completions|bash_completion\.d)/beam`, "the completions' file name"},
 	{"CONTRIBUTING.md", `checks\.x86_64-linux\.beam-tv|beam-darwin-dlna`, "Nix checks keep their names"},
-	{"CONTRIBUTING.md", `beam-tv-emulator|beam-atv-emulator`, "the emulators' folders"},
+	{"CONTRIBUTING.md", `beam-tv-emulator`, "scripts/tv-emulator's folder"},
 	{"CONTRIBUTING.md", `BEAM_NO_DISCOVERY`, "settings of the tests, which read only these names"},
 	{"", `RIMOKON_E2E_BEAM\b`, "the real-TV checks' setting for the program to test"},
 }

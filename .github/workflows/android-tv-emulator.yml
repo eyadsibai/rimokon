@@ -14,6 +14,11 @@ on:
       - .github/workflows/android-tv-emulator.yml
   workflow_dispatch:
     inputs:
+      computer:
+        description: Where it runs. intel-mac only tries the script on a Mac (issue 83)
+        type: choice
+        options: [linux, intel-mac]
+        default: linux
       tag:
         description: System image (google-tv or android-tv)
         default: google-tv
@@ -28,7 +33,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: android-tv-emulator-${{ github.ref }}
+  group: android-tv-emulator-${{ github.ref }}-${{ inputs.computer }}
   cancel-in-progress: true
 
 # Every test here runs with Beam's LAN discovery off (CONTRIBUTING.md, "Tests"): no mDNS,
@@ -40,7 +45,7 @@ env:
 jobs:
   emulator:
     # Not for a draft: marking it ready runs it (ready_for_review)
-    if: ${{ !github.event.pull_request.draft }}
+    if: ${{ !github.event.pull_request.draft && inputs.computer != 'intel-mac' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -71,14 +76,14 @@ jobs:
       - uses: actions/cache/restore@v4
         id: cache
         with:
-          path: ~/.cache/beam-atv-emulator/downloads
+          path: ~/.cache/rimokon-atv-emulator/downloads
           key: atv-emulator-downloads-${{ hashFiles('scripts/android-tv-emulator') }}
           restore-keys: atv-emulator-downloads-
 
       # Fetch dependencies only before isolation; setup does not start the emulator.
       - name: Prepare SDK and test tools
         run: |
-          export RIMOKON_ATV_CACHE="$HOME/.cache/beam-atv-emulator"
+          export RIMOKON_ATV_CACHE="$HOME/.cache/rimokon-atv-emulator"
           scripts/android-tv-emulator setup
           (cd core && go build -o ../.local/bin/beam ./cmd/rimokon)
           echo "RIMOKON_ATV_CACHE=$RIMOKON_ATV_CACHE" >> "$GITHUB_ENV"
@@ -89,7 +94,7 @@ jobs:
         if: always() && steps.cache.outputs.cache-hit != 'true'
         continue-on-error: true
         with:
-          path: ~/.cache/beam-atv-emulator/downloads
+          path: ~/.cache/rimokon-atv-emulator/downloads
           key: atv-emulator-downloads-${{ hashFiles('scripts/android-tv-emulator') }}
 
       # A single namespace owns the emulator and ADB server, both native runs,
@@ -313,3 +318,80 @@ jobs:
           # The PID namespace also stops any descendants on cancellation.
           ! pgrep -a -f 'qemu-system|emulator/(emulator|netsimd)' || { echo "left running"; exit 1; }
           ! ss -Htln 'sport = :6466 or sport = :6467' | grep . || { echo "a port still open"; exit 1; }
+
+  # The steps of #83 on a Mac with an Intel processor. It starts only by hand:
+  #   gh workflow run android-tv-emulator.yml --ref <branch> -f computer=intel-mac
+  # GitHub's Macs with Apple Silicon can't do this: an emulator gets no hardware virtualization there.
+  intel-mac:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.computer == 'intel-mac' }}
+    runs-on: macos-15-intel
+    timeout-minutes: 90
+    env:
+      RIMOKON_ATV_MEMORY: "3072"
+      RIMOKON_ATV_BOOT_TIMEOUT: "1800"
+      RIMOKON_ATV_TAG: ${{ inputs.tag }}
+      RIMOKON_ATV_API_LEVEL: ${{ inputs.api }}
+      RIMOKON_ATV_ABI: ${{ inputs.abi }}
+    steps:
+      - name: Check the Mac
+        shell: bash
+        run: |
+          sw_vers
+          sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+          df -h "$HOME"
+          # Without hardware virtualization the TV would take hours to start
+          if [[ $(uname -m) != x86_64 || $(sysctl -n kern.hv_support) != 1 ]]; then
+            echo "::error::the emulator needs a Mac with an Intel processor and hardware virtualization"
+            exit 1
+          fi
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+
+      - name: Build Rimokon and fetch the emulator
+        shell: bash
+        run: |
+          (cd core && CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/bin/rimokon" ./cmd/rimokon)
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          scripts/android-tv-emulator setup
+          "$HOME/.cache/rimokon-atv-emulator/sdk/emulator/emulator" -accel-check || true
+          df -h "$HOME"
+
+      # With settings of its own, as in #83. Once the TV is up every step is tried, also after one that
+      # failed, so that the log says what each of them did.
+      - name: Try each step on the TV
+        shell: bash
+        run: |
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config" XDG_STATE_HOME="$RUNNER_TEMP/state"
+          mkdir -p "$XDG_CONFIG_HOME/rimokon"
+          failed=0
+          try() {
+            printf '\n$ %s\n' "$*"
+            "$@" || { echo "::error::$* failed (exit $?)"; failed=1; }
+          }
+          settings() { scripts/android-tv-emulator config > "$XDG_CONFIG_HOME/rimokon/config.toml"; }
+          pair() { scripts/android-tv-emulator pair-code 60 | rimokon tv pair; }
+          nothing_left() { ! pgrep -fl 'qemu-system|emulator/(emulator|netsimd)'; }
+          scripts/android-tv-emulator start --headless
+          try scripts/android-tv-emulator status
+          try settings
+          try pair
+          try rimokon status
+          try rimokon key home
+          try rimokon vol 10
+          try rimokon off
+          try rimokon status
+          try rimokon on
+          try rimokon status
+          try scripts/android-tv-emulator stop
+          try nothing_left
+          exit "$failed"
+
+      - name: Emulator log on failure
+        if: failure()
+        run: tail -n 200 "$HOME/.cache/rimokon-atv-emulator/emulator.log"

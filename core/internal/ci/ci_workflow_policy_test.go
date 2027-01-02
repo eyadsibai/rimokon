@@ -294,7 +294,8 @@ func TestCIExternalWorkflowsWaitForReady(t *testing.T) {
 				t.Fatal("external workflow has no jobs")
 			}
 			for job, body := range w.jobs {
-				if !regexp.MustCompile(`^(    #.*\n)*    if: \$\{\{ !github\.event\.pull_request\.draft \}\}\n`).MatchString(body) {
+				// Not for a draft, or only by hand. What's added may only narrow it: no ||
+				if !regexp.MustCompile(`^(    #.*\n)*    if: \$\{\{ (!github\.event\.pull_request\.draft|github\.event_name == 'workflow_dispatch')( && [^|}]+)? \}\}\n`).MatchString(body) {
 					t.Errorf("%s is not guarded against draft pull requests", job)
 				}
 			}
