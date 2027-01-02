@@ -756,8 +756,7 @@ func (s *Sim) answersFirst(r *http.Request) bool {
 	select {
 	case <-time.After(wait):
 		return true
-	case <-r.Context().Done():
-	case <-s.done:
+	case <-r.Context().Done(): // as the simulator closes, too
 	}
 	return false
 }

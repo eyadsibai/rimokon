@@ -156,24 +156,30 @@ func TestASlowFirstConnection(t *testing.T) {
 	}
 
 	// Who hangs up meanwhile is never asked about
+	hangsUp := func(after time.Duration) {
+		ctx, cancel := context.WithTimeout(t.Context(), after)
+		defer cancel()
+		if c, err := ws.Dial(ctx, fmt.Sprintf("wss://%s:8002/api/v2/channels/samsung.remote.control?name=QmVhbQ==", s.Host())); err == nil {
+			c.Abort()
+			t.Error("the connection opened")
+		}
+	}
+	hangsUp(slow / 3)
+	time.Sleep(slow)
+	if st := s.State(); st.Prompts != 2 || len(st.Clients) != 3 {
+		t.Errorf("the TV asked about a client that had gone: %d prompts, for %q", st.Prompts, st.Clients)
+	}
 	if err := s.Set(map[string]any{"first_connect_ms": 60000}); err != nil {
 		t.Fatal(err)
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
-	defer cancel()
-	if c, err := ws.Dial(ctx, fmt.Sprintf("wss://%s:8002/api/v2/channels/samsung.remote.control?name=QmVhbQ==", s.Host())); err == nil {
-		c.Abort()
-		t.Error("the connection opened")
-	}
+	go hangsUp(time.Minute)
+	time.Sleep(slow / 3)
 	done := make(chan bool)
 	go func() { s.Close(); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Close waits for a connection that's held back")
-	}
-	if st := s.State(); st.Prompts != 2 {
-		t.Errorf("the TV asked about a client that had gone: %d prompts", st.Prompts)
 	}
 }
 

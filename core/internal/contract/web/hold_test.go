@@ -90,6 +90,9 @@ func TestAHeldKey(t *testing.T) {
 		equals(t, w.refused("hold", object{"key": key, "id": "five"}), "unknown key")
 	}
 	w.edges(tv, "+KEY_DOWN", "-KEY_DOWN", "+KEY_UP", "-KEY_UP", "+KEY_LEFT", "-KEY_LEFT")
+	// The log has the holds, and each second's word that one goes on only with debugging on, as here
+	w.logMatches(` web INFO \[\d+\] POST /api/hold 200 `)
+	w.logMatches(` web DEBUG \[\d+\] POST /api/holding 200 `)
 }
 
 // Whatever becomes of the phone, of this computer's page or of the TV's own connection, the key is let go.

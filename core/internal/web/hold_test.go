@@ -101,6 +101,51 @@ func TestAPhoneThatIsGone(t *testing.T) {
 	}
 }
 
+// A pipe that ends by itself holds nothing any more, and the page is told that.
+func TestAHoldWhosePipeEnds(t *testing.T) {
+	quietFor(t, time.Minute)
+	_, b := lgTV(t)
+	lines := beginning(t, b, holdsUp, `"hold UP") sent; exit 1;;`)
+	if got := held(t, b.hold, object{"key": "up", "id": "one"}); got != "held" {
+		t.Fatalf("the page is told %q", got)
+	}
+	for end := time.Now().Add(10 * time.Second); held(t, b.stillHeld, object{"id": "one"}) == "held"; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the page is told that it's still held")
+		}
+	}
+	press(t, b.release, object{"id": "one"})
+	until(t, lines, "hold_UP")
+}
+
+// Home, Back, Menu and OK may bring another app to the screen, held or not: what the TV said before they went, or
+// were let go, isn't shown any more.
+func TestAKeyThatChangesTheScreen(t *testing.T) {
+	quietFor(t, time.Minute)
+	_, b := lgTV(t)
+	beginning(t, b, holdsUp, "")
+	for key, changes := range map[string]bool{"ok": true, "up": false} {
+		for _, do := range []struct {
+			what string
+			do   func()
+		}{
+			{"tapped", func() { press(t, b.key, object{"key": key}) }},
+			{"held", func() { held(t, b.hold, object{"key": key, "id": "one" + key}) }},
+			{"let go", func() { press(t, b.release, object{"id": "one" + key}) }},
+		} {
+			b.mu.Lock()
+			before := b.request
+			b.mu.Unlock()
+			do.do()
+			b.mu.Lock()
+			if got := b.request != before; got != changes {
+				t.Errorf("%s %s: the status is asked for anew: %v, want %v", key, do.what, got, changes)
+			}
+			b.mu.Unlock()
+		}
+	}
+}
+
 // A key that can't be held, or not on this TV, is pressed once, in its turn.
 func TestWhatCantBeHeld(t *testing.T) {
 	for _, c := range []struct {
