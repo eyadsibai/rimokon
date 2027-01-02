@@ -162,11 +162,12 @@ func (p *preparer) computer(ctx context.Context, target Target) (*prepared, erro
 
 // gaveUp is why ffmpeg couldn't go on, once it has, for the TV at those addresses. This computer's sound that
 // has gone away is over, as a song is.
-func (v *Sent) gaveUp(kind string, tv ...string) *Error {
+func (v *Sent) gaveUp(kind string, s *Server, tv ...string) *Error {
+	if kind != computerSound {
+		return s.Refused()
+	}
 	mac := v.Convert.Mac
 	switch {
-	case kind != computerSound:
-		return v.server.Refused()
 	case mac != nil && mac.why.Load() != nil:
 		return mac.why.Load()
 	case v.Reached(tv...):

@@ -166,8 +166,8 @@ func TestAMacsSoundGoesToTheTV(t *testing.T) {
 	if !strings.HasPrefix(body, "RIFF") || !bytes.Equal(loud([]byte(body)[44:]), slices.Concat(one, two)) {
 		t.Errorf("the TV got %d bytes", len(body))
 	}
-	if v.Failed() || !v.Done() || v.gaveUp(computerSound) != nil || log() != "" {
-		t.Errorf("failed: %v, done: %v, why: %v, log: %s", v.Failed(), v.Done(), v.gaveUp(computerSound), log())
+	if v.Failed() || !v.Done() || v.gaveUp(computerSound, nil) != nil || log() != "" {
+		t.Errorf("failed: %v, done: %v, why: %v, log: %s", v.Failed(), v.Done(), v.gaveUp(computerSound, nil), log())
 	}
 	m.cleared(t)
 }
@@ -288,7 +288,7 @@ func TestAMacWithoutItsSound(t *testing.T) {
 				rimokonSound.Close()
 			}
 			<-ended
-			if why := v.gaveUp(computerSound); !v.Failed() || v.Done() || why == nil || why.Message != c.says {
+			if why := v.gaveUp(computerSound, nil); !v.Failed() || v.Done() || why == nil || why.Message != c.says {
 				t.Errorf("failed: %v, done: %v, why: %v", v.Failed(), v.Done(), why)
 			}
 			if log() != c.logs {
