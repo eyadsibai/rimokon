@@ -333,7 +333,7 @@ complete -c __beam_cec -n __fish_use_subcommand -a pipe -d 'Drive one connection
 complete -c __beam_cec -n __fish_use_subcommand -a find -d 'List the CEC adapters on this computer'
 complete -c __beam_cec -n __fish_use_subcommand -a host -d 'The TV\'s adapter'
 complete -c __beam_roku -n __fish_use_subcommand -a 'find status host on off vol mute unmute play pause ff rew input apps app youtube key type remote pipe'
-set -g __beam_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop resync status quit
+set -g __beam_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop vol speakers resync status quit
 set -g __beam_dlna_cmds status host vol volume mute unmute cast
 set -g __beam_chromecast_cmds status host on vol volume mute unmute play pause stop youtube cast
 # <<< commands
@@ -492,6 +492,8 @@ complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -
 complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args)' -l library -d 'Items from a Jellyfin or Plex library'
 complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args)' -l to -x -a '(__beam_tvs)' -d 'On these TVs at once (commas between)'
 complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args)' -l all -d 'On every TV at once'
+complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args); and not contains -- --plan (__beam_args)' -l speakers -x -a '(__beam_speakers)' -d 'The sound, on these Sonos speakers at once (commas between)'
+complete -c beam -n '__beam_at cast; and not __beam_cast_sub; and not contains -- --window (__beam_args); and not contains -- --plan (__beam_args)' -l all-speakers -d 'The sound, on every Sonos speaker at once'
 complete -c beam -n '__beam_at settings 0' -a migrate -d 'Convert the former config'
 complete -c beam -n '__beam_at settings 0' -a move -d 'Give the folders their new name'
 complete -c beam -n '__beam_at settings; and contains -- (__beam_args)[2] migrate' -l print -d 'Print the conversion without writing'

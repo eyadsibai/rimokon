@@ -202,6 +202,11 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon cast --audio <file|url>...
                               only the sound: a video link's, a radio station's, a film's
   rimokon cast --audio desktop  what this computer plays, live and some seconds behind (Linux)
+  rimokon cast --speakers A,B <file|dir|url>...
+                              only the sound, on several Sonos speakers at once
+                              (--all-speakers: on all of them)
+  rimokon cast vol [0-100|up|down]
+                              how loud the speakers of a cast are
   rimokon cast history [--clear]
                               where each video was stopped, or forget it all
 = move: go on watching on another TV

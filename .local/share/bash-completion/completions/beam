@@ -13,9 +13,9 @@ _beam_cmds="version demo setup tvs speakers use link forget discover adapters st
   activity scenes mqtt mpris palette menu web agents mcp help volume log settings"
 _beam_library_cmds="add discover browse list remove search recent"
 _beam_beam_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
-  restart remove move clear stop resync status quit"
+  restart remove move clear stop vol speakers resync status quit"
 _beam_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump restart
-  remove move clear stop resync status watch videos thumbs quit"
+  remove move clear stop vol speakers resync status watch videos thumbs quit"
 _beam_screen_cmds="on extend mirror off toggle audio headless status setup pair"
 _beam_dlna_cmds="cast seek state volume mute"
 _beam_lgtv_cmds="status on off screen vol mute unmute play pause stop ff rew input apps app close
@@ -140,8 +140,11 @@ _beam_tool() {
       case $sub in
         play|add)
           if [[ ${COMP_WORDS[COMP_CWORD-1]} == --to ]]; then _beam_reply "$(_beam_tvs)"  # a name; commas between more
-          elif [[ $_beam_cur == -* ]]; then _beam_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --speakers ]]; then _beam_reply "$(_beam_speakers)"
+          elif [[ $_beam_cur == -* ]]; then _beam_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers"
           fi ;;
+        vol) ((n == 1)) && _beam_reply "up down" ;;
+        speakers) if [[ $_beam_cur == -* ]]; then _beam_reply "--all-speakers --json"; elif ((n == 1)); then _beam_reply "$(_beam_speakers)"; fi ;;
         status) _beam_reply "--json" ;;
         history) _beam_reply "--clear" ;;
       esac ;;
@@ -276,7 +279,7 @@ _beam() {
         _beam_reply "--toggle --check"
       elif ((n == 1)); then
         if [[ $_beam_cur == -* ]]; then
-          _beam_reply "--plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --window"
+          _beam_reply "--plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers --window"
         else
           _beam_reply "$_beam_beam_cast_cmds"
           local f
@@ -287,11 +290,13 @@ _beam() {
         _beam_tool cast $((i + 1))
       elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --to ]]; then
         _beam_reply "$(_beam_tvs)"
+      elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --speakers ]]; then
+        _beam_reply "$(_beam_speakers)"
       elif [[ $_beam_cur == -* ]]; then
         if [[ ${COMP_WORDS[i+1]} == --plan ]]; then
           _beam_reply "--json --transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
         else
-          _beam_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          _beam_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers"
         fi
       fi ;;
     settings)

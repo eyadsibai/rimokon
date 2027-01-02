@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 )
@@ -23,11 +24,15 @@ const (
 	computerSoundTitle = "This computer's sound"
 )
 
-// sound converts only the sound of these, length seconds of it (0: not known): to MP3, or to WAV for an LG.
+// sound converts only the sound of these, length seconds of it (0: not known): to MP3, or to WAV for an LG. Speakers get
+// it as a file, if it has a length.
 func (t Target) sound(length float64, inputs ...string) *Conversion {
 	c := &Conversion{Inputs: inputs, Music: true, length: length, Audio: []string{"-c:a", "libmp3lame", "-b:a", "320k", "-ar", "48000", "-ac", "2"}}
-	if t.WAV {
+	switch {
+	case t.WAV:
 		c = c.asWAV()
+	case t.Speakers != nil && length > 0:
+		c = c.asFile(length)
 	}
 	return c
 }
@@ -80,6 +85,20 @@ func (i Info) listedAs(path string, plays []string) string {
 
 // mayBeListed is whether a TV could list it: only the TV can tell.
 func (i Info) mayBeListed(path string) bool { return i.listedAs(path, []string{"*"}) != "" }
+
+// playedAs is the type that speakers play this music file as, "" when they can't play it as it is.
+func (i Info) playedAs(path string, f *device.SpeakerFormats) string {
+	if a := i.first("audio"); a.Rate > f.Rate || a.Channels > f.Channels {
+		return ""
+	}
+	if i.directMusic(path) {
+		if mime := MIME(path); slices.Contains(f.Types, mime) {
+			return mime
+		}
+		return ""
+	}
+	return i.listedAs(path, f.Types)
+}
 
 // ResolveSound is ResolveLink for the sound alone.
 func ResolveSound(ctx context.Context, url string) (*Link, error) {

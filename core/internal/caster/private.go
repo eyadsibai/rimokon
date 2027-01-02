@@ -33,7 +33,7 @@ func LinksOnStdin(args []string) (rest []string, input string, err error) {
 		option, value, joined := strings.Cut(a, "=")
 		switch {
 		case a == "--stdin": // it's added at the end
-		case a == "--all" || slices.Contains(playFlags, a):
+		case slices.Contains([]string{"--all", "--all-speakers", "--json"}, a) || option == "--yes" && !hasLink.MatchString(value) || slices.Contains(playFlags, a):
 			rest = append(rest, a)
 		case slices.Contains(playValues, option):
 			rest = append(rest, a)

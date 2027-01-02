@@ -9,6 +9,11 @@ cast — our own caster for the living-room TV: a queue, resume, links, transcod
   cast play --library <id>...     play from a Jellyfin or Plex library (`rimokon library search`);
                                   library:<name>:<id> works anywhere a file does, and --folder
                                   plays an episode and the rest of its season
+  cast play <file|dir|url>... --speakers A,B
+                                  only the sound, on these Sonos speakers at once. They play
+                                  together until it's over, and go back to their groups then.
+                                  Before another room's group or music changes, it asks (--yes:
+                                  it doesn't). --all-speakers: on all that are set up and on
 = add: add to the end of the queue
   cast add <file|dir|url>...      add to the end of the queue (starts it when idle)
   cast play|add --stdin           the same, one file, folder or link a line on stdin: keeps
@@ -52,6 +57,14 @@ cast — our own caster for the living-room TV: a queue, resume, links, transcod
   cast play <file|url> --to A,B   a broadcast: one video on several TVs at once, of any make;
   cast play <file|url> --all      --all plays it on every TV set up. pause, resume, toggle, seek
                                   and stop then go to all of them, and status lists each TV
+= vol: how loud the speakers of a cast are
+  cast vol [0-100|up|down] [--json]
+                                  how loud each speaker of this cast is, or make all of them
+                                  that loud (for a TV: rimokon vol)
+= speakers: what a cast to some speakers would change
+  cast speakers A,B | --all-speakers [--json]
+                                  which groups and what music a cast to these speakers would
+                                  change, without changing anything
 = resync: in a broadcast, every TV to the leader's position
   cast resync                     in a broadcast: seek every TV to where the leader is (the first
                                   TV named, or the config's first, that is playing)
@@ -73,6 +86,7 @@ Options for play/add: --transcode always converts with ffmpeg; --no-subs skips s
 Local music (MP3, M4A, AAC, FLAC and other audio files) uses the same queue.
 MP3 and AAC in M4A are sent directly. So are FLAC, WAV, Ogg Vorbis, AAC and WMA to a DLNA TV
 that says it plays them. Other audio converts to a stereo MP3 stream, or to WAV for an LG.
+Speakers get MP3, AAC in M4A, FLAC, Ogg Vorbis and WMA as they are, up to 48 kHz in stereo.
 Folders include video and music files in natural order; subtitles are for video.
 
 `cast play --audio desktop` plays what this computer plays, live, on Linux with PipeWire or

@@ -112,6 +112,16 @@ func TestWordsAsThePythonCast(t *testing.T) {
 			want = strings.Replace(want, "or its line says cast=", "or its TV table has a cast field", 1)
 			want = strings.Replace(want, "cast seek <secs|H:MM:SS|+N|-N>  jump", "cast seek <secs|M:SS|H:MM:SS|+N|-N>\n                                  jump", 1)
 			want = strings.Replace(want, "\n\n  cast play <file|dir|url>...", "\n\n  rimokon cast --plan [--json] <file> [--to A,B | --all]\n                                  preview media playback decisions offline\n\n  cast play <file|dir|url>...", 1)
+			for _, since := range []struct{ from, before string }{ // the lines about speakers
+				{"  cast play <file|dir|url>... --speakers", "  cast add <file"}, {"  cast vol [", "  cast resync "}, {"Speakers get MP3", "Folders include"},
+			} {
+				_, lines, _ := strings.Cut(got, since.from)
+				lines, _, ok := strings.Cut(lines, since.before)
+				if !ok {
+					t.Errorf("cast %q: the help has no %q before %q", args, since.from, since.before)
+				}
+				want = strings.Replace(want, since.before, since.from+lines+since.before, 1)
+			}
 		}
 		want = strings.Replace(want, "cast: no videos in", "cast: no videos or music in", 1)
 		if len(args) > 0 { // a mistake in the words: the command's own usage, exit 2, and a word too many is one
@@ -425,6 +435,9 @@ func TestPrintStatus(t *testing.T) {
 		`{"state": "paused", "index": 0, "position": 3, "duration": 9, "leader": "b", "queue": [{"title": "a"}], "group": [{"name": "salón", "state": "error", "message": "no"},
 		  {"name": "b", "state": "playing", "position": 61}, {"name": "c", "state": "playing", "position": 61, "mode": "tvapp"}]}`: "paused  0:03 / 0:09\n" +
 			"  salón  error  (no)\n  b      playing  1:01  [leader]\n  c      playing\n▶  1. a\n",
+		`{"state": "playing", "speakers": ["den", "kitchen", "bath"], "index": 0, "queue": [{"title": "a"}], "position": 3, "duration": 9}`: "playing on den, kitchen and bath  0:03 / 0:09\n▶  1. a\n",
+		`{"state": "stopped", "speakers": ["den"], "index": 0, "queue": [{"title": "a"}], "regrouping": true}`:                              "stopped  (the speakers' groups are being put back)\n▶  1. a\n",
+		`{"state": "idle", "queue": [], "message": "bath stays as it is"}`:                                                                  "nothing queued  (bath stays as it is)\n",
 	} {
 		v, err := py.Load([]byte(in))
 		if err != nil {

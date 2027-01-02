@@ -42,20 +42,23 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 	}
 	switch args[0] {
 	case "pause", "resume", "toggle", "seek", "sub-offset", "recent", "history", "next", "prev", "jump", "restart",
-		"remove", "move", "clear", "stop", "status", "quit", "resync", "-h", "--help", "help":
+		"remove", "move", "clear", "stop", "status", "quit", "resync", "speakers", "vol", "-h", "--help", "help":
 		return b.foregroundCommand(ctx, "cast", args...)
 	}
-	if device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
+	onTV := !caster.NamesSpeakers(args) // else no TV has a part in it
+	if onTV && device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
 		!slices.ContainsFunc(args, func(arg string) bool {
 			return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all"
 		}) {
 		return b.usage(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
 	}
-	if !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) && !caster.AppOnly(args) {
+	if onTV && !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) && !caster.AppOnly(args) {
 		return b.failed(route.ErrMedia)
 	}
-	if code := b.controlOnlyTargets(args); code != 0 {
-		return code
+	if onTV {
+		if code := b.controlOnlyTargets(args); code != 0 {
+			return code
+		}
 	}
 	if args[0] != "play" && args[0] != "add" {
 		args = append([]string{"play"}, args...)

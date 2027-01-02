@@ -147,6 +147,8 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'move:move the nth to place m'
       'clear:empty the queue'
       'stop:stop the TV, keep the queue'
+      'vol:how loud the speakers of a cast are'
+      'speakers:what a cast to some speakers would change'
       'resync:in a broadcast, every TV to the leader'\''s position'
       'status:what'\''s playing'
       'quit:stop playback and the background service'
@@ -169,6 +171,8 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'move:move the nth to place m'
       'clear:empty the queue'
       'stop:stop the TV, keep the queue'
+      'vol:how loud the speakers of a cast are'
+      'speakers:what a cast to some speakers would change'
       'resync:in a broadcast, every TV to the leader'\''s position'
       'status:what'\''s playing'
       'watch:the state as JSON, one line per change'
@@ -421,7 +425,12 @@ _beam_tool() {
     lgtv:gridtype) (( n == 1 )) && compadd -- --replace ;;
     lgtv:devmode) if (( n == 1 )); then compadd renew status fetch set gui install; elif (( n == 2 )) && [[ $words[CURRENT-1] == install ]]; then compadd moonlight; fi ;;
     cast:(play|add))
-      if [[ $PREFIX == -* ]]; then compadd -- --transcode --no-subs --audio --from-start --folder --library --stdin --to --all; else _files; fi ;;
+      if [[ $PREFIX == -* ]]; then compadd -- --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers
+      elif [[ $words[CURRENT-1] == --speakers ]]; then compadd -- ${(f)"$(_beam_speakers)"}
+      else _files; fi ;;
+    cast:vol) (( n == 1 )) && compadd up down ;;
+    cast:speakers)
+      if [[ $PREFIX == -* ]]; then compadd -- --all-speakers --json; elif (( n == 1 )); then compadd -- ${(f)"$(_beam_speakers)"}; fi ;;
     cast:status|tv-screen:status) compadd -- --json ;;
     cast:history) compadd -- --clear ;;
     tv-screen:audio) (( n == 1 )) && compadd tv local toggle ;;
@@ -566,7 +575,7 @@ _beam_main() {
       if (( n == 2 )) && [[ $words[i+1] == --window ]]; then
         compadd -- --toggle --check
       elif [[ $PREFIX == -* ]] && (( n == 1 )); then
-        compadd -- --plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --window
+        compadd -- --plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers --window
       elif (( n == 1 )); then
         _describe -t commands 'cast command' cmds
         _files
@@ -576,7 +585,9 @@ _beam_main() {
         _beam_tool cast
       elif [[ $PREFIX == -* ]]; then
         compadd -- --transcode --no-subs --audio --from-start --folder --library --stdin --to --all
-        if [[ $words[i+1] == --plan ]]; then compadd -- --json; fi
+        if [[ $words[i+1] == --plan ]]; then compadd -- --json; else compadd -- --speakers --all-speakers; fi
+      elif [[ $words[CURRENT-1] == --speakers ]]; then
+        compadd -- ${(f)"$(_beam_speakers)"}
       else
         _files
       fi ;;

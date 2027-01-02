@@ -170,7 +170,11 @@ func (v *Sent) Failed(tv ...string) bool {
 // FilePath and StreamPath are what follows the base in the video's address. A conversion starts
 // `at` seconds in, and n makes its address a new one for a TV that keeps what it has fetched.
 func (v *Sent) FilePath() string {
-	return "/file/" + v.token + "/" + py.Quote(v.File[strings.LastIndexByte(v.File, '/')+1:])
+	name := v.File[strings.LastIndexByte(v.File, '/')+1:]
+	if v.Convert.isFile() {
+		name = "audio.mp3"
+	}
+	return "/file/" + v.token + "/" + py.Quote(name)
 }
 
 func (v *Sent) StreamPath(at, n int) string {

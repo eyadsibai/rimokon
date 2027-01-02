@@ -56,9 +56,15 @@ func (p *queuePlayer) loadQueue() {
 	if o.Has("index") {
 		p.index = max(-1, min(int(number(o.Get("index"))), len(p.items)-1))
 	}
+	if s := speakersOf(o.Get("speakers")); s != nil {
+		p.tv.on(s.agreed(text(o.Get("yes"))))
+	}
 	if o.Get("waits") == true && p.current() != nil { // it waits on (#829): one from before v0.14.0 doesn't say so
-		on := py.AsObject(o.Get("tv"))
 		p.state, p.asked.waits = "paused", true
+		if p.tv.speakers != nil {
+			return
+		}
+		on := py.AsObject(o.Get("tv"))
 		p.tv.name, p.tv.host = text(on.Get("name")), text(on.Get("host"))
 		if text(on.Get("via")) == "chromecast" {
 			p.tv.via = "chromecast"
@@ -99,7 +105,13 @@ func (p *queuePlayer) saveQueue() {
 		items = append(items, o)
 	}
 	o := py.NewObject().Set("items", items).Set("index", p.index)
-	if p.asked.waits { // a service from before v0.14.0 leaves these two alone, and drops them as it writes
+	s := p.tv.wants()
+	if s != nil { // it's for them, whenever it goes on
+		o.Set("speakers", s.object()).Set("yes", s.key())
+	}
+	if p.asked.waits && s != nil {
+		o.Set("waits", true)
+	} else if p.asked.waits { // a service from before v0.14.0 leaves these two alone, and drops them as it writes
 		on := py.NewObject().Set("name", p.tv.name).Set("via", p.tv.via)
 		if p.tv.host != "" && !p.finder.known(p.tv.name) { // the settings have the others' addresses
 			on.Set("host", p.tv.host)

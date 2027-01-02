@@ -251,7 +251,8 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	subset(t, samsung+" key", c(samsung+" key "), words("SOURCE RETURN CHUP"))
 	matches(t, c, samsung+" vol ", "up down")
 	matches(t, c, "beam screen audio ", "tv local toggle")
-	const castOptions = "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+	const planOptions = "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+	const castOptions = planOptions + " --speakers --all-speakers"
 	matches(t, c, "cast play --", castOptions)
 	subset(t, "beam cast", c("beam cast "), h.subs["cast"].without(castInternal))
 	subset(t, "cast controls", c("beam cast "), words("recent history sub-offset"))
@@ -259,7 +260,10 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	line := "beam cast " + h.Path("videos/mo")
 	subset(t, line, fileNames(c(line)), words("movie.mkv"))
 	matches(t, c, "beam cast --", castOptions+" --plan --window")
-	matches(t, c, "beam cast --plan --", castOptions+" --json")
+	matches(t, c, "beam cast --plan --", planOptions+" --json")
+	matches(t, c, "beam cast --speakers ", "arc den")
+	matches(t, c, "beam cast vol ", "up down")
+	matches(t, c, "beam cast speakers --", "--all-speakers --json")
 	// The standalone Linux windows get window-only options.
 	matches(t, c, "beam remote --", "--window")
 	matches(t, c, "beam remote --window --", "--toggle --check")

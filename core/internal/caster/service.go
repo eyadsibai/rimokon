@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -36,7 +37,10 @@ import (
 //	{"cmd": "status"}  "ok" and "state"
 //	{"cmd": "watch"}   the state, then each change of it, until one side hangs up. The service stays while
 //	                   somebody watches, but not for one with "opts": {"listens": true} (rimokon mpris)
-//	{"cmd": <any other>, "args": [...], "opts": {...}}   "ok" or "error", and "state"
+//	{"cmd": "speakers", "opts": {...}}  "preview": what a cast to these speakers would change
+//	{"cmd": "vol", "opts": {...}}       "speakers": how loud those of the cast are ("to" or "step" changes it first)
+//	{"cmd": <any other>, "args": [...], "opts": {...}}   "ok" or "error", and "state". The error of one that would
+//	                   change the speakers, and that nobody has said yes to, comes with that preview in "asks"
 //
 // A field either side doesn't know is left alone, and a command it doesn't know is an error.
 
@@ -58,7 +62,10 @@ type status struct {
 	State   *py.Object // what clients show, the queue in it, and whether that only waits ("waiting": a jump is refused)
 	Host    string     // the TV's address, "" before there is one
 	TV      string     // its name
-	Via     string     // dlna or chromecast
+	Via     string     // dlna, chromecast or speakers
+
+	speakers *speakers    // those of the queue, when it has no TV
+	group    *rooms.Group // and while they play together
 
 	// While it plays, its clock seen running: the video was at at, then, of length (0:
 	// unknown); for a look that takes the TV seconds to answer. Up to upTo later (0: runOn)
@@ -609,6 +616,10 @@ func (s *Service) serve(c net.Conn) {
 		say(py.NewObject().Set("ok", true).Set("state", st.as(time.Now())))
 	case cmd == "handoff":
 		say(s.handoff(c, py.AsObject(req.Get("opts"))))
+	case cmd == "speakers":
+		say(s.preview(py.AsObject(req.Get("opts"))))
+	case cmd == "vol":
+		say(s.volume(py.AsObject(req.Get("opts"))))
 	case cmd == "watch":
 		s.watch(c, py.AsObject(req.Get("opts")).Get("listens") == true)
 	case cmd == "quit" && py.AsObject(req.Get("opts")).Get("unless_on") != true:
@@ -616,11 +627,15 @@ func (s *Service) serve(c net.Conn) {
 		s.stop()
 		io.Copy(io.Discard, c) // it answers by ending
 	default:
-		s.cancelMove()
 		opts := py.AsObject(req.Get("opts"))
 		if opts == nil {
 			opts = py.NewObject()
 		}
+		if no := s.asksFirst(cmd, opts); no != nil {
+			say(no.Set("state", s.last.Load().State))
+			return
+		}
+		s.cancelMove()
 		do := func() error { return s.do(cmd, args, opts) }
 		if cmd == controlCast {
 			do = func() error { return s.controlObserved(opts) }
@@ -696,7 +711,7 @@ func (l *serviceLog) crash(what string, why any, stack []byte) {
 
 // logWords are cast's commands, which a line in beam's log may name.
 var logWords = []string{"daemon", "play", "add", "resume", "toggle", "next", "prev", "jump", "restart", "seek", "remove",
-	"move", "status", "thumbs", "videos", "watch", "pause", "stop", "clear", "quit", "resync"}
+	"move", "status", "thumbs", "videos", "watch", "pause", "stop", "clear", "quit", "resync", "speakers", "vol"}
 
 // word is a command as beam's log has it: Beam's own words only, as anything may come in from
 // a command line or the socket.
