@@ -182,11 +182,14 @@ func (d *Driver) sendWake(ctx context.Context, h string) error {
 	if route.Remote(h) {
 		return route.ErrWake
 	}
-	if d.mac == "" {
+	macs := d.wakeAt()
+	if len(macs) == 0 {
 		return device.Errorf(device.ErrCantDo, "no MAC address saved yet; run rimokon status once while the TV is on")
 	}
-	if err := wol.Send(ctx, d.mac, h); err != nil {
-		return device.Wrap(device.ErrCantDo, err.Error(), err)
+	for _, mac := range macs {
+		if err := wol.Send(ctx, mac, h); err != nil {
+			return device.Wrap(device.ErrCantDo, err.Error(), err)
+		}
 	}
 	return nil
 }

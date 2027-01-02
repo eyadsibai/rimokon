@@ -118,7 +118,7 @@ func (d *Driver) PrepareAppLaunch(ctx context.Context, say func(string)) error {
 	}
 	in, answered := d.deviceInfo(ctx, h, 2*time.Second)
 	// Silent, this launch only: said by Launch, in its words, before anything waits on the TV
-	silent := !answered && (d.mac == "" || d.elsewhere())
+	silent := !answered && (len(d.wakeAt()) == 0 || d.elsewhere())
 	d.setSilent(silent)
 	if answered && (!in.described || poweredOn(in.dev)) {
 		return nil

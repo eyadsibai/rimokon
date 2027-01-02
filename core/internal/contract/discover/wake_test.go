@@ -22,6 +22,7 @@ import (
 	"github.com/eclipse/paho.mqtt.golang/packets"
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/sim/mqtt"
 )
 
@@ -330,6 +331,21 @@ func (h *home) fromThePalette(wanted int) *contract.LabResult {
 	}
 	h.t.Fatalf("the palette has no such scene: %q", r.Out)
 	return nil
+}
+
+// A Samsung says its Wi-Fi's MAC address of itself, so that's the one saved, also of a TV on a cable. That wakes by the
+// cable's, which Rimokon knows from where the TV took its token.
+func TestWake_ASamsungOnACable(t *testing.T) {
+	const cable, token = "aa:bb:cc:dd:ee:1f", "12345678"
+	h := asleep(t, "samsung", "")
+	h.settings("keys/den.samsung-token", token)
+	if err := pair.TookAt(filepath.Join(filepath.Dir(h.Path(config)), "keys/den.samsung-token"), token, strings.ReplaceAll(cable, ":", "")); err != nil {
+		t.Fatal(err)
+	}
+	r := h.lab.Run(h.on(), nil, "hears-wakes", "8", h.Path("install/bin/beam"), "on")
+	if want := "\n" + woken + strings.ReplaceAll(woken, wakeMAC, cable); r.Code != 0 || !strings.HasSuffix(r.Out, want) {
+		t.Errorf("exit %d, %q %q", r.Code, r.Out, r.Err)
+	}
 }
 
 func TestWake_ATimersOn(t *testing.T) {
