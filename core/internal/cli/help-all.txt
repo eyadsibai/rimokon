@@ -5,7 +5,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon [-t TV] [-s SPEAKER] <command>
                               -t picks a TV and -s a speaker by name for this command
                               -t =NAME or -s =NAME requires the exact configured name
-                              (or RIMOKON_TV= / RIMOKON_SPEAKER= in the environment; RIMOKON_SONOS= too)
+                              (or RIMOKON_TV= / RIMOKON_SPEAKER= in the environment)
   rimokon <tv> <command>      the same, naming the TV first: rimokon bedroom vol 20 (the start
                               of its name does, when no other TV's starts the same: rimokon bed off)
 
@@ -13,8 +13,8 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon version | --version  installed Rimokon version
 = demo: try a simulated TV and speaker
   rimokon demo                try Rimokon with a simulated TV and speaker
-= setup: find, pair, name and save TVs and speakers
-  rimokon setup [ip]          find the TVs and speakers on the network, pair, name and save them
+= setup: look for TVs and speakers, pair, name and save them
+  rimokon setup [ip]          look for TVs and speakers on the network, pair, name and save them
   rimokon setup --yes [ip]    accept the LG Developer Mode renewal timer offer
 = tvs: the TVs set up
 = speakers: the speakers set up
@@ -42,7 +42,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = logs: what Rimokon did and why it failed
   rimokon logs [-f] [-n N] [--component NAME] [--level LEVEL]
                               what Rimokon did and why it failed, from the bar, the remotes, the
-                              Mac app and AI apps too (~/.local/state/rimokon/beam.log)
+                              Mac app and AI apps too (~/.local/state/rimokon/rimokon.log)
   rimokon logs --bundle [FILE] [--keep-ips]
                               the log for a bug report, with your home, user name, addresses
                               (IPv4 kept with --keep-ips), host names and TV names taken out
@@ -210,7 +210,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               play it from its start, not from where it was stopped
   rimokon cast --audio <file|url>...
                               only the sound: a video link's, a radio station's, a film's
-  rimokon cast --audio desktop  what this computer plays, live and some seconds behind (Linux)
+  rimokon cast --audio desktop  what this computer plays, live and some seconds behind
   rimokon cast history [--clear]
                               where each video was stopped, or forget it all
 = move: go on watching on another TV
@@ -278,12 +278,26 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               recheck a choice and run it; confirm multiple targets
 = menu: the TV submenu in the Omarchy menu
   rimokon menu [install|remove]  add a TV submenu to the Omarchy menu (Super+Space)
+= omarchy: Rimokon on an Omarchy desktop: the bar, the menu, windows and keys
+  rimokon omarchy [status [widget] [menu] [windows] [keys]]
+                              what's there, and what's out of date (then it exits 1)
+  rimokon omarchy install [widget] [menu] [windows] [keys]
+                              add or renew all of it, or the parts you name; it shows what it
+                              changes and asks first (--yes: without asking)
+                              widget: Rimokon on the bar; menu: a TV submenu
+                              windows: the remote stays at the right edge, on every workspace
+                              keys: for the remote, the volume, play; only those that are free
+                              --print shows what it would change, and changes nothing
+  rimokon omarchy remove [widget] [menu] [windows] [keys]
+                              take all of it away again, or the parts you name
 = web: a remote for phones on your network
   rimokon web [--port N] [--host ADDR] [--new-token]
                               a remote for phones and tablets on your network: prints a
                               private link (and a QR code with qrencode); Ctrl+C stops it
+                              (--simple: the link to its layout with a few large buttons)
   rimokon web --guest --tv NAME --expires 3h --max-vol 40
                               a link for a guest: one TV, until then, no louder than that
+                              (--simple: to the layout with a few large buttons)
   rimokon web --guest-list | --guest-revoke ID
                               the guest links there are; end one now
 = agents: install the Rimokon skill for AI agents
@@ -312,8 +326,7 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               write a line to Rimokon's log (for external components)
   rimokon --complete tvs|speakers|libraries|help
                               list candidates for shell completion
-  rimokon --widget-status [id]  status or selected plugin ID for the desktop widget
-  rimokon --widget-migrate    switch the former Omarchy widget to Rimokon
+  rimokon --widget-status     whether the Omarchy bar has the widget (exit 0: yes, 1: no)
   rimokon --sleep-timer status [--json]
                               internal sleep-timer worker interface (use rimokon tv off --in
                               or --cancel to manage the timer)
@@ -328,15 +341,15 @@ Settings: ~/.config/rimokon/config.toml (TOML; `rimokon setup` writes the TV and
   [speaker.arc]
   kind = "sonos"
   host = "<ip>"
-= settings: move the folders to their new name, or convert the former config
-  rimokon settings migrate [--print]  convert a plain config from before v0.11.0
-  rimokon settings move       give the settings, state and cache folders their new name, rimokon
+= settings: bring what an older version left
+  rimokon settings move       bring the settings, pairing keys and state of v0.13 or older
 Pairing keys are in ~/.config/rimokon/keys/, readable only by you.
-If you had Beam, these folders are called beam until you run rimokon settings move.
+Until v0.13 these folders were called beam: rimokon settings move brings what's in them.
 
 Other settings (see the documentation for all fields and defaults):
   tv.<name>.speaker_power, tv.<name>.speaker_input
                               opt-in Denon/Marantz IP Control receiver power and input
+  tv.<name>.youtube_account   who's watching, when YouTube on an LG asks: 1, 2, ... or "guest"
   video_dirs                  array of video directories
   [library.<name>]            Jellyfin or Plex server (kind, url, user, server)
                               DLNA library: kind, url and server (UDN)
@@ -344,11 +357,12 @@ Other settings (see the documentation for all fields and defaults):
                               casting and transcoding
   screen.layout, screen.mode, screen.pos, screen.scale, screen.audio
                               wireless display and sound
+  calls.pause, calls.only, calls.ignore
+                              pause the TV while this computer is on a call (Linux)
   discovery.disabled          boolean; skip discovery
   log.debug, log.max_bytes    log settings
   web.port                    phone remote's port
   [environment]               permitted environment overrides as strings
 Missing apps or video_dirs uses the defaults; an empty array selects none.
 
-See docs/configuration.md for every setting. For an old config, run rimokon settings migrate
-(or rimokon settings migrate --print for managed dotfiles).
+See docs/configuration.md for every setting.

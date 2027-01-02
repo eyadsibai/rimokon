@@ -36,7 +36,9 @@
     "defaults": {
       "refreshIntervalSec": 30,
       "hideWhenUnreachable": false,
-      "mediaKeys": true
+      "mediaKeys": true,
+      "stayAwake": true,
+      "stayAwakeCasting": false
     },
     "schema": [
       {
@@ -68,6 +70,20 @@
         "label": "Media keys control the TV",
         "defaultValue": true,
         "description": "While something plays on the TV or is cast to it, the play, pause and next keys and Omarchy's media widget control it."
+      },
+      {
+        "key": "stayAwake",
+        "type": "boolean",
+        "label": "Stay awake while the TV is a display",
+        "defaultValue": true,
+        "description": "No screensaver and no lock while the TV extends or mirrors this computer's screen."
+      },
+      {
+        "key": "stayAwakeCasting",
+        "type": "boolean",
+        "label": "Stay awake while casting",
+        "defaultValue": false,
+        "description": "The same while a video goes from this computer to a TV. Off, the screen locks as usual and the video goes on."
       }
     ]
   }

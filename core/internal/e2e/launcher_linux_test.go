@@ -40,14 +40,11 @@ func TestNativeE2ERunnerRequiresItsSealedSuites(t *testing.T) {
 		{"rest marker missing", "true", "0", "0", "rest", "", "", []string{"-v"}, 1, true, ""},
 		{"rest failure", "true", "0", "0", "rest fails", "", "", []string{"-v"}, 6, true, ""},
 		{"local full", "", "0", "0", "", "", "/chosen-soco", []string{"-v"}, 0, true, ""},
-		{"local k filter", "", "0", "0", "both", "", "", []string{"-k", "vol_ume"}, 0, true, "(?i)(volume)"},
-		{"local combined k filter", "", "0", "0", "both", "", "", []string{"-k", "vol", "-k", "mute"}, 0, true, "(?i)(vol|mute)"},
-		{"invalid normalized k", "", "0", "0", "", "", "", []string{"-k", "_"}, 2, false, ""},
-		{"invalid normalized trailing k", "", "0", "0", "", "", "", []string{"-k", "vol", "-k", "_"}, 2, false, ""},
-		{"invalid normalized leading k", "", "0", "0", "", "", "", []string{"-k", "_", "-k", "vol"}, 2, false, ""},
+		{"a second filter", "", "0", "0", "", "", "", []string{"-run", "TestVolumeUpDownSet", "-run", "TestMute"}, 2, false, ""},
+		{"an unknown option", "", "0", "0", "", "", "", []string{"-k", "volume"}, 2, false, ""},
 		{"local native filter", "", "0", "0", "both", "", "", []string{"-run", "TestVolumeUpDownSet"}, 0, true, "TestVolumeUpDownSet"},
 		{"real refused", "true", "0", "0", "", "1", "", []string{"-v"}, 2, false, ""},
-		{"invalid empty filter", "", "0", "0", "", "", "", []string{"-k"}, 2, false, ""},
+		{"invalid empty filter", "", "0", "0", "", "", "", []string{"-run"}, 2, false, ""},
 		{"supervisor missing", "", "0", "0", "", "", "", []string{"-v"}, 1, false, ""},
 		{"supervisor probe refuses", "", "0", "0", "", "", "", []string{"-v"}, 1, false, ""},
 	} {
@@ -99,10 +96,10 @@ if [[ "$1" == build ]]; then
   exit 0
 fi
 [[ "$1" = test ]]
-[[ "$RIMOKON_E2E_SIM" = 1 && "$RIMOKON_CONTRACT_STRICT" = 1 && "$RIMOKON_TEST_OWN_NETWORK" = 1 && "$BEAM_NO_DISCOVERY" = 1 ]]
+[[ "$RIMOKON_E2E_SIM" = 1 && "$RIMOKON_CONTRACT_STRICT" = 1 && "$RIMOKON_TEST_OWN_NETWORK" = 1 && "$RIMOKON_NO_DISCOVERY" = 1 ]]
 [[ -z "${RIMOKON_E2E_REAL:-}${RIMOKON_E2E_HOST:-}${RIMOKON_E2E_SPEAKER:-}${RIMOKON_E2E_WOL:-}${RIMOKON_E2E_NETNS:-}${RIMOKON_TEST_ONE_LOOPBACK:-}" ]]
 [[ -z "${RIMOKON_E2E_GENERIC:-}${RIMOKON_E2E_SCREENSHOT:-}${RIMOKON_E2E_PUBLIC_YOUTUBE:-}${RIMOKON_E2E_DEVMODE:-}${RIMOKON_E2E_SKIP_DEVMODE:-}${RIMOKON_E2E_LATE_BOOT:-}${RIMOKON_E2E_RUN:-}${RIMOKON_E2E_4K:-}${RIMOKON_E2E_SHOTS:-}" ]]
-[[ "$RIMOKON_BIN" = /*/beam && "$(<"$RIMOKON_BIN")" = "release artifact" ]]
+[[ "$RIMOKON_BIN" = /*/rimokon && "$(<"$RIMOKON_BIN")" = "release artifact" ]]
 if [[ "$*" == *"./internal/e2e/real"* ]]; then
   [[ "$RIMOKON_E2E_REAL_TEST_SIM" = 1 && -z "${RIMOKON_E2E_SOCO_CLI:-}" ]]
   # Each of the four that run together waits for the others to start.

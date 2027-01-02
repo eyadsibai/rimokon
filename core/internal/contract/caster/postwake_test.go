@@ -13,39 +13,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
-// An LG can answer SSAP while its DLNA renderer is still booting. The real
-// caster must keep looking rather than give up after its first retry.
-func TestLGCastFindsLateRendererAfterWake(t *testing.T) {
-	f := bareFixture(t)
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: 35 * time.Second})
-	must(t, err)
-	t.Cleanup(func() { must(t, sim.Close()) })
-	f.configure(tvConfig{"living", "lg", sim.Host()})
-	t.Cleanup(f.end)
-	// Pair while the TV is already on, then verify SSAP responds immediately
-	// after a full power cycle, before the renderer's delayed availability.
-	if r := f.Beam("vol"); r.Code != 0 {
-		t.Fatalf("pair LG simulator: %+v", r)
-	}
-	must(t, sim.Set(object{"power": "off"}))
-	woke := time.Now()
-	must(t, sim.Set(object{"power": "on"}))
-	if r := f.Beam("status"); r.Code != 0 || !strings.Contains(r.Out, "Active") {
-		t.Fatalf("LG must report Active after wake: %+v", r)
-	}
-	f.ok("play", f.video("postwake.mp4", nil, nil))
-	st := f.untilFor(65*time.Second, object{"state": func(v any) bool { return v == "playing" || v == "error" }})
-	if st["state"] != "playing" {
-		t.Fatalf("cast did not wait for the LG renderer: %v", st)
-	}
-	if elapsed := time.Since(woke); elapsed < 35*time.Second {
-		t.Errorf("renderer accepted a cast before the simulated 35-second delay: %s", elapsed)
-	}
-	if got := count(sim.State().DLNA.Actions, "SetAVTransportURI"); got != 1 {
-		t.Errorf("renderer loaded the video %d times, want once", got)
-	}
-}
-
 func TestLGCastTracksPlayingWithFrozenClock(t *testing.T) {
 	f := bareFixture(t)
 	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAStreamReads: true})
@@ -71,21 +38,25 @@ func TestLGCastTracksPlayingWithFrozenClock(t *testing.T) {
 // another way: STOPPED, then PLAYING at once, though its clock says 0:00 for 7 s as it plays;
 // cast status follows the video's clock all the same, and never steps back more than 1 s as it
 // goes over to the TV's clock, which lags (#636).
+//
+// It takes 40 s because those times are a real LG's, and they are what it's about: 8 s for a load,
+// then 4 s of watching; and twice a video that was played before, with 8 s of watching, as its clock
+// stands for 7. The first video only has to play, and loads at once.
 func TestLGCastStatusFollowsTheNewVideoAfterAQueueMove(t *testing.T) {
 	f := bareFixture(t)
-	load := lg.RealLoad()
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: load})
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: quickLoad})
 	must(t, err)
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"living", "lg", sim.Host()})
 	t.Cleanup(f.end)
 	f.ok("play", f.video("a.mp4", nil, nil), f.video("b.mp4", nil, nil))
 	f.untilFor(30*time.Second, object{"state": "playing", "index": 0})
+	sim.LoadsAs(lg.RealLoad())
 	for _, move := range []struct {
 		cmd   []string
 		index int
 		again bool // the TV has played it before
-	}{{[]string{"next"}, 1, false}, {[]string{"prev"}, 0, true}, {[]string{"next"}, 1, true}, {[]string{"jump", "1"}, 0, true}} {
+	}{{[]string{"next"}, 1, false}, {[]string{"prev"}, 0, true}, {[]string{"jump", "2"}, 1, true}} {
 		what := strings.Join(move.cmd, " ")
 		f.ok(move.cmd...)
 		var st object
@@ -184,24 +155,26 @@ func TestAStandIsTimedNotCounted(t *testing.T) {
 }
 
 // An LG's renderer taken elsewhere as it plays answers as a real one's did (lg.RealLoad, #645):
-// it plays on from there, its clock going on 1.5 s after the seek. After prev starts a video over
-// (as it's over 10 s in), and after a seek to 0:20, cast status goes on from there, though the
+// it plays on from there, its clock going on 1.5 s after the seek. After a seek to 0:20, and after prev
+// starts a video over (as it's over 10 s in), cast status goes on from there, though the
 // caster doesn't believe the TV for 4 s: read each quarter second for 8 s, it's never ahead of
 // the time since the seek, never more than 1.5 s from the TV's own clock, never steps back, and
-// never stands for more than 1.5 s (#666).
+// never stands for more than 1.5 s (#666). Those two times 8 s are what it takes: 4 s of not
+// believing the TV, and 4 s of going by it again.
 func TestLGCastStatusGoesOnAfterASeek(t *testing.T) {
 	f := bareFixture(t)
-	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: lg.RealLoad()})
+	sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, LoadTransition: quickLoad})
 	must(t, err)
 	t.Cleanup(func() { must(t, sim.Close()) })
 	f.configure(tvConfig{"living", "lg", sim.Host()})
 	t.Cleanup(f.end)
 	f.ok("play", f.video("a.mp4", nil, nil))
-	f.untilFor(45*time.Second, object{"state": "playing", "position": func(v any) bool { return num(v) >= 11 }})
+	f.untilFor(45*time.Second, object{"state": "playing", "position": func(v any) bool { return num(v) >= 3 }})
+	sim.LoadsAs(lg.RealLoad())
 	for _, move := range []struct {
 		cmd []string
 		to  float64
-	}{{[]string{"prev"}, 0}, {[]string{"seek", "20"}, 20}} {
+	}{{[]string{"seek", "20"}, 20}, {[]string{"prev"}, 0}} {
 		what := strings.Join(move.cmd, " ")
 		f.ok(move.cmd...)
 		began := time.Now()

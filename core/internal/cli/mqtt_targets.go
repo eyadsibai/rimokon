@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"os"
 	"slices"
@@ -32,6 +33,7 @@ type mqttTarget struct {
 	plan       schedule.Plan
 	allowed    map[string]bool
 	generation string
+	discovery  string          // BEAM_NO_DISCOVERY, as the service was given it
 	looked     caster.Playback // the last look's
 	playback   caster.Playback // the one shown, which the buttons are for
 }
@@ -42,8 +44,9 @@ func mqttTargets(p mqtt.Profile) ([]mqtt.Target, error) {
 		owners[e.Kind+"/"+e.Name] = true
 	}
 	targets := make([]mqtt.Target, 0, len(p.Export))
+	discovery := os.Getenv("BEAM_NO_DISCOVERY")
 	for _, e := range p.Export {
-		d := &mqttTarget{entry: e, selection: schedule.Selection{Type: e.Kind, Name: e.Name}, allowed: owners}
+		d := &mqttTarget{entry: e, selection: schedule.Selection{Type: e.Kind, Name: e.Name}, allowed: owners, discovery: discovery}
 		if e.Kind == "scene" {
 			d.selection = schedule.Selection{Type: "tv", Name: e.TV}
 		}
@@ -413,6 +416,8 @@ func (d *mqttTarget) Set(ctx context.Context, key, v string) error {
 	if err != nil {
 		return err
 	}
+	// The same for every device, so it can change while others are read
+	os.Setenv("BEAM_NO_DISCOVERY", ownDiscovery(d.discovery, settings))
 	var plan schedule.Plan
 	switch key {
 	case "pause_cast", "resume_cast", "stop_cast":
@@ -459,22 +464,32 @@ func (d *mqttTarget) Set(ctx context.Context, key, v string) error {
 			return mqtt.ErrRefused
 		}
 	}
-	// Other devices are read meanwhile, so the environment stays as it is
-	return runSchedulePlanWithClock(ctx, plan, time.Now, runBoundAction)
+	// Other devices are read meanwhile, so the rest of the environment stays as it is
+	return saidWhy(runSchedulePlanWithClock(ctx, plan, time.Now, func(ctx context.Context, _, tv *config.Dict, a schedule.Action) error {
+		return runBoundAction(ctx, tv, a)
+	}))
+}
+
+// saidWhy is err with a reason that the service may print.
+func saidWhy(err error) error {
+	if errors.Is(err, schedule.ErrDiscoveryOff) {
+		return mqtt.Because(err.Error())
+	}
+	return err
 }
 
 // selected compared the whole expanded plan, including every
 // saved title, with what was reviewed. A wait can be long enough
 // for a file or a device to change before the next action.
 func (d *mqttTarget) runScene(ctx context.Context, settings *config.Dict) error {
-	step := func(ctx context.Context, tv *config.Dict, a schedule.Action) error {
+	step := func(ctx context.Context, _, tv *config.Dict, a schedule.Action) error {
 		if !schedule.SameIdentity(d.generation, d.Revision()) {
 			return mqtt.ErrReview
 		}
 		if a.Command == "show" {
-			return openBound(ctx, nil, tv, a) // (a startup volume can be for a speaker that isn't shared)
+			return openBound(ctx, nil, tv, a, io.Discard) // (a startup volume can be for a speaker that isn't shared)
 		}
 		return runBoundAction(ctx, tv, a)
 	}
-	return applyReviewed(ctx, settings, d.plan, time.Now().Add(2*time.Minute), time.Now, step)
+	return saidWhy(applyReviewed(ctx, settings, d.plan, time.Now().Add(2*time.Minute), time.Now, step))
 }

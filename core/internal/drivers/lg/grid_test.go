@@ -103,6 +103,18 @@ func TestGridWalk(t *testing.T) {
 	if !reflect.DeepEqual(keys, want) || end != (cell{0, 0}) {
 		t.Errorf("back to a: %v %v", keys, end)
 	}
+	// UP from Plex's space bar goes to its first column, also after coming down on its second
+	_, end, memo = gridWalk(plex, cell{5, 1}, -1, nil, "space")
+	keys, _, _ = gridWalk(plex, end, memo, &h, "")
+	if want := strings.Fields("UP UP UP UP UP RIGHT"); !reflect.DeepEqual(keys, want) {
+		t.Errorf("from the space bar to h: %v", keys)
+	}
+	// and on its older keyboard back to the column it came from
+	old := gridApp("cdp-30").before[0].g
+	_, end, memo = gridWalk(old, cell{5, 3}, -1, nil, "space")
+	if keys, _, _ = gridWalk(old, end, memo, &cell{5, 3}, ""); !reflect.DeepEqual(keys, []string{"UP"}) {
+		t.Errorf("from the older keyboard's space bar to 8: %v", keys)
+	}
 	ar := layoutsOf("net.mbc.shahid-lgapp")[0].g
 	keys, _, _ = gridWalk(ar, cell{0, 0}, -1, &cell{0, 2}, "")
 	if !reflect.DeepEqual(keys, []string{"LEFT", "LEFT"}) {
@@ -139,8 +151,9 @@ type fakePlex struct {
 	blank  bool // the box doesn't show what's typed
 	room   int  // it has room for so many letters (0: for any number)
 	thin   bool // its letters are two pixels wide, as an i or an l is
-	// caret is how long the one after the text is on, and then off (0: there's none)
-	caret time.Duration
+	// caret is for how many pictures of the screen the one after the text is on, and then off (0: there's none).
+	// By the clock it would stay the same whenever a slow computer takes its pictures a second apart.
+	caret, drawn int
 	// pointer covers the key of this letter with something bright (0: of none)
 	pointer rune
 	// slow is how long the nth letter takes to show, and the ones after it with it.
@@ -150,6 +163,10 @@ type fakePlex struct {
 	// the OKs that came before the change ahead of them showed.
 	lag, unseen, early int
 	shown              []rune
+	// saver is the TV's screen saver: nothing of the app shows, and the next key only ends it. The app then shows
+	// after as many screenshots as back.
+	saver bool
+	back  int
 }
 
 // toggle shows the other alphabet, the highlight on its toggle key. Call with mu held.
@@ -173,6 +190,10 @@ func (f *fakePlex) press(name string) {
 	if f.drops != nil && f.drops(len(f.keys), name) {
 		return
 	}
+	if f.saver {
+		f.saver = false
+		return
+	}
 	if f.beside != "" {
 		if name == f.beside {
 			f.beside = ""
@@ -184,7 +205,7 @@ func (f *fakePlex) press(name string) {
 	case "UP":
 		if f.r == g.B {
 			c := f.memo
-			if c < 0 {
+			if c < 0 || g.upFirst {
 				c = g.bottom[g.special(f.c)].lo
 			}
 			f.r, f.c = g.B-1, c
@@ -269,8 +290,12 @@ func (f *fakePlex) draw() []byte {
 		}
 	}
 	fill(0, 0, 959, 419, 20)
+	hidden := f.saver || f.back > 0
+	if !f.saver && f.back > 0 {
+		f.back--
+	}
 	key := func(x, y int, lit bool, label int) {
-		if f.gone {
+		if f.gone || hidden {
 			return
 		}
 		bg, ink := uint8(g.keyBg), uint8(250)
@@ -333,7 +358,7 @@ func (f *fakePlex) draw() []byte {
 			fill(x, g.field.y0+6, x+width-1, g.field.y1-6, 255)
 			x += width + 3
 		}
-		if f.caret > 0 && time.Now().UnixNano()/int64(f.caret)%2 == 0 {
+		if f.drawn++; f.caret > 0 && f.drawn/f.caret%2 == 0 {
 			fill(x-1, g.field.y0+4, x-1, g.field.y1-4, 255)
 		}
 	}
@@ -437,6 +462,14 @@ func onTV(t *testing.T, tv *fakePlex, fail func(n int) bool) (caller, *ws.Conn) 
 		if bad {
 			return py.NewObject(), nil // no imageUri
 		}
+		if strings.HasSuffix(uri, "/getPowerState") {
+			state := "Active"
+			if tv.mu.Lock(); tv.saver {
+				state = "Screen Saver"
+			}
+			tv.mu.Unlock()
+			return py.NewObject().Set("state", state), nil
+		}
 		return py.NewObject().Set("imageUri", shots.URL+"/capture.png"), nil
 	}
 	return call, sock
@@ -529,7 +562,7 @@ func TestGridRetryLeavesOnlyUnsentEdits(t *testing.T) {
 	}{
 		{
 			name: "grouped backspace", initial: "abcdef", want: "abcz",
-			r: 6, c: 0, failAfter: 2, enters: 4,
+			r: 6, c: 2, failAfter: 2, enters: 4,
 			units:     []unit{{kind: "bksp", n: 3}, {kind: "char", ch: 'z'}},
 			remaining: []unit{{kind: "bksp", n: 1}, {kind: "char", ch: 'z'}},
 		},
@@ -643,7 +676,7 @@ func TestGridCanceledBeforeAnyEdit(t *testing.T) {
 }
 
 func TestGridCancellationPreservesRemainingBackspaces(t *testing.T) {
-	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, r: 6, memo: -1, typed: []rune("abcdef")}
+	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, r: 6, c: 2, memo: -1, typed: []rune("abcdef")}
 	base, sock := onTV(t, tv, nil)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -773,7 +806,7 @@ func TestGridCancellationPreservesUnsentFallbackClear(t *testing.T) {
 // first backspace reached the TV; the next write starts on an aborted socket.
 func TestGridRetryAfterPointerWriteFailure(t *testing.T) {
 	t.Parallel()
-	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, r: 6, memo: -1, typed: []rune("abcdef")}
+	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, r: 6, c: 2, memo: -1, typed: []rune("abcdef")}
 	base, sock := onTV(t, tv, nil)
 	captures := 0
 	call := func(uri string) (*py.Object, error) {
@@ -795,7 +828,7 @@ func TestGridRetryAfterPointerWriteFailure(t *testing.T) {
 // Grouped counts are validated separately. An overflowed negative count used to
 // be skipped; the retry accounting must still finish without a press or a spin.
 func TestGridNonpositiveGroupedCountMakesNoPress(t *testing.T) {
-	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, r: 6, memo: -1}
+	tv := &fakePlex{g: layoutsOf("cdp-30")[0].g, r: 6, c: 2, memo: -1}
 	call, sock := onTV(t, tv, nil)
 	units := gridUnits([]op{{kind: "del", n: int(^uint(0) >> 1)}, {kind: "del", n: 1}})
 	if len(units) != 1 || units[0].n >= 0 {

@@ -41,7 +41,7 @@
     {
       "path": "{README.md,docs/**,skills/**,site/**}",
       "merge_system_rule": true,
-      "rule": "Docs. Enforce: every claim is true of the code in this PR (commands, flags, env vars, what each TV supports); no claim about unfinished work (e.g. a single Go binary before the migration ends); plain, short sentences; no hype words. A behaviour change elsewhere in the PR without the matching README/docs/skills/beam update is a finding."
+      "rule": "Docs. Enforce: every claim is true of the code in this PR (commands, flags, env vars, what each TV supports); no claim about unfinished work (e.g. a single Go binary before the migration ends); plain, short sentences; no hype words. A behaviour change elsewhere in the PR without the matching README/docs/skills/rimokon update is a finding."
     }
   ],
   "exclude": [

@@ -22,6 +22,7 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/mpris"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	rundir "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
@@ -542,6 +543,33 @@ func TestMoveYouTubeNeedsProof(t *testing.T) {
 			}
 			if want := []string{"youtube https://www.youtube.com/watch?t=90&v=" + video}; c.opened && !slices.Equal(c.to.log, want) || !c.opened && c.to.log != nil {
 				t.Errorf("bed was told %q", c.to.log)
+			}
+		})
+	}
+}
+
+// What a call on this computer paused is theirs who moves it: the first TV mustn't play on when the call is over (#190).
+func TestAMoveIsToldToTheMediaKeys(t *testing.T) {
+	video := device.Playing{App: "YouTube", ID: "dQw4w9WgXcQ", State: "paused", Position: 90 * time.Second}
+	plays := video
+	plays.State = "playing"
+	tube := device.Kind{Remote: true, YouTube: true}
+	others := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: lazy.Pattern(`^[a-z.]+$`)}
+	for name, c := range map[string]struct {
+		kind     device.Kind
+		from, to roomState
+	}{
+		"a video in YouTube": {tube, roomState{videos: []device.Playing{video}}, roomState{plays: &plays}},
+		"another app":        {others, roomState{app: "netflix"}, roomState{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rooms(t, c.kind, c.kind, &c.from, &c.to, false)
+			player := listeningPlayer(t)
+			if said, err := moveIt(t, "living", "bed", false); err != nil {
+				t.Fatal(said, err)
+			}
+			if told := keysTold(t, player); !slices.Equal(told, []mpris.Pressed{{TV: "living", Default: true}}) {
+				t.Errorf("they were told %+v", told)
 			}
 		})
 	}

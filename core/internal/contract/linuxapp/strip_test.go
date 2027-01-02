@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -88,8 +89,14 @@ func (s *controls) there(name string) {
 	s.until(name, func() bool { _, err := os.Stat(filepath.Join(s.home, name)); return err == nil })
 }
 
-func (l looked) key(tip string) bool {
-	return slices.ContainsFunc(l.Keys, func(k lookedKey) bool { return k.Tip == tip })
+func (l looked) key(tip string) bool { return l.at(tip).Tip != "" }
+
+// at is the key that says this of itself, and nothing when there's none.
+func (l looked) at(tip string) lookedKey {
+	if i := slices.IndexFunc(l.Keys, func(k lookedKey) bool { return k.Tip == tip }); i >= 0 {
+		return l.Keys[i]
+	}
+	return lookedKey{}
 }
 
 // stays is an error unless every key that was there is still where it was, but for these.
@@ -258,8 +265,8 @@ func TestACastShowsInTheRemote(t *testing.T) {
 	s.one("testDrag", "remote", "601", "120", "release")
 	s.one("testPress", "remote", "Back 10 seconds")
 	s.one("testPress", "remote", "Forward 10 seconds")
-	requireCalls(t, s.smoke, "beam -t =living_room cast next", "beam -t =living_room cast seek 120",
-		"beam -t =living_room cast seek -10", "beam -t =living_room cast seek +10")
+	requireCalls(t, s.smoke, "rimokon -t =living_room cast next", "rimokon -t =living_room cast seek 120",
+		"rimokon -t =living_room cast seek -10", "rimokon -t =living_room cast seek +10")
 	s.call("testCloseCaster")
 	s.waitFor("the caster closed", func(state appState) bool { return !slices.Contains(state.Windows, "cast") })
 	s.one("testPress", "remote", "Queue")
@@ -305,7 +312,7 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 			s.one("testPress", "remote", words["remote.cast.next"].(string))
 			s.one("testPress", "remote", words["remote.cast.pause"].(string))
 			s.one("testPress", "remote", words["remote.cast.stop"].(string))
-			requireCalls(t, s.smoke, "beam -t =den cast next", "beam -t =den cast toggle", "beam -t =den cast stop")
+			requireCalls(t, s.smoke, "rimokon -t =den cast next", "rimokon -t =den cast toggle", "rimokon -t =den cast stop")
 			s.says("cast", `{"state":"paused","tv":"den",`+boats+`}`)
 			s.remote("the pause there", func(l looked) bool { return l.text(tc.paused) })
 			s.says("cast", `{"state":"error","tv":"den","message":"The TV can't play this",`+boats+`}`)
@@ -316,7 +323,7 @@ func TestACastOnAnotherTVSaysWhich(t *testing.T) {
 			s.one("testDrag", "remote", "601", "120", "release")
 			s.one("testPress", "remote", back)
 			s.one("testPress", "remote", forward)
-			requireCalls(t, s.smoke, "beam -t =den cast seek 120", "beam -t =den cast seek -10", "beam -t =den cast seek +10")
+			requireCalls(t, s.smoke, "rimokon -t =den cast seek 120", "rimokon -t =den cast seek -10", "rimokon -t =den cast seek +10")
 			s.quit()
 		})
 	}
@@ -400,7 +407,7 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 			s.write("hold-actions", "", 0600)
 			s.one("testPress", "remote", "family night")
 			s.one("testPress", "remote", "family night") // two quick taps
-			requireCalls(t, s.smoke, "beam -t =living_room show family_night")
+			requireCalls(t, s.smoke, "rimokon -t =living_room show family_night")
 			s.there("action-started")
 			s.now(youTubeOn(t, 15))
 			s.remote("opening removes the stale strip", func(l looked) bool { return l.text("15") && !l.key(searchKey) })
@@ -413,7 +420,7 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 				t.Errorf("two quick taps started it %d times", n)
 			}
 			s.one("testPress", "remote", "news")
-			requireCalls(t, s.smoke, "beam -t =living_room show news")
+			requireCalls(t, s.smoke, "rimokon -t =living_room show news")
 			s.put("apps.json", apps+"}")
 			s.call("testRefreshApps")
 			s.remote("the last show is gone", func(l looked) bool {
@@ -541,14 +548,23 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 			s.says("cast", `{"state":"playing","tv":"living_room",`+strings.ReplaceAll(boats, "Boats", long)+`}`)
 			clear("a long title in two scripts", func(l looked) bool { at, there := l.Places[long]; return there && at.Width < 300 })
 
-			// Higher letters leave less room, as a lower window does: a second line gives way, and then the bar
-			s.call("testLower", "25")
+			// Higher letters leave less room, as a lower window does: a second line gives way, and then the bar.
+			// How much lower that is goes by the font
+			lower := 0
+			for barred := true; barred; {
+				if lower += 5; lower > 60 {
+					t.Fatal("the cast's bar stays however low the window is")
+				}
+				s.call("testLower", "5")
+				time.Sleep(150 * time.Millisecond)
+				barred = slices.Contains(s.remote("a cast where there's less room", func(l looked) bool { return l.text(long) }).Bars, 601)
+			}
 			clear("a cast where there's less room", func(l looked) bool {
 				return l.text(long) && !slices.Contains(l.Bars, 601) && l.has(words["remote.cast.stop"].(string))
 			})
 			s.says("cast", `{"state":"playing","tv":"living_room","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
 			clear("a lot to say where there's less room", func(l looked) bool { return l.text("Boats") })
-			s.call("testLower", "-25")
+			s.call("testLower", strconv.Itoa(-lower))
 			clear("the bar again", func(l looked) bool { return slices.Contains(l.Bars, 601) })
 
 			// What a search found has all the room: the cast is there again after it
@@ -600,7 +616,7 @@ func TestACastWhoseTVIsGone(t *testing.T) {
 	s.one("testPress", "remote", "Pause")
 	s.one("testPress", "remote", "Next in the queue")
 	s.one("testPress", "remote", "Stop casting")
-	requireCalls(t, s.smoke, "beam -t =living_room cast toggle", "beam -t =living_room cast next", "beam -t =living_room cast stop")
+	requireCalls(t, s.smoke, "rimokon -t =living_room cast toggle", "rimokon -t =living_room cast next", "rimokon -t =living_room cast stop")
 	s.quit()
 }
 
@@ -614,6 +630,6 @@ func TestACastOnTheRemotesTVWhenThatsGone(t *testing.T) {
 	s.waitFor("the TV gone", func(state appState) bool { return !state.CanControlTV })
 	s.one("testPress", "remote", "Pause")
 	s.one("testPress", "remote", "Stop casting")
-	requireCalls(t, s.smoke, "cast toggle", "cast stop")
+	requireCalls(t, s.smoke, "rimokon cast toggle", "rimokon cast stop")
 	s.quit()
 }

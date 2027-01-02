@@ -61,7 +61,7 @@ type tv struct {
 	stall   func() // LG: its next connection is ignored
 	got     func() got
 	did     func() []string             // all that keys, clicks and the pointer did there
-	edges   func() (n int, last string) // Samsung: a held key's press and release
+	edges   func() (n int, last string) // Samsung and Roku: a held key's press and release
 }
 
 const limits = `
@@ -193,6 +193,14 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 		d.did = func() []string {
 			s := sim.State()
 			return append(d.got().keys, changed(s.Volume != was, s.Muted, s.Power != "PowerOn")...)
+		}
+		d.edges = func() (n int, last string) {
+			for _, k := range sim.State().Keys {
+				if strings.HasPrefix(k, "down:") || strings.HasPrefix(k, "up:") {
+					n, last = n+1, k
+				}
+			}
+			return n, last
 		}
 	case "androidtv":
 		cert, key := identity(t)

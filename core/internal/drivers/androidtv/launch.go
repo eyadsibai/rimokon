@@ -32,9 +32,10 @@ const refusalChecks = 21
 // findApp is the app the user's words name: an exact known app, then a
 // unique substring of a displayed name, then a literal package or link.
 // Other name spellings and unique prefixes (any case, spaces aside) still
-// work. Its Name is how a failure names it: "" for the package itself,
-// "the link" for a link, which may carry a token.
+// work. Its Name is how a failure names it: the known app's, "" for a package
+// itself, "the link" for a link, which may carry a token.
 func (d *Driver) findApp(words []string) (device.App, error) {
+	named := func(a *apps.App) device.App { return device.App{ID: a.AndroidTV, Name: a.Label} }
 	name := strings.Join(words, " ")
 	lower := textfmt.Lower(name)
 	want := strings.ReplaceAll(lower, " ", "")
@@ -47,32 +48,32 @@ func (d *Driver) findApp(words []string) (device.App, error) {
 		// punctuation must not turn Prime.Video into Prime Video.
 		if a.AndroidTV == name || slices.Contains(a.LG, name) || slices.Contains(a.Samsung, name) ||
 			slices.ContainsFunc(a.Names(), func(n string) bool { return strings.EqualFold(n, name) }) {
-			return device.App{ID: a.AndroidTV}, nil
+			return named(a), nil
 		}
 	}
 	if lower != "" {
-		var matches []string
+		var matches []*apps.App
 		for _, a := range known {
 			if strings.Contains(textfmt.Lower(a.Label), lower) {
-				matches = append(matches, a.AndroidTV)
+				matches = append(matches, a)
 			}
 		}
 		if len(matches) == 1 {
-			return device.App{ID: matches[0]}, nil
+			return named(matches[0]), nil
 		}
 	}
 	if !literal {
 		if found != nil && found.AndroidTV != "" {
-			return device.App{ID: found.AndroidTV}, nil
+			return named(found), nil
 		}
-		var starts []string
+		var starts []*apps.App
 		for _, a := range known {
 			if strings.HasPrefix(strings.ReplaceAll(textfmt.Lower(a.Label), " ", ""), want) {
-				starts = append(starts, a.AndroidTV)
+				starts = append(starts, a)
 			}
 		}
 		if len(starts) == 1 {
-			return device.App{ID: starts[0]}, nil
+			return named(starts[0]), nil
 		}
 	}
 	if literal || strings.Contains(name, ".") || strings.Contains(name, ":") {
@@ -196,11 +197,11 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 		return "", err
 	}
 	h, _ := d.address() // (open had one)
-	return d.wakePacket(h)
+	return d.wakePacket(ctx, h)
 }
 
 // wakePacket sends the TV at h, which doesn't answer, a Wake-on-LAN packet.
-func (d *Driver) wakePacket(h string) (string, error) {
+func (d *Driver) wakePacket(ctx context.Context, h string) (string, error) {
 	if route.Remote(h) {
 		return "", route.ErrWake
 	}
@@ -216,7 +217,7 @@ func (d *Driver) wakePacket(h string) (string, error) {
 		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s doesn't answer; it's on this machine, "+
 			"so there's nothing to wake over the network", h))
 	}
-	if err := wol.Send(mac, d.host); err != nil {
+	if err := wol.Send(ctx, mac, d.host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, err.Error(), err)
 	}
 	return wakeNote, nil

@@ -13,7 +13,6 @@ func TestRemoteSetupAndControl(t *testing.T) {
 	h := newHome(t)
 	const here = lgIP
 	h.write("")
-	h.Stub("tv-screen", "exit 1")
 	home := h.With("BEAM_NO_DISCOVERY=")
 	run := func(args ...string) *contract.LabResult {
 		return h.lab.Beam(home, []contract.Device{tv("lg", here)}, args...)
@@ -34,4 +33,26 @@ func TestRemoteSetupAndControl(t *testing.T) {
 			t.Errorf("%s: %d %s", args[0], r.Code, r.Err)
 		}
 	}
+}
+
+// Somebody names an LG from before webOS as an LG: its address answers, and refuses the ports that a TV with webOS has
+// (a real one refuses a port that it has shut: https://github.com/viniciusdsandrade/lan-remote-mac/blob/HEAD/PROTOCOLO.md).
+// One with webOS in standby can look the same, and it isn't asked anything more, so both are said.
+func TestSetupByHand_AnLGFromBeforeWebOS(t *testing.T) {
+	h := newHome(t)
+	want(t, h.setup([]contract.Device{netCast}, nil, "192.0.2.30", "--kind", "lg"), 1, "",
+		"The TV's address answers, but refuses the remote's port.\n"+
+			"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\nTry: turn the TV on, then check that setting under Network.\n"+
+			"beam: couldn't connect to 192.0.2.30. An LG without webOS, such as one of 2013 or older, can't be controlled, only cast to. "+
+			"For that, leave out --kind: rimokon setup 192.0.2.30\n")
+	if h.hasConfig() && h.conf() != "" {
+		t.Errorf("the config is %q", h.conf())
+	}
+	ended(t, h.setup([]contract.Device{netCast}, nil, "192.0.2.30")) // what it says to do
+	if !strings.Contains(h.conf(), "kind = 'dlna'\nhost = '192.0.2.30'\n") {
+		t.Errorf("the config is %q", h.conf())
+	}
+	// Nothing answers at all, as when the TV is off
+	want(t, h.setup(nil, nil, "192.0.2.5", "--kind", "lg"), 1, "",
+		"beam: 192.0.2.5 didn't answer; check the remote route, TV power and access policy\n")
 }

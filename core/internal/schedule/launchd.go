@@ -109,14 +109,13 @@ func agentFolders(agent string) (folders [2]string, ok bool) {
 			folders[0] = kv[1]
 		case "XDG_STATE_HOME":
 			folders[1] = kv[1]
-		case "HOME", "XDG_RUNTIME_DIR", "PATH", "BEAM_NO_DISCOVERY":
+		case "HOME", "XDG_RUNTIME_DIR", "PATH":
 		default:
 			return folders, false
 		}
 		vars = append(vars, [2]string{kv[0], kv[1]})
 	}
-	return folders, folders[0] != "" && folders[1] != "" && slices.Contains(vars, [2]string{"BEAM_NO_DISCOVERY", "1"}) &&
-		agentText(words[3], vars) == agent
+	return folders, folders[0] != "" && folders[1] != "" && agentText(words[3], vars) == agent
 }
 
 func (l Launchd) agent() (string, error) {
@@ -286,7 +285,7 @@ func (l Launchd) Install(ctx context.Context) error {
 // othersActive says whether the schedule store under another XDG_STATE_HOME has a schedule that's on, as
 // far as it can be read.
 func othersActive(stateHome string) bool {
-	dir := filepath.Join(naming.Path(stateHome), "schedule")
+	dir := filepath.Join(stateHome, naming.New, "schedule")
 	if _, err := os.Lstat(dir); errors.Is(err, os.ErrNotExist) {
 		return false
 	}

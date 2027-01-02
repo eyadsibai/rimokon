@@ -185,7 +185,7 @@ func TestRotationKeepsAFreshLockAndReclaimsAStaleOne(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(entries) != 1 || entries[0].Name() != "beam.log.1" {
+	if len(entries) != 1 || entries[0].Name() != "rimokon.log.1" {
 		t.Fatalf("rotation left files: %v", entries)
 	}
 	if got := read(t, log+".1"); got != contents {
@@ -195,7 +195,7 @@ func TestRotationKeepsAFreshLockAndReclaimsAStaleOne(t *testing.T) {
 
 func TestCheckingDebugSettingsDoesNotMigrateOldConfig(t *testing.T) {
 	home := sandbox(t)
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	legacy := filepath.Join(home, "config", "media", "config")
 	for _, dir := range []string{filepath.Dir(conf), filepath.Dir(legacy)} {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -223,7 +223,7 @@ func TestCheckingDebugSettingsDoesNotMigrateOldConfig(t *testing.T) {
 
 func TestBundleConfiguredHostnamesStayAnonymousWithKeepIPs(t *testing.T) {
 	home := sandbox(t)
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	if err := os.MkdirAll(filepath.Dir(conf), 0o700); err != nil {
 		t.Fatal(err)
 	}

@@ -11,10 +11,10 @@ import (
 // other letters on them, and typing would press the wrong ones. Which font an app has isn't known, so the
 // letters aren't read: only their widths are compared, over the whole keyboard.
 //
-// This was tried on keyboards drawn with 54 fonts at four sizes, as JPEGs of a screenshot's size. There was no
-// picture of a real app's keyboard to try it on. No known keyboard was taken for another one, not even with a key
-// covered. With a row more or less, the digits first, or each row from its other end, at least 9 in 10 were
-// noticed, and with one letter more after n, 3 in 4.
+// This was tried on keyboards drawn with 54 fonts at four sizes, as JPEGs of a screenshot's size. No known
+// keyboard was taken for another one, not even with a key covered. With a row more or less, the digits first, or
+// each row from its other end, at least 9 in 10 were noticed, and with one letter more after n, 3 in 4. The one
+// real app there are pictures of is Plex (testdata/plex): its letters fit in all of them.
 
 // gridFault is why typing on a letter grid can't go on, and wouldn't if it were tried again.
 type gridFault string

@@ -52,7 +52,7 @@ func TestRead_NothingLoggedYet(t *testing.T) {
 	h.Beam("logs").Want(0, "nothing logged yet ("+path+")\n", "")
 	h.Beam("logs", "--path").Want(0, path+"\n", "")
 	help := h.Beam("logs", "--help")
-	if help.Code != 0 || help.Err != "" || !strings.HasPrefix(help.Out, logsUsage+"the log: "+path+" (and beam.log.1, the one before)\n") {
+	if help.Code != 0 || help.Err != "" || !strings.HasPrefix(help.Out, logsUsage+"the log: "+path+" (and rimokon.log.1, the one before)\n") {
 		t.Errorf("logs help: %+v", help)
 	}
 	for _, want := range []string{"--bundle", "IPv4 kept with --keep-ips", "RIMOKON_DEBUG=1"} {

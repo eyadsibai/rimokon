@@ -259,7 +259,7 @@ func (b Beam) follow(ctx context.Context, limit time.Duration, tv, input string,
 	case r.Code == 0 && out == "":
 		return outcome{cmp.Or(clip(warning(errs)), "done"), false}
 	case r.Code == 0:
-		return outcome{clip(out), false}
+		return outcome{clip(py.Strip(out + "\n" + warning(errs))), false}
 	}
 	lines := py.SplitLines(errs)
 	why := strings.Join(lines[max(0, len(lines)-20):], "\n")

@@ -26,11 +26,14 @@ type looked struct {
 	Bars            []float64
 	Typing          bool // a box has the keyboard
 	Keys, Groups    []lookedKey
+	Filled          []string // what the filled keys say of themselves
 	Power, Pad      lookedKey
 	Launchers       map[string]lookedKey
 	Places          map[string]lookedKey // where the texts are
 	List            lookedKey            // the pad's list, when it scrolls
 	Results         lookedKey            // the list of what a YouTube search found
+	Plays           string               // the title that the TV said last, shown or not
+	Alarming        []string             // the texts in the colour of what went wrong
 }
 
 // lookedKey is a key or a group of them: what it says of itself, and where it is in the window.
@@ -61,17 +64,24 @@ func controlsOn(t *testing.T, status string, env ...string) *controls {
 // controlsWith is newControls with another status of the devices, and another caster.
 func controlsWith(t *testing.T, status string, change func(cast string) string, env ...string) *controls {
 	t.Helper()
-	s := &controls{newSmoke(t), map[string]int{}}
-	s.write("status.json", status, 0600)
-	s.copyApp()
-	s.write("bin/cast", change(replaceOne(t, fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, sayingLines("cast"))), 0755)
-	s.write("bin/beam", withSayingPipe(t, fakeBeam), 0755)
-	s.withLook()
-	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
+	s := closedControls(t, status, change)
 	s.start("remote", env...)
 	s.waitFor("connection", func(state appState) bool { return state.Connected })
 	s.call("open", "cast")
 	s.waitFor("caster", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
+	return s
+}
+
+// closedControls is the same with no window open yet.
+func closedControls(t *testing.T, status string, change func(cast string) string) *controls {
+	t.Helper()
+	s := &controls{newSmoke(t), map[string]int{}}
+	s.write("status.json", status, 0600)
+	s.copyApp()
+	s.write("cast", change(replaceOne(t, fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, sayingLines("cast"))), 0755)
+	s.write("bin/rimokon", withSayingPipe(t, fakeRimokon), 0755)
+	s.withLook()
+	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
 	return s
 }
 
@@ -142,7 +152,9 @@ func (s *smoke) withLook() {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
+      let found = { texts: [], rights: [], buttons: [], tips: [], chosen: [], off: [], switches: 0, boxes: 0, bars: [], keys: [], filled: [], groups: [], launchers: {}, places: {}, typing: false, alarming: [] }
+      let alarm = String((surface === "cast" ? casterLoader.item : remoteLoader.item)?.urgent)
+      if (remoteLoader.item && remoteLoader.item.playing) found.plays = remoteLoader.item.playing.title
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
         if (item.primed !== undefined && item.travelled !== undefined) found.pad = shape(item, item)
@@ -159,10 +171,11 @@ func (s *smoke) withLook() {
           if (item.selected) found.chosen.push(item.text || "")
           if (!item.enabled) found.off.push(item.text || "")
         }
-        else if (isKey(item)) found.keys.push(shape(item, children.find(c => c.radius !== undefined)))
+        else if (isKey(item)) { found.keys.push(shape(item, children.find(c => c.radius !== undefined))); if (item.emphasized) found.filled.push(item.tip) }
         else if (item.radius !== undefined && children.some(row => Array.from(row.children).some(isKey))) found.groups.push(shape(item, item))
         else if (typeof item.text === "string" && item.font !== undefined) {
           found.texts.push(item.text)
+          if (String(item.color) === alarm) found.alarming.push(item.text)
           found.places[item.text] = shape(item, item)
           if (item.effectiveHorizontalAlignment === Text.AlignRight) found.rights.push(item.text)
         }

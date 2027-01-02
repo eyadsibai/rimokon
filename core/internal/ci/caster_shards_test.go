@@ -40,7 +40,7 @@ func validateCasterContractMatrix(job, mode, shards string) error {
 	case "normal":
 		want = `        working-directory: core
         run: |
-          RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/beam" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
+          RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/rimokon" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
             go run ./cmd/contract-shards linux run normal "${{ matrix.shard }}"`
 	case "loopback":
 		want = `        working-directory: core
@@ -83,6 +83,64 @@ func validateCasterContractMatrix(job, mode, shards string) error {
 		}
 	}
 	return nil
+}
+
+// releaseContracts is the release's own run of the contracts, on each of its native Linux runners: every one of them in
+// one job (contract-shards' own tests check that), against the program it installs and attaches.
+const (
+	releaseContractRun = "go -C core run ./cmd/contract-shards linux run normal contracts"
+	releaseContracts   = `          cmp "$testbin" "$program"
+          RIMOKON_BIN="$testbin" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
+            ` + releaseContractRun + `
+          bash packaging/aur/check-files.sh "$stage"
+          cmp "$testbin" "$program"
+`
+)
+
+func validateReleaseContracts(job string) error {
+	_, step, err := findStep(job, releaseContractRun)
+	if err != nil {
+		return err
+	}
+	if !strings.Contains(step+"\n", releaseContracts) {
+		return fmt.Errorf("the release's own program must have every contract, strictly:\n%s", step)
+	}
+	if regexp.MustCompile(`(?m)^        (if|continue-on-error):`).MatchString(step) {
+		return fmt.Errorf("the contracts must run, and may not fail unseen")
+	}
+	if strings.Count(job, "contract-shards") != 1 || strings.Contains(job, "./internal/contract") {
+		return fmt.Errorf("the contracts must run once")
+	}
+	return nil
+}
+
+// contract/caster takes longest by far, and a run of each package whole was 25 minutes of it alone (#742).
+func TestReleaseContractsRunSideBySide(t *testing.T) {
+	for _, where := range []struct{ workflow, job string }{{"release.yml", "linux"}, {"ci.yml", "release-arm64"}} {
+		job := ciWorkflowRead(t, ".github/workflows/"+where.workflow).jobs[where.job]
+		if err := validateReleaseContracts(job); err != nil {
+			t.Errorf("%s, %s: %v", where.workflow, where.job, err)
+			continue
+		}
+		for _, change := range []struct{ name, from, to string }{
+			{"only some contracts", "normal contracts", "normal other"},
+			{"one address", "normal contracts", "loopback contracts"},
+			{"another program", `RIMOKON_BIN="$testbin"`, `RIMOKON_BIN="$program"`},
+			{"not strict", "RIMOKON_CONTRACT_STRICT=1", "RIMOKON_CONTRACT_STRICT=0"},
+			{"no network of its own", " RIMOKON_TEST_OWN_NETWORK=1", ""},
+			{"a hidden failure", "normal contracts", "normal contracts || true"},
+			{"a list instead", "linux run", "linux list"},
+			{"a second run", "          bash packaging/aur/check-files.sh", "          go -C core test ./internal/contract/caster\n          bash packaging/aur/check-files.sh"},
+		} {
+			changed := strings.Replace(job, change.from, change.to, 1)
+			if changed == job {
+				t.Fatalf("%s: %q isn't there to change", change.name, change.from)
+			}
+			if validateReleaseContracts(changed) == nil {
+				t.Errorf("%s, %s: %s passed", where.workflow, where.job, change.name)
+			}
+		}
+	}
 }
 
 func TestLinuxCasterContractMatrices(t *testing.T) {

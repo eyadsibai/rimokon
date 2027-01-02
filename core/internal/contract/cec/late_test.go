@@ -162,7 +162,7 @@ func TestAPressGetsTheAdapterThatARemoteKeeps(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h := newTV(t, "auto")
-			h.Home = h.With("BEAM_TEST_CEC_WAIT=10") // for the adapter too
+			h.Home = h.With("RIMOKON_TEST_CEC_WAIT=10") // for the adapter too
 			press, end := c.open(h)
 			ups := func() (n int) {
 				for _, l := range h.sent() {
@@ -175,7 +175,7 @@ func TestAPressGetsTheAdapterThatARemoteKeeps(t *testing.T) {
 			press()
 			pressed := 1
 			h.Until("the remote to have the adapter", func() bool { return ups() == 1 })
-			volume := h.With("BEAM_PRESS=0").Start("vol", "up")
+			volume := h.With("RIMOKON_PRESS=0").Start("vol", "up")
 			for ; !volume.Ended(); pressed++ {
 				press()
 				time.Sleep(300 * time.Millisecond)
@@ -193,9 +193,8 @@ func TestAPressGetsTheAdapterThatARemoteKeeps(t *testing.T) {
 func TestAKeyOfTheTerminalThatHangsNeverComes(t *testing.T) {
 	h := hanging(t, "tx")
 	tm := h.remote()
-	tm.Type(up)
+	tm.Type(up + up + up) // at once: one pressed later could still be in time for the next cec-client, and hang that
 	h.stuck()
-	tm.Type(up + up)
 	h.neverLate()
 	tm.WaitFor(notSent)
 	h.types(tm, "+", len(h.sent())+1)
@@ -232,7 +231,7 @@ func TestACommandsKeyThatHangs(t *testing.T) {
 	for _, args := range [][]string{{"tv", "key", "up"}, {"tv", "pause"}} {
 		t.Run(name(args), func(t *testing.T) {
 			h := hanging(t, "tx")
-			if r := h.With("BEAM_PRESS=0").Beam(args...); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+			if r := h.With("RIMOKON_PRESS=0").Beam(args...); r.Code != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
 				t.Errorf("exit %d, %q", r.Code, r.Err)
 			}
 			h.neverLate()

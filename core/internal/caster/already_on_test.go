@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
@@ -21,16 +22,17 @@ func TestFindingATVThatsOn(t *testing.T) {
 	for _, tc := range []struct {
 		name, kind, via string
 		first           error
-		on              bool
+		on              device.Power
 		asked, late     bool
 		runs            []string
 		notes           []string
 	}{
-		{"on", "lg", "dlna", dlna.ErrDiscoveryTimeout, true, true, true, nil, []string{"Finding the TV…", "Waiting for the TV's player…"}},
-		{"off, or unsure", "lg", "dlna", dlna.ErrDiscoveryTimeout, false, true, false, woken, []string{"Finding the TV…", "Waking the TV…"}},
-		{"on, with another failure", "lg", "dlna", errors.New("a bad description"), true, true, false, woken, []string{"Finding the TV…", "Waking the TV…"}},
-		{"another kind", "samsung", "dlna", dlna.ErrDiscoveryTimeout, true, false, false, woken, []string{"Finding the TV…", "Waking the TV…"}},
-		{"over Google Cast", "lg", "chromecast", errors.New("no answer"), true, false, false, woken, []string{"Connecting to the Cast device…", "Waking the TV…"}},
+		{"on", "lg", "dlna", dlna.ErrDiscoveryTimeout, device.On, true, true, nil, []string{"Finding the TV…", "Waiting for the TV's player…"}},
+		{"without its picture", "lg", "dlna", dlna.ErrDiscoveryTimeout, device.Dark, true, false, woken, []string{"Finding the TV…", "Waking the TV…"}},
+		{"unsure", "lg", "dlna", dlna.ErrDiscoveryTimeout, "", true, false, woken, []string{"Finding the TV…", "Waking the TV…"}},
+		{"on, with another failure", "lg", "dlna", errors.New("a bad description"), device.On, true, false, woken, []string{"Finding the TV…", "Waking the TV…"}},
+		{"another kind", "samsung", "dlna", dlna.ErrDiscoveryTimeout, device.On, false, false, woken, []string{"Finding the TV…", "Waking the TV…"}},
+		{"over Google Cast", "lg", "chromecast", errors.New("no answer"), device.On, false, false, woken, []string{"Connecting to the Cast device…", "Waking the TV…"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			k := newTable(t)
@@ -47,10 +49,10 @@ func TestFindingATVThatsOn(t *testing.T) {
 			f.kind = func(string) string { return tc.kind }
 			f.dlna = func(context.Context, string, int) (screen, error) { return open() }
 			f.cast = func(context.Context, string) (screen, string, error) { s, err := open(); return s, "", err }
-			answered := make(chan bool)
-			f.on = func(_ context.Context, name, at string) bool {
+			answered := make(chan bool, 9)
+			f.on = func(_ context.Context, name, at string) device.Power {
 				asked = name == "tv2" && at == host
-				close(answered)
+				answered <- true
 				return tc.on
 			}
 			f.beam = func(_ context.Context, _, _ string, _ time.Duration, args ...string) bool {
@@ -59,7 +61,7 @@ func TestFindingATVThatsOn(t *testing.T) {
 			}
 			f.settle = 100 * time.Millisecond
 			start := time.Now()
-			got, err := f.find(t.Context(), tv{name: "tv2", host: host, via: tc.via}, func(s string) { notes = append(notes, s) })
+			got, err := f.find(t.Context(), tv{name: "tv2", host: host, via: tc.via}, false, func(s string) { notes = append(notes, s) })
 			took := time.Since(start)
 			if err != nil || got.screen == nil {
 				t.Fatal(got, err)
@@ -74,20 +76,19 @@ func TestFindingATVThatsOn(t *testing.T) {
 				t.Errorf("it took %v", took)
 			}
 			// The same player, asked for again, isn't new any more
-			if again, err := f.find(t.Context(), *got, func(string) {}); err != nil || again.late {
+			if again, err := f.find(t.Context(), *got, false, func(string) {}); err != nil || again.late {
 				t.Errorf("found again: %+v, %v", again, err)
 			}
 		})
 	}
 }
 
-// One that answers the first request is neither asked nor new.
+// One that answers the first request isn't new.
 func TestFindingAPlayerThatAnswersAtOnce(t *testing.T) {
 	k := newTable(t)
 	k.finder.kind = func(string) string { return "lg" }
-	k.finder.on = func(context.Context, string, string) bool { t.Error("it was asked whether it's on"); return true }
-	k.finder.onAfter = time.Second
-	got, err := k.finder.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, func(string) {})
+	k.finder.on = func(context.Context, string, string) device.Power { return device.On }
+	got, err := k.finder.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
 	if err != nil || got.late {
 		t.Errorf("%+v, %v", got, err)
 	}
@@ -97,13 +98,8 @@ func TestFindingAPlayerThatAnswersAtOnce(t *testing.T) {
 // real waits it's over with the search.
 func TestATVThatDoesntSayItsOnIsWokenInTime(t *testing.T) {
 	k := newTable(t)
-	f := newFinder(nil, nil, false)
-	if f.onAfter+onWait > 3*time.Second {
-		t.Fatalf("the question may take %v, the search beside it 3 s", f.onAfter+onWait)
-	}
 	k.finder.kind = func(string) string { return "lg" }
-	k.finder.onAfter = f.onAfter
-	k.finder.on = func(ctx context.Context, _, _ string) bool { <-ctx.Done(); return false }
+	k.finder.on = func(ctx context.Context, _, _ string) device.Power { <-ctx.Done(); return "" }
 	k.finder.dlna = func(ctx context.Context, _ string, _ int) (screen, error) {
 		pause(ctx, 3*time.Second)
 		return nil, dlna.ErrDiscoveryTimeout
@@ -116,7 +112,7 @@ func TestATVThatDoesntSayItsOnIsWokenInTime(t *testing.T) {
 		cancel()
 		return true
 	}
-	k.finder.find(ctx, tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, func(string) {})
+	k.finder.find(ctx, tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
 	if woken == 0 || woken > 3300*time.Millisecond {
 		t.Errorf("woken after %v", woken)
 	}
@@ -127,18 +123,18 @@ func TestAStopWhileTheTVIsAskedWhetherItsOn(t *testing.T) {
 	k := newTable(t)
 	k.finder.kind = func(string) string { return "lg" }
 	asked, left := make(chan bool), make(chan bool)
-	k.finder.on = func(ctx context.Context, _, _ string) bool {
+	k.finder.on = func(ctx context.Context, _, _ string) device.Power {
 		close(asked)
 		<-ctx.Done()
 		close(left)
-		return true
+		return device.On
 	}
 	k.finder.dlna = func(context.Context, string, int) (screen, error) { return nil, dlna.ErrDiscoveryTimeout }
 	k.finder.beam = func(context.Context, string, string, time.Duration, ...string) bool { t.Error("woken"); return true }
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		_, err := k.finder.find(ctx, tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, func(string) {})
+		_, err := k.finder.find(ctx, tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
 		done <- err
 	}()
 	<-asked
@@ -159,7 +155,7 @@ func TestAStopWhileTheTVIsAskedWhetherItsOn(t *testing.T) {
 func newPlayerOn(k *table, host string) *stage {
 	tv, opened := k.tvs[host], 0
 	k.finder.kind = func(string) string { return "lg" }
-	k.finder.on = func(context.Context, string, string) bool { return true }
+	k.finder.on = func(context.Context, string, string) device.Power { return device.On }
 	k.finder.dlna = func(context.Context, string, int) (screen, error) {
 		if opened++; opened == 1 {
 			return nil, dlna.ErrDiscoveryTimeout
@@ -287,7 +283,7 @@ func TestABroadcastsSecondLoad(t *testing.T) {
 			w, to := newWall(t, "a chromecast cast", "b lg")
 			find, opened := w.finder.dlna, 0
 			w.finder.kind = func(name string) string { return map[string]string{"a": "chromecast", "b": "lg"}[name] }
-			w.finder.on = func(context.Context, string, string) bool { return true }
+			w.finder.on = func(context.Context, string, string) device.Power { return device.On }
 			w.finder.settle = 300 * time.Millisecond
 			w.finder.dlna = func(ctx context.Context, host string, port int) (screen, error) {
 				if opened++; opened == 1 {
@@ -330,11 +326,11 @@ func TestABroadcastsSecondLoad(t *testing.T) {
 func TestSearchesForAPlayerKeepTheirDistance(t *testing.T) {
 	k := newTable(t)
 	k.finder.kind = func(string) string { return "lg" }
-	k.finder.on = func(context.Context, string, string) bool { return true }
+	k.finder.on = func(context.Context, string, string) device.Power { return device.On }
 	k.finder.wakeWait = 1500 * time.Millisecond
 	searches := 0
 	k.finder.dlna = func(context.Context, string, int) (screen, error) { searches++; return nil, dlna.ErrDiscoveryTimeout }
-	_, err := k.finder.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, func(string) {})
+	_, err := k.finder.find(t.Context(), tv{name: "tv2", host: "192.0.2.2", via: "dlna"}, false, func(string) {})
 	if !errors.Is(err, dlna.ErrDiscoveryTimeout) || searches > 4 {
 		t.Errorf("%d searches, %v", searches, err)
 	}

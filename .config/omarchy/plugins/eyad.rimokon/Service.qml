@@ -25,6 +25,8 @@ Item {
   property var shows: []
   property string lastError: ""
   property string heldError: ""   // the failure holdError says, which its timer may clear
+  property string heldWarning: ""   // what holdWarning says: the command did its work, so that's no failure
+  readonly property bool warns: lastError !== "" && lastError === heldWarning
   property string actionStatus: ""
   // The `rimokon` command isn't on PATH (the plugin was installed without the program).
   property bool missingCli: false
@@ -131,6 +133,9 @@ Item {
     running: root.fastPolling && (root.sleepEnd > 0 || !!root.track)
     onTriggered: root.now = Date.now()
   }
+  // While the TV is one of this computer's displays, and for a cast when that's wanted (it goes on behind a lock screen)
+  readonly property bool staysAwake: screenActive && !(settings && settings.stayAwake === false)
+      || !!casting && casting.state === "playing" && !!settings && settings.stayAwakeCasting === true
   readonly property bool anyReachable: tvReachable || sonosReachable || screenActive
   readonly property bool deviceOn: speakerMode ? sonosReachable : tvOn
   // What to call the app on screen: rimokon names it (`rimokon status --json`), the same as on
@@ -151,7 +156,8 @@ Item {
       stopped: playback === "STOPPED", position: null, duration: null, several: false } : null
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
-      from: "cast", title: titleOf(casting.title), paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
+      from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
+      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",
@@ -179,22 +185,27 @@ Item {
   readonly property bool movable: !speakerMode && (castsHere || tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
   // The buttons show at once what was pressed; the next status says how it is
   function playPause() {
-    var on = track
-    if (!on) return
-    var label = strings.t(on.paused ? "service.play" : "service.pause")
-    if (on.from === "speaker") { speakerPlay(on.paused); return }
-    if (!run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"], label, "play", on.from === "cast")) return
+    var on = track, waits = busy
+    if (!on) { if (canControlAudio) flash("󰝛", [strings.t("service.nothingPlays"), deviceLabel]); else notify(summary); return }
+    if (on.from === "speaker") speakerPlay(on.paused)
+    else run(on.from === "cast" ? ["cast", on.paused ? "resume" : "pause"] : [on.paused ? "play" : "pause"],
+             strings.t(on.paused ? "service.play" : "service.pause"), "play", on.from === "cast")
+    if (waits) return   // something else still runs, and run() said so
+    flash(on.paused ? "media-play" : "media-pause", [titleOf(on.title) || deviceLabel])
+    if (on.from === "speaker") return
     now = Date.now()
     if (on.from === "cast") casting = Object.assign({}, casting, { state: on.paused ? "playing" : "paused", position: Math.max(0, trackAt) })
     else tv = Object.assign({}, tv, { playing: Object.assign({}, tv.playing, { state: on.paused ? "playing" : "paused" }) })
     statusAt = now
   }
-  function playNext() { if (track && track.several && !track.last) run(["cast", "next"], strings.t("service.next"), "play", true) }
+  function playNext() {
+    if (track && track.several && !track.last && run(["cast", "next"], strings.t("service.next"), "play", true)) flash("media-next", [deviceLabel])
+  }
   // Back to the start once it has gone on for a while, as any player does; before that, the one before
   readonly property bool restarts: !!track && track.several && trackAt > 10
   function playPrevious() {
     if (!track || !track.several || track.first && !restarts) return
-    run(["cast", restarts ? "restart" : "prev"], strings.t(restarts ? "service.restart" : "service.previous"), "play", true)
+    if (run(["cast", restarts ? "restart" : "prev"], strings.t(restarts ? "service.restart" : "service.previous"), "play", true)) flash("media-previous", [deviceLabel])
   }
   readonly property bool busy: actionProcess.running
   // Long enough to be worth a word: what's done at once shows as done
@@ -246,11 +257,13 @@ Item {
     bits = bits.filter(Boolean)
     return Commons.I18n.rightToLeft ? "\u200f" + bits.map(function(bit) { return "\u2068" + bit + "\u2069" }).join(" · ") : bits.join(" · ")
   }
-  // How the TV is: On and YouTube, Off, Not paired, ...
+  // Why the TV can't be controlled, in words: `rimokon status` says which reason it is. While a speaker answers or the
+  // TV is this computer's screen, the network is there, so one that doesn't answer is off
+  readonly property string tvWhy: strings.t(tv.reason === "unreachable" && (sonosReachable || screenActive) ? "service.off" : "service.why." + tv.reason, strings.t("service.why.other"))
+  // How the TV is: On and YouTube, Off, Not paired, ... One just picked wasn't asked yet
   readonly property bool castsHere: !!track && track.from === "cast"
-  readonly property var tvState: !loaded ? [strings.t("service.checking")]
-      : tv.paired === false && _tvPower === -1 ? [strings.t("service.notPaired")]
-      : !tvReachable && _tvPower === -1 ? [strings.t(sonosReachable || screenActive ? "service.off" : "service.offOrAway")]
+  readonly property var tvState: !loaded || tv.reachable === undefined ? [strings.t("service.checking")]
+      : (tv.reason || !tvReachable) && _tvPower === -1 ? [tvWhy]
       : tvScreenOff ? [strings.t("service.screenOff")]
       : !tvOn ? [strings.t(_tvPower === 0 ? "service.off" : "service.standby")]
       : [strings.t("service.on"), castsHere ? strings.t("service.casting") : appName]
@@ -448,7 +461,7 @@ Item {
     _screenActive = -1
     _volume = -1
     _muted = -1
-    _pendingVolume = null
+    _waiting = []
     _steps = []
     refresh()
   }
@@ -480,7 +493,7 @@ Item {
     tv = parsed.tv || {}
     setup = parsed.setup || {}
     tvs = parsed.tvs || []
-    takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)
+    takeSpeaker(parsed.speaker || {}, parsed.speakers)
     screen = parsed.screen || {}
     scenes = parsed.scenes || []
     shows = parsed.shows || []
@@ -507,17 +520,21 @@ Item {
   // started, so a caller shows its result early only for an action that's really running.
   function run(args, label, kind, untargeted) {
     let forTv = !untargeted || kind === "use"   // and not for a receiver, which has its own power
-    if (forTv && !canControlTV && ["power", "screen", "app", "key", "sleep", "use"].indexOf(kind) >= 0) return false
+    if (forTv && !canControlTV && ["power", "screen", "app", "key", "sleep", "use"].indexOf(kind) >= 0) { notify(summary); return false }
     if (actionProcess.running) {
       actionStatus = strings.t("service.stillRunning").arg(runningLabel)
       statusClear.restart()
+      flash("󰔟", [actionStatus])
       return false
     }
     runningLabel = label || args.join(" ")
     actionKind = kind || ""
     actionStatus = strings.t("service.running").arg(runningLabel)
+    if (kind !== "play" && kind !== "speaker") flash("󰔂", [actionStatus, untargeted ? "" : targetLabel])   // what plays is said by who asks
     lastError = ""
     errorHold.stop()
+    // Play and Pause are presses of a key, on the TV or a speaker. What the caster does may take longer than a press may wait
+    actionProcess.environment = pressedAt(kind === "speaker" || kind === "play" && !untargeted ? Date.now() : undefined)
     actionProcess.command = ["rimokon"].concat(untargeted ? args : targeted(args))
     actionProcess.began = false
     actionProcess.running = true
@@ -563,10 +580,11 @@ Item {
     moveFailed = false
     moveSaid = strings.t("service.moving").arg(targetLabel)
   }
-  function moveEnded(code, said) {
+  function moveEnded(code, said, warned) {
     var lines = String(said || "").trim().split("\n")
     moveFailed = code !== 0
-    moveSaid = lines[lines.length - 1].replace(/^(?:beam|rimokon): /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    moveSaid = lines[lines.length - 1].replace(/^rimokon: /, "") || (moveFailed ? strings.t("service.failed").arg(runningLabel) : "")
+    if (warned) moveSaid += "\n" + warned
     moveClear.restart()
   }
   Timer { id: moveClear; interval: 20000; onTriggered: root.moveSaid = "" }
@@ -586,6 +604,9 @@ Item {
   function cancelSleep() {
     if (run(["tv", "off", "--cancel"], strings.t("service.action.cancelSleep"), "sleep")) sleepEnd = 0
   }
+  // For a command that's run for a press made then: once that's too late, the command does nothing and says so
+  function pressedAt(made) { return made === undefined ? ({}) : ({ RIMOKON_PRESS: (Date.now() - made) + "x1" }) }
+
   // Volume/mute have their own process so they work while a scene runs.
   // Each goes to the TV it was set for, even when another is picked before it's sent.
   function setVolume(v) {
@@ -599,31 +620,75 @@ Item {
   property string _volumeSpeakerFor: ""
   // going: one of many, from a wheel or a key held down
   function nudgeVolume(delta, going) {
-    if (!canControlAudio) return
+    if (!canControlAudio) { notify(summary); return }
     // From a level nobody said, 0 would be the start: a step then
-    if (volumeLevel && volumeKnown) setVolume(volume + delta)
+    if (volumeLevel && volumeKnown) { setVolume(volume + delta); flash(deviceIcon, [volumeText, deviceLabel]); return }
+    flash(delta > 0 ? "󰝝" : "󰝞", [deviceLabel])
     // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait
     // for each other: they'd go on after it stopped
-    else if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
-    else runVolume(["vol", delta > 0 ? "up" : "down"])
+    if (volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now(), turn: _turn++ }) }
+    else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
-  // The next of the steps pressed while one was on its way. A press that has waited over a second is
-  // dropped, and that's said: late, they'd all go on long after it. False: there's none.
+  // The next of what was asked for while a command was on its way, in that order. A step that has waited over
+  // a second is dropped, and that's said: late, they'd all go on long after it. False: there's none.
   function nextStep(failed) {
+    if (!canControlAudio) _steps = []
     let late = 0
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
-    let next = _steps[late]
-    _steps = _steps.slice(late + 1)
-    if (next) runVolume(["vol", next.up ? "up" : "down"], undefined, undefined, next.at)
-    if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
-    return next !== undefined
+    let step = _steps[late], other = _waiting[0]
+    if (step && other && other.turn < step.turn) step = undefined
+    _steps = _steps.slice(step ? late + 1 : late)
+    if (step) pressVolume(["vol", step.up ? "up" : "down"], step.at)
+    else if (other) {
+      _waiting = _waiting.slice(1)
+      runVolume(other.args, other.target, other.speaker, other.made)
+    }
+    if (late > 0 && !failed) holdError(dropped(hasSonos))
+    return step !== undefined || other !== undefined
   }
-  property var _steps: []   // { up, at }, when there's no level to set; another TV gets none of them
+  property int _turn: 0       // the next one's place in that order: two may come in one moment
+  property var _steps: []     // { up, at, turn }, when there's no level to set; another TV gets none of them
+  property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
-    if (!canControlAudio) return
+    if (!canControlAudio) { notify(summary); return }
     var next = !muted
     _muted = next ? 1 : 0
-    runVolume([next ? "mute" : "unmute"])
+    pressVolume([next ? "mute" : "unmute"], Date.now())
+    if (next) flash("volume-muted", [strings.t("service.muted"), deviceLabel])
+    else flash(deviceIcon, [volumeText || strings.t("service.soundOn"), deviceLabel])
+  }
+
+  // ---- what a key did, while no panel is open to show it ----
+  // On Omarchy's on-screen display, as for the computer's own keys. What was done comes first: a long name is cut at
+  // its end. A key that's held down does more than can be shown: the last of it is
+  readonly property string deviceIcon: speakerMode || hasSonos ? "󰓃" : "󰔂"
+  readonly property string deviceLabel: speakerMode ? speakerLabel(pickedSpeaker) : targetLabel
+  function flash(icon, bits) {
+    if (panels > 0) return
+    flashing.next = ["omarchy-osd", "-i", icon, "-m", row(bits)]
+    flashing.go()
+  }
+  Process {
+    id: flashing
+    property var next: null
+    function go() {
+      if (running || !next) return
+      command = next
+      next = null
+      running = true
+    }
+    onExited: function(code) { if (code !== 0) root.logFailure(command, code, "") }
+    onRunningChanged: if (!running) Qt.callLater(go)
+  }
+  // Why it couldn't takes longer to read, so that's a notification: once, however often the key is pressed. No markup
+  // in it: a name may look like some
+  property string notified: ""
+  Timer { id: notifiedFor; interval: 10000; onTriggered: root.notified = "" }
+  function notify(text) {
+    if (panels > 0 || text === notified) return
+    notified = text
+    notifiedFor.restart()
+    Quickshell.execDetached(["omarchy-notification-send", "-g", "󰔂", strings.t("panel.title"), text.replace(/</g, "‹").replace(/>/g, "›")])
   }
   // The remote sends the TV's own volume over local IPC. Never use it for
   // another picked TV or for the linked speaker's displayed level and mute.
@@ -634,33 +699,32 @@ Item {
   }
   function rollbackVolume(args, name, speaker) {
     if (name !== target || speaker !== standaloneSpeaker) return
-    let pending = _pendingVolume
-    let here = pending && pending.target === name && pending.speaker === speaker
-    const isMute = function(word) { return word === "mute" || word === "unmute" }
-    if (isMute(args[0])) {
-      if (!here || !isMute(pending.args[0])) _muted = -1
-    } else if (args[0] === "vol") {
-      let newerSlider = volumeDebounce.running && _volumeFor === name && _volumeSpeakerFor === speaker
-      if (!newerSlider && (!here || pending.args[0] !== "vol")) _volume = -1
-    }
+    if (_waiting.some(function(w) { return sameVolume(w, { args: args, target: name, speaker: speaker }) })) return
+    if (args[0] !== "vol") _muted = -1
+    else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  // at is when the key was pressed, for a step: rimokon lets one go that would come too late
-  function runVolume(args, forTarget, forSpeaker, at) {
-    if (forTarget === undefined && !canControlAudio) return
-    var name = forTarget === undefined ? target : forTarget
-    var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  function sameVolume(a, b) {
+    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+  }
+  // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
+  function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
+  function runVolume(args, forTarget, forSpeaker, made) {
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
-    if (volumeProcess.running) { _pendingVolume = { args: args, target: name, speaker: speaker }; return }
-    volumeProcess.forTarget = name
-    volumeProcess.forSpeaker = speaker
+    if (volumeProcess.running) {
+      let next = { args: args, target: forTarget, speaker: forSpeaker, made: made, turn: _turn++ }
+      _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
+      return
+    }
+    volumeProcess.forTarget = forTarget
+    volumeProcess.forSpeaker = forSpeaker
     volumeProcess.args = args
-    volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
-    volumeProcess.environment = args[1] === "up" || args[1] === "down" ? { RIMOKON_PRESS: String(at ? Date.now() - at : 0) } : {}
+    volumeProcess.command = ["rimokon"].concat(forSpeaker ? ["-s", "=" + forSpeaker].concat(args) : targetedFor(forTarget, args))
+    volumeProcess.environment = pressedAt(made)
     volumeProcess.began = false
     volumeProcess.running = true
   }
-  property var _pendingVolume: null   // { args, target, speaker }
 
   // ---- Rimokon's log (rimokon logs) ----
   // A process the plugin ran failed: the words of its command that are plainly command words
@@ -674,9 +738,9 @@ Item {
     "--all", "--audio", "--extend", "--help", "--json", "--library", "--mirror", "--mode",
     "--no-audio", "--pos", "--scale", "--stdin", "--version", "-f", "-h", "-n", "adapters", "adb", "add", "agents", "alert", "app", "apps",
     "audio", "cast", "clear", "close", "daemon", "demo", "devmode", "discover", "doctor", "explain", "extend",
-    "fetch", "ff", "find", "firewall", "foreground", "forget", "gridtype", "gui", "headless",
+    "fetch", "ff", "find", "firewall", "foreground", "forget", "gridtype", "group", "gui", "headless",
     "help", "host", "input", "install", "jump", "key", "library", "link", "list", "log", "logs",
-    "mcp", "menu", "message", "mirror", "moonlight", "move", "mpris", "mqtt", "mute", "next", "notify", "off",
+    "mcp", "menu", "message", "mirror", "moonlight", "move", "mpris", "mqtt", "mute", "next", "notify", "off", "omarchy",
     "on", "open", "pair", "palette", "pause", "peek", "pipe", "play", "playback", "playing", "present", "prev",
     "quit", "recent", "relative_volume", "remote", "remove", "renew", "restart", "resume",
     "resync", "rew", "scenes", "schedule", "screen", "search", "seek", "set", "setup", "settings", "shot", "show", "shows", "sonos",
@@ -797,15 +861,28 @@ Item {
 
   // What a command said last, without who says it: that's plain here
   function lastLine(text) { return String(text || "").trim().split("\n").pop().replace(/^rimokon: /, "") }
-  // Why an action failed (an app that didn't open), said until the next action or for 8 s:
-  // the status that follows it doesn't clear it (#303)
+  // Why an action failed (an app that didn't open), said until the next action or for 8 s, and
+  // longer when it takes longer to read: the status that follows it doesn't clear it (#303)
   function holdError(text) {
     text = lastLine(text)
-    lastError = text
-    heldError = text
+    lastError = heldError = text
     errorHold.restart()
+    notify(text)
   }
-  Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
+  // What a command that did its work warns of (an app is open, but without its startup volume), a
+  // line for each. It's said where a failure is, and as long
+  function warnings(text) { return (String(text || "").match(/: warning: .+/g) || []).map(function(it) { return it.slice(11) }).join("\n") }
+  function holdWarning(text) {
+    if (text === "") return
+    lastError = heldError = heldWarning = text
+    errorHold.restart()
+    notify(text)
+  }
+  // What's said of a press that was dropped. Of a speaker's, nothing about a TV: there may be none
+  function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(outputName) : strings.t("service.keyLate") }
+  // Why a press failed, as its command says it
+  function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
+  Timer { id: errorHold; interval: Math.max(8000, 70 * root.lastError.length); onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Process {
     id: statusProcess
@@ -876,6 +953,7 @@ Item {
     }
     refresh()
     checkWindows()
+    checkWidget()
   }
   function open() { if (shell) shell.summon("eyad.rimokon", "") }
   function close() { if (shell) shell.hide("eyad.rimokon") }
@@ -885,16 +963,18 @@ Item {
     root.close()
     Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", command])
   }
-  // The widget added before Rimokon itself, or Rimokon older than it: Install Rimokon runs this in a terminal. Omarchy is
-  // Arch, so the AUR package (rimokon-bin) with yay or paru; elsewhere Nix or Homebrew when
-  // there, else the install guide. Fixed text: nothing from outside goes into it.
-  readonly property string installCommand: "if command -v pacman >/dev/null; then"
+  // The widget added before Rimokon itself, or Rimokon older than it: Install Rimokon or Update Rimokon runs this in a
+  // terminal. Omarchy is Arch, so the AUR package (rimokon-bin) with yay or paru; elsewhere Nix or Homebrew when there, else
+  // the install guide. One that's from Nix already is upgraded there: Nix doesn't install what's there again.
+  // Fixed text: nothing from outside goes into it.
+  readonly property string installCommand: "case \"$(readlink -f \"$(command -v rimokon)\")\" in /nix/store/*) nix profile upgrade rimokon;;"
+    + " *) if command -v pacman >/dev/null; then"
     + " if command -v yay >/dev/null; then yay -S --needed rimokon-bin;"
     + " elif command -v paru >/dev/null; then paru -S --needed rimokon-bin;"
     + " else echo 'Install rimokon-bin from the AUR: https://aur.archlinux.org/packages/rimokon-bin'; false; fi;"
     + " elif command -v nix >/dev/null; then nix profile install github:eyadsibai/rimokon;"
     + " elif command -v brew >/dev/null; then brew install eyadsibai/tap/rimokon;"
-    + " else echo 'See https://github.com/eyadsibai/rimokon#install'; false; fi"
+    + " else echo 'See https://github.com/eyadsibai/rimokon#install'; false; fi;; esac"
   function runInstall() {
     inTerminal(root.installCommand)
     installDone.fastTries = 30
@@ -925,6 +1005,28 @@ Item {
   function runSetup() { inTerminal("rimokon setup"); watchTerminal() }
   function runPair() { if (target) { inTerminal("rimokon -t =" + target + " pair"); watchTerminal() } }
   function runMove() { inTerminal("rimokon settings move"); watchTerminal() }
+
+  // ---- a newer widget ----
+  // A computer's updates bring a new Rimokon, but not the widget that goes with it. Rimokon knows which one that is, and
+  // is asked when the panel opens, four times a day at most. Renewing it starts Omarchy's shell anew, and this with it.
+  property bool widgetOld: false
+  property double widgetAsked: 0
+  function checkWidget() {
+    if (missingCli || tooOld || widgetCheck.running || Date.now() - widgetAsked < 21600000) return
+    widgetAsked = Date.now()
+    widgetCheck.running = true
+  }
+  Process {
+    id: widgetCheck
+    command: ["rimokon", "omarchy", "status", "widget"]
+    stdout: StdioCollector { id: widgetSays; waitForEnd: true }
+    stderr: StdioCollector { id: widgetErr; waitForEnd: true }
+    onExited: function(code) {
+      root.widgetOld = code === 1 && widgetSays.text !== ""   // a failure says nothing there
+      if (code !== 0 && !root.widgetOld) root.logFailure(command, code, widgetErr.text)
+    }
+  }
+  function renewWidget() { inTerminal("rimokon omarchy install widget") }
   // Look how it went once the terminal has had time to finish, for up to 5 minutes.
   function watchTerminal() { terminalDone.tries = 0; terminalDone.restart() }
   Timer {
@@ -1084,14 +1186,16 @@ Item {
     stderr: StdioCollector { id: actionErr; waitForEnd: true }
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, actionErr.text)
+      let warned = code === 0 ? root.warnings(actionErr.text) : ""
       if (root.actionKind === "move") {
-        root.moveEnded(code, code === 0 ? actionOut.text : actionErr.text)
+        root.moveEnded(code, code === 0 ? actionOut.text : actionErr.text, warned)
         root.actionStatus = ""
       } else if (code === 0) {
+        root.holdWarning(warned)
         root.actionStatus = root.actionKind === "show" ? String(actionOut.text || "").trim() : ""
         if (root.actionStatus) statusClear.restart()
       } else {
-        root.holdError(root.lastLine(actionErr.text) || strings.t("service.failed").arg(root.runningLabel))
+        root.holdError(root.reason(root.lastLine(actionErr.text), root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))
         root.actionStatus = ""
         root._tvPower = -1
         root._screenActive = -1
@@ -1134,17 +1238,10 @@ Item {
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, volumeErr.text)
       if (code !== 0) {
-        let why = root.lastLine(volumeErr.text)
-        root.holdError(/^not sent, /.test(why) ? strings.t("service.keyLate") : why || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.outputName) : strings.t("service.tvNoAnswer")))
+        root.holdError(root.reason(root.lastLine(volumeErr.text), root.hasSonos) || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.outputName) : strings.t("service.tvNoAnswer")))
         root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       }
-      if (root._pendingVolume) {
-        let next = root._pendingVolume
-        root._pendingVolume = null
-        root.runVolume(next.args, next.target, next.speaker)
-      } else if (!root.nextStep(code !== 0)) {
-        delayedRefresh.restart()
-      }
+      if (!root.nextStep(code !== 0)) delayedRefresh.restart()
     }
   }
 }

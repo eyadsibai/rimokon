@@ -8,10 +8,10 @@ import qs.Rimokon
 // into the TV's keyboard, and a playbar while YouTube plays. Cast is what's
 // being cast and the video library.
 //
-// A window of Beam's remote app (shell.qml): move it by dragging its header (or with
+// A window of Rimokon's remote app (shell.qml): move it by dragging its header (or with
 // Super+drag on Hyprland); Esc, or the desktop's close, closes it.
 //
-// It holds one `beam tv pipe` connection open while shown, so pointer moves
+// It holds one `rimokon tv pipe` connection open while shown, so pointer moves
 // don't start a process each (RemotePipe). What's been typed on the TV is RemoteTyping's, and
 // YouTube's searches RemoteYouTube's. What's shown is in RemoteHeader, TvMenu, RemoteTab (with
 // RemotePad, RemoteResults, RemoteDpad, RemotePlaybar and RemotePills), RemoteCastTab, RemoteCast
@@ -34,14 +34,17 @@ FloatingWindow {
   onVisibleChanged: if (!visible) { endHold(); padOn = false; youtube.closeYouTube(); closeRequested() }
 
   // ---- its height ----
-  // A TV's controls fill 780. A speaker's few get a window that fits them, also when the picker moves
-  // between the two. Quickshell takes implicitHeight only until the window shows; after that its
-  // limits size it (Hyprland goes by a floating window's limits, not by a size it asks for). A height
-  // that wasn't asked for here is a tile's, or the user's: it stays, with the controls in the middle.
-  readonly property int tvHeight: 780
+  // A TV's controls fill 780, or what a low screen has beside a desktop's bar and a little room round
+  // the window. A speaker's few get a window that fits them, also when the picker moves between the
+  // two. Quickshell takes implicitHeight only until the window shows; after that its limits size it
+  // (Hyprland goes by a floating window's limits, not by a size it asks for). A height that wasn't
+  // asked for here is a tile's, or the user's: it stays, with the controls in the middle.
+  readonly property int screenHeight: screen ? screen.height : 0   // in points; the first screen's until the window shows
+  readonly property int tvHeight: Math.max(tvLeast, Math.min(tvMost, screenHeight - 66))
   readonly property int tvLeast: 680
+  readonly property int tvMost: 780
   // Keep room for the touchpad and three rows of shortcuts in a short window.
-  readonly property int remoteGap: Style.space(!speakerMode && height < tvHeight ? 4 : 10)
+  readonly property int remoteGap: Style.space(!speakerMode && height < tvMost ? 4 : 10)
   readonly property int noLimit: 16777215
   // What a speaker's controls need: the most of it since the remote went to one, so a speaker that
   // stops answering, say, doesn't move the window. The question, who plays along and the keys come and go
@@ -54,10 +57,18 @@ FloatingWindow {
   readonly property bool speakerSaid: svc.speakerSaid
   property var asked: []        // the heights that are ours
   property bool sizeDue: true   // to be done after the next frame, when the controls have their places
-  property int loosen: 0        // frames until the limits go again: the desktop has them with the first
+  // Frames until the limits go again: the first may have been under way before they were set, and
+  // takes them to no desktop; the next one does
+  property int loosen: 0
   onSpeakerHeightChanged: sizeLater()
   onSpeakerSaidChanged: sizeLater()
-  onHeightChanged: if (asked.indexOf(height) >= 0) sizeLater()
+  onTvHeightChanged: sizeLater()
+  onHeightChanged: if (isOurs()) sizeLater()
+  // The picker's lines are known once it's laid out: until the window shows, it takes that height too
+  onImplicitHeightChanged: if (!scope.Window.window || !scope.Window.window.visible) asked = [tvHeight, implicitHeight]
+  // At a scale like 1.5 a desktop rounds: a point more or less is what was asked for
+  function near(one, other) { return Math.abs(one - other) <= 1 }
+  function isOurs() { return asked.some(function(one) { return near(one, height) }) }
   function sizeLater() { sizeDue = true; if (scope.Window.window) scope.Window.window.update() }
   function limit(least, most) {
     if (least > maximumSize.height) maximumSize = Qt.size(noLimit, most)
@@ -68,21 +79,22 @@ FloatingWindow {
     if (speakerMode && !speakerSaid) return   // there's more to show once it has said what it can do
     speakerNeeds = speakerMode ? Math.max(speakerNeeds, cardNeeds) : 0
     let wanted = speakerMode ? speakerHeight : tvHeight
-    loosen = 0
-    if (asked.indexOf(height) < 0) limit(Math.min(speakerMode ? wanted : tvLeast, height), noLimit)
-    else if (speakerMode || height !== wanted) {
+    if (!isOurs()) {
+      loosen = 0
+      limit(Math.min(speakerMode ? wanted : tvLeast, height), noLimit)
+    } else if (speakerMode || !near(height, wanted)) {
       asked = [tvHeight, wanted]
+      loosen = speakerMode ? 0 : 2
       limit(wanted, wanted)
-      if (!speakerMode) { loosen = 2; scope.Window.window.update() }
-    } else limit(tvLeast, noLimit)
+    } else if (loosen === 0) limit(tvLeast, noLimit)
   }
   Connections {
     target: scope.Window.window
     enabled: win.sizeDue || win.loosen > 0
     function onFrameSwapped() {
       if (win.sizeDue) { win.sizeDue = false; win.fitHeight() }
-      else if (--win.loosen > 0) scope.Window.window.update()
-      else win.limit(win.tvLeast, win.noLimit)
+      else if (--win.loosen === 0) win.limit(win.tvLeast, win.noLimit)
+      if (win.loosen > 0) scope.Window.window.update()
     }
   }
 
@@ -108,8 +120,10 @@ FloatingWindow {
   onSpeakerModeChanged: { if (speakerMode) { tab = "remote"; padOn = false; leaveTextBox() } sizeLater() }
 
   // A TV controlled over HDMI-CEC, through the cable: power, volume and its keys, but no
-  // pointer, typing, apps, screenshots or casting, so those are hidden.
-  readonly property bool keysOnly: !svc.tvCasts && !svc.tvTypes
+  // pointer, typing, apps, screenshots or casting, so those are hidden. One that's away from
+  // home (can_link) takes no cast from here either, but does the rest as at home.
+  readonly property bool away: svc.tv.can_link === true
+  readonly property bool keysOnly: !svc.tvCasts && !svc.tvTypes && !away
   // One that takes no cast has only the first tab; it may still type (a Roku)
   readonly property bool remoteOnly: !svc.tvCasts
   onRemoteOnlyChanged: if (remoteOnly) { tab = "remote"; padOn = false }
@@ -118,6 +132,7 @@ FloatingWindow {
   // type box, which its hint line says)
   readonly property bool searchesOnTv: svc.tvSearchesYouTube
   readonly property var helpKeys: speakerMode ? speakerKeys : tab !== "remote" ? castKeys
+      : away ? remoteKeys.filter(function(k) { return k[1] !== "remote.help.toCast" })
       : remoteOnly ? remoteKeys.filter(function(k) { return keysOnlyHidden.indexOf(k[1]) < 0 || k[1] === "remote.help.type" && !keysOnly }) : remoteKeys
 
   // [key cap, what it does] for the ? overlay
@@ -186,7 +201,7 @@ FloatingWindow {
   // (or why it failed). The title is passed as $1, never pasted into the script.
   function takeShot() {
     run(["sh", "-c",
-         'if out=$(beam ${2:+-t "$2"} tv shot 2>&1); then p=$(printf "%s\\n" "$out" | tail -n1); '
+         'if out=$(rimokon ${2:+-t "$2"} tv shot 2>&1); then p=$(printf "%s\\n" "$out" | tail -n1); '
          + 'wl-copy --type image/png < "$p" 2>/dev/null; notify-send -i "$p" "$1" "$p"; '
          + 'else notify-send -u critical "$1" "$(printf "%s\\n" "$out" | tail -n1)"; fi',
          "sh", strings.t("remote.shot"), svc.target ? "=" + svc.target : ""])
@@ -396,6 +411,7 @@ FloatingWindow {
   // for the old one, and have the pipe start over on the new one.
   function rebind() {
     endHold()
+    talk = ""
     pendingX = 0
     pendingY = 0
     // Nothing held carries over: pointer mode ends, and a press on the pad when the TV
@@ -492,7 +508,7 @@ FloatingWindow {
           if ((k === Qt.Key_Return || k === Qt.Key_Enter) && n) { youtube.playYouTube(youtube.ytResults[youtube.ytIndex]); event.accepted = true; return }
         }
         if (k === Qt.Key_Space) { win.playPause(); event.accepted = true }
-        else if (win.remoteOnly && event.text === "c") { event.accepted = true }
+        else if (win.remoteOnly && !win.away && event.text === "c") { event.accepted = true }
         else if (win.keysOnly && ["c", "/", "t", "[", "]"].indexOf(event.text) >= 0) { event.accepted = true }  // no pointer or typing
         else if (event.text === "c") { win.padOn = !win.padOn; event.accepted = true }
         else if (map[k] !== undefined) { win.press(map[k], k); event.accepted = true }

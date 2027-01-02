@@ -70,6 +70,9 @@ func wantHeard(t *testing.T, s *atvremote.Sim, phase string, sound []byte) {
 // is filled up with silence, as the library does, and half a sample is dropped.
 func TestTheTVHearsWhatIsSaid(t *testing.T) {
 	all := spoken(t)
+	if all[1002] == 0 {
+		t.Fatal("half a sample that's silence wouldn't be seen")
+	}
 	for _, c := range []struct {
 		name  string
 		each  int // bytes at a time
@@ -79,7 +82,7 @@ func TestTheTVHearsWhatIsSaid(t *testing.T) {
 		{"a little at a time", 640, all},
 		{"an odd number at a time", 333, all},
 		{"one word", 1000, all[:1000]},
-		{"half a sample at the end", 1001, all[:1001]},
+		{"half a sample at the end", 1003, all[:1003]},
 		{"nothing", 1, nil},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -110,13 +113,16 @@ func TestTheTVHearsWhatIsSaid(t *testing.T) {
 	}
 }
 
-// One session after the other, on one connection.
+// One session after the other, on one connection, and never two at once.
 func TestTheTVListensAgain(t *testing.T) {
 	r, s := talking(t, nil)
 	for range 2 {
 		v, err := r.StartVoice(ctx(t))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if _, err := r.StartVoice(ctx(t)); !errors.Is(err, ErrVoiceRefused) {
+			t.Errorf("while it listens already: %v", err)
 		}
 		if err := v.Send(spoken(t)); err != nil {
 			t.Fatal(err)
@@ -302,25 +308,81 @@ func TestASessionNumberedZero(t *testing.T) {
 	}
 }
 
+// A TV may say no without saying to what. SEARCH is all that it was asked.
+func TestANoToNothingInParticular(t *testing.T) {
+	r, tv := pipeRemote(t, nil)
+	askedForVoice(r)
+	got := make(chan error, 1)
+	go func() { _, err := r.StartVoice(ctx(t)); got <- err }()
+	tv.hear()
+	tv.say(remote(rmError, pbwire.AppendBool3(nil, 1, true)))
+	if err := <-got; !errors.Is(err, ErrVoiceRefused) {
+		t.Error(err)
+	}
+}
+
+// An offer that comes just as nobody waits for it any longer is either taken or declined. Or the TV would go on
+// listening to nobody.
+func TestAnOfferAtTheLastMoment(t *testing.T) {
+	search := pbwire.AppendFrame(nil, keyInject(KeySearch, Short))
+	for range 20 { // (of two things that have both happened, Go takes either)
+		r, tv := pipeRemote(t, nil)
+		askedForVoice(r)
+		waits, giveUp := context.WithCancel(ctx(t))
+		defer giveUp()
+		go r.StartVoice(waits)
+		if _, err := io.ReadFull(tv.c, search[:len(search)-1]); err != nil { // it still sends the SEARCH key
+			t.Fatal(err)
+		}
+		tv.say(voiceBegin(7))
+		waitFor(t, "the offer to be taken in", func() bool {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			select {
+			case <-r.voice.offered:
+				return true
+			default:
+				return false
+			}
+		})
+		giveUp()
+		if _, err := io.ReadFull(tv.c, search[:1]); err != nil {
+			t.Fatal(err)
+		}
+		if answer := tv.hear(); !bytes.Equal(answer, voiceBegin(7)) && !bytes.Equal(answer, voiceEnd(7)) {
+			t.Fatalf("it answers %x", answer)
+		}
+	}
+}
+
 // What a TV might say while it listens. None of it is known to happen: the library passes over it.
 func TestWhatATVSaysWhileItListens(t *testing.T) {
 	refused := func(what []byte) []byte {
 		return remote(rmError, pbwire.AppendBytes(pbwire.AppendBool3(nil, 1, true), 2, what))
 	}
 	for _, c := range []struct {
-		name string
-		says []byte
-		over error
+		name   string
+		says   []byte
+		answer []byte // nil: none
+		over   error
 	}{
-		{"its offer again", voiceBegin(7), nil},
-		{"the end of another session", voiceEnd(8), nil},
-		{"no to a link", refused(appLinkLaunch("market://launch?id=x")), nil},
-		{"the end", voiceEnd(7), ErrVoiceOver},
-		{"no to the sound", refused(remote(rmVoicePayload, nil)), ErrVoiceRefused},
+		{"its offer again", voiceBegin(7), nil, nil},
+		{"another offer", voiceBegin(9), voiceEnd(9), nil},
+		{"the end of another session", voiceEnd(8), nil, nil},
+		{"no to a link", refused(appLinkLaunch("market://launch?id=x")), nil, nil},
+		{"no to nothing in particular", remote(rmError, pbwire.AppendBool3(nil, 1, true)), nil, nil},
+		{"the end", voiceEnd(7), nil, ErrVoiceOver},
+		{"no to the sound", refused(remote(rmVoicePayload, nil)), nil, ErrVoiceRefused},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			v, tv := listening(t, 7)
-			tv.say(c.says, golden(t, "tv-ping"))
+			tv.say(c.says)
+			if c.answer != nil {
+				if got := tv.hear(); !bytes.Equal(got, c.answer) {
+					t.Errorf("it answered %x, want %x", got, c.answer)
+				}
+			}
+			tv.say(golden(t, "tv-ping"))
 			if answer := tv.hear(); !bytes.Equal(answer, golden(t, "client-ping-response")) { // all before it is dealt with
 				t.Fatalf("it answered %x", answer)
 			}
@@ -376,19 +438,28 @@ func TestAnOfferNobodyAskedFor(t *testing.T) {
 	}
 }
 
-// A TV that takes nothing more holds the sound up, until the person has had enough.
+// A TV that takes nothing more holds the sound up, until the person has had enough. That goes for what's on its way, and
+// for what comes after it.
 func TestSoundThatCantGoIsHurried(t *testing.T) {
-	v, _ := listening(t, 1) // the scripted TV reads no more
-	sent := make(chan error, 1)
-	go func() { sent <- v.Send(make([]byte, voiceLeast)) }()
-	select {
-	case err := <-sent:
-		t.Fatalf("a TV that reads nothing took the sound: %v", err)
-	case <-time.After(50 * time.Millisecond):
-	}
-	began := time.Now()
-	v.Hurry(50 * time.Millisecond)
-	if err := <-sent; !errors.Is(err, ErrClosed) || time.Since(began) > 3*time.Second {
-		t.Errorf("after %s: %v", time.Since(began), err)
+	for _, sending := range []bool{true, false} {
+		v, _ := listening(t, 1) // the scripted TV reads no more
+		sent := make(chan error, 1)
+		send := func() { sent <- v.Send(make([]byte, voiceLeast)) }
+		if sending {
+			go send()
+			select {
+			case err := <-sent:
+				t.Fatalf("a TV that reads nothing took the sound: %v", err)
+			case <-time.After(50 * time.Millisecond):
+			}
+		}
+		began := time.Now()
+		v.Hurry(50 * time.Millisecond)
+		if !sending {
+			go send()
+		}
+		if err := <-sent; !errors.Is(err, ErrClosed) || time.Since(began) > 3*time.Second {
+			t.Errorf("sent before that %t: after %s: %v", sending, time.Since(began), err)
+		}
 	}
 }

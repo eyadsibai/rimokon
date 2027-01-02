@@ -533,3 +533,20 @@ func TestTalk_Trouble(t *testing.T) {
 		m.gone()
 	})
 }
+
+// What a recorder says last is what's told. It goes to the person's terminal, and does nothing to it.
+func TestFailed(t *testing.T) {
+	for _, c := range []struct {
+		says string
+		err  error
+		want string
+	}{
+		{"Recording raw data\narecord: no \x1b[31mcard\x1b[0m\x07 here\n\n", errors.New("exit status 1"), "arecord failed: no [31mcard[0m here"},
+		{" \n", errors.New("exit status 3"), "arecord failed: exit status 3"},
+		{"", nil, "arecord failed: it recorded nothing"},
+	} {
+		if got := failed("arecord", []byte(c.says), c.err).Error(); got != c.want {
+			t.Errorf("%q: it says %q, want %q", c.says, got, c.want)
+		}
+	}
+}

@@ -299,7 +299,7 @@ func (d *Driver) WakeForMessage(ctx context.Context, direct bool, say func(strin
 			}
 			return nil
 		default:
-			if _, err := d.conf.wake(); err != nil {
+			if _, err := d.conf.wake(ctx); err != nil {
 				return device.Wrap(device.ErrOff, theTV+" is off or can't be reached, so the message wasn't shown. It can't be turned on: "+err.Error(), err)
 			}
 			if !woken {

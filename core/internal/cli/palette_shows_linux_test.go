@@ -102,11 +102,11 @@ func TestPaletteMayWakeTheTVItNames(t *testing.T) {
 			t.Fatal(err)
 		}
 		_, tvs := config.TVs(s)
-		restore, err := chosenTVEnv(s, tvs["den"])
+		restore, err := onlyScheduledEnv(s, tvs["den"], "tv")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := discover.Allowed("192.0.2.255"); got != c.may || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.20" {
+		if got := discover.WakeAllowed("192.0.2.255"); got != c.may || os.Getenv("SAMSUNGTV_HOST") != "192.0.2.20" {
 			t.Errorf("%+v: a wake packet may go out: %v; the TV is at %s", c, got, os.Getenv("SAMSUNGTV_HOST"))
 		}
 		restore()
@@ -121,6 +121,7 @@ func TestPaletteMayWakeTheTVItNames(t *testing.T) {
 func TestPaletteGoesByAnOldListToo(t *testing.T) {
 	sandbox(t, "apps=['Netflix','Shahid']\n[tv.den]\nkind='samsung'\nhost='192.0.2.20'\n"+
 		"[show.film]\nservice='Netflix'\nid='814111000001'\n[show.arabic]\nservice='Shahid'\nid='series-49924394247189'\n")
+	t.Setenv("SAMSUNGTV_HOST", "192.0.2.99") // a choice goes to the TV in the settings, so it is that one's list
 	s, err := config.Settings()
 	if err != nil {
 		t.Fatal(err)

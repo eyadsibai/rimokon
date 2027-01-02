@@ -6,13 +6,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/screensetup"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
@@ -92,14 +90,9 @@ func (b *beam) offerFirewall(ctx context.Context, names []string) error {
 }
 
 // widgetStatus is the installer's silent widget predicate, independent of TV settings.
-func (b *beam) widgetStatus(ctx context.Context, showID bool) int {
+func (b *beam) widgetStatus(ctx context.Context) int {
 	b.logAs = "-"
-	id, state := omarchy.Read(ctx).Preferred()
-	if showID {
-		fmt.Fprintln(b.stdout, id)
-		return 0
-	}
-	switch state {
+	switch omarchy.Read(ctx) {
 	case omarchy.Enabled:
 		return 0
 	case omarchy.Missing, omarchy.Disabled:
@@ -107,57 +100,6 @@ func (b *beam) widgetStatus(ctx context.Context, showID bool) int {
 	default:
 		return 2
 	}
-}
-
-// widgetMigrate is an explicit user request to switch from the archived widget.
-func (b *beam) widgetMigrate(ctx context.Context) int {
-	b.logAs = "-"
-	home, err := os.UserHomeDir()
-	onBar := false
-	if err == nil {
-		onBar, err = omarchy.InstallAndMigrate(ctx, home, omarchy.Run)
-	}
-	if err != nil {
-		return b.die(err.Error())
-	}
-	if !onBar {
-		how := "To put it there: "
-		if omarchy.Stopped(ctx, omarchy.Run) {
-			how = "Start Omarchy's shell, then run: "
-		}
-		fmt.Fprintln(b.stdout, "Rimokon widget is installed, but it isn't on the bar. "+how+"omarchy plugin enable "+omarchy.ID)
-		return 0
-	}
-	fmt.Fprintln(b.stdout, "Rimokon widget is installed; existing bar settings kept.")
-	return 0
-}
-
-// offerWidget offers to put Rimokon's widget on Omarchy's bar, where it isn't yet (Rimokon installed
-// first, from the AUR say). Only in a terminal (in and out: omarchy plugin add and enable ask
-// their own questions there) and only on a yes, so the bar's config is never changed unasked;
-// nothing at all when Omarchy's shell can't be asked.
-func (b *beam) offerWidget(ctx context.Context) error {
-	if !onTerminal(os.Stdin) || !onTerminal(os.Stdout) {
-		return nil
-	}
-	args := []string{"plugin", "add", omarchy.Repo, "--enable"}
-	question := "add Rimokon's widget to the Omarchy bar?"
-	id, state := omarchy.Read(ctx).Preferred()
-	switch state {
-	case omarchy.Unknown, omarchy.Enabled:
-		return ctx.Err()
-	case omarchy.Disabled:
-		args, question = []string{"plugin", "enable", id}, "put Rimokon's widget on the Omarchy bar?"
-	}
-	cmd := "omarchy " + strings.Join(args, " ")
-	fmt.Fprintln(b.stdout)
-	if yes, err := b.yes(ctx, question+" ("+cmd+")", true); !yes || err != nil {
-		return err
-	}
-	if onTheTerminal(ctx, os.Stdout, "omarchy", args...) != nil && ctx.Err() == nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": that didn't work; try: "+cmd)
-	}
-	return ctx.Err()
 }
 
 // onTheTerminal runs a program that may ask the user something, what it prints to out.

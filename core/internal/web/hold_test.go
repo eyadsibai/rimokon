@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -238,4 +239,22 @@ func (b *Beam) lastInTurn() chan struct{} {
 	b.keys.mu.Lock()
 	defer b.keys.mu.Unlock()
 	return b.keys.last
+}
+
+// The pipe of a TV that listens has VOICE among the keys that can be held, which turns this computer's microphone on.
+// A phone has no key for that, whatever it sends.
+func TestAPhoneCantTurnTheMicrophoneOn(t *testing.T) {
+	quietFor(t, time.Minute)
+	_, b := lgTV(t)
+	lines := beginning(t, b, strings.Replace(holdsUp, `"UP"`, `"UP", "VOICE"`, 1), "")
+	for _, key := range []string{"voice", "VOICE", "microphone"} {
+		if a, err := b.hold(object{"key": key, "id": "one"}); err == nil {
+			t.Errorf("hold %s: %+v", key, a)
+		}
+		if a, err := b.key(object{"key": key}); err == nil {
+			t.Errorf("key %s: %+v", key, a)
+		}
+	}
+	press(t, b.typeText, object{"text": "hold VOICE"})
+	until(t, lines, "text_hold_VOICE")
 }

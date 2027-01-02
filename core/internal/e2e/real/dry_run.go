@@ -16,6 +16,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/cli"
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 const (
@@ -47,6 +48,7 @@ func dryProfileChild(args []string, get Lookup, diagnostic io.Writer) int {
 			return 2
 		}
 	}
+	naming.Start(naming.New)
 	return cli.Main([]string{args[2], "--json"})
 }
 
@@ -69,7 +71,7 @@ func dryProfileEnvironment(args []string, get Lookup) error {
 	if err != nil || !stat.IsDir() || stat.Mode().Perm() != 0o700 || !owned(stat) {
 		return errors.New("the dry-run profile home isn't private and owned")
 	}
-	// The CLI can migrate settings and write a command log; never
+	// The program can move settings and write a command log; never
 	// allow a copied path (including legacy paths) to escape this home.
 	return filepath.WalkDir(home, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -125,7 +127,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 	defer func() { err = errors.Join(err, r.close()) }()
 	parserPath := "/nonexistent"
 	if artifact != nil {
-		r.beam = filepath.Join(root, "install", "bin", "beam")
+		r.beam = filepath.Join(root, "install", "bin", "rimokon")
 		if err = installBeam(artifact, r.beam); err != nil {
 			return err
 		}
@@ -172,7 +174,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 		return err
 	}
 	speaker := strings.TrimSpace(get("RIMOKON_E2E_SPEAKER"))
-	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", "beam"), sources.ConfigDir, host, speaker, false, profiles)
+	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", naming.New), sources.ConfigDir, host, speaker, false, profiles)
 	if err != nil {
 		return err
 	}
@@ -182,7 +184,7 @@ func dryRun(ctx context.Context, get Lookup, sources Sources, parent string, out
 	if err = r.verifySelection(ctx, r.env); err != nil {
 		return err
 	}
-	conf, err := os.ReadFile(filepath.Join(root, "config", "beam", "config.toml"))
+	conf, err := os.ReadFile(filepath.Join(root, "config", naming.New, "config.toml"))
 	if err != nil {
 		return err
 	}

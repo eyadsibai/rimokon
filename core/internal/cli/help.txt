@@ -10,7 +10,7 @@ Everyday
   cast <file|dir|url>      play videos on the TV
 
 Your TVs and speakers
-  setup                    find, pair and name your TVs and speakers
+  setup                    look for TVs and speakers, pair and name them
   tvs | speakers           what's set up;  use <tv>  picks the default
   status                   what the TV is doing
   doctor                   check the setup and say what to fix

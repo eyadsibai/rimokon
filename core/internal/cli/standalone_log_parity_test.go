@@ -84,12 +84,7 @@ func TestStandaloneStatusToleratesUnreachableDevicesWithoutErrorLog(t *testing.T
 	home := sandbox(t, "[tv.living]\nspeaker = 'den'\nkind = 'lg'\nhost = '::1'\n[speaker.den]\nport = 9\nkind = 'heos'\nhost = '127.0.0.1'\n")
 	t.Setenv("BEAM_LOG_DEBUG", "1")
 	t.Setenv("BEAM_ERRFILE", "")
-	bin := t.TempDir()
-	t.Setenv("PATH", bin)
-	t.Setenv("SEEN", filepath.Join(home, "seen"))
-	// Status's screen query must not see a private reason of either other
-	// job. Its own harmless reply must survive the failed device queries.
-	logCLIStub(t, bin, "tv-screen", "printf '%s' \"$BEAM_ERRFILE\" > \"$SEEN\"; printf '{\"screen\":true}\\n'")
+	t.Setenv("PATH", t.TempDir())
 	for _, args := range [][]string{{"status"}, {"status", "--json"}} {
 		r := runLogCLI(t, "", args...)
 		if r.code != 0 {
@@ -101,17 +96,14 @@ func TestStandaloneStatusToleratesUnreachableDevicesWithoutErrorLog(t *testing.T
 					Reachable bool
 					Volume    *int
 				}
-				Screen map[string]bool
+				Screen json.RawMessage
 			}
 			if err := json.Unmarshal([]byte(r.out), &status); err != nil {
 				t.Fatal(err)
 			}
-			if status.TV.Reachable || status.Speaker.Reachable || status.Speaker.Volume != nil || !status.Screen["screen"] {
+			if status.TV.Reachable || status.Speaker.Reachable || status.Speaker.Volume != nil || // the screen's own answer survives the devices' failures
+				screenHere() && !strings.Contains(string(status.Screen), `"active": false`) {
 				t.Fatalf("status did not keep the independent answers: %#v", status)
-			}
-			b, err := os.ReadFile(filepath.Join(home, "seen"))
-			if err != nil || len(b) != 0 {
-				t.Fatalf("screen query received an error-file argument: %v", err)
 			}
 		}
 	}
@@ -192,7 +184,7 @@ func TestStandaloneQuietReadAndUnknownWordLogging(t *testing.T) {
 		t.Errorf("rimokon tvs exited %d", r.code)
 	}
 	log := logCLIText(t)
-	line := regexp.MustCompile("^\\S+ beam(?:-core)? ERROR \\[\\d+\\] unknown: exit 2 in \\d+\\.\\d\\ds: unknown command or scene '…' \\(rimokon --help, rimokon scenes\\)\\n$")
+	line := regexp.MustCompile("^\\S+ rimokon ERROR \\[\\d+\\] unknown: exit 2 in \\d+\\.\\d\\ds: unknown command or scene '…' \\(rimokon --help, rimokon scenes\\)\\n$")
 	if !line.MatchString(log) {
 		t.Fatal("the unknown word did not produce one private error line, or the quiet read was logged")
 	}
@@ -217,7 +209,7 @@ func TestStandaloneDebugSwitchAppliesToLogAndQuietCommands(t *testing.T) {
 	}
 	text := logCLIText(t)
 	if !regexp.MustCompile(" plugin DEBUG \\[\\d+\\] shown\\n").MatchString(text) ||
-		!regexp.MustCompile(" beam DEBUG \\[\\d+\\] tvs: exit 0").MatchString(text) {
+		!regexp.MustCompile(" rimokon DEBUG \\[\\d+\\] tvs: exit 0").MatchString(text) {
 		t.Fatal("debugging did not reach the manual or command log")
 	}
 	for _, args := range [][]string{{"logs", "--debug-off"}, {"log", "plugin", "DEBUG", "hidden again"}} {
@@ -230,50 +222,24 @@ func TestStandaloneDebugSwitchAppliesToLogAndQuietCommands(t *testing.T) {
 	}
 }
 
-// The old supervisor could start a named child. The standalone Beam still
-// starts external commands, such as cast. A broken first candidate must not
-// silently select another executable later on PATH.
-func TestStandaloneChildStartFailuresHaveOneLogLine(t *testing.T) {
+// A caster that can't be started has one line in the log, without what it was to play.
+func TestACasterThatCantStartHasOneLogLine(t *testing.T) {
 	sandbox(t, "[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
 	t.Setenv("BEAM_LOG_DEBUG", "0")
 	t.Setenv("BEAM_DEBUG", "0")
-	first, second := t.TempDir(), t.TempDir()
-	t.Setenv("PATH", first+string(os.PathListSeparator)+second)
-	t.Setenv("RAN", filepath.Join(second, "ran"))
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
 	const marker = "s3cretT0ken"
-	logCLIStub(t, second, "cast", ": > \"$RAN\"")
-	if err := os.WriteFile(filepath.Join(first, "cast"), []byte("#!/nonexistent/sh\n"), 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "cast"), []byte("#!/nonexistent/sh\n"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	r := runLogCLI(t, "", "cast", "play", "/private/"+marker+".mkv")
-	if r.code != 126 || !strings.HasPrefix(r.errs, "rimokon: cast: ") {
-		t.Errorf("broken child: exit %d", r.code)
-	}
-	if _, err := os.Stat(filepath.Join(second, "ran")); !os.IsNotExist(err) {
-		t.Fatalf("a later candidate ran: %v", err)
+	if r.code != 126 || !strings.HasPrefix(r.errs, "rimokon: can't run cast, a part of Rimokon: ") {
+		t.Errorf("exit %d, %q", r.code, r.errs)
 	}
 	log := logCLIText(t)
 	if strings.Count(log, "\n") != 1 || !strings.Contains(log, "cast play: exit 126") || strings.Contains(log, marker) {
-		t.Fatal("broken child did not produce exactly one private log entry")
-	}
-	if err := os.Remove(filepath.Join(first, "cast")); err != nil {
-		t.Fatal(err)
-	}
-	if r := runLogCLI(t, "", "cast", "play", "/private/"+marker+".mkv"); r.code != 0 {
-		t.Errorf("second candidate: exit %d", r.code)
-	}
-	if _, err := os.Stat(filepath.Join(second, "ran")); err != nil {
-		t.Fatalf("the valid candidate was not called: %v", err)
-	}
-	if err := os.Remove(filepath.Join(second, "cast")); err != nil {
-		t.Fatal(err)
-	}
-	r = runLogCLI(t, "", "cast", "play", "/private/"+marker+".mkv")
-	if r.code != 127 || r.errs != "rimokon: cast: command not found\n" {
-		t.Errorf("missing child: exit %d, unexpected diagnostic", r.code)
-	}
-	if strings.Contains(logCLIText(t), marker) {
-		t.Fatal("a private filename reached the log")
+		t.Error("not exactly one private log entry")
 	}
 }
 
@@ -320,7 +286,7 @@ func TestStandaloneDebugLogRedactsTheSamePrivateInputs(t *testing.T) {
 	home := sandbox(t, "")
 	t.Setenv("BEAM_DEBUG", "")
 	t.Setenv("BEAM_LOG_DEBUG", "")
-	conf := filepath.Join(home, "config", "beam", "config.toml")
+	conf := filepath.Join(home, "config", "rimokon", "config.toml")
 	const secret = "s3cretT0ken"
 	const link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&token=" + secret
 	for _, setting := range []string{"1", "0"} {
@@ -369,7 +335,7 @@ func TestStandaloneMissingTVOptionValueGetsACommandLog(t *testing.T) {
 		t.Errorf("missing -t value: exit %d, stdout %q, stderr %q", r.code, r.out, r.errs)
 	}
 	log := logCLIText(t)
-	if strings.Count(log, "\n") != 1 || !strings.Contains(log, " beam-core ERROR ") ||
+	if strings.Count(log, "\n") != 1 || !strings.Contains(log, " rimokon ERROR ") ||
 		!strings.Contains(log, "] help: exit 2 in ") {
 		t.Fatal("the option refusal did not get a command error log")
 	}

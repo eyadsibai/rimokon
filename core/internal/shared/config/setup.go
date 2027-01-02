@@ -38,10 +38,8 @@ func (p TVSetup) NewTV(s *Dict, name, kind, host string, replaceIdentity ...bool
 	old := all[name]
 	if old != nil && (old.Value("host") != host || p.OtherTV(old, kind)) {
 		link := NewDict()
-		for _, k := range linkFields {
-			if v, present := old.Get(k); present {
-				link.Set(k, v)
-			}
+		if v, present := old.Get("speaker"); present {
+			link.Set("speaker", v)
 		}
 		if old.Has("speaker_power") {
 			link.Set("speaker_power", "0")
@@ -155,6 +153,11 @@ func AddSpeaker(name, kind, host string) error {
 		_, savedBefore := Speakers(saved)
 		if err := c.save(SpeakerSetting(s, name, kind, host)); err != nil {
 			return err
+		}
+		if file.toml { // the address remembered for one that was in the config before isn't this one's
+			if err := c.forgetMove(SpeakerPrefix + name); err != nil {
+				return err
+			}
 		}
 		// Compare the effective records after the staged edit. A managed
 		// table may still override a learned value. Keep a saved opt-in
@@ -368,10 +371,10 @@ func (f fileBefore) restore(tv string, use bool) error {
 		return f.restoreTOML(tv, use, text, mode)
 	}
 	if _, why := firstNotPlain(text, map[string]string{}); why != "" {
-		label := TVPrefix + tv
+		label := inFile(TVPrefix + tv)
 		return Unsafe{Path: f.path, Why: "something else changed it meanwhile; take " + label + " out yourself", Setting: label}
 	}
-	keys := []string{TVPrefix + tv}
+	keys := []string{TVPrefix + tv, movedKey(TVPrefix + tv)}
 	if use && ParseSettings(text).Value("BEAM_TV") == tv { // else another command has picked one since
 		keys = append(keys, "BEAM_TV")
 	}

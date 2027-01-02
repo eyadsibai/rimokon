@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -34,6 +35,7 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 		return 2
 	}
 	var tvs []caster.PresentationTV
+	var confs []device.Config
 	for _, name := range strings.Split(args[0], ",") {
 		tv, err := config.ResolveTV("="+name, settings)
 		if err != nil {
@@ -56,9 +58,15 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 		}
 		useCast := device.UsesGoogleCast(kind, tv.Value("cast"))
 		tvs = append(tvs, caster.PresentationTV{Name: name, Host: host, Cast: useCast, Late: !useCast && device.About(kind).LatePlayer})
+		if !useCast { // a Cast device comes on for what it gets
+			confs = append(confs, tvConfig(name, tv))
+		}
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
-		err := caster.Present(ctx, tvs, args[1], os.Stdin, b.stdout)
+		err := allOn(ctx, confs)
+		if err == nil {
+			err = caster.Present(ctx, tvs, args[1], os.Stdin, b.stdout)
+		}
 		if err != nil && ctx.Err() == nil {
 			return b.die(err.Error())
 		}
@@ -67,6 +75,23 @@ func (b *beam) present(ctx context.Context, args []string, settings *config.Dict
 		}
 		return 0
 	})
+}
+
+// allOn is the error of the first of these TVs that says it's off: a page would go by unseen on it.
+func allOn(ctx context.Context, confs []device.Config) error {
+	off := make([]error, len(confs))
+	var asked sync.WaitGroup
+	for i, conf := range confs {
+		asked.Add(1)
+		go func() {
+			defer asked.Done()
+			if drv, err := device.Open(conf); err == nil {
+				off[i] = device.PagePower(conf.Name, powerNow(ctx, drv, conf))
+			}
+		}()
+	}
+	asked.Wait()
+	return cmp.Or(off...)
 }
 
 // presentWord is what's asked of the presentation that runs already, or "".

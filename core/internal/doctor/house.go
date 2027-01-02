@@ -100,7 +100,6 @@ func (d *Doctor) checkConfig(r *Report) house {
 	h, err := readHouse()
 	if err != nil {
 		var unreadable config.Unreadable
-		var legacy config.LegacyConfig
 		var notPlain config.NotPlain
 		var odd config.NotUTF8
 		switch {
@@ -110,11 +109,11 @@ func (d *Doctor) checkConfig(r *Report) house {
 				detail, fix = unreadable.Error(), "make "+unreadable.Path+" a file you can read"
 			}
 			r.add("config", Fail, "config", detail, fix)
-		case errors.As(err, &legacy):
-			r.add("config", Fail, "config", err.Error(), "")
 		case errors.As(err, &notPlain):
 			if notPlain.Path == conf {
 				r.add("config", Fail, "TOML settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, conf, notPlain.Why), "edit config.toml")
+			} else if old := notPlain.Renamed(); old != "" {
+				r.add("config", Fail, "plain settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, notPlain.Path, old), "rimokon settings move")
 			} else {
 				why := strings.TrimPrefix(notPlain.Why, "settings are plain values, which Rimokon doesn't run as shell: ")
 				if strings.HasPrefix(why, "settings are plain NAME=value lines,") {
@@ -146,6 +145,10 @@ func (d *Doctor) checkConfig(r *Report) house {
 	}
 	for _, tv := range h.tvs {
 		checkTVLine(r, tv, h)
+		if c := YouTubeAccount(tv); c.Status != "" && (c.Status != Skip || d.AskedWho != nil && d.AskedWho(tv)) {
+			c.Group, c.Title = "config", tv.Value("name")
+			r.Checks = append(r.Checks, c)
+		}
 	}
 	for _, sp := range h.speakers {
 		name := sp.Value("name")
@@ -159,6 +162,7 @@ func (d *Doctor) checkConfig(r *Report) house {
 				"set kind, host and a port from 1 to 65535 in [speaker."+name+"] in "+conf)
 		}
 	}
+	checkMoved(r, conf)
 	unknown := h.settings.UnknownVolumeTargets()
 	for _, kind := range []struct{ key, label, command string }{
 		{"speaker", "speaker", "rimokon speakers"},
@@ -175,6 +179,22 @@ func (d *Doctor) checkConfig(r *Report) house {
 	d.checkScenes(r)
 	checkKeys(r)
 	return h
+}
+
+// checkMoved is about what Rimokon uses at another address than a config that it couldn't change has.
+func checkMoved(r *Report, conf string) {
+	moved, err := config.Moved()
+	if err != nil {
+		return // said already, or the files changed just now
+	}
+	for _, m := range moved {
+		title := m.Name
+		if strings.HasPrefix(m.Table, "speaker.") {
+			title = "speaker " + m.Name
+		}
+		r.add("config", Warn, title, "it has another address now, "+m.Saved+", which Rimokon uses; the config still says "+m.InConfig,
+			"set host = \""+m.Saved+"\" in ["+m.Table+"] in "+conf)
+	}
 }
 
 // checkTVLine is what's wrong with a TV's line in the config.
@@ -208,6 +228,25 @@ func checkTVLine(r *Report, tv *config.Dict, h house) {
 		}
 	}
 	r.add("config", Fail, name, "linked to a speaker that isn't set up: "+linked, "rimokon -t "+name+" link <speaker|none>")
+}
+
+// YouTubeAccount is what a TV's youtube_account does when YouTube asks who's watching. Skip is a TV without one that
+// could have it, and no check at all a TV that has nothing to do with it.
+func YouTubeAccount(tv *config.Dict) Check {
+	const asks = "when YouTube asks who's watching, "
+	kind, account := tv.Value("kind"), tv.Value("youtube_account")
+	can := device.Has(kind) && device.About(kind).YouTubeAccounts
+	switch {
+	case can && account == "":
+		return Check{Status: Skip, Detail: asks + "somebody chooses an account on the TV",
+			Fix: "youtube_account = 1 under [tv." + tv.Value("name") + "] in config.toml has Rimokon choose the first one"}
+	case can:
+		return Check{Status: OK, Detail: asks + "Rimokon chooses " + config.AccountWords(account)}
+	case account == "" || !device.Has(kind):
+		return Check{}
+	}
+	return Check{Status: Warn, Detail: "youtube_account does nothing on a " + kind + " TV",
+		Fix: "remove youtube_account from [tv." + tv.Value("name") + "] in " + config.ConfigFile()}
 }
 
 // files are the files in a folder that match, a name's first dot included, and links followed.
@@ -567,4 +606,8 @@ func (d *Doctor) checkSpeakers(r *Report, speakers []*config.Dict, answered map[
 			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer", fix+d.macMayBar(reply))
 		}
 	}
+}
+func isFile(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular()
 }

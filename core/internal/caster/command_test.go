@@ -18,16 +18,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// The Go caster's help differs where it describes when the service starts and
-// the accepted seek formats, offline media plan and music. An empty folder's
-// message names music too. The frozen Python capture itself stays as recorded.
-const (
-	helpNow = "owns the TV. If no service is running, `status`, `stop`,\n" +
-		"`quit`, `videos` and `thumbs` leave it that way. `status` can replace an idle service from\n" +
-		"another install, including the Python caster. A command that starts\nplaying moves it"
-	helpWas = "owns the TV; any command starts it, and one that\nstarts playing moves it"
-)
-
 func TestViaWarnsAboutNativeCastField(t *testing.T) {
 	h := newHome(t)
 	t.Setenv("HOME", h.dir)
@@ -35,27 +25,25 @@ func TestViaWarnsAboutNativeCastField(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", h.path("state"))
 	t.Setenv("BEAM_NO_DISCOVERY", "1")
 	t.Setenv("BEAM_TV", "")
-	h.write("config/beam/config.toml", "[tv.living]\nkind = 'lg'\nhost = '127.0.0.1'\ncast = 'fixture-id'\n", 0o600)
+	h.write("config/rimokon/config.toml", "[tv.living]\nkind = 'lg'\nhost = '127.0.0.1'\ncast = 'fixture-id'\n", 0o600)
 	var stderr bytes.Buffer
 	c := &command{stderr: &stderr}
 	if got := c.via("living"); got != "dlna" {
 		t.Errorf("transport = %s, want dlna", got)
 	}
-	if want := "cast: ignoring the cast field on living (lg): only androidtv takes it\n"; stderr.String() != want {
+	if want := "rimokon: ignoring the cast field on living (lg): only androidtv takes it\n"; stderr.String() != want {
 		t.Errorf("warning = %q, want %q", stderr.String(), want)
 	}
 }
 
-// TestWordsAsThePythonCast: what cast says by itself, with no service to ask, is the Python one's
-// to the letter, with the intentional help differences applied below. Its words are in testdata/python-words.json,
-// one for each check below in turn, the test's folder written <dir>: they were taken from it while
-// it was here.
-func TestWordsAsThePythonCast(t *testing.T) {
+// TestWords: what cast says by itself, with no service to ask. It's in testdata/words.json, one for each
+// check below in turn, the test's folder written <dir>.
+func TestWords(t *testing.T) {
 	t.Parallel()
 	h := newHome(t)
 	var said []string
-	if data, err := os.ReadFile("testdata/python-words.json"); err != nil || json.Unmarshal(data, &said) != nil {
-		t.Fatal("testdata/python-words.json:", err)
+	if data, err := os.ReadFile("testdata/words.json"); err != nil || json.Unmarshal(data, &said) != nil {
+		t.Fatal("testdata/words.json:", err)
 	}
 	for _, d := range []string{"show", "empty", "odd ones"} {
 		if err := os.Mkdir(h.path(d), 0o700); err != nil {
@@ -71,7 +59,7 @@ func TestWordsAsThePythonCast(t *testing.T) {
 	}
 	h.write("state/cast/positions.json", `{"`+h.path("a.mp4")+`": {"pos": 200, "dur": 600, "t": 1}, "`+h.path("b.mp4")+`": {"pos": 590, "dur": 600}}`, 0o600)
 	h.write("videos.json", `[{"path": "`+h.path("a.mp4")+`", "name": "é", "size": 1.5}, {"path": "`+h.path("b.mp4")+`", "subs": null}, {"path": "/gone.mp4", "x": [true, {}]}]`, 0o600)
-	h.write("bin/beam", "#!/bin/sh\n[ \"$*\" != 'tv host' ] || [ \"$BEAM_TV\" = attic ] || echo 192.0.2.7\n[ \"$*\" != videos ] || cat '"+h.path("videos.json")+"'\n", 0o755)
+	h.write("bin/rimokon", "#!/bin/sh\n[ \"$*\" != 'tv host' ] || [ \"$BEAM_TV\" = attic ] || echo 192.0.2.7\n[ \"$*\" != videos ] || cat '"+h.path("videos.json")+"'\n", 0o755)
 	h.write("bin/ffmpeg", "#!/bin/sh\necho \"$*\" | sed 's/tmp[^/]*jpg$/tmp.jpg/' >> '"+h.path("ffmpeg-ran")+"'\nfor out; do :; done\ncase \"$*\" in *'-ss 30'*) : > \"$out\";; *b.mp4*) ;; *) echo x > \"$out\";; esac\n", 0o755)
 
 	a, b := h.path("a.mp4"), h.path("b.mp4")
@@ -81,54 +69,12 @@ func TestWordsAsThePythonCast(t *testing.T) {
 		goCmd.Env, goCmd.Stdin, goCmd.Dir = append(slices.Clone(h.env), env...), strings.NewReader(stdin), h.dir
 		got := h.says(goCmd)
 		if len(said) == 0 {
-			t.Fatal("testdata/python-words.json has fewer than the checks")
+			t.Fatal("testdata/words.json has fewer than the checks")
 		}
-		want := strings.NewReplacer("<dir>", h.dir, "<thumb of a.mp4>", thumbOf(t, h.path("a.mp4"), h.path("cache"))).Replace(said[0])
+		want := strings.NewReplacer("<help>", Help(), "<dir>", h.dir, "<thumb of a.mp4>", thumbOf(t, h.path("a.mp4"), h.path("cache"))).Replace(said[0])
 		said = said[1:]
-		if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-			if !strings.Contains(got, helpNow) {
-				t.Errorf("cast %q: the help doesn't describe when the service starts:\n%s", args, got)
-			}
-			want = strings.Replace(want, "  cast next |", `  cast sub-offset <+N|-N|reset>   delay (+) or advance (-) subtitles in seconds on the next
-                                  load of this item, without interrupting the video now
-                                  To apply now: rimokon cast stop, then rimokon cast resume.
-                                  This keeps your place from 30 s in until the last minute.
-  cast recent [--json]            list confirmed plays, recorded only after recent enable
-  cast recent enable              start recording locally for 30 days
-  cast recent disable [--purge]   stop recording and optionally erase the list
-  cast recent remove ID           remove one entry
-  cast recent clear               erase the list, keeping saved positions
-  cast history                    where each video cast from here was stopped, or that it was
-                                  watched, the last one first. Always kept, one line a video;
-                                  cast recent lists every play and its TV, once it's turned on
-  cast history --clear            forget all of those places
-  rimokon -t =FROM move =TO       continue playback and its queue on a second TV (rimokon help move)
-`+"  cast next |", 1)
-			got = strings.Replace(got, helpNow, helpWas, 1)
-			want = strings.Replace(want, "otherwise. Links go\nthrough yt-dlp", "otherwise.\nAn HDR video keeps its HDR where it can; with --transcode, on a Cast device or on the CPU, its\ncolours are mapped to SDR (1080p at most), which needs an ffmpeg with zscale and tonemap. Links go\nthrough yt-dlp", 1)
-			want = strings.Replace(want, "\n\nFiles the TV plays", "\n\nLocal music (MP3, M4A, AAC, FLAC and other audio files) uses the same queue.\nMP3 and AAC in M4A are sent directly. So are FLAC, WAV, Ogg Vorbis, AAC and WMA to a DLNA TV\nthat says it plays them. Other audio converts to a stereo MP3 stream, or to WAV for an LG.\nFolders include video and music files in natural order; subtitles are for video.\n\n`cast play --audio desktop` plays what this computer plays, live, on Linux with PipeWire or\nPulseAudio. The TV is some seconds behind. A live stream can't be jumped in, is over when its\nsource is, and leaves no place behind. Nothing is recorded to disk.\n\nVideo files the TV plays", 1)
-			want = strings.Replace(want, "--no-subs skips subtitles.", "--no-subs skips subtitles;\n--from-start plays each of these from its start this time, whatever place is remembered;\n--audio plays only the sound of a video, link or radio station.", 1)
-			want = strings.Replace(want, "and playing it again continues from there; a YouTube", "and playing it again continues from there, unless it was in its first 30 s or its last 5 %\n(a minute at most), or another file has taken its place; a YouTube", 1)
-			want = strings.Replace(want, "or its line says cast=", "or its TV table has a cast field", 1)
-			want = strings.Replace(want, "\n\nA background service", "\n\nA TV away from home (one reached over Tailscale, say) can't fetch from this computer. It gets\na link as it is, which has to lead straight to a video or music file that it can play.\n\nA background service", 1)
-			want = strings.Replace(want, "cast seek <secs|H:MM:SS|+N|-N>  jump", "cast seek <secs|M:SS|H:MM:SS|+N|-N>\n                                  jump", 1)
-			want = strings.Replace(want, "\n\n  cast play <file|dir|url>...", "\n\n  rimokon cast --plan [--json] <file> [--to A,B | --all]\n                                  preview media playback decisions offline\n\n  cast play <file|dir|url>...", 1)
-		}
-		want = strings.Replace(want, "cast: no videos in", "cast: no videos or music in", 1)
-		if len(args) > 0 { // a mistake in the words: the command's own usage, exit 2, and a word too many is one
-			usage := map[string]string{"seek": "seek <secs|M:SS|H:MM:SS|+N|-N>", "jump": "jump <n>", "remove": "remove <n>", "move": "move <from> <to>"}[args[0]]
-			want = strings.Replace(want, "cast: usage: see cast --help", "cast: usage: cast "+usage, 1)
-			if !slices.Contains(args, "--json") && len(args) == 2 && args[1] == "x" && args[0] != "help" {
-				want = "cast: usage: cast " + map[string]string{"status": "status [--json]", "quit": "quit"}[args[0]] + "\nexit 1"
-			}
-			for _, mistake := range []string{"usage: ", "unknown ", "--to ", "no TV called ", "a broadcast plays "} {
-				if strings.HasPrefix(want, "cast: "+mistake) {
-					want = strings.Replace(want, "\nexit 1", "\nexit 2", 1)
-				}
-			}
-		}
 		if got != want {
-			t.Errorf("cast %q %q %q\nGo:     %s\nPython: %s", args, env, stdin, got, want)
+			t.Errorf("cast %q %q %q\n%s\nwant\n%s", args, env, stdin, got, want)
 		}
 		return got
 	}
@@ -139,10 +85,10 @@ func TestWordsAsThePythonCast(t *testing.T) {
 		{"play", "--library=x", a}, {"status"}, {"status", "--json"}, {"status", "x"}, {"quit"}, {"quit", "x"}, {"videos"}, {"thumbs"}, {"videos"}, {"thumbs"}} {
 		env := []string{"TV_x="}
 		if slices.Contains(args, "desk") || slices.Contains(args, "desk,desk,empty") {
-			h.write("config/beam/config.toml", "tv.desk.kind = \"cec\"\ntv.empty.kind = \"samsung\"\n", 0o600)
+			h.write("config/rimokon/config.toml", "tv.desk.kind = \"cec\"\ntv.empty.kind = \"samsung\"\n", 0o600)
 		}
 		check(env, "", args...)
-		h.write("config/beam/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.kitchen.kind = \"chromecast\"\ntv.kitchen.host = \"192.0.2.8\"\n", 0o600)
+		h.write("config/rimokon/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.kitchen.kind = \"chromecast\"\ntv.kitchen.host = \"192.0.2.8\"\n", 0o600)
 	}
 	for _, in := range []string{"", "\n \n", a + "\n/secret/gone.mp4\n", "\xff\n", strings.Repeat("x", 17000), strings.Repeat("x\n", 600_000), "empty\r\n", " gone \n"} {
 		check(nil, in, "play", "--stdin")
@@ -158,7 +104,7 @@ func TestWordsAsThePythonCast(t *testing.T) {
 	if lines := strings.Split(strings.TrimSpace(string(data)), "\n"); len(lines) != 2+3*2 || lines[2] != lines[5] {
 		t.Errorf("ffmpeg ran %d times:\n%s", len(lines), data)
 	}
-	h.write("config/beam/config.toml", "", 0o600)
+	h.write("config/rimokon/config.toml", "", 0o600)
 	check(nil, "", "play", "--all", a)
 	if h.pid() != 0 {
 		t.Error("one of these started the service")
@@ -192,7 +138,7 @@ func TestVideoListingErrors(t *testing.T) {
 			}
 			h.write("listing.out", listing, 0o600)
 			h.write("listing.exit", strconv.Itoa(tc.exit), 0o600)
-			h.write("bin/beam", `#!/bin/sh
+			h.write("bin/rimokon", `#!/bin/sh
 [ "$*" = "videos" ] || exit 99
 cat "$HOME/listing.out"
 echo "can't list `+private+`" >&2
@@ -220,7 +166,7 @@ echo picture > "$out"
 				}
 				wantCode, wantOut, wantErr := 0, "", ""
 				if tc.why != "" {
-					wantCode, wantErr = 1, "cast: "+tc.why+"\n"
+					wantCode, wantErr = 1, "rimokon: "+tc.why+"\n"
 				} else if word == "videos" {
 					wantOut = "[]\n"
 				}
@@ -236,9 +182,9 @@ echo picture > "$out"
 					t.Errorf("cast %s created an error file on success: %v", word, err)
 				}
 			}
-			log, err := os.ReadFile(h.path("state/rimokon/beam.log"))
+			log, err := os.ReadFile(h.path("state/rimokon/rimokon.log"))
 			if err != nil || strings.Contains(string(log), private) {
-				t.Errorf("listing diagnostics in beam.log: %q, %v", log, err)
+				t.Errorf("listing diagnostics in rimokon.log: %q, %v", log, err)
 			}
 			if _, err := os.Stat(h.path("ffmpeg-ran")); !os.IsNotExist(err) {
 				t.Errorf("thumbnail maker ran: %v", err)
@@ -255,7 +201,7 @@ echo picture > "$out"
 
 func TestThumbsWithoutFFmpeg(t *testing.T) {
 	h := newHome(t)
-	h.write("bin/beam", "#!/bin/sh\necho called > \"$HOME/listing-ran\"\nexit 1\n", 0o755)
+	h.write("bin/rimokon", "#!/bin/sh\necho called > \"$HOME/listing-ran\"\nexit 1\n", 0o755)
 	cmd := h.command("thumbs")
 	// Only the test's bin directory is on PATH; ffmpeg is absent.
 	cmd.Env = append(slices.DeleteFunc(slices.Clone(h.env), func(e string) bool { return strings.HasPrefix(e, "PATH=") }), "PATH="+h.path("bin"))
@@ -385,7 +331,7 @@ func TestWhereTheTVIs(t *testing.T) {
 		k, v, _ := strings.Cut(e, "=")
 		t.Setenv(k, v)
 	}
-	h.write("config/beam/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.den.kind = \"androidtv\"\ntv.den.host = \"192.0.2.9\"\ntv.nest.kind = \"chromecast\"\n", 0o600)
+	h.write("config/rimokon/config.toml", "tv.living.kind = \"dlna\"\ntv.living.host = \"192.0.2.7\"\ntv.den.kind = \"androidtv\"\ntv.den.host = \"192.0.2.9\"\ntv.nest.kind = \"chromecast\"\n", 0o600)
 	const no = "can't find the address of the TV "
 	for _, c := range []struct{ beam, tv, env, host, err string }{
 		{"echo 192.0.2.50", "living", "", "192.0.2.50", ""},
@@ -394,12 +340,12 @@ func TestWhereTheTVIs(t *testing.T) {
 		{"echo 192.0.2.50", "living", "ANDROIDTV_HOST=192.0.2.60", "192.0.2.50", ""},
 		{"exit 1", "den", "CAST_HOST=192.0.2.70", "192.0.2.70", ""},
 		{"exit 1", "nest", "", "", no + "'nest'; is it on? (`rimokon tvs` lists them)"},
-		{"echo 'beam: no beam-core' >&2; echo >&2; echo 'beam: get Go' >&2; exit 1", "living", "", "", no + "'living': no beam-core; get Go"},
+		{"echo 'rimokon: no TV' >&2; echo >&2; echo 'rimokon: set one up' >&2; exit 1", "living", "", "", no + "'living': no TV; set one up"},
 		{"", "living", "", "", no + "'living': can't run rimokon (No such file or directory)"},
 		{"exit 1", "", "", "", ""}, // whichever the service has
 	} {
 		path := h.path("bin")
-		if h.write("bin/beam", "#!/bin/sh\n"+c.beam+"\n", 0o755); c.beam == "" {
+		if h.write("bin/rimokon", "#!/bin/sh\n"+c.beam+"\n", 0o755); c.beam == "" {
 			path = h.path("nothing here")
 		}
 		t.Setenv("PATH", path)
@@ -444,8 +390,8 @@ func TestInBeamsLog(t *testing.T) {
 	t.Parallel()
 	h := newHome(t)
 	log := func() string {
-		data, _ := os.ReadFile(h.path("state/rimokon/beam.log"))
-		os.Remove(h.path("state/rimokon/beam.log"))
+		data, _ := os.ReadFile(h.path("state/rimokon/rimokon.log"))
+		os.Remove(h.path("state/rimokon/rimokon.log"))
 		return string(data)
 	}
 	gone := "play"
@@ -455,7 +401,7 @@ func TestInBeamsLog(t *testing.T) {
 	}
 	h.env = append(h.env, "BEAM_LOG_CMD=cast play", "BEAM_LOG_START=1")
 	h.cast(gone, "/v/secret.mp4")
-	if l := log(); !strings.Contains(l, " beam ERROR ") || !strings.Contains(l, "cast play: exit 1 in ") || strings.Contains(l, "secret") || strings.Contains(l, " cast ERROR ") {
+	if l := log(); !strings.Contains(l, " rimokon ERROR ") || !strings.Contains(l, "cast play: exit 1 in ") || strings.Contains(l, "secret") || strings.Contains(l, " cast ERROR ") {
 		t.Error("as beam: ", l)
 	}
 	h.env[len(h.env)-2] = "BEAM_LOG_CMD=cast play; rm /v/secret.mp4"

@@ -1,6 +1,7 @@
 package caster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"net/url"
@@ -21,6 +22,7 @@ import (
 type item struct {
 	resolved         *LibraryVideo // never assigned to a stored item
 	Src, Kind, Title string        // Kind: file, url, library or computerSound
+	credits                        // of a song, once it has been got ready
 	Server           string        // which server a library's is from: the library's name may later mean another
 	Transcode, Subs  bool
 	Audio            bool // only its sound, for one with a picture; or computerSound's
@@ -31,12 +33,14 @@ type item struct {
 	hd           bool // a Cast device didn't play it above 1080p
 	converts     bool // a DLNA TV didn't play the music as it is
 	noApp        bool // nor did its YouTube app take it
-	afterMessage bool // only the automatic resume must leave a sleeping TV alone
+	afterMessage bool // the automatic resume, which must leave a sleeping TV alone
 }
 
 // prepared is a video ready to send.
 type prepared struct {
 	title   string // "" keeps the one it has
+	credits        // of a song
+	cover   string // its picture, a JPEG in dir, "" for none
 	length  float64
 	resume  int
 	file    string      // sent as it is
@@ -289,6 +293,8 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 		} else {
 			v.convert = target.sound(info.Duration, it.Src)
 		}
+		v.title, v.credits = cmp.Or(info.Song.Title, filepath.Base(it.Src)), info.Song.credits
+		v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
 		return v, nil
 	}
 	if it.Subs && demo == nil {

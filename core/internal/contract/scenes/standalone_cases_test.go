@@ -21,7 +21,7 @@ import (
 )
 
 // A scene's child commands read the config again. A speaker selected for the
-// scene (by option or environment) still wins over BEAM_SONOS in that config.
+// scene (by option or environment) still wins over BEAM_SPEAKER in that config.
 func TestSceneSpeakerOverridesSavedDefault(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
@@ -29,7 +29,7 @@ func TestSceneSpeakerOverridesSavedDefault(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { sim.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", sim.Port()))
-	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nBEAM_SONOS = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n[speaker.bedroom]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_SPEAKER = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n[speaker.bedroom]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	scene(t, h, "movie", "vol 20\n")
 
 	for _, tc := range []struct {
@@ -37,7 +37,7 @@ func TestSceneSpeakerOverridesSavedDefault(t *testing.T) {
 		args []string
 	}{
 		{h, []string{"-s", "bedroom", "movie"}},
-		{h.With("BEAM_SONOS=bedroom"), []string{"movie"}},
+		{h.With("BEAM_SPEAKER=bedroom"), []string{"movie"}},
 	} {
 		must(t, sim.Set(map[string]any{"volume": 25, "clear": true}))
 		tc.home.Beam(tc.args...).Want(0, "> beam vol 20\n", "")
@@ -68,7 +68,7 @@ func TestSceneLaunchAndLinkedSpeakerSelection(t *testing.T) {
 		{"-s nowhere vol 20", "no speaker called 'nowhere' (known: bar)"},
 		{"--speaker=nowhere mute", "no speaker called 'nowhere' (known: bar)"},
 		{"-t den --speaker nowhere vol 5", "no speaker called 'nowhere' (known: bar)"},
-		{"--tv=den --sonos nowhere vol 5", "no speaker called 'nowhere' (known: bar)"},
+		{"--tv=den -s nowhere vol 5", "no speaker called 'nowhere' (known: bar)"},
 		{"-t gone key up", "no TV called 'gone' (known: den)"},
 		{"--tv=gone vol 5", "no TV called 'gone' (known: den)"},
 	} {
@@ -136,7 +136,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 		}
 	}
 
-	const refused = "beam: the den (cec) can't use LG's Developer Mode\n"
+	const refused = "rimokon: the den (cec) can't use LG's Developer Mode\n"
 	for _, tc := range []struct {
 		current, line string
 		args          []string
@@ -162,7 +162,7 @@ func TestSceneSleepTimerForms(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
 	h.Stub("systemd-run", "exit 0")
 	h.Stub("systemctl", "exit 0")
-	record := h.Path("run/beam-sleep/living.json")
+	record := h.Path("run/rimokon-sleep/living.json")
 	for i, set := range []string{"off --in 5", "off --in=5", "tv off --in 5"} {
 		cancel := []string{"off --cancel", "tv off --cancel", "tv off --cancel"}[i]
 		scene(t, h, "later", set+"\n")

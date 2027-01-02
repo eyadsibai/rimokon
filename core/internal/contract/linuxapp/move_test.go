@@ -18,6 +18,7 @@ func TestRemoteMovesToAnotherTV(t *testing.T) {
 	s := &controls{newSmoke(t), map[string]int{}}
 	s.copyApp()
 	s.withLook()
+	s.aTheme()
 	var status map[string]any
 	if err := json.Unmarshal([]byte(fakeStatus), &status); err != nil {
 		t.Fatal(err)
@@ -63,16 +64,25 @@ func TestRemoteMovesToAnotherTV(t *testing.T) {
 			t.Errorf("%s: the keys moved from\n%v to\n%v", what, before.Keys, now.Keys)
 		}
 	}
-	requireCalls(t, s.smoke, "beam -t =living_room move =guest_room")
+	requireCalls(t, s.smoke, "rimokon -t =living_room move =guest_room")
 	if err := os.Remove(filepath.Join(s.home, "hold-move")); err != nil {
 		t.Fatal(err)
 	}
 	s.sees("remote", "how it went", func(l looked) bool {
 		return l.text("Netflix is open there. living_room is paused.") && !strings.Contains(strings.Join(l.Texts, "\n"), "goes on until")
 	})
+	const unset = "opened Netflix, but couldn't set its startup volume (20): the TV doesn't say its volume"
+	s.write("warns", unset+"\n", 0600)
+	s.one("testPress", "remote", move)
+	s.one("testPress", "remote", "Move to den")
+	if l := s.sees("remote", "what it warns of", func(l looked) bool { return l.text("Netflix is open there. living_room is paused.\n" + unset) }); len(l.Alarming) > 0 {
+		t.Errorf("as if it had failed: %q", l.Alarming)
+	}
 	s.write("refuse-move", "", 0600)
 	s.one("testPress", "remote", move)
 	s.one("testPress", "remote", "Move to den")
-	s.sees("remote", "why it wasn't moved", func(l looked) bool { return l.text("living_room shows HDMI 1, which can't be moved") })
+	s.sees("remote", "why it wasn't moved", func(l looked) bool {
+		return slices.Contains(l.Alarming, "living_room shows HDMI 1, which can't be moved")
+	})
 	s.quit()
 }

@@ -96,6 +96,7 @@ PanelKeyCatcher {
     if (usable && !m.speakerMode && m.canControlTV) row.apply(null, m.shows.map(function(show) { return "show:" + show.name }))
     row(remotes && "remote", casts && "cast")
     row(setsUp && "setup", "refresh")
+    row(m.widgetOld && "renew")
     return out
   }
   function rowOf(stop) { return rows.findIndex(function(row) { return row.indexOf(stop) >= 0 }) }
@@ -193,6 +194,7 @@ PanelKeyCatcher {
     case "cast": media.openCaster(); break
     case "setup": media.runSetup(); break
     case "refresh": media.recheck(); break
+    case "renew": media.renewWidget(); break
     }
   }
 
@@ -387,6 +389,7 @@ PanelKeyCatcher {
               Layout.fillWidth: true
               spacing: Style.space(2)
               Row {
+                Layout.fillWidth: true   // or the longest name so far is the least that there is room for
                 spacing: Style.spacing.sm
                 // The TV or speaker it controls. A name set in the widget's settings is only a note: a fixed one
                 // could say one room while the controls work another
@@ -459,7 +462,7 @@ PanelKeyCatcher {
         x: root.pad
         width: column.width - 2 * root.pad
         text: root.media ? root.media.lastError : ""
-        color: root.urgent
+        color: root.media && root.media.warns ? root.dim : root.urgent
       }
       Lines {
         visible: text !== ""
@@ -486,7 +489,7 @@ PanelKeyCatcher {
         width: column.width
         stop: "title"
         strong: true
-        glyph: "󰎁"
+        glyph: root.track && root.track.song ? "󰝚" : "󰎁"
         label: root.track ? root.track.title : ""
         detail: root.usable ? root.media.row(root.media.trackState) : ""
         hint: root.usable ? strings.t(root.media.castsHere ? "panel.openCast" : "panel.openRemote") : ""
@@ -801,6 +804,15 @@ PanelKeyCatcher {
         Key { visible: root.setsUp; stop: "setup"; glyph: "󰒓"; label: strings.t("panel.setupDevices") }
         Item { Layout.fillWidth: true }
         Key { stop: "refresh"; glyph: "󰑐"; label: strings.t(root.media && root.media.asked ? "service.checking" : "panel.refresh") }
+      }
+      // Last, as it comes a moment after the panel has opened: nothing moves for it
+      Key {
+        visible: root.media !== null && root.media.widgetOld
+        width: column.width
+        stop: "renew"
+        glyph: "󰚰"
+        label: strings.t("panel.newer")
+        end: strings.t("panel.newer.update")
       }
     }
   }

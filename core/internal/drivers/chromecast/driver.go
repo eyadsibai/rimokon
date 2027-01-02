@@ -31,7 +31,8 @@ import (
 func init() {
 	device.Register("chromecast", device.Kind{New: New, Ports: []int{castv2.CastPort}, Cast: device.ByGoogleCast,
 		Receiver: &device.CastReceiver{Connect: connectCast, InStandby: InStandby},
-		Name:     "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true})
+		Name:     "Google Cast", SetupWords: "Google Cast: casting, volume", MediaKeys: true, Stops: true, YouTube: true,
+		TellsPlay: "in whatever is cast to it"})
 }
 
 // Driver is one Cast device, as set up.

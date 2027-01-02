@@ -20,6 +20,12 @@ func barService(t *testing.T) string {
 	return readSource(t, ".config", "omarchy", "plugins", "eyad.rimokon", "Service.qml")
 }
 
+// What the bar and the Linux app do once a volume command has ended.
+const (
+	barVolumeEnds = "onExited: function(code) {"
+	appVolumeEnds = "function finish(code, failedStart) {"
+)
+
 // qmlBlock is the text from start to the first line at indent that closes it.
 func qmlBlock(t *testing.T, src, start, indent string) string {
 	t.Helper()
@@ -49,11 +55,11 @@ const volumeDebounce = timer(), powerSettle = timer(), screenSettle = timer(), s
 const actionProcess = { running: false, command: null }, volumeProcess = { running: false, command: null };
 const statusProcess = { running: false, command: null, forSelected: "", forSpeaker: "", exited: false };
 const actionOut = { text: "" }, actionErr = { text: "" }, volumeErr = { text: "" }, statusErr = { text: "" };
-const root = { loaded: true, missingCli: false, migrationPending: false, selected: "", tv: { id: "den" }, sonos: {}, tvs: [{ id: "den", kind: "lg", default: true }, { id: "bedroom", kind: "lg", default: false }],
+const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" }, sonos: {}, tvs: [{ id: "den", kind: "lg", default: true }, { id: "bedroom", kind: "lg", default: false }],
   moveSaid: "", moveFailed: false, _volume: -1, _muted: -1, _tvPower: -1, _screenActive: -1, sleepEnd: 0, lastError: "", heldError: "", actionStatus: "", runningLabel: "", actionKind: "",
-  _refreshAgain: false, _volumeFor: "", _volumeSpeakerFor: "", _pendingVolume: null, _steps: [], speakerBrand: "Sonos",
+  _refreshAgain: false, _volumeFor: "", _volumeSpeakerFor: "", _waiting: [], _steps: [], _turn: 0, speakerBrand: "Sonos",
   speakers: [], pickedSpeaker: "", speakerChosen: false, speakerGone: false, setup: { configured: true },
-  logFailure() {}, log() {}, statusFailure() {}, applyStatus() {} };
+  logFailure() {}, log() {}, statusFailure() {}, applyStatus() {}, flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "", summary: "" };
 `)
 	for _, name := range []string{"tvReachable", "canControlTV", "sonosReachable", "speakerMode", "playback", "canPlayPause", "canPlay", "canPause", "standaloneSpeaker", "canControlAudio", "sonosMuted", "hasSonos", "muted", "target", "defaultTv", "canMakeDefault", "targetLabel", "tvOn", "moveTargets"} {
 		m := regexp.MustCompile(`(?m)^  readonly property \S+ ` + name + `: (.*)$`).FindStringSubmatch(src)
@@ -63,7 +69,7 @@ const root = { loaded: true, missingCli: false, migrationPending: false, selecte
 		b.WriteString("Object.defineProperty(root, " + `"` + name + `"` + ", { get() { with (root) { return (" + m[1] + ") } } });\n")
 	}
 	b.WriteString("with (root) {\n")
-	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "setTvPower", "setVolume", "toggleMute", "runVolume", "rollbackVolume", "lastLine", "holdError", "nextStep", "moveTo", "moveEnded"} {
+	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "warnings", "holdWarning", "reason", "nextStep", "moveTo", "moveEnded"} {
 		fn := qmlBlock(t, src, "  function "+name+"(", "  ")
 		b.WriteString("root." + name + " = " + strings.TrimSpace(fn) + "\n")
 	}
@@ -97,7 +103,7 @@ func runNode(t *testing.T, script string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "-")
-	cmd.Env = []string{"HOME=" + t.TempDir(), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + t.TempDir(), "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Stdin = strings.NewReader(script)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)
@@ -160,7 +166,7 @@ want("the level set for den went to den", volumeProcess.command, ["rimokon", "-t
 want("and isn't sent again", volumeDebounce.running, false);
 volumeProcess.running = true;
 root.toggleMute();
-want("queued", root._pendingVolume, { args: ["mute"], target: "bedroom", speaker: "" });
+want("queued", root._waiting.map((w) => [w.target, w.speaker, ...w.args]), [["bedroom", "", "mute"]]);
 root.selectTv("den");
 volumeProcess.running = false;
 volumeExited(0);
@@ -206,8 +212,9 @@ want("a TV no longer set up: back to the default", root.selected, "");
 `))
 }
 
+// One way to call a TV: the bar's and the app's are the same function. That the windows and the panel
+// are headed with it is seen in them (TestTheWindowsSayWhatTheyreFor, and the widget's tests of its panel).
 func TestTVNamesShowTheSameEverywhere(t *testing.T) {
-	// One way to call a TV: the bar's and the app's are the same function
 	app := qmlBlock(t, readSource(t, "apps", "linux", "Service.qml"), "  function tvLabel(", "  ")
 	if bar := qmlBlock(t, barService(t), "  function tvLabel(", "  "); bar != app {
 		t.Errorf("the bar and the app call TVs differently:\n%s\n%s", bar, app)
@@ -218,15 +225,6 @@ want("none", root.tvLabel(""), "");
 root.selected = "den";
 want("the heading", root.targetLabel, "den");
 `))
-	// The windows are headed with it, not with a fixed room (the bar's panel: contract/plugin)
-	for _, c := range []struct{ file, snippet string }{
-		{"apps/linux/RemoteHeader.qml", "text: remote.speakerMode ? remote.svc.speakerLabel(remote.svc.pickedSpeaker) : remote.svc.targetLabel || "},
-		{"apps/linux/CastWindow.qml", "text: win.svc && win.svc.targetLabel ? win.svc.targetLabel : "},
-	} {
-		if !strings.Contains(readSource(t, strings.Split(c.file, "/")...), c.snippet) {
-			t.Errorf("%s isn't headed with the TV's name (%q)", c.file, c.snippet)
-		}
-	}
 }
 
 // A partial broadcast selection stays the same named rooms even if a saved
@@ -250,7 +248,7 @@ root.sonos = {id:"new_audio",host:"loopback",volume:20,muted:false};
 fireDebounce();
 want("delayed level goes to original speaker", volumeProcess.command, ["rimokon","-s","=audio","vol","30"]);
 root.toggleMute();
-want("mute waiting for new speaker", root._pendingVolume, {args:["mute"],target:"",speaker:"new_audio"});
+want("mute waiting for new speaker", root._waiting.map((w) => [w.target, w.speaker, ...w.args]), [["", "new_audio", "mute"]]);
 root.sonos = {};
 volumeProcess.running = false;
 volumeExited(0);
@@ -361,7 +359,7 @@ want("word of the speaker isn't the TV's", applied, 0);
 // The bar and the app take the same turns with a speaker, and move to another TV in the same way.
 func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 	app := readSource(t, "apps", "linux", "Service.qml")
-	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded("} {
+	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded(", "  function warnings("} {
 		if a, b := qmlBlock(t, app, start, "  "), qmlBlock(t, barService(t), start, "  "); a != b {
 			t.Errorf("the bar and the app differ:\n%s\n%s", a, b)
 		}
@@ -372,9 +370,9 @@ func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 // waited over a second for the one before is dropped, and that's said (#760); a TV no longer picked
 // gets none.
 func TestLateVolumeStepsAreDropped(t *testing.T) {
-	for _, c := range []struct{ app, src, exit, pick, told string }{
-		{"the bar", barService(t), "onExited: function(code) {", "selectTv", ""},
-		{"the Linux app", readSource(t, "apps", "linux", "Service.qml"), "function finish(code, failedStart) {", "switchTo", "0,300,600,900"},
+	for _, c := range []struct{ app, src, exit, pick string }{
+		{"the bar", barService(t), barVolumeEnds, "selectTv"},
+		{"the Linux app", readSource(t, "apps", "linux", "Service.qml"), appVolumeEnds, "switchTo"},
 	} {
 		t.Run(c.app, func(t *testing.T) {
 			nudge := strings.TrimSpace(qmlBlock(t, c.src, "  function nudgeVolume(", "  "))
@@ -388,13 +386,14 @@ const Date = { now() { return now } };
 const timer = { restart() {}, stop() {}, running: false };
 const command = [], volumeErr = { text: "" }, delayedRefresh = { restart() { idle++ } }, volumeDebounce = timer, errorHold = timer, powerSettle = timer, actionProcess = { running: false };
 const volumeProcess = { running: false }, strings = { t(id) { return id } };
-const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _pendingVolume: null, _steps: [], lastError: "",
+const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, hasSonos: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _waiting: [], _steps: [], _turn: 0, lastError: "",
   apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, lastLine(text) { return text }, setVolume() { throw Error("there's no level") },
-  holdError(text) { this.lastError = text; said.push(text) },
+  flash() {}, notify() {}, deviceIcon: "", deviceLabel: "", volumeText: "",
+  holdError(text) { this.lastError = text; said.push(text) }, reason(why) { return why }, dropped() { return "service.keyLate" },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
-root._waiting = [];
 let ages = [];   // how old the command was told that its press is
 root.pressVolume = function(args, made) { ages.push(now - made); this.runVolume(args) };
+root.hasSonos = false;
 with (root) {
   `+nudge+"\n"+next+"\n"+pick+"\n"+exit+`
   root.nextStep = nextStep;
@@ -408,7 +407,7 @@ with (root) {
   want("one at a time", "vol up", 0);
   now += 300; end(); now += 300; end(); now += 300; end(); now += 300; end();
   want("quick steps", "vol up,vol up,vol up,vol down", 0);
-  if (ages.join() !== "`+c.told+`") throw Error("told to be for presses " + ages + " ms old");
+  if (ages.join() !== "0,300,600,900") throw Error("told to be for presses " + ages + " ms old");
   if (idle !== 1) throw Error("refreshed " + idle + " times");
 
   start(); nudgeVolume(5); nudgeVolume(5); nudgeVolume(5); now += 900; nudgeVolume(-5); now += 200; end();

@@ -66,16 +66,16 @@ func (s *controls) onSpeaker(name, state string) looked {
 	return l
 }
 
-// realBeam has the app run the real program, and keeps what it asked.
-func (s *smoke) realBeam() {
+// realRimokon has the app run the real program, and keeps what it asked.
+func (s *smoke) realRimokon() {
 	s.t.Helper()
-	s.write("bin/beam", "#!/bin/sh\nprintf '%s\\n' \"beam $*\" >> \"$HOME/calls.log\"\nexec '"+contract.New(s.t).Path("install/bin/beam")+"' \"$@\"\n", 0755)
+	s.write("bin/rimokon", "#!/bin/sh\nprintf '%s\\n' \"rimokon $*\" >> \"$HOME/calls.log\"\nexec '"+contract.New(s.t).Path("install/bin/rimokon")+"' \"$@\"\n", 0755)
 }
 
 func (s *smoke) nothingForATV() {
 	s.t.Helper()
 	for _, call := range strings.Split(s.calls(), "\n") {
-		if strings.Contains(call, " tv ") || strings.Contains(call, "apps --json") || strings.HasPrefix(call, "beam -t") {
+		if strings.Contains(call, " tv ") || strings.Contains(call, "apps --json") || strings.HasPrefix(call, "rimokon -t") {
 			s.t.Errorf("a remote on a speaker ran %q", call)
 		}
 	}
@@ -101,7 +101,7 @@ func TestRemoteInAHomeWithOnlyASpeaker(t *testing.T) {
 	for _, kind := range []string{"sonos", "heos", "musiccast"} {
 		t.Run(kind, func(t *testing.T) {
 			s := newSpeakerRemote(t)
-			s.env = append(s.env, "BEAM_TEST_KEY_WAIT=3600") // no press is too late on a slow computer
+			s.env = append(s.env, "RIMOKON_TEST_KEY_WAIT=3600") // no press is too late on a slow computer
 			var sp speaker
 			switch kind {
 			case "sonos":
@@ -120,8 +120,8 @@ func TestRemoteInAHomeWithOnlyASpeaker(t *testing.T) {
 				t.Cleanup(func() { sim.Close() })
 				sp = speaker{table: fmt.Sprintf("port = %d\n", sim.Port()), volume: func() int { return sim.State().Zones["main"].Volume * 100 / 161 }, muted: func() bool { return sim.State().Zones["main"].Mute }}
 			}
-			s.write("config/beam/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = '%s'\nhost = '%s'\n%s", kind, host, sp.table), 0600)
-			s.realBeam()
+			s.write("config/rimokon/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = '%s'\nhost = '%s'\n%s", kind, host, sp.table), 0600)
+			s.realRimokon()
 			s.start("remote", "BEAM_TV=", "BEAM_SONOS_PORT="+strconv.Itoa(sp.port))
 			l := s.onSpeaker("living room", "Speaker")
 			if slices.Contains(l.Buttons, "living room") {
@@ -159,8 +159,8 @@ func TestRemoteInAHomeWithOnlyAReceiver(t *testing.T) {
 	}
 	t.Cleanup(sim.Close)
 	s := newSpeakerRemote(t)
-	s.write("config/beam/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = 'denon-avr'\nhost = '%s'\nport = %d\n", sim.Host(), sim.Port()), 0600)
-	s.realBeam()
+	s.write("config/rimokon/config.toml", fmt.Sprintf("[speaker.living_room]\nkind = 'denon-avr'\nhost = '%s'\nport = %d\n", sim.Host(), sim.Port()), 0600)
+	s.realRimokon()
 	s.start("remote", "BEAM_TV=")
 	s.onSpeaker("living room", "Speaker")
 	l := s.sees("remote", "the receiver's level", func(l looked) bool { return l.text("-34.5 dB") })
@@ -204,7 +204,7 @@ func TestRemoteAsksBeforeAnotherSpeaker(t *testing.T) {
 	}
 	ask()
 	s.call("testFailure", "volume")
-	requireCalls(t, s.smoke, "beam -s =kitchen vol 34")
+	requireCalls(t, s.smoke, "rimokon -s =kitchen vol 34")
 	s.one("testPress", "remote", "Stay on kitchen")
 	s.waitFor("no question", func(state appState) bool { return !state.Prompts.Remote && state.Speaker == "kitchen" })
 	if strings.Contains(s.calls(), "-s =office") {
@@ -218,7 +218,7 @@ func TestRemoteAsksBeforeAnotherSpeaker(t *testing.T) {
 	}
 	mark := len(s.calls())
 	s.call("testFailure", "volume35")
-	requireCalls(t, s.smoke, "beam -s =office status --json --remote-controls", "beam -s =office vol 35")
+	requireCalls(t, s.smoke, "rimokon -s =office status --json --remote-controls", "rimokon -s =office vol 35")
 	if strings.Contains(s.calls()[mark:], "-s =kitchen") {
 		t.Errorf("on the office, the kitchen was asked something:\n%s", s.calls()[mark:])
 	}
@@ -256,7 +256,7 @@ func TestRemoteKeepsToASpeakerThatsGone(t *testing.T) {
 	s.write("status.json", both, 0600)
 	s.onSpeaker("kitchen", "Speaker")
 	s.call("testFailure", "volume")
-	requireCalls(t, s.smoke, "beam -s =kitchen vol 34")
+	requireCalls(t, s.smoke, "rimokon -s =kitchen vol 34")
 	s.nothingForATV()
 	s.quit()
 }
@@ -290,7 +290,7 @@ func TestRemoteOnASpeakerBesideATV(t *testing.T) {
 	small, beam := newHandoff(t, false)
 	s := &controls{small, map[string]int{}}
 	s.withLook()
-	s.write("config/beam/config.toml", "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\nspeaker = 'office'\n"+
+	s.write("config/rimokon/config.toml", "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\nspeaker = 'office'\n"+
 		"[speaker.kitchen]\nkind = 'sonos'\nhost = '127.250.250.251'\n[speaker.office]\nkind = 'heos'\nhost = '127.250.250.252'\n", 0600)
 	s.write("status-den.json", speakerStatus("office", "", true, "kitchen", "office"), 0600)
 	s.write("speaker-kitchen.json", speakerStatus("kitchen", "PLAYING", true, "kitchen", "office"), 0600)
@@ -301,9 +301,9 @@ func TestRemoteOnASpeakerBesideATV(t *testing.T) {
 	s.wantBeam(beam, []string{"-t", "den", "cast", "--window"}, 0, "the caster is controlling den\n", "")
 	s.wantBeam(beam, remote("-s", "=kitchen"), 0, "the remote is controlling kitchen\n", "")
 	s.call("testFailure", "volume")
-	requireCalls(t, s.smoke, "beam -t =den -s =kitchen status --json --remote-controls", "beam -s =kitchen vol 34")
+	requireCalls(t, s.smoke, "rimokon -t =den -s =kitchen status --json --remote-controls", "rimokon -s =kitchen vol 34")
 	s.one("testPress", "remote", "Pause")
-	requireCalls(t, s.smoke, "beam -s =kitchen sonos pause")
+	requireCalls(t, s.smoke, "rimokon -s =kitchen sonos pause")
 	if calls := s.calls(); strings.Contains(calls, "tv pipe") || strings.Contains(calls, "apps --json") || strings.Contains(calls, "tv on") {
 		t.Errorf("the remote opened on a speaker, and the TV got something:\n%s", calls)
 	}
@@ -319,7 +319,7 @@ func TestRemoteOnASpeakerBesideATV(t *testing.T) {
 	s.pressReaches("UP", "den", "kitchen")
 	mark := len(s.calls())
 	s.call("testFailure", "volume35")
-	requireCalls(t, s.smoke, "beam -t =den vol 35")
+	requireCalls(t, s.smoke, "rimokon -t =den vol 35")
 	if strings.Contains(s.calls()[mark:], "-s =kitchen") || s.exists("told-speaker") {
 		t.Errorf("back on the TV, the speaker was still named:\n%s", s.calls()[mark:])
 	}
@@ -339,7 +339,7 @@ func TestRemoteOnASpeakerBesideATV(t *testing.T) {
 		t.Errorf("the caster moved to %q", state.Target)
 	}
 
-	s.wantBeam(beam, remote("-s", "attic"), 2, "", "beam: no speaker called 'attic' (known: kitchen, office)\n")
+	s.wantBeam(beam, remote("-s", "attic"), 2, "", "rimokon: no speaker called 'attic' (known: kitchen, office)\n")
 }
 
 // What beam says for each answer to a request for a speaker. A TV can have its name.
@@ -348,7 +348,7 @@ func TestWindowRequestForASpeaker(t *testing.T) {
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[speaker.den]\nkind = 'sonos'\nhost = '127.250.250.251'\n")
 	h.Stub("qs", `[ "$6" = request ] || exit 0
 printf '%s\n' "$7" | sed 's/"id":"[0-9a-f]*",//' > "$HOME/asked"
-printf '%s|%s|%s|%s\n' "${BEAM_TV:-}" "${BEAM_WINDOW_SPEAKER:-}" "${BEAM_SPEAKER:-}" "${BEAM_SONOS:-}" > "$HOME/told"
+printf '%s|%s|%s\n' "${BEAM_TV:-}" "${BEAM_WINDOW_SPEAKER:-}" "${BEAM_SPEAKER:-}" > "$HOME/told"
 printf "$(cat "$HOME/answer")" "$(printf '%s' "$7" | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')"`)
 	const device = `"toggle":false,"device":{"type":"speaker","name":"den","kind":"sonos"}}`
 	for _, tc := range []struct {
@@ -358,15 +358,15 @@ printf "$(cat "$HOME/answer")" "$(printf '%s' "$7" | sed -n 's/.*"id":"\([0-9a-f
 		stdout, stderr string
 		asked, told    string
 	}{
-		{"on it", `{"id":"%s","result":"raised","tv":"den","speaker":"den"}`, []string{"-s", "den"}, 0, "the remote is controlling den\n", "", device, "den|den||"},
+		{"on it", `{"id":"%s","result":"raised","tv":"den","speaker":"den"}`, []string{"-s", "den"}, 0, "the remote is controlling den\n", "", device, "den|den|"},
 		{"on the TV of that name", `{"id":"%s","result":"raised","tv":"den","speaker":""}`, []string{"-s", "den"}, 1, "",
-			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", device, "den|den||"},
+			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", device, "den|den|"},
 		{"on the speaker, asked for the TV", `{"id":"%s","result":"raised","tv":"den","speaker":"den"}`, []string{"-t", "den"}, 1, "",
-			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den|||"},
+			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den||"},
 		{"an older app", `{"error":"invalid window request"}`, []string{"-s", "den"}, 1, "",
-			"beam: the Rimokon app that's running is older than this rimokon and can't be told which speaker to use; close its windows, then run this again\n", device, "den|den||"},
+			"beam: the Rimokon app that's running is older than this rimokon and can't be told which speaker to use; close its windows, then run this again\n", device, "den|den|"},
 		{"a TV named too: its volume goes to the speaker", `{"id":"%s","result":"raised","tv":"den","speaker":""}`, []string{"-t", "den", "-s", "den"}, 0,
-			"the remote is controlling den\n", "", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den||den|"},
+			"the remote is controlling den\n", "", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den||den"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h.File("answer", tc.answer, 0o600)
