@@ -29,13 +29,13 @@ rimokon screen setup
 
 1. Linux and Hyprland.
 2. Sunshine installed on the laptop (it gives the install command for your distribution), and Sunshine's own login set.
-3. The TV: an LG or Android TV (`rimokon -t <tv> screen setup` for another one).
+3. The TV: an LG or Android TV (`rimokon -t <tv> screen setup` for another one). On an LG it also says what happens when YouTube asks “Who's watching?”. If a video had to wait for that, it offers to have Rimokon [choose the account](using-beam.md#youtube-asks-whos-watching) from then on.
 4. On LG: Developer Mode on, Moonlight installed on the TV, and the [renewal timer](#keeping-lg-developer-mode-alive) on. When the timer is installed but off, it offers to turn it on (`systemctl --user disable --now lgtv-devmode-renew.timer` turns it off again).
 5. On Android TV: Moonlight installed (Rimokon checks with the TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) on; without it, install *Moonlight Game Streaming* from Google Play).
 6. Paired: if Sunshine doesn't know the TV yet, it offers to pair it (below).
 7. Then it offers a test: the screen on, then off.
 
-It only does a step after you say yes, and only the steps that can be undone: turning the timer on, pairing, the test. Installing Sunshine, Developer Mode and Moonlight on the TV is up to you; the steps are below.
+It only does a step after you say yes, and only the steps that can be undone: turning the timer on, pairing, saving the YouTube account, the test. Installing Sunshine, Developer Mode and Moonlight on the TV is up to you; the steps are below.
 
 ### When the TV doesn't connect
 

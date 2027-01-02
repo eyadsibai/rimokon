@@ -324,6 +324,7 @@ If you had Beam, these folders are called beam until you run rimokon settings mo
 Other settings (see the documentation for all fields and defaults):
   tv.<name>.speaker_power, tv.<name>.speaker_input
                               opt-in Denon/Marantz IP Control receiver power and input
+  tv.<name>.youtube_account   who's watching, when YouTube on an LG asks: 1, 2, ... or "guest"
   video_dirs                  array of video directories
   [library.<name>]            Jellyfin or Plex server (kind, url, user, server)
                               DLNA library: kind, url and server (UDN)
