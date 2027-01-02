@@ -216,11 +216,11 @@ func TestModes_AnUnknownNameChangesNothing(t *testing.T) {
 func TestModes_WhereThereAreNone(t *testing.T) {
 	h := newHEOS(t)
 	for _, words := range [][]string{{"speaker", "mode"}, {"speaker", "mode", "--json"}, {"speaker", "mode", "movie"}} {
-		h.Beam(words...).Want(1, "", "beam: Rimokon can't list or set sound modes on den: HEOS's published protocol has none\n")
+		h.Beam(words...).Want(2, "", "beam: Rimokon can't list or set sound modes on den: HEOS's published protocol has none\n")
 	}
 	h.link = ""
 	h.config()
-	h.Beam("speaker", "mode").Want(1, "", "beam: Rimokon can't list or set sound modes on this TV (LG webOS): there's no published way to. For a speaker's, pick it with -s NAME\n")
+	h.Beam("speaker", "mode").Want(2, "", "beam: Rimokon can't list or set sound modes on this TV (LG webOS): there's no published way to. For a speaker's, pick it with -s NAME\n")
 	h.tv.Set(to{"clear": true})
 	h.Beam("status", "--json")
 	for _, a := range h.sonos.State().Actions {
@@ -239,7 +239,7 @@ func TestModes_OnOtherTVs(t *testing.T) {
 	t.Cleanup(func() { must(t, tv.Close()) })
 	for kind, name := range map[string]string{"roku": "Roku", "samsung": "Samsung", "androidtv": "Android TV", "cec": "HDMI-CEC"} {
 		h.ConfigTOML("default = 'box'\n[tv.box]\nkind = '" + kind + "'\nhost = '" + map[bool]string{true: "auto", false: loopback}[kind == "cec"] + "'\n")
-		h.Beam("speaker", "mode").Want(1, "", "beam: Rimokon can't list or set sound modes on this TV ("+name+"): there's no published way to. For a speaker's, pick it with -s NAME\n")
+		h.Beam("speaker", "mode").Want(2, "", "beam: Rimokon can't list or set sound modes on this TV ("+name+"): there's no published way to. For a speaker's, pick it with -s NAME\n")
 	}
 }
 

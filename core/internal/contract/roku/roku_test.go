@@ -134,7 +134,7 @@ func TestAllKeysValidatedBeforeAnyPress(t *testing.T) {
 	h.Run("rimokon", "rew").Want(0, "", "")
 	h.keys("Up", "Down", "Left", "Right", "Select", "Back", "Home", "Select", "Select", "Info", "InstantReplay", "Search", "Backspace", "Fwd", "Rev")
 	h.set(map[string]any{"clear": true})
-	h.Run("rimokon", "key", "up", "nosuchkey").WantMatch(1, "", `rimokon: .*nosuchkey.*\n`)
+	h.Run("rimokon", "key", "up", "nosuchkey").WantMatch(2, "", `rimokon: .*nosuchkey.*\n`)
 	h.keys()
 }
 
@@ -175,8 +175,8 @@ func TestVolumeOnlyStepsAndUnmute(t *testing.T) {
 		t.Fatalf("unmute state = %v %d", s.Muted, s.Volume)
 	}
 	h.set(map[string]any{"clear": true})
-	h.Run("rimokon", "vol", "30").WantMatch(1, "", `rimokon: .*vol up.*vol down.*\n`)
-	h.Run("rimokon", "vol").WantMatch(1, "", `rimokon: .*vol up.*vol down.*\n`)
+	h.Run("rimokon", "vol", "30").WantMatch(2, "", `rimokon: .*vol up.*vol down.*\n`)
+	h.Run("rimokon", "vol").WantMatch(2, "", `rimokon: .*vol up.*vol down.*\n`)
 	h.keys()
 }
 
