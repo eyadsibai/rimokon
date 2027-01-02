@@ -44,6 +44,20 @@ func TestApps(t *testing.T) {
 	})
 }
 
+// A TV that can't say which apps it has, as while it starts, isn't one without apps.
+func TestNoListOfApps(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		h := newTV(t, map[string]any{"fire_os": version, "missing": []string{"cmd package", "pm list", "pm path"}})
+		for _, args := range [][]string{{"apps", "--all"}, {"apps", "--all", "--json"}, {"app", "netflix"}} {
+			h.Run("rimokon", args...).Want(1, "", "rimokon: the TV didn't list its apps\n")
+		}
+		h.set(map[string]any{"missing": []string{}, "apps": []any{}})
+		if version == 5 { // nobody has installed any
+			h.Run("rimokon", "apps", "--all", "--json").Want(0, "[]\n", "")
+		}
+	})
+}
+
 // An app is opened by any of its names, from whichever part of the launcher it's in, and on a TV that sleeps too.
 func TestApp(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
