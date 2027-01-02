@@ -104,6 +104,9 @@ func TestVolumeKeysWithinALimit(t *testing.T) {
 			limit(t, "50")
 			reached, err := raiseWith(t, t.Context(), tc.change, &tc.tv)
 			wantKeyed(t, &tc.tv, tc.levels, err, tc.err)
+			if err != nil && !strings.Contains(err.Error(), "volume limit is 50 right now") {
+				t.Errorf("%v: a refusal says the limit it's for", err)
+			}
 			if err == nil && reached != tc.tv.level {
 				t.Errorf("it says %d, and the TV is at %d", reached, tc.tv.level)
 			}

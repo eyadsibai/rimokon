@@ -228,9 +228,9 @@ func TestVolumePolicyAndroidStopsTurningUp(t *testing.T) {
 		{"too near the limit", to{"volume": 41, "volume_step": 10}, 41, "volume limit is 50 right now, and the volume is 41"},
 		{"a clipped press", to{"volume": 5, "volume_step": 12}, 0, "set a level once by hand"},
 		{"zero already", to{"volume": 0}, 0, "remove the limit for this device"},
-		{"a late report", to{"volume": 5, "volume_delay": 1.5}, 4, "no lower level was reported in time"},
-		{"no report", to{"volume": 5, "volume_delay": 600}, 4, "no lower level was reported in time"},
-		{"no key taken", to{"volume": 5, "refuse_keys": true}, 5, "no lower level was reported in time"},
+		{"a late report", to{"volume": 5, "volume_delay": 1.5}, 4, "volume limit is 50 right now; volume down was pressed, but no lower level was reported in time"},
+		{"no report", to{"volume": 5, "volume_delay": 600}, 4, "volume limit is 50 right now; volume down was pressed, but no lower level was reported in time"},
+		{"no key taken", to{"volume": 5, "refuse_keys": true}, 5, "volume limit is 50 right now; volume down was pressed, but no lower level was reported in time"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := androidLimit(t)
