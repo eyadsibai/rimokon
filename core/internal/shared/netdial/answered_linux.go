@@ -13,6 +13,15 @@ func answeredWithin(fd int, d time.Duration) error {
 	return syscall.SetsockoptInt(fd, syscall.IPPROTO_TCP, tcpUserTimeout, int(d.Milliseconds()))
 }
 
+// tcpEstablished is TCP_ESTABLISHED (netinet/tcp.h).
+const tcpEstablished = 1
+
+// hungUp asks TCP_INFO (tcp(7)), whose first byte is the connection's state.
+func hungUp(fd int) (bool, error) {
+	info, err := syscall.GetsockoptInt(fd, syscall.IPPROTO_TCP, syscall.TCP_INFO)
+	return byte(info) != tcpEstablished, err
+}
+
 // unanswered asks SIOCOUTQ (tcp(7)).
 func unanswered(fd int) (int, error) {
 	var n int32
