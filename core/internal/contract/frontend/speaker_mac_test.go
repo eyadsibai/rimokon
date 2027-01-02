@@ -8,77 +8,37 @@ import (
 	"testing"
 )
 
-// What the Mac app does is tested in macos/Tests. These look at its source, for wiring that no test
-// there was seen to catch a fault in yet, and go one by one as one is (#864, #792).
-
-func TestMacSpeakerOnlyViews(t *testing.T) {
-	for _, test := range []struct {
-		file string
-		want []string
-	}{
-		{"PanelView.swift", []string{"DevicePicker()"}},
-		{"RemoteView.swift", []string{"DevicePicker(confirmSwitch: true)"}},
-		{"BeamApp.swift", []string{`Window("Rimokon remote", id: "remote")`, "store.speakerMode && store.tvs.isEmpty"}},
+// What the Mac app does is tested in macos/Tests. These look at its source, for what no test there can
+// show (#864, #792). The first is how BeamApp puts its windows together: the tests open them one by one.
+func TestMacAppsWindows(t *testing.T) {
+	app := read(t, "macos", "Sources", "Beam", "BeamApp.swift")
+	for want, why := range map[string]string{
+		`Window("Rimokon remote", id: "remote")`:                                    "the remote's window has another title",
+		"store.speakerMode && store.tvs.isEmpty":                                    "the Cast window doesn't know a home with speakers alone",
+		"RemoteWindow(initialSpeakerID: store.selectedSpeakerID, menuStore: store)": "the remote doesn't open with the panel's speaker",
+		"if !store.loaded && store.tvs.isEmpty":                                     "going back to a TV can take the Cast window's search away",
 	} {
-		source := read(t, "macos", "Sources", "Beam", test.file)
-		for _, want := range test.want {
-			if !wired(source, want) {
-				t.Errorf("%s does not wire %s", test.file, want)
-			}
+		if !wired(app, want) {
+			t.Errorf("%s: no %s", why, want)
 		}
 	}
 	if !strings.Contains(read(t, "macos", "ci-stub", "screenshots.sh"), `wid "Rimokon remote"`) {
-		t.Error("Mac CI screenshot title does not match the Remote window")
+		t.Error("CI's pictures look for the remote's window by another title")
 	}
 }
 
-// The outputs offered are the current TV and the speakers: which TV is the current one has its own picker.
-func TestMacSpeakerPickerOffersOneTV(t *testing.T) {
-	picker := read(t, "macos", "Sources", "Beam", "SpeakerControls.swift")
-	if strings.Contains(picker, "ForEach(store.tvs)") {
-		t.Error("speaker picker must only offer the current TV, not act as a TV default picker")
-	}
-}
-
-// Opening a Remote seeds its own speaker choice. A later panel selection must
-// not change the output of a running window.
-func TestMacSpeakerRemoteOwnsItsSelection(t *testing.T) {
-	app := read(t, "macos", "Sources", "Beam", "BeamApp.swift")
-	if !wired(app, "RemoteWindow(initialSpeakerID: store.selectedSpeakerID, menuStore: store)") {
-		t.Error("the remote uses the shared panel selection")
-	}
-	remote := read(t, "macos", "Sources", "Beam", "RemoteView.swift")
-	if strings.Count(remote, "DevicePicker(confirmSwitch: true)") != 3 ||
-		!strings.Contains(remote, `.alert("Switch remote?"`) {
-		t.Error("a running Remote must ask before changing rooms")
-	}
-}
-
-// Leaving the TV branch discards its queued editing and pointer state.
-// A newly selected TV must never inherit that earlier session.
-func TestMacSpeakerSelectionReleasesTVSession(t *testing.T) {
-	remote := read(t, "macos", "Sources", "Beam", "RemoteView.swift")
-	speakerView, tvView, ok := strings.Cut(remote, "private struct TVRemoteView: View")
-	if !ok {
-		t.Fatal("TV session is shared across independent outputs")
-	}
-	if strings.Contains(speakerView, "RemoteSession()") || !strings.Contains(tvView, "RemoteSession()") {
-		t.Error("TV session must belong only to the TV view")
-	}
-}
-
-// The Cast window should keep its browse state while the panel changes output.
-func TestMacCastKeepsSearchDuringSpeakerSwitch(t *testing.T) {
-	source := read(t, "macos", "Sources", "Beam", "BeamApp.swift")
-	if !wired(source, "if !store.loaded && store.tvs.isEmpty") {
-		t.Error("returning to TV controls can unmount Cast and discard its search")
-	}
-}
-
-// It only runs where no TV is bound, and names none there: no fault in it can show.
-func TestMacRemoteTurnsOnItsTV(t *testing.T) {
-	if !wired(read(t, "macos", "Sources", "Beam", "RemoteSession.swift"), `pipeArgs(["tv", "on"])`) {
-		t.Error("a remote turns on a TV without naming it")
+// Taking one of these out changes nothing that can be seen: each is a second guard.
+func TestMacRemotesSecondGuards(t *testing.T) {
+	session := read(t, "macos", "Sources", "Beam", "RemoteSession.swift")
+	for want, why := range map[string]string{
+		"private func ended(_ code: Int32, _ reason: String) {\n        cancelHold()": "a held key's next beat finds the pipe gone, and lets go too",
+		"pipe === press.pipe":    "a new pipe has let go of the key already",
+		"wanted && pipeReady":    "a pipe that's not wanted any more isn't ready either",
+		`pipeArgs(["tv", "on"])`: "it runs only where no TV is bound, and names none there",
+	} {
+		if !wired(session, want) {
+			t.Errorf("the remote's session has no %s (%s)", want, why)
+		}
 	}
 }
 
