@@ -5,8 +5,6 @@ package linuxapp
 import (
 	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -205,9 +203,6 @@ func TestAPastedLinkPlays(t *testing.T) {
 				} else if got := s.box(); got != "" {
 					t.Errorf("%s: the box still has %q", what, got)
 				}
-				if c.keys == "/" && step.press == "" {
-					s.told() // in the remote's own box Enter presses OK on the TV too, which isn't looked at here
-				}
 				s.does(what, deed{})
 			}
 			for _, secret := range []string{"dQw4w9WgXcQ", "not-to-be-shown", "PLnotToBeShown"} {
@@ -250,12 +245,7 @@ func TestANameOfTwoLinesIsNotCast(t *testing.T) {
 			s := newPerson(t, fakeStatus)
 			s.withJobs(false)
 			s.at = at
-			cast, err := os.ReadFile(filepath.Join(s.home, "bin/cast"))
-			const one = `echo '[{"path":"/videos/Holiday.mkv","name":"Holiday.mkv",`
-			if err != nil || strings.Count(string(cast), one) != 1 {
-				t.Fatalf("the fixture's videos are others (%v)", err)
-			}
-			s.write("bin/cast", strings.Replace(string(cast), one, `printf '%s\n' '[{"path":"/videos/Two\nlines.mkv","name":"Two lines.mkv",`, 1), 0755)
+			s.castIs(`echo '[{"path":"/videos/Holiday.mkv","name":"Holiday.mkv",`, `printf '%s\n' '[{"path":"/videos/Two\nlines.mkv","name":"Two lines.mkv",`)
 			s.opens()
 			if at == "remote" {
 				s.types("Tab /")

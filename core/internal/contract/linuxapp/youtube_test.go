@@ -167,7 +167,9 @@ func TestASearchFromHere(t *testing.T) {
 		if l := s.sees("remote", "the search", func(l looked) bool { return l.text(word("remote.yt.searching")) }); l.Typing || !slices.ContainsFunc(l.Texts, func(x string) bool { return strings.HasSuffix(x, "  "+words) }) {
 			t.Errorf("searching for %q it shows %q, and the box has the keyboard: %t", words, l.Texts, l.Typing)
 		}
-		s.told() // (what Enter itself sends the TV isn't looked at here)
+		if got := s.told(); got != "text "+words { // typed, and no OK
+			t.Errorf("%s for %q sent the TV %q", keys, words, got)
+		}
 		return j
 	}
 	found := func(id, title string) string {
@@ -290,10 +292,7 @@ func TestASearchOnTheTVSaysHowItWent(t *testing.T) {
 		s.types("/")
 		s.pastes("boats")
 		s.types("⇧⏎")
-		s.until("Enter on the TV", func() bool { return slices.Contains(s.sent(), "enter") })
-		if got := s.ran(); len(got) != s.started {
-			t.Errorf("it ran %q", got[s.started:])
-		}
+		s.does("Shift+Enter", deed{sends: "text boats, enter"})
 		s.quit()
 	})
 }

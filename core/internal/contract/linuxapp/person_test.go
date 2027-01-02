@@ -114,14 +114,17 @@ func newPerson(t *testing.T, status string) *person {
 	return s
 }
 
-// beamIs changes the fixture that stands in for the program.
-func (s *person) beamIs(from, to string) {
+// beamIs changes the fixture that stands in for the program, and castIs the one for the caster.
+func (s *person) beamIs(from, to string) { s.t.Helper(); s.fixtureIs("bin/beam", from, to) }
+func (s *person) castIs(from, to string) { s.t.Helper(); s.fixtureIs("bin/cast", from, to) }
+
+func (s *person) fixtureIs(name, from, to string) {
 	s.t.Helper()
-	beam, err := os.ReadFile(filepath.Join(s.home, "bin/beam"))
-	if err != nil || strings.Count(string(beam), from) != 1 {
+	text, err := os.ReadFile(filepath.Join(s.home, name))
+	if err != nil || strings.Count(string(text), from) != 1 {
 		s.t.Fatalf("not one %q in the fixture (%v)", from, err)
 	}
-	s.write("bin/beam", strings.Replace(string(beam), from, to, 1), 0755)
+	s.write(name, strings.Replace(string(text), from, to, 1), 0755)
 }
 
 const pipeReady = `{"ready":true,"pad":"pointer"}`

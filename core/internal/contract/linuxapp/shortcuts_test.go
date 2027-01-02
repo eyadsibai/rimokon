@@ -114,7 +114,7 @@ type key struct {
 func (s *person) does(what string, want deed) {
 	s.t.Helper()
 	if want.shows != nil {
-		s.sees("remote", "what "+what+" is for", want.shows)
+		s.sees(s.at, "what "+what+" is for", want.shows)
 	}
 	if want.runs != "" {
 		s.until(what+" runs "+want.runs, func() bool { return len(s.ran()) > s.started })
@@ -376,7 +376,13 @@ func TestTheListOfKeysEndsTheTyping(t *testing.T) {
 	s.types("h")
 	s.does("h, after that", deed{sends: "key HOME"})
 
-	// Reaching for the touchpad ends it too, and Backspace still takes back a letter
+	// Enter ends it too, and is no OK for the TV. Backspace still takes back a letter then
+	s.types("/ c ⏎")
+	s.does("Enter in the box", deed{sends: "text c", shows: func(l looked) bool { return !l.Typing }})
+	s.types("⌫")
+	s.does("a letter taken back after Enter", deed{sends: "del 1"})
+
+	// So does reaching for the touchpad
 	s.types("/ c")
 	pad := naming("c", tips)[0]
 	s.done("testMove", s.at, fmt.Sprint(pad.X), fmt.Sprint(pad.Y))

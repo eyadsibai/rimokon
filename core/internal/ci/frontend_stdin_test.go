@@ -209,6 +209,8 @@ const (
 	macFrontend = "../../../macos/Sources/Beam"
 )
 
+// This reads the source, as no window can be tried with every command that a later change may add. What
+// the ones of today are given is seen in the windows (linuxapp's tests of links, YouTube and the library).
 func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 	for _, dir := range []string{qmlFrontend, appFrontend, filepath.Join(appFrontend, "Rimokon")} {
 		for _, file := range frontendSources(t, dir, ".qml") {
@@ -238,9 +240,6 @@ func TestPluginKeepsPastedValuesOffArgv(t *testing.T) {
 			})
 		}
 	}
-	sourceHas(t, frontendSource(t, appFrontend, "CastWindow.qml"), `"library", "search", "--json", "--library", source, "--stdin"]`)
-	// The bar still closes its own process stdin, even after the windows moved.
-	sourceHas(t, frontendSource(t, qmlFrontend, "Service.qml"), "stdinEnabled = false")
 }
 
 func TestMacAppKeepsPastedValuesOffArgv(t *testing.T) {
