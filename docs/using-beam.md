@@ -1016,21 +1016,23 @@ The pipe (`rimokon tv pipe`) of an Android TV or a Samsung TV lists the keys it 
 
 ### Talking to an Android TV
 
-Some Android TVs and Google TVs take what you say to this computer, the way they take what you say to their own remote: "play some jazz", for example. It works from Linux. It was tried on a simulator only, not on a real TV yet, so [your report](testing-on-a-real-tv.md#android-tv-and-google-tv) helps.
+Some Android TVs and Google TVs take what you say to this computer, the way they take what you say to their own remote: "play some jazz", for example. It works from Linux and from a Mac. It was tried on a simulator only, not on a real TV yet, so [your report](testing-on-a-real-tv.md#android-tv-and-google-tv) helps. On a Mac it hasn't been tried with a real microphone either.
 
 | Where | How |
 |---|---|
 | In a terminal | `rimokon voice`, talk, and press Enter when you're done |
 | In the terminal's remote | `rimokon remote`, press `v`, talk, and press Enter when you're done. With `RIMOKON_REMOTE_KEY_EVENTS=1` in a terminal that supports it ([above](#holding-a-remote-key)), hold `v` while you talk |
-| In the Remote window | Hold the microphone key between Home and Info, or `v`, while you talk |
+| In the Remote window | Hold the microphone key under Home, or `v`, while you talk |
 
 - **It has to be a TV that listens.** Each TV says whether it does when Rimokon connects. If yours doesn't, the Remote window has no microphone key, and `rimokon voice` says that the TV can't listen to what you say.
-- **It needs `pw-record` or `arecord`.** Most desktops have one of them already, and `rimokon doctor` says whether yours does ([how to get one](install.md#what-each-program-is-for)). They record from your system's default microphone.
-- **Talk right away.** What you say while the TV gets ready isn't lost. You have half a minute each time.
+- **On Linux it needs `pw-record` or `arecord`.** Most desktops have one of them already, and `rimokon doctor` says whether yours does ([how to get one](install.md#what-each-program-is-for)). They record from your system's default microphone.
+- **On a Mac it needs the [Rimokon app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app),** in the terminal too. **Rimokon Sound**, a small app inside it, records from the microphone that **System Settings** has under **Sound**. The first time, and again after an update, macOS asks whether Rimokon Sound may use the microphone. Allow it, then talk again.
+- **On Linux you can talk right away.** What you say while the TV gets ready isn't lost. On a Mac the microphone takes a moment to start, so wait until Rimokon says that the TV is listening.
+- **You have half a minute each time.** Then Rimokon ends it.
 - **Close the remote when you like.** The TV still hears your last word. The terminal's remote takes about two seconds to end then, and Ctrl-C ends it at once.
 - **The sound goes to your TV and nowhere else.** It's encrypted on the way, as your key presses are. Rimokon never saves it and never logs it. What the TV does with it is up to the TV, as with its own remote: it may send it to Google, for example.
 
-The phone remote, the Mac app, AI apps (`rimokon mcp`) and schedules have no command that turns the microphone on, and a scene can't have one.
+The phone remote, AI apps (`rimokon mcp`) and schedules have no command that turns the microphone on, and a scene can't have one.
 
 In the pipe, a TV that listens has `VOICE` among the ready line's `hold_keys`. What you say goes to the TV from `hold VOICE` to `release VOICE`, or until the next command. The pipe prints `{"talk": "listening"}` once the TV listens, `{"talk": "over"}` when it has stopped before you let go, and `{"talk": "tapped"}` when you let go too soon to say a word. When the pipe ends, the TV still hears what you said last, so that the pipe may take two or three seconds longer.
 
@@ -1619,7 +1621,7 @@ claude mcp add rimokon -- rimokon mcp
 | Sleep timer | `rimokon tv off --in 45m` turns the TV off later (`90s`, `45m`, `1h30m`, or a number of minutes), even after the terminal closes; `rimokon tv off --cancel` stops it ([more](#a-sleep-timer)) |
 | Sound | `rimokon vol`, `rimokon mute`: the TV's speaker, or the speaker linked to it (Sonos, HEOS, MusicCast, or a Denon or Marantz receiver). On an LG TV, after the write is accepted, `rimokon mute` and `rimokon unmute` wait (up to 3 seconds) until the TV says it took the change, so a mute and an unmute straight after it end unmuted; when the TV doesn't say in time, they print `mute sent; the TV hasn't confirmed it yet`. Straight after a wake an LG can refuse the change for a few seconds, and Rimokon tries again; one replaced by a later mute or unmute meanwhile prints `mute superseded by a later mute/unmute` and exits 1. A command that a [volume limit](configuration.md#volume-limits) refuses doesn't stop an earlier mute |
 | Seeing the TV | `rimokon shot` saves a screenshot, `rimokon peek` follows the screen in a window (LG, and Android TV with [network debugging](#android-tv-network-debugging-adb)) |
-| Talking | `rimokon voice` has an Android or Google TV that listens hear you through this computer's microphone (Linux; [more](#talking-to-an-android-tv)) |
+| Talking | `rimokon voice` has an Android or Google TV that listens hear you through this computer's microphone (Linux and Mac; [more](#talking-to-an-android-tv)) |
 | What's playing | `rimokon tv playing`, `rimokon tv seek` (Android TV with network debugging; on LG, YouTube's position shows in the remote) |
 | The wireless screen | `rimokon screen extend` or `mirror`, `rimokon screen off` (Linux, and an LG or Android TV; `rimokon screen setup` checks and pairs; [setup](wireless-screen.md#the-tv-as-a-wireless-screen)) |
 | Scenes | `rimokon movie` runs `~/.config/rimokon/scenes/movie`; `rimokon scenes` lists them |
@@ -1681,7 +1683,8 @@ rimokon key <key>...           press remote keys: up, down, left, right, enter, 
 rimokon key --hold <duration> <key>
                                hold one key on a supported TV
 rimokon voice                  talk to an Android or Google TV that listens, and press Enter when
-                               you're done (Linux, with pw-record or arecord)
+                               you're done (on Linux it needs pw-record or arecord, on a Mac
+                               the Rimokon app)
 rimokon notify [--wake] <message>
                                show a toast on the TV (LG)
                                -t <tv> notify --stdin reads one line (up to 160 characters)

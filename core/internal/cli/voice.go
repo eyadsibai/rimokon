@@ -144,8 +144,9 @@ uses: no developer mode, no ADB. Pair once; the TV shows a code to type here.
                                ADB, a field the remote's keyboard can't reach gets key presses
 = voice: talk to the TV
   rimokon tv voice             talk to a TV that listens, and press Enter when you're done.
-                               This computer (Linux) needs pw-record or arecord. Nothing of
-                               the sound is kept. It was only tried on a simulator
+                               On Linux it needs pw-record or arecord, and on a Mac the
+                               Rimokon app. Nothing of the sound is kept. It was only tried
+                               on a simulator
 = remote: interactive remote in this terminal
   rimokon tv remote            interactive remote in this terminal (v: talk to a TV that listens)
 = pipe: drive one connection from stdin

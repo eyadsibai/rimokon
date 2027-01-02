@@ -296,9 +296,9 @@ These ask what only a real TV can tell:
 | On the Home screen, with an app in focus: `rimokon tv key --hold 1s enter` | Does the app's menu open, as when you hold OK on the TV's own remote? | `rimokon tv key back` |
 | The same with `rimokon tv key info` | Is it the same menu? Rimokon holds OK for INFO, because Google's own remotes have no such key | `rimokon tv key back` |
 | With [network debugging](using-beam.md#android-tv-network-debugging-adb) set up and a search box open: `rimokon type --adb "it's 50% off"` | Is that exactly the text in the box? | `rimokon tv key back` |
-| On Linux: `rimokon voice`. Say "open YouTube", and press Enter | Does Rimokon say that the TV is listening, and does YouTube open? Or does it say that the TV can't listen to what you say? [Talking to a TV](using-beam.md#talking-to-an-android-tv) was tried on a simulator only ([#188](https://github.com/eyadsibai/rimokon/issues/188)) | `rimokon tv key home` |
+| On Linux or a Mac: `rimokon voice`. Say "open YouTube", and press Enter | Does Rimokon say that the TV is listening, and does YouTube open? Or does it say that the TV can't listen to what you say? [Talking to a TV](using-beam.md#talking-to-an-android-tv) was tried on a simulator only ([#188](https://github.com/eyadsibai/rimokon/issues/188)) | `rimokon tv key home` |
 | The same, but don't press Enter, and be quiet after the words | How long after your last word does Rimokon say that the TV has stopped listening? After half a minute Rimokon itself ends it | `rimokon tv key home` |
-| On Linux: `rimokon remote`. Press `v`, say "open YouTube", and press `q` right after the last word | Does YouTube still open? The remote waits about two seconds before it closes, so that the TV can make out the words. Nobody knows yet whether that's enough | `rimokon tv key home` |
+| On Linux or a Mac: `rimokon remote`. Press `v`, say "open YouTube", and press `q` right after the last word | Does YouTube still open? The remote waits about two seconds before it closes, so that the TV can make out the words. Nobody knows yet whether that's enough | `rimokon tv key home` |
 
 Does the TV keep the key that Rimokon knows it by? [Two short commands](#what-a-device-is-known-by-187) show that. Run them now, after the TV was unplugged for a minute, and after its next system update.
 

@@ -328,7 +328,7 @@ The protocol simulators are native Go packages ([#197](https://github.com/eyadsi
 - [MusicCast](core/internal/sim/musiccast): `musiccast.Start`, `core/cmd/musiccast-sim`, recorded HTTP actions, argument and error modes.
 - [Denon and Marantz receivers](core/internal/sim/denonavr): `denonavr.Start`, `core/cmd/denonavr-sim --port 0`, IP Control's commands over TCP, with one connection at a time and commands dropped when they come too fast.
 - [Google Cast](core/internal/sim/cast): `cast.Start`, `core/cmd/cast-sim --host 127.0.0.1`. CASTV2 TLS on 8009, Eureka HTTPS on 8443 and HTTP/control on 8008. `TestParity_Cast` compares the frozen former simulator's literal wire replies, Eureka JSON, media sessions, broadcasts, malformed/refused connections and playback clock. See [its archived provenance](core/internal/sim/cast/testdata/provenance.md).
-- [Android TV](core/internal/sim/atvremote): `atvremote.Start`, pairing and the remote over TLS. `voice_mode` has it take what's said to it, refuse or say nothing. That part was made from androidtvremote2's source and hasn't been compared with a real TV. The sound comes from [stand-ins](core/internal/sim/recorder) for `pw-record` and `arecord`, so no test touches a microphone.
+- [Android TV](core/internal/sim/atvremote): `atvremote.Start`, pairing and the remote over TLS. `voice_mode` has it take what's said to it, refuse or say nothing. That part was made from androidtvremote2's source and hasn't been compared with a real TV. The sound comes from [stand-ins](core/internal/sim/recorder) for `pw-record`, `arecord` and a Mac's Rimokon Sound, so no test touches a microphone.
 
 Run recorded parity through the native suite in a private network:
 
