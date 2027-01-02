@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# linux-signs: makes the small font that the Linux windows take their signs from (apps/linux/fonts/signs.ttf), out of
+# Material Design Icons. Run it when a window or an app has a new sign; TestTheLinuxWindowsBringTheirSigns says when.
+#
+#   scripts/linux-signs                 download the original font, and make the small one
+#   scripts/linux-signs ORIGINAL.ttf    take a copy that you have
+#
+# It needs hb-subset, one of HarfBuzz's tools (harfbuzz-utils on Arch, libharfbuzz-bin on Debian and Ubuntu), and perl.
+set -euo pipefail
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+original=https://registry.npmjs.org/@mdi/font/-/font-7.4.47.tgz
+sum=66131558352dc8df724feac30f3b7bf7ee7311a79e4f8436f3637c0993edb773
+
+command -v hb-subset >/dev/null || { echo "linux-signs: it needs hb-subset, one of HarfBuzz's tools" >&2; exit 1; }
+if [ $# = 0 ]; then
+  dir=$(mktemp -d)
+  trap 'rm -r "$dir"' EXIT
+  curl -fsSL -o "$dir/font.tgz" "$original"
+  echo "$sum  $dir/font.tgz" | sha256sum --quiet -c
+  tar -xzf "$dir/font.tgz" -C "$dir" package/fonts/materialdesignicons-webfont.ttf
+  set -- "$dir/package/fonts/materialdesignicons-webfont.ttf"
+fi
+
+# The signs stand in the windows' files as they are or as \u{F0841}, and in the list of apps as "\U000f0746"
+signs=$(perl -CSD -ne '
+  $all{sprintf "U+%X", ord $1}++ while /([\x{F0000}-\x{FFFFF}])/g;
+  $all{sprintf "U+%X", hex $1}++ while /\\(?:u\{|U000)([Ff][0-9A-Fa-f]{4})\b/g;
+  END { print join ",", sort keys %all }' \
+  "$here"/apps/linux/*.qml "$here"/apps/linux/Rimokon/*.qml "$here"/core/internal/shared/apps/apps.go)
+hb-subset --unicodes="$signs" --layout-features= --glyph-names --output-file="$here/apps/linux/fonts/signs.ttf" "$1"
+echo "apps/linux/fonts/signs.ttf has $(tr , '\n' <<<"$signs" | grep -c .) signs"
