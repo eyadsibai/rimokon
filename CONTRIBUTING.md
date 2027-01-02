@@ -40,6 +40,7 @@ The single Go executable `rimokon` handles every TV, speaker, caster and screen 
 | `apps/linux` | The [remote app for Linux](docs/omarchy-and-mac.md#the-remote-and-the-caster-on-linux): the floating remote and the caster, a [Quickshell](https://quickshell.org) app that `rimokon remote --window` and `rimokon cast --window` open. Its own `Rimokon/` style and widgets follow the Omarchy theme inside Omarchy. In English and Arabic; `core/internal/contract/linuxapp` loads it offscreen |
 | `eyad.rimokon` | The [Omarchy bar widget](docs/omarchy-and-mac.md#on-the-omarchy-bar): its panel opens the remote app. Plus a **TV** submenu in the Omarchy menu. In English and Arabic |
 | `Rimokon.app` | The [macOS menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app): power, volume, scenes and the TV picker in the menu bar, and the same remote and caster windows |
+| `raycast` | The [Raycast extension](raycast/README.md) for a Mac: power, volume, video files, scenes, and the app's Remote window. It isn't in the Raycast Store yet. [Working on it](#the-raycast-extension) |
 
 Each TV kind is a Go driver in `core/internal/drivers` and its public commands are in `rimokon tv`. The shared config package resolves device names, kinds and settings. `dlna` provides UPnP for casting-only TVs; the speaker drivers are `sonos`, `heos` and `musiccast`. The command entry point is `core/cmd/rimokon`.
 
@@ -267,6 +268,7 @@ The protocol simulators are native Go packages ([#197](https://github.com/eyadsi
 - [Sonos](core/internal/sim/sonos): `sonos.Start`, `core/cmd/sonos-sim --port 0`, SOAP headers, descriptions, paths, arguments and simulator error modes.
 - [HEOS](core/internal/sim/heos): `heos.Start`, `core/cmd/heos-sim`, newline-delimited TCP commands and controllable HTTP state.
 - [MusicCast](core/internal/sim/musiccast): `musiccast.Start`, `core/cmd/musiccast-sim`, recorded HTTP actions, argument and error modes.
+- [Denon and Marantz receivers](core/internal/sim/denonavr): `denonavr.Start`, `core/cmd/denonavr-sim --port 0`, IP Control's commands over TCP, with one connection at a time and commands dropped when they come too fast.
 - [Google Cast](core/internal/sim/cast): `cast.Start`, `core/cmd/cast-sim --host 127.0.0.1`. CASTV2 TLS on 8009, Eureka HTTPS on 8443 and HTTP/control on 8008. `TestParity_Cast` compares the frozen former simulator's literal wire replies, Eureka JSON, media sessions, broadcasts, malformed/refused connections and playback clock. See [its archived provenance](core/internal/sim/cast/testdata/provenance.md).
 - [Android TV](core/internal/sim/atvremote): `atvremote.Start`, pairing and the remote over TLS. `voice_mode` has it take what's said to it, refuse or say nothing. That part was made from androidtvremote2's source and hasn't been compared with a real TV. The sound comes from [stand-ins](core/internal/sim/recorder) for `pw-record` and `arecord`, so no test touches a microphone.
 
@@ -307,3 +309,38 @@ The native suite drives the emulator with real top-level `rimokon` commands (`ri
 The emulator's remote ports appear on 127.0.0.1:6466 and 6467 through the emulator's own port redirection (`adb forward` cannot be used here: the remote service hangs up on connections from the TV's own loopback). If those ports are taken inside the private namespace, set different `RIMOKON_ATV_API_PORT` and `RIMOKON_ATV_PAIR_PORT` for both the owned emulator and test. The launcher prints its scratch TOML table, and `scripts/android-tv-emulator --help` lists the settings. Keep all Rimokon/ADB device commands in the verified private payload.
 
 CI runs the suite in its own workflow (`.github/workflows/android-tv-emulator.yml`) on pull requests that touch `core/`, the launcher or workflow, once they're ready for review, and on demand. It requires both native runs on one owned emulator: pair, then strict saved-key reuse, with full completion and cleanup evidence.
+
+## The Raycast extension
+
+`raycast/` is the extension for [Raycast](https://www.raycast.com) on a Mac, in TypeScript. [Its README](raycast/README.md) is for the people who use it. It isn't in the Raycast Store yet, and it hasn't been tried in Raycast on a Mac.
+
+The checks run on Linux too. They need Node.js 22.22.2 or newer. In `raycast/`:
+
+```sh
+npm ci
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+`npm test` opens each command and uses it as a person does, with stand-ins for Raycast, React and `rimokon` (`raycast/tests`). They follow Raycast's documentation. How Raycast itself looks and behaves, only a Mac can show: there, `npm run dev` adds the commands to Raycast.
+
+`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs, a simulated Android TV and a simulated receiver. Run it in a network namespace of its own, with `RIMOKON_NO_DISCOVERY=1`, `RIMOKON_TEST_OWN_NETWORK=1` and a new home folder. It needs FFmpeg. If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
+
+What to keep in a change:
+
+- Every action names its TV exactly (`-t =name`). The variables that pick another TV or another address are left out of the program's environment. `TestRaycastTakesOutEveryAddressVariable` compares the list with the program's.
+- Files go to `rimokon` on stdin.
+- A person reads the extension's own sentences, never the program's output, which can have names, paths and links in it.
+- A failed action isn't sent again by itself.
+- Nobody reads what an action prints. Raycast unloads a command after its window closes, and a program whose reader is gone stops in the middle. Only the level that `rimokon vol N` prints is read, because it comes last.
+
+Before the extension can go into the store ([Raycast's guide](https://developers.raycast.com/basics/prepare-an-extension-for-store)):
+
+1. Try each command in Raycast on a Mac, with and without Rimokon and its app. Answer macOS's questions about the local network and your files both ways. Close the window while a scene runs: the scene should go on.
+2. Take three to six pictures with Raycast's **Capture Window** into `raycast/metadata/`. Each is a PNG of 2000 by 1250 pixels.
+3. Check that `author` in `raycast/package.json` is the Raycast user name of the person who submits it.
+4. Run `npx ray lint`. It asks raycast.com whether that user exists.
+5. Take out the sentences that say it isn't in the store: in `raycast/README.md`, `README.md`, `docs/omarchy-and-mac.md`, `site/index.html` and this file.
+6. Run `npx @raycast/api@latest publish`. It opens a pull request in [raycast/extensions](https://github.com/raycast/extensions) from your GitHub account.
