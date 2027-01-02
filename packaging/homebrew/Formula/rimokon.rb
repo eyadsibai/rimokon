@@ -13,9 +13,6 @@ class Rimokon < Formula
   depends_on "go" => :build
   depends_on "ffmpeg"
 
-  # The formula from before the new name installs rimokon too
-  conflicts_with "eyadsibai/tap/beam-tv", because: "both install rimokon"
-
   def install
     cd "core" do
       flags = "-s -w"

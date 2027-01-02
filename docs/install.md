@@ -274,25 +274,17 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
 2. **Install the new version in place of the old one,** the way you installed it:
    - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
-   - **Homebrew, with `beam-tv`:** leave out the two `--cask` lines if you don't have the menu-bar app.
+   - **Homebrew:** this also turns `beam-tv`, and the menu-bar app `beam`, into `rimokon`.
 
-     <!-- brew-beam-tv -->
+     <!-- brew -->
      ```sh
-     brew update
-     brew uninstall --cask beam
-     brew uninstall --formula --force beam-tv
-     brew install --formula eyadsibai/tap/rimokon
-     brew install --cask eyadsibai/tap/rimokon
-     ```
-
-   - **Homebrew, with `rimokon`:** newer versions of Homebrew skip packages from a tap you haven't trusted, and don't tell you. The second line lets Homebrew use the package files from Rimokon's tap. You need it only once.
-
-     <!-- brew-rimokon -->
-     ```sh
-     brew update
      brew trust eyadsibai/tap
+     brew update
+     brew migrate --cask eyadsibai/tap/beam
      brew upgrade
      ```
+
+     The first line lets Homebrew use the package files from Rimokon's tap. You need it only once. Without it, newer versions of Homebrew skip Rimokon and don't tell you. The third line is for the menu-bar app, and does nothing if you don't have it as `beam`.
 
    - **The `.deb` or `.rpm`:** [install the new one](#ubuntu-debian-fedora) over it.
    - **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. If you have `rimokon` there already: `nix profile upgrade rimokon`. In your own flake, change the input's address to that one, and the package `beam-tv` to `rimokon`.

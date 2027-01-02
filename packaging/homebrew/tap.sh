@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Writes a release's formula and cask, the files beside this one, into a checkout of the tap:
+# Writes a release's formula and cask, the files beside this one, into a checkout of the tap, which
+# also says that beam-tv and beam, as they were called until v0.13.0, are rimokon now:
 #
 #   packaging/homebrew/tap.sh TAP VERSION SOURCE_SHA256 APP_SHA256
 set -euo pipefail
@@ -34,3 +35,6 @@ put "$formula" "sha256 \"$none\"" "sha256 \"$source_sha\""
 cp "$here/Casks/rimokon.rb" "$cask"
 put "$cask" 'version "0.0.0"' "version \"$version\""
 put "$cask" "sha256 \"$none\"" "sha256 \"$app_sha\""
+
+cp "$here/formula_renames.json" "$here/cask_renames.json" "$tap/"
+rm -f "$tap/Formula/beam-tv.rb" "$tap/Casks/beam.rb"
