@@ -199,6 +199,10 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
 			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", d.Value("speaker")).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
+		// It takes no video from here, but a link cast to several TVs opens in its own YouTube app
+		if about := device.About(d.Value("kind")); !about.Casts() && about.YouTube && !route.To(d.Value("host"), d.Value("remote")).Remote() {
+			py.AsObject(tvs[len(tvs)-1]).Set("can_cast_youtube", true)
+		}
 	}
 	speakers := []any{}
 	for _, n := range snames {

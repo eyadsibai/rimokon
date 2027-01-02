@@ -14,8 +14,7 @@ import (
 	"testing"
 )
 
-// The Python sentinel makes the old implementation fail without invoking an
-// interpreter. All catalogue, Nix and screen inputs are local fixtures.
+// Keep all parser inputs local. A tripwire reports attempts to start an interpreter.
 func parserFixture(t *testing.T) *shellFixture {
 	t.Helper()
 	f := fixture(t, "android-tv-emulator")

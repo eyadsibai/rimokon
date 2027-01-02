@@ -39,7 +39,7 @@ func TestPlainWhy(t *testing.T) {
 		{"HTTP_PROXY=http://127.0.0.1:3128", ""},
 		{"http_proxy=http://127.0.0.1:3128\nhttps_proxy=http://127.0.0.1:3128\nftp_proxy=x\nall_proxy=socks5://127.0.0.1:1080\nno_proxy=localhost,.lan", ""},
 		{"export HTTPS_PROXY=http://127.0.0.1:3128\nNO_PROXY=localhost", ""}, // or in capitals
-		// but not as curl, Python and Go never read them
+		// Mixed case would leave the proxy unused.
 		{"export Https_Proxy=http://127.0.0.1:3128", "Https_Proxy is read in small letters or in capitals: " +
 			"write it as https_proxy or HTTPS_PROXY"},
 		{"No_proxy=x", "No_proxy is read in small letters or in capitals: write it as no_proxy or NO_PROXY"},

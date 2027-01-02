@@ -66,6 +66,7 @@
   "cast.title": "Cast",
   "cast.to": "On",
   "cast.to.all": "All TVs",
+  "cast.to.apart": "TVs that play together aren't in step: one can be a second or two ahead of another.",
   "cast.to.thisTv": "This TV",
   "cast.to.tooltip": "Play on several TVs at once: pick them, or All TVs",
   "cast.tv.connecting": "connecting",

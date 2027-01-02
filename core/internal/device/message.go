@@ -13,6 +13,15 @@ type MessageChecker interface {
 
 const messageLost = "the message wasn't shown"
 
+// PoweredOff is whether a TV's own word for its power says that it's off.
+func PoweredOff(power string) bool {
+	switch power {
+	case "Active Standby", "Suspend", "Standby", "standby", "off":
+		return true
+	}
+	return false
+}
+
 // MessagePower reports a known off state. A receiver that doesn't report
 // power can still show a message.
 func MessagePower(name, power string) error { return offPower(name, power, messageLost) }
@@ -21,10 +30,10 @@ func MessagePower(name, power string) error { return offPower(name, power, messa
 func PagePower(name, power string) error { return offPower(name, power, "nothing was shown") }
 
 func offPower(name, power, lost string) error {
-	switch power {
-	case "Active Standby", "Suspend", "Standby", "standby", "off":
+	switch {
+	case PoweredOff(power):
 		return notShown(name, ErrOff, "is off", lost, "on", nil)
-	case "Screen Off":
+	case power == "Screen Off":
 		return notShown(name, ErrOff, "has its picture off", lost, "tv screen on", nil)
 	}
 	return nil

@@ -11,23 +11,16 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// This simulator answers as the Python one did (now retired): testdata has what that
-// said to the same traffic. Beyond what simtest leaves out, the two differ in this:
+// The tests replay recorded traffic. These rules affect how replies are compared:
 //
-//   - A /_sim/set body that JSON doesn't read is refused with "send a JSON object", as one that
-//     isn't an object is; the Python one said what its parser said. So is JSON that only Python
-//     reads: NaN, a byte-order mark, UTF-16, and text that isn't UTF-8. A lone surrogate in a
-//     string (\ud800) is U+FFFD here; Python kept it.
-//   - /_sim/set refuses true and false as a volume; Python took them as 1 and 0, being ints to
-//     it.
-//   - Start, and so the program, refuses an address past this machine; the Python one took it.
-//   - A request package http refuses gets its 400 before the simulator sees it: an HTTP/1.1 one
-//     with no Host, a path with a % that isn't an escape, a header value with a control
-//     character, or a Content-Length that isn't a whole number. A chunked body is skipped, as
-//     the Python one skipped it, and the connection stays in step; so is a GET's body.
+//   - /_sim/set requires a JSON object in UTF-8. It rejects NaN and a byte order mark.
+//     It replaces a lone surrogate with U+FFFD.
+//   - Volume must be a number.
+//   - Start rejects addresses outside this machine.
+//   - HTTP rejects malformed requests with 400. It drains chunked bodies and GET bodies
+//     so the next request starts in the right place.
 //
-// A method that http.server had no handler for (HEAD, PUT, DELETE, OPTIONS) gets its 501, as
-// Python 3.14 writes it; sim_test.go has it, since the page differs between Python versions.
+// See sim_test.go for the exact 501 reply to unsupported methods.
 var tv = simtest.TV{
 	Start:    func() (simtest.Sim, error) { return Start(Options{}) },
 	Control:  ControlPort,
@@ -52,9 +45,7 @@ func ends(line string) bool {
 	return r.HEOS.Result != nil && !strings.HasPrefix(r.HEOS.Command, "event/") && r.HEOS.Message != "command under process"
 }
 
-// The traffic of the suites that start the Python simulator, as it got it: the speakers'
-// contract suite (then tests/contract/test_beam_speakers.py) in both its modes, the log's
-// (tests/test_log.py's SpeakerTextStaysOut) and its own (ported to sim_test.go).
+// Replay requests from the speaker, log and HEOS command tests.
 func TestParity_Recorded(t *testing.T) {
 	simtest.Turn(t)
 	replay := tv
@@ -80,7 +71,7 @@ func on(id int, text string) simtest.Step {
 	return simtest.Step{Op: "line", ID: id, Port: DefaultPort, Text: text}
 }
 
-// cmd is a command as Beam sends it, on a connection of its own.
+// cmd sends each command on a fresh connection.
 func cmd(id int, command string) []simtest.Step {
 	return []simtest.Step{on(id, "heos://"+command+"\r\n"), {Op: "lineend", ID: id}}
 }
@@ -128,7 +119,7 @@ func TestParity_Commands(t *testing.T) {
 	tv.Check(t, "commands", steps)
 }
 
-// How a command line can be written: what urlsplit makes of it.
+// Check how the speaker splits the command line into a path and query.
 func TestParity_Lines(t *testing.T) {
 	simtest.Turn(t)
 	var steps []simtest.Step

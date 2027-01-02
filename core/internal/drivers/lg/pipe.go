@@ -14,8 +14,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
-// beam pipe (lgtv pipe before it): one connection driven from stdin, for the bar widget.
-// Commands come one per line; what changes on the TV goes to stdout as JSON lines.
+// The bar widget sends one command per line on stdin and reads TV updates as JSON lines on stdout. The
+// pipe keeps one connection open.
 
 // pipeSession is one run of the pipe. Two goroutines share it: the input loop (run), which does
 // the commands and decides how the session ends, and the watcher (pipeState.watch), which says

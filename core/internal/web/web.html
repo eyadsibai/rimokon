@@ -274,6 +274,7 @@ header{display:flex;align-items:center;gap:12px}
       <button type="button" id="do-link" hidden>Play link</button>
       <button type="button" id="do-link-all" hidden>On all TVs</button>
     </div>
+    <p class="muted" id="all-note" dir="auto" hidden></p>
     <div class="results" id="results" hidden></div>
   </section>
   <p class="muted" id="foot" dir="auto">Rimokon</p>
@@ -1047,6 +1048,11 @@ const isLink = (t) => linkKind(t) !== "";
 // The status says it (its can_ fields), whatever the brand. Before the first answer nothing is known:
 // then the page offers what most TVs take, and nothing to type.
 let tvCount = 0;  // TVs set up: "On all TVs" shows for two or more
+let appCount = 0;  // and those that take no video, but have a YouTube app that opens a link
+const notInStep = {
+  en: "TVs that play together aren't in step: one can be a second or two ahead of another.",
+  ar: "أجهزة التلفاز التي تعمل معًا لا تتزامن تمامًا: قد يسبق أحدها الآخر بثانية أو ثانيتين.",
+};
 // A YouTube video opens the TV's YouTube app, where it has one
 const opensApp = (t) => linkKind(t) === "youtube" && state?.tv?.can_youtube !== false;
 // A link is never typed into the TV (it would land in its search history): Play link instead
@@ -1061,13 +1067,16 @@ const away = {
 function syncTextButtons() {
   const link = isLink($("text").value);
   $("do-link").hidden = demo || !link;
-  // A broadcast: two TVs or more that can take a video, on a page not pinned to one
-  $("do-link-all").hidden = demo || !link || tvCount < 2 || !!(state && state.pinned);
+  // A broadcast: two TVs or more that can take what's linked, on a page not pinned to one
+  const takes = tvCount + (linkKind($("text").value) === "youtube" ? appCount : 0);
+  $("do-link-all").hidden = $("all-note").hidden = demo || !link || takes < 2 || !!(state && state.pinned);
+  $("all-note").textContent = notInStep[globalThis.navigator?.language?.split("-")[0]] || notInStep.en;
   $("do-type").hidden = !canType || link;
   $("do-tvsearch").hidden = !canTvSearch || link;
 }
 function showAbilities(s, speaker, apps) {
   tvCount = (s.tvs || []).filter((t) => t.can_cast !== false).length;
+  appCount = (s.tvs || []).filter((t) => t.can_cast === false && t.can_cast_youtube).length;
   const tv = s.tv || {};
   canType = tv.can_type === true;
   $("do-search").hidden = !canType;

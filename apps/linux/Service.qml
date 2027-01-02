@@ -68,6 +68,8 @@ Item {
   readonly property bool tvTypes: tv.can_type === true
   readonly property bool tvYouTube: tv.can_youtube !== false
   readonly property bool tvSearchesYouTube: tv.can_youtube_search === true
+  // Those of the TVs that take a YouTube link: one that takes no video has it in its own app
+  readonly property var youTubeTvs: tvs.filter(function(t) { return t.can_cast_youtube === true || castableTvs.indexOf(t) >= 0 })
   // Those of the TVs that a video can be sent to
   readonly property var castableTvs: tvs.filter(function(t) { return t.can_cast === true })
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);

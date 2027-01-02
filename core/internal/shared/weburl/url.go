@@ -1,6 +1,5 @@
-// Package weburl splits, joins and quotes links by fixed rules (CPython's urllib.parse,
-// which Beam's first versions used), so a link is read, and an error about one is said,
-// the same way everywhere.
+// Package weburl splits, joins and quotes links. Every command must interpret a link
+// and report errors in the same way.
 package weburl
 
 import (
@@ -11,8 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
-// URL is what urllib.parse.urlsplit returns; nil-able parts are pointers in Python
-// (_urlsplit's None), which urljoin tells apart from empty ones.
+// URL keeps absent parts distinct from empty ones because they join differently.
 type URL struct {
 	Scheme, Netloc, Path, Query, Fragment string
 	HasNetloc, HasQuery, HasFragment      bool
@@ -22,8 +20,8 @@ var errInvalidIPv6 = errors.New("Invalid IPv6 URL")
 
 const schemeChars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+-."
 
-// SplitURL is urllib.parse._urlsplit (CPython 3.12 to 3.14), with the same ValueErrors
-// for bad brackets. Its NFKC netloc check is CheckNetloc, for a link that may not be ASCII.
+// SplitURL splits a link and checks its brackets. For non-ASCII hosts, callers must
+// also use CheckNetloc to catch delimiters hidden by normalization.
 func SplitURL(url string) (URL, error) {
 	var u URL
 	url = strings.TrimLeftFunc(url, func(r rune) bool { return r <= ' ' })
@@ -102,7 +100,7 @@ func checkBracketedNetloc(netloc string) error {
 	return nil
 }
 
-// Hostname is SplitResult.hostname: lowercased, without brackets or port; "" for None.
+// Hostname returns the lowercase host without brackets or a port, or "" when absent.
 func (u URL) Hostname() string {
 	hostinfo := u.Netloc[strings.LastIndexByte(u.Netloc, '@')+1:]
 	var host string
@@ -164,7 +162,7 @@ func opt(s string, ok bool) *string {
 	return nil
 }
 
-// Join is urllib.parse.urljoin(base, url).
+// Join resolves a reference against base.
 func Join(base, url string) (string, error) {
 	if base == "" {
 		return url, nil
@@ -247,12 +245,10 @@ func Join(base, url string) (string, error) {
 	return unsplit(scheme, netloc, joined, query, fragment), nil
 }
 
-// Quote is urllib.parse.quote(s) (safe="/"): UTF-8, and everything but letters, digits,
-// _.-~ and / percent-escaped.
+// Quote escapes UTF-8 bytes except ASCII letters, digits and _.-~/.
 func Quote(s string) string { return QuoteSafe(s, "/") }
 
-// QuoteSafe is urllib.parse.quote(s, safe=safe): UTF-8, and everything but letters,
-// digits, _.-~ and the ASCII characters in safe percent-escaped.
+// QuoteSafe escapes UTF-8 bytes except ASCII letters, digits, _.-~ and the ASCII characters in safe.
 func QuoteSafe(s, safe string) string {
 	const hex = "0123456789ABCDEF"
 	var b strings.Builder
@@ -269,8 +265,8 @@ func QuoteSafe(s, safe string) string {
 	return b.String()
 }
 
-// Unquote is urllib.parse.unquote: %XX decoded as UTF-8 (what isn't UTF-8 is U+FFFD), and
-// a % that isn't followed by two hex digits left as it is.
+// Unquote decodes %XX escapes as UTF-8, replacing invalid text with U+FFFD. A percent
+// sign without two hex digits stays as it is.
 func Unquote(s string) string {
 	var out []byte
 	for i := 0; i < len(s); i++ {
@@ -296,14 +292,12 @@ func unhex(c byte) int {
 	return -1
 }
 
-// nfkcDelimiters are the characters that NFKC turns into text with / ? # @ or : in it (Unicode
-// 16, as CPython 3.14's unicodedata has it). Text can't make one otherwise: NFKC decomposes each
-// character by itself, and composes none into ASCII.
+// nfkcDelimiters lists characters that normalize to text containing /, ?, #, @ or : in
+// Unicode 16. Check one character at a time because NFKC never combines two into ASCII.
 const nfkcDelimiters = "\u2047\u2048\u2049\u2100\u2101\u2105\u2106\u2a74\ufe13\ufe16\ufe55\ufe56\ufe5f\ufe6b" +
 	"\uff03\uff0f\uff1a\uff1f\uff20"
 
-// CheckNetloc is urllib.parse._checknetloc, which urlsplit runs and SplitURL leaves out: a
-// host with a character that IDNA's NFKC makes into a URL's delimiter (`x\uff0fy`) is an error.
+// CheckNetloc rejects hosts with characters that turn into URL delimiters under NFKC.
 func CheckNetloc(netloc string) error {
 	if strings.ContainsAny(netloc, nfkcDelimiters) {
 		return errors.New("netloc '" + netloc + "' contains invalid characters under NFKC normalization")

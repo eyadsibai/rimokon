@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -634,6 +633,7 @@ type tv struct {
 	lg        bool     // an LG's DLNA renderer, which answers for the video before after a load (#629)
 	late      bool     // an LG's player that came up while it was looked for: it may not take its first video (#690)
 	wasOn     bool     // a Cast device has said in this queue that its TV is on: one that never does isn't believed about standby
+	stayedOff bool     // it was woken in vain, so it isn't again
 }
 
 // sleeps is a screen that can say whether its TV is off.
@@ -660,7 +660,8 @@ type finder struct {
 	stands   func(ctx context.Context, host string) []string
 	settle   time.Duration                                             // a TV that's just been woken needs a moment more
 	on       func(ctx context.Context, name, host string) device.Power // whether an LG says it's on (nil: not asked)
-	wakeWait time.Duration                                             // maximum time for the LG renderer after a wake (zero: one minute)
+	wakeWait time.Duration                                             // maximum time for the LG renderer after a wake, or for a TV whose own app is to open (zero: one minute)
+	app      func(name, host string) appTV                             // a TV with its own app, as its driver reaches it (nil: not asked)
 }
 
 // searchPort is the UDP port a search goes out from: the casting port, which the firewall
@@ -687,13 +688,17 @@ func newFinder(port func() int, log func(level, line string), debug bool) *finde
 			return &dlnaScreen{p: p, answered: answers, log: log}, nil
 		},
 		cast: func(ctx context.Context, host string) (screen, string, error) {
-			s, err := chromecast.Connect(ctx, host)
+			receiver, err := device.GoogleCast()
 			if err != nil {
 				return nil, "", err
 			}
-			return &castScreen{s: s, log: log, answered: answers}, s.Model, nil
+			s, model, err := receiver.Connect(ctx, host)
+			if err != nil {
+				return nil, "", err
+			}
+			return &castScreen{s: s, log: log, answered: answers}, model, nil
 		},
-		kind: kindOf, known: inSettings, where: settingsTV}
+		kind: kindOf, known: inSettings, where: settingsTV, app: openApp}
 }
 
 // driverConfig is the TV on this line, for its driver.
@@ -902,6 +907,9 @@ func (f *finder) wake(ctx context.Context, t *tv, why error, isOn func() device.
 			return cmp.Or[error](ctx.Err(), errLost)
 		}
 		return nil
+	}
+	if t.stayedOff && !on {
+		return why // it was woken in vain already
 	}
 	if t.late = on; on { // one that's woken gets its moment before the load
 		note("Waiting for the TV's player…")

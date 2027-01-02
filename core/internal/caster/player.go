@@ -127,7 +127,7 @@ func NewPlayer(library Library) func(s *Service, stateDir string) player {
 			prep: &preparer{library: library, positions: positions, runtime: s.dir, port: server.port, kind: kindOf, visit: visit, resolve: ResolveLink, sound: ResolveSound,
 				encoders: &Encoders{Log: func(line string) { s.log.line("INFO", line) }}},
 			queueFile: queueIn(stateDir), now: time.Now, nap: time.Sleep,
-			pace: pace{look: time.Second, command: 15 * time.Second, models: time.Minute},
+			pace: pace{look: time.Second, command: 15 * time.Second, models: time.Minute, apps: 3 * time.Second},
 		})
 	}
 }

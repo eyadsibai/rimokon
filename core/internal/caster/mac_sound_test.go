@@ -379,7 +379,7 @@ func TestStatusSaysThatAMacGivesOnlySilence(t *testing.T) {
 	w.do("play", to, w.film("a.mp4"))
 	w.states("a playing", "b playing")
 	w.group.mu.Lock()
-	w.group.formats[false].sent.Convert = silence // DLNA's
+	w.group.formats[byDLNA].sent.Convert = silence // DLNA's
 	w.group.mu.Unlock()
 	if got := text(w.Status().State.Get("message")); got != mac.onlySilence() {
 		t.Errorf("a broadcast says %q", got)

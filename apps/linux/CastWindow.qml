@@ -169,7 +169,18 @@ FloatingWindow {
   // The TVs picked to play on at once (a broadcast: `rimokon cast play --to`/`--all`); none: the current TV.
   // A broadcast plays one video, from this computer or a link: no queue, folder or library.
   property var castTo: []
-  readonly property var castableTvs: svc ? svc.castableTvs : []
+  readonly property var castableTvs: !svc ? [] : typedYouTube ? svc.youTubeTvs : svc.castableTvs
+  // A YouTube link can go to more TVs than a video can. What's picked follows what's typed: All TVs stays all of them,
+  // and one that can't take it isn't picked any more. One that's gone from the settings stays, for cast to say so.
+  readonly property bool typedYouTube: queryLink === "youtube"
+  onTypedYouTubeChanged: {
+    if (castTo.length === 0) return
+    var ids = function(tvs) { return tvs.map(function(t) { return t.id }) }
+    var before = ids(typedYouTube ? svc.castableTvs : svc.youTubeTvs), now = ids(typedYouTube ? svc.youTubeTvs : svc.castableTvs)
+    if (now.length < 2) castTo = []
+    else if (before.every(function(id) { return castTo.indexOf(id) >= 0 })) castTo = now
+    else castTo = castTo.filter(function(id) { return now.indexOf(id) >= 0 || before.indexOf(id) < 0 })
+  }
   readonly property bool broadcasting: castTo.length > 0 && !fromLibrary
   function castArgs() {
     if (!broadcasting) return []
@@ -524,6 +535,16 @@ FloatingWindow {
               onClicked: win.castTo = win.castableTvs.map(function(t) { return t.id })
             }
             Item { Layout.fillWidth: true }
+          }
+          Text {
+            visible: !win.fromLibrary && win.castTo.length > 1
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            text: strings.t("cast.to.apart")
+            color: win.dim
+            font.family: win.fontFamily
+            font.pixelSize: Style.font.caption
+            wrapMode: Text.Wrap
           }
 
           RowLayout {
@@ -890,12 +911,12 @@ FloatingWindow {
               // Its own YouTube may ask who's watching: only somebody at the TV can choose
               text: modelData.name.replace(/_/g, " ") + " · "
                     + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state)
-                    + (modelData.message && ["error", "skipped", "playing", "paused"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
+                    + (modelData.message && ["error", "skipped", "playing", "paused", "stopped"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
               color: modelData.state === "error" ? win.urgent : win.dim
               font.family: win.fontFamily
               font.pixelSize: Style.font.caption
               wrapMode: Text.Wrap
-              maximumLineCount: 2
+              maximumLineCount: 3
               elide: Text.ElideRight
             }
           }

@@ -36,6 +36,8 @@ struct TVEntry: Identifiable, Hashable {
     let host: String
     let current: Bool
     var controlOnly = false
+    /// It takes no video, but its own YouTube app opens a link that's cast to several TVs
+    var opensYouTube = false
     var title: String { id.replacingOccurrences(of: "_", with: " ").capitalized }
 }
 
@@ -336,7 +338,7 @@ final class Store: ObservableObject {
         tvs = s.list("tvs").map {
             TVEntry(id: $0.str("id").isEmpty ? $0.str("name") : $0.str("id"),
                     kind: $0.str("kind"), host: $0.str("host"), current: $0.bool("current"),
-                    controlOnly: !$0.can("cast"))
+                    controlOnly: !$0.can("cast"), opensYouTube: $0.bool("can_cast_youtube"))
         }
         speakers = s.list("speakers").map(SpeakerEntry.init).filter { !$0.id.isEmpty }
     }

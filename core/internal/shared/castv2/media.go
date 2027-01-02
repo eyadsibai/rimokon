@@ -8,10 +8,8 @@ import (
 	"time"
 )
 
-// MediaStatus is what an app's media namespace last said (MEDIA_STATUS), kept as
-// pychromecast keeps it: each update changes only the fields it carries (a device leaves
-// out what didn't change; a null clears), except the idle reason, which an update without
-// one clears.
+// MediaStatus keeps the latest MEDIA_STATUS. A device may omit fields that have not
+// changed. A null clears a field. A missing idle reason clears it too.
 type MediaStatus struct {
 	HasSession   bool // a media session: SessionID is it
 	SessionID    int
@@ -26,8 +24,7 @@ type MediaStatus struct {
 	Updated      time.Time // when CurrentTime was
 }
 
-// Number is a number the device gave, and whether it wrote it whole (600, not 600.0), as
-// Python keeps an int apart from a float.
+// Number remembers whether the TV sent a whole number (600) or a decimal (600.0).
 type Number struct {
 	Value float64
 	Whole bool
@@ -58,10 +55,8 @@ func set[T any](to *T, p Payload, k string, read func(any) (T, bool)) {
 
 func text(v any) (string, bool) { s, ok := v.(string); return s, ok }
 
-// update takes a MEDIA_STATUS payload: its first status, if it has one. An empty list
-// (the app has no session) changes nothing, as in pychromecast (MediaStatus.update): the
-// session before it stays, so a command after it is sent, and refused by the app, which
-// chromecast.py counts as done.
+// update reads the first status in a MEDIA_STATUS reply. An empty list leaves the last
+// session in place so the app can refuse the next command if that session ended.
 func (s *MediaStatus) update(p Payload) {
 	list, _ := p["status"].([]any)
 	if len(list) == 0 {
@@ -148,8 +143,7 @@ func (c *Conn) MediaCommand(ctx context.Context, transport, command string, extr
 	return c.sessionRequest(ctx, transport, p)
 }
 
-// sessionRequest is mediaRequest naming the app's session too, as pychromecast does on all
-// but GET_STATUS.
+// sessionRequest also names the app session. GET_STATUS alone needs no session.
 func (c *Conn) sessionRequest(ctx context.Context, transport string, p Payload) (Payload, error) {
 	if st := c.Receiver(); st.TransportID == transport && st.SessionID != "" {
 		p["sessionId"] = st.SessionID

@@ -292,7 +292,7 @@ func TestARendererLoadsAVideoItHasPlayedAgainAsARealLG(t *testing.T) {
 	}
 }
 
-// dial is Beam's own WebSocket client on SSAP, over TLS, let in.
+// dial connects the driver's SSAP client over TLS and approves pairing.
 func dial(t *testing.T, s *Sim) *ws.Conn {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -475,9 +475,8 @@ func TestButtonDelay(t *testing.T) {
 	}
 }
 
-// foreground_delay answers an ask for the app on screen late, with the app on screen then;
-// leave_once_seen switches apps once an answer has named the first (once), as a viewer would
-// once Beam has seen it.
+// foreground_delay reports the app that is on screen when the delay ends.
+// leave_once_seen changes apps just after the client sees the first one.
 func TestForegroundDelayAndLeaveOnceSeen(t *testing.T) {
 	simtest.Turn(t)
 	s := tvOn(t)
@@ -576,7 +575,7 @@ func TestCloseDuringADelay(t *testing.T) {
 	}
 }
 
-// A test of Beam would use it like this: from the test's own process, through its methods.
+// Here the test runs the simulator in the same process and calls its methods directly.
 func TestFromGo(t *testing.T) {
 	simtest.Turn(t)
 	s := tvOn(t)
@@ -627,7 +626,7 @@ func TestFromGo(t *testing.T) {
 	}
 }
 
-// What /_sim/set refuses, with nothing changed (where the Python simulator didn't refuse).
+// An invalid /_sim/set request must leave every setting as it was.
 func TestSet_Strict(t *testing.T) {
 	simtest.Turn(t)
 	s := tvOn(t)
@@ -1348,8 +1347,8 @@ func TestAudioWritesRefusedUntilReadyAfterWake(t *testing.T) {
 	}
 }
 
-// #628: an LG in Quick Start+'s Active Standby answers getForegroundAppInfo with no app,
-// which beam status says as "?"; woken, the app it had is on screen again.
+// In Active Standby the TV reports no foreground app. Status shows "?".
+// Waking the TV brings back the last app (#628).
 func TestActiveStandbyHasNoForegroundApp(t *testing.T) {
 	simtest.Turn(t)
 	s := tvOn(t)

@@ -217,8 +217,7 @@ func TestSound_NoSinkAtAll(t *testing.T) {
 }
 
 func TestSound_WhileOffTheConfigSaysWhere(t *testing.T) {
-	// (not in test_screen.py: a planted bug that took the sound to the TV whatever the config
-	// said got through)
+	// With the screen off there is no live route to read. Use the saved choice.
 	h := newHome(t)
 	h.Reset(append(append([]string{}, desktop.OtherTV...), "screen.audio = 'local'")...)
 	status(t, h, "screen:  off", screenStatus{Audio: "local"})

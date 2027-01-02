@@ -36,8 +36,7 @@ func command(args ...string) *exec.Cmd {
 	return cmd
 }
 
-// Its options and its first line are the Python simulator's, which
-// the test harness used to wait for: free ports by default, which the line says.
+// The first line tells the test which CLI and control ports are ready.
 func TestAsThePythonOne(t *testing.T) {
 	cmd := command("--host", "127.0.0.1")
 	out, err := cmd.StdoutPipe()

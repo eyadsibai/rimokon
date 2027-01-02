@@ -23,7 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
-// A Sonos's services beam uses: their control path's name, and their URN.
+// Each Sonos service has its own control path and URN.
 type service struct{ name, urn string }
 
 var (
@@ -32,8 +32,7 @@ var (
 	zoneGroupTopology = service{"ZoneGroupTopology", "urn:schemas-upnp-org:service:ZoneGroupTopology:1"}
 )
 
-// callTimeout is each action's time, from connecting to the reply's end, as sonos.py's
-// (a var for tests).
+// callTimeout covers the whole action from dialing to the end of the reply. Tests can shorten it.
 var callTimeout = 5 * time.Second
 
 const (
@@ -44,10 +43,10 @@ const (
 // arg is one of an action's arguments, in the order sent.
 type arg struct{ name, value string }
 
-// escaper is xml.sax.saxutils.escape's: &, < and >, as sonos.py escaped an argument.
+// escaper quotes &, < and > in SOAP arguments.
 var escaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;")
 
-// envelope is the SOAP request for action, byte for byte as sonos.py built it.
+// envelope builds the SOAP request for action.
 func envelope(svc service, action string, args []arg) []byte {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/" ` +
@@ -63,22 +62,17 @@ func envelope(svc service, action string, args []arg) []byte {
 // dial connects to the speaker (a var, so tests can hold it to loopback).
 var dial speaker.Dial = netdial.Dialer{}.DialContext
 
-// transport sends one action on a connection of its own, to the speaker itself: never
-// through a proxy (a speaker is on the LAN; sonos.py's urllib took HTTP_PROXY, this
-// doesn't), and never anywhere a redirect points: a 3xx is a refusal like any other status
-// that isn't 2xx. What the speaker sends first is kept in seen, for a reply that isn't
-// HTTP: Python's words for one are its first line.
+// transport opens one direct connection per action. The speaker is on the LAN, so bypass proxies and
+// refuse redirects. Save the first line in seen to explain a reply that isn't HTTP.
 func transport(ctx context.Context, seen *speaker.FirstLine) *http.Transport {
 	return speaker.Transport(ctx, dial, seen)
 }
 
-// faultCode is a UPnP fault's error code. \p{Nd} is Python's \d, which sonos.py's pattern
-// uses: any script's digits.
+// faultCode matches a UPnP error code written with decimal digits from any script.
 var faultCode = lazy.Pattern(`<errorCode>(\p{Nd}+)</errorCode>`)
 
-// call does one UPnP action on the speaker, and returns the reply's body as text (the
-// first 64 KiB of it, as sonos.py read it). Its errors are *device.Error values saying
-// what sonos.py said: ErrNoAnswer for no reply, ErrRefused for a status that isn't 2xx.
+// call sends one UPnP action and returns up to 64 KiB of the reply body. No reply gives ErrNoAnswer. A
+// status outside 2xx gives ErrRefused.
 func (s *Speaker) call(ctx context.Context, svc service, action string, args []arg) (string, error) {
 	ctx, cancel := route.WithTimeout(ctx, s.info.Host, callTimeout)
 	defer cancel()
@@ -97,8 +91,8 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 	}
 	req.Header["Content-Type"] = []string{`text/xml; charset="utf-8"`}
 	req.Header["Soapaction"] = []string{fmt.Sprintf(`"%s#%s"`, svc.urn, action)}
-	// urllib words a failure while connecting or sending as "<urlopen error ...>", and one
-	// while waiting for the reply bare: which it was, the trace says
+	// The trace distinguishes a failure while writing from one while waiting for a reply. Only the
+	// first needs a wrapper in the error message.
 	var seen speaker.FirstLine
 	var sent atomic.Bool
 	req = req.WithContext(httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{
@@ -132,18 +126,15 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 	return py.DecodeReplace(body), nil
 }
 
-// noAnswer is sonos.py's "no answer from the Sonos at <host> (<why>)", why made printable:
-// it can quote what the speaker sent (a status line that isn't HTTP).
+// noAnswer filters the reason before displaying it because a malformed status line may contain control
+// characters.
 func (s *Speaker) noAnswer(why string, err error) error {
 	return device.Wrap(device.ErrNoAnswer, fmt.Sprintf("no answer from the Sonos at %s (%s)", s.addr, Printable(why)), err)
 }
 
-// urlopenError is how urllib words a request that got no reply. A failure while
-// connecting or sending is a URLError: "<urlopen error [Errno 111] Connection refused>",
-// "<urlopen error timed out>". One after the request was sent, while waiting for the
-// reply (sent), is http.client's own, bare: "timed out", "Remote end closed connection
-// without response", "[Errno 104] Connection reset by peer"; for a reply that isn't HTTP
-// (BadStatusLine), the line it sent.
+// urlopenError keeps the error text that callers expect. Wrap connection and send failures in
+// "<urlopen error ...>". After a successful send, give the plain reason or the first line of a
+// malformed reply.
 func urlopenError(err error, seen *speaker.FirstLine, sent bool) string {
 	why := ""
 	if s, ok := py.OSError(err); ok {
@@ -155,7 +146,7 @@ func urlopenError(err error, seen *speaker.FirstLine, sent bool) string {
 	line := seen.Line()
 	switch {
 	case strings.HasPrefix(msg, "malformed HTTP") && line != "":
-		return line // HTTP/1.1 abc OK too: Python says the line, whatever it starts with
+		return line // Even a malformed status code should show the whole line.
 	case why == "" && line != "" && !strings.HasPrefix(line, "HTTP/"):
 		return line // a reply before the request was read, which Go words its own way
 	case why == "":
@@ -167,7 +158,7 @@ func urlopenError(err error, seen *speaker.FirstLine, sent bool) string {
 	return "<urlopen error " + why + ">"
 }
 
-// oserror is the OSError text Python gives a reply that breaks off ("timed out").
+// oserror gives the system error for an interrupted reply.
 func oserror(err error) string {
 	if s, ok := py.OSError(err); ok {
 		return s
@@ -175,9 +166,8 @@ func oserror(err error) string {
 	return err.Error()
 }
 
-// Printable is text without what Python's str.isprintable() refuses: control characters
-// (a terminal's escapes among them), and separators other than a space. What a speaker
-// says, or what its broken reply made Go say, is printed to a terminal.
+// Printable removes control characters, including terminal escapes, and separators other than a space.
+// The terminal may show both the speaker's text and errors that quote it.
 func Printable(s string) string {
 	return strings.Map(func(r rune) rune {
 		if unicode.IsPrint(r) {
@@ -187,7 +177,7 @@ func Printable(s string) string {
 	}, s)
 }
 
-// field is the text of the reply's first <tag>, made printable: sonos.py's field().
+// field returns printable text from the first matching tag.
 func field(xml, tag string) (string, error) {
 	m := tagPattern(tag).FindStringSubmatch(xml)
 	if m == nil {
@@ -196,8 +186,8 @@ func field(xml, tag string) (string, error) {
 	return Printable(m[1]), nil
 }
 
-// number is the reply's first <tag> as a whole number: digits (any script's, as Python's
-// int() reads them), with whitespace around them.
+// number reads the first matching element as an integer. Allow surrounding whitespace and decimal
+// digits from any script.
 func number(xml, tag string) (int, error) {
 	m := tagPattern(tag).FindStringSubmatch(xml)
 	if m == nil {
@@ -210,10 +200,8 @@ func number(xml, tag string) (int, error) {
 	return n, nil
 }
 
-// digits is s as a number when it's one or more decimal digits of any script; false for
-// anything else. Python's int() takes more: a number past what an int holds (no speaker
-// says one), and a digit that isn't a decimal one (², which sonos.py's isdigit() let
-// through to int(), and a traceback); both are a reply without the value here.
+// digits accepts decimal digits from any script. Treat overflow and nondecimal characters such as ² as
+// a missing value.
 func digits(s string) (int, bool) {
 	if s == "" {
 		return 0, false
@@ -233,7 +221,7 @@ func noField(tag string) error {
 	return device.Errorf(device.ErrBadReply, "the speaker's reply had no "+tag)
 }
 
-// tagPattern is <tag>([^<]*)</tag>, the flat element sonos.py looked for.
+// tagPattern matches a flat element whose contents contain no less-than sign.
 func tagPattern(tag string) *regexp.Regexp {
 	return regexp.MustCompile("<" + regexp.QuoteMeta(tag) + ">([^<]*)</" + regexp.QuoteMeta(tag) + ">")
 }

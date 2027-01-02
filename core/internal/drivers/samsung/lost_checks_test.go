@@ -1,6 +1,6 @@
 package samsung
 
-// What only the Python samsungtv's unit tests checked, kept when it went (#98, part 5).
+// Regression checks for pairing and the remote (#98).
 
 import (
 	"bytes"

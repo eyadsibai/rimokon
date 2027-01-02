@@ -34,8 +34,8 @@ func TestLines(t *testing.T) {
 	logLine(t, h, `INFO \[\d+\] scene: exit 0 in \S+`)
 }
 
-// Words are split at spaces and tabs, not at a carriage return; with a quote in the line, as a
-// shell would (Python's shlex)
+// Spaces and tabs separate words. A carriage return stays in the word.
+// A line with quotes uses shell quoting rules.
 func TestWords(t *testing.T) {
 	h := newHome(t)
 	scene(t, h, "plain", "cast pause\r\ncast x\tz\\ w\n")
@@ -257,10 +257,8 @@ func TestStopped(t *testing.T) {
 
 }
 
-// A scene that runs itself, or scenes that run each other, are said before anything runs,
-// exit 1, as is a scene run inside a scene it's already in (BEAM_SCENES: the scene file
-// changed meanwhile), instead of running ever more copies of beam until the computer runs
-// out. (The bash beam ran them in one process until bash crashed.)
+// Reject cycles before starting any command. Check the active scenes again when
+// the file changes during a run, so a cycle cannot start an endless chain of processes.
 func TestARunThatGoesRound(t *testing.T) {
 	h := newHome(t)
 	r := scene(t, h, "r", "cast pause\nr\ncast next\n")
@@ -317,9 +315,8 @@ func TestAWideSceneIsReadOnce(t *testing.T) {
 	wantRan(t, h)
 }
 
-// BEAM_SCENE_TV, which the Go beam gives a scene's line with BEAM_TV, counts only with it: in
-// the environment of a command of one's own it's nothing (it would make devmode renew every
-// LG TV's, whatever -t says)
+// Ignore the scene target when the matching TV setting is missing.
+// A stray variable must never renew developer mode on every LG TV.
 func TestASceneTVOfOnesOwn(t *testing.T) {
 	h := newHome(t)
 	h.ConfigTOML("default = 'lg1'\n[tv.lg1]\nkind = 'lg'\nhost = '127.0.0.13'\n[tv.lg2]\nkind = 'lg'\nhost = '127.0.0.14'\n")

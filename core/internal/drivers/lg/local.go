@@ -64,8 +64,7 @@ func (c tvConf) wake(ctx context.Context) (string, error) {
 // expires unless ResetDevModeSession.dev is called with the TV's token now and then. That
 // call goes to LG's servers, so the weekly timer renews it even when the TV is off.
 
-// devmodeURL is LG's server for the session; LGTV_DEVMODE_URL points the calls at a
-// stand-in (the tests' LG simulator), as the Python lgtv did.
+// devmodeURL points to LG's session server. Tests redirect these calls to the simulator.
 func devmodeURL() string {
 	if u := os.Getenv("LGTV_DEVMODE_URL"); u != "" {
 		return strings.TrimRight(u, "/")
@@ -393,10 +392,8 @@ func (s *devmodeSSH) readToken() (string, error) {
 	return tok, nil
 }
 
-// DevMode is beam devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]: keep LG
-// Developer Mode's 1000-hour session alive (for sideloaded apps such as Moonlight), or
-// open webOS Dev Manager. Renewal talks to LG's server; fetch and install use the TV's
-// Developer Mode SSH connection. What it says goes to out; its errors are lgtv's words.
+// DevMode renews LG's 1000-hour Developer Mode session for sideloaded apps or opens webOS Dev Manager.
+// Renewal uses LG's server. Fetch and install use the TV's SSH connection.
 func (d *Driver) DevMode(ctx context.Context, args []string, out io.Writer) error {
 	c := d.conf
 	quiet := false

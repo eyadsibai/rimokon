@@ -17,7 +17,7 @@ import (
 )
 
 func TestCheckHost(t *testing.T) {
-	// as Python's ipaddress writes an address, and check_host's rule for a name
+	// Normalize IP addresses and check plain host names.
 	for in, want := range map[string]string{"192.0.2.1": "192.0.2.1", "FE80::1": "fe80::1", "fe80::1%eth0": "fe80::1%eth0",
 		"2001:db8:0:0:1:0:0:1": "2001:db8::1:0:0:1", "1:2:3:4:5:6:0:8": "1:2:3:4:5:6:0:8", "::ffff:192.0.2.1": "::ffff:192.0.2.1",
 		"den.local": "den.local", "01.2.3.4": "01.2.3.4", "a-b.": "a-b.", strings.Repeat("x", 253): strings.Repeat("x", 253)} {
@@ -66,8 +66,7 @@ func TestWhyAndTimedOut(t *testing.T) {
 			t.Errorf("%v isn't a timeout", err)
 		}
 	}
-	// a name that doesn't resolve isn't one, even when the resolver timed out: Python's
-	// gaierror isn't a TimeoutError
+	// A failed name lookup stays a lookup error even if the resolver timed out.
 	if dns := (&net.DNSError{IsTimeout: true}); TimedOut(dns) {
 		t.Error("a failed lookup is a timeout")
 	}

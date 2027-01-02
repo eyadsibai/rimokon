@@ -1,8 +1,7 @@
 //go:build linux || darwin
 
 // Package dlna is a generic MediaRenderer for testing casting and broadcasts.
-// It serves the SSDP, description and SOAP interfaces of tests/sim/dlna_sim.py.
-// Test-only: nothing shipped uses it.
+// It serves SSDP discovery, the device description and SOAP commands.
 package dlna
 
 import (
@@ -87,9 +86,8 @@ type Sim struct {
 	refuses                         string                  // the type it refuses, though it says it plays it (Refuses)
 }
 
-// Start binds all of the renderer's ports before returning. SSDP is exclusive
-// on the renderer's address, as it was with the old Python fixture; HTTP takes
-// a free port. No multicast is joined, and the address must be loopback.
+// Start binds all ports before returning. The renderer needs exclusive use of its
+// SSDP port. HTTP uses a free port. The renderer listens on loopback only.
 func Start(opts Options) (*Sim, error) {
 	if opts.Name == "" && !opts.NameSet {
 		opts.Name = defaultName
@@ -158,8 +156,8 @@ func (s *Sim) State() State {
 	return State{Name: s.name, Power: s.power, Volume: s.volume, Muted: s.muted, PlayerState: s.player.State()}
 }
 
-// Set changes the renderer as /_sim/set would. Like the previous Renderer,
-// unknown control keys and invalid power changes are ignored.
+// Set applies the same changes as /_sim/set. It ignores unknown keys
+// and invalid power settings.
 func (s *Sim) Set(changes map[string]any) error {
 	o, err := simkit.Changes(changes)
 	if err != nil {
@@ -232,8 +230,7 @@ var (
 	relTime      = lazy.Pattern(`<RelTime>[^<]*</RelTime>`)
 )
 
-// Do applies an AVTransport action as on the TV's own remote. It works like
-// the previous renderer's in-process AVTransport.soap.
+// Do applies an AVTransport command as if it came from the TV's own remote.
 func (s *Sim) Do(action, body string) (int, string) {
 	if action == "Stop" {
 		s.mu.Lock()
@@ -358,8 +355,7 @@ func volume(text string) (int, bool) {
 	return n, true
 }
 
-// decimalValue accepts Unicode decimal digits, as Python's int does. The
-// Unicode Digit ranges divide into consecutive groups of ten decimal values.
+// decimalValue reads decimal digits in any script. Each group of ten starts at zero.
 func decimalValue(r rune) (int, bool) {
 	if r >= '0' && r <= '9' {
 		return int(r - '0'), true
@@ -414,7 +410,7 @@ func (s *Sim) renderingControl(action, body string) (int, string) {
 	return 200, simkit.Response(simkit.RenderingControl, action, out)
 }
 
-// reply matches http.server's content type and length (no charset is added).
+// reply sends the content type as supplied and counts the body in bytes.
 func reply(w http.ResponseWriter, status int, ctype, body string) {
 	w.Header().Set("Content-Type", ctype)
 	w.Header().Set("Content-Length", strconv.Itoa(len(body)))

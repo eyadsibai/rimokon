@@ -30,7 +30,8 @@ type Route struct {
 	Handle  func(w http.ResponseWriter, r *http.Request, part string)
 }
 
-// Routes is a server's routes. What none of them serves is answered as aiohttp does.
+// Routes maps methods and paths to handlers. A known path with the wrong method
+// gets 405 and an Allow header. An unknown path gets 404.
 type Routes []Route
 
 func (rs Routes) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +91,7 @@ func ReplyJSON(w http.ResponseWriter, status int, v any) {
 	Reply(w, status, "application/json", JSON(v))
 }
 
-// Error answers with a status alone, in aiohttp's words ("404: Not Found").
+// Error writes the status and its text, for example "404: Not Found".
 func Error(w http.ResponseWriter, status int) {
 	Reply(w, status, "text/plain", fmt.Sprintf("%d: %s", status, http.StatusText(status)))
 }
@@ -189,8 +190,7 @@ func (s *Server) Serve(l net.Listener, cert *tls.Certificate, routes Routes) {
 	s.ServeHandler(l, cert, routes)
 }
 
-// ServeHandler is Serve for a simulator that answers every path itself: one whose Python
-// server wasn't aiohttp, and said other things for what it doesn't serve.
+// ServeHandler lets a simulator handle every path, including its own error replies.
 func (s *Server) ServeHandler(l net.Listener, cert *tls.Certificate, h http.Handler) {
 	s.mu.Lock()
 	s.listeners = append(s.listeners, l)

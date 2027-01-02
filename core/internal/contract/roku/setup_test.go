@@ -126,7 +126,7 @@ func TestRemoteRokuOnlyTheSelectedAddress(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(status, `"can_cast":false`) || !strings.Contains(status, `"via":"routed"`) {
 		t.Fatalf("remote Roku status %d %s", r.Code, r.Err)
 	}
-	if strings.Contains(status, `"can_cast":true`) {
+	if strings.Contains(status, `"can_cast":true`) || strings.Contains(status, "can_cast_youtube") {
 		t.Fatal("offered casting to a control-only device")
 	}
 }

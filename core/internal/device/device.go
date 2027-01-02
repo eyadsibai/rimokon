@@ -590,6 +590,11 @@ type YouTubeApp interface {
 	Close() error
 }
 
+// YouTubeSeeker is a YouTubeApp that takes its video to another time, and returns once it is there.
+type YouTubeSeeker interface {
+	Seek(ctx context.Context, to time.Duration) error
+}
+
 // AwaitOner is a Driver that, before a session, turns on a TV that is off and waits for
 // it to wake (saying so with say first). Its errors are said as they are; ctx's end
 // stops the wait.
