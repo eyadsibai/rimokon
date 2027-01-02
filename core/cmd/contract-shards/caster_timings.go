@@ -214,6 +214,7 @@ var casterTimings = []casterTiming{
 	{"TestMusicRefusesMissingOrVideoStream", 1, 1},
 	{"TestMusicThatADLNATVRefuses", 3, 3},
 	{"TestMusicThatAnLGRefuses", 9, 15},
+	{"TestNamesWithControlCharacters", 5, 5},
 	{"TestNextWithAMessageOverTheLastFilm", 7, 7},
 	{"TestOggVideoStillPlays", 2, 2},
 	{"TestPauseClockShiftObservation", 1, 1},
