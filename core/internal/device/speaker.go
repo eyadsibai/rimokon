@@ -1,11 +1,13 @@
 package device
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"net/netip"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A speaker isn't a TV: it has a volume and a mute, and says what it plays, and that's all
@@ -119,8 +121,10 @@ type SpeakerKind struct {
 	// without asking the speaker.
 	ListsModes, SaysMode, SetsMode bool
 	ValidMode                      func(name string) bool
-	// Groups: its driver is a SpeakerGrouper. Casts: it's a SpeakerCaster.
-	Groups, Casts bool
+	// Groups: its driver is a SpeakerGrouper.
+	Groups bool
+	// Casts is what a cast gives these speakers as it is: nil when their driver is no SpeakerCaster.
+	Casts *SpeakerFormats
 	// NativeDB marks receivers whose master level is not a percentage.
 	NativeDB bool
 	New      SpeakerFactory
@@ -174,6 +178,30 @@ func HasSpeaker(kind string) bool {
 
 // SpeakerKinds are the kinds of speaker that have a driver, sorted.
 func SpeakerKinds() []string { return speakers.kinds() }
+
+// SpeakerBrands are the kinds that this is true of, for a sentence: "HEOS and Sonos".
+func SpeakerBrands(is func(SpeakerKind) bool) string {
+	var names []string
+	for _, kind := range SpeakerKinds() {
+		if k := AboutSpeaker(kind); is(k) {
+			names = append(names, cmp.Or(k.Brand, kind))
+		}
+	}
+	return textfmt.And(names)
+}
+
+// SpeakerOf is the speaker on this line of the settings: false when it has no address.
+func SpeakerOf(line *config.Dict) (SpeakerConfig, bool) {
+	if line == nil || line.Value("host") == "" {
+		return SpeakerConfig{}, false
+	}
+	c := SpeakerConfig{Name: line.Value("name"), Kind: cmp.Or(line.Value("kind"), config.DefaultSpeakerKind), Host: line.Value("host"),
+		Fields: map[string]string{}, Given: line.ByAddress()}
+	for _, k := range line.Keys() {
+		c.Fields[k] = line.Value(k)
+	}
+	return c, true
+}
 
 // OpenSpeaker is the speaker as set up: an Error of kind ErrCantDo when its kind has no
 // driver, or the driver's own error.

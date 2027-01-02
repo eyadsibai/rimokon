@@ -29,6 +29,13 @@ type SpeakerCaster interface {
 	Given(ctx context.Context) (string, error)
 }
 
+// SpeakerFormats are the sound files that speakers of a kind play as they are. Any other sound is converted for them.
+type SpeakerFormats struct {
+	Types    []string // as they're called over HTTP
+	Rate     int      // the most samples in a second
+	Channels int      // and the most channels
+}
+
 // Sound is something to play, at an address that the speakers fetch it from.
 type Sound struct {
 	URL, Title, MIME string

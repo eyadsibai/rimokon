@@ -29,20 +29,8 @@ import (
 // knownKind says whether a TV's kind is one that Rimokon drives. No kind is: an LG is looked for.
 func knownKind(kind string) bool { return kind == "" || device.Has(kind) }
 
-// speakerOf is the speaker a command goes to: the one resolved, when
-// it has an address. Its kind is sonos when the settings name none (the bash beam's
-// ${BEAM_SPEAKER_KIND:-sonos}).
-func speakerOf(spk *config.Dict) (device.SpeakerConfig, bool) {
-	if spk == nil || spk.Value("host") == "" {
-		return device.SpeakerConfig{}, false
-	}
-	c := device.SpeakerConfig{Name: spk.Value("name"), Kind: or(spk.Value("kind"), config.DefaultSpeakerKind), Host: spk.Value("host"),
-		Fields: map[string]string{}, Given: spk.ByAddress()}
-	for _, k := range spk.Keys() {
-		c.Fields[k] = spk.Value(k)
-	}
-	return c, true
-}
+// speakerOf is the speaker a command goes to: the one resolved, when it has an address.
+func speakerOf(spk *config.Dict) (device.SpeakerConfig, bool) { return device.SpeakerOf(spk) }
 
 // speakerCommand is one command for one speaker.
 type speakerCommand struct {

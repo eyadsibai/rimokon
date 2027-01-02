@@ -25,6 +25,10 @@ const (
 	follows     = "x-rincon:" // and the uid of the room that leads
 )
 
+// formats is from https://docs.sonos.com/docs/supported-audio-formats, which has no more than two channels in it.
+var formats = device.SpeakerFormats{Rate: 48000, Channels: 2,
+	Types: []string{"audio/mpeg", "audio/mp4", "audio/aac", "audio/flac", "application/ogg", "audio/wma", "audio/x-ms-wma"}}
+
 // tell has this room, which leads its group, do something.
 func (s *Speaker) tell(ctx context.Context, action string, args ...arg) error {
 	_, err := s.call(ctx, avTransport, action, append([]arg{{"InstanceID", "0"}}, args...))

@@ -53,18 +53,9 @@ func groupWith(cfg device.SpeakerConfig, args []string, settings *config.Dict) (
 	return other, nil
 }
 
-// groupedKinds are the kinds that have groups, as in "HEOS and Sonos".
+// groupedKinds are the kinds that have groups.
 func groupedKinds() string {
-	var names []string
-	for _, kind := range device.SpeakerKinds() {
-		if k := device.AboutSpeaker(kind); k.Groups {
-			names = append(names, or(k.Brand, kind))
-		}
-	}
-	if last := len(names) - 1; last > 0 {
-		return strings.Join(names[:last], ", ") + " and " + names[last]
-	}
-	return strings.Join(names, "")
+	return device.SpeakerBrands(func(k device.SpeakerKind) bool { return k.Groups })
 }
 
 // groupMates are the other speakers set up that this one could play along with: those of its kind, when that
