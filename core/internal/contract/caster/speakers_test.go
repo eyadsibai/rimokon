@@ -183,8 +183,8 @@ func (r *castRooms) whole(name string, bytes int64) sonos.Fetch {
 // A home with one speaker, and no TV.
 func TestSpeakersOne(t *testing.T) {
 	r := newCastRooms(t, "kitchen")
-	size := int64(5000 * len("song.mp3 "))
-	r.beamCast("--speakers", "kitchen", r.song("song.mp3")).Want(0, "", "")
+	song, size := r.song("song.mp3"), int64(5000*len("song.mp3 "))
+	r.beamCast("--speakers", "kitchen", song).Want(0, "", "")
 	st := r.playing(nil)
 	mediaEqual(t, []any{st["speakers"], st["via"], st["mode"], st["duration"], st["tv"], st["message"]},
 		[]any{[]any{"kitchen"}, "speakers", "direct", 600, nil, ""})
@@ -215,6 +215,10 @@ func TestSpeakersOne(t *testing.T) {
 	r.beamCast("stop").Want(0, "", "")
 	mediaEqual(t, r.status()["state"], "stopped")
 	r.tells("kitchen", "pause", "play", "seek 0:05:00", "stop") // and never its volume, or its group
+
+	r.beamCast("--speakers", "kitchen", "--at", "1:00", song).Want(0, "", "") // and not where it was stopped
+	r.until(object{"state": "playing", "position": func(v any) bool { return inRange(v, 60, 90) }})
+	r.tells("kitchen", "have song.mp3", "play", "seek 0:01:00")
 }
 
 func TestSpeakersSeveral(t *testing.T) {
