@@ -4,8 +4,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 )
 
 func TestLinuxAppWorkflowRunsNativeTests(t *testing.T) {
@@ -18,12 +21,13 @@ func TestLinuxAppWorkflowRunsNativeTests(t *testing.T) {
 		`needs: plan`,
 		`if: ${{ !cancelled() && needs.plan.outputs.code != 'false' }}`,
 		`container: archlinux:latest`,
-		`pacman -Syu --noconfirm --needed quickshell qt6-declarative go nodejs jq git ttf-dejavu`,
+		`pacman -Syu --noconfirm --needed quickshell qt6-declarative qt6-websockets go nodejs jq git ttf-dejavu`,
 		`CGO_ENABLED=0 go build -trimpath -o ../.local/bin/beam ./cmd/rimokon`,
 		`RIMOKON_BIN: ${{ github.workspace }}/.local/bin/beam`,
 		`RIMOKON_CONTRACT_STRICT: "1"`,
 		`RIMOKON_LINUX_APP_QS_REQUIRED: "1"`,
 		`go test -count=1 -v ./internal/contract/linuxapp ./internal/contract/plugin`,
+		"RIMOKON_LINUX_APP_ON: qt\n        run: go test -count=1 -v -run '^(TestTheHostsTypesDoTheSame|",
 	} {
 		if !strings.Contains(job, want) {
 			t.Errorf("Linux app job is missing %q", want)
@@ -33,10 +37,26 @@ func TestLinuxAppWorkflowRunsNativeTests(t *testing.T) {
 		t.Error("Linux app job must report the native suite result")
 	}
 	checks := nativeJob(t, string(data), "checks")
-	for _, want := range []string{`apps/linux/*.qml apps/linux/Rimokon/*.qml`, `apps/linux/i18n/*.json`} {
+	for _, want := range []string{`$(find apps/linux -name '*.qml')`, `apps/linux/i18n/*.json`} {
 		if !strings.Contains(checks, want) {
 			t.Errorf("QML syntax check does not include %q", want)
 		}
+	}
+}
+
+// The windows are tested without Quickshell where there's none, with the packages that the program tells people to
+// install there, and no other: a module that the hint forgets fails these tests (#162).
+func TestTheWindowsAreTestedOnUbuntusOwnQt(t *testing.T) {
+	_, step := beforeAndStep(t, nativeJob(t, ciPlanRead(t, ".github/workflows/ci.yml"), "contract-go"), "RIMOKON_LINUX_APP_ON=qt")
+	ciWorkflowContains(t, "the app's tests on plain Qt", step, "if: matrix.shard == 'other'", "RIMOKON_CONTRACT_STRICT=1",
+		"go -C core test -count=1 -v -timeout 14m ./internal/contract/linuxapp\n",
+		".github/apt-install.sh --no-install-recommends qml6-module-qttest\n")
+	_, packages, _ := strings.Cut(step, ".github/apt-install.sh --no-install-recommends ")
+	packages, _, _ = strings.Cut(packages, "#")
+	got := strings.Fields(strings.ReplaceAll(packages, "\\\n", " "))
+	_, hint, _ := strings.Cut(installhint.Qt.Debian, "apt install ")
+	if want := strings.Fields(hint); len(want) == 0 || !slices.Equal(got, want) {
+		t.Errorf("CI installs %q, and the program says %q", got, want)
 	}
 }
 

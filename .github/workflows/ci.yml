@@ -114,7 +114,7 @@ jobs:
       - name: QML syntax and plugin manifest
         run: |
           .github/apt-install.sh qt6-declarative-dev-tools
-          for f in .config/omarchy/plugins/*/*.qml apps/linux/*.qml apps/linux/Rimokon/*.qml; do
+          for f in .config/omarchy/plugins/*/*.qml $(find apps/linux -name '*.qml'); do
             /usr/lib/qt6/bin/qmlformat "$f" >/dev/null || { echo "::error file=$f::QML doesn't parse"; exit 1; }
           done
           jq -e '.id and .entryPoints' .config/omarchy/plugins/*/manifest.json >/dev/null
@@ -278,6 +278,20 @@ jobs:
           RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/beam" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
             go run ./cmd/contract-shards linux run normal "${{ matrix.shard }}"
 
+      # The Linux windows without Quickshell, on the oldest Qt that they run on, 6.4. The packages are those that
+      # the program names to who lacks them (installhint.QtHint).
+      - name: The Linux windows on Ubuntu's own Qt
+        if: matrix.shard == 'other'
+        timeout-minutes: 15
+        run: |
+          .github/apt-install.sh --no-install-recommends qml-qt6 qml6-module-qtquick qml6-module-qtquick-window \
+            qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates \
+            qml6-module-qtqml-workerscript qml6-module-qtwebsockets qt6-wayland
+          # Only the tests need this one: they press keys with it
+          .github/apt-install.sh --no-install-recommends qml6-module-qttest
+          RIMOKON_BIN="$GITHUB_WORKSPACE/.local/bin/beam" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
+            RIMOKON_LINUX_APP_ON=qt go -C core test -count=1 -v -timeout 14m ./internal/contract/linuxapp
+
       # An upgrade as a person does it, with the last release's own program, which contract/upgrade
       # skips without. In one shard only, after its contracts.
       # Its tests mostly wait, so more of them run at once than CPUs.
@@ -427,7 +441,8 @@ jobs:
 
   # The remote app (apps/linux), loaded by Quickshell on Arch, where it's packaged: offscreen
   # (no display), with a stand-in beam and cast that answer with canned lines, so it reaches
-  # no device. Then qmllint against Quickshell's own types, and the plugin's checks.
+  # no device. Then qmllint against Quickshell's own types, and against the ones that stand in for them
+  # where there's only Qt (apps/linux/plain), and the plugin's checks.
   linux-app:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.code != 'false' }}
@@ -436,7 +451,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Quickshell and Go
-        run: pacman -Syu --noconfirm --needed quickshell qt6-declarative go nodejs jq git ttf-dejavu
+        run: pacman -Syu --noconfirm --needed quickshell qt6-declarative qt6-websockets go nodejs jq git ttf-dejavu
       - uses: actions/checkout@v4
       - name: Build beam, as the releases are
         working-directory: core
@@ -452,6 +467,14 @@ jobs:
           RIMOKON_CONTRACT_STRICT: "1"
           RIMOKON_LINUX_APP_QS_REQUIRED: "1"
         run: go test -count=1 -v ./internal/contract/linuxapp ./internal/contract/plugin
+      # Without Quickshell too, on the newest Qt. All of the app's tests run so on Ubuntu (contract-go)
+      - name: The types that the windows use are the same on plain Qt
+        working-directory: core
+        env:
+          RIMOKON_BIN: ${{ github.workspace }}/.local/bin/beam
+          RIMOKON_CONTRACT_STRICT: "1"
+          RIMOKON_LINUX_APP_ON: qt
+        run: go test -count=1 -v -run '^(TestTheHostsTypesDoTheSame|TestTheHostsPassOnWhatIsAsked|TestSmokeRemoteThenCaster|TestPaletteWindow)$' ./internal/contract/linuxapp
 
   # The Go core (core/): format, vet, tests, and a build for every platform Beam ships on.
   # Release binaries are a later step; this only checks they build.
