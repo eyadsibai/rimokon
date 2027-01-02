@@ -57,6 +57,9 @@ struct CastState {
         return remote.isEmpty || tv == remote ? "" : tv
     }
 
+    /// Whether it stays on the remote's TV: nothing live can be moved to another one
+    func stays(on remote: String) -> Bool { active && live && elsewhere(remote).isEmpty }
+
     /// How it is, in the remote of one TV: "Casting on Den · Paused · 2 of 3 · subtitles"
     func line(on remote: String) -> String {
         let other = Self.label(elsewhere(remote)), line = says("")

@@ -4,6 +4,7 @@ package linuxapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -107,4 +108,28 @@ func TestTheRemoteSaysWhereACastWent(t *testing.T) {
 			s.quit()
 		})
 	}
+}
+
+// A live stream stays where it is: `rimokon move` refuses it, so the remote of its TV offers no other one. What plays
+// on another TV takes nothing away here.
+func TestTheRemoteOffersNoMoveOfALiveStream(t *testing.T) {
+	t.Parallel()
+	const move = "Go on watching on another TV"
+	s := controlsOn(t, replaceOne(t, fakeStatus, `"host":"127.250.250.250"}]`, `"host":"127.250.250.250"},{"id":"guest_room","kind":"lg","can_cast":true}]`))
+	for _, c := range []struct {
+		title, on string
+		moves     bool
+	}{
+		{"film.mkv", `"tv":"living_room"`, true},
+		{"A radio station", `"tv":"living_room","live":true`, false},
+		{"Another film", `"tv":"living_room"`, true},
+		{"This computer's sound", `"tv":"living_room","live":true,"stop_only":true,"bluetooth":{"name":"living_room"}`, false},
+		{"A station in the guest room", `"tv":"guest_room","live":true`, true},
+	} {
+		s.says("cast", fmt.Sprintf(`{"state":"playing",%s,"title":%q,"queue":[{"title":%q}],"index":0,"position":3,"duration":0}`, c.on, c.title, c.title))
+		s.sees("remote", fmt.Sprintf("%s, which moves: %v", c.title, c.moves), func(l looked) bool {
+			return strings.Contains(strings.Join(l.Texts, "\n"), c.title) && slices.Contains(l.Tips, move) == c.moves
+		})
+	}
+	s.quit()
 }

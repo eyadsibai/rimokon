@@ -70,6 +70,9 @@ check(refused.line(on: "den"), "Casting on Tv1 · The TV didn't take the jump to
 check(preparing.line(on: "den"), "Casting on Tv1 · Getting ready…", "on its way to another TV")
 check(failed.line(on: "den"), "Tv1 · can't read broken.mp4: broken: Invalid data found", "failed on another TV")
 check(radio.line(on: "den"), "Casting on Tv1 · Live", "a radio station on another TV")
+check(radio.stays(on: "tv1"), true, "a radio station can't be moved from its TV")
+check(radio.stays(on: "den"), false, "it keeps nothing on another one")
+check(refused.stays(on: "tv1"), false, "a video can be moved")
 
 // On speakers, which are never the remote's TV
 let rooms = states[6]

@@ -188,8 +188,8 @@ Item {
          track.jumpWaits ? strings.t("service.on.jumpWaits").arg(timeText(trackAt))
            : trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
   // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen,
-  // nor what is only ever stopped
-  readonly property bool movable: !speakerMode && (castsHere ? !(track && track.stopOnly) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
+  // nor a live stream, such as this computer's sound
+  readonly property bool movable: !speakerMode && (castsHere ? !(casting && casting.live) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
   // The buttons show at once what was pressed; the next status says how it is
   function playPause() {
     var on = track, waits = busy
