@@ -128,6 +128,8 @@ type Options struct {
 	// Opens is how long an app told to open over SSAP, running already or not, takes to be the one on screen,
 	// counted from the answer. RealOpens is a real LG's.
 	Opens time.Duration
+	// SaysPlaying has it say what the app on screen plays (media.go), as webOS 7 and later do.
+	SaysPlaying bool
 	// Gate, when there is one, stands before the ports a client uses (all but the control port).
 	Gate *simkit.Gate
 }
@@ -298,7 +300,8 @@ type State struct {
 	Toasts        []string  `json:"toasts"`
 	Alerts        []Alert   `json:"alerts,omitempty"` // alerts still visible
 	Launches      []Launch  `json:"launches"`
-	Media         []string  `json:"media"` // "play", "pause", ...
+	Media         []string  `json:"media"`             // "play", "pause", ...
+	Playing       *Playing  `json:"playing,omitempty"` // what the app on screen plays (media.go), nil for nothing
 	Paired        int       `json:"paired"`
 	Prompts       int       `json:"prompts"`
 	Registrations int       `json:"registrations"`
@@ -435,6 +438,8 @@ type settings struct {
 	ignoreSoundShareClose bool
 	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
 	dialStopRace          bool      // YouTube exits just before the next DIAL DELETE
+	mediaDelay            Seconds   // how long an app takes for play or pause, after the TV's answer
+	mediaIgnored          bool      // and it never does them
 }
 
 type capture struct{ path, image string }
@@ -821,6 +826,7 @@ func (s *Sim) stateJSON() any {
 func (s *Sim) clear() {
 	s.st.Keys, s.st.Pointer, s.st.Toasts = []string{}, []Pointer{}, []string{}
 	s.st.Launches, s.st.Media = []Launch{}, []string{}
+	s.st.Playing, s.more.mediaDelay, s.more.mediaIgnored = nil, 0, false
 	s.lastUnanswered = ""
 	s.st.Shots, s.st.Fetches, s.st.Stalled = 0, 0, 0
 	clear(s.running)
@@ -856,8 +862,8 @@ func checkPairing(v string) error {
 // unknown, none. It takes State's volume, muted, app, keyboard, text, pairing, sound_output and
 // inputs ({"HDMI_1": {"connected": true}}); a volume or mute that changes is told to
 // subscribers as one set over SSAP is, as a change on the TV's own remote would be. And:
-//   - "power": "off" turns it off and "on" wakes it; "Active", "Screen Off" or "Active Standby"
-//     is a state it reports while it answers;
+//   - "power": "off" turns it off and "on" wakes it; "Active", "Screen Off", "Screen Saver" or
+//     "Active Standby" is a state it reports while it answers;
 //   - "quick_start": true: off (ssap://system/turnOff) leaves it answering, in "Active Standby";
 //   - "screenshot": [r, g, b] is the screen, a JPEG of that colour; "<base64>", a JPEG or PNG of
 //     your own;
@@ -885,6 +891,9 @@ func checkPairing(v string) error {
 //   - "dial_errors": N: the next N DIAL requests answer 503; "dial_garbled": N: they get a reply
 //     that isn't HTTP; "standby_dial": false: in Quick Start+ standby DIAL's connections are
 //     dropped, while SSAP answers;
+//   - "playing": {"app": "netflix", "state": "playing", "id": "_1"}: what the app on screen plays, null for
+//     nothing; "media_delay": secs: play and pause reach it that long after they're answered;
+//     "media_ignored": true: they never do;
 //   - "devmode_token": "<token>": the Developer Mode session token LG's server accepts;
 //     "devmode_echo": true: its refusal says the token back, as sent and as the link spelled it;
 //   - "name" and "model": the ones in its descriptions;
@@ -911,8 +920,8 @@ func (s *Sim) set(changes *py.Object) error {
 		switch k {
 		case "power":
 			power, _ = v.(string)
-			if !slices.Contains([]string{off, "on", active, screenOff, activeStandby}, power) {
-				err = errors.New(`power: "off", "on", "Active", "Screen Off" or "Active Standby"`)
+			if !slices.Contains([]string{off, "on", active, screenOff, screenSaver, activeStandby}, power) {
+				err = errors.New(`power: "off", "on", "Active", "Screen Off", "Screen Saver" or "Active Standby"`)
 			}
 		case "volume":
 			err = simkit.SetInt(k, v, &st.Volume)
@@ -957,6 +966,12 @@ func (s *Sim) set(changes *py.Object) error {
 			more.leaveOnceSeen, err = appToApp(v)
 		case "mute_delay":
 			st.MuteDelay, err = muteDelay(v)
+		case "playing":
+			st.Playing, err = playingFrom(v)
+		case "media_delay":
+			err = seconds(v, &more.mediaDelay, "media_delay: seconds")
+		case "media_ignored":
+			err = simkit.SetBool(k, v, &more.mediaIgnored)
 		case "dial_reattach":
 			err = simkit.SetBool(k, v, &st.DIAL.Reattach)
 		case "dial_screens":
@@ -1022,6 +1037,9 @@ func (s *Sim) set(changes *py.Object) error {
 	}
 	if app != "" {
 		s.foreground(app)
+	}
+	if changes.Has("playing") {
+		s.notify(mediaInfo)
 	}
 	switch {
 	case power == "" || power == s.st.Power: // a repeat changes nothing, and says nothing

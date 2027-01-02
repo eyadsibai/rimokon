@@ -141,6 +141,7 @@ type Kind struct {
 	ClosesApps       bool                   // Session.Quit, or AppCloser
 	SaysApp          bool                   // Session.Foreground
 	Seeks            bool                   // Seeker: what plays in its own apps
+	TellsPlay        string                 // AppFollower: where its own apps' "it plays" and "it's paused" can be had, for the end of a sentence
 	OpensLinks       bool                   // Opener
 	TypesText        bool                   // TextTyper or Typer
 	GridTypes        bool                   // GridTyper
