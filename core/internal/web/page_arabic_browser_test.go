@@ -19,6 +19,7 @@ const readIt = (when) => {
   const says = (e, words, what) => {
     if (!words?.trim() || switches(e)) return;
     is(!other.test(words.replace(names, "")), "it says \"" + words.trim() + "\"" + what);
+    is(!/[\u0660-\u0669]/.test(words), "\"" + words.trim() + "\" has other digits than the rest of the page");
     // Arabic with anything else in it has to run from the right, or its words change places
     if (arab && /\p{Script=Arabic}/u.test(words) && /[^\p{Script=Arabic}\s]/u.test(words) && !what) is(runs(e) === "rtl", "\"" + words.trim() + "\" runs from the left");
   };
