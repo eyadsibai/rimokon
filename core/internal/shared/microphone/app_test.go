@@ -209,6 +209,7 @@ func TestOnAMac_DoneBeforeItRecords(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			temporary(t)
 			m := aMac(t)
+			tap = time.Millisecond // they hold it for longer than that
 			m.says(words(9000), "")
 			k, v, _ := strings.Cut(env, "=")
 			t.Setenv(k, v)
@@ -218,9 +219,8 @@ func TestOnAMac_DoneBeforeItRecords(t *testing.T) {
 			}
 			if k == "MIC_STUB_SOUND" {
 				m.began()
-			} else {
-				time.Sleep(2 * tap)
 			}
+			time.Sleep(50 * tap)
 			began := time.Now()
 			r.Finish()
 			if got, err := all(t, r); len(got) != 0 || err == nil || err.Error() != want {
