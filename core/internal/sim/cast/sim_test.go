@@ -67,6 +67,20 @@ func TestRequiresNumericLoopback(t *testing.T) {
 	}
 }
 
+// A video's place goes by the clock while it plays, up to its length, and stands while it's paused.
+func TestAVideosPlaceGoesByTheClock(t *testing.T) {
+	for _, c := range []struct {
+		state string
+		since time.Duration
+		want  float64
+	}{{"PLAYING", 10 * time.Minute, 610}, {"PLAYING", 3 * time.Hour, 3600}, {"PAUSED", 10 * time.Minute, 10}} {
+		s := &Sim{speed: 1, media: &media{state: c.state, at: 10, since: time.Now().Add(-c.since), duration: 3600}}
+		if got := s.positionLocked(); got < c.want || got > c.want+60 {
+			t.Errorf("%s since %v at 10 s: it's at %v, not %v", c.state, c.since, got, c.want)
+		}
+	}
+}
+
 // Independent CPython 3.14 round(value, places) results, as the old Cast
 // simulator used for receiver volume and media position. Scaling the float
 // before rounding can introduce a second tie or overflow a finite value.
