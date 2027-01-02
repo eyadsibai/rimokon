@@ -198,6 +198,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 			_, grid := s.(device.GridTyper)
 			_, opener := s.(device.Opener)
 			_, blanker := s.(device.Blanker)
+			_, blue := s.(device.BluetoothPlayer)
 			_, closer := drv.(device.AppCloser)
 			_, types := drv.(device.TextTyper)
 			_, shoots := s.(device.Screenshotter)
@@ -216,7 +217,7 @@ func TestWhatAKindSaysOfItsSession(t *testing.T) {
 				"OpensApps":   {about.OpensApps, can(s.Launch(ended, device.App{ID: "x"}, nil))},
 				"SaysApp":     {about.SaysApp, can(front)}, "YouTubeSearch": {about.YouTubeSearch, search},
 				"QuickPipe": {about.QuickPipe, pipe || poll}, "TypesText": {about.TypesText, typer || types},
-				"InputNumbers": {about.InputNumbers, menu},
+				"InputNumbers": {about.InputNumbers, menu}, "BluetoothScreen": {about.BluetoothScreen != "", blue},
 			} {
 				if is[0] != is[1] {
 					t.Errorf("%s %t, and its session: %t", what, is[0], is[1])

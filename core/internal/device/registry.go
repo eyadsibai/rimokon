@@ -166,6 +166,9 @@ type Kind struct {
 
 	// Cast is how it's sent a video.
 	Cast CastBy
+	// BluetoothScreen is the name of the screen on which it plays what a computer sends it over Bluetooth
+	// (BluetoothPlayer): "" for a kind that Rimokon can't have show one.
+	BluetoothScreen string
 	// LatePlayer is a TV whose own DLNA player comes up some time after it's asked for, and speaks of
 	// the video before until then (LG).
 	LatePlayer bool
