@@ -370,11 +370,12 @@ TV's volume, rimokon vol the speaker's). On a Samsung Tizen TV (2016+):
                                first line, kept out of the process list
 = key: press remote keys
   rimokon tv key <KEY>...      press remote keys (UP DOWN LEFT RIGHT ENTER RETURN HOME ...)
+                               --hold <duration> <KEY> holds one (e.g. --hold 1s RIGHT)
 = remote: interactive remote in this terminal
   rimokon tv remote            interactive remote in this terminal
 = pipe: drive one connection from stdin
   rimokon tv pipe              one connection driven from stdin, for the bar widget:
-                               key NAME · enter · wake
+                               key NAME · hold NAME · release NAME · enter · wake
 = cast: play videos on the TV
   rimokon tv cast <file|url>...  play videos on the TV (rimokon cast)
 = pair: pair with a TV

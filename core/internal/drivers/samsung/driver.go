@@ -21,7 +21,6 @@ package samsung
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -54,7 +53,7 @@ const (
 )
 
 // wakeNote is what on says once the wake packet is out: the TV setting it needs.
-const wakeNote = "wake packet sent (needs TV setting: General > Network > Expert Settings > Power On with Mobile)"
+const wakeNote = "wake packet sent (needs TV setting: General or Connection > Network > Expert Settings > Power On with Mobile)"
 
 // Driver is a Samsung TV as set up (BEAM_TV_<name>="samsung <host> mac=..."), or the one
 // SAMSUNGTV_HOST names for this command.
@@ -241,7 +240,9 @@ type session struct {
 	// The last key, and when it was pressed in a remote (tooMany)
 	lastCode string
 	lastMade time.Time
+	held     string // the key that may be down on the TV (hold.go)
 	asked    string // what the user called the app Resolve found, for Launch's failure
+	missing  string // what Launch says when the TV hasn't that app ("": only that)
 	// pairInto is where a pairing saves the token the TV issues ("": the TV's token file)
 	pairInto string
 	// audioSettings keeps the volume limits while config.toml is being saved
@@ -372,47 +373,6 @@ func (s *session) arrived(ctx context.Context, err error) error {
 	}
 	if err := s.ch.link.Arrived(ctx); err != nil {
 		return device.Wrap(device.ErrUnreachable, err.Error(), err)
-	}
-	return nil
-}
-
-// HoldKey lets the TV do its own repeat while the key is down.
-func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Duration) error {
-	d.tighten()
-	s := &session{d: d, mode: device.PairIfNeeded, audioSettings: device.KeptAudioSettings()}
-	defer s.Close()
-	code := keyCode(string(key))
-	return s.policyKey(ctx, code, true, func() error {
-		return s.holdKey(ctx, code, duration)
-	})
-}
-
-func (s *session) holdKey(ctx context.Context, code string, duration time.Duration) error {
-	if err := s.checkHeldAudioKey(ctx, code); err != nil {
-		return err
-	}
-	c, err := s.sendKey(ctx, "Press", code)
-	if err != nil {
-		return s.keyErr(err)
-	}
-	timer := time.NewTimer(duration)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-	case <-ctx.Done():
-	}
-	// Release even if interrupted, and never reconnect just to release a key.
-	err = c.send(remoteKey("Release", code))
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	select {
-	case <-c.done: // a write to a connection the TV has left can still succeed
-		err = errors.Join(err, c.err)
-	default:
-	}
-	if err != nil {
-		return device.Wrap(device.ErrUnreachable, "the connection to the TV closed before Rimokon let go of the key", err)
 	}
 	return nil
 }

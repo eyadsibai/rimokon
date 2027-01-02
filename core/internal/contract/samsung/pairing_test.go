@@ -71,6 +71,26 @@ func TestPairing_ASlowPromptThatClosesAfterTheToken(t *testing.T) {
 	h.wantPrompts(1)
 }
 
+// The first connection to a TV can take long by itself (about 8 s were measured on a 2025 one), and the prompt
+// comes only after it. So both are waited for, on one connection: another would take the prompt away.
+func TestPairing_ASlowFirstConnection(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		args []string
+		out  string
+		keys []string
+	}{{[]string{"pair"}, prompt + "paired.\n", nil}, {[]string{"key", "up"}, "", []string{"KEY_UP"}}} {
+		t.Run(name(tc.args), func(t *testing.T) {
+			h := newUnpaired(t)
+			h.sim.Set(to{"first_connect_ms": 11000, "pairing_delay_ms": 1000, "single_pairing_prompt": true, "next_token": "71830264"})
+			h.Beam(tc.args...).Want(0, tc.out, "")
+			h.wantTokens(map[string]string{"living.samsung-token": "71830264"})
+			h.wantPrompts(1)
+			h.wantKeys(tc.keys...)
+		})
+	}
+}
+
 func TestPairing_TheFirstKeyUsesTheNewTokenAfterTheSocketCloses(t *testing.T) {
 	h := newUnpaired(t)
 	h.sim.Set(to{"single_pairing_prompt": true, "close_after_pair": true, "next_token": "60492183"})
@@ -144,8 +164,28 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
 	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+deniedHelp)
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
+	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+refuses)
 	h.wantTokens(before)
+}
+
+// Every command that a TV refuses says where the TV has this computer, as it asks nobody again until that's undone (#270).
+func TestPairing_ARefusalSaysWhereToUndoIt(t *testing.T) {
+	t.Parallel()
+	for what, commands := range map[string][][]string{
+		"didn't take the key press":     {{"key", "up"}, {"pause"}, {"key", "--hold", "1s", "up"}},
+		"can't open the remote control": {{"pipe"}},
+		"TV didn't accept it":           {{"youtube", video}, {"open", "https://example.com/"}},
+	} {
+		for _, args := range commands {
+			t.Run(name(args), func(t *testing.T) {
+				h := newTV(t)
+				h.sim.Set(to{"forget": true, "pairing": "deny"})
+				h.Beam(args...).WantMatch(1, "", "beam: .*"+what+".*"+regexp.QuoteMeta(refuses))
+				h.sim.Set(to{"pairing": "timeout"})
+				h.Beam(args...).WantMatch(1, "", "beam: .*"+what+".*"+regexp.QuoteMeta(unasked))
+			})
+		}
+	}
 }
 
 func TestPairing_APromptNobodyAnswers(t *testing.T) {
@@ -154,7 +194,7 @@ func TestPairing_APromptNobodyAnswers(t *testing.T) {
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "timeout"})
 	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+unansweredHelp)
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
+	h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press"+unasked)
 	h.wantTokens(before)
 }
 

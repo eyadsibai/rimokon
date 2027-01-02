@@ -137,6 +137,7 @@ uses: no developer mode, no ADB. Pair once; the TV shows a code to type here.
 = key: press remote keys
   rimokon tv key <KEY>...      press remote keys (UP DOWN LEFT RIGHT ENTER BACK HOME MENU ...
                                or any Android key name, e.g. SETTINGS, CHANNEL_UP)
+                               --hold <duration> <KEY> holds one (e.g. --hold 1s ENTER)
 = type: type into the text field on screen
   rimokon tv type [--enter] [--adb] <text>
                                type into the text field on screen (a search box, say); with
@@ -145,10 +146,11 @@ uses: no developer mode, no ADB. Pair once; the TV shows a code to type here.
   rimokon tv remote            interactive remote in this terminal
 = pipe: drive one connection from stdin
   rimokon tv pipe              one connection driven from stdin, for the bar widget:
-                               key NAME · text STR · enter · del [N] · wake · move DX DY ·
-                               click · scroll N (the touchpad, as arrows and OK) · seek SECS
-                               (ADB); prints {"ready", "pad": "dpad"}, {"power"}, {"app"} and,
-                               with ADB, {"playing"} each second something plays
+                               key NAME · hold NAME · release NAME · text STR · enter ·
+                               del [N] · wake · move DX DY · click · scroll N (the touchpad,
+                               as arrows and OK) · seek SECS (ADB); prints
+                               {"ready", "pad": "dpad"}, {"power"}, {"app"} and, with ADB,
+                               {"playing"} each second something plays
 = cast: play videos on the TV
   rimokon tv cast <file|url>...  play videos on the TV (rimokon cast: Google Cast when the TV's
                                cast field enables it, which rimokon setup adds; else DLNA)

@@ -301,10 +301,16 @@ func TestKeys_InStandby(t *testing.T) {
 }
 
 func TestKeys_ATVThatNeverAnswers(t *testing.T) {
-	// Ten seconds for the connect message
-	h := newTV(t)
-	h.sim.Set(to{"silent": []string{"ws"}})
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, "Connection timed out"))
+	t.Parallel()
+	// Ten seconds for the connect message. It may hang, or have forgotten this computer and ask somebody again.
+	for what, set := range map[string]to{"it hangs": {"silent": []string{"ws"}}, "it asks again": {"forget": true, "pairing_delay_ms": 30000}} {
+		t.Run(what, func(t *testing.T) {
+			h := newTV(t)
+			h.sim.Set(set)
+			h.Beam("key", "up").Want(1, "", "beam: TV at "+h.host+" didn't take the key press (Connection timed out). "+
+				"Is it on and paired? If it asks whether to allow this computer, run: rimokon -t living pair\n")
+		})
+	}
 }
 
 func TestKeys_MediaKeys(t *testing.T) {

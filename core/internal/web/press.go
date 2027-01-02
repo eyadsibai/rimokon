@@ -177,30 +177,41 @@ const (
 	typedAnswer = 2 * time.Minute
 )
 
-// sendPipe gives the pipe a line, and waits for what becomes of it; why is what to say when it isn't
-// sent. It doesn't hold b.mu meanwhile, so a pipe that has stopped reading holds up nothing else.
-func (b *Beam) sendPipe(text string, t turn) (how outcome, why string) {
+// openedPipe is the TV's pipe, opened if need be. Without one, how and why are what to say.
+func (b *Beam) openedPipe(t turn) (p *pipe, how outcome, why string) {
 	b.mu.Lock()
+	defer b.mu.Unlock()
 	if t.queue.isOver() {
-		b.mu.Unlock()
-		return notSent, switched
+		return nil, notSent, switched
 	}
 	if b.kind == "" || !b.About(b.kind).Pipe { // "": the status hasn't said which TV it is
-		b.mu.Unlock()
-		return noPipe, ""
+		return nil, noPipe, ""
 	}
-	if b.pipe != nil {
-		select {
-		case <-b.pipe.ended: // its end of the pipe is closed with it
-			b.closePipe()
-		default:
-		}
+	if b.pipe != nil && b.pipe.isOver() { // its end of the pipe is closed with it
+		b.closePipe()
 	}
 	if b.pipe == nil && !b.openPipe() {
-		b.mu.Unlock()
-		return noPipe, ""
+		return nil, noPipe, ""
 	}
-	p := b.pipe
+	b.pipeUsed = b.clock()
+	return b.pipe, sent, ""
+}
+
+// sendPipe gives the TV's pipe a line, and waits for what becomes of it; why is what to say when it isn't
+// sent.
+func (b *Beam) sendPipe(text string, t turn) (how outcome, why string) {
+	p, how, why := b.openedPipe(t)
+	if p == nil {
+		return how, why
+	}
+	return b.give(p, text, t)
+}
+
+// give is sendPipe for this pipe. It doesn't hold b.mu meanwhile, so a pipe that has stopped reading holds up
+// nothing else.
+func (b *Beam) give(p *pipe, text string, t turn) (how outcome, why string) {
+	b.mu.Lock()
+	b.holdEnds() // the pipe lets go of it before it does anything else
 	p.asked++
 	id, answered := p.asked, make(chan pipeAnswer, 1)
 	p.waiting[id] = answered
@@ -239,16 +250,22 @@ func (b *Beam) sendPipe(text string, t turn) (how outcome, why string) {
 			return a.outcome()
 		default:
 		}
-		if t.queue.isOver() {
-			return notSent, switched
-		}
-		if strings.Contains(p.said.kept.String(), pair.ErrDidntAsk.Error()) {
-			return notSent, pair.ErrDidntAsk.Error()
-		}
+		return notSent, p.whyEnded(t)
 	case <-enough.C:
 		b.endPipe(p) // or it could still send it
+		return notSent, silent
 	}
-	return notSent, silent
+}
+
+// whyEnded is what to say of a press when the pipe ended before it had the answer.
+func (p *pipe) whyEnded(t turn) string {
+	switch {
+	case t.queue.isOver():
+		return switched
+	case strings.Contains(p.said.kept.String(), pair.ErrDidntAsk.Error()):
+		return pair.ErrDidntAsk.Error()
+	}
+	return silent
 }
 
 // pipeAnswer is what the pipe says of a line it was given (keypress.Line).

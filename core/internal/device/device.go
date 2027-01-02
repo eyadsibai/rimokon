@@ -185,10 +185,30 @@ type Recogniser interface {
 }
 
 // KeyHolder is a Driver that can hold a key down until the duration elapses or
-// ctx ends, then release it on the same connection.
+// ctx ends, then release it.
 type KeyHolder interface {
 	HoldKey(ctx context.Context, key Key, duration time.Duration) error
 }
+
+// LongPresser is a Session that can keep a key down on its TV for as long as it's down in a remote (Samsung): the
+// TV then repeats it by itself, or does what it does at a long press. Rimokon's own pipe (cli/pipe.go) names
+// LongPressKeys in its first line (hold_keys), and takes hold and release for them. The volume's keys are never
+// among them: each of their steps has to be within the volume limits.
+type LongPresser interface {
+	LongPressKeys() []Key
+	// KeyDown presses one of them, unless it's too late for that (keypress).
+	KeyDown(ctx context.Context, k Key) (Held, error)
+}
+
+// Held is a key that's down on the TV. Whoever has it calls Up, however the remote ends, and soon after Lost.
+type Held struct {
+	Up   func() error    // lets it go, also once the ctx that it was pressed with is done
+	Lost <-chan struct{} // closes when the connection it was pressed on ends
+}
+
+// ErrStillHeld is a key that may still be down on the TV, which couldn't be told that it's up.
+var ErrStillHeld = Errorf(ErrUnreachable, "the connection to the TV closed before Rimokon let go of the key; "+
+	"if the TV goes on with it, press the key on the TV's own remote")
 
 // Leveler is a Session whose volume is set a step at a time (an HDMI-CEC audio system):
 // it may stop short of to (a level it can't reach, or a volume that doesn't move), and
@@ -410,6 +430,10 @@ type AppIDOpener interface {
 type AppLaunchPreparer interface {
 	PrepareAppLaunch(ctx context.Context, say func(string)) error
 }
+
+// AppLaunchWait is the longest that rimokon app takes, with waking the TV: what runs it for somebody (the phone
+// page, the agents' tool) waits that long, or the TV would be on without the app.
+const AppLaunchWait = 3 * time.Minute
 
 // AppCloser is a Driver that closes the app the user's words name, at least one of them:
 // rimokon close. It returns what it closed, which beam says ("closed com.example.app").

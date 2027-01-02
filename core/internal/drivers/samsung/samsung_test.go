@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
@@ -451,10 +452,13 @@ func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	if err := config.WritePrivate(tok, []byte("87654321")); err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range []string{"ms.channel.unauthorized", "ms.channel.timeOut"} {
+	for event, toDo := range map[string]string{
+		"ms.channel.unauthorized": "It refuses this computer: " + offTheList,
+		"ms.channel.timeOut":      "Try again and accept the prompt on the TV. If it shows none, " + offTheList,
+	} {
 		tv.set(func() { tv.deny, tv.extra = event, "31415926 https://example.com/private" })
 		err := connect(t, tv.driver()).Key(context.Background(), "up")
-		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). Is it on and paired?"
+		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). " + toDo + ", then run: rimokon -t living pair"
 		if !errors.Is(err, device.ErrNotPaired) || err == nil || err.Error() != want {
 			t.Errorf("%s: %v", event, err)
 		}
@@ -847,5 +851,18 @@ func TestOddAddressesNeverSayTheToken(t *testing.T) {
 	ue := &url.Error{Op: "parse", URL: "wss://h:8002/x?token=27182818", Err: errors.New("invalid")}
 	if err := dialErr(fmt.Errorf("dial: %w", ue)); strings.Contains(err.Error(), "27182818") || !errors.Is(err, device.ErrCantDo) {
 		t.Errorf("url.Error: %v", err)
+	}
+}
+
+// All that opening an app may wait for, one after another, fits in what the phone page and the agents' tool give it.
+func TestAnAppIsOpenedInTheTimeThereIs(t *testing.T) {
+	ids := 0
+	for _, a := range apps.Known("samsung") {
+		ids = max(ids, len(a.Samsung))
+	}
+	const first = 2 * time.Second // whether it's on
+	longest := first + wakeWait + time.Duration(ids)*restWait + sdbWait + time.Second + dialWait + connectWait + appListWait + restWait
+	if longest > device.AppLaunchWait {
+		t.Errorf("it may take %v, and gets %v", longest, device.AppLaunchWait)
 	}
 }

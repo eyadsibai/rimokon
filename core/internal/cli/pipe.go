@@ -19,17 +19,20 @@ import (
 // beam's own pipe, for a TV whose driver has no Piper of its own (HDMI-CEC, Roku and Samsung):
 // the bar's live connection, one JSON-lines protocol whatever the TV. cectv pipe's, so far:
 //
-//	in, a command a line:  key NAME · enter · wake
+//	in, a command a line:  key NAME · hold NAME · release NAME · enter · wake
 //	out, a JSON object a line:  {"power": "Active"|"Standby"} each time it changes (asked
 //	at once, then every PollEvery), and {"ready": true, "keyboard": false} once, after the
-//	first answer, with "info": false for a TV that doesn't act on INFO (device.InfoKeyer)
+//	first answer, with "info": false for a TV that doesn't act on INFO (device.InfoKeyer), and
+//	"hold_keys", the names that hold takes (device.LongPresser)
 //
-// What this protocol can't drive yet (move, click, scroll, seek, and text and del on a TV that
-// can't be typed on, which a numbered line is told) is skipped, as is any line it doesn't know. A key that can't go out in time is dropped (keypress). A command
-// that fails is said on stderr ("<tool> pipe: <command>: <why>") and the pipe goes on; the
-// session makes the next command reach the TV afresh. It ends when its input does
-// (nil), when ctx is done, or when the TV can't say whether it's on (the first time: why;
-// later, anything but ErrBusy, which is asked again later).
+// What this protocol can't drive yet (move, click, scroll, seek; text and del on a TV that can't
+// be typed on, and hold on one whose keys can't be held, which a numbered line is told) is
+// skipped, as is any line it doesn't know. A key that can't go out in time is dropped (keypress).
+// A key that's held is let go by its release, by any other line, after holdLimit, and at the
+// pipe's end (pipe_hold.go). A command that fails is said on stderr ("<tool> pipe: <command>:
+// <why>") and the pipe goes on; the session makes the next command reach the TV afresh. It ends
+// when its input does (nil), when ctx is done, or when the TV can't say whether it's on (the
+// first time: why; later, anything but ErrBusy, which is asked again later).
 // A session that holds what other commands need (device.Idler: HDMI-CEC's adapter) lets
 // it go whenever the pipe hasn't used it for its IdleAfter.
 
@@ -49,7 +52,7 @@ func (l *lines) Write(b []byte) (int, error) {
 const wakePoll = 5 * time.Second
 
 // sessionPipe runs beam's own pipe on s, which says its power through p.
-func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.PowerPoller, lines <-chan keypress.Line, out io.Writer) error {
+func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.PowerPoller, lines <-chan keypress.Line, out io.Writer) (err error) {
 	if w, ok := s.(device.SettingsWarner); ok {
 		w.WarnOnInvalidConfig(c.stderr, naming.Command()+" pipe")
 	}
@@ -84,23 +87,44 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 	if err := poll(); err != nil {
 		return err
 	}
-	if k, ok := s.(device.InfoKeyer); ok && !k.InfoKey() {
-		emit(`{"ready": true, "keyboard": false, "info": false}`)
-	} else {
-		emit(`{"ready": true, "keyboard": false}`)
-	}
+	emit(readyLine(s))
 
 	next := time.NewTimer(p.PollEvery())
 	defer next.Stop()
+	say := func(cmd string, err error) {
+		if err != nil && ctx.Err() == nil { // stopped (Ctrl-C): nothing to say, the pipe ends
+			fmt.Fprintf(c.stderr, "%s pipe: %s: %s\n", naming.Command(), cmd, textfmt.PrintableLines(fmt.Sprint(err)))
+		}
+	}
+	held := &heldKey{}
+	defer func() {
+		if upErr := held.letGo(); err == nil {
+			err = upErr
+		}
+	}()
 	// do runs one line
 	do := func(line keypress.Line) {
 		ctx := line.In(ctx)
 		defer line.Done()
 		cmd, rest, _ := strings.Cut(strings.TrimSuffix(line.Text, "\n"), " ")
 		var err error
+		if cmd != "release" { // one that comes late mustn't let go of another key
+			say("release", held.letGo())
+		}
 		switch {
 		case cmd == "key" && rest != "":
 			err = s.Key(ctx, device.Key(rest))
+		case cmd == "hold" && rest != "":
+			l, ok := s.(device.LongPresser)
+			if !ok {
+				line.Answer(ctx, device.Unsupported("hold that remote key"))
+				return
+			}
+			err = held.press(ctx, l, rest)
+		case cmd == "release":
+			if held.is(rest) {
+				err = held.letGo()
+			}
 		case cmd == "text" && rest != "":
 			if t, ok := s.(device.Typer); ok {
 				err = t.Type(ctx, rest, false)
@@ -147,9 +171,7 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 		if errors.Is(err, keypress.ErrLate) || errors.Is(err, device.ErrVolumePolicy) && line.Late() {
 			return // dropped, and said
 		}
-		if err != nil && ctx.Err() == nil { // stopped (Ctrl-C): nothing to say, the pipe ends
-			fmt.Fprintf(c.stderr, "%s pipe: %s: %s\n", naming.Command(), cmd, textfmt.PrintableLines(fmt.Sprint(err)))
-		}
+		say(cmd, err)
 	}
 	for {
 		if ctx.Err() != nil { // stopped: not one more line, however many have come
@@ -166,12 +188,21 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 			continue
 		default:
 		}
+		polls := next.C
+		if held.Up != nil {
+			polls = nil // letting go would wait for the TV's answer
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-idle.C:
 			idler.Release()
-		case <-next.C:
+		case <-held.expires:
+			say("release", held.letGo())
+		case <-held.Lost:
+			say("release", held.letGo())
+			next.Reset(0) // was the TV turned off?
+		case <-polls:
 			if err := poll(); err != nil && !errors.Is(err, device.ErrBusy) {
 				return err
 			}
