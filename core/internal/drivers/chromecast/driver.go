@@ -401,5 +401,9 @@ func connectCast(ctx context.Context, host string) (device.CastSession, string, 
 // LoadScreenVideo keeps the session tied to the video even if the caller
 // cancelled while the TV was answering the load.
 func (s *Session) LoadScreenVideo(ctx context.Context, url, title string) (device.OwnedVideo, error) {
-	return s.LoadOwnedVideo(ctx, url, title)
+	v, err := s.LoadOwnedVideo(ctx, url, title)
+	if v == nil { // an OwnedVideo with that nil in it wouldn't be nil
+		return nil, err
+	}
+	return v, err
 }
