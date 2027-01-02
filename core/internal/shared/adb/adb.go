@@ -398,6 +398,7 @@ func (c *Conn) read() {
 	c.mu.Lock()
 	c.err = err
 	for _, s := range c.streams {
+		s.lost = true
 		close(s.over)
 	}
 	c.streams = nil
@@ -445,6 +446,7 @@ type stream struct {
 	theirs  uint32 // the TV's ID for it, 0 until it has opened it
 	data    []byte
 	tooMuch bool
+	lost    bool          // the connection ended before it did
 	over    chan struct{} // closed once nothing more comes
 }
 
@@ -491,7 +493,7 @@ func (c *Conn) run(ctx context.Context, service string, limit int, hand handing)
 	switch {
 	case s.tooMuch:
 		return nil, ErrTooMuch
-	case c.err != nil:
+	case s.lost:
 		return s.data, c.err
 	case s.theirs == 0:
 		return nil, ErrNoService
