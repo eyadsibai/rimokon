@@ -294,7 +294,7 @@ The pairing token lets whoever has it control the TV. So Rimokon sends it only w
 - A read-only config (home-manager, say) that has the TV's address keeps it, so Rimokon looks for the TV at each command. Change the address there.
 - A firewall on this computer can block the answer from the new address. Then run `rimokon setup`, which asks each address.
 - A TV that changes between Wi-Fi and a cable often gets another address too. Setup still recognises it, by the Wi-Fi's MAC address it gives, and asks whether it's yours. From then on Rimokon follows it from the one to the other.
-- Two limits: this computer can't tell your TV from a device that took its MAC address too, or from one behind the same Wi-Fi extender that says it's your TV. Such a device gets the token.
+- Two limits: this computer can't tell your TV from a device that took its MAC address too, or from one behind the same Wi-Fi extender, unless that says it's another TV. Such a device gets the token.
 - When a MAC address isn't known (none saved, or the TV is behind a router), the saved address is used as it is. A TV saved without one is known by the MAC address at which it first takes the token.
 - Rimokon keeps these MAC addresses beside the token, in a file that only you can read. They aren't logged.
 
