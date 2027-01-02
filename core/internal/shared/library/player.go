@@ -47,7 +47,7 @@ func (s *Server) Queue(ctx context.Context, id string) (string, error) {
 		"shuffle", "0", "repeat", "0", "continuous", "0"}
 	v, err := ask(ctx, s.URL+"/playQueues?"+q.Encode(), s.api.headers(s), []byte{}, timeout)
 	if err != nil {
-		return "", err
+		return "", s.saysNo(err)
 	}
 	made := word(py.AsObject(py.AsObject(v).Get("MediaContainer")).Get("playQueueID"))
 	if !isID(made) {

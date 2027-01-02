@@ -207,6 +207,17 @@ func TestMoveTheFilmFails(t *testing.T) {
 	}
 }
 
+// The film's server makes no play queue for the bedroom's app: that's known before anything is paused.
+func TestMoveTheFilmWithoutAQueue(t *testing.T) {
+	p := newPair(t)
+	p.attic.Say("/playQueues", sim.Fault{Status: http.StatusForbidden})
+	p.move().Want(1, moving, program+"the film's server made no list for bedroom to play (the server of the library attic refuses the key that plex.tv has for it; "+
+		"try again in a few minutes, or sign in again with: rimokon plex login), so nothing was moved\n")
+	p.living.is("playing", "100")
+	p.living.told()
+	p.bedroom.told()
+}
+
 // A TV that goes away once it was told may play the film: the other one waits, and the person hears how to go on.
 func TestMoveTheFilmToATVThatGoesAway(t *testing.T) {
 	p := newPair(t)

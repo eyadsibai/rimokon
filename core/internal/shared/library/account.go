@@ -80,12 +80,27 @@ type quietly struct{}
 // Quietly is for what looks by itself and often, as status does: a server that isn't where it was isn't looked for at plex.tv.
 func Quietly(ctx context.Context) context.Context { return context.WithValue(ctx, quietly{}, true) }
 
+// refuses says whether it's the server's no to the token.
+func (e *Error) refuses() bool {
+	return slices.Contains([]int{http.StatusUnauthorized, http.StatusForbidden, 498}, e.Status) // 498: Plex's "Token Expired"
+}
+
+// saysNo is failed, in other words when the server refused the token that plex.tv has for it now: such a library isn't set up
+// again by hand.
+func (s *Server) saysNo(failed error) error {
+	var e *Error
+	if s.account == "" || !errors.As(failed, &e) || !e.refuses() {
+		return failed
+	}
+	return &Error{Status: e.Status, Msg: "the server of the library " + s.Name + " refuses the key that plex.tv has for it; try again in a few minutes, " +
+		"or sign in again with: rimokon plex login", ForLog: "the library's server refuses the key that plex.tv has for it"}
+}
+
 // findAgain asks plex.tv where the server is now, and for its token, when it wasn't reached or refused the token: nil when
 // either is another one than before. It asks once.
 func (s *Server) findAgain(ctx context.Context, failed error) error {
 	var e *Error
-	refusals := []int{http.StatusUnauthorized, http.StatusForbidden, 498} // 498: Plex's "Token Expired"
-	if !errors.As(failed, &e) || !e.away && !slices.Contains(refusals, e.Status) {
+	if !errors.As(failed, &e) || !e.away && !e.refuses() {
 		return failed
 	}
 	s.asked = true
@@ -119,11 +134,7 @@ func (s *Server) findAgain(ctx context.Context, failed error) error {
 		return err
 	}
 	if address == s.URL && all[i].Token == s.token {
-		if e.away {
-			return failed
-		}
-		return &Error{Status: e.Status, Msg: "the server of the library " + s.Name + " refuses the key that plex.tv has for it; try again in a few minutes, " +
-			"or sign in again with: rimokon plex login", ForLog: "the library's server refuses the key that plex.tv has for it"}
+		return s.saysNo(failed)
 	}
 	s.set, s.URL, s.near, s.deviceID = cmp.Or(s.set, s.URL), address, near, a.Client
 	s.token = s.With(all[i].Token).token
