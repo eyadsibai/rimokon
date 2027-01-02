@@ -106,7 +106,7 @@ func everyCasterTestOnce(t *testing.T, ran map[string]int) {
 func TestCasterShardRunsAllItsParts(t *testing.T) {
 	calls := fakeGo(t, []string{rootPackage, casterPackage}, shardTests())
 	t.Setenv("RIMOKON_BIN", "/fixture/rimokon")
-	for mode, want := range map[string]string{"normal": "test -count=1 -v", "loopback": "test -count=1 -v -timeout 40m"} {
+	for mode, want := range map[string]string{"normal": "test -count=1 -v -timeout 15m", "loopback": "test -count=1 -v -timeout 40m"} {
 		t.Setenv("RIMOKON_TEST_ONE_LOOPBACK", map[string]string{"loopback": "1"}[mode])
 		if err := run([]string{"linux", "run", mode, "caster"}); err != nil {
 			t.Fatal(err)
