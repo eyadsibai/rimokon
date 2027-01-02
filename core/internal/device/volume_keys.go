@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
 // VolumeKeys is an output that has only volume keys, for turning it up within a limit.
@@ -72,6 +74,7 @@ func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start in
 
 	// The return is one measured step to the old level. It needs its
 	// own cap check and confirmation, and never counts as a requested up.
+	keypress.Underway(ctx) // the step down may have taken long
 	cap, active, err := target.currentCap(ctx)
 	if err != nil {
 		return 0, err

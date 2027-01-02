@@ -19,6 +19,7 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 		"androidtv": {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 		"samsung":   {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 		"cec":       {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}},
+		"roku":      {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 	}
 	for kind, all := range commands {
 		for _, args := range all {
@@ -60,7 +61,7 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 
 // Volume presses that waited together are one command, over one connection.
 func TestOneCommandForSeveralVolumePresses(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "samsung", "cec"} {
+	for _, kind := range []string{"lg", "androidtv", "samsung", "cec", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)

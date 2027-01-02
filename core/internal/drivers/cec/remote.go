@@ -14,7 +14,8 @@ import (
 )
 
 // beam remote over HDMI-CEC (cectv remote before it): keys from the terminal, a press
-// each. The adapter is held only while keys come: it's let go after 3 s without one.
+// each. The adapter is held only while keys come: it's let go after 3 s without one, or once
+// another command's press waits for it.
 
 const remoteHelp = `remote: arrows move · Enter OK · Backspace back · h home · u menu · i info · s source
         + / - volume · m mute · space play/pause · q quit`
@@ -53,7 +54,7 @@ func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error
 	defer keys.Stop()
 	presses := keypress.New(func(string) { fmt.Fprintf(out, "\r\n%v\r\n", keypress.ErrLate) })
 	defer presses.End()
-	unused := time.NewTimer(idle)
+	unused, lastUse := time.NewTimer(idle), time.Now()
 	defer unused.Stop()
 	for {
 		var read term.Read
@@ -61,7 +62,9 @@ func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error
 		select {
 		case read, ok = <-keys.C:
 		case <-unused.C:
-			s.Close()
+			if !device.LetGo(s, lastUse) {
+				unused.Reset(device.IdleCheck)
+			}
 			continue
 		case <-ctx.Done():
 		}
@@ -83,7 +86,8 @@ func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error
 			p := presses.At("key", read.At)
 			err := s.policyPress(p.In(ctx), name) // one that fails has let the adapter go
 			p.Done()
-			unused.Reset(idle) // (Go 1.23's timers: no stale fire to drain)
+			lastUse = time.Now()
+			unused.Reset(device.IdleCheck) // (Go 1.23's timers: no stale fire to drain)
 			switch {
 			case ctx.Err() != nil:
 				return ctx.Err()

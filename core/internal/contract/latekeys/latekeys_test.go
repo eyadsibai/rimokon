@@ -7,9 +7,11 @@
 package latekeys
 
 import (
+	"cmp"
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -23,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cecclient"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
@@ -146,24 +149,50 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			}
 			return len(a), last
 		}
-		names := map[string]string{"KEY_RETURN": "BACK", "KEY_VOLUP": "VOLUMEUP"}
+		names := map[string]string{"RETURN": "BACK", "VOLUP": "VOLUMEUP"}
 		was := sim.State().Volume
-		d.got = func() (g got) {
-			s := sim.State()
-			for _, a := range s.Keys {
-				k, ok := names[a]
-				if !ok {
-					k = strings.TrimPrefix(a, "KEY_")
-				}
-				g.keys = append(g.keys, k)
+		keys := func(s samsung.State) (keys []string) {
+			for _, k := range s.Keys {
+				k = strings.TrimPrefix(k, "KEY_")
+				keys = append(keys, cmp.Or(names[k], k))
 			}
+			return keys
+		}
+		d.got = func() got {
+			s := sim.State()
 			// With limits on, a step can be a level set over DLNA, not a key
-			keys := slices.DeleteFunc(g.keys, func(k string) bool { return k == "VOLUMEUP" })
+			keys := slices.DeleteFunc(keys(s), func(k string) bool { return k == "VOLUMEUP" })
 			return got{keys: append(keys, steps(s.Volume, was)...)}
 		}
 		d.did = func() []string {
 			s := sim.State()
-			return append(s.Keys, changed(s.Volume != was, s.Muted, s.Power != "on")...)
+			return append(keys(s), changed(s.Volume != was, s.Muted, s.Power != "on")...)
+		}
+	case "roku":
+		sim, err := roku.Start(roku.Options{Host: contract.Loopback(t), Port: roku.FreePort, SSDPPort: roku.FreePort, Gate: g})
+		must(t, err)
+		t.Cleanup(func() { sim.Close() })
+		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'roku'\nhost = '%s'\napi_port = %d\nmac = '02:00:00:00:00:40'\n%s", sim.Host(), sim.Port(), more))
+		// A video plays, for pause
+		r, err := http.Post(fmt.Sprintf("http://%s:%d/launch/837?contentId=abc&mediaType=live", sim.Host(), sim.Port()), "", nil)
+		must(t, err)
+		r.Body.Close()
+		must(t, sim.Set(map[string]any{"clear": true}))
+		names := map[string]string{"Select": "ENTER", "VolumeUp": "VOLUMEUP"}
+		was := sim.State().Volume
+		d.got = func() (g got) {
+			s := sim.State()
+			g.text = s.Text
+			for _, k := range s.Keys {
+				if !strings.HasPrefix(k, "Lit_") { // (the text's)
+					g.keys = append(g.keys, cmp.Or(names[k], strings.ToUpper(k)))
+				}
+			}
+			return g
+		}
+		d.did = func() []string {
+			s := sim.State()
+			return append(d.got().keys, changed(s.Volume != was, s.Muted, s.Power != "PowerOn")...)
 		}
 	case "androidtv":
 		cert, key := identity(t)

@@ -244,7 +244,7 @@ func Start(opts Options) (*Sim, error) {
 		s.clientCAs.AddCert(ca.Leaf)
 	}
 	listen := func(port int) (net.Listener, error) {
-		return net.Listen("tcp", net.JoinHostPort(opts.Host, fmt.Sprint(port)))
+		return simkit.ListenTCP("tcp", net.JoinHostPort(opts.Host, fmt.Sprint(port)))
 	}
 	if s.api, err = listen(opts.APIPort); err != nil {
 		return nil, err

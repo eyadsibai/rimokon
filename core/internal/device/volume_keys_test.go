@@ -6,6 +6,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
 // keyed is an output with only volume keys: each press goes the next of steps further (the last one
@@ -159,6 +162,50 @@ func TestVolumeKeysWithinALimit(t *testing.T) {
 		_, err := raiseWith(t, ExactVolume(t.Context()), to(20), &tv)
 		wantKeyed(t, &tv, nil, err, "volume limit is 50 right now")
 	})
+}
+
+// asks is a TV whose keys ask whether they're too late, as every driver's do.
+type asks struct{ *keyed }
+
+func (k asks) VolumeKey(ctx context.Context, from int, up bool) (Volume, error) {
+	if err := keypress.Go(ctx); err != nil {
+		return Volume{}, err
+	}
+	return k.keyed.VolumeKey(ctx, from, up)
+}
+
+// Measuring takes its time, more than a press has on a slow HDMI-CEC bus: the press isn't late because of it. One that
+// is late all the same leaves the volume where it was, not a step lower (#760).
+func TestAPressThatMeasures(t *testing.T) {
+	volumePolicyHome(t, strings.ReplaceAll(keyCaps, "MAX", "50"))
+	took := func(n int, d time.Duration) func(int) {
+		return func(pressed int) {
+			if pressed == n {
+				time.Sleep(d)
+			}
+		}
+	}
+	for _, tc := range []struct {
+		name    string
+		pressed func(int)
+		levels  []int
+		err     error
+	}{
+		{"the step down takes long", took(1, 200*time.Millisecond), []int{4, 5, 6}, nil},
+		{"the way back takes too long", took(2, 1100*time.Millisecond), []int{4, 5}, keypress.ErrLate},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tv := keyed{level: 5, steps: []int{1}, pressed: tc.pressed}
+			presses := keypress.New(func(string) {})
+			defer presses.End()
+			p := presses.Behind("key", time.Now().Add(-keypress.OpenWait+100*time.Millisecond)) // it still goes
+			defer p.Done()
+			_, err := raiseKeys(t, p.In(t.Context()), tv.level, VolumeChange{Step: 1}, &tv, asks{&tv})
+			if !errors.Is(err, tc.err) || !slices.Equal(tv.levels, tc.levels) {
+				t.Errorf("%v, and it was pressed to %v; want %v, and %v", err, tv.levels, tc.err, tc.levels)
+			}
+		})
+	}
 }
 
 func raiseWith(t *testing.T, ctx context.Context, change VolumeChange, tv *keyed) (int, error) {

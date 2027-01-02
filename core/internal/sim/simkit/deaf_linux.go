@@ -2,6 +2,7 @@ package simkit
 
 import (
 	"errors"
+	"net"
 	"syscall"
 )
 
@@ -15,7 +16,13 @@ func Deafen(c any) error {
 }
 
 // Hear is the network's return: what's sent again now arrives.
-func Hear(c any) error { return onSocket(c, syscall.DetachLsf) }
+func Hear(c any) error {
+	err := onSocket(c, syscall.DetachLsf)
+	if errors.Is(err, syscall.ENOENT) { // it wasn't deaf
+		return nil
+	}
+	return err
+}
 
 func onSocket(c any, f func(fd int) error) error {
 	s, ok := c.(syscall.Conn)
@@ -33,16 +40,27 @@ func onSocket(c any, f func(fd int) error) error {
 	return ferr
 }
 
-// Deafen deafens every connection there is, and Hear ends that.
-func (g *Gate) Deafen() error { return g.each(Deafen) }
-func (g *Gate) Hear() error   { return g.each(Hear) }
+// Deafen deafens every connection there is, and another can still be made. Cut cuts the TV off: none can. Hear ends both.
+func (g *Gate) Deafen() error { return g.each(Deafen, false) }
+func (g *Gate) Cut() error    { return g.each(Deafen, true) }
+func (g *Gate) Hear() error   { return g.each(Hear, true) }
 
-func (g *Gate) each(f func(any) error) error {
+func (g *Gate) each(f func(any) error, listeners bool) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	var errs []error
+	on := func(c any) {
+		if err := f(c); !errors.Is(err, net.ErrClosed) { // (one that ends just now)
+			errs = append(errs, err)
+		}
+	}
+	if listeners {
+		for _, l := range g.ls {
+			on(l)
+		}
+	}
 	for c := range g.conns {
-		errs = append(errs, f(c.Conn))
+		on(c.Conn)
 	}
 	return errors.Join(errs...)
 }

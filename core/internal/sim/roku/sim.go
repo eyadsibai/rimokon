@@ -73,13 +73,14 @@ const (
 // Options: which Roku, and where. The zero value is a Roku TV on 8060 and 1900, on an address
 // of its own.
 type Options struct {
-	Host     string // "": on Linux an address of its own in 127.0.0.0/8, elsewhere 127.0.0.1
-	Join     string // the interface address to hear SSDP's multicast on ("": unicast only)
-	Port     int    // ECP's (0: 8060; FreePort: one nobody has, which Port says)
-	SSDPPort int    // SSDP's (0: 1900; FreePort: one nobody has, which SSDPPort says)
-	Kind     string // "tv" (default), a Roku TV, or "stick", a streaming player
-	Control  string // "Control by mobile apps": "enabled" (default), "limited" or "disabled"
-	MAC      string // the Wi-Fi MAC address it gives ("": the simulator's own)
+	Host     string       // "": on Linux an address of its own in 127.0.0.0/8, elsewhere 127.0.0.1
+	Join     string       // the interface address to hear SSDP's multicast on ("": unicast only)
+	Port     int          // ECP's (0: 8060; FreePort: one nobody has, which Port says)
+	SSDPPort int          // SSDP's (0: 1900; FreePort: one nobody has, which SSDPPort says)
+	Kind     string       // "tv" (default), a Roku TV, or "stick", a streaming player
+	Control  string       // "Control by mobile apps": "enabled" (default), "limited" or "disabled"
+	MAC      string       // the Wi-Fi MAC address it gives ("": the simulator's own)
+	Gate     *simkit.Gate // what stands between it and the network (nil: nothing); the endpoints for tests are behind it too
 }
 
 // App is one the Roku has: an app ("appl"), or a Roku TV's input ("tvin").
@@ -268,7 +269,7 @@ func start(opts Options) (*Sim, error) {
 	s := &Sim{opts: opts, port: l.Addr().(*net.TCPAddr).Port, ssdp: ssdp, kind: opts.Kind, control: opts.Control,
 		limitedAllow: []string{"/", "/query/device-info"}, power: "PowerOn", volume: 20}
 	s.clear()
-	s.server.ServeHandler(l, nil, s)
+	s.server.ServeHandler(opts.Gate.Listener(l), nil, s)
 	ssdp.BareUSN = true
 	ssdp.Serve(server, simkit.SSDPAnswer{ST: "roku:ecp", Location: fmt.Sprintf("http://%s:%d/", opts.Host, s.port),
 		USN: "uuid:roku:ecp:" + serial})

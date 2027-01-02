@@ -36,6 +36,10 @@ if [ "$1" = -t ]; then tv=${2#=}; shift 2; fi
 sp=
 if [ "$1" = -s ]; then sp=${2#=}; shift 2; fi
 if [ -n "$BEAM_SPEAKER" ]; then printf '%s\n' "$BEAM_SPEAKER $*" >> "$HOME/told-speaker"; fi
+if [ -n "$RIMOKON_PRESS" ]; then # the press it's told of, and late-<tv> is what it says of one that the TV doesn't take
+  printf '%s\n' "$RIMOKON_PRESS $*" >> "$HOME/presses"
+  if [ -e "$HOME/late-$tv" ]; then echo "rimokon: $(cat "$HOME/late-$tv")" >&2; exit 1; fi
+fi
 case "$*" in
   "status --json"|"status --json --remote-controls")
     if [ -e "$HOME/refuse-status" ]; then echo "fixture status refused" >&2; exit 1; fi
@@ -50,10 +54,14 @@ case "$*" in
   *"apps --json"*) if [ -e "$HOME/apps.json" ]; then cat "$HOME/apps.json"; exit 0; fi
                   echo '{"apps":[{"id":"netflix","label":"Netflix","available":true}],"checked":true}' ;;
   "tv pipe")
+    if [ -e "$HOME/no-pipe" ]; then exit 1; fi
     echo '{"ready":true,"pad":"pointer"}'
     if [ -e "$HOME/power-$tv" ]; then printf '{"power":"%s"}\n' "$(cat "$HOME/power-$tv")"; else echo '{"power":"Active"}'; fi
     if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi
-    while IFS= read -r line; do printf 'pipe< %s\n' "$line" >> "$HOME/calls.log"; printf '%s\n' "$line" >> "$HOME/keys-$tv"; done ;;
+    while IFS= read -r line; do
+      printf 'pipe< %s\n' "$line" >> "$HOME/calls.log"; printf '%s\n' "$line" >> "$HOME/keys-$tv"
+      if [ -e "$HOME/late-$tv" ]; then echo "rimokon pipe: key: $(cat "$HOME/late-$tv")" >&2; fi
+    done ;;
   "library list --json") echo '[]' ;;
   "tv input --json")
     while [ -e "$HOME/hold-inputs" ]; do sleep 0.05; done
@@ -135,6 +143,7 @@ type appState struct {
 	Volume          int               `json:"volume"`
 	Muted           bool              `json:"muted"`
 	VolumeCommand   []string          `json:"volumeCommand"`
+	VolumeWaiting   string            `json:"volumeWaiting"`
 	Target          string            `json:"target"`
 	Speaker         string            `json:"speaker"`
 	Label           string            `json:"label"`
@@ -525,6 +534,8 @@ func (s *smoke) withProbes() {
       else if (kind === "cast") media.castInput(["play"], ["/videos/Holiday.mkv"])
     }
     function testKey(name: string): void { if (remoteLoader.item) remoteLoader.item.key(name) }
+    function testVolume(level: int): void { media.setVolume(level) }
+    function testMedia(action: string): void { media.tvKey(action) }
     function testHoldPad(): void { if (remoteLoader.item) remoteLoader.item.testHoldPad() }
     function testAccept(id: string): string { media.testSeen = []; return media.answerSwitch(id, true) }
     function testVolumeAccept(id: string): string { media.setVolume(31); return media.answerSwitch(id, true) }
@@ -538,7 +549,7 @@ func (s *smoke) withProbes() {
         motionQueryDone: !Style.hyprctl.running, controlColor: String(Style.shellValues["controls.normal-color"] || ""),
         lastError: media.lastError, actionStatus: media.actionStatus, actionKind: media.actionKind,
         pendingActions: media.pendingActions, canControlTV: media.canControlTV, youtubeStatus: media.youtubeStatus, tvOn: media.tvOn, volume: media.volume, muted: media.muted,
-        volumeCommand: media.testVolumeCommand, seen: media.testSeen,
+        volumeCommand: media.testVolumeCommand, volumeWaiting: media._waiting.map(function(w) { return w.args.join(" ") }).join(), seen: media.testSeen,
         pad: remoteLoader.item ? remoteLoader.item.testPad() : null,
         prompts: { remote: remoteLoader.item ? remoteLoader.item.promptShown : false, cast: casterLoader.item ? casterLoader.item.promptShown : false },
         language: I18n.language,`, 1)
