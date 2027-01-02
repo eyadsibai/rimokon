@@ -24,9 +24,11 @@ extension AppTests {
         let (shown, caster) = try await castWindow()
         defer { shown.close() }
         let kinds: [(String, [String: Any])] = [("a paused film", [:]), ("a queue that waits", ["waiting": true]), ("a live cast", ["live": true])]
+        let film: [String: Any] = ["state": "paused", "title": "Ferries", "position": 60, "duration": 600,
+                                   "queue": [["title": "Ferries"], ["title": "Boats"]], "index": 0]   // Next needs one to go on to
         for (what, more) in kinds {
             let jumps = more.isEmpty
-            Fake.cast(["state": "paused", "title": "Ferries", "position": 60, "duration": 600].merging(more) { $1 })
+            Fake.cast(film.merging(more) { $1 })
             try await until(what) { caster.active && caster.status.waiting == more.bool("waiting") && caster.status.live == more.bool("live") }
             try await until("the bar of " + what) { shown.all(NSSlider.self).count == (jumps ? 1 : 0) }
             Fake.clear()
