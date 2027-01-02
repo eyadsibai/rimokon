@@ -931,6 +931,9 @@ func checkPairing(v string) error {
 //     comes, with the app on screen then;
 //   - "leave_once_seen": {"<app>": "<other app>"}: once an answer to that ask has named the
 //     first app on screen, the other comes on, as a viewer switching apps would (once);
+//   - "playing": {"app": "netflix", "state": "playing", "id": "_1"}: what the app on screen plays, null for
+//     nothing; "media_delay": secs: play and pause reach it that long after they're answered;
+//     "media_ignored": true: they never do;
 //   - "mute_delay": secs, or {"on": secs, "off": secs}: setMute answers at once but takes effect
 //     later, as a busy TV may: a mute held longer than the unmute sent after it lands last
 //     (#132). Setting "muted" drops the changes still on their way;
@@ -942,9 +945,6 @@ func checkPairing(v string) error {
 //   - "dial_errors": N: the next N DIAL requests answer 503; "dial_garbled": N: they get a reply
 //     that isn't HTTP; "standby_dial": false: in Quick Start+ standby DIAL's connections are
 //     dropped, while SSAP answers;
-//   - "playing": {"app": "netflix", "state": "playing", "id": "_1"}: what the app on screen plays, null for
-//     nothing; "media_delay": secs: play and pause reach it that long after they're answered;
-//     "media_ignored": true: they never do;
 //   - "devmode_token": "<token>": the Developer Mode session token LG's server accepts;
 //     "devmode_echo": true: its refusal says the token back, as sent and as the link spelled it;
 //   - "name" and "model": the ones in its descriptions;
