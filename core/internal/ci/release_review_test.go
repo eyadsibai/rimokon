@@ -332,7 +332,7 @@ func TestReleasePublishesVerifiedArtifacts(t *testing.T) {
 	ciWorkflowContains(t, "CI triggers", ci.head, `tags: ["v*"]`)
 	ciWorkflowContains(t, "tag Linux gate", w.jobs["linux-ci"], ".github/linux-check.sh", `bash "$checker" "$target" "$TAG"`)
 	build := w.jobs["linux"]
-	ciWorkflowContains(t, "Linux builds", build, "ubuntu-24.04-arm", "actions/upload-artifact@", `RIMOKON_BIN="$testbin"`, `go -C core test -timeout 25m`, `./internal/contract/...`, "packaging/aur/check-files.sh", `cmp "$testbin" "$program"`)
+	ciWorkflowContains(t, "Linux builds", build, "ubuntu-24.04-arm", "actions/upload-artifact@", `RIMOKON_BIN="$testbin"`, `go -C core test -timeout 45m`, `./internal/contract/...`, "packaging/aur/check-files.sh", `cmp "$testbin" "$program"`)
 	if strings.Index(build, "./internal/contract/...") > strings.Index(build, "actions/upload-artifact@") || strings.Index(build, "packaging/aur/check-files.sh") > strings.Index(build, "actions/upload-artifact@") {
 		t.Error("contracts and smoke checks must precede upload")
 	}

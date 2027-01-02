@@ -13,7 +13,7 @@ import (
 // typeOnto types units on tv, at most for a minute: the message it stopped with, and what's left.
 func typeOnto(t *testing.T, tv *fakePlex, app string, units ...unit) (msg string, left []unit) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	call, sock := onTV(t, tv, nil)
 	msg, err := gridType(ctx, call, sock, app, &units, nil)

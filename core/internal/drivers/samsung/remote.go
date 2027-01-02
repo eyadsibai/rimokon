@@ -468,6 +468,7 @@ func (s *session) press(ctx context.Context, code string) error {
 	})
 }
 
+// sendKey is errClosed when the TV had hung up before the key went.
 func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, error) {
 	c, err := s.open(ctx)
 	if err != nil {
@@ -503,6 +504,9 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 		s.lastMade, _ = keypress.Made(ctx)
 		return err
 	})
+	if sent == nil && errors.Is(err, keypress.ErrLost) {
+		err = errClosed
+	}
 	return sent, err
 }
 

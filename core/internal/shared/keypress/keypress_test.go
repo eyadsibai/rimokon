@@ -267,6 +267,22 @@ func TestOpenedAgainAfterAHang(t *testing.T) {
 	}
 }
 
+// So it is when the TV hung on what it was asked before the key could go: its volume, say.
+func TestOpenedAgainAfterAQuestion(t *testing.T) {
+	p := New(func(string) {})
+	first, behind := p.At("first", ago(Wait/2)), p.At("second", ago(Wait/4))
+	asking, answered := Until(first.In(bg))
+	<-asking.Done()
+	answered()
+	opened := Opening(p.In(bg))
+	defer opened()
+	select {
+	case <-behind.gone:
+	case <-time.After(OpenWait - Wait):
+		t.Error("the press behind the one that the TV hung on waits on, for the connection that is opened again")
+	}
+}
+
 // A connection that took too long for one press says nothing about the TV: when it's tried again, the press after that
 // one has as long for it as any.
 func TestOpenedAgainAfterNoConnection(t *testing.T) {
