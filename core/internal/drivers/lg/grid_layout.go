@@ -90,9 +90,9 @@ type gridAppInfo struct {
 
 var latin = []string{"abcdef", "ghijkl", "mnopqr", "stuvwx", "yz1234", "567890"}
 
-// gridApps are the letter grids as they were on a real LG on 2026-11-29, all three apps; their versions weren't
-// noted. Plex has updated its app since, and none has been measured again (#176). A new date goes into
-// docs/using-beam.md ("Searching from your computer or phone"), README.md and site/index.html too.
+// gridApps are the letter grids as they were on a real LG: Plex's on 2027-01-02 (and its older one), the other two
+// on 2026-11-29 (#176). The apps' versions weren't noted. A new date goes into docs/using-beam.md ("Searching from
+// your computer or phone"), README.md and site/index.html too.
 var gridApps = func() []gridAppInfo {
 	plex := newGrid(latin, []int{82, 118, 154, 190, 226, 262}, []int{80, 116, 152, 188, 224, 260}, 296,
 		[]bottomKey{{"space", 0, 1, 100}, {"bksp", 2, 3, 172}, {"clear", 4, 5, 244}}, true, 11, 54)

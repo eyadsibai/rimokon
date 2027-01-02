@@ -1051,7 +1051,7 @@ And this is which TV takes what, and how each was tried:
 
 | TV | YouTube on the TV's screen | The TV's own keyboard (`rimokon type`) | An app's own letters (`rimokon gridtype`) |
 |---|---|---|---|
-| LG | Yes, tried on a real LG on 20 December 2026 | Yes, for example in its web browser. It was written for a real LG on 29 November 2026, and no trial has been written down since | Plex, Prime Video and Shahid, tried on a real LG on 29 November 2026 |
+| LG | Yes, tried on a real LG on 20 December 2026 | Yes, for example in its web browser. It was written for a real LG on 29 November 2026, and no trial has been written down since | Plex, tried on a real LG on 2 January 2027. Prime Video and Shahid, tried there on 29 November 2026 |
 | Android TV and Google TV | No | Yes, tried in the TV's own search on Google's emulator with every change, not on a real TV | No |
 | Roku | No | Yes, tried on a simulator only | No |
 | Samsung | No | No | No |
@@ -1059,14 +1059,14 @@ And this is which TV takes what, and how each was tried:
 | Other TVs with DLNA | No | No | No |
 | A TV over HDMI-CEC | No | No | No |
 
-Plex, Prime Video and Shahid draw their own letters on an LG, which take only the arrows and OK. Rimokon presses those for you, and looks at pictures of the TV's screen to see where it is. For that it has to know the place of every letter. The places it knows were measured on a real LG, where they worked in all three apps on 29 November 2026. The versions of the apps weren't written down.
+Plex, Prime Video and Shahid draw their own letters on an LG, which take only the arrows and OK. Rimokon presses those for you, and looks at pictures of the TV's screen to see where it is. For that it has to know the place of every letter. The places it knows were measured on a real LG, where they worked in all three apps. The versions of the apps weren't written down.
 
-- **Plex** has updated its app since then. Rimokon hasn't been tried with the new one ([#176](https://github.com/eyadsibai/rimokon/issues/176)).
-- **Prime Video** and **Shahid** haven't been checked again either.
+- **Plex** has a new keyboard since November 2026. Rimokon knows both, and the new one worked on 2 January 2027.
+- **Prime Video** and **Shahid** worked on 29 November 2026 and haven't been checked again ([#176](https://github.com/eyadsibai/rimokon/issues/176)).
 
 Plex's and Prime Video's keyboards have only a to z and digits. Shahid's has Arabic letters too. Rimokon types a letter with an accent without it, so `Amélie` becomes `amelie`. It leaves out letters that the keyboard doesn't have, and says so.
 
-If the letters aren't where they were, Rimokon says that the app's keyboard has changed, and types nothing. If a letter doesn't show up in Plex's or Prime Video's search box, it stops there and says so. [What to do then](troubleshooting.md#troubleshooting). Whether `rimokon type` reaches these three apps by now hasn't been tried.
+If the letters aren't where they were, Rimokon says that the app's keyboard has changed, and types nothing. If a letter doesn't show up in Plex's or Prime Video's search box, it stops there and says so. [What to do then](troubleshooting.md#troubleshooting). `rimokon type` doesn't reach Plex's search box: the TV says that it took the text, and nothing shows up. It hasn't been tried in the other two.
 
 ### YouTube search on the TV (LG)
 
