@@ -1,6 +1,7 @@
 package lg
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -39,10 +40,11 @@ func (s *pipeSession) grid(ctx context.Context, first op, app string, appRevisio
 	}
 	defer finish()
 	units := gridUnits(ops)
+	without := leftOut(app, units)
 	// The grid itself sends pointer keys and waits for visual feedback.
 	// Its final keys also need a checkpoint before subsequent SSAP input.
 	s.order.unacked = true
-	msg := s.tryGrid(gridCtx, app, &units)
+	msg := cmp.Or(s.tryGrid(gridCtx, app, &units), without)
 	if gridCtx.Err() != nil {
 		s.untyped = errAnotherApp
 	} else if msg != "" {

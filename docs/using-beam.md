@@ -856,6 +856,8 @@ Plex, Prime Video and Shahid draw their own letters on an LG, which take only th
 - **Plex** has updated its app since then. Rimokon hasn't been tried with the new one ([#176](https://github.com/eyadsibai/rimokon/issues/176)).
 - **Prime Video** and **Shahid** haven't been checked again either.
 
+Plex's and Prime Video's keyboards have only a to z and digits. Shahid's has Arabic letters too. Rimokon types a letter with an accent without it, so `Amélie` becomes `amelie`. It leaves out letters that the keyboard doesn't have, and says so.
+
 If the letters aren't where they were, Rimokon says that the app's keyboard has changed, and types nothing. If a letter doesn't show up in Plex's or Prime Video's search box, it stops there and says so. [What to do then](troubleshooting.md#troubleshooting). Whether `rimokon type` reaches these three apps by now hasn't been tried.
 
 ### YouTube search on the TV (LG)

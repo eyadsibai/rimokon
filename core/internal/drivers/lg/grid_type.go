@@ -6,13 +6,30 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
-var arabicFold = map[rune]rune{'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي'}
+// plainLetters has the key for a letter that the keyboards have only without its accent or hamza.
+var plainLetters = func() map[rune]rune {
+	plain := map[rune]rune{}
+	for key, letters := range map[rune]string{
+		'a': "àáâãäåāăą", 'c': "çćĉċč", 'd': "ďđ", 'e': "èéêëēĕėęě", 'g': "ĝğġģ", 'h': "ĥħ", 'i': "ìíîïĩīĭįı", 'j': "ĵ",
+		'k': "ķ", 'l': "ĺļľŀł", 'n': "ñńņň", 'o': "òóôõöøōŏő", 'r': "ŕŗř", 's': "śŝşšș", 't': "ţťŧț", 'u': "ùúûüũūŭůűų",
+		'w': "ŵ", 'y': "ýÿŷ", 'z': "źżž", 'ا': "أإآٱ", 'ي': "ى",
+	} {
+		for _, letter := range letters {
+			plain[letter] = key
+		}
+	}
+	return plain
+}()
+
+// tatweel makes an Arabic word longer, and isn't a letter.
+const tatweel = 'ـ'
 
 // unit is one key press on a grid: "char" (ch), "space", "bksp" (n times) or "clear".
 type unit struct {
@@ -42,19 +59,42 @@ func gridUnits(ops []op) []unit {
 				units = append(units, unit{kind: "bksp", n: o.n})
 			}
 		default:
-			for _, ch := range py.Lower(o.text) {
-				if f, ok := arabicFold[ch]; ok {
-					ch = f
+			for _, ch := range py.ASCIIDigits(py.Lower(o.text)) {
+				if plain, ok := plainLetters[ch]; ok {
+					ch = plain
 				}
-				if py.IsSpace(ch) {
+				switch {
+				case py.IsSpace(ch):
 					units = append(units, unit{kind: "space"})
-				} else {
+				case ch != tatweel && !unicode.In(ch, unicode.Mn, unicode.Cf): // (accents and vowels that follow their letter)
 					units = append(units, unit{kind: "char", ch: ch})
 				}
 			}
 		}
 	}
 	return units
+}
+
+// leftOut says that the app's keyboard doesn't have some of the letters to type, and what it has; "" when it has
+// them all. Anything else without a key, a hyphen say, is left out without a word: it matters little in a search.
+func leftOut(appID string, units []unit) string {
+	ga := gridApp(appID)
+	if ga == nil {
+		return ""
+	}
+	if !slices.ContainsFunc(units, func(u unit) bool {
+		return unicode.IsLetter(u.ch) && !slices.ContainsFunc(ga.layouts, func(l layout) bool {
+			_, has := l.g.find(u.ch)
+			return has
+		})
+	}) {
+		return ""
+	}
+	keys := "a to z and digits"
+	if layoutNamed(ga.layouts, "ar") != nil {
+		keys = "Arabic letters, " + keys
+	}
+	return ga.title + "'s keyboard has only " + keys + ", so some letters were left out"
 }
 
 // fatal says whether a screenshot's failure ends grid typing (the TV refused, or the

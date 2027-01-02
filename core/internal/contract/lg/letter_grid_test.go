@@ -17,6 +17,7 @@ const (
 	plexUnseen   = "the letters don't show up in Plex's search box: the app may have changed, so pick them with the arrows"
 	plexMissing  = "a letter didn't show up in Plex's search box, so typing stopped there: look at the TV"
 	plexNoSearch = "open Plex's search first: its letter grid isn't on the screen"
+	plexLacks    = "Plex's keyboard has only a to z and digits, so some letters were left out"
 )
 
 // inPlex is the home with Plex's search open on the TV, its keyboard changed so.
@@ -62,6 +63,31 @@ func TestLetterGridTyping(t *testing.T) {
 	h.wantTyped("hill")
 	h.Beam("gridtype", "--replace", "Ab", "0").Want(0, "", "")
 	h.wantTyped("ab 0")
+}
+
+// Plex's keyboard has no Arabic letters. They're left out, which the command says, and the remote's pipe: nothing
+// in the box would be the only sign of it. An accent is left off, without a word.
+func TestLetterGridLettersWithoutAKey(t *testing.T) {
+	h := newTV(t).inPlex(nil)
+	failed(t, h.Beam("gridtype", "سبونج"), "", plexLacks)
+	if h.wantTyped(""); len(h.state().Keys) != 0 {
+		t.Errorf("pressed %q", h.state().Keys)
+	}
+	failed(t, h.Beam("gridtype", "bob سبونج"), "", plexLacks)
+	h.wantTyped("bob ")
+	h.Beam("gridtype", "--replace", "Spider-Man, Amélie ٢").Want(0, "", "")
+	h.wantTyped("spiderman amelie 2")
+
+	h.sim.Set(to{"app": "com.webos.app.livetv"})
+	p := h.pipe("tv").opened()
+	h.inPlex(nil)
+	p.say(`{"app": "cdp-30", "grid": "Plex"}`)
+	p.send("text س")
+	p.says(`{"grid_left": 1}`, `{"grid_left": 0}`, `{"grid_left": 0, "grid_error": "`+plexLacks+`"}`)
+	p.send("text a") // the next letter that goes takes it back
+	p.says(`{"grid_left": 1}`, `{"grid_left": 0}`, `{"grid_error": ""}`)
+	p.close()
+	h.wantTyped("a")
 }
 
 // More than the box has room for isn't seen there, which says nothing of the keyboard.
