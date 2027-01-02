@@ -98,6 +98,8 @@ func TestYouTubeAccount_InDoubt(t *testing.T) {
 			"YouTube on the TV has only 3 accounts, and youtube_account is 5; ", "LEFT LEFT LEFT RIGHT RIGHT RIGHT"},
 		"no screenshots": {"2", to{}, to{"errors": to{"ssap://tv/executeOneShot": "401 insufficient permissions"}},
 			"the TV gives no screenshot, so Rimokon can't choose an account; ", ""},
+		"the screen saver": {"2", to{"saver": true}, to{}, // their first key ends it
+			"the TV's screen saver is on, so no account was chosen; ", ""},
 		"no setting": {"", to{}, to{}, "", ""},
 	} {
 		t.Run(name, func(t *testing.T) {

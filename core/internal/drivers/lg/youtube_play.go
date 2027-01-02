@@ -187,6 +187,7 @@ func (w *youtubeWait) again() error {
 func (w *youtubeWait) waits() {
 	w.said = true
 	if w.theirs != "" {
+		logAccount("WARN", string(w.theirs), "")
 		w.say(string(w.theirs) + "; " + youtube.Waiting)
 		return
 	}

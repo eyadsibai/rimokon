@@ -848,9 +848,10 @@ youtube_account = 2
 
 The setting works for every video that Rimokon sends to the TV's YouTube app, from the remotes, the phone page, a scene or an AI app. Before it sends the video, Rimokon takes a screenshot of the TV. Only if the question is there, and YouTube says that nothing plays, it goes to the account with the arrow keys and presses OK. An LG from 2022 or later is asked what plays as well. It looks at the screen again after each key. It keeps none of these screenshots.
 
-If Rimokon isn't sure, it presses no more keys and waits for you to choose, as it does without the setting. It says why when something plays already, when YouTube has fewer accounts, or when the TV gives no screenshot. `rimokon logs` has the reason too, for a video that you sent from a phone. A question that looks different from what Rimokon knows is left to you, and so is one under the TV's screen saver.
+If Rimokon isn't sure, it presses no more keys and waits for you to choose, as it does without the setting. It says why when something plays already, when YouTube has fewer accounts, when the TV's screen saver is on, or when the TV gives no screenshot. `rimokon logs` has the reason too, for a video that you sent from a phone. A question that looks different from what Rimokon knows is left to you.
 
 - YouTube doesn't always ask. On one LG it didn't when Rimokon had to start it. It goes on with the account that was used last then, whatever the setting says.
+- Rimokon can't see the question under the TV's own screen saver. On one LG that came about two minutes after the last key. Press a key on the TV's remote to end it before you send the video.
 - The number is a place in the row, not a name. Look at the row again after an account was added or removed.
 - This was tried on a simulated TV. No account has been chosen on a real TV with it yet.
 - Rimokon knows the question from screenshots of one LG (a C3), and another model may show it in another way. After `RIMOKON_DEBUG=1 rimokon youtube <a video>`, `rimokon logs` says if Rimokon didn't find the question.

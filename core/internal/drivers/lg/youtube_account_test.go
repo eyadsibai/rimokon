@@ -209,6 +209,7 @@ func TestAccountIsLeftToThem(t *testing.T) {
 		"no button for a guest":      {object{"youtube_accounts": object{"accounts": 3, "no_guest": true}}, errNotAsked, -1},
 		"a page of YouTube's":        {object{"youtube_accounts": nil, "screenshot": light}, errNotAsked, 1},
 		"a dark screen":              {object{"youtube_accounts": nil, "screenshot": []int{9, 9, 9}}, errNotAsked, -1},
+		"the TV's screen saver":      {object{"youtube_accounts": object{"accounts": 3, "saver": true}}, errAccountSaver, 1},
 		"another app":                {object{"app": "netflix"}, errNotAsked, 0},
 		"no word of what's in front": {object{"errors": object{front: "500 Application error"}}, errAccountOdd, 0},
 		"no keys":                    {object{"errors": object{keys: "401 insufficient permissions"}}, errAccountKeys, 2},

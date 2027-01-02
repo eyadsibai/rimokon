@@ -49,6 +49,7 @@ const (
 	errAccountSilent   = accountError("the TV didn't say whether something plays, so no account was chosen")
 	errAccountOdd      = accountError("YouTube on the TV didn't do what was expected, so no account was chosen")
 	errAccountUnseen   = accountError("the TV gives no screenshot, so Rimokon can't choose an account")
+	errAccountSaver    = accountError("the TV's screen saver is on, so no account was chosen")
 	errAccountKeys     = accountError("the TV refuses keys from this computer, so no account was chosen")
 	errAccountSlow     = accountError("the TV took too long, so no account was chosen")
 	errAccountUnpaired = accountError("youtube_account needs this computer paired with the TV (rimokon pair)")
@@ -125,25 +126,25 @@ func (w *youtubeWait) chooseAccount(ctx context.Context, link *youtube.Link, loa
 	if err != nil && asked && in.Err() != nil && ctx.Err() == nil {
 		err = errAccountSlow
 	}
-	// It's all in the log too: the remotes say only that the video waits
-	log := func(level, safe, message string) {
-		rimokonlog.LogSafe("rimokon", level, "lg: youtube_account: "+safe, message)
-	}
 	switch {
 	case err == nil:
 		chose := "chose " + config.AccountWords(w.d.conf.account)
-		log("INFO", chose, "")
+		logAccount("INFO", chose, "")
 		w.say(chose + " in YouTube on the TV")
 	case errors.As(err, &w.theirs):
-		log("WARN", err.Error(), "")
 		if asked { // else it's said if the video waits
 			w.waits()
 		}
 	case errors.Is(err, errNotAsked):
-		log("DEBUG", err.Error(), "")
+		logAccount("DEBUG", err.Error(), "")
 	default:
-		log("DEBUG", "couldn't look at the TV", err.Error())
+		logAccount("DEBUG", "couldn't look at the TV", err.Error())
 	}
+}
+
+// logAccount has it all in the log too, as the remotes say only that the video waits.
+func logAccount(level, safe, message string) {
+	rimokonlog.LogSafe("rimokon", level, "lg: youtube_account: "+safe, message)
 }
 
 // answer does it, and says whether the TV asked.
@@ -415,6 +416,8 @@ func (a *chooser) find(ctx context.Context, loading bool) (question, error) {
 			if late {
 				return q, errAccountOdd
 			}
+		case a.covered(ctx):
+			return question{}, errAccountSaver
 		case isFull(shot):
 			others++
 		}
@@ -464,6 +467,13 @@ func (a *chooser) inFront(ctx context.Context) error {
 		return errNotAsked
 	}
 	return nil
+}
+
+// covered says whether the TV's screen saver is on, so that nobody sees whether YouTube asks. An arrow would only end
+// it, but a key is pressed on the question alone (#152).
+func (a *chooser) covered(ctx context.Context) bool {
+	p, err := a.tv.tv.callWithin(ctx, "ssap://com.webos.service.tvpower/power/getPowerState", nil, 3*time.Second)
+	return err == nil && p.Get("state") == "Screen Saver"
 }
 
 func (a *chooser) shot(ctx context.Context) (*image.Shot, error) {
