@@ -350,7 +350,7 @@ func TestAndroidWorkflowFailureLogsRequireOwnedPaths(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
 			home := filepath.Join(root, "home")
-			cache := filepath.Join(home, ".cache/beam-atv-emulator")
+			cache := filepath.Join(home, ".cache/rimokon-atv-emulator")
 			if err := os.MkdirAll(filepath.Join(home, ".cache"), 0700); err != nil {
 				t.Fatal(err)
 			}

@@ -127,7 +127,7 @@ FloatingWindow {
     ["c", "remote.help.touchpad"], ["[  ]", "remote.help.speed"], ["+  −", "remote.help.volume"],
     ["m", "remote.help.mute"], ["p", "remote.help.power"], ["Tab", "remote.help.toCast"],
     ["Esc", "remote.help.close"]
-  ].concat(pipe.connected && pipe.tvInfo ? [["i", "remote.key.info"]] : [])
+  ].concat(pipe.connected && pipe.tvInfo ? [["i", "remote.key.info"]] : []).concat(pipe.listens ? [["v", "remote.help.voice"]] : [])
   readonly property var speakerKeys: (svc.canPlayPause ? [["Space", "remote.help.playPause"]] : [])
     .concat([["+  −", "remote.help.volume"], ["m", "remote.help.mute"], ["Esc", "remote.help.close"]])
   readonly property var castKeys: [
@@ -246,7 +246,7 @@ FloatingWindow {
 
   readonly property string volumeGlyph: svc.muted ? "󰝟" : !svc.volumeKnown ? "󰕾" : (svc.volume < 34 ? "󰕿" : (svc.volume < 67 ? "󰖀" : "󰕾"))
 
-  function send(line) { endHold(); write(line) }
+  function send(line) { endHold(); talk = ""; write(line) }
   function write(line) {
     // While it rebinds to another TV nothing is sent: not to the old one, nor to the new
     // one before its pipe says it is ready
@@ -259,6 +259,15 @@ FloatingWindow {
   }
   function key(name) { light(name); send("key " + name) }
 
+  // A TV without a level to set (HDMI-CEC, Roku) takes the volume as keys, from the keyboard as from the buttons below.
+  // A command of its own would wait for an HDMI-CEC adapter, which this connection keeps for seconds after each key.
+  readonly property bool volumeKeys: !svc.volumeLevel && pipe.running && !pipe.rebinding
+  function stepVolume(up, going) {
+    if (!volumeKeys) svc.nudgeVolume(up ? 5 : -5, going)
+    else if (!going) press(up ? "VOLUMEUP" : "VOLUMEDOWN", "volume")
+  }
+  function toggleMute() { if (volumeKeys) key("MUTE"); else svc.toggleMute() }
+
   // Holding a key, as the Mac's Remote does (#189). Where the TV takes a long press of it (holdKeys,
   // as the pipe says), it's held down on the TV, and let go here; let go sooner, it was a tap. Any
   // other key goes as it's pressed, and an arrow or a volume key again and again while it's held:
@@ -268,10 +277,12 @@ FloatingWindow {
   function press(name, by) {
     endHold()
     light(name)
-    let longPress = pipe.connected && pipe.holdKeys.indexOf(name) >= 0
-    if (!longPress) write("key " + name)
+    let longPress = pipe.connected && pipe.holdKeys.indexOf(name) >= 0, talks = name === "VOICE"
+    talk = talks && longPress ? "waiting" : ""
+    if (talks && longPress) write("hold VOICE")
+    else if (!longPress && !talks) write("key " + name)
     if (!pipe.connected || !longPress && repeatKeys.indexOf(name) < 0) return
-    pressing = { name: name, by: by, longPress: longPress, held: false, since: Date.now(), last: Date.now() }
+    pressing = { name: name, by: by, longPress: longPress, held: talks, since: Date.now(), last: Date.now() }
     holdTimer.interval = 400
     holdTimer.restart()
   }
@@ -288,6 +299,7 @@ FloatingWindow {
     pressing = null
     holdTimer.stop()
     if (p.held && pipe.running) pipe.write("release " + p.name + "\n")
+    if (talk === "waiting" || talk === "listening") talk = ""
   }
   Timer {
     id: holdTimer
@@ -295,13 +307,38 @@ FloatingWindow {
     onTriggered: {
       let p = win.pressing, now = Date.now()
       // 30 seconds at most. And this window stood still for over a second: maybe it was let go meanwhile
-      if (!p || !win.svc.canControlTV || now - p.since >= 30000 || !p.held && now - p.last > 1000) { win.endHold(); return }
+      if (!p || !win.svc.canControlTV || now - p.since >= 30000 || !p.held && now - p.last > 1000) {
+        let listened = win.talk === "listening"
+        win.endHold()
+        if (listened) win.talk = "over"
+        return
+      }
       p.last = now
       interval = 150
       if (!p.longPress) win.write("key " + p.name)
       else if (!p.held) { p.held = true; win.write("hold " + p.name) }
     }
   }
+
+  // Talking to the TV while the microphone's key or v is held (#188). That's held from the start, as what's said
+  // at once counts too. How it goes: "waiting" for the TV, "listening", and then for a while why it's over, if the
+  // key wasn't let go: "over", "tapped" (too short for a word) or "failed" (talkError). "" is no talk.
+  property string talk: ""
+  property string talkError: ""
+  readonly property string talkText: talk === "" ? "" : talk === "failed" ? strings.t("remote.talk.failed").arg(talkError) : strings.t("remote.talk." + talk)
+  onTalkChanged: {
+    talkOff.stop()
+    if (talk === "over" || talk === "tapped" || talk === "failed") { talkOff.interval = talk === "failed" ? 8000 : 5000; talkOff.start() }
+  }
+  Timer { id: talkOff; onTriggered: win.talk = "" }
+  function hearTalk(how, why) {
+    let down = pressing !== null && pressing.name === "VOICE"
+    if (down ? how === "tapped" : how === "listening" || how === "over") return   // that was the press before
+    if (how === "over" && talk === "failed") return
+    talkError = why
+    talk = how
+  }
+
   // The on-screen key lights up for a moment when its keyboard key is pressed
   property string lit: ""
   function light(name) { lit = name; litOff.restart() }
@@ -359,6 +396,7 @@ FloatingWindow {
   // for the old one, and have the pipe start over on the new one.
   function rebind() {
     endHold()
+    talk = ""
     pendingX = 0
     pendingY = 0
     // Nothing held carries over: pointer mode ends, and a press on the pad when the TV
@@ -402,7 +440,11 @@ FloatingWindow {
 
       // Keys while no text box has focus act like the remote.
       Keys.onPressed: function(event) { keyDown(event) }
-      Keys.onReleased: function(event) { if (!event.isAutoRepeat) win.letGo(event.key) }
+      Keys.onReleased: function(event) {
+        if (event.isAutoRepeat) return
+        win.letGo(event.key)
+        win.letGo("volume")   // any key's release: + comes up as = once Shift is let go
+      }
       // The keyboard's own repeats would come too fast for a TV, and power, mute or play would flip
       // back and forth: only the volume, letters deleted and the list of results follow them
       function repeats(event) {
@@ -433,9 +475,9 @@ FloatingWindow {
           return
         }
         if (event.text === "p") { pipe.togglePower(); event.accepted = true; return }
-        if (event.text === "m") { win.svc.toggleMute(); event.accepted = true; return }
-        if (event.text === "+" || event.text === "=") { win.svc.nudgeVolume(5, event.isAutoRepeat); event.accepted = true; return }
-        if (event.text === "-") { win.svc.nudgeVolume(-5, event.isAutoRepeat); event.accepted = true; return }
+        if (event.text === "m") { win.toggleMute(); event.accepted = true; return }
+        if (event.text === "+" || event.text === "=") { win.stepVolume(true, event.isAutoRepeat); event.accepted = true; return }
+        if (event.text === "-") { win.stepVolume(false, event.isAutoRepeat); event.accepted = true; return }
         if (win.tab === "cast") {
           if (event.text === "/" || event.text === "t") { videoSearch.forceActiveFocus(); event.accepted = true }
           return
@@ -458,6 +500,7 @@ FloatingWindow {
         else if (event.text === "/" || event.text === "t") { typeBox.forceActiveFocus(); event.accepted = true }
         else if (event.text === "h") { win.press("HOME", k); event.accepted = true }
         else if (event.text === "i" && pipe.connected && pipe.tvInfo) { win.key("INFO"); event.accepted = true }
+        else if (event.text === "v" && pipe.listens) { win.press("VOICE", k); event.accepted = true }
         else if (event.text === "]") { win.stepSpeed(1); event.accepted = true }
         else if (event.text === "[") { win.stepSpeed(-1); event.accepted = true }
       }
@@ -526,7 +569,7 @@ FloatingWindow {
             foreground: win.foreground
             fontFamily: win.fontFamily
             Layout.alignment: Qt.AlignVCenter
-            onClicked: win.svc.toggleMute()
+            onClicked: win.toggleMute()
           }
           LevelSlider {
             id: volumeSlider

@@ -87,6 +87,17 @@ func TestStatus_AnotherApp(t *testing.T) {
 	h.Beam("status").Want(0, strings.Replace(status, launcher, "com.netflix.ninja", 1), "")
 }
 
+func TestStatus_AnAppSaidLate(t *testing.T) {
+	// A TV on a new connection can say its volume first and the app in front a moment later
+	h := newTV(t)
+	h.sim.Set(to{"app": "com.netflix.ninja", "app_delay": 0.6})
+	h.Beam("status").Want(0, strings.Replace(status, launcher, "com.netflix.ninja", 1), "")
+	h.Beam("status", "--json").Want(0, h.statusJSON("", field{"app", "com.netflix.ninja"}, field{"app_name", "Netflix"}), "")
+	if row := allInventory(t, h); row.App == nil || *row.App != "com.netflix.ninja" {
+		t.Errorf("status --all: %+v", row)
+	}
+}
+
 func TestStatus_ATVWithNoVendor(t *testing.T) {
 	// The name is the vendor and model the TV gives, whichever it gives; none: the address
 	h := newTV(t)

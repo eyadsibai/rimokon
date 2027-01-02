@@ -141,3 +141,57 @@ func TestPaletteHelpAndGuardedOptions(t *testing.T) {
 		}
 	}
 }
+
+// A saved show has the words of its button, in both languages, and says before it's chosen that only its app
+// opens: the window closes once that's done.
+func TestPaletteNamesASavedShowAsItsButton(t *testing.T) {
+	for locale, want := range map[string]string{
+		"en_US": "Open family night in Netflix|TV: den|Old app list\nOpen arabic in Shahid|TV: den|Only Shahid opens. Choose the show there.|Unverified\n",
+		"ar_SA": "فتح family night في Netflix|تلفاز: den|قائمة قديمة\nفتح arabic في Shahid|تلفاز: den|يفتح تطبيق Shahid فقط. اختر العرض من داخله.|غير مؤكد\n",
+	} {
+		t.Run(locale, func(t *testing.T) {
+			s := newSmoke(t)
+			s.copyApp()
+			s.write("bin/beam", `#!/bin/sh
+case "$*" in
+"palette --json") echo '[{"id":"app","kind":"app","name":"Netflix","targets":["den"],"state":"stale"},{"id":"one","kind":"show","name":"family_night","service":"Netflix","targets":["den"],"state":"stale"},{"id":"two","kind":"show","name":"arabic","service":"Shahid","app_only":true,"targets":["den"],"state":"unknown"}]' ;;
+"palette --run one") echo one >>"$HOME/chosen" ;;
+"said") cat >>"$HOME/said" ;;
+*) exit 6 ;;
+esac`, 0755)
+			const probe = `
+    Process {
+      id: said
+      property string lines
+      command: ["beam", "said"]
+      stdinEnabled: true
+      onStarted: { write(lines); stdinEnabled = false }
+      onExited: { query.text = "netflix night"; win.key(Qt.Key_Return, false) }
+    }
+    Repeater {
+      model: win.rows.filter(row => row.kind === "show")
+      Item {
+        required property int index
+        required property var modelData
+        Component.onCompleted: {
+          said.lines += [win.titleOf(modelData), win.destination(modelData)].concat(win.notes(modelData)).join("|") + "\n"
+          if (index === 1) said.running = true
+        }
+      }
+    }
+`
+			source := readSource(t, "apps", "linux", "palette.qml")
+			s.write("app/palette.qml", strings.Replace(source, "// Search field", probe+"\n    // Search field", 1), 0600)
+			s.app = filepath.Join(s.app, "palette.qml")
+			s.start("palette", "LANGUAGE="+locale, "QT_QUICK_BACKEND=software")
+			s.waitExit()
+			got, err := os.ReadFile(filepath.Join(s.home, "said"))
+			if err != nil || string(got) != want {
+				t.Errorf("rows\n%s, want\n%s, %v", got, want, err)
+			}
+			if chosen, err := os.ReadFile(filepath.Join(s.home, "chosen")); err != nil || string(chosen) != "one\n" {
+				t.Errorf("searched by name and service, and ran %q, %v", chosen, err)
+			}
+		})
+	}
+}

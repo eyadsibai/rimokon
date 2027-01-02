@@ -60,7 +60,7 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 		t.Fatal("idle clear contacted the TV")
 	}
 	h.ConfigTOML("default = 'living'\n[cast]\ndlna_port = 0\n[tv.living]\nkind = 'lg'\nhost = " + contract.TOMLString(tv.Host()) + "\n[tv.other]\nkind = 'dlna'\nhost = '127.0.0.10'\n")
-	p := h.Start("message", "--stdin", "--for", "10m")
+	p := h.Start("message", "--stdin", "--for", "1m")
 	p.Write("Private dinner 123\n")
 	p.CloseInput()
 	waitScreen(t, h, p, "Showing message")
@@ -76,7 +76,7 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 	if p.Ended() || tv.State().DLNA.State != "PLAYING" {
 		t.Fatal("clear on a different TV ended this message")
 	}
-	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || strings.Contains(r.Err, "--clear") || !strings.Contains(r.Err, "already") {
+	if r := h.Beam("-t", "other", "message", "second"); r.Code != 1 || !strings.HasSuffix(r.Err, "a message is already on the living TV. To end it: rimokon -t living message --clear\n") {
 		t.Fatalf("replaced the first message: %+v", r)
 	}
 	h.Beam("message", "--clear").Want(0, "", "")
@@ -110,7 +110,7 @@ func TestMessageLGShowsAndClearsOnlyItsOwnPicture(t *testing.T) {
 // A TV's screen saver covers a video that's been paused for a while: a real LG's after 2 to 2.5 minutes, the simulated
 // one's after 2 s here. A message and a pattern stay on the screen.
 func TestOurClipsStayOnTheScreen(t *testing.T) {
-	for what, args := range map[string][]string{"Showing message": {"message", "--for", "10m", "Dinner"}, "1/9: White": {"test-screen"}} {
+	for what, args := range map[string][]string{"Showing message": {"message", "--for", "1m", "Dinner"}, "1/9: White": {"test-screen"}} {
 		t.Run(args[0], func(t *testing.T) {
 			h, tv := screenHome(t)
 			if args[0] == "message" {
@@ -434,7 +434,7 @@ func TestMessageCastDeliveryBoundary(t *testing.T) {
 			r := h.Beam("message", "Dinner")
 			var st struct{ Messages []struct{ Type string } }
 			tv.State(&st)
-			if r.Code != 1 || !strings.Contains(r.Err, "couldn't confirm the TV's current video") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
+			if r.Code != 1 || !strings.Contains(r.Err, "the TV didn't accept the message\n") || !slices.ContainsFunc(st.Messages, func(m struct{ Type string }) bool { return m.Type == "LOAD" }) {
 				t.Fatalf("after sending: %+v, actions %v", r, st.Messages)
 			}
 		})
@@ -503,7 +503,7 @@ func TestMessageIsShownByAnyOfTheLGsPlayers(t *testing.T) {
 	for _, player := range []string{"com.webos.app.mediaplayer", "com.webos.app.mediadiscovery", "com.webos.app.photovideo"} {
 		must(t, tv.Set(map[string]any{"app": "com.webos.app.hdmi1"}))
 		before := len(tv.State().Launches)
-		p := h.Start("message", "--for", "10m", "Dinner")
+		p := h.Start("message", "--for", "1m", "Dinner")
 		h.Within(15*time.Second, "receiver loading", func() bool { return p.Ended() || tv.State().DLNA.State == "PLAYING" })
 		must(t, tv.Set(map[string]any{"app": player}))
 		waitScreen(t, h, p, "Showing message")

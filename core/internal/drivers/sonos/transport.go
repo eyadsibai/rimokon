@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // transportFault retains the protocol code that soco-cli displays. The older
@@ -258,7 +259,7 @@ func (s *Speaker) withURLHost() *Speaker {
 }
 
 func (s *Speaker) uid(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	ctx, cancel := route.WithTimeout(ctx, s.info.Host, callTimeout)
 	defer cancel()
 	endpoint := (&url.URL{Scheme: "http", Host: net.JoinHostPort(s.info.Host, strconv.Itoa(s.port)), Path: "/xml/device_description.xml"}).String()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)

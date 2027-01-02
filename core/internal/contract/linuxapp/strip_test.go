@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -88,8 +89,14 @@ func (s *controls) there(name string) {
 	s.until(name, func() bool { _, err := os.Stat(filepath.Join(s.home, name)); return err == nil })
 }
 
-func (l looked) key(tip string) bool {
-	return slices.ContainsFunc(l.Keys, func(k lookedKey) bool { return k.Tip == tip })
+func (l looked) key(tip string) bool { return l.at(tip).Tip != "" }
+
+// at is the key that says this of itself, and nothing when there's none.
+func (l looked) at(tip string) lookedKey {
+	if i := slices.IndexFunc(l.Keys, func(k lookedKey) bool { return k.Tip == tip }); i >= 0 {
+		return l.Keys[i]
+	}
+	return lookedKey{}
 }
 
 // stays is an error unless every key that was there is still where it was, but for these.
@@ -541,14 +548,23 @@ func TestTheSmallestRemoteWithEverythingInIt(t *testing.T) {
 			s.says("cast", `{"state":"playing","tv":"living_room",`+strings.ReplaceAll(boats, "Boats", long)+`}`)
 			clear("a long title in two scripts", func(l looked) bool { at, there := l.Places[long]; return there && at.Width < 300 })
 
-			// Higher letters leave less room, as a lower window does: a second line gives way, and then the bar
-			s.call("testLower", "25")
+			// Higher letters leave less room, as a lower window does: a second line gives way, and then the bar.
+			// How much lower that is goes by the font
+			lower := 0
+			for barred := true; barred; {
+				if lower += 5; lower > 60 {
+					t.Fatal("the cast's bar stays however low the window is")
+				}
+				s.call("testLower", "5")
+				time.Sleep(150 * time.Millisecond)
+				barred = slices.Contains(s.remote("a cast where there's less room", func(l looked) bool { return l.text(long) }).Bars, 601)
+			}
 			clear("a cast where there's less room", func(l looked) bool {
 				return l.text(long) && !slices.Contains(l.Bars, 601) && l.has(words["remote.cast.stop"].(string))
 			})
 			s.says("cast", `{"state":"playing","tv":"living_room","message":"The TV refused the jump, so it goes on from where it was before that",`+boats+`}`)
 			clear("a lot to say where there's less room", func(l looked) bool { return l.text("Boats") })
-			s.call("testLower", "-25")
+			s.call("testLower", strconv.Itoa(-lower))
 			clear("the bar again", func(l looked) bool { return slices.Contains(l.Bars, 601) })
 
 			// What a search found has all the room: the cast is there again after it

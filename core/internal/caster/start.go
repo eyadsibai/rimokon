@@ -10,7 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
 // forget is what was known of the video that was last on, and of a jump to its place. Two things stay:
@@ -196,9 +196,12 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		was = t
 	}
 	// A queued item may start hours after it was added.
-	if !inRooms && remoteReceiver(was.name, was.host) && !forApp(it, was.cast()) {
-		failed(route.ErrMedia)
-		return
+	away := !inRooms && remoteReceiver(was.name, was.host)
+	if away {
+		if err := it.away(p.prep.kind(was.name), was.cast()); err != nil {
+			failed(err)
+			return
+		}
 	}
 	// Check a media server again at the instant this queue item is selected.
 	// Use the local copy, never retain a signed URL in the queue or history.
@@ -213,7 +216,12 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 	if it.Kind == "url" && !forApp(it, was.cast()) {
 		var err error
 		note("Looking up the link…")
-		if link, err = p.prep.lookUpItem(a.ctx, it); err != nil {
+		if away {
+			link, err = p.prep.lookUpFile(a.ctx, it.Src, was.host)
+		} else {
+			link, err = p.prep.lookUpItem(a.ctx, it)
+		}
+		if err != nil {
 			failed(err)
 			return
 		}
@@ -232,6 +240,9 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 			find = p.getSpeakers
 		}
 		t, err = find(a.ctx, was, note)
+		if away && errors.Is(err, dlna.ErrDiscoveryTimeout) {
+			err = awayUnfound(p.prep.kind(was.name))
+		}
 		if err != nil {
 			failed(err)
 			return
@@ -263,6 +274,11 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		}
 	}
 	p.finder.turns.free(a.ctx, t.host) // here, as the service's goroutine would do nothing else meanwhile
+	if c, ok := bare(t.screen).(interface{ standby() bool }); ok && it.afterMessage && c.standby() {
+		os.RemoveAll(v.dir)
+		failed(errors.New("the TV has been turned off since"))
+		return
+	}
 	p.post("prepare", func() {
 		if p.attempt != a {
 			os.RemoveAll(v.dir)
@@ -393,7 +409,7 @@ func (p *queuePlayer) media() handed {
 	switch {
 	case v.app != "":
 	case v.remote != "":
-		h.url, h.mime, h.seekable = v.remote, v.mime, true
+		h.url, h.mime, h.seekable, h.live = v.remote, v.mime, v.itself == nil || v.itself.ranges, v.live()
 	case v.convert.isFile():
 		h.url, h.mime, h.seekable = a.base+a.sent.FilePath(), v.convert.mime(), true
 	case v.convert != nil:
@@ -433,7 +449,7 @@ func (p *queuePlayer) load() bool {
 		return true
 	case v.app != "": // its YouTube app didn't take it: as any other link, then
 		if remoteReceiver(p.tv.name, p.tv.host) {
-			p.fail(route.ErrMedia)
+			p.fail(errAwayApp)
 			return false
 		}
 		again := *c
@@ -442,13 +458,13 @@ func (p *queuePlayer) load() bool {
 		p.attempt.unasked = a.unasked
 	case p.tv.cast() && p.inHD(false):
 	case p.tv.cast():
-		p.fail(errors.New("The Cast device refused the video: " + err.Error()))
+		p.fail(p.asItIs(errors.New("The Cast device refused the video: " + err.Error())))
 	case late && p.loadAgain(err):
 	case p.tv.speakers != nil && !errors.Is(err, device.ErrRefused): // no answer: any other sound wouldn't have one
 		p.fail(p.tv.refusedBy(err))
 	case p.converts(false):
 	default:
-		p.fail(p.tv.refusedBy(err))
+		p.fail(p.asItIs(p.tv.refusedBy(err)))
 	}
 	return false
 }

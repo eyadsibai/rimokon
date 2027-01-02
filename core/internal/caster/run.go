@@ -37,15 +37,19 @@ var Self string
 // run in its place: the contract tests' stand-in, which writes down what the caster asked for.
 // An upgrade can take the file away while the service runs; then it's the PATH's beam.
 func beamCommand(ctx context.Context, args ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, beamFile(), args...)
+	cmd.Args[0] = "beam" // the program goes by the name it's run as
+	return cmd
+}
+
+func beamFile() string {
 	name := os.Getenv("BEAM_SELF")
 	if name == "" && Self != "" {
 		if _, err := os.Stat(Self); err == nil {
 			name = Self
 		}
 	}
-	cmd := exec.CommandContext(ctx, cmp.Or(name, "beam"), args...)
-	cmd.Args[0] = "beam" // the program goes by the name it's run as
-	return cmd
+	return cmp.Or(name, "beam")
 }
 
 // run runs ffmpeg, ffprobe or yt-dlp to its end, with this on its stdin. Past its time, or

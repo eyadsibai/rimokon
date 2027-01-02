@@ -25,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // sandbox gives the test a scratch home, and none of the user's TV settings, so nothing
@@ -46,6 +47,7 @@ func sandbox(t *testing.T, config string) string {
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { route.Saved(nil) }) // the next test has other devices at these addresses
 	return home
 }
 
@@ -310,6 +312,20 @@ func TestTVCommandWithNoTV(t *testing.T) {
 	}
 	if code, out, errs, _ = runBeam(t, "tv", "--help"); code != 0 || out != commandlist.Text(tvHelpText) || errs != "" {
 		t.Errorf("help: exit %d, %q %q", code, out, errs)
+	}
+}
+
+// What no LG TV can do isn't said of one that isn't there, unless LGTV_HOST names it.
+func TestNoTVThatCouldDoIt(t *testing.T) {
+	sandbox(t, "")
+	for _, words := range []string{"voice", "tv voice", "tv seek 5", "tv playing", "tv next"} {
+		if code, out, errs, _ := runBeam(t, strings.Fields(words)...); code != 1 || out != "" || errs != "rimokon: no TV is set up yet; run: rimokon setup\n" {
+			t.Errorf("%s: exit %d, %q %q", words, code, out, errs)
+		}
+	}
+	t.Setenv("LGTV_HOST", "127.0.0.9")
+	if code, out, errs, _ := runBeam(t, "voice"); code != 2 || out != "" || errs != "rimokon: the TV (lg) can't listen to what you say\n" {
+		t.Errorf("LGTV_HOST: exit %d, %q %q", code, out, errs)
 	}
 }
 

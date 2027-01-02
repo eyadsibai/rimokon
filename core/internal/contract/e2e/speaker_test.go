@@ -454,23 +454,20 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			"takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)",
 			"_volumeSpeakerFor = standaloneSpeaker",
 			`onTriggered: root.runVolume(["vol", String(root._volume)], root._volumeFor, root._volumeSpeakerFor)`,
-			`root.runVolume(next.args, next.target, next.speaker)`,
-			`volumeProcess.command = ["` + command + `"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
 			`function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }`,
 			// Both surfaces show an immediate mute change, but a refusal
 			// restores the reported value unless a newer mute was accepted.
 			"var next = !muted",
 			"_muted = next ? 1 : 0",
-			`runVolume([next ? "mute" : "unmute"])`,
 			`root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)`,
 			"if (name !== target || speaker !== standaloneSpeaker) return",
-			"if (!here || !isMute(pending.args[0])) _muted = -1",
 		} {
 			if !strings.Contains(string(service), line) {
 				t.Errorf("%s/Service.qml does not contain %q", path, line)
 			}
 		}
 		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
+		// What a press asks for and the queue of what waits are run, in contract/plugin and contract/linuxapp
 	}
 	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))
 	must(t, err)

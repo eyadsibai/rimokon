@@ -16,11 +16,14 @@ const gridGapLeast, gridGapMost = 0.15, 0.6
 // grid is the layout on screen.
 func (t *gridTyper) grid() *grid { return layoutNamed(t.layouts, t.layout) }
 
-// find looks where the highlight is and plans from there; a message when it's nowhere.
+// find looks where the highlight is and plans from there; a message when no grid shows.
 func (t *gridTyper) find(ctx context.Context, settle float64, expect *located) (string, error) {
 	at, err := t.where(ctx, settle, expect)
-	if err != nil || at == nil {
-		return t.lost(), err
+	if err != nil {
+		return "", err
+	}
+	if at == nil {
+		return t.lost(), nil
 	}
 	t.stand(*at)
 	return "", nil
@@ -35,9 +38,11 @@ func (t *gridTyper) stand(at located) { t.layout, t.pos, t.memo = at.layout, at.
 
 // where locates the highlight, stepping back onto the grid when it's in the results
 // beside the letters or on a known extra key. Anywhere but expect is only believed once
-// two screenshots agree. nil when no grid shows.
+// two screenshots agree, and another keyboard than the known one once four do: the known
+// one may still be sliding in. nil when no grid shows.
 func (t *gridTyper) where(ctx context.Context, settle float64, expect *located) (*located, error) {
 	var seen *located
+	changed := 0
 	for range 12 {
 		gridSleep(ctx, settle)
 		img, err := t.capture(ctx)
@@ -46,6 +51,14 @@ func (t *gridTyper) where(ctx context.Context, settle float64, expect *located) 
 		}
 		t.last = img
 		found, ok := gridLocate(img, t.layouts)
+		if t.unknown(img, found, ok) {
+			if changed++; changed == 4 {
+				return nil, gridFault(t.title + "'s keyboard has changed and Rimokon doesn't know the new one yet: pick the letters with the arrows")
+			}
+			seen, settle = nil, 0.5
+			continue
+		}
+		changed = 0
 		if ok && !found.pos.via {
 			if expect == nil || found == *expect || seen != nil && found == *seen {
 				return &found, nil
@@ -65,7 +78,22 @@ func (t *gridTyper) where(ctx context.Context, settle float64, expect *located) 
 		}
 		settle = 0.4
 	}
-	return nil, nil
+	return nil, gridFault("the highlight doesn't come back to " + t.title + "'s letters: put it on one with the arrows, then try again")
+}
+
+// unknown says whether the screen has a letter grid that isn't one of the app's layouts: other letters on
+// the keys around the highlight, or keys elsewhere. A layout's letters are looked at until they fit.
+func (t *gridTyper) unknown(img *image.Shot, found located, ok bool) bool {
+	if ok && t.known[found.layout] {
+		return false
+	}
+	if ok {
+		if fit, known := lettersFit(img, layoutNamed(t.layouts, found.layout)); known {
+			t.known[found.layout] = fit
+			return !fit
+		}
+	}
+	return !gridVisible(img, t.layouts) && gridElsewhere(img)
 }
 
 // towardGrid is the arrow back to letters that show with no key of theirs highlighted: the
@@ -91,8 +119,11 @@ func (t *gridTyper) walk(ctx context.Context, to gridTarget) (there bool, msg st
 	expect := located{t.layout, gpos{r: end.r, c: end.c}}
 	if len(moves) > 0 {
 		at, err := t.where(ctx, 0.25, &expect)
-		if err != nil || at == nil {
-			return false, t.lost(), err
+		if err != nil {
+			return false, "", err
+		}
+		if at == nil {
+			return false, t.lost(), nil
 		}
 		if *at != expect { // re-plan from where the highlight really is
 			t.stand(*at)

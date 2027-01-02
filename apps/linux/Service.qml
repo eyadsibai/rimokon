@@ -89,7 +89,7 @@ Item {
   // are deliberately absent: they last for the lifetime of the app.
   readonly property bool pendingActions: busy || youtubeAccepted || youtubeProcess.running
       || volumeAccepted || volumeProcess.running || volumeDebounce.running
-      || _pendingVolume !== null || _steps.length > 0 || stdinJobs > 0
+      || _waiting.length > 0 || _steps.length > 0 || stdinJobs > 0
   // Process.running becomes true asynchronously. Mark an accepted action before
   // starting the process, so closing a window in that same event cannot kill it.
   property bool actionAccepted: false
@@ -184,14 +184,15 @@ Item {
   }
   // The speaker a status told of. While one is picked, only word of that one counts.
   function takeSpeaker(said, known) {
-    var onTv = !!tv.id || tvReachable, was = speakerGone
+    var onTv = !!tv.id || tvReachable, was = speakerGone, before = pickedSpeaker
     speakers = known || []
     if (setup.configured === false || !speakerChosen && onTv) pickedSpeaker = ""
     else if (!pickedSpeaker && !onTv) pickedSpeaker = String(said.id || "")
     if (!pickedSpeaker) {
       speakerChosen = false
       speakerGone = false
-      sonos = said
+      sonos = before ? ({}) : said
+      if (before) _refreshAgain = true   // the TV may have another speaker: that one's word is asked for at once
       return
     }
     speakerGone = !!known && !known.some(function(s) { return s.id === pickedSpeaker })
@@ -456,6 +457,7 @@ Item {
     lastError = ""
     errorHold.stop()
     actionAccepted = true
+    actionProcess.environment = pressedAt(["key", "speaker"].indexOf(kind) >= 0 ? Date.now() : undefined)
     actionProcess.began = false
     actionProcess.command = untargeted ? ["beam"].concat(args) : beam(args)
     actionProcess.running = true
@@ -505,6 +507,9 @@ Item {
   function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
   function tvKey(action) { run(["tv", action], action.charAt(0).toUpperCase() + action.slice(1), "key") }
 
+  // For a command that's run for a press made then: once that's too late, the command does nothing and says so
+  function pressedAt(made) { return made === undefined ? ({}) : ({ RIMOKON_PRESS: (Date.now() - made) + "x1" }) }
+
   // Volume/mute have their own process so they work while a scene runs.
   // Each goes to the TV it was set for, even when the app switches TVs before it's sent.
   function setVolume(v) {
@@ -523,26 +528,34 @@ Item {
     if (volumeLevel && volumeKnown) setVolume(volume + delta)
     // No level to set (HDMI-CEC, a Roku or a receiver): a step for every press, one at a time. A wheel's don't wait for each
     // other: they'd go on after it stopped
-    else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now() }) }
-    else runVolume(["vol", delta > 0 ? "up" : "down"])
+    else if (volumeAccepted || volumeProcess.running) { if (!going) _steps.push({ up: delta > 0, at: Date.now(), turn: _turn++ }) }
+    else pressVolume(["vol", delta > 0 ? "up" : "down"], Date.now())
   }
-  // The next of the steps pressed while one was on its way. A press that has waited over a second is
-  // dropped, and that's said: late, they'd all go on long after it. False: there's none.
+  // The next of what was asked for while a command was on its way, in that order. A step that has waited over
+  // a second is dropped, and that's said: late, they'd all go on long after it. False: there's none.
   function nextStep(failed) {
+    if (!canControlAudio) _steps = []
     let late = 0
     while (late < _steps.length && Date.now() - _steps[late].at > 1000) late++
-    let next = _steps[late]
-    _steps = _steps.slice(late + 1)
-    if (next) runVolume(["vol", next.up ? "up" : "down"])
-    if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
-    return next !== undefined
+    let step = _steps[late], other = _waiting[0]
+    if (step && other && other.turn < step.turn) step = undefined
+    _steps = _steps.slice(step ? late + 1 : late)
+    if (step) pressVolume(["vol", step.up ? "up" : "down"], step.at)
+    else if (other) {
+      _waiting = _waiting.slice(1)
+      runVolume(other.args, other.target, other.speaker, other.made)
+    }
+    if (late > 0 && !failed) holdError(dropped(hasSonos))
+    return step !== undefined || other !== undefined
   }
-  property var _steps: []   // { up, at }, when there's no level to set; another TV gets none of them
+  property int _turn: 0       // the next one's place in that order: two may come in one moment
+  property var _steps: []     // { up, at, turn }, when there's no level to set; another TV gets none of them
+  property var _waiting: []   // { args, target, speaker, made, turn }: levels, mute and unmute
   function toggleMute() {
     if (!canControlAudio) return
     var next = !muted
     _muted = next ? 1 : 0
-    runVolume([next ? "mute" : "unmute"])
+    pressVolume([next ? "mute" : "unmute"], Date.now())
   }
   // The pipe reports the TV's own state. The linked speaker and optimistic
   // level/mute are independent overlays, so a stale report cannot undo them.
@@ -589,32 +602,33 @@ Item {
   }
   function rollbackVolume(args, name, speaker) {
     if (name !== target || speaker !== standaloneSpeaker) return
-    let pending = _pendingVolume
-    let here = pending && pending.target === name && pending.speaker === speaker
-    const isMute = function(word) { return word === "mute" || word === "unmute" }
-    if (isMute(args[0])) {
-      if (!here || !isMute(pending.args[0])) _muted = -1
-    } else if (args[0] === "vol") {
-      let newerSlider = volumeDebounce.running && _volumeFor === name && _volumeSpeakerFor === speaker
-      if (!newerSlider && (!here || pending.args[0] !== "vol")) _volume = -1
-    }
+    if (_waiting.some(function(w) { return sameVolume(w, { args: args, target: name, speaker: speaker }) })) return
+    if (args[0] !== "vol") _muted = -1
+    else if (!volumeDebounce.running || _volumeFor !== name || _volumeSpeakerFor !== speaker) _volume = -1
   }
-  function runVolume(args, forTarget, forSpeaker) {
-    if (forTarget === undefined && !canControlAudio) return
-    var name = forTarget === undefined ? target : forTarget
-    var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
+  // Whether both are a level, or both mute or unmute, for one TV or speaker: then only the later one counts
+  function sameVolume(a, b) {
+    return (a.args[0] === "vol") === (b.args[0] === "vol") && a.target === b.target && a.speaker === b.speaker
+  }
+  // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
+  function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
+  function runVolume(args, forTarget, forSpeaker, made) {
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
-    if (volumeAccepted || volumeProcess.running) { _pendingVolume = { args: args, target: name, speaker: speaker }; return }
+    if (volumeAccepted || volumeProcess.running) {
+      let next = { args: args, target: forTarget, speaker: forSpeaker, made: made, turn: _turn++ }
+      _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
+      return
+    }
     volumeAccepted = true
     volumeProcess.began = false
-    volumeProcess.forTarget = name
-    volumeProcess.forSpeaker = speaker
+    volumeProcess.environment = pressedAt(made)
+    volumeProcess.forTarget = forTarget
+    volumeProcess.forSpeaker = forSpeaker
     volumeProcess.args = args
-    volumeProcess.command = ["beam"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
+    volumeProcess.command = ["beam"].concat(forSpeaker ? ["-s", "=" + forSpeaker].concat(args) : targetedFor(forTarget, args))
     volumeProcess.running = true
   }
-  property var _pendingVolume: null   // { args, target, speaker }
 
   function refreshVideos() {
     if (!videosProcess.running) videosProcess.running = true
@@ -682,7 +696,7 @@ Item {
   // Words Beam recognizes as commands: only these are named; anything else (a title,
   // a word of a search) is "…"
   readonly property var knownWords: [
-    "activity",
+    "activity", "picture-mode", "sound-mode",
     "--all", "--audio", "--extend", "--help", "--json", "--library", "--mirror", "--mode",
     "--no-audio", "--pos", "--scale", "--stdin", "--version", "-f", "-h", "-n", "adapters", "adb", "add", "agents", "alert", "app", "apps",
     "audio", "cast", "clear", "close", "daemon", "demo", "devmode", "discover", "doctor", "explain", "extend",
@@ -693,7 +707,7 @@ Item {
     "quit", "recent", "relative_volume", "remote", "remove", "renew", "restart", "resume",
     "resync", "rew", "scenes", "schedule", "screen", "search", "seek", "set", "setup", "settings", "shot", "show", "shows", "sonos",
     "speaker", "speakers", "status", "stop", "test-screen", "thumbs", "toggle", "tv", "tvs", "type", "unmute", "use",
-    "version", "videos", "vol", "volume", "wait-tv", "watch", "web", "youtube", "ytsearch", "browse"
+    "version", "videos", "voice", "vol", "volume", "wait-tv", "watch", "web", "youtube", "ytsearch", "browse"
   ]
   function commandWords(command) {
     var args = command || [], words = [String(args[0] || "").replace(/^.*\//, "")]
@@ -1008,6 +1022,10 @@ Item {
     heldError = text
     errorHold.restart()
   }
+  // What's said of a press that was dropped. Of a speaker's, nothing about a TV: there may be none
+  function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(speakerBrand) : strings.t("service.keyLate") }
+  // Why a press failed, as its command or the TV's pipe says it
+  function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Timer { id: statusClear; interval: 3000; onTriggered: root.actionStatus = "" }
@@ -1138,7 +1156,7 @@ Item {
       if (root.actionKind === "move") root.moveEnded(code, code === 0 ? actionOut.text : detail)
       else if (code !== 0) {
         let lines = String(detail || "").trim().split("\n")
-        root.holdError(lines[lines.length - 1] || strings.t("service.failed").arg(root.runningLabel))
+        root.holdError(root.reason(lines[lines.length - 1], root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))
         root._tvPower = -1
       }
       root.actionStatus = code === 0 && root.actionKind === "show" ? root.showNotice : ""
@@ -1201,24 +1219,18 @@ Item {
         let lines = String(detail || "").trim().split("\n")
         let fallback = failedStart ? strings.t("service.failed").arg(strings.t("remote.help.volume"))
           : root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.speakerBrand) : strings.t("service.tvNoAnswer")
-        root.holdError(lines[lines.length - 1] || fallback)
+        root.holdError(root.reason(lines[lines.length - 1], root.hasSonos) || fallback)
       }
       if (code !== 0) root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       if (failedStart && volumeProcess.forTarget === root.target && volumeProcess.forSpeaker === root.standaloneSpeaker) {
         volumeDebounce.stop()
         root._volume = -1
         root._muted = -1
-        root._pendingVolume = null
+        root._waiting = []
         root._steps = []
       }
       root.volumeAccepted = false
-      if (root._pendingVolume) {
-        let next = root._pendingVolume
-        root._pendingVolume = null
-        root.runVolume(next.args, next.target, next.speaker)
-      } else if (!root.nextStep(code !== 0)) {
-        delayedRefresh.restart()
-      }
+      if (!root.nextStep(code !== 0)) delayedRefresh.restart()
     }
   }
 }

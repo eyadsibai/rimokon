@@ -14,6 +14,7 @@ func TestPage_PlaysALinkOnSpeakers(t *testing.T) {
 	}
 	text := pageText(t)
 	code := pageCard + pageSection(t, text, "function el(tag", "let switching") + pageSection(t, text, "// ---- pasted links:", "// ---- end of what the TV can do") +
+		pageSection(t, text, "function clearText(", `$("do-link").addEventListener`) +
 		pageSection(t, text, "// ---- a link's sound on speakers", "// ---- end of speakers")
 	const setup = `
 Object.defineProperty(globalThis, "navigator", { value: { language: process.argv[1] }, configurable: true });

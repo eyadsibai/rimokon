@@ -7,6 +7,8 @@ import (
 	"os"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Reading the settings files: each is checked in full, and one that isn't valid stops the command.
@@ -42,7 +44,24 @@ func ReadDispatchSettings() (DispatchSettings, error) {
 	environment.Update(conf)
 	all := merged(learned, conf)
 	all.noConfig = noConfig
+	route.Saved(reached(all))
 	return DispatchSettings{Values: all, Environment: environment}, nil
+}
+
+// reached is what the remote settings of the TVs and the speakers say, by address (route.Saved). When two devices
+// at one address differ, it's on a remote route.
+func reached(s *Dict) map[string]string {
+	hosts := map[string]string{}
+	_, tvs := TVs(s)
+	_, speakers := Speakers(s)
+	for _, devices := range []map[string]*Dict{tvs, speakers} {
+		for _, d := range devices {
+			if host := d.Value("host"); host != "" && hosts[host] != "1" && d.Value("remote") != "" {
+				hosts[host] = d.Value("remote")
+			}
+		}
+	}
+	return hosts
 }
 
 // parseSource is what the text of a settings file says: TOML in the config, plain lines in the learned

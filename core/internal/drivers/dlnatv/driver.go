@@ -13,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -21,32 +22,56 @@ func init() { device.Register("dlna", device.Kind{New: New, Name: "DLNA", Generi
 // Driver is one TV, as set up.
 type Driver struct {
 	name, host string
+	known      *follow.Known // nil for an address given in place of the one saved
+	given      bool          // CAST_HOST gives the address saved, or it's pinned: it's never left for another
 }
 
 // New is the driver for a TV set up as BEAM_TV_<name>="dlna <host>". CAST_HOST, when set, is
 // its address instead (as the bash beam took it).
 func New(c device.Config) device.Driver {
-	return &Driver{name: c.Name, host: cmp.Or(config.OtherAddress("dlna"), c.Host)}
+	other := config.OtherAddress("dlna")
+	d := &Driver{name: c.Name, host: cmp.Or(other, c.Host), given: other != "" || c.Pinned}
+	if other == "" || other == c.Host {
+		d.known = known(c)
+	}
+	return d
 }
 
 // Info says which TV it drives; Host is the address it reaches (CAST_HOST's, if set).
 func (d *Driver) Info() device.Info { return device.Info{Kind: "dlna", Name: d.name, Host: d.host} }
 
-// Host is that address too (device.Locator: rimokon tv host).
-func (d *Driver) Host(context.Context) (string, error) {
+// Host is where the TV is now (device.Locator: rimokon tv host).
+func (d *Driver) Host(ctx context.Context) (string, error) {
 	if d.host == "" {
 		return "", device.NoAddress()
 	}
-	return d.host, nil
+	return d.where(ctx, true)
 }
 
 // Connect connects to nothing: DLNA has no connection to hold, and each request finds the
-// TV's service again, as the dlna tool did.
+// TV's service again, as the dlna tool did. The TV itself is found first (host.go).
 func (d *Driver) Connect(ctx context.Context, mode device.PairMode) (device.Session, error) {
+	return d.open(ctx, true)
+}
+
+// ConnectForStatus is Connect for what's asked every few seconds: the TV isn't looked for.
+func (d *Driver) ConnectForStatus(ctx context.Context) (device.Session, error) {
+	return d.open(ctx, false)
+}
+
+func (d *Driver) open(ctx context.Context, look bool) (device.Session, error) {
 	if d.host == "" {
 		return nil, device.NoAddress()
 	}
-	return &session{host: d.host}, nil
+	host, err := d.where(ctx, look)
+	if err != nil {
+		return nil, err
+	}
+	s := &session{host: host}
+	if d.known != nil && d.known.Moved() {
+		s.name = d.name
+	}
+	return s, nil
 }
 
 type session struct {
@@ -56,6 +81,7 @@ type session struct {
 	device.NoInputs
 
 	host string
+	name string // the TV's in the settings, when it was followed to host: they may still have the old address
 }
 
 func (s *session) Close() error { return nil }
@@ -125,7 +151,7 @@ func (s *session) Foreground(context.Context) (device.App, error) {
 	return device.App{}, device.Unsupported("say what's on screen")
 }
 func (s *session) audioTarget() device.AudioTarget {
-	return device.AudioTarget{Output: "tv", Info: device.Info{Kind: "dlna", Host: s.host}}
+	return device.AudioTarget{Output: "tv", Info: device.Info{Kind: "dlna", Name: s.name, Host: s.host}, ConfirmedName: s.name != ""}
 }
 
 func (s *session) policyVolume(ctx context.Context) (device.Volume, error) {
