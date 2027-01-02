@@ -87,13 +87,11 @@ func TestAKeyThatCecClientHangsOnNeverComes(t *testing.T) {
 					t.Errorf("the pipe said %q", p.Out())
 				}
 			}
-			if n := strings.Count(p.Err(), "\n"); n != 1 || !strings.HasSuffix(p.Err(), notSent+"\n") {
-				t.Errorf("it isn't said once, and alone: %q", p.Err())
-			}
+			h.Until("why", func() bool { return strings.HasSuffix(p.Err(), "\n") }) // it comes by another way than the answer
 			h.goes(p, c.next)
 			p.CloseInput()
-			if r := p.Wait(); r.Code != 0 {
-				t.Errorf("exit %d: %q", r.Code, r.Err)
+			if r := p.Wait(); r.Code != 0 || strings.Count(r.Err, "\n") != 1 || !strings.HasSuffix(r.Err, notSent+"\n") {
+				t.Errorf("exit %d, and it isn't said once, and alone: %q", r.Code, r.Err)
 			}
 		})
 	}

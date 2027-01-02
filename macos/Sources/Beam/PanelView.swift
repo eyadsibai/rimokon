@@ -33,7 +33,7 @@ struct PanelView: View {
                 if let minutes = store.sleepMinutes { sleepTimer(minutes) }
                 if let next = store.comingUp { comingUp(next) }
                 if store.tvs.count > 1 { tvPicker }
-                if (store.tvOn || caster.active) && !store.moveTargets.isEmpty { moveMenu }
+                if (store.tvOn || caster.active) && !store.moveTargets.isEmpty && !caster.status.stays(on: store.tvID) { moveMenu }
                 if !store.moveSaid.isEmpty { moveSaid }
                 DevicePicker()
                 volume

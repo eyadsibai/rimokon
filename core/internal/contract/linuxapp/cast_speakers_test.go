@@ -108,6 +108,9 @@ func TestTheCastWindowPlaysOnSpeakers(t *testing.T) {
 	s.until("the volume", func() bool { return ran("vol up") && ran("vol down") })
 	s.says("cast", onSpeakers("idle", `,"regrouping":true`, "kitchen", "guest_bath"))
 	s.sees("cast", "that the groups go back", func(l looked) bool { return l.text(word("state.regrouping")) })
+	const stays = "Finished. guest_bath stays as it is, as somebody has changed its group since."
+	s.says("cast", onSpeakers("idle", fmt.Sprintf(`,"message":%q`, stays), "kitchen", "guest_bath"))
+	s.sees("cast", "what didn't go back", func(l looked) bool { return l.text(stays) })
 
 	// A queue that rests goes on there, which is asked as well; one of them alone is named
 	s.says("cast", onSpeakers("stopped", "", "kitchen"))

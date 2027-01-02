@@ -167,6 +167,7 @@ FloatingWindow {
   onMatchesChanged: libIndex = Math.max(0, Math.min(libIndex, matches.length - 1))
 
   function cast(args) { svc.castCmd(args) }
+  function titleOf(row) { return svc ? svc.castTitle(row) : "" }
   // The TVs picked to play on at once (a broadcast: `rimokon cast play --to`/`--all`); none: the current TV.
   // A broadcast plays one video, from this computer or a link: no queue, folder or library.
   property var castTo: []
@@ -283,7 +284,8 @@ FloatingWindow {
     case "paused": return strings.t("cast.state.paused") + (cs.group ? "" : jumpText(cs)) + (cs.message ? " · " + cs.message : "")
     case "stopped": return cs.message || strings.t("cast.state.stopped")
     case "error": return cs.message || strings.t("cast.state.error")
-    default: return cs.message === "Finished" ? strings.t("cast.state.finished") : (cs.queue && cs.queue.length ? strings.t("cast.state.ready") : strings.t("cast.state.idle"))
+    // (The end has more to say when speakers didn't go back to their groups.)
+    default: return cs.message === "Finished" ? strings.t("cast.state.finished") : cs.message || (cs.queue && cs.queue.length ? strings.t("cast.state.ready") : strings.t("cast.state.idle"))
     }
   }
 
@@ -914,7 +916,7 @@ FloatingWindow {
           Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
-            text: win.cs.title || strings.t("cast.nothingYet")
+            text: win.titleOf(win.cs) || strings.t("cast.nothingYet")
             horizontalAlignment: Text.AlignLeft
             color: win.cs.title ? win.foreground : win.dim
             font.family: win.fontFamily
@@ -1216,7 +1218,8 @@ FloatingWindow {
                   textFormat: Text.PlainText
                   readonly property string sign: qRow.modelData.kind === "url" ? "󰌹" : qRow.modelData.kind === "library" ? "󰒋" : ""
                   readonly property string artist: qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : ""
-                  text: sign ? I18n.marked(sign, I18n.apart(qRow.modelData.title) + artist) : qRow.modelData.title + artist
+                  readonly property string title: win.titleOf(qRow.modelData)
+                  text: sign ? I18n.marked(sign, I18n.apart(title) + artist) : title + artist
                   horizontalAlignment: Text.AlignLeft
                   color: win.foreground
                   font.family: win.fontFamily

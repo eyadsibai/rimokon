@@ -34,7 +34,7 @@ picture panel ""
 screencapture -x "$out/screen-panel.png"
 click_icon; sleep 1
 
-# press NAME: a button of the remote, by its name or by its tip
+# press NAME: a button of the remote, by its name, by its tip or by the words on it
 press() {
   osascript - "$1" <<'END'
 on run {wanted}
@@ -51,6 +51,9 @@ on run {wanted}
           set itsWords to {name of part, description of part}
           try
             set end of itsWords to help of part
+          end try
+          try
+            set itsWords to itsWords & (value of every static text of part)
           end try
           if itsWords contains wanted then
             click part

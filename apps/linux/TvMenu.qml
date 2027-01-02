@@ -9,6 +9,7 @@ Flow {
   required property var remote   // the RemoteWindow it's in
   readonly property var svc: remote.svc
   property bool choosing: false   // the TVs to move to are shown
+  readonly property bool moves: svc.movable && svc.moveTargets.length > 0
 
   spacing: Style.space(4)
   z: 1   // the card is over what comes below
@@ -31,7 +32,7 @@ Flow {
   }
   Item {
     id: move
-    visible: menu.svc.moveTargets.length > 0 || menu.svc.moveSaid !== ""
+    visible: menu.moves || menu.svc.moveSaid !== ""
     width: button.implicitWidth
     height: names.count > 0 ? names.itemAt(0).height : button.implicitHeight
     Button {
@@ -48,7 +49,7 @@ Flow {
     // Which one, then how it goes: under the menu and over the rest, so that no key moves. It's in here, as a
     // Flow gives everything of its own a place, and doesn't draw what has no size
     Rectangle {
-      readonly property bool choosing: menu.choosing && menu.svc.moveTargets.length > 0
+      readonly property bool choosing: menu.choosing && menu.moves
       visible: choosing || menu.svc.moveSaid !== ""
       x: -move.x
       y: menu.height + Style.space(4) - move.y

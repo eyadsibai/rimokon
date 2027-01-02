@@ -120,7 +120,7 @@ Item {
     var time = days < 1 ? clock : days === 1 ? strings.t("service.schedule.tomorrow").arg(clock)
       : strings.t("service.schedule.onDay").arg(strings.t(dayKey)).arg(clock)
     var known = ["on", "off", "mute", "unmute", "play", "pause", "stop", "vol", "app", "wait-tv", "message"]
-    var what = next.scene ? strings.t("service.schedule.scene").arg(next.scene)
+    var what = next.scene ? strings.t("service.schedule.scene").arg(next.scene.replace(/_/g, " "))
       : known.indexOf(next.command) < 0 ? String(next.command)
       : strings.t("service.schedule." + next.command)
     if (next.command === "vol") what = what.arg(Commons.I18n.formatNumber(next.level))
@@ -156,7 +156,7 @@ Item {
       stopped: playback === "STOPPED", position: null, duration: null, several: false } : null
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
-      from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
+      from: "cast", title: casting.kind === "desktop" ? strings.t("service.computerSound") : casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
       paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused", stopOnly: casting.stop_only === true,
       jumpWaits: casting.state === "paused" && casting.jump_waits === true,
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
@@ -188,8 +188,8 @@ Item {
          track.jumpWaits ? strings.t("service.on.jumpWaits").arg(timeText(trackAt))
            : trackAt < 0 ? "" : timeText(trackAt) + (track.duration > 0 ? " / " + timeText(track.duration) : "")]
   // What `rimokon move` can take to another TV: a cast, or an app; not a channel, an input or the TV's own home screen,
-  // nor what is only ever stopped
-  readonly property bool movable: !speakerMode && (castsHere ? !(track && track.stopOnly) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
+  // nor a live stream, such as this computer's sound
+  readonly property bool movable: !speakerMode && (castsHere ? !(casting && casting.live) : tvOn && appName !== "" && !tv.app_builtin && !/hdmi|externalinput/i.test(String(tv.app)))
   // The buttons show at once what was pressed; the next status says how it is
   function playPause() {
     var on = track, waits = busy
@@ -613,7 +613,7 @@ Item {
     if (tv.id && canControlTV && !speakerMode)
       run(targetedFor(tv.id, ["show", name]), tvLabel(name), "show", true)
   }
-  function runScene(name) { run([name], strings.t("service.action.scene").arg(name), "scene") }
+  function runScene(name) { run([name], strings.t("service.action.scene").arg(name.replace(/_/g, " ")), "scene") }
   // An AV receiver goes on and off by itself
   function setReceiverPower(on) {
     if (speakerMode && receiver && canControlAudio)

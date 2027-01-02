@@ -393,20 +393,21 @@ func TestHowAVideoEnds(t *testing.T) {
 	for _, c := range []struct {
 		name           string
 		cast, app      bool
-		at             float64
+		at, of         float64
 		l              looked
 		state, message string
 	}{
-		{"DLNA, near the end", false, false, 580, looked{state: "STOPPED"}, "idle", "Finished"},
-		{"DLNA, in the middle", false, false, 300, looked{state: "STOPPED"}, "stopped", gone},
-		{"DLNA, nothing there", false, false, 300, looked{state: "NO_MEDIA_PRESENT"}, "stopped", gone},
-		{"Cast, the end", true, false, 300, looked{state: "STOPPED", why: "FINISHED"}, "idle", "Finished"},
-		{"Cast, another's video near the end", true, false, 590, looked{state: "STOPPED", why: "INTERRUPTED"}, "stopped", gone},
-		{"Cast, no reason near the end", true, false, 590, looked{state: "STOPPED"}, "stopped", gone},
-		{"Cast, an error", true, false, 300, looked{state: "STOPPED", why: "ERROR"}, "error", failed},
-		{"YouTube's app, no reason near the end", true, true, 590, looked{state: "STOPPED"}, "idle", "Finished"},
-		{"YouTube's app, no reason in the middle", true, true, 300, looked{state: "STOPPED"}, "stopped", gone},
-		{"YouTube's app, another app near the end", true, true, 590, looked{state: "STOPPED", taken: true}, "stopped", gone},
+		{"DLNA, near the end", false, false, 580, 600, looked{state: "STOPPED"}, "idle", "Finished"},
+		{"DLNA, one that's no longer than what counts as near the end", false, false, 3, 4, looked{state: "STOPPED"}, "idle", "Finished"},
+		{"DLNA, in the middle", false, false, 300, 600, looked{state: "STOPPED"}, "stopped", gone},
+		{"DLNA, nothing there", false, false, 300, 600, looked{state: "NO_MEDIA_PRESENT"}, "stopped", gone},
+		{"Cast, the end", true, false, 300, 600, looked{state: "STOPPED", why: "FINISHED"}, "idle", "Finished"},
+		{"Cast, another's video near the end", true, false, 590, 600, looked{state: "STOPPED", why: "INTERRUPTED"}, "stopped", gone},
+		{"Cast, no reason near the end", true, false, 590, 600, looked{state: "STOPPED"}, "stopped", gone},
+		{"Cast, an error", true, false, 300, 600, looked{state: "STOPPED", why: "ERROR"}, "error", failed},
+		{"YouTube's app, no reason near the end", true, true, 590, 600, looked{state: "STOPPED"}, "idle", "Finished"},
+		{"YouTube's app, no reason in the middle", true, true, 300, 600, looked{state: "STOPPED"}, "stopped", gone},
+		{"YouTube's app, another app near the end", true, true, 590, 600, looked{state: "STOPPED", taken: true}, "stopped", gone},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			k := newTable(t)
@@ -419,7 +420,7 @@ func TestHowAVideoEnds(t *testing.T) {
 			if c.app {
 				k.on.mode = "app"
 			}
-			tv.at, tv.length = c.at, 600
+			tv.at, tv.length = c.at, c.of
 			k.after(time.Second)
 			tv.say = c.l
 			k.after(time.Second)
@@ -428,7 +429,7 @@ func TestHowAVideoEnds(t *testing.T) {
 			k.after(time.Second)
 			k.is(c.state, c.message)
 			p, ok := k.positions.store().Get(a)
-			if watched := c.state == "idle" || c.at >= 570; !ok || p.Watched != watched || !watched && p.ResumeAt() != int(c.at) {
+			if watched := c.state == "idle" || c.at >= c.of-30; !ok || p.Watched != watched || !watched && p.ResumeAt() != int(c.at) {
 				t.Errorf("what's remembered of it: %+v", p)
 			}
 			if k.attempt != nil || len(k.server.doors) != 0 {
@@ -865,6 +866,58 @@ func TestAJumpToTheStartOnACastDevice(t *testing.T) {
 	k.told(tv, "load", "seek 0")
 }
 
+// Next at the queue's last video, or a song: there's nothing after it, and the command says so, whatever that one does. It
+// goes on as it was, and the TV is told nothing.
+func TestNextAtTheLastVideo(t *testing.T) {
+	k := newTable(t)
+	none := func(when string) {
+		t.Helper()
+		state, message, at, index := k.state, k.message, k.where(), k.index
+		var no refusal
+		if err := k.Do("next", nil, nil); !errors.As(err, &no) || no != "there's nothing after this one in the queue" {
+			t.Errorf("%s: %v", when, err)
+		}
+		if k.is(state, message); k.index != index || k.where() != at {
+			t.Errorf("%s: then it's at %d, %v", when, k.index, k.where())
+		}
+	}
+	k.do("play", on("192.0.2.1"), k.film("a.mp4"))
+	k.is("preparing", "Getting ready…")
+	none("while it's got ready")
+	k.settle()
+	tv := k.tvs["192.0.2.1"]
+	none("while it's starting")
+	k.told(tv, "load")
+	k.begins(tv)
+	none("while it plays")
+	k.do("pause", nil)
+	k.told(tv, "pause")
+	none("while it's paused")
+	k.told(tv)
+
+	// Once another is added there's one to go on to
+	k.do("add", nil, k.film("b.mp4"))
+	k.do("next", nil)
+	k.settle()
+	k.is("starting", "Starting on the TV…")
+	if k.index != 1 {
+		t.Errorf("with one added it's at %d", k.index)
+	}
+	k.do("stop", nil)
+	none("once it's stopped")
+	tv.refuse = errors.New("no")
+	k.do("resume", nil)
+	k.settle()
+	k.is("error", "no")
+	none("once it has failed")
+
+	k.do("clear", nil)
+	var no refusal
+	if err := k.Do("next", nil, nil); !errors.As(err, &no) || no != "nothing is playing" {
+		t.Errorf("with an empty queue: %v", err)
+	}
+}
+
 // Previous at the queue's first video: there's none before it, and the command says so unless that one plays.
 // One that's starting, and was to go on from further in, goes to its own start, as one that plays does.
 func TestPreviousAtTheFirstVideo(t *testing.T) {
@@ -874,7 +927,7 @@ func TestPreviousAtTheFirstVideo(t *testing.T) {
 		t.Helper()
 		state, message := k.state, k.message
 		var no refusal
-		if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's no video before this one" {
+		if err := k.Do("prev", nil, nil); !errors.As(err, &no) || no != "there's nothing before this one in the queue" {
 			t.Errorf("%s: %v", when, err)
 		}
 		if k.is(state, message); k.index != 0 {
@@ -1204,20 +1257,30 @@ func TestTheEndOfAConversionInTheQueue(t *testing.T) {
 	script(t, filepath.Join(k.dir, "bin"), "ffmpeg", "echo converted")
 	k.finder.stands = func(context.Context, string) []string { return []string{"192.0.2.1", "127.0.0.1"} }
 	a := k.film("old.mp4")
-	tv := k.plays(on("192.0.2.1"), a)
+	tv := k.plays(on("192.0.2.1"), a, k.film("old too.mp4"))
 	tv.at, tv.length = 100, 9 // what a TV says of a stream's length is what it has so far
 	k.after(time.Second)
 	k.after(saveEvery + time.Second)
 	if k.on.length != 600 || k.positions.Saved(a) != 100 {
 		t.Error(k.on.length, k.positions.Saved(a))
 	}
-	resp, err := http.Get(tv.last.url)
-	if err != nil {
-		t.Fatal(err)
+	ends := func() {
+		t.Helper()
+		resp, err := http.Get(tv.last.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		io.Copy(io.Discard, resp.Body)
+		resp.Body.Close()
+		k.stopsBy(tv, "")
 	}
-	io.Copy(io.Discard, resp.Body)
-	resp.Body.Close()
-	k.stopsBy(tv, "")
+	ends()
+	k.settle()
+	k.begins(tv)
+	if k.index != 1 {
+		t.Errorf("it's at %d of the queue", k.index)
+	}
+	ends()
 	k.is("idle", "Finished")
 }
 

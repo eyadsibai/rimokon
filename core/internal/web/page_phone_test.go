@@ -26,12 +26,12 @@ func inWords(t *testing.T) string {
 	t.Helper()
 	return `globalThis.navigator ??= { language: "en" };
 const location = { pathname: "/" }, localStorage = { getItem: () => null }; // (Node has one of its own, and prints a warning when it is used)
-` + pageSection(t, string(simpleLayout), "// What the pages say by themselves.", "function setLayout()")
+` + pageSection(t, string(simpleLayout), "const said = {", "function setLayout()")
 }
 
 // runPage runs JavaScript in node, with the owner's whole page. open(path, language, status) is the page on a phone in that
-// language, once it has its first answer. What it shows is in made, by id, and a list's buttons are its children. Time passes
-// by pass alone.
+// language, once it has its first answer. What it shows is in made, by id, and a list's buttons are its children. page is its own
+// element. Time passes by pass alone.
 func runPage(t *testing.T, exercise string) {
 	t.Helper()
 	node, err := exec.LookPath("node")
@@ -64,7 +64,7 @@ const open = async (path, speaks, status) => {
   };
   // THE PAGE
   await settle();
-  return { made, asked,
+  return { made, asked, page: document.documentElement,
     answer: async (s) => { status = s; await poll(); await settle(); },                                    // to the next question about the TV
     replies: (r) => { reply = r; },                                                                        // to what's pressed from now on
     tap: async (button) => { (made[button] || button).click(); await settle(); },                             // by its id, or itself

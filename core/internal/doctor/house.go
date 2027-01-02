@@ -23,6 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // house is what's set up.
@@ -279,17 +280,22 @@ func (d *Doctor) checkScenes(r *Report) {
 	}
 }
 
-// checkKeys is about pairing keys that others on this computer can read.
+// List the files alone. A wildcard would also take the right to enter
+// the folders that keep the Plex account and the libraries.
 func checkKeys(r *Report) {
 	dir := config.KeysDir()
-	var loose []string
-	for _, name := range files(dir) {
-		if st, err := os.Stat(filepath.Join(dir, name)); err == nil && st.Mode().Perm()&0o077 != 0 {
-			loose = append(loose, name)
+	var loose, paths []string
+	for _, folder := range []string{"", "library", "plex"} {
+		for _, name := range files(filepath.Join(dir, folder)) {
+			path := filepath.Join(dir, folder, name)
+			if st, err := os.Stat(path); err == nil && st.Mode().Perm()&0o077 != 0 {
+				loose = append(loose, filepath.Join(folder, name))
+				paths = append(paths, textfmt.ShellQuote(path))
+			}
 		}
 	}
 	if len(loose) > 0 {
-		r.add("config", Fail, "pairing keys", "others can read "+strings.Join(loose, ", "), "chmod 600 "+dir+"/*")
+		r.add("config", Fail, "pairing keys", "others can read "+strings.Join(loose, ", "), "chmod 600 "+strings.Join(paths, " "))
 	}
 }
 

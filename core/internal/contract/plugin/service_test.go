@@ -371,7 +371,7 @@ type deed struct{ does, runs string }
 func (s *aService) deeds() []deed {
 	all := []deed{{"service.setTvPower(false)", "tv off"}, {"service.toggleMute()", "mute"}}
 	if s.folder.name == "app" {
-		all = append(all, deed{`service.castCmd(["seek", "+10"])`, "cast seek +10"}, deed{`service.playYouTubeLink("https://youtu.be/abcdefghijk")`, "tv youtube --stdin"})
+		all = append(all, deed{`service.castCmd(["seek", "+10"])`, "cast seek +10"}, deed{`service.castCmd(["next"])`, "cast next"}, deed{`service.playYouTubeLink("https://youtu.be/abcdefghijk")`, "tv youtube --stdin"})
 	}
 	return all
 }

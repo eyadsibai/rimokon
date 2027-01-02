@@ -106,7 +106,7 @@ func movedTo(learned, conf *Dict, line string) string {
 		return ""
 	}
 	kind, from, to := moved[0], moved[1], moved[2]
-	if from == to || !hostRe.MatchString(to) || conf.Record(key).Value("host") != from || kindBoth(learned, conf, key) != kind {
+	if from == to || !isAddress(kind, to) || conf.Record(key).Value("host") != from || kindBoth(learned, conf, key) != kind {
 		return ""
 	}
 	for _, other := range conf.Keys() {

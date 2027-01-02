@@ -512,15 +512,19 @@ func TestRelocation187SetupKnowsADeviceThatIsntPaired(t *testing.T) {
 	})
 }
 
-// Casting goes to where the TV is, and never to another one at its address.
+// Casting goes to where the TV or the speaker is, and never to another one at its address.
 func TestRelocation187CastingGoesWhereTheDeviceIs(t *testing.T) {
 	eachKnown(t, func(t *testing.T, k knownKind) {
-		if k.table != "tv" {
+		to := ""
+		switch {
+		case k.kind == "sonos":
+			to = "--speakers den"
+		case k.table != "tv":
 			t.Skip("it isn't cast to")
 		}
 		h, before := knownHome(t, k, "")
-		must(t, os.Remove(h.Path("bin", "cast")))                                                      // not the stand-in
-		h.Stub("add", `rimokon cast add "$1"; code=$?; rimokon cast quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
+		must(t, os.Remove(h.Path("bin", "cast")))                                                             // not the stand-in
+		h.Stub("add", `rimokon cast add `+to+` "$1"; code=$?; rimokon cast quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
 		add := func(d contract.Device) *contract.LabResult {
 			return h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{d},
 				"add", "http://192.0.2.99/film.mp4")

@@ -36,15 +36,24 @@ func (a box) over(b box) bool {
 	return a.Left < b.Right && b.Left < a.Right && a.Top < b.Bottom && b.Top < a.Bottom
 }
 
+// answered waits for the first answer about the TV, which takes away what the page said until then.
+const answered = `for (let i = 0; i < 400 && !drawn?.name; i++) await new Promise((again) => setTimeout(again, 25));`
+
 const lookAtIt = `(async () => {
-  for (let i = 0; i < 400 && !drawn?.name; i++) await new Promise((again) => setTimeout(again, 25));  // the first answer about the TV
+  ` + answered + `
   for (const [font, text] of [["500 24px Rounded", "Back"], ["800 24px Rounded", "Back"], ["800 24px RoundedArabic", "رجوع"]]) await document.fonts.load(font, text);
   const box = (r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
   const colour = (e, what) => getComputedStyle(e)[what].match(/[\d.]+/g).map(Number);
   const hex = (c) => c.slice(0, 3).map((v) => v.toString(16).padStart(2, "0")).join("");
   const paper = (e) => { for (; e; e = e.parentElement) { const c = colour(e, "backgroundColor"); if (c[3] !== 0) return hex(c); } };
-  const says = document.querySelector("#toast:not([hidden]), #says.no"), notice = [];
-  for (const at of says ? [0, 1e6] : []) { scrollTo(0, at); notice.push(box(says.getBoundingClientRect())); }
+  const page = document.documentElement, says = document.querySelector("#toast:not([hidden]), #says.no"), notice = [];
+  for (const at of says ? [0, page.scrollHeight - innerHeight] : []) {
+    if (scrollY !== at) {
+      scrollTo(0, at);
+      await new Promise((seen) => requestAnimationFrame(() => requestAnimationFrame(seen)));  // an iPhone moves what stays in sight a moment later
+    }
+    notice.push(box(says.getBoundingClientRect()));
+  }
   const keys = [...document.querySelectorAll("button")].filter((b) => b.checkVisibility()), words = [];
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
@@ -62,7 +71,6 @@ const lookAtIt = `(async () => {
         room: box((key || document.documentElement).getBoundingClientRect()), ink: hex(colour(e, "color")), paper: paper(e) });
     }
   }
-  const page = document.documentElement;
   return { root: parseFloat(getComputedStyle(page).fontSize), width: page.clientWidth, height: innerHeight, scroll: page.scrollWidth, lang: page.lang,
     keys: keys.map((b) => ({ said: b.textContent.trim(), at: box(b.getBoundingClientRect()) })), words, notice };
 })()`
@@ -148,14 +156,20 @@ func simplePages(t *testing.T) map[string]string {
 		return &slowTV{volume: func(context.Context) (device.Volume, error) { return device.Volume{Level: 12, Known: true}, nil }}, nil
 	}
 	_, key := pass(t, s, 3*time.Hour, 40)
-	pages["a guest"] = serving(t, s) + "/guest/simple?t=" + key
+	_, days := pass(t, s, 72*time.Hour, 40)
+	at := serving(t, s)
+	pages["a guest"] = at + "/guest/simple?t=" + key
+	pages["a guest until another day"] = at + "/guest/simple?t=" + days
 	return pages
 }
 
 // speak has the page speak a language, and say something in it. (A guest's page has no toast.)
 func speak(language string) string {
-	return fmt.Sprintf(`language === %q || $("s-language").click();
-(typeof toast === "function" ? toast : (text) => say(text, true))("The TV isn't answering", 1e6)`, language)
+	return fmt.Sprintf(`(async () => {
+  %s
+  language === %q || $("s-language").click();
+  (typeof toast === "function" ? toast : (text) => say(text, true))("The TV isn't answering", 1e6);
+})()`, answered, language)
 }
 
 // The large keys on phones of 390 and 320 px, with the usual text, with text twice as large and with an iPhone's largest; in a

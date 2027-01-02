@@ -130,6 +130,9 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 				var err error
 				owned, err = s.LoadScreenVideo(ctx, url, title)
 				logLoad(asked, err)
+				if owned != nil { // it has the video, though the command may have been ended meanwhile
+					return nil
+				}
 				if errors.Is(err, castv2.ErrOwnedMediaUnconfirmed) {
 					return errScreenUncertain
 				}

@@ -49,6 +49,12 @@ func TestFind(t *testing.T) {
 	if got := Folders(); len(got) != 2 || got[0] != "/Applications" || got[1] != filepath.Join(second, "Applications") {
 		t.Errorf("a Mac has its apps in %q", got)
 	}
+	os.Unsetenv("HOME") // never an app of the folder that somebody is in
+	for _, folder := range Folders() {
+		if !filepath.IsAbs(folder) {
+			t.Errorf("without a HOME a Mac has its apps in %q", folder)
+		}
+	}
 }
 
 // macOS has this program in place of its open, and a folder for the socket.
