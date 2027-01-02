@@ -55,7 +55,7 @@ if [[ "$#" -ge 8 && "$1 $2 $3 $4 $5 $6" == "--user --map-root-user --net -- sh -
 fi
 if [[ "$#" -ge 5 && "$1" == --user && "$2" == --map-user=* && "$3" == --map-group=* && "$4" == -- ]]; then
   printf 'drop\n' >>"$RECEIPT"
-  [[ $(<"$RESERVATION") == 36866,47984,47989,47990,48010 ]] || exit 93
+  [[ $(<"$RESERVATION") == 36866,47984,47989,47990,48010,60000 ]] || exit 93
   shift 4
   exec "$@"
 fi
