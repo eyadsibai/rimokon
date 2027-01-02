@@ -21,11 +21,52 @@ Good places to start. Please comment on the issue before you start, so two peopl
 | Area | Difficulty | What to do |
 | --- | --- | --- |
 | Your own TV | Easy | [Report what works on your model](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) |
+| A TV that Rimokon can't control yet | Easy, help wanted | [#761: ask your Vizio, Panasonic, older LG, Philips or Sony TV about itself](https://github.com/eyadsibai/rimokon/issues/761), with [one command that only reads](#a-tv-that-rimokon-cant-control-yet) |
 | On-screen keyboards | Easy | [Send the letter grid of an app](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml). You need an LG TV with that app |
 | Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82), in [about ten minutes](docs/testing-on-a-real-tv.md#android-tv-and-google-tv). You need an Android TV or Google TV |
 | Android TV emulator | Small, good first issue | [#83: try it on a Mac](https://github.com/eyadsibai/rimokon/issues/83). You need one with an M1 or newer; [how it works](#the-android-tv-emulator) |
 
 More may be open under [good first issue](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [help wanted](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). Leave the ones labelled `status: in progress`: someone is already on them.
+
+### A TV that Rimokon can't control yet
+
+Do you have a Vizio, a Panasonic, an LG of 2012 or 2013, or a Philips or Sony without Android TV? An answer from it can decide which driver comes next. [More TV brands](docs/design/more-tv-brands.md) says what is known about each.
+
+1. Turn the TV on and find its address. The TV's network settings show it, and often `rimokon discover` does too. If Rimokon calls it `androidtv`, `roku` or `samsung`, Rimokon can control it already, and [a report of what works](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) helps more.
+2. Run the command for your brand, with the address in place of `ADDRESS`. It asks the TV about itself and changes nothing. It prints only the model and the versions. The TV's whole answer can also hold its name, its IDs and its serial number, so please don't post that.
+3. Read what it printed, and **take out every address, serial number, ID and name.** An error from `curl` can name the address too.
+4. Post the rest [in a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) or [in #761](https://github.com/eyadsibai/rimokon/issues/761), with the model and the year. An error, or no answer at all, is worth posting too. Say whether you would try a driver later.
+
+**Vizio**, 2016 or newer. If there's no answer, try `9000` in place of `7345`. `-k` is there because the TV's certificate carries another name.
+
+```sh
+curl -k -fsS -m 5 https://ADDRESS:7345/state/device/deviceinfo | tr -d '\n' | grep -oE '"(MODEL_NAME|API_VERSION|RESULT)" *: *"[^"]*"'
+```
+
+**LG** of 2012 or 2013, without webOS. Rimokon may list it as `lg`, but can't control it yet.
+
+```sh
+curl -fsS -m 5 -A UDAP/2.0 'http://ADDRESS:8080/udap/api/data?target=rootservice.xml' | grep -oE '<(modelName|tvEvent)>[^<]*'
+```
+
+**Panasonic** with Panasonic's own system. The second command shows `X_GetEncryptSessionId` if the TV wants a PIN.
+
+```sh
+curl -fsS -m 5 http://ADDRESS:55000/nrc/ddd.xml | grep -oE '<([a-z]+:)?(modelNumber|X_VERSION|X_NRCCAP)>[^<]*'
+curl -fsS -m 5 http://ADDRESS:55000/nrc/sdd_0.xml | grep -oE 'X_SendKey|X_GetEncryptSessionId' | sort -u
+```
+
+**Philips** without Android TV. If there's no answer, try `https://ADDRESS:1926/system` with `-k`, and for a set of 2011 `http://ADDRESS:1925/1/system`. Wait a few seconds between two tries.
+
+```sh
+curl -fsS -m 5 http://ADDRESS:1925/system | tr -d '\n' | grep -oE '"(model|api_version|pairing_type|os_type)" *: *("[^"]*"|\{[^}]*\})'
+```
+
+**Sony** without Android TV:
+
+```sh
+curl -fsS -m 5 -d '{"method":"getInterfaceInformation","id":1,"params":[],"version":"1.0"}' http://ADDRESS/sony/system | tr -d '\n' | grep -oE '"(modelName|interfaceVersion|error)" *: *("[^"]*"|\[[^]]*\])'
+```
 
 ## How Rimokon is put together
 
