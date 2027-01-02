@@ -467,6 +467,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			}
 		}
 		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
+		// What a press asks for and the queue of what waits are run, in contract/plugin and contract/linuxapp
 	}
 	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))
 	must(t, err)
