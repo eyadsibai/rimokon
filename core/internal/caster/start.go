@@ -113,8 +113,10 @@ func (p *queuePlayer) start(n int, fromStart bool, to *py.Object) {
 	p.index = n
 	p.history = p.recentSession(p.items[n])
 	from := -1
-	if fromStart || p.items[n].fromStart {
+	if fromStart {
 		from = 0
+	} else if p.items[n].fromStart {
+		from = p.items[n].startAt
 	} else if p.asked.waits && p.on.played {
 		from = int(p.sure()) // held by message, even within the usual resume margins
 	}

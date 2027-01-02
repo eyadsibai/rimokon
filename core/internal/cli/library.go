@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/py"
@@ -47,10 +48,15 @@ const libraryHelp = `= add: set up a Jellyfin or Plex server | zsh: set up a Jel
 = search: find movies and episodes
   rimokon library search [--json] [--library NAME] [--limit N] [--] QUERY | --stdin
 = recent: what was added last
-  rimokon library recent [--json] [--library NAME] [--limit N]
+  rimokon library recent [--json] [--library NAME] [--limit N] [--begun-first]
                                  videos to cast: movies and episodes (a matching show brings
                                  its episodes), newest first for recent; after --, the
-                                 query is all words, even ones that start with -
+                                 query is all words, even ones that start with -;
+                                 --begun-first has what you were watching before the newest
+= continue: what you were watching
+  rimokon library continue [--json] [--library NAME] [--limit N]
+                                 what was begun and not finished on Plex or Jellyfin, the last
+                                 watched first; on Plex also the episodes that come next
 `
 
 func (b *beam) library(args []string) int {
@@ -61,7 +67,7 @@ func (b *beam) library(args []string) int {
 	ctx := context.Background()
 	var err error
 	switch cmd {
-	case "discover", "add", "remove", "forget", "list", "search", "recent", "browse":
+	case "discover", "add", "remove", "forget", "list", "search", "recent", "continue", "browse":
 		if err := b.localSettings(); err != nil {
 			return b.failed(err)
 		}
@@ -75,7 +81,7 @@ func (b *beam) library(args []string) int {
 		err = b.libraryList(args)
 	case "remove", "forget":
 		err = b.untilStopped(ctx, func(ctx context.Context) error { return b.libraryRemove(ctx, args) })
-	case "search", "recent":
+	case "search", "recent", "continue":
 		err = b.libraryBrowse(ctx, cmd, args)
 	case "discover":
 		err = b.untilStopped(ctx, func(ctx context.Context) error { return b.findDLNALibraries(ctx, args) })
@@ -417,7 +423,7 @@ func (b *beam) libraryRemove(ctx context.Context, args []string) error {
 
 func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) error {
 	var words []string
-	asJSON, fromStdin, want, limit := false, false, "", 50
+	asJSON, fromStdin, begun, want, limit := false, false, false, "", 50
 	for ; len(args) > 0; args = args[1:] {
 		a := args[0]
 		if a == "--" { // the rest is the query, even words that start with -
@@ -429,6 +435,8 @@ func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) err
 			asJSON = true
 		case a == "--stdin" && cmd == "search": // kept out of the process list
 			fromStdin = true
+		case a == "--begun-first" && cmd == "recent": // the windows' lists
+			begun = true
 		case a == "--library" && len(args) > 1:
 			want, args = args[1], args[1:]
 		case a == "--limit" && len(args) > 1:
@@ -464,6 +472,9 @@ func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) err
 	if cmd == "search" && query == "" {
 		return usage
 	}
+	if cmd == "continue" && query != "" {
+		return exitcode.Wrong("usage: rimokon library continue [--json] [--library NAME] [--limit N]")
+	}
 	libs := library.AllFrom(b.settings)
 	if want != "" || len(libs) <= 1 {
 		l, err := library.PickFrom(want, libs) // it says when there's none
@@ -472,44 +483,131 @@ func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) err
 		}
 		libs = []library.Library{l}
 	}
-	return b.untilStopped(ctx, func(ctx context.Context) error { return b.libraryRows(ctx, cmd, libs, query, limit, asJSON) })
-}
-
-// libraryRows prints what the libraries have, each asked in its turn: one that can't be asked
-// doesn't keep the others' rows back.
-func (b *beam) libraryRows(ctx context.Context, cmd string, libs []library.Library, query string, limit int, asJSON bool) error {
-	var rows []library.Row
-	var failed error
-	for _, l := range libs {
-		found, err := browse(ctx, l, cmd, query, limit)
+	return b.untilStopped(ctx, func(ctx context.Context) error {
+		rows, err := b.libraryRows(ctx, cmd, libs, query, limit)
+		switch {
+		case err != nil:
+			return err
+		case begun:
+			rows = begunFirst(ctx, libs, rows, limit)
+		case cmd == "continue" && !asJSON:
+			b.printBegun(rows, false)
+			return nil
+		}
 		if ctx.Err() != nil {
 			return ctx.Err()
+		}
+		b.printRows(rows, asJSON)
+		return nil
+	})
+}
+
+// libraryRows is what the libraries have, each asked in its turn: one that can't be asked
+// doesn't keep the others' rows back.
+func (b *beam) libraryRows(ctx context.Context, cmd string, libs []library.Library, query string, limit int) ([]library.Row, error) {
+	rows, failed := b.askEach(ctx, cmd, libs, query, limit)
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if failed != nil && len(rows) == 0 {
+		return nil, errors.New("") // said there
+	}
+	return rows, nil
+}
+
+// begunFirst puts what was begun and not finished before rows, each of them once. A server that can't say has none, which is
+// no reason to show nothing.
+func begunFirst(ctx context.Context, libs []library.Library, rows []library.Row, limit int) []library.Row {
+	var lists [][]library.Row
+	for _, l := range libs {
+		if l.Kind == library.DLNAKind {
+			continue
+		}
+		if found, err := browse(ctx, l, "continue", "", plexShown); err == nil {
+			lists = append(lists, found)
+		}
+	}
+	all := lastWatchedFirst(lists)
+	has := map[string]bool{}
+	for _, r := range all {
+		has[r.Src()] = true
+	}
+	for _, r := range rows {
+		if !has[r.Src()] {
+			all = append(all, r)
+		}
+	}
+	return all[:min(limit, len(all))]
+}
+
+// lastWatchedFirst makes one list of some that each have what was watched last first. An episode that comes next was never
+// watched, so it stays with what stands before it.
+func lastWatchedFirst(lists [][]library.Row) (rows []library.Row) {
+	lists = slices.Clone(lists)
+	before := make([]time.Time, len(lists))
+	for i := range before {
+		before[i] = time.Now()
+	}
+	for {
+		next, at := -1, time.Time{}
+		for i, l := range lists {
+			if len(l) == 0 {
+				continue
+			}
+			if t := l[0].Watched(); !t.IsZero() {
+				before[i] = t
+			}
+			if next < 0 || before[i].After(at) {
+				next, at = i, before[i]
+			}
+		}
+		if next < 0 {
+			return rows
+		}
+		rows, lists[next] = append(rows, lists[next][0]), lists[next][1:]
+	}
+}
+
+// askEach is what the libraries have, and the last of the faults that it says.
+func (b *beam) askEach(ctx context.Context, cmd string, libs []library.Library, query string, limit int) (rows []library.Row, failed error) {
+	lists := make([][]library.Row, 0, len(libs))
+	for _, l := range libs {
+		if cmd == "continue" && l.Kind == "dlna" && len(libs) > 1 {
+			continue // it knows nothing of who watched what
+		}
+		found, err := browse(ctx, l, cmd, query, limit)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
 		}
 		if err != nil {
 			fmt.Fprintf(b.stderr, "%s: %s: %v\n", naming.Command(), l.Name, err)
 			failed = err
 			continue
 		}
-		rows = append(rows, found...)
+		lists = append(lists, found)
 	}
 	if failed != nil {
 		b.logErr = library.LogText(failed)
-		if len(rows) == 0 {
-			return errors.New("") // said above
-		}
 	}
-	if cmd == "recent" && len(libs) > 1 { // newest first across the libraries too
+	rows = slices.Concat(lists...)
+	switch {
+	case len(libs) == 1 || cmd == "search":
+		return rows, failed
+	case cmd == "recent": // newest first across the libraries too
 		slices.SortStableFunc(rows, func(x, y library.Row) int { return cmp.Compare(y.Added(), x.Added()) })
-		rows = rows[:min(limit, len(rows))]
+	case cmd == "continue":
+		rows = lastWatchedFirst(lists)
 	}
-	b.printRows(rows, asJSON)
-	return nil
+	return rows[:min(limit, len(rows))], failed
 }
 
 func browse(ctx context.Context, l library.Library, cmd, query string, limit int) ([]library.Row, error) {
 	if l.Kind == library.DLNAKind {
 		if cmd == "search" {
 			return l.SearchDLNA(ctx, query, limit)
+		}
+		if cmd == "continue" {
+			return nil, &library.Error{Msg: "a DLNA server doesn't say what was being watched", ForLog: "DLNA has no list of what was being watched"}
 		}
 		return nil, &library.Error{Msg: "DLNA has no recent date; use rimokon library browse --library " + l.Name, ForLog: "DLNA has no recent date"}
 	}
@@ -518,9 +616,12 @@ func browse(ctx context.Context, l library.Library, cmd, query string, limit int
 		return nil, err
 	}
 	var rows []library.Row
-	if cmd == "search" {
+	switch cmd {
+	case "search":
 		rows, err = s.Search(ctx, query, limit)
-	} else {
+	case "continue":
+		rows, err = s.Continue(ctx, limit)
+	default:
 		rows, err = s.Recent(ctx, limit)
 	}
 	if err != nil {
@@ -553,4 +654,30 @@ func (b *beam) printRows(rows []library.Row, asJSON bool) {
 		}
 		fmt.Fprintf(b.stdout, "%-24s %s%s\n", r.ID(), r.Label(), length)
 	}
+}
+
+// printBegun prints what was being watched and where it was stopped, with the numbers that rimokon plex resume takes.
+func (b *beam) printBegun(rows []library.Row, numbered bool) {
+	if len(rows) == 0 {
+		fmt.Fprintln(b.stdout, "nothing was begun that isn't finished")
+	}
+	for i, r := range rows {
+		if numbered {
+			fmt.Fprintf(b.stdout, "%3d  ", i+1)
+		}
+		fmt.Fprintf(b.stdout, "%-24s %s  (%s)\n", r.ID(), r.Label(), begunAt(r))
+	}
+}
+
+func begunAt(r library.Row) string {
+	at := "not begun yet"
+	if r.Place() > 0 {
+		at = "at " + clock(r.Place())
+		if r.Seconds() > 0 {
+			at += " of " + clock(r.Seconds())
+		}
+	} else if r.Seconds() > 0 {
+		at += fmt.Sprintf(", %d min", r.Seconds()/60)
+	}
+	return at
 }

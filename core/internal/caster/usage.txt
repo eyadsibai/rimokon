@@ -68,6 +68,7 @@ cast — our own caster for the living-room TV: a queue, resume, links, transcod
 
 Options for play/add: --transcode always converts with ffmpeg; --no-subs skips subtitles;
 --from-start plays each of these from its start this time, whatever place is remembered;
+--at 1:02:03 starts the first of them there instead;
 --audio plays only the sound of a video, link or radio station.
 
 Local music (MP3, M4A, AAC, FLAC and other audio files) uses the same queue.

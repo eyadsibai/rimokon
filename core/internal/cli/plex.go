@@ -29,6 +29,13 @@ const plexHelp = `= login: sign in to Plex with a code
 = use: cast from one of your Plex servers
   rimokon plex use SERVER [--name NAME]
                                  set a server up as a library to cast from
+= continue: what you were watching on Plex
+  rimokon plex continue [--json] what was begun and not finished, and the episodes that come
+                                 next, with the place where each was stopped
+= resume: go on with it on a TV
+  rimokon plex resume [TV] [NUMBER|ID]
+                                 play one of them there, at the second where it was stopped;
+                                 without a number it shows the list and asks
 = logout: sign out of Plex
   rimokon plex logout            forget the sign-in, and the libraries that came with it
 `
@@ -49,13 +56,19 @@ func (b *beam) plex(args []string) int {
 		do = b.plexServers
 	case "use":
 		do = b.plexUse
+	case "continue":
+		do = b.plexContinue
 	case "logout":
 		do = b.plexLogout
+	case "resume":
 	default:
 		return b.libraryEnd(exitcode.Wrong("unknown command %s (rimokon plex --help)", py.Repr(cmd)))
 	}
 	if err := b.localSettings(); err != nil {
 		return b.failed(err)
+	}
+	if cmd == "resume" {
+		return b.plexResume(args)
 	}
 	return b.libraryEnd(b.untilStopped(context.Background(), func(ctx context.Context) error { return do(ctx, args) }))
 }

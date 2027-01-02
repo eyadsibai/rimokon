@@ -11,8 +11,8 @@ _beam_cmds="version demo setup tvs speakers use link forget discover adapters st
   gridtype play pause stop ff rew shot peek present test-screen pair sonos speaker vol mute unmute
   remote pipe message cast move seek videos gui library plex screen headless devmode wait-tv
   firewall activity scenes mqtt mpris palette menu web agents mcp help volume log settings"
-_beam_library_cmds="add discover browse list remove search recent"
-_beam_plex_cmds="login servers use logout"
+_beam_library_cmds="add discover browse list remove search recent continue"
+_beam_plex_cmds="login servers use continue resume logout"
 _beam_beam_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
   restart remove move clear stop resync status quit"
 _beam_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump restart
@@ -141,7 +141,7 @@ _beam_tool() {
       case $sub in
         play|add)
           if [[ ${COMP_WORDS[COMP_CWORD-1]} == --to ]]; then _beam_reply "$(_beam_tvs)"  # a name; commas between more
-          elif [[ $_beam_cur == -* ]]; then _beam_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          elif [[ $_beam_cur == -* ]]; then _beam_reply "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
           fi ;;
         status) _beam_reply "--json" ;;
         history) _beam_reply "--clear" ;;
@@ -277,7 +277,7 @@ _beam() {
         _beam_reply "--toggle --check"
       elif ((n == 1)); then
         if [[ $_beam_cur == -* ]]; then
-          _beam_reply "--plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --window"
+          _beam_reply "--plan --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all --window"
         else
           _beam_reply "$_beam_beam_cast_cmds"
           local f
@@ -290,9 +290,9 @@ _beam() {
         _beam_reply "$(_beam_tvs)"
       elif [[ $_beam_cur == -* ]]; then
         if [[ ${COMP_WORDS[i+1]} == --plan ]]; then
-          _beam_reply "--json --transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          _beam_reply "--json --transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
         else
-          _beam_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+          _beam_reply "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
         fi
       fi ;;
     settings)
@@ -325,13 +325,15 @@ _beam() {
                  fi ;;
           list:*) _beam_reply "--json" ;;
           search:*) [[ $_beam_cur == -* ]] && _beam_reply "--json --library --limit --stdin" ;;
-          recent:*) [[ $_beam_cur == -* ]] && _beam_reply "--json --library --limit" ;;
+          recent:*) [[ $_beam_cur == -* ]] && _beam_reply "--json --library --limit --begun-first" ;;
+          continue:*) [[ $_beam_cur == -* ]] && _beam_reply "--json --library --limit" ;;
         esac
       fi
       compopt +o default +o bashdefault 2>/dev/null ;;
     plex)
       if ((n == 1)); then _beam_reply "$_beam_plex_cmds"
-      elif [[ ${COMP_WORDS[i+1]} == servers ]]; then _beam_reply "--json"
+      elif [[ ${COMP_WORDS[i+1]} == servers || ${COMP_WORDS[i+1]} == continue ]]; then _beam_reply "--json"
+      elif [[ ${COMP_WORDS[i+1]} == resume ]] && ((n == 2)); then _beam_reply "$(_beam_tvs)"
       elif [[ ${COMP_WORDS[i+1]} == use ]] && ((n > 2)) && [[ $_beam_cur == -* ]]; then _beam_reply "--name"
       fi
       compopt +o default +o bashdefault 2>/dev/null ;;

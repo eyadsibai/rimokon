@@ -249,7 +249,7 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	subset(t, samsung+" key", c(samsung+" key "), words("SOURCE RETURN CHUP"))
 	matches(t, c, samsung+" vol ", "up down")
 	matches(t, c, "beam screen audio ", "tv local toggle")
-	const castOptions = "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
+	const castOptions = "--transcode --no-subs --audio --from-start --at --folder --library --stdin --to --all"
 	matches(t, c, "cast play --", castOptions)
 	subset(t, "beam cast", c("beam cast "), h.subs["cast"].without(castInternal))
 	subset(t, "cast controls", c("beam cast "), words("recent history sub-offset"))
@@ -268,7 +268,7 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "cast history --", "--clear")
 
 	for _, tc := range []struct{ line, want string }{
-		{"beam library ", "add list remove search recent browse discover"},
+		{"beam library ", "add list remove search recent continue browse discover"},
 		{"beam library discover ", "dlna"},
 		{"beam library discover dlna --", "--json"},
 		{"beam library add dlna http://nas/description.xml --", "--name"},
@@ -282,13 +282,21 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 		{"beam library add plex http://px:32400 --", "--name"},
 		{"beam library remove ", "home plex"},
 		{"beam library search news --library ", "home plex"},
-		{"beam library recent --", "--json --library --limit"},
+		{"beam library recent --", "--json --library --limit --begun-first"},
+		{"beam library continue --", "--json --library --limit"},
 		{"beam library search --", "--json --library --limit --stdin"},
 		{"beam apps --", "--json --refresh --all"},
 		{"beam -t box apps --r", "--refresh"},
 		{lg + " vol ", "up down"},
 	} {
 		matches(t, c, tc.line, tc.want)
+	}
+	matches(t, c, "beam plex ", "login servers use continue resume logout")
+	matches(t, c, "beam plex servers --", "--json")
+	matches(t, c, "beam plex continue --", "--json")
+	matches(t, c, "beam plex use attic --", "--name")
+	for sub := range words("resume") {
+		exact(t, "beam plex "+sub, c("beam plex "+sub+" "), tvs)
 	}
 	// A similarly named file in the current directory cannot turn a cast command into a path.
 	exact(t, "cast status in videos", c("beam -t box cast status --", "COMPLETE_CWD="+h.Path("videos")), words("--json"))

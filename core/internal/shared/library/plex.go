@@ -113,6 +113,31 @@ func firstOf(limit int) urlopen.Form {
 	return urlopen.Form{"X-Plex-Container-Start", "0", "X-Plex-Container-Size", strconv.Itoa(limit)}
 }
 
+// begun is Plex's own Continue Watching, as its page documents it: GET /hubs/continueWatching (https://developer.plex.tv/pms/).
+// The answer has the server's other lists for the home page too.
+func (p plex) begun(ctx context.Context, s *Server, limit int) ([]*py.Object, error) {
+	mc, err := p.container(ctx, s, "/hubs/continueWatching", urlopen.Form{"count", strconv.Itoa(limit)})
+	if err != nil {
+		return nil, err
+	}
+	hubs, err := s.objects(mc.Get("Hub"))
+	if err != nil {
+		return nil, err
+	}
+	var out []*py.Object
+	for _, hub := range hubs {
+		if !strings.Contains(strings.ToLower(text(hub.Get("hubIdentifier"))), "continue") { // "home.continue" there
+			continue
+		}
+		for _, m := range list(hub.Get("Metadata")) {
+			if slices.Contains([]string{"movie", "episode", "clip"}, text(m.Get("type"))) {
+				out = append(out, m)
+			}
+		}
+	}
+	return out, nil
+}
+
 func (p plex) recent(ctx context.Context, s *Server, limit int) ([]*py.Object, error) {
 	mc, err := p.container(ctx, s, "/library/sections", nil)
 	if err != nil {
@@ -160,7 +185,7 @@ func (p plex) season(ctx context.Context, s *Server, m *py.Object) ([]*py.Object
 func (p plex) row(s *Server, m *py.Object) Row {
 	part := first(first(m.Get("Media")).Get("Part"))
 	r := Row{kind: "video", title: text(m.Get("title")), year: orNil(m.Get("year")), duration: int(number(m.Get("duration")) / 1000),
-		stoppedAt: number(m.Get("viewOffset")) / 1000, added: int64(number(m.Get("addedAt"))),
+		stoppedAt: number(m.Get("viewOffset")) / 1000, watched: moment(number(m.Get("lastViewedAt"))), added: int64(number(m.Get("addedAt"))),
 		subtitles: slices.ContainsFunc(list(part.Get("Stream")), func(st *py.Object) bool { return number(st.Get("streamType")) == 3 })}
 	switch text(m.Get("type")) {
 	case "movie":
@@ -206,12 +231,9 @@ func (p plex) play(s *Server, id string, m *py.Object) (*Playable, error) {
 	}
 	r := p.row(s, m)
 	container := text(media.Get("container"))
-	sep := "?"
-	if strings.Contains(key, "?") {
-		sep = "&"
-	}
-	out := &Playable{Title: r.Label(), Duration: r.duration, Position: places.ResumeAt(r.stoppedAt, float64(r.duration)),
-		TVURL: s.URL + key + sep + "X-Plex-Token=" + py.Quote(s.token), URL: s.URL + key, Headers: p.headers(s), MIME: mimeOf(container)}
+	// The TV gets no address of the server's: it would have the key in it, which anybody could use who sees it
+	out := &Playable{Title: r.Label(), Duration: r.duration, Position: places.ResumeAt(r.stoppedAt, float64(r.duration)), Watched: r.watched,
+		URL: s.URL + key, Headers: p.headers(s), MIME: mimeOf(container)}
 	var video *py.Object
 	var subs []*py.Object
 	for _, st := range list(part.Get("Stream")) {

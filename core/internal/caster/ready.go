@@ -3,6 +3,7 @@ package caster
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -28,6 +29,7 @@ type item struct {
 	delay            subtitleOffset
 	Duration         int  // seconds, 0 when unknown
 	fromStart        bool // asked to play from its start, whatever is remembered; until it has
+	startAt          int  // or from so many seconds in, with fromStart
 
 	hd           bool // a Cast device didn't play it above 1080p
 	converts     bool // a DLNA TV didn't play the music as it is
@@ -229,6 +231,9 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 	if err == nil {
 		err = ctx.Err()
 	}
+	if err == nil && asked && resume > 0 && v.length > 0 && float64(resume) >= v.length {
+		err = fmt.Errorf("can't start %s in: it's only %s long", clock(resume), clock(v.length))
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -358,8 +363,8 @@ func (p *preparer) fromLibrary(ctx context.Context, it item, target Target, aske
 			return nil, err
 		}
 	}
-	if _, ok := p.remembered(it); !asked && !ok {
-		resume = int(found.Position) // nothing remembered here: where the server says it was stopped
+	if here, ok := p.remembered(it); !asked && (!ok || found.Watched.After(here.At)) {
+		resume = int(found.Position) // where the server says it was stopped: nothing is remembered here, or it went on since
 	}
 	server := it.Server
 	if server == "" {

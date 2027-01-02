@@ -31,6 +31,7 @@ complete -c cast -n '__fish_seen_subcommand_from play add' -l transcode -d 'Alwa
 complete -c cast -n '__fish_seen_subcommand_from play add' -l no-subs -d 'Skip subtitles'
 complete -c cast -n '__fish_seen_subcommand_from play add' -l audio -d 'Only the sound; desktop is what this computer plays'
 complete -c cast -n '__fish_seen_subcommand_from play add' -l from-start -d 'Whatever place is remembered'
+complete -c cast -n '__fish_seen_subcommand_from play add' -l at -x -d 'Start the first one there: 90, or 1:02:03'
 complete -c cast -n '__fish_seen_subcommand_from history' -l clear -d 'Forget all places'
 complete -c cast -n '__fish_seen_subcommand_from play add' -l stdin -d 'Files and links from stdin, one a line'
 complete -c cast -n '__fish_seen_subcommand_from play' -l folder -d 'Then the rest of its folder'

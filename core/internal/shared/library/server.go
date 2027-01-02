@@ -42,6 +42,7 @@ type api interface {
 	headers(s *Server) http.Header
 	check(ctx context.Context, s *Server, user string) (name string, err error)
 	search(ctx context.Context, s *Server, query string, limit int) ([]*py.Object, error)
+	begun(ctx context.Context, s *Server, limit int) ([]*py.Object, error) // and not finished
 	recent(ctx context.Context, s *Server, limit int) ([]*py.Object, error)
 	lookup(ctx context.Context, s *Server, id string) ([]*py.Object, error)
 	season(ctx context.Context, s *Server, item *py.Object) ([]*py.Object, error) // nil: it's in none
@@ -111,6 +112,27 @@ func (s *Server) Search(ctx context.Context, query string, limit int) ([]Row, er
 	return s.rows(items, limit), err
 }
 
+// Continue is what was begun and isn't finished, and the episodes that come next, the last watched first. It's the server's own
+// list, without what cast has played to its end since. Each row's place is the later of cast's and the server's, to the second.
+func (s *Server) Continue(ctx context.Context, limit int) ([]Row, error) {
+	items, err := s.api.begun(ctx, s, limit)
+	var rows []Row
+	for _, r := range s.rows(items, limit) {
+		if r.finished {
+			continue
+		}
+		if !r.kept {
+			r.position = max(int(r.stoppedAt), 0)
+		}
+		if r.duration > 0 && r.position >= r.duration {
+			r.position = 0
+		}
+		r.listed = true
+		rows = append(rows, r)
+	}
+	return rows, err
+}
+
 // Recent is what was added last, the newest first.
 func (s *Server) Recent(ctx context.Context, limit int) ([]Row, error) {
 	items, err := s.api.recent(ctx, s, limit)
@@ -135,11 +157,12 @@ func (s *Server) row(it *py.Object, all map[string]places.Place) Row {
 	r := s.api.row(s, it)
 	r.id, r.library, r.server = s.api.id(it), s.Name, s.Kind
 	r.src = s.Src(r.id)
-	at, ok := s.remembered(all, r.src)
-	if !ok {
-		at = places.ResumeAt(r.stoppedAt, float64(r.duration))
+	place, ok := s.remembered(all, r.src)
+	if r.kept = ok && !r.watched.After(place.At); r.kept {
+		r.position, r.watched, r.finished = place.ResumeAt(), place.At, place.Watched
+	} else {
+		r.position = places.ResumeAt(r.stoppedAt, float64(r.duration))
 	}
-	r.position = at
 	return r
 }
 
@@ -204,9 +227,13 @@ type Row struct {
 	year, season, episode    any // as the server gave them: a number, or nil
 	duration                 int
 	subtitles                bool
-	stream                   string  // its file's address, without the token
-	stoppedAt                float64 // where the server says it was stopped, in seconds
-	position                 any     // where to go on, 0 for the start
+	stream                   string    // its file's address, without the token
+	stoppedAt                float64   // where the server says it was stopped, in seconds
+	watched                  time.Time // when; zero when nobody says
+	position                 int       // where to go on, 0 for the start
+	kept                     bool      // as cast remembers it, and not the server
+	finished                 bool      // and it has played it to its end
+	listed                   bool      // it's of Continue's list
 	added                    int64
 	thumb                    string // its picture's file here, "" for none
 	picture                  string // the picture's path on the server
@@ -224,12 +251,20 @@ func (r Row) Added() int64 { return r.added }
 // Seconds is how long it is, 0 when that isn't known.
 func (r Row) Seconds() int { return r.duration }
 
+// Place is where to go on with it, in seconds, and Watched when that was, zero when nobody says.
+func (r Row) Place() int         { return r.position }
+func (r Row) Watched() time.Time { return r.watched }
+
 // Object is the row for --json, which the bar's window and beam web read.
 func (r Row) Object() *py.Object {
-	return py.NewObject().Set("id", r.ID()).Set("src", r.src).Set("library", r.library).Set("server", r.server).
+	o := py.NewObject().Set("id", r.ID()).Set("src", r.src).Set("library", r.library).Set("server", r.server).
 		Set("type", r.kind).Set("title", r.title).Set("year", r.year).Set("show", r.show).Set("season", r.season).
 		Set("episode", r.episode).Set("duration", r.duration).Set("subtitles", r.subtitles).Set("stream", r.stream).
 		Set("thumb", r.thumb).Set("added", int(r.added)).Set("position", r.position)
+	if r.listed {
+		o.Set("watched", int(max(r.watched.Unix(), 0)))
+	}
+	return o
 }
 
 // Label is how an item reads in a queue: "Show · S1E2 · Title", or "Title (2021)". It's safe to
@@ -363,8 +398,9 @@ type Subtitles struct {
 type Playable struct {
 	Resource  *dlna.Resource // only for a media server with an approved origin and pinned address
 	Title     string
-	Duration  int // seconds
-	Position  int // where the server says to go on, 0 for the start
+	Duration  int       // seconds
+	Position  int       // where the server says to go on, 0 for the start
+	Watched   time.Time // when it was there, as the server has it; zero when it doesn't say
 	TVURL     string
 	URL       string // the file's address without the token, for one who sends Headers
 	Headers   http.Header
@@ -438,4 +474,12 @@ func unixTime(s string) int64 {
 		}
 	}
 	return 0
+}
+
+// moment is a time that a server gives in seconds, zero for none.
+func moment(secs float64) time.Time {
+	if secs <= 0 {
+		return time.Time{}
+	}
+	return time.Unix(int64(secs), 0)
 }

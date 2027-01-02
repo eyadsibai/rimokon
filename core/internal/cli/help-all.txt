@@ -225,9 +225,13 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon library browse --library NAME [--container ID] [--offset N] [--limit N] [--json]
                               list folders and playable videos on a DLNA server
   rimokon library recent [--json]  what was added last; rimokon library list, remove <name>
+  rimokon library continue [--json]  what you were watching on Plex and Jellyfin
 = plex: your Plex account, and its servers to cast from
   rimokon plex login          sign in to your Plex account with a code; no password is typed here
   rimokon plex servers        the servers it reaches; rimokon plex use <server>, logout
+  rimokon plex continue       what you were watching, and where each was stopped
+  rimokon plex resume [TV] [N]
+                              go on with one of them on a TV, at that second
 = screen: the TV as a wireless screen
   rimokon screen [on|off|toggle|extend|mirror|audio|headless|status|setup|pair]
                               an LG or Android TV as a wireless 4K extra screen, or mirroring

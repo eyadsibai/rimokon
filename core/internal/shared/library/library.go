@@ -360,14 +360,11 @@ func (l Library) ForgetPositions() error {
 	return places.Default().Forget(func(src string) bool { return strings.HasPrefix(src, l.Src("")) })
 }
 
-// remembered is where cast would go on with an item, by the place it keeps for it: ok is false when it
-// keeps none, or one of another server's item.
-func (l Library) remembered(all map[string]places.Place, src string) (at int, ok bool) {
-	p, ok := all[src]
-	if !ok || p.Media.Server != "" && !l.SameServer(p.Media.Server) {
-		return 0, false
-	}
-	return p.ResumeAt(), true
+// remembered is the place that cast keeps for an item: ok is false when it keeps none, or one of another
+// server's item.
+func (l Library) remembered(all map[string]places.Place, src string) (p places.Place, ok bool) {
+	p, ok = all[src]
+	return p, ok && (p.Media.Server == "" || l.SameServer(p.Media.Server))
 }
 
 // ---------- setting one up, and forgetting it ----------

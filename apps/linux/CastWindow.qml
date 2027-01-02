@@ -113,7 +113,7 @@ FloatingWindow {
     libProc.input = query
     libProc.stdinEnabled = query !== ""
     libProc.command = libProc.stdinEnabled ? ["beam", "library", "search", "--json", "--library", source, "--stdin"]
-                                           : ["beam", "library", "recent", "--json", "--library", source]
+                                           : ["beam", "library", "recent", "--json", "--begun-first", "--library", source]
     if (dlna && !libProc.stdinEnabled) {
       const parentID = folders.length ? folders[folders.length - 1].id : "0"
       libProc.command = ["beam", "library", "browse", "--library", source, "--container", parentID,

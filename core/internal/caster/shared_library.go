@@ -51,7 +51,7 @@ func (Libraries) Playable(ctx context.Context, src string) (*LibraryVideo, error
 }
 
 func libraryVideo(p *library.Playable) *LibraryVideo {
-	v := &LibraryVideo{Resource: p.Resource, Title: p.Title, Duration: float64(p.Duration), Position: float64(p.Position), MIME: p.MIME, TVURL: p.TVURL,
+	v := &LibraryVideo{Resource: p.Resource, Title: p.Title, Duration: float64(p.Duration), Position: float64(p.Position), Watched: p.Watched, MIME: p.MIME, TVURL: p.TVURL,
 		Media: Media{URL: p.URL, Headers: headersObject(p.Headers)}}
 	if p.Info != nil {
 		v.Info = &Info{Format: p.Info.Format, Duration: v.Duration}

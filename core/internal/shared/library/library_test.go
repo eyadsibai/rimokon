@@ -712,15 +712,18 @@ func TestPlexsPathsStayOnItsServer(t *testing.T) {
 	}
 	for _, bad := range []string{"@elsewhere.example/a.mkv", ".elsewhere.example/a.mkv", "http://elsewhere.example/a", "9/a"} {
 		if p, err := s.api.play(s, "1", item(bad, "/s")); err == nil || s.api.row(s, item(bad, "/s")).stream != "" {
-			t.Errorf("%s: %s", bad, p.TVURL)
+			t.Errorf("%s: %s", bad, p.URL)
 		}
 		if p, err := s.api.play(s, "1", item("/a.mkv", bad)); err != nil || p.Subtitles != nil {
 			t.Errorf("%s: %v %v", bad, p.Subtitles, err)
 		}
 	}
 	p, err := s.api.play(s, "1", item("/a.mkv?x=1", "/s/5"))
-	if err != nil || p.TVURL != s.URL+"/a.mkv?x=1&X-Plex-Token="+secret || p.Subtitles.Format != "ssa" || p.Subtitles.URL != s.URL+"/s/5" {
+	if err != nil || p.URL != s.URL+"/a.mkv?x=1" || p.Headers.Get("X-Plex-Token") != secret || p.Subtitles.Format != "ssa" || p.Subtitles.URL != s.URL+"/s/5" {
 		t.Errorf("%+v %v", p, err)
+	}
+	if p != nil && p.TVURL != "" { // a TV has no way to ask with the token but to have it in the address
+		t.Errorf("a TV may be told to fetch %s itself", p.TVURL)
 	}
 	if r := s.api.row(s, item("/a.mkv", "/s")); !r.subtitles {
 		t.Error("the row says it has no subtitles")

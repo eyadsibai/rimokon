@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"net/http"
 	"slices"
@@ -176,6 +177,25 @@ func (j jellyfin) recent(ctx context.Context, s *Server, limit int) ([]*py.Objec
 		"Limit", strconv.Itoa(limit))
 }
 
+// begun is Jellyfin's own list of it: GET /UserItems/Resume (https://api.jellyfin.org, GetResumeItems). It's a user's.
+func (j jellyfin) begun(ctx context.Context, s *Server, limit int) ([]*py.Object, error) {
+	if s.User == "" {
+		return nil, &Error{Msg: "without a user Jellyfin can't say what was being watched; add the library again with --user NAME",
+			ForLog: "the library has no user"}
+	}
+	o, err := s.object(ctx, "/UserItems/Resume", urlopen.Form{"userId", s.User, "limit", strconv.Itoa(limit), "mediaTypes", "Video",
+		"fields", "MediaSources,ProductionYear,ParentId,DateCreated", "enableImageTypes", "Primary,Thumb", "imageTypeLimit", "1"})
+	var e *Error
+	if errors.As(err, &e) && e.Status == http.StatusNotFound {
+		return nil, &Error{Status: e.Status, Msg: "this server can't say what was being watched; a newer Jellyfin can",
+			ForLog: "the server can't say what was being watched"}
+	}
+	if err != nil {
+		return nil, err
+	}
+	return s.objects(o.Get("Items"))
+}
+
 func (j jellyfin) lookup(ctx context.Context, s *Server, id string) ([]*py.Object, error) {
 	q := urlopen.Form{"Fields", "MediaSources,ProductionYear,ParentId,DateCreated",
 		"EnableImageTypes", "Primary,Thumb", "ImageTypeLimit", "1"}
@@ -223,6 +243,7 @@ func (j jellyfin) row(s *Server, it *py.Object) Row {
 	r := Row{kind: "video", title: text(it.Get("Name")), year: orNil(it.Get("ProductionYear")), stream: s.URL + path,
 		duration:  int(number(it.Get("RunTimeTicks")) / 1e7),
 		stoppedAt: number(py.AsObject(it.Get("UserData")).Get("PlaybackPositionTicks")) / 1e7,
+		watched:   moment(float64(unixTime(text(py.AsObject(it.Get("UserData")).Get("LastPlayedDate"))))),
 		added:     unixTime(text(it.Get("DateCreated"))),
 		subtitles: slices.ContainsFunc(streams, func(st *py.Object) bool {
 			return text(st.Get("Type")) == "Subtitle" && (!st.Has("IsTextSubtitleStream") || py.Truthy(st.Get("IsTextSubtitleStream")))
@@ -244,7 +265,7 @@ func (j jellyfin) play(s *Server, _ string, it *py.Object) (*Playable, error) {
 	path, container, src := j.file(it)
 	r := j.row(s, it)
 	token := py.Quote(s.token)
-	p := &Playable{Title: r.Label(), Duration: r.duration, Position: places.ResumeAt(r.stoppedAt, float64(r.duration)),
+	p := &Playable{Title: r.Label(), Duration: r.duration, Position: places.ResumeAt(r.stoppedAt, float64(r.duration)), Watched: r.watched,
 		// ApiKey is today's name; api_key is what servers before 10.9 read (and later ones with legacy auth on)
 		TVURL: s.URL + path + "&ApiKey=" + token + "&api_key=" + token,
 		URL:   s.URL + path, Headers: j.headers(s), MIME: mimeOf(container)}

@@ -27,6 +27,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
@@ -393,10 +394,37 @@ const wantsTVs = "--to takes the TVs' names, with commas between them: --to livi
 // The options of cast play and add. LinksOnStdin goes by these too: it refuses a link beside any other.
 var (
 	playFlags  = []string{"--folder", "--transcode", "--no-subs", "--library", "--stdin", "--from-start", "--audio"}
-	playValues = []string{"--to"} // --to A or --to=A
+	playValues = []string{"--to", "--at"} // --to A or --to=A
 )
 
+// placeAsked takes --at TIME out of the options: where the video is to start, in seconds, -1 when none is said.
+func placeAsked(args []string) (rest []string, at int, err error) {
+	at = -1
+	for i := 0; i < len(args); i++ {
+		option, value, joined := strings.Cut(args[i], "=")
+		if option != "--at" {
+			rest = append(rest, args[i])
+			continue
+		}
+		if !joined {
+			if i++; i < len(args) {
+				value = args[i]
+			}
+		}
+		t, ok := dlna.Seconds(value)
+		if !ok || t < 0 {
+			return nil, 0, exitcode.Wrong("--at takes a place in the video: --at 90, or --at 1:02:03")
+		}
+		at = int(t)
+	}
+	return rest, at, nil
+}
+
 func playOptions(args []string) ([]string, map[string]bool, *string, bool, error) {
+	args, at, err := placeAsked(args)
+	if err != nil {
+		return nil, nil, nil, false, err
+	}
 	var to *string
 	everyone := false
 	flags := map[string]bool{}
@@ -422,6 +450,9 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 	}
 	if to != nil && everyone {
 		return nil, nil, nil, false, exitcode.Wrong("--to or --all, not both")
+	}
+	if at >= 0 && flags["--from-start"] {
+		return nil, nil, nil, false, exitcode.Wrong("--at or --from-start, not both")
 	}
 	for _, f := range slices.Sorted(maps.Keys(flags)) {
 		if !slices.Contains(playFlags, f) {
@@ -463,6 +494,9 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	}
 	if flags["--from-start"] {
 		opts.Set("from_start", true)
+	}
+	if _, at, _ := placeAsked(args); at >= 0 { // (playOptions has looked at it)
+		opts.Set("at", at)
 	}
 	if len(titles.Keys) > 0 {
 		opts.Set("titles", titles)
