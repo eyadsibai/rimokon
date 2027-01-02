@@ -467,7 +467,8 @@ Rimokon has played on simulated Sonos speakers only, so this shows what real one
 1. Look in the Sonos app, and write down which rooms play together, what they play, and how loud each one is.
 2. Pause the music in both rooms, and make both quiet: `rimokon -s kitchen vol 10`, then `rimokon -s bath vol 10`. A cast leaves each speaker as loud as it is.
 3. If this computer runs ufw, let both speakers in: `rimokon firewall --speakers kitchen,bath`.
-4. Start the caster so that it writes down who asks for the sound: `rimokon cast quit`, then `CAST_DEBUG=1 rimokon cast speakers kitchen,bath`. This only says what would change. Nothing plays yet. Compare it with what the app shows.
+4. Start the caster so that it writes down who asks for the sound: `rimokon cast quit`, then `RIMOKON_CAST_DEBUG=1 rimokon cast speakers kitchen,bath`. This only says what would change. Nothing plays yet. Compare it with what the app shows.
+5. The old groups come back after each cast, so the next one asks again before it changes them. Type `y` each time.
 
 **What to try**
 
@@ -494,6 +495,7 @@ Then look at the caster's own log: `grep refused ~/.local/state/cast/daemon.log`
 3. Set each room as loud as it was: `rimokon -s kitchen vol <what it was>`.
 4. `rimokon firewall remove --speakers kitchen,bath` takes the firewall's rules away, if you don't want to cast there again.
 5. Start your own music again in the Sonos app. Rimokon stops what was playing for good, and can't bring it back.
+
 ### A Yamaha MusicCast or Denon/Marantz IP Control receiver
 
 These are proposed checks. The tests so far used simulators. With the owner's permission, use a quiet source and note the model, firmware, zone, input and current setting in the maker's app. Keep the volume low. Use the speaker's saved name in place of NAME. Leave a receiver alone if you cannot put the old mode back.
