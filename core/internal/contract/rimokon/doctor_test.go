@@ -218,7 +218,8 @@ port = %d
 		if !regexp.MustCompile(`(?i)sunshine`).MatchString(fix) {
 			t.Fatalf("doctor did not give installation instructions for Sunshine: %q", fix)
 		}
-		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n"
+		screen = "screen:\n  - wireless screen: " + detail + "  → " + fix + "\n" +
+			"calls:\n  - pause the TV during a call: off  → pause = true under [calls] in config.toml turns it on\n"
 	}
 	// With nothing left that has the old name, none is mentioned
 	if r := h.Run("rimokon", "settings", "move"); r.Code != 0 {

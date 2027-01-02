@@ -131,6 +131,9 @@ var (
 	MPV    = packages("mpv", "mpv", "mpv", "mpv", "mpv")
 	FFmpeg = packages("ffmpeg", "ffmpeg", "ffmpeg", "ffmpeg (enable RPM Fusion first at https://rpmfusion.org/Configuration. If ffmpeg-free is installed, run sudo dnf swap ffmpeg-free ffmpeg --allowerasing)", "ffmpeg")
 	YTDLP  = packages("yt-dlp", "yt-dlp", "yt-dlp", "yt-dlp", "yt-dlp")
+	// Pactl is in the packages that talk to PulseAudio, with PipeWire too
+	Pactl = Commands{Arch: "sudo pacman -S libpulse", Debian: "sudo apt install pulseaudio-utils", Fedora: "sudo dnf install pulseaudio-utils",
+		Nix: "nix profile install nixpkgs#pulseaudio"}
 
 	sunshine = Commands{
 		Mac:     "brew install lizardbyte/homebrew/sunshine",
