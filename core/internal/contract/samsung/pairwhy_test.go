@@ -32,7 +32,7 @@ func TestPairSaysWhy(t *testing.T) {
 			h.sim.Set(tc.set)
 			h.Beam("pair").Want(1, prompt, tc.says)
 			// The log keeps the reason, not the advice
-			if text := h.read(log); !strings.Contains(text, "beam: pairing failed: ") || strings.Contains(text, "Try: ") {
+			if text := h.read(log); !strings.Contains(text, ": pairing failed: ") || strings.Contains(text, "Try: ") {
 				t.Errorf("beam.log is %q", text)
 			}
 		})

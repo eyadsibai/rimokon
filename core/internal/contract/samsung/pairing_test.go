@@ -483,7 +483,7 @@ func TestLog_NothingSecretIsLogged(t *testing.T) {
 	h.sim.Set(to{"power": "on", "forget": true, "pairing": "deny"})
 	stderr.WriteString(h.Beam("key", "up").Err)
 	text := h.read(log)
-	if !strings.Contains(text, "samsungtv") { // it did log
+	if !strings.Contains(text, "samsung: connecting") { // it did log
 		t.Errorf("the log is %q", text)
 	}
 	for _, s := range []string{secret, mac, strings.ReplaceAll(mac, ":", ""), video, "example.com", "private-page"} {
