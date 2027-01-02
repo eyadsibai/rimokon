@@ -149,7 +149,7 @@
     {
       "name": "type_text",
       "title": "Type text",
-      "description": "Type text into the search box open on the TV (LG and Android TV), optionally pressing Enter.",
+      "description": "Type text into the search box open on the TV (LG, Android TV and Roku), optionally pressing Enter. On an LG it reaches only the TV's own keyboard, and the answer warns when that isn't open. For YouTube, use youtube_search and youtube_play.",
       "inputSchema": {
         "type": "object",
         "properties": {

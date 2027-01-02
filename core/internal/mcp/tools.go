@@ -256,7 +256,7 @@ func (b Beam) follow(ctx context.Context, limit time.Duration, tv, input string,
 	case !done:
 		return outcome{what + ": " + errs, true}
 	case r.Code == 0 && out == "":
-		return outcome{"done", false}
+		return outcome{cmp.Or(clip(warning(errs)), "done"), false}
 	case r.Code == 0:
 		return outcome{clip(out), false}
 	}
@@ -269,6 +269,16 @@ func (b Beam) follow(ctx context.Context, limit time.Duration, tv, input string,
 		why = fmt.Sprintf("exit status %d", r.Code)
 	}
 	return outcome{clip(what + " failed: " + why), true}
+}
+
+// warning is what a command that did its work warned of, "" for nothing. An agent can't see the TV: text that was
+// typed with no keyboard open is "done" for it too, unless it's told (#176).
+func warning(errs string) string {
+	_, of, warned := strings.Cut(errs, ": warning: ")
+	if !warned {
+		return ""
+	}
+	return "warning: " + of
 }
 
 // videoWaits is what youtube_play answers while the video waits for somebody at the TV.
