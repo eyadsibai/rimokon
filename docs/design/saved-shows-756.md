@@ -25,10 +25,10 @@ A TV never says that the title opened. An LG and a Roku say that they took the r
 - **The example in the issue.** A series in Netflix or Shahid opens only the app on an LG and on a Samsung.
 - **Prime Video, Shahid and Plex open only as apps, on every TV.** So does Disney+, except for a film on a Roku.
 - **Nothing was tried on a real TV.** Simulators took each request and showed that it has the right form. They can't show what a service's app does with it. On Google's Android TV emulator, Rimokon opened YouTube, without a video.
-- **An LG in Quick Start+ standby.** The simulated one answers a request for a Netflix film and stays off, so Rimokon says "Asked Netflix to open it". What a real one does isn't known. A YouTube video turns the TV on first.
+- **An LG that was off.** In Quick Start+ standby a real one took a cast and played it with the screen off, so Rimokon turns the TV on first, and asks for the title once the TV says that it's on. The simulated one opens it then. On a real one this wasn't tried. What the TV shows while it starts could come over the app.
 - **An Android TV in standby.** Rimokon sends the request without turning the TV on. What a real one does isn't known.
 - **A profile choice.** An app that asks who's watching can forget the title after it. That is up to the app.
-- **The palette and Home Assistant.** A palette row can't say why a show didn't open, only that it didn't. A scene that Home Assistant starts doesn't set the app's startup volume.
+- **The palette and Home Assistant.** A palette row can't say why a show didn't open, only that it didn't. A scene that Home Assistant starts doesn't set the app's startup volume. It turns the TV on only with `on`. Without that, a show for an LG that's off fails.
 - **Recurring schedules and activities** refuse `show`. Both take only a short list of actions: a schedule because nobody is there, and an activity because it has to put everything back.
 - **A Chromecast** plays a YouTube video with `rimokon youtube`. It has no app buttons, and so no shows.
 
@@ -49,8 +49,8 @@ What you read when it can't open:
 
 | What happened | What Rimokon says |
 |---|---|
-| An LG is off | That the TV isn't reachable, and to try `rimokon on` |
-| A Samsung is off | "the TV is off: turning it on". It waits up to a minute |
+| An LG or a Samsung is off, or in standby | "the TV is off: turning it on". It waits up to a minute |
+| An LG answers nothing, and its MAC address isn't known, or YouTube has a startup volume | That the TV isn't reachable, and to try `rimokon on` |
 | The TV took the request and didn't answer | After 15 seconds, on an LG: "the TV didn't answer" |
 | The app isn't there | Its name, as in "the TV doesn't have Netflix" or "the TV couldn't open Netflix" |
 | A Samsung doesn't say which apps it has, and the show is on Shahid | "this TV can't list its apps, so Rimokon can't find Shahid on it" |

@@ -368,8 +368,16 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		return false
 	}
 	switch uri {
-	case getVolume, getStatus, getSoundOutput, powerState:
+	case getVolume, getStatus, getSoundOutput:
 		return ok(s.says(uri)...)
+	case powerState:
+		ok(s.says(uri)...)
+		if s.more.wakesAfter > 0 && s.st.Power == activeStandby {
+			if s.more.wakesAfter--; s.more.wakesAfter == 0 {
+				s.wake()
+			}
+		}
+		return true
 	case mediaInfo:
 		if says := s.saysPlaying(); says != nil {
 			return ok(says...)
@@ -621,6 +629,9 @@ func (s *Sim) has(id string) bool {
 // note is a launch in the state.
 func (s *Sim) note(app string, params any) {
 	l := Launch{ID: app, said: params}
+	if s.st.Power == activeStandby {
+		l.Power = activeStandby
+	}
 	if o := py.AsObject(params); o != nil {
 		l.Params = plain(o).(map[string]any)
 	}

@@ -597,6 +597,12 @@ type AwaitOner interface {
 	AwaitOn(ctx context.Context, say func(string)) error
 }
 
+// OnConnector is a Driver that can connect with its TV on: one that's off is turned on first, saying so with say
+// (LG, which takes an app in Quick Start+ standby too, and nobody sees it then). ctx's end stops the wait.
+type OnConnector interface {
+	ConnectOn(ctx context.Context, mode PairMode, say func(string)) (Session, error)
+}
+
 // YouTubeSearcher is a Session that shows a YouTube search's results on the TV's own
 // screen (the TV's YouTube app). It returns the line to tell the user: the results are
 // on screen, or the TV didn't say. A TV it finds off is woken first (LG: Quick Start+

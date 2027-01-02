@@ -268,7 +268,10 @@ type Launch struct {
 	ContentID string         `json:"contentId,omitempty"`
 	ID        string         `json:"id"`
 	Params    map[string]any `json:"params"`
-	said      any            // the params, as the client wrote them
+	// Power is the TV's state when that was standby: nobody sees the app then. A real LG in standby took a cast that
+	// way, and its player came up with the screen off (2027-01-02).
+	Power string `json:"power,omitempty"`
+	said  any    // the params, as the client wrote them
 }
 
 // MarshalJSON is the launch with what the client said of it.
@@ -276,6 +279,9 @@ func (l Launch) MarshalJSON() ([]byte, error) {
 	obj := simkit.Dict("id", l.ID, "params", l.said)
 	if l.ContentID != "" {
 		obj.Set("contentId", l.ContentID)
+	}
+	if l.Power != "" {
+		obj.Set("power", l.Power)
 	}
 	return []byte(simkit.JSON(obj)), nil
 }
@@ -472,6 +478,7 @@ type settings struct {
 	allowSoundShareClose  bool
 	ignoreSoundShareClose bool
 	leaveOnceSeen         [2]string // once an answer names [0] on screen, [1] comes on ("": none)
+	wakesAfter            int       // once so many answers have said that it's in standby, it's on (0: none do that)
 	dialStopRace          bool      // YouTube exits just before the next DIAL DELETE
 	mediaDelay            Seconds   // how long an app takes for play or pause, after the TV's answer
 	mediaIgnored          bool      // and it never does them
@@ -915,7 +922,7 @@ func (s *Sim) clear() {
 	clear(s.running)
 	s.running[s.st.App] = true
 	s.st.LaunchDelay, s.more.buttonDelay, s.more.foregroundDelay, s.more.keyboardDelay = 0, 0, 0, 0
-	s.more.leaveOnceSeen = [2]string{}
+	s.more.leaveOnceSeen, s.more.wakesAfter = [2]string{}, 0
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
 	s.st.Lounge, s.lounge.offline = nil, false
@@ -974,6 +981,8 @@ func checkPairing(v string) error {
 //     hear of it. Nothing else waits for that;
 //   - "leave_once_seen": {"<app>": "<other app>"}: once an answer to that ask has named the
 //     first app on screen, the other comes on, as a viewer switching apps would (once);
+//   - "wakes_after": N: it has been woken from standby, but still says standby the next N times it's asked for its
+//     power. Then it's on;
 //   - "playing": {"app": "netflix", "state": "playing", "id": "_1"}: what the app on screen plays, null for
 //     nothing; "media_delay": secs: play and pause reach it that long after they're answered;
 //     "media_ignored": true: they never do;
@@ -1083,6 +1092,8 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetBool(k, v, &more.allowSoundShareClose)
 		case "leave_once_seen":
 			more.leaveOnceSeen, err = appToApp(v)
+		case "wakes_after":
+			err = count(k, v, &more.wakesAfter)
 		case "mute_delay":
 			st.MuteDelay, err = muteDelay(v)
 		case "playing":
