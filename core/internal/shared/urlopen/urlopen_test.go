@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -32,6 +33,50 @@ func TestOpenHeaderTimeout(t *testing.T) {
 	_, err = Open("http://"+ln.Addr().String()+"/", nil, nil, 200*time.Millisecond)
 	if ue, ok := err.(URLError); !ok || !ue.HeaderTimeout {
 		t.Errorf("err = %#v", err)
+	}
+}
+
+// A request without an answer in time, or without all of it, is told from one that's refused.
+func TestTimedOut(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/silent":
+			<-r.Context().Done()
+		case "/half":
+			w.Write([]byte("<service>"))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+		case "/busy":
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	}))
+	defer srv.Close()
+	gone, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone.Close()
+	for link, want := range map[string]struct {
+		timedOut bool
+		text     string
+	}{
+		srv.URL + "/silent":                    {true, "<urlopen error timed out>"},
+		srv.URL + "/half":                      {true, "timed out"},
+		srv.URL + "/busy":                      {false, "HTTP Error 503: Service Unavailable"},
+		"http://" + gone.Addr().String() + "/": {false, "<urlopen error [Errno 111] Connection refused>"},
+		srv.URL + "/":                          {false, ""},
+	} {
+		_, err := Text(link, nil, nil, 300*time.Millisecond)
+		said := ""
+		if err != nil {
+			said = err.Error()
+		}
+		if runtime.GOOS == "darwin" {
+			said = strings.Replace(said, "Errno 61", "Errno 111", 1)
+		}
+		if TimedOut(err) != want.timedOut || said != want.text {
+			t.Errorf("%s: %q, timed out %v", link, said, TimedOut(err))
+		}
 	}
 }
 

@@ -43,11 +43,37 @@ type fakeDIAL struct {
 	stale    int  // for so many looks it says "stopped", with the screen it had before
 	stays    bool // DELETE is answered, but it runs on
 	log      []string
+	// quiet says which requests (each method counted from 1) get no answer: "late" ones are done all the same,
+	// "lost" ones never got there
+	quiet func(method string, n int) string
+	count map[string]int
 }
 
 func (d *fakeDIAL) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.quiet != nil {
+		if d.count == nil {
+			d.count = map[string]int{}
+		}
+		d.count[r.Method]++
+		hang := func() {
+			d.mu.Unlock()
+			<-r.Context().Done()
+			d.mu.Lock()
+		}
+		switch d.quiet(r.Method, d.count[r.Method]) {
+		case "late":
+			w = httptest.NewRecorder()
+			defer hang()
+		case "lost":
+			if r.Method != http.MethodGet {
+				d.log = append(d.log, r.Method)
+			}
+			hang()
+			return
+		}
+	}
 	if d.errors > 0 {
 		d.errors--
 		w.WriteHeader(http.StatusServiceUnavailable)
