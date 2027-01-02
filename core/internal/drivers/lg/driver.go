@@ -114,7 +114,12 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	if d.conf.host == "" {
 		return "", false
 	}
-	if keyfile, err := d.conf.keyFile(); err != nil || !keyRecentlyTaken(keyfile, d.conf.host) {
+	keyfile, err := d.conf.keyFile()
+	if err != nil {
+		return "", false
+	}
+	// At home the packet goes anyway. A TV away can only be asked, so there any key does that it hasn't refused (#191)
+	if !keyRecentlyTaken(keyfile, d.conf.host) && !(route.Remote(d.conf.host) && keyNotRefused(keyfile, d.conf.host)) {
 		return "", false
 	}
 	ctx, cancel := route.WithTimeout(ctx, d.conf.host, 6*time.Second)

@@ -60,13 +60,13 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 		}) {
 		return b.usage(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
 	}
+	if code := b.controlOnlyTargets(args); code != 0 {
+		return code
+	}
 	if !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) {
 		if err := caster.Away(args); err != nil {
 			return b.failed(err)
 		}
-	}
-	if code := b.controlOnlyTargets(args); code != 0 {
-		return code
 	}
 	if args[0] != "play" && args[0] != "add" {
 		args = append([]string{"play"}, args...)

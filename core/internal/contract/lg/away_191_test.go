@@ -3,6 +3,8 @@
 package lg
 
 import (
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -32,6 +34,46 @@ func TestAway_On(t *testing.T) {
 	}
 }
 
+// At home a key that the TV hasn't seen for a week isn't tried, as the packet goes anyway. From away there's nothing else
+// to try, and who asks is often somebody who left home a week ago.
+func TestAway_OnWithAKeyNotUsedForAWeek(t *testing.T) {
+	h := newTV(t)
+	h.Away()
+	unused := func() {
+		ago := time.Now().Add(-10 * 24 * time.Hour)
+		must(t, os.Chtimes(h.Path(key), ago, ago))
+	}
+	unused()
+	h.Beam("on").Want(0, "already on\n", "")
+	h.sim.Set(to{"power": "Screen Off"})
+	unused()
+	h.Beam("on").Want(0, lit, "")
+	h.wantPower("Active")
+}
+
+// A TV that was never paired isn't asked, nor is one that has refused the key: it would show its question, and nobody is
+// there.
+func TestAway_OnWithoutAKeyAsksNothing(t *testing.T) {
+	for name, first := range map[string]func(h *home){
+		"no key": func(h *home) { must(h.t, os.Remove(h.Path(key))) },
+		"refused": func(h *home) {
+			h.sim.Set(to{"forget": true})
+			h.Beam("on").WantMatch(1, "", relay) // it asks this once, as it's shown the key
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newTV(t)
+			h.Away()
+			first(h)
+			before := h.state()
+			h.Beam("on").WantMatch(1, "", relay)
+			if s := h.state(); s.Registrations != before.Registrations || s.Prompts != before.Prompts {
+				t.Errorf("it was asked: %+v, before %+v", s, before)
+			}
+		})
+	}
+}
+
 // Nor does one go with what else turns a TV on, which then doesn't say that it does.
 func TestAway_WhatElseTurnsATVOn(t *testing.T) {
 	h := newTV(t)
@@ -39,6 +81,27 @@ func TestAway_WhatElseTurnsATVOn(t *testing.T) {
 	h.sim.Set(to{"power": "off"})
 	h.Beam("youtube", "dQw4w9WgXcQ").WantMatch(1, "", relay)
 	h.Beam("notify", "--wake", "hello").WantMatch(3, "", relay)
+}
+
+// An activity turns the TV on as its scene does: by the computer at home. Then it goes on with the rest from here.
+func TestAway_AnActivityAsksTheRelay(t *testing.T) {
+	h := newTV(t)
+	h.Stub("ssh", `echo "$*" >>"$HOME/ssh-runs"`)
+	h.Away("wake_relay = 'home-box'")
+	must(t, os.MkdirAll(h.Path(scenes), 0o700))
+	h.File(scenes+"/film", "tv on\nwait-tv 20\nvol 20\n", 0o600)
+	h.sim.Set(to{"power": "off"})
+	p := h.start("activity", "film")
+	h.Until("the relay to be asked", func() bool {
+		_, err := os.Stat(h.Path("ssh-runs"))
+		return err == nil || p.Ended()
+	})
+	h.sim.Set(to{"power": "Active"})
+	p.Wait().WantMatch(0, `wake requested through the home relay\n(?s:.*)`, "")
+	if runs := h.read("ssh-runs"); !strings.HasSuffix(runs, "-- home-box rimokon -t '=living' on\n") || strings.Count(runs, "\n") != 1 {
+		t.Errorf("ssh ran with %q", runs)
+	}
+	h.wantVolume(20, false)
 }
 
 // A TV asks on its own screen whether to let this computer in, and nobody here sees that.

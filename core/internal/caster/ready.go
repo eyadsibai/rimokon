@@ -215,7 +215,7 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 			if !link.ranges {
 				resume = 0
 			}
-			v = &prepared{resume: resume, remote: it.Src, mime: link.mime, itself: link}
+			v = &prepared{title: link.Title, resume: resume, remote: it.Src, mime: link.mime, itself: link}
 			break
 		}
 		if link.qualityNotice != "" {

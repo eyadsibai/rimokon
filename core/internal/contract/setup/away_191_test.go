@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -85,6 +86,48 @@ func TestAwayNothingIsMadeForATVThatCantFetchIt(t *testing.T) {
 	h.write(awayTV("lg", contract.LabTailnet) + "[tv.hall]\nkind = 'dlna'\nhost = '192.0.2.9'\n")
 	if r := h.lab.Beam(h.online(), nil, "present", "hall,den", h.Path("photos")); r.Code != 1 || !strings.Contains(r.Err, ": den: this TV uses a remote route") || made() {
 		t.Errorf("two TVs: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+	}
+}
+
+// A Roku is only controlled: it can't be cast to from home either. That's the reason it gives then, wherever it is,
+// as it wouldn't help to run Rimokon at home.
+func TestAwayARokuSaysWhatItCantDo(t *testing.T) {
+	h := newHome(t)
+	h.File("film.mp4", "x", 0o600)
+	for _, words := range [][]string{{"cast", h.Path("film.mp4")}, {"cast", "https://films.example/a.mp4"}, {"cast", "https://youtu.be/dQw4w9WgXcQ"},
+		{"message", "Dinner"}, {"test-screen"}, {"present", "den", h.Path()}} {
+		h.write(awayTV("roku", lgIP))
+		home := h.lab.Beam(h.online(), nil, words...)
+		if home.Code == 0 || strings.Contains(home.Err, "remote route") || !strings.Contains(home.Err, "can't") && !strings.Contains(home.Err, "cannot") {
+			t.Fatalf("%q at home: exit %d, stdout %q, stderr %q", words, home.Code, home.Out, home.Err)
+		}
+		for _, way := range aways {
+			h.write(awayTV("roku", way.host, way.setting))
+			if r := h.lab.Beam(h.online(), nil, words...); r.Code != home.Code || r.Err != home.Err {
+				t.Errorf("%q, away by %s: exit %d, stderr %q; at home %d, %q", words, way.name, r.Code, r.Err, home.Code, home.Err)
+			}
+		}
+	}
+}
+
+// A broadcast leaves out a TV that's away, and its plan says so, also when only the TV's address shows it.
+func TestAwayABroadcastLeavesItOut(t *testing.T) {
+	h := newHome(t)
+	must(t, os.Remove(h.Path("bin", "cast"))) // the caster itself, which no device hears here
+	h.File("film.mp4", "x", 0o600)
+	plan := regexp.MustCompile(`\n  tv den \(lg\); [^\n]*; unsupported\n    skipped: it's reached over a remote route\n  tv hall \(dlna\); [^\n]*; supported\n`)
+	for _, way := range aways {
+		t.Run(way.name, func(t *testing.T) {
+			h.write(awayTV("lg", way.host, way.setting) + "[tv.hall]\nkind = 'dlna'\nhost = '192.0.2.9'\n")
+			if r := h.lab.Beam(h.online(), nil, "cast", "--to", "den", h.Path("film.mp4")); r.Code != 1 || !strings.Contains(r.Err, "skipping den: it's reached over a remote route\n") {
+				t.Errorf("exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
+			}
+			for _, to := range [][]string{{"--to", "den,hall"}, {"--all"}} {
+				if r := h.lab.Beam(h.online(), nil, append([]string{"cast", "--plan", h.Path("film.mp4")}, to...)...); !plan.MatchString(r.Out) {
+					t.Errorf("%q: exit %d, stdout %q, stderr %q", to, r.Code, r.Out, r.Err)
+				}
+			}
+		})
 	}
 }
 
@@ -187,13 +230,15 @@ func TestAwayOnAsksTheRelay(t *testing.T) {
 	for _, way := range aways {
 		t.Run(way.name, func(t *testing.T) {
 			h.write(awayTV("lg", way.host, awayMAC, way.setting, "wake_relay = 'home-box'"))
-			r := h.lab.Beam(h.online(), nil, "on")
-			want(t, r, 0, "wake requested through the home relay\n", "")
-			if runs := relayed(); len(runs) != 1 || !strings.HasSuffix(runs[0], "-- home-box rimokon -t '=den' on") {
-				t.Errorf("ssh ran with %q", runs)
-			}
-			if r.UDPSent > 0 {
-				t.Errorf("%d packets went out", r.UDPSent)
+			for _, words := range [][]string{{"on"}, {"-t", "den", "tv", "on"}} { // the second is how the caster says it
+				r := h.lab.Beam(h.online(), nil, words...)
+				want(t, r, 0, "wake requested through the home relay\n", "")
+				if runs := relayed(); len(runs) != 1 || !strings.HasSuffix(runs[0], "-- home-box rimokon -t '=den' on") {
+					t.Errorf("%q: ssh ran with %q", words, runs)
+				}
+				if r.UDPSent > 0 {
+					t.Errorf("%q: %d packets went out", words, r.UDPSent)
+				}
 			}
 		})
 	}
