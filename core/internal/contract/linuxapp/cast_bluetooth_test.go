@@ -17,8 +17,8 @@ import (
 func TestSoundOverBluetoothIsOnlyStopped(t *testing.T) {
 	s := newSmoke(t)
 	s.copyApp()
-	s.write("bin/cast", strings.Replace(fakeCast, `  watch) echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}';`, `  watch) cat "$HOME/state";`, 1), 0755)
-	s.write("state", `{"state":"playing","title":"This computer's sound","src":"desktop","kind":"desktop","mode":"bluetooth","live":true,`+
+	s.write("bin/cast", strings.Replace(fakeCast, `  watch) echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}';`, `  watch) cat "$HOME/plays.json";`, 1), 0755)
+	s.write("plays.json", `{"state":"playing","title":"This computer's sound","src":"desktop","kind":"desktop","mode":"bluetooth","live":true,`+
 		`"index":0,"position":0,"duration":0,"queue":[{"title":"This computer's sound","src":"desktop","kind":"desktop"}],`+
 		`"bluetooth":{"name":"JBL Go_3","step":"playing","volume":40}}`+"\n", 0600)
 	const needle = "    function state(): string {"
