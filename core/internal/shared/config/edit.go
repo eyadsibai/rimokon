@@ -218,9 +218,16 @@ func tvKeys(name string) ([]string, error) {
 	return append(dirs, files...), nil
 }
 
-// ForgetTV removes a TV's line and its pairing keys; the first TV left becomes the current
-// one when it was: its name. The keys folder is read before anything changes, and if a key
-// can't be removed the settings are put back so the same command can finish the job later.
+// KnownFile has what a device that isn't paired is known by (shared/follow). It isn't among the
+// keys, as it's no secret, and a TV and a speaker may have one name.
+func KnownFile(kind, name string) string {
+	return filepath.Join(StateDir(), "known", kind+"."+name+".json")
+}
+
+// ForgetTV removes a TV's line, its pairing keys and what it's known by; the first TV left
+// becomes the current one when it was: its name. The keys folder is read before anything
+// changes, and if a key can't be removed the settings are put back so the same command can
+// finish the job later.
 func ForgetTV(want string) (string, error) {
 	unlock, err := lockSettings()
 	if err != nil {
@@ -235,11 +242,12 @@ func ForgetTV(want string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	names, _ := TVs(s)
+	names, tvs := TVs(s)
 	name, err := Pick(want, names, "TV")
 	if err != nil {
 		return "", err
 	}
+	known := KnownFile(tvs[name].Value("kind"), name)
 	if err := requireEditable(TVPrefix + name); err != nil {
 		return "", err
 	}
@@ -277,6 +285,7 @@ func ForgetTV(want string) (string, error) {
 			return "", Unremovable{Path: p, Err: err, Rollback: c.rollback()}
 		}
 	}
+	os.Remove(known) // no secret: one that stays says nothing about a TV at another address
 	return name, nil
 }
 

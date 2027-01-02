@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
@@ -280,10 +279,7 @@ func (k *Known) idAt(ctx context.Context, host string) string {
 	return id
 }
 
-// file isn't among the keys, as it's no secret, and a TV and a speaker may have one name.
-func (k *Known) file() string {
-	return filepath.Join(config.StateDir(), "known", k.Kind+"."+k.Name+".json")
-}
+func (k *Known) file() string { return config.KnownFile(k.Kind, k.Name) }
 
 // load is what was saved for the device at the address in the settings.
 func (k *Known) load() (it identity, known bool) {
