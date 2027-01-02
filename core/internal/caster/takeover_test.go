@@ -557,6 +557,7 @@ func TestUpgradeAddReplacesAKnownInactiveOldService(t *testing.T) {
 		{"idle", `{"ok": true, "script": "/nonexistent/cast", "build": "old", "state": "idle"}`},
 		{"stopped", `{"ok": true, "script": "/nonexistent/cast", "build": "old", "state": "stopped"}`},
 		{"failed", `{"ok": true, "script": "/nonexistent/cast", "build": "old", "state": "error"}`},
+		{"its queue waits for sound over Bluetooth", `{"ok": true, "script": "/nonexistent/cast", "build": "old", "state": "playing", "via": "bluetooth"}`},
 		{"before hello", `{"error": "unknown command 'hello'", "state": {"state": "idle"}}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

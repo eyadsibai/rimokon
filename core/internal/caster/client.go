@@ -284,6 +284,9 @@ func (c *client) mayStay(conn *net.UnixConn, cmd string) (bool, *other, error) {
 		why = "its install is gone"
 	}
 	if cmd == "add" {
+		if text(o.says.Get("via")) == byBluetooth { // the queue is stopped there, and what's added begins it again
+			o.state = "stopped"
+		}
 		if active(o.state) {
 			if err := c.checkTakeover(o); err != nil {
 				return false, o, err
