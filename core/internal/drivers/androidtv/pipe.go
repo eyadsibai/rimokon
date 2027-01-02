@@ -12,6 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
@@ -73,7 +74,7 @@ func (p *pipe) event(e remotev2.Event) {
 // say is a line on stderr: what went wrong, the pipe going on.
 func (p *pipe) say(format string, a ...any) {
 	if w := p.s.d.stderr; w != nil {
-		fmt.Fprintf(w, "androidtv pipe: "+format+"\n", a...)
+		fmt.Fprintf(w, naming.Command()+" pipe: "+format+"\n", a...)
 	}
 }
 
@@ -81,7 +82,7 @@ func (p *pipe) say(format string, a ...any) {
 // starts the pipe's background work (what plays, the pad's arrows), and when the commands,
 // the TV or ctx end it, stops listening and waits for that work.
 func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writer) (err error) {
-	s.audioSettings.WarnOnInvalidConfig(s.d.stderr, "androidtv pipe")
+	s.audioSettings.WarnOnInvalidConfig(s.d.stderr, naming.Command()+" pipe")
 	start := time.Now()
 	rimokonlog.LogSafe("beam-core", "INFO", "androidtv pipe: opened for the TV", "")
 	defer func() {

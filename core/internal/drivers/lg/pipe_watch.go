@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // subscribePipe asks the TV to tell the pipe what watch says.
@@ -50,7 +51,7 @@ func (p *pipeState) watch(ctx context.Context, tv *TV, wakeOnOpen bool, leave <-
 			// This uses the same configuration snapshot as the connected
 			// session. A refusal to wake doesn't end an otherwise live pipe.
 			if _, err := tv.conf.wake(); err != nil {
-				fmt.Fprintf(tv.stderr(), "lgtv pipe: wake: %s\n", err)
+				fmt.Fprintf(tv.stderr(), "%s pipe: wake: %s\n", naming.Command(), err)
 			}
 		}
 	}

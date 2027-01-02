@@ -14,7 +14,6 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -473,16 +472,14 @@ func (p *queuePlayer) seek(where string) error {
 		return refusal(noJumpLive)
 	}
 	to := p.where()
-	if relativeRe.MatchString(where) {
-		by, _ := strconv.Atoi(where)
-		to += float64(by)
-	} else {
-		t, ok := dlna.Seconds(where)
-		if !ok {
-			return refusal("can't read " + py.Repr(where) + " as a time")
-		}
-		to = float64(t)
+	at, relative, err := seekTo(where)
+	if err != nil {
+		return err
 	}
+	if relative {
+		at += to
+	}
+	to = at
 	if p.on.length > 0 {
 		to = min(to, p.on.length-3)
 	}

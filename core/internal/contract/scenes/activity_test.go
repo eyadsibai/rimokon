@@ -29,7 +29,7 @@ func TestActivityOnTVAndLinkedSpeaker(t *testing.T) {
 	t.Cleanup(func() { spk.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	run := func(code int, args ...string) string {
@@ -136,7 +136,7 @@ func TestActivityRecoveryOnFailureAndTargetChanges(t *testing.T) {
 	t.Cleanup(func() { spk.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	scene(t, h, "quiet", "vol 9\nwait 0.01\napp netflix\n")
@@ -172,7 +172,7 @@ func TestActivityPreflightIdentityAndNewLimit(t *testing.T) {
 	t.Cleanup(func() { spk.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	scene(t, h, "night", "mute\nvol 10\napp netflix\n")
@@ -221,7 +221,7 @@ func TestActivityPartialLaunchAndExternalOverride(t *testing.T) {
 	t.Cleanup(func() { spk.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", spk.Port()))
 	h.ConfigTOML("default = 'den'\n[tv.den]\nspeaker = 'bar'\nkind = 'lg'\nhost = '" + tv.Host() + "'\n[speaker.bar]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	tv.Set(map[string]any{"clear": true})
 
 	scene(t, h, "invalid", "mute\napp no-such-app-1234\n")
@@ -460,7 +460,7 @@ func TestActivityOnARenamedTV(t *testing.T) {
 		h.ConfigTOML("[tv." + name + "]\nkind = 'lg'\nhost = '" + tv.Host() + "'\n")
 	}
 	settings("den")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	scene(t, h, "movie", "app netflix\n")
 	if r := h.Beam("-t", "=den", "activity", "movie"); r.Code != 0 {
 		t.Fatal(r.Out, r.Err)

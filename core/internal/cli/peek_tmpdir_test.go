@@ -41,13 +41,13 @@ func TestPeekUsesPrivateSocketWithLongTMPDIR(t *testing.T) {
 			if err := os.Mkdir(tmp, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if long := len(filepath.Join(tmp, "lgtv-peek-1234567890", "mpv.sock")) >= len(syscall.RawSockaddrUnix{}.Path); long != tc.long {
+			if long := len(filepath.Join(tmp, "rimokon-peek-1234567890", "mpv.sock")) >= len(syscall.RawSockaddrUnix{}.Path); long != tc.long {
 				t.Fatalf("fixture does not have the intended socket path length: %d", len(tmp))
 			}
 			mpv := newMPVStandIn(t, "read")
 			wrapper := filepath.Join(t.TempDir(), "mpv")
 			// Allow the stand-in to bind under /tmp, while Beam itself still
-			// receives the selected TMPDIR. Its existing lgtv-peek- and socket
+			// receives the selected TMPDIR. Its existing rimokon-peek- and socket
 			// basename guard still applies.
 			script := "#!/bin/sh\nexport TMPDIR=/tmp\nexec " + py.ShellQuote(mpv.exe) + ` "$@"` + "\n"
 			if err := os.WriteFile(wrapper, []byte(script), 0o700); err != nil {

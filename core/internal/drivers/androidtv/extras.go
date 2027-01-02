@@ -442,9 +442,9 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 
 // ---------- commands of its own ----------
 
-// ToolCommand runs what beam has no word of its own for (device.ToolCommander): adb, which
+// OwnCommand runs what beam has no word of its own for (device.OwnCommander): adb, which
 // sets network debugging up, and moonlight, which beam screen uses.
-func (d *Driver) ToolCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
+func (d *Driver) OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error {
 	switch verb {
 	case "adb":
 		return d.adbCommand(ctx, args, out)

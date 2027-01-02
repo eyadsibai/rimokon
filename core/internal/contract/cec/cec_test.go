@@ -37,16 +37,16 @@ const (
 	impatient = "BEAM_TEST_CEC_WAIT=2"
 
 	on       = "tv:      TV (HDMI-CEC, auto)\npower:   on\n"
-	noAnswer = "cectv: the TV didn't answer over HDMI-CEC. Is it plugged into this computer, with CEC " +
+	noAnswer = "beam: the TV didn't answer over HDMI-CEC. Is it plugged into this computer, with CEC " +
 		"(Anynet+, SimpLink, Bravia Sync, ...) on in its settings?\n"
-	noLevel = "cectv: this TV doesn't report its volume over HDMI-CEC (only an audio system does); " +
+	noLevel = "beam: this TV doesn't report its volume over HDMI-CEC (only an audio system does); " +
 		"use vol up and vol down\n"
 	cantOpen = ". Is it plugged in, and can you use it? (your user needs to be in the group that owns /dev/cec* or " +
 		"the USB adapter, often video, uucp or dialout); is another program (Kodi, say) using it? See: rimokon adapters\n"
-	noAdapter       = "cectv: no HDMI-CEC adapter found" + cantOpen
-	detectedAdapter = "cectv: couldn't open the detected HDMI-CEC adapter" + cantOpen
-	unknownAdapter  = "cectv: couldn't open an HDMI-CEC adapter" + cantOpen
-	busy            = "cectv: the adapter is busy (another Rimokon command is using it); try again\n"
+	noAdapter       = "beam: no HDMI-CEC adapter found" + cantOpen
+	detectedAdapter = "beam: couldn't open the detected HDMI-CEC adapter" + cantOpen
+	unknownAdapter  = "beam: couldn't open an HDMI-CEC adapter" + cantOpen
+	busy            = "beam: the adapter is busy (another Rimokon command is using it); try again\n"
 	turnedOn        = "asked the TV to turn on\n"
 	turnedOff       = "asked the TV to go to standby\n"
 	usb             = "/dev/ttyACM0     Pulse-Eight USB-CEC Adapter\n"

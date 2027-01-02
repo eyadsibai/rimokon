@@ -87,7 +87,7 @@ func TestAlertPrivateRefusalAndOtherTVs(t *testing.T) {
 	msg := "Synthetic private alert"
 	h.sim.Set(to{"errors": to{"ssap://system.notifications/createAlert": "rejected " + msg}})
 	r := h.input(msg+"\n").with("BEAM_DEBUG=1", "LGTV_DEBUG=1").Beam("-t", "living", "alert", "--stdin")
-	r.Want(1, "", "lgtv: alert failed: the TV refused the alert\n")
+	r.Want(1, "", "beam: alert failed: the TV refused the alert\n")
 	if strings.Contains(r.Out+r.Err+h.read("state/beam/beam.log"), msg) {
 		t.Error("alert text escaped")
 	}
@@ -128,7 +128,7 @@ func TestAlertExactTargetAndHelp(t *testing.T) {
 		}
 	}
 	other := stateOf(t, h.sim2)
-	h.with("LGTV_HOST="+h.host).Beam("-t", "bedroom", "alert", msg).Want(1, "", "lgtv: LGTV_HOST points at a different TV; no notification sent\n")
+	h.with("LGTV_HOST="+h.host).Beam("-t", "bedroom", "alert", msg).Want(1, "", "beam: LGTV_HOST points at a different TV; no notification sent\n")
 	if stateOf(t, h.sim2).Registrations != other.Registrations || len(h.state().Alerts) != 0 {
 		t.Fatal("an inexact or overridden alert contacted a TV")
 	}

@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/message"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -101,6 +102,12 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 		} else {
 			opts.Text = strings.Join(flags.Args(), " ")
 		}
+		if !clear {
+			if err := message.Check(opts); err != nil {
+				b.messageError(ctx, err)
+				return exitcode.Mistake
+			}
+		}
 		if path != "" {
 			if err := message.Save(ctx, opts, path); err != nil {
 				return b.messageError(ctx, err)
@@ -119,10 +126,10 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return b.messageError(ctx, caster.ClearMessage(name))
 		}
 		if k := device.About(r.kind); k.ControlOnly {
-			return b.die(k.Name + " can't receive a message video")
+			return b.usage(k.Name + " can't receive a message video")
 		}
 		if device.About(r.kind).NoNetwork {
-			return b.die("an HDMI-CEC TV can't receive a message video")
+			return b.usage("an HDMI-CEC TV can't receive a message video")
 		}
 		b.exportFor(r)
 		conf := tvConfig(name, r.tv)

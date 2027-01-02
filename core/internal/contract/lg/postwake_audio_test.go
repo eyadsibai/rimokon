@@ -42,14 +42,14 @@ func TestPostWakeAudioReadsBeforeWrites(t *testing.T) {
 			}})
 			h.wantPower("Active")
 			h.Beam("wait-tv", "1").Want(0, "waiting for the TV (up to 1s)...\n", "")
-			h.Beam("status").Want(0, "power:   Active\napp:     "+postWakeHDMI+"\nvolume:  12 \n", "")
-			h.Beam("vol").Want(0, "volume:  12 \n", "")
+			h.Beam("status").Want(0, "power:   Active\napp:     "+postWakeHDMI+"\nvolume:  12\n", "")
+			h.Beam("vol").Want(0, "12\n", "")
 			for _, args := range [][]string{{"vol", "20"}, {"vol", "up"}, {"vol", "down"}, {"mute"}} {
-				h.Beam(args...).Want(1, "", "lgtv: "+args[0]+" failed: "+postWakeRefusal+"\n")
+				h.Beam(args...).Want(1, "", "beam: "+args[0]+" failed: "+postWakeRefusal+"\n")
 				h.wantVolume(12, false)
 			}
 			h.sim.Set(to{"muted": true})
-			h.Beam("unmute").Want(1, "", "lgtv: unmute failed: "+postWakeRefusal+"\n")
+			h.Beam("unmute").Want(1, "", "beam: unmute failed: "+postWakeRefusal+"\n")
 			h.wantVolume(12, true)
 			// This is still the same HDMI input. A new command is only
 			// issued after the fixture explicitly makes audio writable.
@@ -148,7 +148,7 @@ func TestPostWakeAudioSupersededMuteSaysSo(t *testing.T) {
 	})
 	unmute := h.startAsked("unmute")
 	r := mute.Wait()
-	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nlgtv: mute superseded by a later mute/unmute\n") || r.Out != "" {
+	if r.Code != 1 || !strings.HasSuffix(r.Err, "\nbeam: mute superseded by a later mute/unmute\n") || r.Out != "" {
 		t.Errorf("superseded mute: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
 	unmute.Wait().Want(0, "", "")
