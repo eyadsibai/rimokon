@@ -203,7 +203,7 @@ header{display:flex;align-items:center;gap:12px}
     <button type="button" class="round" id="mute" aria-label="Mute" aria-pressed="false"><svg aria-hidden="true"><use href="#i-mute"/></svg></button>
     <div class="rocker" id="volume-row">
       <button type="button" data-vol="down" aria-label="Volume down"><svg aria-hidden="true"><use href="#i-minus"/></svg></button>
-      <div><b id="vol">–</b><span id="vol-label" dir="auto">Volume</span></div>
+      <div><b id="vol" hidden></b><span id="vol-label" dir="auto">Volume</span></div>
       <button type="button" data-vol="up" aria-label="Volume up"><svg aria-hidden="true"><use href="#i-plus"/></svg></button>
     </div>
   </section>
@@ -803,10 +803,10 @@ function playbackButton(item) {
   return b;
 }
 
-// The level as it reads: a receiver says its own, in dB. One that nobody said isn't 0
+// The level as it reads: a receiver says its own, in dB. "" for one that nobody said, which isn't 0
 function levelText(said) {
   return said.volume != null ? String(said.volume) : said.volume_minimum ? "Min" :
-    said.volume_db != null ? `${said.volume_db.toFixed(1)} dB` : "–";
+    said.volume_db != null ? `${said.volume_db.toFixed(1)} dB` : "";
 }
 
 // For a button of either layout
@@ -869,8 +869,9 @@ function render(s) {
   // Volume: the speaker linked to the TV, else the TV's own
   const useSonos = speaker || sonos.host && sonos.reachable;
   const level = levelText(useSonos ? sonos : tv), muted = useSonos ? sonos.muted : tv.muted;
-  $("vol-label").textContent = useSonos ? (sonos.id || "Speaker").replace(/_/g, " ") : "TV volume";
+  $("vol-label").textContent = speaker ? "Volume" : useSonos ? plain(sonos.id || "Speaker") : "TV volume";   // (a speaker's own page has its name at the top)
   $("vol").textContent = level;
+  $("vol").hidden = !level;
   $("mute").setAttribute("aria-pressed", String(!!muted));
   $("mute").classList.toggle("on", !!muted);
 
@@ -879,7 +880,7 @@ function render(s) {
   $("mute").hidden = speaker && !has("mute") && !has("unmute");
   // A phone opened during a scene can read the level before the speaker
   // buttons have a destination. A press must never follow the default.
-  const readOnly = speaker && !strip.source && level !== "–";
+  const readOnly = speaker && !strip.source && !!level;
   $("volume-row").hidden = speaker && !readOnly && !has("volume_up") && !has("volume_down");
   for (const b of $("volume-row").querySelectorAll("[data-vol]")) b.disabled = readOnly;
   $("audio").hidden = $("volume-row").hidden && $("mute").hidden;
@@ -943,7 +944,7 @@ function render(s) {
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
-  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, speaker, apps, level: level === "–" ? null : level, muted, readOnly, plays, source: strip.source,
+  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
     away: speaker ? !sonos.reachable : !tv.reachable && tv.reason !== "off",  // (one in standby says itself that it's off)
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
     noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });

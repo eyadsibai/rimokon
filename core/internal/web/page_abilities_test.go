@@ -126,7 +126,7 @@ process.stdout.write(JSON.stringify(out));
 	}
 }
 
-// A receiver says its level in dB, and the page shows that. One that nobody said isn't 0 (#192).
+// A receiver says its level in dB, and the page shows that. One that nobody said isn't 0, and nothing stands in its place (#192).
 func TestPage_ShowsTheLevelAsItsSaid(t *testing.T) {
 	text := pageText(t)
 	out, err := exec.Command("node", "-e", pageSection(t, text, "function levelText(", "function render(")+`
@@ -134,7 +134,7 @@ const said = [{ volume: 25 }, { volume: 0 }, { volume: null }, {}, { volume: nul
   { volume: null, volume_db: 0, volume_minimum: false }, { volume: null, volume_db: null, volume_minimum: true }, { volume: null, volume_db: null, volume_minimum: false }];
 process.stdout.write(said.map(levelText).join(", "));
 `).CombinedOutput()
-	if want := "25, 0, –, –, -34.5 dB, 0.0 dB, Min, –"; err != nil || string(out) != want {
+	if want := "25, 0, , , -34.5 dB, 0.0 dB, Min, "; err != nil || string(out) != want {
 		t.Errorf("%v: %s, want %s", err, out, want)
 	}
 	if !strings.Contains(text, `$("vol").textContent = level;`) {
@@ -216,4 +216,33 @@ for (const language of ["en", "ar"]) {
   assert.deepEqual(p.asked.filter(([what]) => what !== "status"), [["speakers", { url: "https://example.com/a.mp3", speakers: ["kitchen"] }]]);
 }
 `)
+}
+
+// Between the keys for quieter and louder stands the level, and under it whose it is. A dash for a level that nobody said looked like
+// a third key, "− – +": there's only the name then, as with a Fire TV, a Roku and HDMI-CEC, which never say one. On a speaker's own
+// page its name is at the top already.
+func TestPage_TheVolumesMiddleSaysWhatItKnows(t *testing.T) {
+	runPage(t, `
+const tv = { id: "den", backend: "lg", on: true, reachable: true, can_level: true, volume: 12 }, tvs = [{ id: "den", current: true }];
+const arc = { id: "sonos_arc", host: "192.0.2.9", reachable: true, volume: 31 }, contextual = { mode: "speaker", route: "speaker", source: "s",
+  controls: ["volume_up", "volume_down", "mute"].map((action) => ({ action, enabled: true })) };
+const p = await open("/", "en", { tv, tvs }), { made } = p;
+const middle = () => [made.vol.hidden ? "" : made.vol.textContent, made["vol-label"].textContent];
+for (const [what, want, s] of [
+  ["a TV that says its level", ["12", "TV volume"], { tv, tvs }],
+  ["a level of 0", ["0", "TV volume"], { tv: { ...tv, volume: 0 }, tvs }],
+  ["a TV that never says one", ["", "TV volume"], { tv: { ...tv, can_level: false, volume: null }, tvs }],
+  ["a TV that's off", ["", "TV volume"], { tv: { ...tv, on: false, reachable: false, volume: null }, tvs }],
+  ["a TV with a speaker", ["31", "sonos arc"], { tv, tvs, speaker: arc }],
+  ["a speaker on its own", ["31", "Volume"], { tv: {}, tvs: [], speaker: arc, contextual }],
+  ["a receiver on its own", ["-35.5 dB", "Volume"], { tv: {}, tvs: [], speaker: { ...arc, volume: null, volume_db: -35.5 }, contextual }],
+]) {
+  await p.answer(s);
+  assert.deepEqual(middle(), want, what);
+}
+assert.equal(made["tv-name"].textContent, "sonos arc");
+`)
+	if first := pageSection(t, pageText(t), `<section class="vol"`, "</section>"); !strings.Contains(first, `<b id="vol" hidden></b>`) {
+		t.Errorf("before the first answer there's something in the level's place: %s", first)
+	}
 }
