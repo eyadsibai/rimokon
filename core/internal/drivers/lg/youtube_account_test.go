@@ -406,6 +406,25 @@ func TestAccountTheyChooseMeanwhile(t *testing.T) {
 	})
 }
 
+// A busy TV takes its time for a screenshot. Then it's from long before, maybe from while the sign changed, and says
+// nothing about how the question is once it stands still.
+func TestAccountByScreenshotsThatTakeLong(t *testing.T) {
+	tv, d := askingTV(t, "2", object{"accounts": 3, "kids": 2, "at": 3, "fades": 0.1})
+	keys := 0
+	shotsBy(t, tv, func(w http.ResponseWriter, _ *http.Request) {
+		shot := tv.Screen()
+		if now := len(tv.State().Keys); now != keys { // the first after each key
+			keys = now
+			time.Sleep(youtube.Paced(keyShows))
+		}
+		w.Write(shot)
+	})
+	if err := chooses(t, tv, d, nil); err != nil || tv.State().Accounts.Chosen != "2" {
+		t.Errorf("got %v, and %q is chosen", err, tv.State().Accounts.Chosen)
+	}
+	wantKeys(t, tv, "LEFT LEFT LEFT RIGHT ENTER")
+}
+
 // shotsBy has the TV's screenshots fetched here instead: some take their time.
 func shotsBy(t *testing.T, tv *lgsim.Sim, serve http.HandlerFunc) {
 	t.Helper()
