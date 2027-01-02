@@ -119,8 +119,8 @@ type SpeakerKind struct {
 	// without asking the speaker.
 	ListsModes, SaysMode, SetsMode bool
 	ValidMode                      func(name string) bool
-	// Groups: its driver is a SpeakerGrouper.
-	Groups bool
+	// Groups: its driver is a SpeakerGrouper. Casts: it's a SpeakerCaster.
+	Groups, Casts bool
 	// NativeDB marks receivers whose master level is not a percentage.
 	NativeDB bool
 	New      SpeakerFactory
