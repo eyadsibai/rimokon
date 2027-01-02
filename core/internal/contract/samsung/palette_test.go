@@ -4,6 +4,7 @@ package samsung
 
 import (
 	"encoding/json"
+	"syscall"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -43,4 +44,21 @@ func TestPaletteTurnsTheTVOnForAShow(t *testing.T) {
 			t.Errorf("%s: opened %+v", row, sent)
 		}
 	}
+}
+
+// Ctrl-C while it waits for the TV ends it, as it ends the app's own command. Nothing is wrong with the TV then.
+func TestPaletteEndsByCtrlCWhileTheTVTurnsOn(t *testing.T) {
+	h := newTV(t)
+	h.ConfigTOML("apps=['Netflix']\n[tv.living]\nkind='samsung'\nhost='" + h.host + "'\nmac='" + mac + "'\n[show.news]\nservice='Plex'\nid='show/the-news'\n")
+	h.sim.Set(to{"power": "standby"})
+	for _, row := range [][2]string{{"app", "Netflix"}, {"show", "news"}} {
+		id, reads := h.choose(row[0], row[1]), h.sim.Simulator.(*samsung.Sim).InfoAsks
+		before := reads()
+		p := h.with(noWOL).Start("palette", "--run", id)
+		p.CloseInput()
+		h.Until("it to wait for the TV", func() bool { return reads() > before+2 || p.Ended() })
+		p.CtrlC()
+		p.Wait().Want(-int(syscall.SIGINT), "", "")
+	}
+	h.wantLaunches()
 }
