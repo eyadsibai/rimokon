@@ -7,6 +7,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 // mediaInfo says what the app on screen plays, from webOS 7 on: older ones answer 404. LG doesn't document it,
@@ -22,7 +23,7 @@ type appLink struct {
 	d       *Driver
 	s       *session
 	older   bool
-	youtube *followed
+	youtube *youtube.Followed
 	last    *device.Playing // what Now said last
 }
 
@@ -74,11 +75,9 @@ func (l *appLink) now(ctx context.Context) (*device.Playing, error) {
 		return nil, nil
 	}
 	if l.youtube == nil {
-		app, err := l.d.FollowYouTube(ctx)
-		if err != nil {
+		if l.youtube, err = l.d.followYouTube(ctx); err != nil {
 			return nil, err
 		}
-		l.youtube = app.(*followed)
 	}
 	return l.youtube.Now(ctx)
 }
@@ -124,15 +123,12 @@ func (l *appLink) screenSaver(ctx context.Context) (bool, error) {
 }
 
 func (l *appLink) Tell(ctx context.Context, play bool) error {
+	if l.youtube != nil {
+		return l.youtube.Tell(play)
+	}
 	command := "pause"
 	if play {
 		command = "play"
-	}
-	if l.youtube != nil {
-		if !l.youtube.link.send(command, nil) {
-			return device.Errorf(device.ErrRefused, "the TV's YouTube app didn't take it")
-		}
-		return nil
 	}
 	_, err := l.s.tv.callWithin(ctx, "ssap://media.controls/"+media[command], nil, appWait)
 	return typed(err)

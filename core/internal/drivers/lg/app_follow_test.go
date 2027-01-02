@@ -12,11 +12,13 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	lgsim "github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
 // followedTV is a link to what the app on a simulated LG plays.
 func followedTV(t *testing.T, opts lgsim.Options) (*lgsim.Sim, device.AppLink) {
 	t.Helper()
+	simtest.Alone(t)
 	ownConfig(t)
 	t.Setenv("LGTV_HOST", "")
 	opts.PromptTime = time.Millisecond

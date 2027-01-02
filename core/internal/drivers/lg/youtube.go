@@ -17,7 +17,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
-	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
@@ -39,11 +38,6 @@ var ytOrigin = map[string]string{"Origin": "https://www.youtube.com"}
 type youtubeError struct{ msg string }
 
 func (e youtubeError) Error() string { return e.msg }
-
-var (
-	screenIDRe = lazy.Pattern(`<screenId>([^<]+)</screenId>`)
-	dialState  = lazy.Pattern(`<state>([^<]*)</state>`)
-)
 
 // dialApps are the webOS apps DIAL knows, by their DIAL name: what it launched, SSAP
 // can't close (#147).
@@ -85,14 +79,11 @@ func dialYoutubeContext(ctx context.Context, host string, timeout time.Duration)
 	if err != nil {
 		return "", "", err
 	}
-	m := dialState.FindStringSubmatch(xml)
-	if m == nil {
+	state, screen, ok := youtube.ReadDIAL(xml)
+	if !ok {
 		return "", "", errors.New("'NoneType' object has no attribute 'group'")
 	}
-	if s := screenIDRe.FindStringSubmatch(xml); s != nil {
-		screen = s[1]
-	}
-	return m[1], screen, nil
+	return state, screen, nil
 }
 
 // dialStop stops an app over DIAL (DELETE its run link), all of it (the reply's body
