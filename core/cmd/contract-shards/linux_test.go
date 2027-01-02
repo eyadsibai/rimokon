@@ -58,15 +58,15 @@ func TestCasterPlanCoversActualNamesAndNewTests(t *testing.T) {
 	measured := []casterTiming{
 		{"TestA", 43, 8}, {"TestB", 26, 32}, {"TestC", 12, 43}, {"TestD", 11, 10},
 	}
-	for _, mode := range []string{"normal", "loopback"} {
+	for mode, want := range map[string][][]string{
+		"normal":   {{"TestA"}, {"TestB"}, {"TestC", "TestD", "TestNew"}},
+		"loopback": {{"TestC"}, {"TestB"}, {"TestD", "TestNew", "TestA"}},
+		"race":     {{"TestA", "TestNew"}, {"TestB", "TestC", "TestD"}},
+	} {
 		t.Run(mode, func(t *testing.T) {
 			first, err := casterPlan(tests, measured, mode)
 			if err != nil {
 				t.Fatal(err)
-			}
-			want := [][]string{{"TestNew", "TestC"}, {"TestA", "TestB", "TestD"}}
-			if mode == "loopback" {
-				want = [][]string{{"TestNew", "TestD", "TestA"}, {"TestC", "TestB"}}
 			}
 			if !reflect.DeepEqual(first, want) {
 				t.Fatalf("assignment using measured and default weights = %v, want %v", first, want)
@@ -78,7 +78,7 @@ func TestCasterPlanCoversActualNamesAndNewTests(t *testing.T) {
 				t.Fatalf("non-deterministic assignment: %v vs %v (%v)", first, second, err)
 			}
 			seen := map[string]int{}
-			var loads [casterShardCount]int
+			loads := make([]int, len(first))
 			for index, shard := range first {
 				if len(shard) == 0 {
 					t.Fatal("empty caster shard")
@@ -93,7 +93,7 @@ func TestCasterPlanCoversActualNamesAndNewTests(t *testing.T) {
 					}
 				}
 				for _, name := range shard {
-					load := 60
+					load := newCasterTestSeconds
 					for _, timing := range measured {
 						if timing.name == name {
 							load = timing.normal
@@ -110,7 +110,7 @@ func TestCasterPlanCoversActualNamesAndNewTests(t *testing.T) {
 					t.Errorf("%s assigned %d times", test, seen[test])
 				}
 			}
-			if spread := slices.Max(loads[:]) - slices.Min(loads[:]); spread > 60 {
+			if spread := slices.Max(loads) - slices.Min(loads); spread > 20 {
 				t.Errorf("unbalanced measured loads %v", loads)
 			}
 		})
@@ -129,7 +129,7 @@ func TestCasterPlanRejectsBadInventory(t *testing.T) {
 		{[]string{"TestA", "TestB"}, []casterTiming{{"TestA", 1, 1}, {"TestA", 1, 1}}, "duplicate measured"},
 		{[]string{"TestA", "TestB"}, []casterTiming{{"TestA", 0, 1}}, "missing timing"},
 	} {
-		if _, err := casterPlan(tc.tests, tc.measured, "normal"); err == nil || !strings.Contains(err.Error(), tc.want) {
+		if _, err := casterPlan(tc.tests, tc.measured, "race"); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("bad inventory %v/%v: %v, want %q", tc.tests, tc.measured, err, tc.want)
 		}
 	}
@@ -164,7 +164,6 @@ func TestCasterCoverageRejectsAnOmittedOrRepeatedTest(t *testing.T) {
 		{[][]string{{"TestA", "TestC"}, {"TestA", "TestB"}}, "assigned twice"},
 		{[][]string{{"TestA", "TestC"}, {"TestB", "TestForeign"}}, "not discovered"},
 		{[][]string{{"TestA", "TestB", "TestC"}, nil}, "empty caster shard"},
-		{[][]string{{"TestA", "TestB", "TestC"}}, "need 2 caster shards"},
 	} {
 		if err := verifyCasterCoverage(tests, tc.shards); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("coverage %v: %v, want %q", tc.shards, err, tc.want)
@@ -226,7 +225,7 @@ func TestLinuxCasterShardRunsEachDiscoveredTestExactlyOnce(t *testing.T) {
 				wantFlags = append(wantFlags, "-timeout", "40m")
 			}
 			seen := make(map[string]int, len(names))
-			for _, shard := range []string{"caster-1", "caster-2"} {
+			for _, shard := range []string{"caster-1", "caster-2", "caster-3"} {
 				if err := run([]string{"linux", "run", mode, shard}); err != nil {
 					t.Fatal(err)
 				}

@@ -13,7 +13,10 @@ as Beam lists it, and says so before the first journey. The first LG must then
 have a literal unicast address (and an IPv4 one with `RIMOKON_E2E_WOL=1`). The runner refuses hardware journeys in CI or a
 simulator namespace. It copies only the selected profile and pairing key
 into a private scratch, saves and reads back the device state, and attempts
-restoration after each journey and after signals.
+restoration after each journey and after signals. After a journey that fails it
+prints what `daemon.log` and `rimokon.log` have had since that journey began, with what
+the TV answered (the casters run with `RIMOKON_CAST_DEBUG=1`). Keep it with
+`2>real.log`. None of it gives an IPv4 address, a MAC or the TV's address.
 
 | Mode | Additional environment flags |
 | --- | --- |
@@ -33,7 +36,8 @@ separately authorized journeys. Each requires its own flag:
   Beam's process group and requires Beam to end by that signal.
 - `RIMOKON_E2E_SHOTS=<absolute folder>`, with `RIMOKON_E2E_SCREENSHOT=1`, keeps a
   copy of the screenshots that a person has to look at: of each message and each page
-  below. The names begin with the time of the run, and nothing is overwritten.
+  below, 7 s after it's shown, as an LG's player has its own bar over it for the first
+  5 s or so. The names begin with the time of the run, and nothing is overwritten.
 - `RIMOKON_E2E_PUBLIC_YOUTUBE=1` authorizes the public video via DIAL and
   YouTube's servers: `beam youtube <id>`, then `tv pause` and `tv play` with
   YouTube still on screen (LG status has no playback state to check), then
@@ -103,7 +107,7 @@ Seven more run only when `RIMOKON_E2E_RUN` names them, and are what v0.14.0 stil
 needs from a real LG. None plays a sound, raises the volume or wakes the TV. The run prints
 how long it expects them to take, and how long each took:
 
-- `message_full_screen` shows an English and an Arabic message for 6 s each, and ends
+- `message_full_screen` shows an English and an Arabic message for 9 s each, and ends
   each with `message --clear`. The app from before has to be back after each.
 - `message_over_a_film` plays a silent film with a keyframe every second. A message
   without `--over` has to be refused with the film going on. One with it has to end, and
@@ -131,11 +135,8 @@ how long it expects them to take, and how long each took:
   stay refused. It skips if the Web Browser is on screen already, or no MAC is saved.
 
 A cast has 75 s to play, as Beam's own error comes at 60 s: without that error, the
-TV didn't answer in time. The casters run with `RIMOKON_CAST_DEBUG=1`. If anything fails
-or is `WRONG`, and after each of the five starts, the TV's power and app follow, and what
-`daemon.log` and `beam.log` have had since the load, with the TV's answer to Play.
-Keep it all with `2>timing.log`. None of it gives an IPv4 address, a MAC or the
-TV's address.
+TV didn't answer in time. If anything fails or is `WRONG`, and after each of the five
+starts, the TV's power and app follow, and what the two logs have had since the load.
 
 `RIMOKON_E2E_RUN=starts_after_on` with `RIMOKON_E2E_WOL=1` turns the TV off and on five
 times, a minute off each time, and casts the same clip 0, 2, 4, 6 and 9 s after the TV
@@ -203,7 +204,7 @@ after a wake.
   ends; if it doesn't open, the journey skips.
 - `private_input_stays_out_of_the_log` gives `youtube search --on-tv --stdin`
   a random word on standard input, checks the results are on the TV, closes
-  YouTube, and requires the scratch `beam.log` to exist and have no line with
+  YouTube, and requires the scratch `rimokon.log` to exist and have no line with
   that word. The search goes into the TV's YouTube history. `type --stdin` is
   not run: it types into whatever text field is open on the TV.
 - `cast_a_file_and_stop` casts a 75-second clip from the scratch `Videos`,

@@ -316,8 +316,8 @@ FloatingWindow {
     stdout: StdioCollector { id: libOut; waitForEnd: true }
     stderr: StdioCollector { id: libErr; waitForEnd: true }
     onExited: function(code) {
+      if (win.libPending) { win.libPending = false; win.loadLibrary(); return }  // stopped for a newer one
       if (code !== 0) win.svc.logFailure(command, code, libErr.text)
-      if (win.libPending) { win.libPending = false; win.loadLibrary(); return }
       win.libBusy = false
       if (win.libAskedFor !== win.source || win.queryIsLink || libTimer.running) return  // the answer for a source no longer shown
       var rows = null

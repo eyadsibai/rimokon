@@ -102,8 +102,8 @@ func everyCasterTestOnce(t *testing.T, ran map[string]int) {
 	}
 }
 
-// The shard caster is both halves at once.
-func TestCasterShardRunsBothHalves(t *testing.T) {
+// The shard caster is its three parts at once.
+func TestCasterShardRunsAllItsParts(t *testing.T) {
 	calls := fakeGo(t, []string{rootPackage, casterPackage}, shardTests())
 	t.Setenv("RIMOKON_BIN", "/fixture/rimokon")
 	for mode, want := range map[string]string{"normal": "test -count=1 -v", "loopback": "test -count=1 -v -timeout 40m"} {
@@ -112,7 +112,7 @@ func TestCasterShardRunsBothHalves(t *testing.T) {
 			t.Fatal(err)
 		}
 		flags, packages, ran := split(t, calls())
-		if !slices.Equal(flags, []string{want, want}) || len(packages) != 0 {
+		if !slices.Equal(flags, []string{want, want, want}) || len(packages) != 0 {
 			t.Errorf("%s: %q, and packages %v", mode, flags, packages)
 		}
 		everyCasterTestOnce(t, ran)

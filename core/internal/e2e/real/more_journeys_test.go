@@ -342,7 +342,7 @@ func TestOffVolFailure(t *testing.T) {
 		{"a retry loop", Result{Code: 1, Err: said}, 26 * time.Second, "took 26s"},
 		{"said twice", Result{Code: 1, Err: said + said}, 15 * time.Second, "2 times: does it retry"},
 		{"another message", Result{Code: 1, Err: "TV at <selected LG> not reachable\n"}, 2 * time.Second, "Is it on? Try: rimokon on"},
-		{"it succeeded", Result{Code: 0, Out: "volume: 12\n"}, time.Second, "exited 0"},
+		{"it succeeded", Result{Code: 0, Out: "12\n"}, time.Second, "exited 0"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if err := offVolFailure(tc.result, tc.took); err == nil || !strings.Contains(err.Error(), tc.want) {

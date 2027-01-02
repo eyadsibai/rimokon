@@ -15,6 +15,6 @@ test("missing Rimokon app is actionable and the native error is not forwarded", 
     openRemote(async () => {
       throw new Error("private path");
     }),
-    (e) => /Rimokon.app/.test(e.message) && !e.message.includes("private path"),
+    (e) => /Rimokon app/.test(e.message) && !e.message.includes("private path"),
   );
 });
