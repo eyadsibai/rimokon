@@ -65,6 +65,7 @@ func (p *pipeState) hear(msg message) (power string) {
 	defer p.mu.Unlock()
 	switch id {
 	case "kbd":
+		heard(p.keyboardHeard)
 		if focus, ok := keyboardFocus(msg, "kbd"); ok && focus != p.keyboard {
 			p.keyboard = focus
 			p.emit(obj("keyboard", focus))
@@ -81,11 +82,21 @@ func (p *pipeState) hear(msg message) (power string) {
 	case "vol":
 		p.sayVolume(payload)
 	case "fg":
+		heard(p.appHeard)
 		if payload.Has("appId") && py.Str(payload.Get("appId")) != p.app {
 			p.foreground(py.Str(payload.Get("appId")))
 		}
 	}
 	return ""
+}
+
+// heard closes the channel of an answer, at the first one. Called with p.mu held.
+func heard(answer chan struct{}) {
+	select {
+	case <-answer:
+	default:
+		close(answer)
+	}
 }
 
 // foreground says the app now in front. What was being typed on the last one's grid stops,

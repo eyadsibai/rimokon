@@ -180,3 +180,37 @@ func TestLetterGridPipe(t *testing.T) {
 	p.says(`{"grid_left": 2}`, `{"grid_left": 1}`, `{"grid_left": 0, "grid_error": "`+plexMissing+`"}`)
 	p.close()
 }
+
+// The phone's page starts a pipe for the first letters, which are there before the TV has said what is on
+// its screen. They go onto the letter grid all the same, and on a TV that says nothing of its keyboard too.
+func TestLetterGridPipeTypesAtOnce(t *testing.T) {
+	for name, unanswered := range map[string][]string{
+		"a TV that answers":          {},
+		"nothing about its keyboard": {"ssap://com.webos.service.ime/registerRemoteKeyboard"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newTV(t).inPlex(nil)
+			h.sim.Set(to{"unanswered": unanswered})
+			p := h.pipe("tv")
+			p.send("text star")
+			p.CloseInput()
+			p.Wait()
+			if h.wantTyped("star"); h.state().Text != "" {
+				t.Errorf("the TV's own keyboard got %q", h.state().Text)
+			}
+		})
+	}
+}
+
+// With the TV's own keyboard open in the same app, they go there.
+func TestLetterGridPipeTypesAtOnceOnTheTVsKeyboard(t *testing.T) {
+	h := newTV(t).inPlex(nil)
+	h.sim.Set(to{"keyboard": true})
+	p := h.pipe("tv")
+	p.send("text star")
+	p.CloseInput()
+	p.Wait()
+	if h.wantTyped(""); h.state().Text != "star" {
+		t.Errorf("the TV's own keyboard got %q", h.state().Text)
+	}
+}
