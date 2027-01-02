@@ -77,6 +77,7 @@ var (
 	positionRe = lazy.Pattern(`(?:^|[,{]\s*)position=(-?[\d.]+)`) // (a "buffered position" is another thing)
 	updatedRe  = lazy.Pattern(`(?:^|[ ,{])updated=(-?[\d.]+)`)
 	speedRe    = lazy.Pattern(`(?:^|[ ,{])speed=(-?[\d.]+)`)
+	appTextRe  = lazy.Pattern(`[,{]\s*(?:custom actions|error)=`) // the app's own text, after Android's fields
 )
 
 func intIn(re *lazy.Regexp, s string, otherwise int64) int64 {
@@ -137,6 +138,9 @@ func parseMediaSessions(text string) []*mediaSession {
 		case strings.HasPrefix(s, "active="):
 			cur.active = s == "active=true"
 		case strings.HasPrefix(s, "state=") && strings.Contains(s, "PlaybackState {"):
+			if own := appTextRe.FindStringIndex(s); own != nil {
+				s = s[:own[0]]
+			}
 			cur.state, cur.position, cur.updated = intIn(stateRe, s, 0), intIn(positionRe, s, -1), intIn(updatedRe, s, 0)
 			cur.speed = 0
 			if m := speedRe.FindStringSubmatch(s); m != nil {
