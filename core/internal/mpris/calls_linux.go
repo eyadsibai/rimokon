@@ -12,7 +12,7 @@ import (
 // one, and hold.go is what becomes of the TV.
 
 // arrivesWait is how long a key waits for what a call has just sent: a pause that came after somebody's Play
-// would stop it again.
+// would stop it again. What takes longer is given up.
 const arrivesWait = 5 * time.Second
 
 // watchCalls has what plays pause while this computer is on a call, if the settings say so.
@@ -101,15 +101,17 @@ func (b *bridge) pressedElsewhere(key Pressed) {
 	b.pressedAt = time.Now()
 	if b.held != nil {
 		b.held.takeOver()
+		b.held.giveUp() // that remote doesn't wait
 	}
 }
 
 // press runs a command that somebody has given the player. What a call paused is theirs from now on, and what
 // it has just sent arrives first. With mu held.
 func (b *bridge) press(input string, argv ...string) {
+	held := b.held
 	var arrived <-chan struct{}
-	if b.held != nil {
-		arrived = b.held.takeOver()
+	if held != nil {
+		arrived = held.takeOver()
 	}
 	before, done := b.pressed, make(chan struct{})
 	b.pressed, b.pressedAt = done, time.Now()
@@ -119,6 +121,7 @@ func (b *bridge) press(input string, argv ...string) {
 			select {
 			case <-arrived:
 			case <-time.After(arrivesWait):
+				held.giveUp()
 			case <-b.ctx.Done():
 				return
 			}

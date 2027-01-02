@@ -47,11 +47,11 @@ func (l *appLink) Now(ctx context.Context) (*device.Playing, error) {
 	return l.youtube.Now(ctx)
 }
 
-func (l *appLink) Tell(_ context.Context, play bool) error {
+func (l *appLink) Tell(ctx context.Context, play bool) error {
 	if l.youtube == nil {
 		return device.Errorf(device.ErrRefused, "YouTube isn't on the TV's screen")
 	}
-	return l.youtube.Tell(play)
+	return l.youtube.Tell(ctx, play)
 }
 
 func (l *appLink) Close() error {

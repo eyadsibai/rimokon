@@ -124,7 +124,7 @@ func (l *appLink) screenSaver(ctx context.Context) (bool, error) {
 
 func (l *appLink) Tell(ctx context.Context, play bool) error {
 	if l.youtube != nil {
-		return l.youtube.Tell(play)
+		return l.youtube.Tell(ctx, play)
 	}
 	command := "pause"
 	if play {

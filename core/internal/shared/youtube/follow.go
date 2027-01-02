@@ -152,7 +152,7 @@ func (f *Followed) Now(ctx context.Context) (*device.Playing, error) {
 	old := f.video.State != "" && f.video.State != "paused" && time.Since(said) > askAgain
 	f.mu.Unlock()
 	if old {
-		if err := f.send("question", "getNowPlaying", nil); err != nil {
+		if err := f.send(ctx, "question", "getNowPlaying", nil); err != nil {
 			return nil, err
 		}
 	}
@@ -210,19 +210,22 @@ func (f *Followed) ended() bool {
 }
 
 // Tell has it play on, or pause. Now says whether it has.
-func (f *Followed) Tell(play bool) error {
+func (f *Followed) Tell(ctx context.Context, play bool) error {
 	command := "pause"
 	if play {
 		command = "play"
 	}
-	return f.send(command, command, nil)
+	return f.send(ctx, command, command, nil)
 }
 
-// send sends it a command, which a message calls what.
-func (f *Followed) send(what, command string, args urlopen.Form) error {
+// send sends it a command, which a message calls what. It gives up when ctx ends, or the link.
+func (f *Followed) send(ctx context.Context, what, command string, args urlopen.Form) error {
 	f.sending.Lock()
 	defer f.sending.Unlock()
-	if f.q == nil || f.ctx.Err() != nil || Send(f.ctx, f.q, f.sent, f.aid, command, args) != nil {
+	ctx, end := context.WithCancel(ctx)
+	defer end()
+	defer context.AfterFunc(f.ctx, end)()
+	if f.q == nil || f.ctx.Err() != nil || Send(ctx, f.q, f.sent, f.aid, command, args) != nil {
 		return device.Errorf(device.ErrRefused, "the TV's YouTube app didn't take the "+what)
 	}
 	f.sent++
@@ -231,7 +234,7 @@ func (f *Followed) send(what, command string, args urlopen.Form) error {
 
 // Pause pauses it, and waits for the app to say that it has.
 func (f *Followed) Pause(ctx context.Context) error {
-	if err := f.Tell(false); err != nil {
+	if err := f.Tell(ctx, false); err != nil {
 		return err
 	}
 	p, err := f.until(ctx, func(p device.Playing, _ time.Time) bool { return p.State == "paused" })
@@ -249,7 +252,7 @@ func (f *Followed) Seek(ctx context.Context, to time.Duration) error {
 	if ad { // it has a clock of its own
 		return device.Errorf(device.ErrCantDo, "an ad plays on the TV; try again after it")
 	}
-	if err := f.send("jump", "seekTo", urlopen.Form{"newTime", strconv.FormatInt(int64(to/time.Second), 10)}); err != nil {
+	if err := f.send(ctx, "jump", "seekTo", urlopen.Form{"newTime", strconv.FormatInt(int64(to/time.Second), 10)}); err != nil {
 		return err
 	}
 	p, err := f.until(ctx, func(p device.Playing, _ time.Time) bool {

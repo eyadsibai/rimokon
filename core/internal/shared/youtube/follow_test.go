@@ -104,6 +104,25 @@ func TestFollowYouTubeWithoutALinkIsNotAnAppThatPlaysNothing(t *testing.T) {
 	}
 }
 
+// A pause that is long on its way can be given up, so that it can't come after somebody's Play.
+func TestFollowYouTubeGivesUpWhatTakesTooLong(t *testing.T) {
+	link, says, told := anApp(t)
+	says <- plays("1", 40)
+	if _, err := link.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for range cap(told) { // from here on YouTube doesn't answer
+		told <- nil
+	}
+	ctx, end := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer end()
+	began := time.Now()
+	if err := link.Tell(ctx, false); err == nil || time.Since(began) > 5*time.Second {
+		t.Errorf("after %s: %v", time.Since(began), err)
+	}
+	<-told // YouTube may go on
+}
+
 // While a video plays the app may have nothing to say for an hour, and its link stays up without a word when the app is
 // gone. So it's asked again after a while, and what it said before isn't taken for the answer.
 func TestFollowYouTubeAsksAgainAfterAWhile(t *testing.T) {
