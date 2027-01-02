@@ -51,6 +51,7 @@ type beam struct {
 	startedAs      string   // invocation path, which may be a symlink that survives upgrades
 	serves         bool     // it runs until it's stopped: a signal is how it ends, and no error
 	stdout, stderr io.Writer
+	warn           io.Writer // where it says that an app opened without its startup volume, when it says nothing else (nil: stderr)
 	wantTV, wantSp string
 	windowKind     string // the kind of the TV a window command names (window.go)
 	windowDefault  string // the default TV a new window app starts on, when none is named

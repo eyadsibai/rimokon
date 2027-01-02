@@ -44,6 +44,10 @@ type startupUnset struct {
 func (u *startupUnset) Error() string { return u.why.Error() }
 
 func (c *command) warnUnset(app device.App, unset *startupUnset) {
+	to := c.stderr
+	if c.warn != nil {
+		to = c.warn
+	}
 	name, level := cmp.Or(app.Name, app.ID), ""
 	if known := apps.Find(app.ID); app.Name == "" && known != nil {
 		name = known.Label
@@ -52,7 +56,7 @@ func (c *command) warnUnset(app device.App, unset *startupUnset) {
 		level = fmt.Sprintf(" (%d)", unset.level)
 	}
 	why := textfmt.OneLine(unset.Error())
-	say(c.stderr, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(name), level, why))
+	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(name), level, why))
 	rimokonlog.LogSafe("beam-core", "WARN", "opened an app without its startup volume", why)
 }
 
