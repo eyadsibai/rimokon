@@ -62,13 +62,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - name: Start an Android phone
         run: |
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd" && mkdir -p "$ANDROID_AVD_HOME"  # avdmanager and the emulator look in different places otherwise
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           image='system-images;android-35;google_apis;x86_64'  # with Chrome
           (yes || true) | sdkmanager --install emulator platform-tools "$image" > "$RUNNER_TEMP/sdk.log"
           echo no | avdmanager create avd --name phone --package "$image" --device pixel_7
           nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          timeout 900 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
+          timeout 600 bash -c 'until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 2; done'
           adb shell pm path com.android.chrome
           adb shell dumpsys package com.android.chrome | grep -m 1 versionName
           # No questions about an account and notices on Chrome's first start
@@ -84,8 +85,8 @@ jobs:
         if: failure()
         run: |
           tail -n 50 "$RUNNER_TEMP/emulator.log" || true
-          adb exec-out screencap -p > "$RUNNER_TEMP/pictures/last-screen.png" || true
-          adb logcat -d | tail -n 200 || true
+          timeout 30 adb exec-out screencap -p > "$RUNNER_TEMP/pictures/last-screen.png" || true
+          timeout 30 adb logcat -d | tail -n 200 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
