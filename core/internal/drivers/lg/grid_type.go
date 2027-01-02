@@ -6,13 +6,30 @@ import (
 	"fmt"
 	"slices"
 	"time"
+	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
-var arabicFold = map[rune]rune{'أ': 'ا', 'إ': 'ا', 'آ': 'ا', 'ى': 'ي'}
+// plainLetters has the key for a letter that the keyboards have only without its accent or hamza.
+var plainLetters = func() map[rune]rune {
+	plain := map[rune]rune{}
+	for key, letters := range map[rune]string{
+		'a': "àáâãäåāăą", 'c': "çćĉċč", 'd': "ďđ", 'e': "èéêëēĕėęě", 'g': "ĝğġģ", 'h': "ĥħ", 'i': "ìíîïĩīĭįı", 'j': "ĵ",
+		'k': "ķ", 'l': "ĺļľŀł", 'n': "ñńņň", 'o': "òóôõöøōŏő", 'r': "ŕŗř", 's': "śŝşšș", 't': "ţťŧț", 'u': "ùúûüũūŭůűų",
+		'w': "ŵ", 'y': "ýÿŷ", 'z': "źżž", 'ا': "أإآٱ", 'ي': "ى",
+	} {
+		for _, letter := range letters {
+			plain[letter] = key
+		}
+	}
+	return plain
+}()
+
+// tatweel makes an Arabic word longer, and isn't a letter.
+const tatweel = 'ـ'
 
 // unit is one key press on a grid: "char" (ch), "space", "bksp" (n times) or "clear".
 type unit struct {
@@ -42,19 +59,42 @@ func gridUnits(ops []op) []unit {
 				units = append(units, unit{kind: "bksp", n: o.n})
 			}
 		default:
-			for _, ch := range py.Lower(o.text) {
-				if f, ok := arabicFold[ch]; ok {
-					ch = f
+			for _, ch := range py.ASCIIDigits(py.Lower(o.text)) {
+				if plain, ok := plainLetters[ch]; ok {
+					ch = plain
 				}
-				if py.IsSpace(ch) {
+				switch {
+				case py.IsSpace(ch):
 					units = append(units, unit{kind: "space"})
-				} else {
+				case ch != tatweel && !unicode.In(ch, unicode.Mn, unicode.Cf): // (accents and vowels that follow their letter)
 					units = append(units, unit{kind: "char", ch: ch})
 				}
 			}
 		}
 	}
 	return units
+}
+
+// leftOut says that the app's keyboard doesn't have some of the letters to type, and what it has; "" when it has
+// them all. Anything else without a key, a hyphen say, is left out without a word: it matters little in a search.
+func leftOut(appID string, units []unit) string {
+	ga := gridApp(appID)
+	if ga == nil {
+		return ""
+	}
+	if !slices.ContainsFunc(units, func(u unit) bool {
+		return unicode.IsLetter(u.ch) && !slices.ContainsFunc(ga.layouts, func(l layout) bool {
+			_, has := l.g.find(u.ch)
+			return has
+		})
+	}) {
+		return ""
+	}
+	keys := "a to z and digits"
+	if layoutNamed(ga.layouts, "ar") != nil {
+		keys = "Arabic letters, " + keys
+	}
+	return ga.title + "'s keyboard has only " + keys + ", so some letters were left out"
 }
 
 // fatal says whether a screenshot's failure ends grid typing (the TV refused, or the
@@ -76,9 +116,13 @@ type gridTyper struct {
 	last    *image.Shot // the latest screenshot, nil when it can't be trusted to be current
 	gap     float64     // seconds between arrows; longer once the app is seen dropping them
 
-	layout string // the layout on screen
-	pos    gpos   // the highlight on it
-	memo   int    // the column UP from a bottom key returns to, -1 when not known
+	layout string          // the layout on screen
+	pos    gpos            // the highlight on it
+	memo   int             // the column UP from a bottom key returns to, -1 when not known
+	known  map[string]bool // the layouts whose letters were seen to be on their keys
+
+	seen bool // the app's box showed a letter that was typed
+	full bool // it has no room for more: what's typed doesn't show
 
 	tries    int // walks in a row that ended somewhere unexpected
 	switches int // presses of the alphabets' toggle in a row that didn't switch
@@ -88,13 +132,15 @@ type gridTyper struct {
 // succeeded even if a confirmation later fails. The remaining units are what
 // to retry after an error. Returns a message
 // saying why it stopped, or "" when all of it went; err for what failed underneath
-// (a screenshot, the connection). progress hears how many are left.
+// (a screenshot, the connection), or a gridFault when there's no use in trying again.
+// progress hears how many are left.
 //
 // All of it, call included, is on the caller's goroutine: the pipe numbers its requests there.
 //
 // Before each OK it checks on a fresh screenshot that the intended key is highlighted,
 // and walks again from wherever the highlight really is if not: an app busy loading
-// results can drop or delay a press.
+// results can drop or delay a press. After it, it waits until the app's box shows the letter,
+// so that what's in the box is what was asked for, as far as it got.
 func gridType(ctx context.Context, call caller, sock *ws.Conn, appID string, units *[]unit, progress func(int)) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
@@ -106,7 +152,7 @@ func gridType(ctx context.Context, call caller, sock *ws.Conn, appID string, uni
 	if ga == nil { // the app changed before typing began: Python's KeyError from GRID_APPS[app]
 		return "", keyError{appID}
 	}
-	t := &gridTyper{call: call, sock: sock, title: ga.title, layouts: ga.layouts, units: units, gap: gridGapLeast}
+	t := &gridTyper{call: call, sock: sock, title: ga.title, layouts: ga.layouts, units: units, gap: gridGapLeast, known: map[string]bool{}}
 	if msg, err := t.find(ctx, 0, nil); msg != "" || err != nil {
 		return msg, err
 	}
@@ -136,15 +182,20 @@ func (t *gridTyper) next(ctx context.Context) (string, error) {
 	if !there {
 		return msg, err
 	}
+	field := t.grid().field
+	switch {
+	case u.kind == "char" && to.layout == "" && field != nil && !t.full:
+		t.switches = 0
+		return "", t.pressLetter(ctx, field)
+	case u.kind == "bksp" || u.kind == "clear":
+		t.full = false // there's room again
+	default: // a space can't be seen at the end of the text, and the layout toggle types nothing
+		field = nil
+	}
 	if u.kind == "clear" && to.presses == 0 {
 		return t.pressClearBelow(ctx)
 	}
-	// A space can't be seen at the end of the text, and the layout toggle types nothing
-	var watch *box
-	if (u.kind == "char" || u.kind == "bksp" || u.kind == "clear") && to.layout == "" {
-		watch = t.grid().field
-	}
-	sent, err := t.pressOK(ctx, to.presses, watch)
+	sent, err := t.pressOK(ctx, to.presses, field)
 	if to.layout != "" {
 		if err != nil {
 			return "", err
@@ -252,6 +303,42 @@ func (t *gridTyper) consume(sent, total int) {
 	}
 }
 
+// pressLetter presses OK on a letter, and waits until the box shows it. One that doesn't show ends the
+// typing: the next ones would only go astray as well, or leave a word with a letter missing.
+func (t *gridTyper) pressLetter(ctx context.Context, field *box) error {
+	before := t.last
+	if before == nil {
+		var err error
+		if before, err = t.capture(ctx); err != nil {
+			return err
+		}
+	}
+	if err := t.press(ctx, "ENTER"); err != nil {
+		return err
+	}
+	t.consume(1, 1)
+	w := &boxWatch{field: field, before: before}
+	for range 2 { // a busy app gets twice the time that a delete does
+		shows, err := t.awaitChange(ctx, w)
+		switch {
+		case err != nil:
+			return err
+		case shows:
+			t.seen = true
+			return nil
+		case t.last == nil: // it can't be looked at
+			return nil
+		case boxFull(t.last, field):
+			t.full = true
+			return nil
+		}
+	}
+	if t.seen {
+		return gridFault("a letter didn't show up in " + t.title + "'s search box, so typing stopped there: look at the TV")
+	}
+	return gridFault("the letters don't show up in " + t.title + "'s search box: the app may have changed, so pick them with the arrows")
+}
+
 // pressOK presses OK times over, each once the last one shows in field (nil: nothing to
 // watch). It reports how many were sent even if the later screenshot fails:
 // they may have reached the TV. A failed send itself is unconfirmed.
@@ -274,36 +361,40 @@ func (t *gridTyper) pressOK(ctx context.Context, times int, field *box) (sent in
 			}
 			continue
 		}
-		if field, err = t.awaitChange(ctx, before, field); err != nil {
+		shows, err := t.awaitChange(ctx, &boxWatch{field: field, before: before})
+		if err != nil {
 			return sent, err
+		}
+		if !shows {
+			field = nil // watching it is no use: the presses left go out unwatched
 		}
 	}
 	return sent, nil
 }
 
-// awaitChange waits for the text in field to differ from before. It returns the box to
-// watch for the next press: nil once watching it is no use.
-func (t *gridTyper) awaitChange(ctx context.Context, before *image.Shot, field *box) (*box, error) {
+// awaitChange waits for what w looks for. False, with no error, when it doesn't come (the box
+// was empty, say) or the screen can't be looked at, which leaves t.last nil.
+func (t *gridTyper) awaitChange(ctx context.Context, w *boxWatch) (bool, error) {
 	deadline := time.Now().Add(2500 * time.Millisecond)
 	for {
 		gridSleep(ctx, 0.2)
 		img, err := t.capture(ctx)
 		if err != nil {
 			if stop := ctx.Err(); stop != nil {
-				return nil, stop
+				return false, stop
 			}
 			if fatal(err) {
-				return nil, err
+				return false, err
 			}
 			t.last = nil
-			return nil, nil // can't watch: the presses left go out unwatched
+			return false, nil
 		}
 		t.last = img
-		if fieldChanged(before, img, field) {
-			return field, nil
+		if w.changed(img) {
+			return true, nil
 		}
 		if time.Now().After(deadline) {
-			return nil, nil // nothing to see (an empty box, say): stop waiting
+			return false, nil
 		}
 	}
 }

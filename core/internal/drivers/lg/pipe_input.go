@@ -5,6 +5,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
@@ -15,6 +16,27 @@ import (
 func pipeCommand(line string) (cmd, rest string) {
 	cmd, rest, _ = strings.Cut(strings.TrimSuffix(py.DecodeIgnore([]byte(line)), "\n"), " ")
 	return cmd, rest
+}
+
+// How long the TV has to say which app is in front, from when it was asked, before typing goes on without.
+const appAnswer = 3 * time.Second
+
+// knowWhere waits until the TV has said which app is in front and whether its own keyboard is open, as typing
+// goes by them. The pipe can have its first line before that: the phone's page starts it for one (#176). A TV
+// that doesn't say isn't waited for long, and only at the start.
+func (s *pipeSession) knowWhere(ctx context.Context) {
+	for _, answer := range []struct {
+		heard <-chan struct{}
+		limit time.Duration
+	}{{s.state.appHeard, appAnswer}, {s.state.keyboardHeard, keyboardAnswer}} {
+		select {
+		case <-answer.heard:
+		case <-time.After(time.Until(s.asked.Add(answer.limit))):
+		case <-s.watched:
+		case <-s.pointer.done:
+		case <-ctx.Done():
+		}
+	}
 }
 
 // do does one line. Typing goes to the letter grid when an app that has one is in front and

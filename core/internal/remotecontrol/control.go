@@ -52,6 +52,7 @@ const (
 	VolumeDown Action = "volume_down"
 	Mute       Action = "mute"
 	Unmute     Action = "unmute"
+	Group      Action = "group"
 )
 
 // Controls are in display order.
@@ -98,6 +99,7 @@ type Report struct {
 	Target  Target
 	TV      *device.Status
 	Speaker *SpeakerReport
+	Mates   bool // another speaker is set up that it could play along with
 }
 
 func basic(target Target) Strip {
@@ -115,7 +117,10 @@ func Decide(r Report) Strip {
 	}
 	if r.Target.Output == Speaker {
 		if r.Speaker != nil && r.Speaker.target == r.Target {
-			return speakerStrip(s, *r.Speaker)
+			s = speakerStrip(s, *r.Speaker)
+			if r.Mates && s.Route != "" {
+				s.add(Group)
+			}
 		}
 		return s
 	}

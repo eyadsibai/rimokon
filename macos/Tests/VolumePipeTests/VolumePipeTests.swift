@@ -171,6 +171,7 @@ struct VolumePipeTests {
         try check(await eventually(5) { !remote.refreshing && remote.tvAudioTarget == menu.tvAudioTarget }, "actual A confirmed")
         session.rebindAudio(to: remote.tvAudioTarget)
         try check(session.connected, "matching endpoint did not enable controls")
+        session.syncText("ambiguous draft") // waits for a fresh start
         session.resetText()
         try check(!session.typingNeedsFreshStart, "start fresh did not clear the typing hold")
         guard let arrow = session.press("UP") else { throw failure("LG press refused") }
@@ -178,6 +179,16 @@ struct VolumePipeTests {
         marker("MATCHED_KEY")
         try check(await eventually(5) { exists(home, "arrow-received") }, "the TV must receive Up before key-up")
         session.release(arrow)
+
+        // A move goes out a moment later. One made just before the remote shows another TV, or while it
+        // does, mustn't reach this one: Go checks that its pointer was never moved.
+        let shown = remote.tvID
+        session.move(dx: 10, dy: 10, pxPerMs: 1)
+        remote.tvID = "other"
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        session.move(dx: 10, dy: 10, pxPerMs: 1)
+        remote.tvID = shown
+        try? await Task.sleep(nanoseconds: 150_000_000)
 
         // A refused foreground query does not erase the established socket's
         // identity. The pipe still supplies the TV's own audio.

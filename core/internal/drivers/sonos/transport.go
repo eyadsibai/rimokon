@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // transportFault retains the protocol code that soco-cli displays. The older
@@ -143,6 +144,7 @@ func (s *Speaker) transportState(ctx context.Context) (string, error) {
 
 type topologyMember struct {
 	UID        string           `xml:"UUID,attr"`
+	Name       string           `xml:"ZoneName,attr"`
 	Location   string           `xml:"Location,attr"`
 	Invisible  string           `xml:"Invisible,attr"` // "1": no room of its own
 	Satellites []topologyMember `xml:"Satellite"`
@@ -172,20 +174,11 @@ func (s *Speaker) coordinator(ctx context.Context) (*Speaker, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Compare the endpoint, not the room name (which can be duplicated).
-	// If the configured address is a hostname or the speaker advertises
-	// another interface, its own description identifies the UUID instead.
-	group := findGroup(groups, func(member topologyMember) bool {
-		uri, err := url.Parse(member.Location)
-		return err == nil && strings.EqualFold(uri.Hostname(), s.info.Host) && uri.Port() == strconv.Itoa(s.port)
-	})
-	if group == nil {
-		uid, err := s.uid(ctx)
-		if err != nil {
-			return nil, err
-		}
-		group = findGroup(groups, func(member topologyMember) bool { return member.UID == uid })
+	at, err := s.locate(ctx, groups)
+	if err != nil {
+		return nil, err
 	}
+	group := at.group
 	if group == nil || group.Coordinator == "" {
 		return nil, device.Errorf(device.ErrBadReply, "the Sonos group topology has no coordinator for this speaker")
 	}
@@ -197,20 +190,44 @@ func (s *Speaker) coordinator(ctx context.Context) (*Speaker, error) {
 	return nil, device.Errorf(device.ErrBadReply, "the Sonos group topology has no coordinator address")
 }
 
-func findGroup(groups []topologyGroup, match func(topologyMember) bool) *topologyGroup {
+// place is where a speaker is in its system: group is nil when it isn't there.
+type place struct {
+	group *topologyGroup
+	uid   string
+	part  bool // of another one's room: the second of a stereo pair, a surround speaker, a sub
+}
+
+// locate compares the endpoint, not the room name (which can be duplicated). If the configured address is a
+// hostname or the speaker advertises another interface, its own description identifies the UUID instead.
+func (s *Speaker) locate(ctx context.Context, groups []topologyGroup) (place, error) {
+	at := findPlace(groups, func(member topologyMember) bool {
+		uri, err := url.Parse(member.Location)
+		return err == nil && strings.EqualFold(uri.Hostname(), s.info.Host) && uri.Port() == strconv.Itoa(s.port)
+	})
+	if at.group != nil {
+		return at, nil
+	}
+	uid, err := s.uid(ctx)
+	if err != nil {
+		return place{}, err
+	}
+	return findPlace(groups, func(member topologyMember) bool { return member.UID == uid }), nil
+}
+
+func findPlace(groups []topologyGroup, match func(topologyMember) bool) place {
 	for i := range groups {
 		for _, member := range groups[i].Members {
 			if match(member) {
-				return &groups[i]
+				return place{&groups[i], member.UID, member.Invisible == "1"}
 			}
 			for _, satellite := range member.Satellites {
 				if match(satellite) {
-					return &groups[i]
+					return place{&groups[i], satellite.UID, true}
 				}
 			}
 		}
 	}
-	return nil
+	return place{}
 }
 
 // Topology is device-supplied data. Accept only a Sonos description endpoint on
@@ -242,7 +259,7 @@ func (s *Speaker) withURLHost() *Speaker {
 }
 
 func (s *Speaker) uid(ctx context.Context) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	ctx, cancel := route.WithTimeout(ctx, s.info.Host, callTimeout)
 	defer cancel()
 	endpoint := (&url.URL{Scheme: "http", Host: net.JoinHostPort(s.info.Host, strconv.Itoa(s.port)), Path: "/xml/device_description.xml"}).String()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)

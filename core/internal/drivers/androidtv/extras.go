@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -327,7 +328,7 @@ func (d *Driver) Seek(ctx context.Context, to time.Duration, relative bool) (tim
 		if err != nil {
 			return -1, err
 		}
-		if p == nil {
+		if p == nil || p.Position <= device.NoPlace {
 			return -1, device.Errorf(device.ErrCantDo, notPlaying)
 		}
 		target = max(0, int(p.Position/time.Second)+target)
@@ -358,12 +359,13 @@ var (
 // statusPlaying is what plays, for status: nil when nothing does, or adb can't say, which
 // only the log tells apart.
 func (d *Driver) statusPlaying(ctx context.Context) *device.Playing {
-	actx, cancel := context.WithTimeout(ctx, statusPlayingWait)
+	whole := route.Wait(d.host, statusPlayingWait)
+	actx, cancel := context.WithTimeout(ctx, whole)
 	defer cancel()
-	t, err := d.adbDevice(actx, "", statusAdbWait)
+	t, err := d.adbDevice(actx, "", route.Wait(d.host, statusAdbWait))
 	if err == nil {
 		var p *device.Playing
-		if p, err = t.nowPlaying(actx, statusPlayingWait); err == nil {
+		if p, err = t.nowPlaying(actx, whole); err == nil {
 			return p
 		}
 	}

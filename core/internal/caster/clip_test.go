@@ -36,7 +36,7 @@ func TestAClipWhoseStartHangs(t *testing.T) {
 			}
 			t.Cleanup(func() { tv.Close() })
 			tv.HangStarts(c.hangs)
-			r, err := checkReceiver(t.Context(), tv.Host(), false, 0)
+			r, err := checkReceiver(t.Context(), tv.Host(), false, 0, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

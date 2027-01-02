@@ -89,8 +89,6 @@ type Kind struct {
 	Searched bool
 	// WakeOnLAN is a TV that's woken by its MAC address (its driver is a Waker).
 	WakeOnLAN bool
-	// DirectedWake first asks the TV over its existing control channel, before any LAN fallback.
-	DirectedWake bool
 	// Activities covers app, input and audio readback in the reversible scene runner.
 	Activities bool
 
@@ -144,9 +142,11 @@ type Kind struct {
 	OpensLinks       bool                   // Opener
 	TypesText        bool                   // TextTyper or Typer
 	GridTypes        bool                   // GridTyper
+	Listens          bool                   // Talker: some TVs of the kind do
 	Screenshots      bool                   // Screenshotter
 	Blanks           bool                   // Blanker
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
+	PipePlays        bool                   // that pipe says what YouTube plays there, which Status can't
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
 	Messages         bool                   // Notifier

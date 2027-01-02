@@ -133,6 +133,7 @@ func TestAndroidPortsMustDiffer(t *testing.T) {
 
 func TestAndroidUnzipFailureLeavesNoToolBehind(t *testing.T) {
 	f := fixture(t, "android-tv-emulator")
+	f.computer("Linux", "x86_64")
 	parserEnvironment(f)
 	cache := pathIn(f.dir, "cache")
 	f.env["RIMOKON_ATV_CACHE"] = cache
@@ -205,7 +206,7 @@ func android(t *testing.T, emulator, sleep string, env map[string]string) *andro
 	f.fake(cache+"/sdk/emulator/emulator", strings.ReplaceAll(emulator, "STAND_IN", `"${0%/*}/emulator-stand-in" 600`))
 	f.fake(cache+"/sdk/platform-tools/adb", fakeADB)
 	f.write(cache+"/sdk/system-images/android-36/google-tv/x86/system.img", "", 0o600)
-	f.fake(f.bin+"/uname", `[ "$1" = -m ] && echo x86_64 || echo Darwin`)
+	f.computer("Darwin", "x86_64")
 	return &androidFixture{f, cache}
 }
 

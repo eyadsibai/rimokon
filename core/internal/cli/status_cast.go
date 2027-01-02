@@ -1,0 +1,31 @@
+package cli
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/caster"
+	"github.com/eyadsibai/rimokon/core/internal/py"
+)
+
+// castNow is what this computer casts, for a panel that shows what plays: which TV has it, where it is, and its
+// place among the videos that wait. Never the files or links themselves. Nil with nothing cast; the caster that
+// runs is asked, and none is started.
+func castNow(ctx context.Context) *py.Object {
+	ctx, cancel := context.WithTimeout(ctx, time.Second) // it answers at once; a stuck one costs its part of the status
+	defer cancel()
+	said, ok := caster.StatusNow(ctx)
+	if !ok {
+		return nil
+	}
+	v, err := py.LoadText([]byte(said))
+	now := py.AsObject(v)
+	if state, _ := now.Get("state").(string); err != nil || !slices.Contains([]string{"preparing", "starting", "playing", "paused"}, state) {
+		return nil
+	}
+	queue, _ := now.Get("queue").([]any)
+	return py.NewObject().Set("state", now.Get("state")).Set("title", now.Get("title")).Set("tv", now.Get("tv")).
+		Set("position", now.Get("position")).Set("duration", now.Get("duration")).
+		Set("index", now.Get("index")).Set("count", len(queue)).Set("live", now.Get("live") == true)
+}

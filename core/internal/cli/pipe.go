@@ -34,7 +34,7 @@ import (
 // when its input does (nil), when ctx is done, or when the TV can't say whether it's on (the
 // first time: why; later, anything but ErrBusy, which is asked again later).
 // A session that holds what other commands need (device.Idler: HDMI-CEC's adapter) lets
-// it go whenever the pipe hasn't used it for its IdleAfter.
+// it go whenever the pipe hasn't used it for its IdleAfter, or a command's press waits for it.
 
 // lines is where a pipe's lines go, each written at once: some come from other goroutines.
 type lines struct {
@@ -57,14 +57,15 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 		w.WarnOnInvalidConfig(c.stderr, naming.Command()+" pipe")
 	}
 	emit := func(line string) { io.WriteString(out, line+"\n") }
-	// idle fires once the session has gone unused for its IdleAfter (never, without Idler)
+	// idle fires from a use of the session until it's been let go (never, without Idler)
 	idler, _ := s.(device.Idler)
-	idle := time.NewTimer(time.Hour)
+	idle, lastUse := time.NewTimer(time.Hour), time.Time{}
 	idle.Stop()
 	defer idle.Stop()
 	used := func() {
 		if idler != nil {
-			idle.Reset(idler.IdleAfter()) // (Go 1.23's timers: no stale fire to drain)
+			lastUse = time.Now()
+			idle.Reset(device.IdleCheck) // (Go 1.23's timers: no stale fire to drain)
 		}
 	}
 	power := ""
@@ -196,7 +197,9 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-idle.C:
-			idler.Release()
+			if !device.LetGo(idler, lastUse) {
+				idle.Reset(device.IdleCheck)
+			}
 		case <-held.expires:
 			say("release", held.letGo())
 		case <-held.Lost:

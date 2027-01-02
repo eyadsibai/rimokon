@@ -121,8 +121,8 @@ The following table maps the former setting names to TOML keys. In the environme
 | first bare word | `kind` | string | Canonical `lg`, `samsung`, `androidtv`, `roku`, `chromecast`, `dlna`, `cec`; accept existing aliases and preserve unknown kinds for existing unsupported-kind diagnostics |
 | second bare word | `host` | string | Hostname, IPv4/IPv6 text, or CEC adapter (`auto`, device path). Keep provider-specific address syntax |
 | `mac=` | `mac` | string | MAC address as text |
-| | `remote` | boolean | `false` treats a TV as local even over a tunnel. Omit for automatic routing.  `true` selects directed control, skips LAN discovery for this TV and disables local media serving |
-| | `wake_relay` | string | Optional SSH alias of the owner’s home machine for `on` on a TV with `remote = true`. See [Away from home](using-beam.md#away-from-home). |
+| | `remote` | boolean | `true` says that this computer reaches the TV over a private route, [away from home](using-beam.md#away-from-home). Rimokon then doesn't search for it, sends it no wake packet and serves it no files. `false` treats it as a TV at home even over a tunnel. Omit it and Rimokon looks at the route itself |
+| | `wake_relay` | string | SSH alias of a computer at home, which `rimokon on` asks to turn this TV on while you're away. See [Turn a TV on from away](using-beam.md#turn-a-tv-on-from-away). |
 | `speaker=`, `sonos=` | `speaker` | string | A named speaker; the newer spelling wins when both are nonempty |
 | — | `speaker_power` | boolean | Opt in to wake and input selection on a linked Denon/Marantz IP Control receiver after TV on (default false). TV off leaves receiver power unchanged |
 | — | `speaker_input` | string | Receiver input to select on TV on, e.g. `TV`, required when enabling `speaker_power` |
@@ -150,6 +150,7 @@ A speaker table can be configured on its own. No TV table or default TV is requi
 | speaker `zone=` | `speaker.<name>.zone` | string | MusicCast `main` or `zone2`–`zone4`; default main |
 | speaker `pid=` | `speaker.<name>.pid` | string | HEOS player identifier as text, needed when the receiver hosts several players and none is at its address |
 | speaker `port=` | `speaker.<name>.port` | integer | Per-speaker port when the driver supports it |
+| | `speaker.<name>.remote` | boolean | As a TV's `remote`: `true` for a speaker that's reached over a private route, `false` for one at home |
 | other speaker words | `speaker.<name>.extra.<word>` | string | Preserve unknown words |
 | library first word | `library.<name>.kind` | string | `jellyfin` or `plex` |
 | library second word | `library.<name>.url` | string | Server URL |
@@ -173,7 +174,20 @@ service = "Netflix"
 id = "movie:81411100"
 ```
 
-Only the service and the public title ID are stored. The optional prefix distinguishes a Netflix movie, series or episode, or a Disney+ movie. The name and ID can reveal what you watch. The pasted link, tracking parameters and login details stay out of the file. [Which links to use and what each TV can open](using-beam.md#a-button-for-a-film-a-series-or-a-clip).
+Only the service and the public title ID are stored. The name and ID can reveal what you watch. The pasted link, tracking parameters and login details stay out of the file. [Which links to use and what each TV can open](using-beam.md#a-button-for-a-film-a-series-or-a-clip).
+
+`rimokon shows add` writes the ID as the link has it. If you write the table yourself, these are the forms:
+
+| `service` | `id` |
+|---|---|
+| `Netflix` | The number of the title, alone or as `movie:81411100`, `series:…` or `episode:…`. The kind is what you chose with `--kind` |
+| `YouTube` | The 11 characters of a video, or `playlist/` and the list's ID |
+| `Disney+` | The ID from a `/video/` link, alone or as `movie:…`. From the other links, what comes after the language: `entity-…`, `play/…`, `movies/…` or `series/…`, the last two without the title's name |
+| `Prime Video` | `amzn1.dv.gti.…`, or the 10 or 26 capital letters and digits of the title |
+| `Shahid` | `series-`, `show-`, `movie-`, `episode-` or `clip-` and its number, or `season-` and its two numbers |
+| `Plex` | `movie/NAME` or `show/NAME`, as in the address on watch.plex.tv, also with `/season/2` and `/episode/3` |
+
+Another form is refused when the settings are read, and the message names the field.
 
 ### Activities
 
@@ -213,7 +227,7 @@ This has only been tested with simulated TVs so far.
 
 - **Time zone:** a name such as `Europe/London`, or `UTC`. Summer and winter time are followed.
 - **Quiet hours:** times are 24-hour `HH:MM`, and levels are whole numbers from 0 to 100. The limit starts at `from` and ends just before `to`, which may be the next morning. The two can't be the same. Where two overlap, the lower limit counts.
-- **App startup:** the volume that `rimokon app` sets before it opens the app, on the TV or on the speaker linked to it. The app IDs are in `rimokon apps --all`. If exactly that volume can't be set, also because it's above the limit right now, the app doesn't open, and you see why. If the app then doesn't open, Rimokon puts the old volume back, unless you've changed it meanwhile. It never goes above the limit for that: then the volume stays, and you're told what it was. When the TV doesn't answer, the app may have opened, so its volume stays too. Listing apps and ordinary playback don't change the volume.
+- **App startup:** the volume that `rimokon app`, a saved show's button and the Linux palette set before they open the app, on the TV or on the speaker linked to it. Recurring schedules and Home Assistant open an app without it. The app IDs are in `rimokon apps --all`. If exactly that volume can't be set, also because it's above the limit right now, the app doesn't open, and you see why. If the app then doesn't open, Rimokon puts the old volume back, unless you've changed it meanwhile. It never goes above the limit for that: then the volume stays, and you're told what it was. When the TV doesn't answer, the app may have opened, so its volume stays too. Listing apps and ordinary playback don't change the volume.
 - **The TV's own scale:** a level is the number that `rimokon status` shows. On an Android TV whose volume goes to 15, say, a limit of 10 is two thirds of its loudest, and one of 50 limits nothing.
 
 What a limit does:
@@ -230,7 +244,7 @@ Some devices need more care:
 | --- | --- |
 | Samsung | Holding volume up or mute is refused whenever the TV has quiet hours, at any time of day: the TV repeats the key itself. |
 | Roku | A Roku never says its volume. During quiet hours, turning up, muting and unmuting are refused (the mute key also turns the sound back on); turning down works. Holding volume up or mute is refused whenever the TV has quiet hours. Tested with a simulator only. |
-| HDMI-CEC | `rimokon mute` works. The raw key that switches mute on and off, and "restore volume", are refused during quiet hours, because the audio system's report doesn't say how loud the TV is. Without an audio system, unmuting is refused too. |
+| HDMI-CEC | `rimokon mute` works. The raw key that switches mute on and off, and "restore volume", are refused during quiet hours, because the audio system's report doesn't say how loud the TV is. Without an audio system, unmuting is refused too, and the mute key only mutes. |
 | Android TV | During quiet hours, an app with a startup volume opens only if the TV is at that volume or louder: Rimokon doesn't turn it up for that. The mute key only switches between on and off, so Rimokon asks the TV for its state first. |
 | HEOS | Set `pid` for each speaker with quiet hours. Until Rimokon knows it, the limit may count for another HEOS player too. |
 | MusicCast | Each zone can have its own limit. |
@@ -244,7 +258,7 @@ Rimokon searches the network only when you run `rimokon discover` or `rimokon se
 
 - **Asking everyone:** it sends the usual searches (SSDP and mDNS), as other apps do.
 - **Asking one by one:** it also asks the addresses near this computer directly, so a firewall that drops the answers to a search doesn't hide a TV or speaker. This covers a private IPv4 network up to a /22, or the /24 around this computer when the network is larger, and up to 1,024 addresses in all. If there are more, each search starts at another place. It tries seven ports on each: 3001 (LG), 8001 (Samsung), 6466 (Android TV), 8009 (Google Cast), 1400 (Sonos), 1255 (HEOS) and 80 (MusicCast).
-- **Not asked:** networks of containers, virtual machines and VPNs, tailnets included. For a TV that a search can't reach, give its address: `rimokon setup <its address>`.
+- **Not asked:** networks of containers, virtual machines and VPNs, tailnets included. For a TV that a search can't reach, give its address: `rimokon setup <its address>`. A TV over a VPN also needs its kind: see [Away from home](using-beam.md#away-from-home).
 - **A Cast display found only by its address** is listed with casting. Its own ID isn't trusted, so setup asks you before it takes the place of a TV you saved.
 - **A speaker** is listed only when it says itself what it is: an open port isn't enough. Sonos or HEOS speakers that play as a group are listed once, with the other rooms named; `rimokon setup` names those you haven't saved too, and `rimokon setup <its address>` adds one. A speaker you saved by a host name is recognised: the name is looked up, for two seconds at most, and not with discovery off.
 - **One search at a time:** a second one says that another is running and ends with exit code 1, without a list.
@@ -259,6 +273,7 @@ Rimokon searches the network only when you run `rimokon discover` or `rimokon se
 - Pairing keys, tokens and the Android TV certificate are stored in `~/.config/rimokon/keys/`, readable only by you (`0600`, folder `0700`). Anyone with them can control your TV.
 - TVs use self-signed certificates on the LAN, so TLS certificate checks are off for TV connections.
 - A TV over HDMI-CEC needs no network and no pairing: anything on the HDMI cable can send it commands, so Rimokon keeps nothing for it in `keys/`.
+- [Talking to an Android TV](using-beam.md#talking-to-an-android-tv) records from your default microphone with `pw-record` or `arecord`, from when you start until you're done, and for half a minute at most. The sound is only in memory and on its encrypted way to that TV, never in a file or in the log. `rimokon web`, `rimokon mcp` and schedules have no command that turns the microphone on, and a scene can't have one.
 - While casting, Rimokon shares only the video that's playing, on the casting port (8765 by default) at an unguessable URL, and answers only the TV it's casting to (and this machine).
 - To a Google Cast device, Rimokon connects on the device's own port (8009), with a Cast client of its own in `rimokon`. `rimokon setup` finds Cast devices with an mDNS question (`_googlecast._tcp`) to each address on your network, and trusts only the address an answer comes from. Subtitles for a Cast device are served as WebVTT that any web page may read (its player needs that), at the same unguessable URL, to the TV only.
 - `rimokon web` answers only requests that carry its key (from the link it prints, then a cookie on the phone), runs only a fixed list of Rimokon commands, and can't open or list files on this machine. It's plain HTTP, so anyone who can watch your Wi-Fi traffic could see the key; use it on a network you trust, and `rimokon web --new-token` if the link leaks: it signs every phone out at once, even from a `rimokon web` that's already running. A connection that sends nothing, or a partial request, is dropped after 10 seconds.

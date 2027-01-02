@@ -2,6 +2,7 @@ package refusals
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -103,6 +104,24 @@ func TestDevmodeIsLGsAlone(t *testing.T) {
 	for _, tv := range []string{"box", "sam", "kitchen"} {
 		h.ConfigTOML("default = '" + tv + "'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
 		h.Beam("devmode", "renew").WantMatch(1, "", `beam: \S+/living\.lg-devmode-token doesn't look like an LG Developer Mode token; [^\n]*\n`)
+	}
+}
+
+// Only some TVs listen to what's said to them (#188). Another says that it can't, before anything is asked of it or of
+// this computer's microphone.
+func TestATVThatDoesntListen(t *testing.T) {
+	h := newHome(t)
+	h.ForbidTools("pw-record", "arecord")
+	h.ConfigTOML("default = 'living'\n" + tvs + "[tv.stick]\nkind = 'roku'\nhost = '127.0.0.26'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.27'\n")
+	kinds := map[string]string{"living": "lg", "sam": "samsung", "stick": "roku", "kitchen": "chromecast", "box": "dlna"}
+	if runtime.GOOS == "linux" { // (HDMI-CEC is for Linux, which is said first elsewhere)
+		kinds["hdmi"] = "cec"
+	}
+	for tv, kind := range kinds {
+		why := "the " + tv + " (" + kind + ") can't listen to what you say"
+		for cmd, args := range map[string][]string{"voice": {"voice"}, "tv voice": {"tv", "voice"}} {
+			h.refused(2, "beam: "+why+"\n", cmd, why, append([]string{"-t", tv}, args...)...)
+		}
 	}
 }
 

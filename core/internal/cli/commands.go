@@ -179,11 +179,13 @@ func statusLines(st device.Status) string {
 			fmt.Fprintln(&b, "channel:", textfmt.OneLine(p.Channel))
 		}
 		fmt.Fprintln(&b, "state:  ", textfmt.OneLine(p.State))
-		at := device.Clock(p.Position)
-		if p.Duration > 0 {
-			at += " of " + device.Clock(p.Duration)
+		if p.Position > device.NoPlace {
+			at := device.Clock(p.Position)
+			if p.Duration > 0 {
+				at += " of " + device.Clock(p.Duration)
+			}
+			fmt.Fprintln(&b, "position:", at)
 		}
-		fmt.Fprintln(&b, "position:", at)
 	}
 	return b.String()
 }

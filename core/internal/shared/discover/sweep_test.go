@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 func TestNetworksOf(t *testing.T) {
@@ -172,6 +174,11 @@ func TestAt(t *testing.T) {
 		if all, left := batches(n); err != nil || len(n) != 1 || !n[0].far || left != 0 || len(all) != 1 || len(all[0]) != 1 || all[0][0].addr.String() != a {
 			t.Error(a, n, all, err)
 		}
+	}
+	route.Saved(map[string]string{"127.77.0.9": "1"}) // away from home: a search doesn't get there
+	t.Cleanup(func() { route.Saved(nil) })
+	if n, err := At(netip.MustParseAddr("127.77.0.9")); n != nil || err != nil {
+		t.Error("away:", n, err)
 	}
 }
 

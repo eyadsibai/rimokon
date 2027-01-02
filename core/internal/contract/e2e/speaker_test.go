@@ -414,11 +414,11 @@ type barSound struct {
 	HasSpeaker       bool
 	Brand            string
 	Reachable, Muted bool
-	Volume           float64
+	Volume           any // nil: nobody said it
 }
 
 // Same selection as Service.qml, whose expression and command bindings are
-// asserted just below. A missing reported volume shows zero.
+// asserted just below.
 func barView(status map[string]any) barSound {
 	speaker, _ := status["speaker"].(map[string]any)
 	if len(speaker) == 0 {
@@ -426,19 +426,11 @@ func barView(status map[string]any) barSound {
 	}
 	tv := status["tv"].(map[string]any)
 	host, _ := speaker["host"].(string)
-	brand := "Sonos"
-	switch speaker["kind"] {
-	case "heos":
-		brand = "HEOS"
-	case "musiccast":
-		brand = "MusicCast"
-	}
 	if host != "" {
-		v, _ := speaker["volume"].(float64)
-		return barSound{true, brand, speaker["reachable"] == true, speaker["muted"] == true, v}
+		brand, _ := speaker["kind_name"].(string)
+		return barSound{true, brand, speaker["reachable"] == true, speaker["muted"] == true, speaker["volume"]}
 	}
-	v, _ := tv["volume"].(float64)
-	return barSound{false, brand, tv["on"] == true, tv["muted"] == true, v}
+	return barSound{false, "", tv["on"] == true, tv["muted"] == true, tv["volume"]}
 }
 
 func TestSpeakerJourneyBarVolume(t *testing.T) {
@@ -453,6 +445,8 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			"readonly property bool hasSonos: !!sonos.host",
 			"readonly property var _reportedVolume: hasSonos ? sonos.volume : tv.volume",
 			"readonly property bool volumeReachable: hasSonos ? sonosReachable : tvOn",
+			`readonly property string speakerBrand: String(sonos.kind_name || "")`,
+			"readonly property bool volumeKnown: _volume >= 0 || _reportedVolume !== undefined && _reportedVolume !== null",
 			"readonly property bool muted: _muted >= 0 ? _muted === 1 : (hasSonos ? sonosMuted : tv.muted === true)",
 			// A linked speaker follows its selected TV. Delayed and queued edits for a
 			// speaker that's picked, or a speaker-only home's, retain that exact speaker.
@@ -460,28 +454,25 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			"takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)",
 			"_volumeSpeakerFor = standaloneSpeaker",
 			`onTriggered: root.runVolume(["vol", String(root._volume)], root._volumeFor, root._volumeSpeakerFor)`,
-			`root.runVolume(next.args, next.target, next.speaker)`,
-			`volumeProcess.command = ["` + command + `"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`,
 			`function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }`,
 			// Both surfaces show an immediate mute change, but a refusal
 			// restores the reported value unless a newer mute was accepted.
 			"var next = !muted",
 			"_muted = next ? 1 : 0",
-			`runVolume([next ? "mute" : "unmute"])`,
 			`root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)`,
 			"if (name !== target || speaker !== standaloneSpeaker) return",
-			"if (!here || !isMute(pending.args[0])) _muted = -1",
 		} {
 			if !strings.Contains(string(service), line) {
 				t.Errorf("%s/Service.qml does not contain %q", path, line)
 			}
 		}
 		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
+		// What a press asks for and the queue of what waits are run, in contract/plugin and contract/linuxapp
 	}
 	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))
 	must(t, err)
 	contains(t, string(remote), "win.svc.volume")
-	want(t, barView(h.statusJSON()), barSound{true, "Sonos", true, false, 25})
+	want(t, barView(h.statusJSON()), barSound{true, "Sonos", true, false, float64(25)})
 	h.ok("vol", "27")
 	want(t, barView(h.statusJSON()).Volume, float64(27))
 	h.ok("mute")
@@ -501,7 +492,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 	view = barView(h.statusJSON())
 	want(t, view.HasSpeaker, true)
 	want(t, view.Reachable, false)
-	want(t, view.Volume, float64(0))
+	want(t, view.Volume, nil)
 }
 
 // With a speaker linked, the bar's pipe still says the TV's own volume when it changes on

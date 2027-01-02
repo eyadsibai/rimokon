@@ -10,7 +10,9 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -21,31 +23,45 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/eyadsibai/rimokon/core/internal/cli"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	_ "github.com/eyadsibai/rimokon/core/internal/drivers/androidtv"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
-	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
-	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
 
+// asRimokon is set for this test program when it's run as rimokon (pipe).
+const asRimokon = "RIMOKON_TEST_AS_RIMOKON"
+
+// homeAt is the environment of a home.
+func homeAt(home string) map[string]string {
+	env := map[string]string{"HOME": "", "XDG_CONFIG_HOME": "config", "XDG_STATE_HOME": "state", "XDG_DATA_HOME": "share",
+		"XDG_CACHE_HOME": "cache", "XDG_RUNTIME_DIR": "run"}
+	for k, dir := range env {
+		env[k] = filepath.Join(home, dir)
+	}
+	return env
+}
+
 // TestMain gives the drivers a home of their own.
 func TestMain(m *testing.M) {
+	if os.Getenv(asRimokon) != "" {
+		os.Exit(cli.Main(os.Args[1:]))
+	}
 	home, err := os.MkdirTemp("", "rimokon-lostnet-")
 	if err != nil {
 		panic(err)
 	}
-	for k, dir := range map[string]string{"HOME": "", "XDG_CONFIG_HOME": "config", "XDG_STATE_HOME": "state", "XDG_DATA_HOME": "share",
-		"XDG_CACHE_HOME": "cache", "XDG_RUNTIME_DIR": "run"} {
-		os.Setenv(k, filepath.Join(home, dir))
+	for k, v := range homeAt(home) {
+		os.Setenv(k, v)
 	}
-	for _, k := range []string{"BEAM_TV", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "BEAM_TEST_KEY_WAIT"} {
+	for _, k := range []string{"BEAM_TV", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "ROKUTV_HOST", "BEAM_TEST_KEY_WAIT"} {
 		os.Unsetenv(k)
 	}
 	testguard.Enable()
@@ -87,6 +103,16 @@ func newTV(t *testing.T, kind string) aTV {
 		t.Cleanup(func() { s.Close() })
 		return aTV{device.Config{Kind: kind, Host: s.Host()}, g, func() []string { return s.State().Keys }, nil,
 			func() string { return fmt.Sprint(s.State().Keys, s.State().Volume) }}
+	case "roku":
+		s, err := roku.Start(roku.Options{Gate: g})
+		must(t, err)
+		t.Cleanup(func() { s.Close() })
+		port := strconv.Itoa(s.Port())
+		r, err := http.Post("http://"+s.Host()+":"+port+"/launch/837?contentId=abc&mediaType=live", "", nil) // a video, for pause
+		must(t, err)
+		r.Body.Close()
+		return aTV{device.Config{Kind: kind, Host: s.Host(), Fields: map[string]string{"api_port": port}}, g,
+			func() []string { return s.State().Keys }, func() string { return s.State().Text }, func() string { return fmt.Sprint(s.State().Keys) }}
 	}
 	mine, err := identity()
 	must(t, err)
@@ -181,6 +207,10 @@ func start(t *testing.T, tv aTV, how string) remote {
 	}
 	s, err := d.Connect(t.Context(), device.PairIfNeeded)
 	must(t, err)
+	if _, ok := s.(device.Piper); !ok {
+		s.Close()
+		return pipe(t, tv)
+	}
 	t.Cleanup(func() { s.Close() })
 	r, w := io.Pipe()
 	p := keypress.New(func(string) { fmt.Fprintln(out, keypress.ErrLate) })
@@ -189,6 +219,36 @@ func start(t *testing.T, tv aTV, how string) remote {
 	t.Cleanup(func() { w.Close(); stop() })
 	go func() { ended <- s.(device.Piper).Pipe(p.In(t.Context()), lines, out) }()
 	return remote{func(s string) { io.WriteString(w, s) }, out, ended}
+}
+
+// pipe is rimokon tv pipe itself, in a home of its own, for a TV whose driver has no pipe.
+func pipe(t *testing.T, tv aTV) remote {
+	t.Helper()
+	self, err := os.Executable()
+	must(t, err)
+	file, err := filepath.Rel(os.Getenv("XDG_CONFIG_HOME"), config.ConfigFile())
+	must(t, err)
+	home := homeAt(t.TempDir())
+	file = filepath.Join(home["XDG_CONFIG_HOME"], file)
+	must(t, os.MkdirAll(filepath.Dir(file), 0o700))
+	conf := fmt.Sprintf("default = 'living'\n[tv.living]\nkind = '%s'\nhost = '%s'\n", tv.conf.Kind, tv.conf.Host)
+	for k, v := range tv.conf.Fields {
+		conf += k + " = " + v + "\n"
+	}
+	must(t, os.WriteFile(file, []byte(conf), 0o600))
+	c := exec.CommandContext(t.Context(), self, "tv", "pipe")
+	c.Env = append(os.Environ(), asRimokon+"=1")
+	for k, v := range home {
+		c.Env = append(c.Env, k+"="+v)
+	}
+	out, ended, over := &said{}, make(chan error, 1), make(chan struct{})
+	c.Stdout, c.Stderr = out, out
+	in, err := c.StdinPipe()
+	must(t, err)
+	must(t, c.Start())
+	go func() { defer close(over); ended <- c.Wait() }()
+	t.Cleanup(func() { <-over })
+	return remote{func(s string) { io.WriteString(in, s) }, out, ended}
 }
 
 func pty(t *testing.T) (master, tty *os.File) {
@@ -248,7 +308,7 @@ func TestKeyNeverComesLate(t *testing.T) {
 	}
 	for _, c := range []struct {
 		name, kind, how, first, key string
-		soon                        bool // right after the first key: an LG isn't asked again then
+		soon                        bool // right after the first key: an LG or a Samsung isn't asked again then
 	}{
 		{"lg pipe", "lg", "pipe", "key HOME\n", "key UP\n", false},
 		{"lg pipe soon", "lg", "pipe", "key HOME\n", "key UP\n", true},
@@ -262,6 +322,11 @@ func TestKeyNeverComesLate(t *testing.T) {
 		{"androidtv pipe move", "androidtv", "pipe", "key HOME\n", "move 200 0\n", false},
 		{"androidtv terminal", "androidtv", "terminal", "h", "\x1b[A", false},
 		{"samsung terminal", "samsung", "terminal", "h", "\x1b[A", false},
+		{"samsung pipe", "samsung", "pipe", "key HOME\n", "key UP\n", false},
+		{"samsung pipe soon", "samsung", "pipe", "key HOME\n", "key UP\n", true},
+		{"roku terminal", "roku", "terminal", "h", "\x1b[A", false},
+		{"roku pipe", "roku", "pipe", "key HOME\n", "key UP\n", false},
+		{"roku pipe volume", "roku", "pipe", "key HOME\n", "key VOLUMEUP\n", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -276,9 +341,12 @@ func TestKeyNeverComesLate(t *testing.T) {
 				time.Sleep(300 * time.Millisecond)
 			}
 			before := tv.keys()
-			must(t, tv.gate.Deafen())
-			gone := time.Now()
-			for range 3 {
+			must(t, tv.gate.Cut())
+			gone, times := time.Now(), 3
+			if c.soon && c.kind == "samsung" {
+				times = 1 // it takes a key in 200 ms, so it would be asked before the third
+			}
+			for range times {
 				r.enter(c.key)
 				time.Sleep(50 * time.Millisecond)
 			}
@@ -289,7 +357,7 @@ func TestKeyNeverComesLate(t *testing.T) {
 						t.Errorf("ended with %v", err)
 					}
 				case <-time.After(3 * time.Second):
-					if !r.out.has(keypress.ErrLate.Error()) { // (a slow computer's LG is asked)
+					if !r.out.has(keypress.ErrLate.Error()) && !r.out.has(keypress.ErrLost.Error()) { // (a slow computer's LG is asked)
 						t.Error("nothing was said")
 					}
 				}
@@ -318,7 +386,7 @@ func TestACommandsKeyIsLostForGood(t *testing.T) {
 		},
 		"media": func(ctx context.Context, s device.Session) error { return s.(device.MediaKeys).Media(ctx, "pause") },
 	}
-	for _, kind := range []string{"lg", "androidtv", "samsung"} {
+	for _, kind := range []string{"lg", "androidtv", "samsung", "roku"} {
 		for name, do := range does {
 			t.Run(kind+"/"+name, func(t *testing.T) {
 				t.Parallel()
@@ -336,7 +404,7 @@ func TestACommandsKeyIsLostForGood(t *testing.T) {
 				}
 				until(t, "a first key", func() bool { return press(does["key"]) == nil })
 				before := tv.did()
-				must(t, tv.gate.Deafen())
+				must(t, tv.gate.Cut())
 				back := time.AfterFunc(3*time.Second, func() { tv.gate.Hear() })
 				defer back.Stop()
 				if err := press(do); err == nil {
@@ -356,15 +424,18 @@ func TestLostLineIsAnsweredSo(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	for _, kind := range []string{"lg", "androidtv"} {
+	for _, kind := range []string{"lg", "androidtv", "samsung", "roku"} {
 		for _, line := range []string{"key UP\n", "text ab\n"} {
+			if kind == "samsung" && line[0] == 't' { // it can't be typed on
+				continue
+			}
 			t.Run(kind+"/"+line[:3], func(t *testing.T) {
 				t.Parallel()
 				tv := newTV(t, kind)
 				r := start(t, tv, "pipe")
 				r.ready(t, tv, "key HOME\n")
 				time.Sleep(300 * time.Millisecond) // it's acknowledged
-				must(t, tv.gate.Deafen())
+				must(t, tv.gate.Cut())
 				if line[0] == 't' {
 					r.enter("@1:0 " + line)
 					time.Sleep(2 * time.Second)
@@ -373,7 +444,8 @@ func TestLostLineIsAnsweredSo(t *testing.T) {
 					}
 					must(t, tv.gate.Hear())
 					until(t, "the answer", func() bool { return r.out.has(`{"id": 1, "sent": true}`) })
-					must(t, tv.gate.Deafen())
+					time.Sleep(300 * time.Millisecond) // Rimokon's own pipe has asked whether the TV is on
+					must(t, tv.gate.Cut())
 				}
 				r.enter("@2:0 " + line)
 				until(t, "the answer", func() bool { return r.out.has(`{"id": 2, "sent": false}`) })
@@ -403,7 +475,7 @@ func TestTextIsntLostSilently(t *testing.T) {
 			} else {
 				until(t, "the typing mode", func() bool { return r.out.has("typing on the TV") })
 			}
-			must(t, tv.gate.Deafen())
+			must(t, tv.gate.Cut())
 			r.enter(c.text)
 			time.Sleep(3 * time.Second)
 			must(t, tv.gate.Hear())
@@ -411,7 +483,7 @@ func TestTextIsntLostSilently(t *testing.T) {
 			if got := tv.text(); !strings.HasSuffix(got, "abc") {
 				t.Errorf("the TV got %q", got)
 			}
-			must(t, tv.gate.Deafen())
+			must(t, tv.gate.Cut())
 			r.enter(c.text)
 			if err := r.end(t); err == nil || !strings.HasSuffix(err.Error(), "; what you typed last wasn't sent") {
 				t.Errorf("ended with %v", err)
