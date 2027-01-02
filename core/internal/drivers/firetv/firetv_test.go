@@ -19,8 +19,10 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	sim "github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
@@ -281,6 +283,57 @@ func TestWakePacket(t *testing.T) {
 				t.Errorf("%q, %v", said, err)
 			}
 		})
+	}
+}
+
+// While nobody is there, only an `on` turns the TV on. Whatever else a timer or Home Assistant does finds it off, and
+// says so. A screensaver ends by an app all the same: the TV is on.
+func TestNobodyThere(t *testing.T) {
+	waits(t, &lookAgain, time.Millisecond)
+	tv := newTV(t, map[string]any{"power": "Asleep"}, nil).pair()
+	t.Cleanup(discover.NobodyThere())
+	does := map[string]func(ctx context.Context) error{
+		"an app": func(ctx context.Context) error {
+			s := tv.connect()
+			defer s.Close()
+			return s.Launch(ctx, s.app("com.netflix.ninja"), nil)
+		},
+		"a video": func(ctx context.Context) error { return tv.d.PlayYouTube(ctx, "dQw4w9WgXcQ", nil) },
+	}
+	for name, do := range does {
+		if err := do(t.Context()); !errors.Is(err, wol.ErrUnasked) {
+			t.Errorf("%s: %v", name, err)
+		}
+		if s := tv.State(); s.Power != "Asleep" || len(s.Keys)+len(s.Launches) > 0 {
+			t.Errorf("%s: it's %s, by %v, with %v", name, s.Power, s.Keys, s.Launches)
+		}
+	}
+	for name, do := range does {
+		tv.set(map[string]any{"power": "Dreaming", "clear": true})
+		if err := do(t.Context()); err != nil {
+			t.Errorf("%s, in the screensaver: %v", name, err)
+		}
+		if s := tv.State(); s.Power != "Awake" || len(s.Launches) != 1 {
+			t.Errorf("%s, in the screensaver: it's %s, with %v", name, s.Power, s.Launches)
+		}
+	}
+	tv.set(map[string]any{"power": "Asleep"})
+	if _, err := tv.d.Wake(wol.Asked(t.Context())); err != nil || tv.State().Power != "Awake" {
+		t.Errorf("on: %v; it's %s", err, tv.State().Power)
+	}
+}
+
+// Why no wake packet was sent is what Rimokon says: that discovery is off, say.
+func TestNoWakePacket(t *testing.T) {
+	d := New(device.Config{Kind: kind, Name: "den", Host: "192.0.2.1", Fields: map[string]string{"mac": itsMAC}}).(*Driver)
+	silent := errors.New("silent")
+	t.Setenv("BEAM_TEST_NO_WOL", "") // (discovery is off in these tests, so none goes out)
+	if said, err := d.wakePacket(t.Context(), silent); !errors.Is(err, wol.ErrSuppressed) || err.Error() != wol.ErrSuppressed.Error() {
+		t.Errorf("discovery off: %q, %v", said, err)
+	}
+	defer discover.NobodyThere()()
+	if said, err := d.wakePacket(t.Context(), silent); !errors.Is(err, wol.ErrUnasked) {
+		t.Errorf("nobody there: %q, %v", said, err)
 	}
 }
 

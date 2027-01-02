@@ -180,11 +180,15 @@ func (s *session) Power(ctx context.Context, on bool) error {
 }
 
 // wake turns on a TV that sleeps, or ends its screensaver, and says whether it had to. Home comes after that: with it a
-// stick turns on the TV that it's plugged into as well (HDMI-CEC).
+// stick turns on the TV that it's plugged into as well (HDMI-CEC). While nobody is there, a TV that's off is only turned
+// on by an `on` (wol.Unasked).
 func (s *session) wake(ctx context.Context) (slept bool, err error) {
 	now, err := s.awake(ctx)
-	if err != nil || now.power == "Awake" {
+	switch {
+	case err != nil || now.power == "Awake":
 		return false, err
+	case !now.on() && wol.Unasked(ctx):
+		return false, device.Wrap(device.ErrOff, wol.ErrUnasked.Error(), wol.ErrUnasked)
 	}
 	if err := s.send(ctx, wakeKey); err != nil || now.on() {
 		return true, err
@@ -254,7 +258,7 @@ func (d *Driver) wakePacket(ctx context.Context, silent error) (string, error) {
 		return "", route.ErrWake
 	}
 	if err := wol.Send(ctx, mac, host); err != nil {
-		return "", device.Wrap(device.ErrCantDo, "couldn't send the Fire TV a wake packet", err)
+		return "", device.Wrap(device.ErrCantDo, err.Error(), err)
 	}
 	return "the Fire TV doesn't answer; sent it a wake packet (a TV set may turn on by that, a stick doesn't)", nil
 }

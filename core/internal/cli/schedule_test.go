@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -19,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	simfiretv "github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	simlg "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	simsamsung "github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	simsonos "github.com/eyadsibai/rimokon/core/internal/sim/sonos"
@@ -557,6 +559,55 @@ func TestScheduleSamsungOffChecksStandbyBeforePairing(t *testing.T) {
 	}
 	if state := tv.State(); state.Power != "on" || len(state.Keys) != len(before.Keys)+1 || state.Prompts != before.Prompts {
 		t.Fatal("scheduled off sent an unpaired key or prompted")
+	}
+}
+
+// A Fire TV answers while it's off too, and `rimokon app` turns it on first. Nobody may be looking when a schedule runs
+// or Home Assistant asks, so there only `on` does.
+func TestAScheduleTurnsOnAFireTVOnlyByOn(t *testing.T) {
+	sandbox(t, "")
+	tv, err := simfiretv.Start(simfiretv.Options{Host: "127.0.0.1", Port: simfiretv.FreePort, DIALPort: simfiretv.FreePort, SSDPPort: simfiretv.FreePort,
+		TV: map[string]any{"prompt": simfiretv.Allowed}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { tv.Close() })
+	conf := fmt.Sprintf("default = 'den'\n[tv.den]\nkind = 'firetv'\nhost = '%s'\napi_port = %d\n", tv.Host(), tv.Port())
+	if err := os.WriteFile(config.ConfigFile(), []byte(conf), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := config.Settings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	drv, err := device.Open(tvConfig("den", scheduleDevice(settings, schedule.Selection{Type: "tv", Name: "den"})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := drv.(device.Pairer).Pair(t.Context(), io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	if err := tv.Set(map[string]any{"power": "Asleep", "clear": true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		action string
+		fails  bool
+		power  string
+		app    string
+	}{
+		{"app netflix", true, "Asleep", ""},
+		{"on", false, "Awake", ""},
+		{"app netflix", false, "Awake", "com.netflix.ninja"},
+	} {
+		plan, err := compileSchedule(settings, schedule.Selection{}, strings.Fields("-t =den "+c.action))
+		if err != nil {
+			t.Fatal(err)
+		}
+		err = runSchedulePlan(t.Context(), plan)
+		if now := tv.State(); (err != nil) != c.fails || now.Power != c.power || c.app != "" && now.App != c.app || c.fails && len(now.Keys) > 0 {
+			t.Errorf("%s: %v; the TV is %s with %s, by %v", c.action, err, now.Power, now.App, now.Keys)
+		}
 	}
 }
 
