@@ -4,6 +4,7 @@ package lg
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -80,6 +81,27 @@ func TestAway_WhatElseTurnsATVOn(t *testing.T) {
 	h.sim.Set(to{"power": "off"})
 	h.Beam("youtube", "dQw4w9WgXcQ").WantMatch(1, "", relay)
 	h.Beam("notify", "--wake", "hello").WantMatch(3, "", relay)
+}
+
+// An activity turns the TV on as its scene does: by the computer at home. Then it goes on with the rest from here.
+func TestAway_AnActivityAsksTheRelay(t *testing.T) {
+	h := newTV(t)
+	h.Stub("ssh", `echo "$*" >>"$HOME/ssh-runs"`)
+	h.Away("wake_relay = 'home-box'")
+	must(t, os.MkdirAll(h.Path(scenes), 0o700))
+	h.File(scenes+"/film", "tv on\nwait-tv 20\nvol 20\n", 0o600)
+	h.sim.Set(to{"power": "off"})
+	p := h.start("activity", "film")
+	h.Until("the relay to be asked", func() bool {
+		_, err := os.Stat(h.Path("ssh-runs"))
+		return err == nil || p.Ended()
+	})
+	h.sim.Set(to{"power": "Active"})
+	p.Wait().WantMatch(0, `wake requested through the home relay\n(?s:.*)`, "")
+	if runs := h.read("ssh-runs"); !strings.HasSuffix(runs, "-- home-box rimokon -t '=living' on\n") || strings.Count(runs, "\n") != 1 {
+		t.Errorf("ssh ran with %q", runs)
+	}
+	h.wantVolume(20, false)
 }
 
 // A TV asks on its own screen whether to let this computer in, and nobody here sees that.
