@@ -73,6 +73,7 @@ func TestAskedOnFakeDevices(t *testing.T) {
 	}
 	slices.Sort(names)
 	same(t, names, []string{"message-ar.png", "message-en.png", "message-over-a-film.png", "pdf-1.png", "pdf-2.png", "photo-1.png", "photo-2.png", "photo-3.png"})
+	same(t, f.tv.BarShots(), 0) // on each, the player's bar was gone
 	f.verify(t, before)
 }
 

@@ -900,6 +900,39 @@ func TestOpens(t *testing.T) {
 	}
 }
 
+// Its player's bar is over a video for its first seconds, paused or not, and isn't after a stop.
+func TestBarShots(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true, Bar: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	c := dial(t, s)
+	shots := 0
+	shot := func(when string, bars int) {
+		t.Helper()
+		shots++
+		c.Send(request("tv/executeOneShot", "{}"))
+		eventually(t, "a screenshot", func() bool { return s.State().Shots == shots })
+		if got := s.BarShots(); got != bars {
+			t.Errorf("%s: %d screenshots with the bar, not %d", when, got, bars)
+		}
+	}
+	shot("with nothing on", 0)
+	askDMR(t, s, "SetAVTransportURI", "<CurrentURI>http://"+s.Host()+":9/a.mp4</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")
+	askDMR(t, s, "Play", "<Speed>1</Speed>")
+	askDMR(t, s, "Pause", "")
+	shot("as it starts", 1)
+	time.Sleep(1100 * time.Millisecond)
+	shot("a second later", 1)
+	askDMR(t, s, "Stop", "")
+	askDMR(t, s, "Play", "<Speed>1</Speed>")
+	shot("as it starts again", 2)
+	askDMR(t, s, "Stop", "")
+	shot("after a stop", 2)
+}
+
 // A client that stops reading holds up nobody else, and one that's gone is forgotten.
 func TestStuckReader(t *testing.T) {
 	simtest.Turn(t)

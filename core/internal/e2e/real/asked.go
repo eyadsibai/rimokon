@@ -32,7 +32,7 @@ var askedJourneys = []journey{
 // aboutSeconds is about how long each takes, putting the TV back included. They were measured on the
 // simulated LG, which loads a video as slowly as a real one (lg.RealLoad).
 var aboutSeconds = map[string]int{
-	"message_full_screen": 30, "message_over_a_film": 35, "present_pages": 80, "cast_sound_only": 45,
+	"message_full_screen": 30, "message_over_a_film": 35, "present_pages": 100, "cast_sound_only": 45,
 	"whose_video": 70, "status_after_resume": 20, "activity_plan_and_start": 10,
 }
 
@@ -185,11 +185,14 @@ func (p *child) letGo() error {
 	}
 }
 
-// keep takes a screenshot, and puts a copy in RIMOKON_E2E_SHOTS for the person to look at. Without
-// RIMOKON_E2E_SCREENSHOT there's none.
-func (r *runner) keep(ctx context.Context, diagnostic io.Writer, name string) error {
+// keep takes a screenshot of what has been on the screen since shown, once the TV's own bar is off it, and
+// puts a copy in RIMOKON_E2E_SHOTS for the person to look at. Without RIMOKON_E2E_SCREENSHOT there's none.
+func (r *runner) keep(ctx context.Context, diagnostic io.Writer, name string, shown time.Time) error {
 	if !r.intent.optional.screenshot {
 		return nil
+	}
+	if err := r.pause(ctx, barGoes-time.Since(shown)); err != nil {
+		return err
 	}
 	from, err := r.shot(ctx, name)
 	if err != nil {

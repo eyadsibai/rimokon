@@ -128,12 +128,19 @@ type Options struct {
 	// Opens is how long an app told to open over SSAP, running already or not, takes to be the one on screen,
 	// counted from the answer. RealOpens is a real LG's.
 	Opens time.Duration
+	// Bar is how long its player has its bar over a video that starts, counted from when it says PLAYING.
+	// RealBar is a real LG's. BarShots counts the screenshots that have it.
+	Bar time.Duration
 	// Gate, when there is one, stands before the ports a client uses (all but the control port).
 	Gate *simkit.Gate
 }
 
 // RealOpens is what a real LG took at most: 0.2 to 0.7 s on 2027-01-02, for the Web Browser and for Plex.
 const RealOpens = 700 * time.Millisecond
+
+// RealBar is what a real LG took at most: its bar went 4.1 to 4.5 s after it answered Play and said PLAYING,
+// on 2027-01-02, whether the video was paused by then or not.
+const RealBar = 4500 * time.Millisecond
 
 // The faults of Options.PlayFault.
 const (
@@ -411,6 +418,8 @@ type Sim struct {
 	// muteLanded, for tests, hears each delayed setMute land (or be dropped), after it has
 	muteLanded     func()
 	captures       []capture
+	barGoes        time.Time // when its player's bar goes (Options.Bar)
+	barShots       int
 	actions        []string // the SOAP actions of both DLNA services
 	sockets        map[*simkit.WS]string
 	subs           []subscription
@@ -712,6 +721,13 @@ func (s *Sim) Subscribed(uri string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.ContainsFunc(s.subs, func(sub subscription) bool { return sub.uri == uri })
+}
+
+// BarShots is how many of its screenshots had its player's bar over the video (Options.Bar).
+func (s *Sim) BarShots() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.barShots
 }
 
 // RefuseSeeks has its renderer refuse the next n times it's told to go elsewhere.

@@ -36,8 +36,8 @@ const signalChildName = "rimokon-e2e-real-signal-child"
 // TestMain shortens them.
 var realWaits [2]time.Duration
 
-// askedWaits are messageHolds, resumeHolds, lateAnswer and lateHolds as a real run has them.
-var askedWaits [4]time.Duration
+// askedWaits are messageHolds, barGoes, resumeHolds, lateAnswer and lateHolds as a real run has them.
+var askedWaits [5]time.Duration
 
 func TestMain(m *testing.M) {
 	if isMPVStandIn(os.Args) {
@@ -62,8 +62,8 @@ func TestMain(m *testing.M) {
 	// tests keep their own clock. TestRealRunWaits checks the real ones.
 	realWaits = [2]time.Duration{standbyWait, followFor}
 	standbyWait, followFor = time.Second, 5*time.Second
-	askedWaits = [4]time.Duration{messageHolds, resumeHolds, lateAnswer, lateHolds}
-	messageHolds, resumeHolds, lateAnswer, lateHolds = 2*time.Second, 2*time.Second, 15*time.Second, 3*time.Second
+	askedWaits = [5]time.Duration{messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds}
+	messageHolds, barGoes, resumeHolds, lateAnswer, lateHolds = 2*time.Second, time.Second, 2*time.Second, 15*time.Second, 3*time.Second
 	if os.Getenv(syntheticOptIn) == "1" {
 		os.Setenv("RIMOKON_E2E_SIM", "1")
 		contract.Main(m, nil)
@@ -301,7 +301,7 @@ var fakeWakeDelay time.Duration
 
 func fakeTV(t *testing.T, wol bool, load lg.Load, fault string) *lg.Sim {
 	t.Helper()
-	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault, Sound: lg.RealSound(), Opens: lg.RealOpens})
+	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault, Sound: lg.RealSound(), Opens: lg.RealOpens, Bar: lg.RealBar / 4})
 	check(t, err)
 	t.Cleanup(func() { check(t, s.Close()) })
 	return s
@@ -1331,5 +1331,5 @@ func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
 
 func TestRealRunWaits(t *testing.T) {
 	same(t, realWaits, [2]time.Duration{60 * time.Second, 12 * time.Second})
-	same(t, askedWaits, [4]time.Duration{6 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
+	same(t, askedWaits, [5]time.Duration{6 * time.Second, 4 * time.Second, 10 * time.Second, 40 * time.Second, 6 * time.Second})
 }

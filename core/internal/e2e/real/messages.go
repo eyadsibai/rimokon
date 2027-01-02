@@ -18,6 +18,10 @@ const messageShows = "Showing message for"
 // messageHolds is how long each message is on the screen; the tests shorten it.
 var messageHolds = 6 * time.Second
 
+// barGoes is how long after a message or a page is shown its screenshot is taken: an LG's player has its
+// bar over the foot of it for the first 3 s or so. The tests shorten it.
+var barGoes = 4 * time.Second
+
 // messageFullScreen shows a message in English and one in Arabic, a screenshot of each, and ends each
 // with message --clear. What was on before has to be back.
 func messageFullScreen(ctx context.Context, r *runner, diagnostic io.Writer) error {
@@ -48,10 +52,7 @@ func (r *runner) showMessage(ctx context.Context, diagnostic io.Writer, name, te
 	}
 	shown := time.Now()
 	fmt.Fprintf(diagnostic, "e2e: %s: on the screen after %.1f s\n", name, shown.Sub(from).Seconds())
-	if err = r.pause(ctx, messageHolds/3); err != nil {
-		return err
-	}
-	if err = r.keep(ctx, diagnostic, name); err != nil {
+	if err = r.keep(ctx, diagnostic, name, shown); err != nil {
 		return err
 	}
 	if err = r.pause(ctx, messageHolds-time.Since(shown)); err != nil {
@@ -139,13 +140,17 @@ func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *
 		return nil, err
 	}
 	defer func() { err = errors.Join(err, p.letGo()) }()
-	photographed, back := false, time.Time{}
+	var shown, back time.Time
+	photographed := false
 	for time.Since(began) < 2*time.Minute {
 		state, second := tvClock(ctx, player)
 		samples = append(samples, timingSample{time.Since(began).Seconds(), state, second})
-		if !photographed && strings.Contains(p.output(), messageShows) {
+		if shown.IsZero() && strings.Contains(p.output(), messageShows) {
+			shown = time.Now()
+		}
+		if !photographed && !shown.IsZero() && time.Since(shown) >= barGoes {
 			photographed = true
-			if err = r.keep(ctx, diagnostic, "message-over-a-film"); err != nil {
+			if err = r.keep(ctx, diagnostic, "message-over-a-film", shown); err != nil {
 				return samples, err
 			}
 		}
@@ -154,7 +159,7 @@ func (r *runner) messageOver(ctx context.Context, diagnostic io.Writer, player *
 				if err = r.ends(ctx, p, time.Second, "message --over"); err != nil {
 					return samples, err
 				}
-				if !photographed {
+				if shown.IsZero() {
 					return samples, errors.New("message --over ended without showing its message")
 				}
 			}

@@ -221,6 +221,11 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 			status, reply = s.player.Do(action, body)
 		}
 		s.transition(action, body, from, status, &reply)
+		if starts && status == 200 && s.opts.Bar > 0 {
+			s.barGoes = time.Now().Add(s.loading.playing(s.opts.LoadTransition) + s.opts.Bar)
+		} else if action == "Stop" {
+			s.barGoes = time.Time{}
+		}
 		sound = s.listens(action, body, from, status, &reply)
 		if s.names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
 			reply = simkit.NameOther(reply, s.names)
@@ -297,6 +302,14 @@ func (l *loading) clock(load Load) time.Duration {
 		d += load.Stale
 	}
 	return d
+}
+
+// playing is how long after the Play it says PLAYING.
+func (l *loading) playing(load Load) time.Duration {
+	if l.again {
+		return load.Again
+	}
+	return l.clock(load) + load.Running
 }
 
 // slow is how long a reply to what's asked at now takes: Slow from STOPPED to Settle after
