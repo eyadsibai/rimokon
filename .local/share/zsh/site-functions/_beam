@@ -48,7 +48,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
     beam) cmds=(
       'version:installed Rimokon version'
       'demo:try a simulated TV and speaker'
-      'setup:find, pair, name and save TVs and speakers'
+      'setup:look for TVs and speakers, pair, name and save them'
       'tvs:the TVs set up'
       'speakers:the speakers set up'
       'use:make this the TV commands go to'

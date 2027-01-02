@@ -146,7 +146,7 @@ end
 # >>> commands: written from the help, by core/internal/cli/completions_test.go
 complete -c beam -n __beam_needs_command -a version -d 'Installed Rimokon version'
 complete -c beam -n __beam_needs_command -a demo -d 'Try a simulated TV and speaker'
-complete -c beam -n __beam_needs_command -a setup -d 'Find, pair, name and save TVs and speakers'
+complete -c beam -n __beam_needs_command -a setup -d 'Look for TVs and speakers, pair, name and save them'
 complete -c beam -n __beam_needs_command -a tvs -d 'The TVs set up'
 complete -c beam -n __beam_needs_command -a speakers -d 'The speakers set up'
 complete -c beam -n __beam_needs_command -a use -d 'Make this the TV commands go to'

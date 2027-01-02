@@ -81,7 +81,7 @@ The first looks for compatible TVs and speakers on your network, and pairs the o
 
 On LG, the remote names the [Sound Share screen](docs/using-beam.md#sound-share-on-lg). `rimokon close "Sound Share"` asks to leave it. Only the TV can tell you whether a phone is still connected.
 
-Run `rimokon setup` again for each other TV. It saves the speakers it finds by itself. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
+Run `rimokon setup` again for each other TV. You don't have to pick speakers: it saves each one it finds. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
 
 - **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast, another DLNA TV or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
 - **Setup missed your TV or speaker?** Give it the address: `rimokon setup <TV IP>`.
@@ -248,7 +248,7 @@ Each kind has a page with what to switch on first, how to pair it and the usual 
 
 | Feature | LG webOS (2014+) | Samsung Tizen (2016+) | Android TV / Google TV | Roku | Chromecast, Nest displays | Other DLNA TVs | Plugged in, over HDMI-CEC (Linux) | Needs |
 |---|---|---|---|---|---|---|---|---|
-| Found by `rimokon setup` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ with a CEC adapter | TV on, same network (not a guest network); for HDMI-CEC, `libcec` and an adapter ([setup](docs/install.md#a-tv-over-hdmi-cec)) |
+| `rimokon setup` looks for it | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ with a CEC adapter | TV on, same network (not a guest network); for HDMI-CEC, `libcec` and an adapter ([setup](docs/install.md#a-tv-over-hdmi-cec)) |
 | Power, inputs, apps, keys, terminal remote | ✅ | ✅ | ✅ | Keys and apps; power and inputs on a Roku TV, not on a player | No | No | Power, keys, and switching to this computer; no apps | Pair once (accept the prompt, or type the code, on the TV); HDMI-CEC needs no pairing |
 | Volume and mute | ✅ | ✅ | ✅ | Up, down and mute | ✅ | Most, while casting | Up, down and mute; a level through an audio system | Nothing extra |
 | Turn on from the laptop | ✅ | ✅ | ✅ most models | Roku TVs; a player is always on | Casting turns the TV on (HDMI-CEC) | No | ✅ | The TV's "Turn on via Wi-Fi / network standby" setting, or CEC on in its settings |
@@ -269,7 +269,7 @@ ADB is an Android TV's **network debugging**, in its Developer options: optional
 
 And the speakers a TV's sound can play through, for `rimokon vol`, `rimokon mute`, the bar and the Mac app:
 
-| Speaker | Found by `rimokon setup` | Volume and mute | Needs |
+| Speaker | `rimokon setup` looks for it | Volume and mute | Needs |
 |---|---|---|---|
 | Sonos | ✅ | ✅ | Nothing extra (Rimokon speaks to it itself; `soco-cli` only for other `rimokon sonos` commands) |
 | Denon / Marantz (HEOS) | ✅ | ✅ | Nothing extra (the HEOS CLI, TCP port 1255) |

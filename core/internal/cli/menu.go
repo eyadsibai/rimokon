@@ -59,7 +59,7 @@ func menuRows() []menuRow {
 			checked: "rimokon screen status --active=mirror", action: quiet("rimokon screen mirror")},
 		{key: "tv.screen.off", icon: "󰶐", label: "Stop", when: "rimokon screen status --active",
 			action: quiet("rimokon screen off")},
-		{key: "tv.setup", icon: "󰐲", label: "Set Up a TV", description: "Find the TVs on this network and pair one",
+		{key: "tv.setup", icon: "󰐲", label: "Set Up a TV", description: "Look for TVs on this network and pair one",
 			action: term + " rimokon setup"},
 		{key: "tv.devmode", icon: "󰅩", label: "LG Developer Mode", description: "Hours left before sideloaded apps stop",
 			when:   `compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/rimokon/keys/*.lg-devmode-token" >/dev/null || compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/beam/keys/*.lg-devmode-token" >/dev/null`,

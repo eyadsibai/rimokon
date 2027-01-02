@@ -17,18 +17,18 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
-// beam setup: finds the TVs and speakers on the network, pairs them, names them and saves them;
+// beam setup: looks for TVs and speakers on the network, pairs them, names them and saves them;
 // and beam firewall and wait-tv (firewall.go).
 //
 // What a device calls itself comes from the network. It's printed only as discover.Clean leaves
 // it, saved only as config.Slug makes a name of it, and never in a command.
 
-const setupHelp = `rimokon setup [ip] [--yes]  find the TVs and speakers on this network, pair them, name them, save them
+const setupHelp = `rimokon setup [ip] [--yes]  look for TVs and speakers on this network, pair them, name them, save them
 
 rimokon setup --remote HOST --kind KIND [--name NAME]  contact only this TV, by address or DNS name.
 Someone at the TV may need to approve pairing or enter a code.
 
-Finds LG webOS, Samsung Tizen, Android/Google TVs and Roku receivers (control), Chromecasts and Nest
+It looks for LG webOS, Samsung Tizen, Android/Google TVs and Roku receivers (control), Chromecasts and Nest
 displays (Google Cast), any other DLNA TV (casting only), and speakers: Sonos, Denon/Marantz
 (HEOS or IP Control) and Yamaha (MusicCast). An Android TV with Chromecast built-in is cast to over Google
 Cast. On Linux with libcec's cec-client, it also offers the TV this computer is plugged into,
@@ -170,7 +170,7 @@ func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
 	return b.summary(names, asked)
 }
 
-// lookFor finds the TVs and speakers on the network and the TV on this computer's HDMI-CEC: only
+// lookFor searches for TVs and speakers on the network and for the TV on this computer's HDMI-CEC: only
 // what's at the address want, when there's one. quiet is search's.
 func (b *beam) lookFor(ctx context.Context, want string) (found []discover.Device, quiet bool, err error) {
 	fmt.Fprintln(b.stdout, "searching the network for TVs and speakers...")

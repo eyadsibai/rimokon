@@ -211,7 +211,7 @@ struct PanelView: View {
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("No devices set up yet", systemImage: "tv").font(.headline)
-            Text("Rimokon finds the TVs and speakers on your network and pairs with them.")
+            Text("Rimokon looks for compatible TVs and speakers on your network and pairs with them.")
                 .font(.callout).foregroundStyle(.secondary)
             Button("Set up your devices…") { store.setup() }
                 .buttonStyle(.borderedProminent)

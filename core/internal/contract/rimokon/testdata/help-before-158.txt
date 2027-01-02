@@ -8,7 +8,7 @@ HDMI-CEC), speakers and casting.
                               of its name does, when no other TV's starts the same: rimokon bed off)
 
   rimokon version | --version  installed Rimokon version
-  rimokon setup [ip]          find the TVs and speakers on the network, pair, name and save them
+  rimokon setup [ip]          look for TVs and speakers on the network, pair, name and save them
   rimokon tvs | speakers      what's set up (* marks the TV commands go to)
   rimokon use <tv>            make this the TV commands go to
   rimokon link <speaker|none>  send the current TV's volume and mute to this speaker

@@ -13,8 +13,8 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon version | --version  installed Rimokon version
 = demo: try a simulated TV and speaker
   rimokon demo                try Rimokon with a simulated TV and speaker
-= setup: find, pair, name and save TVs and speakers
-  rimokon setup [ip]          find the TVs and speakers on the network, pair, name and save them
+= setup: look for TVs and speakers, pair, name and save them
+  rimokon setup [ip]          look for TVs and speakers on the network, pair, name and save them
   rimokon setup --yes [ip]    accept the LG Developer Mode renewal timer offer
 = tvs: the TVs set up
 = speakers: the speakers set up

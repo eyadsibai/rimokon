@@ -212,8 +212,8 @@ func TestSonosCommand_OneWithNoAddress(t *testing.T) {
 func TestSonosCommand_NoneSetUp(t *testing.T) {
 	h := newHome(t)
 	h.configured("", nil)
-	h.fails("beam: no speaker set up (rimokon setup finds them)\n", "sonos", "volume")
-	h.fails("beam: no speaker set up (rimokon setup finds them)\n", "sonos")
+	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos", "volume")
+	h.fails("beam: no speaker set up (rimokon setup looks for them)\n", "sonos")
 }
 
 func TestSonosCommand_WhichSpeaker(t *testing.T) {

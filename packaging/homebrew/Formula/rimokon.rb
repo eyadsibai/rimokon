@@ -62,7 +62,7 @@ class Rimokon < Formula
 
   def caveats
     <<~EOS
-      Find and pair your TVs and speakers:
+      Set up your TVs and speakers:
         rimokon setup
 
       When macOS asks about incoming connections, allow rimokon so the TV can
