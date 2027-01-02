@@ -20,7 +20,9 @@ func TestShowWithoutSettings(t *testing.T) {
 	h.Run("rimokon", "shows").Want(0, "", "")
 	h.Run("rimokon", "show").Want(2, "", "rimokon: usage: rimokon show NAME  (see rimokon shows)\n")
 	h.Run("rimokon", "show", "x").Want(2, "", "rimokon: no such saved show; see rimokon shows\n")
-	h.Run("rimokon", "shows", "remove", "x").Want(2, "", "rimokon: no such saved show; see rimokon shows\n")
+	for _, name := range []string{"x", "Family Night", ""} { // (no show can have the last two)
+		h.Run("rimokon", "shows", "remove", name).Want(2, "", "rimokon: no such saved show; see rimokon shows\n")
+	}
 	h.Run("rimokon", "evening").Want(1, "", "rimokon: "+h.Path("config/beam/scenes/evening")+":1: no such saved show; see rimokon shows; nothing in the scene ran\n")
 }
 
