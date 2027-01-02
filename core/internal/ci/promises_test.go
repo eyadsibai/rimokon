@@ -158,3 +158,23 @@ func TestPromisesAreFound(t *testing.T) {
 		}
 	}
 }
+
+// Setup doesn't find every TV, so what the front pages say of the first TV says what to do then.
+func TestTheFirstSetupSaysWhatIfNothingIsFound(t *testing.T) {
+	pages := peoplesPages(t)
+	for file, part := range map[string][2]string{
+		"README.md":       {"\n## First run\n", "\n## "},
+		"site/index.html": {"Then pair your first TV", "See a first setup"},
+	} {
+		_, text, ok := strings.Cut(pages[file], part[0])
+		if ok {
+			text, _, ok = strings.Cut(text, part[1])
+		}
+		if !ok {
+			t.Errorf("%s: nothing between %q and %q", file, part[0], part[1])
+		}
+		if !strings.Contains(text, "rimokon setup <address>") {
+			t.Errorf("%s doesn't say to give the address of a TV that setup doesn't find: rimokon setup <address>", file)
+		}
+	}
+}
