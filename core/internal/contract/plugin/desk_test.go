@@ -56,6 +56,7 @@ func (l panelLook) can(stops ...string) bool {
 //	walk             go through the whole panel with the arrow keys
 //	click, middle, right, over, wheel N...    the mouse on the bar's icon
 //	lock, unlock     the screen
+//	set JSON         the widget's settings, as Omarchy gives them to it on each bar
 //	call F           ask for F as other programs do: omarchy-shell eyad.rimokon F. What it answers is a look's Said
 //	home X           from now on rimokon says what the status "-X" is, and the widget has heard it
 //	breaks X         from now on every status fails, as "-X" says (see "-fails")
@@ -398,6 +399,7 @@ ShellRoot {
     case "wheel": rest.split(" ").forEach(delta => hand.mouseWheel(icon, 20, 20, Qt.NoButton, Qt.NoModifier, 0, Number(delta), 0)); return true
     case "lock": theBar.sessionLocked = true; return true
     case "unlock": theBar.sessionLocked = false; return true
+    case "set": shell.panels().forEach(panel => panel.settings = JSON.parse(rest)); return true
     case "call":
       asking.command = ["qs", "-p", Quickshell.shellDir, "ipc", "call", "eyad.rimokon"].concat(rest.split(" "))
       asking.running = true

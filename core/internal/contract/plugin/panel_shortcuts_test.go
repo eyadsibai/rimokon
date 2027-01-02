@@ -79,7 +79,7 @@ func TestTheWidgetsShortcutsDoWhatTheGuideSays(t *testing.T) {
 
 // The remote has the TV's volume at once, from its line to the TV, and tells the widget by the same way.
 func TestTheWidgetIsToldTheTVsVolume(t *testing.T) {
-	looks, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, noSpeaker)}, []string{"open", "see 12", "call tvVolume bedroom 44 true", "rest", "call tvVolume den 31 false"}, "31")
+	looks, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, noSpeaker)}, []string{"open", "see 12", "call tvVolume bedroom 44 true", "rest", "call tvVolume den 31 false", "see 31", "idle"}, "31")
 	if looks[4].has("44") || !looks[4].has("12") {
 		t.Errorf("another TV's volume shows: %+v", looks[4])
 	}
