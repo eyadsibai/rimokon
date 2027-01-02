@@ -93,7 +93,7 @@ func TestHelpTopics(t *testing.T) {
 		{"input", "HDMI"}, {"key", "--hold"}, {"notify", "<message>"}, {"open", "--stdin"},
 		{"type", "--enter"}, {"gridtype", "--replace"}, {"play", "media keys"}, {"pause", "media keys"},
 		{"stop", "media keys"}, {"ff", "media keys"}, {"rew", "media keys"}, {"shot", "PNG"},
-		{"peek", "mpv"}, {"pair", "pair with the TV"}, {"sonos", "relative_volume"}, {"vol", "up|down"},
+		{"peek", "mpv"}, {"pair", "pair with the TV"}, {"sonos", "relative_volume"}, {"vol", "up|down"}, {"voice", "pw-record"},
 		{"volume", "up|down"}, {"mute", "linked speaker"}, {"unmute", "linked speaker"}, {"remote", "arrows"}, {"pipe", "JSON lines"},
 		{"cast", "--transcode"}, {"seek", "M:SS"}, {"videos", "JSON"}, {"gui", "caster"},
 		{"library", "--api-key"}, {"screen", "--mode"}, {"headless", "--mode"}, {"devmode", "--quiet"}, {"devmode", "install moonlight"},

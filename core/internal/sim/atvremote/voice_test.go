@@ -373,6 +373,22 @@ func TestVoiceEndsWhenTheTVHasHeardEnough(t *testing.T) {
 	c.expect("more than enough", voiceRefusal(clientVoicePayload, 1))
 }
 
+// A TV that listens, and refuses what's sent to it.
+func TestVoiceRefusedWhileItListens(t *testing.T) {
+	s, cert := voiceFixture(t, "accept")
+	c := voiceConnect(t, s, cert, true, true)
+	c.send(voiceKey(voiceSearch))
+	c.expect("offer", voiceOffer(1, "com.google.android.tvlauncher"))
+	c.send(voiceClientMessage(clientVoiceBegin, 1, nil))
+	voiceBarrier(c, s)
+	voiceMode(t, s, "refuse")
+	c.send(voiceClientMessage(clientVoicePayload, 1, syntheticVoice(t)[:voiceChunkMin]))
+	c.expect("no to the sound", voiceRefusal(clientVoicePayload, 1))
+	c.send(voiceClientMessage(clientVoiceEnd, 1, nil))
+	c.expect("no to its end", voiceRefusal(clientVoiceEnd, 1))
+	voiceWant(t, s, 1, "streaming", 0, nil)
+}
+
 func TestVoiceSessionRetiresOnFeatureDropAndClear(t *testing.T) {
 	s, cert := voiceFixture(t, "accept")
 	if err := s.Set(map[string]json.RawMessage{"voice_mode": json.RawMessage(`"invalid"`)}); err == nil {
