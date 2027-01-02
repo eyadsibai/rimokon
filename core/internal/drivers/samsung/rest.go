@@ -28,16 +28,14 @@ import (
 // The TV's REST API: what it is (port 8001, no pairing), and an app's status and launch
 // (port 8002, HTTPS with the TV's self-signed certificate).
 
-// restWait is how long an app's REST request may take, as samsungtv's connection timeout.
+// restWait limits how long an app request may take.
 const restWait = 10 * time.Second
 
 // maxBody is the most of a REST answer read: far more than a TV sends.
 const maxBody = 4 << 20
 
-// tlsConfig is the TV's TLS: no certificate check (it's self-signed), and otherwise Go's
-// defaults: TLS 1.2 at least, forward-secret suites only, as Python's ssl took for
-// samsungtvws and urllib, so every Samsung that worked before does. (Not ws.TLSConfig: the
-// RSA key exchange it adds is for old LG TVs.)
+// tlsConfig accepts the TV's self-signed certificate and requires TLS 1.2 or newer with forward
+// secrecy. The RSA key exchange in ws.TLSConfig is for older LG TVs.
 func tlsConfig(host string) *tls.Config {
 	cfg := &tls.Config{InsecureSkipVerify: true, MinVersion: tls.VersionTLS12} //nolint:gosec // TVs' certificates are self-signed
 	if net.ParseIP(host) == nil {
@@ -98,16 +96,14 @@ func (d *Driver) readDeviceInfo(ctx context.Context, host string, wait time.Dura
 	return info{dev: jsonv.NewObject()}, true
 }
 
-// What samsungtvws said of a REST request that failed: the words samsungtv printed.
+// Errors for a failed REST request.
 const (
 	restUnreachable = "TV unreachable or feature not supported on this model."
 	restNotJSON     = "Failed to parse response from TV. Maybe feature not supported on this model"
 )
 
-// appRequest is GET (the app's status) or POST (open it) on /api/v2/applications/<id>,
-// and the TV's JSON answer, whatever its HTTP status (a 404 is the TV saying it hasn't the
-// app). Its errors say what samsungtv said: the TV unreachable (no connection, or one
-// lost), a read that timed out, an answer that isn't JSON.
+// appRequest gets the app's status or asks the TV to open it. Read JSON even on an HTTP error. A 404
+// means the TV lacks the app. Distinguish connection loss, a slow read and invalid JSON.
 func (d *Driver) appRequest(ctx context.Context, method, host, id string) (any, error) {
 	ctx, cancel := context.WithTimeout(ctx, restWait)
 	defer cancel()
@@ -126,7 +122,7 @@ func (d *Driver) appRequest(ctx context.Context, method, host, id string) (any, 
 	}
 	if err != nil {
 		if connected && (ws.IsTimeout(err) || errors.Is(err, context.DeadlineExceeded)) {
-			// requests' ReadTimeout, which samsungtvws let through as it was
+			// The TV accepted the connection but the read timed out.
 			return nil, fmt.Errorf("HTTPSConnectionPool(host=%s, port=%s): Read timed out. (read timeout=%d)",
 				textfmt.Repr(host), d.tlsPort, int(restWait/time.Second))
 		}
@@ -246,8 +242,7 @@ func (d *Driver) tighten() {
 	}
 }
 
-// osText is an OS error as Python prints it ("[Errno 13] Permission denied"), without the
-// path Go's own message would name.
+// osText includes the error number and reason. Omit the path because it may contain private data.
 func osText(err error) string {
 	if s, ok := textfmt.OSError(err); ok {
 		return s

@@ -16,14 +16,13 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
-// TimeoutError is Python's TimeoutError: no answer in time.
+// TimeoutError means the device did not answer in time.
 type TimeoutError struct{ Msg string }
 
 func (e TimeoutError) Error() string { return e.Msg }
 
-// RetryWorthIt says whether another attempt could get past err, as tvcommon.retry_worth_it:
-// a timeout, a reset, or a handshake the other end dropped can; a refused connection, no
-// route to the host or a name that doesn't resolve won't.
+// RetryWorthIt allows another try after a timeout, reset or dropped handshake.
+// A refused connection, missing route or unknown host ends the attempt.
 func RetryWorthIt(err error) bool {
 	var te TimeoutError
 	if errors.As(err, &te) || errors.Is(err, context.DeadlineExceeded) || ws.IsTimeout(err) {
@@ -161,8 +160,7 @@ func Staggered[C Conn](parent context.Context, open func(ctx context.Context) (C
 // pyG is format(f, "g").
 func pyG(f float64) string { return strconv.FormatFloat(f, 'g', 6, 64) }
 
-// Describe is how Python's websockets says it couldn't connect to host:port, which the
-// tools print today: "[Errno 111] Connect call failed ('192.168.1.20', 3001)", say.
+// Describe names the address and port that failed, with the system's error number.
 func Describe(err error, host string, port int) string {
 	var te TimeoutError
 	if errors.As(err, &te) {

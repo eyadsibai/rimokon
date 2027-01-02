@@ -13,9 +13,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
-// beam remote over HDMI-CEC (cectv remote before it): keys from the terminal, a press
-// each. The adapter is held only while keys come: it's let go after 3 s without one, or once
-// another command's press waits for it.
+// Hold the adapter while keys arrive. Release it after three idle seconds or as soon as another
+// command needs it.
 
 const remoteHelp = `remote: arrows move · Enter OK · Backspace back · h home · u menu · i info · s source
         + / - volume · m mute · space play/pause · q quit`
@@ -27,12 +26,9 @@ var remoteKeys = map[string]string{"\x1b[A": "UP", "\x1b[B": "DOWN", "\x1b[C": "
 
 var errNoTerminal = device.Errorf(device.ErrCantDo, "remote needs a terminal")
 
-// Remote runs the remote on tty (device.Remoter), in raw mode until it ends: on q, Ctrl-C
-// or Ctrl-D (nil), when the terminal's input ends (nil), when ctx is done, or at a key that
-// can't work as set up (an ErrCantDo: a bad addr= or adapter, cec-client not installed),
-// which ends it with why, as cectv's did. A key that can't go out in time is dropped, and
-// that's said; a key that fails for the bus, the adapter or a cec-client that won't start is
-// said, lets the adapter go, and the next key tries again.
+// Remote reads keys in raw mode until q, Ctrl-C, Ctrl-D, EOF or cancellation. Invalid settings end the
+// session. Report late keys and drop them. On a bus or adapter failure, release the adapter and retry
+// on the next key.
 func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error {
 	fd := int(tty.Fd())
 	old, err := term.Get(uintptr(fd))
@@ -72,7 +68,7 @@ func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error
 			return ctx.Err()
 		}
 		if !ok {
-			return nil // the terminal went away (cectv read nothing from it, for good)
+			return nil // The terminal closed.
 		}
 		for _, k := range read.Keys {
 			switch k {
@@ -95,7 +91,7 @@ func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error
 				continue
 			case errors.Is(err, device.ErrVolumePolicy):
 				// The next key can still be safe.
-			case errors.Is(err, device.ErrCantDo): // set up wrong (addr=, the adapter's name, cec-client not installed): cectv's die()
+			case errors.Is(err, device.ErrCantDo): // A bad address or missing cec-client needs a change to the setup.
 				return err
 			}
 			fmt.Fprintf(out, "\r\n%v\r\n", err) // the bus, the adapter, cec-client not starting: the next key tries again

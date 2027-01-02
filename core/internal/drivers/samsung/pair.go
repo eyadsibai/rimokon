@@ -17,7 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
-// beam pair: pair with the TV again, as samsungtv pair did.
+// Pairing with a TV again.
 
 // offTheList is how to undo a No, and to get a prompt back. Samsung's help has External Device Manager under
 // General (2017 to 2021), General & Privacy (2022) and Connection (2023 and 2024).
@@ -25,11 +25,9 @@ const offTheList = "remove Beam from the TV's Settings > General or Connection >
 
 const forgetBeam = offTheList + ", then pair again. Deleting Rimokon's token doesn't clear that list."
 
-// Pair pairs with the TV (device.Pairer): it checks the TV answers REST, says to accept
-// the prompt on out, and pairs into a file of this attempt's own, which replaces the
-// TV's token only once the TV has let Beam in, so a pairing that fails leaves the old
-// token as it was. A TV that lets Beam in without issuing a token leaves none. The line
-// to print after is "paired." or "connected (this TV didn't issue a token).".
+// Pair checks REST and asks the user to accept the prompt on the TV. A separate file holds the new
+// token until the TV accepts. A failed attempt preserves the old token. A successful pairing without a
+// token removes the old one.
 func (d *Driver) Pair(ctx context.Context, out io.Writer) (string, error) {
 	h, err := d.address()
 	if err != nil {
@@ -62,10 +60,8 @@ func pairedLine(paired bool) string {
 	return "connected (this TV didn't issue a token)."
 }
 
-// PairAt pairs with the TV at addr, whichever TV d is (device.AddressPairer), as samsungtv
-// pair <ip> did: one that says it's on, whose token goes in the file of the name it has in
-// the config, or will have. Only once it has paired is it added to the config (or found
-// there) and made the current TV, so a pairing that fails leaves the config as it was.
+// PairAt pairs with the TV at addr and stores its token under the configured or proposed name. Add the
+// TV to the settings and select it only after pairing succeeds.
 func (d *Driver) PairAt(ctx context.Context, addr string, out io.Writer) (string, error) {
 	if override() != "" {
 		return "", device.Errorf(device.ErrCantDo, "SAMSUNGTV_HOST and an address to pair both name a TV; "+
@@ -119,8 +115,8 @@ func (d *Driver) pairAt(ctx context.Context, addr string, out io.Writer) (string
 	return pairedLine(made.token != "") + stillPicks(at.name), nil
 }
 
-// stillPicks is what to add when name, just adopted, isn't the current TV after all: a
-// read-only config's own default wins over what Beam saves beside it. "" when it is.
+// stillPicks explains why the selected TV did not change. A read-only configuration's default takes
+// priority over the saved choice. An empty string means the choice took effect.
 func stillPicks(name string) string {
 	conf, err := config.ReadSettings(config.ConfigFile())
 	if err != nil {

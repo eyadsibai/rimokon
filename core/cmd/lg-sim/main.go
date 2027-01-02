@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// lg-sim runs a simulated LG webOS TV (core/internal/sim/lg) for Beam's tests.
-// Test-only: it isn't packaged. The command retains the options and readiness line
-// exercised by the simulator's original Python contracts.
+// lg-sim runs a simulated LG webOS TV for tests. The release omits this command.
 //
 //	lg-sim [--host 127.0.0.1] [--join ADDR] [--mac MAC] [--wol] [--pairing accept|deny]
 //	       [--name NAME] [--model MODEL] [--dlna] [--moonlight] [--screen 127.0.0.1:8811]

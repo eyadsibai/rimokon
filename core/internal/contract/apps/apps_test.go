@@ -1,9 +1,7 @@
 //go:build linux || darwin
 
-// Package apps is beam's contract on what the remotes ask it for besides the status: the
-// favourite apps (beam apps, and which of them the TV can open), the name of the app on
-// screen in beam status --json, the videos to cast (beam videos) and a YouTube search listed
-// here (beam youtube search). Part A5 of Go core phase 8 (#103).
+// Package apps checks the lists remotes use for favourite apps, the app on screen,
+// local videos and search results.
 //
 // Who depends on it: the Omarchy bar, the Mac app, beam web and the MCP server draw their
 // app buttons from `beam apps --json` and name what's on screen from `beam status --json`;
@@ -124,9 +122,7 @@ func asks(t *testing.T, sim *contract.Sim) int {
 	return st.AppListAsks
 }
 
-// saved is the list of a TV's apps as Beam keeps it for ten minutes:
-// ~/.local/state/beam/apps/<tv>.json. A Beam from before the Go one wrote it the same way, so
-// an update keeps it.
+// saved is the TV's app list. The ten-minute cache survives updates.
 type saved struct {
 	Kind string  `json:"kind"`
 	Host string  `json:"host"`
@@ -175,15 +171,15 @@ func readSaved(t *testing.T, h *contract.Home, tv string) (saved, bool) {
 	return s, true
 }
 
-// lgApps are what an LG TV lists (lgtv_sim.py's, and a real one's ids).
+// lgApps gives the simulator the app IDs used by real LG TVs.
 var lgApps = [][2]string{{"netflix", "Netflix"}, {"youtube.leanback.v4", "YouTube"},
 	{"net.mbc.shahid-lgapp", "Shahid"}, {"spotify-beehive", "Spotify - Music and Podcasts"},
 	{"com.webos.app.livetv", "Live TV"}}
 
 // ---------- with no TV that answers ----------
 
-// The whole of what it prints, to the byte: the JSON on one line, as Python's json.dumps
-// wrote it (", " and ": ", the icons as they are), and the table.
+// Compare both formats byte for byte. The JSON fits on one line with spaces after
+// commas and colons. The icons stay as they are.
 func TestApps_NoTVSetUp(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
@@ -322,7 +318,7 @@ func TestApps_HelpAndWhatsRefused(t *testing.T) {
 		h.Beam("apps", help).Want(0, appsHelp, "")
 	}
 	h.Beam("apps", "--refresh", "--help").Want(0, appsHelp, "")
-	// What it says differs (the Python named itself): a usage, exit 2
+	// Invalid arguments must report a problem on stderr and exit 2.
 	for _, args := range [][]string{{"--yaml"}, {"--json", "x"}} {
 		r := h.Beam(append([]string{"apps"}, args...)...)
 		if r.Code != 2 || r.Out != "" || r.Err == "" {

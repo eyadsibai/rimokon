@@ -17,10 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-// test_locks.py checked no PEP 723 uv script headers remained under .local,
-// and (when there were scripts) that locks matched them and versions had upper
-// bounds. The last script was removed; an accidental new runtime script must
-// still fail the no-Python release check, even in a source tarball.
+// Reject runtime scripts with PEP 723 headers even in a source tarball.
 func TestNoRuntimeUVScripts(t *testing.T) {
 	root := contract.Repo()
 	var files []string

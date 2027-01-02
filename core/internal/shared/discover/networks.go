@@ -30,8 +30,7 @@ const maxAddresses = 1024
 var notLANs = []string{"docker", "br-", "veth", "virbr", "podman", "cni", "lxcbr", "vmnet", "vboxnet", "tailscale", "wg", "tun", "zt",
 	"utun", "awdl", "llw", "gif", "stf", "anpi", "ap"}
 
-// lans are the only addresses looked at: the private ones, link-local, and TEST-NET-1, which is
-// on no real network (the tests' network is made of it; discover.py took it too).
+// lans limits discovery to private and link-local addresses. Tests use TEST-NET-1.
 var lans = []netip.Prefix{
 	netip.MustParsePrefix("10.0.0.0/8"), netip.MustParsePrefix("172.16.0.0/12"), netip.MustParsePrefix("192.168.0.0/16"),
 	netip.MustParsePrefix("169.254.0.0/16"), netip.MustParsePrefix("192.0.2.0/24"),

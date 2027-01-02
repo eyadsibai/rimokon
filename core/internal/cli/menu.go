@@ -118,7 +118,7 @@ func (b *beam) menu(args []string) int {
 	file := menuFile()
 	if action == "remove" {
 		text, err := os.ReadFile(file)
-		if err != nil || !strings.Contains(string(text), menuBegin[1:]) && !strings.Contains(string(text), oldMenuBegin) {
+		if err != nil || !hasMenu(string(text)) {
 			fmt.Fprintln(b.stdout, "the Omarchy menu has no TV entries")
 			return 0
 		}
@@ -167,7 +167,10 @@ func writeMenu(file string, install bool) error {
 	if err != nil {
 		return err
 	}
-	lines := strippedMenu(string(text))
+	lines, err := strippedMenu(string(text))
+	if err != nil {
+		return err
+	}
 	last := -1
 	for i, l := range lines {
 		if endsWithBrace.MatchString(l) {
@@ -195,29 +198,59 @@ func menuState(file string) string {
 	if strings.Contains(string(text), "\n"+menuBegin+"\n"+strings.Join(menuLines(), "\n")+"\n"+menuEnd+"\n") {
 		return "there"
 	}
-	if strings.Contains(string(text), menuBegin[1:]) || strings.Contains(string(text), oldMenuBegin) {
+	if hasMenu(string(text)) {
 		return "old"
 	}
 	return ""
 }
 
-// strippedMenu is the file's lines without the TV's rows (between the markers, v0.13's too) and
-// without the empty lines at its end.
-func strippedMenu(text string) []string {
-	var kept []string
-	skip := false
-	for _, l := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
-		switch {
-		case strings.Contains(l, menuBegin[1:]) || strings.Contains(l, oldMenuBegin):
-			skip = true
-		case skip && (strings.Contains(l, menuEnd[1:]) || strings.Contains(l, oldMenuEnd)):
-			skip = false
-		case !skip:
-			kept = append(kept, l)
+// menuClosing returns the closing marker for a block opened on this line.
+// Text inside a label or action belongs to the user.
+func menuClosing(line string) string {
+	switch {
+	case line == strings.TrimSpace(menuBegin):
+		return strings.TrimSpace(menuEnd)
+	case line == oldMenuBegin || strings.HasPrefix(line, oldMenuBegin+" — managed by "):
+		return oldMenuEnd
+	}
+	return ""
+}
+
+func hasMenu(text string) bool {
+	for line := range strings.Lines(text) {
+		if menuClosing(strings.TrimSpace(line)) != "" {
+			return true
 		}
+	}
+	return false
+}
+
+// Remove only whole blocks. An unmatched marker could cost the user the rest of the menu.
+func strippedMenu(text string) ([]string, error) {
+	var kept []string
+	var end string
+	const broken = menuRefused(" has mismatched TV menu markers. Fix them, then try again")
+	for _, line := range strings.Split(strings.TrimSuffix(text, "\n"), "\n") {
+		marker := strings.TrimSpace(line)
+		if closing := menuClosing(marker); closing != "" {
+			if end != "" {
+				return nil, broken
+			}
+			end = closing
+		} else if marker == strings.TrimSpace(menuEnd) || marker == oldMenuEnd {
+			if end != marker {
+				return nil, broken
+			}
+			end = ""
+		} else if end == "" {
+			kept = append(kept, line)
+		}
+	}
+	if end != "" {
+		return nil, broken
 	}
 	for len(kept) > 0 && kept[len(kept)-1] == "" {
 		kept = kept[:len(kept)-1]
 	}
-	return kept
+	return kept, nil
 }

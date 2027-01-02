@@ -1,7 +1,6 @@
 //go:build linux || darwin
 
-// dlna-sim runs a generic DLNA MediaRenderer for Beam's tests. Its options and
-// readiness line match tests/sim/dlna_sim.py, which it replaces. Test-only.
+// dlna-sim runs a DLNA MediaRenderer for tests.
 //
 //	dlna-sim [--host 127.0.0.1] [--name "DLNA TV"]
 //

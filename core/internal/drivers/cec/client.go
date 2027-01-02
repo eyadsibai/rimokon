@@ -41,11 +41,11 @@ type bus interface {
 	closeWithin(ctx context.Context)
 }
 
-// errBusy is cectv's Busy: another command (the bar's status, the remote) has the adapter.
+// errBusy means another command holds the adapter.
 var errBusy = device.Errorf(device.ErrBusy, "the adapter is busy (another Rimokon command is using it); try again")
 
-// lock is the adapter's lock, $XDG_RUNTIME_DIR/cectv/adapter.lock, as the Python cectv
-// named it: one cec-client at a time on this computer, as two can't share an adapter. It waits w.lock for another to let it go.
+// lock gives one cec-client at a time access to the adapter. It waits up to w.lock for the previous
+// command to release it.
 func lock(ctx context.Context, w waits) (unlock func(), err error) {
 	dir, err := runtime.Dir("cectv")
 	if err != nil {
@@ -96,7 +96,7 @@ func wanted() bool {
 	return errors.Is(err, runtime.ErrBusy)
 }
 
-// osError is how Python says an OSError ("[Errno 13] Permission denied: '...'").
+// osError includes the error number, reason and path when available.
 func osError(err error) string {
 	if s, ok := textfmt.OSError(err); ok {
 		return s
@@ -104,7 +104,7 @@ func osError(err error) string {
 	return err.Error()
 }
 
-// execError is osError for a program that won't start: Python names it after the reason.
+// execError adds the program name after the reason it failed to start.
 func execError(err error) string {
 	var pe *os.PathError
 	if errors.As(err, &pe) {
@@ -248,7 +248,7 @@ func (d *Driver) runOnce(ctx context.Context, command string, wait secs) ([]stri
 	return out, nil
 }
 
-// universal is s as Python's text mode reads it: \r\n and a lone \r are \n.
+// universal turns CRLF and lone CR into LF.
 func universal(s string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
 }
@@ -280,9 +280,8 @@ type cecClient struct {
 
 func (c *cecClient) usable() bool { return !c.owes }
 
-// open starts cec-client and waits w.open for it to open the adapter.
-// One that won't start is ErrUnreachable, as an adapter that won't open is: cectv took both
-// for a moment's trouble (CecError), which a remote outlives.
+// open waits up to w.open for cec-client to open the adapter. Report either startup failure as
+// ErrUnreachable so the remote can retry on the next key.
 func (d *Driver) open(ctx context.Context) (*cecClient, error) {
 	return d.openWithCleanup(ctx, context.Background())
 }

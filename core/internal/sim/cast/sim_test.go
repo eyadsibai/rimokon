@@ -67,9 +67,8 @@ func TestRequiresNumericLoopback(t *testing.T) {
 	}
 }
 
-// Independent CPython 3.14 round(value, places) results, as the old Cast
-// simulator used for receiver volume and media position. Scaling the float
-// before rounding can introduce a second tie or overflow a finite value.
+// The expected receiver volumes and playback positions were rounded independently.
+// Scaling before rounding can create a false tie or overflow a finite value.
 func TestRoundMatchesPython(t *testing.T) {
 	for _, c := range []struct {
 		value  float64

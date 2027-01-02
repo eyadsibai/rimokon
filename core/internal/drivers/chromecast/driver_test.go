@@ -83,7 +83,7 @@ func TestStatus(t *testing.T) {
 	if err != nil || st != want {
 		t.Errorf("no eureka, idle: %+v %v", st, err)
 	}
-	// round(level * 100), as Python rounds: 0.29 is 28.999...
+	// Round to the nearest percent. For example, 0.29 times 100 falls just short of 29.
 	d.Mu.Lock()
 	d.Level = 0.29
 	d.Mu.Unlock()
@@ -156,7 +156,7 @@ func TestVolume(t *testing.T) {
 	if v, _ := s.Volume(context.Background()); !v.Muted {
 		t.Error("muted, not said")
 	}
-	// a device that doesn't answer: pychromecast's words
+	// The device takes the connection but stays silent.
 	d.Mu.Lock()
 	d.Silent = true
 	d.Mu.Unlock()
@@ -326,9 +326,8 @@ func TestCant(t *testing.T) {
 	}
 }
 
-// fakeLounge is YouTube's lounge as casttube used it: a token, a bind (RID 0), then
-// setPlaylist (RID 1); or, with down, failing every request. It returns what it was told
-// so far, as a copy.
+// fakeLounge records the YouTube token, bind and playlist requests in order. Return a copy of the
+// calls so far. With down set, fail each request.
 func fakeLounge(t *testing.T, down bool) func() []string {
 	var mu sync.Mutex
 	var told []string
@@ -414,7 +413,7 @@ func TestYouTube(t *testing.T) {
 	}
 }
 
-// A device's refusal is said in Beam's words: its reason is its own text, whatever is in it.
+// The TV may include private data in its refusal. Omit the device's explanation.
 func TestRefusalReasonIsntSaid(t *testing.T) {
 	d, drv := fakeDevice(t)
 	fakeLounge(t, false)

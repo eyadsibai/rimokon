@@ -56,7 +56,8 @@ var sets = map[string][]picked{
 		// Two folders change places there with a system call of macOS's own
 		{pkg: config, tests: []string{"TestMoveFoldersSaysWhenTheOldOneIsBack", "TestMoveFoldersNeverLosesTheOldName",
 			"TestMoveFoldersAfterStoppingBeforeTheSwap", "TestMoveFoldersWithoutASwap", "TestMoveFoldersFollowsLinksWithin",
-			"TestMoveFoldersOverOneThatFillsUp", "TestMoveFoldersInOnePlace", "TestMoveFoldersBringsWhatsMissing", "TestMoveFoldersRenamesWhatsLearned"}},
+			"TestMoveFoldersOverOneThatFillsUp", "TestMoveFoldersInOnePlace", "TestMoveFoldersBringsWhatsMissing", "TestMoveFoldersRenamesWhatsLearned",
+			"TestMoveFoldersLeavesKeysBehindAtADestinationLink", "TestMoveFoldersLeavesSettingsBehindAtALinkedFolder"}},
 	},
 	"nix": slices.Concat(replaced, []picked{{pkg: "./internal/shared/youtube", tests: []string{"TestLinkCases"}}}),
 }

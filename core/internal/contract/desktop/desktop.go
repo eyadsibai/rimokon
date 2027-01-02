@@ -1,7 +1,6 @@
 // Package desktop is a stand-in Linux desktop for the wireless screen's contract tests:
 // Hyprland (hyprctl), the systemd user session (systemctl, systemd-run), Sunshine, PipeWire
-// (pactl), ss and xdg-open, one small pretend machine between them. It was
-// tests/stubs/desktop.py.
+// (pactl), ss and xdg-open, one small pretend machine between them.
 //
 // Each is one of a suite's Programs (contract.Main), run by its name. Its state is
 // $SCREEN_DESKTOP/state.json, which a test reads and changes (State says what's in it); each run
@@ -456,8 +455,7 @@ func (d *desktop) systemdRun(args []string) result {
 	return result{0, "", Running}
 }
 
-// resolve is path made absolute with its links followed, as far as it exists (Python's
-// Path.resolve).
+// resolve makes the path absolute and follows links in the part that exists.
 func resolve(path string) string {
 	path, _ = filepath.Abs(path)
 	rest := ""
