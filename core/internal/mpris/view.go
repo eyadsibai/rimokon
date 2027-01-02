@@ -17,6 +17,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
@@ -58,11 +59,12 @@ const (
 var castActive = map[string]bool{"preparing": true, "starting": true, "playing": true, "paused": true}
 
 // nonMediaApps are app ids (LG, Android TV) where the media keys mean nothing, or belong to
-// the laptop: the home screen, settings, an HDMI input, the wireless screen (Moonlight).
+// the laptop: the home screen, settings, an HDMI input, the wireless screen (Moonlight), and
+// Sound Share, where the TV plays what it gets over Bluetooth, from this computer or a phone.
 var nonMediaApps = map[string]bool{
 	"com.webos.app.home": true, "com.webos.app.homeconnect": true, "com.webos.app.settings": true,
 	"com.palm.app.settings": true, "com.palmdts.devmode": true, "com.limelight.webos": true,
-	"com.webos.app.miracast": true, "com.webos.app.connectionwizard": true,
+	"com.webos.app.miracast": true, "com.webos.app.connectionwizard": true, apps.SoundShare: true,
 	"com.google.android.apps.tv.launcherx": true, "com.google.android.tvlauncher": true,
 	"com.google.android.leanbacklauncher": true, "com.android.tv.settings": true, "com.limelight": true,
 }

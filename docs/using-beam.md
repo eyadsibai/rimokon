@@ -1041,7 +1041,7 @@ In the pipe, a TV that listens has `VOICE` among the ready line's `hold_keys`. W
 
 ### Sound Share on LG
 
-`Sound Share (Bluetooth speaker)` tells you which screen the TV is showing. A TV waiting for a phone looks the same to Rimokon as one receiving audio. `rimokon tv foreground` and `tv.app` in `rimokon status --json` keep the TV's ID, `com.webos.app.btspeakerapp`. The label and translation key are in `tv.app_name` and `tv.app_builtin`.
+`Sound Share (Bluetooth speaker)` tells you which screen the TV is showing. A TV waiting for a phone looks the same to Rimokon as one receiving audio. The [media keys](#media-keys) stay with the computer meanwhile. `rimokon tv foreground` and `tv.app` in `rimokon status --json` keep the TV's ID, `com.webos.app.btspeakerapp`. The label and translation key are in `tv.app_name` and `tv.app_builtin`.
 
 Use `rimokon app "Sound Share"` to open the screen on a supported LG, even if the launcher omits it. `rimokon close "Sound Share"` (also `rimokon tv close com.webos.app.btspeakerapp`) checks the screen and asks the TV to close it.
 
