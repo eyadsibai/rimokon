@@ -789,7 +789,7 @@ A TV that starts late (one that had to be woken, or was slow to answer) joins wh
 
 The TVs aren't kept in step frame by frame: each buffers on its own, so expect a second or two between them. `rimokon cast resync` seeks every TV to where the *leader* is: the first TV in `--to`'s order (or the config's, for `--all`) that's playing. One in its own YouTube app leads only when no other TV can. A converted stream starts again from that point on every TV. `rimokon cast status --json` has a `group` list (each TV's `name`, `kind`, `state`, `message` and `position`) and the `leader`. A TV whose YouTube holds the video back also has `waits_for`: `waking` while the TV is turned on, and `account` while it may be asking who's watching.
 
-A broadcast has no queue: playing something on one TV ends it, and `rimokon cast next` and the like say so. Libraries (Jellyfin, Plex) and folders play on one TV. In the Cast window on Omarchy and the Mac, the TV buttons (or the *Play on* menu) above the search box pick several TVs, or *All TVs*; `rimokon web` has *On all TVs* for a pasted link, and its Send to TV page has *All TVs at once*. They offer a Roku once you paste a YouTube link, and say that the TVs aren't in step.
+A broadcast has no queue: playing something on one TV ends it, and `rimokon cast next` and the like say so. Libraries (Jellyfin, Plex) and folders play on one TV. In the Cast window on Omarchy and the Mac, the TV buttons (or the *Play on* menu) above the search box pick several TVs, or *All TVs*; `rimokon web` has *On all TVs* for a pasted link, and its Send to TV page has *All TVs at once*. They offer a Fire TV or a Roku once you paste a YouTube link, and say that the TVs aren't in step.
 
 ### One song on several speakers
 
