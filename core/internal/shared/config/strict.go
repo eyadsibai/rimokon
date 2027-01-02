@@ -3,8 +3,9 @@ package config
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // Settings are plain values: each line of the learned file and the config is blank, a comment,
@@ -46,7 +47,7 @@ const (
 )
 
 // startsAssignment is a line that sets NAME, whatever comes after the =.
-var startsAssignment = regexp.MustCompile(`^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=`)
+var startsAssignment = lazy.Pattern(`^[ \t]*(?:export[ \t]+)?([A-Za-z_][A-Za-z0-9_]*)=`)
 
 // Plain says the first line of the learned file and then the config that isn't a plain value.
 // A file that isn't there has none.

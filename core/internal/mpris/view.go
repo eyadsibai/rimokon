@@ -12,11 +12,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"regexp"
 	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // Help is beam mpris --help.
@@ -86,10 +87,10 @@ var knownApps = map[string]string{
 }
 
 var (
-	hdmiN     = regexp.MustCompile(`(?i)hdmi(\d)`)
-	notMedia  = regexp.MustCompile(`(?i)hdmi\d|externalinput`)
-	asleep    = regexp.MustCompile(`(?i)standby|suspend|off$`)
-	leadDigit = regexp.MustCompile(`^(\d+)`)
+	hdmiN     = lazy.Pattern(`(?i)hdmi(\d)`)
+	notMedia  = lazy.Pattern(`(?i)hdmi\d|externalinput`)
+	asleep    = lazy.Pattern(`(?i)standby|suspend|off$`)
+	leadDigit = lazy.Pattern(`^(\d+)`)
 )
 
 // prettyApp is a display name for a TV app id ("netflix" is Netflix, "com.foo.bar" Bar).

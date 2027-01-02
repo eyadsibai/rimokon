@@ -60,7 +60,7 @@ func TestOldSettingsHelpAndPermanentExit(t *testing.T) {
 		{[]string{"cast"}, "usage: rimokon cast"},
 		{[]string{"wait-tv", "help"}, "usage: rimokon wait-tv"},
 	} {
-		if code, out, errs, _ := runBeam(t, tc.args...); code != 1 || out != "" || !strings.Contains(errs, tc.want) {
+		if code, out, errs, _ := runBeam(t, tc.args...); code != 2 || out != "" || !strings.Contains(errs, tc.want) {
 			t.Errorf("beam %v: exit %d, stdout %q, stderr %q", tc.args, code, out, errs)
 		}
 	}

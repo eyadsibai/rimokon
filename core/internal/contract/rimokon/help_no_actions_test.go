@@ -41,7 +41,7 @@ var actingHelpForms = map[string][]string{
 		"volume up", "mute", "unmute", "play", "pause", "stop", "ff", "rew", "input 2",
 		"apps --json", "app netflix", "close netflix", "foreground", "open https://example.com",
 		"youtube aaaaaaaaaaa", "ytsearch --on-tv rain", "notify hello", "shot", "peek", "key UP",
-		"type hello", "gridtype hello", "remote", "pipe", "pair", "devmode renew",
+		"type hello", "gridtype hello", "remote", "pipe", "voice", "pair", "devmode renew",
 		"devmode set token", "host", "find", "adb status", "adb setup", "adb pair",
 		"adb connect", "adb off", "moonlight host app",
 		"cast movie.mp4", "cast stop", "playing", "seek 20", "hdmi", "next", "prev",
@@ -97,7 +97,7 @@ func helpFixture(t *testing.T, tvConfig string) *contract.Home {
 	h.ConfigTOML(tvConfig)
 	h.ForbidTools("adb", "cec-client", "sonos", "ffmpeg", "ffprobe", "yt-dlp", "mpv",
 		"sudo", "ufw", "hyprctl", "qs", "omarchy-shell", "ssh", "qrencode", "systemctl",
-		"omarchy", "yay", "paru", "pacman", "brew", "nix")
+		"omarchy", "yay", "paru", "pacman", "brew", "nix", "pw-record", "arecord")
 	return h
 }
 
@@ -172,7 +172,7 @@ func TestHelpNeverActs(t *testing.T) {
 		must(t, err)
 		t.Cleanup(func() { must(t, tv.Close()) })
 		h := helpFixture(t, helpTVConfig("lg", tv.Host()))
-		h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+		h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 		// A linked speaker simulator exercises both routes without another fixed-port lease.
 		sp, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 		must(t, err)
@@ -303,7 +303,7 @@ func TestHelpFlagAfterDelimiterIsText(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { tv.Close() })
 	h := helpFixture(t, helpTVConfig("lg", tv.Host())).With("LGTV_YT_SETTLE=0")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	must(t, tv.Set(map[string]any{"keyboard": true}))
 	h.Beam("tv", "type", "--", "--help").Want(0, "", "")
 	if got := tv.State().Text; got != "--help" {

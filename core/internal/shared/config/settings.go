@@ -3,6 +3,7 @@ package config
 
 import (
 	"os"
+	"slices"
 	"strings"
 )
 
@@ -40,6 +41,19 @@ func AddressVariable(kind string) string {
 		return "CECTV_ADAPTER"
 	}
 	return ""
+}
+
+// AddressVariables are all of them, each once: what a command that goes by the saved addresses takes out of
+// its environment.
+func AddressVariables() []string {
+	names := []string{CastAddressVariable}
+	for _, kind := range TVKinds {
+		if name := AddressVariable(kind); name != "" {
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return slices.Compact(names)
 }
 
 // OtherAddress is the address that a TV of the kind has for this command instead of its own:

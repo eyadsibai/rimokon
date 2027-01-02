@@ -3,6 +3,7 @@
 package dlna
 
 import (
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
@@ -92,6 +94,37 @@ func TestExclusivePort(t *testing.T) {
 	next.Close()
 }
 
+// Its id and its port are what it's given, and another program can hear the searches for it, as a lab does.
+func TestAnIDAndPortsOfItsOwn(t *testing.T) {
+	simtest.Turn(t)
+	first, err := Start(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	host, port := first.Host(), first.Port()
+	first.Close()
+	s, err := Start(Options{Host: host, Port: port, SSDPPort: FreePort, UDN: "5bb2a2d0-7c3b-11ee-b962-0242ac120002"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	if s.Port() != port || !strings.Contains(s.description(), "<UDN>uuid:5bb2a2d0-7c3b-11ee-b962-0242ac120002</UDN>") {
+		t.Errorf("port %d, and %s", s.Port(), s.description())
+	}
+	searches, err := net.ListenPacket("udp4", net.JoinHostPort(host, "1900"))
+	if err != nil {
+		t.Errorf("it has SSDP's port: %v", err)
+	} else {
+		searches.Close()
+	}
+	if other, err := Start(Options{Host: "192.0.2.21"}); err == nil {
+		other.Close()
+		t.Error("it took an address that isn't this computer's own")
+	} else if !strings.Contains(err.Error(), "isn't a loopback address") {
+		t.Error(err)
+	}
+}
+
 // An LG fed 4K60 (#308): it fetches and plays the video, while it says it is loading, its clock
 // at 0:00; until it's told to stop saying so.
 func TestSaysLoading(t *testing.T) {
@@ -138,5 +171,36 @@ func TestSaysLoading(t *testing.T) {
 	}
 	if got := do("GetPositionInfo", ""); !strings.Contains(got, "<RelTime>0:00:") || strings.Contains(got, "<RelTime>0:00:00<") {
 		t.Errorf("position afterwards: %s", got)
+	}
+}
+
+// It lists what it plays only when it's told to, and may refuse a type all the same.
+func TestWhatItSaysItPlays(t *testing.T) {
+	for name, plays := range map[string][]string{"listed": {"audio/flac", "audio/mpeg"}, "no list": nil} {
+		t.Run(name, func(t *testing.T) {
+			simtest.Turn(t)
+			s, err := Start(Options{Plays: plays})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { s.Close() })
+			p, err := dlna.FindPlayer(t.Context(), s.Host(), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := p.Plays(t.Context()); !slices.Equal(got, plays) {
+				t.Errorf("it says it plays %q", got)
+			}
+			s.Refuses("audio/flac")
+			for kind, want := range map[string]bool{"audio/flac": false, "audio/mpeg": true} {
+				err := p.Load(t.Context(), dlna.Video{Title: "a", URL: "http://127.0.0.1:9/a", MIME: kind})
+				if (err == nil) != want {
+					t.Errorf("%s: %v", kind, err)
+				}
+			}
+			if s.State().Refuse {
+				t.Error("it refuses all now")
+			}
+		})
 	}
 }

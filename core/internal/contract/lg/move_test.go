@@ -58,16 +58,17 @@ func TestMoveRefuses(t *testing.T) {
 		from, to          string
 		args              []string
 		want              string
+		code              int
 	}{
-		{"an HDMI input", "com.webos.app.hdmi1", "", "living", "den", nil, "living shows HDMI 1, which can't be moved"},
-		{"live TV", liveTV, "", "living", "den", nil, "living shows live TV, which can't be moved"},
-		{"a Roku's input", "netflix", "tvinput.hdmi2", "den", "living", nil, "den shows HDMI 2, which can't be moved"},
-		{"the Home screen", baseHomeApp, "", "living", "den", nil, "living shows no app, so there's nothing to move"},
-		{"a Roku's Home screen", "netflix", "", "den", "living", nil, "den shows no app, so there's nothing to move"},
-		{"what a phone sent", "com.webos.app.mediadiscovery", "", "living", "den", nil, "living shows what another program or a phone sent it"},
-		{"an app den hasn't got", "net.mbc.shahid-lgapp", "", "living", "den", nil, "den hasn't got Shahid"},
-		{"no such TV", "netflix", "", "living", "attic", nil, "no TV is called attic"},
-		{"another option", "netflix", "", "living", "den", []string{"--on"}, "=FROM"},
+		{"an HDMI input", "com.webos.app.hdmi1", "", "living", "den", nil, "living shows HDMI 1, which can't be moved", 1},
+		{"live TV", liveTV, "", "living", "den", nil, "living shows live TV, which can't be moved", 1},
+		{"a Roku's input", "netflix", "tvinput.hdmi2", "den", "living", nil, "den shows HDMI 2, which can't be moved", 1},
+		{"the Home screen", baseHomeApp, "", "living", "den", nil, "living shows no app, so there's nothing to move", 1},
+		{"a Roku's Home screen", "netflix", "", "den", "living", nil, "den shows no app, so there's nothing to move", 1},
+		{"what a phone sent", "com.webos.app.mediadiscovery", "", "living", "den", nil, "living shows what another program or a phone sent it", 1},
+		{"an app den hasn't got", "net.mbc.shahid-lgapp", "", "living", "den", nil, "den hasn't got Shahid", 1},
+		{"no such TV", "netflix", "", "living", "attic", nil, "no TV is called attic", 1},
+		{"another option", "netflix", "", "living", "den", []string{"--on"}, "=FROM", 2},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			h.sim.Set(to{"app": c.living, "clear": true})
@@ -76,8 +77,8 @@ func TestMoveRefuses(t *testing.T) {
 			}
 			r := h.move(c.from, c.to, c.args...)
 			st, at := h.state(), den.State()
-			if r.Code != 1 || !strings.Contains(r.Err, c.want) {
-				t.Errorf("exit %d, %q, want %q", r.Code, r.Err, c.want)
+			if r.Code != c.code || !strings.Contains(r.Err, c.want) {
+				t.Errorf("exit %d, %q, want %d, %q", r.Code, r.Err, c.code, c.want)
 			}
 			if st.App != c.living || len(st.Media)+len(st.Launches) != 0 || at.App != c.den || len(at.Keys)+len(at.Launches) != 0 {
 				t.Errorf("living: %s %v %v, den: %s %v %v", st.App, st.Media, st.Launches, at.App, at.Keys, at.Launches)

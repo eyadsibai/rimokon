@@ -21,6 +21,9 @@ type pipeState struct {
 	appRevision uint64
 	gridCancel  context.CancelFunc // cancel typing when the foreground app changes
 	power       string
+	// closed once the TV has said which app is in front, and has answered about its keyboard
+	appHeard, keyboardHeard chan struct{}
+
 	volume      *device.Volume // the TV's own, as getVolume last said it; nil until it has
 	volumeHeard bool           // getVolume's subscription has answered: what it says after is a change
 	out         *bufio.Writer
@@ -45,8 +48,11 @@ type pipeState struct {
 	lookupTitle func(string) (string, string)
 }
 
+var titleOf = youtubeTitle // (a test has its own: it asks YouTube nothing)
+
 func newPipeState(out io.Writer, host string) *pipeState {
-	p := &pipeState{out: bufio.NewWriter(out), host: host, lookupTitle: youtubeTitle}
+	p := &pipeState{out: bufio.NewWriter(out), host: host, lookupTitle: titleOf,
+		appHeard: make(chan struct{}), keyboardHeard: make(chan struct{})}
 	p.yt.rate = 1
 	return p
 }

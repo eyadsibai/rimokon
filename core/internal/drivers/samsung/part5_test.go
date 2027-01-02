@@ -212,7 +212,12 @@ func TestARefusalNeverSaysAToken(t *testing.T) {
 			s, _ := tv.driver().Connect(context.Background(), mode)
 			err := s.Key(context.Background(), "up")
 			s.Close()
-			want := "TV at 127.0.0.1 didn't take the key press (" + c.want + "). Is it on and paired?"
+			want := "TV at 127.0.0.1 didn't take the key press (" + c.want + "). "
+			if c.event == "ms.channel.unauthorized" {
+				want += "It refuses this computer: " + offTheList + ", then run: rimokon -t living pair"
+			} else {
+				want += "Is it on and paired?"
+			}
 			if err == nil || err.Error() != want {
 				t.Errorf("%q from %q: %v", c.event, c.from, err)
 			}
@@ -245,7 +250,7 @@ func TestAppsWithNoAddress(t *testing.T) {
 	d := newFakeTV(t).driver()
 	d.host = ""
 	list, err := connect(t, d).Apps(context.Background())
-	if len(list) != 0 || err == nil || errors.Is(err, device.ErrUnsupported) || err.Error() != "no TV set up yet. Run: rimokon setup" {
+	if len(list) != 0 || err == nil || errors.Is(err, device.ErrUnsupported) || err.Error() != device.NoAddress().Error() {
 		t.Errorf("%v %v", list, err)
 	}
 }
@@ -263,7 +268,7 @@ func TestHost(t *testing.T) {
 	}
 	t.Setenv("SAMSUNGTV_HOST", "")
 	d.host = ""
-	if _, err := d.Host(context.Background()); err == nil || err.Error() != "no TV set up yet. Run: rimokon setup" {
+	if _, err := d.Host(context.Background()); err == nil || err.Error() != device.NoAddress().Error() {
 		t.Errorf("none set up: %v", err)
 	}
 }

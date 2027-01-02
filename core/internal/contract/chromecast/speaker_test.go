@@ -61,7 +61,7 @@ func TestSpeaker_StatusIncludesSonos(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]any{"id": "arc", "kind": "sonos", "host": arc.Host(), "playback": "PLAYING",
-		"volume": float64(25), "reachable": true, "muted": false, "can_play_pause": true}
+		"volume": float64(25), "reachable": true, "muted": false, "can_play_pause": true, "kind_name": "Sonos", "can_level": true, "can_group": false}
 	if !reflect.DeepEqual(doc.Speaker, want) || !reflect.DeepEqual(doc.Sonos, want) || doc.TV.Volume != 30 {
 		t.Errorf("speaker status %+v, sonos %+v, Cast volume %d; want %+v and Cast volume 30", doc.Speaker, doc.Sonos, doc.TV.Volume, want)
 	}
@@ -74,7 +74,7 @@ func TestSpeaker_TVVolumeIsTheCast(t *testing.T) {
 		out  string
 	}{
 		{[]string{"tv", "vol"}, "30\n"},
-		{[]string{"tv", "vol", "20"}, "20\n"},
+		{[]string{"tv", "vol", "20"}, ""},
 		{[]string{"kitchen", "tv", "vol"}, "20\n"},
 		{[]string{"tv", "mute"}, ""},
 	} {

@@ -8,13 +8,15 @@ import {
   useRimokonAction,
 } from "./ui";
 
+const placeholder = "Choose the TV for Raycast";
+
 export default function Command() {
   const data = useRimokon();
   const { run, busy } = useRimokonAction();
   if (!data.client || !data.tvs.length)
-    return <EmptyTVs loading={data.loading} error={data.error} />;
+    return <EmptyTVs {...data} placeholder={placeholder} />;
   return (
-    <List isLoading={busy} searchBarPlaceholder="Choose the TV for Raycast">
+    <List isLoading={busy} searchBarPlaceholder={placeholder}>
       {orderedTVs(data.tvs, data.tv).map((tv) => (
         <List.Item
           key={tv.name}
@@ -26,6 +28,7 @@ export default function Command() {
             <ActionPanel>
               <Action
                 title="Select TV in Raycast"
+                icon={Icon.CheckCircle}
                 onAction={() =>
                   run("Selecting TV", async () => {
                     await LocalStorage.setItem(selectionKey, tv.name);

@@ -64,7 +64,7 @@ quiet_hours=[{from="00:00",to="12:00",max=10}]
 		return p.Ended() || strings.Contains(p.Err(), "volume limit is 25 right now") && slices.Contains(h.state().Keys, "LEFT")
 	})
 	p.CloseInput()
-	const diagnostic = "lgtv pipe: config.toml could not be read; using last valid volume settings\nlgtv pipe: key: volume limit is 25 right now\n"
+	const diagnostic = "beam pipe: config.toml could not be read; using last valid volume settings\nbeam pipe: key: volume limit is 25 right now\n"
 	if r := p.Wait(); r.Code != 0 || r.Err != diagnostic {
 		t.Errorf("pipe exit=%d stderr=%q, want 0 and %q", r.Code, r.Err, diagnostic)
 	}

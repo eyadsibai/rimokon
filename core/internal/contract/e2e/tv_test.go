@@ -111,11 +111,7 @@ func TestVolumeUpDownSet(t *testing.T) {
 		h.ok("vol", step.arg)
 		h.Until("the volume to change", func() bool { return h.tv.State().Volume == step.value })
 	}
-	fields := strings.Fields(h.ok("vol").Out)
-	if len(fields) < 2 {
-		t.Fatalf("volume output: %v", fields)
-	}
-	want(t, fields[:2], []string{"volume:", strconv.Itoa(base + 2)})
+	want(t, h.ok("vol").Out, strconv.Itoa(base+2)+"\n")
 	vol := base + 2
 	want(t, h.status().Volume, &vol)
 	h.ok("vol", strconv.Itoa(v0))
@@ -127,12 +123,11 @@ func TestMuteAndUnmute(t *testing.T) {
 	muted := h.tv.State().Muted
 	h.ok("mute")
 	h.Until("mute", func() bool { return h.tv.State().Muted })
-	contains(t, h.ok("vol").Out, "(muted)")
 	m := true
 	want(t, h.status().Muted, &m)
+	want(t, h.ok("vol").Out, strconv.Itoa(h.tv.State().Volume)+"\n") // the level alone, also while it's muted
 	h.ok("unmute")
 	h.Until("unmute", func() bool { return !h.tv.State().Muted })
-	notContains(t, h.ok("vol").Out, "muted")
 	if muted {
 		h.ok("mute")
 	}

@@ -226,7 +226,7 @@ func TestExplainIncompleteAndRefusal(t *testing.T) {
 		t.Errorf("a TV with an address and no kind isn't the LG at it: %+v", noKind)
 	}
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.9'\n")
-	refusal := readExplain(t, h.Beam("explain", "--json", "app", "netflix"), 1)
+	refusal := readExplain(t, h.Beam("explain", "--json", "app", "netflix"), 2)
 	if refusal.Complete || len(refusal.Targets) != 1 || refusal.Targets[0].Capability != "unsupported" {
 		t.Fatalf("unsupported app: %+v", refusal)
 	}
@@ -241,7 +241,7 @@ func TestExplainIncompleteAndRefusal(t *testing.T) {
 		t.Errorf("normalized address: %+v", normalized)
 	}
 	h.ConfigTOML("default = 'box'\n[tv.box]\nkind = 'samsung'\nhost = '127.0.0.9'\n")
-	devmode := readExplain(t, h.Beam("explain", "--json", "devmode", "status"), 1)
+	devmode := readExplain(t, h.Beam("explain", "--json", "devmode", "status"), 2)
 	if devmode.Complete || len(devmode.Targets) != 1 || devmode.Targets[0].Capability != "unsupported" {
 		t.Errorf("non-LG Developer Mode: %+v", devmode)
 	}
@@ -280,11 +280,7 @@ func TestExplainSelectorGrammar(t *testing.T) {
 	}
 	for _, args := range [][]string{{"explain", "--json", "-t", "removed", "menu"}, {"explain", "--json", "tv", "fixture-unknown-secret"}} {
 		r := h.Beam(args...)
-		code := 1
-		if args[2] == "-t" {
-			code = 2
-		}
-		plan := readExplain(t, r, code)
+		plan := readExplain(t, r, 2)
 		if plan.Complete || plan.Error == "" || strings.Contains(r.Out+r.Err, "fixture-unknown-secret") {
 			t.Errorf("invalid route output: %+v", plan)
 		}
@@ -436,7 +432,7 @@ func TestExplainRefusesWithTheCommandsExitCode(t *testing.T) {
 		for _, words := range [][]string{{"notify", "hi"}, {"app", "netflix"}, {"apps"}, {"apps", "--all"}, {"input", "1"}, {"key", "up"},
 			{"type", "hi"}, {"gridtype", "hi"}, {"shot"}, {"peek"}, {"open", "https://example.org"}, {"youtube", "dQw4w9WgXcQ"},
 			{"close", "netflix"}, {"devmode", "status"}, {"remote"}, {"pair"}, {"play"}, {"ff"}, {"off"},
-			{"tv", "notify", "hi"}, {"tv", "app", "netflix"}, {"tv", "apps"}, {"tv", "dance"}, {"tv", "screen", "off"}, {"nothing_like_it"}} {
+			{"tv", "notify", "hi"}, {"tv", "app", "netflix"}, {"tv", "apps"}, {"tv", "dance"}, {"tv", "screen", "off"}, {"nothing_like_it"}, {"voice"}, {"tv", "voice"}} {
 			args := append([]string{"-t", kind}, words...)
 			plan := h.Beam(append([]string{"explain"}, args...)...)
 			if plan.Code == 0 { // the command would ask the TV

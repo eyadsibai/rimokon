@@ -161,12 +161,12 @@ jobs:
           test -f "$plugin/manifest.json"
           test -f "$plugin/i18n/en.json"
           test -z "$(find "$plugin" -type l)"
-          grep -q '>>> beam-tv' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
+          grep -q '>>> rimokon' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
           HOME=$home ./install.sh
           HOME=$home ./install.sh --uninstall
           test -z "$(find "$home" -type l)"
           test ! -e "$plugin"
-          ! grep -q 'beam-tv' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
+          ! grep -q 'rimokon' "$home/.config/omarchy/extensions/omarchy-menu.jsonc"
 
       # Replay the independent frozen Android TV and Cast protocol corpus.
       - name: Independent protocol fixture corpus
@@ -271,7 +271,7 @@ jobs:
       - name: Shells for completion contracts
         run: .github/apt-install.sh fish zsh
 
-      # contract/caster takes 14 min one test after another: its shard runs it as two halves at once
+      # contract/caster takes 18 min one test after another: its shard runs it as three parts at once
       - name: Go contract tests against the release-style beam
         working-directory: core
         run: |
@@ -642,7 +642,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.arm != 'false' }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       ARCH: arm64
     steps:
@@ -700,7 +700,7 @@ jobs:
             cmp "$testbin" "dist/$program-linux-$ARCH"
             RIMOKON_BIN="$testbin" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
             BEAM_BIN="$testbin" BEAM_CONTRACT_STRICT=1 BEAM_TEST_OWN_NETWORK=1 \
-              go -C core test -timeout 25m -count=1 -v ./internal/contract/...
+              go -C core test -timeout 45m -count=1 -v ./internal/contract/...
             bash packaging/aur/check-files.sh "$stage"
             cmp "$testbin" "dist/$program-linux-$ARCH"
             if [ "$program" = rimokon ]; then

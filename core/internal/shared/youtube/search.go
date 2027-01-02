@@ -21,11 +21,12 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
 // linkRe is tvcommon.LINK_RE, matched whole: what the remotes take for a pasted link.
-var linkRe = regexp.MustCompile(`(?i)^https?://\S+$`)
+var linkRe = lazy.Pattern(`(?i)^https?://\S+$`)
 
 // IsLink says whether s, its whitespace runs made one space (" ".join(s.split())), is a
 // pasted link rather than a search: a search for its words would find junk.
@@ -44,8 +45,8 @@ var ErrNotJSON = errors.New("yt-dlp's answer isn't JSON")
 // İ and ı are letters of a scheme as Python's re.IGNORECASE has them (cases of i); Go's \b
 // doesn't take them for letters, so one may start a link with none before it.
 var (
-	anyLinkRe         = regexp.MustCompile(`(?i)(?:\b[a-z]|[İı])[a-z0-9İı+.-]*://\S+`)
-	afterSearchLinkRe = regexp.MustCompile(`^\S*?://\S+`)
+	anyLinkRe         = lazy.Pattern(`(?i)(?:\b[a-z]|[İı])[a-z0-9İı+.-]*://\S+`)
+	afterSearchLinkRe = lazy.Pattern(`^\S*?://\S+`)
 )
 
 func isLinkTailPunct(s string) bool {

@@ -17,10 +17,10 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const inventoryTimeout = 3 * time.Second
@@ -166,7 +166,7 @@ func statusInventory(ctx context.Context, settings *config.Dict) inventoryResult
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			probe, cancel := context.WithTimeout(ctx, inventoryTimeout)
+			probe, cancel := route.WithTimeout(ctx, d.Value("host"), inventoryTimeout)
 			defer cancel()
 			row.askTV(probe, d)
 		}()
@@ -177,7 +177,7 @@ func statusInventory(ctx context.Context, settings *config.Dict) inventoryResult
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			probe, cancel := context.WithTimeout(ctx, inventoryTimeout)
+			probe, cancel := route.WithTimeout(ctx, d.Value("host"), inventoryTimeout)
 			defer cancel()
 			row.askSpeaker(probe, d)
 		}()
@@ -263,8 +263,7 @@ func (b *beam) inventory(ctx context.Context, words []string, environment *confi
 	// Export the validated environment once, without selecting any device. The
 	// inventory probes use explicit configured addresses, never the selection.
 	environment = environment.Copy()
-	for _, key := range []string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_SONOS", "BEAM_TV_KIND", "BEAM_TV_HOST",
-		"LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "CAST_HOST", "CECTV_ADAPTER"} {
+	for _, key := range append([]string{"BEAM_TV", "BEAM_SPEAKER", "BEAM_SONOS", "BEAM_TV_KIND", "BEAM_TV_HOST"}, config.AddressVariables()...) {
 		environment.Delete(key)
 	}
 	exportEnvironment(environment)
@@ -291,7 +290,7 @@ func (b *beam) inventory(ctx context.Context, words []string, environment *confi
 				}
 			}
 			if row.App != nil {
-				label, _ := apps.ScreenName(*row.App)
+				label, _ := screenName(row.Kind, *row.App)
 				activity = or(label, *row.App)
 			} else if row.Playback != nil {
 				activity = inventoryPlayback(*row.Playback)

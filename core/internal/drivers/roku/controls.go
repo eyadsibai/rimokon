@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
 var keys = func() map[string]string {
@@ -79,9 +80,9 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		return err
 	}
 	downErr := s.withinLimits(ctx, name, func() error { return s.pressKey(ctx, "keydown", name) })
-	// An explicit refusal says the key was not accepted. A lost response is
-	// ambiguous, so still release on the same ECP origin.
-	if downErr != nil && !errors.Is(downErr, device.ErrUnreachable) && ctx.Err() == nil {
+	// An explicit refusal says the key was not accepted, and one that was too late was never
+	// sent. A lost response is ambiguous, so still release on the same ECP origin.
+	if errors.Is(downErr, keypress.ErrLate) || downErr != nil && !errors.Is(downErr, device.ErrUnreachable) && ctx.Err() == nil {
 		return downErr
 	}
 	if downErr == nil {
@@ -92,20 +93,19 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		case <-timer.C:
 		}
 	}
-	release, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
-	defer cancel()
-	upErr := s.checkedKey(release, "keyup", name)
+	// Not cut off, as a key that stays down goes on and on; the request has its own limit. Nor is the Roku asked first
+	// who it is, which one that hangs wouldn't say: the key goes up where it went down.
+	if s.pressKey(keypress.Follows(context.WithoutCancel(ctx)), "keyup", name) != nil {
+		return device.ErrStillHeld
+	}
 	if downErr != nil {
 		return downErr
 	}
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	return upErr
+	return ctx.Err()
 }
 
 func levelUnavailable() error {
-	return device.Errorf(device.ErrCantDo, "Roku doesn't report its volume level; use vol up or vol down")
+	return device.Unsupported("give its volume as a number; use vol up or vol down")
 }
 func (s *session) Volume(context.Context) (device.Volume, error) {
 	return device.Volume{}, levelUnavailable()
@@ -128,7 +128,7 @@ func (s *session) Mute(ctx context.Context, on bool) error {
 		if err := s.checkedKey(ctx, "keypress", "VolumeUp"); err != nil {
 			return err
 		}
-		return s.checkedKey(ctx, "keypress", "VolumeDown")
+		return s.checkedKey(keypress.Follows(ctx), "keypress", "VolumeDown")
 	})
 }
 

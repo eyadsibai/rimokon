@@ -16,7 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
-// silence makes a sound file without a sound in it: an MP3, or a FLAC, which Beam converts.
+// silence makes a sound file without a sound in it.
 func (r *runner) silence(ctx context.Context, name string, seconds int) (string, error) {
 	path := filepath.Join(r.root, "Videos", name)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
@@ -39,16 +39,17 @@ func (r *runner) silence(ctx context.Context, name string, seconds int) (string,
 	return path, nil
 }
 
-// castSoundOnly casts a queue of two silent sound files, without a picture: the clock counts up in
-// both, next goes to the second, and stop brings back what was on.
+// castSoundOnly casts a queue of three silent sound files, without a picture: an AIFF, which is converted for
+// every TV, an MP3, and a FLAC, which goes as it is to a TV that lists it. The clock counts up in each, the
+// queue goes on by itself after the first, next goes to the last, and stop brings back what was on.
 func castSoundOnly(ctx context.Context, r *runner, diagnostic io.Writer) (err error) {
-	first, err := r.silence(ctx, soundMP3Name, soundSeconds)
-	if err != nil {
-		return err
-	}
-	second, err := r.silence(ctx, soundFLACName, soundSeconds)
-	if err != nil {
-		return err
+	queue := []string{"cast", "--audio"}
+	for _, sound := range soundQueue {
+		path, err := r.silence(ctx, sound.name, sound.seconds)
+		if err != nil {
+			return err
+		}
+		queue = append(queue, path)
 	}
 	before, err := r.status(ctx)
 	if err != nil {
@@ -60,11 +61,11 @@ func castSoundOnly(ctx context.Context, r *runner, diagnostic io.Writer) (err er
 	}
 	defer func() { err = errors.Join(err, r.castCleanup(ctx)) }()
 	from := time.Now()
-	if _, err = r.okWithin(ctx, 120*time.Second, "cast", "--audio", first, second); err != nil {
+	if _, err = r.okWithin(ctx, 120*time.Second, queue...); err != nil {
 		return err
 	}
-	for i, what := range []string{"the MP3", "the FLAC, after cast next"} {
-		if i == 1 {
+	for i, what := range []string{"the AIFF, converted", "the MP3, by itself after that", "the FLAC, after cast next"} {
+		if i == 2 {
 			from = time.Now()
 			if _, err = r.okWithin(ctx, 60*time.Second, "cast", "next"); err != nil {
 				return err

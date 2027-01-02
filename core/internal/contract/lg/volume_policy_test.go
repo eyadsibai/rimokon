@@ -58,11 +58,11 @@ func TestVolumePolicyLGPipeAndTerminalKeepWorkingAfterRefusal(t *testing.T) {
 	h.sim.Set(to{"volume": 25})
 	p := h.pipe("tv").opened()
 	p.send("key VOLUMEUP", "key LEFT")
-	h.Until("volume refusal", func() bool { return strings.Contains(p.Err(), "lgtv pipe: key: volume limit is 25 right now\n") })
+	h.Until("volume refusal", func() bool { return strings.Contains(p.Err(), "beam pipe: key: volume limit is 25 right now\n") })
 	h.Until("next key", func() bool { return slices.Contains(h.state().Keys, "LEFT") })
 	h.wantVolume(25, false)
 	p.CloseInput()
-	p.want(0, "lgtv pipe: key: volume limit is 25 right now\n")
+	p.want(0, "beam pipe: key: volume limit is 25 right now\n")
 	term := h.KeysTerminal("tv", "remote")
 	screenRemoteLine(h, term.Out, 0, screenRemotePrompt)
 	term.Type("+")
@@ -523,7 +523,7 @@ func TestVolumePolicyLGLaterKilledUnmuteDoesNotCancelMute(t *testing.T) {
 
 func TestVolumePolicyLGPipeKeepsLastGoodSettings(t *testing.T) {
 	const invalid = "[volume_limits\nsecret = 'fixture-private-value'"
-	const warning = "lgtv pipe: config.toml could not be read; using last valid volume settings\n"
+	const warning = "beam pipe: config.toml could not be read; using last valid volume settings\n"
 	for _, limited := range []bool{false, true} {
 		t.Run(fmt.Sprint("limited=", limited), func(t *testing.T) {
 			h := newTV(t)
@@ -543,7 +543,7 @@ func TestVolumePolicyLGPipeKeepsLastGoodSettings(t *testing.T) {
 			wantErr := warning
 			if limited {
 				h.wantVolume(25, false)
-				wantErr += "lgtv pipe: key: volume limit is 25 right now\n"
+				wantErr += "beam pipe: key: volume limit is 25 right now\n"
 				if !strings.Contains(p.Err(), "volume limit is 25 right now") {
 					t.Errorf("missing prior cap refusal: %s", p.Err())
 				}
@@ -568,11 +568,11 @@ func TestVolumePolicyLGPipeKeepsLastGoodSettings(t *testing.T) {
 			if p.Ended() || !strings.Contains(p.Err(), "volume limit is 10 right now") {
 				t.Fatalf("new cap not applied: %s", p.Err())
 			}
-			wantErr += "lgtv pipe: key: volume limit is 10 right now\n"
+			wantErr += "beam pipe: key: volume limit is 10 right now\n"
 			h.ConfigTOML(invalid)
 			p.send("key VOLUMEUP", "key HOME")
 			h.Until("pipe keeps the new rule during a second invalid edit", func() bool { return slices.Contains(h.state().Keys, "HOME") || p.Ended() })
-			wantErr += warning + "lgtv pipe: key: volume limit is 10 right now\n"
+			wantErr += warning + "beam pipe: key: volume limit is 10 right now\n"
 			p.CloseInput()
 			if result := p.Wait(); result.Code != 0 || result.Err != wantErr {
 				t.Errorf("pipe exit=%d stderr=%q, want exit=0 stderr=%q", result.Code, result.Err, wantErr)
@@ -600,7 +600,7 @@ func TestVolumePolicyLGPipeKeepsItsLimitWhileTheConfigIsSaved(t *testing.T) {
 			h.Until("the key after it", func() bool { return slices.Contains(h.state().Keys, "LEFT") || p.Ended() })
 			h.wantVolume(25, false)
 			p.CloseInput()
-			const want = "lgtv pipe: config.toml could not be read; using last valid volume settings\nlgtv pipe: key: volume limit is 25 right now\n"
+			const want = "beam pipe: config.toml could not be read; using last valid volume settings\nbeam pipe: key: volume limit is 25 right now\n"
 			if r := p.Wait(); r.Code != 0 || r.Err != want {
 				t.Errorf("exit %d, stderr %q, want %q", r.Code, r.Err, want)
 			}

@@ -11,12 +11,12 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
@@ -162,7 +162,11 @@ func (s *Sim) dmr(w http.ResponseWriter, _ *http.Request, _ string) {
 		return
 	}
 	services := ""
-	for _, st := range []struct{ urn, name string }{{simkit.AVTransport, "AVTransport"}, {simkit.RenderingControl, "RenderingControl"}} {
+	offers := []struct{ urn, name string }{{simkit.AVTransport, "AVTransport"}, {simkit.RenderingControl, "RenderingControl"}}
+	if s.opts.Sound != nil {
+		offers = append(offers, struct{ urn, name string }{simkit.ConnectionManager, "ConnectionManager"})
+	}
+	for _, st := range offers {
 		services += fmt.Sprintf("<service><serviceType>%[1]s</serviceType><serviceId>urn:upnp-org:serviceId:%[2]s</serviceId>"+
 			"<SCPDURL>/dmr/%[2]s.xml</SCPDURL><controlURL>/dmr/control/%[2]s</controlURL>"+
 			"<eventSubURL>/dmr/event/%[2]s</eventSubURL></service>", st.urn, st.name)
@@ -179,7 +183,8 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 	b, _ := io.ReadAll(r.Body)
 	action, body := simkit.SOAPAction(r), string(b)
 	s.mu.Lock()
-	if !s.rendererReady() || service != "AVTransport" && service != "RenderingControl" {
+	lists := service == "ConnectionManager" && s.opts.Sound != nil
+	if !s.rendererReady() || service != "AVTransport" && service != "RenderingControl" && !lists {
 		s.mu.Unlock()
 		simkit.Error(w, http.StatusNotFound)
 		return
@@ -196,10 +201,21 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 		return
 	}
 	status, reply, slow := 0, "", time.Duration(0)
-	if service == "AVTransport" {
-		slow = s.loading.slow(s.opts.LoadTransition, time.Now())
+	var sound *listening
+	switch {
+	case lists && action == "GetProtocolInfo":
+		status, reply = 200, simkit.ProtocolInfo(Plays)
+	case lists:
+		status, reply = 500, simkit.Fault(401, "Invalid Action")
+	case service == "AVTransport":
+		slow = s.loading.slow(s.load(), time.Now())
 		from := s.player.State().State
 		starts := action == "Play" && from != "PAUSED_PLAYBACK" && from != "PLAYING"
+		if starts && s.hangs > 0 {
+			s.hangs, s.hung = s.hangs-1, true
+		} else if action == "SetAVTransportURI" {
+			s.hung = false
+		}
 		switch {
 		case action == "Seek" && s.seekRefused(from), starts && s.opts.PlayFault == PlayRefused:
 			status, reply = 500, simkit.Fault(701, "Transition not available")
@@ -210,19 +226,31 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 			status, reply = s.player.Do(action, body)
 		}
 		s.transition(action, body, from, status, &reply)
+		if starts && status == 200 && s.opts.Bar > 0 {
+			s.barGoes = time.Now().Add(s.loading.playing(s.load()) + s.opts.Bar)
+		} else if action == "Stop" {
+			s.barGoes = time.Time{}
+		}
+		if action == "Pause" && from != "PAUSED_PLAYBACK" {
+			s.pausedAt = time.Now()
+		}
+		sound = s.listens(action, body, from, status, &reply)
 		if s.names != nil && status == 200 && (action == "GetMediaInfo" || action == "GetPositionInfo") {
 			reply = simkit.NameOther(reply, s.names)
 		}
 		if starts && s.opts.PlayFault == PlayStops {
 			time.AfterFunc(time.Second, func() { s.player.Ends(0) })
 		}
-		if held := s.opts.LoadTransition.Held; held > 0 && starts && status == 200 {
+		if held := s.load().Held; held > 0 && starts && status == 200 {
 			slow, status, reply = held, 500, simkit.Fault(501, "Action Failed")
 		}
-	} else {
+	default:
 		status, reply = s.renderingControl(action, body)
 	}
 	s.mu.Unlock()
+	if sound != nil {
+		status, reply = s.answers(sound, status, reply)
+	}
 	select { // what it says as it's asked, though a TV busy loading takes a while to say it
 	case <-time.After(slow):
 	case <-s.done:
@@ -284,6 +312,14 @@ func (l *loading) clock(load Load) time.Duration {
 	return d
 }
 
+// playing is how long after the Play it says PLAYING.
+func (l *loading) playing(load Load) time.Duration {
+	if l.again {
+		return load.Again
+	}
+	return l.clock(load) + load.Running
+}
+
 // slow is how long a reply to what's asked at now takes: Slow from STOPPED to Settle after
 // PLAYING, for a video it hasn't played before.
 func (l *loading) slow(load Load, now time.Time) time.Duration {
@@ -311,7 +347,7 @@ func named(uri string) string {
 // was told to play from its beginning, though it plays. from is the state before the action (s.mu
 // held).
 func (s *Sim) transition(action, body, from string, status int, reply *string) {
-	load := s.opts.LoadTransition
+	load := s.load()
 	if !load.on() || status != 200 {
 		return
 	}
@@ -387,11 +423,11 @@ func (s *Sim) transition(action, body, from string, status int, reply *string) {
 	}
 }
 
-var durationAttr = regexp.MustCompile(`duration="([^"]+)"`)
+var durationAttr = lazy.Pattern(`duration="([^"]+)"`)
 
 var (
-	digits      = regexp.MustCompile(`^[0-9]+$`)
-	adjustments = regexp.MustCompile(`^[+-]?[0-9]+$`)
+	digits      = lazy.Pattern(`^[0-9]+$`)
+	adjustments = lazy.Pattern(`^[+-]?[0-9]+$`)
 )
 
 func (s *Sim) renderingControl(action, body string) (int, string) {
@@ -435,6 +471,15 @@ func (s *Sim) renderingControl(action, body string) (int, string) {
 
 // fetchVideo is what a TV does with a video it's told to play: fetch it (its first bytes here).
 func (s *Sim) fetchVideo(ctx context.Context, link string) int {
+	s.mu.Lock()
+	sound, whole := s.listening, s.videosEnd
+	s.mu.Unlock()
+	switch {
+	case sound != nil && sound.uri == link:
+		return s.fetchSound(ctx, sound)
+	case whole:
+		return -1
+	}
 	wait := 20 * time.Second
 	if s.opts.DLNAStreamReads {
 		wait = time.Minute
@@ -470,10 +515,12 @@ func (s *Sim) fetchVideo(ctx context.Context, link string) int {
 			return 0
 		}
 	} else {
-		count, err = io.CopyN(io.Discard, resp.Body, 65536)
-		if err != nil && err != io.EOF {
+		var head []byte
+		if head, err = io.ReadAll(io.LimitReader(resp.Body, 65536)); err != nil {
 			return 0
 		}
+		count = int64(len(head))
+		s.player.Starts(link, head)
 	}
 	if s.opts.Demo != nil && resp.StatusCode >= 200 && resp.StatusCode < 300 {
 		s.demoBytes.Add(count)

@@ -21,7 +21,7 @@ func TestVolumePolicyLGLaterMuteThroughAliasWins(t *testing.T) {
 	direct := h.with("LGTV_HOST=" + alias)
 	// Pair the second spelling first, so neither request's ordering
 	// is delayed by a pairing prompt.
-	direct.Beam("vol").Want(0, "volume:  12 \n", prompt)
+	direct.Beam("vol").Want(0, "12\n", prompt)
 	h.sim.Set(to{"volume": 12, "muted": true})
 	unlock := h.lock()
 	defer unlock()
@@ -44,7 +44,7 @@ func TestVolumePolicyLGNoRulesRetainsOriginalMuteOrdering(t *testing.T) {
 	bytes := netip.MustParseAddr(h.host).As4()
 	alias := fmt.Sprint(binary.BigEndian.Uint32(bytes[:]))
 	direct := h.with("LGTV_HOST=" + alias)
-	direct.Beam("vol").Want(0, "volume:  12 \n", prompt)
+	direct.Beam("vol").Want(0, "12\n", prompt)
 	direct.Beam("mute").Want(0, "", "")
 	h.wantMuted(true)
 	for _, suffix := range []string{".want", ".lock"} {

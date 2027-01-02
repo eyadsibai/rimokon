@@ -20,6 +20,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
@@ -54,6 +55,7 @@ type fixture struct {
 	port         int
 	metaMu       sync.Mutex
 	lastMetadata string
+	onSOAP       atomic.Pointer[func(action string)] // called once a TV has done an action, before it answers
 }
 
 type tvConfig struct{ name, kind, host string }
@@ -92,6 +94,9 @@ func newFixture(t *testing.T, names ...string) *fixture {
 				f.metaMu.Lock()
 				f.lastMetadata = html.UnescapeString(simkit.Arg(body, "CurrentURIMetaData"))
 				f.metaMu.Unlock()
+			}
+			if hook := f.onSOAP.Load(); hook != nil {
+				(*hook)(action)
 			}
 		}})
 		must(t, err)
@@ -281,6 +286,12 @@ func (f *fixture) ok(args ...string) { f.t.Helper(); f.cast(args...).Did("", "")
 func (f *fixture) fails(err string, args ...string) {
 	f.t.Helper()
 	f.cast(args...).Want(1, "", "cast: "+err+"\n")
+}
+
+// mistaken is a command that is itself the mistake, which has an exit code of its own.
+func (f *fixture) mistaken(err string, args ...string) {
+	f.t.Helper()
+	f.cast(args...).Want(2, "", "cast: "+err+"\n")
 }
 
 func (f *fixture) status() object {

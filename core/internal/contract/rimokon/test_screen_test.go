@@ -5,8 +5,6 @@ package rimokon
 import (
 	"context"
 	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -25,7 +23,7 @@ import (
 func screenHome(t *testing.T, load ...lg.Load) (*contract.Home, *lg.Sim) {
 	t.Helper()
 	h := contract.New(t)
-	options := lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true}
+	options := lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, Saver: 2 * time.Second}
 	for _, l := range load {
 		options.LoadTransition = l
 	}
@@ -48,7 +46,7 @@ printf 'simulated pattern' > "$path"`)
 
 func waitScreen(t *testing.T, h *contract.Home, p *contract.Process, want string) {
 	t.Helper()
-	h.Within(30*time.Second, want, func() bool {
+	h.Within(time.Minute, want, func() bool {
 		return p.Ended() || strings.Contains(p.Out(), want)
 	})
 	if p.Ended() || !strings.Contains(p.Out(), want) {
@@ -79,9 +77,9 @@ func TestScreenCheckLetsUserStepAndRestores(t *testing.T) {
 	if !strings.Contains(p.Out(), "doesn't diagnose") {
 		t.Errorf("diagnostic limitation not explained: %q", p.Out())
 	}
-	h.Within(15*time.Second, "static pattern fetched and paused", func() bool {
+	h.Within(15*time.Second, "static pattern fetched and playing", func() bool {
 		st := tv.State().DLNA
-		return st.State == "PAUSED_PLAYBACK" && len(st.Fetches) > 0
+		return st.State == "PLAYING" && len(st.Fetches) > 0
 	})
 	first := tv.State().DLNA.URI
 	lock, err := os.OpenFile(h.Path("run/cast/service.lock"), os.O_RDWR, 0o600)
@@ -94,12 +92,12 @@ func TestScreenCheckLetsUserStepAndRestores(t *testing.T) {
 	waitScreen(t, h, p, "Grey 50%")
 	h.Within(15*time.Second, "new grey pattern fetched", func() bool {
 		st := tv.State().DLNA
-		return st.URI != first && st.State == "PAUSED_PLAYBACK" && len(st.Fetches) >= 2
+		return st.URI != first && st.State == "PLAYING" && len(st.Fetches) >= 2
 	})
 	p.Write("prev\n")
 	h.Within(15*time.Second, "white shown again", func() bool {
 		st := tv.State().DLNA
-		return st.State == "PAUSED_PLAYBACK" && strings.Contains(st.URI, "white.mp4") && len(st.Fetches) >= 3
+		return st.State == "PLAYING" && strings.Contains(st.URI, "white.mp4") && len(st.Fetches) >= 3
 	})
 	p.Write("stop\n")
 	p.CloseInput()
@@ -227,7 +225,7 @@ printf 'simulated pattern' > "$path"`)
 	if !strings.Contains(p.Out(), "previous app or input isn't known") {
 		t.Errorf("unsupported restore wasn't explained: %s", p.Out())
 	}
-	// Prev wraps to the last, moving pattern. It should keep playing, not
+	// Prev wraps to the last, moving pattern. Both should keep playing, not
 	// receive a pause. EOF ends the foreground session as well as stop.
 	p.Write("prev\n")
 	waitScreen(t, h, p, "Moving gradient")
@@ -250,7 +248,7 @@ printf 'simulated pattern' > "$path"`)
 			media = append(media, m.Type)
 		}
 	}
-	if !slices.Equal(media, []string{"LOAD", "PAUSE", "LOAD", "STOP"}) {
+	if !slices.Equal(media, []string{"LOAD", "LOAD", "STOP"}) {
 		t.Errorf("cast effects: %v", media)
 	}
 	if len(state.Loads) != 2 || !strings.HasSuffix(state.Loads[0].Media.ContentID, "white.mp4") ||
@@ -349,16 +347,7 @@ func TestScreenCheckDoesNotStopReplacementDLNA(t *testing.T) {
 
 	// A different sender starts a new movie on the same simulator and the
 	// user moves to another foreground app. The check no longer owns either.
-	file := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("another sender's video"))
-	}))
-	defer file.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	player, err := dlna.FindPlayer(ctx, tv.Host(), 0)
-	must(t, err)
-	must(t, player.Load(ctx, dlna.Video{Title: "other", URL: file.URL + "/other.mp4", MIME: "video/mp4", Seekable: true}))
-	must(t, player.Play(ctx, time.Second))
+	contract.PlaysTheirs(t, tv.Host())
 	must(t, tv.Set(map[string]any{"app": "youtube.leanback.v4"}))
 	p.Write("stop\n")
 	p.CloseInput()

@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,11 +12,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -28,13 +32,14 @@ type tool struct {
 	limit  time.Duration
 }
 
-// limits are how long each tool's command may take.
+// limits are how many seconds each tool's command may take. A video's has more than it takes at most, so that
+// it gives up first, and says why. A scene may have one among its lines.
 var limits = map[string]time.Duration{"status": 30, "list_tvs": 15, "list_speakers": 15, "power_on": 60,
-	"power_off": 60, "volume": 30, "open_app": 30, "press_key": 30, "type_text": 30, "alert": 60, "run_scene": 180, "cast": 90,
-	"cast_control": 30, "youtube_search": 45, "youtube_play": 60}
+	"power_off": 60, "volume": 30, "open_app": device.AppLaunchWait / time.Second, "press_key": 30, "type_text": 30, "alert": 60,
+	"run_scene": 120 + youtube.Most/time.Second, "cast": 90, "cast_control": 30, "youtube_search": 45, "youtube_play": youtube.Most/time.Second + 20}
 
-var tools = func() map[string]*tool {
-	list, err := py.Load(words.Tools)
+var tools = sync.OnceValue(func() map[string]*tool {
+	list, err := py.Load(words().Tools)
 	if err != nil {
 		panic(err)
 	}
@@ -44,7 +49,7 @@ var tools = func() map[string]*tool {
 		all[name] = &tool{name, py.AsObject(py.AsObject(v).Get("inputSchema")), limits[name] * time.Second}
 	}
 	return all
-}()
+})
 
 // ---------- the arguments ----------
 
@@ -184,7 +189,7 @@ func isLink(s, start string) bool {
 	return len(s) > len(start) && strings.ToLower(s[:len(start)]) == start && !strings.ContainsFunc(s, py.IsSpace)
 }
 
-var youtubeHost = regexp.MustCompile(`(?i)^https://([a-z]+\.)?(youtube\.com|youtu\.be)/`)
+var youtubeHost = lazy.Pattern(`(?i)^https://([a-z]+\.)?(youtube\.com|youtu\.be)/`)
 
 func youtubeVideo(v string) (string, error) {
 	if youtube.IsID(v) {
@@ -210,12 +215,12 @@ type Beam struct {
 }
 
 // answer runs beam for one of a call's questions: its exit code, what it printed and what went
-// wrong; done is false when it was stopped or ran out of time.
-func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, input string) (r command.Result, done bool) {
+// wrong; done is false when it was stopped or ran out of time. said, if given, gets each line as it's printed.
+func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, input string, said func(string)) (r command.Result, done bool) {
 	timed, stop := context.WithTimeout(ctx, limit)
 	defer stop()
 	path := b.Path()
-	r, err := command.Run(timed, append([]string{path}, args...), b.Env, input)
+	r, err := command.Follow(timed, append([]string{path}, args...), b.Env, input, said)
 	switch {
 	case err == nil:
 		return r, true
@@ -230,6 +235,11 @@ func (b Beam) answer(ctx context.Context, limit time.Duration, args []string, in
 // do runs one of a tool's commands, on the TV tv or else the one beam mcp is pinned to. input (a
 // link, a path, a search, text) goes on its stdin: any program here can read a command line.
 func (b Beam) do(ctx context.Context, limit time.Duration, tv, input string, args ...string) outcome {
+	return b.follow(ctx, limit, tv, input, nil, args...)
+}
+
+// follow is do for a command that says something before it ends: said gets each line.
+func (b Beam) follow(ctx context.Context, limit time.Duration, tv, input string, said func(string), args ...string) outcome {
 	what := "rimokon " + strings.Join(args[:min(2, len(args))], " ")
 	var pin []string
 	if tv == "" {
@@ -241,13 +251,13 @@ func (b Beam) do(ctx context.Context, limit time.Duration, tv, input string, arg
 	if b.Speaker != "" {
 		pin = append(pin, "-s", b.Speaker)
 	}
-	r, done := b.answer(ctx, limit, append(pin, args...), input)
+	r, done := b.answer(ctx, limit, append(pin, args...), input, said)
 	out, errs := py.Strip(r.Out), py.Strip(r.Err)
 	switch {
 	case !done:
 		return outcome{what + ": " + errs, true}
 	case r.Code == 0 && out == "":
-		return outcome{"done", false}
+		return outcome{cmp.Or(clip(warning(errs)), "done"), false}
 	case r.Code == 0:
 		return outcome{clip(out), false}
 	}
@@ -260,6 +270,56 @@ func (b Beam) do(ctx context.Context, limit time.Duration, tv, input string, arg
 		why = fmt.Sprintf("exit status %d", r.Code)
 	}
 	return outcome{clip(what + " failed: " + why), true}
+}
+
+// warning is what a command that did its work warned of, "" for nothing. An agent can't see the TV: text that was
+// typed with no keyboard open is "done" for it too, unless it's told (#176).
+func warning(errs string) string {
+	_, of, warned := strings.Cut(errs, ": warning: ")
+	if !warned {
+		return ""
+	}
+	return "warning: " + of
+}
+
+// What youtube_play and run_scene answer while a video waits for somebody at the TV.
+const (
+	whoWatches = "The TV's YouTube app may be asking who's watching. Ask the user to look at the TV, and to choose an account there " +
+		"if it asks. Don't press keys to choose one. The video starts by itself after that"
+	goesOn     = ". Rimokon goes on trying for about a minute, so don't "
+	videoWaits = "The video doesn't play yet. " + whoWatches + goesOn + "send the video again."
+	sceneWaits = "The scene hasn't ended: its video doesn't play yet. " + whoWatches + ", and the rest of the scene follows" +
+		goesOn + "run the scene again."
+)
+
+// playVideo runs a command that plays a video, or a scene, which may have one. It answers once that has ended, or
+// with waiting while the video waits for an account (#152). Only the people at the TV can choose that one, and a
+// call has one answer: at the end it would be too late to ask them. The command goes on then, for as long as it
+// would have.
+func (b Beam) playVideo(ctx context.Context, limit time.Duration, tv, input, waiting string, args ...string) outcome {
+	on, stop := context.WithCancel(context.WithoutCancel(ctx))
+	waits, ended := make(chan struct{}), make(chan outcome, 1)
+	tell := sync.OnceFunc(func() { close(waits) })
+	go func() {
+		defer stop()
+		ended <- b.follow(on, limit, tv, input, func(line string) {
+			if youtube.WaitsFor(line) == youtube.ForAccount {
+				tell()
+			}
+		}, args...)
+	}()
+	select {
+	case <-waits:
+		return outcome{waiting, false}
+	case <-ctx.Done(): // called off
+		stop()
+		return <-ended
+	case o := <-ended:
+		if !o.failed { // it plays: what it waited for is over
+			o.text = cmp.Or(py.Strip(youtube.WithoutWaits(o.text)), "done")
+		}
+		return o
+	}
 }
 
 func clip(s string) string {
@@ -279,7 +339,7 @@ func tail(s string, n int) string {
 // mcp is pinned to: should that one be gone, a call that names one that's there still works.
 
 func (b Beam) tvs(ctx context.Context) (names []string, ok bool) {
-	r, done := b.answer(ctx, 15*time.Second, []string{"tvs", "--json"}, "")
+	r, done := b.answer(ctx, 15*time.Second, []string{"tvs", "--json"}, "", nil)
 	if !done || r.Code != 0 {
 		return nil, false
 	}
@@ -299,7 +359,7 @@ func (b Beam) tvs(ctx context.Context) (names []string, ok bool) {
 }
 
 func (b Beam) scenes(ctx context.Context) []string {
-	if r, done := b.answer(ctx, 15*time.Second, []string{"scenes"}, ""); done && r.Code == 0 {
+	if r, done := b.answer(ctx, 15*time.Second, []string{"scenes"}, "", nil); done && r.Code == 0 {
 		return py.Fields(r.Out)
 	}
 	return nil
@@ -411,7 +471,7 @@ func (b Beam) call(ctx context.Context, t *tool, args *py.Object) (outcome, erro
 		if b.IsCommand(scene) || !slices.Contains(scenes, scene) {
 			return outcome{}, fmt.Errorf("no scene called %s; the scenes are: %s", py.Repr(scene), list(scenes, "none"))
 		}
-		return run(scene)
+		return b.playVideo(ctx, t.limit, tv, "", sceneWaits, scene), nil
 	case "cast":
 		source, err := castSource(str("source"))
 		return give(source, err, "cast", "--stdin")
@@ -433,7 +493,10 @@ func (b Beam) call(ctx context.Context, t *tool, args *py.Object) (outcome, erro
 		return outcome{videos(o.text, most), false}, nil
 	case "youtube_play":
 		video, err := youtubeVideo(str("video"))
-		return give(video, err, "tv", "youtube", "--stdin")
+		if err != nil {
+			return outcome{}, err
+		}
+		return b.playVideo(ctx, t.limit, tv, video+"\n", videoWaits, "tv", "youtube", "--stdin"), nil
 	}
 	panic("no such tool")
 }

@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/cli"
 	"github.com/eyadsibai/rimokon/core/internal/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
 )
@@ -100,6 +101,7 @@ func main() {
 	}
 	naming.Start(toolName(os.Args[0]), os.Args[1:], os.Stderr) // first: it settles the variables
 	if exe, err := os.Executable(); err == nil {
+		ownfile.Use(exe)
 		if me := self(exe); len(me) > 0 {
 			sleeptimer.Self, caster.Self = me, me[0]
 		}

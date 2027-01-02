@@ -587,9 +587,6 @@ func (target AudioTarget) changeVolume(ctx context.Context, change VolumeChange,
 		if points == 0 {
 			if change.Step != 0 || to > level {
 				if raise != nil && level < cap {
-					if level+firstPressRoom > cap {
-						return firstPressRefusal(cap, level)
-					}
 					return raise(ctx)
 				}
 				return volumePolicyError(fmt.Sprintf("volume limit is %d right now; this output has no safely bounded volume increase", cap))

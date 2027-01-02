@@ -3,7 +3,6 @@
 package chromecast
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -145,7 +144,7 @@ func TestPower_On(t *testing.T) {
 	}
 	h.sim.Set(map[string]any{"refuse": true})
 	host := h.sim.Host()
-	err := unreachable(host) + fmt.Sprintf("beam: the Chromecast at %s doesn't answer; is its TV on?\n", host)
+	err := unreachable(host) + "beam: this kind of TV can't be turned on over the network; use its own remote\n"
 	for _, args := range [][]string{{"on"}, {"tv", "on"}} {
 		h.Beam(args...).Want(1, "", err)
 	}
@@ -154,10 +153,10 @@ func TestPower_On(t *testing.T) {
 func TestPower_Off(t *testing.T) {
 	h := newCast(t)
 	for _, args := range [][]string{{"off"}, {"tv", "off"}} {
-		h.Beam(args...).Want(1, "", cant("off"))
+		h.Beam(args...).Want(2, "", cant("turn off"))
 	}
 	h.wantNoMessages()
 	for _, args := range [][]string{{"off", "--in", "5m"}, {"tv", "off", "--in", "5m"}, {"off", "--in=1h"}} {
-		h.Beam(args...).Want(1, "", "beam: kitchen is a Google Cast device, which rimokon can't turn off\n")
+		h.Beam(args...).Want(2, "", cant("turn off"))
 	}
 }

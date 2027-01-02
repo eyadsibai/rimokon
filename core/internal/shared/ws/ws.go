@@ -17,13 +17,13 @@ import (
 	"net"
 	"net/http"
 	"net/url"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -61,7 +61,7 @@ func (e HandshakeError) Status() string {
 }
 
 // statusRe is an HTTP status code.
-var statusRe = regexp.MustCompile(`^[1-5][0-9][0-9]$`)
+var statusRe = lazy.Pattern(`^[1-5][0-9][0-9]$`)
 
 // maxMessage is the most a message (or a frame) may be: far more than a TV sends.
 const maxMessage = 256 << 20
@@ -94,6 +94,13 @@ func Dial(ctx context.Context, rawURL string) (*Conn, error) { return DialTLS(ct
 // a token (Samsung's ?token=, a TV's socket path).
 var ErrBadURL = errors.New("not a URL a WebSocket can open")
 
+// ErrUnfinished is a dial whose ctx ended after the device had taken the connection. The error is ctx's as well.
+var ErrUnfinished = errors.New("the WebSocket's handshake wasn't done in time")
+
+type unfinished struct{ error } // ctx's
+
+func (e unfinished) Unwrap() []error { return []error{e.error, ErrUnfinished} }
+
 // DialTLS is Dial with wss's TLS settings: cfg, or TLSConfig's when it's nil.
 func DialTLS(ctx context.Context, rawURL string, cfg *tls.Config) (*Conn, error) {
 	u, err := url.Parse(rawURL)
@@ -106,6 +113,12 @@ func DialTLS(ctx context.Context, rawURL string, cfg *tls.Config) (*Conn, error)
 // DialURL is DialTLS with the URL already built, so it isn't parsed again (and a host
 // url.Parse would refuse, an IPv6 zone, still dials).
 func DialURL(ctx context.Context, u *url.URL, cfg *tls.Config) (*Conn, error) {
+	return DialChecked(ctx, u, cfg, nil)
+}
+
+// DialChecked is DialURL for a URL that only one device may see. Once the connection is there, check is told
+// who is at its other end, whatever name led to it, and u goes out only when check has no objection.
+func DialChecked(ctx context.Context, u *url.URL, cfg *tls.Config, check func(peer net.Addr) error) (*Conn, error) {
 	host, port := u.Hostname(), u.Port()
 	if port == "" {
 		port = map[string]string{"ws": "80", "wss": "443"}[u.Scheme]
@@ -122,7 +135,7 @@ func DialURL(ctx context.Context, u *url.URL, cfg *tls.Config) (*Conn, error) {
 	fail := func(err error) (*Conn, error) {
 		raw.Close()
 		if ctx.Err() != nil && IsTimeout(err) {
-			return nil, ctx.Err()
+			return nil, unfinished{ctx.Err()}
 		}
 		return nil, err
 	}
@@ -135,6 +148,11 @@ func DialURL(ctx context.Context, u *url.URL, cfg *tls.Config) (*Conn, error) {
 			return fail(err)
 		}
 		conn = tc
+	}
+	if check != nil {
+		if err := check(raw.RemoteAddr()); err != nil {
+			return fail(err)
+		}
 	}
 	keyBytes := make([]byte, 16)
 	rand.Read(keyBytes)
@@ -257,6 +275,12 @@ func (e CloseError) Error() string {
 // for a proper close, a CloseError for another close code, and the read's error when the
 // connection just went.
 func (c *Conn) Recv() (string, error) { return c.recv(nil) }
+
+// RecvPongs is Recv, telling pong the payload of each Pong that comes meanwhile (Ping).
+func (c *Conn) RecvPongs(pong func(payload []byte)) (string, error) { return c.recv(pong) }
+
+// Ping asks the other end for a Pong with this payload, 125 bytes at most.
+func (c *Conn) Ping(payload []byte) error { return c.writeFrame(opPing, payload) }
 
 // recv is Recv with an optional notification of Pong payloads for a keepalive reader.
 func (c *Conn) recv(pong func([]byte)) (string, error) {

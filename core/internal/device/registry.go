@@ -3,13 +3,13 @@ package device
 import (
 	"fmt"
 	"os"
-	"regexp"
 	"slices"
 	"sort"
 	"sync"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/shows"
 )
@@ -89,8 +89,6 @@ type Kind struct {
 	Searched bool
 	// WakeOnLAN is a TV that's woken by its MAC address (its driver is a Waker).
 	WakeOnLAN bool
-	// DirectedWake first asks the TV over its existing control channel, before any LAN fallback.
-	DirectedWake bool
 	// Activities covers app, input and audio readback in the reversible scene runner.
 	Activities bool
 
@@ -130,14 +128,25 @@ type Kind struct {
 
 	// What it can do. Its driver, or the session, has the interface named, or doesn't refuse the call.
 	Remote           bool                   // its keys (Session.Key): it's more than something to cast to
-	MediaKeys        bool                   // MediaKeys
+	MediaKeys        bool                   // MediaKeys: play and pause
+	Stops            bool                   // MediaKeys: stop too
+	Winds            bool                   // MediaKeys: ff and rew too
+	Skips            bool                   // MediaKeys: next and prev too
 	TitleLink        func(shows.Title) bool // A saved title this TV can ask the app to open, besides YouTube.
 	OpensApps        bool                   // Session.Launch
-	AppID            *regexp.Regexp         // what the ID of an app there looks like, for OpensApps: anything else isn't one
+	AppID            *lazy.Regexp           // what the ID of an app there looks like, for OpensApps: anything else isn't one
 	ListsApps        bool                   // Session.Apps: it's asked which apps it has, not taken to have those Rimokon knows
+	ClosesApps       bool                   // Session.Quit, or AppCloser
 	SaysApp          bool                   // Session.Foreground
+	Seeks            bool                   // Seeker: what plays in its own apps
+	OpensLinks       bool                   // Opener
 	TypesText        bool                   // TextTyper or Typer
+	GridTypes        bool                   // GridTyper
+	Listens          bool                   // Talker: some TVs of the kind do
+	Screenshots      bool                   // Screenshotter
+	Blanks           bool                   // Blanker
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
+	PipePlays        bool                   // that pipe says what YouTube plays there, which Status can't
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
 	Messages         bool                   // Notifier
@@ -145,9 +154,15 @@ type Kind struct {
 	DevMode          bool                   // DevModer
 	NetworkDebugging bool                   // Android's, which its adb field turns on
 
+	// Commands are the words of rimokon tv that are this kind's own, which its driver does (OwnCommander).
+	Commands []string
+
 	// NoLevel is a TV that only takes steps, up and down, and says a level only when a soundbar or a
 	// receiver has the sound (HDMI-CEC), or never does (Roku).
 	NoLevel bool
+
+	// InputNumbers is a TV whose inputs are numbers alone, HDMI 1 and on: it can't say which it has (Session.Inputs).
+	InputNumbers bool
 
 	// Cast is how it's sent a video.
 	Cast CastBy
@@ -193,6 +208,18 @@ func Paired(kind, tv string) (is, known bool) {
 		}
 	}
 	return len(files) > 0, len(files) > 0
+}
+
+// Refused says whether the TV at host, called tv in the settings, said no to the key saved for it the last
+// time it was shown, or asked again whether to pair: what was noted then, as the TV isn't asked.
+func Refused(kind, tv, host string) bool {
+	about := About(kind)
+	if about.Key == "" {
+		return false
+	}
+	file := pair.Path(kind, tv, about.Key)
+	key, ok := pair.Load(file)
+	return ok && key != "" && pair.NotPaired(file, key, host)
 }
 
 var tvs = newRegistry[Kind]("drivers")

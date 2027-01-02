@@ -136,18 +136,28 @@ func (b *beam) endedBy(sig syscall.Signal, code int) int {
 // runScreen is screen for what internal/screen does, with dir its runtime folder: its exit
 // code, and the signal that ended it, if one did. pairing is an on to pair the TV.
 func (b *beam) runScreen(ctx context.Context, args []string, dir string, tv *config.Dict, setting func(string) string, pairing bool) (int, syscall.Signal) {
-	s := &screen.Screen{
-		Hypr: &screen.Hyprctl{}, Units: screen.Systemd{}, Sun: screen.SunshineUnit{}, Sound: screen.Pactl{},
-		TV: b.screenTV(tv), Web: screen.OpenPage,
-		InTheWay: func(ctx context.Context) (why []string) {
-			for _, c := range doctor.ScreenReach(ctx, tv) {
-				if c.Status == doctor.Fail {
-					why = append(why, c.Detail+"  → "+c.Fix)
-				}
+	s := newScreen(dir, setting)
+	s.TV, s.Web, s.Pairing, s.Out, s.Err = b.screenTV(tv), screen.OpenPage, pairing, b.stdout, b.stderr
+	s.InTheWay = func(ctx context.Context) (why []string) {
+		for _, c := range doctor.ScreenReach(ctx, tv) {
+			if c.Status == doctor.Fail {
+				why = append(why, c.Detail+"  → "+c.Fix)
 			}
-			return why
-		},
-		Pairing: pairing,
+		}
+		return why
+	}
+	s.Pace, _ = strconv.ParseFloat(os.Getenv("BEAM_TEST_SCREEN_PACE"), 64) // the tests' waits are shorter
+	ctx, caught := untilAnySignal(ctx, s.Nudged)
+	code := s.Run(ctx, args)
+	b.logErr = s.Reason
+	return code, caught()
+}
+
+// newScreen is this computer's screen, with its settings as setting has them and dir its
+// runtime folder: all that looking at it takes.
+func newScreen(dir string, setting func(string) string) *screen.Screen {
+	return &screen.Screen{
+		Hypr: &screen.Hyprctl{}, Units: screen.Systemd{}, Sun: screen.SunshineUnit{}, Sound: screen.Pactl{},
 		Defaults: screen.Options{
 			Mode:   or(setting("TV_SCREEN_MODE"), "3840x2160@60"),
 			Pos:    or(setting("TV_SCREEN_POS"), "auto-right"),
@@ -155,13 +165,8 @@ func (b *beam) runScreen(ctx context.Context, args []string, dir string, tv *con
 			Audio:  or(setting("TV_SCREEN_AUDIO"), "tv"),
 			Layout: or(setting("TV_SCREEN_LAYOUT"), "extend"),
 		},
-		ConfDir: filepath.Dir(config.ConfigDir()), Runtime: dir, Out: b.stdout, Err: b.stderr,
+		ConfDir: filepath.Dir(config.ConfigDir()), Runtime: dir, Out: io.Discard, Err: io.Discard,
 	}
-	s.Pace, _ = strconv.ParseFloat(os.Getenv("BEAM_TEST_SCREEN_PACE"), 64) // the tests' waits are shorter
-	ctx, caught := untilAnySignal(ctx, s.Nudged)
-	code := s.Run(ctx, args)
-	b.logErr = s.Reason
-	return code, caught()
 }
 
 // guided says whether it's the guided setup, or pairing from the terminal (and not Sunshine's

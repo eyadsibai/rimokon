@@ -8,9 +8,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 )
 
@@ -21,10 +23,63 @@ const (
 	computerSoundTitle = "This computer's sound"
 )
 
-// asMP3 converts only the sound of these.
-func asMP3(inputs ...string) *Conversion {
-	return &Conversion{Inputs: inputs, Music: true, Audio: []string{"-c:a", "libmp3lame", "-b:a", "320k", "-ar", "48000", "-ac", "2"}}
+// sound converts only the sound of these, length seconds of it (0: not known): to MP3, or to WAV for an LG.
+func (t Target) sound(length float64, inputs ...string) *Conversion {
+	c := &Conversion{Inputs: inputs, Music: true, length: length, Audio: []string{"-c:a", "libmp3lame", "-b:a", "320k", "-ar", "48000", "-ac", "2"}}
+	if t.WAV {
+		c = c.asWAV()
+	}
+	return c
 }
+
+// asWAV is the same sound for an LG. The real one lists MP3, AAC and FLAC, but plays none of them as a
+// stream, which has no length: it reads it all, and answers Play with 501. WAV it plays.
+func (c *Conversion) asWAV() *Conversion {
+	w := *c
+	w.WAV, w.Audio = true, []string{"-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"}
+	return &w
+}
+
+var wavTypes = []string{"audio/wav", "audio/x-wav", "audio/wave"}
+
+// listable is the music that goes as it is to a DLNA TV that lists its type: its extension, container and
+// codec have to agree, as its type says no more than the container. The real LG listed all of these, and
+// played and jumped in each. Opus it took for Vorbis, and never started.
+var listable = []struct {
+	ext, format string
+	codecs      []string
+	types       []string // what TVs call it
+}{
+	{".flac", "flac", []string{"flac"}, []string{"audio/flac", "audio/x-flac"}},
+	{".wav", "wav", []string{"pcm_s16le", "pcm_s24le"}, wavTypes},
+	{".ogg", "ogg", []string{"vorbis"}, []string{"audio/ogg", "audio/x-ogg", "application/ogg"}},
+	{".oga", "ogg", []string{"vorbis"}, []string{"audio/ogg", "audio/x-ogg", "application/ogg"}},
+	{".aac", "aac", []string{"aac"}, []string{"audio/aac", "audio/x-aac", "audio/vnd.dlna.adts"}},
+	{".wma", "asf", []string{"wmav2"}, []string{"audio/x-ms-wma", "audio/wma"}},
+}
+
+// listedAs is the type that a TV lists this music file under, by the types it plays; "" when it lists
+// none, or the file isn't one to send as it is.
+func (i Info) listedAs(path string, plays []string) string {
+	_, ext := py.Splitext(path)
+	for _, m := range listable {
+		if m.ext != py.Lower(ext) || m.format != i.Format || !slices.Contains(m.codecs, i.first("audio").Codec) {
+			continue
+		}
+		for _, kind := range m.types {
+			if slices.Contains(plays, kind) {
+				return kind
+			}
+		}
+		if slices.Contains(plays, "*") || slices.Contains(plays, "audio/*") {
+			return m.types[0]
+		}
+	}
+	return ""
+}
+
+// mayBeListed is whether a TV could list it: only the TV can tell.
+func (i Info) mayBeListed(path string) bool { return i.listedAs(path, []string{"*"}) != "" }
 
 // ResolveSound is ResolveLink for the sound alone.
 func ResolveSound(ctx context.Context, url string) (*Link, error) {
@@ -80,12 +135,12 @@ func soundTaker(ctx context.Context) (string, error) {
 
 // computer is what this computer plays, from the monitor of whichever output it uses. Only ffmpeg has
 // it, on its way to the TV.
-func (p *preparer) computer(ctx context.Context) (*prepared, error) {
+func (p *preparer) computer(ctx context.Context, target Target) (*prepared, error) {
 	ffmpeg, err := soundTaker(ctx)
 	if err != nil {
 		return nil, err
 	}
-	c := asMP3("@DEFAULT_MONITOR@")
+	c := target.sound(0, "@DEFAULT_MONITOR@")
 	c.Program, c.From, c.Live = ffmpeg, []string{"-f", "pulse", "-name", "Rimokon"}, true
 	return &prepared{convert: c}, nil
 }

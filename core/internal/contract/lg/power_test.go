@@ -32,7 +32,7 @@ func TestPower_OffWhenItsOff(t *testing.T) {
 func TestPower_OffRefused(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"errors": to{"ssap://system/turnOff": "401 insufficient permissions"}})
-	h.Beam("off").Want(1, "", "lgtv: off failed: 401 insufficient permissions\n")
+	h.Beam("off").Want(1, "", "beam: off failed: 401 insufficient permissions\n")
 	h.wantPower("Active")
 }
 
@@ -46,7 +46,7 @@ func TestPower_OnWithoutASavedMAC(t *testing.T) {
 func TestPower_OnForATVGivenByLgtvHost(t *testing.T) {
 	h := newTV(t)
 	h.withMAC()
-	h.with("LGTV_HOST="+nowhere).Beam("on").Want(1, "", "lgtv: Wake-on-LAN needs the MAC address of the TV at "+nowhere+
+	h.with("LGTV_HOST="+nowhere).Beam("on").Want(1, "", "beam: Wake-on-LAN needs the MAC address of the TV at "+nowhere+
 		", which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
 }
 

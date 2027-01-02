@@ -14,13 +14,18 @@ import (
 // Wait; letters mustn't be lost to a network that's gone for a moment.
 const TextWait = 10 * time.Second
 
+// SoundWait is how long what's said to a TV may stay unacknowledged. Unlike a key it does no harm
+// when it's a little late, but whoever talks to a TV that's gone should soon be told.
+const SoundWait = 3 * time.Second
+
 // poll is how often a Link asks whether what it sent has been acknowledged.
 const poll = 5 * time.Millisecond
 
 // Link is a connection to a TV, for what a remote sends on it once it's handed to the network: that
 // keeps a key it can't deliver, and delivers it whenever it can (#760). So the connection ends once a
 // key has gone unacknowledged for Wait, or text for TextWait, and the two aren't on their way
-// together, or the one's limit would be the other's. What a single command sends isn't limited.
+// together, or the one's limit would be the other's. What a single command sends isn't limited,
+// but for sound.
 type Link struct {
 	conn net.Conn
 
@@ -37,6 +42,7 @@ const (
 	nothing kind = iota
 	aKey
 	text
+	sound
 )
 
 // NewLink is conn's. Whoever reads conn calls End when that ends. A nil Link limits nothing.
@@ -44,7 +50,7 @@ func NewLink(conn net.Conn) *Link { return &Link{conn: conn} }
 
 // Send does write, which sends what ctx is for on this connection: a key (ctx has a Press), or what
 // must not be lost, text say (it has only Presses). It waits first for what's on its way of the other
-// kind, and doesn't write a key that's too late by then (Go).
+// kind, and doesn't write a key that's too late by then (Go), nor anything once the connection has ended: ErrLost.
 func (l *Link) Send(ctx context.Context, write func() error) error {
 	if l == nil || ctx.Value(pressesKey{}) == nil { // (a single command's)
 		if err := Go(ctx); err != nil {
@@ -62,20 +68,32 @@ func (l *Link) Send(ctx context.Context, write func() error) error {
 // Release always attempts key-up, even after the start's deadline or a
 // cancellation. Give the network the same limit as a new key. Otherwise a
 // lost release after an acknowledged start can leave the pipe open forever.
-func (l *Link) Release(write func() error) error {
+func (l *Link) Release(write func() error) error { return l.tracked(aKey, Wait, write) }
+
+// Sound does write, which sends sound, on a connection that's only for that.
+func (l *Link) Sound(write func() error) error { return l.tracked(sound, SoundWait, write) }
+
+func (l *Link) tracked(what kind, limit time.Duration, write func() error) error {
 	if l != nil {
 		l.mu.Lock()
-		l.track(aKey, Wait)
+		l.track(what, limit)
 		l.mu.Unlock()
 		defer l.wrote()
 	}
 	return write()
 }
 
+// Ask does write, which asks the TV whether it's there before a key goes: with a key's limit, so that
+// a connection whose network is gone ends here too.
+func (l *Link) Ask(write func() error) error { return l.Release(write) }
+
 // track starts watching a write with mu held. A release can follow an
 // uncertain write while its caller is still inside Send.
 func (l *Link) track(what kind, limit time.Duration) {
 	l.writing++
+	if l.ended { // (a write to it can still succeed)
+		l.lost = what
+	}
 	if l.onItsWay == nothing && !l.ended && netdial.AnsweredWithin(l.conn, limit) == nil {
 		l.onItsWay = what
 		go l.settle()
@@ -95,6 +113,10 @@ func (l *Link) begin(ctx context.Context) error {
 		what, limit = aKey, k.of.wait
 	}
 	return l.wait(ctx, what, func() error {
+		if l.ended || netdial.HungUp(l.conn) { // whoever sends this doesn't know yet
+			l.lost = what
+			return ErrLost
+		}
 		if err := Go(ctx); err != nil {
 			return err
 		}
@@ -115,6 +137,37 @@ func Once(ctx context.Context, conn net.Conn) error {
 	}
 	netdial.AnsweredWithin(conn, k.of.wait) // one that can't be limited is used all the same
 	return nil
+}
+
+// Give is Once for a program of ours that has the connection: give hands it the key of ctx's press, and
+// returns when it's done with that. One that isn't in time, or when ctx ends, would do it whenever it goes
+// on: stop has to end it by the end of its own ctx, and the press is dropped.
+func Give(ctx context.Context, give func(context.Context) error, stop func(context.Context)) error {
+	k, _ := ctx.Value(pressKey{}).(*Press)
+	if k == nil {
+		return give(ctx)
+	}
+	if err := Go(ctx); err != nil {
+		return err
+	}
+	end := time.Now().Add(k.of.wait)
+	limited, cancel := context.WithDeadline(ctx, end)
+	defer cancel()
+	err := give(limited)
+	if err == nil || limited.Err() == nil {
+		return err
+	}
+	left, cancel := context.WithDeadline(context.WithoutCancel(ctx), end)
+	defer cancel()
+	stop(left)
+	if ctx.Err() != nil {
+		return context.Cause(ctx)
+	}
+	k.of.mu.Lock()
+	tell := k.drop()
+	k.of.mu.Unlock()
+	tell()
+	return ErrLate
 }
 
 // Arrived says whether the TV's system has what ctx's press sent on conn (Once): ErrLost when it hasn't

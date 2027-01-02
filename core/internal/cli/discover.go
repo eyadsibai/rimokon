@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -27,7 +28,7 @@ func wanted(given string) (string, error) {
 		return want, nil
 	}
 	if a, err := netip.ParseAddr(want); err != nil || !a.Is4() {
-		return "", fmt.Errorf("'%s' isn't an address Rimokon can ask; give the TV's in numbers, like 192.168.1.20", discover.Clean(want))
+		return "", exitcode.Wrong("'%s' isn't an address Rimokon can ask; give the TV's in numbers, like 192.168.1.20", discover.Clean(want))
 	}
 	return want, nil
 }

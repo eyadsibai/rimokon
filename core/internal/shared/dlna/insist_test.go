@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"net"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // A player that comes up after the first request hears a later one of a search that insists. Any
@@ -76,6 +79,22 @@ func TestInsist(t *testing.T) {
 	}
 	if n := drain(); n != 1 {
 		t.Errorf("a search that doesn't insist asked %d times", n)
+	}
+}
+
+// Away from home a firewall here isn't the likely reason, and a TV whose address has changed can't be looked for.
+func TestASilentPlayerAwayFromHome(t *testing.T) {
+	const host = "192.0.2.9"
+	route.Saved(map[string]string{host: "1"})
+	t.Cleanup(func() { route.Saved(nil) })
+	want := host + " didn't answer DLNA discovery. Is the TV on? If it is, its answer may not get through the remote route. " +
+		"If its address has changed, Rimokon can't look for it away from home. Put the new address in config.toml, as its host."
+	if err := silent(host); !errors.Is(err, ErrDiscoveryTimeout) || err.Error() != want {
+		t.Errorf("%q", err)
+	}
+	route.Saved(nil)
+	if err := silent("127.0.0.9"); !errors.Is(err, ErrDiscoveryTimeout) || !strings.Contains(err.Error(), "rimokon firewall") {
+		t.Errorf("at home: %q", err)
 	}
 }
 

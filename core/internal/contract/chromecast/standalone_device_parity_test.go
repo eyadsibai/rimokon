@@ -34,7 +34,7 @@ func TestStatus_JSONYouTubeAtVolume25(t *testing.T) {
 func TestTVStatusAndYouTubeLinkReachTheCastDevice(t *testing.T) {
 	h := newCast(t)
 	h.sim.Set(map[string]any{"volume": 25})
-	h.Beam("vol", "30").Want(0, "30\n", "")
+	h.Beam("vol", "30").Want(0, "", "")
 	h.wantVolume(30, false)
 	h.wantTypeCount("receiver", "SET_VOLUME", 1)
 	h.reset()

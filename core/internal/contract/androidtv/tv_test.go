@@ -42,7 +42,7 @@ func TestCommands_ATVOnlyInTheLearnedFile(t *testing.T) {
 	if e := p.finish(); e != "" {
 		t.Errorf("stderr %q", e)
 	}
-	h.Beam("tv", "frob").Want(1, "", errf("unknown command 'frob'; see: rimokon tv --help"))
+	h.Beam("tv", "frob").Want(2, "", errf("unknown command 'frob'; see: rimokon tv --help"))
 	r := h.Beam("tv", "--help")
 	if r.Code != 0 || !strings.Contains(r.Out, "On an Android TV or Google TV") || r.Err != "" {
 		t.Errorf("rimokon tv --help: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
@@ -121,7 +121,7 @@ func TestCommands_Help(t *testing.T) {
 	h := newTV(t)
 	want := h.Home.Beam("tv", "--help").Out
 	if !strings.Contains(want, "On an Android TV or Google TV") || strings.Contains(want, "androidtv ") {
-		t.Errorf("rimokon tv --help says %q", want) // (androidtv: a command that's gone)
+		t.Errorf("rimokon tv --help says %q", want) // (beam: a command that's gone)
 	}
 	if out := h.Home.Beam("tv").Out; out != want { // rimokon tv alone
 		t.Errorf("rimokon tv says %q", out)
@@ -130,7 +130,7 @@ func TestCommands_Help(t *testing.T) {
 
 func TestYouTubeSearchOnTVIsRefused(t *testing.T) {
 	newTV(t).Beam("youtube", "search", "--on-tv", "cats").Want(2, "",
-		"beam: YouTube search on the TV isn't supported for androidtv TVs (LG only); without --on-tv it lists the results here\n")
+		"beam: the living (androidtv) can't show a YouTube search on its screen; without --on-tv it's listed here\n")
 }
 
 // ---------- beam setup with the simulator's address ----------

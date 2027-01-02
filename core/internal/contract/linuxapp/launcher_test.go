@@ -10,9 +10,12 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/recorder"
 )
 
-func TestMain(m *testing.M) { contract.Main(m, nil) }
+func TestMain(m *testing.M) {
+	contract.Main(m, contract.Programs{"pw-record": recorder.PipeWire})
+}
 
 const macMessage = "beam: on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)\n"
 
@@ -135,7 +138,7 @@ func TestWindowUsage(t *testing.T) {
 	h := choicesHome(t)
 	h.Beam("remote", "--window", "--big").Want(2, "", "usage: rimokon remote --window [--toggle | --check]\n")
 	h.Beam("cast", "--window", "--toggle", "--check").Want(2, "", "usage: rimokon cast --window [--toggle | --check]\n")
-	h.Beam("gui", "ignored", "extra argument").Want(1, "", "beam: usage: rimokon gui   (the caster window, as rimokon cast --window)\n")
+	h.Beam("gui", "ignored", "extra argument").Want(2, "", "beam: usage: rimokon gui   (the caster window, as rimokon cast --window)\n")
 	if _, err := os.Stat(h.Path("choices")); !os.IsNotExist(err) {
 		t.Errorf("bad options reached the app: %v", err)
 	}
@@ -147,9 +150,8 @@ func TestWindowHelp(t *testing.T) {
 	if res.Code != 0 || !strings.Contains(res.Out, "--window --check") {
 		t.Fatalf("window capability missing from help: exit %d", res.Code)
 	}
-	panel, err := os.ReadFile(contract.Repo(".config", "omarchy", "plugins", "eyad.rimokon", "Panel.qml"))
-	if err != nil || !strings.Contains(string(panel), "--window --check") {
-		t.Fatalf("panel does not probe the window capability: %v", err)
+	if !strings.Contains(barService(t), "--window --check") {
+		t.Fatal("the widget does not probe the window capability")
 	}
 }
 

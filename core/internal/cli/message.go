@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/message"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -84,7 +85,7 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return code
 		}
 	}
-	if path == "" && !clear && r != nil && remoteTV(r.tv) {
+	if path == "" && !clear && r != nil && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
 		return b.failed(route.ErrMedia)
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {
@@ -100,6 +101,12 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			opts.Text = string(v)
 		} else {
 			opts.Text = strings.Join(flags.Args(), " ")
+		}
+		if !clear {
+			if err := message.Check(opts); err != nil {
+				b.messageError(ctx, err)
+				return exitcode.Mistake
+			}
 		}
 		if path != "" {
 			if err := message.Save(ctx, opts, path); err != nil {
@@ -119,10 +126,10 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return b.messageError(ctx, caster.ClearMessage(name))
 		}
 		if k := device.About(r.kind); k.ControlOnly {
-			return b.die(k.Name + " can't receive a message video")
+			return b.usage(k.Name + " can't receive a message video")
 		}
 		if device.About(r.kind).NoNetwork {
-			return b.die("an HDMI-CEC TV can't receive a message video")
+			return b.usage("an HDMI-CEC TV can't receive a message video")
 		}
 		b.exportFor(r)
 		conf := tvConfig(name, r.tv)
@@ -150,16 +157,17 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 // messageLasts is how long a message is shown unless --for says.
 const messageLasts = 15 * time.Second
 
-// messageTarget is where a message goes. conf is the TV for its driver, with no name when an address given
-// may be another's.
+// messageTarget is where a message goes. conf is the TV for its driver. With other, the address given may be
+// another's, and conf has no name.
 type messageTarget struct {
 	caster.MessageTarget
-	conf device.Config
+	conf  device.Config
+	other bool
 }
 
 func (c *command) messageTo(ctx context.Context, conf device.Config, overCast bool) (messageTarget, error) {
-	to := messageTarget{caster.MessageTarget{Name: conf.Name, Host: os.Getenv(config.CastAddressVariable), Cast: overCast,
-		LG: device.About(c.kind).LatePlayer, Remember: c.rememberScreen}, conf}
+	to := messageTarget{MessageTarget: caster.MessageTarget{Name: conf.Name, Host: os.Getenv(config.CastAddressVariable), Cast: overCast,
+		LG: device.About(c.kind).LatePlayer, Remember: c.rememberScreen}, conf: conf}
 	given := to.Host != ""
 	if given {
 		to.Remember = func(context.Context) caster.ScreenForeground { return caster.ScreenForeground{} }
@@ -174,25 +182,25 @@ func (c *command) messageTo(ctx context.Context, conf device.Config, overCast bo
 		}
 	}
 	if to.Host != conf.Host && (given || config.OtherAddress(c.kind) != "") {
-		to.conf.Name = ""
+		to.conf.Name, to.other = "", true
 	}
 	return to, nil
 }
 
 func (c *command) sendMessage(ctx context.Context, to messageTarget, over bool, lasts time.Duration, opts message.Options) error {
+	to.Check = func(ctx context.Context) error { return c.checkMessage(ctx, to.conf, to.Host) }
 	err := caster.ShowMessage(ctx, to.MessageTarget, over, lasts, c.stdout, func(ctx context.Context, dir string) (string, error) {
-		if err := c.checkMessage(ctx, to.conf, to.Host); err != nil {
-			return "", err
-		}
-		file, err := message.Movie(ctx, dir, opts)
-		if err != nil {
-			return "", err
-		}
-		// Someone may have turned the TV off while FFmpeg was busy.
-		return file, c.checkMessage(ctx, to.conf, to.Host)
+		return message.Movie(ctx, dir, opts, lasts)
 	})
-	if errors.Is(err, caster.ErrMessageUnreachable) {
-		err = device.MessageUnreachable(c.drv, to.conf.Name, err)
+	drv := c.drv
+	if to.other {
+		drv = nil // what turns on the TV set up doesn't turn on another
+	}
+	switch {
+	case errors.Is(err, caster.ErrMessageUnreachable):
+		return device.MessageUnreachable(drv, to.conf.Name, err)
+	case errors.Is(err, caster.ErrMessageStandby):
+		return device.MessageOff(drv, to.conf.Name, err)
 	}
 	return err
 }
@@ -209,7 +217,7 @@ func (c *command) checkMessage(ctx context.Context, conf device.Config, host str
 	// For TVs with power control, use the read-only status probe.
 	_, controlsPower := c.drv.(device.Waker)
 	if reader, ok := c.drv.(device.InventoryReader); ok && controlsPower && host == conf.Host {
-		wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+		wait, cancel := route.WithTimeout(ctx, host, 3*time.Second)
 		defer cancel()
 		return device.MessagePower(conf.Name, reader.Inventory(wait, conf).Power)
 	}

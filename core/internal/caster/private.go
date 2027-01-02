@@ -1,13 +1,14 @@
 package caster
 
 import (
-	"fmt"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
-var hasLink = regexp.MustCompile(`(?i)https?://`)
+var hasLink = lazy.Pattern(`(?i)https?://`)
 
 // LinksOnStdin is what cast play or add is run with by a program whose own words are private (a scene's line):
 // any program on the computer can read a command line, and a link may have a token in it. From the first link
@@ -38,16 +39,16 @@ func LinksOnStdin(args []string) (rest []string, input string, err error) {
 			rest = append(rest, a)
 			if !joined {
 				if i++; i == len(args) || strings.HasPrefix(args[i], "--") {
-					return nil, "", fmt.Errorf("%s has no value", option)
+					return nil, "", exitcode.Wrong("%s has no value", option)
 				}
 				value = args[i]
 				rest = append(rest, value)
 			}
 			if hasLink.MatchString(value) {
-				return nil, "", fmt.Errorf("%s can't have a link", option)
+				return nil, "", exitcode.Wrong("%s can't have a link", option)
 			}
 		default:
-			return nil, "", fmt.Errorf("unknown option %s", option)
+			return nil, "", exitcode.Wrong("unknown option %s", option)
 		}
 	}
 	if lines.Len() == 0 { // it's in the middle of a file's name

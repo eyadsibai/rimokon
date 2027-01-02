@@ -21,7 +21,7 @@ func TestListAndRemove_List(t *testing.T) {
 	l.token("px", object{"url": "http://127.0.0.2:32400", "token": "x"})
 	l.beam(l.h, "list").Want(0, "  jf             jellyfin  "+l.jf.URL+"\n  px             plex      "+l.px.URL+"  (no token: add it again)\n", "")
 	l.beam(l.h, "list", "--json").Want(0, fmt.Sprintf(`[{"name": "jf", "kind": "jellyfin", "url": %q, "signed_in": true}, {"name": "px", "kind": "plex", "url": %q, "signed_in": false}]`+"\n", l.jf.URL, l.px.URL), "")
-	l.beam(l.h, "list", "all").Want(1, "", "beam: usage: rimokon library list [--json]\n")
+	l.beam(l.h, "list", "all").Want(2, "", "beam: usage: rimokon library list [--json]\n")
 	if len(l.jf.paths())+len(l.px.paths()) != 0 {
 		t.Error("list reached a server")
 	}
@@ -153,9 +153,9 @@ func TestListAndRemove_RemoveWhatsRefused(t *testing.T) {
 	l.put()
 	before := l.config()
 	const usage = "beam: usage: rimokon library remove NAME\n"
-	l.beam(l.h, "remove").Want(1, "", usage)
-	l.beam(l.h, "remove", "jf", "px").Want(1, "", usage)
-	l.beam(l.h, "remove", "tv").Want(1, "", "beam: no library called 'tv' (known: jf, px)\n")
+	l.beam(l.h, "remove").Want(2, "", usage)
+	l.beam(l.h, "remove", "jf", "px").Want(2, "", usage)
+	l.beam(l.h, "remove", "tv").Want(2, "", "beam: no library called 'tv' (known: jf, px)\n")
 	wantEqual(t, "retained config", l.config(), before)
 }
 
@@ -236,7 +236,7 @@ func TestWords_Help(t *testing.T) {
 
 func TestWords_AnUnknownCommand(t *testing.T) {
 	l := newLibraries(t)
-	l.beam(l.h, "zanzibar").Want(1, "", "beam: unknown command 'zanzibar' (rimokon library --help)\n")
+	l.beam(l.h, "zanzibar").Want(2, "", "beam: unknown command 'zanzibar' (rimokon library --help)\n")
 }
 
 // A removal that fails leaves the library set up, so its password session must stay too: the

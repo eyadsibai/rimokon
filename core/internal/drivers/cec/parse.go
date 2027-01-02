@@ -2,10 +2,10 @@ package cec
 
 import (
 	"bytes"
-	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -21,20 +21,20 @@ import (
 const prompt = "waiting for input"
 
 var (
-	openFailed = regexp.MustCompile(`unable to open the device|autodetect.*FAILED|Cannot load libcec|Failed to reconnect`)
+	openFailed = lazy.Pattern(`unable to open the device|autodetect.*FAILED|Cannot load libcec|Failed to reconnect`)
 	// ProcessCommandGAS: "Audio Status: %02x" (libcec 7.1.1 and newer: older ones don't
 	// know `gas` and print nothing, which reads as no level to report); VOLUP, VOLDOWN and
 	// MUTE: "volume up: %2X", "volume down: %2X", "mute: %2X". The byte is the audio
 	// system's Report Audio Status: bit 7 muted, bits 0-6 the volume, 0x7F when there's
 	// no audio system.
-	audioRE = regexp.MustCompile(`^(?:Audio Status|volume up|volume down|mute):\s*([0-9A-Fa-f]{1,2})\s*$`)
+	audioRE = lazy.Pattern(`^(?:Audio Status|volume up|volume down|mute):\s*([0-9A-Fa-f]{1,2})\s*$`)
 	// ProcessCommandSELF: "Addresses controlled by libCEC: 4*, 8" (* the active source)
-	selfRE = regexp.MustCompile(`^Addresses controlled by libCEC:\s*(\d+)`)
+	selfRE = lazy.Pattern(`^Addresses controlled by libCEC:\s*(\d+)`)
 	// ProcessCommandNAME: "OSD name of device %d is '%s'"
-	nameRE = regexp.MustCompile(`^OSD name of device \d+ is '(.*)'\s*$`)
+	nameRE = lazy.Pattern(`^OSD name of device \d+ is '(.*)'\s*$`)
 	// A port cec-client takes as its last argument: /dev/ttyACM0, /dev/cec0, RPI, Linux,
 	// ... never anything starting with "-", which it would read as an option.
-	adapterRE = regexp.MustCompile(`^[A-Za-z0-9_./:][A-Za-z0-9_./:-]{0,63}$`)
+	adapterRE = lazy.Pattern(`^[A-Za-z0-9_./:][A-Za-z0-9_./:-]{0,63}$`)
 )
 
 const audioUnknown = 0x7F

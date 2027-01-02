@@ -61,7 +61,7 @@ func TestTheLinksThatEveryClientIsGiven(t *testing.T) {
 
 func TestTheTextsThatEveryClientIsGiven(t *testing.T) {
 	w := running(t)
-	w.tv("living", "samsung") // no pipe: text goes to a command
+	w.tv("living", "chromecast") // no pipe: text goes to a command
 	w.action("status", object{})
 	for _, text := range contract.PrivateTexts {
 		for name, body := range map[string]object{"type": {"text": text}, "search": {"q": text}, "tvsearch": {"q": text}} {

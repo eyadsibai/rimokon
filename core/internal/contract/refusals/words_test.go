@@ -2,6 +2,7 @@ package refusals
 
 import (
 	"os"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -80,15 +81,17 @@ func TestAKindThereIsnt(t *testing.T) {
 // every LG TV's token first, whatever the current TV.
 func TestDevmodeIsLGsAlone(t *testing.T) {
 	h := newHome(t)
-	const said, why = "beam: devmode is for LG webOS TVs only\n", "devmode is for LG webOS TVs only"
-	for _, tv := range []string{"sam", "shield", "kitchen", "hdmi"} {
+	const what = "can't use LG's Developer Mode"
+	for tv, kind := range map[string]string{"sam": "samsung", "shield": "androidtv", "kitchen": "chromecast", "hdmi": "cec"} {
+		why := "the " + tv + " (" + kind + ") " + what
+		said := "beam: " + why + "\n"
 		for _, args := range [][]string{{"devmode"}, {"devmode", "status"}, {"devmode", "renew"}} {
-			h.refused(1, said, strings.Join(args, " "), why, append([]string{"-t", tv}, args...)...)
-			h.With("BEAM_TV="+tv).Beam(args...).Want(1, "", said)
+			h.refused(2, said, strings.Join(args, " "), why, append([]string{"-t", tv}, args...)...)
+			h.With("BEAM_TV="+tv).Beam(args...).Want(2, "", said)
 		}
 	}
 	h.ConfigTOML("default = 'box'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
-	h.Beam("devmode", "renew").Want(1, "", said) // (the log has this line just before: not again)
+	h.Beam("devmode", "renew").Want(2, "", "beam: the box (dlna) "+what+"\n")
 	// an LG TV with a token: renew is its, from any TV
 	must(t, os.MkdirAll(h.Path("config/beam/keys"), 0o700))
 	h.File("config/beam/keys/living.lg-devmode-token", "abcdefgh1\n", 0o600)
@@ -100,7 +103,25 @@ func TestDevmodeIsLGsAlone(t *testing.T) {
 	h.File("config/beam/keys/living.lg-devmode-token", "abc\n", 0o600)
 	for _, tv := range []string{"box", "sam", "kitchen"} {
 		h.ConfigTOML("default = '" + tv + "'\n" + tvs + "[tv.box]\nkind = 'dlna'\nhost = '127.0.0.26'\n")
-		h.Beam("devmode", "renew").WantMatch(1, "", `lgtv: \S+/living\.lg-devmode-token doesn't look like an LG Developer Mode token; [^\n]*\n`)
+		h.Beam("devmode", "renew").WantMatch(1, "", `beam: \S+/living\.lg-devmode-token doesn't look like an LG Developer Mode token; [^\n]*\n`)
+	}
+}
+
+// Only some TVs listen to what's said to them (#188). Another says that it can't, before anything is asked of it or of
+// this computer's microphone.
+func TestATVThatDoesntListen(t *testing.T) {
+	h := newHome(t)
+	h.ForbidTools("pw-record", "arecord")
+	h.ConfigTOML("default = 'living'\n" + tvs + "[tv.stick]\nkind = 'roku'\nhost = '127.0.0.26'\n[tv.box]\nkind = 'dlna'\nhost = '127.0.0.27'\n")
+	kinds := map[string]string{"living": "lg", "sam": "samsung", "stick": "roku", "kitchen": "chromecast", "box": "dlna"}
+	if runtime.GOOS == "linux" { // (HDMI-CEC is for Linux, which is said first elsewhere)
+		kinds["hdmi"] = "cec"
+	}
+	for tv, kind := range kinds {
+		why := "the " + tv + " (" + kind + ") can't listen to what you say"
+		for cmd, args := range map[string][]string{"voice": {"voice"}, "tv voice": {"tv", "voice"}} {
+			h.refused(2, "beam: "+why+"\n", cmd, why, append([]string{"-t", tv}, args...)...)
+		}
 	}
 }
 

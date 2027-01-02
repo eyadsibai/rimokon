@@ -15,7 +15,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -26,6 +25,7 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // Max is the size past which the log moves to beam.log.1 (one kept) and starts again. A var
@@ -45,28 +45,28 @@ const exts = "m3u8|m3u|mkv|mka|mp4|m4v|m4a|m2v|mov|avi|webm|webp|wmv|wma|flv|fla
 	"srt|ass|ssa|vtt|sub|sup|idx|jpeg|jpg|png|gif|heic|pls|cue|nfo|txt|pdf|zip|rar|7z|part|torrent"
 
 var (
-	controlRe = regexp.MustCompile(`[\x00-\x1f\x7f-\x{9f}\x{2028}\x{2029}]+`)
-	tailRe    = regexp.MustCompile(`(?i)(no such file or directory|no such subtitle file|no such directory|no such file|` +
+	controlRe = lazy.Pattern(`[\x00-\x1f\x7f-\x{9f}\x{2028}\x{2029}]+`)
+	tailRe    = lazy.Pattern(`(?i)(no such file or directory|no such subtitle file|no such directory|no such file|` +
 		`has no file for|no videos in|no videos or music in|not a file|not a video|screenshot to|can't read|cannot read|couldn't read|` +
 		`can't open|cannot open|couldn't open|can't play|couldn't play)(:? )`)
-	extractorRe = regexp.MustCompile(`(\[[^\] ]+\] )[^ :]+:`)
-	quotedRe    = regexp.MustCompile(`(^|[^A-Za-z0-9])('[^']*'|"[^"]*"|“[^”]*”|‘[^’]*’|«[^»]*»)`)
-	linkRe      = regexp.MustCompile(`[A-Za-z][A-Za-z0-9+.-]*(?:://|%3[Aa]%2[Ff]%2[Ff])[^ ]+`)
-	videoIDRe   = regexp.MustCompile(`([?&])[vV]=[A-Za-z0-9_-]{6,}`)
-	tokenRe     = regexp.MustCompile(`(?i)(token(?:=|%3d))[^ &]+`)
+	extractorRe = lazy.Pattern(`(\[[^\] ]+\] )[^ :]+:`)
+	quotedRe    = lazy.Pattern(`(^|[^A-Za-z0-9])('[^']*'|"[^"]*"|“[^”]*”|‘[^’]*’|«[^»]*»)`)
+	linkRe      = lazy.Pattern(`[A-Za-z][A-Za-z0-9+.-]*(?:://|%3[Aa]%2[Ff]%2[Ff])[^ ]+`)
+	videoIDRe   = lazy.Pattern(`([?&])[vV]=[A-Za-z0-9_-]{6,}`)
+	tokenRe     = lazy.Pattern(`(?i)(token(?:=|%3d))[^ &]+`)
 	// a token's value after "token:", when it looks like one (6+ of [A-Za-z0-9_-] with a
 	// digit): RE2 has no look-ahead, so tokenField checks that
-	tokenFieldRe     = regexp.MustCompile(`(?i)(token["']?:[ \t]*)([A-Za-z0-9_-]+)`)
-	configReadOnlyRe = regexp.MustCompile(`your config \([^\r\n]*?\) is read-only`)
-	encoderDeviceRe  = regexp.MustCompile(`^hardware encoder: (?:h264|hevc|av1)_vaapi /dev/dri/renderD[0-9]{1,4}$`)
-	protocolRe       = regexp.MustCompile(`[ (](?:net/http|(?:HTTP|RTSP)/[0-9](?:\.[0-9x])?)[,;:.)]? `)
-	pathExtRe        = regexp.MustCompile(`(?i)(?:~/|/|[^ '"/]+/)[^'"]*\.(?:` + exts + `)`)
-	fileExtRe        = regexp.MustCompile(`(?i)[^ '"/():,]+\.(?:` + exts + `)`)
-	pathRe           = regexp.MustCompile(`[^ '"/]*/[^ '"]+|[^ '"/]+/`)
-	macRe            = regexp.MustCompile(`[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}`)
-	keyRe            = regexp.MustCompile(`[A-Za-z0-9_-]{20,}`)
-	hexRe            = regexp.MustCompile(`[0-9A-Fa-f]{12,}`)
-	digitsRe         = regexp.MustCompile(`^[0-9]+$`)
+	tokenFieldRe     = lazy.Pattern(`(?i)(token["']?:[ \t]*)([A-Za-z0-9_-]+)`)
+	configReadOnlyRe = lazy.Pattern(`your config \([^\r\n]*?\) is read-only`)
+	encoderDeviceRe  = lazy.Pattern(`^hardware encoder: (?:h264|hevc|av1)_vaapi /dev/dri/renderD[0-9]{1,4}$`)
+	protocolRe       = lazy.Pattern(`[ (](?:net/http|(?:HTTP|RTSP)/[0-9](?:\.[0-9x])?)[,;:.)]? `)
+	pathExtRe        = lazy.Pattern(`(?i)(?:~/|/|[^ '"/]+/)[^'"]*\.(?:` + exts + `)`)
+	fileExtRe        = lazy.Pattern(`(?i)[^ '"/():,]+\.(?:` + exts + `)`)
+	pathRe           = lazy.Pattern(`[^ '"/]*/[^ '"]+|[^ '"/]+/`)
+	macRe            = lazy.Pattern(`[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}|[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}`)
+	keyRe            = lazy.Pattern(`[A-Za-z0-9_-]{20,}`)
+	hexRe            = lazy.Pattern(`[0-9A-Fa-f]{12,}`)
+	digitsRe         = lazy.Pattern(`^[0-9]+$`)
 )
 
 // Redact is free text (an error, a tool's stderr) for the log: no file, path, link, quoted
@@ -262,7 +262,7 @@ func HideSecrets(s string) string {
 	return r.Replace(s)
 }
 
-var escapeBeforeRe = regexp.MustCompile(`(?:%[0-9A-Fa-f]{2}|\\[A-Za-z]|\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})$`)
+var escapeBeforeRe = lazy.Pattern(`(?:%[0-9A-Fa-f]{2}|\\[A-Za-z]|\\x[0-9A-Fa-f]{2}|\\u[0-9A-Fa-f]{4}|\\U[0-9A-Fa-f]{8})$`)
 
 const escapeMax = 10 // bytes of the longest escape, \U0001f600
 
@@ -406,8 +406,8 @@ func rotate(path string) {
 	}
 }
 
-var lineRe = regexp.MustCompile(`^(\S+) (\S+ \S+) \[\d+\] (.*)$`)
-var tookRe = regexp.MustCompile(` in \d+\.\d+s`)
+var lineRe = lazy.Pattern(`^(\S+) (\S+ \S+) \[\d+\] (.*)$`)
+var tookRe = lazy.Pattern(` in \d+\.\d+s`)
 
 // sameAsLast says whether the entry (its lines) is the log's last entry again, but for time, pid and a
 // duration, written less than a minute ago (tvcommon._same_as_last). Repair the existing log
@@ -525,17 +525,17 @@ func LogSafe(component, level, safe, message string) {
 // commands are beam's own commands (the bash beam's is_command).
 var commands = map[string]bool{"-h": true, "--help": true, "help": true, "version": true, "--version": true, "settings": true, "setup": true, "discover": true,
 	"tvs": true, "speakers": true, "scenes": true, "activity": true, "schedule": true, "use": true, "link": true, "forget": true, "status": true, "explain": true,
-	"tv": true, "on": true, "off": true, "apps": true, "show": true, "shows": true, "sonos": true, "speaker": true, "vol": true, "volume": true, "mute": true,
+	"tv": true, "on": true, "off": true, "apps": true, "show": true, "shows": true, "sonos": true, "speaker": true, "sound-mode": true, "picture-mode": true, "vol": true, "volume": true, "mute": true,
 	"unmute": true, "cast": true, "seek": true, "videos": true, "library": true, "gui": true, "screen": true,
 	"headless": true, "devmode": true, "wait-tv": true, "firewall": true, "mpris": true, "mqtt": true, "menu": true, "adapters": true,
 	"web": true, "doctor": true, "agents": true, "mcp": true, "logs": true, "log": true, "pipe": true, "remote": true,
 	"youtube": true, "app": true, "close": true, "input": true, "key": true, "notify": true, "alert": true, "open": true,
-	"type": true, "gridtype": true, "shot": true, "peek": true, "play": true, "pause": true, "stop": true, "ff": true,
+	"type": true, "gridtype": true, "voice": true, "shot": true, "peek": true, "play": true, "pause": true, "stop": true, "ff": true,
 	"rew": true, "pair": true, "test-screen": true, "demo": true, "message": true, "present": true, "palette": true, "move": true}
 
 // The words after a command that its line names: the bash beam's log_name lists
 var castSubs = map[string]bool{"play": true, "add": true, "pause": true, "resume": true, "toggle": true, "seek": true, "next": true, "prev": true, "jump": true, "restart": true, "remove": true, "move": true, "clear": true, "stop": true, "status": true, "quit": true, "resync": true, "watch": true, "--stdin": true, "--library": true, "--all": true}
-var tvSubs = map[string]bool{"status": true, "on": true, "off": true, "screen": true, "vol": true, "volume": true, "mute": true, "unmute": true, "play": true, "pause": true, "stop": true, "ff": true, "rew": true, "next": true, "prev": true, "input": true, "apps": true, "app": true, "close": true, "foreground": true, "open": true, "youtube": true, "ytsearch": true, "notify": true, "alert": true, "shot": true, "peek": true, "key": true, "type": true, "gridtype": true, "remote": true, "pipe": true, "cast": true, "devmode": true, "pair": true, "host": true, "find": true, "adb": true, "playing": true, "seek": true, "moonlight": true, "--help": true, "-h": true}
+var tvSubs = map[string]bool{"status": true, "on": true, "off": true, "screen": true, "vol": true, "volume": true, "mute": true, "unmute": true, "play": true, "pause": true, "stop": true, "ff": true, "rew": true, "next": true, "prev": true, "input": true, "apps": true, "app": true, "close": true, "foreground": true, "open": true, "youtube": true, "ytsearch": true, "notify": true, "alert": true, "shot": true, "peek": true, "key": true, "type": true, "gridtype": true, "voice": true, "remote": true, "pipe": true, "cast": true, "devmode": true, "pair": true, "host": true, "find": true, "adb": true, "playing": true, "seek": true, "moonlight": true, "--help": true, "-h": true}
 var screenSubs = map[string]bool{"on": true, "off": true, "toggle": true, "extend": true, "mirror": true, "audio": true, "headless": true, "status": true, "setup": true, "pair": true, "--extend": true, "--mirror": true, "--audio": true, "--no-audio": true, "--mode": true, "--pos": true, "--scale": true, "--help": true, "-h": true}
 var youtubeSubs = map[string]bool{"search": true, "--stdin": true, "--help": true, "-h": true}
 var otherSubs = map[string]bool{"add": true, "list": true, "remove": true, "search": true, "recent": true, "renew": true, "status": true, "fetch": true, "set": true, "gui": true, "install": true, "volume": true, "relative_volume": true, "mute": true, "playback": true, "--help": true, "-h": true}
@@ -664,7 +664,7 @@ type Tool struct {
 	cmd, start, quiet string
 }
 
-var commandRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,23}(?: -{0,2}[a-z][a-z0-9-]{0,23})?$`)
+var commandRe = lazy.Pattern(`^[a-z][a-z0-9-]{0,23}(?: -{0,2}[a-z][a-z0-9-]{0,23})?$`)
 
 // StartTool notes a tool's start. word is its first argument, when it's one of the tool's own
 // words. What beam left for it is taken out of the environment: a service it starts outlives it.

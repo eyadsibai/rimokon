@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -20,48 +19,68 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/mpris"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
+	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // statusJSON is beam status --json, for the bar, the Mac app and the web remote: the TV,
-// the speaker, the wireless screen, the sleep timers, and what's set up. The TV, the
-// speaker, the screen and the timers are asked at once; an unreachable TV or speaker is
-// reported, not fatal.
+// the speaker, the wireless screen, the sleep timers, what this computer casts, and what's
+// set up. All of them are asked at once; an unreachable TV or speaker is reported, not fatal.
 func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, withControls bool) int {
 	var (
-		wg          sync.WaitGroup
-		reachable   bool
-		tvStatus    device.Status
-		notPaired   bool
-		screen, slp any
+		wg            sync.WaitGroup
+		reachable     bool
+		tvStatus      device.Status
+		notPaired     bool
+		onScreen, slp any
+		cast          *py.Object
 	)
 	snames, sall := config.Speakers(c.settings)
 	speakerOnly := tv == nil && len(snames) > 0
 	said, canPlayPause, speakerDevice := c.askSpeaker(ctx)
-	wg.Add(1)
-	screen = py.NewObject()
+	wg.Add(2)
+	onScreen = py.NewObject()
 	// LGTV_HOST can explicitly select an unconfigured TV. Keep honoring it.
 	if !speakerOnly || config.OtherAddress(config.DefaultKind) != "" {
 		wg.Add(2)
 		go func() {
 			defer wg.Done()
+			var lines strings.Builder
+			asked := time.Now()
 			var err error
-			tvStatus, err = c.tvStatusResult(ctx, io.Discard, io.Discard)
+			tvStatus, err = c.tvStatusResult(ctx, &lines, io.Discard)
+			if ctx.Err() == nil && c.isPlainTV() {
+				look := mpris.Look{Config: config.ConfigFile(), Started: asked, Text: lines.String()}
+				if err != nil {
+					look.Code = 1
+				}
+				mpris.Tell(look)
+			}
 			reachable, notPaired = err == nil, tvStatus.NotPaired || errors.Is(err, device.ErrNotPaired)
 		}()
 		go func() {
 			defer wg.Done()
-			screen = c.screenStatus()
+			onScreen = c.screenStatus(ctx)
 		}()
 	}
 	go func() {
 		defer wg.Done()
 		slp = c.sleeping(ctx)
+	}()
+	go func() {
+		defer wg.Done()
+		if !withControls { // the windows and the phone page, which ask for the remote's controls, follow the caster by themselves
+			cast = castNow(ctx)
+		}
 	}()
 	wg.Wait()
 	answers := answersOf(tvStatus)
@@ -79,7 +98,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		if v.Known && v.Level >= 0 {
 			level = py.Number(strconv.Itoa(v.Level))
 		}
-		muted = v.Muted && !c.voice().plainVolume // (which has never said that it's muted)
+		muted = v.Muted
 	}
 	var playing any // what plays: only the TVs whose status says (an Android TV with ADB)
 	if p := answers.playing; p != nil && oneLine(p.State) != "" {
@@ -87,7 +106,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		if secs := int(p.Position / time.Second); secs >= 0 {
 			position = py.Number(strconv.Itoa(secs))
 		}
-		playing = py.NewObject().Set("app", app).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
+		playing = py.NewObject().Set("app", or(p.Package, app)).Set("title", oneLine(p.Title)).Set("channel", oneLine(p.Channel)).
 			Set("state", oneLine(p.State)).Set("position", position).Set("duration", nil)
 	}
 	t := py.NewObject().
@@ -105,8 +124,8 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	about := device.About(or(c.kind, config.DefaultKind))
 	t.Set("kind_name", about.Name).Set("can_cast", about.Casts() && !via.Remote()).Set("can_keys", about.Remote).Set("can_type", about.TypesText).
 		Set("can_youtube", about.YouTube).Set("can_youtube_search", about.YouTubeSearch).Set("can_level", !about.NoLevel)
-	if via.Remote() {
-		t.Set("via", string(via))
+	if via.Remote() { // it fetches nothing from here, but may take a link that it can fetch by itself
+		t.Set("via", string(via)).Set("can_link", about.Casts())
 	}
 	if notPaired {
 		t.Set("paired", false)
@@ -160,21 +179,16 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		speaker.Set("volume_db", db).Set("volume_minimum", minimum).Set("reachable", power != "").
 			Set("power", power).Set("input", input).Set("sound_mode", mode)
 	}
+	if hasSpeaker {
+		speaker.Set("kind_name", speakerBrand(spk.Kind)).Set("can_level", !device.AboutSpeaker(spk.Kind).NativeDB).
+			Set("can_group", len(groupMates(spk, c.settings)) > 0)
+	}
 	setNext(speaker, "speaker", speakerID)
 	tvs := []any{}
 	names, all := config.TVs(c.settings)
 	// The saved default, apart from the TV this reports on (-t or BEAM_TV can pick another):
 	// the bar's picker controls one TV and offers to make it the default.
-	// With none saved it is the first, as for plain beam; one saved that names no TV, or the
-	// start of several, makes none the default, as plain beam refuses it.
-	saved := c.settings.Value("BEAM_TV")
-	if saved == "" && len(names) > 0 {
-		saved = names[0]
-	} else if name, err := config.Pick(saved, names, "TV"); err == nil {
-		saved = name
-	} else {
-		saved = ""
-	}
+	saved := c.savedTV()
 	for _, n := range names {
 		d := all[n]
 		link := ""
@@ -185,18 +199,21 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		}
 		name := d.Value("name")
 		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
-			Set("can_cast", device.About(d.Value("kind")).Casts() && d.Value("remote") != "1").Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
+			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
 	}
 	speakers := []any{}
 	for _, n := range snames {
 		d := sall[n]
 		speakers = append(speakers, py.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
-			Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
+			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
 	}
-	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", screen).
+	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
 		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
+	if cast != nil {
+		out.Set("cast", cast)
+	}
 	// The bar polls this too. Do not ask the TV for its app list on
 	// every poll. Reuse what apps --json last learnt, if available.
 	if names := config.ShowNames(c.settings); len(names) > 0 && tv != nil && c.tv != "" && about.OpensApps {
@@ -215,6 +232,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 			if speakerDevice != nil {
 				report.Target = remotecontrol.SpeakerTarget(speakerDevice)
 				report.Speaker = remotecontrol.ObserveSpeaker(speakerDevice, st)
+				report.Mates = len(groupMates(spk, c.settings)) > 0
 			}
 		} else if c.drv != nil {
 			info := c.drv.Info()
@@ -234,6 +252,31 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	io.WriteString(c.stdout, jqDump(out))
 	return 0
 }
+
+// savedTV is the default TV's name. With none saved it is the first, as for plain beam; one
+// saved that names no TV, or the start of several, makes none the default, as plain beam
+// refuses it.
+func (c *command) savedTV() string {
+	names, _ := config.TVs(c.settings)
+	saved := c.settings.Value("BEAM_TV")
+	if saved == "" && len(names) > 0 {
+		return names[0]
+	}
+	name, err := config.Pick(saved, names, "TV")
+	if err != nil {
+		return ""
+	}
+	return name
+}
+
+// isPlainTV says whether this is about the TV that a command with nothing else said is for:
+// the default one, at its own address, and not the demo's.
+func (c *command) isPlainTV() bool {
+	return c.tv != "" && c.tv == c.savedTV() && config.OtherAddress(or(c.kind, config.DefaultKind)) == "" && demomode.Active() == nil
+}
+
+// speakerBrand is what to call a kind of speaker on a button: for one Rimokon has no driver for, the word in the settings.
+func speakerBrand(kind string) string { return or(device.AboutSpeaker(kind).Brand, kind) }
 
 // controlsHost is the address the TV is expected at. A TV saved by a name is wherever that name led the
 // connection, unless an address given for this command (LGTV_HOST) took its place.
@@ -261,7 +304,7 @@ func noSpaces(s string) string {
 }
 
 // offWords is jq's test("standby|suspend|off$"): a TV that answers in standby isn't on.
-var offWords = regexp.MustCompile(`standby|suspend|off$`)
+var offWords = lazy.Pattern(`standby|suspend|off$`)
 
 // powerOn is whether a power state the TV answers counts as on: not standby, but an LG
 // TV in Screen Off is on, playing sound with the panel dark (#131). off$ is for "Power
@@ -291,11 +334,15 @@ func valueOrNull(d *config.Dict, k string) any {
 	return nil
 }
 
-// screenStatus is `tv-screen status --json`, or {} when it can't say.
-func (c *command) screenStatus() any {
-	path, err := exec.LookPath("tv-screen")
+// screenStatus is `tv-screen status --json`, or {} when it can't say. This program says it
+// itself; only a contract test's stand-in is started.
+func (c *command) screenStatus(ctx context.Context) any {
+	path, err := exec.LookPath(ownfile.Path("tv-screen"))
 	if err != nil {
 		return py.NewObject()
+	}
+	if c.isThisProgram(path) {
+		return c.screenNow(ctx)
 	}
 	out, err := exec.Command(path, "status", "--json").Output()
 	if err != nil || strings.TrimSpace(string(out)) == "" {
@@ -308,11 +355,71 @@ func (c *command) screenStatus() any {
 	return v
 }
 
-// screenName is what to call the app on screen, the same in every remote (shared/apps).
-func (c *command) screenName(app string) (name, builtin string) {
-	if labels := device.About(c.kind).ScreenLabels; labels != nil {
-		for _, known := range apps.Known(c.kind) {
-			if slices.Contains(known.IDs(c.kind), app) {
+// lookAtScreen is what the screen's own package says of it (a var for tests).
+var lookAtScreen = func(ctx context.Context, s *screen.Screen) screen.Status { return s.Now(ctx) }
+
+// screenNow is what tv-screen status --json says of the screen, from inside. Something wrong
+// there costs its part of the answer, as it did as a program of its own, not the rest.
+func (c *command) screenNow(ctx context.Context) (says any) {
+	defer func() {
+		if recover() != nil {
+			says = py.NewObject()
+		}
+	}()
+	if !screenHere() {
+		return py.NewObject()
+	}
+	dir, err := screen.RuntimeDir()
+	if err != nil {
+		return py.NewObject()
+	}
+	setting := func(name string) string { return or(os.Getenv(name), c.settings.Value(name)) }
+	now, err := json.Marshal(lookAtScreen(screen.OnlyLooking(ctx), newScreen(dir, setting)))
+	if err != nil {
+		return py.NewObject()
+	}
+	if says, err = py.Load(now); err != nil {
+		return py.NewObject()
+	}
+	return says
+}
+
+// isThisProgram says whether the program at path is this one, by any of its names, and still is:
+// a page's server runs on when Rimokon is updated, and what's new is asked as it's meant to be.
+// In a Nix package each name is a script of its own around it, in the one folder.
+func (b *beam) isThisProgram(path string) bool {
+	real := func(path string) string {
+		at, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return ""
+		}
+		return at
+	}
+	at := real(path)
+	if at == "" {
+		return false
+	}
+	if at == real(b.beamPath()) {
+		there, err := os.Stat(at)
+		self, selfErr := os.Stat(running)
+		return selfErr != nil || err == nil && os.SameFile(there, self)
+	}
+	return strings.HasPrefix(at, nixStore) && filepath.Dir(at) == filepath.Dir(real(b.startedAs))
+}
+
+// (vars for tests)
+var (
+	nixStore = "/nix/store/"
+	running  = "/proc/self/exe" // Linux alone has it
+)
+
+func (c *command) screenName(app string) (name, builtin string) { return screenName(c.kind, app) }
+
+// screenName is what to call the app on the screen of this kind of TV, the same in every remote (shared/apps).
+func screenName(kind, app string) (name, builtin string) {
+	if labels := device.About(kind).ScreenLabels; labels != nil {
+		for _, known := range apps.Known(kind) {
+			if slices.Contains(known.IDs(kind), app) {
 				return known.Label, ""
 			}
 		}

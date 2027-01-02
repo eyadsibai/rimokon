@@ -70,7 +70,7 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 `
 	h.ConfigTOML(fmt.Sprintf(limited, "192.0.2.9"))
-	lab.Beam(h, nil, "unmute").Want(1, "", "dlna: can't reach 192.0.2.9: [Errno 101] Network is unreachable\n")
+	lab.Beam(h, nil, "unmute").Want(1, "", "beam: can't reach 192.0.2.9: [Errno 101] Network is unreachable\n")
 	h.ConfigTOML(fmt.Sprintf(limited, "127.0.0.9"))
 	lab.Beam(h, nil, "unmute").WantMatch(1, "^$", ".*volume limit is 25 right now; can't safely increase or unmute without a known level\n")
 }

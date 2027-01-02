@@ -71,7 +71,7 @@ func TestWhatATVSaysIsPrintable(t *testing.T) {
 
 // Whatever a driver's error quotes, the command that reports it keeps controls from the terminal.
 func TestAnErrorsControlsAreNotPrinted(t *testing.T) {
-	for _, err := range []error{errors.New(hostile), device.Errorf(device.ErrRefused, hostile), &device.ToolError{Tool: "dlna", Err: errors.New(hostile)}} {
+	for _, err := range []error{errors.New(hostile), device.Errorf(device.ErrRefused, hostile)} {
 		for _, failed := range []bool{false, true} {
 			var out strings.Builder
 			c := &command{beam: &beam{stderr: &out}, drv: reporter{}}

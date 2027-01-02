@@ -129,6 +129,21 @@ func TestCheck(t *testing.T) {
 	}
 }
 
+func TestSoundShareNeedsItsOwnSystemID(t *testing.T) {
+	id := "com.webos.app.btspeakerapp"
+	if name, key := ScreenName(id); name != "Sound Share (Bluetooth speaker)" || key != "soundShare" {
+		t.Errorf("system screen: %q %q", name, key)
+	}
+	for _, other := range []string{"btspeakerapp", id + "2", "com.example.btspeakerapp", strings.ToUpper(id)} {
+		if _, key := ScreenName(other); key != "" {
+			t.Errorf("treated %q as a system screen", other)
+		}
+	}
+	if Find("Sound Share") != nil {
+		t.Error("a system screen entered the favourites catalog")
+	}
+}
+
 func TestScreenName(t *testing.T) {
 	for id, want := range map[string][2]string{
 		"youtube.leanback.v4": {"YouTube", ""}, "com.netflix.ninja": {"Netflix", ""}, "cdp-30": {"Plex", ""},
@@ -168,6 +183,10 @@ func TestTheRemotes(t *testing.T) {
 			var strs map[string]any
 			if err := json.Unmarshal([]byte(read(filepath.Join(directory, "i18n", lang+".json"))), &strs); err != nil {
 				t.Fatal(err)
+			}
+			want := map[string]string{"en": "Sound Share (Bluetooth speaker)", "ar": "مشاركة الصوت (مكبّر صوت بلوتوث)"}
+			if strs["service.app.soundShare"] != want[lang] {
+				t.Errorf("%s %s: Sound Share label is %v", directory, lang, strs["service.app.soundShare"])
 			}
 			for _, b := range BuiltIn {
 				if _, ok := strs["service.app."+b[0]]; !ok {

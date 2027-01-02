@@ -17,7 +17,7 @@ func TestSetupSaysWhyPairingFailed(t *testing.T) {
 		state          string // the simulator's
 		says           string
 	}{
-		{"LG, No", "lg", lgIP, "deny", "lgtv: pairing refused: 403 User denied access\n" + refused + "Try: run it again and choose Yes on the TV.\n"},
+		{"LG, No", "lg", lgIP, "deny", "beam: pairing refused: 403 User denied access\n" + refused + "Try: run it again and choose Yes on the TV.\n"},
 		{"LG, its port refuses", "lg", lgIP, "shut", "The TV's address answers, but refuses the remote's port.\n" +
 			"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\nTry: turn the TV on, then check that setting under Network.\n"},
 		{"Samsung, No", "samsung", "192.0.2.11", "deny", refused + "Try: remove Beam from the TV's Settings > "},

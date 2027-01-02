@@ -180,7 +180,6 @@ func TestVolumePolicyWithoutALevel(t *testing.T) {
 			err  error
 		}{
 			{"unreachable", Volume{}, gone},
-			{"unreachable, in a tool's words", Volume{}, &ToolError{Tool: "dlna", Err: gone}},
 			{"refused", Volume{}, Errorf(ErrRefused, "no")},
 			{"silent", Volume{}, Errorf(ErrNoAnswer, "no answer")},
 			{"a bad reply", Volume{}, Errorf(ErrBadReply, "what?")},

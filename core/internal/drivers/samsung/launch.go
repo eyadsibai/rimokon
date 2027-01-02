@@ -32,7 +32,7 @@ func (s *session) launch(ctx context.Context, app, kind, meta string) error {
 	}
 	var re *remoteErr
 	if errors.As(err, &re) {
-		return device.Wrap(re.kind, fmt.Sprintf("TV didn't accept it (%s). Is it on and paired?", re.why), err)
+		return device.Wrap(re.kind, fmt.Sprintf("TV didn't accept it (%s). %s", re.why, s.d.toDo(err)), err)
 	}
 	return err // nil, or no TV set up (said as it is)
 }
@@ -55,8 +55,8 @@ func (s *session) Media(ctx context.Context, action string) error {
 var youtubeApp = apps.Find("YouTube").IDs("samsung")[0] // KNOWN_APPS["YouTube"][0], as samsungtv
 
 // PlayYouTube plays the video a link (or an id) names in the TV's YouTube app, by deep
-// link (device.YouTubePlayer). The link is read before the TV is looked for, as samsungtv
-// did; a TV that's off isn't woken (samsungtv didn't).
+// link (device.YouTubePlayer). The link is read before the TV is looked for. A TV that's off is
+// woken by who calls this (PrepareAppLaunch), as for any other app.
 func (d *Driver) PlayYouTube(ctx context.Context, link string, say func(string)) error {
 	id, err := youtube.ParseID(link)
 	if err != nil {

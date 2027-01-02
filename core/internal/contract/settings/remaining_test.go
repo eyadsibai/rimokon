@@ -35,11 +35,12 @@ func TestAFirstWordThatsACommandOrAScene(t *testing.T) {
 	h.write("[tv.scenes]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.film]\nkind = 'lg'\nhost = '127.0.0.21'\n[tv.b]\nkind = 'lg'\nhost = '127.0.0.22'\n", nil)
 	h.mkdir("config/beam/scenes", 0o700)
 	h.File("config/beam/scenes/film", "use b\n", 0o600)
-	for _, first := range []string{"scenes", "film"} {
-		r := h.Beam(first, "tvs")
-		if r.Code != 0 || strings.Contains(r.Out, "127.0.0.") {
-			t.Errorf("%s tvs: exit %d, %q, %q", first, r.Code, r.Out, r.Err)
-		}
+	// Neither is taken for the TV of that name, and neither takes a word behind it
+	h.Beam("scenes", "tvs").Want(2, "", "beam: usage: rimokon scenes\n")
+	h.Beam("film", "tvs").Want(2, "", "beam: the scene 'film' takes no words after its name; for the TV: rimokon -t film tvs\n")
+	h.Beam("film", "now").Want(2, "", "beam: the scene 'film' takes no words after its name\n")
+	if r := h.Beam("film"); r.Code != 0 || strings.Contains(r.Out, "127.0.0.") {
+		t.Errorf("film: exit %d, %q, %q", r.Code, r.Out, r.Err)
 	}
 	if !slices.Contains(h.lines(configFile), "default = 'b'") {
 		t.Errorf("config = %q", h.conf())

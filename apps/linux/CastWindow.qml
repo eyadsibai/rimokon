@@ -321,10 +321,10 @@ FloatingWindow {
     stdout: StdioCollector { id: libOut; waitForEnd: true }
     stderr: StdioCollector { id: libErr; waitForEnd: true }
     onExited: function(code) {
+      if (win.libPending) { win.libPending = false; win.loadLibrary(); return }  // stopped for a newer one
       if (code !== 0) win.svc.logFailure(command, code, libErr.text)
-      if (win.libPending) { win.libPending = false; win.loadLibrary(); return }
       win.libBusy = false
-      if (win.libAskedFor !== win.source || win.queryIsLink || win.libTimer.running) return  // the answer for a source no longer shown
+      if (win.libAskedFor !== win.source || win.queryIsLink || libTimer.running) return  // the answer for a source no longer shown
       var rows = null
       try { rows = JSON.parse(libOut.text) } catch (e) {}
       win.nextOffset = -1
@@ -344,6 +344,11 @@ FloatingWindow {
     }
   }
 
+  // The window's keys work again. While the box is its scope's focus, the scope hands it back every time
+  function leaveSearch() {
+    search.focus = false
+    scope.forceActiveFocus()
+  }
   FocusScope {
     id: scope
     anchors.fill: parent
@@ -568,11 +573,11 @@ FloatingWindow {
             Keys.onPressed: function(event) {
               if (event.key === Qt.Key_Escape) {
                 if (text !== "") text = ""
-                else scope.forceActiveFocus()
+                else win.leaveSearch()
                 event.accepted = true
               } else if (event.key === Qt.Key_Down) {
                 win.libIndex = 0
-                scope.forceActiveFocus()
+                win.leaveSearch()
                 event.accepted = true
               }
             }
@@ -627,7 +632,7 @@ FloatingWindow {
             color: win.foreground
             font.family: win.fontFamily
             font.pixelSize: Style.font.bodySmall
-            elide: Text.ElideRight
+            wrapMode: Text.Wrap
           }
 
           ListView {
@@ -872,7 +877,9 @@ FloatingWindow {
               required property var modelData
               textFormat: Text.PlainText
               Layout.fillWidth: true
-              text: modelData.name.replace(/_/g, " ") + " · " + strings.t("cast.tv." + modelData.state)
+              // Its own YouTube may ask who's watching: only somebody at the TV can choose
+              text: modelData.name.replace(/_/g, " ") + " · "
+                    + strings.t(modelData.waits_for === "account" ? "remote.yt.pickAccount" : "cast.tv." + modelData.state)
                     + (modelData.message && ["error", "skipped", "playing", "paused"].indexOf(modelData.state) >= 0 ? " · " + modelData.message : "")
               color: modelData.state === "error" ? win.urgent : win.dim
               font.family: win.fontFamily

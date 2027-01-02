@@ -22,6 +22,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 const (
@@ -40,6 +42,9 @@ type Beam struct {
 	Env         []string               // its environment
 	Scenes      string                 // the folder of the scenes
 	IsCommand   func(string) bool      // whether beam has a command of this name, which it runs over a scene called so
+	// Inside is what `rimokon present status --json` or `cast status --json` prints, found without
+	// starting it; ok is false when only the command can say. The page asks both every few seconds.
+	Inside func(ctx context.Context, words ...string) (out string, ok bool)
 
 	run1    func(argv []string, timeout time.Duration, input string) (bool, string) // for the tests (run)
 	demoRun DemoExecutor
@@ -49,6 +54,7 @@ type Beam struct {
 	running atomic.Int32    // the commands that run
 
 	mu                    sync.Mutex
+	starts                []*starting // the videos on their way to a TV, the last one sent at the end
 	strip                 remotecontrol.Strip
 	source                [5]string
 	instance, sourceStamp string
@@ -69,9 +75,12 @@ type Beam struct {
 
 	pipe     *pipe
 	pipeUsed time.Time
+	pipeLost time.Time // when one that said what plays had ended by itself (followVideo)
 
-	keys, levels *queue // what's pressed and typed, and the volume, for the TV there is (inTurn)
-	closed       bool   // Close was called: no more pipes
+	keys, levels *queue   // what's pressed and typed, and the volume, for the TV there is (inTurn)
+	held         *heldKey // the key that a finger on the page keeps down
+	left         string   // the last finger that left one (release)
+	closed       bool     // Close was called: no more pipes
 }
 
 type button struct {
@@ -109,8 +118,39 @@ func (b *Beam) run(argv []string, timeout time.Duration, input string) (ok bool,
 	return b.runWith(nil, argv, timeout, input)
 }
 
+// look is run for a command that only says how things are, without starting it when that can be. The
+// time is for both.
+func (b *Beam) look(argv []string, timeout time.Duration) (ok bool, out string) {
+	if b.Inside != nil && b.demoRun == nil && b.run1 == nil {
+		ctx := b.ctx
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		ctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		end := time.Now().Add(timeout)
+		if out, ok := b.Inside(ctx, argv...); ok {
+			return true, out
+		}
+		if timeout = time.Until(end); ctx.Err() != nil || timeout <= 0 {
+			return false, tookTooLong
+		}
+	}
+	if argv[0] == "present" {
+		argv = append([]string{b.Path()}, argv...)
+	}
+	return b.run(argv, timeout, "")
+}
+
+const tookTooLong = "the TV took too long to answer"
+
 // runWith is run with these in the command's environment too.
 func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) (ok bool, out string) {
+	return b.follow(env, argv, timeout, input, nil)
+}
+
+// follow is runWith for a command that says something before it ends: said gets each line.
+func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
 	b.running.Add(1)
 	defer b.running.Add(-1)
 	if b.demoRun != nil {
@@ -125,11 +165,6 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 	if b.run1 != nil {
 		return b.run1(argv, timeout, input)
 	}
-	if argv[0] == "cast" {
-		if _, err := exec.LookPath("cast"); err != nil { // then the one beside beam
-			argv = slices.Concat([]string{filepath.Join(filepath.Dir(b.Path()), "cast")}, argv[1:])
-		}
-	}
 	if input != "" {
 		input += "\n"
 	}
@@ -139,10 +174,10 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	r, err := command.Run(ctx, argv, slices.Concat(b.Env, env), input)
+	r, err := command.Follow(ctx, argv, slices.Concat(b.Env, env), input, said)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
-		return false, "the TV took too long to answer"
+		return false, tookTooLong
 	case errors.Is(err, context.Canceled):
 		return false, "rimokon web is stopping"
 	case err != nil:
@@ -160,7 +195,9 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 }
 
 // status is beam status and cast's, with what the page shows besides.
-func (b *Beam) status() object {
+func (b *Beam) status() object { return b.withStarting(b.statusNow()) }
+
+func (b *Beam) statusNow() object {
 	b.mu.Lock()
 	if b.last != nil && b.clock().Sub(b.lastAt) < statusFresh {
 		defer b.mu.Unlock()
@@ -182,7 +219,7 @@ func (b *Beam) status() object {
 	// While a presentation has the TV there is no cast
 	if shown := b.presentation(state); len(shown) > 0 {
 		state["present"] = shown
-	} else if ok, out := b.run([]string{"cast", "status", "--json"}, 10*time.Second, ""); ok {
+	} else if ok, out := b.look([]string{"cast", "status", "--json"}, 10*time.Second); ok {
 		if v, ok := parse([]byte(out)); ok {
 			state["cast"] = v
 		}
@@ -217,6 +254,7 @@ func (b *Beam) status() object {
 			(b.strip.Route != "speaker" || b.strip.Target == word(sp, "id"))
 		if same && b.strip.Source != "" {
 			state["keep_source"] = b.strip.Source
+			b.video(tv)
 		} else if !same && b.last != nil {
 			state["superseded"] = true
 		}
@@ -238,16 +276,18 @@ func (b *Beam) status() object {
 		b.closePipe()
 		b.kind, b.id = kind, id
 	}
+	b.followVideo(tv)
 	b.last, b.lastAt = state, b.clock()
 	return state
 }
 
 // Kind is what the page needs to know of a kind of TV.
 type Kind struct {
-	Pipe    bool // beam tv pipe: one connection that stays open, so keys are quick
-	Apps    bool // it opens apps
-	YouTube bool // it plays YouTube links itself, and isn't cast them
-	Cast    bool // it can be sent a video
+	Pipe      bool // beam tv pipe: one connection that stays open, so keys are quick
+	PipePlays bool // it says what YouTube plays there, and not in the TV's status
+	Apps      bool // it opens apps
+	YouTube   bool // it plays YouTube links itself, and isn't cast them
+	Cast      bool // it can be sent a video
 }
 
 // kindNow is the kind of the TV that commands go to.
@@ -392,7 +432,7 @@ func (b *Beam) tvList() answer {
 	tvs := []object{}
 	for _, row := range rows {
 		tvs = append(tvs, object{"name": row["name"], "kind": word(row, "kind"), "current": row["current"] == true,
-			"can_cast": b.About(word(row, "kind")).Cast})
+			"can_cast": b.About(word(row, "kind")).Cast && !route.To(word(row, "host"), word(row, "remote")).Remote()})
 	}
 	return answer{ok: true, data: object{"tvs": tvs, "pinned": b.TV}}
 }
@@ -403,9 +443,23 @@ type pipe struct {
 	in    *os.File
 	ended chan struct{} // closed once it has
 	said  *firstOf      // its stderr, for why it ended: read it then
+	ready chan struct{} // closed once its first line has come, which says
+	holds []string      // the keys that it can hold down
 
+	// Under Beam.mu:
 	asked   int                     // the number of the last line it was given
-	waiting map[int]chan pipeAnswer // the lines it hasn't answered yet, under Beam.mu
+	waiting map[int]chan pipeAnswer // the lines it hasn't answered yet
+	app     string                  // the app that it said is in front
+	playing object                  // and what plays there, if it said that
+}
+
+func (p *pipe) isOver() bool {
+	select {
+	case <-p.ended:
+		return true
+	default:
+		return false
+	}
 }
 
 // firstOf keeps the first 2 KB written to it.
@@ -420,8 +474,8 @@ func (f *firstOf) Write(b []byte) (int, error) {
 // (64 KiB), and is then taken as broken.
 const pipeWait = 2 * time.Second
 
-// openPipe starts one. Of what it says, only the answers to the lines it's given are read: the page asks
-// for the status.
+// openPipe starts one. Of what it says, only its first line, the answers to the lines it's given and what
+// plays are read: the page asks for the status.
 func (b *Beam) openPipe() bool {
 	if b.demoRun != nil {
 		return false
@@ -431,7 +485,7 @@ func (b *Beam) openPipe() bool {
 	}
 	argv := b.argv(b.TV, "tv", "pipe")
 	c := exec.Command(argv[0], argv[1:]...)
-	c.Env = b.Env
+	c.Env = append(slices.Clone(b.Env), youtube.LinkOf+"=.phone")
 	why := &firstOf{}
 	c.Stderr, c.WaitDelay = why, time.Second // (something it started may still have it)
 	c.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
@@ -454,7 +508,7 @@ func (b *Beam) openPipe() bool {
 		said.Close()
 		return false
 	}
-	p := &pipe{cmd: c, in: w, ended: make(chan struct{}), said: why, waiting: map[int]chan pipeAnswer{}}
+	p := &pipe{cmd: c, in: w, ended: make(chan struct{}), said: why, ready: make(chan struct{}), waiting: map[int]chan pipeAnswer{}}
 	read := make(chan struct{})
 	go func() {
 		defer close(read)
@@ -471,21 +525,79 @@ func (b *Beam) openPipe() bool {
 	return true
 }
 
-// answers hands out what the pipe says of the lines it was given, until it ends.
+// answers hands out what the pipe says of the lines it was given, and keeps what it says plays, until it
+// ends.
 func (b *Beam) answers(p *pipe, said io.Reader) {
+	ready := false
 	for r := bufio.NewReader(said); ; {
 		text, err := r.ReadBytes('\n')
-		var a pipeAnswer
-		if json.Unmarshal(text, &a) == nil && a.ID != 0 {
+		var a struct {
+			pipeAnswer
+			Ready    bool     `json:"ready"`
+			HoldKeys []string `json:"hold_keys"`
+		}
+		if json.Unmarshal(text, &a) != nil {
+			a.ID, a.Ready = 0, false
+		}
+		if a.Ready && !ready {
+			ready, p.holds = true, a.HoldKeys
+			close(p.ready)
+		}
+		if a.ID != 0 {
 			b.mu.Lock()
 			if asked := p.waiting[a.ID]; asked != nil {
-				asked <- a
+				asked <- a.pipeAnswer
 				delete(p.waiting, a.ID)
+			}
+			b.mu.Unlock()
+		}
+		if v, ok := parse(text); ok {
+			b.mu.Lock()
+			line, _ := v.(object)
+			if app, there := line["app"].(string); there {
+				p.app = app
+			}
+			if playing, there := line["playing"]; there {
+				p.playing, _ = playing.(object)
 			}
 			b.mu.Unlock()
 		}
 		if err != nil {
 			return
+		}
+	}
+}
+
+// videoAgain is how long it takes until a connection that ended is opened again just to say what plays: each
+// one links to YouTube anew, and the TV shows a notice of that.
+const videoAgain = time.Minute
+
+// followVideo keeps the pipe open while YouTube is in front and a page asks how the TV is, when only the
+// pipe says what plays there (Kind.PipePlays), and puts that in the TV's status. So the TV is asked no more
+// often for it. The caller has b.mu.
+func (b *Beam) followVideo(tv object) {
+	if b.strip.Mode != remotecontrol.YouTube || !b.About(b.kind).PipePlays {
+		return
+	}
+	now := b.clock()
+	if b.pipe != nil && b.pipe.isOver() {
+		b.closePipe()
+		b.pipeLost = now
+	}
+	if b.pipe == nil && (now.Sub(b.pipeLost) < videoAgain || !b.openPipe()) {
+		return
+	}
+	b.pipeUsed = now
+	b.video(tv)
+}
+
+// video puts what the pipe says plays in the TV's status, while both say that the same app is in front.
+// The caller has b.mu.
+func (b *Beam) video(tv object) {
+	if p := b.pipe; p != nil && p.playing != nil && p.app != "" && p.app == word(tv, "app") {
+		tv["playing"] = p.playing
+		if canJump(p.playing) {
+			tv["can_jump"] = true
 		}
 	}
 }
@@ -505,10 +617,9 @@ func (b *Beam) closePipe() {
 	if b.pipe == nil {
 		return
 	}
+	b.holdEnds() // it lets go of the key as it ends
 	b.pipe.in.Close()
-	select {
-	case <-b.pipe.ended: // its process id may be another program's by now
-	default:
+	if !b.pipe.isOver() { // (else its process id may be another program's by now)
 		syscall.Kill(-b.pipe.cmd.Process.Pid, syscall.SIGTERM)
 	}
 	b.pipe = nil
@@ -538,7 +649,7 @@ func (b *Beam) Close() {
 // presentation is what's presented from this computer (rimokon present), if anything is. A page that's
 // pinned to a TV shows only one that's on that TV.
 func (b *Beam) presentation(state object) object {
-	ok, out := b.run([]string{b.Path(), "present", "status", "--json"}, 5*time.Second, "")
+	ok, out := b.look([]string{"present", "status", "--json"}, 5*time.Second)
 	if !ok {
 		return nil
 	}

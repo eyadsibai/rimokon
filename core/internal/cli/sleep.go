@@ -68,11 +68,8 @@ func (b *beam) sleepOf(ctx context.Context, tv *config.Dict, args []string) int 
 	switch kind := sleeptimer.TVOf(tv).Kind; {
 	case !device.Has(kind):
 		return b.die(fmt.Sprintf("TV '%s' has an unknown kind '%s' (%s)", name, kind, config.OneOf(config.OwnKinds)))
-	case device.About(kind).Remote:
-	case device.About(kind).Cast == device.ByGoogleCast:
-		return b.die(name + " is a Google Cast device, which rimokon can't turn off")
-	default:
-		return b.die(name + " is set up for casting only, so rimokon can't turn it off")
+	case cant(kind, opOff, nil) != "":
+		return cannot(b.stderr, name, kind, cant(kind, opOff, nil))
 	}
 	secs, err := sleeptimer.Parse(length)
 	if err != nil {
@@ -226,5 +223,5 @@ func (b *beam) sleepOff(ctx context.Context, name, token string) int {
 	}
 	b.settings, b.byItself = s, true
 	c := &command{beam: b, drv: drv, tv: name, kind: cfg.Kind, timer: true}
-	return c.dispatch(pair.ByItself(ctx), opOff, nil, tv, "off", true)
+	return c.dispatch(pair.ByItself(ctx), opOff, nil, tv)
 }

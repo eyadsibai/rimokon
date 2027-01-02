@@ -21,6 +21,7 @@ type Device struct {
 	CanControl    bool
 	Cast          string   // its Google Cast id, "yes" when it gives none, "" when it's no Cast device with a screen
 	AdvertisedMAC string   `json:"-"` // unauthenticated Android mDNS claim; never a saved or verified identity
+	MAC           string   `json:"-"` // its MAC address by this computer's neighbour table, once setup has looked
 	Members       []Member `json:"-"` // the other speakers of its group, each confirmed by itself
 }
 

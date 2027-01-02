@@ -7,12 +7,12 @@ import (
 	"fmt"
 	"os"
 	"os/user"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/doctor"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 const tries = 3
@@ -189,7 +189,7 @@ func userName() string {
 	return name
 }
 
-var fourDigits = regexp.MustCompile(`^[0-9]{4}$`)
+var fourDigits = lazy.Pattern(`^[0-9]{4}$`)
 
 func (s *Setup) askPIN(ctx context.Context) (string, error) {
 	for {

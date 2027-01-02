@@ -17,7 +17,7 @@ func TestStatus_NamesTheAppAfterTheTVAnswers(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (sim.Host()) + "'\n")
-	h.Beam("vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 
 	const id = "com.webos.app.livetv"
 	r := h.Beam("status", "--json")

@@ -32,7 +32,7 @@ var askedJourneys = []journey{
 // aboutSeconds is about how long each takes, putting the TV back included. They were measured on the
 // simulated LG, which loads a video as slowly as a real one (lg.RealLoad).
 var aboutSeconds = map[string]int{
-	"message_full_screen": 30, "message_over_a_film": 35, "present_pages": 80, "cast_sound_only": 30,
+	"message_full_screen": 35, "message_over_a_film": 40, "present_pages": 100, "cast_sound_only": 45,
 	"whose_video": 70, "status_after_resume": 20, "activity_plan_and_start": 10,
 }
 
@@ -51,15 +51,12 @@ func expected(journeys []journey) string {
 	return fmt.Sprintf("about %d s: %s", total, strings.Join(parts, ", "))
 }
 
-// asked is a journey that runs only when RIMOKON_E2E_RUN names it. Its casts are logged with what the
-// TV answers to Play (CAST_DEBUG).
+// asked is a journey that runs only when RIMOKON_E2E_RUN names it.
 func asked(run func(context.Context, *runner, io.Writer) error) func(context.Context, *runner, io.Writer) error {
 	return func(ctx context.Context, r *runner, diagnostic io.Writer) error {
 		if r.intent.run == nil {
 			return skipped{"it runs only when RIMOKON_E2E_RUN names it"}
 		}
-		r.env["CAST_DEBUG"] = "1"
-		defer delete(r.env, "CAST_DEBUG")
 		return run(ctx, r, diagnostic)
 	}
 }
@@ -91,11 +88,14 @@ const (
 	whoseTwoName  = "two.mp4"
 	whoseLateName = "late.mp4"
 	whoseSeconds  = 12
-	soundMP3Name  = "one.mp3"
-	soundFLACName = "two.flac"
-	soundSeconds  = 90
 	roomScene     = "e2e_room"
 )
+
+// soundQueue are castSoundOnly's files. The first is long enough to see its clock count up.
+var soundQueue = []struct {
+	name    string
+	seconds int
+}{{"one.aiff", 12}, {"two.mp3", 90}, {"three.flac", 90}}
 
 // silentClips are the clips without a sound, and how many seconds apart their keyframes are: an LG may
 // land on the one before the place it's sent to.
@@ -108,12 +108,16 @@ func allowedAsked(r *runner, args []string) bool {
 	}
 	video := func(name string) string { return filepath.Join(r.root, "Videos", name) }
 	name := r.selection.TV.Name
+	sounds := []string{"cast", "--audio"}
+	for _, sound := range soundQueue {
+		sounds = append(sounds, video(sound.name))
+	}
 	for _, fixed := range [][]string{
+		sounds,
 		{"message", "--for", messageMost, messageEnglish}, {"message", "--for", messageMost, messageArabic},
-		{"message", messageEnglish}, {"message", "--over", "--for", "6s", messageEnglish}, {"message", "--clear"},
+		{"message", messageEnglish}, {"message", "--over", "--for", "9s", messageEnglish}, {"message", "--clear"},
 		{"present", name, r.album()}, {"present", name, r.document()},
 		{"present", "next"}, {"present", "prev"}, {"present", "stop"},
-		{"cast", "--audio", video(soundMP3Name), video(soundFLACName)},
 		{"cast", video(filmClipName)}, {"cast", "seek", "30"},
 		{"cast", video(whoseOneName)}, {"cast", video(whoseLateName)}, {"cast", "--transcode", video(whoseOneName)}, {"cast", video(whoseOneName), video(whoseTwoName)},
 		{"activity", roomScene, "--plan"}, {"activity", roomScene}, {"activity", "status"}, {"activity", "stop"},
@@ -181,11 +185,14 @@ func (p *child) letGo() error {
 	}
 }
 
-// keep takes a screenshot, and puts a copy in RIMOKON_E2E_SHOTS for the person to look at. Without
-// RIMOKON_E2E_SCREENSHOT there's none.
-func (r *runner) keep(ctx context.Context, diagnostic io.Writer, name string) error {
+// keep takes a screenshot of what has been on the screen since shown, once the TV's own bar is off it, and
+// puts a copy in RIMOKON_E2E_SHOTS for the person to look at. Without RIMOKON_E2E_SCREENSHOT there's none.
+func (r *runner) keep(ctx context.Context, diagnostic io.Writer, name string, shown time.Time) error {
 	if !r.intent.optional.screenshot {
 		return nil
+	}
+	if err := r.pause(ctx, barGoes-time.Since(shown)); err != nil {
+		return err
 	}
 	from, err := r.shot(ctx, name)
 	if err != nil {

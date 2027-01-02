@@ -29,6 +29,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cast"
@@ -343,6 +344,45 @@ func TestAGuestsLatePress(t *testing.T) {
 	}
 }
 
+// A TV that doesn't open a connection in time doesn't get the press either, and the guest isn't left waiting: any
+// driver stops with its context.
+func TestAGuestsPressWhileTheTVDoesntConnect(t *testing.T) {
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	s := fixedServer(t)
+	_, key := pass(t, s, time.Hour, 40)
+	for _, why := range []error{keypress.ErrLate, context.Canceled} {
+		s.connect = func(ctx context.Context, _ device.Config) (device.Session, error) { <-ctx.Done(); return nil, why }
+		began := time.Now()
+		if _, a := pressed(s, key, "key", `{"key":"up"}`); a.OK || a.Error != guestNoTV {
+			t.Errorf("%v: %+v", why, a)
+		}
+		if took := time.Since(began); took > 5*time.Second {
+			t.Errorf("%v: it took %v", why, took)
+		}
+	}
+}
+
+// A driver stops waiting for the TV once the press is too late, and ends with its context. The guest is told that it
+// took too long, and not that the TV refused.
+func TestAGuestsPressThatTheTVKeepsWaiting(t *testing.T) {
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1")
+	s := fixedServer(t)
+	_, key := pass(t, s, time.Hour, 40)
+	tv := &slowTV{volume: func(ctx context.Context) (device.Volume, error) { <-ctx.Done(); return device.Volume{}, ctx.Err() }}
+	s.connect = func(context.Context, device.Config) (device.Session, error) { return asksFirst{tv}, nil }
+	if _, a := pressed(s, key, "volume", `{"step":"up"}`); a.OK || a.Error != guestLate {
+		t.Errorf("%+v", a)
+	}
+}
+
+// asksFirst is a TV that's asked how loud it is before it's turned up.
+type asksFirst struct{ *slowTV }
+
+func (f asksFirst) SetVolume(ctx context.Context, _ device.VolumeChange) error {
+	_, err := f.Volume(ctx)
+	return err
+}
+
 // A page left open doesn't connect to the TV each time it asks, and is never told the driver's words.
 func TestWhatAGuestSeesOfTheTV(t *testing.T) {
 	s := fixedServer(t)
@@ -588,4 +628,75 @@ func TestAGuestLinkOpenedWhileTheSettingsAreSaved(t *testing.T) {
 			t.Errorf("%s answers %d with its settings back: %s", path[:6], w.Code, w.Body)
 		}
 	}
+}
+
+// A link keeps to its TV. What Rimokon learns by itself about that one is no change; what would be
+// another TV ends it, also when it's only learned after the link was made.
+func TestAGuestLinkKeepsToItsTV(t *testing.T) {
+	const mac, another = "02:00:00:00:00:42", "02:00:00:00:00:99"
+	conf := func(host, mac, more string) string {
+		if mac != "" {
+			mac = "mac = '" + mac + "'\n"
+		}
+		return "kind = 'lg'\nhost = '" + host + "'\n" + mac + more
+	}
+	const old, moved = "127.0.0.2", "127.0.0.3"
+	for name, c := range map[string]struct {
+		made string
+		then []string
+		ends bool // with the last of them
+	}{
+		"a new address":                     {conf(old, mac, ""), []string{conf(moved, mac, "")}, false},
+		"another spelling":                  {conf(old, mac, ""), []string{conf(moved, "02-00-00-00-00-42", "")}, false},
+		"a port found again":                {conf(old, mac, ""), []string{conf(old, mac, "adbport = 5556\n")}, false},
+		"another TV at the address":         {conf(old, mac, ""), []string{conf(old, another, "")}, true},
+		"another TV elsewhere":              {conf(old, mac, ""), []string{conf(moved, another, "")}, true},
+		"elsewhere, without a MAC":          {conf(old, mac, ""), []string{conf(moved, "", "")}, true},
+		"another setting":                   {conf(old, mac, ""), []string{conf(moved, mac, "speaker = 'sound'\n")}, true},
+		"elsewhere, never with a MAC":       {conf(old, "", ""), []string{conf(moved, "", "")}, true},
+		"a MAC learned":                     {conf(old, "", ""), []string{conf(old, mac, "")}, false},
+		"a MAC learned with a new address":  {conf(old, "", ""), []string{conf(moved, mac, "")}, true},
+		"a MAC learned, then a new address": {conf(old, "", ""), []string{conf(old, mac, ""), conf(moved, mac, "")}, true},
+		"a MAC learned, then another TV's":  {conf(old, "", ""), []string{conf(old, mac, ""), conf(old, another, "")}, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := guestServer(t, c.made)
+			must(t, pair.Save(pair.Path("lg", "living", "client-key"), "key"))
+			_, key := pass(t, s, time.Hour, 40)
+			tv, host := &slowTV{}, ""
+			s.connect = func(_ context.Context, c device.Config) (device.Session, error) {
+				host = c.Host + " " + c.Field("host")
+				return tv, nil
+			}
+			for i, now := range c.then {
+				must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+now)))
+				want := 200
+				if c.ends && i == len(c.then)-1 {
+					want = 403
+				}
+				if code, a := pressed(s, key, "key", `{"key":"up"}`); code != want {
+					t.Fatalf("after %q it answers %d: %s", now, code, a.Error)
+				}
+			}
+			if at := strings.Contains(c.then[len(c.then)-1], moved); !c.ends && at && host != moved+" "+moved {
+				t.Errorf("the press went to %q", host)
+			}
+			if c.ends {
+				must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+c.made)))
+				if code, _ := pressed(s, key, "key", `{"key":"up"}`); code != 403 {
+					t.Error("it's back with the first settings")
+				}
+			}
+		})
+	}
+	t.Run("a new address and another pairing", func(t *testing.T) {
+		s := guestServer(t, conf(old, mac, ""))
+		must(t, pair.Save(pair.Path("lg", "living", "client-key"), "key"))
+		p, _ := pass(t, s, time.Hour, 40)
+		must(t, config.WritePrivate(config.ConfigFile(), []byte("[tv.living]\n"+conf(moved, mac, ""))))
+		must(t, pair.Save(pair.Path("lg", "living", "client-key"), "another"))
+		if s.good(p) != errOver {
+			t.Error("it goes on")
+		}
+	})
 }

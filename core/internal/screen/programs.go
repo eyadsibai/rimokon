@@ -9,7 +9,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +17,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // The programs themselves. Each run is in a process group of its own, so that a terminal's
@@ -28,6 +28,15 @@ const (
 	limit     = 15 * time.Second
 	unitLimit = 100 * time.Second // systemd gives a service 90 to stop
 )
+
+// OnlyLooking is ctx for a command that asks and changes nothing: should that command die (its
+// own caller waits only so long), what it asked goes with it. A program that hangs would
+// otherwise stay for good, one more with each look.
+func OnlyLooking(ctx context.Context) context.Context {
+	return context.WithValue(ctx, onlyLooking{}, true)
+}
+
+type onlyLooking struct{}
 
 type result struct {
 	out, err string
@@ -46,6 +55,9 @@ func run(ctx context.Context, limit time.Duration, env []string, name string, ar
 		c.Env = append(os.Environ(), env...)
 	}
 	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	if ctx.Value(onlyLooking{}) != nil {
+		endWithParent(c.SysProcAttr)
+	}
 	c.Cancel = func() error { return syscall.Kill(-c.Process.Pid, syscall.SIGTERM) }
 	c.WaitDelay = time.Second
 	failed := c.Run()
@@ -246,7 +258,7 @@ func (SunshineUnit) Listening(ctx context.Context) bool {
 	return run(ctx, limit, nil, "ss", "-ltnH", "sport = :47989").out != ""
 }
 
-var usedBy = regexp.MustCompile(`users:\(\("([^"]+)"`)
+var usedBy = lazy.Pattern(`users:\(\("([^"]+)"`)
 
 // Busy tries each port as Sunshine does (a connection that has just ended is in nobody's way),
 // and asks ss for the program that has it: it names only the user's own.
@@ -338,7 +350,7 @@ func (p Pactl) Streams(ctx context.Context) (streams []Stream, err error) {
 	return streams, err
 }
 
-var sinkName = regexp.MustCompile(`\bsink_name="?([^\s"]+)`)
+var sinkName = lazy.Pattern(`\bsink_name="?([^\s"]+)`)
 
 func (p Pactl) NullSinks(ctx context.Context) (mods []Module, err error) {
 	rows, err := p.rows(ctx, "modules", 2)

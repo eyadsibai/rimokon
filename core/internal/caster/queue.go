@@ -11,6 +11,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
 // ---------- the queue's file ----------
@@ -134,13 +135,32 @@ func (p *queuePlayer) numbered(args []any, n int) (at int, ok bool, err error) {
 	if err != nil {
 		return 0, false, err
 	}
-	at, err = strconv.Atoi(py.Strip(s))
+	at, err = itemNumber(s)
+	return at - 1, err == nil && at >= 1 && at <= len(p.items), err
+}
+
+// itemNumber reads a video's number, as cast status counts them: 0 for one too large for any queue.
+func itemNumber(s string) (int, error) {
+	at, err := strconv.Atoi(py.Strip(s))
 	if errors.Is(err, strconv.ErrRange) {
-		return 0, false, nil
+		return 0, nil
 	} else if err != nil {
-		return 0, false, refusal("can't read " + py.Repr(s) + " as a video's number; cast status lists them")
+		return 0, refusal("can't read " + py.Repr(s) + " as a video's number; cast status lists them")
 	}
-	return at - 1, at >= 1 && at <= len(p.items), nil
+	return at, nil
+}
+
+// seekTo reads where a seek goes: a place in seconds, or so many seconds on or back from here.
+func seekTo(where string) (to float64, relative bool, err error) {
+	if relativeRe.MatchString(where) {
+		by, _ := strconv.Atoi(where)
+		return float64(by), true, nil
+	}
+	t, ok := dlna.Seconds(where)
+	if !ok {
+		return 0, false, refusal("can't read " + py.Repr(where) + " as a time")
+	}
+	return float64(t), false, nil
 }
 
 func (p *queuePlayer) add(instead bool, args []any, opts *py.Object) error {

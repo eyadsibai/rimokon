@@ -4,7 +4,9 @@ import "strings"
 
 // Foreground reports an app ID even when an input is selected. Keep
 // hardware source IDs in the journal so a return to HDMI uses SetInput.
-func (s *session) ActivityInput(id string) string {
+func (s *session) ActivityInput(id string) string { return hdmiInput(id) }
+
+func hdmiInput(id string) string {
 	suffix, match := strings.CutPrefix(id, "com.webos.app.hdmi")
 	if !match || len(suffix) != 1 || suffix[0] < '1' || suffix[0] > '4' {
 		return ""

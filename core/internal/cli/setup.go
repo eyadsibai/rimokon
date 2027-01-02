@@ -14,6 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // beam setup: finds the TVs and speakers on the network, pairs them, names them and saves them;
@@ -67,12 +68,12 @@ func (b *beam) setup(ctx context.Context, args []string) int {
 			renewYes = true
 			continue
 		}
-		if want != "" {
+		if want != "" || isOption(arg) {
 			return b.die("usage: rimokon setup [ip] [--yes]")
 		}
 		var err error
 		if want, err = wanted(arg); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 	}
 	return b.withSetupUndo(ctx, func(ctx context.Context) int {
@@ -100,6 +101,9 @@ func (b *beam) quit(format string, args ...any) error {
 // setUp goes through setup's phases. What one has saved stays, whatever ends a later one; only a
 // TV that isn't paired in the end is undone (orPutBack).
 func (b *beam) setUp(ctx context.Context, want string, renewYes bool) error {
+	if route.Remote(want) { // no search gets there (discover.At)
+		return b.quit("%[1]s is on a remote route, where Rimokon can't find out what a device is. For a TV, give its kind: rimokon setup --remote %[1]s --kind <kind>", want)
+	}
 	found, quiet, err := b.lookFor(ctx, want)
 	if err != nil {
 		return err
@@ -258,7 +262,7 @@ func (b *beam) onHDMI(ctx context.Context) []discover.Device {
 		return nil
 	}
 	var out bytes.Buffer
-	if err := drv.(device.ToolCommander).ToolCommand(ctx, "find", []string{"--json"}, &out); err != nil {
+	if err := drv.(device.OwnCommander).OwnCommand(ctx, "find", []string{"--json"}, &out); err != nil {
 		return nil
 	}
 	var adapters []struct {

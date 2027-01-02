@@ -19,7 +19,7 @@ import (
 const (
 	baseYTVideo        = "jNQXAC9IVRw"
 	baseWakeNotice     = "the TV is off: turning it on\n"
-	baseDialCloseError = "lgtv: close failed: 403 access denied\n"
+	baseDialCloseError = "beam: close failed: 403 access denied\n"
 )
 
 func baseSearchLaunch(query string) lgsim.Launch {
@@ -74,7 +74,7 @@ func TestLGYouTubeSearch_TimedOutStartStillGoesBackOnClose(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"launch_delay": 3})
 	h.yt().with("LGTV_YT_START=1").Beam("tv", "ytsearch", "--on-tv", "rain").Want(1, "",
-		"lgtv: the TV's YouTube app didn't come on screen; once it's up, search again\n")
+		"beam: the TV's YouTube app didn't come on screen; once it's up, search again\n")
 	h.baseWantLaunches(baseSearchLaunch("rain"))
 	h.Until("YouTube on screen", func() bool { return h.state().App == baseYouTube })
 	h.Beam("tv", "close", "youtube").Want(0, "closed YouTube\nback to Live TV\n", "")
@@ -106,8 +106,8 @@ func TestLGYouTubeSearch_ForegroundPermissionDenied(t *testing.T) {
 
 func TestLGYouTubeSearch_UsageAndTVOff(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "ytsearch", "--on-tv").Want(1, "", "lgtv: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
-	h.input("\n").Beam("tv", "ytsearch", "--on-tv", "--stdin").Want(1, "", "lgtv: nothing came on stdin\n")
+	h.Beam("tv", "ytsearch", "--on-tv").Want(2, "", "beam: usage: rimokon tv ytsearch [--on-tv] <query> | --stdin\n")
+	h.input("\n").Beam("tv", "ytsearch", "--on-tv", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 	h.sim.Set(to{"power": "off"})
 	h.Beam("tv", "ytsearch", "--on-tv", "rain").Want(1, "", notOn)
 	h.baseWantLaunches()
@@ -116,7 +116,7 @@ func TestLGYouTubeSearch_UsageAndTVOff(t *testing.T) {
 func TestLGYouTubeSearch_RefusesLinks(t *testing.T) {
 	h := newTV(t)
 	h.input("https://youtu.be/dQw4w9WgXcQ?t=s3cret\n").Beam("tv", "ytsearch", "--on-tv", "--stdin").Want(1, "",
-		"lgtv: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+		"beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
 	h.baseWantLaunches()
 }
 
@@ -299,7 +299,7 @@ func TestLGDIAL_TimesOutWaitingForScreenID(t *testing.T) {
 	h.baseDIALPreviouslyOpenedOverSSAP()
 	began := time.Now()
 	h.with(noWOL, "LGTV_YT_DIAL=3").Beam("tv", "youtube", baseYTVideo).Want(1, "",
-		"lgtv: the TV's YouTube app didn't give a screen id\n")
+		"beam: the TV's YouTube app didn't give a screen id\n")
 	if elapsed := time.Since(began); elapsed >= 20*time.Second {
 		t.Errorf("waiting for a screen took %s, want under 20s", elapsed)
 	}
@@ -338,7 +338,7 @@ func TestLGDIAL_RefusedStop(t *testing.T) {
 	h.sim.Set(to{"dial_reattach": false, "dial_stop_refused": true})
 	h.baseDIALPreviouslyOpenedOverSSAP()
 	h.with(noWOL, "LGTV_YT_DIAL=15").Beam("tv", "youtube", baseYTVideo).Want(1, "",
-		"lgtv: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
+		"beam: couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)\n")
 	h.baseWantDIALLog("POST", "DELETE")
 }
 

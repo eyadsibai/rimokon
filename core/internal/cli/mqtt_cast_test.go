@@ -124,6 +124,11 @@ func (b *bridgeBus) has(end, value string) bool {
 
 func (b *bridgeBus) press(t *testing.T, end string) {
 	t.Helper()
+	b.deliver(t, end, "PRESS")
+}
+
+func (b *bridgeBus) deliver(t *testing.T, end, payload string) {
+	t.Helper()
 	b.Lock()
 	i := slices.IndexFunc(b.topics, func(topic string) bool { return strings.HasSuffix(topic, end) })
 	if i < 0 {
@@ -132,7 +137,7 @@ func (b *bridgeBus) press(t *testing.T, end string) {
 	}
 	topic := b.topics[i]
 	b.Unlock()
-	b.messages <- mqtt.Message{Topic: topic, Payload: "PRESS", At: time.Now()}
+	b.messages <- mqtt.Message{Topic: topic, Payload: payload, At: time.Now()}
 }
 
 func eventually(t *testing.T, what string, is func() bool) {

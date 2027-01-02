@@ -27,7 +27,7 @@ func macAudioFixture(t *testing.T) (*contract.Home, *contract.Sim) {
 	t.Cleanup(func() { speaker.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", speaker.Port()))
 	h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = %s\n[speaker.arc]\nkind = 'sonos'\nhost = %s\n", contract.TOMLString(tv.Host()), contract.TOMLString(speaker.Host())))
-	h.Beam("-t", "living", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("-t", "living", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	return h, tv
 }
 
@@ -37,7 +37,7 @@ func TestMacAudioFixtureOnOneLoopback(t *testing.T) {
 	t.Setenv("RIMOKON_TEST_ONE_LOOPBACK", "1")
 	h, _ := macAudioFixture(t)
 	h.Beam("-s", "=arc", "vol").Want(0, "25\n", "")
-	h.Beam("-t", "=living", "vol").Want(0, "volume:  12 \n", "")
+	h.Beam("-t", "=living", "vol").Want(0, "12\n", "")
 	result := h.Beam("-s", "=arc", "status", "--json", "--target")
 	if result.Code != 0 {
 		t.Fatalf("selected speaker status: exit %d, %s", result.Code, result.Err)

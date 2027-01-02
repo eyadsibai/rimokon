@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // on starts the screen, or switches the one that's on.
@@ -81,7 +81,7 @@ func (s *Screen) start(ctx context.Context, o Options, letGo func()) error {
 		s.tell(ctx, err)
 		s.undo(ctx, "couldn't start the wireless screen", undo)
 		s.reopen(ctx, letGo)
-		return errSaid
+		return said(err)
 	}
 	// Sunshine runs: from here on, off is the way back
 	if o.Layout == "mirror" { // the monitor of its own goes only now: had Sunshine not started, its windows would have moved for nothing
@@ -202,7 +202,7 @@ func (s *Screen) runOurs(ctx context.Context) error {
 	return s.Sun.Run(ctx, unit, s.confFile())
 }
 
-var sunPort = regexp.MustCompile(`(?m)^\s*port\s*=\s*(\d{1,5})\s*$`)
+var sunPort = lazy.Pattern(`(?m)^\s*port\s*=\s*(\d{1,5})\s*$`)
 
 // port is the one Sunshine's settings name.
 func (s *Screen) port() int {
@@ -369,7 +369,7 @@ func (s *Screen) reopen(ctx context.Context, letGo func()) {
 const stuck = "tv-sunshine.service didn't stop (see: systemctl --user status tv-sunshine)"
 
 // ownSettings are the lines of the user's sunshine.conf that beam screen has its own of.
-var ownSettings = regexp.MustCompile(`^\s*(capture|output_name|sunshine_name|stream_audio|file_apps|log_path)\s*=`)
+var ownSettings = lazy.Pattern(`^\s*(capture|output_name|sunshine_name|stream_audio|file_apps|log_path)\s*=`)
 
 // writeConf writes Sunshine's settings for this stream: the user's own, with beam screen's.
 func (s *Screen) writeConf(out, audio string) error {

@@ -12,6 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
@@ -23,6 +24,10 @@ import (
 // and JSON lines out: ready with keyboard, pad and hold_keys first, then
 // {"power": ...} and {"app": ..., "grid": ""} as they change, and with network debugging
 // {"playing": {...}|null}, each second something plays.
+//
+// Where the TV listens, hold_keys has VOICE too: what's said here goes to the TV while that's held. {"talk":
+// "listening"} says that the TV listens, and {"talk": "over"} that it stopped while the key is still down. {"talk":
+// "tapped"} is that it was let go too soon for a word.
 
 // wakeGuard is how long a wake counts as on its way: POWER toggles, and the TV says it's on
 // only a while later, so a second wake before that would put it back to sleep.
@@ -73,7 +78,7 @@ func (p *pipe) event(e remotev2.Event) {
 // say is a line on stderr: what went wrong, the pipe going on.
 func (p *pipe) say(format string, a ...any) {
 	if w := p.s.d.stderr; w != nil {
-		fmt.Fprintf(w, "androidtv pipe: "+format+"\n", a...)
+		fmt.Fprintf(w, naming.Command()+" pipe: "+format+"\n", a...)
 	}
 }
 
@@ -81,7 +86,7 @@ func (p *pipe) say(format string, a ...any) {
 // starts the pipe's background work (what plays, the pad's arrows), and when the commands,
 // the TV or ctx end it, stops listening and waits for that work.
 func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writer) (err error) {
-	s.audioSettings.WarnOnInvalidConfig(s.d.stderr, "androidtv pipe")
+	s.audioSettings.WarnOnInvalidConfig(s.d.stderr, naming.Command()+" pipe")
 	start := time.Now()
 	rimokonlog.LogSafe("beam-core", "INFO", "androidtv pipe: opened for the TV", "")
 	defer func() {
@@ -100,7 +105,8 @@ func (s *session) Pipe(ctx context.Context, in <-chan keypress.Line, out io.Writ
 	p.listen()
 	defer s.unlisten()
 
-	input := &pipeInput{p: p, tasks: &tasks, started: make(chan *playWatch, 1), arrows: newArrowQueue()}
+	input := &pipeInput{p: p, tasks: &tasks, started: make(chan *playWatch, 1), arrows: newArrowQueue(), talks: newTalks(ctx, s.d, &tasks)}
+	defer func() { input.talks.close(err) }()
 	// What plays, in the background: an adb that can't reach the TV takes seconds to give
 	// up, and keys mustn't wait for that
 	if s.d.adb() {
@@ -135,9 +141,19 @@ func (p *pipe) listen() {
 	for i, key := range holdKeys {
 		names[i] = key
 	}
+	if s.canTalk() {
+		names = append(names, voiceHold)
+	}
 	p.emit(jsonv.NewObject().Set("ready", true).Set("keyboard", true).Set("pad", "dpad").Set("hold_keys", names))
 	p.power(st.On)
 	p.app(st.App)
+}
+
+// talk says how talking to the TV goes: listening, over or tapped.
+func (p *pipe) talk(how string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.emit(jsonv.NewObject().Set("talk", how))
 }
 
 // unlisten ends listen: what the TV says goes to no pipe.

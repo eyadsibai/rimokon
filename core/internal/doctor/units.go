@@ -2,10 +2,10 @@ package doctor
 
 import (
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -18,18 +18,18 @@ var removedTools = map[string]string{
 }
 
 var (
-	lineGoesOn = regexp.MustCompile(`\\\r?\n`)
+	lineGoesOn = lazy.Pattern(`\\\r?\n`)
 	// A unit's command lines: what follows systemd's -@+!:| prefixes. An empty one (ExecStart=,
 	// which clears those before it) ends at its line: the space round the = is never a new line's
-	unitExec = regexp.MustCompile(`(?m)^\s*Exec(?:Condition|Reload|(?:Start|Stop)(?:Pre|Post)?)[^\S\n]*=[^\S\n]*[-@+!:|]*(.*)$`)
+	unitExec = lazy.Pattern(`(?m)^\s*Exec(?:Condition|Reload|(?:Start|Stop)(?:Pre|Post)?)[^\S\n]*=[^\S\n]*[-@+!:|]*(.*)$`)
 
 	shells = []string{"sh", "bash", "dash", "zsh", "ksh", "fish"}
 	// Words a command may follow, and what may come between (an option, VAR=x, timeout's 5s)
 	beforeCommand = []string{"if", "then", "elif", "else", "while", "until", "do", "!", "{", "env", "exec", "command",
 		"nohup", "setsid", "nice", "sudo", "time", "timeout"}
-	notCommand = regexp.MustCompile(`^(?:-|\w+=|[\d.]+[smhd]?$)`)
-	asksFor    = regexp.MustCompile(`^-\w*[vV]`)
-	dashC      = regexp.MustCompile(`^-\w*c\w*$`)
+	notCommand = lazy.Pattern(`^(?:-|\w+=|[\d.]+[smhd]?$)`)
+	asksFor    = lazy.Pattern(`^-\w*[vV]`)
+	dashC      = lazy.Pattern(`^-\w*c\w*$`)
 )
 
 // unitRuns are the commands Beam no longer has, and beam (its old name), that a unit's own run, each once, in order.

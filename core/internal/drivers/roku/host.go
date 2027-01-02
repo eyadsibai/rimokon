@@ -47,7 +47,7 @@ func (d *Driver) elsewhere() bool {
 func (d *Driver) where(ctx context.Context, look bool) (string, error) {
 	host := cmp.Or(os.Getenv("ROKUTV_HOST"), d.cfg.Host)
 	if host == "" {
-		return "", device.Errorf(device.ErrCantDo, "set the Roku's host or run rimokon setup")
+		return "", device.NoAddress()
 	}
 	host, err := rokuHost(host)
 	if err != nil || d.known == nil || d.elsewhere() {

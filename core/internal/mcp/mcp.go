@@ -56,7 +56,7 @@ const (
 
 // words is what the server says of itself and its tools: the schemas here are also what a call's
 // arguments are checked against (check).
-var words = func() (w struct {
+var words = sync.OnceValue(func() (w struct {
 	Instructions string
 	Tools        json.RawMessage
 }) {
@@ -64,7 +64,7 @@ var words = func() (w struct {
 		panic(err)
 	}
 	return w
-}()
+})
 
 //go:embed mcp.json
 var mcpJSON []byte
@@ -272,19 +272,19 @@ func (s *Server) request(id json.RawMessage, method string, params map[string]js
 			version = legacy[0]
 		}
 		s.reply(id, now, object{"protocolVersion": version, "capabilities": capabilities, "serverInfo": serverInfo,
-			"instructions": words.Instructions})
+			"instructions": words().Instructions})
 	case method == "server/discover" && !now:
 		return &rpcError{Code: invalidParams, Message: fmt.Sprintf("server/discover needs _meta %s (one of %s)",
 			metaVersion, strings.Join(modern, ", "))}
 	case method == "server/discover":
 		s.reply(id, now, lasts(object{"supportedVersions": modern, "capabilities": capabilities,
-			"instructions": words.Instructions}))
+			"instructions": words().Instructions}))
 	case method == "ping":
 		s.reply(id, now, object{})
 	case method == "tools/list" && now:
-		s.reply(id, now, lasts(object{"tools": words.Tools}))
+		s.reply(id, now, lasts(object{"tools": words().Tools}))
 	case method == "tools/list":
-		s.reply(id, now, object{"tools": words.Tools})
+		s.reply(id, now, object{"tools": words().Tools})
 	default:
 		return &rpcError{Code: methodNotFound, Message: "Method not found: " + method}
 	}
@@ -294,7 +294,7 @@ func (s *Server) request(id json.RawMessage, method string, params map[string]js
 // call starts a tool, and answers when it's done. The messages after it are read meanwhile.
 func (s *Server) call(id json.RawMessage, params map[string]json.RawMessage, now bool) *rpcError {
 	name, err := py.Load(orNull(params["name"]))
-	tool := tools[py.Str(name)]
+	tool := tools()[py.Str(name)]
 	if _, isText := name.(string); err != nil || !isText || tool == nil {
 		return &rpcError{Code: invalidParams, Message: "Unknown tool: " + py.Str(name)}
 	}

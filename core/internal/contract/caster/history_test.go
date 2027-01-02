@@ -53,7 +53,7 @@ func TestFromStart(t *testing.T) {
 	f.ok("stop")
 	f.ok("resume")
 	f.until(object{"state": "playing", "resumed_from": func(v any) bool { return num(v) >= 300 }})
-	f.fails("unknown option --from-begin", "play", "--from-begin", direct)
+	f.mistaken("unknown option --from-begin", "play", "--from-begin", direct)
 }
 
 // Queued to play from its start, it does when its turn comes, also in another service.
@@ -108,7 +108,7 @@ func TestHistory(t *testing.T) {
 			t.Errorf("%s: %d %q %q", name, got.Code, got.Out, got.Err)
 		}
 	}
-	f.beamCast("history", "--all").Want(1, "", "beam: usage: rimokon cast history [--clear]\n")
+	f.beamCast("history", "--all").Want(2, "", "beam: usage: rimokon cast history [--clear]\n")
 	if got := f.beamCast("history", "--clear"); got.Code != 0 || !strings.Contains(got.Out, "The history is empty") {
 		t.Errorf("%d %q %q", got.Code, got.Out, got.Err)
 	}

@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net"
 	"net/url"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -19,7 +18,9 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // The services Beam uses.
@@ -189,6 +190,19 @@ func between(s, open, close string, sameLine bool, all bool) []string {
 var ErrDiscoveryTimeout = errors.New("didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
 	"probably dropping the reply. Fix it once with:  rimokon firewall")
 
+// silent is ErrDiscoveryTimeout for the TV at host, in the words for the way there.
+func silent(host string) error {
+	if route.Remote(host) {
+		return unheard(route.Lost(host, host+" didn't answer DLNA discovery. Is the TV on? If it is, its answer may not get through the remote route"))
+	}
+	return fmt.Errorf("%s %w", host, ErrDiscoveryTimeout)
+}
+
+type unheard string
+
+func (e unheard) Error() string        { return string(e) }
+func (e unheard) Is(target error) bool { return target == ErrDiscoveryTimeout }
+
 // cutShort is a step that failed as its time ran out: it says what the step said, and is the
 // context's error for errors.Is.
 type cutShort struct {
@@ -244,7 +258,7 @@ func search(ctx context.Context, host, st string, port int, addrs map[string]boo
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
-			return nil, fmt.Errorf("%s %w", host, ErrDiscoveryTimeout)
+			return nil, silent(host)
 		case <-again.C:
 			if _, err := conn.WriteToUDP([]byte(req), dst); err == nil {
 				sent()
@@ -297,6 +311,15 @@ func readService(ctx context.Context, host, st, loc string, addrs map[string]boo
 	if err != nil {
 		return "", nil, fmt.Errorf("couldn't read the TV's description at %s (%w)", py.Head(loc, 200), err)
 	}
+	ctrl, err := controlURL(data, host, st, loc, addrs)
+	if err != nil {
+		return "", nil, err
+	}
+	return ctrl, data, nil
+}
+
+// controlURL is where a service of the description at loc takes its commands.
+func controlURL(data []byte, host, st, loc string, addrs map[string]bool) (string, error) {
 	xml := py.DecodeIgnore(data)
 	for _, svc := range between(xml, "<service>", "</service>", false, true) {
 		if !strings.Contains(svc, st) {
@@ -304,31 +327,31 @@ func readService(ctx context.Context, host, st, loc string, addrs map[string]boo
 		}
 		ctrls := between(svc, "<controlURL>", "</controlURL>", true, false)
 		if len(ctrls) == 0 {
-			return "", nil, errors.New("the TV's description has a service with no controlURL")
+			return "", errors.New("the TV's description has a service with no controlURL")
 		}
 		ctrl := py.Strip(ctrls[0])
 		joined, err := py.Join(loc, ctrl)
 		if err != nil {
-			return "", nil, fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
 		}
 		if d := demomode.Active(); d != nil {
 			u, e := url.Parse(joined)
 			if e != nil || u.Scheme != "http" || u.Host != d.Endpoints().LGControl.String() || !d.AllowsURL(u) {
-				return "", nil, demomode.ErrOutside
+				return "", demomode.ErrOutside
 			}
 		}
 		url := tvURL(joined, addrs)
 		if url == "" {
-			return "", nil, fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
+			return "", fmt.Errorf("the TV's control URL isn't on %s: %s", host, py.Head(ctrl, 200))
 		}
-		return url, data, nil
+		return url, nil
 	}
 	parts := strings.Split(st, ":")
 	name := st
 	if len(parts) >= 2 {
 		name = parts[len(parts)-2]
 	}
-	return "", nil, errors.New("the TV doesn't offer " + name)
+	return "", errors.New("the TV doesn't offer " + name)
 }
 
 // ---------- SOAP ----------
@@ -369,16 +392,16 @@ func call(ctx context.Context, host, st, action string, args []arg, port int) (s
 }
 
 var (
-	stateRE    = regexp.MustCompile(`<CurrentTransportState>([^<]*)</CurrentTransportState>`)
-	volumeRE   = regexp.MustCompile(`<CurrentVolume>([^<]*)</CurrentVolume>`)
-	muteRE     = regexp.MustCompile(`<CurrentMute>\s*([^<\s]*)\s*</CurrentMute>`)
-	relTimeRE  = regexp.MustCompile(`<RelTime>([^<]*)</RelTime>`)
-	durationRE = regexp.MustCompile(`<TrackDuration>([^<]*)</TrackDuration>`)
+	stateRE    = lazy.Pattern(`<CurrentTransportState>([^<]*)</CurrentTransportState>`)
+	volumeRE   = lazy.Pattern(`<CurrentVolume>([^<]*)</CurrentVolume>`)
+	muteRE     = lazy.Pattern(`<CurrentMute>\s*([^<\s]*)\s*</CurrentMute>`)
+	relTimeRE  = lazy.Pattern(`<RelTime>([^<]*)</RelTime>`)
+	durationRE = lazy.Pattern(`<TrackDuration>([^<]*)</TrackDuration>`)
 )
 
 // firstMatch is re.search(open + "(" + class + "+)" + close): the first open...close whose
 // inside is one or more characters that pass ok.
-func firstMatch(re *regexp.Regexp, s string, ok func(rune) bool) (string, bool) {
+func firstMatch(re *lazy.Regexp, s string, ok func(rune) bool) (string, bool) {
 	for _, m := range re.FindAllStringSubmatch(s, -1) {
 		if m[1] == "" {
 			continue
@@ -446,7 +469,7 @@ func twoDigits(s string) bool {
 // position is (elapsed, total) in seconds; ok false where unknown.
 func position(ctx context.Context, ctrl string) (pos int64, posOK bool, total int64, totalOK bool) {
 	xml, _ := soap(ctx, ctrl, AVT, "GetPositionInfo", []arg{{"InstanceID", "0"}}, 5*time.Second)
-	get := func(re *regexp.Regexp) string {
+	get := func(re *lazy.Regexp) string {
 		if m := re.FindStringSubmatch(xml); m != nil {
 			return m[1]
 		}

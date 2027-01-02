@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
@@ -91,7 +92,7 @@ func (b *beam) library(args []string) int {
 			fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), text)
 		}
 		b.logErr = cmp.Or(b.logErr, library.LogText(err))
-		return 1
+		return exitcode.Of(err)
 	}
 	return 0
 }
@@ -132,11 +133,24 @@ var errCancelled = errors.New("cancelled")
 // answer reads an answer: typed, for a prompt, or a line of stdin when that isn't a terminal. A
 // secret one isn't shown as it's typed. Only the line's end is taken off it.
 func (b *beam) answer(ctx context.Context, prompt string, secret bool) (string, error) {
+	return b.answerThat(ctx, prompt, secret, func(string) string { return "" })
+}
+
+// answerLines is how many lines a question reads at most for its answer.
+const answerLines = 10
+
+// answerThat is answer for a question that reads on while wrong says why a line doesn't answer it. When
+// none does, it's the last line.
+func (b *beam) answerThat(ctx context.Context, prompt string, secret bool, wrong func(line string) string) (string, error) {
 	fd := os.Stdin.Fd()
 	before, err := term.Get(fd)
 	if err != nil {
-		line, _ := readLine(ctx, os.Stdin)
-		return line, ctx.Err()
+		for i := 1; ; i++ {
+			line, err := readLine(ctx, os.Stdin)
+			if err != nil || i == answerLines || wrong(line) == "" {
+				return line, ctx.Err()
+			}
+		}
 	}
 	to := b.stderr
 	if _, err := term.Get(os.Stderr.Fd()); err != nil { // the question must be seen: rimokon library add ... 2>log
@@ -173,16 +187,26 @@ func (b *beam) answer(ctx context.Context, prompt string, secret bool) (string, 
 			return "", fmt.Errorf("can't hide what's typed on this terminal (%w)", err)
 		}
 		defer func() {
+			_ = term.DropInput(fd) // the rest of a paste would answer the next question, or the shell would run it
 			term.Set(fd, before)
 			fmt.Fprintln(to) // the Enter that wasn't shown
 		}()
 	}
-	fmt.Fprint(to, prompt)
-	line, err := readLine(ctx, os.Stdin)
-	if ctx.Err() != nil || err != nil && line == "" {
-		return "", errCancelled
+	for i := 1; ; i++ {
+		fmt.Fprint(to, prompt)
+		line, err := readLine(ctx, os.Stdin)
+		if ctx.Err() != nil || err != nil && line == "" {
+			return "", errCancelled
+		}
+		why := wrong(line)
+		if i == answerLines || why == "" {
+			return line, nil
+		}
+		if secret {
+			fmt.Fprintln(to)
+		}
+		fmt.Fprint(to, why)
 	}
-	return line, nil
 }
 
 // readLine reads up to the end of a line and not a byte more, as the next question has the rest;
@@ -212,7 +236,7 @@ func readLine(ctx context.Context, from io.Reader) (string, error) {
 
 // unknownOption names an option library doesn't have.
 func unknownOption(o string) error {
-	return fmt.Errorf("unknown option %s (rimokon library --help)", py.Repr(o))
+	return exitcode.Wrong("unknown option %s (rimokon library --help)", py.Repr(o))
 }
 
 func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
@@ -240,7 +264,7 @@ func (b *beam) libraryAdd(ctx context.Context, args []string) (err error) {
 		}
 	}
 	if !config.IsName(l.Name) {
-		return fmt.Errorf("a library's name is lowercase letters, digits and _, not %s", py.Repr(l.Name))
+		return exitcode.Wrong("a library's name is lowercase letters, digits and _, not %s", py.Repr(l.Name))
 	}
 	if err := config.LibraryEditable(l.Name); err != nil { // before asking for anything
 		return err
@@ -426,7 +450,7 @@ func (b *beam) libraryBrowse(ctx context.Context, cmd string, args []string) err
 		case a == "--limit" && len(args) > 1:
 			n, ok := py.Int(args[1])
 			if !ok {
-				return errors.New("--limit takes a number")
+				return exitcode.Wrong("--limit takes a number")
 			}
 			limit, args = 200, args[1:]
 			if n.IsInt64() || n.Sign() < 0 {

@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
@@ -24,6 +25,7 @@ type pipeSession struct {
 	pointer *pointerWatch
 	state   *pipeState
 	order   *pipeOrder
+	asked   time.Time            // when the TV was asked for what the watcher says
 	lines   <-chan keypress.Line // the commands; closed at their end
 	typing  bool                 // the line that failed was one that types
 	// of the last line: why its letters aren't all on the TV's letter grid, and the lines after it
@@ -41,7 +43,7 @@ type pipeSession struct {
 // It opens and closes what the session needs. The SSAP connection is the caller's, and still
 // open when in closes or a wait for the pointer socket was stopped.
 func runPipe(ctx context.Context, tv *TV, in <-chan keypress.Line, out io.Writer, wakeOnOpen bool) error {
-	tv.audioSettings.WarnOnInvalidConfig(tv.stderr(), "lgtv pipe")
+	tv.audioSettings.WarnOnInvalidConfig(tv.stderr(), naming.Command()+" pipe")
 	sock, err := tv.buttonsCtx(ctx)
 	if err != nil {
 		return err
@@ -55,7 +57,7 @@ func runPipe(ctx context.Context, tv *TV, in <-chan keypress.Line, out io.Writer
 	defer tv.clearPipeRequests()
 
 	s := &pipeSession{tv: tv, pointer: pointer, state: newPipeState(out, tv.host),
-		order: &pipeOrder{tv: tv, sock: sock, pointer: pointer}, lines: in, leave: make(chan struct{}), watched: make(chan struct{})}
+		order: &pipeOrder{tv: tv, sock: sock, pointer: pointer}, lines: in, asked: time.Now(), leave: make(chan struct{}), watched: make(chan struct{})}
 	if err := subscribePipe(tv); err != nil {
 		return err
 	}
@@ -98,6 +100,9 @@ func (s *pipeSession) run(ctx context.Context) (lost bool, err error) {
 		}
 		s.order.wrote, s.untyped, s.gathered = false, nil, nil
 		s.typing = line.Typed()
+		if s.typing {
+			s.knowWhere(ctx)
+		}
 		pending, err = s.do(line.In(ctx), line.Text)
 		s.typing = s.typing && err != nil
 		line.Done()
@@ -112,7 +117,7 @@ func (s *pipeSession) run(ctx context.Context) (lost bool, err error) {
 		}
 		if errors.Is(err, device.ErrVolumePolicy) {
 			s.answer(ctx, line, err)
-			fmt.Fprintf(s.tv.stderr(), "lgtv pipe: key: %v\n", err)
+			fmt.Fprintf(s.tv.stderr(), "%s pipe: key: %v\n", naming.Command(), err)
 			continue
 		}
 		if err != nil {

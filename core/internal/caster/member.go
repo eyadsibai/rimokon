@@ -1,6 +1,7 @@
 package caster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 // member is a TV in a broadcast, and the goroutine (run) that alone talks to it.
@@ -40,6 +42,7 @@ type member struct {
 // memberAsked is what's asked of the TV that it hasn't done yet. Its goroutine alone has it.
 type memberAsked struct {
 	pending float64 // where to jump once it plays; 0 for nowhere
+	further float64 // where its next load goes on from, as its stream ended there (goesOnInAnother); 0 for g.from
 	owes    bool    // it's to be paused, or to go on, once it plays
 	pauses  int     // the broadcast's, when it last looked
 }
@@ -50,6 +53,7 @@ type memberOn struct {
 	offset float64 // where in the video its conversion starts
 	length float64 // seconds; 0 when unknown
 	keeps  float64 // where the broadcast was to resume from, but the TV didn't take it there (as queueOn's)
+	waits  string  // what the video waits for in the TV's own YouTube app (youtube.WaitsFor)
 }
 
 // memberOrder is what the broadcast's commands want of the TV, and how far it has got with that.
@@ -77,6 +81,10 @@ type memberPart struct {
 func (m *member) cast() bool  { return m.via == "chromecast" }
 func (m *member) lg() bool    { return !m.cast() && device.About(m.kind).LatePlayer }
 func (m *member) going() bool { return m.state == "playing" || m.state == "paused" }
+
+// apart is whether it has its own conversion, as that for the other TVs isn't for it: an LG among others gets
+// sound as WAV (Target.sound).
+func (m *member) apart(c *Conversion) bool { return c != nil && c.Music && !c.WAV && m.lg() }
 
 // now is its state for clients: once the broadcast is stopped it's stopped, even if it takes its
 // TV a while. The lock is held.
@@ -262,18 +270,18 @@ func (m *member) begin() error {
 		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, beam: g.finder.beam})
 		m.tv.screen.load(handed{})
 		m.do(func() { m.part.handed, m.on.mode = true, "tvapp" })
-		took := g.finder.beam(g.ctx, m.name, g.item.Src+"\n", 90*time.Second, "tv", "youtube", "--stdin")
+		took := g.finder.youtube(g.ctx, m.name, g.item.Src, m.heldUp)
 		if g.ctx.Err() != nil {
 			return g.ctx.Err()
 		}
 		if took {
 			m.asked.owes = true
-			m.set("playing", "In its YouTube app")
+			m.do(func() { m.state, m.message, m.on.waits = "playing", "In its YouTube app", "" })
 			return nil
 		}
 		g.log("INFO", "broadcast: "+m.name+": its YouTube app didn't take the video; casting it instead")
 		m.tv.screen = nil
-		m.do(func() { m.part.handed, m.on.mode = false, "" })
+		m.do(func() { m.part.handed, m.on.mode, m.on.waits = false, "", "" })
 	}
 	// No TV is woken for a link that can't be fetched, but a Cast device's YouTube app may take it
 	if g.item.Kind == "url" && (g.video == "" || !m.cast()) {
@@ -317,6 +325,19 @@ func (m *member) begin() error {
 	return m.load(true)
 }
 
+// heldUp takes a line that rimokon youtube prints, and notes what the video waits for, if the line says so. An
+// LG's YouTube may ask who's watching: only somebody at the TV can choose an account, while there's time to (#152).
+func (m *member) heldUp(line string) {
+	note, waits := "Waking the TV…", youtube.WaitsFor(line)
+	switch waits {
+	case "":
+		return
+	case youtube.ForAccount:
+		note = "Waiting for its YouTube app; if it asks who's watching, pick an account"
+	}
+	m.do(func() { m.message, m.on.waits = note, waits })
+}
+
 // doubts has what the TV says of its place not believed for graceSeek, after a seek, a pause or a resume.
 func (m *member) doubts() { m.heard.doubts(m.g.now().Add(graceSeek)) }
 
@@ -333,7 +354,8 @@ func (m *member) starting() {
 
 // load hands the TV the video, from where the broadcast is taken to. joining is for the first
 // time: a TV that comes when the others are well under way starts where the leader is, with a
-// conversion of its own, as the shared one is past its start.
+// conversion of its own, as the shared one is past its start. So does one that's apart, or that
+// goes on from the end of its stream.
 func (m *member) load(joining bool) error {
 	g, late := m.g, ""
 	var h handed
@@ -341,26 +363,34 @@ func (m *member) load(joining bool) error {
 	m.do(func() {
 		f := g.formats[m.cast()]
 		v, sent, at := f.video, f.sent, g.from
-		m.own, m.order.jump = nil, false
+		convert, own := v.convert, m.apart(v.convert)
+		if own {
+			convert = convert.asWAV()
+		}
+		if m.asked.further > 0 {
+			at, own = m.asked.further, true
+		}
+		m.own, m.order.jump, m.asked.further = nil, false, 0
 		if lead := g.leader(); joining && lead != nil && lead != m && lead.going() && !(v.convert != nil && v.convert.Live) &&
 			g.where(lead)-at >= 5 {
 			at = math.Floor(g.where(lead))
 			late = fmt.Sprintf("broadcast: %s joins late, at %s, where %s is", m.name, clock(at), lead.name)
-			if v.convert != nil {
-				sent = &Sent{Convert: v.convert, Subs: v.subs, Cast: m.cast()}
-				g.server.Send(sent)
-				m.own = sent
-			}
+			own = convert != nil
+		}
+		if own {
+			sent = &Sent{Convert: convert, Subs: v.subs, Cast: m.cast()}
+			g.server.Send(sent)
+			m.own = sent
 		}
 		m.part.handed = true // no load takes that back: only a YouTube app that refused has nothing to be stopped (begin)
 		m.pos.goesTo(at, g.now())
 		m.on, m.asked.pending = memberOn{mode: "direct", length: v.length}, at
 		h = handed{title: g.title, seekable: true, until: g.ctx, token: sent.token}
-		if v.convert != nil {
+		if convert != nil {
 			m.on.mode, m.on.offset, m.asked.pending = "stream", at, 0
-			h.url, h.mime, h.seekable, h.live = m.base+sent.StreamPath(int(at), 0), v.convert.mime(), false, v.convert.Live
+			h.url, h.mime, h.seekable, h.live = m.base+sent.StreamPath(int(at), 0), convert.mime(), false, convert.Live
 		} else {
-			h.url, h.mime = m.base+sent.FilePath(), MIME(v.file)
+			h.url, h.mime = m.base+sent.FilePath(), cmp.Or(v.mime, MIME(v.file))
 		}
 		if v.subs != "" {
 			ext := "srt"
@@ -532,6 +562,7 @@ func (a ownApp) stopOurs()                       { a.stop() }
 func (a ownApp) others() bool                    { return false }
 func (a ownApp) pause()                          { a.tell("pause") }
 func (a ownApp) play(time.Duration)              { a.tell("play") }
+func (a ownApp) plays(context.Context) []string  { return nil }
 func (a ownApp) played() toPlay                  { return toPlay{} }
 func (a ownApp) seek(float64) bool               { return false }
 func (a ownApp) look() looked                    { return looked{state: "?"} }

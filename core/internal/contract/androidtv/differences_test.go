@@ -47,7 +47,7 @@ func TestCant_Gridtype(t *testing.T) {
 }
 
 func TestCant_Unknown(t *testing.T) {
-	newTV(t).Beam("tv", "nonsense").Want(1, "", errf("unknown command 'nonsense'; see: rimokon tv --help"))
+	newTV(t).Beam("tv", "nonsense").Want(2, "", errf("unknown command 'nonsense'; see: rimokon tv --help"))
 }
 
 // ---------- what the TV reports as an error ----------
@@ -56,7 +56,7 @@ func TestCant_Unknown(t *testing.T) {
 // can carry a link, or what was typed. beam says "the TV reported an error" with the field
 // names only (#100, section 3).
 
-const refusedText = "androidtv: the TV reported an error (it refused remote_ime_batch_edit)\n"
+const refusedText = "beam: the TV reported an error (it refused remote_ime_batch_edit)\n"
 
 func TestLeaks_AKeyTheTVRefuses(t *testing.T) {
 	// (said once the command is done, as androidtv did; the key goes out all the same)
@@ -189,7 +189,7 @@ func TestDifferences_AMACSavedOnTheWrongTV(t *testing.T) {
 	}
 	h.ConfigTOML("default = 'androidtv'\n" + h.table("living", line{mac: "02:00:00:00:00:41"}) + h.table("androidtv", line{sim: other, noMAC: true, noPorts: true}))
 	r := h.Beam("living", "key", "up")
-	if r.Code != 1 || !strings.HasPrefix(r.Err, "androidtv: a different device answers at "+h.host+" than ") {
+	if r.Code != 1 || !strings.HasPrefix(r.Err, "beam: a different device answers at "+h.host+" than ") {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
 	h.wantKeys()
@@ -309,7 +309,7 @@ func TestDifferences_AKeyThatIsText(t *testing.T) {
 	// refuses it, without repeating the text
 	h := newTV(t)
 	for _, key := range []string{"text:my secret", " text:my secret", "KEYCODE_text:my secret"} {
-		h.Beam("key", key).Want(1, "", errf("unknown key 'text:...'"))
+		h.Beam("key", key).Want(2, "", errf("unknown key 'text:...'"))
 	}
 	h.wantEdits()
 }
@@ -346,22 +346,23 @@ func TestDifferences_AppParams(t *testing.T) {
 }
 
 func TestDifferences_AVolumeAbove100(t *testing.T) {
-	// beam's volume is 0 to 100 on every TV; androidtv went to the TV's own most
+	// The volume is 0 to 100 on every TV, also on one that goes further
 	h := newTV(t)
 	h.sim.Set(to{"volume": 99, "max": 150})
-	h.Beam("vol", "102").Want(0, "100\n", "")
+	h.Beam("vol", "102").Want(2, "", "beam: the volume is a number from 0 to 100, up or down\n")
+	h.Beam("vol", "100").Want(0, "100\n", "")
 	if v := h.state().Volume; v == nil || *v != 100 {
 		t.Errorf("the TV's volume is %v", v)
 	}
 }
 
 func TestDifferences_AnInputWithAZeroBeforeIt(t *testing.T) {
-	// 04 is a number from 1 to 4, but no key is called so: androidtv ended in a traceback
+	// 04 is 4, and ١ is 1
 	h := newTV(t)
 	for _, n := range []string{"04", "١"} {
-		h.Beam("input", n).Want(1, "", errf("unknown key 'TV_INPUT_HDMI_%s'", n))
+		h.Beam("input", n).Want(0, "", "")
 	}
-	h.wantKeys()
+	h.wantKeys("TV_INPUT_HDMI_4", "TV_INPUT_HDMI_1")
 }
 
 func TestDifferences_OffInAWhile(t *testing.T) {
@@ -379,7 +380,7 @@ func TestDifferences_OffInAWhile(t *testing.T) {
 
 func TestDifferences_AMoveInThePipeWithOneValue(t *testing.T) {
 	newTV(t).input("move x\n").Beam("tv", "pipe").WantMatch(0, `(?s).*`,
-		regexp.QuoteMeta("androidtv pipe: move: not enough values to unpack (expected 2, got 1)\n"))
+		regexp.QuoteMeta("beam pipe: move: not enough values to unpack (expected 2, got 1)\n"))
 }
 
 func TestDifferences_CtrlC(t *testing.T) {

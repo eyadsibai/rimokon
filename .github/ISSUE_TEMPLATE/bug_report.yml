@@ -6,7 +6,7 @@ body:
     id: tool
     attributes:
       label: Which part?
-      options: ["rimokon (LG, Samsung or Android TV)", rimokon (HDMI-CEC), cast / dlna, tv-screen, rimokon / scenes, Omarchy bar remote, install.sh]
+      options: ["rimokon (LG, Samsung or Android TV)", rimokon (HDMI-CEC), rimokon cast, rimokon screen, rimokon / scenes, Omarchy bar remote, install.sh]
     validations:
       required: true
   - type: input

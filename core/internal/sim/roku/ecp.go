@@ -8,13 +8,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
@@ -26,9 +26,9 @@ var icon, _ = hex.DecodeString("89504e470d0a1a0a0000000d494844520000000100000001
 var methods = map[string]bool{"GET": true, "POST": true, "HEAD": true, "PUT": true, "DELETE": true}
 
 var (
-	iconPath   = regexp.MustCompile(`^/query/icon/([^/]+)$`)
-	keyPath    = regexp.MustCompile(`^/(keypress|keydown|keyup)/(.+)$`)
-	launchPath = regexp.MustCompile(`^/launch/([^/]+)$`)
+	iconPath   = lazy.Pattern(`^/query/icon/([^/]+)$`)
+	keyPath    = lazy.Pattern(`^/(keypress|keydown|keyup)/(.+)$`)
+	launchPath = lazy.Pattern(`^/launch/([^/]+)$`)
 )
 
 // ServeHTTP is ECP, and the endpoints for tests, as Python's http.server answered them.

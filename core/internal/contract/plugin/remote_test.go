@@ -102,7 +102,7 @@ func TestLink_TheCastSearchPlaysALink(t *testing.T) {
 func TestLink_ALinkIsNeverSearchedForOrTyped(t *testing.T) {
 	contains(t, qmlFunction(t, appQML(t, "RemoteYouTube"), "searchYouTube"), `if (remote.linkKind(q) !== "") { remote.playLinkText(`)
 	contains(t, qmlFunction(t, appQML(t, "RemoteTyping"), "syncText"), `now = ""`)
-	accepted := suffix(t, suffix(t, appQML(t, "RemoteTab"), "id: typeBox"), "onAccepted")
+	accepted := qmlFunction(t, appQML(t, "RemoteTab"), "entered")
 	link, search := strings.Index(accepted, "remote.typedIsLink"), strings.Index(accepted, "youtube.searchYouTube")
 	if link < 0 || search < 0 || link >= search {
 		t.Error("type box does not choose a pasted link before searching")

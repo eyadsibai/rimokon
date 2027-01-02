@@ -62,12 +62,43 @@ func (s *session) Remote(ctx context.Context, tty *os.File, out io.Writer) error
 // instead of nothing to read (samsungtv read on and on there). A background process whose
 // group is orphaned gets it as well when it reads a terminal: it has no keys coming
 // either, so it ends as quietly. A key that can't go out in time is dropped, and that's said; one
-// the network couldn't deliver ends the remote, with its connection.
-func (s *session) keysFrom(ctx context.Context, keys *term.Keys, out io.Writer) error {
+// the network couldn't deliver ends the remote, with its connection. In a terminal that says when
+// a key is let go, if it's asked to, the TV holds the keys of longPressKeys down meanwhile.
+func (s *session) keysFrom(ctx context.Context, keys *term.Keys, out io.Writer) (err error) {
 	presses := keypress.New(func(string) { fmt.Fprintf(out, "\r\n%v\r\n", keypress.ErrLate) })
 	defer presses.End()
+	event := func(k string) (term.RemoteKeyEvent, bool) {
+		return term.RemoteKeyEvent{Key: k, Phase: term.KeyLegacyTap}, true
+	}
+	if os.Getenv("BEAM_REMOTE_KEY_EVENTS") == "1" {
+		restore, err := term.EnableRemoteKeyEvents(out)
+		if err != nil {
+			return device.Errorf(device.ErrCantDo, "can't write to the terminal: "+osText(err))
+		}
+		defer restore()
+		event = term.RemoteEvent
+	}
+	var read term.Read
+	held := term.NewRemoteHold(func(key string) error {
+		p := presses.At("key", read.At)
+		defer p.Done()
+		err := s.press(p.In(ctx), remoteKeys[key])
+		if errors.Is(err, device.ErrVolumePolicy) && p.Late() {
+			return keypress.ErrLate
+		}
+		return err
+	}, func(key string) (func() error, error) {
+		p := presses.At("hold", read.At)
+		defer p.Done()
+		down, err := s.keyDown(p.In(ctx), remoteKeys[key])
+		return down.Up, s.keyErr(err)
+	})
+	defer func() {
+		if upErr := held.Cancel(); err == nil {
+			err = upErr
+		}
+	}()
 	for {
-		var read term.Read
 		var ok bool
 		var gone <-chan struct{} // the connection's end, once there's one
 		if s.ch != nil {
@@ -75,7 +106,18 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, out io.Writer) 
 		}
 		select {
 		case read, ok = <-keys.C:
+		case <-held.Deadline():
+			if err := held.Cancel(); err != nil {
+				return err
+			}
+			continue
 		case <-gone:
+			if held.Deadline() != nil { // a key is down
+				if err := held.Cancel(); err != nil {
+					return err
+				}
+				continue
+			}
 			if s.ch.link.KeyLost() {
 				return s.keyErr(ended(s.ch.err))
 			}
@@ -95,18 +137,29 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, out io.Writer) 
 			return nil
 		}
 		for _, k := range read.Keys {
-			if quits[k] {
-				return nil
-			}
-			code, ok := remoteKeys[k]
+			e, ok := event(k)
 			if !ok {
 				continue
 			}
-			p := presses.At("key", read.At)
-			err := s.press(p.In(ctx), code)
-			p.Done()
-			switch {
-			case errors.Is(err, keypress.ErrLate) || errors.Is(err, device.ErrVolumePolicy) && p.Late():
+			mode := term.TapOnly
+			if e.Phase == term.KeyPress || e.Phase == term.KeyLegacyTap {
+				code := remoteKeys[e.Key]
+				switch {
+				case quits[e.Key]:
+					return nil
+				case code == "":
+					if err := held.Cancel(); err != nil {
+						return err
+					}
+					continue
+				case canHold(code):
+					mode = term.NativeHold
+				case code == "KEY_VOLUP" || code == "KEY_VOLDOWN":
+					mode = term.RepeatHold
+				}
+			}
+			switch err := held.Handle(e, mode); {
+			case errors.Is(err, keypress.ErrLate): // dropped, and said
 			case errors.Is(err, device.ErrVolumePolicy):
 				fmt.Fprintln(out, err)
 			case err != nil:

@@ -8,11 +8,11 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"syscall"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -53,8 +53,8 @@ func LegacyPendingAt(path string) error {
 func LegacyPending() error { return requireTOML() }
 
 // Split camelCase and acronym boundaries before checking ambiguous short words.
-var legacySecretAcronymBoundary = regexp.MustCompile(`([A-Z])([A-Z][a-z])`)
-var legacySecretCamelBoundary = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+var legacySecretAcronymBoundary = lazy.Pattern(`([A-Z])([A-Z][a-z])`)
+var legacySecretCamelBoundary = lazy.Pattern(`([a-z0-9])([A-Z])`)
 
 func legacySecretName(key string) bool {
 	upper := strings.ToUpper(key)

@@ -48,7 +48,7 @@ func classify(words []string) line {
 	l.tool = tvForm(words) && !tvOnOff(words)
 	l.screen = screenForm(words)
 	l.caster = len(words) > 0 && (words[0] == "cast" || words[0] == "seek" || words[0] == "gui")
-	l.audio = l.op == opVol || l.op == opMute || l.op == opUnmute
+	l.audio = l.op == opSoundMode || l.op == opVol || l.op == opMute || l.op == opUnmute
 	l.scene = l.op == opNone && !l.tool && !l.screen && len(words) > 0 &&
 		(!isCommand(words[0]) || words[0] == "youtube" && len(words) == 1)
 	args, notifying := notifyForm(words)
@@ -145,7 +145,7 @@ func (b *beam) settle(ctx context.Context, words []string) (*request, int) {
 		r.kind = r.tv.Value("kind")
 	}
 	if tvHelpRequested(words) {
-		fmt.Fprintln(b.stdout, strings.TrimSuffix(tvHelpForKind(r.kind), "\n"))
+		fmt.Fprint(b.stdout, tvHelpForKind(r.kind))
 		return nil, 0
 	}
 	if casterHelpRequested(words) {
@@ -209,6 +209,8 @@ func (b *beam) withoutTV(ctx context.Context, words []string) (code int, done bo
 		return b.noSuchHelp(words[0]), true
 	}
 	switch {
+	case len(words) > 1 && words[0] == "scenes":
+		return b.usage("usage: rimokon scenes"), true
 	case len(words) > 0 && words[0] == "scenes":
 		return b.listScenes(), true
 	case adaptersForm(words): // beam desk adapters: the computer's, whatever the TV

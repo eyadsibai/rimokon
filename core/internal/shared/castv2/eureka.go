@@ -9,12 +9,13 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -43,7 +44,7 @@ type Info struct {
 	ID          string // the device's own, a UUID that its mDNS id is too; "" when it gives none
 }
 
-var deviceID = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+var deviceID = lazy.Pattern(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 // DeviceInfo is the device's name and model from its eureka_info page: over HTTPS on
 // 8443, then plain HTTP on 8008 when that doesn't answer or refuses. A 403 is asked again
@@ -110,7 +111,8 @@ func (e statusError) Error() string { return fmt.Sprintf("HTTP %d", int(e)) }
 // eurekaGet is one GET of the page with this Host header, written by hand: Go's client
 // can't send an empty one.
 func eurekaGet(ctx context.Context, addr, hostHeader string, secure bool) (map[string]any, error) {
-	ctx, cancel := context.WithTimeout(ctx, EurekaTimeout)
+	host, _, _ := net.SplitHostPort(addr)
+	ctx, cancel := route.WithTimeout(ctx, host, EurekaTimeout)
 	defer cancel()
 	var conn net.Conn
 	var err error

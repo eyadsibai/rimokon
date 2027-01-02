@@ -101,6 +101,7 @@ func TestLaunchdRunsTheWorkerEveryMinute(t *testing.T) {
 		"<string>" + LaunchdLabel + "</string>", "rimokon &lt;&amp; &#34;co&#34;&gt;</string>\n\t\t<string>--sleep-timer</string>\n\t\t<string>schedule-worker</string>",
 		"<key>StartCalendarInterval</key>\n\t<dict/>", "<key>XDG_STATE_HOME</key>\n\t\t<string>" + m.home + "/state</string>",
 		"<key>BEAM_NO_DISCOVERY</key>\n\t\t<string>1</string>",
+		"<key>AssociatedBundleIdentifiers</key>\n\t<string>tv.beam.Beam</string>", // macos/build-app.sh's
 	} {
 		if !strings.Contains(text, want) {
 			t.Errorf("no %q in\n%s", want, text)

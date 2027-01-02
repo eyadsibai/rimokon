@@ -5,13 +5,14 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // brewed is the program's file when Homebrew installed it: Homebrew's folder, and the package.
-var brewed = regexp.MustCompile(`^(.*)/Cellar/(rimokon|beam-tv)/`)
+var brewed = lazy.Pattern(`^(.*)/Cellar/(rimokon|beam-tv)/`)
 
 // checkHomebrew is about brew upgrade leaving Rimokon out: it skips the packages of a tap that
 // isn't trusted, and doesn't say so. An install by the full name trusts that one package, but one

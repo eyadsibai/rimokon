@@ -9,7 +9,7 @@ import (
 	"runtime/debug"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 )
 
 // forget is what was known of the video that was last on, and of a jump to its place. Two things stay:
@@ -188,9 +188,12 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		was = t
 	}
 	// A queued item may start hours after it was added.
-	if remoteReceiver(was.name, was.host) && !forApp(it, was.cast()) {
-		failed(route.ErrMedia)
-		return
+	away := remoteReceiver(was.name, was.host)
+	if away {
+		if err := it.away(p.prep.kind(was.name), was.cast()); err != nil {
+			failed(err)
+			return
+		}
 	}
 	// Check a media server again at the instant this queue item is selected.
 	// Use the local copy, never retain a signed URL in the queue or history.
@@ -205,7 +208,12 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 	if it.Kind == "url" && !forApp(it, was.cast()) {
 		var err error
 		note("Looking up the link…")
-		if link, err = p.prep.lookUpItem(a.ctx, it); err != nil {
+		if away {
+			link, err = p.prep.lookUpFile(a.ctx, it.Src, was.host)
+		} else {
+			link, err = p.prep.lookUpItem(a.ctx, it)
+		}
+		if err != nil {
 			failed(err)
 			return
 		}
@@ -220,6 +228,9 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 	} else {
 		var err error
 		t, err = p.finder.find(a.ctx, was, note)
+		if away && errors.Is(err, dlna.ErrDiscoveryTimeout) {
+			err = awayUnfound(p.prep.kind(was.name))
+		}
 		if err != nil {
 			failed(err)
 			return
@@ -243,6 +254,11 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		return
 	}
 	p.finder.turns.free(a.ctx, t.host) // here, as the service's goroutine would do nothing else meanwhile
+	if c, ok := bare(t.screen).(interface{ standby() bool }); ok && it.afterMessage && c.standby() {
+		os.RemoveAll(v.dir)
+		failed(errors.New("the TV has been turned off since"))
+		return
+	}
 	p.post("prepare", func() {
 		if p.attempt != a {
 			os.RemoveAll(v.dir)
@@ -354,7 +370,7 @@ func (p *queuePlayer) give(a *attempt) {
 	for _, address := range p.tv.addresses {
 		only = append(only, plainIP(address))
 	}
-	a.sent = &Sent{only: only, delay: p.current().delay, File: a.video.file, Convert: a.video.convert, Subs: a.video.subs, Cast: p.tv.cast()}
+	a.sent = &Sent{only: only, delay: p.current().delay, File: a.video.file, Type: a.video.mime, Convert: a.video.convert, Subs: a.video.subs, Cast: p.tv.cast()}
 	p.server.Send(a.sent)
 }
 
@@ -368,11 +384,11 @@ func (p *queuePlayer) media() handed {
 	switch {
 	case v.app != "":
 	case v.remote != "":
-		h.url, h.mime, h.seekable = v.remote, v.mime, true
+		h.url, h.mime, h.seekable, h.live = v.remote, v.mime, v.itself == nil || v.itself.ranges, v.live()
 	case v.convert != nil:
 		h.url, h.mime, h.live = a.base+a.sent.StreamPath(int(p.on.offset), p.now().Nanosecond()), v.convert.mime(), v.convert.Live
 	default:
-		h.url, h.mime, h.seekable = a.base+a.sent.FilePath(), MIME(v.file), true
+		h.url, h.mime, h.seekable = a.base+a.sent.FilePath(), cmp.Or(v.mime, MIME(v.file)), true
 	}
 	if v.subs != "" {
 		ext := "srt"
@@ -403,7 +419,7 @@ func (p *queuePlayer) load() bool {
 		return true
 	case v.app != "": // its YouTube app didn't take it: as any other link, then
 		if remoteReceiver(p.tv.name, p.tv.host) {
-			p.fail(route.ErrMedia)
+			p.fail(errAwayApp)
 			return false
 		}
 		again := *c
@@ -412,12 +428,29 @@ func (p *queuePlayer) load() bool {
 		p.attempt.unasked = a.unasked
 	case p.tv.cast() && p.inHD(false):
 	case p.tv.cast():
-		p.fail(errors.New("The Cast device refused the video: " + err.Error()))
+		p.fail(p.asItIs(errors.New("The Cast device refused the video: " + err.Error())))
 	case late && p.loadAgain(err):
+	case p.converts(false):
 	default:
-		p.fail(err)
+		p.fail(p.asItIs(err))
 	}
 	return false
+}
+
+// converts is for music that a DLNA TV got as it is and didn't play, if only by what it says it plays: it's
+// converted, now and from now on. False when that isn't why. taken is inHD's, and then the TV has to have
+// fetched some of it: one that can't (a firewall, say) can't fetch a conversion either.
+func (p *queuePlayer) converts(taken bool) bool {
+	a, c, at := p.attempt, p.current(), int(p.pos.at)
+	if a.video == nil || a.video.file == "" || a.video.mime == "" || c.converts || taken && !a.sent.Reached() {
+		return false
+	}
+	p.log("INFO", "the TV didn't play the music as it is; converting it")
+	c.converts = true
+	p.letGo()
+	p.getReady("Converting it for this TV…", *c, at)
+	p.attempt.unasked = taken || a.unasked
+	return true
 }
 
 // inHD is for a video that went to a Cast device as it is, above 1080p, and didn't play: it's

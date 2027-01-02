@@ -28,16 +28,21 @@ func TestPresentCLIOtherCommandsTurnThePages(t *testing.T) {
 	presentPage(t, f, p, "Page 1/2")
 	f.Beam("present", "status", "--json").Want(0, `{"page":1,"pages":2,"tvs":["living"]}`+"\n", "")
 	f.Beam("present", "next").Want(0, "Page 2/2\n", "") // said once the TV shows it
-	mediaEqual(t, f.tv.State().State, "PAUSED_PLAYBACK")
+	mediaEqual(t, f.tv.State().State, "PLAYING")
 	assertPhotoColor(t, f, shownClip(t, f), false)
 	f.Beam("present", "next").Want(0, "Last page\n", "")
 	f.Beam("present", "1").Want(0, "Page 1/2\n", "")
 	f.Beam("present", "7").Want(0, "There are 2 pages\n", "")
-	// What else casts from here says what's in its way, and at once
-	began := time.Now()
-	f.Beam("cast", "status")
-	if took := time.Since(began); took > 4*time.Second {
-		t.Errorf("cast status took %v during a presentation", took)
+	// What else casts from here says what's in its way, and at once: it would wait 8 seconds for a service. A
+	// computer that's busy may hold up one try, or two
+	quickest := time.Hour
+	for try := 0; try < 3 && quickest > 4*time.Second; try++ {
+		began := time.Now()
+		f.Beam("cast", "status")
+		quickest = min(quickest, time.Since(began))
+	}
+	if quickest > 4*time.Second {
+		t.Errorf("cast status took %v or longer during a presentation, three times", quickest)
 	}
 	for _, args := range [][]string{{"cast", "play", filepath.Join(dir, "01.png")}, {"present", "living", dir}} {
 		if r := f.Beam(args...); r.Code != 1 || !strings.Contains(r.Err, "present stop") {
@@ -91,7 +96,7 @@ func TestPresentCLISeveralTVs(t *testing.T) {
 	presentPage(t, f, p, "Page 1/2")
 	for _, tv := range []*dlnasim.Sim{f.tv, bedroom} {
 		state := tv.State()
-		mediaEqual(t, state.State, "PAUSED_PLAYBACK")
+		mediaEqual(t, state.State, "PLAYING")
 		code, _, b, err := photoFetch(t, tv.Host(), state.URI)
 		must(t, err)
 		mediaEqual(t, code, 200)

@@ -93,7 +93,7 @@ func TestNoKind_DoctorSaysHowToWriteIt(t *testing.T) {
 // set up.
 func TestNoKind_NorAddressIsAsBefore(t *testing.T) {
 	t.Parallel()
-	const notFound = "lgtv: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n"
+	const notFound = "beam: can't find the TV (LGwebOSTV.local); set LGTV_HOST\n"
 	for conf, says := range map[string]string{"": "beam: no TV is set up yet; run: rimokon setup\n",
 		"[tv.den]\n": notFound, "[tv.den]\nmac = '02:00:00:00:00:01'\n": notFound} {
 		plan := readExplain(t, orderHome(t, conf, nil).Beam("explain", "--json", "vol", "30"), 0)

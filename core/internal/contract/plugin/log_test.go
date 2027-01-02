@@ -24,9 +24,9 @@ import (
 
 func TestLog_EveryProcessLogsHowItFailed(t *testing.T) {
 	exited := regexp.MustCompile(`(?m)^\s*onExited: (.*)`)
-	logged := regexp.MustCompile(`logFailure\((command|\["beam"[^]]*\]), code`)
 	checked := 0
 	for _, folder := range folders() {
+		logged := regexp.MustCompile(`logFailure\((command|\["` + folder.command + `"[^]]*\]), code`)
 		for _, path := range folder.matchingFiles(t, "*.qml") {
 			text := read(t, path)
 			for _, at := range exited.FindAllStringSubmatchIndex(text, -1) {
@@ -64,7 +64,7 @@ func TestLog_ALineGoesThroughBeamLogOnStdin(t *testing.T) {
 	for _, folder := range folders() {
 		t.Run(folder.name, func(t *testing.T) {
 			service := folder.qml(t, "Service")
-			contains(t, service, `command: ["beam", "log", "plugin", level, "--stdin"]`)
+			contains(t, service, `command: ["`+folder.command+`", "log", "plugin", level, "--stdin"]`)
 			contains(t, qmlFunction(t, service, "commandWords"), "break")
 		})
 	}
@@ -111,12 +111,12 @@ func TestLog_ABlockedLogNeverPilesUpProcesses(t *testing.T) {
 	needQML(t, err == nil, "needs Quickshell")
 	for _, folder := range folders() {
 		t.Run(folder.name, func(t *testing.T) {
-			checkBlockedLog(t, qs, folder.qml(t, "Service"))
+			checkBlockedLog(t, qs, folder)
 		})
 	}
 }
 
-func checkBlockedLog(t *testing.T, qs, service string) {
+func checkBlockedLog(t *testing.T, qs string, folder qmlFolder) {
 	t.Helper()
 	sh, err := exec.LookPath("sh")
 	if err != nil {
@@ -129,8 +129,8 @@ func checkBlockedLog(t *testing.T, qs, service string) {
 	bin := h.Path("fake-bin")
 	mkdir(t, bin)
 	calls := filepath.Join(home, "calls")
-	write(t, filepath.Join(bin, "beam"), "#!"+sh+"\necho \"start $$\" >>\"$HOME/calls\"\ncat >>\"$HOME/calls\"\nexec sleep 60\n", 0o755)
-	block := suffix(t, service, "  property string lastLogged")
+	write(t, filepath.Join(bin, folder.command), "#!"+sh+"\necho \"start $$\" >>\"$HOME/calls\"\ncat >>\"$HOME/calls\"\nexec sleep 60\n", 0o755)
+	block := suffix(t, folder.qml(t, "Service"), "  property string lastLogged")
 	component := indentedBlock(t, block, "  Component {\n    id: logJob")
 	// Both copies end the isolated logging block at the end of logJob.
 	block = prefix(t, block, component) + component + "\n  }\n"

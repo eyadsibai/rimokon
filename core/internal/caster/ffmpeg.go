@@ -39,8 +39,8 @@ func (c *Conversion) run(ctx context.Context, env []string, w io.Writer, at floa
 }
 
 // stream runs ffmpeg once, its output going to w, and says how much it wrote. There's no error
-// when ffmpeg got to the end of the video. Stopped by ctx, or by w failing (errHungUp), ffmpeg
-// is killed, and it has gone when this returns.
+// when ffmpeg got to the end of the video. Stopped by ctx, by w failing (errHungUp) or by a WAV
+// stream that's full (errCut), ffmpeg is killed, and it has gone when this returns.
 func (c *Conversion) stream(ctx context.Context, env []string, w io.Writer, at float64, onCPU bool, log func(level, line string)) (wrote int64, err error) {
 	ctx, stop := context.WithCancelCause(ctx)
 	defer stop(nil)
@@ -48,6 +48,9 @@ func (c *Conversion) stream(ctx context.Context, env []string, w io.Writer, at f
 	cmd.Env, cmd.WaitDelay = env, time.Second
 	said := &tail{}
 	cmd.Stderr = said
+	if c.WAV {
+		w = c.wavFrom(at, w)
+	}
 	made, err := cmd.StdoutPipe()
 	if err == nil {
 		err = cmd.Start()
@@ -63,7 +66,10 @@ func (c *Conversion) stream(ctx context.Context, env []string, w io.Writer, at f
 			m, werr := w.Write(chunk[:n])
 			wrote += int64(m)
 			if werr != nil {
-				stop(errHungUp)
+				if werr != errCut {
+					werr = errHungUp
+				}
+				stop(werr)
 				break
 			}
 		}

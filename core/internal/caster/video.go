@@ -6,6 +6,7 @@
 package caster
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"slices"
@@ -56,7 +57,8 @@ func (i Info) audioOnly() bool {
 }
 
 // directMusic requires the extension, container and codec to agree with the HTTP
-// media type. Other audio is converted to a stereo MP3 stream for either receiver.
+// media type. Every TV gets this as it is; other audio only when it lists its type
+// (listedAs).
 func (i Info) directMusic(path string) bool {
 	_, ext := py.Splitext(path)
 	codec := i.first("audio").Codec // only called for verified audio-only files
@@ -224,6 +226,14 @@ type Target struct {
 	Cast      bool // over Google Cast, not DLNA
 	MaxHeight int  // the tallest picture it plays, 0 for no limit known
 	MaxFPS    int  // and the most frames a second
+
+	WAV bool   // an LG's DLNA player: sound that's converted for it is WAV, not MP3 (sound)
+	TV  lister // one that says what it plays as it is, asked only for sound; nil for none
+}
+
+// lister is a DLNA TV, or a broadcast's: the types that it says it plays, nil when it doesn't say.
+type lister interface {
+	plays(ctx context.Context) []string
 }
 
 // What a Cast device plays, by the model it reports. The first Chromecasts and the Chromecast
@@ -266,7 +276,8 @@ func (t Target) And(o Target) Target {
 		}
 		return a
 	}
-	return Target{Cast: t.Cast, MaxHeight: lower(t.MaxHeight, o.MaxHeight), MaxFPS: lower(t.MaxFPS, o.MaxFPS)}
+	t.MaxHeight, t.MaxFPS = lower(t.MaxHeight, o.MaxHeight), lower(t.MaxFPS, o.MaxFPS)
+	return t
 }
 
 var videoExts = []string{".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi", ".ts", ".mpg", ".mpeg", ".wmv", ".flv", ".ogg"}

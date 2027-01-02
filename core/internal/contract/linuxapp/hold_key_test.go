@@ -12,14 +12,20 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
 // Holding a key in the remote (#189): as on the Mac, a TV that takes a long press gets one, and on
 // the others an arrow or a volume key repeats. The keyboard and the mouse are Qt's own events in the
 // real window; the fixture beam writes down what the TV's pipe is sent.
 
-// longPresses is what an Android TV's pipe says when it's ready.
-const longPresses = `{"ready":true,"keyboard":true,"pad":"dpad","hold_keys":["UP","DOWN","LEFT","RIGHT","ENTER","HOME","BACK"]}`
+// longPresses is what an Android TV's pipe says when it's ready, and listens what one's does that can be talked to.
+const (
+	longPresses = `{"ready":true,"keyboard":true,"pad":"dpad","hold_keys":["UP","DOWN","LEFT","RIGHT","ENTER","HOME","BACK"]}`
+	listens     = `{"ready":true,"keyboard":true,"pad":"dpad","hold_keys":["UP","DOWN","LEFT","RIGHT","ENTER","HOME","BACK","VOICE"]}`
+)
 
 type hand struct {
 	*smoke
@@ -62,11 +68,20 @@ func newHand(t *testing.T, ready string) *hand {
     }
     return null
   }
+  function testVolumeIcon(item) {
+    if (item.iconText === volumeGlyph) return item
+    for (let i = 0; i < item.children.length; i++) {
+      let found = testVolumeIcon(item.children[i])
+      if (found) return found
+    }
+    return null
+  }
   // One thing after the other, with no time in between: "down RIGHT;up RIGHT" is a tap
   function testHand(moves) {
-    let keys = { UP: Qt.Key_Up, DOWN: Qt.Key_Down, LEFT: Qt.Key_Left, RIGHT: Qt.Key_Right, ENTER: Qt.Key_Return, BACK: Qt.Key_Backspace,
-                 HOME: Qt.Key_Home, H: Qt.Key_H, M: Qt.Key_M, P: Qt.Key_P, C: Qt.Key_C, I: Qt.Key_I, SPACE: Qt.Key_Space, PLUS: Qt.Key_Plus }
-    let texts = { SPACE: " ", PLUS: "+", ENTER: "\r", H: "h", M: "m", P: "p", C: "c", I: "i" }
+    let keys = { MINUS: Qt.Key_Minus, EQUAL: Qt.Key_Equal, UP: Qt.Key_Up, DOWN: Qt.Key_Down, LEFT: Qt.Key_Left, RIGHT: Qt.Key_Right, ENTER: Qt.Key_Return, BACK: Qt.Key_Backspace,
+                 HOME: Qt.Key_Home, H: Qt.Key_H, M: Qt.Key_M, P: Qt.Key_P, C: Qt.Key_C, I: Qt.Key_I, SPACE: Qt.Key_Space, PLUS: Qt.Key_Plus,
+                 ESC: Qt.Key_Escape, VOICE: Qt.Key_V }
+    let texts = { SPACE: " ", PLUS: "+", ENTER: "\r", H: "h", M: "m", P: "p", C: "c", I: "i", VOICE: "v" }
     moves.split(";").forEach(function(move) {
       let what = move.split(" ")[0], name = move.split(" ")[1], button = testButton(scope, name), left = Qt.LeftButton
       if (what === "down") testEvent.keyPress(keys[name], Qt.NoModifier, 0)
@@ -76,12 +91,14 @@ func newHand(t *testing.T, ready string) *hand {
       else if (what === "off") testEvent.mouseMove(button, button.width / 2, -3 * button.height, 0, left, Qt.NoModifier)
       else if (what === "lift") testEvent.mouseRelease(button, button.width / 2, button.height / 2, left, Qt.NoModifier, 0)
       else if (what === "liftoff") testEvent.mouseRelease(button, button.width / 2, -3 * button.height, left, Qt.NoModifier, 0)
+      else if (what === "icon") testVolumeIcon(scope).clicked()
       else if (what === "type") typeBox.forceActiveFocus()
       else if (what === "leave") leaveTextBox()
       else if (what === "help") toggleHelp()
       else if (what === "older") pressing.since -= 30000
       else if (what === "stuck") { pressing.since -= 1100; pressing.last -= 1100 }
       else if (what === "front") scope.Window.window.requestActivate()
+      else if (what === "hide") win.visible = false
       else if (what === "tab") tab = name.toLowerCase()
       else if (what === "send") send("click")
       else if (what === "mark") pipe.write("mark " + name + "\n")
@@ -126,6 +143,22 @@ func (s *hand) sent() []string {
 		return nil
 	}
 	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+}
+
+// endPipe ends the connection to the TV.
+func (s *hand) endPipe() {
+	s.t.Helper()
+	pid, err := os.ReadFile(filepath.Join(s.home, "pipe-living_room"))
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	n, err := strconv.Atoi(strings.TrimSpace(string(pid)))
+	if err == nil {
+		err = syscall.Kill(n, syscall.SIGTERM)
+	}
+	if err != nil {
+		s.t.Fatal(err)
+	}
 }
 
 // holds waits until the TV was sent this line at least so often since the last look.
@@ -245,7 +278,7 @@ func TestAHeldKeyIsALongPressWhereTheTVTakesOne(t *testing.T) {
 // Whatever ends a hold ends it at once, and letting go later presses nothing.
 func TestWhatEndsAHeldKey(t *testing.T) {
 	t.Parallel()
-	for _, tv := range []struct{ name, ready string }{{"long presses", longPresses}, {"none", ""}} {
+	for _, tv := range []struct{ name, ready, key string }{{"long presses", longPresses, "RIGHT"}, {"none", "", "RIGHT"}, {"talking", listens, "VOICE"}} {
 		t.Run(tv.name, func(t *testing.T) {
 			t.Parallel()
 			s := newHand(t, tv.ready)
@@ -253,9 +286,9 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 			long := tv.ready != ""
 			begins := func(how string) {
 				t.Helper()
-				s.does(how + " RIGHT")
+				s.does(how + " " + tv.key)
 				if long {
-					s.holds("hold RIGHT", 1)
+					s.holds("hold "+tv.key, 1)
 				} else {
 					s.holds("key RIGHT", 2)
 				}
@@ -268,15 +301,15 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 					return
 				}
 				got = got[:len(got)-len(after)]
-				if long && !slices.Equal(got, []string{"hold RIGHT", "release RIGHT"}) ||
+				if long && !slices.Equal(got, []string{"hold " + tv.key, "release " + tv.key}) ||
 					!long && (len(got) < 2 || slices.ContainsFunc(got, func(l string) bool { return l != "key RIGHT" })) {
 					t.Errorf("%s: the TV was sent %q", what, got)
 				}
 			}
 			begins("press")
-			s.does("off RIGHT")
+			s.does("off " + tv.key)
 			over("dragged off the button")
-			s.does("liftoff RIGHT")
+			s.does("liftoff " + tv.key)
 			s.wants("let go beside it")
 
 			for _, c := range []struct {
@@ -293,10 +326,10 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 				begins("down")
 				s.does(c.does)
 				if c.does == "older" && long { // at the timer's next turn
-					s.holds("release RIGHT", 1)
+					s.holds("release "+tv.key, 1)
 				}
 				over(c.what, c.sends...)
-				s.does(c.after + ";up RIGHT")
+				s.does(c.after + ";up " + tv.key)
 				s.wants("let go after " + c.what)
 			}
 
@@ -304,7 +337,7 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 			s.call("open", "cast")
 			s.until("the caster has the keyboard", func() bool { return !s.active() })
 			over("another window")
-			s.does("up RIGHT")
+			s.does("up " + tv.key)
 			s.wants("let go in another window")
 			s.call("toggle", "cast")
 			s.does("front")
@@ -312,23 +345,13 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 
 			// The connection goes, and there's another before the key is let go
 			begins("down")
-			pid, err := os.ReadFile(filepath.Join(s.home, "pipe-living_room"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			n, err := strconv.Atoi(strings.TrimSpace(string(pid)))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := syscall.Kill(n, syscall.SIGTERM); err != nil {
-				t.Fatal(err)
-			}
+			s.endPipe()
 			s.waitFor("no connection", func(state appState) bool { return !state.Connected })
 			s.read = len(s.sent())
 			s.waitFor("another connection", func(state appState) bool { return state.Connected })
 			time.Sleep(700 * time.Millisecond)
 			s.wants("the key still held after a lost connection")
-			s.does("up RIGHT")
+			s.does("up " + tv.key)
 			s.wants("let go after a lost connection")
 			s.does("down UP;up UP")
 			s.wants("a new press", "key UP")
@@ -349,6 +372,96 @@ func TestWhatEndsAHeldKey(t *testing.T) {
 			s.quit()
 		})
 	}
+}
+
+// waysToClose are how a remote is closed.
+var waysToClose = map[string]func(*hand){
+	"Esc":          func(s *hand) { s.does("down ESC") },
+	"the desktop":  func(s *hand) { s.does("hide") },
+	"the shortcut": func(s *hand) { s.call("toggle", "remote") },
+}
+
+// The program's own pipe and a simulated Samsung TV, which is sent Press and Release (#270): a remote that closes
+// while a key is held lets go of it on the TV first.
+func TestAClosedRemoteLetsGoOnTheTV(t *testing.T) {
+	t.Parallel()
+	for how, closes := range waysToClose {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			s := newHand(t, "")
+			tv := contract.NewSim(t, func() (contract.Simulator, error) {
+				return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})
+			})
+			tv.Set(map[string]any{"record_key_actions": true})
+			beam := contract.New(t).Path("install/bin/beam")
+			s.write("bin/beam", "#!/bin/sh\nexec '"+beam+"' \"$@\"\n", 0755)
+			s.write("config/beam/config.toml", "default = 'living_room'\n[tv.living_room]\nkind = 'samsung'\nhost = '"+tv.Host()+"'\n", 0600)
+			s.env = append(s.env, "BEAM_TEST_KEY_WAIT=3600")
+			if r := s.runBeam(beam, "pair"); r.code != 0 {
+				t.Fatalf("pair: %+v", r)
+			}
+			s.open()
+			tvHas := func(want ...string) {
+				t.Helper()
+				s.until(strings.Join(want, ", "), func() bool {
+					var st samsung.State
+					tv.State(&st)
+					var got []string
+					for _, a := range st.KeyActions {
+						got = append(got, a.Command+" "+a.Key)
+					}
+					return slices.Equal(got, want)
+				})
+			}
+			s.does("press RIGHT")
+			tvHas("Press KEY_RIGHT")
+			asked := time.Now()
+			closes(s)
+			tvHas("Press KEY_RIGHT", "Release KEY_RIGHT")
+			s.waitExit()
+			if took := time.Since(asked); took > 4*time.Second { // it goes with its pipe, not after the 5 seconds
+				t.Errorf("it took %v to close", took)
+			}
+		})
+	}
+}
+
+// Letting go may take the pipe a while. Meanwhile the remote is closed to everybody; asked for again, it's a new one
+// with a pipe of its own. And a pipe that doesn't end keeps the app for a few seconds only.
+func TestAClosedRemoteWaitsForItsPipe(t *testing.T) {
+	t.Parallel()
+	closed := func(t *testing.T, onTERM string) *smoke {
+		t.Helper()
+		s := newSmoke(t)
+		const begins = `  "tv pipe")` + "\n"
+		if strings.Count(fakeBeam, begins) != 1 {
+			t.Fatal("the fixture's pipe is another")
+		}
+		s.write("bin/beam", strings.Replace(fakeBeam, begins, begins+"    trap '"+onTERM+"' TERM\n", 1), 0755)
+		s.start("remote")
+		s.waitFor("connection", func(state appState) bool { return state.Connected })
+		s.call("toggle", "remote")
+		return s
+	}
+	t.Run("asked for again", func(t *testing.T) {
+		t.Parallel()
+		s := closed(t, `sleep 1; echo ended >> "$HOME/calls.log"; exit 15`)
+		if out, err := s.ipc("state"); err != nil || !strings.Contains(out, `"windows":[]`) || strings.Contains(s.calls(), "ended") {
+			t.Fatalf("closed, with its pipe still ending: %s (%v)\n%s", out, err, s.calls())
+		}
+		s.call("open", "remote")
+		s.waitFor("another connection", func(state appState) bool { return state.Connected })
+		if calls := s.calls(); strings.Count(calls, " tv pipe\n") != 2 || strings.LastIndex(calls, " tv pipe\n") < strings.Index(calls, "ended\n") {
+			t.Errorf("not a new pipe after the old one:\n%s", calls)
+		} else if strings.Contains(calls, "beam log ") {
+			t.Errorf("a pipe that was asked to end is logged as a failure:\n%s", calls)
+		}
+		s.quit()
+	})
+	t.Run("it doesn't end", func(t *testing.T) {
+		t.Parallel()
+		closed(t, "").waitExit()
+	})
 }
 
 // A button slipped off at once was no press, and a window that stood still presses nothing late.
@@ -372,7 +485,7 @@ func TestTheKeyboardsRepeatsPressNothing(t *testing.T) {
 	t.Parallel()
 	s := newHand(t, "")
 	s.open()
-	for _, name := range []string{"RIGHT", "ENTER", "BACK", "HOME", "H", "I", "SPACE", "M", "P", "C"} {
+	for _, name := range []string{"RIGHT", "ENTER", "BACK", "HOME", "H", "I", "SPACE", "M", "P", "C", "VOICE"} {
 		s.does("again " + name + ";again " + name + ";again " + name)
 	}
 	s.wants("a key's repeats")

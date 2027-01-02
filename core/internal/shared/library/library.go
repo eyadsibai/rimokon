@@ -41,11 +41,15 @@ type Error struct {
 	Msg    string
 	Status int    // the server's HTTP status, 0 when it isn't about one
 	ForLog string // what the log says instead, when Msg names what it mustn't (a title, a library)
+	Wrong  bool   // the command itself is the mistake (exitcode.Of), and nothing that was tried
 }
 
 func (e *Error) Error() string { return e.Msg }
+func (e *Error) Mistake() bool { return e.Wrong }
 
 func fail(format string, a ...any) error { return &Error{Msg: fmt.Sprintf(format, a...)} }
+
+func wrong(format string, a ...any) error { return &Error{Msg: fmt.Sprintf(format, a...), Wrong: true} }
 
 // LogText is what the log says of err: nothing that names a library or an item.
 func LogText(err error) string {
@@ -160,11 +164,11 @@ func PickFrom(want string, libs []Library) (Library, error) {
 			return libs[0], nil
 		}
 		return Library{}, &Error{Msg: "which library? --library NAME (" + strings.Join(names, ", ") + ")",
-			ForLog: "which library? --library NAME"}
+			ForLog: "which library? --library NAME", Wrong: true}
 	}
 	name, err := config.Pick(want, names, "library")
 	if err != nil {
-		return Library{}, &Error{Msg: err.Error(), ForLog: "no such library"}
+		return Library{}, &Error{Msg: err.Error(), ForLog: "no such library", Wrong: true}
 	}
 	return libs[slices.Index(names, name)], nil
 }
@@ -175,20 +179,20 @@ func CheckURL(given string) (string, error) {
 	const like = " (like http://192.168.1.10:8096)"
 	u, err := py.SplitURL(py.Strip(given))
 	if err != nil {
-		return "", fail("not a server address%s", like)
+		return "", wrong("not a server address%s", like)
 	}
 	if strings.ContainsFunc(py.Strip(given), func(r rune) bool { return py.IsSpace(r) || !unicode.IsPrint(r) }) {
-		return "", fail("not a server address: %s%s", py.Repr(given), like) // its line in the config is words
+		return "", wrong("not a server address: %s%s", py.Repr(given), like) // its line in the config is words
 	}
 	user, _, _ := strings.Cut(u.Netloc, "@")
 	switch {
 	case u.Scheme != "http" && u.Scheme != "https" || u.Hostname() == "":
-		return "", fail("not a server address: %s%s", py.Repr(given), like)
+		return "", wrong("not a server address: %s%s", py.Repr(given), like)
 	case strings.Contains(u.Netloc, "@") && user != "" || u.Query != "" || u.Fragment != "":
-		return "", fail("give the server's address alone, without a user, password or ?query")
+		return "", wrong("give the server's address alone, without a user, password or ?query")
 	}
 	if _, ok := port(u); !ok {
-		return "", fail("not a server address: %s", py.Repr(given))
+		return "", wrong("not a server address: %s", py.Repr(given))
 	}
 	return u.Scheme + "://" + u.Netloc + strings.TrimRight(u.Path, "/"), nil
 }

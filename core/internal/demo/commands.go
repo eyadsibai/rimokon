@@ -4,12 +4,12 @@ package demo
 
 import (
 	"errors"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"unicode"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -254,7 +254,7 @@ func authorizeType(prefix, args []string, input string) (action, error) {
 	return result, nil
 }
 
-var seekPattern = regexp.MustCompile(`^[+-]?[0-9]{1,6}(:[0-9]{1,2}){0,2}$`)
+var seekPattern = lazy.Pattern(`^[+-]?[0-9]{1,6}(:[0-9]{1,2}){0,2}$`)
 
 func authorizeCast(tool string, args []string, input string) (action, error) {
 	if len(args) == 0 {

@@ -37,6 +37,8 @@ var launchPoints = []app{
 	{youTube, "YouTube"}, {"netflix", "Netflix"}, {"amazon", "Prime Video"}, {"cdp-30", "Plex"}, {browser, "Web Browser"},
 }
 
+const soundShare = "com.webos.app.btspeakerapp"
+
 // systemApps are those a real TV launches and lists in listApps but leaves out of its launch
 // points: Home, Live TV, the inputs and the built-in media player.
 var systemApps = []app{
@@ -76,7 +78,7 @@ func (s *Sim) launchPoints() []app {
 	if s.opts.DottedAppName {
 		points = append(slices.Clip(points), app{"com.example.watcha.tv.extra", "Another app"}, app{"com.example.watcha", "Watcha.TV Films"})
 	}
-	return points
+	return slices.DeleteFunc(slices.Clone(points), func(a app) bool { return a.id == s.more.removed })
 }
 
 func randomHex(n int) string {
@@ -215,6 +217,10 @@ func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 			now := s.says(uri)
 			if now == nil {
 				ws.SendJSON(failure(id, "404 no such service or method"))
+				return true
+			}
+			if late := s.more.keyboardDelay; uri == remoteKeyboard && late > 0 {
+				go s.subscribeLate(late, subscription{ws, id, uri})
 				return true
 			}
 			s.subs = append(s.subs, subscription{ws, id, uri})
@@ -456,6 +462,12 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 			return false
 		}
 		app, _ := p.Get("id").(string)
+		if app == soundShare && s.more.ignoreSoundShareClose {
+			return ok()
+		}
+		if app == soundShare && !s.more.allowSoundShareClose {
+			return fail("403 access denied")
+		}
 		if app == youTube && s.running[youTube] && s.st.DIAL.Started {
 			// A real TV refuses to close over SSAP what DIAL launched (#147)
 			return fail("403 access denied")
@@ -468,9 +480,12 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		return ok("id", browser, "sessionId", sessionID())
 	case "ssap://tv/executeOneShot":
 		s.st.Shots++
+		if time.Now().Before(s.barGoes) {
+			s.barShots++
+		}
 		path := "/resources/" + randomHex(20) + "/capture.jpg"
 		// A later screenshot setting doesn't change this one; the last ten are there to fetch
-		s.captures = append(s.captures, capture{path, s.more.screen})
+		s.captures = append(s.captures, capture{path, s.screen()})
 		s.captures = s.captures[max(0, len(s.captures)-10):]
 		return ok("imageUri", s.url(path))
 	case "ssap://system/getSystemInfo":
@@ -583,6 +598,9 @@ func (s *Sim) url(path string) string {
 }
 
 func (s *Sim) has(id string) bool {
+	if id == soundShare { // a system screen even the lists can omit
+		return true
+	}
 	named := func(a app) bool { return a.id == id }
 	return slices.ContainsFunc(s.launchPoints(), named) || slices.ContainsFunc(systemApps, named)
 }
@@ -622,8 +640,12 @@ func (s *Sim) launch(app string, params any) {
 	if app == youTube && s.running[youTube] {
 		s.relaunchYouTube(params)
 	}
-	if delay := s.st.LaunchDelay; delay > 0 && !s.running[app] { // a slow start: on screen later
-		time.AfterFunc(delay.Duration(), func() {
+	delay := s.opts.Opens
+	if !s.running[app] { // a slow start
+		delay = max(delay, s.st.LaunchDelay.Duration())
+	}
+	if delay > 0 { // on screen later
+		time.AfterFunc(delay, func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.foreground(app)
@@ -733,6 +755,19 @@ func subscribed(id any, says []any) *py.Object {
 	return response(id, append([]any{"subscribed", true}, says...)...)
 }
 
+// subscribeLate takes a subscription after this long, if its client is still there.
+func (s *Sim) subscribeLate(late Seconds, sub subscription) {
+	if !s.wait(late) {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, connected := s.sockets[sub.ws]; connected {
+		s.subs = append(s.subs, sub)
+		sub.ws.SendJSON(subscribed(sub.id, s.says(sub.uri)))
+	}
+}
+
 // notify tells uri's subscribers what it says now.
 func (s *Sim) notify(uri string) { s.tell(uri, s.says(uri)...) }
 
@@ -793,17 +828,26 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 		}
 		name := field("name")
 		s.st.Keys = append(s.st.Keys, name)
-		switch name {
-		case "VOLUMEUP":
-			s.setVolume(s.st.Volume + 1)
-		case "VOLUMEDOWN":
-			s.setVolume(s.st.Volume - 1)
-		case "MUTE":
-			s.setMute(!s.st.Muted)
-		case "HOME":
-			s.foreground(homeApp)
-		}
+		s.press(name)
 		return true
+	}
+}
+
+// press does what a button does, whoever pressed it (s.mu held).
+func (s *Sim) press(name string) {
+	s.pressedInYouTube(name)
+	if g := s.onLetterGrid(); g != nil {
+		g.press(name)
+	}
+	switch name {
+	case "VOLUMEUP":
+		s.setVolume(s.st.Volume + 1)
+	case "VOLUMEDOWN":
+		s.setVolume(s.st.Volume - 1)
+	case "MUTE":
+		s.setMute(!s.st.Muted)
+	case "HOME":
+		s.foreground(homeApp)
 	}
 }
 

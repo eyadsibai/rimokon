@@ -14,8 +14,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 // screen is a TV's player, found and answering: over DLNA, or a Google Cast device's.
@@ -33,6 +36,8 @@ type screen interface {
 	play(wait time.Duration)
 	// played is what it has answered to the last Play.
 	played() toPlay
+	// plays are the types that a DLNA TV says it plays, nil when it doesn't say.
+	plays(ctx context.Context) []string
 	// seek says whether the TV took it.
 	seek(to float64) bool
 	look() looked
@@ -69,6 +74,17 @@ type toPlay struct {
 	why  string // the error it answered, "" for none
 }
 
+// told ends the words for a video that didn't start with what the TV answered.
+func (t toPlay) told() string {
+	switch {
+	case t.why != "":
+		return ": it answered Play with " + t.why
+	case t.none:
+		return ", and never answered Play"
+	}
+	return ""
+}
+
 // unplayed is why a video that a TV took isn't playing in time, as far as is known (#770). A TV that has
 // fetched some of it gets through the firewall, which plays no part in a video that isn't fetched from
 // this computer (ours); one that's silent answers no look either.
@@ -77,14 +93,10 @@ func unplayed(said toPlay, ours, fetched, silent bool) error {
 	if fetched {
 		why = "The TV fetched the start of the video but didn't play it"
 	}
-	switch {
-	case silent:
+	if silent {
 		return errors.New("The TV took the video, then stopped answering")
-	case said.why != "":
-		why += ": it answered Play with " + said.why
-	case said.none:
-		why += ", and never answered Play"
 	}
+	why += said.told()
 	if ours && !fetched {
 		why += ". If it never fetched the video, run: rimokon firewall"
 	}
@@ -381,7 +393,7 @@ func (c *clockWatch) note(l looked, log func(level, line string)) {
 type dlnaScreen struct {
 	p          *dlna.Player
 	unlessOver func(play, stop func())
-	answered   func(level, line string) // CAST_DEBUG: the TV's answers to Play (nil: not logged)
+	answered   func(level, line string) // CAST_DEBUG: the TV's answers to Play, and to a load it refuses (nil: not logged)
 	said       atomic.Pointer[toPlay]   // to the last one (nil: there was none)
 	gave       *given
 	log        func(level, line string) // (nil: a test's)
@@ -405,8 +417,11 @@ func (s *dlnaScreen) load(v handed) error {
 		}
 		load = s.p.LoadIdle
 	}
+	asked := time.Now()
 	if err := load(ctx, dlna.Video{Title: v.title, URL: v.url, MIME: v.mime, Subs: v.subs, Seekable: v.seekable}); err != nil {
-		return &notTaken{dlna.Why(err)}
+		why := dlna.Why(err)
+		logAnswer(s.answered, "Load", why, asked)
+		return &notTaken{why}
 	}
 	if v.moving {
 		// No late Play after cancellation or after another sender's load.
@@ -471,6 +486,8 @@ func (s *dlnaScreen) played() toPlay {
 	}
 	return toPlay{}
 }
+
+func (s *dlnaScreen) plays(ctx context.Context) []string { return s.p.Plays(ctx) }
 
 // logAnswer has the log say what a TV answered to a command (an error, "" for none), and how long it
 // took. log is nil without CAST_DEBUG.
@@ -556,12 +573,20 @@ func (c *castScreen) others() bool {
 	return py.Truthy(answer.Get("others"))
 }
 
+// standby is whether the device says that its TV is off. A load would turn it on.
+func (c *castScreen) standby() bool {
+	answer, _ := c.ask(10*time.Second, "standby")
+	return py.Truthy(answer.Get("standby"))
+}
+
 func (c *castScreen) pause()                       { c.ask(castWait, "pause") }
 func (c *castScreen) answers(context.Context) bool { return !c.s.Gone() }
 func (c *castScreen) close()                       { c.s.Close() }
 
 // played is nothing here: a load plays the video, and has its answer.
 func (c *castScreen) played() toPlay { return toPlay{} }
+
+func (c *castScreen) plays(context.Context) []string { return nil }
 
 // play is waited for here: the session does one thing at a time.
 func (c *castScreen) play(wait time.Duration) { c.ask(min(wait, castWait), "play") }
@@ -608,6 +633,7 @@ type finder struct {
 	dlna     func(ctx context.Context, host string, port int) (screen, error)
 	cast     func(ctx context.Context, host string) (s screen, model string, err error)
 	beam     func(ctx context.Context, name, stdin string, wait time.Duration, args ...string) (ok bool)
+	youtube  func(ctx context.Context, name, link string, said func(line string)) (took bool) // in the TV's own app
 	kind     func(name string) string
 	known    func(name string) bool                             // whether the settings have it
 	where    func(ctx context.Context, name string) (tv, error) // that one, with its address; the default one for ""
@@ -633,7 +659,8 @@ func newFinder(port func() int, log func(level, line string), debug bool) *finde
 	if debug {
 		answers = log
 	}
-	return &finder{port: port, settle: 3 * time.Second, on: onNow, onAfter: time.Second, facing: dlna.Facing, stands: dlna.Addresses, beam: runBeam,
+	return &finder{port: port, settle: 3 * time.Second, on: onNow, onAfter: time.Second, facing: dlna.Facing, stands: dlna.Addresses,
+		beam: runBeam, youtube: runYouTube,
 		dlna: func(ctx context.Context, host string, port int) (screen, error) {
 			p, err := dlna.FindPlayer(ctx, host, port)
 			if err != nil {
@@ -745,6 +772,20 @@ func runBeam(ctx context.Context, name, stdin string, wait time.Duration, args .
 	return err == nil && r.code == 0
 }
 
+// youtubeTime is how long rimokon youtube has for a TV: it gives up first, by itself.
+const youtubeTime = youtube.Most + 20*time.Second
+
+// runYouTube has a TV's own YouTube app play a link. said gets each line that rimokon youtube prints meanwhile.
+func runYouTube(ctx context.Context, name, link string, said func(line string)) (took bool) {
+	if demomode.Active() != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(ctx, youtubeTime)
+	defer cancel()
+	r, err := proc.Follow(ctx, []string{beamFile(), "tv", "youtube", "--stdin"}, beamEnv(name), link+"\n", said)
+	return err == nil && r.Code == 0
+}
+
 // find is the TV with a screen that answers: the one it had when that still does. The TV given
 // isn't changed. note says what's going on meanwhile.
 func (f *finder) find(ctx context.Context, was tv, note func(string)) (*tv, error) {
@@ -792,7 +833,16 @@ func (f *finder) find(ctx context.Context, was tv, note func(string)) (*tv, erro
 				note("Waiting for the TV's player…")
 			} else {
 				note("Waking the TV…")
-				f.beam(ctx, t.name, "", 15*time.Second, "tv", "on")
+				away, wait := remoteReceiver(t.name, t.host), 15*time.Second
+				if away {
+					wait = wakeAway
+				}
+				if woken := f.beam(ctx, t.name, "", wait, "tv", "on"); away && !woken {
+					if ctx.Err() != nil {
+						return nil, ctx.Err()
+					}
+					return nil, errAwayOff // no use in waiting for it
+				}
 			}
 			// An LG's SSAP can answer tens of seconds before its DLNA renderer.
 			// Wait for the renderer within a single deadline after the wake.

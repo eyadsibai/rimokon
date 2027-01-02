@@ -32,14 +32,15 @@ func TestShowTwoOfOneService(t *testing.T) {
 
 func TestShowIsNotInTheLog(t *testing.T) {
 	h := newTV(t)
-	h.appendConfig(twoFilms)
+	film := "98765432109" // longer than a process's number, which each line of the log has
+	h.appendConfig(strings.Replace(twoFilms, "222", film, 1))
 	h.with("BEAM_LOG_DEBUG=1", "LGTV_DEBUG=1").Beam("show", "second")
 	h.Beam("show", "secret_name")
 	log := h.Beam("logs", "-n", "100").Out
 	if !strings.Contains(log, "show: exit") {
 		t.Fatal("no log to look at:", log)
 	}
-	for _, private := range []string{"222", "second", "secret_name"} {
+	for _, private := range []string{film, "second", "secret_name"} {
 		if strings.Contains(log, private) {
 			t.Errorf("%q is in the log:\n%s", private, log)
 		}

@@ -6,13 +6,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 )
@@ -55,8 +55,8 @@ func (p plex) check(ctx context.Context, s *Server, _ string) (string, error) {
 }
 
 var (
-	digits      = regexp.MustCompile(`^[0-9]+$`)
-	metadataKey = regexp.MustCompile(`^/library/metadata/([0-9]+)(?:/|$)`)
+	digits      = lazy.Pattern(`^[0-9]+$`)
+	metadataKey = lazy.Pattern(`^/library/metadata/([0-9]+)(?:/|$)`)
 )
 
 // ratingKey is a show's or a season's id: its ratingKey, or else the one in its key

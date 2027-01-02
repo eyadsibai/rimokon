@@ -15,7 +15,7 @@ import (
 const (
 	samsungOld   = "192.0.2.12" // where the Samsung TV was
 	samsungOther = "02:00:00:00:00:31"
-	samsungGone  = "samsungtv: another device answers at the TV's address. Run rimokon setup to confirm the TV\n"
+	samsungGone  = "beam: another device answers at the TV's address. Run rimokon setup to confirm the TV\n"
 	samsungKey   = keys + "/den.samsung-token"
 )
 

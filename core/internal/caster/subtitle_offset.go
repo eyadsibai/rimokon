@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"errors"
 	"math"
-	"regexp"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // subtitleOffset is one queue item's cumulative delay, in milliseconds.
@@ -13,7 +14,7 @@ import (
 // preserves the item; a new item gets a fresh zero value.
 type subtitleOffset int64
 
-var subtitleAdjustment = regexp.MustCompile(`^[+-](?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$`)
+var subtitleAdjustment = lazy.Pattern(`^[+-](?:[0-9]+(?:\.[0-9]+)?|\.[0-9]+)$`)
 
 // Use the representable duration range, so a sequence of otherwise valid
 // adjustments cannot overflow or produce an unrepresentable timeline.

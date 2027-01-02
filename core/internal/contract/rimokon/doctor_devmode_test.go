@@ -153,7 +153,7 @@ func TestDoctor_DeveloperMode(t *testing.T) {
 
 		refused := newLGDevModeServer(t, map[string]string{"result": "fail", "errorMsg": "INVALID_SESSION"})
 		wantDoctorCheck(t, runDoctor(t, h.With("LGTV_DEVMODE_URL="+refused.srv.URL)), "screen", title, "fail",
-			"lgtv: LG refused the Developer Mode token (INVALID_SESSION)",
+			"beam: LG refused the Developer Mode token (INVALID_SESSION)",
 			"turn Developer Mode on again on the TV, reinstall Moonlight, then: rimokon -t tv devmode fetch")
 
 		// What the config sets counts (a proxy, say).
@@ -168,7 +168,7 @@ func TestDoctor_DeveloperMode(t *testing.T) {
 		if c.Status != "warn" || c.Fix != "try again later: rimokon doctor" {
 			t.Errorf("unreachable server: got (%q, %q), want (warn, try again later: rimokon doctor)", c.Status, c.Fix)
 		}
-		if !regexp.MustCompile(`^couldn't check the session with LG \(lgtv: couldn't reach developer\.lge\.com \(.*\)\)$`).MatchString(c.Detail) {
+		if !regexp.MustCompile(`^couldn't check the session with LG \(beam: couldn't reach developer\.lge\.com \(.*\)\)$`).MatchString(c.Detail) {
 			t.Errorf("unreachable detail = %q", c.Detail)
 		}
 	})
@@ -182,13 +182,13 @@ func TestDoctor_DeveloperMode(t *testing.T) {
 
 		h.File("config/beam/keys/tv.lg-devmode-token", "short\n", 0o600)
 		wantDoctorCheck(t, runDoctor(t, withURL), "screen", title, "fail",
-			fmt.Sprintf("lgtv: %s doesn't look like an LG Developer Mode token; "+
+			fmt.Sprintf("beam: %s doesn't look like an LG Developer Mode token; "+
 				"run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) "+
 				"or `rimokon tv devmode set <token>`", token),
 			"rimokon -t tv devmode fetch")
 
 		wantDoctorCheck(t, runDoctor(t, withURL.With("LGTV_DEVMODE_TOKEN=short")), "screen", title, "fail",
-			"lgtv: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; "+
+			"beam: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; "+
 				"unset LGTV_DEVMODE_TOKEN or set it to the token",
 			"unset LGTV_DEVMODE_TOKEN, or set it to the token")
 

@@ -28,12 +28,12 @@ func TestCasterWords(t *testing.T) {
 		{"stdin", []string{"cast", "--stdin"}, link + "\n", 7, "arg <play>\narg <--stdin>\ninput <" + link + ">\n", "cast fixture\n"},
 		{"watch is a path", []string{"cast", "watch"}, "", 7, "arg <play>\narg <watch>\n", "cast fixture\n"},
 		{"quoted and empty paths", []string{"cast", "My Film.mkv", ""}, "", 7, "arg <play>\narg <My Film.mkv>\narg <>\n", "cast fixture\n"},
-		{"no cast input", []string{"cast"}, "", 1, "", castUsage},
+		{"no cast input", []string{"cast"}, "", 2, "", castUsage},
 		{"relative seek", []string{"seek", "-15"}, "", 7, "arg <seek>\narg <-15>\n", "cast fixture\n"},
 		{"empty seek", []string{"seek", ""}, "", 7, "arg <seek>\narg <>\n", "cast fixture\n"},
-		{"extra seek input", []string{"seek", "15", "30"}, "", 1, "", seekUsage},
+		{"extra seek input", []string{"seek", "15", "30"}, "", 2, "", seekUsage},
 		{"CEC queue", []string{"-t", "desk", "cast", "status"}, "", 7, "arg <status>\n", "cast fixture\n"},
-		{"CEC add", []string{"-t", "desk", "cast", "add", "film.mkv"}, "", 1, "", fromCEC},
+		{"CEC add", []string{"-t", "desk", "cast", "add", "film.mkv"}, "", 2, "", fromCEC},
 		{"CEC target group", []string{"-t", "desk", "cast", "add", "film.mkv", "--to=box"}, "", 7, "arg <add>\narg <film.mkv>\narg <--to=box>\n", "cast fixture\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

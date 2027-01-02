@@ -49,7 +49,7 @@ func TestExplicitAppIDNotInLaunchPoints(t *testing.T) {
 	}
 	// A dotted single token is an ID. A missing ID must fail on its own,
 	// instead of starting a different app with a containing ID.
-	h.Home.Beam("app", "leanback.v4").Want(1, "", `lgtv: app failed: "leanback.v4" was not found OR Unsupported Application Type`+"\n")
+	h.Home.Beam("app", "leanback.v4").Want(1, "", `beam: app failed: "leanback.v4" was not found OR Unsupported Application Type`+"\n")
 	h.baseWantApp("cdp-30")
 }
 
@@ -79,7 +79,7 @@ func TestAppDottedNameAndLiteralCase(t *testing.T) {
 		t.Fatal("dotted name did not close the app")
 	}
 	// Literal IDs which are omitted from the list are sent case-preserved.
-	h.Beam("app", "com.Example.Missing").Want(1, "", `lgtv: app failed: "com.Example.Missing" was not found OR Unsupported Application Type`+"\n")
+	h.Beam("app", "com.Example.Missing").Want(1, "", `beam: app failed: "com.Example.Missing" was not found OR Unsupported Application Type`+"\n")
 	h.Beam("app", baseHomeApp).Want(0, "launched Home\n", "")
 	h.baseWantApp(baseHomeApp)
 }

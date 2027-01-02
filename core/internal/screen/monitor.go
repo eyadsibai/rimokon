@@ -9,11 +9,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 var (
-	ruleWord  = regexp.MustCompile(`^[A-Za-z0-9x@.,-]+$`)
-	scaleWord = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
+	ruleWord  = lazy.Pattern(`^[A-Za-z0-9x@.,-]+$`)
+	scaleWord = lazy.Pattern(`^[0-9]+(\.[0-9]+)?$`)
 )
 
 // extend makes sure the virtual monitor is there, with the mode, position and scale asked
@@ -195,16 +198,24 @@ func (s *Screen) setRule(ctx context.Context, out string, o Options) error {
 	return ctx.Err()
 }
 
+// ruleWords refuses a word that can't go into a line of Lua, or of hyprlang.
+func ruleWords(words ...string) error {
+	for _, w := range words {
+		if !ruleWord.MatchString(w) {
+			return exitcode.Wrong("not a valid monitor name, mode or position: '%s'", w)
+		}
+	}
+	return nil
+}
+
 // rule gives Hyprland a rule for the virtual monitor, and for no other: as a hyprlang config has it, or, when Hyprland runs
 // from a Lua one, as that does (Omarchy's default since Hyprland 0.55).
 func (s *Screen) rule(ctx context.Context, out, mode, pos, scale string) (bool, error) {
 	if own, _, _ := s.own(); !virtual(out) || out != own {
 		return false, failf("won't change the monitor %s: rimokon screen didn't make it", out)
 	}
-	for _, w := range []string{out, mode, pos} { // these go into a line of Lua, or of hyprlang
-		if !ruleWord.MatchString(w) {
-			return false, failf("not a valid monitor name, mode or position: '%s'", w)
-		}
+	if err := ruleWords(out, mode, pos); err != nil {
+		return false, err
 	}
 	if s.Hypr.Rule(ctx, out, mode, pos, scale) == "ok" {
 		return true, nil
@@ -213,7 +224,7 @@ func (s *Screen) rule(ctx context.Context, out, mode, pos, scale string) (bool, 
 		return false, ctx.Err()
 	}
 	if !scaleWord.MatchString(scale) {
-		return false, failf("--scale must be a number (like 2 or 1.5) with a Lua Hyprland config, not '%s'", scale)
+		return false, exitcode.Wrong("--scale must be a number (like 2 or 1.5) with a Lua Hyprland config, not '%s'", scale)
 	}
 	return s.Hypr.RuleLua(ctx, out, mode, pos, scale) == "ok", nil
 }
@@ -307,7 +318,7 @@ func (s *Screen) headless(ctx context.Context, args []string) error {
 		if err != nil {
 			s.tell(ctx, err)
 			s.undo(ctx, "couldn't add the virtual screen", &undo)
-			return errSaid
+			return said(err)
 		}
 		s.say("virtual screen %s active (%s, scale %s) — run 'rimokon headless' again or 'rimokon screen off' to remove it",
 			out, o.Mode, o.Scale)

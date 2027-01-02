@@ -129,7 +129,7 @@ func TestHowEachKindTakesAMessage(t *testing.T) {
 	}
 	for kind, says := range map[string]string{"cec": "an HDMI-CEC TV can't receive a message video", "roku": "Roku can't receive a message video"} {
 		setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+kind+"'\nhost = '127.0.0.9'\n")
-		if code, _, errs, _ := runBeam(t, "message", "hello"); code != 1 || !strings.Contains(errs, says) {
+		if code, _, errs, _ := runBeam(t, "message", "hello"); code != 2 || !strings.Contains(errs, says) {
 			t.Errorf("%s: exit %d, %q", kind, code, errs)
 		}
 	}
@@ -194,7 +194,7 @@ func TestASignalDoesntWaitForATVOnTheNetwork(t *testing.T) {
 		drv := stuck{invented{device.Config{Name: "box", Kind: kind, Host: "127.0.0.9"}}, make(chan struct{}), make(chan struct{})}
 		c := &command{beam: &beam{stdout: io.Discard, stderr: io.Discard}, drv: drv, tv: "box", kind: kind}
 		ended := make(chan int, 1)
-		go func() { ended <- c.dispatch(context.Background(), opTVStatus, nil, nil, "status", false) }()
+		go func() { ended <- c.dispatch(context.Background(), opTVStatus, nil, nil) }()
 		<-drv.reached
 		syscall.Kill(syscall.Getpid(), syscall.SIGHUP) // (takeSignals keeps it from ending the tests)
 		within := 10 * time.Second

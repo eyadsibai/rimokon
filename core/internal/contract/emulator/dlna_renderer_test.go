@@ -714,7 +714,7 @@ func TestDLNABeamStatusVolumeAndMute(t *testing.T) {
 	if refused.Code == 0 {
 		t.Fatal("casting-only renderer offered apps")
 	}
-	dlnaContains(t, refused.Err, "casting only")
+	dlnaContains(t, refused.Err, "can't list its apps")
 }
 
 func TestDLNACastQueuePauseSeekNextStop(t *testing.T) {

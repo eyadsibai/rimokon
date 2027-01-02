@@ -25,7 +25,7 @@ func (b *beam) adapters(ctx context.Context, args []string) int {
 	drv, err := device.Open(device.Config{Kind: "cec"})
 	if err == nil {
 		code := b.stoppably(ctx, func(ctx context.Context) int {
-			err = drv.(device.ToolCommander).ToolCommand(ctx, "find", args, b.stdout)
+			err = drv.(device.OwnCommander).OwnCommand(ctx, "find", args, b.stdout)
 			return 0
 		})
 		if code != 0 { // by a signal

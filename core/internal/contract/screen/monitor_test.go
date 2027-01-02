@@ -104,7 +104,7 @@ func TestMonitor_ALuaConfig(t *testing.T) {
 	}
 	h.Screen("off").Want(0, off, "")
 	h.Acts()
-	h.Screen("on", "--scale", "auto").Want(1, "", "tv-screen: --scale must be a number (like 2 or 1.5) with a Lua Hyprland config, "+
+	h.Screen("on", "--scale", "auto").Want(2, "", "tv-screen: --scale must be a number (like 2 or 1.5) with a Lua Hyprland config, "+
 		"not 'auto'\n"+undoing(monitors))
 	h.Untouched(nil)
 	h.Set(func(st *desktop.State) { st.Lua = false })
@@ -114,11 +114,10 @@ func TestMonitor_ALuaConfig(t *testing.T) {
 func TestMonitor_WhatIsntAModeOrAPosition(t *testing.T) {
 	h := newHome(t)
 	for _, value := range []string{"4K; exec x", `3840x2160@60,mirror"`} {
-		h.Screen("on", "--mode", value).Want(1, "", "tv-screen: not a valid monitor name, mode or position: '"+value+"'\n"+undoing(monitors))
-		h.Untouched(nil) // the monitor was there by then: it's gone again
+		h.Screen("on", "--mode", value).Want(2, "", "tv-screen: not a valid monitor name, mode or position: '"+value+"'\n")
+		h.Untouched(nil)
 	}
-	h.Screen("headless", "--pos", "left side").Want(1, "", "tv-screen: not a valid monitor name, mode or position: 'left side'\n"+
-		undoingAs("couldn't add the virtual screen", monitors))
+	h.Screen("headless", "--pos", "left side").Want(2, "", "tv-screen: not a valid monitor name, mode or position: 'left side'\n")
 	h.Untouched(nil)
 	noFiles(t, h)
 }

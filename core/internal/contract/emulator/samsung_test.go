@@ -114,7 +114,7 @@ func TestSamsungStatusAndVolume(t *testing.T) {
 	beamOK(t, h, "tv", "vol", "27")
 	beamOK(t, h, "tv", "vol", "up")
 	out := beamOK(t, h, "tv", "status").Out
-	for _, want := range []string{"[TV] Samsung Q60 Series (55) QE55Q60AAUXXU", "power:   on", "volume: 28"} {
+	for _, want := range []string{"[TV] Samsung Q60 Series (55) QE55Q60AAUXXU", "power:   on", "volume:  28"} {
 		samsungContains(t, out, want)
 	}
 	beamOK(t, h, "tv", "mute")
@@ -196,9 +196,9 @@ func TestSamsungStandbyAndWakeOnLAN(t *testing.T) {
 	samsungContains(t, beamOK(t, h, "tv", "on").Out, "already on")
 }
 
-func TestSamsungFind(t *testing.T) {
+func TestSamsungIsDiscovered(t *testing.T) {
 	h := samsungHome(t)
-	out := beamOK(t, h, "tv", "find").Out
+	out := beamOK(t, h, "discover").Out
 	if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(Samsung) + ` +samsung .*\bQE55Q60AAUXXU\b`).MatchString(out) {
 		t.Fatalf("discovery did not report the Samsung model: %q", out)
 	}

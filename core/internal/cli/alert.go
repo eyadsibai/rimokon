@@ -178,8 +178,7 @@ func (b *beam) alertTarget(s *config.Dict, stdin bool) (*config.Dict, error) {
 func (b *beam) alert(ctx context.Context, args []string, snapshot config.DispatchSettings) int {
 	a, err := parseAlert(args)
 	if err != nil {
-		fmt.Fprintln(b.stderr, naming.Command()+": "+err.Error())
-		return 1
+		return b.usage(err.Error())
 	}
 	tv, err := b.alertTarget(snapshot.Values, a.stdin)
 	if err != nil {

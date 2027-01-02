@@ -185,15 +185,12 @@ func castTiming(actions func(context.Context, *timing) error) func(context.Conte
 	})
 }
 
-// timed is a journey that runs only when RIMOKON_E2E_RUN names it. Its casters log what the TV says as
-// a cast starts (CAST_DEBUG).
+// timed is a journey that runs only when RIMOKON_E2E_RUN names it.
 func timed(run func(context.Context, *runner, io.Writer) error) func(context.Context, *runner, io.Writer) error {
 	return func(ctx context.Context, r *runner, diagnostic io.Writer) error {
 		if r.intent.run == nil {
 			return skipped{"set RIMOKON_E2E_RUN=timing to authorize the checks of cast status against the TV's own clock (about 12 minutes)"}
 		}
-		r.env["CAST_DEBUG"] = "1"
-		defer delete(r.env, "CAST_DEBUG")
 		return run(ctx, r, diagnostic)
 	}
 }
@@ -254,19 +251,24 @@ func (r *runner) logged() []int {
 	return out
 }
 
-// explain prints the TV's power and app, and what the logs have had since it began, with no address:
-// once.
+// explain prints the TV's power and app, and the logs since it began: once.
 func (m *timing) explain(ctx context.Context, out io.Writer) {
 	if m.told || ctx.Err() != nil {
 		return
 	}
 	m.told = true
-	r, from := m.r, m.logged
+	r := m.r
 	if tv, err := r.status(ctx); err == nil {
 		fmt.Fprintf(out, "e2e: the TV: power %q, app %s\n", tv.reportedPower, tv.App)
 	} else {
 		fmt.Fprintf(out, "e2e: the TV: %s\n", r.hidden(err.Error()))
 	}
+	r.tellLogs(out, m.logged)
+}
+
+// tellLogs prints what the logs have had since they were as long as from says (logged), with no address.
+func (r *runner) tellLogs(out io.Writer, from []int) {
+	r.told = true
 	const most = 1000
 	for i, l := range r.timingLogs() {
 		text, err := os.ReadFile(l.path)

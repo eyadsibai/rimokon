@@ -8,13 +8,13 @@ import (
 	"maps"
 	"math/big"
 	"net/netip"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // The kinds of service looked for by mDNS. Lower case, as names are compared.
@@ -127,7 +127,7 @@ func Casts(answers []Answer) map[netip.Addr]Cast {
 	return found
 }
 
-var castID = regexp.MustCompile(`^[0-9a-f]{32}$`)
+var castID = lazy.Pattern(`^[0-9a-f]{32}$`)
 
 // castOf is the Cast device one answer tells of, if it does.
 func castOf(services []Service) (Cast, bool) {

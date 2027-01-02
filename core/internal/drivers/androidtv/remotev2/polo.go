@@ -37,6 +37,8 @@ type Client struct {
 	IdleTimeout time.Duration
 	// DialWait is how long the TV has to take the connection (0: as long as the context says).
 	DialWait time.Duration
+	// Voice asks the TV to take what's said here too (StartVoice), on a connection that's only for that.
+	Voice bool
 	// Check, if set, is asked which TV it is during the handshake. Its error ends that before the
 	// TV has seen this machine's certificate, and is the connection's.
 	Check func(Peer) error

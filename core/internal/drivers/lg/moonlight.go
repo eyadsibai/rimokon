@@ -16,12 +16,12 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 )
 
@@ -272,7 +272,7 @@ func (s moonlightConnection) install(ctx context.Context, remoteFile string) (re
 	}
 }
 
-var devmodeHostname = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9.-]*$`)
+var devmodeHostname = lazy.Pattern(`^[A-Za-z0-9][A-Za-z0-9.-]*$`)
 
 func (c tvConf) installMoonlight(ctx context.Context, out io.Writer) (resultErr error) {
 	if c.host == "" && override() == "" {

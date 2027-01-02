@@ -6,7 +6,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -15,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 var (
@@ -103,8 +103,8 @@ func subText(data []byte) string {
 }
 
 var (
-	timingRe = regexp.MustCompile(`(?m)^.*-->.*$`)
-	commaRe  = regexp.MustCompile(`([0-9]{1,2}:[0-9][0-9]:[0-9][0-9]),([0-9]{1,3})`)
+	timingRe = lazy.Pattern(`(?m)^.*-->.*$`)
+	commaRe  = lazy.Pattern(`([0-9]{1,2}:[0-9][0-9]:[0-9][0-9]),([0-9]{1,3})`)
 )
 
 // ToVTT is SubRip as WebVTT, which Google Cast devices take: a header, and dots for the
@@ -120,9 +120,9 @@ func ToVTT(data []byte) []byte {
 }
 
 var (
-	blankRe       = regexp.MustCompile(`\n{2,}`)
-	subTimeRe     = regexp.MustCompile(`(?:([0-9]+):)?([0-9]{1,2}):([0-9][0-9])[,.]([0-9]{1,3})`)
-	inlineVTTTime = regexp.MustCompile(`<(?:[0-9]{2,}:)?[0-9]{2}:[0-9]{2}\.[0-9]{3}>`)
+	blankRe       = lazy.Pattern(`\n{2,}`)
+	subTimeRe     = lazy.Pattern(`(?:([0-9]+):)?([0-9]{1,2}):([0-9][0-9])[,.]([0-9]{1,3})`)
+	inlineVTTTime = lazy.Pattern(`<(?:[0-9]{2,}:)?[0-9]{2}:[0-9]{2}\.[0-9]{3}>`)
 )
 
 // ShiftSubs are subtitles (SRT or WebVTT) for a stream that starts this many seconds into the

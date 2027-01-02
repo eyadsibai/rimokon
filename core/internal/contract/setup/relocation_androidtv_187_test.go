@@ -28,9 +28,9 @@ const (
 	atvElse  = "192.0.2.17"
 	atvOther = "02:00:00:00:00:41"
 	atvPrint = keys + "/den.androidtv-fingerprint"
-	atvGone  = "androidtv: a different device answers at " + atvOld + " than the one saved for den. " +
+	atvGone  = "beam: a different device answers at " + atvOld + " than the one saved for den. " +
 		"If it's the right TV, pair it again with: rimokon -t den pair\n"
-	atvOff = "androidtv: TV at " + atvOld + " not reachable (Couldn't connect to " + atvOld + ":6466). Is it on? Try: rimokon on\n"
+	atvOff = "beam: TV at " + atvOld + " not reachable (Couldn't connect to " + atvOld + ":6466). Is it on? Try: rimokon on\n"
 )
 
 // androidOptions are what a simulated Android TV has of its own (sim).
@@ -230,7 +230,7 @@ func TestRelocation187AnotherKeyAtTheSavedAddress(t *testing.T) {
 			d := h.twin(atvOld)
 			d.Run = slices.DeleteFunc(d.Run, func(arg string) bool { return strings.HasPrefix(arg, "paired=") })
 			return d
-		}, 1, "androidtv: the TV doesn't know this machine any more; pair again: rimokon -t den pair\n", "certificate"},
+		}, 1, "beam: the TV doesn't know this machine any more; pair again: rimokon -t den pair\n", "certificate"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := androidHome(t)

@@ -31,9 +31,7 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"extension/common.js", "`beam web` on older versions", "the extension also works with an older version"},
 	{"extension/options.html", `<code>beam web( --new-token)?</code>`, "the extension also works with an older version"},
 	{"extension/popup.html", `<code>beam web</code> on older versions`, "the extension also works with an older version"},
-	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `or beam on older versions|^\s*"beam",$`, "the widget also works with an older version; people search for it by the old name"},
-	{".config/omarchy/plugins/eyad.rimokon/i18n/en.json", `beam on older versions`, "the widget also works with an older version"},
-	{".config/omarchy/plugins/eyad.rimokon/i18n/ar.json", `أو beam في الإصدارات القديمة`, "the widget also works with an older version"},
+	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `^\s*"beam",$`, "people search for it by the old name"},
 	{"macos/Sources/Beam/PanelView.swift", `the older beam command`, "the Mac app also works with an older version"},
 
 	// What TVs and servers know this computer by: with another name they might ask again
@@ -49,11 +47,6 @@ var oldNameWords = []struct{ file, words, why string }{
 	{"", `User-Agent: [Bb]eam`, "an identifier in HTTP"},
 	{"core/internal/caster/handlers.go", `Basic realm="beam"`, "an identifier in HTTP, which ffmpeg answers"},
 
-	// Commands that are run, not read: the old name works with every version
-	{"core/internal/cli/menu.go", `(^| )beam (tv (on|off)|screen (extend|mirror|off|status)|setup|devmode status|firewall)\b|\$\(beam (--widget-status|screen status)|command -v beam`, "the menu's rows run these"},
-	{"core/internal/cli/menu.go", "managed by `beam menu`", "the marker that finds the rows again"},
-	{".config/omarchy/plugins/eyad.rimokon/Panel.qml", `command -v beam|\$\(beam help all|exec beam remote|^beam setup$`, "the widget runs these"},
-	{".config/omarchy/plugins/eyad.rimokon/Panel.qml", `^no beam yet$`, "a comment"},
 	{"", `^beam status --json: an answer`, "the log calls the program beam"},
 }
 

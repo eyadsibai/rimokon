@@ -10,5 +10,6 @@ type Options struct {
 	Cast           string // the cast it runs, for the caster's keys
 	Remote         bool   // the TV has one: with only something to cast to, only what's cast is shown
 	Asked          bool   // the TV is asked now and then what it plays
+	Config         string // the settings: looks at their TV by others are listened to; "" when it's for a TV of its own
 	Speaker        bool   // a speaker is linked: beam vol is the speaker's, so no volume is offered
 }

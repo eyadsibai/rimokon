@@ -13,6 +13,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -77,7 +79,7 @@ func (s *session) tell() {
 	}
 	if s.d.stderr != nil {
 		for _, e := range s.ev.errs {
-			fmt.Fprintf(s.d.stderr, "androidtv: the TV reported an error%s\n", e)
+			fmt.Fprintf(s.d.stderr, "%s: the TV reported an error%s\n", naming.Command(), e)
 		}
 	}
 	s.ev.refused, s.ev.errs = 0, nil
@@ -148,15 +150,15 @@ func (s *session) gone() error {
 	}
 }
 
-// settle waits for the TV's first word of something after connecting (up to settleWait),
-// as androidtv's settle: true once it's said.
+// settle waits for the TV's first word of something after connecting (up to settleWait, and while
+// it's connected), as androidtv's settle: true once it's said.
 func (s *session) settle(ctx context.Context, said func(remotev2.State) bool) bool {
 	end := time.Now().Add(settleWait)
 	for {
 		if said(s.r.State()) {
 			return true
 		}
-		if !time.Now().Before(end) || ctx.Err() != nil {
+		if !time.Now().Before(end) || ctx.Err() != nil || s.gone() != nil {
 			return false
 		}
 		sleep(ctx, pollEvery)
@@ -172,10 +174,10 @@ func (s *session) volume(ctx context.Context) *remotev2.Volume {
 }
 
 // Status is androidtv status's: the vendor and model (or the address), the power, the
-// app (or "?") and the volume (once it's said; else no line). A TV in
+// app (or "?") and the volume (once they're said; else no line for the volume). A TV in
 // standby answers with its lines and ErrOff. The address is saved.
 func (s *session) Status(ctx context.Context) (device.Status, error) {
-	s.settle(ctx, hasVolume) // (not the app: one it hasn't said is "?", at once)
+	s.settleStatus(ctx)
 	st := s.r.State()
 	var name []string
 	for _, w := range []string{st.Device.Vendor, st.Device.Model} {
@@ -244,14 +246,17 @@ func (s *session) SetVolume(ctx context.Context, change device.VolumeChange) err
 	return err
 }
 
-// Volume steps, as androidtv vol N: 60 ms between keys, a 600 ms wait for the TV to say
-// where it got to, up to three rounds.
+// Volume steps, for vol N: 60 ms between keys, then 600 ms for the TV to say where it got to,
+// up to three times: a TV may drop some of them.
 var (
 	stepGap   = 60 * time.Millisecond
 	roundWait = 600 * time.Millisecond
 )
 
-const rounds = 3
+const (
+	rounds     = 3
+	firstTries = 2 // of the press that shows how far a key goes
+)
 
 // SetLevel steps the volume to a level (no more than the TV's most), then returns the
 // level it says it got to (device.Leveler).
@@ -265,42 +270,101 @@ func (s *session) SetLevel(ctx context.Context, to int) (int, error) {
 	return max(level, reached), err
 }
 
+// setLevel presses the volume keys until the TV is at the level, or as near below it as they go. One press goes first: a key
+// may go further than 1, and only the TV says how far.
 func (s *session) setLevel(ctx context.Context, to int, limited bool) (int, error) {
 	v := s.volume(ctx)
 	if v == nil {
 		return 0, device.Errorf(device.ErrCantDo, "the TV didn't say its volume, so it can't be set to a number; use vol up / down")
 	}
-	want := max(0, min(to, v.Max))
+	level, want := v.Level, max(0, min(to, v.Max))
 	hasQuietHours, err := s.AudioDestination().HasQuietHours(ctx)
 	if err != nil {
 		return 0, err
 	}
-	for range rounds {
-		level := s.r.State().Volume.Level
+	allowed := func() error { // for each press: a quiet time may begin meanwhile
+		if hasQuietHours && level < want {
+			return s.AudioDestination().CheckVolumeRetry(ctx, device.VolumeChange{Step: 1})
+		}
+		return nil
+	}
+
+	step, answer := 0, roundWait
+	for range firstTries {
 		if level == want || limited && level < want {
+			return level, nil
+		}
+		if err := allowed(); err != nil {
+			return 0, err
+		}
+		start := time.Now()
+		vol, err := volumeKeys{s}.VolumeKey(ctx, level, level < want)
+		if err != nil {
+			return 0, err
+		}
+		if vol.Known {
+			step, level = max(vol.Level-level, level-vol.Level), vol.Level
+			answer = max(answer, 2*time.Since(start))
 			break
 		}
-		k, n := remotev2.KeyVolumeUp, want-level
-		if n < 0 {
-			k, n = remotev2.KeyVolumeDown, -n
+	}
+	if step == 0 { // it says nothing, as a TV may whose sound comes from a receiver: no more blindly
+		return level, nil
+	}
+	for range rounds {
+		n := presses(level, want, step)
+		if n == 0 || limited && n > 0 {
+			break
 		}
-		for range n {
-			if hasQuietHours && k == remotev2.KeyVolumeUp {
-				if err := s.AudioDestination().CheckVolumeRetry(ctx, device.VolumeChange{Step: 1}); err != nil {
-					return 0, err
-				}
+		k, goal := remotev2.KeyVolumeUp, min(level+n*step, v.Max)
+		if n < 0 {
+			k, n, goal = remotev2.KeyVolumeDown, -n, max(level+n*step, 0)
+		}
+		sent, from := 0, level
+		for sent < n {
+			if err := allowed(); err != nil {
+				return 0, err
 			}
 			if err := s.send(k); err != nil {
 				return 0, err
 			}
+			sent++
 			sleep(ctx, stepGap)
 			if ctx.Err() != nil { // no more waits: don't rush the rest of the keys out
 				return 0, ctx.Err()
 			}
+			if s.r.State().Volume.Level > max(from, from+sent*step) { // a key goes further than it seemed: too loud, with the rest
+				break
+			}
 		}
-		sleep(ctx, roundWait)
+		if level = s.landed(ctx, goal, answer); sent < n {
+			step = max(step, (level-from+sent-1)/sent)
+		}
 	}
-	return s.r.State().Volume.Level, nil
+	return level, nil
+}
+
+// presses is how many presses, each by step, take the volume from level to want or the nearest below it: less than 0 for down.
+func presses(level, want, step int) int {
+	if level > want {
+		return -((level - want + step - 1) / step)
+	}
+	return (want - level) / step
+}
+
+// landed is the level that the keys got the TV to: goal, or what it says once it has said nothing new for a while.
+func (s *session) landed(ctx context.Context, goal int, wait time.Duration) int {
+	seen, since := s.r.State().VolumeReports, time.Now()
+	for {
+		st := s.r.State()
+		if st.VolumeReports != seen {
+			seen, since = st.VolumeReports, time.Now()
+		}
+		if quiet := time.Since(since); quiet >= wait || quiet >= reportQuiet && st.Volume.Level == goal || ctx.Err() != nil {
+			return st.Volume.Level
+		}
+		sleep(ctx, pollEvery)
+	}
 }
 
 // Mute presses VOLUME_MUTE, which toggles: unless the TV said it's that way already.
@@ -385,14 +449,28 @@ func (s *session) press(ctx context.Context, name string) error {
 	}
 	code, ok := keyCode(name)
 	if !ok {
-		// androidtvremote2 types what follows text: (it may be a password), however it's
-		// spelled: " text:", KEYCODE_text:
-		if strings.Contains(strings.ToLower(name), "text:") {
-			name = "text:..."
-		}
-		return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
+		return unknownKey(name)
 	}
 	return s.policyKey(ctx, code)
+}
+
+// unknownKey says that there's no key called name. Other tools type what follows text: (it may be a password), however
+// it's spelled: " text:", KEYCODE_text:. So that's never repeated.
+func unknownKey(name string) error {
+	if strings.Contains(strings.ToLower(name), "text:") {
+		name = "text:..."
+	}
+	return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
+}
+
+// CheckKeys checks every key's name before the TV is asked anything (device.KeyChecker).
+func (d *Driver) CheckKeys(keys []device.Key) error {
+	for _, k := range keys {
+		if _, ok := keyCode(string(k)); !ok && !isInfo(string(k)) {
+			return unknownKey(string(k))
+		}
+	}
+	return nil
 }
 
 // isInfo says whether a key name is beam's INFO (any case, spaces around), which is a long
@@ -467,6 +545,9 @@ func (s *session) Quit(ctx context.Context, a device.App) error {
 func (s *session) Foreground(ctx context.Context) (device.App, error) {
 	s.settle(ctx, func(st remotev2.State) bool { return st.App != "" })
 	app := s.r.State().App
+	if app != "" {
+		os.Remove(s.silentNote()) // a status may wait for it again
+	}
 	return device.App{ID: app, Name: textfmt.Printable(app)}, nil
 }
 
@@ -484,29 +565,16 @@ func (s *session) InputMenu(ctx context.Context) error {
 // inputUsage is what androidtv input said for an input it can't switch to.
 const inputUsage = "usage: rimokon tv input [1-4]"
 
-// SetInput switches to HDMI 1 to 4 (beam input <n> asks for "HDMI_<n>", n as typed), as
-// androidtv input <n>: TV_INPUT_HDMI_<n>, n as typed, for a number from 1 to 4.
+// SetInput switches to HDMI 1 to 4, those the remote has a key for: in.ID is HDMI_1 to HDMI_4.
 func (s *session) SetInput(ctx context.Context, in device.Input) error {
-	n, ok := strings.CutPrefix(in.ID, "HDMI_")
-	if !ok {
+	code, ok := keyCode("TV_INPUT_" + in.ID)
+	if !ok || !hdmiInput.MatchString(in.ID) {
 		return device.Errorf(device.ErrCantDo, inputUsage)
-	}
-	v := 0
-	for _, r := range n {
-		if v = v*10 + textfmt.DigitValue(r); v > 4 { // (what isn't a digit is -1: never from 1 to 4)
-			break
-		}
-	}
-	if v < 1 || v > 4 {
-		return device.Errorf(device.ErrCantDo, inputUsage)
-	}
-	name := "TV_INPUT_HDMI_" + n
-	code, ok := keyCode(name)
-	if !ok { // "04": a number from 1 to 4, but no key of that name
-		return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
 	}
 	return s.send(code)
 }
+
+var hdmiInput = lazy.Pattern(`^HDMI_[1-4]$`)
 
 // Open opens a link (device.Opener), never quoting it when the TV can't: it may carry a
 // token.

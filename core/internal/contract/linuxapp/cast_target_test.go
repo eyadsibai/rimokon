@@ -24,7 +24,7 @@ func TestHandoffEveryCastControlUsesAcceptedTV(t *testing.T) {
 	}
 	s.write("bin/beam-fixture", strings.Replace(fakeBeam, "tv=default", `
 if [ "$1" = cast ] || { [ "$1" = -t ] && [ "$3" = cast ]; }; then
-  PATH="$HOME/bin" exec "$HOME/real-beam/beam" "$@"
+  BEAM_TEST_TOOLS_ON_PATH=1 PATH="$HOME/bin" exec "$HOME/real-beam/beam" "$@"
 fi
 tv=default`, 1), 0755)
 	observe := strings.Replace(fakeCast, "case \"$1\" in", `printf '%s|%s\n' "${BEAM_TV-}" "$*" >> "$HOME/cast-targets.log"

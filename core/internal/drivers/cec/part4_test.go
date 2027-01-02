@@ -56,7 +56,7 @@ func TestFind(t *testing.T) {
 	ctx := context.Background()
 	find := func(args ...string) (string, error) {
 		var out bytes.Buffer
-		err := driver("auto").ToolCommand(ctx, "find", args, &out)
+		err := driver("auto").OwnCommand(ctx, "find", args, &out)
 		return out.String(), err
 	}
 	t.Setenv("BEAM_TEST_CEC_WAIT", "10") // cec-client -l's one wait, for a fake that starts slowly under -race
@@ -115,7 +115,7 @@ func TestFind(t *testing.T) {
 		}
 	}()
 	start = time.Now()
-	if err := driver("auto").ToolCommand(stopped, "find", nil, &bytes.Buffer{}); !errors.Is(err, context.Canceled) {
+	if err := driver("auto").OwnCommand(stopped, "find", nil, &bytes.Buffer{}); !errors.Is(err, context.Canceled) {
 		t.Errorf("stopped: %v", err)
 	}
 	if d := time.Since(start); d > 18*time.Second {
@@ -163,7 +163,7 @@ func TestFind(t *testing.T) {
 func TestHost(t *testing.T) {
 	host := func(d *Driver) (string, error) {
 		var out bytes.Buffer
-		err := d.ToolCommand(context.Background(), "host", []string{"ignored"}, &out)
+		err := d.OwnCommand(context.Background(), "host", []string{"ignored"}, &out)
 		return out.String(), err
 	}
 	log := newFakeLog(t)
@@ -180,7 +180,7 @@ func TestHost(t *testing.T) {
 	if _, err := host(driver("-x")); err == nil || err.Error() != "'-x' isn't an adapter cec-client knows; see: rimokon adapters" {
 		t.Errorf("bad: %v", err)
 	}
-	if err := driver("auto").ToolCommand(context.Background(), "dance", nil, &bytes.Buffer{}); err == nil {
+	if err := driver("auto").OwnCommand(context.Background(), "dance", nil, &bytes.Buffer{}); err == nil {
 		t.Error("dance")
 	}
 	if n := len(log.entries(t)); n != 0 {
@@ -196,7 +196,7 @@ func TestPipeSide(t *testing.T) {
 	var _ device.PowerPoller = (*session)(nil)
 	var _ device.Idler = (*session)(nil)
 	var _ device.Remoter = (*session)(nil)
-	var _ device.ToolCommander = (*Driver)(nil)
+	var _ device.OwnCommander = (*Driver)(nil)
 	log := newFakeLog(t)
 	s := openSession(t, driver("auto"))
 	if on, err := s.PowerOn(ctx); err != nil || !on {
@@ -278,8 +278,8 @@ func TestOffLinux(t *testing.T) {
 	goos = "darwin"
 	t.Cleanup(func() { goos = was })
 	for what, run := range map[string]func() error{
-		"find":      func() error { return d.ToolCommand(ctx, "find", nil, &bytes.Buffer{}) },
-		"host":      func() error { return d.ToolCommand(ctx, "host", nil, &bytes.Buffer{}) },
+		"find":      func() error { return d.OwnCommand(ctx, "find", nil, &bytes.Buffer{}) },
+		"host":      func() error { return d.OwnCommand(ctx, "host", nil, &bytes.Buffer{}) },
 		"wake":      func() error { _, err := d.Wake(ctx); return err },
 		"key":       func() error { return s.Key(ctx, "up") },
 		"status":    func() error { _, err := s.Status(ctx); return err }, // beam status [--json]

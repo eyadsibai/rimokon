@@ -198,7 +198,7 @@ func TestFirewall_AUFWThatFailsIsSaid(t *testing.T) {
 
 func TestFirewall_Usage(t *testing.T) {
 	h := newFirewall(t)
-	h.firewall([]string{"firewall", "open"}, 1, "", "beam: usage: rimokon firewall [remove]\n")
+	h.firewall([]string{"firewall", "open"}, 2, "", "beam: usage: rimokon firewall [remove]\n")
 }
 
 // The first command somebody runs, without the lab, so on macOS too: the simulated LG TV is
@@ -311,7 +311,7 @@ func TestWaitTV_OneThatDoesnt(t *testing.T) {
 func TestWaitTV_Usage(t *testing.T) {
 	h := newLGHome(t)
 	for _, word := range []string{"soon", "-1", ""} { // 1.5, which the seal reads as 1.0.0.5: cli's TestFirewallWithoutUfw
-		h.Beam("wait-tv", word).Want(1, "", "beam: usage: rimokon wait-tv [seconds]\n")
+		h.Beam("wait-tv", word).Want(2, "", "beam: usage: rimokon wait-tv [seconds]\n")
 	}
 }
 

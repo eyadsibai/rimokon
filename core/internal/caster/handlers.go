@@ -11,7 +11,6 @@ import (
 	"net/url"
 	"os"
 	"os/exec"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,6 +18,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
 )
 
@@ -35,13 +35,13 @@ func (t *traced) WriteHeader(code int) {
 
 func (t *traced) Unwrap() http.ResponseWriter { return t.ResponseWriter }
 
-var tokenRe = regexp.MustCompile(`^(/+[^/?]+/+)[^/?]+`)
+var tokenRe = lazy.Pattern(`^(/+[^/?]+/+)[^/?]+`)
 
 // withoutToken is an address to log: anyone who read the token could fetch the file while it
 // plays.
 func withoutToken(address string) string { return tokenRe.ReplaceAllString(address, "${1}-") }
 
-var subsAtRe = regexp.MustCompile(`^t([0-9]{1,9})$`)
+var subsAtRe = lazy.Pattern(`^t([0-9]{1,9})$`)
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	from, _, _ := net.SplitHostPort(r.RemoteAddr)
@@ -109,7 +109,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if r.Method == http.MethodGet {
 			v.asks(from)
 		}
-		webserve.File(w, r, v.File, MIME(v.File), v.captions(r, 0), v.letIn())
+		webserve.File(w, r, v.File, cmp.Or(v.Type, MIME(v.File)), v.captions(r, 0), v.letIn())
 	case v != nil && parts[0] == "subs" && v.Subs != "":
 		v.serveSubs(w, r, path, parts)
 	case v != nil && parts[0] == "stream" && v.Convert != nil:
@@ -257,11 +257,15 @@ func (v *Sent) serveStream(w http.ResponseWriter, r *http.Request, from string, 
 	}
 	if v.server.Debug {
 		how := "ffmpeg ended"
-		if errors.Is(err, errHungUp) {
+		switch {
+		case errors.Is(err, errHungUp):
 			how = "the TV hung up"
+		case errors.Is(err, errCut):
+			how = "it was full"
 		}
 		log("INFO", fmt.Sprintf("stream ended: %d bytes sent, %s", wrote, how))
 	}
+	v.cut.Store(err == errCut)
 	if err == nil && v.Shared != nil {
 		v.Shared.finish(from)
 	} else if err == nil {

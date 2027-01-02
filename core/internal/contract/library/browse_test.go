@@ -294,7 +294,7 @@ func TestBrowse_WhatsRefused(t *testing.T) {
 	l := newLibraries(t)
 	l.beam(l.h, "search", "x").Want(1, "", noneSetUp)
 	l.beam(l.h, "recent").Want(1, "", noneSetUp)
-	l.beam(l.h, "search").Want(1, "", searchUsage)
+	l.beam(l.h, "search").Want(2, "", searchUsage)
 	l.put()
 	for _, c := range []struct {
 		args   []string
@@ -307,7 +307,7 @@ func TestBrowse_WhatsRefused(t *testing.T) {
 		{[]string{"recent", "--limit", "few"}, "beam: --limit takes a number\n"},
 		{[]string{"recent", "--library", "tv"}, "beam: no library called 'tv' (known: jf, px)\n"},
 	} {
-		l.beam(l.h.Input("y\n"), c.args...).Want(1, "", c.stderr)
+		l.beam(l.h.Input("y\n"), c.args...).Want(2, "", c.stderr)
 	}
 	l.beam(l.h.Input(""), "search", "--stdin").Want(1, "", "beam: nothing came on stdin\n")
 	l.beam(l.h.Input("\xff\n"), "search", "--stdin").Want(1, "", "beam: what came on stdin isn't UTF-8 text\n")

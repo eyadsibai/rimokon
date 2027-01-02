@@ -2,6 +2,7 @@ package cec
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"time"
 
@@ -18,16 +19,23 @@ func (s *session) audioTarget() device.AudioTarget {
 }
 
 func (s *session) policyPress(ctx context.Context, name string) error {
+	// The adapter can already be held by a pipe/remote. Acquire it
+	// before the volume lock in every path to avoid reverse ordering.
+	if _, err := s.bus(ctx); err != nil {
+		return err
+	}
+	ctx, cancel := keypress.Until(ctx) // nothing more is asked for a press that's too late
+	defer cancel()
+	err := s.pressWithin(ctx, name)
+	if errors.Is(err, keypress.ErrLate) || err != nil && errors.Is(context.Cause(ctx), keypress.ErrLate) {
+		return keypress.ErrLate
+	}
+	return err
+}
+
+func (s *session) pressWithin(ctx context.Context, name string) error {
 	send := func() error { return s.press(ctx, []string{name}) }
 	code, _ := keyCode(name)
-	switch code {
-	case 0x41, 0x42, 0x43, 0x65, 0x66:
-		// The adapter can already be held by a pipe/remote. Acquire it
-		// before the volume lock in every path to avoid reverse ordering.
-		if _, err := s.bus(ctx); err != nil {
-			return err
-		}
-	}
 	target := s.audioTarget()
 	switch code {
 	case 0x41, 0x42:
@@ -53,8 +61,13 @@ func (s *session) policyPress(ctx context.Context, name string) error {
 			return target.MuteVolume(ctx, false, unknownTVVolume, func(_ int, _ bool) error { return send() })
 		}
 		return target.ToggleMute(ctx, func(ctx context.Context) (device.Volume, bool, error) {
-			v, err := s.Volume(ctx)
-			return v, err == nil && v.Known, err
+			b, err := s.bus(ctx)
+			if err != nil {
+				return device.Volume{}, false, err
+			}
+			a, ok, err := b.audio(ctx)
+			// Without an audio system nobody knows. Then the key mutes, as that can't make it louder
+			return device.Volume{Level: a.level, Known: ok, Muted: ok && a.muted}, err == nil, err
 		}, func(on, explicit bool) error {
 			if explicit {
 				return s.mute(ctx, on)
@@ -78,18 +91,26 @@ func (s *session) volumeKeys(ctx context.Context, use func(context.Context, devi
 
 type volumeKeys struct{ *session }
 
-// VolumeUp asks for the level until two answers in a row are the same: an audio system may answer
+// RoundsVolume: the audio system says its level as 0 to 100, whatever its own steps (device.RoundedVolume).
+func (volumeKeys) RoundsVolume() {}
+
+// VolumeKey asks for the level until two answers in a row are the same: an audio system may answer
 // before it's done with the press.
-func (k volumeKeys) VolumeUp(ctx context.Context, from int) (device.Volume, error) {
+func (k volumeKeys) VolumeKey(ctx context.Context, from int, up bool) (device.Volume, error) {
 	b, err := k.bus(ctx)
 	if err != nil {
 		return device.Volume{}, err
 	}
-	if err := keypress.Go(ctx); err != nil {
+	end := time.Now().Add(reportWait)
+	var last audio
+	var ok bool
+	err = k.give(ctx, func(ctx context.Context) (err error) {
+		last, ok, err = b.volStep(ctx, up)
+		return err
+	})
+	if errors.Is(err, keypress.ErrLate) {
 		return device.Volume{}, err
 	}
-	end := time.Now().Add(reportWait)
-	last, ok, err := b.volStep(ctx, true)
 	for err == nil && ok {
 		var now audio
 		if now, ok, err = b.audio(ctx); err != nil || !ok {
@@ -98,7 +119,7 @@ func (k volumeKeys) VolumeUp(ctx context.Context, from int) (device.Volume, erro
 		if time.Now().After(end) {
 			return device.Volume{}, nil
 		}
-		if now.level > from && now.level == last.level {
+		if now.level != from && now.level == last.level {
 			return device.Volume{Level: now.level, Known: true, Muted: now.muted}, nil
 		}
 		last = now

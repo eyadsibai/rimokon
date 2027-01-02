@@ -107,8 +107,8 @@ func TestCommands_CastAndFirewall(t *testing.T) {
 		}
 		return string(b)
 	}
-	h.Beam("cast", "movie.mkv").WantMatch(1, "", `(?s).*can't cast.*`)
-	h.Beam("cast", "add", "movie.mkv").WantMatch(1, "", `(?s).*can't cast.*`)
+	h.Beam("cast", "movie.mkv").WantMatch(2, "", `(?s).*can't cast.*`)
+	h.Beam("cast", "add", "movie.mkv").WantMatch(2, "", `(?s).*can't cast.*`)
 	if got := calls(); got != "" {
 		t.Errorf("a refused cast ran the tool: %q", got)
 	}
@@ -161,7 +161,7 @@ func (h *home) beamLog() string {
 func TestCommands_AnErrorIsTheLogLines(t *testing.T) {
 	h := newTV(t, "auto")
 	h.With(noAdapters).Beam("on").Want(1, "", noAdapter)
-	if log := h.beamLog(); !regexp.MustCompile(` ERROR \[\d+\] (tv )?on: exit 1 in \S+: (cectv: )?no HDMI-CEC adapter found`).MatchString(log) {
+	if log := h.beamLog(); !regexp.MustCompile(` ERROR \[\d+\] (tv )?on: exit 1 in \S+: (beam: )?no HDMI-CEC adapter found`).MatchString(log) {
 		t.Errorf("the log says %q", log)
 	}
 }

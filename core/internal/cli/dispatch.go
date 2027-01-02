@@ -1,14 +1,13 @@
 package cli
 
 import (
-	"cmp"
 	"context"
 	"fmt"
-	"os"
 	"slices"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
@@ -72,32 +71,26 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 		return b.activity(ctx, r)
 	}
 	if r.scene {
+		if len(words) > 1 && isScene(words[0]) {
+			return b.usage(b.sceneAlone(words))
+		}
 		return b.sceneOrUnknown(ctx, words[0], r.tv)
 	}
-	if r.tool && r.verb() == "find" && voiceOf(kind).discovers {
+	if r.tool && r.verb() == "cast" { // as rimokon cast
 		b.exportFor(r)
-		// Samsung's wrapper called beam discover without forwarding arguments.
-		if err := b.discover(false, r.snapshot.Values); err != nil {
-			return b.failed(err)
-		}
-		return 0
-	}
-	// The Cast/DLNA tools historically use the caster's ordinary commands here,
-	// including queue control. Other tools' tv cast always plays the arguments.
-	if r.tool && r.verb() == "cast" && voiceOf(kind).casts {
-		b.exportFor(r)
-		if voiceOf(kind).castsToHost && config.OtherAddress(kind) == "" && os.Getenv("BEAM_TV_HOST") == "" {
-			return b.die(fmt.Sprintf("set the TV's host in %s (or run: rimokon setup)", config.ConfigFile()))
-		}
 		return b.casterWords(ctx, words[1:])
 	}
 	if r.caster {
 		b.exportFor(r)
 		return b.casterWords(ctx, words)
 	}
-	if r.searchesHere(kind) {
+	if r.searchesHere(kind) { // (with no TV set up too)
 		b.exportFor(r)
-		return b.searchAnywhere(ctx, r.rest, kind)
+		name := ""
+		if r.tv != nil {
+			name = r.tv.Value("name")
+		}
+		return b.searchAnywhere(ctx, r.rest, name, kind)
 	}
 	if r.screen { // whatever the TV: the desktop's half is the same for them all
 		b.exportFor(r)
@@ -105,14 +98,16 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	}
 	// The speaker's commands need no TV of Go's kind, nor any TV: beam sonos, and vol, mute
 	// and unmute with a speaker (one with an address: without, they're the TV's)
+	if r.op == opSoundMode || r.op == opPictureMode {
+		return b.mode(ctx, r.op, r.rest, r.kind, r.speaker.picked)
+	}
 	if r.op == opReceiver {
 		b.exportFor(r)
 		return b.receiverCommand(ctx, r.rest, r.speaker.picked)
 	}
 	if r.speaker.noAddress(r.line) {
-		name := r.speaker.picked.Value("name")
 		b.logErr = "selected speaker has no address"
-		return b.die(fmt.Sprintf("speaker '%s' has no address; set host in its [speaker.%s] table", name, name))
+		return b.die(hasNoAddress(r.speaker.picked.Value("name")))
 	}
 	if cfg, has := speakerOf(r.speaker.picked); speakerOperation(r.op, has) {
 		b.exportFor(r)
@@ -121,10 +116,17 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	return b.onTV(ctx, r)
 }
 
+func hasNoAddress(speaker string) string {
+	return fmt.Sprintf("speaker '%s' has no address; set host in its [speaker.%s] table", speaker, speaker)
+}
+
 // onSpeaker does the speaker's command, at cfg.
 func (b *beam) onSpeaker(ctx context.Context, r *request, cfg device.SpeakerConfig) int {
 	if r.op == opSonos {
 		return b.sonos(ctx, r.rest, r.speaker.picked)
+	}
+	if usage := spare(r.op, r.rest); usage != "" {
+		return b.usage(usage)
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {
@@ -148,7 +150,10 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 		return (&command{beam: b, tv: r.tv.Value("name"), kind: kind}).devmode(ctx, rest)
 	}
 	if r.tool {
-		o, rest = parseTool(cmp.Or(kind, config.DefaultKind), words[1:])
+		o, rest = parseTV(kind, words[1:])
+		if o == opSoundMode || o == opPictureMode {
+			return b.mode(ctx, o, rest, kind, nil)
+		}
 	}
 	if o == opNone && !r.tool {
 		if words[0] == "apps" {
@@ -173,52 +178,36 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 	if o == opTestScreen {
 		return c.testScreen(ctx, rest, r.tv)
 	}
-	return c.dispatch(ctx, o, rest, r.tv, r.verb(), r.tool || reachesTool(o))
+	return c.dispatch(ctx, o, rest, r.tv)
 }
 
-// dispatch runs the command o for the TV c has open, once nothing about its kind refuses it:
-// where it runs (device.Supporter: HDMI-CEC needs Linux), then, when the command is the TV's
-// tool's (toolVerb), what that tool refused by its name (verb) alone, whatever its arguments
-// ("can't open apps", "unknown command 'dance'"), then what the bash beam's function for the
-// kind (voice.wrapper) didn't pass on.
-func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.Dict, verb string, toolVerb bool) int {
+// dispatch runs the command o for the TV c has open, once nothing refuses it: where its kind works
+// (device.Supporter: HDMI-CEC needs Linux), and what its kind can do (cant).
+func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.Dict) int {
+	if usage := spare(o, rest); usage != "" {
+		return c.usage(usage)
+	}
 	if o == opOn && tv != nil && device.About(tv.Value("kind")).WakeOnLAN && remoteTV(tv) {
-		if alias := tv.Value("wake_relay"); alias != "" && tv.Value("remote") == "1" {
+		if alias := tv.Value("wake_relay"); alias != "" {
 			if err := route.Wake(ctx, alias, tv.Value("name")); err != nil {
 				return c.say(err)
 			}
 			fmt.Fprintln(c.stdout, "wake requested through the home relay")
 			return 0
 		}
-		if !device.About(tv.Value("kind")).DirectedWake {
-			return c.say(route.ErrWake)
-		}
 	}
-	v := c.voice()
-	if toolVerb {
-		// (beam status says it itself, and exits 0, as for any TV that doesn't answer)
-		if s, ok := c.drv.(device.Supporter); ok && o != opToolHelp && o != opStatus {
+	if asksTV(o) {
+		if s, ok := c.drv.(device.Supporter); ok {
 			if err := s.Supported(); err != nil {
 				return c.say(err)
 			}
 		}
-		if cant, msg, refused := v.refuses(verb); refused && cant != "" {
-			return c.cantDo(cant)
-		} else if refused {
-			v.say(c.stderr, msg)
-			return 1
-		}
-	}
-	if v.wrapper != "" && toWrapper(o) {
-		// The bash beam's function for this kind wanted an address first,
-		// then said what it didn't pass on to the tool
-		if c.drv.Info().Host == "" {
-			fmt.Fprintf(c.stderr, "%s: set the TV's host in %s (or run: rimokon setup)\n", naming.Command(), config.ConfigFile())
-			return 1
-		}
-		if !v.wraps[verb] {
-			fmt.Fprintf(c.stderr, naming.Command()+": "+v.wrapper+"\n", c.tv, verb)
-			return 1
+		if what := cant(c.kind, o, rest); what != "" {
+			if c.kind == "" && config.OtherAddress(config.DefaultKind) == "" { // there's no LG TV that can't
+				c.noTV(c.stderr)
+				return exitcode.Failed
+			}
+			return c.cantDo(what)
 		}
 	}
 	if (o == opDevmode || o == opTVDevmode) && len(rest) > 0 && rest[0] == "install" {
@@ -242,27 +231,15 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.status(ctx)
 	case opStatusJSON:
 		return c.statusJSON(ctx, tv, slices.Contains(rest, "--target"), slices.Contains(rest, "--remote-controls"))
-	case opToolStatus:
-		if _, ok := c.tvStatus(ctx, c.stdout, c.stderr); !ok {
-			return 1
-		}
-		return 0
-	case opToolHelp:
-		h := c.voice().help
-		if h == "" {
-			return c.cantDo("show its tool's help")
-		}
-		fmt.Fprintln(c.stdout, h)
-		return 0
-	case opToolCommand: // rest: the tool's command first
-		t, ok := c.drv.(device.ToolCommander)
+	case opOwnCommand: // rest: the command first
+		t, ok := c.drv.(device.OwnCommander)
 		if !ok {
-			return c.cantDo("run its tool's command")
+			return c.tvUnknown(rest)
 		}
 		if w, ok := c.drv.(device.Prompter); ok {
 			w.PromptTo(c.stderr)
 		}
-		if err := t.ToolCommand(ctx, rest[0], rest[1:], c.stdout); err != nil {
+		if err := t.OwnCommand(ctx, rest[0], rest[1:], c.stdout); err != nil {
 			return c.say(err)
 		}
 		return 0
@@ -303,6 +280,8 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.typeText(ctx, rest)
 	case opGridType:
 		return c.gridType(ctx, rest)
+	case opTalk:
+		return c.talk(ctx)
 	case opShot:
 		return c.shot(ctx, rest)
 	case opPeek:
@@ -331,8 +310,6 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.screen(ctx, rest)
 	case opTVHost:
 		return c.host(ctx)
-	case opTVCast:
-		return c.tvCast(rest)
 	case opTVPlaying:
 		return c.playing(ctx, rest)
 	case opTVSeek:

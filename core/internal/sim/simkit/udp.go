@@ -9,14 +9,15 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"regexp"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 const ssdpGroup, ssdpPort = "239.255.255.250", 1900
@@ -32,6 +33,9 @@ type SSDP struct {
 	BareUSN bool
 	// AllowAnswer, when set before Serve, filters individual advertised services.
 	AllowAnswer func(SSDPAnswer) bool
+	// Late, set before Serve, is how long an answer takes. A device is to wait for up to the MX seconds that the
+	// search gives it, each for another time (UPnP Device Architecture 1.1, 1.3.3).
+	Late time.Duration
 
 	off     atomic.Bool
 	conns   []net.PacketConn
@@ -159,7 +163,7 @@ func receive(c net.PacketConn, got func(data []byte, from net.Addr)) {
 	}
 }
 
-var searchTarget = regexp.MustCompile(`(?im)^st:\s*(\S+)`)
+var searchTarget = lazy.Pattern(`(?im)^st:\s*(\S+)`)
 
 func (s *SSDP) search(data []byte, from net.Addr) {
 	text := py.DecodeIgnore(data)
@@ -180,8 +184,13 @@ func (s *SSDP) search(data []byte, from net.Addr) {
 				usn = a.USN
 			}
 			// From the device's own address, multicast search or not: Beam checks it
-			s.conns[0].WriteTo(fmt.Appendf(nil, "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nEXT:\r\n"+
-				"LOCATION: %s\r\nSERVER: %s\r\nST: %s\r\nUSN: %s\r\n\r\n", a.Location, s.server, a.ST, usn), from)
+			answer := fmt.Appendf(nil, "HTTP/1.1 200 OK\r\nCACHE-CONTROL: max-age=1800\r\nEXT:\r\n"+
+				"LOCATION: %s\r\nSERVER: %s\r\nST: %s\r\nUSN: %s\r\n\r\n", a.Location, s.server, a.ST, usn)
+			if s.Late > 0 {
+				time.AfterFunc(s.Late, func() { s.conns[0].WriteTo(answer, from) }) // (an error once it's closed)
+				continue
+			}
+			s.conns[0].WriteTo(answer, from)
 		}
 	}
 }

@@ -55,6 +55,10 @@ func (s *Sim) answer(path string) (int, *py.Object) {
 		for _, name := range s.zones.Keys {
 			z := s.zone(name)
 			zone := simkit.Dict("id", name, "func_list", []any{"power", "volume", "mute"})
+			if programs, ok := z.Get("programs").([]any); ok {
+				zone.Set("func_list", []any{"power", "volume", "mute", "sound_program"})
+				zone.Set("sound_program_list", programs)
+			}
 			if !s.noRange {
 				zone.Set("range_step", []any{simkit.Dict("id", "volume", "min", z.Get("min"), "max", z.Get("max"), "step", z.Get("step"))})
 			}
@@ -72,8 +76,26 @@ func (s *Sim) answer(path string) (int, *py.Object) {
 	}
 	switch call {
 	case "getStatus":
-		return ok("power", "on", "sleep", 0, "volume", z.Get("volume"), "mute", z.Get("mute"), "max_volume", z.Get("max"),
+		status, said := ok("power", "on", "sleep", 0, "volume", z.Get("volume"), "mute", z.Get("mute"), "max_volume", z.Get("max"),
 			"input", "hdmi1")
+		if z.Has("program") {
+			said.Set("sound_program", z.Get("program"))
+		}
+		return status, said
+	case "setSoundProgram":
+		programs, has := z.Get("programs").([]any)
+		wanted := q["program"]
+		switch {
+		case !has:
+			return refuse(3)
+		case !slices.Contains(programs, any(wanted)):
+			return refuse(4)
+		case z.Has("program_code"):
+			n, _ := wholeNumber(z.Get("program_code"))
+			return refuse(int(n.Int64()))
+		}
+		z.Set("program", wanted)
+		return ok()
 	case "setVolume":
 		v, given := q["volume"]
 		n, whole := py.Int(v)

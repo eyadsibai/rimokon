@@ -1,0 +1,232 @@
+package mpris
+
+import (
+	"context"
+	"net"
+	"os"
+	"path/filepath"
+
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
+)
+
+// watched is a bridge that watches a TV: what the TV says is in a file, and each time it's asked
+// is a line in another. The test says when a wait is over, and is told how long each is.
+type watched struct {
+	*bridge
+	t            *testing.T
+	says, asks   string
+	waits        chan time.Duration
+	over         chan time.Time
+	volumes      chan float64 // each volume the player says, in order
+	conf, folder string
+}
+
+const onAt = "power: on\napp: com.netflix.ninja\ntv: Sony\nvolume: "
+
+func watch(t *testing.T, says string) *watched {
+	t.Helper()
+	b, caller := onABus(t)
+	dir, err := os.MkdirTemp("", "look") // short: a socket's path has a limit
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	w := &watched{bridge: b, t: t, says: filepath.Join(dir, "says"), asks: filepath.Join(dir, "asks"), conf: "/home/me/config.toml",
+		waits: make(chan time.Duration, 16), over: make(chan time.Time), volumes: make(chan float64, 16), folder: filepath.Join(dir, "cast")}
+	w.set(says)
+	beam := filepath.Join(dir, "beam")
+	script := "#!/bin/sh\necho asked >>'" + w.asks + "'\ncat '" + w.says + "'\n! grep -q '^power: off' '" + w.says + "'\n"
+	if err := os.WriteFile(beam, []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(w.folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b.o.Beam, b.o.Remote = beam, true
+	caller.Handle(func(m *dbus.Message) {
+		if m.Type != dbus.TypeSignal || m.Member != "PropertiesChanged" {
+			return
+		}
+		if changed, ok := m.Body[1].(map[any]any); ok {
+			if v, ok := changed["Volume"].(dbus.Variant); ok {
+				w.volumes <- v.Value.(float64)
+			}
+		}
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := caller.AddMatch(ctx, "type='signal',member='PropertiesChanged'"); err != nil {
+		t.Fatal(err)
+	}
+	wasAfter, wasSettle := tvAfter, settleWait
+	tvAfter = func(d time.Duration) <-chan time.Time { w.waits <- d; return w.over }
+	settleWait = 0
+	b.wake, b.heard = make(chan struct{}, 1), make(chan Look, 8)
+	news, err := listen(w.folder, w.conf, b.heard)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b.work.Add(1)
+	go b.watchTV()
+	t.Cleanup(func() {
+		news.Close()
+		b.stop()
+		b.work.Wait()
+		tvAfter, settleWait = wasAfter, wasSettle
+	})
+	return w
+}
+
+func (w *watched) set(says string) {
+	w.t.Helper()
+	if err := os.WriteFile(w.says, []byte(says), 0o600); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+func (w *watched) asked() int {
+	b, _ := os.ReadFile(w.asks)
+	return strings.Count(string(b), "\n")
+}
+
+func next[T comparable](t *testing.T, what string, from <-chan T, want T) {
+	t.Helper()
+	select {
+	case got := <-from:
+		if got != want {
+			t.Fatalf("%s: %v, want %v", what, got, want)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatalf("%s: nothing came, want %v", what, want)
+	}
+}
+
+// What a status learns of the TV is on the player at once, and the TV isn't asked before
+// that is 10 s old. A key still has it asked.
+func TestWatchTV_WhatOthersLearnt(t *testing.T) {
+	w := watch(t, onAt+"10\n")
+	next(t, "the first wait", w.waits, 10*time.Second)
+	next(t, "the TV's volume", w.volumes, 0.1)
+	now := time.Now()
+	Tell(Look{Config: w.conf, Started: now, Text: onAt + "40\n"})
+	next(t, "the volume it was told", w.volumes, 0.4)
+	next(t, "the wait from then", w.waits, 10*time.Second)
+	// Another person's settings, one from before what it knows, and what isn't a look
+	Tell(Look{Config: "/other/config.toml", Started: now.Add(time.Second), Text: onAt + "50\n"})
+	Tell(Look{Config: w.conf, Started: now.Add(-time.Second), Text: onAt + "60\n"})
+	Tell(Look{Config: w.conf, Started: now.Add(time.Second), Text: strings.Repeat("x", lookMax)})
+	Tell(Look{Config: w.conf, Started: now.Add(time.Second), Text: onAt + "41\n"})
+	next(t, "the next volume it was told", w.volumes, 0.41)
+	next(t, "the wait from then", w.waits, 10*time.Second)
+	if n := w.asked(); n != 1 {
+		t.Fatalf("it asked the TV %d times, not once", n)
+	}
+	w.set(onAt + "42\n")
+	w.poke()
+	next(t, "the TV's volume after a key", w.volumes, 0.42)
+	next(t, "the wait from then", w.waits, 10*time.Second)
+	w.set(onAt + "43\n")
+	w.over <- time.Now()
+	next(t, "the TV's volume after the wait", w.volumes, 0.43)
+	if n := w.asked(); n != 3 {
+		t.Errorf("it asked the TV %d times, not 3", n)
+	}
+}
+
+// While the TV is off the waits get longer by the player's own looks alone, and one that says it's
+// on ends that.
+func TestWatchTV_OthersFindItOffAndOn(t *testing.T) {
+	const off = "power: off\n"
+	w := watch(t, off)
+	next(t, "the first wait", w.waits, 15*time.Second)
+	next(t, "the volume while there's no player", w.volumes, 1)
+	at := time.Now()
+	for range 2 {
+		at = at.Add(time.Second)
+		Tell(Look{Config: w.conf, Started: at, Code: 1, Text: off})
+		next(t, "the same wait, from then", w.waits, 15*time.Second)
+	}
+	Tell(Look{Config: w.conf, Started: at.Add(time.Second), Text: onAt + "12\n"})
+	next(t, "the volume of a TV that's on again", w.volumes, 0.12)
+	next(t, "the wait while it's on", w.waits, 10*time.Second)
+	Tell(Look{Config: w.conf, Started: at.Add(2 * time.Second), Code: 1, Text: off})
+	next(t, "the wait once it's off", w.waits, 15*time.Second)
+	if n := w.asked(); n != 1 {
+		t.Errorf("it asked the TV %d times, not once", n)
+	}
+}
+
+// A status tells nobody when no player runs, and one that was killed leaves its socket.
+func TestTell_NobodyThere(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	Tell(Look{Text: "power: on"})
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Errorf("it left %v", left)
+	}
+	folder := filepath.Join(dir, "cast")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		heard := make(chan Look, 1)
+		c, err := listen(folder, "a", heard)
+		if err != nil {
+			t.Fatal(err)
+		}
+		Tell(Look{Config: "a", Text: "power: on"})
+		if l := <-heard; l.Text != "power: on" {
+			t.Errorf("it heard %+v", l)
+		}
+		c.Close() // and the socket stays, as after a kill
+	}
+	Tell(Look{Config: "a"})
+}
+
+// A player that hangs, or whose folder is too long a path for a socket, costs a status next to nothing.
+func TestTell_APlayerThatDoesntRead(t *testing.T) {
+	dir, err := os.MkdirTemp("", "look")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
+	folder := filepath.Join(dir, "cast")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	c, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: newsSocket(folder), Net: "unixgram"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	look := Look{Config: "a", Text: strings.Repeat("x", 30<<10)}
+	slow := 0
+	for began := time.Now(); slow < 3; {
+		one := time.Now()
+		Tell(look)
+		if took := time.Since(one); took > 2*time.Second {
+			t.Fatalf("it waited %v for it", took)
+		} else if took > 40*time.Millisecond {
+			slow++ // it's full
+		}
+		if time.Since(began) > 20*time.Second {
+			t.Fatal("it never filled up: this tests nothing")
+		}
+	}
+	long := filepath.Join(dir, strings.Repeat("l", 120))
+	if err := os.MkdirAll(filepath.Join(long, "cast"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_RUNTIME_DIR", long)
+	if c, err := listen(filepath.Join(long, "cast"), "a", nil); err == nil {
+		c.Close()
+		t.Error("a path that long is taken: this tests nothing")
+	}
+	Tell(look)
+}

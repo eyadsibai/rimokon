@@ -24,15 +24,14 @@ type ReceiverStatus struct {
 	Power, Input, SoundMode string
 }
 
-// ReceiverSpeaker is a speaker that uses native dB, power, input and surround
-// controls. Its percent-volume methods refuse ambiguous percentage writes.
+// ReceiverSpeaker is a speaker that uses native dB, power and input controls.
+// Its percent-volume methods refuse ambiguous percentage writes.
 type ReceiverSpeaker interface {
 	VolumeDB(context.Context) (DecibelVolume, error)
 	SetVolumeDB(context.Context, DecibelVolume) error
 	StepVolumeDB(context.Context, bool) error
 	Power(context.Context, bool) error
 	Input(context.Context, string) error
-	SoundMode(context.Context, string) error
 }
 
 // ReceiverLink identifies the configured TV and chosen receiver input. Only

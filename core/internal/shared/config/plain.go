@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"regexp"
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // The settings are plain values (strict.go): every line blank, a comment, or one plain
@@ -18,15 +18,15 @@ import (
 // Python read in small letters (http_proxy, https_proxy, ftp_proxy, all_proxy, no_proxy; in
 // capitals, HTTPS_PROXY, they're the line before). The bash beam's own variables with small
 // letters (want_tv) aren't ones.
-var plainName = regexp.MustCompile(`^(?:BEAM_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]*|(?:https?|ftp|all|no)_proxy)$`)
+var plainName = lazy.Pattern(`^(?:BEAM_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]*|(?:https?|ftp|all|no)_proxy)$`)
 
 // aProxy is a proxy's name in any case: one neither in small letters nor in capitals
 // (Https_Proxy) is one that curl, Python and Go never read.
-var aProxy = regexp.MustCompile(`^(?i:(?:https?|ftp|all|no)_proxy)$`)
+var aProxy = lazy.Pattern(`^(?i:(?:https?|ftp|all|no)_proxy)$`)
 
 // shellNames are the names that aren't just a setting when bash runs the config: what bash
 // itself or the programs it starts go by, and the bash beam's own variables set before it.
-var shellNames = regexp.MustCompile(`^(?:HOME|PATH|PWD|OLDPWD|SHELL|USER|LOGNAME|TERM|TZ|LANG|LANGUAGE|IFS|ENV|` +
+var shellNames = lazy.Pattern(`^(?:HOME|PATH|PWD|OLDPWD|SHELL|USER|LOGNAME|TERM|TZ|LANG|LANGUAGE|IFS|ENV|` +
 	`E?UID|PPID|GROUPS|S?RANDOM|SECONDS|LINENO|HOSTNAME|HOSTTYPE|OSTYPE|MACHTYPE|OPT(?:IND|ARG|ERR)|DIRSTACK|` +
 	`FUNCNAME|PIPESTATUS|SHELLOPTS|SHLVL|POSIXLY_CORRECT|PS[0-9]|GLOBIGNORE|TIMEFORMAT|REPLY|CDPATH|FIGNORE|TMPDIR|` +
 	`(?:XDG|LC|LD|DYLD|LOG|COMP|BEAM_CORE)_.*|(?:BASH|PYTHON|HIST|EPOCH).*|` +
@@ -34,7 +34,7 @@ var shellNames = regexp.MustCompile(`^(?:HOME|PATH|PWD|OLDPWD|SHELL|USER|LOGNAME
 
 // above are the variables a setting may use from the environment; any other must be set by a
 // line before it.
-var above = regexp.MustCompile(`^(?:HOME|USER|LOGNAME|XDG_(?:CONFIG|STATE|DATA|CACHE)_HOME)$`)
+var above = lazy.Pattern(`^(?:HOME|USER|LOGNAME|XDG_(?:CONFIG|STATE|DATA|CACHE)_HOME)$`)
 
 // lineEnds are what Python's splitlines takes for the end of a line and bash doesn't, and NUL,
 // which bash drops.

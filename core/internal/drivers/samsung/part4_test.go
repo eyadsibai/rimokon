@@ -161,9 +161,6 @@ func TestPairFailing(t *testing.T) {
 func TestPart4Interfaces(t *testing.T) {
 	var s device.Session = &session{}
 	var d device.Driver = &Driver{}
-	if _, ok := s.(device.NoQuit); !ok {
-		t.Error("no NoQuit")
-	}
 	for name, ok := range map[string]bool{
 		"Opener": func() bool { _, ok := s.(device.Opener); return ok }(),
 		"Media":  func() bool { _, ok := s.(device.MediaKeys); return ok }(),

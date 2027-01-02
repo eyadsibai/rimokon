@@ -55,7 +55,7 @@ func TestMedia_RefusedByApp(t *testing.T) {
 			h.playing(c.before)
 			h.sim.Set(map[string]any{"refuse_media": refusal.reason})
 			h.Beam("tv", c.verb).Want(1, "",
-				fmt.Sprintf("chromecast: the Cast device's app refused to %s (%s)\n", c.verb, refusal.want))
+				fmt.Sprintf("beam: the Cast device's app refused to %s (%s)\n", c.verb, refusal.want))
 			if media := h.state().Media; media == nil || media.State != c.before {
 				t.Errorf("refused %s changed media to %+v, want %s", c.verb, media, c.before)
 			}
@@ -111,7 +111,7 @@ func TestMedia_NothingPlaying(t *testing.T) {
 	h.Beam("stop").Want(0, "", "")
 	h.wantTypeCount("media", "STOP", 0)
 	for _, verb := range []string{"play", "pause"} {
-		h.Beam(verb).Want(1, "", "chromecast: nothing is playing on the Cast device\n")
+		h.Beam(verb).Want(1, "", "beam: nothing is playing on the Cast device\n")
 		h.wantTypeCount("media", strings.ToUpper(verb), 0)
 	}
 	h.wantTypeCount("receiver", "LAUNCH", 0)
@@ -133,8 +133,8 @@ func TestMedia_IdleDeviceLaunchesNothing(t *testing.T) {
 	}{
 		{"status", textStatus(deviceName, "idle", "30"), "", 0},
 		{"stop", "", "", 0},
-		{"play", "", "chromecast: nothing is playing on the Cast device\n", 1},
-		{"pause", "", "chromecast: nothing is playing on the Cast device\n", 1},
+		{"play", "", "beam: nothing is playing on the Cast device\n", 1},
+		{"pause", "", "beam: nothing is playing on the Cast device\n", 1},
 	} {
 		h.reset()
 		h.Beam(c.verb).Want(c.code, c.out, c.err)

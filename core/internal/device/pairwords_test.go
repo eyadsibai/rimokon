@@ -31,6 +31,7 @@ func TestPairCauseOf(t *testing.T) {
 		"nobody answered":           {Wrap(ErrNotPaired, "timed out", ErrPairPromptTimeout), PairUnanswered},
 		"the wrong code":            {Wrap(ErrRefused, "", ErrPairCode), PairWrongCode},
 		"closed":                    {Wrap(ErrRefused, "", ErrPairClosed), PairClosed},
+		"slower than it may be":     {Wrap(ErrNoAnswer, "timed out", ErrPairSlow), PairSlow},
 		"in standby":                {Wrap(ErrUnreachable, "not on", ErrOff), PairStandby},
 		"its port refuses":          {Wrap(ErrUnreachable, "not reachable", refused), PairPortShut},
 		"standby, its port refuses": {Wrap(ErrUnreachable, "", errors.Join(refused, ErrOff)), PairStandby},

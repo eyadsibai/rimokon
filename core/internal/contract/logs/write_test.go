@@ -34,7 +34,7 @@ func TestWrite_AnUnwritableLogBreaksNoCommand(t *testing.T) {
 	if err := os.MkdirAll(h.Path(log), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h.Home.Beam("frobnicate").Want(1, "", "beam: unknown command or scene 'frobnicate' (rimokon --help, rimokon scenes)\n")
+	h.Home.Beam("frobnicate").Want(2, "", "beam: unknown command or scene 'frobnicate' (rimokon --help, rimokon scenes)\n")
 	h.Home.Beam("tvs").Want(0, "", "beam: no TV is set up yet; run: rimokon setup\n")
 }
 
@@ -129,7 +129,7 @@ func TestWrite_WhatsRefused(t *testing.T) {
 	for _, args := range [][]string{{}, {"plugin"}, {"plugin", "WARN"}, {"Plugin", "WARN", "x"}, {"plugin", "LOUD", "x"},
 		{"plugin", "warn", "x"}, {strings.Repeat("p", 25), "WARN", "x"}, {"plugin", "WARN", "--stdin", "x"}} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			h.input("y\n").Beam(append([]string{"log"}, args...)...).Want(1, "", logUsage)
+			h.input("y\n").Beam(append([]string{"log"}, args...)...).Want(2, "", logUsage)
 		})
 	}
 	h.input("").Beam("log", "plugin", "WARN", "--stdin").Want(1, "", "beam: nothing came on stdin\n")

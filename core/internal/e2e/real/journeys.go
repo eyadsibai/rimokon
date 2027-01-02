@@ -74,6 +74,9 @@ func waitFor(ctx context.Context, limit time.Duration, what string, condition fu
 	defer cancel()
 	for deadline.Err() == nil {
 		ok, err := condition(deadline)
+		if ctx.Err() == nil && deadline.Err() != nil && errors.Is(err, context.DeadlineExceeded) { // while it looked
+			return fmt.Errorf("timed out after %v waiting for %s: %w", limit, what, err)
+		}
 		if err != nil {
 			return err
 		}
@@ -146,8 +149,7 @@ func volumeUpDownSet(ctx context.Context, r *runner, _ io.Writer) error {
 	if err != nil {
 		return err
 	}
-	fields := strings.Fields(result.Out)
-	if len(fields) < 2 || fields[0] != "volume:" || fields[1] != strconv.Itoa(base+2) {
+	if result.Out != strconv.Itoa(base+2)+"\n" {
 		return errors.New("beam vol did not report the set volume")
 	}
 	tv, err = r.status(ctx)
@@ -180,18 +182,18 @@ func muteAndUnmute(ctx context.Context, r *runner, diagnostic io.Writer) error {
 	if err = r.waitMute(ctx, true); err != nil {
 		return err
 	}
-	result, err := r.ok(ctx, "vol")
-	if err != nil {
-		return err
-	}
-	if err = expect(strings.Contains(result.Out, "(muted)"), "beam vol did not say muted"); err != nil {
-		return err
-	}
 	tv, err = r.status(ctx)
 	if err != nil {
 		return err
 	}
 	if err = expect(tv.Muted != nil && *tv.Muted, "status did not say muted"); err != nil {
+		return err
+	}
+	result, err := r.ok(ctx, "vol")
+	if err != nil {
+		return err
+	}
+	if err = expect(tv.Volume == nil || result.Out == strconv.Itoa(*tv.Volume)+"\n", "beam vol did not give the level alone while muted"); err != nil {
 		return err
 	}
 	started = time.Now()
@@ -200,13 +202,6 @@ func muteAndUnmute(ctx context.Context, r *runner, diagnostic io.Writer) error {
 	}
 	fmt.Fprintf(diagnostic, "e2e: beam unmute took %.3fs\n", time.Since(started).Seconds())
 	if err = r.waitMute(ctx, false); err != nil {
-		return err
-	}
-	result, err = r.ok(ctx, "vol")
-	if err != nil {
-		return err
-	}
-	if err = expect(!strings.Contains(result.Out, "muted"), "beam vol still says muted"); err != nil {
 		return err
 	}
 	if original {
@@ -672,7 +667,7 @@ func soundRightAfterWakeWith(ctx context.Context, r *runner, diagnostic io.Write
 	}
 	level := *tv.Volume
 	if err = r.Run(ctx, "off"); err != nil {
-		return err
+		return fmt.Errorf("turning the TV off: %w", err)
 	}
 	if err = r.waitTV(ctx, 30*time.Second, "the TV to turn off", func(tv statusSnapshot) bool { return !tv.IsOn() }); err != nil {
 		return err
@@ -686,10 +681,10 @@ func soundRightAfterWakeWith(ctx context.Context, r *runner, diagnostic io.Write
 		return err
 	}
 	if _, err = r.ok(ctx, "on"); err != nil {
-		return err
+		return fmt.Errorf("turning the TV on: %w", err)
 	}
 	if _, err = r.okWithin(ctx, 60*time.Second, "wait-tv", "40"); err != nil {
-		return err
+		return fmt.Errorf("waiting for the TV after turning it on: %w", err)
 	}
 	var failed []string
 	for _, args := range [][]string{{"vol", strconv.Itoa(level)}, {"mute"}, {"unmute"}, {"status"}} {

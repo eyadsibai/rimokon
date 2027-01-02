@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -81,7 +82,8 @@ type TV struct {
 	pending       map[string]chan message
 	pipePending   map[string]struct{}
 	pipeAcked     chan struct{} // closed once all outstanding pipe requests have replies
-	events        chan message  // what no request waits for: subscriptions, other replies
+	eventsLost    atomic.Bool
+	events        chan message // what no request waits for: subscriptions, other replies
 	done          chan struct{}
 	readErr       error
 	times         [3]time.Time
@@ -95,7 +97,7 @@ func (tv *TV) connect(deadline time.Duration) error {
 }
 
 func (tv *TV) connectWithin(ctx context.Context, deadline time.Duration) error {
-	ws, err := openWS(ctx, "wss://"+net.JoinHostPort(tv.host, tv.port), deadline, "connect")
+	ws, err := openWS(ctx, "wss://"+net.JoinHostPort(tv.host, tv.port), route.Wait(tv.host, deadline), "connect")
 	if err != nil {
 		return err
 	}
@@ -154,6 +156,7 @@ func (tv *TV) read() {
 		select {
 		case tv.events <- msg:
 		default: // nobody reads them: drop the oldest
+			tv.eventsLost.Store(true)
 			select {
 			case <-tv.events:
 			default:
@@ -174,7 +177,7 @@ func (tv *TV) dial(ctx context.Context) error {
 		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // beam pair says what to try then (pairWords)
 			what += " Is it on? Try: rimokon on"
 		}
-		return device.Wrap(device.ErrUnreachable, what, err)
+		return device.Wrap(device.ErrUnreachable, route.Lost(tv.host, what), err)
 	}
 	t1 := time.Now()
 	if err := tv.registerWithin(ctx, !pair.MayAsk(ctx)); err != nil {
@@ -497,7 +500,7 @@ func (tv *TV) requestWithin(ctx context.Context, id, uri string, payload any, wa
 		tv.dropRequest(id)
 		return nil, errLost{err}
 	}
-	t := time.NewTimer(wait)
+	t := time.NewTimer(route.Wait(tv.host, wait))
 	defer t.Stop()
 	select {
 	case m := <-ch:

@@ -622,11 +622,12 @@ func TestEveryDialIsHere(t *testing.T) {
 		"internal/doctor/casting.go":     `net.DialTimeout("unix"`,                                     // another
 		"internal/caster/automation.go":  `(&net.Dialer{Deadline: deadline}).DialContext(ctx, "unix",`, // existing caster socket only
 		"internal/mpris/mpris_linux.go":  `net.Dial("unix"`,                                            // the caster's socket file
+		"internal/mpris/news.go":         `net.DialUnix("unixgram"`,                                    // rimokon mpris's
 		"internal/contract/lab_linux.go": `net.DialTimeout("unix"`,                                     // the tests' lab: whether a name service's socket answers
 		"internal/shared/dbus/conn.go":   `d := net.Dialer{Timeout: 10 * time.Second}`,                 // the bus's socket file: it dials only "unix"
 		"internal/shared/wol/wol.go":     `net.ResolveUDPAddr(`,                                        // broadcast addresses only
 		// Which of this computer's addresses a route starts at: sends nothing, to an address in numbers
-		"internal/shared/discover/networks.go": `net.Dial("udp4", netip.AddrPortFrom(`,
+		"internal/shared/discover/networks.go": `net.Dial("udp", netip.AddrPortFrom(`,
 		"internal/shared/route/route.go":       `net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(`,
 		// the tests' simulated TV, never shipped: it fetches from its own address, not any of this computer's
 		"internal/sim/simkit/dlna.go": `d := net.Dialer{Timeout: fetchStall, LocalAddr: &net.TCPAddr{IP: net.ParseIP(p.host)}}`,

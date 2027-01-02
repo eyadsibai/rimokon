@@ -18,7 +18,7 @@ const screenRemotePrompt = "\r\x1b[K🎮 remote keys"
 func TestScreenRemoteRequiresTerminal(t *testing.T) {
 	screenAliases(t, func(h *home, prefix []string) {
 		remote := screenCommand(prefix, "remote")
-		h.input("").Beam(remote...).Want(1, "", "lgtv: remote needs a terminal\n")
+		h.input("").Beam(remote...).Want(1, "", "beam: remote needs a terminal\n")
 		h.sim.Set(to{"power": "off"})
 		h.Beam(remote...).WantMatch(1, "", unreachable(h.host))
 	})
@@ -163,8 +163,8 @@ func TestScreenRemoteConnectionLost(t *testing.T) {
 	screenRemoteLine(h, term.Out, 0, screenRemotePrompt)
 	h.sim.Set(to{"power": "off"})
 	term.WantEnd(1)
-	if got := term.Err(); got != screenLost {
-		t.Errorf("remote stderr = %q, want %q", got, screenLost)
+	if got, want := term.Err(), "rimokon: lost the connection to the TV\n"; got != want {
+		t.Errorf("remote stderr = %q, want %q", got, want)
 	}
 }
 

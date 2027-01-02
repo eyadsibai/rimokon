@@ -7,7 +7,6 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/http"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
@@ -197,7 +197,7 @@ func (j jellyfin) season(ctx context.Context, s *Server, it *py.Object) ([]*py.O
 	return from(j, eps, j.id(it)), err
 }
 
-var fileEnding = regexp.MustCompile(`^[a-z0-9]{2,8}$`)
+var fileEnding = lazy.Pattern(`^[a-z0-9]{2,8}$`)
 
 // file is the path of an item's file, and what the server says of it.
 func (j jellyfin) file(it *py.Object) (path, container string, src *py.Object) {

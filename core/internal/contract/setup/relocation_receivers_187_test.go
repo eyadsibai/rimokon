@@ -21,9 +21,9 @@ type receiverKind struct {
 }
 
 var receiverKinds = []receiverKind{
-	{knownKind{kind: "roku", table: "tv", id: knownMAC, other: knownOther, search: "roku:ecp", port: 8060, what: "Roku", prefix: "beam"},
+	{knownKind{kind: "roku", table: "tv", id: knownMAC, other: knownOther, search: "roku:ecp", port: 8060, what: "Roku"},
 		[]string{"key", "home"}, []string{"Living Room Roku TV", `"reachable": true`}},
-	{knownKind{kind: "denon-avr", table: "speaker", search: "urn:schemas-upnp-org:device:MediaRenderer:1", port: 2323, what: "speaker", prefix: "speaker"},
+	{knownKind{kind: "denon-avr", table: "speaker", search: "urn:schemas-upnp-org:device:MediaRenderer:1", port: 2323, what: "speaker"},
 		[]string{"vol", "-30.5dB"}, []string{"-34.5", `"reachable": true`}},
 }
 
@@ -306,10 +306,10 @@ func TestRelocation187TheLinkedReceiverIsTurnedOnWhereItIs(t *testing.T) {
 // Its power, input and sound mode are changed where it is now, and not on another receiver.
 func TestRelocation187ReceiverControlsGoWhereItIs(t *testing.T) {
 	k := receiverKinds[1]
-	for _, words := range [][]string{{"power", "off"}, {"input", "TV"}, {"mode", "DIRECT"}} {
-		t.Run(words[0], func(t *testing.T) {
+	for _, words := range [][]string{{"speaker", "power", "off"}, {"speaker", "input", "TV"}, {"sound-mode", "direct"}} {
+		t.Run(strings.Join(words, " "), func(t *testing.T) {
 			h, before := k.home(t, "")
-			all := k.says(append([]string{"speaker"}, words...)...)
+			all := k.says(words...)
 			want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, "")}, all...), 1, "", k.gone())
 			if h.conf() != before {
 				t.Errorf("the config is %q", h.conf())

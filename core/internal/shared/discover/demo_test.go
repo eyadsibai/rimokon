@@ -38,7 +38,7 @@ func TestDemoCannotEnableDiscovery(t *testing.T) {
 	if !Off() || Allowed("127.0.0.1") || Allowed("192.0.2.1") {
 		t.Error("demo did not suppress discovery and broadcasts")
 	}
-	if got := MDNS("test.local"); got != "" {
+	if got := MDNS(t.Context(), "test.local"); got != "" {
 		t.Error("demo resolved a device name")
 	}
 	if got := MAC("127.0.0.2"); got != "" {

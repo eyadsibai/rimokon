@@ -509,6 +509,32 @@ func TestForegroundDelayAndLeaveOnceSeen(t *testing.T) {
 	}
 }
 
+// keyboard_delay has a client hear late whether the TV's own keyboard is open, as it is by then, and the app on
+// screen at once.
+func TestKeyboardDelay(t *testing.T) {
+	simtest.Turn(t)
+	s := tvOn(t)
+	if err := s.Set(map[string]any{"keyboard_delay": 0.3}); err != nil {
+		t.Fatal(err)
+	}
+	c := dial(t, s)
+	start := time.Now()
+	c.Send(`{"id": "kbd", "type": "subscribe", "uri": "` + remoteKeyboard + `"}`)
+	c.Send(`{"id": "fg", "type": "subscribe", "uri": "` + foregroundApp + `"}`)
+	hear(t, c, `"fg"`)
+	s.Set(map[string]any{"keyboard": true})
+	hear(t, c, `"focus": true`)
+	if took := time.Since(start); took < 300*time.Millisecond {
+		t.Errorf("it said so after %v", took)
+	}
+	s.Set(map[string]any{"clear": true})
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.more.keyboardDelay != 0 {
+		t.Error("clear kept keyboard_delay")
+	}
+}
+
 // Close doesn't wait out a delay: a request held back by foreground_delay or button_delay
 // ends with the simulator, and the test that closes it goes on.
 func TestCloseDuringADelay(t *testing.T) {
@@ -607,7 +633,7 @@ func TestSet_Strict(t *testing.T) {
 	before := fmt.Sprintf("%+v", s.State())
 	for name, values := range map[string][]any{
 		"power": {"standby", nil}, "volume": {"3", 1.5}, "muted": {1}, "app": {nil, ""}, "keyboard": {"yes"}, "text": {5}, "pairing": {"later", nil},
-		"sound_output": {nil}, "quick_start": {0}, "stall_handshakes": {"2"}, "launch_delay": {"1", -1, nil}, "button_delay": {"1", -1}, "foreground_delay": {"1", -1},
+		"sound_output": {nil}, "quick_start": {0}, "stall_handshakes": {"2"}, "launch_delay": {"1", -1, nil}, "button_delay": {"1", -1}, "foreground_delay": {"1", -1}, "keyboard_delay": {"1", -1},
 		"leave_once_seen": {nil, "netflix", map[string]any{}, map[string]any{"a": 1}, map[string]any{"a": ""}, map[string]any{"": "b"}, map[string]any{"a": "b", "c": "d"}}, "mute_delay": {nil, true},
 		"dial_reattach": {1}, "dial_screens": {1}, "dial_stop_refused": {1}, "dial_stop_race": {1}, "dial_errors": {1.5}, "dial_garbled": {nil}, "standby_dial": {"no"},
 		"devmode_token": {5}, "devmode_echo": {1}, "name": {5}, "model": {nil}, "forget": {1}, "clear": {"yes"}, "volumes": {3},
@@ -880,6 +906,111 @@ func TestDelays(t *testing.T) {
 	}
 }
 
+// An app is on screen only some time after its launch, one that ran already too (Options.Opens).
+func TestOpens(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, Opens: 200 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	c := dial(t, s)
+	before := s.State().App
+	for _, app := range []string{"netflix", before} {
+		began := time.Now()
+		c.Send(request("system.launcher/launch", `{"id": "`+app+`"}`))
+		eventually(t, app+" on screen", func() bool { return s.State().App == app })
+		if took := time.Since(began); took < 200*time.Millisecond {
+			t.Errorf("%s was on screen after %v", app, took)
+		}
+	}
+}
+
+// Its player's bar is over a video for its first seconds, paused or not, and isn't after a stop.
+func TestBarShots(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true, Bar: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	c := dial(t, s)
+	shots := 0
+	shot := func(when string, bars int) {
+		t.Helper()
+		shots++
+		c.Send(request("tv/executeOneShot", "{}"))
+		eventually(t, "a screenshot", func() bool { return s.State().Shots == shots })
+		if got := s.BarShots(); got != bars {
+			t.Errorf("%s: %d screenshots with the bar, not %d", when, got, bars)
+		}
+	}
+	shot("with nothing on", 0)
+	askDMR(t, s, "SetAVTransportURI", "<CurrentURI>http://"+s.Host()+":9/a.mp4</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")
+	askDMR(t, s, "Play", "<Speed>1</Speed>")
+	askDMR(t, s, "Pause", "")
+	shot("as it starts", 1)
+	time.Sleep(1100 * time.Millisecond)
+	shot("a second later", 1)
+	askDMR(t, s, "Stop", "")
+	askDMR(t, s, "Play", "<Speed>1</Speed>")
+	shot("as it starts again", 2)
+	askDMR(t, s, "Stop", "")
+	shot("after a stop", 2)
+}
+
+// Its screen saver covers a video that's been paused for a while, until it plays on.
+func TestCovered(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true, Saver: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	askDMR(t, s, "SetAVTransportURI", "<CurrentURI>http://"+s.Host()+":9/a.mp4</CurrentURI><CurrentURIMetaData></CurrentURIMetaData>")
+	for _, c := range []struct {
+		action, args string
+		covered      bool
+	}{{"Play", "<Speed>1</Speed>", false}, {"Pause", "", true}, {"Play", "<Speed>1</Speed>", false}} {
+		askDMR(t, s, c.action, c.args)
+		if s.Covered() {
+			t.Errorf("covered right after %s", c.action)
+		}
+		time.Sleep(1100 * time.Millisecond)
+		if s.Covered() != c.covered {
+			t.Errorf("a second after %s: covered %v", c.action, !c.covered)
+		}
+	}
+}
+
+// A start that hangs holds its answer to Play and says it's loading, its clock running. The video plays once it's
+// loaded anew.
+func TestHangStarts(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, DLNA: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	p, err := dlna.FindPlayer(t.Context(), s.Host(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.HangStarts(1)
+	video := dlna.Video{URL: "http://" + s.Host() + ":9/a.mp4", MIME: "video/mp4"}
+	p.Load(t.Context(), video)
+	if err := p.Play(t.Context(), 1200*time.Millisecond); err == nil || dlna.Answered(err) {
+		t.Errorf("Play was answered: %v", err)
+	}
+	if at, _, _ := p.Position(t.Context()); p.State(t.Context()) != "TRANSITIONING" || at < 1 {
+		t.Errorf("it says %s at %d", p.State(t.Context()), at)
+	}
+	p.Load(t.Context(), video)
+	if err := p.Play(t.Context(), time.Second); err != nil || p.State(t.Context()) != "PLAYING" {
+		t.Errorf("loaded anew: %v, %s", err, p.State(t.Context()))
+	}
+}
+
 // A client that stops reading holds up nobody else, and one that's gone is forgotten.
 func TestStuckReader(t *testing.T) {
 	simtest.Turn(t)
@@ -989,6 +1120,37 @@ func TestMoonlight(t *testing.T) {
 	hear(t, c, `"returnValue": true`)
 	if len(launchPoints) != 5 || s.State().App != "com.limelight.webos" {
 		t.Errorf("%v, showing %s", launchPoints, s.State().App)
+	}
+}
+
+// An app that its owner deleted is in no list, and its launch is refused.
+func TestRemovedApp(t *testing.T) {
+	simtest.Turn(t)
+	s := tvOn(t)
+	c := dial(t, s)
+	listed := func() (found int) {
+		for _, uri := range []string{"com.webos.applicationManager/listLaunchPoints", "com.webos.applicationManager/listApps"} {
+			c.Send(request(uri, "{}"))
+			found += strings.Count(hear(t, c, `"id": "cdp-30"`), `"id": "netflix"`)
+		}
+		return found
+	}
+	launch := request("system.launcher/launch", `{"id": "netflix"}`)
+	if err := s.Set(map[string]any{"removed": "netflix"}); err != nil {
+		t.Fatal(err)
+	}
+	c.Send(launch)
+	hear(t, c, `"returnValue": false, "errorCode": -101`)
+	if n := listed(); n != 0 || s.State().App == "netflix" {
+		t.Errorf("%d lists have it, and %s is on", n, s.State().App)
+	}
+	if err := s.Set(map[string]any{"removed": ""}); err != nil {
+		t.Fatal(err)
+	}
+	c.Send(launch)
+	hear(t, c, `"returnValue": true`)
+	if n := listed(); n != 2 || s.State().App != "netflix" {
+		t.Errorf("%d lists have it, and %s is on", n, s.State().App)
 	}
 }
 

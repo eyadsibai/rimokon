@@ -17,7 +17,8 @@ Process {
   // What it said last on stderr while it went on (a key the TV refused), for a while
   property string keyError: ""
   property string pipeErrors: ""   // all it said there, for when it ends
-  readonly property Timer keyErrorClear: Timer { interval: 5000; onTriggered: pipe.keyError = "" }
+  // Long enough to read it
+  readonly property Timer keyErrorClear: Timer { interval: Math.max(5000, 70 * pipe.keyError.length); onTriggered: pipe.keyError = "" }
   property string error: ""
 
   // The TV-specific Info command is available on i only if the pipe reports support.
@@ -27,6 +28,7 @@ Process {
   // TV), so the pipe turns the same gestures into arrow keys, OK and rows; it says which.
   property string padKind: "pointer"
   property var holdKeys: []        // the keys this TV takes a long press of
+  readonly property bool listens: connected && holdKeys.indexOf("VOICE") >= 0   // to what's said here
 
   // The TV's power state, from the pipe. With Quick Start+ an off TV still
   // answers ("Active Standby", or "Suspend") but ignores the remote, so opening the
@@ -95,6 +97,7 @@ Process {
         // The TV's own volume, changed on the TV: never a linked speaker's
         if (m.volume !== undefined && connected && !rebinding) svc.applyTvVolume(m.volume, m.muted === true)
         if (m.playing !== undefined) remote.hearPlaying(m.playing)
+        if (m.talk !== undefined) remote.hearTalk(m.talk, "")
       } catch (e) {}
     }
   }
@@ -103,8 +106,9 @@ Process {
       if (pipe.forTarget !== svc.target) return
       pipeErrors = (pipeErrors + line + "\n").slice(-4000)
       // A command the TV refused, said as the pipe goes on: "<tool> pipe: key: <why>"
-      let said = /^\S+ pipe: \S+: (.*)$/.exec(line)
-      if (said) { keyError = said[1]; keyErrorClear.restart() }
+      let said = /^\S+ pipe: (\S+): (.*)$/.exec(line)
+      if (said && said[1] === "voice") remote.hearTalk("failed", said[2])
+      else if (said) { keyError = said[2]; keyErrorClear.restart() }
     }
   }
   onRunningChanged: {
@@ -112,6 +116,7 @@ Process {
     else { connected = false; remote.typing.invalidateTyping(); svc.clearBarVolume() }
   }
   onExited: function(code) {
+    if (!remote.visible) return   // closed, and it was asked to end
     if (pipe.forTarget !== svc.target || remote.speakerMode) {
       restarting = false
       if (live) pipe.running = true

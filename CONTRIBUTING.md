@@ -22,8 +22,8 @@ Good places to start. Please comment on the issue before you start, so two peopl
 | --- | --- | --- |
 | Your own TV | Easy | [Report what works on your model](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) |
 | On-screen keyboards | Easy | [Send the letter grid of an app](https://github.com/eyadsibai/rimokon/issues/new?template=grid_layout.yml). You need an LG TV with that app |
-| Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82). You need an Android TV or Google TV |
-| Android TV emulator | Small, good first issue | [#83: try it on macOS and arm64 Linux](https://github.com/eyadsibai/rimokon/issues/83). You need one of them; [how it works](#the-android-tv-emulator) |
+| Android TV | Easy, help wanted | [#82: check on a real TV what the emulator showed](https://github.com/eyadsibai/rimokon/issues/82), in [about ten minutes](docs/testing-on-a-real-tv.md#android-tv-and-google-tv). You need an Android TV or Google TV |
+| Android TV emulator | Small, good first issue | [#83: try it on a Mac](https://github.com/eyadsibai/rimokon/issues/83). You need one with an M1 or newer; [how it works](#the-android-tv-emulator) |
 
 More may be open under [good first issue](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and [help wanted](https://github.com/eyadsibai/rimokon/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). Leave the ones labelled `status: in progress`: someone is already on them.
 
@@ -40,6 +40,7 @@ The single Go executable `rimokon` handles every TV, speaker, caster and screen 
 | `apps/linux` | The [remote app for Linux](docs/omarchy-and-mac.md#the-remote-and-the-caster-on-linux): the floating remote and the caster, a [Quickshell](https://quickshell.org) app that `rimokon remote --window` and `rimokon cast --window` open. Its own `Rimokon/` style and widgets follow the Omarchy theme inside Omarchy. In English and Arabic; `core/internal/contract/linuxapp` loads it offscreen |
 | `eyad.rimokon` | The [Omarchy bar widget](docs/omarchy-and-mac.md#on-the-omarchy-bar): its panel opens the remote app. Plus a **TV** submenu in the Omarchy menu. In English and Arabic |
 | `Rimokon.app` | The [macOS menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app): power, volume, scenes and the TV picker in the menu bar, and the same remote and caster windows |
+| `raycast` | The [Raycast extension](raycast/README.md) for a Mac: power, volume, video files, scenes, and the app's Remote window. It isn't in the Raycast Store yet. [Working on it](#the-raycast-extension) |
 
 Each TV kind is a Go driver in `core/internal/drivers` and its public commands are in `rimokon tv`. The shared config package resolves device names, kinds and settings. `dlna` provides UPnP for casting-only TVs; the speaker drivers are `sonos`, `heos` and `musiccast`. The command entry point is `core/cmd/rimokon`.
 
@@ -90,7 +91,7 @@ Keep the upstream license, grammar and Go source unchanged.
 | `core/internal/device` | What every driver offers: `Driver` and `Session`, the optional interfaces (`Waker`, `PowerOff`, `AppResolver`, `Pointer`, ...), the errors every driver returns (`ErrOff`, `ErrUnreachable`, `ErrNoAnswer`, `ErrRefused`, `ErrNotPaired`, `ErrCantDo`), and the registry of drivers by kind |
 | `core/internal/drivers/lg` | LG webOS: the `Driver` and `Session`, with grid typing, `pipe`, `remote`, Developer Mode, YouTube and the screen, every LG command (`rimokon tv <command>`) |
 | `core/internal/drivers/samsung` | Samsung Tizen: REST for what the TV is and its apps, the remote WebSocket (pairing, keys, the app list), and DLNA for the volume |
-| `core/internal/shared/...` | What drivers share: `ws` (a WebSocket client), `connect` (the staggered connect), `wol`, `discover` (mDNS, the MAC from the neighbour table), `pair` (pairing keys), `previous` (what was on before an app), `image` (screenshots), `youtube`, `apps` (the apps Rimokon knows, your favourites among them and which a TV can open, and what to call the app on a TV's screen), `term` (the raw terminal for remotes), `library` (the Jellyfin and Plex servers Rimokon plays from), and `config`, which reads `~/.config/rimokon/config.toml` and the learned file for settings-dependent commands |
+| `core/internal/shared/...` | What drivers share: `ws` (a WebSocket client), `connect` (the staggered connect), `wol`, `discover` (mDNS, the MAC from the neighbour table), `pair` (pairing keys), `previous` (what was on before an app), `image` (screenshots), `youtube`, `apps` (the apps Rimokon knows, your favourites among them and which a TV can open, and what to call the app on a TV's screen), `term` (the raw terminal for remotes), `microphone` (records what's said to a TV), `library` (the Jellyfin and Plex servers Rimokon plays from), and `config`, which reads `~/.config/rimokon/config.toml` and the learned file for settings-dependent commands |
 | `core/internal/screensetup` | `rimokon screen setup` (each check and what to do next, and what it does after a yes) and `rimokon screen pair` (the PIN and the login go to Sunshine on this computer only, once its certificate is checked, and into no log or command line) |
 | `core/internal/doctor` | `rimokon doctor`'s checks, which only look: no check writes a file, asks a TV anything past a connection on its port, or waits without a limit. It reports the runtime tools and optional tools used by each feature |
 | `core/internal/sleeptimer` | The sleep timer: a systemd user timer, or a process that waits, and the record that says which TV it's for. Only `rimokon`'s `main` gives it the program to start (`Self`), so a test can't start itself over and over; a package whose tests could be started as `rimokon` has a `TestMain` that exits at once when they are |
@@ -156,7 +157,7 @@ BEAM_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 RIMOKON
 
 The Go contracts and native unit packages contain the former standalone test cases. The required Linux `test` gate includes the full native Go race job, the build and vet on go.mod's minimum Go (`go-minimum`), the release-artifact contract job, the one-loopback job, simulator E2E, the distro matrix and the release's arm64 contract run (`release-arm64`) whenever the plan schedules them. `release-arm64` runs the release workflow's own arm64 steps on an arm64 runner: nightly and by hand, and on a pull request that changes `release.yml` or `ci.yml`. Like the macOS jobs, it stays off ordinary pull requests and pushes. A release already needs a nightly or manual CI run on the tagged commit for the macOS jobs; that run includes `release-arm64`, so check that it passed before tagging, or the tag is still the first arm64 test of what was merged since the last nightly. Packaging checks exercise the same checked native artifact. There is no separate development-language test planner. The Linux `contract-go` and `contract-one-loopback` jobs each run two independent matrix jobs: `other`, the other contract packages, and `caster`, two measured groups of the caster's top-level tests side by side. The `go` job is two as well: `contracts`, all contract packages with the caster's in its two groups, and `rest`, every other package. The planner discovers the actual Go tests, examples and fuzz seed cases, checks that every one is assigned exactly once, and gives unmeasured tests a conservative weight. All subtests run with their enclosing test. The required gate covers the whole matrix, and the tag-release gate requires each individual job. The package and release checks still run their full suites.
 
-From `core`, in the same sealed strict environment as above, use `go run ./cmd/contract-shards linux list normal caster-1` to see a caster assignment and `go run ./cmd/contract-shards linux run normal caster-1` to execute it (with the absolute packaged `RIMOKON_BIN`). Select `loopback` and set `RIMOKON_TEST_ONE_LOOPBACK=1` to use the single-address assignment. `caster` runs both groups at once, and `other` runs every non-caster package without a test-name filter. `linux list race contracts` and `linux list race rest` show the two parts of the `go` job, which between them have every package of the module. The macOS contract planner continues to assign whole packages.
+From `core`, in the same sealed strict environment as above, use `go run ./cmd/contract-shards linux list normal caster-1` to see a caster assignment and `go run ./cmd/contract-shards linux run normal caster-1` to execute it (with the absolute packaged `RIMOKON_BIN`). Select `loopback` and set `RIMOKON_TEST_ONE_LOOPBACK=1` to use the single-address assignment. `caster` runs its three parts at once, and `other` runs every non-caster package without a test-name filter. `linux list race contracts` and `linux list race rest` show the two parts of the `go` job, which between them have every package of the module. The macOS contract planner continues to assign whole packages.
 
 CI job times vary with runner load, caches and mirrors. The following are approximate runner times from the [22 December 2026 main CI run](https://github.com/eyadsibai/rimokon/actions/runs/51038894081), its [preceding run](https://github.com/eyadsibai/rimokon/actions/runs/51037797376) and the [nightly run](https://github.com/eyadsibai/rimokon/actions/runs/50956378704), before later sharding changes, but for the `go` and contract jobs, whose times before and after they were divided anew are in [#742](https://github.com/eyadsibai/rimokon/issues/742). They exclude queue time.
 
@@ -267,7 +268,9 @@ The protocol simulators are native Go packages ([#197](https://github.com/eyadsi
 - [Sonos](core/internal/sim/sonos): `sonos.Start`, `core/cmd/sonos-sim --port 0`, SOAP headers, descriptions, paths, arguments and simulator error modes.
 - [HEOS](core/internal/sim/heos): `heos.Start`, `core/cmd/heos-sim`, newline-delimited TCP commands and controllable HTTP state.
 - [MusicCast](core/internal/sim/musiccast): `musiccast.Start`, `core/cmd/musiccast-sim`, recorded HTTP actions, argument and error modes.
+- [Denon and Marantz receivers](core/internal/sim/denonavr): `denonavr.Start`, `core/cmd/denonavr-sim --port 0`, IP Control's commands over TCP, with one connection at a time and commands dropped when they come too fast.
 - [Google Cast](core/internal/sim/cast): `cast.Start`, `core/cmd/cast-sim --host 127.0.0.1`. CASTV2 TLS on 8009, Eureka HTTPS on 8443 and HTTP/control on 8008. `TestParity_Cast` compares the frozen former simulator's literal wire replies, Eureka JSON, media sessions, broadcasts, malformed/refused connections and playback clock. See [its archived provenance](core/internal/sim/cast/testdata/provenance.md).
+- [Android TV](core/internal/sim/atvremote): `atvremote.Start`, pairing and the remote over TLS. `voice_mode` has it take what's said to it, refuse or say nothing. That part was made from androidtvremote2's source and hasn't been compared with a real TV. The sound comes from [stand-ins](core/internal/sim/recorder) for `pw-record` and `arecord`, so no test touches a microphone.
 
 Run recorded parity through the native suite in a private network:
 
@@ -281,7 +284,13 @@ CI also tests HDMI-CEC on a virtual bus: the kernel's `vivid` driver and `cec-fo
 
 ## The Android TV emulator
 
-Rimokon can be tested against a real Google TV: Google's own TV system image in the Android emulator, which ships the Android TV Remote Service that Rimokon talks to. `scripts/android-tv-emulator` sets it up in `~/.cache/beam-atv-emulator` (nothing is installed system-wide, and your own `~/.android` isn't touched): with Nix, the emulator and adb come from nixpkgs' `androidenv`; without it, from Google's packages on dl.google.com. The image is `system-images;android-36;google-tv;x86`: the remote service carries 32-bit ARM code, which the x86 image runs through its ARM translation and the x86_64 image refuses (the service isn't installed there). The first setup downloads about 1.3 GB (the system image is about 1 GB of it) and unpacks to about 9 GB. On Linux it needs KVM (`/dev/kvm`); the emulator takes about 3.5 GB of memory. On an Arm machine (an Apple Silicon Mac, an Arm Linux box) the script takes the `arm64-v8a` image instead, which is untested: CI runs the x86 one on Linux.
+Rimokon can be tested against a real Google TV: Google's own TV system image in the Android emulator, which ships the Android TV Remote Service that Rimokon talks to. `scripts/android-tv-emulator` sets it up in `~/.cache/rimokon-atv-emulator` (nothing is installed system-wide, and your own `~/.android` isn't touched): with Nix, the emulator and adb come from nixpkgs' `androidenv`; without it, from Google's packages on dl.google.com. The image is `system-images;android-36;google-tv;x86`: the remote service carries 32-bit ARM code, which the x86 image runs through its ARM translation and the x86_64 image refuses (the service isn't installed there). The first setup downloads 1.3 to 1.5 GB (the system image is about 1 GB of it) and unpacks to about 9 GB. On Linux it needs KVM (`/dev/kvm`); the emulator takes about 3.5 GB of memory.
+
+Where it runs:
+
+- **Linux with an Intel or AMD processor**: this is what CI uses.
+- **Linux on Arm**: it can't. Google's Android SDK has no emulator for it, and the script says so before it downloads anything.
+- **A Mac with Apple Silicon**: nobody has tried it yet ([#83](https://github.com/eyadsibai/rimokon/issues/83)). It can only run Arm images, and those refuse 32-bit code, as the x86_64 one does. So the script takes an older image there, `system-images;android-33;google-tv;arm64-v8a`: up to Android 13 the remote service has no native code.
 
 ```sh
 # Excerpts from the verified private SDK payload in the workflow:
@@ -301,8 +310,43 @@ The [Android emulator workflow](.github/workflows/android-tv-emulator.yml) is th
 
 `start` returns once the TV is really ready, not only booted: the package manager answers, the remote service is installed and listening, the home screen is in front, and the Play Store has updated itself. A first boot with a network updates the Play Store about half a minute in, which kills whatever it was showing; tests that ran into that failed now and then. An image whose Play Store doesn't update (no network, or already current) waits `RIMOKON_ATV_SETTLE_TIMEOUT` (150 s) for it, then goes on.
 
-The native suite drives the emulator with real top-level `rimokon` commands (`rimokon status`, `rimokon key`, `rimokon app`, `rimokon type`, `rimokon vol`, `rimokon mute`, `rimokon pipe`, `rimokon off` and `rimokon on`; pairing is `rimokon tv pair`). It checks keys through the focused view and activity, `app`, typing into a text field (as the remote, and over adb), volume and mute through the audio service, `off`/`on` through the power manager, `rimokon status --json` and the bar's `pipe` through ADB. The fixture refuses a non-emulator transport, unverified namespace, unsafe console token or arbitrary existing kept home. It uses a scratch configuration whose only TV is the owned emulator on 127.0.0.1. `RIMOKON_EMULATOR_HOME` is a private test-owned path kept for the second run, which strictly requires its saved pairing. Without `RIMOKON_ANDROID_EMULATOR_TEST=1`, the live suite skips.
+The native suite drives the emulator with real top-level `rimokon` commands (`rimokon status`, `rimokon key`, `rimokon app`, `rimokon type`, `rimokon vol`, `rimokon mute`, `rimokon pipe`, `rimokon off` and `rimokon on`; pairing is `rimokon tv pair`). It checks keys through the focused view and activity, `app`, typing into a text field (as the remote, and over adb), volume and mute through the audio service, `off`/`on` through the power manager, `rimokon status --json` and the bar's `pipe` through ADB. It also asks whether the remote service takes what's said to it, with a stand-in for the recorder, and writes the answer into the log, as nobody knows it yet ([#188](https://github.com/eyadsibai/rimokon/issues/188)). The fixture refuses a non-emulator transport, unverified namespace, unsafe console token or arbitrary existing kept home. It uses a scratch configuration whose only TV is the owned emulator on 127.0.0.1. `RIMOKON_EMULATOR_HOME` is a private test-owned path kept for the second run, which strictly requires its saved pairing. Without `RIMOKON_ANDROID_EMULATOR_TEST=1`, the live suite skips.
 
 The emulator's remote ports appear on 127.0.0.1:6466 and 6467 through the emulator's own port redirection (`adb forward` cannot be used here: the remote service hangs up on connections from the TV's own loopback). If those ports are taken inside the private namespace, set different `RIMOKON_ATV_API_PORT` and `RIMOKON_ATV_PAIR_PORT` for both the owned emulator and test. The launcher prints its scratch TOML table, and `scripts/android-tv-emulator --help` lists the settings. Keep all Rimokon/ADB device commands in the verified private payload.
 
-CI runs the suite in its own workflow (`.github/workflows/android-tv-emulator.yml`) on pull requests that touch `core/`, the launcher or workflow, once they're ready for review, and on demand. It requires both native runs on one owned emulator: pair, then strict saved-key reuse, with full completion and cleanup evidence.
+CI runs the suite in its own workflow (`.github/workflows/android-tv-emulator.yml`) on pull requests that touch `core/`, the launcher or workflow, once they're ready for review, and on demand. It requires both native runs on one owned emulator: pair, then strict saved-key reuse, with full completion and cleanup evidence. Both runs check that the TV shows the same key in its certificate at both of its ports. The second one then restarts the TV, which has to keep that key and the pairing: the key is what Rimokon knows an Android TV by.
+
+## The Raycast extension
+
+`raycast/` is the extension for [Raycast](https://www.raycast.com) on a Mac, in TypeScript. [Its README](raycast/README.md) is for the people who use it. It isn't in the Raycast Store yet, and it hasn't been tried in Raycast on a Mac.
+
+The checks run on Linux too. They need Node.js 22.22.2 or newer. In `raycast/`:
+
+```sh
+npm ci
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+`npm test` opens each command and uses it as a person does, with stand-ins for Raycast, React and `rimokon` (`raycast/tests`). They follow Raycast's documentation. How Raycast itself looks and behaves, only a Mac can show: there, `npm run dev` adds the commands to Raycast.
+
+`raycast/tests/run-simulator.sh` builds `rimokon` and runs the extension's client against two simulated LG TVs, a simulated Android TV and a simulated receiver. Run it in a network namespace of its own, with `RIMOKON_NO_DISCOVERY=1`, `RIMOKON_TEST_OWN_NETWORK=1` and a new home folder. It needs FFmpeg. If the path of the temporary folder is too long for a Unix socket, set `RIMOKON_RAYCAST_TEST_RUNTIME_BASE` to a short private folder.
+
+What to keep in a change:
+
+- Every action names its TV exactly (`-t =name`). The variables that pick another TV or another address are left out of the program's environment. `TestRaycastTakesOutEveryAddressVariable` compares the list with the program's.
+- Files go to `rimokon` on stdin.
+- A person reads the extension's own sentences, never the program's output, which can have names, paths and links in it.
+- A failed action isn't sent again by itself.
+- Nobody reads what an action prints. Raycast unloads a command after its window closes, and a program whose reader is gone stops in the middle. Only the level that `rimokon vol N` prints is read, because it comes last.
+
+Before the extension can go into the store ([Raycast's guide](https://developers.raycast.com/basics/prepare-an-extension-for-store)):
+
+1. Try each command in Raycast on a Mac, with and without Rimokon and its app. Answer macOS's questions about the local network and your files both ways. Close the window while a scene runs: the scene should go on.
+2. Take three to six pictures with Raycast's **Capture Window** into `raycast/metadata/`. Each is a PNG of 2000 by 1250 pixels.
+3. Check that `author` in `raycast/package.json` is the Raycast user name of the person who submits it.
+4. Run `npx ray lint`. It asks raycast.com whether that user exists.
+5. Take out the sentences that say it isn't in the store: in `raycast/README.md`, `README.md`, `docs/omarchy-and-mac.md`, `site/index.html` and this file.
+6. Run `npx @raycast/api@latest publish`. It opens a pull request in [raycast/extensions](https://github.com/raycast/extensions) from your GitHub account.

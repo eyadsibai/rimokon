@@ -11,6 +11,8 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // One activity never re-runs scene selection. In particular neither a new
@@ -66,6 +68,27 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 			if !found {
 				return fmt.Errorf("line %d: use an input listed by this TV", p.Line)
 			}
+		case "mode":
+			lister, ok := d.audio.(device.SoundModeLister)
+			if !ok {
+				return errNoActivityMode
+			}
+			modes, err := lister.SoundModes(ctx)
+			if err != nil {
+				return fmt.Errorf("line %d: %w", p.Line, err)
+			}
+			if _, err = device.ModeNamed(p.Wanted, modes.IDs); err != nil {
+				return fmt.Errorf("line %d: %q: %w", p.Line, p.Wanted, err)
+			}
+			// Refuse before the first change if stop could not select the old mode.
+			was, err := d.read(ctx, "mode")
+			if err != nil {
+				return fmt.Errorf("line %d: cannot read the previous sound mode: %w", p.Line, err)
+			}
+			if _, err = device.ModeNamed(was, modes.IDs); err != nil {
+				return fmt.Errorf("line %d: the speaker cannot go back to %q: %w", p.Line, was, err)
+			}
+			continue
 		case "wait", "wait-tv":
 			continue
 		}
@@ -79,16 +102,23 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 	return nil
 }
 
+var errNoActivityMode = errors.New("sound-mode needs a speaker linked to the TV, of a kind that has sound modes")
+
 // Configuration alone does not detect a replacement at the same address.
 func (d *activityTarget) identity(ctx context.Context, s *config.Dict) string {
 	var uid string
 	if d.audio != nil {
-		endpoint, ok := d.audio.(device.ActivityEndpoint)
-		if !ok {
-			return ""
-		}
 		var err error
-		uid, err = endpoint.ActivityIdentity(ctx)
+		switch endpoint := d.audio.(type) {
+		case device.ActivityEndpoint:
+			uid, err = endpoint.ActivityIdentity(ctx)
+		case device.ActivityPeer:
+			var host string
+			host, err = endpoint.ActivityPeer(ctx)
+			if err == nil && host != "" {
+				uid = discover.MACWithin(host, 200*time.Millisecond)
+			}
+		}
 		if err != nil || uid == "" {
 			return ""
 		}
@@ -99,13 +129,13 @@ func (d *activityTarget) identity(ctx context.Context, s *config.Dict) string {
 func (d *activityTarget) ops() activityIO {
 	ops := activityIO{
 		outputs: d.outputs,
-		read:    d.read, write: d.write, check: d.check,
+		read:    d.read, write: d.write, setMode: d.setMode, check: d.check,
 		generation: func() string {
 			s, err := config.Settings()
 			if err != nil || config.OtherAddress(d.tv.Info().Kind) != "" {
 				return ""
 			}
-			check, stop := context.WithTimeout(context.Background(), 2*time.Second)
+			check, stop := route.WithTimeout(context.Background(), d.tv.Info().Host, 2*time.Second)
 			defer stop()
 			return d.identity(check, s)
 		},
@@ -145,6 +175,10 @@ func (d *activityTarget) check(k, v string) error {
 		if v != "on" && v != "off" {
 			return errors.New("invalid power request")
 		}
+	case "mode":
+		if v == "" {
+			return errors.New("no confirmed sound mode")
+		}
 	case "app", "input":
 		if v == "" {
 			return errors.New("no confirmed app or input")
@@ -160,6 +194,13 @@ func (d *activityTarget) check(k, v string) error {
 
 func (d *activityTarget) read(ctx context.Context, k string) (string, error) {
 	switch k {
+	case "mode":
+		teller, ok := d.audio.(device.SoundModeTeller)
+		if !ok {
+			return "", errNoActivityMode
+		}
+		id, err := teller.SoundMode(ctx)
+		return device.ModeName(id), err
 	case "app", "input":
 		app, err := d.session.Foreground(ctx)
 		if err != nil {
@@ -229,6 +270,15 @@ func (d *activityTarget) read(ctx context.Context, k string) (string, error) {
 	return strconv.Itoa(v.Level), nil
 }
 
+func (d *activityTarget) setMode(ctx context.Context, name string) (string, error) {
+	setter, ok := d.audio.(device.SoundModeSetter)
+	if !ok {
+		return "", errNoActivityMode
+	}
+	actual, err := setter.SetSoundMode(ctx, name)
+	return device.ModeName(actual), err
+}
+
 func (d *activityTarget) write(ctx context.Context, k, v string) error {
 	// Quiet windows and limits may change between start and stop.
 	current, err := config.Settings()
@@ -237,6 +287,10 @@ func (d *activityTarget) write(ctx context.Context, k, v string) error {
 	}
 	d.settings = current
 	if err := d.check(k, v); err != nil {
+		return err
+	}
+	if k == "mode" {
+		_, err := d.setMode(ctx, v)
 		return err
 	}
 	useSpeaker := !strings.HasPrefix(k, "tv.") && d.audio != nil

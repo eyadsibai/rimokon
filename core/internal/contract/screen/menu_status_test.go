@@ -4,8 +4,6 @@ package screen
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -46,7 +44,7 @@ func TestMenuScreenPredicates(t *testing.T) {
 }
 
 // Exercise the shell predicates from the generated rows, as stored in the
-// user's menu. They must reject ordinary status output from an old Beam.
+// user's menu.
 func printedScreenPredicates(t *testing.T, h *contract.Home) [3]string {
 	t.Helper()
 	r := h.Beam("menu", "print")
@@ -67,21 +65,4 @@ func printedScreenPredicates(t *testing.T, h *contract.Home) [3]string {
 		}
 	}
 	return predicates
-}
-
-func TestMenuScreenPredicatesRejectOldBeam(t *testing.T) {
-	h := contract.New(t)
-	predicates := printedScreenPredicates(t, h)
-	old := h.Path("old-bin")
-	if err := os.Mkdir(old, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	// Previous Beam accepted --active switches as plain status, including
-	// when the screen was off. It printed text and returned success.
-	if err := os.WriteFile(filepath.Join(old, "beam"), []byte("#!/bin/sh\nprintf 'screen:  off\\n'\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, predicate := range predicates {
-		h.With("PATH="+old).Run("bash", "-c", predicate).Want(1, "", "")
-	}
 }

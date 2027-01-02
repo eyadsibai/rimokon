@@ -6,24 +6,25 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
-const forgetBeam = "remove Beam from the TV's Settings > General > External Device Manager > Device Connect Manager > Device List, " +
-	"then pair again. Deleting Rimokon's token doesn't clear that list.\n"
+const forgetBeam = deviceList + ", then pair again. Deleting Rimokon's token doesn't clear that list.\n"
 
 // rimokon pair says what was seen, the likely cause where that's a guess, and one thing to do (#758).
 func TestPairSaysWhy(t *testing.T) {
+	t.Parallel()
 	for _, tc := range []struct {
 		name string
 		set  to
 		says string
 	}{
-		{"No", to{"forget": true, "pairing": "deny"}, "samsungtv: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" +
+		{"No", to{"forget": true, "pairing": "deny"}, "beam: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" +
 			"The TV refused this computer.\nTry: " + forgetBeam},
-		{"nobody answered", to{"forget": true, "pairing": "timeout"}, "samsungtv: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n" +
+		{"nobody answered", to{"forget": true, "pairing": "timeout"}, "beam: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n" +
 			"Nobody answered the prompt on the TV.\nTry: accept the prompt on the TV. If none appears, " + forgetBeam},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -31,11 +32,22 @@ func TestPairSaysWhy(t *testing.T) {
 			h.sim.Set(tc.set)
 			h.Beam("pair").Want(1, prompt, tc.says)
 			// The log keeps the reason, not the advice
-			if text := h.read(log); !strings.Contains(text, "samsungtv: pairing failed: ") || strings.Contains(text, "Try: ") {
+			if text := h.read(log); !strings.Contains(text, ": pairing failed: ") || strings.Contains(text, "Try: ") {
 				t.Errorf("beam.log is %q", text)
 			}
 		})
 	}
+	t.Run("slower than a first connection may be", func(t *testing.T) { // (TestPairing_ASlowFirstConnection)
+		h := newUnpaired(t)
+		h.sim.Set(to{"first_connect_ms": 60000})
+		began := time.Now()
+		h.Beam("pair").Want(1, prompt, "beam: pairing failed: timed out\nThe TV took the connection, but its remote control "+
+			"didn't answer in time.\nLikely: the TV is still starting.\nTry: wait a minute and run it again.\n")
+		if took := time.Since(began); took < 25*time.Second {
+			t.Errorf("it waited only %v", took)
+		}
+		h.wantPrompts(0)
+	})
 	t.Run("in standby", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"power": "standby"})
@@ -49,7 +61,7 @@ func TestPairSaysWhy(t *testing.T) {
 			return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...), RemoteShut: true})
 		})
 		h.tv(shut.Host())
-		h.Beam("pair").WantMatch(1, regexp.QuoteMeta(prompt), `samsungtv: pairing failed: \[Errno \d+\] Connection refused\nThe TV's address answers, but `+
+		h.Beam("pair").WantMatch(1, regexp.QuoteMeta(prompt), `beam: pairing failed: \[Errno \d+\] Connection refused\nThe TV's address answers, but `+
 			`refuses the remote's port\.\nLikely: the TV is still starting\.\nTry: wait a minute and run it again\.\n`)
 	})
 }

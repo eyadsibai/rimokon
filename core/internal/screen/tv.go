@@ -6,11 +6,11 @@ import (
 	"errors"
 	"hash/crc32"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
 // TV is the TV's end of it, for one Beam can wake and open Moonlight on (an LG or Android TV).
@@ -77,7 +77,7 @@ func (s *Screen) onScreen(ctx context.Context, patience time.Duration) (app stri
 	return app
 }
 
-var offWords = regexp.MustCompile(`[Ss]tandby|[Ss]uspend|[Oo]ff$`)
+var offWords = lazy.Pattern(`[Ss]tandby|[Ss]uspend|[Oo]ff$`)
 
 // SaysOn says whether a TV's status, as beam prints it, says it's on. Only its power line
 // counts when it has one: an Android TV also says what plays, and a title like "Standby Me"

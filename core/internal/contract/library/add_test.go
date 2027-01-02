@@ -195,7 +195,7 @@ func TestAdd_WhatsRefusedBeforeAnythingIsAsked(t *testing.T) {
 		{[]string{"plex", url, "--name", "My Films"}, "beam: a library's name is lowercase letters, digits and _, not 'My Films'\n"},
 		{[]string{"plex", url, "--name", ""}, "beam: a library's name is lowercase letters, digits and _, not ''\n"},
 	} {
-		l.beam(l.h.Input(paste), append([]string{"add"}, c.args...)...).Want(1, "", c.stderr)
+		l.beam(l.h.Input(paste), append([]string{"add"}, c.args...)...).Want(2, "", c.stderr)
 	}
 	if len(l.px.paths()) != 0 {
 		t.Error("invalid arguments reached Plex")

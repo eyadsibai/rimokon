@@ -76,7 +76,7 @@ func TestPeekReportsWhenMpvExitsWithoutListening(t *testing.T) {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		code, out, errOut := runOn(t, &screenTV{}, func(c *command) int { return c.peek(ctx, nil) })
 		cancel()
-		if code != 1 || out != "" || errOut != said+"lgtv: mpv didn't start\n" {
+		if code != 1 || out != "" || errOut != said+"rimokon: mpv didn't start\n" {
 			t.Errorf("mpv said %q: exit %d, stdout %q, stderr %q", said, code, out, errOut)
 		}
 	}
@@ -92,7 +92,7 @@ func TestPeekExplainsUnsupportedLifetimeIPC(t *testing.T) {
 	defer cancel()
 	code, _, errOut := runOn(t, &screenTV{}, func(c *command) int { return c.peek(ctx, nil) })
 	if code != 1 || errOut != "Error parsing option input-ipc-client (option not found)\n"+
-		"lgtv: mpv didn't start; rimokon peek needs mpv with --input-ipc-client support\n" {
+		"rimokon: mpv didn't start; rimokon peek needs mpv with --input-ipc-client support\n" {
 		t.Errorf("exit %d, stderr %q", code, errOut)
 	}
 }

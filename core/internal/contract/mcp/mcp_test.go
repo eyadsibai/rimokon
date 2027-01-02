@@ -422,7 +422,7 @@ func stubBeam(args []string) int {
 	case "cast status --json":
 		fmt.Println(`{"state":"playing"}`)
 	case "tv app broken":
-		fmt.Fprintln(os.Stderr, "lgtv: no app called broken")
+		fmt.Fprintln(os.Stderr, "beam: no app called broken")
 		return 1
 	default:
 		fmt.Println("ok: " + strings.Join(args, " "))

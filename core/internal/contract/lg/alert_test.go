@@ -87,7 +87,7 @@ func TestAlertPrivateRefusalAndOtherTVs(t *testing.T) {
 	msg := "Synthetic private alert"
 	h.sim.Set(to{"errors": to{"ssap://system.notifications/createAlert": "rejected " + msg}})
 	r := h.input(msg+"\n").with("BEAM_DEBUG=1", "LGTV_DEBUG=1").Beam("-t", "living", "alert", "--stdin")
-	r.Want(1, "", "lgtv: alert failed: the TV refused the alert\n")
+	r.Want(1, "", "beam: alert failed: the TV refused the alert\n")
 	if strings.Contains(r.Out+r.Err+h.read("state/beam/beam.log"), msg) {
 		t.Error("alert text escaped")
 	}
@@ -128,7 +128,7 @@ func TestAlertExactTargetAndHelp(t *testing.T) {
 		}
 	}
 	other := stateOf(t, h.sim2)
-	h.with("LGTV_HOST="+h.host).Beam("-t", "bedroom", "alert", msg).Want(1, "", "lgtv: LGTV_HOST points at a different TV; no notification sent\n")
+	h.with("LGTV_HOST="+h.host).Beam("-t", "bedroom", "alert", msg).Want(1, "", "beam: LGTV_HOST points at a different TV; no notification sent\n")
 	if stateOf(t, h.sim2).Registrations != other.Registrations || len(h.state().Alerts) != 0 {
 		t.Fatal("an inexact or overridden alert contacted a TV")
 	}
@@ -263,15 +263,17 @@ func TestAlertLateHelpDoesNotContactTV(t *testing.T) {
 	}
 }
 
+// A scene with a TV's name goes first. It takes no words, so a message for the TV doesn't run it.
 func TestAlertPreservesScenePrecedence(t *testing.T) {
 	h := newTV(t)
 	h.scene("living", "key HOME\n")
-	h.Beam("living", "alert", "Private example").Want(0, "> beam key HOME\n", "")
-	if got := h.state(); len(got.Alerts) != 0 || len(got.Keys) != 1 || got.Keys[0] != "HOME" {
-		t.Fatalf("scene precedence changed: keys=%v alerts=%d", got.Keys, len(got.Alerts))
+	h.Beam("living", "alert", "Private example").Want(2, "",
+		"beam: the scene 'living' takes no words after its name; for the TV: rimokon -t living alert\n")
+	if got := h.state(); len(got.Alerts) != 0 || len(got.Keys) != 0 {
+		t.Fatalf("the mistake reached the TV: keys=%v alerts=%d", got.Keys, len(got.Alerts))
 	}
 	h.Beam("-t", "living", "alert", "Private example").Want(0, "", "")
-	if got := h.state(); len(got.Alerts) != 1 || len(got.Keys) != 1 {
+	if got := h.state(); len(got.Alerts) != 1 || len(got.Keys) != 0 {
 		t.Fatal("explicit alert target ran a scene")
 	}
 }

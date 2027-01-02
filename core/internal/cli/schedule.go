@@ -71,7 +71,7 @@ func (b *beam) scheduleCommand(ctx context.Context, args []string) int {
 		}
 		record, err := store.Add(ctx, rule, plan, time.Now(), func() error { return timer.Install(ctx) })
 		if err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "added schedule %s, next %s (%s)\n", record.ID, rule.Next(record.Created, "").Format(time.RFC3339), rule.Zone)
 		return 0
@@ -94,7 +94,7 @@ func (b *beam) scheduleCommand(ctx context.Context, args []string) int {
 			}
 			return timer.Stop(ctx)
 		}); err != nil {
-			return b.die(err.Error())
+			return b.failed(err)
 		}
 		fmt.Fprintf(b.stdout, "%sd schedule %s\n", args[0], args[1])
 		return 0
@@ -294,18 +294,28 @@ func sameScheduleAction(was, now schedule.Action) bool {
 	return was.Target.Same(now.Target) && was.Command == now.Command && was.Level == now.Level && was.App == now.App && was.Text == now.Text
 }
 
-func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) (schedule.Action, error) {
+// exactDevice is the saved device of this very name, if it can be used at its saved address.
+func exactDevice(s *config.Dict, sel schedule.Selection) (*config.Dict, error) {
 	d := scheduleDevice(s, sel)
 	if d == nil || d.Value("name") != sel.Name {
-		return schedule.Action{}, errors.New("choose an exact saved TV or speaker with -t =NAME or -s =NAME")
+		return nil, errors.New("choose an exact saved TV or speaker with -t =NAME or -s =NAME")
 	}
 	kind, host := d.Value("kind"), d.Value("host")
 	if host == "" || strings.ContainsFunc(host, unicode.IsControl) || device.About(kind).NoNetwork && host == "auto" {
-		return schedule.Action{}, errors.New("the scheduled device needs a saved address or explicit CEC adapter")
+		return nil, errors.New("the scheduled device needs a saved address or explicit CEC adapter")
 	}
 	if sel.Type == "tv" && !device.Has(kind) || sel.Type == "speaker" && !device.HasSpeaker(kind) {
-		return schedule.Action{}, errors.New("the scheduled device has an unsupported kind")
+		return nil, errors.New("the scheduled device has an unsupported kind")
 	}
+	return d, nil
+}
+
+func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) (schedule.Action, error) {
+	d, err := exactDevice(s, sel)
+	if err != nil {
+		return schedule.Action{}, err
+	}
+	kind := d.Value("kind")
 	if sel.Type == "tv" && len(words) > 0 && words[0] == "tv" {
 		words = words[1:]
 	}
@@ -325,7 +335,7 @@ func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) 
 			return schedule.Action{}, invalid
 		}
 	case "play", "pause", "stop":
-		if sel.Type != "tv" || !device.About(kind).MediaKeys || len(arg) != 0 {
+		if sel.Type != "tv" || !mediaAbility(a.Command).has(device.About(kind)) || len(arg) != 0 {
 			return schedule.Action{}, invalid
 		}
 	case "vol", "volume":
@@ -589,7 +599,10 @@ func currentSchedule(s *config.Dict, plan schedule.Plan) (schedule.Plan, error) 
 // never discovers or follows a process/global address override. Keep secrets
 // in their usual pairing files. This runs only in a dedicated worker process.
 func onlyScheduledEnv(d *config.Dict, typ string) (func(), error) {
-	values := map[string]string{"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "CAST_HOST": "", "CECTV_ADAPTER": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
+	values := map[string]string{"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
+	for _, key := range config.AddressVariables() {
+		values[key] = ""
+	}
 	kind, host := d.Value("kind"), d.Value("host")
 	if typ == "tv" {
 		values["BEAM_TV"], values["BEAM_TV_KIND"], values["BEAM_TV_HOST"] = d.Value("name"), kind, host
@@ -663,9 +676,13 @@ func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, dead
 		if off {
 			cancellation, captureErr = sleeptimer.CaptureCancellation(a.Target.Name, sleeptimer.TVOf(d))
 		}
-		if err := run(ctx, d, a); errors.Is(err, schedule.ErrTVOff) {
+		var stop gotSignal
+		switch err := run(ctx, d, a); {
+		case errors.Is(err, schedule.ErrTVOff):
 			return schedule.ErrTVOff
-		} else if err != nil {
+		case errors.As(err, &stop): // whoever ran it ends by it too
+			return stop
+		case err != nil:
 			return errors.New("scheduled action failed")
 		}
 		if off && (captureErr != nil || cancellation.Cancel(ctx) != nil) {

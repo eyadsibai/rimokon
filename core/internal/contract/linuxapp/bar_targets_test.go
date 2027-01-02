@@ -20,6 +20,12 @@ func barService(t *testing.T) string {
 	return readSource(t, ".config", "omarchy", "plugins", "eyad.rimokon", "Service.qml")
 }
 
+// What the bar and the Linux app do once a volume command has ended.
+const (
+	barVolumeEnds = "onExited: function(code) {"
+	appVolumeEnds = "function finish(code, failedStart) {"
+)
+
 // qmlBlock is the text from start to the first line at indent that closes it.
 func qmlBlock(t *testing.T, src, start, indent string) string {
 	t.Helper()
@@ -51,7 +57,7 @@ const statusProcess = { running: false, command: null, forSelected: "", forSpeak
 const actionOut = { text: "" }, actionErr = { text: "" }, volumeErr = { text: "" }, statusErr = { text: "" };
 const root = { loaded: true, missingCli: false, migrationPending: false, selected: "", tv: { id: "den" }, sonos: {}, tvs: [{ id: "den", kind: "lg", default: true }, { id: "bedroom", kind: "lg", default: false }],
   moveSaid: "", moveFailed: false, _volume: -1, _muted: -1, _tvPower: -1, _screenActive: -1, sleepEnd: 0, lastError: "", heldError: "", actionStatus: "", runningLabel: "", actionKind: "",
-  _refreshAgain: false, _volumeFor: "", _volumeSpeakerFor: "", _pendingVolume: null, _steps: [], speakerBrand: "Sonos",
+  _refreshAgain: false, _volumeFor: "", _volumeSpeakerFor: "", _waiting: [], _steps: [], _turn: 0, speakerBrand: "Sonos",
   speakers: [], pickedSpeaker: "", speakerChosen: false, speakerGone: false, setup: { configured: true },
   logFailure() {}, log() {}, statusFailure() {}, applyStatus() {} };
 `)
@@ -63,7 +69,7 @@ const root = { loaded: true, missingCli: false, migrationPending: false, selecte
 		b.WriteString("Object.defineProperty(root, " + `"` + name + `"` + ", { get() { with (root) { return (" + m[1] + ") } } });\n")
 	}
 	b.WriteString("with (root) {\n")
-	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "brandOf", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "setTvPower", "setVolume", "toggleMute", "runVolume", "rollbackVolume", "holdError", "nextStep", "moveTo", "moveEnded"} {
+	for _, name := range []string{"targetedFor", "targeted", "tvLabel", "speakerLabel", "selectTv", "selectSpeaker", "takeSpeaker", "askedSpeaker", "speakerPlay", "makeDefault", "refresh", "run", "pressedAt", "setTvPower", "setVolume", "toggleMute", "pressVolume", "runVolume", "sameVolume", "rollbackVolume", "lastLine", "holdError", "reason", "nextStep", "moveTo", "moveEnded"} {
 		fn := qmlBlock(t, src, "  function "+name+"(", "  ")
 		b.WriteString("root." + name + " = " + strings.TrimSpace(fn) + "\n")
 	}
@@ -111,15 +117,15 @@ want("nothing to make default", root.canMakeDefault, false);
 root.selectTv("bedroom");
 want("picked", root.target, "bedroom");
 want("no action for a pick", actionProcess.command, null);
-want("status for the pick", statusProcess.command, ["beam", "-t", "=bedroom", "status", "--json"]);
+want("status for the pick", statusProcess.command, ["rimokon", "-t", "=bedroom", "status", "--json"]);
 want("nothing known of den shows as bedroom", root.tv, { id: "bedroom" });
 want("Make default offered", root.canMakeDefault, true);
 statusProcess.running = false;
 root.setTvPower(false);
-want("power names the TV", actionProcess.command, ["beam", "-t", "=bedroom", "tv", "off"]);
+want("power names the TV", actionProcess.command, ["rimokon", "-t", "=bedroom", "tv", "off"]);
 actionProcess.running = false;
 root.makeDefault();
-want("Make default", actionProcess.command, ["beam", "use", "=bedroom"]);
+want("Make default", actionProcess.command, ["rimokon", "use", "=bedroom"]);
 `))
 }
 
@@ -134,7 +140,7 @@ root.tv = { id: "den", on: true };
 root.moveTo("den"); root.moveTo("attic");
 want("only to those", actionProcess.command, null);
 root.moveTo("bedroom");
-want("the move", actionProcess.command, ["beam", "-t", "=den", "move", "=bedroom"]);
+want("the move", actionProcess.command, ["rimokon", "-t", "=den", "move", "=bedroom"]);
 want("while it runs", [root.moveSaid, root.actionStatus], ["service.moving den", "service.running service.action.move bedroom"]);
 actionOut.text = "Moving playback from den to bedroom…\nIt plays on bedroom.\n";
 actionExited(0);
@@ -156,19 +162,30 @@ want("debounced", volumeDebounce.running, true);
 statusProcess.running = true; statusProcess.forSelected = "";
 root.selectTv("bedroom");
 want("asks again once the poll ends", root._refreshAgain, true);
-want("the level set for den went to den", volumeProcess.command, ["beam", "-t", "=den", "vol", "30"]);
+want("the level set for den went to den", volumeProcess.command, ["rimokon", "-t", "=den", "vol", "30"]);
 want("and isn't sent again", volumeDebounce.running, false);
 volumeProcess.running = true;
 root.toggleMute();
-want("queued", root._pendingVolume, { args: ["mute"], target: "bedroom", speaker: "" });
+want("queued", root._waiting.map((w) => [w.target, w.speaker, ...w.args]), [["bedroom", "", "mute"]]);
 root.selectTv("den");
 volumeProcess.running = false;
 volumeExited(0);
-want("mute for bedroom", volumeProcess.command, ["beam", "-t", "=bedroom", "mute"]);
+want("mute for bedroom", volumeProcess.command, ["rimokon", "-t", "=bedroom", "mute"]);
 volumeProcess.running = false;
 root.setVolume(40);
 fireDebounce();
-want("a level for the TV picked now", volumeProcess.command, ["beam", "-t", "=den", "vol", "40"]);
+want("a level for the TV picked now", volumeProcess.command, ["rimokon", "-t", "=den", "vol", "40"]);
+`))
+}
+
+// Of several levels set while one is on its way, only the last goes (#760). TestOnlyTheLastLevelGoes is the app's.
+func TestBarSendsOnlyTheLastLevel(t *testing.T) {
+	runNode(t, barScript(t, `
+const sent = [], set = (level) => { root.setVolume(level); fireDebounce() };
+const end = () => { sent.push(volumeProcess.command.slice(-1)[0]); volumeProcess.running = false; volumeExited(0) };
+set(34); set(50); set(60); set(35);
+while (volumeProcess.running) end();
+want("the first and the last", sent, ["34", "35"]);
 `))
 }
 
@@ -183,13 +200,13 @@ statusExited(0);
 want("bedroom's answer isn't den's", applied, 0);
 want("asked again", later.length, 1);
 later.shift()();
-want("for den", statusProcess.command, ["beam", "-t", "=den", "status", "--json"]);
-statusErr.text = "beam: /home/x/.config/beam/config.toml:3: invalid TOML settings\n";
+want("for den", statusProcess.command, ["rimokon", "-t", "=den", "status", "--json"]);
+statusErr.text = "rimokon: /home/x/.config/rimokon/config.toml:3: invalid TOML settings\n";
 statusExited(2);
 want("settings rimokon can't read keep the pick", root.selected, "den");
 want("and say so", failed, [2]);
 later.length = 0;
-statusErr.text = "beam: no TV called 'den' (known: bedroom)\n";
+statusErr.text = "rimokon: no TV called 'den' (known: bedroom)\n";
 statusExited(2);
 want("a TV no longer set up: back to the default", root.selected, "");
 `))
@@ -207,11 +224,10 @@ want("none", root.tvLabel(""), "");
 root.selected = "den";
 want("the heading", root.targetLabel, "den");
 `))
-	// The windows and the panel are headed with it, not with a fixed room
+	// The windows are headed with it, not with a fixed room (the bar's panel: contract/plugin)
 	for _, c := range []struct{ file, snippet string }{
 		{"apps/linux/RemoteHeader.qml", "text: remote.speakerMode ? remote.svc.speakerLabel(remote.svc.pickedSpeaker) : remote.svc.targetLabel || "},
 		{"apps/linux/CastWindow.qml", "text: win.svc && win.svc.targetLabel ? win.svc.targetLabel : "},
-		{".config/omarchy/plugins/eyad.rimokon/Panel.qml", "readonly property string title: media.speakerMode ? media.speakerLabel(media.pickedSpeaker) : media.targetLabel || "},
 	} {
 		if !strings.Contains(readSource(t, strings.Split(c.file, "/")...), c.snippet) {
 			t.Errorf("%s isn't headed with the TV's name (%q)", c.file, c.snippet)
@@ -238,16 +254,16 @@ root.tv = {}; root.tvs = []; root.selected = ""; root.sonos = {id:"audio",host:"
 root.setVolume(30);
 root.sonos = {id:"new_audio",host:"loopback",volume:20,muted:false};
 fireDebounce();
-want("delayed level goes to original speaker", volumeProcess.command, ["beam","-s","=audio","vol","30"]);
+want("delayed level goes to original speaker", volumeProcess.command, ["rimokon","-s","=audio","vol","30"]);
 root.toggleMute();
-want("mute waiting for new speaker", root._pendingVolume, {args:["mute"],target:"",speaker:"new_audio"});
+want("mute waiting for new speaker", root._waiting.map((w) => [w.target, w.speaker, ...w.args]), [["", "new_audio", "mute"]]);
 root.sonos = {};
 volumeProcess.running = false;
 volumeExited(0);
-want("accepted mute remains on exact speaker", volumeProcess.command, ["beam","-s","=new_audio","mute"]);
+want("accepted mute remains on exact speaker", volumeProcess.command, ["rimokon","-s","=new_audio","mute"]);
 volumeProcess.running = false;
 root.setVolume(45); root.toggleMute();
-want("no device cannot send a new volume action", volumeProcess.command, ["beam","-s","=new_audio","mute"]);
+want("no device cannot send a new volume action", volumeProcess.command, ["rimokon","-s","=new_audio","mute"]);
 want("no volume debounce without device", volumeDebounce.running, false);
 `))
 }
@@ -262,13 +278,13 @@ root.toggleMute();
 root.toggleMute();
 want("newer unmute waits",root.muted,false);
 volumeProcess.running = false; volumeExited(1);
-want("old failure preserved queued unmute",volumeProcess.command,["beam","-t","=den","unmute"]);
+want("old failure preserved queued unmute",volumeProcess.command,["rimokon","-t","=den","unmute"]);
 want("newer value remains displayed",root.muted,false);
 `))
 }
 
 const barSpeakers = `
-const kitchen = { id: "kitchen", kind: "sonos", host: "k" }, office = { id: "office", kind: "heos", host: "o" };
+const kitchen = { id: "kitchen", kind: "sonos", kind_name: "Sonos", host: "k" }, office = { id: "office", kind: "heos", kind_name: "HEOS", host: "o" };
 const says = (one, playback) => Object.assign({ reachable: true, volume: 20, muted: false, playback: playback || "", can_play_pause: one.kind === "sonos" }, one);
 `
 
@@ -280,8 +296,8 @@ root.takeSpeaker({}, [kitchen, office]);
 want("on the TV", root.speakerMode, false);
 root.setVolume(30);
 root.selectSpeaker("kitchen");
-want("the level set for den went to den", volumeProcess.command, ["beam", "-t", "=den", "vol", "30"]);
-want("status for the speaker", statusProcess.command, ["beam", "-s", "=kitchen", "status", "--json"]);
+want("the level set for den went to den", volumeProcess.command, ["rimokon", "-t", "=den", "vol", "30"]);
+want("status for the speaker", statusProcess.command, ["rimokon", "-s", "=kitchen", "status", "--json"]);
 want("nothing to play yet", [root.canPlay, root.canPause], [false, false]);
 volumeProcess.running = statusProcess.running = false;
 for (const [playback, play, pause] of [["PLAYING", false, true], ["PAUSED_PLAYBACK", true, false], ["STOPPED", true, false], ["TRANSITIONING", true, true], ["", true, true]]) {
@@ -289,19 +305,19 @@ for (const [playback, play, pause] of [["PLAYING", false, true], ["PAUSED_PLAYBA
   want("buttons for " + playback, [root.canPlay, root.canPause], [play, pause]);
 }
 root.speakerPlay(false);
-want("pause names it", actionProcess.command, ["beam", "-s", "=kitchen", "sonos", "pause"]);
+want("pause names it", actionProcess.command, ["rimokon", "-s", "=kitchen", "sonos", "pause"]);
 actionProcess.running = false;
 root.setTvPower(false);
-want("the TV's shortcut names the TV", actionProcess.command, ["beam", "-t", "=den", "tv", "off"]);
+want("the TV's shortcut names the TV", actionProcess.command, ["rimokon", "-t", "=den", "tv", "off"]);
 actionProcess.running = false; actionProcess.command = null;
 root.setVolume(35);
 root.selectSpeaker("office");
-want("the level set for the kitchen went there", volumeProcess.command, ["beam", "-s", "=kitchen", "vol", "35"]);
+want("the level set for the kitchen went there", volumeProcess.command, ["rimokon", "-s", "=kitchen", "vol", "35"]);
 root.toggleMute();
 root.selectTv("den");
 want("back on the TV", [root.speakerMode, root.target, root.tv.id], [false, "den", "den"]);
 volumeProcess.running = false; volumeExited(0);
-want("a mute for the office stays its own", volumeProcess.command, ["beam", "-s", "=office", "mute"]);
+want("a mute for the office stays its own", volumeProcess.command, ["rimokon", "-s", "=office", "mute"]);
 root.takeSpeaker(says(office), [kitchen, office]);
 root.selectSpeaker("office");
 want("a HEOS has no playback here", [root.canPlay, root.canPause], [false, false]);
@@ -320,11 +336,11 @@ root.tv = {}; root.tvs = [];
 root.takeSpeaker(says(kitchen), [kitchen, office]);
 want("the first there is", [root.pickedSpeaker, root.speakerChosen, root.canControlAudio], ["kitchen", false, true]);
 root.refresh(); statusProcess.running = false;
-statusErr.text = "beam: no speaker called 'kitchen' (known: office)\n";
+statusErr.text = "rimokon: no speaker called 'kitchen' (known: office)\n";
 statusExited(2);
 want("gone", [root.pickedSpeaker, root.speakerGone, root.canControlAudio], ["kitchen", true, false]);
 later.shift()();
-want("no error is asked for", statusProcess.command, ["beam", "status", "--json"]);
+want("no error is asked for", statusProcess.command, ["rimokon", "status", "--json"]);
 root.takeSpeaker(says(office), [office]);
 want("still the kitchen, with nothing to press", [root.pickedSpeaker, root.sonosReachable, root.canControlAudio], ["kitchen", false, false]);
 root.setVolume(40); root.toggleMute(); root.speakerPlay(true);
@@ -335,9 +351,9 @@ root.takeSpeaker({}, []); root.setup = { configured: false }; root.takeSpeaker({
 want("nothing set up any more", root.pickedSpeaker, "");
 root.setup = { configured: true };
 root.takeSpeaker(says(kitchen), [kitchen]);
-root.tv = { id: "den" }; root.tvs = [{ id: "den" }];
-root.takeSpeaker({}, [kitchen]);
-want("a TV set up takes the place of a speaker nobody picked", root.pickedSpeaker, "");
+root.tv = { id: "den" }; root.tvs = [{ id: "den" }]; root._refreshAgain = false;
+root.takeSpeaker(says(kitchen), [kitchen]);
+want("a TV set up takes the place of a speaker nobody picked, and what that one said isn't of the TV's own", [root.pickedSpeaker, root.sonos, root._refreshAgain], ["", {}, true]);
 root.selectSpeaker("kitchen");
 root.takeSpeaker(says(kitchen), [kitchen]);
 want("and not of one somebody did", root.pickedSpeaker, "kitchen");
@@ -351,7 +367,7 @@ want("word of the speaker isn't the TV's", applied, 0);
 // The bar and the app take the same turns with a speaker, and move to another TV in the same way.
 func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 	app := readSource(t, "apps", "linux", "Service.qml")
-	for _, start := range []string{"  function brandOf(", "  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded("} {
+	for _, start := range []string{"  function speakerLabel(", "  function takeSpeaker(", "  function askedSpeaker(", "  function speakerPlay(", "  readonly property var devices: {", "  readonly property var moveTargets:", "  function moveTo(", "  function moveEnded("} {
 		if a, b := qmlBlock(t, app, start, "  "), qmlBlock(t, barService(t), start, "  "); a != b {
 			t.Errorf("the bar and the app differ:\n%s\n%s", a, b)
 		}
@@ -363,8 +379,8 @@ func TestSpeakersAreTheSameEverywhere(t *testing.T) {
 // gets none.
 func TestLateVolumeStepsAreDropped(t *testing.T) {
 	for _, c := range []struct{ app, src, exit, pick string }{
-		{"the bar", barService(t), "onExited: function(code) {", "selectTv"},
-		{"the Linux app", readSource(t, "apps", "linux", "Service.qml"), "function finish(code, failedStart) {", "switchTo"},
+		{"the bar", barService(t), barVolumeEnds, "selectTv"},
+		{"the Linux app", readSource(t, "apps", "linux", "Service.qml"), appVolumeEnds, "switchTo"},
 	} {
 		t.Run(c.app, func(t *testing.T) {
 			nudge := strings.TrimSpace(qmlBlock(t, c.src, "  function nudgeVolume(", "  "))
@@ -378,10 +394,13 @@ const Date = { now() { return now } };
 const timer = { restart() {}, stop() {}, running: false };
 const command = [], volumeErr = { text: "" }, delayedRefresh = { restart() { idle++ } }, volumeDebounce = timer, errorHold = timer, powerSettle = timer, actionProcess = { running: false };
 const volumeProcess = { running: false }, strings = { t(id) { return id } };
-const root = { canControlAudio: true, volumeLevel: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _pendingVolume: null, _steps: [], lastError: "",
-  apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, setVolume() { throw Error("there's no level") },
-  holdError(text) { this.lastError = text; said.push(text) },
+const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, hasSonos: false, selected: "den", target: "den", pickedSpeaker: "", volumeAccepted: false, _waiting: [], _steps: [], _turn: 0, lastError: "",
+  apps: [], refresh() {}, clearBarVolume() {}, retargeted() {}, logFailure() {}, rollbackVolume() {}, lastLine(text) { return text }, setVolume() { throw Error("there's no level") },
+  holdError(text) { this.lastError = text; said.push(text) }, reason(why) { return why }, dropped() { return "service.keyLate" },
   runVolume(args) { this.lastError = ""; ran.push(args.join(" ")); this.volumeAccepted = volumeProcess.running = true } };
+let ages = [];   // how old the command was told that its press is
+root.pressVolume = function(args, made) { ages.push(now - made); this.runVolume(args) };
+root.hasSonos = false;
 with (root) {
   `+nudge+"\n"+next+"\n"+pick+"\n"+exit+`
   root.nextStep = nextStep;
@@ -395,6 +414,7 @@ with (root) {
   want("one at a time", "vol up", 0);
   now += 300; end(); now += 300; end(); now += 300; end(); now += 300; end();
   want("quick steps", "vol up,vol up,vol up,vol down", 0);
+  if (ages.join() !== "0,300,600,900") throw Error("told to be for presses " + ages + " ms old");
   if (idle !== 1) throw Error("refreshed " + idle + " times");
 
   start(); nudgeVolume(5); nudgeVolume(5); nudgeVolume(5); now += 900; nudgeVolume(-5); now += 200; end();
@@ -418,11 +438,11 @@ with (root) {
 
   let set = [];
   root.setVolume = function(level) { set.push(level) };
-  Object.assign(root, { volumeLevel: true, _volume: -1, volume: 0, _reportedVolume: null });
+  Object.assign(root, { volumeLevel: true, volumeKnown: false, volume: 0 });
   start(); nudgeVolume(-5); end();
   want("a level the TV didn't say", "vol down", 0);
   if (set.length) throw Error("set to " + set + " from a level nobody said");
-  Object.assign(root, { volume: 12, _reportedVolume: 12 });
+  Object.assign(root, { volumeKnown: true, volume: 12 });
   start(); nudgeVolume(5); want("a level it said", "", 0);
   if (set.join() !== "17") throw Error("set to " + set);
 }

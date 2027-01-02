@@ -55,7 +55,7 @@ func TestDocumentedRemoteKeyAndTypingCommands(t *testing.T) {
 func TestDocumentedDebugCommands(t *testing.T) {
 	h := newTV(t)
 	r := h.with("LGTV_DEBUG=1").Beam("tv", "status")
-	if r.Code != 0 || r.Out != status || !strings.Contains(r.Err, "lgtv debug:") {
+	if r.Code != 0 || r.Out != status || !strings.Contains(r.Err, "beam debug:") {
 		t.Fatal("the LGTV_DEBUG example did not print connection timing")
 	}
 	h.Stub("yt-dlp", `cat > "$HOME/yt-input"

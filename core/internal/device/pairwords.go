@@ -20,6 +20,9 @@ var (
 	// ErrPairNoWord is a TV that took the connection to pair, and didn't say in time whether it
 	// lets this computer in. It's under an Error of kind ErrNoAnswer.
 	ErrPairNoWord = errors.New("the TV didn't say whether it accepts this computer")
+	// ErrPairSlow is a TV that took the connection to pair, and wasn't ready to talk on it in time. It's under an
+	// Error of kind ErrNoAnswer.
+	ErrPairSlow = errors.New("the TV took the connection, but didn't answer in time")
 )
 
 // PairCause is why a pairing failed, as far as what the TV did tells.
@@ -34,6 +37,7 @@ const (
 	PairClosed               // it ended the pairing, and didn't say why
 	PairStandby              // it says it isn't on
 	PairPortShut             // its address answers, and refuses the port to pair at
+	PairSlow                 // it took the connection, and wasn't ready to talk on it in time
 )
 
 // PairCauseOf is why pairing failed with err.
@@ -42,7 +46,7 @@ func PairCauseOf(err error) PairCause {
 		err   error
 		cause PairCause
 	}{{ErrPairDenied, PairDenied}, {ErrPairPromptTimeout, PairUnanswered}, {ErrPairCode, PairWrongCode}, {ErrPairClosed, PairClosed},
-		{ErrOff, PairStandby}, {syscall.ECONNREFUSED, PairPortShut}, {ErrPairNoWord, PairNoWord}} {
+		{ErrOff, PairStandby}, {syscall.ECONNREFUSED, PairPortShut}, {ErrPairNoWord, PairNoWord}, {ErrPairSlow, PairSlow}} {
 		if errors.Is(err, c.err) {
 			return c.cause
 		}

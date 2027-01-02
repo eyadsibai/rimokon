@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -40,8 +41,8 @@ func privateEnv(home, path string) []string {
 
 func installCommand(t *testing.T) string {
 	t.Helper()
-	// Join Panel.qml's quoted JS fragments, including any escaped characters, as the actual button does.
-	expr := section(t, qml(t, "Panel"), "property string installCommand:", "\n  function runInstall")
+	// Join Service.qml's quoted JS fragments, including any escaped characters, as the actual button does.
+	expr := section(t, qml(t, "Service"), "property string installCommand:", "\n  function runInstall")
 	var command strings.Builder
 	for _, literal := range regexp.MustCompile(`"(?:[^"\\]|\\.)*"`).FindAllString(expr, -1) {
 		var part string
@@ -68,7 +69,11 @@ func runInstall(t *testing.T, tools []string, wantCode int) (calls []string, std
 		t.Fatal(err)
 	}
 	for _, tool := range tools {
-		write(t, filepath.Join(fake, tool), "#!"+sh+"\necho \""+tool+" $*\" >>\"$HOME/calls\"\n", 0o755)
+		does := `echo "` + tool + ` $*" >>"$HOME/calls"`
+		if name, says, ok := strings.Cut(tool, "="); ok {
+			tool, does = name, "echo "+says
+		}
+		write(t, filepath.Join(fake, tool), "#!"+sh+"\n"+does+"\n", 0o755)
 	}
 	bash, err := exec.LookPath("bash")
 	if err != nil {
@@ -126,21 +131,74 @@ func TestInstallBeam_ElsewhereNixThenHomebrewThenTheGuide(t *testing.T) {
 	contains(t, out, "https://github.com/eyadsibai/rimokon#install")
 }
 
-func TestInstallBeam_ThePanelInstallsInsteadOfLinking(t *testing.T) {
-	panel := qml(t, "Panel")
-	excludes(t, panel, "openUrlExternally")
-	contains(t, panel, `Quickshell.execDetached(["omarchy-launch-floating-terminal-with-presentation", root.installCommand])`, "if (media.missingCli) root.runInstall()")
-	contains(t, section(t, panel, `label: strings.t("panel.install")`, "}"), "onActivated: root.runInstall()")
+// Update Rimokon is the same button. One that's from Nix is upgraded there, whatever else the computer has: to install it
+// again says that it's there already, and leaves the old one.
+func TestUpdateOfARimokonFromNix(t *testing.T) {
+	for _, others := range [][]string{nil, {"pacman", "yay"}, {"brew"}} {
+		calls, _ := runInstall(t, append([]string{"rimokon=0.1", "readlink=/nix/store/abc-rimokon/bin/rimokon", "nix"}, others...), 0)
+		equal(t, "with "+strings.Join(others, " "), calls, []string{"nix profile upgrade rimokon"})
+	}
+	calls, _ := runInstall(t, []string{"rimokon=0.1", "readlink=/usr/bin/rimokon", "nix", "pacman", "yay"}, 0)
+	equal(t, "one from the AUR", calls, []string{"yay -S --needed rimokon-bin"})
 }
 
-func TestInstallBeam_ItKeepsLookingForBeamWithoutFlippingThePanel(t *testing.T) {
-	panel := qml(t, "Panel")
-	timer := section(t, panel, "id: installDone", "\n  }")
-	contains(t, timer, "running: media.missingCli", "interval: fastTries > 0 ? 20000 : 120000")
-	excludes(t, timer, "recheck")
-	contains(t, section(t, panel, "id: beamProbe", "\n  }"), `command: ["sh", "-c", "command -v beam >/dev/null"]`, "if (code === 0 && media.missingCli) media.recheck()")
-	rejects(t, panel, `missingCli\s*=[^=]`)
-	contains(t, qmlFunction(t, panel, "runInstall"), "if (media.missingCli) installDone.restart()")
+// The widget can be there before the program. Its panel installs Rimokon in a terminal, and goes on
+// by itself once it's there, however it came.
+func TestPanelInstallsRimokonAndGoesOn(t *testing.T) {
+	for how, press := range map[string]string{"a click": "press needs", "Return": "key Return"} {
+		t.Run(how, func(t *testing.T) {
+			t.Parallel()
+			looks, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, noSpeaker), "-not-yet": ""},
+				[]string{"open", "hurry", "see Install Rimokon", "idle", press}, "den · On · YouTube · TV speakers 12")
+			if l := looks[4]; !l.has("Rimokon", "Not installed yet") || !slices.Equal(l.Stops, []string{"needs", "refresh"}) || l.Lit {
+				t.Errorf("before the program is there: %+v", l)
+			}
+			if l := looks[5]; l.Open || !l.Lit {
+				t.Errorf("once it is there: %+v", l)
+			}
+			ran, asked, _ := strings.Cut(calls, "\n")
+			contains(t, ran, "terminal: ", "rimokon-bin")
+			contains(t, asked, "status --json\n")
+			excludes(t, calls, "remote --window\n")
+		})
+	}
+}
+
+// What's needed first has one button, which opens a terminal for it, and Return presses it.
+func TestPanelDoesWhatIsNeededFirst(t *testing.T) {
+	den := home(denOn, denOnly, noSpeaker)
+	for name, c := range map[string]struct{ status, terminal string }{
+		"set up": {`{` + noTV + noSpeaker + `"setup":{"configured":false}}`, "rimokon setup"},
+		"pair":   {with(den, `"can_level"`, `"paired":false,"can_level"`), "rimokon -t =den pair"},
+		"update": {with(den, can, ""), "rimokon-bin"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			looks, calls := useDesk(t, map[string]string{"": c.status}, []string{"open", "idle", "key Return", "rest"}, "")
+			if line := lineWith(t, calls, "terminal: "); !strings.Contains(line, c.terminal) || strings.Count(calls, "terminal: ") != 1 {
+				t.Errorf("the terminal runs %q, want %q; all that ran:\n%s", line, c.terminal, calls)
+			}
+			if looks[3].Open {
+				t.Error("the panel stays open over the terminal")
+			}
+		})
+	}
+}
+
+// What kept the remote from opening is said, and isn't remembered: the next press asks again. That
+// it can is remembered, so the press after that doesn't.
+func TestPanelAsksAgainWhetherTheRemoteOpens(t *testing.T) {
+	looks, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, noSpeaker), "-window": "rimokon: the remote window needs Quickshell (qs)"},
+		[]string{"open", "see The remote needs Quickshell (pacman -S quickshell)", "idle", "press remote", "rest", "idle", "open", "see den", "idle", "press remote", "rest", "idle"}, "")
+	if looks[5].Open || !looks[8].Open || looks[11].Open {
+		t.Errorf("open: %t with the remote there, %t when asked to, and %t with the remote there again", looks[5].Open, looks[8].Open, looks[11].Open)
+	}
+	if n := strings.Count(calls, "remote --window --check\n"); n != 2 {
+		t.Errorf("asked whether the remote opens %d times, want 2:\n%s", n, calls)
+	}
+	if n := strings.Count(calls, "-t =den remote --window\n"); n != 2 {
+		t.Errorf("opened the remote %d times, want 2:\n%s", n, calls)
+	}
 }
 
 func TestTidy_CommonsIsImportedAndUsedOneWay(t *testing.T) {
@@ -154,6 +212,18 @@ func TestTidy_CommonsIsImportedAndUsedOneWay(t *testing.T) {
 				contains(t, text, "\nimport qs.Commons\n")
 			}
 		})
+	}
+}
+
+// A remote that can't open says why in the panel, which comes back for that.
+func TestPanelSaysWhyTheRemoteDoesntOpen(t *testing.T) {
+	looks, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, noSpeaker), "-no-window": "rimokon: the remote window needs Quickshell (qs)"},
+		[]string{"rest", "call remote", "see The remote needs Quickshell (pacman -S quickshell)"}, "den")
+	if !looks[3].Open {
+		t.Errorf("nothing shows: %+v", looks[3])
+	}
+	if got := asked(calls); len(got) != 0 {
+		t.Errorf("rimokon was asked %q", got)
 	}
 }
 

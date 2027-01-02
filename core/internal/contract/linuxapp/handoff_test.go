@@ -161,11 +161,11 @@ func TestHandoffSameTVRaisesTheWindow(t *testing.T) {
 	}
 }
 
-// Run the actual plugin's shortcut handlers with a successful capability check
+// Run the widget's own shortcut handlers with a successful capability check
 // and the bar's selected TV. The app still receives the real CLI IPC request.
 func panelShortcut(t *testing.T, tv string) []string {
 	t.Helper()
-	source := panelSource(t)
+	source := barService(t)
 	body := func(signature, end string) string {
 		t.Helper()
 		_, text, ok := strings.Cut(source, signature)
@@ -184,9 +184,9 @@ func panelShortcut(t *testing.T, tv string) []string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	script := `const media={canControlTV:true,targeted(args){return ["-t","="+` + string(selected) + `].concat(args)}};
-const windowOpen={running:false};
-const root={windowProblem:"",beamStamp:"checked",requestedWindow:"",requestedToggle:false,openingWindow:false,
+	script := `const windowOpen={running:false};
+const root={canOpen(){return true},speakerMode:false,targeted(args){return ["-t","="+` + string(selected) + `].concat(args)},
+  windowProblem:"",windowStamp:"checked",requestedWindow:"",requestedToggle:false,openingWindow:false,
   open(){throw Error("panel reopened")},close(){},checkWindows(){},toggleRemote};
 function openWindow(window,toggle){` + body("function openWindow(window, toggle) {", "\n  }") + `}
 function complete(){` + body("function openCheckedWindow() {", "\n  }") + `}
@@ -205,7 +205,7 @@ console.log(JSON.stringify(windowOpen.command));`
 		t.Fatalf("shortcut handler: %v\n%s", err, out)
 	}
 	var argv []string
-	if err := json.Unmarshal(out, &argv); err != nil || len(argv) == 0 || argv[0] != "beam" {
+	if err := json.Unmarshal(out, &argv); err != nil || len(argv) == 0 || argv[0] != "rimokon" {
 		t.Fatalf("shortcut command %q: %v", out, err)
 	}
 	return argv[1:]

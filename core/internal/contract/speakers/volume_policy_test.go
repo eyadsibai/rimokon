@@ -75,7 +75,7 @@ func TestVolumeLimitsMusicCastRounding(t *testing.T) {
 	h := newHome(t)
 	h.configured("study", h.speakerLines(), speakerCaps)
 	set(t, h.mc, to{"zones": to{"main": to{"min": 0, "max": 3, "step": 1, "volume": 0, "mute": false}}})
-	h.Beam("vol", "25").Want(1, "", "speaker: volume limit is 25 right now; this output would round the requested level above it\n")
+	h.Beam("vol", "25").Want(1, "", "beam: volume limit is 25 right now; this output would round the requested level above it\n")
 	if got := h.zone("main").Volume; got != 0 {
 		t.Fatalf("rounded level changed to %d", got)
 	}
@@ -126,7 +126,7 @@ quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 	if member.State().Volume != 20 || coordinator.State().Volume != 25 {
 		t.Fatal("native room volume went to the group coordinator")
 	}
-	h.Beam("sonos", "volume", "30").Want(1, "", "sonos: volume limit is 20 right now\n")
+	h.Beam("sonos", "volume", "30").Want(1, "", "beam: volume limit is 20 right now\n")
 	h.Beam("sonos", "pause").Want(0, "", "")
 	if coordinator.State().Playback != "PAUSED_PLAYBACK" {
 		t.Fatal("transport no longer goes to coordinator")
@@ -146,7 +146,7 @@ timezone="UTC"
 quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 `)
 	h.Beam("-s", "member", "sonos", "group_volume", "80").Want(1, "", "beam: volume limits are configured for Sonos; can't safely delegate this command to soco-cli\n")
-	h.Beam("-s", "member", "sonos", "volume", "30").Want(1, "", "sonos: volume limit is 20 right now\n")
+	h.Beam("-s", "member", "sonos", "volume", "30").Want(1, "", "beam: volume limit is 20 right now\n")
 	if got := member.State().Volume; got != 25 {
 		t.Fatalf("host-only speaker changed to %d", got)
 	}
