@@ -349,7 +349,7 @@ demo=true;
 for (const mode of ["basic","youtube"]){
  canTvSearch=true;
  render({tv:{id:"demo"},contextual:{instance:mode,mode,source:mode,sequence:1,controls:[]},demo_state:{tv_volume:12,speaker_volume:30,app:mode}});
- assert.equal($("demo-state").textContent,"TV 12 · Speaker 30 · "+mode+" · Idle 0:00");
+ assert.equal($("demo-state").textContent,"Volume: TV 12 · Speaker 30");
  assert.equal(canTvSearch,mode==="youtube");
 }
 demo=false;

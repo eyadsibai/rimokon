@@ -135,7 +135,6 @@ header{display:flex;align-items:center;gap:12px}
 .now .muted{color:var(--ink)}
 .sleep{display:flex;align-items:center;gap:10px;margin:0}
 .sleep button{min-height:44px}
-#demo-state{min-height:2.8em}
 /* A name may be one word that's wider than its place: it goes on in the next line (in a flex box it wouldn't) */
 #full,#toast{overflow-wrap:break-word}
 #next{display:block}
@@ -971,7 +970,7 @@ function showDemo(s) {
   canTvSearch = canTvSearch && s.contextual?.mode === "youtube";
   syncTextButtons();
   const d = s.demo_state || {};
-  $("demo-state").textContent = `TV ${d.tv_volume ?? "–"} · Speaker ${d.speaker_volume ?? "–"} · ${d.app || ""} · ${d.cast_state || "Idle"} ${clock(d.cast_position || 0)}`;
+  $("demo-state").textContent = `Volume: TV ${d.tv_volume ?? "–"} · Speaker ${d.speaker_volume ?? "–"}`;
 }
 
 // A phone that slept, or a computer that went away, leaves a poll with no answer: given up, so that the

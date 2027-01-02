@@ -231,6 +231,22 @@ func TestMessageThatACastDeviceDoesntTake(t *testing.T) {
 	}
 }
 
+// The device takes the message just as the command is ended, and then hangs up. It has it, so that's said too.
+func TestMessageTakenByACastDeviceThatHangsUp(t *testing.T) {
+	h, tv := castMessageHome(t, "chromecast")
+	tv.Set(map[string]any{"hold_load_reply": true})
+	end, ended := showsHere(t, h, caster.MessageTarget{Host: tv.Host(), Cast: true})
+	h.Within(20*time.Second, "the message", func() bool { return seen(tv).Media.State == "PLAYING" })
+	end()
+	tv.Set(map[string]any{"hold_load_reply": false, "drop_after": 1}) // it answers, and hangs up at the next question
+	if err := <-ended; err == nil || err.Error()+"\n" != unsure {
+		t.Errorf("it ended with %v, not %q", err, unsure)
+	}
+	if on := seen(tv).Media.State; on != "PLAYING" {
+		t.Errorf("the message is %q", on)
+	}
+}
+
 // A device that says nothing any more keeps the message waiting at its end. Whoever clears it waits for as long, and is
 // told the same: asked again, there's no message to clear any more, and nobody would say that it may still be on.
 func TestMessageClearWaitsForASilentCastDevice(t *testing.T) {

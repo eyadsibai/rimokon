@@ -82,7 +82,10 @@ func requireEditable(keys ...string) error {
 
 // UseTV makes the TV want names (or starts the name of) the current one: its name.
 func UseTV(want string) (string, error) {
-	return changeTV(want, func(c *change, name string, _ *Dict) error {
+	return changeTV(want, func(c *change, name string, s *Dict) error {
+		if s.Value("BEAM_TV") == name && !ConfigWritable() {
+			return nil
+		}
 		if err := requireEditable("BEAM_TV"); err != nil {
 			return err
 		}

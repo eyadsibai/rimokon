@@ -288,6 +288,17 @@ func TestANewAddressBesideAReadOnlyConfigTakesEffect(t *testing.T) {
 	}
 }
 
+// An HDMI-CEC adapter has a port in place of an address. Setup knows the TV on it, whichever port the config has.
+func TestSetUpAnAdapterBesideAReadOnlyConfig(t *testing.T) {
+	managedHome(t, "[tv.den]\nkind = 'cec'\nhost = '/dev/ttyACM0'\n", "")
+	if err := testSetup.AddTV("den", "cec", "/dev/ttyACM1"); err != nil {
+		t.Error(err)
+	}
+	if got := hostOf(t, "den"); got != "/dev/ttyACM1" {
+		t.Errorf("den is on %s", got)
+	}
+}
+
 func hostOfDen(t *testing.T) string { return hostOf(t, "den") }
 
 // A setup that's stopped leaves the address that the TV had before, remembered or not.
