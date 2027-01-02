@@ -1315,7 +1315,7 @@ It works on LG TVs: their YouTube app takes a search link when it's launched. If
 
 On Linux, while something plays on the TV (an app like YouTube or Netflix is open) or is being cast, it shows up as a media player named after your TV: play/pause, next and previous on the keyboard, and your desktop's player widget (Omarchy's media widget, for one), control it. When nothing plays on the TV it disappears, so the keys go back to the laptop. Rimokon asks a TV that's on every 30 seconds, and one that's off every two minutes at least, so the player can come or go that much later than the app on the TV. After a key it asks at once. While the bar or a remote is open it goes by what they learn, and while you cast it doesn't ask.
 
-This is `rimokon mpris`. On Omarchy, the bar widget runs it for you; turn it off with the widget's *Media keys control the TV* setting. Without Omarchy, run it as a user service.
+This is `rimokon mpris`. Omarchy's bar widget runs it for you. If you leave *Media keys control the TV* on, skip the service below. On other Linux desktops, or if you turn that setting off, use the service. When [updating](install.md#coming-from-013-or-older), stop the old service first.
 
 **From the AUR, `.deb` or `.rpm` package**, which installs the service, just enable it:
 
@@ -1665,6 +1665,8 @@ This deletes them from this computer. The servers that came with them go too, an
 ### From your phone
 
 `rimokon web` turns any phone or tablet on your Wi-Fi into a remote, with nothing to install: power, the TV switcher, volume, scenes, the D-pad, play and pause, the app buttons, typing on the TV, YouTube search, links to play (a YouTube video in the TV's YouTube app, any other link cast), what's casting, **Move to…** to [go on watching on another TV](#move-playback-to-another-tv), and the sleep timer, if one runs (with a button to cancel it). It prints a private link (and a QR code, if `qrencode` is installed); open it on the phone and add the page to the home screen. Ctrl+C stops it.
+
+After an update, run `rimokon web` again. [Moving your settings](install.md#coming-from-013-or-older) keeps the key for your phone. A [guest's link](#a-link-for-a-guest) ends when the server stops. Give your guest a fresh one.
 
 <p align="center">
   <img src="../assets/web-remote.png" width="260" alt="Rimokon's remote on a phone, in pale green: the TV's name and power, round arrow keys, the speaker's volume, the playback keys, what's casting, and scenes">
