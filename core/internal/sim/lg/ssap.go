@@ -81,6 +81,27 @@ func (s *Sim) launchPoints() []app {
 	return slices.DeleteFunc(slices.Clone(points), func(a app) bool { return a.id == s.more.removed })
 }
 
+// Launcher is its launcher's apps, by their IDs and in their order.
+func (s *Sim) Launcher() (ids []string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, a := range s.launchPoints() {
+		ids = append(ids, a.id)
+	}
+	return ids
+}
+
+// Title is what an app of its own is called, in its launcher or not; "" for another.
+func (s *Sim) Title(id string) string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	all := append(s.launchPoints(), systemApps...)
+	if n := slices.IndexFunc(all, func(a app) bool { return a.id == id }); n >= 0 {
+		return all[n].title
+	}
+	return ""
+}
+
 func randomHex(n int) string {
 	b := make([]byte, n)
 	rand.Read(b)
