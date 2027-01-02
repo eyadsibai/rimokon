@@ -187,6 +187,32 @@ func TestLinksLeadSomewhere(t *testing.T) {
 	}
 }
 
+// A script that a document has people run is in the repository: one that's only on its writer's computer is of no use
+// to them.
+func TestDocumentsNameScriptsThatAreThere(t *testing.T) {
+	paths, err := noPythonPaths(packagingRoot(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	there := []string{"caps.sh", "ci.sh", "test-go-versions.sh"} // go-toml's, which CONTRIBUTING.md has people delete
+	for _, file := range paths {
+		there = append(there, path.Base(file))
+	}
+	address, script := regexp.MustCompile(`https?://\S+`), regexp.MustCompile("(?:^|[\\s\"'`(/=])([\\w-]+\\.sh)\\b")
+	for file, text := range oldNameDocs(t) {
+		if strings.HasPrefix(file, "docs/release-notes/") {
+			continue // what a released version said
+		}
+		for i, line := range strings.Split(address.ReplaceAllString(text, ""), "\n") {
+			for _, m := range script.FindAllStringSubmatch(line, -1) {
+				if !slices.Contains(there, m[1]) {
+					t.Errorf("%s:%d names %s, and the repository has no such script", file, i+1, m[1])
+				}
+			}
+		}
+	}
+}
+
 func TestDeadLinksAreFound(t *testing.T) {
 	root := t.TempDir()
 	ciWorkflowWrite(t, root, "docs/install.md", "# Install\n\n## Ubuntu, Debian, Fedora\n\n### With `brew` (Mac)\n\n## Again\n\n## Again\n\n```sh\n# not a heading\n```\n")
