@@ -3,6 +3,7 @@ package device
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -26,7 +27,10 @@ func (k *keyed) Volume(context.Context) (Volume, error) {
 	return Volume{Level: k.level, Known: !k.unknown}, nil
 }
 
-func (k *keyed) VolumeKey(_ context.Context, _ int, up bool) (Volume, error) {
+func (k *keyed) VolumeKey(ctx context.Context, _ int, up bool) (Volume, error) {
+	if ctx.Err() != nil {
+		return Volume{}, ctx.Err()
+	}
 	n := len(k.levels)
 	step := k.steps[min(n, len(k.steps)-1)]
 	if !up {
@@ -36,6 +40,9 @@ func (k *keyed) VolumeKey(_ context.Context, _ int, up bool) (Volume, error) {
 	k.levels = append(k.levels, k.level)
 	if k.pressed != nil {
 		k.pressed(n + 1)
+	}
+	if ctx.Err() != nil { // the key went, and its level isn't waited for
+		return Volume{}, ctx.Err()
 	}
 	return Volume{Level: k.level, Known: n+1 != k.silent}, nil
 }
@@ -144,16 +151,49 @@ func TestVolumeKeysWithinALimit(t *testing.T) {
 			t.Errorf("it says %d, want the TV's 20", reached)
 		}
 	})
-	t.Run("stopped", func(t *testing.T) {
+	// Closing a remote doesn't leave the volume at what it was turned down to for the measuring.
+	for after, levels := range map[int][]int{1: {4, 5}, 2: {4, 5}, 3: {4, 5, 6}} {
+		t.Run(fmt.Sprintf("stopped after %d", after), func(t *testing.T) {
+			limit(t, "50")
+			ctx, stop := context.WithCancel(t.Context())
+			tv := keyed{level: 5, steps: []int{1}, pressed: func(n int) {
+				if n == after {
+					stop()
+				}
+			}}
+			if _, err := raiseWith(t, ctx, to(40), &tv); !errors.Is(err, context.Canceled) || !slices.Equal(tv.levels, levels) {
+				t.Errorf("%v after %v, want it stopped after %v", err, tv.levels, levels)
+			}
+		})
+	}
+	t.Run("stopped before the way back was too loud", func(t *testing.T) {
 		limit(t, "50")
 		ctx, stop := context.WithCancel(t.Context())
-		tv := keyed{level: 5, steps: []int{1}, pressed: func(n int) {
-			if n == 2 {
-				stop()
-			}
-		}}
-		if _, err := raiseWith(t, ctx, to(40), &tv); !errors.Is(err, context.Canceled) || len(tv.levels) != 2 {
-			t.Errorf("%v after %v; want it stopped after two", err, tv.levels)
+		tv := keyed{level: 40, steps: []int{2, 3, 2}, pressed: func(int) { stop() }}
+		if _, err := raiseWith(t, ctx, to(50), &tv); !errors.Is(err, context.Canceled) || !slices.Equal(tv.levels, []int{38, 41, 39}) {
+			t.Errorf("%v after %v, want it turned down again first", err, tv.levels)
+		}
+	})
+	t.Run("stopped before it began", func(t *testing.T) {
+		limit(t, "50")
+		ctx, stop := context.WithCancel(t.Context())
+		tv := keyed{level: 5, steps: []int{1}}
+		_, err := raiseKeys(t, ctx, 5, to(40), &tv, looks{&tv, stop})
+		if !errors.Is(err, context.Canceled) || tv.levels != nil {
+			t.Errorf("%v after %v, want no key", err, tv.levels)
+		}
+	})
+	t.Run("the TV never says it's back", func(t *testing.T) {
+		limit(t, "50")
+		ctx, stop := context.WithCancel(t.Context())
+		was := finishWithin
+		finishWithin = 50 * time.Millisecond
+		defer func() { finishWithin = was }()
+		tv := keyed{level: 5, steps: []int{1}, pressed: func(int) { stop() }}
+		began := time.Now()
+		_, err := raiseKeys(t, ctx, 5, to(40), &tv, hangs{&tv})
+		if took := time.Since(began); !errors.Is(err, context.Canceled) || took > 5*time.Second {
+			t.Errorf("%v after %v, want it to end by itself", err, took)
 		}
 	})
 	t.Run("an exact volume", func(t *testing.T) {
@@ -162,6 +202,26 @@ func TestVolumeKeysWithinALimit(t *testing.T) {
 		_, err := raiseWith(t, ExactVolume(t.Context()), to(20), &tv)
 		wantKeyed(t, &tv, nil, err, "volume limit is 50 right now")
 	})
+}
+
+// looks is a TV that has the remote closed as it's asked for its level.
+type looks struct {
+	*keyed
+	stop func()
+}
+
+func (k looks) Volume(ctx context.Context) (Volume, error) {
+	k.stop()
+	return k.keyed.Volume(ctx)
+}
+
+// hangs is a TV that takes the keys and never says its level again.
+type hangs struct{ *keyed }
+
+func (k hangs) VolumeKey(ctx context.Context, from int, up bool) (Volume, error) {
+	_, _ = k.keyed.VolumeKey(ctx, from, up)
+	<-ctx.Done()
+	return Volume{}, ctx.Err()
 }
 
 // asks is a TV whose keys ask whether they're too late, as every driver's do.
@@ -178,6 +238,7 @@ func (k asks) VolumeKey(ctx context.Context, from int, up bool) (Volume, error) 
 // is late all the same leaves the volume where it was, not a step lower (#760).
 func TestAPressThatMeasures(t *testing.T) {
 	volumePolicyHome(t, strings.ReplaceAll(keyCaps, "MAX", "50"))
+	t.Setenv("BEAM_TEST_KEY_WAIT", "1") // a press has a second, and another once its measuring is under way
 	took := func(n int, d time.Duration) func(int) {
 		return func(pressed int) {
 			if pressed == n {
@@ -191,14 +252,14 @@ func TestAPressThatMeasures(t *testing.T) {
 		levels  []int
 		err     error
 	}{
-		{"the step down takes long", took(1, 200*time.Millisecond), []int{4, 5, 6}, nil},
+		{"the step down takes long", took(1, 1100*time.Millisecond), []int{4, 5, 6}, nil},
 		{"the way back takes too long", took(2, 1100*time.Millisecond), []int{4, 5}, keypress.ErrLate},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			tv := keyed{level: 5, steps: []int{1}, pressed: tc.pressed}
 			presses := keypress.New(func(string) {})
 			defer presses.End()
-			p := presses.Behind("key", time.Now().Add(-keypress.OpenWait+100*time.Millisecond)) // it still goes
+			p := presses.At("key", time.Now())
 			defer p.Done()
 			_, err := raiseKeys(t, p.In(t.Context()), tv.level, VolumeChange{Step: 1}, &tv, asks{&tv})
 			if !errors.Is(err, tc.err) || !slices.Equal(tv.levels, tc.levels) {

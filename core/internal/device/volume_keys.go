@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
@@ -51,9 +52,29 @@ func (target AudioTarget) ChangeVolumeByKeys(ctx context.Context, change VolumeC
 
 const fixedSteps = "the volume limit works only with equal, constant steps"
 
+// finishWithin is how long a measurement may still take once its remote is closed: two presses, with the time that an
+// audio system over HDMI-CEC has to say its level after each.
+var finishWithin = 5 * time.Second
+
+// measure is how far one press goes. Once it has begun, closing the remote doesn't stop it halfway, which would leave
+// the volume a step lower than it was.
+func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start int) (int, error) {
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	whole, stop := context.WithCancel(context.WithoutCancel(ctx))
+	defer stop()
+	defer context.AfterFunc(ctx, func() { time.AfterFunc(finishWithin, stop) })()
+	step, err := target.downAndBack(whole, keys, start)
+	if ctx.Err() != nil {
+		return 0, ctx.Err()
+	}
+	return step, err
+}
+
 // Learn with DOWN. A report of zero may be a clipped step, so even the
 // return would be a guess. Never remember a step across connections.
-func (target AudioTarget) measure(ctx context.Context, keys VolumeKeys, start int) (int, error) {
+func (target AudioTarget) downAndBack(ctx context.Context, keys VolumeKeys, start int) (int, error) {
 	const floor = "at zero the size of a volume step is unknown; set a level once by hand or remove the limit for this device"
 	if start == 0 {
 		return 0, volumePolicyError(floor + "; " + fixedSteps)
