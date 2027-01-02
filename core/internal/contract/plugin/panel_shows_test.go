@@ -33,3 +33,21 @@ func TestPanelHasNoShowsOfTheTVBefore(t *testing.T) {
 		t.Errorf("den's show is offered for bedroom, before its status: %+v", l)
 	}
 }
+
+// An app opens, but its startup volume couldn't be set (#789). The panel says so where it says why something failed, to
+// the end and not in the colour of that, and it's no notification then.
+func TestPanelSaysWhatAShowWarnsOf(t *testing.T) {
+	const why = "opened Netflix, but couldn't set its startup volume (30): at zero the size of a volume step is unknown; set a level once by hand or remove the limit for this device"
+	looks, calls := useDesk(t, map[string]string{"": home(denOn, denOnly, familyNight, noSpeaker), "-warns": "rimokon: warning: " + why, "-refused": "rimokon: den didn't answer"},
+		[]string{"open", "press show:family_night", "see " + why, "key m"}, "den didn't answer")
+	said, refused := looks[2], looks[len(looks)-1]
+	if !said.has("Netflix opens. Choose family night there.") || slices.Contains(said.Alarming, why) || len(said.Cut) > 0 || len(said.Faint) > 0 {
+		t.Errorf("with a warning: %+v", said)
+	}
+	if !slices.Contains(refused.Alarming, "den didn't answer") || refused.has(why) {
+		t.Errorf("with a refusal after it: %+v", refused)
+	}
+	if got := told(calls); len(got) > 0 {
+		t.Errorf("the desktop was given %q", got)
+	}
+}

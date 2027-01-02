@@ -21,7 +21,10 @@ ShellRoot {
     property bool loaded: false
     property bool busy: false
     property bool error: false
+    property string warned: ""   // the choice was done, but for this
     property bool review: false
+    // Nothing more can be chosen here
+    readonly property bool over: busy || error || warned !== ""
     readonly property string queryText: query.text.trim().toLowerCase()
     // A name is saved as family_night, and its button says "family night": either finds it
     readonly property var terms: queryText.split(/[\s_]+/).filter(term => term)
@@ -74,7 +77,7 @@ ShellRoot {
     }
 
     function choose() {
-      if (busy || error || !selection) return
+      if (over || !selection) return
       if (selection.confirm && !review) { review = true; return }
       busy = true
       send.command = ["rimokon", "palette", "--run", selection.id].concat(review ? ["--confirm"] : [])
@@ -82,6 +85,11 @@ ShellRoot {
     }
 
     function key(code, repeated) {
+      if (warned !== "") {   // the Enter that chose it may still be down, and a modifier alone begins a shortcut
+        const modifiers = [Qt.Key_Shift, Qt.Key_Control, Qt.Key_Alt, Qt.Key_AltGr, Qt.Key_Meta, Qt.Key_Super_L, Qt.Key_Super_R]
+        if (!repeated && !modifiers.includes(code)) Qt.quit()
+        return true
+      }
       if (code === Qt.Key_Escape) {
         if (!busy) Qt.quit()
         return true
@@ -128,10 +136,13 @@ ShellRoot {
         win.busy = false
         if (!win.visible) Qt.quit()
       }
+      stderr: StdioCollector { id: sendErr; waitForEnd: true }
       onExited: function(code) {
         if (code !== 0) win.logFailure(command, code)
-        if (code === 0 || !win.visible) { Qt.quit(); return }
-        win.error = true
+        else win.warned = (sendErr.text.match(/: warning: .+/g) || [])
+            .map(it => it.slice(11).replace(/^opened (.+), but couldn't set its startup volume/, "$1")).join("\n")
+        if (!win.visible || code === 0 && !win.warned) { Qt.quit(); return }
+        win.error = code !== 0
         win.busy = false
       }
     }
@@ -150,7 +161,7 @@ ShellRoot {
         focus: true
         placeholderText: strings.t("palette.search")
         Accessible.name: placeholderText
-        readOnly: win.review || win.busy || win.error
+        readOnly: win.review || win.over
         onTextChanged: list.currentIndex = 0
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) {
@@ -214,7 +225,7 @@ ShellRoot {
             anchors.fill: parent
             cursorShape: Qt.PointingHandCursor
             function pick() {
-              if (win.review || win.busy || win.error) return
+              if (win.review || win.over) return
               list.currentIndex = row.index
               win.choose()
             }
@@ -228,13 +239,15 @@ ShellRoot {
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
         textFormat: Text.PlainText
-        text: strings.t("palette." + (win.error ? "changed" : win.busy ? "working"
+        text: win.warned ? strings.t("palette.warned").arg(win.warned)
+            : strings.t("palette." + (win.error ? "changed" : win.busy ? "working"
                 : !win.loaded ? "waiting" : !win.choices.length ? "setup" : !win.rows.length ? "empty"
                 : win.review ? "confirm" : "keys"))
         wrapMode: Text.Wrap
         Accessible.role: Accessible.StaticText
       }
     }
+    MouseArea { anchors.fill: parent; visible: win.warned !== ""; onClicked: Qt.quit() }
     Component.onCompleted: {
       Quickshell.watchFiles = false
       query.forceActiveFocus()
