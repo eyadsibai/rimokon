@@ -43,6 +43,7 @@ type Conn struct {
 	wait time.Duration
 
 	mu      sync.Mutex
+	goodbye bool        // the other end has closed it
 	closing bool        // a close has been sent: nothing more is, and what comes is thrown away
 	queue   net.Buffers // what's waiting to be written
 	queued  int
@@ -175,6 +176,13 @@ func (s *Conn) close(code uint16) {
 	}
 }
 
+// Goodbye says whether the other end has closed the connection. One that was lost it hasn't.
+func (s *Conn) Goodbye() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.goodbye
+}
+
 // Drop ends the connection once all it was sent is written, with no goodbye.
 func (s *Conn) Drop() { s.end() }
 
@@ -222,6 +230,7 @@ func (s *Conn) Recv() (string, error) {
 		}
 		s.mu.Lock()
 		closing := s.closing
+		s.goodbye = s.goodbye || op == opClose
 		if op == opPing && !closing && !s.NoPong {
 			s.frame(opPong, payload)
 		}

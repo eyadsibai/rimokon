@@ -157,6 +157,11 @@ func standInQt() {
 				os.Exit(0)
 			case "fail":
 				os.Exit(7)
+			case "fail late":
+				c.Close(time.Second)
+				os.Exit(7)
+			case "fall":
+				syscall.Kill(os.Getpid(), syscall.SIGKILL)
 			case "silent":
 			case "state":
 				say(message{Say: "answer", ID: m.ID, Text: strings.Join(m.Args, "+")})

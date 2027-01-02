@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/dbus"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
@@ -95,12 +96,19 @@ func serve(ctx context.Context, o options, isScene func(string) bool, stderr io.
 	select {
 	case <-r.gone: // the window's connection, so its programs have nobody to talk to
 	case <-r.ended:
+		<-r.gone // it has nobody at its other end now, and what Qt said last has been read
 	case <-ctx.Done():
 	}
 	r.stop()
 	if ctx.Err() == nil && !r.cmd.ProcessState.Success() {
-		fmt.Fprintf(stderr, "%s: the window ended by an error; see: rimokon logs\n", naming.Command())
-		rimokonlog.LogSafe("window", "ERROR", "the window ended by an error", r.said.last)
+		how := r.cmd.ProcessState.String()
+		fmt.Fprintf(stderr, "%s: the window ended by an error (%s); see: rimokon logs\n", naming.Command(), how)
+		rimokonlog.LogSafe("window", "ERROR", "the window ended by an error ("+how+")", r.said.last)
+		if o.told && !r.bridge.window.Goodbye() { // in the background nobody reads that, and there's a window less than there was
+			ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			_ = dbus.Notice(ctx, "A window of Rimokon's closed by an error", "Open it again. To see what happened, run this in a terminal: rimokon logs") // or there's nobody to tell
+		}
 		return 1
 	}
 	return 0

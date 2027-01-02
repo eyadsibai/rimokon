@@ -14,7 +14,13 @@ import (
 func (b *beam) openWindow(ctx context.Context, window string, args []string) int {
 	code := b.startWindow(ctx, window, args)
 	if code != 0 && !slices.Contains(args, "--check") && unread(os.Stderr) {
-		notice(ctx, window)
+		command := map[string]string{"palette": "rimokon palette"}[window]
+		if command == "" {
+			command = "rimokon " + window + " --window"
+		}
+		ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		defer cancel()
+		_ = dbus.Notice(ctx, "Rimokon's "+window+" window didn't open", "To see why, and what to do, run this in a terminal: "+command) // or there's nobody to tell
 	}
 	return code
 }
@@ -28,23 +34,4 @@ func unread(f *os.File) bool {
 	}
 	nothing, err := os.Stat(os.DevNull)
 	return info.Mode()&os.ModeSocket != 0 || err == nil && os.SameFile(info, nothing)
-}
-
-// notice has the desktop say that a window didn't open, and how to learn why.
-func notice(ctx context.Context, window string) {
-	command := map[string]string{"palette": "rimokon palette"}[window]
-	if command == "" {
-		command = "rimokon " + window + " --window"
-	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
-	defer cancel()
-	bus, err := dbus.Session()
-	if err != nil {
-		return // there's no desktop
-	}
-	defer bus.Close()
-	const name, path = "org.freedesktop.Notifications", dbus.ObjectPath("/org/freedesktop/Notifications")
-	// An error means that this desktop shows none
-	_, _ = bus.Call(ctx, name, path, name, "Notify", "susssasa{sv}i", "Rimokon", uint32(0), "", "Rimokon's "+window+" window didn't open",
-		"To see why, and what to do, run this in a terminal: "+command, []string{}, map[string]dbus.Variant{}, int32(-1))
 }
