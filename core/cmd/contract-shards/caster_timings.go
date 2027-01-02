@@ -279,6 +279,7 @@ var casterTimings = []casterTiming{
 	{"TestPresentOnAnLGThatsOff", 3, 3},
 	{"TestPresentOnAnLGWithNothingWrittenOverIt", 6, 7},
 	{"TestPresentedPagesStayOnTheScreen", 11, 11}, // twice 3 s on the screen, where the screen saver comes after 2
+	{"TestPreviousWithAMessageOverAFilm", 15, 10}, // twice a film, a message over it, and the film again
 	{"TestPrivateNamesAndLinks", 2, 2},
 	{"TestPrivateStdinLinkNotInProcessArguments", 1, 1},
 	{"TestQueueAdd", 3, 3},
@@ -366,6 +367,7 @@ var casterTimings = []casterTiming{
 	{"TestSpeakersThatSomebodyChanged", 2, 1},
 	{"TestSpeakersThatSomebodyTookOver", 9, 1},
 	{"TestSpeakersThenATV", 4, 1},
+	{"TestSpeakersThenSeveralTVs", 4, 1},
 	{"TestSpeakersVolume", 2, 1},
 	{"TestStatusSaysWhatIsCast", 3, 3},
 	{"TestStopInATVsOwnApp", 15, 14}, // four casts on each of three TVs, and an Android TV takes a second or more to say what's in front
