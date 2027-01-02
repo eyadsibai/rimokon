@@ -155,6 +155,9 @@ type State struct {
 	// PingEvery: seconds between pings (0: none). A connection takes it as it's set up: a
 	// change reaches the connections set up after it, not one already open
 	PingEvery float64 `json:"ping_every"`
+	// AnswersPings: it answers a client's own pings. Nobody knows yet whether a TV does: the emulator's test
+	// asks Google's service that (contract/androidemulator)
+	AnswersPings bool `json:"answers_pings,omitempty"`
 
 	Code            string    `json:"code"` // the code on the TV's screen ("": none)
 	Keys            []Key     `json:"keys"`
@@ -673,6 +676,13 @@ func (s *Sim) serveRemote(c net.Conn) {
 			s.mu.Lock()
 			s.st.Pongs++
 			s.mu.Unlock()
+		case m.has(rmPingRequest):
+			s.mu.Lock()
+			answers := s.st.AnswersPings
+			s.mu.Unlock()
+			if ping, ok := m.msg(rmPingRequest); ok && answers {
+				rc.send(pingResponse(ping.uint(1)))
+			}
 		case m.has(rmKeyInject):
 			k, _ := m.msg(rmKeyInject)
 			key := Key{Code: int(k.uint(1)), Direction: int(k.uint(2))}
@@ -1054,6 +1064,8 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 				time.Duration(st.PingEvery*float64(time.Second)) > 0) {
 				err = fmt.Errorf("0 (none), or seconds from 1ns up to %g", maxSeconds)
 			}
+		case "answers_pings":
+			err = decode(raw, &st.AnswersPings)
 		default:
 			err = errors.New("no such setting")
 		}
