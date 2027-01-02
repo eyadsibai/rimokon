@@ -130,6 +130,11 @@ func (t *doTV) Shell(ctx context.Context, line string) (out, errs string, err er
 	return textfmt.DecodeReplace(t.last.Out), textfmt.DecodeReplace(t.last.Err), err
 }
 
+func (t *doTV) Private(ctx context.Context, line string) (out, errs string, err error) {
+	t.last, err = t.s.do(ctx, line, t.wait)
+	return textfmt.DecodeReplace(t.last.Out), textfmt.DecodeReplace(t.last.Err), err
+}
+
 // done is an error when the last line failed: the TV didn't do what it was for.
 func (t *doTV) done(what string) error {
 	if t.last.Code == 0 {
@@ -175,9 +180,9 @@ func (d *Driver) PlayYouTube(ctx context.Context, arg string, _ func(string)) er
 		if _, err := s.wake(ctx); err != nil {
 			return err
 		}
-		app := apps.Find("YouTube").FireTV[0]
-		opened, err := androidshell.View(ctx, s.tv(), link, app)
-		if err != nil || opened {
+		app, tv := apps.Find("YouTube").FireTV[0], &doTV{shellTV: s.tv()}
+		opened, err := androidshell.View(ctx, tv, link, app)
+		if err != nil || opened && tv.last.Code == 0 {
 			return err
 		}
 		there, err := androidshell.Installed(ctx, s.tv(), app)

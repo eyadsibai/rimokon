@@ -108,7 +108,9 @@ func TestYouTube(t *testing.T) {
 		if st.App != sim.YouTube || st.VideoURL != "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s" || st.Power != "Awake" {
 			t.Errorf("the TV is %s and shows %s with %q", st.Power, st.App, st.VideoURL)
 		}
-		h.set(map[string]any{"apps": []any{}, "clear": true})
+		h.set(map[string]any{"missing": []string{"am start"}})
+		h.Run("rimokon", "youtube", "dQw4w9WgXcQ").Want(1, "", "rimokon: the Fire TV couldn't open the link in YouTube\n")
+		h.set(map[string]any{"missing": []string{}, "apps": []any{}, "clear": true})
 		h.Run("rimokon", "youtube", "dQw4w9WgXcQ").WantMatch(1, "", `rimokon: .*the YouTube app isn't installed on the Fire TV\n`)
 		h.Run("rimokon", "youtube", "https://example.com/film").WantMatch(2, "", `rimokon: .*\n`)
 		if st := h.tv.State(); len(st.Launches) != 0 {
