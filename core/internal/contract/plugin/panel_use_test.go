@@ -46,7 +46,7 @@ func cast(state string, nth, of, at int) string {
 
 // this computer's sound over Bluetooth, on den's own screen for it. The caster only lets it be stopped
 func overBluetooth(state string) string {
-	sound := with(cast(state, 1, 1, 0), "Holiday.mp4", "This computer's sound", `"live":false`, `"live":true,"stop_only":true`)
+	sound := with(cast(state, 1, 1, 0), "Holiday.mp4", "This computer's sound", `"live":false`, `"live":true,"kind":"desktop","stop_only":true`)
 	return with(home(denOn, denBedroom, sound, noSpeaker), `"app":"youtube","app_name":"YouTube","app_builtin":""`, `"app":"com.webos.app.btspeakerapp","app_builtin":"soundShare"`)
 }
 
@@ -412,21 +412,21 @@ func told(calls string) []string {
 // This computer's sound over Bluetooth is paused where it comes from, and the panel says so to who presses Space. Its one
 // button stops it, and what played is gone at once, while this computer's sound is still on its way back.
 func TestSoundOverBluetoothIsOnlyStopped(t *testing.T) {
-	for _, c := range []struct{ language, pause, stop string }{
-		{"en", "To pause this computer's sound, pause it in the app that plays it", "Stop"},
-		{"ar", "لإيقاف صوت هذا الحاسوب مؤقتًا، أوقفه مؤقتًا في التطبيق الذي يشغّله", "إيقاف"},
+	for _, c := range []struct{ language, sound, pause, stop string }{
+		{"en", "This computer's sound", "To pause this computer's sound, pause it in the app that plays it", "Stop"},
+		{"ar", "صوت هذا الحاسوب", "لإيقاف صوت هذا الحاسوب مؤقتًا، أوقفه مؤقتًا في التطبيق الذي يشغّله", "إيقاف"},
 	} {
 		t.Run(c.language, func(t *testing.T) {
 			t.Parallel()
 			looks, calls := useDesk(t, map[string]string{"": overBluetooth("playing"), "-language": c.language, "-long": "cast stop"},
-				[]string{"open", "see This computer's sound", "idle", "key Space", "see " + c.pause, "key Down Down", "rest", "press stop", "rest"}, "")
+				[]string{"open", "see " + c.sound, "idle", "key Space", "see " + c.pause, "key Down Down", "rest", "press stop", "rest"}, "")
 			if l := looks[5]; len(l.Cut) > 0 || !l.can("stop") {
 				t.Errorf("after a Space: %+v", l)
 			}
 			if l := looks[7]; l.At != "stop" || l.can("play") || l.can("pause") {
 				t.Errorf("its button: %+v", l)
 			}
-			if l := looks[9]; l.can("stop") || l.has("This computer's sound") {
+			if l := looks[9]; l.can("stop") || l.has(c.sound) {
 				t.Errorf("while it's being stopped: %+v", l)
 			}
 			if got := asked(calls); !slices.Equal(got, []string{"cast stop"}) {

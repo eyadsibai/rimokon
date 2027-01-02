@@ -100,6 +100,22 @@ func TestNoKeyPausesSoundOverBluetooth(t *testing.T) {
 	s.does("s", deed{runs: "cast stop"})
 }
 
+// This computer's sound has no title of its own, so each window says what it is in the app's language (#279).
+func TestTheWindowsNameThisComputersSound(t *testing.T) {
+	t.Parallel()
+	s := newControls(t, "LANGUAGE=ar")
+	s.one("testPress", "remote", appWords(t, "ar")["remote.tab.cast"].(string))
+	s.says("cast", `{"state":"playing","title":"This computer's sound","src":"desktop","kind":"desktop","mode":"stream","live":true,"index":0,"position":0,"duration":0,`+
+		`"queue":[{"title":"This computer's sound","src":"desktop","kind":"desktop"},{"title":"Harbour.mp4","src":"/v/a.mp4","kind":"file"}]}`)
+	for _, surface := range []string{"cast", "remote"} {
+		l := s.sees(surface, "this computer's sound, in Arabic", func(l looked) bool { return l.text("صوت هذا الحاسوب") })
+		if l.text("This computer's sound") {
+			t.Errorf("the %s window has it in English too: %q", surface, l.Texts)
+		}
+	}
+	s.quit()
+}
+
 // What YouTube plays on the TV keeps its bar while this computer's sound goes to a speaker: that's on no TV.
 func TestSoundOnASpeakerLeavesTheTVsOwnBar(t *testing.T) {
 	s := strip(t)

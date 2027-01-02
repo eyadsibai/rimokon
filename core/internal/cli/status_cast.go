@@ -34,6 +34,9 @@ func castNow(ctx context.Context) *py.Object {
 	if now.Get("jump_waits") == true { // position is where a paused TV goes on from, once it plays again
 		said.Set("jump_waits", true)
 	}
+	if now.Get("kind") == "desktop" { // this computer's sound has no title of its own: who shows it says so in its language
+		said.Set("kind", "desktop")
+	}
 	if by := now.Get("artist"); by != nil { // only a song has one
 		said.Set("artist", by)
 	}
