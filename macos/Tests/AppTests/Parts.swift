@@ -52,6 +52,13 @@ extension Shown {
         return true
     }
 
+    /// Whether a text in the window has these words: a tip alone doesn't count.
+    func reads(_ words: String) -> Bool {
+        parts().contains { part in
+            ["accessibilityLabel", "accessibilityTitle", "accessibilityValue"].contains { (Shown.ask(part, $0) as? String)?.contains(words) == true }
+        }
+    }
+
     /// What they all say, for a test that misses one.
     func said() -> String {
         let all = parts()
