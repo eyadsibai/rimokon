@@ -219,6 +219,22 @@ func TestVolumeOfASet(t *testing.T) {
 	})
 }
 
+// A set with many steps, from one end to the other. Before Android 9 that takes more keys than go in one line.
+func TestVolumeFromEndToEnd(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		if version == 5 {
+			t.Skip("it doesn't say how loud it is")
+		}
+		h := newTV(t, map[string]any{"fire_os": version, "kind": "set", "volume": 0, "max_volume": 100})
+		for _, level := range []int{100, 0} {
+			h.did("vol", strconv.Itoa(level))
+			if got := h.tv.State().Volume; got != level {
+				t.Errorf("vol %d gave %d", level, got)
+			}
+		}
+	})
+}
+
 // Mute and unmute say which it should be, though the TV has only one key for both.
 func TestMute(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
