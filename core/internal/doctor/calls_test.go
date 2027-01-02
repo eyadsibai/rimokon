@@ -78,6 +78,8 @@ func TestPausingTheTVDuringACall(t *testing.T) {
 				"rimokon -t den tv adb setup"}}},
 		{name: "with network debugging", conf: tv("androidtv", "adb = true\n") + on,
 			want: []Check{isOn, runs, quiet, {"calls", OK, "den", "says whether something plays in most apps, with network debugging on", ""}}},
+		{name: "a Fire TV", conf: tv("firetv", "") + on,
+			want: []Check{isOn, runs, quiet, {"calls", OK, "den", "says whether something plays in most apps", ""}}},
 		{name: "the TV of this command", conf: "default = \"den\"\n" + lg + "[tv.attic]\nkind = \"roku\"\nhost = \"192.0.2.8\"\n" + on, set: func(l *lab) { l.TV = "attic" },
 			want: []Check{isOn, runs, quiet, {"calls", OK, "attic", "says whether something plays in the channels that use the Roku's own player", ""}}},
 	} {

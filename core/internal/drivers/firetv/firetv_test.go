@@ -49,7 +49,7 @@ func newTV(t *testing.T, as map[string]any, fields map[string]string) *testTV {
 	t.Cleanup(func() { s.Close() })
 	all := map[string]string{"api_port": strconv.Itoa(s.Port())}
 	maps.Copy(all, fields)
-	name := strings.ToLower(strings.NewReplacer("/", "-", " ", "-").Replace(t.Name()))
+	name := strings.ToLower(strings.NewReplacer("/", "_", " ", "_").Replace(t.Name()))
 	out := &testTV{s, t, New(device.Config{Kind: kind, Name: name, Host: s.Host(), Fields: all}).(*Driver)}
 	saved := fmt.Sprintf("[tv.%s]\nkind = %q\nhost = %q\napi_port = %d\n", name, kind, s.Host(), s.Port())
 	if mac := all["mac"]; mac != "" {

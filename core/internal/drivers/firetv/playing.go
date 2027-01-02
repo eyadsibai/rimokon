@@ -1,6 +1,7 @@
 package firetv
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"strings"
@@ -16,12 +17,12 @@ var seekSettle = androidshell.SeekSettle
 
 // player is what plays on the TV.
 func (s *session) player(tv shellTV) androidshell.Player {
-	return androidshell.Player{TV: tv, Known: known(), Step: s.wind, Settle: seekSettle}
+	return androidshell.Player{TV: tv, Known: known(), Step: s.media, Settle: seekSettle}
 }
 
-// wind presses fast-forward or rewind as often as it's told. Android 11 and later have a quick command for that, which
-// goes to the app that plays. Before, each such command would take as long to start as all the keys together.
-func (s *session) wind(ctx context.Context, key string, times int) error {
+// media presses play, pause, fast-forward or rewind as often as it's told. Android 11 and later have a quick command for
+// that, which goes to the app that plays. Before, each such command would take as long to start as all the keys together.
+func (s *session) media(ctx context.Context, key string, times int) error {
 	api, err := s.level(ctx)
 	if err != nil {
 		return err
@@ -30,7 +31,7 @@ func (s *session) wind(ctx context.Context, key string, times int) error {
 		_, err := s.ask(ctx, strings.Join(slices.Repeat([]string{"cmd media_session dispatch " + key}, times), "; "), commandWait)
 		return err
 	}
-	code, _ := androidkeys.Media(map[string]string{"fast-forward": "ff", "rewind": "rew"}[key])
+	code, _ := androidkeys.Media(cmp.Or(map[string]string{"fast-forward": "ff", "rewind": "rew"}[key], key))
 	return s.also(ctx, slices.Repeat([]int{code}, times)...)
 }
 

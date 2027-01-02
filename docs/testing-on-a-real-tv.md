@@ -219,7 +219,7 @@ Take the limit out of `config.toml` again.
 | End the call | About four seconds later the video plays on from the same place | Nothing |
 | Again, and during the call press Play on the TV's own remote, then end the call | The video plays during the call, and nothing happens at its end | Nothing |
 | Again, and during the call turn the TV off. End the call | The TV stays off. The log says that what played isn't as the call left it, or that the TV doesn't say whether it's still paused | `rimokon on` |
-| The same call over the TV's own Netflix or Prime Video, on an LG with webOS 7 or newer, an Android TV with network debugging or a Roku | As with the cast. Note each app that isn't paused: it may not say that it plays | Leave the app |
+| The same call over the TV's own Netflix or Prime Video, on an LG with webOS 7 or newer, a Fire TV, an Android TV with network debugging or a Roku | As with the cast. Note each app that isn't paused: it may not say that it plays | Leave the app |
 | The same on an LG with webOS 6 or older | Nothing happens. The log has no line about the call, as that TV doesn't say what Netflix does | Leave the app |
 | There, `rimokon youtube <a link>`, then a call | The video pauses, and plays on afterwards. Note how long the TV shows that a device has linked | Leave the app |
 | There, open YouTube with the TV's own remote and play something, then a call | The same. If nothing happens, record that: an LG names its screen to Rimokon only sometimes | Leave the app |

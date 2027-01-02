@@ -1242,6 +1242,7 @@ What Rimokon casts pauses on any TV. What the TV's own apps play pauses where th
 |---|---|
 | LG | From webOS 7 (2022) on, every app that plays video or music. On an older one, only YouTube |
 | Android TV | Most apps, with [network debugging](#android-tv-network-debugging-adb) on |
+| Fire TV | Most apps |
 | Roku | The channels that use the Roku's own player. Some say nothing, and stay as they are |
 | Chromecast | Whatever is cast to it, from a phone too |
 | Samsung | Only YouTube |
