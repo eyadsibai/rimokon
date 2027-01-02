@@ -24,7 +24,7 @@ Only the bar widget needs Omarchy. Pick the parts that match your setup:
 | …plus [Quickshell](https://quickshell.org) ([how to get it](#ubuntu-debian-fedora) on Ubuntu, Debian and Fedora) | The remote and caster windows (`rimokon remote --window`, `rimokon cast --window`). A remote app that doesn't need Quickshell is planned ([#162](https://github.com/eyadsibai/rimokon/issues/162)) |
 | An optional Nerd Font on standalone Linux (for example `ttf-jetbrains-mono-nerd` on Arch) | Icon glyphs in the remote and caster windows; Omarchy already includes a suitable font |
 | …plus Omarchy (4.6 or newer) | The `eyad.rimokon` bar widget, which opens those windows, and the TV submenu |
-| A Mac instead (macOS 13 or newer) | The remote, casting (with hardware encoding), scenes, and the [menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app). Not the wireless screen or media keys |
+| Instead of Linux: a Mac with an M1 or newer, and macOS 13 or newer | The remote, casting (with hardware encoding), scenes, and the [menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app). Not the wireless screen or media keys |
 
 Packages:
 
@@ -273,6 +273,7 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
 2. **Install the new version in place of the old one,** the way you installed it:
    - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
+   - **Homebrew, on a Mac with an Intel processor:** the menu-bar app needs an M1 or newer now, and v0.13.0's doesn't work with the new command. If you have it, take it out before the steps below: `brew uninstall --cask beam` (or `rimokon`, if it's called that).
    - **Homebrew:** this also turns `beam-tv`, and the menu-bar app `beam`, into `rimokon`.
 
      <!-- brew -->
