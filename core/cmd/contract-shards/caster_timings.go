@@ -224,6 +224,7 @@ var casterTimings = []casterTiming{
 	{"TestPlexPlaceTheLaterWins", 3, 3},
 	{"TestPlexPlay", 2, 2},
 	{"TestPlexPlayAtAPlace", 5, 5},
+	{"TestPlexPlayFromAServerOverHTTPS", 2, 2},
 	{"TestPlexResume", 3, 1},
 	{"TestPlexResumeAsks", 3, 3},
 	{"TestPositionsConvertedVideo", 4, 4},

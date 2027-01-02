@@ -1633,6 +1633,10 @@ func TestTOMLSealRejectsUnresolvedDeviceNames(t *testing.T) {
 		"[environment]\nRIMOKON_LG_HOST='127.0.0.1'":                           true,
 		"[discovery]\ndisabled = true":                                         true,
 		"[discovery]\ndisabled = false":                                        false,
+		// The address is in the name that Plex's certificate is for, so nobody is asked for it
+		"[library.attic]\nkind = 'plex'\nurl = 'https://127-0-0-1.0123abcdef.plex.direct:4567'":         true,
+		"[library.attic]\nkind = 'plex'\nurl = 'https://192-0-2-7.0123abcdef.plex.direct:4567'":         false,
+		"[library.attic]\nkind = 'plex'\nurl = 'https://127-0-0-1.0123abcdef.plex.direct.invalid:4567'": false,
 	} {
 		if err := sourced(t, "config.toml", text); (err == nil) != safe {
 			t.Errorf("%s: %v", text, err)

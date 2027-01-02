@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -182,4 +183,27 @@ func TestPlexResumeAsks(t *testing.T) {
 	if !strings.Contains(tm.Screen(), "the list has no number 3; see: rimokon plex continue") {
 		t.Errorf("after 3: %q", tm.Screen())
 	}
+}
+
+// Plex's own certificates are for names that have the server's address in them, and many a home's router doesn't answer for
+// such a name. So the cast doesn't ask for it either, as the library doesn't (there's no DNS here that could answer).
+func TestPlexPlayFromAServerOverHTTPS(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("only Linux reads its authorities from SSL_CERT_FILE")
+	}
+	f := newPlexCast(t)
+	ca := plexsim.NewCA(t)
+	attic := f.cloud.Server(plexsim.ServerOptions{Name: "Attic", Owner: f.cloud.Viewer, CA: ca})
+	attic.Listed(plexsim.At(attic.Direct()))
+	attic.Add(plexsim.Item{Key: "7", Title: "Arrival", Year: 2016, Length: 116 * time.Minute, Container: "mkv", File: f.Path("dune.mkv"), Subtitles: mediaSRT})
+	f.File("ca.pem", string(ca.PEM()), 0o600)
+	f.Home = f.With("SSL_CERT_FILE="+f.Path("ca.pem"), "no_proxy=127.0.0.1,.plex.direct", "NO_PROXY=127.0.0.1,.plex.direct")
+	if r := f.Beam("plex", "use", "attic"); r.Code != 0 {
+		t.Fatalf("plex use: %d %s", r.Code, r.Err)
+	}
+	st := f.play("library:attic:7")
+	mediaEqual(t, []any{st["title"], st["kind"], st["subtitles"]}, []any{"Arrival (2016)", "library", true})
+	run := f.conversion(0)
+	_, _, film := f.mediaRequest(mediaPath(t, run[slices.Index(run, "-i")+1]), "127.0.0.1", "GET", 0)
+	mediaEqual(t, string(film), "the film")
 }
