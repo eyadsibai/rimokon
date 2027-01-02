@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"slices"
 	"sync"
 	"time"
 
@@ -157,48 +156,52 @@ func (v *voiceKey) takes(e term.RemoteKeyEvent, at time.Time) bool {
 	return v.held == "" && (e.Key == "\r" || e.Key == "\n")
 }
 
-// end is the remote's. It says why the terminal isn't back at once, if it isn't, and how talking went. A Ctrl-C
-// doesn't wait for the TV.
-func (v *voiceKey) end(ctx context.Context, keys <-chan term.Read, why error) {
+// end is the remote's, with the terminal as it was. It says why Rimokon goes on, if it does, and what went wrong with
+// talking. A Ctrl-C, which is a signal again, doesn't wait for the TV.
+func (v *voiceKey) end(ctx context.Context, why error) {
 	v.close(why)
-	if errors.Is(why, device.ErrUnreachable) {
-		return
+	if ctx.Err() != nil {
+		return // (killed, or the terminal is gone)
 	}
+	gone := errors.Is(why, device.ErrUnreachable)
 	for late := time.After(300 * time.Millisecond); v.on > 0; {
 		select {
 		case news := <-v.news:
-			v.hear(news)
+			if says := v.says(news); says != "" && !gone { // (that it's gone is said already)
+				fmt.Fprintln(v.out, says)
+			}
 		case <-late:
-			fmt.Fprint(v.out, "\r\nThe TV still hears what you said last. Ctrl-C quits at once.\r\n")
-		case read, more := <-keys:
-			if !more {
-				keys = nil
-			} else if slices.Contains(read.Keys, "\x03") {
-				v.stop()
-				return
+			if !gone {
+				fmt.Fprintln(v.out, "The TV still hears what you said last. Ctrl-C ends it at once.")
 			}
 		case <-ctx.Done():
+			v.stop()
 			return
 		}
 	}
 }
 
-// hear says how talking goes.
+// hear says how talking goes, in the raw terminal.
 func (v *voiceKey) hear(news talkNews) {
-	down, says := v.down(news), ""
+	if says := v.says(news); says != "" {
+		fmt.Fprintf(v.out, "\r\n%s\r\n", says)
+	}
+}
+
+// says is what the person is told, "" for nothing.
+func (v *voiceKey) says(news talkNews) string {
+	down := v.down(news)
 	switch {
 	case errors.Is(news.err, microphone.ErrTap) && v.held != "":
-		says = "hold v while you talk"
+		return "hold v while you talk"
 	case news.err != nil:
-		says = news.err.Error()
+		return news.err.Error()
 	case down && news.listening && v.held != "":
-		says = "The TV is listening. Let go of v when you're done."
+		return "The TV is listening. Let go of v when you're done."
 	case down && news.listening:
-		says = "The TV is listening. Press Enter when you're done."
+		return "The TV is listening. Press Enter when you're done."
 	case down:
-		says = "The TV has stopped listening."
-	default:
-		return
+		return "The TV has stopped listening."
 	}
-	fmt.Fprintf(v.out, "\r\n%s\r\n", says)
+	return ""
 }

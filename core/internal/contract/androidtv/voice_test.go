@@ -623,7 +623,7 @@ func TestRemote_AnotherKeyEndsIt(t *testing.T) {
 	h.over(0)
 }
 
-const stillHears = "\r\nThe TV still hears what you said last. Ctrl-C quits at once.\r\n"
+const stillHears = "\r\nThe TV still hears what you said last. Ctrl-C ends it at once.\r\n"
 
 // q, right after the last word. The terminal says why it isn't back at once.
 func TestRemote_TheLastWordsAsItCloses(t *testing.T) {
@@ -637,6 +637,22 @@ func TestRemote_TheLastWordsAsItCloses(t *testing.T) {
 	tm.WantEnd(0)
 }
 
+// By then the terminal is the person's again: what they type is for their shell.
+func TestRemote_TypedWhileTheTVStillHears(t *testing.T) {
+	h := newListener(t, "pw-record")
+	tm := h.ScriptInTerminal("rimokon remote; read -r line; echo \"the shell has $line\"")
+	tm.WaitFor("v talk to the TV")
+	tm.WaitRaw()
+	tm.Type("v")
+	tm.WaitFor("The TV is listening.")
+	tm.Type("q")
+	tm.WaitFor(stillHears)
+	tm.Type("the next command\r")
+	tm.WaitFor("the shell has the next command\r\n")
+	h.wantHeard(0)
+	h.wantKeys("SEARCH")
+}
+
 func TestRemote_CtrlCDoesntWaitForTheLastWords(t *testing.T) {
 	h := newListener(t, "pw-record")
 	tm := h.remoteThatTalks("Enter when you're done")
@@ -645,8 +661,8 @@ func TestRemote_CtrlCDoesntWaitForTheLastWords(t *testing.T) {
 	tm.Type("q")
 	tm.WaitFor(stillHears)
 	asked := time.Now()
-	tm.Type("\x03")
-	tm.WantEnd(0)
+	tm.CtrlC()
+	tm.WantEnd(-int(syscall.SIGINT))
 	if took := time.Since(asked); took > 1500*time.Millisecond { // (the TV has 2 seconds without it)
 		t.Errorf("it ended after %v", took)
 	}
