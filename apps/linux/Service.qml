@@ -66,6 +66,8 @@ Item {
   readonly property bool tvTypes: tvCan("type", tv.backend === "lg" || tv.backend === "androidtv")
   readonly property bool tvYouTube: tvCan("youtube", tv.backend !== "dlna" && tv.backend !== "cec")
   readonly property bool tvSearchesYouTube: tvCan("youtube_search", tv.backend === "lg")
+  // Those of the TVs that take a YouTube link: one that takes no video has it in its own app
+  readonly property var youTubeTvs: tvs.filter(function(t) { return t.can_cast_youtube === true || castableTvs.indexOf(t) >= 0 })
   // Those of the TVs that a video can be sent to
   readonly property var castableTvs: tvs.filter(function(t) { return t.can_cast === undefined ? t.kind !== "cec" : t.can_cast })
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);

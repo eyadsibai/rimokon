@@ -22,6 +22,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const (
@@ -419,6 +420,10 @@ func (b *Beam) tvList() answer {
 	for _, row := range rows {
 		tvs = append(tvs, object{"name": row["name"], "kind": word(row, "kind"), "current": row["current"] == true,
 			"can_cast": b.About(word(row, "kind")).Cast})
+		// As the status has it: its own app opens a YouTube link that's cast to every TV
+		if about := b.About(word(row, "kind")); !about.Cast && about.YouTube && !route.To(word(row, "host"), word(row, "remote")).Remote() {
+			tvs[len(tvs)-1]["can_cast_youtube"] = true
+		}
 	}
 	return answer{ok: true, data: object{"tvs": tvs, "pinned": b.TV}}
 }

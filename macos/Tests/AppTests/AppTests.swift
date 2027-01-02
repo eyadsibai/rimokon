@@ -55,6 +55,8 @@ struct AppTests {
         ("a video that starts", videoStarting),
         ("the TV's inputs", inputs),
         ("a cast on another TV", castElsewhere),
+        ("a cast on several TVs", castOnSeveral),
+        ("the TVs for what's typed", castFollowsWhatsTyped),
         ("moving to another TV", move),
         ("the panel for a TV and for a speaker", panel),
         ("the remote window for a speaker", remoteForASpeaker),
@@ -386,6 +388,48 @@ struct AppTests {
         try await until("the older line") { caster.state == "paused" }
         caster.control(["toggle"])
         try await until("play") { Fake.actions() == ["-t =den cast next", "cast stop", "cast toggle"] }
+    }
+
+    /// Those picked go by their whole names, and all of them as that. A library's film goes to one TV. Re-sync lines them up.
+    @MainActor
+    static func castOnSeveral() async throws {
+        let caster = Caster(store: try await opened())
+        let link = "https://example.com/a.mp4"
+        caster.castable = ["den", "living", "living_2"]
+        caster.castTo = ["living", "den"]
+        caster.playLink(link)
+        try await until("the two picked") { Fake.actions() == ["cast play --to =living,=den --stdin"] }
+        caster.castTo = ["den", "living_2", "living"]
+        caster.playLink(link)
+        try await until("all of them") { Fake.actions().last == "cast play --all --stdin" }
+        caster.libraries = ["films"]
+        caster.source = "films"
+        caster.playLink(link)
+        try await until("one TV") { Fake.actions().last == "cast play --stdin" }
+        caster.source = ""
+        caster.command(["resync"])
+        try await until("re-sync") { Fake.actions().last == "cast resync" }
+        try check(Fake.actions().count == 4, "it ran \(Fake.actions())")
+    }
+
+    /// A YouTube link can go to a TV that takes no video. What's picked follows what's typed.
+    @MainActor
+    static func castFollowsWhatsTyped() async throws {
+        let caster = Caster(store: try await opened())
+        let films = ["den", "living"], youTube = ["den", "living", "roku"]
+        caster.offer(youTube, insteadOf: films)
+        try check(caster.castTo.isEmpty && caster.castable == youTube, "it picked \(caster.castTo)")
+        caster.castTo = ["roku", "den"]
+        caster.offer(films, insteadOf: youTube)
+        try check(caster.castTo == ["den"], "the Roku is still picked: \(caster.castTo)")
+        caster.castTo = films // all of them
+        caster.offer(youTube, insteadOf: films)
+        try check(caster.castTo == youTube, "all TVs are \(caster.castTo)")
+        caster.castTo = ["old", "den"] // the first is gone from the settings: cast says so
+        caster.offer(films, insteadOf: youTube)
+        try check(caster.castTo == ["old", "den"], "it forgot one: \(caster.castTo)")
+        caster.offer(["living"], insteadOf: films) // nothing to pick from any more
+        try check(caster.castTo.isEmpty, "\(caster.castTo) are picked and nothing shows it")
     }
 
     // MARK: the panel and the window
