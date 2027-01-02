@@ -587,6 +587,8 @@ Local music has the same queue, controls and [remembered place](#where-each-vide
 
 The TV is told each song's title, artist and album, from the file's own tags, and where to fetch its cover: the picture in the file, or else one beside it that's called `cover`, `folder` or `front` (`.jpg`, `.jpeg` or `.png`). That's so for converted files too. A file without a title goes by its name, and so does one whose title isn't readable, as in some older Arabic or Russian files. What the TV shows of all this, and whether it goes on to the next track with its screen off, is up to the TV. `rimokon cast status`, the Cast windows, `rimokon web` and your media keys' player show the title and the artist as well. Songs that wait in the queue go by their files' names until they're played. Subtitles are for video only.
 
+**What a real LG did** (an OLED C1, on 2 January 2027). It played MP3, FLAC, WAV, Ogg Vorbis, raw AAC and WMA files. AAC in an M4A wasn't among them. The TV showed its own music player, with the file's name, a note and a time bar. Rimokon sends the title, the artist, the album and the cover since then, and nobody has looked at those on a real TV yet. After about two minutes the TV's screen saver covered the player. The music went on under it, and so did the queue. It was quiet for 9 to 11 seconds between two songs. Other TVs and Google Cast devices have only been tried with simulators.
+
 ### Cast only the sound
 
 ```sh
