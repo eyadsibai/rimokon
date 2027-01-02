@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,6 +21,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
 // house is what's set up.
@@ -315,7 +317,10 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	for _, p := range ports {
 		replies = append(replies, answered[address{host, p}])
 	}
-	identity := tvIdentity(tv.Value("mac"), replies)
+	// The MAC addresses at which the TV took its key are known as well: it has another on a cable than on Wi-Fi
+	keyFile := pair.Path(kind, name, about.Key)
+	key, _ := pair.Load(keyFile)
+	identity := tvIdentity(tv.Value("mac"), replies, pair.MACs(keyFile, key)...)
 	if is, known := device.Paired(kind, name); known {
 		// A saved key says nothing about whether the TV still accepts it.
 		// Pairing to a possibly reassigned address could affect another TV.
@@ -379,7 +384,7 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	}
 	switch identity {
 	case sameMAC:
-		r.add(group, OK, "answers", host+" accepts a TCP connection; neighbour MAC matches the saved one", "")
+		r.add(group, OK, "answers", host+" accepts a TCP connection; neighbour MAC matches one saved for it", "")
 	default:
 		r.add(group, OK, "answers", host+" accepts a TCP connection; device identity not checked", "")
 	}
@@ -431,9 +436,9 @@ const (
 	otherMAC
 )
 
-// tvIdentity compares only MACs actually observed for connected ports. The
-// neighbour cache is evidence about the address, not proof of a TV identity.
-func tvIdentity(saved string, replies []portReply) identityEvidence {
+// tvIdentity compares only MACs actually observed for connected ports, with the saved one and the others
+// known (config.NormMAC). The neighbour cache is evidence about the address, not proof of a TV identity.
+func tvIdentity(saved string, replies []portReply, others ...string) identityEvidence {
 	known := config.NormMAC(saved)
 	if known == "" {
 		return noIdentity
@@ -441,7 +446,7 @@ func tvIdentity(saved string, replies []portReply) identityEvidence {
 	result := noIdentity
 	for _, reply := range replies {
 		if observed := config.NormMAC(reply.mac); reply.open && observed != "" {
-			if known != observed {
+			if known != observed && !slices.Contains(others, observed) {
 				return otherMAC
 			}
 			result = sameMAC
