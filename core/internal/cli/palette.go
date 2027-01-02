@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -72,7 +73,12 @@ func (b *beam) palette(ctx context.Context, args []string) int {
 			b.wantTV, b.windowKind = row.Name, scheduleDevice(settings, row.plan.Root).Value("kind")
 			return b.openWindow(ctx, "remote", nil)
 		}
-		if err := runPalettePlan(ctx, settings, row.plan); err != nil {
+		err := runPalettePlan(ctx, settings, row.plan)
+		var stop gotSignal
+		switch {
+		case errors.As(err, &stop): // nothing is wrong with the TV then
+			return b.stoppedBy(stop.sig)
+		case err != nil:
 			return b.die("couldn't run that action; check the selected devices and try again")
 		}
 		return 0

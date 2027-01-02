@@ -459,7 +459,10 @@ func (s *session) PacesKeys() {}
 // press sends one key, at least keyGap after the one before.
 func (s *session) press(ctx context.Context, code string) error {
 	return s.policyKey(ctx, code, false, func() error {
-		_, err := s.sendKey(ctx, "Click", code)
+		c, err := s.sendKey(ctx, "Click", code)
+		if err == nil && keypress.IsPress(ctx) && errors.Is(c.link.Arrived(ctx), keypress.ErrLost) && isNew(ctx) {
+			err = errClosed
+		}
 		if errors.Is(err, errClosed) { // the TV hung up just now, and has nothing of this key
 			s.drop()
 			_, err = s.sendKey(ctx, "Click", code)
@@ -468,6 +471,13 @@ func (s *session) press(ctx context.Context, code string) error {
 	})
 }
 
+// isNew says whether ctx's press was made so lately that it can go once more. One that a lost network held up isn't.
+func isNew(ctx context.Context) bool {
+	made, ok := keypress.Made(ctx)
+	return ok && time.Since(made) < keypress.Wait
+}
+
+// sendKey is errClosed when the TV had hung up before the key went.
 func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, error) {
 	c, err := s.open(ctx)
 	if err != nil {
@@ -503,6 +513,9 @@ func (s *session) sendKey(ctx context.Context, cmd, code string) (*channel, erro
 		s.lastMade, _ = keypress.Made(ctx)
 		return err
 	})
+	if sent == nil && errors.Is(err, keypress.ErrLost) {
+		err = errClosed
+	}
 	return sent, err
 }
 

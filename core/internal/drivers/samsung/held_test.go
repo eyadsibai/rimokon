@@ -56,3 +56,32 @@ func TestAHeldKeyDoesntGoOn(t *testing.T) {
 		})
 	}
 }
+
+// The TV hung up, and the connection's reader knows it a moment before anybody else does: a key pressed just then goes
+// over a new connection. It was written to the old one before, and nobody was told that it was lost.
+func TestAKeyAsTheTVHangsUp(t *testing.T) {
+	t.Setenv("BEAM_TEST_KEY_WAIT", "60")
+	tv := newFakeTV(t)
+	s := &session{d: tv.driver(), mode: device.PairIfNeeded}
+	defer s.Close()
+	p := keypress.New(func(what string) { t.Errorf("it was said of %s", what) })
+	var first *channel
+	for _, k := range []device.Key{"HOME", "UP"} {
+		press := p.At(string(k), time.Now())
+		if err := s.Key(press.In(t.Context()), k); err != nil {
+			t.Fatal(err)
+		}
+		press.Done()
+		if s.ch == first {
+			t.Errorf("%s went over the connection that had ended", k)
+		}
+		first = s.ch
+		first.link.End()
+	}
+	s.Close()
+	tv.mu.Lock()
+	defer tv.mu.Unlock()
+	if !slices.Equal(tv.keys, []string{"KEY_HOME", "KEY_UP"}) {
+		t.Errorf("the TV got %q", tv.keys)
+	}
+}

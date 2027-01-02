@@ -100,10 +100,12 @@ func TestPaletteOpensASavedShow(t *testing.T) {
 func TestPaletteOpensAShowOnTheTVItNames(t *testing.T) {
 	h := newTwoTVs(t)
 	h.appendConfig(showFilm)
-	row := pickRow(t, paletteRows(t, h.Home), "show", "old_film", "bedroom")
-	h.Run("rimokon", "palette", "--run", row.ID).Want(0, "", "")
-	if here, there := h.state().Launches, stateOf(t, h.sim2).Launches; len(here) != 0 || len(there) != 1 || there[0].ID != "netflix" {
-		t.Errorf("living %+v, bedroom %+v", here, there)
+	rows := paletteRows(t, h.Home)
+	for i, room := range []string{"bedroom", "living"} {
+		h.Run("rimokon", "palette", "--run", pickRow(t, rows, "show", "old_film", room).ID).Want(0, "", "")
+		if here, there := h.state().Launches, stateOf(t, h.sim2).Launches; len(there) != 1 || there[0].ID != "netflix" || len(here) != i {
+			t.Errorf("after the %s: living %+v, bedroom %+v", room, here, there)
+		}
 	}
 }
 

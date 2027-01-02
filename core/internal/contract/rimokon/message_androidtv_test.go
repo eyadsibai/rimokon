@@ -87,7 +87,7 @@ func TestMessageOnAnAndroidTVBringsBackItsApp(t *testing.T) {
 			h, cast, tv := androidMessageHome(t)
 			messageRenderer(t, h)
 			cast.Set(map[string]any{"hold_load_reply": true})
-			p := h.Start("message", "--for", "10m", "Dinner")
+			p := h.Start("message", "--for", "1m", "Dinner")
 			castComesUp(t, h, p, cast, tv)
 			want, code := []string{"market://launch?id=com.google.android.youtube.tv"}, 0
 			switch meanwhile {
@@ -116,7 +116,7 @@ func TestMessageLeavesAnAndroidTVOff(t *testing.T) {
 	h, cast, tv := androidMessageHome(t)
 	messageRenderer(t, h)
 	cast.Set(map[string]any{"hold_load_reply": true, "no_cec": true})
-	p := h.Start("message", "--for", "10m", "Dinner")
+	p := h.Start("message", "--for", "1m", "Dinner")
 	castComesUp(t, h, p, cast, tv)
 	tv.Set(map[string]any{"power": "standby"})
 	h.Beam("message", "--clear").Want(0, "", "")

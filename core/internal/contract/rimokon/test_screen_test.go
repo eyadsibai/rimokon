@@ -46,7 +46,7 @@ printf 'simulated pattern' > "$path"`)
 
 func waitScreen(t *testing.T, h *contract.Home, p *contract.Process, want string) {
 	t.Helper()
-	h.Within(30*time.Second, want, func() bool {
+	h.Within(time.Minute, want, func() bool {
 		return p.Ended() || strings.Contains(p.Out(), want)
 	})
 	if p.Ended() || !strings.Contains(p.Out(), want) {

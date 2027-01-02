@@ -144,10 +144,15 @@ func Parse(paste, kind string) (Title, error) {
 // onlyLink is the one link in a paste. Of two, nobody knows which was meant.
 func onlyLink(paste string) (string, error) {
 	paste = strings.TrimSpace(paste) // a paste often brings one along
-	if len(paste) > 4096 || strings.ContainsFunc(paste, unicode.IsControl) {
+	if len(paste) > 4096 || strings.ContainsFunc(paste, func(r rune) bool { return r != '\t' && unicode.IsControl(r) }) {
 		return "", invalid
 	}
-	links := slices.DeleteFunc(strings.Fields(paste), func(word string) bool { return !strings.Contains(word, "://") })
+	var links []string
+	for _, word := range strings.FieldsFunc(paste, func(r rune) bool { return unicode.IsSpace(r) || strings.ContainsRune("<>\"`", r) }) {
+		if link := linkIn(word); link != "" && !slices.Contains(links, link) {
+			links = append(links, link)
+		}
+	}
 	switch len(links) {
 	case 0:
 		return "", ErrNoLink
@@ -155,6 +160,25 @@ func onlyLink(paste string) (string, error) {
 		return links[0], nil
 	}
 	return "", exitcode.Wrong("paste one link, not several")
+}
+
+// linkIn is the link in a word, or "": without the words, brackets, full stop, emoji and unseen marks that
+// touch it in a message. One that was cut short to show it stays wrong: its number would be another title's.
+func linkIn(word string) string {
+	before, _, ok := strings.Cut(word, "://")
+	if !ok {
+		return ""
+	}
+	if strings.HasSuffix(before, "https") {
+		word = word[len(before)-len("https"):]
+	}
+	link := strings.TrimRightFunc(word, func(r rune) bool { // a title's address ends in a letter, a digit or one of these
+		return r > unicode.MaxASCII || !unicode.IsLetter(r) && !unicode.IsDigit(r) && !strings.ContainsRune("-_/", r)
+	})
+	if after := word[len(link):]; strings.Contains(after, "…") || strings.Contains(after, "..") {
+		return word
+	}
+	return link
 }
 
 // page splits a link into its host, its path and its query. With no parts, it isn't a link to take.
