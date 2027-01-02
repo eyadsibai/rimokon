@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 )
@@ -148,6 +149,13 @@ func Said(host string) string {
 		return (*hosts)[host]
 	}
 	return ""
+}
+
+// Unselected is env without this invocation's host: for a service that stays, and goes by the settings.
+func Unselected(env []string) []string {
+	return slices.DeleteFunc(env, func(kv string) bool {
+		return strings.HasPrefix(kv, Selected+"=") || strings.HasPrefix(kv, Local+"=")
+	})
 }
 
 // Marked says whether the owner says that host is on a remote route.
