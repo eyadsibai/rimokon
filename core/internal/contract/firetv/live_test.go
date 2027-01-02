@@ -110,7 +110,8 @@ func TestPipeSaysWhatChanges(t *testing.T) {
 		p := h.pipe()
 		h.set(map[string]any{"app": "com.netflix.ninja", "playing": map[string]any{"package": "com.netflix.ninja", "title": "A Film", "state": 2, "position": 100, "jump": 10}})
 		film := func(at int) string {
-			return fmt.Sprintf(`{"playing": {"app": "Netflix", "package": "com.netflix.ninja", "id": "", "title": "A Film", "channel": "", "state": "paused", "position": %d, "duration": 0}}`+"\n", at)
+			return fmt.Sprintf(`{"playing": {"app": "Netflix", "package": "com.netflix.ninja", "id": "", "title": "A Film", "channel": "", "state": "paused", "position": %d, "duration": 0, `+
+				`"actions": ["play", "pause", "stop", "prev", "next"]}}`+"\n", at)
 		}
 		p.says(`{"app": "com.netflix.ninja", "grid": ""}` + "\n" + film(100))
 		p.Write("seek 130\n")
