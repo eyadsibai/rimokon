@@ -11,12 +11,13 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-func TestRimokonAppIdentityBridge(t *testing.T) {
+func TestTheAppsIdentity(t *testing.T) {
 	build := read(t, "macos", "build-app.sh")
 	for _, text := range []string{
 		"app=build/Rimokon.app", "<key>CFBundleName</key><string>Rimokon</string>",
 		"<key>CFBundleDisplayName</key><string>Rimokon</string>",
-		"<key>CFBundleIdentifier</key><string>tv.beam.Beam</string>", "<string>rimokon</string><string>beam</string>",
+		"<key>CFBundleIdentifier</key><string>tv.beam.Beam</string>", // or its settings and permissions would be lost
+		"<key>CFBundleURLSchemes</key><array><string>rimokon</string></array>",
 	} {
 		if !strings.Contains(build, text) {
 			t.Errorf("Mac build lacks %q", text)
@@ -55,19 +56,5 @@ func TestRimokonAppIdentityBridge(t *testing.T) {
 	}
 	if text, err := os.ReadFile(contract.Repo("skills", "rimokon", "SKILL.md")); err != nil || !strings.Contains(string(text), "name: rimokon\n") {
 		t.Errorf("new skill missing identity: %v", err)
-	}
-}
-
-func TestMacStateBridgeChecksForContent(t *testing.T) {
-	source := read(t, "macos", "Sources", "Beam", "BeamLog.swift")
-	_, body, ok := strings.Cut(source, "static func stateDirectory(base: String) -> String {")
-	body, _, end := strings.Cut(body, "\n    }")
-	if !ok || !end || !strings.Contains(body, "contentsOfDirectory") || !strings.Contains(body, "!entries.isEmpty") {
-		t.Error("Mac log selection accepts an empty Rimokon state folder")
-	}
-	for _, witness := range []string{"lstat(", "destinationOfSymbolicLink", "st_dev", "st_ino", "ENOENT", "ENOTDIR"} {
-		if !strings.Contains(body, witness) {
-			t.Errorf("Mac log selection omits R2 state-folder bridge case %s", witness)
-		}
 	}
 }

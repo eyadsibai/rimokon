@@ -50,7 +50,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleURLTypes</key>
   <array><dict>
     <key>CFBundleURLName</key><string>tv.beam.Beam</string>
-    <key>CFBundleURLSchemes</key><array><string>rimokon</string><string>beam</string></array>
+    <key>CFBundleURLSchemes</key><array><string>rimokon</string></array>
   </dict></array>
   <key>NSAppleEventsUsageDescription</key><string>Rimokon opens Terminal to run setup.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Rimokon finds and controls the TVs and speakers on your network.</string>
