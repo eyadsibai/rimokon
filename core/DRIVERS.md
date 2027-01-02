@@ -113,7 +113,7 @@ Keep a session **lazy** when connecting can show a prompt on the TV. `Status`, v
 
 ## 3. The words
 
-What went wrong is said as `rimokon: <sentence>`, whatever the kind, or as `rimokon: bedroom: <sentence>` when several TVs are set up. `cli` adds what stands before the sentence. A driver with a pipe of its own writes that itself, with `naming.Front(called, "pipe", command)`: `called` is `Called` in its `device.Config`, the name or nothing. The exit code is the same for every kind too (`internal/shared/exitcode`): 0 done, 1 tried and failed, 2 a mistake in the command, or something that kind of TV can't do at all.
+What went wrong is said as `rimokon: <sentence>`, whatever the kind, or as `rimokon: bedroom: <sentence>` when several TVs are set up. `cli` adds what stands before the sentence. A driver with a pipe of its own writes that itself, with `naming.Front(called, "pipe", command)`: `called` is `Called` in its `device.Config`, the name or nothing. `TestMessagesBeginInOneForm` in `internal/ci` checks the form. The exit code is the same for every kind too (`internal/shared/exitcode`): 0 done, 1 tried and failed, 2 a mistake in the command, or something that kind of TV can't do at all.
 
 What a kind can't do is refused before anything is asked of the TV: `rimokon: the desk (cec) can't open apps`. `abilities` in `internal/cli/can.go` reads that from `device.Kind`, so leave out there what your TVs can't do, and write no check of your own.
 
