@@ -74,7 +74,8 @@ func TestRendererIDWhereAnAnswerSays(t *testing.T) {
 	}
 	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("another device was asked") }))
 	defer other.Close()
-	for _, elsewhere := range []string{other.URL + "/dmr.xml", "file:///dmr.xml", r.second + "/nothing.xml", "nonsense"} {
+	another := strings.Replace(other.URL, "127.0.0.1", "localhost", 1) // by a name: a Mac has no second address for it
+	for _, elsewhere := range []string{another + "/dmr.xml", "file:///dmr.xml", r.second + "/nothing.xml", "nonsense"} {
 		if id, said := r.id(t, elsewhere); id != "" || said {
 			t.Errorf("%s: %q, %v", elsewhere, id, said)
 		}

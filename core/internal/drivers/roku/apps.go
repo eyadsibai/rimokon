@@ -59,8 +59,9 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 			return a, nil
 		}
 	}
-	if known := apps.Find(q); known != nil { // the channel can have another name: Disney+ is "Disney Plus"
-		if i := slices.IndexFunc(list, func(a device.App) bool { return a.ID == known.Roku }); i >= 0 {
+	known := apps.Find(q)
+	if known != nil {
+		if i := slices.IndexFunc(list, func(a device.App) bool { return channelOf(known, a) }); i >= 0 {
 			return list[i], nil
 		}
 	}
@@ -81,10 +82,19 @@ func (s *session) Resolve(ctx context.Context, words []string) (device.App, erro
 	if len(prefixes) > 1 {
 		return device.App{}, device.Errorf(device.ErrCantDo, "several Roku apps match; give the full name or ID")
 	}
-	if known := apps.Find(q); known != nil {
+	if known != nil && known.Roku != "" {
 		return device.App{}, doesntHave(known.Label)
 	}
 	return device.App{}, device.Errorf(device.ErrCantDo, "no app matching the requested name or ID; see: rimokon tv apps")
+}
+
+// channelOf says whether the Roku's channel a is this app. It can have another name there: Disney+ is
+// "Disney Plus". An app whose channel ID isn't known goes by its own other names.
+func channelOf(known *apps.App, a device.App) bool {
+	if known.Roku != "" {
+		return a.ID == known.Roku
+	}
+	return slices.ContainsFunc(known.Names(), func(name string) bool { return apps.Norm(name) == apps.Norm(a.Name) })
 }
 
 func doesntHave(app string) error {

@@ -67,8 +67,8 @@ func (s *session) settleStatus(ctx context.Context) {
 	switch {
 	case st.App != "" && silent > 0:
 		os.Remove(note)
-	case oweApp(st) && wait > 0 && time.Since(began) >= wait && ctx.Err() == nil && s.gone() == nil:
-		// one that can't be written only costs the next status its wait
+	case oweApp(st) && wait > 0 && time.Since(began) >= wait: // (one that's cut short says nothing about the TV)
+		// a note that can't be written only costs the next status its wait
 		config.WritePrivate(note, []byte(strconv.Itoa(silent+1)))
 	}
 }

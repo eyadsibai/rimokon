@@ -193,9 +193,8 @@ func TestAPressGetsTheAdapterThatARemoteKeeps(t *testing.T) {
 func TestAKeyOfTheTerminalThatHangsNeverComes(t *testing.T) {
 	h := hanging(t, "tx")
 	tm := h.remote()
-	tm.Type(up)
+	tm.Type(up + up + up) // at once: one pressed later could still be in time for the next cec-client, and hang that
 	h.stuck()
-	tm.Type(up + up)
 	h.neverLate()
 	tm.WaitFor(notSent)
 	h.types(tm, "+", len(h.sent())+1)

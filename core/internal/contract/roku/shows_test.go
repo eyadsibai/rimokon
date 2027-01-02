@@ -34,7 +34,7 @@ func TestShowWithoutAKindDoesNotGuessOnRoku(t *testing.T) {
 	h := newTV(t)
 	h.set(map[string]any{"apps": []map[string]string{{"id": "12", "name": "Netflix"}}})
 	h.Input("https://www.netflix.com/title/814111000001\n").Run("rimokon", "shows", "add", "film").Want(0, "saved film\n", "")
-	h.Run("rimokon", "show", "film").Want(0, "Opening Netflix. Choose the title there. If it's a movie, series or episode, save it again with --kind movie, series or episode, and Rimokon asks this TV for it.\n", "")
+	h.Run("rimokon", "show", "film").Want(0, "Opening Netflix. Choose the title there. If it's a movie, series or episode, remove the button and save it again with --kind movie, series or episode, and Rimokon asks this TV for it.\n", "")
 	if sent := h.sim.State().Launches; len(sent) != 1 || sent[0].ID != "12" || len(sent[0].Params) != 0 {
 		t.Fatalf("guessing the title type: %v", sent)
 	}
@@ -114,9 +114,27 @@ func TestAppFindsAServiceWhateverRokuCallsItsChannel(t *testing.T) {
 	if got := strings.Join(ids, " "); got != "291097 291097 13 291097" {
 		t.Errorf("channels %q", got)
 	}
+	// Another channel's name can begin with the same word
+	h.set(map[string]any{"apps": []map[string]string{{"id": "4343", "name": "Plex Radio"}, {"id": "13535", "name": "Plex - Free Movies & TV"}}})
+	h.Run("rimokon", "app", "Plex").Want(0, "launched Plex - Free Movies & TV\n", "")
 	// Without it on the Roku, nothing else opens
 	h.set(map[string]any{"apps": []map[string]string{{"id": "4242", "name": "Plus Disney"}}})
-	if r := h.Run("rimokon", "app", "Disney+"); r.Code == 0 || len(h.sim.State().Launches) != 4 {
+	if r := h.Run("rimokon", "app", "Disney+"); r.Code == 0 || len(h.sim.State().Launches) != 5 {
 		t.Errorf("exit %d, %q; %v", r.Code, r.Out, h.sim.State().Launches)
+	}
+}
+
+// Rimokon knows no channel ID of these. It goes by their other names, and doesn't say that the Roku lacks one
+// when it only didn't find the name.
+func TestAppFindsAChannelWithoutAKnownIDByItsOtherNames(t *testing.T) {
+	h := newTV(t)
+	h.set(map[string]any{"apps": []map[string]string{{"id": "61322", "name": "Max"}, {"id": "31440", "name": "Paramount+"}, {"id": "4242", "name": "shahid"}}})
+	for words, says := range map[string]string{"HBO Max": "Max", "paramount plus": "Paramount+", "MBC Shahid": "shahid"} {
+		h.Run("rimokon", "app", words).Want(0, "launched "+says+"\n", "")
+	}
+	opened := len(h.sim.State().Launches)
+	h.Run("rimokon", "app", "OSN").Want(1, "", "rimokon: no app matching the requested name or ID; see: rimokon tv apps\n")
+	if opened != 3 || len(h.sim.State().Launches) != opened {
+		t.Errorf("sent %v", h.sim.State().Launches)
 	}
 }

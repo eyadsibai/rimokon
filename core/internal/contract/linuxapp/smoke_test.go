@@ -229,6 +229,9 @@ func newSmoke(t *testing.T) *smoke {
 		"BEAM_NO_DISCOVERY=1", "OMARCHY_PATH=" + filepath.Join(home, "no-omarchy"), "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(home, "run/bus"), "NO_COLOR=1"}
 	s.screen(1080)
+	if fonts := os.Getenv("FONTCONFIG_FILE"); fonts != "" { // other fonts than this computer's: CI has DejaVu alone
+		s.env = append(s.env, "FONTCONFIG_FILE="+fonts)
+	}
 	t.Cleanup(s.stop)
 	return s
 }

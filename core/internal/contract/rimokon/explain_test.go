@@ -432,7 +432,7 @@ func TestExplainRefusesWithTheCommandsExitCode(t *testing.T) {
 		for _, words := range [][]string{{"notify", "hi"}, {"app", "netflix"}, {"apps"}, {"apps", "--all"}, {"input", "1"}, {"key", "up"},
 			{"type", "hi"}, {"gridtype", "hi"}, {"shot"}, {"peek"}, {"open", "https://example.org"}, {"youtube", "dQw4w9WgXcQ"},
 			{"close", "netflix"}, {"devmode", "status"}, {"remote"}, {"pair"}, {"play"}, {"ff"}, {"off"},
-			{"tv", "notify", "hi"}, {"tv", "app", "netflix"}, {"tv", "apps"}, {"tv", "dance"}, {"tv", "screen", "off"}, {"nothing_like_it"}} {
+			{"tv", "notify", "hi"}, {"tv", "app", "netflix"}, {"tv", "apps"}, {"tv", "dance"}, {"tv", "screen", "off"}, {"nothing_like_it"}, {"voice"}, {"tv", "voice"}} {
 			args := append([]string{"-t", kind}, words...)
 			plan := h.Beam(append([]string{"explain"}, args...)...)
 			if plan.Code == 0 { // the command would ask the TV

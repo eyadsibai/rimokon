@@ -41,7 +41,7 @@ var actingHelpForms = map[string][]string{
 		"volume up", "mute", "unmute", "play", "pause", "stop", "ff", "rew", "input 2",
 		"apps --json", "app netflix", "close netflix", "foreground", "open https://example.com",
 		"youtube aaaaaaaaaaa", "ytsearch --on-tv rain", "notify hello", "shot", "peek", "key UP",
-		"type hello", "gridtype hello", "remote", "pipe", "pair", "devmode renew",
+		"type hello", "gridtype hello", "remote", "pipe", "voice", "pair", "devmode renew",
 		"devmode set token", "host", "find", "adb status", "adb setup", "adb pair",
 		"adb connect", "adb off", "moonlight host app",
 		"cast movie.mp4", "cast stop", "playing", "seek 20", "hdmi", "next", "prev",
@@ -97,7 +97,7 @@ func helpFixture(t *testing.T, tvConfig string) *contract.Home {
 	h.ConfigTOML(tvConfig)
 	h.ForbidTools("adb", "cec-client", "sonos", "ffmpeg", "ffprobe", "yt-dlp", "mpv",
 		"sudo", "ufw", "hyprctl", "qs", "omarchy-shell", "ssh", "qrencode", "systemctl",
-		"omarchy", "yay", "paru", "pacman", "brew", "nix")
+		"omarchy", "yay", "paru", "pacman", "brew", "nix", "pw-record", "arecord")
 	return h
 }
 
