@@ -20,7 +20,7 @@ type Casting struct{ handle string }
 const whatever = "whatever"
 
 // forTheCall is the State of what a call leaves alone: it may be the call's own sound, or what's shown to
-// the others.
+// the others; or it's on a TV away from home, where somebody else watches.
 const forTheCall = "left alone"
 
 // How long the service may take to say what it casts, to begin with a pause, and to be done with it: a TV
@@ -86,7 +86,7 @@ func castSummary(st *status) *py.Object {
 	switch {
 	case !starting && !underway(st):
 		return out
-	case text(st.State.Get("kind")) == computerSound:
+	case text(st.State.Get("kind")) == computerSound, remoteReceiver(st.TV, st.Host):
 		return out.Set("playing", forTheCall)
 	case starting:
 		return out.Set("playing", "starting")
