@@ -6,6 +6,7 @@
 package term
 
 import (
+	"context"
 	"io"
 	"os"
 	"sync"
@@ -97,5 +98,30 @@ func (p *pollReader) Read(b []byte) (int, error) {
 			return 0, io.EOF
 		}
 		return n, nil
+	}
+}
+
+// ReadLine reads just through the newline. A child process may ask the next
+// question on the same terminal. A partial final line comes back with io.EOF.
+func ReadLine(ctx context.Context, input *os.File) (string, error) {
+	in, release := Interruptible(input)
+	defer context.AfterFunc(ctx, release)()
+	defer release()
+	var line []byte
+	for c := []byte{0}; ; {
+		n, err := in.Read(c)
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		if err != nil {
+			return string(line), err
+		}
+		if n == 0 {
+			return string(line), io.EOF
+		}
+		if c[0] == '\n' {
+			return string(line), nil
+		}
+		line = append(line, c[0])
 	}
 }
