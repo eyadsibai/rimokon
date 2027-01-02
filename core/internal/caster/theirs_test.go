@@ -297,7 +297,8 @@ func TestTheQueueLeavesAnothersVideoOnADLNATVAlone(t *testing.T) {
 			k, r := onDLNA(t, c.starting, "a.mp4")
 			was := r.stops()
 			c.end(k)
-			if st := r.sim.State(); st.State != "STOPPED" || r.stops() != was+1 {
+			// (a stop that comes before the TV has answered Play is sent once more after it: unlessOver)
+			if st := r.sim.State(); st.State != "STOPPED" || r.stops() == was {
 				t.Errorf("ours stays on: %s, %q", st.State, st.Actions)
 			}
 		})
