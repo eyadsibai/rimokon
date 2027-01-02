@@ -200,7 +200,8 @@ func TestWhatATVInItsOwnAppSays(t *testing.T) {
 	w.says("lg", inApp)
 }
 
-// What a TV in its own app says ends its part in the broadcast, and the broadcast once it was the last.
+// What a TV in its own app says ends its part in the broadcast, and the broadcast once it was the last. With another app
+// in front, it doesn't count that YouTube's last word is that it plays, or that it's paused.
 func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 	const otherVideo = "M7lc1UVf-VE"
 	near := 9*time.Minute + 40*time.Second
@@ -214,6 +215,8 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 		"off, and silent":         {func(r *room) { r.power, r.deep, r.quiet = "Active Standby", true, true }, 0, "stopped " + appOff},
 		"another app":             {func(r *room) { r.app, r.video = "netflix", nil }, 0, "stopped " + appBehind},
 		"another app, says Roku":  {func(r *room) { r.app, r.dumb = "12", true }, appLeft, "stopped " + appBehind},
+		"Netflix over ours":       {func(r *room) { r.app = "netflix" }, appLeft, "stopped " + appBehind},
+		"Netflix, ours paused":    {func(r *room) { r.app = "netflix"; r.shows(ourVideo, "paused", time.Minute) }, appLeft, "stopped " + appBehind},
 		"another video":           {func(r *room) { r.shows(otherVideo, "playing", 0) }, 0, "stopped " + appOther},
 		"stopped":                 {func(r *room) { r.video = nil }, 0, "stopped " + appStopped},
 		"played out":              {func(r *room) { r.shows(ourVideo, "playing", near) }, 30 * time.Second, "finished "},
@@ -232,7 +235,9 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 			w.put(func() { c.does(r) })
 			if c.later > 0 {
 				w.asked(r)
-				w.states("lg playing")
+				if state := text(w.row("lg").Get("state")); ended(state) {
+					t.Errorf("it's %s already", state)
+				}
 				w.pass(c.later)
 				if strings.HasPrefix(c.ends, "finished") {
 					w.put(func() {
@@ -292,6 +297,38 @@ func TestWhatDoesntEndATVInItsOwnApp(t *testing.T) {
 			if state := text(w.row("lg").Get("state")); ended(state) || w.message("lg") != c.says {
 				t.Errorf("it's %s, and says %q", state, w.message("lg"))
 			}
+		})
+	}
+}
+
+// A paused video may have a screen saver in front of it, for as long as it likes. An app that Rimokon knows is there
+// instead of it, and so is an HDMI input: nobody goes on with the video then.
+func TestAnotherAppOverAPausedVideo(t *testing.T) {
+	for _, c := range []struct{ kind, youtube, other string }{
+		{"lg", "youtube.leanback.v4", "netflix"},
+		{"lg", "youtube.leanback.v4", "com.webos.app.hdmi1"},
+		{"androidtv", "com.google.android.youtube.tv", "com.netflix.ninja"},
+		{"roku", "837", "12"},
+	} {
+		t.Run(c.kind+" "+c.other, func(t *testing.T) {
+			w, to := newWall(t, "den "+c.kind)
+			r := w.rooms("den")["den"]
+			r.app, r.dumb = c.youtube, true
+			w.do("play", to, aYouTubeLink)
+			w.says("den", inAppBlind)
+			w.asked(r)
+			w.do("pause", nil)
+			w.states("den paused")
+			w.put(func() { r.app = "org.example.saver" })
+			w.asked(r)
+			w.pass(time.Hour)
+			w.asked(r)
+			w.states("den paused")
+			w.put(func() { r.app = c.other })
+			w.says("den", appBehind)
+			w.states("den paused")
+			w.pass(appLeft)
+			w.states("den stopped")
 		})
 	}
 }
