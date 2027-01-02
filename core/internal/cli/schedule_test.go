@@ -710,7 +710,7 @@ func TestScheduledOffRecordsCleanupFailureSeparately(t *testing.T) {
 	}
 	// The timer record is inaccessible: old Cancel silently treated a read
 	// failure as no timer. The delivery itself can still succeed.
-	path := filepath.Join(home, "run", "beam-sleep", "living.json")
+	path := filepath.Join(home, "run", "rimokon-sleep", "living.json")
 	if err := os.Rename(path, path+".saved"); err != nil {
 		t.Fatal(err)
 	}

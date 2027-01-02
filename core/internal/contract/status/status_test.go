@@ -30,7 +30,7 @@ const (
 	scenes  = "config/beam/scenes"
 	learned = "state/beam/learned"
 	log     = "state/beam/beam.log"
-	sleeps  = "run/beam-sleep"
+	sleeps  = "run/rimokon-sleep"
 )
 
 // others are TVs and speakers besides living, that nothing answers at.

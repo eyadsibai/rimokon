@@ -89,6 +89,10 @@ func maySet() error {
 	return nil
 }
 
+// sleepName is the folder's, and what the units' names begin with. (Until v0.13.0 it was beam-sleep: a timer from
+// before the update finds no record, and turns nothing off.)
+const sleepName = "rimokon-sleep"
+
 // passed is what the timer's beam needs of the environment to run as the one that set it:
 // systemd's user manager has its own, without ~/.local/bin on PATH or the XDG folders a user
 // may have moved.
@@ -180,15 +184,15 @@ func folder(create bool) (string, error) {
 	if !create {
 		d := os.Getenv("XDG_RUNTIME_DIR")
 		if d == "" && goruntime.GOOS != "darwin" { // a Mac's own temp folder takes working out
-			d = fmt.Sprintf("/tmp/beam-sleep-%d", os.Getuid())
+			d = fmt.Sprintf("/tmp/%s-%d", sleepName, os.Getuid())
 		}
 		if d != "" {
-			if _, err := os.Lstat(filepath.Join(d, "beam-sleep")); errors.Is(err, os.ErrNotExist) {
+			if _, err := os.Lstat(filepath.Join(d, sleepName)); errors.Is(err, os.ErrNotExist) {
 				return "", nil
 			}
 		}
 	}
-	return runtime.Dir("beam-sleep")
+	return runtime.Dir(sleepName)
 }
 
 // held is the folder with its lock held: one change at a time, as set, cancel and a timer going
@@ -286,7 +290,7 @@ func alive(dir string, r *record) bool {
 	return errors.Is(syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB), syscall.EWOULDBLOCK)
 }
 
-var unitName = lazy.Pattern(`^beam-sleep-[a-z0-9_]+-[0-9a-f]+$`)
+var unitName = lazy.Pattern(`^` + sleepName + `-[a-z0-9_]+-[0-9a-f]+$`)
 
 func systemctl(args ...string) bool {
 	return quietly("systemctl", append([]string{"--user"}, args...)...) == nil
@@ -340,7 +344,7 @@ func (h held) start(r *record) error {
 // startSystemd starts a transient timer in the user's systemd: its unit's name, or "" when
 // there's no systemd to ask (or it said no).
 func (h held) startSystemd(r *record) string {
-	unit := "beam-sleep-" + r.TV + "-" + r.Token
+	unit := sleepName + "-" + r.TV + "-" + r.Token
 	args := []string{"--user", "--quiet", "--collect", "--unit=" + unit,
 		"--description=rimokon: turn " + r.TV + " off",
 		"--on-calendar=" + at(r.At).UTC().Format("2006-01-02 15:04:05") + " UTC",

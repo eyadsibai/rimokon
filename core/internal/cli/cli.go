@@ -209,7 +209,7 @@ func (b *beam) run(ctx context.Context, args []string) int {
 	if !ok {
 		return 2
 	}
-	if b.left = config.LeftBehind(); b.left == nil && (len(words) == 0 || words[0] != sleeptimer.Hidden) { // (v0.13.0's units have the old names)
+	if b.left = config.LeftBehind(); b.left == nil {
 		b.left = config.OldVariables()
 	} else if slices.Equal(words, []string{"cast", "quit"}) { // settings move asks for it while a film is on
 		return b.runCast(ctx, "", "quit")

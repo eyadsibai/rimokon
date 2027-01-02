@@ -215,7 +215,7 @@ func TestForgetStopsTheTimer(t *testing.T) {
 	if code, out, errs := run("forget", "living"); code != 0 || out != "forgot living\n" || errs != "" {
 		t.Error(code, out, errs)
 	}
-	left, _ := filepath.Glob(filepath.Join(home, "run", "beam-sleep", "*.json"))
+	left, _ := filepath.Glob(filepath.Join(home, "run", "rimokon-sleep", "*.json"))
 	if len(left) != 1 || filepath.Base(left[0]) != "living_room.json" {
 		t.Error(left)
 	}

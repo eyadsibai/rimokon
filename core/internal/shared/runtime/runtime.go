@@ -147,7 +147,7 @@ func tempDir(writable func(dir string) bool) string {
 
 // canWrite makes a file in dir, as Python does to be sure, and removes it.
 func canWrite(dir string) bool {
-	f, err := os.CreateTemp(dir, ".beam-probe-")
+	f, err := os.CreateTemp(dir, ".rimokon-probe-")
 	if err != nil {
 		return false
 	}

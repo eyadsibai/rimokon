@@ -162,7 +162,7 @@ func TestSceneSleepTimerForms(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
 	h.Stub("systemd-run", "exit 0")
 	h.Stub("systemctl", "exit 0")
-	record := h.Path("run/beam-sleep/living.json")
+	record := h.Path("run/rimokon-sleep/living.json")
 	for i, set := range []string{"off --in 5", "off --in=5", "tv off --in 5"} {
 		cancel := []string{"off --cancel", "tv off --cancel", "tv off --cancel"}[i]
 		scene(t, h, "later", set+"\n")

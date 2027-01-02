@@ -1075,6 +1075,22 @@ func TestUnitsByTheirOldNames(t *testing.T) {
 	}
 }
 
+func TestSleepTimersOfBefore(t *testing.T) {
+	l := newLab(t, "")
+	units := os.Getenv("XDG_RUNTIME_DIR") + "/systemd/transient/"
+	const old = "beam-sleep-den-0a1b2c.timer"
+	l.write(units+"rimokon-sleep-den-0a1b2c.timer", "")
+	if c := l.check("old names", old); c != (Check{}) {
+		t.Errorf("none there: %+v", c)
+	}
+	l.write(units+old, "")
+	want := Check{"old names", Warn, old, "the sleep timer was set before the update, and won't turn the TV off",
+		"systemctl --user stop " + old + "; set it again: rimokon tv off --in 45m"}
+	if c := l.check("old names", old); c != want {
+		t.Errorf("%+v, want %+v", c, want)
+	}
+}
+
 // On a Mac the weekly renewal is a launch agent, and only its old name runs a command that's gone.
 func TestTheLaunchAgentByItsOldName(t *testing.T) {
 	l := newLab(t, "")

@@ -54,6 +54,20 @@ func (d *Doctor) checkOwnUnits(r *Report) {
 	}
 }
 
+// checkOldTimers is about sleep timers set before the update. What one runs finds no record of it (sleeptimer).
+func checkOldTimers(r *Report) {
+	run := os.Getenv("XDG_RUNTIME_DIR")
+	if run == "" {
+		return
+	}
+	found, _ := filepath.Glob(filepath.Join(escapeGlob(run), "systemd", "transient", "beam-sleep-*.timer"))
+	for _, unit := range found {
+		name := filepath.Base(unit)
+		r.add(oldNames, Warn, name, "the sleep timer was set before the update, and won't turn the TV off",
+			"systemctl --user stop "+name+"; set it again: rimokon tv off --in 45m")
+	}
+}
+
 // checkAgent is checkOwnUnits for a Mac, where the weekly renewal is a launch agent that the person put there.
 func checkAgent(r *Report) {
 	const old, now = "tv.beam.devmode-renew", "io.github.eyadsibai.rimokon.devmode-renew"

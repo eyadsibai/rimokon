@@ -94,7 +94,7 @@ func launchWindow(ctx context.Context, dir, window string, args []string, device
 	// Two callers that found no app must not both start it. The lock is in a private
 	// runtime folder and its file is close-on-exec. A toggle waiting for a new app
 	// opens its requested window rather than closing the one just started.
-	if path, err := beamruntime.Dir("beam-app"); err == nil {
+	if path, err := beamruntime.Dir("rimokon-app"); err == nil {
 		unlock, err := beamruntime.LockContext(ctx, filepath.Join(path, "open.lock"), 20*time.Second)
 		if err == nil {
 			defer unlock()

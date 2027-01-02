@@ -101,7 +101,7 @@ func (b *beam) runCast(ctx context.Context, input string, args ...string) int {
 		cmd.Stderr = last.W
 	}
 	var report string
-	if file, err := os.CreateTemp("", "beam-cast-*.err"); err == nil {
+	if file, err := os.CreateTemp("", "rimokon-cast-*.err"); err == nil {
 		report = file.Name()
 		file.Close()
 		defer os.Remove(report)

@@ -160,6 +160,7 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkOldUnits(r)
 		checkOldMenu(r)
 		d.checkOwnUnits(r)
+		checkOldTimers(r)
 		checkWidget(r)
 	} else {
 		checkAgent(r)

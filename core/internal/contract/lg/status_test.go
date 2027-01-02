@@ -192,7 +192,7 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
 // on its pidfile (here the test holds it). It's the record's path.
 func (h *home) timer(tv string, secs float64) string {
 	h.t.Helper()
-	dir := h.Path("run/beam-sleep")
+	dir := h.Path("run/rimokon-sleep")
 	must(h.t, os.MkdirAll(dir, 0o700))
 	sleep, err := exec.LookPath("sleep")
 	must(h.t, err)

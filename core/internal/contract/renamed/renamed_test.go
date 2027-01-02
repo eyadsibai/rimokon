@@ -507,11 +507,7 @@ func TestOldVariables(t *testing.T) {
 	}
 	h.With("LGTV_HOST=127.0.0.3", "BEAM_NO_PAIRING=1").Run("rimokon", "off").Want(2, "",
 		"rimokon: the variables BEAM_NO_PAIRING, LGTV_HOST are called RIMOKON_NO_PAIRING, RIMOKON_LG_HOST now; set those instead\n")
-	// One of another program's, and one of a unit's that v0.13.0 made
-	h.With("BEAM_RUNNER=direct").Run("rimokon", "tv", "host").Want(0, "127.0.0.2\n", "")
-	if r := old.Run("rimokon", "--sleep-timer", "fire", "living", "none"); strings.Contains(r.Err, "BEAM_TV") {
-		t.Errorf("a timer: %+v", r)
-	}
+	h.With("BEAM_RUNNER=direct").Run("rimokon", "tv", "host").Want(0, "127.0.0.2\n", "") // another program's
 }
 
 // ---------- doctor ----------

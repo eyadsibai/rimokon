@@ -80,7 +80,7 @@ func (s *Speaker) address() string {
 }
 
 func (s *Speaker) lock(ctx context.Context) (func(), error) {
-	dir, err := runtime.Dir("beam-denon")
+	dir, err := runtime.Dir("rimokon-denon")
 	if err != nil {
 		return nil, err
 	}

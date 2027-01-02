@@ -93,7 +93,7 @@ func (h *home) runs(of string) []string {
 	return strings.FieldsFunc(string(data), func(r rune) bool { return r == '\n' })
 }
 
-func (h *home) dir() string { return filepath.Join(h.root, "run", "beam-sleep") }
+func (h *home) dir() string { return filepath.Join(h.root, "run", "rimokon-sleep") }
 
 func (h *home) record(tv string) *record { return read(h.dir(), tv) }
 
@@ -198,7 +198,7 @@ func TestOnlyTheCurrentTimersToken(t *testing.T) {
 			t.Error(token, code)
 		}
 	}
-	for _, tv := range []string{"", "nosuch", "../beam-sleep/living", "Living"} {
+	for _, tv := range []string{"", "nosuch", "../rimokon-sleep/living", "Living"} {
 		h.fire(tv, second.Token)
 	}
 	if got := h.runs("beam"); len(got) != 0 || h.record("living") == nil || !same(held{h.dir()}, second) {
@@ -478,7 +478,7 @@ func TestNoRecordNoTimer(t *testing.T) {
 	if _, err := Set(context.Background(), "living", lgTV, 60, h.beam); err == nil {
 		t.Error("no error")
 	}
-	if got := h.runs("systemctl"); len(got) != 1 || !strings.HasPrefix(got[0], "--user stop beam-sleep-living-") {
+	if got := h.runs("systemctl"); len(got) != 1 || !strings.HasPrefix(got[0], "--user stop rimokon-sleep-living-") {
 		t.Error(got)
 	}
 }

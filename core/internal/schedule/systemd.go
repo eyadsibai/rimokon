@@ -109,7 +109,7 @@ func (s Systemd) serviceUnit() (string, error) {
 // environment settings, address overrides, tokens, or secret arguments.
 func workerVars() ([][2]string, error) {
 	var vars [][2]string
-	for _, kv := range [][2]string{{"HOME", os.Getenv("HOME")}, {"XDG_CONFIG_HOME", filepath.Dir(config.ConfigDir())}, {"XDG_STATE_HOME", filepath.Dir(config.StateDir())}, {"XDG_RUNTIME_DIR", os.Getenv("XDG_RUNTIME_DIR")}, {"PATH", os.Getenv("PATH")}, {"BEAM_NO_DISCOVERY", "1"}} {
+	for _, kv := range [][2]string{{"HOME", os.Getenv("HOME")}, {"XDG_CONFIG_HOME", filepath.Dir(config.ConfigDir())}, {"XDG_STATE_HOME", filepath.Dir(config.StateDir())}, {"XDG_RUNTIME_DIR", os.Getenv("XDG_RUNTIME_DIR")}, {"PATH", os.Getenv("PATH")}, {"RIMOKON_NO_DISCOVERY", "1"}} {
 		if kv[1] == "" {
 			continue
 		}
@@ -189,7 +189,7 @@ func workerFolders(service string) (folders [2]string, ok bool) {
 		case "XDG_STATE_HOME":
 			folders[1] = setting
 		case "HOME", "XDG_RUNTIME_DIR", "PATH":
-		case "BEAM_NO_DISCOVERY":
+		case "RIMOKON_NO_DISCOVERY":
 			if setting != "1" {
 				return folders, false
 			}
@@ -197,7 +197,7 @@ func workerFolders(service string) (folders [2]string, ok bool) {
 			return folders, false
 		}
 	}
-	return folders, folders[0] != "" && folders[1] != "" && seen["BEAM_NO_DISCOVERY"]
+	return folders, folders[0] != "" && folders[1] != "" && seen["RIMOKON_NO_DISCOVERY"]
 }
 
 func safeUnit(path string) error {

@@ -48,7 +48,7 @@ func TestSystemdRecurringTimer(t *testing.T) {
 			t.Errorf("missing %q in timer", want)
 		}
 	}
-	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "beam %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME=", "BEAM_NO_DISCOVERY=1"} {
+	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "beam %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME=", "RIMOKON_NO_DISCOVERY=1"} {
 		if !strings.Contains(string(service), want) {
 			t.Errorf("missing %q in service", want)
 		}
@@ -357,7 +357,7 @@ func TestWorkerFoldersRefusesAmbiguousEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	pathLine := "Environment=" + pathWord + "\n"
-	const noDiscovery = "Environment=\"BEAM_NO_DISCOVERY=1\"\n"
+	const noDiscovery = "Environment=\"RIMOKON_NO_DISCOVERY=1\"\n"
 	for _, tc := range []struct {
 		name, unit string
 	}{
@@ -368,7 +368,7 @@ func TestWorkerFoldersRefusesAmbiguousEnvironment(t *testing.T) {
 		{"duplicate config", base + "Environment=\"XDG_CONFIG_HOME=/other\"\n"},
 		{"duplicate path", base + "Environment=\"PATH=/other\"\n"},
 		{"unknown variable", base + "Environment=\"UNKNOWN=/other\"\n"},
-		{"discovery enabled", strings.Replace(base, noDiscovery, "Environment=\"BEAM_NO_DISCOVERY=0\"\n", 1)},
+		{"discovery enabled", strings.Replace(base, noDiscovery, "Environment=\"RIMOKON_NO_DISCOVERY=0\"\n", 1)},
 		{"discovery omitted", strings.Replace(base, noDiscovery, "", 1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
