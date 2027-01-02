@@ -637,26 +637,38 @@ func TestAccountTakesTooLong(t *testing.T) {
 	}
 }
 
-// A TV whose connection for it hangs, while YouTube on it works: the video doesn't wait for that for long.
+// A TV whose connection for it hangs, or whose screenshots do, while YouTube on it works: the video doesn't wait for
+// that for long.
 func TestAccountOnATVThatHangs(t *testing.T) {
-	tv, d := askingTV(t, "2", object{"accounts": 3})
-	setSim(t, tv, object{"youtube_accounts": nil})
-	old := askOpens
-	askOpens = 500 * time.Millisecond
-	defer func() { askOpens = old }()
-	l, err := net.Listen("tcp", net.JoinHostPort(tv.Host(), "0"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, silent := wstest.Handler(t, nil, nil) // it takes the connection, and answers nothing on it
-	srv := httptest.Server{Listener: l, Config: &http.Server{Handler: silent}}
-	srv.StartTLS()
-	defer srv.Close()
-	_, d.port, _ = net.SplitHostPort(l.Addr().String())
-	began := time.Now()
-	said, err := played(t, tv, d)
-	if took := time.Since(began); err != nil || said != nil || took > 3*time.Second {
-		t.Errorf("got %v after %v, said %q", err, took, said)
+	opens, look := askOpens, lookMost
+	askOpens, lookMost = 500*time.Millisecond, 500*time.Millisecond
+	defer func() { askOpens, lookMost = opens, look }()
+	for what, hangs := range map[string]func(*testing.T, *lgsim.Sim, *Driver){
+		"its connection": func(t *testing.T, tv *lgsim.Sim, d *Driver) {
+			l, err := net.Listen("tcp", net.JoinHostPort(tv.Host(), "0"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, silent := wstest.Handler(t, nil, nil) // it takes the connection, and answers nothing on it
+			srv := &httptest.Server{Listener: l, Config: &http.Server{Handler: silent}}
+			srv.StartTLS()
+			t.Cleanup(srv.Close)
+			_, d.port, _ = net.SplitHostPort(l.Addr().String())
+		},
+		"a screenshot": func(t *testing.T, tv *lgsim.Sim, _ *Driver) {
+			setSim(t, tv, object{"unanswered": []string{"ssap://tv/executeOneShot"}})
+		},
+	} {
+		t.Run(what, func(t *testing.T) {
+			tv, d := askingTV(t, "2", object{"accounts": 3})
+			setSim(t, tv, object{"youtube_accounts": nil})
+			hangs(t, tv, d)
+			began := time.Now()
+			said, err := played(t, tv, d)
+			if took := time.Since(began); err != nil || said != nil || took > 3*time.Second {
+				t.Errorf("got %v after %v, said %q", err, took, said)
+			}
+		})
 	}
 }
 
