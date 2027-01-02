@@ -32,7 +32,7 @@ func TestKeysSayWhatTheyDid(t *testing.T) {
 		{"what takes a while", nil, playing, "togglePower", []string{"shown: -i 󰔂 -m Turning the TV off… · den"}},
 		{"a scene", nil, playing, "scene:movie", []string{"shown: -i 󰔂 -m Scene: movie… · den"}},
 		{"the display", nil, playing, "mirrorScreen", []string{"shown: -i 󰔂 -m Mirroring to the TV… · den"}},
-		{"one that says no level", nil, cable, "volumeUp volumeDown", []string{"shown: -i 󰝝 -m den", "shown: -i 󰝞 -m den"}},
+		{"one that says no level", nil, cable, "volumeUp volumeDown toggleMute", []string{"shown: -i 󰝝 -m den", "shown: -i 󰝞 -m den", "shown: -i volume-muted -m den"}},
 		{"a speaker", map[string]string{"-kitchen": onlyKitchen}, onlyKitchen, "volumeUp", []string{"shown: -i 󰓃 -m 30 · kitchen"}},
 		{"nothing plays", nil, home(denOn, denOnly, noSpeaker), "playPause", []string{"shown: -i 󰝛 -m Nothing is playing · den"}},
 		{"in Arabic", map[string]string{"-language": "ar"}, playing, "volumeUp toggleMute", []string{"shown: -i 󰔂 -m \u200f\u206817\u2069 · \u2068den\u2069", "shown: -i volume-muted -m \u200f\u2068مكتوم\u2069 · \u2068den\u2069"}},

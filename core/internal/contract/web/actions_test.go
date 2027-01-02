@@ -77,6 +77,7 @@ func TestTheCommandsWithoutAPipe(t *testing.T) {
 	}{
 		{"key", object{"key": "ok"}, "beam tv key ENTER", ""},
 		{"key", object{"key": "back"}, "beam tv key BACK", ""},
+		{"key", object{"key": "mute"}, "beam tv key MUTE", ""},
 		{"type", object{"text": "s3cret ", "enter": true}, "beam tv type --enter --stdin", "s3cret \n"},
 		{"type", object{"text": "-x"}, "beam tv type --stdin", "-x\n"},
 	} {

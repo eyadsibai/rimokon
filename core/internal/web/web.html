@@ -1005,7 +1005,9 @@ $("sleep-cancel").addEventListener("click", () => { $("sleep").hidden = true; ac
 $("mute").addEventListener("click", () => {
   const tv = (state && state.tv) || {}, sonos = (state && state.speaker) || {};
   const muted = state?.contextual?.route === "speaker" || sonos.host && sonos.reachable ? sonos.muted : tv.muted;
-  setVolume({ mute: !muted });
+  // A TV that never says its level (HDMI-CEC, a Roku) doesn't say either whether it's muted. Its own key goes both ways
+  if (!muted && !sonos.host && tv.can_level === false && tv.volume == null) press("mute");
+  else setVolume({ mute: !muted });
 });
 
 // A pasted link plays: a YouTube video in the TV's YouTube app, any other link cast.
