@@ -316,7 +316,7 @@ func knownWords(usages [][]string, words []string) int {
 			}
 		}
 		// Where it has, a name is one that the pages have: any slip could be a name
-		name := len(open) > 0 && (!others || slices.Contains(exampleHomes, word))
+		name := len(open) > 0 && (!others || slices.Contains(exampleNames, word))
 		if len(same) == 0 && plainWord.MatchString(word) && !name {
 			return i
 		}
@@ -330,15 +330,15 @@ func knownWords(usages [][]string, words []string) int {
 	return len(words)
 }
 
-// exampleHomes are the names of TVs and scenes that the pages' examples have.
-var exampleHomes = []string{"bedroom", "movie"}
+// exampleNames are the names that the pages' examples have: a TV, a scene and a folder.
+var exampleNames = []string{"bedroom", "movie", "photos"}
 
 // exampleProblem says why an example wouldn't work: "" if it would.
 func exampleProblem(words []string) string {
 	if len(words) == 0 {
 		return ""
 	}
-	if placeholder.MatchString(words[0]) || slices.Contains(exampleHomes, words[0]) {
+	if placeholder.MatchString(words[0]) || slices.Contains(exampleNames, words[0]) {
 		if len(words) > 1 && strings.HasPrefix(words[1], "-") {
 			return "" // rimokon ... --window: any command
 		}
@@ -469,7 +469,7 @@ func TestExamplesThatWouldNotWork(t *testing.T) {
 	for _, example := range []string{"bedroom off", "off --in 45m", "movie", "-s avr vol -35.5dB", "cast movie.mkv", "cast ~/Music/album",
 		"type -- --help", "version | --version  installed Rimokon version", "tv seek 42:00", "web --port=8080", "... --window",
 		"activity movie --plan", "activity forget 3f2a", "present bedroom talk.pdf", "present living,den ~/album", "present 12", "shows add family",
-		"youtube search cats and dogs", "youtube dQw4w9WgXcQ", "speaker mode night", "schedule add weekdays 23:00 --zone Europe/London off", "tv input box",
+		"youtube search cats and dogs", "youtube dQw4w9WgXcQ", "sound-mode night_sound", "schedule add weekdays 23:00 --zone Europe/London off", "tv input box",
 		"link none", "setup 192.0.2.20", "help cast", "agents install claude codex", "cast add a.mkv b.mkv", "-t den screen audio local", "shot - | wl-copy", "-t =den status --json | jq '.tv | {app, app_name}'"} {
 		if problem := exampleProblem(exampleWords(example)); problem != "" {
 			t.Errorf("rimokon %s: %s", example, problem)

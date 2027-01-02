@@ -193,9 +193,9 @@ func TestTheRemotesKeysDoWhatItSaysOfThem(t *testing.T) {
 		{name: "a TV over its cable", ready: `{"ready":true,"info":false}`, title: "remote.help.title",
 			status: strings.Replace(fakeStatus, `"backend":"lg","reachable":true,"on":true,"volume":12,`, `"backend":"cec","reachable":true,"on":true,"can_cast":false,"can_type":false,"can_level":false,"can_youtube":false,`, 1),
 			keys: slices.Concat(keys, []key{
-				{on: "+", says: "remote.help.volume", deed: deed{runs: "vol up"}, unnamed: true},
-				{on: "−", says: "remote.help.volume", deed: deed{runs: "vol down"}, unnamed: true},
-				{on: "m", says: "remote.help.mute", deed: deed{runs: "mute"}},
+				{on: "+", says: "remote.help.volume", deed: deed{sends: "key VOLUMEUP"}, unnamed: true},
+				{on: "−", says: "remote.help.volume", deed: deed{sends: "key VOLUMEDOWN"}, unnamed: true},
+				{on: "m", says: "remote.help.mute", deed: deed{sends: "key MUTE"}},
 			}, []key{power}), nothing: "i / t c [ ] Tab"},
 		{name: "a speaker", status: speakerStatus("kitchen", "PLAYING", false, "kitchen"), env: "BEAM_TV=", title: "remote.help.title", keys: []key{
 			{on: "Space", says: "remote.help.playPause", deed: deed{runs: `\w+ pause`}, unnamed: true},

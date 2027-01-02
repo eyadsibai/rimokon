@@ -142,6 +142,9 @@ const pipeReady = `{"ready":true,"pad":"pointer"}`
 // pipeSays has the TV's pipe say this when it's ready.
 func (s *person) pipeSays(ready string) { s.t.Helper(); s.beamIs(pipeReady, ready) }
 
+// pipeReads begins what the pipe does with each line that it's sent.
+const pipeReads = "while IFS= read -r line; do\n"
+
 // pipeFails has every pipe to the TV end at once, and say why.
 func (s *person) pipeFails(why string) {
 	s.t.Helper()

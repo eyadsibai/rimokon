@@ -38,7 +38,7 @@ case "$*" in
 esac
 case "$*" in
   "status --json"`)
-	s.beamIs(`while IFS= read -r line; do printf`, `while IFS= read -r line; do [ "$line" != "mark lost" ] || fails "beam tv pipe"; printf`)
+	s.beamIs(pipeReads, pipeReads+`[ "$line" != "mark lost" ] || fails "beam tv pipe"`+"\n")
 	s.write("bin/cast", `#!/bin/sh
 . "$HOME/fails.sh"
 [ "$1" != thumbs ] || exit 0
@@ -160,7 +160,7 @@ func TestWhatTheTVRefusesIsSaidInFull(t *testing.T) {
 	const why = "volume limit is 25 right now, and the volume is 20; one press can turn it up by 7, which won't fit; the volume limit works only with equal, constant steps"
 	en := appWords(t, "en")
 	s := newPerson(t, onKind(t, "cec"))
-	s.beamIs(`while IFS= read -r line; do printf`, `while IFS= read -r line; do [ "$line" != "key VOLUMEUP" ] || echo "rimokon pipe: key: `+why+`" >&2; printf`)
+	s.beamIs(pipeReads, pipeReads+`[ "$line" != "key VOLUMEUP" ] || echo "rimokon pipe: key: `+why+`" >&2`+"\n")
 	s.opens()
 	tips := s.tips()
 	louder := slices.IndexFunc(tips, func(c control) bool { return c.Words == en["remote.key.volumeUp"] })
