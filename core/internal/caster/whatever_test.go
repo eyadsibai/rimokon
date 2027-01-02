@@ -164,6 +164,20 @@ func TestACallLeavesItsOwnSoundAndAPresentationAlone(t *testing.T) {
 	}
 }
 
+// A presentation that was killed leaves its socket behind, and nobody presents any more.
+func TestACallAfterAPresentationThatWasKilled(t *testing.T) {
+	h := castHere(t, &pretend{state: "playing", srcs: []string{"/a.mkv"}, tv: "den", host: "127.0.0.1"})
+	l, err := net.Listen("unix", presentationSocket(h.run))
+	if err != nil {
+		t.Fatal(err)
+	}
+	l.(*net.UnixListener).SetUnlinkOnClose(false)
+	l.Close()
+	if now := castNow(t, &Casting{}); now == nil || now.State != "playing" {
+		t.Errorf("a film is cast, and it says %+v", now)
+	}
+}
+
 // sounding plays what this computer does.
 type sounding struct{ pretend }
 

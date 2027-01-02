@@ -8,6 +8,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -36,7 +37,7 @@ func callsHandle(st *status) string { return st.handle + "." + strconv.Itoa(st.t
 // started again, and only until somebody has it pause, go on or seek. The State is starting until it plays.
 func (c *Casting) Now(ctx context.Context) (*device.Playing, error) {
 	c.handle = ""
-	if dir, err := runtime.Find("cast"); err == nil && dir != "" && presenting(dir) {
+	if dir, err := runtime.Find("cast"); err == nil && dir != "" && presents(ctx, dir) {
 		return &device.Playing{App: "cast", State: forTheCall, Position: -1}, nil
 	}
 	said, err := controlWithin(ctx, watchCast, py.NewObject().Set(whatever, true), castSays, castSays)
@@ -52,6 +53,15 @@ func (c *Casting) Now(ctx context.Context) (*device.Playing, error) {
 	}
 	c.handle = text(said.Get("handle"))
 	return &device.Playing{App: "cast", ID: c.handle, State: state, Position: -1}, nil
+}
+
+// presents says whether a presentation is on. One that was killed leaves its socket, and nobody answers there.
+func presents(ctx context.Context, dir string) bool {
+	c, err := (netdial.Dialer{Timeout: castSays}).DialContext(ctx, "unix", presentationSocket(dir))
+	if err == nil {
+		c.Close()
+	}
+	return err == nil
 }
 
 // Tell pauses what Now said last, or has it go on, if it's still that.
