@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"image/jpeg"
 	"os"
 	"path/filepath"
@@ -36,6 +37,7 @@ func TestAskedOnFakeDevices(t *testing.T) {
 	f := setupFakeLoading(t, "living", askedLoad)
 	before := f.tv.State()
 	f.tv.VideosEnd()
+	f.tv.BehindAnApp(lg.Behind{State: "STOPPED"})
 	shots := filepath.Join(t.TempDir(), "shots")
 	values := genericIntentEnv(f.tv.Host(), f.intent.artifact)
 	values["RIMOKON_E2E_SCREENSHOT"], values["RIMOKON_E2E_SHOTS"] = "1", shots
@@ -58,6 +60,8 @@ func TestAskedOnFakeDevices(t *testing.T) {
 	includes(t, diag.String(), "http://HOST:8765/file/<16 characters>/one.mp4")
 	includes(t, diag.String(), "http://HOST:8765/stream/<16 characters>/")
 	includes(t, diag.String(), "#824, 4, a queue that goes on: CASE: the second video played by itself")
+	includes(t, diag.String(), "#824, 5, another app: CASE: the other app stayed on the screen after cast quit")
+	includes(t, diag.String(), "#824, 6, another sender: CASE: the other sender's video went on after cast quit")
 	if said := out.String() + diag.String(); strings.Contains(said, f.tv.Host()) || strings.Contains(said, "127.") || ourToken.MatchString(said) {
 		t.Error("the output has an address, or the 16 characters of one")
 	}
@@ -72,7 +76,7 @@ func TestAskedOnFakeDevices(t *testing.T) {
 		check(t, pngFile(filepath.Join(shots, entry.Name())))
 	}
 	slices.Sort(names)
-	same(t, names, []string{"message-ar.png", "message-en.png", "message-over-a-film.png", "pdf-1.png", "pdf-2.png", "photo-1.png", "photo-2.png", "photo-3.png"})
+	same(t, names, []string{"message-ar.png", "message-en.png", "message-over-a-film.png", "pdf-1.png", "pdf-2.png", "photo-1.png", "photo-2.png", "photo-3.png", "whose-app-after.png", "whose-app.png"})
 	same(t, f.tv.BarShots(), 0) // on each, the player's bar was gone
 	f.verify(t, before)
 }
@@ -101,6 +105,12 @@ func TestAskedFindsAFault(t *testing.T) {
 		}
 	}
 	atOnce := func(act func(*lg.Sim)) func(*lg.Sim, *runner) { return func(tv *lg.Sim, _ *runner) { act(tv) } }
+	oneWhose := slices.Clone(askedJourneys) // whose_video asks just its first question here
+	for i, j := range oneWhose {
+		if j.name == "whose_video" {
+			oneWhose[i] = questions(j.name, func(*runner) {}, whoseQuestions[0])
+		}
+	}
 	for _, c := range []struct {
 		name, journey string
 		load          lg.Load
@@ -123,7 +133,7 @@ func TestAskedFindsAFault(t *testing.T) {
 			beforeJourneys = func(r *runner) { c.plant(f.tv, r) }
 			t.Cleanup(func() { beforeJourneys = nil })
 			var out, diag bytes.Buffer
-			err := runJourneys(context.Background(), askedIntent(t, f, "^"+c.journey+"$"), f.sources, f.parent, &out, &diag, askedJourneys)
+			err := runJourneys(context.Background(), askedIntent(t, f, "^"+c.journey+"$"), f.sources, f.parent, &out, &diag, oneWhose)
 			if err == nil || !strings.Contains(err.Error(), c.want) {
 				t.Fatalf("got %v, want %q\n%s", err, c.want, diag.String())
 			}
@@ -145,7 +155,7 @@ func TestAskedWhoseVideoOfATVThatDoesntSay(t *testing.T) {
 	f.tv.VideosEnd()
 	f.tv.Names(func(string) string { return "" })
 	var out, diag bytes.Buffer
-	err := runJourneys(context.Background(), askedIntent(t, f, "^whose_video$"), f.sources, f.parent, &out, &diag, askedJourneys)
+	err := runJourneys(context.Background(), askedIntent(t, f, "."), f.sources, f.parent, &out, &diag, []journey{questions("whose", func(*runner) {}, whoseQuestions[0], whoseQuestions[2])})
 	t.Log(err, diag.String())
 	check(t, err)
 	includes(t, diag.String(), "#824, 1, a file as it is: CASE: an empty address: ")
@@ -257,9 +267,11 @@ func TestAskedCommandsNeedTheJourneysNamed(t *testing.T) {
 			t.Errorf("allowed %q", args)
 		}
 	}
+	guide, err := os.ReadFile("../../../../docs/testing-on-a-real-tv.md")
+	check(t, err)
 	for _, j := range askedJourneys {
-		if aboutSeconds[j.name] == 0 {
-			t.Errorf("nothing says how long %s takes", j.name)
+		if row := fmt.Sprintf("\n| `%s` | %d | ", j.name, aboutSeconds[j.name]); aboutSeconds[j.name] == 0 || !strings.Contains(string(guide), row) {
+			t.Errorf("the guide has no row that begins with %q", row)
 		}
 		var skip skipped
 		if err := j.run(context.Background(), &runner{}, &bytes.Buffer{}); !errors.As(err, &skip) {
