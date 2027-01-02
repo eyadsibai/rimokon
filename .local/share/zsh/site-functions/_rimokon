@@ -487,7 +487,7 @@ _rimokon_main() {
     else
       local -a scenes
       local d=${$(_rimokon_config):h}/scenes
-      scenes=($d/*(N.:t))
+      scenes=($d/*(N-.:t))  # files, and links to files
       _rimokon_commands rimokon
       _describe -t commands 'rimokon command' cmds
       (( $#scenes )) && _describe -t scenes scene scenes
@@ -509,7 +509,7 @@ _rimokon_main() {
       if (( CURRENT == 3 )); then
         local -a activities
         local d=${$(_rimokon_config):h}/scenes
-        activities=($d/*(N.:t))
+        activities=($d/*(N-.:t))
         _values 'activity' status stop forget $activities
       elif [[ ${words[3]} == stop ]]; then
         _values 'leave the room as it is' --keep

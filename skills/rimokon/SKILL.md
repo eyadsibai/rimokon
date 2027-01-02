@@ -176,7 +176,7 @@ For Home Assistant, show the user `rimokon mqtt --help`. Let them write their ow
 
 ## Good to know
 
-- For questions about the planned panel, Remote or Cast, see the [v0.12 design reference](https://github.com/eyadsibai/rimokon/blob/main/docs/design/remote-controls.md). The examples use simulated devices. Check the installed version before describing available controls.
+- For why the panel, Remote and Cast are as they are, see the [design of the remotes](https://github.com/eyadsibai/rimokon/blob/main/docs/design/remote-controls.md). Its examples use simulated devices, and its Windows tray is only a preview. Check the installed version before describing available controls.
 - `rimokon tv on` needs Wake-on-LAN for LG and Samsung (CEC switched on in the TV's settings, for an HDMI-CEC TV). If the TV doesn't wake, it may be fully off or on another network; `rimokon wait-tv` tells you when it answers.
 - DLNA casting remembers a verified player description in private state and checks its identity again on each connection. A known player can answer directly if the firewall drops search replies. First discovery still needs a reply. A different device ID must be confirmed through a fresh search at the configured address.
 - Casting serves the file from this machine on `cast.dlna_port` (8765 by default). For a configured network TV, if ufw is running and this is 0, `rimokon doctor` asks for a fixed port. Once the port is fixed, use `rimokon firewall` if the TV cannot reach it (ask first). For speakers it is `rimokon firewall --speakers kitchen,bath`: a cast that fails because they never fetched the sound names that command.

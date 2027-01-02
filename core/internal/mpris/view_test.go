@@ -65,7 +65,7 @@ func TestApps(t *testing.T) {
 			t.Errorf("%q isn't a media app", id)
 		}
 	}
-	for _, id := range []string{"com.webos.app.home", "com.webos.app.hdmi1", "com.limelight.webos",
+	for _, id := range []string{"com.webos.app.home", "com.webos.app.hdmi1", "com.limelight.webos", "com.webos.app.btspeakerapp",
 		"com.webos.app.externalinput.av1", "com.google.android.tvlauncher", "com.sony.dtv.HDMI3"} {
 		if isMediaApp(id) {
 			t.Errorf("%q is a media app", id)

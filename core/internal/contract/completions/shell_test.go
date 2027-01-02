@@ -65,13 +65,16 @@ type shellHome struct {
 func newShellHome(t *testing.T) *shellHome {
 	t.Helper()
 	h := contract.New(t)
-	for _, dir := range []string{"config/rimokon/scenes", "state/rimokon", "videos", "cwd"} {
+	for _, dir := range []string{"config/rimokon/scenes/evenings", "state/rimokon", "videos", "cwd", "dotfiles"} {
 		must(t, os.MkdirAll(h.Path(dir), 0o700))
 	}
 	h.File("config/rimokon/config.toml", plain, 0o600)
 	h.File("state/rimokon/learned", learned, 0o600)
 	h.File("config/rimokon/scenes/movie night", "tv on\n", 0o600)
 	h.File("config/rimokon/scenes/morning", "tv on\n", 0o600)
+	// A link to a file is a scene too, as Home Manager puts them there. A folder (evenings) isn't
+	h.File("dotfiles/evening", "tv on\n", 0o600)
+	must(t, os.Symlink(h.Path("dotfiles/evening"), h.Path("config/rimokon/scenes/evening")))
 	h.File("videos/movie.mkv", "", 0o600)
 	h.File("videos/status", "", 0o600)
 	subs := helpSets(t, h)
@@ -239,6 +242,8 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	exact(t, "rimokon --tv=of", office, words("office"))
 	noneOf(t, "rimokon tv type -t", c("rimokon tv type -t "), tvs)
 	subset(t, "rimokon mo", c("rimokon mo"), words("morning"))
+	matches(t, c, "rimokon even", "evening")
+	matches(t, c, "rimokon activity even", "evening")
 	matches(t, c, "rimokon speaker ", "power input group join leave")
 	matches(t, c, "rimokon -s arc speaker join ", "arc den")
 	matches(t, c, "rimokon -s arc speaker leave ", "")

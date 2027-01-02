@@ -248,6 +248,6 @@ npm run dev
 
 The commands appear in Raycast, and stay there when you stop `npm run dev` with Ctrl+C.
 
-## Preview the v0.12 controls
+## Try the controls in a browser
 
-The [approved design](design/remote-controls.md) shows the panel and the windows planned for Omarchy, macOS and standalone Linux. The panel on the Omarchy bar follows it already. Try [Previous, Play/Pause and Next](design/remote-controls.md#playback-in-the-panel) from the panel while a TV app is playing. In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch Remote to Bedroom while a film keeps playing in Living room. The [Windows tray preview](design/remote-controls.md#windows-tray-preview) explores the same actions for a future port. All previews use simulated devices. The instructions above describe the current apps.
+The [design of the panel, Remote and Cast](design/remote-controls.md) has examples that run in a browser, for Omarchy, macOS and standalone Linux. Try [Previous, Play/Pause and Next](design/remote-controls.md#playback-in-the-panel) from the panel while a TV app is playing. In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch Remote to Bedroom while a film keeps playing in Living room. The [Windows tray preview](design/remote-controls.md#windows-tray-preview) explores the same actions for a future port. All examples use simulated devices. The instructions above describe the apps as they are now.

@@ -388,7 +388,7 @@ To update: `git pull && ./install.sh`; the caster's background service picks up 
 - **[Installing Rimokon](docs/install.md)**: what it needs, tab completion, and how to update from an older version
 - **[Using Rimokon](docs/using-beam.md)**: several TVs and speakers, scenes, media keys, your phone as a remote, AI agents, every command
 - **[On Linux, Omarchy and a Mac](docs/omarchy-and-mac.md)**: the remote app, the bar widget, keys, languages, the menu-bar app
-- **[The v0.12 remote design](docs/design/remote-controls.md)** previews the planned panel, Remote and Cast with simulated devices, including a [future Windows tray](docs/design/remote-controls.md#windows-tray-preview)
+- **[The design of the remotes](docs/design/remote-controls.md)**: why the panel, Remote and Cast are as they are, with examples to try in a browser, and a preview of a [future Windows tray](docs/design/remote-controls.md#windows-tray-preview)
 - **[The TV as a wireless screen](docs/wireless-screen.md)**: the one-time LG setup
 - **[Configuration and security](docs/configuration.md)**: every setting, and what Rimokon does on your network
 - **[Speed and size](docs/performance.md)**: what we measured, and the commands to repeat it
