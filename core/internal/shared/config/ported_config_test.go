@@ -397,6 +397,7 @@ speaker = "amp"
 		{"", "heos:fe80::1", "", "heos", "fe80::1", "", "", ""},
 		{"", "Denon:192.0.2.7", "", "heos", "192.0.2.7", "", "", ""},
 		{"", "yamaha:receiver", "", "musiccast", "receiver", "", "", ""},
+		{"", "denon-avr:192.0.2.8", "", "denon-avr", "192.0.2.8", "", "", ""}, // a receiver, and no HEOS speaker
 	} {
 		tv, err := ResolveTV(c.tv, s)
 		if err != nil {

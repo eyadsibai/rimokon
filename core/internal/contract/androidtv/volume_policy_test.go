@@ -344,3 +344,11 @@ func TestVolumePolicyAndroidPipeStoppedInAPress(t *testing.T) {
 		t.Errorf("the TV is left at %d, want 30", got)
 	}
 }
+
+// A level that's past 100 is none that a limit can be held against.
+func TestVolumePolicyAndroidPastAHundred(t *testing.T) {
+	h := androidLimit(t)
+	h.sim.Set(to{"max": 150, "volume": 120})
+	h.Beam("vol", "up").Want(1, "", "beam: volume limit is 50 right now; can't safely increase or unmute without a known level\n")
+	h.wantKeys()
+}
