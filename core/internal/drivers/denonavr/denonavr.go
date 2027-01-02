@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -39,7 +40,7 @@ func MatchesMaker(lower string) bool {
 }
 
 func init() {
-	device.RegisterSpeaker("denon-avr", device.SpeakerKind{Label: "AV receiver", New: New, Port: DefaultPort, NativeDB: true, ControlOnly: true,
+	device.RegisterSpeaker("denon-avr", device.SpeakerKind{Label: "AV receiver", Brand: "Denon/Marantz", New: New, Port: DefaultPort, NativeDB: true, ControlOnly: true,
 		Probe: Probe, ProbeName: "Denon/Marantz AV receiver", ProbeMaker: MatchesMaker,
 		ValidInput: ValidInput, ValidMode: ValidMode, ListsModes: true, SaysMode: true, SetsMode: true,
 		Knock: Knock, Search: "urn:schemas-upnp-org:device:MediaRenderer:1"})
@@ -57,8 +58,9 @@ func Knock(ctx context.Context, cfg device.SpeakerConfig) bool {
 }
 
 type Speaker struct {
-	info device.Info
-	port int
+	info  device.Info
+	port  int
+	reply time.Duration // how long one connection or answer may take, by the route to the address set up (pinned)
 }
 
 func New(cfg device.SpeakerConfig) (device.Speaker, error) {
@@ -93,7 +95,7 @@ func (s *Speaker) lock(ctx context.Context) (func(), error) {
 }
 
 var lookupReceiverIPs = netdial.LookupIPAddr
-var dialReceiver = (netdial.Dialer{Timeout: replyTimeout}).DialContext
+var dialReceiver = netdial.Dialer{}.DialContext
 
 func exactAddress(ip netip.Addr) bool {
 	ip = ip.Unmap()
@@ -172,6 +174,7 @@ func (s *Speaker) endpoints(ctx context.Context) ([]netip.Addr, error) {
 func (s *Speaker) pinned(ip netip.Addr) *Speaker {
 	endpoint := *s
 	endpoint.info.Host = ip.Unmap().String()
+	endpoint.reply = max(s.reply, route.Wait(s.info.Host, replyTimeout))
 	return &endpoint
 }
 
@@ -179,7 +182,7 @@ func (s *Speaker) pinned(ip netip.Addr) *Speaker {
 // endpoint locks in a fixed order to avoid concurrent control of either
 // endpoint. Try another address only when the TCP connection itself failed.
 func (s *Speaker) withConn(ctx context.Context, fn func(*connection) error) error {
-	ctx, cancel := context.WithTimeout(ctx, operationTimeout)
+	ctx, cancel := route.WithTimeout(ctx, s.info.Host, operationTimeout)
 	defer cancel()
 	ips, err := s.endpoints(ctx)
 	if err != nil {
@@ -218,12 +221,14 @@ func (s *Speaker) withConn(ctx context.Context, fn func(*connection) error) erro
 // the sole client socket before the final pacing interval and never holds a
 // socket between commands.
 func (s *Speaker) connected(ctx context.Context, fn func(*connection) error) (bool, error) {
-	raw, err := dialReceiver(ctx, "tcp", s.address())
+	dial, cancel := context.WithTimeout(ctx, s.reply)
+	raw, err := dialReceiver(dial, "tcp", s.address())
+	cancel()
 	if err != nil {
 		return false, noAnswer(err)
 	}
 	stop := context.AfterFunc(ctx, func() { raw.Close() })
-	c := &connection{ctx: ctx, raw: raw, reader: bufio.NewReaderSize(raw, 1024)}
+	c := &connection{ctx: ctx, raw: raw, reader: bufio.NewReaderSize(raw, 1024), reply: s.reply}
 	defer func() {
 		stop()
 		raw.Close()
@@ -240,6 +245,7 @@ type connection struct {
 	ctx    context.Context
 	raw    net.Conn
 	reader *bufio.Reader
+	reply  time.Duration
 	next   time.Time
 }
 
@@ -256,9 +262,9 @@ func (c *connection) exchange(command, prefix string, accept func(string) bool) 
 	if err := c.ctx.Err(); err != nil {
 		return "", noAnswer(err)
 	}
-	timeout := replyTimeout
+	timeout := c.reply
 	if !strings.HasSuffix(command, "?") {
-		timeout = writeTimeout
+		timeout = max(timeout, writeTimeout)
 	}
 	deadline := time.Now().Add(timeout)
 	if end, ok := c.ctx.Deadline(); ok && end.Before(deadline) {

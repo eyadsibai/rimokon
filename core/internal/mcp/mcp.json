@@ -149,7 +149,7 @@
     {
       "name": "type_text",
       "title": "Type text",
-      "description": "Type text into the search box open on the TV (LG and Android TV), optionally pressing Enter.",
+      "description": "Type text into the search box open on the TV (LG, Android TV and Roku), optionally pressing Enter. On an LG it reaches only the TV's own keyboard, and the answer warns when that isn't open. For YouTube, use youtube_search and youtube_play.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -264,7 +264,7 @@
     {
       "name": "youtube_play",
       "title": "Play a YouTube video",
-      "description": "Play a YouTube video on the TV, by its 11-character id or its link.",
+      "description": "Play a YouTube video on the TV, by its 11-character id or its link. The TV's YouTube may ask who's watching first. The answer says so; then ask the user to choose an account on the TV, and never press keys to choose one.",
       "inputSchema": {
         "type": "object",
         "properties": {

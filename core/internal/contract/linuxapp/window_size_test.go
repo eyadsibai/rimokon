@@ -4,6 +4,7 @@ package linuxapp
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -238,4 +239,40 @@ func TestTheRemoteKeepsAHeightItWasGiven(t *testing.T) {
 		t.Errorf("back on the TV a window given 1000 went %v: %+v", heights, is)
 	}
 	s.quit()
+}
+
+// Who plays along has its own room, for as long as it's shown. In a window with a given height it's below the
+// other controls, and they stay where they are.
+func TestTheRemoteMakesRoomForTheGroup(t *testing.T) {
+	for _, given := range []bool{false, true} {
+		t.Run(fmt.Sprintf("given %t", given), func(t *testing.T) {
+			t.Parallel()
+			s := newSized(t)
+			s.write("status.json", grouping(t, true, true), 0600)
+			s.write("speaker-kitchen.json", grouping(t, true, true), 0600)
+			s.write("group-kitchen.json", denAlong, 0600)
+			s.start("remote", "BEAM_TV=")
+			s.sees("remote", "the Group button", func(l looked) bool { return slices.Contains(l.Buttons, "Group") })
+			if given {
+				s.call("testGiven", "1000")
+			}
+			before, _ := s.settles("the speaker's size", func(is sized) bool { return given && is.Height == 1000 || !given && is.fits() })
+			s.one("testPress", "remote", "Group")
+			const last = "Also playing along: Bath, Hall"
+			s.sees("remote", "who plays along", func(l looked) bool { return l.text(last) })
+			open, _ := s.settles("room for the group", func(is sized) bool { return given || is.Height > before.Height+50 })
+			l := s.sees("remote", "who plays along", func(l looked) bool { return l.text(last) })
+			if at := l.Places[last]; at.Y+at.Height > open.Height || at.Y < open.Bottom {
+				t.Errorf("the last line is at %+v in a window %v high", at, open.Height)
+			}
+			if open.Top != before.Top || open.Picker != before.Picker {
+				t.Errorf("it moved the picker from %v to %v, and the volume from %v to %v", before.Picker, open.Picker, before.Top, open.Top)
+			}
+			s.one("testPress", "remote", "Group")
+			if is, _ := s.settles("the size before the group", func(is sized) bool { return is.Height == before.Height }); is.Top != before.Top {
+				t.Errorf("closed, the volume is at %v, not %v", is.Top, before.Top)
+			}
+			s.quit()
+		})
+	}
 }

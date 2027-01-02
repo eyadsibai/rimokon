@@ -74,7 +74,7 @@ func (d *Doctor) checkCasting(ctx context.Context, r *Report, h house, answered 
 	}
 	for _, tv := range h.tvs {
 		name, host := tv.Value("name"), tv.Value("host")
-		if host == "" || !device.About(tv.Value("kind")).Casts() { // (no network to let through)
+		if host == "" || !device.About(tv.Value("kind")).Casts() || d.away(tv, answered) { // (no network to let through)
 			continue
 		}
 		title := "firewall lets " + name + " in"

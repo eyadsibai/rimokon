@@ -136,8 +136,9 @@ func TestSecondSonos_JSONSaysWhich(t *testing.T) {
 	h, kitchen := newSecondSonos(t)
 	j := h.status(speaker("kitchen", "sonos", 40, false, "PLAYING"))
 	j.Speaker.Host, j.Sonos.Host = kitchen.Host(), kitchen.Host()
+	j.Speaker.CanGroup, j.Sonos.CanGroup = true, true // with arc
 	// Native tables retain source order. The kitchen was appended last.
-	j.Speakers = append(j.Speakers, speakerEntry{ID: "kitchen", Kind: "sonos", Host: kitchen.Host(), Current: true})
+	j.Speakers = append(j.Speakers, speakerEntry{ID: "kitchen", Kind: "sonos", Name: "Sonos", Host: kitchen.Host(), Current: true})
 	h.ok(jq(t, j), "-s", "kitchen", "status", "--json")
 }
 

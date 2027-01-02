@@ -110,9 +110,27 @@ func at(addr netip.Addr, nets []Network, sourceFor func(netip.Addr) netip.Addr) 
 	return on
 }
 
+// interfaceTo is the interface that this computer's address on the way to addr is on.
+func interfaceTo(addr netip.Addr) (net.Interface, bool) {
+	own := sourceFor(addr)
+	all, err := net.Interfaces()
+	if !own.IsValid() || err != nil {
+		return net.Interface{}, false
+	}
+	for _, i := range all {
+		addrs, _ := i.Addrs()
+		for _, a := range addrs {
+			if p, err := netip.ParsePrefix(a.String()); err == nil && p.Addr() == own {
+				return i, true
+			}
+		}
+	}
+	return net.Interface{}, false
+}
+
 // sourceFor is this computer's address on the way to addr, from its routes: nothing is sent.
 func sourceFor(addr netip.Addr) netip.Addr {
-	c, err := net.Dial("udp4", netip.AddrPortFrom(addr, 9).String())
+	c, err := net.Dial("udp", netip.AddrPortFrom(addr, 9).String())
 	if err != nil {
 		return netip.Addr{}
 	}

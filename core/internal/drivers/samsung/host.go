@@ -2,11 +2,10 @@ package samsung
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 )
@@ -24,14 +23,16 @@ type spot struct {
 
 // They're variables so the tests can stand in for the network.
 var (
-	macOf = func(host string) string { return discover.MACWithin(host, 200*time.Millisecond) }
-	again = discover.SamsungAgain
+	macWithin = discover.MACWithin
+	again     = discover.SamsungAgain
 )
 
 const (
 	knockWait    = 700 * time.Millisecond
 	identityWait = 2 * time.Second // for the TV to say which it is
 )
+
+func macOf(host string) string { return macWithin(host, 200*time.Millisecond) }
 
 // How long an answer to who's there holds, and how long after a search the next may come. A short
 // command searches once at most. A program that stays open asks again, as the address may be another
@@ -45,26 +46,22 @@ var (
 // follow.ErrAnother, unless this one is found elsewhere. One that can't be told, with no MAC address
 // saved, say, is taken for the TV. An address SAMSUNGTV_HOST gives is never left for another.
 func (d *Driver) where(ctx context.Context) (string, error) {
-	h, _, err := d.find(ctx, trusted)
+	h, _, err := d.find(ctx, trusted, false)
 	return h, err
 }
 
-// whereNow is where for what shows the TV's token: who's there is asked each time. What doesn't say has to
-// be the TV as far as the neighbour table knows, once it's connected to (notAStranger).
+// whereNow is where for what shows the TV's token: who's there is asked each time, and has to have a MAC
+// address that's known for the TV (mayShow). That's asked again on the connection that would carry the token,
+// as a look beforehand misses what answers only then.
 func (d *Driver) whereNow(ctx context.Context) (h string, saysNothing bool, err error) {
-	h, who, err := d.find(ctx, 0)
+	h, who, err := d.find(ctx, 0, true)
 	return h, who == silent, err
 }
 
-// errDoesntSay isn't follow.ErrAnother: a TV on a cable that's saved with its Wi-Fi address looks like this
-// until it has started.
-var errDoesntSay = device.Errorf(device.ErrNoAnswer, "something answers at the TV's address, but doesn't say which TV it is, "+
-	"so the pairing token wasn't sent. If the TV is starting, try again in a minute")
-
-func (d *Driver) find(ctx context.Context, trust time.Duration) (string, whose, error) {
+func (d *Driver) find(ctx context.Context, trust time.Duration, shows bool) (string, whose, error) {
 	who := unknown
 	h, err := d.address()
-	if err != nil || d.elsewhere() || config.NormMAC(d.mac) == "" {
+	if err != nil || d.elsewhere() || !known(d.mac) {
 		return h, who, err
 	}
 	at := d.at
@@ -100,26 +97,47 @@ func (d *Driver) find(ctx context.Context, trust time.Duration) (string, whose, 
 			return nil
 		}
 		who = silent
-		if answers {
-			who = d.whoseAt(ctx, h)
+		if !answers { // it's in standby, or gone: the request that follows says so
+			return nil
 		}
-		if who == another {
+		mac := macOf(h)
+		if who = d.whoseAt(ctx, h, mac); who == another {
 			return follow.ErrAnother
 		}
-		if answers && ctx.Err() == nil { // else it's in standby, or gone: the request that follows says so
-			at.asked = time.Now()
+		if ctx.Err() != nil {
+			return nil
+		}
+		at.asked = time.Now()
+		if shows {
+			file, token := d.kept()
+			if err := d.mayShow(file, token, mac, who == silent); err != nil {
+				return lookFirst{err}
+			}
 		}
 		return nil
 	})
+	var first lookFirst
+	if errors.As(err, &first) {
+		err = first.error
+	}
 	return host, who, err
 }
 
-// proven says whether what answered a search at host is the TV, by the neighbour table alone. What it
-// says of itself proves nothing: while the TV is off, anything on the network can give its MAC
-// address, and would get its token. Knocking first puts it in the table.
-func (d *Driver) proven(_ context.Context, host string) bool {
+// proven says whether what answered a search at host is the TV, by the neighbour table. What it says of
+// itself proves nothing: while the TV is off, anything on the network can give its MAC address, and would
+// get its token. Knocking first puts it in the table. At a MAC address where the TV took its token before, it
+// has to say that it's the TV too: a repeater's is every TV's behind it.
+func (d *Driver) proven(ctx context.Context, host string) bool {
 	discover.Knock(host, d.infoPort, knockWait)
-	return discover.SameMAC(macOf(host), d.mac)
+	mac := macOf(host)
+	if discover.SameMAC(mac, d.mac) {
+		return true
+	}
+	if !d.tookAt(mac) {
+		return false
+	}
+	in, ok := d.deviceInfo(ctx, host, identityWait)
+	return ok && discover.SameMAC(in.wifi(), d.mac)
 }
 
 // now is the address last used, for a message or a note.
@@ -150,9 +168,9 @@ const (
 	another
 )
 
-// whoseAt is which TV answers at host. The neighbour table often tells, without asking the TV.
-func (d *Driver) whoseAt(ctx context.Context, host string) whose {
-	mac := macOf(host)
+// whoseAt is which TV answers at host, which has this MAC address in the neighbour table. That often tells,
+// without asking the TV.
+func (d *Driver) whoseAt(ctx context.Context, host, mac string) whose {
 	if discover.SameMAC(mac, d.mac) {
 		return same
 	}
@@ -163,32 +181,21 @@ func (d *Driver) whoseAt(ctx context.Context, host string) whose {
 	return d.whose(in, mac)
 }
 
-// notAStranger is errDoesntSay when the neighbour table has another MAC address at host than the one saved.
-// It's asked of what says nothing on 8001, on the connection the token would go over: a look beforehand
-// would miss what answers only then.
-func (d *Driver) notAStranger(host string) error {
-	if mac := macOf(host); known(mac) && !discover.SameMAC(mac, d.mac) {
-		return errDoesntSay
-	}
-	return nil
-}
-
 // whose is which TV gave this device info, at an address with this MAC address in the neighbour table.
 // The info has the TV's Wi-Fi address, also when it's on a cable, and the one saved may be the cable's,
-// typed in for Wake-on-LAN. So it's another TV only when both are known and neither is the one saved.
+// typed in for Wake-on-LAN. So it's another TV only when both are known and neither is the one saved, nor is
+// it one that gives the address in the table, where the TV took its token before.
 //
-// So a device at the saved address that gives the TV's Wi-Fi address for its own is taken for the TV, and gets
-// its token (#901). The neighbour table can't tell it from the TV on a cable or behind a repeater, and
-// refusing those until they're paired again is worse.
-//
-// What answers without giving a MAC address is unknown, and gets the token too: refusing it wouldn't stop who
-// poses on purpose, as a TV tells its address to anyone, and would lock out a TV that moved to a cable.
+// What gives the saved address is taken for the TV here, whatever the table has, and what gives none may be
+// it. That's enough for what a TV does for anyone who asks, such as its volume, and not for its token (mayShow).
 func (d *Driver) whose(in info, neighbour string) whose {
-	wifi, _ := in.dev.Get("wifiMac").(string)
+	wifi := in.wifi()
 	switch {
-	case config.NormMAC(d.mac) == "":
+	case !known(d.mac):
 		return unknown
 	case discover.SameMAC(wifi, d.mac) || discover.SameMAC(neighbour, d.mac):
+		return same
+	case discover.SameMAC(wifi, neighbour) && d.tookAt(neighbour):
 		return same
 	case known(wifi) && known(neighbour):
 		return another
@@ -196,10 +203,10 @@ func (d *Driver) whose(in info, neighbour string) whose {
 	return unknown
 }
 
-// known says whether a MAC address is one a TV can have.
-func known(mac string) bool {
-	m := config.NormMAC(mac)
-	return m != "" && m != "000000000000"
+// wifi is the MAC address that the device info has, the Wi-Fi's, "" for none.
+func (in info) wifi() string {
+	mac, _ := in.dev.Get("wifiMac").(string)
+	return mac
 }
 
 // anotherAt says whether the TV that gave this device info at h isn't the one saved.

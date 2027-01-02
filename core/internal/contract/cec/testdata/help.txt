@@ -14,7 +14,7 @@ rimokon tv — the TV this computer is plugged into, over HDMI-CEC. No network n
   rimokon tv host              print the TV's adapter ("auto": the first one found)
 
 Linux only: it drives libcec's cec-client. HDMI-CEC has no apps, casting or typing, so
-apps, app, open, youtube, ytsearch, type, cast, notify, screen, shot, peek and gridtype aren't
-available. A TV takes the keys it chooses to: power, volume and input work on most, the
+apps, app, open, youtube, ytsearch, type, voice, cast, notify, screen, shot, peek and gridtype
+aren't available. A TV takes the keys it chooses to: power, volume and input work on most, the
 arrows and OK on many. CECTV_ADAPTER overrides the TV's adapter (a port from `rimokon adapters`,
 or auto).

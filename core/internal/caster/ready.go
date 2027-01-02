@@ -6,7 +6,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -44,7 +43,8 @@ type prepared struct {
 	convert *Conversion // or this, its Inputs filled in for a file
 	media   []Media     // or still to be relayed, for a link or a library's
 	page    *Page       // the address they're from
-	remote  string      // or fetched by the TV from a library's server: the address holds its token
+	remote  string      // or fetched by the TV from elsewhere: a library's server (the address holds its token), or a link
+	itself  *found      // what's at that link
 	mime    string      // the remote's, or that of music in a file ("": what the file's name says)
 	app     string      // or a YouTube video, for the TV's YouTube app
 	subs    string      // a file in dir, or beside the video
@@ -54,12 +54,15 @@ type prepared struct {
 	notice  string       // what status says once it plays, of a place that it doesn't go on from
 }
 
-// live is for a live stream's conversion: it can't start further in, so it only starts over
-// where the stream is now.
-func (v *prepared) live() bool { return v != nil && v.convert != nil && v.convert.Live }
+// live is for a live stream: it can't start further in, so it only starts over where the stream
+// is now.
+func (v *prepared) live() bool {
+	return v != nil && (v.itself != nil && v.itself.endless || v.convert != nil && v.convert.Live)
+}
 
-// onlyNow is live for sound, which isn't started over for a jump, as a live video is.
-func (v *prepared) onlyNow() bool { return v.live() && v.convert.Music }
+// onlyNow is live for sound, and for what the TV fetches by itself: neither is started over for a
+// jump, as a live video's conversion is.
+func (v *prepared) onlyNow() bool { return v.live() && (v.itself != nil || v.convert.Music) }
 
 const noJumpLive = "a live stream can't be jumped in"
 
@@ -90,6 +93,10 @@ type found struct {
 	*Link
 	page    *Page
 	endless bool // its server said no length
+	// For a TV that fetches the link by itself (lookUpFile)
+	mime   string // its type; "" for any other TV
+	ranges bool   // it can be had from further in
+	unseen bool   // its server doesn't answer this computer
 }
 
 // lookUp finds what's at a link, and whether it can be fetched at all. No TV is needed for that,
@@ -135,22 +142,6 @@ func (p *preparer) lookUpBy(ctx context.Context, link string, resolve func() (*L
 		f.endless = f.endless || endless(answer, m.URL)
 	}
 	return f, nil
-}
-
-// AppOnly lets the CLI pass a receiver link through. Only the caster
-// reads stdin, so defer that decision to parse, before it starts a service.
-func AppOnly(args []string) bool {
-	if len(args) > 0 && (args[0] == "play" || args[0] == "add") {
-		args = args[1:]
-	}
-	items, flags, _, _, err := playOptions(args)
-	return err == nil && !flags["--library"] && (flags["--stdin"] || allForApp(items, flags["--transcode"], usesCast(tvLine(""))))
-}
-
-func allForApp(links []string, transcode, cast bool) bool {
-	return len(links) > 0 && !slices.ContainsFunc(links, func(s string) bool {
-		return !IsURL(s) || !forApp(item{Src: s, Kind: "url", Transcode: transcode}, cast)
-	})
 }
 
 // forApp says whether a video is one for a Cast device's YouTube app.
@@ -216,6 +207,13 @@ func (p *preparer) prepareFor(ctx context.Context, it item, link *found, target 
 	case "library":
 		v, err = p.fromLibrary(ctx, it, target, asked, resume, dir, encoder, note)
 	case "url":
+		if link.mime != "" { // the TV fetches it by itself
+			if !link.ranges {
+				resume = 0
+			}
+			v = &prepared{resume: resume, remote: it.Src, mime: link.mime, itself: link}
+			break
+		}
 		if link.qualityNotice != "" {
 			note(link.qualityNotice)
 			rimokonlog.LogSafe("cast", "WARN", link.qualityNotice, "")

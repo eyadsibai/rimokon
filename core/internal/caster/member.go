@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 // member is a TV in a broadcast, and the goroutine (run) that alone talks to it.
@@ -52,6 +53,7 @@ type memberOn struct {
 	offset float64 // where in the video its conversion starts
 	length float64 // seconds; 0 when unknown
 	keeps  float64 // where the broadcast was to resume from, but the TV didn't take it there (as queueOn's)
+	waits  string  // what the video waits for in the TV's own YouTube app (youtube.WaitsFor)
 
 	app memberApp // in a TV's own app
 }
@@ -328,6 +330,19 @@ func (m *member) begin() error {
 	return m.load(true)
 }
 
+// heldUp takes a line that rimokon youtube prints, and notes what the video waits for, if the line says so. An
+// LG's YouTube may ask who's watching: only somebody at the TV can choose an account, while there's time to (#152).
+func (m *member) heldUp(line string) {
+	note, waits := "Waking the TV…", youtube.WaitsFor(line)
+	switch waits {
+	case "":
+		return
+	case youtube.ForAccount:
+		note = "Waiting for its YouTube app; if it asks who's watching, pick an account"
+	}
+	m.do(func() { m.message, m.on.waits = note, waits })
+}
+
 // doubts has what the TV says of its place not believed for graceSeek, after a seek, a pause or a resume.
 func (m *member) doubts() { m.heard.doubts(m.g.now().Add(graceSeek)) }
 
@@ -435,7 +450,7 @@ func (m *member) inHD(taken bool) (goes bool, err error) {
 	g := m.g
 	m.do(func() {
 		v := g.formats[m.way()].video
-		if goes = m.cast() && m.on.mode != "app" && !m.device.hd && v.uhd; goes {
+		if goes = v != nil && m.cast() && m.on.mode != "app" && !m.device.hd && v.uhd; goes {
 			m.device.hd, m.part.following, m.state, m.message = true, false, "connecting", intoHD
 		}
 	})

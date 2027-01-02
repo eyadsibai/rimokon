@@ -266,7 +266,8 @@ func (m *movePair) youtube(ctx context.Context, f device.YouTubeFollower, off bo
 	at := int(video.Position / time.Second)
 	link := "https://www.youtube.com/watch?" + url.Values{"v": {video.ID}, "t": {fmt.Sprint(at)}}.Encode()
 	start, sent := *video, time.Now()
-	if err := player.PlayYouTube(ctx, link, func(string) {}); err != nil {
+	said := func(line string) { fmt.Fprintf(m.notice, "%s: %s\n", to, line) } // an account may have to be chosen there
+	if err := player.PlayYouTube(ctx, link, said); err != nil {
 		return "", fmt.Errorf("%s didn't take the video, and %s goes on: %w", to, from, err)
 	}
 	clock := device.Clock(time.Duration(at) * time.Second)

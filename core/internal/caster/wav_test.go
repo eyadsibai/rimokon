@@ -63,7 +63,7 @@ func TestAWAVStreamIsNoLongerThanItSays(t *testing.T) {
 		{"no sound", 0, 0, 0, false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			script(t, bin, "ffmpeg", fmt.Sprintf("exec head -c %d /dev/zero", c.makes))
+			script(t, bin, "ffmpeg", fmt.Sprintf("[ %[1]d = 0 ] || exec head -c %[1]d /dev/zero", c.makes)) // (a Mac's head takes no 0)
 			var got bytes.Buffer
 			_, err := Target{WAV: true}.sound(c.length, "a.opus").run(t.Context(), os.Environ(), &got, 0, func(string, string) {})
 			if want := map[bool]error{true: errCut}[c.cut]; err != want {

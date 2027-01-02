@@ -95,7 +95,9 @@ func asInt(v any, clamp bool) (int, bool) {
 // app, playing and foreign can change whether a media session exists.
 type parsedControl struct {
 	volume, dropAfter                        int
-	duration, speed, slowPause, slowStop     float64
+	refuseLoads, standbyAfter                int
+	duration, speed                          float64
+	slowLaunch, slowPause, slowStop          float64
 	appID, playingURL, playingState, foreign string
 	refuseMedia, foreignControlReply         string
 	playing, playingInApp, refuse            bool
@@ -128,7 +130,7 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 	for _, field := range []struct {
 		key   string
 		value *float64
-	}{{"duration", &update.duration}, {"speed", &update.speed}, {"slow_pause", &update.slowPause}, {"slow_stop", &update.slowStop}} {
+	}{{"duration", &update.duration}, {"speed", &update.speed}, {"slow_launch", &update.slowLaunch}, {"slow_pause", &update.slowPause}, {"slow_stop", &update.slowStop}} {
 		if p.Has(field.key) {
 			n, ok := asFloat(p.Get(field.key))
 			if !ok {
@@ -137,12 +139,17 @@ func (s *Sim) parseControlLocked(p *py.Object) (parsedControl, error) {
 			*field.value = n
 		}
 	}
-	if p.Has("drop_after") {
-		n, ok := asInt(p.Get("drop_after"), false)
-		if !ok {
-			return update, errors.New("drop_after is an integer")
+	for _, field := range []struct {
+		key   string
+		value *int
+	}{{"drop_after", &update.dropAfter}, {"refuse_loads", &update.refuseLoads}, {"standby_after", &update.standbyAfter}} {
+		if p.Has(field.key) {
+			n, ok := asInt(p.Get(field.key), false)
+			if !ok {
+				return update, fmt.Errorf("%s is an integer", field.key)
+			}
+			*field.value = n
 		}
-		update.dropAfter = n
 	}
 	if p.Has("refuse") {
 		update.refuse = py.Truthy(p.Get("refuse"))
@@ -254,6 +261,9 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	if p.Has("speed") {
 		s.speed = update.speed
 	}
+	if p.Has("slow_launch") {
+		s.slowLaunch = update.slowLaunch
+	}
 	if p.Has("slow_pause") {
 		s.slowPause = update.slowPause
 	}
@@ -266,7 +276,7 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	}{
 		{"standby", &s.standby}, {"inactive_input", &s.inactiveInput}, {"silent", &s.silent}, {"no_eureka", &s.noEureka}, {"no_https_eureka", &s.noHTTPS},
 		{"eureka_403", &s.eureka403}, {"refuse_load", &s.refuseLoad}, {"refuse_volume", &s.refuseVolume},
-		{"no_mdx", &s.noMDX}, {"no_pong", &s.noPong}, {"ignore_media_status", &s.ignoreMediaStatus},
+		{"no_mdx", &s.noMDX}, {"no_pong", &s.noPong}, {"no_cec", &s.noCEC}, {"ignore_media_status", &s.ignoreMediaStatus},
 	} {
 		if p.Has(field.key) {
 			*field.value = py.Truthy(p.Get(field.key))
@@ -280,6 +290,12 @@ func (s *Sim) applyLocked(p *py.Object) error {
 	}
 	if p.Has("drop_after") {
 		s.dropAfter = update.dropAfter
+	}
+	if p.Has("refuse_loads") {
+		s.refuseLoads = update.refuseLoads
+	}
+	if p.Has("standby_after") {
+		s.standbyAfter = update.standbyAfter
 	}
 	if p.Has("refuse_media") {
 		s.refuseMedia = update.refuseMedia

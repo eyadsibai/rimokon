@@ -32,6 +32,12 @@ type ActivityEndpoint interface {
 	ActivityIdentity(context.Context) (string, error)
 }
 
+// ActivityPeer answers with the peer address of the control socket.
+// The caller checks the neighbour cache when the protocol has no device ID.
+type ActivityPeer interface {
+	ActivityPeer(context.Context) (string, error)
+}
+
 // SpeakerAudioOutput resolves a speaker's actual output before a multi-step
 // operation. The returned speaker keeps that destination (e.g. HEOS PID)
 // for every subsequent write and read.
@@ -103,6 +109,8 @@ type SpeakerFactory func(SpeakerConfig) (Speaker, error)
 type SpeakerKind struct {
 	// Label is what to call one in a sentence: "HEOS speaker".
 	Label string
+	// Brand is its name on a button or in a list, the same in every language: "HEOS".
+	Brand string
 	// ControlOnly: a receiver's control socket does not make it a media
 	// destination even when another service advertises playback there.
 	ControlOnly bool
@@ -117,6 +125,8 @@ type SpeakerKind struct {
 	// without asking the speaker.
 	ListsModes, SaysMode, SetsMode bool
 	ValidMode                      func(name string) bool
+	// Groups: its driver is a SpeakerGrouper.
+	Groups bool
 	// NativeDB marks receivers whose master level is not a percentage.
 	NativeDB bool
 	New      SpeakerFactory
