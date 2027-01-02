@@ -2,6 +2,7 @@ package library
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -116,6 +117,15 @@ func readCorpus(t *testing.T) (c corpus) {
 		t.Fatal("the corpus is short: were its keys renamed?")
 	}
 	return c
+}
+
+// A server knows this computer by its ID. With another one it would list a second device, and Plex ask for the sign-in again.
+func TestTheDeviceIDStays(t *testing.T) {
+	host, _ := os.Hostname()
+	// (the name of before v0.13, in bytes: nothing that renames the program may change it)
+	if want := fmt.Sprintf("%x", sha256.Sum256(append([]byte{98, 101, 97, 109, 0}, host...)))[:32]; DeviceID() != want {
+		t.Errorf("%s, and servers know %s", DeviceID(), want)
+	}
 }
 
 func headersOf(h http.Header) map[string]any {
