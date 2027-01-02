@@ -557,7 +557,7 @@ MP3, AAC in M4A, FLAC, Ogg Vorbis and WMA go to the speakers as they are, in ste
 
 **Let the speakers in.** They fetch the sound from this computer. If its firewall (ufw) is on, run `rimokon firewall --speakers kitchen,bath` once, or `--all-speakers`. It shows each command before it asks for your password. `rimokon firewall remove --speakers kitchen,bath` takes the rules away.
 
-In the [Cast window](omarchy-and-mac.md) on Linux, pick the speakers above the search box. On the [phone remote](#from-your-phone), paste a link and tap **On speakers**. Both show the question and wait for your answer. The Mac app can't pick speakers yet: use the command there.
+In the [Cast window](omarchy-and-mac.md) on Linux, pick the speakers above the search box. On a Mac, pick them in the **Play on** menu of its Cast window. On the [phone remote](#from-your-phone), paste a link and tap **On speakers**. All three show the question and wait for your answer.
 
 It has been tried with simulated Sonos speakers only. HEOS and MusicCast speakers can't do this yet.
 

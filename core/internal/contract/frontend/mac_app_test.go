@@ -46,6 +46,12 @@ case "$*" in
     held change
     if [ -s "$HOME/change-says" ]; then cat "$HOME/change-says" >&2; exit 1; fi
     ;;
+  'cast '*' --json') # a cast on speakers, without a yes
+    [ -e "$HOME/ask.json" ] || exit 0
+    cat "$HOME/ask.json"
+    echo 'cast: that would change the speakers. To go on, add --yes' >&2
+    exit 3
+    ;;
   *'tv app '*) held app ;;
   *'show '*) held show ;;
   *'tv youtube --stdin') held youtube ;;
@@ -117,6 +123,9 @@ func TestMacFake(t *testing.T) {
 	h.Run("rimokon", "-s", "=den", "speaker", "join", "=kitchen").Want(0, "", "")
 	h.File("change-says", "den said no\n", 0o600)
 	h.Run("rimokon", "-s", "=den", "speaker", "leave").Want(1, "", "den said no\n")
+	h.File("ask.json", `{"key": "0a1b"}`, 0o600)
+	h.Run("rimokon", "cast", "play", "--speakers", "=kitchen", "--stdin", "--json").Want(3, `{"key": "0a1b"}`, "cast: that would change the speakers. To go on, add --yes\n")
+	h.Run("rimokon", "cast", "play", "--speakers", "=kitchen", "--stdin", "--json", "--yes=0a1b").Want(0, "", "")
 	h.Run("cast", "next").Want(0, "", "")
 	h.File("cast.json", "{}\n", 0o600)
 	watch := h.Program("cast", "watch")
@@ -134,7 +143,8 @@ func TestMacFake(t *testing.T) {
 	}
 	const want = "-s =kitchen status --json --target\nstatus --json --target --remote-controls\n-t =living mute\n-t =living move =den\n-t =living tv pipe --target\n" +
 		"-t =living tv input --json\n-t =living apps --json\n-t =living show family_night\n" +
-		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\ncast next\n"
+		"-s =kitchen speaker group --json\n-s =den speaker join =kitchen\n-s =den speaker leave\n" +
+		"cast play --speakers =kitchen --stdin --json\ncast play --speakers =kitchen --stdin --json --yes=0a1b\ncast next\n"
 	if got := written(t, h.Path("calls")); got != want {
 		t.Errorf("it wrote down %q", got)
 	}
