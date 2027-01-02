@@ -17,6 +17,9 @@ export class BeamError extends Error {
   }
 }
 
+// A TV's name as it's shown: living_room is "living room", as on rimokon web's own page
+export const shownName = (name) => name.replace(/_/g, " ");
+
 export function isWebLink(url) {
   try {
     const u = new URL(url);

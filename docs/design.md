@@ -155,3 +155,5 @@ At 390 and 1440px, by day and at night:
 5. In the network panel, every request goes to the site itself.
 
 Take the pictures in `docs/design` again when the first screen changes: 1440 × 940 and 390 × 850.
+
+CI takes [the Mac app’s pictures](../macos/ci-stub/screenshots.sh). To renew ours, download `Rimokon-macOS-screenshots` from a run, look at them, and copy its `assets/` over [ours](../assets). A picture with a new size needs new numbers in `site/index.html` too.
