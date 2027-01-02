@@ -153,7 +153,7 @@ var pages = []page{
 			"cast":   {"rimokon cast movie.mkv", "On most models: play files, folders and web links, with subtitles. What the TV can't play is converted."}},
 		also: []say{{"rimokon key --hold 1s right", "Hold a key down, for up to 30 seconds."}},
 		Problems: []say{
-			{"The TV doesn't ask", "Open Settings > General > External Device Manager > Device Connect Manager > Device List on the TV and remove Beam. Then run `rimokon pair`."},
+			{"The TV doesn't ask", "Open Settings > General or Connection > External Device Manager > Device Connect Manager > Device List on the TV and remove Beam. Then run `rimokon pair`."},
 			{"The TV doesn't turn on", "Check Power On with Mobile, above. Rimokon also needs the TV's MAC address, which `rimokon setup` saves while the TV is on."},
 			{"“another device answers at the TV's address”", "Another TV has the address now, and yours wasn't found. Turn yours on and run `rimokon setup`."}}},
 

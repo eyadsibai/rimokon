@@ -11,8 +11,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 )
 
-const forgetBeam = "remove Beam from the TV's Settings > General > External Device Manager > Device Connect Manager > Device List, " +
-	"then pair again. Deleting Rimokon's token doesn't clear that list.\n"
+const forgetBeam = deviceList + ", then pair again. Deleting Rimokon's token doesn't clear that list.\n"
 
 // rimokon pair says what was seen, the likely cause where that's a guess, and one thing to do (#758).
 func TestPairSaysWhy(t *testing.T) {

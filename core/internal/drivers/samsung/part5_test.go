@@ -212,7 +212,12 @@ func TestARefusalNeverSaysAToken(t *testing.T) {
 			s, _ := tv.driver().Connect(context.Background(), mode)
 			err := s.Key(context.Background(), "up")
 			s.Close()
-			want := "TV at 127.0.0.1 didn't take the key press (" + c.want + "). Is it on and paired?"
+			want := "TV at 127.0.0.1 didn't take the key press (" + c.want + "). "
+			if c.event == "ms.channel.unauthorized" {
+				want += "It refuses this computer: " + offTheList + ", then run: rimokon -t living pair"
+			} else {
+				want += "Is it on and paired?"
+			}
 			if err == nil || err.Error() != want {
 				t.Errorf("%q from %q: %v", c.event, c.from, err)
 			}

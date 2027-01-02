@@ -219,6 +219,17 @@ func didntTake(host, why string) string {
 	return `samsungtv: TV at ` + regexp.QuoteMeta(host) + ` didn't take the key press \(` + why + `\)\. Is it on and paired\?\n`
 }
 
+// deviceList is where the TV has the computers it was asked about: one that it was told No to stays refused there.
+const deviceList = "remove Beam from the TV's Settings > General or Connection > External Device Manager > Device Connect Manager > Device List"
+
+// refuses and unasked are what to do about a TV that was told No, and about a prompt that nobody answered.
+const (
+	refuses = " ({'event': 'ms.channel.unauthorized', 'from': 'host'}). It refuses this computer: " + deviceList +
+		", then run: rimokon -t living pair\n"
+	unasked = " ({'event': 'ms.channel.timeOut', 'from': 'host'}). Try again and accept the prompt on the TV. If it shows none, " + deviceList +
+		", then run: rimokon -t living pair\n"
+)
+
 func doesntHave(app string) string { return "samsungtv: the TV doesn't have " + app + "\n" }
 
 func cant(what string) string { return "beam: the living (samsung) can't " + what + "\n" }

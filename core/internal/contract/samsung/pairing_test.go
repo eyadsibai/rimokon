@@ -163,8 +163,28 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
 	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: "+why+"\n"+deniedHelp)
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
+	h.Beam("key", "up").Want(1, "", "samsungtv: TV at "+h.host+" didn't take the key press"+refuses)
 	h.wantTokens(before)
+}
+
+// Every command that a TV refuses says where the TV has this computer, as it asks nobody again until that's undone (#270).
+func TestPairing_ARefusalSaysWhereToUndoIt(t *testing.T) {
+	t.Parallel()
+	for what, commands := range map[string][][]string{
+		"didn't take the key press":     {{"key", "up"}, {"pause"}, {"key", "--hold", "1s", "up"}},
+		"can't open the remote control": {{"pipe"}},
+		"TV didn't accept it":           {{"youtube", video}, {"open", "https://example.com/"}},
+	} {
+		for _, args := range commands {
+			t.Run(name(args), func(t *testing.T) {
+				h := newTV(t)
+				h.sim.Set(to{"forget": true, "pairing": "deny"})
+				h.Beam(args...).WantMatch(1, "", "samsungtv: .*"+what+".*"+regexp.QuoteMeta(refuses))
+				h.sim.Set(to{"pairing": "timeout"})
+				h.Beam(args...).WantMatch(1, "", "samsungtv: .*"+what+".*"+regexp.QuoteMeta(unasked))
+			})
+		}
+	}
 }
 
 func TestPairing_APromptNobodyAnswers(t *testing.T) {
@@ -173,7 +193,7 @@ func TestPairing_APromptNobodyAnswers(t *testing.T) {
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "timeout"})
 	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: "+why+"\n"+unansweredHelp)
-	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
+	h.Beam("key", "up").Want(1, "", "samsungtv: TV at "+h.host+" didn't take the key press"+unasked)
 	h.wantTokens(before)
 }
 

@@ -167,8 +167,7 @@ func TestPipe_NotPaired(t *testing.T) {
 		t.Fatalf("the TV asked %d times", n)
 	}
 	h.sim.Set(to{"pairing": "deny"})
-	h.Beam("pipe").Want(1, "", "samsungtv: can't open the remote control of the TV at "+h.host+
-		" ({'event': 'ms.channel.unauthorized', 'from': 'host'}). Is it on and paired?\n")
+	h.Beam("pipe").Want(1, "", "samsungtv: can't open the remote control of the TV at "+h.host+refuses)
 	h.sim.Set(to{"pairing": "accept"})
 	p := h.piping(active + ready)
 	p.Write("key UP\n")

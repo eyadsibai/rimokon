@@ -57,7 +57,7 @@ func (s *session) PowerOn(ctx context.Context) (bool, error) {
 		s.held = ""
 	case first:
 		if _, err := s.open(ctx); err != nil {
-			return false, openErr(h, err)
+			return false, s.d.openErr(h, err)
 		}
 	case !was || s.held != "":
 		ctx, cancel := context.WithTimeout(pair.ByItself(ctx), comeOnWait)
@@ -68,12 +68,12 @@ func (s *session) PowerOn(ctx context.Context) (bool, error) {
 }
 
 // openErr is a remote control that didn't open.
-func openErr(h string, err error) error {
+func (d *Driver) openErr(h string, err error) error {
 	var re *remoteErr
 	if !errors.As(err, &re) {
 		return err
 	}
-	return device.Wrap(re.kind, fmt.Sprintf("can't open the remote control of the TV at %s (%s). Is it on and paired?", h, re.why), err)
+	return device.Wrap(re.kind, fmt.Sprintf("can't open the remote control of the TV at %s (%s). %s", h, re.why, d.toDo(err)), err)
 }
 
 // WarnOnInvalidConfig has the pipe told when config.toml can't be read (device.SettingsWarner).

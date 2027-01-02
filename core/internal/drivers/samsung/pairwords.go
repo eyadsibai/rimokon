@@ -19,6 +19,21 @@ var pairWords = device.PairWords{
 		Likely: "the TV is still starting.", Try: "wait a minute and run it again."},
 }
 
+// toDo is what to do when the TV didn't take something, because of err.
+func (d *Driver) toDo(err error) string {
+	again := offTheList + ", then run: rimokon pair"
+	if d.name != "" {
+		again = offTheList + ", then run: rimokon -t " + d.name + " pair"
+	}
+	switch device.PairCauseOf(err) {
+	case device.PairDenied:
+		return "It refuses this computer: " + again
+	case device.PairUnanswered:
+		return "Try again and accept the prompt on the TV. If it shows none, " + again
+	}
+	return "Is it on and paired?"
+}
+
 // The kinds of a remoteErr that also say why (device.PairCauseOf).
 var (
 	errDenied   = errors.Join(device.ErrNotPaired, device.ErrPairDenied)

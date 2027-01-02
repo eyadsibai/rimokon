@@ -504,7 +504,7 @@ func (s *session) keyErr(err error) error {
 		return err // nil, or no TV set up (said as it is)
 	}
 	h := s.d.now()
-	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't take the key press (%s). Is it on and paired?", h, re.why), err)
+	return device.Wrap(re.kind, fmt.Sprintf("TV at %s didn't take the key press (%s). %s", h, re.why, s.d.toDo(err)), err)
 }
 
 // installedApps asks the TV for its list of apps (ed.installedApp.get), waiting up to

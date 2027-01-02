@@ -453,10 +453,13 @@ func TestRefusedSaysOnlyTheEvent(t *testing.T) {
 	if err := config.WritePrivate(tok, []byte("87654321")); err != nil {
 		t.Fatal(err)
 	}
-	for _, event := range []string{"ms.channel.unauthorized", "ms.channel.timeOut"} {
+	for event, toDo := range map[string]string{
+		"ms.channel.unauthorized": "It refuses this computer: " + offTheList,
+		"ms.channel.timeOut":      "Try again and accept the prompt on the TV. If it shows none, " + offTheList,
+	} {
 		tv.set(func() { tv.deny, tv.extra = event, "31415926 https://example.com/private" })
 		err := connect(t, tv.driver()).Key(context.Background(), "up")
-		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). Is it on and paired?"
+		want := "TV at 127.0.0.1 didn't take the key press ({'event': '" + event + "', 'from': 'host'}). " + toDo + ", then run: rimokon -t living pair"
 		if !errors.Is(err, device.ErrNotPaired) || err == nil || err.Error() != want {
 			t.Errorf("%s: %v", event, err)
 		}
