@@ -195,6 +195,24 @@ Watch the volume bar on the screen for the rest. It's the only thing that shows 
 
 Take the limit out of `config.toml` again.
 
+### A call on this computer
+
+[Pausing the TV during a call](using-beam.md#pause-the-tv-during-a-call) has only been tried with simulated TVs and a stand-in for `pactl`. This needs Linux, the real TV and a real call, for which a browser is enough: many call services have a page to test the microphone, and two tabs or a phone can join the same call. Write `pause = true` under `[calls]` in `config.toml`, and see that `rimokon doctor` says that `rimokon mpris` runs. Record the TV's model and webOS or Android version, and what `rimokon logs -n 20` says after each.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| Before it: `rimokon doctor`, once with nothing using the microphone and once during a call in the browser | `records now: nothing`, and then the browser's name with *(a call)* | Nothing |
+| `rimokon cast <a video of yours>`, then begin a call | The video pauses about two seconds after the browser takes the microphone. The player in the desktop shows it paused | Nothing |
+| End the call | About four seconds later the video plays on from the same place | Nothing |
+| Again, and during the call press Play on the TV's own remote, then end the call | The video plays during the call, and nothing happens at its end | Nothing |
+| Again, and during the call turn the TV off. End the call | The TV stays off. The log says that what played isn't as the call left it, or that the TV doesn't say whether it's still paused | `rimokon on` |
+| The same call over the TV's own Netflix or Prime Video, on an LG with webOS 7 or newer, an Android TV with network debugging or a Roku | As with the cast. Note each app that isn't paused: it may not say that it plays | Leave the app |
+| The same on an LG with webOS 6 or older | Nothing happens. The log has no line about the call, as that TV doesn't say what Netflix does | Leave the app |
+| There, `rimokon youtube <a link>`, then a call | The video pauses, and plays on afterwards. Note how long the TV shows that a device has linked | Leave the app |
+| There, open YouTube with the TV's own remote and play something, then a call | The same. If nothing happens, record that: an LG names its screen to Rimokon only sometimes | Leave the app |
+| A call that lasts until the TV's screen saver comes | The video is still paused afterwards, and plays on. Note it if the screen saver stays | Press a key |
+| Begin a call while only the computer's own sound is on the TV (`rimokon cast --audio desktop`) | The sound goes on | `rimokon cast stop` |
+
 ### Saved shows on LG
 
 Owner approval first. This is **not tried on a real TV yet**. The launcher can confirm the app, never the title.
