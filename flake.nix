@@ -56,6 +56,8 @@
           # tests' PATH
           env.RIMOKON_TEST_UNSHARE = lib.optionalString stdenv.hostPlatform.isLinux "${util-linux}/bin/unshare";
           env.RIMOKON_TEST_MOUNT = lib.optionalString stdenv.hostPlatform.isLinux "${util-linux}/bin/mount";
+          # Three tests of the phone page's layout need a browser: CI's go job has one, and this build doesn't
+          env.RIMOKON_TEST_BROWSER = "0";
           __darwinAllowLocalNetworking = true;
           meta = {
             description = "Rimokon's Go program";

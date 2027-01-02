@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 )
@@ -51,6 +52,9 @@ func startBrowser(t *testing.T) *browser {
 	}
 	if program == "" {
 		os.RemoveAll(home)
+		if os.Getenv("RIMOKON_CONTRACT_STRICT") != "" && os.Getenv("RIMOKON_TEST_BROWSER") != "0" {
+			t.Fatal("needs Chrome or Chromium to lay out the page (RIMOKON_CONTRACT_STRICT is set)")
+		}
 		t.Skip("needs Chrome or Chromium to lay out the page")
 	}
 	theirIn, in, err := os.Pipe()
@@ -88,6 +92,24 @@ func startBrowser(t *testing.T) *browser {
 	b.tab = attached.SessionID
 	b.call("Page.enable", nil, nil)
 	return b
+}
+
+// A strict run fails without a browser, and without Node, for the page's own code: a skipped test would look like one that
+// passed. Nix's build is strict, but says that it has no browser.
+func TestAStrictRunHasABrowserAndNode(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil && os.Getenv("RIMOKON_CONTRACT_STRICT") != "" {
+		t.Error("needs node, or the tests of the page's code are skipped (RIMOKON_CONTRACT_STRICT is set)")
+	}
+	if runtime.GOOS != "linux" {
+		t.Skip("a browser lays out the page in the tests on Linux only")
+	}
+	for _, c := range []struct{ strict, browser, ends string }{{"", "", "SKIP"}, {"1", "", "FAIL"}, {"1", "0", "SKIP"}} {
+		without := exec.Command(os.Args[0], "-test.v", "-test.run=^TestAFingerOnALargeKey$")
+		without.Env = append(os.Environ(), "PATH="+t.TempDir(), "RIMOKON_CONTRACT_STRICT="+c.strict, "RIMOKON_TEST_BROWSER="+c.browser)
+		if said, _ := without.CombinedOutput(); !strings.Contains(string(said), "--- "+c.ends+": TestAFingerOnALargeKey") {
+			t.Errorf("without a browser, strict %q and RIMOKON_TEST_BROWSER %q, want %s:\n%s", c.strict, c.browser, c.ends, said)
+		}
+	}
 }
 
 // send has the browser do something, and doesn't wait for it.
