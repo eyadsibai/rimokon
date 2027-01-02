@@ -148,7 +148,9 @@ func (b *beam) settle(ctx context.Context, words []string) (*request, int) {
 		fmt.Fprint(b.stdout, tvHelpForKind(r.kind))
 		return nil, 0
 	}
-	if casterHelpRequested(words) {
+	// A cast goes on when its TV is taken out of the settings, and so do the buttons for it, which the apps
+	// press with BEAM_TV still that one
+	if casterHelpRequested(words) || castQueue(words) && !b.explicitTVSet && !b.explicitSpSet {
 		if err == nil {
 			b.exportSnapshot(snapshot.Environment, r.tv)
 		}
@@ -240,13 +242,6 @@ func (b *beam) unreadable(ctx context.Context, words []string, err error) int {
 	}
 	if ownCommand(words) == "help" {
 		return b.help()
-	}
-	// Upgrades and uninstalls update the menu even if migration is pending.
-	// With native settings, retain the usual TV and speaker validation.
-	var legacy config.LegacyConfig
-	if ownCommand(words) == "menu" && errors.As(err, &legacy) {
-		b.logAs = "beam"
-		return b.menu(words[1:])
 	}
 	return b.failed(err)
 }

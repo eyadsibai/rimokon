@@ -58,8 +58,8 @@ null device. Background work on this shared computer can affect the results.
 ### Repeat on Linux
 
 Download `rimokon-linux-amd64` and `SHA256SUMS` from the release into a new
-scratch directory. Check the hash before executing the binary. The executable
-uses its invocation name to select a command.
+scratch directory. Check the hash before executing the binary. Copy it to a file
+called `rimokon`, as below: it doesn't run under another name.
 
 ```sh
 grep "  rimokon-linux-amd64$" SHA256SUMS | sha256sum --check - || exit 1

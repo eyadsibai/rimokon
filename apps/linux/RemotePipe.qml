@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Io
 
-// The remote's `beam tv pipe`: the child that holds the connection to the TV while the remote is
+// The remote's `rimokon tv pipe`: the child that holds the connection to the TV while the remote is
 // shown. It starts and ends here, comes back when it's lost, and moves to another TV. What it says
 // of the TV is kept here too: whether it's there, on, and what it can do.
 Process {
@@ -129,13 +129,6 @@ Process {
     tvInfo = true
     keyError = ""
     remote.playing = null
-    if (code === 78) {
-      // Settings migration needs the user. Do not attempt to wake or reconnect.
-      restarting = false
-      reconnect.stop()
-      error = strings.t("service.migrationRequired")
-      return
-    }
     if (!svc.canControlTV) {
       restarting = false
       reconnect.stop()

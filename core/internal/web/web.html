@@ -769,7 +769,7 @@ function render(s) {
     delete built.inputs;
   }
   state = s;
-  const tv = s.tv || {}, sonos = s.speaker || s.sonos || {};
+  const tv = s.tv || {}, sonos = s.speaker || {};
   const speaker = strip.route === "speaker" || !tv.id && !!sonos.id && !(s.tvs || []).length;
   $("power").hidden = $("ring").hidden = speaker;
   $("tv-name").textContent = (speaker ? sonos.id : tv.id || "TV").replace(/_/g, " ");
@@ -957,7 +957,7 @@ $("tvs").addEventListener("change", async () => {
 $("move").addEventListener("change", moveTo);
 $("sleep-cancel").addEventListener("click", () => { $("sleep").hidden = true; act("sleep", { cancel: true }); });
 $("mute").addEventListener("click", () => {
-  const tv = (state && state.tv) || {}, sonos = (state && (state.speaker || state.sonos)) || {};
+  const tv = (state && state.tv) || {}, sonos = (state && state.speaker) || {};
   const muted = state?.contextual?.route === "speaker" || sonos.host && sonos.reachable ? sonos.muted : tv.muted;
   setVolume({ mute: !muted });
 });

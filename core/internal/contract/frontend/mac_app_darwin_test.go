@@ -45,7 +45,7 @@ func macAppTests(t *testing.T, h *contract.Home, sources string) {
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "swiftc", args...)
 	cmd.Dir = h.Dir
-	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + h.Dir, "TMPDIR=" + h.Path("tmp"), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"PATH=" + os.Getenv("PATH"), "HOME=" + h.Dir, "TMPDIR=" + h.Path("tmp"), "RIMOKON_NO_DISCOVERY=1"}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("Swift compilation: %v\n%s", err, out)
 	}

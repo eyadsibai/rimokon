@@ -209,8 +209,8 @@ func (h *home) statusJSON(host string, tv ...field) string {
 	}
 	return jq(obj{{"tv", want}, {"speaker", noSpeaker()}, {"screen", contract.InactiveScreenJSON()}, {"setup", obj{{"configured", true}}},
 		{"tvs", []obj{{{"id", "living"}, {"kind", "androidtv"}, {"can_cast", true}, {"host", cmpOr(host, h.host)}, {"speaker", ""},
-			{"sonos", ""}, {"current", true}, {"default", true}, {"sleep_at", nil}, {"sleep_in", nil}}}},
-		{"speakers", []any{}}, {"scenes", []any{}}, {"sonos", noSpeaker()}})
+			{"current", true}, {"default", true}, {"sleep_at", nil}, {"sleep_in", nil}}}},
+		{"speakers", []any{}}, {"scenes", []any{}}})
 }
 
 func TestStatus_JSON(t *testing.T) {

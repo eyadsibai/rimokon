@@ -131,11 +131,10 @@ func formatUUID(b []byte) string {
 	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
-// Bind links to a YouTube screen as a remote called name (the app shows it), with device
-// as its id ("" for a new one). Returns the parameters every request on the link
+// Bind links to a YouTube screen as a remote, with device as its id ("" for a new one). Returns the parameters every request on the link
 // carries, and the events it opens with. A KeyError is an answer of the lounge's in which the
 // screen isn't there.
-func Bind(ctx context.Context, screen, name, capabilities, device string) (urlopen.Form, []Event, error) {
+func Bind(ctx context.Context, screen, capabilities, device string) (urlopen.Form, []Event, error) {
 	text, err := urlopen.TextContext(ctx, lounge()+"/pairing/get_lounge_token_batch", []byte(urlopen.Form{"screen_ids", screen}.Encode()), nil, 10*time.Second)
 	if err != nil {
 		return nil, nil, err
@@ -155,7 +154,7 @@ func Bind(ctx context.Context, screen, name, capabilities, device string) (urlop
 	if device == "" {
 		device = UUID4()
 	}
-	q := urlopen.Form{"device", "REMOTE_CONTROL", "id", device, "name", name, "app", "youtube-desktop",
+	q := urlopen.Form{"device", "REMOTE_CONTROL", "id", device, "name", RemoteName, "app", "youtube-desktop",
 		"mdx-version", "3", "loungeIdToken", tok, "VER", "8", "v", "2", "theme", "cl",
 		"capabilities", capabilities, "ui", "", "TYPE", "", "CVER", "1", "zx", "x", "t", "1"}
 	raw, err := urlopen.TextContext(ctx, lounge()+"/bc/bind?"+q.With("RID", "1").Encode(), []byte(urlopen.Form{"count", "0"}.Encode()), nil, 10*time.Second)
@@ -348,9 +347,11 @@ var (
 	gsessionRe = lazy.Pattern(`"S","(.*?)"]`)
 )
 
-// castTubeBind is casttube's bind, but for the remote's name (the TV shows it): Beam, where
-// casttube said "Python".
-var castTubeBind = urlopen.Form{"device", "REMOTE_CONTROL", "id", "aaaaaaaaaaaaaaaaaaaaaaaaaa", "name", "Beam",
+// RemoteName is the remote that the YouTube app shows when it's linked to this computer.
+const RemoteName = "Rimokon"
+
+// castTubeBind is casttube's bind, but for the remote's name, where casttube said "Python".
+var castTubeBind = urlopen.Form{"device", "REMOTE_CONTROL", "id", "aaaaaaaaaaaaaaaaaaaaaaaaaa", "name", RemoteName,
 	"mdx-version", "3", "pairing_type", "cast", "app", "android-phone-13.14.55"}
 
 // loungeTimeout is how long each of PlayOnce's requests may take.
@@ -358,7 +359,7 @@ const loungeTimeout = 15 * time.Second
 
 // PlayOnce tells the YouTube app with that lounge screen id to play vid from start (seconds), once, and
 // returns: what pychromecast's YouTube controller (casttube's play_video) did for a Cast
-// device. It binds as casttube does (a new link; the remote called Beam, not "Python"),
+// device. It binds as casttube does (a new link; the remote called Rimokon, not "Python"),
 // then sends setPlaylist; it doesn't wait for the app to say it plays. Each request has
 // pychromecast's 15 s timeout (its TimeoutYouTubeSession, given chromecast.py's request
 // timeout), or what's left of ctx's time, and its errors are urllib's words, never the link.

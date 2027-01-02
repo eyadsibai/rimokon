@@ -66,8 +66,8 @@ func controlsWith(t *testing.T, status string, change func(cast string) string, 
 	s := &controls{newSmoke(t), map[string]int{}}
 	s.write("status.json", status, 0600)
 	s.copyApp()
-	s.write("bin/cast", change(replaceOne(t, fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, sayingLines("cast"))), 0755)
-	s.write("bin/beam", withSayingPipe(t, fakeBeam), 0755)
+	s.write("cast", change(replaceOne(t, fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, sayingLines("cast"))), 0755)
+	s.write("bin/rimokon", withSayingPipe(t, fakeRimokon), 0755)
 	s.withLook()
 	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
 	s.start("remote", env...)

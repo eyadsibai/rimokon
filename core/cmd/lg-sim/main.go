@@ -30,7 +30,7 @@ func main() {
 	flag.StringVar(&opts.Pairing, "pairing", "accept", "what the person at the TV does with the pairing prompt: accept or deny")
 	flag.StringVar(&opts.Name, "name", lg.DefaultName, "the TV's name")
 	flag.StringVar(&opts.Model, "model", lg.DefaultModel, "the TV's model")
-	flag.BoolVar(&opts.DLNA, "dlna", false, "also be the TV's DLNA MediaRenderer, which beam cast sends videos to")
+	flag.BoolVar(&opts.DLNA, "dlna", false, "also be the TV's DLNA MediaRenderer, which rimokon cast sends videos to")
 	flag.BoolVar(&opts.Moonlight, "moonlight", false, "Moonlight is sideloaded on the TV (com.limelight.webos), as the wireless screen needs it")
 	flag.Parse()
 	stop := make(chan os.Signal, 1)

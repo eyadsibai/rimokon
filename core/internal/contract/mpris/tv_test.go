@@ -29,7 +29,7 @@ func TestTV_AMediaAppShowsThePlayer(t *testing.T) {
 	wantProps(t, d.all(playerIface), map[string]prop{
 		"PlaybackStatus": {"s", "Playing"}, "Rate": {"d", 1.0}, "MinimumRate": {"d", 1.0}, "MaximumRate": {"d", 1.0},
 		"Metadata": {"a{sv}", map[any]any{
-			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/org/beam_tv/tv")},
+			"mpris:trackid": dbus.Variant{Sig: "o", Value: dbus.ObjectPath("/io/github/eyadsibai/rimokon/tv")},
 			"xesam:title":   dbus.Variant{Sig: "s", Value: "Netflix"},
 			"xesam:artist":  dbus.Variant{Sig: "as", Value: []any{simName}},
 		}},
@@ -176,26 +176,12 @@ func TestTV_Raise(t *testing.T) {
 	}
 	d.Until("the remote to open", func() bool {
 		b, _ := os.ReadFile(d.Path("omarchy-shell-runs"))
-		return string(b) == "eyad.beam remote\n"
+		return string(b) == "eyad.rimokon remote\n"
 	})
 	// Quit does nothing: the player is the TV's
 	if err := d.call(rootIface, "Quit", ""); err != nil || !d.shown() {
 		t.Errorf("Quit: %v; still shown: %v", err, d.shown())
 	}
-}
-
-func TestTV_RaiseUsesNewPlugin(t *testing.T) {
-	d := newDesk(t, showing(netflix), withRaise)
-	d.Stub("omarchy", `test "$*" = 'plugin list --json' || exit 99; echo '[{"id":"eyad.beam","enabled":true},{"id":"eyad.rimokon","enabled":true}]'`)
-	d.start()
-	d.waitShown("Playing")
-	if err := d.call(rootIface, "Raise", ""); err != nil {
-		t.Fatal(err)
-	}
-	d.Until("new plugin remote to open", func() bool {
-		b, _ := os.ReadFile(d.Path("omarchy-shell-runs"))
-		return string(b) == "eyad.rimokon remote\n"
-	})
 }
 
 // ---------- helpers ----------

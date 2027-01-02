@@ -55,7 +55,7 @@ if (root.dragging || released!==43 || root.liveValue!==43 || !reportDeadline.run
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "-")
 	cmd.Stdin = strings.NewReader(script)
-	cmd.Env = []string{"HOME=" + t.TempDir(), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + t.TempDir(), "RIMOKON_NO_DISCOVERY=1"}
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("released value snapped back before its report: %v\n%s", err, out)
 	}
@@ -234,7 +234,7 @@ Item {
 	cmd := exec.CommandContext(ctx, runner, "-input", home, "-o", "-,txt")
 	cmd.Dir = home
 	cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "XDG_RUNTIME_DIR=" + runtime,
-		"QT_QPA_PLATFORM=offscreen", "QT_QUICK_BACKEND=software", "BEAM_NO_DISCOVERY=1",
+		"QT_QPA_PLATFORM=offscreen", "QT_QUICK_BACKEND=software", "RIMOKON_NO_DISCOVERY=1",
 		"DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(runtime, "bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(runtime, "bus")}
 	out, err := cmd.CombinedOutput()

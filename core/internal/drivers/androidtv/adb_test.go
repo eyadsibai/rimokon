@@ -1109,7 +1109,7 @@ func TestStatusSaysWhyItLeavesOutWhatPlays(t *testing.T) {
 		"what":         {map[string][]adbSays{"devices": on, script: {{Err: "error: s3cr3t\n", Code: 1}}}, "adb failed"},
 		"nothing":      {map[string][]adbSays{"devices": on, script: {{Out: "1.0 1.0\n"}}}, ""},
 	} {
-		log := filepath.Join(config.StateDir(), "beam.log")
+		log := filepath.Join(config.StateDir(), "rimokon.log")
 		os.Remove(log)
 		a.set(c.says)
 		if p := adbDriver(nil).statusPlaying(bg); p != nil {
@@ -1121,11 +1121,11 @@ func TestStatusSaysWhyItLeavesOutWhatPlays(t *testing.T) {
 			t.Errorf("%s: log %q", name, b)
 		}
 	}
-	os.Remove(filepath.Join(config.StateDir(), "beam.log"))
+	os.Remove(filepath.Join(config.StateDir(), "rimokon.log"))
 	ctx, stop := context.WithCancel(bg)
 	stop() // the command's own end is no news
 	adbDriver(nil).statusPlaying(ctx)
-	if b, _ := os.ReadFile(filepath.Join(config.StateDir(), "beam.log")); strings.Contains(string(b), "leaves out") {
+	if b, _ := os.ReadFile(filepath.Join(config.StateDir(), "rimokon.log")); strings.Contains(string(b), "leaves out") {
 		t.Errorf("stopped: log %q", b)
 	}
 }
@@ -1163,7 +1163,7 @@ func TestStatusGivesAdbItsTimeInAll(t *testing.T) {
 	}
 	said := func() {
 		t.Helper()
-		log := filepath.Join(config.StateDir(), "beam.log")
+		log := filepath.Join(config.StateDir(), "rimokon.log")
 		if b, _ := os.ReadFile(log); !strings.Contains(string(b), "what plays: no answer over adb in time") {
 			t.Errorf("log %q", b)
 		}

@@ -26,7 +26,7 @@ func indentedBlock(t *testing.T, text, start string) string {
 }
 
 // The bar's panel has its own test: TestPanelSaysWhenRimokonCannotTell
-func TestStatusError_OnlyTheMigrationDiagnosticIsShown(t *testing.T) {
+func TestStatusError_NoDiagnosticIsShown(t *testing.T) {
 	service := appQML(t, "Service")
 	process := indentedBlock(t, service, "  Process {\n    id: statusProcess\n")
 	// stderr is read only to tell a TV no longer set up from other failures; never shown
@@ -36,48 +36,8 @@ func TestStatusError_OnlyTheMigrationDiagnosticIsShown(t *testing.T) {
 		`root.logFailure(command, code, "")`,
 		"root.applyStatus(statusOut.text)")
 	failure := indentedBlock(t, service, "  function statusFailure(code) {")
-	contains(t, failure, `lastError = code === 78 ? strings.t("service.migrationRequired") : strings.t("service.statusFailed")`)
-	excludes(t, failure, "text.trim()", "rimokon settings migrate")
-}
-
-func TestStatusError_OnlyMigrationSlowsPolling(t *testing.T) {
-	failure := indentedBlock(t, appQML(t, "Service"), "  function statusFailure(code) {")
-	matches(t, failure, `(?s)if \(code === 78\) \{\s*migrationPending = true\s+missedPolls = Math.min\(missedPolls \+ 1, 5\)\s*\}`)
-	equal(t, "backoff updates", strings.Count(failure, "missedPolls ="), 1)
-}
-
-// The windows live in the Linux app; the bar's panel opens them.
-func TestStatusError_RemoteAndCastLocalizeMigration(t *testing.T) {
-	remote := appQML(t, "RemotePipe")
-	matches(t, remote, `(?s)if \(code === 78\) \{.*?reconnect\.stop\(\)\s+error = strings\.t\("service.migrationRequired"\)\s+return\s*\}`)
-	cast := appQML(t, "CastWindow")
-	matches(t, cast, `(?s)if \(code === 78\) \{\s*restartWatch\.stop\(\)\s+win\.cs = \(\{ state: "error", message: strings\.t\("service.migrationRequired"\),[^\n]+\}\)\s+return\s*\}`)
-}
-
-func TestTranslation_MigrationInstructionsInEveryLanguage(t *testing.T) {
-	for _, lang := range []string{"en", "ar"} {
-		t.Run(lang, func(t *testing.T) {
-			instruction, ok := folders()[1].catalog(t, lang)["service.migrationRequired"].(string)
-			if !ok {
-				t.Fatal("missing localized migration instruction")
-			}
-			contains(t, instruction, "rimokon settings migrate", "rimokon settings migrate --print")
-		})
-	}
-}
-
-// The app follows the caster (castWatch).
-func TestStatusError_MigrationStopsBackgroundWorkersUntilStatusSucceeds(t *testing.T) {
-	service := appQML(t, "Service")
-	contains(t, service, "property bool migrationPending: false",
-		"pollIntervalSec: fastPolling && !migrationPending ? 5")
-	contains(t, indentedBlock(t, service, "  function statusFailure(code) {"), "migrationPending = true")
-	contains(t, indentedBlock(t, service, "  function applyStatus(text) {"), "migrationPending = false")
-	process := indentedBlock(t, service, "  Process {\n    id: castWatch\n")
-	contains(t, lineWith(t, process, "running:"), "!root.migrationPending")
-	matches(t, process, `(?s)if \(code === 78\) \{\s*root\.migrationPending = true.*?return\s*\}`)
-	contains(t, process, "if (root.migrationPending) return")
-	contains(t, service, "return root.watchCast && !root.migrationPending")
+	contains(t, failure, `lastError = strings.t("service.statusFailed")`)
+	excludes(t, failure, "text.trim()")
 }
 
 func TestActionError_TheStatusLeavesAnActionsErrorBe(t *testing.T) {
@@ -187,6 +147,6 @@ func TestActionError_MacOSRemoteActionsClearThePreviousError(t *testing.T) {
 	}
 	remote := read(t, contract.Repo("macos", "Sources", "Beam", "RemoteView.swift"))
 	contains(t, remote, "session.store = store")
-	matches(t, remote, `store\.newAction\(\)\s+Shell\.fire\("beam", store\.tvArgs\(\["tv", "peek"\]\)`)
+	matches(t, remote, `store\.newAction\(\)\s+Shell\.fire\("rimokon", store\.tvArgs\(\["tv", "peek"\]\)`)
 	contains(t, read(t, contract.Repo("macos", "Sources", "Beam", "BeamApp.swift")), "Caster(store: store)")
 }

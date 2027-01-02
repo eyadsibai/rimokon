@@ -45,7 +45,7 @@ func TestBroadcastOnEveryKind(t *testing.T) {
 	f.configure(tvConfig{"living", "lg", f.tv.Host()}, tvConfig{"bedroom", "dlna", f.tvs["bedroom"].Host()},
 		tvConfig{"lounge", "samsung", lounge.Host()}, tvConfig{"desk", "cec", ""}, tvConfig{"den", "lg", offHost})
 	f.cast("play", f.video("holiday clip.avi", nil, aviProbe()), "--all").
-		Want(0, "", "cast: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
+		Want(0, "", "rimokon: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
 	// den is being woken meanwhile: an LG's renderer is given a minute after its wake
 	tvs := f.groupStates(object{"living": "playing", "bedroom": "playing", "lounge": "playing", "desk": "skipped",
 		"den": "connecting"})
@@ -168,7 +168,7 @@ const mediaStop = 86 // KEYCODE_MEDIA_STOP
 // rimokon tv youtube has it do (#861). The program and the TV are the real one and a simulated one.
 func TestBroadcastYouTubeOnAnAndroidTV(t *testing.T) {
 	f := bareFixture(t)
-	f.Home = f.Home.Without("BEAM_SELF")
+	f.runsItself()
 	cert, key, err := remotev2.MakeIdentity("Beam")
 	must(t, err)
 	b, _ := pem.Decode(cert)

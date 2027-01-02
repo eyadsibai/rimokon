@@ -25,15 +25,15 @@ const (
 	bashDir = ".local/share/bash-completion/completions"
 	fishDir = ".config/fish/completions"
 	zshDir  = ".local/share/zsh/site-functions"
-	lg      = "beam -t living_room tv"
-	samsung = "beam -t office tv"
-	android = "beam -t bedroom tv"
-	cec     = "beam -t desk tv"
-	roku    = "beam -t roku_room tv"
+	lg      = "rimokon -t living_room tv"
+	samsung = "rimokon -t office tv"
+	android = "rimokon -t bedroom tv"
+	cec     = "rimokon -t desk tv"
+	roku    = "rimokon -t roku_room tv"
 )
 
 var (
-	tools        = []string{"beam", "cast", "tv-screen", "dlna"}
+	tools        = []string{"rimokon", "rimokon cast", "rimokon screen"}
 	castInternal = words("watch videos thumbs")
 )
 
@@ -157,15 +157,15 @@ func constText(t *testing.T, expr ast.Expr) string {
 
 func commandHelp(t *testing.T, run func(string, ...string) *contract.Result, tool, goos string) set {
 	t.Helper()
-	if tool == "tv-screen" && goos != "linux" {
+	if tool == "rimokon screen" && goos != "linux" {
 		// There is no executable help on Darwin; the Linux completion still has to
 		// name the commands from the actual help text shipped with the Linux program.
 		return parseHelp(read(t, contract.Repo("core/internal/screen/help.txt")), tool)
 	}
-	if tool == "beam" {
-		return parseHelp(run(tool, "help", "all").Out, "rimokon")
+	if tool == "rimokon" {
+		return parseHelp(run(tool, "help", "all").Out, tool)
 	}
-	r := run(tool, "--help")
+	r := run("rimokon", strings.Fields(tool)[1], "--help")
 	return parseHelp(r.Out+r.Err, tool)
 }
 
@@ -196,7 +196,7 @@ func TestLinuxOnlyScreenCompletionHelpOnDarwin(t *testing.T) {
 		t.Fatal("the Linux-only tool cannot print help on Darwin")
 		return nil
 	}
-	subset(t, "tv-screen help on Darwin", commandHelp(t, unexpected, "tv-screen", "darwin"), words("extend off status toggle headless"))
+	subset(t, "rimokon screen help on Darwin", commandHelp(t, unexpected, "rimokon screen", "darwin"), words("extend off status toggle headless"))
 }
 
 func TestHelpIsParsed(t *testing.T) {
@@ -208,9 +208,9 @@ func TestHelpIsParsed(t *testing.T) {
 		}
 	}
 	for tool, want := range map[string]set{
-		"beam": words("speakers"), lg: words("rew"), samsung: words("pair"),
+		"rimokon": words("speakers"), lg: words("rew"), samsung: words("pair"),
 		cec: words("find host on off prev"), android: words("adb pair playing seek"),
-		"cast": union(words("move clear prev jump sub-offset recent"), castInternal),
+		"rimokon cast": words("move clear prev jump sub-offset recent"),
 	} {
 		subset(t, tool, subs[tool], want)
 	}

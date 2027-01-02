@@ -129,7 +129,6 @@ func TestSpeakerJourneyPickSpeaker(t *testing.T) {
 		{[]string{"-s", "kitchen", "vol", "20"}, 20},
 		{[]string{"--speaker", "kitchen", "vol", "21"}, 21},
 		{[]string{"--speaker=kitchen", "vol", "22"}, 22},
-		{[]string{"--sonos", "kitchen", "vol", "23"}, 23},
 		{[]string{"-s", "kit", "vol", "24"}, 24},
 	} {
 		h.ok(c.args...)
@@ -137,31 +136,29 @@ func TestSpeakerJourneyPickSpeaker(t *testing.T) {
 	}
 	h.With("BEAM_SPEAKER=kitchen").Beam("vol", "26").Want(0, "", "")
 	vols(25, 26)
-	h.With("BEAM_SONOS=kitchen").Beam("vol", "27").Want(0, "", "")
-	vols(25, 27)
 	h.ok("-s", "kitchen", "mute")
 	want(t, []bool{h.den.State().Muted, h.kitchen.State().Muted}, []bool{false, true})
-	h.ok("-s", "kitchen", "vol").Want(0, "27\n", "")
+	h.ok("-s", "kitchen", "vol").Want(0, "26\n", "")
 	h.ok("-s", "kitchen", "unmute")
 	want(t, h.kitchen.State().Muted, false)
 	h.ok("vol", "30")
-	vols(30, 27)
+	vols(30, 26)
 	tvUntouched(h, before)
 	speakerAgents(h, true)
 	h.writeConfig("")
 	h.ok("-s", "den", "vol", "31")
-	vols(31, 27)
+	vols(31, 26)
 	tvUntouched(h, before)
 	h.ok("vol", "15")
 	h.Until("TV's own volume 15", func() bool { return h.tv.State().Volume == 15 })
-	vols(31, 27)
+	vols(31, 26)
 	r := h.Beam("-s", "attic", "vol", "20")
 	want(t, r.Code, 2)
 	contains(t, r.Err, "no speaker called 'attic'")
 	r = h.Beam("sonos", "volume")
 	want(t, r.Code, 2)
 	contains(t, r.Err, "which speaker? rimokon -s <name> ... (den, kitchen)")
-	vols(31, 27)
+	vols(31, 26)
 }
 
 func TestSpeakerJourneyBeamSonosOwnCommands(t *testing.T) {
@@ -392,7 +389,6 @@ func TestSpeakerJourneyStatus(t *testing.T) {
 	for key, value := range map[string]any{"id": "den", "kind": "sonos", "host": h.den.Host(), "reachable": true, "volume": float64(spk.Volume), "muted": spk.Muted, "playback": "PLAYING"} {
 		want(t, s[key], value)
 	}
-	want(t, st["sonos"], st["speaker"])
 	want(t, st["tv"].(map[string]any)["volume"], float64(before.Volume))
 	want(t, st["tv"].(map[string]any)["muted"], before.Muted)
 	want(t, currentJSONValues(st, "tvs", "speaker"), []any{"den"})
@@ -421,9 +417,6 @@ type barSound struct {
 // asserted just below.
 func barView(status map[string]any) barSound {
 	speaker, _ := status["speaker"].(map[string]any)
-	if len(speaker) == 0 {
-		speaker, _ = status["sonos"].(map[string]any)
-	}
 	tv := status["tv"].(map[string]any)
 	host, _ := speaker["host"].(string)
 	if host != "" {
@@ -438,7 +431,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 	before := tvSound(h)
 	plugin := filepath.Join("..", "..", "..", "..", ".config/omarchy/plugins/eyad.rimokon")
 	app := filepath.Join("..", "..", "..", "..", "apps", "linux")
-	for path, command := range map[string]string{plugin: "rimokon", app: "beam"} {
+	for _, path := range []string{plugin, app} {
 		service, err := os.ReadFile(filepath.Join(path, "Service.qml"))
 		must(t, err)
 		for _, line := range []string{
@@ -451,7 +444,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			// A linked speaker follows its selected TV. Delayed and queued edits for a
 			// speaker that's picked, or a speaker-only home's, retain that exact speaker.
 			`readonly property string standaloneSpeaker: pickedSpeaker || (!target && hasSonos ? String(sonos.id || "") : "")`,
-			"takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)",
+			"takeSpeaker(parsed.speaker || {}, parsed.speakers)",
 			"_volumeSpeakerFor = standaloneSpeaker",
 			`onTriggered: root.runVolume(["vol", String(root._volume)], root._volumeFor, root._volumeSpeakerFor)`,
 			`function targetedFor(name, args) { return name ? ["-t", "=" + name].concat(args) : args }`,
@@ -466,7 +459,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 				t.Errorf("%s/Service.qml does not contain %q", path, line)
 			}
 		}
-		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
+		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["rimokon", "status", "--json"]`)
 		// What a press asks for and the queue of what waits are run, in contract/plugin and contract/linuxapp
 	}
 	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))

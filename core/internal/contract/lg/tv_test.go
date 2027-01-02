@@ -49,7 +49,7 @@ func TestSpeakerLinked_ALinkedSpeaker(t *testing.T) {
 func TestSpeakerLinked_ASpeakerTheConfigPicks(t *testing.T) {
 	// BEAM_SPEAKER in the config, with none linked to the TV: volume goes to it
 	h := newTV(t)
-	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (h.host) + "'\n[speaker.den]\nkind = 'heos'\nhost = '" + (nowhere) + "'\n[environment]\nBEAM_SPEAKER = 'den'\n")
+	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '" + (h.host) + "'\n[speaker.den]\nkind = 'heos'\nhost = '" + (nowhere) + "'\n[environment]\nRIMOKON_SPEAKER = 'den'\n")
 	h.wantSpeakerCommands()
 }
 

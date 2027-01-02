@@ -60,7 +60,7 @@ func TestItKeepsToItsTVAndSpeaker(t *testing.T) {
 	equals(t, w.refused("move", object{"from": "bedroom", "to": "living"}), "this rimokon web is pinned to bedroom (rimokon -t)")
 	const why = "this rimokon web is pinned to bedroom (rimokon -t)"
 	equals(t, w.refused("link", object{"url": "https://a/", "all": true}), why)
-	h := plus(jsonHeader, headers{"X-Beam-Token": w.token})
+	h := plus(jsonHeader, headers{"X-Rimokon-Token": w.token})
 	for _, extra := range []object{{"tv": "living"}, {"all": true}} {
 		r := w.req("POST", "/cast", plus(object{"url": "https://a/"}, extra), h)
 		equals(t, r.code, 400)
@@ -271,11 +271,6 @@ func TestMediaIsForTheCurrentTVOrTheOneItIsTold(t *testing.T) {
 			equals(t, w.status()["pinned"], len(options) != 0)
 			w.api("media", object{"cmd": "play"})
 			w.lastCommand(slices.Concat([]string{"beam"}, options, []string{"tv", "play"}), "")
-			env := w.env()
-			_, noCore := env["BEAM_NO_CORE"]
-			equals(t, noCore, false)
-			_, ok := env["BEAM_WEB_NO_CORE"]
-			equals(t, ok, false)
 		})
 	}
 }

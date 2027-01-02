@@ -55,7 +55,6 @@ the default, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": true,
           "default": true,
           "sleep_at": null,
@@ -67,7 +66,6 @@ the default, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": false,
           "default": false,
           "sleep_at": null,
@@ -84,16 +82,6 @@ the default, --json
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "hdmi",
         "target": "living",
@@ -173,7 +161,6 @@ another than the default, with a receiver, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": false,
           "default": true,
           "sleep_at": null,
@@ -185,7 +172,6 @@ another than the default, with a receiver, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": true,
           "default": false,
           "sleep_at": null,
@@ -202,24 +188,6 @@ another than the default, with a receiver, --json
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": true,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": -34.5,
-        "volume_minimum": false,
-        "power": "on",
-        "input": "CD",
-        "sound_mode": "STEREO",
-        "kind_name": "Denon/Marantz",
-        "can_level": false,
-        "can_group": false
-      },
       "contextual": {
         "mode": "basic",
         "target": "den",
@@ -293,7 +261,6 @@ another than the default, with a receiver that's gone, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": false,
           "default": true,
           "sleep_at": null,
@@ -305,7 +272,6 @@ another than the default, with a receiver that's gone, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": true,
           "default": false,
           "sleep_at": null,
@@ -322,24 +288,6 @@ another than the default, with a receiver that's gone, --json
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": null,
-        "volume_minimum": false,
-        "power": "",
-        "input": "",
-        "sound_mode": "",
-        "kind_name": "Denon/Marantz",
-        "can_level": false,
-        "can_group": false
-      },
       "contextual": {
         "mode": "basic",
         "target": "den",
@@ -404,7 +352,6 @@ no default, the first, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": true,
           "default": true,
           "sleep_at": null,
@@ -416,7 +363,6 @@ no default, the first, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": false,
           "default": false,
           "sleep_at": null,
@@ -433,16 +379,6 @@ no default, the first, --json
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "hdmi",
         "target": "living",
@@ -513,7 +449,6 @@ a default that isn't there, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": true,
           "default": false,
           "sleep_at": null,
@@ -525,7 +460,6 @@ a default that isn't there, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": false,
           "default": false,
           "sleep_at": null,
@@ -542,16 +476,6 @@ a default that isn't there, --json
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "hdmi",
         "target": "living",
@@ -618,16 +542,6 @@ a TV by its address, and none set up, --json
       "tvs": [],
       "speakers": [],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "basic",
         "target": "",
@@ -705,24 +619,6 @@ a TV by its address, and only a receiver set up, --json
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": true,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": -34.5,
-        "volume_minimum": false,
-        "power": "on",
-        "input": "CD",
-        "sound_mode": "STEREO",
-        "kind_name": "Denon/Marantz",
-        "can_level": false,
-        "can_group": false
-      },
       "contextual": {
         "mode": "basic",
         "target": "",
@@ -796,24 +692,6 @@ only a receiver, --json
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": true,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": -34.5,
-        "volume_minimum": false,
-        "power": "on",
-        "input": "CD",
-        "sound_mode": "STEREO",
-        "kind_name": "Denon/Marantz",
-        "can_level": false,
-        "can_group": false
-      },
       "contextual": {
         "mode": "speaker",
         "target": "hall",
@@ -885,16 +763,6 @@ nothing at all, --json
       "tvs": [],
       "speakers": [],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "basic",
         "target": "",

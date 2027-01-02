@@ -39,7 +39,7 @@ type Environment struct {
 	Out, Err                  io.Writer
 	Commands                  Commands
 	// BuiltExecutable is the verified executable of a current-source
-	// bootstrap. An empty value means build Beam with Go as usual.
+	// bootstrap. An empty value means build Rimokon with Go as usual.
 	BuiltExecutable string
 }
 
@@ -128,7 +128,7 @@ func Run(ctx context.Context, env Environment, args []string) int {
 			return 1
 		}
 		env.Home = home
-		// The actual adapter also supplies HOME to Beam's menu and widget
+		// The actual adapter also supplies HOME to Rimokon's menu and widget
 		// commands. Use the same physical destination, without mutating the
 		// caller's runner or the shell-facing display path.
 		if commands, ok := env.Commands.(*OSCommands); ok {
@@ -166,6 +166,9 @@ func (s *session) run(ctx context.Context) (int, error) {
 			return 1, nil
 		}
 		if s.mode == buildOnly {
+			if _, err := os.Lstat(s.source(oldBuild[0])); err == nil {
+				fmt.Fprintf(s.Err, "%s is from before v0.14.0, and a link to it goes on running that: link %s instead, then delete it\n", oldBuild[0], programRel)
+			}
 			return 0, nil
 		}
 	}
@@ -200,7 +203,7 @@ func (s *session) run(ctx context.Context) (int, error) {
 		if err := ctx.Err(); err != nil {
 			return 1, err
 		}
-		fmt.Fprintf(s.Out, "Uninstalled Rimokon from %s (your settings are kept, in ~/.config/rimokon or ~/.config/beam)\n", s.displayHome)
+		fmt.Fprintf(s.Out, "Uninstalled Rimokon from %s (your settings and pairing keys are kept, in ~/.config)\n", s.displayHome)
 		return 0, nil
 	}
 	if s.dev {
@@ -226,9 +229,6 @@ func (s *session) run(ctx context.Context) (int, error) {
 			return 1, err
 		}
 	}
-	if err := s.migrateMPRISUnit(); err != nil {
-		return 1, err
-	}
 	if !s.dev {
 		for _, rel := range files.plugins {
 			if err := ctx.Err(); err != nil {
@@ -242,6 +242,9 @@ func (s *session) run(ctx context.Context) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 1, err
 	}
+	if err := s.removeOldBuild(); err != nil {
+		return 1, err
+	}
 	if err := s.prune(files, false); err != nil {
 		return 1, err
 	}
@@ -253,10 +256,6 @@ func (s *session) run(ctx context.Context) (int, error) {
 	}
 	if err := ctx.Err(); err != nil {
 		return 1, err
-	}
-	if err := s.migratePlugin(ctx); err != nil {
-		fmt.Fprintf(s.Err, "couldn't migrate the Omarchy widget: %v\n", err)
-		s.skipped = true
 	}
 	s.menu(ctx, "install")
 	if err := ctx.Err(); err != nil {
@@ -273,7 +272,7 @@ func (s *session) run(ctx context.Context) (int, error) {
 	}
 	showHint := false
 	if _, err := s.Commands.LookPath("omarchy"); err == nil {
-		err := s.exec(ctx, s.source(beamRel), "", []string{"--widget-status"}, io.Discard, io.Discard)
+		err := s.exec(ctx, s.source(programRel), "", []string{"--widget-status"}, io.Discard, io.Discard)
 		showHint = commandStatus(err) == 1
 	}
 	if err := ctx.Err(); err != nil {
@@ -292,7 +291,21 @@ func (s *session) run(ctx context.Context) (int, error) {
 	return 0, nil
 }
 
-const beamRel = ".local/bin/beam"
+const programRel = ".local/bin/rimokon"
+
+// oldBuild is what install.sh built in the checkout until v0.13.0. Only then it was called beam.
+var oldBuild = [...]string{".local/bin/beam", ".local/bin/beam.new", ".local/bin/.beam-installer-v1"}
+
+// removeOldBuild runs when the links lead to the new program. The links that led to the old one hang then, and prune
+// takes them out.
+func (s *session) removeOldBuild() error {
+	for _, rel := range oldBuild {
+		if err := os.RemoveAll(s.source(rel)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
 func (s *session) exec(ctx context.Context, path, dir string, args []string, out, diagnostic io.Writer) error {
 	return s.Commands.Run(ctx, Command{Path: path, Dir: dir, Args: args, Stdout: out, Stderr: diagnostic})
@@ -330,22 +343,22 @@ func (s *session) build(ctx context.Context) bool {
 			return false
 		}
 	}
-	beam := s.source(beamRel)
+	program := s.source(programRel)
 	lock, err := s.lockBuild(ctx)
 	if err != nil {
 		fmt.Fprintln(s.Err, err)
-		s.reportBuildFailure(beam)
+		s.reportBuildFailure(program)
 		return false
 	}
 	defer lock.Close()
-	stage := beam + ".new"
+	stage := program + ".new"
 	// A leftover stage is generated output. In particular do not let a stale
 	// symlink redirect the builder's output into another file.
 	if info, statErr := os.Lstat(stage); statErr == nil {
 		if info.IsDir() {
 			err = fmt.Errorf("%s is a directory", stage)
 		} else if sourceInfo, sourceErr := os.Stat(s.BuiltExecutable); sourceErr == nil && os.SameFile(info, sourceInfo) {
-			fmt.Fprintln(s.Err, "install.sh: the bootstrap cannot be the generated beam.new path")
+			fmt.Fprintln(s.Err, "install.sh: the bootstrap cannot be the generated rimokon.new path")
 			return false
 		} else {
 			err = os.Remove(stage)
@@ -373,7 +386,7 @@ func (s *session) build(ctx context.Context) bool {
 			if err == nil {
 				err = ctx.Err()
 				if err == nil {
-					err = os.Rename(stage, beam)
+					err = os.Rename(stage, program)
 				}
 				if finishErr := capability.finish(err == nil); finishErr != nil {
 					fmt.Fprintf(s.Err, "install.sh: %v\n", finishErr)
@@ -395,12 +408,12 @@ func (s *session) build(ctx context.Context) bool {
 			fmt.Fprintln(s.Err, cleanupErr)
 		}
 	}
-	s.reportBuildFailure(beam)
+	s.reportBuildFailure(program)
 	return false
 }
 
-func (s *session) reportBuildFailure(beam string) {
-	if info, statErr := os.Stat(beam); statErr == nil && info.Mode().Perm()&0o111 != 0 {
+func (s *session) reportBuildFailure(program string) {
+	if info, statErr := os.Stat(program); statErr == nil && info.Mode().Perm()&0o111 != 0 {
 		fmt.Fprintln(s.Err, "install.sh: couldn't build Rimokon (go's errors are above), so this update wasn't applied: the binary and the install from before stay; Rimokon needs Go 1.24 or newer")
 	} else {
 		fmt.Fprintln(s.Err, "install.sh: couldn't build Rimokon (go's errors are above), so nothing was installed; Rimokon needs Go 1.24 or newer")
@@ -446,7 +459,7 @@ func (s *session) stopSchedulesOn(ctx context.Context, goos string) error {
 	if err != nil {
 		return err
 	}
-	store := schedule.Store{Dir: filepath.Join(naming.Path(base), "schedule")}
+	store := schedule.Store{Dir: filepath.Join(base, naming.New, "schedule")}
 	manager := func(name string) func(context.Context, ...string) ([]byte, error) {
 		return func(ctx context.Context, args ...string) ([]byte, error) {
 			path, err := s.Commands.LookPath(name)
@@ -483,7 +496,7 @@ func (s *session) menu(ctx context.Context, verb string) {
 	} else if _, err := os.Stat(s.home(".config/omarchy/extensions/omarchy-menu.jsonc")); err != nil {
 		return
 	}
-	if err := s.exec(ctx, s.source(beamRel), "", []string{"menu", verb}, s.Out, s.Err); err != nil {
+	if err := s.exec(ctx, s.source(programRel), "", []string{"menu", verb}, s.Out, s.Err); err != nil {
 		fmt.Fprintf(s.Err, "couldn't update the Omarchy menu (rimokon menu %s)\n", verb)
 	}
 }
@@ -493,7 +506,7 @@ func (s *session) hyprland(ctx context.Context) {
 	if _, err := os.Stat(s.home(".config/hypr/rimokon.lua")); err != nil {
 		return
 	}
-	if err := s.exec(ctx, s.source(beamRel), "", []string{"omarchy", "remove", "windows", "keys", "--yes"}, s.Out, s.Err); err != nil {
+	if err := s.exec(ctx, s.source(programRel), "", []string{"omarchy", "remove", "windows", "keys", "--yes"}, s.Out, s.Err); err != nil {
 		fmt.Fprintln(s.Err, "couldn't take Rimokon out of Hyprland's settings (rimokon omarchy remove)")
 	}
 }

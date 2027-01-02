@@ -132,7 +132,7 @@ private struct TVRemoteView: View {
             session.tvKind = store.tvKind
             store.watching += 1
             caster.watch(true)
-            store.refreshApps(force: true)   // picks up a changed BEAM_APPS
+            store.refreshApps(force: true)   // picks up a changed RIMOKON_APPS
             // Keys work the remote until the box is clicked, not the box that macOS focuses first
             DispatchQueue.main.async { NSApp.keyWindow?.makeFirstResponder(nil); typing = false }
         }
@@ -163,7 +163,7 @@ private struct TVRemoteView: View {
             if !cec && !store.controlOnly {
                 Button {
                     store.newAction()
-                    Shell.fire("beam", store.tvArgs(["tv", "peek"]), timeout: nil)
+                    Shell.fire("rimokon", store.tvArgs(["tv", "peek"]), timeout: nil)
                 } label: { Image(systemName: "eye") }
                     .buttonStyle(.borderless).help("See the TV's screen")
             }

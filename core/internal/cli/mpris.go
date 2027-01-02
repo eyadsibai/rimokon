@@ -16,9 +16,8 @@ import (
 var runMpris = mpris.Run
 
 // beam mpris: the media keys (internal/mpris), for the TV beam means (-t, BEAM_TV) and the
-// speaker linked to it. It runs beam and the sibling caster executable.
+// speaker linked to it. It runs this program for both, and for what's cast.
 func (b *beam) mpris(args []string) int {
-	b.logAs = "beam"
 	if goruntime.GOOS != "linux" {
 		fmt.Fprintln(b.stderr, naming.Command()+": rimokon mpris needs Linux (MPRIS is a D-Bus interface)")
 		b.logErr = "rimokon mpris needs Linux (MPRIS is a D-Bus interface)"
@@ -45,7 +44,6 @@ func (b *beam) mpris(args []string) int {
 	}
 	if b.wantSp != "" {
 		os.Setenv("BEAM_SPEAKER", b.wantSp)
-		os.Setenv("BEAM_SONOS", b.wantSp)
 	}
 	kind, speaker := config.DefaultKind, false // lg with no TV set up, as tvcommon.tv_brand
 	s := snapshot.Values
@@ -58,15 +56,12 @@ func (b *beam) mpris(args []string) int {
 		if wantSp == "" {
 			wantSp = s.Value("BEAM_SPEAKER")
 		}
-		if wantSp == "" {
-			wantSp = s.Value("BEAM_SONOS")
-		}
 		spk, err := config.ResolveSpeaker(wantSp, tv, s, false)
 		speaker = err == nil && spk != nil && spk.Value("host") != ""
 	}
 	beam := b.beamNow()
 	if st, err := os.Stat(beam); beam == "" || err != nil || st.IsDir() {
-		beam = lookPath("beam")
+		beam = lookPath(naming.New)
 	}
 	about := device.About(kind)
 	// Told of a TV of its own (-t, an address), it doesn't go by what others see of the default one

@@ -311,25 +311,18 @@ console.log(JSON.stringify([
 	}
 }
 
-func TestExtensionNegotiatesHeaderBeforeSendingLink(t *testing.T) {
+// A link is sent once, whatever comes of it: one that was lost may be on the TV.
+func TestExtensionSendsALinkOnce(t *testing.T) {
 	const script = `
 const pairing = {base: "http://127.0.0.1:8770", token: "test-token"};
 const outcomes = [];
-for (const mode of ["new", "old-cors", "old-rejects", "post-error", "post-lost", "both-reject"]) {
+for (const mode of ["sent", "rejected", "lost"]) {
   const requests = [];
   globalThis.fetch = async (url, opts) => {
-    const path = new URL(url).pathname;
-    const token = opts.headers["X-Rimokon-Token"] ? "new" : opts.headers["X-Beam-Token"] ? "old" : "missing";
-    requests.push(opts.method + " " + path + " " + token);
-    // Recorded v0.12 CORS response permits only Content-Type and X-Beam-Token.
-    const allowed = "Content-Type, X-Beam-Token".toLowerCase().split(", ");
-    if (mode === "old-cors" && Object.keys(opts.headers).some(k => !allowed.includes(k.toLowerCase()))) {
-      throw new TypeError("CORS header not allowed");
-    }
-    let status = 200;
-    if ((mode === "old-rejects" && token === "new") || mode === "both-reject" || (mode === "post-error" && opts.method === "POST")) status = 403;
-    if (mode === "post-lost" && opts.method === "POST") throw new TypeError("response lost");
-    return {status, ok: status === 200, json: async () => ({ok: status === 200, data: path === "/tvs" ? ["tv"] : "sent"})};
+    requests.push([opts.method, new URL(url).pathname, ...Object.entries(opts.headers).map(h => h.join(": ")).sort()].join(" "));
+    if (mode === "lost") throw new TypeError("response lost");
+    const status = mode === "rejected" ? 403 : 200;
+    return {status, ok: status === 200, json: async () => ({ok: status === 200, data: "sent"})};
   };
   let result;
   try { result = await c.sendLink(pairing, "https://example.com/video", {mode: "queue"}); }
@@ -344,24 +337,13 @@ console.log(JSON.stringify(outcomes));
 		Result   string
 	}
 	commonJS(t, script, &got)
-	want := map[string]struct {
-		requests []string
-		result   string
-	}{
-		"new":         {[]string{"GET /tvs new", "POST /cast new"}, "sent"},
-		"old-cors":    {[]string{"GET /tvs new", "GET /tvs old", "POST /cast old"}, "sent"},
-		"old-rejects": {[]string{"GET /tvs new", "GET /tvs old", "POST /cast old"}, "sent"},
-		"post-error":  {[]string{"GET /tvs new", "POST /cast new"}, "pairing"},
-		"post-lost":   {[]string{"GET /tvs new", "POST /cast new"}, "down"},
-		"both-reject": {[]string{"GET /tvs new", "GET /tvs old"}, "pairing"},
-	}
-	if len(got) != len(want) {
-		t.Fatalf("got %d out of %d cases", len(got), len(want))
+	results := map[string]string{"sent": "sent", "rejected": "pairing", "lost": "down"}
+	if len(got) != len(results) {
+		t.Fatalf("got %d out of %d cases", len(got), len(results))
 	}
 	for _, entry := range got {
-		w := want[entry.Mode]
-		if !slices.Equal(entry.Requests, w.requests) || entry.Result != w.result {
-			t.Errorf("%s: requests %v result %q, want %v %q", entry.Mode, entry.Requests, entry.Result, w.requests, w.result)
+		if want := []string{"POST /cast Content-Type: application/json X-Rimokon-Token: test-token"}; !slices.Equal(entry.Requests, want) || entry.Result != results[entry.Mode] {
+			t.Errorf("%s: requests %q result %q, want %q %q", entry.Mode, entry.Requests, entry.Result, want, results[entry.Mode])
 		}
 	}
 }

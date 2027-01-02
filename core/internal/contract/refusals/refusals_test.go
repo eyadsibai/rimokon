@@ -46,7 +46,7 @@ host = "127.0.0.40"
 const known = "known: living, sam, shield, kitchen, hdmi, odd"
 
 // deviceTools are what a TV or a speaker is reached with: none of these commands runs one.
-var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "cec-client", "adb", "avahi-resolve",
+var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve",
 	"systemd-run", "sunshine", "moonlight"}
 
 type home struct {
@@ -93,11 +93,6 @@ func (h *home) lines(name string) []string {
 	return l[:len(l)-1]
 }
 
-// part is the component for the command lines in the log.
-func part() string {
-	return "beam-core"
-}
-
 // refused runs beam with args, which ends with code, nothing on stdout and stderr, and a
 // line in the log for the command: "<part> ERROR <cmd>: exit <code> in <T>: <why>".
 // A line with no reason has why "".
@@ -109,7 +104,7 @@ func (h *home) refused(code int, stderr, cmd, why string, args ...string) {
 	if why != "" {
 		why = ": " + why
 	}
-	want := regexp.MustCompile(`^\S+ ` + regexp.QuoteMeta(part()) + ` ERROR \[\d+\] ` + regexp.QuoteMeta(cmd) +
+	want := regexp.MustCompile(`^\S+ rimokon ERROR \[\d+\] ` + regexp.QuoteMeta(cmd) +
 		`: exit ` + strconv.Itoa(code) + ` in [0-9.]+s` + regexp.QuoteMeta(why) + `$`)
 	if len(got) != 1 || !want.MatchString(got[0]) {
 		h.t.Errorf("beam %s: the log's new lines are %q, want one matching %s", strings.Join(args, " "), got, want)

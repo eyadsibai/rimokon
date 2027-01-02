@@ -128,25 +128,3 @@ func change(path string, before copyInfo, action string) (string, error) {
 	}
 	return "updated", nil
 }
-
-// SHA-256 of skills/beam/SKILL.md from each pre-rename release that shipped it.
-// Only a known copy gets a migration note. The old folder is never managed.
-var oldSkill = map[string]bool{
-	"d0e7fed68c7f2b34bc6abee9011a31e3a697285b440e5ac7bb044d27671515f3": true, // v0.6.0, v0.6.1
-	"495cfa530a21460e9c03a4ed3fa9abc1a2223d181337090f1665389da8ac6d00": true, // v0.7.0
-	"dce99dcd579e674c03783f5ab61a413803336edd7d7d1091ffea9f1058086ee8": true, // v0.8.0
-	"b991a0411b61f6567047e7d0e035d06902ba36c6183026240062e557f8801219": true, // v0.9.0, v0.10.0
-	"c118ff252e107e1f98de991710167b9a00a77abd5d684137d672e83d567f37bc": true, // v0.10.1
-	"42097d5460b769a6a1da0ac08beb330389f581ac6bd6a9924a84efec90de8a9c": true, // v0.11.0
-	"354b05b89424bb801faf3a868e3882639663d3b21d2cec2590dd17fe58248a8a": true, // v0.12.0
-}
-
-func oldBeam(path string) bool {
-	file := filepath.Join(filepath.Dir(path), "beam", "SKILL.md")
-	st, err := os.Lstat(file)
-	if err != nil || !st.Mode().IsRegular() || st.Size() > 1<<20 {
-		return false
-	}
-	data, err := os.ReadFile(file)
-	return err == nil && oldSkill[fmt.Sprintf("%x", sha256.Sum256(data))]
-}

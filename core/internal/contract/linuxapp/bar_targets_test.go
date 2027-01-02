@@ -55,7 +55,7 @@ const volumeDebounce = timer(), powerSettle = timer(), screenSettle = timer(), s
 const actionProcess = { running: false, command: null }, volumeProcess = { running: false, command: null };
 const statusProcess = { running: false, command: null, forSelected: "", forSpeaker: "", exited: false };
 const actionOut = { text: "" }, actionErr = { text: "" }, volumeErr = { text: "" }, statusErr = { text: "" };
-const root = { loaded: true, missingCli: false, migrationPending: false, selected: "", tv: { id: "den" }, sonos: {}, tvs: [{ id: "den", kind: "lg", default: true }, { id: "bedroom", kind: "lg", default: false }],
+const root = { loaded: true, missingCli: false, selected: "", tv: { id: "den" }, sonos: {}, tvs: [{ id: "den", kind: "lg", default: true }, { id: "bedroom", kind: "lg", default: false }],
   moveSaid: "", moveFailed: false, _volume: -1, _muted: -1, _tvPower: -1, _screenActive: -1, sleepEnd: 0, lastError: "", heldError: "", actionStatus: "", runningLabel: "", actionKind: "",
   _refreshAgain: false, _volumeFor: "", _volumeSpeakerFor: "", _waiting: [], _steps: [], _turn: 0, speakerBrand: "Sonos",
   speakers: [], pickedSpeaker: "", speakerChosen: false, speakerGone: false, setup: { configured: true },
@@ -103,7 +103,7 @@ func runNode(t *testing.T, script string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, node, "-")
-	cmd.Env = []string{"HOME=" + t.TempDir(), "BEAM_NO_DISCOVERY=1"}
+	cmd.Env = []string{"HOME=" + t.TempDir(), "RIMOKON_NO_DISCOVERY=1"}
 	cmd.Stdin = strings.NewReader(script)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v\n%s", err, out)

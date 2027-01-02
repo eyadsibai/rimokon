@@ -45,7 +45,7 @@ type cecNode struct {
 func adapterName(adapter string) (string, error) {
 	name := filepath.Base(adapter)
 	if adapter != "/dev/"+name || !cecName.MatchString(name) {
-		return "", fmt.Errorf("CECTV_ADAPTER must be an exact /dev/cecN path")
+		return "", fmt.Errorf("RIMOKON_CEC_ADAPTER must be an exact /dev/cecN path")
 	}
 	return name, nil
 }
@@ -379,7 +379,7 @@ func mkdir(t *testing.T, dir string) {
 
 func newVividHome(t *testing.T) *vividHome {
 	t.Helper()
-	adapter := os.Getenv("CECTV_ADAPTER")
+	adapter := os.Getenv("RIMOKON_CEC_ADAPTER")
 	enabled, err := vividOptIn(os.Getenv("RIMOKON_CEC_VIVID"), adapter, os.Getenv("CI"), os.Getenv("GITHUB_ACTIONS"), os.Getenv("RUNNER_ENVIRONMENT"))
 	if err != nil {
 		t.Fatal(err)
@@ -393,7 +393,7 @@ func newVividHome(t *testing.T) *vividHome {
 	}
 	// Only after this metadata check can we resolve any real test tools.
 	beam := os.Getenv("RIMOKON_BIN")
-	if !filepath.IsAbs(beam) || filepath.Base(beam) != "beam" {
+	if !filepath.IsAbs(beam) || filepath.Base(beam) != "rimokon" {
 		t.Fatal("RIMOKON_BIN must be the absolute built Rimokon binary for this CI job")
 	}
 	info, err := os.Lstat(beam)
@@ -427,20 +427,20 @@ func newVividHome(t *testing.T) *vividHome {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	for _, sub := range []string{"bin", "config/beam", "state", "cache", "run", "share", "tmp"} {
+	for _, sub := range []string{"bin", "config/rimokon", "state", "cache", "run", "share", "tmp"} {
 		mkdir(t, filepath.Join(dir, sub))
 	}
 	if err := os.Symlink(client, filepath.Join(dir, "bin", "cec-client")); err != nil {
 		t.Fatal(err)
 	}
 	config := "default = 'tv'\n[tv.tv]\nkind = 'cec'\nhost = " + strconv.Quote(adapter) + "\n"
-	if err := os.WriteFile(filepath.Join(dir, "config/beam/config.toml"), []byte(config), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "config/rimokon/config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	h := &vividHome{t: t, adapter: adapter, dir: dir, beam: beam, nodes: nodes,
 		env: []string{"HOME=" + dir, "PATH=" + filepath.Join(dir, "bin"), "XDG_CONFIG_HOME=" + filepath.Join(dir, "config"),
 			"XDG_STATE_HOME=" + filepath.Join(dir, "state"), "XDG_CACHE_HOME=" + filepath.Join(dir, "cache"), "XDG_RUNTIME_DIR=" + filepath.Join(dir, "run"),
-			"XDG_DATA_HOME=" + filepath.Join(dir, "share"), "TMPDIR=" + filepath.Join(dir, "tmp"), "CECTV_ADAPTER=" + adapter, "BEAM_NO_DISCOVERY=1",
+			"XDG_DATA_HOME=" + filepath.Join(dir, "share"), "TMPDIR=" + filepath.Join(dir, "tmp"), "RIMOKON_CEC_ADAPTER=" + adapter, "RIMOKON_NO_DISCOVERY=1",
 			"LANG=C", "DBUS_SESSION_BUS_ADDRESS=unix:path=" + filepath.Join(dir, "run/bus"), "DBUS_SYSTEM_BUS_ADDRESS=unix:path=" + filepath.Join(dir, "run/bus"),
 			"http_proxy=http://127.0.0.1:9", "https_proxy=http://127.0.0.1:9", "HTTP_PROXY=http://127.0.0.1:9", "HTTPS_PROXY=http://127.0.0.1:9"}}
 	caps := map[string]string{}

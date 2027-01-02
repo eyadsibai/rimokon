@@ -110,7 +110,7 @@ func TestLastLines(t *testing.T) {
 }
 
 func TestFollower(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "beam", "beam.log")
+	path := filepath.Join(t.TempDir(), "rimokon", "rimokon.log")
 	var out bytes.Buffer
 	w := &follower{path: path, wanted: regexp.MustCompile("^a"), out: &out}
 	defer func() { // it made the folder: only its owner may look in

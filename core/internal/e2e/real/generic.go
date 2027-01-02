@@ -15,6 +15,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 const publicYouTubeID = "jNQXAC9IVRw" // Me at the zoo, the legacy journey's public 19-second video.
@@ -217,7 +219,7 @@ func developerModeJourney(ctx context.Context, r *runner, _ io.Writer) error {
 	if !r.intent.optional.devmode {
 		return skipped{"set RIMOKON_E2E_DEVMODE=1 to authorize read-only Developer Mode status (RIMOKON_E2E_SKIP_DEVMODE=1 skips it)"}
 	}
-	path := filepath.Join(r.root, "config", "beam", "keys", r.selection.TV.Name+".lg-devmode-token")
+	path := filepath.Join(r.root, "config", naming.New, "keys", r.selection.TV.Name+".lg-devmode-token")
 	before, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return skipped{"no Developer Mode token saved for this TV"}

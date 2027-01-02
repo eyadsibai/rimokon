@@ -31,10 +31,10 @@ func (d *Doctor) checkTools(r *Report) {
 	tool("yt-dlp", "optional for casting web links and listing YouTube search results", Warn, installhint.YTDLP)
 }
 
-// checkOldUnits is about systemd units of the user's own that still run a command Beam no
-// longer has: each fails every time it runs. Said only when there's one.
-func checkOldUnits(r *Report) {
-	base := filepath.Join(filepath.Dir(config.ConfigDir()), "systemd", "user")
+// checkOldUnits is about systemd units of the user's own that run a command which Rimokon had, and has no more, or
+// rimokon where it isn't. Said only when there's one. (checkOwnUnits has those that came with Rimokon.)
+func (d *Doctor) checkOldUnits(r *Report) {
+	base := userUnits()
 	var units []string
 	// (and what systemctl --user edit writes: name.service.d's, and service.d's for every service)
 	for _, what := range []string{"*.service", "*.service.d/*.conf", "service.d/*.conf"} {
@@ -44,18 +44,31 @@ func checkOldUnits(r *Report) {
 	slices.Sort(units)
 	for _, unit := range units {
 		text, err := os.ReadFile(unit)
-		if err != nil {
+		if err != nil || slices.ContainsFunc(ownUnits, func(u [2]string) bool { return stem(u[0]) == stem(filepath.Base(unit)) }) {
 			continue
 		}
-		for _, tool := range unitRuns(string(text)) {
-			if tool == naming.Old {
-				r.add("tools", Warn, strings.TrimPrefix(unit, base+"/")+" runs beam", "beam is now rimokon",
-					"edit "+unit+" to run rimokon, then: systemctl --user daemon-reload")
-				continue
+		runs := strings.TrimPrefix(unit, base+"/") + " runs "
+		const reload = ", then: systemctl --user daemon-reload"
+		for _, program := range unitPrograms(string(text)) {
+			name := filepath.Base(program)
+			if now := gone[name]; now != "" && !d.isThere(program) {
+				r.add("tools", Warn, runs+name, "there's no "+name+" command any more", "edit "+unit+" to run "+now+reload)
+				break
 			}
-			r.add("tools", Warn, strings.TrimPrefix(unit, base+"/")+" runs "+tool, tool+" is gone: "+removedTools[tool],
-				"edit "+unit+" to run rimokon instead, then: systemctl --user daemon-reload")
+			if at := inHome(program); name == naming.New && filepath.IsAbs(at) && !isFile(at) {
+				r.add("tools", Warn, runs+program, "there's no such file", "edit "+unit+" to run what `command -v rimokon` says"+reload)
+				break
+			}
 		}
+	}
+}
+
+// checkOldMenu is about the rows that v0.13.0 and older put into the Omarchy menu: they run beam.
+func checkOldMenu(r *Report) {
+	home, _ := os.UserHomeDir()
+	menu := filepath.Join(home, ".config", "omarchy", "extensions", "omarchy-menu.jsonc") // (cli's menuFile)
+	if text, err := os.ReadFile(menu); err == nil && strings.Contains(string(text), "\n  // >>> beam-tv") {
+		r.add("tools", Warn, "Omarchy menu", "its TV rows run beam, and there's no such command any more", "rimokon menu install")
 	}
 }
 

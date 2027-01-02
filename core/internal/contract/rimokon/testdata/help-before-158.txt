@@ -3,7 +3,7 @@ HDMI-CEC), speakers and casting.
 
   rimokon [-t TV] [-s SPEAKER] <command>
                               -t picks a TV and -s a speaker by name for this command
-                              (or RIMOKON_TV= / RIMOKON_SPEAKER= in the environment; RIMOKON_SONOS= too)
+                              (or RIMOKON_TV= / RIMOKON_SPEAKER= in the environment)
   rimokon <tv> <command>      the same, naming the TV first: rimokon bedroom vol 20 (the start
                               of its name does, when no other TV's starts the same: rimokon bed off)
 
@@ -20,7 +20,7 @@ HDMI-CEC), speakers and casting.
   rimokon doctor [--json]     check the whole setup and say what to fix (changes nothing)
   rimokon logs [-f] [-n N] [--component NAME] [--level LEVEL]
                               what Rimokon did and why it failed, from the bar, the remotes, the
-                              Mac app and AI apps too (~/.local/state/rimokon/beam.log)
+                              Mac app and AI apps too (~/.local/state/rimokon/rimokon.log)
   rimokon logs --bundle [FILE] [--keep-ips]
                               the log for a bug report, with your home, user name, addresses
                               (IPv4 kept with --keep-ips), host names and TV names taken out
@@ -119,5 +119,4 @@ Settings: ~/.config/rimokon/config.toml (TOML; `rimokon setup` writes the TV and
   [speaker.arc]
   kind = "sonos"
   host = "<ip>"
-  rimokon settings migrate [--print]  convert a plain config from before v0.11.0
 Pairing keys are in ~/.config/rimokon/keys/, readable only by you.

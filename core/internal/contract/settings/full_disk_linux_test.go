@@ -33,7 +33,7 @@ func TestSettingsFileOnAFullDisk(t *testing.T) {
 	// invoke the installed executable, and inspect the old bytes and directory.
 	p = home.Script(`exec "$TEST_UNSHARE" -rm sh -c '
 set -e
-d="$HOME/config/beam"
+d="$HOME/config/rimokon"
 "$TEST_MOUNT" -t tmpfs -o size=64k tmpfs "$d"
 printf %s "$TEST_CONFIG" >"$d/config.toml"
 head -c 1048576 /dev/zero >"$d/fill" 2>/dev/null || :

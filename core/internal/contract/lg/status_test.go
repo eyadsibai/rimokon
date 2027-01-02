@@ -147,7 +147,6 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "can_cast": true,
       "host": "127.0.0.9",
       "speaker": "x",
-      "sonos": "x",
       "current": false,
       "default": false,
       "sleep_at": null,
@@ -159,7 +158,6 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "can_cast": false,
       "host": "auto",
       "speaker": "",
-      "sonos": "",
       "current": false,
       "default": false,
       "sleep_at": null,
@@ -184,8 +182,8 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
       "name": "movie",
       "description": "Lights down, the TV on"
     }
-  ],`
-	h.Beam("status", "--json").Want(0, h.statusJSON("      \"sleep_in\": null\n    }\n  ],\n  \"speakers\": [],\n  \"scenes\": [],",
+  ]`
+	h.Beam("status", "--json").Want(0, h.statusJSON("      \"sleep_in\": null\n    }\n  ],\n  \"speakers\": [],\n  \"scenes\": []",
 		"      \"sleep_in\": null\n    },"+tvs), "")
 }
 
@@ -193,7 +191,7 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
 // on its pidfile (here the test holds it). It's the record's path.
 func (h *home) timer(tv string, secs float64) string {
 	h.t.Helper()
-	dir := h.Path("run/beam-sleep")
+	dir := h.Path("run/rimokon-sleep")
 	must(h.t, os.MkdirAll(dir, 0o700))
 	sleep, err := exec.LookPath("sleep")
 	must(h.t, err)
@@ -201,7 +199,7 @@ func (h *home) timer(tv string, secs float64) string {
 	must(h.t, waiting.Start())
 	h.t.Cleanup(func() { waiting.Process.Kill(); waiting.Wait() })
 	rec, err := json.Marshal(map[string]any{"tv": tv, "token": "abc123", "at": float64(time.Now().UnixNano())/1e9 + secs,
-		"via": "process", "pid": waiting.Process.Pid, "beam": h.beamPath(), "is": map[string]any{"kind": "lg", "host": h.host}})
+		"via": "process", "pid": waiting.Process.Pid, "program": h.beamPath(), "is": map[string]any{"kind": "lg", "host": h.host}})
 	must(h.t, err)
 	path := filepath.Join(dir, tv+".json")
 	must(h.t, os.WriteFile(path, rec, 0o600))

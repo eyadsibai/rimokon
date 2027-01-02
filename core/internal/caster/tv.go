@@ -18,6 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -766,9 +767,9 @@ func kindOf(name string) string {
 	return ""
 }
 
-// runBeam runs beam for one TV. Anything a command line shouldn't show goes on its stdin.
+// runBeam runs rimokon for one TV. Anything a command line shouldn't show goes on its stdin.
 func runBeam(ctx context.Context, name, stdin string, wait time.Duration, args ...string) bool {
-	r, err := runIn(ctx, beamEnv(name), wait, stdin, "beam", args...)
+	r, err := runIn(ctx, beamEnv(name), wait, stdin, naming.New, args...)
 	return err == nil && r.code == 0
 }
 
@@ -782,7 +783,7 @@ func runYouTube(ctx context.Context, name, link string, said func(line string)) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, youtubeTime)
 	defer cancel()
-	r, err := proc.Follow(ctx, []string{beamFile(), "tv", "youtube", "--stdin"}, beamEnv(name), link+"\n", said)
+	r, err := proc.Follow(ctx, []string{naming.New, "tv", "youtube", "--stdin"}, beamEnv(name), link+"\n", said)
 	return err == nil && r.Code == 0
 }
 

@@ -1,14 +1,8 @@
 #!/usr/bin/env bash
-# Writes a release's packages into a checkout of the tap, under both names:
+# Writes a release's formula and cask, the files beside this one, into a checkout of the tap:
 #
 #   packaging/homebrew/tap.sh TAP VERSION SOURCE_SHA256 APP_SHA256
-#
-# rimokon's formula and cask are the files beside this one. The ones of the old names, beam-tv
-# and beam, are made from them here, so they can't fall behind. They aren't renames
-# (formula_renames.json): Homebrew trusts each package of a tap by its name, and trust doesn't
-# follow a rename, so `brew upgrade` would leave everybody on v0.12.0 without a word.
 set -euo pipefail
-# (--force, as brew keeps older versions beside the new one where its clean-up is off)
 here=$(cd "$(dirname "$0")" && pwd)
 die() { echo "tap.sh: $*" >&2; exit 1; }
 
@@ -33,45 +27,10 @@ put() {
 }
 
 none=$(printf '%064d' 0)
-new=$tap/Formula/rimokon.rb old=$tap/Formula/beam-tv.rb
-cp "$here/Formula/rimokon.rb" "$new"
-put "$new" "refs/tags/v0.0.0.tar.gz" "refs/tags/v$version.tar.gz"
-put "$new" "sha256 \"$none\"" "sha256 \"$source_sha\""
-cp "$new" "$old"
-put "$old" "# Formula/rimokon.rb)" "# Formula/beam-tv.rb)"
-put "$old" "class Rimokon < Formula" "class BeamTv < Formula"
-put "$old" 'conflicts_with "eyadsibai/tap/beam-tv"' 'conflicts_with "eyadsibai/tap/rimokon"'
-put "$old" "brew install --cask eyadsibai/tap/rimokon" "brew install --cask eyadsibai/tap/beam"
-put "$old" "  def caveats
-    <<~EOS
-" "  def caveats
-    <<~EOS
-      Beam is now Rimokon. This package has the same programs, so nothing changes until
-      you move to the new name. Your settings and TVs stay when you do:
-        brew uninstall --formula --force beam-tv
-        brew install --formula eyadsibai/tap/rimokon
-      With the menu-bar app, follow \`brew info --cask eyadsibai/tap/beam\` instead.
-
-"
-
-new=$tap/Casks/rimokon.rb old=$tap/Casks/beam.rb
-cp "$here/Casks/rimokon.rb" "$new"
-put "$new" 'version "0.0.0"' "version \"$version\""
-put "$new" "sha256 \"$none\"" "sha256 \"$app_sha\""
-cp "$new" "$old"
-put "$old" "# Casks/rimokon.rb)" "# Casks/beam.rb)"
-put "$old" 'cask "rimokon" do' 'cask "beam" do'
-put "$old" 'conflicts_with cask: "eyadsibai/tap/beam"' 'conflicts_with cask: "eyadsibai/tap/rimokon"'
-put "$old" 'depends_on formula: "eyadsibai/tap/rimokon"' 'depends_on formula: "eyadsibai/tap/beam-tv"'
-put "$old" '  zap trash: "~/Library/Preferences/tv.beam.Beam.plist"
-' '  zap trash: "~/Library/Preferences/tv.beam.Beam.plist"
-
-  caveats <<~EOS
-    Beam is now Rimokon, and this app is Rimokon.app. To move to the new name, with
-    your settings and TVs as they are:
-      brew uninstall --cask beam
-      brew uninstall --formula --force beam-tv
-      brew install --formula eyadsibai/tap/rimokon
-      brew install --cask eyadsibai/tap/rimokon
-  EOS
-'
+formula=$tap/Formula/rimokon.rb cask=$tap/Casks/rimokon.rb
+cp "$here/Formula/rimokon.rb" "$formula"
+put "$formula" "refs/tags/v0.0.0.tar.gz" "refs/tags/v$version.tar.gz"
+put "$formula" "sha256 \"$none\"" "sha256 \"$source_sha\""
+cp "$here/Casks/rimokon.rb" "$cask"
+put "$cask" 'version "0.0.0"' "version \"$version\""
+put "$cask" "sha256 \"$none\"" "sha256 \"$app_sha\""

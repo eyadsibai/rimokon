@@ -2,11 +2,13 @@
 
 ## Roku
 
-For a Roku TV or player, use `rimokon setup` or save a TV with `kind = "roku"` and `host = "<host>"`. The optional integer `api_port` defaults to 8060. `ROKUTV_HOST` overrides the address for one command. The speaker link works as for other TVs. Setup learns an identity from the device information when available. If that identity changes, run setup again before sending a key. [Controls and limits](using-beam.md#roku-tvs-and-players).
+For a Roku TV or player, use `rimokon setup` or save a TV with `kind = "roku"` and `host = "<host>"`. The optional integer `api_port` defaults to 8060. `RIMOKON_ROKU_HOST` overrides the address for one command. The speaker link works as for other TVs. Setup learns an identity from the device information when available. If that identity changes, run setup again before sending a key. [Controls and limits](using-beam.md#roku-tvs-and-players).
 
 ## Configuration
 
-Rimokon reads `~/.config/rimokon/config.toml` (or `$XDG_CONFIG_HOME/rimokon/config.toml`). `rimokon setup` writes TV and speaker tables, and you can edit the file by hand. Run `rimokon help config` for a quick reference to the file and the migration command. See [the example](../examples/config.toml).
+Rimokon reads `~/.config/rimokon/config.toml` (or `$XDG_CONFIG_HOME/rimokon/config.toml`). `rimokon setup` writes TV and speaker tables, and you can edit the file by hand. Run `rimokon help config` for a quick reference to the file. See [the example](../examples/config.toml).
+
+<a name="the-new-name-rimokon"></a>If you come from v0.13 or older, your settings folder may still have the program's old name. [Move to the new one](install.md#coming-from-013-or-older).
 
 ```toml
 default = "living_room"
@@ -50,69 +52,41 @@ Use literal TOML strings, numbers, booleans and arrays. `#` starts a comment out
 
 Settings changes preserve unrelated comments and use atomic replacement. If an edit cannot preserve the document safely, Rimokon asks you to edit it yourself. After an interrupted write, the next settings change removes Rimokon's abandoned temporary copies while holding the settings lock.
 
-### The new name, Rimokon
+### Coming from v0.10 or older
 
-Beam is now called Rimokon, and the command is `rimokon`. The old command, folders and variables go on working for now, and no TV needs pairing again:
+Rimokon reads only `config.toml`. The plain `config` file of v0.10 and older isn't read any more, and the command that converted it, `settings migrate` in v0.11.0 to v0.13.0, is gone. Your old file is left as it is.
 
-- **The command:** `beam` runs the same program. On a terminal it says "beam is now rimokon" first. Scripts go on working, but can notice this: `beam version` starts with `Rimokon`, and the advice in messages says `rimokon`. If you go back to v0.12.0, a sleep timer set as `rimokon` that isn't due yet won't turn the TV off: set it again.
-- **The folders:** settings (with the pairing keys), state and cache are each in a `rimokon` folder, such as `~/.config/rimokon`. Where there's only a `beam` one, that's used as it is. If both are there, the `rimokon` one is used, unless it's empty.
-- **Environment variables:** `RIMOKON_TV` and the rest work like `BEAM_TV` and the rest. If both are set, the new one wins, even when it's empty. An older Beam knows only the `BEAM_` names: if you go back to one, use those again, in `config.toml`'s `[environment]` too.
-- **Media players (Linux):** they see it as `rimokon` instead of `beam_tv`, so a script that uses `playerctl` now needs `playerctl -p rimokon`.
+Either run `rimokon setup` to set up your TVs and speakers again, or write a `config.toml` yourself with the values of the old file: the tables below have the old names beside the new ones. A TV that keeps its name there keeps its pairing too, because the keys are still in the `keys` folder.
 
-To rename the folders, run this once:
-
-```sh
-rimokon settings move
-```
-
-It keeps their files and permissions, never overwrites anything, and leaves the old name as a link, so programs that are already running keep working. If it was interrupted, run it again. If something is casting, end it first with `rimokon cast quit`; an idle cast service is ended for you, and an open remote carries on by itself. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. `rimokon doctor` lists the old names you still use.
-
-### Upgrading to v0.11.0
-
-Convert the previous plain user settings file explicitly. The original `config` remains untouched as your backup.
-
-```sh
-rimokon settings migrate
-```
-
-If your configuration is managed by home-manager or is read-only, generate the converted TOML in a separate private file.
-
-```sh
-umask 077
-rimokon settings migrate --print > "$HOME/config.toml.review"
-```
-
-Review the output, then save it as a new `config.toml` at `~/.config/rimokon/config.toml` (or link a new file from your managed source there). Keep the old `config` as your backup, with its original contents. With home-manager, if ordinary migration has already created a regular TOML file, copy that file into your dotfiles first, then remove the regular `~/.config/rimokon/config.toml` before running `home-manager switch` to install the managed link.
-
-The converter reads only the former user file. It ignores the process environment and the learned file. It keeps old comments in the untouched backup because they may contain secrets, so review and restore any comments you want in the new file. It refuses shell expressions, reserved process-only keys and saved secrets and reports the offending line without revealing the value. Put secrets in their existing private key storage or the process environment. The converter cannot overwrite existing TOML or write through a managed directory link. Ordinary commands use TOML exclusively. If only the former file exists, ordinary settings-dependent commands exit 78 with conversion instructions. `rimokon doctor` exits 78 with the same instructions before running its checks. Help, version, menu installation/removal/printing and the converter still work. Background workers can use this exit status to stop without a restart loop. If a service has stopped with exit 78, start it again after conversion. **The converter and old-file message will be removed in a later release.**
+While only the old file is there, commands stop and say so, so that none goes to a TV you didn't mean.
 
 ### Settings and precedence
 
-The following table maps the former setting names to TOML keys. In the environment, `RIMOKON_` takes the place of `BEAM_`, as in `RIMOKON_WEB_PORT`; the old names still work there too.
+This table has each setting's key in `config.toml`, and its name in the environment. The first column is what v0.10 and older called it. Until v0.13.0 that name worked in the environment too. Now a command stops while one of them is set, and says the new name.
 
-| Old key | TOML key | Type | Default / behavior |
-|---|---|---|---|
-| `BEAM_TV` | `default` | string | First known TV if absent; preserve the saved selector |
-| `BEAM_TV_<name>` | `[tv.<name>]` | table | See TV fields below |
-| `BEAM_SPEAKER_<name>` | `[speaker.<name>]` | table | See speaker fields below |
-| `BEAM_SONOS_<name>` | `[speaker.<name>]` | table | `kind = "sonos"`, `host` from the old value |
-| `BEAM_LIBRARY_<name>` | `[library.<name>]` | table | See library fields below |
-| `BEAM_APPS` | `apps` | array of strings | Netflix, YouTube, Prime Video, Plex when absent; app names are case-insensitive and shown in your order |
-| `BEAM_VIDEO_DIRS` | `video_dirs` | array of strings | Videos, Downloads and Movies under your home folder when absent |
-| `CAST_HWENC` | `cast.hwenc` | string | `auto` (default), `vaapi`, `nvenc`, `videotoolbox` (Mac), or `off` (CPU libx264) |
-| `DLNA_PORT` | `cast.dlna_port` | integer | 8765; a value of 0 requests a kernel-selected port when casting starts. With a configured network TV and ufw running, `rimokon doctor` advises setting a fixed port. `rimokon firewall` refuses a changing port |
-| `CAST_PROXY_DNS` | `cast.proxy_dns` | boolean | false; see the proxy and debugging notes below |
-| `CAST_DEBUG` | `cast.debug` | boolean | false; logs the TV’s requests, its playback states while a video starts, and its answers to Play and to a load that it refuses (from a Cast device, to every load) |
-| `TV_SCREEN_LAYOUT` | `screen.layout` | string | `extend` (default) or `mirror` |
-| `TV_SCREEN_MODE` | `screen.mode` | string | `3840x2160@60`; mode syntax remains the screen tool's |
-| `TV_SCREEN_SCALE` | `screen.scale` | number (integer or finite float) | 2; positive scale |
-| `TV_SCREEN_POS` | `screen.pos` | string | `auto-right`; retain other position forms |
-| `TV_SCREEN_AUDIO` | `screen.audio` | string | `tv` (default) or `local` |
-| `BEAM_NO_DISCOVERY` | `discovery.disabled` | boolean | false; see the discovery notes below |
-| `BEAM_LOG_DEBUG` | `log.debug` | boolean | false; `rimokon logs --debug-on` or `rimokon logs --debug-off` changes it |
-| `BEAM_LOG_MAX` | `log.max_bytes` | integer | 1048576; the most the log can grow to, in bytes |
-| `BEAM_WEB_PORT` | `web.port` | integer | 8770; 1–65535; `rimokon web --port` still wins |
-| `http_proxy`, `https_proxy`, `ftp_proxy`, `all_proxy`, `no_proxy` and their exact uppercase forms | `environment.<exact key>` | string | Preserve distinct casing and values, including when both cases are supplied |
+| Old key | In the environment | TOML key | Type | Default / behavior |
+|---|---|---|---|---|
+| `BEAM_TV` | `RIMOKON_TV` | `default` | string | First known TV if absent; preserve the saved selector |
+| `BEAM_TV_<name>` | — | `[tv.<name>]` | table | See TV fields below |
+| `BEAM_SPEAKER_<name>` | — | `[speaker.<name>]` | table | See speaker fields below |
+| `BEAM_SONOS_<name>` | — | `[speaker.<name>]` | table | `kind = "sonos"`, `host` from the old value |
+| `BEAM_LIBRARY_<name>` | — | `[library.<name>]` | table | See library fields below |
+| `BEAM_APPS` | `RIMOKON_APPS` | `apps` | array of strings | Netflix, YouTube, Prime Video, Plex when absent; app names are case-insensitive and shown in your order |
+| `BEAM_VIDEO_DIRS` | `RIMOKON_VIDEO_DIRS` | `video_dirs` | array of strings | Videos, Downloads and Movies under your home folder when absent |
+| `CAST_HWENC` | `RIMOKON_CAST_HWENC` | `cast.hwenc` | string | `auto` (default), `vaapi`, `nvenc`, `videotoolbox` (Mac), or `off` (CPU libx264) |
+| `DLNA_PORT` | `RIMOKON_DLNA_PORT` | `cast.dlna_port` | integer | 8765; a value of 0 requests a kernel-selected port when casting starts. With a configured network TV and ufw running, `rimokon doctor` advises setting a fixed port. `rimokon firewall` refuses a changing port |
+| `CAST_PROXY_DNS` | `RIMOKON_CAST_PROXY_DNS` | `cast.proxy_dns` | boolean | false; see the proxy and debugging notes below |
+| `CAST_DEBUG` | `RIMOKON_CAST_DEBUG` | `cast.debug` | boolean | false; logs the TV’s requests, its playback states while a video starts, and its answers to Play and to a load that it refuses (from a Cast device, to every load) |
+| `TV_SCREEN_LAYOUT` | `RIMOKON_SCREEN_LAYOUT` | `screen.layout` | string | `extend` (default) or `mirror` |
+| `TV_SCREEN_MODE` | `RIMOKON_SCREEN_MODE` | `screen.mode` | string | `3840x2160@60`; mode syntax remains the screen tool's |
+| `TV_SCREEN_SCALE` | `RIMOKON_SCREEN_SCALE` | `screen.scale` | number (integer or finite float) | 2; positive scale |
+| `TV_SCREEN_POS` | `RIMOKON_SCREEN_POS` | `screen.pos` | string | `auto-right`; retain other position forms |
+| `TV_SCREEN_AUDIO` | `RIMOKON_SCREEN_AUDIO` | `screen.audio` | string | `tv` (default) or `local` |
+| `BEAM_NO_DISCOVERY` | `RIMOKON_NO_DISCOVERY` | `discovery.disabled` | boolean | false; see the discovery notes below |
+| `BEAM_LOG_DEBUG` | `RIMOKON_LOG_DEBUG` | `log.debug` | boolean | false; `rimokon logs --debug-on` or `rimokon logs --debug-off` changes it |
+| `BEAM_LOG_MAX` | `RIMOKON_LOG_MAX` | `log.max_bytes` | integer | 1048576; the most the log can grow to, in bytes |
+| `BEAM_WEB_PORT` | `RIMOKON_WEB_PORT` | `web.port` | integer | 8770; 1–65535; `rimokon web --port` still wins |
+| `http_proxy`, `https_proxy`, `ftp_proxy`, `all_proxy`, `no_proxy` and their exact uppercase forms | the same | `environment.<exact key>` | string | Preserve distinct casing and values, including when both cases are supplied |
 
 ### Named TV fields
 
@@ -159,9 +133,9 @@ A speaker table can be configured on its own. No TV table or default TV is requi
 | other library words | `library.<name>.extra.<word>` | string | Preserve the original text, even where the present library reader ignores it |
 
 - Missing `apps` or `video_dirs` uses the defaults. An explicit empty array selects no app buttons or video directories.
-- `learned` at `~/.local/state/rimokon/learned` keeps its machine-written plain format. Your TOML values win field by field for TVs and replace the whole named speaker or library record. If a learned Sonos and a named speaker have the same name, the user’s TOML entry wins. An explicit speaker link replaces either learned spelling. If the TOML is read-only, learned values are saved in `learned`; commands changing a value owned by that TOML ask you to edit it there. Writable TOML links retain their link-preserving edits.
-- Ordinary `rimokon` exports the saved values over its original environment. Standalone compatibility tools use nonempty environment values first. Explicit `-t` and `-s` selections and environment `RIMOKON_TV`, `RIMOKON_SPEAKER` or `RIMOKON_SONOS` still choose the TV or speaker for an invocation. A process with discovery disabled remains disabled even if the saved setting differs. Named devices and libraries appear in lists only when saved in the settings files. `RIMOKON_SPEAKER` (or `RIMOKON_SONOS`) also accepts a speaker address or `kind:<ip>` for a command. A bare address that is not set up is treated as a Sonos.
-- Address overrides such as `LGTV_HOST`, `SAMSUNGTV_HOST`, `ANDROIDTV_HOST`, `ROKUTV_HOST`, `CECTV_ADAPTER` and `CAST_HOST` are intended for individual commands. Existing permitted extension keys can be kept as strings in `[environment]`, including unknown plain settings and proxy variables with their exact (uppercase or lowercase) names. Saved address overrides apply regardless of the selected TV; the converter warns about them and lists preserved extension keys by name. Test and authorization variables and operating-system variables such as `HOME`, `PATH` and `XDG_*` belong in the process environment.
+- `learned` at `~/.local/state/rimokon/learned` keeps its machine-written plain format. Your TOML values win field by field for TVs and replace the whole named speaker or library record. If a learned Sonos and a named speaker have the same name, the user’s TOML entry wins. An explicit speaker link replaces a learned one. If the TOML is read-only, learned values are saved in `learned`; commands changing a value owned by that TOML ask you to edit it there. Writable TOML links retain their link-preserving edits.
+- `rimokon` exports the saved values over its original environment. Explicit `-t` and `-s` selections and environment `RIMOKON_TV` or `RIMOKON_SPEAKER` still choose the TV or speaker for an invocation. A process with discovery disabled remains disabled even if the saved setting differs. Named devices and libraries appear in lists only when saved in the settings files. `RIMOKON_SPEAKER` also accepts a speaker address or `kind:<ip>` for a command. A bare address that is not set up is treated as a Sonos.
+- Address overrides such as `RIMOKON_LG_HOST`, `RIMOKON_SAMSUNG_HOST`, `RIMOKON_ANDROIDTV_HOST`, `RIMOKON_ROKU_HOST`, `RIMOKON_CEC_ADAPTER` and `RIMOKON_CAST_HOST` are intended for individual commands. Existing permitted extension keys can be kept as strings in `[environment]`, including unknown plain settings and proxy variables with their exact (uppercase or lowercase) names. Saved address overrides apply regardless of the selected TV. Test and authorization variables and operating-system variables such as `HOME`, `PATH` and `XDG_*` belong in the process environment.
 - Pairing keys and library tokens remain in the private `keys/` directory next to the user config. Keep them out of dotfiles. Restart a running caster with `rimokon cast quit` to apply changed caster settings. After upgrading or moving the checkout, the caster notices its old service and restarts when safe.
 
 ### Saved shows
@@ -264,9 +238,9 @@ Rimokon searches the network only when you run `rimokon discover` or `rimokon se
 - **One search at a time:** a second one says that another is running and ends with exit code 1, without a list.
 
 - Set `disabled = true` under `[discovery]` or run a command with `RIMOKON_NO_DISCOVERY=1` to disable discovery. This stops mDNS, searches by `rimokon discover` and undirected `rimokon setup`, and Wake-on-LAN broadcast beyond this computer. TVs and speakers explicitly addressed in settings or the process environment still work, as does directed setup against a loopback simulator. This setting is not a network sandbox and does not restrict explicitly addressed devices or external tools such as soco-cli. Tests set it by default and use [sealed networks](../CONTRIBUTING.md#tests) for discovery tests.
-- `LGTV_DEBUG=1 rimokon tv status` prints LG connection, pairing and command timings to stderr for one invocation. Use `RIMOKON_DEBUG=1 rimokon <command>` for one invocation's detailed log. For persistent DEBUG logging, run `rimokon logs --debug-on` or set `debug = true` under `[log]`. Use `rimokon logs --debug-off` to turn it off.
-- Proxy variables are `http_proxy`, `https_proxy`, `ftp_proxy`, `all_proxy`, `no_proxy` or their uppercase forms. Keep credentials in the private process environment. When only the proxy can resolve a name (for instance split DNS), use `proxy_dns = true` under `[cast]` or the environment override `CAST_PROXY_DNS=1`. Rimokon gives those names to the proxy and cannot check where they resolve. Other names still use the addresses Rimokon checked. See [troubleshooting](troubleshooting.md) for the restrictions.
-- To log the TV's requests, the playback states it reports while a video starts, and its answers to Play and to a load that it refuses (from a Cast device, to every load) with how long each took, to `~/.local/state/cast/daemon.log`, set `debug = true` under `[cast]` (or `CAST_DEBUG=1` in the environment). The answers to a message, a test pattern and a presented page are logged there, too. Stop the caster with `rimokon cast quit` first so the next command starts it with the changed settings.
+- `RIMOKON_LG_DEBUG=1 rimokon tv status` prints LG connection, pairing and command timings to stderr for one invocation. Use `RIMOKON_DEBUG=1 rimokon <command>` for one invocation's detailed log. For persistent DEBUG logging, run `rimokon logs --debug-on` or set `debug = true` under `[log]`. Use `rimokon logs --debug-off` to turn it off.
+- Proxy variables are `http_proxy`, `https_proxy`, `ftp_proxy`, `all_proxy`, `no_proxy` or their uppercase forms. Keep credentials in the private process environment. When only the proxy can resolve a name (for instance split DNS), use `proxy_dns = true` under `[cast]` or the environment override `RIMOKON_CAST_PROXY_DNS=1`. Rimokon gives those names to the proxy and cannot check where they resolve. Other names still use the addresses Rimokon checked. See [troubleshooting](troubleshooting.md) for the restrictions.
+- To log the TV's requests, the playback states it reports while a video starts, and its answers to Play and to a load that it refuses (from a Cast device, to every load) with how long each took, to `~/.local/state/cast/daemon.log`, set `debug = true` under `[cast]` (or `RIMOKON_CAST_DEBUG=1` in the environment). The answers to a message, a test pattern and a presented page are logged there, too. Stop the caster with `rimokon cast quit` first so the next command starts it with the changed settings.
 
 ## Security notes
 
@@ -278,10 +252,10 @@ Rimokon searches the network only when you run `rimokon discover` or `rimokon se
 - To a Google Cast device, Rimokon connects on the device's own port (8009), with a Cast client of its own in `rimokon`. `rimokon setup` finds Cast devices with an mDNS question (`_googlecast._tcp`) to each address on your network, and trusts only the address an answer comes from. Subtitles for a Cast device are served as WebVTT that any web page may read (its player needs that), at the same unguessable URL, to the TV only.
 - `rimokon web` answers only requests that carry its key (from the link it prints, then a cookie on the phone), runs only a fixed list of Rimokon commands, and can't open or list files on this machine. It's plain HTTP, so anyone who can watch your Wi-Fi traffic could see the key; use it on a network you trust, and `rimokon web --new-token` if the link leaks: it signs every phone out at once, even from a `rimokon web` that's already running. A connection that sends nothing, or a partial request, is dropped after 10 seconds.
 - [A guest's link](using-beam.md#a-link-for-a-guest) has a random key of its own, which opens nothing but the guest's page. Its TV, its end and its volume limit are kept in `rimokon web`'s memory, with only a digest of the key, and are checked for every press. Links are made, listed and ended only from the computer that runs `rimokon web`, by a command that proves it knows your key without sending it.
-- The [Send to TV browser extension](../extension/README.md) talks to `rimokon web`'s `/cast` and `/tvs` with the key in an `X-Rimokon-Token` header (or `X-Beam-Token`, as before), never in an address, and the link to send in a JSON body (a link in the query string is refused). `rimokon web` lets only browser extensions read those answers from another origin (CORS for `chrome-extension://` and `moz-extension://`, never with cookies), and refuses `/cast` and `/tvs` from any other website even with the key. The bookmarklet's `/send` page carries no key: it uses the cookie of a browser that opened the link, and sends nothing until you click. The extension has no host permissions: it reads only the tab you click it on, when you click.
+- The [Send to TV browser extension](../extension/README.md) talks to `rimokon web`'s `/cast` and `/tvs` with the key in an `X-Rimokon-Token` header, never in an address, and the link to send in a JSON body (a link in the query string is refused). `rimokon web` lets only browser extensions read those answers from another origin (CORS for `chrome-extension://` and `moz-extension://`, never with cookies), and refuses `/cast` and `/tvs` from any other website even with the key. The bookmarklet's `/send` page carries no key: it uses the cookie of a browser that opened the link, and sends nothing until you click. The extension has no host permissions: it reads only the tab you click it on, when you click.
 - For a Denon or Marantz receiver with IP Control, `kind = "denon-avr"` uses TCP port 23 and native dB levels. See [volume, power and input](using-beam.md#denon-and-marantz-av-receivers). Percentage caps block raises, absolute levels and unmute. Lowering the volume and muting still work.
 - Volume on a Denon or Marantz speaker with `kind = "heos"` goes over the HEOS CLI (TCP port 1255), and on a Yamaha over its Extended Control HTTP API (port 80), both on your network only, with short timeouts, size limits on the replies, and no redirects followed.
-- A link can carry an access token, and any program on your computer can read another's command line (`ps`, `/proc`). So the Linux remote and caster, the Mac app, `rimokon web`, `rimokon mcp` and `rimokon mpris` never put a pasted link, a file path or a YouTube search in one (nor `rimokon web` and `rimokon mcp` the text to type): they hand it over on stdin (`rimokon cast --stdin`, `cast play|add --stdin`, `rimokon tv youtube|ytsearch|open --stdin`, `rimokon youtube search --on-tv --stdin`), at most 16 KB a line and 1 MB for a list (a file whose name has a line break in it can only be cast from a terminal). Rimokon passes a link on to yt-dlp the same way (`--batch-file -`), and ffmpeg reads the video through the cast service at a loopback address with a random key, which fetches it with the link's headers (checking the server's certificate, and following redirects only to web addresses); an HLS playlist comes back rewritten so its segments go that way too. Errors say "the link" instead of quoting it, and the cast queue and remembered positions, which hold the links, are readable only by you. What still shows in a command line: that random loopback address (another program on the computer, yours or another user's, could watch the video through it while it plays, but never learn the link), and a local file's path, which ffprobe and ffmpeg are given as it is. A scene's lines are in no command line either: the Rimokon that runs one gets it in its environment, which only your own programs can read, and `cast` gets its links on stdin. Text typed over adb goes on adb's stdin. Typing in the terminal (`rimokon cast URL`) still works, and puts the link in that command's line, as any command does.
+- A link can carry an access token, and any program on your computer can read another's command line (`ps`, `/proc`). So the Linux remote and caster, the Mac app, `rimokon web`, `rimokon mcp` and `rimokon mpris` never put a pasted link, a file path or a YouTube search in one (nor `rimokon web` and `rimokon mcp` the text to type): they hand it over on stdin (`rimokon cast --stdin`, `rimokon cast play|add --stdin`, `rimokon tv youtube|ytsearch|open --stdin`, `rimokon youtube search --on-tv --stdin`), at most 16 KB a line and 1 MB for a list (a file whose name has a line break in it can only be cast from a terminal). Rimokon passes a link on to yt-dlp the same way (`--batch-file -`), and ffmpeg reads the video through the cast service at a loopback address with a random key, which fetches it with the link's headers (checking the server's certificate, and following redirects only to web addresses); an HLS playlist comes back rewritten so its segments go that way too. Errors say "the link" instead of quoting it, and the cast queue and remembered positions, which hold the links, are readable only by you. What still shows in a command line: that random loopback address (another program on the computer, yours or another user's, could watch the video through it while it plays, but never learn the link), and a local file's path, which ffprobe and ffmpeg are given as it is. A scene's lines are in no command line either: the Rimokon that runs one gets it in its environment, which only your own programs can read, and `cast` gets its links on stdin. Text typed over adb goes on adb's stdin. Typing in the terminal (`rimokon cast URL`) still works, and puts the link in that command's line, as any command does.
 - `rimokon library discover dlna` sends an explicit SSDP request for local media servers. Rimokon stores the selected server's description URL and verified UDN in `[library.<name>]` with `kind = "dlna"`, `url` and `server`. No sign-in token is used. A TV may fetch a plain MP4 from that server. See [DLNA media libraries](using-beam.md#from-a-dlna-media-server).
 - Jellyfin and Plex (`rimokon library`): Rimokon keeps the server's token in `~/.config/rimokon/keys/library/<name>.token` (`0600`). New Jellyfin password sessions also store their anonymous device identity in that file. Your password goes to the server once and is never saved. Requests to the server carry the token in a header. To play a video directly, the TV gets the server's address with the token in it (`ApiKey=` for Jellyfin, `X-Plex-Token=` for Plex): that address goes only to the TV, in the cast request, and is never printed, logged or saved in the queue; `--json` output gives the address without it. When a video is converted, `ffmpeg` reads it from the caster on `127.0.0.1` at an unguessable address, and the caster fetches it from the server with the token in a header, so no command line or environment on this machine holds the token. That relay address is in `ffmpeg`'s arguments, so another program on this machine could watch the video through it while it plays, but never learn the token; the address stops working a few videos later. When Rimokon itself asks the server (to browse, or for the relay), the token goes only to the same server (same host and port, and `https` never down to `http`): a redirect to another host goes without it, and so does any address an HLS playlist names on another server (a segment, a key, another playlist), which also loses a token in its query. A link's cookies and `Authorization` header are kept to the link's server the same way. When the TV plays a video directly, the token is in the address the TV fetches, and the TV follows any redirect from there on its own, beyond Rimokon's reach. Anyone with the token (or that address) can play from your server: on a TV you don't trust, revoke it (Jellyfin: *Dashboard > Devices* or *API Keys*; Plex: *Authorized Devices*).
 - `rimokon devmode` talks to LG's developer servers to check and renew the session. Once its token is saved, `rimokon doctor` and `rimokon screen setup` check it there too. Besides installing, nothing else leaves your LAN except the YouTube and web-video requests you ask for, and requests to a Jellyfin or Plex server you set up. While a remote is open (the window, the Mac app's, or the phone's once you press its keys) and an LG TV is showing YouTube, Rimokon links to YouTube the way a phone's cast button does, to show what's playing and where.

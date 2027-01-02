@@ -63,7 +63,7 @@ func readDesk(ctx context.Context) (*desk, error) {
 		return nil, err
 	}
 	d.binds, d.live = d.hyprctl.Binds(ctx)
-	d.widget, d.version = omarchy.Read(ctx).State(omarchy.ID), widgetVersion(home)
+	d.widget, d.version = omarchy.Read(ctx), widgetVersion(home)
 	_, err = os.Stat(filepath.Join(widgetFolder(home), ".git"))
 	d.ofGit = err == nil
 	return d, ctx.Err()

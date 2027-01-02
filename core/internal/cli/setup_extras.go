@@ -90,14 +90,9 @@ func (b *beam) offerFirewall(ctx context.Context, names []string) error {
 }
 
 // widgetStatus is the installer's silent widget predicate, independent of TV settings.
-func (b *beam) widgetStatus(ctx context.Context, showID bool) int {
+func (b *beam) widgetStatus(ctx context.Context) int {
 	b.logAs = "-"
-	id, state := omarchy.Read(ctx).Preferred()
-	if showID {
-		fmt.Fprintln(b.stdout, id)
-		return 0
-	}
-	switch state {
+	switch omarchy.Read(ctx) {
 	case omarchy.Enabled:
 		return 0
 	case omarchy.Missing, omarchy.Disabled:
@@ -105,29 +100,6 @@ func (b *beam) widgetStatus(ctx context.Context, showID bool) int {
 	default:
 		return 2
 	}
-}
-
-// widgetMigrate is an explicit user request to switch from the archived widget.
-func (b *beam) widgetMigrate(ctx context.Context) int {
-	b.logAs = "-"
-	home, err := os.UserHomeDir()
-	onBar := false
-	if err == nil {
-		onBar, err = omarchy.InstallAndMigrate(ctx, home, omarchy.Run)
-	}
-	if err != nil {
-		return b.die(err.Error())
-	}
-	if !onBar {
-		how := "To put it there: "
-		if omarchy.Stopped(ctx, omarchy.Run) {
-			how = "Start Omarchy's shell, then run: "
-		}
-		fmt.Fprintln(b.stdout, "Rimokon widget is installed, but it isn't on the bar. "+how+"omarchy plugin enable "+omarchy.ID)
-		return 0
-	}
-	fmt.Fprintln(b.stdout, "Rimokon widget is installed; existing bar settings kept.")
-	return 0
 }
 
 // onTheTerminal runs a program that may ask the user something, what it prints to out.

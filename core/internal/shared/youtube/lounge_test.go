@@ -84,7 +84,7 @@ func TestPlayOn(t *testing.T) {
 	told := fakeLounge(t)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	q, opening, err := Bind(ctx, "screen-1", "Beam", "", "")
+	q, opening, err := Bind(ctx, "screen-1", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestPlayOn(t *testing.T) {
 	}
 	// a lounge that isn't there: urllib's words, never the link
 	Lounge = "http://127.0.0.1:9/api/lounge"
-	_, _, err = Bind(ctx, "screen-1", "Beam", "", "")
+	_, _, err = Bind(ctx, "screen-1", "", "")
 	if _, told := PlayOn(ctx, q, nil, "dQw4w9WgXcQ", 0, func() error { return nil }); told == nil || err == nil || told.Error() != err.Error() ||
 		!strings.HasPrefix(err.Error(), "<urlopen error ") || strings.Contains(err.Error(), "127.0.0.1:9") {
 		t.Errorf("no lounge: %v, and %v", err, told)
