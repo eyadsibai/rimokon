@@ -54,6 +54,7 @@
   "cast.state.startingOn": "Starting on %1…",
   "cast.state.stopped": "Stopped",
   "cast.streamingLink": "streaming the link",
+  "cast.jumpWaits": "goes on from %1 when it plays again",
   "cast.offset": "Subtitles %1 s",
   "cast.offsetPending": "Subtitles %1 s · To apply now, press Stop, then Play. Your place is kept from 30 s in until the last minute.",
   "cast.earlier": "Earlier 0.5 s",

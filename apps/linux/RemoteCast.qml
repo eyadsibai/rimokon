@@ -62,6 +62,7 @@ ColumnLayout {
           if (s.castPlace !== "" && s.castBluetooth === "")
             parts = s.castState === "failed" ? [s.castPlace, how]
               : s.castState === "playing" ? [strings.t("remote.cast.on").arg(s.castPlace)] : [strings.t("remote.cast.on").arg(s.castPlace), how]
+          if (s.cs.jump_waits && s.castState === "paused") parts.push(strings.t("cast.jumpWaits").arg(s.formatTime(s.castPosition)))   // the TV takes none meanwhile
           if (s.castMessage && (s.castState === "playing" || s.castState === "paused")) parts.push(I18n.apart(s.castMessage))   // a jump the TV refused, say
           if (s.cs.live === true && s.casting) parts.push(strings.t("cast.live"))
           if (s.queueLength > 1)
