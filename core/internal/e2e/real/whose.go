@@ -293,8 +293,8 @@ var (
 	ourAddress  = regexp.MustCompile(`^http://[^/]+:8765/(file|stream)/[A-Za-z0-9_-]{16}/`)
 	ourToken    = regexp.MustCompile(`(?:file|stream)(?:/|%2[Ff]|%252[Ff])([A-Za-z0-9_-]{16})(?:[^A-Za-z0-9_-]|$)`)
 	secretWords = regexp.MustCompile(`[A-Za-z0-9_-]{16,}`)
-	aHost       = regexp.MustCompile(`://(\[[^\]]*\]|[^/?#:]*)`)
-	anIPv4      = regexp.MustCompile(`\d{1,3}(\.\d{1,3}){3}`) // after an escaped slash, too
+	aHost       = regexp.MustCompile(`://([^/?#]*@)?(\[[^\]]*\]|[^/?#:]*)`) // and a name and password before it
+	anIPv4      = regexp.MustCompile(`\d{1,3}(\.\d{1,3}){3}`)               // after an escaped slash, too
 )
 
 // kind of address, as #824's list has them.
