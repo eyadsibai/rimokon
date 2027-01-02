@@ -75,7 +75,7 @@ func TestSessionPipeLines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "{\"power\": \"Active\"}\n{\"ready\": true, \"keyboard\": false}\n"; out.String() != want {
+	if want := "{\"power\": \"Active\"}\n{\"ready\": true, \"keyboard\": false, \"info\": false}\n"; out.String() != want {
 		t.Errorf("out %q, want %q", out.String(), want)
 	}
 	if want := "rimokon pipe: key: no HDMI-CEC key 'nope'\n"; errOut.String() != want {
@@ -124,7 +124,7 @@ func TestSessionPipePolls(t *testing.T) {
 	r, w := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		done <- pipeCommand("cec", &out, io.Discard).sessionPipe(context.Background(), tv, tv, linesOf(t, r), &out)
+		done <- pipeCommand("roku", &out, io.Discard).sessionPipe(context.Background(), tv, tv, linesOf(t, r), &out)
 	}()
 	want := "{\"power\": \"Active\"}\n{\"ready\": true, \"keyboard\": false}\n{\"power\": \"Standby\"}\n"
 	for end := time.Now().Add(5 * time.Second); out.String() != want && time.Now().Before(end); {

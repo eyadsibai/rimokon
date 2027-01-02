@@ -37,13 +37,14 @@ const demo = false;
 	const exercise = `
 const buttons = ["do-search", "do-type", "do-tvsearch", "do-link", "do-link-all", "apps-card", "type-card"];
 const shown = () => buttons.filter((id) => !$(id).hidden).join(" ");
-const out = {};
+const out = { "without an Info key": [] };
 const show = (name, s, speaker, apps) => {
   state = s;
   $("text").value = ""; showAbilities(s, speaker, apps);
   const words = shown(), foot = $("foot").textContent;
   $("text").value = "https://youtu.be/dQw4w9WgXcQ"; showAbilities(s, speaker, apps);
   out[name] = [words, shown(), foot, opensApp($("text").value) ? "the TV's app" : "a cast"];
+  if ($("info").hidden) out["without an Info key"].push(name);
 };
 for (const { tv, row } of kinds) {
   const apps = ["lg", "samsung", "androidtv", "firetv", "roku"].includes(tv.backend) ? [{ id: "netflix" }] : [];    // as the server gives them
@@ -89,6 +90,7 @@ console.log(JSON.stringify(out));
 		"a TV on a cable and another": {"do-search do-type do-tvsearch type-card", "do-link type-card", "", app},
 		"only a speaker":              {"", "do-link", "", app},
 		"no answer yet":               {"type-card", "do-link type-card", "", app},
+		"without an Info key":         {"cec"}, // no TV is documented to act on it there
 	} {
 		if !reflect.DeepEqual(got[name], want) {
 			t.Errorf("%s shows\n%q, want\n%q", name, got[name], want)

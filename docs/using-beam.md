@@ -1167,7 +1167,7 @@ What to expect:
 
 An Android TV and a Fire TV have no pointer, so in the Remote window (on Linux and the Mac) the touchpad moves the focus instead: swipe for arrow keys, click for OK, right-click for Back, and scroll a row at a time. The speed (`[` and `]`) sets how far a swipe goes for each arrow. It needs nothing extra.
 
-The Info key (ⓘ, and `rimokon tv key info`) is a long press of OK on an Android TV, as on Google's own remotes, which have no Info key: Google TV uses it for the details and actions of what's selected. `rimokon tv key KEYCODE_INFO` sends Android's own Info key, which few apps act on. On a Fire TV the Info key is the Menu key (≡), which shows what you can do with what's selected. Over HDMI-CEC the Remote window greys its Info key out, as no TV is documented to act on it.
+The Info key (ⓘ, and `rimokon tv key info`) is a long press of OK on an Android TV, as on Google's own remotes, which have no Info key: Google TV uses it for the details and actions of what's selected. `rimokon tv key KEYCODE_INFO` sends Android's own Info key, which few apps act on. On a Fire TV the Info key is the Menu key (≡), which shows what you can do with what's selected. Over HDMI-CEC the Remote window and the phone page have no Info key, as no TV is documented to act on it.
 
 ### Holding a remote key
 

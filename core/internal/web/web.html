@@ -198,7 +198,7 @@ header{display:flex;align-items:center;gap:12px}
     </div>
     <div class="side">
       <button type="button" data-key="home"><i><svg aria-hidden="true"><use href="#i-home"/></svg></i>Home</button>
-      <button type="button" data-key="info"><i><svg aria-hidden="true"><use href="#i-info"/></svg></i>Info</button>
+      <button type="button" id="info" data-key="info"><i><svg aria-hidden="true"><use href="#i-info"/></svg></i>Info</button>
     </div>
   </section>
 
@@ -1131,6 +1131,7 @@ function showAbilities(s, speaker, apps) {
   syncTextButtons();
   $("apps-card").hidden = speaker || !(apps.length || (s.shows || []).length);
   $("type-card").hidden = speaker || !playsLinks;   // it's for links too
+  $("info").hidden = tv.can_info === false;
   // A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link by itself
   $("foot").textContent = tv.can_link ? inWords("This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.", false) :
     tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name.replace(/ TV$/, "")} TV; a YouTube link opens in its own app.` :
