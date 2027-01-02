@@ -113,11 +113,12 @@ func TestAnLGByAnotherName(t *testing.T) {
 	d.shows("netflix")
 }
 
-// A TV that's off is turned on for it, whether it answers in standby or not.
+// A TV that's off is turned on for it. In standby it may answer all the while, and is on only some seconds later.
 func TestAnLGThatsOff(t *testing.T) {
 	for _, power := range []string{"Active Standby", "off"} {
 		t.Run(power, func(t *testing.T) {
 			d := newTVDesk(t, "netflix", "")
+			d.patient()
 			d.Home = d.With("RIMOKON_TEST_NO_WOL=1") // the packet is made, and the TV turns on here
 			d.ConfigTOML(living(d.tv, "mac = '"+lg.DefaultMAC+"'"))
 			d.set(d.tv, object{"power": power})
@@ -129,8 +130,13 @@ func TestAnLGThatsOff(t *testing.T) {
 			if now := d.tv.State().Power; now != power {
 				t.Errorf("the TV is %s", now)
 			}
+			if power != "off" {
+				asked := d.tv.State().Registrations
+				d.Until("the TV to say a few times that it's in standby", func() bool { return d.tv.State().Registrations > asked+5 || p.Ended() })
+			}
 			d.set(d.tv, object{"power": "on"})
-			if r := p.Wait(); r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "This computer's sound plays on living over Bluetooth") {
+			if r := p.Wait(); r.Code != 0 || r.Err != "" || !strings.Contains(r.Out, "This computer's sound plays on living over Bluetooth") ||
+				!strings.HasPrefix(r.Out, "Turning living on\nOpening Sound Share on living\n") {
 				t.Fatalf("exit %d, %q, %q", r.Code, r.Out, r.Err)
 			}
 			d.shows(soundShare)
@@ -139,6 +145,16 @@ func TestAnLGThatsOff(t *testing.T) {
 			d.asItWas()
 		})
 	}
+}
+
+// One whose Turn on via Wi-Fi is off, say, stays in standby, and answers all the while.
+func TestAnLGThatStaysOff(t *testing.T) {
+	d := newTVDesk(t, "netflix", "")
+	d.Home = d.With("RIMOKON_TEST_NO_WOL=1")
+	d.ConfigTOML(living(d.tv, "mac = '"+lg.DefaultMAC+"'"))
+	d.set(d.tv, object{"power": "Active Standby"})
+	d.refuses(1, []string{prefix + "living is off, or can't be reached. Turn it on, then try again"}, over()...)
+	d.shows("netflix")
 }
 
 // What the TV refuses is said, and this computer's sound stays here.

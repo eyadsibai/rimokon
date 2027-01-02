@@ -15,15 +15,24 @@ import (
 
 const soundShareName = "Sound Share"
 
-// BluetoothShown is device.ErrOff for a TV in standby: it answers there, and opens nothing.
 func (s *session) BluetoothShown(ctx context.Context) (shown bool, now string, err error) {
-	if p, err := s.tv.callWithin(ctx, "ssap://com.webos.service.tvpower/power/getPowerState", nil, screenWait); err == nil {
-		if state, _ := p.Get("state").(string); state != "" && !powerOn(state) {
-			return false, "", device.Errorf(device.ErrOff, "the TV is off")
-		}
+	if s.saysOff(ctx) {
+		return false, "", device.Errorf(device.ErrOff, "the TV is off")
 	}
 	now, err = s.screenID(ctx)
 	return now == apps.SoundShare, now, err
+}
+
+// saysOff is whether the TV says that it's in standby, where it answers and opens nothing, or on its way to
+// another state.
+func (s *session) saysOff(ctx context.Context) bool {
+	p, err := s.tv.callWithin(ctx, "ssap://com.webos.service.tvpower/power/getPowerState", nil, screenWait)
+	if err != nil {
+		return false
+	}
+	state, _ := p.Get("state").(string)
+	processing, _ := p.Get("processing").(string)
+	return state != "" && !powerOn(state) || processing != ""
 }
 
 // OpenBluetooth shows Sound Share. It notes nothing for rimokon close, which has its own way out of it
@@ -62,10 +71,10 @@ func (s *session) BluetoothName(ctx context.Context) (name string, err error) {
 	return "", err
 }
 
-// LeaveBluetooth opens was, the app or input from before, unless the TV has left Sound Share by now.
+// LeaveBluetooth opens was, the app or input from before, unless the TV has left Sound Share by now, or is off.
 func (s *session) LeaveBluetooth(ctx context.Context, was string) error {
 	now, err := s.screenID(ctx)
-	if err != nil || now != apps.SoundShare {
+	if err != nil || now != apps.SoundShare || s.saysOff(ctx) {
 		return err
 	}
 	if err := s.leaveSoundShare(ctx, was); err != nil {

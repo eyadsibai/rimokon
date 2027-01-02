@@ -50,16 +50,26 @@ func (t *bluetoothTV) why(err error) error {
 	case errors.Is(err, device.ErrNotPaired):
 		return fmt.Errorf("%s isn't paired with Rimokon. Pair it first: rimokon -t %s pair", t.Label(), t.Label())
 	case errors.Is(err, device.ErrOff), errors.Is(err, device.ErrUnreachable):
-		return fmt.Errorf("%s is off, or can't be reached. Turn it on, then try again", t.Label())
+		return device.Wrap(bluetooth.ErrTVOff, t.Label()+" is off, or can't be reached. Turn it on, then try again", err)
+	case errors.Is(err, device.ErrNoAnswer): // one that has only just turned on may not yet
+		return device.Wrap(bluetooth.ErrTVOff, t.Label()+": "+err.Error(), err)
 	}
 	return fmt.Errorf("%s: %w", t.Label(), err)
 }
 
-// Showing turns a TV that's off on first.
-func (t *bluetoothTV) Showing(ctx context.Context) (was string, open bool, err error) {
-	if !onNow(ctx, t.Label(), t.line.Value("host")) && runBeam(ctx, t.Label(), "", 15*time.Second, "tv", "on") {
-		runBeam(ctx, t.Label(), "", 60*time.Second, "wait-tv", "45")
+func (t *bluetoothTV) On(ctx context.Context) bool {
+	return onNow(ctx, t.Label(), t.line.Value("host"))
+}
+
+func (t *bluetoothTV) TurnOn(ctx context.Context) bool {
+	if !runBeam(ctx, t.Label(), "", 15*time.Second, "tv", "on") {
+		return false
 	}
+	runBeam(ctx, t.Label(), "", 60*time.Second, "wait-tv", "45")
+	return true
+}
+
+func (t *bluetoothTV) Showing(ctx context.Context) (was string, open bool, err error) {
 	err = t.ask(ctx, func(tv device.BluetoothPlayer) (err error) {
 		if open, was, err = tv.BluetoothShown(ctx); errors.Is(err, device.ErrOff) {
 			return err

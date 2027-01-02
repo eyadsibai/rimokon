@@ -240,7 +240,8 @@ bluetoothctl devices Paired
 | Press Home on the TV's remote | Write down whether the sound goes on. Nobody knows that yet | `rimokon cast stop`, then the first command again |
 | `rimokon cast stop` | The music goes on from the computer, as loud as before, without stopping. The TV shows the app or input from before. `pactl get-default-sink` prints the same as at first, and `bluetoothctl info ADDRESS` says `Connected: no` | Nothing |
 | The first command again | This time the TV doesn't ask anything. Count the seconds until it plays | Nothing yet |
-| Turn the TV off with its own remote | The music comes from the computer within a few seconds, no louder than before. About 20 seconds later `rimokon cast status` says that the connection ended | Turn the TV on |
+| Turn the TV off with its own remote | The music comes from the computer within a few seconds, no louder than before. About 20 seconds later `rimokon cast status` says that the connection ended | Nothing: the next row needs it off |
+| The first command again, a minute later, while the TV is off | Rimokon says `Turning living on`, the TV turns on and opens Sound Share, and the music comes from it. Count the seconds. If the TV has Quick Start+, try this once with it on and once with it off | `rimokon cast stop` |
 | The first command again, and Ctrl-C while it says `Connecting to …` | It says that the sound goes where it went before, and the TV leaves Sound Share | Nothing |
 | The first command again. Once it plays, put the computer to sleep, and wake it a minute later | The sound comes from the computer. Look what the TV shows | `rimokon cast stop`, and leave Sound Share if the TV still shows it |
 

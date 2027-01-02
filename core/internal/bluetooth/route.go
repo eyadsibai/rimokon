@@ -32,13 +32,20 @@ type Plan struct {
 type TV interface {
 	Label() string  // what the person calls it
 	Screen() string // the screen's name
-	// Showing is what's on the TV, which it turns on when it's off: "" when the TV doesn't say. open is
-	// whether it shows the screen already.
+	// On is whether the TV says that it's on.
+	On(ctx context.Context) bool
+	// TurnOn tells it to turn on, and waits until it answers. It's false when there's no way to tell it.
+	TurnOn(ctx context.Context) bool
+	// Showing is what's on the TV, "" when it doesn't say, and ErrTVOff while it's off. open is whether it shows the
+	// screen already.
 	Showing(ctx context.Context) (was string, open bool, err error)
 	Open(ctx context.Context) error
 	Name(ctx context.Context) (string, error) // what it's called over Bluetooth
 	Leave(ctx context.Context, was string) error
 }
+
+// ErrTVOff is a TV that's off, or doesn't answer.
+var ErrTVOff = errors.New("the TV is off")
 
 // Step is how far a route is.
 type Step string
@@ -270,6 +277,9 @@ func (r *Route) prepare(ctx context.Context) (name string, err error) {
 	if tv == nil {
 		return r.plan.Name, nil
 	}
+	if err := r.turnOn(ctx, tv); err != nil {
+		return "", err
+	}
 	r.say(Opening, fmt.Sprintf("opening %s on %s", tv.Screen(), tv.Label()), nil)
 	was, open, err := tv.Showing(ctx)
 	if err != nil {
@@ -290,6 +300,25 @@ func (r *Route) prepare(ctx context.Context) (name string, err error) {
 		return "", fmt.Errorf("%s didn't say what it's called over Bluetooth. Give the name that it shows in %s: %s", tv.Label(), tv.Screen(), ByName(tv.Label()))
 	}
 	return name, nil
+}
+
+// turnOn has the TV be on. One in standby may answer all the while, and is on only some seconds later.
+func (r *Route) turnOn(ctx context.Context, tv TV) error {
+	if tv.On(ctx) {
+		return nil
+	}
+	r.say(Opening, "turning "+tv.Label()+" on", nil)
+	for end := time.Now().Add(r.pace.wake); tv.TurnOn(ctx); {
+		_, _, err := tv.Showing(ctx)
+		if err == nil { // what it shows first may cover what's opened then
+			pause(ctx, r.pace.woken)
+			return ctx.Err()
+		}
+		if !errors.Is(err, ErrTVOff) || time.Now().After(end) || !pause(ctx, r.pace.again) {
+			return err
+		}
+	}
+	return ctx.Err()
 }
 
 func (r *Route) lookingFor(name string) string {
@@ -572,6 +601,9 @@ func errWentAway(d device) error {
 // pace is how long a route waits for what.
 type pace struct {
 	look    time.Duration // between two looks at what's there
+	wake    time.Duration // for a TV that's off
+	again   time.Duration // until it's told once more to turn on
+	woken   time.Duration // once it's on, for what it shows first
 	search  time.Duration // for a device that isn't paired
 	twins   time.Duration // after it was heard, for another of its name
 	pair    time.Duration // somebody may have to allow it on the device
@@ -584,7 +616,8 @@ type pace struct {
 	sound   time.Duration // for the sound server to take part in Bluetooth, which it does a moment after it's switched on
 }
 
-var usual = pace{look: 500 * time.Millisecond, search: time.Minute, twins: 3 * time.Second, pair: time.Minute, connect: 30 * time.Second,
+var usual = pace{look: 500 * time.Millisecond, wake: 45 * time.Second, again: 2 * time.Second, woken: 3 * time.Second,
+	search: time.Minute, twins: 3 * time.Second, pair: time.Minute, connect: 30 * time.Second,
 	output: 15 * time.Second, settle: 300 * time.Millisecond, first: 4 * time.Second, watch: 5 * time.Second, back: 20 * time.Second, sound: 3 * time.Second}
 
 // asked is the usual pace, or a test's: so much of it.
@@ -594,7 +627,7 @@ func asked() pace {
 		return usual
 	}
 	p := usual
-	for _, d := range []*time.Duration{&p.look, &p.search, &p.twins, &p.pair, &p.connect, &p.output, &p.settle,
+	for _, d := range []*time.Duration{&p.look, &p.wake, &p.again, &p.woken, &p.search, &p.twins, &p.pair, &p.connect, &p.output, &p.settle,
 		&p.first, &p.watch, &p.back, &p.sound} {
 		*d = time.Duration(float64(*d) * part)
 	}

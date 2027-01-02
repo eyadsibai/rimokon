@@ -3,6 +3,7 @@ package bluetooth
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -20,6 +21,10 @@ type tv struct {
 	shows  string
 	name   string
 	opens  error
+	off    int // how often it says that it's off, once it's told to turn on (-1: always)
+	deaf   bool
+	told   int           // how often it was
+	first  string        // what it shows when it has just turned on ("": what it always shows)
 	leaves chan struct{} // it leaves the screen when this closes (nil: at once)
 	left   time.Time
 }
@@ -31,9 +36,28 @@ func (v *tv) on(screen string) bool {
 	defer v.mu.Unlock()
 	return v.shows == screen
 }
+func (v *tv) On(context.Context) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	return v.off == 0
+}
+func (v *tv) TurnOn(context.Context) bool {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	v.told++
+	return !v.deaf
+}
 func (v *tv) Showing(context.Context) (string, bool, error) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	if v.off != 0 {
+		v.off--
+		return "", false, fmt.Errorf("living-room is off (%w)", ErrTVOff)
+	}
+	if first := v.first; first != "" {
+		v.first = ""
+		return first, false, nil
+	}
 	if v.shows == bluetoothScreen {
 		return "", true, nil
 	}
@@ -88,6 +112,60 @@ func TestATV(t *testing.T) {
 	if !living.on("netflix") || w.blue.Device(speaker).Linked {
 		t.Errorf("the TV shows %s, connected: %v", living.shows, w.blue.Device(speaker).Linked)
 	}
+}
+
+// One that's off is told to turn on until it says that it's on, and goes back to what it showed once it had started.
+func TestATVThatsOff(t *testing.T) {
+	devices := func(living *tv) bluez.Options {
+		return bluez.Options{Devices: []bluez.Device{{Address: speaker, Name: "TV", Class: bluez.TV, Open: func() bool { return living.on(bluetoothScreen) }}}}
+	}
+	t.Run("turns on", func(t *testing.T) {
+		living := &tv{t: t, shows: "netflix", first: "its logo", name: "TV", off: 3}
+		w := newWorld(t, devices(living))
+		r := w.start(Plan{TV: living})
+		contains(t, w.step(Opening).Message, "turning living-room on")
+		contains(t, w.step(Opening).Message, "opening Sound Share on living-room")
+		w.step(Playing)
+		if living.told != 4 {
+			t.Errorf("it was told %d times to turn on", living.told)
+		}
+		r.End()
+		w.ends(r)
+		w.asItWas()
+		if !living.on("netflix") {
+			t.Errorf("the TV shows %s", living.shows)
+		}
+	})
+	t.Run("stays off", func(t *testing.T) {
+		living := &tv{t: t, shows: "netflix", name: "TV", off: -1}
+		w := newWorld(t, devices(living))
+		w.pace.wake = short
+		contains(t, w.ends(w.start(Plan{TV: living})), "living-room is off")
+		if living.told < 2 {
+			t.Errorf("it was told %d times to turn on", living.told)
+		}
+		w.asItWas()
+	})
+	t.Run("can't be told", func(t *testing.T) {
+		living := &tv{t: t, shows: "netflix", name: "TV", off: -1, deaf: true}
+		w := newWorld(t, devices(living))
+		contains(t, w.ends(w.start(Plan{TV: living})), "living-room is off")
+		if living.told != 1 {
+			t.Errorf("it was told %d times to turn on", living.told)
+		}
+		w.asItWas()
+	})
+	t.Run("ended meanwhile", func(t *testing.T) {
+		living := &tv{t: t, shows: "netflix", name: "TV", off: -1}
+		w := newWorld(t, devices(living))
+		r := w.start(Plan{TV: living})
+		w.step(Opening)
+		r.End()
+		if why := w.ends(r); why != "" || !living.on("netflix") {
+			t.Errorf("it ended: %q; the TV shows %s", why, living.shows)
+		}
+		w.asItWas()
+	})
 }
 
 func TestATVThatCant(t *testing.T) {

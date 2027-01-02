@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/bluetooth"
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 )
 
@@ -158,5 +160,29 @@ func TestSoundOverBluetoothIsntMoved(t *testing.T) {
 	defer func() { k.blue.on = nil }()
 	if err := k.movePlayback(t.Context(), "tv1", "tv2"); err == nil || err.Error() != "a live stream can't be moved: stop it, and cast it to the other TV" {
 		t.Errorf("%v", err)
+	}
+}
+
+// What a TV answers, in words for a person. A TV that may only have to start yet is asked again for a while.
+func TestWhatABluetoothTVSays(t *testing.T) {
+	living := &bluetoothTV{line: config.NewDict()}
+	living.line.Set("name", "living")
+	for _, c := range []struct {
+		err   error
+		says  string
+		again bool
+	}{
+		{device.Errorf(device.ErrOff, "the TV is off"), "living is off, or can't be reached. Turn it on, then try again", true},
+		{device.Errorf(device.ErrUnreachable, "lost the connection to the TV"), "living is off, or can't be reached. Turn it on, then try again", true},
+		{device.Errorf(device.ErrNoAnswer, "the TV didn't answer"), "living: the TV didn't answer", true},
+		{device.ErrPairPromptTimeout, "living isn't paired with Rimokon. Pair it first: rimokon -t living pair", false},
+		{device.Errorf(device.ErrRefused, "401 insufficient permissions"), "living: 401 insufficient permissions", false},
+	} {
+		if err := living.why(c.err); err.Error() != c.says || errors.Is(err, bluetooth.ErrTVOff) != c.again {
+			t.Errorf("%v: %v; asked again: %v", c.err, err, !c.again)
+		}
+	}
+	if err := living.why(nil); err != nil {
+		t.Error(err)
 	}
 }
