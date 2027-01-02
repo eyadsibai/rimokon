@@ -20,10 +20,10 @@ import (
 // What a TV doesn't take is from that client's comments: a Shield TV took no piece below 8 KiB, and a TV closes the
 // connection on one above 20 KiB. How a TV says no isn't known: a remote_error is this simulator's guess.
 //
-// voice_mode says what SEARCH does: accept, silent (nothing is offered), refuse (a remote_error), or "", where it's
-// a key like any other. voice_delay is how long the offer takes, in seconds. voice_enough is after how many bytes the
-// TV says VoiceEnd itself, 0 for never: no TV is known to do that, but one might, as its assistant hears when a
-// sentence is over.
+// voice_mode says what SEARCH does: accept, silent (nothing is offered), refuse (a remote_error, and one for all that's
+// sent if it listened already), or "", where it's a key like any other. voice_delay is how long the offer takes, in
+// seconds. voice_enough is after how many bytes the TV says VoiceEnd itself, 0 for never: no TV is known to do that, but
+// one might, as its assistant hears when a sentence is over.
 const (
 	rmVoiceBegin    = 30
 	rmVoicePayload  = 31
@@ -95,7 +95,7 @@ func (s *Sim) voiceMessage(rc *remoteConn, m fields) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if len(m) != 1 || !ok || !hasID || idField.wire != wireVarint || id == 0 || id > math.MaxInt32 ||
-		!rc.voiceActive || s.voice == nil || s.voice.owner != rc || s.st.Voice.SessionID != id {
+		!rc.voiceActive || s.voice == nil || s.voice.owner != rc || s.st.Voice.SessionID != id || s.st.VoiceMode == "refuse" {
 		voiceFailure(rc, num, id)
 		return
 	}
