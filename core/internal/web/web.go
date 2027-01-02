@@ -435,7 +435,7 @@ func (q *request) get() {
 	case "/send":
 		// The bookmarklet's page, public like the icon: it sends nothing until you click, and
 		// only with the cookie that this browser got from the link
-		q.send(200, sendPage, "text/html; charset=utf-8", "Content-Security-Policy", csp)
+		q.send(200, sendPage, "text/html; charset=utf-8", "Content-Security-Policy", csp+"; font-src 'self'")
 	case "/manifest.webmanifest":
 		// Only a phone that's signed in gets the link in it. A home-screen app on an iPhone keeps
 		// its own cookies, apart from Safari's, so it starts from the link itself

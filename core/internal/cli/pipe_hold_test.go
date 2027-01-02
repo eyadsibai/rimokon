@@ -225,7 +225,7 @@ func TestSessionPipeCantHold(t *testing.T) {
 	if err := pipeCommand("cec", &out, &errOut).sessionPipe(presses.In(t.Context()), tv, tv, lines, &out); err != nil {
 		t.Fatal(err)
 	}
-	want := `{"power": "Active"}` + "\n" + `{"ready": true, "keyboard": false}` + "\n" +
+	want := `{"power": "Active"}` + "\n" + `{"ready": true, "keyboard": false, "info": false}` + "\n" +
 		`{"id": 1, "sent": false, "why": "can't hold that remote key"}` + "\n" + `{"id": 2, "sent": true}` + "\n"
 	if out.String() != want || errOut.Len() != 0 || !slices.Equal(tv.keys, []device.Key{"UP"}) {
 		t.Errorf("out %q, want %q; said %q; keys %q", out.String(), want, errOut.String(), tv.keys)

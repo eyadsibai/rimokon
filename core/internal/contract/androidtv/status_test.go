@@ -200,7 +200,7 @@ func noSpeaker() obj {
 // address in the list of TVs).
 func (h *home) statusJSON(host string, tv ...field) string {
 	want := obj{{"id", "living"}, {"backend", "androidtv"}, {"reachable", true}, {"power", "Active"},
-		{"app", launcher}, {"name", "Sony BRAVIA 4K VH2"}, {"app_name", "Tvlauncher"}, {"app_builtin", ""},
+		{"app", launcher}, {"name", "Sony BRAVIA 4K VH2"}, {"app_name", "Home"}, {"app_builtin", ""},
 		{"on", true}, {"screen_off", false}, {"volume", 25}, {"muted", false}, {"sleep_at", nil},
 		{"sleep_in", nil}, {"playing", nil}, {"kind_name", "Android TV"}, {"can_cast", true}, {"can_keys", true},
 		{"can_media", true}, {"can_type", true}, {"can_youtube", true}, {"can_youtube_search", false}, {"can_level", true}}

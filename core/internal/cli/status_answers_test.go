@@ -208,3 +208,19 @@ func TestStatusJSONIsntReadFromTheLines(t *testing.T) {
 		}
 	}
 }
+
+// What's on the screen, as a person calls it: the home screen of each kind of TV that says which app is on, and the states of a
+// player that says only those. An app that's known by no list is called by the end of its ID.
+func TestScreenName(t *testing.T) {
+	for _, c := range []struct{ kind, app, want string }{
+		{"lg", "com.webos.app.home", "Home"}, {"firetv", "com.amazon.tv.launcher", "Home"}, {"roku", "home", "Home"},
+		{"androidtv", "com.google.android.apps.tv.launcherx", "Home"}, {"androidtv", "com.google.android.tvlauncher", "Home"},
+		{"androidtv", "com.google.android.leanbacklauncher", "Home"}, {"androidtv", "com.netflix.ninja", "Netflix"}, {"androidtv", "org.example.radio", "Radio"},
+		{"dlna", "no_media_present", "Nothing is playing"}, {"dlna", "transitioning", "Loading"}, {"dlna", "paused_playback", "Paused"},
+		{"dlna", "playing", "Playing"}, {"dlna", "stopped", "Stopped"}, {"dlna", "", ""},
+	} {
+		if got, _ := screenName(c.kind, c.app); got != c.want {
+			t.Errorf("%s: %q is %q, want %q", c.kind, c.app, got, c.want)
+		}
+	}
+}
