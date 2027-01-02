@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // What the remote says of its keys, in the list behind "?" and in the words that come up over its
@@ -23,15 +24,24 @@ type control struct {
 	X, Y         float64
 }
 
-// worded is every control that has words, also one under the list of keys.
+// worded is every control that has words, also one under the list of keys. What a key has just brought gets its place
+// with the next frame, so this was seen twice, as in sees.
 func (s *person) worded() []control {
 	s.t.Helper()
-	var all []control
-	out, err := s.ipc("testTips", s.at)
-	if err != nil || json.Unmarshal([]byte(out), &all) != nil || len(all) == 0 {
-		s.t.Fatalf("the words over the controls: %q (%v)\n%s", out, err, s.log())
+	var last string
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
+		out, err := s.ipc("testTips", s.at)
+		var all []control
+		if err != nil || json.Unmarshal([]byte(out), &all) != nil || len(all) == 0 {
+			s.t.Fatalf("the words over the controls: %q (%v)\n%s", out, err, s.log())
+		}
+		if out == last {
+			return all
+		}
+		last = out
 	}
-	return all
+	s.t.Fatalf("the controls never stay where they are: %s\n%s", last, s.log())
+	return nil
 }
 
 // tips is every control that has words, which come up with the mouse over it, and no others with them.
