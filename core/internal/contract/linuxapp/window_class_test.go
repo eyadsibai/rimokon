@@ -14,7 +14,7 @@ func TestTheWindowsAreCalledRimokon(t *testing.T) {
 	for _, line := range [][]string{{"remote", "--window"}, {"cast", "--window"}, {"palette"}} {
 		h := appHome(t)
 		h.Stub("qs", `case "$*" in
-  *" ipc call beam state") [ -e "$HOME/qs-up" ] || exit 255; printf '%s\n' '{"windows":["remote","cast"]}'; exit 0 ;;
+  *" ipc call rimokon state") [ -e "$HOME/qs-up" ] || exit 255; printf '%s\n' '{"windows":["remote","cast"]}'; exit 0 ;;
   *" ipc call "*) [ -e "$HOME/qs-up" ] || exit 255; exit 0 ;;
 esac
 printf '%s' "${QS_APP_ID:-}" > "$HOME/called"
