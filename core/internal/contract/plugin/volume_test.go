@@ -50,19 +50,19 @@ func runShell(t *testing.T, source string) string {
 	return output.String()
 }
 
-// The pipe's volume line is the TV's own (#617). The remote hands it to the service, whose
-// applyTvVolume runs here as Service.qml has it: with a speaker linked, the volume and mute
+// The pipe's volume line is the TV's own (#617). The remote hands it to the service (see
+// TestSmokeLiveVolumeCrossesTheSplit in linuxapp), whose applyTvVolume runs here as
+// Service.qml has it: with a speaker linked, the volume and mute
 // the bar shows stay the speaker's; with none they follow the TV's line. A level being set
 // shows until its command ends, and only a mute or unmute on its way (#643), not a level
 // being set, holds the mute the bar asked for.
 func TestVolume_ThePipesVolumeLineIsTheTVsOnly(t *testing.T) {
-	contains(t, lineWith(t, appQML(t, "RemotePipe"), "m.volume"), "if (m.volume !== undefined && connected && !rebinding) svc.applyTvVolume(m.volume, m.muted === true)")
 	service := appQML(t, "Service")
 	var shell strings.Builder
 	shell.WriteString("import QtQuick\nimport Quickshell\nShellRoot {\n  id: root\n")
 	for _, property := range []string{"  property var tv: ", "  property var sonos: ", "  property int _volume: ", "  property int _muted: ",
 		"  readonly property bool sonosMuted: ", "  readonly property bool hasSonos: ", "  readonly property bool muted: ",
-		"  readonly property var _reportedVolume: ", "  readonly property int volume: ", "  property var _pendingVolume: "} {
+		"  readonly property var _reportedVolume: ", "  readonly property int volume: ", "  property var _waiting: "} {
 		shell.WriteString(lineWith(t, service, property) + "\n")
 	}
 	for _, name := range []string{"applyTvVolume"} {
@@ -81,9 +81,9 @@ func TestVolume_ThePipesVolumeLineIsTheTVsOnly(t *testing.T) {
     tv = { volume: 10, muted: false }
     _volume = -1
     _muted = running && running[0] === "mute" ? 1 : running && running[0] === "unmute" || pending && pending[0] === "unmute" ? 0 : -1
-    _pendingVolume = pending ? { args: pending, target: "den" } : null
+    _waiting = pending ? [{ args: pending, target: "den", speaker: "", made: 0 }] : []
     volumeProcess.running = !!running
-    volumeProcess.command = running ? ["beam"].concat(running) : []
+    volumeProcess.command = running ? ["rimokon"].concat(running) : []
   }
   Component.onCompleted: {
     reset(true); applyTvVolume(40, true); show("speaker")
@@ -121,8 +121,7 @@ func TestVolume_ThePipesVolumeLineIsTheTVsOnly(t *testing.T) {
 // Run the shipped functions with process/timer doubles. Missing Omarchy IPC
 // must never turn a report into a TV action or leave stale work to replay.
 func TestVolume_LinuxAppNotifiesOnlyTheMatchingBar(t *testing.T) {
-	app, bar, panel := appQML(t, "Service"), qml(t, "Service"), qml(t, "Panel")
-	contains(t, panel, "function tvVolume(name: string, level: int, muted: bool): void { media.applyTvVolume(name, level, muted) }")
+	app, bar := appQML(t, "Service"), qml(t, "Service")
 	var script strings.Builder
 	for _, name := range []string{"queueBarVolume", "flushBarVolume", "clearBarVolume"} {
 		script.WriteString(qmlFunction(t, app, name) + "\n}\n")
@@ -138,12 +137,12 @@ var canControlTV = true, Style = {omarchy:true}, Quickshell = {env() {return "/f
 var barVolumePending = null, calls = [], barVolumeNotice = {active:false, command:[],
   get running() {return this.active;}, set running(v) {this.active = v; if (v) calls.push(this.command);}};
 var barVolumeTimer = {running:false, restart() {this.running = true;}, stop() {this.running = false;}};
-var volumeProcess = {running:false, command:[]}, _pendingVolume = null, _muted = -1;
+var volumeProcess = {running:false, command:[]}, _waiting = [], _muted = -1;
 Object.defineProperties(globalThis, {hasSonos:{get:()=>!!sonos.host}, sonosMuted:{get:()=>sonos.muted === true}});
 function check(ok, why) { if (!ok) throw Error(why + ": " + JSON.stringify({tv,barVolumePending,command:barVolumeNotice.command})); }
 function send() { barVolumeTimer.running = false; flushBarVolume(); }
 queueBarVolume(30,false); queueBarVolume(31,true); send();
-check(calls.length === 1 && JSON.stringify(calls[0].slice(0,4)) === JSON.stringify(["env","OMARCHY_SHELL_IPC_TIMEOUT=2s","sh","-c"]) && calls[0][4].includes("omarchy-shell eyad.rimokon tvVolume") && JSON.stringify(calls[0].slice(5)) === JSON.stringify(["sh","den","31","true"]), "coalesce volume notices");
+check(calls.length === 1 && JSON.stringify(calls[0]) === JSON.stringify(["env","OMARCHY_SHELL_IPC_TIMEOUT=2s","omarchy-shell","-q","eyad.rimokon","tvVolume","den","31","true"]), "coalesce volume notices");
 queueBarVolume(32,false); send(); check(calls.length === 1 && barVolumePending.level === 32, "busy IPC keeps latest pending");
 clearBarVolume(); barVolumeNotice.running = false; send(); check(barVolumePending === null && calls.length === 1, "disconnected pipe never replays notice");
 queueBarVolume(35,true); send(); check(calls.length === 2, "fresh pipe sends a new observation");
@@ -157,9 +156,9 @@ canControlTV = true; applyBarVolume("den",40,true); check(tv.volume === 40 && tv
 volumeProcess.running = true; volumeProcess.command = ["rimokon","-t","=den","unmute"]; _muted = 0;
 applyBarVolume("den",41,true); check(tv.volume === 41 && tv.muted && !barMuted(), "pending local unmute wins while recording observation");
 volumeProcess.command = ["rimokon","-t","=bedroom","unmute"]; _muted = -1; applyBarVolume("den",42,true); check(barMuted(), "other room mute cannot hold this room");
-volumeProcess.command = ["rimokon","-t","=den","vol","30"]; _pendingVolume = {target:"den",args:["mute"]}; _muted = 1;
+volumeProcess.command = ["rimokon","-t","=den","vol","30"]; _waiting = [{target:"den",speaker:"",args:["mute"]}]; _muted = 1;
 applyBarVolume("den",43,false); check(barMuted() && !tv.muted, "queued local mute wins");
-_pendingVolume = {target:"bedroom",args:["mute"]}; _muted = -1; applyBarVolume("den",44,false); check(!barMuted(), "queued mute for a different room does not hold");
+_waiting = [{target:"bedroom",speaker:"",args:["mute"]}]; _muted = -1; applyBarVolume("den",44,false); check(!barMuted(), "queued mute for a different room does not hold");
 applyBarVolume("den",101,true); check(tv.volume === 44, "invalid volume refused");
 sonos = {host:"speaker-fixture",muted:true,volume:25}; applyBarVolume("den",45,false);
 check(barMuted() && tv.volume === 45 && !tv.muted, "linked speaker's mute is independent of TV");

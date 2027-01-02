@@ -33,6 +33,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -40,7 +41,8 @@ import (
 func init() {
 	device.Register("samsung", device.Kind{New: New, PairWords: pairWords, WakeOnLAN: true, Ports: []int{8002, 8001}, InfoPort: 8001,
 		Name: "Samsung", SetupWords: "Samsung: full control", Key: tokenKey,
-		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, OpensLinks: true, QuickPipe: true, YouTube: true, InputNumbers: true})
+		Remote: true, MediaKeys: true, Stops: true, Winds: true, OpensApps: true, AppID: appID, ListsApps: true, OpensLinks: true, QuickPipe: true, YouTube: true, InputNumbers: true,
+		TellsPlay: "in YouTube, and not in its other apps, which are left alone"})
 }
 
 // appID is an app's ID on Tizen: a number, or the package's and the app's names.
@@ -134,8 +136,11 @@ func (d *Driver) remember(dev *jsonv.Object) {
 		return
 	}
 	mac, _ := dev.Get("wifiMac").(string)
+	if !known(mac) { // only zeros, as while its Wi-Fi is off: every other address would be another TV's
+		mac = ""
+	}
 	if err := config.LearnTV(d.opened(), d.host, mac); err != nil && !rimokonlog.NotSaved("samsung", err) {
-		rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: couldn't save the TV's address and MAC", osText(err))
+		rimokonlog.LogSafe("rimokon", "DEBUG", "samsung: couldn't save the TV's address and MAC", osText(err))
 	}
 }
 
@@ -164,22 +169,28 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 	if in, ok := d.deviceInfo(ctx, h, 2*time.Second); ok && in.dev.Get("PowerState") == "on" && !d.anotherAt(h, in) {
 		return "already on", nil
 	}
-	if err := d.sendWake(h); err != nil {
+	if err := d.sendWake(ctx, h); err != nil {
 		return "", err
 	}
 	return wakeNote, nil
 }
 
-func (d *Driver) sendWake(h string) error {
+func (d *Driver) sendWake(ctx context.Context, h string) error {
 	if d.elsewhere() {
 		return device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s isn't on, and Wake-on-LAN needs its MAC "+
 			"address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)", h))
 	}
-	if d.mac == "" {
+	if route.Remote(h) {
+		return route.ErrWake
+	}
+	macs := d.wakeAt()
+	if len(macs) == 0 {
 		return device.Errorf(device.ErrCantDo, "no MAC address saved yet; run rimokon status once while the TV is on")
 	}
-	if err := wol.Send(d.mac, h); err != nil {
-		return device.Wrap(device.ErrCantDo, err.Error(), err)
+	for _, mac := range macs {
+		if err := wol.Send(ctx, mac, h); err != nil {
+			return device.Wrap(device.ErrCantDo, err.Error(), err)
+		}
 	}
 	return nil
 }
@@ -245,6 +256,7 @@ type session struct {
 	missing  string // what Launch says when the TV hasn't that app ("": only that)
 	// pairInto is where a pairing saves the token the TV issues ("": the TV's token file)
 	pairInto string
+	mac      string // the TV's, where it was last connected to (peerMAC)
 	// audioSettings keeps the volume limits while config.toml is being saved
 	audioSettings *device.AudioPolicySettings
 	// What PowerOn last heard: whether the TV was on, and whether it has been asked
@@ -253,7 +265,7 @@ type session struct {
 
 // notReachable is a TV none of whose ports answered.
 func notReachable(host string) error {
-	return device.Errorf(device.ErrUnreachable, fmt.Sprintf("TV at %s not reachable. Is it on? Try: rimokon on", host))
+	return device.Errorf(device.ErrUnreachable, route.Lost(host, fmt.Sprintf("TV at %s not reachable. Is it on? Try: rimokon on", host)))
 }
 
 // Status is the TV's name and model and its power state, from REST, then its volume, from
@@ -276,8 +288,10 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	if s.d.anotherAt(h, in) {
 		return st, follow.ErrAnother
 	}
-	if config.NormMAC(s.d.mac) == "" { // the one saved is what tells this TV from another
-		s.d.remember(in.dev)
+	if !known(s.d.mac) { // the one saved is what tells this TV from another
+		if file, token := s.d.kept(); s.d.mayShow(file, token, macOf(h), false) == nil {
+			s.d.remember(in.dev)
+		}
 	}
 	name, model := any("?"), any("")
 	if in.dev.Has("name") {

@@ -19,7 +19,7 @@ struct VolumePipeTests {
         // paired LG simulator and no discovery. Refuse to run a different CLI.
         let env = ProcessInfo.processInfo.environment
         guard env["BEAM_NO_DISCOVERY"] == "1", let home = env["HOME"],
-              Shell.which("beam") == home + "/bin/rimokon" else {
+              Shell.which("rimokon") == home + "/bin/rimokon" else {
             throw failure("isolated rimokon executable required")
         }
         try check(TVPipeVolume(["volume": 32, "muted": true]) != nil, "valid pipe volume line")
@@ -171,6 +171,7 @@ struct VolumePipeTests {
         try check(await eventually(5) { !remote.refreshing && remote.tvAudioTarget == menu.tvAudioTarget }, "actual A confirmed")
         session.rebindAudio(to: remote.tvAudioTarget)
         try check(session.connected, "matching endpoint did not enable controls")
+        session.syncText("ambiguous draft") // waits for a fresh start
         session.resetText()
         try check(!session.typingNeedsFreshStart, "start fresh did not clear the typing hold")
         guard let arrow = session.press("UP") else { throw failure("LG press refused") }
@@ -178,6 +179,16 @@ struct VolumePipeTests {
         marker("MATCHED_KEY")
         try check(await eventually(5) { exists(home, "arrow-received") }, "the TV must receive Up before key-up")
         session.release(arrow)
+
+        // A move goes out a moment later. One made just before the remote shows another TV, or while it
+        // does, mustn't reach this one: Go checks that its pointer was never moved.
+        let shown = remote.tvID
+        session.move(dx: 10, dy: 10, pxPerMs: 1)
+        remote.tvID = "other"
+        try? await Task.sleep(nanoseconds: 150_000_000)
+        session.move(dx: 10, dy: 10, pxPerMs: 1)
+        remote.tvID = shown
+        try? await Task.sleep(nanoseconds: 150_000_000)
 
         // A refused foreground query does not erase the established socket's
         // identity. The pipe still supplies the TV's own audio.
@@ -229,6 +240,21 @@ struct VolumePipeTests {
         legacyRemote.start()
         try check(!legacyRemote.connected && !legacyRemote.pipeReady && legacyRemote.error.contains("Update Rimokon"), "old CLI enabled an unverified LG pipe")
         legacyRemote.stop()
+
+        // The TV goes, and comes back: the remote connects again by itself. Then it goes once more, and has
+        // forgotten this Mac. Go counts how often it asks meanwhile.
+        session.rebindAudio(to: remote.tvAudioTarget)
+        try check(session.connected, "the remote isn't connected to begin with")
+        marker("AWAY")
+        try check(await eventually(10) { !session.connected }, "the remote is connected to a TV that's off")
+        FileManager.default.createFile(atPath: home + "/lost", contents: nil)
+        try check(await eventually(20) { session.connected }, "the remote didn't connect again: \(session.error)")
+        try check(session.error.isEmpty, "a remote that's back still says \(session.error)")
+        marker("BACK")
+        try check(await eventually(10) { !session.connected }, "the remote is connected to a TV that's off again")
+        FileManager.default.createFile(atPath: home + "/lost", contents: nil)
+        try check(await eventually(40) { exists(home, "refused") }, "the tries after that")
+        try check(!session.connected && session.error.contains("rimokon pair"), "a TV that has forgotten the Mac: \(session.error)")
     }
 
     static func exists(_ home: String, _ file: String) -> Bool {

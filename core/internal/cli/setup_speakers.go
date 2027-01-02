@@ -322,11 +322,7 @@ func (b *beam) offerSpeaker(ctx context.Context, tvName string) error {
 		pick = names[i]
 	}
 	if err := config.LinkSpeaker(tvName, pick); err != nil {
-		field := "speaker"
-		if speakers[pick].Value("kind") == "sonos" {
-			field = "sonos"
-		}
-		tv.Set(field, pick)
+		tv.Set("speaker", pick)
 		return b.cantSave(err, config.TVPrefix+tvName+"="+py.ShellQuote(config.FormatTV(tv)))
 	}
 	return nil

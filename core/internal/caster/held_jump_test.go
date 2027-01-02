@@ -249,8 +249,9 @@ func TestStatusGoesOnFromABroadcastsHeldJump(t *testing.T) {
 		w.positions.Remember(a, 200, 600)
 		w.do("play", to, a)
 		w.states("a playing", "b playing")
+		w.slowToAnswer("a", "b")
 		read := []int{w.place("a")}
-		for i := range 6 { // no looks between: as clients read it while the TV is slow to answer
+		for i := range 6 { // as clients read it meanwhile
 			w.pass(time.Second)
 			if read = append(read, w.place("a")); read[i+1] < 200+i || read[i+1] > 200+i+1 {
 				t.Errorf("%v: %d s after the jump to 200, status says %v", kinds, i+1, read)

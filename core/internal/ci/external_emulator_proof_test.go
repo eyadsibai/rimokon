@@ -32,8 +32,8 @@ func TestAndroidExternalProofSharesOneSealedEmulator(t *testing.T) {
 	preparation := proofStep(t, job, "scripts/android-tv-emulator setup")
 	proofLines(t, preparation,
 		`scripts/android-tv-emulator setup`,
-		`(cd core && go build -o ../.local/bin/beam ./cmd/rimokon)`,
-		`echo "RIMOKON_BIN=$GITHUB_WORKSPACE/.local/bin/beam" >> "$GITHUB_ENV"`,
+		`(cd core && go build -o ../.local/bin/rimokon ./cmd/rimokon)`,
+		`echo "RIMOKON_BIN=$GITHUB_WORKSPACE/.local/bin/rimokon" >> "$GITHUB_ENV"`,
 		`echo "RIMOKON_ATV_CACHE=$RIMOKON_ATV_CACHE" >> "$GITHUB_ENV"`,
 	)
 	sealed := proofStep(t, job, `cat > "$payload" <<'SEALED'`)
@@ -146,7 +146,7 @@ func TestVividAndRendererKeepTheirActualExternalProofs(t *testing.T) {
 		`set -euo pipefail`,
 		`proof="$(mktemp "$RUNNER_TEMP/beam-emulator-helpers.XXXXXX")"`,
 		`trap 'rm -f -- "$proof"' EXIT`,
-		`RIMOKON_BIN="$PWD/.local/bin/beam" scripts/tv-emulator run bash -c 'cd core && go test -race -count=1 -v ./internal/contract/emulator' | tee "$proof"`,
+		`RIMOKON_BIN="$PWD/.local/bin/rimokon" scripts/tv-emulator run bash -c 'cd core && go test -race -count=1 -v ./internal/contract/emulator' | tee "$proof"`,
 		`for test in \`,
 		`TestEmulatorClientHomeDropsAmbientTargets \`,
 		`TestEmulatorClientNeedMissingDeviceVerdict \`,
@@ -180,10 +180,10 @@ func TestVividAndRendererKeepTheirActualExternalProofs(t *testing.T) {
 	}
 	proofLines(t, proofStep(t, cec, "nixpkgs#libcec^bin"),
 		`if: steps.vivid.outputs.loaded == '1'`, `id: cec_tools`,
-		`(cd core && go build -o ../.local/bin/beam ./cmd/rimokon)`,
+		`(cd core && go build -o ../.local/bin/rimokon ./cmd/rimokon)`,
 		`libcec=$(nix build --no-link --print-out-paths --inputs-from . "nixpkgs#libcec^bin")`,
 		`echo "$libcec/bin" >> "$GITHUB_PATH"`,
-		`echo "RIMOKON_BIN=$GITHUB_WORKSPACE/.local/bin/beam" >> "$GITHUB_ENV"`,
+		`echo "RIMOKON_BIN=$GITHUB_WORKSPACE/.local/bin/rimokon" >> "$GITHUB_ENV"`,
 	)
 	const enabled = `if: ${{ !cancelled() && steps.cec_tools.outcome == 'success' }}`
 	nativeStep := proofStep(t, cec, "./internal/contract/cecvivid")

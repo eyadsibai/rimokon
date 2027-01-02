@@ -1,7 +1,7 @@
 import QtQuick
 import Quickshell.Io
 
-// The remote's `beam tv pipe`: the child that holds the connection to the TV while the remote is
+// The remote's `rimokon tv pipe`: the child that holds the connection to the TV while the remote is
 // shown. It starts and ends here, comes back when it's lost, and moves to another TV. What it says
 // of the TV is kept here too: whether it's there, on, and what it can do.
 Process {
@@ -28,6 +28,7 @@ Process {
   // TV), so the pipe turns the same gestures into arrow keys, OK and rows; it says which.
   property string padKind: "pointer"
   property var holdKeys: []        // the keys this TV takes a long press of
+  readonly property bool listens: connected && holdKeys.indexOf("VOICE") >= 0   // to what's said here
 
   // The TV's power state, from the pipe. With Quick Start+ an off TV still
   // answers ("Active Standby", or "Suspend") but ignores the remote, so opening the
@@ -71,8 +72,10 @@ Process {
   }
   // Opening the remote has a TV that isn't paired ask whether to pair, once: these tries don't
   property bool retrying: false
-  readonly property var pipeEnvironment: retrying ? ({ BEAM_NO_PAIRING: "1" }) : ({})
-  readonly property bool notPaired: svc.tv.paired === false && !connected
+  readonly property var pipeEnvironment: retrying ? ({ RIMOKON_NO_PAIRING: "1" }) : ({})
+  // Why the TV can't be controlled: what `rimokon status` says of it, or that it doesn't answer. "" while it's connected
+  readonly property string why: connected ? "" : String(svc.tv.reason || (power === "off" ? "unreachable" : ""))
+  readonly property bool notPaired: why === "not_paired" || why === "pairing_refused"
   readonly property Timer reconnect: Timer { interval: 3000; onTriggered: { pipe.retrying = true; if (pipe.live) pipe.running = true } }
 
   command: remote.svc.beam(["tv", "pipe"])
@@ -96,6 +99,7 @@ Process {
         // The TV's own volume, changed on the TV: never a linked speaker's
         if (m.volume !== undefined && connected && !rebinding) svc.applyTvVolume(m.volume, m.muted === true)
         if (m.playing !== undefined) remote.hearPlaying(m.playing)
+        if (m.talk !== undefined) remote.hearTalk(m.talk, "")
       } catch (e) {}
     }
   }
@@ -104,8 +108,9 @@ Process {
       if (pipe.forTarget !== svc.target) return
       pipeErrors = (pipeErrors + line + "\n").slice(-4000)
       // A command the TV refused, said as the pipe goes on: "<tool> pipe: key: <why>"
-      let said = /^\S+ pipe: \S+: (.*)$/.exec(line)
-      if (said) { keyError = said[1]; keyErrorClear.restart() }
+      let said = /^\S+ pipe: (\S+): (.*)$/.exec(line)
+      if (said && said[1] === "voice") remote.hearTalk("failed", said[2])
+      else if (said) { keyError = said[2]; keyErrorClear.restart() }
     }
   }
   onRunningChanged: {
@@ -126,13 +131,6 @@ Process {
     tvInfo = true
     keyError = ""
     remote.playing = null
-    if (code === 78) {
-      // Settings migration needs the user. Do not attempt to wake or reconnect.
-      restarting = false
-      reconnect.stop()
-      error = strings.t("service.migrationRequired")
-      return
-    }
     if (!svc.canControlTV) {
       restarting = false
       reconnect.stop()

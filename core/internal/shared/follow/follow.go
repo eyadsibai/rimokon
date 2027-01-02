@@ -76,9 +76,9 @@ func RememberSpeaker(kind, name, from, to string) bool {
 func noted(kind, what string, moved bool, err error) bool {
 	switch {
 	case err == nil && moved:
-		rimokonlog.LogSafe("beam-core", "INFO", kind+": the "+what+" has another address now; saved", "")
+		rimokonlog.LogSafe("rimokon", "INFO", kind+": the "+what+" has another address now; saved", "")
 	case err != nil && !rimokonlog.NotSaved(kind, err):
-		rimokonlog.LogSafe("beam-core", "INFO", kind+": the "+what+" has another address now, which couldn't be saved", err.Error())
+		rimokonlog.LogSafe("rimokon", "INFO", kind+": the "+what+" has another address now, which couldn't be saved", err.Error())
 	}
 	return moved && err == nil
 }

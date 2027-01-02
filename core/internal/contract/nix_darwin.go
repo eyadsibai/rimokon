@@ -12,9 +12,9 @@ import (
 )
 
 const nixDarwinWitnessVar = "RIMOKON_NIX_DARWIN_WITNESS"
-const nixDarwinWitnessName = "-beam-darwin-dlna-sandbox-witness"
+const nixDarwinWitnessName = "-rimokon-darwin-dlna-sandbox-witness"
 
-func verifyDarwinNixSandbox(witness, beam string) error {
+func verifyDarwinNixSandbox(witness, program string) error {
 	// Only the Nix derivation's named, world-readable store input can serve
 	// as the denied-read witness. A missing file, symlink or permission-only
 	// denial is not proof that the Nix Seatbelt policy is active.
@@ -23,8 +23,8 @@ func verifyDarwinNixSandbox(witness, beam string) error {
 		strings.ContainsFunc(hash, func(c rune) bool { return !strings.ContainsRune("0123456789abcdfghijklmnpqrsvwxyz", c) }) {
 		return errors.New("invalid Nix sandbox witness path")
 	}
-	if filepath.Clean(beam) != beam || filepath.Base(beam) != "beam" || filepath.Base(filepath.Dir(beam)) != "bin" ||
-		filepath.Dir(filepath.Dir(filepath.Dir(beam))) != "/nix/store" {
+	if filepath.Clean(program) != program || filepath.Base(program) != "rimokon" || filepath.Base(filepath.Dir(program)) != "bin" ||
+		filepath.Dir(filepath.Dir(filepath.Dir(program))) != "/nix/store" {
 		return errors.New("the Darwin Nix check requires the actual Nix-built RIMOKON_BIN")
 	}
 	if err := verifyNixWitnessFile(witness); err != nil {

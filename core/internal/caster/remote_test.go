@@ -8,6 +8,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -25,6 +26,42 @@ func TestRemoteCannotOpenMediaDoor(t *testing.T) {
 	}
 }
 
+// What a command shows on its own has no TV of the service's: what its owner says of the address set up counts,
+// also for a name, whose own address says nothing of it.
+func TestTheDoorForACommandOfItsOwn(t *testing.T) {
+	for setting, refused := range map[string]bool{"": true, "remote=true": true, "remote=false": false} {
+		roomRoutes(t, "[tv.den]\nkind='lg'\nhost='localhost'\n"+setting+"\n[tv.other]\nkind='lg'\nhost='127.0.0.1'\nremote=true\n")
+		if _, err := config.Settings(); err != nil {
+			t.Fatal(err)
+		}
+		if err := notServed(t.Context(), "localhost"); (err == route.ErrMedia) != refused {
+			t.Errorf("%q: before anything is made: %v", setting, err)
+		}
+		_, done, err := new(Server).openFor("", "localhost", "127.0.0.1", []string{"127.0.0.1"})
+		if (err == route.ErrMedia) != refused {
+			t.Errorf("%q: at the door: %v", setting, err)
+		}
+		if done != nil {
+			done()
+		}
+	}
+}
+
+// A name says nothing of the way to a TV: it's looked up before a message is drawn, as drawing may take a while.
+func TestNoMessageIsDrawnForATVOnARemoteRoute(t *testing.T) {
+	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='localhost'\n[tv.other]\nkind='lg'\nhost='127.0.0.1'\nremote=true\n")
+	if _, err := config.Settings(); err != nil {
+		t.Fatal(err)
+	}
+	err := ShowMessage(t.Context(), MessageTarget{Name: "den", Host: "localhost"}, false, time.Second, io.Discard, func(context.Context, string) (string, error) {
+		t.Error("it was drawn")
+		return "", errors.New("not for this TV")
+	})
+	if err != route.ErrMedia {
+		t.Error(err)
+	}
+}
+
 func roomRoutes(t *testing.T, conf string) {
 	t.Helper()
 	h := newHome(t)
@@ -36,11 +73,18 @@ func roomRoutes(t *testing.T, conf string) {
 	t.Setenv("CAST_HOST", "")
 	t.Setenv(route.Selected, "")
 	t.Setenv(route.Local, "")
-	h.write("config/beam/config.toml", conf, 0600)
+	h.write("config/rimokon/config.toml", conf, 0600)
+	t.Cleanup(func() { route.Saved(nil) }) // the next test has other TVs at these addresses
 }
 
 func TestRemoteGroupLeavesCastableMembers(t *testing.T) {
-	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote=true\n[tv.hall]\nkind='dlna'\nhost='127.0.0.2'\n")
+	for how, den := range map[string]string{"its setting": "host='127.0.0.1'\nremote=true", "its name": "host='den.tail1234.ts.net'"} {
+		t.Run(how, func(t *testing.T) { leavesCastableMembers(t, den) })
+	}
+}
+
+func leavesCastableMembers(t *testing.T, den string) {
+	roomRoutes(t, "[tv.den]\nkind='lg'\n"+den+"\n[tv.hall]\nkind='dlna'\nhost='127.0.0.2'\n")
 	for _, names := range []string{"", "den,hall", "den"} {
 		var log bytes.Buffer
 		c := &command{stderr: &log}
@@ -102,7 +146,7 @@ func TestRemoteYouTubeHandedToCastApp(t *testing.T) {
 	const link = "https://youtu.be/dQw4w9WgXcQ?t=70"
 	c := &command{stderr: io.Discard}
 	for _, cmd := range []string{"play", "add"} {
-		for _, bad := range [][]string{{link, "--transcode"}, {link, "https://example.invalid/video"}, {"https://youtu.be/"}} {
+		for _, bad := range [][]string{{link, "--transcode"}, {link, "--audio"}, {"https://films.example/a.mp4", "--transcode"}} {
 			if _, _, err := c.parse(cmd, bad); err != route.ErrMedia {
 				t.Fatalf("opened local path for %q: %v", bad, err)
 			}
@@ -126,7 +170,7 @@ func TestRemoteYouTubeHandedToCastApp(t *testing.T) {
 			s.refuse = errors.New("simulated app refusal")
 			k.do("play", opts, link)
 			k.settle()
-			if k.state != "error" || !strings.Contains(k.message, "remote = false") {
+			if k.state != "error" || k.message != errAwayApp.Error() {
 				t.Errorf("app failure would start a media relay: %q %s", k.state, k.message)
 			}
 

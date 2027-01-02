@@ -1,7 +1,7 @@
 //go:build linux || darwin
 
-// Package config exercises the TOML settings reader, validation, and the
-// v0.11.0 explicit legacy converter. The learned file remains plain text.
+// Package config exercises the TOML settings reader and its validation.
+// The learned file is plain text.
 package config
 
 import (
@@ -162,8 +162,7 @@ func TestSetup(t *testing.T) {
 	}
 }
 
-// beam screen and the installed tv-screen compatibility link both refuse the invalid
-// settings before touching the desktop.
+// The wireless screen refuses the invalid settings before touching the desktop.
 func TestTheScreen(t *testing.T) {
 	h := newSameHome(t)
 	for _, tool := range []string{"hyprctl", "pactl", "sunshine", "systemctl", "systemd-run"} {
@@ -173,21 +172,9 @@ func TestTheScreen(t *testing.T) {
 	why := h.Path(configFile) + ":6: invalid TOML settings\n"
 	for _, action := range []string{"on", "mirror", "off"} {
 		h.Beam("screen", action).Want(2, "", "beam: "+why)
-		h.Run("tv-screen", action).Want(2, "", "tv-screen: "+why)
 	}
 	if got := ran(t, h); got != "" {
 		t.Errorf("ran %q", got)
-	}
-}
-
-func TestTheScreenSettingsDiagnosticForTheLog(t *testing.T) {
-	h := newSameHome(t)
-	settle(t, h, "[screen]\nmode = $(echo fixturevalue)\n", nil)
-	said := h.Path("said")
-	h.With("BEAM_ERRFILE="+said).Run("tv-screen", "status").
-		Want(2, "", "tv-screen: "+h.Path(configFile)+":2: invalid TOML settings\n")
-	if got := read(t, h, "said"); got != "line 2 of config.toml is invalid TOML\n" {
-		t.Errorf("BEAM_ERRFILE has %q, want only the line number and problem", got)
 	}
 }
 
@@ -197,7 +184,7 @@ func TestTheProxiesInSmallLetters(t *testing.T) {
 	h := newSameHome(t)
 	seen := h.Path("seen")
 	h.Stub("sonos", `printf '%s|%s|%s|%s|%s|%s\n' "$http_proxy" "$https_proxy" "$ftp_proxy" "$all_proxy" "$no_proxy" "$HTTPS_PROXY" >'`+seen+`'; echo 20`)
-	settle(t, h, "environment.BEAM_SONOS = 'den'\nenvironment.http_proxy = 'http://127.0.0.1:3128'\n"+
+	settle(t, h, "environment.RIMOKON_SPEAKER = 'den'\nenvironment.http_proxy = 'http://127.0.0.1:3128'\n"+
 		"environment.https_proxy = 'http://127.0.0.1:3129'\nenvironment.ftp_proxy = 'http://127.0.0.1:3130'\nenvironment.all_proxy = 'socks5://127.0.0.1:1080'\n"+
 		"environment.no_proxy = 'localhost,.lan'\nenvironment.HTTPS_PROXY = 'http://127.0.0.1:3131'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.40'\n", nil)
 	h.Beam("sonos", "list_queue").Want(0, "20\n", "")
@@ -224,7 +211,7 @@ func TestARefusalsLineInTheLogHasNoValue(t *testing.T) {
 	const secret = "s3cretT0ken"
 	settle(t, h, "[environment]\nA = '"+secret+"'\nB = $A\n", nil)
 	var log string
-	for _, args := range [][]string{{"tvs"}, {"on"}, {"use", "a"}, {"library", "list"}, {"logs", "--debug-on"}, {"apps"}, {"videos"}, {"youtube", "search", "cats"}, {"cast", "pause"}, {"seek", "10"}, {"gui"}} {
+	for _, args := range [][]string{{"tvs"}, {"on"}, {"use", "a"}, {"library", "list"}, {"logs", "--debug-on"}, {"apps"}, {"videos"}, {"youtube", "search", "cats"}, {"cast", "pause"}, {"seek", "10"}, {"gui"}, {"screen", "status"}} {
 		r := h.Beam(args...)
 		if r.Code != 2 || !strings.Contains(r.Err, "invalid TOML settings") || strings.Contains(r.Err, secret) {
 			t.Errorf("beam %s: exit %d, %q", strings.Join(args, " "), r.Code, r.Err)
@@ -267,7 +254,7 @@ func TestTOMLEmptyArraysAreNotDefaults(t *testing.T) {
 
 func TestTOMLRejectsReservedEnvironmentKeys(t *testing.T) {
 	h := contract.New(t)
-	for _, key := range []string{"BEAM_TEST_NO_WOL", "RIMOKON_E2E_REAL", "RIMOKON_CONTRACT_STRICT", "RIMOKON_EMU_FIXTURE"} {
+	for _, key := range []string{"BEAM_TEST_NO_WOL", "RIMOKON_TEST_NO_WOL", "RIMOKON_E2E_REAL", "RIMOKON_CONTRACT_STRICT", "RIMOKON_EMU_FIXTURE"} {
 		h.ConfigTOML("[environment]\n" + key + " = '1'\n")
 		got := h.Beam("tvs")
 		if got.Code == 0 || !strings.Contains(got.Err, key) {
@@ -276,10 +263,25 @@ func TestTOMLRejectsReservedEnvironmentKeys(t *testing.T) {
 	}
 }
 
+// One by the name it had is said with its new name, and isn't passed over: the command would go to another TV.
+func TestTOMLRefusesTheOldNamesOfVariables(t *testing.T) {
+	h := contract.New(t)
+	for _, c := range []struct{ old, now string }{{"LGTV_HOST", "RIMOKON_LG_HOST"}, {"BEAM_SPEAKER", "RIMOKON_SPEAKER"}, {"RIMOKON_SONOS", "RIMOKON_SPEAKER"}, {"DLNA_PORT", ""}} {
+		h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nMINE = '1'\n" + c.old + " = '127.0.0.8'\n")
+		why := c.old + " is called " + c.now + " now: write that instead"
+		if c.now == "" { // it has a setting of its own, [cast] dlna_port
+			why = "invalid or unknown TOML setting 'environment." + c.old + "'"
+		}
+		h.Beam("tvs").Want(2, "", "beam: "+h.Path("config/beam/config.toml")+":7: "+why+"\n")
+	}
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_LG_HOST = '127.0.0.8'\n")
+	h.Beam("tv", "host").Want(0, "127.0.0.8\n", "")
+}
+
 // Invalid names reserved for device tables must not slip into environment.
 func TestTOMLRejectsInvalidNamedEntries(t *testing.T) {
 	h := contract.New(t)
-	for _, key := range []string{"BEAM_TV_B", "BEAM_TV_", "BEAM_SPEAKER_Den", "BEAM_SONOS_Arc", "BEAM_LIBRARY_"} {
+	for _, key := range []string{"RIMOKON_TV_B", "RIMOKON_TV_", "RIMOKON_SPEAKER_Den", "RIMOKON_SONOS_Arc", "RIMOKON_LIBRARY_"} {
 		h.ConfigTOML("[environment]\n" + key + " = '127.0.0.1'\n")
 		result := h.Beam("tvs")
 		if result.Code != 2 || !strings.Contains(result.Err, key) {

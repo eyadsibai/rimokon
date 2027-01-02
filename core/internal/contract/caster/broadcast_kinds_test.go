@@ -40,7 +40,7 @@ func TestBroadcastOnEveryKind(t *testing.T) {
 	f.configure(tvConfig{"living", "lg", f.tv.Host()}, tvConfig{"bedroom", "dlna", f.tvs["bedroom"].Host()},
 		tvConfig{"lounge", "samsung", lounge.Host()}, tvConfig{"desk", "cec", ""}, tvConfig{"den", "lg", offHost})
 	f.cast("play", f.video("holiday clip.avi", nil, aviProbe()), "--all").
-		Want(0, "", "cast: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
+		Want(0, "", "rimokon: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
 	// den is being woken meanwhile: an LG's renderer is given a minute after its wake
 	tvs := f.groupStates(object{"living": "playing", "bedroom": "playing", "lounge": "playing", "desk": "skipped",
 		"den": "connecting"})
@@ -159,13 +159,21 @@ func TestBroadcastKeepsAServiceOfThisBuild(t *testing.T) {
 
 const mediaStop = 86 // KEYCODE_MEDIA_STOP
 
+// pairedAndroidTV is a simulated Android TV at host that knows this computer, and the only one set up: "den", with
+// these lines more in its settings.
+func (f *fixture) pairedAndroidTV(host, more string) *contract.Sim {
+	f.t.Helper()
+	tv, line := f.androidTV("den", atvremote.Options{Host: host})
+	f.ConfigTOML("default = 'den'\n" + line + more)
+	return tv
+}
+
 // TestBroadcastYouTubeOnAnAndroidTV: with no cast setting it opens the link in its own YouTube app, as
 // rimokon tv youtube has it do (#861). The program and the TV are the real one and a simulated one.
 func TestBroadcastYouTubeOnAnAndroidTV(t *testing.T) {
 	f := bareFixture(t)
-	f.realProgram()
-	tv, den := f.androidTV("den", atvremote.Options{})
-	f.ConfigTOML("default = 'den'\n" + den)
+	f.runsItself()
+	tv := f.pairedAndroidTV(contract.Loopback(t), "")
 	t.Cleanup(f.end)
 	f.setPlan(youtubePlan())
 	f.ok("play", youtubeLink, "--to", "den")

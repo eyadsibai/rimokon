@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 // member is a TV in a broadcast, and the goroutine (run) that alone talks to it.
@@ -52,6 +53,7 @@ type memberOn struct {
 	offset float64 // where in the video its conversion starts
 	length float64 // seconds; 0 when unknown
 	keeps  float64 // where the broadcast was to resume from, but the TV didn't take it there (as queueOn's)
+	waits  string  // what the video waits for in the TV's own YouTube app (youtube.WaitsFor)
 
 	app memberApp // in a TV's own app
 }
@@ -158,7 +160,7 @@ func (m *member) fail(err error, what string) {
 	} else {
 		message = withoutLinks(err.Error())
 	}
-	m.g.log("WARN", fmt.Sprintf("broadcast: %s (%s): %s; cast status has why", m.name, m.kind, what))
+	m.g.log("WARN", fmt.Sprintf("broadcast: %s (%s): %s; rimokon cast status has why", m.name, m.kind, what))
 	m.set("error", strings.Join(strings.Fields(message), " "))
 }
 
@@ -293,7 +295,7 @@ func (m *member) begin() error {
 			return err
 		}
 	}
-	t, err := g.finder.find(g.ctx, m.tv, m.note)
+	t, err := g.finder.find(g.ctx, m.tv, false, m.note)
 	if err != nil {
 		return err
 	}
@@ -326,6 +328,19 @@ func (m *member) begin() error {
 		return err
 	}
 	return m.load(true)
+}
+
+// heldUp takes a line that rimokon youtube prints, and notes what the video waits for, if the line says so. An
+// LG's YouTube may ask who's watching: only somebody at the TV can choose an account, while there's time to (#152).
+func (m *member) heldUp(line string) {
+	note, waits := "Waking the TV…", youtube.WaitsFor(line)
+	switch waits {
+	case "":
+		return
+	case youtube.ForAccount:
+		note = "Waiting for its YouTube app; if it asks who's watching, pick an account"
+	}
+	m.do(func() { m.message, m.on.waits = note, waits })
 }
 
 // doubts has what the TV says of its place not believed for graceSeek, after a seek, a pause or a resume.
@@ -367,14 +382,14 @@ func (m *member) load(joining bool) error {
 			own = convert != nil
 		}
 		if own {
-			sent = &Sent{Convert: convert, Subs: v.subs, Cast: m.cast()}
+			sent = &Sent{Convert: convert, Subs: v.subs, Cover: v.cover, Cast: m.cast()}
 			g.server.Send(sent)
 			m.own = sent
 		}
 		m.part.handed = true // no load takes that back: only a YouTube app that refused has nothing to be stopped (begin)
 		m.pos.goesTo(at, g.now())
 		m.on, m.asked.pending = memberOn{mode: "direct", length: v.length}, at
-		h = handed{title: g.title, seekable: true, until: g.ctx, token: sent.token}
+		h = handed{title: g.title, credits: g.credits, seekable: true, until: g.ctx, token: sent.token}
 		if convert != nil {
 			m.on.mode, m.on.offset, m.asked.pending = "stream", at, 0
 			h.url, h.mime, h.seekable, h.live = m.base+sent.StreamPath(int(at), 0), convert.mime(), false, convert.Live
@@ -387,6 +402,9 @@ func (m *member) load(joining bool) error {
 				ext = "vtt"
 			}
 			h.subs = m.base + sent.SubsPath(ext, m.on.offset)
+		}
+		if v.cover != "" {
+			h.cover = m.base + sent.CoverPath()
 		}
 		if m.cast() { // it can start further in by itself
 			h.start, m.asked.pending = m.asked.pending, 0

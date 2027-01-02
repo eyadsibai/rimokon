@@ -58,7 +58,7 @@ func FuzzSonosSOAPReply(f *testing.F) {
 				Groups []topologyGroup `xml:"ZoneGroups>ZoneGroup"`
 			}
 			if xml.Unmarshal([]byte(fields["ZoneGroupState"]), &topology) == nil {
-				findGroup(topology.Groups, func(m topologyMember) bool { return m.UID == "fixture" })
+				findPlace(topology.Groups, func(m topologyMember) bool { return m.UID == "fixture" })
 			}
 		}
 	})

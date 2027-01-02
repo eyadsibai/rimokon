@@ -50,7 +50,7 @@ func (p *pipeState) watch(ctx context.Context, tv *TV, wakeOnOpen bool, leave <-
 		if !powerOn(power) && ctx.Err() == nil {
 			// This uses the same configuration snapshot as the connected
 			// session. A refusal to wake doesn't end an otherwise live pipe.
-			if _, err := tv.conf.wake(); err != nil {
+			if _, err := tv.conf.wake(ctx); err != nil {
 				fmt.Fprintf(tv.stderr(), "%s pipe: wake: %s\n", naming.Command(), err)
 			}
 		}
@@ -66,6 +66,7 @@ func (p *pipeState) hear(msg message) (power string) {
 	defer p.mu.Unlock()
 	switch id {
 	case "kbd":
+		heard(p.keyboardHeard)
 		if focus, ok := keyboardFocus(msg, "kbd"); ok && focus != p.keyboard {
 			p.keyboard = focus
 			p.emit(obj("keyboard", focus))
@@ -82,11 +83,21 @@ func (p *pipeState) hear(msg message) (power string) {
 	case "vol":
 		p.sayVolume(payload)
 	case "fg":
+		heard(p.appHeard)
 		if payload.Has("appId") && py.Str(payload.Get("appId")) != p.app {
 			p.foreground(py.Str(payload.Get("appId")))
 		}
 	}
 	return ""
+}
+
+// heard closes the channel of an answer, at the first one. Called with p.mu held.
+func heard(answer chan struct{}) {
+	select {
+	case <-answer:
+	default:
+		close(answer)
+	}
 }
 
 // foreground says the app now in front. What was being typed on the last one's grid stops,

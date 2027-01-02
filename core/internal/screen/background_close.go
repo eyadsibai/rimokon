@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // backgroundCloseTV is an Android TV for which closing Moonlight and restoring the
@@ -93,7 +95,7 @@ func (s *Screen) closeMoonlight(ctx context.Context, restoreForeground bool) (er
 	}
 	// If foreground restoration is still owed, distinguish an accomplished close
 	// from one which never ran, even if the user changes the ADB setting later.
-	if exists(s.closedFile()) {
+	if textfmt.Exists(s.closedFile()) {
 		if err := note(s.closedFile(), completedCloseNote(path)); err != nil {
 			// Preserve the completed result in the independent close record instead.
 			if err := note(path, "done"); err != nil {

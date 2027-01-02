@@ -37,9 +37,9 @@ func TestPluginQMLRetriesPinnedArchTransaction(t *testing.T) {
 		t.Fatal(err)
 	}
 	shebang := "#!" + bash + "\nset -eu\n"
-	const install = "pacman -Syyuu --noconfirm --needed -q git go jq quickshell qt6-declarative\n"
+	const install = "pacman -Syyuu --noconfirm --needed -q git go jq nodejs quickshell qt6-declarative ttf-dejavu\n"
 	const prepare = "git config --global --add safe.directory *\ngo -C core mod download\n"
-	const tests = prepare + "go -C core test -count=1 -v ./internal/contract/plugin -run ^(TestTidy_QMLLint|TestLog_ABlockedLogNeverPilesUpProcesses)$\n"
+	const tests = prepare + "go -C core test -count=1 -v ./internal/contract/plugin\n"
 	for _, tc := range []struct {
 		name, failGo string
 		fails        int

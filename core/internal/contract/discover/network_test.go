@@ -62,7 +62,7 @@ func TestNetwork_NothingFound(t *testing.T) {
 	h.beam(nil, "discover", "--json").Want(0, "[]\n", searching)
 	// In beam's log, the second time left out as the same
 	lines := h.logged()
-	if len(lines) != 1 || !regexp.MustCompile(` beam INFO \[\d+\] discover: exit 0 in \d+\.\d\ds$`).MatchString(lines[0]) {
+	if len(lines) != 1 || !regexp.MustCompile(` rimokon INFO \[\d+\] discover: exit 0 in \d+\.\d\ds$`).MatchString(lines[0]) {
 		t.Errorf("rimokon's log: %q", lines)
 	}
 }
@@ -87,7 +87,7 @@ func TestNetwork_Stopped(t *testing.T) {
 			t.Errorf("%v: %q, %q", sig, r.Out, r.Err)
 		}
 		lines := h.logged()
-		if len(lines) != 1 || !regexp.MustCompile(fmt.Sprintf(` beam ERROR \[\d+\] discover: exit %d in \d\.\d\ds`, 128+int(sig))).MatchString(lines[0]) {
+		if len(lines) != 1 || !regexp.MustCompile(fmt.Sprintf(` rimokon ERROR \[\d+\] discover: exit %d in \d\.\d\ds`, 128+int(sig))).MatchString(lines[0]) {
 			t.Errorf("%v: rimokon's log: %q", sig, lines)
 		}
 	}
@@ -229,7 +229,7 @@ func TestNetwork_NothingFoundWhileAnotherProgramHasTheCastingPort(t *testing.T) 
 	if !slices.EqualFunc(b.found, [][]found{{}}, slices.Equal) {
 		t.Errorf("found %+v", b.found)
 	}
-	if w := searching + "beam: another program has UDP port 8765, which the search uses: a firewall may have hidden an LG TV\n"; b.said != w {
+	if w := searching + "rimokon: another program has UDP port 8765, which the search uses: a firewall may have hidden an LG TV\n"; b.said != w {
 		t.Errorf("said %q, want %q", b.said, w)
 	}
 	log := h.read(logFile)

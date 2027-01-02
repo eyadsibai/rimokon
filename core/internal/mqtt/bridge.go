@@ -43,6 +43,12 @@ type Bridge struct {
 }
 
 var ErrRefused = errors.New("MQTT action refused; check the selected device and its current settings")
+
+// Because is a refusal that says why, in words without an address, a login or a command's value.
+type Because string
+
+func (b Because) Error() string { return string(b) }
+
 var ErrReview = errors.New("MQTT export changed; review it before reconnecting")
 
 func (x *Bridge) start(ctx context.Context, b Bus) error {

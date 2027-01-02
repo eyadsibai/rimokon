@@ -26,7 +26,7 @@ func TestRemoteOffersTheInputsWhileOneIsOn(t *testing.T) {
 		}
 		status["tv"].(map[string]any)["id"] = tv
 		status["tvs"] = []any{map[string]any{"id": "living_room", "kind": "lg"}, map[string]any{"id": "den", "kind": "lg"}}
-		if mode != "" { // an older Rimokon doesn't say
+		if mode != "" { // or the status doesn't say
 			controls := []any{}
 			if control != "" {
 				controls = append(controls, map[string]any{"action": control, "enabled": true})
@@ -57,7 +57,7 @@ func TestRemoteOffersTheInputsWhileOneIsOn(t *testing.T) {
 				!slices.ContainsFunc([]string{"Game Console", "PC (nothing connected)"}, func(b string) bool { return slices.Contains(l.Buttons, b) != slices.Contains(buttons, b) })
 		})
 	}
-	before := with("no inputs with an older Rimokon")
+	before := with("no inputs before the status says what's on")
 
 	on("living_room", "hdmi", "inputs")
 	with("the inputs' key", "Inputs").stays(t, "with the inputs' key", before)
@@ -65,7 +65,7 @@ func TestRemoteOffersTheInputsWhileOneIsOn(t *testing.T) {
 	with("the inputs", "Inputs", "Game Console", "PC (nothing connected)").stays(t, "with the list", before)
 	s.one("testPress", "remote", "PC (nothing connected)")
 	with("the list closed by a choice", "Inputs")
-	requireCalls(t, s.smoke, "beam -t =living_room tv input --json", "beam -t =living_room tv input --exact HDMI_2")
+	requireCalls(t, s.smoke, "rimokon -t =living_room tv input --json", "rimokon -t =living_room tv input --exact HDMI_2")
 
 	// Pressed again, the list closes; what's on changes, it's gone, and a late answer doesn't bring it back
 	s.one("testPress", "remote", inputsKey)

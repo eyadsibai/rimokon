@@ -22,6 +22,7 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/mpris"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	rundir "github.com/eyadsibai/rimokon/core/internal/shared/runtime"
@@ -239,6 +240,7 @@ type roomState struct {
 	name    string           // and what it calls that
 	videos  []device.Playing // what its YouTube app says, a look at a time; the last goes on
 	first   []device.Playing // before the requested video, after opening it
+	waits   []string         // what the driver says before that
 	plays   *device.Playing  // what it says once it was given a video
 	playErr error
 	pause   error
@@ -249,8 +251,11 @@ func (r room) Info() device.Info { return device.Info{Kind: r.Kind, Name: r.Name
 func (r room) Connect(context.Context, device.PairMode) (device.Session, error) {
 	return roomSession{Session: nil, roomState: r.roomState, host: r.Host}, nil
 }
-func (r room) PlayYouTube(_ context.Context, link string, _ func(string)) error {
+func (r room) PlayYouTube(_ context.Context, link string, say func(string)) error {
 	r.log = append(r.log, "youtube "+link)
+	for _, line := range r.waits {
+		say(line)
+	}
 	if r.playErr == nil && r.plays != nil {
 		r.videos = append(r.first, *r.plays)
 	}
@@ -543,6 +548,33 @@ func TestMoveYouTubeNeedsProof(t *testing.T) {
 	}
 }
 
+// What a call on this computer paused is theirs who moves it: the first TV mustn't play on when the call is over (#190).
+func TestAMoveIsToldToTheMediaKeys(t *testing.T) {
+	video := device.Playing{App: "YouTube", ID: "dQw4w9WgXcQ", State: "paused", Position: 90 * time.Second}
+	plays := video
+	plays.State = "playing"
+	tube := device.Kind{Remote: true, YouTube: true}
+	others := device.Kind{Remote: true, OpensApps: true, SaysApp: true, AppID: lazy.Pattern(`^[a-z.]+$`)}
+	for name, c := range map[string]struct {
+		kind     device.Kind
+		from, to roomState
+	}{
+		"a video in YouTube": {tube, roomState{videos: []device.Playing{video}}, roomState{plays: &plays}},
+		"another app":        {others, roomState{app: "netflix"}, roomState{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rooms(t, c.kind, c.kind, &c.from, &c.to, false)
+			player := listeningPlayer(t)
+			if said, err := moveIt(t, "living", "bed", false); err != nil {
+				t.Fatal(said, err)
+			}
+			if told := keysTold(t, player); !slices.Equal(told, []mpris.Pressed{{TV: "living", Default: true}}) {
+				t.Errorf("they were told %+v", told)
+			}
+		})
+	}
+}
+
 // The clock may have run since the link went out. It can't run faster
 // than the elapsed time plus the rounding and start-up allowance.
 func TestMoveYouTubeLateClock(t *testing.T) {
@@ -568,6 +600,20 @@ func TestMoveYouTubeLateClock(t *testing.T) {
 				t.Fatalf("sent %v ago: at %d, confirmed %v, %v; want %v", time.Since(sent), c.position, got, err, c.want)
 			}
 		})
+	}
+}
+
+// The second TV may have to wake up first, and its YouTube may ask who's watching (#152). Whoever moves the
+// video hears that at once, and which TV it is.
+func TestMoveYouTubeSaysWhatItWaitsFor(t *testing.T) {
+	here := device.Playing{ID: "the-video", State: "playing", Position: 45 * time.Second}
+	living := &roomState{videos: []device.Playing{here}}
+	bed := &roomState{waits: []string{youtube.Waking, youtube.Waiting}, plays: &here}
+	rooms(t, device.Kind{Remote: true, YouTube: true}, device.Kind{YouTube: true}, living, bed, false)
+	var out, errs bytes.Buffer
+	_, err := (&beam{stdout: &out, stderr: &errs}).moveApp(t.Context(), "living", "bed", false)
+	if want := "bed: " + youtube.Waking + "\nbed: " + youtube.Waiting + "\n"; err != nil || out.Len() != 0 || errs.String() != want {
+		t.Errorf("%v, stdout %q, stderr %q; want %q there", err, out.String(), errs.String(), want)
 	}
 }
 

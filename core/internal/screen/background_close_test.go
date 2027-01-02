@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 type backgroundTestTV struct {
@@ -43,10 +45,10 @@ func TestBackgroundCloseIntentBelongsOnlyToItsTarget(t *testing.T) {
 	}
 	s.TV = backgroundTestTV{pretendTV{w}, "android-second"}
 	w.app = "plex"
-	if code := s.Run(context.Background(), []string{"off"}); code != 0 || slices.Contains(w.steps, "close moonlight") || w.app != "plex" || !exists(first) {
+	if code := s.Run(context.Background(), []string{"off"}); code != 0 || slices.Contains(w.steps, "close moonlight") || w.app != "plex" || !textfmt.Exists(first) {
 		t.Errorf("off on a different target: exit %d, steps %v, app %q, output %q", code, w.steps, w.app, out)
 	}
-	if code := again(s).Run(context.Background(), []string{"on"}); code != 0 || !exists(first) {
+	if code := again(s).Run(context.Background(), []string{"on"}); code != 0 || !textfmt.Exists(first) {
 		t.Errorf("new stream on another target cleared the first target's intent: exit %d, output %q", code, out)
 	}
 }
@@ -107,7 +109,7 @@ func TestInterruptedOldOpenWaitsForTheNewStreamOwner(t *testing.T) {
 		t.Fatal("the old command did not finish after the new owner released the lock")
 	}
 	pending, _ := s.backgroundClose()
-	if slices.Contains(w.steps, "close moonlight") || slices.Contains(w.steps, "launch netflix") || exists(pending) || noted(s.streamFile()) != "HEADLESS-2" {
-		t.Errorf("the old command altered the new stream: steps %v, pending %v", w.steps, exists(pending))
+	if slices.Contains(w.steps, "close moonlight") || slices.Contains(w.steps, "launch netflix") || textfmt.Exists(pending) || noted(s.streamFile()) != "HEADLESS-2" {
+		t.Errorf("the old command altered the new stream: steps %v, pending %v", w.steps, textfmt.Exists(pending))
 	}
 }

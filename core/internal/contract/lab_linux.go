@@ -58,6 +58,13 @@ func LoopbackLab(t testing.TB) *Network {
 	return newLab(t, "loopback")
 }
 
+// WakeLab is a network of its own like the one in a home: a broadcast goes out on lan0 (192.0.2.1/24), and a run
+// may listen on the wake packet's two ports, as a TV that's off does. Nothing answers at LabAsleep, such a TV's address.
+func WakeLab(t testing.TB) *Network {
+	t.Helper()
+	return newLab(t, "wake")
+}
+
 // ExtraFiles start at fd 3 in the child. This descriptor pins the actual parent
 // network namespace, rather than relying on an environment-supplied identity.
 const loopbackParentFD = 3
@@ -85,7 +92,7 @@ func startLab(t testing.TB, layout, ip string, ready time.Duration) *Network {
 	n.cmd.Args[0] = labName
 	n.cmd.Dir = "/"
 	n.cmd.Env = []string{"HOME=" + home, "PATH=/usr/bin:/bin", "BEAM_NO_DISCOVERY=1", "GORACE=atexit_sleep_ms=0"}
-	if layout == "loopback" {
+	if lowPorts(layout) {
 		parent, err := os.Open("/proc/self/ns/net")
 		if err != nil {
 			t.Fatal(err)
@@ -179,6 +186,9 @@ func lab(args []string) int {
 	return labServe(bufio.NewScanner(os.Stdin), os.Stdout)
 }
 
+// lowPorts says whether a run in this layout may listen on the wake packet's two ports.
+func lowPorts(layout string) bool { return layout == "loopback" || layout == "wake" }
+
 // labLayouts are the lab's networks, as ip -batch has them.
 var labLayouts = map[string]func() string{
 	"loopback": func() string { return "link set lo up\n" },
@@ -199,7 +209,15 @@ var labLayouts = map[string]func() string{
 		// The way to docker0's device starts at this computer's address on lan0, as it would to
 		// a TV behind a router: beam searches no network that device is on
 		b.WriteString("route change local 192.0.2.50 dev tv50 table local scope host src 192.0.2.1\n")
+		// And to these two at its address on the tunnel
+		b.WriteString("route change local " + LabTailnet + " dev tv66 table local scope host src 192.0.2.65\n")
+		b.WriteString("route change local " + LabVPN + " dev tv82 table local scope host src 192.0.2.81\n")
 		return b.String()
+	},
+	"wake": func() string {
+		return "link set lo up\nlink add lan0 type dummy\naddr add 192.0.2.1/24 brd + dev lan0\nlink set lan0 up multicast on\n" +
+			"link add tv type dummy\naddr add " + LabAsleep + "/32 dev tv\nlink set tv up\n" +
+			"route add 255.255.255.255/32 dev lan0\n" // at home the default route leads there
 	},
 	"bare": func() string {
 		return "link set lo up\nlink add lan0 type dummy\naddr add 192.0.2.1/25 dev lan0\nlink set lan0 up arp on multicast on\n"
@@ -217,7 +235,7 @@ func labSetUp(layout, ip string) error {
 	// execs, or the lab's last stage would start with them (and could uncover the host's
 	// sockets). That stage checks they're gone, too (powersLeft).
 	runtime.LockOSThread()
-	if layout == "loopback" {
+	if lowPorts(layout) {
 		if err := verifyLoopbackLabParent(loopbackParentFD); err != nil {
 			return err
 		}
@@ -236,7 +254,7 @@ func labSetUp(layout, ip string) error {
 	if err := cover(append(covered(), "/etc/ufw")); err != nil { // and the firewall's rules, for beam firewall
 		return err
 	}
-	if layout == "loopback" {
+	if lowPorts(layout) {
 		links, routes, err := labRead(ip)
 		if err != nil {
 			return err

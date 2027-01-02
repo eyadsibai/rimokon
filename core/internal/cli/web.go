@@ -23,6 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/web"
 )
@@ -31,7 +32,7 @@ import (
 // listens on, and what it prints. It starts with the settings in its environment, as all that beam
 // runs does, but for the current TV and speaker: its commands find those for themselves.
 
-const webUsage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token]\n"
+const webUsage = "usage: rimokon web [-h] [--host HOST] [--port PORT] [--new-token] [--simple]\n"
 
 const webHelp = webUsage + `
 A remote for phones and tablets on your network.
@@ -41,6 +42,8 @@ options:
   --host HOST  address to listen on (default: this machine's LAN address)
   --port PORT  port to listen on (default: BEAM_WEB_PORT, or 8770)
   --new-token  make a new link; phones must open it again
+  --simple     print the link to the simple layout: a few large buttons
+               (also with --guest)
 
 A guest's remote, for one TV and for a time (while rimokon web runs here):
   --guest --tv NAME --expires TIME --max-vol N
@@ -58,6 +61,7 @@ in the repo).
 
 type webOptions struct {
 	help, newToken bool
+	simple         bool // the link opens the layout with a few large buttons
 	host           string
 	port           int // 0: the config's
 	guest          guestOptions
@@ -73,6 +77,8 @@ func parseWeb(args []string) (o webOptions, err error) {
 			return webOptions{help: true}, nil
 		case name == "--new-token" && !joined:
 			o.newToken = true
+		case name == "--simple" && !joined:
+			o.simple = true
 		case (name == "--guest" || name == "--guest-list") && !joined:
 			if _, err := o.guest.option(name, ""); err != nil {
 				return o, err
@@ -99,6 +105,9 @@ func parseWeb(args []string) (o webOptions, err error) {
 	}
 	if o.guest.do != "" && o.newToken {
 		return o, fmt.Errorf("--new-token ends every guest link; run it by itself")
+	}
+	if o.simple && (o.guest.do == "list" || o.guest.do == "revoke") {
+		return o, fmt.Errorf("--simple is for a link that's made: add it to --guest, or to rimokon web itself")
 	}
 	return o, o.guest.whole()
 }
@@ -145,7 +154,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 		host = lanAddress()
 	}
 	if o.guest.do != "" {
-		return b.webGuest(ctx, host, o.port, o.guest)
+		return b.webGuest(ctx, host, o.port, o.guest, o.simple)
 	}
 	if b.wantTV == "" {
 		tv = "" // it follows the current one
@@ -164,7 +173,11 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 		}
 		return b.die("can't keep the link's key: " + config.Describe(kerr))
 	}
-	link := webLink(host, o.port, token.Get())
+	page := "/"
+	if o.simple {
+		page = "/simple"
+	}
+	link := webLink(host, o.port, page, token.Get())
 	if err != nil { // another beam web has the port
 		// It reads the key's file for its next request: a new one has signed the phones out
 		now := "."
@@ -200,7 +213,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 }
 
 // webInside is what present status or cast status prints, for the page, which asks every few
-// seconds: asked here, unless cast is another program.
+// seconds: asked here, unless that's another program now (after an update, or a contract test's).
 func (b *beam) webInside(ctx context.Context, words ...string) (string, bool) {
 	switch words[0] {
 	case "present":
@@ -214,11 +227,7 @@ func (b *beam) webInside(ctx context.Context, words ...string) (string, bool) {
 		text, err := json.Marshal(state)
 		return string(text), err == nil
 	case "cast":
-		path, err := exec.LookPath("cast")
-		if err != nil { // (then it's the one beside beam)
-			path = filepath.Join(filepath.Dir(b.beamNow()), "cast")
-		}
-		if b.isThisProgram(path) {
+		if b.isThisProgram(ownfile.Path("cast")) {
 			return caster.StatusNow(ctx)
 		}
 	}
@@ -230,7 +239,7 @@ func (b *beam) webEnv(tv string) []string {
 	var env []string
 	for _, kv := range b.childEnv() {
 		switch name, _, _ := strings.Cut(kv, "="); name {
-		case "BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS", "BEAM_SONOS_HOST",
+		case "BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS_HOST",
 			"BEAM_SPEAKER", "BEAM_SPEAKER_KIND", "BEAM_SPEAKER_OPTS",
 			"BEAM_ERRFILE":
 		default:
@@ -271,13 +280,13 @@ func lanAddress() string {
 	return c.LocalAddr().(*net.UDPAddr).IP.String()
 }
 
-// webLink is the link that a phone opens: an address that stands for every one of this computer's
-// becomes the LAN's.
-func webLink(host string, port int, token string) string {
+// webLink is the link to page that a phone opens, with its key: an address that stands for every one of
+// this computer's becomes the LAN's.
+func webLink(host string, port int, page, key string) string {
 	if everyAddress(host) {
 		host = lanAddress()
 	}
-	return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + "/?t=" + token
+	return "http://" + net.JoinHostPort(host, strconv.Itoa(port)) + page + "?t=" + key
 }
 
 func everyAddress(host string) bool { return host == "0.0.0.0" || host == "::" }
@@ -302,5 +311,5 @@ func webRunsAt(host string, port int) bool {
 // webKind is what beam web's page needs to know of a kind of TV: an LG when nothing says it.
 func webKind(kind string) web.Kind {
 	about := device.About(cmp.Or(kind, config.DefaultKind))
-	return web.Kind{Pipe: about.QuickPipe, Apps: about.OpensApps, YouTube: about.YouTube, Cast: about.Casts()}
+	return web.Kind{Pipe: about.QuickPipe, PipePlays: about.PipePlays, Apps: about.OpensApps, YouTube: about.YouTube, Cast: about.Casts()}
 }

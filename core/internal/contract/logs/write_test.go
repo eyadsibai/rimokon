@@ -141,9 +141,9 @@ func TestWrite_AFullLogMovesAsideAndOneIsKept(t *testing.T) {
 	h.with("BEAM_LOG_MAX=10").Beam("log", "plugin", "WARN", "after").Want(0, "", "")
 	h.wantWritten("plugin WARN after")
 	if got := h.read(older); got != entry(1, "", "", "") {
-		t.Errorf("beam.log.1 is %q, want the log before", got)
+		t.Errorf("rimokon.log.1 is %q, want the log before", got)
 	}
-	if got := h.names(state); !equal(got, "beam.log", "beam.log.1") {
-		t.Errorf("the log's folder has %q, want beam.log and beam.log.1", got)
+	if got := h.names(state); !equal(got, "rimokon.log", "rimokon.log.1") {
+		t.Errorf("the log's folder has %q, want rimokon.log and rimokon.log.1", got)
 	}
 }

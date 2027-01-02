@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -170,6 +171,9 @@ func (s *Sim) control(w http.ResponseWriter, r *http.Request) {
 		items = []string{movie(b.ObjectID, "Arrival", "0")}
 	case b.BrowseFlag == "BrowseDirectChildren" && b.ObjectID == "0":
 		items = []string{folder, movie("movie & <1>", "Arrival", "0")}
+		if s.faults["folder_last"] != "" { // each server has its own order
+			slices.Reverse(items)
+		}
 	case b.BrowseFlag == "BrowseDirectChildren" && b.ObjectID == "folder & <films>":
 		items = []string{movie("nested/2", "Other film", b.ObjectID), movie("nested/3", "A second film", b.ObjectID)}
 	default:

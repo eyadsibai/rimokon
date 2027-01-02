@@ -148,7 +148,6 @@ func TestRelocation187StatusLeavesAReceiver(t *testing.T) {
 			box = "[tv.box]\nkind = 'chromecast'\nhost = '192.0.2.24'\n"
 		}
 		h, before := k.home(t, box)
-		h.Stub("tv-screen", "exit 1")
 		devices := []contract.Device{k.device(knownOld, k.other), k.device(knownNew, k.id)}
 		for _, words := range [][]string{{"status"}, {"status", "--json"}, {"status", "--all"}, {"status", "--all", "--json"}} {
 			all := k.says(words...)
@@ -306,10 +305,10 @@ func TestRelocation187TheLinkedReceiverIsTurnedOnWhereItIs(t *testing.T) {
 // Its power, input and sound mode are changed where it is now, and not on another receiver.
 func TestRelocation187ReceiverControlsGoWhereItIs(t *testing.T) {
 	k := receiverKinds[1]
-	for _, words := range [][]string{{"power", "off"}, {"input", "TV"}, {"mode", "DIRECT"}} {
-		t.Run(words[0], func(t *testing.T) {
+	for _, words := range [][]string{{"speaker", "power", "off"}, {"speaker", "input", "TV"}, {"sound-mode", "direct"}} {
+		t.Run(strings.Join(words, " "), func(t *testing.T) {
 			h, before := k.home(t, "")
-			all := k.says(append([]string{"speaker"}, words...)...)
+			all := k.says(words...)
 			want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, "")}, all...), 1, "", k.gone())
 			if h.conf() != before {
 				t.Errorf("the config is %q", h.conf())

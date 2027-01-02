@@ -15,11 +15,10 @@ import (
 const attestPin = "actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6"
 
 // The name, builder and order here are independent of the production inventory.
-// The compatibility binaries must be byte-for-byte copies of the new ones.
 var releaseFiles = []string{
-	"rimokon-linux-amd64", "rimokon-linux-arm64", "Beam-macOS.zip",
+	"rimokon-linux-amd64", "rimokon-linux-arm64",
 	"rimokon-linux-amd64.deb", "rimokon-linux-arm64.deb", "rimokon-linux-amd64.rpm", "rimokon-linux-arm64.rpm",
-	"beam-linux-amd64", "beam-linux-arm64", "Rimokon-macOS.zip",
+	"Rimokon-macOS.zip",
 }
 
 func TestReleaseProvenancePermissions(t *testing.T) {
@@ -78,7 +77,7 @@ func TestReleaseProvenanceChain(t *testing.T) {
 	ciWorkflowExcludes(t, "publisher", publish, "merge-multiple: true", "--skip-verification")
 	for _, job := range []string{"prepare", "release"} {
 		body := w.jobs[job]
-		ciWorkflowContains(t, job, body, "needs.linux.outputs.amd64", "needs.linux.outputs.arm64", "needs.macos.outputs.macos", "needs.linux-ci.outputs.sha", "needs.linux-ci.outputs.renamed", "needs.linux-ci.outputs.packages", "pattern: release-*")
+		ciWorkflowContains(t, job, body, "needs.linux.outputs.amd64", "needs.linux.outputs.arm64", "needs.macos.outputs.macos", "needs.linux-ci.outputs.sha", "pattern: release-*")
 		ciWorkflowExcludes(t, job, body, "run-id:", "repository:", "merge-multiple: true")
 	}
 	for _, job := range []string{"aur", "tap"} {
@@ -125,7 +124,7 @@ func newSigningRun(t *testing.T) *signingRun {
 		"GITHUB_REPOSITORY": repo, "GITHUB_REF": ref, "GITHUB_SHA": macCommit,
 		"GITHUB_WORKFLOW_REF": repo + "/.github/workflows/release.yml@" + ref, "GITHUB_WORKFLOW_SHA": macCommit,
 		"TAG": "v0.14.0", "APPROVED_SHA": macCommit, "GH_REPO": repo, "GH_TOKEN": "fixture",
-		"PACKAGE_RELEASE": "yes", "RENAME_RELEASE": "yes", "GITHUB_OUTPUT": filepath.Join(root, "outputs"),
+		"GITHUB_OUTPUT": filepath.Join(root, "outputs"),
 	}}
 	sh := linuxPackageMockShebang(t)
 	if _, err := exec.LookPath("sha256sum"); err != nil {
@@ -153,7 +152,7 @@ line=$(cat "$HOME/signed/$file")
 if [[ $file == "${BAD_FILE:-}" ]]; then
  case "$FAULT" in
     missing) exit 1 ;;
-    subject) line="${line%% *}  beam-linux-arm64" ;;
+    subject) line="${line%% *}  rimokon-linux-arm64" ;;
     hash) line="bad  $file" ;;
     empty) echo '[]'; exit 0 ;;
     failed) echo "$file" >> "$HOME/failed";;
@@ -226,11 +225,7 @@ func (r *signingRun) builds() string {
 		}
 		for _, f := range releaseFiles {
 			if strings.Contains(strings.ToLower(f), group) {
-				data := strings.TrimPrefix(f, "beam-linux-")
-				if strings.HasPrefix(f, "rimokon-linux-") {
-					data = strings.TrimPrefix(f, "rimokon-linux-")
-				}
-				testFile(r.t, filepath.Join(dir, f), data, 0600)
+				testFile(r.t, filepath.Join(dir, f), strings.TrimPrefix(f, "rimokon-linux-"), 0600)
 			}
 		}
 		r.run(true, "inventory", group, dir)
@@ -273,7 +268,7 @@ func (r *signingRun) builds() string {
 func TestReleaseProvenanceBuildHandoff(t *testing.T) {
 	for _, tc := range []string{
 		"missing", "empty", "wrong name", "extra", "unexpected artifact", "symlink", "duplicate", "swapped",
-		"changed after upload", "changed output", "missing output", "missing package", "package eligibility", "aliases", "main instead of tag", "moved before signing",
+		"changed after upload", "changed output", "missing output", "missing package", "main instead of tag", "moved before signing",
 	} {
 		t.Run(tc, func(t *testing.T) {
 			r := newSigningRun(t)
@@ -312,14 +307,6 @@ func TestReleaseProvenanceBuildHandoff(t *testing.T) {
 				delete(r.env, "MACOS")
 			case "missing package":
 				must(os.Remove(bin + ".rpm"))
-			case "package eligibility":
-				r.env["PACKAGE_RELEASE"] = "no"
-			case "aliases":
-				testFile(t, filepath.Join(dir, "beam-linux-amd64"), "not an alias", 0600)
-				r.run(true, "inventory", "amd64", dir)
-				out, e := os.ReadFile(r.env["GITHUB_OUTPUT"])
-				must(e)
-				r.env["AMD64"] = strings.TrimPrefix(strings.TrimSpace(string(out)), "amd64=")
 			case "main instead of tag":
 				r.env["GITHUB_REF"] = "refs/heads/main"
 			case "moved before signing":
@@ -409,7 +396,7 @@ func TestReleaseProvenanceSigningFailureBlocksPublication(t *testing.T) {
 		_, part, ok := strings.Cut(text, "\n  prepare:\n")
 		sign, release, ok2 := strings.Cut(part, "\n  release:\n")
 		pub, _, ok3 := strings.Cut(release, "\n  aur:\n")
-		return ok && ok2 && ok3 && strings.Count(sign, attestPin) == 11 && strings.Count(sign, "subject-path: SHA256SUMS\n") == 1 && noOverride(sign) && noOverride(pub) && strings.Contains(pub, "needs: [linux-ci, linux, macos, prepare]")
+		return ok && ok2 && ok3 && strings.Count(sign, attestPin) == len(releaseFiles)+1 && strings.Count(sign, "subject-path: SHA256SUMS\n") == 1 && noOverride(sign) && noOverride(pub) && strings.Contains(pub, "needs: [linux-ci, linux, macos, prepare]")
 	}
 	if !allowed(raw) {
 		t.Fatal("missing or skippable provenance chain")

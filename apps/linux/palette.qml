@@ -33,7 +33,15 @@ ShellRoot {
     function titleOf(row) {
       if (row.kind === "speaker") return strings.t("palette." + row.name)
       if (row.kind === "room") return strings.t("palette.room")
+      if (row.kind === "show")   // in the words of its button
+        return strings.t("remote.app.show").arg(row.name.replace(/_/g, " ")).arg(row.service)
       return strings.t("palette." + row.kind).arg(row.name)
+    }
+
+    // What to know before choosing it: the window closes once it's done
+    function notes(row) {
+      return (row.app_only ? [strings.t("service.action.appOnly").arg(row.service)] : [])
+        .concat(row.state ? [strings.t("palette." + row.state)] : [])
     }
 
     function destination(row) {
@@ -68,7 +76,7 @@ ShellRoot {
       if (busy || error || !selection) return
       if (selection.confirm && !review) { review = true; return }
       busy = true
-      send.command = ["beam", "palette", "--run", selection.id].concat(review ? ["--confirm"] : [])
+      send.command = ["rimokon", "palette", "--run", selection.id].concat(review ? ["--confirm"] : [])
       send.running = true
     }
 
@@ -92,7 +100,7 @@ ShellRoot {
       property bool started: false
       onStarted: started = true
       onRunningChanged: if (!running && !started) win.error = true
-      command: ["beam", "palette", "--json"]
+      command: ["rimokon", "palette", "--json"]
       stdout: StdioCollector { id: modelDataOut; waitForEnd: true }
       onExited: function(code) {
         if (code !== 0) win.logFailure(command, code)
@@ -106,7 +114,7 @@ ShellRoot {
     Process {
       id: note
       property string line
-      command: ["beam", "log", "plugin", "WARN", "--stdin"]
+      command: ["rimokon", "log", "plugin", "WARN", "--stdin"]
       stdinEnabled: true
       onStarted: { write(line); stdinEnabled = false }
     }
@@ -163,6 +171,7 @@ ShellRoot {
           required property var modelData
           readonly property string titleText: win.titleOf(modelData)
           readonly property string where: win.destination(modelData)
+          readonly property var notes: win.notes(modelData)
           readonly property bool selected: ListView.isCurrentItem
           readonly property color ink: selected ? Style.mainKeyInk : Style.foreground
           width: list.width
@@ -171,7 +180,7 @@ ShellRoot {
           color: selected ? Style.mainKeyFill(Style.selectedFillAlpha) : "transparent"
           border.color: selected ? Style.accent : "transparent"
           Accessible.role: Accessible.ListItem
-          Accessible.name: titleText + " · " + where
+          Accessible.name: [titleText, where].concat(notes).join(" · ")
           Accessible.selected: selected
           Accessible.onPressAction: hit.pick()
           Column {
@@ -195,7 +204,7 @@ ShellRoot {
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
               textFormat: Text.StyledText
-              text: win.highlighted(row.where) + (row.modelData.state ? "  ·  " + strings.t("palette." + row.modelData.state) : "")
+              text: [win.highlighted(row.where)].concat(row.notes).join("  ·  ")
               wrapMode: Text.Wrap
             }
           }

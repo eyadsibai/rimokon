@@ -3,6 +3,7 @@
 package mqtt
 
 import (
+	"cmp"
 	"errors"
 	"net"
 	"time"
@@ -16,6 +17,7 @@ type Broker struct {
 	In                           chan *packets.PublishPacket
 	Send                         chan *packets.PublishPacket
 	RefuseLogin, RefuseSubscribe bool
+	Limit                        time.Duration // the connection's; 10 s when it's 0
 }
 
 // Start opens only the loopback listener. Call Accept after setting any
@@ -32,13 +34,15 @@ func (b *Broker) Serve() {
 	c, err := b.Accept()
 	if err == nil {
 		defer c.Close()
-		c.SetDeadline(time.Now().Add(10 * time.Second))
+		c.SetDeadline(time.Now().Add(cmp.Or(b.Limit, 10*time.Second)))
 		err = b.trial(c)
 	}
 	b.Done <- err
 }
 
 func (b *Broker) trial(c net.Conn) error {
+	over := make(chan struct{})
+	defer close(over)
 	for {
 		pkt, err := packets.ReadPacket(c)
 		if err != nil {
@@ -74,11 +78,7 @@ func (b *Broker) trial(c net.Conn) error {
 			if err := ack.Write(c); err != nil {
 				return err
 			}
-			for len(b.Send) > 0 {
-				if err := (<-b.Send).Write(c); err != nil {
-					return err
-				}
-			}
+			go b.sendTo(c, over)
 		case *packets.PublishPacket:
 			if p.Qos != 1 || !p.Retain {
 				return errors.New("unconfirmed discovery or state")
@@ -101,6 +101,21 @@ func (b *Broker) trial(c net.Conn) error {
 			return nil
 		default:
 			return errors.New("unexpected MQTT packet")
+		}
+	}
+}
+
+// sendTo sends c what's in Send, now and later, until the connection is over. Each packet is one write, so one
+// never comes in the middle of another.
+func (b *Broker) sendTo(c net.Conn, over <-chan struct{}) {
+	for {
+		select {
+		case p := <-b.Send:
+			if p.Write(c) != nil {
+				return
+			}
+		case <-over:
+			return
 		}
 	}
 }

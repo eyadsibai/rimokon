@@ -25,7 +25,7 @@ func Main(m *testing.M, dial *speaker.Dial) int {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_DATA_HOME": filepath.Join(home, "share"),
 		"XDG_CACHE_HOME": filepath.Join(home, "cache"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
-		"BEAM_TV": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "", "BEAM_SONOS_PORT": "", "LGTV_HOST": "",
+		"BEAM_TV": "", "BEAM_SPEAKER": "", "BEAM_SONOS_PORT": "", "LGTV_HOST": "",
 		"BEAM_NO_DISCOVERY": "1"} {
 		os.Setenv(k, v)
 	}

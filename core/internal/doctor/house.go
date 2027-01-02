@@ -21,6 +21,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // house is what's set up.
@@ -98,7 +100,6 @@ func (d *Doctor) checkConfig(r *Report) house {
 	h, err := readHouse()
 	if err != nil {
 		var unreadable config.Unreadable
-		var legacy config.LegacyConfig
 		var notPlain config.NotPlain
 		var odd config.NotUTF8
 		switch {
@@ -108,11 +109,11 @@ func (d *Doctor) checkConfig(r *Report) house {
 				detail, fix = unreadable.Error(), "make "+unreadable.Path+" a file you can read"
 			}
 			r.add("config", Fail, "config", detail, fix)
-		case errors.As(err, &legacy):
-			r.add("config", Fail, "config", err.Error(), "")
 		case errors.As(err, &notPlain):
 			if notPlain.Path == conf {
 				r.add("config", Fail, "TOML settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, conf, notPlain.Why), "edit config.toml")
+			} else if old := notPlain.Renamed(); old != "" {
+				r.add("config", Fail, "plain settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, notPlain.Path, old), "rimokon settings move")
 			} else {
 				why := strings.TrimPrefix(notPlain.Why, "settings are plain values, which Rimokon doesn't run as shell: ")
 				if strings.HasPrefix(why, "settings are plain NAME=value lines,") {
@@ -144,6 +145,10 @@ func (d *Doctor) checkConfig(r *Report) house {
 	}
 	for _, tv := range h.tvs {
 		checkTVLine(r, tv, h)
+		if c := YouTubeAccount(tv); c.Status != "" && (c.Status != Skip || d.AskedWho != nil && d.AskedWho(tv)) {
+			c.Group, c.Title = "config", tv.Value("name")
+			r.Checks = append(r.Checks, c)
+		}
 	}
 	for _, sp := range h.speakers {
 		name := sp.Value("name")
@@ -157,6 +162,7 @@ func (d *Doctor) checkConfig(r *Report) house {
 				"set kind, host and a port from 1 to 65535 in [speaker."+name+"] in "+conf)
 		}
 	}
+	checkMoved(r, conf)
 	unknown := h.settings.UnknownVolumeTargets()
 	for _, kind := range []struct{ key, label, command string }{
 		{"speaker", "speaker", "rimokon speakers"},
@@ -173,6 +179,22 @@ func (d *Doctor) checkConfig(r *Report) house {
 	d.checkScenes(r)
 	checkKeys(r)
 	return h
+}
+
+// checkMoved is about what Rimokon uses at another address than a config that it couldn't change has.
+func checkMoved(r *Report, conf string) {
+	moved, err := config.Moved()
+	if err != nil {
+		return // said already, or the files changed just now
+	}
+	for _, m := range moved {
+		title := m.Name
+		if strings.HasPrefix(m.Table, "speaker.") {
+			title = "speaker " + m.Name
+		}
+		r.add("config", Warn, title, "it has another address now, "+m.Saved+", which Rimokon uses; the config still says "+m.InConfig,
+			"set host = \""+m.Saved+"\" in ["+m.Table+"] in "+conf)
+	}
 }
 
 // checkTVLine is what's wrong with a TV's line in the config.
@@ -206,6 +228,25 @@ func checkTVLine(r *Report, tv *config.Dict, h house) {
 		}
 	}
 	r.add("config", Fail, name, "linked to a speaker that isn't set up: "+linked, "rimokon -t "+name+" link <speaker|none>")
+}
+
+// YouTubeAccount is what a TV's youtube_account does when YouTube asks who's watching. Skip is a TV without one that
+// could have it, and no check at all a TV that has nothing to do with it.
+func YouTubeAccount(tv *config.Dict) Check {
+	const asks = "when YouTube asks who's watching, "
+	kind, account := tv.Value("kind"), tv.Value("youtube_account")
+	can := device.Has(kind) && device.About(kind).YouTubeAccounts
+	switch {
+	case can && account == "":
+		return Check{Status: Skip, Detail: asks + "somebody chooses an account on the TV",
+			Fix: "youtube_account = 1 under [tv." + tv.Value("name") + "] in config.toml has Rimokon choose the first one"}
+	case can:
+		return Check{Status: OK, Detail: asks + "Rimokon chooses " + config.AccountWords(account)}
+	case account == "" || !device.Has(kind):
+		return Check{}
+	}
+	return Check{Status: Warn, Detail: "youtube_account does nothing on a " + kind + " TV",
+		Fix: "remove youtube_account from [tv." + tv.Value("name") + "] in " + config.ConfigFile()}
 }
 
 // files are the files in a folder that match, a name's first dot included, and links followed.
@@ -316,7 +357,10 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	for _, p := range ports {
 		replies = append(replies, answered[address{host, p}])
 	}
-	identity := tvIdentity(tv.Value("mac"), replies)
+	// The MAC addresses at which the TV took its key are known as well: it has another on a cable than on Wi-Fi
+	keyFile := pair.Path(kind, name, about.Key)
+	key, _ := pair.Load(keyFile)
+	identity := tvIdentity(tv.Value("mac"), replies, pair.MACs(keyFile, key)...)
 	if is, known := device.Paired(kind, name); known {
 		// A saved key says nothing about whether the TV still accepts it, unless it was refused.
 		// Pairing to a possibly reassigned address could affect another TV.
@@ -362,8 +406,12 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 		on = on || reply.open
 	}
 	mac := config.NormMAC(tv.Value("mac")) != ""
+	away := d.away(tv, answered)
 	if !on {
 		status, detail, fix := unreachableTV(name, kind, host, mac, commonFailure(replies))
+		if away {
+			status, detail, fix = unreachableAway(tv, commonFailure(replies))
+		}
 		r.add(group, status, "answers", detail, fix+d.macMayBar(replies...))
 		return
 	}
@@ -375,9 +423,13 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	}
 	if cause := d.notReady(ctx, tv, answered); cause != device.PairUnknown {
 		detail, fix, _ := portShut(kind)
+		wakes := mac
+		if away { // not with its MAC address
+			wakes, mac = tv.Value("wake_relay") != "", true
+		}
 		if cause == device.PairStandby {
 			detail, fix = "The TV is in standby.", "turn it on"
-			if mac {
+			if wakes {
 				fix = "rimokon -t " + name + " tv on"
 			}
 		}
@@ -386,11 +438,14 @@ func (d *Doctor) checkTV(ctx context.Context, r *Report, tv *config.Dict, answer
 	}
 	switch identity {
 	case sameMAC:
-		r.add(group, OK, "answers", host+" accepts a TCP connection; neighbour MAC matches the saved one", "")
+		r.add(group, OK, "answers", host+" accepts a TCP connection; neighbour MAC matches one saved for it", "")
 	default:
 		r.add(group, OK, "answers", host+" accepts a TCP connection; device identity not checked", "")
 	}
-	if about.WakeOnLAN && !mac {
+	switch {
+	case about.WakeOnLAN && away:
+		checkWaking(r, tv)
+	case about.WakeOnLAN && !mac:
 		r.add(group, Warn, "can be woken", "no MAC address saved, so `rimokon tv on` can't wake it from standby",
 			"run rimokon setup while the TV is on")
 	}
@@ -404,7 +459,7 @@ func (d *Doctor) notReady(ctx context.Context, tv *config.Dict, answered map[add
 	if kind.InfoPort == 0 || !answered[address{host, kind.InfoPort}].open {
 		return device.PairUnknown
 	}
-	ctx, stop := context.WithTimeout(ctx, knock)
+	ctx, stop := route.WithTimeout(ctx, host, knock)
 	defer stop()
 	switch {
 	case d.InStandby != nil && d.InStandby(ctx, tv):
@@ -438,9 +493,9 @@ const (
 	otherMAC
 )
 
-// tvIdentity compares only MACs actually observed for connected ports. The
-// neighbour cache is evidence about the address, not proof of a TV identity.
-func tvIdentity(saved string, replies []portReply) identityEvidence {
+// tvIdentity compares only MACs actually observed for connected ports, with the saved one and the others
+// known (config.NormMAC). The neighbour cache is evidence about the address, not proof of a TV identity.
+func tvIdentity(saved string, replies []portReply, others ...string) identityEvidence {
 	known := config.NormMAC(saved)
 	if known == "" {
 		return noIdentity
@@ -448,7 +503,7 @@ func tvIdentity(saved string, replies []portReply) identityEvidence {
 	result := noIdentity
 	for _, reply := range replies {
 		if observed := config.NormMAC(reply.mac); reply.open && observed != "" {
-			if known != observed {
+			if known != observed && !slices.Contains(others, observed) {
 				return otherMAC
 			}
 			result = sameMAC
@@ -544,8 +599,15 @@ func (d *Doctor) checkSpeakers(r *Report, speakers []*config.Dict, answered map[
 		if reply := answered[address{host, p}]; reply.open {
 			r.add("speaker "+sp.Value("name"), OK, "answers", host+" ("+device.AboutSpeaker(sp.Value("kind")).Name(sp.Value("kind"))+")", "")
 		} else {
-			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer",
-				"check it's on this network; rimokon setup finds a new address"+d.macMayBar(reply))
+			fix := "check it's on this network; rimokon setup finds a new address"
+			if d.away(sp, answered) {
+				fix = "check the VPN. If the speaker's address has changed, put the new one in config.toml, as its host: Rimokon can't look for it away from home"
+			}
+			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer", fix+d.macMayBar(reply))
 		}
 	}
+}
+func isFile(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular()
 }

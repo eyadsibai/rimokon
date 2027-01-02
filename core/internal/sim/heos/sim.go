@@ -18,6 +18,10 @@
 // it doesn't know is refused with eid 2, "ID Not Valid", as a real one does, and any other
 // command with eid 1.
 //
+// With Set's "groups" its players can be grouped (4.3): get_groups, and set_group, whose first pid leads. A
+// player in a group has the leader's pid as its gid in get_players. What the document doesn't say is refused:
+// a player that's taken from another group, and a leader's group handed on.
+//
 // For tests, over plain HTTP on a port of its own: GET /_sim/state (State) and POST /_sim/set
 // (Set), which can have it answer as other firmware does, or not as HEOS at all.
 //
@@ -88,8 +92,9 @@ type State struct {
 	Play       string          // play, pause or stop: every player's
 	Mode       string          // one of Modes
 	Refuse     map[string]string
-	StringPIDs bool     // get_players sends each pid as a string
-	Calls      []string // every CLI line received, stripped
+	StringPIDs bool       // get_players sends each pid as a string
+	Groups     [][]string // the pids in each group, the leader's first
+	Calls      []string   // every CLI line received, stripped
 }
 
 // Sim is a running simulated HEOS speaker.
@@ -111,6 +116,9 @@ type Sim struct {
 	play, mode string
 	refuse     *py.Object // nil: none
 	stringPIDs bool
+	grouping   bool       // they can be grouped
+	groups     [][]string // the pids in each group, the leader's first
+	groupStuck bool       // set_group says yes, and leaves the last one out
 	calls      []string
 }
 
@@ -205,6 +213,7 @@ func (s *Sim) reset() {
 	s.muted = simkit.Dict("-1234", false, "77", false)
 	s.play, s.mode, s.refuse, s.calls = "play", "ok", nil, []string{}
 	s.stringPIDs = false
+	s.grouping, s.groups, s.groupStuck = false, nil, false
 }
 
 // State is a copy of its state.
@@ -213,6 +222,9 @@ func (s *Sim) State() State {
 	defer s.mu.Unlock()
 	st := State{Host: s.host, Volume: map[string]int{}, Muted: map[string]bool{}, Play: s.play, Mode: s.mode,
 		StringPIDs: s.stringPIDs, Calls: slices.Clone(s.calls)}
+	for _, g := range s.groups {
+		st.Groups = append(st.Groups, slices.Clone(g))
+	}
 	for _, p := range s.players {
 		text := func(k string) string {
 			if v, ok := p.Get(k).(string); ok {
@@ -261,6 +273,9 @@ func (s *Sim) stateJSON() string {
 //     left out is refused (eid 2) and loses its volume and mute, one added starts at 20;
 //   - "string_pids": true: get_players sends each pid as a string ("-1234"), as some firmware
 //     does;
+//   - "groups": [["<pid>", "<pid>", ...], ...], the leader's first: they're grouped so, and can be
+//     grouped from then on ([]: none is yet); nil: they can't be, as it starts;
+//   - "group_stuck": true: set_group says yes, and leaves the last player out;
 //   - "volume": {"<pid>": 0-100}, "muted": {"<pid>": true|false}, of a player there is;
 //   - "play": "play", "pause" or "stop" (every player's state);
 //   - "mode": how it answers, one of Modes;
@@ -336,6 +351,10 @@ func (s *Sim) set(changes *py.Object) error {
 		sort.Strings(unknown)
 		return fmt.Errorf("volume, muted: no player with pid %s", strings.Join(unknown, ", "))
 	}
+	groups, err := groupsOf(changes.Get("groups"), pids)
+	if err != nil {
+		return err
+	}
 	play, mode := s.play, s.mode
 	if changes.Has("play") {
 		if play, _ = changes.Get("play").(string); !slices.Contains(playStates, play) {
@@ -391,6 +410,12 @@ func (s *Sim) set(changes *py.Object) error {
 		s.muted.Set(k, muted.Get(k))
 	}
 	s.play, s.mode, s.refuse = play, mode, refuse
+	if changes.Has("groups") {
+		s.grouping, s.groups = changes.Get("groups") != nil, groups
+	}
+	if changes.Has("group_stuck") {
+		s.groupStuck = py.Truthy(changes.Get("group_stuck"))
+	}
 	if changes.Has("string_pids") {
 		s.stringPIDs = py.Truthy(changes.Get("string_pids"))
 	}

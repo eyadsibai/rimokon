@@ -27,6 +27,7 @@ the default, --json
         "kind_name": "LG webOS",
         "can_cast": true,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": true,
@@ -55,7 +56,6 @@ the default, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": true,
           "default": true,
           "sleep_at": null,
@@ -67,7 +67,6 @@ the default, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": false,
           "default": false,
           "sleep_at": null,
@@ -78,21 +77,12 @@ the default, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": false
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "hdmi",
         "target": "living",
@@ -136,6 +126,7 @@ another than the default, with a receiver, --json
         "kind_name": "Roku",
         "can_cast": false,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": false,
@@ -156,7 +147,10 @@ another than the default, with a receiver, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -169,7 +163,6 @@ another than the default, with a receiver, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": false,
           "default": true,
           "sleep_at": null,
@@ -181,7 +174,6 @@ another than the default, with a receiver, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": true,
           "default": false,
           "sleep_at": null,
@@ -192,26 +184,12 @@ another than the default, with a receiver, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": true,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": -34.5,
-        "volume_minimum": false,
-        "power": "on",
-        "input": "CD",
-        "sound_mode": "STEREO"
-      },
       "contextual": {
         "mode": "basic",
         "target": "den",
@@ -249,6 +227,7 @@ another than the default, with a receiver that's gone, --json
         "kind_name": "Roku",
         "can_cast": false,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": false,
@@ -269,7 +248,10 @@ another than the default, with a receiver that's gone, --json
         "volume_minimum": false,
         "power": "",
         "input": "",
-        "sound_mode": ""
+        "sound_mode": "",
+        "kind_name": "Denon/Marantz",
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -282,7 +264,6 @@ another than the default, with a receiver that's gone, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": false,
           "default": true,
           "sleep_at": null,
@@ -294,7 +275,6 @@ another than the default, with a receiver that's gone, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": true,
           "default": false,
           "sleep_at": null,
@@ -305,26 +285,12 @@ another than the default, with a receiver that's gone, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": null,
-        "volume_minimum": false,
-        "power": "",
-        "input": "",
-        "sound_mode": ""
-      },
       "contextual": {
         "mode": "basic",
         "target": "den",
@@ -361,6 +327,7 @@ no default, the first, --json
         "kind_name": "LG webOS",
         "can_cast": true,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": true,
@@ -389,7 +356,6 @@ no default, the first, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": true,
           "default": true,
           "sleep_at": null,
@@ -401,7 +367,6 @@ no default, the first, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": false,
           "default": false,
           "sleep_at": null,
@@ -412,21 +377,12 @@ no default, the first, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": false
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "hdmi",
         "target": "living",
@@ -469,6 +425,7 @@ a default that isn't there, --json
         "kind_name": "LG webOS",
         "can_cast": true,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": true,
@@ -497,7 +454,6 @@ a default that isn't there, --json
           "can_cast": true,
           "host": "127.0.0.9",
           "speaker": "",
-          "sonos": "",
           "current": true,
           "default": false,
           "sleep_at": null,
@@ -509,7 +465,6 @@ a default that isn't there, --json
           "can_cast": false,
           "host": "127.0.0.8",
           "speaker": "hall",
-          "sonos": "hall",
           "current": false,
           "default": false,
           "sleep_at": null,
@@ -520,21 +475,12 @@ a default that isn't there, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": false
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "hdmi",
         "target": "living",
@@ -577,6 +523,7 @@ a TV by its address, and none set up, --json
         "kind_name": "LG webOS",
         "can_cast": true,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": true,
@@ -601,16 +548,6 @@ a TV by its address, and none set up, --json
       "tvs": [],
       "speakers": [],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "basic",
         "target": "",
@@ -648,6 +585,7 @@ a TV by its address, and only a receiver set up, --json
         "kind_name": "LG webOS",
         "can_cast": true,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": true,
@@ -668,7 +606,10 @@ a TV by its address, and only a receiver set up, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -679,26 +620,12 @@ a TV by its address, and only a receiver set up, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": true,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": -34.5,
-        "volume_minimum": false,
-        "power": "on",
-        "input": "CD",
-        "sound_mode": "STEREO"
-      },
       "contextual": {
         "mode": "basic",
         "target": "",
@@ -732,6 +659,7 @@ only a receiver, --json
         "kind_name": "LG webOS",
         "can_cast": true,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": true,
@@ -752,7 +680,10 @@ only a receiver, --json
         "volume_minimum": false,
         "power": "on",
         "input": "CD",
-        "sound_mode": "STEREO"
+        "sound_mode": "STEREO",
+        "kind_name": "Denon/Marantz",
+        "can_level": false,
+        "can_group": false
       },
       "screen": {},
       "setup": {
@@ -763,26 +694,12 @@ only a receiver, --json
         {
           "id": "hall",
           "kind": "denon-avr",
+          "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
           "current": true
         }
       ],
       "scenes": [],
-      "sonos": {
-        "id": "hall",
-        "kind": "denon-avr",
-        "host": "127.0.0.1",
-        "reachable": true,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false,
-        "volume_db": -34.5,
-        "volume_minimum": false,
-        "power": "on",
-        "input": "CD",
-        "sound_mode": "STEREO"
-      },
       "contextual": {
         "mode": "speaker",
         "target": "hall",
@@ -830,6 +747,7 @@ nothing at all, --json
         "kind_name": "LG webOS",
         "can_cast": true,
         "can_keys": true,
+        "can_media": true,
         "can_type": true,
         "can_youtube": true,
         "can_youtube_search": true,
@@ -854,16 +772,6 @@ nothing at all, --json
       "tvs": [],
       "speakers": [],
       "scenes": [],
-      "sonos": {
-        "id": "",
-        "kind": "",
-        "host": "",
-        "reachable": false,
-        "volume": null,
-        "muted": false,
-        "playback": "",
-        "can_play_pause": false
-      },
       "contextual": {
         "mode": "basic",
         "target": "",

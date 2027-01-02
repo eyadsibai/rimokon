@@ -18,6 +18,7 @@
     "kind_name": "LG webOS",
     "can_cast": true,
     "can_keys": true,
+    "can_media": true,
     "can_type": true,
     "can_youtube": true,
     "can_youtube_search": true,
@@ -44,7 +45,6 @@
       "can_cast": true,
       "host": "HOST",
       "speaker": "",
-      "sonos": "",
       "current": true,
       "default": true,
       "sleep_at": null,
@@ -52,15 +52,5 @@
     }
   ],
   "speakers": [],
-  "scenes": [],
-  "sonos": {
-    "id": "",
-    "kind": "",
-    "host": "",
-    "reachable": false,
-    "volume": null,
-    "muted": false,
-    "playback": "",
-    "can_play_pause": false
-  }
+  "scenes": []
 }

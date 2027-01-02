@@ -9,6 +9,7 @@ import (
 	"syscall"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
 )
 
 // ownCommand is "help" or "menu" for the commands that need no TV of Go's, after the settings are
@@ -43,7 +44,7 @@ type menuRow struct{ key, icon, label, description, when, checked, action string
 func menuRows() []menuRow {
 	const term = "omarchy-launch-floating-terminal-with-presentation"
 	quiet := func(cmd string) string { // a command that says only how it failed, in a notification
-		return `out=$(` + cmd + ` 2>&1) || notify-send -u critical TV "$(tail -n1 <<<"$out")"`
+		return `out=$(` + cmd + ` 2>&1) || omarchy-notification-send -g 󰔂 -u critical Rimokon "$(sed '$!d; s/^rimokon: //' <<<"$out")"`
 	}
 	return []menuRow{
 		{key: "tv", icon: "󰔂", label: "TV", description: "Living-room TV, casting and the TV as a screen",
@@ -59,10 +60,10 @@ func menuRows() []menuRow {
 			checked: "rimokon screen status --active=mirror", action: quiet("rimokon screen mirror")},
 		{key: "tv.screen.off", icon: "󰶐", label: "Stop", when: "rimokon screen status --active",
 			action: quiet("rimokon screen off")},
-		{key: "tv.setup", icon: "󰐲", label: "Set Up a TV", description: "Find the TVs on this network and pair one",
+		{key: "tv.setup", icon: "󰐲", label: "Set Up a TV", description: "Look for TVs on this network and pair one",
 			action: term + " rimokon setup"},
 		{key: "tv.devmode", icon: "󰅩", label: "LG Developer Mode", description: "Hours left before sideloaded apps stop",
-			when:   `compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/rimokon/keys/*.lg-devmode-token" >/dev/null || compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/beam/keys/*.lg-devmode-token" >/dev/null`,
+			when:   `compgen -G "${XDG_CONFIG_HOME:-$HOME/.config}/rimokon/keys/*.lg-devmode-token" >/dev/null`,
 			action: term + " rimokon devmode status"},
 		{key: "tv.firewall", icon: "󰒃", label: "Let the TV Through the Firewall",
 			description: "Casting needs the TV to reach this machine", when: "systemctl is-active -q ufw",
@@ -181,30 +182,23 @@ func writeMenu(file string, install bool) error {
 		out = append(append(append(out, menuBegin), menuLines()...), menuEnd)
 	}
 	out = append(out, lines[last:]...)
-	target, err := filepath.EvalSymlinks(file)
+	return omarchy.Replace(file, strings.Join(out, "\n")+"\n")
+}
+
+// menuState is how the TV's rows are in the menu file: "" when there are none, "there", or "old"
+// when they aren't the rows this version of Rimokon writes.
+func menuState(file string) string {
+	text, err := os.ReadFile(file)
 	if err != nil {
-		return err
+		return ""
 	}
-	st, err := os.Stat(target)
-	if err != nil {
-		return err
+	if strings.Contains(string(text), "\n"+menuBegin+"\n"+strings.Join(menuLines(), "\n")+"\n"+menuEnd+"\n") {
+		return "there"
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(target), filepath.Base(target)+".")
-	if err != nil {
-		return err
+	if strings.Contains(string(text), menuBegin[1:]) || strings.Contains(string(text), oldMenuBegin) {
+		return "old"
 	}
-	defer os.Remove(tmp.Name()) // gone already once it's renamed
-	_, err = tmp.WriteString(strings.Join(out, "\n") + "\n")
-	if err == nil {
-		err = tmp.Chmod(st.Mode().Perm())
-	}
-	if cerr := tmp.Close(); err == nil {
-		err = cerr
-	}
-	if err != nil {
-		return err
-	}
-	return os.Rename(tmp.Name(), target)
+	return ""
 }
 
 // strippedMenu is the file's lines without the TV's rows (between the markers, v0.13's too) and

@@ -4,17 +4,10 @@ package linuxapp
 
 import (
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
-)
-
-const (
-	aFilm  = "https://example.com/a.mp4"
-	aVideo = "https://youtu.be/dQw4w9WgXcQ"
 )
 
 // threeTVs is a home with two TVs that take a video, and one whose YouTube app opens a link that goes to several.
@@ -30,8 +23,10 @@ func TestTheCastWindowPlaysOnSeveralTVs(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			words := appWords(t, lang)
 			word := func(key string) string { return words[key].(string) }
-			s := controlsOn(t, threeTVs, "LANGUAGE="+lang)
-			s.keepInput()
+			s := newPerson(t, threeTVs)
+			s.withJobs(false)
+			s.at = "cast"
+			s.opens("LANGUAGE=" + lang)
 			s.waitFor("the TV", func(state appState) bool { return state.TV == "living_room" })
 			// offers waits until these TVs are there to pick, and until it says that they aren't in step, or doesn't
 			offers := func(apart bool, tvs ...string) {
@@ -42,67 +37,40 @@ func TestTheCastWindowPlaysOnSeveralTVs(t *testing.T) {
 				})
 			}
 			press := func(button string) { t.Helper(); s.one("testPress", "cast", button) }
-			typed := func(words string) { t.Helper(); s.one("testFill", "cast", words) }
 			played := func(link string, args ...string) {
 				t.Helper()
-				mark, had := len(s.calls()), s.input()
 				press(word("cast.play"))
-				want := "beam -t =living_room cast " + strings.Join(append(append([]string{"play"}, args...), "--stdin"), " ")
-				for end := time.Now().Add(20 * time.Second); s.input() == had || !slices.Contains(s.callsSince(mark), want); time.Sleep(50 * time.Millisecond) {
-					if time.Now().After(end) {
-						t.Fatalf("it never ran %q with the link; it ran %q, with %q", want, s.callsSince(mark), s.input())
-					}
-				}
-				if got := strings.TrimPrefix(s.input(), had); got != link+"\n" {
-					t.Errorf("it sent %q", got)
+				want := strings.Join(append(append([]string{"cast", "play"}, args...), "--stdin"), " ")
+				if j := s.job(); j.command != want || j.given != link+"\n" {
+					t.Errorf("it ran %q with %q, want %q with %q", j.command, j.given, want, link)
 				}
 			}
 			offers(false, "living room", "den")
 			press(word("cast.to.all"))
 			offers(true, "living room", "den")
-			typed(aFilm)
+			s.pastes(aFilm)
 			played(aFilm, "--to", "=living_room,=den")
 			// All TVs are one more for a YouTube link, and they're two again for what comes after it
-			typed(aVideo)
+			s.pastes(aVideo)
 			offers(true, "living room", "den", "kitchen")
 			played(aVideo, "--to", "=living_room,=den,=kitchen")
 			offers(true, "living room", "den")
-			typed(aFilm)
+			s.pastes(aFilm)
 			played(aFilm, "--to", "=living_room,=den")
 			// Two of the three, and only the one of them that takes a video too
-			typed(aVideo)
+			s.pastes(aVideo)
 			offers(true, "living room", "den", "kitchen")
 			press("den")
-			typed(aFilm)
+			s.pastes(aFilm)
 			offers(false, "living room", "den")
 			played(aFilm, "--to", "=living_room")
 			press(word("cast.to.thisTv"))
-			typed(aFilm)
+			s.pastes(aFilm)
 			s.sees("cast", "the queue's button, which a broadcast has none of", func(l looked) bool { return slices.Contains(l.Buttons, word("cast.addToQueue")) })
 			played(aFilm)
 			s.quit()
 		})
 	}
-}
-
-// keepInput has the stand-in keep the links that are cast.
-func (s *controls) keepInput() {
-	s.t.Helper()
-	path := filepath.Join(s.home, "bin", "beam")
-	b, err := os.ReadFile(path)
-	const before = `  "tv youtube --stdin"|"cast play --stdin")`
-	if err != nil || strings.Count(string(b), before) != 1 {
-		s.t.Fatalf("not one %q (%v)", before, err)
-	}
-	s.write("bin/beam-new", strings.Replace(string(b), before, `  "cast play"*) cat >> "$HOME/cast-input" ;;`+"\n"+before, 1), 0755)
-	if err := os.Rename(path+"-new", path); err != nil { // whole at once
-		s.t.Fatal(err)
-	}
-}
-
-func (s *controls) input() string {
-	b, _ := os.ReadFile(filepath.Join(s.home, "cast-input")) // none was cast yet
-	return string(b)
 }
 
 // Re-sync asks the caster to line the TVs up. It's there while a broadcast goes on, and only then.

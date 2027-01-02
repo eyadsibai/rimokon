@@ -43,11 +43,37 @@ type fakeDIAL struct {
 	stale    int  // for so many looks it says "stopped", with the screen it had before
 	stays    bool // DELETE is answered, but it runs on
 	log      []string
+	// quiet says which requests (each method counted from 1) get no answer: "late" ones are done all the same,
+	// "lost" ones never got there
+	quiet func(method string, n int) string
+	count map[string]int
 }
 
 func (d *fakeDIAL) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
+	if d.quiet != nil {
+		if d.count == nil {
+			d.count = map[string]int{}
+		}
+		d.count[r.Method]++
+		hang := func() {
+			d.mu.Unlock()
+			<-r.Context().Done()
+			d.mu.Lock()
+		}
+		switch d.quiet(r.Method, d.count[r.Method]) {
+		case "late":
+			w = httptest.NewRecorder()
+			defer hang()
+		case "lost":
+			if r.Method != http.MethodGet {
+				d.log = append(d.log, r.Method)
+			}
+			hang()
+			return
+		}
+	}
 	if d.errors > 0 {
 		d.errors--
 		w.WriteHeader(http.StatusServiceUnavailable)
@@ -246,7 +272,7 @@ func TestYoutubeScreenReattachesARunningAppWithoutAScreen(t *testing.T) {
 	fastYoutube(t)
 	d := &fakeDIAL{running: true, reattach: true}
 	serveDIAL(t, d)
-	screen, err := youtubeScreen("127.0.0.1", 20*time.Second)
+	screen, err := youtubeScreen(t.Context(), "127.0.0.1", 20*time.Second)
 	if err != nil || screen == "" {
 		t.Fatalf("%q %v", screen, err)
 	}
@@ -261,7 +287,7 @@ func TestYoutubeScreenRestartsOneThatWontReattach(t *testing.T) {
 	d := &fakeDIAL{running: true}
 	serveDIAL(t, d)
 	start := time.Now()
-	screen, err := youtubeScreen("127.0.0.1", 20*time.Second)
+	screen, err := youtubeScreen(t.Context(), "127.0.0.1", 20*time.Second)
 	if err != nil || screen == "" {
 		t.Fatalf("%q %v", screen, err)
 	}
@@ -278,7 +304,7 @@ func TestYoutubeScreenUsesARunningAppsScreen(t *testing.T) {
 	fastYoutube(t)
 	d := &fakeDIAL{running: true, started: true, screen: "abc"}
 	serveDIAL(t, d)
-	if screen, err := youtubeScreen("127.0.0.1", 20*time.Second); screen != "abc" || err != nil {
+	if screen, err := youtubeScreen(t.Context(), "127.0.0.1", 20*time.Second); screen != "abc" || err != nil {
 		t.Fatalf("%q %v", screen, err)
 	}
 	if got := d.requests(); len(got) != 0 {
@@ -293,7 +319,7 @@ func TestYoutubeScreenIsBoundedByItsDeadline(t *testing.T) {
 	d := &fakeDIAL{running: true, noScreen: true}
 	serveDIAL(t, d)
 	start := time.Now()
-	if _, err := youtubeScreen("127.0.0.1", 4*testDialTick); err == nil || !strings.Contains(err.Error(), "didn't give a screen id") {
+	if _, err := youtubeScreen(t.Context(), "127.0.0.1", 4*testDialTick); err == nil || !strings.Contains(err.Error(), "didn't give a screen id") {
 		t.Fatal(err)
 	}
 	if took := time.Since(start); took > 7*testDialTick {
@@ -311,7 +337,7 @@ func TestYoutubeScreenDoesntStopWhenTheReattachWaitOutlastsTheDeadline(t *testin
 	d := &fakeDIAL{running: true, noScreen: true}
 	serveDIAL(t, d)
 	start := time.Now()
-	if _, err := youtubeScreen("127.0.0.1", 2*testDialTick); err == nil {
+	if _, err := youtubeScreen(t.Context(), "127.0.0.1", 2*testDialTick); err == nil {
 		t.Fatal("no error")
 	}
 	if took := time.Since(start); took > 5*testDialTick {
@@ -328,10 +354,10 @@ func TestYoutubeScreenDoesntStopAnAppItJustLaunched(t *testing.T) {
 	fastYoutube(t)
 	d := &fakeDIAL{noScreen: true}
 	serveDIAL(t, d)
-	if _, err := youtubeScreen("127.0.0.1", 2*testDialTick); err == nil {
+	if _, err := youtubeScreen(t.Context(), "127.0.0.1", 2*testDialTick); err == nil {
 		t.Fatal("no error")
 	}
-	if _, err := youtubeScreen("127.0.0.1", 3*testDialTick); err == nil {
+	if _, err := youtubeScreen(t.Context(), "127.0.0.1", 3*testDialTick); err == nil {
 		t.Fatal("no error")
 	}
 	if got := d.requests(); !reflect.DeepEqual(got, []string{"POST", "POST"}) {
@@ -498,7 +524,7 @@ func TestYoutubeScreenSaysWhenTheStopIsRefused(t *testing.T) {
 	fastYoutube(t)
 	d := &fakeDIAL{running: true, refuse: true}
 	serveDIAL(t, d)
-	_, err := youtubeScreen("127.0.0.1", 20*time.Second)
+	_, err := youtubeScreen(t.Context(), "127.0.0.1", 20*time.Second)
 	if want := "couldn't stop the TV's YouTube app over DIAL to start it again (HTTP Error 403: Forbidden)"; err == nil || err.Error() != want {
 		t.Errorf("got %v", err)
 	}

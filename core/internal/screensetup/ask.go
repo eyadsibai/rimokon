@@ -26,27 +26,18 @@ func (s *Setup) interactive() bool {
 // ask asks, and is the line that's answered. It reads no further than that line.
 func (s *Setup) ask(ctx context.Context, question string) (string, error) {
 	fmt.Fprint(s.Out, question)
-	in, release := term.Interruptible(s.In)
-	defer context.AfterFunc(ctx, release)()
-	defer release()
-	var line []byte
-	for c := []byte{0}; ; {
-		n, err := in.Read(c)
-		switch {
-		case ctx.Err() != nil:
-			return "", ctx.Err()
-		case err != nil && !errors.Is(err, io.EOF):
-			return "", err
-		case n == 0 && len(line) == 0:
+	line, err := term.ReadLine(ctx, s.In)
+	if errors.Is(err, io.EOF) {
+		if line == "" {
 			return "", ErrNoAnswer
-		case n == 0 || c[0] == '\n':
-			if !s.interactive() { // (a terminal has shown the Enter)
-				s.say("")
-			}
-			return strings.TrimRight(string(line), "\r"), nil
 		}
-		line = append(line, c[0])
+	} else if err != nil {
+		return "", err
 	}
+	if !s.interactive() {
+		s.say("")
+	}
+	return strings.TrimRight(line, "\r"), nil
 }
 
 // secret is ask, with what's typed on a terminal not shown.

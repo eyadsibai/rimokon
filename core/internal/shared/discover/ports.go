@@ -39,8 +39,13 @@ const (
 // one starts (see batchEvery). The requests of a sweep take as long.
 var knockFor = time.Second
 
-// knock connects to a port; tests replace it.
-var knock = netdial.Dialer{Timeout: knockWait}.DialContext
+// knock connects to a port; tests replace it. The time is the context's, as a Dialer's would be longer on a remote
+// route: what's asked here is on this computer's own networks, and looking that up hundreds of times takes long.
+var knock = func(ctx context.Context, network, addr string) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, knockWait)
+	defer cancel()
+	return netdial.Dialer{}.DialContext(ctx, network, addr)
+}
 
 // openPorts are which of ports each device on nets has open, by its address. It asks the same
 // addresses as a sweep that starts with it, at about the same time: see askedAtOnce.

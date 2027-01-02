@@ -51,6 +51,13 @@ var LabNets = []struct {
 // LabOwn is this computer's address on lan0: a device there is a server of its own.
 const LabOwn = "192.0.2.1"
 
+// A device at these is reached from this computer's address on its tailnet, or on its VPN: a TV away from
+// home. The others, but docker0's, are reached from their own, which says nothing of the way.
+const LabTailnet, LabVPN = "192.0.2.66", "192.0.2.82"
+
+// LabAsleep is a TV that's off, in a WakeLab: what connects to it is refused at once.
+const LabAsleep = "192.0.2.20"
+
 // labDevices are the addresses a device may have, and the network each is on. Each but
 // LabOwn has an interface of its own, as scripts/tv-emulator's devices do.
 var labDevices = func() map[string]string {
@@ -58,8 +65,8 @@ var labDevices = func() map[string]string {
 	for n := 9; n <= 30; n++ {
 		at[fmt.Sprintf("192.0.2.%d", n)] = "lan0"
 	}
-	for ip, net := range map[string]string{"192.0.2.34": "lan1", "192.0.2.50": "docker0", "192.0.2.66": "tailscale0",
-		"192.0.2.82": "wg0", "192.0.2.98": "eth9", "192.0.2.114": "br-lab", "192.0.2.130": "tun0", "192.0.2.146": "virbr0",
+	for ip, net := range map[string]string{"192.0.2.34": "lan1", "192.0.2.50": "docker0", LabTailnet: "tailscale0",
+		LabVPN: "wg0", "192.0.2.98": "eth9", "192.0.2.114": "br-lab", "192.0.2.130": "tun0", "192.0.2.146": "virbr0",
 		"192.0.2.162": "veth9"} {
 		at[ip] = net
 	}
@@ -176,9 +183,9 @@ func (n *Network) run(h *Home, devices []Device, more time.Duration, argv []stri
 	path := argv[0]
 	switch {
 	case path == "beam":
-		path = h.Path("install/bin/beam")
+		path = h.asBeam()
 	case !filepath.IsAbs(path):
-		path = h.Path("bin", path)
+		path = h.program(path)
 	}
 	what := strings.Join(argv, " ")
 	if name := h.t.Name(); name != n.owner && !strings.HasPrefix(name, n.owner+"/") {

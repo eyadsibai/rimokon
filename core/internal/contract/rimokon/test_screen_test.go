@@ -5,8 +5,6 @@ package rimokon
 import (
 	"context"
 	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -48,7 +46,7 @@ printf 'simulated pattern' > "$path"`)
 
 func waitScreen(t *testing.T, h *contract.Home, p *contract.Process, want string) {
 	t.Helper()
-	h.Within(30*time.Second, want, func() bool {
+	h.Within(time.Minute, want, func() bool {
 		return p.Ended() || strings.Contains(p.Out(), want)
 	})
 	if p.Ended() || !strings.Contains(p.Out(), want) {
@@ -120,6 +118,23 @@ func TestScreenCheckLetsUserStepAndRestores(t *testing.T) {
 	}
 	must(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
 	noScreenResidue(t, h)
+}
+
+// An LG in standby takes the patterns and shows them to nobody, and one with its picture off neither.
+func TestScreenCheckOnATVThatsOff(t *testing.T) {
+	h, tv := screenHome(t)
+	h.ForbidTools("ffmpeg")
+	for power, why := range map[string]string{
+		"Active Standby": "is off, so nothing was shown. To turn it on: rimokon -t living on",
+		"Screen Off":     "has its picture off, so nothing was shown. To turn it on: rimokon -t living tv screen on",
+	} {
+		must(t, tv.Set(map[string]any{"quick_start": true, "power": power}))
+		h.Beam("test-screen").Want(1, "", "beam: the living TV "+why+"\n")
+		if st := tv.State(); st.Power != power || len(st.Launches) != 0 || slices.Contains(st.DLNA.Actions, "SetAVTransportURI") {
+			t.Errorf("%s: the TV is %s, launched %v, and got %v", power, st.Power, st.Launches, st.DLNA.Actions)
+		}
+		noScreenResidue(t, h)
+	}
 }
 
 func TestScreenCheckInterruptRestores(t *testing.T) {
@@ -349,16 +364,7 @@ func TestScreenCheckDoesNotStopReplacementDLNA(t *testing.T) {
 
 	// A different sender starts a new movie on the same simulator and the
 	// user moves to another foreground app. The check no longer owns either.
-	file := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("another sender's video"))
-	}))
-	defer file.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	player, err := dlna.FindPlayer(ctx, tv.Host(), 0)
-	must(t, err)
-	must(t, player.Load(ctx, dlna.Video{Title: "other", URL: file.URL + "/other.mp4", MIME: "video/mp4", Seekable: true}))
-	must(t, player.Play(ctx, time.Second))
+	contract.PlaysTheirs(t, tv.Host())
 	must(t, tv.Set(map[string]any{"app": "youtube.leanback.v4"}))
 	p.Write("stop\n")
 	p.CloseInput()

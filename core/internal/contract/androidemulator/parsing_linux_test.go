@@ -84,7 +84,7 @@ func TestBeamArtifactRequiresNativeExecutable(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			dir := t.TempDir()
-			path := filepath.Join(dir, "beam")
+			path := filepath.Join(dir, "rimokon")
 			if tc.link {
 				target := filepath.Join(dir, "target")
 				must(t, os.WriteFile(target, tc.data, tc.mode))
@@ -121,7 +121,7 @@ func fakeEmulatorProc(t *testing.T, procRoot string, pid int, start uint64, netw
 	fields = append(fields, fmt.Sprint(start))
 	stat := fmt.Sprintf("%d (qemu ) with spaces) %s\n", pid, strings.Join(fields, " "))
 	must(t, os.WriteFile(filepath.Join(proc, "stat"), []byte(stat), 0o600))
-	cmdline := strings.Join([]string{"/sdk/emulator/qemu-system-x86", "-avd", "beam-atv", "-port", "5584", ""}, "\x00")
+	cmdline := strings.Join([]string{"/sdk/emulator/qemu-system-x86", "-avd", "rimokon-atv", "-port", "5584", ""}, "\x00")
 	must(t, os.WriteFile(filepath.Join(proc, "cmdline"), []byte(cmdline), 0o600))
 	if err := os.Remove(filepath.Join(proc, "ns/net")); err != nil && !os.IsNotExist(err) {
 		t.Fatal(err)
@@ -216,7 +216,7 @@ func TestKeptEmulatorConfigRejectsOtherTargets(t *testing.T) {
 	}
 	for _, bad := range []string{
 		good + "[tv.other]\nkind = 'lg'\nhost = '192.0.2.20'\n",
-		good + "[environment]\nANDROIDTV_HOST = '192.0.2.20'\n",
+		good + "[environment]\nRIMOKON_ANDROIDTV_HOST = '192.0.2.20'\n",
 		"default = 'emulator'\n" + good,
 		good + "[tv.emulator]\nkind = 'androidtv'\nhost = '127.0.0.1'\n",
 		good + "api_port = 7001\n",
@@ -258,16 +258,16 @@ func TestAVDConsoleReplyRequiresExactNameAndSuccess(t *testing.T) {
 		name, reply string
 		want        bool
 	}{
-		{"console_crlf", "beam-atv\r\nOK\r\n", true},
-		{"console_lf", "beam-atv\nOK\n", true},
-		{"without_final_newline", "beam-atv\nOK", true},
+		{"console_crlf", "rimokon-atv\r\nOK\r\n", true},
+		{"console_lf", "rimokon-atv\nOK\n", true},
+		{"without_final_newline", "rimokon-atv\nOK", true},
 		{"foreign", "some-other-avd\r\nOK\r\n", false},
-		{"prefix", "beam-atv-other\nOK\n", false},
-		{"no_status", "beam-atv\n", false},
-		{"error_status", "beam-atv\nKO: command failed\n", false},
-		{"extra_line", "beam-atv\nOK\nother\n", false},
-		{"whitespace_name", " beam-atv\nOK\n", false},
-		{"embedded_cr", "beam-\ratv\nOK\n", false},
+		{"prefix", "rimokon-atv-other\nOK\n", false},
+		{"no_status", "rimokon-atv\n", false},
+		{"error_status", "rimokon-atv\nKO: command failed\n", false},
+		{"extra_line", "rimokon-atv\nOK\nother\n", false},
+		{"whitespace_name", " rimokon-atv\nOK\n", false},
+		{"embedded_cr", "rimokon-\ratv\nOK\n", false},
 		{"empty", "", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

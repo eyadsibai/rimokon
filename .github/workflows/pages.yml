@@ -1,41 +1,99 @@
 name: Website
 
 # Publishes site/ (with assets/) to GitHub Pages: https://rimokon.dev/
-# Each deploy shows under the repo's Deployments, in the github-pages environment.
+# It tells of the newest release, so it goes out when the Release workflow has succeeded, as the bar
+# plugin does (plugin-mirror.yml). The pages come from that release's tag: what main has by then isn't
+# published, and a change on main publishes nothing. To correct them in between: a branch with the
+# corrected pages, then Actions > Website > Run workflow, from main, with that branch.
+# Each deploy shows under the repo's Deployments, in the github-pages environment, which lets only
+# main publish.
 on:
-  push:
-    branches: [main]
-    paths:
-      - "site/**"
-      - "assets/**"
-      - ".github/workflows/pages.yml"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "The branch with the corrected pages (empty: the newest release's as they are)"
+        required: false
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
-  deploy:
+  # This one runs the release's own code, so it may only read
+  check:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'v'))
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+    timeout-minutes: 15
     steps:
+      # (the run that started this can be an older release's, done again. By its full name, as a branch
+      # can have the tag's.)
+      - name: Find the newest release's commit
+        id: newest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=
+          for try in 1 2 3; do
+            tag=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName) &&
+              sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$tag" --jq .sha) && break
+            sha=; sleep $((try * 10))
+          done
+          if [ -z "$sha" ]; then echo "couldn't look up the newest release and its tag's commit"; exit 1; fi
+          echo "the newest release is $tag, $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.newest.outputs.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        if: inputs.ref != ''
+        with:
+          ref: ${{ inputs.ref }}
+          path: corrected
+          persist-credentials: false
+      - name: Put the corrected pages in
+        if: inputs.ref != ''
+        run: |
+          rm -r site assets
+          mv corrected/site corrected/assets .
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: false
+      # In the release's own source. (v0.13.0 didn't have this check yet.)
+      - name: The pages may name only commands of that release
+        working-directory: core
+        run: |
+          go test -list . ./internal/cli | grep -x TestExamplesWork
+          go test -run '^TestExamplesWork$' ./internal/cli
       - name: Assemble the site
         run: |
           mkdir -p _site
           cp -R site/. _site/
           cp -R assets _site/assets
-      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+  # This one may publish, so it runs no code of ours: only GitHub's action, with what was packed above
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    concurrency: pages
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

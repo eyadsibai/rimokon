@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 )
@@ -27,9 +28,7 @@ import (
 // What doesn't hold an SSAP connection: on (Wake-on-LAN), cast, devmode.
 
 // sendWOL sends the TV the Wake-on-LAN packet: every wake in this driver goes through it.
-// With BEAM_NO_DISCOVERY set and nowhere on loopback to send it, it's wol.ErrSuppressed,
-// whose text is what the Python lgtv's send_wol dies with.
-func sendWOL(mac, host string) error { return wol.Send(mac, host) }
+func sendWOL(ctx context.Context, mac, host string) error { return wol.Send(ctx, mac, host) }
 
 const wakeSent = "wake packet sent (needs TV setting: General > Devices > TV Management/Mobile TV On > Turn on via Wi-Fi)"
 
@@ -39,9 +38,12 @@ func wakeOverrideError(host string) error {
 }
 
 // wake sends the TV the Wake-on-LAN packet saved for it, and says so.
-func (c tvConf) wake() (string, error) {
+func (c tvConf) wake(ctx context.Context) (string, error) {
 	if c.elsewhere() {
 		return "", wakeOverrideError(override())
+	}
+	if route.Remote(c.host) { // with no MAC address too: none is ever learnt there
+		return "", route.ErrWake
 	}
 	if c.mac == "" {
 		const why = "no MAC address saved yet; run any rimokon command once while the TV is on"
@@ -50,7 +52,7 @@ func (c tvConf) wake() (string, error) {
 		}
 		return "", device.Errorf(device.ErrCantDo, why)
 	}
-	if err := sendWOL(c.mac, c.host); err != nil {
+	if err := sendWOL(ctx, c.mac, c.host); err != nil {
 		return "", err
 	}
 	c.noteWake()

@@ -371,7 +371,7 @@ func (m *member) opensInApp() (opened bool, err error) {
 			m.app = watchApp(tv, g.pace.apps, g.now)
 		}
 		m.asked.owes, m.runs.at = true, g.now()
-		m.do(func() { m.state, m.message = "playing", m.on.app.line() })
+		m.do(func() { m.state, m.message, m.on.waits = "playing", m.on.app.line(), "" })
 		return true, nil
 	}
 	m.tv.screen, m.tv.stayedOff = nil, woken == noWord || woken == staysOff
@@ -411,7 +411,7 @@ func (m *member) opensLink(tv appTV) bool {
 	if late != "" {
 		g.log("INFO", late)
 	}
-	return g.finder.beam(g.ctx, m.name, link+"\n", device.AppLaunchWait, "tv", "youtube", "--stdin")
+	return g.finder.youtube(g.ctx, m.name, link, m.heldUp)
 }
 
 // appLink is the link for a TV's own app, which goes by the time in it.
@@ -438,7 +438,8 @@ func (m *member) wakesForApp(tv appTV) woke {
 	if on() {
 		return notWoken
 	}
-	m.note("Waking the TV…")
+	m.heldUp(youtube.Waking)
+	defer m.do(func() { m.on.waits = "" })
 	if f.beam(g.ctx, m.name, "", appWakeWait, "tv", "on") {
 		ctx, cancel := context.WithTimeout(g.ctx, cmp.Or(f.wakeWait, time.Minute))
 		defer cancel()

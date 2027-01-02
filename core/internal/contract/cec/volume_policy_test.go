@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -75,6 +76,20 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 	if !slices.Contains(h.sent(), "tx 40:44:65") {
 		t.Fatalf("explicit TV mute not sent: %v", h.sent())
 	}
+}
+
+// Without an audio system nobody knows whether the TV is muted: in quiet hours its mute key mutes, and never unmutes.
+func TestVolumePolicyCECTheMuteKeyMutes(t *testing.T) {
+	h := newTV(t, "auto")
+	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
+	for _, args := range [][]string{{"key", "MUTE"}, {"tv", "key", "mute"}} {
+		h.forget()
+		h.Beam(args...).Want(0, "", "")
+		if sent := h.sent(); !slices.Contains(sent, "tx 40:44:65") || slices.Contains(sent, "tx 40:44:43") {
+			t.Errorf("%v: cec-client was sent %q", args, sent)
+		}
+	}
+	h.Beam("unmute").WantMatch(1, "^$", ".*volume limit is 60 right now.*\n")
 }
 
 func TestVolumePolicyCECLockUnavailable(t *testing.T) {
@@ -160,7 +175,7 @@ func TestVolumePolicyCECTurnsUpWithinTheLimit(t *testing.T) {
 		{"each level on the way", []string{"CEC_STUB_VOL_STEP=3", "CEC_STUB_VOL_GLIDE=1"}, []string{"vol", "50"}, 0, "44\n", 9},
 		{"an eleven point step fits", []string{"CEC_STUB_VOL_STEP=11"}, []string{"vol", "50"}, 0, "31\n", 2},
 		{"a step clipped at zero", []string{"CEC_STUB_VOL_STEP=25"}, []string{"vol", "50"}, 1, "set a level once by hand", 0},
-		{"no change", []string{"CEC_STUB_VOL_STEP=0"}, []string{"vol", "50"}, 1, "no lower level was reported in time", 0},
+		{"no change", []string{"CEC_STUB_VOL_STEP=0"}, []string{"vol", "50"}, 1, "volume limit is 50 right now; volume down was pressed, but no lower level was reported in time", 0},
 		{"the TV's own key", nil, []string{"key", "0x41"}, 1, "without a known level", 0},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -212,4 +227,19 @@ quiet_hours=[{from="00:00",to="12:00",max=50},{from="12:00",to="00:00",max=50}]
 		t.Errorf("from 40 with a limit of 50: %v, want down then back to 40 only", presses)
 	}
 	r.WantMatch(1, "^$", "(?s).*volume limit is 50 right now.*")
+}
+
+// As TestVolumePolicyAndroidPipeStoppedInAPress: an audio system's volume isn't left a step lower either.
+func TestVolumePolicyCECPipeStoppedInAPress(t *testing.T) {
+	h := newTV(t, "auto")
+	h.ConfigTOML("default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n" + limited)
+	p := h.With(audio20, "CEC_STUB_TAKES=250").Start("pipe")
+	h.Until("the pipe to be ready", func() bool { return strings.Contains(p.Out(), ready) || p.Ended() })
+	p.Write("key VOLUMEUP\n")
+	h.Until("the step down", func() bool { return slices.Contains(h.sent(), "voldown") || p.Ended() })
+	p.Signal(syscall.SIGTERM)
+	p.Wait()
+	if sent := slices.DeleteFunc(h.sent(), func(l string) bool { return !strings.HasPrefix(l, "vol") }); !slices.Equal(sent, []string{"voldown", "volup"}) {
+		t.Errorf("the audio system was sent %q", sent)
+	}
 }

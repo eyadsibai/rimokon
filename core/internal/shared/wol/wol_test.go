@@ -2,10 +2,14 @@ package wol
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"net"
 	"reflect"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Send itself isn't run here: it broadcasts on whatever network this computer is on.
@@ -65,20 +69,59 @@ func TestSendSkipsTheNetworkWhenDiscoveryIsOff(t *testing.T) {
 	t.Setenv("BEAM_NO_DISCOVERY", "1")
 	t.Setenv("BEAM_TEST_NO_WOL", "")
 	r := record(t)
-	if err := Send("aa:bb:cc:dd:ee:0f", "192.0.2.20"); !errors.Is(err, ErrSuppressed) {
+	if err := Send(t.Context(), "aa:bb:cc:dd:ee:0f", "192.0.2.20"); !errors.Is(err, ErrSuppressed) {
 		t.Fatalf("a TV on the network: %v, want ErrSuppressed", err)
 	}
 	if len(r.sent) != 0 {
 		t.Fatalf("sent %q with discovery off", r.sent)
 	}
-	if err := Send("aa:bb:cc:dd:ee:0f", "127.0.0.9"); err != nil {
+	if err := Send(t.Context(), "aa:bb:cc:dd:ee:0f", "127.0.0.9"); err != nil {
 		t.Fatal(err)
 	}
 	if want := []string{"127.0.0.255:9", "127.0.0.255:7"}; !reflect.DeepEqual(r.sent, want) {
 		t.Errorf("a TV on loopback: sent %q, want %q", r.sent, want)
 	}
-	if err := Send("aa:bb", "127.0.0.9"); err == nil {
+	if err := Send(t.Context(), "aa:bb", "127.0.0.9"); err == nil {
 		t.Error("a bad MAC is still refused")
+	}
+}
+
+// The last gate before the socket: a TV away from home (#191) gets no packet, whichever way one is asked for.
+func TestSendRefusesARemoteRoute(t *testing.T) {
+	t.Setenv("BEAM_NO_DISCOVERY", "0")
+	t.Setenv("BEAM_TEST_NO_WOL", "")
+	r := record(t)
+	for _, host := range []string{"192.0.2.20", "den.example"} {
+		t.Setenv(route.Selected, host)
+		if err := Send(t.Context(), "aa:bb:cc:dd:ee:0f", host); !errors.Is(err, route.ErrWake) {
+			t.Errorf("%s: %v, want route.ErrWake", host, err)
+		}
+	}
+	if len(r.sent) != 0 {
+		t.Errorf("sent %q", r.sent)
+	}
+}
+
+// While nobody is there, only an `on` turns a TV on. Whether it may send a packet is the person's own choice.
+func TestSendWhileNobodyIsThere(t *testing.T) {
+	t.Setenv("BEAM_TEST_NO_WOL", "")
+	t.Cleanup(discover.NobodyThere())
+	const mac, host = "aa:bb:cc:dd:ee:0f", "192.0.2.20"
+	for _, c := range []struct {
+		own   string // BEAM_NO_DISCOVERY
+		ctx   context.Context
+		want  error
+		count int
+	}{
+		{"0", t.Context(), ErrUnasked, 0},
+		{"0", Asked(t.Context()), nil, 4},
+		{"1", Asked(t.Context()), ErrSuppressed, 0},
+	} {
+		t.Setenv("BEAM_NO_DISCOVERY", c.own)
+		r := record(t)
+		if err := Send(c.ctx, mac, host); !errors.Is(err, c.want) || len(r.sent) != c.count {
+			t.Errorf("discovery off %s: %v with %d packets, want %v with %d", c.own, err, len(r.sent), c.want, c.count)
+		}
 	}
 }
 
@@ -86,7 +129,7 @@ func TestSendWithDiscoveryOn(t *testing.T) {
 	t.Setenv("BEAM_NO_DISCOVERY", "0")
 	t.Setenv("BEAM_TEST_NO_WOL", "")
 	r := record(t) // the recorder, never a real socket: nothing goes out
-	if err := Send("aa:bb:cc:dd:ee:0f", "192.0.2.20"); err != nil {
+	if err := Send(t.Context(), "aa:bb:cc:dd:ee:0f", "192.0.2.20"); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"192.0.2.255:9", "192.0.2.255:7", "255.255.255.255:9", "255.255.255.255:7"}

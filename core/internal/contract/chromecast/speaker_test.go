@@ -54,16 +54,16 @@ func TestSpeaker_StatusIncludesSonos(t *testing.T) {
 	r = h.Beam("status", "--json")
 	r.WantMatch(0, `(?s).+`, "")
 	var doc struct {
-		Speaker, Sonos map[string]any
-		TV             struct{ Volume int }
+		Speaker map[string]any
+		TV      struct{ Volume int }
 	}
 	if err := json.Unmarshal([]byte(r.Out), &doc); err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{"id": "arc", "kind": "sonos", "host": arc.Host(), "playback": "PLAYING",
-		"volume": float64(25), "reachable": true, "muted": false, "can_play_pause": true}
-	if !reflect.DeepEqual(doc.Speaker, want) || !reflect.DeepEqual(doc.Sonos, want) || doc.TV.Volume != 30 {
-		t.Errorf("speaker status %+v, sonos %+v, Cast volume %d; want %+v and Cast volume 30", doc.Speaker, doc.Sonos, doc.TV.Volume, want)
+		"volume": float64(25), "reachable": true, "muted": false, "can_play_pause": true, "kind_name": "Sonos", "can_level": true, "can_group": false}
+	if !reflect.DeepEqual(doc.Speaker, want) || doc.TV.Volume != 30 {
+		t.Errorf("speaker status %+v, Cast volume %d; want %+v and Cast volume 30", doc.Speaker, doc.TV.Volume, want)
 	}
 }
 

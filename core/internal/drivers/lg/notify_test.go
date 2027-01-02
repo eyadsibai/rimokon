@@ -402,7 +402,7 @@ func TestWakeForMessage(t *testing.T) {
 	}
 }
 
-// Looking a TV up by its name can take seconds, and can't be cut short: a stop doesn't wait for it.
+// Looking for a TV can take seconds: a stop doesn't wait for it.
 func TestWakeForMessageStopsAtOnce(t *testing.T) {
 	ownConfig(t)
 	t.Setenv("LGTV_HOST", "")
@@ -414,7 +414,7 @@ func TestWakeForMessageStopsAtOnce(t *testing.T) {
 		}
 		return false
 	}
-	lookUp = func(string) string { close(looking); <-release; return "" }
+	search = func(context.Context, func(context.Context, string) bool) string { close(looking); <-release; return "" }
 	conf := tvConf{name: "living", host: "192.0.2.9", mac: "aa:bb:cc:dd:ee:ff"}
 	freshKey(t, conf, time.Now())
 	ctx, cancel := context.WithCancel(t.Context())

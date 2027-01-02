@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -29,8 +30,8 @@ func (b *beam) remoteSetup(ctx context.Context, args []string) error {
 		return errors.New("usage: rimokon setup --remote HOST --kind KIND [--name NAME]")
 	}
 	host, kind := args[1], args[3]
-	if !device.Has(kind) || len(device.About(kind).Ports) == 0 {
-		return errors.New("choose a network TV kind from: " + strings.Join(device.Kinds(), ", "))
+	if kinds := byHand(); !slices.Contains(kinds, kind) {
+		return errors.New("choose a network TV kind from: " + strings.Join(kinds, ", ") + ". Any other TV is found without --kind")
 	}
 	if !validEndpoint(host) {
 		return errors.New("give one TV address or DNS name")
@@ -62,23 +63,23 @@ func (b *beam) remoteSetup(ctx context.Context, args []string) error {
 	if old := all[name]; old != nil && (old.Value("kind") != kind || old.Value("host") != host || old.Value("remote") != "1") {
 		return errors.New("that name belongs to another device; use --name with a new name")
 	}
-	probe, stop := context.WithTimeout(ctx, 3*time.Second)
-	defer stop()
-	if !directProbe(probe, host, device.About(kind).Ports) {
-		return fmt.Errorf("%s didn't answer; check the remote route, TV power and access policy", host)
-	}
-	fmt.Fprintln(b.stderr, "Contacting only the named TV. Someone there may need to approve pairing.")
 	previous := os.Getenv(route.Selected)
 	local := os.Getenv(route.Local)
 	os.Unsetenv(route.Local)
 	defer os.Setenv(route.Local, local)
-	os.Setenv(route.Selected, host)
+	os.Setenv(route.Selected, host) // before the probe: it has longer on a remote route
+	defer os.Setenv(route.Selected, previous)
+	probe, stop := route.WithTimeout(ctx, host, 3*time.Second)
+	defer stop()
+	if err := directProbe(probe, host, device.About(kind).Ports); err != nil {
+		return b.notPaired(ctx, kind, host, err)
+	}
+	fmt.Fprintln(b.stderr, "Contacting only the named TV. Someone there may need to approve pairing.")
 	// Driver pairing may call discovery helpers after the directed probe.
 	// Keep that scoped to the handshake, just like the route marker.
 	guard := os.Getenv("BEAM_NO_DISCOVERY")
 	os.Setenv("BEAM_NO_DISCOVERY", "1")
 	defer os.Setenv("BEAM_NO_DISCOVERY", guard)
-	defer os.Setenv(route.Selected, previous)
 	return b.orPutBack(ctx, name, host, all[name] == nil, func() error { return device.TVSetup().AddRemoteTV(name, kind, host) }, func() error {
 		b.current(name)
 		d := discover.Device{Kind: kind, Name: name, IP: host}
@@ -87,6 +88,24 @@ func (b *beam) remoteSetup(ctx context.Context, args []string) error {
 		}
 		return b.asksTV(ctx, name, io.Discard)
 	})
+}
+
+// byHand are the kinds that somebody can name for a TV: those with a port to try.
+func byHand() []string {
+	return slices.DeleteFunc(device.Kinds(), func(kind string) bool { return len(device.About(kind).Ports) == 0 })
+}
+
+// notPaired is what to say when the TV at host didn't take a connection at the ports of its kind. One that refused them
+// is there, so neither the route nor the policy is in the way.
+func (b *beam) notPaired(ctx context.Context, kind, host string, err error) error {
+	if _, ok := device.PairAdviceFor(kind, device.PairCauseOf(err)); !ok {
+		return fmt.Errorf("%s didn't answer; check the remote route, TV power and access policy", host)
+	}
+	b.advise(ctx, kind, host, err)
+	if older := device.About(kind).Older; older != "" {
+		return fmt.Errorf("couldn't connect to %[1]s. %[2]s For that, leave out --kind: rimokon setup %[1]s", host, older)
+	}
+	return fmt.Errorf("couldn't connect to %s; run rimokon setup again", host)
 }
 
 func validEndpoint(host string) bool {
@@ -113,18 +132,21 @@ func validEndpoint(host string) bool {
 	return true
 }
 
-func directProbe(ctx context.Context, host string, ports []int) bool {
+// directProbe is nil once host takes a connection at one of ports, or else why none of them did.
+func directProbe(ctx context.Context, host string, ports []int) error {
 	// This is a single directed connection, like pairing an already saved TV.
 	// The owner's discovery guard remains in force throughout.
 	if discover.Off() && !discover.Allowed(host) {
-		return false
+		return errNotAsked
 	}
+	var failed error
 	for _, port := range ports {
 		c, err := (netdial.Dialer{Timeout: time.Second}).DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
 		if err == nil {
 			c.Close()
-			return true
+			return nil
 		}
+		failed = errors.Join(failed, err)
 	}
-	return false
+	return failed
 }

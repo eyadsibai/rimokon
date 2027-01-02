@@ -22,7 +22,7 @@ func TestBeamCastDispatch(t *testing.T) {
 		{[]string{"cast", "movie.mkv", "https://example.com/v"}, "living] play movie.mkv https://example.com/v"},
 		{[]string{"cast", "--transcode", "movie.mkv"}, "living] play --transcode movie.mkv"},
 		{[]string{"cast", "./pause"}, "living] play ./pause"},
-		{[]string{"cast", "watch"}, "living] play watch"},
+		{[]string{"cast", "./watch"}, "living] play ./watch"},
 		{[]string{"-t", "box", "cast", "pause"}, "box] pause"},
 		{[]string{"-t", "box", "tv", "cast", "next"}, "box] next"},
 		{[]string{"-t", "box", "tv", "cast", "movie.mkv"}, "box] play movie.mkv"},

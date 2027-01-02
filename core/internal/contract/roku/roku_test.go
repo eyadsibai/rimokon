@@ -193,6 +193,25 @@ func TestVolumeOnlyStepsAndUnmute(t *testing.T) {
 	h.keys()
 }
 
+// A Roku never says its volume, so an app opens without its startup volume: no volume key is sent, and a line says so
+// (#789). A startup volume above the limit of right now still keeps the app closed.
+func TestAnAppWithoutItsStartupVolume(t *testing.T) {
+	h := newTV(t)
+	config := fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'roku'\nhost = '%s'\napi_port = %d\n[volume_limits]\ntimezone = 'UTC'\n[volume_limits.tv.living]\napp_startup = {12 = 20}\n", h.sim.Host(), h.sim.Port())
+	h.ConfigTOML(config)
+	before := h.sim.State().Volume
+	h.Run("rimokon", "app", "netflix").Want(0, "launched Netflix\n", "rimokon: warning: opened Netflix, but couldn't set its startup volume (20): the TV doesn't take a volume as a number\n")
+	if s := h.sim.State(); s.App != "12" || s.Volume != before {
+		t.Errorf("it shows %q at %d", s.App, s.Volume)
+	}
+	h.ConfigTOML(config + "quiet_hours = [{from = '00:00', to = '12:00', max = 15}, {from = '12:00', to = '00:00', max = 15}]\n")
+	h.Run("rimokon", "app", "netflix").Want(1, "", "rimokon: volume limit is 15 right now\n")
+	if n := len(h.sim.State().Launches); n != 1 {
+		t.Errorf("opened %d times", n)
+	}
+	h.keys()
+}
+
 func TestInputsTVVersusStick(t *testing.T) {
 	h := newTV(t)
 	h.Run("rimokon", "input", "2").WantMatch(0, `switched to HDMI_2 \(HDMI 2\)\n`, "")

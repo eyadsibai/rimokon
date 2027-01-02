@@ -25,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // sandbox gives the test a scratch home, and none of the user's TV settings, so nothing
@@ -35,24 +36,25 @@ func sandbox(t *testing.T, config string) string {
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": filepath.Join(home, "config"),
 		"XDG_STATE_HOME": filepath.Join(home, "state"), "XDG_RUNTIME_DIR": filepath.Join(home, "run"),
 		"XDG_DATA_HOME": filepath.Join(home, "share"), "XDG_CACHE_HOME": filepath.Join(home, "cache"),
-		"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "CAST_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "",
+		"BEAM_TV": "", "LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ANDROIDTV_HOST": "", "CAST_HOST": "", "BEAM_SPEAKER": "",
 		"BEAM_NO_DISCOVERY": "1"} {
 		t.Setenv(k, v)
 	}
-	dir := filepath.Join(home, "config", "beam")
+	dir := filepath.Join(home, "config", "rimokon")
 	if err := os.MkdirAll(filepath.Join(dir, "scenes"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	t.Cleanup(func() { route.Saved(nil) }) // the next test has other devices at these addresses
 	return home
 }
 
 func TestOptions(t *testing.T) {
 	sandbox(t, "")
 	t.Setenv("BEAM_TV", "env")
-	t.Setenv("BEAM_SONOS", "son")
+	t.Setenv("BEAM_SPEAKER", "son")
 	for _, c := range []struct {
 		args        []string
 		rest        []string
@@ -62,8 +64,8 @@ func TestOptions(t *testing.T) {
 		{[]string{"vol"}, []string{"vol"}, "env", "son", true},
 		{[]string{"-t", "a", "--tv", "b", "vol", "-t", "x"}, []string{"vol", "-t", "x"}, "b", "son", true},
 		{[]string{"--tv=c", "-s", "d", "mute"}, []string{"mute"}, "c", "d", true},
-		{[]string{"--speaker=e", "--sonos", "f"}, []string{}, "env", "f", true},
-		{[]string{"--sonos=g", "on"}, []string{"on"}, "env", "g", true},
+		{[]string{"--speaker=e", "--speaker", "f"}, []string{}, "env", "f", true},
+		{[]string{"--sonos=g", "on"}, []string{"--sonos=g", "on"}, "env", "son", true}, // no option any more: an unknown command
 		{[]string{"-t"}, nil, "env", "son", false},
 		{[]string{"on", "-s"}, []string{"on", "-s"}, "env", "son", true},
 	} {
@@ -72,11 +74,6 @@ func TestOptions(t *testing.T) {
 		if ok != c.ok || ok && !slices.Equal(rest, c.rest) || ok && (b.wantTV != c.tv || b.wantSp != c.speaker) {
 			t.Errorf("options(%q) = %q %v, tv %q speaker %q", c.args, rest, ok, b.wantTV, b.wantSp)
 		}
-	}
-	t.Setenv("BEAM_SONOS", "")
-	t.Setenv("BEAM_SPEAKER", "spk")
-	if b := (&beam{}); func() bool { b.options(nil); return b.wantSp != "spk" }() {
-		t.Error("BEAM_SPEAKER isn't read")
 	}
 }
 
@@ -198,7 +195,8 @@ func TestStandaloneDispatch(t *testing.T) {
 		out, errs string
 	}{
 		{[]string{"-t"}, 2, "", "rimokon: -t needs a TV name\n"},
-		{[]string{"--sonos"}, 2, "", "rimokon: --sonos needs a speaker name\n"},
+		{[]string{"--speaker"}, 2, "", "rimokon: --speaker needs a speaker name\n"},
+		{[]string{"--sonos", "arc", "vol", "20"}, 2, "", "rimokon: unknown command or scene '--sonos' (rimokon --help, rimokon scenes)\n"},
 		{[]string{"-t", "sam", "tv", "find"}, 2, "", "rimokon: unknown command 'find'; see: rimokon tv --help\n"},
 		{[]string{"-t", "kit", "tv", "cast", "pause"}, 0, "kit|pause|\n", ""},
 		{[]string{"-t", "box", "tv", "cast", "movie.mp4"}, 0, "box|play|movie.mp4\n", ""},
@@ -313,6 +311,20 @@ func TestTVCommandWithNoTV(t *testing.T) {
 	}
 }
 
+// What no LG TV can do isn't said of one that isn't there, unless LGTV_HOST names it.
+func TestNoTVThatCouldDoIt(t *testing.T) {
+	sandbox(t, "")
+	for _, words := range []string{"voice", "tv voice", "tv seek 5", "tv playing", "tv next"} {
+		if code, out, errs, _ := runBeam(t, strings.Fields(words)...); code != 1 || out != "" || errs != "rimokon: no TV is set up yet; run: rimokon setup\n" {
+			t.Errorf("%s: exit %d, %q %q", words, code, out, errs)
+		}
+	}
+	t.Setenv("LGTV_HOST", "127.0.0.9")
+	if code, out, errs, _ := runBeam(t, "voice"); code != 2 || out != "" || errs != "rimokon: the TV (lg) can't listen to what you say\n" {
+		t.Errorf("LGTV_HOST: exit %d, %q %q", code, out, errs)
+	}
+}
+
 func TestJQ(t *testing.T) {
 	o := py.NewObject().Set("a", "x\u0001\u007f\"\\\n\té/").Set("b", []any{}).Set("c", py.NewObject()).
 		Set("d", []any{py.Number("12"), true, nil}).Set("e", py.NewObject().Set("f", false))
@@ -335,7 +347,7 @@ func TestStatusHelpers(t *testing.T) {
 // A command gets its line in the log, preserving the existing component and redaction.
 func TestMainLogsTheCommand(t *testing.T) {
 	home := sandbox(t, "[tv.living]\nmac = 'aa:bb:cc:dd:ee:ff'\nkind = 'lg'\nhost = '127.0.0.1'\n")
-	log := filepath.Join(home, "state", "rimokon", "beam.log")
+	log := filepath.Join(home, "state", "rimokon", "rimokon.log")
 	stderr := os.Stderr
 	devnull, _ := os.Open(os.DevNull)
 	os.Stderr = devnull
@@ -346,7 +358,7 @@ func TestMainLogsTheCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := string(b)
-	if !regexp.MustCompile(`^\S+ beam-core (INFO|ERROR) \[\d+\] vol: exit `+regexp.QuoteMeta(strconv.Itoa(code))+` in \d+\.\d\ds`).MatchString(line) ||
+	if !regexp.MustCompile(`^\S+ rimokon (INFO|ERROR) \[\d+\] vol: exit `+regexp.QuoteMeta(strconv.Itoa(code))+` in \d+\.\d\ds`).MatchString(line) ||
 		strings.Contains(line, "SECRET") || strings.Count(line, "\n") != 1 {
 		t.Errorf("log: %q", line)
 	}
@@ -361,8 +373,8 @@ func TestBrokenInstallLogsTheVerbOnly(t *testing.T) {
 	os.Stderr = devnull
 	code := Main([]string{"cast", "/home/me/secret film.mkv"})
 	os.Stderr = stderr
-	b, _ := os.ReadFile(filepath.Join(home, "state", "rimokon", "beam.log"))
-	if code != 127 || strings.Contains(string(b), "secret") || !strings.Contains(string(b), "] cast: exit 127") {
+	b, _ := os.ReadFile(filepath.Join(home, "state", "rimokon", "rimokon.log"))
+	if code != 126 || strings.Contains(string(b), "secret") || !strings.Contains(string(b), "] cast: exit 126") {
 		t.Errorf("exit %d, log %q", code, b)
 	}
 }

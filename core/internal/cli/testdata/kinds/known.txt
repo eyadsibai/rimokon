@@ -244,6 +244,19 @@ explain gridtype hello
   unknown:
     exit 1, gridtype gridtype
     the selected TV has an unknown kind
+explain voice
+  lg samsung roku chromecast dlna cec:
+    exit 2, voice voice
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
+  androidtv:
+    exit 0, voice voice
+    tv, box, <kind>, default, configured, unknown
+    command capability depends on the selected TV and its runtime state
+    no pairing key for box is saved on this computer; if it isn't paired yet, run: rimokon -t box pair
+  unknown:
+    exit 1, voice voice
+    the selected TV has an unknown kind
 explain shot
   lg androidtv:
     exit 0, shot shot
@@ -786,6 +799,19 @@ explain tv gridtype hello
     exit 2, tv gridtype
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
+  unknown:
+    exit 1, tv tv
+    the selected TV has an unknown kind
+explain tv voice
+  lg samsung roku chromecast dlna cec:
+    exit 2, tv voice
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
+  androidtv:
+    exit 0, tv voice
+    tv, box, <kind>, default, configured, unknown
+    command capability depends on the selected TV and its runtime state
+    no pairing key for box is saved on this computer; if it isn't paired yet, run: rimokon -t box pair
   unknown:
     exit 1, tv tv
     the selected TV has an unknown kind
@@ -1465,7 +1491,7 @@ tv notify hello
 with no address: firewall
   samsung androidtv chromecast dlna:
     exit 1
-    rimokon: set the TV's host in <home>/config/beam/config.toml (or run: rimokon setup)
+    rimokon: set the TV's host in <home>/config/rimokon/config.toml (or run: rimokon setup)
     rimokon: can't tell the TV's address
   roku:
     exit 0
@@ -1475,7 +1501,7 @@ with no address: firewall
     box is controlled over HDMI-CEC, with no network, so there's nothing to let through.
   unknown:
     exit 1
-    rimokon: set the TV's host in <home>/config/beam/config.toml (or run: rimokon setup)
+    rimokon: set the TV's host in <home>/config/rimokon/config.toml (or run: rimokon setup)
 tv cast a.mp4
   roku:
     exit 2

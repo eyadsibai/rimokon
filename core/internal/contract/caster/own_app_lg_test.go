@@ -1,19 +1,10 @@
-//go:build linux
+//go:build linux || darwin
 
 package caster
 
 import (
-	"crypto/ecdsa"
-	"crypto/elliptic"
-	"crypto/rand"
-	"crypto/tls"
-	"crypto/x509"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
-	"io"
-	"math/big"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -29,9 +20,9 @@ import (
 
 // An LG's YouTube app says what it plays, and takes a jump, over YouTube's own service (the lounge): the TV names its
 // screen there, and a phone or Rimokon links to that screen. lounge stands in for the service, with the app that's on each
-// screen. Rimokon gets to it as to YouTube: through the home's web proxy, and over TLS, for which the home trusts its
-// certificate (Linux alone goes by SSL_CERT_FILE). What it says and takes is what Rimokon's own remote has been used with
-// (drivers/lg/youtube.go); how a real TV's app puts the end of a video isn't on record, so here it just plays nothing.
+// screen: its clock runs, and it takes a jump, which the simulated LG's own doesn't. What it says and takes is what
+// Rimokon's own remote has been used with (drivers/lg/youtube.go). How a real TV's app puts the end of a video isn't on
+// record, so here it just plays nothing.
 type lounge struct {
 	mu      sync.Mutex
 	screens map[string]*loungeScreen
@@ -142,46 +133,13 @@ func (l *lounge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.told = append(s.told, command)
 }
 
-// youtube puts the lounge where this home looks for YouTube.
+// youtube puts the lounge where this home's Rimokon looks for YouTube's.
 func (f *fixture) youtube() *lounge {
 	f.t.Helper()
-	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	must(f.t, err)
-	about := &x509.Certificate{SerialNumber: big.NewInt(1), DNSNames: []string{"www.youtube.com"}, IsCA: true, BasicConstraintsValid: true,
-		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour)}
-	cert, err := x509.CreateCertificate(rand.Reader, about, about, key.Public(), key)
-	must(f.t, err)
 	l := &lounge{screens: map[string]*loungeScreen{}}
-	site := httptest.NewUnstartedServer(l)
-	site.TLS = &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{cert}, PrivateKey: key}}}
-	site.StartTLS()
-	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodConnect || r.Host != "www.youtube.com:443" {
-			http.Error(w, "nobody is there", http.StatusBadGateway)
-			return
-		}
-		there, err := net.Dial("tcp", site.Listener.Addr().String())
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadGateway)
-			return
-		}
-		here, _, err := w.(http.Hijacker).Hijack()
-		if err != nil {
-			there.Close()
-			return
-		}
-		io.WriteString(here, "HTTP/1.1 200 OK\r\n\r\n")
-		go func() { io.Copy(there, here); there.Close() }()
-		go func() { io.Copy(here, there); here.Close() }()
-	}))
-	f.t.Cleanup(func() {
-		for _, s := range []*httptest.Server{proxy, site} {
-			s.CloseClientConnections()
-			s.Close()
-		}
-	})
-	f.File("youtube.pem", string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert})), 0o600)
-	f.Home = f.With("HTTPS_PROXY="+proxy.URL, "https_proxy="+proxy.URL, "SSL_CERT_FILE="+f.Path("youtube.pem"))
+	site := httptest.NewServer(l)
+	f.t.Cleanup(func() { site.CloseClientConnections(); site.Close() })
+	f.Home = f.With("RIMOKON_TEST_LOUNGE_URL=" + site.URL)
 	return l
 }
 
@@ -209,7 +167,7 @@ func TestBroadcastInAnLGsOwnApp(t *testing.T) {
 		t.Skip(contract.TwoSimulators)
 	}
 	f := newFixture(t, "living")
-	f.realProgram()
+	f.runsItself()
 	tube := f.youtube()
 	den, line := f.lgTV("den")
 	f.ConfigTOML("default = 'living'\n" + table("living", "dlna", f.tv.Host()) + line)
@@ -262,7 +220,7 @@ func TestBroadcastInAnLGsOwnApp(t *testing.T) {
 // A broadcast that only such a TV plays ends by itself once the TV is off.
 func TestBroadcastEndsWhenItsOnlyLGIsTurnedOff(t *testing.T) {
 	f := bareFixture(t)
-	f.realProgram()
+	f.runsItself()
 	f.youtube()
 	den, line := f.lgTV("den")
 	f.ConfigTOML("default = 'den'\n" + line)

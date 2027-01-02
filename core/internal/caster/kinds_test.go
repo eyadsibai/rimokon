@@ -40,7 +40,7 @@ func TestHowEachKindTakesACast(t *testing.T) {
 				t.Setenv(name, value)
 			}
 			for _, field := range []string{"", "yes"} {
-				h.write("config/beam/config.toml", fmt.Sprintf("[tv.living]\nkind = '%s'\nhost = '192.0.2.7'\ncast = '%s'\n", c.kind, field), 0o600)
+				h.write("config/rimokon/config.toml", fmt.Sprintf("[tv.living]\nkind = '%s'\nhost = '192.0.2.7'\ncast = '%s'\n", c.kind, field), 0o600)
 				var said strings.Builder
 				cmd := &command{stderr: &said}
 				want := c.via
@@ -122,7 +122,7 @@ func whenSilent(t *testing.T, kind, via string) string {
 		return true
 	}
 	k.finder.settle = 0
-	got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: via}, func(string) {})
+	got, err := k.finder.find(t.Context(), tv{name: "living", host: host, via: via}, false, func(string) {})
 	switch {
 	case !woken && asked == 1 && err != nil:
 		return "asked once"

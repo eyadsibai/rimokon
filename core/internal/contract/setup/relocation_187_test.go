@@ -40,7 +40,8 @@ func TestRelocation187FollowsTheSavedLG(t *testing.T) {
 			h := newHome(t)
 			before := "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '" + old + "'\nmac = '" + lg.DefaultMAC + "'\n"
 			h.write(before)
-			devices := []contract.Device{tv("lg", lgIP)}
+			// Only the name leads to it: the answer to the search, which may be quicker, comes too late
+			devices := []contract.Device{tv("lg", lgIP, "late=1m")}
 			if tc.occupied {
 				devices = append(devices, tv("lg", old, "deny"))
 			}
@@ -151,7 +152,7 @@ func TestRelocation187AnActivityFollowsTheLG(t *testing.T) {
 	h.File("config/beam/scenes/movie", "vol 28\n", 0o644)
 	h.Stub("ip", `[ "$3" != `+lgIP+` ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 	h.Stub("avahi-resolve", `printf '%s\t`+lgIP+`\n' "$3"`)
-	h.Stub("evening", `conf="$HOME/`+config+`"
+	h.Stub("evening", `conf='`+h.Path(config)+`'
 "$1" -t den vol 12 || exit 10
 cp "$HOME/old.toml" "$conf"
 "$1" -t =den activity movie || exit 11
@@ -181,7 +182,7 @@ func TestAnActivityLearnsTheTVsMAC(t *testing.T) {
 	h.File("config/beam/scenes/movie", "vol 28\napp netflix\n", 0o644)
 	h.Stub("ip", `[ ! -f "$HOME/known" ] || echo "$3 dev lan0 lladdr `+lg.DefaultMAC+` REACHABLE"`)
 	h.Stub("arp", "exit 1")
-	h.Stub("evening", `conf="$HOME/`+config+`"
+	h.Stub("evening", `conf='`+h.Path(config)+`'
 "$1" -t den vol 12 || exit 10
 "$1" -t =den activity movie || exit 11
 grep -q mac "$conf" && exit 12

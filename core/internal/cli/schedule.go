@@ -25,9 +25,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/schedule"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
 )
 
@@ -294,18 +296,28 @@ func sameScheduleAction(was, now schedule.Action) bool {
 	return was.Target.Same(now.Target) && was.Command == now.Command && was.Level == now.Level && was.App == now.App && was.Text == now.Text
 }
 
-func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) (schedule.Action, error) {
+// exactDevice is the saved device of this very name, if it can be used at its saved address.
+func exactDevice(s *config.Dict, sel schedule.Selection) (*config.Dict, error) {
 	d := scheduleDevice(s, sel)
 	if d == nil || d.Value("name") != sel.Name {
-		return schedule.Action{}, errors.New("choose an exact saved TV or speaker with -t =NAME or -s =NAME")
+		return nil, errors.New("choose an exact saved TV or speaker with -t =NAME or -s =NAME")
 	}
 	kind, host := d.Value("kind"), d.Value("host")
 	if host == "" || strings.ContainsFunc(host, unicode.IsControl) || device.About(kind).NoNetwork && host == "auto" {
-		return schedule.Action{}, errors.New("the scheduled device needs a saved address or explicit CEC adapter")
+		return nil, errors.New("the scheduled device needs a saved address or explicit CEC adapter")
 	}
 	if sel.Type == "tv" && !device.Has(kind) || sel.Type == "speaker" && !device.HasSpeaker(kind) {
-		return schedule.Action{}, errors.New("the scheduled device has an unsupported kind")
+		return nil, errors.New("the scheduled device has an unsupported kind")
 	}
+	return d, nil
+}
+
+func bindScheduleAction(s *config.Dict, sel schedule.Selection, words []string) (schedule.Action, error) {
+	d, err := exactDevice(s, sel)
+	if err != nil {
+		return schedule.Action{}, err
+	}
+	kind := d.Value("kind")
 	if sel.Type == "tv" && len(words) > 0 && words[0] == "tv" {
 		words = words[1:]
 	}
@@ -585,11 +597,20 @@ func currentSchedule(s *config.Dict, plan schedule.Plan) (schedule.Plan, error) 
 	return schedule.Plan{Actions: []schedule.Action{fresh}}, nil
 }
 
+// ownDiscovery is BEAM_NO_DISCOVERY as the person has it for every command: in the environment (own), or else in the
+// settings (exportEnvironment). It holds back a wake packet too.
+func ownDiscovery(own string, s *config.Dict) string {
+	if saved := s.Value("BEAM_NO_DISCOVERY"); saved != "" && (own == "" || own == "0") {
+		return saved
+	}
+	return own
+}
+
 // onlyScheduledEnv pins the host override to the saved address, so a driver
-// never discovers or follows a process/global address override. Keep secrets
-// in their usual pairing files. This runs only in a dedicated worker process.
-func onlyScheduledEnv(d *config.Dict, typ string) (func(), error) {
-	values := map[string]string{"BEAM_NO_DISCOVERY": "1", "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
+// never follows a process/global address override. Keep secrets in their usual
+// pairing files. This runs only in a process that does one thing at a time.
+func onlyScheduledEnv(s, d *config.Dict, typ string) (func(), error) {
+	values := map[string]string{"BEAM_NO_DISCOVERY": ownDiscovery(os.Getenv("BEAM_NO_DISCOVERY"), s), "BEAM_TV": "", "BEAM_TV_KIND": "", "BEAM_TV_HOST": "", "BEAM_SPEAKER": "", "BEAM_SONOS_PORT": "", "LGTV_DEBUG": "0", "BEAM_DEBUG": "0", "BEAM_LOG_DEBUG": "0"}
 	for _, key := range config.AddressVariables() {
 		values[key] = ""
 	}
@@ -628,11 +649,14 @@ func onlyScheduledEnv(d *config.Dict, typ string) (func(), error) {
 	return restore, nil
 }
 
+// runAction does one action of a plan on its device d, by the settings s.
+type runAction func(ctx context.Context, s, d *config.Dict, a schedule.Action) error
+
 func runSchedulePlan(ctx context.Context, plan schedule.Plan) error {
 	return runSchedulePlanWithClock(ctx, plan, time.Now, runScheduleAction)
 }
 
-func runSchedulePlanWithClock(ctx context.Context, plan schedule.Plan, now func() time.Time, run func(context.Context, *config.Dict, schedule.Action) error) error {
+func runSchedulePlanWithClock(ctx context.Context, plan schedule.Plan, now func() time.Time, run runAction) error {
 	// Drop the monotonic component: the wall clock includes time asleep.
 	deadline := now().Round(0).Add(2 * time.Minute)
 	s, err := config.Settings()
@@ -649,7 +673,7 @@ func runSchedulePlanWithClock(ctx context.Context, plan schedule.Plan, now func(
 
 // applyReviewed runs only a plan already matched against its approval.
 // Its caller supplies the pinned settings and the allowed device actions.
-func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, deadline time.Time, now func() time.Time, run func(context.Context, *config.Dict, schedule.Action) error) error {
+func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, deadline time.Time, now func() time.Time, run runAction) error {
 	for _, a := range plan.Actions {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -666,9 +690,15 @@ func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, dead
 		if off {
 			cancellation, captureErr = sleeptimer.CaptureCancellation(a.Target.Name, sleeptimer.TVOf(d))
 		}
-		if err := run(ctx, d, a); errors.Is(err, schedule.ErrTVOff) {
+		var stop gotSignal
+		switch err := run(ctx, s, d, a); {
+		case errors.Is(err, schedule.ErrTVOff):
 			return schedule.ErrTVOff
-		} else if err != nil {
+		case errors.Is(err, schedule.ErrDiscoveryOff):
+			return schedule.ErrDiscoveryOff
+		case errors.As(err, &stop): // whoever ran it ends by it too
+			return stop
+		case err != nil:
 			return errors.New("scheduled action failed")
 		}
 		if off && (captureErr != nil || cancellation.Cancel(ctx) != nil) {
@@ -678,12 +708,13 @@ func applyReviewed(ctx context.Context, s *config.Dict, plan schedule.Plan, dead
 	return nil
 }
 
-func runScheduleAction(ctx context.Context, d *config.Dict, a schedule.Action) error {
-	restore, err := onlyScheduledEnv(d, a.Target.Type)
+func runScheduleAction(ctx context.Context, s, d *config.Dict, a schedule.Action) error {
+	restore, err := onlyScheduledEnv(s, d, a.Target.Type)
 	if err != nil {
 		return err
 	}
 	defer restore()
+	defer discover.NobodyThere()()
 	return runBoundAction(ctx, d, a)
 }
 
@@ -728,8 +759,12 @@ func runBoundAction(ctx context.Context, d *config.Dict, a schedule.Action) erro
 		return err
 	}
 	if a.Command == "on" {
+		ctx = wol.Asked(ctx)
 		if w, ok := drv.(device.Waker); ok {
 			_, err := w.Wake(ctx)
+			if errors.Is(err, wol.ErrSuppressed) {
+				return schedule.ErrDiscoveryOff
+			}
 			return err
 		}
 	}

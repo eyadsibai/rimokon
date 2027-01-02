@@ -21,6 +21,7 @@ const (
 	KeyPower      KeyCode = 26
 	KeyVolumeUp   KeyCode = 24
 	KeyVolumeDown KeyCode = 25
+	KeySearch     KeyCode = 84
 	KeyVolumeMute KeyCode = 164
 )
 

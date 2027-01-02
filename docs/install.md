@@ -1,6 +1,6 @@
 # Installing Rimokon
 
-The quick way is in the [README](../README.md#install). This page has the details: what Rimokon needs, tab completion, and [moving from Beam](#coming-from-beam).
+The quick way is in the [README](../README.md#install). This page has the details: what Rimokon needs, tab completion, and [coming from version 0.13 or older](#coming-from-013-or-older).
 
 After installing, try [`rimokon demo`](using-beam.md#try-it-without-a-tv) before setup. It starts a simulated TV and speaker on your computer. The bundled clip plays offline with no extra tools. The optional tools below are for your own devices and media.
 
@@ -24,14 +24,14 @@ Only the bar widget needs Omarchy. Pick the parts that match your setup:
 | …plus [Quickshell](https://quickshell.org) ([how to get it](#ubuntu-debian-fedora) on Ubuntu, Debian and Fedora) | The remote and caster windows (`rimokon remote --window`, `rimokon cast --window`). A remote app that doesn't need Quickshell is planned ([#162](https://github.com/eyadsibai/rimokon/issues/162)) |
 | An optional Nerd Font on standalone Linux (for example `ttf-jetbrains-mono-nerd` on Arch) | Icon glyphs in the remote and caster windows; Omarchy already includes a suitable font |
 | …plus Omarchy (4.6 or newer) | The `eyad.rimokon` bar widget, which opens those windows, and the TV submenu |
-| A Mac instead (macOS 13 or newer) | The remote, casting (with hardware encoding), scenes, and the [menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app). Not the wireless screen or media keys |
+| Instead of Linux: a Mac with an M1 or newer, and macOS 13 or newer | The remote, casting (with hardware encoding), scenes, and the [menu-bar app](omarchy-and-mac.md#on-a-mac-the-menu-bar-app). Not the wireless screen or media keys |
 
 Packages:
 
 - **Required:** the standalone Go executable and FFmpeg for casting. Rimokon itself requires neither a Python interpreter nor jq.
 - **Optional web extraction:** `yt-dlp` for casting web links and listing YouTube search results. `rimokon youtube search --on-tv` searches directly in the LG TV’s YouTube app.
 - **Building from source:** [Go](https://go.dev/dl/) 1.24 or newer. `install.sh` uses it to build the Go executable `rimokon`; without Go, `install.sh` stops and installs nothing. The packages (Homebrew, the AUR, Nix) build or bring it for you
-- **Optional:** `avahi` (finds an LG TV by itself; macOS does this with Bonjour), `sunshine` and Moonlight (for `rimokon screen`), `ufw` (only if you run a firewall; see `rimokon firewall`), `libcec` (`cec-client`, for [a TV over HDMI-CEC](#a-tv-over-hdmi-cec), Linux only), `adb` (an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb), from Android's platform-tools: `sudo pacman -S android-tools` on Arch, `brew install android-platform-tools` on a Mac, `nix profile install nixpkgs#android-tools`, `sudo apt install adb` on Debian and Ubuntu). A Sonos, a Denon/Marantz (HEOS) or a Yamaha MusicCast speaker needs nothing extra: Rimokon speaks to it itself
+- **Optional:** `avahi` (looks up an LG TV that has no address in your settings; macOS does this with Bonjour), `sunshine` and Moonlight (for `rimokon screen`), `ufw` (only if you run a firewall; see `rimokon firewall`), `libcec` (`cec-client`, for [a TV over HDMI-CEC](#a-tv-over-hdmi-cec), Linux only), `adb` (an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb), from Android's platform-tools: `sudo pacman -S android-tools` on Arch, `brew install android-platform-tools` on a Mac, `nix profile install nixpkgs#android-tools`, `sudo apt install adb` on Debian and Ubuntu), `pw-record` or `arecord` ([talking to an Android TV](using-beam.md#talking-to-an-android-tv), Linux only: PipeWire has the first and `alsa-utils` the second). A Sonos, a Denon/Marantz (HEOS) or a Yamaha MusicCast speaker needs nothing extra: Rimokon speaks to it itself
 
 Rimokon and `rimokon doctor` suggest how to install a missing tool on your system. If Rimokon can't identify your distribution, it shows the commands it knows for that tool.
 
@@ -53,7 +53,9 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `avahi-resolve` | optional: finding an LG TV as `LGwebOSTV.local` | `avahi` | Bonjour, built in | — |
 | `cec-client` | optional: [a TV over HDMI-CEC](#a-tv-over-hdmi-cec) (Linux) | `libcec` | — | — |
 | `adb` | optional: an Android TV's [network debugging](using-beam.md#android-tv-network-debugging-adb) (installed apps, what's playing) | `android-tools` | `android-platform-tools` | — |
+| `pw-record` or `arecord` | optional: [talking to an Android TV](using-beam.md#talking-to-an-android-tv) that listens (Linux) | `pipewire-audio` or `alsa-utils` | — | `alsa-utils` (optional) |
 | `sunshine`, `hyprctl`, `pactl` | optional: the TV as a wireless screen (Linux) | `sunshine`, `hyprland` | — | — |
+| `pactl` | optional: [pausing the TV during a call](using-beam.md#pause-the-tv-during-a-call) (Linux). It's in `pulseaudio-utils` on Debian, Ubuntu and Fedora | `libpulse` | — | — |
 | `ufw` | optional: `rimokon firewall` | `ufw` | — | — |
 | `mpv` | optional: `rimokon peek`, watching the TV's screen | `mpv` | `mpv` | — |
 | `ssh` | optional: `rimokon devmode fetch` reads LG Developer Mode's token, `rimokon devmode install moonlight` installs Moonlight | `openssh` | built in | — |
@@ -61,8 +63,6 @@ The Homebrew formula, the AUR package and the Nix flake bring Rimokon and FFmpeg
 | `sonos` (soco-cli) | optional: `rimokon sonos` commands beyond volume, relative volume, mute, playback, state, play, pause, stop and track (with [volume limits](configuration.md#volume-limits) for a Sonos, only those that read) | `soco-cli` | — | — |
 
 The AUR package lists the optional ones as optional dependencies; with Homebrew or Nix, install the ones you want alongside. FFmpeg remains a default dependency in Homebrew, AUR and Nix. Some distributions, including Arch, may bring Python through FFmpeg’s other dependencies.
-
-**Updating or rolling back on Omarchy:** When you upgrade from a release whose menu entries use jq, keep jq installed until each affected user has run `rimokon menu install` as their normal user. This writes the TV menu again and removes the jq requirement. If you roll back to an older release, reinstall jq (`sudo pacman -S --needed jq`) and run `rimokon menu install` with that release as your normal user to restore its predicates.
 
 On Arch / Omarchy:
 
@@ -125,14 +125,16 @@ The `.rpm` isn't signed. If Fedora refuses it for that ([its signature policy](h
 
 **Did you install from source before?** Take that out first:
 
-1. If a sleep timer is set, let it end, or cancel it with `beam tv off --cancel` and set it again afterwards. It runs the old program, so without it the TV wouldn't turn off.
+1. If a sleep timer is set, let it end, or cancel it with `rimokon tv off --cancel` and set it again afterwards. It runs the old program, so without it the TV wouldn't turn off.
 2. Run `./install.sh --uninstall` in your old checkout. It removes the links and menu entries, and keeps your settings, keys and state.
-3. If you copied our services into `~/.config/systemd/user/` yourself, turn off the ones you used: `systemctl --user disable --now beam-mpris.service` (or `rimokon-mpris.service`) for the media keys, `systemctl --user disable --now lgtv-devmode-renew.timer` for LG's Developer Mode.
-4. Save any changes you made to those copies, then remove them, or they'd be used instead of the package's: `rm -f ~/.config/systemd/user/{beam-mpris,rimokon-mpris}.service ~/.config/systemd/user/lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload`.
-5. Install the package. `command -v rimokon` and `command -v beam` should both answer with `/usr/bin`. If they say `~/.local/bin`, an old link is still there.
-6. Turn on the services you used again: `systemctl --user enable --now rimokon-mpris.service`, and for LG's Developer Mode `systemctl --user enable --now lgtv-devmode-renew.timer`.
+3. If you copied our services into `~/.config/systemd/user/` yourself, turn off the ones you used: `systemctl --user disable --now rimokon-mpris.service` for the media keys, `systemctl --user disable --now rimokon-devmode-renew.timer` for LG's Developer Mode.
+4. Save any changes you made to those copies, then remove them, or they'd be used instead of the package's: `rm -f ~/.config/systemd/user/rimokon-mpris.service ~/.config/systemd/user/rimokon-devmode-renew.{service,timer} && systemctl --user daemon-reload`.
+5. Install the package. `command -v rimokon` should answer with `/usr/bin/rimokon`. If it says `~/.local/bin/rimokon`, an old link is still there.
+6. Turn on the services you used again: `systemctl --user enable --now rimokon-mpris.service`, and for LG's Developer Mode `systemctl --user enable --now rimokon-devmode-renew.timer`.
 
-**What's in them:** the program, tab completion, the agent skill and two user services, which are off until you turn them on: the media keys (`systemctl --user enable --now rimokon-mpris.service`) and the renewal of LG's Developer Mode (`systemctl --user enable --now lgtv-devmode-renew.timer`).
+Was it v0.13.0 or older? Its commands and services may have the old names: [Coming from 0.13 or older](#coming-from-013-or-older).
+
+**What's in them:** the program, tab completion, the agent skill and two user services, which are off until you turn them on: the media keys (`systemctl --user enable --now rimokon-mpris.service`) and the renewal of LG's Developer Mode (`systemctl --user enable --now rimokon-devmode-renew.timer`).
 
 **The remote and caster windows** (`rimokon remote --window` and `rimokon cast --window`) are in the packages since v0.14.0. They need [Quickshell](https://quickshell.org) and a font for their icons, which you install yourself:
 
@@ -193,9 +195,9 @@ sudo dnf swap ffmpeg-free ffmpeg --allowerasing
 
 Either way:
 
-- **From source, `~/.local/bin` on your `PATH`.** `install.sh` links the commands there. Fedora's, Ubuntu's and Debian's default shell setup add it once the folder exists, so open a new terminal after the first install.
+- **From source, `~/.local/bin` on your `PATH`.** `install.sh` links the command there. Fedora's, Ubuntu's and Debian's default shell setup add it once the folder exists, so open a new terminal after the first install.
 - **Optional web extraction and listed YouTube search.** Install a current [yt-dlp](https://github.com/yt-dlp/yt-dlp#installation) if you want these features. Arch and Homebrew offer `yt-dlp` separately. For a YouTube link processed by yt-dlp, it also needs a JavaScript runtime: [Deno](https://docs.deno.com/runtime/getting_started/installation/) (`curl -fsSL https://deno.land/install.sh | sh`). Without it, a YouTube link may cast in a lower quality or not at all; other sites and your own files don't need it.
-- **Without Omarchy, `install.sh`** links the commands and their tab completion for bash, zsh and fish. It also copies the Omarchy bar plugin into `~/.config/omarchy/plugins`, which nothing reads unless you run Omarchy, and leaves out the Omarchy menu and the bar restart when Omarchy isn't there. Nothing it installs needs Hyprland; only `rimokon screen` (`tv-screen`) does, with Sunshine.
+- **Without Omarchy, `install.sh`** links the command and its tab completion for bash, zsh and fish. It also copies the Omarchy bar plugin into `~/.config/omarchy/plugins`, which nothing reads unless you run Omarchy, and leaves out the Omarchy menu and the bar restart when Omarchy isn't there. Nothing it installs needs Hyprland; only `rimokon screen` does, with Sunshine.
 - **Optional extras** from the [table above](#what-each-program-is-for): on Ubuntu and Debian, `sudo apt install avahi-utils adb cec-utils mpv qrencode`; on Fedora, `sudo dnf install avahi-tools android-tools libcec mpv qrencode`.
 
 ## A TV over HDMI-CEC
@@ -220,7 +222,7 @@ This is new and hasn't been tried on real hardware yet. [Tell us how it went](ht
 
 To update: `git pull && ./install.sh`. This rebuilds the Go executable, refreshes the plugin and updates the checkout links. The caster's background service restarts on its own after an update once it is no longer playing.
 
-- First it builds the program into the checkout's `.local/bin`, with links `rimokon`, `cast`, `dlna` and `tv-screen`. Without Go 1.24 or newer, or if the build fails, the installer stops before installing anything. Links you made to the checkout's `.local/bin/beam` continue to work after rebuilding. A checkout managed by home-manager can use `./install.sh --build-only` after pulling, before using the new binary.
+- First it builds the program into the checkout's `.local/bin`, as `rimokon`. Without Go 1.24 or newer, or if the build fails, the installer stops before installing anything. A checkout managed by home-manager can use `./install.sh --build-only` after pulling, before using the new binary.
 - It **never overwrites** a file that isn't already its own: it skips it and tells you. `./install.sh --force` replaces such files, keeping the old one as `<file>.bak`.
 - Running it again removes files that were deleted from the repo. Use `rimokon` in your own scripts and links.
 - `./install.sh --dev` links the plugin's files instead of copying them, so your edits show up on the bar as you save (for working on the plugin).
@@ -255,7 +257,7 @@ Your settings and pairings stay, so a later install finds them again.
 Every command completes its subcommands, remote keys, and your TV, speaker and scene names on Tab (`rimokon -t <Tab>`, `rimokon tv key <Tab>`), in bash, zsh and fish. `rimokon tv <Tab>` offers the commands of the TV it would talk to. `rimokon help <Tab>` offers every command topic, plus `all` and `config`.
 
 - **fish** finds the files by itself (Homebrew, the AUR package, or `install.sh`).
-- **bash** needs the `bash-completion` package, which most Linux distributions have on. On a Mac, `brew install bash-completion@2` and add the line Homebrew prints to `~/.bash_profile`. Without it, load the file from `~/.bashrc`: `source ~/.local/share/bash-completion/completions/beam` (or `$(brew --prefix)/etc/bash_completion.d/beam` for a Homebrew install).
+- **bash** needs the `bash-completion` package, which most Linux distributions have on. On a Mac, `brew install bash-completion@2` and add the line Homebrew prints to `~/.bash_profile`. Without it, load the file from `~/.bashrc`: `source ~/.local/share/bash-completion/completions/rimokon` (or `$(brew --prefix)/etc/bash_completion.d/rimokon` for a Homebrew install).
 - **zsh** loads completions through `compinit`. Homebrew's and the AUR package's files are found once it runs. After `install.sh`, add their folder first; in `~/.zshrc`:
 
   ```sh
@@ -265,46 +267,64 @@ Every command completes its subcommands, remote keys, and your TV, speaker and s
 
   (If your `~/.zshrc` already runs `compinit`, as Oh My Zsh does, put the `fpath` line before it.)
 
-## Coming from Beam
+## Coming from 0.13 or older
 
-Beam is now called Rimokon. It's the same program: your TVs stay paired, and your settings and scenes keep working. The `beam` command still works too, and reminds you of the new name. Update it the way you installed it:
+Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. From v0.14.0 on there's one command, `rimokon`, and only the new names work. It's the same program, and no TV needs pairing again.
 
-- **The AUR:** update as you always do. The `beam-tv-bin` and `beam-tv` packages go on getting every release, now with the `rimokon` command too. To move to the new name whenever you like: `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove the old package: just pressing Enter means no.
-- **Homebrew:**
+1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) A timer that's still waiting during the update won't turn the TV off any more: set it again afterwards. If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
+2. **Install the new version in place of the old one,** the way you installed it:
+   - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
+   - **Homebrew, on a Mac with an Intel processor:** the menu-bar app needs an M1 or newer now, and v0.13.0's doesn't work with the new command. If you have it, take it out before the steps below: `brew uninstall --cask beam` (or `rimokon`, if it's called that).
+   - **Homebrew:** this also turns `beam-tv`, and the menu-bar app `beam`, into `rimokon`.
 
-  ```sh
-  brew update
-  brew trust eyadsibai/tap
-  brew upgrade
-  ```
+     <!-- brew -->
+     ```sh
+     brew trust eyadsibai/tap
+     brew update
+     brew migrate --cask eyadsibai/tap/beam
+     brew upgrade
+     ```
 
-  Newer versions of Homebrew skip packages from a tap you haven't trusted, and don't tell you: without the second line you may stay on v0.12.0. You need it only once. It lets Homebrew use the package files from Rimokon's tap. From v0.14.0 on, `rimokon doctor` says so when the tap isn't trusted. The `beam-tv` formula and the `beam` cask go on getting updates. To move to the new names, with your settings and TVs as they are:
+     The first line lets Homebrew use the package files from Rimokon's tap. You need it only once. Without it, newer versions of Homebrew skip Rimokon and don't tell you. The third line is for the menu-bar app, and does nothing if you don't have it as `beam`.
 
-  ```sh
-  brew uninstall --formula --force beam-tv
-  brew install --formula eyadsibai/tap/rimokon
-  ```
+   - **The `.deb` or `.rpm`:** [install the new one](#ubuntu-debian-fedora) over it.
+   - **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. If you have `rimokon` there already: `nix profile upgrade rimokon`. In your own flake, change the input's address to that one, and the package `beam-tv` to `rimokon`.
+   - **`install.sh`:** in your checkout, run `./install.sh --uninstall` before anything else, so that no old link stays. Then `git remote set-url origin https://github.com/eyadsibai/rimokon.git`, `git pull` and `./install.sh`.
+3. **Run `rimokon settings move`.** The folders with your settings and pairing keys, the state and the cache get their new name: `~/.config/beam`, `~/.local/state/beam` and `~/.cache/beam` become `rimokon` in the same places. Nothing is overwritten. If it was interrupted, run it again. A folder that your dotfiles manage (home-manager, stow) isn't moved: the command says what to change there instead. While there's only the old folder, other commands stop and tell you to do this.
+4. **Run `rimokon doctor`.** It checks your setup. It also tells you if a systemd unit of your own, or Omarchy's menu, still runs an old command.
 
-  With the menu-bar app, run these four instead:
+**In what you wrote yourself,** such as scripts, key bindings, shortcuts and the `[environment]` table of `config.toml`, change the names. While a variable is set by its old name, commands stop and say the new one.
 
-  ```sh
-  brew uninstall --cask beam
-  brew uninstall --formula --force beam-tv
-  brew install --formula eyadsibai/tap/rimokon
-  brew install --cask eyadsibai/tap/rimokon
-  ```
+| Before | Now |
+|---|---|
+| `beam ...` | `rimokon ...` |
+| `cast ...` | `rimokon cast ...` |
+| `tv-screen ...` | `rimokon screen ...` |
+| `dlna cast HOST FILE` | `rimokon cast --to NAME FILE`, with the TV's name from `rimokon tvs` |
+| `dlna seek HOST ...`, `dlna volume HOST N` | `rimokon cast seek ...`, `rimokon -t NAME vol N` |
+| `BEAM_TV` and every other `BEAM_...` variable | `RIMOKON_TV`, `RIMOKON_...` |
+| `BEAM_SONOS`, `RIMOKON_SONOS`, `--sonos NAME` | `RIMOKON_SPEAKER`, `--speaker NAME` or `-s NAME` |
+| `sonos` in what `rimokon status --json` and `rimokon tvs --json` say | `speaker` |
+| `LGTV_HOST` and every other `LGTV_...` variable | `RIMOKON_LG_HOST`, `RIMOKON_LG_...` |
+| `SAMSUNGTV_HOST`, `ROKUTV_HOST`, `CECTV_ADAPTER` | `RIMOKON_SAMSUNG_HOST`, `RIMOKON_ROKU_HOST`, `RIMOKON_CEC_ADAPTER` |
+| `TV_SCREEN_MODE` and every other `TV_SCREEN_...` variable | `RIMOKON_SCREEN_MODE`, `RIMOKON_SCREEN_...` |
+| `ANDROIDTV_HOST`, `CAST_HOST`, `CAST_HWENC`, `CAST_DEBUG`, `CAST_PROXY_DNS`, `DLNA_PORT` | the same with `RIMOKON_` in front, as in `RIMOKON_CAST_HOST` |
+| `beam://remote` and the Mac app's other links | `rimokon://remote` |
+| `playerctl -p beam_tv` | `playerctl -p rimokon` |
 
-- **Nix:** `nix profile remove beam-tv`, then `nix profile install github:eyadsibai/rimokon`. In your own flake, change the input's address to that one.
-- **`install.sh`:** in your checkout, run `git remote set-url origin https://github.com/eyadsibai/rimokon.git`, then `git pull && ./install.sh`.
-- **The Omarchy bar widget:** it has a new home, so an update alone doesn't move you. Update Rimokon first, then run `omarchy plugin update eyad.beam`, open the widget's panel, and run the command it shows. Your widget keeps its place and settings.
-- **If the Mac app starts at login:** remove Beam in System Settings > General > Login Items, and add Rimokon. The Mac keeps the old entry, which no longer opens anything.
+**If you use them:**
 
-When you like, run `rimokon settings move` once to give your settings folder the new name too. [What it does, and what else has a new name](configuration.md#the-new-name-rimokon).
+- **The media keys on Linux:** turn them on again with `systemctl --user enable --now rimokon-mpris.service`. If you copied the old service into your home folder yourself, remove the copy: `rm -f ~/.config/systemd/user/beam-mpris.service && systemctl --user daemon-reload`.
+- **The weekly renewal of LG's Developer Mode:** its files have new names, so the old one no longer runs and the TV would lose Developer Mode. Take it out with `rm -f ~/.config/systemd/user/{,timers.target.wants/}lgtv-devmode-renew.{service,timer} && systemctl --user daemon-reload`, or on a Mac with `launchctl unload ~/Library/LaunchAgents/tv.beam.devmode-renew.plist; rm ~/Library/LaunchAgents/tv.beam.devmode-renew.plist`. Then [turn on the new one](wireless-screen.md#keeping-lg-developer-mode-alive).
+- **On Omarchy:** run [`rimokon omarchy install`](omarchy-and-mac.md#rimokon-omarchy). The widget on your bar and the TV menu don't come with the update, and the old ones run `beam`, which is gone. Is your widget still `eyad.beam`, from v0.12 or older? Take it out first: `omarchy plugin remove eyad.beam`.
+- **The Mac app at login:** remove Beam in System Settings > General > Login Items, and add Rimokon. The Mac keeps the old entry, which no longer opens anything.
+- **The Claude Code plugin:** run `/plugin uninstall beam@beam-tv`, then [add it again](using-beam.md#from-an-ai-agent).
+- **Another AI agent:** a skill that you copied with v0.12 or older teaches it commands that are gone. Remove the folder `beam` from the agent's skills folder, then run `rimokon agents install`.
+- **An AI app that you connected through MCP:** if its settings start `beam`, [put `rimokon` there](using-beam.md#any-mcp-app-rimokon-mcp).
+- **The browser extension:** an extension that you loaded from a checkout of v0.12 or older has to be [loaded again](../extension/README.md#install-firefox-chrome-edge-brave) from the new one. It stays paired.
 
-A few old names stay on purpose, so that nothing has to be set up again. On a Samsung TV, for example, the list of allowed devices still says "Beam".
+A few old names stay on purpose, so that nothing has to be set up again. This computer is still called "Beam" in a Samsung TV's list of allowed devices, on an Android TV's screen while you pair it, and in Plex's and Jellyfin's lists of devices. The Mac app keeps its identifier, `tv.beam.Beam`.
 
-## Coming from `omarchy-tv-remote`
+**To go back to v0.13.0,** first delete the file `~/.local/state/rimokon/learned`, if there is one. v0.13.0 can't read the new names in it, and stops with an error. Rimokon saves your devices there only while it can't change `config.toml`: if one is missing afterwards, run `rimokon setup` again. If v0.13.0 then names a line of `config.toml`, take that line out: it's a setting that came with v0.14.0.
 
-That was the name before Beam. Its `media` command is now `rimokon`, and its plugin is `eyad.rimokon`. Rimokon doesn't read that program's settings, pairing keys or scenes: set up your TVs again with `rimokon setup`.
-
-If you have a settings file called `config` from Beam v0.10 or older, convert it once with `rimokon settings migrate`. If your dotfiles manage that file, use `rimokon settings migrate --print` instead: check what it prints, and save it as a new `config.toml` at `~/.config/rimokon/config.toml`, or link one there. Either way your old `config` isn't touched, so keep it as a backup. [All the steps](configuration.md#upgrading-to-v0110). A later release will remove this converter.
+**From v0.10 or older,** your settings are in a file called `config`, which isn't read any more. [What to do](configuration.md#coming-from-v010-or-older).

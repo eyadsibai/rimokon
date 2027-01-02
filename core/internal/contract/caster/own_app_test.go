@@ -23,9 +23,6 @@ import (
 // A broadcast of a YouTube link, on TVs that open it in their own YouTube app (#139). The program is the real
 // one throughout: what the service has it do for a TV reaches that TV's simulator.
 
-// realProgram has the service run Rimokon's own commands, not the stand-in for them.
-func (f *fixture) realProgram() { f.Home = f.Home.Without("BEAM_SELF") }
-
 // table is a TV in the settings, with these fields besides its kind and address.
 func table(name, kind, host string, fields ...string) string {
 	return fmt.Sprintf("[tv.%s]\nkind = '%s'\nhost = '%s'\n%s\n", name, kind, host, strings.Join(fields, "\n"))
@@ -43,7 +40,8 @@ func rokuTable(name string, sim *rokusim.Sim) string {
 	return table(name, "roku", sim.Host(), fmt.Sprintf("api_port = %d", sim.Port()))
 }
 
-// androidTV is an Android TV that was paired with this home, and its table in the settings.
+// androidTV is a simulated Android TV that knows this computer, and its table in the settings. It's on any address when
+// opts says none.
 func (f *fixture) androidTV(name string, opts atvremote.Options) (*contract.Sim, string) {
 	f.t.Helper()
 	cert, key, err := remotev2.MakeIdentity("Beam")
@@ -51,7 +49,10 @@ func (f *fixture) androidTV(name string, opts atvremote.Options) (*contract.Sim,
 	b, _ := pem.Decode(cert)
 	known, err := x509.ParseCertificate(b.Bytes)
 	must(f.t, err)
-	opts.Host, opts.Paired = contract.Loopback(f.t), []*x509.Certificate{known}
+	opts.Paired = []*x509.Certificate{known}
+	if opts.Host == "" {
+		opts.Host = contract.Loopback(f.t)
+	}
 	tv := contract.NewSim(f.t, func() (contract.Simulator, error) { return atvremote.Start(opts) })
 	sim := tv.Simulator.(*atvremote.Sim)
 	must(f.t, os.MkdirAll(f.Path("config/beam/keys"), 0o700))
@@ -83,7 +84,7 @@ func TestBroadcastOnARoku(t *testing.T) {
 		t.Skip(contract.TwoSimulators)
 	}
 	f := newFixture(t, "living")
-	f.realProgram()
+	f.runsItself()
 	den := rokuTV(t)
 	f.ConfigTOML("default = 'living'\n" + table("living", "dlna", f.tv.Host()) + rokuTable("den", den))
 	f.setPlan(youtubePlan())
@@ -96,7 +97,7 @@ func TestBroadcastOnARoku(t *testing.T) {
 	f.ok("stop")
 
 	// A file, another link, and one that's converted here or only heard are nothing for it
-	const skips = "cast: skipping den: Roku can't take a video\n"
+	const skips = "rimokon: skipping den: Roku can't take a video\n"
 	f.cast("play", "--all", f.video("a.mp4", nil, nil)).Want(0, "", skips)
 	tvs = f.groupStates(object{"living": "playing", "den": "skipped"})
 	equal(t, tvs["den"]["message"], "Roku can't take a video")
@@ -113,7 +114,7 @@ func TestBroadcastOnARoku(t *testing.T) {
 // reads. What it can't have is refused before the caster has it.
 func TestBroadcastOnARokuAlone(t *testing.T) {
 	f := bareFixture(t)
-	f.realProgram()
+	f.runsItself()
 	den := rokuTV(t)
 	f.ConfigTOML("default = 'den'\n" + rokuTable("den", den))
 	t.Cleanup(f.end)
@@ -133,7 +134,7 @@ func TestBroadcastOnARokuAlone(t *testing.T) {
 		f.Run("rimokon", append([]string{"cast"}, args...)...).Want(2, "", "rimokon: the den (roku) can't cast media\n")
 	}
 	f.Input("https://example.com/a.mp4\n").Beam("cast", "--all", "--stdin").
-		Want(1, "", "cast: skipping den: Roku can't take a video\ncast: none of those TVs can take a video\n")
+		Want(1, "", "rimokon: skipping den: Roku can't take a video\nrimokon: none of those TVs can take a video\n")
 }
 
 const (
@@ -149,7 +150,7 @@ func TestBroadcastWakesAnAndroidTVForItsOwnApp(t *testing.T) {
 		t.Skip(contract.TwoSimulators)
 	}
 	f := newFixture(t, "living")
-	f.realProgram()
+	f.runsItself()
 	f.Home = f.With("RIMOKON_TEST_NO_WOL=1")
 	gate := simkit.NewGate()
 	den, line := f.androidTV("den", atvremote.Options{Gate: gate})
@@ -184,7 +185,7 @@ func TestBroadcastWakesAnAndroidTVForItsOwnApp(t *testing.T) {
 // take it anywhere else. Once it's off again the broadcast, which was on that TV alone, is over.
 func TestBroadcastWakesARokuForItsOwnApp(t *testing.T) {
 	f := bareFixture(t)
-	f.realProgram()
+	f.runsItself()
 	den := rokuTV(t)
 	must(t, den.Set(object{"power": "DisplayOff"}))
 	f.ConfigTOML("default = 'den'\n" + rokuTable("den", den))
@@ -206,7 +207,7 @@ func TestBroadcastWakesARokuForItsOwnApp(t *testing.T) {
 // The command that opens a Samsung's app wakes it. Until it's on nothing else is tried, as it would be for a TV that is cast to.
 func TestBroadcastOnASamsungThatsOff(t *testing.T) {
 	f := bareFixture(t)
-	f.realProgram()
+	f.runsItself()
 	f.Home = f.With("RIMOKON_TEST_NO_WOL=1")
 	den := contract.NewSim(t, func() (contract.Simulator, error) {
 		return samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...)})

@@ -244,11 +244,9 @@ func TestAllInventoryRefusesExplicitSelection(t *testing.T) {
 		{"--speaker", "kitchen", "status", "--json", "--all"},
 		{"-s", "kitchen", "status", "--all"},
 		{"--speaker=", "status", "--all"},
-		{"--sonos=kitchen", "status", "--all"},
 	} {
 		h.Run("rimokon", args...).Want(2, "", "rimokon: --all is for every device\n")
 	}
-	h.Beam("--sonos", "kitchen", "status", "--all").Want(2, "", "beam: --all is for every device\n")
 }
 
 func TestAllInventoryIgnoresEnvironmentSelectionAndHostOverride(t *testing.T) {

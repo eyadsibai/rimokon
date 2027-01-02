@@ -1,9 +1,9 @@
 {
-  "name": "beam-tv",
+  "name": "rimokon",
   "owner": { "name": "Eyad Sibai" },
   "plugins": [
     {
-      "name": "beam",
+      "name": "rimokon",
       "source": "./",
       "description": "Control your TVs and speakers through Rimokon, from an AI agent."
     }
