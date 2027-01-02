@@ -24,12 +24,22 @@ func MessagePower(name, power string) error {
 }
 
 // MessageUnreachable is only for a connection failure before delivery.
+// d is nil for another TV than the one set up.
 func MessageUnreachable(d Driver, name string, cause error) error {
-	on := ""
+	return notShown(name, ErrUnreachable, "is off or can't be reached", turnsOn(d), cause)
+}
+
+// MessageOff is a TV that's off as what plays its videos says, where MessagePower goes by the TV itself.
+func MessageOff(d Driver, name string, cause error) error {
+	return notShown(name, ErrOff, "is off", turnsOn(d), cause)
+}
+
+// turnsOn is the command that turns the TV on, "" when none does.
+func turnsOn(d Driver) string {
 	if _, ok := d.(Waker); ok {
-		on = "on"
+		return "on"
 	}
-	return notShown(name, ErrUnreachable, "is off or can't be reached", on, cause)
+	return ""
 }
 
 func notShown(name string, kind error, how, on string, cause error) error {

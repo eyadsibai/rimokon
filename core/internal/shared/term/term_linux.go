@@ -8,6 +8,8 @@ import (
 const (
 	ioctlGet = syscall.TCGETS
 	ioctlSet = syscall.TCSETS // at once, as termios.TCSANOW (see Set)
+
+	ioctlFlush = 0x540b // TCFLSH, which Go's syscall package names on some processors only
 )
 
 // Get is the terminal fd's settings; an error when fd isn't a terminal.
@@ -25,6 +27,14 @@ func Get(fd uintptr) (*syscall.Termios, error) {
 // is lost by it: what's written is made ready for the terminal (OPOST) as it's written.
 func Set(fd uintptr, t *syscall.Termios) error {
 	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, fd, ioctlSet, uintptr(unsafe.Pointer(t))); e != 0 {
+		return e
+	}
+	return nil
+}
+
+// DropInput forgets what's been typed or pasted in the terminal fd and not read yet.
+func DropInput(fd uintptr) error {
+	if _, _, e := syscall.Syscall(syscall.SYS_IOCTL, fd, ioctlFlush, syscall.TCIFLUSH); e != 0 {
 		return e
 	}
 	return nil

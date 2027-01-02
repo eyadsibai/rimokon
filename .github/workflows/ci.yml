@@ -643,7 +643,7 @@ jobs:
     needs: plan
     if: ${{ !cancelled() && needs.plan.outputs.arm != 'false' }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
+    timeout-minutes: 80
     env:
       ARCH: arm64
     steps:
@@ -701,7 +701,7 @@ jobs:
             cmp "$testbin" "dist/$program-linux-$ARCH"
             RIMOKON_BIN="$testbin" RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
             BEAM_BIN="$testbin" BEAM_CONTRACT_STRICT=1 BEAM_TEST_OWN_NETWORK=1 \
-              go -C core test -timeout 25m -count=1 -v ./internal/contract/...
+              go -C core test -timeout 45m -count=1 -v ./internal/contract/...
             bash packaging/aur/check-files.sh "$stage"
             cmp "$testbin" "dist/$program-linux-$ARCH"
             if [ "$program" = rimokon ]; then

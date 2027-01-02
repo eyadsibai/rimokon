@@ -1,0 +1,252 @@
+//go:build linux || darwin
+
+package caster
+
+import (
+	"strings"
+	"sync"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+)
+
+// filmTV is a TV with a film from Rimokon on it, at 200 seconds or a little further.
+type filmTV struct {
+	*fixture
+	film   string
+	on     func() (url, state string) // what it has
+	theirs func()                     // somebody else plays a video on it
+	slow   func(yes bool)             // it takes its time over a video it's sent
+	off    func()                     // somebody turns it off, and it still answers
+	given  func() int                 // how many videos it was given
+}
+
+// filmOn has each kind of way to a TV: an LG says which app is in front, and a Cast device whose video is on.
+func filmOn(t *testing.T, kind string) *filmTV {
+	t.Helper()
+	tv := &filmTV{}
+	switch kind {
+	case "dlna":
+		f := newFixture(t)
+		tv.fixture = f
+		tv.on = func() (string, string) { st := f.tv.State(); return st.URI, st.State }
+		tv.theirs = func() { contract.PlaysTheirs(t, f.tv.Host()) }
+		tv.slow = func(yes bool) { f.tv.SaysLoading(map[bool]string{true: "TRANSITIONING"}[yes]) }
+	case "lg":
+		f := bareFixture(t)
+		sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true})
+		must(t, err)
+		t.Cleanup(func() { must(t, sim.Close()) })
+		f.configure(tvConfig{"living", "lg", sim.Host()})
+		t.Cleanup(f.end)
+		must(t, sim.Set(object{"app": "com.webos.app.hdmi1"}))
+		if r := f.Beam("tv", "vol"); r.Code != 0 {
+			t.Fatalf("pairing: %+v", r)
+		}
+		tv.fixture = f
+		tv.on = func() (string, string) { st := sim.State().DLNA; return st.URI, st.State }
+		tv.theirs = func() { contract.PlaysTheirs(t, sim.Host()) }
+		tv.slow = func(yes bool) { sim.HangStarts(map[bool]int{true: 1}[yes]) }
+		tv.off = func() { must(t, sim.Set(object{"power": "Active Standby"})) }
+		tv.given = func() (n int) {
+			for _, action := range sim.State().DLNA.Actions {
+				if action == "SetAVTransportURI" {
+					n++
+				}
+			}
+			return n
+		}
+	case "chromecast":
+		f, sim := newCastFixture(t)
+		tv.fixture = f
+		tv.on = func() (string, string) {
+			media := obj(deviceState(sim)["media"])
+			return text(media["content"]), text(media["state"])
+		}
+		tv.theirs = func() { sim.Set(object{"foreign": "load"}) }
+		tv.slow = func(yes bool) { sim.Set(object{"hold_load_reply": yes}) }
+	}
+	tv.film = tv.video("film.mp4", nil, nil)
+	tv.play(tv.film)
+	tv.ok("seek", "200")
+	tv.Until("the film at 200", func() bool { return inRange(tv.status()["position"], 200, 215) })
+	return tv
+}
+
+// goesOn says whether the film plays on from where the message found it.
+func (tv *filmTV) goesOn() {
+	tv.t.Helper()
+	st := tv.until(object{"state": "playing", "src": tv.film})
+	if url, state := tv.on(); !inRange(st["position"], 200, 230) || !strings.HasSuffix(url, "/film.mp4") || state != "PLAYING" {
+		tv.t.Errorf("the film is at %v; on the TV: %s %s", st["position"], url, state)
+	}
+}
+
+// What somebody else has sent over the message plays on. The film stays paused at its place, and comes back
+// when it's asked for.
+func TestMessageOverAFilmLeavesAnothersVideoAlone(t *testing.T) {
+	for _, kind := range []string{"dlna", "lg", "chromecast"} {
+		t.Run(kind, func(t *testing.T) {
+			tv := filmOn(t, kind)
+			p := tv.showMessage()
+			tv.theirs()
+			theirs, _ := tv.on()
+			tv.Beam("message", "--clear").Want(0, "", "")
+			if r := p.Wait(); r.Code != 0 || r.Err != "" {
+				t.Errorf("%+v", r)
+			}
+			if st := tv.status(); st["state"] != "paused" || st["src"] != tv.film || !inRange(st["position"], 200, 220) {
+				t.Errorf("the film isn't paused at its place: %v", st)
+			}
+			if url, state := tv.on(); url != theirs || state != "PLAYING" || strings.HasSuffix(url, "/film.mp4") {
+				t.Errorf("theirs isn't left alone: %s %s, not %s", url, state, theirs)
+			}
+			tv.ok("resume")
+			tv.goesOn()
+		})
+	}
+}
+
+// Ctrl-C ends the message, and the film plays on by itself: also when the command was only waiting for it.
+func TestMessageOverAFilmInterrupted(t *testing.T) {
+	for _, kind := range []string{"dlna", "chromecast"} {
+		for _, phase := range []string{"held", "being started again"} {
+			t.Run(kind+" "+phase, func(t *testing.T) {
+				tv := filmOn(t, kind)
+				p := tv.showMessage()
+				message, _ := tv.on()
+				if phase == "held" {
+					p.Signal(syscall.SIGINT)
+				} else {
+					tv.slow(true)
+					tv.Beam("message", "--clear").Want(0, "", "")
+					tv.Until("the film on its way", func() bool {
+						url, _ := tv.on()
+						return p.Ended() || url != message && strings.HasSuffix(url, "/film.mp4")
+					})
+					if p.Ended() {
+						t.Fatalf("it didn't wait for the film: %+v", p.Wait())
+					}
+					p.Signal(syscall.SIGINT)
+					tv.slow(false)
+				}
+				if r := p.Wait(); r.Code != -int(syscall.SIGINT) || r.Err != "" {
+					t.Errorf("%+v", r)
+				}
+				tv.goesOn()
+			})
+		}
+	}
+}
+
+// Ended as the TV is being given the message, which it then never gets: the film plays on all the same.
+func TestMessageOverAFilmEndedBeforeTheTVHasIt(t *testing.T) {
+	for _, how := range []string{"Ctrl-C", "--clear"} {
+		t.Run(how, func(t *testing.T) {
+			tv := filmOn(t, "dlna")
+			tv.drawsMessages()
+			stopped, asked := make(chan struct{}), make(chan struct{})
+			var first, then sync.Once
+			answer := func() { then.Do(func() { close(asked) }) }
+			t.Cleanup(answer)
+			hook := func(action string) { // it takes its time over the Stop before the message
+				switch action {
+				case "Stop":
+					first.Do(func() { close(stopped); <-asked })
+				case "GetMediaInfo":
+					select {
+					case <-stopped:
+						answer()
+					default:
+					}
+				}
+			}
+			tv.fixture.onSOAP.Store(&hook)
+			p := tv.Start("message", "--over", "--for", "1m", "Dinner")
+			tv.Within(30*time.Second, "the message's turn", func() bool {
+				select {
+				case <-stopped:
+					return true
+				default:
+					return p.Ended()
+				}
+			})
+			if p.Ended() {
+				t.Fatalf("%+v", p.Wait())
+			}
+			code := 0
+			if how == "Ctrl-C" {
+				code = -int(syscall.SIGINT)
+				p.Signal(syscall.SIGINT)
+			} else {
+				tv.Beam("message", "--clear").Want(0, "", "")
+			}
+			if r := p.Wait(); r.Code != code || r.Out != "" || r.Err != "" {
+				t.Errorf("%+v, not exit %d", r, code)
+			}
+			tv.goesOn()
+		})
+	}
+}
+
+// The TV goes away while the message is on it: the film stays paused at its place, and whoever ends the message
+// is told so.
+func TestMessageOverAFilmWhoseTVGoesAway(t *testing.T) {
+	tv := filmOn(t, "dlna")
+	p := tv.showMessage()
+	must(t, tv.tv.Close())
+	const says = "the TV doesn't say whether the message is still on it, so the film stays paused at its place. To play on: rimokon cast resume\n"
+	if r := tv.Beam("message", "--clear"); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("--clear: %+v", r)
+	}
+	if r := p.Wait(); r.Code != 1 || !strings.HasSuffix(r.Err, says) {
+		t.Errorf("the message: %+v", r)
+	}
+	if st := tv.status(); st["state"] != "paused" || st["src"] != tv.film || !inRange(st["position"], 200, 220) {
+		t.Errorf("the film isn't paused at its place: %v", st)
+	}
+}
+
+// An LG that hangs over the message is given it once more, and the film after it. Neither turns on a TV that somebody
+// has turned off meanwhile: the film stays paused at its place.
+func TestMessageOverAFilmOnAnLGTurnedOffAsItHangs(t *testing.T) {
+	tv := filmOn(t, "lg")
+	tv.drawsMessages()
+	tv.slow(true)
+	p := tv.Start("message", "--over", "Dinner")
+	tv.Within(30*time.Second, "the message on its way", func() bool { // it plays by what the TV has, not by what it says
+		url, state := tv.on()
+		return p.Ended() || state == "PLAYING" && !strings.HasSuffix(url, "/film.mp4")
+	})
+	given := tv.given()
+	tv.off()
+	if r := p.Wait(); r.Code != 3 || r.Out != "" || !strings.HasSuffix(r.Err, "the living TV is off, so the message wasn't shown. To turn it on: rimokon -t living on\n") {
+		t.Errorf("%+v", r)
+	}
+	if st := tv.status(); st["state"] != "paused" || st["src"] != tv.film || !inRange(st["position"], 200, 220) || !strings.Contains(text(st["message"]), "turned off") {
+		t.Errorf("the film isn't paused at its place: %v", st)
+	}
+	if _, state := tv.on(); tv.given() != given || state != "STOPPED" {
+		t.Errorf("the TV was given %d videos more, and is %s", tv.given()-given, state)
+	}
+}
+
+// A Cast device that refuses the message plays the film on: nobody else has put a video in its place.
+func TestMessageOverAFilmThatACastDeviceRefuses(t *testing.T) {
+	f, sim := newCastFixture(t)
+	film := f.video("film.mp4", nil, nil)
+	f.play(film)
+	f.ok("seek", "200")
+	f.Until("the film at 200", func() bool { return inRange(f.status()["position"], 200, 215) })
+	f.drawsMessages()
+	sim.Set(object{"refuse_loads": 1})
+	if r := f.Beam("message", "--over", "Dinner"); r.Code != 1 || r.Out != "" || !strings.HasSuffix(r.Err, ": the TV didn't accept the message\n") {
+		t.Errorf("%+v", r)
+	}
+	if st := f.until(object{"state": "playing", "src": film}); !inRange(st["position"], 200, 230) {
+		t.Errorf("the film goes on at %v", st["position"])
+	}
+}

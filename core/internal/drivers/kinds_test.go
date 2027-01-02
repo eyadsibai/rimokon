@@ -80,11 +80,12 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		_, devMode := drv.(device.DevModer)
 		_, debugged := drv.(interface{ UsesADB() bool })
 		_, seeks := drv.(device.Seeker)
+		_, listens := drv.(device.Talker)
 		commander, own := drv.(device.OwnCommander)
 		for what, is := range map[string][2]bool{
 			"YouTube": {about.YouTube, video}, "Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
 			"DevMode": {about.DevMode, devMode}, "NetworkDebugging": {about.NetworkDebugging, debugged},
-			"Seeks": {about.Seeks, seeks}, "Commands": {len(about.Commands) > 0, own},
+			"Seeks": {about.Seeks, seeks}, "Listens": {about.Listens, listens}, "Commands": {len(about.Commands) > 0, own},
 		} {
 			if is[0] != is[1] {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])
@@ -106,6 +107,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		if len(about.HDMIApps) > 0 && !about.SaysApp {
 			t.Errorf("%s doesn't say which app is on, and those of its HDMI inputs are %q", kind, about.HDMIApps)
 		}
+		if about.PipePlays && !(about.QuickPipe && about.SaysApp && about.YouTube) {
+			t.Errorf("%s says what YouTube plays in a pipe, and has no such pipe, app or YouTube", kind)
+		}
 		if about.Name == "" {
 			t.Errorf("%s has no name for people", kind)
 		}
@@ -121,8 +125,13 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 }
 
 func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
+	called := map[string]string{}
 	for _, kind := range config.OwnSpeakerKinds {
 		about := device.AboutSpeaker(kind)
+		if other := called[about.Brand]; about.Brand == "" || other != "" {
+			t.Errorf("people would know %s as %q, which is %q too", kind, about.Brand, other)
+		}
+		called[about.Brand] = kind
 		if about.Probe != nil && (about.ProbeMaker == nil || about.ProbeName == "" || about.Port <= 0) {
 			t.Errorf("%s registers an incomplete discovery probe", kind)
 		}
@@ -137,6 +146,9 @@ func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
 		if about.ListsModes != lists || about.SaysMode != says || about.SetsMode != sets {
 			t.Errorf("%s: sound modes listed %t, said %t and set %t, and its driver: %t, %t, %t", kind,
 				about.ListsModes, about.SaysMode, about.SetsMode, lists, says, sets)
+		}
+		if _, groups := sp.(device.SpeakerGrouper); about.Groups != groups {
+			t.Errorf("%s: Groups %t, and its driver: %t", kind, about.Groups, groups)
 		}
 		if about.ValidMode != nil && (about.ValidMode("") || about.ValidMode("no_such_mode")) {
 			t.Errorf("%s takes any sound mode's name", kind)

@@ -3,24 +3,28 @@
 package setup
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/denonavr"
+	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/heos"
 	"github.com/eyadsibai/rimokon/core/internal/sim/musiccast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
-// The devices that aren't paired: a Cast device and the speakers. Each is known by the id it gives and its
-// MAC address together, saved the first time a command finds it.
+// The devices that aren't paired: a Cast device, a DLNA TV and the speakers. Each is known by the id it gives
+// and its MAC address together, saved the first time a command finds it.
 
 const (
 	knownOld, knownNew = "192.0.2.21", "192.0.2.22"
@@ -29,11 +33,15 @@ const (
 	knownOther         = "02:00:00:00:00:52"
 )
 
-// knownSim starts a simulated device of a kind that isn't paired.
-func knownSim(kind, ip, id string) (err error) {
+// knownSim starts a simulated device of a kind that isn't paired. port is where a DLNA TV has its player, if not
+// at dlnaPort.
+func knownSim(kind, ip, id, port string) (err error) {
 	switch kind {
 	case "chromecast":
 		_, err = castsim.Start(castsim.Options{Host: ip, UDN: id, Network: true})
+	case "dlna": // the lab answers the searches for it
+		at, _ := strconv.Atoi(port)
+		_, err = dlnasim.Start(dlnasim.Options{Host: ip, Port: cmp.Or(at, dlnaPort), SSDPPort: dlnasim.FreePort, UDN: id, Network: true})
 	case "sonos":
 		_, err = sonos.Start(sonos.Options{Host: ip, UID: id, Network: true})
 	case "musiccast":
@@ -65,6 +73,7 @@ type knownKind struct {
 var knownKinds = []knownKind{
 	{"chromecast", "tv", "5bb2a2d0-7c3b-11ee-b962-0242ac120002", "5bb2a2d0-7c3b-11ee-b962-0242ac120003", "", 8009, "Cast device"},
 	{"sonos", "speaker", "RINCON_020000000051", "RINCON_020000000052", "urn:schemas-upnp-org:device:ZonePlayer:1", 1400, "speaker"},
+	{"dlna", "tv", "7d1c8e5a-91f4-4c0e-8a53-020000000051", "7d1c8e5a-91f4-4c0e-8a53-020000000052", renderer, dlnaPort, "TV"},
 	{"heos", "speaker", "-51", "52", heosST, 1255, "speaker"},
 	{"musiccast", "speaker", "020000000051", "020000000052", "urn:schemas-upnp-org:device:MediaRenderer:1", 8080, "speaker"},
 }
@@ -77,12 +86,30 @@ func (k knownKind) device(ip, id string) contract.Device {
 		return d
 	}
 	d := contract.Device{IP: ip, Run: []string{"sim", k.kind, ip, "id=" + id}, Ready: "ready"}
-	if k.search == "" {
+	switch k.kind {
+	case "chromecast":
 		d.MDNS = [][]byte{cast{uid: strings.ReplaceAll(id, "-", "")}.answer()}
-	} else {
+	case "dlna":
+		d.SSDP = dlnaTV(ip, dlnaPort)
+	default:
 		d.SSDP = []contract.SSDP{{ST: k.search, Location: "http://" + ip + ":1/", Server: "device"}}
 	}
 	return d
+}
+
+// A DLNA TV's description and its player are at whatever port it has.
+const (
+	dlnaPort = 7676
+	player   = "urn:schemas-upnp-org:service:AVTransport:1"
+	volumes  = "urn:schemas-upnp-org:service:RenderingControl:1"
+)
+
+// dlnaTV is what a DLNA TV answers a search for it, its player or its volume.
+func dlnaTV(ip string, port int) (all []contract.SSDP) {
+	for _, st := range []string{renderer, player, volumes} {
+		all = append(all, contract.SSDP{ST: st, Location: fmt.Sprintf("http://%s:%d/dmr.xml", ip, port), Server: "Linux UPnP/1.0 lab/1.0"})
+	}
+	return all
 }
 
 func (k knownKind) name() []string {
@@ -116,9 +143,13 @@ func (k knownKind) gone() string {
 	return "beam: another device answers at the " + k.what + "'s address. Run rimokon setup to confirm the " + k.what + "\n"
 }
 
-// searched is how the device was searched for.
+// searched is how the device was searched for. That a DLNA TV is asked at its address where its player or its
+// volume is isn't a search: each command does.
 func (k knownKind) searched(h contract.Heard) (all []string) {
 	for _, s := range h.SSDP {
+		if k.kind == "dlna" && s.How == "unicast" && (s.ST == player || s.ST == volumes) {
+			continue
+		}
 		if !slices.Contains(all, s.How) {
 			all = append(all, s.How)
 		}
@@ -151,6 +182,9 @@ func knownHome(t *testing.T, k knownKind, more string) (h *home, before string) 
 	h.write(before)
 	h.macs(knownOld, knownMAC)
 	want(t, h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, k.says("vol", "10")...), 0, "", "")
+	if known, _ := filepath.Glob(h.Path("state/*/known/*.den.json")); len(known) != 1 {
+		t.Fatalf("the command didn't learn which %s it is", k.what)
+	}
 	h.macs(knownOld, knownOther, knownNew, knownMAC, knownPose, knownOther)
 	return h, before
 }
@@ -225,6 +259,12 @@ func TestRelocation187AnotherDeviceIsOnlyAskedItsID(t *testing.T) {
 			return "<root><device><deviceType>urn:schemas-upnp-org:device:ZonePlayer:1</deviceType><UDN>uuid:" + id + "</UDN></device></root>"
 		}},
 		"musiccast": {8080, "/YamahaExtendedControl/v1/system/getDeviceInfo", func(id string) string { return `{"response_code": 0, "device_id": "` + id + `"}` }},
+		"dlna": {dlnaPort, "/dmr.xml", func(id string) string {
+			service := func(st string) string {
+				return "<service><serviceType>" + st + "</serviceType><controlURL>/control</controlURL></service>"
+			}
+			return "<root><device><deviceType>" + renderer + "</deviceType><UDN>uuid:" + id + "</UDN><serviceList>" + service(player) + service(volumes) + "</serviceList></device></root>"
+		}},
 	}
 	eachKnown(t, func(t *testing.T, k knownKind) {
 		page, ok := pages[k.kind]
@@ -233,8 +273,11 @@ func TestRelocation187AnotherDeviceIsOnlyAskedItsID(t *testing.T) {
 		}
 		h, before := knownHome(t, k, "")
 		there := contract.Device{IP: knownOld, HTTPPort: page.port, Pages: map[string]contract.Page{page.path: {Body: page.body(k.other)}}}
-		if k.kind == "chromecast" {
+		switch k.kind {
+		case "chromecast":
 			there.TCP = []int{k.port}
+		case "dlna":
+			there.SSDP = dlnaTV(knownOld, page.port)
 		}
 		r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{there}, k.says("vol", "30")...)
 		want(t, r, 1, "", k.gone())
@@ -257,12 +300,11 @@ func TestRelocation187StatusLeavesADeviceThatIsntPaired(t *testing.T) {
 		h, before := knownHome(t, k, box)
 		h.Stub("tv-screen", "exit 1")
 		devices := []contract.Device{k.device(knownOld, k.other), k.device(knownNew, k.id)}
-		for _, words := range [][]string{{"status"}, {"status", "--json"}, {"status", "--all"}} {
-			all := k.says(words...)
-			if words[len(words)-1] == "--all" {
-				all = words
-			}
-			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, all...)
+		for _, words := range [][]string{k.says("status"), k.says("status", "--json"), {"status", "--all"}, {"status", "--all", "--json"}} {
+			h.macs(knownOld, knownMAC)
+			its := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), []contract.Device{k.device(knownOld, k.id)}, words...)
+			h.macs(knownOld, knownOther, knownNew, knownMAC)
+			r := h.lab.Beam(h.With("BEAM_NO_DISCOVERY="), devices, words...)
 			for _, d := range devices {
 				if how := k.searched(r.Heard[d.IP]); len(how) != 0 {
 					t.Errorf("%q: %s heard a search by %q", words, d.IP, how)
@@ -271,13 +313,16 @@ func TestRelocation187StatusLeavesADeviceThatIsntPaired(t *testing.T) {
 			if h.conf() != before {
 				t.Fatalf("%q: the config is %q", words, h.conf())
 			}
-			for _, its := range []string{"volume 25", "volume 30", "volume 10", `"volume": 25`, `"volume": 30`, `"reachable": true`} {
-				if strings.Contains(r.Out, its) {
-					t.Errorf("%q shows another device's: %q", words, r.Out)
-				}
+			if !k.shownAnswer(its.Out) || k.shownAnswer(r.Out) {
+				t.Errorf("%q shows another device's: %q\nits own: %q", words, r.Out, its.Out)
 			}
 		}
 	})
+}
+
+// shownAnswer says whether a status shows what the device at den's address answered.
+func (k knownKind) shownAnswer(status string) bool {
+	return regexp.MustCompile("volume:? +[0-9]|\"reachable\": ?true|den +" + k.kind + ".* now\n").MatchString(status)
 }
 
 // The volume limit for the device goes with it, also when its new address can't be saved.
@@ -408,7 +453,7 @@ func TestRelocation187SetupKnowsADeviceThatIsntPaired(t *testing.T) {
 				h, before := knownHome(t, k, "")
 				answers := []contract.Answer{asked(k.asNew(), answer)}
 				if answer == "y" && k.table == "tv" {
-					answers = append(answers, asked("[chromecast] ", "hall"))
+					answers = append(answers, asked("["+k.kind+"] ", "hall"))
 				}
 				r := h.setup([]contract.Device{k.device(knownOld, k.id), k.device(knownNew, k.id)}, answers, knownNew)
 				ended(t, r)
@@ -448,7 +493,7 @@ func TestRelocation187SetupKnowsADeviceThatIsntPaired(t *testing.T) {
 				h, _ := knownHome(t, k, "")
 				answers := []contract.Answer{asked("Is it 'den' from now on? [y/N] ", answer)}
 				if k.table == "tv" {
-					name := asked("[chromecast] ", "den")
+					name := asked("["+k.kind+"] ", "den")
 					answers = []contract.Answer{name, asked("Replace it with this one? [y/N] ", answer)}
 					if answer == "n" {
 						answers = append(answers, asked(name.After, "\x04"))
@@ -464,21 +509,25 @@ func TestRelocation187SetupKnowsADeviceThatIsntPaired(t *testing.T) {
 	})
 }
 
-// Casting goes to where the Cast device is, and never to another one at its address.
+// Casting goes to where the TV is, and never to another one at its address.
 func TestRelocation187CastingGoesWhereTheDeviceIs(t *testing.T) {
-	k := knownKinds[0]
-	h, before := knownHome(t, k, "")
-	h.Stub("add", `"$1" add "$2"; code=$?; "$1" quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
-	add := func(d contract.Device) *contract.LabResult {
-		return h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{d},
-			"add", h.Path("install/bin/cast"), "http://192.0.2.99/film.mp4")
-	}
-	if r := add(k.device(knownOld, k.other)); r.Code == 0 || !strings.Contains(r.Err, "another device answers at the Cast device's address") || h.conf() != before {
-		t.Errorf("exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
-	}
-	if r := add(k.device(knownNew, k.id)); strings.Contains(r.Err, "another device") || h.conf() != k.conf(knownNew) {
-		t.Errorf("moved: exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
-	}
+	eachKnown(t, func(t *testing.T, k knownKind) {
+		if k.table != "tv" {
+			t.Skip("it isn't cast to")
+		}
+		h, before := knownHome(t, k, "")
+		h.Stub("add", `"$1" add "$2"; code=$?; "$1" quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
+		add := func(d contract.Device) *contract.LabResult {
+			return h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{d},
+				"add", h.Path("install/bin/cast"), "http://192.0.2.99/film.mp4")
+		}
+		if r := add(k.device(knownOld, k.other)); r.Code == 0 || !strings.Contains(r.Err, "another device answers at the "+k.what+"'s address") || h.conf() != before {
+			t.Errorf("exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
+		}
+		if r := add(k.device(knownNew, k.id)); strings.Contains(r.Err, "another device") || h.conf() != k.conf(knownNew) {
+			t.Errorf("moved: exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())
+		}
+	})
 }
 
 // An address given for one command is used as it is: never left for another, whatever is there. A Cast device

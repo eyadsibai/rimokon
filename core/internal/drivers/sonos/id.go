@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 const (
@@ -31,7 +32,7 @@ func ID(ctx context.Context, c device.SpeakerConfig) (id string, said bool) {
 	if strings.Contains(host, ":") {
 		host = "[" + strings.Replace(strings.Trim(host, "[]"), "%", "%25", 1) + "]"
 	}
-	ctx, cancel := context.WithTimeout(ctx, callTimeout)
+	ctx, cancel := route.WithTimeout(ctx, c.Host, callTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://%s:%d/xml/device_description.xml", host, port), nil)
 	if err != nil {

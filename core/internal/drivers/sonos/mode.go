@@ -94,7 +94,7 @@ func (s *Speaker) SoundModes(ctx context.Context) (device.SoundModes, error) {
 	for i, m := range modes {
 		names[i] = m.name
 	}
-	return device.SoundModes{Names: names, FromSpeaker: true}, nil
+	return device.SoundModes{IDs: names, FromSpeaker: true}, nil
 }
 
 func (s *Speaker) SoundMode(ctx context.Context) (string, error) {

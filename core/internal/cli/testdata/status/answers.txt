@@ -636,7 +636,6 @@ plays, before its start
     volume:  20
     title:   Live
     state:   playing
-    position: -1:-5
     exit 0
 plays, before its start, --json
   lg samsung androidtv roku chromecast dlna cec unknown:
@@ -706,7 +705,6 @@ plays, two seconds before its start
     volume:  20
     title:   Live
     state:   playing
-    position: 0:-2
     exit 0
 plays, two seconds before its start, --json
   lg samsung androidtv roku chromecast dlna cec unknown:

@@ -77,6 +77,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'open:open a link in the TV'\''s browser'
       'type:type into the TV'\''s keyboard'
       'gridtype:type on an app'\''s letter grid (Plex, Prime Video, Shahid)'
+      'voice:talk to the TV'
       'play'
       'pause'
       'stop'
@@ -88,7 +89,9 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'test-screen:show patterns for a visual screen check'
       'pair:pair with the TV again'
       'sonos:control the Sonos speaker'
-      'speaker:sound mode, or control a receiver'
+      'sound-mode:list or set a sound mode'
+      'picture-mode:ask for a TV picture mode'
+      'speaker:group, or control a receiver'
       'vol:volume: the TV, or its speaker'
       'mute'
       'unmute'
@@ -110,7 +113,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'scenes:list scenes'
       'mqtt:share the TVs with Home Assistant'
       'mpris:the TV as a media player for media keys'
-      'palette:search saved rooms, apps and scenes on Linux'
+      'palette:search saved rooms, apps, shows and scenes on Linux'
       'menu:the TV submenu in the Omarchy menu'
       'web:a remote for phones on your network'
       'agents:install the Rimokon skill for AI agents'
@@ -278,6 +281,7 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'ytsearch:search YouTube'
       'key:press remote keys'
       'type:type into the text field on screen'
+      'voice:talk to the TV'
       'remote:interactive remote in this terminal'
       'pipe:drive one connection from stdin'
       'cast:play videos on the TV'
@@ -484,7 +488,13 @@ _beam_main() {
 
   local sub=$words[i] n=$(( CURRENT - i ))
   case $sub in
-    speaker) (( n == 1 )) && compadd -- power input mode ;;
+    sound-mode|picture-mode) compadd -- --list --json ;;
+    speaker)
+      if (( n == 1 )); then
+        compadd -- power input group join leave
+      elif (( n == 2 )) && [[ $words[i+1] == join ]]; then
+        compadd -- ${(f)"$(_beam_speakers)"}
+      fi ;;
     help) (( n == 1 )) && compadd -- ${(f)"$(command beam --complete help 2>/dev/null </dev/null)"} ;;
     activity)
       if (( CURRENT == 3 )); then

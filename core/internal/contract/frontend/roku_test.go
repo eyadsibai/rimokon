@@ -14,7 +14,7 @@ func TestRokuRemoteControls(t *testing.T) {
 		if strings.Contains(source, `"roku"`) {
 			t.Errorf("%v chooses controls by brand instead of driver capabilities", parts)
 		}
-		for _, want := range []string{`tvCan("level"`, "hasSonos ||", "tvs.map(function(t)", "function nudgeVolume"} {
+		for _, want := range []string{`tvCan("level"`, "hasSonos ? sonos.can_level", "tvs.map(function(t)", "function nudgeVolume"} {
 			if !strings.Contains(source, want) {
 				t.Errorf("%v needs %q", parts, want)
 			}

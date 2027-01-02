@@ -8,6 +8,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 var holdKeys = []string{"UP", "DOWN", "LEFT", "RIGHT", "ENTER", "HOME", "BACK"}
@@ -72,7 +73,7 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		return err
 	}
 	// A successful write can still be queued behind a lost connection.
-	wait, cancel := context.WithTimeout(ctx, 2*keypress.Wait)
+	wait, cancel := route.WithTimeout(ctx, s.host, 2*keypress.Wait)
 	defer cancel()
 	if s.r.Link().Settled(wait) != nil || s.r.Link().KeyLost() {
 		return device.ErrStillHeld

@@ -7,13 +7,14 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // REST status needs no pairing WebSocket. Unlike the command session, the
 // inventory neither remembers another address nor treats a missing power field
 // as "on".
 func (d *Driver) Inventory(ctx context.Context, conf device.Config) device.Inventory {
-	wait := 3 * time.Second
+	wait := route.Wait(conf.Host, 3*time.Second)
 	reader := client(conf.Host, wait)
 	reader.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	in, ok := d.readDeviceInfo(ctx, conf.Host, wait, reader)
@@ -21,10 +22,12 @@ func (d *Driver) Inventory(ctx context.Context, conf device.Config) device.Inven
 		return device.Inventory{}
 	}
 	if saved := config.NormMAC(conf.Field("mac")); saved != "" {
-		mac, _ := in.dev.Get("wifiMac").(string)
 		// The one saved may be the TV's cable's, which the info doesn't have
-		if got := config.NormMAC(mac); got != "" && got != saved && config.NormMAC(macOf(conf.Host)) != saved {
-			return device.Inventory{}
+		if got := config.NormMAC(in.wifi()); got != "" && got != saved {
+			at := macOf(conf.Host)
+			if here := config.NormMAC(at); here != saved && (here != got || !d.tookAt(at)) {
+				return device.Inventory{}
+			}
 		}
 	}
 	power, _ := in.dev.Get("PowerState").(string)

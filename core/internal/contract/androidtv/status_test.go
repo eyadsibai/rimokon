@@ -87,6 +87,17 @@ func TestStatus_AnotherApp(t *testing.T) {
 	h.Beam("status").Want(0, strings.Replace(status, launcher, "com.netflix.ninja", 1), "")
 }
 
+func TestStatus_AnAppSaidLate(t *testing.T) {
+	// A TV on a new connection can say its volume first and the app in front a moment later
+	h := newTV(t)
+	h.sim.Set(to{"app": "com.netflix.ninja", "app_delay": 0.6})
+	h.Beam("status").Want(0, strings.Replace(status, launcher, "com.netflix.ninja", 1), "")
+	h.Beam("status", "--json").Want(0, h.statusJSON("", field{"app", "com.netflix.ninja"}, field{"app_name", "Netflix"}), "")
+	if row := allInventory(t, h); row.App == nil || *row.App != "com.netflix.ninja" {
+		t.Errorf("status --all: %+v", row)
+	}
+}
+
 func TestStatus_ATVWithNoVendor(t *testing.T) {
 	// The name is the vendor and model the TV gives, whichever it gives; none: the address
 	h := newTV(t)
@@ -235,12 +246,12 @@ func TestStatus_JSONWithADBPlaying(t *testing.T) {
 	if r.Code != 0 || r.Err != "" {
 		t.Fatalf("exit %d, stderr %q", r.Code, r.Err)
 	}
-	// Today: the foreground app (the remote's), not the app that plays; no duration
+	// The app that plays, not the one in front; no duration
 	var got struct {
 		TV struct{ Playing json.RawMessage } `json:"tv"`
 	}
 	must(t, json.Unmarshal([]byte(r.Out), &got))
-	want := compact(obj{{"app", launcher}, {"title", "Never Gonna Give You Up"}, {"channel", "Rick Astley"},
+	want := compact(obj{{"app", "com.google.android.youtube.tv"}, {"title", "Never Gonna Give You Up"}, {"channel", "Rick Astley"},
 		{"state", "playing"}, {"position", 75}, {"duration", nil}})
 	var a, b any
 	must(t, json.Unmarshal(got.TV.Playing, &a))

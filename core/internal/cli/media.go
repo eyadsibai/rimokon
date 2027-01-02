@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"io"
@@ -11,6 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // The media keys, pairing and LG's Developer Mode: beam play|pause|stop|ff|rew, beam pair
@@ -67,6 +69,7 @@ func (c *command) pair(ctx context.Context, args []string) int {
 		// beam before it (#391)
 		ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 		defer catching.stop()
+		c.somebodyThere(address)
 		line, err := pair(ctx, c.stdout)
 		if err != nil {
 			catching.last()
@@ -81,6 +84,7 @@ func (c *command) pair(ctx context.Context, args []string) int {
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)
 	}
+	c.somebodyThere("")
 	s, err := c.drv.Connect(ctx, device.PairAgain)
 	if err != nil {
 		return c.cantPairWith(ctx, "", err)
@@ -88,6 +92,14 @@ func (c *command) pair(ctx context.Context, args []string) int {
 	s.Close()
 	fmt.Fprintln(c.stdout, "paired.")
 	return 0
+}
+
+// somebodyThere says what a TV that's away needs to be paired, at address ("": the one it's set up with): it asks on
+// its own screen, which nobody here sees.
+func (c *command) somebodyThere(address string) {
+	if route.Remote(cmp.Or(address, c.drv.Info().Host)) {
+		fmt.Fprintln(c.stderr, "Somebody has to be at the TV: it asks there before it lets this computer in, or shows a code to type here.")
+	}
 }
 
 // tvAt is the name of another TV than this one that's set up at address, "" when there's none.
@@ -114,6 +126,7 @@ func (c *command) pairWithCode(ctx context.Context, p device.CodePairer, args []
 	if len(args) > 0 {
 		address = args[0]
 	}
+	c.somebodyThere(address)
 	line, err := p.PairWithCode(ctx, address, os.Stdin, c.stdout)
 	if err != nil {
 		catching.last()
