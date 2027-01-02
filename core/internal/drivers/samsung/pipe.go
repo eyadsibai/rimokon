@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // What beam's own pipe needs (cli/pipe.go), which holds a session open for as long as a remote is shown.
@@ -60,7 +61,7 @@ func (s *session) PowerOn(ctx context.Context) (bool, error) {
 			return false, s.d.openErr(h, err)
 		}
 	case !was || s.held != "":
-		ctx, cancel := context.WithTimeout(pair.ByItself(ctx), comeOnWait)
+		ctx, cancel := route.WithTimeout(pair.ByItself(ctx), h, comeOnWait)
 		defer cancel()
 		s.open(ctx)
 	}

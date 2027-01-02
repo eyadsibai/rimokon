@@ -116,7 +116,7 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 	if keyfile, err := d.conf.keyFile(); err != nil || !keyRecentlyTaken(keyfile, d.conf.host) {
 		return "", false
 	}
-	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
+	ctx, cancel := route.WithTimeout(ctx, d.conf.host, 6*time.Second)
 	defer cancel()
 	tv := &TV{conf: d.conf, host: d.conf.host, port: d.port, say: io.Discard}
 	var mu sync.Mutex
@@ -483,7 +483,7 @@ func (s *session) mute(ctx context.Context, on bool, want string, n int64, prote
 	// Sent: while this was the last one asked, the TV ends as it said, so a command that
 	// waited before it leaves the TV be, even once this one has gone
 	config.Settled(want, n)
-	end := time.Now().Add(muteConfirm)
+	end := time.Now().Add(route.Wait(s.tv.host, muteConfirm))
 	for {
 		left := time.Until(end)
 		if left <= 0 {

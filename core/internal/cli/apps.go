@@ -13,6 +13,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -336,10 +337,10 @@ func (c *command) openApp(ctx context.Context, o device.AppOpener, args []string
 	return 0
 }
 
-// onScreen is the app on screen, or "" when the TV won't say or doesn't answer within
-// 2 s: close asks it on the side, and mustn't stall or fail over it.
-func onScreen(ctx context.Context, s device.Session) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+// onScreen is the app on the screen of the TV at host, or "" when it won't say or doesn't answer
+// within 2 s: close asks it on the side, and mustn't stall or fail over it.
+func onScreen(ctx context.Context, host string, s device.Session) (string, error) {
+	ctx, cancel := route.WithTimeout(ctx, host, 2*time.Second)
 	defer cancel()
 	a, err := s.Foreground(ctx)
 	if errors.Is(err, device.ErrRefused) || errors.Is(err, device.ErrNoAnswer) {
@@ -393,7 +394,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 	if code != 0 {
 		return code
 	}
-	was, err := onScreen(ctx, s)
+	was, err := onScreen(ctx, c.drv.Info().Host, s)
 	if err != nil {
 		return c.gone("close", err)
 	}
@@ -414,7 +415,7 @@ func (c *command) closeApp(ctx context.Context, args []string) int {
 	name := label(s, prev, apps)
 	goBack := func() error {
 		for i := 0; i < 12; i++ { // let the close land first (about 2 s at most)
-			fg, err := onScreen(ctx, s)
+			fg, err := onScreen(ctx, c.drv.Info().Host, s)
 			if err != nil {
 				return err
 			}

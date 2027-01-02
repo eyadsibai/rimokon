@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 var keys = func() map[string]string {
@@ -92,7 +93,7 @@ func (d *Driver) HoldKey(ctx context.Context, key device.Key, duration time.Dura
 		case <-timer.C:
 		}
 	}
-	release, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+	release, cancel := route.WithTimeout(context.WithoutCancel(ctx), s.host, time.Second)
 	defer cancel()
 	upErr := s.checkedKey(release, "keyup", name)
 	if downErr != nil {

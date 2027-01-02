@@ -62,23 +62,23 @@ func (b *beam) remoteSetup(ctx context.Context, args []string) error {
 	if old := all[name]; old != nil && (old.Value("kind") != kind || old.Value("host") != host || old.Value("remote") != "1") {
 		return errors.New("that name belongs to another device; use --name with a new name")
 	}
-	probe, stop := context.WithTimeout(ctx, 3*time.Second)
+	previous := os.Getenv(route.Selected)
+	local := os.Getenv(route.Local)
+	os.Unsetenv(route.Local)
+	defer os.Setenv(route.Local, local)
+	os.Setenv(route.Selected, host) // before the probe: it has longer on a remote route
+	defer os.Setenv(route.Selected, previous)
+	probe, stop := route.WithTimeout(ctx, host, 3*time.Second)
 	defer stop()
 	if !directProbe(probe, host, device.About(kind).Ports) {
 		return fmt.Errorf("%s didn't answer; check the remote route, TV power and access policy", host)
 	}
 	fmt.Fprintln(b.stderr, "Contacting only the named TV. Someone there may need to approve pairing.")
-	previous := os.Getenv(route.Selected)
-	local := os.Getenv(route.Local)
-	os.Unsetenv(route.Local)
-	defer os.Setenv(route.Local, local)
-	os.Setenv(route.Selected, host)
 	// Driver pairing may call discovery helpers after the directed probe.
 	// Keep that scoped to the handshake, just like the route marker.
 	guard := os.Getenv("BEAM_NO_DISCOVERY")
 	os.Setenv("BEAM_NO_DISCOVERY", "1")
 	defer os.Setenv("BEAM_NO_DISCOVERY", guard)
-	defer os.Setenv(route.Selected, previous)
 	return b.orPutBack(ctx, name, host, all[name] == nil, func() error { return device.TVSetup().AddRemoteTV(name, kind, host) }, func() error {
 		b.current(name)
 		d := discover.Device{Kind: kind, Name: name, IP: host}

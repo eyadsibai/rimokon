@@ -2,7 +2,13 @@
 
 package androidtv
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+)
 
 // A TV away from home (#191) is asked first: in standby it takes the power key. A wake packet only reaches
 // the TVs of this computer's own network, so none goes, and the way out is said instead.
@@ -18,7 +24,30 @@ func TestAway_On(t *testing.T) {
 			h.Beam("on").Want(0, "on\n", "")
 			h.wantKeys("POWER")
 			h.sim.Close()
-			h.Beam("on").WantMatch(1, "", `androidtv: .*a wake packet only works on the TV's own network\. .*wake_relay.*using-beam\.md#turn-a-tv-on-from-away\n`)
+			h.Beam("on").WantMatch(1, "", `\w+: .*a wake packet only works on the TV's own network\. .*wake_relay.*using-beam\.md#turn-a-tv-on-from-away\n`)
 		})
 	}
+}
+
+// An answer that comes too late from a TV at home, which has 4 s for a status, is waited for from one that
+// isn't.
+func TestAway_ALongWay(t *testing.T) {
+	const late = 5500 * time.Millisecond
+	contract.HomeAndAway(t, func(t *testing.T, away bool) {
+		h := newTV(t)
+		tv := h.sim.Simulator.(*atvremote.Sim)
+		far := contract.Far(t, h.host, tv.APIPort(), tv.PairPort())
+		h.tv(line{host: far.Host})
+		if away {
+			h.Away()
+		}
+		const reachable = `(?s).*"reachable": true,.*`
+		h.Beam("status", "--json").WantMatch(0, reachable, "")
+		far.Late(late)
+		if away {
+			h.Beam("status", "--json").WantMatch(0, reachable, "")
+			return
+		}
+		contract.Within(t, late, func() { h.Beam("status", "--json").WantMatch(0, `(?s).*"reachable": false,.*`, "") })
+	})
 }

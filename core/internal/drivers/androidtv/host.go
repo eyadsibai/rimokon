@@ -130,7 +130,7 @@ func (d *Driver) where(ctx context.Context) (string, error) {
 		if wait == 0 {
 			wait = knockWait
 		}
-		actx, cancel := context.WithTimeout(ctx, identityWait)
+		actx, cancel := route.WithTimeout(ctx, there, identityWait)
 		defer cancel()
 		p, err := remotev2.Ask(actx, net.JoinHostPort(there, strconv.Itoa(port)), wait)
 		if err != nil {

@@ -147,7 +147,7 @@ func (d *Driver) messageAt(ctx context.Context, host string, direct bool, savedK
 	}
 	tv := &TV{conf: d.conf, host: host, port: d.port, say: io.Discard}
 	if direct {
-		connectCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		connectCtx, cancel := route.WithTimeout(ctx, host, 5*time.Second)
 		conn, err := ws.DialURL(connectCtx, &url.URL{Scheme: "wss", Host: net.JoinHostPort(host, d.port)}, nil)
 		cancel()
 		if err != nil {
@@ -163,7 +163,7 @@ func (d *Driver) messageAt(ctx context.Context, host string, direct bool, savedK
 		return err
 	}
 
-	pairCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	pairCtx, cancel := route.WithTimeout(ctx, host, 3*time.Second)
 	err = tv.registerSavedKey(pairCtx, keyfile, key)
 	cancel()
 	if err != nil {
@@ -325,7 +325,7 @@ func (tv *TV) registerSavedKey(ctx context.Context, keyfile, savedKey string) er
 	if err := tv.sendRegistration(payload); err != nil {
 		return err
 	}
-	msg, _ := tv.next(3 * time.Second)
+	msg, _ := tv.next(route.Wait(tv.host, 3*time.Second))
 	if err := ctx.Err(); err != nil {
 		return err
 	}

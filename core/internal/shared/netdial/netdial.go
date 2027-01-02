@@ -30,6 +30,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // asksGetent is whether this build needs getent (a var, so tests can have it either way).
@@ -37,8 +38,10 @@ var asksGetent = goOnly
 
 // Dialer is net.Dialer, with the names only the system knows.
 type Dialer struct {
-	Timeout   time.Duration // for the lookup and the connection together; 0 is the context's alone
-	LocalAddr net.Addr      // optional source address, as in net.Dialer
+	// Timeout is for the lookup and the connection together, and longer on a remote route (route.Wait). 0 is the
+	// context's alone.
+	Timeout   time.Duration
+	LocalAddr net.Addr // optional source address, as in net.Dialer
 	// ControlContext is net.Dialer's: asked about each address as it's about to be connected to,
 	// however it was found. An error from it, and the next is tried.
 	ControlContext func(ctx context.Context, network, address string, c syscall.RawConn) error
@@ -46,6 +49,9 @@ type Dialer struct {
 
 // DialContext connects to addr, as net.Dialer's does.
 func (d Dialer) DialContext(ctx context.Context, network, addr string) (net.Conn, error) {
+	if host, _, err := net.SplitHostPort(addr); err == nil {
+		d.Timeout = route.Wait(host, d.Timeout)
+	}
 	c, err := d.dial(ctx, network, addr)
 	if limit, ok := ctx.Value(limitKey{}).(time.Duration); ok && err == nil {
 		AnsweredWithin(c, limit) // one that can't be limited is used all the same

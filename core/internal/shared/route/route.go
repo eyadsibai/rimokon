@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync/atomic"
 )
 
 // Path is the evidence reported to status, independent of the network address range.
@@ -125,17 +126,31 @@ func To(host, setting string) Path {
 const Selected = "RIMOKON_REMOTE_HOST"
 const Local = "RIMOKON_LOCAL_HOST"
 
-func Marked(host string) bool { return host != "" && host == os.Getenv(Selected) }
+// saved is what the settings say of the devices that have a remote setting, by their addresses: "1" or "0".
+var saved atomic.Pointer[map[string]string]
 
-func Remote(host string) bool {
-	if host == "" {
-		return false
+// Saved replaces what's known from the settings: each time they're read, as a driver has only its device's address.
+func Saved(hosts map[string]string) { saved.Store(&hosts) }
+
+// Said is what the owner says of host: "1" for a remote route, "0" for none, "" when nothing is said. What this
+// invocation was given goes before the settings.
+func Said(host string) string {
+	switch host {
+	case "":
+		return ""
+	case os.Getenv(Selected):
+		return "1"
+	case os.Getenv(Local):
+		return "0"
 	}
-	if Marked(host) {
-		return true
+	if hosts := saved.Load(); hosts != nil {
+		return (*hosts)[host]
 	}
-	if host == os.Getenv(Local) {
-		return false
-	}
-	return To(host, "").Remote()
+	return ""
 }
+
+// Marked says whether the owner says that host is on a remote route.
+func Marked(host string) bool { return Said(host) == "1" }
+
+// Remote says whether host is on a remote route, by what its owner says or else by what the route shows.
+func Remote(host string) bool { return host != "" && To(host, Said(host)).Remote() }

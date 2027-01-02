@@ -216,7 +216,7 @@ func (c *command) checkMessage(ctx context.Context, conf device.Config, host str
 	// For TVs with power control, use the read-only status probe.
 	_, controlsPower := c.drv.(device.Waker)
 	if reader, ok := c.drv.(device.InventoryReader); ok && controlsPower && host == conf.Host {
-		wait, cancel := context.WithTimeout(ctx, 3*time.Second)
+		wait, cancel := route.WithTimeout(ctx, host, 3*time.Second)
 		defer cancel()
 		return device.MessagePower(conf.Name, reader.Inventory(wait, conf).Power)
 	}

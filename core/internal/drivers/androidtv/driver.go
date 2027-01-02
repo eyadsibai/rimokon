@@ -34,6 +34,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -272,7 +273,7 @@ func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time
 		return nil, err
 	}
 	s := &session{d: d, host: h, audioSettings: device.KeptAudioSettings()}
-	cctx, cancel := context.WithTimeout(ctx, wait)
+	cctx, cancel := route.WithTimeout(ctx, h, wait)
 	defer cancel()
 	rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: connecting", h)
 	c.DialWait, c.Check = dialWait, func(p remotev2.Peer) error { return d.theTV(h, p) }

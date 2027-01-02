@@ -2,11 +2,17 @@
 
 package lg
 
-import "testing"
+import (
+	"testing"
+	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+)
 
 // A TV away from home (#191) is asked first: it may be on. A wake packet only reaches the TVs of this
 // computer's own network, so none goes, and the way out is said instead.
-const relay = `lgtv: .*a wake packet only works on the TV's own network\. .*wake_relay.*using-beam\.md#turn-a-tv-on-from-away\n`
+const relay = `\w+: .*a wake packet only works on the TV's own network\. .*wake_relay.*using-beam\.md#turn-a-tv-on-from-away\n`
 
 func TestAway_On(t *testing.T) {
 	for _, mac := range []string{"", "mac = '" + mac + "'"} { // one set up away from home has none saved
@@ -33,4 +39,40 @@ func TestAway_WhatElseTurnsATVOn(t *testing.T) {
 	h.sim.Set(to{"power": "off"})
 	h.Beam("youtube", "dQw4w9WgXcQ").WantMatch(1, "", relay)
 	h.Beam("notify", "--wake", "hello").WantMatch(3, "", relay)
+}
+
+// An answer that comes too late from a TV at home is waited for from one that isn't.
+func TestAway_ALongWay(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		late       time.Duration
+		args       []string
+		home, away func(r *contract.Result)
+	}{
+		{"on", 3500 * time.Millisecond, []string{"on"}, // at home 2 s, and then the packet goes
+			func(r *contract.Result) { r.Want(0, woken, "") },
+			func(r *contract.Result) { r.Want(0, "already on\n", "") }},
+		{"notify", 6500 * time.Millisecond, []string{"-t", "living", "notify", "--stdin"}, // at home 5 s
+			func(r *contract.Result) { r.WantMatch(3, "", `\w+: .*, so the message wasn't shown\. .*\n`) },
+			func(r *contract.Result) { r.Want(0, "", "") }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			contract.HomeAndAway(t, func(t *testing.T, away bool) {
+				h := newTV(t)
+				far := contract.Far(t, h.host, lg.Ports...)
+				h.tvs("living", tvSettings("living", "lg", far.Host, "mac = '"+mac+"'"))
+				if away {
+					h.Away()
+				}
+				h.Beam("vol").Want(0, "12\n", "") // it takes the key there too
+				far.Late(tc.late)
+				run := func() *contract.Result { return h.with(noWOL).input("hello").Beam(tc.args...) }
+				if away {
+					tc.away(run())
+					return
+				}
+				contract.Within(t, tc.late, func() { tc.home(run()) })
+			})
+		})
+	}
 }

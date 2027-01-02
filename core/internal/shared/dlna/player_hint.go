@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -132,7 +133,7 @@ func playerControl(ctx context.Context, host string, port int) (*Player, error) 
 	read := func() <-chan playerResult {
 		out := make(chan playerResult, 1)
 		go func() {
-			short, stop := context.WithTimeout(ctx, directWait)
+			short, stop := route.WithTimeout(ctx, host, directWait)
 			defer stop()
 			out <- readPlayer(short, host, old.Location, addrs)
 		}()

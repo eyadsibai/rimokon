@@ -17,6 +17,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
 // Known follows a device that's never paired, as a Cast device or a speaker, so that it shows no key or
@@ -60,7 +61,7 @@ var (
 
 const (
 	knockWait = 700 * time.Millisecond
-	idWait    = 2 * time.Second // for the device to say its id
+	idWait    = 2 * time.Second // for the device to say its id; both are longer on a remote route
 )
 
 // identity is what a device was known by at the address saved then. At another address, which somebody has
@@ -240,7 +241,7 @@ func (k *Known) learn(ctx context.Context, h string) {
 		k.save(identity{Host: h, MAC: mac})
 		return
 	}
-	ctx, cancel := context.WithTimeout(ctx, idWait)
+	ctx, cancel := route.WithTimeout(ctx, h, idWait)
 	defer cancel()
 	if id, said := k.ID(ctx, h); said && ctx.Err() == nil {
 		k.save(identity{Host: h, MAC: mac, ID: id})
@@ -248,7 +249,7 @@ func (k *Known) learn(ctx context.Context, h string) {
 }
 
 func (k *Known) idAt(ctx context.Context, host string) string {
-	ctx, cancel := context.WithTimeout(ctx, idWait)
+	ctx, cancel := route.WithTimeout(ctx, host, idWait)
 	defer cancel()
 	id, said := k.ID(ctx, host)
 	if !said {

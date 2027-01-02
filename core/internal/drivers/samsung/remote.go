@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
@@ -523,7 +524,7 @@ func (s *session) installedApps(ctx context.Context) (apps []device.App, listed 
 	if err := c.send(request("ms.channel.emit", "event", "ed.installedApp.get", "to", "host")); err != nil {
 		return nil, false, err
 	}
-	end := time.Now().Add(appListWait)
+	end := time.Now().Add(route.Wait(s.d.now(), appListWait))
 	for {
 		raw, err := c.next(ctx, time.Until(end))
 		var re *remoteErr

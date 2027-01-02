@@ -128,6 +128,7 @@ func (d *Driver) endpointAt(host string) (*session, error) {
 		}
 		return conn, err
 	})
+	s.client.Timeout = route.Wait(host, requestTimeout)
 	return s, nil
 }
 
