@@ -1,6 +1,6 @@
 # What a background service would save (#185)
 
-**Not built, as decided on 2 January 2027.** Rimokon gets no background service, and no file in which its programs share what the TV last said. Most of what a service would save came from a few smaller changes instead ([#920](https://github.com/eyadsibai/rimokon/pull/920)). This is the study behind that, from 25 and 26 December 2026. All of it ran against simulated TVs, nothing against a real one. [A short page](daemon-185.md) says what would have to be decided if the service comes back.
+**Not built, as decided on 2 January 2027.** Rimokon gets no background service through which all its programs talk to the TV, and no file in which they share what the TV last said. Most of what a service would save came from a few smaller changes instead ([#920](https://github.com/eyadsibai/rimokon/pull/920)). This is the study behind that, from 25 and 26 December 2026. All of it ran against simulated TVs, nothing against a real one. [A short page](daemon-185.md) says what would have to be decided if the service comes back.
 
 ## In short
 
@@ -11,12 +11,12 @@
 
 ## What was measured
 
-The parts of Rimokon have no service that they share. For each look at the TV, the bar and the windows start the program `rimokon`: it connects, asks and ends. A few more programs stay while something is open, and they are named below. So there are two questions. What does all that take while nobody presses anything, and how long does a button take?
+Casting has a background service of its own, and this study isn't about that one. For each look at the TV, the bar and the windows start the program `rimokon`: it connects, asks and ends. A few more programs stay while something is open, and they are named below. So there are two questions. What does all that take while nobody presses anything, and how long does a button take?
 
 Three things can be open:
 
 - **The bar**, with its panel closed. It asks for the status every 30 s. It also keeps `rimokon mpris` running for the media keys, which looks at the TV every 10 s while it's on. This is what runs all day.
-- **The bar and a remote.** The remote's window asks for the status every 5 s and for the apps once a minute. It keeps an open remote (`rimokon pipe`), and a program that hears what is being cast.
+- **The bar and a remote.** The remote's window asks for the status every 5 s and for the apps once a minute. It keeps an open remote (`rimokon pipe`), a program that hears what is being cast, and with that the casting service.
 - **All:** the bar, two remotes, and the page on a phone, which asks every 4 s.
 
 ## A minute in which nobody presses anything

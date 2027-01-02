@@ -1,6 +1,6 @@
 # A background service (#185)
 
-**Not built, as decided on 2 January 2027.** It may come back later. [The study](daemon-185-measurements.md) has the numbers, and what was changed instead.
+**Not built, as decided on 2 January 2027.** It may come back later. [The study](daemon-185-measurements.md) has the numbers, and what was changed instead. Casting has a background service of its own already, and this page isn't about that one.
 
 ## What was proposed
 
