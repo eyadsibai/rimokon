@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 )
 
@@ -25,7 +26,7 @@ func TestALateKeyRecordsNothing(t *testing.T) {
 	p := keypress.New(func(string) {})
 	defer p.End()
 	begun := 0
-	input := &pipeInput{p: &pipe{s: s}, arrows: newArrowQueue(), talks: talks{run: func(*talk) { begun++ }}}
+	input := &pipeInput{p: &pipe{s: s}, arrows: androidshell.NewArrows(), talks: talks{run: func(*talk) { begun++ }}}
 	late := p.At("hold", time.Now().Add(-time.Minute))
 	defer late.Done()
 	if err := input.do(late.In(bg), "hold", voiceHold); !errors.Is(err, keypress.ErrLate) || begun != 0 {

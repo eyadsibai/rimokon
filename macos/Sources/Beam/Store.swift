@@ -382,7 +382,8 @@ final class Store: ObservableObject {
         tvID = tv.str("id")
         tvKind = tv.str("backend")
         controlOnly = !tv.can("cast")
-        volumeSteps = !tv.can("level") && tv.str("backend") != "cec"  // CEC may say one
+        // One that says a level all the same can go to one: a TV set with Fire OS, not a stick. Over HDMI-CEC one may come later
+        volumeSteps = !tv.can("level") && tv.str("backend") != "cec" && (tv["volume"] as? NSNumber) == nil
         pipeTargetSupported = tv.keys.contains("endpoint") && tv.keys.contains("wake_target")
         tvEndpoint = tv.str("endpoint")
         wakeTarget = tv.str("wake_target")
@@ -443,7 +444,7 @@ final class Store: ObservableObject {
             } else if audioIsCurrent {
                 if reachable && stepVolumeOnly {
                     volumeReachable = true
-                    muted = false // ECP does not report the mute state.
+                    muted = tv.bool("muted") // never for a Roku, which doesn't say it
                 } else if reachable, tv["volume"] != nil {
                     level = VolumeLevel(tv)
                     if !holdingMute { muted = tv.bool("muted") }
@@ -728,10 +729,10 @@ final class Store: ObservableObject {
 
     func toggleMute() {
         guard !speakerMode || (speakerOutput?.reachable == true && volumeReachable) else { return }
-        if stepVolumeOnly && !speakerMode && !hasSonos {   // ECP doesn't say whether it's muted
+        if stepVolumeOnly && !speakerMode && !hasSonos {   // a Roku doesn't say whether it's muted, and its mute goes both ways: every press counts
             guard volumeReachable else { return }
             newAction()
-            ask(volumeAsk(.press, ["mute"]))   // the other way each time, so every one counts
+            ask(volumeAsk(.press, [muted ? "unmute" : "mute"]))
             return
         }
         newAction()

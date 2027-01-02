@@ -1077,7 +1077,7 @@ function showAbilities(s, speaker, apps) {
   $("type-card").hidden = speaker || tv.can_cast === false && !canType && !tv.can_link;   // it's for links too
   // A TV on another network, such as over Tailscale, fetches nothing from this computer. It can fetch a link by itself
   $("foot").textContent = tv.can_link ? inWords("This TV is on another network, so this computer can't cast files to it. A link straight to a video plays, and so do the TV's own apps.", false) :
-    tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name} TV; a YouTube link opens in its own app.` :
+    tv.can_cast === false && canType ? `Videos can't be cast to a ${tv.kind_name.replace(/ TV$/, "")} TV; a YouTube link opens in its own app.` :
     tv.can_cast === false ? `This TV is controlled over ${tv.kind_name}: power, volume and the keys it accepts.` :
     tv.can_keys === false ? "This TV takes casting only." :
     tv.can_type === false ? `Typing and search aren't available on ${tv.kind_name} TVs.` : "";

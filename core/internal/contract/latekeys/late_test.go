@@ -54,10 +54,12 @@ func TestPipeDropsLateKeys(t *testing.T) {
 	}{
 		{name: "lg connecting", kind: "lg", hold: simkit.Both, typed: 1, enters: 1},
 		{name: "androidtv connecting", kind: "androidtv", hold: simkit.Both, typed: 1, enters: 1},
+		{name: "firetv connecting", kind: "firetv", hold: simkit.Both, typed: 1, enters: 1},
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, enters: 1},
 		{name: "cec", kind: "cec", hold: simkit.Both, connected: true, first: "key LEFT", enters: 1},
 		{name: "cec asked its volume", kind: "cec", limits: true, hold: simkit.Both, connected: true, first: "key VOLUMEUP", enters: 1},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
+		{name: "firetv asked its volume", kind: "firetv", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
 		{name: "samsung", kind: "samsung", hold: simkit.Both, connected: true, quiet: true, first: "key LEFT", enters: 1},
 		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, first: "key LEFT", typed: 1, enters: 1},
 		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, first: "key LEFT", typed: 1, enters: 1},
@@ -124,10 +126,12 @@ func TestTerminalDropsLateKeys(t *testing.T) {
 		key        string
 	}{
 		{name: "androidtv connecting", kind: "androidtv", hold: simkit.Both, key: "\x1b[A"},
+		{name: "firetv connecting", kind: "firetv", hold: simkit.Both, key: "\x1b[A"},
 		{name: "samsung connecting at the first key", kind: "samsung", hold: simkit.Both, connected: true, key: "\x1b[A"},
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, connected: true, key: "\x1b[A"},
 		{name: "lg connecting", kind: "lg", hold: simkit.Both, key: "\x1b[A"},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, key: "+"},
+		{name: "firetv asked its volume", kind: "firetv", limits: true, hold: simkit.Answers, connected: true, key: "+"},
 		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, key: "\x1b[A"},
 		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, key: "+"},
 	} {
@@ -179,6 +183,7 @@ func TestSlowConnectionCostsNoKey(t *testing.T) {
 	}{
 		{"lg ignores the first connection", "lg", func(d *tv) { d.stall() }},
 		{"androidtv", "androidtv", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
+		{"firetv", "firetv", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
 		{"roku", "roku", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
 	} {
 		for _, how := range []string{"pipe", "terminal"} {
@@ -220,7 +225,7 @@ func TestSlowConnectionCostsNoKey(t *testing.T) {
 
 // Keys that come in one read, as they do when they're typed fast or over a slow line, are a key each.
 func TestTerminalTakesEachKeyOfARead(t *testing.T) {
-	for _, kind := range kinds("lg", "samsung", "androidtv", "cec", "roku") {
+	for _, kind := range kinds("lg", "samsung", "androidtv", "firetv", "cec", "roku") {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)
@@ -262,7 +267,7 @@ func TestHeldKeyLostSaysSo(t *testing.T) {
 // Every way a key has to the TV asks whether it's too late: when all of them are, none of them does
 // anything, with volume limits and without; what's typed still comes.
 func TestEveryKeyCanBeLate(t *testing.T) {
-	for _, kind := range kinds("lg", "samsung", "androidtv", "cec", "roku") {
+	for _, kind := range kinds("lg", "samsung", "androidtv", "firetv", "cec", "roku") {
 		for _, limits := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/limits=%v", kind, limits), func(t *testing.T) {
 				t.Parallel()
@@ -301,7 +306,7 @@ func TestEveryKeyCanBeLate(t *testing.T) {
 // A TV lost while a key waits for its volume level ends the remote, also when the key was dropped by
 // then: neither the volume limits nor a slow TV is what's wrong (#831).
 func TestLostWithALateKeyEndsTheRemote(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv"} {
+	for _, kind := range []string{"lg", "androidtv", "firetv"} {
 		for _, how := range []string{"pipe", "terminal"} {
 			t.Run(kind+"/"+how, func(t *testing.T) {
 				t.Parallel()
@@ -325,7 +330,7 @@ func TestLostWithALateKeyEndsTheRemote(t *testing.T) {
 				d.drop()
 				code := ends()
 				// (an Android TV is asked over a connection of its own, which can't be made any more)
-				gone := strings.Contains(out(), "connection to the TV") || strings.Contains(out(), "not reachable")
+				gone := strings.Contains(out(), "connection to the TV") || strings.Contains(out(), "connection to the Fire TV") || strings.Contains(out(), "not reachable")
 				if code != 1 || !gone || strings.Contains(out(), "volume limit") {
 					t.Errorf("exit %d, said %q", code, out())
 				}

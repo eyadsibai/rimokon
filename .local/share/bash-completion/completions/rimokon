@@ -24,6 +24,8 @@ _rimokon_samsungtv_cmds="status on off vol mute unmute play pause stop ff rew in
 _rimokon_androidtv_cmds="pair status on off vol mute unmute play pause stop ff rew next prev input
   apps app foreground open youtube ytsearch key type voice remote pipe cast host adb shot peek
   playing seek close moonlight"
+_rimokon_firetv_cmds="pair status host on off vol mute unmute play pause stop ff rew next prev
+  playing seek apps app close foreground youtube ytsearch key type shot peek remote pipe"
 _rimokon_rokutv_cmds="find status host on off vol mute unmute play pause ff rew input apps app
   youtube key type remote pipe"
 _rimokon_cectv_cmds="status on off input vol mute unmute play pause stop ff rew next prev key
@@ -40,6 +42,8 @@ _rimokon_samsungtv_keys="UP DOWN LEFT RIGHT ENTER RETURN HOME EXIT MENU INFO SOU
 _rimokon_androidtv_keys="UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE INPUT POWER
   VOLUMEUP VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN
   RED GREEN YELLOW BLUE"
+_rimokon_firetv_keys="UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE POWER VOLUMEUP
+  VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN YELLOW BLUE"
 _rimokon_cectv_keys="UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO INPUT POWER VOLUMEUP VOLUMEDOWN MUTE
   PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN GUIDE RED GREEN YELLOW BLUE"
 _rimokon_screen_opts="--extend --mirror --audio --no-audio --mode --pos --scale"
@@ -60,8 +64,8 @@ _rimokon_scenes() {
 }
 
 # The command for the TV `rimokon tv` talks to (by name, prefix or kind; or the current one),
-# given the -t value: lgtv, samsungtv, cectv or androidtv (an LG, Samsung, HDMI-CEC
-# or Android TV: rimokon tv), or tv_dlna / tv_chromecast for a TV set up for casting only
+# given the -t value: lgtv, samsungtv, cectv, androidtv or firetv (an LG, Samsung, HDMI-CEC,
+# Android or Fire TV: rimokon tv), or tv_dlna / tv_chromecast for a TV set up for casting only
 _rimokon_tv_tool() {
   local kind
   kind=$(command rimokon ${1:+-t "$1"} --complete tvs 2>/dev/null </dev/null | awk '$1 == "*" { print $3; exit }')   # the one marked
@@ -69,6 +73,7 @@ _rimokon_tv_tool() {
     lg|'') echo lgtv ;;
     samsung) echo samsungtv ;;
     androidtv) echo androidtv ;;
+    firetv) echo firetv ;;
     roku) echo rokutv ;;
     dlna) echo tv_dlna ;;
     chromecast) echo tv_chromecast ;;
@@ -103,7 +108,7 @@ _rimokon_tool() {
   fi
   sub=${COMP_WORDS[i]}
   case $tool in
-    lgtv|samsungtv|androidtv|cectv|rokutv)
+    lgtv|samsungtv|androidtv|firetv|cectv|rokutv)
       case $sub in
         key) var="_rimokon_${tool}_keys"; _rimokon_reply "${!var}" ;;
         vol) ((n == 1)) && _rimokon_reply "up down" ;;
@@ -117,7 +122,7 @@ _rimokon_tool() {
         ytsearch) [[ $tool != cectv && $_rimokon_cur == -* ]] && ((n <= 2)) &&
                     if [[ $tool == lgtv ]]; then _rimokon_reply "--stdin --on-tv"; else _rimokon_reply "--stdin"; fi ;;
         adb) [[ $tool == androidtv ]] && ((n == 1)) && _rimokon_reply "status setup pair connect off" ;;
-        apps|playing) [[ $tool == androidtv || $tool == rokutv && $sub == apps ]] && _rimokon_reply "--json" ;;
+        apps|playing) [[ $tool == androidtv || $tool == firetv || $tool == rokutv && $sub == apps ]] && _rimokon_reply "--json" ;;
         gridtype) ((n == 1)) && _rimokon_reply "--replace" ;;
         devmode) if ((n == 1)); then _rimokon_reply "renew status fetch set gui install"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == install ]]; then _rimokon_reply "moonlight"; fi ;;
       esac ;;

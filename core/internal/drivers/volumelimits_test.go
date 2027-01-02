@@ -23,6 +23,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/cec"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/dlnatv"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/firetv"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/roku"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
@@ -32,6 +33,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/cast"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cecclient"
 	"github.com/eyadsibai/rimokon/core/internal/sim/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
@@ -109,6 +111,20 @@ func rokuTV(t *testing.T, _ string) aTV {
 		func() {}, func() string { return level(s.State().Volume, s.State().Muted) }} // it never says its level
 }
 
+// fireTV is a stick, which never knows how loud the TV is that it's plugged into. It lets anybody in.
+func fireTV(t *testing.T, state string) aTV {
+	t.Helper()
+	s, err := firetv.Start(firetv.Options{Port: firetv.FreePort, DIALPort: firetv.FreePort, SSDPPort: firetv.FreePort,
+		TV: map[string]any{"no_prompt": true, "muted": true}})
+	must(t, err)
+	t.Cleanup(func() { s.Close() })
+	return aTV{device.Config{Kind: "firetv", Host: s.Host(), Fields: map[string]string{"api_port": strconv.Itoa(s.Port())}}, func() {
+		if state == "unreachable" {
+			s.Close()
+		}
+	}, func() string { return level(s.State().OtherLoud, s.State().Muted) }}
+}
+
 func androidTV(t *testing.T, state string) aTV {
 	cert, key := filepath.Join(config.KeysDir(), "androidtv-cert.pem"), filepath.Join(config.KeysDir(), "androidtv-key.pem")
 	_, err := remotev2.EnsureIdentity(cert, key, "Beam", config.WritePrivate)
@@ -170,7 +186,7 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 	home := t.TempDir()
 	for k, v := range map[string]string{"HOME": home, "XDG_CONFIG_HOME": home + "/config", "XDG_STATE_HOME": home + "/state",
 		"XDG_CACHE_HOME": home + "/cache", "XDG_RUNTIME_DIR": home + "/run", "BEAM_TV": "", "BEAM_TEST_NO_WOL": "1",
-		"LGTV_HOST": "", "SAMSUNGTV_HOST": "", "ROKUTV_HOST": "", "CAST_HOST": ""} {
+		"LGTV_HOST": "", "SAMSUNGTV_HOST": "", "FIRETV_HOST": "", "ROKUTV_HOST": "", "CAST_HOST": ""} {
 		t.Setenv(k, v)
 	}
 	must(t, os.MkdirAll(home+"/run", 0o700))
@@ -190,6 +206,7 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 		samsungKey   = "TV at HOST didn't take the key press (%s). Is it on and paired?"
 		androidGone  = "the connection to the TV closed"
 		androidAgain = "TV at HOST not reachable (Couldn't connect to HOST:PORT). Is it on? Try: rimokon on" // a mute connects anew
+		fireGone     = "the connection to the Fire TV closed"
 		castGone     = "the connection to the Cast device was lost"
 		castMute     = "the Cast device didn't mute (%s)"
 	)
@@ -206,6 +223,8 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 		{"samsung", "unreachable", samsungTV, says{samsungGone, fmt.Sprintf(samsungKey, "[Errno 111] Connection refused"), dlnaGone, samsungGone}},
 		{"androidtv", "silent", androidTV, refused("", noLevel)}, // its only mute key might unmute
 		{"androidtv", "unreachable", androidTV, says{androidGone, androidGone, androidAgain, androidAgain}},
+		{"firetv", "silent", fireTV, refused("", "")}, // it says whether it's muted
+		{"firetv", "unreachable", fireTV, says{fireGone, fireGone, fireGone, fireGone}},
 		{"roku", "silent", rokuTV, refused("", noLevel)}, // nor has it a mute key that only mutes
 		{"chromecast", "silent", chromecastTV, refused("no answer in 2s", fmt.Sprintf(castMute, "Execution of mute volume timed out after 2 s."))},
 		{"chromecast", "unreachable", chromecastTV, says{castGone, castGone, fmt.Sprintf(castMute, "the connection to it was lost"), castGone}},

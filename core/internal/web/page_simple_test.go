@@ -285,7 +285,7 @@ const show = (name, s) => {
   for (const b of [...$("s-plays").children, ...$("s-apps").children]) assert(b.textContent, name + ": a key has no word");
 };
 const box = (tv) => ({ id: "box", on: true, reachable: true, volume: 12, muted: false, ...tv });
-for (const { tv } of kinds) show(tv.backend, { tv: box(tv), apps: ["lg", "samsung", "androidtv", "roku"].includes(tv.backend) ? apps : [] });  // as the server gives them
+for (const { tv } of kinds) show(tv.backend, { tv: box(tv), apps: ["lg", "samsung", "androidtv", "firetv", "roku"].includes(tv.backend) ? apps : [] });  // as the server gives them
 const dlna = box(kinds.find((k) => k.tv.backend === "dlna").tv), google = box(kinds.find((k) => k.tv.backend === "chromecast").tv);
 for (const state of ["playing", "paused", "loading"]) show("dlna, its cast is " + state, { tv: dlna, cast: { state, tv: "box" } });
 show("dlna, a cast on another TV", { tv: dlna, cast: { state: "playing", tv: "den" } });
@@ -324,7 +324,7 @@ console.log(JSON.stringify(out));
 	const volume = "quieter mute louder"
 	want := map[string]string{
 		"lg": "power " + volume + " arrows apps", "samsung": "power " + volume + " arrows apps", "androidtv": "power " + volume + " arrows apps",
-		"roku": "power " + volume + " arrows apps", "cec": "power " + volume + " arrows",
+		"firetv": "power " + volume + " arrows apps", "roku": "power " + volume + " arrows apps", "cec": "power " + volume + " arrows",
 		// For casting only: nothing turns them off, and they have no arrows. One plays and pauses whatever is on it, the other a cast from here
 		"chromecast": volume + " play pause", "dlna": volume, "invented": volume,
 		"dlna, its cast is playing": volume + " cast pause", "dlna, its cast is paused": volume + " cast resume", "dlna, its cast is loading": volume,

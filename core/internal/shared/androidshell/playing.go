@@ -1,4 +1,4 @@
-package androidtv
+package androidshell
 
 import (
 	"context"
@@ -34,19 +34,15 @@ type mediaSession struct {
 	actions           device.PlaybackActions
 }
 
+// recordUser is the end of a MediaSessionRecord's first line, from Android 7 on.
+var recordUser = lazy.Pattern(` \((?:userId|uid)=-?[0-9]+\)$`)
+
 // recordPackage is the package in a MediaSessionRecord's first line, "<tag> <package>/<tag>
-// (userId=N)", ok false for any other line. An app picks the tag, and it may hold spaces
-// ("My Player") or slashes, so the same tag on both sides marks where the package is.
+// (userId=N)", ok false for any other line. Android 7 ends it with "(uid=N)", and 5 and 6 end it
+// with the tag. An app picks the tag, and it may hold spaces ("My Player") or slashes, so the same
+// tag on both sides marks where the package is.
 func recordPackage(line string) (pkg string, ok bool) {
-	line = textfmt.RStrip(line)
-	i := strings.LastIndex(line, " (userId=")
-	if i < 0 || !strings.HasSuffix(line, ")") {
-		return "", false
-	}
-	if _, err := strconv.Atoi(line[i+len(" (userId=") : len(line)-1]); err != nil {
-		return "", false
-	}
-	line = line[:i]
+	line = recordUser.ReplaceAllString(textfmt.RStrip(line), "")
 	for i := len(line) - 1; i > 0; i-- { // the shortest tag first
 		if line[i] != '/' {
 			continue
@@ -100,9 +96,9 @@ func intIn(re *lazy.Regexp, s string, otherwise int64) int64 {
 	return otherwise
 }
 
-// clean is text an app set, minus control characters: it ends up in terminals and the bar,
+// Clean is text an app set, minus control characters: it ends up in terminals and the bar,
 // so an escape sequence in a title mustn't reach them.
-func clean(s string) string {
+func Clean(s string) string {
 	return textfmt.Strip(strings.Map(func(r rune) rune {
 		if unicode.IsControl(r) {
 			return -1
@@ -112,7 +108,7 @@ func clean(s string) string {
 }
 
 func cleanTitle(s string) string {
-	if s = clean(s); s == "null" {
+	if s = Clean(s); s == "null" {
 		return ""
 	}
 	return s
@@ -135,7 +131,7 @@ func parseMediaSessions(text string) []*mediaSession {
 	for _, line := range textfmt.SplitLines(text) {
 		if pkg, ok := recordPackage(line); ok {
 			cur = nil
-			if packageRe.MatchString(pkg) {
+			if Package.MatchString(pkg) {
 				cur = &mediaSession{pkg: pkg}
 				out = append(out, cur)
 			}
@@ -184,9 +180,9 @@ func parseUptime(line string) int64 {
 	return int64(n * 1000)
 }
 
-// playingFrom is what plays, from the output of nowPlayingScript: the first active session
+// PlayingFrom is what plays, from the output of PlayingLine: the first active session
 // that plays, else the first active one that's paused or buffering; nil when none is.
-func playingFrom(text string, known map[string]string) *device.Playing {
+func PlayingFrom(text string, known map[string]string) *device.Playing {
 	first, _, _ := strings.Cut(text, "\n")
 	now := parseUptime(first)
 	var pick, waiting *mediaSession
@@ -211,7 +207,7 @@ func playingFrom(text string, known map[string]string) *device.Playing {
 	if pick == nil {
 		return nil
 	}
-	p := &device.Playing{App: labelFor(pick.pkg, known), Package: pick.pkg, Title: pick.title, Channel: pick.subtitle,
+	p := &device.Playing{App: Label(pick.pkg, known), Package: pick.pkg, Title: pick.title, Channel: pick.subtitle,
 		State: playStates[pick.state], Position: device.NoPlace, Actions: pick.actions}
 	if pick.position >= 0 {
 		pos := float64(pick.position)
@@ -223,60 +219,80 @@ func playingFrom(text string, known map[string]string) *device.Playing {
 	return p
 }
 
-// nowPlayingScript is fixed: nothing from the TV or the user is in it.
-const nowPlayingScript = "cat /proc/uptime; dumpsys media_session"
+// PlayingLine is what PlayingFrom reads. It's fixed: nothing from the TV or the user is in it.
+const PlayingLine = "cat /proc/uptime; dumpsys media_session"
 
-func (t *adbTV) nowPlaying(ctx context.Context, timeout time.Duration) (*device.Playing, error) {
-	o, err := t.run(ctx, timeout, "shell", nowPlayingScript)
+// Player is what plays on a TV.
+type Player struct {
+	TV    TV
+	Known map[string]string // the apps' names, by package
+	// Step presses a key ("fast-forward" or "rewind") this many times, for the app that plays.
+	Step   func(ctx context.Context, key string, times int) error
+	Settle time.Duration // how long it takes until the TV says where a step got to (SeekSettle)
+}
+
+// Playing is what plays now, nil for nothing.
+func (p Player) Playing(ctx context.Context) (*device.Playing, error) {
+	out, _, err := p.TV.Shell(ctx, PlayingLine)
 	if err != nil {
 		return nil, err
 	}
-	return playingFrom(textfmt.DecodeReplace(o.stdout), knownLabels()), nil
-}
-
-var noMediaCommandRe = lazy.Pattern(`(?i)error|unknown|can't find|no shell command`)
-
-// mediaKey sends a media key to the app that plays (its media session), not the screen's
-// focus: fast-forward, rewind, play or pause.
-func (t *adbTV) mediaKey(ctx context.Context, key string) error {
-	out, errs, err := t.shell(ctx, "cmd", "media_session", "dispatch", key)
-	if err != nil {
-		return err
-	}
-	// Android 9 has no media_session command: "No shell command implementation.", status 0
-	if noMediaCommandRe.MatchString(out + "\n" + errs) {
-		_, _, err = t.shell(ctx, "input", "keyevent",
-			"KEYCODE_MEDIA_"+strings.ToUpper(strings.ReplaceAll(key, "-", "_")))
-	}
-	return err
+	return PlayingFrom(out, p.Known), nil
 }
 
 // Seeking: Android has no seek command, so it steps with fast-forward and rewind and looks
-// where it landed, at most seekRounds rounds of at most seekSteps presses. It's close
+// where it landed, at most seekRounds rounds of at most SeekSteps presses. It's close
 // enough within seekTolerance.
 const (
 	seekTolerance = 6 // seconds
 	seekRounds    = 4
-	seekSteps     = 40
+	SeekSteps     = 40
+	SeekSettle    = 600 * time.Millisecond
 )
 
-var seekSettle = 600 * time.Millisecond
+// NotPlaying is said when there's nothing to seek in.
+const NotPlaying = "nothing is playing that says where it is"
 
-const notPlaying = "nothing is playing that says where it is"
+// Seek goes to a place in what plays, or as far from where it is (relative), and says where it got to, below 0
+// when that isn't known.
+func (p Player) Seek(ctx context.Context, to time.Duration, relative bool) (time.Duration, error) {
+	target := int(to / time.Second)
+	if relative {
+		now, err := p.Playing(ctx)
+		if err != nil {
+			return -1, err
+		}
+		if now == nil || now.Position <= device.NoPlace {
+			return -1, device.Errorf(device.ErrCantDo, NotPlaying)
+		}
+		target = max(0, int(now.Position/time.Second)+target)
+	}
+	at, err := p.SeekTo(ctx, target)
+	if err != nil {
+		return -1, err
+	}
+	landed := time.Duration(at) * time.Second
+	if off := at - target; max(off, -off) > seekTolerance {
+		// Stepping is bounded, so a long way can fall short
+		return landed, device.Errorf(device.ErrCantDo, fmt.Sprintf("got to %s, not %s: the app jumps too little for that "+
+			"distance; seek again, or seek in the app", device.Clock(landed), device.Clock(time.Duration(target)*time.Second)))
+	}
+	return landed, nil
+}
 
-// seek steps the app that plays toward target seconds (apps jump 10 to 30 a step), and
+// SeekTo steps the app that plays toward target seconds (apps jump 10 to 30 a step), and
 // returns where it ended: a long way with small steps can end short.
-func (t *adbTV) seek(ctx context.Context, target int) (int, error) {
-	p, err := t.nowPlaying(ctx, t.timeout)
+func (p Player) SeekTo(ctx context.Context, target int) (int, error) {
+	now, err := p.Playing(ctx)
 	if err != nil {
 		return 0, err
 	}
-	if p == nil || p.Position <= device.NoPlace {
-		return 0, errAdb(notPlaying)
+	if now == nil || now.Position <= device.NoPlace {
+		return 0, failed(NotPlaying)
 	}
 	step := 0.0
 	for range seekRounds {
-		at := int(p.Position / time.Second)
+		at := int(now.Position / time.Second)
 		delta := target - at
 		if max(delta, -delta) <= seekTolerance {
 			break
@@ -287,31 +303,29 @@ func (t *adbTV) seek(ctx context.Context, target int) (int, error) {
 		}
 		n := 1
 		if step > 0 {
-			n = int(max(1, min(seekSteps, math.RoundToEven(math.Abs(float64(delta))/step))))
+			n = int(max(1, min(SeekSteps, math.RoundToEven(math.Abs(float64(delta))/step))))
 		}
 		start := time.Now()
-		for range n {
-			if err := t.mediaKey(ctx, key); err != nil {
-				return 0, err
-			}
+		if err := p.Step(ctx, key, n); err != nil {
+			return 0, err
 		}
-		sleep(ctx, seekSettle)
-		next, err := t.nowPlaying(ctx, t.timeout)
+		sleep(ctx, p.Settle)
+		next, err := p.Playing(ctx)
 		if err != nil {
 			return 0, err
 		}
 		if next != nil && next.Position > device.NoPlace {
-			p = next
+			now = next
 		}
 		played := 0.0
-		if p.State == "playing" {
+		if now.State == "playing" {
 			played = time.Since(start).Seconds()
 		}
-		moved := math.Abs(float64(int(p.Position/time.Second)-at) - played)
+		moved := math.Abs(float64(int(now.Position/time.Second)-at) - played)
 		if moved < 1 {
-			return 0, errAdb(fmt.Sprintf("%s doesn't jump with fast-forward and rewind, so it can't seek", p.Package))
+			return 0, failed(fmt.Sprintf("%s doesn't jump with fast-forward and rewind, so it can't seek", now.Package))
 		}
 		step = max(1, moved/float64(n))
 	}
-	return int(p.Position / time.Second), nil
+	return int(now.Position / time.Second), nil
 }

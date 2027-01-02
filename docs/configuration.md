@@ -4,6 +4,10 @@
 
 For a Roku TV or player, use `rimokon setup` or save a TV with `kind = "roku"` and `host = "<host>"`. The optional integer `api_port` defaults to 8060. `RIMOKON_ROKU_HOST` overrides the address for one command. The speaker link works as for other TVs. Setup learns an identity from the device information when available. If that identity changes, run setup again before sending a key. [Controls and limits](using-beam.md#roku-tvs-and-players).
 
+## Fire TV
+
+For an Amazon Fire TV, use `rimokon setup`, or save a TV with `kind = "firetv"` and `host = "<host>"` and run `rimokon pair`. The optional integer `api_port` is the port of its ADB debugging, 5555 by default. `RIMOKON_FIRETV_HOST` overrides the address for one command. Rimokon saves the TV's MAC address as `mac`, and finds the TV by that when its address changes. The key that the TV knows this computer by is in `~/.config/rimokon/keys/`. [Setting it up, and its limits](using-beam.md#amazon-fire-tv).
+
 ## Configuration
 
 Rimokon reads `~/.config/rimokon/config.toml` (or `$XDG_CONFIG_HOME/rimokon/config.toml`). `rimokon setup` writes TV and speaker tables, and you can edit the file by hand. Run `rimokon help config` for a quick reference to the file. See [the example](../examples/config.toml).
@@ -92,7 +96,7 @@ This table has each setting's key in `config.toml`, and its name in the environm
 
 | Old TV word | TOML key under `tv.<name>` | Type | Meaning |
 |---|---|---|---|
-| first bare word | `kind` | string | Canonical `lg`, `samsung`, `androidtv`, `roku`, `chromecast`, `dlna`, `cec`; accept existing aliases and preserve unknown kinds for existing unsupported-kind diagnostics |
+| first bare word | `kind` | string | Canonical `lg`, `samsung`, `androidtv`, `firetv`, `roku`, `chromecast`, `dlna`, `cec`; accept existing aliases and preserve unknown kinds for existing unsupported-kind diagnostics |
 | second bare word | `host` | string | Hostname, IPv4/IPv6 text, or CEC adapter (`auto`, device path). Keep provider-specific address syntax |
 | `mac=` | `mac` | string | MAC address as text |
 | | `remote` | boolean | `true` says that this computer reaches the TV over a private route, [away from home](using-beam.md#away-from-home). Rimokon then doesn't search for it, sends it no wake packet and serves it no files. `false` treats it as a TV at home even over a tunnel. Omit it and Rimokon looks at the route itself |
@@ -105,7 +109,7 @@ This table has each setting's key in `config.toml`, and its name in the environm
 | `addr=` | `addr` | integer | CEC logical address 0–14 (default 0) |
 | `adb=` | `adb` | boolean | Android TV network debugging flag, saved by `rimokon tv adb setup` |
 | `adbport=` | `adbport` | integer | Android wireless-debugging port, absent for default behavior |
-| `api_port=` | `api_port` | integer | Remote API port, default 6466 for Android TV or 8060 for Roku |
+| `api_port=` | `api_port` | integer | Remote API port, default 6466 for Android TV, 5555 for Fire TV or 8060 for Roku |
 | `pair_port=` | `pair_port` | integer | Pairing port, default 6467 |
 | `sdb=` | `sdb` | boolean | Samsung app inventory via Tizen Studio |
 | any other `word=value` | `extra.<word>` | string | Losslessly preserve other old fields, using quoted keys as needed. Do not give these fields new behavior |
@@ -136,7 +140,7 @@ A speaker table can be configured on its own. No TV table or default TV is requi
 - Missing `apps` or `video_dirs` uses the defaults. An explicit empty array selects no app buttons or video directories.
 - `learned` at `~/.local/state/rimokon/learned` keeps its machine-written plain format. Your TOML values win field by field for TVs and replace the whole named speaker or library record. If a learned Sonos and a named speaker have the same name, the user’s TOML entry wins. An explicit speaker link replaces a learned one. If the TOML is read-only, learned values are saved in `learned`; commands changing a value owned by that TOML ask you to edit it there. Only a TV or speaker that [has another address now](using-beam.md#when-a-tv-changes-address) is used at that one: `learned` remembers it beside the address in the TOML, until you change that. Writable TOML links retain their link-preserving edits.
 - `rimokon` exports the saved values over its original environment. Explicit `-t` and `-s` selections and environment `RIMOKON_TV` or `RIMOKON_SPEAKER` still choose the TV or speaker for an invocation. A process with discovery disabled remains disabled even if the saved setting differs. Named devices and libraries appear in lists only when saved in the settings files. `RIMOKON_SPEAKER` also accepts a speaker address or `kind:<ip>` for a command. A bare address that is not set up is treated as a Sonos.
-- Address overrides such as `RIMOKON_LG_HOST`, `RIMOKON_SAMSUNG_HOST`, `RIMOKON_ANDROIDTV_HOST`, `RIMOKON_ROKU_HOST`, `RIMOKON_CEC_ADAPTER` and `RIMOKON_CAST_HOST` are intended for individual commands. Existing permitted extension keys can be kept as strings in `[environment]`, including unknown plain settings and proxy variables with their exact (uppercase or lowercase) names. Saved address overrides apply regardless of the selected TV. Test and authorization variables and operating-system variables such as `HOME`, `PATH` and `XDG_*` belong in the process environment.
+- Address overrides such as `RIMOKON_LG_HOST`, `RIMOKON_SAMSUNG_HOST`, `RIMOKON_ANDROIDTV_HOST`, `RIMOKON_FIRETV_HOST`, `RIMOKON_ROKU_HOST`, `RIMOKON_CEC_ADAPTER` and `RIMOKON_CAST_HOST` are intended for individual commands. Existing permitted extension keys can be kept as strings in `[environment]`, including unknown plain settings and proxy variables with their exact (uppercase or lowercase) names. Saved address overrides apply regardless of the selected TV. Test and authorization variables and operating-system variables such as `HOME`, `PATH` and `XDG_*` belong in the process environment.
 - Pairing keys and library tokens remain in the private `keys/` directory next to the user config. Keep them out of dotfiles. Restart a running caster with `rimokon cast quit` to apply changed caster settings. After upgrading or moving the checkout, the caster notices its old service and restarts when safe.
 
 ### Saved shows
@@ -222,6 +226,7 @@ Some devices need more care:
 | Roku | A Roku never says its volume. During quiet hours, turning up, muting and unmuting are refused (the mute key also turns the sound back on); turning down works. Holding volume up or mute is refused whenever the TV has quiet hours. An app's startup volume can't be set on the Roku itself, only on a speaker linked to it. Tested with a simulator only. |
 | HDMI-CEC | `rimokon mute` works. The raw key that switches mute on and off, and "restore volume", are refused during quiet hours, because the audio system's report doesn't say how loud the TV is. Without an audio system, unmuting is refused too, and the mute key only mutes. |
 | Android TV | During quiet hours, Rimokon turns the TV down to an app's startup volume, but not up to it: when the TV is quieter, the app opens and the volume stays. Outside them, a press shows how far one key goes. If the keys don't stop at the startup volume, Rimokon takes that press back. The mute key only switches between on and off, so Rimokon asks the TV for its state first. |
+| Fire TV | A stick never says how loud the TV is that it's plugged into, and a TV set with Fire OS 5 doesn't say its own volume. During quiet hours, turning up and unmuting are refused there; turning down and muting work. An app's startup volume can't be set there, only on a speaker linked to it. On a TV set with Fire OS 6, only turning up is refused. From Fire OS 7 on, a TV set's limits work as on other TVs. Tested with a simulator only. |
 | HEOS | Set `pid` for each speaker with quiet hours. Until Rimokon knows it, the limit may count for another HEOS player too. |
 | MusicCast | Each zone can have its own limit. |
 | Sonos | With quiet hours for any Sonos, commands that go to `soco-cli` are refused unless they only read, such as `list_queue`. Rimokon's own Sonos commands work, within the limits. |
@@ -258,7 +263,7 @@ Run `rimokon doctor` during a call to see the name of the app that uses the micr
 Rimokon searches the network only when you run `rimokon discover` or `rimokon setup`. A search takes at most twelve seconds, and works like this:
 
 - **Asking everyone:** it sends the usual searches (SSDP and mDNS), as other apps do.
-- **Asking one by one:** it also asks the addresses near this computer directly, so a firewall that drops the answers to a search doesn't hide a TV or speaker. This covers a private IPv4 network up to a /22, or the /24 around this computer when the network is larger, and up to 1,024 addresses in all. If there are more, each search starts at another place. It tries seven ports on each: 3001 (LG), 8001 (Samsung), 6466 (Android TV), 8009 (Google Cast), 1400 (Sonos), 1255 (HEOS) and 80 (MusicCast).
+- **Asking one by one:** it also asks the addresses near this computer directly, so a firewall that drops the answers to a search doesn't hide a TV or speaker. This covers a private IPv4 network up to a /22, or the /24 around this computer when the network is larger, and up to 1,024 addresses in all. If there are more, each search starts at another place. It tries eight ports on each: 3001 (LG), 8001 (Samsung), 6466 (Android TV), 8009 (Google Cast), 1400 (Sonos), 1255 (HEOS), 80 (MusicCast) and 5555 (a Fire TV's ADB debugging).
 - **Not asked:** networks of containers, virtual machines and VPNs, tailnets included. For a TV that a search can't reach, give its address: `rimokon setup <its address>`. A TV over a VPN also needs its kind: see [Away from home](using-beam.md#away-from-home).
 - **A Cast display found only by its address** is listed with casting. Its own ID isn't trusted, so setup asks you before it takes the place of a TV you saved.
 - **A speaker** is listed only when it says itself what it is: an open port isn't enough. Sonos or HEOS speakers that play as a group are listed once, with the other rooms named; `rimokon setup` names those you haven't saved too, and `rimokon setup <its address>` adds one. A speaker you saved by a host name is recognised: the name is looked up, for two seconds at most, and not with discovery off.

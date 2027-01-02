@@ -373,6 +373,16 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, roku+" apps --", "--json")
 	subset(t, roku+" key", c(roku+" key "), words("UP OK BACKSPACE InstantReplay"))
 
+	h.File("config/rimokon/config.toml", plain+nonplain+"\n[tv.fire_room]\nkind='firetv'\nhost='127.0.0.1'\n", 0o600)
+	subset(t, firetv, c(firetv+" "), h.subs[firetv])
+	noneOf(t, firetv, c(firetv+" "), words("cast input open adb notify gridtype"))
+	matches(t, c, firetv+" vol ", "up down")
+	matches(t, c, firetv+" apps --", "--json")
+	matches(t, c, firetv+" playing --", "--json")
+	matches(t, c, firetv+" youtube --", "--stdin")
+	subset(t, firetv+" type", c(firetv+" type --"), words("--enter"))
+	subset(t, firetv+" key", c(firetv+" key "), words("UP ENTER BACK SETTINGS PLAYPAUSE"))
+
 	h.File("config/rimokon/config.toml", plain+nonplain, 0o600)
 }
 

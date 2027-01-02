@@ -1,4 +1,4 @@
-package androidtv
+package androidshell
 
 import (
 	"strings"
@@ -20,16 +20,16 @@ func saying(state string) string {
 // app's text, and whatever that says isn't the state.
 func TestAnAppsOwnTextIsntItsState(t *testing.T) {
 	for _, text := range []string{"custom actions=[Action:mName='label, state=3, position=5000, more', mIcon=1]", "custom actions=[], active item id=-1, error=no, state=3, position=5000"} {
-		if p := playingFrom(saying("state=unknown, buffered position=0, speed=0.0, updated=0, actions=126, "+text), nil); p != nil {
+		if p := PlayingFrom(saying("state=unknown, buffered position=0, speed=0.0, updated=0, actions=126, "+text), nil); p != nil {
 			t.Errorf("%s: it has this playing: %+v", text, p)
 		}
-		p := playingFrom(saying("state=3, buffered position=9000, speed=0.0, updated=0, actions=0, "+text), nil)
+		p := PlayingFrom(saying("state=3, buffered position=9000, speed=0.0, updated=0, actions=0, "+text), nil)
 		if p == nil || p.Position > device.NoPlace {
 			t.Errorf("%s: it has a place from the app's text: %+v", text, p)
 		}
 	}
 	// (in another order the fields are still Android's own)
-	if p := playingFrom(saying("state=3, buffered position=9000, position=1000, speed=0.0, updated=0"), nil); p == nil || p.Position != time.Second {
+	if p := PlayingFrom(saying("state=3, buffered position=9000, position=1000, speed=0.0, updated=0"), nil); p == nil || p.Position != time.Second {
 		t.Errorf("the place after the buffered one: %+v", p)
 	}
 }
@@ -57,7 +57,7 @@ func TestWhatAnAppSaysThatItTakes(t *testing.T) {
 		", custom actions=[a, actions=127, b]": {},
 		"":                                     {},
 	} {
-		p := playingFrom(saying("state=3, position=0, buffered position=0, speed=0.0, updated=0"+fields), nil)
+		p := PlayingFrom(saying("state=3, position=0, buffered position=0, speed=0.0, updated=0"+fields), nil)
 		if p == nil || p.Actions != want {
 			t.Errorf("%q: %+v, want it to take %+v", fields, p, want)
 		}

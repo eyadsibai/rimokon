@@ -10,13 +10,12 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
-	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
-	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // What network debugging adds to the remote: the installed apps, opening any of them,
@@ -121,56 +120,12 @@ func knownLabels() map[string]string {
 
 // installedApps is the apps the TV's launcher shows.
 func (t *adbTV) installedApps(ctx context.Context) ([]device.App, error) {
-	pkgs, err := t.launchable(ctx)
-	if err != nil {
-		return nil, err
-	}
-	known := knownLabels()
-	out := []device.App{}
-	for _, p := range pkgs {
-		out = append(out, device.App{ID: p, Name: labelFor(p, known)})
-	}
-	return out, nil
+	return androidshell.Apps(ctx, t, knownLabels(), androidshell.Leanback)
 }
 
-var squashRe = lazy.Pattern(`[^a-z0-9+]`)
-
-func squash(s string) string { return squashRe.ReplaceAllString(textfmt.Lower(s), "") }
-
-// findInstalled is the package among the installed apps that name means: the same package,
-// else the only app with that name, else the only one whose name or package contains it.
-// Names made from packages can repeat (com.a.player and org.b.player are both "Player"), so
-// a name counts only when it's one app's.
+// findInstalled is the package among the installed apps that name means.
 func (d *Driver) findInstalled(name string, installed []device.App) (string, error) {
-	want := squash(name)
-	var same, has []string
-	for _, a := range installed {
-		if a.ID == name {
-			return name, nil
-		}
-		if want == "" {
-			continue
-		}
-		label := squash(a.Name)
-		if label == want {
-			same = append(same, a.ID)
-		}
-		if strings.Contains(label, want) || strings.Contains(squash(a.ID), want) {
-			has = append(has, a.ID)
-		}
-	}
-	hits := same
-	if hits == nil {
-		hits = has
-	}
-	switch len(hits) {
-	case 0:
-		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("no app called %s is installed on the TV (see: %s)", textfmt.Repr(name), d.beam("tv apps")))
-	case 1:
-		return hits[0], nil
-	}
-	return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("%s could be %s; give the package name", textfmt.Repr(name),
-		strings.Join(hits[:min(6, len(hits))], ", ")))
+	return androidshell.Find(name, installed, d.beam("tv apps"))
 }
 
 // ListApps is the apps installed (device.AppLister); without network debugging, the ones
@@ -235,7 +190,7 @@ func (d *Driver) OpenAppPrepared(ctx context.Context, words []string, prepare fu
 
 // OpenAppID opens a package, and nothing else (device.AppIDOpener).
 func (d *Driver) OpenAppID(ctx context.Context, id string, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
-	if !packageRe.MatchString(id) {
+	if !androidshell.Package.MatchString(id) {
 		return device.Errorf(device.ErrCantDo, "that isn't an app's package name")
 	}
 	return d.openFound(ctx, device.App{ID: id}, prepare)
@@ -243,7 +198,7 @@ func (d *Driver) OpenAppID(ctx context.Context, id string, prepare func(context.
 
 func (d *Driver) openFound(ctx context.Context, a device.App, prepare func(context.Context, device.Session, device.App, func(context.Context) error) error) error {
 	var fallback func() error
-	if packageRe.MatchString(a.ID) { // (without network debugging it fails, and the remote's failure is said)
+	if androidshell.Package.MatchString(a.ID) { // (without network debugging it fails, and the remote's failure is said)
 		fallback = func() error {
 			t, err := d.adbDevice(ctx, "opening an app", adbTimeout)
 			if err != nil {
@@ -283,7 +238,7 @@ func (d *Driver) CloseApp(ctx context.Context, words []string) (string, error) {
 			return "", err
 		}
 	}
-	return pkg, t.forceStop(ctx, pkg)
+	return pkg, androidshell.Stop(ctx, t, pkg)
 }
 
 // ---------- the screen, and what plays ----------
@@ -294,7 +249,7 @@ func (d *Driver) Shot(ctx context.Context) (*image.Shot, error) {
 	if err != nil {
 		return nil, err
 	}
-	png, err := t.screencap(ctx)
+	png, err := androidshell.Screencap(ctx, t)
 	if err != nil {
 		return nil, err
 	}
@@ -314,7 +269,7 @@ func (d *Driver) Playing(ctx context.Context) (*device.Playing, error) {
 	if err != nil {
 		return nil, err
 	}
-	p, err := t.nowPlaying(ctx, t.timeout)
+	p, err := t.player(t.timeout).Playing(ctx)
 	return p.InFront(""), err
 }
 
@@ -324,28 +279,7 @@ func (d *Driver) Seek(ctx context.Context, to time.Duration, relative bool) (tim
 	if err != nil {
 		return -1, err
 	}
-	target := int(to / time.Second)
-	if relative {
-		p, err := t.nowPlaying(ctx, t.timeout)
-		if err != nil {
-			return -1, err
-		}
-		if p == nil || p.Position <= device.NoPlace {
-			return -1, device.Errorf(device.ErrCantDo, notPlaying)
-		}
-		target = max(0, int(p.Position/time.Second)+target)
-	}
-	at, err := t.seek(ctx, target)
-	if err != nil {
-		return -1, err
-	}
-	landed := time.Duration(at) * time.Second
-	if off := at - target; max(off, -off) > seekTolerance {
-		// Stepping is bounded, so a long way can fall short
-		return landed, device.Errorf(device.ErrCantDo, fmt.Sprintf("got to %s, not %s: the app jumps too little for that "+
-			"distance; seek again, or seek in the app", device.Clock(landed), device.Clock(time.Duration(target)*time.Second)))
-	}
-	return landed, nil
+	return t.player(t.timeout).Seek(ctx, to, relative)
 }
 
 // status's adb calls have less time: the bar and beam screen wait on status, and it never
@@ -367,7 +301,7 @@ func (d *Driver) statusPlaying(ctx context.Context) *device.Playing {
 	t, err := d.adbDevice(actx, "", route.Wait(d.host, statusAdbWait))
 	if err == nil {
 		var p *device.Playing
-		if p, err = t.nowPlaying(actx, whole); err == nil {
+		if p, err = t.player(whole).Playing(actx); err == nil {
 			return p
 		}
 	}
@@ -403,8 +337,8 @@ var enterGap = 200 * time.Millisecond
 // used as well when the TV hasn't reported a field, which the keyboard then can't reach:
 // but then an adb that can't be reached leaves the keyboard to try.
 func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) error {
-	if asKeys && !typeable(text) {
-		return device.Errorf(device.ErrCantDo, asciiOnly)
+	if asKeys && !androidshell.Typeable(text) {
+		return device.Errorf(device.ErrCantDo, androidshell.ASCIIOnly)
 	}
 	s, err := d.open(ctx)
 	if err != nil {
@@ -422,7 +356,7 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 		if !ready && field.FieldAnnounced {
 			return device.Wrap(device.ErrCantDo, "", remotev2.ErrEditorChanged)
 		}
-		viaAdb = !ready && d.adb() && typeable(text)
+		viaAdb = !ready && d.adb() && androidshell.Typeable(text)
 	}
 	var t *adbTV
 	if viaAdb {
@@ -431,7 +365,7 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, asKeys bool) 
 		}
 	}
 	if t != nil {
-		err = t.inputText(ctx, text)
+		err = androidshell.Type(ctx, t, text)
 	} else if !asKeys {
 		err = s.textToEditor(text, field)
 	} else {
@@ -488,7 +422,7 @@ func (d *Driver) OpenMoonlight(ctx context.Context, host ...string) (into bool, 
 			noAdb = err
 		}
 	} else {
-		there, err := t.installed(ctx, moonlightPkg)
+		there, err := androidshell.Installed(ctx, t, moonlightPkg)
 		if err != nil {
 			return false, nil, err
 		}
@@ -498,7 +432,7 @@ func (d *Driver) OpenMoonlight(ctx context.Context, host ...string) (into bool, 
 		}
 		if len(host) == 2 {
 			// Moonlight reads where to go only as it starts, so one left open is stopped first
-			if err := t.forceStop(ctx, moonlightPkg); err != nil {
+			if err := androidshell.Stop(ctx, t, moonlightPkg); err != nil {
 				return false, nil, err
 			}
 			return true, nil, t.openMoonlight(ctx, host[0], host[1])

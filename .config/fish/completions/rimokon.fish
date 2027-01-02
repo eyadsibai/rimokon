@@ -57,8 +57,8 @@ function __rimokon_at -a cmd n
 end
 
 # The command for the TV `rimokon tv` talks to (by name, prefix or kind; the last -t counts,
-# as in rimokon): __rimokon_lg, __rimokon_samsung, __rimokon_cec or __rimokon_androidtv (an LG, Samsung, HDMI-CEC
-# or Android TV's commands, below), or tv_dlna / tv_chromecast for a TV set up for casting only
+# as in rimokon): __rimokon_lg, __rimokon_samsung, __rimokon_cec, __rimokon_androidtv or __rimokon_firetv (an LG, Samsung,
+# HDMI-CEC, Android or Fire TV's commands, below), or tv_dlna / tv_chromecast for a TV set up for casting only
 function __rimokon_tv_tool
     set -l t (commandline -opc)[2..-1]
     set -l name
@@ -89,6 +89,8 @@ function __rimokon_tv_tool
             echo __rimokon_samsung
         case androidtv
             echo __rimokon_androidtv
+        case firetv
+            echo __rimokon_firetv
         case roku
             echo __rimokon_roku
         case dlna
@@ -325,6 +327,35 @@ complete -c __rimokon_androidtv -n __fish_use_subcommand -a playing -d 'What\'s 
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a seek -d 'Jump in what\'s playing (ADB)'
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a close -d 'Stop an app (ADB)'
 complete -c __rimokon_androidtv -n __fish_use_subcommand -a moonlight -d 'Open Moonlight (rimokon screen uses it)'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a pair -d 'Allow this computer on the TV'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a status -d 'Power, app on screen, what\'s playing'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a host -d 'The TV\'s address'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a on -d 'Turn the TV on'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a off -d 'Standby'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a vol -d 'Step, show or set the volume'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a mute -d 'Mute'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a unmute -d 'Unmute'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a play -d 'Play'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a pause -d 'Pause'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a stop -d 'Stop'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a ff -d 'Fast forward'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a rew -d 'Rewind'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a next -d 'Next'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a prev -d 'Previous'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a playing -d 'What\'s playing and where'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a seek -d 'Jump in what\'s playing'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a apps -d 'The apps installed'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a app -d 'Launch an app'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a close -d 'Stop an app'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a foreground -d 'The app on screen'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a youtube -d 'Play a YouTube video'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a ytsearch -d 'Search YouTube'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a key -d 'Press remote keys'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a type -d 'Type into the text field on screen'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a shot -d 'Save a screenshot of the TV'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a peek -d 'Watch the TV\'s screen in a window'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a remote -d 'Interactive remote in this terminal'
+complete -c __rimokon_firetv -n __fish_use_subcommand -a pipe -d 'Drive one connection from stdin'
 complete -c __rimokon_cec -n __fish_use_subcommand -a status -d 'Power state and volume'
 complete -c __rimokon_cec -n __fish_use_subcommand -a on -d 'Turn the TV on'
 complete -c __rimokon_cec -n __fish_use_subcommand -a off -d 'Standby'
@@ -404,6 +435,16 @@ complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from type' -l adb -d 
 complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from adb' -a 'status setup pair connect off'
 complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from apps playing' -l json -d 'As JSON'
 complete -c __rimokon_androidtv -n '__fish_seen_subcommand_from shot' -F
+
+# An Amazon Fire TV's
+complete -c __rimokon_firetv -f
+
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from key' -a 'UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE POWER VOLUMEUP VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN YELLOW BLUE'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from vol' -a 'up down'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from type' -l enter -d 'Press Enter after typing'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from type youtube ytsearch' -l stdin -d 'Read it from stdin'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from apps playing' -l json -d 'As JSON'
+complete -c __rimokon_firetv -n '__fish_seen_subcommand_from shot' -F
 
 # __rimokon_sleep_args: at rimokon tv off, or its --in, on a TV rimokon can turn off
 function __rimokon_sleep_args

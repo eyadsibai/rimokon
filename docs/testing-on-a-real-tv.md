@@ -223,7 +223,7 @@ Take the limit out of `config.toml` again.
 | End the call | About four seconds later the video plays on from the same place | Nothing |
 | Again, and during the call press Play on the TV's own remote, then end the call | The video plays during the call, and nothing happens at its end | Nothing |
 | Again, and during the call turn the TV off. End the call | The TV stays off. The log says that what played isn't as the call left it, or that the TV doesn't say whether it's still paused | `rimokon on` |
-| The same call over the TV's own Netflix or Prime Video, on an LG with webOS 7 or newer, an Android TV with network debugging or a Roku | As with the cast. Note each app that isn't paused: it may not say that it plays | Leave the app |
+| The same call over the TV's own Netflix or Prime Video, on an LG with webOS 7 or newer, a Fire TV, an Android TV with network debugging or a Roku | As with the cast. Note each app that isn't paused: it may not say that it plays | Leave the app |
 | The same on an LG with webOS 6 or older | Nothing happens. The log has no line about the call, as that TV doesn't say what Netflix does | Leave the app |
 | There, `rimokon youtube <a link>`, then a call | The video pauses, and plays on afterwards. Note how long the TV shows that a device has linked | Leave the app |
 | There, open YouTube with the TV's own remote and play something, then a call | The same. If nothing happens, record that: an LG names its screen to Rimokon only sometimes | Leave the app |
@@ -254,6 +254,7 @@ No title has been tried on a real one of these either. Ask the TV's owner first,
 | Android TV | A Netflix film and a Netflix series, from their title pages, and a YouTube video. Once without network debugging and once with it. Then the film again with the TV in standby | The title's page, or the title playing. An app's first page, a search or a choice of profiles alone counts as app only |
 | Roku | A Netflix film with `--kind movie`, a series with `--kind series` and an episode's watch link with `--kind episode`, a Disney+ film's `/video/` link with `--kind movie`, and a YouTube video | The same |
 | Samsung | A YouTube video | The same. Note the version of Tizen: the newest is said to ignore titles |
+| Fire TV | A YouTube video. Then the same with the TV asleep | The same. A Fire TV that's asleep should turn on first |
 | Each of them | A Disney+ title from a `/browse/` link, one from Prime Video, one from Shahid and one from Plex | The right app opens, and Rimokon says that it doesn't know a way yet |
 
 Record the TV's model, the versions of its system and of the app, what came up and Rimokon's reply, without links or account details. Put the result into [the table](design/saved-shows-756.md#what-the-tv-is-asked-for). That page also has [other forms to try](design/saved-shows-756.md#try-it-on-your-tv).
@@ -476,6 +477,80 @@ printf '%s\n' "$CERT" | openssl x509 -noout -pubkey | openssl pkey -pubin -outfo
 
 It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. So here the sums themselves help, other than with [the other kinds](#what-a-device-is-known-by-187): two people's TVs may have the same. Send only what this prints, as the certificate itself may have the TV's ID in it.
 
+### An Amazon Fire TV
+
+Rimokon has only been tried with a simulated Fire TV, which was written from Amazon's and Android's own pages ([#15](https://github.com/eyadsibai/rimokon/issues/15)). So [a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) about a real one helps, also when everything works. Say which model it is, such as AFTKM, whether it's a stick, a box or a TV set, and its Fire OS version. The TV shows them under **Settings > My Fire TV > About**. If something fails, add the file that `rimokon logs --bundle` writes. Addresses and names are taken out of it.
+
+Begin with ADB Debugging off on the TV, and keep its own remote at hand. Once it's set up, choose it with `rimokon use <name>` if you have other TVs.
+
+Setup, with the TV on:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon discover` | The Fire TV is in the list with its name, though its debugging is off. Record it if it's missing, or called something else than a Fire TV | Nothing |
+| `rimokon setup`, and choose it | Setup says where ADB Debugging is, and waits. Record it if a menu has another name on your TV, or isn't where setup says | Nothing |
+| Turn on ADB Debugging, and leave the TV's question alone for a minute | Setup goes on by itself within a few seconds, and the TV asks about this computer. Record the question's words, and whether it stays | Nothing |
+| Tick *Always allow from this computer* and choose OK | Setup says `paired.`, and the TV doesn't ask a second time | Nothing |
+| `rimokon status` | On, the app on the screen and, on a TV set, its volume. Compare all of it with what the TV shows | Nothing |
+
+What the TV remembers:
+
+| Do | You should see | Put back |
+|---|---|---|
+| Move the file `<name>.firetv-adb-key` out of `~/.config/rimokon/keys/`, run `rimokon pair`, and choose Cancel on the TV | The TV asks, as it doesn't know the new key. Rimokon waits 2 minutes and says that nobody allowed this computer. Record it if it says so sooner | Move the file back. `rimokon key right` works without a question |
+| Take the TV's power away for 10 seconds, wait for its Home screen, then `rimokon key right` | The focus moves, and the TV doesn't ask. Record it if ADB Debugging is off now | `rimokon key left` |
+| With Fire OS 8 or 14: leave the TV alone for more than 7 days, then `rimokon key right` | Record whether it asks again | `rimokon key left` |
+
+Keys, and a remote that stays open:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon key home`, `rimokon key right right down`, then `rimokon key menu` and `rimokon key back` | The focus moves two places to the right and one down. Then a menu opens and closes. Record how long one press takes | `rimokon key home` |
+| `rimokon remote`: press the right arrow five times quickly, then hold it for three seconds | The focus moves each time, and stops within a second when you let go | `q` |
+| Keep the Remote window open for 15 minutes while somebody watches the TV | They notice nothing, and the window shows what plays. Record it if the TV gets slow | Close the window |
+| With the Remote window open, turn off ADB Debugging on the TV | The window says within about 10 seconds that the TV is gone | Turn it on again |
+
+Sleep, and the TV that a stick is plugged into:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon off`, wait a minute, then `rimokon on` | The Fire TV goes to sleep, then shows its Home screen. Record how long it takes, and whether the TV that it's plugged into goes off and on too | Nothing |
+| `rimokon off`, and `rimokon on` the next morning | The same. Record what Rimokon says if the Fire TV doesn't answer | Turn it on with its own remote |
+| Wait for the screensaver, then `rimokon status` and `rimokon on` | On in both. The screensaver ends | Nothing |
+| On a stick or a box: turn off only the TV, with the TV's own remote. Then `rimokon key home` | The TV comes on, if HDMI-CEC is on in both | Nothing |
+
+Volume:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon vol up`, then `rimokon vol down` | The TV or the soundbar goes up by one step, then down. Record it if nothing happens, or if it's more than one step | Nothing |
+| `rimokon mute`, then `rimokon unmute` | Silence, then the sound again | Nothing |
+| On a stick or a box: `rimokon vol` | It says that the Fire TV doesn't know the volume | Nothing |
+| On a TV set: `rimokon vol`, then `rimokon vol 5` | The number that the TV's volume bar shows, then the bar at 5. Record the highest number on the bar, and what `rimokon status` says at the same time | Set the volume back |
+
+Apps:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon apps --all` | The apps of the TV's launcher. Record those that are missing, and those that have only a package name | Nothing |
+| `rimokon app netflix`, then `rimokon tv foreground`. The same for YouTube, Prime Video and Disney+ | Each opens, and the second command gives its package name. Record the ones that Rimokon doesn't open | `rimokon key home` |
+| `rimokon off`, wait a minute, then `rimokon app youtube` | The Fire TV wakes and opens YouTube | `rimokon key home` |
+| `rimokon youtube <a link>` | That video plays, not only the app's first page | `rimokon tv close youtube` |
+| While a video plays: `rimokon tv playing`, `rimokon pause`, `rimokon play`, then `rimokon tv seek 120` | The title and the time, as on the TV. It pauses, goes on, and then goes to about 2 minutes | `rimokon tv close youtube` |
+| Open the search of YouTube, then of the TV itself, and `rimokon type 'big buck'` in each | The text is in the field. Record it if an app's own letter keys don't take it | `rimokon key home` |
+| `rimokon shot` at the Home screen, and while Netflix plays | A picture of the Home screen. Netflix's video is black | Delete the pictures |
+
+If Rimokon says something else than what the TV does, its own words help. With the `adb` program, this reads them and changes nothing. The TV asks about `adb` first, as that has a key of its own. The last line also gives the title of what plays:
+
+```sh
+adb connect "$(rimokon tv host)"
+adb shell getprop ro.build.version.sdk
+adb shell 'dumpsys power | grep -m 1 mWakefulness='
+adb shell 'dumpsys activity activities | grep -m 1 ResumedActivity'
+adb shell dumpsys audio | grep -A 12 "^- STREAM_MUSIC"
+adb shell dumpsys media_session | head -n 60
+```
+
 ### The Omarchy bar and the remote
 
 | Do | You should see or feel | Put back |
@@ -575,6 +650,7 @@ Each time you should see the same answer as before, after a few seconds, and the
 | Chromecast | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that device |
 | Another DLNA TV, while it's on | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that TV |
 | Roku | `rimokon tv key HOME` | The Roku's home screen |
+| Fire TV | `rimokon tv key HOME` | The Fire TV's Home screen, and no question about this computer |
 | Sonos, HEOS or MusicCast | `rimokon -s <name> vol` | |
 | Denon or Marantz with IP Control | `rimokon -s <name> vol` | |
 | Any of them, with a `config.toml` that Rimokon can't change (home-manager's, say) | The same command, twice | The second answer comes as quickly as before the move. `rimokon doctor` names the new address, for your config. Once it's there, `rimokon doctor` doesn't say so any more |

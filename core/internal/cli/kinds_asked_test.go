@@ -109,10 +109,10 @@ func TestTheAppInFrontIsAskedOfAKindThatSaysIt(t *testing.T) {
 }
 
 // A message goes to an LG as one whose player speaks of the video before for a while, and to no
-// other kind; and never to a TV that can't take a video, as one over HDMI-CEC or a Roku.
+// other kind; and never to a TV that can't take a video, as one over HDMI-CEC, a Fire TV or a Roku.
 func TestHowEachKindTakesAMessage(t *testing.T) {
 	for _, kind := range recordedKinds {
-		if kind == "unknown" || kind == "cec" || kind == "roku" {
+		if kind == "unknown" || kind == "cec" || kind == "firetv" || kind == "roku" {
 			continue
 		}
 		setupBox(t, "")
@@ -127,7 +127,7 @@ func TestHowEachKindTakesAMessage(t *testing.T) {
 			t.Errorf("%s: as an LG: %v, %v", kind, to.LG, err)
 		}
 	}
-	for kind, says := range map[string]string{"cec": "an HDMI-CEC TV can't receive a message video", "roku": "Roku can't receive a message video"} {
+	for kind, says := range map[string]string{"cec": "an HDMI-CEC TV can't receive a message video", "firetv": "Fire TV can't receive a message video", "roku": "Roku can't receive a message video"} {
 		setupBox(t, "default = 'box'\n[tv.box]\nkind = '"+kind+"'\nhost = '127.0.0.9'\n")
 		if code, _, errs, _ := runBeam(t, "message", "hello"); code != 2 || !strings.Contains(errs, says) {
 			t.Errorf("%s: exit %d, %q", kind, code, errs)

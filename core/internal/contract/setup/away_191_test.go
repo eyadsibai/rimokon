@@ -279,6 +279,7 @@ func TestAwayAMovedDeviceIsntLookedFor(t *testing.T) {
 		}, [][]string{{"vol", "30"}, {"key", "HOME"}, {"notify", "hello"}}},
 		{"samsung", withMAC("samsung", samsung.DefaultMAC), [][]string{{"key", "HOME"}}},
 		{"roku", withMAC("roku", "02:00:00:00:00:40"), [][]string{{"vol", "up"}, {"key", "HOME"}}},
+		{"firetv", withMAC("firetv", knownMAC), [][]string{{"vol", "up"}, {"key", "HOME"}}},
 		{"androidtv", func(t *testing.T) *home {
 			h := androidHome(t)
 			h.write(strings.Replace(h.before, atvOld, knownOld, 1))

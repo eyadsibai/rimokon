@@ -17,7 +17,7 @@ import (
 // RIMOKON_GOLDEN=write records testdata/panel-kinds.txt again.
 func TestPanel_ShowsWhatEachKindOfTVCanDo(t *testing.T) {
 	type object = map[string]any
-	table := kindtable.New("lg", "samsung", "androidtv", "roku", "chromecast", "dlna", "cec", "invented")
+	table := kindtable.New("lg", "samsung", "androidtv", "firetv", "roku", "chromecast", "dlna", "cec", "invented")
 	statuses, steps, kinds := map[string]string{}, []string{}, []string{}
 	lines := read(t, contract.Repo("core", "internal", "cli", "testdata", "kinds", "abilities.jsonl"))
 	for _, line := range strings.Split(strings.TrimSpace(lines), "\n") {

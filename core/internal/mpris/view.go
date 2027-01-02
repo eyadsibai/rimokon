@@ -57,7 +57,7 @@ const (
 // castActive are the caster's states in which it has something to control.
 var castActive = map[string]bool{"preparing": true, "starting": true, "playing": true, "paused": true}
 
-// nonMediaApps are app ids (LG, Android TV) where the media keys mean nothing, or belong to
+// nonMediaApps are app ids (LG, Android TV, Fire TV) where the media keys mean nothing, or belong to
 // the laptop: the home screen, settings, an HDMI input, the wireless screen (Moonlight).
 var nonMediaApps = map[string]bool{
 	"com.webos.app.home": true, "com.webos.app.homeconnect": true, "com.webos.app.settings": true,
@@ -65,12 +65,16 @@ var nonMediaApps = map[string]bool{
 	"com.webos.app.miracast": true, "com.webos.app.connectionwizard": true,
 	"com.google.android.apps.tv.launcherx": true, "com.google.android.tvlauncher": true,
 	"com.google.android.leanbacklauncher": true, "com.android.tv.settings": true, "com.limelight": true,
+	"com.amazon.tv.launcher": true, "com.amazon.tv.settings": true,
 }
 
 var knownApps = map[string]string{
 	"com.google.android.youtube.tv":     "YouTube",
 	"com.netflix.ninja":                 "Netflix",
 	"com.amazon.amazonvideo.livingroom": "Prime Video",
+	"com.amazon.firebat":                "Prime Video",
+	"com.amazon.avod":                   "Prime Video",
+	"com.amazon.firetv.youtube":         "YouTube",
 	"com.disney.disneyplus":             "Disney+",
 	"com.plexapp.android":               "Plex",
 	"com.spotify.tv.android":            "Spotify",

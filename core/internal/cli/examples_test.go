@@ -163,7 +163,7 @@ func helpOf(command string) string {
 }
 
 func tvHelps() []string {
-	return []string{tvHelpText, samsungHelp, androidtvHelp, rokuHelp, cecHelp, dlnaHelp, chromecastHelp}
+	return []string{tvHelpText, samsungHelp, androidtvHelp, firetvHelp, rokuHelp, cecHelp, dlnaHelp, chromecastHelp}
 }
 
 // entriesOf are the lines of help about rimokon tv <command>.

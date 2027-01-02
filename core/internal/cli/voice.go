@@ -85,6 +85,11 @@ var voices = map[string]voice{
 		"close": "close <name|package>",
 		"type":  "type [--enter] [--adb] <text> | --stdin",
 	}},
+	"firetv": {help: commandlist.Text(firetvHelp), usages: map[string]string{
+		"key":   "key UP|DOWN|ENTER|BACK|HOME|... (several allowed)",
+		"app":   "app <name|package>   (see: rimokon tv apps)",
+		"close": "close <name|package>",
+	}},
 }
 
 // androidtvHelp is androidtv --help, with beam tv's name for each command.

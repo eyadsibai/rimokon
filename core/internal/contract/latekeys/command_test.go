@@ -17,6 +17,7 @@ func TestACommandForAPressIsNeverLate(t *testing.T) {
 	commands := map[string][][]string{
 		"lg":        {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 		"androidtv": {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
+		"firetv":    {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 		"samsung":   {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
 		"cec":       {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}},
 		"roku":      {{"tv", "key", "UP"}, {"tv", "pause"}, {"vol", "up"}, {"mute"}},
@@ -70,7 +71,7 @@ func saidOnce(err string) bool {
 
 // Volume presses that waited together are one command, over one connection.
 func TestOneCommandForSeveralVolumePresses(t *testing.T) {
-	for _, kind := range kinds("lg", "androidtv", "samsung", "cec", "roku") {
+	for _, kind := range kinds("lg", "androidtv", "firetv", "samsung", "cec", "roku") {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)

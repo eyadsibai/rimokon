@@ -17,7 +17,7 @@ const (
 // TVKinds maps the kinds a config may name to Beam's own.
 var TVKinds = map[string]string{"lg": "lg", "lgtv": "lg", "webos": "lg", "samsung": "samsung",
 	"samsungtv": "samsung", "tizen": "samsung", "android": "androidtv", "androidtv": "androidtv",
-	"googletv": "androidtv", "roku": "roku", "rokutv": "roku", "dlna": "dlna", "other": "dlna", "chromecast": "chromecast",
+	"googletv": "androidtv", "roku": "roku", "rokutv": "roku", "firetv": "firetv", "firestick": "firetv", "dlna": "dlna", "other": "dlna", "chromecast": "chromecast",
 	"googlecast": "chromecast", "nest": "chromecast", "cec": "cec", "hdmi": "cec", "hdmicec": "cec"}
 
 // CastAddressVariable is the one that casting goes by before the TV's own, whatever its kind.
@@ -35,6 +35,8 @@ func AddressVariable(kind string) string {
 		return "ANDROIDTV_HOST"
 	case "roku":
 		return "ROKUTV_HOST"
+	case "firetv":
+		return "FIRETV_HOST"
 	case "chromecast", "dlna":
 		return CastAddressVariable
 	case "cec":

@@ -1,6 +1,7 @@
 rimokon — your TVs (LG, Samsung, Android/Google TV, Chromecast, any DLNA TV, or one plugged in over
 HDMI-CEC), speakers and casting.
-Roku TVs and players also take remote keys and app commands over ECP.
+Roku TVs and players also take remote keys and app commands over ECP, and Amazon Fire TVs over ADB
+debugging.
 
   rimokon [-t TV] [-s SPEAKER] <command>
                               -t picks a TV and -s a speaker by name for this command
