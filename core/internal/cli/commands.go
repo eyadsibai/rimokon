@@ -70,7 +70,7 @@ func (c *command) report(w io.Writer, cmd string, err error, asFailed bool) int 
 	} else {
 		say(w, err)
 	}
-	return exitcode.Of(err.Error())
+	return exitcode.Of(err)
 }
 
 // noTV says that no TV is set up, and that so there's none by the name asked for.

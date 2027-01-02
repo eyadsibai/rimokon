@@ -51,8 +51,8 @@ func TestDevMode_BadTokensAndUsage(t *testing.T) {
 		for _, tok := range []string{"short", "has space in it", "semi;colon;s"} {
 			h.Beam("devmode", "set", tok).Want(1, "", "beam: that doesn't look like an LG Developer Mode sessionToken\n")
 		}
-		h.Beam("devmode", "set").Want(1, "", "beam: usage: rimokon tv devmode set <sessionToken>\n")
-		h.Beam("devmode", "frob").Want(1, "", "beam: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
+		h.Beam("devmode", "set").Want(2, "", "beam: usage: rimokon tv devmode set <sessionToken>\n")
+		h.Beam("devmode", "frob").Want(2, "", "beam: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
 		// devmode gui without webos-dev-manager: install_test.go, with its install hint
 		if _, err := os.Stat(tokenPath); !os.IsNotExist(err) {
 			t.Errorf("token file exists after bad set/usage: err=%v", err)

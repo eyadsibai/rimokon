@@ -370,7 +370,7 @@ func TestLGPublicYouTube_SpeakerAndOtherTVs(t *testing.T) {
 	h.yt().Home.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
 	h.sim.Set(to{"clear": true})
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("sam", "samsung", "127.0.0.9"), tvSettings("box", "dlna", "127.0.0.9"), tvSettings("atv", "androidtv", "127.0.0.9"))
-	if p := h.Home.Beam("box", "youtube", baseYTVideo); p.Code != 1 {
+	if p := h.Home.Beam("box", "youtube", baseYTVideo); p.Code != 2 {
 		t.Errorf("DLNA youtube: exit %d, stderr %q", p.Code, p.Err)
 	}
 	for _, tv := range []string{"sam", "atv"} {

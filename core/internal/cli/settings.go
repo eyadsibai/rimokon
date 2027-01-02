@@ -373,5 +373,5 @@ func (b *beam) failed(err error) int {
 		errors.As(err, &unsafe) {
 		return 2
 	}
-	return exitcode.Of(err.Error())
+	return exitcode.Of(err)
 }

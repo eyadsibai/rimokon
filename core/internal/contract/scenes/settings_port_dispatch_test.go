@@ -78,7 +78,7 @@ func TestCasterDispatch(t *testing.T) {
 
 func TestCastingFromCEC(t *testing.T) {
 	h := dispatchHome(t)
-	h.Beam("-t", "desk", "cast", "x.mkv").Want(1, "",
+	h.Beam("-t", "desk", "cast", "x.mkv").Want(2, "",
 		"beam: desk is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...\n")
 	wantRan(t, h)
 	for _, target := range [][]string{{"--to", "box"}, {"--to=box"}, {"--all"}} {

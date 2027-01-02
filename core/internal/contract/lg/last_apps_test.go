@@ -387,7 +387,7 @@ func TestLGPublicApps_CastingOnlyTV(t *testing.T) {
 	h.tvs("living", tvSettings("living", "lg", h.host), tvSettings("box", "dlna", "127.0.0.9"))
 	for _, args := range [][]string{{"box", "app", "netflix"}, {"-t", "box", "input"}, {"box", "key", "up"}, {"box", "close", "netflix"}} {
 		p := h.Home.Beam(args...)
-		if p.Code != 1 || !strings.Contains(p.Err, "is set up for casting only") {
+		if p.Code != 2 || !strings.Contains(p.Err, "beam: the box (dlna) can't ") {
 			t.Errorf("beam %v: exit %d, stderr %q", args, p.Code, p.Err)
 		}
 	}

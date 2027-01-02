@@ -433,7 +433,7 @@ explain devmode status
     tv, box, <kind>, default, configured, unknown
     command capability depends on the selected TV and its runtime state
   samsung androidtv roku chromecast dlna cec:
-    exit 1, devmode devmode
+    exit 2, devmode devmode
     tv, box, <kind>, default, configured, unsupported
     Developer Mode is for LG webOS TVs
   unknown:
@@ -445,7 +445,7 @@ explain devmode renew
     tv, box, <kind>, renewal_candidate, configured, unknown
     the saved LG sessions determine which renewal candidates are used
   samsung androidtv roku chromecast dlna cec:
-    exit 1, devmode devmode
+    exit 2, devmode devmode
     tv, box, <kind>, default, configured, unsupported
     Developer Mode is for LG webOS TVs
   unknown:

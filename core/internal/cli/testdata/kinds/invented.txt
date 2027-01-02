@@ -154,12 +154,12 @@ explain firewall
     this command depends on local settings or runtime state
 explain devmode status
   invented:
-    exit 1, devmode devmode
+    exit 2, devmode devmode
     tv, box, <kind>, default, configured, unsupported
     Developer Mode is for LG webOS TVs
 explain devmode renew
   invented:
-    exit 1, devmode devmode
+    exit 2, devmode devmode
     tv, box, <kind>, default, configured, unsupported
     Developer Mode is for LG webOS TVs
 explain wait-tv

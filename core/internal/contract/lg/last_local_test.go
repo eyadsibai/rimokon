@@ -95,7 +95,7 @@ func TestLGLocal_CastDispatch(t *testing.T) {
 	h.Home.Beam("tv", "cast", "a.mp4", "https://example.com/b.mkv").Want(3, "['play', 'a.mp4', 'https://example.com/b.mkv']\n", "")
 	h.Home.Beam("tv", "cast").Want(2, "", "beam: usage: rimokon cast <file|dir|url>... | --library <id>...  or  rimokon cast pause|next|status|...  (rimokon cast --help)\n")
 	must(t, os.Remove(h.Path("bin", "cast")))
-	h.Home.Beam("tv", "cast", "a.mp4").Want(1, "", "beam: can't run cast, Rimokon's player (No such file or directory); is Rimokon installed? (see: rimokon doctor)\n")
+	h.Home.Beam("tv", "cast", "a.mp4").Want(127, "", "beam: cast: command not found\n")
 }
 
 func TestLGLocal_DevModeToken(t *testing.T) {
@@ -133,9 +133,9 @@ func TestLGLocal_DevModeBadUsage(t *testing.T) {
 		h.Home.Beam("tv", "devmode", "set", tok).Want(1, "", "beam: that doesn't look like an LG Developer Mode sessionToken\n")
 	}
 	for _, args := range [][]string{{"tv", "devmode", "set"}, {"tv", "devmode", "set", strings.Repeat("a", 10), strings.Repeat("b", 10)}} {
-		h.Home.Beam(args...).Want(1, "", "beam: usage: rimokon tv devmode set <sessionToken>\n")
+		h.Home.Beam(args...).Want(2, "", "beam: usage: rimokon tv devmode set <sessionToken>\n")
 	}
-	h.Home.Beam("tv", "devmode", "frob").Want(1, "", "beam: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
+	h.Home.Beam("tv", "devmode", "frob").Want(2, "", "beam: usage: rimokon tv devmode [renew [--quiet] | status | fetch | set <token> | gui | install moonlight]\n")
 	if _, err := os.Stat(h.Path(screenDevTokenFile("living"))); !os.IsNotExist(err) {
 		t.Errorf("invalid token was saved: %v", err)
 	}

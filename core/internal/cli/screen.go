@@ -82,15 +82,6 @@ func (c *command) typeText(ctx context.Context, args []string) int {
 	if t, ok := c.drv.(device.TextTyper); ok {
 		return c.driverType(ctx, t, args)
 	}
-	s, code := c.connect(ctx, c.stderr)
-	if code != 0 {
-		return code
-	}
-	defer s.Close()
-	t, ok := s.(device.Typer)
-	if !ok { // whatever it was given
-		return c.cantDo("type")
-	}
 	enter := false
 	args, literal := splitAtDelimiter(args)
 	var words []string
@@ -107,6 +98,15 @@ func (c *command) typeText(ctx context.Context, args []string) int {
 	}
 	if text == "" && !enter {
 		return c.usage(c.voice().usage("type"))
+	}
+	s, code := c.connect(ctx, c.stderr)
+	if code != 0 {
+		return code
+	}
+	defer s.Close()
+	t, ok := s.(device.Typer)
+	if !ok {
+		return c.cantDo("type")
 	}
 	if k, ok := t.(device.Keyboarder); ok {
 		open, err := k.KeyboardOpen(ctx)
@@ -174,17 +174,17 @@ func (c *command) driverType(ctx context.Context, t device.TextTyper, args []str
 // gridType is beam gridtype [--replace] <text>: type on the letter grid of the app on
 // screen (Plex, Prime Video, Shahid), its search open; --replace clears the box first.
 func (c *command) gridType(ctx context.Context, args []string) int {
+	if len(args) == 0 {
+		return c.usage(c.voice().usage("gridtype"))
+	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code
 	}
 	defer s.Close()
 	g, ok := s.(device.GridTyper)
-	if !ok { // whatever it was given
+	if !ok {
 		return c.cantDo("type on an app's letter grid")
-	}
-	if len(args) == 0 {
-		return c.usage(c.voice().usage("gridtype"))
 	}
 	replace := args[0] == "--replace"
 	if replace {
@@ -287,15 +287,6 @@ func (c *command) shot(ctx context.Context, args []string) int {
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverShot(ctx, sh, args)
 	}
-	s, code := c.connect(ctx, c.stderr)
-	if code != 0 {
-		return code
-	}
-	defer s.Close()
-	sh, ok := s.(device.Screenshotter)
-	if !ok { // whatever it was given
-		return c.cantDo("take a screenshot")
-	}
 	toStdout := len(args) > 0 && args[0] == "-"
 	out := ""
 	if len(args) > 0 && !toStdout {
@@ -305,6 +296,15 @@ func (c *command) shot(ctx context.Context, args []string) int {
 		default:
 			return c.usage(tvCommand + " shot saves a .png or a .jpg")
 		}
+	}
+	s, code := c.connect(ctx, c.stderr)
+	if code != 0 {
+		return code
+	}
+	defer s.Close()
+	sh, ok := s.(device.Screenshotter)
+	if !ok {
+		return c.cantDo("take a screenshot")
 	}
 	img, err := sh.Shot(ctx)
 	if err != nil {
@@ -450,15 +450,6 @@ func (c *command) peek(ctx context.Context, args []string) int {
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverPeek(ctx, sh, args)
 	}
-	s, code := c.connect(ctx, c.stderr)
-	if code != 0 {
-		return code
-	}
-	defer s.Close()
-	sh, ok := s.(device.Screenshotter)
-	if !ok { // whatever it was given
-		return c.cantDo("take a screenshot")
-	}
 	every := time.Second
 	if len(args) > 0 {
 		f, ok := py.ParseFloat(args[0])
@@ -470,6 +461,15 @@ func (c *command) peek(ctx context.Context, args []string) int {
 	mpv, err := exec.LookPath("mpv")
 	if err != nil {
 		return c.die("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
+	}
+	s, code := c.connect(ctx, c.stderr)
+	if code != 0 {
+		return code
+	}
+	defer s.Close()
+	sh, ok := s.(device.Screenshotter)
+	if !ok {
+		return c.cantDo("take a screenshot")
 	}
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // mpv, the frames
 	defer catching.stop()

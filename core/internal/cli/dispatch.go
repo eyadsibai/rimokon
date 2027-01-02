@@ -80,9 +80,13 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 		b.exportFor(r)
 		return b.casterWords(ctx, words)
 	}
-	if r.searchesHere(kind) {
+	if r.searchesHere(kind) { // (with no TV set up too)
 		b.exportFor(r)
-		return b.searchAnywhere(ctx, r.rest, r.tv.Value("name"), kind)
+		name := ""
+		if r.tv != nil {
+			name = r.tv.Value("name")
+		}
+		return b.searchAnywhere(ctx, r.rest, name, kind)
 	}
 	if r.screen { // whatever the TV: the desktop's half is the same for them all
 		b.exportFor(r)

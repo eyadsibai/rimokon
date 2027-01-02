@@ -46,7 +46,7 @@ func TestLink_WhatsRefused(t *testing.T) {
 	h.Beam("link", "attic").Want(2, "", "beam: no speaker called 'attic' (known: arc, den)\n")
 	h.Beam("-t", "garage", "link", "den").Want(2, "", "beam: no TV called 'garage' ("+known+")\n")
 	for _, args := range [][]string{{"link"}, {"link", "den", "arc"}} {
-		h.Beam(args...).Want(1, "", "beam: usage: rimokon link <speaker|none>   (see: rimokon speakers)\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon link <speaker|none>   (see: rimokon speakers)\n")
 	}
 	h.wantConf(usual)
 	h.write("[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.40'\n", nil)

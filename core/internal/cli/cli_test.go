@@ -280,7 +280,7 @@ func TestTVCommandByKind(t *testing.T) {
 		{"living", []string{"frob"}, 2, "", "rimokon: unknown command 'frob'; see: rimokon tv --help\n"},
 		{"box", []string{"--help"}, 0, commandlist.Text(dlnaHelp), ""},
 		{"lounge", []string{"host"}, 0, "127.0.0.9\n", ""},
-		{"lounge", nil, 0, commandlist.Text(androidtvHelp), ""},
+		{"lounge", nil, 0, commandlist.Text(androidtvHelp) + "\n", ""},
 		{"lounge", []string{"notify", "hi"}, 2, "", "rimokon: the lounge (androidtv) can't show a message\n"},
 		{"lounge", []string{"frob"}, 2, "", "rimokon: unknown command 'frob'; see: rimokon tv --help\n"},
 		{"kit", []string{"host"}, 0, "127.0.0.3\n", ""},

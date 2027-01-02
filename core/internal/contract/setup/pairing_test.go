@@ -88,7 +88,7 @@ func TestAndroidTV_ADB(t *testing.T) {
 	asks := `Does the TV have "Wireless debugging"? [y/N] `
 	// Each way out of it leaves the TV set up, without adb; a signal ends setup too
 	for _, e := range []end{
-		{"the end of input", contract.Answer{Type: "\x04"}, 0, "beam: no answer given\nskipped; any time later: rimokon -t attic tv adb setup\n"},
+		{"the end of input", contract.Answer{Type: "\x04"}, 0, "rimokon: no answer given\nskipped; any time later: rimokon -t attic tv adb setup\n"},
 		{"Ctrl-C", contract.Answer{Type: "\x03"}, 130, ""},
 		{"SIGTERM", contract.Answer{Signal: syscall.SIGTERM}, 143, ""},
 	} {

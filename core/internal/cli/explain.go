@@ -11,6 +11,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/planning"
 	"github.com/eyadsibai/rimokon/core/internal/screensetup"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 )
 
 const explainHelp = `rimokon explain [--json] <command...>
@@ -230,7 +231,7 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 			return plan, 0
 		}
 		plan.Refuse("unknown command or scene")
-		return plan, 1
+		return plan, exitcode.Mistake
 	}
 	// Execution opens the default LG driver without configured Name/Host
 	// when the settings have neither a kind nor an address.
@@ -243,7 +244,7 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		target.Capability = "unsupported"
 		plan.Targets = append(plan.Targets, target)
 		plan.Refuse("Developer Mode is for LG webOS TVs")
-		return plan, 1
+		return plan, exitcode.Mistake
 	}
 	if asksTV(o) {
 		// First where the kind works, as dispatch does. (Another kind than LG's is refused a notice before.)

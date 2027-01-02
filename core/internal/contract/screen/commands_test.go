@@ -44,24 +44,24 @@ func TestWords_Help(t *testing.T) {
 func TestWords_WhatItDoesntKnow(t *testing.T) {
 	h := words(t)
 	h.Screen("dance").Want(1, "", unknown)
-	h.Screen("").Want(1, "", "tv-screen: unknown command '' (see: tv-screen --help)\n")
+	h.Screen("").Want(2, "", "tv-screen: unknown command '' (see: tv-screen --help)\n")
 	h.Beam("screen", "dance").Want(1, "", unknown)
 	for _, args := range [][]string{{"on", "--loud"}, {"extend", "--loud"}, {"mirror", "--loud"}, {"headless", "--loud"},
 		{"toggle", "--loud"}} {
-		h.Screen(args...).Want(1, "", "tv-screen: unknown option '--loud' (see: tv-screen --help)\n")
+		h.Screen(args...).Want(2, "", "tv-screen: unknown option '--loud' (see: tv-screen --help)\n")
 	}
-	h.Screen("--mode", "1920x1080@60", "now").Want(1, "", "tv-screen: unknown option 'now' (see: tv-screen --help)\n")
-	h.Screen("audio", "loud").Want(1, "", "tv-screen: usage: tv-screen audio [tv|local|toggle]\n")
-	h.Screen("setup", "now").Want(1, "", "tv-screen: usage: tv-screen setup\n")
-	h.Screen("pair", "1234").Want(1, "", "tv-screen: usage: tv-screen pair [--web]\n")
+	h.Screen("--mode", "1920x1080@60", "now").Want(2, "", "tv-screen: unknown option 'now' (see: tv-screen --help)\n")
+	h.Screen("audio", "loud").Want(2, "", "tv-screen: usage: tv-screen audio [tv|local|toggle]\n")
+	h.Screen("setup", "now").Want(2, "", "tv-screen: usage: tv-screen setup\n")
+	h.Screen("pair", "1234").Want(2, "", "tv-screen: usage: tv-screen pair [--web]\n")
 }
 
 func TestWords_OptionsWithNothingAfterThem(t *testing.T) {
 	h := words(t)
 	for _, words := range [][]string{{"on"}, {"headless", "on"}, {}} {
-		h.Screen(append(words, "--mode")...).Want(1, "", "tv-screen: --mode needs WxH@Hz\n")
-		h.Screen(append(words, "--pos")...).Want(1, "", "tv-screen: --pos needs a position\n")
-		h.Screen(append(words, "--scale")...).Want(1, "", "tv-screen: --scale needs a number\n")
+		h.Screen(append(words, "--mode")...).Want(2, "", "tv-screen: --mode needs WxH@Hz\n")
+		h.Screen(append(words, "--pos")...).Want(2, "", "tv-screen: --pos needs a position\n")
+		h.Screen(append(words, "--scale")...).Want(2, "", "tv-screen: --scale needs a number\n")
 	}
 }
 

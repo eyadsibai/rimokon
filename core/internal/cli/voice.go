@@ -19,7 +19,7 @@ func say(w io.Writer, msg any) {
 // die says msg, and is the exit code.
 func (b *beam) die(msg string) int {
 	say(b.stderr, msg)
-	return exitcode.Of(msg)
+	return exitcode.OfText(msg)
 }
 
 // usage says what a command takes, or what's wrong with what it was given: exit 2.

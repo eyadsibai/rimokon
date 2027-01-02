@@ -78,7 +78,7 @@ func MainContext(ctx context.Context, args []string, library Library, play func(
 	c := &command{ctx: ctx, stdin: os.Stdin, stdout: os.Stdout, stderr: os.Stderr, library: library, stateDir: stateDir()}
 	if err := c.run(args, play); err != nil {
 		fmt.Fprintf(os.Stderr, "cast: %s\n", rimokonlog.HideSecrets(err.Error()))
-		code := exitcode.Of(err.Error())
+		code := exitcode.Of(err)
 		var legacy config.LegacyConfig
 		if errors.As(err, &legacy) {
 			code = config.LegacyConfigExit
@@ -382,7 +382,7 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 		switch {
 		case a == "--to":
 			if i++; i == len(args) || strings.HasPrefix(args[i], "--") {
-				return nil, nil, nil, false, errors.New(wantsTVs)
+				return nil, nil, nil, false, exitcode.Wrong(wantsTVs)
 			}
 			to = &args[i]
 		case strings.HasPrefix(a, "--to="):
@@ -397,11 +397,11 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 		}
 	}
 	if to != nil && everyone {
-		return nil, nil, nil, false, errors.New("--to or --all, not both")
+		return nil, nil, nil, false, exitcode.Wrong("--to or --all, not both")
 	}
 	for _, f := range slices.Sorted(maps.Keys(flags)) {
 		if !slices.Contains(playFlags, f) {
-			return nil, nil, nil, false, fmt.Errorf("unknown option %s", f)
+			return nil, nil, nil, false, exitcode.Wrong("unknown option %s", f)
 		}
 	}
 	return targets, flags, to, everyone, nil
@@ -448,11 +448,11 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	}
 	switch {
 	case cmd == "add":
-		return nil, errors.New("a broadcast plays one video now; use: cast play <file|link> --to A,B (or --all)")
+		return nil, exitcode.Wrong("a broadcast plays one video now; use: cast play <file|link> --to A,B (or --all)")
 	case len(srcs) != 1:
-		return nil, errors.New("a broadcast plays one video at a time")
+		return nil, exitcode.Wrong("a broadcast plays one video at a time")
 	case isLibrary(srcs[0]):
-		return nil, errors.New("a broadcast plays files and links; play a library item on one TV")
+		return nil, exitcode.Wrong("a broadcast plays files and links; play a library item on one TV")
 	}
 	group, skipped, err := c.group(to)
 	if err != nil {
@@ -691,7 +691,7 @@ func groupNames(s *config.Dict, to *string) ([]string, map[string]*config.Dict, 
 			}
 		}
 		if len(words) == 0 {
-			return nil, nil, errors.New(wantsTVs)
+			return nil, nil, exitcode.Wrong(wantsTVs)
 		}
 		names = nil
 		for _, w := range words {

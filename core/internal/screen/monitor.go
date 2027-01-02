@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 )
 
@@ -205,7 +206,7 @@ func (s *Screen) rule(ctx context.Context, out, mode, pos, scale string) (bool, 
 	}
 	for _, w := range []string{out, mode, pos} { // these go into a line of Lua, or of hyprlang
 		if !ruleWord.MatchString(w) {
-			return false, failf("not a valid monitor name, mode or position: '%s'", w)
+			return false, exitcode.Wrong("not a valid monitor name, mode or position: '%s'", w)
 		}
 	}
 	if s.Hypr.Rule(ctx, out, mode, pos, scale) == "ok" {
@@ -215,7 +216,7 @@ func (s *Screen) rule(ctx context.Context, out, mode, pos, scale string) (bool, 
 		return false, ctx.Err()
 	}
 	if !scaleWord.MatchString(scale) {
-		return false, failf("--scale must be a number (like 2 or 1.5) with a Lua Hyprland config, not '%s'", scale)
+		return false, exitcode.Wrong("--scale must be a number (like 2 or 1.5) with a Lua Hyprland config, not '%s'", scale)
 	}
 	return s.Hypr.RuleLua(ctx, out, mode, pos, scale) == "ok", nil
 }

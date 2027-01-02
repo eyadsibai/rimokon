@@ -739,7 +739,7 @@ func TestWhatAsksNothingOfTheTV(t *testing.T) {
 	sandbox(t, "default = 'desk'\n[tv.desk]\nkind = 'cec'\nhost = 'auto'\n")
 	var launchOut, launchErr bytes.Buffer
 	b := &beam{stdout: &launchOut, stderr: &launchErr}
-	if code := b.run(context.Background(), []string{"launch", "x"}); code != 1 || launchOut.String() != "" ||
+	if code := b.run(context.Background(), []string{"launch", "x"}); code != 2 || launchOut.String() != "" ||
 		launchErr.String() != "rimokon: unknown command or scene 'launch' (rimokon --help, rimokon scenes)\n" {
 		t.Errorf("rimokon launch x: exit %d, said %q %q", code, launchOut.String(), launchErr.String())
 	}

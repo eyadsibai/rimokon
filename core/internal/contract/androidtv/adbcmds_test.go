@@ -152,7 +152,7 @@ func TestADB_PairWrongCode(t *testing.T) {
 
 func TestADB_PairUsage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "adb", "pair", "37099").Want(1, "", errf("usage: rimokon -t living tv adb pair [<ip>:]<port> <code>   "+
+	h.Beam("tv", "adb", "pair", "37099").Want(2, "", errf("usage: rimokon -t living tv adb pair [<ip>:]<port> <code>   "+
 		"(from \"Pair device with pairing code\")"))
 	h.Beam("tv", "adb", "pair", nowhere+":37099", "123456").Want(1, "", errf("that's %s, not this TV (%s)", nowhere, h.host))
 	h.wantADB()
@@ -524,5 +524,5 @@ func TestPlaying_MoonlightWithoutADB(t *testing.T) {
 		"Desktop\n", "")
 	h.Beam("tv", "moonlight").Want(0, "opened Moonlight\n", "")
 	h.wantLaunches(market+"com.limelight", market+"com.limelight")
-	h.Beam("tv", "moonlight", "one").Want(1, "", errf("usage: rimokon tv moonlight [<host-uuid> <app-id>]"))
+	h.Beam("tv", "moonlight", "one").Want(2, "", errf("usage: rimokon tv moonlight [<host-uuid> <app-id>]"))
 }

@@ -591,8 +591,9 @@ func TestUnsupported_AppsAll(t *testing.T) {
 }
 
 func TestUnsupported_Cast(t *testing.T) {
+	h := newTV(t, "auto")
 	for _, args := range [][]string{{"cast", "movie.mkv"}, {"tv", "cast", "movie.mkv"}} {
-		newTV(t, "auto").Beam(args...).Want(2, "", "beam: desk is controlled over HDMI-CEC, which can't cast; "+
+		h.Beam(args...).Want(2, "", "beam: desk is controlled over HDMI-CEC, which can't cast; "+
 			"cast to another TV: rimokon -t <tv> cast ...\n")
 	}
 }

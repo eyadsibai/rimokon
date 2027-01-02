@@ -193,10 +193,10 @@ func TestATVThatsNotThere(t *testing.T) {
 func TestUnknown(t *testing.T) {
 	h := newHome(t)
 	for _, args := range [][]string{{"pleh"}, {"pleh", "x"}, {"-t", "kitchen", "pleh"}, {"kitchen", "pleh"}} {
-		h.Beam(args...).Want(1, "", "beam: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)\n")
+		h.Beam(args...).Want(2, "", "beam: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)\n")
 	}
 
-	logLine(t, h, `ERROR \[\d+\] unknown: exit 1 in \S+: unknown command or scene '…' \(rimokon --help, rimokon scenes\)`)
+	logLine(t, h, `ERROR \[\d+\] unknown: exit 2 in \S+: unknown command or scene '…' \(rimokon --help, rimokon scenes\)`)
 }
 
 // A scene called youtube, from before that was a command: beam youtube alone runs it

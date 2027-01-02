@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -301,7 +302,7 @@ func (s *Screen) Run(ctx context.Context, args []string) int {
 	}
 	if err != nil {
 		s.tell(ctx, err)
-		return 1
+		return exitcode.Of(err)
 	}
 	if ctx.Err() != nil {
 		return 1
@@ -317,7 +318,7 @@ func parse(args []string, o Options, headless bool) (Options, string, error) {
 		args = args[1:]
 		value := func(into *string, what string) error {
 			if len(args) == 0 {
-				return failf("%s needs %s", word, what)
+				return exitcode.Wrong("%s needs %s", word, what)
 			}
 			*into, args = args[0], args[1:]
 			return nil
@@ -339,7 +340,7 @@ func parse(args []string, o Options, headless bool) (Options, string, error) {
 		case !headless && word == "--no-audio":
 			o.Audio = "local"
 		default:
-			err = failf("unknown option '%s' (see: tv-screen --help)", word)
+			err = exitcode.Wrong("unknown option '%s' (see: tv-screen --help)", word)
 		}
 		if err != nil {
 			return o, action, err
