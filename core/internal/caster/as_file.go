@@ -7,7 +7,6 @@ import (
 	"io"
 	"math"
 	"net/http"
-	"os/exec"
 	"slices"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
@@ -61,8 +60,7 @@ func (v *Sent) serveAsFile(w http.ResponseWriter, r *http.Request, from string) 
 		read := v.server.readRelays(v.Convert)
 		_, err := v.Convert.run(ctx, v.server.ffmpegEnv(v.Convert), &piece{to: to, skip: start % frameBytes, left: length}, at, v.server.log)
 		read()
-		var failed *exec.ExitError
-		v.failed.Store(errors.As(err, &failed))
+		v.failed.Store(brokeOff(err))
 		if v.server.Debug {
 			how := "ffmpeg ended before that was all"
 			switch {
