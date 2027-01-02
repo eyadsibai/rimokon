@@ -200,6 +200,7 @@ func TestMessageOverAFilmOnACastTVThatsOff(t *testing.T) {
 func TestMessageOverAFilmLeavesACastTVOff(t *testing.T) {
 	for _, paused := range []bool{false, true} {
 		t.Run(map[bool]string{false: "playing", true: "already paused"}[paused], func(t *testing.T) {
+			atOnce(t)
 			f, tv := newCastFixture(t)
 			film := f.video("film.mp4", nil, nil)
 			f.play(film)
