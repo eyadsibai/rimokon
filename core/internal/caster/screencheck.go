@@ -36,6 +36,13 @@ var screenPatterns = []screenPattern{
 	{"Moving gradient (30 seconds)", "gradient.mp4", "gradients=c0=red:c1=blue:speed=0.01", true},
 }
 
+// A clip that's only a picture still has a sound track, of silence: a real LG writes over the foot of one without
+// it, for some seconds, that the video has no sound.
+var (
+	silence      = []string{"-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"}
+	silenceCodec = []string{"-c:a", "aac", "-b:a", "32k"}
+)
+
 // makeScreenPattern generates only Beam's fixed local patterns. Static clips
 // are paused once the TV has started showing the frame. The clip has time for
 // slow receivers to start without running to its end.
@@ -50,9 +57,11 @@ func makeScreenPattern(ctx context.Context, dir string, p screenPattern) (string
 	}
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-filter_threads", "2", "-f", "lavfi", "-i",
-		p.source+":s=1920x1080:r=12:d="+duration, "-an", "-c:v", "libx264", "-preset", "ultrafast",
-		"-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", path)
+	args := append([]string{"-nostdin", "-v", "error", "-filter_threads", "2", "-f", "lavfi", "-i",
+		p.source + ":s=1920x1080:r=12:d=" + duration}, silence...)
+	args = append(append(args, "-t", duration), silenceCodec...)
+	cmd := exec.CommandContext(ctx, "ffmpeg", append(args, "-c:v", "libx264", "-preset", "ultrafast",
+		"-pix_fmt", "yuv420p", "-threads", "2", "-movflags", "+faststart", path)...)
 	cmd.WaitDelay = time.Second
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {

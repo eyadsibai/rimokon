@@ -23,7 +23,7 @@ func TestWhyHasNoAddress(t *testing.T) {
 		return func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(500); io.WriteString(w, body) }
 	}
 	why := func(wait time.Duration) string {
-		return Why((&Player{srv.URL}).Play(context.Background(), wait))
+		return Why((&Player{ctrl: srv.URL}).Play(context.Background(), wait))
 	}
 	for _, tc := range []struct{ name, body, want string }{
 		{"a fault", "<UPnPError><errorCode>701</errorCode><errorDescription>http://192.0.2.7/file/secret</errorDescription></UPnPError>", "HTTP 500, UPnP error 701"},

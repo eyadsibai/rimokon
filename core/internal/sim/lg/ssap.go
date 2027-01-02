@@ -633,8 +633,12 @@ func (s *Sim) launch(app string, params any) {
 	if app == youTube && s.running[youTube] {
 		s.relaunchYouTube(params)
 	}
-	if delay := s.st.LaunchDelay; delay > 0 && !s.running[app] { // a slow start: on screen later
-		time.AfterFunc(delay.Duration(), func() {
+	delay := s.opts.Opens
+	if !s.running[app] { // a slow start
+		delay = max(delay, s.st.LaunchDelay.Duration())
+	}
+	if delay > 0 { // on screen later
+		time.AfterFunc(delay, func() {
 			s.mu.Lock()
 			defer s.mu.Unlock()
 			s.foreground(app)

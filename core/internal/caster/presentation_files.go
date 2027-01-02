@@ -174,13 +174,14 @@ func photoClip(ctx context.Context, scratch, path string) (string, error) {
 	}()
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	// The only input is the validated, bounded local snapshot. Keep the image's
+	// The only file it reads is the validated, bounded local snapshot. Keep the image's
 	// aspect ratio, letterbox it, discard metadata, and strip all other streams.
-	cmd := exec.CommandContext(ctx, "ffmpeg", "-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file",
-		"-filter_threads", "1", "-f", "image2", "-pattern_type", "none", "-loop", "1", "-framerate", "5", "-i", path,
-		"-t", "60", "-map", "0:v:0", "-an", "-sn", "-dn", "-map_metadata", "-1",
+	args := append([]string{"-y", "-v", "error", "-nostdin", "-protocol_whitelist", "file",
+		"-filter_threads", "1", "-f", "image2", "-pattern_type", "none", "-loop", "1", "-framerate", "5", "-i", path}, silence...)
+	args = append(append(args, "-t", "60", "-map", "0:v:0", "-map", "1:a:0", "-sn", "-dn", "-map_metadata", "-1"), silenceCodec...)
+	cmd := exec.CommandContext(ctx, "ffmpeg", append(args,
 		"-vf", "scale=1920:1080:force_original_aspect_ratio=decrease:force_divisible_by=2:in_range=auto:out_range=tv,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:black,setsar=1",
-		"-c:v", "libx264", "-preset", "ultrafast", "-color_range", "tv", "-pix_fmt", "yuv420p", "-threads", "1", "-movflags", "+faststart", "-fs", fmt.Sprint(clipBytes), out)
+		"-c:v", "libx264", "-preset", "ultrafast", "-color_range", "tv", "-pix_fmt", "yuv420p", "-threads", "1", "-movflags", "+faststart", "-fs", fmt.Sprint(clipBytes), out)...)
 	cmd.WaitDelay = time.Second
 	if err := cmd.Run(); err != nil {
 		if ctx.Err() != nil {
@@ -198,11 +199,11 @@ func photoClip(ctx context.Context, scratch, path string) (string, error) {
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
-	if err != nil || !strings.HasPrefix(probe.Format, "mov,mp4") || !(probe.Duration >= 59 && probe.Duration <= 61) || len(probe.Streams) != 1 {
+	if err != nil || !strings.HasPrefix(probe.Format, "mov,mp4") || !(probe.Duration >= 59 && probe.Duration <= 61) || len(probe.Streams) != 2 {
 		return "", errors.New("the rendered presentation page is not a complete MP4 clip")
 	}
-	stream := probe.Streams[0]
-	if stream.Type != "video" || stream.Codec != "h264" || stream.PixFmt != "yuv420p" || stream.Width != 1920 || stream.Height != 1080 {
+	picture, sound := probe.Streams[0], probe.Streams[1]
+	if picture.Type != "video" || picture.Codec != "h264" || picture.PixFmt != "yuv420p" || picture.Width != 1920 || picture.Height != 1080 || sound.Codec != "aac" {
 		return "", errors.New("the rendered presentation page is not a compatible H.264 clip")
 	}
 	keep = true

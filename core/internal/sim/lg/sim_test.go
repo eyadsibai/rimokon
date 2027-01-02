@@ -880,6 +880,26 @@ func TestDelays(t *testing.T) {
 	}
 }
 
+// An app is on screen only some time after its launch, one that ran already too (Options.Opens).
+func TestOpens(t *testing.T) {
+	simtest.Turn(t)
+	s, err := Start(Options{PromptTime: time.Millisecond, Opens: 200 * time.Millisecond})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	c := dial(t, s)
+	before := s.State().App
+	for _, app := range []string{"netflix", before} {
+		began := time.Now()
+		c.Send(request("system.launcher/launch", `{"id": "`+app+`"}`))
+		eventually(t, app+" on screen", func() bool { return s.State().App == app })
+		if took := time.Since(began); took < 200*time.Millisecond {
+			t.Errorf("%s was on screen after %v", app, took)
+		}
+	}
+}
+
 // A client that stops reading holds up nobody else, and one that's gone is forgotten.
 func TestStuckReader(t *testing.T) {
 	simtest.Turn(t)
