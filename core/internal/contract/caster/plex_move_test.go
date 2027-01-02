@@ -148,7 +148,7 @@ func TestPlexMoveCastStopped(t *testing.T) {
 	run := f.Start("-t", "=living", "move", "=bedroom")
 	f.Until("the TV loads the film", func() bool { return f.tv.State().URI != "" })
 	run.CtrlC()
-	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "Stopped; living goes on.\n")
+	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "beam: stopped; living goes on\n")
 	f.told("playing", "pause", "play")
 	f.until(object{"state": "stopped"})
 }
@@ -166,7 +166,7 @@ func TestPlexMoveCastStoppedWhileAsked(t *testing.T) {
 	run := f.Start("-t", "=living", "move", "=bedroom")
 	f.Until("the service has the film", func() bool { return slices.Contains(f.asked(), "play") })
 	run.CtrlC()
-	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "Stopped; living goes on.\n")
+	run.Wait().Want(-int(syscall.SIGINT), "Moving playback from living to bedroom…\n", "beam: stopped; living goes on\n")
 	f.told("playing", "pause", "play")
 	if got := f.asked(); got[len(got)-1] != "stop" {
 		t.Errorf("the service was asked %q, and has the film on", got)

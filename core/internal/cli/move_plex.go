@@ -428,7 +428,7 @@ func (f *plexMove) moved(ctx context.Context, more string, off bool) (string, er
 func (f *plexMove) failed(ctx context.Context, why error) error {
 	how := f.back(ctx)
 	if ctx.Err() != nil {
-		fmt.Fprintf(f.b.stderr, "Stopped; %s.\n", how)
+		say(f.b.stderr, "stopped; "+how)
 		return ctx.Err()
 	}
 	return fmt.Errorf("%w; %s", why, how)
