@@ -50,7 +50,8 @@ header{display:flex;align-items:center;gap:12px}
 .who h1{margin:0;font-weight:800;font-size:1.55rem;line-height:1.2;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
 .who h1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who h1 svg{width:20px;height:20px}
-.who p{margin:0;font-size:.95rem;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* What's wrong and what to do about it needs more than one line. Under the name in either language */
+.who p{margin:0;font-size:.95rem;line-height:1.35;color:var(--soft);text-align:left;overflow-wrap:anywhere}
 /* The TVs' own list, laid over the name: the phone shows its own picker */
 #tvs{position:absolute;inset:0;width:100%;height:100%;opacity:0;font:inherit;font-size:16px;cursor:pointer}
 .who:has(#tvs:focus-visible){outline:3px solid var(--ink);outline-offset:4px;border-radius:12px}
@@ -162,7 +163,7 @@ header{display:flex;align-items:center;gap:12px}
   <header>
     <div class="who">
       <h1><span id="tv-name" dir="auto">Rimokon</span><svg aria-hidden="true" id="tvs-open" hidden><use href="#i-chev"/></svg></h1>
-      <p id="tv-state">Connecting…</p>
+      <p id="tv-state" dir="auto">Connecting…</p>
       <select id="tvs" hidden aria-label="TV"></select>
     </div>
     <button id="power" class="round" type="button" aria-label="Power"><svg aria-hidden="true"><use href="#i-power"/></svg></button>
@@ -741,7 +742,7 @@ function render(s) {
   const on = !!tv.on;
   const onScreen = tv.app_builtin === "soundShare" && globalThis.navigator?.language?.split("-")[0] === "ar"
     ? "مشاركة الصوت (مكبّر صوت بلوتوث)" : tv.app_name || tv.app;
-  const details = tv.paired === false ? "Not paired: run rimokon pair" : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
+  const details = tv.reason ? whyText(tv.reason) : !tv.reachable ? "Not answering" : tv.screen_off ? "On · screen off" :
     on ? ["On", onScreen].filter(Boolean).join(" · ") : "Off";
   const audioState = sonos.reachable ? "Speaker" : "Not answering";
   $("tv-state").textContent = s.error || (speaker ? audioState : details);
@@ -832,6 +833,28 @@ function render(s) {
   showMove(s);
   showAbilities(s, speaker, apps);
   if (demo) showDemo(s);
+}
+
+// Why the TV can't be controlled, by the reason in rimokon status. What to do about it is done on the computer.
+const whyNot = {
+  en: {
+    off: "Off", unreachable: "No answer. It's off or out of reach", searching: "Looking for it on the network…",
+    another_device: "Another device has its address. On the computer, run: rimokon setup",
+    not_paired: "Not paired. On the computer, run: rimokon pair",
+    pairing_refused: "No longer paired. On the computer, run: rimokon pair",
+    other: "Can't check it. On the computer, run: rimokon status",
+  },
+  ar: {
+    off: "مطفأ", unreachable: "لا يستجيب. إما أنه مطفأ أو يتعذّر الوصول إليه", searching: "جارٍ البحث عنه على الشبكة…",
+    another_device: "جهاز آخر يستخدم عنوانه. شغّل على الحاسوب: rimokon setup",
+    not_paired: "غير مقترن. شغّل على الحاسوب: rimokon pair",
+    pairing_refused: "لم يعد مقترنًا. شغّل على الحاسوب: rimokon pair",
+    other: "تعذّر التحقق منه. شغّل على الحاسوب: rimokon status",
+  },
+};
+function whyText(reason) {
+  const words = whyNot[globalThis.navigator?.language?.split("-")[0]] || whyNot.en;
+  return words[reason] || words.other;
 }
 
 // The demo stays offline: no search, and its TV takes one only while YouTube is open on it
