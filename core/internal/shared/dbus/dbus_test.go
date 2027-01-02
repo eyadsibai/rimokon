@@ -192,6 +192,17 @@ func TestSessionAddress(t *testing.T) {
 	}
 }
 
+func TestSystemAddress(t *testing.T) {
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/x")
+	if a := SystemAddress(); a != "unix:path=/x" {
+		t.Errorf("got %q", a)
+	}
+	t.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "")
+	if a := SystemAddress(); !strings.HasPrefix(a, "unix:path=/run/dbus/system_bus_socket;") {
+		t.Errorf("got %q", a)
+	}
+}
+
 func TestDial_Bad(t *testing.T) {
 	for _, a := range []string{"", "tcp:host=localhost,port=1", "unix:", "unix:path=" + t.TempDir() + "/none"} {
 		if c, err := Dial(a); err == nil {

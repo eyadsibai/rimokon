@@ -15,6 +15,10 @@ func Enable() {
 		panic(err)
 	}
 	os.Unsetenv("RIMOKON_NO_DISCOVERY") // it would win
+	// Nor may it reach this computer's own Bluetooth: a test that needs some brings a bus of its own
+	if err := os.Setenv("DBUS_SYSTEM_BUS_ADDRESS", "unix:path=/nowhere/system_bus_socket"); err != nil {
+		panic(err)
+	}
 }
 
 // Main is the TestMain for a suite without other setup.

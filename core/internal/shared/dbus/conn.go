@@ -1,7 +1,8 @@
 // Package dbus is a small D-Bus client on the standard library: it connects to a bus (the
-// session's), owns names, calls methods, answers the calls made to it and sends and gets
-// signals. It's what the media keys need (internal/mpris), no more: no file descriptors, no
-// introspection of others, unix sockets only, and only the EXTERNAL way of logging in.
+// session's, or the system's), owns names, calls methods, answers the calls made to it and sends
+// and gets signals. It's what the media keys (internal/mpris) and Bluetooth (internal/bluetooth)
+// need, no more: no file descriptors, no introspection of others, unix sockets only, and only the
+// EXTERNAL way of logging in.
 package dbus
 
 import (
@@ -120,6 +121,17 @@ func Session() (*Conn, error) {
 	}
 	return Dial(addr)
 }
+
+// SystemAddress is the system bus's address: $DBUS_SYSTEM_BUS_ADDRESS, else where every system has it.
+func SystemAddress() string {
+	if a := os.Getenv("DBUS_SYSTEM_BUS_ADDRESS"); a != "" {
+		return a
+	}
+	return "unix:path=/run/dbus/system_bus_socket;unix:path=/var/run/dbus/system_bus_socket"
+}
+
+// System connects to the system bus.
+func System() (*Conn, error) { return Dial(SystemAddress()) }
 
 // Dial connects to the bus at a D-Bus address (unix:path=... or unix:abstract=..., or a
 // list of them separated by ;, tried in order), logs in and says hello.
