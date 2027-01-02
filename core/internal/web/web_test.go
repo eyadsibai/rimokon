@@ -669,7 +669,7 @@ func TestShowActionOnlyUsesTheDisplayedNameAndExactTV(t *testing.T) {
 	if !slices.Equal(opened, []string{"beam -t =living show movie"}) {
 		t.Fatalf("sent %q", opened)
 	}
-	if !strings.Contains(string(page), `act("show",`) || !strings.Contains(string(page), `s.shows`) || strings.Contains(string(page), `a.app_only`) {
+	if !strings.Contains(string(page), `startVideo("show",`) || !strings.Contains(string(page), `s.shows`) || strings.Contains(string(page), `a.app_only`) {
 		t.Error("phone must launch the show by name without marking every app-only button")
 	}
 }

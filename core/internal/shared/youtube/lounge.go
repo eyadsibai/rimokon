@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -128,9 +129,10 @@ func formatUUID(b []byte) string {
 
 // Bind links to a YouTube screen as a remote called name (the app shows it), with device
 // as its id ("" for a new one). Returns the parameters every request on the link
-// carries, and the events it opens with.
-func Bind(screen, name, capabilities, device string) (urlopen.Form, []Event, error) {
-	text, err := urlopen.Text(Lounge+"/pairing/get_lounge_token_batch", []byte(urlopen.Form{"screen_ids", screen}.Encode()), nil, 10*time.Second)
+// carries, and the events it opens with. A KeyError is an answer of the lounge's in which the
+// screen isn't there.
+func Bind(ctx context.Context, screen, name, capabilities, device string) (urlopen.Form, []Event, error) {
+	text, err := urlopen.TextContext(ctx, lounge()+"/pairing/get_lounge_token_batch", []byte(urlopen.Form{"screen_ids", screen}.Encode()), nil, 10*time.Second)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -152,7 +154,7 @@ func Bind(screen, name, capabilities, device string) (urlopen.Form, []Event, err
 	q := urlopen.Form{"device", "REMOTE_CONTROL", "id", device, "name", name, "app", "youtube-desktop",
 		"mdx-version", "3", "loungeIdToken", tok, "VER", "8", "v", "2", "theme", "cl",
 		"capabilities", capabilities, "ui", "", "TYPE", "", "CVER", "1", "zx", "x", "t", "1"}
-	raw, err := urlopen.Text(Lounge+"/bc/bind?"+q.With("RID", "1").Encode(), []byte(urlopen.Form{"count", "0"}.Encode()), nil, 10*time.Second)
+	raw, err := urlopen.TextContext(ctx, lounge()+"/bc/bind?"+q.With("RID", "1").Encode(), []byte(urlopen.Form{"count", "0"}.Encode()), nil, 10*time.Second)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -172,12 +174,12 @@ func Bind(screen, name, capabilities, device string) (urlopen.Form, []Event, err
 }
 
 // Send sends a link's nth command (from 0); aid is the last event received on it.
-func Send(q urlopen.Form, n, aid int, command string, args urlopen.Form) error {
+func Send(ctx context.Context, q urlopen.Form, n, aid int, command string, args urlopen.Form) error {
 	form := urlopen.Form{"count", "1", "ofs", fmt.Sprint(n), "req0__sc", command}
 	for i := 0; i+1 < len(args); i += 2 {
 		form = append(form, "req0_"+args[i], args[i+1])
 	}
-	_, err := urlopen.Text(Lounge+"/bc/bind?"+q.With("RID", fmt.Sprint(n+2), "AID", fmt.Sprint(aid)).Encode(),
+	_, err := urlopen.TextContext(ctx, lounge()+"/bc/bind?"+q.With("RID", fmt.Sprint(n+2), "AID", fmt.Sprint(aid)).Encode(),
 		[]byte(form.Encode()), nil, 10*time.Second)
 	return err
 }
@@ -185,7 +187,7 @@ func Send(q urlopen.Form, n, aid int, command string, args urlopen.Form) error {
 // Stream reads a link's events (RID=rpc), each to each until it says stop; a read that
 // times out ends it with timedOut. It ends with ctx.
 func Stream(ctx context.Context, q urlopen.Form, aid int, timeout time.Duration, each func(Event) bool) (timedOut bool, err error) {
-	u := Lounge + "/bc/bind?" + q.With("RID", "rpc", "AID", fmt.Sprint(aid), "CI", "0", "TYPE", "xmlhttp").Encode()
+	u := lounge() + "/bc/bind?" + q.With("RID", "rpc", "AID", fmt.Sprint(aid), "CI", "0", "TYPE", "xmlhttp").Encode()
 	resp, err := urlopen.OpenContext(ctx, u, nil, nil, timeout)
 	if err != nil {
 		if ue, ok := err.(urlopen.URLError); ok && ue.HeaderTimeout { // Python's TimeoutError: listen again
@@ -224,18 +226,49 @@ func Stream(ctx context.Context, q urlopen.Form, aid int, timeout time.Duration,
 // (tests change it).
 var Resend = 10 * time.Second
 
+// Most is the longest that playing a video takes, the TV's start and the wait for an account
+// included: who runs rimokon youtube waits longer than that for it.
+const Most = 3 * time.Minute
+
+// What rimokon youtube says on a line of its own, once, when a video takes longer. The remotes and the
+// agents' tool know each by its words.
+const (
+	Waking  = "the TV is off: turning it on"
+	Waiting = "waiting for the TV's YouTube app; if it asks who's watching, pick an account"
+)
+
+// What a video waits for.
+const (
+	ForTV      = "waking"  // the TV to be on
+	ForAccount = "account" // the app to play it: somebody may have to choose an account on the TV
+)
+
+// WaitsFor is what a video waits for, by a line of the command that plays it, and "" for any other line.
+// (rimokon move says which TV first.)
+func WaitsFor(line string) string {
+	switch {
+	case strings.HasSuffix(line, Waking):
+		return ForTV
+	case strings.HasSuffix(line, Waiting):
+		return ForAccount
+	}
+	return ""
+}
+
+// WithoutWaits is what such a command printed, without what it waited for: once it has ended that's over.
+func WithoutWaits(out string) string {
+	lines := strings.Split(out, "\n")
+	return strings.Join(slices.DeleteFunc(lines, func(line string) bool { return WaitsFor(line) != "" }), "\n")
+}
+
 // PlayingStates are the app's states that mean the video plays: playing, or an ad before it.
 var PlayingStates = map[string]bool{"1": true, "1081": true}
 
-// PlayOn tells the YouTube app on screen to play vid from start (seconds), as a remote
-// called name, until it says it does (true) or deadline passes (false). slow is called
-// each time it tells the app again. false with no error is also a link that ended at
-// once (the link itself is gone): link again.
-func PlayOn(screen, name, vid string, start int, deadline time.Time, slow func()) (bool, error) {
-	q, events, err := Bind(screen, name, "que,dsdtr,atp", "")
-	if err != nil {
-		return false, err
-	}
+// PlayOn tells the YouTube app to play vid from start (seconds), over the link that Bind made (its
+// parameters and the events it opened with), until the app says it does (true) or ctx ends. Each
+// time before it tells the app again it calls again, whose error ends it. false with no error is a
+// link that ended at once (the link itself is gone): link again.
+func PlayOn(ctx context.Context, q urlopen.Form, events []Event, vid string, start int, again func() error) (bool, error) {
 	sent, aid := 0, 0
 	nowID, nowState := "", ""
 	take := func(e Event) bool { // false (stop) once vid plays
@@ -259,7 +292,7 @@ func PlayOn(screen, name, vid string, start int, deadline time.Time, slow func()
 		}
 	}
 	tell := func() (time.Time, error) {
-		err := Send(q, sent, aid, "setPlaylist", urlopen.Form{"videoId", vid, "currentTime", strconv.Itoa(start),
+		err := Send(ctx, q, sent, aid, "setPlaylist", urlopen.Form{"videoId", vid, "currentTime", strconv.Itoa(start),
 			"currentIndex", "0", "videoIds", vid, "listId", "", "audioOnly", "false"})
 		sent++
 		return time.Now(), err
@@ -268,15 +301,17 @@ func PlayOn(screen, name, vid string, start int, deadline time.Time, slow func()
 	if err != nil {
 		return false, err
 	}
-	for time.Now().Before(deadline) {
-		if time.Since(told) > Resend {
-			slow()
+	for ctx.Err() == nil {
+		if time.Since(told) > Paced(Resend) {
+			if err := again(); err != nil {
+				return false, err
+			}
 			if told, err = tell(); err != nil {
 				return false, err
 			}
 		}
 		began := time.Now()
-		timedOut, err := Stream(context.Background(), q, aid, 3*time.Second, take)
+		timedOut, err := Stream(ctx, q, aid, Paced(3*time.Second), take)
 		if playing() {
 			return true, nil
 		}
@@ -290,7 +325,7 @@ func PlayOn(screen, name, vid string, start int, deadline time.Time, slow func()
 			return false, nil // the link is gone
 		}
 	}
-	return false, nil
+	return false, ctx.Err()
 }
 
 // strOr is str(d[key]) when d has key, else "".
@@ -334,7 +369,7 @@ func PlayOnce(ctx context.Context, screen, vid string, start int) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	text, err := urlopen.Text(Lounge+"/pairing/get_lounge_token_batch", []byte(urlopen.Form{"screen_ids", screen}.Encode()),
+	text, err := urlopen.Text(lounge()+"/pairing/get_lounge_token_batch", []byte(urlopen.Form{"screen_ids", screen}.Encode()),
 		map[string]string{"Origin": "https://www.youtube.com/"}, wait())
 	if err != nil {
 		return err
@@ -356,7 +391,7 @@ func PlayOnce(ctx context.Context, screen, vid string, start int) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	raw, err := urlopen.Text(Lounge+"/bc/bind?"+q.Encode(), []byte(castTubeBind.Encode()), headers, wait())
+	raw, err := urlopen.Text(lounge()+"/bc/bind?"+q.Encode(), []byte(castTubeBind.Encode()), headers, wait())
 	if err != nil {
 		return err
 	}
@@ -370,6 +405,6 @@ func PlayOnce(ctx context.Context, screen, vid string, start int) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	_, err = urlopen.Text(Lounge+"/bc/bind?"+q.Encode(), []byte(form.Encode()), headers, wait())
+	_, err = urlopen.Text(lounge()+"/bc/bind?"+q.Encode(), []byte(form.Encode()), headers, wait())
 	return err
 }

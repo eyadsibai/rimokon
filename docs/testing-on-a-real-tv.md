@@ -160,7 +160,7 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 | `rimokon shot` | A picture in `~/Pictures` that matches the TV's screen | Delete the picture |
 | Play something in Netflix, then `rimokon shot` | The picture is black: the TV hides protected video | Delete the picture; `rimokon tv close netflix` |
 | `rimokon peek 2; echo went-on` | A window with the TV's screen, a new picture every 2 seconds. Ctrl-C closes it, and `went-on` isn't printed | Nothing |
-| Open a search box on the TV (YouTube's, say), then `echo hello \| rimokon type --stdin` | `hello` in the box; `rimokon logs -n 5` doesn't show it | `rimokon key back` |
+| Open a box on the TV that shows the TV's own keyboard (the address box of its web browser, say), then `echo hello \| rimokon type --stdin` | `hello` in the box; `rimokon logs -n 5` doesn't show it | `rimokon key back` |
 
 ### Volume limits on an Android TV or an audio system over HDMI-CEC (#738)
 
@@ -232,9 +232,9 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 |---|---|---|
 | `rimokon remote`: move the mouse over it, click, and scroll | The TV's pointer follows smoothly; a click selects what's under it; scrolling scrolls the list on screen | `q` |
 | `rimokon remote`, then leave it alone for more than a minute; then the arrows and OK | They work at once, with no reconnecting: the remote keeps the connection alive | `q` |
-| Open YouTube's search box on the TV, then `printf 'key RIGHT\ntext abc\nkey ENTER\nmove 40 0\nclick\n' \| rimokon tv pipe` | In this order: the focus moves right, `abc` is typed, Enter, then the pointer moves right and clicks | `rimokon tv close youtube` |
+| Open the address box of the TV's web browser, then `printf 'key RIGHT\ntext abc\nkey ENTER\nmove 40 0\nclick\n' \| rimokon tv pipe` | In this order: the focus moves right, `abc` is typed, Enter, then the pointer moves right and clicks | Press Home on the TV's remote |
 | In the bar's remote, with no text box open on the TV, type a few letters in its box, then press an arrow | The arrow may wait up to about 10 s; then the remote reconnects by itself within about 3 s, and keys work again | Nothing |
-| In Plex's or Prime Video's search: `rimokon tv gridtype --replace "star"` | The box is cleared, then `star` is typed on the app's letter grid | `rimokon tv close <the app>` |
+| In Plex's, Prime Video's and Shahid's search, one after the other: `rimokon tv gridtype --replace "star"` | The box is cleared, then `star` is typed on the app's letter grid. If the app's keyboard has changed, Rimokon says so and presses nothing: save the screen with `rimokon shot` for a new layout. Plex was updated after its layout was measured, so look at it first | `rimokon tv close <the app>` |
 | The same, and press Home on the TV's remote while it types | The typing stops, and Rimokon says so | `rimokon tv close <the app>` |
 | Play a YouTube video, open the bar's remote and drag its seek bar back and forth quickly, then let go | The TV ends where you let go | `rimokon tv close youtube` |
 | With the bar's remote open: `rimokon tv screen off`, then `rimokon tv screen on` | The remote's pointer and keys work again within a few seconds | Nothing |
@@ -244,6 +244,10 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 | Do | You should see | Put back |
 |---|---|---|
 | `rimokon pair` | The TV asks to allow the connection; accept it with the TV's remote, and Rimokon says it paired | Nothing: the new pairing replaces the old one |
+| With YouTube closed on an LG whose YouTube asks “Who's watching?”: `rimokon youtube <a video>` | Rimokon says that it waits for the YouTube app, and to pick an account if the TV asks. It presses nothing. Choose an account with the TV's remote: the video is seen and heard, and the command ends without an error | `rimokon tv close youtube` |
+| The same from the phone page (`rimokon web`), with the page open on a second phone too | Both pages say that the video waits for YouTube, and to pick an account if the TV asks. Choose it with the arrows and OK on a page. The words go once the video plays, and the phone that sent it says so | `rimokon tv close youtube` |
+| The same, but open another app with the TV's remote instead of choosing | Within half a minute the command stops and says that you left YouTube. YouTube doesn't come back | Nothing |
+| The same, but send another video from `rimokon web` while the first one waits | The first command stops and says that YouTube on the TV was asked for something else. Once an account is chosen, the second video plays | `rimokon tv close youtube` |
 | `rimokon screen pair` | Moonlight opens on the TV; pick this computer, and the TV shows a PIN; type it where Rimokon asks, and Rimokon says it paired | Press Home on the TV's remote |
 
 ### LG Developer Mode and Moonlight installation (#108)

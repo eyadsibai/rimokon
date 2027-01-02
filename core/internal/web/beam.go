@@ -52,6 +52,7 @@ type Beam struct {
 	running atomic.Int32    // the commands that run
 
 	mu                    sync.Mutex
+	starts                []*starting // the videos on their way to a TV, the last one sent at the end
 	strip                 remotecontrol.Strip
 	source                [5]string
 	instance, sourceStamp string
@@ -142,6 +143,11 @@ const tookTooLong = "the TV took too long to answer"
 
 // runWith is run with these in the command's environment too.
 func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) (ok bool, out string) {
+	return b.follow(env, argv, timeout, input, nil)
+}
+
+// follow is runWith for a command that says something before it ends: said gets each line.
+func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, said func(string)) (ok bool, out string) {
 	b.running.Add(1)
 	defer b.running.Add(-1)
 	if b.demoRun != nil {
@@ -165,7 +171,7 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	r, err := command.Run(ctx, argv, slices.Concat(b.Env, env), input)
+	r, err := command.Follow(ctx, argv, slices.Concat(b.Env, env), input, said)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded):
 		return false, tookTooLong
@@ -186,7 +192,9 @@ func (b *Beam) runWith(env, argv []string, timeout time.Duration, input string) 
 }
 
 // status is beam status and cast's, with what the page shows besides.
-func (b *Beam) status() object {
+func (b *Beam) status() object { return b.withStarting(b.statusNow()) }
+
+func (b *Beam) statusNow() object {
 	b.mu.Lock()
 	if b.last != nil && b.clock().Sub(b.lastAt) < statusFresh {
 		defer b.mu.Unlock()

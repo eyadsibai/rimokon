@@ -174,6 +174,9 @@ func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
 		w.put(func() { w.ran = append(w.ran, name+"|"+strings.Join(args, " ")+"|"+stdin); ok = w.ok })
 		return ok
 	}
+	w.finder.youtube = func(ctx context.Context, name, link string, _ func(string)) bool {
+		return w.finder.beam(ctx, name, link+"\n", youtubeTime, "tv", "youtube", "--stdin")
+	}
 	w.queuePlayer.now = func() (at time.Time) { w.put(func() { at = w.at }); return at }
 	w.server.now = w.queuePlayer.now
 	w.queuePlayer.log = func(_, line string) { w.put(func() { w.log = append(w.log, line) }) }

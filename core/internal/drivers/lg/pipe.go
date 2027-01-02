@@ -25,6 +25,7 @@ type pipeSession struct {
 	pointer *pointerWatch
 	state   *pipeState
 	order   *pipeOrder
+	asked   time.Time            // when the TV was asked for what the watcher says
 	lines   <-chan keypress.Line // the commands; closed at their end
 	typing  bool                 // the line that failed was one that types
 	// of the last line: why its letters aren't all on the TV's letter grid, and the lines after it
@@ -56,7 +57,7 @@ func runPipe(ctx context.Context, tv *TV, in <-chan keypress.Line, out io.Writer
 	defer tv.clearPipeRequests()
 
 	s := &pipeSession{tv: tv, pointer: pointer, state: newPipeState(out, tv.host),
-		order: &pipeOrder{tv: tv, sock: sock, pointer: pointer}, lines: in, leave: make(chan struct{}), watched: make(chan struct{})}
+		order: &pipeOrder{tv: tv, sock: sock, pointer: pointer}, lines: in, asked: time.Now(), leave: make(chan struct{}), watched: make(chan struct{})}
 	if err := subscribePipe(tv); err != nil {
 		return err
 	}
@@ -99,6 +100,9 @@ func (s *pipeSession) run(ctx context.Context) (lost bool, err error) {
 		}
 		s.order.wrote, s.untyped, s.gathered = false, nil, nil
 		s.typing = line.Typed()
+		if s.typing {
+			s.knowWhere(ctx)
+		}
 		pending, err = s.do(line.In(ctx), line.Text)
 		s.typing = s.typing && err != nil
 		line.Done()
