@@ -3,6 +3,7 @@
 package web
 
 import (
+	"os"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
@@ -23,17 +24,20 @@ func TestAVideoThatWaitsForAnAccount(t *testing.T) {
 	w.Home = w.Without(ownfile.OnPathVariable).With("DLNA_PORT=0") // the real caster
 	t.Cleanup(func() { w.Beam("cast", "quit") })
 	w.Stub("tv-screen", "exit 1")
+	must(t, os.MkdirAll(w.Path("config/beam/scenes"), 0o700))
+	w.File("config/beam/scenes/evening", "youtube https://youtu.be/dQw4w9WgXcQ\nvol 21\n", 0o600)
 	w.start(startWeb{env: []string{"RIMOKON_TEST_NO_WOL=1",
 		"RIMOKON_TEST_LOUNGE_URL=" + lg.LoungeURL(sim.Host()), "RIMOKON_TEST_YOUTUBE_PACE=0.1"}})
 	waits := func() any { return w.accepted("status", nil)["data"].(object)["video_waits"] }
-	lounge := func() lg.LoungeState {
-		var s lg.State
-		sim.State(&s)
-		return *s.Lounge
-	}
-	for name, send := range map[string]func() object{
-		"a link":   func() object { return w.api("link", object{"url": "https://youtu.be/dQw4w9WgXcQ?t=42"}) },
-		"a result": func() object { return w.api("youtube", object{"id": "dQw4w9WgXcQ"}) },
+	state := func() (s lg.State) { sim.State(&s); return s }
+	lounge := func() lg.LoungeState { return *state().Lounge }
+	for name, c := range map[string]struct {
+		send func() object
+		tv   string
+	}{
+		"a link":   {func() object { return w.api("link", object{"url": "https://youtu.be/dQw4w9WgXcQ?t=42"}) }, "living"},
+		"a result": {func() object { return w.api("youtube", object{"id": "dQw4w9WgXcQ"}) }, "living"},
+		"a scene":  {func() object { return w.api("scene", object{"name": "evening"}) }, ""}, // any of its lines may name a TV
 	} {
 		t.Run(name, func(t *testing.T) {
 			w.t = t
@@ -41,19 +45,22 @@ func TestAVideoThatWaitsForAnAccount(t *testing.T) {
 			sim.Set(map[string]any{"youtube_picker": []string{"RIGHT", "ENTER"}})
 			jsonEqual(t, waits(), nil)
 			ended := make(chan object, 1)
-			go func() { ended <- send() }()
+			go func() { ended <- c.send() }()
 			w.Until("the page to name the accounts", func() bool {
 				if len(ended) != 0 {
 					t.Fatalf("it ended before that: %v", <-ended)
 				}
 				return waits() != nil
 			})
-			jsonEqual(t, waits(), object{"for": "account", "tv": "living"})
+			jsonEqual(t, waits(), object{"for": "account", "tv": c.tv})
 			for _, key := range []string{"right", "ok"} {
 				jsonEqual(t, w.api("key", object{"key": key}), successful(nil))
 			}
 			jsonEqual(t, <-ended, successful(nil))
 			jsonEqual(t, waits(), nil)
+			if c.tv == "" && state().Volume != 21 {
+				t.Errorf("the scene's next line left the volume at %d", state().Volume)
+			}
 			if l := lounge(); l.Video != "dQw4w9WgXcQ" || len(l.Picker) != 0 {
 				t.Errorf("YouTube is %+v", l)
 			}

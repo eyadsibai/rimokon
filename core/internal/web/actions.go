@@ -81,7 +81,8 @@ const (
 
 	youtubeTimeout = youtube.Most + 20*time.Second // the command gives up first, and says why
 	castTimeout    = 60 * time.Second
-	moveTimeout    = 240 * time.Second // YouTube opens there, then it's waited for until it plays
+	moveTimeout    = 240 * time.Second              // YouTube opens there, then it's waited for until it plays
+	sceneTimeout   = 120*time.Second + youtube.Most // one of its lines may be a video
 )
 
 // ran is the answer of a command that has nothing to show when it worked.
@@ -271,8 +272,7 @@ func (b *Beam) scene(body object) (answer, error) {
 	name := word(body, "name")
 	if nameRe.MatchString(name) && !b.IsCommand(name) {
 		if st, err := os.Stat(filepath.Join(b.Scenes, name)); err == nil && st.Mode().IsRegular() {
-			defer b.beginChange()()
-			return ran(b.beam(120*time.Second, "", name))
+			return ran(b.startScene(name))
 		}
 	}
 	return answer{}, badRequest("unknown scene")

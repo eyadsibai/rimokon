@@ -153,10 +153,88 @@ while [ ! -e "`+gate+`" ]; do sleep 0.01; done
 	}
 }
 
-// The page waits for a video longer than its command does, and hears its reason.
+// A scene may have a video among its lines. What that waits for is over with the next line, and a TV that's
+// turned on may be for something else.
+func TestWhatASceneWaitsFor(t *testing.T) {
+	for _, scene := range []bool{false, true} {
+		s := starting{scene: scene}
+		for _, c := range []struct{ line, video, scene string }{
+			{"> rimokon app netflix", "", ""},
+			{"den: " + youtube.Waking, "waking", ""},
+			{"> rimokon youtube dQw4w9WgXcQ", "waking", ""},
+			{youtube.Waiting, "account", "account"},
+			{"something else", "account", "account"},
+			{"> rimokon input hdmi1", "account", ""},
+			{"something else", "account", ""},
+		} {
+			before, want := s.waits, c.video
+			if scene {
+				want = c.scene
+			}
+			if news := s.hears(c.line); s.waits != want || news != (want != before) {
+				t.Errorf("a scene: %v, after %q it waits for %q, and that's news: %v; want %q", scene, c.line, s.waits, news, want)
+			}
+		}
+	}
+}
+
+// While a scene only misses an account, the page's controls are the TV's. Its next line may open something else.
+func TestAWaitInASceneIsNoChange(t *testing.T) {
+	_, b := newFake(t)
+	b.run1 = nil
+	dir := t.TempDir()
+	script := filepath.Join(dir, "rimokon")
+	if err := os.WriteFile(script, []byte(`#!/bin/sh
+[ "$*" = evening ] || exit 1
+echo "> rimokon youtube dQw4w9WgXcQ"
+echo "`+youtube.Waiting+`"
+while [ ! -e "$DIR/chosen" ]; do sleep 0.01; done
+echo "> rimokon input hdmi1"
+while [ ! -e "$DIR/there" ]; do sleep 0.01; done
+`), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	b.Path, b.Env = func() string { return script }, append(os.Environ(), "DIR="+dir)
+	is := func(waits any, changes int) {
+		t.Helper()
+		var got any
+		n := -1
+		for began := time.Now(); time.Since(began) < 10*time.Second; time.Sleep(10 * time.Millisecond) {
+			got = b.withStarting(object{})["video_waits"]
+			b.mu.Lock()
+			n = b.changing
+			b.mu.Unlock()
+			if reflect.DeepEqual(got, waits) && n == changes {
+				return
+			}
+		}
+		t.Fatalf("it waits for %v with %d changes under way, want %v and %d", got, n, waits, changes)
+	}
+	touch := func(name string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ended := make(chan bool, 1)
+	go func() {
+		ok, _ := b.startScene("evening")
+		ended <- ok
+	}()
+	is(object{"for": "account", "tv": ""}, 0)
+	touch("chosen")
+	is(nil, 1)
+	touch("there")
+	if !<-ended {
+		t.Error("the scene failed")
+	}
+	is(nil, 0)
+}
+
+// The page waits for a video longer than its command does, and hears its reason. A scene has time for more.
 func TestThePageWaitsLongerThanTheProgram(t *testing.T) {
-	if youtubeTimeout < youtube.Most+10*time.Second || moveTimeout < youtube.Most+10*time.Second {
-		t.Errorf("a video has %v and a move %v, and the command up to %v", youtubeTimeout, moveTimeout, youtube.Most)
+	if youtubeTimeout < youtube.Most+10*time.Second || moveTimeout < youtube.Most+10*time.Second || sceneTimeout < youtube.Most+time.Minute {
+		t.Errorf("a video has %v, a move %v and a scene %v, and the command up to %v", youtubeTimeout, moveTimeout, sceneTimeout, youtube.Most)
 	}
 }
 

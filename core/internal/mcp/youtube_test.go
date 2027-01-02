@@ -68,19 +68,28 @@ func (a *app) touch(file string) {
 	}
 }
 
-const playACat = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"youtube_play","arguments":{"video":"dQw4w9WgXcQ"}}}`
+const (
+	playACat  = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"youtube_play","arguments":{"video":"dQw4w9WgXcQ"}}}`
+	runAScene = `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"run_scene","arguments":{"name":"evening"}}}`
+)
 
-// A video that waits for an account (#152) is answered while it does: the agent can only ask the people at the
-// TV to choose one, and only while there's time to. Its command goes on, whatever becomes of the app, and is no
-// longer one of the calls that run.
+// A video that waits for an account (#152) is answered while it does, a scene's too: the agent can only ask the
+// people at the TV to choose one, and only while there's time to. Its command goes on, whatever becomes of the app,
+// and is no longer one of the calls that run.
 func TestAVideoThatWaitsForAnAccountIsAnswered(t *testing.T) {
+	t.Run("by itself", func(t *testing.T) { answeredWhileItWaits(t, playACat, "The video doesn't play yet.") })
+	t.Run("in a scene", func(t *testing.T) { answeredWhileItWaits(t, runAScene, "the rest of the scene follows") })
+}
+
+func answeredWhileItWaits(t *testing.T, call, says string) {
 	a := launch(t, `case "$*" in
-"tv youtube --stdin") read v; echo "$WAITING"; while [ ! -e "$DIR/chosen" ]; do sleep 0.01; done; echo "$v" > "$DIR/plays" ;;
+scenes) echo evening ;;
+"tv youtube --stdin"|evening) echo "$WAITING"; while [ ! -e "$DIR/chosen" ]; do sleep 0.01; done; touch "$DIR/plays" ;;
 esac`)
-	a.send(playACat)
+	a.send(call)
 	a.hears(`"id":1`)
 	said := a.out.String()
-	for _, part := range []string{"asking who's watching", "choose an account there", "starts by itself", `"isError":false`} {
+	for _, part := range []string{says, "asking who's watching", "choose an account there", "starts by itself", `"isError":false`} {
 		if !strings.Contains(said, part) {
 			t.Errorf("the app heard %q, without %q", said, part)
 		}
@@ -138,5 +147,8 @@ func TestWhatYouTubePlayAnswersAtItsEnd(t *testing.T) {
 func TestTheToolWaitsLongerThanTheProgram(t *testing.T) {
 	if limit := tools()["youtube_play"].limit; limit < youtube.Most+10*time.Second {
 		t.Errorf("youtube_play has %v, and its command up to %v", limit, youtube.Most)
+	}
+	if limit := tools()["run_scene"].limit; limit < youtube.Most+time.Minute { // it has other lines too
+		t.Errorf("run_scene has %v, and a video in it up to %v", limit, youtube.Most)
 	}
 }

@@ -20,16 +20,13 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 	sim := realLG(t, f, "living")
 	c := f.launch(f.With("RIMOKON_TEST_NO_WOL=1",
 		"RIMOKON_TEST_LOUNGE_URL="+lg.LoungeURL(sim.Host()), "RIMOKON_TEST_YOUTUBE_PACE=0.1"))
-	youtube := func() (l lg.LoungeState, keys []string) {
-		var s lg.State
-		sim.State(&s)
-		return *s.Lounge, s.Keys
-	}
-	asked := func(video string) {
+	state := func() (s lg.State) { sim.State(&s); return s }
+	youtube := func() (l lg.LoungeState, keys []string) { return *state().Lounge, state().Keys }
+	asked := func(tool string, args object) {
 		t.Helper()
 		sim.Set(object{"clear": true})
 		sim.Set(object{"youtube_picker": []string{"RIGHT", "ENTER"}})
-		said := c.ok("youtube_play", object{"video": video})
+		said := c.ok(tool, args)
 		for _, part := range []string{"asking who's watching", "choose an account there", "starts by itself"} {
 			if !strings.Contains(said, part) {
 				t.Errorf("the agent is told %q, without %q", said, part)
@@ -53,7 +50,7 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 		}
 	}
 
-	asked("dQw4w9WgXcQ")
+	asked("youtube_play", object{"video": "dQw4w9WgXcQ"})
 	c.ping() // what comes next isn't held up
 	l, _ := youtube()
 	f.Until("the app to be told again", func() bool { now, _ := youtube(); return len(now.Sent) > len(l.Sent) })
@@ -61,7 +58,17 @@ func TestYouTubePlayNamesTheAccounts(t *testing.T) {
 
 	same(t, c.ok("youtube_play", object{"video": "C2Cq6MC0H5c"}), "done") // nobody is asked this time
 
-	asked("aqz-KE-bpKQ")
+	// In a scene too. Its next line comes once the video plays
+	must(t, os.MkdirAll(f.Path("config/beam/scenes"), 0o700))
+	f.File("config/beam/scenes/evening", "youtube dQw4w9WgXcQ\nvol 21\n", 0o600)
+	asked("run_scene", object{"name": "evening"})
+	if got := state().Volume; got == 21 {
+		t.Error("the scene went on without its video")
+	}
+	chosen("dQw4w9WgXcQ")
+	f.Until("the scene's next line", func() bool { return state().Volume == 21 })
+
+	asked("youtube_play", object{"video": "aqz-KE-bpKQ"})
 	began := time.Now()
 	c.p.CloseInput()
 	if r := c.p.Wait(); r.Code != 0 || time.Since(began) > 3*time.Second {

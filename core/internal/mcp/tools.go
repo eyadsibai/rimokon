@@ -33,10 +33,10 @@ type tool struct {
 }
 
 // limits are how many seconds each tool's command may take. A video's has more than it takes at most, so that
-// it gives up first, and says why.
+// it gives up first, and says why. A scene may have one among its lines.
 var limits = map[string]time.Duration{"status": 30, "list_tvs": 15, "list_speakers": 15, "power_on": 60,
-	"power_off": 60, "volume": 30, "open_app": device.AppLaunchWait / time.Second, "press_key": 30, "type_text": 30, "alert": 60, "run_scene": 180, "cast": 90,
-	"cast_control": 30, "youtube_search": 45, "youtube_play": youtube.Most/time.Second + 20}
+	"power_off": 60, "volume": 30, "open_app": device.AppLaunchWait / time.Second, "press_key": 30, "type_text": 30, "alert": 60,
+	"run_scene": 120 + youtube.Most/time.Second, "cast": 90, "cast_control": 30, "youtube_search": 45, "youtube_play": youtube.Most/time.Second + 20}
 
 var tools = sync.OnceValue(func() map[string]*tool {
 	list, err := py.Load(words().Tools)
@@ -282,15 +282,21 @@ func warning(errs string) string {
 	return "warning: " + of
 }
 
-// videoWaits is what youtube_play answers while the video waits for somebody at the TV.
-const videoWaits = "The video doesn't play yet. The TV's YouTube app may be asking who's watching. Ask the user to look at the TV, " +
-	"and to choose an account there if it asks. Don't press keys to choose one. The video starts by itself after that. " +
-	"Rimokon goes on trying for about a minute, so don't send the video again."
+// What youtube_play and run_scene answer while a video waits for somebody at the TV.
+const (
+	whoWatches = "The TV's YouTube app may be asking who's watching. Ask the user to look at the TV, and to choose an account there " +
+		"if it asks. Don't press keys to choose one. The video starts by itself after that"
+	goesOn     = ". Rimokon goes on trying for about a minute, so don't "
+	videoWaits = "The video doesn't play yet. " + whoWatches + goesOn + "send the video again."
+	sceneWaits = "The scene hasn't ended: its video doesn't play yet. " + whoWatches + ", and the rest of the scene follows" +
+		goesOn + "run the scene again."
+)
 
-// playVideo runs rimokon youtube, and answers once the video plays, or can't, or waits for an account (#152).
-// Only the people at the TV can choose that one, and a call has one answer: at the end it would be too late to
-// ask them. The command goes on then, for as long as it would have.
-func (b Beam) playVideo(ctx context.Context, limit time.Duration, tv, input string) outcome {
+// playVideo runs a command that plays a video, or a scene, which may have one. It answers once that has ended, or
+// with waiting while the video waits for an account (#152). Only the people at the TV can choose that one, and a
+// call has one answer: at the end it would be too late to ask them. The command goes on then, for as long as it
+// would have.
+func (b Beam) playVideo(ctx context.Context, limit time.Duration, tv, input, waiting string, args ...string) outcome {
 	on, stop := context.WithCancel(context.WithoutCancel(ctx))
 	waits, ended := make(chan struct{}), make(chan outcome, 1)
 	tell := sync.OnceFunc(func() { close(waits) })
@@ -300,11 +306,11 @@ func (b Beam) playVideo(ctx context.Context, limit time.Duration, tv, input stri
 			if youtube.WaitsFor(line) == youtube.ForAccount {
 				tell()
 			}
-		}, "tv", "youtube", "--stdin")
+		}, args...)
 	}()
 	select {
 	case <-waits:
-		return outcome{videoWaits, false}
+		return outcome{waiting, false}
 	case <-ctx.Done(): // called off
 		stop()
 		return <-ended
@@ -465,7 +471,7 @@ func (b Beam) call(ctx context.Context, t *tool, args *py.Object) (outcome, erro
 		if b.IsCommand(scene) || !slices.Contains(scenes, scene) {
 			return outcome{}, fmt.Errorf("no scene called %s; the scenes are: %s", py.Repr(scene), list(scenes, "none"))
 		}
-		return run(scene)
+		return b.playVideo(ctx, t.limit, tv, "", sceneWaits, scene), nil
 	case "cast":
 		source, err := castSource(str("source"))
 		return give(source, err, "cast", "--stdin")
@@ -490,7 +496,7 @@ func (b Beam) call(ctx context.Context, t *tool, args *py.Object) (outcome, erro
 		if err != nil {
 			return outcome{}, err
 		}
-		return b.playVideo(ctx, t.limit, tv, video+"\n"), nil
+		return b.playVideo(ctx, t.limit, tv, video+"\n", videoWaits, "tv", "youtube", "--stdin"), nil
 	}
 	panic("no such tool")
 }

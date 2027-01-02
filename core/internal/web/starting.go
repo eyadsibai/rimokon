@@ -3,6 +3,7 @@ package web
 import (
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -13,38 +14,59 @@ import (
 // watching (#152). The status says meanwhile what it waits for, so that every page does: whoever is near the
 // TV may choose the account.
 
-// starting is a video that was sent to a TV and doesn't play there yet.
+// starting is a video that was sent to a TV and doesn't play there yet, or a scene, which may send one.
 type starting struct {
-	tv    string // "" when the page's wasn't known yet
+	tv    string // "" when the page's wasn't known yet, and for a scene: any of its lines may name another
+	scene bool
 	waits string // for what (youtube.WaitsFor): "" until its command says so
 }
 
 // startVideo runs a command that ends once its video plays on tv, or can't.
 func (b *Beam) startVideo(tv string, timeout time.Duration, input string, argv ...string) (ok bool, out string) {
+	return b.start(&starting{tv: tv}, timeout, input, argv)
+}
+
+func (b *Beam) startScene(name string) (ok bool, out string) {
+	return b.start(&starting{scene: true}, sceneTimeout, "", b.argv(b.TV, name))
+}
+
+func (b *Beam) start(s *starting, timeout time.Duration, input string, argv []string) (ok bool, out string) {
 	appOpens := sync.OnceFunc(b.beginChange())
-	video := &starting{tv: tv}
 	b.mu.Lock()
-	b.starts = append(b.starts, video)
+	b.starts = append(b.starts, s)
 	b.mu.Unlock()
 	defer func() {
 		b.mu.Lock()
-		b.starts = slices.DeleteFunc(b.starts, func(s *starting) bool { return s == video })
+		b.starts = slices.DeleteFunc(b.starts, func(other *starting) bool { return other == s })
 		b.mu.Unlock()
 		appOpens()
 		b.forgetStatus()
 	}()
 	return b.follow(nil, argv, timeout, input, func(line string) {
-		waits := youtube.WaitsFor(line)
-		if waits == "" {
-			return
-		}
 		b.mu.Lock()
-		video.waits = waits
+		news := s.hears(line)
+		waits := s.waits
 		b.mu.Unlock()
-		if waits == youtube.ForAccount { // the app is on the screen by now: what the page shows of the TV counts again
+		switch {
+		case !news || waits == youtube.ForTV:
+		case waits == youtube.ForAccount: // the app is on the screen by now: what the page shows of the TV counts again
 			appOpens()
+		default: // a scene goes on, and may open something else
+			appOpens = sync.OnceFunc(b.beginChange())
 		}
 	})
+}
+
+// hears takes in a line of its command, and says whether that changes what it waits for. A scene is past that with
+// its next line, and may turn a TV on for something else than a video.
+func (s *starting) hears(line string) bool {
+	waits := youtube.WaitsFor(line)
+	goesOn := s.scene && s.waits != "" && strings.HasPrefix(line, "> ")
+	if !goesOn && (waits == "" || s.scene && waits == youtube.ForTV) {
+		return false
+	}
+	s.waits = waits
+	return true
 }
 
 // withStarting adds to a status what the last video that was sent waits for, if any.
