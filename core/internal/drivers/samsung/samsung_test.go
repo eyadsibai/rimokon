@@ -97,7 +97,9 @@ func (tv *fakeTV) driver() *Driver {
 	d := New(device.Config{Name: "living", Kind: "samsung", Host: "127.0.0.1",
 		Fields: map[string]string{"mac": "02:00:00:00:00:30"}}).(*Driver)
 	d.infoPort, d.tlsPort = port(tv.infoSrv), port(tv.tlsSrv)
-	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 15, true, nil }
+	d.volume = func(context.Context, string) (device.Volume, error) {
+		return device.Volume{Level: 15, Known: true}, nil
+	}
 	return d
 }
 
@@ -307,7 +309,7 @@ func TestStatus(t *testing.T) {
 	// the volume is asked for over DLNA: its failure is said as it is
 	tv.set(func() { tv.info = "" })
 	d = tv.driver()
-	d.volume = func(ctx context.Context, host string) (int, bool, error) { return 0, false, errors.New("no answer") }
+	d.volume = func(context.Context, string) (device.Volume, error) { return device.Volume{}, errors.New("no answer") }
 	if _, err = connect(t, d).Status(ctx); err == nil || err.Error() != "no answer" {
 		t.Errorf("dlna failing: %v", err)
 	}

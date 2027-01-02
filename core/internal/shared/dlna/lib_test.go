@@ -17,6 +17,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/device"
 )
 
 // TestMain gives every test here a scratch home: DLNA_PORT is read from the settings, and
@@ -133,13 +135,17 @@ func (r *renderer) sent() []string {
 func TestLibraryVolumeAndMute(t *testing.T) {
 	tv := newRenderer(t)
 	ctx := context.Background()
-	tv.answer("GetVolume", "<CurrentVolume>23</CurrentVolume>")
-	if level, known, err := Volume(ctx, tv.host); err != nil || !known || level != 23 {
-		t.Errorf("Volume = %d %v %v, want 23", level, known, err)
+	tv.answer("GetVolume", "<CurrentVolume>23</CurrentVolume>") // and it refuses GetMute
+	if v, err := Volume(ctx, tv.host); err != nil || v != (device.Volume{Level: 23, Known: true}) {
+		t.Errorf("Volume = %+v %v, want 23", v, err)
+	}
+	tv.answer("GetMute", "<CurrentMute>1</CurrentMute>")
+	if v, err := Volume(ctx, tv.host); err != nil || v != (device.Volume{Level: 23, Known: true, Muted: true}) {
+		t.Errorf("Volume = %+v %v, want 23 and muted", v, err)
 	}
 	tv.answer("GetVolume", "<CurrentVolume></CurrentVolume>")
-	if _, known, err := Volume(ctx, tv.host); err != nil || known {
-		t.Errorf("a reply with no level: known %v, err %v", known, err)
+	if v, err := Volume(ctx, tv.host); err != nil || v.Known {
+		t.Errorf("a reply with no level: %+v %v", v, err)
 	}
 	tv.answer("SetVolume", "<ok/>")
 	tv.answer("SetMute", "<ok/>")
@@ -159,7 +165,7 @@ func TestLibraryVolumeAndMute(t *testing.T) {
 			t.Errorf("GetMute on %s = %v %v", c.reply, muted, err)
 		}
 	}
-	want := []string{"GetVolume", "GetVolume", "SetVolume DesiredVolume=100", "SetVolume DesiredVolume=0",
+	want := []string{"GetVolume", "GetMute", "GetVolume", "GetMute", "GetVolume", "GetMute", "SetVolume DesiredVolume=100", "SetVolume DesiredVolume=0",
 		"SetMute DesiredMute=1", "SetMute DesiredMute=0", "GetMute", "GetMute", "GetMute"}
 	if got := tv.sent(); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("sent %q, want %q", got, want)
@@ -182,14 +188,14 @@ func TestLibraryNoAnswer(t *testing.T) {
 		t.Skip("a loopback address of its own (127.x.y.z) needs Linux")
 	}
 	host := fmt.Sprintf("127.%d.%d.%d", 100+rand.IntN(100), rand.IntN(250), 2+rand.IntN(250))
-	_, _, err := Volume(context.Background(), host)
+	_, err := Volume(context.Background(), host)
 	if err == nil || !strings.HasPrefix(err.Error(), host+" didn't answer DLNA discovery.") {
 		t.Errorf("no TV: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	if _, _, err := Volume(ctx, host); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
+	if _, err := Volume(ctx, host); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) > time.Second {
 		t.Errorf("ctx's end: %v after %v", err, time.Since(start))
 	}
 	os.Setenv("DLNA_PORT", "x")
