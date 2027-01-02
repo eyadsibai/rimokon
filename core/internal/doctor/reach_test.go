@@ -56,7 +56,7 @@ func TestTheRouteToTheTV(t *testing.T) {
 	}{
 		{"over the Wi-Fi", atHome, "wlan0", Check{Status: OK, Detail: "through wlan0, in the TV's own network"}},
 		{"over Tailscale while at home", atHome, "tailscale0", Check{Status: Fail,
-			Detail: "what this computer sends to 192.0.2.10 leaves through tailscale0, not through wlan0, where the TV is: " +
+			Detail: "what this computer sends to 192.0.2.10 leaves through Tailscale (tailscale0), not through wlan0, where the TV is: " +
 				"the TV gets no answer from it, so casting and the wireless screen don't work",
 			Fix: "sudo tailscale set --accept-routes=false   (while you're at home)"}},
 		{"over another VPN while at home", atHome, "wg0", Check{Status: Fail,
@@ -64,7 +64,7 @@ func TestTheRouteToTheTV(t *testing.T) {
 				"the TV gets no answer from it, so casting and the wireless screen don't work",
 			Fix: "turn off the VPN on wg0 while you're at home, or leave 192.0.2.0/24 out of its networks"}},
 		{"over a VPN while away", away, "tailscale0", Check{Status: OK,
-			Detail: "through tailscale0; this computer isn't in the TV's network now"}},
+			Detail: "through Tailscale (tailscale0); this computer isn't in the TV's network now"}},
 		{"no route", atHome, "", Check{Status: Skip, Detail: "not checked: ip didn't say which way it goes"}},
 		{"addresses that say nothing", "?", "wlan0", Check{Status: Skip, Detail: "not checked: ip didn't say which way it goes"}},
 	} {
@@ -108,8 +108,8 @@ func TestTheRouteThatIsntChecked(t *testing.T) {
 			t.Errorf("%+v", got)
 		}
 	}
-	l.linux = false
-	if got := l.check("tv box", "route"); got != (Check{}) {
+	l.linux = false // it can't ask the system, so it says no more than it knows
+	if got := l.check("tv box", "route"); got.Status != Skip || !strings.HasPrefix(got.Detail, "this Mac isn't in the TV's own network now") {
 		t.Errorf("a Mac: %+v", got)
 	}
 }

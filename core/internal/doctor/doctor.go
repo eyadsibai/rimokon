@@ -24,6 +24,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/version"
 )
 
@@ -128,11 +129,13 @@ type Doctor struct {
 	run    func(ctx context.Context, program string, args ...string) (out string, err error)
 	exe    string // this program's file, "" when that's unknown
 	canUse func(path string) bool
+	path   func(host, setting string) route.Path
 }
 
 // New is a Doctor for this computer.
 func New() *Doctor {
-	return &Doctor{linux: runtime.GOOS == "linux", which: Installed, probe: probePort, mac: discover.MAC, run: run, exe: executable(), canUse: canUse}
+	return &Doctor{linux: runtime.GOOS == "linux", which: Installed, probe: probePort, mac: discover.MAC, run: run, exe: executable(), canUse: canUse,
+		path: route.To}
 }
 
 // Run makes every check.
@@ -190,7 +193,7 @@ type portReply struct {
 }
 
 func probePort(ctx context.Context, host string, port int) portReply {
-	ctx, stop := context.WithTimeout(ctx, knock)
+	ctx, stop := route.WithTimeout(ctx, host, knock)
 	defer stop()
 	var d netdial.Dialer
 	c, err := d.DialContext(ctx, "tcp", net.JoinHostPort(host, strconv.Itoa(port)))
