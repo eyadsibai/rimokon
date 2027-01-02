@@ -28,8 +28,8 @@ const Help = `mpris — show the living-room TV as a media player (MPRIS) on the
 Desktop media keys, playerctl, and bar media widgets (Omarchy's included) then
 control what's on the TV:
 
-  - while ` + "`cast`" + ` plays something: title, length, position, play/pause, seek,
-    next/previous, stop, all through the cast service;
+  - while ` + "`cast`" + ` plays something: title, artist and album of a song, length,
+    position, play/pause, seek, next/previous, stop, all through the cast service;
   - otherwise, while the TV is on with a media app in front (not the home
     screen, an HDMI input, or Moonlight): play/pause/stop and fast-forward /
     rewind (as next / previous) through ` + "`rimokon tv`" + `.
@@ -172,6 +172,7 @@ type view struct {
 	status   string // PlaybackStatus
 	title    string
 	artist   string
+	album    string
 	track    string // an object path
 	length   int64  // µs
 	position int64  // µs, as last said
@@ -221,7 +222,7 @@ func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bo
 		}
 		position := integer(cast["position"])
 		return &view{
-			source: "cast", status: status, title: title, artist: or(tv.name, "TV"),
+			source: "cast", status: status, title: title, artist: or(or(text(cast["artist"]), tv.name), "TV"), album: text(cast["album"]),
 			track:    fmt.Sprintf("/org/beam_tv/cast/%d", max(0, int64(index))),
 			length:   micros(integer(cast["duration"])),
 			position: micros(position),
@@ -252,6 +253,9 @@ type field struct {
 func metadataFields(v *view) []field {
 	out := []field{{"mpris:trackid", "o", v.track}, {"xesam:title", "s", clean(v.title)},
 		{"xesam:artist", "as", []string{clean(v.artist)}}}
+	if v.album != "" {
+		out = append(out, field{"xesam:album", "s", clean(v.album)})
+	}
 	if v.length != 0 {
 		out = append(out, field{"mpris:length", "x", v.length})
 	}

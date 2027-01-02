@@ -172,7 +172,7 @@ struct PanelView: View {
     private var nowCasting: some View {
         HStack(spacing: 8) {
             Image(systemName: caster.playing ? "play.fill" : "pause.fill").foregroundStyle(.secondary)
-            Text(caster.title).lineLimit(1).font(.callout)
+            Text(caster.status.name).lineLimit(1).font(.callout)
             Spacer()
             Button { caster.command(["toggle"]) } label: {
                 Image(systemName: caster.playing ? "pause.circle" : "play.circle").font(.title3)

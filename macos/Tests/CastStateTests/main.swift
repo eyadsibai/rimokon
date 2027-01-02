@@ -12,7 +12,7 @@ func check<T: Equatable>(_ got: T, _ want: T, _ what: String) {
 
 let text = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
 let states = text.split(separator: "\n").map { CastState(line: String($0))! }
-check(states.count, 6, "every line is read")
+check(states.count, 7, "every line is read")
 
 let preparing = states[0]
 check(preparing.line, "Getting ready…", "preparing: what the caster says")
@@ -52,6 +52,12 @@ let radio = states[5]
 check(radio.live, true, "a radio station: it's live")
 check(radio.line, "Playing · Live", "and says so")
 check(refused.live, false, "a video isn't")
+
+let song = states[6]
+check([song.title, song.artist, song.album], ["A song", "An artist", "An album"], "a song: what its tags say")
+check(song.name, "A song · An artist", "a song in one line")
+check(song.queue, ["A song · An artist"], "and in the queue")
+check(refused.name, "a.mp4", "a video has only its name")
 
 // In a remote: which TV has it, when it's another than the remote's
 check(refused.tv, "tv1", "playing: its TV")

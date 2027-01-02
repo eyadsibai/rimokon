@@ -530,7 +530,7 @@ private struct RemotePlays: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 10) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(caster.title).lineLimit(1).truncationMode(.middle)
+                    Text(caster.status.name).lineLimit(1).truncationMode(.middle)
                     Text(caster.error.isEmpty ? caster.status.line(on: store.tvID) : caster.error)
                         .font(.caption).lineLimit(2)
                         .foregroundStyle(caster.status.failed || !caster.error.isEmpty ? Color.red : Color.secondary)

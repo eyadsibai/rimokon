@@ -815,6 +815,20 @@ FloatingWindow {
             elide: Text.ElideRight
           }
 
+          Text {   // who a song is by, and its album
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: I18n.row([win.cs.artist, win.cs.album].filter(Boolean))
+            horizontalAlignment: Text.AlignLeft
+            color: win.foreground
+            font.family: win.fontFamily
+            font.pixelSize: Style.font.body
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
+          }
+
           Text {
             textFormat: Text.PlainText
             Layout.fillWidth: true
@@ -1070,7 +1084,7 @@ FloatingWindow {
                 }
                 Text {
                   textFormat: Text.PlainText
-                  text: (qRow.modelData.kind === "url" ? "󰌹 " : qRow.modelData.kind === "library" ? "󰒋 " : "") + qRow.modelData.title
+                  text: (qRow.modelData.kind === "url" ? "󰌹 " : qRow.modelData.kind === "library" ? "󰒋 " : "") + qRow.modelData.title + (qRow.modelData.artist ? " · " + I18n.apart(qRow.modelData.artist) : "")
                   horizontalAlignment: Text.AlignLeft
                   color: win.foreground
                   font.family: win.fontFamily

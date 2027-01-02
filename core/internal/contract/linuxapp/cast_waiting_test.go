@@ -16,7 +16,7 @@ import (
 
 // A queue that only waits, paused, has no TV yet, and the caster refuses a jump: neither window offers one
 // then. Play and stop stay, and next where there's another video. An older service, which doesn't say that
-// it waits, gets what it did (#819). Nor is there a jump in a live stream (#279).
+// it waits, gets what it did (#819). Nor is there a jump in a live stream (#279). A song comes with who it's by.
 func TestAQueueThatWaitsIsOfferedNoJump(t *testing.T) {
 	s := newSmoke(t)
 	s.copyApp()
@@ -39,11 +39,12 @@ func TestAQueueThatWaitsIsOfferedNoJump(t *testing.T) {
       let win = surface === "cast" ? casterLoader.item : remoteLoader.item
       if (!win) return "{}"
       if (surface === "remote") win.tab = "cast"
-      let found = { title: String((surface === "cast" ? win.cs : media.cs).title || ""), bar: false, buttons: [] }
+      let found = { title: String((surface === "cast" ? win.cs : media.cs).title || ""), bar: false, buttons: [], texts: [] }
       let look = function(item) {
         if (!item.visible) return
         if (item.knobSize !== undefined && item.maximum === 600) found.bar = true
         if (item.iconText && item.enabled) found.buttons.push(item.iconText)
+        if (item.elide !== undefined && item.text) found.texts.push(item.text)
         for (let i = 0; i < item.children.length; i++) look(item.children[i])
       }
       look(win.contentItem)
@@ -55,7 +56,7 @@ func TestAQueueThatWaitsIsOfferedNoJump(t *testing.T) {
 	said := 0
 	says := func(title, waiting string) {
 		s.write(fmt.Sprintf("said-%d.new", said), fmt.Sprintf(`{"state":"paused"%s,"title":%q,"src":"/v/a.mp4","index":0,"position":0,"duration":600,`+
-			`"queue":[{"title":"a","src":"/v/a.mp4"},{"title":"b","src":"/v/b.mp4"}]}`+"\n", waiting, title), 0600)
+			`"queue":[{"title":"a","src":"/v/a.mp4","artist":"who"},{"title":"b","src":"/v/b.mp4"}]}`+"\n", waiting, title), 0600)
 		if err := os.Rename(filepath.Join(s.home, fmt.Sprintf("said-%d.new", said)), filepath.Join(s.home, fmt.Sprintf("said-%d", said))); err != nil {
 			t.Fatal(err)
 		}
@@ -69,19 +70,24 @@ func TestAQueueThatWaitsIsOfferedNoJump(t *testing.T) {
 		Title   string
 		Bar     bool
 		Buttons []string
+		Texts   []string
 	}
 	for _, c := range []struct {
 		title, waiting string
 		jumps          bool
 	}{
 		{"on a TV", `,"waiting":false`, true},
+		{"a song", `,"waiting":false,"artist":"its artist","album":"its album"`, true},
 		{"only waits", `,"waiting":true`, false},
 		{"a radio station", `,"waiting":false,"live":true`, false},
 		{"an older service", "", true},
 	} {
 		says(c.title, c.waiting)
 		for surface, all := range map[string][]string{"cast": {back, forward, play, next, stop}, "remote": {play, next, stop}} {
-			want := map[string]bool{"bar": c.jumps}
+			want := map[string]bool{"bar": c.jumps, "an artist": c.title == "a song"}
+			if surface == "cast" {
+				want["an album"], want["an artist in the queue"] = c.title == "a song", true
+			}
 			for _, b := range all {
 				want[b] = c.jumps || b != back && b != forward
 			}
@@ -93,7 +99,11 @@ func TestAQueueThatWaitsIsOfferedNoJump(t *testing.T) {
 				if last, err = s.ipc("testOffers", surface); err != nil || json.Unmarshal([]byte(last), &o) != nil || o.Title != c.title {
 					continue
 				}
-				got = map[string]bool{"bar": o.Bar}
+				texts := strings.Join(o.Texts, "\n")
+				got = map[string]bool{"bar": o.Bar, "an artist": strings.Contains(texts, "its artist")}
+				if surface == "cast" {
+					got["an album"], got["an artist in the queue"] = strings.Contains(texts, "its album"), slices.Contains(o.Texts, "a · who")
+				}
 				for _, b := range all {
 					got[b] = slices.Contains(o.Buttons, b)
 				}

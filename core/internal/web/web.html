@@ -472,7 +472,7 @@ function showCast(c, here) {
   $("now").classList.toggle("failed", failed);
   $("now-state").textContent = (failed ? "Couldn't play" : paused ? "Paused" : "Casting") +
     (c.tv && here && c.tv !== here ? " on " + c.tv.replace(/_/g, " ") : "");
-  $("now-title").textContent = c.title || "";
+  $("now-title").textContent = [c.title, c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
   const why = c.message || "";
   $("now-why").hidden = !why;
   if ($("now-why").textContent !== why) $("now-why").textContent = why;

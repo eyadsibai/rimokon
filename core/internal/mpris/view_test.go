@@ -103,6 +103,27 @@ func TestDecide_TheCastWinsOverTheTV(t *testing.T) {
 	}
 }
 
+// A song is by its artist. Who made anything else isn't known, so there it's the TV.
+func TestDecide_ASong(t *testing.T) {
+	said := func(changes ...any) (by, album any) {
+		for _, f := range metadataFields(decide(casting("playing", changes...), tvNetflix, true, "", false)) {
+			switch f.key {
+			case "xesam:artist":
+				by = f.value
+			case "xesam:album":
+				album = f.value
+			}
+		}
+		return by, album
+	}
+	if by, album := said("artist", "An artist", "album", "The album"); !reflect.DeepEqual(by, []string{"An artist"}) || album != "The album" {
+		t.Errorf("a song: %v, %v", by, album)
+	}
+	if by, album := said(); !reflect.DeepEqual(by, []string{"Living room"}) || album != nil {
+		t.Errorf("a film: %v, %v", by, album)
+	}
+}
+
 func TestDecide_CastStates(t *testing.T) {
 	if v := decide(casting("paused"), tvStatus{}, true, "Playing", false); v.status != "Paused" || v.artist != "TV" {
 		t.Errorf("paused: %+v", v)
