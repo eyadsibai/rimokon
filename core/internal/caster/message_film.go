@@ -182,7 +182,7 @@ func (s *Service) filmCommand(cmd string, o *py.Object) error {
 		it.afterMessage = f.resuming
 		defer func() { it.afterMessage = false }()
 		if url := text(o.Get("url")); url != "" { // the TV may still be ending it
-			p.finder.turns.at(p.tv.host).gave.add(url, "")
+			p.finder.turns.at(p.tv.host).gave.add(url, fileToken(url))
 		}
 		if err := p.Do("resume", nil, nil); err != nil {
 			s.filmFailed(p, errMessageResume)

@@ -5,6 +5,7 @@ package rimokon
 import (
 	"context"
 	"io"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -52,6 +53,26 @@ func TestMessageWhoseTVGoesAway(t *testing.T) {
 			}
 			h.Beam("message", "--clear").Want(0, "", "")
 		})
+	}
+}
+
+// A TV may give the message's address back in another form than it was told. It's the message all the same: it's
+// held, and it goes when it's cleared.
+func TestMessageOnATVThatNamesItInOtherWords(t *testing.T) {
+	h, tv := dlnaMessageHome(t)
+	messageRenderer(t, h)
+	tv.Names(url.QueryEscape)
+	p := h.Start("message", "--for", "10m", "Dinner")
+	waitScreen(t, h, p, "Showing message")
+	if state := tv.State().State; state != "PAUSED_PLAYBACK" {
+		t.Errorf("it isn't held: %s", state)
+	}
+	h.Beam("message", "--clear").Want(0, "", "")
+	if r := p.Wait(); r.Code != 0 || r.Err != "" {
+		t.Errorf("%+v", r)
+	}
+	if state := tv.State().State; state != "STOPPED" {
+		t.Errorf("it's still on: %s", state)
 	}
 }
 

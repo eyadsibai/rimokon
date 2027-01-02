@@ -168,7 +168,8 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int) (sc
 		if err != nil {
 			return false, errScreenUncertain
 		}
-		return uri == expected, nil
+		mine := given{of: []gave{{expected, fileToken(expected)}}}
+		return mine.ours(uri), nil
 	}
 	guarded := func(ctx context.Context, action func(context.Context) error) error {
 		ok, err := ours(ctx)
