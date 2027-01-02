@@ -50,7 +50,7 @@ func NewLink(conn net.Conn) *Link { return &Link{conn: conn} }
 
 // Send does write, which sends what ctx is for on this connection: a key (ctx has a Press), or what
 // must not be lost, text say (it has only Presses). It waits first for what's on its way of the other
-// kind, and doesn't write a key that's too late by then (Go).
+// kind, and doesn't write a key that's too late by then (Go), nor anything once the connection has ended: ErrLost.
 func (l *Link) Send(ctx context.Context, write func() error) error {
 	if l == nil || ctx.Value(pressesKey{}) == nil { // (a single command's)
 		if err := Go(ctx); err != nil {
@@ -91,6 +91,9 @@ func (l *Link) Ask(write func() error) error { return l.Release(write) }
 // uncertain write while its caller is still inside Send.
 func (l *Link) track(what kind, limit time.Duration) {
 	l.writing++
+	if l.ended { // (a write to it can still succeed)
+		l.lost = what
+	}
 	if l.onItsWay == nothing && !l.ended && netdial.AnsweredWithin(l.conn, limit) == nil {
 		l.onItsWay = what
 		go l.settle()
@@ -110,6 +113,10 @@ func (l *Link) begin(ctx context.Context) error {
 		what, limit = aKey, k.of.wait
 	}
 	return l.wait(ctx, what, func() error {
+		if l.ended { // its reader knows, and whoever sends this doesn't yet
+			l.lost = what
+			return ErrLost
+		}
 		if err := Go(ctx); err != nil {
 			return err
 		}

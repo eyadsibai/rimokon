@@ -202,6 +202,18 @@ func TestLink(t *testing.T) {
 			t.Errorf("ended after %v, text lost: %v", took, l.link.TextLost())
 		}
 	})
+	t.Run("nothing goes on a connection that has ended", func(t *testing.T) {
+		t.Parallel()
+		l, p := open(t), New(func(string) {})
+		l.link.End() // its reader has seen the end, and has told nobody else yet
+		if err := l.key(p, "up"); !errors.Is(err, ErrLost) {
+			t.Errorf("the key: %v", err)
+		}
+		if err := l.link.Send(p.In(t.Context()), l.write("text")); !errors.Is(err, ErrLost) || !l.link.TextLost() {
+			t.Errorf("the text: %v, lost: %v", err, l.link.TextLost())
+		}
+		l.nothing(300 * time.Millisecond)
+	})
 	t.Run("sound waits for the network a moment, and no longer", func(t *testing.T) {
 		t.Parallel()
 		l := open(t)
