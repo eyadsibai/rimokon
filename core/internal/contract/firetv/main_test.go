@@ -18,7 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
-func TestMain(m *testing.M) { contract.Main(m, contract.Programs{"mpv": mpv}) }
+func TestMain(m *testing.M) { contract.Main(m, contract.Programs{"mpv": mpv, "adb": platformTools}) }
 
 // mpv stands in for mpv: it notes its window's title and the size of each picture that it's told to show, and its
 // window is closed after the second.

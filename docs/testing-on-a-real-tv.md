@@ -477,8 +477,8 @@ adb connect "$(rimokon tv host)"
 adb shell getprop ro.build.version.sdk
 adb shell 'dumpsys power | grep -m 1 mWakefulness='
 adb shell 'dumpsys activity activities | grep -m 1 ResumedActivity'
-adb shell 'dumpsys audio | grep -A 12 "^- STREAM_MUSIC"'
-adb shell 'dumpsys media_session | head -n 60'
+adb shell dumpsys audio | grep -A 12 "^- STREAM_MUSIC"
+adb shell dumpsys media_session | head -n 60
 ```
 
 ### The Omarchy bar and the remote
