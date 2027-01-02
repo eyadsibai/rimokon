@@ -7,6 +7,7 @@
 package latekeys
 
 import (
+	"cmp"
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
@@ -146,24 +147,24 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 			}
 			return len(a), last
 		}
-		names := map[string]string{"KEY_RETURN": "BACK", "KEY_VOLUP": "VOLUMEUP"}
+		names := map[string]string{"RETURN": "BACK", "VOLUP": "VOLUMEUP"}
 		was := sim.State().Volume
-		d.got = func() (g got) {
-			s := sim.State()
-			for _, a := range s.Keys {
-				k, ok := names[a]
-				if !ok {
-					k = strings.TrimPrefix(a, "KEY_")
-				}
-				g.keys = append(g.keys, k)
+		keys := func(s samsung.State) (keys []string) {
+			for _, k := range s.Keys {
+				k = strings.TrimPrefix(k, "KEY_")
+				keys = append(keys, cmp.Or(names[k], k))
 			}
+			return keys
+		}
+		d.got = func() got {
+			s := sim.State()
 			// With limits on, a step can be a level set over DLNA, not a key
-			keys := slices.DeleteFunc(g.keys, func(k string) bool { return k == "VOLUMEUP" })
+			keys := slices.DeleteFunc(keys(s), func(k string) bool { return k == "VOLUMEUP" })
 			return got{keys: append(keys, steps(s.Volume, was)...)}
 		}
 		d.did = func() []string {
 			s := sim.State()
-			return append(s.Keys, changed(s.Volume != was, s.Muted, s.Power != "on")...)
+			return append(keys(s), changed(s.Volume != was, s.Muted, s.Power != "on")...)
 		}
 	case "androidtv":
 		cert, key := identity(t)

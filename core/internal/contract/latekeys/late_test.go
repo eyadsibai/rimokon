@@ -48,6 +48,7 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		limits        bool
 		hold          simkit.Hold
 		connected     bool
+		quiet         bool   // it has said nothing for a while: one that answered just now isn't asked again before a key
 		first         string // pressed first, and on its way when the TV stops answering
 		typed, enters int
 	}{
@@ -55,6 +56,7 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		{name: "androidtv connecting", kind: "androidtv", hold: simkit.Both, typed: 1, enters: 1},
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, enters: 1},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
+		{name: "samsung", kind: "samsung", hold: simkit.Both, connected: true, quiet: true, first: "key LEFT", enters: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -65,6 +67,9 @@ func TestPipeDropsLateKeys(t *testing.T) {
 			p := d.Start("tv", "pipe")
 			if c.connected {
 				d.ready(p)
+				if c.quiet {
+					time.Sleep(500 * time.Millisecond)
+				}
 				d.hold(c.hold)
 				p.Write(c.first + "\n")
 			}
@@ -77,7 +82,11 @@ func TestPipeDropsLateKeys(t *testing.T) {
 				p.Write("click\nscroll 2\n")
 			}
 			d.Until("the pipe to say it", func() bool { return strings.Contains(p.Err(), notSent) })
-			time.Sleep(1500 * time.Millisecond) // and those behind the first are late too
+			if c.connected { // (Rimokon's own pipe ends once the TV hasn't said for 3 s whether it's on)
+				time.Sleep(300 * time.Millisecond)
+			} else {
+				time.Sleep(1500 * time.Millisecond) // and those behind the first are late too
+			}
 			d.release()
 			d.ready(p)
 			d.pressUntil("HOME", func() { p.Write("key HOME\n") })
@@ -254,9 +263,6 @@ func TestEveryKeyCanBeLate(t *testing.T) {
 				tm.WantEnd(0)
 				if did := d.did(); len(did) > 0 {
 					t.Errorf("the terminal's keys did %q", did)
-				}
-				if kind == "samsung" { // has no pipe
-					return
 				}
 				p := d.Start("tv", "pipe")
 				d.ready(p)
