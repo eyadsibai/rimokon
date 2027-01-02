@@ -162,12 +162,8 @@ func linkingFiles(t *testing.T) map[string]string {
 		if err != nil || !st.Mode().IsRegular() {
 			continue // a link, or a file that's deleted and not committed yet
 		}
-		data, err := os.ReadFile(full)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if !slices.Contains(data[:min(len(data), 8000)], 0) {
-			files[file] = string(data)
+		if text := packagingRead(t, full); !strings.Contains(text[:min(len(text), 8000)], "\x00") {
+			files[file] = text
 		}
 	}
 	return files
