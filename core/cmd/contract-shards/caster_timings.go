@@ -341,7 +341,7 @@ var casterTimings = []casterTiming{
 	{"TestSoundOfWhatIsntThere", 1, 1},
 	{"TestSpeakersAfterACrash", 6, 1},
 	{"TestSpeakersAll", 2, 1},
-	{"TestSpeakersAndTheQueue", 5, 1},
+	{"TestSpeakersAndTheQueue", 6, 1},
 	{"TestSpeakersAskAProgram", 8, 1},
 	{"TestSpeakersAsked", 3, 1},
 	{"TestSpeakersFolder", 13, 1}, // twice the 4 s after a jump in which a stop isn't believed
@@ -353,7 +353,7 @@ var casterTimings = []casterTiming{
 	{"TestSpeakersInAHomeWithoutATV", 1, 1},
 	{"TestSpeakersInPlaceOfABroadcast", 3, 1},
 	{"TestSpeakersMistakes", 1, 1},
-	{"TestSpeakersOne", 2, 2},
+	{"TestSpeakersOne", 3, 3},
 	{"TestSpeakersPreview", 2, 1},
 	{"TestSpeakersPutBackAfterAFailedStart", 1, 1},
 	{"TestSpeakersPutBackAtTheEnd", 8, 1},
