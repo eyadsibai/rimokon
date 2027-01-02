@@ -53,6 +53,7 @@ What you read when it can't open:
 | A Samsung is off | "the TV is off: turning it on". It waits up to a minute |
 | The TV took the request and didn't answer | After 15 seconds, on an LG: "the TV didn't answer" |
 | The app isn't there | Its name, as in "the TV doesn't have Netflix" or "the TV couldn't open Netflix" |
+| A Samsung doesn't say which apps it has, and the show is on Shahid | "this TV can't list its apps, so Rimokon can't find Shahid on it" |
 | The name isn't saved | "no such saved show; see rimokon shows" |
 
 ## The links that are taken

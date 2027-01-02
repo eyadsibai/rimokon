@@ -37,6 +37,15 @@ func TestShowCanOpenAnExactlyListedServiceWithoutGuessingTheAppID(t *testing.T) 
 	h.wantLaunches()
 }
 
+// Many of these TVs never say which apps they have. Then nobody knows where Shahid is, and its button says so.
+func TestShowSaysWhichAppCannotBeFoundWithoutAList(t *testing.T) {
+	h := newTV(t)
+	h.sim.Set(unlisted)
+	h.input("https://shahid.mbc.net/en/movies/name/movie-122\n").Beam("shows", "add", "night").Want(0, "saved night\n", "")
+	h.Beam("show", "night").Want(2, "", "beam: this TV can't list its apps, so Rimokon can't find Shahid on it; open it with the TV's own remote\n")
+	h.wantLaunches()
+}
+
 // A playlist names no clip, and nobody has seen a TV open one. Only the app is asked for.
 func TestShowOfAPlaylistOpensYouTubeAlone(t *testing.T) {
 	h := newTV(t)

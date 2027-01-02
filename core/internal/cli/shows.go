@@ -272,6 +272,9 @@ func (c *command) openOnly(ctx context.Context, a *apps.App, notice string) int 
 	} else {
 		found, err = tv.Apps(ctx)
 	}
+	if _, never := unsupported(err); never {
+		return c.usage("this TV can't list its apps, so Rimokon can't find " + a.Label + " on it; open it with the TV's own remote")
+	}
 	if err != nil {
 		return c.gone("app", err)
 	}
