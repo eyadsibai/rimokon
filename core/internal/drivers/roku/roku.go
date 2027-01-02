@@ -76,6 +76,7 @@ func init() {
 		Remote: true, MediaKeys: true, Winds: true, OpensApps: true, AppID: channelID, ListsApps: true, SaysApp: true, QuickPipe: true, Commands: []string{"find"},
 		YouTube: true, TitleLink: canLinkTitle, WakeOnLAN: true, ControlOnly: true, NoLevel: true, TypesText: true, ConfirmEndpoint: true,
 		MissingAppList: "the Roku didn't list its installed channels",
+		TellsPlay:      "in the channels that use the Roku's own player",
 		HDMIApps:       []string{"tvinput.hdmi1", "tvinput.hdmi2", "tvinput.hdmi3", "tvinput.hdmi4"},
 		ScreenLabels:   map[string]string{"home": "Home", "tvinput.dtv": "Live TV", "tvinput.cvbs": "AV"},
 	})
