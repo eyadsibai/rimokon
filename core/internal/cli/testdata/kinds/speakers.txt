@@ -47,7 +47,7 @@ alone: explain sonos volume
     exit 0, <kind> volume, complete
     speaker, box, <kind>, only_speaker, configured, supported
   heos musiccast denon-avr:
-    exit 1, sonos volume
+    exit 2, sonos volume
     speaker, box, <kind>, only_speaker, configured, unsupported
     the selected speaker or Sonos command is invalid
   toaster:
@@ -59,7 +59,7 @@ alone: explain sonos play
     exit 0, <kind> play, complete
     speaker, box, <kind>, only_speaker, configured, supported
   heos musiccast denon-avr:
-    exit 1, sonos play
+    exit 2, sonos play
     speaker, box, <kind>, only_speaker, configured, unsupported
     the selected speaker or Sonos command is invalid
   toaster:
@@ -72,7 +72,7 @@ alone: explain sonos favourites
     speaker, box, <kind>, only_speaker, configured, unknown
     this Sonos command depends on the optional tool
   heos musiccast denon-avr:
-    exit 1, sonos sonos
+    exit 2, sonos sonos
     speaker, box, <kind>, only_speaker, configured, unsupported
     the selected speaker or Sonos command is invalid
   toaster:
@@ -130,7 +130,7 @@ linked to a TV: explain sonos volume
     exit 0, <kind> volume, complete
     speaker, box, <kind>, linked, configured, supported
   heos musiccast denon-avr:
-    exit 1, sonos volume
+    exit 2, sonos volume
     speaker, box, <kind>, linked, configured, unsupported
     the selected speaker or Sonos command is invalid
   toaster:
@@ -142,7 +142,7 @@ linked to a TV: explain sonos play
     exit 0, <kind> play, complete
     speaker, box, <kind>, linked, configured, supported
   heos musiccast denon-avr:
-    exit 1, sonos play
+    exit 2, sonos play
     speaker, box, <kind>, linked, configured, unsupported
     the selected speaker or Sonos command is invalid
   toaster:
@@ -155,7 +155,7 @@ linked to a TV: explain sonos favourites
     speaker, box, <kind>, linked, configured, unknown
     this Sonos command depends on the optional tool
   heos musiccast denon-avr:
-    exit 1, sonos sonos
+    exit 2, sonos sonos
     speaker, box, <kind>, linked, configured, unsupported
     the selected speaker or Sonos command is invalid
   toaster:
@@ -244,7 +244,7 @@ can play and pause, by one that hasn't
     false
 sonos volume
   heos musiccast denon-avr toaster:
-    exit 1
+    exit 2
     rimokon: 127.0.0.9 is a <kind> speaker, not a Sonos; rimokon vol and rimokon mute work on it
 linked to a TV: vol 20
   toaster:

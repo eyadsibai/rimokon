@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
 // The checks of what a contract test (core/internal/contract/rimokon) can't have: files of
@@ -1039,6 +1040,32 @@ func TestUnitsThatRunBeam(t *testing.T) {
 		}
 		if got := unitRuns("[Service]\n" + line + "\n"); !slices.Equal(got, want) {
 			t.Errorf("%q: %v, not %v", line, got, want)
+		}
+	}
+}
+
+// A TV that said no to the saved key the last time, or asked again: that was noted, so it's said with no
+// question to the TV. Another key, or the TV at another address, is a new story.
+func TestDoctorSaysThatTheTVRefusedTheKey(t *testing.T) {
+	l := newLab(t, "[tv.den]\nkind = 'lg'\nhost = '192.0.2.1'\n[tv.box]\nkind = 'samsung'\nhost = '192.0.2.2'\n")
+	den, box := pair.Path("lg", "den", "client-key"), pair.Path("samsung", "box", "token")
+	l.write(den, "saved")
+	l.write(box, "12345678")
+	pair.Refused(den, "saved", "192.0.2.1")
+	pair.Refused(box, "12345678", "192.0.2.2")
+	for group, fix := range map[string]string{
+		"tv den": "with the TV on: rimokon -t den pair   (accept the prompt on the TV)",
+		"tv box": "with the TV on: rimokon -t box pair   (accept the prompt on the TV) If none appears, remove Beam from the TV's Settings",
+	} {
+		if c := l.check(group, "paired"); c.Status != Fail || c.Detail != "the TV didn't accept this computer's key the last time" || !strings.HasPrefix(c.Fix, fix) {
+			t.Errorf("%s: %+v", group, c)
+		}
+	}
+	l.write(den, "another")
+	pair.Refused(box, "12345678", "192.0.2.9")
+	for _, group := range []string{"tv den", "tv box"} {
+		if c := l.check(group, "paired"); c.Status != OK || !strings.Contains(c.Detail, "acceptance not checked") {
+			t.Errorf("%s, with what was noted about another key or address: %+v", group, c)
 		}
 	}
 }

@@ -451,8 +451,8 @@ func (s samsungTV) InputMenu(ctx context.Context) error {
 func (s samsungTV) Apps(ctx context.Context) ([]device.App, error) {
 	return nil, device.Unsupported("list its apps")
 }
-func (s samsungTV) FallbackApps() []device.App {
-	return []device.App{{ID: "3201907018807", Name: "Netflix"}}
+func (s samsungTV) FallbackApps(error) ([]device.App, bool) {
+	return []device.App{{ID: "3201907018807", Name: "Netflix"}}, true
 }
 
 func samsungOn(s device.Session) (*command, *bytes.Buffer, *bytes.Buffer) {
