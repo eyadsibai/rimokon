@@ -27,7 +27,8 @@ func messageHelp() string {
 Show a full-screen message for 5s to 10m (default 15s). Never wake the TV.
 TV off or unreachable before sending: exit 3. Delivery uncertain: exit 1.
 Ctrl-C or --clear ends this TV's message. A previous app may need Play again.
---over pauses a single Rimokon film and resumes it afterwards. End broadcasts first.
+--over pauses a single Rimokon film and resumes it afterwards. End a broadcast or a
+live stream first, and a YouTube video in a Cast device's own app.
 --save makes a local 1920×1080 picture without connecting to a TV.
 --size small|medium|large (default large), --font rounded|NAME|FILE,
 --color '#RRGGBB' and --background '#RRGGBB' set the picture's appearance.

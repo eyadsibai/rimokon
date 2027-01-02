@@ -919,9 +919,14 @@ If Rimokon is already casting a film to this TV, it asks you to choose
 whether to interrupt it. Run `rimokon -t living message --over "Dinner is ready!"`
 to pause a single film, show the picture and continue from the saved place.
 A film you already paused stays paused. If playback cannot restart, check
-the TV and use `rimokon cast resume`. End a broadcast before showing a
-message, since pausing it would interrupt the other TVs too. Wait for a
-film playing on another TV to end first.
+the TV and use `rimokon cast resume`. While a film is still starting, wait
+until it plays. End a broadcast before showing a message, since pausing it
+would interrupt the other TVs too. Wait for a film playing on another TV to
+end first.
+
+`--over` can't pause what's live (a live stream, a radio station, or this
+computer's sound), or a YouTube video that a Google Cast device plays in its
+own YouTube app. End those first with `rimokon cast stop`.
 
 Rimokon tries to bring back the previous app or input on LG and supported
 Android TVs. You may need to press Play again or select the input yourself.
