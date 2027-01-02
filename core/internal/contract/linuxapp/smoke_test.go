@@ -29,6 +29,7 @@ const fakeStatus = `{"tv":{"id":"living_room","backend":"lg","can_cast":true,"ca
 // -t is status-<tv>.json when there is one, and what its pipe is sent goes to keys-<tv>. For a
 // speaker named with -s it's speaker-<name>.json, and an error once there's a gone-<name>. A
 // speaker it's told by the environment goes to told-speaker. Cast commands for no TV are fakeCast's.
+// A cast to speakers asks ask-speakers until it's told yes, and ends as refuse-cast says if that's there.
 const fakeRimokon = `#!/bin/sh
 printf '%s\n' "rimokon $*" >> "$HOME/calls.log"
 if [ "$1" = cast ]; then shift; exec "$HOME/cast" "$@"; fi
@@ -100,6 +101,11 @@ case "$*" in
       while [ ! -e "$HOME/release-action" ]; do sleep 0.05; done
       : > "$HOME/action-done"
     fi ;;
+  "cast "*" --json"*)
+    cat >> "$HOME/cast-stdin"
+    if [ -e "$HOME/refuse-cast" ]; then cat "$HOME/refuse-cast" >&2; exit 1; fi
+    case "$*" in *" --yes="*) exit 0 ;; esac
+    if [ -e "$HOME/ask-speakers" ]; then cat "$HOME/ask-speakers"; exit 3; fi ;;
   log*) cat >/dev/null ;;
 esac
 exit 0

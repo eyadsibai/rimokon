@@ -238,10 +238,12 @@ func TestBroadcastUsesConfirmedExactTargets(t *testing.T) {
 	src := readSource(t, "apps", "linux", "CastWindow.qml")
 	fn := qmlBlock(t, src, "  function castArgs(", "  ")
 	runNode(t, fn+`
-var broadcasting = true, castTo = ["den", "bedroom"], castableTvs = [{id:"den_2"},{id:"bedroom"}];
+var toSpeakers = false, castOn = [], broadcasting = true, castTo = ["den", "bedroom"], castableTvs = [{id:"den_2"},{id:"bedroom"}];
 if (JSON.stringify(castArgs()) !== JSON.stringify(["--to","=den,=bedroom"])) throw Error("broadcast changed selected rooms");
 broadcasting = false;
 if (castArgs().length !== 0) throw Error("single TV gained broadcast selector");
+toSpeakers = true; castOn = ["bath", "kitchen"];
+if (JSON.stringify(castArgs()) !== JSON.stringify(["--speakers","=bath,=kitchen"])) throw Error("a cast on speakers changed selected rooms");
 `)
 }
 

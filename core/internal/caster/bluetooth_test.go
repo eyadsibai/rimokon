@@ -42,6 +42,8 @@ func TestBluetoothName(t *testing.T) {
 		{args: []string{"add", "--audio", "desktop", "--bluetooth"}, mistake: "can't wait in the queue"},
 		{args: []string{"--audio", "desktop", "--bluetooth", "--all"}, mistake: "--bluetooth is for one TV or speaker"},
 		{args: []string{"--audio", "desktop", "--bluetooth", "--to", "a,b"}, mistake: "--bluetooth is for one TV or speaker"},
+		{args: []string{"--audio", "desktop", "--bluetooth", "--speakers", "kitchen"}, mistake: "--bluetooth is for one TV or speaker"},
+		{args: []string{"--audio", "desktop", "--all-speakers", "--bluetooth"}, mistake: "--bluetooth is for one TV or speaker"},
 		{args: []string{"--audio", "desktop", "--transcode", "--bluetooth"}, mistake: "--transcode doesn't go with --bluetooth"},
 	} {
 		name, err := BluetoothName(c.args)

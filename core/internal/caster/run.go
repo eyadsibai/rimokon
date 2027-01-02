@@ -85,7 +85,7 @@ func Probe(ctx context.Context, path string) (Info, error) {
 	}
 	r, err := run(ctx, 60*time.Second, "", "ffprobe", "-v", "error", "-show_entries",
 		"format=duration,format_name:format_tags=title,artist,album,album_artist"+
-			":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer"+
+			":stream=index,codec_type,codec_name,pix_fmt,width,height,avg_frame_rate,r_frame_rate,color_transfer,sample_rate,channels"+
 			":stream_tags=language,title,artist,album,album_artist"+
 			":stream_disposition=default,attached_pic", "-of", "json", path)
 	if err != nil {

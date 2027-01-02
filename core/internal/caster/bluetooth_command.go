@@ -45,6 +45,9 @@ func BluetoothName(args []string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	if NamesSpeakers(rest) {
+		return "", exitcode.Wrong("--bluetooth is for one TV or speaker; use: %s", useBluetooth)
+	}
 	targets, flags, to, everyone, err := playOptions(rest)
 	if err != nil {
 		return "", err

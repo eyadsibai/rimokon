@@ -194,6 +194,7 @@ Casting works with most smart TVs, even ones Rimokon has no remote for, and play
 - **Several TVs at once**, of any make: `rimokon cast movie.mkv --to living,bedroom`, or `--all` for every configured TV that can cast. When conversion is needed, TVs that start together share a stream per protocol (DLNA or Google Cast). `rimokon cast pause`, `seek` and `stop` then go to every TV, and `rimokon cast resync` lines them up again: each TV buffers on its own, so they drift a second or two apart. A YouTube link opens in the YouTube app of each LG, Samsung, Android TV, Roku or Google Cast TV, and the others get a cast. Not [every one of those apps](docs/using-beam.md#one-video-on-several-tvs) can jump. The Cast windows and `rimokon web` have an *All TVs* choice.
 - **Local music** plays in the same queue: `rimokon cast song.mp3` or `rimokon cast ~/Music/album`. MP3, and AAC in M4A, go to the TV as they are, and so do FLAC and some others to a DLNA TV that says it plays them. Other audio is converted on the way. The TV gets [each song's title, artist, album and cover](docs/using-beam.md#cast-local-music).
 - **Only the sound**: `rimokon cast --audio LINK` plays the sound of a video link or a radio station, and `rimokon cast --audio desktop` what your computer is playing, live and some seconds behind (on a Mac it needs the Rimokon app and macOS 14.2). [More about sound](docs/using-beam.md#cast-only-the-sound)
+- **Several Sonos rooms at once**: `rimokon cast --speakers kitchen,bath song.mp3` plays a song, an album, a radio station or a link's sound in both, and you need no TV for it. If that changes who plays with whom, it asks first. The old groups come back when it's over. Tried with simulated speakers only. [How it works](docs/using-beam.md#one-song-on-several-speakers)
 - **Subtitles** from `.srt` files or the video itself. `rimokon cast sub-offset +0.5` delays them by half a second on the next load of the current item.
 - **This computer's sound over Bluetooth** (Linux): `rimokon cast --audio desktop --bluetooth` opens Sound Share on your LG TV and has this computer play there. With the name of a Bluetooth speaker after it, it plays on that one. `rimokon cast stop` puts everything back. Tried with simulated devices only so far. [How it works](docs/using-beam.md#this-computers-sound-over-bluetooth)
 - **Recent plays** are off by default. `rimokon cast recent enable` starts a private, 30-day list. [Manage the list](docs/using-beam.md#subtitle-timing-and-recent-plays).
@@ -283,6 +284,8 @@ And the speakers a TV's sound can play through, for `rimokon vol`, `rimokon mute
 | Denon / Marantz (HEOS) | ✅ | ✅ | Nothing extra (the HEOS CLI, TCP port 1255) |
 | Yamaha MusicCast | ✅ | ✅ | Nothing extra (Yamaha Extended Control, HTTP) |
 | Denon / Marantz AV receivers (IP Control) | ✅ or explicit address | Native dB, mute, manual power, input, sound mode and opt-in linked wake ([setup](docs/using-beam.md#denon-and-marantz-av-receivers)) | Network/IP Control set to Always On, TCP port 23 |
+
+Sonos speakers can also [play what you cast](docs/using-beam.md#one-song-on-several-speakers), several of them together.
 
 The IP Control receiver driver has been tested only with a simulator.
 

@@ -211,8 +211,10 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	speakers := []any{}
 	for _, n := range snames {
 		d := sall[n]
+		plays := device.AboutSpeaker(d.Value("kind")).Casts != nil && d.Value("host") != "" && demomode.Active() == nil // (a demo casts to its TV)
 		speakers = append(speakers, py.NewObject().Set("id", valueOrNull(d, "name")).Set("kind", valueOrNull(d, "kind")).
-			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("current", d.Value("name") == speakerID))
+			Set("kind_name", speakerBrand(d.Value("kind"))).Set("host", valueOrNull(d, "host")).Set("can_cast", plays).
+			Set("current", d.Value("name") == speakerID))
 	}
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).

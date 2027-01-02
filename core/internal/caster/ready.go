@@ -165,7 +165,10 @@ func (p *preparer) prepare(ctx context.Context, it item, link *found, t *tv, fro
 		resume = p.resumeAt(it)
 	}
 	target := Target{WAV: t.lg}
-	if t.screen != nil {
+	switch s := t.wants(); {
+	case s != nil:
+		target.Speakers = s.formats()
+	case t.screen != nil:
 		target.TV = t.screen
 	}
 	if t.cast() {
@@ -287,9 +290,12 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 			return nil, &Error{"not an audio-only file", "not an audio-only file"}
 		}
 		if music && !it.Transcode && !it.converts {
-			if info.directMusic(it.Src) {
+			switch {
+			case target.Speakers != nil:
+				v.mime = info.playedAs(it.Src, target.Speakers)
+			case info.directMusic(it.Src):
 				v.mime = MIME(it.Src)
-			} else if target.TV != nil && info.mayBeListed(it.Src) {
+			case target.TV != nil && info.mayBeListed(it.Src):
 				v.mime = info.listedAs(it.Src, target.TV.plays(ctx))
 			}
 		}
@@ -299,7 +305,9 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 			v.convert = target.sound(info.Duration, it.Src)
 		}
 		v.title, v.credits = cmp.Or(info.Song.Title, filepath.Base(it.Src)), info.Song.credits
-		v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		if target.Speakers == nil { // (speakers aren't told of it)
+			v.cover = makeCover(ctx, it.Src, info, target.Cast, dir)
+		}
 		return v, nil
 	}
 	if it.Subs && demo == nil {
@@ -328,7 +336,15 @@ func (p *preparer) link(it item, l *found, target Target, resume int, encoder fu
 		resume = 0
 	}
 	if it.Audio {
-		c := target.sound(l.Duration.Float())
+		length := l.Duration.Float()
+		switch {
+		case target.Speakers == nil:
+		case l.Live:
+			length = 0 // it's no file, whatever its length so far
+		case length > 0:
+			length++ // it's told in whole seconds, and the end isn't to be missing
+		}
+		c := target.sound(length)
 		c.Live = l.Live
 		return &prepared{title: l.Title, length: l.Duration.Float(), resume: resume, convert: c, media: l.Media, page: l.page}
 	}

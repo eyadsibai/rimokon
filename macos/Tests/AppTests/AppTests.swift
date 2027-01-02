@@ -75,6 +75,8 @@ struct AppTests {
         ("a cast on another TV", castElsewhere),
         ("a cast on several TVs", castOnSeveral),
         ("the TVs for what's typed", castFollowsWhatsTyped),
+        ("a cast on speakers, which asks first", castOnSpeakers),
+        ("a cast in a home without a TV", castWithoutATV),
         ("moving to another TV", move),
         ("the panel for a TV and for a speaker", panel),
         ("the remote window for a speaker", remoteForASpeaker),
@@ -867,6 +869,54 @@ struct AppTests {
         try check(caster.castTo == ["old", "den"], "it forgot one: \(caster.castTo)")
         caster.offer(["living"], insteadOf: films) // nothing to pick from any more
         try check(caster.castTo.isEmpty, "\(caster.castTo) are picked and nothing shows it")
+    }
+
+    /// Nothing changes in the speakers without a yes, which is for just what was asked.
+    @MainActor
+    static func castOnSpeakers() async throws {
+        Fake.casts(["kitchen", "guest_bath"])
+        let store = try await opened()
+        let caster = Caster(store: store)
+        let shown = Shown(CastView().environmentObject(store).environmentObject(caster), size: NSSize(width: 860, height: 560))
+        defer { shown.close() }
+        caster.castTo = ["living"]
+        caster.castOn = ["kitchen", "guest_bath"]
+        try check(caster.castTo.isEmpty && !caster.broadcasting, "it plays on TVs and on speakers")
+        Fake.asks("guest_bath leaves office, which goes on without it.", key: "0a1b2c")
+        let play = "cast play --speakers =kitchen,=guest_bath --stdin --json"
+        caster.playLink("https://radio.example/listen")
+        try await until("the question") { shown.button("Go on") != nil }
+        try check(caster.question?.text == "guest bath leaves office, which goes on without it.", "it asks \(caster.question?.text ?? "nothing")")
+        try check(caster.error.isEmpty, "the question is an error too: \(caster.error)")
+        shown.button("Leave it as it is")?.performClick(nil)
+        try await until("the question to go") { caster.question == nil && shown.button("Go on") == nil }
+        caster.playLink("https://radio.example/listen")
+        try await until("the question again") { shown.button("Go on") != nil }
+        try check(Fake.calls().filter { $0.hasPrefix(play) } == [play, play], "it ran \(Fake.calls())")
+        shown.button("Go on")?.performClick(nil)
+        try await until("the cast") { Fake.calls().contains(play + " --yes=0a1b2c") }
+
+        // A queue of theirs asks as well when it goes on, and no other command does
+        Fake.cast(["state": "stopped", "title": "a", "speakers": ["kitchen", "guest_bath"]])
+        try await until("the queue of the speakers") { caster.status.speakers.count == 2 }
+        caster.command(["toggle"])
+        try await until("the question before it goes on") { caster.question?.args == ["toggle"] }
+        caster.command(["vol", "up"])
+        try await until("the volume") { Fake.calls().contains("cast vol up") }
+    }
+
+    /// It plays on the speaker that the app is for, until somebody picks others.
+    @MainActor
+    static func castWithoutATV() async throws {
+        Fake.casts(["kitchen", "guest_bath"], withTV: false)
+        let store = try await opened()
+        let caster = Caster(store: store)
+        try await until("the speaker that the app is for") { caster.speakers == ["kitchen"] }
+        caster.playLink("https://radio.example/listen")
+        try await until("the cast there") { Fake.calls().contains("cast play --speakers =kitchen --stdin --json") }
+        caster.castOn = ["guest_bath"]
+        caster.playLink("https://radio.example/listen")
+        try await until("the cast on the other") { Fake.calls().contains("cast play --speakers =guest_bath --stdin --json") }
     }
 
     // MARK: the panel and the window
@@ -1791,6 +1841,7 @@ enum Fake {
         for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "vol", "key", "pipe", "group", "change"] { letGo(what) }
         answer(volume: 12)
         cast(["state": "idle"])
+        try? FileManager.default.removeItem(atPath: home + "/ask.json")
         let rows: [[String: Any]] = [["id": "HDMI_1", "label": "Console", "connected": true], ["id": "HDMI_2", "connected": false]]
         write("inputs.json", rows)
     }
@@ -1925,6 +1976,17 @@ enum Fake {
         write("status.json", status)
         write("status-code", "0")
     }
+
+    /// From now on rimokon status has these speakers, which a cast can play on. Without a TV, the kitchen's is the chosen one.
+    static func casts(_ ids: [String], withTV: Bool = true) {
+        answer(volume: 12, speaker: withTV ? [:] : kitchen(volume: 20), withTV: withTV)
+        var status = (try? JSONSerialization.jsonObject(with: Data(read("status.json").utf8))) as? [String: Any] ?? [:]
+        status["speakers"] = ids.map { ["id": $0, "kind": "sonos", "kind_name": "Sonos", "can_cast": true] as [String: Any] }
+        write("status.json", status)
+    }
+
+    /// From now on a cast on speakers asks this first, until it comes with a yes.
+    static func asks(_ line: String, key: String) { write("ask.json", ["lines": [line], "key": key] as [String: Any]) }
 
     /// The living room's LG, as rimokon status has it. why: the reason that it can't be controlled.
     static func den(volume: Int?, why: String = "") -> [String: Any] {

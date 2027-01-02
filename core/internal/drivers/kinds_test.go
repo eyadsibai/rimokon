@@ -166,6 +166,9 @@ func TestWhatAKindOfSpeakerSaysOfItself(t *testing.T) {
 		if _, groups := sp.(device.SpeakerGrouper); about.Groups != groups {
 			t.Errorf("%s: Groups %t, and its driver: %t", kind, about.Groups, groups)
 		}
+		if _, casts := sp.(device.SpeakerCaster); (about.Casts != nil) != casts {
+			t.Errorf("%s: Casts %v, and its driver: %t", kind, about.Casts, casts)
+		}
 		if about.ValidMode != nil && (about.ValidMode("") || about.ValidMode("no_such_mode")) {
 			t.Errorf("%s takes any sound mode's name", kind)
 		}

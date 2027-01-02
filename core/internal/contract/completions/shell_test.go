@@ -278,7 +278,8 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	subset(t, samsung+" key", c(samsung+" key "), words("SOURCE RETURN CHUP"))
 	matches(t, c, samsung+" vol ", "up down")
 	matches(t, c, "rimokon screen audio ", "tv local toggle")
-	const castOptions = "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
+	const planOptions = "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
+	const castOptions = planOptions + " --speakers --all-speakers"
 	matches(t, c, "rimokon cast play --", castOptions)
 	subset(t, "rimokon cast", c("rimokon cast "), h.subs["rimokon cast"].without(castInternal))
 	subset(t, "rimokon cast controls", c("rimokon cast "), words("recent history sub-offset"))
@@ -286,7 +287,10 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	line := "rimokon cast " + h.Path("videos/mo")
 	subset(t, line, fileNames(c(line)), words("movie.mkv"))
 	matches(t, c, "rimokon cast --", castOptions+" --plan --window")
-	matches(t, c, "rimokon cast --plan --", castOptions+" --json")
+	matches(t, c, "rimokon cast --plan --", planOptions+" --json")
+	matches(t, c, "rimokon cast --speakers ", "arc den")
+	matches(t, c, "rimokon cast vol ", "up down")
+	matches(t, c, "rimokon cast speakers --", "--all-speakers --json")
 	// The standalone Linux windows get window-only options.
 	matches(t, c, "rimokon remote --", "--window")
 	matches(t, c, "rimokon remote --window --", "--toggle --check")
@@ -297,6 +301,10 @@ func checkShell(t *testing.T, h *shellHome, c complete) {
 	matches(t, c, "rimokon cast history --", "--clear")
 
 	for _, tc := range []struct{ line, want string }{
+		{"rimokon firewall ", "remove"},
+		{"rimokon firewall --", "--speakers --all-speakers"},
+		{"rimokon firewall --speakers ", "arc den"},
+		{"rimokon firewall --all-speakers ", "remove"},
 		{"rimokon library ", "add list remove search recent continue browse discover"},
 		{"rimokon library discover ", "dlna"},
 		{"rimokon library discover dlna --", "--json"},

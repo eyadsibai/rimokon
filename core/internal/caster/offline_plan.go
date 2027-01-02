@@ -37,6 +37,11 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 		return bluetoothPlan(snapshot, tv, selection, args)
 	}
 	plan := planning.New("cast")
+	args, speakers, err := forSpeakers(args)
+	if err == nil && (speakers.any() || speakers.yes != "") {
+		plan.Refuse("a plan is for TVs; rimokon cast speakers says what a cast to speakers changes")
+		return plan, 2
+	}
 	inputs, flags, to, all, err := playOptions(args)
 	if err != nil || len(inputs) != 1 && !flags["--stdin"] {
 		plan.Refuse("use rimokon cast --plan with one file or link and valid cast options")

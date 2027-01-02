@@ -627,6 +627,44 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 | Group them again, then take out the one that the music was on: `rimokon -s <one> speaker leave` | Sonos: the other plays on. HEOS: both stop being a group | `rimokon -s <other> speaker leave`, then play the music again |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
 
+### One song in two Sonos rooms (#139)
+
+Rimokon has played on simulated Sonos speakers only, so this shows what real ones do. It takes about ten minutes and two rooms, `kitchen` and `bath` here. You need no TV. Ask everybody at home first: what these two rooms play has to stop.
+
+**Before you start**
+
+1. Look in the Sonos app, and write down which rooms play together, what they play, and how loud each one is.
+2. Pause the music in both rooms, and make both quiet: `rimokon -s kitchen vol 10`, then `rimokon -s bath vol 10`. A cast leaves each speaker as loud as it is.
+3. If this computer runs ufw, let both speakers in: `rimokon firewall --speakers kitchen,bath`.
+4. Start the caster so that it writes down who asks for the sound: `rimokon cast quit`, then `RIMOKON_CAST_DEBUG=1 rimokon cast speakers kitchen,bath`. This only says what would change. Nothing plays yet. Compare it with what the app shows.
+5. The old groups come back after each cast, so the next one asks again before it changes them. Type `y` each time.
+
+**What to try**
+
+| Do | You should hear or see | Write down if it's different |
+|---|---|---|
+| `rimokon cast --speakers kitchen,bath song.mp3`, then `y` | Both rooms play the song, in time with each other. The app shows them as one group. Every other room goes on as before | How long it took to begin, and whether a room was silent |
+| `rimokon cast pause`, wait ten seconds, `rimokon cast resume` | Both stop, and go on at the same place | |
+| `rimokon cast seek 1:00` | Both jump to one minute | |
+| `rimokon cast vol up`, then `rimokon cast vol down` | Both get a little louder, then as they were | |
+| `rimokon cast stop` | Silence, and within half a minute the app shows the groups that you wrote down | Which group isn't back |
+| `rimokon cast --speakers kitchen,bath first.mp3 second.mp3`, then `rimokon cast next`. Jump close to the end: `rimokon cast seek 3:00`, for a song of a little over three minutes | The second song plays to its end. Then the old groups are back by themselves | |
+| `rimokon cast --speakers kitchen film.mkv`, then `rimokon cast seek 10:00` | The film's sound, converted on the way, and it jumps | |
+| A radio station: `rimokon cast --speakers kitchen,bath <its link>`, then `pause` and `resume` | The station plays, and `rimokon cast status` says `live`. A real Sonos may not take Pause here | What it does instead |
+| While a song plays, start other music on these speakers in the Sonos app | Your music goes on. `rimokon cast status` says that something else was started. The two rooms stay together | |
+| Start the song again. In the app, take `bath` out of the group. Then `rimokon cast stop` | `kitchen` stops. `bath` stays as you put it | |
+| Start the song again, then end the caster as a crash would: `pkill -KILL -fx 'cast daemon'` | The song may go on for some seconds. `rimokon cast status` says that the groups are still changed. After `rimokon cast stop` it's quiet, and the old groups are back | |
+
+Then look at the caster's own log: `grep refused ~/.local/state/cast/daemon.log`. A line such as `refused 192.0.2.40, which isn't a TV being cast to` means that a speaker asked for the sound from an address that Rimokon didn't expect. Write it down, with the room that it belongs to.
+
+**To get everything back, whatever happened**
+
+1. `rimokon cast stop` ends the sound and puts the groups back. `rimokon cast quit` then ends the caster.
+2. If a room is still in the wrong group: `rimokon -s bath speaker leave` has it on its own, and `rimokon -s bath speaker join office` puts it back with `office`. The Sonos app can do both too.
+3. Set each room as loud as it was: `rimokon -s kitchen vol <what it was>`.
+4. `rimokon firewall remove --speakers kitchen,bath` takes the firewall's rules away, if you don't want to cast there again.
+5. Start your own music again in the Sonos app. Rimokon stops what was playing for good, and can't bring it back.
+
 ### A Yamaha MusicCast or Denon/Marantz IP Control receiver
 
 These are proposed checks. The tests so far used simulators. With the owner's permission, use a quiet source and note the model, firmware, zone, input and current setting in the maker's app. Keep the volume low. Use the speaker's saved name in place of NAME. Leave a receiver alone if you cannot put the old mode back.

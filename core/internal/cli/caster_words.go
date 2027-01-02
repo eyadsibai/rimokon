@@ -29,7 +29,7 @@ func castForWindows(words []string) bool {
 // caster's service has, wherever it plays.
 func castQueue(words []string) bool {
 	return len(words) > 1 && words[0] == "cast" && slices.Contains([]string{"pause", "resume", "toggle", "seek", "sub-offset", "next",
-		"prev", "jump", "restart", "remove", "move", "clear", "stop", "status", "quit", "resync"}, words[1])
+		"prev", "jump", "restart", "remove", "move", "clear", "stop", "status", "quit", "resync", "speakers", "vol"}, words[1])
 }
 
 // casterWords runs the caster, or opens its window, with the selected TV's settings already
@@ -57,16 +57,19 @@ func (b *beam) casterWords(ctx context.Context, words []string) int {
 	if caster.OverBluetooth(args) { // not every device for that is a TV in the settings
 		return b.castsOverBluetooth(ctx, args)
 	}
-	if device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
+	onTV := !caster.NamesSpeakers(args) // else no TV has a part in it
+	if onTV && device.About(os.Getenv("BEAM_TV_KIND")).NoNetwork && os.Getenv(config.CastAddressVariable) == "" &&
 		!slices.ContainsFunc(args, func(arg string) bool {
 			return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all"
 		}) {
 		return b.usage(os.Getenv("BEAM_TV") + " is controlled over HDMI-CEC, which can't cast; cast to another TV: rimokon -t <tv> cast ...")
 	}
-	if code := b.controlOnlyTargets(args); code != 0 {
-		return code
+	if onTV {
+		if code := b.controlOnlyTargets(args); code != 0 {
+			return code
+		}
 	}
-	if !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) {
+	if onTV && !slices.ContainsFunc(args, func(arg string) bool { return arg == "--to" || strings.HasPrefix(arg, "--to=") || arg == "--all" }) && route.Remote(os.Getenv("BEAM_TV_HOST")) {
 		if err := caster.Away(args); err != nil {
 			return b.failed(err)
 		}

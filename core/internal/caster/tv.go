@@ -56,6 +56,7 @@ type handed struct {
 	cover          string  // the address of a song's picture, "" for none
 	start          float64 // for a Cast device, which can start further in
 	seekable, live bool
+	length         float64         // in seconds, for speakers; 0: not known
 	app            string          // instead of all that: a YouTube video for the TV's YouTube app
 	until          context.Context // it isn't to be sent once this is done; nil for never
 	token          string          // the part of url that only this service has; "" for a link elsewhere
@@ -625,6 +626,7 @@ func (c *castScreen) place() (float64, bool, float64) {
 // found again when it doesn't answer.
 type tv struct {
 	name, host, via string
+	speakers        *speakers // what it is instead, when via is viaSpeakers
 
 	screen    screen
 	model     string   // a Cast device's

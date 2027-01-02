@@ -768,6 +768,7 @@ func (p *queuePlayer) startBroadcast(args []any, opts *py.Object) error {
 	if p.state = "idle"; len(p.items) > 0 { // the queue stays, for later
 		p.state = "stopped"
 	}
+	p.rests()
 	p.message = ""
 	if p.asked.waits { // no longer: it's as one that was stopped
 		p.asked.waits = false

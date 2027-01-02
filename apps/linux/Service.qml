@@ -72,6 +72,8 @@ Item {
   readonly property var youTubeTvs: tvs.filter(function(t) { return t.can_cast_youtube === true || castableTvs.indexOf(t) >= 0 })
   // Those of the TVs that a video can be sent to
   readonly property var castableTvs: tvs.filter(function(t) { return t.can_cast === true })
+  // And the speakers that its sound can
+  readonly property var castableSpeakers: speakers.filter(function(s) { return s.can_cast === true })
   // A TV over HDMI-CEC reports a level only through an audio system (a soundbar or receiver);
   // without one, the volume can only step up and down, as a receiver's does.
   readonly property bool volumeLevel: hasSonos ? sonos.can_level === true : tv.can_level !== false || (tv.volume !== undefined && tv.volume !== null)
@@ -117,13 +119,18 @@ Item {
   readonly property int queueLength: cs.queue ? cs.queue.length : 0
   // The TV that has the cast, when it's not the one controlled here. An older caster doesn't say.
   readonly property string castElsewhere: cs.tv && target && cs.tv !== target ? String(cs.tv) : ""
+  // The speakers that the cast is on, also while its queue only waits
+  readonly property var castSpeakers: Array.isArray(cs.speakers) ? cs.speakers : []
+  function speakerNames(ids) { return ids.map(function(id) { return I18n.apart(speakerLabel(id)) }).join(I18n.rightToLeft ? "، " : ", ") }
+  // Where the cast is, when that isn't the TV controlled here
+  readonly property string castPlace: castSpeakers.length > 0 ? speakerNames(castSpeakers) : castElsewhere !== "" ? I18n.apart(tvLabel(castElsewhere)) : ""
   // One that's only ever stopped, such as this computer's sound over Bluetooth: its player is paused instead
   readonly property bool castOnlyStops: casting && cs.stop_only === true
   // Where this computer's sound goes by Bluetooth: a TV, or a speaker by its own name
   function bluetoothOf(state) { return state.bluetooth ? tvLabel(state.tv) || String(state.bluetooth.name || "") : "" }
   readonly property string castBluetooth: bluetoothOf(cs)
-  // Whether the cast is on the TV controlled here: on a speaker it's on none
-  readonly property bool castHere: casting && castElsewhere === "" && !(cs.bluetooth && !cs.tv)
+  // Whether the cast is on the TV controlled here: on speakers it's on none
+  readonly property bool castHere: casting && castPlace === "" && !(cs.bluetooth && !cs.tv)
   readonly property bool hasNext: cs.index + 1 < queueLength
 
   readonly property int refreshIntervalSec: {
@@ -631,11 +638,12 @@ Item {
   // accepted switch must retarget every cast command, including queue control.
   // A TV that's out of the settings can't be named, and what it has goes on: the caster knows where.
   function castCmd(args, on) {
-    if (!canControlTV && !casting) return
+    if (castSpeakers.length > 0 && ["resume", "toggle", "next", "prev", "jump", "restart"].indexOf(args[0]) >= 0) { castOnSpeakers(args, ""); return }
+    if (!canControlTV && !casting && castSpeakers.length === 0) return
     let there = on && tvs.some(function(t) { return t.id === on })
     let command = there ? ["rimokon", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["rimokon", "cast"].concat(args)
-    // The TV may refuse a jump, and then the window says so
-    if (args[0] !== "seek" && args[0] !== "prev") { Quickshell.execDetached(command); return }
+    // The TV may refuse a jump, or a speaker another volume, and then the window says so
+    if (["seek", "prev", "vol"].indexOf(args[0]) < 0) { Quickshell.execDetached(command); return }
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     var job = jumpJob.createObject(root, { command: command })
@@ -644,7 +652,8 @@ Item {
   // `rimokon cast play|add` with files, folders or links. They go on its stdin, one a line, never in
   // its arguments: any program on this computer can read those, and a link may carry a token.
   function castInput(args, targets) {
-    if (!canControlTV) return
+    const onSpeakers = args.indexOf("--speakers") >= 0
+    if (!canControlTV && !onSpeakers) return
     if (!targets || targets.length === 0) return
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
@@ -653,6 +662,7 @@ Item {
       root.holdError(strings.t("service.castLineBreak"))
       return
     }
+    if (onSpeakers) { castOnSpeakers(args.concat(["--stdin"]), targets.join("\n") + "\n"); return }
     var job = stdinJob.createObject(root, {
       // Pin both play and add when this job is accepted. The daemon
       // can start a stopped queue on the selected TV.
@@ -660,6 +670,23 @@ Item {
       input: targets.join("\n") + "\n"
     })
     if (job) { stdinJobs++; job.running = true }
+  }
+  // A cast to speakers may change who plays with whom, or stop what plays there. Somebody has to say yes to that first:
+  // the window shows what it is, and the command is given again with a yes to just that (answerSpeakers).
+  property var speakersAsk: null   // { args, input, about: { key, rooms, groups, leaves: [{ rooms, from }], stops } }
+  property int speakersTurn: 0     // only the newest command's question counts
+  function castOnSpeakers(args, input, yes) {
+    speakersAsk = null
+    lastError = ""
+    errorHold.stop()
+    var job = speakersJob.createObject(root, { args: args, input: input, turn: ++speakersTurn,
+      command: beam(["cast"].concat(args, ["--json"], yes ? ["--yes=" + yes] : [])) })
+    if (job) { stdinJobs++; job.running = true }
+  }
+  function answerSpeakers(yes) {
+    const asked = speakersAsk
+    speakersAsk = null
+    if (asked && yes) castOnSpeakers(asked.args, asked.input, asked.about.key)
   }
   // ---- rimokon's log (rimokon logs) ----
   // A process the plugin ran failed: the words of its command that are plainly command words
@@ -923,6 +950,40 @@ Item {
       stdinEnabled: true
       onStarted: { began = true; write(input); stdinEnabled = false }
       onExited: function(code) { if (code !== 0) root.logFailure(command, code, ""); finish() }
+      onRunningChanged: if (!running && !began) finish()
+    }
+  }
+
+  // One castOnSpeakers command, which goes as stdinJob does
+  Component {
+    id: speakersJob
+    Process {
+      property var args: []
+      property string input: ""
+      property int turn: 0
+      property bool began: false
+      property bool done: false
+      function finish() {
+        if (done) return
+        done = true
+        root.stdinJobs = Math.max(0, root.stdinJobs - 1)
+        destroy()
+      }
+      stdinEnabled: true
+      stdout: StdioCollector { id: speakersOut; waitForEnd: true }
+      stderr: StdioCollector { id: speakersErr; waitForEnd: true }
+      onStarted: { began = true; write(input); stdinEnabled = false }
+      onExited: function(code) {
+        let about = null
+        if (code === 3) try { about = JSON.parse(speakersOut.text) } catch (e) {}   // the command waits for a yes
+        if (about && about.key) {
+          if (turn === root.speakersTurn) root.speakersAsk = { args: args, input: input, about: about }
+        } else if (code !== 0) {
+          root.logFailure(command, code, speakersErr.text)
+          root.holdError(String(speakersErr.text || "").trim().split("\n").pop().replace(/^rimokon: /, "") || strings.t("service.failed").arg("cast"))
+        }
+        finish()
+      }
       onRunningChanged: if (!running && !began) finish()
     }
   }

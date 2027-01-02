@@ -217,6 +217,11 @@ debugging.
   rimokon cast --audio desktop --bluetooth [NAME]
                               this computer's sound over Bluetooth instead: to an LG TV, or to the
                               speaker or TV that Bluetooth calls NAME (Linux)
+  rimokon cast --speakers A,B <file|dir|url>...
+                              only the sound, on several Sonos speakers at once
+                              (--all-speakers: on all of them)
+  rimokon cast vol [0-100|up|down]
+                              how loud the speakers of a cast are
   rimokon cast history [--clear]
                               where each video was stopped, or forget it all
 = move: go on watching on another TV
@@ -270,6 +275,9 @@ debugging.
 = firewall: let the TV reach this machine
   rimokon firewall [remove]   let the TV reach this machine for casting (asks for sudo)
                               and for the wireless screen, once it has been used
+  rimokon firewall --speakers A,B [remove]
+                              let speakers fetch what's cast to them
+                              (--all-speakers: all of them)
   rimokon <scene>             run ~/.config/rimokon/scenes/<scene> (one rimokon command per line)
 = activity: start a scene and put settings back later
   rimokon activity NAME [--plan]

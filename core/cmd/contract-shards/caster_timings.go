@@ -6,9 +6,9 @@ package main
 //
 // They're from CI: the longest of three runs on 2027-01-01 and 2027-01-02 (53205963302, 53272133510 and
 // 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation, those of a message and
-// those of Plex (#141) and of a TV in its own YouTube app were measured on a computer here, up to four times each,
-// where others took as long as in CI. FFmpeg is about twice as slow there, so a presentation may take longer than it
-// says here.
+// those of Plex (#141), of speakers and of a TV in its own YouTube app were measured on a computer here, up to four
+// times each, where others took as long as in CI. FFmpeg is about twice as slow there, so a presentation may take
+// longer than it says here.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -54,6 +54,7 @@ var casterTimings = []casterTiming{
 	{"TestBroadcastYouTubeLGApp", 2, 1},
 	{"TestBroadcastYouTubeOnAnAndroidTV", 3, 3},
 	{"TestCall_PausesAFilmAndPlaysItOn", 8, 8},
+	{"TestCall_PausesASongOnSpeakers", 8, 8},
 	{"TestCall_WhatSomebodyDidMeanwhileStays", 19, 19}, // three calls, one after the other: one or two films that have to play, and a second in which one would go on
 	{"TestCastAgainIsOnce", 12, 16},                    // 4 s until the player is there, 3 s between two loads, and 4 s to see that there's no third
 	{"TestCastAgainWhenANewPlayerDoesntTakeTheVideo", 10, 19},
@@ -333,6 +334,32 @@ var casterTimings = []casterTiming{
 	{"TestSoundOfThisComputerOnALG", 3, 3},
 	{"TestSoundOfThisComputerOnSeveralTVs", 2, 1},
 	{"TestSoundOfWhatIsntThere", 1, 1},
+	{"TestSpeakersAfterACrash", 6, 1},
+	{"TestSpeakersAll", 2, 1},
+	{"TestSpeakersAndTheQueue", 4, 1},
+	{"TestSpeakersAskAProgram", 8, 1},
+	{"TestSpeakersAsked", 3, 1},
+	{"TestSpeakersFolder", 13, 1}, // twice the 4 s after a jump in which a stop isn't believed
+	{"TestSpeakersGetAStation", 2, 2},
+	{"TestSpeakersGetMP3", 2, 2},
+	{"TestSpeakersGetMP3FromTheRealFFmpeg", 2, 2},
+	{"TestSpeakersGetTheSoundOfALink", 2, 2},
+	{"TestSpeakersGetThisComputersSound", 2, 2},
+	{"TestSpeakersInAHomeWithoutATV", 1, 1},
+	{"TestSpeakersMistakes", 1, 1},
+	{"TestSpeakersOne", 2, 2},
+	{"TestSpeakersPreview", 2, 1},
+	{"TestSpeakersPutBackAfterAFailedStart", 1, 1},
+	{"TestSpeakersPutBackAtTheEnd", 8, 1},
+	{"TestSpeakersSeveral", 2, 1},
+	{"TestSpeakersThatAreGoneAtTheEnd", 12, 1},   // twice the 5 s that a speaker has for its answer
+	{"TestSpeakersThatGoAwayInTheMiddle", 33, 1}, // the 30 looks, one a second, after which speakers that don't answer are lost
+	{"TestSpeakersThatNeverFetch", 9, 1},
+	{"TestSpeakersThatPlayForSomebody", 3, 3},
+	{"TestSpeakersThatSomebodyChanged", 2, 1},
+	{"TestSpeakersThatSomebodyTookOver", 9, 1},
+	{"TestSpeakersThenATV", 4, 1},
+	{"TestSpeakersVolume", 2, 1},
 	{"TestStatusSaysWhatIsCast", 3, 3},
 	{"TestStopInATVsOwnApp", 15, 14}, // four casts on each of three TVs, and an Android TV takes a second or more to say what's in front
 	{"TestStoppingAQueueThatWaitsWithNoService", 8, 1},

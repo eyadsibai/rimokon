@@ -376,7 +376,7 @@ complete -c __rimokon_cec -n __fish_use_subcommand -a pipe -d 'Drive one connect
 complete -c __rimokon_cec -n __fish_use_subcommand -a find -d 'List the CEC adapters on this computer'
 complete -c __rimokon_cec -n __fish_use_subcommand -a host -d 'The TV\'s adapter'
 complete -c __rimokon_roku -n __fish_use_subcommand -a 'find status host on off vol mute unmute play pause ff rew input apps app youtube key type remote pipe'
-set -g __rimokon_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop resync status quit
+set -g __rimokon_cast_cmds play add pause resume toggle seek sub-offset recent history next prev jump restart remove move clear stop vol speakers resync status quit
 set -g __rimokon_tv_dlna_cmds status host vol volume mute unmute cast
 set -g __rimokon_tv_chromecast_cmds status host on vol volume mute unmute play pause stop youtube cast
 # <<< commands
@@ -514,7 +514,9 @@ complete -c rimokon -n '__rimokon_at shot 0' -F -a '-' -d 'A PNG to stdout'
 complete -c rimokon -n '__rimokon_at devmode 0' -a 'renew status fetch set gui install'
 complete -c rimokon -n '__rimokon_at devmode 1; and __fish_seen_subcommand_from install' -a moonlight
 complete -c rimokon -n '__rimokon_at setup' -l yes -d 'Accept the LG renewal timer offer'
-complete -c rimokon -n '__rimokon_at firewall 0' -a remove
+complete -c rimokon -n '__rimokon_at firewall; and string match -q -- "--*" (__rimokon_args)[2]; or __rimokon_at firewall 0' -a remove
+complete -c rimokon -n '__rimokon_at firewall' -l speakers -x -a '(__rimokon_speakers)' -d 'For these speakers, in place of the TV'
+complete -c rimokon -n '__rimokon_at firewall' -l all-speakers -d 'For every speaker that a cast can play on'
 complete -c rimokon -n '__rimokon_at menu 0' -a 'install remove'
 complete -c rimokon -n '__rimokon_at omarchy 0' -a 'install status remove'
 complete -c rimokon -n '__rimokon_at omarchy; and contains -- (__rimokon_args)[2] status install remove' -a 'widget menu windows keys'
@@ -553,6 +555,8 @@ complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not c
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l library -d 'Items from a Jellyfin or Plex library'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l to -x -a '(__rimokon_tvs)' -d 'On these TVs at once (commas between)'
 complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args)' -l all -d 'On every TV at once'
+complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args); and not contains -- --plan (__rimokon_args)' -l speakers -x -a '(__rimokon_speakers)' -d 'The sound, on these Sonos speakers at once (commas between)'
+complete -c rimokon -n '__rimokon_at cast; and not __rimokon_cast_sub; and not contains -- --window (__rimokon_args); and not contains -- --plan (__rimokon_args)' -l all-speakers -d 'The sound, on every Sonos speaker at once'
 complete -c rimokon -n '__rimokon_at settings 0' -a move -d 'Give the folders their new name'
 complete -c rimokon -n '__rimokon_at library 1; and contains -- (__rimokon_args)[2] discover' -a dlna
 complete -c rimokon -n '__rimokon_at library; and contains -- (__rimokon_args)[2] browse' -l container -x
@@ -594,6 +598,12 @@ complete -c __rimokon_cast -n '__fish_seen_subcommand_from play' -l folder -d 'T
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l library -d 'Items from a Jellyfin or Plex library'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play' -l to -x -d 'On these TVs at once (commas between)'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from play' -l all -d 'On every TV at once'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l speakers -x -a '(__rimokon_speakers)' -d 'The sound, on these Sonos speakers at once (commas between)'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from play add' -l all-speakers -d 'The sound, on every Sonos speaker at once'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from vol' -a 'up down'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from speakers' -a '(__rimokon_speakers)'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from speakers' -l all-speakers -d 'All that are set up'
+complete -c __rimokon_cast -n '__fish_seen_subcommand_from vol speakers' -l json -d 'As JSON'
 complete -c __rimokon_cast -n '__fish_seen_subcommand_from status' -l json -d 'As JSON'
 
 # rimokon screen [on] [--extend|--mirror] ...: options alone mean "on", so after one only

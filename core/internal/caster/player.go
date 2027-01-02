@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
+	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
@@ -31,6 +32,7 @@ type queuePlayer struct {
 	crash     func(what string, why any, stack []byte)
 	server    *Server
 	finder    *finder
+	house     *rooms.House // which has speakers play together
 	prep      *preparer
 	positions *Positions
 	library   Library
@@ -60,6 +62,7 @@ type queuePlayer struct {
 	unconfirmed *queuePlayer // second load after an uncertain stop
 	keepRelays  []string     // links of the other load during a handoff
 	saves       queueSaves
+	returning   int // how many times speakers' groups are being put back right now
 }
 
 // queueOn is how the TV has the video that's on. A video that's got ready starts it over (forget).
@@ -123,7 +126,7 @@ func NewPlayer(library Library) func(s *Service, stateDir string) player {
 		return newPlayer(&queuePlayer{
 			post: s.Post, log: s.log.line, crash: s.log.crash, positions: positions, library: library,
 			server: server,
-			finder: newFinder(server.port, s.log.line, server.Debug),
+			finder: newFinder(server.port, s.log.line, server.Debug), house: rooms.Open(roomsIn(stateDir), s.log.line),
 			prep: &preparer{library: library, positions: positions, runtime: s.dir, port: server.port, kind: kindOf, visit: visit, resolve: ResolveLink, sound: ResolveSound,
 				encoders: &Encoders{Log: func(line string) { s.log.line("INFO", line) }}},
 			queueFile: queueIn(stateDir), now: time.Now, nap: time.Sleep, blue: queueBluetooth{file: bluetoothNote(stateDir)},
@@ -179,8 +182,20 @@ func (p *queuePlayer) Status() status {
 		Set("mode", p.on.mode).Set("subtitles", p.on.subs).Set("resumed_from", p.on.resumed).
 		Set("via", p.tv.via).Set("queue", queue)}
 	cur.tell(st.State)
-	if p.tv.name != "" && cur.Src != "" { // which TV has it: a remote can be for another
+	switch s := p.tv.wants(); {
+	case s != nil:
+		st.Host, st.TV, st.speakers = "", "", s
+		if on := p.tv.onSpeakers(); on != nil {
+			st.rooms = on.taken()
+		}
+		if cur.Src != "" {
+			st.State.Set("speakers", anys(p.tv.rooms()))
+		}
+	case p.tv.name != "" && cur.Src != "": // which TV has it: a remote can be for another
 		st.State.Set("tv", p.tv.name)
+	}
+	if p.returning > 0 {
+		st.State.Set("regrouping", true)
 	}
 	if p.attempt != nil && p.attempt.video.live() {
 		st.State.Set("live", true)
@@ -207,6 +222,7 @@ func (p *queuePlayer) set(state, message string) {
 		p.heard.wentOn = time.Time{}
 	}
 	p.state, p.message, p.asked.paused, p.asked.waits = state, message, false, false
+	p.rests()
 }
 
 func (p *queuePlayer) place() string {
@@ -220,6 +236,7 @@ func (p *queuePlayer) place() string {
 // gets its other one.
 func (p *queuePlayer) fail(err error) {
 	p.letGo()
+	defer p.rests()
 	var named *Error
 	if errors.As(err, &named) {
 		p.state, p.message = "error", named.Message
@@ -272,6 +289,12 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	if cmd == "play" || cmd == "add" || resting(p.state) || p.tvGone() {
 		to = opts
 	}
+	if p.staysThere(cmd, opts) {
+		to = nil
+	}
+	if err := p.elsewhere(cmd, opts); err != nil {
+		return err
+	}
 	switch cmd {
 	case "sub-offset":
 		return p.adjustSubtitles(args)
@@ -294,6 +317,8 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 		switch {
 		case p.asked.waits:
 			p.start(p.index, false, to)
+		case p.state == "paused" && p.startsOver():
+			return p.seek("+0")
 		case p.state == "paused":
 			p.resumePaused()
 		case resting(p.state) && len(p.items) > 0:
@@ -392,6 +417,7 @@ func (p *queuePlayer) editQueue(cmd string, args []any) error {
 		if waited { // its file says so
 			p.saveQueue()
 		}
+		p.putsBack(true)
 	}
 	return nil
 }
@@ -488,7 +514,7 @@ const heldJump = "The TV" + noJump + " to "
 const lostPlace = "The file isn't the one that was stopped at "
 
 func saysHeldJump(message string) bool {
-	return strings.HasPrefix(message, heldJump) || strings.HasPrefix(message, lostPlace)
+	return strings.HasPrefix(message, heldJump) || strings.HasPrefix(message, "The speakers"+noJump) || strings.HasPrefix(message, lostPlace)
 }
 
 func (p *queuePlayer) seek(where string) error {
@@ -538,7 +564,7 @@ func (p *queuePlayer) seek(where string) error {
 		p.asked.pending, p.asked.jumps = p.pos.at, true
 	default: // where it is, until the TV has taken the jump
 		if !p.tv.screen.seek(to) { // it goes on as it was, and what the TV says is believed (#782)
-			return refusal("the TV" + noJump)
+			return refusal(p.tv.the() + noJump)
 		}
 		p.jumped(to)
 		p.pos.taken.onward = forward(where)
@@ -590,9 +616,10 @@ func (p *queuePlayer) End() {
 	case <-done:
 	case <-time.After(3 * time.Second):
 	}
-	if p.tv.screen != nil {
+	if p.tv.screen != nil && p.tv.speakers == nil {
 		p.tv.screen.close()
 	}
+	p.endSpeakers(3 * time.Second)
 	p.cleanUp()
 }
 

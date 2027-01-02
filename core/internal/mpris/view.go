@@ -18,6 +18,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Help is beam mpris --help.
@@ -177,6 +178,9 @@ func (c castState) active() bool  { return castActive[c.state()] }
 // here says whether what's cast is made on this computer now: its own sound, over Bluetooth.
 func (c castState) here() bool { return c.active() && c["mode"] == "bluetooth" }
 
+// speakers are those that play it, when no TV does.
+func (c castState) speakers() []any { on, _ := c["speakers"].([]any); return on }
+
 // view is what the player shows, and what it can do.
 type view struct {
 	source   string // "cast" or "tv"
@@ -203,6 +207,13 @@ func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bo
 		return nil // the keys are for the player that makes the sound
 	}
 	if cast.active() {
+		if on := cast.speakers(); len(on) > 0 {
+			var names []string
+			for _, name := range on {
+				names = append(names, text(name))
+			}
+			tv.name = textfmt.And(names)
+		}
 		state := cast.state()
 		var queue int
 		switch q := cast["queue"].(type) {

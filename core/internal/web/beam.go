@@ -21,6 +21,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
@@ -112,8 +113,8 @@ func (b *Beam) beam(timeout time.Duration, input string, args ...string) (ok boo
 	return b.run(b.argv(b.TV, args...), timeout, input)
 }
 
-// run is what argv printed, or the last line of why it failed. A command that takes too long is
-// ended, with the tool it runs.
+// run is what argv printed, or the last line of why it failed: of one that has to ask first, its question. A command
+// that takes too long is ended, with the tool it runs.
 func (b *Beam) run(argv []string, timeout time.Duration, input string) (ok bool, out string) {
 	return b.runWith(nil, argv, timeout, input)
 }
@@ -192,6 +193,8 @@ func (b *Beam) ended(env, argv []string, timeout time.Duration, input string, sa
 		return false, "can't run " + filepath.Base(argv[0]) + " (" + command.Why(err) + ")"
 	case r.Code == 0:
 		return true, py.Strip(py.Strip(r.Out) + "\n" + warnings(r.Err))
+	case r.Code == exitcode.Unanswered && r.Out != "":
+		return false, py.Strip(r.Out)
 	}
 	if lines := py.SplitLines(py.Strip(r.Err)); len(lines) > 0 {
 		return false, lines[len(lines)-1]

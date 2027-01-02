@@ -321,7 +321,7 @@ func TestFirewallWithoutUfw(t *testing.T) {
 	}{
 		{[]string{"firewall"}, 0, want, ""}, {[]string{"firewall", "remove"}, 0, want, ""},
 		{[]string{"-t", "desk", "firewall"}, 0, "desk is controlled over HDMI-CEC, with no network, so there's nothing to let through.\n", ""},
-		{[]string{"firewall", "open"}, 2, "", "rimokon: usage: rimokon firewall [remove]\n"},
+		{[]string{"firewall", "open"}, 2, "", "rimokon: usage: rimokon firewall [remove] [--speakers A,B|--all-speakers]\n"},
 		{[]string{"wait-tv", "-1"}, 2, "", "rimokon: usage: rimokon wait-tv [seconds]\n"},
 		{[]string{"wait-tv", "1.5"}, 2, "", "rimokon: usage: rimokon wait-tv [seconds]\n"}, // the contract tests' seal reads 1.5 as 1.0.0.5
 	} {

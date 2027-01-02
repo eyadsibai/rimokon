@@ -396,6 +396,8 @@ If you take out the speaker that leads the group, the one the others joined, Son
 
 The list also names speakers in the group that you haven't set up here. A speaker that's off or in another system can't join, and neither can half of a stereo pair: group its other half. In JSON, each of your speakers has `with`, whether it plays along, and `can_join`; `others` has the names of the rest.
 
+To play a song, an album or a link on several Sonos speakers, you don't have to group them yourself: [`rimokon cast --speakers`](#one-song-on-several-speakers) does that, and puts the old groups back afterwards.
+
 The Omarchy panel and the Linux and Mac apps have a **Group** button once you pick the speaker itself, if another one could play along with it. So does the phone remote in a home without a TV. It lists the others: press one to have it join or leave. The last button there, such as *Take den out of the group*, has the speaker you picked play on its own.
 
 Rimokon can't group Yamaha MusicCast speakers, or receivers on IP Control: the protocol documents it follows for them have no groups. Tested only with simulated speakers.
@@ -483,7 +485,7 @@ On an LG TV that has just woken, casting retries renderer discovery within a min
 - **A pause that comes too late:** if the video is already over when you pause it, in its last second say, the queue stops at the next video, paused, until you resume it. It waits for as long as that takes, also after `rimokon cast quit` or a restart of the computer: `rimokon cast resume` starts it on the TV it was on, `rimokon cast add` only adds to the queue, and `rimokon cast stop` ends the wait. If that TV isn't in the settings any more, `resume` says so and uses the default one. While it waits there's nothing to jump in, so the cast windows offer no jump then, and `rimokon cast status --json` says `"waiting": true`. That goes for a pause made with Rimokon. After one from the TV's own remote the queue goes on, because Rimokon can't tell that from a TV that says it's paused at the end of each video.
 - **A TV that's turned off between two videos:** the queue doesn't turn it on again. It stops at the next video, and `rimokon cast status` says `The TV was turned off`, or `Lost the TV` if the TV doesn't answer any more. `rimokon cast resume` turns the TV on and starts that video. Over Google Cast this needs a device that says whether its TV is on: with one that doesn't, or that always says it's off, the next video can turn the TV on again.
 - **Somebody else's video:** if another phone or computer starts a video on the TV while the queue's next one is being prepared, theirs plays on. The queue stops there, and `rimokon cast status` says `Something else was started on the TV`. A video you ask for (`rimokon cast FILE`, `next`) still replaces what's on. Over DLNA, Rimokon can only see what was sent to the TV's player, not what plays in one of the TV's own apps.
-- **For scripts:** `rimokon status --json` says what this computer casts, as `cast`: `title`, for a song `artist` too, which `tv` has it, `state` (`preparing`, `starting`, `playing` or `paused`), `position` and `duration` in seconds, and its place in the queue (`index`, from 0, of `count`). With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. It's `null` when nothing is cast, and asking starts nothing. `rimokon cast status --json` has the whole queue.
+- **For scripts:** `rimokon status --json` says what this computer casts, as `cast`: `title`, for a song `artist` too, which `tv` has it (`null` for one on speakers, which are in `speakers`), `state` (`preparing`, `starting`, `playing` or `paused`), `position` and `duration` in seconds, and its place in the queue (`index`, from 0, of `count`). With `"stop_only": true` it can't be paused, as [this computer's sound over Bluetooth](#this-computers-sound-over-bluetooth) can't. It's `null` when nothing is cast, and asking starts nothing. `rimokon cast status --json` has the whole queue.
 
 ### When a TV changes address
 
@@ -658,6 +660,8 @@ rimokon cast --audio desktop
 
 `--audio` plays the sound of a video link, a radio station, a video file or a library's video, without its picture. It works with `rimokon cast add`, `--to`, `--all` and `--stdin` too. [Web links](#casting-web-links) need yt-dlp, as always. On a Cast device, a YouTube link then plays through this computer, as its YouTube app would show the picture. All of it goes out as a stereo MP3 stream (WAV for an LG), except music files that the TV plays as they are.
 
+To hear it on Sonos speakers instead of a TV, see [One song on several speakers](#one-song-on-several-speakers).
+
 `desktop` is what your computer is playing, live. (For a file of that name, write `./desktop`.) The computer's own output goes on playing the sound as well, so turn your speakers down if you hear it twice. Everything the computer plays is sent, notifications too, until you run `rimokon cast stop`.
 
 - **On Linux** it needs PipeWire or PulseAudio, and an ffmpeg with PulseAudio input, which Linux distributions' own packages usually have. The ffmpeg in Rimokon's Nix package hasn't: install `ffmpeg` in your profile too, and Rimokon finds it.
@@ -776,6 +780,48 @@ A TV that starts late (one that had to be woken, or was slow to answer) joins wh
 The TVs aren't kept in step frame by frame: each buffers on its own, so expect a second or two between them. `rimokon cast resync` seeks every TV to where the *leader* is: the first TV in `--to`'s order (or the config's, for `--all`) that's playing. One in its own YouTube app leads only when no other TV can. A converted stream starts again from that point on every TV. `rimokon cast status --json` has a `group` list (each TV's `name`, `kind`, `state`, `message` and `position`) and the `leader`. A TV whose YouTube holds the video back also has `waits_for`: `waking` while the TV is turned on, and `account` while it may be asking who's watching.
 
 A broadcast has no queue: playing something on one TV ends it, and `rimokon cast next` and the like say so. Libraries (Jellyfin, Plex) and folders play on one TV. In the Cast window on Omarchy and the Mac, the TV buttons (or the *Play on* menu) above the search box pick several TVs, or *All TVs*; `rimokon web` has *On all TVs* for a pasted link, and its Send to TV page has *All TVs at once*. They offer a Roku once you paste a YouTube link, and say that the TVs aren't in step.
+
+### One song on several speakers
+
+Rimokon plays the sound of a file, a folder or a link on one Sonos speaker, or on several together. You need no TV for it.
+
+| Command | What it does |
+|---|---|
+| `rimokon cast --speakers kitchen,bath song.mp3` | Plays it in these two rooms together (a unique start of a name is enough) |
+| `rimokon cast --all-speakers ~/Music/album` | Plays the folder on every Sonos speaker that's set up and on |
+| `rimokon cast --speakers kitchen desktop` | Plays what this computer plays, live and some seconds behind ([what it needs](#cast-only-the-sound)) |
+| `rimokon cast add --speakers kitchen,bath song.mp3` | Puts it at the end of the queue that plays there |
+| `rimokon cast pause`, `resume`, `next`, `seek 1:30`, `stop` | Go to all of these speakers together |
+| `rimokon cast vol 20`, or `up` and `down` | Sets how loud each of them is. Without a number it says how loud they are |
+| `rimokon cast status` | Says what plays, and on which speakers |
+| `rimokon cast speakers kitchen,bath` | Says what a cast there would change, and changes nothing |
+
+Radio stations, the sound of a video and [web links](#casting-web-links) work too. It's always only the sound, so `--speakers` needs no `--audio`. A cast plays on speakers or on TVs, not on both at once.
+
+**It asks before it changes a group.** Sonos speakers that play the same are a group. Rimokon makes the rooms that you name one group for as long as the cast lasts. If that takes a room out of another group, or if something else plays in one of these rooms, it says so first:
+
+```text
+$ rimokon cast --speakers kitchen,bath song.mp3
+kitchen and bath play together until this is over.
+bath leaves office, which goes on without it.
+Go on? [y/N]
+```
+
+A room that you didn't name never plays your song, and what it plays goes on. Each speaker keeps its own volume, so turn a loud one down first.
+
+**The old groups come back** after the last song, after `rimokon cast stop`, and when a song can't start. What a room played before doesn't start again by itself. If somebody has changed one of these groups since, in the Sonos app for example, it stays as it is now. If somebody plays something else on these speakers, your cast ends, theirs goes on, and the speakers stay together. `rimokon cast status` says so each time.
+
+If Rimokon or the computer stops in the middle, `rimokon cast status` says which groups are still changed. `rimokon cast stop` puts them back, and so does any other cast.
+
+**In a script** nobody is there to answer. The command then says what it would change, does nothing, and ends with [exit code 3](#in-scripts). `--yes` says yes to everything. With `--json`, the question comes as JSON: `rooms`, `groups` (whether a new group is made), `leaves`, `stops` and a `key`. Give the command again with `--yes=KEY` to say yes to just that. If something else would change by then, it asks again. `rimokon cast speakers kitchen,bath --json` prints the same JSON and never plays anything. `resume`, `toggle`, `next`, `prev`, `jump` and `restart` may ask too, when they start a queue again after its groups have gone back. They don't ask twice about the same change.
+
+MP3, AAC in M4A, FLAC, Ogg Vorbis and WMA go to the speakers as they are, in stereo and up to 48 kHz. Everything else is converted to MP3 with FFmpeg on the way.
+
+**Let the speakers in.** They fetch the sound from this computer. If its firewall (ufw) is on, run `rimokon firewall --speakers kitchen,bath` once, or `--all-speakers`. It shows each command before it asks for your password. `rimokon firewall remove --speakers kitchen,bath` takes the rules away.
+
+In the [Cast window](omarchy-and-mac.md) on Linux, pick the speakers above the search box. On a Mac, pick them in the **Play on** menu of its Cast window. On the [phone remote](#from-your-phone), paste a link and tap **On speakers**. All three show the question and wait for your answer.
+
+It has been tried with simulated Sonos speakers only. HEOS and MusicCast speakers can't do this yet.
 
 ### App buttons: your favourites
 
@@ -1294,7 +1340,7 @@ The [media keys](#media-keys) do it, so `rimokon mpris` has to run on that compu
 - **If the TV doesn't take the Play** at the end, Rimokon doesn't try again. [The log](#the-log) says so.
 - **Left alone** are a [presentation](#present-photos-a-pdf-or-slides), and this computer's own sound or screen on the TV. If the computer slept during the call, the TV stays paused.
 
-What Rimokon casts pauses on any TV. What the TV's own apps play pauses where the TV says whether they do:
+What Rimokon casts pauses on any TV, and on [Sonos speakers](#one-song-on-several-speakers). What the TV's own apps play pauses where the TV says whether they do:
 
 | TV | Its own apps |
 |---|---|
@@ -1614,11 +1660,11 @@ This deletes them from this computer. The servers that came with them go too, an
 
 With YouTube open, tap **Search YouTube** in the playback row to focus the search box. On an LG or a Roku that shows one of its inputs, tap **Inputs** and pick another by the name the TV gives it. Rimokon asks for the list when you open it. A change of TV or app closes the picker. If the TV can't identify the app or input, the usual playback keys stay in place.
 
-When you have only a speaker, the phone shows the level and mute controls the speaker reports. With a Sonos, you can also play or pause. **Group** shows who [plays along with it](#speakers-that-play-together), when you've set up another speaker that could. A speaker linked to a TV keeps the volume controls while playback stays on the TV.
+When you have only a speaker, the phone shows the level and mute controls the speaker reports. With a Sonos, you can also play or pause. **Group** shows who [plays along with it](#speakers-that-play-together), when you've set up another speaker that could. Paste a link to hear its sound there. With more than one Sonos speaker set up, [you choose which ones](#one-song-on-several-speakers). A speaker linked to a TV keeps the volume controls while playback stays on the TV.
 
 While YouTube plays on an LG, a card under the keys says the video's title, its channel and where it is. Two buttons in it go ten seconds back and forward. The page opens one connection to the TV for that, the one your key presses use, and YouTube shows a notice of it on the TV. An Android TV says what plays, in any app, once [network debugging](#android-tv-network-debugging-adb) is on. A Fire TV does too.
 
-A cast has its own card there, with ten seconds back and forward beside its bar. With more than one video in the queue, the last button opens the list: tap a video to play it. If a video couldn't play, the card says why, with a button to try again, and stays until the next cast starts. In a broadcast it names the TV. The cards, the sleep timer and **Move to…** come and go below the arrows, the volume and the playback keys, which stay where your thumb expects them.
+A cast has its own card there, with ten seconds back and forward beside its bar. With more than one video in the queue, the last button opens the list: tap a video to play it. If a video couldn't play, the card says why, with a button to try again, and stays until the next cast starts. In a broadcast it names the TV. For a cast on speakers it names them, and has buttons to make all of them quieter or louder. The cards, the sleep timer and **Move to…** come and go below the arrows, the volume and the playback keys, which stay where your thumb expects them.
 
 - Only the link opens it: it carries a key, kept in `~/.local/state/rimokon/web-token`. `rimokon web --new-token` makes a new one and signs every phone out, even while `rimokon web` is already running in another terminal: the running server takes the new key on the next request, and the command prints the new link. Open it and add the page to the home screen again.
 - It listens on this machine's address on your network, port 8770 (`--port` to change it, `--host` for another address; with `--host 0.0.0.0` it listens on every network and the link uses this machine's address on yours). If ufw is on, allow your network, e.g. `sudo ufw allow from <subnet> to any port 8770 proto tcp` with your actual network subnet. On a Mac, allow `rimokon`'s incoming connections when macOS asks.
@@ -1800,7 +1846,7 @@ claude mcp add rimokon -- rimokon mcp
 | Checking | `rimokon version` identifies the installed build. `rimokon doctor` checks the whole setup (tools, config, pairing, each TV and speaker, casting and the firewall, the wireless screen) and says what to fix; it changes nothing |
 | The remote | `rimokon on`, `off`, `vol`, `input`, `app`, `close`, `key`, `notify`, `alert`, `play`, `pause`, `stop`, `ff`, `rew`, `type` (and on LG `gridtype`, for Plex's, Prime Video's and Shahid's own letter grid), `open <url>` (the TV's browser), `pair`, `rimokon youtube`, and `rimokon remote`, a full remote in the terminal (with a mouse pointer on LG). `rimokon tv --help` lists what your TV can do. Over HDMI-CEC (Linux): power, volume, keys and `rimokon input`, which switches the TV to this computer |
 | App buttons | `rimokon apps` lists your favourite apps (`apps` in config.toml) and which of them the current TV can open ([more](#app-buttons-your-favourites)); `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging) |
-| Casting | `rimokon cast` plays files, folders and links with subtitles, in a queue that resumes, over DLNA or Google Cast; `rimokon cast pause`, `resume`, `next`, `prev`, `seek`, `status`, `stop` and `quit` control it (to cast a file with one of those names, write `./next`). `--to living,bedroom` or `--all` plays one video on several TVs at once ([more](#one-video-on-several-tvs)) |
+| Casting | `rimokon cast` plays files, folders and links with subtitles, in a queue that resumes, over DLNA or Google Cast; `rimokon cast pause`, `resume`, `next`, `prev`, `seek`, `status`, `stop` and `quit` control it (to cast a file with one of those names, write `./next`). `--to living,bedroom` or `--all` plays one video on several TVs at once ([more](#one-video-on-several-tvs)). `--speakers kitchen,bath` plays the sound on several Sonos speakers ([more](#one-song-on-several-speakers)) |
 | Media servers | `rimokon library add jellyfin URL` or `rimokon library add plex URL` once, then `rimokon library search arrival`, `rimokon library recent` and `rimokon cast --library ID` ([more](#from-jellyfin-or-plex)) |
 | Plex | `rimokon plex login` signs in with a code, `rimokon plex continue` lists what you were watching, and `rimokon plex resume bedroom 1` goes on with it on a TV. `rimokon plex bind`, `unbind` and `titles` are for the Plex app on a TV ([more](#your-plex-account)) |
 | Sleep timer | `rimokon tv off --in 45m` turns the TV off later (`90s`, `45m`, `1h30m`, or a number of minutes), even after the terminal closes; `rimokon tv off --cancel` stops it ([more](#a-sleep-timer)) |
@@ -1904,6 +1950,12 @@ rimokon cast --library <id>... play from a Jellyfin or Plex library (ids from ri
 rimokon cast <file|url> --to A,B | --all
                                one video on several TVs at once, or on every TV, of any make;
                                pause, seek, stop then go to all of them, and resync lines them up
+rimokon cast --speakers A,B <file|dir|url>...
+                               only the sound, on several Sonos speakers at once
+                               (--all-speakers: on all of them)
+rimokon cast vol [0-100|up|down]
+                               how loud the speakers of a cast are
+rimokon cast speakers A,B      what a cast there would change in their groups, without changing it
 rimokon seek <secs|M:SS|H:MM:SS>
                                jump to a point in what's being cast
 rimokon videos                 recent videos to cast, as JSON (for the bar widget)
@@ -1933,6 +1985,8 @@ rimokon devmode install moonlight
 rimokon wait-tv [secs]         wait until the TV answers (default 40s)
 rimokon firewall [remove]      let the TV reach this machine for casting (asks for sudo)
                                and for the wireless screen, once it has been used
+rimokon firewall --speakers A,B [remove]
+                               let speakers fetch what's cast to them (--all-speakers: all of them)
 rimokon <scene>                run ~/.config/rimokon/scenes/<scene> (one rimokon command per line)
 rimokon scenes                 list scenes
 rimokon mpris                  on Linux, show TV playback and casting as a media player (MPRIS), so
@@ -1983,7 +2037,7 @@ Each command ends with an exit code that says what became of it:
 | 0 | It's done |
 | 1 | It was tried, and it failed: the TV is off or refuses, a server doesn't answer, a file isn't there |
 | 2 | The command itself is the mistake (a wrong word, option, number or name), or that kind of TV or speaker can't do it at all. Trying again doesn't help |
-| 3 | Only from `rimokon notify`, `rimokon alert` and `rimokon message`: the TV is off, so nobody saw the message |
+| 3 | From `rimokon notify`, `rimokon alert` and `rimokon message`: the TV is off, so nobody saw the message. From `rimokon cast` for speakers: [their groups would change](#one-song-on-several-speakers), and nobody is there to say yes |
 | 4 or 5 | Only from a command with `--window`, and `rimokon palette`: there's no window to open, as Quickshell isn't installed (4) or this install has no windows (5) |
 | 130 | You stopped it with Ctrl+C. Another signal gives 128 plus its number, as in a shell |
 

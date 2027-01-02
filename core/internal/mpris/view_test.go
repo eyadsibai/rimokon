@@ -105,6 +105,13 @@ func TestDecide_TheCastWinsOverTheTV(t *testing.T) {
 	}
 }
 
+// What plays on speakers is theirs, and not the TV's.
+func TestDecide_ACastOnSpeakers(t *testing.T) {
+	if v := decide(casting("playing", "speakers", []any{"kitchen", "bath"}), tvNetflix, true, "", false); v.artist != "kitchen and bath" || v.source != "cast" {
+		t.Errorf("%+v", v)
+	}
+}
+
 // A song is by its artist. Who made anything else isn't known, so there it's the TV.
 func TestDecide_ASong(t *testing.T) {
 	said := func(changes ...any) (by, album any) {

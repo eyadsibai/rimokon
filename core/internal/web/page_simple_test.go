@@ -265,7 +265,7 @@ const mock = () => ({ children: [], dataset: {}, style: {}, textContent: "", hid
 const elements = {}, $ = (id) => elements[id] ??= mock();
 const document = { createElement: mock, createElementNS: mock, querySelector: () => null, documentElement: {} };
 const location = { pathname: "/simple" }, history = { replaceState() {} }, localStorage = {}, navigator = { language: "ar" };
-const demo = false, showAbilities = () => {}, syncTextButtons = () => {}, showWait = () => {}, act = () => {}, toast = () => {};
+const demo = false, showAbilities = () => {}, showSpeakers = () => {}, syncTextButtons = () => {}, showWait = () => {}, act = () => {}, toast = () => {};
 let state = null, canType, canTvSearch, active, busy;
 `
 	const exercise = `
@@ -292,6 +292,7 @@ show("dlna, a cast on another TV", { tv: dlna, cast: { state: "playing", tv: "de
 const sound = { state: "playing", stop_only: true, bluetooth: { name: "JBL Go 3" } };
 show("dlna, this computer's sound on a speaker", { tv: dlna, cast: sound });
 show("dlna, this computer's sound over Bluetooth", { tv: dlna, cast: { ...sound, tv: "box" } });
+show("dlna, a cast on speakers", { tv: dlna, cast: { state: "playing", speakers: ["kitchen"] } });
 show("chromecast, casting", { tv: google, cast: { state: "paused", tv: "box" } });
 show("lg, off", { tv: box({ ...kinds[0].tv, on: false, volume: null }) });
 show("chromecast, away", { tv: box({ ...google, on: false, reachable: false, volume: null }) });
@@ -328,7 +329,7 @@ console.log(JSON.stringify(out));
 		// For casting only: nothing turns them off, and they have no arrows. One plays and pauses whatever is on it, the other a cast from here
 		"chromecast": volume + " play pause", "dlna": volume, "invented": volume,
 		"dlna, its cast is playing": volume + " cast pause", "dlna, its cast is paused": volume + " cast resume", "dlna, its cast is loading": volume,
-		"dlna, a cast on another TV": volume, "chromecast, casting": volume + " play pause",
+		"dlna, a cast on another TV": volume, "dlna, a cast on speakers": volume, "chromecast, casting": volume + " play pause",
 		// The caster only lets it be stopped
 		"dlna, this computer's sound on a speaker": volume, "dlna, this computer's sound over Bluetooth": volume,
 		"lg, off": "power " + volume + " arrows", "chromecast, away": volume + " play pause",
@@ -371,7 +372,7 @@ const elements = {}, $ = (id) => elements[id] ??= mock();
 const document = { ...mock(), createElement: mock, createElementNS: mock, querySelector: () => null, documentElement: {} };
 const location = { pathname: "/simple" }, history = { replaceState() {} }, localStorage = {}, navigator = { language: "en" }, scrollTo = () => {};
 let sent = [];
-const demo = false, showAbilities = () => {}, syncTextButtons = () => {}, showWait = () => {}, toast = () => {}, poll = () => {};
+const demo = false, showAbilities = () => {}, showSpeakers = () => {}, syncTextButtons = () => {}, showWait = () => {}, toast = () => {}, poll = () => {};
 const act = (...a) => sent.push(a), inTurn = async (queue, ...a) => { sent.push(a); };
 let state = null, canType, canTvSearch, active, busy;
 `

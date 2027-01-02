@@ -8,13 +8,12 @@
 _rimokon_cmds="version demo setup tvs speakers use link forget discover adapters status doctor
   explain logs on off tv schedule youtube apps show shows app close input key notify alert open
   type gridtype voice play pause stop ff rew shot peek present test-screen pair sonos sound-mode
-  picture-mode speaker vol mute unmute remote pipe message cast move seek videos gui library plex
-  screen headless devmode wait-tv firewall activity scenes mqtt mpris palette menu omarchy web
-  agents mcp help volume log settings"
-_rimokon_library_cmds="add discover browse list remove search recent continue"
-_rimokon_plex_cmds="login servers use continue resume bind unbind titles logout"
+  picture-mode speaker vol mute unmute remote pipe message cast move seek videos gui library screen
+  headless devmode wait-tv firewall activity scenes mqtt mpris palette menu omarchy web agents mcp
+  help volume log settings"
+_rimokon_library_cmds="add discover browse list remove search recent"
 _rimokon_cast_cmds="play add pause resume toggle seek sub-offset recent history next prev jump
-  restart remove move clear stop resync status quit"
+  restart remove move clear stop vol speakers resync status quit"
 _rimokon_screen_cmds="on extend mirror off toggle audio headless status setup pair"
 _rimokon_lgtv_cmds="status on off screen vol mute unmute play pause stop ff rew input apps app
   close foreground open youtube ytsearch notify alert shot peek key type gridtype remote pipe cast
@@ -24,8 +23,6 @@ _rimokon_samsungtv_cmds="status on off vol mute unmute play pause stop ff rew in
 _rimokon_androidtv_cmds="pair status on off vol mute unmute play pause stop ff rew next prev input
   apps app foreground open youtube ytsearch key type voice remote pipe cast host adb shot peek
   playing seek close moonlight"
-_rimokon_firetv_cmds="pair status host on off vol mute unmute play pause stop ff rew next prev
-  playing seek apps app close foreground youtube ytsearch key type shot peek remote pipe"
 _rimokon_rokutv_cmds="find status host on off vol mute unmute play pause ff rew input apps app
   youtube key type remote pipe"
 _rimokon_cectv_cmds="status on off input vol mute unmute play pause stop ff rew next prev key
@@ -42,8 +39,6 @@ _rimokon_samsungtv_keys="UP DOWN LEFT RIGHT ENTER RETURN HOME EXIT MENU INFO SOU
 _rimokon_androidtv_keys="UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE INPUT POWER
   VOLUMEUP VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN
   RED GREEN YELLOW BLUE"
-_rimokon_firetv_keys="UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO SEARCH SETTINGS GUIDE POWER VOLUMEUP
-  VOLUMEDOWN MUTE PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN RED GREEN YELLOW BLUE"
 _rimokon_cectv_keys="UP DOWN LEFT RIGHT ENTER BACK HOME MENU INFO INPUT POWER VOLUMEUP VOLUMEDOWN MUTE
   PLAY PAUSE PLAYPAUSE STOP FF REW NEXT PREV CHANNELUP CHANNELDOWN GUIDE RED GREEN YELLOW BLUE"
 _rimokon_screen_opts="--extend --mirror --audio --no-audio --mode --pos --scale"
@@ -64,8 +59,8 @@ _rimokon_scenes() {
 }
 
 # The command for the TV `rimokon tv` talks to (by name, prefix or kind; or the current one),
-# given the -t value: lgtv, samsungtv, cectv, androidtv or firetv (an LG, Samsung, HDMI-CEC,
-# Android or Fire TV: rimokon tv), or tv_dlna / tv_chromecast for a TV set up for casting only
+# given the -t value: lgtv, samsungtv, cectv or androidtv (an LG, Samsung, HDMI-CEC
+# or Android TV: rimokon tv), or tv_dlna / tv_chromecast for a TV set up for casting only
 _rimokon_tv_tool() {
   local kind
   kind=$(command rimokon ${1:+-t "$1"} --complete tvs 2>/dev/null </dev/null | awk '$1 == "*" { print $3; exit }')   # the one marked
@@ -73,7 +68,6 @@ _rimokon_tv_tool() {
     lg|'') echo lgtv ;;
     samsung) echo samsungtv ;;
     androidtv) echo androidtv ;;
-    firetv) echo firetv ;;
     roku) echo rokutv ;;
     dlna) echo tv_dlna ;;
     chromecast) echo tv_chromecast ;;
@@ -108,7 +102,7 @@ _rimokon_tool() {
   fi
   sub=${COMP_WORDS[i]}
   case $tool in
-    lgtv|samsungtv|androidtv|firetv|cectv|rokutv)
+    lgtv|samsungtv|androidtv|cectv|rokutv)
       case $sub in
         key) var="_rimokon_${tool}_keys"; _rimokon_reply "${!var}" ;;
         vol) ((n == 1)) && _rimokon_reply "up down" ;;
@@ -122,7 +116,7 @@ _rimokon_tool() {
         ytsearch) [[ $tool != cectv && $_rimokon_cur == -* ]] && ((n <= 2)) &&
                     if [[ $tool == lgtv ]]; then _rimokon_reply "--stdin --on-tv"; else _rimokon_reply "--stdin"; fi ;;
         adb) [[ $tool == androidtv ]] && ((n == 1)) && _rimokon_reply "status setup pair connect off" ;;
-        apps|playing) [[ $tool == androidtv || $tool == firetv || $tool == rokutv && $sub == apps ]] && _rimokon_reply "--json" ;;
+        apps|playing) [[ $tool == androidtv || $tool == rokutv && $sub == apps ]] && _rimokon_reply "--json" ;;
         gridtype) ((n == 1)) && _rimokon_reply "--replace" ;;
         devmode) if ((n == 1)); then _rimokon_reply "renew status fetch set gui install"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == install ]]; then _rimokon_reply "moonlight"; fi ;;
       esac ;;
@@ -130,8 +124,11 @@ _rimokon_tool() {
       case $sub in
         play|add)
           if [[ ${COMP_WORDS[COMP_CWORD-1]} == --to ]]; then _rimokon_reply "$(_rimokon_tvs)"  # a name; commas between more
-          elif [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
+          elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --speakers ]]; then _rimokon_reply "$(_rimokon_speakers)"
+          elif [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers"
           fi ;;
+        vol) ((n == 1)) && _rimokon_reply "up down" ;;
+        speakers) if [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--all-speakers --json"; elif ((n == 1)); then _rimokon_reply "$(_rimokon_speakers)"; fi ;;
         status) _rimokon_reply "--json" ;;
         history) _rimokon_reply "--clear" ;;
       esac ;;
@@ -234,7 +231,10 @@ _rimokon() {
     headless) _rimokon_tool screen "$i" ;; # rimokon headless ... is rimokon screen headless ...
     devmode) if ((n == 1)); then _rimokon_reply "renew status fetch set gui install"; elif ((n == 2)) && [[ ${COMP_WORDS[COMP_CWORD-1]} == install ]]; then _rimokon_reply "moonlight"; fi ;;
     setup) _rimokon_reply "--yes" ;;
-    firewall) ((n == 1)) && _rimokon_reply "remove" ;;
+    firewall)
+      if [[ ${COMP_WORDS[COMP_CWORD-1]} == --speakers ]]; then _rimokon_reply "$(_rimokon_speakers)"
+      elif [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--speakers --all-speakers"
+      elif ((n == 1)) || [[ ${COMP_WORDS[i+1]} == --* ]]; then _rimokon_reply "remove"; fi ;;
     menu) ((n == 1)) && _rimokon_reply "install remove" ;;
     omarchy)
       if ((n == 1)); then _rimokon_reply "install status remove"
@@ -263,7 +263,7 @@ _rimokon() {
         _rimokon_reply "--toggle --check"
       elif ((n == 1)); then
         if [[ $_rimokon_cur == -* ]]; then
-          _rimokon_reply "--plan --transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all --window"
+          _rimokon_reply "--plan --transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers --window"
         else
           _rimokon_reply "$_rimokon_cast_cmds"
           local f
@@ -274,11 +274,13 @@ _rimokon() {
         _rimokon_tool cast $((i + 1))
       elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --to ]]; then
         _rimokon_reply "$(_rimokon_tvs)"
+      elif [[ ${COMP_WORDS[COMP_CWORD-1]} == --speakers ]]; then
+        _rimokon_reply "$(_rimokon_speakers)"
       elif [[ $_rimokon_cur == -* ]]; then
         if [[ ${COMP_WORDS[i+1]} == --plan ]]; then
-          _rimokon_reply "--json --transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
+          _rimokon_reply "--json --transcode --no-subs --audio --from-start --folder --library --stdin --to --all"
         else
-          _rimokon_reply "--transcode --no-subs --audio --bluetooth --from-start --at --folder --library --stdin --to --all"
+          _rimokon_reply "--transcode --no-subs --audio --from-start --folder --library --stdin --to --all --speakers --all-speakers"
         fi
       fi ;;
     settings)
@@ -309,17 +311,8 @@ _rimokon() {
                  fi ;;
           list:*) _rimokon_reply "--json" ;;
           search:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit --stdin" ;;
-          recent:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit --begun-first" ;;
-          continue:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit" ;;
+          recent:*) [[ $_rimokon_cur == -* ]] && _rimokon_reply "--json --library --limit" ;;
         esac
-      fi
-      compopt +o default +o bashdefault 2>/dev/null ;;
-    plex)
-      if ((n == 1)); then _rimokon_reply "$_rimokon_plex_cmds"
-      elif [[ ${COMP_WORDS[i+1]} == servers || ${COMP_WORDS[i+1]} == continue ]]; then _rimokon_reply "--json"
-      elif [[ ${COMP_WORDS[i+1]} =~ ^(resume|bind|unbind|titles)$ ]] && ((n == 2)); then _rimokon_reply "$(_rimokon_tvs)"
-      elif [[ ${COMP_WORDS[i+1]} == titles ]] && ((n == 3)); then _rimokon_reply "on off"
-      elif [[ ${COMP_WORDS[i+1]} == use ]] && ((n > 2)) && [[ $_rimokon_cur == -* ]]; then _rimokon_reply "--name"
       fi
       compopt +o default +o bashdefault 2>/dev/null ;;
     screen) _rimokon_tool screen $((i + 1)) ;;
