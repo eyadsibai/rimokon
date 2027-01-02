@@ -17,6 +17,15 @@ var commands = []string{"apps", "cast", "library", "log", "move", "mute", "palet
 // Allowed says whether the windows may have rimokon run this command.
 func Allowed(command string) bool { return slices.Contains(commands, command) }
 
+// variables are how those end that the windows set for a command: whether the TV may ask to be paired, and how long ago
+// the button was pressed.
+var variables = []string{"_NO_PAIRING", "_PRESS"}
+
+// MaySet says whether the windows may set this variable for a command.
+func MaySet(name string) bool {
+	return slices.ContainsFunc(variables, func(end string) bool { return strings.HasSuffix(name, end) })
+}
+
 // desktopCommands are the questions the windows ask the desktop itself, by how their command line starts.
 var desktopCommands = [][]string{
 	{"zenity", "--file-selection"}, // GTK's file chooser
@@ -37,7 +46,7 @@ func (b *bridge) command(argv []string, extra map[string]string) (*exec.Cmd, err
 	cmd.Args[0] = argv[0]
 	cmd.Env = slices.Clone(b.env)
 	for _, name := range slices.Sorted(maps.Keys(extra)) {
-		if !strings.HasSuffix(name, "_NO_PAIRING") { // the one thing that they set: whether the TV may ask to be paired
+		if !MaySet(name) {
 			return nil, fmt.Errorf("the windows may not set %s", name)
 		}
 		cmd.Env = append(cmd.Env, name+"="+extra[name])

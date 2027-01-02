@@ -256,10 +256,12 @@ func TestWhatCantBeStarted(t *testing.T) {
 			t.Errorf("%s: warned %q", tc.name, why)
 		}
 	}
-	w.say(message{Say: "run", ID: 10, Argv: []string{"rimokon", "cast", "env", "RIMOKON_NO_PAIRING"}, Env: map[string]string{"RIMOKON_NO_PAIRING": "1"}})
-	w.expect("started", 10)
-	if out, _, _ := w.all(10); out != "1" {
-		t.Errorf("its own variable: %q", out)
+	for _, name := range []string{"RIMOKON_NO_PAIRING", "RIMOKON_PRESS"} {
+		w.say(message{Say: "run", ID: 10, Argv: []string{"rimokon", "cast", "env", name}, Env: map[string]string{name: "1"}})
+		w.expect("started", 10)
+		if out, _, _ := w.all(10); out != "1" {
+			t.Errorf("its own variable %s: %q", name, out)
+		}
 	}
 	// A number is one program's until that has ended
 	w.run(11, "rimokon", "cast", "deaf")
