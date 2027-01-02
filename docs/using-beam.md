@@ -1030,7 +1030,7 @@ Some Android TVs and Google TVs take what you say to this computer, the way they
 - **On Linux you can talk right away.** What you say while the TV gets ready isn't lost. On a Mac the microphone takes a moment to start, so wait until Rimokon says that the TV is listening.
 - **You have half a minute each time.** Then Rimokon ends it.
 - **Close the remote when you like.** The TV still hears your last word. The terminal's remote takes about two seconds to end then, and Ctrl-C ends it at once.
-- **The sound goes to your TV and nowhere else.** It's encrypted on the way, as your key presses are. Rimokon never saves it and never logs it. What the TV does with it is up to the TV, as with its own remote: it may send it to Google, for example.
+- **The sound goes to your TV and nowhere else.** It's encrypted on the way, as your key presses are. Rimokon never saves it and never logs it. What the TV does with it is up to the TV, as with its own remote: it may send it to Google, for example. On a Mac, once you have allowed Rimokon Sound to use the microphone, another program that you run there could have it record too. macOS shows its microphone sign then as well.
 
 The phone remote, AI apps (`rimokon mcp`) and schedules have no command that turns the microphone on, and a scene can't have one.
 
