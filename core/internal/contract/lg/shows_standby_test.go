@@ -94,3 +94,25 @@ func TestShowOnATVThatCantBeTurnedOn(t *testing.T) {
 		})
 	}
 }
+
+// A TV that was off can answer in standby before it's on. It's being turned on all the while, which is said once.
+func TestTurningTheTVOnIsSaidOnce(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		says string
+	}{
+		{[]string{"show", "first"}, "Asked Netflix to open it.\n"},
+		{[]string{"youtube", "search", "--on-tv", "rain"}, "the results are on the TV: pick one with the arrows\n"},
+	} {
+		t.Run(c.args[0], func(t *testing.T) {
+			h := newTV(t)
+			h.withMAC()
+			h.appendConfig(twoFilms)
+			h.sim.Set(to{"power": "off"})
+			p := h.with(noWOL).start(c.args...)
+			h.Until("word of the TV", func() bool { return p.Out() != "" || p.Ended() })
+			h.sim.Set(to{"quick_start": true, "power": "Active Standby", "wakes_after": 2})
+			p.Wait().Want(0, waking+c.says, "")
+		})
+	}
+}
