@@ -556,7 +556,7 @@ func TestSettingsMoveWhileOthersWrite(t *testing.T) {
 		running = append(running, p)
 	}
 	for _, p := range running {
-		if r := p.Wait(); r.Code != 0 && (r.Code != 2 || !strings.HasSuffix(r.Err, ": rimokon settings move\n") || r.Out != "") {
+		if r := p.Wait(); r.Code != 0 && (r.Code != 2 || !strings.Contains(r.Err, ": rimokon settings move") || r.Out != "") { // (or learned is there, its names not done yet)
 			t.Errorf("%+v", r)
 		}
 	}
