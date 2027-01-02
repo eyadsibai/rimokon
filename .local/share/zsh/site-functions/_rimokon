@@ -400,14 +400,14 @@ _rimokon_tool() {
 _rimokon_main() {
   local -a cmds
 
-  # rimokon [-t|--tv TV] [-s|--speaker|--sonos SPEAKER] <command> ...; the last -t counts, as in rimokon
+  # rimokon [-t|--tv TV] [-s|--speaker SPEAKER] <command> ...; the last -t counts, as in rimokon
   local i=2 tv=
   while (( i < CURRENT )); do
     case $words[i] in
       -t|--tv) tv=$words[i+1]; (( i += 2 )) ;;
       --tv=*) tv=${words[i]#*=}; (( i++ )) ;;
-      -s|--speaker|--sonos) (( i += 2 )) ;;
-      --speaker=*|--sonos=*) (( i++ )) ;;
+      -s|--speaker) (( i += 2 )) ;;
+      --speaker=*) (( i++ )) ;;
       -*) (( i++ )) ;;
       *) break ;;
     esac
@@ -415,18 +415,18 @@ _rimokon_main() {
   if (( i >= CURRENT )); then # rimokon's own -t/-s come before the subcommand; after it they're the tool's
     case $PREFIX in # --tv=NAME, --speaker=NAME: complete the part after the =
       --tv=*) compset -P '*='; compadd -- ${(f)"$(_rimokon_tvs)"}; return ;;
-      --speaker=*|--sonos=*) compset -P '*='; compadd -- ${(f)"$(_rimokon_speakers)"}; return ;;
+      --speaker=*) compset -P '*='; compadd -- ${(f)"$(_rimokon_speakers)"}; return ;;
     esac
     case $words[CURRENT-1] in
       -t|--tv) (( CURRENT - 1 >= 2 )) && { compadd -- ${(f)"$(_rimokon_tvs)"}; return; } ;;
-      -s|--speaker|--sonos) (( CURRENT - 1 >= 2 )) && { compadd -- ${(f)"$(_rimokon_speakers)"}; return; } ;;
+      -s|--speaker) (( CURRENT - 1 >= 2 )) && { compadd -- ${(f)"$(_rimokon_speakers)"}; return; } ;;
     esac
   fi
   if (( i >= CURRENT )); then
     if [[ $PREFIX == -* ]]; then
       local -a opts
       opts=('-t:the TV for this command' '--tv:the TV for this command' '-s:the speaker for this command'
-        '--speaker:the speaker for this command' '--sonos:the speaker for this command (older name)' '--help:help' '--version:installed Rimokon version')
+        '--speaker:the speaker for this command' '--help:help' '--version:installed Rimokon version')
       _describe -t options option opts
     else
       local -a scenes

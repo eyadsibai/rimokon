@@ -14,7 +14,6 @@ func sandbox(t *testing.T) string {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(dir, "config"))
 	t.Setenv("XDG_STATE_HOME", filepath.Join(dir, "state"))
 	t.Setenv("BEAM_TV", "")
-	t.Setenv("BEAM_SONOS", "")
 	return dir
 }
 

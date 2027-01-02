@@ -293,7 +293,7 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	if err != nil {
 		return err
 	}
-	want := cmp.Or(b.wantSp, s.Value("BEAM_SPEAKER"), s.Value("BEAM_SONOS"))
+	want := cmp.Or(b.wantSp, s.Value("BEAM_SPEAKER"))
 	if _, err := config.ResolveSpeaker(want, tv, s, false); err != nil {
 		return err
 	}

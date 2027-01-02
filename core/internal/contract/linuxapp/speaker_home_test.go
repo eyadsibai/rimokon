@@ -348,7 +348,7 @@ func TestWindowRequestForASpeaker(t *testing.T) {
 	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.250.250.250'\n[speaker.den]\nkind = 'sonos'\nhost = '127.250.250.251'\n")
 	h.Stub("qs", `[ "$6" = request ] || exit 0
 printf '%s\n' "$7" | sed 's/"id":"[0-9a-f]*",//' > "$HOME/asked"
-printf '%s|%s|%s|%s\n' "${BEAM_TV:-}" "${BEAM_WINDOW_SPEAKER:-}" "${BEAM_SPEAKER:-}" "${BEAM_SONOS:-}" > "$HOME/told"
+printf '%s|%s|%s\n' "${BEAM_TV:-}" "${BEAM_WINDOW_SPEAKER:-}" "${BEAM_SPEAKER:-}" > "$HOME/told"
 printf "$(cat "$HOME/answer")" "$(printf '%s' "$7" | sed -n 's/.*"id":"\([0-9a-f]*\)".*/\1/p')"`)
 	const device = `"toggle":false,"device":{"type":"speaker","name":"den","kind":"sonos"}}`
 	for _, tc := range []struct {
@@ -358,15 +358,15 @@ printf "$(cat "$HOME/answer")" "$(printf '%s' "$7" | sed -n 's/.*"id":"\([0-9a-f
 		stdout, stderr string
 		asked, told    string
 	}{
-		{"on it", `{"id":"%s","result":"raised","tv":"den","speaker":"den"}`, []string{"-s", "den"}, 0, "the remote is controlling den\n", "", device, "den|den||"},
+		{"on it", `{"id":"%s","result":"raised","tv":"den","speaker":"den"}`, []string{"-s", "den"}, 0, "the remote is controlling den\n", "", device, "den|den|"},
 		{"on the TV of that name", `{"id":"%s","result":"raised","tv":"den","speaker":""}`, []string{"-s", "den"}, 1, "",
-			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", device, "den|den||"},
+			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", device, "den|den|"},
 		{"on the speaker, asked for the TV", `{"id":"%s","result":"raised","tv":"den","speaker":"den"}`, []string{"-t", "den"}, 1, "",
-			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den|||"},
+			"beam: the remote didn't switch to den (the app answered \"raised\" for \"\")\n", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den||"},
 		{"an older app", `{"error":"invalid window request"}`, []string{"-s", "den"}, 1, "",
-			"beam: the Rimokon app that's running is older than this rimokon and can't be told which speaker to use; close its windows, then run this again\n", device, "den|den||"},
+			"beam: the Rimokon app that's running is older than this rimokon and can't be told which speaker to use; close its windows, then run this again\n", device, "den|den|"},
 		{"a TV named too: its volume goes to the speaker", `{"id":"%s","result":"raised","tv":"den","speaker":""}`, []string{"-t", "den", "-s", "den"}, 0,
-			"the remote is controlling den\n", "", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den||den|"},
+			"the remote is controlling den\n", "", `"toggle":false,"device":{"type":"tv","name":"den","kind":"lg"}}`, "den||den"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h.File("answer", tc.answer, 0o600)

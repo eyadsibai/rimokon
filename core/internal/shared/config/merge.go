@@ -14,22 +14,10 @@ func merged(learned, conf *Dict) *Dict {
 	return out
 }
 
-// linkFields are speaker= and sonos=: one setting, the TV's speaker, spelled for its kind.
-var linkFields = []string{"speaker", "sonos"}
-
 // MergeTV is a TV's fields from the learned file, overridden by the config's field by
-// field; but an explicit link (including an empty link) in the config replaces the learned one, whichever
-// way either is written.
+// field; an explicitly empty link to a speaker replaces the learned one too.
 func MergeTV(learned, conf *Dict) *Dict {
 	out := learned.Copy()
-	for _, k := range linkFields {
-		if conf.Has(k) {
-			for _, l := range linkFields {
-				out.Delete(l)
-			}
-			break
-		}
-	}
 	out.Update(conf)
 	return out
 }

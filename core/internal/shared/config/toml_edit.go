@@ -241,13 +241,6 @@ func fieldPath(parent []string, field string) ([]string, string) {
 
 func editTOMLRecord(text string, parent []string, old, desired *Dict, remove bool) (string, error) {
 	var err error
-	// Normalize the legacy speaker spelling for named TOML TVs.
-	if desired.Has("sonos") {
-		if desired.Value("speaker") == "" {
-			desired.Set("speaker", desired.Value("sonos"))
-		}
-		desired.Delete("sonos")
-	}
 	desired.Delete("name")
 	for _, field := range old.Keys() {
 		if remove || !desired.Has(field) {

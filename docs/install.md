@@ -310,6 +310,8 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 | `dlna cast HOST FILE` | `rimokon cast --to NAME FILE`, with the TV's name from `rimokon tvs` |
 | `dlna seek HOST ...`, `dlna volume HOST N` | `rimokon cast seek ...`, `rimokon -t NAME vol N` |
 | `BEAM_TV` and every other `BEAM_...` variable | `RIMOKON_TV`, `RIMOKON_...` |
+| `BEAM_SONOS`, `RIMOKON_SONOS`, `--sonos NAME` | `RIMOKON_SPEAKER`, `--speaker NAME` or `-s NAME` |
+| `sonos` in what `rimokon status --json` and `rimokon tvs --json` say | `speaker` |
 | `LGTV_HOST` and every other `LGTV_...` variable | `RIMOKON_LG_HOST`, `RIMOKON_LG_...` |
 | `SAMSUNGTV_HOST`, `ROKUTV_HOST`, `CECTV_ADAPTER` | `RIMOKON_SAMSUNG_HOST`, `RIMOKON_ROKU_HOST`, `RIMOKON_CEC_ADAPTER` |
 | `TV_SCREEN_MODE` and every other `TV_SCREEN_...` variable | `RIMOKON_SCREEN_MODE`, `RIMOKON_SCREEN_...` |

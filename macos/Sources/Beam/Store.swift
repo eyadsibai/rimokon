@@ -355,8 +355,7 @@ final class Store: ObservableObject {
             powerHold = nil
             tvOn = tv.bool("on")
         }
-        // "speaker" since HEOS and MusicCast came; "sonos" before (the same object)
-        let sonos = s["speaker"] != nil ? s.obj("speaker") : s.obj("sonos")
+        let sonos = s.obj("speaker")
         let reported = SpeakerOutput(sonos)
         selectedSpeakerID = SpeakerOutput.initialSelection(selectedSpeakerID, hasTVs: !tvs.isEmpty,
                                                             speakers: speakers, reported: reported)

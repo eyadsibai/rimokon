@@ -189,15 +189,9 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	saved := c.savedTV()
 	for _, n := range names {
 		d := all[n]
-		link := ""
-		if v, ok := d.Get("speaker"); ok {
-			link = v
-		} else if v, ok := d.Get("sonos"); ok {
-			link = v
-		}
 		name := d.Value("name")
 		tvs = append(tvs, setNext(py.NewObject().Set("id", name).Set("kind", valueOrNull(d, "kind")).
-			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", link).Set("sonos", link).
+			Set("can_cast", device.About(d.Value("kind")).Casts() && !route.To(d.Value("host"), d.Value("remote")).Remote()).Set("host", valueOrNull(d, "host")).Set("speaker", d.Value("speaker")).
 			Set("current", name == c.tv).Set("default", name == saved).Set("sleep_at", sleepOf(name, "sleep_at")).Set("sleep_in", sleepOf(name, "sleep_in")), "tv", name))
 	}
 	speakers := []any{}
@@ -208,7 +202,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 	}
 	out := py.NewObject().Set("tv", t).Set("speaker", speaker).Set("screen", onScreen).
 		Set("setup", py.NewObject().Set("configured", tv != nil || len(snames) > 0)).
-		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes()).Set("sonos", speaker)
+		Set("tvs", tvs).Set("speakers", speakers).Set("scenes", scenes())
 	if cast != nil {
 		out.Set("cast", cast)
 	}

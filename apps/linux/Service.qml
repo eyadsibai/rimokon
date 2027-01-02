@@ -407,7 +407,7 @@ Item {
     tvs = parsed.tvs || []
     // No TV was named when the app started (none was set up): stay on the first one named
     if (target === "" && tv.id) target = String(tv.id)
-    takeSpeaker(parsed.speaker || parsed.sonos || {}, parsed.speakers)
+    takeSpeaker(parsed.speaker || {}, parsed.speakers)
     screen = parsed.screen || {}
     scenes = parsed.scenes || []
     loaded = true

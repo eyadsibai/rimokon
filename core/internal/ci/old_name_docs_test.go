@@ -42,7 +42,7 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/install.md", "The old ones run `beam`|The old one runs `beam`", "files for LG's Developer Mode that people copied, and the rows in Omarchy's menu"},
 	{"docs/install.md", "remove `beam-tv-bin` or `beam-tv`|with `beam-tv`:|package `beam-tv` to|<!-- brew-beam-tv -->", "the packages people take out"},
 	{"docs/install.md", "(?m)^.*`~/\\.config/beam`, `~/\\.local/state/beam` and `~/\\.cache/beam`.*$", "the folders that settings move renames"},
-	{"docs/install.md", "(?m)^\\| `[^|]*beam[^|]*\\||every other `BEAM_\\.\\.\\.`|`BEAM_TV`", "the table of old names and new ones"},
+	{"docs/install.md", "(?m)^\\| `[^|]*beam[^|]*\\||every other `BEAM_\\.\\.\\.`|`BEAM_TV`|`BEAM_SONOS`", "the table of old names and new ones"},
 	{"docs/install.md", `plugin uninstall beam@beam-tv`, "the plugin people take out"},
 	{"docs/install.md", "Remove the folder `beam` from the agent's skills|if its settings start `beam`", "the skill and the command that an AI agent or app may still have"},
 	{"docs/install.md", "tv\\.beam\\.Beam", "the Mac app keeps its bundle id, or its settings and permissions would be lost"},

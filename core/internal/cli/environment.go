@@ -50,7 +50,6 @@ func (b *beam) exportSelection(tv *config.Dict) {
 	}
 	if b.wantSp != "" {
 		os.Setenv("BEAM_SPEAKER", b.wantSp)
-		os.Setenv("BEAM_SONOS", b.wantSp)
 	}
 	if tv == nil {
 		tv = config.NewDict()

@@ -44,7 +44,6 @@ func (b *beam) mpris(args []string) int {
 	}
 	if b.wantSp != "" {
 		os.Setenv("BEAM_SPEAKER", b.wantSp)
-		os.Setenv("BEAM_SONOS", b.wantSp)
 	}
 	kind, speaker := config.DefaultKind, false // lg with no TV set up, as tvcommon.tv_brand
 	s := snapshot.Values
@@ -56,9 +55,6 @@ func (b *beam) mpris(args []string) int {
 		wantSp := b.wantSp
 		if wantSp == "" {
 			wantSp = s.Value("BEAM_SPEAKER")
-		}
-		if wantSp == "" {
-			wantSp = s.Value("BEAM_SONOS")
 		}
 		spk, err := config.ResolveSpeaker(wantSp, tv, s, false)
 		speaker = err == nil && spk != nil && spk.Value("host") != ""

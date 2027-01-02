@@ -89,7 +89,7 @@ func ListTVsFrom(s *Dict, asJSON bool, out io.Writer) error {
 	for _, n := range names {
 		t := tvs[n]
 		var extra []string
-		for _, k := range []string{"mac", "sonos", "speaker", "cast"} {
+		for _, k := range []string{"mac", "speaker", "cast"} {
 			if v := t.Value(k); v != "" {
 				extra = append(extra, k+"="+v)
 			}

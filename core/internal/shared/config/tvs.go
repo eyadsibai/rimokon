@@ -9,12 +9,18 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 )
 
-// ParseTV reads "lg 192.168.1.20 mac=... sonos=..." into kind, host and the key=value fields.
+// ParseTV reads "lg 192.168.1.20 mac=... speaker=..." into kind, host and the key=value fields.
 func ParseTV(value string) *Dict {
 	out := NewDict()
 	var plain []string
 	for _, word := range py.Fields(value) {
 		if k, v, ok := strings.Cut(word, "="); ok {
+			if k == "sonos" { // the link to a Sonos, as the learned file had it until v0.14.0
+				if out.Has("speaker") {
+					continue
+				}
+				k = "speaker"
+			}
 			out.Set(k, v)
 		} else {
 			plain = append(plain, word)
@@ -155,15 +161,12 @@ func Speakers(s *Dict) (names []string, spk map[string]*Dict) {
 	return names, spk
 }
 
-// LinkedSpeaker is the name of the speaker a TV's volume goes to: its speaker=, else its sonos=.
+// LinkedSpeaker is the name of the speaker a TV's volume goes to; "" for its own.
 func LinkedSpeaker(tv *Dict) string {
 	if tv == nil {
 		return ""
 	}
-	if v := tv.Value("speaker"); v != "" {
-		return v
-	}
-	return tv.Value("sonos")
+	return tv.Value("speaker")
 }
 
 func slugRaw(text string) string {
@@ -345,17 +348,14 @@ func ResolveTV(want string, s *Dict) (*Dict, error) {
 }
 
 // ResolveSpeaker is the speaker to use: want (a name, an address, or kind:address such
-// as heos:192.168.1.41), else $BEAM_SPEAKER or $BEAM_SONOS, else the TV's speaker= (or
-// sonos=), else with onlyIfOne the only one. nil for none. An address that isn't set up
+// as heos:192.168.1.41), else $BEAM_SPEAKER, else the one the TV is linked to, else with
+// onlyIfOne the only one. nil for none. An address that isn't set up
 // is taken as a Sonos unless its kind is given; its "name" is then "".
 // An =name always requires a configured exact name.
 func ResolveSpeaker(want string, tv *Dict, s *Dict, onlyIfOne bool) (*Dict, error) {
 	names, spk := Speakers(s)
 	if want == "" {
 		want = os.Getenv("BEAM_SPEAKER")
-	}
-	if want == "" {
-		want = os.Getenv("BEAM_SONOS")
 	}
 	if name, exact := strings.CutPrefix(want, "="); exact {
 		return exactDevice(name, names, spk, "speaker")

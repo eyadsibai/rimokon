@@ -184,7 +184,7 @@ func TestTheProxiesInSmallLetters(t *testing.T) {
 	h := newSameHome(t)
 	seen := h.Path("seen")
 	h.Stub("sonos", `printf '%s|%s|%s|%s|%s|%s\n' "$http_proxy" "$https_proxy" "$ftp_proxy" "$all_proxy" "$no_proxy" "$HTTPS_PROXY" >'`+seen+`'; echo 20`)
-	settle(t, h, "environment.RIMOKON_SONOS = 'den'\nenvironment.http_proxy = 'http://127.0.0.1:3128'\n"+
+	settle(t, h, "environment.RIMOKON_SPEAKER = 'den'\nenvironment.http_proxy = 'http://127.0.0.1:3128'\n"+
 		"environment.https_proxy = 'http://127.0.0.1:3129'\nenvironment.ftp_proxy = 'http://127.0.0.1:3130'\nenvironment.all_proxy = 'socks5://127.0.0.1:1080'\n"+
 		"environment.no_proxy = 'localhost,.lan'\nenvironment.HTTPS_PROXY = 'http://127.0.0.1:3131'\n[speaker.den]\nkind = 'sonos'\nhost = '127.0.0.40'\n", nil)
 	h.Beam("sonos", "list_queue").Want(0, "20\n", "")
@@ -266,7 +266,7 @@ func TestTOMLRejectsReservedEnvironmentKeys(t *testing.T) {
 // One by the name it had is said with its new name, and isn't passed over: the command would go to another TV.
 func TestTOMLRefusesTheOldNamesOfVariables(t *testing.T) {
 	h := contract.New(t)
-	for _, c := range []struct{ old, now string }{{"LGTV_HOST", "RIMOKON_LG_HOST"}, {"BEAM_SPEAKER", "RIMOKON_SPEAKER"}, {"DLNA_PORT", ""}} {
+	for _, c := range []struct{ old, now string }{{"LGTV_HOST", "RIMOKON_LG_HOST"}, {"BEAM_SPEAKER", "RIMOKON_SPEAKER"}, {"RIMOKON_SONOS", "RIMOKON_SPEAKER"}, {"DLNA_PORT", ""}} {
 		h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nMINE = '1'\n" + c.old + " = '127.0.0.8'\n")
 		why := c.old + " is called " + c.now + " now: write that instead"
 		if c.now == "" { // it has a setting of its own, [cast] dlna_port

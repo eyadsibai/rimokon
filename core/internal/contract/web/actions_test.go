@@ -371,7 +371,7 @@ func TestTheEnvironmentACommandRunsIn(t *testing.T) {
 	w.api("power", object{"on": true})
 	env := w.env()
 	for _, k := range []string{
-		"BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SONOS", "BEAM_SPEAKER", "BEAM_SPEAKER_KIND",
+		"BEAM_TV", "BEAM_TV_KIND", "BEAM_TV_HOST", "BEAM_SPEAKER", "BEAM_SPEAKER_KIND",
 		"BEAM_SCRIPT", "BEAM_ERRFILE", "BEAM_LOG_CMD",
 	} {
 		_, ok := env[k]

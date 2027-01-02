@@ -58,7 +58,7 @@ type beam struct {
 	windowSpeaker, windowSpeakerKind string
 	explicitTV                       string // the literal TV selector passed on the command line, before prefix matching
 	explicitTVSet                    bool   // an explicit selector may be empty
-	explicitSpSet                    bool   // -s, --speaker or --sonos, even if empty
+	explicitSpSet                    bool   // -s or --speaker, even if empty
 	// A scene's line for the scene's TV (BEAM_SCENE_TV, from sceneLine): sceneTV is the TV the
 	// scene was told, none for the current one, which its commands go by once BEAM_TV's found
 	inScene bool
@@ -164,13 +164,10 @@ func (b *beam) options(args []string) (rest []string, ok bool) {
 	b.explicitTV, b.explicitTVSet, b.explicitSpSet = "", false, false
 	b.wantTV = os.Getenv("BEAM_TV")
 	b.wantSp = os.Getenv("BEAM_SPEAKER")
-	if b.wantSp == "" {
-		b.wantSp = os.Getenv("BEAM_SONOS")
-	}
 	for len(args) > 0 {
 		a := args[0]
 		switch {
-		case a == "-t" || a == "--tv" || a == "-s" || a == "--speaker" || a == "--sonos":
+		case a == "-t" || a == "--tv" || a == "-s" || a == "--speaker":
 			if len(args) < 2 {
 				return nil, false
 			}
@@ -183,9 +180,9 @@ func (b *beam) options(args []string) (rest []string, ok bool) {
 		case strings.HasPrefix(a, "--tv="):
 			b.wantTV, args = a[len("--tv="):], args[1:]
 			b.explicitTV, b.explicitTVSet = b.wantTV, true
-		case strings.HasPrefix(a, "--speaker=") || strings.HasPrefix(a, "--sonos="):
+		case strings.HasPrefix(a, "--speaker="):
 			b.explicitSpSet = true
-			b.wantSp, args = a[strings.IndexByte(a, '=')+1:], args[1:]
+			b.wantSp, args = a[len("--speaker="):], args[1:]
 		default:
 			return args, true
 		}

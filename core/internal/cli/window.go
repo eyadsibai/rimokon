@@ -134,7 +134,7 @@ func (b *beam) openWindow(ctx context.Context, window string, args []string) int
 				// TV's volume too once the remote is back on a TV.
 				env = slices.DeleteFunc(env, func(kv string) bool {
 					name, _, _ := strings.Cut(kv, "=")
-					return slices.Contains([]string{"BEAM_SPEAKER", "BEAM_SONOS", "RIMOKON_SPEAKER", "RIMOKON_SONOS"}, name)
+					return slices.Contains([]string{"BEAM_SPEAKER", "RIMOKON_SPEAKER"}, name)
 				})
 				env = append(env, "BEAM_WINDOW_SPEAKER="+b.windowSpeaker)
 				device = windowDevice{Name: b.windowSpeaker, Kind: b.windowSpeakerKind, speaker: true}

@@ -112,7 +112,7 @@ func TestPublicSettingsCommandsAtOnce(t *testing.T) {
 			}
 			lines := h.lines(where)
 			for i := range n {
-				want := fmt.Sprintf("RIMOKON_TV_t%d='lg 127.0.0.%d sonos=arc'", i, i+20)
+				want := fmt.Sprintf("RIMOKON_TV_t%d='lg 127.0.0.%d speaker=arc'", i, i+20)
 				if where == configFile {
 					want = fmt.Sprintf("[tv.t%d]\nkind = 'lg'\nhost = '127.0.0.%d'\nspeaker = 'arc'\n", i, i+20)
 				}

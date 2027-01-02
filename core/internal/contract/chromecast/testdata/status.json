@@ -44,7 +44,6 @@
       "can_cast": true,
       "host": "CAST_HOST",
       "speaker": "",
-      "sonos": "",
       "current": true,
       "default": true,
       "sleep_at": null,
@@ -52,15 +51,5 @@
     }
   ],
   "speakers": [],
-  "scenes": [],
-  "sonos": {
-    "id": "",
-    "kind": "",
-    "host": "",
-    "reachable": false,
-    "volume": null,
-    "muted": false,
-    "playback": "",
-    "can_play_pause": false
-  }
+  "scenes": []
 }

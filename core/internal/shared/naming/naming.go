@@ -101,7 +101,7 @@ func settle() (old []string) {
 		}
 	}
 	for _, kv := range all {
-		if name, _, _ := strings.Cut(kv, "="); IsOld(name) && !replaced[name] {
+		if name, _, _ := strings.Cut(kv, "="); IsOld(name) && !replaced[Variable(NewVariable(name))] {
 			old = append(old, name)
 		}
 	}
@@ -125,6 +125,9 @@ func IsOld(name string) bool {
 
 // NewVariable is what a variable is called now that had this name; "" for a name that Rimokon's never had.
 func NewVariable(old string) string {
+	if old == newPrefix+"SONOS" || old == oldPrefix+"SONOS" { // another name for it, until v0.14.0
+		return newPrefix + "SPEAKER"
+	}
 	if rest, ok := strings.CutPrefix(old, oldPrefix); ok && rest != "" {
 		return newPrefix + rest
 	}

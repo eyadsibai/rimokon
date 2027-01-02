@@ -37,10 +37,8 @@ func (p TVSetup) NewTV(s *Dict, name, kind, host string, replaceIdentity ...bool
 	old := all[name]
 	if old != nil && (old.Value("host") != host || p.OtherTV(old, kind)) {
 		link := NewDict()
-		for _, k := range linkFields {
-			if v, present := old.Get(k); present {
-				link.Set(k, v)
-			}
+		if v, present := old.Get("speaker"); present {
+			link.Set("speaker", v)
 		}
 		if old.Has("speaker_power") {
 			link.Set("speaker_power", "0")
