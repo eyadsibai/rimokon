@@ -18,7 +18,7 @@ func TestPage_NothingMovesTheKeys(t *testing.T) {
 	if want := []string{"header", "demo-card", "ring", "audio", "playback"}; len(parts) < len(want) || !slices.Equal(parts[:len(want)], want) {
 		t.Errorf("the page starts with %q, want %q", parts, want)
 	}
-	for _, id := range []string{"inputs", "group", "now", "move-card", "sleep", "next"} {
+	for _, id := range []string{"inputs", "group", "video", "now", "move-card", "sleep", "next"} {
 		if !slices.Contains(parts, id) {
 			t.Errorf("the page has no %s of its own among %q", id, parts)
 		}

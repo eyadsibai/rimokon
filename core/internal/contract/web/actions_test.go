@@ -210,6 +210,35 @@ func TestKeysAndTextGoThroughOnePipe(t *testing.T) {
 	equals(t, w.count("beam", "tv", "pipe"), 3)
 }
 
+// What YouTube plays on an LG is said by its open connection, and not by its status (#264). That one
+// connection is for the keys too, whatever number of times a page asks how the TV is.
+func TestTheVideoOnAnLG(t *testing.T) {
+	w := running(t)
+	w.File("stand-in/pipe-says", `{"ready": true}
+{"app": "youtube.leanback.v4", "grid": ""}
+{"playing": {"app": "YouTube", "title": "Ferries", "channel": "Boats", "state": "paused", "position": 61, "duration": 300}}
+`, 0o600)
+	on := func(app, mode string) {
+		w.answer(object{"beam status --json --remote-controls": object{"tv": object{"id": "living", "backend": "lg", "on": true, "app": app},
+			"contextual": object{"mode": mode, "target": "living", "route": "tv", "controls": []any{}}}})
+	}
+	title := func() any {
+		playing, _ := w.status()["tv"].(object)["playing"].(object)
+		return playing["title"]
+	}
+	on("com.webos.app.hdmi1", "hdmi")
+	equals(t, title(), nil)
+	equals(t, w.count("beam", "tv", "pipe"), 0)
+	on("youtube.leanback.v4", "youtube")
+	w.Until("the video", func() bool { return title() == "Ferries" })
+	w.api("key", object{"key": "up"})
+	w.Until("the key", func() bool { return slices.Equal(w.piped(), []string{"key UP\n"}) })
+	equals(t, title(), "Ferries")
+	on("com.webos.app.hdmi1", "hdmi")
+	equals(t, title(), nil)
+	equals(t, w.count("beam", "tv", "pipe"), 1)
+}
+
 func TestAKeyTheTVDidntTakeIsToldSo(t *testing.T) {
 	w := running(t)
 	w.status()

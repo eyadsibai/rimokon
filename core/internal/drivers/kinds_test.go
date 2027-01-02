@@ -89,6 +89,9 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 		if len(about.HDMIApps) > 0 && !about.SaysApp {
 			t.Errorf("%s doesn't say which app is on, and those of its HDMI inputs are %q", kind, about.HDMIApps)
 		}
+		if about.PipePlays && !(about.QuickPipe && about.SaysApp && about.YouTube) {
+			t.Errorf("%s says what YouTube plays in a pipe, and has no such pipe, app or YouTube", kind)
+		}
 		if about.Name == "" {
 			t.Errorf("%s has no name for people", kind)
 		}

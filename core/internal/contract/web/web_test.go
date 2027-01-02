@@ -89,6 +89,8 @@ func standIn(args []string) int {
 	}
 	if len(args) >= 2 && slices.Equal(args[len(args)-2:], []string{"tv", "pipe"}) {
 		note(call{Argv: argv, PID: os.Getpid()})
+		says, _ := os.ReadFile(filepath.Join(dir, "pipe-says"))
+		os.Stdout.Write(says)
 		in := bufio.NewReader(os.Stdin)
 		for {
 			line, err := in.ReadString('\n')

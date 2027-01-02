@@ -138,6 +138,7 @@ type Kind struct {
 	SaysApp          bool                   // Session.Foreground
 	TypesText        bool                   // TextTyper or Typer
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick
+	PipePlays        bool                   // that pipe says what YouTube plays there, which Status can't
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
 	Messages         bool                   // Notifier

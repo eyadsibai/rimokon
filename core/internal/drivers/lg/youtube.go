@@ -325,8 +325,9 @@ type youtubeLink struct {
 
 func newYoutubeLink(host string, onEvent func(*youtubeLink, string, any)) *youtubeLink {
 	hostname, _ := os.Hostname()
-	// One id per machine, so linking again replaces the last link instead of adding a remote
-	return &youtubeLink{ctx: context.Background(), host: host, onEvent: onEvent, device: youtube.UUID5DNS(hostname + ".lgtv")}
+	// One id per machine, so linking again replaces the last link instead of adding a remote. The phone's
+	// has another: with one id, the two would go on replacing each other while both are open
+	return &youtubeLink{ctx: context.Background(), host: host, onEvent: onEvent, device: youtube.UUID5DNS(hostname + os.Getenv(youtube.LinkOf) + ".lgtv")}
 }
 
 func (l *youtubeLink) isGone() bool { return l.gone.Load() }

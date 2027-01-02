@@ -1,0 +1,65 @@
+package web
+
+import (
+	"os/exec"
+	"testing"
+)
+
+// What plays on the TV by its own word has a card: a YouTube video's title, channel and place (#264). Not
+// while an input shows, and not while it's the cast itself, by the same rule as in the apps.
+func TestPage_ShowsTheVideoOnTheTV(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node to run the page's video card")
+	}
+	text := pageText(t)
+	out, err := exec.Command(node, "-e", pageCard+pageSection(t, text, "function el(tag", "let switching")+`
+const say = (what, playing, strip = {}, more = {}) => {
+  showVideo({ tv: { id: "living_room", on: true, app_name: "YouTube", playing }, ...more }, strip);
+  const shown = (id) => $(id).hidden ? "-" : $(id).textContent;
+  console.log(what + ": " + ($("video").hidden ? "nothing" : [shown("video-state"), $("video-more").hidden ? "-" : shown("video-by"), shown("video-title"),
+    shown("video-time"), $("video-bar-box").hidden ? "no bar" : $("video-bar").style.width].join(" | ")));
+};
+const ferries = { app: "YouTube", title: "<b>Ferries</b>", channel: "Boats", state: "playing", position: 75, duration: 300 };
+const youtube = { mode: "youtube" }, cast = (c) => ({ cast: { state: "playing", tv: "living_room", ...c } });
+say("a video", ferries, youtube);
+say("paused", { ...ferries, state: "paused" }, youtube);
+say("loading", { ...ferries, state: "buffering", position: 0 }, youtube);
+say("an ad", { ...ferries, state: "ad", position: 3, duration: 15 }, youtube);
+say("no length", { title: "Ferries", channel: "", state: "playing", position: 3725, duration: null }, youtube);
+say("no place", { title: "Ferries", channel: "", state: "playing", position: null, duration: null }, youtube);
+say("no title yet", { ...ferries, title: "", channel: "" }, youtube);
+say("nothing", null, youtube);
+say("stopped", { ...ferries, state: "stopped" }, youtube);
+say("an input", ferries, { mode: "hdmi" });
+say("another app that says it", ferries, { mode: "basic" });
+say("the cast itself", ferries, youtube, cast({}));
+say("the cast, paused", ferries, youtube, cast({ state: "paused", tv: undefined }));
+say("a cast that waits", ferries, youtube, cast({ state: "paused", waiting: true }));
+say("a cast elsewhere", ferries, youtube, cast({ tv: "den" }));
+say("a cast that failed", ferries, youtube, cast({ state: "error" }));
+showVideo({}, {}); console.log("no TV: " + $("video").hidden);
+`).CombinedOutput()
+	want := `a video: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+paused: Paused | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+loading: Loading | Boats | <b>Ferries</b> | 0:00 / 5:00 | 0%
+an ad: Ad | - | <b>Ferries</b> |  | no bar
+no length: Playing | - | Ferries | 1:02:05 | no bar
+no place: Playing | - | Ferries |  | no bar
+no title yet: Playing | - | YouTube | 1:15 / 5:00 | 25%
+nothing: nothing
+stopped: nothing
+an input: nothing
+another app that says it: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+the cast itself: nothing
+the cast, paused: nothing
+a cast that waits: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+a cast elsewhere: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+a cast that failed: Playing | Boats | <b>Ferries</b> | 1:15 / 5:00 | 25%
+no TV: true
+`
+	if err != nil || string(out) != want {
+		t.Errorf("%v: the page shows\n%s, want\n%s", err, out, want)
+	}
+	pageSection(t, pageSection(t, text, "function render(s)", "\n}"), "showVideo(s, strip)", ";")
+}

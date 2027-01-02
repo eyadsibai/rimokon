@@ -210,6 +210,12 @@ header{display:flex;align-items:center;gap:12px}
   </section>
 
   <!-- What comes and goes stands after the keys: it moves none of them -->
+  <section class="now" id="video" hidden aria-label="On the TV">
+    <div class="how"><span class="label" id="video-state"></span><span id="video-more"> · <bdi id="video-by"></bdi></span></div>
+    <div class="top"><b id="video-title" dir="auto"></b><span class="time" id="video-time"></span></div>
+    <div class="bar" id="video-bar-box"><i id="video-bar"></i></div>
+  </section>
+
   <section class="now" id="now" hidden aria-label="Casting">
     <div class="how"><span class="label" id="now-state">Casting</span><span id="now-more"></span></div>
     <div class="top"><b id="now-title" dir="auto"></b><span class="time" id="now-time"></span></div>
@@ -430,6 +436,24 @@ function rebuild(id, items, key, make) {
   if (built[id] === k) return;
   built[id] = k;
   $(id).replaceChildren(...items.map(make));
+}
+
+// ---- what plays on the TV by its own word, such as a YouTube video: its title and where it is
+// Not while an input shows, nor while it's the cast itself, which has its own card.
+const plays = { playing: "Playing", paused: "Paused", buffering: "Loading", ad: "Ad" };
+function showVideo(s, strip) {
+  const tv = s.tv || {}, p = tv.playing, c = s.cast || {};
+  const cast = ["playing", "paused"].includes(c.state) && !c.waiting && (!c.tv || c.tv === tv.id);
+  $("video").hidden = !p || !plays[p.state] || cast || strip.mode === "hdmi";
+  if ($("video").hidden) return;
+  const ad = p.state === "ad", length = !ad && p.duration || 0;  // (an ad's place isn't the video's)
+  $("video-state").textContent = plays[p.state];
+  $("video-by").textContent = p.channel || "";
+  $("video-more").hidden = ad || !p.channel;
+  $("video-title").textContent = p.title || tv.app_name || "";
+  $("video-time").textContent = length ? `${clock(p.position)} / ${clock(length)}` : ad || !p.position ? "" : clock(p.position);
+  $("video-bar-box").hidden = !length;
+  $("video-bar").style.width = length ? `${Math.min(100, 100 * p.position / length)}%` : "0";
 }
 
 // ---- the cast
@@ -737,6 +761,7 @@ function render(s) {
   $("playback").setAttribute("aria-label", speaker ? "Playback on the speaker" : "Playback on the TV");
   rebuild("playback", items, c => [c.action, c.enabled, c.source], playbackButton);
 
+  showVideo(s, strip);
   if (s.present) showPages(s.present);
   else showCast(s.cast || {}, tv.id);
   showMove(s);
