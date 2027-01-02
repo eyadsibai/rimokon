@@ -8,6 +8,7 @@ name: Release
 # fills in missing assets; published assets are immutable.
 # The Linux builds are attached too, and, when the AUR_SSH_PRIVATE_KEY secret is set, the AUR
 # packages follow: rimokon (built from the source) and rimokon-bin (prebuilt).
+# Once all of this has succeeded, the website goes out too, with what this release can do (pages.yml).
 on:
   push:
     tags: ["v*"]

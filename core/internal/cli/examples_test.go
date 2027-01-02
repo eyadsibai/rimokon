@@ -192,8 +192,8 @@ func exampleProblem(words []string) string {
 }
 
 // Every command that the README, the guides, the skill and the website write out is one the
-// program has, with the options its help tells of. In a release's source that's the release's
-// commands; between releases the website is published from main, and can be ahead of them.
+// program has, with the options its help tells of. The website goes out after this check in the
+// newest release's source, also when it's corrected in between (pages.yml).
 func TestExamplesWork(t *testing.T) {
 	found := map[string]int{}
 	for name, text := range examplePages(t) {
