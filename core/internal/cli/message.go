@@ -85,7 +85,8 @@ func (b *beam) messagePicture(ctx context.Context, args []string, r *request) in
 			return code
 		}
 	}
-	if path == "" && !clear && r != nil && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
+	// (what's only controlled can't show one at home either, which is said below)
+	if path == "" && !clear && r != nil && !device.About(r.kind).ControlOnly && remoteTV(r.tv) && os.Getenv(config.CastAddressVariable) == "" {
 		return b.failed(route.ErrMedia)
 	}
 	return b.stoppablyThen(ctx, holdForCleanUp, func(ctx context.Context) int {

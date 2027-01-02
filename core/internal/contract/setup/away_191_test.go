@@ -88,6 +88,27 @@ func TestAwayNothingIsMadeForATVThatCantFetchIt(t *testing.T) {
 	}
 }
 
+// A Roku is only controlled: it can't be cast to from home either. That's the reason it gives then, wherever it is,
+// as it wouldn't help to run Rimokon at home.
+func TestAwayARokuSaysWhatItCantDo(t *testing.T) {
+	h := newHome(t)
+	h.File("film.mp4", "x", 0o600)
+	for _, words := range [][]string{{"cast", h.Path("film.mp4")}, {"cast", "https://films.example/a.mp4"}, {"cast", "https://youtu.be/dQw4w9WgXcQ"},
+		{"message", "Dinner"}, {"test-screen"}, {"present", "den", h.Path()}} {
+		h.write(awayTV("roku", lgIP))
+		home := h.lab.Beam(h.online(), nil, words...)
+		if home.Code == 0 || strings.Contains(home.Err, "remote route") || !strings.Contains(home.Err, "can't") && !strings.Contains(home.Err, "cannot") {
+			t.Fatalf("%q at home: exit %d, stdout %q, stderr %q", words, home.Code, home.Out, home.Err)
+		}
+		for _, way := range aways {
+			h.write(awayTV("roku", way.host, way.setting))
+			if r := h.lab.Beam(h.online(), nil, words...); r.Code != home.Code || r.Err != home.Err {
+				t.Errorf("%q, away by %s: exit %d, stderr %q; at home %d, %q", words, way.name, r.Code, r.Err, home.Code, home.Err)
+			}
+		}
+	}
+}
+
 // What can't be cast to from here says so in the list of TVs too, where a page finds the others; and what's
 // left for it. A router at home may carry a tunnel's packets back, which the owner says.
 func TestAwayTVsInTheStatus(t *testing.T) {
