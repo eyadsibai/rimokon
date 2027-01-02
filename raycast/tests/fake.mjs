@@ -23,12 +23,14 @@ function say() {
   process.exitCode = answer.code || 0;
   if (answer.out) fs.writeSync(1, answer.out);
   if (answer.err) fs.writeSync(2, answer.err);
+  if (answer.dies) process.kill(process.pid, "SIGKILL");
 }
 const hold = path.join(dir, "hold");
 if (answer.hold === "child") {
-  const wait = 'require("node:net").connect(process.argv[1])';
+  const wait = 'process.on("SIGTERM", () => {}); require("node:net").connect(process.argv[1])';
   require("node:child_process").spawn(process.execPath, ["-e", wait, hold], { stdio: "ignore" });
 } else if (answer.hold) {
+  if (answer.hold === "deaf") process.on("SIGTERM", () => {});
   const test = net.connect(hold);
   test.once("data", () => {
     say();
@@ -39,8 +41,9 @@ if (answer.hold === "child") {
 
 // A program that only answers what answers.json says, by its arguments. No
 // Rimokon, Raycast account, TV or network is used.
-// An answer has out, err and code. With hold it comes when the test says so (see
-// held), and with hold "child" never: a program that it started waits instead.
+// An answer has out, err and code, and with dies the program is killed after it. With
+// hold it comes when the test says so (see held). With hold "deaf" the program goes on
+// when it's asked to stop, and with "child" one that it started waits and does so.
 export async function fakeRimokon(t, answers = {}) {
   const dir = await mkdtemp(join(tmpdir(), "raycast-"));
   t.after(() => rm(dir, { recursive: true, force: true }));

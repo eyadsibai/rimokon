@@ -75,6 +75,10 @@ test("list configured TVs without asking their status and choose exact saved sel
   assert.equal(selectedTV(TVs), "living");
   assert.equal(selectedTV(TVs, "bed"), "");
   assert.equal(selectedTV([], "living"), "");
+  // without a default, only a TV that is the only one is picked by itself
+  const none = TVs.map((tv) => ({ ...tv, current: false }));
+  assert.equal(selectedTV(none), "");
+  assert.equal(selectedTV(none.slice(1)), "bedroom");
   assert.deepEqual(
     (await fake.calls()).map((c) => c.args),
     [["tvs", "--json"]],
@@ -126,6 +130,25 @@ test("power, volume, mute and unmute use exact selectors, ignore ambient address
   }
 });
 
+// A Mac app's PATH has none of Homebrew's folders, where FFmpeg is.
+test("the program finds its tools where they are installed, and not in a relative folder", async (t) => {
+  const fake = await fakeRimokon(t);
+  const env = { HOME: "/Users/me", PATH: "tools::/opt/tools:/usr/bin" };
+  await new RimokonClient(fake.path, env).power("living", false);
+  const [call] = await fake.calls();
+  assert.deepEqual(call.env.PATH.split(":"), [
+    fake.dir,
+    "/Users/me/.local/bin",
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+    "/opt/tools",
+    "/usr/bin",
+    "/bin",
+    "/usr/sbin",
+    "/sbin",
+  ]);
+});
+
 test("invalid TV names do not invoke the CLI", async (t) => {
   const fake = await fakeClient(t);
   for (const tv of [
@@ -146,20 +169,22 @@ test("cast passes actual file paths on stdin, rejects injection and missing file
   const fake = await fakeClient(t);
   const file = join(fake.dir, "a private $movie; --all.mp4");
   await writeFile(file, "fixture");
+  // on stdin, its name would be two files
+  const two = join(fake.dir, "one\ntwo.mp4");
+  await writeFile(two, "fixture");
   await fake.client.cast("bedroom", [file]);
   assert.deepEqual(
     (await fake.calls()).map((c) => [c.args, c.input]),
     [[["-t", "=bedroom", "cast", "play", "--stdin"], file + "\n"]],
   );
-  for (const files of [
-    [],
-    ["relative.mp4"],
-    [join(fake.dir, "bad\nname")],
-    [join(fake.dir, "missing")],
-    [fake.dir],
-  ]) {
-    await assert.rejects(fake.client.cast("bedroom", files), /file/i);
-  }
+  for (const [files, advice] of [
+    [[], /choose a file/i],
+    [["relative.mp4"], /file/i],
+    [[two], /line break/],
+    [[join(fake.dir, "missing")], /missing/],
+    [[file, fake.dir], /regular file/],
+  ])
+    await assert.rejects(fake.client.cast("bedroom", files), advice);
   assert.equal((await fake.calls()).length, 1);
 });
 
@@ -293,16 +318,33 @@ test("a list that can't be read says which command shows why", async (t) => {
 });
 
 test("a program that doesn't end is stopped after two minutes, and not run again", async (t) => {
-  const fake = await fakeClient(t, { "-t =living vol 30": { hold: true } });
-  t.mock.timers.enable({ apis: ["setTimeout"] });
-  const held = fake.held();
-  const slow = fake.client.setVolume("living", "30");
-  const says = assert.rejects(slow, /time.*out/i);
-  const program = await held;
-  t.mock.timers.tick(120_000);
-  await program.gone();
-  await says;
-  assert.equal((await fake.calls()).length, 1);
+  for (const hold of [true, "deaf"]) {
+    const fake = await fakeClient(t, { "-t =living vol 30": { hold } });
+    t.mock.timers.enable({ apis: ["setTimeout"] });
+    const held = fake.held();
+    const slow = fake.client.setVolume("living", "30");
+    const says = assert.rejects(slow, /time.*out/i);
+    const program = await held;
+    t.mock.timers.tick(120_000);
+    // one that goes on when it's asked to stop is killed half a second later
+    if (hold === "deaf") t.mock.timers.tick(500);
+    await program.gone();
+    await says;
+    assert.equal((await fake.calls()).length, 1);
+    t.mock.timers.reset();
+  }
+});
+
+test("a program that is killed, says far too much or can't run gives no answer", async (t) => {
+  for (const [answer, message] of [
+    [{ out: "42\n", dies: true }, /stopped unexpectedly/],
+    [{ out: "4".repeat(2 ** 20 + 1) }, /too much output/],
+  ]) {
+    const fake = await fakeClient(t, { "-t =living vol": answer });
+    await assert.rejects(fake.client.volume("living"), message);
+  }
+  const gone = new RimokonClient("/no/such/rimokon");
+  await assert.rejects(gone.volume("living"), /could not run/);
 });
 
 test("a timeout stops a scene and what it started, so neither acts later", async (t) => {
