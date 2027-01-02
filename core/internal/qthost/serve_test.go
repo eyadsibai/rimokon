@@ -3,6 +3,7 @@ package qthost
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -156,6 +157,32 @@ func (h *home) log() string {
 		all += string(b)
 	}
 	return all
+}
+
+// Who asks for something that closes the app gets the whole answer, though the window has gone by then.
+func TestWhoClosesTheAppIsAnswered(t *testing.T) {
+	h := newHome(t, "")
+	h.open()
+	socket, err := options{page: filepath.Join(h.app, "shell.qml"), shared: true}.place(".sock")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := reach(t.Context(), socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	long := strings.Repeat("a", 2<<20) // more than the socket holds
+	if err := json.NewEncoder(conn).Encode(call{"rimokon", "quit", []string{long}}); err != nil {
+		t.Fatal(err)
+	}
+	pids := h.pids()
+	until(t, "the window has gone", func() bool { return gone(pids[0]) })
+	time.Sleep(200 * time.Millisecond) // one that is slow to read it
+	var answer reply
+	if err := json.NewDecoder(conn).Decode(&answer); err != nil || answer.Error != "" || answer.Text != long {
+		t.Errorf("%d bytes of the answer, %q (%v)", len(answer.Text), answer.Error, err)
+	}
 }
 
 // Two who found no app start it at once, and both are told once it's open. There's one.

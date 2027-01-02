@@ -264,7 +264,11 @@ func (r *run) stop() {
 	<-r.ended
 }
 
-// answerOthers has the app answer what other rimokons ask it, until it's closed.
+// heardOut is how long the app stays, once it's closed, for whoever asked it something to read the answer.
+const heardOut = 2 * time.Second
+
+// answerOthers has the app answer what other rimokons ask it, until it's stopped. That waits for the answers that are
+// under way: what closes the app is asked of it, too.
 func (r *run) answerOthers() (stop func(), err error) {
 	socket, err := r.place(".sock")
 	if err != nil {
@@ -275,16 +279,28 @@ func (r *run) answerOthers() (stop func(), err error) {
 	if err != nil {
 		return nil, fmt.Errorf("no socket for the app: %w", err)
 	}
+	var answering sync.WaitGroup
+	answering.Add(1)
 	go func() {
+		defer answering.Done()
 		for {
 			conn, err := l.Accept()
 			if err != nil {
 				return
 			}
-			go r.answer(conn)
+			answering.Add(1)
+			go func() { defer answering.Done(); r.answer(conn) }()
 		}
 	}()
-	return func() { l.Close() }, nil
+	return func() {
+		l.Close()
+		all := make(chan struct{})
+		go func() { answering.Wait(); close(all) }()
+		select {
+		case <-all:
+		case <-time.After(heardOut): // one that doesn't read, or never asked
+		}
+	}, nil
 }
 
 func (r *run) answer(conn net.Conn) {

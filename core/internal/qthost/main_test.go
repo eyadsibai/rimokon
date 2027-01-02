@@ -151,8 +151,7 @@ func standInQt() {
 		case "call":
 			switch m.Function {
 			case "quit":
-				say(message{Say: "answer", ID: m.ID})
-				time.Sleep(20 * time.Millisecond) // Qt goes at the end of its loop, not at once
+				say(message{Say: "answer", ID: m.ID, Text: strings.Join(m.Args, "+")})
 				c.Close(time.Second)
 				os.Exit(0)
 			case "fail":
