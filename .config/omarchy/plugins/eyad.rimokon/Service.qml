@@ -890,6 +890,9 @@ Item {
     errorHold.restart()
     notify(text)
   }
+  // What a saved show printed, without what it waited for: that's over once it's open (youtube.WithoutWaits)
+  function withoutWaits(text) { return String(text || "").split("\n").filter(function(it) { return !/: turning it on$|, pick an account$/.test(it) }).join("\n").trim() }
+
   // What a command that did its work warns of (an app is open, but without its startup volume), a
   // line for each. It's said where a failure is, and as long
   function warnings(text) { return (String(text || "").match(/: warning: .+/g) || []).map(function(it) { return it.slice(11) }).join("\n") }
@@ -1213,7 +1216,7 @@ Item {
         root.actionStatus = ""
       } else if (code === 0) {
         root.holdWarning(warned)
-        root.actionStatus = root.actionKind === "show" ? String(actionOut.text || "").trim() : ""
+        root.actionStatus = root.actionKind === "show" ? root.withoutWaits(actionOut.text) : ""
         if (root.actionStatus) statusClear.restart()
       } else {
         root.holdError(root.reason(root.lastLine(actionErr.text), root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))

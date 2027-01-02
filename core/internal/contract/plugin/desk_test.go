@@ -82,6 +82,7 @@ func (l panelLook) can(stops ...string) bool {
 //	-group, -says    who plays along with a speaker, with an x more for each change; why none can be made
 //	-refused         why no volume command goes through
 //	-warns           what a scene or a show says on its stderr, though it works
+//	-prints          what a show prints
 //	-slow, -held     how many seconds each of those takes; each waits for the step "free"
 //	-long            a command that takes two seconds
 //	-late            the command that the TV doesn't take in time
@@ -150,7 +151,7 @@ case "$*" in
   *" show "*|*" movie")
     sleep 0.5
     if [ -e "$HOME/status-warns" ]; then cat "$HOME/status-warns" >&2; fi
-    case "$*" in *show*) echo "Netflix opens. Choose family night there." ;; esac ;;
+    case "$*" in *show*) cat "$HOME/status-prints" 2>/dev/null || echo "Netflix opens. Choose family night there." ;; esac ;;
   *vol*|*mute*)
     while [ -e "$HOME/status-held" ]; do sleep 0.1; done
     if [ -e "$HOME/status-slow" ]; then sleep "$(cat "$HOME/status-slow")"; fi
