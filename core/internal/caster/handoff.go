@@ -80,6 +80,46 @@ func On(name string) (casting, inApp bool) {
 	return true, st.Get("mode") == "app"
 }
 
+// Doing is what a cast from this computer is at.
+type Doing struct {
+	State   string   // preparing, starting, playing, paused, stopped, error...
+	TVs     []string // whose it is
+	Source  string   // the file, the link or the library's item
+	Message string   // why, when it's an error; it may name the video
+}
+
+// Busy says whether a TV has it now, or soon will.
+func (d Doing) Busy() bool {
+	return slices.Contains([]string{"preparing", "starting", "playing", "paused"}, d.State)
+}
+
+// Now asks the cast's service what it's doing: nothing at all without one, which isn't started for that.
+func Now() (d Doing) {
+	dir, err := runtime.Dir("cast")
+	if err != nil {
+		return d
+	}
+	c, err := connect(dir, time.Second)
+	if err != nil || c == nil {
+		return d
+	}
+	c.SetDeadline(time.Now().Add(5 * time.Second))
+	r, err := ask(c, request("status", nil, nil))
+	if err != nil {
+		return d
+	}
+	st := py.AsObject(r.Get("state"))
+	d = Doing{State: text(st.Get("state")), Source: text(st.Get("src")), Message: text(st.Get("message"))}
+	if group, ok := st.Get("group").([]any); ok {
+		for _, tv := range group {
+			d.TVs = append(d.TVs, text(py.AsObject(tv).Get("name")))
+		}
+	} else if tv := text(st.Get("tv")); tv != "" {
+		d.TVs = []string{tv}
+	}
+	return d
+}
+
 // A move runs as one player action. The socket goroutines can still answer
 // status, or interrupt it before commit. No second command can change the
 // queue in between checking ownership and adopting the new load.

@@ -15,10 +15,13 @@ import (
 
 const moveUsage = `usage: rimokon -t =FROM move =TO [--off]
 Go on watching on another TV: what Rimokon casts, with its queue, a video in
-the TV's YouTube app, or another app.
+the TV's YouTube app, a film in its Plex app, or another app.
 Use exact saved names. The second TV must be on and idle. The first keeps
 playing until the second one plays. --off then turns the first one off.
-What's in an app other than YouTube goes on from the app's own list there.
+A film in Plex goes on at the same second in the other TV's Plex app, once
+each of them is known: rimokon plex bind TV. With only the first one known,
+Rimokon casts the film to the other TV from its server.
+What's in another app goes on from the app's own list there.
 An HDMI input or a TV channel can't be moved.
 `
 
@@ -77,7 +80,10 @@ func (b *beam) movePlayback(ctx context.Context, args []string) int {
 		} else {
 			note, err = b.moveApp(ctx, from, to, off)
 		}
-		if err != nil {
+		switch {
+		case err != nil && ctx.Err() != nil && errors.Is(err, ctx.Err()):
+			return 1 // how it ends says that it was stopped
+		case err != nil:
 			return b.failed(err)
 		}
 		fmt.Fprintln(b.stdout, note)

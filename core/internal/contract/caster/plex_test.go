@@ -23,7 +23,14 @@ type plexCast struct {
 
 func newPlexCast(t *testing.T, names ...string) *plexCast {
 	t.Helper()
-	f := &plexCast{fixture: newFixture(t, names...), cloud: plexsim.StartCloud(t)}
+	return newFixture(t, names...).withPlex()
+}
+
+// withPlex signs in to Plex, once its TVs are set.
+func (on *fixture) withPlex() *plexCast {
+	t := on.t
+	t.Helper()
+	f := &plexCast{fixture: on, cloud: plexsim.StartCloud(t)}
 	f.Home = f.With("RIMOKON_TEST_PLEX_URL=" + f.cloud.URL())
 	f.server = f.cloud.Server(plexsim.ServerOptions{Name: "Home", Owner: f.cloud.Viewer})
 	f.File("dune.mkv", "the film", 0o600)
