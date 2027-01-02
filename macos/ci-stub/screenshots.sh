@@ -47,16 +47,24 @@ open rimokon://remote; sleep 4
 remote remote-speaker
 osascript <<'END'
 tell application "System Events" to tell (first process whose bundle identifier is "tv.beam.Beam")
+  set seen to ""
   repeat with part in (entire contents of window "Rimokon remote")
     try
-      if name of part is "Group" or description of part is "Group" then
-        click part
-        exit repeat
+      set itsRole to role of part
+      -- By its role too: a plain group is described as "group", and AppleScript ignores case
+      if itsRole is "AXButton" or itsRole is "AXCheckBox" then
+        if name of part is "Group" or description of part is "Group" then
+          click part
+          return "pressed Group"
+        end if
+        set seen to seen & linefeed & itsRole & " " & name of part & " " & description of part
       end if
     end try
   end repeat
+  return "no Group button among these:" & seen
 end tell
 END
 sleep 2; remote remote-speaker-group
+cmp -s "$out/remote-speaker.png" "$out/remote-speaker-group.png" && echo "remote-speaker-group.png shows no group"
 rm /tmp/beamshots/speakers
 ls -la "$out"
