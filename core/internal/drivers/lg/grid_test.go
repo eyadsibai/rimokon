@@ -133,6 +133,7 @@ type fakePlex struct {
 	drops  func(n int, name string) bool
 	gone   bool        // the grid isn't on the screen any more
 	at     []time.Time // when each of keys came
+	looks  []int       // and how many pictures of the screen were taken after it, until the next one
 	// labels is how wide each letter is on its key (nil: all the same, so that none can be told from another).
 	labels map[rune]int
 	blank  bool // the box doesn't show what's typed
@@ -165,7 +166,7 @@ func (f *fakePlex) press(name string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.keys = append(f.keys, name)
-	f.at = append(f.at, time.Now())
+	f.at, f.looks = append(f.at, time.Now()), append(f.looks, 0)
 	if f.lag > 0 && name == "ENTER" && string(f.shown) != string(f.typed) {
 		f.early++
 	}
@@ -250,6 +251,9 @@ func (f *fakePlex) press(name string) {
 func (f *fakePlex) draw() []byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if n := len(f.looks); n > 0 {
+		f.looks[n-1]++
+	}
 	if f.pending > 0 {
 		if f.pending--; f.pending == 0 {
 			f.toggle()
