@@ -44,7 +44,7 @@ func TestShowsAddTakesWhatAShareButtonCopies(t *testing.T) {
 	if err != nil || strings.Count(string(raw), gti) != 2 || strings.Contains(string(raw), "http") || strings.Contains(string(raw), "share_ios") || strings.Contains(string(raw), "Hey") {
 		t.Errorf("config: %v\n%s", err, raw)
 	}
-	for _, none := range []string{"", "\n", "no link here\n", strings.Repeat("no link here\n", 40)} {
+	for _, none := range []string{"", "\n", "no link here\n", strings.Repeat("no link here\n", 10) + shared} {
 		if r := h.Input(none).Run("rimokon", "shows", "add", "none"); r.Code != 2 || r.Out != "" || !strings.Contains(r.Err, "no link in that") {
 			t.Errorf("%.20q: exit %d, %q %q", none, r.Code, r.Out, r.Err)
 		}
@@ -159,6 +159,20 @@ func TestShowsAddSaysThatTheNameIsTakenBeforeItAsks(t *testing.T) {
 	tm := h.Terminal("shows", "add", "clip")
 	tm.WantEnd(2)
 	if said := tm.Screen(); strings.Contains(said, "(hidden)") || !strings.Contains(said, "already has that name") {
+		t.Errorf("the terminal shows %q", said)
+	}
+}
+
+// Nor when the settings are kept elsewhere, and can't be changed here.
+func TestShowsAddSaysThatTheSettingsAreReadOnlyBeforeItAsks(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write a read-only file")
+	}
+	h := contract.New(t)
+	h.File("config/beam/config.toml", "# kept elsewhere\n", 0o444)
+	tm := h.Terminal("shows", "add", "clip")
+	tm.WantEnd(2)
+	if said := tm.Screen(); strings.Contains(said, "(hidden)") || !strings.Contains(said, "edit the shows in config.toml where you manage it") {
 		t.Errorf("the terminal shows %q", said)
 	}
 }
