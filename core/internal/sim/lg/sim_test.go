@@ -415,8 +415,9 @@ func TestRefusedSeeks(t *testing.T) {
 	defer s.Close()
 	seek := func(want int) {
 		t.Helper()
-		if got, _, _ := tellDMR(t, s, "Seek", "<Unit>REL_TIME</Unit><Target>0:01:00</Target>"); got != want {
-			t.Errorf("it answered %d, not %d", got, want)
+		got, reply, _ := tellDMR(t, s, "Seek", "<Unit>REL_TIME</Unit><Target>0:01:00</Target>")
+		if got != want || want == 500 && replyField(reply, "errorCode") != "501" {
+			t.Errorf("it answered %d, not %d: %s", got, want, reply)
 		}
 	}
 	video := httptest.NewServer(http.NotFoundHandler())

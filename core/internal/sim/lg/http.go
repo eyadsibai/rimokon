@@ -217,7 +217,9 @@ func (s *Sim) dmrControl(w http.ResponseWriter, r *http.Request, service string)
 			s.hung = false
 		}
 		switch {
-		case action == "Seek" && s.seekRefused(from), starts && s.opts.PlayFault == PlayRefused:
+		case action == "Seek" && s.seekRefused(from):
+			status, reply = 500, simkit.Fault(501, "Action Failed")
+		case starts && s.opts.PlayFault == PlayRefused:
 			status, reply = 500, simkit.Fault(701, "Transition not available")
 		case starts && s.opts.PlayFault == PlayLost:
 			s.mu.Unlock()
