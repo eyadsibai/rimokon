@@ -298,6 +298,12 @@ func (f *fixture) fails(err string, args ...string) {
 	f.cast(args...).Want(1, "", "cast: "+err+"\n")
 }
 
+// mistaken is a command that is itself the mistake, which has an exit code of its own.
+func (f *fixture) mistaken(err string, args ...string) {
+	f.t.Helper()
+	f.cast(args...).Want(2, "", "cast: "+err+"\n")
+}
+
 func (f *fixture) status() object {
 	f.t.Helper()
 	r := f.cast("status", "--json")

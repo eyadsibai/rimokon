@@ -470,7 +470,7 @@ func must(t *testing.T, err error) {
 
 // ---------- words beam says in more than one test ----------
 
-func errf(format string, a ...any) string { return "androidtv: " + fmt.Sprintf(format, a...) + "\n" }
+func errf(format string, a ...any) string { return "beam: " + fmt.Sprintf(format, a...) + "\n" }
 
 func needsADB(what string) string {
 	return errf("%s needs network debugging (ADB) on the TV. Set it up once with: rimokon -t living tv adb setup", what)
@@ -478,7 +478,7 @@ func needsADB(what string) string {
 
 // notReachable is a pattern: the reason is the OS's.
 func notReachable(host string) string {
-	return `androidtv: TV at ` + regexp.QuoteMeta(host) + ` not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
+	return `beam: TV at ` + regexp.QuoteMeta(host) + ` not reachable \(.+\)\. Is it on\? Try: rimokon on\n`
 }
 
 func anotherDevice(host, tv string) string {

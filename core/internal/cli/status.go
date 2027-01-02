@@ -92,7 +92,7 @@ func (c *command) statusJSON(ctx context.Context, tv *config.Dict, withTarget, w
 		if v.Known && v.Level >= 0 {
 			level = py.Number(strconv.Itoa(v.Level))
 		}
-		muted = v.Muted && !c.voice().plainVolume // (which has never said that it's muted)
+		muted = v.Muted
 	}
 	var playing any // what plays: only the TVs whose status says (an Android TV with ADB)
 	if p := answers.playing; p != nil && oneLine(p.State) != "" {
@@ -396,11 +396,13 @@ var (
 	running  = "/proc/self/exe" // Linux alone has it
 )
 
-// screenName is what to call the app on screen, the same in every remote (shared/apps).
-func (c *command) screenName(app string) (name, builtin string) {
-	if labels := device.About(c.kind).ScreenLabels; labels != nil {
-		for _, known := range apps.Known(c.kind) {
-			if slices.Contains(known.IDs(c.kind), app) {
+func (c *command) screenName(app string) (name, builtin string) { return screenName(c.kind, app) }
+
+// screenName is what to call the app on the screen of this kind of TV, the same in every remote (shared/apps).
+func screenName(kind, app string) (name, builtin string) {
+	if labels := device.About(kind).ScreenLabels; labels != nil {
+		for _, known := range apps.Known(kind) {
+			if slices.Contains(known.IDs(kind), app) {
 				return known.Label, ""
 			}
 		}

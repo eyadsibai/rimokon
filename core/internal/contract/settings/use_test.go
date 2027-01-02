@@ -68,7 +68,7 @@ func TestUse_Usage(t *testing.T) {
 	h := newHome(t)
 	h.write(usual, nil)
 	for _, args := range [][]string{{"use"}, {"use", "living", "bedroom"}} {
-		h.Beam(args...).Want(1, "", "beam: usage: rimokon use <tv>   (see: rimokon tvs)\n")
+		h.Beam(args...).Want(2, "", "beam: usage: rimokon use <tv>   (see: rimokon tvs)\n")
 	}
 	h.wantConf(usual)
 }

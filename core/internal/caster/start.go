@@ -354,7 +354,7 @@ func (p *queuePlayer) give(a *attempt) {
 	for _, address := range p.tv.addresses {
 		only = append(only, plainIP(address))
 	}
-	a.sent = &Sent{only: only, delay: p.current().delay, File: a.video.file, Convert: a.video.convert, Subs: a.video.subs, Cast: p.tv.cast()}
+	a.sent = &Sent{only: only, delay: p.current().delay, File: a.video.file, Type: a.video.mime, Convert: a.video.convert, Subs: a.video.subs, Cast: p.tv.cast()}
 	p.server.Send(a.sent)
 }
 
@@ -372,7 +372,7 @@ func (p *queuePlayer) media() handed {
 	case v.convert != nil:
 		h.url, h.mime, h.live = a.base+a.sent.StreamPath(int(p.on.offset), p.now().Nanosecond()), v.convert.mime(), v.convert.Live
 	default:
-		h.url, h.mime, h.seekable = a.base+a.sent.FilePath(), MIME(v.file), true
+		h.url, h.mime, h.seekable = a.base+a.sent.FilePath(), cmp.Or(v.mime, MIME(v.file)), true
 	}
 	if v.subs != "" {
 		ext := "srt"
@@ -414,10 +414,27 @@ func (p *queuePlayer) load() bool {
 	case p.tv.cast():
 		p.fail(errors.New("The Cast device refused the video: " + err.Error()))
 	case late && p.loadAgain(err):
+	case p.converts(false):
 	default:
 		p.fail(err)
 	}
 	return false
+}
+
+// converts is for music that a DLNA TV got as it is and didn't play, if only by what it says it plays: it's
+// converted, now and from now on. False when that isn't why. taken is inHD's, and then the TV has to have
+// fetched some of it: one that can't (a firewall, say) can't fetch a conversion either.
+func (p *queuePlayer) converts(taken bool) bool {
+	a, c, at := p.attempt, p.current(), int(p.pos.at)
+	if a.video == nil || a.video.file == "" || a.video.mime == "" || c.converts || taken && !a.sent.Reached() {
+		return false
+	}
+	p.log("INFO", "the TV didn't play the music as it is; converting it")
+	c.converts = true
+	p.letGo()
+	p.getReady("Converting it for this TV…", *c, at)
+	p.attempt.unasked = taken || a.unasked
+	return true
 }
 
 // inHD is for a video that went to a Cast device as it is, above 1080p, and didn't play: it's

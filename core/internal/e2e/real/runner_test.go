@@ -300,7 +300,7 @@ var fakeWakeDelay time.Duration
 
 func fakeTV(t *testing.T, wol bool, load lg.Load, fault string) *lg.Sim {
 	t.Helper()
-	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault})
+	s, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true, DLNAWakeDelay: fakeWakeDelay, WOL: wol, LoadTransition: load, PlayFault: fault, Sound: lg.RealSound(), Opens: lg.RealOpens})
 	check(t, err)
 	t.Cleanup(func() { check(t, s.Close()) })
 	return s
@@ -1258,6 +1258,43 @@ func casterRuns(r *runner) bool {
 	}
 	c.Close()
 	return true
+}
+
+// What ran out of time is named, also when that's while a command runs.
+func TestATimeoutNamesWhatItWaitedFor(t *testing.T) {
+	ctx := context.Background()
+	slow := func(ctx context.Context) (bool, error) {
+		<-ctx.Done()
+		return false, errors.Join(ctx.Err(), errors.New("couldn't stop it"))
+	}
+	err := waitFor(ctx, 20*time.Millisecond, "the TV to turn off", slow)
+	if err == nil || !strings.HasPrefix(err.Error(), "timed out after 20ms waiting for the TV to turn off: ") || !strings.Contains(err.Error(), "couldn't stop it") {
+		t.Errorf("a look that took too long: %v", err)
+	}
+	err = waitFor(ctx, 20*time.Millisecond, "the TV to turn off", func(context.Context) (bool, error) { return false, nil })
+	if err == nil || err.Error() != "timed out after 20ms waiting for the TV to turn off" {
+		t.Errorf("the plain one: %v", err)
+	}
+	// A fault of its own, or a Ctrl-C, isn't a timeout.
+	if err = waitFor(ctx, time.Minute, "the TV", func(context.Context) (bool, error) { return false, os.ErrNotExist }); err != os.ErrNotExist {
+		t.Errorf("a fault: %v", err)
+	}
+	stopped, stop := context.WithCancel(ctx)
+	time.AfterFunc(20*time.Millisecond, stop)
+	if err = waitFor(stopped, time.Minute, "the TV", slow); !errors.Is(err, context.Canceled) || strings.Contains(err.Error(), "timed out") {
+		t.Errorf("a Ctrl-C: %v", err)
+	}
+
+	err = outOfTime(ctx, []string{"vol", "12"}, 45*time.Second, context.DeadlineExceeded)
+	if err == nil || err.Error() != "beam vol hadn't ended after 45s: context deadline exceeded" {
+		t.Errorf("a command: %v", err)
+	}
+	if err = outOfTime(stopped, []string{"vol", "12"}, 45*time.Second, context.Canceled); err != context.Canceled {
+		t.Errorf("a command with Ctrl-C: %v", err)
+	}
+	if err = outOfTime(ctx, []string{"vol", "12"}, 45*time.Second, nil); err != nil {
+		t.Errorf("one that ended: %v", err)
+	}
 }
 
 // The simulator tests shorten the waits a real TV needs (TestMain); the

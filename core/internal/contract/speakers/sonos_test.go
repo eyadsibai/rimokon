@@ -50,8 +50,8 @@ func TestSonos_BeamTVVolIsTheTVs(t *testing.T) {
 	for _, c := range []struct {
 		args []string
 		out  string
-	}{{[]string{"tv", "vol"}, "volume:  12 \n"}, {[]string{"tv", "vol", "20"}, anything},
-		{[]string{"living", "tv", "vol"}, "volume:  20 \n"}, {[]string{"tv", "mute"}, anything}} {
+	}{{[]string{"tv", "vol"}, "12\n"}, {[]string{"tv", "vol", "20"}, anything},
+		{[]string{"living", "tv", "vol"}, "20\n"}, {[]string{"tv", "mute"}, anything}} {
 		if c.out == anything {
 			h.Beam(c.args...).WantMatch(0, anything, "")
 		} else {
@@ -79,7 +79,7 @@ func TestSonos_BeamTVByLGsOtherNames(t *testing.T) {
 	h := newHome(t)
 	for _, kind := range []string{"lgtv", "webos", "LG"} {
 		h.ConfigTOML("default = 'living'\n[tv.living]\nkind = '" + (kind) + "'\nhost = '" + (h.tvHost) + "'\n")
-		h.ok("volume:  12 \n", "tv", "vol")
+		h.ok("12\n", "tv", "vol")
 	}
 }
 

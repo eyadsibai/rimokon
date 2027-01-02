@@ -70,7 +70,7 @@ func TestCastAliasRefusesPlanFlag(t *testing.T) {
 // Music, and only the sound of a video, are planned as they'd be cast (#279).
 func TestCastOfflinePlanOfSound(t *testing.T) {
 	f := bareFixture(t)
-	f.configure(tvConfig{"living", "lg", "127.0.0.9"}, tvConfig{"kitchen", "chromecast", "127.0.0.8"})
+	f.configure(tvConfig{"living", "lg", "127.0.0.9"}, tvConfig{"kitchen", "chromecast", "127.0.0.8"}, tvConfig{"den", "dlna", "127.0.0.7"})
 	f.realMediaTools("ffmpeg", "ffprobe")
 	dir := t.TempDir()
 	sound := func(name string, args ...string) string {
@@ -89,22 +89,30 @@ func TestCastOfflinePlanOfSound(t *testing.T) {
 	must(t, os.Rename(f.makeMedia(dir, "renamed.mp4", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac"), renamed))
 	broken := filepath.Join(dir, "broken.flac")
 	must(t, os.WriteFile(broken, []byte("not music"), 0o600))
+	all := func(mode string) map[string]string {
+		return map[string]string{"living": mode, "kitchen": mode, "den": mode}
+	}
+	// Only a DLNA TV says what it plays, and only when it's asked.
+	asked := map[string]string{"living": "unknown", "kitchen": "convert", "den": "unknown"}
 	for _, c := range []struct {
-		name, want string
-		code       int
-		args       []string
+		name string
+		want map[string]string
+		code int
+		args []string
 	}{
-		{"an MP3 with a cover", "direct", 0, []string{covered}},
-		{"AAC in M4A", "direct", 0, []string{sound("song.m4a", "-c:a", "aac")}},
-		{"FLAC", "convert", 0, []string{sound("song.flac")}},
-		{"an MP3, converted anyway", "convert", 0, []string{"--transcode", covered}},
-		{"a film's sound", "convert", 0, []string{"--audio", film}},
-		{"a film with none", "", 1, []string{"--audio", silent}},
-		{"a film named as music", "", 1, []string{renamed}},
-		{"not music at all", "unknown", 0, []string{broken}},
-		{"a link's", "unknown", 0, []string{"--audio", "https://radio.example/listen"}},
+		{"an MP3 with a cover", all("direct"), 0, []string{covered}},
+		{"AAC in M4A", all("direct"), 0, []string{sound("song.m4a", "-c:a", "aac")}},
+		{"FLAC", asked, 0, []string{sound("song.flac")}},
+		{"FLAC, converted anyway", all("convert"), 0, []string{"--transcode", sound("again.flac")}},
+		{"AIFF, which no TV is asked about", all("convert"), 0, []string{sound("song.aiff")}},
+		{"an MP3, converted anyway", all("convert"), 0, []string{"--transcode", covered}},
+		{"a film's sound", all("convert"), 0, []string{"--audio", film}},
+		{"a film with none", nil, 1, []string{"--audio", silent}},
+		{"a film named as music", nil, 1, []string{renamed}},
+		{"not music at all", all("unknown"), 0, []string{broken}},
+		{"a link's", all("unknown"), 0, []string{"--audio", "https://radio.example/listen"}},
 	} {
-		r := f.Beam(append([]string{"cast", "--plan", "--json", "--to", "living,kitchen"}, c.args...)...)
+		r := f.Beam(append([]string{"cast", "--plan", "--json", "--to", "living,kitchen,den"}, c.args...)...)
 		var p object
 		if r.Code != c.code || json.Unmarshal([]byte(r.Out), &p) != nil {
 			t.Fatalf("%s: exit %d %q %q", c.name, r.Code, r.Out, r.Err)
@@ -115,10 +123,26 @@ func TestCastOfflinePlanOfSound(t *testing.T) {
 			}
 			continue
 		}
+		if len(list(p["targets"])) != len(c.want) {
+			t.Errorf("%s: %v", c.name, p["targets"])
+		}
 		for _, tv := range list(p["targets"]) {
-			if obj(tv)["mode"] != c.want || text(obj(tv)["reason"]) == "" {
-				t.Errorf("%s: %v, want %s", c.name, tv, c.want)
+			name, reason := text(obj(tv)["name"]), text(obj(tv)["reason"])
+			want, stream := c.want[name], "MP3"
+			if name == "living" {
+				stream = "WAV"
 			}
+			if obj(tv)["mode"] != want || reason == "" || want == "convert" && !strings.Contains(reason, stream) {
+				t.Errorf("%s: %v, want %s (%s)", c.name, tv, want, stream)
+			}
+		}
+	}
+	// The plan is whole unless a TV has to be asked. (With a Cast device it never is.)
+	for name, complete := range map[string]bool{"song.flac": false, "song.aiff": true} {
+		r := f.Beam("cast", "--plan", "--json", "--to", "living,den", filepath.Join(dir, name))
+		var p object
+		if r.Code != 0 || json.Unmarshal([]byte(r.Out), &p) != nil || p["complete"] != complete {
+			t.Errorf("%s: exit %d %q, want complete: %v", name, r.Code, r.Out, complete)
 		}
 	}
 	if len(f.conversions()) != 0 {

@@ -53,7 +53,7 @@ func TestSonosNativeGroupTransport(t *testing.T) {
 		}
 	}
 	for _, command := range []string{"state", "play", "pause", "stop", "track"} {
-		h.Beam("sonos", command, "extra").Want(1, "", "Error: Action '"+command+"' takes no parameter(s)\n")
+		h.Beam("sonos", command, "extra").Want(2, "", "beam: usage: rimokon sonos "+command+"\n")
 	}
 }
 

@@ -81,7 +81,7 @@ func (s *Screen) start(ctx context.Context, o Options, letGo func()) error {
 		s.tell(ctx, err)
 		s.undo(ctx, "couldn't start the wireless screen", undo)
 		s.reopen(ctx, letGo)
-		return errSaid
+		return said(err)
 	}
 	// Sunshine runs: from here on, off is the way back
 	if o.Layout == "mirror" { // the monitor of its own goes only now: had Sunshine not started, its windows would have moved for nothing

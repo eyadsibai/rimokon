@@ -7,7 +7,6 @@ import (
 	"math"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/denonavr"  // registers the denonavr speaker driver
@@ -109,8 +108,7 @@ func (c *speakerCommand) usage(msg string) int {
 	return 2
 }
 
-// vol is beam vol through the speaker: the volume, a new one (N), or up or down 5.
-// Only the first argument counts.
+// vol is rimokon vol through the speaker, as a TV's (volumeArg): the volume, a new one (N), or up or down 5.
 func (c *speakerCommand) vol(ctx context.Context, args []string) int {
 	if c.nativeDB {
 		if c.setup != nil {
@@ -118,16 +116,9 @@ func (c *speakerCommand) vol(ctx context.Context, args []string) int {
 		}
 		return c.receiverVolume(ctx, args)
 	}
-	arg := ""
-	if len(args) > 0 {
-		arg = args[0]
-	}
-	level := 0
-	if arg != "" && arg != "up" && arg != "down" {
-		var ok bool
-		if level, ok = speakerLevel(arg); !ok {
-			return c.usage(c.badVolume())
-		}
+	step, level, ok := volumeArg(args)
+	if !ok {
+		return c.usage(volumeUsage)
 	}
 	if c.setup != nil {
 		return c.usage(c.setup.Error())
@@ -136,15 +127,15 @@ func (c *speakerCommand) vol(ctx context.Context, args []string) int {
 	if err != nil {
 		return c.fail(err)
 	}
-	switch arg {
-	case "":
+	switch {
+	case len(args) == 0:
 		var v device.Volume
 		if v, err = c.sp.Volume(ctx); err == nil {
 			fmt.Fprintln(c.stdout, v.Level)
 		}
-	case "up":
+	case step > 0:
 		err = c.sp.SetVolume(ctx, device.VolumeChange{Step: min(5*max(1, c.times), louderMost)})
-	case "down":
+	case step < 0:
 		err = c.sp.SetVolume(ctx, device.VolumeChange{Step: -5 * max(1, c.times)})
 	default:
 		err = c.sp.SetVolume(ctx, device.VolumeChange{To: level})
@@ -250,13 +241,13 @@ func (b *beam) sonos(ctx context.Context, args []string, spk *config.Dict) int {
 			if len(names) == 0 {
 				return b.die("no speaker set up (rimokon setup finds them)")
 			}
-			return b.die(fmt.Sprintf("which speaker? rimokon -s <name> ... (%s)", strings.Join(names, ", ")))
+			return b.usage(fmt.Sprintf("which speaker? rimokon -s <name> ... (%s)", strings.Join(names, ", ")))
 		}
 		host, kind = choice.Value("host"), choice.Value("kind")
 		only = choice.Value("name")
 	}
 	if kind != "sonos" {
-		return b.die(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, host), kind))
+		return b.usage(fmt.Sprintf("%s is a %s speaker, not a Sonos; rimokon vol and rimokon mute work on it", or(name, host), kind))
 	}
 	if host == "" { // a line with no address: soco-cli would look for a speaker itself
 		return b.die("the Sonos has no address; set host in its [speaker.<name>] table")
@@ -303,8 +294,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 	switch {
 	case name == "state" || name == "play" || name == "pause" || name == "stop" || name == "track":
 		if len(args) != 0 {
-			fmt.Fprintf(c.stderr, "Error: Action '%s' takes no parameter(s)\n", name)
-			return 1
+			return c.usage("usage: rimokon sonos " + name)
 		}
 		out, err := "", c.find(ctx, true)
 		if err == nil {
@@ -331,15 +321,15 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 			return err
 		}
 	case name == "volume" && len(args) == 1:
-		level, ok := speakerLevel(args[0])
+		level, ok := volumeLevel(args[0])
 		if !ok {
-			return c.usage(c.badVolume())
+			return c.usage(levelUsage)
 		}
 		do = func(device.SonosCommander) error { return c.sp.SetVolume(ctx, device.VolumeChange{To: level}) }
 	case name == "relative_volume" && len(args) == 1:
 		step, ok := signedNumber(args[0])
 		if !ok {
-			return c.usage("usage: relative_volume <+/-N>")
+			return c.usage("usage: " + sonosUsage[name])
 		}
 		do = func(cmd device.SonosCommander) error { return cmd.RelativeVolume(ctx, step) }
 	case name == "mute" && len(args) == 0:
@@ -380,32 +370,8 @@ func onOff(on bool) string {
 	return "off"
 }
 
-// die says msg: "rimokon: <msg>", exit 1.
-func (b *beam) die(msg string) int {
-	fmt.Fprintf(b.stderr, "%s: %s\n", naming.Command(), textfmt.PrintableLines(msg))
-	return 1
-}
-
 // signedPattern is a step: digits of any script, with a sign before them or not.
 var signedPattern = lazy.Pattern(`^[+-]?\p{Nd}+$`)
-
-// badVolume says what vol takes.
-func (c *speakerCommand) badVolume() string {
-	if device.AboutSpeaker(c.cfg.Kind).NativeDB {
-		return dbUsage
-	}
-	return "the volume is a number from 0 to 100"
-}
-
-// speakerLevel is a volume from 0 to 100: digits only, so -5 isn't 0, and 150 isn't as loud as it goes.
-func speakerLevel(s string) (int, bool) {
-	s = py.Strip(s)
-	if !py.IsDigits(s) || utf8.RuneCountInString(s) > 3 {
-		return 0, false
-	}
-	n, _ := saturated(s, 1000)
-	return n, n <= 100
-}
 
 // signedNumber is a step as sonos.py took it: digits, with + or - before them or not.
 // It's sent as it is, however large, and the speaker says whether it takes it, as with

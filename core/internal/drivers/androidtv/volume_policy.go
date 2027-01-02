@@ -130,13 +130,17 @@ var (
 	reportQuiet = 100 * time.Millisecond
 )
 
-func (k volumeKeys) VolumeUp(ctx context.Context, from int) (device.Volume, error) {
+func (k volumeKeys) VolumeKey(ctx context.Context, from int, up bool) (device.Volume, error) {
 	now := k.s.r.State()
-	if v := now.Volume; v != nil && v.Level == from && v.Level >= v.Max {
+	if v := now.Volume; up && v != nil && v.Level == from && v.Level >= v.Max {
 		return device.Volume{Level: v.Level, Known: true, Muted: v.Muted}, nil
 	}
+	key := remotev2.KeyVolumeUp
+	if !up {
+		key = remotev2.KeyVolumeDown
+	}
 	before := now.VolumeReports
-	if err := k.s.r.Link().Send(ctx, func() error { return k.s.send(remotev2.KeyVolumeUp) }); err != nil {
+	if err := k.s.r.Link().Send(ctx, func() error { return k.s.send(key) }); err != nil {
 		return device.Volume{}, err
 	}
 	end := time.Now().Add(reportWait)
@@ -150,7 +154,7 @@ func (k volumeKeys) VolumeUp(ctx context.Context, from int) (device.Volume, erro
 		if st.VolumeReports != seen {
 			seen, since = st.VolumeReports, time.Now()
 		}
-		if seen != before && st.Volume.Level > from && time.Since(since) >= reportQuiet {
+		if seen != before && st.Volume != nil && st.Volume.Level != from && time.Since(since) >= reportQuiet {
 			k.s.pressed.Store(false) // the TV has taken it: closing needn't wait for that
 			return device.Volume{Level: st.Volume.Level, Known: true, Muted: st.Volume.Muted}, nil
 		}
