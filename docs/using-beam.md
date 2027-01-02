@@ -882,7 +882,8 @@ Rimokon shows the picture for 15 seconds by default. Set `--for` to a
 duration from `5s` to `10m`. Press Ctrl-C or run `message --clear` for the
 same TV to finish early. Clearing when no message is active does nothing.
 Only one message can be on at a time, also with several TVs. Another is
-refused until the first has ended.
+refused until the first has ended. A message also ends, within a few seconds,
+when another video takes its place on the TV.
 
 If the TV reports standby or its picture is off, or Rimokon can't reach
 the receiver before sending, the command exits with code 3 and tells you

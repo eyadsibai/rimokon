@@ -351,12 +351,33 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 	}
 	shown = true
 	fmt.Fprintf(out, "Showing message for %s. Press Ctrl-C to clear it.\n", duration)
-	wait := time.NewTimer(duration)
-	defer wait.Stop()
-	select {
-	case <-show.Done():
-		return show.Err()
-	case <-wait.C:
-		return nil
+	return messageStays(show, r, duration, out)
+}
+
+// messageLooks is how often a TV is asked whether the message is still on it.
+const messageLooks = 2 * time.Second
+
+// messageStays waits for as long as a message that's on the TV lasts: for less than it was to if something else
+// has taken its place there, or somebody has ended it. Nothing is held for it then that another message, or a
+// film, may want.
+func messageStays(ctx context.Context, r screenCheckReceiver, lasts time.Duration, out io.Writer) error {
+	lasting, cancel := context.WithTimeout(ctx, lasts) // for the questions too: a slow answer doesn't make it longer
+	defer cancel()
+	look := time.NewTicker(messageLooks)
+	defer look.Stop()
+	for {
+		select {
+		case <-lasting.Done():
+			return ctx.Err()
+		case <-look.C:
+		}
+		switch own, err := r.owns(lasting); {
+		case errors.Is(err, errScreenFinished):
+			fmt.Fprintln(out, "The message was ended at the TV.")
+			return nil
+		case err == nil && !own:
+			fmt.Fprintln(out, "Another video or app has taken the message's place on the TV.")
+			return nil
+		}
 	}
 }
