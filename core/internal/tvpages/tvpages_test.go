@@ -244,17 +244,27 @@ var (
 	wayRows = []string{"TVs and speakers", "What goes on the TV", "Beyond the remote", "Where you use it", "What you install"}
 )
 
+// untagged is a piece of the website as people read it.
+func untagged(s string) string {
+	return html.UnescapeString(regexp.MustCompile(`<[^>]+>`).ReplaceAllString(s, ""))
+}
+
+// unmarked is a piece of the README as the website writes it: no marks, no links, and curly apostrophes.
+func unmarked(s string) string {
+	s = regexp.MustCompile(`\[([^]]+)\]\([^)]+\)`).ReplaceAllString(s, "$1")
+	return strings.NewReplacer("**", "", "`", "", "'", "’").Replace(s)
+}
+
 // waysOnTheSite is the home page's table of the ways to control a TV: its head, then its rows. On a phone the
 // head is hidden, so each answer has to carry the name of its way.
 func waysOnTheSite(t *testing.T) [][]string {
 	t.Helper()
 	table := regexp.MustCompile(`(?s)<table class="ways"[^>]*>.*?</table>`).FindString(read(t, "site/index.html"))
-	tagRE := regexp.MustCompile(`<[^>]+>`)
 	var all [][]string
 	for _, row := range regexp.MustCompile(`(?s)<tr>.*?</tr>`).FindAllString(table, -1) {
 		var cells []string
 		for i, c := range regexp.MustCompile(`(?s)<t[hd]([^>]*)>(.*?)</t[hd]>`).FindAllStringSubmatch(row, -1) {
-			cells = append(cells, html.UnescapeString(tagRE.ReplaceAllString(c[2], "")))
+			cells = append(cells, untagged(c[2]))
 			if len(all) > 0 && i > 0 && i <= len(ways) && c[1] != ` data-way="`+ways[i-1]+`"` {
 				t.Errorf("the website: on a phone, %q has no %q above it: %q", cells[i], ways[i-1], c[1])
 			}
@@ -267,8 +277,6 @@ func waysOnTheSite(t *testing.T) [][]string {
 // waysInTheReadme is the README's table of them, as the home page writes it.
 func waysInTheReadme(t *testing.T) [][]string {
 	t.Helper()
-	linkRE := regexp.MustCompile(`\[([^]]+)\]\([^)]+\)`)
-	plain := strings.NewReplacer("**", "", "`", "", "'", "’")
 	var all [][]string
 	for _, line := range strings.Split(read(t, "README.md"), "\n") {
 		if len(all) == 0 && !strings.HasPrefix(line, "| | "+ways[0]+" |") {
@@ -282,7 +290,7 @@ func waysInTheReadme(t *testing.T) [][]string {
 		}
 		var cells []string
 		for _, c := range strings.Split(strings.Trim(line, "|"), "|") {
-			cells = append(cells, strings.TrimSpace(plain.Replace(linkRE.ReplaceAllString(c, "$1"))))
+			cells = append(cells, strings.TrimSpace(unmarked(c)))
 		}
 		all = append(all, cells)
 	}

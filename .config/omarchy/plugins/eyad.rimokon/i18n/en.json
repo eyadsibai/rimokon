@@ -11,7 +11,7 @@
   "panel.renameDetail": "Your settings and pairings are still in a folder with the old name. A terminal opens and moves them.",
   "panel.noTv": "No TV or speaker set up yet",
   "panel.setup": "Set up",
-  "panel.setupDetail": "Finds the TVs and speakers on your network and pairs the ones you pick.",
+  "panel.setupDetail": "Looks for compatible TVs and speakers on your network and pairs the ones you pick.",
   "panel.pair": "Pair the TV",
   "panel.pairDetail": "The TV asks whether Rimokon may control it. Accept that on the TV.",
   "panel.goneDetail": "Pick another one above, or set this one up again.",

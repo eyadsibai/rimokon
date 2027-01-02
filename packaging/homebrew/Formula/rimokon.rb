@@ -39,7 +39,7 @@ class Rimokon < Formula
       have another name:
         https://github.com/eyadsibai/rimokon/blob/main/docs/install.md#coming-from-013-or-older
 
-      Find and pair your TVs and speakers:
+      Set up your TVs and speakers:
         rimokon setup
 
       When macOS asks about incoming connections, allow rimokon so the TV can

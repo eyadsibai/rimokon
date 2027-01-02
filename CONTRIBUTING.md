@@ -235,6 +235,12 @@ On slow mirror days the E2E apt step alone has taken 8–12 min ([#686](https://
 
 The CI and release workflows pin the same Go patch version. `go-minimum` builds and vets the code, tests and macOS files included, with exactly the release in `core/go.mod`'s `go` line (through `GOTOOLCHAIN`), so a call into a newer standard library fails the pull request. Raising that line on purpose means raising the job's `GOTOOLCHAIN` with it; `internal/ci` keeps the two equal. The release workflow checks Linux CI on the tag, runs the sealed contracts and package smoke checks on both native Linux binaries, and attaches those artifacts and the macOS archive with SHA256SUMS before publishing. The AUR check runs on every change because the source tests and installer read across the tree.
 
+The README and the home page say near the top which release they describe: the newest one that has notes in `docs/release-notes`. So a release begins with its notes, in `docs/release-notes/vX.Y.Z.md`, and then this command, which writes its number on both pages. Until that's done, `TestThePagesSayTheirRelease` fails:
+
+```sh
+RIMOKON_GOLDEN=write go -C core test -count=1 ./internal/ci -run TestThePagesSayTheirRelease
+```
+
 A manual new release run for an already-published tag is expected to fail by design: the macOS archive is not byte-reproducible, and older tags lack tag CI. Recover by rerunning the original release workflow's failed jobs, retaining its verified artifacts. Published assets may never be replaced with differing bytes; changes that require different artifacts need a new tag.
 
 The website tells of the newest release, so it goes out with each release: [pages.yml](.github/workflows/pages.yml) runs once the release workflow has succeeded, as the bar plugin's mirror does. A change to `site/` or `assets/` that's merged in between waits for the next release. To correct the website sooner, make a branch from the release's tag with only the correction, and bring the same correction to `main` with a pull request. Then run the [Website workflow](https://github.com/eyadsibai/rimokon/actions/workflows/pages.yml) by hand, from `main`, with that branch as its `ref`. It checks the pages in the release's own source first: if one names a command that the release doesn't have, nothing is published.

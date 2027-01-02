@@ -97,6 +97,8 @@ The seconds were measured on the simulator, which loads a video as slowly as a r
 
 To see how soon the TV answers before a key, add `RIMOKON_E2E_RUN=key_answers`. It presses right and left in turn for about half a minute, and also runs only when you ask for it.
 
+To measure how fast commands are on your LG, add `RIMOKON_E2E_RUN=speed`. It took less than a minute on a simulator, and runs only when you ask for it. It prints the median and the 90th percentile of 40 runs of `rimokon vol down` and `vol up`, from the start of the command until the TV says its new volume, and of `rimokon status` and `rimokon status --json`, from start to end. The volume goes one step down and up again, and ends where it was. The TV has to be on, not muted, and at a volume of 1 or more. These times include your Wi-Fi, which the ones in [Rimokon speed and size](performance.md) don't.
+
 The YouTube searches (`nature documentary`, and a made-up word such as `zqx123456789`) go into the TV's YouTube search history. The Arabic notice and the screenshot checks prove Rimokon sent them, not that they look right: see below.
 
 ## By hand

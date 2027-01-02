@@ -116,7 +116,7 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 		{"grouping", home(noTV, with(kitchen, `"can_level"`, `"can_group":true,"can_level"`)), []string{"Group"}, "play volume group remote setup refresh", "", speaker, true, "kitchen · 25"},
 		{"many", home(denOn, denBedroom, kitchen, bothSpeakers), []string{"den"}, "device power volume display move remote cast setup refresh", "", tv, true, "den · On · YouTube · kitchen 25"},
 		{"nothing", `{` + noTV + noSpeaker + `"setup":{"configured":false}}`, []string{"Rimokon", "No TV or speaker set up yet", "Set up",
-			"Finds the TVs and speakers on your network and pairs the ones you pick."}, "needs refresh", "", off, false, "No TV or speaker set up yet · open the panel to set one up"},
+			"Looks for compatible TVs and speakers on your network and pairs the ones you pick."}, "needs refresh", "", off, false, "No TV or speaker set up yet · open the panel to set one up"},
 		{"old", with(den, can, ""), []string{"Rimokon", "Older than this widget", "Update Rimokon"}, "needs refresh", "", off, false, "Rimokon is older than this widget · open the panel to update it"},
 	}
 	for _, language := range []string{"en", "ar"} {

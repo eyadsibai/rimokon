@@ -31,6 +31,8 @@
 
 A *rimokon* (リモコン) is what people in Japan call a remote control. This one runs on your computer. It looks for compatible TVs and speakers on your home network and talks to them directly.
 
+This page describes Rimokon 0.13.0 and what was added since. If yours doesn't know a command, update it, or wait for the next release. `rimokon version` says which one you have.
+
 ## Why Rimokon
 
 - **One remote for every room.** TVs and speakers from different makers take the same commands, each by the name you give it. If a TV can't do something, Rimokon says so.
@@ -79,10 +81,10 @@ The first looks for compatible TVs and speakers on your network, and pairs the o
 
 On LG, the remote names the [Sound Share screen](docs/using-beam.md#sound-share-on-lg). `rimokon close "Sound Share"` asks to leave it. Only the TV can tell you whether a phone is still connected.
 
-Run `rimokon setup` again for each other TV. It saves the speakers it finds by itself. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
+Run `rimokon setup` again for each other TV. You don't have to pick speakers: it saves each one it finds. `rimokon tvs` lists your TVs and marks the one commands go to when you don't name one.
 
 - **TV changed address?** Rimokon can find an LG or Samsung TV again by its saved MAC address, an Android TV by its certificate's key, a Chromecast, another DLNA TV or a Sonos, HEOS or MusicCast speaker by its ID and MAC address together, and a Roku or a Denon or Marantz receiver by its MAC address. If a different device answers and yours can't be found, check its address and run `rimokon setup`.
-- **Setup missed your TV or speaker?** Give it the address: `rimokon setup <TV IP>`.
+- **Setup missed your TV or speaker?** Give it the address: `rimokon setup <address>`.
 - **Away from home?** [Control a TV or a speaker over a private route](docs/using-beam.md#away-from-home) such as Tailscale, and cast a link straight to a video. The guide says what works from there and what doesn't.
 - **Something doesn't work?** `rimokon doctor` checks your setup, and [`rimokon logs`](docs/using-beam.md#the-log) shows what failed. `rimokon version` says which version you have.
 - **Looking for a command?** `rimokon --help` is a short guide. `rimokon help cast` explains one command, as `--help` after any command does, `rimokon help all` lists every one, and `rimokon help config` is about the settings.
@@ -249,7 +251,7 @@ Each kind has a page with what to switch on first, how to pair it and the usual 
 
 | Feature | LG webOS (2014+) | Samsung Tizen (2016+) | Android TV / Google TV | Roku | Chromecast, Nest displays | Other DLNA TVs | Plugged in, over HDMI-CEC (Linux) | Needs |
 |---|---|---|---|---|---|---|---|---|
-| Found by `rimokon setup` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ with a CEC adapter | TV on, same network (not a guest network); for HDMI-CEC, `libcec` and an adapter ([setup](docs/install.md#a-tv-over-hdmi-cec)) |
+| `rimokon setup` looks for it | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ with a CEC adapter | TV on, same network (not a guest network); for HDMI-CEC, `libcec` and an adapter ([setup](docs/install.md#a-tv-over-hdmi-cec)) |
 | Power, inputs, apps, keys, terminal remote | ✅ | ✅ | ✅ | Keys and apps; power and inputs on a Roku TV, not on a player | No | No | Power, keys, and switching to this computer; no apps | Pair once (accept the prompt, or type the code, on the TV); HDMI-CEC needs no pairing |
 | Volume and mute | ✅ | ✅ | ✅ | Up, down and mute | ✅ | Most, while casting | Up, down and mute; a level through an audio system | Nothing extra |
 | Turn on from the laptop | ✅ | ✅ | ✅ most models | Roku TVs; a player is always on | Casting turns the TV on (HDMI-CEC) | No | ✅ | The TV's "Turn on via Wi-Fi / network standby" setting, or CEC on in its settings |
@@ -270,7 +272,7 @@ ADB is an Android TV's **network debugging**, in its Developer options: optional
 
 And the speakers a TV's sound can play through, for `rimokon vol`, `rimokon mute`, the bar and the Mac app:
 
-| Speaker | Found by `rimokon setup` | Volume and mute | Needs |
+| Speaker | `rimokon setup` looks for it | Volume and mute | Needs |
 |---|---|---|---|
 | Sonos | ✅ | ✅ | Nothing extra (Rimokon speaks to it itself; `soco-cli` only for other `rimokon sonos` commands) |
 | Denon / Marantz (HEOS) | ✅ | ✅ | Nothing extra (the HEOS CLI, TCP port 1255) |
@@ -282,6 +284,14 @@ The IP Control receiver driver has been tested only with a simulator.
 Tested on an LG webOS TV with an Intel Arc laptop on Omarchy. The Android TV support is tested on every change against Google's own Google TV emulator (pairing, status, keys, apps, typing, volume and mute, standby and back, and the bar remote), but not yet on a real Android TV set, and talking to one was tried on a simulator only; the Google Cast support is new, and HDMI-CEC and the HEOS and MusicCast speakers haven't been tried on real hardware yet. Every change is also tested in CI against a real DLNA renderer (casting, the queue, volume), against simulators of LG's and Samsung's control APIs, which check Rimokon's side of those protocols but not the TVs' own software, and, when the CI machine allows it, against a virtual HDMI-CEC bus ([how](CONTRIBUTING.md#testing-against-emulators-and-simulators)).
 
 </details>
+
+### How it's built
+
+The program is written in Go, with the [MIT license](LICENSE). Your TVs, speakers and settings are in one text file that you can read and edit, `~/.config/rimokon/config.toml`.
+
+- **Tested as a whole.** Every change to the program is tested with a simulated TV of each kind. The tests run Rimokon itself, and check what it prints and what reaches the TV.
+- **Tried on two real devices.** They are an LG TV and a Sonos speaker. Everything else has only been tried with programs that play its part, such as simulators and Google's own TV emulator.
+- **Keys stay private.** Pairing keys are in files that only you can read. Rimokon keeps them and the pairing codes out of its log, and off the command lines of the programs it starts, which other programs can read.
 
 ## Privacy
 

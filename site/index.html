@@ -59,7 +59,7 @@
   <div class="pitch">
    <p class="lede">Turn on your TVs, set the volume and send them a film, from your terminal, your desktop bar or your phone.</p>
    <p class="actions"><a class="go" href="#install">Install Rimokon</a> <a href="#tvs">Check your TV</a></p>
-   <p class="fine">Free and open source, for Linux and macOS.</p>
+   <p class="fine">Free and open source, for Linux and macOS. This page describes Rimokon 0.13.0.</p>
   </div>
   <div class="demo" id="demo" role="group" aria-label="A sample TV and a remote to try">
    <div class="set">
@@ -283,7 +283,7 @@ host = "&lt;ip&gt;"</pre><p>For a TV on a private route, <code>rimokon setup --r
       <table>
         <thead><tr><th scope="col">Feature</th><th scope="col" class="lg">LG webOS <small>2014 and newer</small></th><th scope="col" class="ss">Samsung Tizen <small>2016 and newer</small></th><th scope="col" class="atv">Android TV <small>and Google TV</small></th><th scope="col" class="rk">Roku <small>TVs and players</small></th><th scope="col" class="cc">Chromecast <small>and Nest displays</small></th><th scope="col" class="dlna">Other TVs <small>with DLNA</small></th><th scope="col" class="cec">HDMI-CEC <small>on Linux</small></th><th scope="col">Needs</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Found automatically by <code>rimokon setup</code></th><td class="lg y">Yes</td><td class="ss y">Yes</td><td class="atv y">Yes</td><td class="rk y">Yes</td><td class="cc y">Yes</td><td class="dlna y">Yes</td><td class="cec y">Yes<small><span class="vh">, </span>with a CEC adapter</small></td><td class="need">TV on, same network (not a guest network). For HDMI-CEC, <code>libcec</code></td></tr>
+          <tr><th scope="row"><code>rimokon setup</code> looks for it</th><td class="lg y">Yes</td><td class="ss y">Yes</td><td class="atv y">Yes</td><td class="rk y">Yes</td><td class="cc y">Yes</td><td class="dlna y">Yes</td><td class="cec y">Yes<small><span class="vh">, </span>with a CEC adapter</small></td><td class="need">TV on, same network (not a guest network). For HDMI-CEC, <code>libcec</code></td></tr>
           <tr><th scope="row">Power, inputs, apps, keys, terminal remote</th><td class="lg y">Yes</td><td class="ss y">Yes</td><td class="atv y">Yes</td><td class="rk p">Some<small><span class="vh">, </span>a player has no power or inputs</small></td><td class="cc n">No</td><td class="dlna n">No</td><td class="cec p">Some<small><span class="vh">, </span>power, keys, input; no apps</small></td><td class="need">Pair once: accept the prompt, or type the code, on the TV. HDMI-CEC needs no pairing</td></tr>
           <tr><th scope="row">Volume and mute</th><td class="lg y">Yes</td><td class="ss y">Yes</td><td class="atv y">Yes</td><td class="rk p">Steps<small><span class="vh">, </span>up, down, mute</small></td><td class="cc y">Yes</td><td class="dlna p">Most<small><span class="vh">, </span>while casting</small></td><td class="cec p">Steps<small><span class="vh">, </span>up, down, mute</small></td><td class="need">Nothing extra</td></tr>
           <tr><th scope="row">Turn on from the laptop</th><td class="lg y">Yes</td><td class="ss y">Yes</td><td class="atv y">Yes<small><span class="vh">, </span>most models</small></td><td class="rk p">Roku TVs<small><span class="vh">, </span>a player is always on</small></td><td class="cc p">Partly<small><span class="vh">, </span>casting turns its TV on</small></td><td class="dlna n">No</td><td class="cec y">Yes</td><td class="need">The TV’s “Turn on via Wi-Fi / network standby” setting, or CEC on</td></tr>
@@ -304,6 +304,13 @@ host = "&lt;ip&gt;"</pre><p>For a TV on a private route, <code>rimokon setup --r
   </div>
   <h3 id="tv-pages">One page for each</h3>
   <ul class="pages"><li><a href="tv/lg.html">LG</a></li><li><a href="tv/samsung.html">Samsung</a></li><li><a href="tv/androidtv.html">Android TV and Google TV</a></li><li><a href="tv/roku.html">Roku</a></li><li><a href="tv/chromecast.html">Chromecast</a></li><li><a href="tv/dlna.html">Other TVs with DLNA</a></li><li><a href="tv/cec.html">HDMI-CEC</a></li></ul>
+  <h3 id="built" class="apart">How it’s built</h3>
+  <p class="apart">The program is written in Go, with the <a href="https://github.com/eyadsibai/rimokon/blob/main/LICENSE">MIT license</a>. Your TVs, speakers and settings are in one text file that you can read and edit, <code>~/.config/rimokon/config.toml</code>.</p>
+  <dl class="does">
+   <div><dt>Tested as a whole</dt><dd>Every change to the program is tested with a simulated TV of each kind. The tests run Rimokon itself, and check what it prints and what reaches the TV.</dd></div>
+   <div><dt>Tried on two real devices</dt><dd>They are an LG TV and a Sonos speaker. Everything else has only been tried with programs that play its part, such as simulators and Google’s own TV emulator.</dd></div>
+   <div><dt>Keys stay private</dt><dd>Pairing keys are in files that only you can read. Rimokon keeps them and the pairing codes out of its log, and off the command lines of the programs it starts, which other programs can read.</dd></div>
+  </dl>
   <details><summary>Model limitations and hardware testing</summary>
    <p>Rimokon is developed on an LG webOS TV with an Intel Arc laptop on Omarchy. Android TV support has been tested on the Google TV emulator. Google Cast support is new, and the HEOS and MusicCast speakers haven’t been tried on real hardware yet. Reports from real TVs help fill in the gaps.</p>
    <ul class="nots">
@@ -359,7 +366,7 @@ rimokon setup</pre><button class="copy" data-copy="in-src" hidden>Copy</button><
    <div class="pairing">
     <p>To try the controls before pairing, run <code>rimokon demo</code>. Its private browser remote controls a simulated TV and speaker on this computer. Try <code>rimokon cast sample.mp4</code> at its prompt to play the bundled clip.</p>
     <h3>Then pair your first TV</h3>
-    <ol><li>Choose your TV from the list in <code>rimokon setup</code>.</li><li>Accept the prompt on the TV, or type the code it shows. Link your speaker if you use one.</li><li>Run <code>rimokon status</code> to check the connection, and <code>rimokon remote</code> to try the keys.</li></ol>
+    <ol><li>Choose your TV from the list in <code>rimokon setup</code>. If it isn’t there, give its address: <code>rimokon setup &lt;address&gt;</code>.</li><li>Accept the prompt on the TV, or type the code it shows. Link your speaker if you use one.</li><li>Run <code>rimokon status</code> to check the connection, and <code>rimokon remote</code> to try the keys.</li></ol>
     <p>If something is wrong, <code>rimokon doctor</code> checks the setup and says what to fix. <code>rimokon version</code> shows what you have installed.</p>
    </div>
   </div>

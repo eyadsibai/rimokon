@@ -1473,7 +1473,7 @@ Scripts can use the same endpoint, `POST /cast` with the key in the `X-Rimokon-T
 
 ### From an AI agent
 
-Rimokon comes with an [agent skill](../skills/rimokon/SKILL.md), so you can ask an AI agent instead of typing: *"put the movie scene on"*, *"bedroom TV to 15"*, *"find the new Veritasium video and play it on the living room TV"*. The skill teaches the agent Rimokon's commands, how to find your TVs, speakers and scenes, and which commands to ask you about first (forgetting a TV, the firewall, the wireless screen). It doesn't give the agent anything new: it runs the same `rimokon` commands you would, on your machine.
+Rimokon comes with an [agent skill](../skills/rimokon/SKILL.md), so you can ask an AI agent instead of typing: *"put the movie scene on"*, *"bedroom TV to 15"*, *"find the new Veritasium video and play it on the living room TV"*. The skill teaches the agent Rimokon's commands, how to see which TVs, speakers and scenes you have, and which commands to ask you about first (forgetting a TV, the firewall, the wireless screen). It doesn't give the agent anything new: it runs the same `rimokon` commands you would, on your machine.
 
 Run `rimokon agents install`. It finds the agents you use by their config folders and installs the skill from your copy of Rimokon. It needs no download, TV or setup. You can also name just the agents you want:
 
@@ -1587,7 +1587,7 @@ claude mcp add rimokon -- rimokon mcp
 
 | Area | Commands |
 |---|---|
-| Setting up | `rimokon setup` finds, pairs and names your TVs and speakers; `rimokon tvs`, `rimokon use`, `rimokon link`, `rimokon forget` |
+| Setting up | `rimokon setup` looks for compatible TVs and speakers on your network, then pairs and names them. If it doesn't find yours, give its address: `rimokon setup <address>`; `rimokon tvs`, `rimokon use`, `rimokon link`, `rimokon forget` |
 | Checking | `rimokon version` identifies the installed build. `rimokon doctor` checks the whole setup (tools, config, pairing, each TV and speaker, casting and the firewall, the wireless screen) and says what to fix; it changes nothing |
 | The remote | `rimokon on`, `off`, `vol`, `input`, `app`, `close`, `key`, `notify`, `alert`, `play`, `pause`, `stop`, `ff`, `rew`, `type` (and on LG `gridtype`, for Plex's, Prime Video's and Shahid's own letter grid), `open <url>` (the TV's browser), `pair`, `rimokon youtube`, and `rimokon remote`, a full remote in the terminal (with a mouse pointer on LG). `rimokon tv --help` lists what your TV can do. Over HDMI-CEC (Linux): power, volume, keys and `rimokon input`, which switches the TV to this computer |
 | App buttons | `rimokon apps` lists your favourite apps (`apps` in config.toml) and which of them the current TV can open ([more](#app-buttons-your-favourites)); `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging) |
@@ -1619,7 +1619,7 @@ rimokon <tv> <command>         the same, naming the TV first: rimokon bedroom vo
                                of its name does, when no other TV's starts the same: rimokon bed off)
 
 rimokon version | --version   installed Rimokon version
-rimokon setup [ip]             find the TVs and speakers on the network, pair, name and save them
+rimokon setup [ip]             look for TVs and speakers on the network, pair, name and save them
 rimokon setup --remote HOST --kind KIND [--name NAME]  pair a TV over a trusted private route
 rimokon setup --yes [ip]       accept the LG Developer Mode renewal timer offer
 rimokon settings move          give the settings, state and cache folders their new name, rimokon

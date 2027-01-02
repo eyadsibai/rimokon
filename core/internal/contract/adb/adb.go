@@ -11,6 +11,8 @@
 //
 //	devstate      "", device, unauthorized, offline, gone; "offline>device": offline once, then device
 //	serial        the serial `adb devices` lists (default 192.0.2.31:5555); connect sets it
+//	pair          nothing to set: 123456 is the code. It asks for a code that it isn't given, and reads it from its stdin
+//	no_server     present: adb's server isn't running. What needs it first starts it, says so on stderr, and removes the file
 //	connect       what `adb connect` says (default "connected to <serial>")
 //	after_connect the devstate a connect leaves (default device)
 //	mdns          the lines of `adb mdns services`
@@ -31,6 +33,7 @@
 package adb
 
 import (
+	"bufio"
 	"fmt"
 	"io"
 	"math"
@@ -87,6 +90,15 @@ func Main(args []string) (code int) {
 	}
 	state := strings.TrimSpace(read("devstate", ""))
 	serial := strings.TrimSpace(read("serial", "192.0.2.31:5555"))
+	startServer := func() { // its words are those of adb 37.0.0, which has them on stderr before its answer
+		if has("no_server") {
+			fmt.Fprint(os.Stderr, "* daemon not running; starting now at tcp:5037\n* daemon started successfully\n")
+			os.Remove(filepath.Join(d, "no_server"))
+		}
+	}
+	if len(args) > 0 && args[0] != "pair" { // which asks for its code first
+		startServer()
+	}
 	switch {
 	case slices.Equal(args, []string{"devices"}):
 		if now, rest, ok := strings.Cut(state, ">"); ok { // "offline>device": offline this once, then device
@@ -107,7 +119,19 @@ func Main(args []string) (code int) {
 		}
 		return 0 // adb exits 0 even when connect fails
 	case len(args) > 0 && args[0] == "pair":
-		if args[2] == "123456" {
+		var code string
+		if len(args) == 2 { // as adb does: its question has no line of its own, and the answer follows it
+			fmt.Print("Enter pairing code: ")
+			line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
+			if code = strings.TrimSuffix(line, "\n"); code == "" {
+				fmt.Fprintln(os.Stderr, "adb: No pairing code provided")
+				return 1
+			}
+		} else {
+			code = args[2]
+		}
+		startServer()
+		if code == "123456" {
 			fmt.Println("Successfully paired to " + args[1] + " [guid=adb-ABC]")
 		} else {
 			fmt.Println("Failed: Wrong password or connection was dropped.")

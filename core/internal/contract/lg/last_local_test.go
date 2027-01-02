@@ -156,6 +156,38 @@ func TestLGLocal_DevModeFetchMissingDevices(t *testing.T) {
 	h.Home.Beam("tv", "devmode", "fetch").Want(1, "", "beam: SSH key "+h.Path(".ssh", "tv_key")+" not found\n")
 }
 
+// Any program on this computer can read another's command line, so what Rimokon starts has neither the TV's pairing key nor
+// what its Developer Mode needs on its own: the token, and the SSH key's passphrase.
+func TestKeysAreOnNoCommandLine(t *testing.T) {
+	h := newTV(t)
+	const passphrase = "FIXTURE-PASSPHRASE"
+	must(t, os.MkdirAll(h.Path(".webos", "ose"), 0o700))
+	h.File("tv_key", "KEY", 0o600)
+	h.File(".webos/ose/novacom-devices.json", fmt.Sprintf(`[{"name":"tv","host":%q,"passphrase":%q,"privateKey":{"openSsh":%q}}]`,
+		h.host, passphrase, h.Path("tv_key")), 0o600)
+	h.Stub("ssh", `"$SSH_ASKPASS" >"$HOME/asked"; printf '%s\n' '`+screenDevToken+`'`)
+	h.Home = h.NotingStarts()
+	must(t, os.Remove(h.Path(key)))
+	for _, args := range [][]string{{"pair"}, {"status"}, {"vol", "20"}, {"key", "up"}, {"app", "netflix"}, {"tv", "devmode", "fetch"},
+		{"tv", "devmode", "status"}, {"doctor"}} {
+		h.Home.Beam(args...)
+	}
+	if got := h.read("asked"); got != passphrase+"\n" { // ssh got it as it asks for one
+		t.Errorf("ssh was told %q, want the passphrase", got)
+	}
+	starts := h.Starts()
+	if !slices.ContainsFunc(starts, func(l string) bool { return strings.HasPrefix(l, "ssh ") }) {
+		t.Errorf("ssh wasn't started: %q", starts)
+	}
+	for _, secret := range []string{strings.TrimSpace(h.read(key)), screenDevToken, passphrase} {
+		for _, line := range starts {
+			if strings.Contains(line, secret) {
+				t.Errorf("%s is on a command line: %s", secret, line)
+			}
+		}
+	}
+}
+
 func TestLGLocal_DevModeFetchSSH(t *testing.T) {
 	h := newTV(t)
 	const nova = ".webos/ose/novacom-devices.json"
