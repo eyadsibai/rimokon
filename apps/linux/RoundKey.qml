@@ -14,7 +14,7 @@ Item {
   property real size: Style.space(42)
   property string keyName: ""   // lights up when remote.key() sends it
   // Pressed and let go, not clicked, so that it can be held
-  readonly property bool holds: remote.repeatKeys.concat("ENTER", "HOME", "BACK").indexOf(keyName) >= 0
+  readonly property bool holds: remote.repeatKeys.concat("ENTER", "HOME", "BACK", "VOICE").indexOf(keyName) >= 0
   readonly property bool down: rkMouse.pressed || keyName !== "" && (remote.lit === keyName || remote.pressing !== null && remote.pressing.name === keyName)
   signal clicked()
   implicitWidth: size

@@ -20,6 +20,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
@@ -62,6 +63,7 @@ type info struct {
 // deviceInfo asks the TV what it is: false when it doesn't answer with a JSON object in
 // time (a TV that's off, or something else at the address).
 func (d *Driver) deviceInfo(ctx context.Context, host string, wait time.Duration) (info, bool) {
+	wait = route.Wait(host, wait)
 	return d.readDeviceInfo(ctx, host, wait, client(host, wait))
 }
 
@@ -183,6 +185,7 @@ func (d *Driver) tokenFile() (string, error) {
 					return "", fmt.Errorf("can't move the pairing token: %s", osText(err))
 				}
 				if kept {
+					pair.MoveMACs(own(d.host), main)
 					os.Remove(own(d.host))
 				}
 			}

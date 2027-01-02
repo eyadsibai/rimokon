@@ -199,6 +199,9 @@ var labLayouts = map[string]func() string{
 		// The way to docker0's device starts at this computer's address on lan0, as it would to
 		// a TV behind a router: beam searches no network that device is on
 		b.WriteString("route change local 192.0.2.50 dev tv50 table local scope host src 192.0.2.1\n")
+		// And to these two at its address on the tunnel
+		b.WriteString("route change local " + LabTailnet + " dev tv66 table local scope host src 192.0.2.65\n")
+		b.WriteString("route change local " + LabVPN + " dev tv82 table local scope host src 192.0.2.81\n")
 		return b.String()
 	},
 	"bare": func() string {

@@ -41,13 +41,23 @@ func TestPlexsKeyboardOnARealTV(t *testing.T) {
 		if !gridVisible(img, plex.layouts) || gridVisible(img, plex.before) {
 			t.Errorf("%s: taken for another keyboard", name)
 		}
+		// What tells of a changed keyboard, on a real one
+		if fit, known := lettersFit(img, plex.layouts[0].g); !fit || !known {
+			t.Errorf("%s: the letters fit: %v, known: %v", name, fit, known)
+		}
+		if !gridElsewhere(img) {
+			t.Errorf("%s: it isn't seen to be a keyboard", name)
+		}
 	}
 	field := plex.layouts[0].g.field
-	if fieldChanged(plexShot(t, "first"), plexShot(t, "letter"), field) {
+	if (&boxWatch{field: field, before: plexShot(t, "first")}).changed(plexShot(t, "letter")) {
 		t.Error("moving the highlight counted as typing")
 	}
-	if !fieldChanged(plexShot(t, "letter"), plexShot(t, "typed"), field) {
+	if !(&boxWatch{field: field, before: plexShot(t, "letter")}).changed(plexShot(t, "typed")) {
 		t.Error("the typed word wasn't seen")
+	}
+	if boxFull(plexShot(t, "typed"), field) {
+		t.Error("the box counted as full")
 	}
 }
 

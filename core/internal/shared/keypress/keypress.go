@@ -41,7 +41,9 @@ type Presses struct {
 
 	mu      sync.Mutex
 	opening int       // connections being opened
-	opened  time.Time // when the last one was
+	began   time.Time // since when the last one was
+	opened  time.Time // when the last one was open
+	dropped time.Time // when a press was last too late
 	said    time.Time // when it was last said that presses were dropped
 	sent    bool      // one was handed over since
 	ended   bool
@@ -90,8 +92,9 @@ type Press struct {
 	state state
 	gone  chan struct{} // closes when it's late
 
-	behind bool   // it waited for Rimokon to do something else first: as with a connection, OpenWait
-	onLate func() // called once it's late, if set
+	behind   bool      // it waited for Rimokon to do something else first: as with a connection, OpenWait
+	underway time.Time // when the TV had done a first part of it (Underway)
+	onLate   func()    // called once it's late, if set
 
 	numbered bool // whoever made it is told what became of it (Line)
 }
@@ -125,13 +128,16 @@ func (p *Presses) start(k *Press) *Press {
 	return k
 }
 
-// left is how long the press may still wait, with of.mu held.
+// left is how long the press may still wait, with of.mu held. A press that waits for a connection may be older,
+// unless it's opened again only because the TV hung on an earlier press, which this one was behind.
 func (k *Press) left() time.Duration {
-	wait := k.of.wait
-	if k.behind || k.of.opening > 0 || k.made.Before(k.of.opened) {
-		wait = k.of.openWait
+	p, wait := k.of, k.of.wait
+	unopened := p.opening > 0 || k.made.Before(p.opened)
+	hung := k.made.Before(p.dropped) && p.dropped.Before(p.began)
+	if k.behind || unopened && !hung {
+		wait = p.openWait
 	}
-	return wait - time.Since(k.made)
+	return max(wait-time.Since(k.made), p.wait-time.Since(k.underway))
 }
 
 // expire drops a press that's still waiting when its time is up.
@@ -161,6 +167,7 @@ func (k *Press) drop() (tell func()) {
 		onLate = func() {}
 	}
 	p := k.of
+	p.dropped = time.Now()
 	if p.ended || k.made.Before(p.said) || !p.sent && time.Since(p.said) < again {
 		return onLate
 	}
@@ -236,6 +243,25 @@ func Go(ctx context.Context) error {
 	return nil
 }
 
+// Underway says that the TV has just done a first key of ctx's press, one that wasn't what was pressed: down, say, to
+// see how far a step goes. It took the time it did, and that isn't a TV that doesn't answer. So the next key has Wait
+// from now, and the press as long in all as one that waited for a connection.
+func Underway(ctx context.Context) {
+	k, _ := ctx.Value(pressKey{}).(*Press)
+	if k == nil {
+		return
+	}
+	k.of.mu.Lock()
+	defer k.of.mu.Unlock()
+	k.behind, k.underway = true, time.Now()
+}
+
+// Follows is ctx for what must follow a press that went, whenever that can be: the release of its key, or
+// what takes it back. It's never too late.
+func Follows(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pressKey{}, (*Press)(nil))
+}
+
 // IsPress says whether ctx is a press's.
 func IsPress(ctx context.Context) bool {
 	k, _ := ctx.Value(pressKey{}).(*Press)
@@ -293,7 +319,9 @@ func Opening(ctx context.Context) (opened func()) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	p.opening++
+	if p.opening++; p.opening == 1 {
+		p.began = time.Now()
+	}
 	return func() {
 		p.mu.Lock()
 		defer p.mu.Unlock()

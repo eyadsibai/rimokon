@@ -16,6 +16,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -174,6 +175,12 @@ func (s *caster) do(ctx context.Context, req *jsonv.Object) (*jsonv.Object, erro
 	switch cmd {
 	case "status":
 		return s.status(ctx, c, up), nil
+	case "standby":
+		st, err := c.GetStatus(ctx)
+		if err != nil {
+			return nil, err
+		}
+		return jsonv.NewObject().Set("standby", st.Standby), nil
 	case "idle_for_move":
 		return nil, idleForMove(ctx, c)
 	case "move_status", "move_seek", "move_stop":
@@ -276,7 +283,7 @@ const othersWait = 2 * time.Second
 //
 // It asks which app is on: one that has only just been opened may not have been told of.
 func others(ctx context.Context, c *castv2.Conn, ours []string) bool {
-	ask, enough := context.WithTimeout(ctx, othersWait)
+	ask, enough := route.WithTimeout(ctx, c.Host(), othersWait)
 	defer enough()
 	st, err := c.GetStatus(ask)
 	if err != nil {

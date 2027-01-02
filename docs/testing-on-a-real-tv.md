@@ -142,6 +142,16 @@ Switch apps during a message and check that the new app stays in front.
 Show one with `--over` while a film is paused, and check that it stays paused.
 With the TV in standby, check that it stays asleep. Restore the initial state.
 
+These have only been tried on a simulated Chromecast. Record the model of the Chromecast
+and of the TV with the result. A Chromecast knows that its TV is off only by HDMI-CEC.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| Turn the TV off with its own remote, wait ten seconds, then `rimokon -t <the Chromecast's name> message "Dinner is ready"` | The command says that the TV is off, and its exit code is 3. The TV stays off | Nothing |
+| The same with HDMI-CEC turned off in the TV's settings | Record whether the message turns the TV on, and what the command says | Turn HDMI-CEC on again |
+| Turn the TV off while a message is on it, then the same command with `message --clear` | The TV stays off | Nothing |
+| The same while a film from Rimokon plays, with `message --over "Dinner is ready"` | The TV stays off, and `rimokon cast status` says that the film is paused. With the TV on again, `rimokon cast resume` plays it on from its place | `rimokon cast stop` |
+
 ### Picture and sound
 
 | Do | You should see or hear | Put back |
@@ -160,7 +170,7 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 | `rimokon shot` | A picture in `~/Pictures` that matches the TV's screen | Delete the picture |
 | Play something in Netflix, then `rimokon shot` | The picture is black: the TV hides protected video | Delete the picture; `rimokon tv close netflix` |
 | `rimokon peek 2; echo went-on` | A window with the TV's screen, a new picture every 2 seconds. Ctrl-C closes it, and `went-on` isn't printed | Nothing |
-| Open a search box on the TV (YouTube's, say), then `echo hello \| rimokon type --stdin` | `hello` in the box; `rimokon logs -n 5` doesn't show it | `rimokon key back` |
+| Open a box on the TV that shows the TV's own keyboard (the address box of its web browser, say), then `echo hello \| rimokon type --stdin` | `hello` in the box; `rimokon logs -n 5` doesn't show it | `rimokon key back` |
 
 ### Volume limits on an Android TV or an audio system over HDMI-CEC (#738)
 
@@ -197,14 +207,29 @@ Take the limit out of `config.toml` again.
 
 ### Saved shows on LG
 
-Owner approval first. This is **not tried on a real TV yet**. The launcher can confirm the app, never the title.
+Owner approval first. This is **not tried on a real TV yet**, for any service and on any kind of TV. [The table](design/saved-shows-756.md#what-the-tv-is-asked-for) says what each TV is asked for. The launcher can confirm the app, never the title.
 
 | Step | Check |
 |---|---|
 | A | Use a paired, already-on LG with a consenting profile. Pick two available Netflix films A and B. Note the model, webOS and app versions. With permission, take a private photo of B's detail page showing just its title. Save A with `rimokon shows add testfilm --kind movie` and paste its public title link. |
 | B | From Home or another app run the generic command above with the two extra settings in the table, using A's numeric ID. It saves a temporary button in its scratch home and opens it once. Photograph the screen within 15 seconds, before restoration. A's detail page or A playing counts. Home, B, search or a profile chooser alone counts as app only. If a profile is required, record what appears after selecting the same one. A runner PASS means only that Netflix came to the front. |
 | C | Leave B's page open, select the same room on the owner phone page, tap **testfilm** once and check the visible title again. Keep account details out of the pictures. If either trial misses A, report the mismatch so LG can fall back to the app. |
-| D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
+| D | Repeat from Home and from another clip with two distinct public YouTube videos. Save one with `rimokon shows add testclip`. Use `rimokon show testclip` and then the phone. Check the title after ads. Record the command's reply, without links or account details. |
+| E | With Quick Start+ on, turn the TV off and wait a minute. Use `rimokon show testfilm`. Note whether the TV turns on, and the reply. The simulated TV stays off, and Rimokon says "Asked Netflix to open it". Then do the same with `testclip`, which should turn the TV on. |
+| F | Remove both buttons with `rimokon shows remove testfilm` and `rimokon shows remove testclip` and return to the original screen. |
+
+### Saved shows on other TVs
+
+No title has been tried on a real one of these either. Ask the TV's owner first, and take titles that anybody may know about. Save each one with `rimokon shows add`. Leave another title open in the same app, run `rimokon -t =den show` with the name, and look at the TV. Do it again from the TV's home screen.
+
+| TV | Titles to save | What counts |
+|---|---|---|
+| Android TV | A Netflix film and a Netflix series, from their title pages, and a YouTube video. Once without network debugging and once with it. Then the film again with the TV in standby | The title's page, or the title playing. An app's first page, a search or a choice of profiles alone counts as app only |
+| Roku | A Netflix film with `--kind movie`, a series with `--kind series` and an episode's watch link with `--kind episode`, a Disney+ film's `/video/` link with `--kind movie`, and a YouTube video | The same |
+| Samsung | A YouTube video | The same. Note the version of Tizen: the newest is said to ignore titles |
+| Each of them | A Disney+ title from a `/browse/` link, one from Prime Video, one from Shahid and one from Plex | The right app opens, and Rimokon says that it doesn't know a way yet |
+
+Record the TV's model, the versions of its system and of the app, what came up and Rimokon's reply, without links or account details. Put the result into [the table](design/saved-shows-756.md#what-the-tv-is-asked-for). That page also has [other forms to try](design/saved-shows-756.md#try-it-on-your-tv).
 
 ### Sound Share on LG (#716), read-only
 
@@ -224,6 +249,44 @@ With the owner's permission, wait for an **already paired, already on** LG to sh
 | Rename an input on the TV (in its list of inputs) to a name with another input's id in it, such as `my hdmi_2 box` for HDMI 3. Then `rimokon tv input hdmi_2`, then `rimokon tv input box` | `hdmi_2` goes to HDMI 2, not to the renamed input: an exact id wins over a name that contains it. `box` goes to the renamed one | Rename it back; `rimokon tv input <the one before>` |
 | With `rimokon tv pipe` running in a terminal, press volume up, then mute, on the TV's own remote | The TV's volume bar. The pipe prints a line at once for each press, such as `{"volume": 13, "muted": false}` and then `{"volume": 13, "muted": true}`. With the bar's remote open, its volume follows at once, unless a speaker is linked: then the bar keeps showing the speaker's. `rimokon status` shows the new volume and muted | Unmute and set the volume back with the TV's remote; Ctrl-C ends the pipe |
 
+### Android TV and Google TV
+
+Rimokon's support for these is tested with Google's own emulator, not on a real TV yet. If you have one, these checks help the most ([#82](https://github.com/eyadsibai/rimokon/issues/82)). They take about ten minutes.
+
+Set the TV up first (`rimokon setup`). It needs Netflix on it, the sound low and its Home screen showing. Write down its model and its Android version, which is in its settings under System, About.
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon tv off`, ten seconds later `rimokon status`, then `rimokon tv on` | The TV goes into standby. The second command says `power:   Standby`. Then the picture comes back | Nothing |
+| `for n in 1 2 3 4 5; do rimokon tv key right; rimokon tv key left; done` | The focus moves right and back, five times, and misses none | Nothing |
+| Open the TV's settings with its own remote, then `rimokon tv key home`. Do it five times | The Home screen, every time | Nothing |
+| `rimokon tv app netflix` | Netflix opens | Nothing: leave it open for the next line |
+| `rimokon status --json`, five times | `"app": "com.netflix.ninja"` every time, and never `"?"` | `rimokon tv key home` |
+| `rimokon tv app com.example.not.installed` | The TV's Play Store says that it isn't there, or Rimokon says that the TV couldn't open it | `rimokon tv key home` |
+| `rimokon doctor` | The last line says `all good` | Nothing |
+
+These ask what only a real TV can tell:
+
+| Do | Write down | Put back |
+|---|---|---|
+| `for way in up up up down down down; do rimokon tv vol $way; rimokon tv vol; done` | The six numbers. Is every step as large as the others, and does it end where it began? Volume limits count on that (#738, #789). There are [more checks](#volume-limits-on-an-android-tv-or-an-audio-system-over-hdmi-cec-738) for them | `rimokon tv vol <what it was>` |
+| On a long list, such as the TV's settings: `rimokon tv key --hold 2s down` | Does the focus run down the list until the key is let go (#189)? | `rimokon tv key home` |
+| On the Home screen, with an app in focus: `rimokon tv key --hold 1s enter` | Does the app's menu open, as when you hold OK on the TV's own remote? | `rimokon tv key back` |
+| The same with `rimokon tv key info` | Is it the same menu? Rimokon holds OK for INFO, because Google's own remotes have no such key | `rimokon tv key back` |
+| With [network debugging](using-beam.md#android-tv-network-debugging-adb) set up and a search box open: `rimokon type --adb "it's 50% off"` | Is that exactly the text in the box? | `rimokon tv key back` |
+| On Linux: `rimokon voice`. Say "open YouTube", and press Enter | Does Rimokon say that the TV is listening, and does YouTube open? Or does it say that the TV can't listen to what you say? [Talking to a TV](using-beam.md#talking-to-an-android-tv) was tried on a simulator only ([#188](https://github.com/eyadsibai/rimokon/issues/188)) | `rimokon tv key home` |
+| The same, but don't press Enter, and be quiet after the words | How long after your last word does Rimokon say that the TV has stopped listening? After half a minute Rimokon itself ends it | `rimokon tv key home` |
+| On Linux: `rimokon remote`. Press `v`, say "open YouTube", and press `q` right after the last word | Does YouTube still open? The remote waits about two seconds before it closes, so that the TV can make out the words. Nobody knows yet whether that's enough | `rimokon tv key home` |
+
+Does the TV keep the key that Rimokon knows it by? [Two short commands](#what-a-device-is-known-by-187) show that. Run them now, after the TV was unplugged for a minute, and after its next system update.
+
+Then comment on [#82](https://github.com/eyadsibai/rimokon/issues/82), or fill in [the form](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml), with the model, the Android version, what `rimokon version` says and what each line did. If one fails, run it again with the details on, and attach the file that the second command here writes. It has no addresses and no names in it:
+
+```sh
+RIMOKON_DEBUG=1 rimokon tv key home
+rimokon logs --bundle
+```
+
 ### The remote and the pointer
 
 On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote is `omarchy-shell eyad.rimokon remote`.
@@ -232,11 +295,15 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 |---|---|---|
 | `rimokon remote`: move the mouse over it, click, and scroll | The TV's pointer follows smoothly; a click selects what's under it; scrolling scrolls the list on screen | `q` |
 | `rimokon remote`, then leave it alone for more than a minute; then the arrows and OK | They work at once, with no reconnecting: the remote keeps the connection alive | `q` |
-| Open YouTube's search box on the TV, then `printf 'key RIGHT\ntext abc\nkey ENTER\nmove 40 0\nclick\n' \| rimokon tv pipe` | In this order: the focus moves right, `abc` is typed, Enter, then the pointer moves right and clicks | `rimokon tv close youtube` |
+| Open the address box of the TV's web browser, then `printf 'key RIGHT\ntext abc\nkey ENTER\nmove 40 0\nclick\n' \| rimokon tv pipe` | In this order: the focus moves right, `abc` is typed, Enter, then the pointer moves right and clicks | Press Home on the TV's remote |
 | In the bar's remote, with no text box open on the TV, type a few letters in its box, then press an arrow | The arrow may wait up to about 10 s; then the remote reconnects by itself within about 3 s, and keys work again | Nothing |
-| In Plex's or Prime Video's search: `rimokon tv gridtype --replace "star"` | The box is cleared, then `star` is typed on the app's letter grid | `rimokon tv close <the app>` |
+| In Plex's, Prime Video's and Shahid's search, one after the other: `rimokon tv gridtype --replace "star"` | The box is cleared, then `star` is typed on the app's letter grid. If the app's keyboard has changed, Rimokon says so and presses nothing: save the screen with `rimokon shot` for a new layout. Plex was updated after its layout was measured, so look at it first | `rimokon tv close <the app>` |
 | The same, and press Home on the TV's remote while it types | The typing stops, and Rimokon says so | `rimokon tv close <the app>` |
 | Play a YouTube video, open the bar's remote and drag its seek bar back and forth quickly, then let go | The TV ends where you let go | `rimokon tv close youtube` |
+| Play a YouTube video on the TV with `rimokon web` open on a phone, then open the computer's remote too, and leave both open for two minutes. Then press ten seconds forward twice on the phone, and drag the bar in the computer's remote | The phone's card has the video's title and its place, and goes on with the video; so does the computer's remote. YouTube shows a notice on the TV for each of the two, once. The two presses go twenty seconds on, and the bar goes to where you let go of it; both remotes show the new place within a few seconds | Close both, then `rimokon tv close youtube` |
+| The same, and go to an HDMI input with the TV's own remote, then back to YouTube | The phone's card goes, **Inputs** comes, and back in YouTube the card is there again. The arrows, the volume and the playback keys stay where they are | `rimokon tv close youtube` |
+| Show an HDMI input with a device on it that the TV's own remote can control (the TV's HDMI-CEC setting has to be on for that). In the computer's remote press the arrows, OK, Back, Home, rewind, play, pause and fast forward, one at a time | Write down for each key whether the device took it, the TV took it, or nothing happened. The remote shows all of them on an input, and [which ones arrive isn't known yet](design/adaptive-remote-264.md#whats-left) | Nothing |
+| Cast two videos (`rimokon cast one.mp4 two.mp4`). Press ten seconds forward, then back, on the phone and in the computer's remote, then open the queue on the phone and tap the second video | Each press jumps about ten seconds. The second video plays | `rimokon cast stop` |
 | With the bar's remote open: `rimokon tv screen off`, then `rimokon tv screen on` | The remote's pointer and keys work again within a few seconds | Nothing |
 
 ### The TV's own prompts
@@ -244,6 +311,10 @@ On an LG TV. `rimokon remote` runs in a terminal (`q` quits); the bar's remote i
 | Do | You should see | Put back |
 |---|---|---|
 | `rimokon pair` | The TV asks to allow the connection; accept it with the TV's remote, and Rimokon says it paired | Nothing: the new pairing replaces the old one |
+| With YouTube closed on an LG whose YouTube asks “Who's watching?”: `rimokon youtube <a video>` | Rimokon says that it waits for the YouTube app, and to pick an account if the TV asks. It presses nothing. Choose an account with the TV's remote: the video is seen and heard, and the command ends without an error | `rimokon tv close youtube` |
+| The same from the phone page (`rimokon web`), with the page open on a second phone too | Both pages say that the video waits for YouTube, and to pick an account if the TV asks. Choose it with the arrows and OK on a page. The words go once the video plays, and the phone that sent it says so | `rimokon tv close youtube` |
+| The same, but open another app with the TV's remote instead of choosing | Within half a minute the command stops and says that you left YouTube. YouTube doesn't come back | Nothing |
+| The same, but send another video from `rimokon web` while the first one waits | The first command stops and says that YouTube on the TV was asked for something else. Once an account is chosen, the second video plays | `rimokon tv close youtube` |
 | `rimokon screen pair` | Moonlight opens on the TV; pick this computer, and the TV shows a PIN; type it where Rimokon asks, and Rimokon says it paired | Press Home on the TV's remote |
 
 ### LG Developer Mode and Moonlight installation (#108)
@@ -309,7 +380,7 @@ printf '%s\n' "$CERT" | openssl x509 -noout -fingerprint -sha256 -dates
 printf '%s\n' "$CERT" | openssl x509 -noout -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256
 ```
 
-It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. Send only what this prints, as the certificate itself may have the TV's ID in it.
+It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. So here the sums themselves help, other than with [the other kinds](#what-a-device-is-known-by-187): two people's TVs may have the same. Send only what this prints, as the certificate itself may have the TV's ID in it.
 
 ### The Omarchy bar and the remote
 
@@ -351,13 +422,95 @@ Ask whoever owns the speaker first: these change its volume, and turning the TV 
 |---|---|---|
 | With the speaker linked (`rimokon link <speaker>`), `rimokon vol up`, then `rimokon vol down` | The speaker gets one step louder, then back; the TV's own volume doesn't change | `rimokon vol <what it was>` |
 | `rimokon mute`, then `rimokon unmute` | The speaker goes quiet, then plays again | `rimokon unmute` |
-| On a Sonos soundbar, `rimokon speaker mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
-| `rimokon speaker mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon speaker mode <what was marked>` |
+| On a Sonos soundbar, `rimokon sound-mode` (it only asks), and compare it with Night Sound and Speech Enhancement in the Sonos app | Nothing changes, and `*` marks what the app shows | Nothing |
+| `rimokon sound-mode night_sound`, then look in the app | Quieter loud parts; Night Sound is on in the app, and Speech Enhancement is off | `rimokon sound-mode <what was marked>` |
+| With two Sonos or two HEOS speakers set up, play music on one, then `rimokon -s <other> speaker join <one>` and `rimokon -s <one> speaker group` | Both play the same, in time, and `*` marks the other. The maker's app shows the group too | `rimokon -s <other> speaker leave` |
+| Group them again, then take out the one that the music was on: `rimokon -s <one> speaker leave` | Sonos: the other plays on. HEOS: both stop being a group | `rimokon -s <other> speaker leave`, then play the music again |
 | A soundbar on HDMI: `rimokon off`, wait, then `rimokon on` | The soundbar goes off with the TV and comes back with it | `rimokon on` |
 
-### A Denon or Marantz IP Control receiver
-These checks need a receiver with Network/IP Control set to Always On and permission to change its power, input and sound. Choose a safe listening level beforehand, record the original receiver state, and use an explicitly selected receiver. The simulator covers the protocol; these checks establish what a particular receiver actually supports.
-| With coordinated receiver power disabled, turn the linked TV on and off | Rimokon makes no receiver IP Control power requests | Original TV state |
+### A Yamaha MusicCast or Denon/Marantz IP Control receiver
+
+These are proposed checks. The tests so far used simulators. With the owner's permission, use a quiet source and note the model, firmware, zone, input and current setting in the maker's app. Keep the volume low. Use the speaker's saved name in place of NAME. Leave a receiver alone if you cannot put the old mode back.
+
+| Do | What to check | Put back |
+|---|---|---|
+| MusicCast: `rimokon -s NAME sound-mode --list`, then `rimokon -s NAME sound-mode --json` | The programs belong to the selected zone. Compare the marked line and the current ID with the app. Each program has an ID and a name. | Nothing changed. |
+| If it lists both `straight` and `2ch_stereo`, choose whichever is not marked with `rimokon -s NAME sound-mode 2ch_stereo` or `rimokon -s NAME sound-mode straight`. | The app shows that program. Read it back with `rimokon -s NAME sound-mode`. No other zone changed. | Set the old program by its short name. Check the app again. |
+| Denon or Marantz: `rimokon -s NAME sound-mode --list`, then `rimokon -s NAME sound-mode --json` | Compare the marked mode with the receiver display. The choices come from the protocol document. A model can have fewer. | Nothing changed. |
+| With permission and stereo PCM playing, start from Stereo and try `rimokon -s NAME sound-mode direct`. | Look for DIRECT on the display and `* direct` in a second listing. | `rimokon -s NAME sound-mode stereo`, then check the display. |
+| On each receiver, link it to the TV. Save a scene with one sound-mode line from the check above, without -s. Run it with `rimokon -t =ROOM activity SCENE`. Stop it with `rimokon -t =ROOM activity stop`. Repeat, picking another mode in the app before stopping. | The first stop restores the old mode. The second leaves the mode set by hand. | Set the original mode in the app. Remove the test scene and restore the old speaker link. |
+
+### A Denon or Marantz receiver
+
+Rimokon has only ever talked to a simulator of one, so these show what a real receiver does. Ask whoever owns it first: they change its power, its input and its sound. Turn on **Network/IP Control (Always On)** in its settings, [set it up](using-beam.md#denon-and-marantz-av-receivers), here as `avr`, write down how it was, and start at a level that's safe for the speakers.
+
+| Do | You should see or hear | Put back |
+|---|---|---|
+| `rimokon -s avr vol`, then `rimokon -s avr status --json` | The level in dB. The receiver's own display counts from 0 to 98 unless its **Scale** setting says dB: 80 there is 0 dB, and 45 is -35 dB ([from a Denon manual](https://manuals.denon.com/avrx1700h/eu/en/GFNFSYwrfimgdw.php)). Try half a dB too. At the minimum, `vol` prints `minimum`. In the JSON, `volume` is `null` and `volume_db` has the level. At the minimum `volume_db` is `null` too, and `volume_minimum` is `true` | Nothing |
+| `rimokon -s avr vol down`, then `rimokon -s avr vol up` | Half a dB down, then back | `rimokon -s avr vol <what it was>dB` |
+| Link it to the TV (`rimokon link avr`). Press volume down, then up, in the remote on the computer and on the phone | The level stands there in dB, without a slider, and each press steps it by half a dB | `rimokon -s avr vol <what it was>dB`. After the last row, `rimokon link none`, or link the speaker from before |
+| `rimokon -s avr mute`, then `rimokon -s avr unmute` | The sound goes, then comes back at the same level | `rimokon -s avr unmute` |
+| `rimokon -s avr speaker input TV`, then `rimokon -s avr sound-mode direct` | The receiver's display shows the new input, then the new sound mode | The same commands with what they were |
+| With it linked, and no `speaker_power` in the settings: `rimokon off`, wait, then `rimokon on` | Rimokon leaves the receiver's power alone. HDMI may still switch it, if HDMI control is on in both | `rimokon on` |
+| Set `speaker_power = true` and `speaker_input` for that TV, and put the receiver in standby. `rimokon on`, wait, then `rimokon off` | The receiver wakes with the TV and goes to that input. With the TV off, it stays on | Take the two settings out again |
+| The same with the receiver already on | It goes to that input, and stays on after the TV is off | Take the two settings out again |
+| `rimokon -s avr speaker power off`, then `rimokon -s avr speaker power on` | The receiver goes to standby, then wakes | `rimokon -s avr speaker power on` |
+| Leave the maker's app open and connected, then `rimokon -s avr vol` | The level, or an error that says to close other control apps | Close the app |
+
+### A changed address (#187, #901)
+
+Rimokon finds a device again after the router gave it another address. To try that, you need a router in which you can reserve an address for a device. Record the model and its software version with the result.
+
+1. While the device has its old address, run the command in the table once. Rimokon saves then which device it is. `rimokon tvs` and `rimokon speakers` show the address.
+2. Reserve another address for it in the router, and restart the device.
+3. Run the command again.
+
+Each time you should see the same answer as before, after a few seconds, and then the new address in `rimokon tvs` or `rimokon speakers`. The next command is as quick as ever, and no TV asks whether to pair. To put it back, remove the reservation and restart the device. The next command finds it at its old address in the same way.
+
+| Device | Do | You should see as well |
+|---|---|---|
+| LG | `rimokon tv vol`. In a home with two LG TVs, do it with both of them on | The volume of the TV that moved, not the other one's |
+| Samsung | `rimokon tv key HOME` | The TV's home screen |
+| Samsung that goes from Wi-Fi to a cable, or back | `rimokon tv key HOME`, then `rimokon setup` in a terminal, then the key again | The first key isn't sent. Setup then asks whether it's your TV. After your yes the key arrives, and the TV hasn't asked to allow this computer |
+| Android TV | `rimokon tv key HOME` | The TV's home screen, and no code |
+| Chromecast | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that device |
+| Another DLNA TV, while it's on | `rimokon vol`, then `rimokon cast <a video of yours>` | The video on that TV |
+| Roku | `rimokon tv key HOME` | The Roku's home screen |
+| Sonos, HEOS or MusicCast | `rimokon -s <name> vol` | |
+| Denon or Marantz with IP Control | `rimokon -s <name> vol` | |
+| Any of them, unplugged | The same command | An error after a few seconds. The address in the settings is as it was |
+| Any of them, unplugged, when another device of its kind has its old address | `rimokon vol 10`, or `rimokon -s <name> vol 10` | `another device answers at …`, or for an Android TV `a different device answers at …`. The other device's volume is as it was |
+
+### What a device is known by (#187)
+
+Rimokon tells an Android TV by the key of its certificate, and a Chromecast or a DLNA TV by its own ID. So these have to stay the same, and only real devices can show that. Write on the issue whether they did, with the model. Yes or no is enough. Keep the sums and the IDs to yourself, as they tell your device from every other one.
+
+An Android TV shows its certificate at two ports, for the remote and for pairing. This prints a sum of the key at each of them. Put the TV's address in its first line. It needs `openssl`. It doesn't pair, and it doesn't show the TV this computer's certificate:
+
+```sh
+TV=192.0.2.31
+for port in 6466 6467; do
+  openssl s_client -connect "$TV:$port" </dev/null 2>/dev/null | openssl x509 -noout -pubkey |
+    openssl pkey -pubin -outform der | openssl dgst -sha256
+done
+```
+
+A Cast device gives its ID to anyone who asks. This asks the one whose address is in `TV`:
+
+```sh
+curl -sk "https://$TV:8443/setup/eureka_info?params=device_info,name" | jq -r .device_info.ssdp_udn
+```
+
+| Do | You should see |
+|---|---|
+| With a paired Android TV on, run the first commands | The same sum twice. `~/.config/rimokon/keys/<name>.androidtv-fingerprint` has it too |
+| Restart the TV, and run them again | The same sum |
+| Before a system update of the TV, note the sum and the build in its settings. Run them again after the update, then `rimokon tv vol` | The same sum. If it's another one, note whether `rimokon tv vol` still answers without pairing |
+| Run the last command with a Chromecast's address, before and after it was restarted | The same ID, with 36 characters |
+| With a DLNA TV on, run `rimokon vol`, then `jq -r .id ~/.local/state/rimokon/known/dlna.<name>.json`. Remove that file, restart the TV and do it again | The same ID |
+
+If the key is the same at both ports, and after a restart and an update, Rimokon can refuse an Android TV with another key at the saved address. For now it uses one whose certificate has the saved MAC address, or none, as an update may have given your TV a new key. The Android TV emulator in CI checks the two ports and a restart with Google's own image, but not an update.
+
 If anything here doesn't work, `rimokon logs` says what Rimokon did, and [Troubleshooting](troubleshooting.md) has fixes.
 
 ## Directed routes (#191, lead only)
@@ -369,3 +522,16 @@ Check `via`, no discovery, no wake broadcasts, no media or display listener,
 a refused relay login and an explicit wake via the owner’s saved SSH alias.
 Verify that receiver-to-laptop access is independently restricted even when the
 control session works. Repeat the normal home flow with the VPN disconnected.
+
+Then with the laptop away, on a phone's hotspot for example:
+
+| Do | You should see |
+|---|---|
+| `rimokon doctor` and `rimokon status --json` | The doctor names the route, and `via` is `tailscale` |
+| `rimokon vol`, ten times, and once more right after the VPN connects | The number each time. Record how long each takes, as a TV away has three seconds longer to answer than one at home |
+| `rimokon cast <link>` with a link straight to an MP4 file over `http`, then one over `https`, to a DLNA TV and to a Cast device | The TV plays it. Record what the TV does with each. If Rimokon says that the player didn't answer, its answer came from another port and the subnet router dropped it. Run `rimokon cast quit` and try it again after casting one file at home |
+| The same with a link that leads on to another address | The TV plays it, as it follows such a link by itself |
+| `rimokon cast <link to a radio station>` | It plays, and can't be jumped in |
+| `rimokon cast film.mkv`, `rimokon present photos`, `rimokon test-screen` and `rimokon message hello` | Each is refused at once, with the reason |
+| `rimokon off`, wait a minute, `rimokon on` | Without `wake_relay` it says how to set up a computer at home. With it, the TV comes on |
+| Give the TV another address in the router, then `rimokon vol` | It says that it can't look for the TV from away |

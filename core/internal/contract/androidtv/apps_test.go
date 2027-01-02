@@ -65,7 +65,7 @@ func TestApps_Usage(t *testing.T) {
 func TestApps_Refused(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"refuse_link": 1})
-	h.Beam("app", "netflix").Want(1, "", errf("the TV couldn't open com.netflix.ninja"+playStoreHint))
+	h.Beam("app", "netflix").Want(1, "", errf("the TV couldn't open Netflix"+playStoreHint))
 	h.Beam("app", "com.example.app").Want(1, "", errf("the TV couldn't open com.example.app"+playStoreHint))
 }
 

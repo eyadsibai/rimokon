@@ -204,9 +204,12 @@ port = %d
 	h.Stub("yt-dlp", "exit 99")
 	h.Stub("ufw", "echo 'Status: inactive'")
 	h.Stub("systemctl", noFirewall)
+	tools := "tools:\n  ✓ ffmpeg\n  ✓ yt-dlp\n"
 	casting := "casting:\n  ✓ cast service: not running; it starts with the next cast\n"
 	screen := "screen:\n  - wireless screen: needs Linux\n"
 	if runtime.GOOS == "linux" {
+		h.Stub("pw-record", "exit 99")
+		tools += "  ✓ pw-record\n"
 		casting += "  ✓ firewall: no firewall service is running that Rimokon knows (ufw, firewalld, nftables, iptables)\n"
 		const detail = "Sunshine isn't installed (only needed for rimokon screen)"
 		fix := ""
@@ -225,8 +228,7 @@ port = %d
 		t.Fatalf("settings move: %+v", r)
 	}
 	now := h.With("RIMOKON_NO_DISCOVERY=1").Without("BEAM_NO_DISCOVERY")
-	now.Run("rimokon", "doctor").Want(0, doctorVersionHeader(t, h.Home)+"config:\n  ✓ config: 2 TVs, 1 speaker\n  ✓ commands go to: bedroom\n"+
-		"tools:\n  ✓ ffmpeg\n  ✓ yt-dlp\n"+
+	now.Run("rimokon", "doctor").Want(0, doctorVersionHeader(t, h.Home)+"config:\n  ✓ config: 2 TVs, 1 speaker\n  ✓ commands go to: bedroom\n"+tools+
 		"tv bedroom:\n  ✓ paired: local pairing key file present; TV acceptance not checked; if the TV refuses it, confirm its address, then: rimokon -t bedroom pair\n  ✓ answers: "+h.here+" accepts a TCP connection; device identity not checked\n"+
 		"tv box:\n  - answers: "+h.here+": a casting-only TV is checked when you cast\n"+
 		"speaker den:\n  ✓ answers: "+h.here+" (HEOS speaker)\n"+casting+screen+

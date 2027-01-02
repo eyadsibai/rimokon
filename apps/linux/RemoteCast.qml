@@ -3,13 +3,17 @@ import QtQuick.Layouts
 import qs.Rimokon
 
 // What's being cast, in both tabs: name, place in the queue, subtitles, progress (drag to seek),
-// play/pause, next, stop. A cast on another TV than the remote's says which, and its buttons are
-// for that TV; in the Remote tab that one has no bar, as it isn't what's on here.
+// ten seconds back and forward, play/pause, next, stop. A cast on another TV than the remote's says
+// which, and its buttons are for that TV; in the Remote tab that one has no bar, as it isn't what's
+// on here. That tab has a button to the queue, which is in the Cast window.
 ColumnLayout {
   id: cast
 
   required property var remote   // the RemoteWindow it's in
   property bool brief: false     // in the Remote tab
+  property real room: Infinity   // how high it may be: where that's too little a second line gives way, and then the bar
+  function takes(lines, withBar) { return title.implicitHeight + Style.space(1) + lines * oneLine.implicitHeight + (withBar ? spacing + bar.implicitHeight : 0) }
+  readonly property bool tight: room < takes(1, place.wanted)
   readonly property var strings: remote.strings
   readonly property var svc: remote.svc
 
@@ -33,6 +37,7 @@ ColumnLayout {
       Layout.fillWidth: true
       spacing: Style.space(1)
       Text {
+        id: title
         textFormat: Text.PlainText
         Layout.fillWidth: true
         text: svc.castName
@@ -43,6 +48,7 @@ ColumnLayout {
         horizontalAlignment: Text.AlignLeft   // the window's side, whatever language the title is in
       }
       Text {
+        id: said
         textFormat: Text.PlainText
         Layout.fillWidth: true
         text: {
@@ -69,8 +75,9 @@ ColumnLayout {
         font.family: remote.fontFamily
         font.pixelSize: Style.font.caption
         wrapMode: Text.Wrap
-        maximumLineCount: 2
+        maximumLineCount: cast.room < cast.takes(2, place.wanted && !cast.tight) ? 1 : 2
         elide: Text.ElideRight
+        Text { id: oneLine; visible: false; textFormat: Text.PlainText; text: said.text; font: said.font }
       }
     }
     IconButton {
@@ -97,13 +104,33 @@ ColumnLayout {
       fontFamily: remote.fontFamily
       onClicked: svc.stopCast()
     }
+    IconButton {
+      visible: cast.brief && svc.queueLength > 1
+      iconText: "󰐑"
+      tooltipText: strings.t("remote.cast.queue")
+      foreground: remote.foreground
+      fontFamily: remote.fontFamily
+      onClicked: remote.openCasterRequested()
+    }
   }
   RowLayout {
-    visible: svc.castCanSeek && svc.castDuration > 0 && !(cast.brief && svc.castElsewhere !== "")
-    Layout.fillWidth: true
+    id: place
+    readonly property int buttonSize: Style.space(22) - 1 | 1   // no taller than the bar: the smallest window has no room for more
+    readonly property bool wanted: svc.castCanSeek && !(cast.brief && svc.castElsewhere !== "")
+    visible: wanted && !cast.tight
+    Layout.alignment: Qt.AlignHCenter
+    Layout.fillWidth: svc.castDuration > 0
     LayoutMirroring.enabled: false
     LayoutMirroring.childrenInherit: true
     spacing: Style.space(8)
+    IconButton {
+      size: place.buttonSize
+      iconText: "󰴪"
+      tooltipText: strings.t("remote.cast.back10")
+      foreground: remote.foreground
+      fontFamily: remote.fontFamily
+      onClicked: svc.jumpCast("-10")
+    }
     Text {
       textFormat: Text.PlainText
       text: svc.formatTime(svc.castPosition)
@@ -112,6 +139,8 @@ ColumnLayout {
       font.pixelSize: Style.font.caption
     }
     LevelSlider {
+      id: bar
+      visible: svc.castDuration > 0
       Layout.fillWidth: true
       minimum: 0
       maximum: Math.max(1, svc.castDuration)
@@ -121,11 +150,20 @@ ColumnLayout {
       onReleased: function(v) { svc.seekCast(v) }
     }
     Text {
+      visible: svc.castDuration > 0
       textFormat: Text.PlainText
       text: svc.formatTime(svc.castDuration)
       color: remote.dim
       font.family: remote.fontFamily
       font.pixelSize: Style.font.caption
+    }
+    IconButton {
+      size: place.buttonSize
+      iconText: "󰵱"
+      tooltipText: strings.t("remote.cast.forward10")
+      foreground: remote.foreground
+      fontFamily: remote.fontFamily
+      onClicked: svc.jumpCast("+10")
     }
   }
 }

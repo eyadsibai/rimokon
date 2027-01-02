@@ -12,6 +12,7 @@ import (
 
 // Two LG TVs, den saved with its MAC address and no host, and the other is the one that answers
 // to the name every LG TV has (#834). In the lab, whose addresses the search may ask about.
+// While den is off the other one isn't taken for it, and once it's on it's found among the two (#187).
 func TestLG_SavedWithOnlyItsMAC(t *testing.T) {
 	const (
 		denIP  = "192.0.2.9"
@@ -21,9 +22,9 @@ func TestLG_SavedWithOnlyItsMAC(t *testing.T) {
 	h := newHome(t)
 	h.write(conf)
 	home := h.With("BEAM_NO_DISCOVERY=", "BEAM_TEST_NO_WOL=1")
-	beam := func(args ...string) *contract.LabResult {
-		return h.lab.Beam(home, []contract.Device{tv("lg", denIP), tv("lg", lgIP)}, args...)
-	}
+	other := tv("lg", lgIP)
+	on := []contract.Device{other}
+	beam := func(args ...string) *contract.LabResult { return h.lab.Beam(home, on, args...) }
 	named := func(ip string) { h.Stub("avahi-resolve", `printf '%s\t`+ip+`\n' "$3"`) }
 	table := func(macs string) { h.Stub("ip", `[ "$1 $2" = "neigh show" ] || exit 1; case "$3" in `+macs+` esac`) }
 	h.Stub("arp", "exit 1")
@@ -39,11 +40,21 @@ func TestLG_SavedWithOnlyItsMAC(t *testing.T) {
 	if r := beam("on"); r.Code != 0 || !strings.HasPrefix(r.Out, "wake packet sent ") || r.Err != "" {
 		t.Errorf("on: exit %d, stdout %q, stderr %q", r.Code, r.Out, r.Err)
 	}
-	// The TV itself is taken, and its address saved
-	named(denIP)
-	want(t, beam("vol", "30"), 0, "", prompt)
-	if got := h.conf(); !strings.Contains(got, "host = '"+denIP+"'") {
-		t.Errorf("the config is %q", got)
+	// The TV itself is taken, and its address saved: by its answer to the search, and by the name when a
+	// firewall keeps that answer out
+	for name, tc := range map[string]struct {
+		den  contract.Device
+		name string
+	}{
+		"search": {tv("lg", denIP), lgIP}, "name": {tv("lg", denIP, "late=1m"), denIP},
+	} {
+		h.write(conf)
+		named(tc.name)
+		on = []contract.Device{tc.den, other}
+		want(t, beam("vol", "30"), 0, "", prompt)
+		if got := h.conf(); !strings.Contains(got, "host = '"+denIP+"'") {
+			t.Errorf("%s: the config is %q", name, got)
+		}
 	}
 }
 

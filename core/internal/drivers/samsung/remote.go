@@ -3,7 +3,6 @@ package samsung
 import (
 	"cmp"
 	"context"
-	"crypto/tls"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -20,6 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
@@ -246,8 +246,9 @@ func (s *session) open(ctx context.Context) (*channel, error) {
 	return c, nil
 }
 
-// connectRemote connects to the TV at h, showing it token. saysNothing: what's there doesn't say which TV it
-// is, so the neighbour table is asked once the connection is there, before the request with the token goes.
+// connectRemote connects to the TV at h, showing it token, which is in tokenFile. Once the connection is there,
+// before the request with the token goes, its other end has to be where the TV may see it (mayShow). saysNothing:
+// what's there doesn't say which TV it is.
 func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool, token, tokenFile string) (*channel, string, error) {
 	q := url.Values{"name": {clientName}}
 	if token != "" {
@@ -261,12 +262,11 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 	if token == "" {
 		dial, wait = pairDialWait, pairWait
 	}
-	cfg := tlsConfig(h)
-	if saysNothing {
-		cfg.VerifyConnection = func(tls.ConnectionState) error { return s.d.notAStranger(h) }
-	}
 	dctx, cancel := context.WithTimeout(ctx, dial)
-	conn, err := ws.DialURL(dctx, u, cfg)
+	conn, err := ws.DialChecked(dctx, u, tlsConfig(h), func(peer net.Addr) error {
+		s.mac = peerMAC(h, peer)
+		return s.d.mayShow(tokenFile, token, s.mac, saysNothing)
+	})
 	cancel()
 	if err != nil {
 		return nil, "", dialErr(err)
@@ -275,13 +275,19 @@ func (s *session) connectRemote(ctx context.Context, h string, saysNothing bool,
 		awake: awake{news: make(chan struct{}, 1)}}
 	go c.read()
 	began := time.Now()
-	issued, err := s.handshake(ctx, c, wait, tokenFile)
+	issued, err := s.handshake(ctx, c, wait)
+	if issued != "" {
+		err = s.save(tokenFile, token, issued)
+	}
 	if s.pairInto == "" { // (a pairing does it itself)
 		switch {
 		case saysNo(err):
 			pair.Refused(tokenFile, token, h)
 		case err == nil && cmp.Or(issued, token) != "":
 			pair.Taken(tokenFile)
+			if err := s.d.noteMAC(tokenFile, cmp.Or(issued, token), s.mac); err != nil {
+				rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: couldn't note where the TV took its token", osText(err))
+			}
 		case err == nil:
 			s.d.noteLetIn(ctx, tokenFile, h)
 		case errors.Is(err, device.ErrRefused):
@@ -303,8 +309,8 @@ func dialErr(err error) error {
 	var he ws.HandshakeError
 	var ue *url.Error
 	switch {
-	case errors.Is(err, errDoesntSay):
-		return errDoesntSay
+	case stayedHere(err):
+		return err
 	case errors.Is(err, ws.ErrBadURL) || errors.As(err, &ue): // never the URL, which holds the token
 		return &remoteErr{device.ErrCantDo, "the TV's address isn't one Rimokon can connect to"}
 	case errors.As(err, &he):
@@ -323,10 +329,30 @@ func dialErr(err error) error {
 	return &remoteErr{device.ErrUnreachable, osText(err)}
 }
 
+// save keeps the token that the TV issued when it was shown another, or none. It's the same TV, so it may see this
+// one wherever it took that one.
+func (s *session) save(file, shown, issued string) error {
+	if config.HasPrivate(file, []byte(issued)) { // then the settings needn't be locked
+		return nil
+	}
+	_, err := s.d.keep(file, func() error {
+		if macs := pair.MACs(file, shown); len(macs) > 0 {
+			if err := pair.TookAt(file, issued, macs...); err != nil {
+				return err
+			}
+		}
+		return config.WritePrivate(file, []byte(issued))
+	})
+	if err != nil {
+		return &remoteErr{device.ErrCantDo, "can't save the TV's token: " + osText(err)}
+	}
+	return nil
+}
+
 // handshake reads what the TV says first, past the events it sends on the way: the
-// connection's in (saving the token it issues, if any), or not (refused at the TV, the
+// connection's in (with the token it issues, if any), or not (refused at the TV, the
 // prompt timed out, or anything else, said as samsungtvws said it).
-func (s *session) handshake(ctx context.Context, c *channel, wait time.Duration, tokenFile string) (string, error) {
+func (s *session) handshake(ctx context.Context, c *channel, wait time.Duration) (string, error) {
 	end := time.Now().Add(wait)
 	for {
 		raw, err := c.next(ctx, time.Until(end))
@@ -362,17 +388,10 @@ func (s *session) handshake(ctx context.Context, c *channel, wait time.Duration,
 		}
 		switch event {
 		case "ms.channel.connect":
-			if data != nil {
-				if t := textfmt.Strip(tokenText(data.Get("token"))); t != "" {
-					if !config.HasPrivate(tokenFile, []byte(t)) { // else the settings needn't be locked
-						if _, err := s.d.keep(tokenFile, func() error { return config.WritePrivate(tokenFile, []byte(t)) }); err != nil {
-							return "", &remoteErr{device.ErrCantDo, "can't save the TV's token: " + osText(err)}
-						}
-					}
-					return t, nil
-				}
+			if data == nil {
+				return "", nil
 			}
-			return "", nil
+			return textfmt.Strip(tokenText(data.Get("token"))), nil
 		case "ms.channel.timeOut":
 			return "", &remoteErr{device.ErrPairPromptTimeout, said(msg)}
 		case "ms.channel.unauthorized":
@@ -523,7 +542,7 @@ func (s *session) installedApps(ctx context.Context) (apps []device.App, listed 
 	if err := c.send(request("ms.channel.emit", "event", "ed.installedApp.get", "to", "host")); err != nil {
 		return nil, false, err
 	}
-	end := time.Now().Add(appListWait)
+	end := time.Now().Add(route.Wait(s.d.now(), appListWait))
 	for {
 		raw, err := c.next(ctx, time.Until(end))
 		var re *remoteErr

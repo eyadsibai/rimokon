@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
+	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -57,6 +58,9 @@ func (c *command) testScreen(ctx context.Context, args []string, tv *config.Dict
 		remember = func(context.Context) caster.ScreenForeground { return caster.ScreenForeground{} }
 	}
 	if host == "" {
+		if remoteTV(tv) {
+			return c.die(route.ErrMedia.Error())
+		}
 		if locator, ok := c.drv.(device.Locator); ok {
 			var err error
 			host, err = locator.Host(ctx)

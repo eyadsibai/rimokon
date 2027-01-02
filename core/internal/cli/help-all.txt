@@ -80,7 +80,8 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = shows: save, list or remove the shows on the remote
   rimokon shows               your saved shows and their apps
   rimokon shows add NAME [--kind movie|series|episode]
-                              paste a public title link at the prompt or on stdin
+                              paste a title's link, or what its Share button copied, at the
+                              prompt or on stdin
   rimokon shows remove NAME   forget the button
 = app: open an app (no name: list them)
   rimokon app [<name|id>] [--params JSON]
@@ -118,6 +119,10 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon gridtype [--replace] <text>
                               type on Plex's, Prime Video's or Shahid's own letter grid, their
                               search open (LG); --replace clears their search box first
+= voice: talk to the TV
+  rimokon voice               talk to an Android or Google TV that listens, and press Enter when
+                              you're done. This computer (Linux) needs pw-record or arecord.
+                              Nothing of the sound is kept. It was only tried on a simulator
 = play: play | zsh:
 = pause: pause | zsh:
 = stop: stop | zsh:
@@ -148,10 +153,18 @@ Roku TVs and players also take remote keys and app commands over ECP.
                               playback; with soco-cli installed, any of its commands too
                               state, play, pause, stop and track also work without it, on the
                               whole group through its coordinator
-= speaker: a speaker's sound mode, and a Denon/Marantz receiver's power and input | zsh: sound mode, or control a receiver
-  rimokon speaker mode [--json]  list the speaker's sound modes; * marks the one that's on
-                              (Sonos home theatre, Yamaha MusicCast, Denon/Marantz IP Control)
-  rimokon speaker mode <name>    set one: night_sound, movie, stereo, ...
+= sound-mode: list or set a sound mode
+  rimokon sound-mode [--list] [--json]  list modes and mark the current one with *
+  rimokon sound-mode <name>   set one on the linked speaker, for example night_sound
+  rimokon -s NAME sound-mode  ask a different speaker (Sonos home theatre, MusicCast or Denon/Marantz IP Control)
+  rimokon tv sound-mode       ask the TV itself (not tried yet)
+= picture-mode: ask for a TV picture mode
+  rimokon picture-mode [--list] [NAME] [--json]  TV picture modes have not been tried yet
+= speaker: a speaker's group, and a Denon/Marantz receiver's power and input | zsh: group, or control a receiver
+  rimokon speaker group [--json]  list the speakers that could play along; * marks those that do
+                              (Sonos, HEOS)
+  rimokon speaker join <speaker>  play what that one plays, along with it: rimokon -s kitchen speaker join den
+  rimokon speaker leave       play on its own again
   rimokon speaker power on|off   turn a Denon/Marantz IP Control receiver on or off
   rimokon speaker input <name>   select a receiver input (TV, CD, GAME, BD, DVD, ...)
 
@@ -258,8 +271,8 @@ Roku TVs and players also take remote keys and app commands over ECP.
 = mpris: the TV as a media player for media keys
   rimokon mpris               show TV playback and casting as a media player (MPRIS), so
                               media keys and the desktop's player widget control the TV
-= palette: search saved rooms, apps and scenes on Linux
-  rimokon palette             search rooms, apps and scenes on Linux (Quickshell)
+= palette: search saved rooms, apps, shows and scenes on Linux
+  rimokon palette             search rooms, apps, shows and scenes on Linux (Quickshell)
   rimokon palette --json      list local choices without connecting to a device
   rimokon palette --run ID [--confirm]
                               recheck a choice and run it; confirm multiple targets

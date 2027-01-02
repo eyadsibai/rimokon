@@ -202,6 +202,29 @@ func TestLink(t *testing.T) {
 			t.Errorf("ended after %v, text lost: %v", took, l.link.TextLost())
 		}
 	})
+	t.Run("sound waits for the network a moment, and no longer", func(t *testing.T) {
+		t.Parallel()
+		l := open(t)
+		l.network(false)
+		if err := l.link.Sound(l.write("a word")); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(SoundWait / 2)
+		l.network(true)
+		l.want("a word")
+		if err := l.link.Arrived(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		l.network(false)
+		if err := l.link.Sound(l.write("another")); err != nil {
+			t.Fatal(err)
+		}
+		began := time.Now()
+		l.end()
+		if took, err := time.Since(began), l.link.Arrived(t.Context()); took < SoundWait || !errors.Is(err, ErrLost) {
+			t.Errorf("ended after %v, and it arrived: %v", took, err)
+		}
+	})
 	t.Run("once a key is acknowledged, the connection may be without a network", func(t *testing.T) {
 		t.Parallel()
 		l, p := open(t), New(func(string) {})

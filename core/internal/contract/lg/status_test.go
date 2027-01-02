@@ -170,6 +170,7 @@ func TestStatus_JSONListsWhatsSetUp(t *testing.T) {
     {
       "id": "den",
       "kind": "heos",
+      "kind_name": "HEOS",
       "host": "127.0.0.8",
       "current": false
     }

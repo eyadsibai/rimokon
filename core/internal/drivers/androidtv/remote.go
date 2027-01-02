@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 	"unicode"
@@ -31,7 +32,7 @@ var remoteKeys = map[string]string{"\x1b[A": "UP", "\x1b[B": "DOWN", "\x1b[C": "
 // Remote is beam remote (device.Remoter, on the Driver): its help, the connection, then the
 // terminal in raw mode until q, Ctrl-C or Ctrl-D, or the TV goes away. The terminal is put
 // back as it was, and a line ended, however it ends.
-func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) error {
+func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) (err error) {
 	fd := tty.Fd()
 	old, err := term.Get(fd)
 	if err != nil {
@@ -47,6 +48,10 @@ func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) error 
 		return err
 	}
 	defer s.Close()
+	var tasks sync.WaitGroup
+	defer tasks.Wait()
+	voice := &voiceKey{talks: newTalks(ctx, s.d, &tasks), out: out}
+	defer func() { voice.end(ctx, err) }() // once the terminal is back
 	raw := *old
 	term.MakeRaw(&raw)
 	if err := term.Set(fd, &raw); err != nil {
@@ -58,15 +63,18 @@ func (d *Driver) Remote(ctx context.Context, tty *os.File, out io.Writer) error 
 	}()
 	keys := term.ReadKeys(tty, term.Waiting(int(fd), began)) // what was typed while it connected is as old as that
 	defer keys.Stop()
-	err = s.keysFrom(ctx, keys, presses, out)
+	err = s.keysFrom(ctx, keys, presses, voice, out)
 	return keypress.Ended(err, ctx.Err() == nil && s.r.Link().TextLost())
 }
 
 // keysFrom presses the keys, as remoteKeys says, and types a line after t, until a quit or the
 // end of input (nil: EIO, a terminal that went away, is one too), ctx's end, the TV going away,
 // or a key it didn't take. A key that can't go out in time is dropped, and that's said.
-func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypress.Presses, out io.Writer) (err error) {
+func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypress.Presses, voice *voiceKey, out io.Writer) (err error) {
 	enhanced := os.Getenv("BEAM_REMOTE_KEY_EVENTS") == "1"
+	if s.canTalk() {
+		voice.help(enhanced)
+	}
 	if enhanced {
 		restore, err := term.EnableRemoteKeyEvents(out)
 		if err != nil {
@@ -127,6 +135,8 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypre
 					if err := held.Cancel(); err != nil {
 						return term.RemoteKeyEvent{}, err
 					}
+				case news := <-voice.news:
+					voice.hear(news)
 				}
 				continue
 			}
@@ -145,12 +155,27 @@ func (s *session) keysFrom(ctx context.Context, keys *term.Keys, presses *keypre
 		if err != nil {
 			return endOfTerminal(err)
 		}
+		if voice.takes(e, read.At) {
+			continue
+		}
 		mode := term.TapOnly
 		if e.Phase == term.KeyPress || e.Phase == term.KeyLegacyTap {
 			down = read.At
 			switch e.Key {
 			case "q", "\x03", "\x04":
 				return nil
+			case "v":
+				if err := held.Cancel(); err != nil {
+					return err
+				}
+				if s.canTalk() {
+					p := presses.At("voice", down)
+					if keypress.Go(p.In(ctx)) == nil { // late, it would record what isn't meant for the TV
+						voice.press(e)
+					}
+					p.Done()
+				}
+				continue
 			case "t":
 				if err := held.Cancel(); err != nil {
 					return err

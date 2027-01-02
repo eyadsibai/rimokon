@@ -1,18 +1,18 @@
-name: Add letter-grid typing for an app
-description: Ask for (or contribute) gridtype support for another TV app's on-screen keyboard
+name: Letter-grid typing for an app
+description: Ask for (or contribute) gridtype support for another TV app's on-screen keyboard, or for one that has changed
 labels: [enhancement, gridtype]
 body:
   - type: input
     id: app
     attributes:
       label: App name and its webOS app id
-      description: The app id is shown by `beam status` while the app is open
+      description: The app id is shown by `rimokon status` while the app is open
     validations:
       required: true
   - type: textarea
     id: screenshot
     attributes:
       label: Screenshot of the app's search keyboard
-      description: Open the app's search, then run `beam shot` and attach the screenshot (or a photo of the screen)
+      description: Open the app's search, then run `rimokon shot` and attach the screenshot (or a photo of the screen)
     validations:
       required: true
