@@ -267,11 +267,11 @@ func TestPhoneStripRebuildsOnlyWhenItsButtonsChange(t *testing.T) {
 	const journey = `
 const assert=require("assert").strict;
 let reply, state, canType, canTvSearch, active, busy, calls=[], textFocused=false;
-const demo=false;
+let demo=false;
 const elements={}, $=id=>elements[id]??=Object.assign(mock(),{id});
 function mock(){return {children:[],dataset:{},style:{},classList:{toggle(){}},querySelector:()=>mock(),querySelectorAll:()=>[],append(){},setAttribute(k,v){this[k]=v},toggleAttribute(){},addEventListener(k,f){this[k]=f},replaceChildren(...kids){this.children=kids},focus(){textFocused=true}}}
 const document={createElement:mock,createElementNS:mock,querySelector:mock};
-const showAbilities=()=>{},act=(...args)=>{calls.push(args);return reply},toast=()=>{};
+const showAbilities=()=>{},syncTextButtons=()=>{},act=(...args)=>{calls.push(args);return reply},toast=()=>{};
 const show=(mode,actions,serial=1)=> render({...(mode==="speaker" ? {speaker:{id:"room",reachable:true}} : {tv:{backend:"lg",id:"room"}}), contextual:{mode,target:"room",sequence:serial,source:"room"+serial,controls:actions.map(action=>({action,enabled:true}))}});
 const row=$("playback");
 const beforeLanguage=Object.getOwnPropertyDescriptor(globalThis,"navigator");
@@ -332,6 +332,15 @@ for (const id of ["living","den"]){
  assert(btn.disabled,"a second tap would open it again");
  assert.deepEqual(calls.pop(),["show",{tv:id,name:"family"}]);
 }
+// The demo's card says how its devices are, by the status alone.
+demo=true;
+for (const mode of ["basic","youtube"]){
+ canTvSearch=true;
+ render({tv:{id:"demo"},contextual:{instance:mode,mode,source:mode,sequence:1,controls:[]},demo_state:{tv_volume:12,speaker_volume:30,app:mode}});
+ assert.equal($("demo-state").textContent,"TV 12 · Speaker 30 · "+mode+" · Idle 0:00");
+ assert.equal(canTvSearch,mode==="youtube");
+}
+demo=false;
 render({tv:{id:"other"}});
 assert($("shows").hidden && !$("shows").children.length);
 // Switching to a fresh server starts its sequence again at one.
