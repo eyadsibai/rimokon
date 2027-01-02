@@ -477,6 +477,26 @@ mac = "aa:bb:cc:dd:ee:01"
 	}
 }
 
+// A Mac may keep a program from the local network, and then everything there looks like a device that's off.
+func TestDoctorNamesTheMacsLocalNetworkPermission(t *testing.T) {
+	l := newLab(t, "[tv.den]\nkind = \"lg\"\nhost = \"192.0.2.1\"\n[speaker.arc]\nkind = \"sonos\"\nhost = \"192.0.2.9\"\n")
+	for _, tc := range []struct {
+		linux bool
+		err   error
+		named bool
+	}{{false, syscall.EHOSTUNREACH, true}, {false, syscall.ETIMEDOUT, false}, {true, syscall.EHOSTUNREACH, false}} {
+		l.linux = tc.linux
+		for _, at := range []string{"192.0.2.1:3001", "192.0.2.1:3000", "192.0.2.9:1400"} {
+			l.fail[at] = tc.err
+		}
+		for _, who := range []string{"tv den", "speaker arc"} {
+			if c := l.check(who, "answers"); c.Status == OK || strings.Contains(c.Fix, "Privacy & Security, Local Network") != tc.named {
+				t.Errorf("linux %v, %v: %s: %+v", tc.linux, tc.err, who, c)
+			}
+		}
+	}
+}
+
 func TestDoctorLooksUpOnlyTheConnectedNumericPeer(t *testing.T) {
 	l := newLab(t, `[tv.den]
 kind = "lg"

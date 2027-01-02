@@ -17,7 +17,6 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
@@ -290,7 +289,7 @@ func (b *beam) inventory(ctx context.Context, words []string, environment *confi
 				}
 			}
 			if row.App != nil {
-				label, _ := apps.ScreenName(*row.App)
+				label, _ := screenName(row.Kind, *row.App)
 				activity = or(label, *row.App)
 			} else if row.Playback != nil {
 				activity = inventoryPlayback(*row.Playback)

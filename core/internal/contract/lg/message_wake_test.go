@@ -84,8 +84,8 @@ func TestAMessageWithWakeToATVThatsOn(t *testing.T) {
 		t.Errorf("shown: %q", s)
 	}
 	h.Beam("notify", "--wake").Want(2, "", notifyUsage)
-	h.Beam("alert", "--wake").WantMatch(1, "", "beam: alert text must be one non-blank line .*\n")
-	h.Beam("alert", "hello", "--wake").WantMatch(1, "", "beam: usage: rimokon alert .*\n") // as --stdin there
+	h.Beam("alert", "--wake").WantMatch(2, "", "beam: alert text must be one non-blank line .*\n")
+	h.Beam("alert", "hello", "--wake").WantMatch(2, "", "beam: usage: rimokon alert .*\n") // as --stdin there
 	h.wantNoWake()
 }
 

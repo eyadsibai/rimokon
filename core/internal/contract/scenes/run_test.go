@@ -80,6 +80,9 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 		{"cast pause\n--sonos=nowhere cast next\n", "2: no speaker called 'nowhere' (known: arc, den)"},
 		// after a TV's name on a line of its own run, the command is checked too
 		{"cast pause\n-t kitchen box pleh\n", "2: unknown command or scene 'pleh' (rimokon --help, rimokon scenes)"},
+		// a word too many
+		{"cast pause\noff now\n", "2: usage: rimokon off [--in <time> | --cancel]"},
+		{"cast pause\n-t kitchen mute fish\n", "2: usage: rimokon mute"},
 	} {
 		path := scene(t, h, "movie", c.text)
 		h.Beam("movie").Want(1, "", "beam: "+path+":"+c.why+"; nothing in the scene ran\n")
@@ -91,6 +94,8 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 		"nothing in the scene ran\n")
 	logLine(t, h, `ERROR \[\d+\] scene: exit 1 in \S+: line 3 of the scene '…': unknown command or scene '…' `+
 		`\(rimokon --help, rimokon scenes\); nothing in the scene ran`)
+	path := scene(t, h, "movie", "cast pause\ninner now\n")
+	h.Beam("movie").Want(1, "", "beam: "+path+":2: the scene 'inner' takes no words after its name; nothing in the scene ran\n")
 	// past a TV's name, and a scene with a command's name that runs as one (youtube alone)
 	scene(t, h, "movie", "cast pause\n-t kitchen box inner\n")
 	h.Beam("movie").Want(1, "", "beam: "+inner+":3: unknown command or scene 'pleh' (rimokon --help, rimokon scenes); "+
@@ -106,7 +111,7 @@ func TestAMistakeStopsItBeforeItsFirstLine(t *testing.T) {
 	h.Beam("movie").Want(1, "", "beam: "+h.Path("config/beam/scenes/movie")+":2: a quote that isn't closed; nothing in the scene ran\n")
 	logLine(t, h, `ERROR \[\d+\] scene: exit 1 in \S+: line 2 of the scene '…': a quote that isn't closed; nothing in the scene ran`)
 	// A scene that runs itself, read once: it's said before anything runs (TestARunThatGoesRound)
-	path := scene(t, h, "movie", "cast pause\nmovie\n")
+	path = scene(t, h, "movie", "cast pause\nmovie\n")
 	h.With("STUB_EXIT=4").Beam("movie").Want(1, "", "beam: "+path+":2: the scene 'movie' runs itself; nothing in the scene ran\n")
 	wantRan(t, h)
 }
@@ -175,9 +180,8 @@ func TestScenesInScenes(t *testing.T) {
 	wantRan(t, h, box+"pause", box+"stop")
 	scene(t, h, "kitchen", "cast pause\n")
 	h.Beam("kitchen").Want(0, "> beam cast pause\n"+cast, castErr)
-	h.Beam("kitchen", "extra").Want(0, "> beam cast pause\n"+cast, castErr)
-	wantRan(t, h, box+"pause", box+"pause")
-
+	h.Beam("kitchen", "extra").Want(2, "", "beam: the scene 'kitchen' takes no words after its name\n")
+	wantRan(t, h, box+"pause")
 }
 
 // The TV and speaker are worked out first: one that isn't there stops it before its first line

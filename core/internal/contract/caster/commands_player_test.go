@@ -78,8 +78,11 @@ func TestWordsUnknownCommands(t *testing.T) {
 	f.mistaken("unknown command 'dance'; see: cast --help", "dance")
 	f.mistaken("unknown option --loud", "play", "--loud", "x.mp4")
 	f.mistaken("unknown option --aa", "add", "--zz", "--aa")
-	for _, args := range [][]string{{"seek"}, {"seek", "1", "2"}, {"jump"}, {"remove"}, {"move", "1"}} {
-		f.mistaken("usage: see cast --help", args...)
+	for _, row := range []struct{ takes, typed string }{
+		{"seek <secs|M:SS|H:MM:SS|+N|-N>", "seek"}, {"seek <secs|M:SS|H:MM:SS|+N|-N>", "seek 1 2"}, {"jump <n>", "jump"},
+		{"remove <n>", "remove"}, {"move <from> <to>", "move 1"}, {"next", "next 2"},
+	} {
+		f.mistaken("usage: cast "+row.takes, strings.Fields(row.typed)...)
 	}
 	f.mistaken(fmt.Sprintf(usage, "play"), "play")
 	f.mistaken(fmt.Sprintf(usage, "add"), "add", "--folder")
@@ -215,7 +218,7 @@ func TestPlayerSeek(t *testing.T) {
 		}
 	}
 	for _, word := range []string{"later", "1:x"} {
-		f.fails("can't read '"+word+"' as a time", "seek", word)
+		f.mistaken("can't read '"+word+"' as a time", "seek", word)
 	}
 	f.ok("stop")
 	told := f.actions()

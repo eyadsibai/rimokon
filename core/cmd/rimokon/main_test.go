@@ -29,7 +29,7 @@ func TestDispatch(t *testing.T) {
 		{[]string{"/usr/bin/dlna", "--help"}, 0},
 		{[]string{"beam-core", "--help"}, 127},
 		{[]string{"beam-core", "beam", "--help"}, 127},
-		{[]string{"/x/cast", "nope"}, 1},
+		{[]string{"/x/cast", "nope"}, 2},
 		{[]string{"/x/lgtv", "--help"}, 127},  // gone: an LG TV is beam tv
 		{[]string{"/x/androidtv", "on"}, 127}, // gone too
 		{[]string{"/x/samsungtv", "on"}, 127},
