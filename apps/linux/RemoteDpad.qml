@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Rimokon
 
-// The D-pad: arrows round a big OK; Back and Settings on one side, Home and Info on the other.
+// The D-pad: arrows round a big OK; Back and Settings on one side, Home and Info on the other, with the
+// microphone between those where the TV listens.
 RowLayout {
   id: keys
 
@@ -80,6 +81,14 @@ RowLayout {
     Layout.preferredHeight: ring.height
     RoundKey { remote: keys.remote; Layout.alignment: Qt.AlignHCenter; glyph: "󰋜"; tip: strings.t("remote.key.home"); keyName: "HOME" }
     Item { Layout.fillHeight: true }
+    RoundKey {
+      remote: keys.remote
+      visible: remote.pipe.listens
+      Layout.alignment: Qt.AlignHCenter
+      emphasized: remote.talk === "listening"
+      glyph: "\u{F036C}"; tip: remote.shortcutTip(strings.t("remote.help.voice"), "v"); keyName: "VOICE"
+    }
+    Item { visible: remote.pipe.listens; Layout.fillHeight: true }
     RoundKey { remote: keys.remote; Layout.alignment: Qt.AlignHCenter; glyph: "󰋽"; tip: remote.shortcutTip(strings.t("remote.help.title"), "?"); onClicked: remote.toggleHelp() }
   }
 }

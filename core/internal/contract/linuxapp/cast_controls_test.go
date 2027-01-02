@@ -64,19 +64,8 @@ func controlsWith(t *testing.T, status string, change func(cast string) string, 
 	s := &controls{newSmoke(t), map[string]int{}}
 	s.write("status.json", status, 0600)
 	s.copyApp()
-	says := func(who string) string {
-		return `n=0; while kill -0 $$ 2>/dev/null; do if [ -e "$HOME/` + who + `-$n" ]; then cat "$HOME/` + who + `-$n"; n=$((n+1)); else sleep 0.05; fi; done`
-	}
-	replace := func(text, old, with string) string {
-		t.Helper()
-		if strings.Count(text, old) != 1 {
-			t.Fatalf("not one %q", old)
-		}
-		return strings.Replace(text, old, with, 1)
-	}
-	s.write("bin/cast", change(replace(fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, says("cast"))), 0755)
-	const volume = `    if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi` + "\n"
-	s.write("bin/beam", replace(fakeBeam, volume, volume+"    { "+says("tv")+"; } &\n"), 0755)
+	s.write("bin/cast", change(replaceOne(t, fakeCast, `echo '{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}'; exec sleep 600`, sayingLines("cast"))), 0755)
+	s.write("bin/beam", withSayingPipe(t, fakeBeam), 0755)
 	s.withLook()
 	s.says("cast", `{"state":"idle","queue":[],"index":-1,"position":0,"duration":0}`)
 	s.start("remote", env...)
@@ -84,6 +73,27 @@ func controlsWith(t *testing.T, status string, change func(cast string) string, 
 	s.call("open", "cast")
 	s.waitFor("caster", func(state appState) bool { return slices.Contains(state.Windows, "cast") })
 	return s
+}
+
+func replaceOne(t *testing.T, text, old, with string) string {
+	t.Helper()
+	if strings.Count(text, old) != 1 {
+		t.Fatalf("not one %q", old)
+	}
+	return strings.Replace(text, old, with, 1)
+}
+
+// sayingLines is a shell's loop that says each file who-0, who-1, ... as it comes.
+func sayingLines(who string) string {
+	return `n=0; while kill -0 $$ 2>/dev/null; do if [ -e "$HOME/` + who + `-$n" ]; then cat "$HOME/` + who + `-$n"; n=$((n+1)); else sleep 0.05; fi; done`
+}
+
+// withSayingPipe is a fixture beam whose TV pipe also says what a test has it say: controls.says of "tv", and of "why"
+// for its stderr.
+func withSayingPipe(t *testing.T, beam string) string {
+	t.Helper()
+	const volume = `    if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi` + "\n"
+	return replaceOne(t, beam, volume, volume+"    { "+sayingLines("tv")+"; } &\n    { "+sayingLines("why")+"; } >&2 &\n")
 }
 
 // withLook adds what tells a test what a window shows, and presses its controls.
@@ -204,7 +214,7 @@ func (s *smoke) withLook() {
 	}
 }
 
-// says has the TV's pipe ("tv") or the caster ("cast") say this line next.
+// says has the TV's pipe ("tv", or "why" on its stderr) or the caster ("cast") say this line next.
 func (s *controls) says(who, line string) {
 	s.t.Helper()
 	name := fmt.Sprintf("%s-%d", who, s.lines[who])

@@ -119,6 +119,10 @@ Roku TVs and players also take remote keys and app commands over ECP.
   rimokon gridtype [--replace] <text>
                               type on Plex's, Prime Video's or Shahid's own letter grid, their
                               search open (LG); --replace clears their search box first
+= voice: talk to the TV
+  rimokon voice               talk to an Android or Google TV that listens, and press Enter when
+                              you're done. This computer (Linux) needs pw-record or arecord.
+                              Nothing of the sound is kept. It was only tried on a simulator
 = play: play | zsh:
 = pause: pause | zsh:
 = stop: stop | zsh:

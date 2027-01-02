@@ -7,6 +7,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
@@ -196,6 +197,10 @@ func (c *command) dispatch(ctx context.Context, o op, rest []string, tv *config.
 			}
 		}
 		if what := cant(c.kind, o, rest); what != "" {
+			if c.kind == "" && config.OtherAddress(config.DefaultKind) == "" { // there's no LG TV that can't
+				c.noTV(c.stderr)
+				return exitcode.Failed
+			}
 			return c.cantDo(what)
 		}
 	}
@@ -269,6 +274,8 @@ func (c *command) do(ctx context.Context, o op, rest []string, tv *config.Dict) 
 		return c.typeText(ctx, rest)
 	case opGridType:
 		return c.gridType(ctx, rest)
+	case opTalk:
+		return c.talk(ctx)
 	case opShot:
 		return c.shot(ctx, rest)
 	case opPeek:

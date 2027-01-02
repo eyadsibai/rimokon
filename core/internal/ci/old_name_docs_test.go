@@ -151,7 +151,8 @@ func oldNameProblems(documents map[string]string) []string {
 	return problems
 }
 
-// oldNameDocs is what the repo's own Markdown documents say, by path.
+// oldNameDocs is what the repo's own documents say, by path: its Markdown, and the forms on GitHub that
+// people fill in to report something.
 func oldNameDocs(t *testing.T) map[string]string {
 	t.Helper()
 	root := packagingRoot(t)
@@ -161,7 +162,7 @@ func oldNameDocs(t *testing.T) map[string]string {
 	}
 	documents := map[string]string{}
 	for _, path := range paths {
-		if strings.HasSuffix(path, ".md") && !strings.HasPrefix(path, "core/vendor/") {
+		if (strings.HasSuffix(path, ".md") || strings.HasPrefix(path, ".github/ISSUE_TEMPLATE/")) && !strings.HasPrefix(path, "core/vendor/") {
 			documents[path] = packagingRead(t, filepath.Join(root, path))
 		}
 	}
@@ -183,6 +184,7 @@ func TestDocumentsOldNameCheckFindsAPlantedBeam(t *testing.T) {
 		{"beside words that may say it", "README.md", "Did you have Beam? Beam is here.", "README.md:"},
 		{"words another document may say", "README.md", "Beam is now called Rimokon", "README.md:"},
 		{"a new document", "docs/new.md", "# Beam", "docs/new.md:"},
+		{"a form to report something with", ".github/ISSUE_TEMPLATE/tv_report.yml", "        - label: \"`beam status`\"", ".github/ISSUE_TEMPLATE/tv_report.yml:"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			documents := oldNameDocs(t)

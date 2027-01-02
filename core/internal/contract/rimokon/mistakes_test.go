@@ -81,6 +81,8 @@ rew now
 tv next now
 type
 gridtype
+voice now
+tv voice --banana
 open
 open banana fish
 pair now please

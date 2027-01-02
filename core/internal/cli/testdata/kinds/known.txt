@@ -244,6 +244,19 @@ explain gridtype hello
   unknown:
     exit 1, gridtype gridtype
     the selected TV has an unknown kind
+explain voice
+  lg samsung roku chromecast dlna cec:
+    exit 2, voice voice
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
+  androidtv:
+    exit 0, voice voice
+    tv, box, <kind>, default, configured, unknown
+    command capability depends on the selected TV and its runtime state
+    no pairing key for box is saved on this computer; if it isn't paired yet, run: rimokon -t box pair
+  unknown:
+    exit 1, voice voice
+    the selected TV has an unknown kind
 explain shot
   lg androidtv:
     exit 0, shot shot
@@ -786,6 +799,19 @@ explain tv gridtype hello
     exit 2, tv gridtype
     tv, box, <kind>, default, configured, unsupported
     the selected TV kind does not support this command
+  unknown:
+    exit 1, tv tv
+    the selected TV has an unknown kind
+explain tv voice
+  lg samsung roku chromecast dlna cec:
+    exit 2, tv voice
+    tv, box, <kind>, default, configured, unsupported
+    the selected TV kind does not support this command
+  androidtv:
+    exit 0, tv voice
+    tv, box, <kind>, default, configured, unknown
+    command capability depends on the selected TV and its runtime state
+    no pairing key for box is saved on this computer; if it isn't paired yet, run: rimokon -t box pair
   unknown:
     exit 1, tv tv
     the selected TV has an unknown kind

@@ -179,6 +179,7 @@ var pages = []page{
 			"message": {"rimokon message 'Dinner is ready'", "On the models that take casts: fill the screen of a TV that's on with a message, for 15 seconds or as long as `--for` says."}},
 		also: []say{
 			{"rimokon key --hold 1s enter", "Hold OK, for the menu an app shows on a long press."},
+			{"rimokon voice", "From Linux: talk to a TV that listens, through your computer's microphone. Tried on a simulator only. [How it works](docs:using-beam.md#talking-to-an-android-tv)"},
 			{"rimokon apps --all", "With network debugging: list the apps on the TV's home screen."}},
 		Problems: []say{
 			{"A cast doesn't play", "Most Google TVs take Google Cast and not DLNA. Run `rimokon setup` again with the TV on, so that Rimokon notes which. The firewall has to let the TV in too: `rimokon doctor` says whether it does."},

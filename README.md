@@ -151,6 +151,7 @@ While the desktop remote is connected to an LG TV, its own remote's volume and m
 
 - **A touchpad for the TV's pointer** (LG). Drag to move, click to select. On Android TV, which has no pointer, swipes move the focus and a click is OK.
 - **Type on the TV from a real keyboard** (LG, Android TV, Roku), into the TV's search boxes. On LG, `gridtype` also types on Plex's, Prime Video's and Shahid's own letter grids by computer vision, in English, and on Shahid's in Arabic too. [What can search, TV by TV](docs/using-beam.md#searching-from-your-computer-or-phone).
+- **Talk to an Android TV that listens** (from Linux). Hold the microphone key in the Remote window, or run `rimokon voice`, and say what you want. This was tried on a simulator only. [More](docs/using-beam.md#talking-to-an-android-tv).
 - **[A button for a show](docs/using-beam.md#a-button-for-a-film-a-series-or-a-clip)**. Run `rimokon shows add family`, paste a title link, then press **family** on the phone or Omarchy bar. `rimokon show family` does the same. For many services only the app opens so far, and no title has been tried on a real TV yet.
 - **Your favourite apps, one tap away** (LG, Samsung, Android TV, Roku). Pick them once (`apps = ["Netflix", "YouTube", "Shahid", "Plex"]`) and the Omarchy remote, the Mac app and `rimokon web` show the same buttons, only for the apps the current TV can open. `rimokon apps` says which; `rimokon apps --all` lists the apps on the TV (on Android TV, with network debugging set up; without it, only the apps Rimokon knows by name). [More](docs/using-beam.md#app-buttons-your-favourites).
 - **YouTube** (LG, Samsung, Android TV). Play any video on the TV. If your LG asks [“Who's watching?”](docs/using-beam.md#youtube-playback-on-lg), choose an account on the TV. The remote window searches YouTube, and a YouTube link pasted into any of its boxes (or the caster's, or `rimokon web`'s) opens in the TV's YouTube app (from its `t=` start time, on LG and Android TV), and on LG you also get the live position and seeking, and can show a search's results on the TV itself, full screen, to pick with the arrows (Shift+Enter in the remote, or `rimokon youtube search --on-tv "query"`). On an Android TV with network debugging, the position of whatever plays, in any app, and seeking.
@@ -239,6 +240,7 @@ Each kind has a page with what to switch on first, how to pair it and the usual 
 | Volume and mute | ✅ | ✅ | ✅ | Up, down and mute | ✅ | Most, while casting | Up, down and mute; a level through an audio system | Nothing extra |
 | Turn on from the laptop | ✅ | ✅ | ✅ most models | Roku TVs; a player is always on | Casting turns the TV on (HDMI-CEC) | No | ✅ | The TV's "Turn on via Wi-Fi / network standby" setting, or CEC on in its settings |
 | Typing into the TV's search boxes | ✅ | No | ✅ | ✅ | No | No | No | Nothing extra |
+| Talk to it through this computer's microphone (`rimokon voice`) | No | No | Those that listen, tried on a simulator only | No | No | No | No | Linux, and `pw-record` or `arecord` ([more](docs/using-beam.md#talking-to-an-android-tv)) |
 | Remote window on Linux | ✅ (touchpad too) | ✅ (keys) | ✅ (touchpad moves the focus) | ✅ (keys) | No | No | ✅ (keys) | Quickshell |
 | YouTube playback | ✅ with live position and seeking | ✅ | ✅ | ✅ with its YouTube channel | ✅ in its YouTube app, with position and seeking | No | No | Nothing extra |
 | What's playing and where, in any app, and seeking (`rimokon tv playing`, `seek`) | YouTube only | No | ✅ with ADB (no length, so no seek bar; seeks in the app's steps) | No | No | No | No | Android TV: network debugging (ADB) |
@@ -263,7 +265,7 @@ And the speakers a TV's sound can play through, for `rimokon vol`, `rimokon mute
 
 The IP Control receiver driver has been tested only with a simulator.
 
-Tested on an LG webOS TV with an Intel Arc laptop on Omarchy. The Android TV support is tested on every change against Google's own Google TV emulator (pairing, status, keys, apps, typing, volume and mute, standby and back, and the bar remote), but not yet on a real Android TV set; the Google Cast support is new, and HDMI-CEC and the HEOS and MusicCast speakers haven't been tried on real hardware yet. Every change is also tested in CI against a real DLNA renderer (casting, the queue, volume), against simulators of LG's and Samsung's control APIs, which check Rimokon's side of those protocols but not the TVs' own software, and, when the CI machine allows it, against a virtual HDMI-CEC bus ([how](CONTRIBUTING.md#testing-against-emulators-and-simulators)).
+Tested on an LG webOS TV with an Intel Arc laptop on Omarchy. The Android TV support is tested on every change against Google's own Google TV emulator (pairing, status, keys, apps, typing, volume and mute, standby and back, and the bar remote), but not yet on a real Android TV set, and talking to one was tried on a simulator only; the Google Cast support is new, and HDMI-CEC and the HEOS and MusicCast speakers haven't been tried on real hardware yet. Every change is also tested in CI against a real DLNA renderer (casting, the queue, volume), against simulators of LG's and Samsung's control APIs, which check Rimokon's side of those protocols but not the TVs' own software, and, when the CI machine allows it, against a virtual HDMI-CEC bus ([how](CONTRIBUTING.md#testing-against-emulators-and-simulators)).
 
 </details>
 
@@ -275,6 +277,8 @@ There's no account to make, no cloud service of ours and no analytics, and it ne
 - **Links you cast.** The video is fetched from the website it's on.
 - **Your Jellyfin or Plex library.** Only if you add one: requests go to that server, wherever it is. When the TV plays a file straight from it, the TV gets your sign-in for that server too.
 - **LG's Developer Mode.** Only if you save its token: checking and renewing it sends the token to LG.
+
+**Your microphone** is used only while you [talk to an Android TV](docs/using-beam.md#talking-to-an-android-tv). The sound goes to that TV, and is never saved or logged. What the TV does with it is up to the TV.
 
 Installing and updating download from the usual places, your TV's apps talk to their own services, and an AI app you connect sees the answers to what it asks, such as your TVs' names. The [security notes](docs/configuration.md#security-notes) have the details.
 

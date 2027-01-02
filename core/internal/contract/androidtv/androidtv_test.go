@@ -30,9 +30,12 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract/adb"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
+	"github.com/eyadsibai/rimokon/core/internal/sim/recorder"
 )
 
-func TestMain(m *testing.M) { contract.Main(m, contract.Programs{"adb": adb.Main, "mpv": mpv}) }
+func TestMain(m *testing.M) {
+	contract.Main(m, contract.Programs{"adb": adb.Main, "mpv": mpv, "pw-record": recorder.PipeWire, "arecord": recorder.ALSA})
+}
 
 const (
 	mac      = atvremote.DefaultMAC

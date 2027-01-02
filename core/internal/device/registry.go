@@ -142,6 +142,7 @@ type Kind struct {
 	OpensLinks       bool                   // Opener
 	TypesText        bool                   // TextTyper or Typer
 	GridTypes        bool                   // GridTyper
+	Listens          bool                   // Talker: some TVs of the kind do
 	Screenshots      bool                   // Screenshotter
 	Blanks           bool                   // Blanker
 	QuickPipe        bool                   // Piper or PowerPoller: a pipe that stays open, so that keys are quick

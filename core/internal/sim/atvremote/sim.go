@@ -11,7 +11,7 @@
 //     (remote_ime_key_inject) and the volume (remote_set_volume_level); it takes key
 //     presses (POWER toggles, VOLUME_UP/DOWN/MUTE change the volume), app links and text
 //     (remote_ime_batch_edit), and can refuse a link, text or keys with a remote_error, as a TV
-//     does;
+//     does. With voice_mode set, the SEARCH key starts a voice session (voice.go);
 //   - a control endpoint, over plain HTTP on a port of its own: GET /_sim/state and
 //     POST /_sim/set (State's fields; "clear": true empties what it recorded, and
 //     "forget_client": true forgets every paired client, and "factory_reset": true gives
@@ -120,9 +120,12 @@ type State struct {
 	VolumeDelay float64 `json:"volume_delay,omitempty"`
 	Muted       bool    `json:"muted"`
 	App         string  `json:"app"` // the package in front ("": none said)
-	Vendor      string  `json:"vendor"`
-	Model       string  `json:"model"`
-	Features    int     `json:"features"` // what remote_configure says it supports
+	// AppDelay is how many seconds after its power and volume it says the app to a client that has just
+	// connected. Google's emulator says it late, or not at all (pull request #74).
+	AppDelay float64 `json:"app_delay,omitempty"`
+	Vendor   string  `json:"vendor"`
+	Model    string  `json:"model"`
+	Features int     `json:"features"` // what remote_configure says it supports
 	// IMEField: a text field has focus, and the TV says so (remote_ime_show_request and
 	// the field's counter in remote_ime_key_inject)
 	IMEField bool `json:"ime_field"`
@@ -169,6 +172,11 @@ type State struct {
 	Open            int       `json:"open"`        // remote connections open now
 	IMECounter      int       `json:"ime_counter"` // the IME counter the TV last said
 	Admitted        int       `json:"admitted"`    // remote connections past TLS now, set up or not
+
+	VoiceMode   string      `json:"voice_mode,omitempty"`   // accept, silent, refuse ("": the SEARCH key is only a key)
+	VoiceDelay  float64     `json:"voice_delay,omitempty"`  // how long an offer takes, in seconds
+	VoiceEnough int         `json:"voice_enough,omitempty"` // after how many bytes the TV ends a session itself
+	Voice       *VoiceState `json:"voice,omitempty"`        // the voice session, or the last one: never its sound
 }
 
 func defaultState() State {
@@ -206,6 +214,9 @@ type Sim struct {
 	t0        time.Time
 	closed    bool
 	wg        sync.WaitGroup
+
+	voice       *voiceSession // the voice session, one at a time (mu)
+	nextVoiceID uint64
 }
 
 // testNet is TEST-NET-1 (RFC 5737), on no real network: the addresses of the discovery lab's
@@ -319,6 +330,10 @@ func (s *Sim) snapshot() State {
 	st.Launches = slices.Clone(st.Launches)
 	st.Edits = slices.Clone(st.Edits)
 	st.Pairings = slices.Clone(st.Pairings)
+	if st.Voice != nil {
+		v := *st.Voice
+		st.Voice = &v
+	}
 	st.Paired = len(s.paired)
 	st.Open = len(s.conns)
 	st.IMECounter = s.ime
@@ -546,6 +561,8 @@ type remoteConn struct {
 	t    *tls.Conn
 	out  chan []byte
 	done chan struct{}
+
+	voiceConfigured, voiceActive bool // what the client asked for (its reader sets them)
 }
 
 func newRemoteConn(t *tls.Conn) *remoteConn {
@@ -616,6 +633,7 @@ func (s *Sim) serveRemote(c net.Conn) {
 	defer func() {
 		s.mu.Lock()
 		delete(s.conns, rc)
+		s.cancelVoiceLocked(rc)
 		s.mu.Unlock()
 		close(rc.done)
 	}()
@@ -634,9 +652,21 @@ func (s *Sim) serveRemote(c net.Conn) {
 			continue
 		}
 		switch {
+		// Before the rest: one of these never reaches a refusal that repeats the whole message, with its sound
+		case m.has(rmVoiceBegin) || m.has(rmVoicePayload) || m.has(rmVoiceEnd):
+			s.voiceMessage(rc, m)
 		case m.has(rmConfigure):
+			cfg, ok := m.msg(rmConfigure)
+			rc.voiceConfigured = ok && features&featureVoice != 0 && cfg.uint(1)&featureVoice != 0
+			rc.voiceActive = false
+			s.cancelVoice(rc)
 			rc.send(remoteSetActive(features))
 		case m.has(rmSetActive):
+			active, ok := m.msg(rmSetActive)
+			rc.voiceActive = ok && rc.voiceConfigured && active.uint(1)&featureVoice != 0
+			if !rc.voiceActive {
+				s.cancelVoice(rc)
+			}
 			s.started(rc)
 		case m.has(rmPingResponse):
 			s.mu.Lock()
@@ -647,6 +677,8 @@ func (s *Sim) serveRemote(c net.Conn) {
 			key := Key{Code: int(k.uint(1)), Direction: int(k.uint(2))}
 			if s.key(key) {
 				rc.send(refusal(raw))
+			} else if key.Code == keySearch && key.Direction == directionShort {
+				s.offerVoice(rc)
 			}
 			if s.opts.AfterKey != nil {
 				s.opts.AfterKey(key.Code, key.Direction)
@@ -673,7 +705,8 @@ func (s *Sim) started(rc *remoteConn) {
 	s.conns[rc] = true
 	s.st.Connections++
 	msgs := [][]byte{remoteStart(s.st.Power == "on")}
-	if s.st.Power == "on" {
+	late := time.Duration(s.st.AppDelay * float64(time.Second))
+	if s.st.Power == "on" && late <= 0 {
 		msgs = append(msgs, s.appMessages()...)
 	}
 	if s.st.Volume != nil {
@@ -684,6 +717,17 @@ func (s *Sim) started(rc *remoteConn) {
 	}
 	every := s.st.PingEvery
 	s.mu.Unlock()
+	if late > 0 {
+		time.AfterFunc(late, func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			if s.conns[rc] && s.st.Power == "on" {
+				for _, m := range s.appMessages() {
+					rc.send(m)
+				}
+			}
+		})
+	}
 	if every > 0 { // (Set keeps it to a positive Duration)
 		go func() {
 			tick := time.NewTicker(time.Duration(every * float64(time.Second)))
@@ -886,6 +930,9 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 				st.Keys, st.Launches, st.Edits, st.Pairings = []Key{}, []string{}, []Edit{}, []Pairing{}
 				st.Connections, st.Refused, st.PairConnections, st.PairRequests, st.Pongs, st.Code = 0, 0, 0, 0, 0, ""
 				st.AppliedEdits, st.Shown = 0, 0
+				if s.voice == nil {
+					st.Voice = nil
+				}
 			}
 		case "forget_client":
 			err = decode(raw, &forget)
@@ -914,6 +961,11 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 			err = decode(raw, &st.Muted)
 		case "app":
 			err = decode(raw, &st.App)
+		case "app_delay":
+			err = decode(raw, &st.AppDelay)
+			if err == nil && !(st.AppDelay >= 0 && st.AppDelay <= maxSeconds) {
+				err = fmt.Errorf("seconds from 0 up to %g", maxSeconds)
+			}
 		case "vendor":
 			err = decode(raw, &st.Vendor)
 		case "model":
@@ -942,6 +994,21 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 			err = decode(raw, &st.RefuseText)
 		case "refuse_keys":
 			err = decode(raw, &st.RefuseKeys)
+		case "voice_mode":
+			err = decode(raw, &st.VoiceMode)
+			if err == nil && !validVoiceMode(st.VoiceMode) {
+				err = errors.New(`"accept", "silent", "refuse" or "" (none)`)
+			}
+		case "voice_delay":
+			err = decode(raw, &st.VoiceDelay)
+			if err == nil && !(st.VoiceDelay >= 0 && st.VoiceDelay <= maxSeconds) {
+				err = fmt.Errorf("seconds from 0 up to %g", maxSeconds)
+			}
+		case "voice_enough":
+			err = decode(raw, &st.VoiceEnough)
+			if err == nil && st.VoiceEnough < 0 {
+				err = errors.New("bytes, 0 for never")
+			}
 		case "silent":
 			err = decode(raw, &st.Silent)
 			if st.Silent == nil {
@@ -966,9 +1033,9 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 			err = decode(raw, &st.SecretStatus)
 		case "ping_every":
 			err = decode(raw, &st.PingEvery)
-			if err == nil && st.PingEvery != 0 && !(st.PingEvery > 0 && st.PingEvery <= maxPingEvery &&
+			if err == nil && st.PingEvery != 0 && !(st.PingEvery > 0 && st.PingEvery <= maxSeconds &&
 				time.Duration(st.PingEvery*float64(time.Second)) > 0) {
-				err = fmt.Errorf("0 (none), or seconds from 1ns up to %g", maxPingEvery)
+				err = fmt.Errorf("0 (none), or seconds from 1ns up to %g", maxSeconds)
 			}
 		default:
 			err = errors.New("no such setting")
@@ -1026,8 +1093,8 @@ func (s *Sim) Set(changes map[string]json.RawMessage) error {
 	return nil
 }
 
-// maxPingEvery: a day; more would overflow a Duration long before it mattered.
-const maxPingEvery = 86400.0
+// maxSeconds: a day; more would overflow a Duration long before it mattered.
+const maxSeconds = 86400.0
 
 // decode reads raw into a fresh value and only then sets *dst: a slice or pointer the old
 // state still holds is never written into, and a value that doesn't decode changes nothing.

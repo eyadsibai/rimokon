@@ -55,6 +55,8 @@ func parseTV(kind string, words []string) (op, []string) {
 		return opType, rest
 	case "gridtype":
 		return opGridType, rest
+	case "voice":
+		return opTalk, rest
 	case "shot":
 		return opShot, rest
 	case "peek":
@@ -114,6 +116,7 @@ var abilities = map[op]ability{
 	opYoutube:      {"play a YouTube video", func(k device.Kind) bool { return k.YouTube }},
 	opType:         {"type", func(k device.Kind) bool { return k.TypesText }},
 	opGridType:     {"type on an app's letter grid", func(k device.Kind) bool { return k.GridTypes }},
+	opTalk:         {"listen to what you say", func(k device.Kind) bool { return k.Listens }},
 	opNotify:       {"show a message", func(k device.Kind) bool { return k.Messages }},
 	opShot:         {"take a screenshot", func(k device.Kind) bool { return k.Screenshots }},
 	opPeek:         {"take a screenshot", func(k device.Kind) bool { return k.Screenshots }},
@@ -158,6 +161,7 @@ var alone = map[op]struct {
 	opOff:          {"off [--in <time> | --cancel]", nil},
 	opMute:         {"mute", nil},
 	opUnmute:       {"unmute", nil},
+	opTalk:         {"voice   (then talk. Enter ends it)", nil},
 	opRemote:       {"remote [--window]", nil},
 	opPipe:         {"pipe", []string{"--target", "--wake-target", "--wake-on-open"}},
 	opAppsAll:      {"apps --all [--json]", []string{"--all", "--json"}},

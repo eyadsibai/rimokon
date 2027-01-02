@@ -315,6 +315,20 @@ func TestTVCommandWithNoTV(t *testing.T) {
 	}
 }
 
+// What no LG TV can do isn't said of one that isn't there, unless LGTV_HOST names it.
+func TestNoTVThatCouldDoIt(t *testing.T) {
+	sandbox(t, "")
+	for _, words := range []string{"voice", "tv voice", "tv seek 5", "tv playing", "tv next"} {
+		if code, out, errs, _ := runBeam(t, strings.Fields(words)...); code != 1 || out != "" || errs != "rimokon: no TV is set up yet; run: rimokon setup\n" {
+			t.Errorf("%s: exit %d, %q %q", words, code, out, errs)
+		}
+	}
+	t.Setenv("LGTV_HOST", "127.0.0.9")
+	if code, out, errs, _ := runBeam(t, "voice"); code != 2 || out != "" || errs != "rimokon: the TV (lg) can't listen to what you say\n" {
+		t.Errorf("LGTV_HOST: exit %d, %q %q", code, out, errs)
+	}
+}
+
 func TestJQ(t *testing.T) {
 	o := py.NewObject().Set("a", "x\u0001\u007f\"\\\n\té/").Set("b", []any{}).Set("c", py.NewObject()).
 		Set("d", []any{py.Number("12"), true, nil}).Set("e", py.NewObject().Set("f", false))

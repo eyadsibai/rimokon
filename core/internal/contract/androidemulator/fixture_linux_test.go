@@ -700,6 +700,20 @@ func (e *emulator) throughADB() {
 	e.t.Cleanup(func() { e.adbRun("disconnect", fmt.Sprintf("127.0.0.1:%d", console+1)) })
 }
 
+// records gives e's commands an arecord that "records" the synthetic words of the simulator's own tests, and then a
+// quiet room. No microphone is touched.
+func (e *emulator) records() {
+	e.t.Helper()
+	dir, err := os.MkdirTemp(e.home, "mic-")
+	must(e.t, err)
+	e.t.Cleanup(func() { must(e.t, os.RemoveAll(dir)) })
+	self, err := os.Executable()
+	must(e.t, err)
+	must(e.t, os.Symlink(self, filepath.Join(dir, "arecord")))
+	e.beamEnv = append(slices.Clone(e.beamEnv), "PATH="+filepath.Dir(e.beam)+":"+dir, "MIC_STUB_THEN=noise",
+		"MIC_STUB_SOUND="+contract.Repo("core", "internal", "sim", "atvremote", "testdata", "voice-synthetic.pcm"))
+}
+
 type focusIdentity struct{ Resource, Text, Bounds string }
 
 func focusedNode(nodes []uiNode) (focusIdentity, bool) {
@@ -807,7 +821,8 @@ func (e *emulator) live(args ...string) *live {
 	e.t.Cleanup(func() { p.cancel(); <-p.done })
 	return p
 }
-func (p *live) text() string { p.mu.Lock(); defer p.mu.Unlock(); return p.out.String() }
+func (p *live) text() string   { p.mu.Lock(); defer p.mu.Unlock(); return p.out.String() }
+func (p *live) errors() string { p.mu.Lock(); defer p.mu.Unlock(); return p.err.String() }
 func (p *live) wait(what string, pred func(string) bool) {
 	p.t.Helper()
 	deadline := time.NewTimer(time.Minute)
