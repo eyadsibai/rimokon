@@ -15,12 +15,16 @@ else
   swift build -c release
   bin=$(swift build -c release --show-bin-path)
 fi
-[[ -x $bin/Beam ]] || { echo "build-app: no Beam binary in $bin" >&2; exit 1; }
+for name in Beam RimokonSound; do
+  [[ -x $bin/$name ]] || { echo "build-app: no $name binary in $bin" >&2; exit 1; }
+done
 
 app=build/Rimokon.app
+sound="$app/Contents/Helpers/Rimokon Sound.app" # core/internal/caster/mac_sound.go starts it
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$sound/Contents/MacOS" "$sound/Contents/Resources"
 cp "$bin/Beam" "$app/Contents/MacOS/Beam"
+cp "$bin/RimokonSound" "$sound/Contents/MacOS/RimokonSound"
 
 # The icon, from the logo
 iconset=$(mktemp -d)/AppIcon.iconset
@@ -30,6 +34,7 @@ for s in 16 32 128 256 512; do
   sips -z $((s * 2)) $((s * 2)) AppIcon.png --out "$iconset/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/AppIcon.icns"
+cp "$app/Contents/Resources/AppIcon.icns" "$sound/Contents/Resources/AppIcon.icns"
 
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -58,7 +63,30 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# Ad-hoc signed, so it runs on this Mac (others: right-click > Open the first time)
+# What hears this Mac for `rimokon cast --audio desktop`. macOS asks whether it may with the last of these lines.
+cat > "$sound/Contents/Info.plist" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Rimokon Sound</string>
+  <key>CFBundleDisplayName</key><string>Rimokon Sound</string>
+  <key>CFBundleIdentifier</key><string>dev.rimokon.sound</string>
+  <key>CFBundleExecutable</key><string>RimokonSound</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${version#v}</string>
+  <key>CFBundleVersion</key><string>${version#v}</string>
+  <key>LSMinimumSystemVersion</key><string>14.2</string>
+  <key>LSUIElement</key><true/>
+  <key>NSAudioCaptureUsageDescription</key><string>With rimokon cast --audio desktop, your TV plays what this Mac plays. Rimokon records nothing to a file.</string>
+</dict>
+</plist>
+PLIST
+
+# Ad-hoc signed, so it runs on this Mac (others: right-click > Open the first time). What's inside goes
+# first, as the signature of the whole covers it
+codesign --force --sign - "$sound"
 codesign --force --sign - "$app" >/dev/null 2>&1 || true
 echo "built $app"
 
