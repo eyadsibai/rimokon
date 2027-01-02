@@ -23,8 +23,9 @@ struct AppTests {
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
+            let only = CommandLine.arguments.dropFirst()   // one case for a planted fault, or all of them
             var failed = false
-            for (name, test) in tests {
+            for (name, test) in tests where only.isEmpty || only.contains(name) {
                 say("START " + name)
                 do {
                     Fake.reset()
