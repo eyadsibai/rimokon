@@ -196,7 +196,7 @@ func macWith(text, host string) string {
 			mac = ""
 		case len(f) > 1 && f[0] == "link/ether":
 			mac = validMAC(f[1])
-		case len(f) > 1 && (f[0] == "inet" || f[0] == "inet6"):
+		case mac != "" && len(f) > 1 && (f[0] == "inet" || f[0] == "inet6"):
 			if own, err := netip.ParsePrefix(f[1]); err == nil && own.Addr() == at.Unmap().WithZone("") {
 				return mac
 			}

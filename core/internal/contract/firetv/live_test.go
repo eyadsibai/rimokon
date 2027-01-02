@@ -174,8 +174,9 @@ func TestPipeWithoutTheTV(t *testing.T) {
 	h.Run("rimokon", "pipe").WantMatch(1, "", `rimokon: ADB debugging is off on the Fire TV at .*\n`)
 	h.set(map[string]any{"debugging": true})
 	p = h.pipe()
-	h.set(map[string]any{"hold": "both"})
+	h.set(map[string]any{"hold": "answers"})
 	p.Write("text ab\n")
+	h.Until("the text to be on its way", func() bool { return h.tv.State().Text != "" }) // and the TV never says that it has it
 	h.set(map[string]any{"drop": true})
 	p.Wait().Want(1, ready+active+atHome+silent, closed+"; what you typed last wasn't sent\n")
 }

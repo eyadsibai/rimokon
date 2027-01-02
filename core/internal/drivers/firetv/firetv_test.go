@@ -5,8 +5,12 @@ package firetv
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"maps"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -14,6 +18,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
+	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/follow"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	sim "github.com/eyadsibai/rimokon/core/internal/sim/firetv"
@@ -44,6 +49,16 @@ func newTV(t *testing.T, as map[string]any, fields map[string]string) *testTV {
 	maps.Copy(all, fields)
 	name := strings.ToLower(strings.NewReplacer("/", "-", " ", "-").Replace(t.Name()))
 	out := &testTV{s, t, New(device.Config{Kind: kind, Name: name, Host: s.Host(), Fields: all}).(*Driver)}
+	saved := fmt.Sprintf("[tv.%s]\nkind = %q\nhost = %q\napi_port = %d\n", name, kind, s.Host(), s.Port())
+	if mac := all["mac"]; mac != "" {
+		saved += fmt.Sprintf("mac = %q\n", mac)
+	}
+	if err := os.MkdirAll(filepath.Dir(config.ConfigFile()), 0o700); err != nil { // a key is kept only for a TV that is set up
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(config.ConfigFile(), []byte(saved), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	return out
 }
 
@@ -115,6 +130,7 @@ func TestATVThatStopsAnswering(t *testing.T) {
 	for name, do := range operations {
 		t.Run(name, func(t *testing.T) {
 			s := tv.connect()
+			defer s.Close() // the simulated TV takes only so many at once
 			tv.set(map[string]any{"hold": "answers"})
 			defer tv.set(map[string]any{"hold": ""})
 			began := time.Now()
@@ -302,6 +318,14 @@ func TestKnownFireTV(t *testing.T) {
 
 // Another Fire TV at the address is asked its MAC address and nothing else, and no key is pressed there.
 func TestAnotherFireTVIsOnlyAskedWhoItIs(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("the neighbour table of a made-up network is Linux's here")
+	}
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "ip"), []byte("#!/bin/sh\necho \"$3 dev lan0 lladdr "+itsMAC+" REACHABLE\"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
 	follow.OnLoopback(t)
 	tv := newTV(t, map[string]any{"no_prompt": true}, map[string]string{"mac": anotherMAC})
 	err := tv.d.with(t.Context(), func(s *session) error { return s.Key(t.Context(), "HOME") })
@@ -354,6 +378,19 @@ func TestSettingsThatCantBe(t *testing.T) {
 		c.Kind, c.Name = kind, "den"
 		if _, err := New(c).Connect(t.Context(), device.PairIfNeeded); err == nil || errors.Is(err, device.ErrUnreachable) {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// The MAC address is that of the interface with the address reached. The loopback has none, and what it has an address for
+// too is on another one.
+func TestTheMACAddressOfAnInterface(t *testing.T) {
+	const said = "1: lo: <UP>\n    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00\n    inet 127.0.0.1/8 scope host lo\n" +
+		"2: eth0: <UP>\n    link/ether 02:00:00:00:00:e0 brd ff:ff:ff:ff:ff:ff\n    inet 192.0.2.7/24 scope global eth0\n" +
+		"3: wlan0: <UP>\n    link/ether 02:00:00:00:00:0f brd ff:ff:ff:ff:ff:ff\n    inet 192.0.2.8/24 scope global wlan0\n    inet 127.0.0.1/24 scope global wlan0\n"
+	for host, want := range map[string]string{"192.0.2.7": "02:00:00:00:00:e0", "192.0.2.8": itsMAC, "127.0.0.1": itsMAC, "192.0.2.9": "", "tv.example": ""} {
+		if got := macWith(said, host); got != want {
+			t.Errorf("%s: %q, and not %q", host, got, want)
 		}
 	}
 }
