@@ -12,6 +12,7 @@ import (
 	"time"
 
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
+	"github.com/eyadsibai/rimokon/core/internal/sim/firetv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/heos"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
@@ -26,7 +27,8 @@ func TestSimulatorsPortsAreKeptFromConnectionsOut(t *testing.T) {
 	const low, high = 32768, 60999 // Linux's own ip_local_port_range
 	for name, ports := range map[string][]int{"lg": lg.Ports, "samsung": samsung.Ports,
 		"cast": {castsim.CastPort, castsim.HTTPSPort, castsim.HTTPPort}, "roku": {roku.DefaultPort, roku.DefaultSSDPPort},
-		"heos": {heos.DefaultPort, heos.ControlPort}, "sonos": {sonos.DefaultPort}} {
+		"firetv": {firetv.DefaultPort, firetv.DefaultDIALPort, firetv.DefaultSSDPPort},
+		"heos":   {heos.DefaultPort, heos.ControlPort}, "sonos": {sonos.DefaultPort}} {
 		for _, port := range ports {
 			if port >= low && port <= high && !inPortList(reservedPorts, port) {
 				t.Errorf("%s's port %d can be given to a connection out: add it to the reserved ones (%s)", name, port, reservedPorts)

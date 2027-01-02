@@ -14,7 +14,7 @@ One piece of Go decides for every remote: [`core/internal/remotecontrol`](../../
 
 | What's on | How that's known | `mode` | `controls` |
 | --- | --- | --- | --- |
-| YouTube, on an LG, an Android TV or a Roku | The TV says which app is in front, and that's YouTube's ID on this kind of TV | `youtube` | `search_youtube` |
+| YouTube, on an LG, an Android TV, a Fire TV or a Roku | The TV says which app is in front, and that's YouTube's ID on this kind of TV | `youtube` | `search_youtube` |
 | An input, on an LG or a Roku | The app in front is the one the TV shows an input with | `hdmi` | `inputs` |
 | A speaker without a TV | The speaker said its volume, its mute or what it does | `speaker` | `volume_up` and `volume_down`, `mute` or `unmute`, `play` or `pause` on a Sonos, and `group` when another speaker is set up that it could play along with |
 | Anything else | | `basic` | None |
@@ -26,9 +26,9 @@ A TV counts only when it's on, says what's in front, and its answer came from th
 The title and the place of a video come from the TV's own word:
 
 - **An LG** says them for YouTube only, and only over its open connection (`rimokon tv pipe`), which links to the TV's YouTube app while that's in front. Its status doesn't have them.
-- **An Android TV** with network debugging says them for any app that has a media session, in its status too. It names the app that plays, which needn't be the one in front. It gives no length, and no place either when the app has none, as in a live broadcast.
+- **A Fire TV, and an Android TV** with network debugging, say them for any app that has a media session, in their status too. They name the app that plays, which needn't be the one in front. They give no length, and no place either when the app has none, as in a live broadcast.
 
-The Linux app and the Mac app show them with a bar to jump in the video, and the phone in a card with ten seconds back and forward. All three jump over that open connection, and only in a video with a known length, so not on an Android TV, and not in an ad. None of them shows them while an input is on.
+The Linux app and the Mac app show them with a bar to jump in the video, and the phone in a card with ten seconds back and forward. All three jump over that open connection, and only in a video with a known length, so not on an Android TV or a Fire TV, and not in an ad. None of them shows them while an input is on.
 
 The Linux app and the Mac app have that connection open for the keys as long as the remote is open. The phone's server keeps it open while YouTube is in front and a page asks how the TV is. So the TV isn't asked more often for this. YouTube shows a notice on the TV for each new link. That's why the server waits a minute before it opens a connection again that ended, and why the phone's link has an ID of its own: with one ID for both, the phone and the computer's own remote would go on taking each other's place.
 
