@@ -31,13 +31,15 @@ const (
 	mediaRenderer = "urn:schemas-upnp-org:device:MediaRenderer:1"
 	serverName    = "Linux UPnP/1.0 dlna_sim/1.0"
 	avPath        = "/dmr/control/AVTransport"
+	cmPath        = "/dmr/control/ConnectionManager"
 	rcPath        = "/dmr/control/RenderingControl"
 )
 
 // Options chooses a renderer and where it runs. Empty Host selects a loopback
 // address with a free SSDP port. AfterSOAP is optional and may be called by
 // concurrent requests; it observes the action and raw body after it is handled.
-// Name's empty value selects DLNA TV unless NameSet is true.
+// Name's empty value selects DLNA TV unless NameSet is true. Plays are the types it
+// says it plays; without any it has no list, as older ones may not.
 type Options struct {
 	Host      string
 	Network   bool   // Host may be in 192.0.2.0/24, which a lab has on a network of its own
@@ -47,6 +49,7 @@ type Options struct {
 	Name      string
 	NameSet   bool
 	AfterSOAP func(action, body string)
+	Plays     []string
 }
 
 // State is what the TV is showing and what the caster has asked it to play.
@@ -65,6 +68,7 @@ type Sim struct {
 	udn       string
 	name      string
 	base      string
+	plays     []string
 	afterSOAP func(action, body string)
 	player    *simkit.Player
 	server    simkit.Server
@@ -80,6 +84,7 @@ type Sim struct {
 	ignoreStop                      bool
 	loading                         string                  // what it says while it plays (SaysLoading)
 	names                           func(uri string) string // how it names what's on (Names)
+	refuses                         string                  // the type it refuses, though it says it plays it (Refuses)
 }
 
 // Start binds all of the renderer's ports before returning. SSDP is exclusive
@@ -122,7 +127,7 @@ func start(opts Options) (*Sim, error) {
 	}
 	port := l.Addr().(*net.TCPAddr).Port
 	s := &Sim{host: opts.Host, port: port, name: opts.Name, udn: "uuid:" + simkit.UUID("dlna-sim-"+opts.Host),
-		base: "http://" + l.Addr().String(), afterSOAP: opts.AfterSOAP, udp: udp,
+		base: "http://" + l.Addr().String(), afterSOAP: opts.AfterSOAP, plays: opts.Plays, udp: udp,
 		player: simkit.NewPlayer(opts.Host), power: "on", volume: 20}
 	if opts.UDN != "" {
 		s.udn = "uuid:" + opts.UDN
@@ -211,6 +216,9 @@ func (s *Sim) SaysLoading(state string) {
 	s.loading = state
 }
 
+// Refuses has it refuse every file and stream of this type, as one it can't play after all.
+func (s *Sim) Refuses(kind string) { s.mu.Lock(); s.refuses = kind; s.mu.Unlock() }
+
 // Names has it name what's on another way than it was told: uri is that, "" for nothing. Some TVs may
 // give an address back in another form, or none.
 func (s *Sim) Names(as func(uri string) string) {
@@ -234,6 +242,13 @@ func (s *Sim) Do(action, body string) (int, string) {
 		if ignore {
 			return 500, simkit.Fault(501, "no reply")
 		}
+	}
+	s.mu.Lock()
+	refuses := s.refuses
+	s.mu.Unlock()
+	if refuses != "" && action == "SetAVTransportURI" && strings.Contains(simkit.Arg(body, "CurrentURIMetaData"), "http-get:*:"+refuses+":") {
+		s.player.Refuse(true) // this one alone
+		defer s.player.Refuse(false)
 	}
 	status, response := s.player.Do(action, body)
 	if action == "GetTransportInfo" {
@@ -314,9 +329,13 @@ func (s *Sim) description() string {
 			"<SCPDURL>/dmr/" + name + ".xml</SCPDURL><controlURL>/dmr/control/" + name + "</controlURL>" +
 			"<eventSubURL>/dmr/event/" + name + "</eventSubURL></service>"
 	}
+	more := ""
+	if s.plays != nil {
+		more = service(simkit.ConnectionManager, "ConnectionManager")
+	}
 	return `<?xml version="1.0" encoding="utf-8"?><root xmlns="urn:schemas-upnp-org:device-1-0">` +
 		"<device><deviceType>" + mediaRenderer + "</deviceType><friendlyName>" + simkit.EscapeXML(s.name) + "</friendlyName>" +
-		"<UDN>" + s.udn + "</UDN><serviceList>" + service(simkit.AVTransport, "AVTransport") + service(simkit.RenderingControl, "RenderingControl") +
+		"<UDN>" + s.udn + "</UDN><serviceList>" + service(simkit.AVTransport, "AVTransport") + service(simkit.RenderingControl, "RenderingControl") + more +
 		"</serviceList></device></root>"
 }
 
@@ -445,6 +464,11 @@ func (s *Sim) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			status, text := s.Do(simkit.SOAPAction(r), text)
 			reply(w, status, "text/xml", text)
 			return
+		case cmPath:
+			if s.plays != nil && simkit.SOAPAction(r) == "GetProtocolInfo" {
+				reply(w, 200, "text/xml", simkit.ProtocolInfo(s.plays))
+				return
+			}
 		case rcPath:
 			status, text := s.renderingControl(simkit.SOAPAction(r), text)
 			reply(w, status, "text/xml", text)

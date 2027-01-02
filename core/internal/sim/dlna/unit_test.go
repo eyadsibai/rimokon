@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
@@ -170,5 +171,36 @@ func TestSaysLoading(t *testing.T) {
 	}
 	if got := do("GetPositionInfo", ""); !strings.Contains(got, "<RelTime>0:00:") || strings.Contains(got, "<RelTime>0:00:00<") {
 		t.Errorf("position afterwards: %s", got)
+	}
+}
+
+// It lists what it plays only when it's told to, and may refuse a type all the same.
+func TestWhatItSaysItPlays(t *testing.T) {
+	for name, plays := range map[string][]string{"listed": {"audio/flac", "audio/mpeg"}, "no list": nil} {
+		t.Run(name, func(t *testing.T) {
+			simtest.Turn(t)
+			s, err := Start(Options{Plays: plays})
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { s.Close() })
+			p, err := dlna.FindPlayer(t.Context(), s.Host(), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := p.Plays(t.Context()); !slices.Equal(got, plays) {
+				t.Errorf("it says it plays %q", got)
+			}
+			s.Refuses("audio/flac")
+			for kind, want := range map[string]bool{"audio/flac": false, "audio/mpeg": true} {
+				err := p.Load(t.Context(), dlna.Video{Title: "a", URL: "http://127.0.0.1:9/a", MIME: kind})
+				if (err == nil) != want {
+					t.Errorf("%s: %v", kind, err)
+				}
+			}
+			if s.State().Refuse {
+				t.Error("it refuses all now")
+			}
+		})
 	}
 }

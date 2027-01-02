@@ -11,6 +11,7 @@ type heard struct {
 	clock     clockWatch // its clock, look after look
 	stuck     bool       // that stands still as it plays: where it is goes by the stream
 	wentOn    time.Time  // the look its clock last moved at, whatever later looks said (zero: not seen to)
+	refusedAt time.Time  // since when it has said it's stopped, having answered Play with an error (zero: it hasn't)
 
 	idles, unknowns int // looks in a row that found it stopped, or got no answer
 }
@@ -20,7 +21,23 @@ func (h *heard) loaded(now time.Time) { h.graceEnd, h.loadGrace = now.Add(graceL
 
 // starts is for the wait until it plays.
 func (h *heard) starts(deadline time.Time) {
-	h.deadline, h.clock, h.stuck = deadline, clockWatch{}, false
+	h.deadline, h.clock, h.stuck, h.refusedAt = deadline, clockWatch{}, false, time.Time{}
+}
+
+// refusedFor is how long a TV says it's stopped, look after look, before its error to Play is a refusal. An
+// LG may answer one after 30 s, and go on loading; but the real one that refuses says so within 3 s, and then
+// that it's stopped for good.
+const refusedFor = 5 * time.Second
+
+// refuses is whether a TV that's to start has refused to play what it was given.
+func (h *heard) refuses(said toPlay, l looked, now time.Time) bool {
+	switch {
+	case said.why == "" || l.state != "STOPPED" && l.state != "NO_MEDIA_PRESENT":
+		h.refusedAt = time.Time{}
+	case h.refusedAt.IsZero():
+		h.refusedAt = now
+	}
+	return !h.refusedAt.IsZero() && now.Sub(h.refusedAt) >= refusedFor
 }
 
 // silent is whether a TV that hasn't started in time doesn't answer, either: not for a look or two, as
