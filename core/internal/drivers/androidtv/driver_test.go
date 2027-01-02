@@ -571,10 +571,9 @@ func TestKeysAndInputs(t *testing.T) {
 			t.Errorf("input %s: %v", n, err)
 		}
 	}
-	for _, bad := range []string{"HDMI_0", "HDMI_5", "HDMI_x", "3", "HDMI_18446744073709551619"} {
+	for _, bad := range []string{"HDMI_0", "HDMI_5", "HDMI_x", "HDMI_02", "3", "HDMI_18446744073709551619"} {
 		says(t, s.SetInput(bg, device.Input{ID: bad}), device.ErrCantDo, "usage: rimokon tv input [1-4]")
 	}
-	says(t, s.SetInput(bg, device.Input{ID: "HDMI_02"}), device.ErrCantDo, "unknown key 'TV_INPUT_HDMI_02'")
 	time.Sleep(50 * time.Millisecond)
 	want := codes(t, "DPAD_UP", "MEDIA_FAST_FORWARD", "TV_INPUT", "TV_INPUT_HDMI_1", "TV_INPUT_HDMI_4")
 	if k := pressed(sim); !reflect.DeepEqual(k, want) {

@@ -451,7 +451,7 @@ type FallbackApps interface {
 // InputMenu is a Session whose TV can't list its inputs (Inputs is ErrUnsupported) but
 // shows its own menu of them (Samsung's source menu): beam input with no argument opens
 // it. (On a TV that can't list its inputs, beam input <n> asks SetInput for HDMI n by
-// number, an Input whose ID is "HDMI_<n>", <n> as typed.)
+// number, an Input whose ID is "HDMI_<n>".)
 type InputMenu interface {
 	InputMenu(ctx context.Context) error
 }

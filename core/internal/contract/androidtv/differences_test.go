@@ -309,7 +309,7 @@ func TestDifferences_AKeyThatIsText(t *testing.T) {
 	// refuses it, without repeating the text
 	h := newTV(t)
 	for _, key := range []string{"text:my secret", " text:my secret", "KEYCODE_text:my secret"} {
-		h.Beam("key", key).Want(1, "", errf("unknown key 'text:...'"))
+		h.Beam("key", key).Want(2, "", errf("unknown key 'text:...'"))
 	}
 	h.wantEdits()
 }
@@ -357,12 +357,12 @@ func TestDifferences_AVolumeAbove100(t *testing.T) {
 }
 
 func TestDifferences_AnInputWithAZeroBeforeIt(t *testing.T) {
-	// 04 is a number from 1 to 4, but no key is called so: androidtv ended in a traceback
+	// 04 is 4, and ١ is 1
 	h := newTV(t)
 	for _, n := range []string{"04", "١"} {
-		h.Beam("input", n).Want(1, "", errf("unknown key 'TV_INPUT_HDMI_%s'", n))
+		h.Beam("input", n).Want(0, "", "")
 	}
-	h.wantKeys()
+	h.wantKeys("TV_INPUT_HDMI_4", "TV_INPUT_HDMI_1")
 }
 
 func TestDifferences_OffInAWhile(t *testing.T) {

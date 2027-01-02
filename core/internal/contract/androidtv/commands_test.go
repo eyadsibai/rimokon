@@ -249,10 +249,10 @@ func TestKeys_ArePaced(t *testing.T) {
 }
 
 func TestKeys_Unknown(t *testing.T) {
-	// Today: the keys before it go out, then it stops
+	// None of the keys goes out, not even the one before it
 	h := newTV(t)
-	h.Beam("key", "up", "nonsense", "down").Want(1, "", errf("unknown key 'nonsense'"))
-	h.wantKeys("DPAD_UP")
+	h.Beam("key", "up", "nonsense", "down").Want(2, "", errf("unknown key 'nonsense'"))
+	h.wantKeys()
 }
 
 func TestKeys_None(t *testing.T) {

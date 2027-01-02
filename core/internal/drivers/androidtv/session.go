@@ -13,6 +13,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -499,29 +500,16 @@ func (s *session) InputMenu(ctx context.Context) error {
 // inputUsage is what androidtv input said for an input it can't switch to.
 const inputUsage = "usage: rimokon tv input [1-4]"
 
-// SetInput switches to HDMI 1 to 4 (beam input <n> asks for "HDMI_<n>", n as typed), as
-// androidtv input <n>: TV_INPUT_HDMI_<n>, n as typed, for a number from 1 to 4.
+// SetInput switches to HDMI 1 to 4, those the remote has a key for: in.ID is HDMI_1 to HDMI_4.
 func (s *session) SetInput(ctx context.Context, in device.Input) error {
-	n, ok := strings.CutPrefix(in.ID, "HDMI_")
-	if !ok {
+	code, ok := keyCode("TV_INPUT_" + in.ID)
+	if !ok || !hdmiInput.MatchString(in.ID) {
 		return device.Errorf(device.ErrCantDo, inputUsage)
-	}
-	v := 0
-	for _, r := range n {
-		if v = v*10 + textfmt.DigitValue(r); v > 4 { // (what isn't a digit is -1: never from 1 to 4)
-			break
-		}
-	}
-	if v < 1 || v > 4 {
-		return device.Errorf(device.ErrCantDo, inputUsage)
-	}
-	name := "TV_INPUT_HDMI_" + n
-	code, ok := keyCode(name)
-	if !ok { // "04": a number from 1 to 4, but no key of that name
-		return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
 	}
 	return s.send(code)
 }
+
+var hdmiInput = lazy.Pattern(`^HDMI_[1-4]$`)
 
 // Open opens a link (device.Opener), never quoting it when the TV can't: it may carry a
 // token.

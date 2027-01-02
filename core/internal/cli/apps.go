@@ -423,6 +423,9 @@ func (c *command) input(ctx context.Context, args []string) int {
 			return c.usage(c.voice().usage("input"))
 		}
 		args = []string{strings.Join(args, " ")} // a name may be given as it's read: HDMI 2, Living Room
+		if n, ok := py.Int(args[0]); ok && py.IsDigits(args[0]) {
+			args[0] = n.String() // 04 and ٤ are 4
+		}
 	}
 	if tvKind(c.kind).InputNumbers {
 		if listJSON || exact {
