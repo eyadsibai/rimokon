@@ -626,8 +626,8 @@ Item {
     if (!canControlTV && !casting) return
     let there = on && tvs.some(function(t) { return t.id === on })
     let command = there ? ["rimokon", "-t", "=" + on, "cast"].concat(args) : canControlTV ? beam(["cast"].concat(args)) : ["rimokon", "cast"].concat(args)
-    // The TV may refuse a jump, and then the window says so
-    if (args[0] !== "seek" && args[0] !== "prev") { Quickshell.execDetached(command); return }
+    // The TV may refuse a jump, and the queue may have nothing there: then the window says so
+    if (["seek", "prev", "next"].indexOf(args[0]) < 0) { Quickshell.execDetached(command); return }
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     var job = jumpJob.createObject(root, { command: command })

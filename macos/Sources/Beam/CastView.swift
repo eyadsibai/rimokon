@@ -224,6 +224,7 @@ struct CastView: View {
                     control("goforward.10", "Forward 10 seconds") { caster.command(["seek", "+10"]) }
                         .disabled(!caster.canSeek)
                     control("forward.end.fill", "Next") { caster.command(["next"]) }
+                        .disabled(caster.index + 1 >= caster.queue.count)
                     control("stop.fill", "Stop") { caster.command(["stop"]) }
                     Spacer()
                 }

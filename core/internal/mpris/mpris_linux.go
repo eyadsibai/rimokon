@@ -472,6 +472,9 @@ func (b *bridge) act(action string) {
 		}
 	}
 	if v.source == "cast" {
+		if action == "Next" && !v.canNext || action == "Previous" && !v.canPrev { // MPRIS wants no effect then
+			return
+		}
 		b.press("", b.o.Cast, castCommand[action])
 		return
 	}
