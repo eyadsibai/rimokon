@@ -304,9 +304,10 @@ func TestSSDP_Late(t *testing.T) {
 	if took := time.Since(start); took < s.Late {
 		t.Errorf("it answered after %v", took)
 	}
-	s.Late = time.Nanosecond
 	search()
+	time.Sleep(s.Late / 2)
 	s.Close()
+	time.Sleep(s.Late) // its answer is due by then, and has no way out
 }
 
 // A free port is the listener's alone: two simulators that ask for one never share it.
