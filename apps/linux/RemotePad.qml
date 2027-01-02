@@ -39,7 +39,7 @@ Rectangle {
     font.pixelSize: Style.space(56)
   }
   Text {
-    visible: remote.svc.inputs.length === 0 && touchpad.height >= speedNote.implicitHeight + implicitHeight + Style.space(18)
+    visible: remote.svc.inputs.length === 0 && touchpad.height >= speedNote.implicitHeight + implicitHeight + Style.space(24)   // 10 over the speed, 12 under this, 2 between them
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
     anchors.bottomMargin: Style.space(12)
