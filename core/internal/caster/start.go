@@ -258,9 +258,13 @@ func (p *queuePlayer) ready(a *attempt, was tv, it item) {
 		return
 	}
 	p.finder.turns.free(a.ctx, t.host) // here, as the service's goroutine would do nothing else meanwhile
-	if c, ok := bare(t.screen).(interface{ standby() bool }); ok && it.afterMessage && c.standby() {
+	if c, ok := bare(t.screen).(sleeps); ok && (it.afterMessage || a.unasked && t.wasOn) && c.standby() {
 		os.RemoveAll(v.dir)
-		failed(errors.New("the TV has been turned off since"))
+		if it.afterMessage {
+			failed(errors.New("the TV has been turned off since"))
+		} else {
+			failed(errOff)
+		}
 		return
 	}
 	p.post("prepare", func() {

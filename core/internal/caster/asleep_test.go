@@ -193,6 +193,67 @@ func TestTheQueueDoesntTurnTheTVOnAgain(t *testing.T) {
 	}
 }
 
+// sleeper is a Cast device that says whether its TV is in standby. saidOn is whether it has said that it isn't.
+type sleeper struct {
+	*stage
+	asleep, saidOn bool
+}
+
+func (s *sleeper) standby() bool { return s.asleep }
+func (s *sleeper) saysOn() bool  { return s.saidOn }
+
+// A Cast device's "standby" is believed only if it has said otherwise earlier in the same queue: some may say
+// it of a TV that's on, and would end each queue after its first video.
+func TestTheQueueBelievesACastDevicesStandby(t *testing.T) {
+	const host = "192.0.2.1"
+	for _, tc := range []struct {
+		name         string
+		saidOn, anew bool // it said that the TV is on; but another queue was started since, in which it didn't
+		stops        bool
+	}{
+		{"it was on", true, false, true},
+		{"it never said so", false, false, false},
+		{"it was on in the queue before", true, true, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			k := newTable(t)
+			tv := k.tvs[host]
+			s := &sleeper{stage: tv}
+			k.finder.cast = func(context.Context, string) (screen, string, error) { return s, "", nil }
+			starts := func() {
+				k.do("play", cast(on(host)), k.film("a.mp4"), k.film("b.mp4"))
+				k.settle()
+				k.begins(tv)
+				k.is("playing", "")
+			}
+			s.saidOn = tc.saidOn
+			starts()
+			if tc.anew {
+				s.saidOn = false
+				starts()
+			}
+			k.after(9 * time.Second)
+			tv.length, tv.at, tv.told = 600, 590, nil
+			k.after(time.Second)
+			s.asleep = true
+			s.saidOn = false // what it says now; what it said before is for the queue to remember
+			k.stopsBy(tv, "FINISHED")
+			k.settle()
+			if !tc.stops {
+				k.is("starting", "Starting on the TV…")
+				return
+			}
+			k.is("stopped", "The TV was turned off")
+			if k.index != 1 || slices.Contains(tv.told, "load") {
+				t.Errorf("at %d of the queue, told %q", k.index, tv.told)
+			}
+			k.do("resume", nil)
+			k.settle()
+			k.is("starting", "Starting on the TV…")
+		})
+	}
+}
+
 // A message over a film goes on with it by itself. On a TV that was put in standby meanwhile it stays paused,
 // until somebody resumes it.
 func TestAMessageDoesntTurnAnLGOnAgain(t *testing.T) {

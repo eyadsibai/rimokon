@@ -580,6 +580,12 @@ func (c *castScreen) standby() bool {
 	return py.Truthy(answer.Get("standby"))
 }
 
+// saysOn is whether the device's latest status says that its TV isn't off. It isn't asked anew.
+func (c *castScreen) saysOn() bool {
+	answer, _ := c.ask(time.Second, "says_on")
+	return py.Truthy(answer.Get("on"))
+}
+
 func (c *castScreen) pause()                       { c.ask(castWait, "pause") }
 func (c *castScreen) answers(context.Context) bool { return !c.s.Gone() }
 func (c *castScreen) close()                       { c.s.Close() }
@@ -622,6 +628,13 @@ type tv struct {
 	addresses []string // its own: only they may fetch
 	lg        bool     // an LG's DLNA renderer, which answers for the video before after a load (#629)
 	late      bool     // an LG's player that came up while it was looked for: it may not take its first video (#690)
+	wasOn     bool     // a Cast device has said in this queue that its TV is on: one that never does isn't believed about standby
+}
+
+// sleeps is a screen that can say whether its TV is off.
+type sleeps interface {
+	standby() bool
+	saysOn() bool
 }
 
 func (t *tv) cast() bool { return t.via == "chromecast" }
