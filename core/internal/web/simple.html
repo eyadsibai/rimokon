@@ -79,8 +79,16 @@ body:has(#simple:not([hidden])) :is(#toast,#says.no){position:sticky;left:0;bott
   #s-keys button{grid-auto-flow:column;gap:.4em;min-height:max(72px,2em)!important}
 }
 @container simple (max-width:5.8em){#simple button svg{display:none}}
-/* A browser from before 2023 can't do that: its words stay small enough for three keys side by side */
-@supports not (container-type:inline-size){:root{--word:clamp(24px,1.5*var(--text),6.9vw)}}
+/* A browser from before 2023 can't do that: its words stay small enough for three keys side by side. On a phone 340px wide or less
+   they can't get smaller, so the keys give them more room, as above */
+@supports not (container-type:inline-size){
+  :root{--word:clamp(24px,1.5*var(--text),6.9vw)}
+  @media (max-width:340px){
+    #simple .three{gap:6px}
+    #simple .three button{padding-inline:0}
+    :lang(en) #simple .three button{letter-spacing:-.04em}
+  }
+}
 </style>
 <svg hidden>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 13 5 5 9-11"/></symbol>

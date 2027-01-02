@@ -185,6 +185,48 @@ func TestTheSimpleLayoutInABrowser(t *testing.T) {
 	}
 }
 
+// A browser from before 2023, such as an iPhone's whose last iOS is 15, can't tell how wide the layout is. Its words stay small enough
+// for three keys side by side, and nothing is cut off on the narrowest phone.
+func TestTheSimpleLayoutInAnOlderBrowser(t *testing.T) {
+	// What it makes of the styles: it leaves out the rules that go by the layout's width, and takes those for a browser without them
+	const older = `(() => {
+  let left = 0, taken = 0;
+  for (const sheet of document.styleSheets) {
+    for (let i = sheet.cssRules.length; i--;) {
+      const rule = sheet.cssRules[i];
+      if (rule instanceof CSSContainerRule) { sheet.deleteRule(i); left++; }
+      if (!(rule instanceof CSSSupportsRule) || !rule.conditionText.startsWith("not (container-type")) continue;
+      const inside = [...rule.cssRules].map((r) => r.cssText);
+      sheet.deleteRule(i);
+      for (const text of inside.reverse()) { sheet.insertRule(text, i); taken++; }
+    }
+  }
+  return left && taken;
+})()`
+	b := startBrowser(t)
+	for name, address := range simplePages(t) {
+		b.as(phone{width: 320, text: 1})
+		b.open(address)
+		var changed int
+		if b.run(older, &changed); changed == 0 {
+			t.Fatal("the styles have nothing for an older browser")
+		}
+		for _, language := range []string{"en", "ar"} {
+			b.run(speak(language), nil)
+			for _, p := range []phone{{width: 320, text: 1}, {width: 360, text: 1}, {width: 375, text: 1}, {width: 320, text: 3}, {width: 414, text: 3}} {
+				t.Run(fmt.Sprintf("%s, %s, %d px, text %v", name, language, p.width, p.text), func(t *testing.T) {
+					b.t = t
+					b.as(p)
+					var l look
+					b.run(lookAtIt, &l)
+					l.readable(t, 1) // (the words grow less than the phone's text)
+				})
+				b.t = t
+			}
+		}
+	}
+}
+
 // tap is a finger on the key that says it, and off again.
 func (b *browser) tap(key string) {
 	b.t.Helper()
