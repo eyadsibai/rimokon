@@ -307,6 +307,7 @@ func TestAnotherAppOverAPausedVideo(t *testing.T) {
 	for _, c := range []struct{ kind, youtube, other string }{
 		{"lg", "youtube.leanback.v4", "netflix"},
 		{"lg", "youtube.leanback.v4", "com.webos.app.hdmi1"},
+		{"lg", "youtube.leanback.v4", "com.webos.app.livetv"},
 		{"androidtv", "com.google.android.youtube.tv", "com.netflix.ninja"},
 		{"roku", "837", "12"},
 	} {

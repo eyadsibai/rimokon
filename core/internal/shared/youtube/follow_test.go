@@ -126,10 +126,11 @@ func TestFollowYouTubeAsksAgainAfterAWhile(t *testing.T) {
 		{"nothing plays", `[[4,["nowPlaying",{"listId":"RQ"}]]]`, -1, nil},
 		{"no answer", "", -1, ErrSilent},
 	} {
+		link.mu.Lock()
+		next := link.changed
+		link.mu.Unlock()
 		says <- plays("1", 100)
-		if p, err := link.Now(t.Context()); err != nil || p == nil {
-			t.Fatal(p, err)
-		}
+		<-next
 		link.mu.Lock()
 		link.at = link.at.Add(-2 * time.Minute)
 		link.mu.Unlock()
