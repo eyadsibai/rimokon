@@ -24,13 +24,12 @@ type loungeSent struct {
 	command, videoID, start, newTime, ofs, sid string
 }
 
-// fakeLounge is YouTube's lounge service: a token for any screen (unless refuse), a link
+// fakeLounge is YouTube's lounge service: a token for any screen (unless it refuses), a link
 // named SID1, the commands sent on it, and each listen (RID=rpc) answered by the next of
 // streams; past them, a listen is held until the client goes.
 type fakeLounge struct {
 	mu      sync.Mutex
-	refuse  bool
-	links   int // so many are made though it refuses
+	refuses func(n int) bool // the nth token that it's asked for, from 1 (nil: none)
 	tokens  int
 	sent    []loungeSent
 	unknown bool // it doesn't know the TV's app
@@ -52,7 +51,7 @@ func (f *fakeLounge) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/pairing/get_lounge_token_batch":
 		f.mu.Lock()
 		f.tokens++
-		refuse := f.refuse && f.tokens > f.links
+		refuse := f.refuses != nil && f.refuses(f.tokens)
 		f.mu.Unlock()
 		if refuse {
 			w.WriteHeader(http.StatusServiceUnavailable)
@@ -230,9 +229,10 @@ func TestPlayVideoGivesUpWithAReason(t *testing.T) {
 		soon   bool // long before its time is up
 	}{
 		"the app plays nothing":              {&fakeLounge{}, notStarted, false},
-		"YouTube can't be reached":           {&fakeLounge{refuse: true}, unreachable, true},
-		"it can once, and then not any more": {&fakeLounge{refuse: true, links: 1, streams: gone}, unreachable, false},
-		"a link that ended, and another":     {&fakeLounge{refuse: true, links: 2, streams: gone}, notStarted, false},
+		"YouTube can't be reached":           {&fakeLounge{refuses: func(int) bool { return true }}, unreachable, true},
+		"it can once, and then not any more": {&fakeLounge{refuses: func(n int) bool { return n > 1 }, streams: gone}, unreachable, false},
+		"a link that ended, and another":     {&fakeLounge{refuses: func(n int) bool { return n > 2 }, streams: gone}, notStarted, false},
+		"it can't for a moment":              {&fakeLounge{refuses: func(n int) bool { return n == 2 }, streams: gone}, notStarted, false},
 	} {
 		t.Run(name, func(t *testing.T) {
 			fastYoutube(t)
@@ -353,11 +353,19 @@ func TestPlayVideoDoesntOpenWhatWasClosed(t *testing.T) {
 		fastYoutube(t)
 		d := &fakeDIAL{running: true, screen: "scr", stale: 1}
 		serveDIAL(t, d)
-		pacedLounge(t, &fakeLounge{unknown: true})
+		// Once YouTube was asked for the app, that goes away again for more than two looks
+		pacedLounge(t, &fakeLounge{unknown: true, refuses: func(n int) bool {
+			d.mu.Lock()
+			defer d.mu.Unlock()
+			if n == 1 {
+				d.stale = 3
+			}
+			return false
+		}})
 		if err := playAsked(t.Context(), 0, func(string) {}); err != errYTUnknown {
 			t.Errorf("got %v", err)
 		}
-		if got := d.requests(); !reflect.DeepEqual(got, []string{"POST"}) {
+		if got := d.requests(); !reflect.DeepEqual(got, []string{"POST", "POST"}) {
 			t.Errorf("DIAL got %q", got)
 		}
 	})

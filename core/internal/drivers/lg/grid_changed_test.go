@@ -384,6 +384,7 @@ func TestGridElsewhere(t *testing.T) {
 		{"digits for a PIN", screen(keys(400, 150, 55, "123", "456", "789", "0")), false},
 		{"the days of a month", screen(words(150, 100, 95, 75, 7, 5, "28")), false},
 		{"a line of letters", screen(words(20, 200, 30, 50, 30, 1, "a")), false},
+		{"single digits far apart", screen(words(60, 60, 105, 95, 8, 5, "8")), false},
 	} {
 		if got := gridElsewhere(tc.img); got != tc.grid {
 			t.Errorf("%s: %v", tc.name, got)

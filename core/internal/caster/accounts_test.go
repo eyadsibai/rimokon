@@ -17,6 +17,7 @@ func TestWhatAVideoWaitsForInATVsYouTube(t *testing.T) {
 	w.prep.resolve = func(context.Context, string, *Encoder) (*Link, error) {
 		return &Link{Title: "A song", Info: Info{Streams: []Stream{}}}, nil
 	}
+	w.tvs["lg"].late = make(chan bool)
 	lines, ends, stopped := make(chan string), make(chan bool), make(chan bool)
 	w.finder.youtube = func(ctx context.Context, _, _ string, said func(string)) bool {
 		for {
@@ -44,7 +45,10 @@ func TestWhatAVideoWaitsForInATVsYouTube(t *testing.T) {
 	says("Opening YouTube…", nil)
 	lines <- "rimokon: " + youtube.Waking
 	says("Waking the TV…", youtube.ForTV)
-	lines <- "rimokon: something else"
+	for range 2 { // the second is taken once the first has been heard
+		lines <- "rimokon: something else"
+	}
+	says("Waking the TV…", youtube.ForTV)
 	lines <- "rimokon: " + youtube.Waiting
 	says("Waiting for its YouTube app; if it asks who's watching, pick an account", youtube.ForAccount)
 	w.states("lg connecting", "old playing")
@@ -55,7 +59,9 @@ func TestWhatAVideoWaitsForInATVsYouTube(t *testing.T) {
 	w.do("play", to, link)
 	lines <- "rimokon: " + youtube.Waiting
 	says("Waiting for its YouTube app; if it asks who's watching, pick an account", youtube.ForAccount)
-	ends <- false // nobody chose one
+	ends <- false // nobody chose one: it's cast to the TV
+	says("Finding the TV…", nil)
+	w.tvs["lg"].late <- true
 	w.states("lg playing", "old playing")
 	says("", nil)
 

@@ -95,6 +95,18 @@ done
 	says("living", "end")
 	<-first
 	waits("", "")
+	third := start("kitchen")
+	says("kitchen", youtube.Waiting)
+	waits("account", "kitchen")
+	fourth := start("attic")
+	says("attic", youtube.Waking)
+	waits("waking", "attic")
+	says("kitchen", "end")
+	<-third
+	waits("waking", "attic")
+	says("attic", "end")
+	<-fourth
+	waits("", "")
 }
 
 // Once YouTube is on the screen and only an account is missing, the page's controls are the TV's again, and

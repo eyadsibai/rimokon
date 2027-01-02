@@ -16,14 +16,15 @@ type askingLG struct {
 	tv *contract.Sim
 }
 
-func newAskingLG(t *testing.T) askingLG {
+// pace is what part of their time the waits for YouTube take.
+func newAskingLG(t *testing.T, pace string) askingLG {
 	t.Helper()
 	f := bareFixture(t)
 	tv := contract.NewSim(t, func() (contract.Simulator, error) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), DLNA: true})
 	})
 	f.Home = f.Home.Without("BEAM_SELF").With("RIMOKON_TEST_NO_WOL=1", "RIMOKON_TEST_LOUNGE_URL="+lg.LoungeURL(tv.Host()),
-		"RIMOKON_TEST_YOUTUBE_PACE=0.1")
+		"RIMOKON_TEST_YOUTUBE_PACE="+pace)
 	f.configure(tvConfig{"living", "lg", tv.Host()})
 	t.Cleanup(f.end)
 	if r := f.Beam("vol"); r.Code != 0 {
@@ -58,7 +59,7 @@ func (a askingLG) choose() { a.t.Helper(); a.tv.Set(object{"remote": []string{"R
 // In a broadcast too, the line of a TV that asks says so while there's time to choose an account, and no key is
 // pressed. When nobody does, the video is cast to the TV.
 func TestBroadcastNamesTheAccounts(t *testing.T) {
-	a := newAskingLG(t)
+	a := newAskingLG(t, "0.1")
 	a.broadcast()
 	a.choose()
 	row := a.groupStates(object{"living": "playing"})["living"]

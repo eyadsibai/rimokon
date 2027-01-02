@@ -223,3 +223,19 @@ func TestYouTubePlay_ASearchMeanwhile(t *testing.T) {
 		t.Errorf("after the search the app was told %+v", sent[told:])
 	}
 }
+
+// With its link to the app gone meanwhile, the video looks for that before it tells a new one.
+func TestYouTubePlay_ASearchWhileItLinksAgain(t *testing.T) {
+	h := newTV(t)
+	h.sim.Set(to{"youtube_picker": []string{"RIGHT", "ENTER"}})
+	video := h.lounged().start("youtube", baseYTVideo)
+	h.waits(video)
+	h.sim.Set(to{"youtube_online": false})
+	told := len(h.inLounge().Sent)
+	h.Beam("youtube", "search", "--on-tv", "rain").Want(0, searched, "")
+	h.sim.Set(to{"youtube_online": true})
+	failed(t, video.Wait(), pickAccount, elseMeanwhile)
+	if sent := h.inLounge().Sent; len(sent) != told {
+		t.Errorf("after the search the app was told %+v", sent[told:])
+	}
+}
