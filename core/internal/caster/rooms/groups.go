@@ -117,6 +117,20 @@ type record struct {
 	Joined []string `json:"joined"` // those of them that were put with the leader, and were seen there
 	Key    string   `json:"key"`    // what somebody has said yes to (Group)
 	Doing  string   `json:"doing"`  // the one that's being changed: it may be on its own for now
+	// Earlier is what a speaker that didn't answer has kept of the cast before: it goes back after this one
+	Earlier *record `json:"earlier,omitempty"`
+}
+
+// names are the speakers whose groups it has changed, and then those of the casts before.
+func (r *record) names() (names []string) {
+	for ; r != nil; r = r.Earlier {
+		for _, room := range r.Rooms {
+			if name := called(room.Speaker); !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	return names
 }
 
 func (r *record) ids() []string {
@@ -167,14 +181,23 @@ type stays struct {
 // has is what each group has on, by the room that leads it.
 func (g groups) back(r *record, has map[string]on) (steps []step, but stays) {
 	named, grouped := r.ids(), r.grouped(g)
+	wanted := r.Before.returned(r.Earlier, nil) // once an earlier cast's are back too: they come after this one's
+	with := func(id string) (was, found []string) {
+		found = r.Before.with(id)
+		return without(found, without(found, wanted.with(id))), found
+	}
 	goes := map[string]string{} // whom each of them joins: "" for nobody
 	for _, id := range r.Moved {
-		was, is := r.Before.with(id), g.with(id)
+		was, found := with(id)
+		is := g.with(id)
 		rest := without(was, named) // those that stayed where they were, but for any that's off now
 		rest = slices.DeleteFunc(rest, func(id string) bool { return g.with(id) == nil })
-		asTheyWere := func(now []string) bool { return len(rest) > 0 && within(rest, now) && within(now, was) }
+		asTheyWere := func(now []string) bool {
+			return len(rest) > 0 && within(rest, now) && (within(now, found) || within(now, wanted.with(id)))
+		}
 		switch {
 		case is == nil || same(is, was) || asTheyWere(is): // it's off, or it's back, or never left
+		case same(is, found), r.Earlier != nil && within(is, found) && !within(is, named): // it never left what an earlier cast had left
 		case !within(is, named), len(is) == 1 && len(grouped) > 1 && slices.Contains(grouped, id) && has[id].whose != Ours:
 			but.taken = append(but.taken, id)
 		case r.Base != "" && has[is[0]].whose == Others: // (until they were given anything, it's what the leader had before)
@@ -197,14 +220,16 @@ func (g groups) back(r *record, has map[string]on) (steps []step, but stays) {
 		if to := goes[id]; slices.Contains(named, to) { // the one that led them all
 			_, leads := goes[to]
 			if !slices.Contains(r.Moved, to) { // it's back already
-				leads = within(g.with(to), named)
+				_, found := with(to)
+				leads = within(g.with(to), slices.Concat(named, found))
 			}
 			if !leads {
 				goes[id] = ""
 				but.alone = append(but.alone, id)
 			}
 		}
-		if to, moves := goes[id]; moves && to == "" && len(now.with(id)) > 1 && !(now.leads(id) && within(now.with(id), r.Before.with(id))) {
+		was, _ := with(id)
+		if to, moves := goes[id]; moves && to == "" && len(now.with(id)) > 1 && !(now.leads(id) && within(now.with(id), was)) {
 			do(step{id, ""}) // (but for the one that led them, and has some of them back already)
 		}
 	}
@@ -219,4 +244,15 @@ func (g groups) back(r *record, has map[string]on) (steps []step, but stays) {
 		do(step{id, to})
 	}
 	return steps, but
+}
+
+// returned is how the groups are once what r and the casts before it have changed is back.
+func (g groups) returned(r *record, has map[string]on) groups {
+	for ; r != nil; r = r.Earlier {
+		steps, _ := g.back(r, has)
+		for _, step := range steps {
+			g = g.after(step)
+		}
+	}
+	return g
 }

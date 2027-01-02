@@ -49,7 +49,7 @@ func (g *Group) Addresses() []string {
 
 // Hand gives them the cast's sound.
 func (g *Group) Hand(ctx context.Context, sound device.Sound) error {
-	if err := g.h.gives(begins(sound.URL)); err != nil {
+	if err := g.h.gives(begins(sound.URL), g.named); err != nil {
 		return err
 	}
 	return g.Leader().Hand(ctx, sound)
