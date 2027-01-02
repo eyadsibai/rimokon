@@ -18,9 +18,9 @@ func TestPage_MovesToAnotherTV(t *testing.T) {
 		t.Skip("needs node to run the page's code")
 	}
 	text := pageText(t)
-	code := `const demo = false, all = {}, asked = [], said = [];
+	code := `const demo = false, all = {}, asked = [], told = [];
 const $ = (id) => all[id] ??= { hidden: false, value: "", textContent: "", kids: [], replaceChildren(...k) { this.kids = k; } };
-const el = (tag, props, text) => ({ ...props, text }), toast = (msg) => said.push(msg);
+const el = (tag, props, text) => ({ ...props, text }), toast = (msg) => told.push(msg);
 let answer, state = null;
 const act = (...a) => { asked.push(a); return new Promise((done) => { answer = done; }); };
 ` + inWords(t) + pageSection(t, text, "const built = {}", "// ---- the cast") + pageSection(t, text, "// ---- moving to", "// ---- end of moving") + `
@@ -44,7 +44,7 @@ at({ pinned: true }); at({ tvs: [{ id: "living" }] }); at({ tv: {} });
   $("move").value = "den";
   const second = moveTo(); answer(null); await second;
   show({});
-  out.push([shown()[0], String($("move").disabled)], said, asked.map((a) => JSON.stringify(a)));
+  out.push([shown()[0], String($("move").disabled)], told, asked.map((a) => JSON.stringify(a)));
   console.log(JSON.stringify(out));
 })();`
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

@@ -15,7 +15,7 @@ func TestPage_ShowsTheVideoOnTheTV(t *testing.T) {
 		t.Skip("needs node to run the page's video card")
 	}
 	text := pageText(t)
-	out, err := exec.Command(node, "-e", pageCard+`
+	out, err := exec.Command(node, "-e", inWords(t)+pageCard+`
 let state = null, asked = 0;
 const sent = [], poll = () => asked++, setTimeout = (what) => what();
 const inTurn = async (queue, action, body) => sent.push([queue, action, body]);

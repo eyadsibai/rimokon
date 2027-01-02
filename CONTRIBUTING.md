@@ -224,7 +224,7 @@ CI job times vary with runner load, caches and mirrors. The table has the jobs' 
 | `contract-one-loopback` | `caster` 8–9 min, `other` 12–14 min |
 | `go` | `contracts` and `rest` 12–17 min each |
 | `e2e` | 10–15 min |
-| `nix-checks` | 33–44 min, and 1 min when its cache has that commit's results, as in these nightly runs. Both checks ran on one machine then |
+| `nix-checks` | `rimokon-core` 31 min, `rimokon` 25 min ([on 2 January 2027](https://github.com/eyadsibai/rimokon/actions/runs/53342636162), since each has a machine of its own). Both together 33–44 min in the seven runs, and 1 min when the cache had that commit's results |
 | `release-arm64` | 18–19 min, before its contracts ran side by side |
 | `macos-unit` | 1–2 min for two shards, 29–36 min for the third |
 | `macos-contract-go` | 21–27 min per shard |

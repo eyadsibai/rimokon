@@ -60,7 +60,7 @@ console.log(JSON.stringify(out));
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	home := t.TempDir()
-	cmd := exec.CommandContext(ctx, node, "-e", setup+code+"\nconst lines = ["+strings.Join(lines, ",")+"];\n"+exercise)
+	cmd := exec.CommandContext(ctx, node, "-e", inWords(t)+setup+code+"\nconst lines = ["+strings.Join(lines, ",")+"];\n"+exercise)
 	cmd.Dir = home
 	cmd.Env = []string{"HOME=" + home, "TMPDIR=" + home, "PATH=" + filepath.Dir(node) + ":/usr/bin:/bin"}
 	out, err := cmd.CombinedOutput()

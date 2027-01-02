@@ -9,18 +9,18 @@ import (
 )
 
 // A TV may take no jump while it's paused, and goes there once the video plays again (#782). Until then the page says where that
-// is: on the usual page in the phone's language, and with the large keys in theirs, for the cast that's on the TV that they're for.
+// is, on the usual page and with the large keys: there for the cast that's on the TV that they're for.
 func TestPage_SaysThatAJumpWaits(t *testing.T) {
 	runPage(t, `
-const says = { en: "Goes on from 3:20 when it plays again", ar: "سيُستكمل من 3:20 عند متابعة التشغيل" }, on = { en: "On", ar: "يعمل" };
+const says = { en: "Goes on from 3:20 when it plays again", ar: "سيُستكمل من \u20683:20\u2069 عند متابعة التشغيل" }, on = { en: "On", ar: "يعمل" };
 const tv = { id: "den", backend: "lg", on: true, reachable: true }, cast = { state: "paused", title: "a.mp4", tv: "den", position: 200, duration: 600 };
 const waits = { ...cast, jump_waits: true }, no = "The TV didn't take the subtitles";
 for (const [phone, its, other] of [["en-GB", "en", "ar"], ["ar-SA", "ar", "en"]]) {
   const p = await open("/", phone, { tv, cast: waits }), { made } = p;
   const why = () => made["now-why"].hidden ? "" : made["now-why"].textContent;
-  assert.deepEqual([made["now-state"].textContent, made["now-time"].textContent, why()], ["Paused", "3:20 / 10:00", says[its]]);
+  assert.deepEqual([made["now-state"].textContent, made["now-time"].textContent, why()], [{ en: "Paused", ar: "متوقف مؤقتًا" }[its], "3:20 / 10:00", says[its]]);
   for (const [now, want] of [
-    [{ ...waits, message: no }, no + " · " + says[its]],
+    [{ ...waits, message: no }, { en: no, ar: "\u2068" + no + "\u2069" }[its] + " · " + says[its]],
     [{ ...waits, state: "playing" }, ""],                                                                  // it's about to
     [cast, ""]]) {
     await p.answer({ tv, cast: now });
@@ -64,11 +64,12 @@ const several = (...rows) => {
     ({ name, state, position: 200, jump_waits, message })) });
   return [card().why, ...card().tvs];
 };
-for (const [language, says] of [["en", "Goes on from 3:20 when it plays again"], ["ar", "سيُستكمل من 3:20 عند متابعة التشغيل"]]) {
-  Object.defineProperty(globalThis, "navigator", { value: { language }, configurable: true });
-  assert.deepEqual(several(["den", "paused", true], ["bedroom", "paused"]), ["", "den paused: " + says, "bedroom paused"]);
-  assert.deepEqual(several(["den", "paused"], ["bedroom", "paused", true, "too slow"]), ["", "den paused", "bedroom paused: too slow · " + says]);
-  assert.deepEqual(several(["den", "playing", true], ["bedroom", "paused"]), ["", "den playing · bedroom paused"]);
+for (const [its, says, den, bedroom, paused, playing] of [["en", "Goes on from 3:20 when it plays again", "den", "bedroom", " paused", " playing"],
+  ["ar", "سيُستكمل من \u20683:20\u2069 عند متابعة التشغيل", "\u2068den\u2069", "\u2068bedroom\u2069", " متوقف مؤقتًا", " قيد التشغيل"]]) {
+  language = its;
+  assert.deepEqual(several(["den", "paused", true], ["bedroom", "paused"]), ["", den + paused + ": " + says, bedroom + paused]);
+  assert.deepEqual(several(["den", "paused"], ["bedroom", "paused", true, "too slow"]), ["", den + paused, bedroom + paused + (its === "ar" ? ": \u2068too slow\u2069 · " : ": too slow · ") + says]);
+  assert.deepEqual(several(["den", "playing", true], ["bedroom", "paused"]), ["", den + playing + " · " + bedroom + paused]);
 }
 `
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)

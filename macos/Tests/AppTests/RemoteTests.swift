@@ -15,7 +15,7 @@ extension AppTests {
             let shown = Shown(RemoteWindow(initialSpeakerID: nil, menuStore: menu).environmentObject(Caster(store: menu)))
             defer { shown.close() }
             let session = try await connected(shown)
-            try await until("the TV's word on Info") { session.tvInfo == info }
+            try await until("the TV's word on Info and its microphone") { session.tvInfo == info && session.listens == info }
             for round in [false, true] {
                 if round { try await press("Keyboard shortcuts (?)", in: shown) } else { shown.keyboard("?", 44) }
                 try await until("the list", in: shown) { shown.says("Touchpad without holding a button") }

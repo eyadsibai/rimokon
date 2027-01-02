@@ -39,7 +39,7 @@ ShellRoot {
       if (row.kind === "room") return strings.t("palette.room")
       if (row.kind === "show")   // in the words of its button
         return strings.t("remote.app.show").arg(row.name.replace(/_/g, " ")).arg(row.service)
-      return strings.t("palette." + row.kind).arg(row.name)
+      return strings.t("palette." + row.kind).arg(row.name.replace(/_/g, " "))
     }
 
     // What to know before choosing it: the window closes once it's done

@@ -12,9 +12,8 @@ import (
 // The arrows, the volume and the playback keys are pressed without looking, so what comes and goes stands
 // after them: a cast, a video, a timer or another TV to move to pushes no key down (#264).
 func TestPage_NothingMovesTheKeys(t *testing.T) {
-	text := pageText(t)
-	parts := pageParts(t, pageSection(t, text, `<main id="full">`, "</main>"))
-	// The demo's card is there from the start, and its line has room for its longest text
+	parts := pageParts(t, pageSection(t, pageText(t), `<main id="full">`, "</main>"))
+	// The demo's card is there from the start, and stays as high as it is: TestTheDemosKeysStayWhereTheyAre
 	if want := []string{"header", "demo-card", "ring", "audio", "playback"}; len(parts) < len(want) || !slices.Equal(parts[:len(want)], want) {
 		t.Errorf("the page starts with %q, want %q", parts, want)
 	}
@@ -22,9 +21,6 @@ func TestPage_NothingMovesTheKeys(t *testing.T) {
 		if !slices.Contains(parts, id) {
 			t.Errorf("the page has no %s of its own among %q", id, parts)
 		}
-	}
-	if want := "#demo-state{min-height:2.8em}"; !strings.Contains(text, want) {
-		t.Errorf("the demo's line can grow, and push the keys down: no %s", want)
 	}
 }
 
