@@ -47,7 +47,9 @@ button:disabled{opacity:.45}
 .round{width:52px;height:52px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
 .label{font-weight:800;font-size:.95rem}
 header{display:flex;align-items:center;gap:12px}
-.who{flex:1;min-width:0;position:relative}
+.who{flex:1;min-width:0;position:relative;display:grid;grid-template-columns:minmax(0,1fr);align-content:center}
+/* On a narrow phone there's room for two lines under the name: "No answer. It's off or out of reach" moves no key */
+@media (max-width:23.4em){.who{min-height:4.43rem}}
 .who h1{margin:0;font-weight:800;font-size:1.55rem;line-height:1.2;letter-spacing:-.02em;display:flex;align-items:center;gap:6px}
 .who h1 span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who h1 svg{width:20px;height:20px}
@@ -947,7 +949,7 @@ function render(s) {
   renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
     away: speaker ? !sonos.reachable : !tv.reachable && tv.reason !== "off",  // (one in standby says itself that it's off)
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
-    noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
+    noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noLevel: !useSonos && tv.can_level === false, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
 }
 
 // Why the TV can't be controlled, by the reason in rimokon status. What to do about it is done on the computer.
