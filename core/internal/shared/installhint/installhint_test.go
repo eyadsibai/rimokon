@@ -128,7 +128,7 @@ func TestTheGuideGetsTheWindowsTheSameWay(t *testing.T) {
 	}
 	for name, release := range map[string]string{
 		"Arch": "ID=arch\n", "Fedora": "ID=fedora\nVERSION_ID=45\n", "Debian 13": "ID=debian\nVERSION_ID=\"13\"\n",
-		"Ubuntu 22.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"22.04\"\n", "Ubuntu 26.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"26.04\"\n",
+		"Ubuntu 24.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"24.04\"\n", "Ubuntu 26.04": "ID=ubuntu\nID_LIKE=debian\nVERSION_ID=\"26.04\"\n",
 	} {
 		hint := windowsHint(release)
 		commands := regexp.MustCompile(`sudo [^&(]+`).FindAllString(hint, -1)
