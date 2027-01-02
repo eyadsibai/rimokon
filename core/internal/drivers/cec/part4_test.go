@@ -45,7 +45,7 @@ func TestParseAdapters(t *testing.T) {
 			t.Errorf("%q: %d adapters", text, len(got))
 		}
 	}
-	// A key said twice keeps its place, with the last value, as a Python dict does
+	// A repeated key keeps its place and takes the last value.
 	if got := parseAdapters("device: 1\ntype: a\ncom port: /dev/cec0\ntype: b\n"); len(got) != 1 ||
 		strings.Join(got[0].Keys, ",") != "type,com_port" || got[0].Get("type") != "b" {
 		t.Errorf("%+v", got)
@@ -121,7 +121,7 @@ func TestFind(t *testing.T) {
 	if d := time.Since(start); d > 18*time.Second {
 		t.Errorf("stopped, took %v", d)
 	}
-	// Not UTF-8: said in a line (cectv died of it)
+	// Invalid UTF-8 should give a short error and no partial result.
 	newFakeLog(t, "BEAM_TEST_CEC_WAIT=10", "FAKE_LIST=device: 1\ncom port: /dev/cec0\ntype: \xff\n")
 	if out, err := find(); err == nil || err.Error() != "cec-client -l said something that isn't UTF-8" || out != "" {
 		t.Errorf("not UTF-8: %q %v", out, err)
@@ -192,7 +192,7 @@ func TestHost(t *testing.T) {
 // the adapter go when idle; keys back to back.
 func TestPipeSide(t *testing.T) {
 	ctx := context.Background()
-	var _ device.KeyPacer = (*session)(nil) // cectv pressed keys back to back: beam key adds no wait
+	var _ device.KeyPacer = (*session)(nil) // Send each key as soon as the previous one finishes.
 	var _ device.PowerPoller = (*session)(nil)
 	var _ device.Idler = (*session)(nil)
 	var _ device.Remoter = (*session)(nil)
@@ -265,7 +265,7 @@ func TestRemoteNeedsATerminal(t *testing.T) {
 	}
 }
 
-// Off Linux, what would run cec-client says why it can't (cectv's refusal), and runs nothing.
+// Off Linux the driver must report why it cannot run cec-client before starting a process.
 func TestOffLinux(t *testing.T) {
 	log := newFakeLog(t, "FAKE_LIST="+listTwo)
 	ctx := context.Background()
@@ -282,7 +282,7 @@ func TestOffLinux(t *testing.T) {
 		"host":      func() error { return d.OwnCommand(ctx, "host", nil, &bytes.Buffer{}) },
 		"wake":      func() error { _, err := d.Wake(ctx); return err },
 		"key":       func() error { return s.Key(ctx, "up") },
-		"status":    func() error { _, err := s.Status(ctx); return err }, // beam status [--json]
+		"status":    func() error { _, err := s.Status(ctx); return err },
 		"supported": d.Supported,
 	} {
 		if err := run(); !errors.Is(err, device.ErrCantDo) ||

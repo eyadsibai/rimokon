@@ -189,8 +189,7 @@ func (s *Sim) socket(max int, client func() func(ws *simkit.WS, msg string) bool
 
 // ----- SSAP -----
 
-// ssap is one client's SSAP connection. A message the Python simulator broke on, one that isn't
-// an object or has a value of the wrong type in it, drops the connection, as it did.
+// ssap closes the connection if a message has the wrong shape or a field has the wrong type.
 func (s *Sim) ssap() func(ws *simkit.WS, msg string) bool {
 	registered := false
 	return func(ws *simkit.WS, msg string) bool {
@@ -308,7 +307,7 @@ func (s *Sim) register(ws *simkit.WS, id any, payload *py.Object, isObject bool)
 	return true, true
 }
 
-// unhashable is a value Python can't look for in a set.
+// unhashable reports whether a list or object would be used as a set key.
 func unhashable(v any) bool {
 	_, isList := v.([]any)
 	return isList || py.AsObject(v) != nil

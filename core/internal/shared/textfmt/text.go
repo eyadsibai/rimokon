@@ -1,8 +1,5 @@
-// Package textfmt holds Beam's rules for text: what counts as whitespace and as a line break,
-// lower case, quoting for messages and for a shell, decoding bytes that aren't UTF-8,
-// digits of any script, numbers as a command line takes them, a line from stdin, how an
-// OS error and a path are written. Scripts and the bar parse what Beam prints, so these
-// rules are fixed: they follow CPython's, as Beam's first versions did, not Go's own.
+// Package textfmt keeps the rules for reading and printing text consistent across commands.
+// Scripts and the desktop bar rely on the exact spelling of values and errors.
 package textfmt
 
 import (
@@ -14,28 +11,27 @@ import (
 	"unicode/utf8"
 )
 
-// IsSpace is str.isspace for one character: Go's unicode.IsSpace plus the four
-// information separators (U+001C to U+001F), which Python counts as whitespace.
+// IsSpace includes the four information separators U+001C to U+001F as well as Unicode whitespace.
 func IsSpace(r rune) bool {
 	return unicode.IsSpace(r) || (r >= 0x1c && r <= 0x1f)
 }
 
-// Strip is str.strip() with no argument.
+// Strip trims whitespace from both ends.
 func Strip(s string) string {
 	return strings.TrimFunc(s, IsSpace)
 }
 
-// RStrip is str.rstrip() with no argument.
+// RStrip trims trailing whitespace.
 func RStrip(s string) string {
 	return strings.TrimRightFunc(s, IsSpace)
 }
 
-// Fields is str.split() with no argument.
+// Fields splits on runs of whitespace and omits empty fields.
 func Fields(s string) []string {
 	return strings.FieldsFunc(s, IsSpace)
 }
 
-// isLineBreak is what str.splitlines splits on (\r\n counts once; see SplitLines).
+// isLineBreak recognizes the line breaks used by SplitLines.
 func isLineBreak(r rune) bool {
 	switch r {
 	case '\n', '\r', '\v', '\f', 0x1c, 0x1d, 0x1e, 0x85, 0x2028, 0x2029:
@@ -44,7 +40,7 @@ func isLineBreak(r rune) bool {
 	return false
 }
 
-// SplitLines is str.splitlines(): no empty last line for a trailing break.
+// SplitLines counts CRLF once and leaves out the empty line after a final break.
 func SplitLines(s string) []string { return slices.Collect(Lines(s)) }
 
 // Lines is SplitLines one at a time, for a text that may be nothing but line breaks.
@@ -72,8 +68,8 @@ func Lines(s string) iter.Seq[string] {
 	}
 }
 
-// Lower is str.lower(): Unicode's full lowercase mapping, where it differs from Go's
-// simple one only for U+0130 (İ becomes i and a combining dot) and a final sigma.
+// Lower uses full Unicode lowercase mappings. A dotted capital I becomes i plus a combining
+// dot. A capital sigma at the end of a word becomes ς.
 func Lower(s string) string {
 	if isASCII(s) {
 		return strings.ToLower(s)
@@ -93,8 +89,8 @@ func Lower(s string) string {
 	return b.String()
 }
 
-// finalSigma: a capital sigma that ends a word (a cased letter before it, none after,
-// skipping case-ignorable characters), which Python lowercases to ς.
+// finalSigma checks for a cased letter before the sigma and none after it, ignoring
+// characters that do not affect case.
 func finalSigma(rs []rune, i int) bool {
 	before := false
 	for j := i - 1; j >= 0; j-- {
@@ -144,8 +140,8 @@ func isASCII(s string) bool {
 	return true
 }
 
-// Repr is repr() of a str. Bytes that aren't UTF-8 show as the surrogates Python's
-// surrogateescape decoding gives them (\udc80 to \udcff), as in sys.argv.
+// Repr quotes text for a message. It shows invalid bytes in command arguments as escapes
+// from \udc80 to \udcff.
 func Repr(s string) string {
 	quote := byte('\'')
 	if strings.Contains(s, "'") && !strings.Contains(s, "\"") {
@@ -206,8 +202,7 @@ func ShellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'"'"'`) + "'"
 }
 
-// DecodeIgnore is bytes.decode(errors="ignore"): the text with every byte that isn't
-// part of valid UTF-8 dropped.
+// DecodeIgnore drops bytes that do not form valid UTF-8.
 func DecodeIgnore(b []byte) string {
 	if utf8.Valid(b) {
 		return string(b)
@@ -223,7 +218,7 @@ func DecodeIgnore(b []byte) string {
 	return out.String()
 }
 
-// Head is s[:n] for a str: the first n characters.
+// Head returns the first n characters of s.
 func Head(s string, n int) string {
 	i := 0
 	for j := range s {
@@ -235,8 +230,7 @@ func Head(s string, n int) string {
 	return s
 }
 
-// DigitValue is the value of a decimal digit (Unicode category Nd, which Python's \d,
-// str.isdigit and int() accept), or -1.
+// DigitValue returns the value of a Unicode decimal digit (category Nd) or -1.
 func DigitValue(r rune) int {
 	if r >= '0' && r <= '9' {
 		return int(r - '0')
@@ -258,7 +252,7 @@ func DigitValue(r rune) int {
 	return -1
 }
 
-// IsDigits: one or more decimal digits and nothing else (re's \d+ in full).
+// IsDigits requires at least one decimal digit and accepts no other characters.
 func IsDigits(s string) bool {
 	if s == "" {
 		return false
@@ -281,14 +275,12 @@ func ASCIIDigits(s string) string {
 	}, s)
 }
 
-// IsWordChar is re's \w for str patterns: a letter, a number or _.
+// IsWordChar accepts a letter, a number or an underscore.
 func IsWordChar(r rune) bool {
 	return r == '_' || unicode.IsLetter(r) || unicode.IsNumber(r)
 }
 
-// DecodeReplace is bytes.decode(errors="replace"): what isn't UTF-8 is U+FFFD, one for
-// each byte that can't start a character, or for the start of one that's cut short (the
-// longest part of it that's right so far), as Python replaces it.
+// DecodeReplace writes one U+FFFD for each invalid first byte or incomplete character.
 func DecodeReplace(b []byte) string {
 	if utf8.Valid(b) {
 		return string(b)

@@ -1,8 +1,6 @@
 //go:build linux || darwin
 
-// Package samsung is a simulated Samsung Tizen TV (2016+): the TV's side of its remote
-// control API, for testing Beam's Samsung support without a TV. Test-only: nothing shipped
-// uses it.
+// Package samsung simulates the remote control API of Samsung Tizen TVs from 2016 on.
 //
 //	sim, err := samsung.Start(samsung.Options{})        // on an address of its own
 //	sim.Set(map[string]any{"pairing": "deny"})          // as POST /_sim/set
@@ -19,18 +17,15 @@
 //     wifiMac) and GET, POST and DELETE /api/v2/applications/<id> (status, launch, close);
 //   - DIAL on 8001: whether YouTube runs, and which screen of YouTube's lounge it has (Screen);
 //   - a DLNA MediaRenderer on 9197 with RenderingControl (volume and mute go through it, as
-//     on real Samsung TVs) and AVTransport (what `beam cast` plays videos through), and
+//     on real Samsung TVs) and AVTransport for video playback, and
 //     SSDP answers for it and RemoteControlReceiver;
 //   - standby and Wake-on-LAN: KEY_POWER puts it in standby (REST still answers, with
 //     PowerState "standby"; the WebSocket and DLNA don't) until a magic packet for MAC.
 //
 // And for tests, on 9197: GET /_sim/state (State) and POST /_sim/set (Set).
 //
-// The message shapes follow samsungtvws (github.com/xchwarze/samsung-tv-ws-api), the client
-// library Beam used before its Go driver, and the captured responses in its tests. This tests
-// Beam's side of the protocol; it isn't Samsung's firmware. It was Python first
-// (formerly tests/sim/samsungtv_sim.py), and answers as that did: testdata has the Python one's
-// replies, and parity_test.go says where this one differs on purpose.
+// The messages follow the replies captured in the samsungtvws tests.
+// See parity_test.go for the limits of the model.
 package samsung
 
 import (
@@ -987,8 +982,8 @@ func unrecognized(method string) *py.Object {
 	return simkit.Dict("event", "ms.error", "data", simkit.Dict("message", "unrecognized method value"+method))
 }
 
-// command does what a message asks. False when it's one the Python simulator broke on, which
-// dropped the connection: text that isn't base64, params that aren't an object.
+// command handles one message. Invalid base64 or a params value that isn't an object
+// ends the connection, so it returns false.
 func (s *Sim) command(ws *simkit.WS, raw string) bool {
 	v, err := py.Load([]byte(raw))
 	req := py.AsObject(v)

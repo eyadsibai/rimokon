@@ -1562,6 +1562,7 @@ enum Fake {
         try? FileManager.default.removeItem(atPath: home + "/pipe-names")
         write("pipe-got", "")
         write("pipe-asks", "")
+        pipeFails("")
         turningOnFails("")
         for what in ["status", "inputs", "app", "apps", "youtube", "show", "mute", "pipe", "group", "change"] { letGo(what) }
         answer(volume: 12)

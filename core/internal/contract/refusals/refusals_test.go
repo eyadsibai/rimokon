@@ -1,6 +1,5 @@
-// What beam says when it can't take a command as far as a TV: a TV it can't find, a kind it
-// doesn't know, a command the TV's kind hasn't. The Go beam says it itself, as the bash beam
-// says it, and never hands the command back (#352).
+// Package refusals checks how commands report missing TVs, unknown kinds
+// and unsupported operations (#352).
 package refusals
 
 import (

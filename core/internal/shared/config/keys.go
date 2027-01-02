@@ -12,9 +12,8 @@ func KeysDir() string { return filepath.Join(ConfigDir(), "keys") }
 // SecretFile is a key shared by every TV, e.g. SecretFile("androidtv-cert.pem").
 func SecretFile(name string) string { return filepath.Join(KeysDir(), name) }
 
-// CurrentName is the current TV's name when it is a kind TV, else the name one would
-// get (its kind), as tvcommon.current_name. A TV that isn't set up gives the kind, but a
-// config that can't be read is an error, as in Python: a key file mustn't be guessed.
+// CurrentName gives the current TV's name if it has the requested kind. Otherwise it
+// returns the kind. If the config cannot be read, guessing could pick the wrong key.
 func CurrentName(kind string) (string, error) {
 	s, err := Settings()
 	if err != nil {
@@ -27,8 +26,7 @@ func CurrentName(kind string) (string, error) {
 	return tv.Value("name"), nil
 }
 
-// TVSecret is the current kind TV's own key, e.g. TVSecret("lg", "client-key") is
-// keys/<name>.lg-client-key: the same file the Python tools use.
+// TVSecret locates a pairing key by TV name, kind and key name.
 func TVSecret(kind, name string) (string, error) {
 	cur, err := CurrentName(kind)
 	if err != nil {

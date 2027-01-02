@@ -94,7 +94,7 @@ func TestNoAnswer(t *testing.T) {
 		"probably dropping the reply. Fix it once with:  rimokon firewall\n"
 	h.Beam("vol").Want(1, "", why)
 	h.Beam("mute").Want(1, "", why)
-	logLine(t, h, `rimokon ERROR \[\d+\] mute: exit 1 in \S+(?:: .*)?`) // (bash: the dlna tool said why, on stderr only)
+	logLine(t, h, `rimokon ERROR \[\d+\] mute: exit 1 in \S+(?:: .*)?`)
 }
 
 // beam tv host: its address, or CAST_HOST's
@@ -207,14 +207,14 @@ func TestStatus_NoVolume(t *testing.T) {
 	tv.set("PLAYING", "21") // (its volume null, as for one that doesn't say it)
 	h.Beam("status", "--json").Want(0, statusJSON(t, "status-playing.json", tv.host), "")
 	tv.set("STOPPED", "21")
-	// What it says of the volume itself is the dlna tool's
+	// The TV may reject GetVolume even when it reports playback status.
 	h.Beam("vol").WantMatch(1, "", `beam: TV rejected GetVolume: .*UPnPError.*\n`)
 	// And one whose player doesn't say its state is said to be in "?"
 	tv.refuses("GetTransportInfo")
 	h.Beam("status").Want(0, "power:   Active\napp:     ?\nvolume:  21\n", "")
 }
 
-// DLNA_PORT is checked first, by the dlna tool, whatever the command
+// Check the port setting before running any command.
 func TestBadPort(t *testing.T) {
 	t.Parallel()
 	tv := newRenderer(t)

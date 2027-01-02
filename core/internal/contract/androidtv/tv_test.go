@@ -219,13 +219,10 @@ func TestSetup_APairingThatFails(t *testing.T) {
 	}
 }
 
-// ---------- a TV paired and set up with the Python androidtv ----------
-//
-// It works on, with nothing done again: its certificate and key, MAC address and
-// network-debugging port. The user document uses the new native equivalent of the
-// settings that androidtv wrote; the learned fixture and keys retain their formats.
+// A saved pairing must still work after an update. Keep the certificate, key,
+// MAC address and debugging port intact.
 
-// fromPython prepares that saved state, with the file contents for unchanged checks.
+// Keep a copy of the saved files so each test can check them byte for byte.
 func fromPython(t *testing.T, kind string) (*home, map[string]string) {
 	t.Helper()
 	h := newPairedTV(t, atvremote.Options{APIPort: 6466, PairPort: 6467})
@@ -298,8 +295,7 @@ func TestFromPython_ADifferentDeviceIsRefusedByTheMACItSaved(t *testing.T) {
 }
 
 func TestFromPython_PairingAgainPutsRightAnotherTVsMAC(t *testing.T) {
-	// androidtv pair <ip> for a second TV could save its MAC address on the first one's line
-	// (or in the learned file, with a config it couldn't write)
+	// Pairing again must repair a MAC saved against the wrong TV.
 	t.Parallel()
 	for kind, name := range pythonKinds {
 		t.Run(kind, func(t *testing.T) {

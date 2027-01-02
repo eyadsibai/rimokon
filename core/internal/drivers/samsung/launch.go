@@ -10,10 +10,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// What opens on the TV over the remote WebSocket, with something for it to open: a video
-// in the YouTube app (beam youtube), a link in the web browser (beam open), and the media
-// keys (beam play, pause, stop, ff, rew). The link or the video is the launch's metaTag,
-// which is never said in an error or the log.
+// The remote WebSocket opens links in the browser and videos in YouTube. Keep the launch's metaTag out
+// of logs and errors because it holds the link or video ID.
 
 // browser is the TV's web browser.
 const browser = "org.tizen.browser"
@@ -22,8 +20,7 @@ const browser = "org.tizen.browser"
 var mediaKeys = map[string]string{"play": "KEY_PLAY", "pause": "KEY_PAUSE", "stop": "KEY_STOP",
 	"ff": "KEY_FF", "rew": "KEY_REWIND"}
 
-// launch asks the TV to open app with meta (ed.apps.launch), as samsungtvws's run_app did:
-// sent, not waited on.
+// launch sends ed.apps.launch and returns without waiting for the app to open.
 func (s *session) launch(ctx context.Context, app, kind, meta string) error {
 	c, err := s.open(ctx)
 	if err == nil {
@@ -52,7 +49,7 @@ func (s *session) Media(ctx context.Context, action string) error {
 }
 
 // youtubeApp is the YouTube app's id on Samsung TVs.
-var youtubeApp = apps.Find("YouTube").IDs("samsung")[0] // KNOWN_APPS["YouTube"][0], as samsungtv
+var youtubeApp = apps.Find("YouTube").IDs("samsung")[0]
 
 // PlayYouTube plays the video a link (or an id) names in the TV's YouTube app, by deep
 // link (device.YouTubePlayer). The link is read before the TV is looked for. A TV that's off is

@@ -36,7 +36,7 @@ func tvOn(t *testing.T) *Sim {
 	return s
 }
 
-// dial is Beam's own WebSocket client on the remote control, over TLS.
+// dial connects the driver's WebSocket client to the remote over TLS.
 func dial(t *testing.T, s *Sim, query string) *ws.Conn {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -60,7 +60,7 @@ func hear(t *testing.T, c *ws.Conn, want string) string {
 	return msg
 }
 
-// A test of Beam would use it like this: from the test's own process, through its methods.
+// Here the test runs the simulator in the same process and calls its methods directly.
 func TestFromGo(t *testing.T) {
 	simtest.Turn(t)
 	s := tvOn(t)
@@ -186,7 +186,7 @@ func TestASlowFirstConnection(t *testing.T) {
 	}
 }
 
-// What /_sim/set refuses, with nothing changed (where the Python simulator didn't refuse).
+// An invalid /_sim/set request must leave every setting as it was.
 func TestSet_Strict(t *testing.T) {
 	simtest.Turn(t)
 	s := tvOn(t)
@@ -450,8 +450,7 @@ func TestSideBySide(t *testing.T) {
 	}
 }
 
-// A video's link with no address in it is a fetch that failed. (The Python simulator's thread
-// died of it, and the fetch was never over.)
+// A video URL with no host must finish as a failed fetch.
 func TestFetch_NoAddress(t *testing.T) {
 	simtest.Turn(t)
 	s := tvOn(t)
