@@ -45,7 +45,8 @@ async function main() {
     return;
   }
   $("paired").hidden = false;
-  $("link").textContent = tab.title ? `${tab.title}\n${url}` : url;
+  $("title").textContent = tab.title || "";
+  $("link").textContent = url;
 
   const settings = await getSettings();
   const { last } = await api.storage.local.get("last");
