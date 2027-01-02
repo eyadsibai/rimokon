@@ -66,7 +66,7 @@ var routes = func() map[string]bool {
 
 var (
 	keys = map[string]string{"up": "UP", "down": "DOWN", "left": "LEFT", "right": "RIGHT", "ok": "ENTER",
-		"back": "BACK", "home": "HOME", "menu": "MENU", "info": "INFO"}
+		"back": "BACK", "home": "HOME", "menu": "MENU", "info": "INFO", "mute": "MUTE"}
 	mediaCmds = []string{"play", "pause", "stop", "ff", "rew"}
 	castCmds  = []string{"pause", "resume", "toggle", "next", "prev", "stop", "resync"}
 

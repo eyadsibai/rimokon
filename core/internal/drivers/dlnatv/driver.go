@@ -98,8 +98,8 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		return device.Status{}, err
 	}
 	st := device.Status{Power: "Active", App: strings.ToLower(state), Answered: device.Answered{Power: true, App: true}}
-	if text, err := dlna.VolumeText(ctx, s.host); err == nil {
-		st.Volume, st.Answered.Volume = level(text), true
+	if vol, err := s.Volume(ctx); err == nil {
+		st.Volume, st.Answered.Volume = vol, true
 	}
 	return st, nil
 }
@@ -117,11 +117,13 @@ func level(text string) device.Volume {
 }
 
 func (s *session) Volume(ctx context.Context) (device.Volume, error) {
-	text, err := dlna.VolumeText(ctx, s.host)
+	text, muted, err := dlna.Sound(ctx, s.host)
 	if err != nil {
 		return device.Volume{}, err
 	}
-	return level(text), nil
+	vol := level(text)
+	vol.Muted = muted != nil && *muted // one that doesn't say is taken for a TV with its sound on
+	return vol, nil
 }
 
 // SetVolume sets a level, held to 0-100. DLNA has no steps: one goes from the level that the TV says.

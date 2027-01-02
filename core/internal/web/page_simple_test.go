@@ -25,7 +25,7 @@ func TestPage_TheSimpleLayoutIsReadable(t *testing.T) {
 	colours := map[string]string{}
 	schemes := 0
 	for _, line := range strings.Split(css, "\n") {
-		if !strings.Contains(line, "#simple{--bg:") {
+		if !strings.Contains(line, ":root{--simple-bg:") {
 			continue
 		}
 		// Day comes first, then night, then the two with more contrast: each changes what it names
@@ -44,12 +44,12 @@ func TestPage_TheSimpleLayoutIsReadable(t *testing.T) {
 			}
 		}
 		schemes++
-		for _, on := range [][2]string{{"ink", "bg"}, {"ink", "key"}, {"on-strong", "strong"}, {"on-power", "power"}} {
+		for _, on := range [][2]string{{"simple-ink", "simple-bg"}, {"simple-ink", "key"}, {"on-strong", "strong"}, {"on-power", "power"}} {
 			if r := contrast(t, colours[on[0]], colours[on[1]]); r < 7 {
 				t.Errorf("--%s on --%s is %.1f:1 in %s", on[0], on[1], r, line)
 			}
 		}
-		if r := contrast(t, colours["edge"], colours["bg"]); r < 3 {
+		if r := contrast(t, colours["edge"], colours["simple-bg"]); r < 3 {
 			t.Errorf("a key's edge is %.1f:1 in %s", r, line)
 		}
 	}
@@ -357,7 +357,8 @@ func TestPage_ALargeKeyDoesWhatItSays(t *testing.T) {
 	text := pageText(t)
 	code := ""
 	for _, part := range [][2]string{{"// ---- the simple layout: chosen", "// ---- end of the simple layout"}, {"function nextText(", "// ---- end of what's next"},
-		{"function el(", "async function poll"}, {"async function setVolume(", "// By so many seconds"}, {`document.addEventListener("click", (e) => {` + "\n", `$("demo-sample")`},
+		{"function el(", "async function poll"}, {"async function setVolume(", "// By so many seconds"},
+		{"const changesScreen =", `$("demo-sample")`},
 		{`$("power").addEventListener`, "// A switch that fails"}, {`$("mute").addEventListener`, "// A pasted link plays"},
 		{"// The simple layout's own keys", `document.addEventListener("visibilitychange", poll)`}} {
 		code += pageSection(t, text, part[0], part[1])
@@ -399,6 +400,11 @@ const speaker = { speaker: { id: "arc", reachable: true, volume: 20, muted: true
 for (const [name, answer, words, presses] of [
   ["a TV that's on", tv({ on: true, volume: 12, muted: true }), ["den", "On", "Turn off", "Unmute"], [["power", { on: false }], ["volume", { mute: false }], ["volume", { step: "up" }]]],
   ["a TV that's off", tv({ on: false }), ["den", "Off", "Turn on", "Mute"], [["power", { on: true }], ["volume", { mute: true }], ["volume", { step: "up" }]]],
+  // It doesn't say whether it's muted either, so Mute is the TV's own key, which goes both ways
+  ["a TV without a level", tv({ on: true, can_level: false, volume: null, muted: false }), ["den", "On", "Turn off", "Mute"],
+    [["power", { on: false }], ["key", { key: "mute" }], ["volume", { step: "up" }]]],
+  ["its sound is a soundbar's", { ...tv({ on: true, can_level: false, volume: null, muted: false }), speaker: { id: "arc", host: "192.0.2.20", reachable: false } },
+    ["den", "On", "Turn off", "Mute"], [["power", { on: false }], ["volume", { mute: true }], ["volume", { step: "up" }]]],
   ["a speaker", speaker, ["arc", "On", "", "Unmute"], [["volume", { mute: false, source: "s1" }], ["volume", { step: "up", source: "s1" }]]],
 ]) {
   render(answer);
