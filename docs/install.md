@@ -270,7 +270,7 @@ Every command completes its subcommands, remote keys, and your TV, speaker and s
 
 Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. From v0.14.0 on there's one command, `rimokon`, and only the new names work. It's the same program, and no TV needs pairing again.
 
-1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
+1. **Before you update, stop what still runs.** Close the remote and Cast windows, and stop `rimokon web`. Let a sleep timer end, or cancel it with `rimokon tv off --cancel`. Stop casting with `rimokon cast quit`. (Before v0.13.0 these two are `beam tv off --cancel` and `cast quit`.) A timer that's still waiting during the update won't turn the TV off any more: set it again afterwards. If the media keys' service on Linux is on under its old name, turn it off: `systemctl --user disable --now beam-mpris.service`.
 2. **Install the new version in place of the old one,** the way you installed it:
    - **The AUR:** `yay -S rimokon-bin` (or `rimokon`, to build it from source). Type `y` when it asks to remove `beam-tv-bin` or `beam-tv`: just pressing Enter means no. Those two packages get no more updates, so updating your system doesn't bring you here. If you have `rimokon-bin` or `rimokon` already, update as you always do.
    - **Homebrew, on a Mac with an Intel processor:** the menu-bar app needs an M1 or newer now, and v0.13.0's doesn't work with the new command. If you have it, take it out before the steps below: `brew uninstall --cask beam` (or `rimokon`, if it's called that).
@@ -322,5 +322,7 @@ Rimokon was called Beam until v0.13.0, and v0.13.0 still knew the old names. Fro
 - **The browser extension:** an extension that you loaded from a checkout of v0.12 or older has to be [loaded again](../extension/README.md#install-firefox-chrome-edge-brave) from the new one. It stays paired.
 
 A few old names stay on purpose, so that nothing has to be set up again. This computer is still called "Beam" in a Samsung TV's list of allowed devices, on an Android TV's screen while you pair it, and in Plex's and Jellyfin's lists of devices. The Mac app keeps its identifier, `tv.beam.Beam`.
+
+**To go back to v0.13.0,** delete the file `~/.local/state/rimokon/learned` first, if there is one. v0.13.0 can't read the new names in it, and refuses every command until it's gone.
 
 **From v0.10 or older,** your settings are in a file called `config`, which isn't read any more. [What to do](configuration.md#coming-from-v010-or-older).
