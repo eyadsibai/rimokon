@@ -68,7 +68,7 @@ func TestTalk(t *testing.T) {
 	tv, d := aListener(t)
 	sound := spoken(t)
 	// (the first piece waits with the rest, and nothing is asked of the TV before it's there)
-	late := make(chan []byte)
+	late, over := make(chan []byte), time.Time{}
 	go func() {
 		time.Sleep(50 * time.Millisecond)
 		if n := len(pressed(tv)); n != 0 {
@@ -76,11 +76,15 @@ func TestTalk(t *testing.T) {
 		}
 		late <- sound[:100]
 		late <- sound[100:]
+		over = time.Now()
 		close(late)
 	}()
 	listened, err := talkTo(bg, d, late)
 	if err != nil || listened != 1 {
 		t.Fatalf("%v, and it was told %d times that the TV listens", err, listened)
+	}
+	if had := time.Since(over); had < heardWait {
+		t.Errorf("the TV had only %v to make the last words out", had)
 	}
 	sum := sha256.Sum256(sound)
 	if got := heard(t, tv); got.Phase != "ended" || got.SHA256 != hex.EncodeToString(sum[:]) {
@@ -222,6 +226,23 @@ func TestTalk_TheTVHasHeardEnough(t *testing.T) {
 	}
 	if got := heard(t, tv); got.Phase != "ended" || got.Chunks != 1 {
 		t.Errorf("the TV heard %+v", got)
+	}
+}
+
+// So little is said that all of it goes at the end, and the TV refuses that. The person is told.
+func TestTalk_TheLastOfItIsRefused(t *testing.T) {
+	tv, d := aListener(t)
+	for range 10 { // (the TV's no comes before the end is sent, or after it)
+		set(t, tv, map[string]any{"voice_mode": "accept"})
+		sound := make(chan []byte, 1)
+		sound <- spoken(t)[:6000]
+		err := d.Talk(bg, sound, func() {
+			eventually(t, "the TV listens", func() bool { v := tv.State().Voice; return v != nil && v.Phase == "streaming" })
+			set(t, tv, map[string]any{"voice_mode": "refuse"})
+			close(sound)
+		})
+		says(t, err, device.ErrRefused, "the TV refused to listen. Is another remote talking to it?")
+		eventually(t, "the end of the connection", func() bool { return tv.State().Open == 0 })
 	}
 }
 

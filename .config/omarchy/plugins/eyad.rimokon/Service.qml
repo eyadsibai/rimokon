@@ -626,7 +626,7 @@ Item {
       _waiting = _waiting.slice(1)
       runVolume(other.args, other.target, other.speaker, other.made)
     }
-    if (late > 0 && !failed) holdError(strings.t("service.keyLate"))
+    if (late > 0 && !failed) holdError(dropped(hasSonos))
     return step !== undefined || other !== undefined
   }
   property int _turn: 0       // the next one's place in that order: two may come in one moment
@@ -658,20 +658,17 @@ Item {
   // For a press made then, a step or mute. A level is no press: the last one counts, whenever it comes
   function pressVolume(args, made) { runVolume(args, target, standaloneSpeaker, made) }
   function runVolume(args, forTarget, forSpeaker, made) {
-    if (forTarget === undefined && !canControlAudio) return
-    var name = forTarget === undefined ? target : forTarget
-    var speaker = forTarget === undefined ? standaloneSpeaker : (forSpeaker || "")
     lastError = ""   // the next action clears an earlier one's failure
     errorHold.stop()
     if (volumeProcess.running) {
-      let next = { args: args, target: name, speaker: speaker, made: made, turn: _turn++ }
+      let next = { args: args, target: forTarget, speaker: forSpeaker, made: made, turn: _turn++ }
       _waiting = _waiting.filter(function(w) { return !sameVolume(w, next) }).concat([next])
       return
     }
-    volumeProcess.forTarget = name
-    volumeProcess.forSpeaker = speaker
+    volumeProcess.forTarget = forTarget
+    volumeProcess.forSpeaker = forSpeaker
     volumeProcess.args = args
-    volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))
+    volumeProcess.command = ["rimokon"].concat(forSpeaker ? ["-s", "=" + forSpeaker].concat(args) : targetedFor(forTarget, args))
     volumeProcess.environment = pressedAt(made)
     volumeProcess.began = false
     volumeProcess.running = true
@@ -815,12 +812,14 @@ Item {
   // Why an action failed (an app that didn't open), said until the next action or for 8 s:
   // the status that follows it doesn't clear it (#303)
   function holdError(text) {
-    text = reason(lastLine(text))
+    text = lastLine(text)
     lastError = heldError = text
     errorHold.restart()
   }
-  // Why, as a command says it. A press that was dropped has words of its own here
-  function reason(why) { return /not sent, the TV is taking too long$/.test(why) ? strings.t("service.keyLate") : why }
+  // What's said of a press that was dropped. Of a speaker's, nothing about a TV: there may be none
+  function dropped(speaker) { return speaker ? strings.t("service.speakerNoAnswer").arg(outputName) : strings.t("service.keyLate") }
+  // Why a press failed, as its command says it
+  function reason(why, speaker) { return /not sent, the TV is taking too long$/.test(why) ? dropped(speaker) : why }
   Timer { id: errorHold; interval: 8000; onTriggered: if (!actionProcess.running && root.lastError === root.heldError) root.lastError = "" }
 
   Process {
@@ -1109,7 +1108,7 @@ Item {
         root.actionStatus = root.actionKind === "show" ? String(actionOut.text || "").trim() : ""
         if (root.actionStatus) statusClear.restart()
       } else {
-        root.holdError(root.lastLine(actionErr.text) || strings.t("service.failed").arg(root.runningLabel))
+        root.holdError(root.reason(root.lastLine(actionErr.text), root.actionKind === "speaker") || strings.t("service.failed").arg(root.runningLabel))
         root.actionStatus = ""
         root._tvPower = -1
         root._screenActive = -1
@@ -1152,7 +1151,7 @@ Item {
     onExited: function(code) {
       if (code !== 0) root.logFailure(command, code, volumeErr.text)
       if (code !== 0) {
-        root.holdError(root.lastLine(volumeErr.text) || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.outputName) : strings.t("service.tvNoAnswer")))
+        root.holdError(root.reason(root.lastLine(volumeErr.text), root.hasSonos) || (root.hasSonos ? strings.t("service.speakerNoAnswer").arg(root.outputName) : strings.t("service.tvNoAnswer")))
         root.rollbackVolume(volumeProcess.args, volumeProcess.forTarget, volumeProcess.forSpeaker)
       }
       if (!root.nextStep(code !== 0)) delayedRefresh.restart()

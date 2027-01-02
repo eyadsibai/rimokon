@@ -46,11 +46,7 @@ func TestVolumeKeepsItsOrder(t *testing.T) {
 
 func volumeKeepsItsOrder(t *testing.T, src, exit string) {
 	var functions strings.Builder
-	names := []string{"pressedAt", "reason", "nudgeVolume", "nextStep", "toggleMute", "rollbackVolume", "sameVolume", "pressVolume", "runVolume"}
-	if strings.Contains(src, "  function dropped(") { // the bar has the TV's words for a speaker too
-		names = append(names, "dropped")
-	}
-	for _, name := range names {
+	for _, name := range []string{"pressedAt", "dropped", "reason", "nudgeVolume", "nextStep", "toggleMute", "rollbackVolume", "sameVolume", "pressVolume", "runVolume"} {
 		functions.WriteString("root." + name + " = " + strings.TrimSpace(qmlBlock(t, src, "  function "+name+"(", "  ")) + "\n")
 	}
 	finish := strings.TrimPrefix(qmlBlock(t, src[strings.Index(src, "id: volumeProcess"):], exit, "    "), "onExited: ")
@@ -61,7 +57,7 @@ const Date = { now() { return now } }, timer = { running: false, restart() {}, s
 const volumeDebounce = timer, errorHold = timer, delayedRefresh = timer, volumeErr = { text: "" }, strings = { t(id) { return id } }, command = [];
 const volumeProcess = { on: false, get running() { return this.on }, set running(on) { this.on = on; if (on) sent.push(this.forTarget + " " + this.args.join(" ")) } };
 const root = { canControlAudio: true, volumeLevel: false, volumeKnown: false, target: "den", standaloneSpeaker: "", volumeAccepted: false,
-  _muted: -1, _volume: -1, _reportedVolume: null, _waiting: [], _steps: [], _turn: 0, lastError: "", hasSonos: false, speakerBrand: "Sonos", get muted() { return this._muted === 1 },
+  _muted: -1, _volume: -1, _reportedVolume: null, _waiting: [], _steps: [], _turn: 0, lastError: "", hasSonos: false, speakerBrand: "Sonos", outputName: "Sonos", get muted() { return this._muted === 1 },
   targetedFor(name, args) { return args }, lastLine(text) { return text }, logFailure() {}, holdError(why) { this.lastError = why } };
 with (root) {
 `+functions.String()+"finish = "+finish+`
@@ -86,7 +82,7 @@ press("+", "+", "M"); want("steps, then a mute, at once", "den vol up,den vol up
 press("+", "M", "-"); want("a mute between steps, at once", "den vol up,den mute,den vol down");
 apart = 50;
 press("+", "-", "M"); end(1200); want("a step that waited too long", "den vol up,den mute", "service.keyLate");
-root.hasSonos = true; press("+", "-", "M"); end(1200); want("a speaker's step that waited too long", "den vol up,den mute", root.dropped ? "service.speakerNoAnswer Sonos" : "service.keyLate"); root.hasSonos = false;
+root.hasSonos = true; press("+", "-", "M"); end(1200); want("a speaker's step that waited too long", "den vol up,den mute", "service.speakerNoAnswer Sonos"); root.hasSonos = false;
 press("+", "-", "M"); root.canControlAudio = false; want("a TV that's gone from the settings", "den vol up,den mute"); root.canControlAudio = true;
 
 level(34); level(50); press("M"); want("a level, then a mute", "den vol 34,den vol 50,den mute");
