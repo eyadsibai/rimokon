@@ -27,7 +27,7 @@
 //     and names its screen; and what DIAL launched, SSAP's system.launcher/close is refused
 //     with "403 access denied", while DIAL's DELETE stops it;
 //   - YouTube's lounge on 1817 (lounge.go), which is how a remote tells that app what to play, and
-//     the app asking who's watching first;
+//     the app asking who's watching first, also as its screen has it (accounts.go);
 //   - Plex's search (lettergrid.go), whose keyboard only the arrows and OK reach, on its screenshots;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
 //   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
@@ -344,8 +344,9 @@ type State struct {
 	MuteDelay        MuteDelay              `json:"mute_delay"`
 	QuickStart       bool                   `json:"quick_start"`
 	MoonlightInstall *MoonlightInstallState `json:"moonlight_install,omitempty"`
-	Lounge           *LoungeState           `json:"lounge,omitempty"`      // nil until it's used
-	LetterGrid       *LetterGrid            `json:"letter_grid,omitempty"` // Plex's search, nil when it isn't open
+	Lounge           *LoungeState           `json:"lounge,omitempty"`           // nil until it's used
+	LetterGrid       *LetterGrid            `json:"letter_grid,omitempty"`      // Plex's search, nil when it isn't open
+	Accounts         *Accounts              `json:"youtube_accounts,omitempty"` // YouTube asking who's watching, on its screen
 	DevMode          DevModeState           `json:"devmode"`
 	DLNA             *DLNAState             `json:"dlna"` // nil without Options.DLNA
 }
@@ -454,6 +455,7 @@ type Sim struct {
 // settings are what only /_sim/set sees.
 type settings struct {
 	errors         *py.Object // State.Errors, in the order they were given
+	answers        *py.Object // what it says to requests, by their URIs, in place of its own answers
 	screen         string     // the image on screen
 	removed        string     // the launcher's app that the owner deleted
 	name, model    string
@@ -856,6 +858,7 @@ func (s *Sim) state() State {
 	}
 	st.Lounge = st.Lounge.clone()
 	st.LetterGrid = st.LetterGrid.clone()
+	st.Accounts = st.Accounts.clone()
 	st.Paired = len(s.keys)
 	st.Keys, st.Pointer, st.Toasts = slices.Clone(st.Keys), slices.Clone(st.Pointer), slices.Clone(st.Toasts)
 	st.Alerts = slices.Clone(st.Alerts)
@@ -913,6 +916,7 @@ func (s *Sim) clear() {
 	s.st.DIAL.Log = []string{}
 	s.forgetYouTube()
 	s.st.Lounge, s.lounge.offline = nil, false
+	s.st.Accounts, s.lounge.says = nil, nil
 	s.st.DevMode, s.more.devEcho = DevModeState{}, false
 	if st := s.st.MoonlightInstall; st != nil {
 		// The recording is cleared. The staged file and installed apps remain.
@@ -923,8 +927,11 @@ func (s *Sim) clear() {
 	s.loading, s.played = loading{}, map[string]bool{}
 }
 
-// forgetYouTube is what's left of it once it stops.
+// forgetYouTube is what's left of it once it stops. Started again, it asks who's watching again.
 func (s *Sim) forgetYouTube() {
+	if s.st.Accounts != nil {
+		s.st.Accounts.Chosen = ""
+	}
 	s.st.YouTubeSearch, s.searched = "", false
 	s.st.DIAL.Started, s.st.DIAL.Screen, s.fresh = false, "", false
 	s.leaveLounge()
@@ -949,6 +956,7 @@ func checkPairing(v string) error {
 //   - "errors": {"<uri>": "<text>"}: requests to that URI answer an error with that text, as
 //     current firmware refuses some with "401 insufficient permissions"; "unanswered":
 //     ["<uri>"]: they get no answer at all, as from a TV too busy to reply;
+//   - "answers": {"<uri>": {...}}: requests to that URI are answered with this, as by a webOS with more of them;
 //   - "stall_handshakes": N: the next N WebSocket handshakes (SSAP or the pointer socket) are
 //     taken but never answered, as a real TV now and then drops one;
 //   - "removed": "<app>": an app of the launcher that the owner deleted: no list has it, and a
@@ -980,6 +988,11 @@ func checkPairing(v string) error {
 //   - "youtube_picker": ["RIGHT", "ENTER"]: YouTube asks who's watching until these keys are pressed
 //     one after the other, and its lounge says nothing of what plays until then (lounge.go); []: an
 //     account was chosen some other way;
+//   - "youtube_accounts": {"accounts": 2}: YouTube asks who's watching, with so many accounts, while it's on
+//     the screen. A screenshot has the question, and LEFT, RIGHT and OK work on it. What else can be said of it
+//     is in accounts.go, as "at": 1 (the ring is on the second). null: an account was chosen some other way;
+//   - "youtube_plays": {"videoId": "x", "state": "2"}: what YouTube answers to a remote that asks what plays,
+//     whatever does; false: it doesn't answer; null: what's true;
 //   - "youtube_online": false: the TV's YouTube app can't reach YouTube, so the lounge doesn't know it,
 //     and the links to it are gone;
 //   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
@@ -1008,6 +1021,7 @@ func (s *Sim) set(changes *py.Object) error {
 	st.Inputs = maps.Clone(st.Inputs)
 	var power, app, dismissedAlert string
 	var picker, remote []string
+	var plays any
 	online := true
 	var forget, clearLog bool
 	for _, k := range changes.Keys {
@@ -1046,6 +1060,8 @@ func (s *Sim) set(changes *py.Object) error {
 			more.errors, err = errorTexts(v)
 		case "unanswered":
 			st.Unanswered, err = uris(v)
+		case "answers":
+			more.answers, err = answersFrom(v)
 		case "stall_handshakes":
 			err = count(k, v, &st.StallHandshakes)
 		case "removed":
@@ -1088,6 +1104,10 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetBool(k, v, &st.DIAL.Standby)
 		case "youtube_picker":
 			picker, err = keyNames(k, v)
+		case "youtube_accounts":
+			st.Accounts, err = accountsFrom(v)
+		case "youtube_plays":
+			plays, err = youtubePlaysFrom(v)
 		case "youtube_online":
 			err = simkit.SetBool(k, v, &online)
 		case "remote":
@@ -1166,8 +1186,16 @@ func (s *Sim) set(changes *py.Object) error {
 			s.leaveLounge()
 		}
 	}
+	if changes.Has("youtube_plays") {
+		s.lounge.says = plays
+	}
 	if changes.Has("youtube_picker") {
 		s.askWho(picker)
+	}
+	if changes.Has("youtube_accounts") && s.st.Accounts == nil {
+		s.saysWhatPlays(slices.Collect(maps.Values(s.lounge.links))...)
+	} else if app := s.st.Lounge; changes.Has("youtube_accounts") && app != nil { // a real one asks once a video is over
+		app.Video, app.Start = "", 0
 	}
 	for _, key := range remote {
 		s.press(key)
@@ -1270,6 +1298,21 @@ func errorTexts(v any) (*py.Object, error) {
 	}
 	if !ok {
 		return nil, errors.New(`errors is {"ssap://...": "401 insufficient permissions", ...}`)
+	}
+	return o, nil
+}
+
+// answersFrom is an object by its URI, for each request that's to be answered with one.
+func answersFrom(v any) (*py.Object, error) {
+	o := py.AsObject(v)
+	ok := o != nil
+	if ok {
+		for _, k := range o.Keys {
+			ok = ok && py.AsObject(o.Get(k)) != nil
+		}
+	}
+	if !ok {
+		return nil, errors.New(`answers is {"ssap://...": {"volume": 7}, ...}`)
 	}
 	return o, nil
 }
@@ -1393,6 +1436,9 @@ func (s *Sim) foreground(app string) {
 	s.running[app] = true
 	if app != s.st.App {
 		s.st.App = app
+		if app == youTube {
+			s.lounge.opened = time.Now()
+		}
 		s.notify(foregroundApp)
 	}
 }

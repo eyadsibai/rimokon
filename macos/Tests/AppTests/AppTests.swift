@@ -62,6 +62,7 @@ struct AppTests {
         ("a saved show beside an app changes the TV", savedButton),
         ("a late answer from the app before", lateAnswer),
         ("a video that starts", videoStarting),
+        ("a video that waits for an account", namesTheAccounts),
         ("the TV's inputs", inputs),
         ("a cast on another TV", castElsewhere),
         ("moving to another TV", move),

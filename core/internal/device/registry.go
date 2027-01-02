@@ -154,6 +154,7 @@ type Kind struct {
 	PipePlays        bool                   // that pipe says what YouTube plays there, which Status can't
 	YouTube          bool                   // YouTubePlayer
 	YouTubeSearch    bool                   // YouTubeSearcher
+	YouTubeAccounts  bool                   // AccountChooser
 	Messages         bool                   // Notifier
 	Alerts           bool                   // Alerter
 	DevMode          bool                   // DevModer

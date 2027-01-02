@@ -229,6 +229,7 @@ const (
 	sunshine
 	login
 	tv
+	accounts
 	devmode
 	moonlight
 	renewal
@@ -241,6 +242,8 @@ var everything = [lines]string{
 	"  ✓ linux\n", "  ✓ hyprland\n", "  ✓ sunshine: installed\n",
 	"  ✓ sunshine login: set (Rimokon asks for it when it pairs, and doesn't keep it)\n",
 	"  ✓ tv: living (LG webOS)\n",
+	"  - youtube's accounts: when YouTube asks who's watching, somebody chooses an account on the TV  → youtube_account = 1 under " +
+		"[tv.living] in config.toml has Rimokon choose the first one\n",
 	"  ✓ developer mode on living: Developer Mode session: 512:00:00 remaining\n",
 	"  ✓ moonlight on the TV: com.limelight.webos\n", renewed,
 	"  ✓ paired: Sunshine knows the TV as living\n",

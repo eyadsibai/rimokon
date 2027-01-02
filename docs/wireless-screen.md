@@ -35,7 +35,9 @@ rimokon screen setup
 6. Paired: if Sunshine doesn't know the TV yet, it offers to pair it (below).
 7. Then it offers a test: the screen on, then off.
 
-It only does a step after you say yes, and only the steps that can be undone: turning the timer on, pairing, the test. Installing Sunshine, Developer Mode and Moonlight on the TV is up to you; the steps are below.
+It only does a step after you say yes, and only the steps that can be undone: turning the timer on, pairing, saving the YouTube account, the test. Installing Sunshine, Developer Mode and Moonlight on the TV is up to you; the steps are below.
+
+On an LG it also says what happens when YouTube asks “Who's watching?”. If a video had to wait for that, it offers to have Rimokon [choose the account](using-beam.md#youtube-asks-whos-watching) from then on.
 
 ### When the TV doesn't connect
 

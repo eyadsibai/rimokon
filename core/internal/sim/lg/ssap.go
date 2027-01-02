@@ -349,6 +349,13 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 	if s.more.errors.Has(uri) {
 		return fail(s.more.errors.Get(uri).(string))
 	}
+	if said := py.AsObject(s.more.answers.Get(uri)); said != nil {
+		var kv []any
+		for _, k := range said.Keys {
+			kv = append(kv, k, said.Get(k))
+		}
+		return ok(kv...)
+	}
 	if time.Now().Before(s.audioReadyAt) {
 		switch uri {
 		case "ssap://audio/setVolume", "ssap://audio/volumeUp", "ssap://audio/volumeDown":
@@ -744,7 +751,7 @@ func (s *Sim) says(uri string) []any {
 		}
 		return []any{"appId", app, "processId", "", "windowId", ""}
 	case strings.HasSuffix(uri, "getPowerState"):
-		return []any{"state", s.st.Power}
+		return []any{"state", s.powerSaid()}
 	case strings.HasSuffix(uri, "registerRemoteKeyboard"):
 		n := len([]rune(s.st.Text))
 		return []any{"currentWidget", simkit.Dict("focus", s.st.Keyboard, "contentType", "text", "cursorPosition", n,
@@ -844,6 +851,7 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 // press does what a button does, whoever pressed it (s.mu held).
 func (s *Sim) press(name string) {
 	s.pressedInYouTube(name)
+	s.pressedOnQuestion(name)
 	if g := s.onLetterGrid(); g != nil {
 		g.press(name)
 	}

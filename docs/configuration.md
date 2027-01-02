@@ -100,6 +100,7 @@ This table has each setting's key in `config.toml`, and its name in the environm
 | `speaker=`, `sonos=` | `speaker` | string | A named speaker; the newer spelling wins when both are nonempty |
 | — | `speaker_power` | boolean | Opt in to wake and input selection on a linked Denon/Marantz IP Control receiver after TV on (default false). TV off leaves receiver power unchanged |
 | — | `speaker_input` | string | Receiver input to select on TV on, e.g. `TV`, required when enabling `speaker_power` |
+| — | `youtube_account` | integer or `"guest"` | LG only. The account that Rimokon chooses when YouTube asks “Who's watching?” before a video: 1 is the first from the left, and `"guest"` is *Watch as guest*. Without it, somebody chooses one on the TV. [More](using-beam.md#youtube-asks-whos-watching) |
 | `cast=` | `cast` | string | Android TV's Cast ID or `"no"` to select DLNA; preserve existing disabling aliases and warning on non-Android kinds |
 | `addr=` | `addr` | integer | CEC logical address 0–14 (default 0) |
 | `adb=` | `adb` | boolean | Android TV network debugging flag, saved by `rimokon tv adb setup` |
