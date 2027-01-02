@@ -218,7 +218,7 @@ func (s *Service) asksFirst(cmd string, opts *py.Object) *py.Object {
 	to := speakersOf(opts.Get("speakers"))
 	rests := !active(st.doing()) || st.waits
 	switch {
-	case to != nil && cmd == "add" && !rests: // it's for the queue that plays
+	case to != nil && cmd == "add" && !rests && st.group == nil: // it's for the queue that plays (a broadcast has none)
 		return nil
 	case to != nil:
 	case st.speakers != nil && rests && slices.Contains(startsAgain, cmd):

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
-	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/sonos"
 )
 
@@ -162,12 +161,7 @@ func TestSpeakersThatGoAwayInTheMiddle(t *testing.T) {
 // A film on the TV gives the speakers back.
 func TestSpeakersThenATV(t *testing.T) {
 	r := newCastRooms(t, "kitchen", "bath")
-	tv, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900), Name: "living TV"})
-	must(t, err)
-	t.Cleanup(func() { tv.Close() })
-	r.ConfigTOML(r.table("kitchen") + r.table("bath") + fmt.Sprintf("[tv.living]\nkind = 'dlna'\nhost = '%s'\n", tv.Host()))
-	r.File("tv-hosts/living", tv.Host()+"\n", 0o600)
-	t.Cleanup(r.end)
+	tv := r.withTVs("living")["living"]
 	r.beamCast("--all-speakers", "--yes", r.song("song.mp3")).Want(0, "", "")
 	r.playing(nil)
 	r.groups("Kitchen+Bath")
@@ -181,6 +175,21 @@ func TestSpeakersThenATV(t *testing.T) {
 	r.beamCast("--speakers", "kitchen", r.song("other.mp3")).Want(0, "", "")
 	r.playing(object{"title": "other.mp3"})
 	r.Until("the TV to have stopped", func() bool { return tv.State().State != "PLAYING" })
+}
+
+// A broadcast has one video and no queue, so what's added on speakers comes in its place. What changes there is asked
+// first, and the TVs go on until somebody has said yes.
+func TestSpeakersInPlaceOfABroadcast(t *testing.T) {
+	r := newCastRooms(t, "kitchen", "bath")
+	r.withTVs("living", "bedroom")
+	r.beamCast(r.video("film.mp4", nil, nil), "--to", "living,bedroom").Want(0, "", "")
+	both := object{"living": "playing", "bedroom": "playing"}
+	r.groupStates(both)
+	song := r.song("song.mp3")
+	r.beamCast("add", "--speakers", "kitchen,bath", song).Want(3, "", "rimokon: kitchen and bath play together until this is over. To go on, add --yes\n")
+	r.groupStates(both)
+	r.beamCast("add", "--speakers", "kitchen,bath", "--yes", song).Want(0, "", "")
+	mediaEqual(t, r.playing(object{"title": "song.mp3"})["speakers"], []any{"kitchen", "bath"})
 }
 
 // ---------- what they get to play ----------
