@@ -993,6 +993,7 @@ It needs `adb`, from Android's platform-tools ([install](install.md#what-you-nee
 What to expect:
 
 - **Positions without a length.** Android tells which app plays what and where, but not how long it is, so the remote shows the title and the position, without a seek bar.
+- **What the app takes.** While the app that plays is the one on the screen, `tv.playing.actions` in `rimokon status --json` lists which of `play`, `pause`, `stop`, `prev`, `next`, `rew` and `ff` the app says it takes. That's for scripts: the remotes always have the same keys. Without the list, the app doesn't say, or another app is on the screen.
 - **Seeking steps.** Android has no command to jump to a time, so `rimokon tv seek` presses fast-forward or rewind, checks where the app landed, and repeats, a few rounds at most. That's best effort: it gets within a few seconds of a nearby time, but an app that jumps 10 seconds a press can't cross an hour this way, so a long jump may end short; Rimokon then says where it got to (run it again, or seek in the app). An app that doesn't skip with those keys can't be sought this way, and Rimokon says so.
 - **App names.** Android only gives app names to programs on the TV, so Rimokon names the apps it knows (Netflix, Plex, ...) and makes the rest from the package (`com.hbo.hbonow` is "Hbonow"); `rimokon tv apps` lists both.
 - **Typing over adb** takes plain ASCII; other text goes through the remote's keyboard path.

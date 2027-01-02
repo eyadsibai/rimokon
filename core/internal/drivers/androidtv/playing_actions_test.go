@@ -33,3 +33,33 @@ func TestAnAppsOwnTextIsntItsState(t *testing.T) {
 		t.Errorf("the place after the buffered one: %+v", p)
 	}
 }
+
+// An app that plays says which commands it takes, as the bits of Android's PlaybackState. Only what it says outright
+// counts: not one key for play and pause (512), which is a toggle, and not a jump to a place (256), as no command of
+// ours does that.
+func TestWhatAnAppSaysThatItTakes(t *testing.T) {
+	for fields, want := range map[string]device.PlaybackActions{
+		", actions=127":                        {Play: true, Pause: true, Stop: true, Prev: true, Next: true, Rew: true, FF: true},
+		", actions=1":                          {Stop: true},
+		", actions=2":                          {Pause: true},
+		", actions=4, error=null":              {Play: true},
+		", actions=8":                          {Rew: true},
+		", actions=16":                         {Prev: true},
+		", actions=32":                         {Next: true},
+		", actions=64":                         {FF: true},
+		", actions=512":                        {},
+		", actions=256":                        {},
+		", actions=0":                          {},
+		", actions=127x":                       {},
+		", actions=-1":                         {},
+		", custom actions=127":                 {},
+		", error=null, actions=127":            {},
+		", custom actions=[a, actions=127, b]": {},
+		"":                                     {},
+	} {
+		p := playingFrom(saying("state=3, position=0, buffered position=0, speed=0.0, updated=0"+fields), nil)
+		if p == nil || p.Actions != want {
+			t.Errorf("%q: %+v, want it to take %+v", fields, p, want)
+		}
+	}
+}

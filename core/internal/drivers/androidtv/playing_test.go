@@ -25,9 +25,9 @@ func TestPlayingFromTheDumps(t *testing.T) {
 	up := dumped(t, "uptime.txt")
 	for name, want := range map[string]device.Playing{
 		"12": {App: "Youtube", Package: "com.google.android.youtube.tv", Title: "Never Gonna Give You Up", Channel: "Rick Astley",
-			State: "playing", Position: 75 * time.Second},
+			State: "playing", Position: 75 * time.Second, Actions: device.PlaybackActions{Play: true, Stop: true, Prev: true, FF: true}},
 		"13": {App: "Netflix", Package: "com.netflix.ninja", Title: "Stranger Things, Chapter One: The Vanishing", Channel: "Season 1",
-			State: "paused", Position: 1834 * time.Second},
+			State: "paused", Position: 1834 * time.Second, Actions: device.PlaybackActions{Play: true, Pause: true, Prev: true, Next: true}},
 	} {
 		got := playingFrom(up+dumped(t, "dumpsys-media_session-"+name+".txt"), map[string]string{
 			"com.netflix.ninja": "Netflix", "com.google.android.youtube.tv": "Youtube"})

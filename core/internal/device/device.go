@@ -662,6 +662,7 @@ type Playing struct {
 	App, ID, Title, Channel, State string
 	Package                        string // the app's id on the TV
 	Position, Duration             time.Duration
+	Actions                        PlaybackActions
 }
 
 const NoPlace = -time.Second
@@ -678,8 +679,8 @@ func PlayingJSON(p *Playing) any {
 		}
 		return py.Number(fmt.Sprint(int64(d / time.Second)))
 	}
-	return py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
-		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration))
+	return p.Actions.In(py.NewObject().Set("app", p.App).Set("package", p.Package).Set("id", p.ID).Set("title", p.Title).
+		Set("channel", p.Channel).Set("state", p.State).Set("position", secs(p.Position)).Set("duration", secs(p.Duration)))
 }
 
 // Clock is a time in what plays, as the remotes show it: 1:02:03, or 4:05. NoPlace is "?".

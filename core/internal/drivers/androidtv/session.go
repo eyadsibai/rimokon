@@ -198,7 +198,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		out.Answered.Volume = true
 	}
 	if st.On && s.d.adb() {
-		out.Playing = s.d.statusPlaying(ctx)
+		out.Playing = s.d.statusPlaying(ctx).InFront(st.App)
 	}
 	s.d.remember(s.host)
 	if !st.On {
