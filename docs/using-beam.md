@@ -1188,7 +1188,8 @@ What Rimokon casts pauses on any TV. What the TV's own apps play pauses where th
 | Roku | The channels that use the Roku's own player. Some say nothing, and stay as they are |
 | Chromecast | Whatever is cast to it, from a phone too |
 | Samsung | Only YouTube |
-| HDMI-CEC and other TVs with DLNA | None: they don't say whether an app plays |
+| Other TVs with DLNA | None, but what another app sends to the TV's player pauses, from a phone for example |
+| HDMI-CEC | None: the TV doesn't say whether an app plays |
 
 On an older LG and on a Samsung, Rimokon hears it from YouTube, over the internet, and the TV may show for a moment that this computer has linked to it.
 

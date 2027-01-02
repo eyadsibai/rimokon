@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	dlnasim "github.com/eyadsibai/rimokon/core/internal/sim/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/pactl"
 )
@@ -297,6 +298,54 @@ func TestCall_ItEndsDuringOne(t *testing.T) {
 	p.Wait().Want(0, "", "")
 	if told := d.state().Media; !slices.Equal(told, []string{"pause"}) {
 		t.Errorf("the TV was told %q", told)
+	}
+}
+
+// Of a TV that's only known over DLNA, a call pauses what a phone has sent to its player. Something else that the
+// phone sends there during the call is left alone at its end.
+func TestCall_ATVWithDLNA(t *testing.T) {
+	d := &callDesk{desk: newDesk(t, dlnaTV)}
+	tv, err := dlnasim.Start(dlnasim.Options{Host: contract.Loopback(t, 1900)})
+	must(t, err)
+	t.Cleanup(func() { tv.Close() })
+	tv.ReportsOnly(true) // the phone isn't there
+	d.tvs = "default = 'living'\n[tv.living]\nkind = 'dlna'\nhost = '" + tv.Host() + "'\n"
+	d.calls(callsOn)
+	d.listen()
+	d.Home = d.With("DLNA_PORT=0")
+	sends := func(video string) {
+		tv.Do("SetAVTransportURI", "<CurrentURI>http://192.0.2.60:8080/"+video+"</CurrentURI>")
+		tv.Do("Play", "")
+	}
+	told := func() []string {
+		return slices.DeleteFunc(tv.State().Actions, func(a string) bool { return strings.HasPrefix(a, "Get") })
+	}
+	waitPlayer := func(state string) {
+		t.Helper()
+		d.Until("the TV's player to be "+state, func() bool { return tv.State().State == state })
+	}
+	sends("film.mp4")
+	d.start()
+	d.Until("it to listen", func() bool { return d.sound.Asked("subscribe") > 0 })
+	d.sound.Records(onZoom)
+	waitPlayer("PAUSED_PLAYBACK")
+	d.waitLog("a call began: what played is paused")
+	d.sound.Records()
+	waitPlayer("PLAYING")
+	d.waitLog("the call is over: what was paused for it plays on")
+	if got := told(); !slices.Equal(got, []string{"SetAVTransportURI", "Play", "Pause", "Play"}) {
+		t.Errorf("its player was told %v", got)
+	}
+
+	d.sound.Records(onZoom)
+	waitPlayer("PAUSED_PLAYBACK")
+	d.Until("the log to say that it's paused again", func() bool { return strings.Count(d.logged(), "a call began: what played is paused") == 2 })
+	sends("another.mp4")
+	tv.Do("Pause", "")
+	d.sound.Records()
+	d.waitLog("what played isn't as the call left it")
+	if got := told(); len(got) != 8 || got[7] != "Pause" {
+		t.Errorf("its player was told %v", got)
 	}
 }
 
