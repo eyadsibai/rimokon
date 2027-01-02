@@ -143,6 +143,19 @@ func TestType(t *testing.T) {
 	})
 }
 
+// A text that the TV didn't take isn't typed, and what it was isn't said.
+func TestTypeRefused(t *testing.T) {
+	each(t, func(t *testing.T, version int) {
+		h := newTV(t, map[string]any{"fire_os": version, "missing": []string{"input text"}})
+		h.Run("rimokon", "type", "--enter", "private words").Want(1, "", "rimokon: the Fire TV didn't take the text\n")
+		h.keys()
+		p := h.pipe()
+		p.Write("text private\nkey UP\n")
+		h.pressed(1)
+		p.ends("rimokon pipe: text: the Fire TV didn't take the text\n")
+	})
+}
+
 func TestShot(t *testing.T) {
 	each(t, func(t *testing.T, version int) {
 		h := newTV(t, map[string]any{"fire_os": version})

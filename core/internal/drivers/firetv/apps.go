@@ -186,6 +186,17 @@ func (d *Driver) TypeText(ctx context.Context, text string, enter, _ bool) error
 // mostTyped is how much text goes in one line: a field that's slow to take each letter mustn't make the whole late.
 const mostTyped = 100
 
+// typeTV has a text that the TV didn't take be an error, as a key is. The text may be in what the TV says then.
+type typeTV struct{ shellTV }
+
+func (t typeTV) Private(ctx context.Context, line string) (out, errs string, err error) {
+	r, err := t.s.do(ctx, line, t.wait)
+	if err == nil && r.Code != 0 {
+		err = device.Errorf(device.ErrRefused, "the Fire TV didn't take the text")
+	}
+	return "", "", err
+}
+
 // typed types text: all of it, or nothing of what can't be typed.
 func (s *session) typed(ctx context.Context, text string) error {
 	if text != "" && !androidshell.Typeable(text) {
@@ -193,7 +204,7 @@ func (s *session) typed(ctx context.Context, text string) error {
 	}
 	for text != "" {
 		n := min(mostTyped, len(text))
-		if err := androidshell.Type(ctx, s.tv(), text[:n]); err != nil {
+		if err := androidshell.Type(ctx, typeTV{s.tv()}, text[:n]); err != nil {
 			return err
 		}
 		text = text[n:]
