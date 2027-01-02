@@ -341,7 +341,7 @@ func TestKeyNeverComesLate(t *testing.T) {
 				time.Sleep(300 * time.Millisecond)
 			}
 			before := tv.keys()
-			must(t, tv.gate.Deafen())
+			must(t, tv.gate.Cut())
 			gone, times := time.Now(), 3
 			if c.soon && c.kind == "samsung" {
 				times = 1 // it takes a key in 200 ms, so it would be asked before the third
@@ -404,7 +404,7 @@ func TestACommandsKeyIsLostForGood(t *testing.T) {
 				}
 				until(t, "a first key", func() bool { return press(does["key"]) == nil })
 				before := tv.did()
-				must(t, tv.gate.Deafen())
+				must(t, tv.gate.Cut())
 				back := time.AfterFunc(3*time.Second, func() { tv.gate.Hear() })
 				defer back.Stop()
 				if err := press(do); err == nil {
@@ -435,7 +435,7 @@ func TestLostLineIsAnsweredSo(t *testing.T) {
 				r := start(t, tv, "pipe")
 				r.ready(t, tv, "key HOME\n")
 				time.Sleep(300 * time.Millisecond) // it's acknowledged
-				must(t, tv.gate.Deafen())
+				must(t, tv.gate.Cut())
 				if line[0] == 't' {
 					r.enter("@1:0 " + line)
 					time.Sleep(2 * time.Second)
@@ -445,7 +445,7 @@ func TestLostLineIsAnsweredSo(t *testing.T) {
 					must(t, tv.gate.Hear())
 					until(t, "the answer", func() bool { return r.out.has(`{"id": 1, "sent": true}`) })
 					time.Sleep(300 * time.Millisecond) // Rimokon's own pipe has asked whether the TV is on
-					must(t, tv.gate.Deafen())
+					must(t, tv.gate.Cut())
 				}
 				r.enter("@2:0 " + line)
 				until(t, "the answer", func() bool { return r.out.has(`{"id": 2, "sent": false}`) })
@@ -475,7 +475,7 @@ func TestTextIsntLostSilently(t *testing.T) {
 			} else {
 				until(t, "the typing mode", func() bool { return r.out.has("typing on the TV") })
 			}
-			must(t, tv.gate.Deafen())
+			must(t, tv.gate.Cut())
 			r.enter(c.text)
 			time.Sleep(3 * time.Second)
 			must(t, tv.gate.Hear())
@@ -483,7 +483,7 @@ func TestTextIsntLostSilently(t *testing.T) {
 			if got := tv.text(); !strings.HasSuffix(got, "abc") {
 				t.Errorf("the TV got %q", got)
 			}
-			must(t, tv.gate.Deafen())
+			must(t, tv.gate.Cut())
 			r.enter(c.text)
 			if err := r.end(t); err == nil || !strings.HasSuffix(err.Error(), "; what you typed last wasn't sent") {
 				t.Errorf("ended with %v", err)
