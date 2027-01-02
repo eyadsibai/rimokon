@@ -44,7 +44,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  BEAM_NO_DISCOVERY: "1"
+  RIMOKON_NO_DISCOVERY: "1"
 
 jobs:
   checkout:
@@ -72,15 +72,15 @@ jobs:
         run: brew install bash
       - name: Actual Bash
         run: bash --version
-      - name: Build release-style Beam
+      - name: Build release-style Rimokon
         working-directory: core
-        run: CGO_ENABLED=0 go build -trimpath -o ../.local/bin/beam ./cmd/rimokon
+        run: CGO_ENABLED=0 go build -trimpath -o ../.local/bin/rimokon ./cmd/rimokon
       - name: Native checkout installer Go round trips
         shell: bash
         working-directory: core
         env:
           RIMOKON_INSTALLER_HOSTED: "1"
-          RIMOKON_INSTALLER_TEST_BEAM: ${{ github.workspace }}/.local/bin/beam
+          RIMOKON_INSTALLER_TEST_BEAM: ${{ github.workspace }}/.local/bin/rimokon
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/installer-go.log"
@@ -174,7 +174,7 @@ jobs:
         working-directory: core
         env:
           RIMOKON_INSTALLER_HOSTED: "1"
-          RIMOKON_INSTALLER_TEST_BEAM: ${{ github.workspace }}/result/lib/beam-tv/bin/beam
+          RIMOKON_INSTALLER_TEST_BEAM: ${{ github.workspace }}/result/lib/rimokon/bin/rimokon
         run: |
           set -o pipefail
           log="$RUNNER_TEMP/installer-go.log"

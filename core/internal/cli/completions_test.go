@@ -21,12 +21,9 @@ import (
 func TestCompletionsHaveTheCommands(t *testing.T) {
 	lists := completionLists()
 	for _, f := range []struct{ file, commands string }{
-		{".local/share/bash-completion/completions/beam", bashCommands(lists)},
-		{".local/share/zsh/site-functions/_beam", zshCommands(lists)},
-		{".config/fish/completions/beam.fish", fishCommands(lists)},
-		{".config/fish/completions/cast.fish", fishLines("cast", "__fish_use_subcommand", lists["cast"])},
-		{".config/fish/completions/dlna.fish", fishLines("dlna", "__fish_use_subcommand", lists["dlna"])},
-		{".config/fish/completions/tv-screen.fish", fishLines("tv-screen", "$start", lists["tv-screen"])},
+		{".local/share/bash-completion/completions/rimokon", bashCommands(lists)},
+		{".local/share/zsh/site-functions/_rimokon", zshCommands(lists)},
+		{".config/fish/completions/rimokon.fish", fishCommands(lists)},
 	} {
 		path := "../../../" + f.file
 		b, err := os.ReadFile(path)
@@ -61,22 +58,22 @@ const (
 func completionLists() map[string][]commandlist.Command {
 	lists := map[string][]commandlist.Command{}
 	for name, help := range map[string]string{
-		"beam": helpCatalog, "library": libraryHelp,
+		"rimokon": helpCatalog, "library": libraryHelp,
 		"lgtv": tvHelpText, "samsungtv": samsungHelp, "androidtv": androidtvHelp, "rokutv": rokuHelp, "cectv": cecHelp,
-		"beam_dlna": dlnaHelp, "beam_chromecast": chromecastHelp,
-		"cast": helpFile("caster/usage.txt"), "tv-screen": helpFile("screen/help.txt"), "dlna": helpFile("dlna/usage.txt"),
+		"tv_dlna": dlnaHelp, "tv_chromecast": chromecastHelp,
+		"cast": helpFile("caster/usage.txt"), "screen": helpFile("screen/help.txt"),
 	} {
 		lists[name] = commandlist.Commands(help)
 	}
-	// rimokon cast leaves out what's for the windows: they ask the cast program itself.
-	lists["beam_cast"] = slices.DeleteFunc(slices.Clone(lists["cast"]), func(c commandlist.Command) bool {
+	// What's only for the windows is left out
+	lists["cast"] = slices.DeleteFunc(lists["cast"], func(c commandlist.Command) bool {
 		return slices.Contains([]string{"watch", "videos", "thumbs"}, c.Name)
 	})
 	return lists
 }
 
-var completionOrder = []string{"beam", "library", "beam_cast", "cast", "tv-screen", "dlna",
-	"lgtv", "samsungtv", "androidtv", "rokutv", "cectv", "beam_dlna", "beam_chromecast"}
+var completionOrder = []string{"rimokon", "library", "cast", "screen",
+	"lgtv", "samsungtv", "androidtv", "rokutv", "cectv", "tv_dlna", "tv_chromecast"}
 
 func bareNames(commands []commandlist.Command) string {
 	var out []string
@@ -89,12 +86,9 @@ func bareNames(commands []commandlist.Command) string {
 func bashCommands(lists map[string][]commandlist.Command) string {
 	var out strings.Builder
 	for _, list := range completionOrder {
-		name := "_beam_" + strings.ReplaceAll(list, "-", "_") + "_cmds"
-		switch list {
-		case "beam":
-			name = "_beam_cmds"
-		case "tv-screen":
-			name = "_beam_screen_cmds"
+		name := "_rimokon_" + list + "_cmds"
+		if list == "rimokon" {
+			name = "_rimokon_cmds"
 		}
 		line := name + `="`
 		for i, word := range strings.Fields(bareNames(lists[list])) {
@@ -115,7 +109,7 @@ func bashCommands(lists map[string][]commandlist.Command) string {
 
 func zshCommands(lists map[string][]commandlist.Command) string {
 	var out strings.Builder
-	out.WriteString("_beam_commands() { # sets cmds, the caller's, to list $1\n  case $1 in\n")
+	out.WriteString("_rimokon_commands() { # sets cmds, the caller's, to list $1\n  case $1 in\n")
 	for _, list := range completionOrder {
 		fmt.Fprintf(&out, "    %s) cmds=(\n", list)
 		for _, c := range lists[list] {
@@ -134,17 +128,18 @@ func zshCommands(lists map[string][]commandlist.Command) string {
 
 func fishCommands(lists map[string][]commandlist.Command) string {
 	var out strings.Builder
-	out.WriteString(fishLines("beam", "__beam_needs_command", lists["beam"]))
-	out.WriteString(fishLines("beam", "'__beam_at library 0'", lists["library"]))
+	out.WriteString(fishLines("rimokon", "__rimokon_needs_command", lists["rimokon"]))
+	out.WriteString(fishLines("rimokon", "'__rimokon_at library 0'", lists["library"]))
+	out.WriteString(fishLines("__rimokon_screen", `'test -z "$(__rimokon_screen_sub)"'`, lists["screen"]))
 	for _, tv := range []struct{ command, list string }{
-		{"__beam_lg", "lgtv"}, {"__beam_samsung", "samsungtv"}, {"__beam_androidtv", "androidtv"}, {"__beam_cec", "cectv"},
+		{"__rimokon_lg", "lgtv"}, {"__rimokon_samsung", "samsungtv"}, {"__rimokon_androidtv", "androidtv"}, {"__rimokon_cec", "cectv"},
 	} {
 		out.WriteString(fishLines(tv.command, "__fish_use_subcommand", lists[tv.list]))
 	}
 	// These are offered by name alone.
-	fmt.Fprintf(&out, "complete -c __beam_roku -n __fish_use_subcommand -a '%s'\n", bareNames(lists["rokutv"]))
-	for _, list := range []string{"beam_cast", "beam_dlna", "beam_chromecast"} {
-		fmt.Fprintf(&out, "set -g __%s_cmds %s\n", list, bareNames(lists[list]))
+	fmt.Fprintf(&out, "complete -c __rimokon_roku -n __fish_use_subcommand -a '%s'\n", bareNames(lists["rokutv"]))
+	for _, list := range []string{"cast", "tv_dlna", "tv_chromecast"} {
+		fmt.Fprintf(&out, "set -g __rimokon_%s_cmds %s\n", list, bareNames(lists[list]))
 	}
 	return out.String()
 }

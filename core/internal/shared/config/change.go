@@ -51,9 +51,6 @@ func (e Unsafe) ForLog() string {
 // beginChange captures and validates both source files, even when a command changes only
 // one. The caller holds the settings lock.
 func beginChange() (*change, error) {
-	if err := requireTOML(); err != nil {
-		return nil, err
-	}
 	c := &change{sources: map[string]*changed{}}
 	for _, path := range settingsFiles() {
 		if _, err := c.file(path); err != nil {
@@ -191,7 +188,7 @@ func (f *changed) set(key, value string) {
 		at = len(f.lines)
 		f.lines = append(f.lines, line{})
 	}
-	f.lines[at].text = key + "=" + py.ShellQuote(value)
+	f.lines[at].text = inFile(key) + "=" + py.ShellQuote(value)
 	f.keep(key, at)
 	f.dirty = true
 }

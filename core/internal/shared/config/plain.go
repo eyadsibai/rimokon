@@ -2,6 +2,7 @@ package config
 
 import (
 	"bytes"
+	"cmp"
 	"errors"
 	"fmt"
 	"os"
@@ -9,16 +10,17 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // The settings are plain values (strict.go): every line blank, a comment, or one plain
 // assignment (plainLine) whose value uses no variable. No settings file is executed.
 
-// plainName is a setting's name: BEAM_TV_living, DLNA_PORT, and the proxies that curl and
+// plainName is a setting's name: RIMOKON_TV_living, DEBUG, and the proxies that curl and
 // Python read in small letters (http_proxy, https_proxy, ftp_proxy, all_proxy, no_proxy; in
 // capitals, HTTPS_PROXY, they're the line before). The bash beam's own variables with small
 // letters (want_tv) aren't ones.
-var plainName = lazy.Pattern(`^(?:BEAM_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]*|(?:https?|ftp|all|no)_proxy)$`)
+var plainName = lazy.Pattern(`^(?:RIMOKON_[A-Za-z0-9_]+|[A-Z][A-Z0-9_]*|(?:https?|ftp|all|no)_proxy)$`)
 
 // aProxy is a proxy's name in any case: one neither in small letters nor in capitals
 // (Https_Proxy) is one that curl, Python and Go never read.
@@ -119,6 +121,10 @@ func Describe(err error) string {
 	return err.Error()
 }
 
+// inFile is what a setting is called in the learned file, as in the environment. (Until the last of the renaming
+// the code has the names of before.)
+func inFile(key string) string { return cmp.Or(naming.NewVariable(key), key) }
+
 // ParseSettings reads KEY=value lines as the shell reads them (quotes, export, $VAR),
 // skipping comments and lines that don't parse.
 func ParseSettings(text string) *Dict {
@@ -132,7 +138,7 @@ func ParseSettings(text string) *Dict {
 		if err != nil {
 			continue
 		}
-		out.Set(key, strings.Join(words, " "))
+		out.Set(naming.Variable(key), strings.Join(words, " "))
 	}
 	return out
 }
@@ -287,4 +293,31 @@ func identLen(s string) int {
 		i++
 	}
 	return i
+}
+
+// settingName is a line of the learned file that sets something, or would if it weren't a comment.
+var settingName = lazy.Pattern(`(?m)^([ \t]*(?:#[ \t]*)?(?:export[ \t]+)?)([A-Za-z_][A-Za-z0-9_]*)=`)
+
+// withNewNames is the learned file's text with the settings by their new names.
+func withNewNames(text string) string {
+	return settingName.ReplaceAllStringFunc(text, func(line string) string {
+		m := settingName.FindStringSubmatch(line)
+		return m[1] + inFile(m[2]) + "="
+	})
+}
+
+// oldNamesLearned says whether the learned file is one of before v0.14.0, when its names were BEAM_X.
+func oldNamesLearned() bool {
+	text, _, err := readText(LearnedFile())
+	return err == nil && withNewNames(text) != text
+}
+
+// renameLearned gives the settings in the learned file their new names. The caller holds the settings lock.
+func renameLearned() error {
+	path := resolve(LearnedFile())
+	text, mode, err := readText(path)
+	if err != nil {
+		return err
+	}
+	return put(path, withNewNames(text), mode)
 }

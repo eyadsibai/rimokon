@@ -23,7 +23,6 @@ const elsewhere = [
   "RIMOKON_SONOS",
   "RIMOKON_SCENE_TV",
   "RIMOKON_SCENES",
-  "RIMOKON_SELF",
 ];
 
 async function fakeClient(t, answers) {

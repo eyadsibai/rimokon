@@ -180,9 +180,9 @@ func (n *Network) run(h *Home, devices []Device, more time.Duration, argv []stri
 	path := argv[0]
 	switch {
 	case path == "beam":
-		path = h.Path("install/bin/beam")
+		path = h.asBeam()
 	case !filepath.IsAbs(path):
-		path = h.Path("bin", path)
+		path = h.program(path)
 	}
 	what := strings.Join(argv, " ")
 	if name := h.t.Name(); name != n.owner && !strings.HasPrefix(name, n.owner+"/") {

@@ -13,7 +13,6 @@ func TestRemoteSetupAndControl(t *testing.T) {
 	h := newHome(t)
 	const here = lgIP
 	h.write("")
-	h.Stub("tv-screen", "exit 1")
 	home := h.With("BEAM_NO_DISCOVERY=")
 	run := func(args ...string) *contract.LabResult {
 		return h.lab.Beam(home, []contract.Device{tv("lg", here)}, args...)

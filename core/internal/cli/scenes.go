@@ -18,7 +18,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
-// Scenes: ~/.config/beam/scenes/<name>, a beam command a line, run by beam <name>, and listed by
+// Scenes: ~/.config/rimokon/scenes/<name>, a beam command a line, run by beam <name>, and listed by
 // beam scenes, as the bash beam's (run_scene, scene_words, list_setup scenes), but for #260: a
 // # in quotes is part of the word, and a mistake in any line stops the scene before its first.
 

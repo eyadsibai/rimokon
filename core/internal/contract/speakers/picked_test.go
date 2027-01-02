@@ -49,9 +49,9 @@ func TestSonosPicked_FromTheEnvironment(t *testing.T) {
 
 func TestSonosPicked_FromTheConfig(t *testing.T) {
 	h := newLinked(t, "")
-	h.configured("", h.speakerLines(), "[environment]\nBEAM_SPEAKER = 'arc'\n")
+	h.configured("", h.speakerLines(), "[environment]\nRIMOKON_SPEAKER = 'arc'\n")
 	h.ok("25\n", "vol")
-	h.configured("", h.speakerLines(), "[environment]\nBEAM_SONOS = 'arc'\n")
+	h.configured("", h.speakerLines(), "[environment]\nRIMOKON_SONOS = 'arc'\n")
 	h.ok("", "mute")
 	want(t, "muted", h.sonos.State().Muted, true)
 }

@@ -9,9 +9,7 @@ name: Plugin mirror
 # for a command it doesn't have yet. Run workflow on main with the release tag
 # to recover a mirror failure; the same published-asset checks apply.
 #
-# RIMOKON_PLUGIN_DEPLOY_KEY is the new mirror’s own deploy key. The v0.13.0
-# release also sends the last compatibility notice to omarchy-beam-plugin with
-# its separate existing PLUGIN_MIRROR_DEPLOY_KEY. The owner archives that repo.
+# RIMOKON_PLUGIN_DEPLOY_KEY is the new mirror’s own deploy key.
 
 on:
   workflow_run:
@@ -183,11 +181,6 @@ jobs:
           omarchy plugin add https://github.com/eyadsibai/omarchy-rimokon-plugin --enable
           ```
 
-          Upgrading the old widget? After updating Rimokon, run `rimokon --widget-migrate`
-          instead. It installs the new widget and keeps the old widget’s bar position and
-          settings. If both widgets have custom settings or positions, disable the one
-          you do not want before migrating. Old `omarchy-shell eyad.beam` shortcuts still work.
-
           See the [v0.12 design preview](https://github.com/eyadsibai/rimokon/blob/main/docs/design/remote-controls.md)
           for the planned panel, Remote and Cast. The usage below describes the current plugin.
 
@@ -235,35 +228,6 @@ jobs:
 
           printf 'path=%s\n' "$stage" >>"$GITHUB_OUTPUT"
 
-      - name: Stage final legacy plugin
-        id: legacy
-        if: env.MIRROR_ENABLED == 'true' && steps.verify.outputs.tag == 'v0.13.0'
-        shell: bash
-        run: |
-          set -euo pipefail
-          for dir in .github .github/legacy-plugin assets; do
-            [[ -d "$dir" && ! -L "$dir" ]]
-          done
-          for file in .github/legacy-plugin/widget.patch .github/legacy-plugin/README.md LICENSE assets/omarchy-panel.png; do
-            [[ -f "$file" && ! -L "$file" ]]
-          done
-          tracked=$(git ls-files --stage -- .github/legacy-plugin LICENSE assets/omarchy-panel.png)
-          if [[ "$tracked" =~ (^|$'\n')(120000|160000)[[:space:]] ]]; then exit 1; fi
-          legacy=274a6148acb23a438e5f3fb7bb74d569dadfdbaa
-          plugin=.config/omarchy/plugins/eyad.beam
-          tracked=$(git ls-tree -r "$legacy" -- "$plugin")
-          [[ -n "$tracked" && ! "$tracked" =~ (^|$'\n')(120000|160000)[[:space:]] ]]
-          stage=$(mktemp -d "$RUNNER_TEMP/beam-legacy-mirror.XXXXXX")
-          git archive "$legacy:$plugin" | tar -xf - -C "$stage"
-          [[ -z "$(find "$stage" ! -type f ! -type d -print -quit)" ]]
-          patch="$PWD/.github/legacy-plugin/widget.patch"
-          (cd "$stage" && git apply --no-index "$patch")
-          jq -es 'length == 1 and .[0].id == "eyad.beam"' "$stage/manifest.json" >/dev/null
-          cp .github/legacy-plugin/README.md "$stage/README.md"
-          cp LICENSE "$stage/"
-          cp assets/omarchy-panel.png "$stage/preview.png"
-          printf 'path=%s\n' "$stage" >>"$GITHUB_OUTPUT"
-
       - name: Recheck release before deployment
         if: env.MIRROR_ENABLED == 'true'
         env:
@@ -304,43 +268,4 @@ jobs:
           if git diff --cached --quiet; then echo "mirror is up to date"; exit 0; fi
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Sync eyad.rimokon from eyadsibai/rimokon ${TAG} (${VERIFIED_SHA::7})"
-          git push origin HEAD:main
-
-      - name: Recheck final legacy release
-        if: env.MIRROR_ENABLED == 'true' && steps.verify.outputs.tag == 'v0.13.0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.verify.outputs.tag }}
-          VERIFIED_SHA: ${{ steps.verify.outputs.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$VERIFIED_SHA"
-          refs=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}")
-          peeled=$(awk -v ref="refs/tags/$TAG^{}" '$2 == ref {print $1}' <<<"$refs")
-          direct=$(awk -v ref="refs/tags/$TAG" '$2 == ref {print $1}' <<<"$refs")
-          test "${peeled:-$direct}" = "$VERIFIED_SHA"
-          release=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")
-          jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false' <<<"$release" >/dev/null
-
-      - name: Push final legacy widget
-        if: env.MIRROR_ENABLED == 'true' && steps.verify.outputs.tag == 'v0.13.0'
-        env:
-          DEPLOY_KEY: ${{ secrets.PLUGIN_MIRROR_DEPLOY_KEY }}
-          STAGED: ${{ steps.legacy.outputs.path }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -n "$DEPLOY_KEY"
-          printf '%s\n' "$DEPLOY_KEY" > ~/.ssh/legacy-mirror && chmod 600 ~/.ssh/legacy-mirror
-          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/legacy-mirror -o IdentitiesOnly=yes -o UserKnownHostsFile=$HOME/.ssh/known_hosts -o StrictHostKeyChecking=yes"
-          legacy_mirror=$(mktemp -d "$RUNNER_TEMP/beam-old-mirror.XXXXXX")
-          git clone git@github.com:eyadsibai/omarchy-beam-plugin.git "$legacy_mirror"
-          find "$legacy_mirror" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
-          cp -r "$STAGED"/. "$legacy_mirror/"
-          cd "$legacy_mirror"
-          git add -A
-          if git diff --cached --quiet; then echo "legacy mirror already has the final notice"; exit 0; fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "Final Beam widget notice for Rimokon v0.13.0"
           git push origin HEAD:main

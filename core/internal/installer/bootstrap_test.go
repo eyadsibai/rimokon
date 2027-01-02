@@ -90,12 +90,12 @@ func TestBootstrapOptionsWithoutCompiler(t *testing.T) {
 
 func TestBootstrapChoosesOnlyTheGeneratedNativeCapability(t *testing.T) {
 	f := newFixture(t)
-	beam, marker := f.srcPath(beamRel), f.srcPath(expectedCapability)
-	writeFile(t, beam, "dummy binary\n", 0o755)
+	program, marker := f.srcPath(programRel), f.srcPath(expectedCapability)
+	writeFile(t, program, "dummy binary\n", 0o755)
 	if err := os.MkdirAll(filepath.Dir(marker), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Link(beam, marker); err != nil {
+	if err := os.Link(program, marker); err != nil {
 		t.Fatal(err)
 	}
 	tools := filepath.Join(filepath.Dir(f.src), "tools")
@@ -111,7 +111,7 @@ func TestBootstrapChoosesOnlyTheGeneratedNativeCapability(t *testing.T) {
 	script := bootstrapFunction(t, source, "secure_installer_dir") + bootstrapFunction(t, source, "native_installer") + bootstrapFunction(t, source, "installer_route") + "\ninstaller_route"
 	check := func(mode, want string) {
 		t.Helper()
-		env := []string{"PATH=" + tools, "BEAM=" + beam, "INSTALLER=" + marker, "installer_dir=" + filepath.Dir(marker), "mode=" + mode}
+		env := []string{"PATH=" + tools, "program=" + program, "installer=" + marker, "installer_dir=" + filepath.Dir(marker), "mode=" + mode}
 		code, out, diagnostic := bootstrapCall(t, script, env, nil)
 		if code != 0 || out != want+"\n" || diagnostic != "" {
 			t.Errorf("route %s: %d, %q, %q, want %q", mode, code, out, diagnostic, want)
@@ -138,7 +138,7 @@ func TestBootstrapChoosesOnlyTheGeneratedNativeCapability(t *testing.T) {
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
 	}
-	symlink(t, beam, marker)
+	symlink(t, program, marker)
 	check("uninstall", "missing-go")
 	if err := os.Remove(marker); err != nil {
 		t.Fatal(err)
@@ -150,7 +150,7 @@ func TestBootstrapChoosesOnlyTheGeneratedNativeCapability(t *testing.T) {
 	if err := os.Mkdir(foreign, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Link(beam, filepath.Join(foreign, "beam")); err != nil {
+	if err := os.Link(program, filepath.Join(foreign, "rimokon")); err != nil {
 		t.Fatal(err)
 	}
 	symlink(t, foreign, filepath.Dir(marker))
@@ -170,43 +170,43 @@ func TestBootstrapCompilerFailureAndAtomicOldBinary(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writeFile(t, filepath.Join(tools, "go"), "#!"+sh+"\n"+`[ "$1" = build ] && [ "$2" = -trimpath ] && [ "$3" = -o ] && [ "$4" = "$bootstrap/beam" ] && [ "$5" = ./cmd/rimokon ] && [ "$PWD" = "$src/core" ] || exit 64
+	writeFile(t, filepath.Join(tools, "go"), "#!"+sh+"\n"+`[ "$1" = build ] && [ "$2" = -trimpath ] && [ "$3" = -o ] && [ "$4" = "$bootstrap/rimokon" ] && [ "$5" = ./cmd/rimokon ] && [ "$PWD" = "$src/core" ] || exit 64
 printf 'dummy bootstrap\n' > "$4"
 if [ "$FAIL_BUILD" = 1 ]; then printf 'dummy compiler failure\n' >&2; exit 7; fi
 `, 0o755)
 	bootstrapFixtureTools(t, filepath.Dir(f.src), "mktemp", "mkfifo", "sleep")
 	source := bootstrapSource(t)
 	script := bootstrapFunction(t, source, "build_failed") + bootstrapFunction(t, source, "run_child") + bootstrapFunction(t, source, "build_installer") + "\nbuild_installer"
-	beam := f.srcPath(beamRel)
-	writeFile(t, beam, "old rimokon\n", 0o755)
+	program := f.srcPath(programRel)
+	writeFile(t, program, "old rimokon\n", 0o755)
 	for _, fail := range []bool{false, true} {
 		flag := "0"
 		if fail {
 			flag = "1"
 		}
-		env := []string{"PATH=" + tools, "src=" + f.src, "BEAM=" + beam, "bootstrap=" + bootstrap, "mode=install", "FAIL_BUILD=" + flag}
+		env := []string{"PATH=" + tools, "src=" + f.src, "program=" + program, "bootstrap=" + bootstrap, "mode=install", "FAIL_BUILD=" + flag}
 		code, out, diagnostic := bootstrapCall(t, script, env, nil)
 		if !fail {
 			if code != 0 || out+diagnostic != "" {
 				t.Errorf("bootstrap build: %d, %q, %q", code, out, diagnostic)
 			}
-			wantFile(t, filepath.Join(bootstrap, "beam"), "dummy bootstrap\n")
+			wantFile(t, filepath.Join(bootstrap, "rimokon"), "dummy bootstrap\n")
 		} else {
 			want := "dummy compiler failure\ninstall.sh: couldn't build Rimokon (go's errors are above), so this update wasn't applied: the binary and the install from before stay; Rimokon needs Go 1.24 or newer\n"
 			if code != 1 || out != "" || diagnostic != want {
 				t.Errorf("failed bootstrap: %d, %q, %q", code, out, diagnostic)
 			}
 		}
-		wantFile(t, beam, "old rimokon\n")
+		wantFile(t, program, "old rimokon\n")
 	}
-	if err := os.Remove(beam); err != nil {
+	if err := os.Remove(program); err != nil {
 		t.Fatal(err)
 	}
-	code, _, diagnostic := bootstrapCall(t, script, []string{"PATH=" + tools, "src=" + f.src, "BEAM=" + beam, "bootstrap=" + bootstrap, "mode=build", "FAIL_BUILD=1"}, nil)
+	code, _, diagnostic := bootstrapCall(t, script, []string{"PATH=" + tools, "src=" + f.src, "program=" + program, "bootstrap=" + bootstrap, "mode=build", "FAIL_BUILD=1"}, nil)
 	if want := "dummy compiler failure\ninstall.sh: couldn't build Rimokon (go's errors are above), so nothing was installed; Rimokon needs Go 1.24 or newer\n"; code != 1 || diagnostic != want {
 		t.Errorf("failed first bootstrap: %d, %q", code, diagnostic)
 	}
-	wantAbsent(t, beam)
+	wantAbsent(t, program)
 }
 
 func TestBootstrapMissingCompilerDiagnosticsAndDispatch(t *testing.T) {
@@ -227,8 +227,8 @@ func TestBootstrapMissingCompilerDiagnosticsAndDispatch(t *testing.T) {
 	}
 	for _, want := range []string{
 		`parse_options "$@"`, `case "$(installer_route)" in`,
-		fmt.Sprintf(`exec "$INSTALLER" %s "$src" "$invocation_dir" "$@"`, InstallFlag),
-		fmt.Sprintf(`"$bootstrap/beam" %s "$src" "$invocation_dir" "$@"`, InstallBuiltFlag),
+		fmt.Sprintf(`exec "$installer" %s "$src" "$invocation_dir" "$@"`, InstallFlag),
+		fmt.Sprintf(`"$bootstrap/rimokon" %s "$src" "$invocation_dir" "$@"`, InstallBuiltFlag),
 		`trap 'rm -rf -- "$bootstrap"' EXIT`,
 	} {
 		if !strings.Contains(source, want) {

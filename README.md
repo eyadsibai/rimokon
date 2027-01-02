@@ -49,7 +49,7 @@ With it you can:
 - **Use it your way:** from the terminal, from a window on your desktop, from [your phone's browser](docs/using-beam.md#from-your-phone) with controls that follow what's on screen, or by [asking an AI agent](docs/using-beam.md#from-an-ai-agent).
 - **Make a TV your second screen**, [without a cable](docs/wireless-screen.md) (on some Linux desktops).
 
-Did you have Beam? Rimokon is the same program with a new name. [How to update](docs/install.md#coming-from-beam).
+Coming from version 0.13 or older, or from Beam, as Rimokon was called before? [How to update](docs/install.md#coming-from-013-or-older).
 
 **Try it without a TV.** Run [`rimokon demo`](docs/using-beam.md#try-it-without-a-tv) for a simulated TV, a speaker and a browser remote. It stays on this computer and leaves your settings alone.
 
@@ -78,7 +78,7 @@ Run `rimokon setup` again for each other TV. It saves the speakers it finds by i
 - **Looking for a command?** `rimokon --help` is a short guide. `rimokon help cast` explains one command, as `--help` after any command does, `rimokon help all` lists every one, and `rimokon help config` is about the settings.
 - **Only speakers, no TV?** That works too: `rimokon -s <speaker> vol 20`. Without a name, volume and mute go to the first speaker you set up. The Omarchy panel, the Linux remote and the Mac app then show the speaker's controls, with a button or a list to pick another.
 - **Sound modes.** `rimokon sound-mode --list` marks the current mode. Use `rimokon -s NAME sound-mode MODE` to set one on a speaker. [Which speakers work](docs/using-beam.md#sound-modes).
-- **Coming from v0.10 or older?** [Convert your settings once](docs/configuration.md#upgrading-to-v0110) with `rimokon settings migrate`. A later release will remove this converter.
+- **Coming from v0.10 or older?** Its settings file isn't read any more. [What to do](docs/configuration.md#coming-from-v010-or-older).
 
 Two commands show what would happen, without contacting any TV or speaker. Both take `--json` for other programs. This one says which device a command would reach:
 
@@ -294,9 +294,9 @@ brew install --cask eyadsibai/tap/rimokon
 rimokon setup
 ```
 
-That brings the menu-bar app and the commands. For the commands alone, the first line is `brew install eyadsibai/tap/rimokon`.
+That brings the menu-bar app and the `rimokon` command. For the command alone, the first line is `brew install eyadsibai/tap/rimokon`.
 
-Homebrew brings the packages Rimokon needs, and `brew upgrade` keeps both current. If it ever skips Rimokon, run `brew trust eyadsibai/tap` once: Homebrew leaves out packages from taps you haven't trusted. To remove the commands: `brew uninstall --formula rimokon`. More about [the menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app).
+Homebrew brings the packages Rimokon needs, and `brew upgrade` keeps both current. If it ever skips Rimokon, run `brew trust eyadsibai/tap` once: Homebrew leaves out packages from taps you haven't trusted. To remove the command: `brew uninstall --formula rimokon`. More about [the menu-bar app](docs/omarchy-and-mac.md#on-a-mac-the-menu-bar-app).
 
 ### On Arch / Omarchy, from the AUR
 
@@ -314,7 +314,7 @@ There are two packages; pick one:
 - [`rimokon-bin`](https://aur.archlinux.org/packages/rimokon-bin): the latest release, prebuilt. Nothing is compiled on your machine, so it installs in seconds.
 - [`rimokon`](https://aur.archlinux.org/packages/rimokon): the latest release, built from its source (needs Go to build).
 
-Each installs the commands system-wide, a copy of the bar plugin and example settings under `/usr/share/rimokon`, and the systemd user units; the install message lists the optional steps (the Omarchy menu entries, media keys, LG Developer Mode). `yay -Syu` keeps it current.
+Each installs the command system-wide, a copy of the bar plugin and example settings under `/usr/share/rimokon`, and the systemd user units; the install message lists the optional steps (the Omarchy menu entries, media keys, LG Developer Mode). `yay -Syu` keeps it current.
 
 ### With Nix
 
@@ -325,7 +325,7 @@ rimokon setup
 
 To try it without installing: `nix run github:eyadsibai/rimokon -- setup`. In your own flake, `overlays.default` adds `pkgs.rimokon`.
 
-The flake (x86_64 and aarch64, Linux and macOS) brings the Go executable, ffmpeg (the headless build), and tab completion for bash, zsh and fish. Examples and the agent skill are under `share/rimokon`. On Linux it also has the systemd user units under `share/systemd/user` and a copy of the bar plugin under `share/rimokon/omarchy-plugin`. The optional extras (yt-dlp for web extraction and listed YouTube search, avahi, Sunshine for `tv-screen`, libcec for HDMI-CEC, [and the rest](docs/install.md#what-each-program-is-for)) aren't included: install them alongside if you want them.
+The flake (x86_64 and aarch64, Linux and macOS) brings the Go executable, ffmpeg (the headless build), and tab completion for bash, zsh and fish. Examples and the agent skill are under `share/rimokon`. On Linux it also has the systemd user units under `share/systemd/user` and a copy of the bar plugin under `share/rimokon/omarchy-plugin`. The optional extras (yt-dlp for web extraction and listed YouTube search, avahi, Sunshine for `rimokon screen`, libcec for HDMI-CEC, [and the rest](docs/install.md#what-each-program-is-for)) aren't included: install them alongside if you want them.
 
 ### On Ubuntu, Debian or Fedora
 
@@ -343,7 +343,7 @@ git clone https://github.com/eyadsibai/rimokon.git ~/dev/rimokon
 rimokon setup
 ```
 
-`install.sh` links the commands into `~/.local/bin` and copies the bar plugin into `~/.config/omarchy/plugins/eyad.rimokon` (Omarchy won't validate or update a plugin made of links). Make sure `~/.local/bin` is on your `PATH`. On Omarchy it also adds a **TV** submenu to the Omarchy menu.
+`install.sh` links the command into `~/.local/bin` and copies the bar plugin into `~/.config/omarchy/plugins/eyad.rimokon` (Omarchy won't validate or update a plugin made of links). Make sure `~/.local/bin` is on your `PATH`. On Omarchy it also adds a **TV** submenu to the Omarchy menu.
 
 `install.sh` needs [Go](https://go.dev/dl/) 1.24 or newer: it builds the single Go executable `rimokon`, including all TV and speaker drivers and the caster. Without Go it stops and installs nothing.
 

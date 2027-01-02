@@ -21,7 +21,6 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
-	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -141,7 +140,14 @@ func New() *Doctor {
 // Run makes every check.
 func (d *Doctor) Run(ctx context.Context) *Report {
 	r := &Report{}
-	r.add("beam", OK, "version", version.Current(), "")
+	r.add("rimokon", OK, "version", version.Current(), "")
+	if left := config.LeftBehind(); left != nil { // the rest is about a setup, and there's none to read
+		if left.Setup {
+			r.add("config", Fail, "old settings", left.What, left.Do)
+		}
+		checkNames(r)
+		return r
+	}
 	d.checkHomebrew(ctx, r)
 	targets, _ := agents.Targets(nil)
 	agents.Skills(targets, "status", func(name, path, state string, err error) {
@@ -155,7 +161,13 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 	d.checkTools(r)
 	if d.linux {
 		d.checkRecorder(r, h)
-		checkOldUnits(r)
+		d.checkOldUnits(r)
+		checkOldMenu(r)
+		d.checkOwnUnits(r)
+		checkOldTimers(r)
+		checkWidget(r)
+	} else {
+		checkAgent(r)
 	}
 	answered := d.knockOnAll(ctx, h)
 	for _, tv := range h.tvs {
@@ -168,7 +180,7 @@ func (d *Doctor) Run(ctx context.Context) *Report {
 		d.checkScreen(ctx, r, h, answered)
 	}
 	checkLog(r, logPath)
-	checkNames(r, naming.StillUsed())
+	checkNames(r)
 	return r
 }
 

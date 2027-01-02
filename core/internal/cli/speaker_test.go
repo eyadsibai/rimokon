@@ -234,7 +234,7 @@ func TestSpeakerErrorsLogRimokonsWordsOnly(t *testing.T) {
 		b.logErr != "the Sonos didn't answer (its message is on stderr)" {
 		t.Errorf("exit %d %q, logged %q", code, errs, b.logErr)
 	}
-	log, err := os.ReadFile(filepath.Join(home, "state", "rimokon", "beam.log"))
+	log, err := os.ReadFile(filepath.Join(home, "state", "rimokon", "rimokon.log"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -295,7 +295,7 @@ func TestVolThroughAHeosSpeaker(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(config.LearnedFile()), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(config.LearnedFile(), []byte("BEAM_SPEAKER_odd='heos 127.0.0.1 port=x'\nBEAM_SPEAKER_room='musiccast 127.0.0.1 port=0'\n"), 0o600); err != nil {
+	if err := os.WriteFile(config.LearnedFile(), []byte("RIMOKON_SPEAKER_odd='heos 127.0.0.1 port=x'\nRIMOKON_SPEAKER_room='musiccast 127.0.0.1 port=0'\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -357,7 +357,7 @@ func TestEachKindsErrorsLogRimokonsWordsOnly(t *testing.T) {
 			t.Errorf("%s: exit %d %q, logged %q", id, code, errs, b.logErr)
 		}
 	}
-	log, err := os.ReadFile(filepath.Join(home, "state", "rimokon", "beam.log"))
+	log, err := os.ReadFile(filepath.Join(home, "state", "rimokon", "rimokon.log"))
 	if err != nil || !strings.Contains(string(log), " speaker DEBUG [") || strings.Contains(string(log), "secret") {
 		t.Errorf("%v, the log:\n%s", err, log)
 	}

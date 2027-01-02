@@ -23,6 +23,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/web"
 )
@@ -200,7 +201,7 @@ func (b *beam) web(ctx context.Context, tv string, args []string) int {
 }
 
 // webInside is what present status or cast status prints, for the page, which asks every few
-// seconds: asked here, unless cast is another program.
+// seconds: asked here, unless that's another program now (after an update, or a contract test's).
 func (b *beam) webInside(ctx context.Context, words ...string) (string, bool) {
 	switch words[0] {
 	case "present":
@@ -214,11 +215,7 @@ func (b *beam) webInside(ctx context.Context, words ...string) (string, bool) {
 		text, err := json.Marshal(state)
 		return string(text), err == nil
 	case "cast":
-		path, err := exec.LookPath("cast")
-		if err != nil { // (then it's the one beside beam)
-			path = filepath.Join(filepath.Dir(b.beamNow()), "cast")
-		}
-		if b.isThisProgram(path) {
+		if b.isThisProgram(ownfile.Path("cast")) {
 			return caster.StatusNow(ctx)
 		}
 	}

@@ -43,7 +43,7 @@ func TestMain(m *testing.M) {
 
 const (
 	playerName  = "org.mpris.MediaPlayer2.rimokon"
-	bridgeName  = "io.github.beamtv.MprisBridge" // held for as long as it runs: one a session
+	bridgeName  = "io.github.eyadsibai.rimokon.MprisBridge" // held for as long as it runs: one a session
 	path        = dbus.ObjectPath("/org/mpris/MediaPlayer2")
 	rootIface   = "org.mpris.MediaPlayer2"
 	playerIface = "org.mpris.MediaPlayer2.Player"
@@ -142,11 +142,10 @@ func newDesk(t *testing.T, opts ...option) *desk {
 	return d
 }
 
-// stubCast puts a stand-in for cast beside beam, which keeps what it was run with (castRuns).
+// stubCast puts a stand-in for cast on the PATH, which keeps what it was run with (castRuns).
 func (d *desk) stubCast() {
-	must(d.t, os.Remove(d.Path("install/bin/cast")))
 	// One write a run: runs at once don't mix their lines
-	d.File("install/bin/cast", `#!/bin/sh
+	d.File("bin/cast", `#!/bin/sh
 tab=$(printf '\t') line=run
 for a; do line="$line$tab$a"; done
 [ "$2" = --stdin ] && line="$line$tab<$(cat)>"

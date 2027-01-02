@@ -46,7 +46,7 @@ extra.port = "not the ECP port"
 func TestSetupReplacingCustomRokuPortDropsOldIdentity(t *testing.T) {
 	profiles := testSetup
 	profiles.EndpointPort = func(string) int { return 8060 }
-	s := ParseSettings("BEAM_TV_den='roku 127.0.0.1 api_port=8061 mac=aa:bb:cc:dd:ee:ff speaker=arc'\n")
+	s := ParseSettings("RIMOKON_TV_den='roku 127.0.0.1 api_port=8061 mac=aa:bb:cc:dd:ee:ff speaker=arc'\n")
 	got := profiles.NewTV(s, "den", "roku", "127.0.0.1")
 	if got.Value("mac") != "" || got.Value("api_port") != "" || got.Value("speaker") != "arc" {
 		t.Fatal("replacement kept the previous ECP endpoint or lost its speaker link")
@@ -56,7 +56,7 @@ func TestSetupReplacingCustomRokuPortDropsOldIdentity(t *testing.T) {
 func TestSetupConfirmedRokuReplacementDropsStaleIdentity(t *testing.T) {
 	profiles := testSetup
 	profiles.EndpointPort = func(string) int { return 8060 }
-	s := ParseSettings("BEAM_TV_den='roku 127.0.0.1 api_port=8060 mac=aa:bb:cc:dd:ee:ff speaker=arc'\n")
+	s := ParseSettings("RIMOKON_TV_den='roku 127.0.0.1 api_port=8060 mac=aa:bb:cc:dd:ee:ff speaker=arc'\n")
 	if got := profiles.NewTV(s, "den", "roku", "127.0.0.1"); got.Value("mac") != "aa:bb:cc:dd:ee:ff" || got.Value("api_port") != "8060" {
 		t.Fatal("ordinary setup discarded an existing identity")
 	}

@@ -1,28 +1,55 @@
-# Synthetic predecessor for the verification container only, never released.
-name: beam-tv
+# Stands in for v0.13.0's package in the verification containers, with the commands, folders and
+# links that later ones haven't. Never released.
+name: rimokon
 arch: ${ARCH}
 platform: linux
-version: 0.12.0
+version: 0.13.0
 release: 1
 maintainer: Fixture
-description: Disposable package rename fixture.
+description: Disposable package upgrade fixture.
 license: MIT
 contents:
   - src: ${UPGRADE_FIXTURE}
-    dst: /usr/bin/beam
+    dst: /usr/bin/rimokon
     expand: true
     file_info:
       mode: 0755
-  - src: /usr/bin/beam
+  - src: /usr/bin/rimokon
+    dst: /usr/bin/beam
+    type: symlink
+    file_info:
+      mode: 0777
+  - src: /usr/bin/rimokon
     dst: /usr/bin/cast
     type: symlink
     file_info:
       mode: 0777
+  - src: rimokon-mpris.service
+    dst: /usr/lib/systemd/user/beam-mpris.service
+    type: symlink
+    file_info:
+      mode: 0777
   - src: ${UPGRADE_FIXTURE}
-    dst: /usr/share/beam-tv/upgrade-fixture
+    dst: /usr/share/rimokon/skills/rimokon/SKILL.md
     expand: true
     file_info:
       mode: 0644
+  - src: /usr/share/rimokon/skills/rimokon
+    dst: /usr/share/rimokon/skills/beam
+    type: symlink
+    file_info:
+      mode: 0777
+  - src: /usr/share/rimokon/skills/rimokon/SKILL.md
+    dst: /usr/share/beam-tv/skills/beam/SKILL.md
+    type: symlink
+    file_info:
+      mode: 0777
   - dst: /usr/share/beam-tv
+    type: dir
+    packager: rpm
+  - dst: /usr/share/beam-tv/skills
+    type: dir
+    packager: rpm
+  - dst: /usr/share/beam-tv/skills/beam
     type: dir
     packager: rpm

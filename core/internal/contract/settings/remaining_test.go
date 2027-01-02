@@ -112,7 +112,7 @@ func TestPublicSettingsCommandsAtOnce(t *testing.T) {
 			}
 			lines := h.lines(where)
 			for i := range n {
-				want := fmt.Sprintf("BEAM_TV_t%d='lg 127.0.0.%d sonos=arc'", i, i+20)
+				want := fmt.Sprintf("RIMOKON_TV_t%d='lg 127.0.0.%d sonos=arc'", i, i+20)
 				if where == configFile {
 					want = fmt.Sprintf("[tv.t%d]\nkind = 'lg'\nhost = '127.0.0.%d'\nspeaker = 'arc'\n", i, i+20)
 				}
@@ -169,7 +169,7 @@ func TestSettingsCommandsLocateInvalidUTF8(t *testing.T) {
 
 func TestForget_ALearnedTVGoesFromBothFiles(t *testing.T) {
 	h := newHome(t)
-	const learned = "BEAM_TV_den=\"lg 127.0.0.50\"\nBEAM_TV=den\nX=1\n"
+	const learned = "RIMOKON_TV_den=\"lg 127.0.0.50\"\nRIMOKON_TV=den\nX=1\n"
 	h.write("cast.dlna_port = 1\n", ptr(learned))
 	h.Beam("forget", "den").Want(0, "forgot den\n", "")
 	h.wantConf("cast.dlna_port = 1\n")
@@ -179,14 +179,14 @@ func TestForget_ALearnedTVGoesFromBothFiles(t *testing.T) {
 	h.write("[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.51'\n", ptr(learned))
 	h.Beam("forget", "den").Want(0, "forgot den\n", "")
 	h.wantConf("default = 'a'\n[tv.a]\nkind = 'lg'\nhost = '127.0.0.20'\n")
-	if got := h.read(learnedFile); got != "BEAM_TV=den\nX=1\n" {
+	if got := h.read(learnedFile); got != "RIMOKON_TV=den\nX=1\n" {
 		t.Errorf("learned = %q", got)
 	}
 }
 
 func TestLink_ALearnedLinkGoes(t *testing.T) {
 	h := newHome(t)
-	const learned = "BEAM_TV_den=\"lg 127.0.0.50 speaker=arc mac=aa:bb:cc:dd:ee:ff\"\n"
+	const learned = "RIMOKON_TV_den=\"lg 127.0.0.50 speaker=arc mac=aa:bb:cc:dd:ee:ff\"\n"
 	h.write("[tv.den]\nkind = 'lg'\nhost = '127.0.0.50'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.60'\n", ptr(learned))
 	h.Beam("link", "arc").Want(0, "", "")
 	if got := h.read(learnedFile); got != learned {
@@ -196,7 +196,7 @@ func TestLink_ALearnedLinkGoes(t *testing.T) {
 	if r := h.Beam("tvs"); r.Code != 0 || strings.Contains(r.Out, "arc") {
 		t.Errorf("tvs: exit %d, %q", r.Code, r.Out)
 	}
-	if got := h.read(learnedFile); got != "BEAM_TV_den='lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff'\n" {
+	if got := h.read(learnedFile); got != "RIMOKON_TV_den='lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff'\n" {
 		t.Errorf("learned = %q", got)
 	}
 }

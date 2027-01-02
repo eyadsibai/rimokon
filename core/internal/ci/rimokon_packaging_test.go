@@ -1,87 +1,84 @@
 package ci
 
 import (
+	"io/fs"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"reflect"
 	"regexp"
 	"strings"
 	"testing"
 )
 
-// The new packages take the old ones' place when someone asks for them.
-func TestRimokonArchPackagesStandInForTheOldOnes(t *testing.T) {
-	for _, pkg := range aurPackages {
-		spec := aurPKGBUILD(t, pkg)
-		for _, old := range []string{"beam-tv", "beam-tv-bin"} {
-			packagingRequireAll(t, unquoteFields(packageField(spec, "provides")), old+"=$pkgver")
-			packagingRequireAll(t, unquoteFields(packageField(spec, "replaces")), old)
-		}
-	}
-}
-
-// oldAURPackages are the names from before the rename, with the package that each is the same as.
-var oldAURPackages = map[string]string{"beam-tv": "rimokon", "beam-tv-bin": "rimokon-bin"}
-
-// Omarchy updates the AUR's packages with yay --noconfirm, which answers no when pacman asks
-// whether to remove a package. An old package that only depends on the new one would need that,
-// and would end everybody's update, other packages' too. So each stays a package of its own.
-func TestOldAURPackagesAreTheSameProgramUnderTheirOldName(t *testing.T) {
-	own := regexp.MustCompile(`(?m)^(?:#.*|(?:pkgname|pkgdesc|provides|conflicts|replaces|install)=.*)\n`)
-	for old, renamed := range oldAURPackages {
-		text := aurPKGBUILD(t, old)
-		if got, want := own.ReplaceAllString(text, ""), own.ReplaceAllString(aurPKGBUILD(t, renamed), ""); got != want {
-			t.Errorf("%s differs from %s in more than its name:\n%s\nwant\n%s", old, renamed, got, want)
-		}
-		packagingRequireContains(t, text, "\npkgname="+old+"\n", "\ninstall=beam-tv.install\n")
-		if deps := unquoteFields(packageField(text, "depends")); !reflect.DeepEqual(deps, []string{"ffmpeg"}) {
-			t.Errorf("%s depends on %q: an update would have to bring another package in its place", old, deps)
-		}
-		if packageField(text, "replaces") != nil {
-			t.Errorf("%s would take the new package's place", old)
-		}
-	}
-}
-
-// Their message is the new packages', and says where to find those.
-func TestOldAURPackagesSayTheNewName(t *testing.T) {
-	const says = `==> Beam is now called Rimokon. This package goes on getting every release under the old name.
-==> To move to the new name whenever you like: yay -S rimokon-bin (or rimokon, built from source).
-`
-	tools := packagingTools(t, "bash", "cat", "grep")
-	for _, hook := range []string{"post_install", "post_upgrade"} {
-		run := func(file string) string {
-			r := runPackaging(t, t.TempDir(), tools, nil, false, "-e", "-c", `source "$1"; `+hook, "_", aurFile(t, file))
-			if r.code != 0 {
-				t.Fatalf("%s of %s: %+v", hook, file, r)
-			}
-			return r.out
-		}
-		if got, want := run("beam-tv.install"), run("rimokon.install")+says; got != want {
-			t.Errorf("%s of the old packages says\n%s\nwant\n%s", hook, got, want)
-		}
-	}
-	for old := range oldAURPackages {
-		if got, err := os.Readlink(aurFile(t, old, "beam-tv.install")); err != nil || got != "../beam-tv.install" {
-			t.Errorf("%s hasn't the old packages' message: %q, %v", old, got, err)
-		}
-	}
-}
-
-func TestRimokonPackageRenameArtifacts(t *testing.T) {
+// Each package installs one command, and its folders have the same name. Where an old name still
+// stands, it's the Mac app's identity, or the packages that the AUR's take the place of.
+func TestPackagesHaveOneName(t *testing.T) {
 	root := packagingRoot(t)
 	brew := packagingRead(t, filepath.Join(root, "packaging/homebrew/Formula/rimokon.rb"))
-	packagingRequireContains(t, brew, "class Rimokon < Formula", "bin_dir/\"rimokon\"", "%w[rimokon beam cast dlna]", `(share/"beam-tv/apps").install "apps/linux"`, `(share/"beam-tv/apps/linux").install_symlink`, `assert_path_exists share/"beam-tv/apps/linux/shell.qml"`)
+	packagingRequireContains(t, brew, "class Rimokon < Formula", `std_go_args(ldflags: flags), "./cmd/rimokon"`, "assert_equal [bin/\"rimokon\"], bin.children", `(share/"rimokon/apps").install "apps/linux"`, `assert_path_exists share/"rimokon/apps/linux/shell.qml"`)
 	cask := packagingRead(t, filepath.Join(root, "packaging/homebrew/Casks/rimokon.rb"))
 	packagingRequireContains(t, cask, "cask \"rimokon\"", "Rimokon-macOS.zip", "app \"Rimokon.app\"", "uninstall quit: \"tv.beam.Beam\"")
 	nix := packagingRead(t, filepath.Join(root, "flake.nix"))
-	packagingRequireContains(t, nix, "pname = \"rimokon\";", "mainProgram = \"rimokon\";", "beam-tv = rimokon;", "default = rimokon;", "$lib/bin/rimokon")
-	w := ciWorkflowRead(t, ".github/workflows/release.yml")
-	ciWorkflowContains(t, "compatible asset verification", w.jobs["release"], "rimokon-linux-amd64", "rimokon-linux-arm64", "beam-linux-amd64", "beam-linux-arm64", "Rimokon-macOS.zip", "Beam-macOS.zip", "cmp")
-	ciWorkflowContains(t, "new package publisher", w.jobs["aur"], `primary="rimokon rimokon-bin beam-tv beam-tv-bin"`)
-	unit := packagingRead(t, filepath.Join(root, "examples/systemd/rimokon-mpris.service"))
-	packagingRequireContains(t, unit, "ExecStart=%h/.local/bin/rimokon mpris", "Alias=beam-mpris.service")
+	packagingRequireContains(t, nix, "pname = \"rimokon\";", "mainProgram = \"rimokon\";", "default = rimokon;", "$out/lib/rimokon/bin/rimokon")
+
+	old := regexp.MustCompile(`\b_?([Bb]eam|tv-screen|open-window)\b|BEAM_|bin/(cast|dlna)\b`)
+	stays := regexp.MustCompile(`tv\.beam\.Beam|'beam-tv(-bin|-git)?'|^# beam-tv and beam-tv-bin are the packages from before the new name|^  conflicts_with .*`)
+	files := []string{
+		"packaging/shared-files", "packaging/install-shared.sh", "packaging/linux/nfpm.yaml", "packaging/linux/build-and-check.sh",
+		"packaging/aur/install-files.sh", "packaging/aur/check-arm64.sh", "packaging/aur/rimokon/PKGBUILD", "packaging/aur/rimokon-bin/PKGBUILD",
+		"packaging/homebrew/Formula/rimokon.rb", "packaging/homebrew/Casks/rimokon.rb", "packaging/homebrew/tap.sh", "flake.nix",
+	}
+	err := filepath.WalkDir(filepath.Join(root, "examples"), func(file string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		rel, err := filepath.Rel(root, file)
+		files = append(files, rel)
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		for i, line := range strings.Split(packagingRead(t, filepath.Join(root, file)), "\n") {
+			if said := old.FindString(stays.ReplaceAllString(line, "")); said != "" {
+				t.Errorf("%s:%d has the old name %q: %s", file, i+1, said, strings.TrimSpace(line))
+			}
+		}
+	}
+}
+
+// From v0.14.0 on Rimokon refuses a variable with the old name, so nothing here sets one. Only v0.12.0's
+// Mac app, which Homebrew's upgrade check opens, knows no other: that one is unset before the new app starts.
+func TestWorkflowsAndScriptsSetNoOldVariable(t *testing.T) {
+	const upgrade = "packaging/homebrew/check-upgrade.sh"
+	forTheOldApp := regexp.MustCompile(`(?s)(\n  )launchctl setenv BEAM_NO_DISCOVERY 1(\n.*?\n  )launchctl unsetenv BEAM_NO_DISCOVERY(\n}\n)`)
+	root := packagingRoot(t)
+	paths, err := noPythonPaths(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ours := regexp.MustCompile(`^(\.github|scripts|tests/e2e|packaging)/|^install\.sh$`)
+	read := map[string]bool{}
+	for _, path := range paths {
+		if !ours.MatchString(path) {
+			continue
+		}
+		read[path] = true
+		text := packagingRead(t, filepath.Join(root, path))
+		if path == upgrade {
+			text = forTheOldApp.ReplaceAllString(text, "$1$2$3")
+		}
+		for i, line := range strings.Split(text, "\n") {
+			if old, now := refusedVariable(line); old != "" {
+				t.Errorf("%s:%d has %s, which is %s now: %s", path, i+1, old, now, strings.TrimSpace(line))
+			}
+		}
+	}
+	for _, path := range []string{".github/workflows/ci.yml", "scripts/distro-check", "tests/e2e/run", "packaging/linux/check-installed.sh", upgrade} {
+		if !read[path] {
+			t.Errorf("%s isn't read", path)
+		}
+	}
 }
 
 func TestRimokonBinaryPackageKeepsVerifiedBytes(t *testing.T) {
@@ -89,70 +86,48 @@ func TestRimokonBinaryPackageKeepsVerifiedBytes(t *testing.T) {
 	for _, workflow := range []string{".github/workflows/aur.yml", ".github/workflows/release.yml"} {
 		text := ciPlanRead(t, workflow)
 		packagingRequireContains(t, text, "check-arm64.sh")
-		packagingRequireContains(t, text, "cmp \"$stage/usr/lib/beam-tv/bin/rimokon\"")
+		packagingRequireContains(t, text, "cmp \"$stage/usr/lib/rimokon/bin/rimokon\"")
 	}
 	arm := packagingRead(t, filepath.Join(packagingRoot(t), "packaging/aur/check-arm64.sh"))
-	packagingRequireContains(t, arm, `PKGDEST="$scratch" makepkg --config "$scratch/makepkg.conf"`, `bsdtar -xf "${archives[0]}"`, `grep -Fxq 'arch = aarch64'`, `cmp "$scratch/stage/usr/lib/beam-tv/bin/rimokon" "${input[0]}"`)
+	packagingRequireContains(t, arm, `PKGDEST="$scratch" makepkg --config "$scratch/makepkg.conf"`, `bsdtar -xf "${archives[0]}"`, `grep -Fxq 'arch = aarch64'`, `cmp "$scratch/stage/usr/lib/rimokon/bin/rimokon" "${input[0]}"`)
 }
 
 func TestRimokonHostedPackageUpgrade(t *testing.T) {
 	w := ciWorkflowRead(t, ".github/workflows/ci.yml")
 	ciWorkflowContains(t, "Homebrew local upgrade fixture", w.jobs["homebrew"], "run: packaging/homebrew/check-upgrade.sh")
-	// A name or a flag after upgrade would hide that a plain one does nothing (homebrew_tap_test.go)
 	check := "\n" + packagingRead(t, filepath.Join(packagingRoot(t), "packaging/homebrew/check-upgrade.sh"))
-	packagingRequireContains(t, check, "\n  brew install eyadsibai/tap/beam-tv\n", "\nuntrusted \"rimokon is trusted before the upgrade, so this would prove nothing\"\nbrew update\nbrew upgrade\nupgraded ", "  brew install --cask eyadsibai/tap/beam\n",
+	packagingRequireContains(t, check, `in "0.12.0 $v012" "0.13.0 $v013"; do`, "\n  guide beam-tv\n  not_installed formula beam-tv\n",
 		// from a tap that isn't trusted: skipped, then updated by the guide's own steps
-		"\nbrew untrust --formula eyadsibai/tap/beam-tv\n", "\nbrew update\nbrew upgrade\ninstalled formula beam-tv 0.12.0\n", `docs/install.md >"$scratch/guide"`, "\nbash -euxo pipefail \"$scratch/guide\" </dev/null\nupgraded ")
+		"\nbrew untrust --formula eyadsibai/tap/rimokon\n", "\nbrew update\nbrew upgrade\ninstalled formula rimokon 0.13.0 ", "\nguide rimokon\nupgraded ",
+		"docs/install.md |", `bash -euxo pipefail "$scratch/commands" </dev/null`)
 	if strings.Contains(check, "brew migrate") || regexp.MustCompile(`brew trust [-a-z]`).MatchString(check) {
 		t.Error("the Homebrew check does what nobody who upgrades does")
 	}
-	ciWorkflowContains(t, "Nix old and new attributes", w.jobs["nix"], "packages.x86_64-linux.rimokon.drvPath", "packages.x86_64-linux.beam-tv.drvPath")
 }
 
-func TestRimokonReleaseRequiresCompleteRenameInputs(t *testing.T) {
-	w := ciWorkflowRead(t, ".github/workflows/release.yml")
-	verify := ciWorkflowScript(t, proofStep(t, w.jobs["linux-ci"], "linux-check.sh"))
-	_, script, ok := strings.Cut(verify, `echo "sha=$target" >> "$GITHUB_OUTPUT"`)
-	if !ok {
-		t.Fatal("missing approved tag verification")
+// That check takes its commands from the guide, and runs only in the Mac jobs. So here its own
+// function reads the guide, for every change, with a stand-in for brew.
+func TestHomebrewsCheckFindsTheStepsInTheGuide(t *testing.T) {
+	_, guide, found := strings.Cut(packagingRead(t, homebrewFile(t, "check-upgrade.sh")), "\nguide() {\n")
+	guide, _, ended := strings.Cut(guide, "\n}\n")
+	if !found || !ended {
+		t.Fatal("check-upgrade.sh has no guide()")
 	}
-	for _, tc := range []struct {
-		name, tag, want string
-		files           []string
-	}{
-		{name: "old tag", tag: "v0.12.1", want: "packages=no\nrenamed=no\n"}, // the packages' part comes first: this one ends the step
-		{name: "missing", tag: "v0.13.0"},
-		{name: "partial", tag: "v0.13.0", files: []string{"packaging/aur/rimokon/PKGBUILD"}},
-		{name: "future missing", tag: "v1.0.0"},
-		{name: "complete", tag: "v0.13.0", want: "packages=yes\nrenamed=yes\n", files: []string{
-			"packaging/aur/rimokon/PKGBUILD", "packaging/aur/rimokon-bin/PKGBUILD",
-			"packaging/aur/beam-tv/PKGBUILD", "packaging/aur/beam-tv-bin/PKGBUILD",
-			"packaging/aur/install-files.sh", "packaging/aur/check-files.sh", "packaging/aur/check-arm64.sh", "packaging/aur/rimokon.install", "packaging/aur/beam-tv.install",
-			"packaging/homebrew/Formula/rimokon.rb", "packaging/homebrew/Casks/rimokon.rb",
-			"packaging/homebrew/tap.sh",
-			"examples/systemd/rimokon-mpris.service",
-		}},
+	script := "fail() { echo \"$*\" >&2; exit 1; }\nguide() {\n" + guide + "\n}\nguide \"$1\""
+	tools := packagingTools(t, "bash", "sed", "grep", "wc", "cp", "cat")
+	testFile(t, filepath.Join(tools, "brew"), "#!"+filepath.Join(tools, "bash")+"\necho \"$*\" >>\"$CALLS\"\n", 0700)
+	for _, tc := range []struct{ has, mac, want string }{
+		{"beam-tv", "1", "update\nuninstall --cask beam\nuninstall --formula --force beam-tv\ninstall --formula eyadsibai/tap/rimokon\ninstall --cask eyadsibai/tap/rimokon\n"},
+		{"beam-tv", "", "update\nuninstall --formula --force beam-tv\ninstall --formula eyadsibai/tap/rimokon\n"},
+		{"rimokon", "1", "update\ntrust eyadsibai/tap\nupgrade\n"},
+		{"rimokon", "", "update\ntrust eyadsibai/tap\nupgrade\n"},
 	} {
-		t.Run(tc.name, func(t *testing.T) {
-			root := t.TempDir()
-			files := tc.files
-			if tc.name != "old tag" { // the packages' inputs are TestNativePackageEligibilityFailsClosed's
-				files = append([]string{"packaging/linux/nfpm.yaml", "packaging/linux/upgrade-fixture.yaml", "packaging/linux/build-and-check.sh", "packaging/linux/check-installed.sh"}, files...)
-			}
-			for _, file := range files {
-				if err := os.MkdirAll(filepath.Join(root, filepath.Dir(file)), 0700); err != nil {
-					t.Fatal(err)
-				}
-				testFile(t, filepath.Join(root, file), "fixture\n", 0600)
-			}
-			outPath := filepath.Join(root, "output")
-			cmd := exec.Command("bash", "-eu", "-c", script)
-			cmd.Dir = root
-			cmd.Env = append(os.Environ(), "TAG="+tc.tag, "GITHUB_OUTPUT="+outPath)
-			out, err := cmd.CombinedOutput()
-			got, _ := os.ReadFile(outPath)
-			if (err == nil) != (tc.want != "") || tc.want != "" && string(got) != tc.want || tc.want == "" && strings.Contains(string(got), "renamed=") {
-				t.Errorf("rename approval = %q, err = %v (%s), want %q", got, err, out, tc.want)
+		t.Run(tc.has+"/mac="+tc.mac, func(t *testing.T) {
+			calls := filepath.Join(t.TempDir(), "calls")
+			env := []string{"scratch=" + t.TempDir(), "mac=" + tc.mac, "CALLS=" + calls}
+			r := runPackaging(t, packagingRoot(t), tools, env, true, "-euo", "pipefail", "-c", script, "guide", tc.has)
+			if got, _ := os.ReadFile(calls); r.code != 0 || string(got) != tc.want {
+				t.Errorf("exit %d; brew was called with\n%swant\n%s%s", r.code, got, tc.want, r.out)
 			}
 		})
 	}
@@ -174,10 +149,10 @@ func TestRimokonSourceCheckUsesHermeticFastUnits(t *testing.T) {
 			core := filepath.Join(root, "rimokon-0.13.0/core")
 			packagingMkdir(t, core)
 			shell := "#!" + filepath.Join(tools, "bash") + "\nset -eu\n"
-			testFile(t, filepath.Join(core, "rimokon"), shell+`[[ "$1" = version && $BEAM_NO_DISCOVERY = 1 && $HOME = "$SOURCE"/.rimokon-check.* ]]
+			testFile(t, filepath.Join(core, "rimokon"), shell+`[[ "$1" = version && $RIMOKON_NO_DISCOVERY = 1 && $HOME = "$SOURCE"/.rimokon-check.* ]]
 printf '%s\n' "$VERSION"`, 0700)
 			testFile(t, filepath.Join(tools, "go"), shell+`[[ "$*" = 'test ./internal/version ./internal/shared/apps ./internal/shared/config' ]]
-[[ "$BEAM_NO_DISCOVERY" = 1 && $HOME = "$SOURCE"/.rimokon-check.* && $XDG_CONFIG_HOME = "$HOME/config" ]]
+[[ "$RIMOKON_NO_DISCOVERY" = 1 && $HOME = "$SOURCE"/.rimokon-check.* && $XDG_CONFIG_HOME = "$HOME/config" ]]
 printf 'go\n' > "$RECEIPT"
 exit "$GO_STATUS"`, 0700)
 			receipt := filepath.Join(root, "calls")
@@ -195,7 +170,7 @@ exit "$GO_STATUS"`, 0700)
 }
 
 // (The other packages' entry is in shared_files_test.go.)
-func TestHomebrewPackagesTheLinuxDesktopEntryWhenPresent(t *testing.T) {
+func TestHomebrewPackagesTheLinuxDesktopEntry(t *testing.T) {
 	brew := packagingRead(t, filepath.Join(packagingRoot(t), "packaging/homebrew/Formula/rimokon.rb"))
-	packagingRequireContains(t, brew, `desktop = completions/"applications/rimokon.desktop"`, `(share/"applications").install desktop if desktop.file?`)
+	packagingRequireContains(t, brew, `(share/"applications").install ".local/share/applications/rimokon.desktop"`)
 }

@@ -50,7 +50,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleURLTypes</key>
   <array><dict>
     <key>CFBundleURLName</key><string>tv.beam.Beam</string>
-    <key>CFBundleURLSchemes</key><array><string>rimokon</string><string>beam</string></array>
+    <key>CFBundleURLSchemes</key><array><string>rimokon</string></array>
   </dict></array>
   <key>NSAppleEventsUsageDescription</key><string>Rimokon opens Terminal to run setup.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Rimokon finds and controls the TVs and speakers on your network.</string>
@@ -72,18 +72,11 @@ if [[ ${1:-} == --install ]]; then
       exit 1
     fi
   fi
-  # Copy completely before replacing either installed bundle.
+  # Copy completely before replacing the installed bundle.
   stage=$(mktemp -d "$HOME/Applications/.rimokon.XXXXXXXX")
   trap 'rm -rf "$stage"' EXIT
   cp -R "$app" "$stage/Rimokon.app"
   rm -rf "$installed"
   mv "$stage/Rimokon.app" "$installed"
-  # The former app has the same identity. Only remove our old bundle after
-  # the replacement is installed; leave an unrelated application untouched.
-  old=~/Applications/Beam.app
-  if [[ ! -L $old && -f "$old/Contents/Info.plist" ]] &&
-     [[ $(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$old/Contents/Info.plist" 2>/dev/null || true) == tv.beam.Beam ]]; then
-    rm -rf "$old"
-  fi
   echo "installed ~/Applications/Rimokon.app"
 fi

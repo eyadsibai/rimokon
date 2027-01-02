@@ -15,39 +15,28 @@ optdepends=(
   'libreoffice: present slides (rimokon present)'
   'iproute2: fallback neighbour MAC lookup for Wake-on-LAN and discovery'
   'avahi: find LG TVs automatically (LGwebOSTV.local)'
-  'sunshine: use the TV as a wireless Hyprland monitor (tv-screen)'
-  'hyprland: wireless monitor (tv-screen)'
-  'ufw: beam firewall'
+  'sunshine: use the TV as a wireless Hyprland monitor (rimokon screen)'
+  'hyprland: wireless monitor (rimokon screen)'
+  'ufw: rimokon firewall'
   'libcec: control the TV this computer is plugged into, over HDMI-CEC'
-  "mpv: watch the LG TV's screen (beam tv peek)"
-  "openssh: read LG Developer Mode's token (beam devmode fetch)"
-  'qrencode: a QR code for the phone remote (beam web)'
-  'soco-cli: extended beam sonos commands'
+  "mpv: watch the LG TV's screen (rimokon tv peek)"
+  "openssh: read LG Developer Mode's token (rimokon devmode fetch)"
+  'qrencode: a QR code for the phone remote (rimokon web)'
+  'soco-cli: extended rimokon sonos commands'
   'quickshell: the remote and caster windows (rimokon remote --window, rimokon cast --window)'
   'ttf-jetbrains-mono-nerd: icon glyphs in the standalone remote and caster windows'
 )
 makedepends=('go')
-provides=("beam-tv=$pkgver" "beam-tv-bin=$pkgver")
-# beam-tv and beam-tv-bin are this program under its old name, and get every release too.
+# beam-tv and beam-tv-bin are the packages from before the new name: this one takes their place.
 conflicts=('rimokon-bin' 'beam-tv-git' 'beam-tv' 'beam-tv-bin')
 replaces=('beam-tv' 'beam-tv-bin')
-options=('!debug')   # two names' -debug packages would have the same file
+options=('!debug')
 install=rimokon.install
 source=("rimokon-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('SKIP')
 
-# The archived repo name changes when the owner renames it. During the
-# bridge accept either exact archive root, never an unrelated directory.
-_source_root() {
-  if [[ -d "$srcdir/rimokon-$pkgver" ]]; then
-    cd "$srcdir/rimokon-$pkgver"
-  else
-    cd "$srcdir/beam-tv-$pkgver"
-  fi
-}
-
 build() {
-  _source_root
+  cd "$srcdir/rimokon-$pkgver"
   cd core
   # Arch's Go packaging guidelines: the system's flags, a PIE, no network
   export CGO_CPPFLAGS="${CPPFLAGS}" CGO_CFLAGS="${CFLAGS}" CGO_CXXFLAGS="${CXXFLAGS}" CGO_LDFLAGS="${LDFLAGS}"
@@ -60,13 +49,13 @@ check() {
   # source-package build only checks the executable and fast unit packages.
   (
     set -e
-    _source_root
+    cd "$srcdir/rimokon-$pkgver"
     cd core
     # Reuse the build's Go cache, but never the builder's Rimokon settings.
     export GOCACHE="${GOCACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/go-build}"
     scratch=$(mktemp -d "$srcdir/.rimokon-check.XXXXXX")
     trap 'rm -rf "$scratch"' EXIT
-    export HOME="$scratch" XDG_CONFIG_HOME="$scratch/config" XDG_STATE_HOME="$scratch/state" XDG_CACHE_HOME="$scratch/cache" BEAM_NO_DISCOVERY=1
+    export HOME="$scratch" XDG_CONFIG_HOME="$scratch/config" XDG_STATE_HOME="$scratch/state" XDG_CACHE_HOME="$scratch/cache" RIMOKON_NO_DISCOVERY=1
     actual=$(./rimokon version)
     printf '%s\n' "$actual"
     [[ ${actual##* } == "v$pkgver" ]]
@@ -76,6 +65,6 @@ check() {
 }
 
 package() {
-  _source_root
+  cd "$srcdir/rimokon-$pkgver"
   bash packaging/aur/install-files.sh "$pkgdir" core/rimokon "$pkgname"
 }

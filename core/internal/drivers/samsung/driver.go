@@ -139,7 +139,7 @@ func (d *Driver) remember(dev *jsonv.Object) {
 		mac = ""
 	}
 	if err := config.LearnTV(d.opened(), d.host, mac); err != nil && !rimokonlog.NotSaved("samsung", err) {
-		rimokonlog.LogSafe("beam-core", "DEBUG", "samsung: couldn't save the TV's address and MAC", osText(err))
+		rimokonlog.LogSafe("rimokon", "DEBUG", "samsung: couldn't save the TV's address and MAC", osText(err))
 	}
 }
 

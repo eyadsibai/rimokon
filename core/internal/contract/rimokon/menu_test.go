@@ -252,9 +252,9 @@ func TestMenu_TheLog(t *testing.T) {
 	t.Parallel()
 	h := contract.New(t)
 	h.Beam("menu", "install").Want(0, added, "")
-	logLine(t, h, regexp.QuoteMeta("beam INFO [")+`\d+\] menu install: exit 0 in \S+`)
+	logLine(t, h, regexp.QuoteMeta("rimokon INFO [")+`\d+\] menu install: exit 0 in \S+`)
 	h.Beam("menu", "add").Want(2, "", "beam: usage: rimokon menu [install|remove]\n")
-	logLine(t, h, regexp.QuoteMeta("beam ERROR [")+`\d+\] menu add: exit 2 in \S+: usage: rimokon menu \[install\|remove\]`)
+	logLine(t, h, regexp.QuoteMeta("rimokon ERROR [")+`\d+\] menu add: exit 2 in \S+: usage: rimokon menu \[install\|remove\]`)
 }
 
 type menuItem struct{ When, Checked, Action string }

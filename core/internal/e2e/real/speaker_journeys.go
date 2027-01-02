@@ -163,7 +163,7 @@ func speakerPick(ctx context.Context, r *runner, _ io.Writer) error {
 		}{
 			{[]string{"-s", name, "vol", strconv.Itoa(near.Volume)}, nil, near},
 			{[]string{"--speaker=" + name, "vol", strconv.Itoa(sp.Volume)}, nil, sp},
-			{[]string{"vol", strconv.Itoa(near.Volume)}, map[string]string{"BEAM_SPEAKER": name}, near},
+			{[]string{"vol", strconv.Itoa(near.Volume)}, map[string]string{"RIMOKON_SPEAKER": name}, near},
 		} {
 			result, err := r.beamResult(ctx, 30*time.Second, step.overrides, step.args...)
 			if err != nil {

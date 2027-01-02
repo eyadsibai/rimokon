@@ -37,7 +37,6 @@ func TestPressesNeverPair(t *testing.T) {
 			})
 			w.ConfigTOML("default='living'\n[tv.living]\nkind='" + kind + "'\nhost='" + host + "'\n")
 			w.Install("cast")
-			w.Stub("tv-screen", "exit 1")
 			w.start(startWeb{})
 			if tv := w.status()["tv"].(object); kind == "lg" && tv["paired"] != false {
 				t.Errorf("the page knows %v", tv)

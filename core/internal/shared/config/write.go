@@ -18,15 +18,18 @@ import (
 // through (save_setting, _write_setting, the settings lock). The same files, lines and
 // lock as the Python tools, so either can run beside the other.
 
-// lockSettings holds Beam's settings lock (state/beam/settings.lock) until the returned
-// function is called. Never twice at once in one command: flock would wait on itself, so what
-// holds it already (migrate.go) uses changeHeld.
-func lockSettings() (func(), error) {
-	d := StateDir()
+// settingsLock is the file in the state folder that whoever changes the settings holds.
+const settingsLock = "settings.lock"
+
+// lockSettings holds the settings lock until the returned function is called. Never twice at once in one
+// command: flock would wait on itself, so what holds it already uses changeHeld.
+func lockSettings() (func(), error) { return lockSettingsIn(StateDir()) }
+
+func lockSettingsIn(d string) (func(), error) {
 	if err := os.MkdirAll(d, 0o700); err != nil { // the log's folder too: yours alone, as the bash beam made it
 		return nil, err
 	}
-	f, err := os.OpenFile(filepath.Join(d, "settings.lock"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o666)
+	f, err := os.OpenFile(filepath.Join(d, settingsLock), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o666)
 	if err != nil {
 		return nil, err
 	}
@@ -49,10 +52,10 @@ func flock(f *os.File) error {
 // space is Python's \s for text, which Go's leaves at ASCII.
 const space = `[\s\v\x1c-\x1f\x{85}\p{Z}]`
 
-// assigns matches a line that sets key (a name, or a regexp for names), with before (a
+// assigns matches a line of the learned file that sets key, with before (a
 // comment's #, say) ahead of it.
 func assigns(before, key string) *regexp.Regexp {
-	return regexp.MustCompile(`^` + space + `*` + before + `(?:export` + space + `+)?` + key + `=`)
+	return regexp.MustCompile(`^` + space + `*` + before + `(?:export` + space + `+)?` + inFile(key) + `=`)
 }
 
 // saveSetting saves KEY=value in the config, or the learned file when the config is

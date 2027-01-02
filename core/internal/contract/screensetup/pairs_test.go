@@ -198,7 +198,7 @@ func TestPairs_ALogLineWhosePidHoldsThePIN(t *testing.T) {
 	if err := os.MkdirAll(h.Path("state", "beam"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h.File("state/beam/beam.log", "2026-12-15T11:22:12.510+0300 beam INFO [8"+pin+"] screen on: exit 0 in 6.54s\n", 0o600)
+	h.File("state/beam/beam.log", "2026-12-15T11:22:12.510+0300 rimokon INFO [8"+pin+"] screen on: exit 0 in 6.54s\n", 0o600)
 	wantEnd(t, h.pair(0, user, password, pin).Out, paired)
 }
 

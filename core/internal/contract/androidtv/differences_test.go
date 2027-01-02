@@ -466,7 +466,7 @@ func said(log string) string { return logPrefix.ReplaceAllString(log, "") }
 var logPrefix = regexp.MustCompile(`(?m)^\S+ \S+ [A-Z]+ \[\d+\] `)
 
 func TestSaid_LeavesOutEachLinesTimeAndPid(t *testing.T) {
-	log := "2026-12-15T17:05:31.871+0300 beam-core INFO [123456] pair: exit 0 in 0.31s\n" +
+	log := "2026-12-15T17:05:31.871+0300 rimokon INFO [123456] pair: exit 0 in 0.31s\n" +
 		"2026-12-15T17:05:32.001+0300 androidtv DEBUG [4412] key: 654321 [99]\n"
 	if got, want := said(log), "pair: exit 0 in 0.31s\nkey: 654321 [99]\n"; got != want {
 		t.Errorf("said %q, want %q", got, want)

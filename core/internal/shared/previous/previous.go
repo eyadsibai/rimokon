@@ -1,6 +1,6 @@
 // Package previous remembers what was on a TV's screen before Beam opened an app on it,
 // so closing that app can go back there. The records are per TV, in
-// ~/.local/state/beam/<kind>-previous.json, readable only by you:
+// ~/.local/state/rimokon/<kind>-previous.json, readable only by you:
 //
 //	{"<tv>": {"<app opened>": {"prev": "<app or input>", "at": <unix time>}}}
 package previous

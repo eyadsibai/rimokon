@@ -62,7 +62,7 @@ func doctorVersionHeader(t *testing.T, h *contract.Home) string {
 	if r.Code != 0 || r.Err != "" || !strings.HasPrefix(r.Out, "Rimokon ") {
 		t.Fatalf("version: %+v", r)
 	}
-	return "beam:\n  ✓ version: " + strings.TrimPrefix(r.Out, "Rimokon ")
+	return "rimokon:\n  ✓ version: " + strings.TrimPrefix(r.Out, "Rimokon ")
 }
 
 func expectDoctorCheck(t *testing.T, checks []doctor.Check, want doctor.Check) {

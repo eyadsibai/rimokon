@@ -476,35 +476,25 @@ func TestSchedule726MissedQueueOccurrenceIsRecorded(t *testing.T) {
 	}
 }
 
-func TestWorkerNeverRecreatesMovedDirectory(t *testing.T) {
+// A worker whose folder is gone meanwhile runs nothing, and doesn't make it again.
+func TestAWorkerNeverMakesItsFolder(t *testing.T) {
 	home := t.TempDir()
-	s := Store{Dir: filepath.Join(home, "beam", "schedule")}
+	s := Store{Dir: filepath.Join(home, "rimokon", "schedule")}
 	rule, _ := ParseRule("daily", "23:00", "UTC")
 	at := instant("2026-03-01T23:00:00Z")
 	if _, err := s.Add(t.Context(), rule, examplePlan(), at.Add(-time.Hour), nil); err != nil {
 		t.Fatal(err)
 	}
-	before, after := filepath.Join(home, "beam"), filepath.Join(home, "rimokon")
-	if err := os.Rename(before, after); err != nil {
+	folder := filepath.Join(home, "rimokon")
+	if err := os.Rename(folder, folder+".gone"); err != nil {
 		t.Fatal(err)
 	}
 	calls := 0
-	tick := func(store Store) {
-		if err := store.RunDue(t.Context(), func() time.Time { return at }, func(context.Context, Plan) error { calls++; return nil }); err != nil {
-			t.Fatal(err)
-		}
-	}
-	tick(s)
-	if _, err := os.Lstat(before); !os.IsNotExist(err) {
-		t.Fatalf("stale worker recreated %s during move", before)
-	}
-	if err := os.Symlink(after, before); err != nil {
+	if err := s.RunDue(t.Context(), func() time.Time { return at }, func(context.Context, Plan) error { calls++; return nil }); err != nil {
 		t.Fatal(err)
 	}
-	tick(Store{Dir: filepath.Join(after, "schedule")})
-	tick(s)
-	if calls != 1 {
-		t.Fatalf("%d runs after move", calls)
+	if _, err := os.Lstat(folder); !os.IsNotExist(err) || calls != 0 {
+		t.Fatalf("the worker ran %d commands, and its folder: %v", calls, err)
 	}
 }
 

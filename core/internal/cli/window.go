@@ -108,9 +108,9 @@ func (b *beam) openWindow(ctx context.Context, window string, args []string) int
 	bin := filepath.Dir(executable)
 	for _, dir := range []string{
 		os.Getenv("BEAM_APP_DIR"),
-		filepath.Join(bin, "../../../share/beam-tv/apps/linux"), // lib/beam-tv/bin: the AUR, Homebrew and Nix
+		filepath.Join(bin, "../../../share/rimokon/apps/linux"), // lib/rimokon/bin: the AUR and Nix
+		filepath.Join(bin, "../share/rimokon/apps/linux"),       // bin: Homebrew, the .deb and the .rpm
 		filepath.Join(bin, "../../apps/linux"),                  // .local/bin: a checkout
-		filepath.Join(bin, "../share/rimokon/apps/linux"),       // /usr/bin: the .deb and .rpm
 	} {
 		if dir == "" {
 			continue
@@ -155,43 +155,30 @@ func hasWindowApp(dir string) bool {
 	return err == nil && info.Mode().IsRegular()
 }
 
-// windowToolBin keeps commands in a new app tied to the installation that opened it.
-// Prefer stable invocation links (including Homebrew's bin) when both are this
-// executable. Nix's app and wrappers live in a different output from the native
-// executable, so verify the app package's native links before preferring its wrappers.
+// windowToolBin is the folder that comes first on a new app's PATH, so that the app goes on with the
+// installation that opened it. A link that leads to this program stays when it's upgraded. In Nix,
+// what's on the PATH is a script around the program, in a package of its own with the app: that one
+// is used when the package's own link leads to this program.
 func windowToolBin(app, invoked, executable string) string {
-	bin := filepath.Dir(executable)
-	if invoked != "" && filepath.Dir(invoked) != bin && sameWindowTools(filepath.Dir(invoked), executable) {
+	if invoked != "" && sameFile(filepath.Join(filepath.Dir(invoked), naming.New), executable) {
 		return filepath.Dir(invoked)
 	}
-	prefix := app
-	for _, part := range []string{"linux", "apps", "beam-tv", "share"} {
-		if filepath.Base(prefix) != part {
-			return bin
-		}
-		prefix = filepath.Dir(prefix)
-	}
-	packageBin := filepath.Join(prefix, "bin")
-	for _, native := range []string{filepath.Join(prefix, "lib/beam-tv/bin"), filepath.Join(prefix, "libexec/.local/bin")} {
-		if sameWindowTools(native, executable) && executableFile(filepath.Join(packageBin, "beam")) && executableFile(filepath.Join(packageBin, "cast")) {
-			return packageBin
+	if prefix, ok := strings.CutSuffix(app, "/share/rimokon/apps/linux"); ok {
+		packaged := filepath.Join(prefix, "bin")
+		if sameFile(filepath.Join(prefix, "lib/rimokon/bin", naming.New), executable) && executableFile(filepath.Join(packaged, naming.New)) {
+			return packaged
 		}
 	}
-	return bin
+	return filepath.Dir(executable)
 }
 
-func sameWindowTools(bin, executable string) bool {
-	actual, err := os.Stat(executable)
+func sameFile(a, b string) bool {
+	there, err := os.Stat(a)
 	if err != nil {
 		return false
 	}
-	for _, tool := range []string{"beam", "cast"} {
-		info, err := os.Stat(filepath.Join(bin, tool))
-		if err != nil || !os.SameFile(actual, info) {
-			return false
-		}
-	}
-	return true
+	other, err := os.Stat(b)
+	return err == nil && os.SameFile(there, other)
 }
 
 func executableFile(path string) bool {

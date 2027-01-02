@@ -100,7 +100,6 @@ func (d *Doctor) checkConfig(r *Report) house {
 	h, err := readHouse()
 	if err != nil {
 		var unreadable config.Unreadable
-		var legacy config.LegacyConfig
 		var notPlain config.NotPlain
 		var odd config.NotUTF8
 		switch {
@@ -110,11 +109,11 @@ func (d *Doctor) checkConfig(r *Report) house {
 				detail, fix = unreadable.Error(), "make "+unreadable.Path+" a file you can read"
 			}
 			r.add("config", Fail, "config", detail, fix)
-		case errors.As(err, &legacy):
-			r.add("config", Fail, "config", err.Error(), "")
 		case errors.As(err, &notPlain):
 			if notPlain.Path == conf {
 				r.add("config", Fail, "TOML settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, conf, notPlain.Why), "edit config.toml")
+			} else if old := notPlain.Renamed(); old != "" {
+				r.add("config", Fail, "plain settings", fmt.Sprintf("line %d of %s: %s", notPlain.Line, notPlain.Path, old), "rimokon settings move")
 			} else {
 				why := strings.TrimPrefix(notPlain.Why, "settings are plain values, which Rimokon doesn't run as shell: ")
 				if strings.HasPrefix(why, "settings are plain NAME=value lines,") {
@@ -567,4 +566,8 @@ func (d *Doctor) checkSpeakers(r *Report, speakers []*config.Dict, answered map[
 			r.add("speaker "+sp.Value("name"), Fail, "answers", host+" doesn't answer", fix+d.macMayBar(reply))
 		}
 	}
+}
+func isFile(path string) bool {
+	st, err := os.Stat(path)
+	return err == nil && st.Mode().IsRegular()
 }

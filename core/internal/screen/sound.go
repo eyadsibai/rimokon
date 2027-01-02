@@ -204,7 +204,7 @@ func (s *Screen) audio(ctx context.Context, args []string) error {
 	case "off":
 		to = "local"
 	default:
-		return failure("usage: tv-screen audio [tv|local|toggle]")
+		return failure("usage: rimokon screen audio [tv|local|toggle]")
 	}
 	return s.locked(ctx, func(letGo func()) error {
 		before, err := s.readSound(ctx)
@@ -302,7 +302,7 @@ func (s *Screen) audioToTV(ctx context.Context, letGo func(), before soundState)
 	case ctx.Err() != nil:
 		return ctx.Err()
 	case !on:
-		s.say("audio default set to TV for next 'tv-screen on'")
+		s.say("audio default set to TV, for the next rimokon screen on")
 	case connected:
 		s.say("audio routed to TV")
 	default:

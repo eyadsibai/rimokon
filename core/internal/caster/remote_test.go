@@ -73,7 +73,7 @@ func roomRoutes(t *testing.T, conf string) {
 	t.Setenv("CAST_HOST", "")
 	t.Setenv(route.Selected, "")
 	t.Setenv(route.Local, "")
-	h.write("config/beam/config.toml", conf, 0600)
+	h.write("config/rimokon/config.toml", conf, 0600)
 	t.Cleanup(func() { route.Saved(nil) }) // the next test has other TVs at these addresses
 }
 

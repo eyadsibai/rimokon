@@ -298,7 +298,6 @@ func TestRelocation187StatusLeavesADeviceThatIsntPaired(t *testing.T) {
 			box = "[tv.box]\nkind = 'chromecast'\nhost = '192.0.2.24'\n"
 		}
 		h, before := knownHome(t, k, box)
-		h.Stub("tv-screen", "exit 1")
 		devices := []contract.Device{k.device(knownOld, k.other), k.device(knownNew, k.id)}
 		for _, words := range [][]string{k.says("status"), k.says("status", "--json"), {"status", "--all"}, {"status", "--all", "--json"}} {
 			h.macs(knownOld, knownMAC)
@@ -516,10 +515,11 @@ func TestRelocation187CastingGoesWhereTheDeviceIs(t *testing.T) {
 			t.Skip("it isn't cast to")
 		}
 		h, before := knownHome(t, k, "")
-		h.Stub("add", `"$1" add "$2"; code=$?; "$1" quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
+		must(t, os.Remove(h.Path("bin", "cast")))                                                      // not the stand-in
+		h.Stub("add", `rimokon cast add "$1"; code=$?; rimokon cast quit >/dev/null 2>&1; exit $code`) // the caster it started ends with it
 		add := func(d contract.Device) *contract.LabResult {
 			return h.lab.Run(h.With("BEAM_NO_DISCOVERY=", "BEAM_TV=den"), []contract.Device{d},
-				"add", h.Path("install/bin/cast"), "http://192.0.2.99/film.mp4")
+				"add", "http://192.0.2.99/film.mp4")
 		}
 		if r := add(k.device(knownOld, k.other)); r.Code == 0 || !strings.Contains(r.Err, "another device answers at the "+k.what+"'s address") || h.conf() != before {
 			t.Errorf("exit %d, %q, %q; the config is %q", r.Code, r.Out, r.Err, h.conf())

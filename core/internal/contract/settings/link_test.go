@@ -58,7 +58,7 @@ func TestLink_AReadOnlyConfig(t *testing.T) {
 	text := strings.Replace(usual, "speaker = 'arc'\n", "", 1)
 	real := h.readOnly(text, nil)
 	h.Beam("link", "den").Want(0, "", "") // the config says nothing of a speaker: it's learned
-	if got := h.read(learnedFile); got != "BEAM_TV_living='lg 127.0.0.20 mac=aa:bb:cc:dd:ee:ff speaker=den'\n" {
+	if got := h.read(learnedFile); got != "RIMOKON_TV_living='lg 127.0.0.20 mac=aa:bb:cc:dd:ee:ff speaker=den'\n" {
 		t.Errorf("learned %q", got)
 	}
 	if r := h.Beam("tvs"); !strings.Contains(r.Out, "speaker=den") {
@@ -166,7 +166,7 @@ func TestForget_ACurrentTVThatsGoneDoesntStopIt(t *testing.T) {
 func TestForget_AReadOnlyConfigKeepsTheKeysToo(t *testing.T) {
 	h := forgetHome(t)
 	before := h.keyFiles()
-	real := h.readOnly(usual, ptr(`BEAM_TV_den="dlna 127.0.0.50"`+"\n"))
+	real := h.readOnly(usual, ptr(`RIMOKON_TV_den="dlna 127.0.0.50"`+"\n"))
 	for _, tv := range []string{"living", "bedroom"} { // the current one, and another
 		h.Beam("forget", tv).Want(2, "", h.readOnlyWhy("sets this"))
 	}
@@ -182,7 +182,7 @@ func TestForget_AReadOnlyConfigKeepsTheKeysToo(t *testing.T) {
 
 func TestForget_ALearnedTVAReadOnlyConfigMakesTheCurrentOne(t *testing.T) {
 	h := forgetHome(t)
-	learned := "BEAM_TV_living='lg 127.0.0.20'\n"
+	learned := "RIMOKON_TV_living='lg 127.0.0.20'\n"
 	h.readOnly("default = 'living'\n", &learned)
 	h.Beam("forget", "living").Want(2, "", h.readOnlyWhy("sets this"))
 	if got := h.read(learnedFile); got != learned {
@@ -198,7 +198,7 @@ func TestForget_ALearnedTVAReadOnlyConfigMakesTheCurrentOne(t *testing.T) {
 func TestLink_PreservesAnExplicitEmptyMAC(t *testing.T) {
 	h := newHome(t)
 	text := "default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.50'\nmac = ''\nspeaker = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.60'\n"
-	learned := "BEAM_TV_den='lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff'\n"
+	learned := "RIMOKON_TV_den='lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff'\n"
 	h.write(text, &learned)
 	h.Beam("link", "none").Want(0, "", "")
 	h.wantConf(strings.Replace(text, "speaker = 'arc'\n", "", 1))

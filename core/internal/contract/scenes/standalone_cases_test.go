@@ -29,7 +29,7 @@ func TestSceneSpeakerOverridesSavedDefault(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { sim.Close() })
 	h = h.With(fmt.Sprintf("BEAM_SONOS_PORT=%d", sim.Port()))
-	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nBEAM_SONOS = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n[speaker.bedroom]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
+	h.ConfigTOML("default = 'den'\n[tv.den]\nkind = 'lg'\nhost = '127.0.0.9'\n[environment]\nRIMOKON_SONOS = 'arc'\n[speaker.arc]\nkind = 'sonos'\nhost = '127.0.0.9'\n[speaker.bedroom]\nkind = 'sonos'\nhost = '127.0.0.1'\n")
 	scene(t, h, "movie", "vol 20\n")
 
 	for _, tc := range []struct {
@@ -136,7 +136,7 @@ func TestSceneDevModeRenewSelectsOnlyLGs(t *testing.T) {
 		}
 	}
 
-	const refused = "beam: the den (cec) can't use LG's Developer Mode\n"
+	const refused = "rimokon: the den (cec) can't use LG's Developer Mode\n"
 	for _, tc := range []struct {
 		current, line string
 		args          []string
@@ -162,7 +162,7 @@ func TestSceneSleepTimerForms(t *testing.T) {
 	h.ConfigTOML("default = 'living'\n[tv.living]\nkind = 'lg'\nhost = '127.0.0.9'\n")
 	h.Stub("systemd-run", "exit 0")
 	h.Stub("systemctl", "exit 0")
-	record := h.Path("run/beam-sleep/living.json")
+	record := h.Path("run/rimokon-sleep/living.json")
 	for i, set := range []string{"off --in 5", "off --in=5", "tv off --in 5"} {
 		cancel := []string{"off --cancel", "tv off --cancel", "tv off --cancel"}[i]
 		scene(t, h, "later", set+"\n")

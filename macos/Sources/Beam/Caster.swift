@@ -9,7 +9,7 @@ struct Video: Identifiable, Hashable {
     let size: Double
     let position: Double
     var thumb: String
-    /// From a Jellyfin or Plex library (`beam library`), not a file here
+    /// From a Jellyfin or Plex library (`rimokon library`), not a file here
     var library = false
     var container = false
     var dlna = false
@@ -22,7 +22,7 @@ struct Video: Identifiable, Hashable {
         library ? name : name.replacingOccurrences(of: #"\.[A-Za-z0-9]{2,4}$"#, with: "", options: .regularExpression)
     }
 
-    /// A `beam library search --json` row
+    /// A `rimokon library search --json` row
     init(libraryRow r: [String: Any]) {
         let isEpisode = r.str("type") == "episode"
         var place = ""
@@ -90,7 +90,7 @@ final class Caster: ObservableObject {
     @Published var ytStatus = ""            // a YouTube link starting on the TV
     private var youtube: LineProcess?
     private var ytRun = 0
-    /// Jellyfin and Plex libraries (`beam library`): their names, the one shown ("" for this
+    /// Jellyfin and Plex libraries (`rimokon library`): their names, the one shown ("" for this
     /// Mac's videos), and what it last answered
     @Published var libraries: [String] = []
     @Published private(set) var directories: Set<String> = []
@@ -166,7 +166,7 @@ final class Caster: ObservableObject {
     @Published var libError = ""
     /// The query libItems answer ("" for what's recent); nil until one has
     @Published var libQuery: String?
-    /// Why `beam library list` failed, last time; the list it had before stays
+    /// Why `rimokon library list` failed, last time; the list it had before stays
     @Published var libListError = ""
     private var libAsked = 0
     /// The source and query of the search running, so asking again for the same one waits for it
@@ -187,7 +187,7 @@ final class Caster: ObservableObject {
             let w = LineProcess(onLine: { [weak self] line in self?.take(line) },
                                 onExit: { [weak self] _, _ in self?.watcher = nil })
             watcher = w
-            w.start("cast", ["watch"])
+            w.start("rimokon", ["cast", "watch"])
         } else if watchers <= 0 {
             watchers = 0
             watcher?.stop()
@@ -205,7 +205,7 @@ final class Caster: ObservableObject {
     func loadVideos() {
         error = ""
         Task {
-            let r = await Shell.run("cast", ["videos"], timeout: 60)
+            let r = await Shell.run("rimokon", ["cast", "videos"], timeout: 60)
             guard r.ok else { error = r.reason; return }
             videos = JSON.array(r.out).map {
                 Video(path: $0.str("path"), name: $0.str("name"), folder: $0.str("folder"),
@@ -217,9 +217,9 @@ final class Caster: ObservableObject {
 
     func loadLibraries() {
         Task {
-            let r = await Shell.run("beam", ["library", "list", "--json"], timeout: 30)
+            let r = await Shell.run("rimokon", ["library", "list", "--json"], timeout: 30)
             guard r.ok else {  // not an empty list: keep what we had, and say so
-                libListError = r.reason.replacingOccurrences(of: "beam: ", with: "")
+                libListError = r.reason.replacingOccurrences(of: "rimokon: ", with: "")
                 return
             }
             libListError = ""
@@ -247,7 +247,7 @@ final class Caster: ObservableObject {
                              : ["library", "search", "--json", "--library", name, "--stdin"]
         libBusy = true
         Task {
-            let r = await Shell.run("beam", args, timeout: 60, input: q.isEmpty ? nil : q + "\n")
+            let r = await Shell.run("rimokon", args, timeout: 60, input: q.isEmpty ? nil : q + "\n")
             guard asked == libAsked, name == source else { return }  // a newer search took over
             libBusy = false
             libPending = nil
@@ -261,7 +261,7 @@ final class Caster: ObservableObject {
                 libError = ""
             } else {
                 libItems = []
-                libError = r.reason.replacingOccurrences(of: "beam: ", with: "")
+                libError = r.reason.replacingOccurrences(of: "rimokon: ", with: "")
             }
         }
     }
@@ -275,14 +275,15 @@ final class Caster: ObservableObject {
             }
         })
         thumbs = t
-        t.start("cast", ["thumbs"])
+        t.start("rimokon", ["cast", "thumbs"])
     }
 
-    func command(_ args: [String], input: String? = nil, with tool: String = "cast") {
+    /// A cast command, for the TV named or else whichever the caster has.
+    func command(_ args: [String], input: String? = nil, on tv: String = "") {
         store.newAction()
         error = ""
         Task {
-            let r = await Shell.run(tool, args, timeout: 120, input: input)
+            let r = await Shell.run("rimokon", pinned(["cast"] + args, to: tv), timeout: 120, input: input)
             if !r.ok { error = r.reason }
         }
     }
@@ -290,8 +291,7 @@ final class Caster: ObservableObject {
     /// The Remote's buttons for the cast: they name the TV that has it, not the Remote's. One that's out
     /// of the settings can't be named, and what it has goes on: the caster knows where.
     func control(_ args: [String]) {
-        guard store.tvs.contains(where: { $0.id == status.tv }) else { command(args); return }
-        command(pinned(["cast"] + args, to: status.tv), with: "beam")
+        command(args, on: store.tvs.contains { $0.id == status.tv } ? status.tv : "")
     }
 
     /// `cast play|add` with files, folders or links: they go on its stdin, one a
@@ -331,7 +331,7 @@ final class Caster: ObservableObject {
         })
         youtube?.stop()
         youtube = p
-        p.start("beam", ["tv", "youtube", "--stdin"], input: link + "\n")
+        p.start("rimokon", ["tv", "youtube", "--stdin"], input: link + "\n")
     }
 
     /// fromStart: whatever is remembered of it.

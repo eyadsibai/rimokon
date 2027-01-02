@@ -54,7 +54,7 @@ var configs = map[string]string{
 	"text":              "[tv.a]\nextra.room = 'télé'\nextra.x = '\"q\"'\nextra.y = '\\z' # a note, é ü\nkind = 'lg'\nhost = '127.0.0.33'\n[speaker.s]\nzone = 'zone2'\nkind = 'YAMAHA'\nhost = '127.0.0.41'\n",
 }
 
-// TOML permits CRLF; legacy CR-only line boundaries are covered by the converter.
+// TOML permits CRLF.
 var crlfConfigs = map[string]string{
 	"CRLF":            "default = 'b'\r\n[tv.a]\r\nkind = 'lg'\r\nhost = '127.0.0.20' # x\r\n[tv.b]\r\nkind = 'lg'\r\n[speaker.s]\r\nkind = 'sonos'\r\nhost = '127.0.0.40'\r\n[speaker.den]\r\nkind = 'heos'\r\nhost = '127.0.0.41'\r\n",
 	"CRLF, the usual": strings.ReplaceAll(usual, "\n", "\r\n"),
@@ -100,7 +100,7 @@ func TestTheFilesAChangeLeaves(t *testing.T) {
 	commands := [][]string{{"use", "a"}, {"use", "living"}, {"-t", "a", "link", "s"}, {"link", "den"},
 		{"link", "none"}, {"use", "b"}, {"forget", "a"}, {"forget", "living"}, {"logs", "--debug-on"},
 		{"forget", "b"}, {"-t", "a", "link", "den"}}
-	learned := "BEAM_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# BEAM_TV=z"
+	learned := "RIMOKON_TV_z=\"lg 127.0.0.50 mac=aa:bb:cc:dd:ee:ff\"\n# RIMOKON_TV=z"
 	for name, text := range changeConfigs() {
 		for _, l := range []*string{nil, &learned} {
 			with := map[bool]string{false: "", true: ", learned"}[l != nil]

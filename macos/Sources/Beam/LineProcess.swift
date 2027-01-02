@@ -25,7 +25,7 @@ private final class LastLine: @unchecked Sendable {
     }
 }
 
-/// A long-running command whose stdout arrives a line at a time (`beam tv pipe`,
+/// A long-running command whose stdout arrives a line at a time (`rimokon tv pipe`,
 /// `cast watch`, `cast thumbs`), optionally with a stdin to write to. Once it is
 /// stopped or restarted, the old run's lines and onExit are dropped: the owner
 /// already knows it ended.

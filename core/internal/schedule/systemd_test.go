@@ -27,11 +27,11 @@ func TestSystemdRecurringTimer(t *testing.T) {
 		t.Fatal(err)
 	}
 	log := filepath.Join(home, "systemctl.log")
-	if err := os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$HOME/systemctl.log\"\nif [ \"$2\" = show ]; then printf '%s\\n' \"$XDG_STATE_HOME/beam/schedule/rimokon-schedule.timer\"; fi\n"), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "systemctl"), []byte("#!/bin/sh\nprintf '%s\\n' \"$@\" >> \"$HOME/systemctl.log\"\nif [ \"$2\" = show ]; then printf '%s\\n' \"$XDG_STATE_HOME/rimokon/schedule/rimokon-schedule.timer\"; fi\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
-	dir := filepath.Join(home, "state", "beam", "schedule")
+	dir := filepath.Join(home, "state", "rimokon", "schedule")
 	launcher := filepath.Join(home, "beam % dollar $ path")
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestSystemdRecurringTimer(t *testing.T) {
 			t.Errorf("missing %q in timer", want)
 		}
 	}
-	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "beam %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME=", "BEAM_NO_DISCOVERY=1"} {
+	for _, want := range []string{"Type=oneshot", "ExecStart=:\"", "beam %% dollar $ path\" --sleep-timer schedule-worker", "XDG_STATE_HOME=", "RIMOKON_NO_DISCOVERY=1"} {
 		if !strings.Contains(string(service), want) {
 			t.Errorf("missing %q in service", want)
 		}
@@ -129,7 +129,7 @@ func TestSystemdDoesNotReplaceBoundProfile(t *testing.T) {
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
-	s := Systemd{Dir: filepath.Join(home, "state", "beam", "schedule"), Launcher: launcher}
+	s := Systemd{Dir: filepath.Join(home, "state", "rimokon", "schedule"), Launcher: launcher}
 	store := Store{Dir: s.Dir}
 	rule, _ := ParseRule("daily", "23:00", "UTC")
 	add := func() error {
@@ -227,14 +227,14 @@ func TestStopUsingMissingFragmentWithLinkedStateParent(t *testing.T) {
 	if err := os.Symlink(real, link); err != nil {
 		t.Fatal(err)
 	}
-	own := filepath.Join(real, "beam", "schedule", "rimokon-schedule.timer")
-	s := Systemd{Dir: filepath.Join(link, "beam", "schedule")}
+	own := filepath.Join(real, "rimokon", "schedule", "rimokon-schedule.timer")
+	s := Systemd{Dir: filepath.Join(link, "rimokon", "schedule")}
 	for _, tc := range []struct {
 		name, fragment string
 		foreign        bool
 	}{
 		{"same missing location", own, false},
-		{"other missing location", filepath.Join(home, "other", "beam", "schedule", "rimokon-schedule.timer"), true},
+		{"other missing location", filepath.Join(home, "other", "rimokon", "schedule", "rimokon-schedule.timer"), true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -268,9 +268,9 @@ func TestSystemdRefreshesWorkerOrRebindsInactiveStore(t *testing.T) {
 			t.Setenv("PATH", home)
 			const manager = `#!/bin/sh
 if [ "$2" = show ]; then
-	printf '%s\n' "$XDG_STATE_HOME/beam/schedule/rimokon-schedule.timer"
+	printf '%s\n' "$XDG_STATE_HOME/rimokon/schedule/rimokon-schedule.timer"
 elif [ "$2" = daemon-reload ]; then
-	while IFS= read -r line; do printf '%s\n' "$line"; done < "$XDG_STATE_HOME/beam/schedule/rimokon-schedule.service" > "$HOME/reloaded"
+	while IFS= read -r line; do printf '%s\n' "$line"; done < "$XDG_STATE_HOME/rimokon/schedule/rimokon-schedule.service" > "$HOME/reloaded"
 fi
 `
 			if err := os.WriteFile(filepath.Join(home, "systemctl"), []byte(manager), 0700); err != nil {
@@ -280,7 +280,7 @@ fi
 			if err := os.WriteFile(launcher, nil, 0700); err != nil {
 				t.Fatal(err)
 			}
-			timer := Systemd{Dir: filepath.Join(home, "state", "beam", "schedule"), Launcher: launcher}
+			timer := Systemd{Dir: filepath.Join(home, "state", "rimokon", "schedule"), Launcher: launcher}
 			store := Store{Dir: timer.Dir}
 			rule, _ := ParseRule("daily", "23:00", "UTC")
 			add := func() Record {
@@ -357,7 +357,7 @@ func TestWorkerFoldersRefusesAmbiguousEnvironment(t *testing.T) {
 		t.Fatal(err)
 	}
 	pathLine := "Environment=" + pathWord + "\n"
-	const noDiscovery = "Environment=\"BEAM_NO_DISCOVERY=1\"\n"
+	const noDiscovery = "Environment=\"RIMOKON_NO_DISCOVERY=1\"\n"
 	for _, tc := range []struct {
 		name, unit string
 	}{
@@ -368,7 +368,7 @@ func TestWorkerFoldersRefusesAmbiguousEnvironment(t *testing.T) {
 		{"duplicate config", base + "Environment=\"XDG_CONFIG_HOME=/other\"\n"},
 		{"duplicate path", base + "Environment=\"PATH=/other\"\n"},
 		{"unknown variable", base + "Environment=\"UNKNOWN=/other\"\n"},
-		{"discovery enabled", strings.Replace(base, noDiscovery, "Environment=\"BEAM_NO_DISCOVERY=0\"\n", 1)},
+		{"discovery enabled", strings.Replace(base, noDiscovery, "Environment=\"RIMOKON_NO_DISCOVERY=0\"\n", 1)},
 		{"discovery omitted", strings.Replace(base, noDiscovery, "", 1)},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -396,7 +396,7 @@ func TestSystemdRefusesUnverifiedWorkerBinding(t *testing.T) {
 	if err := os.WriteFile(launcher, nil, 0700); err != nil {
 		t.Fatal(err)
 	}
-	svc := Systemd{Dir: filepath.Join(home, "state", "beam", "schedule"), Launcher: launcher}
+	svc := Systemd{Dir: filepath.Join(home, "state", "rimokon", "schedule"), Launcher: launcher}
 	store := Store{Dir: svc.Dir}
 	rule, err := ParseRule("daily", "23:00", "UTC")
 	if err != nil {

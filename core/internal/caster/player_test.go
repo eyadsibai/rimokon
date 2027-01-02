@@ -773,9 +773,9 @@ func TestTheQueue(t *testing.T) {
 		args []any
 		want string
 	}{
-		{"jump", []any{"two"}, "can't read 'two' as a video's number; cast status lists them"},
-		{"jump", nil, "something is missing from that command; see: cast --help"},
-		{"seek", nil, "something is missing from that command; see: cast --help"},
+		{"jump", []any{"two"}, "can't read 'two' as a video's number; rimokon cast status lists them"},
+		{"jump", nil, "something is missing from that command; see: rimokon cast --help"},
+		{"seek", nil, "something is missing from that command; see: rimokon cast --help"},
 		{"play", nil, "there's nothing to play"},
 		{"dance", nil, "unknown command 'dance'"},
 	} {
@@ -830,11 +830,6 @@ func TestTheQueueIsKept(t *testing.T) {
 			t.Errorf("%s: %+v at %d", text, k.items, k.index)
 		}
 	}
-	os.WriteFile(k.queueFile, []byte(`{"items": [{"src": "library:home:1", "kind": "file"}]}`), 0o600)
-	k.begin()
-	if k.items[0].Kind != "library" || !k.items[0].Subs {
-		t.Error(k.items)
-	}
 }
 
 func TestAFileItCantRead(t *testing.T) {
@@ -845,7 +840,7 @@ func TestAFileItCantRead(t *testing.T) {
 	k.do("play", on("192.0.2.1"), filepath.Join(k.dir, "nothing.mp4"))
 	k.settle()
 	k.is("error", "file is gone: "+filepath.Join(k.dir, "nothing.mp4"))
-	log, _ := os.ReadFile(filepath.Join(k.dir, "state", "rimokon", "beam.log"))
+	log, _ := os.ReadFile(filepath.Join(k.dir, "state", "rimokon", "rimokon.log"))
 	if !strings.Contains(string(log), "error (file, 1 of 1): can't read the file") ||
 		!strings.Contains(string(log), "error (file, 1 of 1): the file is gone") || strings.Contains(string(log), ".mp4") {
 		t.Errorf("%s", log)

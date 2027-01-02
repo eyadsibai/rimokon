@@ -105,7 +105,7 @@ func TestStopped_WhileItSearches(t *testing.T) {
 	if r.Code != 130 || strings.ReplaceAll(r.Out, "^C", "") != search {
 		t.Errorf("exit %d; the terminal shows %q", r.Code, r.Out)
 	}
-	if log := h.read(logFile); !regexp.MustCompile(` beam ERROR \[\d+\] setup: exit 130 in \d\.\d\ds[^\n]*: stopped by a signal\n\z`).MatchString(log) {
+	if log := h.read(logFile); !regexp.MustCompile(` rimokon ERROR \[\d+\] setup: exit 130 in \d\.\d\ds[^\n]*: stopped by a signal\n\z`).MatchString(log) {
 		t.Errorf("the log is %q", log)
 	}
 }

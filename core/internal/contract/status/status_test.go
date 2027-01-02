@@ -30,7 +30,7 @@ const (
 	scenes  = "config/beam/scenes"
 	learned = "state/beam/learned"
 	log     = "state/beam/beam.log"
-	sleeps  = "run/beam-sleep"
+	sleeps  = "run/rimokon-sleep"
 )
 
 // others are TVs and speakers besides living, that nothing answers at.
@@ -47,7 +47,7 @@ speaker.den.pid = "5"
 
 // deviceTools are what a TV or a speaker is reached with: none of these commands runs one
 // (the harness's own tripwires have the old TV tools).
-var deviceTools = []string{"cast", "dlna", "tv-screen", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
+var deviceTools = []string{"cast", "sonos", "uv", "cec-client", "adb", "avahi-resolve"}
 
 // to is changes to the simulator (lg.Sim.Set says what there is).
 type to = map[string]any

@@ -26,6 +26,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	acceptance "github.com/eyadsibai/rimokon/core/internal/e2e"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 const deadProxy = "http://127.0.0.1:9"
@@ -87,7 +88,7 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 			r = nil
 		}
 	}()
-	r.beam = filepath.Join(root, "install", "bin", "beam")
+	r.beam = filepath.Join(root, "install", "bin", "rimokon")
 	if err = installBeam(artifact, r.beam); err != nil {
 		return r, err
 	}
@@ -111,7 +112,7 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 		return r, err
 	}
 	// The logs of a journey that fails are printed: they're to have what the TV answered to Play (#770).
-	r.env["CAST_DEBUG"] = "1"
+	r.env["RIMOKON_CAST_DEBUG"] = "1"
 	// Parse a scratch copy with the actual staged Beam's config-only
 	// commands. The root watchdog covers even the nested scratch profile.
 	profiles, err := acceptance.ReadProfileFiles(root, filepath.Join(sources.ConfigDir, "config.toml"), sources.LearnedFile,
@@ -139,7 +140,7 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 	if err = os.Mkdir(filepath.Join(root, "config"), 0o700); err != nil {
 		return r, err
 	}
-	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", "beam"), sources.ConfigDir, intent.host, intent.speaker, intent.optional.devmode, profiles)
+	r.selection, err = acceptance.CopyRealConfig(filepath.Join(root, "config", naming.New), sources.ConfigDir, intent.host, intent.speaker, intent.optional.devmode, profiles)
 	if err != nil {
 		return r, err
 	}
@@ -152,7 +153,7 @@ func prepare(ctx context.Context, intent Intent, sources Sources, parent string)
 			return r, err
 		}
 	}
-	r.env["DLNA_PORT"] = "8765"
+	r.env["RIMOKON_DLNA_PORT"] = "8765"
 	noProxy := "127.0.0.1,localhost," + intent.host
 	if r.selection.Speaker != nil {
 		speaker := r.selection.Speaker
@@ -240,11 +241,6 @@ func installBeam(source *os.File, dest string) error {
 	if err = os.Chmod(dest, 0o700); err != nil {
 		return err
 	}
-	for _, name := range []string{"cast", "dlna", "tv-screen"} {
-		if err = os.Symlink("beam", filepath.Join(dir, name)); err != nil {
-			return err
-		}
-	}
 	// Tripwire for the removed Python LG tool.
 	return os.WriteFile(filepath.Join(dir, "lgtv"), []byte("#!/bin/sh\ntouch \"$HOME/legacy-lgtv-ran\"\nexit 127\n"), 0o700)
 }
@@ -291,7 +287,7 @@ func scratchEnv(root, path string) (map[string]string, error) {
 		"TMPDIR":                   filepath.Join(root, "tmp"),
 		"DBUS_SESSION_BUS_ADDRESS": "unix:path=" + filepath.Join(root, "run", "bus"),
 		"DBUS_SYSTEM_BUS_ADDRESS":  "unix:path=" + filepath.Join(root, "run", "bus"),
-		"BEAM_NO_DISCOVERY":        "1", "HTTP_PROXY": deadProxy, "HTTPS_PROXY": deadProxy,
+		"RIMOKON_NO_DISCOVERY":     "1", "HTTP_PROXY": deadProxy, "HTTPS_PROXY": deadProxy,
 		"http_proxy": deadProxy, "https_proxy": deadProxy, "NO_PROXY": "", "no_proxy": "",
 	}
 	for _, key := range []string{"XDG_RUNTIME_DIR", "TMPDIR", "XDG_PICTURES_DIR"} {
@@ -304,11 +300,11 @@ func scratchEnv(root, path string) (map[string]string, error) {
 
 func (r *runner) readProfiles(ctx context.Context, beam string, env map[string]string) (acceptance.Profiles, error) {
 	safe := maps.Clone(env)
-	safe["BEAM_NO_DISCOVERY"] = "1"
+	safe["RIMOKON_NO_DISCOVERY"] = "1"
 	safe["NO_PROXY"], safe["no_proxy"] = "", ""
 	safe["HTTP_PROXY"], safe["HTTPS_PROXY"], safe["http_proxy"], safe["https_proxy"] = deadProxy, deadProxy, deadProxy, deadProxy
-	delete(safe, "BEAM_TV")
-	delete(safe, "LGTV_HOST")
+	delete(safe, "RIMOKON_TV")
+	delete(safe, "RIMOKON_LG_HOST")
 	profiles := acceptance.Profiles{}
 	for _, entry := range []struct {
 		command string
@@ -369,7 +365,7 @@ func (r *runner) verifySelection(ctx context.Context, env map[string]string) err
 	if _, err := r.privateProfilePath(false); err != nil {
 		return err
 	}
-	if env["BEAM_NO_DISCOVERY"] != "1" {
+	if env["RIMOKON_NO_DISCOVERY"] != "1" {
 		return errors.New("the real LG runner must keep discovery disabled")
 	}
 	profiles, err := r.readProfiles(ctx, r.beam, env)
@@ -483,8 +479,8 @@ func (r *runner) start(ctx context.Context, args []string, overrides map[string]
 	}
 	env := maps.Clone(r.env)
 	for name, value := range overrides {
-		if !(name == "BEAM_TV" && value == r.selection.TV.Name) &&
-			!(name == "BEAM_SPEAKER" && r.selection.Speaker != nil && value == r.selection.Speaker.Name && r.speakerLink == value) {
+		if !(name == "RIMOKON_TV" && value == r.selection.TV.Name) &&
+			!(name == "RIMOKON_SPEAKER" && r.selection.Speaker != nil && value == r.selection.Speaker.Name && r.speakerLink == value) {
 			return nil, errors.New("unsafe directed journey environment override")
 		}
 		env[name] = value
@@ -727,7 +723,7 @@ func (r *runner) Speaker(ctx context.Context, args ...string) (string, error) {
 		return "", err
 	}
 	env["NO_PROXY"], env["no_proxy"] = speaker.Host, speaker.Host
-	dir := filepath.Join(root, "config", "beam")
+	dir := filepath.Join(root, "config", naming.New)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -772,13 +768,13 @@ func (r *runner) Speaker(ctx context.Context, args ...string) (string, error) {
 // reads settings or a reset writes them. The private scratch is owned by this
 // run; all journey groups are stopped before resetting the selected profile.
 func (r *runner) privateProfilePath(allowMissing bool) (string, error) {
-	for _, path := range []string{r.root, filepath.Join(r.root, "config"), filepath.Join(r.root, "config", "beam")} {
+	for _, path := range []string{r.root, filepath.Join(r.root, "config"), filepath.Join(r.root, "config", naming.New)} {
 		stat, err := os.Lstat(path)
 		if err != nil || !stat.IsDir() || stat.Mode().Perm() != 0o700 || !owned(stat) {
 			return "", errors.New("the directed scratch profile directory is not private and owned")
 		}
 	}
-	path := filepath.Join(r.root, "config", "beam", "config.toml")
+	path := filepath.Join(r.root, "config", naming.New, "config.toml")
 	stat, err := os.Lstat(path)
 	if allowMissing && os.IsNotExist(err) {
 		return path, nil

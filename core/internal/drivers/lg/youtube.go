@@ -332,7 +332,7 @@ func (l *youtubeLink) follow() {
 	if err != nil || st != "running" || screen == "" {
 		return
 	}
-	q, events, err := youtube.Bind(context.Background(), screen, "lgtv", "", l.device)
+	q, events, err := youtube.Bind(context.Background(), screen, "", l.device)
 	if err != nil {
 		return
 	}

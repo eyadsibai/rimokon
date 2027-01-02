@@ -49,7 +49,7 @@ var colonMAC = regexp.MustCompile(`(?i)^[0-9a-f]{2}(:[0-9a-f]{2}){5}$`)
 // It is a direct, explicit wake of the selected saved LG's MAC alone. The
 // reader must run the staged beam's config-only commands from scratch.
 func WakeCommand(argv []string, env map[string]string, info Profile, read ReadProfiles) ([]string, map[string]string, error) {
-	if len(argv) < 2 || !(slices.Equal(argv[1:], []string{"on"}) || slices.Equal(argv[1:], []string{"tv", "on"})) || env["BEAM_NO_DISCOVERY"] != "1" {
+	if len(argv) < 2 || !(slices.Equal(argv[1:], []string{"on"}) || slices.Equal(argv[1:], []string{"tv", "on"})) || env["RIMOKON_NO_DISCOVERY"] != "1" {
 		return nil, nil, errors.New("only an explicit LG wake can enable the WOL broadcast")
 	}
 	ip, err := netip.ParseAddr(info.Host)
@@ -70,8 +70,8 @@ func WakeCommand(argv []string, env map[string]string, info Profile, read ReadPr
 		return nil, nil, errors.New("real LG wake requires only the selected LG's unchanged address and MAC, no speaker")
 	}
 	childEnv := maps.Clone(env)
-	childEnv["LGTV_HOST"] = info.Host
-	childEnv["BEAM_NO_DISCOVERY"] = "0"
+	childEnv["RIMOKON_LG_HOST"] = info.Host
+	childEnv["RIMOKON_NO_DISCOVERY"] = "0"
 	return append([]string{argv[0], "-t", info.Name}, argv[1:]...), childEnv, nil
 }
 
@@ -283,29 +283,18 @@ func ReadProfileFiles(parent, userConfig, learned string, register func(string) 
 	if err = register(root); err != nil {
 		return Profiles{}, err
 	}
-	if userConfig != "" {
-		if err := config.LegacyPendingAt(userConfig); err != nil {
-			return Profiles{}, err
-		}
-	}
-	for _, file := range []struct{ src, dst string }{{userConfig, "config/beam/config.toml"}, {learned, "state/beam/learned"}} {
+	for _, file := range []struct{ src, dst string }{{userConfig, "config/rimokon/config.toml"}, {learned, "state/rimokon/learned"}} {
 		if file.src == "" {
 			continue
 		}
 		data, _, readErr := readRegular(file.src)
 		if errors.Is(readErr, fs.ErrNotExist) {
 			// A present but dangling source link is unreadable, not an
-			// empty profile. If the active config disappeared, check the
-			// conversion boundary again before using learned settings alone.
+			// empty profile.
 			if _, statErr := os.Lstat(file.src); statErr == nil {
 				return Profiles{}, readErr
 			} else if !errors.Is(statErr, fs.ErrNotExist) {
 				return Profiles{}, statErr
-			}
-			if file.src == userConfig {
-				if err := config.LegacyPendingAt(userConfig); err != nil {
-					return Profiles{}, err
-				}
 			}
 			continue
 		}

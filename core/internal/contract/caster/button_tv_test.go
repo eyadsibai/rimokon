@@ -37,7 +37,10 @@ func TestACastsButtonsLeaveItOnItsTV(t *testing.T) {
 		{"cast next", object{"state": "playing", "index": 2}, []string{"BEAM_TV=bedroom"}},
 	} {
 		words := strings.Fields(c.line)
-		f.With(c.env...).Run(words[0], words[1:]...).Did("", "")
+		plain := f.Home
+		f.Home = plain.With(c.env...)
+		f.Run(words[0], words[1:]...).Did("", "") // (plain.Run would run the service's stand-in for rimokon)
+		f.Home = plain
 		c.want["tv"] = "living"
 		f.until(c.want)
 		if got := f.actions(bedroom); len(got) != 0 {
@@ -63,7 +66,7 @@ func TestACastsButtonsDontNeedTheDefaultTV(t *testing.T) {
 	f.beamCast("prev").Did("", "")
 	f.until(object{"state": "playing", "index": 0, "tv": "living"})
 
-	const why = "cast: can't find the address of the TV 'bedroom'; is it on? (`rimokon tvs` lists them)\n"
+	const why = "rimokon: can't find the address of the TV 'bedroom'; is it on? (`rimokon tvs` lists them)\n"
 	f.beamCast("add", f.video("c.mp4", nil, nil)).Want(1, "", why)
 	f.ok("stop")
 	f.beamCast("resume").Want(1, "", why)

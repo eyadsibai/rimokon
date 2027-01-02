@@ -279,11 +279,11 @@ func (d *Driver) openTo(ctx context.Context, h, addr string, wait, dialWait time
 	s := &session{d: d, host: h, audioSettings: device.KeptAudioSettings()}
 	cctx, cancel := route.WithTimeout(ctx, h, wait)
 	defer cancel()
-	rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: connecting", h)
+	rimokonlog.LogSafe("rimokon", "DEBUG", "androidtv: connecting", h)
 	c.DialWait, c.Check, c.Voice = dialWait, func(p remotev2.Peer) error { return d.theTV(h, p, voice) }, voice
 	r, err := c.Connect(cctx, net.JoinHostPort(addr, strconv.Itoa(api)), s.event)
 	if err != nil { // (the error is the network's or TLS's own words: nothing of the user's)
-		rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: the connection failed", err.Error())
+		rimokonlog.LogSafe("rimokon", "DEBUG", "androidtv: the connection failed", err.Error())
 	}
 	if other := (anotherTV{}); errors.As(err, &other) {
 		return nil, other
@@ -330,7 +330,7 @@ func (d *Driver) remember(h string) {
 		return
 	}
 	if err := config.LearnTV(d.opened(h), h, ""); err != nil && !rimokonlog.NotSaved("androidtv", err) {
-		rimokonlog.LogSafe("beam-core", "DEBUG", "androidtv: couldn't save the TV's address", osText(err))
+		rimokonlog.LogSafe("rimokon", "DEBUG", "androidtv: couldn't save the TV's address", osText(err))
 	}
 }
 

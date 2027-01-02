@@ -19,7 +19,7 @@ struct AppTests {
         // Never the user's own rimokon
         let env = ProcessInfo.processInfo.environment
         guard env["BEAM_NO_DISCOVERY"] == "1", let home = env["HOME"],
-              Shell.which("beam") == home + "/bin/rimokon" else { fatalError("isolated rimokon required") }
+              Shell.which("rimokon") == home + "/bin/rimokon" else { fatalError("isolated rimokon required") }
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         Task { @MainActor in

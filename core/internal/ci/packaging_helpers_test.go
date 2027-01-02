@@ -69,7 +69,7 @@ func runPackaging(t *testing.T, dir, tools string, extraEnv []string, combine bo
 	cmd := exec.CommandContext(ctx, filepath.Join(tools, "bash"), args...)
 	cmd.Dir = dir
 	cmd.WaitDelay = 2 * time.Second
-	cmd.Env = append([]string{"PATH=" + tools, "HOME=" + t.TempDir(), "BEAM_NO_DISCOVERY=1"}, extraEnv...)
+	cmd.Env = append([]string{"PATH=" + tools, "HOME=" + t.TempDir(), "RIMOKON_NO_DISCOVERY=1"}, extraEnv...)
 	var out, stderr bytes.Buffer
 	cmd.Stdout = &out
 	if combine {

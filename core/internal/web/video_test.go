@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -76,6 +77,15 @@ func TestTheVideoOnTheTV(t *testing.T) {
 		return len(said)
 	}
 	on := f.inFront
+	var pressed atomic.Bool // during a poll. Here and not later, as the apps are looked up with run1 in the background
+	run := b.run1
+	b.run1 = func(argv []string, timeout time.Duration, input string) (bool, string) {
+		ok, out := run(argv, timeout, input)
+		if pressed.Load() && strings.HasSuffix(strings.Join(argv, " "), "--remote-controls") {
+			b.forgetStatus()
+		}
+		return ok, out
+	}
 	asks := func() string { return titleNow(b) }
 	soon := func(what, want string) { t.Helper(); titleSoon(t, b, what, want) }
 
@@ -112,19 +122,12 @@ func TestTheVideoOnTheTV(t *testing.T) {
 	}
 
 	// A poll that a press overtook says it too, or the card would come and go
-	run := b.run1
-	b.run1 = func(argv []string, timeout time.Duration, input string) (bool, string) {
-		ok, out := run(argv, timeout, input)
-		if strings.HasSuffix(strings.Join(argv, " "), "--remote-controls") {
-			b.forgetStatus()
-		}
-		return ok, out
-	}
+	pressed.Store(true)
 	b.forgetStatus()
 	if state := b.status(); state["keep_source"] == nil || state["tv"].(object)["playing"] == nil {
 		t.Errorf("an overtaken poll says %v", state)
 	}
-	b.run1 = run
+	pressed.Store(false)
 
 	on("plex", "basic") // the connection hasn't heard of that yet
 	if title := asks(); title != "" {

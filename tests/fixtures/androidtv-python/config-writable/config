@@ -1,2 +1,0 @@
-BEAM_TV_androidtv='androidtv {host} mac=02:00:00:00:00:40 adb=1 adbport=37123'
-BEAM_TV=androidtv

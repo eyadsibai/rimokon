@@ -97,7 +97,7 @@ func wantSpeakerFailureLog(t *testing.T, h *home, verb, said string) {
 	if len(lines) < 2 {
 		t.Fatal("missing failure log lines")
 	}
-	if !regexp.MustCompile(` beam-core ERROR \[\d+\] ` + regexp.QuoteMeta(verb) + `: exit 1 in .*: ` + regexp.QuoteMeta(said) + ` \(its message is on stderr\)$`).MatchString(lines[len(lines)-1]) {
+	if !regexp.MustCompile(` rimokon ERROR \[\d+\] ` + regexp.QuoteMeta(verb) + `: exit 1 in .*: ` + regexp.QuoteMeta(said) + ` \(its message is on stderr\)$`).MatchString(lines[len(lines)-1]) {
 		t.Error("unexpected command failure log")
 	}
 	if !regexp.MustCompile(` speaker DEBUG \[\d+\] failed: ` + regexp.QuoteMeta(said) + ` `).MatchString(lines[len(lines)-2]) {

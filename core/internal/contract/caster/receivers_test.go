@@ -197,7 +197,7 @@ func TestBroadcastOneFailureLeavesOther(t *testing.T) {
 	bedroom := f.tvs["bedroom"]
 	f.setTV(bedroom, object{"refuse": true})
 	f.configure(tvConfig{"living", "dlna", f.tv.Host()}, tvConfig{"bedroom", "dlna", bedroom.Host()}, tvConfig{"desk", "cec", ""})
-	f.cast("play", f.video("a.mp4", nil, nil), "--all").Want(0, "", "cast: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
+	f.cast("play", f.video("a.mp4", nil, nil), "--all").Want(0, "", "rimokon: skipping desk: it's controlled over HDMI-CEC, which can't take a video\n")
 	states := f.groupStates(object{"living": "playing", "bedroom": "error", "desk": "skipped"})
 	equal(t, states["bedroom"]["message"], "The TV refused the video")
 	equal(t, states["desk"]["message"], "it's controlled over HDMI-CEC, which can't take a video")

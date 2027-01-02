@@ -48,9 +48,6 @@ func (p *queuePlayer) loadQueue() {
 		if it.Kind != "url" && it.Kind != "library" && it.Kind != computerSound {
 			it.Kind = "file"
 		}
-		if isLibrary(src) { // queued by a cast from before libraries, which took them for files
-			it.Kind = "library"
-		}
 		p.items = append(p.items, it)
 	}
 	if o.Has("index") {
@@ -145,7 +142,7 @@ func itemNumber(s string) (int, error) {
 	if errors.Is(err, strconv.ErrRange) {
 		return 0, nil
 	} else if err != nil {
-		return 0, refusal("can't read " + py.Repr(s) + " as a video's number; cast status lists them")
+		return 0, refusal("can't read " + py.Repr(s) + " as a video's number; rimokon cast status lists them")
 	}
 	return at, nil
 }

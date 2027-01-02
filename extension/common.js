@@ -10,7 +10,7 @@ export const YOUTUBE = /^https?:\/\/([\w-]+\.)*(youtube\.com|youtu\.be)\//i;
 const TIMEOUT_MS = 75000;
 
 export class BeamError extends Error {
-  // kind: "unpaired", "down", "pairing", "old", "beam" (beam or cast said no), "timeout"
+  // kind: "unpaired", "down", "pairing", "beam" (beam or cast said no), "timeout"
   constructor(message, kind) {
     super(message);
     this.kind = kind;
@@ -64,11 +64,11 @@ export async function getSettings() {
 }
 
 // One request to rimokon web, with the key in a header (never a cookie, never the address).
-async function request(pairing, header, path, body) {
+async function request(pairing, path, body) {
   if (!pairing) {
     throw new BeamError("Not paired with rimokon web yet: open this extension's options and paste the link rimokon web prints.", "unpaired");
   }
-  const headers = { [header]: pairing.token };
+  const headers = { "X-Rimokon-Token": pairing.token };
   if (body) headers["Content-Type"] = "application/json";
   let r;
   try {
@@ -85,14 +85,11 @@ async function request(pairing, header, path, body) {
     if (e && e.name === "TimeoutError") {
       throw new BeamError(`rimokon web at ${pairing.base} didn't answer in time.`, "timeout");
     }
-    throw new BeamError(`rimokon web isn't running at ${pairing.base}: start it with \`rimokon web\` (\`beam web\` on older versions) on that computer.`, "down");
+    throw new BeamError(`rimokon web isn't running at ${pairing.base}: start it with \`rimokon web\` on that computer.`, "down");
   }
   const j = await r.json().catch(() => null);
   if (r.status === 403) {
-    throw new BeamError("Pairing rejected: the key is out of date. Run `rimokon web` (or `beam web` on older versions) and pair again with the link it prints.", "pairing");
-  }
-  if (r.status === 404) {
-    throw new BeamError("This rimokon web can't take pages yet: update Rimokon, then start rimokon web again.", "old");
+    throw new BeamError("Pairing rejected: the key is out of date. Run `rimokon web` and pair again with the link it prints.", "pairing");
   }
   if (!j || typeof j !== "object") {
     throw new BeamError(`Something answered at ${pairing.base}, but it isn't rimokon web (HTTP ${r.status}).`, "down");
@@ -103,21 +100,8 @@ async function request(pairing, header, path, body) {
   return j.data;
 }
 
-// The v0.12 server permits only X-Beam-Token in CORS. Negotiate using a read
-// before casting so a lost or rejected POST can never send the same link twice.
-async function negotiate(pairing) {
-  try {
-    const header = "X-Rimokon-Token";
-    return { header, tvs: await request(pairing, header, "/tvs") };
-  } catch (e) {
-    if (!(e instanceof BeamError) || !["down", "pairing"].includes(e.kind)) throw e;
-    const header = "X-Beam-Token";
-    return { header, tvs: await request(pairing, header, "/tvs") };
-  }
-}
-
 export async function listTVs(pairing) {
-  return (await negotiate(pairing)).tvs;
+  return request(pairing, "/tvs");
 }
 
 // Send a link: mode "now" or "queue", tv a configured name ("" for the current TV), start in
@@ -126,8 +110,7 @@ export async function sendLink(pairing, url, { mode = "now", tv = "", start = nu
   const body = { url, mode };
   if (tv) body.tv = tv;
   if (Number.isInteger(start) && start > 0 && YOUTUBE.test(url)) body.start = start;
-  const { header } = await negotiate(pairing);
-  return request(pairing, header, "/cast", body);
+  return request(pairing, "/cast", body);
 }
 
 // The bookmarklet for a paired address: it opens rimokon web's /send page with the page (and

@@ -13,6 +13,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/kindtable"
+	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/sim/denonavr"
 )
@@ -156,6 +157,9 @@ func TestStatusOfWhatIsSetUp(t *testing.T) {
 	)
 	answers := device.Status{Name: "Den TV", Power: "Active", App: "com.webos.app.hdmi2", Volume: device.Volume{Level: 20, Known: true, Muted: true},
 		Answered: device.Answered{Power: true, App: true, Volume: true}, Endpoint: "127.0.0.9:3001"}
+	look := lookAtScreen // (its part is in status_screen_test.go, and Linux's alone: {} here)
+	t.Cleanup(func() { lookAtScreen = look })
+	lookAtScreen = func(context.Context, *screen.Screen) screen.Status { panic("not asked") }
 	table := kindtable.New("whatever is set up")
 	for _, c := range []struct {
 		what, conf, tv, speaker, given string
