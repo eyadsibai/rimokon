@@ -204,6 +204,34 @@ A sound mode does not give an activity control of the receiver's volume or mute.
 
 The published HEOS protocol has no sound modes. Asking a TV for its own sound mode (`tv sound-mode`) or picture mode (`rimokon picture-mode --list`) has not been tried yet. Rimokon says so and exits with 2. The speaker checks used simulators.
 
+### Sound and picture modes by device
+
+The speaker tests here used simulators. A TV's own modes are separate from the modes of its linked speaker.
+
+| Output | List sound modes | Read the current one | Set one |
+|---|---|---|---|
+| Sonos home theatre | Rimokon combines two switches [1] | Yes, from both switches [1] | Yes, on a player with both switches [1] |
+| Yamaha MusicCast | Yes, for that zone [2] | Yes [2] | Yes, from that zone's list [2] |
+| Denon or Marantz receiver, IP Control | A list from the manual, which may include modes absent from this receiver [3] | Yes [3] | Yes, subject to the model and source [3] |
+| HEOS speaker (Denon or Marantz) | No request in [4] | No request in [4] | No request in [4] |
+
+| TV or player | List sound | Read sound | Set sound | List picture | Read picture | Set picture |
+|---|---|---|---|---|---|---|
+| LG webOS | not tried | not tried | not tried | not tried | not tried | not tried |
+| Samsung | not tried | not tried | not tried | not tried | not tried | not tried |
+| Android TV and Google TV | not tried | not tried | not tried | not tried | not tried | not tried |
+| Roku | not tried | not tried | not tried | not tried | not tried | not tried |
+| Google Cast | not tried | not tried | not tried | not tried | not tried | not tried |
+| DLNA | not tried | not tried | not tried | not tried | not tried | not tried |
+| HDMI-CEC | not tried | not tried | not tried | not tried | not tried | not tried |
+
+1. Sonos players describe `GetEQ` and `SetEQ` in `RenderingControl1.xml`. The [community list of EQ types](https://sonos.svrooij.io/services/rendering-control.html) covers `NightMode`, `DialogLevel` and `SpeechEnhanceEnabled`. Rimokon combines night sound and speech enhancement into four choices.
+2. Yamaha, *Extended Control API Specification (Basic)*, Rev. 1.10. See `getFeatures` (4.2), `getStatus` (5.1) and `setSoundProgram` (5.8).
+3. Denon, *AVR control protocol*, version 06 (2015), pages 9 to 13 for `MS` and `MS?`. `STANDARD` is in version 03 (2013), page 13. This is the receiver's IP Control socket, separate from HEOS.
+4. *HEOS CLI Protocol Specification* 1.10 lists no sound mode commands.
+
+[How to check a speaker and put its old mode back](testing-on-a-real-tv.md#a-yamaha-musiccast-or-denonmarantz-ip-control-receiver).
+
 ### Several TVs and speakers
 
 Set up as many TVs and speakers as you have; `rimokon setup` offers to do all the TVs it finds at once. A speaker is set up the same way, even with the TV off (`rimokon setup <speaker ip>` works too): it's saved, and the current TV is offered the link. Commands go to one TV, the current one, and its linked speaker:
@@ -1343,8 +1371,8 @@ rimokon sonos <command>        Sonos control: volume [N], relative_volume N, mut
                                playback; with soco-cli installed, any of its commands too
                                state, play, pause, stop and track also work without it, on the
                                whole group through its coordinator
-rimokon picture-mode [--list] [<name>]  ask for a TV picture mode (not tried yet)
-rimokon sound-mode [<name>]  list a speaker's sound modes, or set one (--json too)
+rimokon picture-mode [--list | <name>]  ask for a TV picture mode (not tried yet)
+rimokon sound-mode [--list | <name>]  list a speaker's sound modes, or set one (--json too)
 rimokon vol [N|up|down]        volume: the TV's own, or the speaker linked to it
                                (Sonos, Denon/Marantz HEOS or Yamaha MusicCast)
 rimokon mute | unmute          mute or unmute the TV or linked speaker
