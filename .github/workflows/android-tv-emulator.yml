@@ -237,11 +237,8 @@ jobs:
             if ! token_private; then echo "invalid emulator console token metadata"; exit 1; fi
             if (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_ANDROID_EMULATOR_REUSE_ONLY=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestAndroidSDKEmulator$'); then
               mark go-reuse
-              # The ADB client that controls a Fire TV, against Android's own ADB service (#15). It was written
-              # without an emulator to try it on, so it only warns until somebody has seen it pass here.
-              if ! (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestFireTVDriver$'); then
-                echo "::warning::the Fire TV driver failed against Android's own ADB service (see TestFireTVDriver above)"
-              fi
+              # The ADB client that controls a Fire TV, against Android's own ADB service (#15)
+              (cd core && RIMOKON_ANDROID_EMULATOR_TEST=1 RIMOKON_EMULATOR_HOME="$RUNNER_TEMP/beam-emulator-go" go test -race -count=1 -v ./internal/contract/androidemulator -run '^TestFireTVDriver$') || result=1
             else
               result=1
             fi
