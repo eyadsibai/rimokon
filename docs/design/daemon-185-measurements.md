@@ -73,6 +73,7 @@ From the press until the simulated TV has the key, in ms: the middle of 120 pres
 | | 10 ms | 66 / 75 | 37 / 40 |
 
 - LG, Android TV and Roku were measured before #920 only. Their single commands have the same cheaper start as Samsung's.
+- Samsung's times through an open remote are those of the first key, in 20 remotes that had just been opened. Rimokon leaves a Samsung 200 ms between two keys, as the TV needs that to take them all, so a key that comes sooner waits. Of 120 keys with 60 ms between them, each took about 140 ms.
 - When a Samsung has said nothing for a quarter of a second, its open remote first asks whether it still answers. That's one more exchange, so a key takes about 15 ms with the 10 ms network. That's also what the check below says for a Samsung, as it leaves 300 ms between two keys. Without the question, a TV that hung for a while would do the keys late.
 - 250 ms of an Android TV's 262 are a pause that Rimokon makes after connecting, as the TV can lose a key that comes too soon.
 - The first key after five quiet minutes was as quick: 0.2 to 2.2 ms with no delay.
@@ -103,7 +104,7 @@ It would bring:
 - Single commands that take about as long as a key through an open remote, and a few ms for the program's start.
 - No new connections to an LG or an Android TV while nobody presses anything.
 - What changes on an LG or an Android TV at once in the closed bar, which now takes up to 30 s to see it.
-- With only the bar open, up to half of the processor time that's left. With more open, half to three quarters of it.
+- With only the bar open, up to half of the processor time that's left. With more open, more than half of it.
 
 It would cost:
 
@@ -120,7 +121,7 @@ It would cost:
 
 ## How it was measured, and how to do it again
 
-Each number for a minute comes from one run of five minutes, which began 5 s after everything was open. It had two processor threads of an AMD Ryzen 9 8945HS, at the lowest priority (nice 19), while other work ran on the other threads. A stand-in for the windows asked as often as they do, so what the bar and the windows take themselves isn't in the numbers.
+Each number for a minute comes from one run of five minutes, which began 5 s after everything was open. It had two processor threads of an AMD Ryzen 9 8945HS, at the lowest priority (nice 19), while other work ran on the other threads. The four kinds of TV ran side by side on those two, while the harness takes one after the other. A stand-in for the windows asked as often as they do, so what the bar and the windows take themselves isn't in the numbers. The shared file, and the times of a button before #920, were measured first, with four threads.
 
 [The harness](../../core/internal/contract/speed/idle_test.go) is part of the contract tests. It needs Linux, and no TV: it makes a network of its own that has only loopback. Each ordinary test run opens everything once, to see that it still works. To measure, take a time when the computer has nothing else to do, and build the program as for [the table of commands](../performance.md#repeat-it). Then:
 
