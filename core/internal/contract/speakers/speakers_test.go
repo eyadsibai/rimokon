@@ -334,6 +334,7 @@ type speakerEntry struct {
 	Kind    string `json:"kind"`
 	Name    string `json:"kind_name"`
 	Host    string `json:"host"`
+	CanCast bool   `json:"can_cast"`
 	Current bool   `json:"current"`
 }
 
@@ -360,7 +361,8 @@ func (h *home) status(s speakerJSON) *statusJSON {
 		SleepIn *int   `json:"sleep_in"`
 	}{ID: "living", Kind: "lg", CanCast: true, Host: h.tvHost, Speaker: h.link, Sonos: h.link, Current: true, Default: true})
 	for _, k := range [][2]string{{"arc", "sonos"}, {"den", "heos"}, {"study", "musiccast"}, {"upstairs", "musiccast"}} {
-		j.Speakers = append(j.Speakers, speakerEntry{ID: k[0], Kind: k[1], Name: kindNames[k[1]], Host: loopback, Current: k[0] == s.ID})
+		j.Speakers = append(j.Speakers, speakerEntry{ID: k[0], Kind: k[1], Name: kindNames[k[1]], Host: loopback,
+			CanCast: k[1] == "sonos", Current: k[0] == s.ID})
 	}
 	return &j
 }
