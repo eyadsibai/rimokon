@@ -132,6 +132,14 @@ var (
 	FFmpeg = packages("ffmpeg", "ffmpeg", "ffmpeg", "ffmpeg (enable RPM Fusion first at https://rpmfusion.org/Configuration. If ffmpeg-free is installed, run sudo dnf swap ffmpeg-free ffmpeg --allowerasing)", "ffmpeg")
 	YTDLP  = packages("yt-dlp", "yt-dlp", "yt-dlp", "yt-dlp", "yt-dlp")
 
+	// Recorder is arecord, which works with PipeWire and without. A computer with PipeWire has its
+	// pw-record already, in most cases.
+	Recorder = Commands{
+		Arch: "sudo pacman -S alsa-utils", Debian: "sudo apt install alsa-utils",
+		Fedora: "sudo dnf install alsa-utils", Nix: "nix profile install nixpkgs#alsa-utils",
+		Help: "install alsa-utils with your system's package manager",
+	}
+
 	sunshine = Commands{
 		Mac:     "brew install lizardbyte/homebrew/sunshine",
 		Omarchy: "sudo pacman -S sunshine",
