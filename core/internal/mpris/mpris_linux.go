@@ -157,7 +157,7 @@ func (b *bridge) log(note string) { b.logSafe(note, "", note) }
 // text, redacted).
 func (b *bridge) logSafe(note, safe, detail string) {
 	b.errMu.Lock()
-	fmt.Fprintln(b.o.Stderr, naming.Command()+" mpris: "+note)
+	fmt.Fprintln(b.o.Stderr, naming.Front("mpris")+note)
 	b.errMu.Unlock()
 	rimokonlog.LogSafe("mpris", "WARN", safe, detail)
 }

@@ -128,8 +128,7 @@ func (b *beam) settingsMove(args []string) int {
 		return 0
 	}
 	if len(args) > 0 {
-		fmt.Fprint(b.stderr, settingsMoveUsage)
-		return 2
+		return b.usage("usage: rimokon settings move")
 	}
 	const nothing = "nothing to move: no folder has the old name"
 	if !config.FoldersToMove() { // looked at first: nothing is made for a move that isn't
@@ -170,8 +169,7 @@ func (b *beam) settingsCommandLine(args []string) int {
 		fmt.Fprint(b.stdout, settingsMoveUsage)
 		return 0
 	case args[0] != "move":
-		fmt.Fprint(b.stderr, settingsMoveUsage)
-		return 2
+		return b.usage("usage: rimokon settings move")
 	}
 	return b.settingsMove(args[1:])
 }

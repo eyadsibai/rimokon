@@ -289,7 +289,7 @@ final class RemoteSession: ObservableObject {
         }
     }
 
-    /// A command the TV refused, said on stderr as the pipe goes on: "<tool> pipe: key: <why>"
+    /// A command the TV refused, said on stderr as the pipe goes on (pipeRefusal)
     private func refused(_ line: String) {
         guard let why = pipeRefusal(line) else { return }
         keyError = why

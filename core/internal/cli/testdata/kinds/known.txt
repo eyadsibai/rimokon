@@ -1470,7 +1470,7 @@ devmode status
 screen pair
   samsung roku chromecast dlna cec:
     exit 1
-    rimokon screen: box is a <kind> TV; the wireless screen needs an LG or Android TV (pick one: rimokon -t <tv> screen pair)
+    rimokon: box is a <kind> TV; the wireless screen needs an LG or Android TV (pick one: rimokon -t <tv> screen pair)
   unknown:
     exit 1
     rimokon: TV 'box' has an unknown kind '<kind>' (lg, samsung, androidtv, roku, chromecast, dlna or cec)

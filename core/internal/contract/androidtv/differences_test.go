@@ -380,7 +380,7 @@ func TestDifferences_OffInAWhile(t *testing.T) {
 
 func TestDifferences_AMoveInThePipeWithOneValue(t *testing.T) {
 	newTV(t).input("move x\n").Beam("tv", "pipe").WantMatch(0, `(?s).*`,
-		regexp.QuoteMeta("beam pipe: move: not enough values to unpack (expected 2, got 1)\n"))
+		regexp.QuoteMeta("beam: pipe: move: not enough values to unpack (expected 2, got 1)\n"))
 }
 
 func TestDifferences_CtrlC(t *testing.T) {

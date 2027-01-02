@@ -217,13 +217,11 @@ func (b *beam) omarchy(ctx context.Context, args []string) int {
 		case slices.Contains(deskParts, a):
 			parts = append(parts, a)
 		default:
-			fmt.Fprintln(b.stderr, omarchyUsage)
-			return 2
+			return b.usage(omarchyUsage)
 		}
 	}
 	if !slices.Contains([]string{"status", "install", "remove"}, action) {
-		fmt.Fprintln(b.stderr, omarchyUsage)
-		return 2
+		return b.usage(omarchyUsage)
 	}
 	d, err := readDesk(ctx)
 	if err != nil {

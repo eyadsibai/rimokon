@@ -513,7 +513,7 @@ func TestLinks_YouTubeWakesTheTV(t *testing.T) {
 // apps. The apps that Rimokon knows are still listed for who has to type a name, with the reason under them.
 func TestApps_WhyTheTVGaveNoList(t *testing.T) {
 	t.Parallel()
-	const guesses = "(these are the apps that Rimokon knows, not the TV's own list)\n"
+	const guesses = "beam: these are the apps that Rimokon knows, not the TV's own list\n"
 	didnt := func(h *home, why string) string {
 		return "(?s).*beam: TV at " + regexp.QuoteMeta(h.host) + " didn't list its apps" + why
 	}

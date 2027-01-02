@@ -14,8 +14,7 @@ import (
 // what's wrong with one that stops every other command.
 func (b *beam) doctor(ctx context.Context, args []string) int {
 	if len(args) > 1 || len(args) == 1 && args[0] != "--json" {
-		fmt.Fprintln(b.stderr, "usage: rimokon doctor [--json]")
-		return 2
+		return b.usage("usage: rimokon doctor [--json]")
 	}
 	d := doctor.New()
 	d.TV = b.wantTV

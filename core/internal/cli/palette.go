@@ -41,8 +41,7 @@ type paletteRow struct {
 
 func (b *beam) palette(ctx context.Context, args []string) int {
 	if b.explicitTVSet || b.explicitSpSet {
-		fmt.Fprintln(b.stderr, paletteUsage)
-		return 2
+		return b.usage(paletteUsage)
 	}
 	if len(args) == 0 {
 		return b.openWindow(ctx, "palette", nil)
@@ -50,8 +49,7 @@ func (b *beam) palette(ctx context.Context, args []string) int {
 	listing := len(args) == 1 && args[0] == "--json"
 	run := (len(args) == 2 || len(args) == 3 && args[2] == "--confirm") && args[0] == "--run"
 	if !listing && !run {
-		fmt.Fprintln(b.stderr, paletteUsage)
-		return 2
+		return b.usage(paletteUsage)
 	}
 	settings, err := config.Settings()
 	if err != nil {

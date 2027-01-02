@@ -10,6 +10,8 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 const help = `Usage: rimokon demo
@@ -17,6 +19,9 @@ Try Rimokon with a simulated TV and speaker. It never uses real devices
 or your settings. Use the prompt or the private browser link it prints.
 Only the bundled sample.mp4 can play. Type exit or press Ctrl+C to stop.
 `
+
+// say writes a message of the demo's own, as every command writes its.
+func say(w io.Writer, msg any) { fmt.Fprintln(w, naming.Front()+fmt.Sprint(msg)) }
 
 type foregroundOptions struct {
 	base, executable string
@@ -35,41 +40,41 @@ func runForeground(ctx context.Context, args []string, options foregroundOptions
 		return 0
 	}
 	if len(args) != 0 {
-		fmt.Fprint(options.stderr, help)
+		say(options.stderr, "usage: rimokon demo")
 		return 2
 	}
 	session, err := Start(options.base)
 	if err != nil {
-		fmt.Fprintln(options.stderr, "demo:", err)
+		say(options.stderr, err)
 		return 1
 	}
 	defer func() {
 		if err := session.Close(); err != nil {
-			fmt.Fprintln(options.stderr, "demo cleanup:", err)
+			say(options.stderr, "cleanup: "+err.Error())
 			code = 1
 		}
 	}()
 	env := session.profile.environment(os.Environ())
 	if err := os.Chdir(session.profile.root); err != nil {
-		fmt.Fprintln(options.stderr, "demo:", err)
+		say(options.stderr, err)
 		return 1
 	}
 	os.Clearenv()
 	for _, kv := range env {
 		key, value, _ := strings.Cut(kv, "=")
 		if err := os.Setenv(key, value); err != nil {
-			fmt.Fprintln(options.stderr, "cannot prepare demo environment")
+			say(options.stderr, "cannot prepare demo environment")
 			return 1
 		}
 	}
 	supervisor, err := newSupervisor(ctx, session, options.executable, options.entry)
 	if err != nil {
-		fmt.Fprintln(options.stderr, "demo:", err)
+		say(options.stderr, err)
 		return 1
 	}
 	defer func() {
 		if err := supervisor.Close(); err != nil {
-			fmt.Fprintln(options.stderr, "demo cleanup:", err)
+			say(options.stderr, "cleanup: "+err.Error())
 			code = 1
 		}
 	}()
@@ -77,7 +82,7 @@ func runForeground(ctx context.Context, args []string, options foregroundOptions
 		if ctx.Err() != nil {
 			return 0
 		}
-		fmt.Fprintln(options.stderr, "demo:", err)
+		say(options.stderr, err)
 		return 1
 	}
 	link, err := supervisor.startBrowser()
@@ -85,7 +90,7 @@ func runForeground(ctx context.Context, args []string, options foregroundOptions
 		if ctx.Err() != nil {
 			return 0
 		}
-		fmt.Fprintln(options.stderr, "demo:", err)
+		say(options.stderr, err)
 		return 1
 	}
 	fmt.Fprintln(options.stdout, "Rimokon demo · simulated TV and speaker")
@@ -94,7 +99,7 @@ func runForeground(ctx context.Context, args []string, options foregroundOptions
 	fmt.Fprint(options.stdout, tour)
 	fmt.Fprintln(options.stdout, "\nOpen the local demo remote:", link)
 	if err := supervisor.prompt(options.stdin, options.stdout, options.stderr); err != nil && !errors.Is(err, context.Canceled) {
-		fmt.Fprintln(options.stderr, "demo:", err)
+		say(options.stderr, err)
 		return 1
 	}
 	return 0

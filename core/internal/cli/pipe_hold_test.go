@@ -155,7 +155,7 @@ func TestSessionPipeHoldStaysDown(t *testing.T) {
 	if err := <-p.done; err != still {
 		t.Errorf("ended with %v", err)
 	}
-	if want := strings.Repeat("rimokon pipe: release: the key is still down\n", 2); p.errOut.String() != want {
+	if want := strings.Repeat("rimokon: pipe: release: the key is still down\n", 2); p.errOut.String() != want {
 		t.Errorf("said %q, want %q", p.errOut.String(), want)
 	}
 	tv.wants(t, "+UP -UP BACK +UP -UP +HOME -HOME")

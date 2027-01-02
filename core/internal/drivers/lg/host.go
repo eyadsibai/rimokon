@@ -27,7 +27,7 @@ const mdnsName = "LGwebOSTV.local"
 // debug is a timing line on stderr with LGTV_DEBUG=1.
 func debug(msg string) {
 	if v := os.Getenv("LGTV_DEBUG"); v != "" && v != "0" {
-		fmt.Fprintf(os.Stderr, "%s debug: %s\n", naming.Command(), msg)
+		fmt.Fprintln(os.Stderr, naming.Front("debug")+msg)
 	}
 }
 

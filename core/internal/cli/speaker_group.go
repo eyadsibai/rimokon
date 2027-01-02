@@ -91,8 +91,7 @@ func (b *beam) speakerGroup(ctx context.Context, args []string, spk *config.Dict
 	with, err := groupWith(cfg, args, b.settings)
 	switch {
 	case errors.Is(err, errGroupUsage):
-		fmt.Fprintln(b.stderr, err)
-		return exitcode.Mistake
+		return b.usage(groupUsage)
 	case err != nil && spk != nil && !has:
 		return b.die(hasNoAddress(spk.Value("name")))
 	case err != nil:

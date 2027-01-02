@@ -565,7 +565,7 @@ func TestAppsOverAdb(t *testing.T) {
 		t.Errorf("%v %q %v", got, note, err)
 	}
 	none := adbDriver(map[string]string{"adb": ""})
-	if got, note, err := none.ListApps(bg, false); err != nil || !strings.HasPrefix(note, "(the apps Rimokon knows by name;") || len(got) < 5 {
+	if got, note, err := none.ListApps(bg, false); err != nil || !strings.HasPrefix(note, "these are the apps that Rimokon knows by name;") || len(got) < 5 {
 		t.Errorf("%v %q %v", got, note, err)
 	}
 	if _, _, err := none.ListApps(bg, true); !errors.Is(err, device.ErrCantDo) {

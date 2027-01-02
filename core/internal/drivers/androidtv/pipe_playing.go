@@ -44,7 +44,7 @@ func (p *pipe) followPlaying(ctx context.Context, started chan<- *playWatch) {
 		return
 	}
 	if err != nil {
-		p.say("network debugging is set up but adb can't reach the TV; no playbar (see: " + p.s.d.beam("tv adb status") + ")")
+		p.say("network debugging is set up but adb can't reach the TV; no playbar (see: %s)", p.s.d.beam("tv adb status"))
 		return
 	}
 	w := &playWatch{p: p, t: t}

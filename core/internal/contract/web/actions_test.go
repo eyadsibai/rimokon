@@ -138,7 +138,7 @@ func TestAStatusThatCannotBeHad(t *testing.T) {
 		err  string
 	}{
 		{"[1, 2]", notJSON}, {"not json", notJSON},
-		{object{"fails": "beam: no TV set up"}, "beam: no TV set up"},
+		{object{"fails": "beam: no TV set up"}, "no TV set up"},
 	} {
 		w.answer(object{"beam status --json --remote-controls": tc.says, "cast status --json": "nonsense"})
 		s := w.status()
@@ -348,7 +348,7 @@ func TestASearchKeepsOnlyVideos(t *testing.T) {
 	w.answer(object{"beam tv ytsearch --stdin": strings.Join(lines, "\n")})
 	jsonEqual(t, w.api("search", object{"q": "rick"})["data"], rows[:12])
 	w.answer(object{"beam tv ytsearch --stdin": object{"fails": "beam: YouTube search needs yt-dlp"}})
-	jsonEqual(t, w.api("search", object{"q": "rick"}), object{"ok": false, "error": "beam: YouTube search needs yt-dlp", "data": nil})
+	jsonEqual(t, w.api("search", object{"q": "rick"}), object{"ok": false, "error": "YouTube search needs yt-dlp", "data": nil})
 }
 
 func TestASearchOnTheTVSaysHowItWent(t *testing.T) {
@@ -369,9 +369,14 @@ func TestASearchOnTheTVSaysHowItWent(t *testing.T) {
 
 func TestAFailedCommandSaysWhy(t *testing.T) {
 	w := running(t)
-	const msg = "beam: the TV isn't answering"
-	w.answer(object{"beam tv play": object{"fails": msg}})
-	jsonEqual(t, w.api("media", object{"cmd": "play"}), object{"ok": false, "error": msg, "data": nil})
+	for said, shown := range map[string]string{
+		"beam: the TV isn't answering":                    "the TV isn't answering",
+		"beam: play failed: 401 insufficient permissions": "play failed: 401 insufficient permissions",
+		"sh: 1: no such program":                          "sh: 1: no such program", // not a message of ours
+	} {
+		w.answer(object{"beam tv play": object{"fails": said}})
+		jsonEqual(t, w.api("media", object{"cmd": "play"}), object{"ok": false, "error": shown, "data": nil})
+	}
 }
 
 func TestTheEnvironmentACommandRunsIn(t *testing.T) {

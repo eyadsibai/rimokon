@@ -185,8 +185,8 @@ func (d *Driver) ListApps(ctx context.Context, installed bool) ([]device.App, st
 		for _, a := range apps.Known("androidtv") {
 			out = append(out, device.App{ID: a.AndroidTV, Name: a.Label})
 		}
-		return out, "(the apps Rimokon knows by name; with network debugging it lists what's installed: " +
-			d.beam("tv adb setup") + ")", nil
+		return out, "these are the apps that Rimokon knows by name; with network debugging it lists what's installed: " +
+			d.beam("tv adb setup"), nil
 	}
 	t, err := d.adbDevice(ctx, what, adbTimeout)
 	if err != nil {

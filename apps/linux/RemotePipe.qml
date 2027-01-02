@@ -107,8 +107,9 @@ Process {
     onRead: function(line) {
       if (pipe.forTarget !== svc.target) return
       pipeErrors = (pipeErrors + line + "\n").slice(-4000)
-      // A command the TV refused, said as the pipe goes on: "<tool> pipe: key: <why>"
-      let said = /^\S+ pipe: (\S+): (.*)$/.exec(line)
+      // A command the TV refused, said as the pipe goes on: "rimokon: pipe: key: <why>", with the TV's name before
+      // "pipe" when several are set up
+      let said = /^rimokon: (?:\S+: )?pipe: (\S+): (.*)$/.exec(line)
       if (said && said[1] === "voice") remote.hearTalk("failed", said[2])
       else if (said) { keyError = said[2]; keyErrorClear.restart() }
     }

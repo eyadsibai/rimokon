@@ -242,7 +242,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		}
 		if p != http.ErrAbortHandler {
 			// Not the request: its address may carry the key
-			fmt.Fprintf(os.Stderr, "%s web: error: %v\n%s", naming.Command(), p, debug.Stack())
+			fmt.Fprintf(os.Stderr, "%serror: %v\n%s", naming.Front("web"), p, debug.Stack())
 			rimokonlog.LogSafe("web", "ERROR", "error in a request", fmt.Sprint(p))
 		}
 		panic(http.ErrAbortHandler) // the connection ends here

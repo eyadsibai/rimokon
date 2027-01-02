@@ -70,6 +70,19 @@ var command = New
 // Command is what a message of this program's begins with: the name it was run as.
 func Command() string { return command }
 
+// Front is how each message on the standard error begins: the program's name, and after it what the message is about, where
+// that has to be said. That's the name of the TV or speaker, when several are set up, and then the part that says it, when
+// it's one that goes on running (the page, a bridge, a pipe). What's "" is left out.
+func Front(about ...string) string {
+	front := command + ": "
+	for _, a := range about {
+		if a != "" {
+			front += a + ": "
+		}
+	}
+	return front
+}
+
 // OldVariables are those that Start found.
 func OldVariables() []string { return used }
 

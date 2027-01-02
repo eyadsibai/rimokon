@@ -238,7 +238,7 @@ func TestScreenshots_ToPictures(t *testing.T) {
 func TestScreenshots_Black(t *testing.T) {
 	h := newTV(t)
 	h.withADB(map[string]string{"screen.png": black})
-	h.Beam("shot", "-").Want(0, black, "note: the screenshot is black: the TV hides protected video (Netflix, "+
+	h.Beam("shot", "-").Want(0, black, "beam: the screenshot is black: the TV hides protected video (Netflix, "+
 		"Prime Video, live TV, HDMI inputs) from screenshots\n")
 }
 
@@ -379,7 +379,7 @@ func TestPeek_ABlackScreen(t *testing.T) {
 	h.Until("two frames", func() bool { b, _ := os.ReadFile(h.Path("frames")); return bytes.Count(b, []byte("\n")) >= 2 })
 	p.Signal(syscall.SIGTERM)
 	r := p.Wait()
-	if note := "watching the TV; close the window or press Ctrl+C to stop\nnote: the screenshot is black: the TV hides protected video (Netflix, Prime Video, live TV, HDMI " +
+	if note := "beam: watching the TV; close the window or press Ctrl+C to stop\nbeam: the screenshot is black: the TV hides protected video (Netflix, Prime Video, live TV, HDMI " +
 		"inputs) from screenshots\n"; r.Code != -int(syscall.SIGTERM) || r.Out != "" || r.Err != note {
 		t.Errorf("exit %d, stdout %q, stderr %q; want the note once", r.Code, r.Out, r.Err)
 	}

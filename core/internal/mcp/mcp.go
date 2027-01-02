@@ -339,7 +339,7 @@ func (s *Server) call(id json.RawMessage, params map[string]json.RawMessage, now
 func (s *Server) run(ctx context.Context, t *tool, args *py.Object) (o outcome) {
 	defer func() {
 		if p := recover(); p != nil {
-			fmt.Fprintf(os.Stderr, "%s mcp: error in %s: %v\n", naming.Command(), t.name, p)
+			fmt.Fprintf(os.Stderr, "%serror in %s: %v\n", naming.Front("mcp"), t.name, p)
 			rimokonlog.LogSafe("mcp", "ERROR", "error in "+t.name, fmt.Sprint(p))
 			o = outcome{t.name + ": internal error", true}
 		}

@@ -478,7 +478,7 @@ func (c *command) pipe(ctx context.Context, args []string) int {
 		}
 	}
 	// Its commands are read from the start, so that it's known how old a key pressed while it connects is
-	presses := keypress.New(func(cmd string) { fmt.Fprintf(c.stderr, "%s pipe: %s: %v\n", naming.Command(), cmd, keypress.ErrLate) })
+	presses := keypress.New(func(cmd string) { fmt.Fprintln(c.stderr, naming.Front("pipe", cmd)+keypress.ErrLate.Error()) })
 	out := &lines{w: c.stdout}
 	presses.AnswerTo(out)
 	c.pressedIn(presses)

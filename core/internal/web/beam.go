@@ -21,7 +21,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
-	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -186,12 +186,18 @@ func (b *Beam) follow(env, argv []string, timeout time.Duration, input string, s
 		return true, py.Strip(py.Strip(r.Out) + "\n" + warnings(r.Err))
 	}
 	if lines := py.SplitLines(py.Strip(r.Err)); len(lines) > 0 {
-		if last := lines[len(lines)-1]; !strings.HasSuffix(last, pair.ErrDidntAsk.Error()) {
-			return false, last
-		}
-		return false, pair.ErrDidntAsk.Error()
+		return false, unnamed(lines[len(lines)-1])
 	}
 	return false, "exit " + strconv.Itoa(r.Code)
+}
+
+// unnamed is a line of a command's stderr without the program's name that its messages begin with: the page is the
+// program's own, and has some of these sentences in Arabic.
+func unnamed(line string) string {
+	if name, said, ours := strings.Cut(line, ": "); ours && naming.IsCommand(name) {
+		return said
+	}
+	return line
 }
 
 // status is beam status and cast's, with what the page shows besides.

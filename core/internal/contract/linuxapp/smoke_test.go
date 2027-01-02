@@ -62,7 +62,7 @@ case "$*" in
     if [ -e "$HOME/volume-$tv" ]; then cat "$HOME/volume-$tv"; fi
     while IFS= read -r line; do
       printf 'pipe< %s\n' "$line" >> "$HOME/calls.log"; printf '%s\n' "$line" >> "$HOME/keys-$tv"
-      if [ -e "$HOME/late-$tv" ]; then echo "rimokon pipe: key: $(cat "$HOME/late-$tv")" >&2; fi
+      if [ -e "$HOME/late-$tv" ]; then echo "rimokon: pipe: key: $(cat "$HOME/late-$tv")" >&2; fi
     done ;;
   "library list --json") echo '[]' ;;
   "tv input --json")

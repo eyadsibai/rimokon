@@ -13,7 +13,7 @@ import (
 
 // say writes "rimokon: <msg>" to w.
 func say(w io.Writer, msg any) {
-	fmt.Fprintf(w, "%s: %s\n", naming.Command(), textfmt.PrintableLines(fmt.Sprint(msg)))
+	fmt.Fprintln(w, naming.Front()+textfmt.PrintableLines(fmt.Sprint(msg)))
 }
 
 // die says msg, and is the exit code.

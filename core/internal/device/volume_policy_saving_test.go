@@ -59,7 +59,7 @@ func TestLimitsStayWhileTheConfigIsSaved(t *testing.T) {
 			volumePolicyHome(t, caps)
 			var warned strings.Builder
 			open := &AudioPolicySettings{}
-			open.WarnOnInvalidConfig(&warned, "pipe")
+			open.WarnOnInvalidConfig(&warned, "pipe: ")
 			open.Prime()
 			target := AudioTarget{Output: "tv", Info: Info{Kind: "lg", Host: "127.0.0.2"}, Settings: open}
 			if err := save(); err != nil {
@@ -127,7 +127,7 @@ func TestNoConfigIsNoLimits(t *testing.T) {
 			}
 			var warned strings.Builder
 			target.Settings = &AudioPolicySettings{}
-			target.Settings.WarnOnInvalidConfig(&warned, "pipe")
+			target.Settings.WarnOnInvalidConfig(&warned, "pipe: ")
 			target.Settings.Prime()
 			up = louder(target, func() {})["up"]
 			if sent, err := up(t.Context()); !sent || err != nil || warned.Len() != 0 {

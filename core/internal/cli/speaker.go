@@ -306,11 +306,7 @@ func (c *speakerCommand) sonosCommand(ctx context.Context, name string, args []s
 			out, err = c.sp.(device.SonosCommander).TransportCommand(ctx, name)
 		}
 		if err != nil {
-			f := &withoutControls{w: c.stderr}
-			fmt.Fprintln(f, "Error:", err)
-			f.flush()
-			c.logErr = c.logged(err, " (its message is on stderr)")
-			return 1
+			return c.fail(err)
 		}
 		f := &withoutControls{w: c.stdout}
 		if _, err := fmt.Fprint(f, out); err != nil || f.flush() != nil {

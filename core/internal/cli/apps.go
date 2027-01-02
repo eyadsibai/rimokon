@@ -98,7 +98,7 @@ func (c *command) appsOrKnown(ctx context.Context, s device.Session) (apps []dev
 func (c *command) sayKnown(why error) {
 	if why != nil {
 		say(c.stderr, why)
-		fmt.Fprintln(c.stderr, "(these are the apps that Rimokon knows, not the TV's own list)")
+		say(c.stderr, "these are the apps that Rimokon knows, not the TV's own list")
 	}
 }
 

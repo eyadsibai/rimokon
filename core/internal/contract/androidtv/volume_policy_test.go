@@ -124,7 +124,7 @@ quiet_hours=[{from="00:00",to="12:00",max=25},{from="12:00",to="00:00",max=25}]
 
 func TestVolumePolicyAndroidPipeKeepsLastGoodSettingsWithoutExtraConnection(t *testing.T) {
 	const invalid = "[volume_limits\nsecret = 'fixture-private-value'"
-	const warning = "beam pipe: config.toml could not be read; using last valid volume settings\n"
+	const warning = "beam: pipe: config.toml could not be read; using last valid volume settings\n"
 	h := newTV(t)
 	p := h.started()
 	connections := h.state().Connections
@@ -168,7 +168,7 @@ quiet_hours=[{from="00:00",to="12:00",max=20},{from="12:00",to="00:00",max=20}]
 	if strings.Count(p.Err(), "volume limit is 20 right now") != 2 {
 		t.Errorf("want both cap refusals: %s", p.Err())
 	}
-	const refusal = "beam pipe: key: volume limit is 20 right now; this output has no safely bounded volume increase\n"
+	const refusal = "beam: pipe: key: volume limit is 20 right now; this output has no safely bounded volume increase\n"
 	if got, want := p.finish(), warning+refusal+warning+refusal; got != want {
 		t.Errorf("stderr: %q, want %q", got, want)
 	}

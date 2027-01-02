@@ -117,7 +117,7 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 		if m := faultCode.FindStringSubmatch(py.DecodeReplace(body)); m != nil {
 			why = "UPnP error " + m[1]
 			return "", device.Wrap(device.ErrRefused, fmt.Sprintf("the speaker refused %s (%s)", action, why),
-				&transportFault{code: m[1], host: s.info.Host, service: svc})
+				&transportFault{code: m[1], service: svc})
 		}
 		return "", device.Errorf(device.ErrRefused, fmt.Sprintf("the speaker refused %s (%s)", action, why))
 	}

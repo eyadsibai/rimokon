@@ -292,7 +292,7 @@ func TestGroups_HEOSSaysNo(t *testing.T) {
 
 func TestGroups_WhatCantBe(t *testing.T) {
 	h := newHEOSGroup(t) // den and kitchen (HEOS), study (MusicCast), arc (Sonos)
-	usage := "usage: rimokon speaker group [--json] | join SPEAKER | leave\n"
+	usage := "beam: usage: rimokon speaker group [--json] | join SPEAKER | leave\n"
 	for _, c := range []struct {
 		code int
 		err  string

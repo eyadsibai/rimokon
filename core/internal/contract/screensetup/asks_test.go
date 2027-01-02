@@ -236,7 +236,7 @@ func TestAsks_APairingThatFailsIsStillToDo(t *testing.T) {
 	if reqs := h.sun.Requests(); code != 1 || len(reqs) > 0 {
 		t.Errorf("exit %d, Sunshine was sent %v: %q", code, reqs, out)
 	}
-	wantIn(t, out, "rimokon screen pair: what answers on port ")
+	wantIn(t, out, "not paired: what answers on port ")
 	wantEnd(t, out, "\n"+toFix)
 }
 

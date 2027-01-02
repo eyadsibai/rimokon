@@ -444,7 +444,7 @@ devmode status
 screen pair
   invented:
     exit 1
-    rimokon screen: box is a <kind> TV; the wireless screen needs an LG or Android TV (pick one: rimokon -t <tv> screen pair)
+    rimokon: box is a <kind> TV; the wireless screen needs an LG or Android TV (pick one: rimokon -t <tv> screen pair)
 test-screen --panel-care
   invented:
     exit 2
