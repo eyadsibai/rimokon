@@ -37,6 +37,9 @@ func TestShowsAddTakesWhatAShareButtonCopies(t *testing.T) {
 	h := contract.New(t)
 	h.Input(shared).Run("rimokon", "shows", "add", "heroes").Want(0, "saved heroes\n", "")
 	h.Input("\n\n"+shared).Run("rimokon", "shows", "add", "again").Want(0, "saved again\n", "")
+	// Arabic, with the marks round the link that a message puts there and nobody sees
+	h.Input("شاهد على نتفليكس:\u2068https://www.netflix.com/title/814111000001?s=i\u2069.\n").Run("rimokon", "shows", "add", "مسلسل").Want(0, "saved مسلسل\n", "")
+	h.Run("rimokon", "shows").WantMatch(0, "(?s).*مسلسل.*Netflix.*", "")
 	raw, err := os.ReadFile(h.Path("config/beam/config.toml"))
 	if err != nil || strings.Count(string(raw), gti) != 2 || strings.Contains(string(raw), "http") || strings.Contains(string(raw), "share_ios") || strings.Contains(string(raw), "Hey") {
 		t.Errorf("config: %v\n%s", err, raw)
