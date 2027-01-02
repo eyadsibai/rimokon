@@ -681,6 +681,7 @@ func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool,
 				}
 			})
 		}
+		p.putsBack(true)
 	case cmd == "restart": // its place is forgotten once it's stopped, which remembers it
 		p.endBroadcast(p.pace.command)
 		p.kept(p.positions.Forget(g.item.Src))

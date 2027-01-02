@@ -192,6 +192,22 @@ func TestSpeakersInPlaceOfABroadcast(t *testing.T) {
 	mediaEqual(t, r.playing(object{"title": "song.mp3"})["speakers"], []any{"kitchen", "bath"})
 }
 
+// What a speaker kept of a cast goes back with the next stop, also when that stops a broadcast.
+func TestSpeakersPutBackWithABroadcastsStop(t *testing.T) {
+	r := onBoth(t)
+	r.withTVs("living", "bedroom")
+	must(t, r.sim["bath"].Set(object{"garbled": object{"BecomeCoordinatorOfStandaloneGroup": "hangup", "SetAVTransportURI": "hangup"}}))
+	if stop := r.beamCast("stop"); stop.Code != 0 || !strings.Contains(stop.Out, "to try now, run: rimokon cast stop") {
+		t.Errorf("exit %d: %q %s", stop.Code, stop.Out, stop.Err)
+	}
+	r.beamCast(r.video("film.mp4", nil, nil), "--to", "living,bedroom").Want(0, "", "")
+	r.groupStates(object{"living": "playing", "bedroom": "playing"})
+	must(t, r.sim["bath"].Set(object{"garbled": object{}}))
+	r.groups("Kitchen+Bath, Office")
+	r.beamCast("stop").Want(0, "", "")
+	r.waitFor(wereThen)
+}
+
 // ---------- what they get to play ----------
 
 // given is what a room was given to play first.
