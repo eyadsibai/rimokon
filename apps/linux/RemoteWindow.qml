@@ -58,8 +58,12 @@ FloatingWindow {
   onSpeakerSaidChanged: sizeLater()
   onHeightChanged: if (asked.indexOf(height) >= 0) sizeLater()
   function sizeLater() { sizeDue = true; if (scope.Window.window) scope.Window.window.update() }
-  // Which of two spaces in a column grows first. Qt before 6.5 doesn't know that, and shares the height out
-  function growth(space, factor) { if (space.Layout.verticalStretchFactor !== undefined) space.Layout.verticalStretchFactor = factor }
+  // Which of two spaces in a column grows first. Qt before 6.5 has no word for that. It goes by the height that each
+  // would like to have: one that would like next to nothing gets next to nothing until the other is full
+  function growth(space, factor) {
+    if (space.Layout.verticalStretchFactor !== undefined) space.Layout.verticalStretchFactor = factor
+    else if (factor === 0) space.Layout.preferredHeight = 0.001
+  }
   function limit(least, most) {
     if (least > maximumSize.height) maximumSize = Qt.size(noLimit, most)
     minimumSize = Qt.size(400, least)

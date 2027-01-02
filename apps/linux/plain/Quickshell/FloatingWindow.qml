@@ -17,6 +17,17 @@ Window {
   onImplicitWidthChanged: if (!visible) width = implicitWidth
   onImplicitHeightChanged: if (!visible) height = implicitHeight
 
+  // Qt 6.4 leaves an open window as it is when its limits change. Later ones bring it within them by themselves
+  onMinimumWidthChanged: _fit()
+  onMaximumWidthChanged: _fit()
+  onMinimumHeightChanged: _fit()
+  onMaximumHeightChanged: _fit()
+  function _fit() {
+    if (!visible) return
+    width = Math.max(minimumWidth, Math.min(maximumWidth, width))
+    height = Math.max(minimumHeight, Math.min(maximumHeight, height))
+  }
+
   // Closed by the person, it's only hidden: the windows decide what follows. (A closed last window would
   // end the program at once, and what it has still to send with it.) So Qt.quit(), which asks each window to
   // close first, does nothing but hide them. The windows end the program with Qt.exit(0).

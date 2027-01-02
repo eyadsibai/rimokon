@@ -167,7 +167,7 @@ func (s *smoke) withLook() {
       return boxes.length
     }
     function testDrag(surface: string, length: real, to: real, how: string): int {
-      let bars = testAll(surface).filter(item => item.knobSize !== undefined && item.maximum === length)
+      let bars = testAll(surface).filter(item => item.knobSize !== undefined && item.maximum === Number(length)) // Qt 6.4 leaves it a text
       bars.forEach(function(bar) {
         if (how === "drag") bar.moved(to)
         else if (how === "cancel") bar.canceled()

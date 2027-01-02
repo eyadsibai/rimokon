@@ -77,7 +77,10 @@ func newHand(t *testing.T, ready string) *hand {
       else if (what === "up") testEvent.keyRelease(keys[name], Qt.NoModifier, 0)
       else if (what === "again") scope.keyDown({ key: keys[name], text: texts[name] || "", modifiers: 0, isAutoRepeat: true, accepted: false })
       else if (what === "press") testEvent.mousePress(button, button.width / 2, button.height / 2, left, Qt.NoModifier, 0)
-      else if (what === "off") testEvent.mouseMove(button, button.width / 2, -3 * button.height, 0, left, Qt.NoModifier)
+      else if (what === "off") {
+        let away = [button, button.width / 2, -3 * button.height, 0, left]
+        try { testEvent.mouseMove(...away) } catch (e) { testEvent.mouseMove(...away, Qt.NoModifier) }  // Qt 6.4's has one less
+      }
       else if (what === "lift") testEvent.mouseRelease(button, button.width / 2, button.height / 2, left, Qt.NoModifier, 0)
       else if (what === "liftoff") testEvent.mouseRelease(button, button.width / 2, -3 * button.height, left, Qt.NoModifier, 0)
       else if (what === "type") typeBox.forceActiveFocus()

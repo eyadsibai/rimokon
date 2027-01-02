@@ -23,7 +23,7 @@ func TestTheHostsTypesDoTheSame(t *testing.T) {
 		"say.sh":     `echo "$TV_NO_PAIRING $PLAIN"`,
 		"fall.sh":    `kill -TERM $$; sleep 5`,
 		"letters.sh": `printf 'قن'; sleep 0.1; printf 'اة\n'`,
-		"change.sh":  `cd "$PAGE_DIR" && echo after > new.txt && mv new.txt words.txt; read -r next; rm words.txt; read -r next; echo back > words.txt; read -r next`,
+		"change.sh":  `cd "$PAGE_DIR" && echo after > new.txt && mv new.txt words.txt; read -r next; rm words.txt; read -r next; echo back > new.txt && mv new.txt words.txt; read -r next`,
 		"saved.sh":   `until [ -s "$BEAM_APP_STATE/remote.json" ]; do sleep 0.02; done; cat "$BEAM_APP_STATE/remote.json"`,
 	}
 	for _, tc := range []struct {
