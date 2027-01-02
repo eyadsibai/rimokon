@@ -34,7 +34,8 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	contract.Main(m, contract.Programs{"adb": adb.Main, "mpv": mpv, "pw-record": recorder.PipeWire, "arecord": recorder.ALSA})
+	contract.Main(m, contract.Programs{"adb": adb.Main, "mpv": mpv, "pw-record": recorder.PipeWire, "arecord": recorder.ALSA,
+		"open": recorder.Open, recorder.RimokonSound: recorder.Microphone})
 }
 
 const (

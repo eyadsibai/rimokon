@@ -36,9 +36,18 @@ func install(t *testing.T, names ...string) mic {
 		}
 	}
 	t.Setenv("PATH", dir)
+	t.Setenv("GORACE", "atexit_sleep_ms=0") // the stand-ins are this binary: with -race each would wait a second at its end
+	system(t, false)
 	m := mic{t, filepath.Join(dir, "log")}
 	t.Setenv("MIC_STUB_LOG", m.log)
 	return m
+}
+
+// system says for this test whether this computer is a Mac.
+func system(t *testing.T, mac bool) {
+	old := onMac
+	onMac = mac
+	t.Cleanup(func() { onMac = old })
 }
 
 // says has what's said, and what comes after it.
@@ -93,9 +102,11 @@ func (m mic) gone() {
 
 // quick makes the waits short, but for those that a test is about.
 func quick(t *testing.T) {
-	old := []time.Duration{tap, lastWords, firstSound, longest, endWait}
+	old := []time.Duration{tap, lastWords, firstSound, longest, endWait, startWait}
 	tap, lastWords, firstSound, longest, endWait = 20*time.Millisecond, 20*time.Millisecond, 10*time.Second, 20*time.Second, 5*time.Second
-	t.Cleanup(func() { tap, lastWords, firstSound, longest, endWait = old[0], old[1], old[2], old[3], old[4] })
+	t.Cleanup(func() {
+		tap, lastWords, firstSound, longest, endWait, startWait = old[0], old[1], old[2], old[3], old[4], old[5]
+	})
 }
 
 // words are some sound, n bytes of it.
@@ -163,17 +174,11 @@ func TestRecord(t *testing.T) {
 	}
 }
 
-// Without one that runs, it's said what to install. A Mac has none to install.
+// Without one that runs, it's said what to install.
 func TestRecord_NoRecorder(t *testing.T) {
 	install(t)
-	if _, err := Record(); err == nil || err.Error() != missing("linux").Error() && err.Error() != missing("darwin").Error() {
+	if _, err := Record(); err == nil || err.Error() != "recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: "+installhint.Recorder.Hint() {
 		t.Errorf("no recorder: %v", err)
-	}
-	if got := missing("linux").Error(); !strings.HasPrefix(got, "recording what you say needs pw-record (PipeWire) or arecord (ALSA). Install one: ") || !strings.Contains(got, "alsa-utils") {
-		t.Errorf("on Linux: %q", got)
-	}
-	if got := missing("darwin").Error(); got != "recording what you say needs pw-record or arecord, which a Mac doesn't have. It works on Linux" {
-		t.Errorf("on a Mac: %q", got)
 	}
 }
 

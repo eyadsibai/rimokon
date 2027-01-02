@@ -17,6 +17,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const (
@@ -52,7 +54,7 @@ func Find(folders ...string) string {
 
 // Start has macOS start app, with these args and then path: the socket that it connects to, in a folder that only this
 // user can use. That's gone once it has, or once it's had its time (os.ErrDeadlineExceeded).
-func Start(ctx context.Context, app, path string, wait time.Duration, args ...string) (net.Conn, error) {
+func Start(ctx context.Context, app, path string, wait time.Duration, args ...string) (*net.UnixConn, error) {
 	l, err := net.ListenUnix("unix", &net.UnixAddr{Name: path, Net: "unix"})
 	if err != nil {
 		return nil, fmt.Errorf("no socket for Rimokon Sound: %w", withoutPath(err))
@@ -69,7 +71,7 @@ func Start(ctx context.Context, app, path string, wait time.Duration, args ...st
 			l.Close()
 		}
 	}()
-	c, err := l.Accept()
+	c, err := l.AcceptUnix()
 	if err == nil {
 		return c, nil
 	}
@@ -93,8 +95,8 @@ func open(ctx context.Context, app string, args []string) error {
 	if err == nil {
 		return nil
 	}
-	if said := strings.TrimSpace(says.String()); said != "" {
-		err = errors.New(strings.ReplaceAll(said, app, "the app"))
+	if said := textfmt.Printable(strings.ReplaceAll(says.String(), app, "the app")); said != "" {
+		err = errors.New(textfmt.Head(said, 300))
 	}
 	return fmt.Errorf("macOS didn't open Rimokon Sound: %w", err)
 }

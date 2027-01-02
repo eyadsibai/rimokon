@@ -99,7 +99,7 @@ func (m *macSound) fails(why string) *Error {
 }
 
 // start starts Rimokon Sound. Its socket has a short name, as such a path may be, and one that cleanUp knows.
-func (m *macSound) start(ctx context.Context, log func(level, line string)) (net.Conn, error) {
+func (m *macSound) start(ctx context.Context, log func(level, line string)) (*net.UnixConn, error) {
 	conn, err := macsound.Start(ctx, m.app, filepath.Join(m.dir, "item"+secret(3)), m.wait)
 	if err != nil && ctx.Err() == nil && !errors.Is(err, os.ErrDeadlineExceeded) {
 		log("WARN", err.Error())
