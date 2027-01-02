@@ -630,7 +630,6 @@ func TestEveryDialIsHere(t *testing.T) {
 		// Which of this computer's addresses a route starts at: sends nothing, to an address in numbers
 		"internal/shared/discover/networks.go": `net.Dial("udp", netip.AddrPortFrom(`,
 		"internal/shared/route/route.go":       `net.DialUDP("udp", nil, net.UDPAddrFromAddrPort(`,
-		"internal/sim/recorder/mac.go":         `net.Dial("unix"`, // the tests' stand-in for a Mac's Rimokon Sound: the recording's socket file
 		// the tests' simulated TV, never shipped: it fetches from its own address, not any of this computer's
 		"internal/sim/simkit/dlna.go": `d := net.Dialer{Timeout: fetchStall, LocalAddr: &net.TCPAddr{IP: net.ParseIP(p.host)}}`,
 	}
