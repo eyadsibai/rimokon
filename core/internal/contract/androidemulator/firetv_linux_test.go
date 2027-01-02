@@ -40,7 +40,7 @@ func (e *emulator) asFireTV(key []byte) {
 	dir, err := os.MkdirTemp(e.home, "firetv-")
 	must(e.t, err)
 	e.t.Cleanup(func() { must(e.t, os.RemoveAll(dir)) })
-	to := filepath.Join(dir, "beam")
+	to := filepath.Join(dir, "rimokon")
 	must(e.t, os.MkdirAll(filepath.Join(to, "keys"), 0o700))
 	conf := fmt.Sprintf("default = 'emulator'\n[tv.emulator]\nkind = 'firetv'\nhost = '127.0.0.1'\napi_port = %d\n", e.console()+1)
 	must(e.t, os.WriteFile(filepath.Join(to, "config.toml"), []byte(conf), 0o600))
