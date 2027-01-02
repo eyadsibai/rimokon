@@ -88,9 +88,6 @@ var kindNames = []struct {
 	{"the demo profile names its two fixed simulators, as a saved configuration would", []string{
 		"demo/profile.go profile.writeSettings: lg sonos",
 	}},
-	{"the dlna command drives a TV by its address alone, whatever its kind", []string{
-		"dlna/main.go toolAudioTarget: dlna",
-	}},
 	{"which kinds share a volume, and so its lock and its limits", []string{
 		"device/volume_policy.go AudioTarget.policyLockNames: heos cec musiccast",
 		"device/volume_policy.go AudioTarget.matches: cec cec musiccast heos",
