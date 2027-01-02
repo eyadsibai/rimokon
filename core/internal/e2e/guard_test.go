@@ -106,8 +106,8 @@ func TestRealConfigCopiesOnlyTheSelectedProfileAndNonemptyKey(t *testing.T) {
 		if invalid == "blank" {
 			check(t, os.WriteFile(key, []byte(" \n"), 0o600))
 		}
-		if _, err := CopyRealConfig(dest, conf, tv.Host, "", false, profiles); err == nil || !strings.Contains(err.Error(), "has no pairing key") {
-			t.Fatalf("missing or blank key was accepted: %v", err)
+		if _, err := CopyRealConfig(dest, conf, tv.Host, "", false, profiles); err == nil || !strings.Contains(err.Error(), "has no pairing key") || !strings.Contains(err.Error(), "rimokon -t living pair") {
+			t.Fatalf("missing or blank key was accepted, or not said to: %v", err)
 		}
 	}
 	if _, err := os.Stat(dest); !os.IsNotExist(err) {

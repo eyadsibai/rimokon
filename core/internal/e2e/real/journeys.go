@@ -428,7 +428,7 @@ func keyPresses(ctx context.Context, r *runner, diagnostic io.Writer) error {
 }
 
 func notify(ctx context.Context, r *runner, _ io.Writer) error {
-	return r.Run(ctx, "tv", "notify", "beam e2e test")
+	return r.Run(ctx, "tv", "notify", englishNotice)
 }
 
 func deviceFirst(ctx context.Context, r *runner, _ io.Writer) error {
