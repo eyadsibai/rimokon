@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -349,11 +350,9 @@ func (s *seen) answers(ctx context.Context, all bool) error {
 
 // fill takes what the system says. A room that's set up has its name from there.
 func (s *seen) fill(system device.SpeakerSystem, known []device.SpeakerConfig) {
-	s.groups = nil
+	s.groups = groupsOf(system)
 	for _, group := range system.Groups {
-		var ids []string
 		for _, r := range group {
-			ids = append(ids, r.ID)
 			if sp, ok := r.Speaker.(room); ok && s.at[r.ID] == nil {
 				s.at[r.ID] = sp
 				for _, c := range known {
@@ -364,8 +363,18 @@ func (s *seen) fill(system device.SpeakerSystem, known []device.SpeakerConfig) {
 			}
 			s.names[r.ID] = cmp.Or(s.names[r.ID], r.Name)
 		}
-		s.groups = append(s.groups, ids)
 	}
+}
+
+func groupsOf(system device.SpeakerSystem) (g groups) {
+	for _, group := range system.Groups {
+		var ids []string
+		for _, r := range group {
+			ids = append(ids, r.ID)
+		}
+		g = append(g, ids)
+	}
+	return g
 }
 
 // again looks at the groups once more, by any of the named rooms.
@@ -379,6 +388,44 @@ func (s *seen) again(ctx context.Context) error {
 		s.fill(system, nil)
 	}
 	return err
+}
+
+// They're variables for the tests.
+var (
+	knownBy    = 5 * time.Second // for all the rooms to know of a change
+	looksAgain = 250 * time.Millisecond
+)
+
+// until looks at the groups again once every room of the system has them right: a speaker says yes to a change before it's
+// made, and the others know of it later still. When that takes too long, they're what the first of the named ones says.
+func (s *seen) until(ctx context.Context, right func(now groups) bool) error {
+	for end := time.Now().Add(knownBy); !s.agree(ctx, right) && time.Now().Before(end); {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(looksAgain):
+		}
+	}
+	return s.again(ctx)
+}
+
+// agree is whether no room says anything else. One that doesn't answer in time says nothing.
+func (s *seen) agree(ctx context.Context, right func(now groups) bool) bool {
+	ctx, cancel := context.WithTimeout(ctx, lateBy)
+	defer cancel()
+	var wrong atomic.Bool
+	var asked sync.WaitGroup
+	asked.Add(len(s.at))
+	for _, sp := range s.at {
+		go func() {
+			defer asked.Done()
+			if system, err := sp.System(ctx, nil); err == nil && !right(groupsOf(system)) {
+				wrong.Store(true)
+			}
+		}()
+	}
+	asked.Wait()
+	return !wrong.Load()
 }
 
 // addresses are those of the speakers that were named, as the system has them.
