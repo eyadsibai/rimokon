@@ -102,17 +102,16 @@ type Options struct {
 	PromptTime time.Duration
 	// RemoteShut has 3000 and 3001 refuse connections while the rest answers (#758). Which ports a
 	// real LG shuts with "LG Connect Apps" off wasn't recorded.
-	RemoteShut      bool
-	DLNA            bool          // also the TV's DLNA MediaRenderer
-	DLNAWakeDelay   time.Duration // time after waking from off before the renderer answers
-	AudioWakeDelay  time.Duration // time after wake before audio writes are accepted
-	DLNAStreamReads bool          // consume a conversion continuously instead of sampling its first bytes
-	Moonlight       bool          // Moonlight is sideloaded on it (com.limelight.webos), as the wireless screen needs
-	DottedAppName   bool          // a launcher title containing a dot, distinct from its ID
-	ExtraApp        [2]string     // one more app in the launcher, by its ID and title
-	ExtraInput      [2]string     // one more input, by its ID and label
-	HomeDashboard   bool          // the launcher lists Home Dashboard, but not the Home screen
-	WOL             bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
+	RemoteShut     bool
+	DLNA           bool          // also the TV's DLNA MediaRenderer
+	DLNAWakeDelay  time.Duration // time after waking from off before the renderer answers
+	AudioWakeDelay time.Duration // time after wake before audio writes are accepted
+	Moonlight      bool          // Moonlight is sideloaded on it (com.limelight.webos), as the wireless screen needs
+	DottedAppName  bool          // a launcher title containing a dot, distinct from its ID
+	ExtraApp       [2]string     // one more app in the launcher, by its ID and title
+	ExtraInput     [2]string     // one more input, by its ID and label
+	HomeDashboard  bool          // the launcher lists Home Dashboard, but not the Home screen
+	WOL            bool          // hear Wake-on-LAN on UDP 9 and 7, on every address (scripts/tv-emulator's network only)
 	// Late is how long it takes to answer a search (simkit.SSDP).
 	Late time.Duration
 	// LoadTransition is what the renderer says while it loads a video it's told to play from its

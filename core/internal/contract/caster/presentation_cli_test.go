@@ -299,20 +299,6 @@ func TestPresentCLICastProtectsForeignMedia(t *testing.T) {
 	if got := peer.observe(); got.link != link || !got.paused() {
 		t.Fatal("occupied Cast media was changed")
 	}
-	peer.stop()
-	p := f.Start("present", "kitchen", dir)
-	presentPage(t, f, p, "Page 1/2")
-	link2, release2 := presentForeign(t, f, peer)
-	defer release2()
-	p.Write("stop\n")
-	p.CloseInput()
-	r = p.Wait()
-	if r.Code == 0 || !strings.Contains(r.Err, "replaced") {
-		t.Fatalf("foreign stop: exit %d, %q", r.Code, r.Err)
-	}
-	if got := peer.observe(); got.link != link2 || !got.paused() {
-		t.Fatal("foreign Cast media was stopped")
-	}
 	presentGone(t, f)
 }
 

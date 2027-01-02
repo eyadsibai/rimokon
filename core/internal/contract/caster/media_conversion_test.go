@@ -375,44 +375,6 @@ func afterArg(t *testing.T, run []string, arg string) []string {
 	return run[i+1:]
 }
 
-func TestMediaDLNAFormatMatrix(t *testing.T) {
-	t.Run("as it is", func(t *testing.T) {
-		atOnce(t)
-		f := newFixture(t)
-		for i, probe := range []object{
-			mediaDefault(),
-			mediaInfo(mediaMP4, "hevc", "aac", mediaPixmap("yuv420p10le")),
-			mediaInfo(mediaMKV, "vp9", "opus"),
-			mediaInfo(mediaTS, "h264", "ac3"),
-			mediaInfo(mediaMP4, "h264", ""),
-			mediaInfo(mediaMP4, "h264", "mp2"),
-			mediaInfo(mediaMP4, "h264", "aac", mediaSize(7680, 4320)),
-			mediaInfo(mediaMKV, "h264", "vorbis"),
-		} {
-			name := fmt.Sprintf("d%d.mkv", i)
-			mediaPlay(f, object{"title": name, "mode": "direct"}, f.video(name, nil, probe))
-		}
-		mediaEqual(t, len(f.conversions()), 0)
-	})
-	t.Run("converted", func(t *testing.T) {
-		atOnce(t)
-		f := newFixture(t)
-		for i, c := range []struct {
-			probe object
-			v, a  []string
-		}{
-			{mediaInfo(mediaAVI, "h264", "aac"), copyVideo, copyAudio}, {mediaInfo(mediaMP4, "h264", "dts"), copyVideo, aacAudio},
-			{mediaInfo(mediaMKV, "av1", "opus"), onCPU, aacAudio}, {mediaInfo(mediaMKV, "vp9", "flac"), onCPU, aacAudio},
-			{mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv420p10le")), onCPU, copyAudio},
-			{mediaInfo(mediaAVI, "hevc", "eac3", mediaPixmap("yuv420p10le")), copyVideo, copyAudio}, {mediaInfo(mediaMKV, "mpeg2video", ""), onCPU, aacAudio}} {
-			name := fmt.Sprintf("c%d.mkv", i)
-			mediaPlay(f, object{"title": name, "mode": "stream"}, f.video(name, nil, c.probe))
-			run := f.conversion(i)
-			mediaEqual(t, afterArg(t, run, "0:a:0?"), slices.Concat(c.v, c.a, matroska))
-		}
-	})
-}
-
 func TestMediaConvertsHDRBeforeServingTheVideo(t *testing.T) {
 	f := newFixture(t)
 	info := mediaInfo(mediaMKV, "hevc", "aac", mediaPixmap("yuv420p10le"), func(v object) { v["color_transfer"] = "smpte2084" })
@@ -468,68 +430,24 @@ func castConversion(f *fixture, sim *contract.Sim, name string, probe object) []
 	return afterArg(f.t, f.conversion(n), "0:a:0?")
 }
 
-func TestMediaCastFormatMatrix(t *testing.T) {
-	t.Run("as it is", func(t *testing.T) {
-		atOnce(t)
-		f, sim := newCastFixture(t)
-		for _, c := range []struct {
-			name  string
-			probe object
-		}{
-			{"a.mp4", mediaDefault()},
-			{"b.m4v", mediaInfo(mediaMP4, "h264", "mp3")},
-			{"c.mov", mediaDefault()},
-			{"d.webm", mediaInfo(mediaMKV, "vp9", "opus")},
-			{"e.webm", mediaInfo(mediaMKV, "vp8", "vorbis")},
-			{"f.mp4", mediaInfo(mediaMP4, "h264", "", mediaPixmap("yuvj420p"))}} {
-			mediaPlay(f, object{"title": c.name, "mode": "direct"}, f.video(c.name, nil, c.probe))
-			mime := "video/mp4"
-			if strings.HasSuffix(c.name, "webm") {
-				mime = "video/webm"
-			}
-			mediaEqual(t, castMedia(t, sim)["contentType"], mime)
-		}
-	})
-	t.Run("converted", func(t *testing.T) {
-		atOnce(t)
-		f, sim := newCastFixture(t)
-		small := mediaX264(mediaInto(1920, 1080))
-		for _, c := range []struct {
-			name  string
-			probe object
-			v, a  []string
-		}{
-			{"g.mkv", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}, {"h.mp4", mediaInfo(mediaMP4, "h264", "ac3"), copyVideo, aacAudio},
-			{"i.mp4", mediaInfo(mediaMP4, "hevc", "aac"), small, copyAudio}, {"j.mp4", mediaInfo(mediaMP4, "h264", "aac", mediaPixmap("yuv422p")), small, copyAudio},
-			{"k.mp4", mediaInfo(mediaMKV, "h264", "aac"), copyVideo, copyAudio}} {
-			mediaEqual(t, castConversion(f, sim, c.name, c.probe), slices.Concat(c.v, c.a, fragments))
-		}
-	})
+// What a TV gets as it is, and how the rest is converted, is internal/caster's TestItDecidesAsThePythonCastDid: each codec,
+// size and sound, for DLNA and for every Cast model. The two below are what a Cast device is told and given.
+func TestMediaCastFormats(t *testing.T) {
+	f, sim := newCastFixture(t)
+	for _, c := range []struct {
+		name, mime string
+		probe      object
+	}{{"a.mov", "video/mp4", mediaDefault()}, {"b.webm", "video/webm", mediaInfo(mediaMKV, "vp8", "vorbis")}} {
+		mediaPlay(f, object{"title": c.name, "mode": "direct"}, f.video(c.name, nil, c.probe))
+		mediaEqual(t, castMedia(t, sim)["contentType"], c.mime)
+	}
 }
 
 func TestMediaCastModelLimits(t *testing.T) {
 	f, sim := newCastFixture(t)
-	uhd := mediaInfo(mediaMP4, "h264", "aac", mediaSize(3840, 2160))
+	sim.Set(object{"model": "Google Nest Hub Max"})
 	hd60 := mediaInfo(mediaMP4, "h264", "aac", mediaSize(1280, 720), mediaFPS("60/1"))
-	for _, c := range []struct {
-		model string
-		probe object
-		scale string
-	}{
-		{"Google Nest Hub", mediaInfo(mediaMP4, "h264", "aac", mediaSize(1920, 1080)), mediaInto(1280, 720)},
-		{"Chromecast HD", uhd, mediaInto(1920, 1080)}, {"Google Nest Hub Max", hd60, mediaInto(1280, 720) + ",fps=30"}} {
-		f.end()
-		sim.Set(object{"model": c.model})
-		mediaEqual(t, castConversion(f, sim, "a.mp4", c.probe), slices.Concat(mediaX264(c.scale), copyAudio, fragments))
-	}
-	for _, c := range []struct {
-		model string
-		probe object
-	}{{"Chromecast Ultra", uhd}, {"Chromecast", uhd}, {"Google Nest Hub", hd60}, {"Google Nest Hub Max", mediaInfo(mediaMP4, "h264", "aac", mediaFPS("30000/1001"))}} {
-		f.end()
-		sim.Set(object{"model": c.model})
-		mediaPlay(f, object{"mode": "direct"}, f.video("a.mp4", nil, c.probe))
-	}
+	mediaEqual(t, castConversion(f, sim, "a.mp4", hd60), slices.Concat(mediaX264(mediaInto(1280, 720)+",fps=30"), copyAudio, fragments))
 }
 
 func TestMediaCastRefusedHighResolution(t *testing.T) {

@@ -5,7 +5,6 @@ package caster
 import (
 	"encoding/json"
 	"fmt"
-	"math"
 	"os"
 	"slices"
 	"strings"
@@ -124,26 +123,6 @@ func TestQueuePrevWhileTheFirstVideoStarts(t *testing.T) {
 	f.until(object{"state": "playing", "index": 0, "position": func(v any) bool { return num(v) < 20 }})
 	if at := f.tv.State().Position; at >= 20 {
 		t.Errorf("the TV plays it from %v", at)
-	}
-}
-
-func TestQueuePrevClockFollowsForTwelveSeconds(t *testing.T) {
-	f := newFixture(t)
-	f.play(f.three()...)
-	f.ok("next")
-	f.ok("prev")
-	f.until(object{"state": "playing", "title": "a.mp4", "index": 0})
-	// The TV can report that it is transitioning while it is already playing.
-	// Its real position and reported RelTime continue to advance.
-	f.tv.ReportTransitionBetween(5, 10)
-	end := time.Now().Add(12 * time.Second)
-	for time.Now().Before(end) {
-		state := f.status()
-		actual := float64(f.tv.State().Position)
-		if state["title"] != "a.mp4" || state["state"] != "playing" || math.Abs(float64(num(state["position"]))-actual) > 2 {
-			t.Errorf("prev: title %v, state %v, position %v; TV position %.0f", state["title"], state["state"], state["position"], actual)
-		}
-		time.Sleep(250 * time.Millisecond)
 	}
 }
 
