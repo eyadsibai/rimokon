@@ -500,6 +500,10 @@ func (m *member) hears(s appSaid) {
 func (m *member) hearsState(st device.Inventory, now time.Time, ours bool) {
 	a := m.app
 	if !st.Reachable {
+		if a.off > 0 { // it said so on its way there
+			m.leftApp(appOff)
+			return
+		}
 		a.soon.Store(a.on)
 		if a.silent++; a.on && a.silent >= appLost {
 			m.fail(errors.New("Lost the TV"), "lost")

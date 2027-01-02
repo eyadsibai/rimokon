@@ -20,6 +20,7 @@ type room struct {
 	power   string // its own word; "" is for one that doesn't say
 	app     string // in front; "" as well
 	gone    bool   // it doesn't answer
+	deep    bool   // nor once it has said that it's off
 	dumb    bool   // its kind doesn't say what it plays, nor jumps
 	quiet   bool   // its app doesn't answer now
 	itself  bool   // the command that opens its app wakes it
@@ -46,6 +47,7 @@ func (r *room) state(context.Context) (st device.Inventory) {
 	r.w.put(func() {
 		if r.looks++; !r.gone {
 			st = device.Inventory{Reachable: true, Power: r.power, App: r.app}
+			r.gone = r.deep && device.PoweredOff(r.power)
 		}
 	})
 	return st
@@ -208,6 +210,7 @@ func TestWhatEndsATVInItsOwnApp(t *testing.T) {
 	}{
 		"turned off":              {func(r *room) { r.power = "Suspend" }, 0, "stopped " + appOff},
 		"in standby":              {func(r *room) { r.power = "standby" }, 0, "stopped " + appOff},
+		"off, and silent":         {func(r *room) { r.power, r.deep, r.quiet = "Active Standby", true, true }, 0, "stopped " + appOff},
 		"another app":             {func(r *room) { r.app, r.video = "netflix", nil }, 0, "stopped " + appBehind},
 		"another app, says Roku":  {func(r *room) { r.app, r.dumb = "12", true }, appLeft, "stopped " + appBehind},
 		"another video":           {func(r *room) { r.shows(otherVideo, "playing", 0) }, 0, "stopped " + appOther},
