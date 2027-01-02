@@ -287,7 +287,7 @@ Where it runs:
 
 - **Linux with an Intel or AMD processor**: this is what CI uses.
 - **Linux on Arm**: it can't. Google's Android SDK has no emulator for it, and the script says so before it downloads anything.
-- **A Mac with an Intel processor**: nobody has tried it yet ([#83](https://github.com/eyadsibai/rimokon/issues/83)). It gets the same image.
+- **A Mac with an Intel processor**: nobody has tried it yet ([#83](https://github.com/eyadsibai/rimokon/issues/83)). It gets the same image, and CI can try it on one of GitHub's Macs (see below).
 - **A Mac with Apple Silicon**: nobody has tried it yet ([#83](https://github.com/eyadsibai/rimokon/issues/83)). It can only run Arm images, and those refuse 32-bit code, as the x86_64 one does. So the script takes an older image there, `system-images;android-33;google-tv;arm64-v8a`: up to Android 13 the remote service has no native code.
 
 ```sh
@@ -313,3 +313,5 @@ The native suite drives the emulator with real top-level `rimokon` commands (`ri
 The emulator's remote ports appear on 127.0.0.1:6466 and 6467 through the emulator's own port redirection (`adb forward` cannot be used here: the remote service hangs up on connections from the TV's own loopback). If those ports are taken inside the private namespace, set different `RIMOKON_ATV_API_PORT` and `RIMOKON_ATV_PAIR_PORT` for both the owned emulator and test. The launcher prints its scratch TOML table, and `scripts/android-tv-emulator --help` lists the settings. Keep all Rimokon/ADB device commands in the verified private payload.
 
 CI runs the suite in its own workflow (`.github/workflows/android-tv-emulator.yml`) on pull requests that touch `core/`, the launcher or workflow, once they're ready for review, and on demand. It requires both native runs on one owned emulator: pair, then strict saved-key reuse, with full completion and cleanup evidence.
+
+The same workflow can try the script on a Mac with an Intel processor, step by step as in [#83](https://github.com/eyadsibai/rimokon/issues/83). That job starts only by hand: `gh workflow run android-tv-emulator.yml --ref <branch> -f computer=intel-mac`. GitHub's Macs with Apple Silicon can't run an emulator.
