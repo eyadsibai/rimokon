@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // asleepLG has the table's TVs be LGs in standby, whose player answers all the same. `rimokon tv on` turns them on,
@@ -275,7 +275,7 @@ func TestAMessageDoesntTurnAnLGOnAgain(t *testing.T) {
 	tv.at, tv.length = 70, 600
 	k.after(time.Second)
 	s := Service{player: k.queuePlayer}
-	o := py.NewObject().Set("name", "tv2").Set("host", host).Set("cast", false).Set("over", true).
+	o := jsonv.NewObject().Set("name", "tv2").Set("host", host).Set("cast", false).Set("over", true).
 		Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
 	for _, cmd := range []string{messageCheck, messageHold} {
 		if err := s.do(cmd, nil, o); err != nil {

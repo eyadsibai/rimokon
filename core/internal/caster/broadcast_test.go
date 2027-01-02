@@ -16,7 +16,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
@@ -142,7 +142,7 @@ func (c *couch) close()                       {}
 func (w *wall) put(change func()) { w.mu.Lock(); defer w.mu.Unlock(); change() }
 
 // newWall has these TVs: "name kind" or "name kind cast".
-func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
+func newWall(t *testing.T, tvs ...string) (*wall, *jsonv.Object) {
 	t.Helper()
 	w := &wall{table: newTable(t), tvs: map[string]*couch{}, at: time.Unix(1_800_000_000, 0), ok: true}
 	script(t, filepath.Join(w.dir, "bin"), "ffmpeg", `echo "$*" >>'`+w.dir+`/ffmpeg.ran'; echo converted`)
@@ -156,7 +156,7 @@ func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
 		}
 		c := &couch{w: w, name: f[0], lg: f[1] == "lg" && via == "dlna"}
 		w.tvs[f[0]], hosts[host] = c, c
-		group = append(group, py.NewObject().Set("name", f[0]).Set("kind", f[1]).Set("host", host).Set("via", via))
+		group = append(group, jsonv.NewObject().Set("name", f[0]).Set("kind", f[1]).Set("host", host).Set("via", via))
 	}
 	open := func(ctx context.Context, host string) (screen, error) {
 		c := hosts[host]
@@ -192,7 +192,7 @@ func newWall(t *testing.T, tvs ...string) (*wall, *py.Object) {
 	posts := make(chan func(), 100000)
 	w.queuePlayer.post = func(_ string, do func()) { posts <- do }
 	w.posted = posts
-	return w, py.NewObject().Set("group", group)
+	return w, jsonv.NewObject().Set("group", group)
 }
 
 // go on: time goes by for all of them.
@@ -223,7 +223,7 @@ func (w *wall) until(what string, is func() bool) {
 			return
 		}
 		if time.Now().After(end) {
-			w.t.Fatalf("waited 10 s for %s; it's %s", what, py.Dumps(w.Status().State, true))
+			w.t.Fatalf("waited 10 s for %s; it's %s", what, jsonv.Dumps(w.Status().State, true))
 		}
 	}
 }
@@ -262,9 +262,9 @@ func (w *wall) lookedAt(names ...string) {
 	})
 }
 
-func (w *wall) row(name string) *py.Object {
+func (w *wall) row(name string) *jsonv.Object {
 	for _, x := range listed(w.Status().State.Get("group")) {
-		if o := py.AsObject(x); text(o.Get("name")) == name {
+		if o := jsonv.AsObject(x); text(o.Get("name")) == name {
 			return o
 		}
 	}
@@ -296,7 +296,7 @@ func (w *wall) told(name string, want ...string) {
 func (w *wall) last(name string) (h handed) { w.put(func() { h = w.tvs[name].last }); return h }
 
 // plays starts it, and has every TV playing.
-func (w *wall) plays(to *py.Object, src string) {
+func (w *wall) plays(to *jsonv.Object, src string) {
 	w.t.Helper()
 	w.do("play", to, src)
 	var want []string
@@ -313,7 +313,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 	w, to := newWall(t, "a lg", "b dlna", "hub chromecast cast", "ultra chromecast cast")
 	// Their names are their models: a Nest Hub plays up to 720p, and so both get that
 	w.put(func() { w.tvs["hub"].name = "Nest Hub" })
-	to.Set("skipped", []any{py.NewObject().Set("name", "desk").Set("kind", "cec").Set("why", "can't")})
+	to.Set("skipped", []any{jsonv.NewObject().Set("name", "desk").Set("kind", "cec").Set("why", "can't")})
 	w.do("play", to, w.film("a.mp4"))
 	w.states("a playing", "b playing", "hub playing", "ultra playing", "desk skipped")
 	a, b, hub, ultra := w.last("a"), w.last("b"), w.last("hub"), w.last("ultra")
@@ -331,7 +331,7 @@ func TestEachTVGoesItsOwnWayAndEachFormatIsMadeOnce(t *testing.T) {
 		t.Errorf("a broadcast says that it waits: %v", st.State.Get("waiting"))
 	}
 	if text(st.State.Get("leader")) != "a" || st.TV != "a" || text(st.State.Get("state")) != "playing" || len(listed(st.State.Get("group"))) != 5 {
-		t.Error(py.Dumps(st.State, true))
+		t.Error(jsonv.Dumps(st.State, true))
 	}
 	if n := w.group.formats[byDLNA].video.length; n != 600 {
 		t.Error(n)
@@ -397,12 +397,12 @@ func TestOneThatFailsLeavesTheOthers(t *testing.T) {
 		t.Error(m)
 	}
 	if st := w.Status().State; text(st.Get("state")) != "playing" || text(st.Get("leader")) != "a" {
-		t.Error(py.Dumps(st, true))
+		t.Error(jsonv.Dumps(st, true))
 	}
 	w.put(func() { w.tvs["a"].say = looked{state: "?", gone: true} })
 	w.states("a error")
 	if st := w.Status().State; text(st.Get("state")) != "error" || text(st.Get("message")) != "No TV could play it: Lost the TV" {
-		t.Error(py.Dumps(st, true))
+		t.Error(jsonv.Dumps(st, true))
 	}
 	all := strings.Join(w.log, "\n")
 	for _, want := range []string{"broadcast: a (dlna): lost; rimokon cast status has why", "broadcast: b (dlna): failed; rimokon cast status has why"} {
@@ -1112,7 +1112,7 @@ func TestYouTubeInEachTVsOwnApp(t *testing.T) {
 		t.Error(h)
 	}
 	if st := w.Status().State; text(st.Get("leader")) != "cc" || text(w.row("lg").Get("mode")) != "tvapp" || text(st.Get("title")) != "A song" {
-		t.Error(py.Dumps(st, true))
+		t.Error(jsonv.Dumps(st, true))
 	}
 	w.do("pause", nil)
 	w.do("resume", nil)
@@ -1240,7 +1240,7 @@ func TestAJumpInALiveStream(t *testing.T) {
 func TestABroadcastAndTheQueue(t *testing.T) {
 	w, to := newWall(t, "a dlna", "b dlna")
 	w.finder.stands = func(_ context.Context, host string) []string { return []string{host} }
-	one := py.NewObject().Set("host", "192.0.2.1").Set("tv", "a")
+	one := jsonv.NewObject().Set("host", "192.0.2.1").Set("tv", "a")
 	a, b := w.film("a.mp4"), w.film("b.mp4")
 	w.do("play", one, a, b)
 	w.settle()
@@ -1256,7 +1256,7 @@ func TestABroadcastAndTheQueue(t *testing.T) {
 	w.do("clear", nil)
 	w.told("b", "stop")
 	if w.group != nil || len(w.items) != 0 || text(w.Status().State.Get("state")) != "idle" {
-		t.Error("it's still", py.Dumps(w.Status().State, true))
+		t.Error("it's still", jsonv.Dumps(w.Status().State, true))
 	}
 	w.plays(to, w.film("c.mp4"))
 	w.do("play", one, b)
@@ -1268,12 +1268,12 @@ func TestABroadcastAndTheQueue(t *testing.T) {
 	}
 	for _, c := range []struct {
 		args []any
-		opts *py.Object
+		opts *jsonv.Object
 		why  string
 	}{
 		{[]any{a, b}, to, "a broadcast plays one video at a time"},
 		{[]any{"library:tv/1"}, to, "a broadcast plays files and links; play a library item on one TV"},
-		{[]any{a}, py.NewObject().Set("group", []any{py.NewObject().Set("name", "x")}), "none of those TVs can take a video"},
+		{[]any{a}, jsonv.NewObject().Set("group", []any{jsonv.NewObject().Set("name", "x")}), "none of those TVs can take a video"},
 	} {
 		if err := w.Do("play", c.args, c.opts); err == nil || err.Error() != c.why || w.group != nil {
 			t.Error(err)

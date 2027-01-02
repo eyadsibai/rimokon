@@ -15,7 +15,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func TestViaWarnsAboutNativeCastField(t *testing.T) {
@@ -228,7 +229,7 @@ type shelf struct{ Library }
 
 func (shelf) Describe(_ context.Context, srcs []string, folder bool) ([]Titled, error) {
 	if strings.HasSuffix(srcs[0], "9") {
-		return nil, errors.New("not a library item: " + py.Repr(srcs[0]) + " (" + srcs[0] + ")")
+		return nil, errors.New("not a library item: " + textfmt.Repr(srcs[0]) + " (" + srcs[0] + ")")
 	}
 	out := []Titled{{"library:jelly:1", "One"}, {"library:jelly:2", "Two"}}
 	if !folder {
@@ -292,14 +293,14 @@ func TestWhatIsAskedOfTheService(t *testing.T) {
 		words := strings.Fields(c.line)
 		for i, w := range words {
 			if strings.HasPrefix(w, "~") {
-				words[i] = py.ExpandUser(w)
+				words[i] = textfmt.ExpandUser(w)
 			}
 		}
 		args, got, err := cmd.parse(words[0], words[1:])
 		if err != nil {
 			t.Errorf("%s: %v", c.line, err)
-		} else if a := py.Dumps(args, true); a != "["+c.args+"]" || py.Dumps(got, true) != c.opts {
-			t.Errorf("%s:\n%s %s\nnot\n[%s] %s", c.line, a, py.Dumps(got, true), c.args, c.opts)
+		} else if a := jsonv.Dumps(args, true); a != "["+c.args+"]" || jsonv.Dumps(got, true) != c.opts {
+			t.Errorf("%s:\n%s %s\nnot\n[%s] %s", c.line, a, jsonv.Dumps(got, true), c.args, c.opts)
 		}
 		if k != "" {
 			os.Setenv(k, "")
@@ -377,12 +378,12 @@ func TestPrintStatus(t *testing.T) {
 		`{"state": "stopped", "speakers": ["den"], "index": 0, "queue": [{"title": "a"}], "regrouping": true}`:                              "stopped  (the speakers' groups are being put back)\n▶  1. a\n",
 		`{"state": "idle", "queue": [], "message": "bath stays as it is"}`:                                                                  "nothing queued  (bath stays as it is)\n",
 	} {
-		v, err := py.Load([]byte(in))
+		v, err := jsonv.Load([]byte(in))
 		if err != nil {
 			t.Fatal(err)
 		}
 		var b bytes.Buffer
-		(&command{stdout: &b}).printStatus(py.AsObject(v))
+		(&command{stdout: &b}).printStatus(jsonv.AsObject(v))
 		if b.String() != want {
 			t.Errorf("%s:\n%s\nnot\n%s", in, b.String(), want)
 		}

@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/bluetooth"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	tvscreen "github.com/eyadsibai/rimokon/core/internal/screen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
@@ -90,8 +90,8 @@ const bluetoothEndWait = 7 * time.Second
 
 // overBluetooth does a command that's for the sound over Bluetooth, or starts it. done is false for what's
 // the queue's or a broadcast's.
-func (p *queuePlayer) overBluetooth(cmd string, opts *py.Object) (done bool, err error) {
-	asked := py.AsObject(opts.Get(byBluetooth))
+func (p *queuePlayer) overBluetooth(cmd string, opts *jsonv.Object) (done bool, err error) {
+	asked := jsonv.AsObject(opts.Get(byBluetooth))
 	if b := p.blue.on; b != nil && b.over() { // why it ended has been seen
 		p.blue.on = nil
 		if cmd == "resume" || cmd == "toggle" {
@@ -241,12 +241,12 @@ func (b *bluetoothCast) status() status {
 	case b.over():
 		state = "stopped"
 	}
-	to := py.NewObject().Set("name", cmp.Or(b.to.tv, b.now.Device)).Set("step", step).Set("id", b.id)
+	to := jsonv.NewObject().Set("name", cmp.Or(b.to.tv, b.now.Device)).Set("step", step).Set("id", b.id)
 	if state == "playing" {
 		to.Set("volume", b.now.Volume)
 	}
-	row := func() *py.Object {
-		return py.NewObject().Set("title", computerSoundTitle).Set("src", computerSound).Set("kind", computerSound).Set("duration", 0)
+	row := func() *jsonv.Object {
+		return jsonv.NewObject().Set("title", computerSoundTitle).Set("src", computerSound).Set("kind", computerSound).Set("duration", 0)
 	}
 	message := b.now.Message
 	if state != "error" { // an error is as the queue's are, and the command says it after its own name

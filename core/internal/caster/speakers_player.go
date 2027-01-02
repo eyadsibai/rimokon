@@ -10,7 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // How a queue gets its speakers (#139), and gives them back.
@@ -65,7 +65,7 @@ func (p *queuePlayer) toSpeakers(s *speakers) {
 
 // aims has a command start the queue where it means: on speakers, or on a TV, which start goes by next. to is nil for
 // one that leaves it where it is.
-func (p *queuePlayer) aims(to *py.Object) {
+func (p *queuePlayer) aims(to *jsonv.Object) {
 	switch s := speakersOf(to.Get("speakers")); {
 	case s != nil:
 		p.toSpeakers(s.agreed(text(to.Get("yes"))))
@@ -80,7 +80,7 @@ func (p *queuePlayer) aims(to *py.Object) {
 
 // staysThere is whether a command leaves the queue on its speakers, whichever TV it was for. What's said yes to with it
 // goes with them.
-func (p *queuePlayer) staysThere(cmd string, opts *py.Object) bool {
+func (p *queuePlayer) staysThere(cmd string, opts *jsonv.Object) bool {
 	if p.tv.speakers == nil || cmd == "play" || cmd == "add" {
 		return false
 	}
@@ -91,7 +91,7 @@ func (p *queuePlayer) staysThere(cmd string, opts *py.Object) bool {
 }
 
 // elsewhere refuses what's to be added on speakers while the queue plays somewhere else.
-func (p *queuePlayer) elsewhere(cmd string, opts *py.Object) error {
+func (p *queuePlayer) elsewhere(cmd string, opts *jsonv.Object) error {
 	s := speakersOf(opts.Get("speakers"))
 	if cmd != "add" || s == nil || resting(p.state) || p.tv.speakers != nil && p.tv.speakers.id() == s.id() {
 		return nil

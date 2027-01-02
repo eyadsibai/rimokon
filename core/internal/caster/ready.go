@@ -11,11 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -314,7 +316,7 @@ func (p *preparer) file(ctx context.Context, it item, target Target, asked bool,
 		note("Looking for subtitles…")
 		v.subs = FindSubs(ctx, it.Src, info, dir)
 	}
-	_, ext := py.Splitext(it.Src)
+	_, ext := textfmt.Splitext(it.Src)
 	if demo != nil {
 		encoder = func() *Encoder { return nil }
 	}
@@ -477,7 +479,7 @@ func youtubeVideo(link string) string {
 	if !youtube.LinkRe.MatchString(link) {
 		return ""
 	}
-	id, err := youtube.ParseID(py.Strip(link))
+	id, err := youtube.ParseID(textfmt.Strip(link))
 	if err != nil {
 		return ""
 	}
@@ -489,10 +491,10 @@ var oembed = "https://www.youtube.com/oembed?format=json&url="
 
 // youtubeTitle is a YouTube video's title, "" when it can't be had: it's only shown.
 func youtubeTitle(id string) string {
-	answer, err := urlopen.Text(oembed+py.QuoteSafe("https://www.youtube.com/watch?v="+id, ""), nil, nil, 5*time.Second)
+	answer, err := urlopen.Text(oembed+weburl.QuoteSafe("https://www.youtube.com/watch?v="+id, ""), nil, nil, 5*time.Second)
 	if err != nil {
 		return ""
 	}
-	said, _ := py.LoadText([]byte(answer))
-	return py.Head(text(py.AsObject(said).Get("title")), 300)
+	said, _ := jsonv.LoadText([]byte(answer))
+	return textfmt.Head(text(jsonv.AsObject(said).Get("title")), 300)
 }

@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	castsim "github.com/eyadsibai/rimokon/core/internal/sim/cast"
 )
 
@@ -133,7 +133,7 @@ func (r *receiver) until(what string, is func() bool) {
 
 // media is what's on the device: its address and state.
 func (r *receiver) media() (url, state string) {
-	m := py.AsObject(r.sim.State().Get("media"))
+	m := jsonv.AsObject(r.sim.State().Get("media"))
 	return text(m.Get("content")), text(m.Get("state"))
 }
 

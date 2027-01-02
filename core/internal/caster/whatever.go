@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -40,7 +40,7 @@ func (c *Casting) Now(ctx context.Context) (*device.Playing, error) {
 	if dir, err := runtime.Find("cast"); err == nil && dir != "" && presents(ctx, dir) {
 		return &device.Playing{App: "cast", State: forTheCall, Position: -1}, nil
 	}
-	said, err := controlWithin(ctx, watchCast, py.NewObject().Set(whatever, true), castSays, castSays)
+	said, err := controlWithin(ctx, watchCast, jsonv.NewObject().Set(whatever, true), castSays, castSays)
 	if errors.Is(err, noService) {
 		return nil, ctx.Err()
 	}
@@ -73,7 +73,7 @@ func (c *Casting) Tell(ctx context.Context, play bool) error {
 	if play {
 		verb = "resume"
 	}
-	_, err := controlWithin(ctx, controlCast, py.NewObject().Set(whatever, true).Set("handle", c.handle).Set("verb", verb), castBegins, castDoes)
+	_, err := controlWithin(ctx, controlCast, jsonv.NewObject().Set(whatever, true).Set("handle", c.handle).Set("verb", verb), castBegins, castDoes)
 	return err
 }
 
@@ -86,8 +86,8 @@ func (st *status) leftAloneOnCall() bool {
 }
 
 // castSummary is the service's word on it: with no playing when it casts nothing.
-func castSummary(st *status) *py.Object {
-	out := py.NewObject().Set("ok", true)
+func castSummary(st *status) *jsonv.Object {
+	out := jsonv.NewObject().Set("ok", true)
 	starting := st != nil && (st.doing() == "preparing" || st.doing() == "starting")
 	switch {
 	case !starting && !underway(st):

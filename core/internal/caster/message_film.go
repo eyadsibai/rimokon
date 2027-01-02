@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // With no service we reserve its lock as test-screen does. With a service,
@@ -65,25 +65,25 @@ func reserveMessage(dir string, t MessageTarget, over bool) (*messageSlot, func(
 }
 
 // send gives the caster a command. more are options of the command's own, each of them true.
-func (m *messageSlot) send(cmd string, more ...string) (*py.Object, error) {
+func (m *messageSlot) send(cmd string, more ...string) (*jsonv.Object, error) {
 	c, err := connect(m.dir, time.Second)
 	if err != nil || c == nil {
 		return nil, errors.New("lost the caster connection")
 	}
 	end := time.Now().Add(20 * time.Second)
 	c.SetDeadline(end)
-	opts := py.NewObject().Set("name", m.target.Name).Set("host", m.target.Host).Set("cast", m.target.Cast).Set("over", m.over).Set("token", m.token).Set("url", m.url).Set("by", int(end.UnixMilli()))
+	opts := jsonv.NewObject().Set("name", m.target.Name).Set("host", m.target.Host).Set("cast", m.target.Cast).Set("over", m.over).Set("token", m.token).Set("url", m.url).Set("by", int(end.UnixMilli()))
 	for _, option := range more {
 		opts.Set(option, true)
 	}
 	reply, err := ask(c, request(cmd, nil, opts))
-	if err != nil || !py.Truthy(reply.Get("ok")) {
+	if err != nil || !jsonv.Truthy(reply.Get("ok")) {
 		if problem := text(reply.Get("error")); strings.HasPrefix(problem, "message: ") {
 			return nil, errors.New(strings.TrimPrefix(problem, "message: "))
 		}
 		return nil, errors.New("the caster didn't confirm the request; check rimokon cast status")
 	}
-	return py.AsObject(reply.Get("state")), nil
+	return jsonv.AsObject(reply.Get("state")), nil
 }
 
 func (m *messageSlot) begin() error {
@@ -155,7 +155,7 @@ type heldFilm struct {
 	playing, resuming bool
 }
 
-func (s *Service) filmCommand(cmd string, o *py.Object) error {
+func (s *Service) filmCommand(cmd string, o *jsonv.Object) error {
 	p, ok := s.player.(*queuePlayer)
 	if !ok || text(o.Get("token")) == "" || float64(time.Now().UnixMilli()) >= number(o.Get("by")) {
 		return refusal("message: can't reach the current caster in time")

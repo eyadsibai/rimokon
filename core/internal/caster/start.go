@@ -9,8 +9,8 @@ import (
 	"runtime/debug"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // forget is what was known of the video that was last on, and of a jump to its place. Two things stay:
@@ -80,9 +80,9 @@ func (p *queuePlayer) releaseExcept(keep []string) {
 // start plays a video of the queue for somebody who asked for it, which turns on a TV that's off. to is a
 // command's options, which name the TV it means (its address, its name for rimokon, and the way videos reach
 // it); nil stays on the queue's.
-func (p *queuePlayer) start(n int, fromStart bool, to *py.Object) { p.goTo(n, fromStart, false, to) }
+func (p *queuePlayer) start(n int, fromStart bool, to *jsonv.Object) { p.goTo(n, fromStart, false, to) }
 
-func (p *queuePlayer) goTo(n int, fromStart, unasked bool, to *py.Object) {
+func (p *queuePlayer) goTo(n int, fromStart, unasked bool, to *jsonv.Object) {
 	p.halt()
 	p.asked.owes = false
 	if p.tvGone() {

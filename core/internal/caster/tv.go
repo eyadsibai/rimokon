@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	proc "github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -524,20 +524,20 @@ const castWait = 25 * time.Second
 
 type castScreen struct {
 	s interface {
-		Do(wait time.Duration, req *py.Object) (*py.Object, error)
+		Do(wait time.Duration, req *jsonv.Object) (*jsonv.Object, error)
 		Gone() bool
 		Close()
 	}
 	log      func(level, line string)
 	answered func(level, line string) // RIMOKON_CAST_DEBUG: its answers to load and Play (nil: not logged)
-	last     *py.Object               // the last look's answer
+	last     *jsonv.Object            // the last look's answer
 	gave     *given
 }
 
 func (c *castScreen) knows(g *given) { c.gave = g }
 
-func (c *castScreen) ask(wait time.Duration, cmd string, fields ...any) (*py.Object, error) {
-	req := py.NewObject().Set("cmd", cmd)
+func (c *castScreen) ask(wait time.Duration, cmd string, fields ...any) (*jsonv.Object, error) {
+	req := jsonv.NewObject().Set("cmd", cmd)
 	for i := 0; i < len(fields); i += 2 {
 		req.Set(fields[i].(string), fields[i+1])
 	}
@@ -556,7 +556,7 @@ func (c *castScreen) ask(wait time.Duration, cmd string, fields ...any) (*py.Obj
 	return answer, err
 }
 
-func seconds(t float64) py.Number { return py.Number(py.FloatRepr(t)) }
+func seconds(t float64) jsonv.Number { return jsonv.Number(jsonv.FloatRepr(t)) }
 
 func (c *castScreen) load(v handed) error {
 	c.gave.add(cmp.Or(v.app, v.url), v.token)
@@ -575,26 +575,26 @@ func (c *castScreen) load(v handed) error {
 func (c *castScreen) stop() { c.ask(castWait, "stop") }
 
 func (c *castScreen) stopOurs() {
-	if answer, _ := c.ask(castWait, "stop_ours", "given", c.gave.urls()); py.Truthy(answer.Get("left")) {
+	if answer, _ := c.ask(castWait, "stop_ours", "given", c.gave.urls()); jsonv.Truthy(answer.Get("left")) {
 		c.log("INFO", "what's on the Cast device isn't known to be ours: it's left alone")
 	}
 }
 
 func (c *castScreen) others() bool {
 	answer, _ := c.ask(castWait, "others", "given", c.gave.urls())
-	return py.Truthy(answer.Get("others"))
+	return jsonv.Truthy(answer.Get("others"))
 }
 
 // standby is whether the device says that its TV is off. A load would turn it on.
 func (c *castScreen) standby() bool {
 	answer, _ := c.ask(10*time.Second, "standby")
-	return py.Truthy(answer.Get("standby"))
+	return jsonv.Truthy(answer.Get("standby"))
 }
 
 // saysOn is whether the device's latest status says that its TV isn't off. It isn't asked anew.
 func (c *castScreen) saysOn() bool {
 	answer, _ := c.ask(time.Second, "says_on")
-	return py.Truthy(answer.Get("on"))
+	return jsonv.Truthy(answer.Get("on"))
 }
 
 func (c *castScreen) pause()                       { c.ask(castWait, "pause") }
@@ -619,7 +619,7 @@ func (c *castScreen) look() looked {
 	if c.last = st; err != nil {
 		return looked{state: "?", gone: c.s.Gone()}
 	}
-	return looked{state: text(st.Get("state")), why: text(st.Get("idle_reason")), taken: py.Truthy(st.Get("other_app"))}
+	return looked{state: text(st.Get("state")), why: text(st.Get("idle_reason")), taken: jsonv.Truthy(st.Get("other_app"))}
 }
 
 func (c *castScreen) place() (float64, bool, float64) {

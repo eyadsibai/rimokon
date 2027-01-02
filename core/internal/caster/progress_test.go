@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestPlayingStreamWithFrozenClock(t *testing.T) {
@@ -178,7 +178,7 @@ func TestPlayingTVsThatDontSayTheyLoad(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		kind  string
-		opts  *py.Object
+		opts  *jsonv.Object
 		ticks bool
 		looks int // that say PLAYING before it plays
 	}{{"an LG, its clock running", "lg", on("192.0.2.1"), true, 2}, {"an LG, its clock standing", "lg", on("192.0.2.1"), false, 3},

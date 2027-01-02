@@ -20,8 +20,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -48,7 +48,7 @@ import (
 type player interface {
 	// Do is a client's command. A refusal's text goes to the client and no further; any other
 	// error is logged too.
-	Do(cmd string, args []any, opts *py.Object) error
+	Do(cmd string, args []any, opts *jsonv.Object) error
 	Poll()
 	Status() status
 	// End is the service's end: it notes where the video is, stops it, and tidies up.
@@ -60,11 +60,11 @@ type status struct {
 	attempt *attempt   // local observation only, never encoded
 	group   *broadcast // likewise
 	handle  string
-	told    int        // how often somebody has had it pause, go on or seek
-	State   *py.Object // what clients show, the queue in it, whether that only waits ("waiting": a jump is refused), and whether its place is a jump's that does ("jump_waits")
-	Host    string     // the TV's address, "" before there is one
-	TV      string     // its name
-	Via     string     // dlna, chromecast or speakers
+	told    int           // how often somebody has had it pause, go on or seek
+	State   *jsonv.Object // what clients show, the queue in it, whether that only waits ("waiting": a jump is refused), and whether its place is a jump's that does ("jump_waits")
+	Host    string        // the TV's address, "" before there is one
+	TV      string        // its name
+	Via     string        // dlna, chromecast or speakers
 
 	speakers *speakers    // those of the queue, when it has no TV
 	rooms    *rooms.Group // and while they play together
@@ -88,12 +88,12 @@ const runOn = 5 * time.Second
 
 // as is State as of now: while it plays, where it is since the TV last said (#629). A broadcast's TVs
 // are looked at each by itself, between the service's own looks, so where they are is asked (#753).
-func (s *status) as(now time.Time) *py.Object {
+func (s *status) as(now time.Time) *jsonv.Object {
 	if s.places != nil {
 		at, tvs := s.places()
 		group := slices.Clone(listed(s.State.Get("group")))
 		for i, at := range tvs {
-			group[i] = copied(py.AsObject(group[i])).Set("position", at)
+			group[i] = copied(jsonv.AsObject(group[i])).Set("position", at)
 		}
 		return copied(s.State).Set("position", at).Set("group", group)
 	}
@@ -103,8 +103,8 @@ func (s *status) as(now time.Time) *py.Object {
 	return copied(s.State).Set("position", int(runsOn(s.at, s.runs, s.length, now, s.upTo, s.pace)))
 }
 
-func copied(o *py.Object) *py.Object {
-	return &py.Object{Keys: slices.Clone(o.Keys), Vals: maps.Clone(o.Vals)}
+func copied(o *jsonv.Object) *jsonv.Object {
+	return &jsonv.Object{Keys: slices.Clone(o.Keys), Vals: maps.Clone(o.Vals)}
 }
 
 // runsOn is where a video is at now that was at at when runs, its clock running on: up to upTo
@@ -170,8 +170,8 @@ type Service struct {
 // action is something for the player's goroutine to do.
 type action struct {
 	do    func() error
-	what  string            // for the log, when it fails
-	reply chan<- *py.Object // a client's
+	what  string               // for the log, when it fails
+	reply chan<- *jsonv.Object // a client's
 }
 
 // posts are what the player has itself asked for. There's no limit to them, so that nothing that
@@ -479,8 +479,8 @@ func (s *Service) loop() {
 	}
 }
 
-func (s *Service) actionReply(what string, err error) *py.Object {
-	r := py.NewObject()
+func (s *Service) actionReply(what string, err error) *jsonv.Object {
+	r := jsonv.NewObject()
 	if err != nil {
 		message := err.Error()
 		if what == resumeForAdd || what == addAfterResume {
@@ -545,7 +545,7 @@ func (s *Service) publish() {
 	s.markPlayback(&st)
 	st.told = s.told
 	s.last.Store(&st)
-	line := py.Dumps(st.State, true) + "\n"
+	line := jsonv.Dumps(st.State, true) + "\n"
 	s.watching.Lock()
 	defer s.watching.Unlock()
 	if line == s.lastLine {
@@ -598,13 +598,13 @@ func (s *Service) watch(c net.Conn, listens bool) {
 
 func (s *Service) serve(c net.Conn) {
 	defer c.Close()
-	say := func(o *py.Object) { io.WriteString(c, py.Dumps(o, true)+"\n") }
+	say := func(o *jsonv.Object) { io.WriteString(c, jsonv.Dumps(o, true)+"\n") }
 	line, _ := bufio.NewReader(c).ReadBytes('\n') // as far as it came, if it ended without one
-	v, _ := py.LoadText(line)
-	req := py.AsObject(v)
+	v, _ := jsonv.LoadText(line)
+	req := jsonv.AsObject(v)
 	args, isList := req.Get("args").([]any)
 	if req == nil || !req.Has("cmd") || req.Has("args") && !isList {
-		say(py.NewObject().Set("error", "bad request"))
+		say(jsonv.NewObject().Set("error", "bad request"))
 		return
 	}
 	cmd, isText := req.Get("cmd").(string)
@@ -614,30 +614,30 @@ func (s *Service) serve(c net.Conn) {
 	st := s.last.Load()
 	switch {
 	case !isText:
-		say(py.NewObject().Set("error", "unknown command "+py.ValueRepr(req.Get("cmd"))).Set("state", st.State))
+		say(jsonv.NewObject().Set("error", "unknown command "+jsonv.Repr(req.Get("cmd"))).Set("state", st.State))
 	case cmd == "hello": // answered here, so a busy player can't hold it up
-		say(py.NewObject().Set("ok", true).Set("script", s.self.Script).Set("build", s.self.Build).Set("pid", os.Getpid()).Set("instance", s.instance).
+		say(jsonv.NewObject().Set("ok", true).Set("script", s.self.Script).Set("build", s.self.Build).Set("pid", os.Getpid()).Set("instance", s.instance).
 			Set("state", st.doing()).Set("host", orNull(st.Host)).Set("tv", orNull(st.TV)).Set("via", st.Via))
 	case cmd == watchCast:
-		say(playbackSummary(st, py.AsObject(req.Get("opts"))))
+		say(playbackSummary(st, jsonv.AsObject(req.Get("opts"))))
 	case cmd == "status":
-		say(py.NewObject().Set("ok", true).Set("state", st.as(time.Now())))
+		say(jsonv.NewObject().Set("ok", true).Set("state", st.as(time.Now())))
 	case cmd == "handoff":
-		say(s.handoff(c, py.AsObject(req.Get("opts"))))
+		say(s.handoff(c, jsonv.AsObject(req.Get("opts"))))
 	case cmd == "speakers":
-		say(s.preview(py.AsObject(req.Get("opts"))))
+		say(s.preview(jsonv.AsObject(req.Get("opts"))))
 	case cmd == "vol":
-		say(s.volume(py.AsObject(req.Get("opts"))))
+		say(s.volume(jsonv.AsObject(req.Get("opts"))))
 	case cmd == "watch":
-		s.watch(c, py.AsObject(req.Get("opts")).Get("listens") == true)
-	case cmd == "quit" && py.AsObject(req.Get("opts")).Get("unless_on") != true:
+		s.watch(c, jsonv.AsObject(req.Get("opts")).Get("listens") == true)
+	case cmd == "quit" && jsonv.AsObject(req.Get("opts")).Get("unless_on") != true:
 		s.cancelMove()
 		s.stop()
 		io.Copy(io.Discard, c) // it answers by ending
 	default:
-		opts := py.AsObject(req.Get("opts"))
+		opts := jsonv.AsObject(req.Get("opts"))
 		if opts == nil {
-			opts = py.NewObject()
+			opts = jsonv.NewObject()
 		}
 		if no := s.asksFirst(cmd, opts); no != nil {
 			say(no.Set("state", s.last.Load().State))
@@ -656,9 +656,9 @@ func (s *Service) serve(c net.Conn) {
 		if cmd == "quit" {
 			do = func() error { return s.endUnlessOn(number(opts.Get("by"))) }
 		}
-		reply := make(chan *py.Object, 1)
+		reply := make(chan *jsonv.Object, 1)
 		late := time.After(s.replyWait)
-		r := py.NewObject()
+		r := jsonv.NewObject()
 		select {
 		case s.actions <- action{what: cmd, reply: reply, do: do}:
 		case <-late: // nor is it done later, when its client has given up

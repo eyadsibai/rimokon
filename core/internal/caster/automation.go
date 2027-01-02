@@ -7,7 +7,7 @@ import (
 	"net"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -33,7 +33,7 @@ func WatchCast(ctx context.Context, tv, host string) (Playback, bool) {
 	if tv == "" || host == "" {
 		return Playback{}, false
 	}
-	reply, err := localControl(ctx, watchCast, py.NewObject().Set("tv", tv).Set("host", host))
+	reply, err := localControl(ctx, watchCast, jsonv.NewObject().Set("tv", tv).Set("host", host))
 	if err != nil || text(reply.Get("handle")) == "" {
 		return Playback{}, false
 	}
@@ -44,17 +44,17 @@ func (p Playback) Control(ctx context.Context, action string) error {
 	if p.handle == "" || !permittedPlayerAction(action, p.State) {
 		return noPlayback
 	}
-	_, err := localControl(ctx, controlCast, py.NewObject().Set("handle", p.handle).Set("verb", action))
+	_, err := localControl(ctx, controlCast, jsonv.NewObject().Set("handle", p.handle).Set("verb", action))
 	return err
 }
 
-func localControl(ctx context.Context, cmd string, opts *py.Object) (*py.Object, error) {
+func localControl(ctx context.Context, cmd string, opts *jsonv.Object) (*jsonv.Object, error) {
 	return controlWithin(ctx, cmd, opts, time.Second, time.Second)
 }
 
 // controlWithin has the service begin with it in the first of these times or not at all, and waits the second
 // for its answer.
-func controlWithin(ctx context.Context, cmd string, opts *py.Object, begin, wait time.Duration) (*py.Object, error) {
+func controlWithin(ctx context.Context, cmd string, opts *jsonv.Object, begin, wait time.Duration) (*jsonv.Object, error) {
 	dir, err := runtime.Find("cast")
 	if err != nil || dir == "" || ctx.Err() != nil { // "" is no folder yet, and not this one
 		return nil, noService
@@ -88,12 +88,12 @@ func controlWithin(ctx context.Context, cmd string, opts *py.Object, begin, wait
 
 // underway says whether something plays or is paused now, which a handle stands for: on one TV, or on a group.
 func underway(st *status) bool {
-	return st != nil && (st.doing() == "playing" || st.doing() == "paused") && !py.Truthy(st.State.Get("waiting"))
+	return st != nil && (st.doing() == "playing" || st.doing() == "paused") && !jsonv.Truthy(st.State.Get("waiting"))
 }
 
 // controllable is what's underway on one TV that is known: automation controls nothing else.
 func controllable(st *status) bool {
-	return underway(st) && st.Host != "" && st.TV != "" && !py.Truthy(st.State.Get("group"))
+	return underway(st) && st.Host != "" && st.TV != "" && !jsonv.Truthy(st.State.Get("group"))
 }
 
 // Mark a replacement inside the service loop. This includes a new
@@ -118,11 +118,11 @@ func samePlayback(a, b *status) bool {
 		text(a.State.Get("src")) == text(b.State.Get("src"))
 }
 
-func playbackSummary(st *status, opts *py.Object) *py.Object {
+func playbackSummary(st *status, opts *jsonv.Object) *jsonv.Object {
 	if opts != nil && opts.Get(whatever) == true {
 		return castSummary(st)
 	}
-	out := py.NewObject()
+	out := jsonv.NewObject()
 	if opts == nil || !controllable(st) || opts.Get("tv") != st.TV || opts.Get("host") != st.Host {
 		return out.Set("ok", false)
 	}
@@ -136,7 +136,7 @@ func permittedPlayerAction(verb, state string) bool {
 
 // Revalidate inside the player's action loop, after any earlier commands.
 // No expired request can drain from the queue into a later film.
-func (s *Service) controlObserved(opts *py.Object) error {
+func (s *Service) controlObserved(opts *jsonv.Object) error {
 	st := s.last.Load()
 	verb := text(opts.Get("verb"))
 	until := number(opts.Get("expires"))
@@ -149,5 +149,5 @@ func (s *Service) controlObserved(opts *py.Object) error {
 	if !may || s.film != nil || st.handle == "" || text(opts.Get("handle")) != handle || !permittedPlayerAction(verb, st.doing()) || until <= float64(time.Now().UnixMilli()) {
 		return refusal(noPlayback.Error())
 	}
-	return s.do(verb, nil, py.NewObject())
+	return s.do(verb, nil, jsonv.NewObject())
 }

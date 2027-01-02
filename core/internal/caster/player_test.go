@@ -19,7 +19,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The player with a TV and a clock of the tests' own. What it does with a (simulated) TV over
@@ -203,11 +203,11 @@ func (k *table) film(name string) string {
 	return path
 }
 
-func on(host string) *py.Object {
-	return py.NewObject().Set("host", host).Set("tv", "tv"+host[len(host)-1:])
+func on(host string) *jsonv.Object {
+	return jsonv.NewObject().Set("host", host).Set("tv", "tv"+host[len(host)-1:])
 }
 
-func (k *table) do(cmd string, opts *py.Object, args ...string) {
+func (k *table) do(cmd string, opts *jsonv.Object, args ...string) {
 	k.t.Helper()
 	var list []any
 	for _, a := range args {
@@ -253,7 +253,7 @@ func (k *table) after(d time.Duration) {
 }
 
 // plays starts these on a TV, and has the first playing there.
-func (k *table) plays(opts *py.Object, films ...string) *stage {
+func (k *table) plays(opts *jsonv.Object, films ...string) *stage {
 	k.t.Helper()
 	k.do("play", opts, films...)
 	k.settle()
@@ -295,7 +295,7 @@ func (k *table) stopsBy(tv *stage, why string) {
 	}
 }
 
-func cast(o *py.Object) *py.Object { return o.Set("via", "chromecast") }
+func cast(o *jsonv.Object) *jsonv.Object { return o.Set("via", "chromecast") }
 
 // A competitor can claim the table's candidate before the asynchronous player opens it.
 func TestTablePlayerDoesNotSelectAndReleaseAPort(t *testing.T) {
@@ -789,7 +789,7 @@ func TestTheQueue(t *testing.T) {
 			t.Error(c.cmd, err)
 		}
 	}
-	if err := k.Do("play", []any{k.film("a")}, on("192.0.2.1").Set("start", py.Number("4"))); err == nil || err.Error() != "there's no video 5 to start with" || k.state != "idle" {
+	if err := k.Do("play", []any{k.film("a")}, on("192.0.2.1").Set("start", jsonv.Number("4"))); err == nil || err.Error() != "there's no video 5 to start with" || k.state != "idle" {
 		t.Error(err, k.state)
 	}
 }
@@ -1104,7 +1104,7 @@ func TestYouTubeOnACastDevice(t *testing.T) {
 // deaf is a Cast device that takes nothing, and says so with a link in it.
 type deaf struct{}
 
-func (deaf) Do(time.Duration, *py.Object) (*py.Object, error) {
+func (deaf) Do(time.Duration, *jsonv.Object) (*jsonv.Object, error) {
 	return nil, errors.New("it can't get http://192.0.2.9/secret")
 }
 func (deaf) Gone() bool { return false }
@@ -1130,11 +1130,11 @@ func TestSubtitlesOfAFile(t *testing.T) {
 		t.Error(tv.last.subs)
 	}
 	k.do("stop", nil)
-	if !py.Truthy(k.Status().State.Get("subtitles")) {
+	if !jsonv.Truthy(k.Status().State.Get("subtitles")) {
 		t.Error("it had none, it says once it's stopped")
 	}
 	k.plays(on("192.0.2.1").Set("no_subs", true), a)
-	if tv.last.subs != "" || py.Truthy(k.Status().State.Get("subtitles")) {
+	if tv.last.subs != "" || jsonv.Truthy(k.Status().State.Get("subtitles")) {
 		t.Error(tv.last.subs)
 	}
 }

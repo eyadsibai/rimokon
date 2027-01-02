@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // A TV of a broadcast that takes no jump while it's paused, as a real LG, keeps it until it plays again, as the
@@ -21,7 +21,7 @@ func at50(t *testing.T, still string, tvs ...string) (w *wall, film string) {
 	return w, w.to50(to, still)
 }
 
-func (w *wall) to50(to *py.Object, still string) (film string) {
+func (w *wall) to50(to *jsonv.Object, still string) (film string) {
 	w.t.Helper()
 	var names []string
 	for name, c := range w.tvs {
@@ -42,7 +42,7 @@ func (w *wall) rows(want ...string) {
 		var got []string
 		now := w.Status()
 		for _, x := range listed(now.as(w.now()).Get("group")) {
-			o := py.AsObject(x)
+			o := jsonv.AsObject(x)
 			line := fmt.Sprintf("%s %s %v", text(o.Get("name")), text(o.Get("state")), o.Get("position"))
 			if o.Has("jump_waits") {
 				line += " waits"
@@ -225,12 +225,12 @@ func TestRimokonCastStatusSaysWhichTVsAJumpWaitsOn(t *testing.T) {
 	w.do("pause", nil)
 	w.do("seek", nil, "200")
 	now := w.Status()
-	st, err := py.LoadText([]byte(py.Dumps(now.as(w.now()), true))) // as it comes from the service
+	st, err := jsonv.LoadText([]byte(jsonv.Dumps(now.as(w.now()), true))) // as it comes from the service
 	if err != nil {
 		t.Fatal(err)
 	}
 	var b strings.Builder
-	(&command{stdout: &b}).printStatus(py.AsObject(st))
+	(&command{stdout: &b}).printStatus(jsonv.AsObject(st))
 	if want := `paused  3:20 / 10:00
   a  paused  3:20  (goes on from 3:20 when it plays again)  [leader]
   b  paused  3:20

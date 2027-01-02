@@ -10,24 +10,24 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // yt-dlp serializes the cookies for a selected format as consecutive
 // name=value; Domain=...; Path=...; Secure; Expires=<epoch>; Version=...
 // groups. A raw Cookie header has no scope and cannot be used for this.
-func linkHeaders(headers *py.Object) *py.Object {
+func linkHeaders(headers *jsonv.Object) *jsonv.Object {
 	if headers == nil {
 		return nil
 	}
-	out := py.NewObject()
+	out := jsonv.NewObject()
 	for _, name := range headers.Keys {
 		if !strings.EqualFold(name, "Cookie") && !strings.EqualFold(name, "Cookie2") {
 			out.Set(name, headers.Get(name))
 		}
 	}
-	if !py.Truthy(out) {
+	if !jsonv.Truthy(out) {
 		return nil
 	}
 	return out
@@ -268,7 +268,7 @@ func linkCookies(raw any, media string) extractedCookies {
 
 // Raw Cookie headers from older extractors are discarded as request headers,
 // but their values are still private if the extractor echoes them in a title.
-func headerCookieValues(headers *py.Object) extractedCookies {
+func headerCookieValues(headers *jsonv.Object) extractedCookies {
 	var result extractedCookies
 	if headers == nil {
 		return result
@@ -303,7 +303,7 @@ func headerCookieValues(headers *py.Object) extractedCookies {
 // metadata object, including rejected formats and nested requested downloads.
 // Never use its values for outgoing requests; scope comes only from the
 // selected format in linkOf.
-func metadataCookieValues(metadata *py.Object) extractedCookies {
+func metadataCookieValues(metadata *jsonv.Object) extractedCookies {
 	var result extractedCookies
 	add := func(c extractedCookies) {
 		result.values = append(result.values, c.values...)
@@ -315,13 +315,13 @@ func metadataCookieValues(metadata *py.Object) extractedCookies {
 		node := pending[last]
 		pending = pending[:last]
 		switch obj := node.(type) {
-		case *py.Object:
+		case *jsonv.Object:
 			if obj == nil {
 				continue
 			}
 			add(linkCookies(obj.Get("cookies"), ""))
 			if raw := obj.Get("http_headers"); raw != nil {
-				headers := py.AsObject(raw)
+				headers := jsonv.AsObject(raw)
 				if headers == nil {
 					result.unknownValues = true
 				} else {

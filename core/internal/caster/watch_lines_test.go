@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The lines that `cast watch` writes, where somebody should read the message, are kept in a file
@@ -18,7 +18,7 @@ import (
 func TestTheLinesThatTheAppsRead(t *testing.T) {
 	var lines []string
 	say := func(k *table) {
-		lines = append(lines, strings.ReplaceAll(py.Dumps(k.Status().State, true), k.dir, "/videos"))
+		lines = append(lines, strings.ReplaceAll(jsonv.Dumps(k.Status().State, true), k.dir, "/videos"))
 	}
 
 	k := newTable(t)

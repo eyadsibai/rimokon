@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 const (
@@ -20,15 +20,15 @@ const (
 
 // queueKey identifies the current video and the queue's ordered sources across installs.
 // Titles and durations may change when preparation runs again.
-func queueKey(st *py.Object) string {
-	index, err := strconv.Atoi(py.Dumps(st.Get("index"), true))
+func queueKey(st *jsonv.Object) string {
+	index, err := strconv.Atoi(jsonv.Dumps(st.Get("index"), true))
 	queue, _ := st.Get("queue").([]any)
 	if err != nil || index < 0 || index >= len(queue) {
 		return ""
 	}
 	srcs := make([]any, len(queue))
 	for i, row := range queue {
-		src := text(py.AsObject(row).Get("src"))
+		src := text(jsonv.AsObject(row).Get("src"))
 		if src == "" {
 			return ""
 		}
@@ -37,12 +37,12 @@ func queueKey(st *py.Object) string {
 	if srcs[index] != text(st.Get("src")) {
 		return ""
 	}
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(py.Dumps([]any{index, srcs}, true))))
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(jsonv.Dumps([]any{index, srcs}, true))))
 }
 
 // askPeer asks the service whose identity was established by hello, without starting or
 // replacing another one if it disappears. The deadline bounds both connection and answer.
-func (c *client) askPeer(o *other, deadline time.Time, req *py.Object) (*py.Object, error) {
+func (c *client) askPeer(o *other, deadline time.Time, req *jsonv.Object) (*jsonv.Object, error) {
 	wait := time.Until(deadline)
 	if wait <= 0 || o.pid == 0 || o.ended() {
 		return nil, errNoAnswer
@@ -65,7 +65,7 @@ func (c *client) askPeer(o *other, deadline time.Time, req *py.Object) (*py.Obje
 func knownInactive(o *other) bool {
 	switch o.state {
 	case "idle", "stopped", "error":
-		return o.says.Get("ok") == true || (text(o.says.Get("error")) != "" && py.AsObject(o.says.Get("state")) != nil)
+		return o.says.Get("ok") == true || (text(o.says.Get("error")) != "" && jsonv.AsObject(o.says.Get("state")) != nil)
 	default:
 		return false
 	}
@@ -87,11 +87,11 @@ func (c *client) stopForAdd(o *other) error {
 // can't be recovered from the saved single-TV queue.
 func (c *client) checkTakeover(o *other) error {
 	r, err := c.askPeer(o, time.Now().Add(c.helloWait), request("status", nil, nil))
-	st := py.AsObject(r.Get("state"))
+	st := jsonv.AsObject(r.Get("state"))
 	if err != nil || r.Get("ok") != true || !active(text(st.Get("state"))) {
 		return notAdded("can't confirm what the previous background service is playing")
 	}
-	if py.Truthy(st.Get("group")) {
+	if jsonv.Truthy(st.Get("group")) {
 		return errors.New("the previous background service is broadcasting; nothing was added; use rimokon cast stop or rimokon cast play")
 	}
 	if text(st.Get("via")) == viaSpeakers {
@@ -103,7 +103,7 @@ func (c *client) checkTakeover(o *other) error {
 	}
 	// The old socket protocol has separate hello and status replies. Verify that the
 	// receiver and service are still the ones that went with the queue we just read.
-	after, err := c.askPeer(o, time.Now().Add(c.helloWait), py.NewObject().Set("cmd", "hello"))
+	after, err := c.askPeer(o, time.Now().Add(c.helloWait), jsonv.NewObject().Set("cmd", "hello"))
 	state := helloState(after)
 	if err != nil || state != o.state || state != text(st.Get("state")) {
 		return notAdded("playback changed while checking the previous background service")
@@ -126,13 +126,13 @@ func notAdded(why string) error {
 
 // takeoverAdd waits for the prior video to play in the replacement service, then asks it
 // to append only if the same recovery is still current. It never retries an uncertain add.
-func (c *client) takeoverAdd(replaced *other, peer *other, args []any, opts *py.Object, via func(string) string) (*py.Object, error) {
+func (c *client) takeoverAdd(replaced *other, peer *other, args []any, opts *jsonv.Object, via func(string) string) (*jsonv.Object, error) {
 	instance := text(peer.says.Get("instance"))
 	if peer.says.Get("build") != c.self.Build || peer.says.Get("script") != c.self.Script || instance == "" {
 		return nil, notAdded("can't confirm the replacement background service")
 	}
-	guard := py.NewObject().Set("instance", instance).Set("takeover", rand.Text()).Set("queue_key", replaced.queueKey)
-	on := py.NewObject()
+	guard := jsonv.NewObject().Set("instance", instance).Set("takeover", rand.Text()).Set("queue_key", replaced.queueKey)
+	on := jsonv.NewObject()
 	for _, k := range []string{"host", "tv"} {
 		if v := text(replaced.says.Get(k)); v != "" {
 			on.Set(k, v)
@@ -164,7 +164,7 @@ func (c *client) takeoverAdd(replaced *other, peer *other, args []any, opts *py.
 		return nil, notAdded("the background service didn't confirm resuming the previous video")
 	}
 	for {
-		st := py.AsObject(r.Get("state"))
+		st := jsonv.AsObject(r.Get("state"))
 		if queueKey(st) != replaced.queueKey {
 			return nil, changedDuringTakeover
 		}
@@ -187,7 +187,7 @@ func (c *client) takeoverAdd(replaced *other, peer *other, args []any, opts *py.
 	if time.Until(deadline) <= 0 {
 		return nil, notAdded("the previous video took too long to resume")
 	}
-	appendOpts := py.NewObject()
+	appendOpts := jsonv.NewObject()
 	if opts != nil {
 		for _, k := range opts.Keys {
 			appendOpts.Set(k, opts.Get(k))
@@ -197,7 +197,7 @@ func (c *client) takeoverAdd(replaced *other, peer *other, args []any, opts *py.
 		appendOpts.Set(k, guard.Get(k))
 	}
 	r, err = c.askPeer(peer, time.Now().Add(25*time.Second), request(addAfterResume, args, appendOpts))
-	if err != nil || r.Get("ok") != true && !py.Truthy(r.Get("error")) {
+	if err != nil || r.Get("ok") != true && !jsonv.Truthy(r.Get("error")) {
 		return nil, errors.New("the background service didn't confirm the add; check rimokon cast status before trying again")
 	}
 	return r, nil
@@ -230,7 +230,7 @@ func (f *heldFilm) endsMessage() (left, err error) {
 	return err, nil
 }
 
-func (s *Service) do(cmd string, args []any, opts *py.Object) error {
+func (s *Service) do(cmd string, args []any, opts *jsonv.Object) error {
 	switch cmd {
 	case messageCheck, messageHold, messageReturn, messageTimeout:
 		return s.filmCommand(cmd, opts)
@@ -280,7 +280,7 @@ func (s *Service) do(cmd string, args []any, opts *py.Object) error {
 		return changedDuringTakeover
 	}
 	st := s.player.Status()
-	if py.Truthy(st.State.Get("group")) || queueKey(st.State) != key {
+	if jsonv.Truthy(st.State.Get("group")) || queueKey(st.State) != key {
 		return changedDuringTakeover
 	}
 	if cmd == resumeForAdd {

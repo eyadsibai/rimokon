@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
 
@@ -226,7 +226,7 @@ func (h *home) runFolder() string {
 }
 
 // asks sends the service of this folder a request, and gives the answer: nil when it hangs up.
-func asks(t *testing.T, dir string, req *py.Object) (*py.Object, error) {
+func asks(t *testing.T, dir string, req *jsonv.Object) (*jsonv.Object, error) {
 	t.Helper()
 	conn, err := connect(dir, 5*time.Second)
 	if conn == nil {
@@ -246,7 +246,7 @@ func asks(t *testing.T, dir string, req *py.Object) (*py.Object, error) {
 func TestAQuitUnlessSomethingIsOn(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	play := func(p *pretend) func() error {
-		return func() error { return p.Do("play", []any{"a.mp4"}, py.NewObject()) }
+		return func() error { return p.Do("play", []any{"a.mp4"}, jsonv.NewObject()) }
 	}
 	// at has the service do these in one go, as they came while it was at something else
 	at := func(t *testing.T, s *Service, first ...action) (begin func()) {
@@ -273,14 +273,14 @@ func TestAQuitUnlessSomethingIsOn(t *testing.T) {
 		p := &pretend{state: "idle", index: -1}
 		s, dir, ended := within(t, p, nil)
 		begin := at(t, s, action{what: "play", do: play(p)})
-		answer := make(chan *py.Object, 1)
+		answer := make(chan *jsonv.Object, 1)
 		go func() { o, _ := asks(t, dir, quitUnlessOn(time.Now().Add(time.Minute))); answer <- o }()
 		waits(t, s, 2)
 		begin()
-		if o := <-answer; o.Get("ok") == true || text(o.Get("error")) == "" || text(py.AsObject(o.Get("state")).Get("state")) != "playing" {
+		if o := <-answer; o.Get("ok") == true || text(o.Get("error")) == "" || text(jsonv.AsObject(o.Get("state")).Get("state")) != "playing" {
 			t.Errorf("it said %v", o)
 		}
-		if o, err := asks(t, dir, request("status", nil, nil)); err != nil || text(py.AsObject(o.Get("state")).Get("state")) != "playing" {
+		if o, err := asks(t, dir, request("status", nil, nil)); err != nil || text(jsonv.AsObject(o.Get("state")).Get("state")) != "playing" {
 			t.Errorf("then %v, %v", o, err)
 		}
 		conn, err := connect(dir, 5*time.Second)
@@ -288,7 +288,7 @@ func TestAQuitUnlessSomethingIsOn(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer conn.Close() // its answer is the end of the service's process, which is this one
-		io.WriteString(conn, py.Dumps(request("quit", nil, nil), true)+"\n")
+		io.WriteString(conn, jsonv.Dumps(request("quit", nil, nil), true)+"\n")
 		select {
 		case err := <-ended:
 			ended <- err // for the cleanup
@@ -297,12 +297,12 @@ func TestAQuitUnlessSomethingIsOn(t *testing.T) {
 		}
 	})
 	t.Run("a video asked for after it", func(t *testing.T) {
-		var told []chan *py.Object
+		var told []chan *jsonv.Object
 		for range 10 { // whichever a select would take first
 			p := &pretend{state: "idle", index: -1}
 			s, dir, ended := within(t, p, func(s *Service) { s.replyWait = 3 * time.Second })
 			begin := at(t, s)
-			quit, played := make(chan *py.Object, 1), make(chan *py.Object, 1)
+			quit, played := make(chan *jsonv.Object, 1), make(chan *jsonv.Object, 1)
 			go func() { o, _ := asks(t, dir, quitUnlessOn(time.Now().Add(time.Minute))); quit <- o }()
 			waits(t, s, 1)
 			go func() { o, _ := asks(t, dir, request("play", []any{"a.mp4"}, nil)); played <- o }()
@@ -336,7 +336,7 @@ func TestPauseLeavesAVideoThatHasJustStarted(t *testing.T) {
 	t.Cleanup(begin)
 	s.actions <- action{what: "seek", do: func() error { close(busy); <-let; return nil }}
 	<-busy
-	s.actions <- action{what: "play", do: func() error { return p.Do("play", []any{"a.mp4"}, py.NewObject()) }}
+	s.actions <- action{what: "play", do: func() error { return p.Do("play", []any{"a.mp4"}, jsonv.NewObject()) }}
 	paused := make(chan error, 1)
 	go func() {
 		_, err := (&client{dir: dir, helloWait: 5 * time.Second}).pause(10 * time.Second)
@@ -352,7 +352,7 @@ func TestPauseLeavesAVideoThatHasJustStarted(t *testing.T) {
 	if err := <-paused; !errors.Is(err, ErrPlaying) {
 		t.Errorf("%v, not %v", err, ErrPlaying)
 	}
-	if o, err := asks(t, dir, request("status", nil, nil)); err != nil || text(py.AsObject(o.Get("state")).Get("state")) != "playing" {
+	if o, err := asks(t, dir, request("status", nil, nil)); err != nil || text(jsonv.AsObject(o.Get("state")).Get("state")) != "playing" {
 		t.Errorf("then %v, %v", o, err)
 	}
 }

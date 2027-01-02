@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // computerSound is what --audio takes for what this computer plays, and the kind of its place in the
@@ -66,9 +66,9 @@ var listable = []struct {
 // listedAs is the type that a TV lists this music file under, by the types it plays; "" when it lists
 // none, or the file isn't one to send as it is.
 func (i Info) listedAs(path string, plays []string) string {
-	_, ext := py.Splitext(path)
+	_, ext := textfmt.Splitext(path)
 	for _, m := range listable {
-		if m.ext != py.Lower(ext) || m.format != i.Format || !slices.Contains(m.codecs, i.first("audio").Codec) {
+		if m.ext != textfmt.Lower(ext) || m.format != i.Format || !slices.Contains(m.codecs, i.first("audio").Codec) {
 			continue
 		}
 		for _, kind := range m.types {

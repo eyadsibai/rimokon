@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Status counts on through a seek's or resume's grace, and as an LG's clock stands: that's to
@@ -266,7 +266,7 @@ func lateTVJoins(t *testing.T, then, want string) {
 	if then == "found while paused" { // it waits for the resume
 		w.tvs["b"].late <- true
 		w.until("b waiting", func() bool {
-			return strings.Contains(py.Dumps(w.Status().State, true), "Waiting: the broadcast is paused")
+			return strings.Contains(jsonv.Dumps(w.Status().State, true), "Waiting: the broadcast is paused")
 		})
 	}
 	if then != "playing" {

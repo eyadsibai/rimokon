@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"slices"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	plextv "github.com/eyadsibai/rimokon/core/internal/shared/plex"
 )
@@ -82,8 +82,8 @@ func (Libraries) FetchSubs(ctx context.Context, subs *LibrarySubs, dir string) s
 }
 
 // headersObject is headers as the relay takes a link's.
-func headersObject(h http.Header) *py.Object {
-	o := py.NewObject()
+func headersObject(h http.Header) *jsonv.Object {
+	o := jsonv.NewObject()
 	for _, k := range slices.Sorted(maps.Keys(h)) {
 		if len(h[k]) > 0 {
 			o.Set(k, h[k][0])

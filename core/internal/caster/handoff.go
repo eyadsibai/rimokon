@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -38,7 +38,7 @@ func MovePlayback(ctx context.Context, from, to string) (string, error) {
 	c.SetDeadline(time.Now().Add(2 * time.Minute))
 	stop := context.AfterFunc(ctx, func() { c.Close() })
 	defer stop()
-	r, err := ask(c, request("handoff", nil, py.NewObject().Set("from", from).Set("to", to)))
+	r, err := ask(c, request("handoff", nil, jsonv.NewObject().Set("from", from).Set("to", to)))
 	if err != nil || r.Get("ok") != true {
 		if r != nil && text(r.Get("error")) != "" {
 			return "", errors.New(text(r.Get("error")))
@@ -64,12 +64,12 @@ func On(name string) (casting, inApp bool) {
 	if err != nil {
 		return false, false
 	}
-	st := py.AsObject(r.Get("state"))
+	st := jsonv.AsObject(r.Get("state"))
 	if !slices.Contains([]string{"preparing", "starting", "playing", "paused"}, text(st.Get("state"))) {
 		return false, false
 	}
 	if group, ok := st.Get("group").([]any); ok {
-		return slices.ContainsFunc(group, func(tv any) bool { return text(py.AsObject(tv).Get("name")) == name }), false
+		return slices.ContainsFunc(group, func(tv any) bool { return text(jsonv.AsObject(tv).Get("name")) == name }), false
 	}
 	if c, err = connect(dir, time.Second); err != nil || c == nil {
 		return false, false
@@ -110,14 +110,14 @@ func Now() (d Doing) {
 	if err != nil {
 		return d
 	}
-	return doingIn(py.AsObject(r.Get("state")))
+	return doingIn(jsonv.AsObject(r.Get("state")))
 }
 
-func doingIn(st *py.Object) Doing {
+func doingIn(st *jsonv.Object) Doing {
 	d := Doing{State: text(st.Get("state")), Source: text(st.Get("src")), Message: text(st.Get("message"))}
 	if group, ok := st.Get("group").([]any); ok {
 		for _, tv := range group {
-			d.TVs = append(d.TVs, text(py.AsObject(tv).Get("name")))
+			d.TVs = append(d.TVs, text(jsonv.AsObject(tv).Get("name")))
 		}
 	} else if tv := text(st.Get("tv")); tv != "" {
 		d.TVs = []string{tv}
@@ -140,14 +140,14 @@ func (s *Service) cancelMove() {
 	}
 }
 
-func (s *Service) handoff(c net.Conn, opts *py.Object) *py.Object {
+func (s *Service) handoff(c net.Conn, opts *jsonv.Object) *jsonv.Object {
 	c.SetDeadline(time.Now().Add(2 * time.Minute))
 	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 	defer cancel()
 	s.moves.Lock()
 	if s.abortMove != nil {
 		s.moves.Unlock()
-		return py.NewObject().Set("error", "another move is in progress")
+		return jsonv.NewObject().Set("error", "another move is in progress")
 	}
 	s.abortMove = cancel
 	s.moves.Unlock()
@@ -158,7 +158,7 @@ func (s *Service) handoff(c net.Conn, opts *py.Object) *py.Object {
 		c.Read(b[:])
 		cancel()
 	}()
-	reply := make(chan *py.Object, 1)
+	reply := make(chan *jsonv.Object, 1)
 	do := func() error {
 		p, ok := s.player.(*queuePlayer)
 		if !ok || s.film != nil || opts == nil || ctx.Err() != nil {
@@ -169,13 +169,13 @@ func (s *Service) handoff(c net.Conn, opts *py.Object) *py.Object {
 	select {
 	case s.actions <- action{what: "handoff", do: do, reply: reply}:
 	case <-ctx.Done():
-		return py.NewObject().Set("error", "move cancelled")
+		return jsonv.NewObject().Set("error", "move cancelled")
 	}
 	select {
 	case r := <-reply:
 		return r
 	case <-time.After(110 * time.Second):
-		return py.NewObject().Set("error", "move unconfirmed; check both TVs")
+		return jsonv.NewObject().Set("error", "move unconfirmed; check both TVs")
 	}
 }
 
@@ -259,8 +259,8 @@ func (p *queuePlayer) recordMove(to string, phase string, at int) error {
 	if p.queueFile == "" {
 		return errors.New("the player has no state directory for a move")
 	}
-	data := py.NewObject().Set("from", p.tv.name).Set("to", to).Set("phase", phase).Set("second", at)
-	if config.WritePrivate(p.moveFile(), []byte(py.Dumps(data, true))) != nil {
+	data := jsonv.NewObject().Set("from", p.tv.name).Set("to", to).Set("phase", phase).Set("second", at)
+	if config.WritePrivate(p.moveFile(), []byte(jsonv.Dumps(data, true))) != nil {
 		return errors.New("couldn't save the move before changing playback")
 	}
 	return nil

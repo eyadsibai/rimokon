@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // looksOnly is a player that's in one state for good, and ends the service after so many looks: a test
@@ -19,9 +19,9 @@ type looksOnly struct {
 	looks int
 }
 
-func (p *looksOnly) Do(string, []any, *py.Object) error { return nil }
-func (p *looksOnly) Status() status                     { return p.is }
-func (p *looksOnly) End()                               {}
+func (p *looksOnly) Do(string, []any, *jsonv.Object) error { return nil }
+func (p *looksOnly) Status() status                        { return p.is }
+func (p *looksOnly) End()                                  {}
 func (p *looksOnly) Poll() {
 	if p.looks--; p.looks == 0 {
 		p.s.stop()
@@ -56,8 +56,8 @@ func TestAQueueThatWaitsDoesntKeepTheService(t *testing.T) {
 			s := newService(t.TempDir(), 0, &serviceLog{w: &said})
 			s.tick, s.idleEnd, s.lookEvery = time.Millisecond, 0, time.Hour
 			s.asked.Store(true)
-			s.player = &looksOnly{s: s, is: status{State: py.NewObject().Set("state", c.state), waits: c.waits}, looks: 20}
-			s.lastLine = py.Dumps(s.player.Status().State, true) + "\n" // so that no watcher need be told
+			s.player = &looksOnly{s: s, is: status{State: jsonv.NewObject().Set("state", c.state), waits: c.waits}, looks: 20}
+			s.lastLine = jsonv.Dumps(s.player.Status().State, true) + "\n" // so that no watcher need be told
 			for who, only := range map[string]bool{"a window": false, "a listener": true} {
 				if strings.Contains(c.watched, who) {
 					s.watchers = append(s.watchers, watcher{listens: only})
@@ -85,7 +85,7 @@ func TestAServiceThatIsntNeededEndsUnderAQueueThatWaits(t *testing.T) {
 			} else {
 				s.asked.Store(true)
 			}
-			s.player = &looksOnly{s: s, is: status{State: py.NewObject().Set("state", "paused"), waits: waits}, looks: 20}
+			s.player = &looksOnly{s: s, is: status{State: jsonv.NewObject().Set("state", "paused"), waits: waits}, looks: 20}
 			s.loop()
 			if ended := strings.Contains(said.String(), why+"; exiting"); ended != waits {
 				t.Errorf("it waits: %t. It ended as %s: %t; it said %q", waits, why, ended, said.String())
@@ -130,7 +130,7 @@ func TestAQueueThatWaitedGoesOnInANewService(t *testing.T) {
 		t.Errorf("a new one waits: %t, for %q over %s; want tv1 over chromecast", st.waits, st.TV, st.Via)
 	}
 	// What status says with no service is what clients of a new one are told, field for field
-	if saved, says := py.Dumps(savedQueue(k.dir), true), py.Dumps(k.Status().State, true); saved != says {
+	if saved, says := jsonv.Dumps(savedQueue(k.dir), true), jsonv.Dumps(k.Status().State, true); saved != says {
 		t.Errorf("with no service, status says\n%s\na new one says\n%s", saved, says)
 	}
 	if k.index != 1 || len(k.items) != 3 {
@@ -160,10 +160,10 @@ func TestStatusWithNoServiceSaysWhatIsQueued(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.ok("idle\n   1. a.mp4\n▶  2. b.mp4\n", "status")
-	v, err := py.Load([]byte(h.cast("status", "--json")))
-	st := py.AsObject(v)
+	v, err := jsonv.Load([]byte(h.cast("status", "--json")))
+	st := jsonv.AsObject(v)
 	if err != nil || text(st.Get("state")) != "idle" || number(st.Get("index")) != 1 || text(st.Get("title")) != "b.mp4" || number(st.Get("position")) != 0 {
-		t.Errorf("status --json says %s, %v", py.Dumps(v, true), err)
+		t.Errorf("status --json says %s, %v", jsonv.Dumps(v, true), err)
 	}
 	if h.pid() != 0 {
 		t.Error("status started a service")
@@ -188,7 +188,7 @@ func TestAQueueThatWaitsAndIsntKept(t *testing.T) {
 		k.queueFile = filepath.Join(k.film("a file"), "queue.json")
 		k.do("add", on("192.0.2.1"), k.film("c.mp4"))
 		k.Poll()
-		if st := k.Status(); st.waits || !py.Truthy(st.State.Get("waiting")) {
+		if st := k.Status(); st.waits || !jsonv.Truthy(st.State.Get("waiting")) {
 			t.Errorf("not kept, the service may end: %t; clients are told that it waits: %v", st.waits, st.State.Get("waiting"))
 		}
 		k.queueFile = file // the disk has room again

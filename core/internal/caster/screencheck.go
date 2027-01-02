@@ -14,9 +14,9 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/castv2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 	"github.com/eyadsibai/rimokon/core/internal/shared/still"
 )
@@ -93,7 +93,7 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 		if err != nil {
 			return screenCheckReceiver{}, err
 		}
-		ask := func(ctx context.Context, req *py.Object) (*py.Object, error) {
+		ask := func(ctx context.Context, req *jsonv.Object) (*jsonv.Object, error) {
 			if ctx.Err() != nil {
 				return nil, ctx.Err()
 			}
@@ -122,8 +122,8 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 		}
 		return screenCheckReceiver{
 			standby: func(ctx context.Context) (bool, error) {
-				st, err := ask(ctx, py.NewObject().Set("cmd", "standby"))
-				return py.Truthy(st.Get("standby")), err
+				st, err := ask(ctx, jsonv.NewObject().Set("cmd", "standby"))
+				return jsonv.Truthy(st.Get("standby")), err
 			},
 			load: func(ctx context.Context, title, url string) error {
 				asked := time.Now()
@@ -144,7 +144,7 @@ func checkReceiver(ctx context.Context, host string, useCast bool, port int, on 
 			again: func(context.Context) (bool, error) { return false, nil },
 			told:  func() string { return "" },
 			state: func(ctx context.Context) (string, float64, bool) {
-				st, err := ask(ctx, py.NewObject().Set("cmd", "status"))
+				st, err := ask(ctx, jsonv.NewObject().Set("cmd", "status"))
 				if err != nil {
 					return "?", 0, false
 				}

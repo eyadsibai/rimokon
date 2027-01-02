@@ -11,8 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Encoder is a graphics card's video encoder, as ffmpeg knows it.
@@ -41,7 +42,7 @@ type Encoders struct {
 // Get is the encoder to use, or nil for the CPU. RIMOKON_CAST_HWENC picks a kind, or turns them off.
 func (e *Encoders) Get(ctx context.Context) *Encoder {
 	pref, _ := config.Setting("RIMOKON_CAST_HWENC", "auto")
-	pref = py.Lower(py.Strip(pref))
+	pref = textfmt.Lower(textfmt.Strip(pref))
 	if slices.Contains([]string{"off", "none", "cpu", "0", "false"}, pref) {
 		return nil
 	}
@@ -174,7 +175,7 @@ func (c *Conversion) Args(at float64, onCPU bool) []string {
 			args = append(args, "-reconnect", "1", "-reconnect_streamed", "1", "-reconnect_delay_max", "5")
 		}
 		if at != 0 && !c.Live {
-			args = append(args, "-ss", py.FloatRepr(at))
+			args = append(args, "-ss", jsonv.FloatRepr(at))
 		}
 		args = append(append(args, c.From...), "-i", in)
 	}

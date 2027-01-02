@@ -11,7 +11,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 var plainFormats = device.SpeakerFormats{Types: []string{"audio/mpeg", "audio/mp4", "audio/flac", "application/ogg"}, Rate: 48000, Channels: 2}
@@ -145,7 +145,7 @@ func TestSpeakersInACommand(t *testing.T) {
 // The queue's file and a command have speakers alike, and nothing odd in there makes some.
 func TestSpeakersAreWrittenDown(t *testing.T) {
 	s := &speakers{named: []speaker{{name: "kitchen"}, {kind: "sonos", host: "192.0.2.5"}}, all: true}
-	v, err := py.LoadText([]byte(py.Dumps(s.object(), true)))
+	v, err := jsonv.LoadText([]byte(jsonv.Dumps(s.object(), true)))
 	if err != nil || !reflect.DeepEqual(speakersOf(v), s) {
 		t.Errorf("%+v, %v", speakersOf(v), err)
 	}
@@ -153,7 +153,7 @@ func TestSpeakersAreWrittenDown(t *testing.T) {
 		t.Error(s.id())
 	}
 	for _, odd := range []string{`null`, `[]`, `"kitchen"`, `{}`, `{"named": []}`, `{"named": "kitchen"}`, `{"named": [{}]}`, `{"named": ["kitchen"]}`, `{"all": true}`} {
-		v, _ := py.LoadText([]byte(odd))
+		v, _ := jsonv.LoadText([]byte(odd))
 		if got := speakersOf(v); got != nil {
 			t.Errorf("%s: %+v", odd, got)
 		}

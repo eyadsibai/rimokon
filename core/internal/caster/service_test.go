@@ -23,7 +23,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
 
@@ -107,7 +108,7 @@ func (p *pretend) End() {
 }
 
 func (p *pretend) Status() status {
-	o := py.NewObject().Set("state", p.state).Set("message", "").Set("index", p.index)
+	o := jsonv.NewObject().Set("state", p.state).Set("message", "").Set("index", p.index)
 	title, src, kind, at, length := "", "", "", 0, 0
 	if p.index >= 0 {
 		title, src, kind = filepath.Base(p.srcs[p.index]), p.srcs[p.index], "file"
@@ -117,14 +118,14 @@ func (p *pretend) Status() status {
 	}
 	queue := []any{}
 	for _, s := range p.srcs {
-		queue = append(queue, py.NewObject().Set("title", filepath.Base(s)).Set("src", s).Set("kind", "file").Set("duration", 0))
+		queue = append(queue, jsonv.NewObject().Set("title", filepath.Base(s)).Set("src", s).Set("kind", "file").Set("duration", 0))
 	}
 	o.Set("title", title).Set("src", src).Set("kind", kind).Set("position", at).Set("duration", length).Set("mode", "").
 		Set("subtitles", false).Set("resumed_from", 0).Set("via", p.via).Set("queue", queue)
 	return status{State: o, Host: p.host, TV: p.tv, Via: p.via}
 }
 
-func (p *pretend) Do(cmd string, args []any, opts *py.Object) error {
+func (p *pretend) Do(cmd string, args []any, opts *jsonv.Object) error {
 	start := func(i int) {
 		p.index, p.state = i, "playing"
 		if h := text(opts.Get("host")); h != "" {
@@ -165,7 +166,7 @@ func (p *pretend) Do(cmd string, args []any, opts *py.Object) error {
 		fmt.Fprintln(os.Stderr, "the player is busy")
 		time.Sleep(5 * time.Second)
 	default:
-		return refusal("unknown command " + py.Repr(cmd))
+		return refusal("unknown command " + textfmt.Repr(cmd))
 	}
 	return nil
 }
@@ -586,9 +587,9 @@ func TestTheSocket(t *testing.T) {
 			line, _ := bufio.NewReader(c).ReadBytes('\n')
 			c.Close()
 			var o map[string]any
-			v, err := py.LoadText(line) // a name's odd byte survives it
+			v, err := jsonv.LoadText(line) // a name's odd byte survives it
 			if err == nil {
-				err = json.Unmarshal([]byte(strings.ReplaceAll(py.Dumps(v, true), `\udc`, `_dc`)), &o)
+				err = json.Unmarshal([]byte(strings.ReplaceAll(jsonv.Dumps(v, true), `\udc`, `_dc`)), &o)
 			}
 			if err != nil {
 				h.Errorf("%s: %q %v", l, line, err)

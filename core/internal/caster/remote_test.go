@@ -10,8 +10,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
 
@@ -102,7 +102,7 @@ func leavesCastableMembers(t *testing.T, den string) {
 			}
 			continue
 		}
-		if err != nil || len(m) != 1 || len(skipped) != 1 || py.AsObject(m[0]).Get("name") != "hall" || py.AsObject(skipped[0]).Get("name") != "den" {
+		if err != nil || len(m) != 1 || len(skipped) != 1 || jsonv.AsObject(m[0]).Get("name") != "hall" || jsonv.AsObject(skipped[0]).Get("name") != "den" {
 			t.Errorf("home TV lost: %v %v %v", m, skipped, err)
 		}
 	}
@@ -198,7 +198,7 @@ func TestACallLeavesATVAwayFromHomeAlone(t *testing.T) {
 	roomRoutes(t, "[tv.den]\nkind='lg'\nhost='127.0.0.1'\nremote=false\n[tv.hall]\nkind='lg'\nhost='127.0.0.2'\nremote=true\n")
 	for _, c := range []struct{ tv, host, want string }{{"den", "127.0.0.1", "playing"}, {"hall", "127.0.0.2", forTheCall}} {
 		for _, state := range []string{"playing", "starting"} {
-			st := &status{handle: "h", TV: c.tv, Host: c.host, State: py.NewObject().Set("state", state)}
+			st := &status{handle: "h", TV: c.tv, Host: c.host, State: jsonv.NewObject().Set("state", state)}
 			want := c.want
 			if state == "starting" && c.want != forTheCall {
 				want = "starting"

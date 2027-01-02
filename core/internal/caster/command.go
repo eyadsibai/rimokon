@@ -25,11 +25,11 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/commandlist"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
@@ -101,7 +101,7 @@ func mainWith(ctx context.Context, args []string, library Library, play func(s *
 func stateDir() string {
 	base := os.Getenv("XDG_STATE_HOME")
 	if base == "" {
-		base = py.ExpandUser("~/.local/state")
+		base = textfmt.ExpandUser("~/.local/state")
 	}
 	return filepath.Join(base, "cast")
 }
@@ -111,9 +111,9 @@ func port() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	n, ok := py.Int(v)
+	n, ok := textfmt.Int(v)
 	if !ok {
-		return 0, fmt.Errorf("RIMOKON_DLNA_PORT isn't a number: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_DLNA_PORT isn't a number: %s", textfmt.Repr(v))
 	}
 	if !n.IsInt64() || n.Int64() < 0 || n.Int64() > 65535 {
 		return 0, fmt.Errorf("RIMOKON_DLNA_PORT must be 0-65535, not %d", n)
@@ -216,17 +216,17 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 		if cmd == "status" && held(dir) {
 			return errors.New("can't reach the background service that's running")
 		}
-		answer = py.NewObject().Set("state", withoutService(c.client.stateDir))
+		answer = jsonv.NewObject().Set("state", withoutService(c.client.stateDir))
 	}
-	if e := answer.Get("error"); py.Truthy(e) {
-		return errors.New(py.Str(e))
+	if e := answer.Get("error"); jsonv.Truthy(e) {
+		return errors.New(jsonv.Str(e))
 	}
 	if note := text(answer.Get("note")); note != "" {
 		fmt.Fprintln(c.stderr, naming.New+": "+note)
 	}
-	st := py.AsObject(answer.Get("state"))
+	st := jsonv.AsObject(answer.Get("state"))
 	if st == nil {
-		st = py.NewObject()
+		st = jsonv.NewObject()
 	}
 	if cmd == "stop" && st.Get("regrouping") == true {
 		if said := text(c.returned(st).Get("message")); said != "" {
@@ -240,7 +240,7 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 	case cmd == "sub-offset":
 		fmt.Fprintln(c.stdout, subtitleDelayText(st))
 	case cmd == "status" && asJSON:
-		fmt.Fprintln(c.stdout, py.Dumps(st, true))
+		fmt.Fprintln(c.stdout, jsonv.Dumps(st, true))
 	case cmd == "status" || (cmd == "play" || cmd == "add") && c.onTerminal():
 		c.printStatus(st)
 	}
@@ -248,10 +248,10 @@ func (c *command) run(args []string, play func(*Service, string) player) error {
 }
 
 // withoutService is the state while no service runs: the queue that waits in its file, or nothing.
-func withoutService(stateDir string) *py.Object {
+func withoutService(stateDir string) *jsonv.Object {
 	st := savedQueue(stateDir)
 	if st == nil {
-		st = py.NewObject().Set("state", "idle").Set("message", "").
+		st = jsonv.NewObject().Set("state", "idle").Set("message", "").
 			Set("index", -1).Set("title", "").Set("queue", []any{}).Set("position", 0).Set("duration", 0)
 	}
 	if left := rooms.Left(roomsIn(stateDir)); len(left) > 0 {
@@ -279,18 +279,18 @@ func StatusNow(ctx context.Context) (out string, ok bool) {
 		}
 	}
 	if conn == nil {
-		return py.Dumps(withoutService(stateDir()), true), true
+		return jsonv.Dumps(withoutService(stateDir()), true), true
 	}
 	defer context.AfterFunc(ctx, func() { conn.Close() })()
 	answer, err := ask(conn, request("status", nil, nil))
-	if err != nil || py.Truthy(answer.Get("error")) {
+	if err != nil || jsonv.Truthy(answer.Get("error")) {
 		return "", false
 	}
-	st := py.AsObject(answer.Get("state"))
+	st := jsonv.AsObject(answer.Get("state"))
 	if st == nil {
 		return "", false
 	}
-	return py.Dumps(st, true), true
+	return jsonv.Dumps(st, true), true
 }
 
 // endQuietly makes Ctrl-C an end like any other (exit 0), for a command that only listens. A
@@ -318,8 +318,8 @@ func anys(words []string) []any {
 }
 
 // parse is what a command asks the service for.
-func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
-	opts := py.NewObject()
+func (c *command) parse(cmd string, args []string) ([]any, *jsonv.Object, error) {
+	opts := jsonv.NewObject()
 	if cmd == "play" || cmd == "add" {
 		var err error
 		if args, err = c.parsePlay(cmd, args, opts); err != nil {
@@ -351,10 +351,10 @@ func (c *command) parse(cmd string, args []string) ([]any, *py.Object, error) {
 				return anys(args), opts, nil // it's for the cast that's on, wherever that is (queuePlayer.Do)
 			}
 			// With no address it would play on whichever TV the service has now
-			return nil, nil, fmt.Errorf("can't find the address of the TV %s%w", py.Repr(tv), err)
+			return nil, nil, fmt.Errorf("can't find the address of the TV %s%w", textfmt.Repr(tv), err)
 		}
 		if (cmd == "play" || cmd == "add") && remoteReceiver(name, host) {
-			if err := takenAway(args, tvLine(name), py.Truthy(opts.Get("transcode")), py.Truthy(opts.Get("audio"))); err != nil {
+			if err := takenAway(args, tvLine(name), jsonv.Truthy(opts.Get("transcode")), jsonv.Truthy(opts.Get("audio"))); err != nil {
 				return nil, nil, err
 			}
 		}
@@ -375,7 +375,7 @@ var takes = map[string][]string{"seek": {"<secs|M:SS|H:MM:SS|+N|-N>"}, "sub-offs
 func checkWords(cmd string, args []string) error {
 	words, known := takes[cmd]
 	if !known {
-		return exitcode.Wrong("unknown command %s; see: rimokon cast --help", py.Repr(cmd))
+		return exitcode.Wrong("unknown command %s; see: rimokon cast --help", textfmt.Repr(cmd))
 	}
 	if cmd == "status" && (len(args) == 0 || slices.Equal(args, []string{"--json"})) {
 		return nil
@@ -411,7 +411,7 @@ func (c *command) casting() bool {
 	}
 	st := savedQueue(c.client.stateDir)
 	if answer != nil {
-		st = py.AsObject(answer.Get("state"))
+		st = jsonv.AsObject(answer.Get("state"))
 	}
 	return active(text(st.Get("state")))
 }
@@ -489,7 +489,7 @@ func playOptions(args []string) ([]string, map[string]bool, *string, bool, error
 	return targets, flags, to, everyone, nil
 }
 
-func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]string, error) {
+func (c *command) parsePlay(cmd string, args []string, opts *jsonv.Object) ([]string, error) {
 	args, chosen, err := forSpeakers(args)
 	if err != nil {
 		return nil, err
@@ -508,13 +508,13 @@ func (c *command) parsePlay(cmd string, args []string, opts *py.Object) ([]strin
 	}
 	piped := len(targets)                            // those from here on came on stdin
 	if c.linksCame = flags["--stdin"]; c.linksCame { // one a line: kept off this command line and the service's
-		lines, err := py.StdinLines(c.stdin)
+		lines, err := textfmt.StdinLines(c.stdin)
 		if err != nil {
 			return nil, err
 		}
 		for _, l := range lines {
 			// As they come: a path may end in a space. A link with spaces around it is still a link
-			if s := py.Strip(l); looksLikeURL(s) {
+			if s := textfmt.Strip(l); looksLikeURL(s) {
 				l = s
 			}
 			targets = append(targets, l)
@@ -567,8 +567,8 @@ func looksLikeURL(s string) bool { return urlRe.MatchString(s) }
 // expand makes files, folders, links and a library's videos into one list. With folder, the rest
 // of the file's folder goes in too, and start is where the file itself is. An error about a
 // target that came on stdin (from piped on) names its line: what's on it may hold a token.
-func (c *command) expand(targets []string, piped int, folder, library, audio bool) (srcs []string, start int, titles *py.Object, err error) {
-	titles = py.NewObject()
+func (c *command) expand(targets []string, piped int, folder, library, audio bool) (srcs []string, start int, titles *jsonv.Object, err error) {
+	titles = jsonv.NewObject()
 	for i, t := range targets {
 		what := t
 		if i >= piped {
@@ -581,7 +581,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			found, err := c.library.Describe(context.Background(), []string{t}, folder)
 			if err != nil {
 				without := func(text string) string {
-					return strings.ReplaceAll(strings.ReplaceAll(text, py.Repr(t), what), t, what)
+					return strings.ReplaceAll(strings.ReplaceAll(text, textfmt.Repr(t), what), t, what)
 				}
 				return nil, 0, nil, &Error{without(err.Error()), without(forLog(err))}
 			}
@@ -602,7 +602,7 @@ func (c *command) expand(targets []string, piped int, folder, library, audio boo
 			srcs = append(srcs, t)
 			continue
 		}
-		p, err := filepath.Abs(py.ExpandUser(t))
+		p, err := filepath.Abs(textfmt.ExpandUser(t))
 		if err != nil {
 			return nil, 0, nil, err
 		}
@@ -703,16 +703,16 @@ func tvHost(ctx context.Context, name string) (string, error) {
 			errno = syscall.ENOENT
 		}
 		if errno != 0 || errors.As(err, &errno) {
-			why = py.Strerror(errno)
+			why = textfmt.Strerror(errno)
 		}
 		return "", noTV("can't run rimokon (" + why + ")")
 	}
-	if host := py.Strip(string(out)); host != "" {
+	if host := textfmt.Strip(string(out)); host != "" {
 		return host, nil
 	}
 	var lines []string
 	for _, l := range strings.Split(said.String(), "\n") {
-		if py.Strip(l) != "" {
+		if textfmt.Strip(l) != "" {
 			// Without how it begins: what this is said in has the TV's name
 			lines = append(lines, strings.TrimPrefix(strings.TrimPrefix(l, naming.New+": "), name+": "))
 		}
@@ -784,7 +784,7 @@ func groupNames(s *config.Dict, to *string) ([]string, map[string]*config.Dict, 
 	if to != nil {
 		var words []string
 		for _, w := range strings.Split(*to, ",") {
-			if w = py.Strip(w); w != "" {
+			if w = textfmt.Strip(w); w != "" {
 				words = append(words, w)
 			}
 		}
@@ -832,11 +832,11 @@ func (c *command) group(to *string, inApps bool) (members, skipped []any, err er
 		}
 		why = groupRefusal(kind, host, route.To(host, known[name].Value("remote")).Remote(), inApps)
 		if why != "" {
-			skipped = append(skipped, py.NewObject().Set("name", name).Set("kind", kind).Set("why", why))
+			skipped = append(skipped, jsonv.NewObject().Set("name", name).Set("kind", kind).Set("why", why))
 			fmt.Fprintf(c.stderr, "%s: skipping %s: %s\n", naming.New, name, why)
 			continue
 		}
-		members = append(members, py.NewObject().Set("name", name).Set("kind", kind).Set("host", host).Set("via", c.via(name)))
+		members = append(members, jsonv.NewObject().Set("name", name).Set("kind", kind).Set("host", host).Set("via", c.via(name)))
 	}
 	if len(members) == 0 {
 		return nil, nil, errors.New("none of those TVs can take a video")
@@ -873,27 +873,27 @@ func clock(secs any) string {
 	return fmt.Sprintf("%d:%02d", s/60, s%60)
 }
 
-func subtitleDelayText(st *py.Object) string {
+func subtitleDelayText(st *jsonv.Object) string {
 	line := fmt.Sprintf("Subtitle offset %+.3f s", number(st.Get("subtitle_offset_ms"))/1000)
-	if py.Truthy(st.Get("subtitle_offset_pending")) {
+	if jsonv.Truthy(st.Get("subtitle_offset_pending")) {
 		line += ". This player cannot replace captions live. To apply now, run rimokon cast stop, then rimokon cast resume. This keeps your place from 30 s in until the last minute."
 	}
 	return line
 }
 
 // jumpText says of a TV that takes no jump while it's paused where it goes on from (#782).
-func jumpText(o *py.Object) string {
+func jumpText(o *jsonv.Object) string {
 	if o.Get("jump_waits") != true || text(o.Get("state")) != "paused" {
 		return ""
 	}
 	return "  (goes on from " + clock(o.Get("position")) + " when it plays again)"
 }
 
-func (c *command) printStatus(st *py.Object) {
+func (c *command) printStatus(st *jsonv.Object) {
 	var b strings.Builder
 	defer func() { io.WriteString(c.stdout, b.String()) }()
 	queue, _ := st.Get("queue").([]any)
-	going := func(o *py.Object) bool { s := text(o.Get("state")); return s == "playing" || s == "paused" }
+	going := func(o *jsonv.Object) bool { s := text(o.Get("state")); return s == "playing" || s == "paused" }
 	say := func(v any) string { return textfmt.OneLine(text(v)) } // a file's name is in it, which may be anything
 	if len(queue) == 0 {
 		b.WriteString("nothing queued")
@@ -909,7 +909,7 @@ func (c *command) printStatus(st *py.Object) {
 	if to := overBluetoothTo(st); to != "" && active(text(st.Get("state"))) { // else the message has the name
 		b.WriteString("  on " + to)
 	}
-	if going(st) && py.Truthy(st.Get("duration")) {
+	if going(st) && jsonv.Truthy(st.Get("duration")) {
 		b.WriteString("  " + clock(st.Get("position")) + " / " + clock(st.Get("duration")))
 	}
 	group, _ := st.Get("group").([]any) // a broadcast: each TV
@@ -928,10 +928,10 @@ func (c *command) printStatus(st *py.Object) {
 	}
 	width := 0
 	for _, v := range group {
-		width = max(width, utf8.RuneCountInString(text(py.AsObject(v).Get("name"))))
+		width = max(width, utf8.RuneCountInString(text(jsonv.AsObject(v).Get("name"))))
 	}
 	for _, v := range group {
-		tv := py.AsObject(v)
+		tv := jsonv.AsObject(v)
 		name := text(tv.Get("name"))
 		b.WriteString("  " + name + strings.Repeat(" ", width-utf8.RuneCountInString(name)) + "  " + text(tv.Get("state")))
 		if going(tv) && (text(tv.Get("mode")) != "tvapp" || number(tv.Get("position")) > 0) { // (not every own app says where it is)
@@ -951,7 +951,7 @@ func (c *command) printStatus(st *py.Object) {
 		if float64(i) == number(st.Get("index")) {
 			mark = "▶"
 		}
-		row := py.AsObject(v)
+		row := jsonv.AsObject(v)
 		title := say(row.Get("title"))
 		if by := say(row.Get("artist")); by != "" {
 			title += " · " + by
@@ -970,7 +970,7 @@ func localVideos() ([]any, error) {
 		// A failed listing may contain partial results or private diagnostics.
 		return nil, errors.New("rimokon videos failed")
 	}
-	v, err := py.LoadText([]byte(r.out))
+	v, err := jsonv.LoadText([]byte(r.out))
 	rows, ok := v.([]any)
 	if r.out != "" && (err != nil || !ok) {
 		return nil, errors.New("rimokon videos didn't give a list")
@@ -989,7 +989,7 @@ func (c *command) videos() error {
 	}
 	remembered, _ := (&places.Store{Path: filepath.Join(c.stateDir, "positions.json")}).Places() // (none when it can't be read)
 	for _, row := range rows {
-		v := py.AsObject(row)
+		v := jsonv.AsObject(row)
 		if v == nil {
 			return errors.New("rimokon videos didn't give a list")
 		}
@@ -1005,7 +1005,7 @@ func (c *command) videos() error {
 		}
 		v.Set("thumb", thumb)
 	}
-	fmt.Fprintln(c.stdout, py.Dumps(rows, true))
+	fmt.Fprintln(c.stdout, jsonv.Dumps(rows, true))
 	return nil
 }
 
@@ -1032,12 +1032,12 @@ func (c *command) thumbs() error {
 	}
 	signal.Ignore(syscall.SIGPIPE) // the window closed: the write fails, and that's all
 	for _, row := range rows[:min(len(rows), 500)] {
-		path := text(py.AsObject(row).Get("path"))
+		path := text(jsonv.AsObject(row).Get("path"))
 		thumb := thumbPath(path)
 		if thumb == "" || !textfmt.Exists(thumb) && !makeThumb(path, thumb) {
 			continue
 		}
-		if _, err := fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("path", path).Set("thumb", thumb), true)); err != nil {
+		if _, err := fmt.Fprintln(c.stdout, jsonv.Dumps(jsonv.NewObject().Set("path", path).Set("thumb", thumb), true)); err != nil {
 			return nil
 		}
 	}

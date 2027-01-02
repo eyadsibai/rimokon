@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // A real LG takes no jump while it's paused (#782): it's kept, shown as one that waits, and made once the
@@ -174,7 +174,7 @@ func TestWhatForgetsAJumpThatWaits(t *testing.T) {
 			}
 			k.do(words[0], nil, words[1:]...)
 			if st := k.Status().State; st.Has("jump_waits") {
-				t.Errorf("status still says that it waits: %s", py.Dumps(st, true))
+				t.Errorf("status still says that it waits: %s", jsonv.Dumps(st, true))
 			}
 			if words[0] == "clear" {
 				return
@@ -348,7 +348,7 @@ func TestAMessageKeepsAJumpThatWaits(t *testing.T) {
 				k.do("resume", nil) // and the message comes before the TV has gone on
 			}
 			s := Service{player: k.queuePlayer}
-			o := py.NewObject().Set("name", "tv1").Set("host", "192.0.2.1").Set("over", true).
+			o := jsonv.NewObject().Set("name", "tv1").Set("host", "192.0.2.1").Set("over", true).
 				Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
 			for _, cmd := range []string{messageCheck, messageHold} {
 				if err := s.do(cmd, nil, o); err != nil {
@@ -409,12 +409,12 @@ func TestRimokonCastStatusSaysThatAJumpWaits(t *testing.T) {
 			k.do(tc.then, nil)
 			k.waits("playing", 200, true)
 		}
-		st, err := py.LoadText([]byte(py.Dumps(k.Status().State, true))) // as it comes from the service
+		st, err := jsonv.LoadText([]byte(jsonv.Dumps(k.Status().State, true))) // as it comes from the service
 		if err != nil {
 			t.Fatal(err)
 		}
 		var b strings.Builder
-		(&command{stdout: &b}).printStatus(py.AsObject(st))
+		(&command{stdout: &b}).printStatus(jsonv.AsObject(st))
 		if b.String() != tc.want {
 			t.Errorf("it prints\n%swant\n%s", &b, tc.want)
 		}

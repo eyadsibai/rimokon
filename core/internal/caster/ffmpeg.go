@@ -11,8 +11,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // converting counts the conversions that run: a service that ends waits for theirs to.
@@ -112,6 +112,6 @@ func (t *tail) Write(p []byte) (int, error) {
 func (t *tail) line() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	lines := strings.Split(py.Strip(py.DecodeIgnore(t.buf)), "\n")
-	return py.Strip(lines[len(lines)-1])
+	lines := strings.Split(textfmt.Strip(textfmt.DecodeIgnore(t.buf)), "\n")
+	return textfmt.Strip(lines[len(lines)-1])
 }

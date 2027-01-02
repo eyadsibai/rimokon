@@ -5,8 +5,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 const aYouTubeLink = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
@@ -29,7 +29,7 @@ func TestGroupSkipsRokuAndKeepsOtherTargets(t *testing.T) {
 	if err != nil || len(members) != 1 || len(skipped) != 1 {
 		t.Fatalf("group=%v skipped=%v err=%v", members, skipped, err)
 	}
-	if py.AsObject(members[0]).Get("name") != "dlna" || py.AsObject(skipped[0]).Get("name") != "roku" || stderr.String() != "rimokon: skipping roku: Roku can't take a video\n" {
+	if jsonv.AsObject(members[0]).Get("name") != "dlna" || jsonv.AsObject(skipped[0]).Get("name") != "roku" || stderr.String() != "rimokon: skipping roku: Roku can't take a video\n" {
 		t.Fatal("broadcast did not preserve the supported member and skip metadata")
 	}
 	// Its own YouTube app opens a link

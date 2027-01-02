@@ -16,10 +16,10 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/bluetooth"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	tvscreen "github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // rimokon cast --audio desktop --bluetooth [NAME], on its way to the service. Somebody may have to do
@@ -97,7 +97,7 @@ func cutBluetooth(args []string) (rest []string, name string, err error) {
 
 // bluetoothAsked is what the service is asked for: the device's name, and the TV that takes the sound. What
 // can't work is refused here, while whatever plays goes on.
-func bluetoothAsked(ctx context.Context, name string) (*py.Object, error) {
+func bluetoothAsked(ctx context.Context, name string) (*jsonv.Object, error) {
 	if demomode.Active() != nil {
 		return nil, demomode.ErrOutside
 	}
@@ -123,7 +123,7 @@ func bluetoothAsked(ctx context.Context, name string) (*py.Object, error) {
 	if err := bluetooth.Ready(ctx, tvscreen.Pactl{}); err != nil && err != bluetooth.ErrNoSound {
 		return nil, err
 	}
-	return py.NewObject().Set("name", name).Set("tv", tv), nil
+	return jsonv.NewObject().Set("name", name).Set("tv", tv), nil
 }
 
 // castBluetooth has the service send the sound there, and says what happens until it plays. Interrupted, it
@@ -142,20 +142,20 @@ func (c *command) castBluetooth(cmd string, args []string) error {
 	if err != nil {
 		return err
 	}
-	answer, err := c.client.send("play", []any{computerSound}, py.NewObject().Set(byBluetooth, asked), c.via)
+	answer, err := c.client.send("play", []any{computerSound}, jsonv.NewObject().Set(byBluetooth, asked), c.via)
 	if err != nil {
 		return err
 	}
 	if why := text(answer.Get("error")); why != "" {
 		return errors.New(why)
 	}
-	id := text(bluetoothField(py.AsObject(answer.Get("state"))).Get("id"))
+	id := text(bluetoothField(jsonv.AsObject(answer.Get("state"))).Get("id"))
 	err = c.followBluetooth(ctx, id)
 	if ctx.Err() == nil {
 		return err
 	}
 	stop() // a second Ctrl-C doesn't wait
-	answer, err = c.client.send("stop", nil, py.NewObject().Set(byBluetooth, py.NewObject().Set("id", id)), nil)
+	answer, err = c.client.send("stop", nil, jsonv.NewObject().Set(byBluetooth, jsonv.NewObject().Set("id", id)), nil)
 	switch {
 	case err != nil:
 		return err
@@ -167,7 +167,7 @@ func (c *command) castBluetooth(cmd string, args []string) error {
 
 // overBluetoothTo is the device of a state that's this computer's sound over Bluetooth, for a person: "" for
 // any other.
-func overBluetoothTo(state *py.Object) string {
+func overBluetoothTo(state *jsonv.Object) string {
 	name := text(bluetoothField(state).Get("name"))
 	if name == "" {
 		return ""
@@ -176,11 +176,11 @@ func overBluetoothTo(state *py.Object) string {
 }
 
 // bluetoothField is what a state has of a device that gets this computer's sound, {} for none.
-func bluetoothField(state *py.Object) *py.Object {
-	if o := py.AsObject(state.Get(byBluetooth)); o != nil {
+func bluetoothField(state *jsonv.Object) *jsonv.Object {
+	if o := jsonv.AsObject(state.Get(byBluetooth)); o != nil {
 		return o
 	}
-	return py.NewObject()
+	return jsonv.NewObject()
 }
 
 const endedMeanwhile = "it was ended meanwhile, or something else was cast"
@@ -205,8 +205,8 @@ func (c *command) followBluetooth(ctx context.Context, id string) error {
 		if err != nil {
 			return errNoAnswer
 		}
-		v, _ := py.LoadText(line)
-		st := py.AsObject(v)
+		v, _ := jsonv.LoadText(line)
+		st := jsonv.AsObject(v)
 		now := bluetoothField(st)
 		if text(now.Get("id")) != id {
 			return errors.New(endedMeanwhile)

@@ -13,7 +13,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -32,8 +32,8 @@ import (
 type broadcast struct {
 	history *recent.Session
 	item    item
-	to      *py.Object // the options it was started with, to start it again
-	video   string     // the YouTube video it is, when a TV's own app may have it
+	to      *jsonv.Object // the options it was started with, to start it again
+	video   string        // the YouTube video it is, when a TV's own app may have it
 	skipped []any
 	members []*member // in the order they were named, which is who leads
 
@@ -106,7 +106,7 @@ type format struct {
 func ended(state string) bool { return state == "finished" || state == "stopped" || state == "error" }
 
 // newBroadcast is of one video, on the TVs in to (its group, and those skipped).
-func (p *queuePlayer) newBroadcast(it item, to *py.Object, fromStart bool) *broadcast {
+func (p *queuePlayer) newBroadcast(it item, to *jsonv.Object, fromStart bool) *broadcast {
 	g := &broadcast{item: it, fromStart: fromStart || it.fromStart, history: p.recentSession(it), to: to, title: it.Title, server: p.server, finder: p.finder, prep: p.prep, positions: p.positions, log: p.log,
 		crash: p.crash, kept: p.kept, now: p.now, pace: p.pace, formats: map[way]*format{byDLNA: {}, byCast: {}, byCastInHD: {}}, took: make(chan struct{}, 1)}
 	g.ctx, g.cancel = context.WithCancel(context.Background())
@@ -134,7 +134,7 @@ func (p *queuePlayer) newBroadcast(it item, to *py.Object, fromStart bool) *broa
 		return g.prep.lookUpItem(g.ctx, it)
 	})
 	for _, x := range listed(to.Get("group")) {
-		o := py.AsObject(x)
+		o := jsonv.AsObject(x)
 		via := "dlna"
 		if text(o.Get("via")) == "chromecast" {
 			via = "chromecast"
@@ -149,7 +149,7 @@ func (p *queuePlayer) newBroadcast(it item, to *py.Object, fromStart bool) *broa
 		g.members = append(g.members, m)
 	}
 	for _, x := range listed(to.Get("skipped")) {
-		o := py.AsObject(x)
+		o := jsonv.AsObject(x)
 		g.skipped = append(g.skipped, row(text(o.Get("name")), text(o.Get("kind")), "", "skipped", text(o.Get("why")), "", 0, 0))
 	}
 	return g
@@ -362,8 +362,8 @@ func (g *broadcast) overall() (state, message string) {
 	return "stopped", ""
 }
 
-func row(name, kind, via, state, message, mode string, at, length float64) *py.Object {
-	return py.NewObject().Set("name", name).Set("kind", kind).Set("via", via).Set("state", state).Set("message", message).
+func row(name, kind, via, state, message, mode string, at, length float64) *jsonv.Object {
+	return jsonv.NewObject().Set("name", name).Set("kind", kind).Set("via", via).Set("state", state).Set("message", message).
 		Set("mode", mode).Set("position", int(at)).Set("duration", int(length))
 }
 
@@ -412,12 +412,12 @@ func (g *broadcast) status() status {
 		}
 		return int(lead.told()), tvs
 	}
-	st := status{group: g, Host: lead.host, TV: lead.name, Via: lead.via, places: places, State: py.NewObject().
+	st := status{group: g, Host: lead.host, TV: lead.name, Via: lead.via, places: places, State: jsonv.NewObject().
 		Set("state", state).Set("message", message).Set("waiting", false).Set("index", 0).
 		Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).
 		Set("position", int(lead.told())).Set("duration", int(length)).
 		Set("mode", lead.on.mode).Set("subtitles", subs).Set("resumed_from", began).Set("via", lead.via).
-		Set("queue", []any{g.tell(py.NewObject().Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).Set("duration", int(length)))}).
+		Set("queue", []any{g.tell(jsonv.NewObject().Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).Set("duration", int(length)))}).
 		Set("group", append(rows, g.skipped...)).Set("leader", leads)}
 	g.tell(st.State)
 	if g.live() {
@@ -709,9 +709,9 @@ func (g *broadcast) release() {
 
 // steer does a command that's for a broadcast, or starts one. done is false when it's the
 // queue's.
-func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool, err error) {
+func (p *queuePlayer) steer(cmd string, args []any, opts *jsonv.Object) (done bool, err error) {
 	starts := cmd == "play" || cmd == "add"
-	if starts && py.Truthy(opts.Get("group")) {
+	if starts && jsonv.Truthy(opts.Get("group")) {
 		return true, p.startBroadcast(args, opts)
 	}
 	g := p.group
@@ -777,7 +777,7 @@ func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool,
 	return true, nil
 }
 
-func (p *queuePlayer) startBroadcast(args []any, opts *py.Object) error {
+func (p *queuePlayer) startBroadcast(args []any, opts *jsonv.Object) error {
 	if len(args) != 1 {
 		return refusal("a broadcast plays one video at a time")
 	}
@@ -788,7 +788,7 @@ func (p *queuePlayer) startBroadcast(args []any, opts *py.Object) error {
 	if isLibrary(src) {
 		return refusal("a broadcast plays files and links; play a library item on one TV")
 	}
-	if !slices.ContainsFunc(listed(opts.Get("group")), func(x any) bool { return text(py.AsObject(x).Get("host")) != "" }) {
+	if !slices.ContainsFunc(listed(opts.Get("group")), func(x any) bool { return text(jsonv.AsObject(x).Get("host")) != "" }) {
 		return refusal("none of those TVs can take a video")
 	}
 	p.stopQueue()

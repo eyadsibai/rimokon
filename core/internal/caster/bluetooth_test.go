@@ -10,9 +10,9 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/bluetooth"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // What a person may write after cast, the device's name in it, and what's a mistake (exit 2). Nothing is
@@ -89,7 +89,7 @@ func TestBluetoothStatus(t *testing.T) {
 		st := (&bluetoothCast{to: c.to, id: "one", now: c.now}).status()
 		field := bluetoothField(st.State)
 		if got := st.doing(); got != c.state || text(field.Get("step")) != c.step || text(field.Get("name")) != c.name || text(st.State.Get("message")) != c.says || text(field.Get("id")) != "one" {
-			t.Errorf("%+v: %s", c.now, py.Dumps(st.State, true))
+			t.Errorf("%+v: %s", c.now, jsonv.Dumps(st.State, true))
 		}
 		if active(st.doing()) != c.stillGoingOn || controllable(&st) {
 			t.Errorf("%s: going on %v, controllable %v", c.state, active(st.doing()), controllable(&st))
@@ -101,11 +101,11 @@ func TestBluetoothStatus(t *testing.T) {
 			t.Errorf("%s: the TV is %q, %q at %q", c.state, got, st.TV, st.Host)
 		}
 		var out bytes.Buffer
-		asSent, err := py.LoadText([]byte(py.Dumps(st.State, true)))
+		asSent, err := jsonv.LoadText([]byte(jsonv.Dumps(st.State, true)))
 		if err != nil {
 			t.Fatal(err)
 		}
-		(&command{stdout: &out}).printStatus(py.AsObject(asSent))
+		(&command{stdout: &out}).printStatus(jsonv.AsObject(asSent))
 		if want := c.printed + "\n▶  1. This computer's sound\n"; out.String() != want {
 			t.Errorf("printed:\n%swant:\n%s", out.String(), want)
 		}
@@ -117,7 +117,7 @@ func TestMessageWithSoundOverBluetooth(t *testing.T) {
 	k := newTable(t)
 	s := Service{player: k.queuePlayer}
 	asks := func(tv string) error {
-		o := py.NewObject().Set("name", tv).Set("host", k.settings[tv].host).Set("cast", true).Set("over", true).
+		o := jsonv.NewObject().Set("name", tv).Set("host", k.settings[tv].host).Set("cast", true).Set("over", true).
 			Set("by", int(time.Now().Add(time.Minute).UnixMilli())).Set("token", "test")
 		return s.do(messageCheck, nil, o)
 	}

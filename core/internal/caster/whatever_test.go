@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // castHere has p as the player of a service in a home of its own.
@@ -154,7 +154,7 @@ func TestSomebodysCommandEndsACallsSay(t *testing.T) {
 // quick seeks at once.
 type quick struct{ pretend }
 
-func (p *quick) Do(cmd string, args []any, opts *py.Object) error {
+func (p *quick) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if cmd == "seek" {
 		return nil
 	}
@@ -228,11 +228,11 @@ type groupOf struct {
 func (p *groupOf) Status() status {
 	st := p.pretend.Status()
 	st.group = p.on
-	st.State.Set("group", []any{py.NewObject().Set("name", "den"), py.NewObject().Set("name", "kitchen")})
+	st.State.Set("group", []any{jsonv.NewObject().Set("name", "den"), jsonv.NewObject().Set("name", "kitchen")})
 	return st
 }
 
-func (p *groupOf) Do(cmd string, args []any, opts *py.Object) error {
+func (p *groupOf) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if cmd == "play" {
 		p.on = &broadcast{}
 	}
@@ -266,7 +266,7 @@ func TestACallPausesAGroup(t *testing.T) {
 // slowTV takes longer for a pause than the time in which one has to begin.
 type slowTV struct{ pretend }
 
-func (p *slowTV) Do(cmd string, args []any, opts *py.Object) error {
+func (p *slowTV) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if cmd == "pause" {
 		time.Sleep(1500 * time.Millisecond)
 	}

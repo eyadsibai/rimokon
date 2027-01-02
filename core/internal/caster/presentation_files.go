@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/still"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const (
@@ -34,7 +34,7 @@ const (
 // photoAlbum takes a bounded snapshot of the chosen folder before contacting
 // the TV. A changed or linked directory entry cannot substitute another file.
 func photoAlbum(ctx context.Context, folder, scratch string) ([]string, error) {
-	root, err := os.OpenRoot(py.ExpandUser(folder))
+	root, err := os.OpenRoot(textfmt.ExpandUser(folder))
 	if err != nil {
 		return nil, errors.New("can't open the local photo folder")
 	}

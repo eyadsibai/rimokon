@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // twoTVs is a broadcast to an LG that plays at 100 and a DLNA TV at 90, both just looked at.
@@ -40,7 +40,7 @@ func twoTVs(now *time.Time) (*broadcast, []*stage) {
 func clientsAre(st *status, now time.Time) (at int, tvs []int) {
 	o := st.as(now)
 	for _, r := range listed(o.Get("group")) {
-		tvs = append(tvs, int(number(py.AsObject(r).Get("position"))))
+		tvs = append(tvs, int(number(jsonv.AsObject(r).Get("position"))))
 	}
 	return int(number(o.Get("position"))), tvs
 }
@@ -51,7 +51,7 @@ func TestClientsAreToldWhereABroadcastIsByNow(t *testing.T) {
 	now := time.Unix(1_800_000_000, 0)
 	g, tvs := twoTVs(&now)
 	st := g.status()
-	line := py.Dumps(st.State, true)
+	line := jsonv.Dumps(st.State, true)
 	is := func(when string, want ...int) {
 		t.Helper()
 		at, rows := clientsAre(&st, now)
@@ -69,7 +69,7 @@ func TestClientsAreToldWhereABroadcastIsByNow(t *testing.T) {
 	is("the other has stopped", from+2, other+1)
 	now = now.Add(time.Minute)
 	is("a minute with no look at the first", from+int(runOn.Seconds()), other+1)
-	if got := py.Dumps(st.State, true); got != line {
+	if got := jsonv.Dumps(st.State, true); got != line {
 		t.Errorf("what the service keeps changed: %s, from %s", got, line)
 	}
 }

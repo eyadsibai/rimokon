@@ -9,10 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 )
 
 var (
@@ -33,14 +34,14 @@ func withoutLinks(text string) string { return anyLinkRe.ReplaceAllString(text, 
 // (where tokens usually are).
 func LinkTitle(url string) string {
 	name := ""
-	if u, err := py.SplitURL(url); err == nil { // else a malformed host: yt-dlp will say what's wrong
+	if u, err := weburl.SplitURL(url); err == nil { // else a malformed host: yt-dlp will say what's wrong
 		name = strings.TrimRight(u.Hostname()+u.Path, "/")
 	}
 	if name == "" {
 		name = "link"
 	}
 	if len(name) > 80 {
-		name = py.RStrip(py.DecodeIgnore([]byte(name[:77]))) + "…"
+		name = textfmt.RStrip(textfmt.DecodeIgnore([]byte(name[:77]))) + "…"
 	}
 	return name
 }
@@ -49,7 +50,7 @@ func LinkTitle(url string) string {
 // players rarely speak it), and not at an address that means this machine (localhost) rather
 // than the server on the LAN.
 func TVCanReach(url string) bool {
-	u, err := py.SplitURL(url)
+	u, err := weburl.SplitURL(url)
 	host := u.Hostname()
 	if err != nil || u.Scheme != "http" || host == "" {
 		return false
@@ -65,7 +66,7 @@ func TVCanReach(url string) bool {
 // Link is what yt-dlp finds for a link.
 type Link struct {
 	Title         string
-	Duration      py.Number // as yt-dlp wrote it, 0 when it doesn't say
+	Duration      jsonv.Number // as yt-dlp wrote it, 0 when it doesn't say
 	Live          bool
 	Media         []Media // its picture and its sound, or both in one
 	Info          Info    // what they are, as Prepare wants it
@@ -84,7 +85,7 @@ type Link struct {
 type Media struct {
 	Resource *dlna.Resource // only for a media server with an approved origin and pinned address
 	URL      string
-	Headers  *py.Object    // in yt-dlp's order; nil for none
+	Headers  *jsonv.Object // in yt-dlp's order; nil for none
 	cookies  []http.Cookie // scoped yt-dlp cookies, never passed to ffmpeg
 }
 
@@ -199,8 +200,8 @@ func resolveFormat(ctx context.Context, url, format, title string) (*Link, error
 			return nil, fail("yt-dlp failed")
 		}
 		why := ""
-		for _, line := range py.SplitLines(r.err) {
-			line = py.Strip(line)
+		for _, line := range textfmt.SplitLines(r.err) {
+			line = textfmt.Strip(line)
 			if strings.HasPrefix(line, "ERROR: ") {
 				why = strings.TrimPrefix(line, "ERROR: ")
 				break
@@ -215,14 +216,14 @@ func resolveFormat(ctx context.Context, url, format, title string) (*Link, error
 		// A dump of a Cookie header can contain login data. The
 		// --cookies and --cookies-from-browser options are useful advice.
 		why = cookieHeaderRe.ReplaceAllString(why, "Cookie: …")
-		return nil, fail(py.Head(withoutLinks(why), 200))
+		return nil, fail(textfmt.Head(withoutLinks(why), 200))
 	}
-	lines := py.SplitLines(r.out)
+	lines := textfmt.SplitLines(r.out)
 	if len(lines) == 0 {
 		return nil, fail("yt-dlp said nothing about the link")
 	}
-	v, err := py.Load([]byte(lines[len(lines)-1]))
-	o := py.AsObject(v)
+	v, err := jsonv.Load([]byte(lines[len(lines)-1]))
+	o := jsonv.AsObject(v)
 	if err != nil || o == nil {
 		return nil, fail("yt-dlp's answer isn't JSON")
 	}
@@ -231,7 +232,7 @@ func resolveFormat(ctx context.Context, url, format, title string) (*Link, error
 		// first scrubbed title and scrub it again with the new cookie
 		// values, since the two selections may use different logins.
 		o.Set("title", title)
-	} else if !py.Truthy(o.Get("title")) {
+	} else if !jsonv.Truthy(o.Get("title")) {
 		o.Set("title", LinkTitle(url))
 	}
 	l := linkOf(o, url)
@@ -251,8 +252,8 @@ func resolveFormat(ctx context.Context, url, format, title string) (*Link, error
 }
 
 // linkOf reads yt-dlp's answer, or is nil when it has no address to play.
-func linkOf(o *py.Object, page string) *Link {
-	l := &Link{Duration: "0", Live: py.Truthy(o.Get("is_live")), webFormats: true,
+func linkOf(o *jsonv.Object, page string) *Link {
+	l := &Link{Duration: "0", Live: jsonv.Truthy(o.Get("is_live")), webFormats: true,
 		mediaID: text(o.Get("id")), extractorID: textfmt.ASCIILower(text(o.Get("extractor_key"))),
 		liveStatus: textfmt.ASCIILower(text(o.Get("live_status"))), identityValid: true, silent: true}
 	for _, key := range []string{"id", "extractor_key", "extractor", "live_status"} {
@@ -270,30 +271,30 @@ func linkOf(o *py.Object, page string) *Link {
 	if l.extractorID == "" {
 		l.extractorID = textfmt.ASCIILower(text(o.Get("extractor")))
 	}
-	if py.Truthy(o.Get("title")) {
-		l.Title = py.Str(o.Get("title"))
+	if jsonv.Truthy(o.Get("title")) {
+		l.Title = jsonv.Str(o.Get("title"))
 	}
-	if d, ok := o.Get("duration").(py.Number); ok && py.Truthy(d) {
+	if d, ok := o.Get("duration").(jsonv.Number); ok && jsonv.Truthy(d) {
 		l.Duration = d
 	}
 	formats, _ := o.Get("requested_formats").([]any)
 	if len(formats) == 0 {
 		formats = []any{o}
 	}
-	var video, audio *py.Object
+	var video, audio *jsonv.Object
 	// The title may echo credentials from any offered format or other
 	// metadata. Only selected format cookies are ever passed to the relay.
 	private := metadataCookieValues(o)
-	has := func(f *py.Object, key string) bool { return f.Get(key) != nil && f.Get(key) != "none" }
+	has := func(f *jsonv.Object, key string) bool { return f.Get(key) != nil && f.Get(key) != "none" }
 	for _, x := range formats {
-		f := py.AsObject(x)
+		f := jsonv.AsObject(x)
 		url := text(f.Get("url"))
 		if url == "" {
 			return nil
 		}
-		headers := py.AsObject(f.Get("http_headers"))
-		if !py.Truthy(headers) {
-			headers = py.AsObject(o.Get("http_headers"))
+		headers := jsonv.AsObject(f.Get("http_headers"))
+		if !jsonv.Truthy(headers) {
+			headers = jsonv.AsObject(o.Get("http_headers"))
 		}
 		cookies := linkCookies(f.Get("cookies"), url)
 		l.Media = append(l.Media, Media{URL: url, Headers: linkHeaders(headers), cookies: cookies.scoped})
@@ -327,7 +328,7 @@ func linkOf(o *py.Object, page string) *Link {
 	case "SDR":
 		l.dynamicRange = "SDR"
 	}
-	if fps, ok := video.Get("fps").(py.Number); ok && fps.Float() > 0 {
+	if fps, ok := video.Get("fps").(jsonv.Number); ok && fps.Float() > 0 {
 		v.FPS = fps.Float()
 	}
 	l.Info = Info{Duration: l.Duration.Float(), HDR: v.Transfer != "", Streams: []Stream{v}}

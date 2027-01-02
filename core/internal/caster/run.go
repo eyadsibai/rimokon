@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Error is why a video couldn't be got ready. Its message may name the video; LogMessage is
@@ -60,8 +60,8 @@ func runIn(ctx context.Context, env []string, timeout time.Duration, stdin, name
 	if ctx.Err() != nil {
 		return ran{}, context.Cause(ctx)
 	}
-	r := ran{code: cmd.ProcessState.ExitCode(), out: py.DecodeReplace([]byte(stdout.String())),
-		err: py.DecodeReplace([]byte(stderr.String()))}
+	r := ran{code: cmd.ProcessState.ExitCode(), out: textfmt.DecodeReplace([]byte(stdout.String())),
+		err: textfmt.DecodeReplace([]byte(stderr.String()))}
 	var ee *exec.ExitError
 	switch {
 	case err == nil, errors.Is(err, exec.ErrWaitDelay): // it ended; a child of its own hadn't
@@ -71,10 +71,10 @@ func runIn(ctx context.Context, env []string, timeout time.Duration, stdin, name
 	case errors.As(err, &ee):
 		return r, nil
 	case errors.Is(err, exec.ErrNotFound):
-		return ran{}, errors.New("[Errno 2] No such file or directory: " + py.Repr(name))
+		return ran{}, errors.New("[Errno 2] No such file or directory: " + textfmt.Repr(name))
 	}
-	if text, ok := py.OSError(err); ok {
-		return ran{}, errors.New(text + ": " + py.Repr(name))
+	if text, ok := textfmt.OSError(err); ok {
+		return ran{}, errors.New(text + ": " + textfmt.Repr(name))
 	}
 	return ran{}, err
 }
@@ -100,7 +100,7 @@ func Probe(ctx context.Context, path string) (Info, error) {
 	if err != nil {
 		return Info{}, err
 	}
-	why := py.Head(py.Strip(r.err), 200)
+	why := textfmt.Head(textfmt.Strip(r.err), 200)
 	if r.code == 0 {
 		info, err := ParseInfo([]byte(r.out))
 		if err == nil {

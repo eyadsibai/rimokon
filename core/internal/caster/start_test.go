@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
 
@@ -233,7 +233,7 @@ func TestATVThatNeverPlaysWhatItFetchesElsewhere(t *testing.T) {
 	defer func() { oembed = was }()
 	for _, c := range []struct {
 		name, src, mode string
-		to              *py.Object
+		to              *jsonv.Object
 	}{{"in its YouTube app", "https://youtu.be/dQw4w9WgXcQ", "app", cast(on("192.0.2.1"))},
 		{"from the library", LibraryPrefix + "films/1", "direct", on("192.0.2.1")}} {
 		t.Run(c.name, func(t *testing.T) {

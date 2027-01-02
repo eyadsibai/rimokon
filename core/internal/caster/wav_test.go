@@ -14,8 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
@@ -140,9 +140,9 @@ exec head -c $(((%d - at) * %d)) /dev/zero`, k.dir, length, wavRate))
 			k.now = func() time.Time { return k.clock.Add(time.Since(began) * hurry) }
 			k.server.now, k.nap = k.now, func(d time.Duration) { time.Sleep(d / hurry) }
 			k.pace.look = time.Second / hurry
-			to := py.NewObject().Set("host", sim.Host()).Set("tv", "a")
+			to := jsonv.NewObject().Set("host", sim.Host()).Set("tv", "a")
 			if group {
-				to = py.NewObject().Set("group", []any{py.NewObject().Set("name", "a").Set("kind", "lg").Set("host", sim.Host()).Set("via", "dlna")})
+				to = jsonv.NewObject().Set("group", []any{jsonv.NewObject().Set("name", "a").Set("kind", "lg").Set("host", sim.Host()).Set("via", "dlna")})
 			}
 			k.do("play", to, k.film("a.opus"))
 			for end := time.Now().Add(30 * time.Second); ; time.Sleep(time.Second / hurry) {

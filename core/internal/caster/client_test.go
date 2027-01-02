@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 )
@@ -139,8 +139,8 @@ func (h *home) fake(answer func(cmd string) string) *fake {
 				if n == 0 {
 					return
 				}
-				v, _ := py.Load(buf[:n])
-				cmd := text(py.AsObject(v).Get("cmd"))
+				v, _ := jsonv.Load(buf[:n])
+				cmd := text(jsonv.AsObject(v).Get("cmd"))
 				if cmd != "hello" {
 					f.asked <- strings.TrimSpace(string(buf[:n]))
 				}
@@ -270,7 +270,7 @@ func TestGoingOnWithTheVideo(t *testing.T) {
 			}
 			return cmd.via(tv)
 		}
-		if _, err := c.send("add", []any{"/v/b.mp4"}, py.NewObject().Set("host", "192.0.2.7"), via); err != nil {
+		if _, err := c.send("add", []any{"/v/b.mp4"}, jsonv.NewObject().Set("host", "192.0.2.7"), via); err != nil {
 			t.Fatal(err)
 		}
 		var token string
@@ -284,26 +284,26 @@ func TestGoingOnWithTheVideo(t *testing.T) {
 			default:
 				t.Fatalf("%s: no %s request", hello, expected.cmd)
 			}
-			v, err := py.LoadText([]byte(data))
+			v, err := jsonv.LoadText([]byte(data))
 			if err != nil {
 				t.Fatal(err)
 			}
-			req := py.AsObject(v)
-			opts := py.AsObject(req.Get("opts"))
+			req := jsonv.AsObject(v)
+			opts := jsonv.AsObject(req.Get("opts"))
 			if i == 0 {
 				token = text(opts.Get("takeover"))
 			}
 			if token == "" || opts.Get("takeover") != token || opts.Get("instance") != "replacement-fixture" || opts.Get("queue_key") != queueKey(takeoverState("playing")) {
 				t.Errorf("missing or wrong recovery guard: %v", opts)
 			}
-			plain := py.NewObject()
+			plain := jsonv.NewObject()
 			for _, k := range opts.Keys {
 				if k != "takeover" && k != "instance" && k != "queue_key" {
 					plain.Set(k, opts.Get(k))
 				}
 			}
-			if req.Get("cmd") != expected.cmd || py.Dumps(req.Get("args"), true) != expected.args || py.Dumps(plain, true) != expected.opts {
-				t.Errorf("%s: got %s, %s, %s; want %v", hello, req.Get("cmd"), py.Dumps(req.Get("args"), true), py.Dumps(plain, true), expected)
+			if req.Get("cmd") != expected.cmd || jsonv.Dumps(req.Get("args"), true) != expected.args || jsonv.Dumps(plain, true) != expected.opts {
+				t.Errorf("%s: got %s, %s, %s; want %v", hello, req.Get("cmd"), jsonv.Dumps(req.Get("args"), true), jsonv.Dumps(plain, true), expected)
 			}
 		}
 		if want := "rimokon: restarting the background service (" + gone + ")\n"; said.String() != want {
@@ -320,14 +320,14 @@ func TestOnlyAddGoesOn(t *testing.T) {
 		h := newHome(t)
 		var c *client
 		h.fake(func(string) string {
-			return py.Dumps(py.NewObject().Set("ok", true).Set("script", "/nonexistent/cast").Set("build", c.self.Build).
+			return jsonv.Dumps(jsonv.NewObject().Set("ok", true).Set("script", "/nonexistent/cast").Set("build", c.self.Build).
 				Set("state", was.state).Set("host", "192.0.2.9"), true) + "\n"
 		})
 		c = h.client(io.Discard)
 		var new *fake
 		c.start = func(*os.File) *exec.Cmd {
 			new = h.fake(func(string) string {
-				return py.Dumps(py.NewObject().Set("ok", true).Set("build", c.self.Build).Set("script", c.self.Script), true) + "\n"
+				return jsonv.Dumps(jsonv.NewObject().Set("ok", true).Set("build", c.self.Build).Set("script", c.self.Script), true) + "\n"
 			})
 			return exec.Command("true")
 		}
@@ -652,7 +652,7 @@ func TestAddAsAnOldServiceEnds(t *testing.T) {
 	if err != nil || answer.Get("ok") != true || said.Len() > 0 {
 		t.Fatalf("add: %v, %v; it said %q", answer, err, said.String())
 	}
-	if queue, _ := py.AsObject(answer.Get("state")).Get("queue").([]any); len(queue) != 1 {
+	if queue, _ := jsonv.AsObject(answer.Get("state")).Get("queue").([]any); len(queue) != 1 {
 		t.Errorf("the queue has %d videos, want the one added", len(queue))
 	}
 	if slices.Contains(service.Env, pair.NoAsking) { // it stays, for what people type too

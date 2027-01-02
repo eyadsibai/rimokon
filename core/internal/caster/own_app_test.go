@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -172,7 +172,7 @@ func TestWhatATVInItsOwnAppSays(t *testing.T) {
 	w.asked(tvs["lg"])
 	st := w.Status()
 	if text(st.State.Get("leader")) != "lg" || st.State.Get("position") != 40 || st.State.Get("duration") != 600 || w.place("sam") != 0 {
-		t.Error(py.Dumps(st.State, true))
+		t.Error(jsonv.Dumps(st.State, true))
 	}
 
 	w.put(func() { tvs["lg"].shows(ourVideo, "paused", 45*time.Second) }) // from its own remote

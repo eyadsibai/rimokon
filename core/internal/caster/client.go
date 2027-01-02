@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -102,15 +102,15 @@ func (c *client) open(start bool) (*net.UnixConn, error) {
 
 // ask sends a request and reads the answer. One that hangs up without a word gives {}, as quit
 // does, and so does one that isn't JSON.
-func ask(conn *net.UnixConn, req *py.Object) (*py.Object, error) {
+func ask(conn *net.UnixConn, req *jsonv.Object) (*jsonv.Object, error) {
 	answer, _, err := askWhether(conn, req)
 	return answer, err
 }
 
 // askWhether is ask, and whether anything at all was said.
-func askWhether(conn *net.UnixConn, req *py.Object) (answer *py.Object, said bool, err error) {
+func askWhether(conn *net.UnixConn, req *jsonv.Object) (answer *jsonv.Object, said bool, err error) {
 	defer conn.Close()
-	if _, err := io.WriteString(conn, py.Dumps(req, true)+"\n"); err != nil {
+	if _, err := io.WriteString(conn, jsonv.Dumps(req, true)+"\n"); err != nil {
 		return nil, false, err
 	}
 	// Up to the line's end: whoever runs the service keeps the connection open past it
@@ -126,28 +126,28 @@ func askWhether(conn *net.UnixConn, req *py.Object) (answer *py.Object, said boo
 			break
 		}
 	}
-	v, _ := py.LoadText(data)
-	if o := py.AsObject(v); o != nil {
+	v, _ := jsonv.LoadText(data)
+	if o := jsonv.AsObject(v); o != nil {
 		return o, true, nil
 	}
-	return py.NewObject(), len(data) > 0, nil
+	return jsonv.NewObject(), len(data) > 0, nil
 }
 
-func request(cmd string, args []any, opts *py.Object) *py.Object {
+func request(cmd string, args []any, opts *jsonv.Object) *jsonv.Object {
 	if args == nil {
 		args = []any{}
 	}
 	if opts == nil {
-		opts = py.NewObject()
+		opts = jsonv.NewObject()
 	}
-	return py.NewObject().Set("cmd", cmd).Set("args", args).Set("opts", opts)
+	return jsonv.NewObject().Set("cmd", cmd).Set("args", args).Set("opts", opts)
 }
 
 // quitUnlessOn has a service end unless something is playing or paused when it comes to this, or that
 // is after by, when whoever asks has given up (#775). One from before v0.13.0 knows neither, and ends;
 // v0.13.0's doesn't know by.
-func quitUnlessOn(by time.Time) *py.Object {
-	return request("quit", nil, py.NewObject().Set("unless_on", true).Set("by", int(by.UnixMilli())))
+func quitUnlessOn(by time.Time) *jsonv.Object {
+	return request("quit", nil, jsonv.NewObject().Set("unless_on", true).Set("by", int(by.UnixMilli())))
 }
 
 // other is a service a client found, and what it said of itself.
@@ -156,7 +156,7 @@ type other struct {
 	// proc holds on to it: on Linux by a pidfd, so that a signal can't reach another process
 	// that's been given its number since. nil when the kernel doesn't say which it is.
 	proc     *os.Process
-	says     *py.Object
+	says     *jsonv.Object
 	state    string
 	queueKey string // previous queue, for an active add takeover
 	// silent: it hung up without a word, as one that is ending does
@@ -182,9 +182,9 @@ func (c *client) helloBy(conn *net.UnixConn, deadline time.Time) *other {
 		o.proc, _ = os.FindProcess(o.pid)
 	}
 	conn.SetDeadline(deadline)
-	says, said, err := askWhether(conn, py.NewObject().Set("cmd", "hello"))
+	says, said, err := askWhether(conn, jsonv.NewObject().Set("cmd", "hello"))
 	if o.says = says; says == nil {
-		o.says = py.NewObject()
+		o.says = jsonv.NewObject()
 	}
 	// Written to once it has hung up, it says nothing either
 	o.silent = !said && (err == nil || errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) || errors.Is(err, syscall.ENOTCONN))
@@ -192,8 +192,8 @@ func (c *client) helloBy(conn *net.UnixConn, deadline time.Time) *other {
 	return o
 }
 
-func helloState(says *py.Object) string {
-	if nested := py.AsObject(says.Get("state")); nested != nil {
+func helloState(says *jsonv.Object) string {
+	if nested := jsonv.AsObject(says.Get("state")); nested != nil {
 		return text(nested.Get("state"))
 	}
 	return text(says.Get("state"))
@@ -424,7 +424,7 @@ func (c *client) reach(cmd string, start bool) (conn *net.UnixConn, replaced *ot
 // send does a command, and gives the service's answer; nil when there's no service, and the
 // command needs none (status, stop, quit). via is how the TV called this is sent
 // its videos (tv_via's answer).
-func (c *client) send(cmd string, args []any, opts *py.Object, via func(tv string) string) (*py.Object, error) {
+func (c *client) send(cmd string, args []any, opts *jsonv.Object, via func(tv string) string) (*jsonv.Object, error) {
 	start := cmd != "quit" && cmd != "status" && cmd != "stop" && cmd != "vol"
 	if cmd == "stop" { // a queue that waits in its file is stopped too, by a service that has it; and speakers' groups are put back
 		start = savedQueue(c.stateDir).Get("waiting") == true || len(rooms.Left(roomsIn(c.stateDir))) > 0
@@ -443,7 +443,7 @@ func (c *client) send(cmd string, args []any, opts *py.Object, via func(tv strin
 		// It's stopped now, and may have been playing; not one that was ending by itself already,
 		// which hung up without a word
 		if replaced != nil && !replaced.silent && replaced.state != "idle" && replaced.state != "stopped" {
-			return py.NewObject(), nil
+			return jsonv.NewObject(), nil
 		}
 		return nil, nil
 	}

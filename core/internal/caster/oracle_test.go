@@ -13,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // testdata/golden.json records the expected choices for each video. Small tables are stored in full.
@@ -355,7 +355,7 @@ func goAnswers(t *testing.T, cases map[string]any) map[string][]string {
 		if err != nil {
 			t.Fatal(err)
 		}
-		add("videos", sent(c, Job{Info: info, Ext: c.Ext, Transcode: c.Transcode}, []string{"/v/film" + c.Ext}, py.FloatRepr(info.Duration)))
+		add("videos", sent(c, Job{Info: info, Ext: c.Ext, Transcode: c.Transcode}, []string{"/v/film" + c.Ext}, jsonv.FloatRepr(info.Duration)))
 	}
 	for _, c := range cases["links"].([]linkCase) {
 		add("links", linkAnswer(t, c))
@@ -505,7 +505,7 @@ func linkAnswer(t *testing.T, c linkCase) obj {
 			headers := [][]string{}
 			if m.Headers != nil {
 				for _, k := range m.Headers.Keys {
-					headers = append(headers, []string{k, py.Str(m.Headers.Vals[k])})
+					headers = append(headers, []string{k, jsonv.Str(m.Headers.Vals[k])})
 				}
 			}
 			media = append(media, []any{m.URL, headers})

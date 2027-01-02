@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
 )
@@ -20,13 +20,13 @@ import (
 const oldVideo = "/v/previous.mp4"
 const addedVideo = "/v/another.mp4"
 
-func takeoverState(state string) *py.Object {
-	return py.NewObject().Set("state", state).Set("message", "").Set("index", 0).
-		Set("src", oldVideo).Set("queue", []any{py.NewObject().Set("src", oldVideo)})
+func takeoverState(state string) *jsonv.Object {
+	return jsonv.NewObject().Set("state", state).Set("message", "").Set("index", 0).
+		Set("src", oldVideo).Set("queue", []any{jsonv.NewObject().Set("src", oldVideo)})
 }
 
-func takeoverReply(state *py.Object) string {
-	return py.Dumps(py.NewObject().Set("ok", true).Set("state", state), true) + "\n"
+func takeoverReply(state *jsonv.Object) string {
+	return jsonv.Dumps(jsonv.NewObject().Set("ok", true).Set("state", state), true) + "\n"
 }
 
 func (h *home) activeOldService(broadcast bool) *fake {
@@ -37,14 +37,14 @@ func (h *home) activeOldService(broadcast bool) *fake {
 		}
 		st := takeoverState("playing")
 		if broadcast {
-			st.Set("group", []any{py.NewObject().Set("tv", "kitchen")})
+			st.Set("group", []any{jsonv.NewObject().Set("tv", "kitchen")})
 		}
 		return takeoverReply(st)
 	})
 }
 
 func takeoverHello(c *client) string {
-	return py.Dumps(py.NewObject().Set("ok", true).Set("build", c.self.Build).Set("script", c.self.Script).
+	return jsonv.Dumps(jsonv.NewObject().Set("ok", true).Set("build", c.self.Build).Set("script", c.self.Script).
 		Set("instance", "replacement-fixture").Set("state", "idle"), true) + "\n"
 }
 
@@ -55,13 +55,13 @@ func requested(f *fake) []string {
 	var commands []string
 	for len(f.asked) > 0 {
 		data := <-f.asked
-		v, _ := py.LoadText([]byte(data))
-		commands = append(commands, text(py.AsObject(v).Get("cmd")))
+		v, _ := jsonv.LoadText([]byte(data))
+		commands = append(commands, text(jsonv.AsObject(v).Get("cmd")))
 	}
 	return commands
 }
 
-func takeoverError(answer *py.Object, err error) string {
+func takeoverError(answer *jsonv.Object, err error) string {
 	if err != nil {
 		return err.Error()
 	}
@@ -99,7 +99,7 @@ func TestUpgradeAddDoesNotAppendAfterResumeFailure(t *testing.T) {
 				})
 				return exec.Command("true")
 			}
-			answer, err := c.send("add", []any{addedVideo}, py.NewObject().Set("host", "192.0.2.7"), nil)
+			answer, err := c.send("add", []any{addedVideo}, jsonv.NewObject().Set("host", "192.0.2.7"), nil)
 			said := takeoverError(answer, err)
 			if !strings.Contains(said, "nothing was added") {
 				t.Errorf("the failed takeover did not say that nothing was added: %q", said)
@@ -219,7 +219,7 @@ func TestUpgradeAddDoesNotRetryAnUnconfirmedAppend(t *testing.T) {
 			}
 			if isAppend(cmd) {
 				// The peer may have committed the append before losing its reply.
-				return py.Dumps(py.NewObject().Set("state", takeoverState("playing")), true) + "\n"
+				return jsonv.Dumps(jsonv.NewObject().Set("state", takeoverState("playing")), true) + "\n"
 			}
 			return takeoverReply(takeoverState("playing"))
 		})
@@ -264,26 +264,26 @@ func TestUpgradeAddDoesNotWaitForeverForPreparation(t *testing.T) {
 func TestGuardedUpgradeAppend(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		change func(*Service, *pretend, *py.Object)
+		change func(*Service, *pretend, *jsonv.Object)
 		want   bool
 	}{
-		{"unchanged", func(*Service, *pretend, *py.Object) {}, true},
-		{"legacy receiver discovered during preparation", func(_ *Service, p *pretend, _ *py.Object) { p.host, p.via = "192.0.2.8", "chromecast" }, true},
-		{"intervening pause", func(s *Service, _ *pretend, _ *py.Object) { s.do("pause", nil, nil) }, false},
-		{"intervening next", func(s *Service, _ *pretend, _ *py.Object) { s.do("next", nil, nil) }, false},
-		{"preparing", func(_ *Service, p *pretend, _ *py.Object) { p.state = "preparing" }, false},
-		{"stopped", func(_ *Service, p *pretend, _ *py.Object) { p.state = "stopped" }, false},
-		{"failed", func(_ *Service, p *pretend, _ *py.Object) { p.state = "error" }, false},
-		{"natural queue advance", func(_ *Service, p *pretend, _ *py.Object) { p.index = 1 }, false},
-		{"queue changed", func(_ *Service, p *pretend, _ *py.Object) { p.srcs[1] = "/v/unrelated.mp4" }, false},
-		{"different service", func(s *Service, _ *pretend, _ *py.Object) { s.instance = "new-instance" }, false},
-		{"different recovery", func(_ *Service, _ *pretend, o *py.Object) { o.Set("takeover", "new-recovery") }, false},
+		{"unchanged", func(*Service, *pretend, *jsonv.Object) {}, true},
+		{"legacy receiver discovered during preparation", func(_ *Service, p *pretend, _ *jsonv.Object) { p.host, p.via = "192.0.2.8", "chromecast" }, true},
+		{"intervening pause", func(s *Service, _ *pretend, _ *jsonv.Object) { s.do("pause", nil, nil) }, false},
+		{"intervening next", func(s *Service, _ *pretend, _ *jsonv.Object) { s.do("next", nil, nil) }, false},
+		{"preparing", func(_ *Service, p *pretend, _ *jsonv.Object) { p.state = "preparing" }, false},
+		{"stopped", func(_ *Service, p *pretend, _ *jsonv.Object) { p.state = "stopped" }, false},
+		{"failed", func(_ *Service, p *pretend, _ *jsonv.Object) { p.state = "error" }, false},
+		{"natural queue advance", func(_ *Service, p *pretend, _ *jsonv.Object) { p.index = 1 }, false},
+		{"queue changed", func(_ *Service, p *pretend, _ *jsonv.Object) { p.srcs[1] = "/v/unrelated.mp4" }, false},
+		{"different service", func(s *Service, _ *pretend, _ *jsonv.Object) { s.instance = "new-instance" }, false},
+		{"different recovery", func(_ *Service, _ *pretend, o *jsonv.Object) { o.Set("takeover", "new-recovery") }, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := &pretend{state: "idle", index: 0, srcs: []string{oldVideo, "/v/next.mp4"}}
 			s := newService("", 0, &serviceLog{w: io.Discard})
 			s.player = p
-			guard := py.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
+			guard := jsonv.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
 			if err := s.do(resumeForAdd, nil, guard); err != nil {
 				t.Fatal(err)
 			}
@@ -310,7 +310,7 @@ func TestGuardedUpgradeResume(t *testing.T) {
 			p := &pretend{state: "idle", index: 0, srcs: []string{oldVideo}}
 			s := newService("", 0, &serviceLog{w: io.Discard})
 			s.player = p
-			guard := py.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
+			guard := jsonv.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
 			switch which {
 			case "different instance":
 				guard.Set("instance", "old-instance")
@@ -392,7 +392,7 @@ func TestUpgradeAddLeavesAChangedOldReceiverRunning(t *testing.T) {
 			if hellos.Add(1) > 1 {
 				host = "192.0.2.9"
 			}
-			return py.Dumps(py.NewObject().Set("ok", true).Set("build", "old").Set("script", "/nonexistent/cast").Set("state", "playing").Set("host", host).Set("tv", "kitchen").Set("via", "chromecast"), true) + "\n"
+			return jsonv.Dumps(jsonv.NewObject().Set("ok", true).Set("build", "old").Set("script", "/nonexistent/cast").Set("state", "playing").Set("host", host).Set("tv", "kitchen").Set("via", "chromecast"), true) + "\n"
 		}
 		return takeoverReply(takeoverState("playing"))
 	})
@@ -430,8 +430,8 @@ func TestGuardedUpgradeKeepsTheReceiver(t *testing.T) {
 			p := &pretend{state: "idle", index: 0, srcs: []string{oldVideo}}
 			s := newService("", 0, &serviceLog{w: io.Discard})
 			s.player = p
-			guard := py.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
-			resume := py.NewObject().Set("host", "192.0.2.8").Set("tv", "kitchen").Set("via", "chromecast")
+			guard := jsonv.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
+			resume := jsonv.NewObject().Set("host", "192.0.2.8").Set("tv", "kitchen").Set("via", "chromecast")
 			for _, k := range guard.Keys {
 				resume.Set(k, guard.Get(k))
 			}
@@ -458,7 +458,7 @@ const daemonOnlySecret = "takeover-test-private-session-key-6b0b98"
 
 type refusingRecovery struct{ pretend }
 
-func (p *refusingRecovery) Do(cmd string, args []any, opts *py.Object) error {
+func (p *refusingRecovery) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if cmd == "resume" {
 		return refusal("receiver refused key " + daemonOnlySecret)
 	}
@@ -486,8 +486,8 @@ func TestUpgradeReplyHidesServiceSecrets(t *testing.T) {
 	defer b.Close()
 	go s.serve(b)
 	a.SetDeadline(time.Now().Add(5 * time.Second))
-	opts := py.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
-	if _, err := io.WriteString(a, py.Dumps(request(resumeForAdd, nil, opts), true)+"\n"); err != nil {
+	opts := jsonv.NewObject().Set("instance", s.instance).Set("takeover", "one-recovery").Set("queue_key", queueKey(p.Status().State))
+	if _, err := io.WriteString(a, jsonv.Dumps(request(resumeForAdd, nil, opts), true)+"\n"); err != nil {
 		t.Fatal(err)
 	}
 	line, err := bufio.NewReader(a).ReadString('\n')

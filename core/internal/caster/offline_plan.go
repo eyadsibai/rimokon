@@ -16,9 +16,9 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/planning"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // HasPlanFlag recognizes an intended offline request, even when the flag
@@ -174,7 +174,7 @@ func OfflinePlan(ctx context.Context, snapshot config.DispatchSettings, tv *conf
 		unknownMedia(&plan, "links, library items and manifests are resolved only at execution")
 		return plan, 0
 	}
-	local := py.ExpandUser(source)
+	local := textfmt.ExpandUser(source)
 	st, err := os.Stat(local)
 	if errors.Is(err, os.ErrNotExist) {
 		plan.Refuse("local file is missing")

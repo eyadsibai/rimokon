@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
@@ -71,9 +71,9 @@ func TestACastWhosePlayGoesWrong(t *testing.T) {
 				k.now = func() time.Time { return k.clock.Add(time.Since(began) * hurry) }
 				k.server.now, k.nap = k.now, func(d time.Duration) { time.Sleep(d / hurry) }
 				k.pace.look = time.Second / hurry
-				to := py.NewObject().Set("host", sim.Host()).Set("tv", "a")
+				to := jsonv.NewObject().Set("host", sim.Host()).Set("tv", "a")
 				if group {
-					to = py.NewObject().Set("group", []any{py.NewObject().Set("name", "a").Set("kind", "lg").Set("host", sim.Host()).Set("via", "dlna")})
+					to = jsonv.NewObject().Set("group", []any{jsonv.NewObject().Set("name", "a").Set("kind", "lg").Set("host", sim.Host()).Set("via", "dlna")})
 				}
 				k.do("play", to, k.film("a.mp4"))
 				state, message := "", ""
@@ -87,7 +87,7 @@ func TestACastWhosePlayGoesWrong(t *testing.T) {
 					k.Poll()
 					st := k.Status().State
 					if rows := listed(st.Get("group")); group && len(rows) == 1 {
-						st = py.AsObject(rows[0])
+						st = jsonv.AsObject(rows[0])
 					}
 					state, message = text(st.Get("state")), text(st.Get("message"))
 				}
@@ -192,9 +192,11 @@ func TestWhatACastDeviceAnswersIsLogged(t *testing.T) {
 // says is a Cast device that answers everything so.
 type says struct{ err error }
 
-func (s says) Do(time.Duration, *py.Object) (*py.Object, error) { return py.NewObject(), s.err }
-func (says) Gone() bool                                         { return false }
-func (says) Close()                                             {}
+func (s says) Do(time.Duration, *jsonv.Object) (*jsonv.Object, error) {
+	return jsonv.NewObject(), s.err
+}
+func (says) Gone() bool { return false }
+func (says) Close()     {}
 
 // A TV that has been sent some of a file gets through the firewall: one that only asked about it, or
 // another TV, says nothing of that (#770).

@@ -14,10 +14,11 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // queuePlayer plays a queue of videos on one TV at a time.
@@ -167,7 +168,7 @@ func (p *queuePlayer) Status() status {
 	}
 	queue := []any{}
 	for _, i := range p.items {
-		queue = append(queue, i.tell(py.NewObject().Set("title", i.Title).Set("src", i.Src).Set("kind", i.Kind).Set("duration", i.Duration)))
+		queue = append(queue, i.tell(jsonv.NewObject().Set("title", i.Title).Set("src", i.Src).Set("kind", i.Kind).Set("duration", i.Duration)))
 	}
 	position := p.pos.at
 	if p.state == "playing" && (!p.pos.stand.IsZero() || !p.pos.midRun.IsZero() || !p.pos.goesOn.IsZero()) {
@@ -181,7 +182,7 @@ func (p *queuePlayer) Status() status {
 	if p.state == "playing" && message == "" && p.attempt != nil {
 		message = p.attempt.sent.onlySilence()
 	}
-	st := status{attempt: p.attempt, Host: p.tv.host, TV: p.tv.name, Via: p.tv.via, waits: p.asked.waits && !p.saves.behind, State: py.NewObject().
+	st := status{attempt: p.attempt, Host: p.tv.host, TV: p.tv.name, Via: p.tv.via, waits: p.asked.waits && !p.saves.behind, State: jsonv.NewObject().
 		Set("state", p.state).Set("message", message).Set("waiting", p.asked.waits).Set("index", p.index).
 		Set("title", cur.Title).Set("src", cur.Src).Set("kind", cur.Kind).
 		Set("position", int(position)).Set("duration", int(p.on.length)).
@@ -214,7 +215,7 @@ func (p *queuePlayer) Status() status {
 		if p.attempt != nil && p.attempt.sent != nil {
 			loaded = p.attempt.sent.delay
 		}
-		st.State.Set("subtitle_offset_ms", py.Number(strconv.FormatInt(int64(cur.delay), 10))).Set("subtitle_offset_pending", cur.delay != loaded)
+		st.State.Set("subtitle_offset_ms", jsonv.Number(strconv.FormatInt(int64(cur.delay), 10))).Set("subtitle_offset_pending", cur.delay != loaded)
 	}
 	if p.state == "playing" && !p.pos.runsFrom.IsZero() && !jumps {
 		st.at, st.runs, st.length, st.upTo, st.pace = p.pos.at, p.pos.runsFrom, p.on.length, p.runsUpTo(), p.runsAt()
@@ -287,15 +288,15 @@ func argument(args []any, n int) (string, error) {
 	if s, ok := args[n].(string); ok {
 		return s, nil
 	}
-	return py.Str(args[n]), nil
+	return jsonv.Str(args[n]), nil
 }
 
-func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
+func (p *queuePlayer) Do(cmd string, args []any, opts *jsonv.Object) error {
 	if p.unconfirmed != nil && cmd != "stop" {
 		return refusal("check both TVs; use rimokon cast stop before resuming")
 	}
 	if opts == nil {
-		opts = py.NewObject()
+		opts = jsonv.NewObject()
 	}
 	if cmd == "stop" { // whatever plays, the queue or something in its place
 		defer p.putsBack(true)
@@ -316,7 +317,7 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	// What starts something playing goes to the TV its command means. Stepping through a queue
 	// that's already going (next from the bar or the media keys, which mean the current TV)
 	// stays on the queue's own
-	var to *py.Object
+	var to *jsonv.Object
 	if cmd == "play" || cmd == "add" || resting(p.state) || p.tvGone() {
 		to = opts
 	}
@@ -404,7 +405,7 @@ func (p *queuePlayer) Do(cmd string, args []any, opts *py.Object) error {
 	case "remove", "move", "clear", "stop":
 		return p.editQueue(cmd, args)
 	default:
-		return refusal("unknown command " + py.Repr(cmd))
+		return refusal("unknown command " + textfmt.Repr(cmd))
 	}
 	return nil
 }

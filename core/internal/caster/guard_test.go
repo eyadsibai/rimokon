@@ -29,7 +29,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
@@ -1900,7 +1900,7 @@ func TestAddressesThatAVPNMakesUp(t *testing.T) {
 }
 
 // wallOfLinks has TVs that are off, and a server on the web and one here.
-func wallOfLinks(t *testing.T, tvs ...string) (w *wall, to *py.Object, out, inner *host) {
+func wallOfLinks(t *testing.T, tvs ...string) (w *wall, to *jsonv.Object, out, inner *host) {
 	web := onTheWeb(t)
 	inner = hosting(t, "127.0.0.1", "0", map[string]string{"/v.mp4": "film"})
 	out = hosting(t, web, "0", map[string]string{"/v.mp4": "film", "/to": "-> " + inner.url + "/v.mp4", "/v.mpd": mpd})

@@ -13,9 +13,9 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/term"
 )
 
@@ -102,7 +102,7 @@ func speakersFor(o speakerOptions, onTVs bool) (*speakers, error) {
 }
 
 // agrees takes a yes out of the words of a command that starts a queue again: one on speakers may have to change them.
-func agrees(cmd string, args []string, opts *py.Object) ([]string, error) {
+func agrees(cmd string, args []string, opts *jsonv.Object) ([]string, error) {
 	if !slices.Contains(startsAgain, cmd) {
 		return args, nil
 	}
@@ -138,16 +138,16 @@ func (c *command) speakers(args []string) error {
 	if err != nil {
 		return err
 	}
-	answer, err := c.client.send("speakers", nil, py.NewObject().Set("speakers", to.object()), nil)
+	answer, err := c.client.send("speakers", nil, jsonv.NewObject().Set("speakers", to.object()), nil)
 	if err != nil {
 		return err
 	}
 	if e := text(answer.Get("error")); e != "" {
 		return errors.New(e)
 	}
-	preview := py.AsObject(answer.Get("preview"))
+	preview := jsonv.AsObject(answer.Get("preview"))
 	if len(words) < len(args) {
-		fmt.Fprintln(c.stdout, py.Dumps(preview, true))
+		fmt.Fprintln(c.stdout, jsonv.Dumps(preview, true))
 		return nil
 	}
 	lines := listed(preview.Get("lines"))
@@ -165,7 +165,7 @@ const volumeUsage = "usage: rimokon cast vol [0-100|up|down] [--json]"
 // volume says how loud the speakers of a cast are, each of them, or makes it that.
 func (c *command) volume(args []string) error {
 	words := slices.DeleteFunc(slices.Clone(args), func(a string) bool { return a == "--json" })
-	opts := py.NewObject()
+	opts := jsonv.NewObject()
 	if len(words) > 0 {
 		n, err := strconv.Atoi(words[0])
 		switch {
@@ -193,7 +193,7 @@ func (c *command) volume(args []string) error {
 	}
 	levels := listed(answer.Get("speakers"))
 	if len(words) < len(args) {
-		fmt.Fprintln(c.stdout, py.Dumps(levels, true))
+		fmt.Fprintln(c.stdout, jsonv.Dumps(levels, true))
 		return nil
 	}
 	if len(words) > 0 { // as rimokon vol
@@ -201,11 +201,11 @@ func (c *command) volume(args []string) error {
 	}
 	width := 0
 	for _, l := range levels {
-		width = max(width, utf8.RuneCountInString(text(py.AsObject(l).Get("name"))))
+		width = max(width, utf8.RuneCountInString(text(jsonv.AsObject(l).Get("name"))))
 	}
 	for _, l := range levels {
-		name := text(py.AsObject(l).Get("name"))
-		fmt.Fprintf(c.stdout, "%s%s  %d\n", name, strings.Repeat(" ", width-utf8.RuneCountInString(name)), int(number(py.AsObject(l).Get("volume"))))
+		name := text(jsonv.AsObject(l).Get("name"))
+		fmt.Fprintf(c.stdout, "%s%s  %d\n", name, strings.Repeat(" ", width-utf8.RuneCountInString(name)), int(number(jsonv.AsObject(l).Get("volume"))))
 	}
 	return nil
 }
@@ -217,15 +217,15 @@ func (u unanswered) Error() string { return string(u) }
 
 // asks has whoever is at the terminal say yes to what a command would change in the speakers, and gives it again with
 // that. A program gets the question as JSON, if it wants that, and asks by itself.
-func (c *command) asks(cmd string, args []any, opts, answer *py.Object, asJSON bool) (*py.Object, error) {
+func (c *command) asks(cmd string, args []any, opts, answer *jsonv.Object, asJSON bool) (*jsonv.Object, error) {
 	var in *bufio.Reader
 	for range 3 {
-		preview := py.AsObject(answer.Get("asks"))
+		preview := jsonv.AsObject(answer.Get("asks"))
 		if preview == nil {
 			return answer, nil
 		}
 		if asJSON {
-			fmt.Fprintln(c.stdout, py.Dumps(preview, true))
+			fmt.Fprintln(c.stdout, jsonv.Dumps(preview, true))
 			return nil, unanswered(text(answer.Get("error")))
 		}
 		if in == nil {
@@ -284,13 +284,13 @@ func isTerminal(of any) bool {
 const returnWait = 20 * time.Second
 
 // returned waits until the speakers' groups are back after a stop, and says what isn't.
-func (c *command) returned(st *py.Object) *py.Object {
+func (c *command) returned(st *jsonv.Object) *jsonv.Object {
 	for end := time.Now().Add(returnWait); st.Get("regrouping") == true && time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
 		answer, err := c.client.send("status", nil, nil, nil)
 		if err != nil || answer == nil {
 			break
 		}
-		st = py.AsObject(answer.Get("state"))
+		st = jsonv.AsObject(answer.Get("state"))
 	}
 	return st
 }

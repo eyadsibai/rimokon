@@ -18,8 +18,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/webserve"
 )
 
@@ -72,7 +72,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
-		webserve.Error(w, r, 501, "Unsupported method ("+py.Repr(r.Method)+")")
+		webserve.Error(w, r, 501, "Unsupported method ("+textfmt.Repr(r.Method)+")")
 		return
 	}
 	if !s.admits(from) { // let go of since it connected
@@ -120,7 +120,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case v != nil && parts[0] == "stream" && v.Convert != nil && !v.Convert.isFile():
 		at, ok := 0.0, true
 		if q, _ := url.ParseQuery(query); q.Get("t") != "" {
-			at, ok = py.ParseFloat(q.Get("t"))
+			at, ok = textfmt.ParseFloat(q.Get("t"))
 		}
 		if !ok || at < 0 || math.IsInf(at, 0) {
 			webserve.Error(w, r, 404, "")

@@ -12,9 +12,10 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/rooms"
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // A cast to speakers (#139) is a queue that plays, as sound only, in all the rooms that were named, in place of one TV.
@@ -61,24 +62,24 @@ func (s *speakers) key() string {
 }
 
 // object is how a command and the queue's file have them.
-func (s *speakers) object() *py.Object {
+func (s *speakers) object() *jsonv.Object {
 	named := []any{}
 	for _, one := range s.named {
 		if one.name != "" {
-			named = append(named, py.NewObject().Set("name", one.name))
+			named = append(named, jsonv.NewObject().Set("name", one.name))
 		} else {
-			named = append(named, py.NewObject().Set("kind", one.kind).Set("host", one.host))
+			named = append(named, jsonv.NewObject().Set("kind", one.kind).Set("host", one.host))
 		}
 	}
-	return py.NewObject().Set("named", named).Set("all", s.all)
+	return jsonv.NewObject().Set("named", named).Set("all", s.all)
 }
 
 // speakersOf reads that: nil for none.
 func speakersOf(v any) *speakers {
-	o := py.AsObject(v)
+	o := jsonv.AsObject(v)
 	s := &speakers{all: o.Get("all") == true}
 	for _, x := range listed(o.Get("named")) {
-		x := py.AsObject(x)
+		x := jsonv.AsObject(x)
 		if one := (speaker{text(x.Get("name")), text(x.Get("kind")), text(x.Get("host"))}); one.name != "" || one.host != "" {
 			s.named = append(s.named, one)
 		}
@@ -118,7 +119,7 @@ func chosen(names *string) (*speakers, error) {
 		return s, nil
 	}
 	for _, word := range strings.Split(*names, ",") {
-		if word = py.Strip(word); word == "" {
+		if word = textfmt.Strip(word); word == "" {
 			continue
 		}
 		line, err := config.ResolveSpeaker(word, nil, settings, false)
@@ -213,7 +214,7 @@ var startsAgain = []string{"resume", "toggle", "next", "prev", "jump", "restart"
 
 // asksFirst is the answer to a command that would change something in the speakers that nobody has said yes to, or that
 // can't work with them. Nothing has been stopped or changed by then. nil has the command done.
-func (s *Service) asksFirst(cmd string, opts *py.Object) *py.Object {
+func (s *Service) asksFirst(cmd string, opts *jsonv.Object) *jsonv.Object {
 	st := s.last.Load()
 	to := speakersOf(opts.Get("speakers"))
 	rests := !active(st.doing()) || st.waits
@@ -232,11 +233,11 @@ func (s *Service) asksFirst(cmd string, opts *py.Object) *py.Object {
 	preview, err := s.previews(to)
 	switch {
 	case err != nil:
-		return py.NewObject().Set("error", err.Error())
+		return jsonv.NewObject().Set("error", err.Error())
 	case preview.Allowed(to.yes):
 		return nil
 	}
-	return py.NewObject().Set("error", (&rooms.Asks{Preview: preview}).Error()).Set("asks", asObject(preview))
+	return jsonv.NewObject().Set("error", (&rooms.Asks{Preview: preview}).Error()).Set("asks", asObject(preview))
 }
 
 // previews asks the speakers, while the player goes on with what it does.
@@ -251,21 +252,21 @@ func (s *Service) previews(to *speakers) (*rooms.Preview, error) {
 }
 
 // preview is the answer to rimokon cast speakers.
-func (s *Service) preview(opts *py.Object) *py.Object {
+func (s *Service) preview(opts *jsonv.Object) *jsonv.Object {
 	to := speakersOf(opts.Get("speakers"))
 	if to == nil {
-		return py.NewObject().Set("error", "something is missing from that command; see: rimokon cast --help")
+		return jsonv.NewObject().Set("error", "something is missing from that command; see: rimokon cast --help")
 	}
 	preview, err := s.previews(to)
 	if err != nil {
-		return py.NewObject().Set("error", err.Error())
+		return jsonv.NewObject().Set("error", err.Error())
 	}
-	return py.NewObject().Set("ok", true).Set("preview", asObject(preview))
+	return jsonv.NewObject().Set("ok", true).Set("preview", asObject(preview))
 }
 
 // asObject is a preview with its sentences, for whoever asks somebody about it.
-func asObject(p *rooms.Preview) *py.Object {
-	return py.AsObject(asAnswer(p)).Set("lines", anys(p.Lines()))
+func asObject(p *rooms.Preview) *jsonv.Object {
+	return jsonv.AsObject(asAnswer(p)).Set("lines", anys(p.Lines()))
 }
 
 // asAnswer is a struct as an answer has it. None of these has anything in it that couldn't be written.
@@ -274,22 +275,22 @@ func asAnswer(v any) any {
 	if err != nil {
 		return nil
 	}
-	answer, _ := py.LoadText(data)
+	answer, _ := jsonv.LoadText(data)
 	return answer
 }
 
 // volume is the answer to rimokon cast vol: how loud each of the cast's speakers is, once all have changed it as they're asked.
-func (s *Service) volume(opts *py.Object) *py.Object {
+func (s *Service) volume(opts *jsonv.Object) *jsonv.Object {
 	st := s.last.Load()
 	switch {
 	case !active(st.doing()) || st.waits:
-		return py.NewObject().Set("error", "nothing is playing")
+		return jsonv.NewObject().Set("error", "nothing is playing")
 	case st.Via == byBluetooth:
-		return py.NewObject().Set("error", "the sound goes over Bluetooth now: this computer's volume keys turn it up and down")
+		return jsonv.NewObject().Set("error", "the sound goes over Bluetooth now: this computer's volume keys turn it up and down")
 	case st.speakers == nil:
-		return py.NewObject().Set("error", "this cast isn't on speakers; for a TV's volume, run: rimokon -t NAME vol")
+		return jsonv.NewObject().Set("error", "this cast isn't on speakers; for a TV's volume, run: rimokon -t NAME vol")
 	case st.rooms == nil:
-		return py.NewObject().Set("error", "the speakers don't play together yet; try again")
+		return jsonv.NewObject().Set("error", "the speakers don't play together yet; try again")
 	}
 	var change *device.VolumeChange
 	if opts.Has("to") || opts.Has("step") {
@@ -299,7 +300,7 @@ func (s *Service) volume(opts *py.Object) *py.Object {
 	defer cancel()
 	levels, err := st.rooms.Volumes(ctx, change)
 	if err != nil {
-		return py.NewObject().Set("error", err.Error())
+		return jsonv.NewObject().Set("error", err.Error())
 	}
-	return py.NewObject().Set("ok", true).Set("speakers", asAnswer(levels))
+	return jsonv.NewObject().Set("ok", true).Set("speakers", asAnswer(levels))
 }
