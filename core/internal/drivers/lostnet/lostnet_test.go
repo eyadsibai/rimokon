@@ -87,33 +87,39 @@ type aTV struct {
 	did  func() string // the keys and the volume
 }
 
-// turns are for the kinds whose simulators have ports of their own: on a Mac there's one address for all.
-var turns = map[string]*sync.Mutex{"lg": {}, "samsung": {}, "roku": {}}
+// oneAddress: every simulated TV is on 127.0.0.1, as on a Mac. With RIMOKON_TEST_ONE_LOOPBACK=1 on Linux too.
+var oneAddress = runtime.GOOS != "linux" || os.Getenv("RIMOKON_TEST_ONE_LOOPBACK") == "1"
+
+// turn is for an LG and a Samsung there: their ports are fixed, and both hear searches on UDP 1900.
+var turn sync.Mutex
 
 func newTV(t *testing.T, kind string) aTV {
 	t.Helper()
-	g := simkit.NewGate()
-	if turn := turns[kind]; turn != nil && runtime.GOOS != "linux" {
-		turn.Lock()
-		t.Cleanup(turn.Unlock)
-		t.Cleanup(func() { g.Hear() }) // the next one's listeners have the same ports
+	g, host := simkit.NewGate(), ""
+	if oneAddress {
+		host = "127.0.0.1"
+		if kind == "lg" || kind == "samsung" {
+			turn.Lock()
+			t.Cleanup(turn.Unlock)
+			t.Cleanup(func() { g.Hear() }) // the next one's listeners have the same ports
+		}
 	}
 	switch kind {
 	case "lg":
-		s, err := lg.Start(lg.Options{Gate: g})
+		s, err := lg.Start(lg.Options{Gate: g, Host: host})
 		must(t, err)
 		t.Cleanup(func() { s.Close() })
 		must(t, s.Set(map[string]any{"keyboard": true}))
 		return aTV{device.Config{Kind: kind, Host: s.Host()}, g, func() []string { return s.State().Keys }, func() string { return s.State().Text },
 			func() string { return fmt.Sprint(s.State().Keys, s.State().Media, s.State().Volume) }}
 	case "samsung":
-		s, err := samsung.Start(samsung.Options{Gate: g})
+		s, err := samsung.Start(samsung.Options{Gate: g, Host: host})
 		must(t, err)
 		t.Cleanup(func() { s.Close() })
 		return aTV{device.Config{Kind: kind, Host: s.Host()}, g, func() []string { return s.State().Keys }, nil,
 			func() string { return fmt.Sprint(s.State().Keys, s.State().Volume) }}
 	case "roku":
-		s, err := roku.Start(roku.Options{Gate: g})
+		s, err := roku.Start(roku.Options{Gate: g, Host: host, Port: roku.FreePort, SSDPPort: roku.FreePort})
 		must(t, err)
 		t.Cleanup(func() { s.Close() })
 		port := strconv.Itoa(s.Port())
