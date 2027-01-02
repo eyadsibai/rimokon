@@ -29,7 +29,7 @@ var oldNameWords = []struct{ file, words, why string }{
 	{".config/omarchy/plugins/eyad.rimokon/manifest.json", `^\s*"beam",$`, "people search for it by the old name"},
 	{"site/index.html", `used to be called Beam\.`, "says what happened to the name"},
 
-	// What TVs and servers know this computer by: with another name they might ask again
+	// What TVs know this computer by: with another name they might ask again
 	{"core/internal/drivers/androidtv/driver.go", `^Beam$`, "the name in an Android TV's pairing"},
 	{"core/internal/drivers/samsung/remote.go", `^Beam$`, "the name in a Samsung TV's list of devices"},
 	{"core/internal/drivers/samsung/pair.go", `remove Beam from the TV's Settings`, "the name in a Samsung TV's list of devices"},
