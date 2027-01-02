@@ -321,8 +321,12 @@ func ShowMessage(ctx context.Context, t MessageTarget, over bool, duration time.
 		}
 		if stop := r.stop(cleanup); stop != nil {
 			resume = false
-			if !errors.Is(stop, errScreenSuperseded) && !errors.Is(stop, errScreenFinished) {
-				fails(errors.New("couldn't stop the message on the TV"))
+			switch {
+			case errors.Is(stop, errScreenSuperseded), errors.Is(stop, errScreenFinished):
+			case errors.Is(stop, errScreenUncertain):
+				fails(hold.unsure())
+			default:
+				fails(hold.stays("couldn't stop the message on the TV", "End it with the TV's remote"))
 			}
 			return
 		}

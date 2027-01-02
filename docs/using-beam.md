@@ -1059,7 +1059,8 @@ Check before sending it again.
 If the TV stops answering while the message is on it, Rimokon can't know
 whether it's still there. It takes up to 20 seconds to be sure of that. Then
 the command says so and exits with code 1, and so does `message --clear`.
-End the message with the TV's remote then.
+End the message with the TV's remote then, and also if the command says that
+it couldn't stop the message.
 
 If another device answers at a saved LG address, Rimokon stops before
 sending the pairing key or the picture. Check the TV's address and run
