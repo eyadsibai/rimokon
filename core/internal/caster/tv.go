@@ -844,57 +844,8 @@ func (f *finder) find(ctx context.Context, was tv, note func(string)) (*tv, erro
 					return nil, errAwayOff // no use in waiting for it
 				}
 			}
-			// An LG's SSAP can answer tens of seconds before its DLNA renderer.
-			// Wait for the renderer within a single deadline after the wake.
-			ready := ctx
-			if lg {
-				wait := f.wakeWait
-				if wait == 0 {
-					wait = time.Minute
-				}
-				var cancel context.CancelFunc
-				ready, cancel = context.WithTimeout(ctx, wait)
-				defer cancel()
-			}
-			if !on {
-				f.beam(ready, t.name, "", 60*time.Second, "wait-tv", "45")
-				if !t.cast() && !pause(ready, f.settle) || ready.Err() != nil {
-					if ctx.Err() != nil {
-						return nil, ctx.Err()
-					}
-					return nil, err
-				}
-			}
-			ready, _ = dlna.Insist(ready)
-			last := err
-			for {
-				gap := time.Second
-				began := time.Now()
-				err = open(ready)
-				if on { // a search asks each second, and so goes on asking
-					gap -= time.Since(began)
-				}
-				if err == nil {
-					break
-				}
-				if ctx.Err() != nil {
-					return nil, ctx.Err()
-				}
-				// At the deadline, what was cut short by it says less than the timeout before;
-				// an answer of another kind says more (#625)
-				if lg && ready.Err() != nil && timedOut(err) {
-					return nil, last
-				}
-				if !lg || !errors.Is(err, dlna.ErrDiscoveryTimeout) {
-					return nil, err
-				}
-				last = err
-				if !pause(ready, gap) {
-					if ctx.Err() != nil {
-						return nil, ctx.Err()
-					}
-					return nil, last
-				}
+			if err := f.waitForPlayer(ctx, &t, lg, on, err, open); err != nil {
+				return nil, err
 			}
 		}
 	}
@@ -924,4 +875,60 @@ func pause(ctx context.Context, d time.Duration) bool {
 	case <-ctx.Done():
 		return false
 	}
+}
+
+func (f *finder) waitForPlayer(ctx context.Context, t *tv, lg, on bool, err error, open func(context.Context) error) error {
+	// An LG's SSAP can answer tens of seconds before its DLNA renderer.
+	// Wait for the renderer within a single deadline after the wake.
+	ready := ctx
+	if lg {
+		wait := f.wakeWait
+		if wait == 0 {
+			wait = time.Minute
+		}
+		var cancel context.CancelFunc
+		ready, cancel = context.WithTimeout(ctx, wait)
+		defer cancel()
+	}
+	if !on {
+		f.beam(ready, t.name, "", 60*time.Second, "wait-tv", "45")
+		if !t.cast() && !pause(ready, f.settle) || ready.Err() != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return err
+		}
+	}
+	ready, _ = dlna.Insist(ready)
+	last := err
+	for {
+		gap := time.Second
+		began := time.Now()
+		err = open(ready)
+		if on { // a search asks each second, and so goes on asking
+			gap -= time.Since(began)
+		}
+		if err == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		// At the deadline, what was cut short by it says less than the timeout before;
+		// an answer of another kind says more (#625)
+		if lg && ready.Err() != nil && timedOut(err) {
+			return last
+		}
+		if !lg || !errors.Is(err, dlna.ErrDiscoveryTimeout) {
+			return err
+		}
+		last = err
+		if !pause(ready, gap) {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return last
+		}
+	}
+	return nil
 }

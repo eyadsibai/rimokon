@@ -364,24 +364,10 @@ func (r *relay) fetch(ctx context.Context, method, address string, own bool, byt
 			name, ok := netdial.ASCII(u.Hostname())
 			mine := own && (looksAtHome(u.Hostname()) || r.page.usersOwn() || u.Scheme == "https")
 			if port, _ := strconv.Atoi(portOf(u)); ok && !mine {
-				ans, err := leadsHome(ctx, name, port)
+				pin, err = r.proxyAddress(ctx, u, name, port)
 				if err != nil {
-					if ctx.Err() != nil { // the cast's own end, not the DNS's (#419)
-						return nil, ctx.Err()
-					}
-					// No answer at all: as for no such name, the proxy alone may know it (#434)
-					if !proxyLooksUp() {
-						return nil, r.refuse(errProxyDNS(u.Hostname()))
-					}
-					ans = lookedUp{}
+					return nil, err
 				}
-				if ans.home.IsValid() {
-					return nil, r.refuse(r.page.whyKept(u, ans.home))
-				}
-				if !ans.pin.IsValid() && !proxyLooksUp() {
-					return nil, r.refuse(errProxyOnly(u.Hostname(), ans.madeUp))
-				}
-				pin = ans.pin
 			}
 			if ok && name != u.Hostname() { // sent as it was judged
 				req.URL.Host = strings.Replace(req.URL.Host, u.Hostname(), name, 1)
@@ -444,6 +430,27 @@ func (r *relay) fetch(ctx context.Context, method, address string, own bool, byt
 		}
 	}
 	return nil, errBadUpstream // round and round
+}
+
+func (r *relay) proxyAddress(ctx context.Context, u *url.URL, name string, port int) (netip.AddrPort, error) {
+	ans, err := leadsHome(ctx, name, port)
+	if err != nil {
+		if ctx.Err() != nil { // the cast's own end, not the DNS's (#419)
+			return netip.AddrPort{}, ctx.Err()
+		}
+		// No answer at all: as for no such name, the proxy alone may know it (#434)
+		if !proxyLooksUp() {
+			return netip.AddrPort{}, r.refuse(errProxyDNS(u.Hostname()))
+		}
+		ans = lookedUp{}
+	}
+	if ans.home.IsValid() {
+		return netip.AddrPort{}, r.refuse(r.page.whyKept(u, ans.home))
+	}
+	if !ans.pin.IsValid() && !proxyLooksUp() {
+		return netip.AddrPort{}, r.refuse(errProxyOnly(u.Hostname(), ans.madeUp))
+	}
+	return ans.pin, nil
 }
 
 // look asks for the start of the media as ffmpeg will, to tell why it won't be fetched before a TV
@@ -515,17 +522,7 @@ func (r *relay) serve(w http.ResponseWriter, req *http.Request, name string, hel
 		if resp, err = r.fetch(req.Context(), req.Method, address, own, want, held); err != nil {
 			return err
 		}
-		from, body, is = resp.Request.URL.String(), resp.Body, aFile
-		if req.Method != http.MethodHead {
-			is, body = sniff(resp.Body)
-		}
-		if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "dash+xml") {
-			is = aManifest
-		} else if isPlaylist(resp.Header.Get("Content-Type"), from) {
-			is = max(is, aPlaylist)
-		} else if is == aPlaylist && resp.StatusCode == http.StatusPartialContent && want != "" && !strings.HasPrefix(want, "bytes=0-") {
-			is = aFile // a piece of something, from further in: not a whole one that ignored the Range
-		}
+		from, body, is = resp.content(req.Method, want)
 		return nil
 	}
 	err := ask(want)
@@ -588,6 +585,21 @@ func (r *relay) serve(w http.ResponseWriter, req *http.Request, name string, hel
 	h["Content-Length"] = []string{strconv.Itoa(len(data))}
 	w.WriteHeader(http.StatusOK)
 	w.Write(data)
+}
+
+func (resp *fetched) content(method, want string) (string, io.Reader, kind) {
+	from, body, is := resp.Request.URL.String(), io.Reader(resp.Body), aFile
+	if method != http.MethodHead {
+		is, body = sniff(resp.Body)
+	}
+	if strings.Contains(strings.ToLower(resp.Header.Get("Content-Type")), "dash+xml") {
+		is = aManifest
+	} else if isPlaylist(resp.Header.Get("Content-Type"), from) {
+		is = max(is, aPlaylist)
+	} else if is == aPlaylist && resp.StatusCode == http.StatusPartialContent && want != "" && !strings.HasPrefix(want, "bytes=0-") {
+		is = aFile // a piece of something, from further in: not a whole one that ignored the Range
+	}
+	return from, body, is
 }
 
 // rewrite is an HLS playlist with each address in it (a line, or a tag's URI=) made absolute and

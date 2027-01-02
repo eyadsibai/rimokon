@@ -240,64 +240,8 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		selection = "discovery"
 	}
 	target := planning.TVTarget(snapshot, tv, selection, kind)
-	if o == opPictureMode || o == opSoundMode {
-		target.Capability = "unsupported"
-		plan.Targets = append(plan.Targets, target)
-		plan.Refuse(tvModeMessage(o, kind))
-		return plan, exitcode.Mistake
-	}
-	if spare(o, rest) != "" {
-		plan.Refuse("this command doesn't take those words")
-		return plan, exitcode.Mistake
-	}
-	if o == opDevmode && !device.About(kind).DevMode {
-		target.Capability = "unsupported"
-		plan.Targets = append(plan.Targets, target)
-		plan.Refuse("Developer Mode is for LG webOS TVs")
-		return plan, exitcode.Mistake
-	}
-	if asksTV(o) {
-		// First where the kind works, as dispatch does. (Another kind than LG's is refused a notice before.)
-		if err := supportedHere(kind); err != nil && !l.notifying {
-			target.Capability = "unsupported"
-			plan.Targets = append(plan.Targets, target)
-			plan.Refuse(err.Error())
-			return plan, 1
-		}
-		if cant(kind, o, rest) != "" {
-			target.Capability = "unsupported"
-			plan.Targets = append(plan.Targets, target)
-			plan.Refuse("the selected TV kind does not support this command")
-			return plan, 2
-		}
-	}
-	if o == opTVUnknown {
-		plan.Targets = append(plan.Targets, target)
-		plan.Refuse("unknown command; see: " + tvCommand + " --help")
-		return plan, 2
-	}
-	switch o {
-	case opVol, opMute, opUnmute, opOn, opOff, opStatus, opStatusJSON, opTVStatus:
-		target.Capability = "supported"
-		if about := device.About(kind); len(about.SharedKeys) > 0 { // whichever TV it is
-			if is, _ := device.Paired(kind, ""); is {
-				plan.Incomplete("the " + about.Name + "'s pairing must be verified at execution")
-			}
-		}
-	default:
-		if _, wake := wakeOption(l.rest); wake && o == opNotify {
-			plan.Notes = append(plan.Notes, wakeNote)
-		}
-		plan.Incomplete("command capability depends on the selected TV and its runtime state")
-	}
-	if !needsNoPairing(o) {
-		// the key of the TV that was picked, wherever a variable has it (an unnamed one is yet to be found)
-		noPairingKey(&plan, kind, cmp.Or(target.SelectedName, target.Name))
-	}
-	if target.AddressSource == "unconfigured" {
-		plan.Incomplete("the TV address has to be found at execution")
-	} else if target.AddressSource == "configured" && target.Name == "" {
-		plan.Incomplete("the configured TV name cannot be determined")
+	if code := explainCapability(&plan, &target, kind, l, o, rest); code != 0 {
+		return plan, code
 	}
 	plan.Targets = append(plan.Targets, target)
 	if (o == opStatus || o == opStatusJSON) && hasSpeaker {
@@ -315,6 +259,69 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		plan.Targets = append(plan.Targets, speaker)
 	}
 	return plan, 0
+}
+
+func explainCapability(plan *planning.Plan, target *planning.Target, kind string, l line, o op, rest []string) int {
+	if o == opPictureMode || o == opSoundMode {
+		target.Capability = "unsupported"
+		plan.Targets = append(plan.Targets, *target)
+		plan.Refuse(tvModeMessage(o, kind))
+		return exitcode.Mistake
+	}
+	if spare(o, rest) != "" {
+		plan.Refuse("this command doesn't take those words")
+		return exitcode.Mistake
+	}
+	if o == opDevmode && !device.About(kind).DevMode {
+		target.Capability = "unsupported"
+		plan.Targets = append(plan.Targets, *target)
+		plan.Refuse("Developer Mode is for LG webOS TVs")
+		return exitcode.Mistake
+	}
+	if asksTV(o) {
+		// First where the kind works, as dispatch does. (Another kind than LG's is refused a notice before.)
+		if err := supportedHere(kind); err != nil && !l.notifying {
+			target.Capability = "unsupported"
+			plan.Targets = append(plan.Targets, *target)
+			plan.Refuse(err.Error())
+			return 1
+		}
+		if cant(kind, o, rest) != "" {
+			target.Capability = "unsupported"
+			plan.Targets = append(plan.Targets, *target)
+			plan.Refuse("the selected TV kind does not support this command")
+			return 2
+		}
+	}
+	if o == opTVUnknown {
+		plan.Targets = append(plan.Targets, *target)
+		plan.Refuse("unknown command; see: " + tvCommand + " --help")
+		return 2
+	}
+	switch o {
+	case opVol, opMute, opUnmute, opOn, opOff, opStatus, opStatusJSON, opTVStatus:
+		target.Capability = "supported"
+		if about := device.About(kind); len(about.SharedKeys) > 0 { // whichever TV it is
+			if is, _ := device.Paired(kind, ""); is {
+				plan.Incomplete("the " + about.Name + "'s pairing must be verified at execution")
+			}
+		}
+	default:
+		if _, wake := wakeOption(l.rest); wake && o == opNotify {
+			plan.Notes = append(plan.Notes, wakeNote)
+		}
+		plan.Incomplete("command capability depends on the selected TV and its runtime state")
+	}
+	if !needsNoPairing(o) {
+		// the key of the TV that was picked, wherever a variable has it (an unnamed one is yet to be found)
+		noPairingKey(plan, kind, cmp.Or(target.SelectedName, target.Name))
+	}
+	if target.AddressSource == "unconfigured" {
+		plan.Incomplete("the TV address has to be found at execution")
+	} else if target.AddressSource == "configured" && target.Name == "" {
+		plan.Incomplete("the configured TV name cannot be determined")
+	}
+	return 0
 }
 
 // needsNoPairing says that o is about pairing itself, or works without the TV's key.
