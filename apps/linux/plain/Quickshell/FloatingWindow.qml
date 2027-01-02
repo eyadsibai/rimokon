@@ -31,15 +31,17 @@ Window {
 
   // A new window has layouts that Qt 6.4 isn't done with, and it passes over what changes in those later: a row that comes
   // lay on the next one, and a text that took another line was cut off. A look at each of them is the end of that. The
-  // windows' lists ask for another look when they change (plain/qs/Rimokon/Repeater.qml).
+  // windows' lists ask for another look when they change (plain/qs/Rimokon/Repeater.qml). A topmost layout is left to Qt,
+  // which does it before the next frame, and gives it up after three looks that each found something to move.
   Component.onCompleted: Qt.callLater(settle)
   function settle() {
-    let look = function(item) {
+    let look = function(item, within) {
       if (!item.visible) return
-      if (item.ensurePolished && (item instanceof RowLayout || item instanceof ColumnLayout || item instanceof GridLayout)) item.ensurePolished()
-      for (let i = 0; i < item.children.length; i++) look(item.children[i])
+      let layout = item instanceof RowLayout || item instanceof ColumnLayout || item instanceof GridLayout
+      if (layout && within && item.ensurePolished) item.ensurePolished()
+      for (let i = 0; i < item.children.length; i++) look(item.children[i], layout)
     }
-    look(contentItem)
+    look(contentItem, false)
   }
 
   // Closed by the person, it's only hidden: the windows decide what follows. (A closed last window would
