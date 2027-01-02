@@ -5,6 +5,7 @@ package plex
 import (
 	"fmt"
 	"net/http"
+	"os"
 	"regexp"
 	"strings"
 	"syscall"
@@ -182,6 +183,58 @@ func TestSigningOut(t *testing.T) {
 	}
 }
 
+// readOnly has nobody change a file or a folder, until the test ends.
+func (p *home) readOnly(path string) {
+	p.t.Helper()
+	if os.Geteuid() == 0 {
+		p.t.Skip("root can change it")
+	}
+	st, err := os.Stat(path)
+	if err == nil {
+		err = os.Chmod(path, st.Mode()&0o500)
+	}
+	if err != nil {
+		p.t.Fatal(err)
+	}
+	p.t.Cleanup(func() { os.Chmod(path, st.Mode()) })
+}
+
+// readOnlySettings is what's said of a library that only the person can take out of the settings, as a dotfiles manager has them.
+func (p *home) readOnlySettings(library string) string {
+	return "couldn't remove the library " + library + " from the settings: your config (" + p.file("config.toml") +
+		") is read-only (e.g. managed by home-manager) and sets this; edit it there\n"
+}
+
+// What can't go is said. The log doesn't say which library it was: one is called after its server, which often has a person's name.
+func TestSigningOutWhatCantGo(t *testing.T) {
+	const signedOut = "Signed out of Plex.\nYour Plex account still lists Rimokon as a device. Remove it there too: app.plex.tv, Settings, Authorized Devices.\n"
+	for name, c := range map[string]struct {
+		path string
+		says func(p *home) string
+		gone bool // its key
+	}{
+		"the settings": {"config.toml", func(p *home) string { return p.readOnlySettings("annas_films") }, true},
+		"its key": {"keys/library", func(p *home) string {
+			return "couldn't remove the key of the library annas_films (" + p.file("keys/library/annas_films.token") + "): Permission denied\n"
+		}, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			p := newHome(t)
+			p.mine("Annas Films")
+			p.signIn()
+			p.readOnly(p.file(c.path))
+			p.run("plex", "logout").Want(1, signedOut, program+c.says(p))
+			if _, err := os.Lstat(p.file("keys/library/annas_films.token")); os.IsNotExist(err) != c.gone {
+				t.Errorf("the library's key: %v", err)
+			}
+			p.absent(p.file("keys/plex"))
+			if log := p.read(p.Path("state", folder, "beam.log")); strings.Contains(log, "annas") || strings.Count(log, "ERROR") != 1 {
+				t.Errorf("the log has the library's name, or not the one error:\n%s", log)
+			}
+		})
+	}
+}
+
 // The person takes Rimokon off the account's devices: then it says to sign in again, and a new sign-in mends the library.
 func TestPlexEndsTheSignIn(t *testing.T) {
 	p := newHome(t)
@@ -252,6 +305,22 @@ func TestAnotherAccount(t *testing.T) {
 			t.Errorf("%s was asked with another key than the new account's", r.Path)
 		}
 	}
+}
+
+// The libraries of the first account are in settings that only the person can change: that's said of each, and no key stays.
+func TestAnotherAccountWithReadOnlySettings(t *testing.T) {
+	p := newHome(t)
+	p.mine("Attic")
+	p.mine("Cellar")
+	p.signIn()
+	p.run("plex", "use", "attic").WantMatch(0, "Added Attic as the library attic .*\n", "")
+	p.run("plex", "use", "cellar").WantMatch(0, "Added Cellar as the library cellar .*\n", "")
+	p.readOnly(p.file("config.toml"))
+	p.cloud.LinkAtOnce(&sim.Account{ID: 2002, Name: "friend"})
+	p.run("plex", "login").WantMatch(1, "(?s).*\nSigned in to Plex as friend\\.\n",
+		regexp.QuoteMeta(program+p.readOnlySettings("attic")+p.readOnlySettings("cellar")))
+	p.absent(p.file("keys/library/attic.token"))
+	p.absent(p.file("keys/library/cellar.token"))
 }
 
 // What a sign-in says while it waits is there at once, also where its output is a pipe.

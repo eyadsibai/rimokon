@@ -48,7 +48,7 @@ func FromPlex(name string, a *plextv.Account, found plextv.Server, address strin
 // Adopt gives a library the token that a new sign-in has for its server. The caller holds LockMutation.
 func (l Library) Adopt(a *plextv.Account, found plextv.Server) error {
 	if err := FromPlex(l.Name, a, found, l.URL).saveToken(false); err != nil {
-		return unsaved("couldn't save the key of the library "+l.Name+": ", err)
+		return l.unchanged("couldn't save the key of ", ": ", err)
 	}
 	return nil
 }
@@ -57,12 +57,22 @@ func (l Library) Adopt(a *plextv.Account, found plextv.Server) error {
 // when the line can't. The caller holds LockMutation.
 func (l Library) DropWithAccount() error {
 	if err := os.Remove(TokenFile(l.Name)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fail("couldn't remove the key of the library %s (%s): %s", l.Name, TokenFile(l.Name), describeOS(err))
+		return l.unchanged("couldn't remove the key of ", " ("+TokenFile(l.Name)+"): ", err)
 	}
-	if err := config.DropLibrary(l.Name); err != nil {
-		return unsaved("couldn't remove the library "+l.Name+" from the settings: ", err)
+	err := config.LibraryEditable(l.Name) // a read-only file may have the line
+	if err == nil {
+		err = config.DropLibrary(l.Name)
+	}
+	if err != nil {
+		return l.unchanged("couldn't remove ", " from the settings: ", err)
 	}
 	return nil
+}
+
+// unchanged is a change of this library that failed. The log doesn't say which library it was: one that came with an account is
+// called after its server, which often has a person's name.
+func (l Library) unchanged(before, after string, err error) error {
+	return &Error{Msg: unsaved(before+"the library "+l.Name+after, err).Msg, ForLog: LogText(unsaved(before+"a library"+after, err))}
 }
 
 type quietly struct{}
