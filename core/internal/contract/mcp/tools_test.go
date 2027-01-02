@@ -108,7 +108,7 @@ func TestFailingOrMissingBeamIsAnErrorResult(t *testing.T) {
 	f, c := newTools(t)
 	r := c.call("open_app", object{"app": "broken"})
 	same(t, r["isError"], true)
-	if got := content(t, r); !strings.Contains(got, "lgtv: no app called broken") {
+	if got := content(t, r); !strings.Contains(got, "beam: no app called broken") {
 		t.Errorf("missing reason in %q", got)
 	}
 	must(t, os.Remove(f.Path("install/bin/beam")))

@@ -72,7 +72,7 @@ func TestMpvSocketStandIn(t *testing.T) {
 			path = value
 		}
 	}
-	if path == "" || filepath.Base(path) != "mpv.sock" || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "lgtv-peek-") {
+	if path == "" || filepath.Base(path) != "mpv.sock" || !strings.HasPrefix(filepath.Base(filepath.Dir(path)), "rimokon-peek-") {
 		t.Fatalf("unexpected mpv socket %q", path)
 	}
 	// Restrict the fixture to peekIn's temporary directory; it cannot bind

@@ -10,6 +10,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/caster"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/library"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/sleeptimer"
@@ -312,6 +313,9 @@ func (b *beam) settingsCommand(cmd string, args []string, snapshot config.Dispat
 	case "apps":
 		return exit(b.favourites(b.nobodyTyped(context.Background(), append([]string{"apps"}, args...)), tv, args))
 	case "videos":
+		if len(args) > 0 {
+			return errors.New("usage: rimokon videos")
+		}
 		return exit(b.videos())
 	case "web":
 		return exit(b.web(context.Background(), name, args))
@@ -372,5 +376,5 @@ func (b *beam) failed(err error) int {
 		errors.As(err, &unsafe) {
 		return 2
 	}
-	return 1
+	return exitcode.Of(err)
 }

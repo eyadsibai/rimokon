@@ -245,7 +245,7 @@ func TestAppsWithNoAddress(t *testing.T) {
 	d := newFakeTV(t).driver()
 	d.host = ""
 	list, err := connect(t, d).Apps(context.Background())
-	if len(list) != 0 || err == nil || errors.Is(err, device.ErrUnsupported) || err.Error() != "no TV set up yet. Run: rimokon setup" {
+	if len(list) != 0 || err == nil || errors.Is(err, device.ErrUnsupported) || err.Error() != device.NoAddress().Error() {
 		t.Errorf("%v %v", list, err)
 	}
 }
@@ -263,7 +263,7 @@ func TestHost(t *testing.T) {
 	}
 	t.Setenv("SAMSUNGTV_HOST", "")
 	d.host = ""
-	if _, err := d.Host(context.Background()); err == nil || err.Error() != "no TV set up yet. Run: rimokon setup" {
+	if _, err := d.Host(context.Background()); err == nil || err.Error() != device.NoAddress().Error() {
 		t.Errorf("none set up: %v", err)
 	}
 }

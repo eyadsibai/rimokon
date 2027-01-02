@@ -143,7 +143,7 @@ func TestPairing_ARefusedPairingKeepsTheOldToken(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "deny"})
-	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: "+why+"\n"+deniedHelp)
+	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+deniedHelp)
 	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
 	h.wantTokens(before)
 }
@@ -153,7 +153,7 @@ func TestPairing_APromptNobodyAnswers(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"forget": true, "pairing": "timeout"})
-	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: "+why+"\n"+unansweredHelp)
+	h.Beam("pair").Want(1, prompt, "beam: pairing failed: "+why+"\n"+unansweredHelp)
 	h.Beam("key", "up").WantMatch(1, "", didntTake(h.host, regexp.QuoteMeta(why)))
 	h.wantTokens(before)
 }
@@ -162,7 +162,7 @@ func TestPairing_ATVThatNeverAnswers(t *testing.T) {
 	h := newTV(t)
 	before := h.tokens()
 	h.sim.Set(to{"silent": []string{"ws"}})
-	h.Beam("pair").Want(1, prompt, "samsungtv: pairing failed: Connection timed out\n"+noWordHelp)
+	h.Beam("pair").Want(1, prompt, "beam: pairing failed: Connection timed out\n"+noWordHelp)
 	h.wantTokens(before)
 }
 
@@ -236,7 +236,7 @@ func TestPairing_AnIgnoredCtrlC(t *testing.T) {
 	if p.Ended() {
 		t.Error("it ended by a signal ignored since its start")
 	}
-	p.Wait().Want(1, prompt, "samsungtv: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n"+unansweredHelp)
+	p.Wait().Want(1, prompt, "beam: pairing failed: {'event': 'ms.channel.timeOut', 'from': 'host'}\n"+unansweredHelp)
 }
 
 func TestPairing_ATVThatIssuesNoToken(t *testing.T) {
@@ -250,7 +250,7 @@ func TestPairing_ATVThatIssuesNoToken(t *testing.T) {
 }
 
 func doesntLookOn(host string) string {
-	return "samsungtv: " + host + " doesn't look like a Samsung TV that's on\n"
+	return "beam: " + host + " doesn't look like a Samsung TV that's on\n"
 }
 
 func TestPairing_NotATV(t *testing.T) {
@@ -310,7 +310,7 @@ func TestPairing_PairWithAnAddressChangesNothingWhenItFails(t *testing.T) {
 	}{
 		"in standby":   {to{"power": "standby"}, "", "standby"},
 		"not a device": {to{"garbled": "no_device"}, "", ""},
-		"refused":      {to{"pairing": "deny"}, prompt, "samsungtv: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" + deniedHelp},
+		"refused":      {to{"pairing": "deny"}, prompt, "beam: pairing failed: {'event': 'ms.channel.unauthorized', 'from': 'host'}\n" + deniedHelp},
 	} {
 		t.Run(what, func(t *testing.T) {
 			h := newTV(t)
@@ -358,7 +358,7 @@ func TestPairing_PairWithAnAddressThatCantBeSaved(t *testing.T) {
 						must(t, os.Chmod(h.Path(path), mode))
 					}
 				}()
-				h.Beam("pair", h.host).WantMatch(1, regexp.QuoteMeta(prompt), "samsungtv: can't save the TV in Rimokon's settings: .+\n")
+				h.Beam("pair", h.host).WantMatch(1, regexp.QuoteMeta(prompt), "beam: can't save the TV in Rimokon's settings: .+\n")
 			})
 		})
 	}
@@ -378,7 +378,7 @@ func TestPairing_PairWithAnAddressWhenTheConfigIsReadOnly(t *testing.T) {
 func TestPairing_PairWithAnAddressAndSamsungtvHostIsRefused(t *testing.T) {
 	h := newTV(t)
 	h.wantUnchanged(func() {
-		h.with("SAMSUNGTV_HOST="+h.host).Beam("tv", "pair", h.host).Want(1, "", "samsungtv: SAMSUNGTV_HOST and an address to pair both "+
+		h.with("SAMSUNGTV_HOST="+h.host).Beam("tv", "pair", h.host).Want(1, "", "beam: SAMSUNGTV_HOST and an address to pair both "+
 			"name a TV; unset SAMSUNGTV_HOST, or run rimokon pair without an address\n")
 	})
 	h.wantPrompts(0)

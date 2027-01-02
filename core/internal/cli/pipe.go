@@ -12,6 +12,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -50,7 +51,7 @@ const wakePoll = 5 * time.Second
 // sessionPipe runs beam's own pipe on s, which says its power through p.
 func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.PowerPoller, lines <-chan keypress.Line, out io.Writer) error {
 	if w, ok := s.(device.SettingsWarner); ok {
-		w.WarnOnInvalidConfig(c.stderr, c.voice().tool+" pipe")
+		w.WarnOnInvalidConfig(c.stderr, naming.Command()+" pipe")
 	}
 	emit := func(line string) { io.WriteString(out, line+"\n") }
 	// idle fires once the session has gone unused for its IdleAfter (never, without Idler)
@@ -147,7 +148,7 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 			return // dropped, and said
 		}
 		if err != nil && ctx.Err() == nil { // stopped (Ctrl-C): nothing to say, the pipe ends
-			fmt.Fprintf(c.stderr, "%s pipe: %s: %s\n", c.voice().tool, cmd, textfmt.PrintableLines(fmt.Sprint(err)))
+			fmt.Fprintf(c.stderr, "%s pipe: %s: %s\n", naming.Command(), cmd, textfmt.PrintableLines(fmt.Sprint(err)))
 		}
 	}
 	for {

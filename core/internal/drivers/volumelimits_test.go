@@ -183,7 +183,7 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 	refused := func(down, mute string) says { return says{noLevel, down, mute, noLevel} }
 	const (
 		cantStep = "can't step its volume"
-		dlnaGone = "dlna: HOST didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
+		dlnaGone = "HOST didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
 			"probably dropping the reply. Fix it once with:  rimokon firewall"
 		lgGone       = "lost the connection to the TV"
 		lgUnsure     = "sent; the TV hasn't confirmed it yet" // it asks for the level after a mute
@@ -202,7 +202,7 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 		{"lg", "refused", lgTV, refused("", lgUnsure)},
 		{"lg", "silent", lgTV, refused("", lgUnsure)},
 		{"lg", "unreachable", lgTV, says{lgGone, lgGone, lgGone, lgGone}},
-		{"samsung", "refused", samsungTV, refused("", "dlna: TV rejected SetMute: ...")},
+		{"samsung", "refused", samsungTV, refused("", "TV rejected SetMute: ...")},
 		{"samsung", "silent", samsungTV, refused(fmt.Sprintf(samsungKey, "Handshake status 503 Service Unavailable"), dlnaGone)},
 		{"samsung", "unreachable", samsungTV, says{samsungGone, fmt.Sprintf(samsungKey, "[Errno 111] Connection refused"), dlnaGone, samsungGone}},
 		{"androidtv", "silent", androidTV, refused("", noLevel)}, // its only mute key might unmute

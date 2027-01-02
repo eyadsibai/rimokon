@@ -292,12 +292,10 @@ type Supporter interface {
 	Supported() error
 }
 
-// ToolCommander is a Driver whose TV's tool had commands of its own that beam has no word
-// for (cec's find and host): beam tv <verb> runs them as the tool did, without a
-// session, with their arguments as given, what they print to out. Its errors are said in
-// the kind's voice.
-type ToolCommander interface {
-	ToolCommand(ctx context.Context, verb string, args []string, out io.Writer) error
+// OwnCommander is a Driver of a kind with commands of its own (Kind.Commands; cec's find and host):
+// rimokon tv <verb> runs them without a session, with their arguments as given, what they print to out.
+type OwnCommander interface {
+	OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error
 }
 
 // Remoter is a Session (or a Driver, which connects itself) that runs beam remote, the remote in a terminal: keys from term
@@ -414,7 +412,7 @@ type AppLaunchPreparer interface {
 }
 
 // AppCloser is a Driver that closes the app the user's words name, at least one of them:
-// beam close. It returns what it closed, which beam says ("closed com.example.app").
+// rimokon close. It returns what it closed, which beam says ("closed com.example.app").
 // Nothing is opened in its place.
 type AppCloser interface {
 	CloseApp(ctx context.Context, words []string) (string, error)
@@ -433,10 +431,6 @@ type AppLister interface {
 type TextTyper interface {
 	TypeText(ctx context.Context, text string, enter, asKeys bool) error
 }
-
-// NoQuit is a Session that can't close an app (Samsung): beam close says so before it
-// asks the TV anything.
-type NoQuit interface{ NoQuit() }
 
 // KeyPacer is a Session that spaces key presses itself (Samsung's keyGap, before each key
 // but the first): beam key adds no wait of its own, so nothing waits after the last key.
@@ -457,7 +451,7 @@ type FallbackApps interface {
 // InputMenu is a Session whose TV can't list its inputs (Inputs is ErrUnsupported) but
 // shows its own menu of them (Samsung's source menu): beam input with no argument opens
 // it. (On a TV that can't list its inputs, beam input <n> asks SetInput for HDMI n by
-// number, an Input whose ID is "HDMI_<n>", <n> as typed.)
+// number, an Input whose ID is "HDMI_<n>".)
 type InputMenu interface {
 	InputMenu(ctx context.Context) error
 }

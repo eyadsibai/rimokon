@@ -13,7 +13,7 @@ import (
 // rimokon pair says what was seen, the likely cause where that's a guess, and one thing to do;
 // another command refused for the same reason says only what it did (#758).
 func TestPairSaysWhy(t *testing.T) {
-	const refused = "lgtv: pairing refused: 403 User denied access\n"
+	const refused = "beam: pairing refused: 403 User denied access\n"
 	t.Run("No", func(t *testing.T) {
 		h := newTV(t)
 		h.sim.Set(to{"forget": true, "pairing": "deny"})
@@ -29,7 +29,7 @@ func TestPairSaysWhy(t *testing.T) {
 		})
 		h.tvs("living", tvSettings("living", "lg", shut.Host()))
 		r := h.Beam("pair")
-		if r.Code != 1 || r.Out != "" || !strings.HasPrefix(r.Err, "lgtv: TV at "+shut.Host()+" not reachable (") ||
+		if r.Code != 1 || r.Out != "" || !strings.HasPrefix(r.Err, "beam: TV at "+shut.Host()+" not reachable (") ||
 			strings.Count(r.Err, "Try: ") != 1 || // the advice's
 			!strings.HasSuffix(r.Err, ").\nThe TV's address answers, but refuses the remote's port.\n"+
 				"Likely: LG Connect Apps (or Mobile TV On) is off, or the TV is in standby.\n"+

@@ -74,7 +74,7 @@ var features = []feature{
 		say{"rimokon cast movie.mkv", "Play files, folders and web links, with subtitles. What the TV can't play is converted."}, say{Text: "Play your files or web links on it."}},
 	{"window", "Linux remote", "window", func(k device.Kind) Answer { return when(k.QuickPipe) },
 		say{"rimokon remote --window", "The remote in a window, on Linux with Quickshell."}, say{Text: "Use the remote window on Linux."}},
-	{"shot", "Screenshots", "shot", func(k device.Kind) Answer { return when(k.DevMode || k.NetworkDebugging) }, // the test asks the drivers
+	{"shot", "Screenshots", "shot", func(k device.Kind) Answer { return when(k.Screenshots) },
 		say{"rimokon shot", "Save a picture of what's on the TV. Protected video shows black. `rimokon peek` follows the screen in a window, with `mpv`."}, say{Text: "Show the TV's screen on your computer."}},
 	{"playing", "What’s playing", "playing", func(k device.Kind) Answer {
 		if k.YouTubeSearch {

@@ -167,7 +167,7 @@ func TestPipe_NotPaired(t *testing.T) {
 		t.Fatalf("the TV asked %d times", n)
 	}
 	h.sim.Set(to{"pairing": "deny"})
-	h.Beam("pipe").Want(1, "", "samsungtv: can't open the remote control of the TV at "+h.host+
+	h.Beam("pipe").Want(1, "", "beam: can't open the remote control of the TV at "+h.host+
 		" ({'event': 'ms.channel.unauthorized', 'from': 'host'}). Is it on and paired?\n")
 	h.sim.Set(to{"pairing": "accept"})
 	p := h.piping(active + ready)
@@ -183,11 +183,11 @@ func TestPipe_NotPaired(t *testing.T) {
 func TestPipe_TheTVGoesAway(t *testing.T) {
 	h := newTV(t)
 	h.tv(nowhere)
-	h.Beam("pipe").Want(1, "", "samsungtv: TV at "+nowhere+" not reachable. Is it on? Try: rimokon on\n")
+	h.Beam("pipe").Want(1, "", "beam: TV at "+nowhere+" not reachable. Is it on? Try: rimokon on\n")
 	h.tv(h.host)
 	p := h.piping(active + ready)
 	h.sim.Set(to{"silent": []string{"rest"}})
-	p.Wait().Want(1, active+ready, "samsungtv: TV at "+h.host+" not reachable. Is it on? Try: rimokon on\n")
+	p.Wait().Want(1, active+ready, "beam: TV at "+h.host+" not reachable. Is it on? Try: rimokon on\n")
 }
 
 // The volume limits hold for each key of a pipe, and it goes on.
@@ -204,7 +204,7 @@ quiet_hours=[{from="00:00",to="12:00",max=16},{from="12:00",to="00:00",max=16}]
 	h.pressed("KEY_UP") // the volume went up over DLNA, to no more than the limit
 	p.CloseInput()
 	r := p.Wait()
-	if r.Code != 0 || r.Out != active+ready || strings.Count(r.Err, "\n") != 1 || !strings.HasPrefix(r.Err, "samsungtv pipe: key: volume limit is 16 right now") {
+	if r.Code != 0 || r.Out != active+ready || strings.Count(r.Err, "\n") != 1 || !strings.HasPrefix(r.Err, "beam pipe: key: volume limit is 16 right now") {
 		t.Errorf("exit %d, said %q and %q", r.Code, r.Out, r.Err)
 	}
 	if v := h.state().Volume; v != 16 {

@@ -64,10 +64,10 @@ func TestSoundShareCommandsWhenTheLauncherOmitsTheScreen(t *testing.T) {
 	h.baseWantApp(soundShare)
 	h.Beam("tv", "close", soundShare).Want(1, "", pickInput)
 	h.sim.Set(to{"errors": to{"ssap://system.launcher/launch": "401 not allowed"}})
-	h.Beam("tv", "app", soundShare).Want(1, "", "lgtv: app failed: 401 not allowed\n")
+	h.Beam("tv", "app", soundShare).Want(1, "", "beam: app failed: 401 not allowed\n")
 }
 
-const pickInput = "lgtv: close failed: This TV won't close Sound Share directly. Choose an input with rimokon input.\n"
+const pickInput = "beam: close failed: This TV won't close Sound Share directly. Choose an input with rimokon input.\n"
 
 func TestSoundShareCloseDoesNotGuessThePreviousInput(t *testing.T) {
 	h := newTV(t)
@@ -117,9 +117,9 @@ func TestSoundShareNoSwitchOnUncertainty(t *testing.T) {
 		{"lost remote", nil, pickInput},
 		{"nothing plugged in", to{"inputs": to{"HDMI_2": to{"connected": false, "hdmiPlugIn": false}}}, pickInput},
 		{"inputs refused", to{"errors": to{"ssap://tv/getExternalInputList": "401 no list"}}, pickInput},
-		{"other refusal", to{"errors": to{"ssap://system.launcher/close": "500 TV busy"}}, "lgtv: close failed: 500 TV busy\n"},
-		{"refused foreground", to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 denied"}}, "lgtv: close failed: the TV didn't say what's on screen\n"},
-		{"refused input", to{"errors": to{"ssap://tv/switchInput": "500 TV busy"}}, "lgtv: close failed: 500 TV busy\n"},
+		{"other refusal", to{"errors": to{"ssap://system.launcher/close": "500 TV busy"}}, "beam: close failed: 500 TV busy\n"},
+		{"refused foreground", to{"errors": to{"ssap://com.webos.applicationManager/getForegroundAppInfo": "401 denied"}}, "beam: close failed: the TV didn't say what's on screen\n"},
+		{"refused input", to{"errors": to{"ssap://tv/switchInput": "500 TV busy"}}, "beam: close failed: 500 TV busy\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newTV(t)
@@ -211,7 +211,7 @@ func TestSoundShareNeedsConfirmedDeparture(t *testing.T) {
 	p := soundOn(t, h)
 	defer p.close()
 	h.sim.Set(to{"ignore_sound_share_close": true})
-	h.Home.Beam("close", soundShare).Want(1, "", "lgtv: close failed: couldn't confirm leaving Sound Share. Check the TV before choosing an input.\n")
+	h.Home.Beam("close", soundShare).Want(1, "", "beam: close failed: couldn't confirm leaving Sound Share. Check the TV before choosing an input.\n")
 	h.baseWantApp(soundShare)
 	h.baseWantLaunches()
 }
@@ -229,6 +229,6 @@ func TestSoundShareForgetsTheVisitWhenTheRemoteLeaves(t *testing.T) {
 func TestSoundShareForegroundMustBeUnambiguous(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"app": "?"})
-	h.Beam("tv", "close", soundShare).Want(1, "", "lgtv: close failed: the TV didn't say what's on screen\n")
+	h.Beam("tv", "close", soundShare).Want(1, "", "beam: close failed: the TV didn't say what's on screen\n")
 	h.baseWantLaunches()
 }
