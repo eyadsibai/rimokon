@@ -3,6 +3,8 @@ package lg
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"slices"
 	"strings"
@@ -13,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 	lgsim "github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
 
 // Choosing an account on the simulated LG, whose question is drawn after a real one's, and whose app says over the
@@ -31,7 +34,13 @@ func setSim(t *testing.T, tv *lgsim.Sim, changes object) {
 // its driver, whose settings name an account. Waits for YouTube are a tenth.
 func askingTV(t *testing.T, account string, question object) (*lgsim.Sim, *Driver) {
 	t.Helper()
-	tv, err := lgsim.Start(lgsim.Options{PromptTime: time.Millisecond})
+	return askingBehind(t, nil, account, question)
+}
+
+// askingBehind is askingTV with the gate as its network.
+func askingBehind(t *testing.T, gate *simkit.Gate, account string, question object) (*lgsim.Sim, *Driver) {
+	t.Helper()
+	tv, err := lgsim.Start(lgsim.Options{PromptTime: time.Millisecond, Gate: gate})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -214,7 +223,7 @@ func TestAccountIsLeftToThem(t *testing.T) {
 		"the TV's screen saver":      {object{"youtube_accounts": object{"accounts": 3, "saver": true}}, errAccountSaver, 1},
 		"another app":                {object{"app": "netflix"}, errNotAsked, 0},
 		"no word of what's in front": {object{"errors": object{front: "500 Application error"}}, errAccountOdd, 0},
-		"no keys":                    {object{"errors": object{keys: "401 insufficient permissions"}}, errAccountKeys, 2},
+		"no keys":                    {object{"errors": object{keys: "401 insufficient permissions"}}, errAccountKeys, 1},
 	} {
 		t.Run(what, func(t *testing.T) {
 			tv, d := askingTV(t, "2", object{"accounts": 3})
@@ -336,6 +345,60 @@ func TestAccountOnATVThatIsLate(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Between the last look at the question and a key somebody may choose an account, and the key would land in what they
+// watch. So nothing that takes its time comes between the two.
+func TestAccountTheyChooseMeanwhile(t *testing.T) {
+	they := object{"remote": []string{"ENTER"}, "youtube_plays": object{"videoId": otherAsked, "state": "1"}}
+	t.Run("while the keys' connection opens", func(t *testing.T) {
+		tv, d := askingTV(t, "2", object{"accounts": 3})
+		chosen := make(chan struct{})
+		err := chooses(t, tv, d, func(int) bool {
+			if tv.State().StallHandshakes == 0 && tv.State().Stalled == 0 { // a real one ignores a connection now and then
+				setSim(t, tv, object{"stall_handshakes": 1})
+				go func() {
+					defer close(chosen)
+					for tv.State().Stalled == 0 && t.Context().Err() == nil {
+						time.Sleep(time.Millisecond)
+					}
+					tv.Set(they)
+				}()
+			}
+			return false
+		})
+		if <-chosen; err != errAccountPlays || tv.State().Accounts.Chosen != "1" {
+			t.Errorf("got %v, and %q is chosen", err, tv.State().Accounts.Chosen)
+		}
+		wantKeys(t, tv, "")
+	})
+	t.Run("while a screenshot comes", func(t *testing.T) {
+		tv, d := askingTV(t, "2", object{"accounts": 3})
+		old := lookFresh
+		lookFresh = 500 * time.Millisecond
+		defer func() { lookFresh = old }()
+		shots := 0
+		shotsBy(t, tv, func(w http.ResponseWriter, _ *http.Request) {
+			shot := tv.Screen()
+			if shots++; shots == 2 { // the last look at the question
+				tv.Set(they)
+				time.Sleep(lookFresh)
+			}
+			w.Write(shot)
+		})
+		if err := chooses(t, tv, d, nil); err != errAccountSlow || shots != 2 {
+			t.Errorf("got %v after %d screenshots", err, shots)
+		}
+		wantKeys(t, tv, "")
+	})
+}
+
+// shotsBy has the TV's screenshots fetched here instead: some take their time.
+func shotsBy(t *testing.T, tv *lgsim.Sim, serve http.HandlerFunc) {
+	t.Helper()
+	srv := httptest.NewServer(serve)
+	t.Cleanup(srv.Close)
+	setSim(t, tv, object{"answers": object{"ssap://tv/executeOneShot": object{"imageUri": srv.URL + "/capture.jpg"}}})
 }
 
 // OK is pressed once. A question that stays is left to the people there, and a TV that goes off after it isn't

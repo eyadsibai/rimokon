@@ -15,6 +15,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
 	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -35,6 +36,8 @@ var (
 	askEvery   = 300 * time.Millisecond // between two looks
 	// A real LG had the ring on its new place within a second. Where the sign changes, to YouTube Kids', it's later
 	keyShows = 4 * time.Second
+	// A screenshot that took longer may show what's gone by now. A real LG took 0.6 s for one, and 9.6 s when it was busy
+	lookFresh = 3 * time.Second
 	// All of it, another command's turn before it included: after that there's still time for the people there to choose
 	askMost = 45 * time.Second
 )
@@ -381,8 +384,15 @@ func (a *chooser) enter(ctx context.Context, still func(*image.Shot) bool) error
 	return errAccountOdd
 }
 
+// press presses a key. One that the network can't deliver now never comes: later there may be something else on the
+// screen.
 func (a *chooser) press(ctx context.Context, key string) error {
-	err := a.tv.rawKey(ctx, key)
+	k := keypress.New(func(string) {}).At(key, time.Now())
+	defer k.Done()
+	return keysRefused(a.tv.rawKey(k.In(ctx), key))
+}
+
+func keysRefused(err error) error {
 	if errors.Is(err, device.ErrRefused) {
 		return errAccountKeys
 	}
@@ -393,10 +403,13 @@ func (a *chooser) press(ctx context.Context, key string) error {
 
 // twice looks once more for what a screenshot had. In between it sees that nothing else was asked for since, that
 // YouTube is in front, and that nothing plays. true is a question that stands still, and a key may be pressed on it
-// now.
+// now: what the keys go over is open by then, as that may take seconds, and the people at the TV may choose meanwhile.
 func twice[T any](ctx context.Context, a *chooser, first T, read func(*image.Shot) (T, bool), same func(a, b T) bool) (bool, error) {
 	if a.passed() {
 		return false, errNotAsked
+	}
+	if err := keysRefused(a.tv.openKeys(ctx)); err != nil {
+		return false, err
 	}
 	if err := a.inFront(ctx); err != nil {
 		return false, err
@@ -404,12 +417,18 @@ func twice[T any](ctx context.Context, a *chooser, first T, read func(*image.Sho
 	if err := a.nothingPlays(ctx); err != nil {
 		return false, err
 	}
+	asked := time.Now()
 	shot, err := a.shot(ctx)
 	if err != nil {
 		return false, err
 	}
-	now, asks := read(shot)
-	return asks && same(first, now), nil
+	if now, asks := read(shot); !asks || !same(first, now) {
+		return false, nil
+	}
+	if time.Since(asked) > lookFresh {
+		return false, errAccountSlow
+	}
+	return true, nil
 }
 
 // find waits until the question stands still on the screen. errNotAsked is one that isn't there: once the
