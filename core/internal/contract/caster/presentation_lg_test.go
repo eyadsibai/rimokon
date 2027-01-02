@@ -65,6 +65,7 @@ func TestPresentOnAnLGThatHoldsPlay(t *testing.T) {
 		{"and hangs", lg.Load{}, 1, 3},
 	} {
 		t.Run(c.name, func(t *testing.T) {
+			atOnce(t)
 			f, sim := presentingLG(t, c.load)
 			p := f.Start("present", "living", filepath.Dir(photoPages(t)[0].path))
 			presentPage(t, f, p, "Page 1/2")

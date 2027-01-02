@@ -5,8 +5,9 @@ package main
 // newCasterTestSeconds.
 //
 // They're from CI: the longest of three runs on 2027-01-01 and 2027-01-02 (53205963302, 53272133510 and
-// 53277040898), and of the newest alone for a presentation, whose clips take longer since. The tests that were
-// changed on 2027-01-02 (#742) were measured on a computer here, four times each, where others took as long as in CI.
+// 53277040898). The tests that were changed on 2027-01-02 (#742), those of a presentation and those of a message
+// were measured on a computer here, up to four times each, where others took as long as in CI. FFmpeg is about twice
+// as slow there, so a presentation may take longer than it says here.
 //
 // To measure again, take the "--- PASS" lines of the jobs contract-go and contract-one-loopback. One that says
 // 0.00s has its cases at once: count the longest of them, and with one address, where they take turns, all. There,
@@ -56,7 +57,7 @@ var casterTimings = []casterTiming{
 	{"TestDocumentedCastLinkCommands", 3, 3},
 	{"TestDocumentedLibraryCommands", 3, 3},
 	{"TestDocumentedQueueStdinCommands", 5, 5},
-	{"TestEachTVKeepsItsOwnAddress", 17, 1}, // ten commands for each kind of TV, and a message, which shows for 5 s at least
+	{"TestEachTVKeepsItsOwnAddress", 18, 1}, // ten commands for each kind of TV, and a message, which shows for 5 s at least
 	{"TestEmptyQueueControlsReportNothingPlaying", 1, 1},
 	{"TestFromStart", 10, 10},
 	{"TestFromStartWaitsForItsTurn", 4, 4},
@@ -133,12 +134,12 @@ var casterTimings = []casterTiming{
 	{"TestMediaSubtitlesStartWithConvertedVideo", 3, 3},
 	{"TestMediaTypesDIDL", 3, 3},
 	{"TestMediaTypesMIME", 8, 8},
-	{"TestMessageDoesNotResumeAReplacementItem", 5, 4},
-	{"TestMessageOverChromecastFilm", 5, 4},
-	{"TestMessageOverFilm", 5, 9},
+	{"TestMessageDoesNotResumeAReplacementItem", 5, 5},
+	{"TestMessageOverChromecastFilm", 4, 4},
+	{"TestMessageOverFilm", 12, 16}, // a film, a message over it and the film again, four times, in turns with one address
 	{"TestMessageRefusedOverFilm", 8, 8},
 	{"TestMessageRefusesBroadcast", 2, 1},
-	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 4, 4},
+	{"TestMessageReleasesThePortWhenAnIdleCasterStarts", 5, 4},
 	{"TestMovePlaybackCarriesALink", 4, 1},
 	{"TestMovePlaybackCarriesASong", 4, 1},
 	{"TestMovePlaybackCarriesTheHistoryEntry", 5, 1},
@@ -197,32 +198,32 @@ var casterTimings = []casterTiming{
 	{"TestPositionsResumeAndRestart", 4, 4},
 	{"TestPositionsSavedWhilePlaying", 3, 3},
 	{"TestPositionsThousandNewest", 2, 2},
-	{"TestPresentCLIAPageThatCannotBeDrawn", 10, 7},
-	{"TestPresentCLIARealPDF", 15, 7}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
-	{"TestPresentCLIAfterOneThatWasKilled", 7, 4},
-	{"TestPresentCLICastProtectsForeignMedia", 12, 6}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
-	{"TestPresentCLICastRefusedNextCleansItsPage", 9, 6},
-	{"TestPresentCLICastSameURLIsNotSameSession", 7, 3},
-	{"TestPresentCLICastSessionAndCancellation", 14, 9}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
-	{"TestPresentCLIDocuments", 34, 16},                 // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLIAPageThatCannotBeDrawn", 5, 5},
+	{"TestPresentCLIARealPDF", 4, 5},
+	{"TestPresentCLIAfterOneThatWasKilled", 3, 3},
+	{"TestPresentCLICastProtectsForeignMedia", 4, 4},
+	{"TestPresentCLICastRefusedNextCleansItsPage", 3, 4},
+	{"TestPresentCLICastSameURLIsNotSameSession", 2, 2},
+	{"TestPresentCLICastSessionAndCancellation", 5, 6},
+	{"TestPresentCLIDocuments", 10, 14}, // the same for a PDF and for slides, in turns with one address
 	{"TestPresentCLIDocumentsThatCannotBeShown", 1, 1},
 	{"TestPresentCLIInterruptDuringRender", 1, 1},
 	{"TestPresentCLIInterruptWhileSlidesConvert", 1, 1},
 	{"TestPresentCLIInvalidInputDoesNotTouchTV", 1, 1},
-	{"TestPresentCLIOtherCommandsTurnThePages", 23, 17}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
-	{"TestPresentCLIPhotoQueueIndependentDLNA", 19, 9},  // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
-	{"TestPresentCLIProtectsForeignDLNA", 20, 10},       // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLIOtherCommandsTurnThePages", 7, 7},
+	{"TestPresentCLIPhotoQueueIndependentDLNA", 5, 6},
+	{"TestPresentCLIProtectsForeignDLNA", 5, 6},
 	{"TestPresentCLIRefusesExistingCaster", 2, 2},
 	{"TestPresentCLIRejectsInvalidRenderedClip", 1, 1},
 	{"TestPresentCLIRenderFailureDoesNotTouchTV", 1, 1},
-	{"TestPresentCLISeveralTVs", 12, 1}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
-	{"TestPresentCLISeveralTVsStartTogether", 5, 1},
-	{"TestPresentOnAnLGThatHoldsPlay", 40, 25},           // the 8 s after which a clip that hangs is given once more, and the clips of four pages
-	{"TestPresentOnAnLGThatRefusesAPage", 31, 24},        // eight times 0.7 s until a refused page is offered again, and the clips of four pages
-	{"TestPresentOnAnLGWithNothingWrittenOverIt", 15, 8}, // FFmpeg makes a clip of each of its pages, which took this long beside the two other parts
+	{"TestPresentCLISeveralTVs", 4, 1},
+	{"TestPresentCLISeveralTVsStartTogether", 6, 1},
+	{"TestPresentOnAnLGThatHoldsPlay", 16, 19},    // the 8 s after which a clip that hangs is given to the TV once more
+	{"TestPresentOnAnLGThatRefusesAPage", 21, 18}, // eight times 0.7 s until a refused page is offered again, and four pages until they play
+	{"TestPresentOnAnLGWithNothingWrittenOverIt", 6, 7},
 	{"TestPresentationNativePictures", 1, 1},
 	{"TestPresentationStillVideoTransport", 6, 6},
-	{"TestPresentedPagesStayOnTheScreen", 18, 11}, // twice 3 s on the screen, where the screen saver comes after 2, and the clips of two pages
+	{"TestPresentedPagesStayOnTheScreen", 11, 11}, // twice 3 s on the screen, where the screen saver comes after 2
 	{"TestPrivateNamesAndLinks", 2, 2},
 	{"TestPrivateStdinLinkNotInProcessArguments", 1, 1},
 	{"TestQueueAdd", 3, 3},

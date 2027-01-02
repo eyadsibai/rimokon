@@ -128,13 +128,15 @@ func TestPresentCLISeveralTVsStartTogether(t *testing.T) {
 	_, release := presentForeign(t, f, photoDLNAOn(t, f, f.tvs["bedroom"]))
 	defer release()
 	dir := filepath.Dir(photoPages(t)[0].path)
-	r := f.Beam("present", "living,bedroom", dir)
-	if r.Code != 1 || !strings.Contains(r.Err, "bedroom: ") || !strings.Contains(r.Err, "occupied") {
-		t.Errorf("exit %d, %q", r.Code, r.Err)
-	}
-	mediaEqual(t, f.tvs["bedroom"].State().State, "PAUSED_PLAYBACK")
-	if state := f.tv.State().State; state != "STOPPED" && state != "NO_MEDIA_PRESENT" {
-		t.Errorf("the living room was left %s", state)
+	for _, names := range []string{"living,bedroom", "bedroom,living"} {
+		r := f.Beam("present", names, dir)
+		if r.Code != 1 || !strings.Contains(r.Err, "bedroom: ") || !strings.Contains(r.Err, "occupied") {
+			t.Errorf("%s: exit %d, %q", names, r.Code, r.Err)
+		}
+		mediaEqual(t, f.tvs["bedroom"].State().State, "PAUSED_PLAYBACK")
+		if state := f.tv.State().State; state != "STOPPED" && state != "NO_MEDIA_PRESENT" {
+			t.Errorf("%s: the living room was left %s", names, state)
+		}
 	}
 	for _, names := range []string{"living,living", "living,", "living,nobody"} {
 		if r := f.Beam("present", names, dir); r.Code == 0 {
