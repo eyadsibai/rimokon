@@ -276,12 +276,24 @@ func (s *session) Launch(ctx context.Context, a device.App, params device.Params
 	if s.d.isSilent() { // as a request to it would have said, once its timeouts ran out
 		return device.Wrap(device.ErrUnreachable, "couldn't launch "+asked+": "+restUnreachable, errors.New(restUnreachable))
 	}
+	hasnt := device.Errorf(device.ErrRefused, cmp.Or(s.missing, "the TV doesn't have "+a.Name))
+	if !mayBeID(a.ID) {
+		return hasnt
+	}
 	v, err := s.d.appRequest(ctx, http.MethodPost, h, a.ID)
 	if err != nil {
 		return device.Wrap(device.ErrUnreachable, "couldn't launch "+asked+": "+err.Error(), err)
 	}
 	if notFound(v) {
-		return device.Errorf(device.ErrRefused, cmp.Or(s.missing, "the TV doesn't have "+a.Name))
+		return hasnt
 	}
 	return nil
+}
+
+// mayBeID says whether these words can be an app's ID, which goes into the address that the TV is asked
+// at: what somebody typed may be anything.
+func mayBeID(id string) bool {
+	return id != "" && id != "." && id != ".." && strings.IndexFunc(id, func(c rune) bool {
+		return !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || strings.ContainsRune("._-", c))
+	}) < 0
 }

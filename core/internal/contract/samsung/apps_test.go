@@ -172,6 +172,11 @@ func TestApps_OneIDOfAKnownApp(t *testing.T) {
 func TestApps_ARawID(t *testing.T) {
 	h := newTV(t)
 	h.Beam("app", "com.example.nope").Want(1, "", doesntHave("com.example.nope"))
+	// what can't be an ID isn't made part of an address to ask the TV at
+	for _, odd := range []string{"../x", "a/b", "x?y=1", "100%", "no such app"} {
+		h.Beam("app", odd).Want(1, "", doesntHave(odd))
+	}
+	h.wantProbes()
 	h.wantLaunches()
 }
 
