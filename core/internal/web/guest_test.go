@@ -402,18 +402,68 @@ func TestTheGuestPageHasWhatAGuestMayDo(t *testing.T) {
 	}
 }
 
+// Its simple layout (#759) has the same keys, each with its word, and none of those that only the owner has.
+func TestTheGuestPagesSimpleLayoutHasWhatAGuestMayDo(t *testing.T) {
+	page := string(forGuests(guestPage))
+	if strings.Contains(page, string(simpleHere)) || strings.Contains(page, "data-owner") || strings.Contains(page, `id="s-power"`) || strings.Contains(page, `id="s-apps"`) {
+		t.Fatal("a guest's page has the owner's keys, or no simple layout")
+	}
+	layout := pageSection(t, page, `<main id="simple"`, "</main>")
+	for action, c := range map[string]struct {
+		attribute, name string
+		want            []string // the guest's playback has no Stop and no winding here, as the owner's has none
+	}{
+		"key": {"key", "key", []string{"back", "up", "left", "ok", "right", "down"}}, "media": {"cmd", "media", []string{"play", "pause"}},
+		"volume": {"step", "vol", []string{"down", "up"}},
+	} {
+		var there []string
+		for _, m := range regexp.MustCompile(`data-`+c.name+`="([^"]+)"`).FindAllStringSubmatch(layout, -1) {
+			there = append(there, m[1])
+			if !slices.Contains(guestCan[action][c.attribute], any(m[1])) {
+				t.Errorf("a guest may not do %s %s", action, m[1])
+			}
+		}
+		if !slices.Equal(there, c.want) {
+			t.Errorf("%s: the keys are %q, want %q", action, there, c.want)
+		}
+	}
+	for _, m := range regexp.MustCompile(`#i-([a-z]+)`).FindAllStringSubmatch(page, -1) {
+		if !strings.Contains(page, `<symbol id="i-`+m[1]+`"`) {
+			t.Errorf("no icon is drawn for %q", m[1])
+		}
+	}
+}
+
+// guestPhone is as much of a browser as the guests' page needs in node: what it showed is in made. Only what's in the page is
+// found there, so what only the owner has is null.
+var guestPhone = `
+const ids = [` + strings.ReplaceAll(strings.Join(regexp.MustCompile(`\bid="[^"]+"`).FindAllString(string(forGuests(guestPage)), -1), ","), "id=", "") + `];
+const made = {}, listeners = {}, store = {};
+const thing = () => ({ hidden: true, textContent: "", dataset: {}, on: {}, children: [], classList: { toggle() {} }, lastElementChild: { textContent: "" },
+  addEventListener(what, f) { this.on[what] = f; }, querySelectorAll: () => [], replaceChildren(...all) { this.children = all; } });
+const document = { hidden: false, documentElement: {}, getElementById: (id) => made[id] ||= ids.includes(id) ? thing() : null, createElement: thing, querySelector: () => null,
+  addEventListener: (what, f) => listeners[what] = f };
+const location = { pathname: "/guest" }, history = { replaceState: (a, b, to) => { location.pathname = to; } };
+const localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+const navigator = { language: "en" }, scrollTo = () => {};
+`
+
+// guestScript is the JavaScript of the guests' page: that of its simple layout comes first, as in a browser.
+func guestScript() string {
+	var all strings.Builder
+	for _, m := range regexp.MustCompile(`(?s)<script>\n"use strict";(.*?)</script>`).FindAllSubmatch(forGuests(guestPage), -1) {
+		all.Write(m[1])
+	}
+	return all.String()
+}
+
 func TestTheGuestPageRuns(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Skip("needs node to run the page")
 	}
-	_, script, _ := strings.Cut(string(guestPage), "<script>")
-	script, _, _ = strings.Cut(script, "</script>")
-	const before = `
-const made = {}, listeners = {}, asked = [];
-const el = () => ({ hidden: true, textContent: "", classList: { toggle() {} } });
-const document = { hidden: false, getElementById: (id) => made[id] ||= el(), addEventListener: (what, f) => listeners[what] = f };
-const setInterval = () => {};
+	before := guestPhone + `
+const asked = [], setInterval = () => {};
 let clock = 1e12;
 Date.now = () => clock;
 let reply = { status: 200, json: async () => ({ ok: true, data: { tv: "living_room", expires: "2027-01-01T20:00:00Z", max_volume: 40, volume: 12, muted: false, answers: true, can_keys: true, can_media: false, can_level: true } }) };
@@ -455,7 +505,7 @@ const fetch = async (path, o) => { asked.push([path, o.body]); if (reply.hold) a
 })();`
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, node, "-e", before+strings.Replace(script, `"use strict";`, "", 1)+after)
+	cmd := exec.CommandContext(ctx, node, "-e", before+guestScript()+after)
 	cmd.Dir = t.TempDir()
 	cmd.Env = []string{"HOME=" + cmd.Dir, "PATH=" + filepath.Dir(node) + ":/usr/bin:/bin", "TZ=UTC"}
 	out, err := cmd.Output()
@@ -474,6 +524,103 @@ const fetch = async (path, o) => { asked.push([path, o.body]); if (reply.hold) a
 		`"ended":[true,"This guest link has ended. Ask for a new one."],"then":0}`
 	if got := strings.TrimSpace(string(out)); got != want {
 		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}
+
+// The link of rimokon web --guest … --simple opens the large keys (#759): those that this TV has, in the
+// phone's language. What the page says to a guest is there in Arabic too.
+func TestTheGuestPagesSimpleLayout(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("needs node to run the page")
+	}
+	before := `
+const assert = require("assert").strict;
+const settle = async () => { for (let i = 0; i < 40; i++) await null; };
+const lg = { tv: "living_room", expires: "2027-01-01T20:00:00Z", max_volume: 40, volume: 12, muted: false, answers: true, can_keys: true, can_media: true, can_level: true };
+const open = (path, phone, had = {}) => {` + guestPhone + `
+  location.pathname = path; navigator.language = phone; Object.assign(store, had);
+  document.getElementById("says").dataset.says = "Connecting…";  // as the page has it
+  const asked = [], setInterval = () => {};
+  let reply = { status: 200, json: async () => ({ ok: true, data: lg }) };
+  const fetch = async (path, o) => { asked.push(path.replace("/guest/api/", "") + " " + o.body); return reply; };
+`
+	const after = `
+  return { made, store, asked, location, document, say,
+    press: async (dataset) => { listeners.click({ target: { closest: () => ({ dataset }) } }); await settle(); },
+    poll: async (r) => { reply = r.status ? r : { status: 200, json: async () => ({ ok: true, data: { ...lg, ...r } }) }; await listeners.visibilitychange(); await settle(); } };
+};
+(async () => {
+  const p = open("/guest/simple", "ar-SA"), { made } = p;
+  const keys = () => ["s-keys", "s-plays", "s-volume", "s-mute", "s-louder"].filter((id) => !made[id].hidden).join(" ");
+  assert(!made.simple.hidden && made.full.hidden, "the link doesn't open the large keys");
+  assert.equal(p.document.documentElement.dir, "rtl");
+  assert.equal(keys(), "s-mute s-louder", "keys before the TV is known, outside what's hidden");
+  assert.equal(made.says.textContent, "جارٍ الاتصال…");
+  await settle();
+  assert.equal(keys(), "s-keys s-volume s-mute s-louder");
+  assert.deepEqual([made["s-name"].textContent, made["s-state"].textContent.slice(0, 4), made["s-level"].textContent, made.says.textContent], ["living room", "حتى ", "الصوت 12", ""]);
+
+  p.asked.length = 0;
+  for (const key of [{ key: "ok" }, { media: "play" }, { vol: "down" }]) await p.press(key);
+  made["s-mute"].on.click(); await settle();
+  await p.poll({ muted: true });
+  assert.equal(made["s-mute"].lastElementChild.textContent, "إلغاء الكتم");
+  made["s-mute"].on.click(); await settle();
+  assert.deepEqual(p.asked, ['key {"key":"ok"}', 'media {"cmd":"play"}', 'volume {"step":"down"}', 'volume {"mute":true}', "status {}", 'volume {"mute":false}']);
+
+  await p.poll({ answers: false, volume: null });
+  assert.deepEqual([made.says.textContent, keys()], ["التلفاز لا يجيب. قد يكون مطفأً.", "s-keys s-volume s-mute s-louder"]);
+  await p.poll({ status: 200, json: async () => { throw Error(); } });
+  assert.match(made.says.textContent, /^تعذّر الوصول إلى ريموكون/);
+  await p.poll({});
+  assert.equal(made.says.textContent, "");
+
+  // What each kind of TV can do: one for casting only, and one that never says how loud it is
+  await p.poll({ can_keys: false });
+  assert.equal(keys(), "s-plays s-volume s-mute s-louder");
+  assert.deepEqual(made["s-plays"].children.map((b) => [b.textContent, b.dataset.media]), [["تشغيل", "play"], ["إيقاف مؤقت", "pause"]]);
+  await p.poll({ can_keys: false, can_media: false });
+  assert.equal(keys(), "s-volume s-mute s-louder");
+  await p.poll({ can_level: false, volume: null });
+  assert.equal(keys(), "s-keys s-volume");
+  assert.equal(made["s-level"].textContent, "");
+
+  // The link is over: nothing is left to press, and it's said in the language that's chosen
+  await p.poll({ status: 403 });
+  assert(made["s-keys"].hidden && made["s-plays"].hidden && made["s-volume"].hidden, "keys of a link that's over");
+  assert.match(made.says.textContent, /^انتهى رابط الضيف هذا/);
+  made["s-language"].on.click();
+  assert.equal(made.says.textContent, "This guest link has ended. Ask for a new one.");
+  assert.equal(p.document.documentElement.dir, "ltr");
+
+  // Chosen on the page, it's kept on the phone, and so is the way back
+  let q = open("/guest", "en-GB");
+  assert(q.made.simple.hidden && !q.made.full.hidden, "the usual link opens the large keys");
+  q.made["to-simple"].on.click();
+  assert.equal(q.location.pathname, "/guest/simple");
+  q = open("/guest", "en-GB", q.store);
+  assert(!q.made.simple.hidden, "the layout isn't kept");
+  q.made["s-full"].on.click();
+  assert.equal(q.location.pathname, "/guest");
+  assert(open("/guest", "en-GB", q.store).made.simple.hidden, "the way back isn't kept");
+
+  // All that guest.go says to a guest has its Arabic
+  const r = open("/guest/simple", "ar");
+  for (const text of sentences) { r.say(text, true); assert.notEqual(r.made.says.textContent, text, "no Arabic for " + text); }
+})().catch((e) => { console.error(e); process.exitCode = 1; });`
+	if !strings.Contains(string(guestPage), `data-says="Connecting…">Connecting…</p>`) {
+		t.Error("the page doesn't say at first that it's connecting")
+	}
+	sentences, err := json.Marshal([]string{guestNoTV, guestTooLoud, guestLate, guestNoLevel, guestCant, guestFailed, errUnreadable.Error()})
+	must(t, err)
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, node, "-e", "const sentences = "+string(sentences)+";"+before+guestScript()+after)
+	cmd.Dir = t.TempDir()
+	cmd.Env = []string{"HOME=" + cmd.Dir, "PATH=" + filepath.Dir(node) + ":/usr/bin:/bin", "TZ=UTC"}
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Errorf("%v: %s", err, out)
 	}
 }
 
@@ -526,12 +673,9 @@ func TestTheGuestPageGivesUpAPressWithNoAnswer(t *testing.T) {
 	if err != nil {
 		t.Skip("needs node to run the page")
 	}
-	_, script, _ := strings.Cut(string(guestPage), "<script>")
-	script, _, _ = strings.Cut(script, "</script>")
-	const before = `
-const made = {}, listeners = {}, asked = [], timers = [];
-const el = () => ({ hidden: true, textContent: "", classList: { toggle() {} } });
-const document = { hidden: true, getElementById: (id) => made[id] ||= el(), addEventListener: (what, f) => listeners[what] = f };
+	before := guestPhone + `
+document.hidden = true;
+const asked = [], timers = [];
 const setInterval = () => {}, setTimeout = (f, ms) => timers.push({ f, ms }), clearTimeout = () => {};
 const fetch = (path, { signal, body }) => asked.push(body) > 1 ? Promise.resolve({ status: 200, json: async () => ({ ok: true }) })
   : new Promise((_, no) => signal?.addEventListener("abort", () => no(new Error("aborted"))));
@@ -546,7 +690,7 @@ const fetch = (path, { signal, body }) => asked.push(body) > 1 ? Promise.resolve
   press("ok"); await settle();
   console.log(asked.join());
 })();`
-	cmd := exec.CommandContext(t.Context(), node, "-e", before+strings.Replace(script, `"use strict";`, "", 1)+after)
+	cmd := exec.CommandContext(t.Context(), node, "-e", before+guestScript()+after)
 	cmd.Dir = t.TempDir()
 	cmd.Env = []string{"HOME=" + cmd.Dir, "PATH=" + filepath.Dir(node), "TZ=UTC"}
 	if out, err := cmd.CombinedOutput(); err != nil || string(out) != `{"key":"up"},{"key":"ok"}`+"\n" {

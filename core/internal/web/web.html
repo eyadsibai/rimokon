@@ -158,7 +158,8 @@ header{display:flex;align-items:center;gap:12px}
   <symbol id="i-backten" viewBox="0 0 30 30"><path d="M8 6.8a11 11 0 1 1-3.7 5.6M8.3 2v5.2h5.2M10.8 13.6l2-1.3v7.4"/><ellipse cx="18" cy="16" rx="2.4" ry="3.7"/></symbol>
   <symbol id="i-forwardten" viewBox="0 0 30 30"><path d="M22 6.8a11 11 0 1 0 3.7 5.6M21.7 2v5.2h-5.2M10.8 13.6l2-1.3v7.4"/><ellipse cx="18" cy="16" rx="2.4" ry="3.7"/></symbol>
 </svg>
-<main>
+<!-- simple.html -->
+<main id="full">
   <header>
     <div class="who">
       <h1><span id="tv-name" dir="auto">Rimokon</span><svg aria-hidden="true" id="tvs-open" hidden><use href="#i-chev"/></svg></h1>
@@ -274,6 +275,7 @@ header{display:flex;align-items:center;gap:12px}
     <div class="results" id="results" hidden></div>
   </section>
   <p class="muted" id="foot">Rimokon</p>
+  <button type="button" id="to-simple">Large buttons</button>
 </main>
 <div id="toast" role="status" dir="auto" hidden></div>
 <script>
@@ -307,13 +309,14 @@ if (demo) {
 function demoLost() {
   demoEnded = true;
   $("tv-state").textContent = "Demo ended";
+  $("s-state").textContent = inWords("Demo ended");
   document.querySelectorAll("button, input").forEach((el) => { el.disabled = true; });
 }
 
 // An error stays longer, to be read (and it's in rimokon logs on the computer)
 function toast(msg, ms = 3500) {
   const t = $("toast");
-  t.textContent = msg; t.hidden = false;
+  t.textContent = inWords(msg); t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 function buzz() { if (navigator.vibrate) navigator.vibrate(8); }
@@ -465,8 +468,10 @@ for (const end of ["blur", "pagehide"]) window.addEventListener(end, leave);
 document.addEventListener("visibilitychange", () => { if (document.hidden) leave(); });
 document.addEventListener("click", (e) => { if (stayed && e.detail) { stayed = false; e.stopPropagation(); } }, true);
 // It neither scrolls the page nor opens a menu, also once it has slid off the key
-$("ring").addEventListener("touchmove", (e) => { if ((finger?.stays || stayed) && e.cancelable) e.preventDefault(); }, { passive: false });
-$("ring").addEventListener("contextmenu", (e) => { if (finger || stayed) e.preventDefault(); });
+for (const keys of [$("ring"), $("s-keys")]) {
+  keys.addEventListener("touchmove", (e) => { if ((finger?.stays || stayed) && e.cancelable) e.preventDefault(); }, { passive: false });
+  keys.addEventListener("contextmenu", (e) => { if (finger || stayed) e.preventDefault(); });
+}
 // ---- end of holds ----
 async function act(action, body, refresh = true) {
   buzz();
@@ -832,6 +837,17 @@ function render(s) {
   showMove(s);
   showAbilities(s, speaker, apps);
   if (demo) showDemo(s);
+
+  // The simple layout (simple.html) has Play and Pause among its arrows. Without arrows they stand by themselves: those
+  // that the speaker takes, or the TV, or the cast that runs on it
+  const c = s.cast || {}, here = ["playing", "paused"].includes(c.state) && (!c.tv || c.tv === tv.id);
+  const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
+    tv.can_media ? [{ action: "play" }, { action: "pause" }] :
+    !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
+  renderSimple({ name: $("tv-name").textContent, on, speaker, apps, level: level === "–" ? null : level, muted, readOnly, plays, source: strip.source,
+    away: speaker ? !sonos.reachable : !tv.reachable, failed: !!s.error,
+    error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
+    noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
 }
 
 // The demo stays offline: no search, and its TV takes one only while YouTube is open on it
@@ -899,6 +915,7 @@ $("power").addEventListener("click", () => {
   if (demo) return;
   const on = !(state && state.tv && state.tv.on);
   $("tv-state").textContent = on ? "Turning on…" : "Turning off…";
+  $("s-state").textContent = inWords($("tv-state").textContent);
   act("power", { on });
 });
 // A switch that fails puts the list back on the TV the page is still for
@@ -1076,7 +1093,13 @@ async function searchOnTv() {
 }
 $("do-tvsearch").addEventListener("click", searchOnTv);
 
+// The simple layout's own keys: its power and its mute do what the others here do
+$("s-power").addEventListener("click", () => $("power").click());
+$("s-mute").addEventListener("click", () => $("mute").click());
+$("s-power").disabled = demo;
+
 document.addEventListener("visibilitychange", poll);
+startSimple();
 poll();
 setInterval(poll, 4000);
 </script>

@@ -36,7 +36,7 @@ func pageText(t *testing.T) string {
 	if !utf8.Valid(page) {
 		t.Fatal("the embedded web page is not UTF-8")
 	}
-	return string(page)
+	return string(withSimple(page))
 }
 
 func TestPage_ThePagePlaysALinkFromEitherButton(t *testing.T) {
@@ -59,7 +59,7 @@ func TestPage_ThePagePlaysALinkFromEitherButton(t *testing.T) {
 
 func TestPage_ListsAreRebuiltOnlyWhenTheyChange(t *testing.T) {
 	text := pageText(t)
-	render := pageSection(t, text, "function render", "async function poll")
+	render := pageSection(t, text, "function render(", "async function poll")
 	if strings.Contains(render, "replaceChildren") {
 		t.Error("render replaces children directly, without checking whether the list changed")
 	}

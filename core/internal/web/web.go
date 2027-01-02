@@ -445,8 +445,11 @@ func (q *request) get() {
 		// Only a phone that's signed in gets the link in it. A home-screen app on an iPhone keeps
 		// its own cookies, apart from Safari's, so it starts from the link itself
 		start := "/"
+		if q.URL.RawQuery == "simple" { // from the page in its simple layout
+			start = "/simple"
+		}
 		if q.authorized() {
-			start = "/?t=" + q.key()
+			start += "?t=" + q.key()
 		}
 		body, _ := json.Marshal(object{"name": "Rimokon", "short_name": "Rimokon", "start_url": start, "display": "standalone",
 			"background_color": "#bcdccb", "theme_color": "#bcdccb",
@@ -454,7 +457,7 @@ func (q *request) get() {
 		q.send(200, body, "application/manifest+json")
 	case "/icon.svg":
 		q.send(200, []byte(icon), "image/svg+xml")
-	case "/":
+	case "/", "/simple": // one page: it shows its simple layout by the address
 		q.home()
 	case "/fonts/latin-500", "/fonts/latin-800", "/fonts/arabic":
 		font, err := fonts.ReadFile(q.path[1:] + ".woff2")
@@ -474,28 +477,28 @@ func (q *request) home() {
 	if given := q.URL.Query().Get("t"); given != "" {
 		current := q.key()
 		if !same(given, current) {
-			q.text(403, "That link is out of date. Run rimokon web and open the new one.")
+			q.noPage(403, "That link is out of date. Run rimokon web and open the new one.")
 			return
 		}
 		lifetime := "; Max-Age=31536000"
 		if q.s.demo != nil {
 			lifetime = ""
 		}
-		q.send(303, nil, "text/plain; charset=utf-8", "Location", "/",
+		q.send(303, nil, "text/plain; charset=utf-8", "Location", q.path,
 			"Set-Cookie", q.cookieName()+"="+current+"; Path=/"+lifetime+"; HttpOnly; SameSite=Strict")
 		return
 	}
 	if !q.authorized() {
-		q.text(403, "Open the link that rimokon web printed (or scan its QR code).")
+		q.noPage(403, "Open the link that rimokon web printed (or scan its QR code).")
 		return
 	}
 	if q.s.demo != nil {
-		body := bytes.Replace(page, []byte("<body>"), []byte(`<body data-demo="1">`), 1)
+		body := bytes.Replace(withSimple(page), []byte("<body>"), []byte(`<body data-demo="1">`), 1)
 		body = bytes.Replace(body, []byte(`<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">`), nil, 1)
 		q.send(200, body, "text/html; charset=utf-8", "Content-Security-Policy", csp+"; font-src 'self'")
 		return
 	}
-	q.send(200, page, "text/html; charset=utf-8",
+	q.send(200, withSimple(page), "text/html; charset=utf-8",
 		"Content-Security-Policy", csp+" https://i.ytimg.com; manifest-src 'self'; font-src 'self'")
 }
 
