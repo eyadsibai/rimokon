@@ -234,9 +234,21 @@ func TestAfterSpeakers(t *testing.T) {
 	}
 	d.plays(over("JBL Go 3")...)
 	d.Until("each room to be on its own again", func() bool { return house.Groups() == "Bath, Den" })
-	if now := d.sound.State().Default; now != onJBL {
-		t.Errorf("the sound goes to %s", now)
+	stays := func() {
+		t.Helper()
+		if now := d.sound.State().Default; now != onJBL {
+			t.Errorf("the sound goes to %s", now)
+		}
 	}
+	stays()
+	d.cast("vol", "20").Want(1, "", "rimokon: the sound goes over Bluetooth now: this computer's volume keys turn it up and down\n")
+
+	// Both rooms' next song ends that. It's asked about first, and until somebody has said yes the sound goes on
+	d.cast("add", "--speakers", "den,bath", d.Path("song.mp3")).Want(3, "", "rimokon: den and bath play together until this is over. To go on, add --yes\n")
+	stays()
+	d.cast("add", "--speakers", "den,bath", "--yes", d.Path("song.mp3")).Want(0, "", "")
+	d.until("the song to play in both rooms again", func(st object) bool { return st["state"] == "playing" && st["speakers"] != nil })
+	d.asItWas()
 }
 
 // What it would do is said without doing it. A name never gets into a plan, which people show to others.
