@@ -330,10 +330,8 @@ func (r *radio) handle(m *dbus.Message) {
 	switch {
 	case m.Type == dbus.TypeCall:
 		r.answer(pairing, m)
-	case m.Member == "PrepareForSleep" && m.Path == loginPath:
-		if len(m.Body) == 1 && m.Body[0] == any(true) {
-			r.slept()
-		}
+	case r.preparingForSleep(m):
+		r.slept()
 	case m.Member == "PropertiesChanged" && m.Path == watched && len(m.Body) > 1 && m.Body[0] == any(deviceType):
 		changed, _ := m.Body[1].(map[any]any)
 		if v, said := changed["Connected"].(dbus.Variant); said && v.Value == any(false) {
