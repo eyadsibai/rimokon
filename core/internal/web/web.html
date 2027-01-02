@@ -571,6 +571,8 @@ const plain = (name) => name.replace(/_/g, " ");
 
 // Whether a cast plays on this TV. The computer's own sound on a Bluetooth speaker is on none.
 const castOn = (c, tv) => ["playing", "paused"].includes(c.state) && (c.tv ? c.tv === tv.id : !c.bluetooth && !c.speakers?.length);
+// A TV may take no jump while it's paused. Its position is where the video goes on from, then: of a cast, or of one of its TVs
+const goesOn = (c, large) => c?.state === "paused" && c.jump_waits ? inWords("Goes on from %1 when it plays again", large).replace("%1", clock(c.position)) : "";
 
 // ---- what plays on the TV by its own word, such as a YouTube video: its title and where it is
 // Not while an input shows, nor while it's the cast itself, which has its own card.
@@ -612,7 +614,7 @@ function showCast(c, here) {
   const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
   $("now-more").textContent = more.filter(Boolean).map((m) => " · " + m).join("");
   $("now-title").textContent = [c.title, c.artist].filter(Boolean).join(" · ");   // a song, with who it's by
-  const why = c.message || "";
+  const why = [c.message, !c.group?.length && goesOn(c, false)].filter(Boolean).join(" · ");
   $("now-why").hidden = !why;
   if ($("now-why").textContent !== why) $("now-why").textContent = why;
   $("now-time").hidden = failed;
@@ -635,7 +637,8 @@ function showCast(c, here) {
       how === "next" ? !several : how === "prev" ? !several && (!jumps || group.length > 0) :
       how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
   }
-  const lines = group.some((t) => t.message) ? group.map((t) => [`${plain(t.name)} ${t.state}`, t.message || ""]) :
+  const says = (t) => [t.message, goesOn(t, false)].filter(Boolean).join(" · ");
+  const lines = group.some(says) ? group.map((t) => [`${plain(t.name)} ${t.state}`, says(t)]) :
     [[group.map((t) => `${plain(t.name)} ${t.state}`).join(" · "), ""]];
   if (c.bluetooth) $("now-state").textContent += (c.tv ? "" : " on " + c.bluetooth.name) + " over Bluetooth";
   // The computer's own sound over Bluetooth is paused where it comes from: here it's only ended, or tried again
@@ -946,7 +949,8 @@ function render(s) {
   const plays = speaker ? controls.filter((c) => ["play", "pause"].includes(c.action)) : tv.can_keys !== false ? [] :
     tv.can_media ? [{ action: "play" }, { action: "pause" }] :
     !here ? [] : c.state === "paused" ? [{ action: "play", cast: "resume" }] : [{ action: "pause", cast: "pause" }];
-  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
+  const its = speaker || !here || !on ? null : c.group?.length ? c.group.find((t) => t.name === tv.id) : c;
+  renderSimple({ name: speaker || tv.id ? $("tv-name").textContent : "", on, more: () => goesOn(its, true), speaker, apps, level: level || null, muted, readOnly, plays, source: strip.source,
     away: speaker ? !sonos.reachable : !tv.reachable && tv.reason !== "off",  // (one in standby says itself that it's off)
     error: s.error || (!speaker && (tv.paired === false || tv.reachable && tv.screen_off) ? details : ""),
     noKeys: tv.can_keys === false, noVolume: $("audio").hidden, noLevel: !useSonos && tv.can_level === false, noSteps: $("volume-row").hidden, noMute: $("mute").hidden });
