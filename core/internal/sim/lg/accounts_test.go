@@ -295,6 +295,30 @@ func TestAccounts_Pages(t *testing.T) {
 	}
 }
 
+// Under the TV's screen saver nothing of it is seen, though YouTube is still the app in front. The first key ends that
+// and does nothing else.
+func TestAccounts_Saver(t *testing.T) {
+	s := tvOn(t)
+	asksWho(t, s, map[string]any{"at": 1, "saver": true})
+	look := func() (power, app any, asks bool) {
+		s.mu.Lock()
+		power, app = s.says(powerState)[1], s.says(foregroundApp)[1]
+		s.mu.Unlock()
+		return power, app, len(ringsAt(onScreen(t, s))) > 0
+	}
+	if power, app, asks := look(); power != "Screen Saver" || app != youTube || asks {
+		t.Errorf("under it the TV is %v with %v, and it's seen asking: %v", power, app, asks)
+	}
+	pressAll(t, s, "OK")
+	if power, app, asks := look(); power != active || app != youTube || !asks || s.State().Accounts.Chosen != "" {
+		t.Errorf("after a key the TV is %v with %v, it's seen asking: %v, and %q is chosen", power, app, asks, s.State().Accounts.Chosen)
+	}
+	pressAll(t, s, "OK")
+	if got := s.State().Accounts.Chosen; got != "2" {
+		t.Errorf("the next key chose %q", got)
+	}
+}
+
 func TestAccounts_SlowKeys(t *testing.T) {
 	s := tvOn(t)
 	asksWho(t, s, map[string]any{"slow": 0.05})

@@ -743,7 +743,7 @@ func (s *Sim) says(uri string) []any {
 		}
 		return []any{"appId", app, "processId", "", "windowId", ""}
 	case strings.HasSuffix(uri, "getPowerState"):
-		return []any{"state", s.st.Power}
+		return []any{"state", s.powerSaid()}
 	case strings.HasSuffix(uri, "registerRemoteKeyboard"):
 		n := len([]rune(s.st.Text))
 		return []any{"currentWidget", simkit.Dict("focus", s.st.Keyboard, "contentType", "text", "cursorPosition", n,

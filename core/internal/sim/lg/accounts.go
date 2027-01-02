@@ -43,8 +43,13 @@ import (
 //   - Asked over the lounge what plays, it said nothing while it asked who's watching, as on its home page, and
 //     named the video while one played (answersWhatPlays).
 //
+// The screen saver of a real LG came over Plex about two minutes after the last key. The TV's power state was "Screen
+// Saver" then, Plex was still the app in front, and an arrow only ended it. Over a paused video it was black with a
+// clock (RealSaver). Saver is that one, over the question.
+//
 // Guesses are a row of another length than four, LEFT and RIGHT on the gear and the button, the gear of a child's
-// account, a question without "Watch as guest" (NoGuest), and what comes after OK: nobody pressed it.
+// account, a question without "Watch as guest" (NoGuest), a screen saver over the question, and what comes after OK:
+// nobody pressed it.
 
 // Accounts is the question, as its screen has it.
 type Accounts struct {
@@ -62,6 +67,7 @@ type Accounts struct {
 	Ignores string  `json:"ignores"` // and this one never does
 	Slow    Seconds `json:"slow"`    // what a key does is seen so much later
 	Fades   Seconds `json:"fades"`   // the sign comes so much later than the ring, to a child's account and from it
+	Saver   bool    `json:"saver"`   // the TV's own screen saver lies over it, until a key ends that
 
 	// Chosen is what OK was pressed on: an account's number, "add", "settings" or "guest". The question is gone then.
 	Chosen string `json:"chosen"`
@@ -105,7 +111,7 @@ func accountsFrom(v any) (*Accounts, error) {
 	if err := d.Decode(&a); err != nil || a.Accounts < 0 || a.Accounts > 9 || a.Kids < 0 || a.Kids > a.Accounts || a.At < 0 || a.At > a.Accounts ||
 		a.Loads < 0 || a.Slow < 0 || a.Fades < 0 || a.Loses < 0 || a.Chosen != "" {
 		return nil, errors.New(`youtube_accounts is {"accounts": 2, "kids": 0, "at": 0, "alike": false, "no_guest": false, "opened": false, ` +
-			`"behind": false, "relinks": false, "loads": 0, "loses": 0, "ignores": "", "slow": 0, "fades": 0}, or null`)
+			`"behind": false, "relinks": false, "loads": 0, "loses": 0, "ignores": "", "slow": 0, "fades": 0, "saver": false}, or null`)
 	}
 	return &a, nil
 }
@@ -193,10 +199,22 @@ func (s *Sim) unanswered() bool {
 // onAPage says whether OK opened a page to sign in on, or an account's settings, instead of choosing one.
 func (a *Accounts) onAPage() bool { return a.Chosen == "add" || a.Chosen == "settings" }
 
+// powerSaid is the power state that the TV reports.
+func (s *Sim) powerSaid() string {
+	if a := s.asking(); a != nil && a.Saver && s.st.Power == active {
+		return "Screen Saver"
+	}
+	return s.st.Power
+}
+
 // pressedOnQuestion is a key for the question, if it's on the screen.
 func (s *Sim) pressedOnQuestion(key string) {
 	a := s.asking()
 	if a == nil {
+		return
+	}
+	if a.Saver {
+		a.Saver = false
 		return
 	}
 	if a.Loses > 0 || key == a.Ignores {
@@ -244,10 +262,10 @@ var pictures sync.Map
 // Picture is the question as a screenshot has it, a JPEG.
 func (a Accounts) Picture() []byte {
 	type view struct {
-		accounts, kids, at, under int
-		alike, noGuest, signed    bool
+		accounts, kids, at, under     int
+		alike, noGuest, signed, saver bool
 	}
-	on := view{a.Accounts, a.Kids, a.At, a.under, a.Alike, a.NoGuest, !time.Now().Before(a.signed)}
+	on := view{a.Accounts, a.Kids, a.At, a.under, a.Alike, a.NoGuest, !time.Now().Before(a.signed), a.Saver}
 	if drawn, ok := pictures.Load(on); ok {
 		return drawn.([]byte)
 	}
@@ -259,6 +277,11 @@ func (a Accounts) Picture() []byte {
 // draw is that picture, with YouTube's sign or still without.
 func (a Accounts) draw(signed bool) image.Image {
 	img := image.NewRGBA(image.Rect(0, 0, 960, 540))
+	if a.Saver {
+		draw.Draw(img, img.Bounds(), image.Black, image.Point{}, draw.Src)
+		write(img, "12 34", 480, 250, 2, grey(200))
+		return img
+	}
 	button, ink := pale, grey(whiteShade)
 	switch {
 	case a.under == theGuest:
