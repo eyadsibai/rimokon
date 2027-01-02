@@ -219,7 +219,7 @@ func (a activityIO) guard(ctx context.Context, field string, run func(context.Co
 
 func isSound(field string) bool {
 	switch strings.TrimPrefix(field, "tv.") {
-	case "mute", "volume":
+	case "mute", "volume", "mode":
 		return true
 	}
 	return false

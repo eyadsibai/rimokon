@@ -11,6 +11,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 )
 
 // One activity never re-runs scene selection. In particular neither a new
@@ -78,6 +79,15 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 			if _, err = device.ModeNamed(p.Wanted, modes.IDs); err != nil {
 				return fmt.Errorf("line %d: %q: %w", p.Line, p.Wanted, err)
 			}
+			// Refuse before the first change if stop could not select the old mode.
+			was, err := d.read(ctx, "mode")
+			if err != nil {
+				return fmt.Errorf("line %d: cannot read the previous sound mode: %w", p.Line, err)
+			}
+			if _, err = device.ModeNamed(was, modes.IDs); err != nil {
+				return fmt.Errorf("line %d: the speaker cannot go back to %q: %w", p.Line, was, err)
+			}
+			continue
 		case "wait", "wait-tv":
 			continue
 		}
@@ -97,12 +107,17 @@ var errNoActivityMode = errors.New("sound-mode needs a speaker linked to the TV,
 func (d *activityTarget) identity(ctx context.Context, s *config.Dict) string {
 	var uid string
 	if d.audio != nil {
-		endpoint, ok := d.audio.(device.ActivityEndpoint)
-		if !ok {
-			return ""
-		}
 		var err error
-		uid, err = endpoint.ActivityIdentity(ctx)
+		switch endpoint := d.audio.(type) {
+		case device.ActivityEndpoint:
+			uid, err = endpoint.ActivityIdentity(ctx)
+		case device.ActivityPeer:
+			var host string
+			host, err = endpoint.ActivityPeer(ctx)
+			if err == nil && host != "" {
+				uid = discover.MACWithin(host, 200*time.Millisecond)
+			}
+		}
 		if err != nil || uid == "" {
 			return ""
 		}

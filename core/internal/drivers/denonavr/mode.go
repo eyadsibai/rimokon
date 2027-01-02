@@ -3,6 +3,7 @@ package denonavr
 import (
 	"context"
 	"errors"
+	"net"
 	"slices"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -66,4 +67,19 @@ func (s *Speaker) SetSoundMode(ctx context.Context, name string) (now string, er
 		now = mode
 	}
 	return now, err
+}
+
+// IP Control gives no serial number. Report the address
+// of the receiver that answered.
+func (s *Speaker) ActivityPeer(ctx context.Context) (string, error) {
+	var host string
+	err := s.withConn(ctx, func(c *connection) error {
+		if _, err := c.query("MS", validLabel); err != nil {
+			return err
+		}
+		var err error
+		host, _, err = net.SplitHostPort(c.raw.RemoteAddr().String())
+		return err
+	})
+	return host, err
 }

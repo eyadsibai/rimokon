@@ -120,7 +120,9 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 	if config.LinkedSpeaker(r.tv) != "" && (!ok || sp.Name != config.LinkedSpeaker(r.tv)) {
 		return errors.New("select a named linked speaker")
 	}
-	if ok && !device.AboutSpeaker(sp.Kind).ActivityAudio {
+	if ok && !device.AboutSpeaker(sp.Kind).ActivityAudio && (!canMode(sp.Kind, "") || slices.ContainsFunc(plan, func(p activityStep) bool {
+		return p.Field == "volume" || p.Field == "mute"
+	})) {
 		return errors.New("this speaker cannot confirm activity levels and mute")
 	}
 	if slices.ContainsFunc(plan, func(st activityStep) bool { return st.Field == "mode" }) &&

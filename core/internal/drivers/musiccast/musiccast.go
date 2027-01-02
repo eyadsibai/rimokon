@@ -63,21 +63,28 @@ const longestID = 64
 
 // ID asks the device at c.Host for its device_id: "" for one from before there was one (API 1.17), and false
 // when it doesn't answer as a MusicCast does.
-func ID(ctx context.Context, c device.SpeakerConfig) (id string, said bool) {
-	port, err := speaker.Port(c, defaultPort)
+func ID(ctx context.Context, cfg device.SpeakerConfig) (string, bool) {
+	port, err := speaker.Port(cfg, defaultPort)
 	if err != nil {
 		return "", false
 	}
+	id, err := (&Speaker{host: cfg.Host, port: port}).ActivityIdentity(ctx)
+	return id, err == nil
+}
+
+// ActivityIdentity checks the whole receiver. The output also includes the zone.
+func (s *Speaker) ActivityIdentity(ctx context.Context) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	info, err := (&Speaker{host: c.Host, port: port}).get(ctx, "system/getDeviceInfo")
+	info, err := s.get(ctx, "system/getDeviceInfo")
 	if err != nil {
-		return "", false
+		return "", err
 	}
-	if id, _ = info.Get("device_id").(string); len(id) > longestID {
+	id, _ := info.Get("device_id").(string)
+	if len(id) > longestID {
 		id = ""
 	}
-	return id, true
+	return id, nil
 }
 
 func (s *Speaker) Info() device.Info { return s.info }
