@@ -281,6 +281,12 @@ func (r *radio) now(ctx context.Context, d device) (_ device, known bool, err er
 	return d, false, err
 }
 
+// gone is whether a device isn't connected any more, as far as BlueZ answers.
+func (r *radio) gone(ctx context.Context, d device) bool {
+	now, known, err := r.now(ctx, d)
+	return err == nil && (!known || !now.connected)
+}
+
 // tell has a device, or the adapter, do something.
 func (r *radio) tell(ctx context.Context, path dbus.ObjectPath, kind, method string, sig dbus.Signature, args ...any) error {
 	_, err := r.bus.Call(ctx, service, path, kind, method, sig, args...)

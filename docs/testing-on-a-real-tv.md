@@ -230,7 +230,7 @@ bluetoothctl devices Paired
 
 | Do | You should see or hear | Put back |
 |---|---|---|
-| `rimokon -t living cast --audio desktop --bluetooth` | The TV opens Sound Share. Write down the name that it shows there and the one in Rimokon's line `Looking for …`, and whether the TV asks anything. Then the music comes from the TV only, without having stopped. Its first second isn't louder than the rest, nor than the computer was | Nothing yet: the next rows need it |
+| `rimokon -t living cast --audio desktop --bluetooth` | The TV opens Sound Share. Write down the name that it shows there and the one in Rimokon's line `Looking for …`, and whether the TV asks anything. Then the music comes from the TV only, without having stopped. Its first seconds aren't louder than the rest, nor than the computer was | Nothing yet: the next rows need it |
 | Only if it says `no Bluetooth device called … answered`: the same again, with the name from the TV's screen in quotes at the end | It finds the TV now. Add both names to the issue | Nothing yet |
 | `rimokon cast status`, then look at the Cast window and the phone's page | `playing  live  on living over Bluetooth`. The window and the page name the TV too, and only offer to stop it | Nothing |
 | One step up and down with the computer's volume keys, then with the TV's remote | Both change what you hear | Both as they were |
@@ -248,8 +248,9 @@ bluetoothctl devices Paired
 
 | Do | You should see or hear | Put back |
 |---|---|---|
-| `rimokon cast --audio desktop --bluetooth "JBL Go 3"` | The music comes from the speaker only, and its first second isn't louder than the rest. No TV turns on. Bluetooth headphones that were connected before still are | Nothing yet |
-| Switch the speaker off. Five seconds later switch it on again | The music comes from the computer meanwhile. If the speaker connects by itself, it plays there again, as loud as before, also in the first second | The first command again, if it ended |
+| `rimokon cast --audio desktop --bluetooth "JBL Go 3"` | The music comes from the speaker only, and its first seconds aren't louder than the rest. No TV turns on. Bluetooth headphones that were connected before still are | Nothing yet |
+| `rimokon cast stop`. Turn the speaker up with its own buttons, then the first command again | Write down whether the first seconds are louder than the rest. Rimokon turns down what the speaker tells it, and some speakers don't tell their own volume | Turn the speaker down again |
+| Switch the speaker off. Five seconds later switch it on again | The music comes from the computer meanwhile. If the speaker connects by itself, it plays there again, as loud as before, also in the first seconds | The first command again, if it ended |
 | Choose another output in the computer's sound settings, then `rimokon cast stop` | The music stays where you put it, and the speaker is disconnected | Choose the old output |
 | Connect your Bluetooth headphones as you always do | Write down whether the sound goes to them by itself, as it did before this test. Rimokon has chosen the old output again, and the sound server may take that as your wish from now on | Choose them in the sound settings |
 

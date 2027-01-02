@@ -123,7 +123,7 @@ func aSpeaker() bluez.Device {
 // patient is quick where it only looks, and waits long for what has to come: the computer that the tests run on
 // may be busy. A test of what doesn't come shortens that one wait.
 var patient = pace{look: 10 * time.Millisecond, search: long, twins: 50 * time.Millisecond, pair: long, connect: long,
-	output: long, settle: 10 * time.Millisecond, watch: 50 * time.Millisecond, back: long, sound: long}
+	output: long, settle: 10 * time.Millisecond, first: 50 * time.Millisecond, watch: 50 * time.Millisecond, back: long, sound: long}
 
 const long, short = 20 * time.Second, 300 * time.Millisecond
 

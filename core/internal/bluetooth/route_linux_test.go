@@ -6,6 +6,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -438,6 +439,28 @@ func TestVolume(t *testing.T) {
 			t.Errorf("it says %d %%", v)
 		}
 	})
+	// BlueZ knows a device's own volume some time after the sound is connected (Volume in org.bluez.MediaTransport(5)),
+	// and PipeWire takes it for the output then (bluez5.hw-volume in pipewire-props(7))
+	t.Run("the device tells its own later", func(t *testing.T) {
+		w := newWorld(t, bluez.Options{Devices: with(paired)})
+		w.pace.first = long
+		r := w.plays(Plan{Name: "JBL Go 3"})
+		w.sound.Turn(output1, 100)
+		w.await("turning down", func() bool { o, _ := w.sound.Output(output1); return o.Volume == 60 })
+		if v := r.State().Volume; v != 60 {
+			t.Errorf("it says %d %%", v)
+		}
+	})
+	t.Run("somebody turns it up", func(t *testing.T) {
+		w := newWorld(t, bluez.Options{Devices: with(paired)})
+		w.pace.first = 0
+		w.plays(Plan{Name: "JBL Go 3"})
+		w.sound.Turn(output1, 80)
+		w.until("80 %", func(s State) bool { return s.Volume == 80 })
+		if o, _ := w.sound.Output(output1); o.Volume != 80 {
+			t.Errorf("it's at %d %%", o.Volume)
+		}
+	})
 	t.Run("can't be read", func(t *testing.T) {
 		w := newWorld(t, bluez.Options{Devices: with(paired)})
 		w.sound.Refuse("set-sink-volume", true)
@@ -540,6 +563,86 @@ func TestComesBackToAnotherOutput(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A connection that comes and goes. What was lost before the device was back isn't lost once more: this
+// computer would play out loud for a moment. And one that goes again just as it gets the sound is waited for
+// as the first time.
+func TestComesAndGoes(t *testing.T) {
+	t.Run("back for a moment first", func(t *testing.T) {
+		w := newWorld(t, bluez.Options{Devices: with(paired)})
+		var waits, moment atomic.Bool
+		var looks atomic.Int32
+		w.sound.Before = func(args []string) {
+			if args[0] == "get-sink-volume" {
+				looks.Add(1)
+			}
+			if waits.CompareAndSwap(true, false) { // between two looks at Bluetooth
+				w.blue.Return(speaker)
+				w.blue.Reconnect(speaker)
+				w.blue.Leave(speaker)
+				moment.Store(true)
+			}
+		}
+		w.plays(Plan{Name: "JBL Go 3"})
+		w.blue.Leave(speaker)
+		w.step(Connecting)
+		waits.Store(true)
+		w.await("moment", moment.Load)
+		w.blue.Return(speaker)
+		w.blue.Reconnect(speaker)
+		w.step(Playing)
+		since := looks.Load()
+		w.await("more looks at it", func() bool { return looks.Load() > since+3 })
+		w.mu.Lock()
+		defer w.mu.Unlock()
+		if i := slices.IndexFunc(w.states, func(s State) bool { return s.Step != Playing }); i >= 0 {
+			t.Errorf("it's back, and then: %+v", w.states[i])
+		}
+	})
+	t.Run("again as it gets the sound", func(t *testing.T) {
+		w := newWorld(t, bluez.Options{Devices: with(paired)})
+		var again atomic.Bool
+		w.sound.Before = func(args []string) {
+			if strings.Join(args, " ") == "set-default-sink "+output1 && again.CompareAndSwap(true, false) {
+				w.blue.Leave(speaker)
+			}
+		}
+		w.plays(Plan{Name: "JBL Go 3"})
+		w.sound.Turn(output1, 40)
+		w.until("40 %", func(s State) bool { return s.Volume == 40 })
+		w.blue.Leave(speaker)
+		w.step(Connecting)
+		here := func() (n int) {
+			for _, c := range w.sound.State().Changes {
+				if c == "set-default-sink "+soundserver.Speakers {
+					n++
+				}
+			}
+			return n
+		}
+		once := here()
+		again.Store(true)
+		w.blue.Return(speaker)
+		w.blue.Reconnect(speaker)
+		w.await("sound from this computer again", func() bool { return here() > once })
+		w.blue.Return(speaker)
+		w.blue.Reconnect(speaker)
+		w.step(Playing)
+		if o, _ := w.sound.Output(output1); o.Volume != 40 || w.sound.State().Default != output1 || w.sound.State().Loudest[output1] > 60 {
+			t.Errorf("it's at %d %%, and was at %d %%; the sound goes to %s", o.Volume, w.sound.State().Loudest[output1], w.sound.State().Default)
+		}
+	})
+	t.Run("the first time", func(t *testing.T) {
+		w := newWorld(t, bluez.Options{Devices: with(paired)})
+		w.sound.Before = func(args []string) {
+			if strings.Join(args, " ") == "set-default-sink "+output1 {
+				w.blue.Leave(speaker)
+			}
+		}
+		contains(t, w.ends(w.start(Plan{Name: "JBL Go 3"})), `the Bluetooth connection to "JBL Go 3" ended`)
+		w.asItWas()
+	})
 }
 
 func TestStaysAway(t *testing.T) {

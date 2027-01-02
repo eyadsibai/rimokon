@@ -17,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/screen"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -203,11 +204,10 @@ func (r *Route) play(ctx context.Context) error {
 	if err := r.link(ctx, radio, d); err != nil {
 		return err
 	}
-	percent, err := r.switchTo(ctx, radio, d, old)
+	now, err := r.switchTo(ctx, radio, d, old)
 	if err != nil {
 		return err
 	}
-	now := there{percent: percent, muted: old.muted}
 	r.plays(now)
 	return r.watch(ctx, radio, d, now)
 }
@@ -216,7 +216,16 @@ func (r *Route) play(ctx context.Context) error {
 type there struct {
 	percent   int
 	muted     bool
-	elsewhere bool // somebody has chosen another output on this computer since
+	elsewhere bool      // somebody has chosen another output on this computer since
+	index     string    // its output's: a device that comes back has another
+	most      int       // the loudest that it may be at first
+	first     time.Time // until when that is
+}
+
+// came notes an output that has just come, and the loudest that it may be. The device may tell a volume of its
+// own only now: BlueZ connects the part that has it two seconds after the sound (AVRCP, in its plugins/policy.c).
+func (r *Route) came(now *there, index string, most int) {
+	now.index, now.most, now.first = index, most, time.Now().Add(r.pace.first)
 }
 
 // plays is the state once the sound goes to the device.
@@ -348,26 +357,37 @@ func (r *Route) link(ctx context.Context, radio *radio, d device) error {
 }
 
 // switchTo has the sound go to the connected device, no louder than it was and may be.
-func (r *Route) switchTo(ctx context.Context, radio *radio, d device, old before) (percent int, err error) {
-	sink, err := r.awaitOutput(ctx, radio, d)
+func (r *Route) switchTo(ctx context.Context, radio *radio, d device, old before) (now there, err error) {
+	out, err := r.awaitOutput(ctx, radio, d)
 	if err != nil {
-		return 0, err
+		return now, err
 	}
+	now.muted = old.muted
 	most := math.MaxInt
 	if old.sink != "" {
 		most = old.percent
 	}
-	return r.give(ctx, sink, old.sink, most, old.muted)
+	most = r.loudest(most)
+	if now.percent, err = r.give(ctx, out.Name, old.sink, most, old.muted); err != nil && radio.gone(ctx, d) {
+		err = errWentAway(d)
+	}
+	r.came(&now, out.Index, most)
+	return now, err
+}
+
+// loudest is how loud the device may start: no more than most, and than the limit.
+func (r *Route) loudest(most int) int {
+	if r.plan.Limit != nil {
+		if limit, limited := r.plan.Limit(); limited {
+			return min(most, limit)
+		}
+	}
+	return most
 }
 
 // give makes the device's output the default one, and moves there what plays on the one before: once it's no
-// louder than most and than the limit, and muted if this computer is.
+// louder than most, and muted if this computer is.
 func (r *Route) give(ctx context.Context, sink, from string, most int, muted bool) (percent int, err error) {
-	if r.plan.Limit != nil {
-		if limit, limited := r.plan.Limit(); limited {
-			most = min(most, limit)
-		}
-	}
 	if _, err = quiet(ctx, r.sound, sink, most); err != nil {
 		return 0, err
 	}
@@ -403,24 +423,23 @@ func (r *Route) settled(ctx context.Context, sink string, most int) (percent int
 }
 
 // awaitOutput waits for the sound server's output for a device that has just connected.
-func (r *Route) awaitOutput(ctx context.Context, radio *radio, d device) (string, error) {
+func (r *Route) awaitOutput(ctx context.Context, radio *radio, d device) (screen.Sink, error) {
 	for end := time.Now().Add(r.pace.output); ; {
 		sinks, err := r.sound.Sinks(ctx)
 		if err != nil {
-			return "", err
+			return screen.Sink{}, err
 		}
 		if out, there := output(sinks, d.address); there {
-			return out.Name, nil
+			return out, nil
 		}
 		if time.Now().After(end) {
-			now, known, err := radio.now(ctx, d)
-			if err == nil && (!known || !now.connected) {
-				return "", errWentAway(d)
+			if radio.gone(ctx, d) {
+				return screen.Sink{}, errWentAway(d)
 			}
-			return "", fmt.Errorf("%s is connected, but this computer's sound server has no output for it. Look at it in the computer's sound settings, then try again", d.called())
+			return screen.Sink{}, fmt.Errorf("%s is connected, but this computer's sound server has no output for it. Look at it in the computer's sound settings, then try again", d.called())
 		}
 		if !pause(ctx, r.pace.look) {
-			return "", ctx.Err()
+			return screen.Sink{}, ctx.Err()
 		}
 	}
 }
@@ -429,54 +448,68 @@ func (r *Route) awaitOutput(ctx context.Context, radio *radio, d device) (string
 func (r *Route) watch(ctx context.Context, radio *radio, d device, now there) error {
 	// Without BlueZ's word, a look finds it a moment later
 	_ = radio.watch(ctx, d)
-	looks := time.NewTicker(r.pace.watch)
-	defer looks.Stop()
 	for {
-		lost := false
+		next := r.pace.watch
+		if time.Now().Before(now.first) {
+			next = r.pace.look
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-radio.lost:
-			lost = true
-		case <-looks.C:
+		case <-radio.lost: // now, or before it came back
+		case <-time.After(next):
 		}
+		gone := radio.gone(ctx, d)
 		sink, err := r.sound.DefaultSink(ctx)
-		if err != nil && !lost {
+		if err != nil && !gone {
 			continue // the sound server is being restarted, say
 		}
 		sinks, err := r.sound.Sinks(ctx)
-		if err != nil && !lost {
+		if err != nil && !gone {
 			continue
 		}
 		out, listed := output(sinks, d.address)
 		if listed && sink != "" {
 			now.elsewhere = sink != out.Name
 		}
-		if lost || !listed {
+		if gone || !listed {
 			if now, err = r.comesBack(ctx, radio, d, now); err != nil {
 				return err
 			}
 			continue
 		}
-		percent, err := r.sound.Volume(ctx, out.Name)
+		if out.Index != now.index { // it was away between two looks
+			r.came(&now, out.Index, now.percent)
+		}
+		percent, err := r.volume(ctx, out.Name, now)
 		if err != nil {
 			continue
 		}
-		now.percent = percent // as the person has it
+		now.percent = percent
 		now.muted, _ = r.sound.Muted(ctx, out.Name)
 		r.plays(now)
 	}
+}
+
+// volume is the device's, as the person has it. At first it's turned down if it's too loud.
+func (r *Route) volume(ctx context.Context, sink string, now there) (percent int, err error) {
+	if time.Now().Before(now.first) {
+		return quiet(ctx, r.sound, sink, now.most)
+	}
+	return r.sound.Volume(ctx, sink)
 }
 
 // comesBack waits for a device whose connection was lost: BlueZ connects one that was only out of reach
 // for a moment again by itself. The sound goes where it went before meanwhile, and the device gets it again
 // unless somebody has chosen another output.
 func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last there) (there, error) {
-	// Chosen, it keeps the sound when the device comes back: that may be at full volume
 	rest := r.note.Before
-	if !last.elsewhere && rest != "" && r.sound.SetDefault(ctx, rest) != nil {
-		rest = ""
+	home := func() { // Chosen, the device keeps the sound when it comes back: that may be at full volume
+		if !last.elsewhere && rest != "" && r.sound.SetDefault(ctx, rest) != nil {
+			rest = ""
+		}
 	}
+	home()
 	r.say(Connecting, "lost the connection to "+d.shown()+". Waiting for it to come back", nil)
 	for end := time.Now().Add(r.pace.back); time.Now().Before(end); {
 		if sinks, err := r.sound.Sinks(ctx); err == nil && !last.elsewhere && !has(sinks, rest) { // it has gone too
@@ -501,14 +534,22 @@ func (r *Route) comesBack(ctx context.Context, radio *radio, d device, last ther
 		if err != nil {
 			continue
 		}
+		var percent int
+		most := r.loudest(last.percent)
 		if last.elsewhere = last.elsewhere || sink != rest && sink != out.Name && has(sinks, rest); last.elsewhere {
-			last.percent, err = quiet(ctx, r.sound, out.Name, last.percent)
+			percent, err = quiet(ctx, r.sound, out.Name, most)
 		} else {
-			last.percent, err = r.give(ctx, out.Name, rest, last.percent, last.muted)
+			percent, err = r.give(ctx, out.Name, rest, most, last.muted)
 		}
-		if err != nil {
+		switch {
+		case err != nil && radio.gone(ctx, d): // again
+			home()
+			continue
+		case err != nil:
 			return last, err
 		}
+		last.percent = percent
+		r.came(&last, out.Index, most)
 		r.plays(last)
 		return last, nil
 	}
@@ -537,13 +578,14 @@ type pace struct {
 	connect time.Duration
 	output  time.Duration // for the sound server's output of a connected device
 	settle  time.Duration
+	first   time.Duration // once it plays, while the device may still tell a volume of its own
 	watch   time.Duration // between two looks while it plays
 	back    time.Duration // for a device that was lost
 	sound   time.Duration // for the sound server to take part in Bluetooth, which it does a moment after it's switched on
 }
 
 var usual = pace{look: 500 * time.Millisecond, search: time.Minute, twins: 3 * time.Second, pair: time.Minute, connect: 30 * time.Second,
-	output: 15 * time.Second, settle: 300 * time.Millisecond, watch: 5 * time.Second, back: 20 * time.Second, sound: 3 * time.Second}
+	output: 15 * time.Second, settle: 300 * time.Millisecond, first: 4 * time.Second, watch: 5 * time.Second, back: 20 * time.Second, sound: 3 * time.Second}
 
 // asked is the usual pace, or a test's: so much of it.
 func asked() pace {
@@ -551,7 +593,10 @@ func asked() pace {
 	if err != nil || part <= 0 {
 		return usual
 	}
-	of := func(d time.Duration) time.Duration { return time.Duration(float64(d) * part) }
-	return pace{of(usual.look), of(usual.search), of(usual.twins), of(usual.pair), of(usual.connect), of(usual.output), of(usual.settle),
-		of(usual.watch), of(usual.back), of(usual.sound)}
+	p := usual
+	for _, d := range []*time.Duration{&p.look, &p.search, &p.twins, &p.pair, &p.connect, &p.output, &p.settle,
+		&p.first, &p.watch, &p.back, &p.sound} {
+		*d = time.Duration(float64(*d) * part)
+	}
+	return p
 }
