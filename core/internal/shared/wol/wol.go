@@ -68,6 +68,9 @@ type asked struct{}
 // else they do wakes none.
 func Asked(ctx context.Context) context.Context { return context.WithValue(ctx, asked{}, true) }
 
+// Unasked says whether nobody is there, and ctx isn't Asked: a TV that's off stays off then.
+func Unasked(ctx context.Context) bool { return discover.Unattended() && ctx.Value(asked{}) == nil }
+
 // packetWriter is the socket Send writes to (a fake in the tests).
 type packetWriter interface {
 	WriteTo(p []byte, addr net.Addr) (int, error)
@@ -99,7 +102,7 @@ func Send(ctx context.Context, mac, host string) error {
 	if demomode.Active() != nil {
 		return demomode.ErrOutside
 	}
-	if discover.Unattended() && ctx.Value(asked{}) == nil {
+	if Unasked(ctx) {
 		return ErrUnasked
 	}
 	packet, err := Packet(mac)

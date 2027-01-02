@@ -226,10 +226,13 @@ func TestSound_MuteAndUnmute(t *testing.T) {
 	if !h.state().Muted {
 		t.Error("the TV isn't muted")
 	}
+	h.Beam("status").Want(0, strings.Replace(on, "volume:  15", "volume:  15 (muted)", 1), "") // every remote's mute key goes by it (#759)
+	h.Beam("status", "--json").Want(0, h.statusJSON(h.host, `"muted": false`, `"muted": true`), "")
 	h.Beam("unmute").Want(0, "", "")
 	if h.state().Muted {
 		t.Error("the TV is still muted")
 	}
+	h.Beam("status").Want(0, on, "")
 	h.wantKeys() // over DLNA, not KEY_MUTE (a toggle)
 }
 

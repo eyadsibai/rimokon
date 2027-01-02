@@ -27,6 +27,8 @@ if [[ -z $CHROME ]]; then
     exit 1
 fi
 export CHROME
+# A version manager's `node` looks in the home for the one to run, and the home is another one in there
+node=$(node -p process.execPath)
 if ! unshare --user --map-root-user --net true; then
     echo 'run.sh: without root, this system gives a program no network of its own (see above)' >&2
     exit 1
@@ -37,8 +39,8 @@ trap 'rmdir "$scratch"' EXIT
 # the shell and not Node: as the first one, Node wouldn't end on Ctrl-C.
 # shellcheck disable=SC2016 # (the inner shell expands them)
 unshare --user --map-root-user --net --mount --pid --fork --kill-child --mount-proc bash -euo pipefail -c '
-    scratch=$1 address=$2
-    shift 2
+    scratch=$1 address=$2 node=$3
+    shift 3
     mount -t tmpfs tmpfs "$scratch"
     for service in /run/dbus /run/avahi-daemon /run/systemd/resolve; do
         [[ ! -d $service ]] || mount -t tmpfs tmpfs "$service"
@@ -56,5 +58,5 @@ unshare --user --map-root-user --net --mount --pid --fork --kill-child --mount-p
     export PULSE_SERVER="unix:$scratch/none" DBUS_SESSION_BUS_ADDRESS="unix:path=$scratch/none" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$scratch/none"
     unset DISPLAY WAYLAND_DISPLAY PIPEWIRE_REMOTE
     export RIMOKON_WEBRTC_SCRATCH="$scratch" RIMOKON_WEBRTC_ADDRESS="$address"
-    node run.mjs "$@" || exit
-' run.sh "$scratch" "$address" "$@"
+    "$node" run.mjs "$@" || exit
+' run.sh "$scratch" "$address" "$node" "$@"

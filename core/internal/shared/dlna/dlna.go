@@ -36,7 +36,7 @@ func Port() (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	n, ok := pyInt(v)
+	n, ok := parseInt(v)
 	if !ok {
 		return 0, fmt.Errorf("DLNA_PORT isn't a number: %s", py.Repr(v))
 	}
@@ -46,9 +46,9 @@ func Port() (int, error) {
 	return int(n), nil
 }
 
-// pyInt accepts surrounding whitespace, an optional sign and decimal digits from any script.
+// parseInt accepts surrounding whitespace, an optional sign and decimal digits from any script.
 // A single underscore may separate two digits. Invalid input gives ok=false.
-func pyInt(s string) (int64, bool) {
+func parseInt(s string) (int64, bool) {
 	s = py.Strip(s)
 	neg := false
 	if s != "" && (s[0] == '+' || s[0] == '-') {
@@ -77,7 +77,7 @@ func pyInt(s string) (int64, bool) {
 
 // digitsValue reads decimal digits and caps the result to avoid overflow.
 func digitsValue(s string) int64 {
-	n, _ := pyInt(s)
+	n, _ := parseInt(s)
 	return n
 }
 
@@ -490,7 +490,15 @@ func seek(ctx context.Context, host string, t int64, port int) error {
 // volumeText is the volume as the TV wrote it (digits, in any script), "?" when its reply
 // has none.
 func volumeText(ctx context.Context, host string, port int) (string, error) {
-	xml, err := call(ctx, host, RC, "GetVolume", []arg{{"InstanceID", "0"}, {"Channel", "Master"}}, port)
+	ctrl, err := findService(ctx, host, RC, port)
+	if err != nil {
+		return "", err
+	}
+	return volumeAt(ctx, ctrl)
+}
+
+func volumeAt(ctx context.Context, ctrl string) (string, error) {
+	xml, err := soap(ctx, ctrl, RC, "GetVolume", []arg{{"InstanceID", "0"}, {"Channel", "Master"}}, 10*time.Second)
 	if err != nil {
 		return "", err
 	}
@@ -505,7 +513,12 @@ func clampVolume(v int64) int {
 	return int(max(0, min(100, v)))
 }
 
-func setVolume(ctx context.Context, host string, level, port int) (err error) {
+func setVolume(ctx context.Context, host string, level, port int) error {
+	return change(ctx, host, "SetVolume", arg{"DesiredVolume", strconv.Itoa(level)}, port)
+}
+
+// change changes the TV's sound: for a key's press not once that's too late.
+func change(ctx context.Context, host, action string, to arg, port int) (err error) {
 	ctx, cancel := keypress.Until(ctx)
 	defer cancel()
 	defer func() {
@@ -517,9 +530,8 @@ func setVolume(ctx context.Context, host string, level, port int) (err error) {
 	if err != nil {
 		return err
 	}
-	// Of all the requests a remote's volume key makes, this one changes something
-	_, err = soap(context.WithValue(ctx, changes{}, true), ctrl, RC, "SetVolume", []arg{{"InstanceID", "0"}, {"Channel", "Master"},
-		{"DesiredVolume", strconv.Itoa(level)}}, 10*time.Second)
+	// Of all the requests a remote's key makes, this one changes something
+	_, err = soap(context.WithValue(ctx, changes{}, true), ctrl, RC, action, []arg{{"InstanceID", "0"}, {"Channel", "Master"}, to}, 10*time.Second)
 	return err
 }
 
@@ -531,24 +543,41 @@ func setMute(ctx context.Context, host string, on bool, port int) error {
 	if on {
 		v = "1"
 	}
-	_, err := call(ctx, host, RC, "SetMute", []arg{{"InstanceID", "0"}, {"Channel", "Master"}, {"DesiredMute", v}}, port)
-	return err
+	return change(ctx, host, "SetMute", arg{"DesiredMute", v}, port)
 }
 
 // ---------- the library ----------
 
-// Volume is the TV's volume (RenderingControl's GetVolume); known is false when its
-// reply has no level.
-func Volume(ctx context.Context, host string) (level int, known bool, err error) {
+// Volume is the TV's volume (RenderingControl's GetVolume), and whether it's muted. Each is nil when it doesn't say.
+func Volume(ctx context.Context, host string) (level *int, muted *bool, err error) {
+	text, muted, err := Sound(ctx, host)
+	if err == nil && text != "?" {
+		n := clampVolume(digitsValue(text))
+		level = &n
+	}
+	return level, muted, err
+}
+
+// Sound is the TV's volume as it's printed (the digits of its CurrentVolume, or "?" when its reply has none), and whether it's
+// muted, nil when it doesn't say. Its service is found once for both.
+func Sound(ctx context.Context, host string) (volume string, muted *bool, err error) {
 	port, err := Port()
 	if err != nil {
-		return 0, false, err
+		return "", nil, err
 	}
-	v, err := volumeText(ctx, host, port)
-	if err != nil || v == "?" {
-		return 0, false, err
+	ctrl, err := findService(ctx, host, RC, port)
+	if err != nil {
+		return "", nil, err
 	}
-	return clampVolume(digitsValue(v)), true, nil
+	if volume, err = volumeAt(ctx, ctrl); err != nil {
+		return "", nil, err
+	}
+	if xml, err := soap(ctx, ctrl, RC, "GetMute", []arg{{"InstanceID", "0"}, {"Channel", "Master"}}, 2*time.Second); err == nil {
+		if on, err := parseMute(xml); err == nil {
+			muted = &on
+		}
+	}
+	return volume, muted, nil
 }
 
 // VolumeForPolicy retains whether the device reported a valid 0-100 level.
@@ -564,16 +593,6 @@ func VolumeForPolicy(ctx context.Context, host string) (device.Volume, error) {
 	}
 	n := digitsValue(text)
 	return device.Volume{Level: int(n), Known: n >= 0 && n <= 100}, nil
-}
-
-// VolumeText is the TV's volume as it's printed: the digits of its CurrentVolume, or "?"
-// when its reply has none.
-func VolumeText(ctx context.Context, host string) (string, error) {
-	port, err := Port()
-	if err != nil {
-		return "", err
-	}
-	return volumeText(ctx, host, port)
 }
 
 // SetVolume sets the TV's volume to level, held to 0-100.

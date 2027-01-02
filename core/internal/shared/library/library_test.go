@@ -136,8 +136,8 @@ func headersOf(h http.Header) map[string]any {
 	return m
 }
 
-// asPython is a Playable as library.py gave it, through JSON: the corpus's form.
-func asPython(t *testing.T, p *Playable) any {
+// corpusForm is a Playable through JSON, in the form that the corpus has.
+func corpusForm(t *testing.T, p *Playable) any {
 	orNil := func(v any) any {
 		if reflect.ValueOf(v).IsZero() {
 			return nil
@@ -191,7 +191,7 @@ func TestCorpusItems(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got := asPython(t, p); !reflect.DeepEqual(got, k.Playable) {
+			if got := corpusForm(t, p); !reflect.DeepEqual(got, k.Playable) {
 				t.Errorf("got  %v\nwant %v", got, k.Playable)
 			}
 		})
@@ -248,7 +248,7 @@ func TestRedirectsLeaveTheTokenBehind(t *testing.T) {
 		}
 	})
 	headers := http.Header{"X-Plex-Token": {secret}, "Authorization": {"MediaBrowser Token=" + secret}, "Cookie": {"a=" + secret},
-		"X-Emby-Token": {secret}, "X-Mediabrowser-Token": {secret}, "X-Plex-Product": {"Beam"}}
+		"X-Emby-Token": {secret}, "X-Mediabrowser-Token": {secret}, "X-Plex-Product": {"Rimokon"}}
 	for _, path := range []string{"/away", "/round", "/here", "/within"} {
 		if _, err := fetch(context.Background(), home+path, headers, nil, timeout); err != nil {
 			t.Fatalf("%s: %v", path, err)
@@ -722,15 +722,18 @@ func TestPlexsPathsStayOnItsServer(t *testing.T) {
 	}
 	for _, bad := range []string{"@elsewhere.example/a.mkv", ".elsewhere.example/a.mkv", "http://elsewhere.example/a", "9/a"} {
 		if p, err := s.api.play(s, "1", item(bad, "/s")); err == nil || s.api.row(s, item(bad, "/s")).stream != "" {
-			t.Errorf("%s: %s", bad, p.TVURL)
+			t.Errorf("%s: %s", bad, p.URL)
 		}
 		if p, err := s.api.play(s, "1", item("/a.mkv", bad)); err != nil || p.Subtitles != nil {
 			t.Errorf("%s: %v %v", bad, p.Subtitles, err)
 		}
 	}
 	p, err := s.api.play(s, "1", item("/a.mkv?x=1", "/s/5"))
-	if err != nil || p.TVURL != s.URL+"/a.mkv?x=1&X-Plex-Token="+secret || p.Subtitles.Format != "ssa" || p.Subtitles.URL != s.URL+"/s/5" {
+	if err != nil || p.URL != s.URL+"/a.mkv?x=1" || p.Headers.Get("X-Plex-Token") != secret || p.Subtitles.Format != "ssa" || p.Subtitles.URL != s.URL+"/s/5" {
 		t.Errorf("%+v %v", p, err)
+	}
+	if p != nil && p.TVURL != "" { // a TV has no way to ask with the token but to have it in the address
+		t.Errorf("a TV may be told to fetch %s itself", p.TVURL)
 	}
 	if r := s.api.row(s, item("/a.mkv", "/s")); !r.subtitles {
 		t.Error("the row says it has no subtitles")

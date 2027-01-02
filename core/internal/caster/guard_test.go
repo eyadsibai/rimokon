@@ -943,6 +943,21 @@ func TestACastStoppedDuringAProxiedNamesLookup(t *testing.T) {
 	}
 }
 
+// The relay goes to the address that's in the name of a Plex server's certificate, without asking for the name. So a link's
+// server can't send it to a device at home by such a name either.
+func TestAPlexNameThatLeadsHome(t *testing.T) {
+	device := hosting(t, "127.0.0.1", "0", map[string]string{"/v.mp4": "film"})
+	link := "http://127-0-0-1.0123456789abcdef.plex.direct:" + device.port + "/v.mp4"
+	s, get, _ := relayServer(t, &Page{URL: "https://media.example/w"}, Media{URL: link})
+	got := follow(get, s.relays[0].address("v", link))
+	if why := s.Refused(); !slices.Equal(got, []string{"403"}) || why == nil || !strings.HasPrefix(why.Message, "the link's video leads to 127.0.0.1,") {
+		t.Errorf("%q, %v", got, why)
+	}
+	if n := device.conns.Load(); n != 0 {
+		t.Errorf("%d connections to the device", n)
+	}
+}
+
 // An HTTPS link by a public name at home (split DNS: films.mydomain.com, with its certificate,
 // behind Caddy) is at home when the address visit connected to shows a certificate for that
 // name: whoever points a name at a home address can't have a device there show one.

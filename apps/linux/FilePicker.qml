@@ -15,21 +15,21 @@ Process {
       "mp3", "m4a", "aac", "flac", "wav", "oga", "opus", "aif", "aiff", "wma"]
     .map(function(e) { return "*." + e + " *." + e.toUpperCase() }).join(" ")
 
-  property bool exited: false
+  property bool over: false
   command: ["zenity", "--file-selection", "--title=" + words.t("service.browse.title"),
     "--file-filter=" + words.t("service.browse.media") + " | " + mediaPatterns,
     "--file-filter=" + words.t("service.browse.all") + " | *"]
   stdout: StdioCollector { id: chosen; waitForEnd: true }
   onRunningChanged: {
-    if (running) exited = false
+    if (running) over = false
     // A missing zenity binary never emits onExited.
-    else if (!exited) Qt.callLater(function() {
-      if (!picker.exited) { picker.svc.lastError = picker.words.t("service.needZenity"); picker.svc.log("WARN", "zenity isn't installed") }
+    else if (!over) Qt.callLater(function() {
+      if (!picker.over) { picker.svc.lastError = picker.words.t("service.needZenity"); picker.svc.log("WARN", "zenity isn't installed") }
     })
   }
   onExited: function(code) {
     if (code !== 0) svc.logFailure(command, code, "")
-    exited = true
+    over = true
     var path = String(chosen.text || "").trim()
     if (code === 0 && path !== "") svc.cast(path)
   }

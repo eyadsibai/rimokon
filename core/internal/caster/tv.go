@@ -56,6 +56,7 @@ type handed struct {
 	cover          string  // the address of a song's picture, "" for none
 	start          float64 // for a Cast device, which can start further in
 	seekable, live bool
+	length         float64         // in seconds, for speakers; 0: not known
 	app            string          // instead of all that: a YouTube video for the TV's YouTube app
 	until          context.Context // it isn't to be sent once this is done; nil for never
 	token          string          // the part of url that only this service has; "" for a link elsewhere
@@ -625,6 +626,7 @@ func (c *castScreen) place() (float64, bool, float64) {
 // found again when it doesn't answer.
 type tv struct {
 	name, host, via string
+	speakers        *speakers // what it is instead, when via is viaSpeakers
 
 	screen    screen
 	model     string   // a Cast device's
@@ -922,6 +924,9 @@ func (f *finder) wake(ctx context.Context, t *tv, why error, isOn func() device.
 		if woken := f.beam(ctx, t.name, "", wait, "tv", "on"); away && !woken {
 			if ctx.Err() != nil {
 				return ctx.Err()
+			}
+			if !device.About(f.kind(t.name)).WakeOnLAN { // nothing turns it on, so rimokon on knows no more
+				return why
 			}
 			return errAwayOff // no use in waiting for it
 		}

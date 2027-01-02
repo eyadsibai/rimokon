@@ -9,7 +9,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"syscall"
 
@@ -25,20 +24,25 @@ import (
 // scenesDir is where they are.
 func scenesDir() string { return filepath.Join(config.ConfigDir(), "scenes") }
 
-// listScenes is beam scenes: what's in the folder (not its hidden files), a line each, as ls
-// lists it, then a word on stderr for each scene that has a command's name. It needs no TV.
-func (b *beam) listScenes() int {
+// sceneNames are the scenes there are, in order: the files in the folder and the links to files, but no
+// hidden ones. The names so far come with an error.
+func sceneNames() (names []string, err error) {
 	entries, err := os.ReadDir(scenesDir())
-	if errors.Is(err, os.ErrNotExist) {
-		return 0
-	}
-	var names []string
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), ".") {
+		if !strings.HasPrefix(e.Name(), ".") && isScene(e.Name()) {
 			names = append(names, e.Name())
 		}
 	}
-	sort.Strings(names)
+	return names, err
+}
+
+// listScenes is beam scenes: a line each, then a word on stderr for each scene that has a command's
+// name. It needs no TV.
+func (b *beam) listScenes() int {
+	names, err := sceneNames()
+	if errors.Is(err, os.ErrNotExist) {
+		return 0
+	}
 	for _, n := range names {
 		fmt.Fprintln(b.stdout, n)
 	}
@@ -46,9 +50,7 @@ func (b *beam) listScenes() int {
 		return b.die(fmt.Sprintf("can't list %s: %v", scenesDir(), errors.Unwrap(err)))
 	}
 	for _, n := range names {
-		if isScene(n) {
-			b.sceneClash(n)
-		}
+		b.sceneClash(n)
 	}
 	return 0
 }
@@ -56,7 +58,7 @@ func (b *beam) listScenes() int {
 // sceneClash says, on stderr, how to rename a scene that has a command's name.
 func (b *beam) sceneClash(name string) {
 	path := filepath.Join(scenesDir(), name)
-	mv := fmt.Sprintf("rename it: mv %s %s", bashQuote(path), bashQuote(path+"-scene"))
+	mv := fmt.Sprintf("rename it: mv %s %s", shellEscape(path), shellEscape(path+"-scene"))
 	switch {
 	case name == "youtube": // beam youtube alone still runs it
 		fmt.Fprintf(b.stderr, "%s: the scene 'youtube' has the name of a rimokon command: 'rimokon youtube' with nothing after it "+
@@ -444,26 +446,26 @@ func contains(list []string, s string) bool {
 // bash beam's read -ra did. shown is the line as it's said, its comment cut off.
 func sceneWords(full string) (shown string, words []string, ok bool, err error) {
 	// Which reading it is, the command says, not its comment (a comment's quote is the
-	// comment's): first the line as read -r has it, where an escaped space is a space and a #
-	// after it starts a comment. With a quote in what's left, shlex reads it, and the # after
-	// an escaped space is the word's, so the comment is found again that way
-	line, shlexed := uncommented(full, false), false
+	// comment's): first the line as it stands, where an escaped space is a space and a # after
+	// it starts a comment. With a quote in what's left, it's read as a shell reads it, and the #
+	// after an escaped space is the word's, so the comment is found again that way
+	line, asShell := uncommented(full, false), false
 	if strings.ContainsAny(line, `'"`) {
-		line, shlexed = uncommented(full, true), true
+		line, asShell = uncommented(full, true), true
 	}
 	if strings.TrimFunc(line, func(r rune) bool { return r < 0x80 && isSpace(byte(r)) }) == "" {
 		return "", nil, false, nil
 	}
-	if shlexed {
-		words, err = shlexSplit(line)
+	if asShell {
+		words, err = shellSplit(line)
 		return line, words, true, err
 	}
 	return line, strings.FieldsFunc(line, func(r rune) bool { return r == ' ' || r == '\t' || r == '\n' }), true, nil
 }
 
 // uncommented is the line with its comment cut off: a # that starts it or follows a space,
-// outside quotes, and with shlexed, not after a space a \ escapes.
-func uncommented(line string, shlexed bool) string {
+// outside quotes, and with asShell, not after a space that a \ escapes.
+func uncommented(line string, asShell bool) string {
 	quote := byte(0)
 	escaped := -1 // where the last character a \ escaped is
 	for i := 0; i < len(line); i++ {
@@ -484,7 +486,7 @@ func uncommented(line string, shlexed bool) string {
 			escaped = i
 		case c == '\'' || c == '"':
 			quote = c
-		case c == '#' && (i == 0 || isSpace(line[i-1]) && !(shlexed && escaped == i-1)):
+		case c == '#' && (i == 0 || isSpace(line[i-1]) && !(asShell && escaped == i-1)):
 			return line[:max(i-1, 0)]
 		}
 	}
@@ -496,8 +498,9 @@ func isSpace(c byte) bool {
 	return c == ' ' || c == '\t' || c == '\n' || c == '\v' || c == '\f' || c == '\r'
 }
 
-// shlexSplit is Python's shlex.split(s): POSIX rules, split at whitespace only, no comments.
-func shlexSplit(s string) ([]string, error) {
+// shellSplit is s as a shell splits it into words: POSIX rules, split at whitespace only, no
+// comments.
+func shellSplit(s string) ([]string, error) {
 	const whitespace = " \t\r\n"
 	var words []string
 	var token strings.Builder
@@ -552,8 +555,9 @@ func shlexSplit(s string) ([]string, error) {
 	return words, nil
 }
 
-// bashQuote is bash's printf %q, for a path to paste into a shell.
-func bashQuote(s string) string {
+// shellEscape is s with a \ before each character that a shell would read as more than itself,
+// for a path to paste into one.
+func shellEscape(s string) string {
 	for i := 0; i < len(s); i++ {
 		if s[i] < 0x20 || s[i] == 0x7f {
 			return ansiQuote(s)

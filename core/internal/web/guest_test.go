@@ -26,6 +26,7 @@ import (
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/cec"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/chromecast"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/dlnatv"
+	_ "github.com/eyadsibai/rimokon/core/internal/drivers/firetv"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/lg"
 	_ "github.com/eyadsibai/rimokon/core/internal/drivers/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -489,13 +490,7 @@ const navigator = { language: "en" }, scrollTo = () => {};
 `
 
 // guestScript is the JavaScript of the guests' page: that of its simple layout comes first, as in a browser.
-func guestScript() string {
-	var all strings.Builder
-	for _, m := range regexp.MustCompile(`(?s)<script>\n"use strict";(.*?)</script>`).FindAllSubmatch(forGuests(guestPage), -1) {
-		all.Write(m[1])
-	}
-	return all.String()
-}
+func guestScript() string { return script(forGuests(guestPage)) }
 
 func TestTheGuestPageRuns(t *testing.T) {
 	node, err := exec.LookPath("node")

@@ -4,13 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
+	"github.com/eyadsibai/rimokon/core/internal/shared/androidshell"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/microphone"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -22,11 +22,11 @@ import (
 type pipeInput struct {
 	p       *pipe
 	tasks   *sync.WaitGroup // the pipe's background work, which a seek joins
-	arrows  *arrowQueue
-	pad     dpad
-	started chan *playWatch // has what plays once adb reached the TV
-	watch   *playWatch      // taken from started by the first seek after that
-	typing  bool            // the last line types, and failed
+	arrows  *androidshell.Arrows
+	pad     androidshell.Pad
+	started chan *androidshell.Watch // has what plays once adb reached the TV
+	watch   *androidshell.Watch      // taken from started by the first seek after that
+	typing  bool                     // the last line types, and failed
 	held    remotev2.KeyCode
 	release func() error
 	expires <-chan time.Time
@@ -139,13 +139,13 @@ func (in *pipeInput) do(ctx context.Context, cmd, rest string) error {
 	case "move":
 		return in.move(ctx, rest)
 	case "scroll":
-		n, err := whole(rest)
+		n, err := androidshell.Whole(rest)
 		if err != nil {
 			return err
 		}
-		return in.add(ctx, scrolled(n))
+		return in.add(ctx, androidshell.Scrolled(n))
 	}
-	if !in.arrows.wait(ctx) {
+	if !in.arrows.Wait(ctx) {
 		return ctx.Err()
 	}
 	s := in.p.s
@@ -184,7 +184,7 @@ func (in *pipeInput) do(ctx context.Context, cmd, rest string) error {
 			return s.send(remotev2.KeyPower)
 		}
 	case "click":
-		in.pad.x, in.pad.y = 0, 0
+		in.pad.Forget()
 		return s.press(ctx, "ENTER")
 	case "seek":
 		return in.seek(ctx, rest)
@@ -194,25 +194,11 @@ func (in *pipeInput) do(ctx context.Context, cmd, rest string) error {
 
 // move queues the arrows for "DX DY" of movement on the pad.
 func (in *pipeInput) move(ctx context.Context, rest string) error {
-	f := textfmt.Fields(rest)
-	if len(f) < 2 {
-		return fmt.Errorf("not enough values to unpack (expected 2, got %d)", len(f))
-	}
-	if len(f) > 2 {
-		return errors.New("too many values to unpack (expected 2)")
-	}
-	dx, err := number(f[0])
+	arrows, err := in.pad.Line(time.Now(), rest)
 	if err != nil {
 		return err
 	}
-	dy, err := number(f[1])
-	if err != nil {
-		return err
-	}
-	if d := dx + dy; !math.IsNaN(d) && !math.IsInf(d, 0) { // "nan" would stall the pad
-		return in.add(ctx, in.pad.move(time.Now(), dx, dy))
-	}
-	return nil
+	return in.add(ctx, arrows)
 }
 
 // add queues the arrows a line makes, unless it waited too long.
@@ -220,7 +206,7 @@ func (in *pipeInput) add(ctx context.Context, arrows []string) error {
 	if err := keypress.Go(ctx); err != nil {
 		return err
 	}
-	in.arrows.add(arrows)
+	in.arrows.Add(arrows)
 	return nil
 }
 
@@ -266,35 +252,10 @@ func (in *pipeInput) seek(ctx context.Context, rest string) error {
 			return nil
 		}
 	}
-	n, err := whole(rest)
+	n, err := androidshell.Whole(rest)
 	if err != nil {
 		return err
 	}
-	in.watch.seek(ctx, in.tasks, int(min(max(0, n), 1e9)))
+	in.watch.Seek(ctx, in.tasks, int(min(max(0, n), 1e9)))
 	return nil
-}
-
-func number(s string) (float64, error) {
-	f, ok := textfmt.ParseFloat(s)
-	if !ok {
-		return 0, fmt.Errorf("could not convert string to float: %s", textfmt.Repr(s))
-	}
-	if strings.EqualFold(strings.TrimLeft(textfmt.Strip(s), "+-"), "nan") { // (ParseFloat gives -Inf)
-		return math.NaN(), nil
-	}
-	return f, nil
-}
-
-// whole is int(float(s)), as a float.
-func whole(s string) (float64, error) {
-	f, err := number(s)
-	switch {
-	case err != nil:
-		return 0, err
-	case math.IsNaN(f):
-		return 0, errors.New("cannot convert float NaN to integer")
-	case math.IsInf(f, 0):
-		return 0, errors.New("cannot convert float infinity to integer")
-	}
-	return math.Trunc(f), nil
 }

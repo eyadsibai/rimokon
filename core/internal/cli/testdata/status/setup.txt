@@ -80,6 +80,7 @@ the default, --json
           "kind": "denon-avr",
           "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
+          "can_cast": false,
           "current": false
         }
       ],
@@ -188,6 +189,7 @@ another than the default, with a receiver, --json
           "kind": "denon-avr",
           "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
+          "can_cast": false,
           "current": true
         }
       ],
@@ -290,6 +292,7 @@ another than the default, with a receiver that's gone, --json
           "kind": "denon-avr",
           "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
+          "can_cast": false,
           "current": true
         }
       ],
@@ -383,6 +386,7 @@ no default, the first, --json
           "kind": "denon-avr",
           "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
+          "can_cast": false,
           "current": false
         }
       ],
@@ -482,6 +486,7 @@ a default that isn't there, --json
           "kind": "denon-avr",
           "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
+          "can_cast": false,
           "current": false
         }
       ],
@@ -627,6 +632,7 @@ a TV by its address, and only a receiver set up, --json
           "kind": "denon-avr",
           "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
+          "can_cast": false,
           "current": true
         }
       ],
@@ -701,6 +707,7 @@ only a receiver, --json
           "kind": "denon-avr",
           "kind_name": "Denon/Marantz",
           "host": "127.0.0.1",
+          "can_cast": false,
           "current": true
         }
       ],

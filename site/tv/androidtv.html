@@ -47,7 +47,7 @@
  <div class="wrap">
   <div class="which">
    <h1 id="name">Android TV and Google TV</h1>
-   <p>TVs and boxes with Android TV or Google TV: Sony, Philips, TCL, Hisense, Nvidia Shield and others. Fire TV isn’t supported yet.</p>
+   <p>TVs and boxes with Android TV or Google TV: Sony, Philips, TCL, Hisense, Nvidia Shield and others. Amazon’s have <a href="firetv.html">a page of their own</a>.</p>
    <p>Tested with Google’s own Google TV emulator, not yet on a real TV.</p>
    <div class="actions"><a class="go" href="../#install">Install Rimokon</a></div>
   </div>
@@ -102,13 +102,13 @@
    <div><dt><code>rimokon type &#39;the big race&#39;</code></dt><dd>Type into a search box that’s open on the TV.</dd></div>
    <div><dt><code>rimokon youtube LINK</code></dt><dd>Play a YouTube video in the TV’s own YouTube app.</dd></div>
    <div><dt><code>rimokon cast movie.mkv</code></dt><dd>On models with Chromecast built in, and on some others over DLNA: play files, folders and web links, with subtitles.</dd></div>
-   <div><dt><code>rimokon remote --window</code></dt><dd>The remote in a window, on Linux with Quickshell. Its touchpad moves the focus.</dd></div>
+   <div><dt><code>rimokon remote --window</code></dt><dd>The remote in a window, on Linux. Its touchpad moves the focus.</dd></div>
    <div><dt><code>rimokon shot</code></dt><dd>With network debugging: save a picture of what’s on the TV. Protected video shows black. <code>rimokon peek</code> follows the screen in a window, with <code>mpv</code>.</dd></div>
    <div><dt><code>rimokon tv playing</code></dt><dd>With network debugging: see what plays and where it is, and jump in it with <code>rimokon tv seek</code>.</dd></div>
    <div><dt><code>rimokon message &#39;Dinner is ready&#39;</code></dt><dd>On the models that take casts: fill the screen of a TV that’s on with a message, for 15 seconds or as long as <code>--for</code> says.</dd></div>
    <div><dt><code>rimokon screen extend</code></dt><dd>Use the TV as a wireless screen, from Linux with Hyprland. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/wireless-screen.md">The setup</a></dd></div>
    <div><dt><code>rimokon key --hold 1s enter</code></dt><dd>Hold OK, for the menu an app shows on a long press.</dd></div>
-   <div><dt><code>rimokon voice</code></dt><dd>From Linux: talk to a TV that listens, through your computer’s microphone. Tried on a simulator only. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/using-beam.md#talking-to-an-android-tv">How it works</a></dd></div>
+   <div><dt><code>rimokon voice</code></dt><dd>Talk to a TV that listens, through the microphone of your Linux computer or Mac. Tried on a simulator only. <a href="https://github.com/eyadsibai/rimokon/blob/main/docs/using-beam.md#talking-to-an-android-tv">How it works</a></dd></div>
    <div><dt><code>rimokon apps --all</code></dt><dd>With network debugging: list the apps on the TV’s home screen.</dd></div>
   </dl>
   <h3 id="cant">What it can’t do</h3>
@@ -137,7 +137,7 @@
 </section>
 </main>
 <footer class="ink"><div class="wrap">
- <nav class="kinds" aria-label="Other kinds of TV"><a href="lg.html">LG</a><a href="samsung.html">Samsung</a><a href="roku.html">Roku</a><a href="chromecast.html">Chromecast</a><a href="dlna.html">Other TVs with DLNA</a><a href="cec.html">HDMI-CEC</a></nav>
+ <nav class="kinds" aria-label="Other kinds of TV"><a href="lg.html">LG</a><a href="samsung.html">Samsung</a><a href="firetv.html">Fire TV</a><a href="roku.html">Roku</a><a href="chromecast.html">Chromecast</a><a href="dlna.html">Other TVs with DLNA</a><a href="cec.html">HDMI-CEC</a></nav>
  <div class="ends">
  <p>Rimokon also sets the volume of Sonos, Denon and Marantz, and Yamaha MusicCast speakers that play a TV’s sound. Denon and Marantz receivers over IP Control are tested on a simulator only.</p>
  <p>By <a href="https://github.com/eyadsibai">Eyad Sibai</a>, under the <a href="https://github.com/eyadsibai/rimokon/blob/main/LICENSE">MIT license</a>. Rimokon is an independent, free and open source project. It isn’t affiliated with, sponsored or endorsed by the makers of the TVs, speakers and apps it works with.</p></div>

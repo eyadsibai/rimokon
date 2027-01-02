@@ -44,14 +44,32 @@ func TestSetup_AnLGTVIsPaired(t *testing.T) {
 var netCast = upnp("192.0.2.30", renderer, page(describe("[TV][LG]47LA620V-ZA", "LG Electronics.", "LG TV",
 	"<modelDescription>LG NetCast 4.0 DMRplus</modelDescription>", "AVTransport", "RenderingControl")))
 
-// It has nothing to pair with: setup saves it as a TV to cast to.
-func TestSetup_AnLGFromBeforeWebOSIsForCasting(t *testing.T) {
-	h := newHome(t)
-	want(t, h.setup([]contract.Device{netCast}, nil), 0,
-		search+"\n  1) TV [LG]47LA620V-ZA — 192.0.2.30  (casting only)\n\n\n* dlna           dlna       192.0.2.30\n\ndone. Try: rimokon status\n",
-		"setting up TV [LG]47LA620V-ZA (192.0.2.30) as dlna\nTV [LG]47LA620V-ZA can be cast to (rimokon cast <file|url>) but not controlled\n")
-	if got := h.conf(); got != "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '192.0.2.30'\n" {
-		t.Errorf("the config is %q", got)
+// samsung2011 is a Samsung with the description of a real UE32D6100, without its IDs: https://github.com/cherezov/dlnap/issues/9
+var samsung2011 = upnp("192.0.2.28", renderer, page(describe("[TV]UE32D6100", "Samsung Electronics", "UE32D6100",
+	"<modelDescription>Samsung TV DMR</modelDescription><serialNumber>20081224DMR</serialNumber>", "AVTransport", "RenderingControl")))
+
+// samsung2015 is one with the page of a real UE48JU6400 at the port that newer ones have as well
+// (https://github.com/home-assistant/core/blob/dev/tests/components/samsungtv/fixtures/device_info_UE48JU6400.json), and the
+// description of a real UE48J6300: https://github.com/home-assistant/supervisor/issues/4025
+var samsung2015 = upnp("192.0.2.29", renderer, page(describe("[TV] UE48J6302", "Samsung Electronics", "UE48J6300",
+	"<modelDescription>Samsung TV DMR</modelDescription><sec:ProductCap>Tizen,Y2015,WebURIPlayable,NavigateInPause</sec:ProductCap>", "AVTransport", "RenderingControl")),
+	tcp(8002), func(d *contract.Device) {
+		d.HTTPPort = 8001
+		d.Pages["/api/v2/"] = page(`{"device": {"name": "[TV] UE48J6302", "modelName": "UE48J6300", "model": "15_HAWKM_UHD_2D", "type": "Samsung SmartTV"}, "version": "2.0.25"}`)
+	})
+
+// A TV from before the remote that Rimokon speaks has nothing to pair with: setup saves it as a TV to cast to.
+func TestSetup_ATVFromBeforeItsMakersRemoteIsForCasting(t *testing.T) {
+	for name, tv := range map[string]contract.Device{"TV [LG]47LA620V-ZA": netCast, "TV UE32D6100": samsung2011, "TV UE48J6302": samsung2015} {
+		t.Run(name, func(t *testing.T) {
+			h := newHome(t)
+			want(t, h.setup([]contract.Device{tv}, nil), 0,
+				search+"\n  1) "+name+" — "+tv.IP+"  (casting only)\n\n\n* dlna           dlna       "+tv.IP+"\n\ndone. Try: rimokon status\n",
+				"setting up "+name+" ("+tv.IP+") as dlna\n"+name+" can be cast to (rimokon cast <file|url>) but not controlled\n")
+			if got := h.conf(); got != "default = 'dlna'\n[tv.dlna]\nkind = 'dlna'\nhost = '"+tv.IP+"'\n" {
+				t.Errorf("the config is %q", got)
+			}
+		})
 	}
 }
 

@@ -1,6 +1,7 @@
 package sonos
 
 import (
+	"cmp"
 	"context"
 	"sync"
 	"time"
@@ -164,10 +165,8 @@ func (s *Speaker) until(ctx context.Context, not error, there func(place) bool) 
 			return nil
 		}
 		select {
-		case <-ctx.Done():
-			return ctx.Err()
 		case <-waiting.Done():
-			return not
+			return cmp.Or(ctx.Err(), not) // it may be given up
 		case <-time.After(groupAgain):
 		}
 	}

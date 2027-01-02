@@ -7,6 +7,15 @@ import (
 	"testing"
 )
 
+func TestMIME(t *testing.T) {
+	for name, want := range map[string]string{"a.mp4": "video/mp4", "a.m4v": "video/mp4", "a.mov": "video/quicktime", "a.mkv": "video/x-matroska",
+		"a.webm": "video/webm", "a.ts": "video/mp2t", "A.MKV": "video/x-matroska"} {
+		if got := MIME(name); got != want {
+			t.Errorf("%s: %s, want %s", name, got, want)
+		}
+	}
+}
+
 // While a video moves, two TVs may connect. Each gets its own video alone, however its address is
 // written: with a zone, or an IPv4 one as IPv6. This computer gets any.
 func TestAVideoIsForItsTVAndThisComputer(t *testing.T) {

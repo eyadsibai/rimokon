@@ -128,6 +128,8 @@ func pingRequest(val int) []byte {
 	return remote(rmPingRequest, enc(nil).varint(1, uint64(val)))
 }
 
+func pingResponse(val uint64) []byte { return remote(rmPingResponse, enc(nil).varint(1, val)) }
+
 // linkRefused: the remote_error a TV sends for a link it can't open, the request it refused
 // inside it, as the remote service echoes it back.
 func linkRefused(link string) []byte {

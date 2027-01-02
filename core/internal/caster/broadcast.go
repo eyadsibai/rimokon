@@ -118,7 +118,11 @@ func (p *queuePlayer) newBroadcast(it item, to *py.Object, fromStart bool) *broa
 		})
 	}
 	g.video = ownAppVideo(it.Src, it.Transcode, it.Audio)
-	if !fromStart && !it.fromStart {
+	switch {
+	case fromStart:
+	case it.fromStart:
+		g.began = it.startAt
+	default:
 		g.began = p.prep.resumeAt(it)
 	}
 	g.from = float64(g.began)
@@ -376,9 +380,12 @@ func (g *broadcast) status() status {
 	rows := []any{}
 	for _, m := range g.members {
 		state, message := m.now()
-		its := row(m.name, m.kind, m.via, state, message, m.on.mode, m.shown(), m.on.length)
+		its := row(m.name, m.kind, m.via, state, message, m.on.mode, m.told(), m.on.length)
 		if m.on.waits != "" && !ended(state) {
 			its.Set("waits_for", m.on.waits)
+		}
+		if m.jumpWaits() {
+			its.Set("jump_waits", true)
 		}
 		rows = append(rows, its)
 	}
@@ -401,20 +408,23 @@ func (g *broadcast) status() status {
 		g.mu.Lock()
 		defer g.mu.Unlock()
 		for _, m := range g.members {
-			tvs = append(tvs, int(m.shown()))
+			tvs = append(tvs, int(m.told()))
 		}
-		return int(lead.shown()), tvs
+		return int(lead.told()), tvs
 	}
 	st := status{group: g, Host: lead.host, TV: lead.name, Via: lead.via, places: places, State: py.NewObject().
 		Set("state", state).Set("message", message).Set("waiting", false).Set("index", 0).
 		Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).
-		Set("position", int(lead.shown())).Set("duration", int(length)).
+		Set("position", int(lead.told())).Set("duration", int(length)).
 		Set("mode", lead.on.mode).Set("subtitles", subs).Set("resumed_from", began).Set("via", lead.via).
 		Set("queue", []any{g.tell(py.NewObject().Set("title", g.title).Set("src", g.item.Src).Set("kind", g.item.Kind).Set("duration", int(length)))}).
 		Set("group", append(rows, g.skipped...)).Set("leader", leads)}
 	g.tell(st.State)
 	if g.live() {
 		st.State.Set("live", true)
+	}
+	if lead.jumpWaits() {
+		st.State.Set("jump_waits", true)
 	}
 	return st
 }
@@ -602,7 +612,7 @@ func (g *broadcast) alone(m *member) bool {
 // seekTo takes every TV there, but for one that stays where it is. A conversion starts over from
 // there, once for each format; a TV that hasn't got the video yet starts there. It names those that
 // refuse in time, and those that never jump: one that's slower to answer than a command may take counts
-// as neither refused nor done.
+// as neither refused nor done. One that refuses because it's paused goes there later (later).
 func (g *broadcast) seekTo(to float64, stays *member) error {
 	g.mu.Lock()
 	g.from = to
@@ -645,6 +655,23 @@ func (g *broadcast) seekTo(to float64, stays *member) error {
 		return refusal(strings.Join(said, ". "))
 	}
 	return nil
+}
+
+// later is what the command says of the TVs that go where they were told to once they play again (#782).
+func (g *broadcast) later() string {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var names []string
+	to := 0.0
+	for _, m := range g.members {
+		if m.jumpWaits() {
+			names, to = append(names, m.name), m.order.there
+		}
+	}
+	if len(names) == 0 {
+		return ""
+	}
+	return strings.Join(names, ", ") + " can't jump while paused: the video goes on from " + clock(to) + " there when it plays again"
 }
 
 // stop stops every TV, and lets go of all that the broadcast holds. One that's still getting
@@ -710,7 +737,10 @@ func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool,
 		p.endBroadcast(p.pace.command)
 		return false, nil
 	case cmd == "resync":
-		return true, g.resync()
+		if err = g.resync(); err == nil {
+			p.note = g.later()
+		}
+		return true, err
 	case cmd == "pause", cmd == "toggle" && state == "playing":
 		g.pause(true)
 	case cmd == "resume", cmd == "toggle":
@@ -724,7 +754,10 @@ func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool,
 		if err != nil || !active(state) {
 			return true, err
 		}
-		return true, g.seek(where)
+		if err = g.seek(where); err == nil {
+			p.note = g.later()
+		}
+		return true, err
 	case cmd == "stop":
 		g.stop(g.pace.command)
 		for _, m := range g.members { // a failure has been seen, as the queue's has
@@ -734,6 +767,7 @@ func (p *queuePlayer) steer(cmd string, args []any, opts *py.Object) (done bool,
 				}
 			})
 		}
+		p.putsBack(true)
 	case cmd == "restart": // its place is forgotten once it's stopped, which remembers it
 		p.endBroadcast(p.pace.command)
 		p.kept(p.positions.Forget(g.item.Src))
@@ -758,18 +792,10 @@ func (p *queuePlayer) startBroadcast(args []any, opts *py.Object) error {
 	if !slices.ContainsFunc(listed(opts.Get("group")), func(x any) bool { return text(py.AsObject(x).Get("host")) != "" }) {
 		return refusal("none of those TVs can take a video")
 	}
-	p.endBroadcast(p.pace.command)
-	p.savePosition()
-	p.halt()
-	if p.state = "idle"; len(p.items) > 0 { // the queue stays, for later
-		p.state = "stopped"
-	}
-	p.message = ""
-	if p.asked.waits { // no longer: it's as one that was stopped
-		p.asked.waits = false
-		p.saveQueue()
-	}
-	p.group = p.newBroadcast(p.newItem(src, opts), opts, false)
+	p.stopQueue()
+	it := p.newItem(src, opts)
+	it.startsAt(opts)
+	p.group = p.newBroadcast(it, opts, false)
 	p.group.start()
 	return nil
 }

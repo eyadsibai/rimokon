@@ -28,6 +28,7 @@ func TestExplain_NamesTheVariableThatGivesTheAddress(t *testing.T) {
 		{"lg", "LGTV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
 		{"samsung", "SAMSUNGTV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
 		{"androidtv", "ANDROIDTV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
+		{"firetv", "BEAM_FIRETV_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
 		{"chromecast", "CAST_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
 		{"dlna", "CAST_HOST", "127.250.250.250", "127.250.250.251", "127.250.250.252"},
 		{"cec", "CECTV_ADAPTER", "/dev/cec0", "/dev/cec1", "/dev/cec9"},

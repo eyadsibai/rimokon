@@ -374,6 +374,16 @@ func (s *Sim) mediaCommandLocked(c *connection, kind string, rid any, p *py.Obje
 	refuse := func(why string) { send(simkit.Dict("type", "INVALID_REQUEST", "requestId", rid, "reason", why)) }
 	switch kind {
 	case "GET_STATUS":
+		if s.slowStatus > 0 {
+			time.AfterFunc(time.Duration(s.slowStatus*float64(time.Second)), func() {
+				s.mu.Lock()
+				defer s.mu.Unlock()
+				if !s.closed && s.app != nil {
+					send(s.mediaLocked(rid))
+				}
+			})
+			return true
+		}
 		if !s.ignoreMediaStatus {
 			send(s.mediaLocked(rid))
 		}

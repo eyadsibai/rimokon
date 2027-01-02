@@ -18,7 +18,10 @@ QtObject {
 
   readonly property string language: I18n.language
   readonly property string baseLanguage: language.split("-")[0]
-  readonly property string directoryPath: String(directory).replace(/^file:\/\//, "").replace(/\/+$/, "")
+  readonly property string directoryPath: {
+    let path = String(directory).replace(/\/+$/, "")
+    return path.startsWith("file://") ? decodeURIComponent(path.slice(7)) : path   // its address has a space as %20
+  }
 
   readonly property var englishStrings: I18n.parse(englishFile.text)
   readonly property var baseStrings: I18n.parse(baseFile.text)

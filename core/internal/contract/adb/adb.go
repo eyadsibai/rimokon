@@ -63,7 +63,7 @@ func Main(args []string) (code int) {
 			f.Close()
 		}
 	}
-	appendTo("log", pyJSON(args))
+	appendTo("log", argsJSON(args))
 	mdns, ok := os.LookupEnv("ADB_MDNS")
 	if !ok {
 		mdns = "-"
@@ -71,7 +71,7 @@ func Main(args []string) (code int) {
 	appendTo("env", "ADB_MDNS="+mdns)
 	if len(args) == 4 && args[2] == "shell" && args[3] == "sh" {
 		script, _ := io.ReadAll(os.Stdin)
-		appendTo("script", pyJSON([]string{string(script)}))
+		appendTo("script", argsJSON([]string{string(script)}))
 		args[3] = string(script) // the TV runs what its shell reads
 	}
 	read := func(name, def string) string {
@@ -138,7 +138,7 @@ func Main(args []string) (code int) {
 		return 0
 	case len(args) > 1 && args[0] == "mdns" && args[1] == "services":
 		fmt.Println("List of discovered mdns services")
-		fmt.Println(strings.TrimRightFunc(read("mdns", ""), pySpace))
+		fmt.Println(strings.TrimRightFunc(read("mdns", ""), isSpace))
 		return 0
 	case len(args) > 0 && args[0] == "disconnect":
 		return 0
@@ -181,7 +181,7 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 			fmt.Println("      active=true")
 			fmt.Printf("      state=PlaybackState {state=%s, position=%s, buffered position=0, "+
 				"speed=0.0, updated=81725450, actions=3669, custom actions=[], active item id=-1, error=null}\n",
-				strings.TrimSpace(read("player_state", "PAUSED(2)")), pyInt(p*1000))
+				strings.TrimSpace(read("player_state", "PAUSED(2)")), whole(p*1000))
 			fmt.Printf("      metadata: size=3, description=%s, null, null\n", read("title", "A Film"))
 		} else {
 			fmt.Print(read("dump", ""))
@@ -196,7 +196,7 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 		if pos := read("position", ""); pos != "" {
 			p, _ := strconv.ParseFloat(strings.TrimSpace(pos), 64)
 			p += map[string]float64{"fast-forward": step, "rewind": -step}[key]
-			write("position", pyFloat(max(0, p)))
+			write("position", decimal(max(0, p)))
 		}
 		if now := map[string]string{"play": "PLAYING(3)", "pause": "PAUSED(2)"}[key]; now != "" && has("obeys") {
 			write("player_state", now)
@@ -217,9 +217,9 @@ func adbShell(args []string, state string, read func(string, string) string, wri
 	return 0
 }
 
-// pyJSON logs each command as a list of arguments with a space after each comma.
+// argsJSON is a command's arguments as a JSON list, with a space after each comma.
 // It escapes non-ASCII text and uses surrogate escapes to preserve invalid bytes.
-func pyJSON(list []string) string {
+func argsJSON(list []string) string {
 	var b strings.Builder
 	b.WriteByte('[')
 	for i, s := range list {
@@ -265,9 +265,9 @@ func pyJSON(list []string) string {
 	return b.String()
 }
 
-// pyFloat keeps the decimal point on whole numbers. It uses exponents for
+// decimal keeps the decimal point on whole numbers. It uses exponents for
 // nonzero magnitudes below 0.0001 or at least 1e16.
-func pyFloat(f float64) string {
+func decimal(f float64) string {
 	if a := math.Abs(f); a != 0 && (a >= 1e16 || a < 1e-4) {
 		return strconv.FormatFloat(f, 'e', -1, 64)
 	}
@@ -278,8 +278,8 @@ func pyFloat(f float64) string {
 	return s
 }
 
-// pyInt truncates toward zero, even for values too large for an int.
-func pyInt(f float64) string { return strconv.FormatFloat(math.Trunc(f)+0, 'f', 0, 64) } // (+0: -0 is 0)
+// whole truncates toward zero, even for values too large for an int.
+func whole(f float64) string { return strconv.FormatFloat(math.Trunc(f)+0, 'f', 0, 64) } // (+0: -0 is 0)
 
-// pySpace also accepts the four separators from 0x1c to 0x1f.
-func pySpace(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f }
+// isSpace also accepts the four separators from 0x1c to 0x1f.
+func isSpace(r rune) bool { return unicode.IsSpace(r) || r >= 0x1c && r <= 0x1f }

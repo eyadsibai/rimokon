@@ -195,7 +195,7 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 		return errors.New("already started or interrupted; check activity status before starting another")
 	}
 	if !stop && plan[0].Field == "power" && plan[0].Wanted == "on" {
-		if err := b.wakeForActivity(ctx, name, r.kind, tv, plan); err != nil {
+		if err := b.wakeForActivity(ctx, r.tv, tv, plan); err != nil {
 			return err
 		}
 	}
@@ -272,8 +272,14 @@ func (b *beam) runActivity(ctx context.Context, r *request) error {
 
 // wakeForActivity turns the TV on as the plain scene would, and waits for it as its wait-tv says. The
 // record leaves that out: stopping leaves the power as it is.
-func (b *beam) wakeForActivity(ctx context.Context, name, kind string, tv device.Driver, plan []activityStep) error {
-	if (&command{beam: b, drv: tv, tv: name, kind: kind}).on(ctx) != 0 {
+func (b *beam) wakeForActivity(ctx context.Context, saved *config.Dict, tv device.Driver, plan []activityStep) error {
+	name := saved.Value("name")
+	c := &command{beam: b, drv: tv, tv: name, kind: saved.Value("kind")}
+	code, asked := c.byRelay(ctx, saved)
+	if !asked {
+		code = c.on(ctx)
+	}
+	if code != 0 {
 		return errors.New("the TV didn't turn on; nothing else ran")
 	}
 	var wait []string

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httputil"
 	"net/url"
+	"path"
 	"strings"
 	"sync"
 
@@ -53,6 +54,7 @@ type shown struct {
 	Toast  string    `json:"toast"`
 	Alert  *lg.Alert `json:"alert,omitempty"` // one that waits for OK
 	Film   string    `json:"film"`            // the address of the video that's cast to it; /film is the video
+	Title  string    `json:"title"`           // which it came with, or its file's name
 	Paused bool      `json:"paused"`
 	Place  int       `json:"place"` // in the video, in seconds
 }
@@ -105,7 +107,10 @@ func (s *screen) look(st lg.State) shown {
 		now.Alert = &st.Alerts[len(st.Alerts)-1]
 	}
 	if d := st.DLNA; d != nil && (d.State == "PLAYING" || d.State == "PAUSED_PLAYBACK") {
-		now.Film, now.Paused, now.Place = d.URI, d.State != "PLAYING", s.sim.Played()
+		now.Film, now.Title, now.Paused, now.Place = d.URI, s.sim.Titled(), d.State != "PLAYING", s.sim.Played()
+		if u, err := url.Parse(d.URI); now.Title == "" && err == nil {
+			now.Title = strings.TrimSuffix(path.Base(u.Path), path.Ext(u.Path))
+		}
 	}
 	return now
 }

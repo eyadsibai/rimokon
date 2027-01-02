@@ -692,6 +692,10 @@ func (r rules) safeSetting(name, value string) error {
 // may change in a TV's line here.
 var macFromSetting = regexp.MustCompile(`(^|\s)mac=\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\})(\s|$)`)
 
+// plexName is a name that Plex's certificates have: 127-0-0-1.<a server's own part>.plex.direct. Its address is in it, and
+// Rimokon goes there without looking the name up.
+var plexName = regexp.MustCompile(`^([0-9]{1,3}(?:-[0-9]{1,3}){3})\.[0-9a-f]+\.plex\.direct(:[0-9]+)?$`)
+
 // safeURL is safeHost for a URL's host. A proxy may be written without http://.
 func (r rules) safeURL(text string) error {
 	if !strings.Contains(text, "://") {
@@ -701,7 +705,11 @@ func (r rules) safeURL(text string) error {
 	if err != nil {
 		return fmt.Errorf("%s isn't a URL whose host is known to be safe", text)
 	}
-	return r.safeHost(u.Host)
+	host := u.Host
+	if m := plexName.FindStringSubmatch(host); m != nil {
+		host = strings.ReplaceAll(m[1], "-", ".") + m[2]
+	}
+	return r.safeHost(host)
 }
 
 // safeJSON checks each host in a JSON file, or in one with a JSON value a line.

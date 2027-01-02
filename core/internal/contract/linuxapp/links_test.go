@@ -52,8 +52,17 @@ func onKind(t *testing.T, kind string) string {
 // hints is what a box says of a link: the lines under it with a link's or YouTube's sign.
 func (l looked) hints() []string {
 	return slices.DeleteFunc(slices.Clone(l.Texts), func(text string) bool {
+		text = strings.NewReplacer("\u200f", "", "\u2068", "", "\u2069", "").Replace(text) // (in Arabic the sign stands apart: marked)
 		return !strings.HasPrefix(text, "󰌹  ") && !strings.HasPrefix(text, "󰗃  ")
 	})
+}
+
+// marked is a line with a sign in front, as the windows have it in this language.
+func marked(lang, sign, line string) string {
+	if lang == "ar" { // from the right, with the sign apart
+		sign = "\u200f\u2068" + sign + "\u2069"
+	}
+	return sign + "  " + line
 }
 
 // box is what stands in the window's box.
@@ -112,11 +121,11 @@ func TestEveryBoxKnowsALink(t *testing.T) {
 					plays, queues := true, true
 					switch c.Kind {
 					case "web":
-						want = []string{"󰌹  " + word(box.web)}
+						want = []string{marked(lang, "󰌹", word(box.web))}
 					case "youtube":
-						want, queues = []string{"󰗃  " + word(box.video)}, box.queuesVideos
+						want, queues = []string{marked(lang, "󰗃", word(box.video))}, box.queuesVideos
 					case "youtubeNoVideo":
-						want, plays, queues = []string{"󰗃  " + word("remote.link.noVideo."+c.Reason)}, false, false
+						want, plays, queues = []string{marked(lang, "󰗃", word("remote.link.noVideo."+c.Reason))}, false, false
 					case "":
 						plays, queues = false, false
 					default:

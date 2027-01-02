@@ -318,6 +318,19 @@ func mainWithRun(args []string, get Lookup, in io.Reader, out, diagnostic io.Wri
 		}
 		return 0
 	}
+	if len(args) > 1 && args[1] == namesArg {
+		if len(args) != 3 || args[2] == "" {
+			fmt.Fprintln(diagnostic, namesArg+` needs the TV's address: "$(rimokon tv host)"`)
+			return 2
+		}
+		ctx, done := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM, syscall.SIGHUP)
+		defer done()
+		if err := whatItNames(ctx, args[2], out); err != nil {
+			fmt.Fprintln(diagnostic, err)
+			return 1
+		}
+		return 0
+	}
 	if len(args) != 1 {
 		fmt.Fprintln(diagnostic, "the directed LG runner takes its explicit hardware opt-ins from the environment")
 		return 2

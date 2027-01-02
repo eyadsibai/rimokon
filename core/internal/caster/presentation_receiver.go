@@ -34,6 +34,7 @@ type presentationReceiver interface {
 
 type presentationDLNA struct {
 	player          *dlna.Player
+	on              func(context.Context) error // an error for a TV that's off by now (PresentationTV.Check)
 	expected, title string
 	start           *clipStart
 }
@@ -70,6 +71,9 @@ func (r *presentationDLNA) owned(ctx context.Context) (string, error) {
 	return state, nil
 }
 func (r *presentationDLNA) load(ctx context.Context, title, url string) error {
+	if err := r.on(ctx); err != nil {
+		return err
+	}
 	state, uri, err := r.status(ctx)
 	if err != nil {
 		return err
@@ -130,6 +134,9 @@ func (r *presentationDLNA) again(ctx context.Context) (bool, error) {
 		return false, nil
 	}
 	if _, err := r.owned(ctx); err != nil {
+		return false, err
+	}
+	if err := r.on(ctx); err != nil {
 		return false, err
 	}
 	return r.start.onceMore(ctx, func(ctx context.Context) error {

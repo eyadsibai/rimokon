@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -89,6 +90,52 @@ func TestTheVolumeIsPutBackWhenTheAppDoesntOpen(t *testing.T) {
 			}
 			if note := strings.Contains(stderr.String(), "the volume is still"); note != (c.note != "") || !strings.Contains(stderr.String(), c.note) {
 				t.Errorf("said %q", stderr.String())
+			}
+		})
+	}
+}
+
+// An app can take a minute and more to open. The volume is only locked for the first seconds of that, and what somebody sets
+// meanwhile stays.
+func TestASlowAppLeavesTheVolumeToOthers(t *testing.T) {
+	was := startupHold
+	startupHold = time.Millisecond
+	t.Cleanup(func() { startupHold = was })
+	for name, c := range map[string]struct {
+		theirs int // what somebody sets meanwhile, 0 for nothing
+		opens  bool
+		want   int
+	}{
+		"it opens":                           {0, true, 20},
+		"set meanwhile, and it opens":        {11, true, 11},
+		"it doesn't open":                    {0, false, 35},
+		"set meanwhile, and it doesn't open": {11, false, 11},
+	} {
+		t.Run(name, func(t *testing.T) {
+			sandbox(t, startupConf)
+			settings, err := config.Settings()
+			if err != nil {
+				t.Fatal(err)
+			}
+			s := &failingTV{startupTV: startupTV{t: t, level: 35}}
+			s.during = func() error {
+				if err := s.AudioDestination().WithVolumePolicy(context.Background(), func(context.Context) error {
+					if c.theirs > 0 {
+						s.level = c.theirs
+					}
+					return nil
+				}); err != nil {
+					t.Errorf("nobody else can set the volume: %v", err)
+				}
+				if c.opens {
+					return nil
+				}
+				return device.Errorf(device.ErrRefused, "404 no such app")
+			}
+			var out, stderr strings.Builder
+			cmd := &command{beam: &beam{stdout: &out, stderr: &stderr, settings: settings}, drv: fakeDriver{s: s}}
+			if code := cmd.app(t.Context(), []string{"netflix"}); (code == 0) != c.opens || s.level != c.want {
+				t.Errorf("exit %d, the volume is %d, want %d; %q", code, s.level, c.want, stderr.String())
 			}
 		})
 	}

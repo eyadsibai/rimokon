@@ -315,6 +315,20 @@ func TestAndroidSDKEmulator(t *testing.T) {
 		e.wait("HOME from the pipe after talking", 20*time.Second, func() bool { app := e.resumed(); return app != "" && app != settings })
 		p.finish()
 	})
+	// Nobody knows yet whether an Android TV answers when it's asked whether it hears (#760). So this asks Google's own
+	// service, and writes that into the log. Whatever it answers, a key has to work after that.
+	t.Run("asked whether it hears", func(t *testing.T) {
+		e := *e
+		e.t = t
+		e.openSettings()
+		a, err := e.asker()
+		must(t, err)
+		t.Logf("Google's remote service, while the TV is on: %s", a.hears(5, 3*time.Second))
+		if err := a.press(keyHome); err != nil {
+			e.command("key", "HOME").ok(t)
+		}
+		e.wait("HOME after the questions", 20*time.Second, func() bool { app := e.resumed(); return app != "" && app != settings })
+	})
 	t.Run("off and on", func(t *testing.T) {
 		e := *e
 		e.t = t
@@ -323,6 +337,11 @@ func TestAndroidSDKEmulator(t *testing.T) {
 		r := e.command("status")
 		if r.code != 0 || !regexp.MustCompile(`(?m)^power: +Standby$`).MatchString(r.out) {
 			t.Fatal("status doesn't say Standby")
+		}
+		if a, err := e.asker(); err != nil { // (for the log only, as above)
+			t.Logf("Google's remote service, in standby: %v", err)
+		} else {
+			t.Logf("Google's remote service, in standby: %s", a.hears(5, 3*time.Second))
 		}
 		e.command("on").ok(t)
 		e.wait("Awake", 30*time.Second, func() bool { return e.wakefulness() == "Awake" })

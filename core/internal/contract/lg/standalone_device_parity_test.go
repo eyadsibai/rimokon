@@ -42,8 +42,10 @@ func TestTVYouTubeSearchStdinRemainsPrivate(t *testing.T) {
 	h.Stub("yt-dlp", "printf '%s\\n' \"$@\" > \"$HOME/yt-argv\"\n"+
 		"cat > \"$HOME/yt-query\"\n"+
 		"printf '%s\\n' '{\"entries\": [{\"id\": \"dQw4w9WgXcQ\", \"title\": \"found\"}]}'\n")
-	got := h.input(standaloneStdinLink+"\n").Beam("tv", "ytsearch", "--stdin")
-	got.Want(1, "", "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+	for _, args := range [][]string{{"--stdin"}, {"--on-tv", "--stdin"}} {
+		h.input(standaloneStdinLink+"\n").Beam(append([]string{"tv", "ytsearch"}, args...)...).
+			Want(1, "", "beam: that's a link, not a search: play it with rimokon tv youtube (a YouTube video) or rimokon cast (any other link)\n")
+	}
 	if _, err := os.Stat(h.Path("yt-argv")); !os.IsNotExist(err) {
 		t.Errorf("a pasted link invoked yt-dlp: %v", err)
 	}
@@ -93,5 +95,10 @@ func TestYouTubeSearchStdinErrorsDoNotQuoteInput(t *testing.T) {
 		h.File("synthetic-failure", tc.failure+"\n", 0o600)
 		h.Stub("yt-dlp", "cat >/dev/null\ncat \"$HOME/synthetic-failure\" >&2\nexit 1")
 		h.input(tc.query+"\n").Beam("youtube", "search", "--stdin").Want(1, "", tc.want)
+	}
+	// The log gives a reason of its own, as yt-dlp's could quote the search in yet another way. The second
+	// failure's line is the same as the first's, and the log leaves out a line that comes again.
+	if log := h.read("state/beam/beam.log"); !strings.Contains(log, "YouTube search failed") || strings.Contains(log, "Unsupported") || strings.Contains(log, "parse JSON") {
+		t.Errorf("the log of two failed searches:\n%s", log)
 	}
 }

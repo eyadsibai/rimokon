@@ -14,7 +14,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// The app's own Store, panel and remote window (macos/Tests/AppTests). macos/test-shell.sh runs it on
+// The app's own Store, panel and windows (macos/Tests/AppTests). macos/test-shell.sh runs it on
 // a Mac; elsewhere on Darwin the Swift compiler may be missing.
 func TestMacApp(t *testing.T) {
 	if os.Getenv("RIMOKON_MAC_SWIFT_APP") != "1" {
@@ -22,9 +22,10 @@ func TestMacApp(t *testing.T) {
 	}
 	h := macFake(t)
 	h.File("waiting", youtube.Waiting+"\n", 0o600)
+	h.File("kinds", read(t, "core", "internal", "cli", "testdata", "kinds", "abilities.jsonl"), 0o600) // what each kind of TV can do
 	macAppTests(t, h, contract.Repo("macos", "Sources", "Beam"))
 	p := h.Program("app-tests")
-	h.Within(150*time.Second, "the Mac app's tests", p.Ended)
+	h.Within(240*time.Second, "the Mac app's tests", p.Ended)
 	if r := p.Wait(); r.Code != 0 {
 		t.Fatalf("exit %d\n%s\n%s", r.Code, r.Out, r.Err)
 	}

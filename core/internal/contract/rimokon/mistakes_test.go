@@ -135,6 +135,11 @@ cast --all --to lg film.mp4
 cast --banana film.mp4
 cast play --banana film.mp4
 cast play --start banana film.mp4
+cast play --at 5
+cast play --at banana film.mp4
+cast play --at -5 film.mp4
+cast --at
+cast --at banana film.mp4
 cast --library
 videos now
 library pleh
@@ -148,9 +153,34 @@ library search
 library recent --banana
 library recent --limit banana
 library recent --library nobody
+library continue now
+library continue --banana
+library continue --limit banana
+library continue --library nobody
 library browse --library nobody
 library list all
 library discover now
+plex pleh
+plex login now
+plex servers now
+plex servers --banana
+plex use a b
+plex use attic --name
+plex use attic --name My-Films
+plex continue now
+plex continue --banana
+plex resume lg
+plex resume nobody 1
+plex resume lg 1 2
+plex resume lg 1 --banana
+plex bind nobody
+plex bind lg a b
+plex bind --banana
+plex unbind nobody
+plex unbind lg now
+plex titles nobody on
+plex titles lg maybe
+plex logout now
 apps fish
 apps --banana
 apps --all --banana

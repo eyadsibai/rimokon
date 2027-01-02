@@ -48,6 +48,13 @@ struct CastView: View {
             caster.offer(tvs(forYouTube: youTube).map(\.id), insteadOf: tvs(forYouTube: !youTube).map(\.id))
         }
         .onDisappear { caster.watch(false); store.watching -= 1 }
+        .alert("Change the speakers?", isPresented: Binding(get: { caster.question != nil }, set: { if !$0 { caster.question = nil } }),
+               presenting: caster.question) { question in
+            Button("Go on") { caster.goOn(question) }
+            Button("Leave it as it is", role: .cancel) {}
+        } message: { question in
+            Text(question.text)
+        }
     }
 
     // MARK: library
@@ -84,9 +91,9 @@ struct CastView: View {
                 }
                 .disabled(caster.libBusy || !libCurrent)
             }
-            if caster.source.isEmpty && castable.count > 1 {
+            if !severalTVs.isEmpty || !castableSpeakers.isEmpty {
                 castToMenu
-                if caster.castTo.count > 1 {
+                if caster.broadcasting && caster.castTo.count > 1 {
                     Text(notInStep).font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -98,7 +105,7 @@ struct CastView: View {
                     .textFieldStyle(.roundedBorder)
                     .onSubmit {
                         if link == .youtubeNoVideo { caster.error = PastedLink.noVideo(trimmedQuery) }
-                        else if link == .youtube && !caster.broadcasting && PastedLink.hasYouTubeApp(store.tvKind) {
+                        else if link == .youtube && !caster.broadcasting && caster.speakers.isEmpty && PastedLink.hasYouTubeApp(store.tvKind) {
                             // A YouTube video plays in the TV's YouTube app, as from the remote
                             caster.playYouTube(trimmedQuery); query = ""
                         }
@@ -145,6 +152,9 @@ struct CastView: View {
     private func tvs(forYouTube: Bool) -> [TVEntry] {
         store.tvs.filter { ($0.kind != "cec" && !$0.controlOnly) || (forYouTube && $0.opensYouTube) }
     }
+    /// Those to pick from for a broadcast, which plays nothing from a library
+    private var severalTVs: [TVEntry] { caster.source.isEmpty && castable.count > 1 ? castable : [] }
+    private var castableSpeakers: [SpeakerEntry] { store.speakers.filter(\.canCast) }
 
     private var notInStep: String {
         Locale.current.language.languageCode?.identifier == "ar"
@@ -153,28 +163,47 @@ struct CastView: View {
     }
 
     private var castToLabel: String {
-        if caster.castTo.isEmpty { return "This TV" }
-        if Set(caster.castTo) == Set(castable.map(\.id)) { return "All TVs" }
-        return caster.castTo.map { $0.replacingOccurrences(of: "_", with: " ") }.joined(separator: ", ")
+        let speakers = caster.speakers
+        if speakers.count > 1 && Set(speakers) == Set(castableSpeakers.map(\.id)) { return "All speakers" }
+        if speakers.isEmpty && !caster.broadcasting { return store.tvs.isEmpty ? "pick a speaker" : "This TV" }
+        if speakers.isEmpty && Set(caster.castTo) == Set(castable.map(\.id)) { return "All TVs" }
+        return (speakers.isEmpty ? caster.castTo : speakers).map { $0.replacingOccurrences(of: "_", with: " ") }.joined(separator: ", ")
     }
 
-    /// The current TV, or several at once (a broadcast)
+    /// The current TV, several at once (a broadcast), or speakers, which play only the sound
     private var castToMenu: some View {
         Menu {
-            Button("This TV") { caster.castTo = [] }
-            Divider()
-            ForEach(castable) { tv in
-                Toggle(tv.title, isOn: Binding(
-                    get: { caster.castTo.contains(tv.id) },
-                    set: { on in caster.castTo = on ? caster.castTo + [tv.id] : caster.castTo.filter { $0 != tv.id } }))
+            if !store.tvs.isEmpty {
+                Button("This TV") { caster.castTo = []; caster.castOn = [] }
             }
-            Divider()
-            Button("All TVs") { caster.castTo = castable.map(\.id) }
+            if !severalTVs.isEmpty {
+                Divider()
+                ForEach(severalTVs) { tv in
+                    Toggle(tv.title, isOn: Binding(
+                        get: { caster.castTo.contains(tv.id) },
+                        set: { on in caster.castTo = on ? caster.castTo + [tv.id] : caster.castTo.filter { $0 != tv.id } }))
+                }
+                Divider()
+                Button("All TVs") { caster.castTo = castable.map(\.id) }
+            }
+            if !castableSpeakers.isEmpty {
+                Divider()
+                ForEach(castableSpeakers) { speaker in
+                    Toggle(speaker.title, isOn: Binding(
+                        get: { caster.speakers.contains(speaker.id) },
+                        set: { on in caster.castOn = on ? caster.speakers + [speaker.id] : caster.speakers.filter { $0 != speaker.id } }))
+                }
+                if castableSpeakers.count > 1 {
+                    Divider()
+                    Button("All speakers") { caster.castOn = castableSpeakers.map(\.id) }
+                }
+            }
         } label: {
-            Label("Play on: \(castToLabel)", systemImage: "tv")
+            Label("Play on: \(castToLabel)", systemImage: caster.speakers.isEmpty ? "tv" : "speaker.wave.2")
         }
         .fixedSize()
-        .help("Play on several TVs at once: pick them, or All TVs")
+        .help(castableSpeakers.isEmpty ? "Play on several TVs at once: pick them, or All TVs"
+              : "Play on several TVs at once, or only the sound on speakers: pick them")
         .task(id: castable) { caster.castable = castable.map(\.id) }
     }
 
@@ -242,6 +271,14 @@ struct CastView: View {
                     control("forward.end.fill", "Next") { caster.command(["next"]) }
                     control("stop.fill", "Stop") { caster.command(["stop"]) }
                     Spacer()
+                }
+                if caster.active && !caster.status.speakers.isEmpty {  // all of them (a TV has the remote for that)
+                    HStack(spacing: 14) {
+                        Spacer()
+                        control("speaker.minus", "Volume down") { caster.command(["vol", "down"]) }
+                        control("speaker.plus", "Volume up") { caster.command(["vol", "up"]) }
+                        Spacer()
+                    }
                 }
             }
             Divider()
