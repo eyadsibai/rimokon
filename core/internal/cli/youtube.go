@@ -37,6 +37,9 @@ func (c *command) youtube(ctx context.Context, args []string) int {
 	if w, ok := c.drv.(device.Prompter); ok {
 		w.PromptTo(c.stderr)
 	}
+	if code := c.wakeForApp(ctx); code != 0 {
+		return code
+	}
 	if err := p.PlayYouTube(ctx, link, func(msg string) { fmt.Fprintln(c.stdout, msg) }); err != nil {
 		return c.say(err)
 	}

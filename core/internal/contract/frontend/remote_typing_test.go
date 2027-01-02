@@ -46,7 +46,7 @@ func TestRemoteTypingPipeRecovery(t *testing.T) {
 	functions.WriteString("var exited = " + strings.TrimPrefix(block(child, "onExited: function(code)", "\n  }"), "onExited: ") + "\n")
 	change := strings.TrimSuffix(strings.TrimPrefix(block(child, "onRunningChanged:", "\n  onExited:"), "onRunningChanged:"), "\n  onExited:")
 	functions.WriteString("function runningChanged() {" + change + "}\n")
-	functions.WriteString("function acceptText() " + strings.TrimPrefix(block(field, "onAccepted: {", "\n    }"), "onAccepted: ") + "\n")
+	functions.WriteString("function acceptText() " + strings.TrimPrefix(block(field, "function entered() {", "\n    }"), "function entered() ") + "\n")
 	functions.WriteString("var textKey = " + strings.TrimPrefix(block(field, "Keys.onPressed: function(event)", "\n    }"), "Keys.onPressed: ") + "\n")
 	const mock = `
 var win = globalThis, typing = globalThis, remote = globalThis, youtube = globalThis, connected = false, visible = true, live = true, rebinding = false, everConnected = false, notPaired = false;

@@ -153,6 +153,22 @@ The device picker lists all speakers, including those linked to a TV. Selecting 
 
 `brew install --cask eyadsibai/tap/rimokon` installs it (with the commands). From a source checkout, `macos/build-app.sh --install` builds `~/Applications/Rimokon.app` instead (needs Xcode's command-line tools); it isn't notarized, so the first time, right-click it and choose Open. `open rimokon://remote` and `open rimokon://cast` open its windows from scripts and Shortcuts. The former `beam://` links still work. The bundle identifier stays `tv.beam.Beam`, preserving the app’s settings and permissions.
 
+From macOS 15 on, the Mac asks whether Rimokon may find devices on your local network. Allow it, or the app reaches no TV. You can change that later in **System Settings**, **Privacy & Security**, **Local Network**.
+
+### From Raycast
+
+The [Raycast extension](../raycast/README.md) turns a TV on or off, sets its volume, plays video files on it, runs a scene, and opens the app's Remote window. It needs Rimokon 0.14 or later.
+
+It isn't in the Raycast Store yet. Its tests use simulated TVs and a stand-in for Raycast. It hasn't been tried in Raycast on a Mac. To load it, install [Node.js](https://nodejs.org) 22.22.2 or newer and get the source, then run:
+
+```sh
+cd raycast
+npm ci
+npm run dev
+```
+
+The commands appear in Raycast, and stay there when you stop `npm run dev` with Ctrl+C.
+
 ## Preview the v0.12 controls
 
 The [approved design](design/remote-controls.md) shows the planned panel and windows on Omarchy, macOS and standalone Linux. Try [Previous, Play/Pause and Next](design/remote-controls.md#playback-in-the-panel) from the panel while a TV app is playing. In the [two-room example](https://rimokon.dev/remote-study.html?setup=switch), switch Remote to Bedroom while a film keeps playing in Living room. The [Windows tray preview](design/remote-controls.md#windows-tray-preview) explores the same actions for a future port. All previews use simulated devices. The instructions above describe the current apps.
