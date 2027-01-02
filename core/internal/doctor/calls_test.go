@@ -67,6 +67,8 @@ func TestPausingTheTVDuringACall(t *testing.T) {
 		}, want: []Check{isOn, {"calls", Skip, "rimokon mpris", "it pauses the TV, and whether it runs can't be seen here (there's no session bus)", ""}, quiet, anLG}},
 
 		{name: "a Samsung", conf: tv("samsung", "") + on,
+			want: []Check{isOn, runs, quiet, {"calls", OK, "den", "says whether something plays in YouTube, and not in its other apps, which are left alone", ""}}},
+		{name: "a TV with DLNA", conf: tv("dlna", "") + on,
 			want: []Check{isOn, runs, quiet, {"calls", Warn, "den", "doesn't say whether its own apps play, so they're left alone; what Rimokon casts is paused", ""}}},
 		{name: "over HDMI", conf: "[tv.den]\nkind = \"cec\"\nhost = \"auto\"\n" + on,
 			want: []Check{isOn, runs, quiet, {"calls", Warn, "den", "doesn't say whether its own apps play, so they're left alone", ""}}},

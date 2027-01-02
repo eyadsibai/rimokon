@@ -75,17 +75,17 @@ func TestWhatAKindSaysOfItself(t *testing.T) {
 			}
 		}
 		_, video := drv.(device.YouTubePlayer)
+		_, follows := drv.(device.AppFollower)
 		_, message := drv.(device.Notifier)
 		_, alert := drv.(device.Alerter)
 		_, devMode := drv.(device.DevModer)
 		_, debugged := drv.(interface{ UsesADB() bool })
 		_, seeks := drv.(device.Seeker)
-		_, follows := drv.(device.AppFollower)
 		commander, own := drv.(device.OwnCommander)
 		for what, is := range map[string][2]bool{
-			"YouTube": {about.YouTube, video}, "Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert},
+			"YouTube": {about.YouTube, video}, "Messages": {about.Messages, message}, "Alerts": {about.Alerts, alert}, "TellsPlay": {about.TellsPlay != "", follows},
 			"DevMode": {about.DevMode, devMode}, "NetworkDebugging": {about.NetworkDebugging, debugged},
-			"Seeks": {about.Seeks, seeks}, "TellsPlay": {about.TellsPlay != "", follows}, "Commands": {len(about.Commands) > 0, own},
+			"Seeks": {about.Seeks, seeks}, "Commands": {len(about.Commands) > 0, own},
 		} {
 			if is[0] != is[1] {
 				t.Errorf("%s: %s %t, and its driver: %t", kind, what, is[0], is[1])

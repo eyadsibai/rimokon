@@ -17,6 +17,7 @@
 //     ms.channel.emit's ed.installedApp.get and ed.apps.launch;
 //   - the REST API on the same ports: GET /api/v2/ (the device info, with PowerState and
 //     wifiMac) and GET, POST and DELETE /api/v2/applications/<id> (status, launch, close);
+//   - DIAL on 8001: whether YouTube runs, and which screen of YouTube's lounge it has (Screen);
 //   - a DLNA MediaRenderer on 9197 with RenderingControl (volume and mute go through it, as
 //     on real Samsung TVs) and AVTransport (what `beam cast` plays videos through), and
 //     SSDP answers for it and RemoteControlReceiver;
@@ -85,6 +86,12 @@ const (
 	DefaultModel = "QE55Q60AAUXXU"
 )
 
+// youTube is the YouTube app, and Screen the ID of its screen in YouTube's lounge, which it has while it runs.
+const (
+	youTube = "111299001912"
+	Screen  = "simulated-samsung"
+)
+
 // App is an app the TV has. Type 2 is a web app that takes a DEEP_LINK, 4 a native one.
 type App struct {
 	ID   string
@@ -93,7 +100,7 @@ type App struct {
 }
 
 var defaultApps = []App{
-	{"111299001912", "YouTube", 2}, {"3201907018807", "Netflix", 2}, {"3201910019365", "Prime Video", 2},
+	{youTube, "YouTube", 2}, {"3201907018807", "Netflix", 2}, {"3201910019365", "Prime Video", 2},
 	{"3201512006963", "Plex", 2}, {"org.tizen.browser", "Internet", 4},
 }
 
@@ -310,6 +317,7 @@ func start(opts Options) (s *Sim, err error) {
 		{Methods: "GET", Path: "/api/v2/", Handle: s.deviceInfo},
 		{Path: "/api/v2/applications/{id}", Handle: s.application},
 		{Methods: "GET", Path: "/api/v2/channels/{name}", Handle: s.channel},
+		{Methods: "GET", Path: "/ws/apps/YouTube", Handle: s.whenOn(s.dial)},
 	}
 	s.tls, s.cert, s.api = ls[1], cert, api
 	s.server.Serve(ls[0], nil, api)
@@ -720,6 +728,27 @@ func (s *Sim) application(w http.ResponseWriter, r *http.Request, id string) {
 		on := s.st.App == id
 		simkit.ReplyJSON(w, 200, simkit.Dict("id", id, "name", s.apps[n].Name, "running", on, "version", "1.0.0", "visible", on))
 	}
+}
+
+// dial is what DIAL says of YouTube, in the words of a real Samsung of 2021
+// (https://gist.github.com/xdavidhu/cb87f926924bc174e6073b9f0b9d764e; the lounge's token, which it gave too, is left out).
+func (s *Sim) dial(w http.ResponseWriter, _ *http.Request) {
+	s.mu.Lock()
+	state, screen := "stopped", ""
+	if s.st.App == youTube {
+		state, screen = "running", "\n  <screenId>"+Screen+"</screenId>"
+	}
+	s.mu.Unlock()
+	simkit.Reply(w, 200, "text/xml", `<?xml version="1.0" encoding="UTF-8"?>
+<service xmlns="urn:dial-multiscreen-org:schemas:dial" dialVer="2.2" xmlns:atom="http://www.w3.org/2005/Atom">
+<name>YouTube</name>
+<options allowStop="true"/>
+<state>`+state+`</state>
+<version>2.1.498</version>
+<link rel="run" href="run"/>
+<additionalData>`+screen+`
+</additionalData>
+</service>`)
 }
 
 // ----- the remote control WebSocket -----

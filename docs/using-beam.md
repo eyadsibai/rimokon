@@ -895,11 +895,14 @@ What Rimokon casts pauses on any TV. What the TV's own apps play pauses where th
 
 | TV | Its own apps |
 |---|---|
-| LG | From webOS 7 (2022) on, every app that plays video or music. On an older one, only YouTube, and the TV may show for a moment that this computer has linked to it |
+| LG | From webOS 7 (2022) on, every app that plays video or music. On an older one, only YouTube |
 | Android TV | Most apps, with [network debugging](#android-tv-network-debugging-adb) on |
 | Roku | The channels that use the Roku's own player. Some say nothing, and stay as they are |
 | Chromecast | Whatever is cast to it, from a phone too |
-| Samsung, HDMI-CEC and other TVs with DLNA | None: they don't say whether an app plays |
+| Samsung | Only YouTube |
+| HDMI-CEC and other TVs with DLNA | None: they don't say whether an app plays |
+
+On an older LG and on a Samsung, Rimokon hears it from YouTube, over the internet, and the TV may show for a moment that this computer has linked to it.
 
 Every app that uses the microphone counts as a call, except those for dictation, sound settings and recording. To choose yourself:
 
