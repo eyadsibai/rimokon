@@ -205,14 +205,11 @@ func record(name string, args []string, out io.Writer, atEnd func() error) int {
 		fmt.Fprintln(os.Stderr, "stream node 57 error: no target node available")
 		return 1
 	}
-	const period = 100 * time.Millisecond
-	more := make([]byte, 2*Rate*int(period/time.Millisecond)/1000)
-	if then == "noise" {
-		for i := range more {
-			more[i] = byte(i * 7 % 251)
-		}
+	more := Noise()
+	if then != "noise" {
+		clear(more)
 	}
-	tick := time.NewTicker(period)
+	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
 	for {
 		select {
@@ -228,6 +225,15 @@ func record(name string, args []string, out io.Writer, atEnd func() error) int {
 			}
 		}
 	}
+}
+
+// Noise is what comes every tenth of a second with MIC_STUB_THEN=noise.
+func Noise() []byte {
+	b := make([]byte, 2*Rate/10)
+	for i := range b {
+		b[i] = byte(i * 7 % 251)
+	}
+	return b
 }
 
 // swapped writes samples with the high byte first.

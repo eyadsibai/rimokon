@@ -389,19 +389,26 @@ func TestVoice_NotInAScene(t *testing.T) {
 // Nothing of what was said is anywhere but on its way to the TV: not in the log, and not in a file, whatever happens.
 func TestVoice_NothingIsKept(t *testing.T) {
 	h := newListener(t, "pw-record", "arecord").with("BEAM_LOG_DEBUG=1")
-	tm := h.Terminal("voice")
+	sound, err := os.ReadFile(spokenFile())
+	must(t, err)
+	tm := h.with("MIC_STUB_THEN=noise").Terminal("voice")
 	tm.WaitFor(listening)
+	h.Until("the TV to hear what's said while it listens", func() bool { return h.state().Voice.Bytes > len(sound)+recorder.Rate })
 	tm.Type("\r")
 	tm.WantEnd(0)
-	h.wantHeard(0)
+	h.over(0)
 	h.with("MIC_STUB_THEN=gone").Beam("voice")
 	h.sim.Set(to{"voice_mode": "refuse"})
 	h.Beam("voice")
 
-	sound, err := os.ReadFile(spokenFile())
-	must(t, err)
-	part := sound[6000:6048] // (from a multiple of 3 on, so that base64 has it in one way only)
-	forms := [][]byte{part, []byte(hex.EncodeToString(part)), []byte(base64.StdEncoding.EncodeToString(part))}
+	var forms [][]byte
+	for at, sound := 0, append(sound[6000:6048:6048], recorder.Noise()...); at+48 <= len(sound); at += 48 {
+		part := sound[at : at+48]
+		forms = append(forms, part, []byte(hex.EncodeToString(part)), []byte(strings.Trim(fmt.Sprint(part), "[]")))
+		for skip := range 3 { // (where base64's groups of three begin isn't known)
+			forms = append(forms, []byte(base64.StdEncoding.EncodeToString(part[skip:skip+45])))
+		}
+	}
 	files := 0
 	must(t, filepath.WalkDir(h.Dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || !d.Type().IsRegular() {
