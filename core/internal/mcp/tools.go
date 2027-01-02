@@ -16,6 +16,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
@@ -34,7 +35,7 @@ type tool struct {
 // limits are how many seconds each tool's command may take. A video's has more than it takes at most, so that
 // it gives up first, and says why.
 var limits = map[string]time.Duration{"status": 30, "list_tvs": 15, "list_speakers": 15, "power_on": 60,
-	"power_off": 60, "volume": 30, "open_app": 30, "press_key": 30, "type_text": 30, "alert": 60, "run_scene": 180, "cast": 90,
+	"power_off": 60, "volume": 30, "open_app": device.AppLaunchWait / time.Second, "press_key": 30, "type_text": 30, "alert": 60, "run_scene": 180, "cast": 90,
 	"cast_control": 30, "youtube_search": 45, "youtube_play": youtube.Most/time.Second + 20}
 
 var tools = sync.OnceValue(func() map[string]*tool {

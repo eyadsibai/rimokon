@@ -185,10 +185,30 @@ type Recogniser interface {
 }
 
 // KeyHolder is a Driver that can hold a key down until the duration elapses or
-// ctx ends, then release it on the same connection.
+// ctx ends, then release it.
 type KeyHolder interface {
 	HoldKey(ctx context.Context, key Key, duration time.Duration) error
 }
+
+// LongPresser is a Session that can keep a key down on its TV for as long as it's down in a remote (Samsung): the
+// TV then repeats it by itself, or does what it does at a long press. Rimokon's own pipe (cli/pipe.go) names
+// LongPressKeys in its first line (hold_keys), and takes hold and release for them. The volume's keys are never
+// among them: each of their steps has to be within the volume limits.
+type LongPresser interface {
+	LongPressKeys() []Key
+	// KeyDown presses one of them, unless it's too late for that (keypress).
+	KeyDown(ctx context.Context, k Key) (Held, error)
+}
+
+// Held is a key that's down on the TV. Whoever has it calls Up, however the remote ends, and soon after Lost.
+type Held struct {
+	Up   func() error    // lets it go, also once the ctx that it was pressed with is done
+	Lost <-chan struct{} // closes when the connection it was pressed on ends
+}
+
+// ErrStillHeld is a key that may still be down on the TV, which couldn't be told that it's up.
+var ErrStillHeld = Errorf(ErrUnreachable, "the connection to the TV closed before Rimokon let go of the key; "+
+	"if the TV goes on with it, press the key on the TV's own remote")
 
 // Leveler is a Session whose volume is set a step at a time (an HDMI-CEC audio system):
 // it may stop short of to (a level it can't reach, or a volume that doesn't move), and
@@ -292,12 +312,10 @@ type Supporter interface {
 	Supported() error
 }
 
-// ToolCommander is a Driver whose TV's tool had commands of its own that beam has no word
-// for (cec's find and host): beam tv <verb> runs them as the tool did, without a
-// session, with their arguments as given, what they print to out. Its errors are said in
-// the kind's voice.
-type ToolCommander interface {
-	ToolCommand(ctx context.Context, verb string, args []string, out io.Writer) error
+// OwnCommander is a Driver of a kind with commands of its own (Kind.Commands; cec's find and host):
+// rimokon tv <verb> runs them without a session, with their arguments as given, what they print to out.
+type OwnCommander interface {
+	OwnCommand(ctx context.Context, verb string, args []string, out io.Writer) error
 }
 
 // Remoter is a Session (or a Driver, which connects itself) that runs beam remote, the remote in a terminal: keys from term
@@ -413,8 +431,12 @@ type AppLaunchPreparer interface {
 	PrepareAppLaunch(ctx context.Context, say func(string)) error
 }
 
+// AppLaunchWait is the longest that rimokon app takes, with waking the TV: what runs it for somebody (the phone
+// page, the agents' tool) waits that long, or the TV would be on without the app.
+const AppLaunchWait = 3 * time.Minute
+
 // AppCloser is a Driver that closes the app the user's words name, at least one of them:
-// beam close. It returns what it closed, which beam says ("closed com.example.app").
+// rimokon close. It returns what it closed, which beam says ("closed com.example.app").
 // Nothing is opened in its place.
 type AppCloser interface {
 	CloseApp(ctx context.Context, words []string) (string, error)
@@ -433,10 +455,6 @@ type AppLister interface {
 type TextTyper interface {
 	TypeText(ctx context.Context, text string, enter, asKeys bool) error
 }
-
-// NoQuit is a Session that can't close an app (Samsung): beam close says so before it
-// asks the TV anything.
-type NoQuit interface{ NoQuit() }
 
 // KeyPacer is a Session that spaces key presses itself (Samsung's keyGap, before each key
 // but the first): beam key adds no wait of its own, so nothing waits after the last key.
@@ -457,7 +475,7 @@ type FallbackApps interface {
 // InputMenu is a Session whose TV can't list its inputs (Inputs is ErrUnsupported) but
 // shows its own menu of them (Samsung's source menu): beam input with no argument opens
 // it. (On a TV that can't list its inputs, beam input <n> asks SetInput for HDMI n by
-// number, an Input whose ID is "HDMI_<n>", <n> as typed.)
+// number, an Input whose ID is "HDMI_<n>".)
 type InputMenu interface {
 	InputMenu(ctx context.Context) error
 }

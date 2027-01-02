@@ -72,7 +72,9 @@ func TestOrder_WhichMistakeIsSaid(t *testing.T) {
 		{"the kind, then a word that's nothing", []string{"-t", "odd", "nothing_like_it"}, 1, oddKind},
 		{"a private message's TV by its whole name, before whether it's there", []string{"-t", "gone", "notify", "--stdin"}, 2,
 			"beam: notify --stdin needs an explicit, exact TV name (-t NAME)\n"},
-		{"the words, before a TV that has no address", []string{"-t", "wall", "tv", "cast", "status"}, 1,
+		{"the words, before a TV that has no address", []string{"-t", "wall", "tv", "vol", "loud"}, 2,
+			"beam: the volume is a number from 0 to 100, up or down\n"},
+		{"a TV that has no address", []string{"-t", "wall", "tv", "vol"}, 1,
 			"beam: set the TV's host in " + h.Path("config/beam/config.toml") + " (or run: rimokon setup)\n"},
 	} {
 		h.Beam(tc.args...).Want(tc.code, "", tc.err)
@@ -285,9 +287,6 @@ func TestOrder_CastHostIsADLNATVsAddress(t *testing.T) {
 	t.Parallel()
 	h := orderHome(t, "default = 'wall'\n[tv.wall]\nkind = 'dlna'\n", nil)
 	h.Stub("cast", `echo "cast $* at $CAST_HOST"`)
-	if r := h.Beam("tv", "cast", "status"); r.Code != 1 || r.Out != "" {
-		t.Errorf("with no address: exit %d, stdout %q", r.Code, r.Out)
-	}
 	h.With("CAST_HOST=127.250.250.250").Beam("tv", "cast", "status").Want(0, "cast status at 127.250.250.250\n", "")
 }
 
@@ -301,7 +300,7 @@ func TestOrder_SearchOnTheTVWithNoneSetUp(t *testing.T) {
 		here bool
 	}{{[]string{"--on-tv", "cats"}, false}, {[]string{"cats"}, true}} {
 		r := h.Beam(append([]string{"youtube", "search"}, tc.args...)...)
-		if _, err := os.Stat(h.Path("searched")); (err == nil) != tc.here || !tc.here && !strings.Contains(r.Err, "lgtv: ") {
+		if _, err := os.Stat(h.Path("searched")); (err == nil) != tc.here || !tc.here && !strings.Contains(r.Err, "beam: ") {
 			t.Errorf("%q: searched here %v; exit %d, stderr %q", tc.args, err == nil, r.Code, r.Err)
 		}
 	}

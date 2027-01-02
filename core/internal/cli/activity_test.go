@@ -395,6 +395,63 @@ func TestActivityUnknownOutcomeAfterConfirmationRead(t *testing.T) {
 	}
 }
 
+// A TV may name the app or input it was told to open only some time after it has said yes to that. Sound is asked
+// for once: its writers' lock is held meanwhile.
+func TestActivityWaitsForWhatTheTVShows(t *testing.T) {
+	was := confirmWithin
+	t.Cleanup(func() { confirmWithin = was })
+	for _, c := range []struct {
+		name, field, said string
+		late              int // how many reads after a write still say what was there before (-1: all of them)
+		within            time.Duration
+	}{
+		{"an app", "app", "", 3, time.Minute},
+		{"an input", "input", "", 3, time.Minute},
+		{"off", "power", "", 3, time.Minute},
+		{"an app that never opens", "app", "activity line 4: could not confirm app", -1, 50 * time.Millisecond},
+		{"sound", "tv.mute", "activity line 4: could not confirm tv.mute", 1, time.Minute},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			sandbox(t, "")
+			confirmWithin = c.within
+			shows, showed, late := "old", "old", 0
+			a := activityIO{
+				generation: func() string { return "one" },
+				check:      func(string, string) error { return nil },
+				read: func(context.Context, string) (string, error) {
+					if late != 0 {
+						late--
+						return showed, nil
+					}
+					return shows, nil
+				},
+				write: func(_ context.Context, _, v string) error {
+					showed, shows, late = shows, v, c.late
+					return nil
+				},
+			}
+			s := activityStore("den")
+			j := activityLog{TV: "den", Generation: "one", Steps: []activityStep{{Field: c.field, Wanted: "new", Line: 4}}}
+			err := s.start(context.Background(), &j, a)
+			if c.said != "" {
+				if err == nil || err.Error() != c.said || j.Steps[0].owned() {
+					t.Fatalf("got %v, %+v", err, j.Steps[0])
+				}
+				return
+			}
+			if err != nil || !j.Steps[0].owned() || j.Steps[0].Applied != "new" {
+				t.Fatalf("the start: %v, %+v", err, j.Steps[0])
+			}
+			if c.field == "power" { // stop never turns a TV on
+				return
+			}
+			if err := s.undo(context.Background(), &j, a, true); err != nil || j.Steps[0].Outcome != "restored" || shows != "old" {
+				t.Fatalf("the stop: %v, %+v, it shows %s", err, j.Steps[0], shows)
+			}
+		})
+	}
+}
+
 func TestActivityChangedProgramIsNotRestored(t *testing.T) {
 	sandbox(t, "")
 	s := activityStore("den")

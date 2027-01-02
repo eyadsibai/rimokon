@@ -831,16 +831,16 @@ func TestDevMode(t *testing.T) {
 		fix    string
 	}{
 		{"Developer Mode session: 31:12:00 remaining\n", true, OK, "Developer Mode session: 31:12:00 remaining", ""},
-		{"a warning\nlgtv: LG refused the Developer Mode token (expired)\n", false, Fail, "lgtv: LG refused the Developer Mode token (expired)",
+		{"a warning\nrimokon: LG refused the Developer Mode token (expired)\n", false, Fail, "rimokon: LG refused the Developer Mode token (expired)",
 			"turn Developer Mode on again on the TV, reinstall Moonlight, then: rimokon -t tv devmode fetch"},
-		{"lgtv: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token\n", false, Fail,
-			"lgtv: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token",
+		{"rimokon: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token\n", false, Fail,
+			"rimokon: LGTV_DEVMODE_TOKEN doesn't look like an LG Developer Mode token; unset LGTV_DEVMODE_TOKEN or set it to the token",
 			"unset LGTV_DEVMODE_TOKEN, or set it to the token"},
-		{"lgtv: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`\n", false, Fail,
-			"lgtv: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`",
+		{"rimokon: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`\n", false, Fail,
+			"rimokon: " + tokenFile + " doesn't look like an LG Developer Mode token; run `rimokon tv devmode fetch` (after adding the TV in `rimokon tv devmode gui`) or `rimokon tv devmode set <token>`",
 			"rimokon -t tv devmode fetch"},
-		{"lgtv: [Errno 13] Permission denied: '" + tokenFile + "'\n", false, Fail,
-			"lgtv: [Errno 13] Permission denied: '" + tokenFile + "'",
+		{"rimokon: [Errno 13] Permission denied: '" + tokenFile + "'\n", false, Fail,
+			"rimokon: [Errno 13] Permission denied: '" + tokenFile + "'",
 			"check permissions on " + tokenFile},
 		{"", false, Warn, "couldn't check the session with LG (no answer)", "try again later: rimokon doctor"}, // it took too long
 	} {
@@ -861,7 +861,7 @@ func TestDevMode(t *testing.T) {
 		}
 		t.Cleanup(func() { os.Chmod(keysDir, 0o700) })
 		l.DevMode = func(context.Context, *config.Dict) (string, bool) {
-			return "lgtv: [Errno 13] Permission denied: '" + tokenFile + "'\n", false
+			return "rimokon: [Errno 13] Permission denied: '" + tokenFile + "'\n", false
 		}
 		got := l.check("screen", title)
 		if got.Status != Fail || got.Fix != "check permissions on "+tokenFile {

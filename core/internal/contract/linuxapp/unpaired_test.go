@@ -42,7 +42,7 @@ func TestRemoteWindowAsksOnceAndSaysTheTVIsntPaired(t *testing.T) {
 	s.write("status.json", unpairedStatus, 0600)
 	s.write("bin/beam", strings.Replace(fakeBeam, `  "tv pipe")
 `, `  "tv pipe")
-    echo "asks=${BEAM_NO_PAIRING:-yes}" >> "$HOME/calls.log"; echo "lgtv: pairing refused: 403 User denied access" >&2; exit 1 ;;
+    echo "asks=${BEAM_NO_PAIRING:-yes}" >> "$HOME/calls.log"; echo "beam: pairing refused: 403 User denied access" >&2; exit 1 ;;
   "tv pipe never")
 `, 1), 0755)
 	s.start("remote")

@@ -88,7 +88,7 @@ RIMOKON_E2E_BEAM="$RIMOKON" \
 | `message_full_screen` | 30 | Shows a message in English and one in Arabic, about 6 seconds each, and closes each with `rimokon message --clear`. The app or input from before has to come back |
 | `message_over_a_film` | 35 | Asks for a message while a silent test film plays. Without `--over` it has to be refused; with it, the film has to go on within 2 seconds of the same place, by the TV's own clock |
 | `present_pages` | 80 | Presents three photos and a PDF of two pages, all drawn by the check, with `next`, `prev` and `stop`, and prints the seconds for each page |
-| `cast_sound_only` | 30 | Casts a silent MP3 and a silent FLAC with `--audio`. The position has to count up in both |
+| `cast_sound_only` | 45 | Casts a silent AIFF, which is converted, an MP3 and a FLAC with `--audio`. The position has to count up in each, and the MP3 has to start by itself after the AIFF |
 | `whose_video` | 70 | Prints which address the TV names for our own video as it is, converted, stopped as it starts and in a queue (#824) |
 | `status_after_resume` | 20 | Pauses a cast for 10 seconds. After `cast resume`, `cast status` has to say playing, at the TV's place, within 2 seconds |
 | `activity_plan_and_start` | 10 | Mutes the TV and opens its Web Browser with an activity, then stops it. It never turns the TV off |
@@ -147,7 +147,7 @@ With the TV in standby, check that it stays asleep. Restore the initial state.
 | Do | You should see or hear | Put back |
 |---|---|---|
 | `rimokon cast <a video of yours>` | It plays smoothly, the whole picture fits, and the sound matches the lips | `rimokon cast stop`: the app from before comes back |
-| `rimokon cast <an album of MP3, M4A and FLAC files>` | Each track plays as sound only, with its title and cover where the TV shows them. Pause, resume, seek, next and prev work, also on the converted FLAC. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
+| `rimokon cast <an album of MP3, M4A, FLAC and Opus files>` | Each track plays as sound only, with its title and cover where the TV shows them. Pause, resume, seek, next and prev work, also on the Opus file, which is converted. Note what the TV refuses, gaps between tracks, and whether an LG with its screen off goes on to the next track | `rimokon cast stop`, and turn the screen back on if needed |
 | `rimokon cast 'https://www.youtube.com/watch?v=LXb3EKWsInQ'` (4K60) | Smooth motion, no stutter, colours as on YouTube; `rimokon cast status` counts up | `rimokon cast stop` |
 | `rimokon present <the TV's full name> <a folder with an upright phone photo, a wide one and a PNG>`, then `next` and `prev` | Each photo upright, whole and in its right colours. (`present_pages` above checks this with drawn pictures.) The page stays for ten minutes without the TV's screensaver or a message over it | `stop`, then the app or input from before |
 | The same with a PDF of small text, turning pages with `rimokon present next` and on the phone's page | The text is sharp, and the next page comes within a few seconds | `rimokon present stop` |
@@ -228,6 +228,59 @@ Only run these manually with the maintainer's permission, an LG in Developer Mod
 | Try with Developer Mode disabled, or disconnect the TV during upload or installation | A clear refusal or uncertain-outcome message. After reconnecting, inspect installed apps and the temporary package directory. Rimokon must not retry the package-manager operation automatically. | Re-enable Developer Mode, clear only the temporary Rimokon package if necessary and restore the original app list. |
 | With the valid saved session and the renewal timer installed but off, run `rimokon setup`, decline the renewal offer, then repeat with `rimokon setup --yes` | First the timer stays off, then it is enabled and running. | Restore the timer's previous state. |
 | Run `rimokon screen setup` followed by `rimokon screen pair` | The guide recognizes the newly installed Moonlight and pairs it using the PIN from the TV. | Restore the previous Sunshine pairing if changed. |
+
+### A Samsung TV
+
+Rimokon has only been tried with a simulated Samsung TV, and the automated checks above are for an LG. So [a report](https://github.com/eyadsibai/rimokon/issues/new?template=tv_report.yml) about a real one helps, also when everything works. Say which model it is and its software version, which the TV shows under **Settings > Support > About This TV**, but not its serial number. If something fails, add the file that `rimokon logs --bundle` writes. Addresses and names are taken out of it.
+
+Set the TV up with `rimokon setup`, choose it with `rimokon use <name>` if you have other TVs, and keep its own remote at hand. What's in [Picture and sound](#picture-and-sound) can be tried on a Samsung TV too, except for notices, screenshots and typing.
+
+Pairing, with the TV on:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon pair`, and allow it on the TV | The TV asks once, and its question stays until you answer. Then Rimokon says that it's paired. Record how many seconds the question took to come | Nothing |
+| `rimokon key home`, then `rimokon key right right` | The Home screen, then the focus two places to the right. The TV doesn't ask again | `rimokon key left left` |
+| `rimokon pair`, and leave the TV's question alone | Rimokon gives up after 45 seconds at most. Record what it says, and whether the question goes away by itself. `rimokon key right` still works | `rimokon key left` |
+| `rimokon pair`, and refuse it on the TV. Then `rimokon pair` once more | Rimokon says that the TV refused, and where the TV keeps its Device List. The second time the TV doesn't ask at all. Record where you found that list | Take this computer off the list, then `rimokon pair`, and allow it |
+
+Holding a key. Rimokon only tells the TV when the key goes down and when it comes up:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon key home`, then `rimokon key --hold 3s right` | The focus moves on for three seconds and gets faster, as when you hold that arrow on the TV's own remote. Record it if the focus moves one place only | `rimokon key home` |
+| Hold an arrow in each remote that you use: the Remote window, with the mouse and on the keyboard, the [phone page](using-beam.md#from-your-phone), and `RIMOKON_REMOTE_KEY_EVENTS=1 rimokon remote` in Kitty | The same, and it stops when you let go. A short press still moves one place | `rimokon key home` |
+| Hold an arrow on the phone page, and lock the phone meanwhile | The focus stops within three seconds | `rimokon key home` |
+| `rimokon key --hold 30s right`, and turn this computer's Wi-Fi off after two seconds | Nobody knows yet. Record whether the focus goes on, for how long, and whether a press of the same arrow on the TV's own remote stops it | Turn the Wi-Fi on, then `rimokon key home` |
+
+Apps, and a TV that's asleep. First turn on **Power On with Mobile** on the TV, under General or Connection > Network > Expert Settings:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon off`, wait a minute, then `rimokon app netflix` | The TV goes off, then comes on with Netflix open. Record the seconds. On The Frame, record whether it goes off or shows its art | `rimokon key home` |
+| The same, but tap Netflix on the phone page | The same. The button waits until the TV has opened it | `rimokon key home` |
+| `rimokon apps --all` | The apps on the TV. Many models from 2020 or newer don't list them, and Rimokon says so | Nothing |
+| With Developer Mode and `sdb` [set up](using-beam.md#app-buttons-your-favourites): `rimokon apps --all`, then `rimokon app <one that you installed from a computer>` | The app is in the list, and it opens. If Rimokon says that the TV doesn't have it, record what its ID looks like: digits only, or letters and a dot | `rimokon key home` |
+
+A remote that stays open:
+
+| Do | You should see | Put back |
+|---|---|---|
+| `rimokon remote`. Leave it alone for two minutes, then press the right arrow | The focus moves at once, and the TV doesn't ask again | `q` |
+| `rimokon remote`, and meanwhile `rimokon key left left` in another terminal. Then press the right arrow in the remote | The focus moves two places to the left, then one to the right, and the TV doesn't ask again. Record it if the remote stops working | `q` |
+| `RIMOKON_DEBUG=1 rimokon remote`, press the right arrow, then `q`. Then `rimokon logs -n 20 \| grep pings` | A line that ends in `the TV answers pings`. Record it if there's none: then a key that you press while the TV hangs may reach it late | Nothing |
+| Keep the Remote window open for 15 minutes while somebody watches the TV | They notice nothing. Rimokon makes about one short connection a second to the TV meanwhile. Record it if a message shows, or if the TV gets slow | Close the window |
+
+The TV's certificate. A device that has taken both your TV's address and its MAC address [gets the pairing token](using-beam.md#when-a-tv-changes-address), as nothing tells it from your TV. Rimokon could remember the TV's certificate, or the key in it, and refuse any other. That only works if the TV keeps one of them for good, and nobody has checked that yet ([#270](https://github.com/eyadsibai/rimokon/issues/270)). This reads the certificate from a TV that's on, and changes nothing:
+
+```sh
+TV="$(rimokon tv host)"
+CERT="$(openssl s_client -connect "$TV:8002" </dev/null 2>/dev/null)"
+printf '%s\n' "$CERT" | openssl x509 -noout -fingerprint -sha256 -dates
+printf '%s\n' "$CERT" | openssl x509 -noout -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256
+```
+
+It prints the certificate's fingerprint, its two dates and a sum of its key. Record them now, once more after the TV was without power for a minute, and before and after its next software update, each time with the software version. Do the same around a factory reset only if you were going to do one anyway. The fingerprint may change while the key's sum stays the same. That's good enough, as Rimokon could remember the key. If you have two Samsung TVs, compare theirs: the same key in both couldn't tell them apart. Send only what this prints, as the certificate itself may have the TV's ID in it.
 
 ### The Omarchy bar and the remote
 

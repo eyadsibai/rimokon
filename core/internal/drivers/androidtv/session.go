@@ -13,6 +13,8 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/androidtv/remotev2"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
@@ -77,7 +79,7 @@ func (s *session) tell() {
 	}
 	if s.d.stderr != nil {
 		for _, e := range s.ev.errs {
-			fmt.Fprintf(s.d.stderr, "androidtv: the TV reported an error%s\n", e)
+			fmt.Fprintf(s.d.stderr, "%s: the TV reported an error%s\n", naming.Command(), e)
 		}
 	}
 	s.ev.refused, s.ev.errs = 0, nil
@@ -385,14 +387,28 @@ func (s *session) press(ctx context.Context, name string) error {
 	}
 	code, ok := keyCode(name)
 	if !ok {
-		// androidtvremote2 types what follows text: (it may be a password), however it's
-		// spelled: " text:", KEYCODE_text:
-		if strings.Contains(strings.ToLower(name), "text:") {
-			name = "text:..."
-		}
-		return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
+		return unknownKey(name)
 	}
 	return s.policyKey(ctx, code)
+}
+
+// unknownKey says that there's no key called name. Other tools type what follows text: (it may be a password), however
+// it's spelled: " text:", KEYCODE_text:. So that's never repeated.
+func unknownKey(name string) error {
+	if strings.Contains(strings.ToLower(name), "text:") {
+		name = "text:..."
+	}
+	return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
+}
+
+// CheckKeys checks every key's name before the TV is asked anything (device.KeyChecker).
+func (d *Driver) CheckKeys(keys []device.Key) error {
+	for _, k := range keys {
+		if _, ok := keyCode(string(k)); !ok && !isInfo(string(k)) {
+			return unknownKey(string(k))
+		}
+	}
+	return nil
 }
 
 // isInfo says whether a key name is beam's INFO (any case, spaces around), which is a long
@@ -484,29 +500,16 @@ func (s *session) InputMenu(ctx context.Context) error {
 // inputUsage is what androidtv input said for an input it can't switch to.
 const inputUsage = "usage: rimokon tv input [1-4]"
 
-// SetInput switches to HDMI 1 to 4 (beam input <n> asks for "HDMI_<n>", n as typed), as
-// androidtv input <n>: TV_INPUT_HDMI_<n>, n as typed, for a number from 1 to 4.
+// SetInput switches to HDMI 1 to 4, those the remote has a key for: in.ID is HDMI_1 to HDMI_4.
 func (s *session) SetInput(ctx context.Context, in device.Input) error {
-	n, ok := strings.CutPrefix(in.ID, "HDMI_")
-	if !ok {
+	code, ok := keyCode("TV_INPUT_" + in.ID)
+	if !ok || !hdmiInput.MatchString(in.ID) {
 		return device.Errorf(device.ErrCantDo, inputUsage)
-	}
-	v := 0
-	for _, r := range n {
-		if v = v*10 + textfmt.DigitValue(r); v > 4 { // (what isn't a digit is -1: never from 1 to 4)
-			break
-		}
-	}
-	if v < 1 || v > 4 {
-		return device.Errorf(device.ErrCantDo, inputUsage)
-	}
-	name := "TV_INPUT_HDMI_" + n
-	code, ok := keyCode(name)
-	if !ok { // "04": a number from 1 to 4, but no key of that name
-		return device.Errorf(device.ErrCantDo, "unknown key "+textfmt.Repr(name))
 	}
 	return s.send(code)
 }
+
+var hdmiInput = lazy.Pattern(`^HDMI_[1-4]$`)
 
 // Open opens a link (device.Opener), never quoting it when the TV can't: it may carry a
 // token.

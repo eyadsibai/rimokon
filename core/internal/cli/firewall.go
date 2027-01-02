@@ -32,7 +32,7 @@ func (b *beam) waitTV(ctx context.Context, name string, args []string) int {
 	secs := 40
 	if len(args) > 0 {
 		n, err := strconv.Atoi(args[0])
-		if err != nil || !py.IsDigits(args[0]) || n > 1<<20 {
+		if err != nil || !py.IsDigits(args[0]) || n > 1<<20 || len(args) > 1 {
 			return b.die("usage: rimokon wait-tv [seconds]")
 		}
 		secs = n

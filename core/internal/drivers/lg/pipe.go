@@ -10,6 +10,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
@@ -42,7 +43,7 @@ type pipeSession struct {
 // It opens and closes what the session needs. The SSAP connection is the caller's, and still
 // open when in closes or a wait for the pointer socket was stopped.
 func runPipe(ctx context.Context, tv *TV, in <-chan keypress.Line, out io.Writer, wakeOnOpen bool) error {
-	tv.audioSettings.WarnOnInvalidConfig(tv.stderr(), "lgtv pipe")
+	tv.audioSettings.WarnOnInvalidConfig(tv.stderr(), naming.Command()+" pipe")
 	sock, err := tv.buttonsCtx(ctx)
 	if err != nil {
 		return err
@@ -116,7 +117,7 @@ func (s *pipeSession) run(ctx context.Context) (lost bool, err error) {
 		}
 		if errors.Is(err, device.ErrVolumePolicy) {
 			s.answer(ctx, line, err)
-			fmt.Fprintf(s.tv.stderr(), "lgtv pipe: key: %v\n", err)
+			fmt.Fprintf(s.tv.stderr(), "%s pipe: key: %v\n", naming.Command(), err)
 			continue
 		}
 		if err != nil {

@@ -87,7 +87,7 @@ func TestPipeWakesOnOpenByTheFirstStateAlone(t *testing.T) {
 			p.power(t, "Power Off") // another state in standby, and on once more
 			p.power(t, "Active Again")
 			// The TV here has no MAC address: each wake says it can't
-			const wake = "lgtv pipe: wake: no MAC address saved yet; run any rimokon command once while the TV is on\n"
+			const wake = "rimokon pipe: wake: no MAC address saved yet; run any rimokon command once while the TV is on\n"
 			if want := strings.Repeat(wake, tc.wakes); errs.String() != want {
 				t.Errorf("said %q, want %q", errs.String(), want)
 			}

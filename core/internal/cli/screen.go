@@ -36,7 +36,7 @@ func (c *command) valueArg(args []string, usage string) (string, int) {
 		}
 		s, err := py.StdinLine(os.Stdin, false)
 		if err != nil {
-			return "", c.usage(err.Error())
+			return "", c.die(err.Error())
 		}
 		return s, 0
 	}
@@ -48,24 +48,15 @@ func (c *command) valueArg(args []string, usage string) (string, int) {
 
 // open is beam open <url> | --stdin: a link in the TV's web browser.
 func (c *command) open(ctx context.Context, args []string) int {
-	var target string
-	var code int
-	first := c.voice().first("open") // the link before the TV, as androidtv took it
-	if first {
-		if target, code = c.valueArg(args, c.voice().usage("open")); code != 0 {
-			return code
-		}
+	target, code := c.valueArg(args, c.voice().usage("open"))
+	if code != 0 {
+		return code
 	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code
 	}
 	defer s.Close()
-	if !first {
-		if target, code = c.valueArg(args, c.voice().usage("open")); code != 0 {
-			return code
-		}
-	}
 	o, ok := s.(device.Opener)
 	if !ok {
 		return c.cantDo("open a link")
@@ -91,15 +82,6 @@ func (c *command) typeText(ctx context.Context, args []string) int {
 	if t, ok := c.drv.(device.TextTyper); ok {
 		return c.driverType(ctx, t, args)
 	}
-	s, code := c.connect(ctx, c.stderr)
-	if code != 0 {
-		return code
-	}
-	defer s.Close()
-	t, ok := s.(device.Typer)
-	if !ok { // whatever it was given
-		return c.cantDo("type")
-	}
 	enter := false
 	args, literal := splitAtDelimiter(args)
 	var words []string
@@ -117,13 +99,22 @@ func (c *command) typeText(ctx context.Context, args []string) int {
 	if text == "" && !enter {
 		return c.usage(c.voice().usage("type"))
 	}
+	s, code := c.connect(ctx, c.stderr)
+	if code != 0 {
+		return code
+	}
+	defer s.Close()
+	t, ok := s.(device.Typer)
+	if !ok {
+		return c.cantDo("type")
+	}
 	if k, ok := t.(device.Keyboarder); ok {
 		open, err := k.KeyboardOpen(ctx)
 		if err != nil {
 			return c.gone("type", err)
 		}
 		if !open {
-			c.voice().say(c.stderr, "warning: "+noKeyboard(c.voice().named()))
+			say(c.stderr, "warning: "+noKeyboard(tvCommand))
 		}
 	}
 	if err := t.Type(ctx, text, enter); err != nil {
@@ -143,7 +134,7 @@ func (c *command) textArg(words, literal []string) (string, int) {
 	}
 	text, err := py.StdinLine(os.Stdin, true)
 	if err != nil {
-		return "", c.usage(err.Error())
+		return "", c.die(err.Error())
 	}
 	return text, 0
 }
@@ -183,17 +174,17 @@ func (c *command) driverType(ctx context.Context, t device.TextTyper, args []str
 // gridType is beam gridtype [--replace] <text>: type on the letter grid of the app on
 // screen (Plex, Prime Video, Shahid), its search open; --replace clears the box first.
 func (c *command) gridType(ctx context.Context, args []string) int {
+	if len(args) == 0 {
+		return c.usage(c.voice().usage("gridtype"))
+	}
 	s, code := c.connect(ctx, c.stderr)
 	if code != 0 {
 		return code
 	}
 	defer s.Close()
 	g, ok := s.(device.GridTyper)
-	if !ok { // whatever it was given
+	if !ok {
 		return c.cantDo("type on an app's letter grid")
-	}
-	if len(args) == 0 {
-		return c.usage(c.voice().usage("gridtype"))
 	}
 	replace := args[0] == "--replace"
 	if replace {
@@ -293,17 +284,11 @@ func isJPEG(data []byte) bool {
 // TV's own JPEG), by default in the pictures folder as tv-<time>.png; - writes a PNG to
 // stdout.
 func (c *command) shot(ctx context.Context, args []string) int {
+	if len(args) > 1 {
+		return c.usage(c.voice().usage("shot"))
+	}
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverShot(ctx, sh, args)
-	}
-	s, code := c.connect(ctx, c.stderr)
-	if code != 0 {
-		return code
-	}
-	defer s.Close()
-	sh, ok := s.(device.Screenshotter)
-	if !ok { // whatever it was given
-		return c.cantDo("take a screenshot")
 	}
 	toStdout := len(args) > 0 && args[0] == "-"
 	out := ""
@@ -312,8 +297,17 @@ func (c *command) shot(ctx context.Context, args []string) int {
 		switch py.Lower(py.Suffix(out)) {
 		case ".png", ".jpg", ".jpeg":
 		default:
-			return c.usage(c.voice().named() + " shot saves a .png or a .jpg")
+			return c.usage(tvCommand + " shot saves a .png or a .jpg")
 		}
+	}
+	s, code := c.connect(ctx, c.stderr)
+	if code != 0 {
+		return code
+	}
+	defer s.Close()
+	sh, ok := s.(device.Screenshotter)
+	if !ok {
+		return c.cantDo("take a screenshot")
 	}
 	img, err := sh.Shot(ctx)
 	if err != nil {
@@ -345,11 +339,11 @@ func (c *command) shot(ctx context.Context, args []string) int {
 	if out == "" {
 		out = filepath.Join(picturesDir(), time.Now().Format("tv-20060102-150405.png"))
 		if err := os.MkdirAll(filepath.Dir(out), 0o777); err != nil {
-			return c.usage(oserr(err, filepath.Dir(out)))
+			return c.die(oserr(err, filepath.Dir(out)))
 		}
 	}
 	if err := os.WriteFile(out, data, 0o666); err != nil {
-		return c.usage(oserr(err, out))
+		return c.die(oserr(err, out))
 	}
 	fmt.Fprintln(c.stdout, out)
 	return 0
@@ -378,7 +372,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 	} else {
 		out = filepath.Join(picturesDir(), time.Now().Format("tv-20060102-150405.png"))
 		if err := os.MkdirAll(filepath.Dir(out), 0o777); err != nil {
-			return c.usage(oserr(err, filepath.Dir(out)))
+			return c.die(oserr(err, filepath.Dir(out)))
 		}
 	}
 	if err := os.WriteFile(out, img.Data, 0o666); err != nil {
@@ -387,7 +381,7 @@ func (c *command) driverShot(ctx context.Context, sh device.Screenshotter, args 
 		if errors.As(err, &errno) {
 			why = py.Strerror(errno)
 		}
-		return c.usage("can't save the screenshot to " + out + ": " + why)
+		return c.die("can't save the screenshot to " + out + ": " + why)
 	}
 	fmt.Fprintln(c.stdout, out)
 	return 0
@@ -421,7 +415,7 @@ func (c *command) driverPeek(ctx context.Context, sh device.Screenshotter, args 
 	}
 	mpv, err := exec.LookPath("mpv")
 	if err != nil {
-		return c.usage("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
+		return c.die("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
 	}
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // mpv, the frames
 	defer catching.stop()
@@ -456,17 +450,11 @@ func peekViewer(sock, title string) []string {
 // (1 by default, 0.3 at least). It runs until the window closes (exit 0) or Ctrl+C or
 // SIGTERM (beam ends by it), and closes mpv either way.
 func (c *command) peek(ctx context.Context, args []string) int {
+	if len(args) > 1 {
+		return c.usage(c.voice().usage("peek"))
+	}
 	if sh, ok := c.drv.(device.Screenshotter); ok {
 		return c.driverPeek(ctx, sh, args)
-	}
-	s, code := c.connect(ctx, c.stderr)
-	if code != 0 {
-		return code
-	}
-	defer s.Close()
-	sh, ok := s.(device.Screenshotter)
-	if !ok { // whatever it was given
-		return c.cantDo("take a screenshot")
 	}
 	every := time.Second
 	if len(args) > 0 {
@@ -478,7 +466,16 @@ func (c *command) peek(ctx context.Context, args []string) int {
 	}
 	mpv, err := exec.LookPath("mpv")
 	if err != nil {
-		return c.usage("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
+		return c.die("peek needs mpv to show the TV's screen (" + installhint.MPV.Hint() + ")")
+	}
+	s, code := c.connect(ctx, c.stderr)
+	if code != 0 {
+		return code
+	}
+	defer s.Close()
+	sh, ok := s.(device.Screenshotter)
+	if !ok {
+		return c.cantDo("take a screenshot")
 	}
 	ctx, catching := untilSignalWithCleanUp(ctx, os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // mpv, the frames
 	defer catching.stop()
@@ -619,7 +616,7 @@ func socketFits(path string) bool { return len(path) < len(syscall.RawSockaddrUn
 // is told to load: fed as a stream on stdin, mpv stays on the first frame, as the frames
 // carry no usable timestamps.
 func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.Duration) (code int, err error) {
-	tmp, err := os.MkdirTemp("", "lgtv-peek-")
+	tmp, err := os.MkdirTemp("", "rimokon-peek-")
 	if err != nil {
 		return 0, err
 	}
@@ -629,7 +626,7 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 	// Keep the frames in the requested temporary directory and give just
 	// the socket its own short, private directory when necessary.
 	if !socketFits(sockPath) {
-		socketDir, err := os.MkdirTemp("/tmp", "lgtv-peek-")
+		socketDir, err := os.MkdirTemp("/tmp", "rimokon-peek-")
 		if err != nil {
 			return 0, err
 		}
@@ -674,9 +671,9 @@ func (c *command) peekIn(ctx context.Context, sh peeker, mpv string, every time.
 		}
 		// An older mpv refuses the option that ends it with beam; anything else is mpv's to say
 		if strings.Contains(said.String(), "input-ipc-client") {
-			return c.usage("mpv didn't start; rimokon peek needs mpv with --input-ipc-client support"), nil
+			return c.die("mpv didn't start; rimokon peek needs mpv with --input-ipc-client support"), nil
 		}
-		return c.usage("mpv didn't start"), nil
+		return c.die("mpv didn't start"), nil
 	}
 	defer func() {
 		if stopErr := stopPeekViewer(viewer, observation); err == nil && stopErr != nil {

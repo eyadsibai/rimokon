@@ -232,6 +232,9 @@ func (e LookupError) Error() string {
 	return fmt.Sprintf("no %s called %s (%s)", e.What, e.Name, e.Why)
 }
 
+// Mistake says that the command itself is the mistake (exitcode.Of): nothing of that name is set up.
+func (e LookupError) Mistake() bool { return true }
+
 // ForLog is what the log's line says: the name given as one whole quoted string, which the
 // log's redaction takes whole, and never those there are. (Cutting Error at " (" would cut a
 // name with one in it, and leave the rest of the name unquoted, so in the clear.)

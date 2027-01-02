@@ -172,7 +172,7 @@ func TestHelpNeverActs(t *testing.T) {
 		must(t, err)
 		t.Cleanup(func() { must(t, tv.Close()) })
 		h := helpFixture(t, helpTVConfig("lg", tv.Host()))
-		h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+		h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 		// A linked speaker simulator exercises both routes without another fixed-port lease.
 		sp, err := sonos.Start(sonos.Options{Host: "127.0.0.1", Port: sonos.FreePort})
 		must(t, err)
@@ -303,7 +303,7 @@ func TestHelpFlagAfterDelimiterIsText(t *testing.T) {
 	must(t, err)
 	t.Cleanup(func() { tv.Close() })
 	h := helpFixture(t, helpTVConfig("lg", tv.Host())).With("LGTV_YT_SETTLE=0")
-	h.Beam("tv", "vol").Want(0, "volume:  12 \n", "Accept the pairing prompt on the TV...\n")
+	h.Beam("tv", "vol").Want(0, "12\n", "Accept the pairing prompt on the TV...\n")
 	must(t, tv.Set(map[string]any{"keyboard": true}))
 	h.Beam("tv", "type", "--", "--help").Want(0, "", "")
 	if got := tv.State().Text; got != "--help" {

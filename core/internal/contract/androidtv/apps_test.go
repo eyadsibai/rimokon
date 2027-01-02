@@ -59,7 +59,7 @@ func TestApps_APackageOrALink(t *testing.T) {
 
 func TestApps_Usage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("app").Want(1, "", errf("usage: rimokon tv app <name|package|url>   (see: rimokon tv apps)"))
+	h.Beam("app").Want(2, "", errf("usage: rimokon tv app <name|package|url>   (see: rimokon tv apps)"))
 }
 
 func TestApps_Refused(t *testing.T) {
@@ -126,7 +126,7 @@ func TestApps_ListWithoutADB(t *testing.T) {
 	h.Beam("tv", "apps").Want(0, table.String(), note)
 	h.Beam("apps", "--all", "--json").Want(1, "", needsADB("listing the installed apps"))
 	h.Beam("tv", "apps", "--json").Want(1, "", needsADB("listing the installed apps"))
-	h.Beam("tv", "apps", "--other").Want(1, "", errf("usage: rimokon tv apps [--json]"))
+	h.Beam("tv", "apps", "--other").Want(2, "", errf("usage: rimokon tv apps [--json]"))
 }
 
 func TestApps_ListWithADB(t *testing.T) {
@@ -206,7 +206,7 @@ func TestLinks_OpenStdin(t *testing.T) {
 
 func TestLinks_OpenUsage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("tv", "open").Want(1, "", errf("usage: rimokon tv open <url> | --stdin"))
+	h.Beam("tv", "open").Want(2, "", errf("usage: rimokon tv open <url> | --stdin"))
 }
 
 func TestLinks_ARefusedLinkIsNeverQuoted(t *testing.T) {
@@ -226,7 +226,7 @@ func TestLinks_YouTube(t *testing.T) {
 
 func TestLinks_YouTubeBadLink(t *testing.T) {
 	h := newTV(t)
-	h.Beam("youtube", "notalink!!").Want(1, "", errf("can't find a YouTube video id in the link"))
+	h.Beam("youtube", "notalink!!").Want(2, "", errf("can't find a YouTube video id in the link"))
 	h.wantLaunches()
 }
 
@@ -292,7 +292,7 @@ func TestTyping_LiteralHelpFlag(t *testing.T) {
 
 func TestTyping_Usage(t *testing.T) {
 	h := newTV(t)
-	h.Beam("type").Want(1, "", errf("usage: rimokon tv type [--enter] [--adb] <text> | --stdin"))
+	h.Beam("type").Want(2, "", errf("usage: rimokon tv type [--enter] [--adb] <text> | --stdin"))
 }
 
 func TestTyping_TheCountersFollowTheTV(t *testing.T) {

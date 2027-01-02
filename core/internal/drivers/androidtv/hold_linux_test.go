@@ -67,7 +67,7 @@ func TestHoldCommandCannotClaimALostRelease(t *testing.T) {
 	}
 	select {
 	case err := <-done:
-		if !errors.Is(err, device.ErrUnreachable) {
+		if !errors.Is(err, device.ErrStillHeld) {
 			t.Fatalf("reported a lost release as %v", err)
 		}
 	case <-time.After(5 * time.Second):

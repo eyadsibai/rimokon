@@ -7,14 +7,12 @@ import (
 	"math"
 	"os"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/caster/recent"
 	"github.com/eyadsibai/rimokon/core/internal/py"
-	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
 	"github.com/eyadsibai/rimokon/core/internal/shared/places"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 )
@@ -168,6 +166,10 @@ func (g *broadcast) ready(cast bool, note func(string)) (*format, error) {
 
 func (g *broadcast) make(f *format, cast bool, note func(string)) error {
 	target := Target{Cast: cast}
+	if !cast { // an LG among others has a conversion of its own (apart)
+		others := slices.ContainsFunc(g.members, func(m *member) bool { return !m.cast() && !m.lg() })
+		target.WAV, target.TV = !others, g
+	}
 	if cast { // what every one of them plays, as their models say: those that answer soon enough
 		soon, cancel := context.WithTimeout(g.ctx, g.pace.models)
 		defer cancel()
@@ -227,15 +229,46 @@ func (g *broadcast) make(f *format, cast bool, note func(string)) error {
 	return nil
 }
 
+// plays are the types that all of its DLNA TVs say they play: none, unless each has answered soon enough.
+// One that can't be had has no say.
+func (g *broadcast) plays(ctx context.Context) []string {
+	soon, cancel := context.WithTimeout(ctx, g.pace.models)
+	defer cancel()
+	var all []string
+	asked := false
+	for _, m := range g.members {
+		if m.cast() {
+			continue
+		}
+		select {
+		case <-m.known:
+		case <-soon.Done():
+			return nil
+		}
+		g.mu.Lock()
+		answered := m.device.answered
+		g.mu.Unlock()
+		if !answered {
+			continue
+		}
+		types := m.tv.screen.plays(soon)
+		if !asked {
+			all, asked = types, true
+		}
+		all = slices.DeleteFunc(all, func(kind string) bool { return !slices.Contains(types, kind) })
+	}
+	return all
+}
+
 // send makes a format fetchable from g.from, at a new address in place of the one it had. A
 // conversion starts on a whole second. The lock is held.
 func (g *broadcast) send(f *format, cast bool) {
-	s := &Sent{File: f.video.file, Convert: f.video.convert, Subs: f.video.subs, Cast: cast}
+	s := &Sent{File: f.video.file, Type: f.video.mime, Convert: f.video.convert, Subs: f.video.subs, Cast: cast}
 	if s.Convert != nil {
 		g.from = math.Floor(g.from) // where its address has it start, and its subtitles
 		var expect [][]string
 		for _, m := range g.members {
-			if m.cast() == cast && !ended(m.state) {
+			if m.cast() == cast && !ended(m.state) && !m.apart(s.Convert) {
 				expect = append(expect, m.device.ips)
 			}
 		}
@@ -487,14 +520,14 @@ func (g *broadcast) seek(where string) error {
 		length = lead.on.length
 	}
 	g.mu.Unlock()
-	if relativeRe.MatchString(where) {
-		by, _ := strconv.Atoi(where)
-		to += float64(by)
-	} else if t, ok := dlna.Seconds(where); ok {
-		to = float64(t)
-	} else {
-		return refusal("can't read " + py.Repr(where) + " as a time")
+	at, relative, err := seekTo(where)
+	if err != nil {
+		return err
 	}
+	if relative {
+		at += to
+	}
+	to = at
 	if length > 0 {
 		to = min(to, length-3)
 	}

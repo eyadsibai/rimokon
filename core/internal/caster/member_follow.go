@@ -128,7 +128,7 @@ func (m *member) lookStart(l looked, settled bool) {
 		m.fail(errors.New("The Cast device couldn't play the video"), "refused")
 	case stopped && l.why == "FINISHED" && m.on.mode != "app" && settled:
 		m.set("finished", "") // a short one, over between two looks
-	case now.After(m.heard.deadline):
+	case m.heard.refuses(m.tv.screen.played(), l, now) || now.After(m.heard.deadline):
 		m.unplayed(false)
 	}
 }
@@ -443,11 +443,36 @@ func (m *member) refused() *Error {
 	return nil
 }
 
+// goesOnInAnother is for sound that's longer than its WAV stream, once the TV has played that, as the
+// queue's player's. The TV goes on with a stream of its own.
+func (m *member) goesOnInAnother() bool {
+	if m.on.mode != "stream" {
+		return false
+	}
+	sent := m.sent()
+	m.g.mu.Lock()
+	next, goes := sent.goesOn(m.on.offset, m.sure())
+	goes = goes && m.positionTrusted(m.g.now())
+	m.g.mu.Unlock()
+	if !goes {
+		return false
+	}
+	m.g.log("INFO", "broadcast: "+m.name+": "+longerThanOne)
+	m.asked.further = next
+	if err := m.load(false); err != nil {
+		m.fail(err, "failed")
+	}
+	return true
+}
+
 // over is for a TV that has stopped: at the end of the video, or because somebody stopped it or
 // another app took over.
 func (m *member) over(l looked) {
 	if why := m.refused(); why != nil {
 		m.fail(why, "refused")
+		return
+	}
+	if m.goesOnInAnother() {
 		return
 	}
 	m.g.mu.Lock()

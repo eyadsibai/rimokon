@@ -1,6 +1,7 @@
 package caster
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -41,6 +42,7 @@ type member struct {
 // memberAsked is what's asked of the TV that it hasn't done yet. Its goroutine alone has it.
 type memberAsked struct {
 	pending float64 // where to jump once it plays; 0 for nowhere
+	further float64 // where its next load goes on from, as its stream ended there (goesOnInAnother); 0 for g.from
 	owes    bool    // it's to be paused, or to go on, once it plays
 	pauses  int     // the broadcast's, when it last looked
 }
@@ -79,6 +81,10 @@ type memberPart struct {
 func (m *member) cast() bool  { return m.via == "chromecast" }
 func (m *member) lg() bool    { return !m.cast() && device.About(m.kind).LatePlayer }
 func (m *member) going() bool { return m.state == "playing" || m.state == "paused" }
+
+// apart is whether it has its own conversion, as that for the other TVs isn't for it: an LG among others gets
+// sound as WAV (Target.sound).
+func (m *member) apart(c *Conversion) bool { return c != nil && c.Music && !c.WAV && m.lg() }
 
 // now is its state for clients: once the broadcast is stopped it's stopped, even if it takes its
 // TV a while. The lock is held.
@@ -348,7 +354,8 @@ func (m *member) starting() {
 
 // load hands the TV the video, from where the broadcast is taken to. joining is for the first
 // time: a TV that comes when the others are well under way starts where the leader is, with a
-// conversion of its own, as the shared one is past its start.
+// conversion of its own, as the shared one is past its start. So does one that's apart, or that
+// goes on from the end of its stream.
 func (m *member) load(joining bool) error {
 	g, late := m.g, ""
 	var h handed
@@ -356,26 +363,34 @@ func (m *member) load(joining bool) error {
 	m.do(func() {
 		f := g.formats[m.cast()]
 		v, sent, at := f.video, f.sent, g.from
-		m.own, m.order.jump = nil, false
+		convert, own := v.convert, m.apart(v.convert)
+		if own {
+			convert = convert.asWAV()
+		}
+		if m.asked.further > 0 {
+			at, own = m.asked.further, true
+		}
+		m.own, m.order.jump, m.asked.further = nil, false, 0
 		if lead := g.leader(); joining && lead != nil && lead != m && lead.going() && !(v.convert != nil && v.convert.Live) &&
 			g.where(lead)-at >= 5 {
 			at = math.Floor(g.where(lead))
 			late = fmt.Sprintf("broadcast: %s joins late, at %s, where %s is", m.name, clock(at), lead.name)
-			if v.convert != nil {
-				sent = &Sent{Convert: v.convert, Subs: v.subs, Cast: m.cast()}
-				g.server.Send(sent)
-				m.own = sent
-			}
+			own = convert != nil
+		}
+		if own {
+			sent = &Sent{Convert: convert, Subs: v.subs, Cast: m.cast()}
+			g.server.Send(sent)
+			m.own = sent
 		}
 		m.part.handed = true // no load takes that back: only a YouTube app that refused has nothing to be stopped (begin)
 		m.pos.goesTo(at, g.now())
 		m.on, m.asked.pending = memberOn{mode: "direct", length: v.length}, at
 		h = handed{title: g.title, seekable: true, until: g.ctx, token: sent.token}
-		if v.convert != nil {
+		if convert != nil {
 			m.on.mode, m.on.offset, m.asked.pending = "stream", at, 0
-			h.url, h.mime, h.seekable, h.live = m.base+sent.StreamPath(int(at), 0), v.convert.mime(), false, v.convert.Live
+			h.url, h.mime, h.seekable, h.live = m.base+sent.StreamPath(int(at), 0), convert.mime(), false, convert.Live
 		} else {
-			h.url, h.mime = m.base+sent.FilePath(), MIME(v.file)
+			h.url, h.mime = m.base+sent.FilePath(), cmp.Or(v.mime, MIME(v.file))
 		}
 		if v.subs != "" {
 			ext := "srt"
@@ -547,6 +562,7 @@ func (a ownApp) stopOurs()                       { a.stop() }
 func (a ownApp) others() bool                    { return false }
 func (a ownApp) pause()                          { a.tell("pause") }
 func (a ownApp) play(time.Duration)              { a.tell("play") }
+func (a ownApp) plays(context.Context) []string  { return nil }
 func (a ownApp) played() toPlay                  { return toPlay{} }
 func (a ownApp) seek(float64) bool               { return false }
 func (a ownApp) look() looked                    { return looked{state: "?"} }

@@ -97,7 +97,7 @@
     {
       "name": "open_app",
       "title": "Open an app",
-      "description": "Open an app on the TV by name, e.g. netflix, youtube, plex.",
+      "description": "Open an app on the TV by name, e.g. netflix, youtube, plex. Some TVs that are off are turned on for it, which can take a minute.",
       "inputSchema": {
         "type": "object",
         "properties": {

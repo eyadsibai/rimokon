@@ -11,6 +11,7 @@ import (
 	"time"
 	"unicode"
 
+	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
@@ -39,6 +40,7 @@ var actions = map[string]func(*Beam, object) (answer, error){
 	"inputs": (*Beam).inputs,
 	"status": func(b *Beam, _ object) (answer, error) { return answer{ok: true, data: b.status()}, nil },
 	"power":  (*Beam).power, "sleep": (*Beam).sleep, "key": (*Beam).key, "media": (*Beam).media,
+	"hold": (*Beam).hold, "holding": (*Beam).stillHeld, "release": (*Beam).release,
 	"volume": (*Beam).volume, "app": (*Beam).app, "show": (*Beam).show, "scene": (*Beam).scene, "use": (*Beam).use,
 	"type": (*Beam).typeText, "search": (*Beam).search, "tvsearch": (*Beam).tvSearch,
 	"youtube": (*Beam).youtube, "link": (*Beam).link, "cast": (*Beam).cast, "move": (*Beam).move,
@@ -148,16 +150,24 @@ func (b *Beam) key(body object) (answer, error) {
 	if key == "" {
 		return answer{}, badRequest("unknown key")
 	}
-	return b.inTurn(&b.keys, body, false, func(t turn) answer {
-		if key == "HOME" || key == "BACK" || key == "MENU" || key == "ENTER" {
-			defer b.beginChange()()
-		}
-		how, why := b.sendPipe("key "+key, t)
-		if how == noPipe {
-			return b.pressCommand(t, 1, "tv", "key", key)
-		}
-		return answer{ok: how == sent, msg: why}
-	})
+	return b.inTurn(&b.keys, body, false, func(t turn) answer { return b.press(key, t) })
+}
+
+// press presses a key once, in its turn.
+func (b *Beam) press(key string, t turn) answer {
+	if changesScreen(key) {
+		defer b.beginChange()()
+	}
+	how, why := b.sendPipe("key "+key, t)
+	if how == noPipe {
+		return b.pressCommand(t, 1, "tv", "key", key)
+	}
+	return answer{ok: how == sent, msg: why}
+}
+
+// changesScreen says whether the key may bring another app to the TV's screen.
+func changesScreen(key string) bool {
+	return key == "HOME" || key == "BACK" || key == "MENU" || key == "ENTER"
 }
 
 func (b *Beam) media(body object) (answer, error) {
@@ -166,6 +176,7 @@ func (b *Beam) media(body object) (answer, error) {
 		return answer{}, badRequest("unknown media command")
 	}
 	return b.inTurn(&b.keys, body, false, func(t turn) answer {
+		b.letGo(t, "") // (this isn't for the pipe, which would do it)
 		if _, stamped := body["source"]; stamped {
 			s, err := b.destination(body, remotecontrol.Action(cmd))
 			if err != nil || s.Route != "speaker" || cmd != "play" && cmd != "pause" {
@@ -229,7 +240,7 @@ func (b *Beam) app(body object) (answer, error) {
 		return answer{}, badRequest("unknown app")
 	}
 	defer b.beginChange()()
-	return ran(b.beam(usual, "", "tv", "app", id))
+	return ran(b.beam(device.AppLaunchWait, "", "tv", "app", id))
 }
 
 // show accepts only a button the owner sees. Pin its room even if the
