@@ -189,6 +189,25 @@ test("scene names are checked against the installed CLI's commands and rechecked
   );
 });
 
+test("a scene's name can have the letters of any script", async (t) => {
+  // (the third has its accents apart, as some Mac programs write them)
+  const names = ["فيلم_2", "Été", "E\u0301te\u0301", "映画"];
+  const others = ["-فيلم", "فيلم ليلي", "a.b", "\u202efilm", "\u0301a"];
+  const fake = await fakeClient(t, {
+    scenes: { out: [...names, ...others, ""].join("\n") },
+  });
+  assert.deepEqual(await fake.client.scenes(), names);
+  for (const name of names) await fake.client.runScene("living", name);
+  for (const name of others)
+    await assert.rejects(fake.client.runScene("living", name), /scene/i);
+  assert.deepEqual(
+    (await fake.calls())
+      .filter((c) => c.args[0] === "-t")
+      .map((c) => c.args.at(-1)),
+    names,
+  );
+});
+
 test("ambiguous scene listing and incompatible help topic output fail closed", async (t) => {
   const warning = await fakeClient(t, {
     scenes: { out: "off\nmovie\n", err: "command clash" },
