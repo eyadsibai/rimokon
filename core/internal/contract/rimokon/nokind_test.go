@@ -76,7 +76,7 @@ func TestNoKind_DoctorSaysHowToWriteIt(t *testing.T) {
 	for _, want := range []doctor.Check{
 		{Group: "config", Title: "den", Status: doctor.Warn, Detail: "no kind, so it's taken for an LG TV",
 			Fix: `write kind = "lg" in [tv.den] in ` + h.Path("config/beam/config.toml") + ", or its own: samsung, androidtv, roku, chromecast, dlna or cec"},
-		{Group: "config", Title: "den", Status: doctor.Warn, Detail: "the cast field is ignored on a lg TV (only androidtv takes it)",
+		{Group: "config", Title: "den", Status: doctor.Warn, Detail: "the cast field is ignored on this TV (kind = lg): only androidtv takes it",
 			Fix: `remove cast from [tv.den] or set cast = "no" there`},
 	} {
 		if !slices.Contains(rows, want) {
