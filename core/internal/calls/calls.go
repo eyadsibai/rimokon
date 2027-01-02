@@ -19,6 +19,9 @@ import (
 // Tool is the program that asks the sound server.
 const Tool = "pactl"
 
+// ErrNoTool is for a computer without it.
+var ErrNoTool = errors.New(Tool + " isn't here, and only that says when this computer is on a call")
+
 // askWait is how long the sound server may take for an answer.
 const askWait = 5 * time.Second
 
@@ -102,6 +105,8 @@ func ask(ctx context.Context, into any, what string) error {
 	err := cmd.Run()
 	var exit *exec.ExitError
 	switch {
+	case errors.Is(err, exec.ErrNotFound):
+		return ErrNoTool
 	case ctx.Err() != nil:
 		return errors.New("the sound server didn't answer " + Tool + " in time")
 	case errors.As(err, &exit):

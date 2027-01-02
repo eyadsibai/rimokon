@@ -15,8 +15,8 @@ import (
 	"time"
 )
 
-// StateVariable names the file with the State.
-const StateVariable = "RIMOKON_TEST_PACTL"
+// StateVariable names the file with the State. (Rimokon would give a variable with its own name another one.)
+const StateVariable = "PACTL_STUB"
 
 // State is what the sound server knows.
 type State struct {

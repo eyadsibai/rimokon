@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
-	"os/exec"
+	"os"
 	"strings"
 	"time"
 
@@ -13,7 +13,7 @@ import (
 
 // How long an app has to record before that's a call, and how long none may before it's over. An app tries
 // the microphone for a moment as it starts, and lets go of it for a moment to take another. (The tests
-// shorten them.)
+// shorten these times.)
 var (
 	beginsAfter = 2 * time.Second
 	endsAfter   = 4 * time.Second
@@ -23,12 +23,36 @@ var (
 // one. Nothing looks while there's none: the sound server says when one comes.
 var lookEvery = 5 * time.Second
 
-// How long to wait before listening to the sound server again, when it's gone.
+// How long to wait before listening to the sound server again, when it's gone or pactl isn't there.
 var firstRetry, lastRetry = time.Second, time.Minute
 
-// Watch says when a call begins (true) and when it's over (false), until ctx ends. What goes wrong goes to
-// note, each thing once. An app counts as the settings have it.
-func Watch(ctx context.Context, settings *config.Calls, note func(string), call func(on bool)) {
+// settingsLook is how often to see whether the settings are others.
+var settingsLook = 10 * time.Second
+
+// Settings follows the [calls] settings: what it returns gives them as they are now. The file is read again
+// only once it's another, and with a mistake in it they stay as they were.
+func Settings() func() *config.Calls {
+	var now *config.Calls
+	var was os.FileInfo
+	return func() *config.Calls {
+		is, err := os.Stat(config.ConfigFile())
+		if err == nil && was != nil && os.SameFile(was, is) && is.ModTime().Equal(was.ModTime()) && is.Size() == was.Size() {
+			return now
+		}
+		if was = nil; err == nil {
+			was = is
+		}
+		if s, err := config.Settings(); err == nil {
+			now = s.Calls()
+		}
+		return now
+	}
+}
+
+// Watch says when a call begins (since when an app records), and when it's over, until ctx ends. It's only
+// watched for while settings has it on, and a call is over when they turn it off. What goes wrong goes to
+// note, each thing once.
+func Watch(ctx context.Context, settings func() *config.Calls, note func(string), call func(on bool, since time.Time)) {
 	said := map[string]bool{}
 	once := func(why string) {
 		if !said[why] {
@@ -36,18 +60,30 @@ func Watch(ctx context.Context, settings *config.Calls, note func(string), call 
 			note(why)
 		}
 	}
-	if _, err := exec.LookPath(Tool); err != nil {
-		once(Tool + " isn't here, and only that says when this computer is on a call")
-		return
+	for {
+		if settings().On() {
+			whileOn(ctx, settings, once, call)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(settingsLook):
+		}
 	}
-	heard := make(chan struct{}, 1)
-	ended := make(chan struct{})
+}
+
+// whileOn is Watch until the settings turn it off.
+func whileOn(ctx context.Context, settings func() *config.Calls, once func(string), call func(on bool, since time.Time)) {
+	ctx, stop := context.WithCancel(ctx)
+	heard, ended := make(chan struct{}, 1), make(chan struct{})
 	go func() {
 		defer close(ended)
 		listen(ctx, heard)
 	}()
-	defer func() { <-ended }() // it ends with ctx
-
+	defer func() { stop(); <-ended }()
+	rules := settings()
+	others := time.NewTicker(settingsLook)
+	defer others.Stop()
 	var c spell
 	var next <-chan time.Time
 	for {
@@ -56,21 +92,36 @@ func Watch(ctx context.Context, settings *config.Calls, note func(string), call 
 			return
 		case <-heard:
 		case <-next:
+		case <-others.C:
+			now := settings()
+			if now == rules {
+				continue
+			}
+			if rules = now; !rules.On() {
+				if c.on {
+					call(false, time.Now())
+				}
+				return
+			}
 		}
-		apps, maybe, err := Recording(ctx, settings.Counts)
+		apps, maybe, err := Recording(ctx, rules.Counts)
 		if ctx.Err() != nil {
 			return
 		}
 		next = nil
 		if err != nil { // nobody knows: it stays as it is
-			once("can't see which apps record: " + err.Error())
+			if why := err.Error(); errors.Is(err, ErrNoTool) {
+				once(why)
+			} else {
+				once("can't see which apps record: " + why)
+			}
 			if c.on || c.found {
 				next = time.After(lookEvery)
 			}
 			continue
 		}
 		if c.look(len(apps) > 0, time.Now()) {
-			call(c.on)
+			call(c.on, c.since)
 		}
 		if left := c.left(time.Now()); left > 0 {
 			next = time.After(left)
@@ -126,11 +177,8 @@ func listen(ctx context.Context, heard chan<- struct{}) {
 		began := time.Now()
 		tell() // what has changed while nobody listened
 		soon := time.AfterFunc(beginsAfter, tell)
-		err := subscribe(ctx, tell)
+		_ = subscribe(ctx, tell) // why it ended is what the next look says
 		soon.Stop()
-		if errors.Is(err, exec.ErrNotFound) {
-			return
-		}
 		if time.Since(began) > lastRetry {
 			retry = firstRetry
 		}

@@ -16,6 +16,7 @@ import (
 // server is a sound server whose pactl is the only program on the PATH.
 func server(t *testing.T) pactl.Server {
 	t.Helper()
+	newHome(t)
 	dir := t.TempDir()
 	self, err := os.Executable()
 	if err == nil {
@@ -124,29 +125,61 @@ func TestWhenACallBeginsAndIsOver(t *testing.T) {
 	step(80*time.Second+endsAfter, false, false, false, 0)
 }
 
-// following is a Watch that runs, with its waits a tenth of the real ones.
+// newHome has the settings in a folder of the test's own.
+func newHome(t *testing.T) {
+	t.Helper()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, "config"))
+	t.Setenv("XDG_STATE_HOME", filepath.Join(home, "state"))
+}
+
+// settingsAre writes these lines as the [calls] settings.
+func settingsAre(t *testing.T, lines string) {
+	t.Helper()
+	file := config.ConfigFile()
+	err := os.MkdirAll(filepath.Dir(file), 0o700)
+	if err == nil {
+		err = os.WriteFile(file+".new", []byte("[calls]\n"+lines+"\n"), 0o600)
+	}
+	if err == nil {
+		err = os.Rename(file+".new", file)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+const on = "pause = true"
+
+// following is a Watch that runs by the settings, with its waits a tenth of the real ones.
 type following struct {
 	t     *testing.T
 	calls chan bool
+	since chan time.Time // of the calls that began
 	notes chan string
-	stop  context.CancelFunc
 	ended chan struct{}
 }
 
-func follow(t *testing.T, settings *config.Calls) *following {
+func follow(t *testing.T) *following {
 	t.Helper()
-	b, e, l, f, r := beginsAfter, endsAfter, lookEvery, firstRetry, lastRetry
-	beginsAfter, endsAfter, lookEvery, firstRetry, lastRetry = b/10, e/10, l/10, f/10, r/10
+	b, e, l, f, r, s := beginsAfter, endsAfter, lookEvery, firstRetry, lastRetry, settingsLook
+	beginsAfter, endsAfter, lookEvery, firstRetry, lastRetry, settingsLook = b/10, e/10, l/10, f/10, r/10, s/100
 	ctx, stop := context.WithCancel(t.Context())
-	w := &following{t: t, calls: make(chan bool, 9), notes: make(chan string, 9), stop: stop, ended: make(chan struct{})}
+	w := &following{t: t, calls: make(chan bool, 9), since: make(chan time.Time, 9), notes: make(chan string, 9), ended: make(chan struct{})}
 	go func() {
 		defer close(w.ended)
-		Watch(ctx, settings, func(s string) { w.notes <- s }, func(on bool) { w.calls <- on })
+		Watch(ctx, Settings(), func(s string) { w.notes <- s }, func(on bool, since time.Time) {
+			if on {
+				w.since <- since
+			}
+			w.calls <- on
+		})
 	}()
 	t.Cleanup(func() {
 		stop()
 		<-w.ended
-		beginsAfter, endsAfter, lookEvery, firstRetry, lastRetry = b, e, l, f, r
+		beginsAfter, endsAfter, lookEvery, firstRetry, lastRetry, settingsLook = b, e, l, f, r, s
 	})
 	return w
 }
@@ -189,10 +222,15 @@ func until(t *testing.T, what string, is func() bool) {
 
 func TestWatchFollowsACall(t *testing.T) {
 	s := server(t)
-	w := follow(t, nil)
+	settingsAre(t, on)
+	w := follow(t)
 	until(t, "it listens", func() bool { return s.Asked("subscribe") == 1 })
+	began := time.Now()
 	s.Records(zoom)
 	w.says(true)
+	if since := <-w.since; since.Before(began) || time.Since(since) < beginsAfter {
+		t.Errorf("the app records since %s after it did, and the call began %s later", since.Sub(began), time.Since(since))
+	}
 	s.Records()
 	w.says(false)
 	s.Records(pactl.Stream{Program: "voxtype"}, phone)
@@ -204,8 +242,9 @@ func TestWatchFollowsACall(t *testing.T) {
 // A call that was on before the media keys began counts, and so does one whose pause nobody tells of.
 func TestWatchLooksByItself(t *testing.T) {
 	s := server(t)
+	settingsAre(t, on)
 	s.Set(pactl.State{Streams: []pactl.Stream{zoom}, Silent: true})
-	w := follow(t, nil)
+	w := follow(t)
 	w.says(true)
 	paused := zoom
 	paused.Paused = true
@@ -220,8 +259,9 @@ func TestWatchIsQuietWithNobodyRecording(t *testing.T) {
 	for name, streams := range map[string][]pactl.Stream{"nobody": nil, "dictation": {{Program: "voxtype"}}} {
 		t.Run(name, func(t *testing.T) {
 			s := server(t)
+			settingsAre(t, on)
 			s.Records(streams...)
-			follow(t, nil)
+			follow(t)
 			until(t, "it has looked twice, as it began", func() bool { return s.Asked("source-outputs") == 2 })
 			time.Sleep(3 * lookEvery)
 			if n := s.Asked("source-outputs"); n != 2 {
@@ -234,11 +274,12 @@ func TestWatchIsQuietWithNobodyRecording(t *testing.T) {
 // The sound server goes, and comes back: a call that was on is still on, and is over when it says so.
 func TestWatchWithoutTheSoundServerForAWhile(t *testing.T) {
 	s := server(t)
+	settingsAre(t, on)
 	s.Records(zoom)
-	w := follow(t, nil)
+	w := follow(t)
 	w.says(true)
 	s.Set(pactl.State{Gone: true})
-	w.notesThat("can't see which apps record")
+	w.notesThat("can't see which apps record: pactl can't list source-outputs: Connection failure: Connection refused")
 	until(t, "it has listened again", func() bool { return s.Asked("subscribe") > 2 })
 	select {
 	case on := <-w.calls:
@@ -254,9 +295,83 @@ func TestWatchWithoutTheSoundServerForAWhile(t *testing.T) {
 	}
 }
 
-func TestWatchWithoutPactl(t *testing.T) {
-	t.Setenv("PATH", t.TempDir())
-	w := follow(t, nil)
+// pactl may come later, with the sound server's tools.
+func TestWatchWithoutPactlForAWhile(t *testing.T) {
+	s := server(t)
+	settingsAre(t, on)
+	tool := filepath.Join(os.Getenv("PATH"), Tool)
+	if err := os.Rename(tool, tool+".away"); err != nil {
+		t.Fatal(err)
+	}
+	s.Records(zoom)
+	w := follow(t)
 	w.notesThat("pactl isn't here, and only that says when this computer is on a call")
-	<-w.ended
+	if err := os.Rename(tool+".away", tool); err != nil {
+		t.Fatal(err)
+	}
+	w.says(true)
+}
+
+// The settings count as they are now: nobody has to start the media keys again.
+func TestWatchGoesByTheSettingsAsTheyAre(t *testing.T) {
+	s := server(t)
+	settingsAre(t, "")
+	s.Records(zoom)
+	w := follow(t)
+	time.Sleep(5 * settingsLook)
+	if n := s.Asked("source-outputs") + s.Asked("subscribe"); n != 0 {
+		t.Errorf("it's off, and it has asked %d times", n)
+	}
+	settingsAre(t, on)
+	w.says(true)
+	settingsAre(t, on+"\nignore = ['zoom']")
+	w.says(false)
+	settingsAre(t, on+"\nonly = ['zoom']")
+	w.says(true)
+	settingsAre(t, "pause = false")
+	w.says(false)
+	asked := s.Asked("subscribe")
+	time.Sleep(3 * firstRetry)
+	if n := s.Asked("subscribe"); n != asked {
+		t.Error("it's off, and it goes on listening")
+	}
+}
+
+func TestTheSettingsAreReadWhenTheyChange(t *testing.T) {
+	newHome(t)
+	settingsAre(t, on)
+	now := Settings()
+	first := now()
+	if !first.On() {
+		t.Fatal("it's on, and it says no")
+	}
+	if now() != first {
+		t.Error("it read the same file again")
+	}
+	file := config.ConfigFile()
+	info, err := os.Stat(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// One from another generation of a system's own settings: as long, and with the same date
+	settingsAre(t, "pause = nope")
+	os.Chtimes(file, info.ModTime(), info.ModTime())
+	if now() != first {
+		t.Error("there's a mistake in the file, and it goes by something else than before")
+	}
+	settingsAre(t, "pause=false ")
+	os.Chtimes(file, info.ModTime(), info.ModTime())
+	if now().On() {
+		t.Error("it's off, and it says that it's on")
+	}
+	settingsAre(t, on)
+	if !now().On() {
+		t.Error("it's on again, and it says no")
+	}
+	if err := os.Remove(file); err != nil {
+		t.Fatal(err)
+	}
+	if now().On() {
+		t.Error("the settings are gone, and it's on")
+	}
 }
