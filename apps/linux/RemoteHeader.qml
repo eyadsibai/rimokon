@@ -51,6 +51,9 @@ Item {
         textFormat: Text.PlainText
         Layout.fillWidth: true
         elide: Text.ElideRight
+        // What went wrong, and what to do about it, doesn't fit on one line
+        wrapMode: Text.Wrap
+        maximumLineCount: pipe.error !== "" || pipe.keyError !== "" || remote.svc.lastError !== "" ? 4 : 1
         text: remote.svc.migrationPending ? strings.t("service.migrationRequired")
             : remote.speakerMode ? remote.svc.lastError || remote.svc.actionStatus || remote.svc.speakerState
             : pipe.waking && (pipe.tvOff || !pipe.connected) ? strings.t("remote.status.waking")

@@ -63,12 +63,8 @@ func (c *command) tvApps(ctx context.Context, args []string) int {
 	if !slices.Equal(args, []string{"--json"}) {
 		return c.listApps(ctx, s, "apps", true)
 	}
-	apps, err := s.Apps(ctx)
-	f, mayNot := s.(device.FallbackApps)
-	listed := err == nil
-	if _, cant := unsupported(err); mayNot && cant {
-		apps, err = f.FallbackApps(), nil
-	}
+	_, mayNot := s.(device.FallbackApps)
+	apps, listed, why, err := c.appsOrKnown(ctx, s)
 	if err != nil {
 		return c.gone("apps", err)
 	}
@@ -78,6 +74,7 @@ func (c *command) tvApps(ctx context.Context, args []string) int {
 	}
 	if mayNot {
 		fmt.Fprintln(c.stdout, py.Dumps(py.NewObject().Set("listed", listed).Set("apps", list), false))
+		c.sayKnown(why)
 		return 0
 	}
 	fmt.Fprintln(c.stdout, py.Dumps(list, false))

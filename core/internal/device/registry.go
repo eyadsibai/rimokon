@@ -211,6 +211,18 @@ func Paired(kind, tv string) (is, known bool) {
 	return len(files) > 0, len(files) > 0
 }
 
+// Refused says whether the TV at host, called tv in the settings, said no to the key saved for it the last
+// time it was shown, or asked again whether to pair: what was noted then, as the TV isn't asked.
+func Refused(kind, tv, host string) bool {
+	about := About(kind)
+	if about.Key == "" {
+		return false
+	}
+	file := pair.Path(kind, tv, about.Key)
+	key, ok := pair.Load(file)
+	return ok && key != "" && pair.NotPaired(file, key, host)
+}
+
 var tvs = newRegistry[Kind]("drivers")
 
 // Register makes a kind of TV known. Its driver does, once, from init.
