@@ -32,7 +32,7 @@ const (
 	tv      = samsung.DefaultName + " " + samsung.DefaultModel
 	on      = "tv:      " + tv + "\npower:   on\nvolume: 15\n"
 	standby = "tv:      " + tv + "\npower:   standby\n"
-	woken   = "wake packet sent (needs TV setting: General > Network > Expert Settings > Power On with Mobile)\n"
+	woken   = "wake packet sent (needs TV setting: General or Connection > Network > Expert Settings > Power On with Mobile)\n"
 	prompt  = "Accept the prompt on the TV...\n"
 	noWOL   = "BEAM_TEST_NO_WOL=1" // the wake packet is made, not sent
 	nowhere = "127.0.0.9"          // a loopback address nothing answers on

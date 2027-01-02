@@ -53,7 +53,7 @@ const (
 )
 
 // wakeNote is what on says once the wake packet is out: the TV setting it needs.
-const wakeNote = "wake packet sent (needs TV setting: General > Network > Expert Settings > Power On with Mobile)"
+const wakeNote = "wake packet sent (needs TV setting: General or Connection > Network > Expert Settings > Power On with Mobile)"
 
 // Driver is a Samsung TV as set up (BEAM_TV_<name>="samsung <host> mac=..."), or the one
 // SAMSUNGTV_HOST names for this command.
