@@ -1,6 +1,7 @@
 import QtQuick
 
-// What's in it is made when it's active, and goes when it no longer is.
+// What's in it is made when it's active, and goes when it no longer is. It has this as its parent: without one the
+// garbage collector takes it as well once it's asked to go, and by both at a time Qt 6.4 crashed.
 QtObject {
   id: loader
 
