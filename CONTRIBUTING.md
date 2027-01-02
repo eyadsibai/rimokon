@@ -43,7 +43,7 @@ Do you have a Vizio, a Panasonic, an LG of 2012 or 2013, or a Philips or Sony wi
 curl -k -fsS -m 5 https://ADDRESS:7345/state/device/deviceinfo | tr -d '\n' | grep -oE '"(MODEL_NAME|API_VERSION|RESULT)" *: *"[^"]*"'
 ```
 
-**LG** of 2012 or 2013, without webOS. Rimokon may list it as `lg`, but can't control it yet.
+**LG** of 2012 or 2013, without webOS. `rimokon discover` should call it `dlna`. If it says `lg`, please tell us that too.
 
 ```sh
 curl -fsS -m 5 -A UDAP/2.0 'http://ADDRESS:8080/udap/api/data?target=rootservice.xml' | grep -oE '<(modelName|tvEvent)>[^<]*'
