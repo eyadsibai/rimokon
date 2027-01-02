@@ -467,12 +467,7 @@ func TestSpeakerJourneyBarVolume(t *testing.T) {
 			}
 		}
 		contains(t, strings.ReplaceAll(string(service), "'", `"`), `command: ["`+command+`", "status", "--json"]`)
-		if path == plugin { // the app's queue is run, in linuxapp's TestVolumeKeepsItsOrder
-			contains(t, string(service), `root.runVolume(next.args, next.target, next.speaker)`)
-			contains(t, string(service), `volumeProcess.command = ["rimokon"].concat(speaker ? ["-s", "=" + speaker].concat(args) : targetedFor(name, args))`)
-			contains(t, string(service), `runVolume([next ? "mute" : "unmute"])`)
-			contains(t, string(service), "if (!here || !isMute(pending.args[0])) _muted = -1")
-		}
+		// What a press asks for and the queue of what waits are run, in contract/plugin and contract/linuxapp
 	}
 	remote, err := os.ReadFile(filepath.Join(app, "RemoteWindow.qml"))
 	must(t, err)
