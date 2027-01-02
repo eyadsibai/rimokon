@@ -3,11 +3,13 @@ package keypress
 import (
 	"bufio"
 	"errors"
+	"io"
 	"net"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
 )
@@ -213,6 +215,45 @@ func TestLink(t *testing.T) {
 			t.Errorf("the text: %v, lost: %v", err, l.link.TextLost())
 		}
 		l.nothing(300 * time.Millisecond)
+	})
+	t.Run("nor on one that the TV has ended, before its reader knows", func(t *testing.T) {
+		t.Parallel()
+		l, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer l.Close()
+		conn, err := net.Dial("tcp", l.Addr().String())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer conn.Close()
+		tv, err := l.Accept()
+		if err != nil {
+			t.Fatal(err)
+		}
+		link, p := NewLink(conn), New(func(string) {})
+		key := func() error {
+			k := p.At("up", time.Now())
+			defer k.Done()
+			return link.Send(k.In(t.Context()), func() error { _, err := conn.Write([]byte("up\n")); return err })
+		}
+		if err := key(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.ReadFull(tv, make([]byte, 3)); err != nil {
+			t.Fatal(err)
+		}
+		tv.Write([]byte("goodbye")) // nobody has read it yet
+		tv.Close()
+		for end := time.Now().Add(20 * time.Second); !netdial.HungUp(conn); time.Sleep(time.Millisecond) {
+			if time.Now().After(end) {
+				t.Fatal("the system never knows")
+			}
+		}
+		if err := key(); !errors.Is(err, ErrLost) {
+			t.Errorf("the key: %v", err)
+		}
 	})
 	t.Run("sound waits for the network a moment, and no longer", func(t *testing.T) {
 		t.Parallel()
