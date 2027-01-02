@@ -75,6 +75,8 @@ func TestPanelSaysHowThingsAre(t *testing.T) {
 			"power title play volume display remote cast setup refresh", "", play, true, "den · On · casting · Holiday · TV speakers 12"},
 		{"casting-starts", home(denOn, denOnly, cast("preparing", 1, 1, 0), noSpeaker), []string{"Holiday"},
 			"power title volume display remote cast setup refresh", "play", play, true, "den · On · casting · Holiday · TV speakers 12"},
+		{"casting-a-song", home(denOn, denOnly, with(cast("paused", 1, 1, 4), "Holiday.mp4", `A <b>song</b>","artist":"Some <i>people</i>`), noSpeaker), []string{"󰝚", "A <b>song</b> · Some <i>people</i>"},
+			"power title play volume display remote cast setup refresh", "", tv, true, "den · On · casting · A ‹b›song‹/b› · Some ‹i›people‹/i› · TV speakers 12"},
 		{"casting-elsewhere", home(denOn, denOnly, with(cast("playing", 1, 3, 4), `"den"`, `"bedroom"`), noSpeaker), []string{"LG webOS · On · YouTube"},
 			"power volume display remote cast setup refresh", "", tv, true, "den · On · YouTube · TV speakers 12"},
 		{"its-app-plays", with(den, `"volume":12`, `"volume":12,"playing":{"app":"YouTube","title":"Sea <b>shells</b>","state":"paused","position":65}`),

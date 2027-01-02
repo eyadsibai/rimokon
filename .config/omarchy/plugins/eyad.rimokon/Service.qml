@@ -154,7 +154,8 @@ Item {
       stopped: playback === "STOPPED", position: null, duration: null, several: false } : null
     if (!canControlTV) return null
     if (casting && casting.tv && casting.tv === target) return {
-      from: "cast", title: titleOf(casting.title), paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
+      from: "cast", title: casting.artist ? row([titleOf(casting.title), String(casting.artist)]) : titleOf(casting.title), song: !!casting.artist,
+      paused: casting.state === "paused", starting: casting.state !== "playing" && casting.state !== "paused",
       position: casting.live ? null : casting.position, duration: casting.live ? null : casting.duration,
       several: casting.count > 1, first: casting.index <= 0, last: casting.index >= casting.count - 1 }
     if (tvOn && nowTitle) return { from: "tv", title: String(tv.playing.title), paused: tv.playing.state !== "playing",

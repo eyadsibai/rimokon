@@ -488,7 +488,7 @@ PanelKeyCatcher {
         width: column.width
         stop: "title"
         strong: true
-        glyph: "󰎁"
+        glyph: root.track && root.track.song ? "󰝚" : "󰎁"
         label: root.track ? root.track.title : ""
         detail: root.usable ? root.media.row(root.media.trackState) : ""
         hint: root.usable ? strings.t(root.media.castsHere ? "panel.openCast" : "panel.openRemote") : ""
