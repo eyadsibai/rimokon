@@ -45,8 +45,10 @@ type pipeState struct {
 	lookupTitle func(string) (string, string)
 }
 
+var titleOf = youtubeTitle // (a test has its own: it asks YouTube nothing)
+
 func newPipeState(out io.Writer, host string) *pipeState {
-	p := &pipeState{out: bufio.NewWriter(out), host: host, lookupTitle: youtubeTitle}
+	p := &pipeState{out: bufio.NewWriter(out), host: host, lookupTitle: titleOf}
 	p.yt.rate = 1
 	return p
 }

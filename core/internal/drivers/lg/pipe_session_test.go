@@ -286,6 +286,48 @@ func TestPipeStoppedInABlockedWrite(t *testing.T) {
 	}
 }
 
+// A jump in a YouTube video all the way, as the phone's page asks for it: the connection says what plays and
+// where, a numbered line has YouTube's service go to another place, and its answer and that place come at once.
+func TestPipeJumpsInTheVideoThatPlays(t *testing.T) {
+	fastYoutube(t)
+	noPeriodicPointerPing(t, time.Hour)
+	before := titleOf
+	titleOf = func(string) (string, string) { return "Ferries", "Boats" }
+	t.Cleanup(func() { titleOf = before })
+	serveDIAL(t, &fakeDIAL{running: true, screen: "scr"})
+	over := make(chan struct{}) // the link, which reads on until YouTube's service ends the stream
+	lounge := &fakeLounge{streams: []func(http.ResponseWriter, *http.Request){func(w http.ResponseWriter, _ *http.Request) {
+		send(w, ev(3, "nowPlaying", map[string]any{"videoId": askedVideo, "state": "2", "currentTime": "61", "duration": "300"}))
+		<-over
+	}}}
+	serveLounge(t, lounge)
+	t.Cleanup(func() { close(over) })
+	pointer, _ := pointerPeer(t)
+	p := pipeWith(t, pointer, pipeSetup{answers: true})
+	pipeForeground(t, p, youtubeApp, "")
+	says := func(wants ...string) {
+		t.Helper()
+		for end := time.After(10 * time.Second); len(wants) > 0; {
+			select {
+			case line := <-p.lines:
+				wants = slices.DeleteFunc(wants, func(want string) bool { return line == want })
+			case <-end:
+				t.Fatalf("it never said %q", wants)
+			}
+		}
+	}
+	const at = `{"playing": {"app": "YouTube", "id": "` + askedVideo + `", "title": "Ferries", "channel": "Boats", "state": "paused", "position": %d, "duration": 300}}`
+
+	says(fmt.Sprintf(at, 61))
+	fmt.Fprintln(p.input, "@1:0 seek 71")
+	says(`{"id": 1, "sent": true}`, fmt.Sprintf(at, 71))
+	waitUntil(t, "the jump at YouTube's service", func() bool {
+		sent := lounge.sends()
+		return len(sent) == 1 && sent[0].command == "seekTo" && sent[0].newTime == "71"
+	})
+	finishPipeInput(t, p)
+}
+
 // A pipe that ends while YouTube is in front drops its link to the app.
 func TestPipeDropsItsYouTubeLinkAtTheEnd(t *testing.T) {
 	links := func() int {
