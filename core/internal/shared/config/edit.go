@@ -144,8 +144,11 @@ func LinkSpeaker(tvName, speaker string) error {
 			// The learned file loses to the read-only config field by field: a speaker there would
 			// still be the one, whatever is saved here
 			confTV := conf.Record(TVPrefix + name)
-			if LinkedSpeaker(MergeTV(linked, confTV)) != LinkedSpeaker(linked) {
-				return readOnly(fmt.Sprintf("links %s to %s", name, LinkedSpeaker(confTV)))
+			if fixed := LinkedSpeaker(confTV); LinkedSpeaker(MergeTV(linked, confTV)) != LinkedSpeaker(linked) {
+				if fixed == "" {
+					return readOnly("sets " + tomlFieldDescription("speaker", "") + " on [tv." + name + "]")
+				}
+				return readOnly(fmt.Sprintf("links %s to %s", name, fixed))
 			}
 			if changed && confTV.Value("speaker_power") == "1" {
 				return readOnly(fmt.Sprintf("enables receiver power for %s", name))
