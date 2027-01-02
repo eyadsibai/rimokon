@@ -57,6 +57,8 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, enters: 1},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
 		{name: "samsung", kind: "samsung", hold: simkit.Both, connected: true, quiet: true, first: "key LEFT", enters: 1},
+		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, first: "key LEFT", typed: 1, enters: 1},
+		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, first: "key LEFT", typed: 1, enters: 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -121,6 +123,8 @@ func TestTerminalDropsLateKeys(t *testing.T) {
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, connected: true, key: "\x1b[A"},
 		{name: "lg connecting", kind: "lg", hold: simkit.Both, key: "\x1b[A"},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, key: "+"},
+		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, key: "\x1b[A"},
+		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, key: "+"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -167,6 +171,7 @@ func TestSlowConnectionCostsNoKey(t *testing.T) {
 	}{
 		{"lg ignores the first connection", "lg", func(d *tv) { d.stall() }},
 		{"androidtv", "androidtv", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
+		{"roku", "roku", func(d *tv) { d.hold(simkit.Both); time.AfterFunc(1700*time.Millisecond, d.release) }},
 	} {
 		for _, how := range []string{"pipe", "terminal"} {
 			t.Run(c.name+"/"+how, func(t *testing.T) {
@@ -207,7 +212,7 @@ func TestSlowConnectionCostsNoKey(t *testing.T) {
 
 // Keys that come in one read, as they do when they're typed fast or over a slow line, are a key each.
 func TestTerminalTakesEachKeyOfARead(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv", "cec"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "cec", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, false)
@@ -245,7 +250,7 @@ func TestHeldKeyLostSaysSo(t *testing.T) {
 // Every way a key has to the TV asks whether it's too late: when all of them are, none of them does
 // anything, with volume limits and without; what's typed still comes.
 func TestEveryKeyCanBeLate(t *testing.T) {
-	for _, kind := range []string{"lg", "samsung", "androidtv", "cec"} {
+	for _, kind := range []string{"lg", "samsung", "androidtv", "cec", "roku"} {
 		for _, limits := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s/limits=%v", kind, limits), func(t *testing.T) {
 				t.Parallel()

@@ -3,12 +3,15 @@
 package web
 
 import (
+	"fmt"
+	"net/http"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
@@ -17,30 +20,36 @@ import (
 // of them comes once it answers again (#760).
 func TestPressesNeverComeLate(t *testing.T) {
 	const isnt = "The TV isn't answering"
-	for _, kind := range []string{"lg", "samsung"} {
+	for _, kind := range []string{"lg", "samsung", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			w := newRemote(t)
 			w.Home = w.Without("BEAM_TEST_KEY_WAIT")
 			g := simkit.NewGate()
 			var did func() []string
-			host := ""
-			contract.NewSim(t, func() (contract.Simulator, error) {
-				if kind == "lg" {
-					sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Gate: g})
-					if err == nil {
-						host, did = sim.Host(), func() []string { s := sim.State(); return slices.Concat(s.Keys, s.Media) }
-					}
-					return sim, err
-				}
+			where := ""
+			switch kind {
+			case "lg":
+				sim, err := lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...), Gate: g})
+				must(t, err)
+				t.Cleanup(func() { sim.Close() })
+				where, did = "host='"+sim.Host()+"'\n", func() []string { s := sim.State(); return slices.Concat(s.Keys, s.Media) }
+			case "samsung":
 				sim, err := samsung.Start(samsung.Options{Host: contract.Loopback(t, samsung.Ports...), Gate: g})
-				if err == nil {
-					host, did = sim.Host(), func() []string { return sim.State().Keys }
-				}
-				return sim, err
-			})
+				must(t, err)
+				t.Cleanup(func() { sim.Close() })
+				where, did = "host='"+sim.Host()+"'\n", func() []string { return sim.State().Keys }
+			case "roku":
+				sim, err := roku.Start(roku.Options{Host: contract.Loopback(t), Port: roku.FreePort, SSDPPort: roku.FreePort, Gate: g})
+				must(t, err)
+				t.Cleanup(func() { sim.Close() })
+				r, err := http.Post(fmt.Sprintf("http://%s:%d/launch/837?contentId=abc&mediaType=live", sim.Host(), sim.Port()), "", nil) // a video, for pause
+				must(t, err)
+				r.Body.Close()
+				where, did = fmt.Sprintf("host='%s'\napi_port=%d\n", sim.Host(), sim.Port()), func() []string { return sim.State().Keys }
+			}
 			t.Cleanup(g.Release)
-			w.ConfigTOML("default='living'\n[tv.living]\nkind='" + kind + "'\nhost='" + host + "'\n")
+			w.ConfigTOML("default='living'\n[tv.living]\nkind='" + kind + "'\n" + where)
 			w.Beam("tv", "pair")
 			w.Install("cast") // for its status, which has the page know the TV
 			w.Stub("tv-screen", "exit 1")
@@ -51,28 +60,31 @@ func TestPressesNeverComeLate(t *testing.T) {
 				w.Until(key, func() bool { return w.api("key", object{"key": key})["ok"] == true }) // (a slow computer)
 			}
 			first("home")
-			time.Sleep(500 * time.Millisecond) // an LG that answered just now isn't asked again
-			before := did()
-			g.Hold(simkit.Both)
-			began := time.Now()
-			told := make(chan object, 4)
-			for range 3 {
-				go func() { told <- w.api("key", object{"key": "up", "at": time.Now().UnixMilli()}) }()
-			}
-			go func() { told <- w.api("media", object{"cmd": "pause"}) }()
-			for range 4 {
-				if j := <-told; j["ok"] != false || j["error"] != isnt {
-					t.Errorf("the page is told %v", j)
+			up := func() object { return w.api("key", object{"key": "up", "at": time.Now().UnixMilli()}) }
+			pause := func() object { return w.api("media", object{"cmd": "pause"}) }
+			for _, presses := range [][]func() object{{up, up, up}, {up, pause}} {
+				time.Sleep(500 * time.Millisecond) // an LG that answered just now isn't asked again
+				before := did()
+				g.Hold(simkit.Both)
+				began := time.Now()
+				told := make(chan object, len(presses))
+				for _, press := range presses {
+					go func() { told <- press() }()
 				}
-			}
-			if took := time.Since(began); took > 15*time.Second {
-				t.Errorf("it took %v", took)
-			}
-			g.Release()
-			first("down")
-			after := did()[len(before):]
-			if slices.ContainsFunc(after, func(k string) bool { return k != "DOWN" && k != "KEY_DOWN" }) || len(after) == 0 {
-				t.Errorf("the TV got %q", after)
+				for range presses {
+					if j := <-told; j["ok"] != false || j["error"] != isnt {
+						t.Errorf("the page is told %v", j)
+					}
+				}
+				if took := time.Since(began); took > 15*time.Second {
+					t.Errorf("it took %v", took)
+				}
+				g.Release()
+				first("down")
+				after := did()[len(before):]
+				if slices.ContainsFunc(after, func(k string) bool { return k != "DOWN" && k != "KEY_DOWN" && k != "Down" }) || len(after) == 0 {
+					t.Errorf("the TV got %q", after)
+				}
 			}
 		})
 	}

@@ -14,7 +14,7 @@ import (
 // Whoever numbers a pipe's lines (rimokon web does) is told what became of each: sent once the TV has
 // it, and otherwise that it wasn't, as soon as it's too late.
 func TestPipeAnswersNumberedLines(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "cec", "samsung"} {
+	for _, kind := range []string{"lg", "androidtv", "cec", "samsung", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			types := kind != "cec" && kind != "samsung"
@@ -60,7 +60,7 @@ func TestPipeAnswersNumberedLines(t *testing.T) {
 
 // The apps don't number theirs, so they're told nothing they don't know.
 func TestPipeAnswersNobodyElse(t *testing.T) {
-	for _, kind := range []string{"lg", "androidtv", "cec", "samsung"} {
+	for _, kind := range []string{"lg", "androidtv", "cec", "samsung", "roku"} {
 		t.Run(kind, func(t *testing.T) {
 			t.Parallel()
 			d := newTV(t, kind, false, kind != "cec" && kind != "samsung")

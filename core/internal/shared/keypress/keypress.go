@@ -236,6 +236,12 @@ func Go(ctx context.Context) error {
 	return nil
 }
 
+// Follows is ctx for what must follow a press that went, whenever that can be: the release of its key, or
+// what takes it back. It's never too late.
+func Follows(ctx context.Context) context.Context {
+	return context.WithValue(ctx, pressKey{}, (*Press)(nil))
+}
+
 // IsPress says whether ctx is a press's.
 func IsPress(ctx context.Context) bool {
 	k, _ := ctx.Value(pressKey{}).(*Press)

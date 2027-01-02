@@ -10,6 +10,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 	"github.com/eyadsibai/rimokon/core/internal/testguard"
@@ -59,7 +61,7 @@ func TestMain(m *testing.M) {
 	for k, v := range homeAt(home) {
 		os.Setenv(k, v)
 	}
-	for _, k := range []string{"BEAM_TV", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "BEAM_TEST_KEY_WAIT"} {
+	for _, k := range []string{"BEAM_TV", "LGTV_HOST", "SAMSUNGTV_HOST", "ANDROIDTV_HOST", "ROKUTV_HOST", "BEAM_TEST_KEY_WAIT"} {
 		os.Unsetenv(k)
 	}
 	testguard.Enable()
@@ -101,6 +103,16 @@ func newTV(t *testing.T, kind string) aTV {
 		t.Cleanup(func() { s.Close() })
 		return aTV{device.Config{Kind: kind, Host: s.Host()}, g, func() []string { return s.State().Keys }, nil,
 			func() string { return fmt.Sprint(s.State().Keys, s.State().Volume) }}
+	case "roku":
+		s, err := roku.Start(roku.Options{Gate: g})
+		must(t, err)
+		t.Cleanup(func() { s.Close() })
+		port := strconv.Itoa(s.Port())
+		r, err := http.Post("http://"+s.Host()+":"+port+"/launch/837?contentId=abc&mediaType=live", "", nil) // a video, for pause
+		must(t, err)
+		r.Body.Close()
+		return aTV{device.Config{Kind: kind, Host: s.Host(), Fields: map[string]string{"api_port": port}}, g,
+			func() []string { return s.State().Keys }, func() string { return s.State().Text }, func() string { return fmt.Sprint(s.State().Keys) }}
 	}
 	mine, err := identity()
 	must(t, err)
@@ -312,6 +324,9 @@ func TestKeyNeverComesLate(t *testing.T) {
 		{"samsung terminal", "samsung", "terminal", "h", "\x1b[A", false},
 		{"samsung pipe", "samsung", "pipe", "key HOME\n", "key UP\n", false},
 		{"samsung pipe soon", "samsung", "pipe", "key HOME\n", "key UP\n", true},
+		{"roku terminal", "roku", "terminal", "h", "\x1b[A", false},
+		{"roku pipe", "roku", "pipe", "key HOME\n", "key UP\n", false},
+		{"roku pipe volume", "roku", "pipe", "key HOME\n", "key VOLUMEUP\n", false},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -368,7 +383,7 @@ func TestACommandsKeyIsLostForGood(t *testing.T) {
 		},
 		"media": func(ctx context.Context, s device.Session) error { return s.(device.MediaKeys).Media(ctx, "pause") },
 	}
-	for _, kind := range []string{"lg", "androidtv", "samsung"} {
+	for _, kind := range []string{"lg", "androidtv", "samsung", "roku"} {
 		for name, do := range does {
 			t.Run(kind+"/"+name, func(t *testing.T) {
 				t.Parallel()
@@ -406,7 +421,7 @@ func TestLostLineIsAnsweredSo(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	for _, kind := range []string{"lg", "androidtv", "samsung"} {
+	for _, kind := range []string{"lg", "androidtv", "samsung", "roku"} {
 		for _, line := range []string{"key UP\n", "text ab\n"} {
 			if kind == "samsung" && line[0] == 't' { // it can't be typed on
 				continue

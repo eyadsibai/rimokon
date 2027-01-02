@@ -62,6 +62,20 @@ func TestGo(t *testing.T) {
 	none.Done()
 }
 
+// What follows a press goes even when the press itself would be too late by now.
+func TestFollows(t *testing.T) {
+	p := New(func(string) {})
+	old := p.At("key", ago(Wait))
+	ctx, cancel := Until(Follows(old.In(bg)))
+	defer cancel()
+	if err := Go(ctx); err != nil || ctx.Err() != nil || IsPress(ctx) || !IsRemote(ctx) {
+		t.Error("what follows a press: ", err, ctx.Err())
+	}
+	if err := Go(old.In(bg)); !errors.Is(err, ErrLate) {
+		t.Error("the press: ", err)
+	}
+}
+
 // The person is told as soon as a press is too late, though nothing asks about it; not of one that
 // went, or was done with some other way.
 func TestSaidAtOnce(t *testing.T) {

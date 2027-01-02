@@ -11,6 +11,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"fmt"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -24,6 +25,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/atvremote"
 	"github.com/eyadsibai/rimokon/core/internal/sim/cecclient"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
+	"github.com/eyadsibai/rimokon/core/internal/sim/roku"
 	"github.com/eyadsibai/rimokon/core/internal/sim/samsung"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simkit"
 )
@@ -165,6 +167,32 @@ func newTV(t *testing.T, kind string, limited, field bool) *tv {
 		d.did = func() []string {
 			s := sim.State()
 			return append(keys(s), changed(s.Volume != was, s.Muted, s.Power != "on")...)
+		}
+	case "roku":
+		sim, err := roku.Start(roku.Options{Host: contract.Loopback(t), Port: roku.FreePort, SSDPPort: roku.FreePort, Gate: g})
+		must(t, err)
+		t.Cleanup(func() { sim.Close() })
+		h.ConfigTOML(fmt.Sprintf("default = 'living'\n[tv.living]\nkind = 'roku'\nhost = '%s'\napi_port = %d\nmac = '02:00:00:00:00:40'\n%s", sim.Host(), sim.Port(), more))
+		// A video plays, for pause
+		r, err := http.Post(fmt.Sprintf("http://%s:%d/launch/837?contentId=abc&mediaType=live", sim.Host(), sim.Port()), "", nil)
+		must(t, err)
+		r.Body.Close()
+		must(t, sim.Set(map[string]any{"clear": true}))
+		names := map[string]string{"Select": "ENTER", "VolumeUp": "VOLUMEUP"}
+		was := sim.State().Volume
+		d.got = func() (g got) {
+			s := sim.State()
+			g.text = s.Text
+			for _, k := range s.Keys {
+				if !strings.HasPrefix(k, "Lit_") { // (the text's)
+					g.keys = append(g.keys, cmp.Or(names[k], strings.ToUpper(k)))
+				}
+			}
+			return g
+		}
+		d.did = func() []string {
+			s := sim.State()
+			return append(d.got().keys, changed(s.Volume != was, s.Muted, s.Power != "PowerOn")...)
 		}
 	case "androidtv":
 		cert, key := identity(t)
