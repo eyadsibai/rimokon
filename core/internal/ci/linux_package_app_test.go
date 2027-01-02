@@ -29,6 +29,8 @@ func TestLinuxPackagesHaveTheWindows(t *testing.T) {
 		case entry.Type()&fs.ModeSymlink != 0:
 			// open-window is for key bindings from before `rimokon remote --window`: no package had it here
 			ciWorkflowExcludes(t, "the checkout's own link", spec, rel)
+		case path.Ext(rel) == "": // a qmldir
+			ciWorkflowContains(t, "the app's files", spec, "src: apps/linux/"+filepath.ToSlash(rel)+"\n    dst: "+to+"\n    file_info:\n      mode: 0644")
 		default:
 			from := path.Join("apps/linux", path.Dir(filepath.ToSlash(rel)), "*"+path.Ext(rel))
 			ciWorkflowContains(t, "the app's files", spec, "src: "+from+"\n    dst: "+path.Dir(to)+"\n    file_info:\n      mode: 0644")

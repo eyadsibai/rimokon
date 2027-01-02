@@ -1,0 +1,2 @@
+module Rimokon.Bridge
+singleton Bridge 1.0 Bridge.qml

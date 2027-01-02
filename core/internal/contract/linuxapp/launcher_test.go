@@ -12,7 +12,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/contract"
 )
 
-func TestMain(m *testing.M) { contract.Main(m, nil) }
+func TestMain(m *testing.M) { contract.Main(m, contract.Programs{"qml6": standInQt}) }
 
 const macMessage = "beam: on a Mac, the remote and the caster are in the Mac app (Rimokon, in the menu bar)\n"
 

@@ -135,9 +135,10 @@ func TestNativeWindowCheckDoesNotAskQuickshell(t *testing.T) {
 	}
 }
 
-func TestNativeWindowMissingQuickshell(t *testing.T) {
+func TestNativeWindowMissingQuickshellAndQt(t *testing.T) {
 	linuxOnly(t)
 	h := appHome(t)
+	needs := "needs Quickshell (the qs command) or Qt 6's qml command: " + installhint.WindowsHint() + "\n"
 	for _, tc := range []struct {
 		window string
 		args   []string
@@ -146,10 +147,10 @@ func TestNativeWindowMissingQuickshell(t *testing.T) {
 		{"cast", []string{"cast", "--window", "--check"}},
 		{"cast", []string{"gui"}},
 	} {
-		h.Beam(tc.args...).Want(4, "", "beam: the "+tc.window+" window needs Quickshell (the qs command): "+installhint.QuickshellHint()+"\n")
+		h.Beam(tc.args...).Want(4, "", "beam: the "+tc.window+" window "+needs)
 	}
 	h.File("bin/qs", "#!/bin/sh\nexit 0\n", 0o600)
-	h.Beam("gui").Want(4, "", "beam: the cast window needs Quickshell (the qs command): "+installhint.QuickshellHint()+"\n")
+	h.Beam("gui").Want(4, "", "beam: the cast window "+needs)
 }
 
 func TestNativeWindowAlias(t *testing.T) {

@@ -158,6 +158,9 @@ type smoke struct {
 
 func needQuickshell(t *testing.T) string {
 	t.Helper()
+	if underPlainQt() {
+		return plainQt(t)
+	}
 	qs, err := exec.LookPath("qs")
 	if err != nil {
 		qs, err = exec.LookPath("quickshell")
@@ -632,6 +635,9 @@ func TestReviewReopenDuringAcceptedAction(t *testing.T) {
 
 func (s *smoke) copies() ([]int, error) {
 	s.t.Helper()
+	if underPlainQt() {
+		return s.plainCopies()
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, s.qs, "-p", s.app, "list", "-j")
@@ -718,6 +724,10 @@ func (s *smoke) killDetached(pid int) error {
 func (s *smoke) withFixtureCommands() {
 	s.t.Helper()
 	s.copyApp()
+	if underPlainQt() {
+		s.plainFixtures()
+		return
+	}
 	// The native launcher's real tools have priority over inherited PATH. Use
 	// only differently named fixtures for this scratch QML copy, keeping the
 	// actual window lifecycle while preventing real Beam and cast actions.
@@ -855,6 +865,7 @@ func TestReviewFailedMuteCancelsQueuedVolumeDebounce(t *testing.T) {
 }
 
 func TestReviewDetachedListFailureIsDiagnosed(t *testing.T) {
+	quickshellOnly(t, "its own list of the copies that run")
 	s := newSmoke(t)
 	s.write("bin/broken-qs", "#!/bin/sh\necho fixture-list-failure >&2\nexit 17\n", 0755)
 	s.qs = filepath.Join(s.home, "bin/broken-qs")
@@ -884,6 +895,7 @@ func TestReviewDetachedCleanupRefusesUnownedProcess(t *testing.T) {
 // only shell on PATH is the fixture that records calls even when the bar is
 // missing, and nothing reaches a device or the actual desktop.
 func TestSmokeLiveVolumeCrossesTheSplit(t *testing.T) {
+	quickshellOnly(t, "Omarchy's bar, which is Quickshell's")
 	s := newSmoke(t)
 	s.withProbes()
 	s.write(".local/state/omarchy/current/theme/colors.toml", "foreground = \"#c0caf5\"\nbackground = \"#1a1b26\"\n", 0600)

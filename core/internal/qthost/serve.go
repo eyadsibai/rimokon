@@ -36,6 +36,9 @@ const startWait = 30 * time.Second
 // answerWait is how long the window has to do what another rimokon asks. The one who asks gives up sooner.
 const answerWait = 10 * time.Second
 
+// stateName is the variable with the folder that the windows keep a file in. The launcher sets it.
+const stateName = "BEAM_APP_STATE"
+
 // Has says whether the app in dir can run without Quickshell.
 func Has(dir string) bool {
 	info, err := os.Stat(filepath.Join(dir, adapter, startFile))
@@ -202,8 +205,10 @@ func (r *run) start(ctx context.Context) error {
 	case <-ctx.Done():
 		return errors.New("it was stopped while it was starting")
 	}
-	r.bridge = newBridge(window, app, r.isScene, filepath.Join(cmp.Or(os.Getenv("BEAM_APP_STATE"), config.StateDir()), "remote.json"), r.said.warn)
-	r.bridge.send(message{Say: "hello", Env: withLight(environment(), <-light)})
+	env := environment()
+	env[stateName] = cmp.Or(env[stateName], config.StateDir())
+	r.bridge = newBridge(window, app, r.isScene, filepath.Join(env[stateName], "remote.json"), r.said.warn)
+	r.bridge.send(message{Say: "hello", Env: withLight(env, <-light)})
 	r.gone = make(chan struct{})
 	go func() { r.bridge.listen(); close(r.gone) }()
 	go r.bridge.look(running)

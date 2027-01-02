@@ -155,12 +155,16 @@ contents:
     packager: rpm
     file_info:
       mode: 0644
-  # The remote and caster windows, a Quickshell app. Without Quickshell they say how to get it.
+  # The remote and caster windows. Quickshell runs them, or Qt's own qml command with what's in plain.
   - src: apps/linux/*.qml
     dst: /usr/share/rimokon/apps/linux
     file_info:
       mode: 0644
   - src: apps/linux/*.sh
+    dst: /usr/share/rimokon/apps/linux
+    file_info:
+      mode: 0644
+  - src: apps/linux/*.png
     dst: /usr/share/rimokon/apps/linux
     file_info:
       mode: 0644
@@ -170,6 +174,38 @@ contents:
       mode: 0644
   - src: apps/linux/fonts/*.txt
     dst: /usr/share/rimokon/apps/linux/fonts
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/*.qml
+    dst: /usr/share/rimokon/apps/linux/plain
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/Quickshell/*.qml
+    dst: /usr/share/rimokon/apps/linux/plain/Quickshell
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/Quickshell/qmldir
+    dst: /usr/share/rimokon/apps/linux/plain/Quickshell/qmldir
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/Quickshell/Io/*.qml
+    dst: /usr/share/rimokon/apps/linux/plain/Quickshell/Io
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/Quickshell/Io/qmldir
+    dst: /usr/share/rimokon/apps/linux/plain/Quickshell/Io/qmldir
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/Rimokon/Bridge/*.qml
+    dst: /usr/share/rimokon/apps/linux/plain/Rimokon/Bridge
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/Rimokon/Bridge/qmldir
+    dst: /usr/share/rimokon/apps/linux/plain/Rimokon/Bridge/qmldir
+    file_info:
+      mode: 0644
+  - src: apps/linux/plain/qs/Rimokon/qmldir
+    dst: /usr/share/rimokon/apps/linux/plain/qs/Rimokon/qmldir
     file_info:
       mode: 0644
   - src: apps/linux/Rimokon/*.qml
@@ -227,6 +263,27 @@ contents:
     type: dir
     packager: rpm
   - dst: /usr/share/rimokon/apps/linux/fonts
+    type: dir
+    packager: rpm
+  - dst: /usr/share/rimokon/apps/linux/plain
+    type: dir
+    packager: rpm
+  - dst: /usr/share/rimokon/apps/linux/plain/Quickshell
+    type: dir
+    packager: rpm
+  - dst: /usr/share/rimokon/apps/linux/plain/Quickshell/Io
+    type: dir
+    packager: rpm
+  - dst: /usr/share/rimokon/apps/linux/plain/Rimokon
+    type: dir
+    packager: rpm
+  - dst: /usr/share/rimokon/apps/linux/plain/Rimokon/Bridge
+    type: dir
+    packager: rpm
+  - dst: /usr/share/rimokon/apps/linux/plain/qs
+    type: dir
+    packager: rpm
+  - dst: /usr/share/rimokon/apps/linux/plain/qs/Rimokon
     type: dir
     packager: rpm
   - dst: /usr/share/rimokon/apps/linux/i18n

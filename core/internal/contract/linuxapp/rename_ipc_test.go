@@ -15,6 +15,7 @@ import (
 // Run the actual widget's IPC handlers in Quickshell with just its actions
 // replaced by counters. There's one target, the widget's own.
 func TestWidgetAnswersItsShortcuts(t *testing.T) {
+	quickshellOnly(t, "Omarchy's bar, which is Quickshell's")
 	s := newSmoke(t)
 	source := readSource(t, ".config", "omarchy", "plugins", "eyad.rimokon", "Panel.qml")
 	var handlers strings.Builder
@@ -82,6 +83,7 @@ ShellRoot {
 }
 
 func TestRenamedAppVolumeFallbackRequiresMissingTarget(t *testing.T) {
+	quickshellOnly(t, "Omarchy's bar, which is Quickshell's")
 	for _, tc := range []struct {
 		answer   string
 		fallback bool

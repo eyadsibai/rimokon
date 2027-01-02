@@ -1,0 +1,15 @@
+module qs.Rimokon
+Button 1.0 ../../../Rimokon/Button.qml
+CursorSurface 1.0 ../../../Rimokon/CursorSurface.qml
+singleton I18n 1.0 ../../../Rimokon/I18n.qml
+IconButton 1.0 ../../../Rimokon/IconButton.qml
+LevelSlider 1.0 ../../../Rimokon/LevelSlider.qml
+SectionHeader 1.0 ../../../Rimokon/SectionHeader.qml
+Separator 1.0 ../../../Rimokon/Separator.qml
+singleton Style 1.0 ../../../Rimokon/Style.qml
+SwitchPrompt 1.0 ../../../Rimokon/SwitchPrompt.qml
+TextField 1.0 ../../../Rimokon/TextField.qml
+Tip 1.0 ../../../Rimokon/Tip.qml
+ToggleSwitch 1.0 ../../../Rimokon/ToggleSwitch.qml
+Translations 1.0 ../../../Rimokon/Translations.qml
+WatchedFile 1.0 ../../../Rimokon/WatchedFile.qml

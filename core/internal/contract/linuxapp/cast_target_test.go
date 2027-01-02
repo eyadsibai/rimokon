@@ -22,7 +22,7 @@ func TestHandoffEveryCastControlUsesAcceptedTV(t *testing.T) {
 	if err := os.Symlink(beam, filepath.Join(s.home, "real-beam", "beam")); err != nil {
 		t.Fatal(err)
 	}
-	s.write("bin/beam-fixture", strings.Replace(fakeBeam, "tv=default", `
+	s.write(fixture("beam"), strings.Replace(fakeBeam, "tv=default", `
 if [ "$1" = cast ] || { [ "$1" = -t ] && [ "$3" = cast ]; }; then
   BEAM_TEST_TOOLS_ON_PATH=1 PATH="$HOME/bin" exec "$HOME/real-beam/beam" "$@"
 fi
@@ -31,7 +31,7 @@ tv=default`, 1), 0755)
 case "$1" in`, 1)
 	observe = strings.Replace(observe, "play|add)\n    cat >/dev/null", "play|add)\n    cat >> \"$HOME/cast-input.log\"", 1)
 	s.write("bin/cast", observe, 0755)
-	s.write("bin/cast-fixture", observe, 0755)
+	s.write(fixture("cast"), observe, 0755)
 	path := filepath.Join(s.app, "shell.qml")
 	raw, err := os.ReadFile(path)
 	if err != nil {

@@ -387,6 +387,15 @@ func TestShowButtonsChangeTheSourceAndKeepTheRestOfTheRemoteStill(t *testing.T) 
 	}
 }
 
+// apart says whether the buttons have been laid out: until then the new ones are all at one place.
+func apart(buttons map[string]lookedKey) bool {
+	places := map[[2]float64]bool{}
+	for _, b := range buttons {
+		places[[2]float64{b.X, b.Y}] = true
+	}
+	return len(places) == len(buttons)
+}
+
 // A fifth or ninth button takes a new row from the touchpad. The fourth
 // favourite is still one tap away, even in the smallest remote.
 func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
@@ -402,7 +411,7 @@ func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
 			s.put("apps.json", four+"}")
 			s.call("testRefreshApps")
 			before := s.remote("all four apps at minimum size", func(l looked) bool {
-				return len(l.Launchers) == 4 && l.Launchers["YouTube"].Y > 0 &&
+				return len(l.Launchers) == 4 && l.Launchers["YouTube"].Y > 0 && apart(l.Launchers) &&
 					l.Power.Width > 0 && l.Pad.Width > 0 && l.Pad.Width < 400
 			})
 			shows := []string{"news", "family night", "series", "sport", "سهرة العائلة في نهاية الأسبوع بعد العشاء"}
@@ -415,7 +424,7 @@ func TestShowsWhenEveryFavouriteSlotIsFull(t *testing.T) {
 				s.put("apps.json", four+`,"shows":[`+strings.Join(entries, ",")+"]}")
 				s.call("testRefreshApps")
 				after := s.remote("all the app and show buttons", func(l looked) bool {
-					return l.Launchers[shows[count-1]].Y > 0
+					return l.Launchers[shows[count-1]].Y > 0 && apart(l.Launchers)
 				})
 				after.stays(t, "adding show rows", before)
 				if after.Power != before.Power {
