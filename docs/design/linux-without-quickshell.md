@@ -136,8 +136,8 @@ palette were only opened, without a desktop or a screen.
 With both windows open on X11, Quickshell takes 79 MB on Arch. There Qt takes 84 MB and `rimokon-window` 8 MB. On Debian 13
 it's 142 MB and 5 MB.
 
-The app's tests ran on Ubuntu 24.04's own Qt in a container. CI is set up to run them there too, and to open both windows
-from the built packages on Ubuntu 24.04, Debian and Fedora. When this page was written, those jobs hadn't run yet.
+CI runs the app's tests on Ubuntu 24.04's own Qt too. It also opens both windows from the built packages on Ubuntu 24.04,
+Debian and Fedora.
 
 **Nobody has tried** the windows on plain Qt with a real graphics card, in a whole desktop session, on two screens, with a
 touch screen or a screen reader, or with a real TV.
