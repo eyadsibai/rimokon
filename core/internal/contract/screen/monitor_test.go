@@ -239,8 +239,7 @@ func TestMonitor_OverSSHTheNewestHyprland(t *testing.T) {
 }
 
 func TestMonitor_OverSSHNotOneWithoutASocket(t *testing.T) {
-	// (not in test_screen.py: a planted bug that took an instance's folder without a socket for
-	// a Hyprland got through, as no such one answered there)
+	// An instance can leave a folder behind. Only one with a live socket can answer.
 	h := newHome(t)
 	h.Set(func(st *desktop.State) { st.Instances = []string{"sim-1", "sim-no-socket"} })
 	instance(t, h, "sim-1", 100, true)

@@ -23,7 +23,7 @@ type twoTVs struct {
 
 func newTwoTVs(t *testing.T) *twoTVs {
 	t.Helper()
-	if contract.OneLoopback() { // not a test's want: the system's (as Python's skipUnless was)
+	if contract.OneLoopback() { // This test needs two loopback addresses.
 		t.Skip(contract.TwoSimulators)
 	}
 	h := &twoTVs{home: newTV(t)}

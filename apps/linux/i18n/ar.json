@@ -100,6 +100,7 @@
   "palette.unknown": "غير مؤكد",
   "palette.unmute": "إلغاء كتم مكبر الصوت",
   "palette.waiting": "جارٍ قراءة الإعدادات المحفوظة…",
+  "palette.warned": "تم، لكن تعذّر ضبط مستوى الصوت عند بدء التطبيق:\n%1\nاضغط أي مفتاح أو انقر للإغلاق.",
   "palette.working": "جارٍ الإرسال…",
   "remote.app.show": "فتح %1 في %2",
   "remote.app.open": "فتح %1 على التلفاز",

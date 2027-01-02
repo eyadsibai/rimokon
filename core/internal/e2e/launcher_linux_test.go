@@ -13,8 +13,8 @@ import (
 	"testing"
 )
 
-// Exercise the actual shell runner with a private PATH. Go only records
-// invocations, and the old Python entrypoint is a failure tripwire.
+// Record the shell launcher's calls in a private PATH. Fail if it attempts
+// to run the journeys through an interpreter.
 // The three parts of e2e/real, which mostly wait, run side by side, each in a
 // network of its own, except when a filter chooses the tests.
 func TestNativeE2ERunnerRequiresItsSealedSuites(t *testing.T) {

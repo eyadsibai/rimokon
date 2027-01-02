@@ -8,29 +8,18 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
 
-// This simulator answers as the Python one did (formerly tests/sim/roku_sim.py): testdata has what that
-// said to the same traffic. Beyond what simtest leaves out, the two differ in this:
+// Keep these rules in mind when adding an ECP recording:
 //
-//   - A /_sim/set body that JSON doesn't read is refused with "send a JSON object", as one that
-//     isn't an object is; the Python one said what its parser said ("Expecting value: line 1
-//     column 1 (char 0)"). So is JSON that only Python reads: NaN, Infinity, a byte-order mark,
-//     UTF-16, and text that isn't UTF-8. Half a surrogate pair is U+FFFD.
-//   - An app given to /_sim/set with a version that isn't a string is refused. The Python one
-//     took it, and then failed every request that listed the app, hanging up.
-//   - A request package http refuses gets its 400 before the simulator sees it: an HTTP/1.1 one
-//     with no Host, a path with a % that isn't an escape (/keypress/Lit_%zz), or a Content-Length
-//     that isn't a number. A chunked body is skipped: only a Content-Length that's a number above
-//     0 is read, as the Python one did, and package http reads past the chunks, so the connection
-//     stays in step (the Python one read them as what came next on it).
-//   - A request with no HTTP version (HTTP/0.9's GET /path) gets a 400; the Python one answered it,
-//     and took a request line cut short by a hang-up as one.
-//   - An address past this machine is refused, but for tv-emulator's 192.0.2.0/24 with Join.
+//   - /_sim/set requires a JSON object and a string for each app version.
+//     It rejects NaN, Infinity, a byte order mark and text outside UTF-8.
+//     A lone surrogate becomes U+FFFD.
+//   - Malformed requests get HTTP 400 before they reach the handler. This includes a
+//     missing Host in HTTP/1.1, a bad path escape, an invalid length or a missing version.
+//   - The handler reads only bodies with a positive Content-Length. The server
+//     drains chunked bodies so the next request starts at the right byte.
+//   - Only the TV emulator may use an address outside loopback, and only with Join.
 //
-// A request line that isn't HTTP gets package http's 400, as Python 3.14's http.server answers;
-// before 3.14 it answered with the error page alone, as HTTP/0.9 has it. So it isn't compared.
-//
-// A method that http.server had no handler for (PATCH, OPTIONS) gets its 501, as Python 3.14
-// writes it; sim_test.go has it, since the page differs between Python versions.
+// See sim_test.go for the exact 501 reply to unsupported methods.
 var tv = simtest.TV{
 	Start:   func() (simtest.Sim, error) { return Start(Options{}) },
 	Control: DefaultPort,
@@ -38,9 +27,8 @@ var tv = simtest.TV{
 	Names:   func(string) [][2]string { return nil },
 }
 
-// The traffic of the Python simulator's own tests (tests/test_roku_sim.py), as it got it: the
-// Roku contract (docs/design/roku.md) has no suite until Beam has a Roku driver. Less one
-// request whose answer is Python's JSON parser's words ("{bad json").
+// Replay the recorded ECP requests. The recording omits a malformed JSON body
+// whose reply depends on the exact wording of a parser error.
 func TestParity_Recorded(t *testing.T) {
 	simtest.Turn(t)
 	tv.Check(t, "recorded", simtest.Load(t, "testdata/recorded.jsonl"))

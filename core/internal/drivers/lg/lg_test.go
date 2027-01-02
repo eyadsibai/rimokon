@@ -19,8 +19,7 @@ import (
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
-// What a pasted link gives, as the Python tvcommon.parse_youtube_id said before it went: the
-// rules are core/internal/shared/youtube's now, held to tests/link_cases.json too.
+// Check pasted links against the video ID rules shared with tests/link_cases.json.
 func TestYouTubeIDs(t *testing.T) {
 	const none, playlist, channel = "can't find a YouTube video id in the link",
 		"that YouTube link is a playlist with no video picked: open a video in it and copy that link",
@@ -56,8 +55,7 @@ func TestYouTubeIDs(t *testing.T) {
 }
 
 func TestPythonCompatibleHelpers(t *testing.T) {
-	// The exact CPython input/output transcript of the former live comparison, including
-	// the UUID and MAC arguments that the old script and Go side supplied as constants.
+	// The recorded inputs use fixed identifiers so the comparison is reproducible.
 	b, err := os.ReadFile(filepath.Join("testdata", "cpython-compatible-helpers.json"))
 	if err != nil {
 		t.Fatal(err)
@@ -183,9 +181,8 @@ func TestDevmodeURLFromTheEnvironment(t *testing.T) {
 	}
 }
 
-// A failed call to LG's server never says the link: its query holds the Developer Mode
-// token, and the weekly renew's errors go to the journal. A server that hangs up is said
-// as Python says it.
+// A failed request to LG must keep the full URL out of the journal. The query contains the Developer
+// Mode token.
 func TestDevmodeErrorsKeepTheTokenOut(t *testing.T) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {

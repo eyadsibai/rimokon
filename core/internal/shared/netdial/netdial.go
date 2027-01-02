@@ -1,13 +1,9 @@
 // Package netdial connects to a device by its address or by any name this computer knows.
 //
-// Releases are built without cgo. On Linux, Go then resolves names itself, from /etc/hosts
-// and DNS servers alone: a name from mDNS (den.local), systemd-resolved or any other source
-// in /etc/nsswitch.conf isn't found, where the Python tools had it from the C library. So
-// in such a build a name Go can't resolve is looked up with getent, which asks the C
-// library. Any other build already does (Go's net asks the system on macOS, cgo or not),
-// and an IP address is never looked up, nor is one written as only the C library reads it
-// (127.1, 2130706433): every build reads those here, as even with cgo Go mostly resolves
-// names by itself, and it takes neither.
+// On Linux without cgo, Go checks only /etc/hosts and DNS. Ask getent too for names
+// known to mDNS or another source in /etc/nsswitch.conf, such as den.local. Other
+// builds already use the system resolver. Parse numeric addresses locally on all
+// platforms, including short or single-number IPv4 addresses that Go does not accept.
 //
 // Every driver dials through here: net.Dialer, tls.Dialer and net.DefaultResolver used
 // directly would miss those names in a release only.
@@ -250,11 +246,9 @@ func inetAton(host string) string {
 	return netip.AddrFrom4([4]byte{byte(ip >> 24), byte(ip >> 16), byte(ip >> 8), byte(ip)}).String()
 }
 
-// either is byGo's result, or bySystem's with the addresses getent has for host when Go
-// can't resolve it. A name DNS has no business with (systemFirst) goes to getent first: a
-// DNS server that drops the question would use up all the time there is. With neither
-// finding it, the error is Go's, a *net.DNSError; but getent's own "no" for a name asked
-// there first, as Python said it.
+// either asks getent when Go cannot resolve a name. For local names, ask getent
+// first so a slow DNS server cannot use up the whole timeout. If both fail, report
+// the error from the first lookup.
 func either[T any](ctx context.Context, host string, byGo func(context.Context) (T, error), bySystem func([]net.IPAddr) (T, error)) (T, error) {
 	var none T
 	first := systemFirst(host)
@@ -392,9 +386,8 @@ func ended(ctx context.Context, host string) error {
 	return &net.DNSError{UnwrapErr: err, Err: text, Name: host, IsTimeout: errors.Is(err, context.DeadlineExceeded)}
 }
 
-// dialEach connects to the first of ips that answers, in order: each has its share of the
-// time left, so one that never answers leaves some for the next. The error is the last
-// one's, as Python's create_connection gives it.
+// dialEach tries the addresses in order and shares the remaining time between them
+// so a silent host cannot use it all. On failure it returns the last error.
 func (d Dialer) dialEach(ctx context.Context, network string, ips []net.IPAddr, port string) (net.Conn, error) {
 	var conn net.Conn
 	var err error
