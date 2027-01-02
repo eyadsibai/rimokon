@@ -95,7 +95,7 @@ func (c *command) driverApps(ctx context.Context, l device.AppLister, asJSON boo
 		for _, a := range apps {
 			fmt.Fprintf(c.stdout, "%s %s\n", ljust(a.Name, 14), textfmt.Printable(a.ID))
 		}
-		fmt.Fprintln(c.stderr, note)
+		say(c.stderr, note, c.called())
 	default:
 		slices.SortStableFunc(apps, func(a, b device.App) int { return strings.Compare(py.Lower(a.Name), py.Lower(b.Name)) })
 		for _, a := range apps {
@@ -125,7 +125,7 @@ func (c *command) tvYtsearch(ctx context.Context, args []string) int {
 		}
 		q, err := py.StdinLine(os.Stdin, false)
 		if err != nil {
-			return c.die(err.Error())
+			return c.beam.die(err.Error())
 		}
 		query = q
 	case len(words) == 0 && len(literal) == 0:

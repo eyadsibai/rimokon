@@ -371,7 +371,12 @@ func TestASearchOnTheTVSaysHowItWent(t *testing.T) {
 // Whoever reads it has typed no command, and gets the sentence without the program's name in front. Another name is part of the sentence.
 func TestAFailedCommandSaysWhy(t *testing.T) {
 	w := running(t)
-	for said, want := range map[string]string{"rimokon: the TV isn't answering": "the TV isn't answering", "den: the TV isn't answering": "den: the TV isn't answering"} {
+	for said, want := range map[string]string{
+		"rimokon: the TV isn't answering":                    "the TV isn't answering",
+		"rimokon: play failed: 401 insufficient permissions": "play failed: 401 insufficient permissions",
+		"den: the TV isn't answering":                        "den: the TV isn't answering",
+		"sh: 1: no such program":                             "sh: 1: no such program", // not a message of ours
+	} {
 		w.answer(object{"beam tv play": object{"fails": said}})
 		jsonEqual(t, w.api("media", object{"cmd": "play"}), object{"ok": false, "error": want, "data": nil})
 	}

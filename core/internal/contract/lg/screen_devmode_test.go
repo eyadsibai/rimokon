@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
@@ -89,10 +90,11 @@ func TestScreenDevModeRenewsAllLGTVs(t *testing.T) {
 	h.File(screenDevTokenFile("box"), "boxToken1234\n", 0o600)
 	h.File(screenDevTokenFile("attic"), "", 0o600)
 	h.sim.Set(to{"devmode_token": screenDevToken})
-	h.Home.Beam("devmode", "renew").Want(1, screenDevRenewed, screenDevRefused)
+	refused := "beam: den: " + strings.TrimPrefix(screenDevRefused, "beam: ")
+	h.Home.Beam("devmode", "renew").Want(1, screenDevRenewed, refused)
 	h.wantDevMode(1, 1)
 	h.Beam("living", "devmode", "renew").Want(0, screenDevRenewed, "")
-	h.Beam("-t", "den", "devmode", "renew").Want(1, "", screenDevRefused)
+	h.Beam("-t", "den", "devmode", "renew").Want(1, "", refused)
 	h.with("BEAM_TV=attic").Home.Beam("devmode", "renew", "--quiet").Want(0, "", "")
 	h.wantDevMode(2, 2)
 }

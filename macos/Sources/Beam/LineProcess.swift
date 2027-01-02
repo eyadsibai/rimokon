@@ -156,11 +156,13 @@ final class LineProcess {
     deinit { stop() }
 }
 
-/// Why, in a pipe's "<tool> pipe: <command>: <why>" line (a command the TV refused, said on
-/// stderr as the pipe goes on); nil for any other line.
+/// Why, in a pipe's "rimokon: pipe: <command>: <why>" line (a command the TV refused, said on
+/// stderr as the pipe goes on), with the TV's name before "pipe" when several are set up; nil
+/// for any other line.
 func pipeRefusal(_ line: String) -> String? {
-    let parts = line.components(separatedBy: ": ")
-    guard parts.count >= 3, parts[0].hasSuffix(" pipe"), !parts[0].dropLast(5).contains(" "),
-          !parts[1].contains(" ") else { return nil }
+    var parts = line.components(separatedBy: ": ")
+    guard parts.removeFirst() == "rimokon" else { return nil }
+    if parts.count > 1, parts[1] == "pipe" { parts.removeFirst() }
+    guard parts.count >= 3, parts[0] == "pipe", !parts[1].contains(" ") else { return nil }
     return parts[2...].joined(separator: ": ")
 }

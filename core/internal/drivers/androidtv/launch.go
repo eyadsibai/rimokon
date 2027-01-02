@@ -207,16 +207,16 @@ func (d *Driver) wakePacket(ctx context.Context, h string) (string, error) {
 		return "", route.ErrWake
 	}
 	if d.elsewhere() {
-		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s doesn't answer, and Wake-on-LAN needs "+
-			"its MAC address, which is only saved for the configured TV (ANDROIDTV_HOST points elsewhere)", h))
+		return "", device.Errorf(device.ErrCantDo, "the TV doesn't answer, and Wake-on-LAN needs "+
+			"its MAC address, which is only saved for the configured TV (ANDROIDTV_HOST points elsewhere)")
 	}
 	mac := d.fields["mac"]
 	if mac == "" {
 		return "", device.Errorf(device.ErrCantDo, "the TV doesn't answer and no MAC address is saved for Wake-on-LAN")
 	}
 	if loopback(h) { // an emulator (or a tunnel) on this machine: a wake packet would leave it
-		return "", device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s doesn't answer; it's on this machine, "+
-			"so there's nothing to wake over the network", h))
+		return "", device.Errorf(device.ErrCantDo, "the TV doesn't answer; it's on this machine, "+
+			"so there's nothing to wake over the network")
 	}
 	if err := wol.Send(ctx, mac, d.host); err != nil {
 		return "", device.Wrap(device.ErrCantDo, err.Error(), err)

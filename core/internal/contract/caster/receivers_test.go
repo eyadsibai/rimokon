@@ -131,7 +131,7 @@ func TestCastDeviceUnreachable(t *testing.T) {
 	f, device := newCastFixture(t)
 	device.Set(object{"refuse": true})
 	f.ok("play", f.video("a.mp4", nil, nil))
-	f.until(object{"state": "error", "message": "can't reach the Cast device at " + device.Host()})
+	f.until(object{"state": "error", "message": "can't reach the Cast device"})
 	if len(f.beamRuns()) != 0 {
 		t.Errorf("attempted to wake Chromecast: %v", f.beamRuns())
 	}

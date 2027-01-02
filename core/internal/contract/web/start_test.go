@@ -162,7 +162,7 @@ func TestAPortThatIsTaken(t *testing.T) {
 		must(t, err)
 		p := w.Run(c.name, append([]string{"web", "--host", "127.0.0.1", "--port", port}, c.args...)...)
 		equals(t, p.Code, 1)
-		if p.Out != "" || p.Err != c.name+" web: can't listen on "+address+" (Address already in use); try --port\n" {
+		if p.Out != "" || p.Err != c.name+": web: can't listen on "+address+" (Address already in use); try --port\n" {
 			t.Fatal("unexpected output for an occupied port")
 		}
 		if read(t, w.Path(tokenFile)) != token {
@@ -197,8 +197,8 @@ func TestTheHelpAndWrongOptions(t *testing.T) {
 		{[]string{"--port"}, "argument --port: expected one argument"},
 		{[]string{"now"}, "unrecognized arguments: now"},
 	} {
-		for _, name := range []string{"beam", "rimokon"} { // the usage has the new name; the error, the one that was run
-			w.Run(name, append([]string{"web"}, tc.args...)...).Want(2, "", usage+name+" web: error: "+tc.why+"\n")
+		for _, name := range []string{"beam", "rimokon"} { // the name that was run comes first
+			w.Run(name, append([]string{"web"}, tc.args...)...).Want(2, "", name+": "+tc.why+"; see: rimokon web --help\n")
 		}
 	}
 }

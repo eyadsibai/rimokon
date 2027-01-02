@@ -194,7 +194,7 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 	(&Server{Beam: b}).run(t.Context(), tools()["run_scene"], py.NewObject().Set("name", "movie"))
 	os.Stderr = stderr
 	said.Close()
-	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon mcp: error in run_scene: ") {
+	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon: mcp: error in run_scene: ") {
 		t.Errorf("it printed %q", got)
 	}
 }

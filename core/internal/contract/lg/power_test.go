@@ -26,7 +26,7 @@ func TestPower_Off(t *testing.T) {
 func TestPower_OffWhenItsOff(t *testing.T) {
 	h := newTV(t)
 	h.sim.Set(to{"power": "off"})
-	h.Beam("off").WantMatch(1, "", unreachable(h.host))
+	h.Beam("off").WantMatch(1, "", unreachable)
 }
 
 func TestPower_OffRefused(t *testing.T) {
@@ -46,8 +46,8 @@ func TestPower_OnWithoutASavedMAC(t *testing.T) {
 func TestPower_OnForATVGivenByLgtvHost(t *testing.T) {
 	h := newTV(t)
 	h.withMAC()
-	h.with("LGTV_HOST="+nowhere).Beam("on").Want(1, "", "beam: Wake-on-LAN needs the MAC address of the TV at "+nowhere+
-		", which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
+	h.with("LGTV_HOST="+nowhere).Beam("on").Want(1, "", "beam: Wake-on-LAN needs the TV's MAC address, "+
+		"which is only saved for the configured TV (LGTV_HOST points elsewhere)\n")
 }
 
 func TestPower_OnSendsTheWakePacket(t *testing.T) {

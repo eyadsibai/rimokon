@@ -201,7 +201,7 @@ func (s *Speaker) scale(ctx context.Context, status *jsonv.Object) (scale, error
 	if hi, _, ok := wholeNumber(status.Get("max_volume")); ok && hi.Sign() > 0 && sane(hi) {
 		return scale{new(big.Int), hi, big.NewInt(1)}, nil
 	}
-	return scale{}, speaker.Fail(device.ErrBadReply, s.host+" didn't say its volume range (MusicCast)", nil)
+	return scale{}, speaker.Fail(device.ErrBadReply, "the MusicCast speaker didn't say its volume range", nil)
 }
 
 // list is a JSON list (missing or null: empty), else a malformed answer.
@@ -212,7 +212,7 @@ func (s *Speaker) list(v any, what string) ([]any, error) {
 	l, ok := v.([]any)
 	if !ok {
 		return nil, speaker.Fail(device.ErrBadReply,
-			fmt.Sprintf("%s answered getFeatures with a %s that isn't a list (MusicCast)", s.host, what), nil)
+			"the MusicCast speaker answered getFeatures with a "+what+" that isn't a list", nil)
 	}
 	return l, nil
 }
@@ -229,7 +229,7 @@ func (s *Speaker) volume(ctx context.Context) (int, *jsonv.Object, scale, error)
 	}
 	raw, isBool, ok := wholeNumber(status.Get("volume"))
 	if !ok || isBool || !sane(raw) {
-		return 0, nil, scale{}, speaker.Fail(device.ErrBadReply, s.host+" answered getStatus without a volume (MusicCast)", nil)
+		return 0, nil, scale{}, speaker.Fail(device.ErrBadReply, "the MusicCast speaker answered getStatus without a volume", nil)
 	}
 	return r.percent(raw), status, r, nil
 }
@@ -339,7 +339,7 @@ func (s *Speaker) Status(ctx context.Context) (device.SpeakerStatus, error) {
 func (s *Speaker) muted(status *jsonv.Object) (bool, error) {
 	on, ok := status.Get("mute").(bool)
 	if !ok {
-		return false, speaker.Fail(device.ErrBadReply, s.host+" answered getStatus without its mute (MusicCast)", nil)
+		return false, speaker.Fail(device.ErrBadReply, "the MusicCast speaker answered getStatus without its mute", nil)
 	}
 	return on, nil
 }

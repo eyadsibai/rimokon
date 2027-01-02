@@ -198,14 +198,14 @@ func TestVolumeLimitsWithoutALevel(t *testing.T) {
 	type says struct{ up, down, mute, unmute string }
 	refused := func(down, mute string) says { return says{noLevel, down, mute, noLevel} }
 	const (
-		dlnaGone = "HOST didn't answer DLNA discovery. Is the TV on? If it is, the firewall is\n" +
-			"probably dropping the reply. Fix it once with:  rimokon firewall"
+		dlnaGone = "the TV didn't answer DLNA discovery. Is it on? If it is, the firewall is " +
+			"probably dropping the reply. Fix it once with: rimokon firewall"
 		lgGone       = "lost the connection to the TV"
 		lgUnsure     = "sent; the TV hasn't confirmed it yet" // it asks for the level after a mute
-		samsungGone  = "TV at HOST not reachable. Is it on? Try: rimokon on"
-		samsungKey   = "TV at HOST didn't take the key press (%s). Is it on and paired?"
+		samsungGone  = "TV not reachable. Is it on? Try: rimokon on"
+		samsungKey   = "the TV didn't take the key press (%s). Is it on and paired?"
 		androidGone  = "the connection to the TV closed"
-		androidAgain = "TV at HOST not reachable (Couldn't connect to HOST:PORT). Is it on? Try: rimokon on" // a mute connects anew
+		androidAgain = "TV not reachable (connection refused). Is it on? Try: rimokon on" // a mute connects anew
 		fireGone     = "the connection to the Fire TV closed"
 		castGone     = "the connection to the Cast device was lost"
 		castMute     = "the Cast device didn't mute (%s)"

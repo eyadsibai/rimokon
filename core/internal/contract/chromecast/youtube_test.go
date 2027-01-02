@@ -68,5 +68,5 @@ func TestYouTube_UsageAndInvalidInput(t *testing.T) {
 func TestYouTube_Unreachable(t *testing.T) {
 	h := newCast(t)
 	h.sim.Set(map[string]any{"refuse": true})
-	h.Beam("youtube", video).Want(1, "", unreachable(h.sim.Host()))
+	h.Beam("youtube", video).Want(1, "", unreachable)
 }

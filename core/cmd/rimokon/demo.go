@@ -27,7 +27,7 @@ func demoEntry(argv []string) (int, bool) {
 	switch {
 	case args[0] == demo.ChildArgument:
 		if len(args) != 1 {
-			fmt.Fprintln(os.Stderr, "invalid demo child entry")
+			fmt.Fprintln(os.Stderr, naming.Front()+"invalid demo child entry")
 			return 2, true
 		}
 		return demo.RunChild(dispatchDemo), true

@@ -38,11 +38,9 @@ func TestDemoEntryBeforeSettingsAndLogging(t *testing.T) {
 			t.Fatalf("demo help before settings: code=%d, stderr=%q", r.Code, r.Err)
 		}
 	}
-	if r := h.Run("rimokon", "demo", "unexpected"); r.Code != 2 || !strings.Contains(r.Err, "Usage: rimokon demo") {
-		t.Fatalf("invalid demo options returned %d", r.Code)
-	}
-	if r := h.Run("rimokon", "--rimokon-demo-child"); r.Code != 1 || !strings.Contains(r.Err, "demo channel") {
-		t.Fatalf("unauthenticated child entry returned %d", r.Code)
+	h.Run("rimokon", "demo", "unexpected").Want(2, "", "rimokon: usage: rimokon demo\n")
+	if r := h.Run("rimokon", "--rimokon-demo-child"); r.Code != 1 || !strings.HasPrefix(r.Err, "rimokon: ") || !strings.Contains(r.Err, "demo channel") {
+		t.Fatalf("unauthenticated child entry returned %d and %q", r.Code, r.Err)
 	}
 	if got, err := os.ReadFile(h.Path("state/rimokon/beam.log")); err != nil || string(got) != "sentinel log\n" {
 		t.Fatal("demo entry touched live log")
@@ -252,7 +250,7 @@ func TestDemoCanCastOnlyTheBundledSample(t *testing.T) {
 	p.Write("rimokon cast https://example.invalid/movie?v=one&lang=en\n")
 	p.Write("exit\n")
 	r := p.Wait()
-	if r.Code != 0 || r.Err != strings.Repeat("The demo can cast only sample.mp4. To cast your own files, run rimokon setup.\n", 6) {
+	if r.Code != 0 || r.Err != strings.Repeat("rimokon: The demo can cast only sample.mp4. To cast your own files, run rimokon setup.\n", 6) {
 		t.Errorf("expected one refusal per file, got exit %d and %q", r.Code, r.Err)
 	}
 	if got, err := os.ReadFile(h.Path("sample.mp4")); err != nil || string(got) != "same name in the caller's folder" {
@@ -446,7 +444,7 @@ func TestDemoChangesRemoteControlsWithTheSimulatedSource(t *testing.T) {
 func TestDemoUnavailableCommandPointsToHelp(t *testing.T) {
 	h := contract.New(t)
 	r := h.Input("rimokon discover\nexit\n").Run("rimokon", "demo")
-	if r.Code != 0 || r.Err != "command is unavailable in the demo. Type help to see what works.\n" {
+	if r.Code != 0 || r.Err != "rimokon: command is unavailable in the demo. Type help to see what works.\n" {
 		t.Fatalf("refusal: code %d and %q", r.Code, r.Err)
 	}
 }

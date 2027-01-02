@@ -172,8 +172,7 @@ func (tv *TV) dial(ctx context.Context) error {
 	t0 := time.Now()
 	if err := tv.connectWithin(ctx, 14*time.Second); err != nil {
 		debug(fmt.Sprintf("connect failed after %.2fs: %v", time.Since(t0).Seconds(), err))
-		port, _ := strconv.Atoi(tv.port)
-		what := fmt.Sprintf("TV at %s not reachable (%s).", tv.host, connect.Describe(err, tv.host, port))
+		what := fmt.Sprintf("TV not reachable (%s).", connect.Describe(err))
 		if !tv.forcePair || device.PairCauseOf(err) != device.PairPortShut { // The pairing command explains what to try when this port is closed.
 			what += " Is it on? Try: rimokon on"
 		}

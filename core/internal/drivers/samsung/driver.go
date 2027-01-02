@@ -22,7 +22,6 @@ package samsung
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
@@ -179,8 +178,8 @@ func (d *Driver) Wake(ctx context.Context) (string, error) {
 
 func (d *Driver) sendWake(ctx context.Context, h string) error {
 	if d.elsewhere() {
-		return device.Errorf(device.ErrCantDo, fmt.Sprintf("the TV at %s isn't on, and Wake-on-LAN needs its MAC "+
-			"address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)", h))
+		return device.Errorf(device.ErrCantDo, "the TV isn't on, and Wake-on-LAN needs its MAC "+
+			"address, which is only saved for the configured TV (SAMSUNGTV_HOST points elsewhere)")
 	}
 	if route.Remote(h) {
 		return route.ErrWake
@@ -225,8 +224,8 @@ func (d *Driver) turnOff(ctx context.Context, mode device.PairMode) (string, err
 		return "already off", nil
 	}
 	if !in.described {
-		return "", device.Errorf(device.ErrRefused, fmt.Sprintf("the TV at %s sent an answer that isn't a device "+
-			"description, so the power key wasn't sent", h))
+		return "", device.Errorf(device.ErrRefused, "the TV sent an answer that isn't a device "+
+			"description, so the power key wasn't sent")
 	}
 	if !poweredOn(in.dev) {
 		return "already off", nil
@@ -271,7 +270,7 @@ type session struct {
 
 // notReachable is a TV none of whose ports answered.
 func notReachable(host string) error {
-	return device.Errorf(device.ErrUnreachable, route.Lost(host, fmt.Sprintf("TV at %s not reachable. Is it on? Try: rimokon on", host)))
+	return device.Errorf(device.ErrUnreachable, route.Lost(host, "TV not reachable. Is it on? Try: rimokon on"))
 }
 
 // Status is the TV's name and model and its power state, from REST, then its volume, from
@@ -314,7 +313,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	}
 	st.Power, st.Answered.Power = jsonv.Str(power), true
 	if power != "on" {
-		return st, device.Errorf(device.ErrOff, "the TV at "+h+" isn't on")
+		return st, device.Errorf(device.ErrOff, "the TV isn't on")
 	}
 	if st.Volume, err = s.volumeAt(ctx, h); err != nil {
 		if route.Remote(h) && errors.Is(err, dlna.ErrDiscoveryTimeout) { // that answer may not get back from there (#191)

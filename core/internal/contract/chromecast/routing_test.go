@@ -3,7 +3,6 @@
 package chromecast
 
 import (
-	"regexp"
 	"testing"
 	"time"
 )
@@ -62,7 +61,7 @@ func TestRouting_SelectByName(t *testing.T) {
 		h.Beam(args...).Want(0, "30\n", "")
 	}
 	h.With("BEAM_TV=kitchen").Beam("vol").Want(0, "30\n", "")
-	h.Beam("vol").Want(1, "", unreachable(nowhere))
+	h.Beam("vol").Want(1, "", "beam: den: can't reach the Cast device\n")
 }
 
 func TestRouting_KindAliasesAndAddressOverride(t *testing.T) {
@@ -89,8 +88,7 @@ func TestSpeaker_LinkedButOff(t *testing.T) {
 	h.wantVolume(20, false)
 
 	h.reset()
-	addr := regexp.QuoteMeta(nowhere)
-	err := `beam: (?:can't reach ` + addr + ` \(HEOS, port 1255\): [^\n]+|` + addr + ` didn't answer \(HEOS, port 1255\))\n`
+	const err = `beam: (?:can't reach the HEOS speaker \(port 1255\): [^\n]+|the HEOS speaker didn't answer \(port 1255\))\n`
 	h.Beam("vol", "20").WantMatch(1, "", err)
 	h.wantNoMessages()
 	h.wantVolume(30, false)

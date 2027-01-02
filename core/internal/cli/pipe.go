@@ -29,10 +29,11 @@ import (
 // be typed on, and hold on one whose keys can't be held, which a numbered line is told) is
 // skipped, as is any line it doesn't know. A key that can't go out in time is dropped (keypress).
 // A key that's held is let go by its release, by any other line, after holdLimit, and at the
-// pipe's end (pipe_hold.go). A command that fails is said on stderr ("<tool> pipe: <command>:
-// <why>") and the pipe goes on; the session makes the next command reach the TV afresh. It ends
-// when its input does (nil), when ctx is done, or when the TV can't say whether it's on (the
-// first time: why; later, anything but ErrBusy, which is asked again later).
+// pipe's end (pipe_hold.go). A command that fails is said on stderr ("rimokon: pipe: <command>:
+// <why>", with the TV's name before "pipe" when several are set up) and the pipe goes on; the
+// session makes the next command reach the TV afresh. It ends when its input does (nil), when ctx
+// is done, or when the TV can't say whether it's on (the first time: why; later, anything but
+// ErrBusy, which is asked again later).
 // A session that holds what other commands need (device.Idler: HDMI-CEC's adapter) lets
 // it go whenever the pipe hasn't used it for its IdleAfter, or a command's press waits for it.
 
@@ -54,7 +55,7 @@ const wakePoll = 5 * time.Second
 // sessionPipe runs beam's own pipe on s, which says its power through p.
 func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.PowerPoller, lines <-chan keypress.Line, out io.Writer) (err error) {
 	if w, ok := s.(device.SettingsWarner); ok {
-		w.WarnOnInvalidConfig(c.stderr, naming.Command()+" pipe")
+		w.WarnOnInvalidConfig(c.stderr, naming.Front("pipe"))
 	}
 	emit := func(line string) { io.WriteString(out, line+"\n") }
 	// idle fires from a use of the session until it's been let go (never, without Idler)
@@ -94,7 +95,7 @@ func (c *command) sessionPipe(ctx context.Context, s device.Session, p device.Po
 	defer next.Stop()
 	say := func(cmd string, err error) {
 		if err != nil && ctx.Err() == nil { // stopped (Ctrl-C): nothing to say, the pipe ends
-			fmt.Fprintf(c.stderr, "%s pipe: %s: %s\n", naming.Command(), cmd, textfmt.PrintableLines(fmt.Sprint(err)))
+			fmt.Fprintln(c.stderr, naming.Front(c.called(), "pipe", cmd)+textfmt.PrintableLines(fmt.Sprint(err)))
 		}
 	}
 	held := &heldKey{}

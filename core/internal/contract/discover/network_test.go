@@ -97,7 +97,7 @@ func TestNetwork_TheSwitchKeepsEveryPacketHome(t *testing.T) {
 	h := newHome(t)
 	for _, devices := range [][]contract.Device{nil, house} {
 		r := h.lab.Beam(h.Home, devices, "discover", "--json") // BEAM_NO_DISCOVERY=1, as every home has it
-		r.Want(0, "[]\n", searching+"discover: not searching the network (BEAM_NO_DISCOVERY is set)\n")
+		r.Want(0, "[]\n", searching+"beam: not searching the network (BEAM_NO_DISCOVERY is set)\n")
 		for ip, heard := range r.Heard {
 			connected := slices.ContainsFunc(slices.Collect(maps.Values(heard.TCP)), func(n int) bool { return n > 0 })
 			if len(heard.SSDP)+len(heard.MDNS)+len(heard.HTTP) > 0 || connected {

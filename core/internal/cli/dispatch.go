@@ -97,7 +97,7 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	// The speaker's commands need no TV of Go's kind, nor any TV: beam sonos, and vol, mute
 	// and unmute with a speaker (one with an address: without, they're the TV's)
 	if r.op == opSoundMode || r.op == opPictureMode {
-		return b.mode(ctx, r.op, r.rest, r.kind, r.speaker.picked)
+		return b.mode(ctx, r.op, r.rest, b.calledFor(r), r.kind, r.speaker.picked)
 	}
 	if r.op == opReceiver {
 		b.exportFor(r)
@@ -124,7 +124,7 @@ func (b *beam) onSpeaker(ctx context.Context, r *request, cfg device.SpeakerConf
 		return b.sonos(ctx, r.rest, r.speaker.picked)
 	}
 	if usage := spare(r.op, r.rest); usage != "" {
-		return b.usage(usage)
+		return (&speakerCommand{beam: b, cfg: cfg}).usage(usage)
 	}
 	c, ok := b.openSpeaker(cfg)
 	if !ok {
@@ -150,7 +150,7 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 	if r.tool {
 		o, rest = parseTV(kind, words[1:])
 		if o == opSoundMode || o == opPictureMode {
-			return b.mode(ctx, o, rest, kind, nil)
+			return b.mode(ctx, o, rest, b.calledFor(r), kind, nil)
 		}
 	}
 	if o == opNone && !r.tool {
@@ -168,9 +168,10 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 	if kind != "" {
 		cfg = tvConfig(name, r.tv)
 	}
+	cfg.Called = b.calledFor(r)
 	drv, err := device.Open(cfg)
 	if err != nil {
-		return b.failed(err)
+		return b.failed(err, cfg.Called)
 	}
 	c := &command{beam: b, drv: drv, tv: name, kind: kind, spk: r.speaker.picked}
 	if o == opTestScreen {

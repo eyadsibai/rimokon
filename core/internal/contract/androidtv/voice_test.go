@@ -533,7 +533,7 @@ func TestPipe_VoiceEndsByItself(t *testing.T) {
 			h.Until("the next key", func() bool { return slices.Contains(h.keys(), "HOME") })
 			want := ""
 			if c.why != "" {
-				want = "beam pipe: voice: " + c.why + "\n"
+				want = "beam: pipe: voice: " + c.why + "\n"
 			}
 			if e := p.finish(); e != want {
 				t.Errorf("stderr %q, want %q", e, want)
@@ -674,7 +674,7 @@ func TestPipe_VoiceWithoutARecorder(t *testing.T) {
 	p.expect(readyToListen, active, onLauncher)
 	p.send("hold VOICE")
 	p.expect(talkedOut)
-	if e, want := p.finish(), "beam pipe: voice: "+noRecorder(); e != want+"\n" {
+	if e, want := p.finish(), "beam: pipe: voice: "+noRecorder(); e != want+"\n" {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys()
@@ -914,7 +914,7 @@ func TestPipe_NoKeyForVoice(t *testing.T) {
 	p := h.started()
 	p.send("hold VOICE", "release VOICE", "key VOICE", "key HOME")
 	h.Until("the next key", func() bool { return len(h.keys()) > 0 })
-	if e, want := p.finish(), "beam pipe: hold: unknown key\nbeam pipe: key: unknown key 'VOICE'\n"; e != want {
+	if e, want := p.finish(), "beam: pipe: hold: unknown key\nbeam: pipe: key: unknown key 'VOICE'\n"; e != want {
 		t.Errorf("stderr %q, want %q", e, want)
 	}
 	h.wantKeys("HOME")

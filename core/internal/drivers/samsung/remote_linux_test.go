@@ -135,7 +135,7 @@ func TestRemoteEnds(t *testing.T) {
 	hctx, hcancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer hcancel()
 	err := connect(t, d).Remote(hctx, tty, &out)
-	if err == nil || !strings.HasPrefix(err.Error(), "TV at 127.0.0.1 didn't take the key press (") {
+	if err == nil || !strings.HasPrefix(err.Error(), "the TV didn't take the key press (") {
 		t.Errorf("TV off: %v", err)
 	}
 	if after, _ := term.Get(tty.Fd()); *after != *before {

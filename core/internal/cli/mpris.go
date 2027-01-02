@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -21,7 +20,7 @@ var runMpris = mpris.Run
 // speaker linked to it. It runs this program for both, and for what's cast.
 func (b *beam) mpris(args []string) int {
 	if goruntime.GOOS != "linux" {
-		fmt.Fprintln(b.stderr, naming.Command()+": rimokon mpris needs Linux (MPRIS is a D-Bus interface)")
+		say(b.stderr, "rimokon mpris needs Linux (MPRIS is a D-Bus interface)")
 		b.logErr = "rimokon mpris needs Linux (MPRIS is a D-Bus interface)"
 		return 1
 	}
@@ -29,15 +28,8 @@ func (b *beam) mpris(args []string) int {
 		fmt.Fprint(b.stdout, mpris.Help)
 		return 0
 	}
-	// Settings that aren't plain values: said, as by every command (never run as shell)
-	var notPlain config.NotPlain
 	snapshot, err := config.ReadDispatchSettings()
 	if err != nil {
-		if errors.As(err, &notPlain) {
-			fmt.Fprintln(b.stderr, naming.Command()+" mpris: "+err.Error())
-			b.logErr = notPlain.ForLog()
-			return 2
-		}
 		return b.failed(err)
 	}
 	// What beam runs for the TV is told which: a -t given to beam goes on to it

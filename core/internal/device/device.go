@@ -24,6 +24,9 @@ type Config struct {
 	// Pinned is a TV that's only ever used at Host: when something else answers there, or nothing does,
 	// it isn't looked for at another address.
 	Pinned bool
+	// Called is its name in what a driver says by itself while it works (a pipe's refusals): "" unless several TVs are
+	// set up. What a driver returns as an error has no name: the command puts it there.
+	Called string
 }
 
 // Field is one of the k=v fields, "" when it isn't set.

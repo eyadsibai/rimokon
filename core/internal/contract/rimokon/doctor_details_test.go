@@ -114,7 +114,7 @@ func TestDoctor_WhatToFixAndItsLog(t *testing.T) {
 	}
 	lastLogLine(t, h.Home, `rimokon (ERROR|INFO|WARN) \[\d+\] doctor: exit 1 in \d.*`)
 	for _, args := range [][]string{{"--bogus"}, {"now"}, {"--json", "--json"}} {
-		h.Beam(append([]string{"doctor"}, args...)...).Want(2, "", "usage: rimokon doctor [--json]\n")
+		h.Beam(append([]string{"doctor"}, args...)...).Want(2, "", "beam: usage: rimokon doctor [--json]\n")
 	}
 }
 

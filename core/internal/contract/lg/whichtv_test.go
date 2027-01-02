@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"maps"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
@@ -71,7 +72,7 @@ func TestWhichTV_TheTVNamedFirst(t *testing.T) {
 		h.wantVols(12, 22)
 	}
 	h.reset()
-	h.Beam("bed", "tv", "on").Want(1, "", noMAC)
+	h.Beam("bed", "tv", "on").Want(1, "", "beam: bedroom: "+strings.TrimPrefix(noMAC, "beam: "))
 	h.Beam("bedroom", "status").Want(0, status, "")
 	h.Beam("living", "mute").Want(0, "", "")
 	if got := []bool{h.state().Muted, stateOf(t, h.sim2).Muted}; !slices.Equal(got, []bool{true, false}) {

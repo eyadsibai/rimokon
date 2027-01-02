@@ -225,7 +225,7 @@ func TestFindHostOfATVSavedWithOnlyItsMAC(t *testing.T) {
 				}
 				return
 			}
-			want := "an LG TV answers at 10.0.0.9, but its MAC address isn't den's; if it is den, set tv.den.host in " + config.ConfigFile()
+			want := "an LG TV answers at 10.0.0.9, but its MAC address isn't this TV's; if it's the same TV, set tv.den.host in " + config.ConfigFile()
 			if got != "" || !errors.Is(err, device.ErrUnreachable) || err.Error() != want {
 				t.Errorf("findHost = %q, %v; want %q", got, err, want)
 			}

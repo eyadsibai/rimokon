@@ -151,7 +151,7 @@ func TestSonosCommand_Playback(t *testing.T) {
 }
 
 func TestSonosCommand_Usage(t *testing.T) {
-	const badLevel = "beam: the volume is a number from 0 to 100\n" // (up and down are relative_volume's)
+	const badLevel = "beam: arc: the volume is a number from 0 to 100\n" // (up and down are relative_volume's)
 	h := newHome(t)
 	h.failsWith(2, sonosUsage, "sonos")
 	for _, c := range []struct {
@@ -160,11 +160,11 @@ func TestSonosCommand_Usage(t *testing.T) {
 	}{{[]string{"volume", "abc"}, badLevel},
 		{[]string{"volume", "-5"}, badLevel},
 		{[]string{"volume", "150"}, badLevel},
-		{[]string{"relative_volume", "x"}, "beam: usage: rimokon sonos relative_volume N\n"},
-		{[]string{"relative_volume"}, "beam: usage: rimokon sonos relative_volume N\n"},
-		{[]string{"mute", "maybe"}, "beam: usage: rimokon sonos mute [on|off]\n"},
-		{[]string{"playback", "now"}, "beam: usage: rimokon sonos playback\n"},
-		{[]string{"volume", "1", "2"}, "beam: usage: rimokon sonos volume [N]\n"}} {
+		{[]string{"relative_volume", "x"}, "beam: arc: usage: rimokon sonos relative_volume N\n"},
+		{[]string{"relative_volume"}, "beam: arc: usage: rimokon sonos relative_volume N\n"},
+		{[]string{"mute", "maybe"}, "beam: arc: usage: rimokon sonos mute [on|off]\n"},
+		{[]string{"playback", "now"}, "beam: arc: usage: rimokon sonos playback\n"},
+		{[]string{"volume", "1", "2"}, "beam: arc: usage: rimokon sonos volume [N]\n"}} {
 		h.failsWith(2, c.err, append([]string{"sonos"}, c.args...)...)
 	}
 	want(t, "actions", actions(h.sonos), []string{})
@@ -173,7 +173,7 @@ func TestSonosCommand_Usage(t *testing.T) {
 func TestSonosCommand_Refused(t *testing.T) {
 	h := newHome(t)
 	set(t, h.sonos, to{"errors": to{"GetTransportInfo": 501}})
-	h.fails("beam: the speaker refused GetTransportInfo (UPnP error 501)\n", "sonos", "playback")
+	h.fails("beam: arc: the speaker refused GetTransportInfo (UPnP error 501)\n", "sonos", "playback")
 }
 
 func TestSonosCommand_WithoutSocoCLI(t *testing.T) {

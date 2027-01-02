@@ -46,7 +46,7 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 				}
 			}
 			if len(matches) != 1 {
-				return fmt.Errorf("line %d: choose one installed app by its exact ID or full name", p.Line)
+				return fmt.Errorf("activity line %d: choose one installed app by its exact ID or full name", p.Line)
 			}
 			p.Wanted = matches[0]
 			if d.settings.VolumeLimits().HasStartup(p.Wanted) {
@@ -66,7 +66,7 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 				}
 			}
 			if !found {
-				return fmt.Errorf("line %d: use an input listed by this TV", p.Line)
+				return fmt.Errorf("activity line %d: use an input listed by this TV", p.Line)
 			}
 		case "mode":
 			lister, ok := d.audio.(device.SoundModeLister)
@@ -75,18 +75,18 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 			}
 			modes, err := lister.SoundModes(ctx)
 			if err != nil {
-				return fmt.Errorf("line %d: %w", p.Line, err)
+				return fmt.Errorf("activity line %d: %w", p.Line, err)
 			}
 			if _, err = device.ModeNamed(p.Wanted, modes.IDs); err != nil {
-				return fmt.Errorf("line %d: %q: %w", p.Line, p.Wanted, err)
+				return fmt.Errorf("activity line %d: %q: %w", p.Line, p.Wanted, err)
 			}
 			// Refuse before the first change if stop could not select the old mode.
 			was, err := d.read(ctx, "mode")
 			if err != nil {
-				return fmt.Errorf("line %d: cannot read the previous sound mode: %w", p.Line, err)
+				return fmt.Errorf("activity line %d: cannot read the previous sound mode: %w", p.Line, err)
 			}
 			if _, err = device.ModeNamed(was, modes.IDs); err != nil {
-				return fmt.Errorf("line %d: the speaker cannot go back to %q: %w", p.Line, was, err)
+				return fmt.Errorf("activity line %d: the speaker cannot go back to %q: %w", p.Line, was, err)
 			}
 			continue
 		case "wait", "wait-tv":
@@ -96,7 +96,7 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 			return err
 		}
 		if _, err := d.read(ctx, p.Field); err != nil {
-			return fmt.Errorf("cannot observe %s on line %d: %w", p.Field, p.Line, err)
+			return fmt.Errorf("activity line %d: cannot observe %s: %w", p.Line, p.Field, err)
 		}
 	}
 	return nil

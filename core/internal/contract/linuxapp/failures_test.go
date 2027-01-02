@@ -161,7 +161,7 @@ func TestWhatTheTVRefusesIsSaidInFull(t *testing.T) {
 	const why = "volume limit is 25 right now, and the volume is 20; one press can turn it up by 7, which won't fit; the volume limit works only with equal, constant steps"
 	en := appWords(t, "en")
 	s := newPerson(t, onKind(t, "cec"))
-	s.rimokonIs(pipeReads, pipeReads+`[ "$line" != "key VOLUMEUP" ] || echo "rimokon pipe: key: `+why+`" >&2`+"\n")
+	s.rimokonIs(pipeReads, pipeReads+`[ "$line" != "key VOLUMEUP" ] || echo "rimokon: pipe: key: `+why+`" >&2`+"\n")
 	s.opens()
 	tips := s.tips()
 	louder := slices.IndexFunc(tips, func(c control) bool { return c.Words == en["remote.key.volumeUp"] })
