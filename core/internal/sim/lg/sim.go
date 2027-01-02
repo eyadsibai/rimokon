@@ -28,6 +28,7 @@
 //     with "403 access denied", while DIAL's DELETE stops it;
 //   - YouTube's lounge on 1817 (lounge.go), which is how a remote tells that app what to play, and
 //     the app asking who's watching first;
+//   - Plex's search (lettergrid.go), whose keyboard only the arrows and OK reach, on its screenshots;
 //   - SSDP answers for webos-second-screen, and its device description on 1817;
 //   - with Options.DLNA, the MediaRenderer every webOS TV has, which `beam cast` sends videos to:
 //     SSDP answers for it, and its description and SOAP control on 1817. Play fetches the
@@ -314,7 +315,8 @@ type State struct {
 	MuteDelay        MuteDelay              `json:"mute_delay"`
 	QuickStart       bool                   `json:"quick_start"`
 	MoonlightInstall *MoonlightInstallState `json:"moonlight_install,omitempty"`
-	Lounge           *LoungeState           `json:"lounge,omitempty"` // nil until it's used
+	Lounge           *LoungeState           `json:"lounge,omitempty"`      // nil until it's used
+	LetterGrid       *LetterGrid            `json:"letter_grid,omitempty"` // Plex's search, nil when it isn't open
 	DevMode          DevModeState           `json:"devmode"`
 	DLNA             *DLNAState             `json:"dlna"` // nil without Options.DLNA
 }
@@ -760,6 +762,7 @@ func (s *Sim) state() State {
 		st.MoonlightInstall = &copy
 	}
 	st.Lounge = st.Lounge.clone()
+	st.LetterGrid = st.LetterGrid.clone()
 	st.Paired = len(s.keys)
 	st.Keys, st.Pointer, st.Toasts = slices.Clone(st.Keys), slices.Clone(st.Pointer), slices.Clone(st.Toasts)
 	st.Alerts = slices.Clone(st.Alerts)
@@ -877,6 +880,10 @@ func checkPairing(v string) error {
 //     and the links to it are gone;
 //   - "remote": ["RIGHT", "ENTER"]: keys pressed on the TV's own remote. They do what the same ones from
 //     a client do, and aren't among State's keys;
+//   - "letter_grid": {}: Plex has its search open, as it was on a real LG, while it's the app on screen;
+//     {"rows": ["qwerty", ...], "at": [90, 120], "pitch": 40}: with other keys, or elsewhere, as after an
+//     update; {"blank": true}: what's typed doesn't show in its box; {"takes": 2}: the OKs after the next
+//     two are lost (lettergrid.go); null: it's closed;
 //   - "devmode_token": "<token>": the Developer Mode session token LG's server accepts;
 //     "devmode_echo": true: its refusal says the token back, as sent and as the link spelled it;
 //   - "name" and "model": the ones in its descriptions;
@@ -971,6 +978,8 @@ func (s *Sim) set(changes *py.Object) error {
 			err = simkit.SetBool(k, v, &online)
 		case "remote":
 			remote, err = keyNames(k, v)
+		case "letter_grid":
+			st.LetterGrid, err = letterGrid(v)
 		case "devmode_install_mode":
 			err = simkit.SetText(k, v, &more.devInstallMode)
 		case "devmode_token":

@@ -478,7 +478,7 @@ func (s *Sim) request(ws *simkit.WS, id any, uri string, p *py.Object, isObject 
 		s.st.Shots++
 		path := "/resources/" + randomHex(20) + "/capture.jpg"
 		// A later screenshot setting doesn't change this one; the last ten are there to fetch
-		s.captures = append(s.captures, capture{path, s.more.screen})
+		s.captures = append(s.captures, capture{path, s.screen()})
 		s.captures = s.captures[max(0, len(s.captures)-10):]
 		return ok("imageUri", s.url(path))
 	case "ssap://system/getSystemInfo":
@@ -812,6 +812,9 @@ func (s *Sim) pointerInput() func(ws *simkit.WS, msg string) bool {
 // press does what a button does, whoever pressed it (s.mu held).
 func (s *Sim) press(name string) {
 	s.pressedInYouTube(name)
+	if g := s.onLetterGrid(); g != nil {
+		g.press(name)
+	}
 	switch name {
 	case "VOLUMEUP":
 		s.setVolume(s.st.Volume + 1)
