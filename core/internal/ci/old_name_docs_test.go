@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
 // Beam is called Rimokon since v0.13.0 (docs/design/rename-rimokon.md), and the documents say
@@ -45,7 +47,6 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"docs/install.md", `plugin uninstall beam@beam-tv`, "the plugin people take out"},
 	{"docs/install.md", "Remove the folder `beam` from the agent's skills|if its settings start `beam`", "the skill and the command that an AI agent or app may still have"},
 	{"docs/install.md", "tv\\.beam\\.Beam", "the Mac app keeps its bundle id, or its settings and permissions would be lost"},
-	{"docs/configuration.md", "takes the place of `BEAM_`", "the table below it has the names of v0.10"},
 	{"skills/rimokon/SKILL.md", "a `beam` command instead", "an agent may find an older version"},
 	{"docs/install.md", `nix profile remove beam-tv`, "the package people take out"},
 	{"docs/install.md", `eyad\.beam`, "the old bar widget, and how to replace it"},
@@ -75,7 +76,6 @@ var oldNamePhrases = []struct{ file, words, why string }{
 	{"", `using-beam\.md`, "this guide's file name: released versions link to it"},
 	{"", `tv\.beam\.devmode-renew`, "the Mac's weekly timer keeps its name, or it would run twice"},
 	{"CONTRIBUTING.md", `called Beam until v0\.13\.0|a document says Beam`, "says what happened to the name, and what this check does"},
-	{"docs/using-beam.md", `beam-sleep-\*`, "the sleep timer's units: a timer set before an update must still be found"},
 	{"extension/README.md", `'beam_send'`, "the bookmarklet's window, as people have it saved"},
 	{"CONTRIBUTING.md", `BeamLog`, "a name in the code"},
 	{"core/cmd/rimokon-e2e-real/README.md", `<beam or tv>`, "what the timing checks print"},
@@ -144,6 +144,43 @@ func oldNameDocs(t *testing.T) map[string]string {
 func TestDocumentsSayRimokon(t *testing.T) {
 	for _, problem := range oldNameProblems(oldNameDocs(t)) {
 		t.Error(problem)
+	}
+}
+
+// aVariable is a word that looks like a variable's name.
+var aVariable = regexp.MustCompile(`\b[A-Z][A-Z0-9]*_[A-Z0-9_]+`)
+
+// refusedVariable is the first variable in a line that stops Rimokon, and what it's called now; "" when
+// there's none. The program's own list decides.
+func refusedVariable(line string) (old, now string) {
+	for _, name := range aVariable.FindAllString(line, -1) {
+		if now := naming.NewVariable(name); now != "" {
+			return name, now
+		}
+	}
+	return "", ""
+}
+
+// Whoever does what a guide says mustn't be refused for it. (Two tables have the old names in their first
+// column, beside the new ones.)
+func TestGuidesNameNoVariableThatRimokonRefuses(t *testing.T) {
+	history := regexp.MustCompile(`^docs/(design|release-notes)/`)
+	oldColumn := regexp.MustCompile("(?m)^\\| `[^|\n]*\\|")
+	for file, text := range oldNameDocs(t) {
+		if history.MatchString(file) || slices.ContainsFunc(oldNameDocuments, func(d struct{ file, why string }) bool { return d.file == file }) {
+			continue
+		}
+		if file == "docs/configuration.md" || file == "docs/install.md" {
+			text = oldColumn.ReplaceAllString(text, "")
+		}
+		for i, line := range strings.Split(text, "\n") {
+			if old, now := refusedVariable(line); old != "" {
+				t.Errorf("%s:%d says %s, which stops Rimokon: it's %s now", file, i+1, old, now)
+			}
+		}
+	}
+	if old, now := refusedVariable("Set `BEAM_TV=den`, or RIMOKON_TV."); old != "BEAM_TV" || now != "RIMOKON_TV" {
+		t.Errorf("a planted BEAM_TV was taken for %q, now %q", old, now)
 	}
 }
 
