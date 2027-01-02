@@ -2,15 +2,15 @@
   "$schema": "https://www.raycast.com/schemas/extension.json",
   "name": "rimokon",
   "title": "Rimokon",
-  "description": "Control your TVs with Rimokon from Raycast.",
+  "description": "Turn your TV on or off, set its volume, play video files on it and run scenes, with Rimokon on your Mac.",
   "icon": "rimokon.png",
   "author": "eyadsibai",
   "platforms": [
     "macOS"
   ],
   "categories": [
-    "Applications",
-    "Productivity"
+    "Media",
+    "Applications"
   ],
   "license": "MIT",
   "private": true,
@@ -19,52 +19,60 @@
     {
       "name": "turn-tv-on",
       "title": "Turn TV on",
-      "description": "Turn on a configured TV.",
+      "subtitle": "Rimokon",
+      "description": "Turn on one of your TVs.",
       "mode": "view"
     },
     {
       "name": "turn-tv-off",
       "title": "Turn TV off",
-      "description": "Turn off a configured TV.",
+      "subtitle": "Rimokon",
+      "description": "Turn off one of your TVs.",
       "mode": "view"
     },
     {
       "name": "tv-volume",
       "title": "TV Volume",
-      "description": "Control the TV's volume or linked speaker.",
+      "subtitle": "Rimokon",
+      "description": "Set, raise, lower, mute or read the volume of a TV or its speaker.",
       "mode": "view"
     },
     {
       "name": "cast-file",
       "title": "Cast File",
-      "description": "Play a local video file on a configured TV.",
+      "subtitle": "Rimokon",
+      "description": "Play video files from your Mac on a TV.",
       "mode": "view"
     },
     {
       "name": "open-remote",
       "title": "Open Remote",
-      "description": "Open the Rimokon app's native remote window.",
+      "subtitle": "Rimokon",
+      "description": "Open the remote window of the Rimokon app.",
       "mode": "no-view"
     },
     {
       "name": "run-scene",
       "title": "Run Scene",
-      "description": "Use the selected TV for TV commands on lines that don't name a TV. Cast controls use the current player. RIMOKON_CAST_HOST can override the cast play destination.",
+      "subtitle": "Rimokon",
+      "description": "Run one of your Rimokon scenes. The selected TV is used for lines that don't name a TV. Cast controls use the current player. A saved CAST_HOST decides where cast play goes.",
       "mode": "view"
     },
     {
       "name": "switch-tv",
       "title": "Switch TV",
-      "description": "Choose the TV selected by default in Raycast.",
+      "subtitle": "Rimokon",
+      "description": "Choose the TV that these commands select first.",
       "mode": "view"
     }
   ],
   "preferences": [
     {
       "name": "rimokonPath",
-      "title": "Rimokon executable",
-      "description": "Optional absolute path to rimokon. Leave empty to find a Homebrew or user installation.",
+      "title": "Path to Rimokon",
+      "description": "Leave it empty, unless the extension does not find rimokon by itself.",
       "type": "textfield",
+      "placeholder": "/opt/homebrew/bin/rimokon",
       "required": false
     }
   ],

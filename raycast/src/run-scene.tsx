@@ -1,11 +1,13 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { EmptyTVs, TVFilter, useRimokon, useRimokonAction } from "./ui";
 
+const placeholder = "Find a scene";
+
 export default function Command() {
   const data = useRimokon(true);
   const { run, busy } = useRimokonAction();
   if (!data.client || !data.tvs.length)
-    return <EmptyTVs loading={data.loading} error={data.error} />;
+    return <EmptyTVs {...data} placeholder={placeholder} />;
   const rimokon = data.client;
   return (
     <List
@@ -13,16 +15,18 @@ export default function Command() {
       searchBarAccessory={
         <TVFilter tvs={data.tvs} value={data.tv} onChange={data.setTV} />
       }
-      searchBarPlaceholder="Find a scene"
+      searchBarPlaceholder={placeholder}
     >
-      <List.EmptyView
-        title="No scenes available"
-        description="Create a scene in Rimokon's scenes folder. Use a simple name that does not conflict with a command."
-        icon={Icon.Play}
-      />
+      {!data.scenes.length && (
+        <List.EmptyView
+          title="No scenes available"
+          description="Create a scene in Rimokon's scenes folder. Use a simple name that does not conflict with a command."
+          icon={Icon.Play}
+        />
+      )}
       <List.Section
         title="Selected TV for lines that don't name a TV"
-        subtitle="Cast controls use the current player. RIMOKON_CAST_HOST can redirect play."
+        subtitle="Cast controls use the current player. CAST_HOST can redirect play."
       >
         {data.scenes.map((scene) => (
           <List.Item
@@ -33,6 +37,7 @@ export default function Command() {
               <ActionPanel>
                 <Action
                   title="Run Scene"
+                  icon={Icon.Play}
                   onAction={() =>
                     run("Running scene", async () => {
                       await rimokon.runScene(data.tv, scene);
