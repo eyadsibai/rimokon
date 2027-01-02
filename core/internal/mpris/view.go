@@ -171,6 +171,9 @@ type castState map[string]any
 func (c castState) state() string { s, _ := c["state"].(string); return s }
 func (c castState) active() bool  { return castActive[c.state()] }
 
+// speakers are those that play it, when no TV does.
+func (c castState) speakers() []any { on, _ := c["speakers"].([]any); return on }
+
 // view is what the player shows, and what it can do.
 type view struct {
 	source   string // "cast" or "tv"
@@ -194,7 +197,7 @@ type view struct {
 // (TVs don't say).
 func decide(cast castState, tv tvStatus, remote bool, assumed string, speaker bool) *view {
 	if cast.active() {
-		if on, _ := cast["speakers"].([]any); len(on) > 0 { // they have it, and no TV
+		if on := cast.speakers(); len(on) > 0 {
 			var names []string
 			for _, name := range on {
 				names = append(names, text(name))
