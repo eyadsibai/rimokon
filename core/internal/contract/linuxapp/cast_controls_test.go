@@ -25,11 +25,13 @@ type looked struct {
 	Bars            []float64
 	Typing          bool // a box has the keyboard
 	Keys, Groups    []lookedKey
+	Filled          []string // what the filled keys say of themselves
 	Power, Pad      lookedKey
 	Launchers       map[string]lookedKey
 	Places          map[string]lookedKey // where the texts are
 	List            lookedKey            // the pad's list, when it scrolls
 	Results         lookedKey            // the list of what a YouTube search found
+	Plays           string               // the title that the TV said last, shown or not
 }
 
 // lookedKey is a key or a group of them: what it says of itself, and where it is in the window.
@@ -129,7 +131,8 @@ func (s *smoke) withLook() {
         let at = item.mapToItem(null, 0, 0)
         return { width: item.width, height: item.height, radius: round.radius, x: at.x, y: at.y, tip: item.tip || "" }
       }
-      let found = { texts: [], rights: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], groups: [], launchers: {}, places: {}, typing: false }
+      let found = { texts: [], rights: [], buttons: [], tips: [], switches: 0, boxes: 0, bars: [], keys: [], filled: [], groups: [], launchers: {}, places: {}, typing: false }
+      if (remoteLoader.item && remoteLoader.item.playing) found.plays = remoteLoader.item.playing.title
       testAll(surface).forEach(function(item) {
         let children = Array.from(item.children)
         if (item.primed !== undefined && item.travelled !== undefined) found.pad = shape(item, item)
@@ -142,7 +145,7 @@ func (s *smoke) withLook() {
         else if (item.checked !== undefined && item.toggled !== undefined) found.switches++
         else if (item.placeholderText !== undefined) { found.boxes++; if (item.focus) found.typing = true }
         else if (item.iconText !== undefined) { found.buttons.push(item.text || ""); found.tips.push(item.tooltipText || "") }
-        else if (isKey(item)) found.keys.push(shape(item, children.find(c => c.radius !== undefined)))
+        else if (isKey(item)) { found.keys.push(shape(item, children.find(c => c.radius !== undefined))); if (item.emphasized) found.filled.push(item.tip) }
         else if (item.radius !== undefined && children.some(row => Array.from(row.children).some(isKey))) found.groups.push(shape(item, item))
         else if (typeof item.text === "string" && item.font !== undefined) {
           found.texts.push(item.text)

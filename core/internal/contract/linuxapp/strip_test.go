@@ -88,8 +88,14 @@ func (s *controls) there(name string) {
 	s.until(name, func() bool { _, err := os.Stat(filepath.Join(s.home, name)); return err == nil })
 }
 
-func (l looked) key(tip string) bool {
-	return slices.ContainsFunc(l.Keys, func(k lookedKey) bool { return k.Tip == tip })
+func (l looked) key(tip string) bool { return l.at(tip).Tip != "" }
+
+// at is the key that says this of itself, and nothing when there's none.
+func (l looked) at(tip string) lookedKey {
+	if i := slices.IndexFunc(l.Keys, func(k lookedKey) bool { return k.Tip == tip }); i >= 0 {
+		return l.Keys[i]
+	}
+	return lookedKey{}
 }
 
 // stays is an error unless every key that was there is still where it was, but for these.

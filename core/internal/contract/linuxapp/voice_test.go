@@ -4,11 +4,14 @@ package linuxapp
 
 import (
 	"crypto/x509"
+	"encoding/json"
 	"encoding/pem"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"testing"
@@ -28,9 +31,18 @@ type talker struct {
 	*hand
 	eyes  *controls
 	words map[string]any
+	films int
 }
 
 func newTalker(t *testing.T, ready, lang string) *talker {
+	t.Helper()
+	s := unopened(t, ready, lang)
+	s.open()
+	return s
+}
+
+// unopened is newTalker before its remote opens.
+func unopened(t *testing.T, ready, lang string) *talker {
 	t.Helper()
 	s := &talker{hand: newHand(t, ready), words: appWords(t, lang)}
 	s.env = append(s.env, "LANGUAGE="+lang)
@@ -41,7 +53,6 @@ func newTalker(t *testing.T, ready, lang string) *talker {
 	s.write("bin/beam", withSayingPipe(t, string(beam)), 0755)
 	s.withLook()
 	s.eyes = &controls{s.smoke, map[string]int{}}
-	s.open()
 	return s
 }
 
@@ -67,17 +78,50 @@ func (s *talker) fails(why string) string {
 	return strings.Replace(s.word("remote.talk.failed"), "%1", why, 1)
 }
 
+// talk is all that the remote shows about talking.
+func (s *talker) talk(l looked) string {
+	s.t.Helper()
+	var all []string
+	for key := range s.words {
+		if !strings.HasPrefix(key, "remote.talk.") {
+			continue
+		}
+		begins, _, more := strings.Cut(s.word(key), "%1")
+		for _, text := range l.Texts {
+			if text == begins || more && strings.HasPrefix(text, begins) {
+				all = append(all, text)
+			}
+		}
+	}
+	return strings.Join(all, "\n")
+}
+
 // shows waits until the remote shows this, and nothing else about talking.
 func (s *talker) shows(want string) looked {
 	s.t.Helper()
-	return s.eyes.sees("remote", fmt.Sprintf("only %q of talking", want), func(l looked) bool {
-		for key := range s.words {
-			if strings.HasPrefix(key, "remote.talk.") && s.word(key) != want && l.text(s.word(key)) {
-				return false
-			}
-		}
-		return want == "" || l.text(want)
-	})
+	return s.eyes.sees("remote", fmt.Sprintf("only %q of talking", want), func(l looked) bool { return s.talk(l) == want })
+}
+
+// showsNow is shows without any waiting: what's said of talking goes by itself after a while.
+func (s *talker) showsNow(when, want string) {
+	s.t.Helper()
+	out, err := s.ipc("testLook", "remote")
+	var l looked
+	if err == nil {
+		err = json.Unmarshal([]byte(out), &l)
+	}
+	if got := s.talk(l); err != nil || got != want {
+		s.t.Errorf("%s: the remote shows %q of talking, want %q (%v)", when, got, want, err)
+	}
+}
+
+// hears waits until the remote has taken in all that the pipe said so far: it has, once it has this film too.
+func (s *talker) hears() {
+	s.t.Helper()
+	s.films++
+	film := "film " + strconv.Itoa(s.films)
+	s.eyes.says("tv", fmt.Sprintf(`{"playing":{"app":"YouTube","title":%q,"state":"paused","position":0,"duration":60}}`, film))
+	s.eyes.sees("remote", film, func(l looked) bool { return l.Plays == film })
 }
 
 func TestTheMicrophoneIsHeldToTalk(t *testing.T) {
@@ -93,9 +137,13 @@ func TestTheMicrophoneIsHeldToTalk(t *testing.T) {
 				s.does(how[0] + "VOICE")
 				s.shows(s.word("remote.talk.waiting"))
 				s.says("listening")
-				s.shows(s.word("remote.talk.listening"))
+				if l := s.shows(s.word("remote.talk.listening")); !slices.Contains(l.Filled, s.tip()) {
+					t.Errorf("the key isn't filled while the TV listens")
+				}
 				s.does(how[1] + "VOICE")
-				s.shows("")
+				if l := s.shows(""); slices.Contains(l.Filled, s.tip()) {
+					t.Errorf("the key is filled, and the TV doesn't listen")
+				}
 				s.wants(how[0]+"and let go", "hold VOICE", "release VOICE")
 			}
 			// Only tapped: the TV's pipe has it at once, as what's said at once counts, and says that it was too short
@@ -104,8 +152,8 @@ func TestTheMicrophoneIsHeldToTalk(t *testing.T) {
 			s.shows(s.word("remote.talk.tapped"))
 			s.wants("a tap", "hold VOICE", "release VOICE")
 			s.does("down UP;up UP")
-			s.shows("")
 			s.wants("the next key", "key UP")
+			s.showsNow("after the next key", "")
 			// What goes wrong begins in the app's language
 			s.does("down VOICE")
 			s.shows(s.fails("the TV didn't start to listen"))
@@ -137,6 +185,18 @@ func TestTheTVStopsListening(t *testing.T) {
 	s.shows(refused)
 	s.wants("the TV refused", "hold VOICE", "release VOICE")
 
+	// The reason comes on another way than that it's over, and may be there first
+	s.does("down VOICE")
+	s.shows(s.word("remote.talk.waiting"))
+	refused = s.fails("the TV didn't start to listen")
+	s.shows(refused)
+	s.says("over")
+	s.hears()
+	s.showsNow("over after the reason", refused)
+	s.does("up VOICE;send")
+	s.wants("a click on the touchpad", "hold VOICE", "release VOICE", "click")
+	s.showsNow("after a click on the touchpad", "")
+
 	// A key that's stuck: after half a minute it counts as let go, and that's said as well
 	s.does("down VOICE")
 	s.says("listening")
@@ -145,6 +205,39 @@ func TestTheTVStopsListening(t *testing.T) {
 	s.shows(s.word("remote.talk.over"))
 	s.does("up VOICE")
 	s.wants("half a minute", "hold VOICE", "release VOICE")
+	s.shows("") // by itself, once there was time to read it
+	s.quit()
+}
+
+// What the pipe says of a press comes a moment later. By then the key may be up, or down again.
+func TestWhatComesLateOfTalking(t *testing.T) {
+	t.Parallel()
+	s := newTalker(t, listens, "en")
+	s.does("down VOICE;up VOICE")
+	for _, how := range []string{"listening", "over"} {
+		s.says(how)
+		s.hears()
+		s.showsNow(how+" when the key is up", "")
+	}
+	s.does("press VOICE;lift VOICE;press VOICE")
+	s.says("tapped")
+	s.hears()
+	s.showsNow("tapped, and pressed again", s.word("remote.talk.waiting"))
+	s.says("listening")
+	s.shows(s.word("remote.talk.listening"))
+	s.does("lift VOICE")
+	s.wants("three presses", "hold VOICE", "release VOICE", "hold VOICE", "release VOICE", "hold VOICE", "release VOICE")
+	s.quit()
+}
+
+// What a TV says of another key that it refused isn't about talking: it's at the top, as ever.
+func TestAnotherKeysTroubleIsNotOfTalking(t *testing.T) {
+	t.Parallel()
+	s := newTalker(t, listens, "en")
+	s.eyes.says("why", "rimokon pipe: key: the TV refused that key")
+	if l := s.eyes.sees("remote", "the trouble", func(l looked) bool { return l.text("the TV refused that key") }); s.talk(l) != "" {
+		t.Errorf("the remote shows %q of talking", s.talk(l))
+	}
 	s.quit()
 }
 
@@ -240,6 +333,9 @@ func TestTalkingHasRoomInTheSmallestRemote(t *testing.T) {
 		said := s.fails(why)
 		l := s.shows(said)
 		l.stays(t, "while it says why", before)
+		if slices.Contains(l.Bars, 300) {
+			t.Errorf("what YouTube plays is still there, beside %q", said)
+		}
 		if at := l.Places[said]; at.Height < 20 || at.X < l.Pad.X || at.X+at.Width > l.Pad.X+l.Pad.Width || at.Y < l.Pad.Y || at.Y+at.Height > l.Pad.Y+l.Pad.Height {
 			t.Errorf("%q is at %+v, and the touchpad at %+v", said, at, l.Pad)
 		}
@@ -253,8 +349,10 @@ func TestTalkingHasRoomInTheSmallestRemote(t *testing.T) {
 // always are.
 func TestTheMicrophoneIsOnlyThereWhereTheTVListens(t *testing.T) {
 	t.Parallel()
+	var home, voice, keys string // what the three keys at the right say of themselves
 	look := func(ready string) (at looked, help bool, sent []string) {
 		s := newTalker(t, ready, "en")
+		home, voice, keys = s.word("remote.key.home"), s.tip(), s.word("remote.help.title")+" \u2066(?)\u2069"
 		at = s.shows("")
 		s.does("down VOICE;up VOICE")
 		sent = s.got()
@@ -276,4 +374,8 @@ func TestTheMicrophoneIsOnlyThereWhereTheTVListens(t *testing.T) {
 		t.Errorf("a TV that listens was sent %q; the help has it: %t", sent, help)
 	}
 	with.stays(t, "with the microphone", without)
+	above, key, below := with.at(home), with.at(voice), with.at(keys)
+	if key.Y-above.Y < 50 || math.Abs(below.Y-key.Y-(key.Y-above.Y)) > 1 || key.X != above.X {
+		t.Errorf("the key isn't in the middle between the two beside it: %+v", []lookedKey{above, key, below})
+	}
 }
