@@ -129,19 +129,24 @@ func TestAServerThatIsGone(t *testing.T) {
 	p.run("plex", "servers").Want(0, "your account has no Plex server, and nobody shares one with it\n", "")
 }
 
-// The server's answer is no, though plex.tv's key for it is the same: that's said, and plex.tv isn't asked on and on.
+// The server's answer is no, though plex.tv's key for it is the same: that's said, and plex.tv isn't asked on and on. The same is
+// said of a key that plex.tv gave a moment ago: for a server that's being set up, and for one that has another key now.
 func TestAServerThatRefusesItsKey(t *testing.T) {
 	p := newHome(t)
 	attic := p.mine("Attic")
 	p.signIn()
+	const says = "the server of the library attic refuses the key that plex.tv has for it; " +
+		"try again in a few minutes, or sign in again with: rimokon plex login\n"
 	for _, status := range []int{http.StatusUnauthorized, http.StatusForbidden} {
 		attic.Say("/library/sections", sim.Fault{Status: status})
 		p.cloud.Forget()
-		p.run("library", "recent").Want(1, "", program+"attic: the server of the library attic refuses the key that plex.tv has for it; "+
-			"try again in a few minutes, or sign in again with: rimokon plex login\n")
+		p.run("library", "recent").Want(1, "", program+"attic: "+says)
 		if got := len(p.cloud.Asked()); got != 1 {
 			t.Errorf("plex.tv was asked %d times after HTTP %d", got, status)
 		}
+		p.run("plex", "use", "attic").Want(1, "", program+says)
+		attic.Renew(p.cloud.Viewer)
+		p.run("library", "recent").Want(1, "", program+"attic: "+says)
 	}
 }
 
