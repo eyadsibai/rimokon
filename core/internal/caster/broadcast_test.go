@@ -1664,10 +1664,11 @@ func TestABroadcastLGsStandingClockRunsOn(t *testing.T) {
 	looks := func() { w.lookedAt("a", "b") }
 	looks() // a has said PLAYING: 0 s
 	for s := 1; s <= 12; s++ {
-		if s >= 10 { // past the load's grace, its clock stands at 0:00 for a look more
-			w.put(func() { w.tvs["a"].at = float64(s - 3) }) // what it says goes: 7, as it was at 8
+		if s < 10 { // past the load's grace, its clock stands at 0:00 for a look more
+			w.pass(time.Second)
+		} else {
+			w.goesTo(float64(s-3), "a") // what it says goes: 7, as it was at 8
 		}
-		w.pass(time.Second)
 		looks()
 		if s < 2 {
 			if state := text(w.row("a").Get("state")); state != "starting" {
@@ -1795,11 +1796,10 @@ func TestABroadcastLGPausedInAStandGoesByTheTV(t *testing.T) {
 				w.put(func() { w.tvs["a"].at = 5 })
 				w.pass(time.Second)
 				w.lookedAt("a")
-				w.put(func() { w.tvs["a"].at = 2 }) // then it's taken back
-			} else {
-				w.put(func() { w.tvs["a"].say.state, w.tvs["a"].at = "PLAYING", 2 })
+				w.goesTo(2, "a") // then it's taken back
+			} else { // (as goesTo does, and it plays)
+				w.put(func() { w.tvs["a"].say.state, w.tvs["a"].at, w.at = "PLAYING", 2, w.at.Add(time.Second) })
 			}
-			w.pass(time.Second)
 			w.lookedAt("a")
 			want := map[bool]string{true: "paused", false: "playing"}[tc == "its clock catches up"]
 			if got, state := w.place("a"), text(w.row("a").Get("state")); got != 2 || state != want {
