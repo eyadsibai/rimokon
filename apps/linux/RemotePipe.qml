@@ -27,6 +27,7 @@ Process {
   // TV), so the pipe turns the same gestures into arrow keys, OK and rows; it says which.
   property string padKind: "pointer"
   property var holdKeys: []        // the keys this TV takes a long press of
+  readonly property bool listens: connected && holdKeys.indexOf("VOICE") >= 0   // to what's said here
 
   // The TV's power state, from the pipe. With Quick Start+ an off TV still
   // answers ("Active Standby", or "Suspend") but ignores the remote, so opening the
@@ -95,6 +96,7 @@ Process {
         // The TV's own volume, changed on the TV: never a linked speaker's
         if (m.volume !== undefined && connected && !rebinding) svc.applyTvVolume(m.volume, m.muted === true)
         if (m.playing !== undefined) remote.hearPlaying(m.playing)
+        if (m.talk !== undefined) remote.hearTalk(m.talk, "")
       } catch (e) {}
     }
   }
@@ -103,8 +105,9 @@ Process {
       if (pipe.forTarget !== svc.target) return
       pipeErrors = (pipeErrors + line + "\n").slice(-4000)
       // A command the TV refused, said as the pipe goes on: "<tool> pipe: key: <why>"
-      let said = /^\S+ pipe: \S+: (.*)$/.exec(line)
-      if (said) { keyError = said[1]; keyErrorClear.restart() }
+      let said = /^\S+ pipe: (\S+): (.*)$/.exec(line)
+      if (said && said[1] === "voice") remote.hearTalk("failed", said[2])
+      else if (said) { keyError = said[2]; keyErrorClear.restart() }
     }
   }
   onRunningChanged: {
