@@ -36,10 +36,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 //go:embed web.html
@@ -541,12 +541,12 @@ func (q *request) post() {
 		a, err = q.s.Rimokon.send(body)
 	case action == "log":
 		// An error in the page (signed in only): made private, then cut short
-		if msg, _ := body["message"].(string); py.Strip(msg) != "" {
+		if msg, _ := body["message"].(string); textfmt.Strip(msg) != "" {
 			rimokonlog.Log("web-page", "WARN", head(rimokonlog.Redact(pageError(msg)), 300))
 		}
 		a = answer{ok: true}
 	case actions[action] == nil:
-		err = badRequest("unknown action " + py.Repr(action))
+		err = badRequest("unknown action " + textfmt.Repr(action))
 	default:
 		a, err = actions[action](q.s.Rimokon, body)
 	}

@@ -19,9 +19,9 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/agents"
 	"github.com/eyadsibai/rimokon/core/internal/mpris"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/macsound"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
@@ -107,12 +107,12 @@ func (r *Report) Text() string {
 
 // JSON is {"ok", "checks": [{"group", "status", "title", "detail", "fix"}]}.
 func (r *Report) JSON() string {
-	var rows [][]py.Item
+	var rows [][]jsonv.Item
 	for _, c := range r.Checks {
-		rows = append(rows, []py.Item{{Key: "group", Val: c.Group}, {Key: "status", Val: string(c.Status)},
+		rows = append(rows, []jsonv.Item{{Key: "group", Val: c.Group}, {Key: "status", Val: string(c.Status)},
 			{Key: "title", Val: c.Title}, {Key: "detail", Val: c.Detail}, {Key: "fix", Val: c.Fix}})
 	}
-	return fmt.Sprintf(`{"ok": %t, "checks": %s}`, r.OK(), py.DumpsObjects(rows))
+	return fmt.Sprintf(`{"ok": %t, "checks": %s}`, r.OK(), jsonv.DumpsObjects(rows))
 }
 
 // Doctor is what rimokon doctor is told, and what it looks with, which its tests replace.

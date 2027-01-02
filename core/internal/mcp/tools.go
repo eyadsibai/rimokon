@@ -17,8 +17,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
@@ -28,7 +28,7 @@ const maxOutput = 64 << 10 // characters of a command's output in an answer
 
 type tool struct {
 	name   string
-	schema *py.Object
+	schema *jsonv.Object
 	limit  time.Duration
 }
 
@@ -39,14 +39,14 @@ var limits = map[string]time.Duration{"status": 30, "list_tvs": 15, "list_speake
 	"run_scene": 120 + youtube.Most/time.Second, "cast": 90, "cast_control": 30, "youtube_search": 45, "youtube_play": youtube.Most/time.Second + 20}
 
 var tools = sync.OnceValue(func() map[string]*tool {
-	list, err := py.Load(words().Tools)
+	list, err := jsonv.Load(words().Tools)
 	if err != nil {
 		panic(err)
 	}
 	all := map[string]*tool{}
 	for _, v := range list.([]any) {
-		name := py.AsObject(v).Get("name").(string)
-		all[name] = &tool{name, py.AsObject(py.AsObject(v).Get("inputSchema")), limits[name] * time.Second}
+		name := jsonv.AsObject(v).Get("name").(string)
+		all[name] = &tool{name, jsonv.AsObject(jsonv.AsObject(v).Get("inputSchema")), limits[name] * time.Second}
 	}
 	return all
 })
@@ -54,20 +54,20 @@ var tools = sync.OnceValue(func() map[string]*tool {
 // ---------- the arguments ----------
 
 // check holds value to a schema, of the few kinds that the tools use.
-func check(value any, schema *py.Object, where string) error {
+func check(value any, schema *jsonv.Object, where string) error {
 	limit := func(key string, none int) int {
-		if n, ok := schema.Get(key).(py.Number); ok {
+		if n, ok := schema.Get(key).(jsonv.Number); ok {
 			return int(n.Float())
 		}
 		return none
 	}
 	switch schema.Get("type") {
 	case "object":
-		given := py.AsObject(value)
+		given := jsonv.AsObject(value)
 		if given == nil {
 			return fmt.Errorf("%s must be an object", where)
 		}
-		props := py.AsObject(schema.Get("properties"))
+		props := jsonv.AsObject(schema.Get("properties"))
 		required, _ := schema.Get("required").([]any)
 		for _, k := range required {
 			if !given.Has(k.(string)) {
@@ -76,9 +76,9 @@ func check(value any, schema *py.Object, where string) error {
 		}
 		for _, k := range given.Keys {
 			if !props.Has(k) {
-				return fmt.Errorf("unknown argument %s", py.Repr(k))
+				return fmt.Errorf("unknown argument %s", textfmt.Repr(k))
 			}
-			if err := check(given.Get(k), py.AsObject(props.Get(k)), k); err != nil {
+			if err := check(given.Get(k), jsonv.AsObject(props.Get(k)), k); err != nil {
 				return err
 			}
 		}
@@ -95,7 +95,7 @@ func check(value any, schema *py.Object, where string) error {
 			return fmt.Errorf("%s isn't a valid value", where)
 		}
 	case "integer":
-		n, ok := value.(py.Number)
+		n, ok := value.(jsonv.Number)
 		if !ok || n.IsFloat() {
 			return fmt.Errorf("%s must be a whole number", where)
 		}
@@ -117,7 +117,7 @@ func check(value any, schema *py.Object, where string) error {
 			return fmt.Errorf("%s must have %d to %d items", where, least, most)
 		}
 		for _, v := range list {
-			if err := check(v, py.AsObject(schema.Get("items")), where); err != nil {
+			if err := check(v, jsonv.AsObject(schema.Get("items")), where); err != nil {
 				return err
 			}
 		}
@@ -125,7 +125,7 @@ func check(value any, schema *py.Object, where string) error {
 	if enum, ok := schema.Get("enum").([]any); ok && !slices.Contains(enum, value) {
 		names := make([]string, len(enum))
 		for i, v := range enum {
-			names[i] = py.Str(v)
+			names[i] = jsonv.Str(v)
 		}
 		return fmt.Errorf("%s must be one of: %s", where, strings.Join(names, ", "))
 	}
@@ -137,9 +137,9 @@ func plain(s, what string) (string, error) {
 	switch {
 	case textfmt.HasControls(s):
 		return "", errors.New(what + " can't contain control characters")
-	case strings.HasPrefix(py.Strip(s), "-"):
+	case strings.HasPrefix(textfmt.Strip(s), "-"):
 		return "", errors.New(what + " can't start with '-'")
-	case py.Strip(s) == "":
+	case textfmt.Strip(s) == "":
 		return "", errors.New(what + " is empty")
 	}
 	return s, nil
@@ -160,7 +160,7 @@ func castSource(source string) (string, error) {
 	if isLink(source, "http://") || isLink(source, "https://") {
 		return source, nil
 	}
-	path := py.ExpandUser(source)
+	path := textfmt.ExpandUser(source)
 	if !filepath.IsAbs(path) {
 		return "", errors.New("source must be an absolute path to a file, or an http(s) link")
 	}
@@ -178,7 +178,7 @@ func castSource(source string) (string, error) {
 	if !st.Mode().IsRegular() {
 		return "", errors.New("not a regular file: " + source)
 	}
-	if _, ext := py.Splitext(path); !slices.Contains(videoExts, strings.ToLower(ext)) {
+	if _, ext := textfmt.Splitext(path); !slices.Contains(videoExts, strings.ToLower(ext)) {
 		return "", fmt.Errorf("not a video file (%s): %s", strings.Join(videoExts, ", "), source)
 	}
 	return path, nil
@@ -186,7 +186,7 @@ func castSource(source string) (string, error) {
 
 // isLink says whether s starts with start, in any case, and goes on without a space.
 func isLink(s, start string) bool {
-	return len(s) > len(start) && strings.ToLower(s[:len(start)]) == start && !strings.ContainsFunc(s, py.IsSpace)
+	return len(s) > len(start) && strings.ToLower(s[:len(start)]) == start && !strings.ContainsFunc(s, textfmt.IsSpace)
 }
 
 var youtubeHost = lazy.Pattern(`(?i)^https://([a-z]+\.)?(youtube\.com|youtu\.be)/`)
@@ -252,16 +252,16 @@ func (b Rimokon) follow(ctx context.Context, limit time.Duration, tv, input stri
 		pin = append(pin, "-s", b.Speaker)
 	}
 	r, done := b.answer(ctx, limit, append(pin, args...), input, said)
-	out, errs := py.Strip(r.Out), py.Strip(r.Err)
+	out, errs := textfmt.Strip(r.Out), textfmt.Strip(r.Err)
 	switch {
 	case !done:
 		return outcome{what + ": " + errs, true}
 	case r.Code == 0 && out == "":
 		return outcome{cmp.Or(clip(warning(errs)), "done"), false}
 	case r.Code == 0:
-		return outcome{clip(py.Strip(out + "\n" + warning(errs))), false}
+		return outcome{clip(textfmt.Strip(out + "\n" + warning(errs))), false}
 	}
-	lines := py.SplitLines(errs)
+	lines := textfmt.SplitLines(errs)
 	why := strings.Join(lines[max(0, len(lines)-20):], "\n")
 	if why == "" {
 		why = tail(out, 2000)
@@ -316,7 +316,7 @@ func (b Rimokon) playVideo(ctx context.Context, limit time.Duration, tv, input, 
 		return <-ended
 	case o := <-ended:
 		if !o.failed { // it plays: what it waited for is over
-			o.text = cmp.Or(py.Strip(youtube.WithoutWaits(o.text)), "done")
+			o.text = cmp.Or(textfmt.Strip(youtube.WithoutWaits(o.text)), "done")
 		}
 		return o
 	}
@@ -326,7 +326,7 @@ func clip(s string) string {
 	if utf8.RuneCountInString(s) <= maxOutput {
 		return s
 	}
-	return py.Head(s, maxOutput) + "\n[cut short]"
+	return textfmt.Head(s, maxOutput) + "\n[cut short]"
 }
 
 // tail is the last n characters of s.
@@ -343,24 +343,24 @@ func (b Rimokon) tvs(ctx context.Context) (names []string, ok bool) {
 	if !done || r.Code != 0 {
 		return nil, false
 	}
-	list, err := py.Load([]byte(r.Out))
+	list, err := jsonv.Load([]byte(r.Out))
 	rows, isList := list.([]any)
 	if err != nil || !isList {
 		return nil, false
 	}
 	for _, v := range rows {
-		row := py.AsObject(v)
+		row := jsonv.AsObject(v)
 		if row == nil {
 			return nil, false
 		}
-		names = append(names, py.Str(row.Get("name")))
+		names = append(names, jsonv.Str(row.Get("name")))
 	}
 	return names, true
 }
 
 func (b Rimokon) scenes(ctx context.Context) []string {
 	if r, done := b.answer(ctx, 15*time.Second, []string{"scenes"}, "", nil); done && r.Code == 0 {
-		return py.Fields(r.Out)
+		return textfmt.Fields(r.Out)
 	}
 	return nil
 }
@@ -378,7 +378,7 @@ func list(names []string, none string) string {
 }
 
 // call runs a tool. An error is what's wrong with its arguments.
-func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, error) {
+func (b Rimokon) call(ctx context.Context, t *tool, args *jsonv.Object) (outcome, error) {
 	if err := check(args, t.schema, "arguments"); err != nil {
 		return outcome{}, err
 	}
@@ -390,7 +390,7 @@ func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, e
 			return outcome{"couldn't list the TVs (rimokon tvs --json failed)", true}, nil
 		}
 		if !slices.Contains(known, tv) {
-			return outcome{}, fmt.Errorf("no TV called %s; the TVs are: %s", py.Repr(tv), list(known, "none (run rimokon setup)"))
+			return outcome{}, fmt.Errorf("no TV called %s; the TVs are: %s", textfmt.Repr(tv), list(known, "none (run rimokon setup)"))
 		}
 	}
 	run := func(args ...string) (outcome, error) { return b.do(ctx, t.limit, tv, "", args...), nil }
@@ -424,7 +424,7 @@ func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, e
 		}
 		switch action {
 		case "set":
-			return run("vol", py.Str(level))
+			return run("vol", jsonv.Str(level))
 		case "up", "down":
 			return run("vol", action)
 		}
@@ -458,7 +458,7 @@ func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, e
 		}
 		words := []string{"alert", "--stdin"}
 		if args.Has("seconds") {
-			words = append(words, "--for", py.Str(args.Get("seconds"))+"s")
+			words = append(words, "--for", jsonv.Str(args.Get("seconds"))+"s")
 		}
 		// Check the inventory above, then demand the same exact name
 		// at dispatch time. A renamed TV must never match by prefix.
@@ -469,7 +469,7 @@ func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, e
 		// turn the TV off by a way that the app wouldn't ask about
 		scene, scenes := str("name"), b.scenes(ctx)
 		if b.IsCommand(scene) || !slices.Contains(scenes, scene) {
-			return outcome{}, fmt.Errorf("no scene called %s; the scenes are: %s", py.Repr(scene), list(scenes, "none"))
+			return outcome{}, fmt.Errorf("no scene called %s; the scenes are: %s", textfmt.Repr(scene), list(scenes, "none"))
 		}
 		return b.playVideo(ctx, t.limit, tv, "", sceneWaits, scene), nil
 	case "cast":
@@ -487,7 +487,7 @@ func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, e
 			return o, err
 		}
 		most := 10
-		if n, ok := args.Get("limit").(py.Number); ok {
+		if n, ok := args.Get("limit").(jsonv.Number); ok {
 			most, _ = strconv.Atoi(n.String())
 		}
 		return outcome{videos(o.text, most), false}, nil
@@ -504,20 +504,20 @@ func (b Rimokon) call(ctx context.Context, t *tool, args *py.Object) (outcome, e
 // videos is a search's answer, a JSON line a video, as a JSON list of at most n.
 func videos(lines string, n int) string {
 	rows := []any{}
-	for _, line := range py.SplitLines(lines) {
-		v, err := py.Load([]byte(line))
-		found := py.AsObject(v)
-		if err != nil || found == nil || !youtube.IsID(py.Str(found.Get("id"))) {
+	for _, line := range textfmt.SplitLines(lines) {
+		v, err := jsonv.Load([]byte(line))
+		found := jsonv.AsObject(v)
+		if err != nil || found == nil || !youtube.IsID(jsonv.Str(found.Get("id"))) {
 			continue
 		}
 		if len(rows) == n {
 			break
 		}
-		row := py.NewObject()
+		row := jsonv.NewObject()
 		for _, k := range []string{"id", "title", "channel", "duration"} {
 			row.Set(k, found.Get(k))
 		}
 		rows = append(rows, row)
 	}
-	return py.Dumps(rows, false)
+	return jsonv.Dumps(rows, false)
 }

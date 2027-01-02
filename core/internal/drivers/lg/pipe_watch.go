@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 )
 
@@ -75,8 +75,8 @@ func (p *pipeState) hear(msg message) (power string) {
 		// "Active" when on; with Quick Start+ an "off" TV still answers, as "Active
 		// Standby" or "Suspend", and ignores the remote; "Screen Off" is on, the
 		// panel dark (#131)
-		if st := payload.Get("state"); py.Truthy(st) && py.Str(st) != p.power {
-			p.power = py.Str(st)
+		if st := payload.Get("state"); jsonv.Truthy(st) && jsonv.Str(st) != p.power {
+			p.power = jsonv.Str(st)
 			p.emit(obj("power", p.power))
 			return p.power
 		}
@@ -84,8 +84,8 @@ func (p *pipeState) hear(msg message) (power string) {
 		p.sayVolume(payload)
 	case "fg":
 		heard(p.appHeard)
-		if payload.Has("appId") && py.Str(payload.Get("appId")) != p.app {
-			p.foreground(py.Str(payload.Get("appId")))
+		if payload.Has("appId") && jsonv.Str(payload.Get("appId")) != p.app {
+			p.foreground(jsonv.Str(payload.Get("appId")))
 		}
 	}
 	return ""
@@ -122,7 +122,7 @@ func (p *pipeState) foreground(app string) {
 // that answer has no level it can read (refused, none, out of range), the first level after
 // it is a change and is said. The line is the TV's even with a speaker linked, whose level
 // stays the one the bar shows. An answer without a level is no change. Called with p.mu held.
-func (p *pipeState) sayVolume(payload *py.Object) {
+func (p *pipeState) sayVolume(payload *jsonv.Object) {
 	first := !p.volumeHeard
 	p.volumeHeard = true
 	vol, err := volumeOf(payload)

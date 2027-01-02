@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
@@ -34,11 +34,11 @@ func (g pairingPromptGate) Write(p []byte) (int, error) {
 }
 
 func pairingPromptMessage() message {
-	return py.NewObject().Set("type", "response").Set("payload", py.NewObject().Set("pairingType", "PROMPT"))
+	return jsonv.NewObject().Set("type", "response").Set("payload", jsonv.NewObject().Set("pairingType", "PROMPT"))
 }
 
 func pairingRegisteredMessage() message {
-	return py.NewObject().Set("type", "registered").Set("payload", py.NewObject().Set("client-key", "fixture"))
+	return jsonv.NewObject().Set("type", "registered").Set("payload", jsonv.NewObject().Set("client-key", "fixture"))
 }
 
 func TestRegistrationRejectsReplyBeyondOriginalDeadline(t *testing.T) {
@@ -102,7 +102,7 @@ func TestRequestDeadlinePrefersAlreadyDeliveredReply(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ch := make(chan message, 1)
-			reply := py.NewObject().Set("id", "req1").Set("type", "response")
+			reply := jsonv.NewObject().Set("id", "req1").Set("type", "response")
 			// The reader has already claimed and delivered the message.
 			// Invoke the actual timeout/close branch directly, independent
 			// of which ready case select would randomly choose.

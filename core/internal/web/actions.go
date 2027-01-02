@@ -12,11 +12,11 @@ import (
 	"unicode"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -93,7 +93,7 @@ const warned = "warning: "
 
 // warnings are those lines of a command's stderr, without the program's name.
 func warnings(errs string) (all string) {
-	for _, line := range py.SplitLines(errs) {
+	for _, line := range textfmt.SplitLines(errs) {
 		if _, of, is := strings.Cut(line, ": "+warned); is {
 			all += warned + of + "\n"
 		}
@@ -120,7 +120,7 @@ func opened(ok bool, msg string) (answer, error) {
 // lastWords is the last line of what a command said, and what it warned of.
 func lastWords(msg string) string {
 	said, of := unwarned(msg)
-	return py.Strip(said[strings.LastIndexByte(said, '\n')+1:] + "\n" + of)
+	return textfmt.Strip(said[strings.LastIndexByte(said, '\n')+1:] + "\n" + of)
 }
 
 // word is a text field of the request, or "" when it's anything else.
@@ -132,7 +132,7 @@ func word(body object, name string) string {
 // line is text to type or search for: one line, with no control characters.
 func line(v any, limit int) (string, error) {
 	s, _ := v.(string)
-	if py.Strip(s) == "" || len([]rune(s)) > limit {
+	if textfmt.Strip(s) == "" || len([]rune(s)) > limit {
 		return "", badRequest(fmt.Sprintf("text must be 1 to %d characters", limit))
 	}
 	if textfmt.HasControls(s) {
@@ -393,7 +393,7 @@ func (b *Rimokon) search(body object) (answer, error) {
 		return answer{msg: out}, nil
 	}
 	results := []object{}
-	for _, row := range py.SplitLines(out) {
+	for _, row := range textfmt.SplitLines(out) {
 		v, _ := parse([]byte(row))
 		video, _ := v.(object)
 		if id, _ := video["id"].(string); youtube.IsID(id) && len(results) < 12 {
@@ -446,7 +446,7 @@ func (b *Rimokon) playYouTube(link string) (ok bool, out string) {
 // that only takes casting (or has no network) gets it cast, as any other link. A YouTube link with
 // no video (a playlist, a channel) says so on every TV, never quoting it.
 func (b *Rimokon) link(body object) (answer, error) {
-	url := py.Strip(word(body, "url"))
+	url := textfmt.Strip(word(body, "url"))
 	if len([]rune(url)) > linkMax || !youtube.IsLink(url) {
 		return answer{}, badRequest("not a web link")
 	}
@@ -560,9 +560,9 @@ func webLink(v any) (string, error) {
 	if strings.ContainsFunc(url, func(c rune) bool { return c == ' ' || !unicode.IsPrint(c) }) {
 		return "", badRequest("the link can't contain spaces or control characters")
 	}
-	u, err := py.SplitURL(url)
+	u, err := weburl.SplitURL(url)
 	if err == nil {
-		err = py.CheckNetloc(u.Netloc) // no look-alike slash in the host (x／y)
+		err = weburl.CheckNetloc(u.Netloc) // no look-alike slash in the host (x／y)
 	}
 	if scheme := strings.ToLower(u.Scheme); err != nil || scheme != "http" && scheme != "https" || u.Hostname() == "" {
 		return "", badRequest("only http and https links can be sent to the TV")

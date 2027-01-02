@@ -14,12 +14,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/urlopen"
+	"github.com/eyadsibai/rimokon/core/internal/shared/weburl"
 	"github.com/eyadsibai/rimokon/core/internal/shared/wol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
@@ -289,14 +291,14 @@ func youtubeTitle(vid string) (string, string) {
 	if err != nil {
 		return "", ""
 	}
-	v, err := py.Load([]byte(text))
-	d := py.AsObject(v)
+	v, err := jsonv.Load([]byte(text))
+	d := jsonv.AsObject(v)
 	if err != nil || d == nil {
 		return "", ""
 	}
 	str := func(k string) string {
-		if py.Truthy(d.Get(k)) {
-			return py.Strip(py.Str(d.Get(k)))
+		if jsonv.Truthy(d.Get(k)) {
+			return textfmt.Strip(jsonv.Str(d.Get(k)))
 		}
 		return ""
 	}
@@ -610,8 +612,8 @@ func peekWithRegistration(ctx context.Context, tv *TV, wait time.Duration, power
 		var a answer
 		if ctx.Err() == nil && !time.Now().After(deadline) && register() == nil && !time.Now().After(deadline) {
 			if power {
-				if p, err := tv.call("ssap://com.webos.service.tvpower/power/getPowerState", nil); err == nil && py.Truthy(p.Get("state")) {
-					a.power = py.Str(p.Get("state"))
+				if p, err := tv.call("ssap://com.webos.service.tvpower/power/getPowerState", nil); err == nil && jsonv.Truthy(p.Get("state")) {
+					a.power = jsonv.Str(p.Get("state"))
 					mu.Lock()
 					saidPower = a.power
 					mu.Unlock()
@@ -665,14 +667,14 @@ var errYTNotUp = errors.New("the TV's YouTube app didn't come on screen; once it
 
 // youtubeSearchTarget is the link the YouTube app opens a search's results with.
 func youtubeSearchTarget(query string) string {
-	return ytSearch + py.QuoteSafe(strings.Join(py.Fields(query), " "), "")
+	return ytSearch + weburl.QuoteSafe(strings.Join(textfmt.Fields(query), " "), "")
 }
 
 // ytSeconds is a wait from the environment (the tests shorten them), else def seconds.
 func ytSeconds(name string, def float64) time.Duration {
 	secs := def
 	if v := os.Getenv(name); v != "" {
-		if f, ok := py.ParseFloat(v); ok {
+		if f, ok := textfmt.ParseFloat(v); ok {
 			secs = f
 		}
 	}
@@ -789,7 +791,7 @@ func (s *session) power() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return py.Str(p.Get("state")), nil
+	return jsonv.Str(p.Get("state")), nil
 }
 
 // youtubeComesUp waits for the YouTube app on screen: up once it is; otherwise answered

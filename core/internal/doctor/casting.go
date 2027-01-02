@@ -14,8 +14,8 @@ import (
 	"strings"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // checkCasting is about the cast service, and whether the firewall lets each TV fetch from it.
@@ -55,7 +55,7 @@ func (d *Doctor) checkCasting(ctx context.Context, r *Report, h house, answered 
 	if others != "" {
 		r.add("casting", Skip, "other firewall", unread(others, port, h.tvs), "")
 	}
-	if n, ok := py.Int(port); ok && n.Sign() == 0 {
+	if n, ok := textfmt.Int(port); ok && n.Sign() == 0 {
 		for _, tv := range h.tvs {
 			if tv.Value("host") == "" || !device.About(tv.Value("kind")).Casts() {
 				continue

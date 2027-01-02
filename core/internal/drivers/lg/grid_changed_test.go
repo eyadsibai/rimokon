@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // An app's keyboard isn't the known one any more, or what's typed doesn't show.
@@ -179,7 +179,7 @@ func TestGridWaitsForAKeyboardThatSlidesIn(t *testing.T) {
 	call, sock := onTV(t, tv, nil)
 	looks := 0
 	units := letters("ab")
-	msg, err := gridType(t.Context(), func(uri string) (*py.Object, error) {
+	msg, err := gridType(t.Context(), func(uri string) (*jsonv.Object, error) {
 		if looks++; looks == 2 {
 			tv.mu.Lock()
 			tv.g = known

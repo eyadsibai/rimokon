@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 func TestPipePointerDeltaMustFitInt(t *testing.T) {
@@ -21,7 +21,7 @@ func TestPipePointerDeltaMustFitInt(t *testing.T) {
 func TestScreenshotRetriesAnUnansweredCapture(t *testing.T) {
 	refused := errors.New("second request was refused")
 	calls := 0
-	_, err := tvScreenshot(func(uri string) (*py.Object, error) {
+	_, err := tvScreenshot(func(uri string) (*jsonv.Object, error) {
 		if uri != "ssap://tv/executeOneShot" {
 			t.Errorf("screenshot requested %s", uri)
 		}

@@ -7,8 +7,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/dlna"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
 )
 
@@ -84,10 +84,10 @@ func (d *Driver) OnNow(ctx context.Context) device.Power {
 
 // powerSaid reads getPowerState's answer. A TV on its way to another state names that in "processing",
 // while it still says Active.
-func powerSaid(p *py.Object) device.Power {
-	state := py.Str(p.Get("state"))
+func powerSaid(p *jsonv.Object) device.Power {
+	state := jsonv.Str(p.Get("state"))
 	switch {
-	case state == "Active Standby", state == "Suspend", state == "Power Off", powerOn(state) && py.Truthy(p.Get("processing")):
+	case state == "Active Standby", state == "Suspend", state == "Power Off", powerOn(state) && jsonv.Truthy(p.Get("processing")):
 		return device.Asleep
 	case state == "Screen Off":
 		return device.Dark

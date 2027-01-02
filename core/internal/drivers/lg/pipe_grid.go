@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The pipe's typing on a letter grid: what follows within a moment is gathered, and the
@@ -121,7 +122,7 @@ func (s *pipeSession) tryGrid(ctx context.Context, app string, units *[]unit) st
 	// An already-sent screenshot may finish within its existing deadline.
 	// Keep SSAP open on a foreground change; gridType checks ctx after
 	// the request and before every later key.
-	call := func(uri string) (*py.Object, error) {
+	call := func(uri string) (*jsonv.Object, error) {
 		resp, err := s.tv.request(s.order.nextID("w"), uri, nil, 10*time.Second)
 		if err != nil {
 			return nil, err
@@ -189,7 +190,7 @@ func pipeErr(err error) string {
 	if errors.Is(err, errNoAnswer) {
 		return ""
 	}
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return s
 	}
 	return err.Error()

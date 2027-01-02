@@ -33,12 +33,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/shared/runtime"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const (
@@ -130,10 +130,10 @@ var duration = lazy.Pattern(`^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$`)
 // Parse is how many seconds "90s", "45m", "1h30m" or "45" (minutes) are.
 func Parse(text string) (int, error) {
 	notATime := fmt.Errorf("'%s' isn't a time: use 90s, 45m, 1h30m or a number of minutes", text)
-	s := py.Strip(py.Lower(text))
-	ascii := py.ASCIIDigits(s) // Accept decimal digits from any script.
+	s := textfmt.Strip(textfmt.Lower(text))
+	ascii := textfmt.ASCIIDigits(s) // Accept decimal digits from any script.
 	parts := duration.FindStringSubmatch(ascii)
-	if py.IsDigits(s) {
+	if textfmt.IsDigits(s) {
 		parts = []string{"", "", ascii, ""}
 	}
 	if s == "" || parts == nil {

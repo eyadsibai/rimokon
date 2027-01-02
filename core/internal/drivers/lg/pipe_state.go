@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // pipeState is what the pipe knows of the TV, and its output: the watcher writes it, the
@@ -58,19 +58,19 @@ func newPipeState(out io.Writer, host string) *pipeState {
 }
 
 // emit prints one JSON line (json.dumps of the fields, in order).
-func (p *pipeState) emit(o *py.Object) {
-	p.out.WriteString(py.Dumps(o, true) + "\n")
+func (p *pipeState) emit(o *jsonv.Object) {
+	p.out.WriteString(jsonv.Dumps(o, true) + "\n")
 	p.out.Flush()
 }
 
-func obj(kv ...any) *py.Object {
-	o := py.NewObject()
+func obj(kv ...any) *jsonv.Object {
+	o := jsonv.NewObject()
 	for i := 0; i+1 < len(kv); i += 2 {
 		o.Set(kv[i].(string), kv[i+1])
 	}
 	return o
 }
 
-func num(f float64) py.Number { return py.Number(py.FloatRepr(f)) }
+func num(f float64) jsonv.Number { return jsonv.Number(jsonv.FloatRepr(f)) }
 
-func intNum(n int) py.Number { return py.Number(strconv.Itoa(n)) }
+func intNum(n int) jsonv.Number { return jsonv.Number(strconv.Itoa(n)) }

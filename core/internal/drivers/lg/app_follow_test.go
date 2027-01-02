@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	lgsim "github.com/eyadsibai/rimokon/core/internal/sim/lg"
 	"github.com/eyadsibai/rimokon/core/internal/sim/simtest"
 )
@@ -130,11 +130,11 @@ func TestTheListOfWhatAnLGPlays(t *testing.T) {
 		`{"foregroundAppInfo": [{"appId": "a", "playState": "paused"}, {"appId": "b", "playState": "playing"}]}`: {App: "b", State: "playing", Position: -1},
 		`{"foregroundAppInfo": [{"appId": "a", "playState": "unloaded"}]}`:                                       {App: "a", State: "unloaded", Position: -1},
 	} {
-		v, err := py.LoadText([]byte(said))
+		v, err := jsonv.LoadText([]byte(said))
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := foregroundMedia(py.AsObject(v)); (got == nil) != (want == nil) || got != nil && *got != *want {
+		if got := foregroundMedia(jsonv.AsObject(v)); (got == nil) != (want == nil) || got != nil && *got != *want {
 			t.Errorf("%s: %+v", said, got)
 		}
 	}

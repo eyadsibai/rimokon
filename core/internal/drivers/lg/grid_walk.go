@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // Moving the highlight on a letter grid: finding it, planning the arrows to a key, and
@@ -126,7 +126,7 @@ func (t *gridTyper) screenSaver(ctx context.Context) bool {
 		return false
 	}
 	p, err := t.call("ssap://com.webos.service.tvpower/power/getPowerState")
-	return err == nil && py.Str(p.Get("state")) == "Screen Saver"
+	return err == nil && jsonv.Str(p.Get("state")) == "Screen Saver"
 }
 
 // aside is the key that ends the screen saver. Any does, and does nothing else. This one would at most go to the

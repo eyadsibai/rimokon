@@ -14,8 +14,8 @@ import (
 	"sync"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 func init() {
@@ -43,9 +43,9 @@ func Port() (int, error) {
 	if v == "" {
 		return defaultPort, nil
 	}
-	n, err := strconv.Atoi(py.Strip(v))
+	n, err := strconv.Atoi(textfmt.Strip(v))
 	if err != nil || n < 0 || n > 65535 {
-		return 0, fmt.Errorf("RIMOKON_SONOS_PORT isn't a port: %s", py.Repr(v))
+		return 0, fmt.Errorf("RIMOKON_SONOS_PORT isn't a port: %s", textfmt.Repr(v))
 	}
 	return n, nil
 }

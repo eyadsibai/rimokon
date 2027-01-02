@@ -14,8 +14,8 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 )
 
 // The tests in core/internal/contract/mcp run the server end to end. These cover failures
@@ -33,11 +33,11 @@ func stubRimokon(t *testing.T, script string) Rimokon {
 
 func call(t *testing.T, b Rimokon, name, args string) (outcome, error) {
 	t.Helper()
-	v, err := py.Load([]byte(args))
+	v, err := jsonv.Load([]byte(args))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return b.call(context.Background(), tools()[name], py.AsObject(v))
+	return b.call(context.Background(), tools()[name], jsonv.AsObject(v))
 }
 
 // Each schema is one that check understands, and each tool has a time limit.
@@ -45,8 +45,8 @@ func TestSchemas(t *testing.T) {
 	known := strings.Fields("type properties required additionalProperties description enum pattern " +
 		"minLength maxLength minimum maximum items minItems maxItems")
 	kinds := strings.Fields("object string integer boolean array")
-	var walk func(where string, s *py.Object)
-	walk = func(where string, s *py.Object) {
+	var walk func(where string, s *jsonv.Object)
+	walk = func(where string, s *jsonv.Object) {
 		for _, k := range s.Keys {
 			if !slices.Contains(known, k) {
 				t.Errorf("%s: %s", where, k)
@@ -59,12 +59,12 @@ func TestSchemas(t *testing.T) {
 		if kind == "integer" && (!s.Has("minimum") || !s.Has("maximum")) {
 			t.Errorf("%s: a whole number without its limits", where)
 		}
-		if props := py.AsObject(s.Get("properties")); props != nil {
+		if props := jsonv.AsObject(s.Get("properties")); props != nil {
 			for _, k := range props.Keys {
-				walk(where+"."+k, py.AsObject(props.Get(k)))
+				walk(where+"."+k, jsonv.AsObject(props.Get(k)))
 			}
 		}
-		if items := py.AsObject(s.Get("items")); items != nil {
+		if items := jsonv.AsObject(s.Get("items")); items != nil {
 			walk(where+"[]", items)
 		}
 	}
@@ -191,7 +191,7 @@ func TestAFaultSaysWhichProgram(t *testing.T) {
 	}
 	stderr := os.Stderr
 	os.Stderr = said
-	(&Server{Rimokon: b}).run(t.Context(), tools()["run_scene"], py.NewObject().Set("name", "movie"))
+	(&Server{Rimokon: b}).run(t.Context(), tools()["run_scene"], jsonv.NewObject().Set("name", "movie"))
 	os.Stderr = stderr
 	said.Close()
 	if got, _ := os.ReadFile(said.Name()); !strings.HasPrefix(string(got), "rimokon: mcp: error in run_scene: ") {

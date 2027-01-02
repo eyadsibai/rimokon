@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws/wstest"
 )
@@ -24,7 +24,7 @@ func keyboardCheckTV(t *testing.T) *TV {
 }
 
 func focusReport(id string, focus bool) message {
-	return py.NewObject().Set("id", id).Set("payload", py.NewObject().Set("currentWidget", py.NewObject().Set("focus", focus)))
+	return jsonv.NewObject().Set("id", id).Set("payload", jsonv.NewObject().Set("currentWidget", jsonv.NewObject().Set("focus", focus)))
 }
 
 func TestKeyboardFocusHasOneDeadline(t *testing.T) {
@@ -32,7 +32,7 @@ func TestKeyboardFocusHasOneDeadline(t *testing.T) {
 	// Neither another subscription's focus nor a keyboard message without
 	// a focus value answers the question. Keep both arriving throughout the
 	// wait, so a per-event timer never gets to expire.
-	noise := []message{focusReport("other", true), py.NewObject().Set("id", "kbdcheck")}
+	noise := []message{focusReport("other", true), jsonv.NewObject().Set("id", "kbdcheck")}
 	stop, fed := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(fed)

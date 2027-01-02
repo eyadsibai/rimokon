@@ -18,7 +18,6 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/installhint"
 	"github.com/eyadsibai/rimokon/core/internal/shared/pair"
@@ -155,7 +154,7 @@ func (d *Doctor) checkConfig(r *Report) house {
 		name := sp.Value("name")
 		switch {
 		case !device.HasSpeaker(sp.Value("kind")):
-			r.add("config", Fail, "speaker "+name, "unknown kind "+py.Repr(sp.Value("kind")), "use "+config.OneOf(config.OwnSpeakerKinds))
+			r.add("config", Fail, "speaker "+name, "unknown kind "+textfmt.Repr(sp.Value("kind")), "use "+config.OneOf(config.OwnSpeakerKinds))
 		case sp.Value("host") == "":
 			r.add("config", Fail, "speaker "+name, "no address", "rimokon setup")
 		case speakerPort(sp) == 0:
@@ -207,7 +206,7 @@ func checkTVLine(r *Report, tv *config.Dict, h house) {
 	}
 	switch {
 	case !device.Has(kind):
-		r.add("config", Fail, name, "unknown kind "+py.Repr(kind), "use "+config.OneOf(config.OwnKinds))
+		r.add("config", Fail, name, "unknown kind "+textfmt.Repr(kind), "use "+config.OneOf(config.OwnKinds))
 	case tv.Value("host") == "":
 		r.add("config", Fail, name, "no address", "rimokon setup")
 	case device.About(kind).Cast != device.ByCastField && config.CastOn(tv.Value("cast")):
@@ -269,7 +268,7 @@ func (d *Doctor) checkScenes(r *Report) {
 			continue
 		}
 		path := filepath.Join(dir, name)
-		fix := fmt.Sprintf("mv %s %s   (then: rimokon %s-scene)", py.ShellQuote(path), py.ShellQuote(path+"-scene"), name)
+		fix := fmt.Sprintf("mv %s %s   (then: rimokon %s-scene)", textfmt.ShellQuote(path), textfmt.ShellQuote(path+"-scene"), name)
 		detail := "`rimokon " + name + "` is a rimokon command, so it runs instead " +
 			"(the bar's and the Mac app's scene buttons too), and rimokon web and the MCP server hide the scene"
 		if name == "youtube" { // rimokon youtube alone still runs it

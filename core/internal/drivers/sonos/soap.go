@@ -17,10 +17,10 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/drivers/speaker"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // Each Sonos service has its own control path and URN.
@@ -108,7 +108,7 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, faultLimit))
 		why := fmt.Sprintf("HTTP %d", resp.StatusCode)
-		if m := faultCode.FindStringSubmatch(py.DecodeReplace(body)); m != nil {
+		if m := faultCode.FindStringSubmatch(textfmt.DecodeReplace(body)); m != nil {
 			why = "UPnP error " + m[1]
 			return "", device.Wrap(device.ErrRefused, fmt.Sprintf("the speaker refused %s (%s)", action, why),
 				&transportFault{code: m[1], service: svc})
@@ -123,7 +123,7 @@ func (s *Speaker) call(ctx context.Context, svc service, action string, args []a
 	if err != nil {
 		return "", s.noAnswer(oserror(err), err)
 	}
-	return py.DecodeReplace(body), nil
+	return textfmt.DecodeReplace(body), nil
 }
 
 // noAnswer filters the reason before displaying it because a malformed status line may contain control
@@ -137,7 +137,7 @@ func (s *Speaker) noAnswer(why string, err error) error {
 // malformed reply.
 func urlopenError(err error, seen *speaker.FirstLine, sent bool) string {
 	why := ""
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		why = s
 	} else if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
 		why = "Remote end closed connection without response"
@@ -160,7 +160,7 @@ func urlopenError(err error, seen *speaker.FirstLine, sent bool) string {
 
 // oserror gives the system error for an interrupted reply.
 func oserror(err error) string {
-	if s, ok := py.OSError(err); ok {
+	if s, ok := textfmt.OSError(err); ok {
 		return s
 	}
 	return err.Error()
@@ -193,7 +193,7 @@ func number(xml, tag string) (int, error) {
 	if m == nil {
 		return 0, noField(tag)
 	}
-	n, ok := digits(py.Strip(m[1]))
+	n, ok := digits(textfmt.Strip(m[1]))
 	if !ok {
 		return 0, noField(tag)
 	}
@@ -208,7 +208,7 @@ func digits(s string) (int, bool) {
 	}
 	n := 0
 	for _, r := range s {
-		d := py.DigitValue(r)
+		d := textfmt.DigitValue(r)
 		if d < 0 || n > (math.MaxInt-d)/10 {
 			return 0, false
 		}

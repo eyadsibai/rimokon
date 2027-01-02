@@ -21,9 +21,9 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/netdial"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 const (
@@ -55,7 +55,7 @@ func (s *Setup) confFile(key, def string) string {
 	if p == "" {
 		p = def
 	}
-	if p = py.ExpandUser(p); filepath.IsAbs(p) {
+	if p = textfmt.ExpandUser(p); filepath.IsAbs(p) {
 		return p
 	}
 	return filepath.Join(s.Sunshine, p)

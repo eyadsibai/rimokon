@@ -8,8 +8,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
@@ -59,12 +60,12 @@ func gridUnits(ops []op) []unit {
 				units = append(units, unit{kind: "bksp", n: o.n})
 			}
 		default:
-			for _, ch := range py.ASCIIDigits(py.Lower(o.text)) {
+			for _, ch := range textfmt.ASCIIDigits(textfmt.Lower(o.text)) {
 				if plain, ok := plainLetters[ch]; ok {
 					ch = plain
 				}
 				switch {
-				case py.IsSpace(ch):
+				case textfmt.IsSpace(ch):
 					units = append(units, unit{kind: "space"})
 				case ch != tatweel && !unicode.In(ch, unicode.Mn, unicode.Cf): // (accents and vowels that follow their letter)
 					units = append(units, unit{kind: "char", ch: ch})
@@ -413,7 +414,7 @@ func (t *gridTyper) press(ctx context.Context, key string) error {
 
 // capture is a screenshot, or ctx's error once it's done.
 func (t *gridTyper) capture(ctx context.Context) (*image.Shot, error) {
-	img, err := tvScreenshot(func(uri string) (*py.Object, error) {
+	img, err := tvScreenshot(func(uri string) (*jsonv.Object, error) {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}

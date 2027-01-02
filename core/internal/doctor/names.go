@@ -5,9 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/omarchy"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 )
 
 // The group of what an older Rimokon left behind by the name that it had. Nothing is said of what has the new one.
@@ -44,11 +44,11 @@ func (d *Doctor) checkOwnUnits(r *Report) {
 			continue
 		}
 		for i, file := range files {
-			files[i] = py.ShellQuote(file)
+			files[i] = textfmt.ShellQuote(file)
 		}
 		fix := "systemctl --user stop " + old + "; rm " + strings.Join(files, " ") + "; "
 		if source := filepath.Join(filepath.Dir(d.exe), "..", "..", "examples", "systemd"); isFile(filepath.Join(source, now)) { // a checkout's
-			fix += "cp " + py.ShellQuote(source) + "/" + stem(now) + ".* " + py.ShellQuote(userUnits()) + "/; "
+			fix += "cp " + textfmt.ShellQuote(source) + "/" + stem(now) + ".* " + textfmt.ShellQuote(userUnits()) + "/; "
 		}
 		r.add(oldNames, Warn, old, "the systemd unit is called "+now+" now", fix+"systemctl --user daemon-reload; systemctl --user enable --now "+now)
 	}
@@ -76,7 +76,7 @@ func checkAgent(r *Report) {
 	if _, err := os.Lstat(path); err != nil {
 		return
 	}
-	path = py.ShellQuote(path)
+	path = textfmt.ShellQuote(path)
 	r.add(oldNames, Warn, old, "the launch agent is called "+now+" now", "launchctl unload "+path+"; rm "+path+"; then put the new one there, as "+
 		"https://github.com/eyadsibai/rimokon/blob/main/docs/wireless-screen.md#keeping-lg-developer-mode-alive says")
 }

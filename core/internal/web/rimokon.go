@@ -18,12 +18,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/remotecontrol"
 	"github.com/eyadsibai/rimokon/core/internal/shared/command"
 	"github.com/eyadsibai/rimokon/core/internal/shared/exitcode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
@@ -192,11 +192,11 @@ func (b *Rimokon) ended(env, argv []string, timeout time.Duration, input string,
 	case err != nil:
 		return false, "can't run " + filepath.Base(argv[0]) + " (" + command.Why(err) + ")"
 	case r.Code == 0:
-		return true, py.Strip(py.Strip(r.Out) + "\n" + warnings(r.Err))
+		return true, textfmt.Strip(textfmt.Strip(r.Out) + "\n" + warnings(r.Err))
 	case r.Code == exitcode.Unanswered && r.Out != "":
-		return false, py.Strip(r.Out)
+		return false, textfmt.Strip(r.Out)
 	}
-	if lines := py.SplitLines(py.Strip(r.Err)); len(lines) > 0 {
+	if lines := textfmt.SplitLines(textfmt.Strip(r.Err)); len(lines) > 0 {
 		return false, lines[len(lines)-1]
 	}
 	return false, "exit " + strconv.Itoa(r.Code)

@@ -19,7 +19,7 @@ import (
 	"sync"
 	"unicode/utf8"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/naming"
 	"github.com/eyadsibai/rimokon/core/internal/shared/rimokonlog"
 	"github.com/eyadsibai/rimokon/core/internal/version"
@@ -284,15 +284,15 @@ func (s *Server) request(id json.RawMessage, method string, params map[string]js
 
 // call starts a tool, and answers when it's done. The messages after it are read meanwhile.
 func (s *Server) call(id json.RawMessage, params map[string]json.RawMessage, now bool) *rpcError {
-	name, err := py.Load(orNull(params["name"]))
-	tool := tools()[py.Str(name)]
+	name, err := jsonv.Load(orNull(params["name"]))
+	tool := tools()[jsonv.Str(name)]
 	if _, isText := name.(string); err != nil || !isText || tool == nil {
-		return &rpcError{Code: invalidParams, Message: "Unknown tool: " + py.Str(name)}
+		return &rpcError{Code: invalidParams, Message: "Unknown tool: " + jsonv.Str(name)}
 	}
-	given, err := py.Load(orNull(params["arguments"]))
-	args := py.AsObject(given)
+	given, err := jsonv.Load(orNull(params["arguments"]))
+	args := jsonv.AsObject(given)
 	if given == nil {
-		args = py.NewObject()
+		args = jsonv.NewObject()
 	}
 	if err != nil || args == nil {
 		return &rpcError{Code: invalidParams, Message: "arguments must be an object"}
@@ -327,7 +327,7 @@ func (s *Server) call(id json.RawMessage, params map[string]json.RawMessage, now
 }
 
 // run is the tool's outcome. A fault in one call doesn't end the others.
-func (s *Server) run(ctx context.Context, t *tool, args *py.Object) (o outcome) {
+func (s *Server) run(ctx context.Context, t *tool, args *jsonv.Object) (o outcome) {
 	defer func() {
 		if p := recover(); p != nil {
 			fmt.Fprintf(os.Stderr, "%serror in %s: %v\n", naming.Front("mcp"), t.name, p)

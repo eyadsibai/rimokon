@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
 	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
@@ -22,9 +22,9 @@ const homeApp = "com.webos.app.home"
 var media = map[string]string{"play": "play", "pause": "pause", "stop": "stop", "ff": "fastForward", "rew": "rewind"}
 
 // strOr formats a field as text. A missing field gives def.
-func strOr(d *py.Object, key, def string) string {
+func strOr(d *jsonv.Object, key, def string) string {
 	if d.Has(key) {
-		return py.Str(d.Get(key))
+		return jsonv.Str(d.Get(key))
 	}
 	return def
 }
@@ -44,8 +44,8 @@ func setScreen(tv *TV, on bool) error {
 // inputConnected: something is plugged into this input. `connected` follows the signal,
 // not the cable: a real LG reports the input you're watching as connected: false with
 // hdmiPlugIn: true (#92).
-func inputConnected(d *py.Object) bool {
-	return py.Truthy(d.Get("connected")) || py.Truthy(d.Get("hdmiPlugIn"))
+func inputConnected(d *jsonv.Object) bool {
+	return jsonv.Truthy(d.Get("connected")) || jsonv.Truthy(d.Get("hdmiPlugIn"))
 }
 
 type app struct{ id, title string }
@@ -58,11 +58,11 @@ func listApps(ctx context.Context, tv *TV) ([]app, error) {
 	var apps []app
 	if list, ok := p.Get("launchPoints").([]any); ok {
 		for _, lp := range list {
-			o := py.AsObject(lp)
-			apps = append(apps, app{py.Str(o.Get("id")), textfmt.Printable(strOr(o, "title", ""))})
+			o := jsonv.AsObject(lp)
+			apps = append(apps, app{jsonv.Str(o.Get("id")), textfmt.Printable(strOr(o, "title", ""))})
 		}
 	}
-	sort.SliceStable(apps, func(i, j int) bool { return py.Lower(apps[i].title) < py.Lower(apps[j].title) })
+	sort.SliceStable(apps, func(i, j int) bool { return textfmt.Lower(apps[i].title) < textfmt.Lower(apps[j].title) })
 	return apps, nil
 }
 
@@ -96,7 +96,7 @@ func foregroundApp(tv *TV) (string, error) {
 		return "", err
 	}
 	if p.Has("appId") {
-		return py.Str(p.Get("appId")), nil
+		return jsonv.Str(p.Get("appId")), nil
 	}
 	return "", nil
 }
@@ -113,7 +113,7 @@ func foregroundOrBlank(tv *TV, wait time.Duration) (string, error) {
 		return "", err
 	}
 	if p.Has("appId") {
-		return py.Str(p.Get("appId")), nil
+		return jsonv.Str(p.Get("appId")), nil
 	}
 	return "", nil
 }
@@ -139,11 +139,11 @@ func keyboardFocus(msg message, id string) (focus, ok bool) {
 	if msg.Get("id") != id {
 		return false, false
 	}
-	w := py.AsObject(payloadOf(msg).Get("currentWidget"))
+	w := jsonv.AsObject(payloadOf(msg).Get("currentWidget"))
 	if w == nil || !w.Has("focus") {
 		return false, false
 	}
-	return py.Truthy(w.Get("focus")), true
+	return jsonv.Truthy(w.Get("focus")), true
 }
 
 // keyboardAnswer is how long the TV has to say whether its keyboard is open.
@@ -172,5 +172,5 @@ func tvKeyboardOpen(tv *TV) (bool, error) {
 
 // tvCaller is tv.call as the screenshots and grid typing take it.
 func tvCaller(tv *TV) caller {
-	return func(uri string) (*py.Object, error) { return tv.call(uri, nil) }
+	return func(uri string) (*jsonv.Object, error) { return tv.call(uri, nil) }
 }

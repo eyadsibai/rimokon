@@ -13,12 +13,12 @@ import (
 	"time"
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/apps"
 	"github.com/eyadsibai/rimokon/core/internal/shared/config"
 	"github.com/eyadsibai/rimokon/core/internal/shared/demomode"
 	"github.com/eyadsibai/rimokon/core/internal/shared/discover"
 	"github.com/eyadsibai/rimokon/core/internal/shared/image"
+	"github.com/eyadsibai/rimokon/core/internal/shared/jsonv"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
 	"github.com/eyadsibai/rimokon/core/internal/shared/lazy"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
@@ -156,7 +156,7 @@ func (d *Driver) lightScreen(ctx context.Context) (power string, lit bool) {
 			done <- said{}
 			return
 		}
-		power := py.Str(p.Get("state"))
+		power := jsonv.Str(p.Get("state"))
 		done <- said{power, power == "Screen Off" && setScreen(tv, true) == nil}
 	}()
 	select {
@@ -273,7 +273,7 @@ func typed(err error) error {
 	return err
 }
 
-func (s *session) call(uri string, payload any) (*py.Object, error) {
+func (s *session) call(uri string, payload any) (*jsonv.Object, error) {
 	p, err := s.tv.call(uri, payload)
 	return p, typed(err)
 }
@@ -288,7 +288,7 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 	case err == nil:
 		st.Answered.Power = true
 		if p.Has("state") {
-			st.Power = py.Str(p.Get("state"))
+			st.Power = jsonv.Str(p.Get("state"))
 		}
 	case !errors.As(err, &te): // a refusal leaves the power out; anything else fails
 		return st, typed(err)
@@ -298,8 +298,8 @@ func (s *session) Status(ctx context.Context) (device.Status, error) {
 		return st, err
 	}
 	st.Answered.App = true
-	if py.Truthy(app.Get("appId")) {
-		st.App = py.Str(app.Get("appId"))
+	if jsonv.Truthy(app.Get("appId")) {
+		st.App = jsonv.Str(app.Get("appId"))
 		if st.App == apps.SoundShare && st.Answered.Power && !powerOn(st.Power) {
 			st.App = ""
 		}
@@ -353,15 +353,15 @@ func (s *session) volumeState(ctx context.Context, wait time.Duration) (device.V
 // volumeOf reads getVolume's answer, a reply or what its subscribers hear: the level and
 // whether it's muted, in volumeStatus (webOS 5 and later) or at the top (before). A level
 // that isn't a whole number from 0 to 100 isn't known.
-func volumeOf(v *py.Object) (device.Volume, error) {
+func volumeOf(v *jsonv.Object) (device.Volume, error) {
 	vol, _, err := volumeStateOf(v)
 	return vol, err
 }
 
-func volumeStateOf(v *py.Object) (device.Volume, bool, error) {
+func volumeStateOf(v *jsonv.Object) (device.Volume, bool, error) {
 	st := v
 	if v.Has("volumeStatus") {
-		if st = py.AsObject(v.Get("volumeStatus")); st == nil {
+		if st = jsonv.AsObject(v.Get("volumeStatus")); st == nil {
 			return device.Volume{}, false, fmt.Errorf("the TV's volumeStatus isn't an object")
 		}
 	}
@@ -371,8 +371,8 @@ func volumeStateOf(v *py.Object) (device.Volume, bool, error) {
 	} else if st.Has("muted") {
 		muted = st.Get("muted")
 	}
-	vol := device.Volume{Muted: py.Truthy(muted)}
-	if n, ok := st.Get("volume").(py.Number); ok {
+	vol := device.Volume{Muted: jsonv.Truthy(muted)}
+	if n, ok := st.Get("volume").(jsonv.Number); ok {
 		if level, isInt := parseInt(string(n)); isInt && level >= 0 && level <= 100 {
 			vol.Level, vol.Known = level, true
 		}
@@ -634,8 +634,8 @@ func (s *session) launchWithContent(ctx context.Context, app device.App, params 
 		return err
 	}
 	opened := app.ID
-	if py.Truthy(r.Get("id")) {
-		opened = py.Str(r.Get("id"))
+	if jsonv.Truthy(r.Get("id")) {
+		opened = jsonv.Str(r.Get("id"))
 	}
 	if opened != apps.SoundShare { // only a live remote can vouch for the previous input
 		noteLaunch(s.tv.conf, opened, before)
@@ -662,7 +662,7 @@ func (s *session) Foreground(ctx context.Context) (device.App, error) {
 		return device.App{}, typed(err)
 	}
 	if p.Has("appId") {
-		return device.App{ID: py.Str(p.Get("appId"))}, nil
+		return device.App{ID: jsonv.Str(p.Get("appId"))}, nil
 	}
 	return device.App{}, nil
 }
@@ -702,8 +702,8 @@ func (s *session) Inputs(ctx context.Context) ([]device.Input, error) {
 	var out []device.Input
 	if list, ok := p.Get("devices").([]any); ok {
 		for _, d := range list {
-			if o := py.AsObject(d); o != nil {
-				out = append(out, device.Input{ID: py.Str(o.Get("id")), Label: textfmt.Printable(strOr(o, "label", "")), Connected: inputConnected(o)})
+			if o := jsonv.AsObject(d); o != nil {
+				out = append(out, device.Input{ID: jsonv.Str(o.Get("id")), Label: textfmt.Printable(strOr(o, "label", "")), Connected: inputConnected(o)})
 			}
 		}
 	}
@@ -726,8 +726,8 @@ func (s *session) Open(ctx context.Context, url string) error {
 	if err != nil {
 		return err
 	}
-	if py.Truthy(r.Get("id")) { // the browser, usually
-		noteLaunch(s.tv.conf, py.Str(r.Get("id")), before)
+	if jsonv.Truthy(r.Get("id")) { // the browser, usually
+		noteLaunch(s.tv.conf, jsonv.Str(r.Get("id")), before)
 	}
 	return nil
 }

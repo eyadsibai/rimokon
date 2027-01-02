@@ -7,14 +7,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/eyadsibai/rimokon/core/internal/py"
 	"github.com/eyadsibai/rimokon/core/internal/shared/keypress"
+	"github.com/eyadsibai/rimokon/core/internal/shared/textfmt"
 	"github.com/eyadsibai/rimokon/core/internal/shared/ws"
 )
 
 // pipeCommand is a line's command and what follows it.
 func pipeCommand(line string) (cmd, rest string) {
-	cmd, rest, _ = strings.Cut(strings.TrimSuffix(py.DecodeIgnore([]byte(line)), "\n"), " ")
+	cmd, rest, _ = strings.Cut(strings.TrimSuffix(textfmt.DecodeIgnore([]byte(line)), "\n"), " ")
 	return cmd, rest
 }
 
@@ -69,10 +69,10 @@ func (s *pipeSession) send(ctx context.Context, cmd, rest, power string) error {
 	switch cmd {
 	case "key":
 		if rest != "" {
-			return s.key(ctx, strings.ToUpper(py.Strip(rest)))
+			return s.key(ctx, strings.ToUpper(textfmt.Strip(rest)))
 		}
 	case "move":
-		f := py.Fields(rest)
+		f := textfmt.Fields(rest)
 		if len(f) < 2 {
 			break
 		}
@@ -142,7 +142,7 @@ func (s *pipeSession) screenOn(ctx context.Context) error {
 // parseInt accepts an optional sign, decimal digits from any script,
 // spaces around, underscores between digits, within the range of a Go int.
 func parseInt(s string) (int, bool) {
-	t := py.Strip(s)
+	t := textfmt.Strip(s)
 	neg := false
 	if t != "" && (t[0] == '+' || t[0] == '-') {
 		neg, t = t[0] == '-', t[1:]
@@ -159,7 +159,7 @@ func parseInt(s string) (int, bool) {
 		if r == '_' {
 			continue
 		}
-		d := py.DigitValue(r)
+		d := textfmt.DigitValue(r)
 		if d < 0 || n > (limit-uint(d))/10 {
 			return 0, false
 		}
@@ -190,7 +190,7 @@ func pipeDeleteCount(s string) (int, bool) {
 
 // wholePart parses a number and drops its fractional part.
 func wholePart(s string) (int, bool) {
-	f, ok := py.ParseFloat(s)
+	f, ok := textfmt.ParseFloat(s)
 	if !ok || math.IsNaN(f) || math.Abs(f) >= math.Ldexp(1, strconv.IntSize-1) {
 		return 0, false
 	}
