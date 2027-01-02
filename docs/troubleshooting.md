@@ -10,6 +10,8 @@ When something failed in the bar, a remote, `rimokon web` or an AI app and its m
 
 To check that everything works on your own TV, after an update say, see [Testing on a real TV](testing-on-a-real-tv.md).
 
+The messages in this table are without what stands before them: `rimokon:`, and the name of the TV or speaker when several are set up ([In scripts](using-beam.md#in-scripts)).
+
 | Problem | Try |
 |---|---|
 | Most commands ask for `rimokon settings move` after the update | [Move your settings](install.md#coming-from-013-or-older), then run `rimokon tvs` to check your TV names. If Home Manager or Stow looks after the folder, rename it there and run the move again. Keep both copies of any pairing keys until you have checked them. |

@@ -277,7 +277,7 @@ struct AppTests {
     static func lostAndBack() async throws {
         RemoteSession.tryAgainAfter = 1
         defer { RemoteSession.tryAgainAfter = 3 }
-        let lost = "lgtv: lost the connection to the TV"
+        let lost = "rimokon: lost the connection to the TV"
         Fake.answer(volume: 12, wake: "token")
         Fake.pipeFails(lost)
         defer { Fake.letGo("pipe") }
@@ -392,7 +392,7 @@ struct AppTests {
     @MainActor
     static func notPaired() async throws {
         Fake.says(tv: Fake.den(volume: nil, why: "not_paired"))
-        Fake.pipeFails("lgtv: pairing refused: 403 User denied access")
+        Fake.pipeFails("rimokon: pairing refused: 403 User denied access")
         defer { Fake.pipeFails("") }
         RemoteSession.tryAgainAfter = 1
         defer { RemoteSession.tryAgainAfter = 3 }
