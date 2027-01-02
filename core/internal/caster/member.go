@@ -11,6 +11,7 @@ import (
 
 	"github.com/eyadsibai/rimokon/core/internal/device"
 	"github.com/eyadsibai/rimokon/core/internal/shared/route"
+	"github.com/eyadsibai/rimokon/core/internal/shared/youtube"
 )
 
 // member is a TV in a broadcast, and the goroutine (run) that alone talks to it.
@@ -50,6 +51,7 @@ type memberOn struct {
 	offset float64 // where in the video its conversion starts
 	length float64 // seconds; 0 when unknown
 	keeps  float64 // where the broadcast was to resume from, but the TV didn't take it there (as queueOn's)
+	waits  string  // what the video waits for in the TV's own YouTube app (youtube.WaitsFor)
 }
 
 // memberOrder is what the broadcast's commands want of the TV, and how far it has got with that.
@@ -262,18 +264,18 @@ func (m *member) begin() error {
 		m.tv.screen = g.finder.turns.screen(m.host, ownApp{name: m.name, beam: g.finder.beam})
 		m.tv.screen.load(handed{})
 		m.do(func() { m.part.handed, m.on.mode = true, "tvapp" })
-		took := g.finder.beam(g.ctx, m.name, g.item.Src+"\n", 90*time.Second, "tv", "youtube", "--stdin")
+		took := g.finder.youtube(g.ctx, m.name, g.item.Src, m.heldUp)
 		if g.ctx.Err() != nil {
 			return g.ctx.Err()
 		}
 		if took {
 			m.asked.owes = true
-			m.set("playing", "In its YouTube app")
+			m.do(func() { m.state, m.message, m.on.waits = "playing", "In its YouTube app", "" })
 			return nil
 		}
 		g.log("INFO", "broadcast: "+m.name+": its YouTube app didn't take the video; casting it instead")
 		m.tv.screen = nil
-		m.do(func() { m.part.handed, m.on.mode = false, "" })
+		m.do(func() { m.part.handed, m.on.mode, m.on.waits = false, "", "" })
 	}
 	// No TV is woken for a link that can't be fetched, but a Cast device's YouTube app may take it
 	if g.item.Kind == "url" && (g.video == "" || !m.cast()) {
@@ -315,6 +317,19 @@ func (m *member) begin() error {
 		return err
 	}
 	return m.load(true)
+}
+
+// heldUp takes a line that rimokon youtube prints, and notes what the video waits for, if the line says so. An
+// LG's YouTube may ask who's watching: only somebody at the TV can choose an account, while there's time to (#152).
+func (m *member) heldUp(line string) {
+	note, waits := "Waking the TV…", youtube.WaitsFor(line)
+	switch waits {
+	case "":
+		return
+	case youtube.ForAccount:
+		note = "Waiting for its YouTube app; if it asks who's watching, pick an account"
+	}
+	m.do(func() { m.message, m.on.waits = note, waits })
 }
 
 // doubts has what the TV says of its place not believed for graceSeek, after a seek, a pause or a resume.

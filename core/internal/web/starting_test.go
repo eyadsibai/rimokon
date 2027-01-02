@@ -169,3 +169,37 @@ func TestAShowThatPlaysNamesNoWait(t *testing.T) {
 		}
 	}
 }
+
+// In a broadcast each TV plays a video in its own YouTube app, and the caster says what it waits for (#152).
+// Somebody is needed for an account only: a TV that's being turned on is in the list, as the others are.
+func TestStatusNamesTheAccountsOfABroadcast(t *testing.T) {
+	_, b := newFake(t)
+	group := ""
+	b.run1 = func(argv []string, _ time.Duration, _ string) (bool, string) {
+		if slices.Contains(argv, "cast") {
+			return true, `{"state": "playing", "group": ` + group + `}`
+		}
+		return true, `{"tv": {"id": "living", "backend": "lg"}}`
+	}
+	waits := func(rows string) any {
+		group = rows
+		b.forgetStatus()
+		return b.status()["video_waits"]
+	}
+	const plays, wakes, asks = `{"name": "old", "state": "playing"}`, `{"name": "desk", "waits_for": "waking"}`,
+		`{"name": "den", "state": "connecting", "waits_for": "account"}`
+	den := object{"for": "account", "tv": "den"}
+	for rows, want := range map[string]any{
+		"null": nil, "[]": nil, `["den"]`: nil, "[" + plays + "]": nil, "[" + wakes + "]": nil,
+		"[" + asks + "]": den, "[" + plays + "," + wakes + "," + asks + "]": den,
+	} {
+		if got := waits(rows); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: it waits for %v, want %v", rows, got, want)
+		}
+	}
+	// A video that was sent to one TV since is what the page tells of
+	b.starts = []*starting{{tv: "living", waits: youtube.ForTV}}
+	if got := waits("[" + asks + "]"); !reflect.DeepEqual(got, object{"for": "waking", "tv": "living"}) {
+		t.Errorf("it waits for %v", got)
+	}
+}

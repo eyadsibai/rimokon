@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/eyadsibai/rimokon/core/internal/contract"
+	"github.com/eyadsibai/rimokon/core/internal/shared/ownfile"
 	"github.com/eyadsibai/rimokon/core/internal/sim/lg"
 )
 
@@ -18,8 +19,9 @@ func TestAVideoThatWaitsForAnAccount(t *testing.T) {
 		return lg.Start(lg.Options{Host: contract.Loopback(t, lg.Ports...)})
 	})
 	w.ConfigTOML("default='living'\n[tv.living]\nkind='lg'\nhost='" + sim.Host() + "'\n")
-	equals(t, w.Beam("vol").Code, 0) // a person pairs it: the page doesn't
-	w.Install("cast")                // for its status
+	equals(t, w.Beam("vol").Code, 0)                               // a person pairs it: the page doesn't
+	w.Home = w.Without(ownfile.OnPathVariable).With("DLNA_PORT=0") // the real caster
+	t.Cleanup(func() { w.Beam("cast", "quit") })
 	w.Stub("tv-screen", "exit 1")
 	w.start(startWeb{env: []string{"RIMOKON_TEST_NO_WOL=1",
 		"RIMOKON_TEST_LOUNGE_URL=" + lg.LoungeURL(sim.Host()), "RIMOKON_TEST_YOUTUBE_PACE=0.1"}})
@@ -57,4 +59,20 @@ func TestAVideoThatWaitsForAnAccount(t *testing.T) {
 			}
 		})
 	}
+	// On every TV at once: the caster's own line for the TV is where the page has it from
+	t.Run("on all TVs", func(t *testing.T) {
+		w.t = t
+		sim.Set(map[string]any{"clear": true})
+		sim.Set(map[string]any{"youtube_picker": []string{"RIGHT", "ENTER"}})
+		jsonEqual(t, w.api("link", object{"url": "https://youtu.be/dQw4w9WgXcQ", "all": true}), successful(nil))
+		w.Until("the page to name the accounts", func() bool { return waits() != nil })
+		jsonEqual(t, waits(), object{"for": "account", "tv": "living"})
+		for _, key := range []string{"right", "ok"} {
+			jsonEqual(t, w.api("key", object{"key": key}), successful(nil))
+		}
+		w.Until("the video to play", func() bool { return waits() == nil })
+		if l := lounge(); l.Video != "dQw4w9WgXcQ" || len(l.Picker) != 0 {
+			t.Errorf("YouTube is %+v", l)
+		}
+	})
 }
