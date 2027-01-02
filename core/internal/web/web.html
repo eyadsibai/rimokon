@@ -315,7 +315,7 @@ function nextText(next, today) {
   const clock = [at.getHours(), at.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
   const day = days < 1 ? "" : days === 1 ? "tomorrow " :
     ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][at.getDay()] + " ";
-  const what = next.scene ? "scene " + next.scene : next.command === "vol" ? "volume " + next.level :
+  const what = next.scene ? "scene " + next.scene.replace(/_/g, " ") : next.command === "vol" ? "volume " + next.level :
     next.command === "app" ? "open " + next.app :
     { on: "turn on", off: "turn off", "wait-tv": "wait for the TV", message: "show a message" }[next.command] || next.command;
   return `Next: ${what} · ${day}${clock}`;
@@ -563,6 +563,9 @@ function rebuild(id, items, key, make) {
   $(id).replaceChildren(...items.map(make));
 }
 
+// A saved name as a person writes it
+const plain = (name) => name.replace(/_/g, " ");
+
 // Whether a cast plays on this TV. The computer's own sound on a Bluetooth speaker is on none.
 const castOn = (c, tv) => ["playing", "paused"].includes(c.state) && (c.tv ? c.tv === tv.id : !c.bluetooth && !c.speakers?.length);
 
@@ -600,7 +603,7 @@ function showCast(c, here) {
   if ($("now").hidden) return;
   $("now").classList.toggle("failed", failed);
   $("now-state").textContent = (failed ? "Couldn't play" : paused ? "Paused" : "Casting") +
-    (onRooms ? " on " + c.speakers.map(plain).join(", ") : c.tv && here && c.tv !== here ? " on " + c.tv.replace(/_/g, " ") : "");
+    (onRooms ? " on " + c.speakers.map(plain).join(", ") : c.tv && here && c.tv !== here ? " on " + plain(c.tv) : "");
   $("now-volume").hidden = !onRooms || !casting;
   // Which of the queue it is, and that there are subtitles, in the apps' words
   const queue = c.queue || [], more = [queue.length > 1 && `${c.index + 1} of ${queue.length}`, c.subtitles && "subtitles"];
@@ -627,8 +630,8 @@ function showCast(c, here) {
     b.hidden = how === "back" || how === "forward" ? !jumps :
       how === "resync" ? failed || !group.length : how !== "toggle" && failed && group.length > 0;
   }
-  const lines = group.some((t) => t.message) ? group.map((t) => [`${t.name} ${t.state}`, t.message || ""]) :
-    [[group.map((t) => `${t.name} ${t.state}`).join(" · "), ""]];
+  const lines = group.some((t) => t.message) ? group.map((t) => [`${plain(t.name)} ${t.state}`, t.message || ""]) :
+    [[group.map((t) => `${plain(t.name)} ${t.state}`).join(" · "), ""]];
   if (c.bluetooth) $("now-state").textContent += (c.tv ? "" : " on " + c.bluetooth.name) + " over Bluetooth";
   // The computer's own sound over Bluetooth is paused where it comes from: here it's only ended, or tried again
   if (c.stop_only) for (const b of $("now").querySelectorAll("[data-cast]")) b.hidden = b.dataset.cast !== "stop" && (!failed || b.dataset.cast !== "toggle");
@@ -677,7 +680,7 @@ function showPages(p) {
   const tvs = p.tvs || [];
   $("now-group").hidden = tvs.length < 2;
   $("now-group").classList.toggle("each", false);
-  rebuild("now-group", [tvs.join(" · ")], (l) => l, (names) => el("div", { dir: "auto" }, names));
+  rebuild("now-group", [tvs.map(plain).join(" · ")], (l) => l, (names) => el("div", { dir: "auto" }, names));
   for (const b of $("now").querySelectorAll("[data-cast]")) {
     const how = b.dataset.cast;
     b.hidden = !["prev", "next", "stop"].includes(how);
@@ -690,7 +693,6 @@ function showPages(p) {
 
 // ---- moving to another TV: the TV that's shown goes on until the other one plays
 let moving = "";  // the TV it's going to: said in the list, so that the keys below stay where they are
-const plain = (name) => name.replace(/_/g, " ");
 function showMove(s) {
   const tv = s.tv || {}, casting = ["playing", "paused"].includes(s.cast?.state) && !s.cast.speakers?.length;
   const others = demo || s.pinned || !tv.id ? [] : (s.tvs || []).filter((t) => t.id !== tv.id);
@@ -872,7 +874,7 @@ function render(s) {
   const scenes = s.scenes || [];
   $("scenes-card").hidden = !scenes.length;
   rebuild("scenes", scenes, (sc) => [sc.name, sc.description || ""], (sc) => {
-    const b = el("button", { type: "button", title: sc.description || "" }, sc.description || sc.name);
+    const b = el("button", { type: "button", title: sc.description || "" }, sc.description || plain(sc.name));
     b.dir = "auto";
     b.addEventListener("click", async () => {
       const result = await act("scene", { name: sc.name });

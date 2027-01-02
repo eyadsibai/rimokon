@@ -56,3 +56,25 @@ func TestTheUsualPageWithLongNames(t *testing.T) {
 		}
 	}
 }
+
+// A saved name has underscores where a person writes spaces. The page shows the spaces: for a TV or a speaker, and also for a scene
+// that says nothing about itself, for each TV of a cast on several or of a presentation, and for what a schedule does next.
+func TestPage_ShowsSavedNamesWithSpaces(t *testing.T) {
+	runPage(t, `
+const tv = { id: "living_room", backend: "lg", reachable: true, on: true }, scenes = [{ name: "good_night" }, { name: "film", description: "Lights_off, film on" }];
+const group = [{ name: "living_room", state: "playing", message: "" }, { name: "guest_room", state: "error", message: "The TV refused the_video" }];
+const next = { at: new Date(Date.now() + 6e4).toISOString(), scene: "good_night" };
+const p = await open("/", "en", { tv: { ...tv, schedule: next }, scenes, cast: { state: "playing", title: "my_film.mkv", tv: "guest_room" } });
+const all = (id) => p.made[id].children.map((e) => e.textContent);
+assert.equal(p.made["tv-name"].textContent, "living room");
+assert.deepEqual(all("scenes"), ["good night", "Lights_off, film on"]);
+await p.tap(p.made.scenes.children[0]);
+assert.deepEqual(p.asked.at(-1), ["scene", { name: "good_night" }]);
+assert(p.made.next.textContent.startsWith("Next: scene good night · "), p.made.next.textContent);
+assert.equal(p.made["now-state"].textContent + ": " + p.made["now-title"].textContent, "Casting on guest room: my_film.mkv");
+await p.answer({ tv, cast: { state: "playing", title: "a.mp4", group: group.map((t) => ({ ...t, message: "" })) } });
+assert.deepEqual(all("now-group"), ["living room playing · guest room error"]);
+await p.answer({ tv, present: { page: 1, pages: 4, tvs: ["living_room", "guest_room"] } });
+assert.deepEqual(all("now-group"), ["living room · guest room"]);
+`)
+}
