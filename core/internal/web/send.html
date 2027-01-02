@@ -92,7 +92,7 @@ async function load() {
   for (const t of tvs) {
     const o = document.createElement("option");
     o.value = t.name;
-    o.textContent = t.name + (t.current ? " (current)" : "");
+    o.textContent = t.name.replace(/_/g, " ") + (t.current ? " (current)" : "");
     o.selected = !!t.current;
     $("tv").append(o);
   }
