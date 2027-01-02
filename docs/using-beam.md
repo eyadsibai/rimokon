@@ -685,7 +685,7 @@ Rimokon plays the sound of a file, a folder or a link on one Sonos speaker, or o
 |---|---|
 | `rimokon cast --speakers kitchen,bath song.mp3` | Plays it in these two rooms together (a unique start of a name is enough) |
 | `rimokon cast --all-speakers ~/Music/album` | Plays the folder on every Sonos speaker that's set up and on |
-| `rimokon cast --speakers kitchen desktop` | Plays what this computer plays, live and some seconds behind (Linux) |
+| `rimokon cast --speakers kitchen desktop` | Plays what this computer plays, live and some seconds behind ([what it needs](#cast-only-the-sound)) |
 | `rimokon cast add --speakers kitchen,bath song.mp3` | Puts it at the end of the queue that plays there |
 | `rimokon cast pause`, `resume`, `next`, `seek 1:30`, `stop` | Go to all of these speakers together |
 | `rimokon cast vol 20`, or `up` and `down` | Sets how loud each of them is. Without a number it says how loud they are |

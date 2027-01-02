@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -264,12 +263,10 @@ func TestSpeakersGetAStation(t *testing.T) {
 	mediaNoSecret(t, r.daemonLog()+r.beamText(), mediaSecret)
 }
 
-// This computer's sound has no end either.
+// This computer's sound has no end either, on a Mac as on Linux.
 func TestSpeakersGetThisComputersSound(t *testing.T) {
-	if runtime.GOOS == "darwin" {
-		t.Skip("refused on a Mac")
-	}
 	r := newCastRooms(t, "kitchen")
+	r.macPlays()
 	r.setPlan(object{"stream": object{"hold": true}})
 	r.beamCast("--speakers", "kitchen", "desktop").Want(0, "", "")
 	st := r.playing(nil)

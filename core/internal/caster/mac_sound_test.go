@@ -174,11 +174,13 @@ func TestAMacsSoundGoesToTheTV(t *testing.T) {
 
 func TestAMacsSoundIsWhatFFmpegReads(t *testing.T) {
 	m := newMacSound("", "")
-	got := m.conversion(Target{}).Args(0, false)
 	want := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-f", "s16le", "-ar", "48000", "-ac", "2", "-i", "pipe:0", "-flush_packets", "1",
 		"-map", "0:a:0", "-vn", "-c:a", "libmp3lame", "-b:a", "320k", "-ar", "48000", "-ac", "2", "-f", "mp3", "pipe:1"}
-	if !slices.Equal(got, want) {
-		t.Errorf("%q", got)
+	for _, target := range []Target{{}, {Speakers: &plainFormats}} { // speakers get it as a TV does, and not as a file
+		c := m.conversion(target)
+		if got := c.Args(0, false); !slices.Equal(got, want) || c.isFile() {
+			t.Errorf("%q", got)
+		}
 	}
 }
 
