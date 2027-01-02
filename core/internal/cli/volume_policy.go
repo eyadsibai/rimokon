@@ -57,7 +57,7 @@ func (c *command) warnUnset(app device.App, unset *startupUnset) {
 	}
 	why := textfmt.OneLine(unset.Error())
 	say(to, fmt.Sprintf("warning: opened %s, but couldn't set its startup volume%s: %s", textfmt.Printable(name), level, why))
-	rimokonlog.LogSafe("beam-core", "WARN", "opened an app without its startup volume", why)
+	rimokonlog.LogSafe("rimokon", "WARN", "opened an app without its startup volume", why)
 }
 
 // atStartupVolume opens the app at its volume. An error is a *startupUnset when it may open without.
