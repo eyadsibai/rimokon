@@ -45,10 +45,10 @@ func aHolder(t *testing.T) holder {
 	return h
 }
 
-func (h holder) hold() (device.Held, error) {
+func (h holder) hold(ctx context.Context) (device.Held, error) {
 	press := h.p.At("hold", time.Now())
 	defer press.Done()
-	return h.KeyDown(press.In(h.t.Context()), "RIGHT")
+	return h.KeyDown(press.In(ctx), "RIGHT")
 }
 
 // got waits for the TV to have had these, and no more.
@@ -72,6 +72,35 @@ func (h holder) got(want ...string) {
 	}
 }
 
+// The TV hangs up as it's asked whether it still answers (awake.go), and has nothing of the key: that goes on the next
+// connection.
+func TestAHoldAsTheTVHangsUp(t *testing.T) {
+	h := aHolder(t)
+	before := len(h.tv.State().Clients)
+	time.Sleep(heardNow + 50*time.Millisecond) // a TV that said something just now isn't asked
+	h.gate.Hold(simkit.Both)
+	type pressed struct {
+		device.Held
+		err error
+	}
+	down := make(chan pressed, 1)
+	go func() { held, err := h.hold(t.Context()); down <- pressed{held, err} }()
+	time.Sleep(100 * time.Millisecond) // it's asked by then
+	h.gate.Drop()
+	h.gate.Release()
+	held := <-down
+	if held.err != nil {
+		t.Fatal(held.err)
+	}
+	if err := held.Up(); err != nil {
+		t.Error(err)
+	}
+	h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
+	if n := len(h.tv.State().Clients) - before; n != 1 {
+		t.Errorf("%d more connections, want 1", n)
+	}
+}
+
 // The TV never has the press, and hears that the key is up on the next connection: it might have had it.
 func TestAPressThatIsLostIsLetGo(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
@@ -81,7 +110,7 @@ func TestAPressThatIsLostIsLetGo(t *testing.T) {
 	if err := h.gate.Deafen(); err != nil {
 		t.Fatal(err)
 	}
-	if held, err := h.hold(); !errors.Is(err, device.ErrUnreachable) || held.Up != nil {
+	if held, err := h.hold(t.Context()); !errors.Is(err, device.ErrUnreachable) || held.Up != nil {
 		t.Errorf("held with %v", err)
 	}
 	h.got("Release KEY_RIGHT")
@@ -94,22 +123,31 @@ func TestALostReleaseGoesOnAnotherConnection(t *testing.T) {
 	if !testguard.OwnNetwork(t) {
 		return
 	}
-	h := aHolder(t)
-	held, err := h.hold()
-	if err != nil {
-		t.Fatal(err)
+	for name, stopped := range map[string]bool{"let go": false, "its remote is stopped": true} {
+		t.Run(name, func(t *testing.T) {
+			h := aHolder(t)
+			ctx, stop := context.WithCancel(t.Context())
+			defer stop()
+			held, err := h.hold(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := h.gate.Deafen(); err != nil {
+				t.Fatal(err)
+			}
+			if stopped {
+				stop()
+			}
+			if err := held.Up(); err != nil {
+				t.Error(err)
+			}
+			h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
+			if err := held.Up(); err != nil { // once is enough
+				t.Error(err)
+			}
+			h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
+		})
 	}
-	if err := h.gate.Deafen(); err != nil {
-		t.Fatal(err)
-	}
-	if err := held.Up(); err != nil {
-		t.Error(err)
-	}
-	h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
-	if err := held.Up(); err != nil { // once is enough
-		t.Error(err)
-	}
-	h.got("Press KEY_RIGHT", "Release KEY_RIGHT")
 }
 
 // rimokon key --hold is stopped once nothing reaches the TV any more: that the key may still be down is more than that
@@ -147,11 +185,11 @@ func TestAKeyIsLetGoOnceTheTVIsBack(t *testing.T) {
 	for name, next := range map[string]func(h holder) error{
 		"the poll":     func(h holder) error { _, err := h.PowerOn(h.p.In(t.Context())); return err },
 		"another key":  func(h holder) error { return h.Key(h.p.In(t.Context()), "LEFT") },
-		"another hold": func(h holder) error { held, err := h.hold(); return errors.Join(err, held.Up()) },
+		"another hold": func(h holder) error { held, err := h.hold(t.Context()); return errors.Join(err, held.Up()) },
 	} {
 		t.Run(name, func(t *testing.T) {
 			h := aHolder(t)
-			held, err := h.hold()
+			held, err := h.hold(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}

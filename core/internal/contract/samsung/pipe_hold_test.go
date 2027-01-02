@@ -3,6 +3,7 @@
 package samsung
 
 import (
+	"os"
 	"strconv"
 	"strings"
 	"syscall"
@@ -216,16 +217,24 @@ func TestPipeHold_TheTVIsTurnedOff(t *testing.T) {
 	h.wantKeyActions(down("KEY_RIGHT"))
 }
 
-// A TV that has forgotten this computer meanwhile isn't asked to pair, only to let a key go.
+// A TV that doesn't know this computer any more isn't asked to pair, only to let a key go.
 func TestPipeHold_TheConnectionGoesWithThePairing(t *testing.T) {
-	h, p := holding(t, "RIGHT", "KEY_RIGHT")
-	h.sim.Set(to{"forget": true, "reject_unknown_token": true, "hang_up": true})
-	h.Until("the failure to be said", func() bool { return strings.Contains(p.Err(), "\n") })
-	h.wantPrompts(0)
-	p.CloseInput()
-	p.Wait().WantMatch(0, anything, "samsungtv pipe: release: the connection to the TV closed before Rimokon let go of the key; "+
-		"if the TV goes on with it, press the key on the TV's own remote\n")
-	h.wantPrompts(0)
+	for what, ends := range map[string]func(h *home){
+		"the TV has forgotten this computer": func(h *home) { h.sim.Set(to{"forget": true, "reject_unknown_token": true}) },
+		"its token is gone":                  func(h *home) { must(h.t, os.Remove(h.Path(token("living")))) },
+	} {
+		t.Run(what, func(t *testing.T) {
+			h, p := holding(t, "RIGHT", "KEY_RIGHT")
+			ends(h)
+			h.sim.Set(to{"hang_up": true})
+			h.Until("the failure to be said", func() bool { return strings.Contains(p.Err(), "\n") })
+			h.wantPrompts(0)
+			p.CloseInput()
+			p.Wait().WantMatch(0, anything, "samsungtv pipe: release: the connection to the TV closed before Rimokon let go of the key; "+
+				"if the TV goes on with it, press the key on the TV's own remote\n")
+			h.wantPrompts(0)
+		})
+	}
 }
 
 // A key that's held takes nothing from the keys that are tapped: a held key that a remote repeats itself is
