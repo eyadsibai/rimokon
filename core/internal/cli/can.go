@@ -29,6 +29,8 @@ func parseTV(kind string, words []string) (op, []string) {
 		return opTVHelp, nil
 	case "status":
 		return opTVStatus, rest
+	case "sound-mode", "picture-mode":
+		return parse(words)
 	case "vol", "volume":
 		return opVol, rest
 	case "mute":

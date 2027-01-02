@@ -149,7 +149,7 @@ rimokon -s avr vol up
 rimokon -s avr mute
 rimokon -s avr speaker power on
 rimokon -s avr speaker input TV
-rimokon -s avr speaker mode direct
+rimokon -s avr sound-mode direct
 ```
 
 Volume reads show the receiver's real dB level. Absolute writes require the `dB` suffix and half-decibel steps from -79.5dB to +18dB, or `min`. Above 0 dB, type the plus sign explicitly. For example, `vol 5dB` is refused because a missing minus sign could cause a sudden jump in volume. Check whether you mean `vol -5dB` or `vol +5dB`. Both `0dB` and `-0dB` set the reference level.
@@ -177,13 +177,13 @@ Some receivers accept only one IP Control client at a time. Close other control 
 
 ### Sound modes
 
-`rimokon speaker mode` lists the sound modes of the speaker linked to the TV, or of the one picked with `-s NAME`, and marks the one that's on with `*`. With a name it sets one.
+`rimokon sound-mode` lists the sound modes of the speaker linked to the TV, or of the one picked with `-s NAME`, and marks the one that's on with `*`. With a name it sets one.
 
 ```sh
-rimokon speaker mode
-rimokon speaker mode night_sound
-rimokon -s avr speaker mode movie
-rimokon speaker mode --json
+rimokon sound-mode --list
+rimokon sound-mode night_sound
+rimokon -s avr sound-mode movie
+rimokon sound-mode --json
 ```
 
 | Speaker | Its modes |
@@ -196,7 +196,7 @@ Names are in lower case, with underscores. For `movie`, `music`, `game`, `auto`,
 
 The same line works in a scene, and in an [activity](#activities) with a linked Sonos: stopping the activity puts the old mode back if it's still the one the activity set. Rimokon asks for the mode only when you run this command, or an activity that has it. The `sound_mode` in `rimokon status --json` is only for `denon-avr` receivers, in the receiver's own words.
 
-HEOS speakers have no sound modes in their published protocol, and there's no published way to read or set them on the TVs that Rimokon drives. Tested only with simulated speakers.
+The published HEOS protocol has no sound modes. Asking a TV for its own sound mode (`tv sound-mode`) or picture mode (`rimokon picture-mode --list`) has not been tried yet. Rimokon says so and exits with 2. The speaker checks used simulators.
 
 ### Several TVs and speakers
 
@@ -603,7 +603,7 @@ rimokon -t =den activity stop
 Preview checks the words and named outputs. Startup also checks installed apps,
 available inputs, readable state, limits and startup rules before changing anything.
 Use `app NAME`, `input ID`, absolute `vol N`, `mute`, `unmute`,
-[`speaker mode NAME`](#sound-modes), `wait SECONDS`
+[`sound-mode NAME`](#sound-modes), `wait SECONDS`
 (up to one minute total) and `off` last. With `tv on` first, the TV is woken
 as the scene itself would wake it, and `wait-tv` right after says how long to wait.
 Audio goes to the named linked speaker by default. Use `tv vol N` or `tv mute`
@@ -1337,7 +1337,8 @@ rimokon sonos <command>        Sonos control: volume [N], relative_volume N, mut
                                playback; with soco-cli installed, any of its commands too
                                state, play, pause, stop and track also work without it, on the
                                whole group through its coordinator
-rimokon speaker mode [<name>]  list a speaker's sound modes, or set one (--json too)
+rimokon picture-mode [--list] [<name>]  ask for a TV picture mode (not tried yet)
+rimokon sound-mode [<name>]  list a speaker's sound modes, or set one (--json too)
 rimokon vol [N|up|down]        volume: the TV's own, or the speaker linked to it
                                (Sonos, Denon/Marantz HEOS or Yamaha MusicCast)
 rimokon mute | unmute          mute or unmute the TV or linked speaker

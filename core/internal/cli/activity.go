@@ -28,7 +28,7 @@ rimokon [-t =TV] activity forget ID
 
 Use a saved scene on one named LG TV and its linked audio output.
 Supported lines: on first (wakes the TV), wait-tv, app NAME, input ID,
-vol N, mute, unmute, speaker mode NAME, wait SECONDS and off last. Use
+vol N, mute, unmute, sound-mode NAME, wait SECONDS and off last. Use
 tv vol or tv mute to choose the TV instead of its linked speaker. Give
 each property once.
 Use --plan to see the steps without changing anything.

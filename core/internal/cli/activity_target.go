@@ -92,7 +92,7 @@ func (d *activityTarget) preflight(ctx context.Context, steps []activityStep) er
 	return nil
 }
 
-var errNoActivityMode = errors.New("speaker mode needs a speaker linked to the TV, of a kind that has sound modes")
+var errNoActivityMode = errors.New("sound-mode needs a speaker linked to the TV, of a kind that has sound modes")
 
 // Configuration alone does not detect a replacement at the same address.
 func (d *activityTarget) identity(ctx context.Context, s *config.Dict) string {

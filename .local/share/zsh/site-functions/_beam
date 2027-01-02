@@ -88,7 +88,9 @@ _beam_commands() { # sets cmds, the caller's, to list $1
       'test-screen:show patterns for a visual screen check'
       'pair:pair with the TV again'
       'sonos:control the Sonos speaker'
-      'speaker:sound mode, or control a receiver'
+      'sound-mode:list or set a sound mode'
+      'picture-mode:ask for a TV picture mode'
+      'speaker:control a Denon/Marantz receiver'
       'vol:volume: the TV, or its speaker'
       'mute'
       'unmute'
@@ -484,7 +486,8 @@ _beam_main() {
 
   local sub=$words[i] n=$(( CURRENT - i ))
   case $sub in
-    speaker) (( n == 1 )) && compadd -- power input mode ;;
+    sound-mode|picture-mode) compadd -- --list --json ;;
+    speaker) (( n == 1 )) && compadd -- power input ;;
     help) (( n == 1 )) && compadd -- ${(f)"$(command beam --complete help 2>/dev/null </dev/null)"} ;;
     activity)
       if (( CURRENT == 3 )); then

@@ -38,6 +38,8 @@ const (
 	opYoutubeSearch
 	opSonos
 	opReceiver
+	opSoundMode
+	opPictureMode
 	// rimokon tv <command>: the TV's own, whatever speaker is linked (parseTV)
 	opTVStatus
 	opTVDevmode
@@ -131,6 +133,10 @@ func parse(words []string) (op, []string) {
 			return opNone, nil
 		}
 		return opYoutube, args
+	case "sound-mode":
+		return opSoundMode, args
+	case "picture-mode":
+		return opPictureMode, args
 	case "speaker":
 		return opReceiver, args
 	case "sonos":

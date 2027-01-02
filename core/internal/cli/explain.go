@@ -24,7 +24,7 @@ addresses are omitted. --json prints the versioned plan for other tools.
 // speakerOperation is the same routing predicate used by ordinary dispatch:
 // explicit beam tv volume stays on the TV, because it is parsed after this.
 func speakerOperation(o op, hasSpeaker bool) bool {
-	return o == opSonos || hasSpeaker && (o == opVol || o == opMute || o == opUnmute)
+	return o == opSonos || hasSpeaker && (o == opSoundMode || o == opVol || o == opMute || o == opUnmute)
 }
 
 func (b *beam) explain(args []string, positional string) int {
@@ -240,6 +240,12 @@ func (b *beam) explainWords(words []string, snapshot config.DispatchSettings, ou
 		selection = "discovery"
 	}
 	target := planning.TVTarget(snapshot, tv, selection, kind)
+	if o == opPictureMode || o == opSoundMode {
+		target.Capability = "unsupported"
+		plan.Targets = append(plan.Targets, target)
+		plan.Refuse(tvModeMessage(o, kind))
+		return plan, exitcode.Mistake
+	}
 	if spare(o, rest) != "" {
 		plan.Refuse("this command doesn't take those words")
 		return plan, exitcode.Mistake
@@ -381,10 +387,10 @@ func explainSpeaker(plan planning.Plan, o op, args []string, sp *config.Dict, re
 			return plan, 2
 		}
 	}
-	if o == opReceiver {
+	if o == opReceiver || o == opSoundMode {
 		valid := device.AboutSpeaker(cfg.Kind).NativeDB && validReceiverAction(cfg.Kind, args)
-		if len(args) > 0 && args[0] == "mode" {
-			name, _, ok := modeWords(args[1:])
+		if o == opSoundMode {
+			name, _, ok := modeWords(args)
 			known := device.AboutSpeaker(cfg.Kind).ValidMode
 			valid = ok && canMode(cfg.Kind, name) && (name == "" || known == nil || known(name))
 		}

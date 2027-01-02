@@ -97,9 +97,12 @@ func (b *beam) carry(ctx context.Context, r *request) int {
 	}
 	// The speaker's commands need no TV of Go's kind, nor any TV: beam sonos, and vol, mute
 	// and unmute with a speaker (one with an address: without, they're the TV's)
+	if r.op == opSoundMode || r.op == opPictureMode {
+		return b.mode(ctx, r.op, r.rest, r.kind, r.speaker.picked)
+	}
 	if r.op == opReceiver {
 		b.exportFor(r)
-		return b.receiverCommand(ctx, r.rest, r.kind, r.speaker.picked)
+		return b.receiverCommand(ctx, r.rest, r.speaker.picked)
 	}
 	if r.speaker.noAddress(r.line) {
 		name := r.speaker.picked.Value("name")
@@ -144,6 +147,9 @@ func (b *beam) onTV(ctx context.Context, r *request) int {
 	}
 	if r.tool {
 		o, rest = parseTV(kind, words[1:])
+		if o == opSoundMode || o == opPictureMode {
+			return b.mode(ctx, o, rest, kind, nil)
+		}
 	}
 	if o == opNone && !r.tool {
 		if words[0] == "apps" {
