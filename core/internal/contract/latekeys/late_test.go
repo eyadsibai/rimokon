@@ -59,6 +59,7 @@ func TestPipeDropsLateKeys(t *testing.T) {
 		{name: "cec", kind: "cec", hold: simkit.Both, connected: true, first: "key LEFT", enters: 1},
 		{name: "cec asked its volume", kind: "cec", limits: true, hold: simkit.Both, connected: true, first: "key VOLUMEUP", enters: 1},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
+		{name: "firetv", kind: "firetv", hold: simkit.Both, connected: true, quiet: true, first: "key LEFT", typed: 1, enters: 1},
 		{name: "firetv asked its volume", kind: "firetv", limits: true, hold: simkit.Answers, connected: true, first: "key VOLUMEUP", typed: 1, enters: 1},
 		{name: "samsung", kind: "samsung", hold: simkit.Both, connected: true, quiet: true, first: "key LEFT", enters: 1},
 		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, first: "key LEFT", typed: 1, enters: 1},
@@ -78,6 +79,7 @@ func TestPipeDropsLateKeys(t *testing.T) {
 				}
 				d.hold(c.hold)
 				p.Write(c.first + "\n")
+				time.Sleep(50 * time.Millisecond) // the others are pressed a moment later, and aren't late together with it
 			}
 			p.Write("key UP\nhold RIGHT\nrelease RIGHT\nkey VOLUMEUP\n") // (a key that's held, where a TV takes that)
 			if c.typed > 0 {
@@ -120,6 +122,7 @@ func TestTerminalDropsLateKeys(t *testing.T) {
 		limits     bool
 		hold       simkit.Hold
 		connected  bool
+		quiet      bool // as above
 		key        string
 	}{
 		{name: "androidtv connecting", kind: "androidtv", hold: simkit.Both, key: "\x1b[A"},
@@ -128,6 +131,7 @@ func TestTerminalDropsLateKeys(t *testing.T) {
 		{name: "cec opening the adapter", kind: "cec", hold: simkit.Both, connected: true, key: "\x1b[A"},
 		{name: "lg connecting", kind: "lg", hold: simkit.Both, key: "\x1b[A"},
 		{name: "lg asked its volume", kind: "lg", limits: true, hold: simkit.Answers, connected: true, key: "+"},
+		{name: "firetv", kind: "firetv", hold: simkit.Both, connected: true, quiet: true, key: "\x1b[A"},
 		{name: "firetv asked its volume", kind: "firetv", limits: true, hold: simkit.Answers, connected: true, key: "+"},
 		{name: "roku", kind: "roku", hold: simkit.Both, connected: true, key: "\x1b[A"},
 		{name: "roku doesn't say that it heard", kind: "roku", hold: simkit.Answers, connected: true, key: "+"},
@@ -141,6 +145,9 @@ func TestTerminalDropsLateKeys(t *testing.T) {
 			tm := d.Terminal("remote")
 			if c.connected {
 				tm.WaitRaw()
+				if c.quiet {
+					time.Sleep(500 * time.Millisecond)
+				}
 				d.hold(c.hold)
 			} else {
 				time.Sleep(time.Second)
