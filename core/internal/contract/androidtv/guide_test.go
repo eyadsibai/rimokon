@@ -108,7 +108,7 @@ var guideChecks = map[string]guideCheck{
 	}},
 	"RIMOKON_DEBUG=1 rimokon tv key home\nrimokon logs --bundle": {out: `(?s).*`, err: `(?s).*`, after: func(h *home) {
 		h.wantKeys("HOME")
-		files, err := filepath.Glob(h.Path("beam-log-*.txt"))
+		files, err := filepath.Glob(h.Path("rimokon-log-*.txt"))
 		must(h.t, err)
 		if len(files) != 1 {
 			h.t.Fatalf("log files in the home folder: %q", files)

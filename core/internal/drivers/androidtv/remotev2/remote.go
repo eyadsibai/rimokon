@@ -296,6 +296,9 @@ func (r *Remote) send(msg []byte) error {
 		// a write that failed (or half went) leaves the stream unusable: end it, so Done
 		// says so
 		r.link.End()
+		if secure, ok := r.conn.(*tls.Conn); ok { // whose own Close says goodbye first, and waits seconds for that to go
+			secure.NetConn().Close()
+		}
 		r.conn.Close()
 		return fmt.Errorf("%w: %v", ErrClosed, err)
 	}
