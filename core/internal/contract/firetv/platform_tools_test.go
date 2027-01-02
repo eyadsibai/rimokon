@@ -123,7 +123,7 @@ func TestActualADBWithFireTV(t *testing.T) {
 		}
 		return out
 	}
-	tv := newTV(t, sim.Options{})
+	tv := startTV(t, map[string]any{"volume": 15, "kind": "set", "max_volume": 30})
 	connectDone := make(chan error, 1)
 	go func() { _, e := run("connect", tv.Addr()); connectDone <- e }()
 	waitState(t, "real adb authorization prompt", func() bool { return tv.State().Prompts > 0 })
@@ -131,7 +131,7 @@ func TestActualADBWithFireTV(t *testing.T) {
 	if !bytes.Contains(out, []byte("unauthorized")) {
 		t.Fatalf("expected unauthorized device before approval, got %q", out)
 	}
-	tv.SetPairingAllowed(true)
+	set(t, tv, map[string]any{"prompt": sim.Allowed})
 	select {
 	case err := <-connectDone:
 		if err != nil {
@@ -150,7 +150,7 @@ func TestActualADBWithFireTV(t *testing.T) {
 		t.Fatalf("manufacturer %q", got)
 	}
 	want(append(slices.Clone(serial), "shell", "input keyevent KEYCODE_DPAD_RIGHT 24 25")...)
-	want(append(slices.Clone(serial), "shell", "monkey -p com.netflix.ninja -c android.intent.category.LEANBACK_LAUNCHER 1")...)
+	want(append(slices.Clone(serial), "shell", "monkey -p com.netflix.ninja -c android.intent.category.LEANBACK_LAUNCHER --pct-syskeys 0 1")...)
 	if got := want(append(slices.Clone(serial), "shell", "dumpsys activity activities")...); !bytes.Contains(got, []byte("com.netflix.ninja/")) {
 		t.Fatal("real adb did not report the launched app")
 	}
@@ -168,7 +168,7 @@ func TestActualADBWithFireTV(t *testing.T) {
 	}
 	want("disconnect", tv.Addr())
 	waitState(t, "old link gone", func() bool { return tv.State().Open == 0 })
-	tv.SetPairingAllowed(false)
+	set(t, tv, map[string]any{"prompt": sim.Ignored})
 	want("connect", tv.Addr())
 	waitState(t, "saved key reconnect", func() bool { return tv.State().Authenticated == 2 })
 	if got := tv.State(); got.Prompts != 1 || got.Paired != 1 {

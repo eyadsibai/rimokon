@@ -9,6 +9,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"io"
 	"math/big"
 	"net"
@@ -17,15 +18,21 @@ import (
 	"time"
 )
 
-// Legacy ADB and the newer checksum-optional version use the same frame shape.
-// We advertise a small max payload and shell_v2, without TLS or delayed ACK.
+// ADB's messages: a command of four letters, two numbers, and data. Both versions are here, the older one with
+// checksums. The most that one message holds is small, so that screenshots come in many.
 const (
-	legacyVersion  uint32 = 0x01000000
-	modernVersion  uint32 = 0x01000001
-	maxPayload     uint32 = 4096
-	packetTimeout         = 30 * time.Second
-	pairingTimeout        = 15 * time.Second
-	maxStreams            = 8
+	legacyVersion uint32 = 0x01000000
+	modernVersion uint32 = 0x01000001 // the checksum is optional
+	maxPayload    uint32 = 4096
+	packetTimeout        = 30 * time.Second
+	maxStreams           = 8
+	maxTries             = 16
+)
+
+const (
+	authToken uint32 = iota + 1
+	authSignature
+	authPublicKey
 )
 
 type packet struct {
@@ -43,7 +50,6 @@ func checksum(data []byte) uint32 {
 }
 
 func readPacket(conn net.Conn, limit uint32, check bool) (packet, error) {
-	conn.SetReadDeadline(time.Now().Add(packetTimeout))
 	var hdr [24]byte
 	if _, err := io.ReadFull(conn, hdr[:]); err != nil {
 		return packet{}, err
@@ -54,6 +60,8 @@ func readPacket(conn net.Conn, limit uint32, check bool) (packet, error) {
 		return packet{}, errors.New("invalid ADB frame")
 	}
 	data := make([]byte, n)
+	conn.SetReadDeadline(time.Now().Add(packetTimeout))
+	defer conn.SetReadDeadline(time.Time{})
 	if _, err := io.ReadFull(conn, data); err != nil {
 		return packet{}, err
 	}
@@ -77,23 +85,16 @@ func writePacket(conn net.Conn, p packet, check bool) error {
 	binary.LittleEndian.PutUint32(data[20:24], ^binary.LittleEndian.Uint32(data[:4]))
 	copy(data[24:], p.data)
 	conn.SetWriteDeadline(time.Now().Add(packetTimeout))
-	for len(data) > 0 {
-		n, err := conn.Write(data)
-		if err != nil {
-			return err
-		}
-		if n == 0 {
-			return io.ErrShortWrite
-		}
-		data = data[n:]
-	}
-	return nil
+	_, err := conn.Write(data)
+	return err
 }
 
-// decodeKey decodes Android's 2048-bit RSA public-key binary representation.
-// Go verifies signatures directly using modulus and exponent; it does not need
-// the Montgomery precomputations encoded around the modulus.
-func decodeKey(data []byte) (*rsa.PublicKey, error) {
+// savedKey is a key that the TV always allows.
+type savedKey struct{ *rsa.PublicKey }
+
+// decodeKey reads a computer's RSA key as ADB writes it: the modulus and its helpers in 32-bit words, in
+// base64, then a comment. The signatures are checked with the modulus and the exponent alone.
+func decodeKey(data []byte) (*savedKey, error) {
 	if len(data) == 0 || data[len(data)-1] != 0 || strings.ContainsRune(string(data[:len(data)-1]), 0) {
 		return nil, errors.New("invalid ADB key termination")
 	}
@@ -111,98 +112,126 @@ func decodeKey(data []byte) (*rsa.PublicKey, error) {
 	if pub.N.BitLen() != 2048 || pub.N.Bit(0) == 0 || pub.E != 65537 {
 		return nil, errors.New("invalid ADB RSA modulus or exponent")
 	}
-	return pub, nil
+	// A real TV checks signatures with these two, which are worked out from the modulus
+	word := new(big.Int).Lsh(big.NewInt(1), 32)
+	inverse := new(big.Int).ModInverse(pub.N, word)
+	rr := new(big.Int).Exp(big.NewInt(2), big.NewInt(2*2048), pub.N)
+	got := slices.Clone(raw[264:520])
+	slices.Reverse(got)
+	if uint32(new(big.Int).Sub(word, inverse).Uint64()) != binary.LittleEndian.Uint32(raw[4:8]) || rr.Cmp(new(big.Int).SetBytes(got)) != 0 {
+		return nil, errors.New("invalid ADB RSA helper values")
+	}
+	return &savedKey{pub}, nil
 }
 
 func (s *Sim) verified(token, sig []byte) bool {
-	s.authMu.Lock()
-	defer s.authMu.Unlock()
-	for _, key := range s.trusted {
-		if rsa.VerifyPKCS1v15(key, crypto.SHA1, token, sig) == nil {
-			return true
-		}
-	}
-	return false
+	s.mu.Lock()
+	keys := slices.Clone(s.trusted)
+	s.mu.Unlock()
+	return slices.ContainsFunc(keys, func(k *savedKey) bool {
+		return rsa.VerifyPKCS1v15(k.PublicKey, crypto.SHA1, token, sig) == nil
+	})
 }
 
-// waitPairing is bounded even if a client never accepts. Read with a short
-// deadline while pending so a disconnected or premature shell client cannot
-// leave a prompt that will later approve a different connection.
-func (s *Sim) waitPairing(conn net.Conn) bool {
+// question is "Allow USB debugging?" on the TV's screen. It stays there when the computer leaves, and an OK with
+// "Always allow" saves its key all the same.
+type question struct {
+	key    *savedKey
+	answer chan string
+}
+
+// answer gives what's asked on the screen the answer that Set chose (s.mu held).
+func (s *Sim) answer() {
+	if s.st.Prompt == Ignored {
+		return
+	}
+	for _, q := range s.asking {
+		if s.st.Prompt == Allowed || s.st.Prompt == AllowedMute {
+			if !slices.ContainsFunc(s.trusted, func(k *savedKey) bool { return k.Equal(q.key.PublicKey) }) {
+				s.trusted = append(s.trusted, q.key)
+			}
+			s.st.Paired = len(s.trusted)
+		}
+		q.answer <- s.st.Prompt
+	}
+	s.asking = nil
+}
+
+// ask shows "Allow USB debugging?", and says whether that lets this connection in. A TV says nothing while it
+// waits, and nothing when Cancel is chosen: the computer then waits for as long as it likes.
+func (s *Sim) ask(conn net.Conn, key *savedKey) bool {
+	q := question{key, make(chan string, 1)}
 	s.mu.Lock()
 	s.st.Prompts++
+	s.asking = append(s.asking, q)
+	s.answer()
 	s.mu.Unlock()
-	end := time.Now().Add(pairingTimeout)
-	for time.Now().Before(end) {
-		s.mu.Lock()
-		allowed := s.allowPairing
-		s.mu.Unlock()
-		conn.SetReadDeadline(minTime(end, time.Now().Add(50*time.Millisecond)))
+	// Nothing may come from the computer before the answer: that ends the connection, as its leaving does
+	came := make(chan error, 1)
+	go func() {
 		var b [1]byte
-		n, err := conn.Read(b[:])
-		if n != 0 {
-			return false
-		}
-		var ne net.Error
-		if err != nil && (!errors.As(err, &ne) || !ne.Timeout()) {
-			return false
-		}
+		_, err := conn.Read(b[:])
+		came <- err
+	}()
+	for {
 		select {
+		case said := <-q.answer:
+			switch said {
+			case AllowedMute:
+				continue
+			case HungUp:
+				return false
+			}
+			conn.SetReadDeadline(time.Unix(1, 0))
+			err := <-came
+			conn.SetReadDeadline(time.Time{})
+			var timeout net.Error
+			return errors.As(err, &timeout) && timeout.Timeout()
+		case <-came:
+			return false
 		case <-s.done:
 			return false
-		default:
-		}
-		// A timeout observed before the approval cannot establish that
-		// the pending peer was still connected when it was approved.
-		// Require a quiet read interval after approval, which also
-		// rejects a premature command instead of trusting its sender.
-		if allowed && ne != nil && time.Now().Before(end) {
-			s.mu.Lock()
-			allowed = s.allowPairing
-			s.mu.Unlock()
-			if allowed {
-				return true
-			}
 		}
 	}
-	return false
-}
-func minTime(a, b time.Time) time.Time {
-	if a.Before(b) {
-		return a
-	}
-	return b
 }
 
-func (s *Sim) authenticate(conn net.Conn, check bool) (*rsa.PublicKey, bool) {
-	for range 16 {
+// authenticate has the computer sign a token with a key the TV has saved, or else asks at its screen.
+func (s *Sim) authenticate(conn net.Conn, check bool) bool {
+	s.mu.Lock()
+	again, open := s.st.SecondToken, s.st.NoPrompt
+	s.mu.Unlock()
+	if open {
+		return true
+	}
+	for range maxTries {
 		token := make([]byte, 20)
-		if _, err := rand.Read(token); err != nil {
-			return nil, false
-		}
-		if writePacket(conn, packet{"AUTH", 1, 0, token}, check) != nil {
-			return nil, false
+		rand.Read(token)
+		if writePacket(conn, packet{"AUTH", authToken, 0, token}, check) != nil {
+			return false
 		}
 		p, err := readPacket(conn, maxPayload, check)
 		if err != nil || p.verb != "AUTH" || p.b != 0 {
-			return nil, false
+			return false
 		}
 		switch p.a {
-		case 2:
+		case authSignature:
 			if len(p.data) == 256 && s.verified(token, p.data) {
-				return nil, true
+				return true
 			}
-		case 3:
-			pub, err := decodeKey(p.data)
-			if err != nil || !s.waitPairing(conn) {
-				return nil, false
+		case authPublicKey:
+			key, err := decodeKey(p.data)
+			if err != nil {
+				return false
 			}
-			return pub, true
+			if !again {
+				return s.ask(conn, key)
+			}
+			again = false
 		default:
-			return nil, false
+			return false
 		}
 	}
-	return nil, false
+	return false
 }
 
 func (s *Sim) serve(conn net.Conn) {
@@ -210,59 +239,71 @@ func (s *Sim) serve(conn net.Conn) {
 	if err != nil || hello.verb != "CNXN" || hello.a < legacyVersion || hello.b < maxPayload || !strings.HasPrefix(string(hello.data), "host::") {
 		return
 	}
+	s.mu.Lock()
+	wireless := s.st.TLS
+	s.mu.Unlock()
+	if wireless {
+		// It goes on with TLS once the computer says STLS too. This one never does
+		if writePacket(conn, packet{"STLS", legacyVersion, 0, nil}, true) == nil {
+			readPacket(conn, maxPayload, false)
+		}
+		return
+	}
 	version, limit := min(hello.a, modernVersion), min(hello.b, maxPayload)
 	check := version == legacyVersion
-	pub, ok := s.authenticate(conn, check)
-	if !ok {
+	if !s.authenticate(conn, check) {
 		return
-	}
-	if !s.connected(conn, version, limit, check, pub) {
-		return
-	}
-	s.stream(conn, limit, check)
-}
-
-// Commit a newly approved key only when the authorization reply was sent
-// successfully. A different link proving possession of that key must wait
-// for the commit, without blocking State, pairing controls or shutdown.
-func (s *Sim) connected(conn net.Conn, version, limit uint32, check bool, pub *rsa.PublicKey) bool {
-	banner := []byte("device::ro.product.name=firetv;ro.product.model=Fire_TV;ro.product.device=firetv;features=shell_v2;\x00")
-	s.authMu.Lock()
-	defer s.authMu.Unlock()
-	if writePacket(conn, packet{"CNXN", version, limit, banner}, check) != nil {
-		return false
-	}
-	if pub != nil && !slices.ContainsFunc(s.trusted, func(k *rsa.PublicKey) bool { return k.Equal(pub) }) {
-		s.trusted = append(s.trusted, pub)
 	}
 	s.mu.Lock()
-	s.st.Paired = len(s.trusted)
 	s.st.Authenticated++
 	s.mu.Unlock()
-	return true
+	if writePacket(conn, packet{"CNXN", version, limit, []byte(s.banner())}, check) == nil {
+		s.streams(conn, limit, check)
+	}
+}
+
+// banner is who the TV says it is. Android 5's has no features.
+func (s *Sim) banner() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	b := fmt.Sprintf("device::ro.product.name=simulated;ro.product.model=%s;ro.product.device=simulated;", s.st.model())
+	if s.st.FireOS > 5 {
+		b += "features=cmd,stat_v2,shell_v2"
+	}
+	return b + "\x00"
 }
 
 type adbStream struct {
 	peerID  uint32
 	out     []byte
+	then    string // "half": nothing more is said after out; "gone": the connection ends there
 	closing bool
 	v2      bool
 }
 
-func (s *Sim) stream(conn net.Conn, limit uint32, check bool) {
+// advance sends the next of a stream's output, or its end.
+func advance(send func(packet) bool, id uint32, st *adbStream, limit uint32) bool {
+	if len(st.out) == 0 {
+		switch st.then {
+		case "half":
+			return true
+		case "gone":
+			return false
+		}
+		st.closing = true
+		return send(packet{"CLSE", id, st.peerID, nil})
+	}
+	n := min(len(st.out), int(limit))
+	ok := send(packet{"WRTE", id, st.peerID, st.out[:n]})
+	st.out = st.out[n:]
+	return ok
+}
+
+// streams runs the services that the computer opens, each message waiting for the one before to be taken.
+func (s *Sim) streams(conn net.Conn, limit uint32, check bool) {
 	streams := map[uint32]*adbStream{}
 	var next uint32
 	send := func(p packet) bool { return writePacket(conn, p, check) == nil }
-	advance := func(id uint32, st *adbStream) bool {
-		if len(st.out) == 0 {
-			st.closing = true
-			return send(packet{"CLSE", id, st.peerID, nil})
-		}
-		n := min(len(st.out), int(limit))
-		ok := send(packet{"WRTE", id, st.peerID, st.out[:n]})
-		st.out = st.out[n:]
-		return ok
-	}
 	for {
 		p, err := readPacket(conn, limit, check)
 		if err != nil {
@@ -272,31 +313,28 @@ func (s *Sim) stream(conn net.Conn, limit uint32, check bool) {
 			if p.a == 0 || p.b != 0 || len(streams) >= maxStreams || peerOpen(streams, p.a) {
 				return
 			}
-			command, v2, ok := shellService(p.data)
-			if !ok {
+			service, command, ok := shellService(p.data)
+			if !ok || service.v2 && !s.hasV2() {
+				s.unknown("service " + strings.TrimRight(string(p.data), "\x00"))
 				if !send(packet{"CLSE", 0, p.a, nil}) {
 					return
 				}
 				continue
 			}
 			next++
-			if next == 0 {
-				return
-			}
 			if !send(packet{"OKAY", next, p.a, nil}) {
 				return
 			}
-			out := s.command(command).wire(v2)
-			st := &adbStream{peerID: p.a, out: out, v2: v2}
+			out, then := s.run(command, service)
+			st := &adbStream{peerID: p.a, out: out, then: then, v2: service.v2}
 			streams[next] = st
-			if !advance(next, st) {
+			if !advance(send, next, st, limit) {
 				return
 			}
 			continue
 		}
 		st := streams[p.b]
-		// A duplicate close can arrive after the peer's stream has been
-		// removed. Ignore it only for an already allocated local ID.
+		// A second close can come after the stream is gone, as the two sides' messages cross
 		if st == nil && p.verb == "CLSE" && p.b > 0 && p.b <= next && len(p.data) == 0 {
 			continue
 		}
@@ -305,7 +343,7 @@ func (s *Sim) stream(conn net.Conn, limit uint32, check bool) {
 		}
 		switch p.verb {
 		case "OKAY":
-			if st.closing || len(p.data) != 0 || !advance(p.b, st) {
+			if st.closing || len(p.data) != 0 || !advance(send, p.b, st, limit) {
 				return
 			}
 		case "CLSE":
@@ -317,17 +355,12 @@ func (s *Sim) stream(conn net.Conn, limit uint32, check bool) {
 			}
 			delete(streams, p.b)
 		case "WRTE":
-			// Non-interactive commands have no stdin. Shell v2 clients still
-			// announce closure of stdin; acknowledge precisely that frame.
+			// No command here reads anything, but adb still says that its input has ended. That can cross
+			// the stream's end, and then nobody waits for an answer to it
 			if !st.v2 || !slices.Equal(p.data, []byte{4, 0, 0, 0, 0}) {
 				return
 			}
-			// The final stdin-close can cross our outgoing CLSE. Acknowledging
-			// it would address a socket the host has already closed.
-			if st.closing {
-				continue
-			}
-			if !send(packet{"OKAY", p.b, p.a, nil}) {
+			if !st.closing && !send(packet{"OKAY", p.b, p.a, nil}) {
 				return
 			}
 		default:
@@ -335,6 +368,7 @@ func (s *Sim) stream(conn net.Conn, limit uint32, check bool) {
 		}
 	}
 }
+
 func peerOpen(streams map[uint32]*adbStream, peer uint32) bool {
 	for _, st := range streams {
 		if st.peerID == peer {
@@ -344,20 +378,31 @@ func peerOpen(streams map[uint32]*adbStream, peer uint32) bool {
 	return false
 }
 
-func shellService(data []byte) (command string, v2, ok bool) {
+func (s *Sim) hasV2() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.st.FireOS > 5
+}
+
+// service is how a command's output comes: v2 in frames, with the exit status, and raw as the command wrote it,
+// not through a terminal.
+type service struct{ v2, raw bool }
+
+func shellService(data []byte) (how service, command string, ok bool) {
 	if len(data) == 0 || data[len(data)-1] != 0 {
-		return "", false, false
+		return service{}, "", false
 	}
-	service, cmd, ok := strings.Cut(string(data[:len(data)-1]), ":")
-	if !ok || cmd == "" || strings.ContainsRune(cmd, 0) {
-		return "", false, false
+	name, command, ok := strings.Cut(string(data[:len(data)-1]), ":")
+	if !ok || command == "" || strings.ContainsRune(command, 0) {
+		return service{}, "", false
 	}
-	switch service {
-	case "shell", "exec":
-		return cmd, false, true
+	switch name {
+	case "shell":
+		return service{}, command, true
+	case "exec":
+		return service{raw: true}, command, true
 	case "shell,v2", "shell,v2,raw":
-		return cmd, true, true
-	default:
-		return "", false, false
+		return service{v2: true, raw: true}, command, true
 	}
+	return service{}, "", false
 }

@@ -1,20 +1,38 @@
 # The simulated Fire TV
 
-A simulated Fire TV's ADB service, for testing Rimokon's Fire TV support ([#15](https://github.com/eyadsibai/rimokon/issues/15)) without one. It speaks the device's side of ADB over TCP, on a loopback address only. Nothing shipped uses it.
+A simulated Fire TV with "ADB Debugging" on, for testing Rimokon's Fire TV support ([#15](https://github.com/eyadsibai/rimokon/issues/15)) without one. It speaks the device's side of ADB over TCP, on a loopback address only. Nothing shipped uses it, and it never runs anything on this computer.
 
-`Start(Options{})` listens on a free port. The simulator sends an RSA challenge. It accepts a new public key only when pairing is allowed and the connection that waits for it is still there and quiet. It keeps the key only after it has sent its reply, and every later connection has to sign a new challenge with it. `SetPairingAllowed` says whether the prompt is accepted, and `State` gives what was done to the TV and how many keys it knows.
+`Start(Options{})` is a Fire TV Stick with Fire OS 7 on port 5555. `Set` changes what it is (`fire_os` 5, 6, 7, 8 or 14, `kind` "stick" or "set"), how it is (`power`, `app`, `volume`, `playing`) and how it behaves (`prompt`, `debugging`, `slow_ms`, `breaks`, `missing`, `hold`). `State` gives all that, and what was done to it. `sim.go` has every name. What the TV was asked and doesn't know is in `State().Unknown`: a test wants that to be empty.
 
-It has both ADB versions (with checksums, and with optional ones), the streams `shell:`, `shell,v2,raw:` and `exec:` without input, a limit on the size of a packet, and flow control for each stream. Its sources are [AOSP's ADB transport](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/adb.cpp), [the services of a device](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/dev/services.md) and [the shell protocol](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/android13-gsi/shell_protocol.h).
+## Where its answers are from
 
-It knows these commands: `getprop`, `dumpsys power`, `dumpsys activity activities`, `dumpsys window windows`, `dumpsys audio`, `input keyevent`, `input text`, `pm list packages -3`, `pm path`, `cmd package query-activities`, `monkey`, `am start` (a component, or a YouTube link), `am force-stop` and `screencap -p`. It reads plain words and the quotes that Rimokon uses. It never runs anything on this computer, and refuses every other command and service. The picture is made in memory and needs several packets. It has no input to a command, no USB, no wireless debugging over TLS, no file transfer and no discovery.
+It was written from the sources below, not from a real Fire TV. What only a real one can tell is in the last part.
 
-The names of the packages, the focus, the volume range and the status words are assumptions until they are checked on a real Fire TV.
+- **ADB itself**: AOSP's [description of its protocol](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/docs/dev/protocol.md), [adb.cpp](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/main/adb.cpp) and [the shell protocol](https://android.googlesource.com/platform/packages/modules/adb/+/refs/heads/android13-gsi/shell_protocol.h). Android 5 has no `shell,v2` and gives `shell:` a terminal, so that its lines end with CR and LF ([services.c](https://android.googlesource.com/platform/system/core/+/refs/tags/android-5.1.1_r1/adb/services.c)).
+- **"Allow USB debugging?"**: [adbd's authorization](https://android.googlesource.com/platform/system/core/+/refs/tags/android-9.0.0_r1/adb/adbd_auth.cpp) and [UsbDebuggingManager](https://android.googlesource.com/platform/frameworks/base/+/refs/tags/android-9.0.0_r1/services/usb/java/com/android/server/usb/UsbDebuggingManager.java) of Android 9. The TV doesn't tell the computer that Cancel was chosen. An OK saves the key also when the computer has left. Only the first connection that asked is told ("allowed unsaid" is any other).
+- **Which Android a Fire OS is**: Amazon's [Fire OS overview](https://developer.amazon.com/docs/fire-tv/fire-os-overview.html). The models are from its [table of devices](https://developer.amazon.com/docs/device-specs/device-specifications-comparison-table.html), and `amazon.hardware.fire_tv` from its page about [identifying a Fire TV](https://developer.amazon.com/docs/device-specs/identify-fire-tv-devices.html).
+- **`dumpsys power`, `audio`, `activity activities` and `media_session`, `input`, `media volume`, `cmd media_session`, `cmd package query-activities`, `monkey`**: the code of AOSP 5.1, 7.1, 9, 11 and 14 that prints them. The apps, their activities and the numbers are made up, but for the packages' names.
+- **What HOME and the volume keys of a stick do to the TV it's plugged into** (HDMI-CEC): AOSP's `PhoneWindowManager` and `AudioService` of Android 9 and 11.
+- **That these commands work on real Fire TVs**: [python-androidtv](https://github.com/JeffLIrion/python-androidtv), which Home Assistant uses with them. `--pct-syskeys 0` is its too.
+- **How it shows itself on a network**: Amazon's page about [DIAL](https://developer.amazon.com/docs/fire-tv/dial-integration.html) for the search, and [a report with one Fire TV's description](https://github.com/GuruProduction/GURUbyUnusLumen/issues/243) for the description's fields.
 
-Run the wire tests in the sealed contract harness:
+## What it doesn't have
+
+It has no input to a command, no USB, no wireless debugging over TLS (it only says that it wants TLS), no file transfer, and no HDMI inputs. Its shell knows quotes, `;`, `&&`, `||`, `|`, `$?`, `echo`, `exit` and `grep` with `-E -F -i -o -q -v -m`. It refuses the rest.
+
+A device with Vega OS (`vega`) is made up: a shell where none of Android's commands is there.
+
+Only a real Fire TV can tell: what its own launcher is called and does, whether a set's speaker is called "speaker", how loud its steps are, whether it stays reachable while it sleeps, and how long each command takes.
+
+## Tests
 
 ```sh
-RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 \
-  go -C core test -race -count=1 ./internal/contract/firetv
+go -C core test ./internal/sim/firetv
 ```
 
-On Linux, with Android's platform-tools installed, `RIMOKON_TEST_FIRETV_ADB_REAL=1` also has the real `adb` program talk to the simulator. It runs only in the harness's own private network. It makes its own keys in a scratch folder, turns USB and mDNS off, and gives adb's server a listener that is already open. It was run with platform-tools 37.0.0p1.
+On Linux, with Android's platform-tools installed, this has the real `adb` program talk to the simulator, in the contract tests' own private network. It makes its own keys in a scratch folder, turns USB and mDNS off, and gives adb's server a listener that is already open. It was run with platform-tools 37.0.0p1.
+
+```sh
+RIMOKON_NO_DISCOVERY=1 RIMOKON_CONTRACT_STRICT=1 RIMOKON_TEST_OWN_NETWORK=1 RIMOKON_TEST_FIRETV_ADB_REAL=1 \
+  go -C core test -count=1 -run TestActualADBWithFireTV -v ./internal/contract/firetv
+```
