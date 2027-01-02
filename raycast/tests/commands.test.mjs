@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import test from "node:test";
-import { fakeRimokon } from "./fake.mjs";
+import { binDirectories } from "../src/rimokon.ts";
+import { TVs, fakeRimokon } from "./fake.mjs";
 import { launch, run, start } from "./launch.mjs";
 import { raycast } from "./raycast.mjs";
 
@@ -30,6 +32,7 @@ const toast = () => {
 const manifest = JSON.parse(
   await readFile(new URL("../package.json", import.meta.url), "utf8"),
 );
+const views = manifest.commands.filter((command) => command.mode === "view");
 
 test("every command of the manifest opens, and only asks for the TVs", async (t) => {
   for (const { name, mode } of manifest.commands) {
@@ -40,10 +43,33 @@ test("every command of the manifest opens, and only asks for the TVs", async (t)
       const screen = await (await launch(name)).loaded();
       assert.equal(screen.empty, undefined, name);
       assert.ok(screen.actions().length, name);
+      // the store's guide: an icon for each action, a hint in each text field
+      for (const action of screen.actions())
+        assert.ok(action.icon, `${name}: ${action.title}`);
+      for (const field of screen.fields)
+        if (field.shown === "Form.TextField") assert.ok(field.placeholder);
       screen.close();
     }
     assert.deepEqual(await fake.told(), [], name);
     assert.deepEqual(raycast.toasts, [], name);
+  }
+});
+
+test("a command that still looks for the TVs looks as it will", async (t) => {
+  for (const { name } of views) {
+    const fake = await raycastWith(t, {
+      "tvs --json": { out: JSON.stringify(TVs), hold: true },
+    });
+    const held = fake.held();
+    const screen = await launch(name);
+    const program = await held;
+    const { view } = screen;
+    assert.equal(screen.loading, true, name);
+    assert.equal(screen.empty, undefined, name);
+    await program.letGo();
+    await screen.loaded();
+    assert.deepEqual(screen.view, view, name);
+    if (view[0] === "List") assert.ok(view[1], `${name}: a hint to search`);
   }
 });
 
@@ -118,7 +144,7 @@ test("a TV that was chosen and is gone has to be chosen again", async (t) => {
   await volume.press("Mute");
   assert.deepEqual(toast(), [
     "FAILURE",
-    "Rimokon command failed",
+    "Muting failed",
     "Choose a TV from the configured TVs.",
   ]);
   const scene = await (await launch("run-scene")).loaded();
@@ -140,7 +166,7 @@ test("only one action runs at a time, and the next one works", async (t) => {
   assert.equal(screen.loading, true);
   const more = [screen.pressReturn(), screen.press("Turn TV off", "Bedroom")];
   assert.equal(raycast.toasts.length, 1);
-  assert.deepEqual(toast(), ["ANIMATED", "Turn TV off"]);
+  assert.deepEqual(toast(), ["ANIMATED", "Turning Living off"]);
 
   await program.letGo();
   await Promise.all([first, ...more]);
@@ -160,7 +186,7 @@ test("an action that fails says so without the program's words, and can be tried
   const screen = await (await launch("turn-tv-on")).loaded();
   await screen.pressReturn();
   const [style, title, message] = toast();
-  assert.deepEqual([style, title], ["FAILURE", "Rimokon command failed"]);
+  assert.deepEqual([style, title], ["FAILURE", "Turning Living on failed"]);
   assert.match(message, /did not do it.*rimokon logs/);
   assert.doesNotMatch(JSON.stringify(raycast.toasts), /secret/);
   await fake.say({});
@@ -180,7 +206,6 @@ test("an error that nobody expected is not shown in its own words", async (t) =>
 });
 
 test("without the program, or a TV, every command says what to do", async (t) => {
-  const views = manifest.commands.filter((c) => c.mode === "view");
   for (const { name } of views) {
     const fake = await raycastWith(t);
     raycast.preferences.rimokonPath = join(fake.dir, "missing");
@@ -194,8 +219,38 @@ test("without the program, or a TV, every command says what to do", async (t) =>
     const screen = await (await launch(name)).loaded();
     assert.equal(screen.empty.title, "No TVs configured", name);
     assert.match(screen.empty.description, /rimokon setup/, name);
+    await screen.pressReturn();
+    assert.deepEqual(raycast.copied, ["rimokon setup"], name);
   }
 });
+
+const installed = binDirectories("/").some((folder) =>
+  existsSync(join(folder, "rimokon")),
+);
+test(
+  "where Rimokon isn't installed, every command gives the command that installs it",
+  { skip: installed && "it is installed here" },
+  async (t) => {
+    const { HOME } = process.env;
+    t.after(() => (process.env.HOME = HOME));
+    for (const { name } of views) {
+      const fake = await raycastWith(t);
+      process.env.HOME = fake.dir;
+      raycast.preferences = {};
+      const screen = await (await launch(name)).loaded();
+      assert.equal(screen.empty.title, "Rimokon isn't installed", name);
+      assert.match(screen.empty.description, /Homebrew.*preferences/, name);
+      await screen.pressReturn();
+      assert.deepEqual(raycast.copied, [
+        "brew install --cask eyadsibai/tap/rimokon",
+      ]);
+      await screen.press("Open Installation Guide");
+      assert.match(raycast.opened[0][0], /^https:.*rimokon#install$/);
+      await screen.press("Open Extension Preferences");
+      assert.equal(raycast.preferencesOpened, 1, name);
+    }
+  },
+);
 
 test("TV Volume sets, steps, mutes and reads the volume, and says what it did", async (t) => {
   const fake = await raycastWith(t, { "-t =bedroom vol": { out: "42\n" } });
@@ -280,6 +335,9 @@ test("Run Scene runs the scene for the TV picked beside the search bar", async (
   assert.deepEqual(toast(), ["SUCCESS", "Scene completed"]);
   assert.deepEqual(await fake.told(), [["=bedroom", "night"]]);
 
+  // a search that finds none of them doesn't say that there are none
+  screen.search("party");
+  assert.equal(screen.empty.title, "No Results");
   await raycastWith(t, { scenes: { out: "" } });
   const none = await (await launch("run-scene")).loaded();
   assert.equal(none.empty.title, "No scenes available");

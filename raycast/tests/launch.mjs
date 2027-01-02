@@ -63,6 +63,7 @@ export async function run(command) {
 export async function launch(command) {
   const type = await load(command, "tsx");
   const typed = new Map(); // in the fields that the command leaves to Raycast
+  let sought = ""; // in a list's search bar
   const waiting = new Set();
   const look = () => {
     for (const wait of waiting) wait();
@@ -87,17 +88,25 @@ export async function launch(command) {
     const there = parts.map((part) => `"${part.title}"`).join(", ");
     throw new Error(`"${title}" isn't on the screen, only ${there}`);
   };
-  const items = () => within(tree.children, "List.Item");
-  // (the real one isn't shown either while the list is loading)
+  const items = () =>
+    within(tree.children, "List.Item").filter((item) =>
+      item.title.toLowerCase().includes(sought.toLowerCase()),
+    );
+  // what a list without an item to show says: the command's words, or Raycast's own
   const empty = () =>
-    tree.isLoading || items().length
+    tree.shown !== "List" || items().length || (tree.isLoading && !sought)
       ? undefined
-      : within(tree.children, "List.EmptyView")[0];
+      : (within(tree.children, "List.EmptyView")[0] ?? { title: "No Results" });
   const actions = (item) => {
     const list = () => (item ? named(items(), item) : (items()[0] ?? empty()));
     return (tree.shown === "Form" ? tree : list()).actions.children;
   };
   const fields = () => tree.children.filter((part) => part.id);
+  // (these two do what they say by themselves)
+  const ready = {
+    "Action.CopyToClipboard": ({ content }) => raycast.copied.push(content),
+    "Action.OpenInBrowser": ({ url }) => raycast.opened.push([url]),
+  };
   const choices = (dropdown) =>
     within(dropdown.children, `${dropdown.shown}.Item`);
 
@@ -110,13 +119,20 @@ export async function launch(command) {
       ? action.onSubmit(
           Object.fromEntries(fields().map((field) => [field.id, value(field)])),
         )
-      : action.onAction();
+      : (ready[action.shown] ?? action.onAction)(action);
 
   const screen = {
     close,
     actions,
     get loading() {
       return tree.isLoading;
+    },
+    // view is what stays the same while a command finds out what to show
+    get view() {
+      return [tree.shown, tree.searchBarPlaceholder];
+    },
+    get fields() {
+      return fields();
     },
     get items() {
       return items().map((item) => ({
@@ -155,6 +171,9 @@ export async function launch(command) {
     press: (title, item) => act(named(actions(item), title)),
     pressReturn: (item) => act(actions(item)[0]),
     fill: (title, to) => typed.set(named(fields(), title).id, to),
+    search: (text) => {
+      sought = text;
+    },
     // the TV is picked in a form's own field, or in a list beside the search bar
     get tv() {
       const field = screen.tvField;
@@ -179,6 +198,7 @@ export function start(path) {
     storage: new Map(),
     toasts: [],
     opened: [],
+    copied: [],
     preferencesOpened: 0,
     windowClosed: 0,
     failOpen: false,

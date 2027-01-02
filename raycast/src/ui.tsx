@@ -12,6 +12,7 @@ import {
 } from "@raycast/api";
 import { useEffect, useRef, useState } from "react";
 import {
+  NotInstalled,
   RimokonClient,
   RimokonError,
   findRimokon,
@@ -33,6 +34,7 @@ export function useRimokon(loadScenes = false) {
   const [tv, setTV] = useState("");
   const [scenes, setScenes] = useState<string[]>([]);
   const [error, setError] = useState("");
+  const [missing, setMissing] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -54,7 +56,9 @@ export function useRimokon(loadScenes = false) {
         setTV(selectedTV(devices, saved));
         setScenes(availableScenes);
       } catch (e) {
-        if (active) setError(safeMessage(e));
+        if (!active) return;
+        setError(safeMessage(e));
+        setMissing(e instanceof NotInstalled);
       } finally {
         if (active) setLoading(false);
       }
@@ -64,7 +68,7 @@ export function useRimokon(loadScenes = false) {
       active = false;
     };
   }, [loadScenes]);
-  return { client, tvs, tv, setTV, scenes, error, loading };
+  return { client, tvs, tv, setTV, scenes, error, missing, loading };
 }
 
 // One command at a time, even if Return is pressed again while a toast is
@@ -83,17 +87,13 @@ export function useRimokonAction() {
       toast.style = Toast.Style.Success;
       toast.title = result;
     } catch (error) {
-      if (toast) {
-        toast.style = Toast.Style.Failure;
-        toast.title = "Rimokon command failed";
-        toast.message = safeMessage(error);
-      } else {
-        await showToast({
-          style: Toast.Style.Failure,
-          title: "Rimokon command failed",
-          message: safeMessage(error),
-        });
-      }
+      const failure = {
+        style: Toast.Style.Failure,
+        title: `${title} failed`,
+        message: safeMessage(error),
+      };
+      if (toast) Object.assign(toast, failure);
+      else await showToast(failure);
     } finally {
       inFlight.current = false;
       setBusy(false);
@@ -112,32 +112,57 @@ export function orderedTVs(tvs: TV[], selected: string): TV[] {
   );
 }
 
+// EmptyTVs is what a command shows before it knows the TVs, and what to do when it
+// finds none.
 export function EmptyTVs({
   loading,
   error,
+  missing,
+  placeholder = "Choose a TV",
 }: {
   loading: boolean;
   error: string;
+  missing: boolean;
+  placeholder?: string;
 }) {
+  if (loading) return <List isLoading searchBarPlaceholder={placeholder} />;
+  const title = missing ? "Rimokon isn't installed" : "Rimokon unavailable";
   return (
-    <List isLoading={loading}>
-      {!loading && (
-        <List.EmptyView
-          title={error ? "Rimokon unavailable" : "No TVs configured"}
-          description={
-            error || "Run rimokon setup in Terminal, then reopen this command."
-          }
-          icon={Icon.Monitor}
-          actions={
-            <ActionPanel>
-              <Action
-                title="Open Extension Preferences"
-                onAction={openExtensionPreferences}
+    <List searchBarPlaceholder={placeholder}>
+      <List.EmptyView
+        title={error ? title : "No TVs configured"}
+        description={
+          error || "Run rimokon setup in Terminal, then reopen this command."
+        }
+        icon={Icon.Monitor}
+        actions={
+          <ActionPanel>
+            {missing && (
+              <Action.CopyToClipboard
+                title="Copy Homebrew Command"
+                content="brew install --cask eyadsibai/tap/rimokon"
               />
-            </ActionPanel>
-          }
-        />
-      )}
+            )}
+            {missing && (
+              <Action.OpenInBrowser
+                title="Open Installation Guide"
+                url="https://github.com/eyadsibai/rimokon#install"
+              />
+            )}
+            {!error && (
+              <Action.CopyToClipboard
+                title="Copy Setup Command"
+                content="rimokon setup"
+              />
+            )}
+            <Action
+              title="Open Extension Preferences"
+              icon={Icon.Gear}
+              onAction={openExtensionPreferences}
+            />
+          </ActionPanel>
+        }
+      />
     </List>
   );
 }
@@ -193,10 +218,9 @@ export function TVFilter({
 export function PowerCommand({ on }: { on: boolean }) {
   const data = useRimokon();
   const { run, busy } = useRimokonAction();
-  if (!data.client || !data.tvs.length)
-    return <EmptyTVs loading={data.loading} error={data.error} />;
+  if (!data.client || !data.tvs.length) return <EmptyTVs {...data} />;
   const rimokon = data.client;
-  const title = on ? "Turn TV on" : "Turn TV off";
+  const word = on ? "on" : "off";
   return (
     <List isLoading={busy} searchBarPlaceholder="Choose a TV">
       {orderedTVs(data.tvs, data.tv).map((tv) => (
@@ -209,12 +233,12 @@ export function PowerCommand({ on }: { on: boolean }) {
           actions={
             <ActionPanel>
               <Action
-                title={title}
+                title={on ? "Turn TV on" : "Turn TV off"}
                 icon={Icon.Power}
                 onAction={() =>
-                  run(title, async () => {
+                  run(`Turning ${tvTitle(tv)} ${word}`, async () => {
                     await rimokon.power(tv.name, on);
-                    return `${tvTitle(tv)}: power ${on ? "on" : "off"} requested`;
+                    return `${tvTitle(tv)}: power ${word} requested`;
                   })
                 }
               />

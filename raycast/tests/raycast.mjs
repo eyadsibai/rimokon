@@ -8,6 +8,7 @@ export const raycast = {
   storage: new Map(), // LocalStorage: all that one command leaves for the next
   toasts: [],
   opened: [],
+  copied: [],
   preferencesOpened: 0,
   windowClosed: 0,
   failOpen: false,

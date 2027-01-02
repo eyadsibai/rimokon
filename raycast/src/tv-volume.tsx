@@ -4,8 +4,8 @@ import { EmptyTVs, TVField, useRimokon, useRimokonAction } from "./ui";
 export default function Command() {
   const data = useRimokon();
   const { run, busy } = useRimokonAction();
-  if (!data.client || !data.tvs.length)
-    return <EmptyTVs loading={data.loading} error={data.error} />;
+  if (data.loading) return <Form isLoading />;
+  if (!data.client || !data.tvs.length) return <EmptyTVs {...data} />;
   const rimokon = data.client;
   return (
     <Form
@@ -65,6 +65,7 @@ export default function Command() {
           />
           <Action.SubmitForm
             title="Read Current Volume"
+            icon={Icon.Eye}
             onSubmit={({ tv }: { tv: string }) =>
               run(
                 "Reading volume",

@@ -61,7 +61,7 @@ test("find the program where its installers put it, or only at the path that is 
     findRimokon(join(fake.dir, "missing"), folders),
     /could not be opened/i,
   );
-  await assert.rejects(findRimokon("rimokon; say x", folders), /absolute path/);
+  await assert.rejects(findRimokon("rimokon; say x", folders), /full path/);
 });
 
 test("list configured TVs without asking their status and choose exact saved selection", async (t) => {

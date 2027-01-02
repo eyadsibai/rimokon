@@ -21,6 +21,9 @@ export class RimokonError extends Error {
   }
 }
 
+// NotInstalled is that there's no program where its installers put it.
+export class NotInstalled extends RimokonError {}
+
 const tvName = /^[a-z0-9_]+$/;
 const sceneName = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 export const binDirectories = (home: string) => [
@@ -45,11 +48,11 @@ export async function findRimokon(
   if (preference) {
     if (!isAbsolute(preference))
       throw new RimokonError(
-        "Set an absolute path to the Rimokon executable in Raycast preferences.",
+        "Set the full path to rimokon in the extension's preferences. It starts with a slash.",
       );
     if (!(await executable(preference)))
       throw new RimokonError(
-        "The configured Rimokon executable could not be opened.",
+        "The path to rimokon in the extension's preferences could not be opened.",
       );
     return preference;
   }
@@ -57,8 +60,8 @@ export async function findRimokon(
     const path = join(folder, "rimokon");
     if (await executable(path)) return path;
   }
-  throw new RimokonError(
-    "Install Rimokon with Homebrew or set the executable path in Raycast preferences.",
+  throw new NotInstalled(
+    "Install Rimokon with Homebrew, then open this command again. If it is somewhere else, set its path in the extension's preferences.",
   );
 }
 
