@@ -196,6 +196,7 @@ func TestCall_SomebodysPauseWins(t *testing.T) {
 	for name, pauses := range map[string]func(*callDesk){
 		"the media keys": func(d *callDesk) { d.press("Pause", "") },
 		"a terminal":     func(d *callDesk) { d.Beam("pause").Want(0, "", "") },
+		"a terminal, with media keys for a TV of their own": func(d *callDesk) { d.Beam("pause").Want(0, "", "") },
 		"another remote": func(d *callDesk) {
 			p := d.Start("pipe")
 			p.Write("key PAUSE\n")
@@ -214,7 +215,11 @@ func TestCall_SomebodysPauseWins(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := newCallDesk(t, callsOn, lg.Options{SaysPlaying: true})
-			d.start()
+			if name == "a terminal, with media keys for a TV of their own" {
+				d.startAs("-t", "living", "mpris")
+			} else {
+				d.start()
+			}
 			d.waitShown("Playing")
 			d.sound.Records(onZoom)
 			d.waitShown("Paused")

@@ -95,7 +95,9 @@ func Run(args []string, o Options) int {
 	go b.watchCast()
 	go b.watchCalls()
 	if o.Config != "" {
-		b.heard = make(chan Look, 8)
+		if o.TV == "" {
+			b.heard = make(chan Look, 8)
+		}
 		if news, err := listen(dir, o.Config, b.heard, b.pressedElsewhere); err != nil {
 			b.log("it can't hear what other remotes do and learn: " + err.Error())
 		} else {

@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 	"os"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -96,6 +97,31 @@ func TestKeysForWhatPlaysAreTold(t *testing.T) {
 			if got, want := keysTold(t, player), slices.Repeat([]mpris.Pressed{{TV: tv, Default: isDefault}}, c.keys); !slices.Equal(got, want) {
 				t.Errorf("%s: told %v, want %v", c.what, got, want)
 			}
+		}
+	}
+}
+
+// Of the looks at a TV, those at the default one are nothing to media keys that are for a TV of their own. Somebody's keys
+// for that TV are (#190), unless it's at an address that only this copy knows.
+func TestWhichTVTheMediaKeysAreFor(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("there are no media keys")
+	}
+	setupBox(t, "default = 'den'\n[tv.den]\nkind = 'dlna'\nhost = '127.0.0.9'\n[tv.hall]\nkind = 'dlna'\nhost = '127.0.0.8'\n")
+	previous := runMpris
+	t.Cleanup(func() { runMpris = previous })
+	var player mpris.Options
+	runMpris = func(_ []string, o mpris.Options) int { player = o; return 0 }
+	for _, c := range []struct{ want, address, tv, settings string }{
+		{"", "", "", config.ConfigFile()},
+		{"hall", "", "hall", config.ConfigFile()},
+		{"attic", "", "attic", config.ConfigFile()}, // there's none: nobody's looks and keys are for it
+		{"hall", "127.0.0.7", "hall", ""},
+	} {
+		t.Setenv(config.CastAddressVariable, c.address)
+		b := &beam{stdout: io.Discard, stderr: io.Discard, wantTV: c.want}
+		if code := b.mpris(nil); code != 0 || player.TV != c.tv || player.Config != c.settings {
+			t.Errorf("for %q at %q they're told %q and %q (exit %d)", c.want, c.address, player.TV, player.Config, code)
 		}
 	}
 }

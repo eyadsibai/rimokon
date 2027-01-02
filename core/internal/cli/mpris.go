@@ -71,10 +71,14 @@ func (b *beam) mpris(args []string) int {
 		beam = lookPath("beam")
 	}
 	about := device.About(kind)
-	// Told of a TV of its own (-t, an address), it doesn't go by what others see of the default one
+	// What other remotes do to this TV is listened to, unless it's at an address that they don't have
 	settings := ""
-	if b.wantTV == "" && config.OtherAddress(kind) == "" {
+	if config.OtherAddress(kind) == "" {
 		settings = config.ConfigFile()
+	}
+	own := b.wantTV // (-t)
+	if own != "" && tv != nil {
+		own = tv.Value("name")
 	}
 	// A TV's YouTube app says over the internet what it plays: through the proxy of the settings, if they have one
 	for _, key := range snapshot.Environment.Keys() {
@@ -82,7 +86,7 @@ func (b *beam) mpris(args []string) int {
 			os.Setenv(key, snapshot.Environment.Value(key))
 		}
 	}
-	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Config: settings, Speaker: speaker,
+	return runMpris(args, mpris.Options{Stdout: b.stdout, Stderr: b.stderr, Beam: beam, Cast: "cast", Config: settings, TV: own, Speaker: speaker,
 		Remote: about.Remote, Asked: about.Remote && !about.NoNetwork,
 		Casting: func() device.AppLink { return &caster.Casting{} }, Follow: b.followApp})
 }

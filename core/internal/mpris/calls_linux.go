@@ -83,15 +83,19 @@ func (b *bridge) goesOn() {
 }
 
 // pressedElsewhere is for a key that somebody gives a TV by another remote. It's nothing to a call if the media
-// keys are for another TV: the one that Rimokon casts to, or else the default one.
+// keys are for another TV: the one that Rimokon casts to, or else the default one, or their own.
 func (b *bridge) pressedElsewhere(key Pressed) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	ours := key.Default
+	if b.o.TV != "" {
+		ours = key.TV == b.o.TV
+	}
 	if b.cast.active() {
-		if on, _ := b.cast["tv"].(string); on != "" && on != key.TV { // (a group of TVs has none)
-			return
-		}
-	} else if !key.Default {
+		on, _ := b.cast["tv"].(string)
+		ours = on == "" || on == key.TV // (a group of TVs has none)
+	}
+	if !ours {
 		return
 	}
 	b.pressedAt = time.Now()
